@@ -35,7 +35,8 @@ variable {sp : ACParams}
 at or after the update time of label `r`, up to a cut `j` read at `t` (the node honest at `t`,
 every cut before `j` at a time `≤ t`), every write of `y`'s record is compatible with `P` and
 `Σ.F` is compatible with `P`, in the prefix's honest blocks, when `P` is one of them. -/
-private theorem record_interval_upTo (hinv : ∀ i, OutageLockInv D i) {y : Fin sp.n}
+private theorem record_interval_upTo [sp.toParams.fg.StockRule] (hinv : ∀ i, OutageLockInv D i)
+    {y : Fin sp.n}
     {i j : Nat} {t : Time} (ht0 : 0 ≤ t) (hjt : ∀ k < j, tr.time k ≤ t) (hy : y ∈ H t)
     (hPU : D.P ∈ (tr.upTo t).HonestBlocks (H t)) (hi : sp.ts D.r + 6 * sp.Δ ≤ tr.time i) :
     Obligations.EffectiveRecordInterval (tr.upTo t) (H t) y i j D.P := by
@@ -106,7 +107,8 @@ private theorem record_interval_upTo (hinv : ∀ i, OutageLockInv D i) {y : Fin 
 whose result `C` extends `P`, the effective record of the updater extends `P` at every later cut
 `i` read at a time `t` at which it is honest (every cut before `i` at a time `≤ t`), whether the
 result is accepted or vetoed. -/
-theorem record_above_from_at (hinv : ∀ i, OutageLockInv D i) {w : Fin sp.n} {c m : Nat}
+theorem record_above_from_at [sp.toParams.fg.StockRule] (hinv : ∀ i, OutageLockInv D i)
+    {w : Fin sp.n} {c m : Nat}
     {ℓ : ACLabel (AC.goldilocksAC sp (List (FG.Att sp.n)))}
     (hu : AC.UpdateAt tr.projAC w c m ℓ) {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (Vote sp.n)} (hR : AC.ResultAt tr.projAC w c m C CV) (hrm : D.r ≤ m)

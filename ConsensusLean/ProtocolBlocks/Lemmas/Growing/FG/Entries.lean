@@ -16,7 +16,7 @@ namespace Consensus.Goldilocks.Store.Growing
 variable (P : Params) (ACP : Type)
 
 /-- G1.10, using the consumption-horizon namer count. -/
-theorem quorum_free_entries : QuorumFreeEntries P ACP := by
+theorem quorum_free_entries [P.fg.StockRule] : QuorumFreeEntries P ACP := by
   intro acp₀ H U tr 𝓔 T₀ T d y hr hT₀ hT hTd hK hquiet i X hy hX ht
   have hid : tr.time i ≤ d := (ht.elim (fun h => h.le) (fun h => h.1.le)).trans hTd
   have hs : ∀ k, k ≤ i + 1 → (tr.upTo (tr.time i)).state y k = tr.state y k := by

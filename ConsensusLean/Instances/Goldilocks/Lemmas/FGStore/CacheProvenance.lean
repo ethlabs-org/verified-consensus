@@ -29,7 +29,7 @@ structure Named (gp : FG.FGParams) (c : List (FG.FGBlock gp.n))
   F : σ.F = gp.genesis ∨ Quorum gp c σ.F
 
 /-- Appending an accepted block preserves quorum provenance. -/
-theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
+theorem named_step (gp : FG.FGParams) [gp.StockRule] {c : List (FG.FGBlock gp.n)}
     {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n} (hc : gp.chainState c = some σ)
     (hN : Named gp c σ) (h : gp.stateTransition σ B = some σ') : Named gp (c ++ [B]) σ' := by
   have hatts : gp.chainAtts (c ++ [B]) = gp.chainAtts c ++ B.atts := by
@@ -54,8 +54,10 @@ theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     · obtain ⟨a, ha, h'⟩ := hN.prog v hv
       exact ⟨a, liftA ha, h'⟩
     · exact ⟨a, by rw [hatts]; exact List.mem_append_right _ ha, h1, h2⟩
-  obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   have hpend : ∀ r ∈ σ.pending.filter (fun p => hF < p.1), Quorum gp (c ++ [B]) r.2 :=
     fun r hr => liftQ (hN.pending r (List.mem_of_mem_filter hr))
   have hF₁ : F = gp.genesis ∨ Quorum gp (c ++ [B]) F := by
@@ -64,7 +66,7 @@ theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     · exact Or.inr (liftQ (hN.pending _ hm))
   rcases hcase with ⟨hj, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · have hQ : Quorum gp (c ++ [B]) σ.Th :=
-      (quorum_iff gp (c ++ [B]) σ.Th).2 ⟨t, hj.1, fun v hv => hprog v (hsub hv)⟩
+      (quorum_iff gp (c ++ [B]) σ.Th).2 ⟨t, gp.on_iff.1 hj.1, fun v hv => hprog v (hsub hv)⟩
     refine ⟨by simp [FG.ChainState.advance], fun r hr => ?_, Or.inr hQ, hF₁⟩
     simp only [FG.ChainState.advance] at hr
     rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr
@@ -76,7 +78,8 @@ theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
   · exact ⟨hprog, hpend, hN.J.imp_right liftQ, hF₁⟩
 
 /-- Every accepted chain has quorum provenance. -/
-theorem named (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)} {σ : FG.ChainState gp.n}
+theorem named (gp : FG.FGParams) [gp.StockRule] {c : List (FG.FGBlock gp.n)}
+    {σ : FG.ChainState gp.n}
     (h : gp.chainState c = some σ) : Named gp c σ :=
   gp.chainState_induction (P := fun c σ => Named gp c σ)
     ⟨by simp [FG.ChainState.init], by simp [FG.ChainState.init], Or.inl rfl, Or.inl rfl⟩
@@ -84,7 +87,7 @@ theorem named (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)} {σ : FG.ChainStat
 
 /-- In a reachable store, `Σ.J` and `Σ.F` are genesis or named by a quorum of attestations that
 blocks of the tree carry. -/
-theorem cache_quorum {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem cache_quorum {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) :
     ∀ X ∈ ({st.J, st.F} : Set (NodeBlock P ACP)), X.root = P.genesisRoot ∨
       ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,

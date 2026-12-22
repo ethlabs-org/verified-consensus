@@ -91,7 +91,7 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
 /-- **G0.2 (f) at a store.** With fewer than `q` faulty validators, every height `h ≥ 1` below
 the state height of a held block `X` has an honest attestation of height `h` on `X`'s chain
 (a chain leaves a height only with a progress quorum of attestations of that height). -/
-theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
+theorem exists_honest_att_of_lt [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     (hq : Hᶜ.ncard < P.fg.q) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
     ∀ h, 1 ≤ h → h < (st.σ X.root).h →
       ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ a.h = h := by

@@ -129,6 +129,40 @@ namespace FGParams
 
 variable (gp : FGParams)
 
+open Classical in
+/-- `state_transition` under the witnessed timeout: today's assertions with `validAttW`, the
+attestations counted with `processAttW`, and today's height events. The chain records the block as
+today's rule reads it (`FGBlock.norm`). -/
+noncomputable def stateTransitionW (σ : ChainState gp.n) (B : FGBlock gp.n) :
+    Option (ChainState gp.n) :=
+  if σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a then
+    some (QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with
+        L := B.root, chain := σ.chain ++ [B.norm σ] })
+  else none
+
+/-- `stateTransitionW` succeeds exactly when its assertions hold. -/
+theorem stateTransitionW_isSome_iff {σ : ChainState gp.n} {B : FGBlock gp.n} :
+    (gp.stateTransitionW σ B).isSome ↔
+      σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a := by
+  unfold stateTransitionW
+  split_ifs with h
+  · exact ⟨fun _ => h, fun _ => rfl⟩
+  · exact ⟨fun e => (by cases e), fun h' => absurd h' h⟩
+
+/-- `stateTransitionW` returns the height events of the witnessed counting when its assertions
+hold. -/
+theorem stateTransitionW_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
+    gp.stateTransitionW σ B = some σ' ↔
+      (σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a) ∧
+      QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+        { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with
+          L := B.root, chain := σ.chain ++ [B.norm σ] } = σ' := by
+  unfold stateTransitionW
+  split_ifs with h
+  · exact ⟨fun e => ⟨h, Option.some.inj e⟩, fun ⟨_, e⟩ => congrArg some e⟩
+  · exact ⟨fun e => (nomatch e), fun ⟨h', _⟩ => absurd h' h⟩
+
 /-- **A witnessed step is today's step on the normalized block** (equal chain states on synthetic
 FG data; see the module note). -/
 theorem stateTransitionW_eq_norm (σ : ChainState gp.n) (B : FGBlock gp.n) :
@@ -192,7 +226,7 @@ theorem step_progW {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     ∃ p : Finset (Fin gp.n),
       (∀ v ∈ p, v ∈ σ.prog ∨
         ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) ∧
-      ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.prog = p) ∨ (gp.q ≤ p.card ∧ σ'.prog = ∅)) := by
+      ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.prog = p) ∨ (gp.quorum.On σ.chain p ∧ σ'.prog = ∅)) := by
   obtain ⟨-, rfl⟩ := (gp.stateTransitionW_eq_some).1 h
   have hP := fun v => @ChainState.mem_foldl_progW _ { σ with s := B.slot } B.atts v
   rw [ChainState.foldl_processAttW_eq (σ := σ) B.atts { σ with s := B.slot } rfl rfl] at hP ⊢
@@ -202,11 +236,13 @@ theorem step_progW {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (B.atts.map σ.normAtt)
   rw [he] at hsub hP ⊢
   dsimp only at hsub hP ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B.norm σ] }
   refine ⟨p, hP, ?_⟩
   rcases hcase with ⟨hj, he'⟩ | ⟨-, hto, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
-  · exact Or.inr ⟨hj.1.trans (Finset.card_le_card hsub), rfl⟩
+  · exact Or.inr ⟨gp.quorum.on_mono hsub hj.1, rfl⟩
   · exact Or.inr ⟨hto.1, rfl⟩
   · exact Or.inl ⟨rfl, rfl, rfl⟩
 

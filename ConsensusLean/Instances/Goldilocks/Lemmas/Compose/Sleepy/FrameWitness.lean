@@ -45,7 +45,8 @@ vote, with the honest attestations at heights `≥ h_j` sourced by `G` (sources 
 and compatible with `B`), a block `B` of the honest blocks is in the viable tree of the voter block
 tree, or at or below `F`, when `B` and every source above `Σ.F` have frozen witnesses (blocks
 of the voter block tree above them). -/
-theorem vote_frame_of_witnesses {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem vote_frame_of_witnesses [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {s : Nat} {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e)

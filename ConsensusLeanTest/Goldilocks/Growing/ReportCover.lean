@@ -21,7 +21,8 @@ variable {sp : ACParams}
 /-- Under the stock signing calendar, every node honest at `t_u + 6Δ` reports a descendant of a
 unanimous post-drain proposal `P` of slot `u` by then, or a node honest at its report and at `c_z`
 reports a strict height increase above `P` by then. -/
-theorem report_cover_stock_calendar {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem report_cover_stock_calendar [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK)
     (hcal : tr.SignCalendarAt proposer dg H (fun _ _ => true))
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

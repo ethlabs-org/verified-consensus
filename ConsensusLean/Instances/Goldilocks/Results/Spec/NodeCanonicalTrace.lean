@@ -61,8 +61,8 @@ open Blocks Shape Node
 open Model (pubOf)
 
 /-- Index the node parameters by the engine's validator count. -/
-abbrev paramsAtCount (p : Params) (n : Nat) (_hN : p.n = n) (hn : 1 ≤ n) : Params :=
-  { p with n := n, hn := hn }
+abbrev paramsAtCount (p : Params) (n : Nat) (hN : p.n = n) (hn : 1 ≤ n) : Params :=
+  { p with n := n, hn := hn, quorum := hN ▸ p.quorum }
 
 variable {V : Type} [Fintype V] {E : Env V}
 variable {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]

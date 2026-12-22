@@ -35,7 +35,7 @@ theorem ResetPremisesUpTo.quorum_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
 /-- **Left-entry provenance, inside the deep quarantine** (`hpre`): a high entry left by a reader
 honest at `t ≤ b` is the target of a held attestation whose signer is honest at `t` and wrote a
 high origin above the entry before signing. -/
-theorem ResetPremisesUpTo.left_entry_origin_of_quarantine_at
+theorem ResetPremisesUpTo.left_entry_origin_of_quarantine_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
@@ -58,7 +58,7 @@ theorem ResetPremisesUpTo.left_entry_origin_of_quarantine_at
 quarantine the signer wrote a high origin above the entry before signing; otherwise the bundle
 carries the high-source cover, the signer is honest at `t` and at `c_z`, and the entry is covered
 up to the slot of `t` by a member written before the cut `k`. -/
-theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at
+theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
@@ -84,7 +84,7 @@ theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at
       Or.inr ⟨hv, hcov⟩⟩
 
 /-- `left_entry_origin_or_covered_before_at`, with the cover read up to the label only. -/
-theorem ResetPremisesUpTo.left_entry_origin_or_covered_at
+theorem ResetPremisesUpTo.left_entry_origin_or_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)

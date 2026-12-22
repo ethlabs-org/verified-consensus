@@ -23,6 +23,10 @@ variable (gp : FGParams)
 def chainState (c : List (FGBlock gp.n)) : Option (ChainState gp.n) :=
   c.foldl (fun o B => o.bind (fun σ => gp.stateTransition σ B)) (some (ChainState.init gp))
 
+/-- The quorum rule is the stock rule, which counts `q = ⌈2n/3⌉` signers. -/
+class StockRule : Prop where
+  quorum_eq : gp.quorum = .stock gp.n gp.hn
+
 /-- The roots of a chain, genesis included. -/
 def roots (c : List (FGBlock gp.n)) : List Nat := gp.genesis :: c.map FGBlock.root
 

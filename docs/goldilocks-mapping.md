@@ -24,7 +24,7 @@ are unchanged. The latter also owns the frame-sequence vocabulary, not needed by
 
 | Statement | Module | CLAIMS nodes | Section | Status |
 |---|---|---|---|---|
-| `Consensus.Goldilocks.FG.FGSafety` | `ProtocolBlocks/Milestones/Statements/FGSafety` | G0.2 (part), G0.5, G0.7 (c), G0.8–G0.10, G1.1, G1.3 | First slice | proved (lemma) |
+| `Consensus.Goldilocks.FG.FGSafety` | `ProtocolBlocks/Milestones/Statements/FGSafety` | G0.2 (part), G0.5, G0.8–G0.10, G1.1, G1.3 | First slice | proved (lemma) |
 | `Consensus.Goldilocks.Store.FGStoreLocal` | `ProtocolBlocks/Milestones/Statements/FGStore/Local` | F.2 (store), G0.1 (store), G0.2 (c), (h), G0.3, G0.3 (frame) at the store, G0.4 (height), C0.2 (`Σ`) | FGStore | proved (lemma) |
 | `Consensus.Goldilocks.Store.Growing.FGStoreTrace` | `ProtocolBlocks/Milestones/Statements/FGStore/Growing` | G1.4, G1.10 (core), under growing faults (the static bundle is retired, owner decision) | FGStore | proved (lemma) |
 | `Consensus.Goldilocks.Store.Growing.FGStoreService` | `ProtocolBlocks/Milestones/Statements/FGStore/Growing` | G1.6, G1.7, G1.8 under growing faults (the static bundle is retired, owner decision; G1.9 (a)'s lemma stays, G1.9 (b) is `Healing.Growing.CacheAcceptance`) | FGStore | proved (lemma) |
@@ -79,15 +79,14 @@ Compose/AnyAC; G0.6 is now C0.3: Compose/AnyAC; G1.5: Simulation).
 
 | Node | Reference | Definition | Milestone | Lean name |
 |---|---|---|---|---|
-| — | SPEC `shared/fg.tex` §Attestations and chain state; parameters | FG parameters, quorum `q = ⌈2n/3⌉`, `K_W = 1` | — | `Consensus.Goldilocks.FG.FGParams`, `Consensus.Goldilocks.FG.FGParams.q` |
+| — | SPEC `shared/fg.tex` §Attestations and chain state; parameters | FG parameters, the quorum rule (stock: `q = ⌈2n/3⌉` signers), `K_W = 1` | — | `Consensus.Goldilocks.FG.FGParams`, `Consensus.Goldilocks.FG.QuorumRule`, `Consensus.Goldilocks.FG.QuorumRule.stock`, `Consensus.Goldilocks.FG.FGParams.q` |
 | — | SPEC `shared/fg.tex` attestation, chain state, `previous_height_justified` | attestation, FG view of a block, chain state | — | `Consensus.Goldilocks.FG.Att`, `Consensus.Goldilocks.FG.FGBlock`, `Consensus.Goldilocks.FG.ChainState`, `Consensus.Goldilocks.FG.ChainState.previousHeightJustified` |
-| — | SPEC `shared/fg.tex` Figure "FG: state transition" (loose BJ gate) | `valid_attestation`, `process_attestation`, `process_height_events`, `state_transition` (without SPEC's `assert B.proposer = proposer(B.slot)`: the proposer is the run law `LocalRun.proposerCredential`, see F.3 below and the C0.5 (b) and Admissibility notes), the chain fold | — | `Consensus.Goldilocks.FG.Att.WellFormed`, `Consensus.Goldilocks.FG.ChainState.validAtt`, `Consensus.Goldilocks.FG.ChainState.processAtt`, `Consensus.Goldilocks.FG.FGParams.heightEvents`, `Consensus.Goldilocks.FG.FGParams.stateTransition`, `Consensus.Goldilocks.FG.FGParams.chainState` |
+| — | SPEC `shared/fg.tex` Figure "FG: state transition" (loose BJ gate) | `valid_attestation`, `process_attestation`, `process_height_events`, `state_transition` (without SPEC's `assert B.proposer = proposer(B.slot)`: the proposer is the run law `LocalRun.proposerCredential`, see F.3 below and the C0.5 (b) and Admissibility notes), the chain fold | — | `Consensus.Goldilocks.FG.Att.WellFormed`, `Consensus.Goldilocks.FG.ChainState.validAtt`, `Consensus.Goldilocks.FG.ChainState.processAtt`, `Consensus.Goldilocks.FG.QuorumStep.heightEvents`, `Consensus.Goldilocks.FG.FGParams.stateTransition`, `Consensus.Goldilocks.FG.FGParams.chainState` |
 | — | SPEC `shared/fg.tex` §Validator client (entry-state read, set-valued timeouts, lock-first `height_pair`) | record, `permits`, `finality_pair`, `height_pair`, `create_attestation`, a client run | — | `Consensus.Goldilocks.FG.Record`, `Consensus.Goldilocks.FG.Record.createAtt`, `Consensus.Goldilocks.FG.Record.run` |
 | — | SPEC `shared/fg.tex` §Slashing conditions (weakened E1) | E1, E2, slashable | — | `Consensus.Goldilocks.FG.slashable` |
 | G1.1 | CLAIMS G1.1 | quorum intersection | `M₁` | `Consensus.Goldilocks.FG.QuorumIntersection` |
 | G0.2 | CLAIMS G0.2 (a), (c) part, (d) without the entry blocks, (e) | chain-state invariants | `M₁` | `Consensus.Goldilocks.FG.ChainInvariants` |
 | G0.2 | CLAIMS G0.2 (b), (h), (i) | height step, entry constancy | `M₁` | `Consensus.Goldilocks.FG.HeightStep` |
-| G0.7 | CLAIMS G0.7 (c) | gated consumption (I7 restated) | `M₁` | `Consensus.Goldilocks.FG.GatedConsumption` |
 | G0.8 | CLAIMS G0.8 | finality before the gate | `M₁` | `Consensus.Goldilocks.FG.FinalityBeforeGate` |
 | G0.9 | CLAIMS G0.9 | retention | `M₁` | `Consensus.Goldilocks.FG.Retention` |
 | G0.10 | CLAIMS G0.10 | aggregation at an entry whose previous height is justified | `M₁` | `Consensus.Goldilocks.FG.Aggregation` |
@@ -97,8 +96,9 @@ Compose/AnyAC; G0.6 is now C0.3: Compose/AnyAC; G1.5: Simulation).
 
 Not transcribed in `M₁`: G0.2 (f), (g) (quorum witnesses on the chain; used inside the G1.3 proof) and (c)'s
 `F ⪯ J ⪯ T_h ⪯ L` with the entry blocks (they need parent links, which `FGBlock` lists leave implicit), G0.7 (a)
-(it restates the definition) and (b) (target bits persist while the height is current: not covered, `HeightStep` says nothing of the
-target bits; deferred), F.1–F.4 (schedule,
+(it restates the definition), (b) (target bits persist while the height is current: not covered, `HeightStep` says nothing of the
+target bits; deferred) and (c) (argued on paper only: its Lean statement and proof are removed, since no proof used
+them), F.1–F.4 (schedule,
 tree, digests, readiness: run-level or generic). Witnesses in `ConsensusLeanTest/Goldilocks/FG/Statements.lean`, labelled by kind there: (a) `conflicting_finalizations`; (b)
 `oneValidator_finalizes`, `previousHeightJustified_entry_after_justification`, `gate_keeps_target_quorum`; and the retention limit
 witness `window_drops_unfinalized` (the window drops an unfinalized pair).

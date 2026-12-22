@@ -124,7 +124,7 @@ include hf hsrc
 
 /-- **G4, Lo.** Under Lo (`Pr` not strictly below `Σ.J`) with a supported head above `Pr`, `Pr`
 is in the viable tree of the frozen domain. -/
-theorem viable_in_frozen_of_lo
+theorem viable_in_frozen_of_lo [P.fg.StockRule]
     (hLo : ¬ (Goldilocks.Anc (U) Pr (st y i).J ∧ Pr ≠ (st y i).J))
     (hhead : ∃ W ∈ Hd, Goldilocks.Anc (U) Pr W) :
     Pr ∈ (st y i).toFrame.viableTree Fz := by
@@ -194,7 +194,7 @@ private theorem hi_facts
 /-- **G4, Hi in a top frame** (`h_max = h_j + 1`). Under Hi (`Pr ≺ Σ.J`), the supported head above
 the source of an honest target vote for `Σ.J` is frozen, above `Σ.J` and viable, so `Pr` is in the
 viable tree of the frozen domain. No supported head above `Pr` is needed. -/
-theorem viable_in_frozen_of_hi_top
+theorem viable_in_frozen_of_hi_top [P.fg.StockRule]
     (hHi : Goldilocks.Anc (U) Pr (st y i).J ∧ Pr ≠ (st y i).J)
     (htop : (st y i).hmax = (st y i).hj + 1) :
     Pr ∈ (st y i).toFrame.viableTree Fz := by
@@ -218,7 +218,7 @@ theorem viable_in_frozen_of_hi_top
 crossing row at `h_max − 1` is higher than `Σ.J`, hence than `Pr`, so it is above `Pr`; the
 supported head above its source is frozen and viable, so `Pr` is in the viable tree of the frozen
 domain. -/
-theorem viable_in_frozen_of_hi_wide
+theorem viable_in_frozen_of_hi_wide [P.fg.StockRule]
     (hHi : Goldilocks.Anc (U) Pr (st y i).J ∧ Pr ≠ (st y i).J)
     (hgap : (st y i).hj + 1 < (st y i).hmax) :
     Pr ∈ (st y i).toFrame.viableTree Fz := by
@@ -238,7 +238,7 @@ theorem viable_in_frozen_of_hi_wide
   · exact Or.inr ⟨by omega, Or.inl hgap⟩
 
 /-- **G4, Hi.** Under Hi (`Pr ≺ Σ.J`), `Pr` is in the viable tree of the frozen domain. -/
-theorem viable_in_frozen_of_hi
+theorem viable_in_frozen_of_hi [P.fg.StockRule]
     (hHi : Goldilocks.Anc (U) Pr (st y i).J ∧ Pr ≠ (st y i).J) :
     Pr ∈ (st y i).toFrame.viableTree Fz := by
   obtain ⟨-, -, hjm⟩ := justified_facts hw hy hi

@@ -1,6 +1,5 @@
 module
-public import Mathlib.Data.Fintype.Card
-public import ConsensusLean.Init
+public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 
 @[expose] public section
 
@@ -9,10 +8,10 @@ public import ConsensusLean.Init
 The finality gadget of the Goldilocks spec as pure functions of a chain
 (`specs/goldilocks/tex/shared/fg.tex` §"Attestations and chain state",
 Figure "FG: state transition"; loose BJ). Blocks are seen through
-`FGBlock`: their root, slot, proposer and attestations; the instance computes the
+`FGBlock`: their root, slot, proposer, attestations and input; the instance computes the
 root as the digest of the block, and a chain lists the blocks from genesis, so the
-parent links are implicit. Validators are `Fin n`, every weight is `1`, and the quorum
-is `q = ⌈2n/3⌉`.
+parent links are implicit. Validators are `Fin n`. Which signers are a quorum is a parameter, the
+quorum rule (`FGParams.quorum`); the stock rule asks for `q = ⌈2n/3⌉` signers.
 
 A chain is a list of blocks, oldest first, genesis implicit before the first.
 
@@ -23,7 +22,7 @@ This module holds only what the Challenge statements reach; the chain state of a
 namespace Consensus.Goldilocks.FG
 
 /-- The FG parameters: `n ≥ 1` validators, the timeout delay `δt` in slots, the
-genesis root. The proposer schedule is not runtime data.
+genesis root and the quorum rule. The proposer schedule is not runtime data.
 The FG window is `K_W = 1` (`KW`). -/
 structure FGParams where
   /-- The number of validators. -/
@@ -33,55 +32,20 @@ structure FGParams where
   δt : Nat
   /-- The root of genesis. -/
   genesis : Nat
+  /-- The quorum rule, read by every quorum test of the transition. -/
+  quorum : QuorumRule n := .stock n hn
 
 namespace FGParams
 
 variable (gp : FGParams)
 
-/-- The quorum `q = ⌈2n/3⌉`. -/
+/-- The count of the stock quorum rule, `q = ⌈2n/3⌉`. The transition reads the rule, not `q`. -/
 def q : Nat := (2 * gp.n + 2) / 3
 
 /-- The FG window `K_W = 1`: keep only the newest pending pair. -/
 def KW : Nat := 1
 
 end FGParams
-
-/-- An attestation `(val_index, h, T, τ, h_f, T_f)`: its height pair names the block
-`T` (by root) at height `h`, a timeout when `timeout`; its finality pair is
-`fin = some (h_f, T_f)` or empty. -/
-structure Att (n : Nat) where
-  /-- The signer. -/
-  val : Fin n
-  /-- The height of the height pair. -/
-  h : Nat
-  /-- The root that the height pair names. -/
-  T : Nat
-  /-- Whether the height pair is a timeout. -/
-  timeout : Bool
-  /-- The finality pair `(h_f, T_f)`, or none. -/
-  fin : Option (Nat × Nat)
-  deriving DecidableEq
-
-/-- The forms of an attestation (fg.tex): `h ≥ 1`, and a finality pair is below the
-height pair. A block's attestations pass the wire checks (composition.tex §Blocks). -/
-def Att.WellFormed {n : Nat} (a : Att n) : Prop := 1 ≤ a.h ∧ ∀ p ∈ a.fin.toList, p.1 < a.h
-
-instance {n : Nat} (a : Att n) : Decidable a.WellFormed :=
-  inferInstanceAs (Decidable (1 ≤ a.h ∧ ∀ p ∈ a.fin.toList, p.1 < a.h))
-
-/-- What the FG sees of a block: root, slot, proposer and the attestation list
-(order and repeats are content). The proposer is carried but read by no FG function: the paper's
-`state_transition` proposer assertion is the run's credential (`stateTransition`,
-`docs/decisions.md` §"Goldilocks model choices"). -/
-structure FGBlock (n : Nat) where
-  /-- The root of the block. -/
-  root : Nat
-  /-- The slot of the block. -/
-  slot : Nat
-  /-- The proposer index. -/
-  proposer : Fin n
-  /-- The attestations that the block carries. -/
-  atts : List (Att n)
 
 /-- The chain state `σ = (L, s, h, T_h, target, progress, pending, fin, J, h_j, F, h_F)`
 of fg.tex, with blocks named by root; `ThSlot` is the slot of `T_h` (the timeout arm
@@ -113,6 +77,9 @@ structure ChainState (n : Nat) where
   F : Nat
   /-- Its height. -/
   hF : Nat
+  /-- The chain itself, oldest block first, genesis excluded, up to `L`. Only the quorum rule reads
+  it, for the tests of the next block. -/
+  chain : List (FGBlock n)
 
 namespace ChainState
 
@@ -133,6 +100,7 @@ def init (gp : FGParams) : ChainState gp.n where
   hj := 0
   F := gp.genesis
   hF := 0
+  chain := []
 
 /-- The height has its *previous height justified* (`previous_height_justified`): the chain
 entered it by justifying its predecessor. -/
@@ -171,65 +139,73 @@ def advance (σ : ChainState n) : ChainState n :=
 
 end ChainState
 
-namespace FGParams
+/-! The height events of a block, for the quorum test `Q` that the block uses. -/
+namespace QuorumStep
 
-variable (gp : FGParams)
+variable {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
 
 /-- The pending pair with the greatest height among those with a finality quorum
 (the first of equal heights). -/
-def bestFinal (σ : ChainState gp.n) : Option (Nat × Nat) :=
+def bestFinal (σ : ChainState n) : Option (Nat × Nat) :=
   σ.pending.foldl (fun acc p =>
-    if gp.q ≤ (σ.fin p.1).card then
+    if Q (σ.fin p.1) then
       match acc with
       | none => some p
       | some r => if r.1 < p.1 then some p else some r
     else acc) none
 
 /-- The finality step and the prune of `process_height_events`. -/
-def finalizePrune (σ : ChainState gp.n) : ChainState gp.n :=
-  let σ₁ : ChainState gp.n :=
-    match gp.bestFinal σ with
+def finalizePrune (σ : ChainState n) : ChainState n :=
+  let σ₁ := match bestFinal Q σ with
     | some p => { σ with F := p.2, hF := p.1 }
     | none => σ
   { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) }
 
 /-- The loose-BJ justification test, read after the finality step: a target quorum,
 and at a height whose previous height is justified a finalized predecessor. -/
-def justifies (σ : ChainState gp.n) : Prop :=
-  gp.q ≤ σ.target.card ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)
+def justifies (σ : ChainState n) : Prop :=
+  Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)
 
-instance (σ : ChainState gp.n) : Decidable (gp.justifies σ) :=
-  inferInstanceAs (Decidable (gp.q ≤ σ.target.card ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)))
+instance (σ : ChainState n) : Decidable (justifies Q σ) :=
+  inferInstanceAs (Decidable (Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)))
 
 /-- The timeout test: a progress quorum and an entry at least `δt` slots old. -/
-def timesOut (σ : ChainState gp.n) : Prop :=
-  gp.q ≤ σ.prog.card ∧ σ.ThSlot + gp.δt ≤ σ.s
+def timesOut (δt : Nat) (σ : ChainState n) : Prop :=
+  Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s
 
-instance (σ : ChainState gp.n) : Decidable (gp.timesOut σ) :=
-  inferInstanceAs (Decidable (gp.q ≤ σ.prog.card ∧ σ.ThSlot + gp.δt ≤ σ.s))
+instance (δt : Nat) (σ : ChainState n) : Decidable (timesOut Q δt σ) :=
+  inferInstanceAs (Decidable (Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s))
 
 /-- `process_height_events`: finalize, prune, then justify (and append the entry,
 keeping the newest `K_W` pairs) or time out. -/
-def heightEvents (σ : ChainState gp.n) : ChainState gp.n :=
-  let σ₁ := gp.finalizePrune σ
-  if gp.justifies σ₁ then
+def heightEvents (δt : Nat) (σ : ChainState n) : ChainState n :=
+  let σ₁ := finalizePrune Q σ
+  if justifies Q σ₁ then
     let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
     ChainState.advance
-      { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - KW),
+      { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - FGParams.KW),
                 fin := Function.update σ₁.fin σ₁.h ∅ }
-  else if gp.timesOut σ₁ then ChainState.advance σ₁
+  else if timesOut Q δt σ₁ then ChainState.advance σ₁
   else σ₁
+
+end QuorumStep
+
+namespace FGParams
+
+variable (gp : FGParams)
 
 /-- `state_transition`: the assertions (increasing slot, every
 attestation well formed and valid against the parent's state), then count the
-attestations in order, set the latest block, and run the height events. `none`:
-refused. Proposer-role syntax is checked when decoding the wire block; membership
+attestations in order, set the latest block, append it to the chain, and run the height events with
+the quorum rule at the parent's chain. `none`: refused.
+Proposer-role syntax is checked when decoding the wire block; membership
 in the run's selected proposer role is supplied by the execution's credentials. -/
 def stateTransition (σ : ChainState gp.n) (B : FGBlock gp.n) : Option (ChainState gp.n) :=
   if σ.s < B.slot ∧
       ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a then
-    some (gp.heightEvents
-      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root })
+    some (QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
+        L := B.root, chain := σ.chain ++ [B] })
   else none
 
 end FGParams

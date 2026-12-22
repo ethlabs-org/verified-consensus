@@ -169,18 +169,19 @@ def Coverage : Prop :=
         ∃ F ∈ (tr.store p₁ (i₁ + 1)).tree, F.root = ((tr.store p₁ (i₁ + 1)).σ Z.root).F ∧
           (tr.store p₁ (i₁ + 1)).Anc T₁ F
 
-/-- The FGStore trace statements under growing faults. -/
+/-- The FGStore trace statements under growing faults, for the stock quorum rule: each counts
+signers. -/
 structure FGStoreTraceAt : Prop where
-  finalizedSafety : FinalizedSafety P ACP
-  quorumFreeEntries : QuorumFreeEntries P ACP
+  finalizedSafety : ∀ [P.fg.StockRule], FinalizedSafety P ACP
+  quorumFreeEntries : ∀ [P.fg.StockRule], QuorumFreeEntries P ACP
 
-/-- The FGStore service statements under growing faults (`CacheAcceptance` binds no honest set
-and is the static one). -/
+/-- The FGStore service statements under growing faults, for the stock quorum rule: a good window
+counts signers (`CacheAcceptance` binds no honest set and is the static one). -/
 structure FGStoreServiceAt : Prop where
-  previousHeightJustifiedEntry : PreviousHeightJustifiedEntry P ACP
-  previousHeightNotJustifiedEntry : PreviousHeightNotJustifiedEntry P ACP
-  crossing : Crossing P ACP
-  coverage : Coverage P ACP
+  previousHeightJustifiedEntry : ∀ [P.fg.StockRule], PreviousHeightJustifiedEntry P ACP
+  previousHeightNotJustifiedEntry : ∀ [P.fg.StockRule], PreviousHeightNotJustifiedEntry P ACP
+  crossing : ∀ [P.fg.StockRule], Crossing P ACP
+  coverage : ∀ [P.fg.StockRule], Coverage P ACP
 
 /-- **FGStore, part 2, under growing faults.** -/
 def FGStoreTrace : Prop := ∀ (P : Params) (ACP : Type), FGStoreTraceAt P ACP

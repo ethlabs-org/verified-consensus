@@ -255,7 +255,7 @@ variable {P : Params} {A : NodeAC P}
 
 /-- A P-U viable held block is above finality. In the predecessor-height top case use
 `F ⪯ J ⪯ Q`; all other cases are strictly above `hj` and use the existing G1.2 proof. -/
-private theorem finalized_below_viable {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+private theorem finalized_below_viable [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hR : st.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub : st.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
@@ -300,7 +300,7 @@ variable {sp : ACParams}
 /-- V-B4: a write-frame viable head remains a viable head at later cuts in the P-U window.
 The only new geometric step is `finalized_below_viable`; the rest is the stock persistence
 argument, with fixed maximum height and top status in place of the old merged floor. -/
-private theorem viableHead_persists_of_window
+private theorem viableHead_persists_of_window [sp.toParams.fg.StockRule]
     {lo hi : Time} {M : Nat} {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) lo hi M isTop J)
     (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
@@ -355,7 +355,7 @@ private theorem viableHead_persists_of_window
 
 /-- An earlier action supplies a frozen viable descendant of the current F-root, in both
 top and gap windows. No non-top premise or common-J fallback is needed. -/
-private theorem root_witness_of_earlier_call
+private theorem root_witness_of_earlier_call [sp.toParams.fg.StockRule]
     {lo hi g : Time} {M : Nat} {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) lo hi M isTop J)
     (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
@@ -486,7 +486,7 @@ theorem old_lock_witness_withPersistence
 
 /-- The old stored-lock argument uses only F-root monotonicity and persistence of a
 write-frame viable witness; its AC write provenance is unchanged. -/
-private theorem old_lock_witness {s₀ M : Nat} {hi : Time}
+private theorem old_lock_witness [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi : Time}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) (sp.ts s₀) hi M isTop J)
     (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr ini)
@@ -574,7 +574,7 @@ theorem live_old_lock_witness_withPersistence
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hr.coherent hPhi.1 hPhi.2 hC hCQ hQv.1))⟩
 
 /-- A live old read-point lock inherits the frozen viable witness of its stored origin. -/
-private theorem live_old_lock_witness {s₀ M : Nat} {hi : Time}
+private theorem live_old_lock_witness [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi : Time}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) (sp.ts s₀) hi M isTop J)
     (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr ini)
@@ -817,7 +817,7 @@ theorem vote_head_classification_withWitness_atWith
   exact ⟨Hd, hHd, hHDr, Or.inr ⟨hA, l, hl, hs, a, hai, D, CV,
     hac.localRun.antitone hat hy, ho, ht, L, hL, hLr, hHL, hLD⟩⟩
 
-theorem vote_head_classification_of_service_at {s₀ M : Nat} {hi : Time}
+theorem vote_head_classification_of_service_at [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi : Time}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) hi M isTop J)
     {K : AC.CommitteeDict sp.n}

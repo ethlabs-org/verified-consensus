@@ -68,7 +68,7 @@ honest anchor `X` (proposal cut `kX`, parent `Pr`) with `A ⪯ Pr` in the propos
 `σ[Pr]` is still at the height of `A`, a quorum of target attestations for its entry signed by `v`,
 each by a signer still honest at `v + hold` (the release hold of the HS premises), gives
 `σ[A].h + 1 ≤ σ[X].h` on the post-store. -/
-theorem anchor_height_step_or_crossed_at
+theorem anchor_height_step_or_crossed_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {g ΔF v b hold : Time}
@@ -114,7 +114,7 @@ theorem anchor_height_step_or_crossed_at
 
 /-- **An anchor step from `anchor_height_step_or_crossed_at`.** With its premises,
 `AnchorStepAt tr H A X`, observed at the proposer of `X` at the proposal cut and just after it. -/
-theorem anchorStep_of_or_crossed_at
+theorem anchorStep_of_or_crossed_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {g ΔF v b hold : Time}
@@ -167,7 +167,7 @@ theorem report_slot_le_time_at
 `C` of a node honest at its report, after the drain, at height above `h`, and an honest proposal
 `P` of a slot `s` with `t_r + Δ ≤ t_s ≤ b`: the parent `Pr` of `P` is an honest block above `C`,
 of height above `h` at every holder honest at an observation time after the holder's cuts. -/
-theorem crossed_parents_above_upTo_at {g ΔF a b : Time}
+theorem crossed_parents_above_upTo_at [sp.toParams.fg.StockRule] {g ΔF a b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {r : Nat} (hz : z ∈ H (tr.time r)) {ell : ACLabel (goldilocksNode sp)}

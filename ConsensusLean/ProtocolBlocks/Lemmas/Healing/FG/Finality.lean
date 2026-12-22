@@ -25,7 +25,8 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 private theorem step_pairs {n : Nat} (test : Finset (Fin n) → Prop) [DecidablePred test]
     (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (h : σ' = FG.QuorumStep.heightEvents test δt
-      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root })
+      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with
+        L := B.root, chain := σ.chain ++ [B] })
     (Q : Nat × Nat → Prop)
     (hp : ∀ p ∈ σ.pending, Q p) (hF : Q (σ.hF, σ.F)) (hE : Q (σ.h, σ.Th)) :
     (∀ p ∈ σ'.pending, Q p) ∧ Q (σ'.hF, σ'.F) := by
@@ -34,7 +35,8 @@ private theorem step_pairs {n : Nat} (test : Finset (Fin n) → Prop) [Decidable
   rw [he]
   dsimp only
   obtain ⟨F, hF', σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases test δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   have hpend : ∀ r ∈ σ.pending.filter (fun p => hF' < p.1), Q r :=
     fun r hr => hp r (List.mem_of_mem_filter hr)
   have hF₁ : Q (hF', F) := by
@@ -84,7 +86,7 @@ theorem FGStoreExecution.fin_pair_self_entry {ι : Type} {K : QuorumFamily ι P.
       (Or.inr ⟨A, hA, hAr, hAh, hAT⟩)
 
 /-- The stock finalized pair is the initial pair or has a held self-entry witness. -/
-theorem fin_pair_self_entry (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
+theorem fin_pair_self_entry [P.fg.StockRule] (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
     (hX : X ∈ st.tree) :
     ((st.σ X.root).F = P.genesisRoot ∧ (st.σ X.root).hF = 0) ∨ ∃ W ∈ st.tree,
       W.root = (st.σ X.root).F ∧ (st.σ W.root).h = (st.σ X.root).hF ∧
@@ -164,7 +166,8 @@ theorem FGStoreExecution.replay_finalized_below_justification {P : Goldilocks.Pa
 
 /-- A retained justification at least as high as a replay-finalized target covers that
 target. At equal height the retained carrier supplies the common descendant and self-entries. -/
-theorem replay_finalized_below_justification {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
+theorem replay_finalized_below_justification {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
+    {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {x y : Fin P.n} (hx : x ∈ H) (hy : y ∈ H) {i j : Nat} {B X Y J : NodeBlock P ACP}
@@ -306,7 +309,8 @@ theorem accepted_replay_finalized_cachedWith {P : Goldilocks.Params} {ACP : Type
 
 /-- Successful acceptance transfers replay finality into the actual cache when the old
 cache is below the target. The inserted store is used only through its actual post-state. -/
-theorem accepted_replay_finalized_cached {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
+theorem accepted_replay_finalized_cached {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
+    {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B X : NodeBlock P ACP}
@@ -477,7 +481,8 @@ private theorem actual_current {n : Nat} (test : Finset (Fin n) → Prop)
 private theorem actual_step_bits {n : Nat} (test : Finset (Fin n) → Prop)
     [DecidablePred test] (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (he : σ' = FG.QuorumStep.heightEvents test δt
-      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root }) :
+      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with
+        L := B.root, chain := σ.chain ++ [B] }) :
     (σ'.h = σ.h ∧ σ'.Th = σ.Th ∧
       (∀ pr ∈ σ'.pending, pr ∈ σ.pending) ∧
       σ'.prog = (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).prog ∧
@@ -675,8 +680,8 @@ private theorem actual_step_current {P : Goldilocks.Params} {ACP : Type} {acp₀
   have he := (E.step_sound _ _ _ ht).2.2
   simp only [C.view_stateAt, C.block_view] at he
   change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-    { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot }
-      with L := Z.root } at he
+    { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot } with
+        L := Z.root, chain := (st.σ Y.root).chain ++ [Z.fgView] } at he
   obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
     { st.σ Y.root with s := Z.slot } Z.fgPayload
   rw [hf] at he
@@ -714,8 +719,8 @@ theorem FGStoreExecution.cross_step_full {P : Goldilocks.Params} {ACP : Type} {a
     have he := (E.step_sound _ _ _ ht).2.2
     simp only [C.view_stateAt, C.block_view] at he
     change st.σ X.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { X.fgPayload.foldl FG.ChainState.processAtt { st.σ Pr.root with s := X.slot }
-        with L := X.root } at he
+      { X.fgPayload.foldl FG.ChainState.processAtt { st.σ Pr.root with s := X.slot } with
+        L := X.root, chain := (st.σ Pr.root).chain ++ [X.fgView] } at he
     obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
       { st.σ Pr.root with s := X.slot } X.fgPayload
     rw [hf] at he

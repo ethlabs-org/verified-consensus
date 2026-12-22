@@ -30,7 +30,7 @@ namespace Consensus.EpbsGoldilocks.Test.G4aRejection.FGWithhold
 
 open Goldilocks Goldilocks.FG
 
-abbrev gp : FGParams := ⟨4, by decide, 6, 0⟩
+abbrev gp : FGParams := ⟨4, by decide, 6, 0, .stock 4 (by decide)⟩
 
 theorem q_eq : gp.q = 3 := rfl
 
@@ -44,10 +44,10 @@ def summary (σ : ChainState 4) : Nat × Nat × Nat × Nat × Nat × Nat :=
   (σ.h, σ.Th, σ.ThSlot, σ.J, σ.hj, σ.hF)
 
 def σY1 : Option (ChainState 4) :=
-  gp.stateTransition (ChainState.init gp) ⟨21, 3, (3 : Fin 4), [a1 0, a1 1, a1 2, a1 3]⟩
+  gp.stateTransition (ChainState.init gp) ⟨21, 3, (3 : Fin 4), [a1 0, a1 1, a1 2, a1 3], 0⟩
 
 def σX1 : Option (ChainState 4) :=
-  gp.stateTransition (ChainState.init gp) ⟨11, 9, (1 : Fin 4), [a1 0, a1 1, a1 2, a1 3]⟩
+  gp.stateTransition (ChainState.init gp) ⟨11, 9, (1 : Fin 4), [a1 0, a1 1, a1 2, a1 3], 0⟩
 
 theorem y1_state : σY1.map summary = some (2, 21, 3, 0, 1, 0) := by decide
 theorem x1_state : σX1.map summary = some (2, 11, 9, 0, 1, 0) := by decide
@@ -55,14 +55,14 @@ theorem x1_state : σX1.map summary = some (2, 11, 9, 0, 1, 0) := by decide
 /-- Without the faulty share the `Y1` quorum is short: height stays 2, `J` stays genesis. -/
 theorem honest_y_short :
     (σY1.bind fun σ => gp.stateTransition σ
-      ⟨22, 14, (3 : Fin 4), [a2 0 21 false, a2 1 21 false]⟩).map summary =
+      ⟨22, 14, (3 : Fin 4), [a2 0 21 false, a2 1 21 false], 0⟩).map summary =
       some (2, 21, 3, 0, 1, 0) := by decide
 
 /-- **Variant (a).** `Y′` carries the withheld faulty vote: height 1 is finalized first, so the
 `justifies` guard holds, `Y1` is justified at height 2 and `Y′` enters height 3. -/
 theorem y'_justifies :
     (σY1.bind fun σ => gp.stateTransition σ
-      ⟨22, 14, (3 : Fin 4), [a2 0 21 false, a2 1 21 false, a2 3 21 false]⟩).map summary =
+      ⟨22, 14, (3 : Fin 4), [a2 0 21 false, a2 1 21 false, a2 3 21 false], 0⟩).map summary =
       some (3, 22, 14, 21, 2, 1) := by decide
 
 /-- An honest validator whose height-2 target is `Y1` may sign a timeout naming `X1`. -/
@@ -76,7 +76,7 @@ finalized, and `B` stays at height 2 (no target quorum; `9 + 6 > 10`). -/
 def bAtts : List (Att 4) := [a2 2 11 false, a2 0 11 true, a2 1 11 true]
 
 def σB : Option (ChainState 4) :=
-  σX1.bind fun σ => gp.stateTransition σ ⟨13, 10, (1 : Fin 4), bAtts⟩
+  σX1.bind fun σ => gp.stateTransition σ ⟨13, 10, (1 : Fin 4), bAtts, 0⟩
 
 theorem b_state : σB.map summary = some (2, 11, 9, 0, 1, 1) := by decide
 
@@ -84,12 +84,12 @@ theorem b_prog : σB.map (fun σ => σ.prog.card) = some 3 := by decide
 
 /-- A C-line block at slot 14 still cannot time out. -/
 theorem c_line_slot14 :
-    (σB.bind fun σ => gp.stateTransition σ ⟨16, 14, (1 : Fin 4), []⟩).map summary =
+    (σB.bind fun σ => gp.stateTransition σ ⟨16, 14, (1 : Fin 4), [], 0⟩).map summary =
       some (2, 11, 9, 0, 1, 1) := by decide
 
 /-- **Variant (b).** `D` (slot 15, child of `B`) times out into height 3; `J` stays genesis. -/
 theorem d_times_out :
-    (σB.bind fun σ => gp.stateTransition σ ⟨14, 15, (3 : Fin 4), []⟩).map summary =
+    (σB.bind fun σ => gp.stateTransition σ ⟨14, 15, (3 : Fin 4), [], 0⟩).map summary =
       some (3, 14, 15, 0, 1, 1) := by decide
 
 variable {P : Goldilocks.Params} {ACP : Type} (st : Store P ACP) (X : NodeBlock P ACP)

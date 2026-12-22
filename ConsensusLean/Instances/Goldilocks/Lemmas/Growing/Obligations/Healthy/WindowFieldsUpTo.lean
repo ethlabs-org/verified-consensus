@@ -30,7 +30,7 @@ variable {hold : Time}
 
 /-- **Window fields from four honest anchors**: proposal cuts with the proposals, the proposer's
 acceptances, the post-store as the proposer's next state, and the chain. -/
-private theorem finalWindow_fields_of_honest_anchors_at
+private theorem finalWindow_fields_of_honest_anchors_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {s : Fin 4 → Nat}
@@ -76,7 +76,7 @@ private theorem strictMono_cut_of_proposesAt_at
 
 /-- **Window cut fields from four honest anchors**, with the cut times, `ordered`, `fresh` (from
 `hq`) and `bounded` (from `hD`). -/
-private theorem finalWindow_cuts_of_honest_anchors_at
+private theorem finalWindow_cuts_of_honest_anchors_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {s : Fin 4 → Nat}

@@ -89,7 +89,7 @@ private theorem read_effective_at
 
 /-- **Finite ready-reader safety under growing faults** through `b`, from the finite service and
 the count shapes through `b`. -/
-theorem sleepy_safe_at {ini}
+theorem sleepy_safe_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {ΔF b : Time} (hb : 0 ≤ b)
     (hsync : Compose.Growing.SleepyServiceBefore tr H ΔF b)

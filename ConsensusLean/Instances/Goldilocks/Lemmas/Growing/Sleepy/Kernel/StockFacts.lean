@@ -17,7 +17,7 @@ open AC (ACParams Payload)
 /-- The stock adapters need only the existing run, collision and cache budget
 premises, without the sleepy invariant or any arming conclusion. The cache rows are target votes
 (`TargetProvenance.cache_target_quorum`), not progress rows. -/
-theorem stock_facts {sp : ACParams} {proposer : Nat → Fin sp.n}
+theorem stock_facts {sp : ACParams} [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
     {tr : GoldilocksTrace sp} {ini : Fin sp.n → (goldilocksNode sp).State} {b : Time}
     (run : Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

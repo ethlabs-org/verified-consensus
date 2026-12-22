@@ -43,7 +43,8 @@ private theorem replay_prog {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι 
   let B := E.block b
   obtain ⟨F, hF, σ, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
     (K.model (E.index s)).Q gp.δt
-    { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q }
+    { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q,
+              chain := σ₀.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · simp [FG.ChainState.advance]
   · simp [FG.ChainState.advance]
@@ -94,10 +95,12 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
       let B := E.block (C.embed Z)
       obtain ⟨F, hF, σ, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
         (K.model (E.index (C.stateAt X.root))).Q P.fg.δt
-        { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q }
+        { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q,
+                  chain := σ₀.chain ++ [B] }
       have hcross : (FG.QuorumStep.heightEvents
           (K.model (E.index (C.stateAt X.root))).Q P.fg.δt
-          { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q }).h = σ₀.h + 1 := by
+          { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q,
+                    chain := σ₀.chain ++ [B] }).h = σ₀.h + 1 := by
         rcases hcase with ⟨_, he'⟩ | ⟨_, _, he'⟩ | ⟨-, -, he'⟩
         · rw [he']; rfl
         · rw [he']; rfl
@@ -113,6 +116,7 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
         { E.view (C.stateAt X.root) with
           s := (E.block (C.embed Z)).slot
           L := (E.block (C.embed Z)).root
+          chain := (E.view (C.stateAt X.root)).chain ++ [E.block (C.embed Z)]
           fin := f, prog := p, target := q } hsub hcross
       have hQ := htest.quorum _
       refine ⟨X, Z, E.index (C.stateAt X.root), votes, hAX, .refl, hX, hZ, hp,
@@ -228,7 +232,8 @@ theorem J_height_le (hr : st.Reachable acp₀) {W J : NodeBlock P ACP}
 `Store.quorum_free_entries` at one store). If no honest signer has an attestation naming `E` on a
 block of the store and the faulty validators are fewer than `q`, then every block above an
 ancestor with entry `E` keeps that ancestor's height and the entry `E`. -/
-theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
+theorem entry_kept [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
+    (hq : Hᶜ.ncard < P.fg.q)
     {E : NodeBlock P ACP}
     (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
     {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
@@ -259,7 +264,7 @@ theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.nca
 the store that conflicts with `B`, no honest signer has an attestation naming it on a block of
 the store: otherwise its entry is kept above it (`entry_kept`), against `h_j < h` at the block
 whose state justifies it. A genesis `Σ.J` is below `B`. -/
-theorem J_compatible_of_rows (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
+theorem J_compatible_of_rows [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     (hq : Hᶜ.ncard < P.fg.q) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
     {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
     (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.Duties
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -16,6 +17,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -110,7 +112,7 @@ a block `B` on a held `W` with `σ[W].h = h_j` and `J ⪯ W` that carries every 
 `proposal_attestations` for `W` enters a height above `h_j`: it counts `J`'s justification
 quorum and, at an entry whose previous height is justified, the predecessor's finality
 quorum, both on the chain of a held justification of `J`. -/
-theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
+theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     (hh : (st.σ W.root).h = st.hj) (hJW : st.Anc st.J W)
     {B : FGBlock P.n} (hB : ∀ a ∈ st.proposalAttestations W, a ∈ B.atts) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ W.root) B = some σ') : st.hj < σ'.h := by
@@ -238,7 +240,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     rcases hc with hc | ⟨hah, haT⟩
     · omega
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
-  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
+  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ (P.fg.on_iff.2 htq)
+    fun hb hp => P.fg.on_iff.2 (hfq hb hp)
   have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
     have e := FGParams.chainState_append P.fg (cW.map Block.fgView) B
     rw [hcW] at e
@@ -265,7 +268,8 @@ theorem hmax_pred_le_of_isViable {D : NodeBlock P ACP} (hv : st.IsViable D)
   rcases (Store.isViable_iff st D).1 hv with h | ⟨h, -⟩ <;> omega
 
 /-- A proposal on a viable parent crosses the store's justified height. -/
-theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree) (hv : st.IsViable D)
+theorem hj_lt_of_isViable [P.fg.StockRule] {D : NodeBlock P ACP} (hD : D ∈ st.tree)
+    (hv : st.IsViable D)
     {B : FGBlock P.n} (hB : ∀ a ∈ st.proposalAttestations D, a ∈ B.atts) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hj < σ'.h := by
   have hj := ProtocolBlocks.hj_lt_hmax_of_reachable hr

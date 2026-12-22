@@ -208,7 +208,7 @@ theorem chainBlocks_eq_some : ∀ {τ r : Nat} {B : N1.Blk},
 
 section Transition
 
-variable (gp : FG.FGParams) (hq : gp.q = 1)
+variable (gp : FG.FGParams) [gp.StockRule] (hq : gp.q = 1)
 
 include hq in
 /-- The transition of a block of slot `m + 1 ≥ 3` carrying the target of the entry `R` at the
@@ -228,21 +228,21 @@ theorem trans_gen {m : Nat} (hm : 2 ≤ m) (σ : FG.ChainState gp.n) (B : FG.FGB
     rw [List.mem_singleton] at ha; subst ha
     exact ⟨by simp [FG.Att.WellFormed]; omega, Or.inl ⟨hh.symm, hTh.symm⟩⟩⟩]
   refine ⟨_, rfl, ?_⟩
-  simp [hatts, FG.ChainState.processAtt, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
-    FG.FGParams.bestFinal, FG.FGParams.justifies, FG.ChainState.advance,
+  simp [hatts, FG.ChainState.processAtt, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune,
+    FG.QuorumStep.bestFinal, FG.QuorumStep.justifies, FG.ChainState.advance,
     FG.ChainState.previousHeightJustified,
-    FG.FGParams.KW, hq, hh, hTh, htg, hpg, hpd, hhj, hsl]
+    FG.FGParams.KW, gp.on_iff, hq, hh, hTh, htg, hpg, hpd, hhj, hsl]
 
 include hq in
 /-- The transition of the slot-`1` block on genesis, with no attestation. -/
 theorem trans_zero (σ : FG.ChainState gp.n) (B : FG.FGBlock gp.n) (hs : σ.s = 0)
     (hpg : σ.prog = ∅) (htg : σ.target = ∅) (hpd : σ.pending = [])
     (hsl : B.slot = 1) (hatts : B.atts = []) :
-    gp.stateTransition σ B = some { σ with s := 1, L := B.root } := by
+    gp.stateTransition σ B = some { σ with s := 1, L := B.root, chain := σ.chain ++ [B] } := by
   unfold FG.FGParams.stateTransition
   rw [ite_pos ⟨by rw [hs, hsl]; omega, by simp [hatts]⟩]
-  simp [hatts, FG.FGParams.heightEvents, FG.FGParams.finalizePrune, FG.FGParams.bestFinal,
-    FG.FGParams.justifies, FG.FGParams.timesOut, hq, htg, hpg, hpd, hsl]
+  simp [hatts, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune, FG.QuorumStep.bestFinal,
+    FG.QuorumStep.justifies, FG.QuorumStep.timesOut, gp.on_iff, hq, htg, hpg, hpd, hsl]
 
 include hq in
 /-- The transition of the slot-`2` block, carrying the target of genesis at height `1`: it
@@ -261,10 +261,10 @@ theorem trans_one (σ : FG.ChainState gp.n) (B : FG.FGBlock gp.n) (v : Fin gp.n)
     rw [List.mem_singleton] at ha; subst ha
     exact ⟨by simp [FG.Att.WellFormed], Or.inl ⟨hh.symm, hTh.symm⟩⟩⟩]
   refine ⟨_, rfl, ?_⟩
-  simp [hatts, FG.ChainState.processAtt, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
-    FG.FGParams.bestFinal, FG.FGParams.justifies, FG.ChainState.advance,
+  simp [hatts, FG.ChainState.processAtt, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune,
+    FG.QuorumStep.bestFinal, FG.QuorumStep.justifies, FG.ChainState.advance,
     FG.ChainState.previousHeightJustified,
-    FG.FGParams.KW, hq, hh, hTh, htg, hpg, hpd, hhj, hsl, hF, hhF]
+    FG.FGParams.KW, gp.on_iff, hq, hh, hTh, htg, hpg, hpd, hhj, hsl, hF, hhF]
 
 end Transition
 
@@ -301,7 +301,8 @@ theorem eroot_pred {m : Nat} (hm : 2 ≤ m) : eroot (m - 1) = (blk (jexp m)).roo
   split_ifs <;> omega
 
 /-- The chain state of the next block on the chain. -/
-theorem shape_trans {m : Nat} {σ : FG.ChainState sp1.n} (hS : Shape m σ) :
+theorem shape_trans {m : Nat} {σ : FG.ChainState sp1.n}
+    (hS : Shape m σ) :
     ∃ σ', sp1.toParams.fg.stateTransition σ (blk (m + 1)).fgView = some σ' ∧ Shape (m + 1) σ' := by
   rcases m with _ | _ | m
   · refine ⟨_, trans_zero sp1.toParams.fg rfl σ (blk 1).fgView hS.s hS.prog hS.target hS.pending
@@ -478,7 +479,8 @@ theorem shape_update {τ : Nat} (σf : Nat → FG.ChainState sp1.n) (σ0 : FG.Ch
   · rw [show m = τ + 1 by omega, Function.update_self]; exact h0
 
 /-- **The FG accepts the next block of the chain.** -/
-theorem fgGood_onBlock {fg : Store sp1.toParams N1.Payload} {τ : Nat} (h : FGGood fg τ)
+theorem fgGood_onBlock {fg : Store sp1.toParams N1.Payload} {τ : Nat}
+    (h : FGGood fg τ)
     (hatts : ∀ a ∈ (blk (τ + 1)).fgPayload, a ∈ fg.atts) :
     ∃ fg', fg.onBlock (blk (τ + 1)) = some fg' ∧ FGGood fg' (τ + 1) ∧ fg'.atts = fg.atts := by
   obtain ⟨σ', hσ', hS'⟩ := shape_trans (h.sigma τ le_rfl)

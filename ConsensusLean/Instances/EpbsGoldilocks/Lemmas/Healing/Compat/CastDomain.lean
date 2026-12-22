@@ -106,7 +106,8 @@ theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header s
 
 /-- A high self-entry of a chain that advanced past its height has a row on its exact root,
 signed by a validator outside the faulty set. -/
-theorem cast_left_entry_row {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
+theorem cast_left_entry_row [sp.toParams.fg.StockRule] {st : Store sp.toParams (Header sp.n)}
+    {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q)
     {E C : Beacon sp.n} (hC : C ∈ st.tree) (hET : (st.σ E.root).Th = E.root)
     (hEh : 1 ≤ (st.σ E.root).h) (hEC : st.Anc E C)
@@ -149,7 +150,8 @@ theorem cast_frozen_line {st : Store sp.toParams (Header sp.n)} {acp₀ : Header
 /-- **The frozen line supplies the recorded walk domain.** Only high honest rows matter for
 the FG witness. A row whose entry is not below `P` must supply a frozen common descendant.
 The FULL checks on the already frozen line are independent of this FG argument. -/
-theorem walkDomain_of_frozen_rows {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
+theorem walkDomain_of_frozen_rows [sp.toParams.fg.StockRule] {st : Store sp.toParams (Header sp.n)}
+    {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q)
     {P : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
     {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {A : State sp.n} {t : Time} :

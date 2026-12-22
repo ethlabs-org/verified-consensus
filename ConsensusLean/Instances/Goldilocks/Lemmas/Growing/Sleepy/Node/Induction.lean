@@ -38,7 +38,8 @@ from the floors `rL`, `rO ≤ s₀`: the seed `P_{s₀}`, `V_{s₀}`; the commit
 `s + 1 > s₀`, the live locks of slot at most `s` from the lock floor on (`hlive`), and, given
 `P_{s+1}`, the frozen witness for a member of label at most `s` with an honest slot-`s` supporter
 (`hframe`). -/
-theorem frontier_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem frontier_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     (hBK : CommitteeBoundsFrom tr H K σ₀ b) {g : Time} {rL rO s₀ : Nat} (hσ₀ : σ₀ ≤ s₀)
@@ -62,7 +63,8 @@ theorem frontier_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
 /-- **S3 at a held origin, read at `t`**: a reader honest at `t ∈ [0, b]` (every earlier cut at or
 before `t`), holding a block compatible with every origin before the cut, when the origins within
 `t` are pairwise compatible (`held_origin_viable_before` on the prefix through `t`). -/
-private theorem held_origin_viable_read {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem held_origin_viable_read [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)
     (hP : ∀ C s C' s', OriginWithin tr H C s t → OriginWithin tr H C' s' t →
@@ -89,7 +91,8 @@ private theorem held_origin_viable_read {ini} (hrun : Growing.GoldilocksRun prop
 
 /-- **The healed frontier from genesis**: the floors `0` and the seed label `0` (vacuous seed),
 with the frozen witness `vote_frame_at`; every origin is a member. -/
-private theorem frontier_zero_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem frontier_zero_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K) {b : Time}
     (hb : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
     (hBK : CommitteeBoundsFrom tr H K 0 b) (g : Time) :
@@ -109,7 +112,8 @@ private theorem frontier_zero_at {ini} (hrun : Growing.GoldilocksRun proposer dg
 /-- **The Sleepy record invariant up to `b` under growing faults** (S1–S3), from the finite
 service, the count shapes and the committee count shapes through `b`: the healed frontier from
 genesis (`frontier_zero_at`) restricted to the origins. -/
-theorem sleepy_invariant_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem sleepy_invariant_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K) {b : Time}
     (hb : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
     (hBK : CommitteeBoundsFrom tr H K 0 b) : SleepyInvariantUpTo tr H b := by

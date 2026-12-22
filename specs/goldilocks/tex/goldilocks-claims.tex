@@ -622,7 +622,8 @@ $\sigma'$ has its previous height justified, its predecessor is pending, and
 $\sigma'.s<\sigma'.T_h.\slot+\delta_{\mathrm t}$ (since
 $\Qtarget\subseteq\Qprog$, a mature height would have crossed).  The old
 unconditional ``a target quorum is consumed'' does not hold.}
-{G0.2}{fg.tex \fname{process\_height\_events}.}{S.}
+{G0.2}{fg.tex \fname{process\_height\_events}, and on paper the reason given
+in (c); there is no Lean statement (\S\ref{sec:lean-status}).}{S.}
 
 \dagnode{G0.8}{Finality before the gate (I7-LB)}{At a height whose previous height is justified and whose
 predecessor $P$ is pending in the parent state: (a) if after the block's
@@ -2867,8 +2868,8 @@ G0.3 (frame), G0.4 (frame) & \texttt{FrameStatements} (\texttt{FrameStepAddsBloc
 G0.4 (height) & \texttt{Store.FrameRealization} & proved
   (\texttt{fg\_store\_local})\\
 G0.5 & \texttt{FG.ClientSafety} & proved (\texttt{fg\_safety})\\
-G0.7 & \texttt{FG.GatedConsumption} & partial: (c) proved
-  (\texttt{fg\_safety}); (a), (b) not stated separately\\
+G0.7 & --- & argued on paper only; not stated in Lean.  (c) was stated and
+  proved there; it is removed, since no proof used it\\
 G0.8 & \texttt{FG.FinalityBeforeGate} & proved (\texttt{fg\_safety})\\
 G0.9 & \texttt{FG.Retention} & proved
   (\texttt{fg\_safety})\\

@@ -99,7 +99,7 @@ private theorem prog_rows (hR : st.Reachable acp₀)
       rw [he] at hv
       exact absurd hv (Finset.notMem_empty v)
 
-private theorem crossing_quorum (hR : st.Reachable acp₀)
+private theorem crossing_quorum [P.fg.StockRule] (hR : st.Reachable acp₀)
     {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     ∀ j, 1 ≤ j → j < (st.σ W.root).h →
       ∃ E ∈ st.tree, st.Anc E W ∧ (st.σ E.root).h = j ∧ (st.σ E.root).Th = E.root ∧
@@ -134,7 +134,7 @@ private theorem crossing_quorum (hR : st.Reachable acp₀)
       have hq : P.fg.q ≤ p.card := by
         rcases hcase with ⟨he, -⟩ | ⟨hq, -⟩
         · omega
-        · exact hq
+        · exact P.fg.on_iff.1 hq
       obtain ⟨⟨E, hE, hEr, hEW', hEh, hET⟩, -⟩ :=
         Store.entry_state_of_source P ACP acp₀ _ hR W' h1
       refine ⟨E, hE, lift E hEW', hEh.trans hjeq.symm, hET.trans hEr.symm, p, hq, fun v hv => ?_⟩
@@ -150,8 +150,10 @@ theorem step_J {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock 
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he]
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he'] <;>
     simp [FG.ChainState.advance]
 
@@ -194,7 +196,7 @@ private theorem honest_mem (hf : 2 * Hᶜ.ncard < P.n) {Q : Finset (Fin P.n)}
   omega
 
 /-- A crossing quorum supplies an honest row at the crossing's entry. -/
-theorem frame_crossing_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+theorem frame_crossing_source_of [P.fg.StockRule] {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
     (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {G : A.Blk → Prop} {h₀ : Nat} (hsrc : RowsAbove tr H G y i h₀)
     {W : A.Blk} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}
@@ -211,7 +213,8 @@ theorem frame_crossing_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr i
   exact ⟨E, hE, hEW, hEh, hET, D, hD, haT ▸ hDs⟩
 
 /-- The justification entry has an honest source whenever its height is positive. -/
-theorem justified_honest_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+theorem justified_honest_source_of [P.fg.StockRule] {ini}
+    (hr : Node.LocalRun proposer dg H sg tr ini)
     (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
     (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {G : A.Blk → Prop} (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
@@ -234,7 +237,8 @@ theorem justified_honest_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr
   rw [← hEJ]
   exact ⟨hEh.trans hZj, hET, D, hD, hEE' ▸ hDs⟩
 
-theorem justified_honest_source_before {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+theorem justified_honest_source_before [P.fg.StockRule] {ini}
+    (hr : Node.LocalRun proposer dg H sg tr ini)
     (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
     (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {G : A.Blk → Prop} (hsrc : HonestRowsSourced tr H G y i) (hj : 1 ≤ (tr.state y i).fg.hj) :
@@ -243,7 +247,8 @@ theorem justified_honest_source_before {ini} (hr : Node.LocalRun proposer dg H s
       ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root :=
   justified_honest_source_of hr hf hbound hy (hsrc.above _) hj
 
-theorem frame_crossing_source_before {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+theorem frame_crossing_source_before [P.fg.StockRule] {ini}
+    (hr : Node.LocalRun proposer dg H sg tr ini)
     (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {G : A.Blk → Prop} (hsrc : HonestRowsSourced tr H G y i)
     {W : A.Blk} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}

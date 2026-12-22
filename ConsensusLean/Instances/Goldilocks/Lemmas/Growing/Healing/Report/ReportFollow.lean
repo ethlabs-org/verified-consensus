@@ -128,7 +128,8 @@ theorem F_anc_proposal_head_atWith
 
 /-- A window reader's finalized tip is below every honest proposal head in the window
 (`FrameWindow.fcRoot_anc_proposal_head_at` over the shadow frame, where `fc_root = F`). -/
-private theorem F_anc_proposal_head_at {lo hi : Time} {M : Nat} {isTop : Prop}
+private theorem F_anc_proposal_head_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
+    {isTop : Prop}
     {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
@@ -160,7 +161,7 @@ private theorem F_anc_proposal_head_at {lo hi : Time} {M : Nat} {isTop : Prop}
 premise `A ⪯ fc_root ∨ ∃ Q, floor ≤ σ(Q).h ∧ (kindJ → J ⪯ A) ∧ A ⪯ Q` becomes the shadow frame's
 viable-ancestor alternative: `A ⪯ F`, or `A` below a P-U viable head `Q` of the writer's frame
 (`early_witness_viable'` gives `Q`'s witness clause inside the window); no `J ⪯ A` is asked. -/
-theorem optimistic_write_later_proposal_head_at
+theorem optimistic_write_later_proposal_head_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ j N M : Nat} {isTop : Prop}
     {J R A D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -225,7 +226,7 @@ end
 
 /-- **A later honest proposal head extends an actual report above a slot-`u` block**
 (`FrameWindow.toFG_later_proposal_head_after_at` over the shadow run). -/
-theorem toFG_later_proposal_head_after_at
+theorem toFG_later_proposal_head_after_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ u N M : Nat} {isTop : Prop}
     {J P R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -351,7 +352,7 @@ theorem toFG_later_proposal_head_after_at
 
 /-- Reports up to `e` slots after `t_{u+1} + 2Δ` precede proposals from slot `u + 3 + e`
 (`FrameWindow.toFG_later_proposal_head_within_at` over the shadow run). -/
-theorem toFG_later_proposal_head_within_at
+theorem toFG_later_proposal_head_within_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ u N M e : Nat} {isTop : Prop}
     {J P R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -434,7 +435,7 @@ private theorem root_ne_genesis_of_anc {ini : Fin sp.n → (goldilocksNode sp).S
 
 /-- Follow one allowed signing time within the gap. Only the candidate acquisition differs
 between the warm update and a later signing. -/
-private theorem proposal_report_follow_of_sign_at
+private theorem proposal_report_follow_of_sign_at [sp.toParams.fg.StockRule]
     {g ΔF b t' : Time} {s₀ u N M G : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀)
@@ -571,7 +572,7 @@ private theorem warm_signing_public (u : Nat) :
   ⟨4 * (u : Int) + 6, by rw [AC.ts_succ]; simp only [ACParams.ts]; ring⟩
 
 /-- The report and subsequent proposal heads under a bounded signing gap. -/
-theorem proposal_report_follow_delayed_at
+theorem proposal_report_follow_delayed_at [sp.toParams.fg.StockRule]
     {g ΔF b t₀ : Time} {s₀ u N M G : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀)

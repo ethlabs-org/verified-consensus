@@ -26,7 +26,7 @@ private theorem step_fields {s t : E.State} {B : E.Block} (ht : E.step s B = som
   obtain ⟨F, hF, mid, rfl, hc, cases⟩ := FG.QuorumStep.heightEvents_cases
     (K.model (E.index s)).Q gp.δt
     { { { E.view s with s := (E.block B).slot } with fin := f, prog := p, target := q }
-      with L := (E.block B).root }
+      with L := (E.block B).root, chain := (E.view s).chain ++ [E.block B] }
   have fin : F = (E.view s).F ∨ ∃ p ∈ (E.view s).pending, F = p.2 := by
     rcases hc with ⟨h, _⟩ | ⟨h, _⟩
     · exact Or.inl h

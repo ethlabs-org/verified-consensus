@@ -35,7 +35,8 @@ variable {sp : ACParams}
 there, `s ≥ σ₀`) gives the frame witness (`hframe`); below `fc_root` the vote extends `B`,
 otherwise the batch of every slot-`s` vote, carried and counted at the voter's cut, with the live
 locks compatible with `B` (`vote_locks_compatible_at`). -/
-theorem later_transfer_step_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem later_transfer_step_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     (hBK : CommitteeBoundsFrom tr H K σ₀ b) {g : Time} {rL rO s : Nat} (hs₀ : σ₀ ≤ s)

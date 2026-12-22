@@ -38,7 +38,8 @@ written at a time `≤ b`, is on the healed chain with the lock floor `cleanLabe
 origin floor `rO`). A source below a live lock is below its holder's own lock write of a label
 past the drain, a `LockWithin` member of the healed family. Without a live lock, the supplied
 finalized-cache provenance gives membership instead. -/
-theorem deep_source_on_healed_chain_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem deep_source_on_healed_chain_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a : Time} {rO : Nat} {b : Time}
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i)) (hdt : Healing.drainTime sp a ≤ tr.time i)
     (hib : tr.time i ≤ b) {ℓ : ACLabel (goldilocksNode sp)}

@@ -49,7 +49,7 @@ variable {hold : Time}
 `t`, every earlier cut at a time `≤ t`, a justified height `≥ H_z + 1` gives `c_z ≤ t`. Otherwise
 the replay quorum at `c_z` has an attester of height `H_z + 1` honest at `c_z`, which signed
 before `t < c_z`, against the reset's minimality and `c_z < a`. -/
-theorem cutZ_le_of_high_hj_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem cutZ_le_of_high_hj_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (hhigh : HZ tr H g + 1 ≤ (tr.state y k).fg.hj) :
@@ -103,7 +103,8 @@ theorem compatibleWithOrigins_iff {tr : GoldilocksTrace sp} {H : Time → Set (F
 
 /-- The justified block itself compares with a held target during quarantine, independently
 of which root the frame uses for fork choice. -/
-theorem high_J_root_J_compatible_quarantine_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_J_compatible_quarantine_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -161,7 +162,8 @@ theorem high_J_root_J_compatible_quarantine_at {cm : Time → Finset (Fin sp.n)}
 
 /-- Under the source cover, expose the justified-block comparison rather than only the
 fork-choice-root comparison. -/
-theorem high_J_root_J_compatible_cover_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_J_compatible_cover_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -216,7 +218,8 @@ theorem high_J_root_J_compatible_cover_at {cm : Time → Finset (Fin sp.n)} {βK
 
 /-- A high justified block compares with a held target compatible with the bounded origins,
 whether the reset is still quarantined or has source cover. -/
-theorem high_J_root_J_compatible_covered_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_J_compatible_covered_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -235,7 +238,8 @@ height, a reader honest at `t ≤ b` has the root of its store compatible with e
 compatible with the healed members of label at most the slot of `t` written before `k`. A row
 naming a high entry incompatible with `B` has a signer honest at `t` only if the entry is below
 such a member (`signed_row_covered_before_at`), and fewer than `q` are faulty at `t`. -/
-theorem high_J_root_of_held_cover_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_of_held_cover_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {i k : Nat} {t t' : Time} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t) (htb : t ≤ b)
@@ -300,7 +304,8 @@ theorem high_J_root_of_held_cover_at {cm : Time → Finset (Fin sp.n)} {βK : �
 /-- A cut of a node honest at it, with a high justified height, has its store's finalized-chain
 root compatible with every held block compatible with the earlier high origins, when the cut is
 inside the deep quarantine. The cut is after `c_z` (`cutZ_le_of_high_hj_at`). -/
-theorem high_J_root_of_held_before_quarantine_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_of_held_before_quarantine_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {i k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hx : x ∈ H (tr.time i)) (hBx : B ∈ (tr.state x i).fg.tree) (hy : y ∈ H (tr.time k))
@@ -343,7 +348,8 @@ theorem high_J_root_of_held_before_quarantine_at {cm : Time → Finset (Fin sp.n
 /-- A cut of a node honest at it, with a high justified height, has its store's finalized-chain
 root compatible with every held block compatible with the earlier origins: the high origins, and
 under the high-source cover the healed members up to the slot of the cut. -/
-theorem high_J_root_of_held_before_covered_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_of_held_before_covered_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {i k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hx : x ∈ H (tr.time i)) (hBx : B ∈ (tr.state x i).fg.tree) (hy : y ∈ H (tr.time k))
@@ -360,7 +366,8 @@ theorem high_J_root_of_held_before_covered_at {cm : Time → Finset (Fin sp.n)} 
       ((compatibleWithOrigins_iff.1 hcompare).2 hc)
 
 /-- `high_J_root_of_held_before_covered_at` at an AC call. -/
-theorem high_J_root_of_held_at_call_before_covered_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_J_root_of_held_at_call_before_covered_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {i k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hx : x ∈ H (tr.time i)) (hBx : B ∈ (tr.state x i).fg.tree) (hy : y ∈ H (tr.time k))
@@ -374,7 +381,7 @@ theorem high_J_root_of_held_at_call_before_covered_at {cm : Time → Finset (Fin
 
 /-- A cut of a node honest at it, with a low justified height and a held high seed, has its
 finalized-chain root compatible with every held block compatible with the seed. -/
-theorem low_root_of_held_seed_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem low_root_of_held_seed_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time i)) (hib : tr.time i ≤ b)
@@ -397,7 +404,8 @@ theorem low_root_of_held_seed_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   · exact Or.inl (hFS.trans hSB)
 
 /-- `low_root_of_held_seed_at` at an AC call, whose frame is the store's. -/
-theorem low_root_of_held_seed_at_call_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem low_root_of_held_seed_at_call_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
     (_hx : x ∈ H (tr.time r)) (_hBx : B ∈ (tr.state x r).fg.tree) (_hrb : tr.time r ≤ b)

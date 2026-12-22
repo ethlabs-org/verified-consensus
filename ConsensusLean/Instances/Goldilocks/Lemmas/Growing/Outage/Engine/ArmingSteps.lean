@@ -252,7 +252,7 @@ theorem update_result_or_root_with {ini}
 
 /-- **P≤ at an update cut** (`update_result_or_root_with` on a stock run): an update within `b` of
 a node honest at it has root cover, or Lemma P's frame conclusion. -/
-theorem update_result_or_root_at
+theorem update_result_or_root_at [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {ΔF b : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
@@ -308,7 +308,7 @@ theorem saved_rows_above_with {ini}
 
 /-- **The saved attestations** at an update of slot `s ≥ k` by a node honest at its cut `c`
 (lifted to the prefix through `t_c`). -/
-theorem saved_rows_above_at
+theorem saved_rows_above_at [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {c s : Nat} (hy : y ∈ H (tr.time c))
@@ -751,7 +751,7 @@ theorem armed_first_update_with {ini}
 at its cast and at the update supports, and every saved attestation of the slow test names a
 block of the frame above `C`. The slot counts are charged at the update times (`hBK` through
 `b' ≥ z`). -/
-theorem armed_first_update_at
+theorem armed_first_update_at [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {ΔF b b' : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
@@ -848,7 +848,7 @@ theorem armed_lock_formed_with {ini}
 
 /-- **O1 at an update within `b`**: the first update of slot `s` of a holder, at a time
 `≤ b`, has root cover, or stores a lock of slot `s` on a block of its frame above `C`. -/
-theorem armed_lock_formed_at
+theorem armed_lock_formed_at [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {ΔF b b' : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
@@ -863,7 +863,8 @@ theorem armed_lock_formed_at
     ∃ c ℓ, AC.UpdateAt tr.projAC w c s ℓ ∧
       (Anc (tr.HonestBlocksAt H) C (tr.state w c).fg.F ∨
         ∃ L f, L ∈ ℓ.frame.tree ∧ ℓ.frame.Anc C L ∧
-          (⟨L.root, s, f, s + sp.k⟩ : AC.Lock) ∈ (tr.state w (c + 1)).ac.locks) :=
+          (⟨L.root, s, f, s + sp.k⟩ : AC.Lock) ∈
+    (tr.state w (c + 1)).ac.locks) :=
   armed_lock_formed_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
     (honestBlocksAt_coherent hrun hnc) hKB (SleepyKernel.stock_geometry hrun hnc b) hinv hsync hBK
     hC
@@ -938,7 +939,7 @@ votes are delivered by `t_s + 2Δ ≤ b` but which may itself be after `b`. Give
 lock of slot `s` and expiry `s + k` above `C`. The opponents `Opp` hold the validators
 compromised by the update's time `t_s + 6Δ`; a slot-`(s + 1)` caster honest then is in `Hold` or
 `Opp`. -/
-theorem armed_lock_cover_at
+theorem armed_lock_cover_at [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {ΔF b b' : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
@@ -961,7 +962,8 @@ theorem armed_lock_cover_at
           AC.VoteExtends (tr.HonestBlocksAt H) e.msg C) →
         Anc (tr.HonestBlocksAt H) C (tr.state w c).fg.F ∨
         ∃ L f, ℓ.frame.Anc C L ∧
-          (⟨L.root, s, f, s + sp.k⟩ : AC.Lock) ∈ (tr.state w (c + 1)).ac.locks) :=
+          (⟨L.root, s, f, s + sp.k⟩ : AC.Lock) ∈
+    (tr.state w (c + 1)).ac.locks) :=
   armed_lock_cover_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
     (honestBlocksAt_coherent hrun hnc) (SleepyKernel.stock_geometry hrun hnc (sp.ts s + 6 * sp.Δ))
     hKB hinv hsync hBK hC hCg hw hzb haw hks hσs ha hsz hsb le_rfl Hold Opp hF hopp hcast

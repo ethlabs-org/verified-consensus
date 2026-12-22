@@ -219,7 +219,8 @@ noncomputable def cs (m : Nat) : FG.ChainState sp.toParams.fg.n :=
     J := (blk (ent (hgt m - 1))).root
     hj := hgt m - 1
     F := (blk (ent (hgt m - 2))).root
-    hF := hgt m - 2 }
+    hF := hgt m - 2
+    chain := (List.range m).map fun i => (blk (i + 1)).fgView }
 
 theorem cs_zero : cs 0 = FG.ChainState.init sp.toParams.fg := rfl
 
@@ -236,7 +237,8 @@ theorem cs_pos {m : Nat} (hm : m ≠ 0) : cs m =
     J := (blk (ent (hgt m - 1))).root
     hj := hgt m - 1
     F := (blk (ent (hgt m - 2))).root
-    hF := hgt m - 2 } := by
+    hF := hgt m - 2
+    chain := (List.range m).map fun i => (blk (i + 1)).fgView } := by
   unfold cs; exact ite_eq_right hm
 
 theorem cs_s (m : Nat) : (cs m).s = m := by
@@ -306,14 +308,80 @@ theorem cs_hF (m : Nat) : (cs m).hF = hgt m - 2 := by
   · rfl
   · rw [cs_pos (by omega)]
 
+theorem cs_chain_succ (m : Nat) :
+    (cs m).chain ++ ([(blk (m + 1)).fgView] : List (FG.FGBlock sp.toParams.fg.n)) =
+      (cs (m + 1)).chain := by
+  have h (m : Nat) : (cs m).chain = (List.range m).map fun i => (blk (i + 1)).fgView := by
+    rcases Nat.eq_zero_or_pos m with rfl | h
+    · rfl
+    · rw [cs_pos (by omega)]; rfl
+  rw [h, h, List.range_succ, List.map_append]; rfl
+
 theorem cs_ext {X Y : FG.ChainState sp.toParams.fg.n} (h1 : X.L = Y.L) (h2 : X.s = Y.s)
     (h3 : X.h = Y.h)
     (h4 : X.Th = Y.Th) (h5 : X.ThSlot = Y.ThSlot) (h6 : X.target = Y.target)
     (h7 : X.prog = Y.prog) (h8 : X.pending = Y.pending) (h9 : X.fin = Y.fin) (h10 : X.J = Y.J)
-    (h11 : X.hj = Y.hj) (h12 : X.F = Y.F) (h13 : X.hF = Y.hF) : X = Y := by
+    (h11 : X.hj = Y.hj) (h12 : X.F = Y.F) (h13 : X.hF = Y.hF)
+    (h14 : X.chain = Y.chain) : X = Y := by
   cases X; cases Y; dsimp only at *; subst_vars; rfl
 
 /-! ## The state transition, generically -/
+
+section Test
+
+open FG.QuorumStep
+
+variable {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q] {δt : Nat}
+
+theorem heightEvents_stay {σ : FG.ChainState n} (h1 : ¬ justifies Q (finalizePrune Q σ))
+    (h2 : ¬ timesOut Q δt (finalizePrune Q σ)) : heightEvents Q δt σ = finalizePrune Q σ := by
+  unfold heightEvents; dsimp only; rw [ite_eq_right h1, ite_eq_right h2]
+
+theorem heightEvents_just {σ : FG.ChainState n} (h1 : justifies Q (finalizePrune Q σ)) :
+    heightEvents Q δt σ = let σ₁ := finalizePrune Q σ
+      let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
+      FG.ChainState.advance
+        { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - 1),
+                  fin := Function.update σ₁.fin σ₁.h ∅ } := by
+  unfold heightEvents; dsimp only; rw [ite_eq_left h1]; rfl
+
+theorem finalizePrune_none {σ : FG.ChainState n} (h : bestFinal Q σ = none) :
+    finalizePrune Q σ = { σ with pending := σ.pending.filter (fun p => σ.hF < p.1) } := by
+  unfold finalizePrune; rw [h]
+
+theorem finalizePrune_some {σ : FG.ChainState n} {p : Nat × Nat} (h : bestFinal Q σ = some p) :
+    finalizePrune Q σ =
+      { σ with F := p.2, hF := p.1, pending := σ.pending.filter (fun p' => p.1 < p'.1) } := by
+  unfold finalizePrune; rw [h]
+
+theorem bestFinal_nil {σ : FG.ChainState n} (h : σ.pending = []) : bestFinal Q σ = none := by
+  unfold bestFinal; rw [h]; rfl
+
+theorem bestFinal_one_lt {σ : FG.ChainState n} {p : Nat × Nat} (h : σ.pending = [p])
+    (hc : ¬ Q (σ.fin p.1)) : bestFinal Q σ = none := by
+  unfold bestFinal; rw [h]
+  simp only [List.foldl_cons, List.foldl_nil]
+  rw [ite_eq_right hc]
+
+theorem bestFinal_one_ge {σ : FG.ChainState n} {p : Nat × Nat} (h : σ.pending = [p])
+    (hc : Q (σ.fin p.1)) : bestFinal Q σ = some p := by
+  unfold bestFinal; rw [h]
+  simp only [List.foldl_cons, List.foldl_nil]
+  rw [ite_eq_left hc]
+
+theorem heightEvents_quiet {σ : FG.ChainState n}
+    (hpend : σ.pending = [] ∨ ∃ p, σ.pending = [p] ∧ ¬ Q (σ.fin p.1) ∧ σ.hF < p.1)
+    (ht : ¬ Q σ.target) (hpr : ¬ Q σ.prog) : heightEvents Q δt σ = σ := by
+  have hfp : finalizePrune Q σ = σ := by
+    rcases hpend with h | ⟨p, h, hc, hl⟩
+    · rw [finalizePrune_none Q (bestFinal_nil Q h)]; simp only [h, List.filter_nil]; rw [← h]
+    · rw [finalizePrune_none Q (bestFinal_one_lt Q h hc), h]
+      simp only [List.filter_cons, hl, decide_true, ite_true, List.filter_nil]
+      rw [← h]
+  rw [heightEvents_stay Q (by rw [hfp]; exact fun h => ht h.1)
+    (by rw [hfp]; exact fun h => hpr h.1), hfp]
+
+end Test
 
 section Generic
 
@@ -322,45 +390,10 @@ variable (gp : FG.FGParams)
 theorem stateTransition_eq {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} (hs : σ.s < B.slot)
     (ha : ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a) :
     gp.stateTransition σ B =
-      some (gp.heightEvents { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with
-        L := B.root }) := by
+      some (FG.QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+        { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with
+          L := B.root, chain := σ.chain ++ [B] }) := by
   unfold FG.FGParams.stateTransition; exact ite_eq_left ⟨hs, ha⟩
-
-theorem heightEvents_stay {σ : FG.ChainState gp.n} (h1 : ¬ gp.justifies (gp.finalizePrune σ))
-    (h2 : ¬ gp.timesOut (gp.finalizePrune σ)) : gp.heightEvents σ = gp.finalizePrune σ := by
-  unfold FG.FGParams.heightEvents; dsimp only; rw [ite_eq_right h1, ite_eq_right h2]
-
-theorem heightEvents_just {σ : FG.ChainState gp.n} (h1 : gp.justifies (gp.finalizePrune σ)) :
-    gp.heightEvents σ = let σ₁ := gp.finalizePrune σ
-      let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
-      FG.ChainState.advance
-        { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - 1),
-                  fin := Function.update σ₁.fin σ₁.h ∅ } := by
-  unfold FG.FGParams.heightEvents; dsimp only; rw [ite_eq_left h1]; rfl
-
-theorem finalizePrune_none {σ : FG.ChainState gp.n} (h : gp.bestFinal σ = none) :
-    gp.finalizePrune σ = { σ with pending := σ.pending.filter (fun p => σ.hF < p.1) } := by
-  unfold FG.FGParams.finalizePrune; rw [h]
-
-theorem finalizePrune_some {σ : FG.ChainState gp.n} {p : Nat × Nat} (h : gp.bestFinal σ = some p) :
-    gp.finalizePrune σ =
-      { σ with F := p.2, hF := p.1, pending := σ.pending.filter (fun p' => p.1 < p'.1) } := by
-  unfold FG.FGParams.finalizePrune; rw [h]
-
-theorem bestFinal_nil {σ : FG.ChainState gp.n} (h : σ.pending = []) : gp.bestFinal σ = none := by
-  unfold FG.FGParams.bestFinal; rw [h]; rfl
-
-theorem bestFinal_one_lt {σ : FG.ChainState gp.n} {p : Nat × Nat} (h : σ.pending = [p])
-    (hc : (σ.fin p.1).card < gp.q) : gp.bestFinal σ = none := by
-  unfold FG.FGParams.bestFinal; rw [h]
-  simp only [List.foldl_cons, List.foldl_nil]
-  rw [ite_eq_right (by omega)]
-
-theorem bestFinal_one_ge {σ : FG.ChainState gp.n} {p : Nat × Nat} (h : σ.pending = [p])
-    (hc : gp.q ≤ (σ.fin p.1).card) : gp.bestFinal σ = some p := by
-  unfold FG.FGParams.bestFinal; rw [h]
-  simp only [List.foldl_cons, List.foldl_nil]
-  rw [ite_eq_left hc]
 
 /-- An attestation for the chain's own entry, its finality pair pending or absent. -/
 theorem processAtt_own {σ : FG.ChainState gp.n} {a : FG.Att gp.n} (hh : a.h = σ.h)
@@ -378,28 +411,18 @@ theorem processAtt_own {σ : FG.ChainState gp.n} {a : FG.Att gp.n} (hh : a.h = �
     dsimp only
     rw [ite_eq_left ⟨hh, hT⟩, hto]; rfl
 
-theorem heightEvents_quiet {σ : FG.ChainState gp.n}
-    (hpend : σ.pending = [] ∨ ∃ p, σ.pending = [p] ∧ (σ.fin p.1).card < gp.q ∧ σ.hF < p.1)
-    (ht : σ.target.card < gp.q) (hpr : σ.prog.card < gp.q) : gp.heightEvents σ = σ := by
-  have hfp : gp.finalizePrune σ = σ := by
-    rcases hpend with h | ⟨p, h, hc, hl⟩
-    · rw [finalizePrune_none gp (bestFinal_nil gp h)]; simp only [h, List.filter_nil]; rw [← h]
-    · rw [finalizePrune_none gp (bestFinal_one_lt gp h hc), h]
-      simp only [List.filter_cons, hl, decide_true, ite_true, List.filter_nil]
-      rw [← h]
-  rw [heightEvents_stay gp (by rw [hfp]; unfold FG.FGParams.justifies; omega)
-    (by rw [hfp]; unfold FG.FGParams.timesOut; omega), hfp]
-
 theorem st_nil {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} (hs : σ.s < B.slot)
     (hb : B.atts = []) :
-    gp.stateTransition σ B = some (gp.heightEvents { σ with s := B.slot, L := B.root }) := by
+    gp.stateTransition σ B = some (FG.QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      { σ with s := B.slot, L := B.root, chain := σ.chain ++ [B] }) := by
   rw [stateTransition_eq gp hs (by rw [hb]; intro a ha; cases ha), hb]; rfl
 
 theorem st_own {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att gp.n}
     (hs : σ.s < B.slot) (hb : B.atts = [a]) (hwf : a.WellFormed) (hh : a.h = σ.h)
     (hT : a.T = σ.Th) (hto : a.timeout = false) (hf : ∀ p ∈ a.fin, p ∈ σ.pending) :
-    gp.stateTransition σ B = some (gp.heightEvents
-      { σ with s := B.slot, L := B.root, prog := insert a.val σ.prog,
+    gp.stateTransition σ B = some (FG.QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      { σ with s := B.slot, L := B.root, chain := σ.chain ++ [B],
+               prog := insert a.val σ.prog,
                target := insert a.val σ.target,
                fin := match a.fin with
                  | some p => Function.update σ.fin p.1 (insert a.val (σ.fin p.1))
@@ -415,8 +438,9 @@ theorem st_own {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att gp.n}
 theorem st_own_none {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att gp.n}
     (hs : σ.s < B.slot) (hb : B.atts = [a]) (hwf : a.WellFormed) (hh : a.h = σ.h)
     (hT : a.T = σ.Th) (hto : a.timeout = false) (hfa : a.fin = none) :
-    gp.stateTransition σ B = some (gp.heightEvents
-      { σ with s := B.slot, L := B.root, prog := insert a.val σ.prog,
+    gp.stateTransition σ B = some (FG.QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      { σ with s := B.slot, L := B.root, chain := σ.chain ++ [B],
+               prog := insert a.val σ.prog,
                target := insert a.val σ.target }) := by
   rw [st_own gp hs hb hwf hh hT hto (by rw [hfa]; intro p hp; cases hp)]
   simp only [hfa]
@@ -425,8 +449,9 @@ theorem st_own_some {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att 
     {p : Nat × Nat} (hs : σ.s < B.slot) (hb : B.atts = [a]) (hwf : a.WellFormed)
     (hh : a.h = σ.h) (hT : a.T = σ.Th) (hto : a.timeout = false) (hfa : a.fin = some p)
     (hp : p ∈ σ.pending) :
-    gp.stateTransition σ B = some (gp.heightEvents
-      { σ with s := B.slot, L := B.root, prog := insert a.val σ.prog,
+    gp.stateTransition σ B = some (FG.QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      { σ with s := B.slot, L := B.root, chain := σ.chain ++ [B],
+               prog := insert a.val σ.prog,
                target := insert a.val σ.target,
                fin := Function.update σ.fin p.1 (insert a.val (σ.fin p.1)) }) := by
   rw [st_own gp hs hb hwf hh hT hto (by rw [hfa]; intro p' hp'; cases hp'; exact hp)]
@@ -445,7 +470,9 @@ theorem finOf_card_lt (m : Nat) : (finOf m (hgt m - 1)).card < 2 := by
   · exact Nat.lt_of_le_of_lt (le_of_eq card_w0) (by omega)
   · simp
 
-theorem gp_q : sp.toParams.fg.q = 2 := rfl
+theorem on_iff {c : List (FG.FGBlock sp.toParams.fg.n)}
+    {S : Finset (Fin sp.toParams.fg.n)} :
+    sp.toParams.fg.quorum.On c S ↔ 2 ≤ S.card := sp.toParams.fg.on_iff
 
 /-- The transition of a block that carries no row. -/
 theorem cs_trans_plain {m : Nat} (hm : ¬ (m + 1) % 10 = 2)
@@ -478,15 +505,16 @@ theorem cs_trans_plain {m : Nat} (hm : ¬ (m + 1) % 10 = 2)
     · rw [cs_hj, cs_hj, hh]
     · rw [cs_F, cs_F, hh]
     · rw [cs_hF, cs_hF, hh]
+    · exact cs_chain_succ m
   · dsimp only
     rw [cs_pending]
     split_ifs with h1
     · exact Or.inl rfl
     · refine Or.inr ⟨_, rfl, ?_, ?_⟩
-      · rw [cs_fin]; exact finOf_card_lt m
+      · rw [cs_fin, on_iff]; exact Nat.not_le.2 (finOf_card_lt m)
       · rw [cs_hF]; omega
-  · dsimp only; rw [cs_target]; split_ifs <;> decide
-  · dsimp only; rw [cs_prog]; split_ifs <;> decide
+  · dsimp only; rw [cs_target, on_iff]; split_ifs <;> decide
+  · dsimp only; rw [cs_prog, on_iff]; split_ifs <;> decide
 
 theorem row_fin_mem {m : Nat} (y : Fin sp.n) :
     ∀ p ∈ (row y (hgt m)).fin, p ∈ (cs m).pending := by
@@ -513,8 +541,10 @@ theorem cs_trans_row0 {m : Nat} (hm : (m + 1) % 10 = 2) :
   have htg : (cs m).target = ∅ := by rw [cs_target, ite_eq_left (Or.inl (by omega))]
   have hpg : (cs m).prog = ∅ := by rw [cs_prog, ite_eq_left (Or.inl (by omega))]
   have hcommon : ∀ (fin' : Nat → Finset (Fin sp.toParams.fg.n)), fin' = finOf (m + 1) →
-      sp.toParams.fg.heightEvents
+      FG.QuorumStep.heightEvents (sp.toParams.fg.quorum.On (cs m).chain) sp.toParams.fg.δt
         { cs m with s := (blk (m + 1)).fgView.slot, L := (blk (m + 1)).fgView.root,
+                    chain := (cs m).chain ++
+                      ([(blk (m + 1)).fgView] : List (FG.FGBlock sp.toParams.fg.n)),
                     prog := insert w0 (cs m).prog, target := insert w0 (cs m).target,
                     fin := fin' } = cs (m + 1) := by
     rintro fin' rfl
@@ -533,16 +563,17 @@ theorem cs_trans_row0 {m : Nat} (hm : (m + 1) % 10 = 2) :
       · rw [cs_hj, cs_hj, hh]
       · rw [cs_F, cs_F, hh]
       · rw [cs_hF, cs_hF, hh]
+      · exact cs_chain_succ m
     · dsimp only
       rw [cs_pending]
       split_ifs with h1
       · exact Or.inl rfl
       · refine Or.inr ⟨_, rfl, ?_, ?_⟩
-        · unfold finOf; rw [hh]
+        · rw [on_iff]; unfold finOf; rw [hh]
           rw [ite_eq_right (by omega), ite_eq_left ⟨by omega, by omega, by omega⟩]; decide
         · rw [cs_hF]; omega
-    · dsimp only; rw [htg]; decide
-    · dsimp only; rw [hpg]; decide
+    · dsimp only; rw [htg, on_iff]; decide
+    · dsimp only; rw [hpg, on_iff]; decide
   rcases Nat.lt_or_ge (hgt m) 2 with h2 | h2
   · rw [st_own_none sp.toParams.fg (σ := cs m) (B := (blk (m + 1)).fgView) (a := row w0 (hgt m))
       hs hp (row_wellFormed w0 hq) (by rw [row_h, cs_h]) (by rw [row_T, cs_Th]) rfl
@@ -587,11 +618,11 @@ theorem cs_trans_entry {m : Nat} (hm : (m + 1) % 10 = 1 ∧ 11 ≤ m + 1) :
       hs hp (row_wellFormed w1 hq) (by rw [row_h, cs_h]) (by rw [row_T, cs_Th]) rfl
       (by rw [row_fin, ite_eq_left (by omega)])]
     have hb : ∀ σ : FG.ChainState sp.toParams.fg.n, σ.pending = (cs m).pending →
-        sp.toParams.fg.bestFinal σ = none := fun σ h =>
+        FG.QuorumStep.bestFinal (sp.toParams.fg.quorum.On (cs m).chain) σ = none := fun σ h =>
       bestFinal_nil _ (by rw [h, cs_pending, ite_eq_left (by omega)])
     rw [heightEvents_just _ (by
       rw [finalizePrune_none]
-      · refine ⟨by dsimp only; rw [gp_q]; exact le_of_eq htg2.symm, Or.inl ?_⟩
+      · refine ⟨on_iff.2 (le_of_eq htg2.symm), Or.inl ?_⟩
         dsimp only; unfold FG.ChainState.previousHeightJustified; rw [cs_hj]; omega
       · exact hb _ rfl), finalizePrune_none]
     swap; · exact hb _ rfl
@@ -613,6 +644,7 @@ theorem cs_trans_entry {m : Nat} (hm : (m + 1) % 10 = 1 ∧ 11 ≤ m + 1) :
     · rw [cs_h, cs_hj, hh, Nat.add_sub_cancel]
     · rw [cs_F, cs_F, hh, hq']
     · rw [cs_hF, cs_hF, hh, hq']
+    · exact cs_chain_succ m
   · -- height `q ≥ 2`: the finality pair of the previous entry completes
     have hpd : (cs m).pending = [(hgt m - 1, (blk (ent (hgt m - 1))).root)] := by
       rw [cs_pending, ite_eq_right (by omega)]
@@ -625,8 +657,9 @@ theorem cs_trans_entry {m : Nat} (hm : (m + 1) % 10 = 1 ∧ 11 ≤ m + 1) :
       (by rw [hpd]; exact List.mem_singleton_self _)]
     have hb : ∀ σ : FG.ChainState sp.toParams.fg.n, σ.pending = (cs m).pending →
         σ.fin (hgt m - 1) = {w0, w1} →
-        sp.toParams.fg.bestFinal σ = some (hgt m - 1, (blk (ent (hgt m - 1))).root) :=
-      fun σ h hf => bestFinal_one_ge _ (by rw [h, hpd]) (by rw [hf, gp_q]; decide)
+        FG.QuorumStep.bestFinal (sp.toParams.fg.quorum.On (cs m).chain) σ =
+          some (hgt m - 1, (blk (ent (hgt m - 1))).root) :=
+      fun σ h hf => bestFinal_one_ge _ (by rw [h, hpd]) (by rw [hf, on_iff]; decide)
     have hfu : Function.update (cs m).fin (hgt m - 1, (blk (ent (hgt m - 1))).root).1
         (insert (row w1 (hgt m)).val ((cs m).fin (hgt m - 1, (blk (ent (hgt m - 1))).root).1))
         (hgt m - 1) = {w0, w1} := by
@@ -634,7 +667,7 @@ theorem cs_trans_entry {m : Nat} (hm : (m + 1) % 10 = 1 ∧ 11 ≤ m + 1) :
     rw [heightEvents_just _ (by
       rw [finalizePrune_some]
       case h => exact hb _ (by rfl) (by exact hfu)
-      refine ⟨by dsimp only; rw [gp_q]; exact le_of_eq htg2.symm, Or.inr ?_⟩
+      refine ⟨on_iff.2 (le_of_eq htg2.symm), Or.inr ?_⟩
       dsimp only; rw [cs_hj]), finalizePrune_some]
     case h => exact hb _ (by rfl) (by exact hfu)
     congr 1
@@ -657,6 +690,7 @@ theorem cs_trans_entry {m : Nat} (hm : (m + 1) % 10 = 1 ∧ 11 ≤ m + 1) :
     · rw [cs_h, cs_hj, hh, Nat.add_sub_cancel]
     · rw [cs_F, hh]; congr 3
     · rw [cs_hF, hh]; omega
+    · exact cs_chain_succ m
 
 /-- **The chain states along the chain.** -/
 theorem cs_trans (m : Nat) :
@@ -885,7 +919,8 @@ theorem cs_trans' {m : Nat} (σ : FG.ChainState sp.n) (h : σ = csN m) :
   subst h; exact cs_trans m
 
 /-- **The FG accepts the next block of the chain**, whose rows it holds. -/
-theorem fgGood_onBlock {fg : Store sp.toParams N.Payload} {τ : Nat} (h : FGGood fg τ)
+theorem fgGood_onBlock {fg : Store sp.toParams N.Payload} {τ : Nat}
+    (h : FGGood fg τ)
     (hatts : ∀ a ∈ (blk (τ + 1)).fgPayload, a ∈ fg.atts) :
     ∃ fg', fg.onBlock (blk (τ + 1)) = some fg' ∧ FGGood fg' (τ + 1) ∧ fg'.atts = fg.atts := by
   have hσ' := cs_trans' (fg.σ (blk τ).root) (h.sigma τ le_rfl)

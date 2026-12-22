@@ -81,7 +81,8 @@ theorem honest_head_frozen_at {ini} (hrun : Growing.GoldilocksRun proposer dg H 
     hsync hy hc hs hib hv hs' hZ hFZ
 
 /-- **S3 at votes under growing faults (the frozen witness)**. -/
-theorem vote_frame_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem vote_frame_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {b : Time} (_hb : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hBK : CommitteeBoundsFrom tr H K 0 b)

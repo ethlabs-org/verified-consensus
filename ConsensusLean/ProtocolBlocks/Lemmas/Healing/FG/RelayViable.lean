@@ -54,7 +54,8 @@ private theorem mem_of_anc_universe {st : Store P ACP} (hr : st.Reachable acp₀
 
 /-- The justification is the genesis block, or a self entry of the justified height at least one
 named by an honest attestation of the store. -/
-private theorem J_cases {st : Store P ACP} (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
+private theorem J_cases [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable acp₀)
+    {Hs : Set (Fin P.n)}
     (hq : Hsᶜ.ncard < P.fg.q) :
     st.J = P.genesisBlock acp₀ ∨ (1 ≤ st.hj ∧ (st.σ st.J.root).h = st.hj ∧
       (st.σ st.J.root).Th = st.J.root ∧
@@ -73,7 +74,8 @@ private theorem J_cases {st : Store P ACP} (hr : st.Reachable acp₀) {Hs : Set 
 
 /-- **Viability of a shared block passes from a later store to an earlier one** when the earlier
 store's blocks above the later finalized tip are relayed and honest targets agree. -/
-theorem isViable_of_relay_targets {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
+    (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {Hs : Set (Fin P.n)}
     (hq : Hsᶜ.ncard < P.fg.q)

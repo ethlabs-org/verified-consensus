@@ -30,7 +30,8 @@ variable {sp : ACParams}
 
 /-- **The proposal is an origin within `b`**, held while honest, for a horizon `b ≥ t_s + 6Δ`: the
 update of slot `s` at `t_s + 6Δ` of a node honest, awake and joined then returns it. -/
-theorem proposal_originWithin_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_originWithin_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
@@ -61,7 +62,8 @@ the proposal is in the call's frame and the fast locks written by the call's own
 are compatible with it (`hbelow`). A receipt's point keeps the stored locks; an own vote's read
 point holds locks below stored ones or below the call's own fast lock
 (`readPoint_locks_provenance_strict`). -/
-theorem proposal_not_conflicts_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_not_conflicts_point_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

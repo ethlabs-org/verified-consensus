@@ -65,7 +65,8 @@ include hrun hnc hf hy in
 /-- **`h_max − 1`, or a crossing source above the block**: when `h_max − 1` is above a held block
 `B`, a carrier of height `h_max` crossed it with an honest source `D`, whose entry `E` of height
 `h_max − 1` extends `B`. -/
-theorem floor_or_crossing_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem floor_or_crossing_of [sp.toParams.fg.StockRule]
+    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B) (hB : B ∈ (tr.state y i).fg.tree) :
@@ -85,7 +86,8 @@ end Geometry
 
 /-- The scoped floor argument needs a fault bound, not the Sleepy regime. Only honest attestations
 whose entry height is at least the reader's `h_j` need source witnesses. -/
-theorem floor_or_crossing_scoped {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem floor_or_crossing_scoped [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
@@ -112,7 +114,8 @@ variable (hrun : GoldilocksRun proposer dg H tr) (hnc : NoCollRun dg tr) (hsl : 
 
 /-- Justification provenance uses only the numerical fault bound and the supplied attestation
 sources. -/
-theorem justified_honest_source_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem justified_honest_source_before [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H)
     {i : Nat} {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hsrc : HonestRowsSourced tr H G y i)
@@ -123,7 +126,8 @@ theorem justified_honest_source_before {ini} (hrun : GoldilocksRun proposer dg H
   justified_honest_source_of hrun hnc hf hy (hsrc.above _) hj
 
 /-- `frame_crossing_source` with the numerical fault bound in place of `Sleepy`. -/
-theorem frame_crossing_source_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem frame_crossing_source_before [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} (hsrc : HonestRowsSourced tr H G y i)
     {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}

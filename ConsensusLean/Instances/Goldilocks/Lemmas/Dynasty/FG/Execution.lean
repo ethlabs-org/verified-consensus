@@ -70,13 +70,6 @@ noncomputable abbrev FGExecution.dynasty (gp : Dynasty.FGParams) :
     exact congrFun (dynasty_heightEvents gp.toFGParams s.cfg) _
   step_complete s B hs ha := by
     exact ⟨_, (Dynasty.stateTransition_eq_some gp).mpr ⟨⟨hs, ha⟩, rfl⟩⟩
-  index_stable s B t h hh := by
-    obtain ⟨ha, rfl⟩ := (Dynasty.stateTransition_eq_some gp).mp h
-    dsimp only at hh ⊢
-    unfold Dynasty.rotate
-    split_ifs with hr
-    · exact False.elim ((Nat.ne_of_lt hr.1) hh.symm)
-    · rfl
 
 theorem FGExecution.dynasty_replay (gp : Dynasty.FGParams) (c : List (Dynasty.FGBlock gp.n)) :
     (FGExecution.dynasty gp).replay c = Dynasty.replay gp c := by

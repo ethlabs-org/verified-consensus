@@ -530,7 +530,8 @@ theorem goldilocksRunMap_event_safety
       (goldilocksRunMap S rho hn hv).trace := by
     rw [hdata.healing.1.1] at hrun
     exact (goldilocksRunInterface_run_iff _).mpr hrun
-  exact (goldilocksEventSafety_iff.mp goldilocks_event_safety)
+  exact (goldilocksEventSafety_iff.mp
+    (goldilocks_event_safety (sp := S.params (pubOf E) hn)))
     _ _ _ _ _ p C.catchUp C.look C.committeeLook ΔF b hrun' hnc
     (((goldilocksRunInterface_run_iff _).mp hrun').2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
@@ -557,7 +558,8 @@ theorem goldilocksRunMap_extension
   rw [hc] at hi hj
   simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
   have hr' := (goldilocksRunInterface_run_iff _).mpr hrun
-  exact (goldilocksExtension_iff.mp goldilocks_extension)
+  exact (goldilocksExtension_iff.mp
+    (goldilocks_extension (sp := S.params (pubOf E) hn)))
     _ _ _ _ _ p C.catchUp C.look C.committeeLook ΔF b hr' hnc
     (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
@@ -588,7 +590,8 @@ theorem goldilocksRunMap_proposal_coverage
   rw [hm] at hkt
   simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
   have hr' := (goldilocksRunInterface_run_iff _).mpr hrun
-  exact (goldilocksProposalCoverage_iff.mp goldilocks_proposal_coverage)
+  exact (goldilocksProposalCoverage_iff.mp
+    (goldilocks_proposal_coverage (sp := S.params (pubOf E) hn)))
     _ _ _ _ _ p C.catchUp C.look C.committeeLook ΔF b C.hold C.margin hr' hnc
     (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind

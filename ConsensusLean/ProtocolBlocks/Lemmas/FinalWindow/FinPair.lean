@@ -58,7 +58,8 @@ private theorem selected_step_J_of_h {gp : FG.FGParams} {ι : Type}
   let b := E.block B
   obtain ⟨F, hF, σ, rfl, _, hc⟩ := FG.QuorumStep.heightEvents_cases
     (K.model (E.index s)).Q gp.δt
-    { σ₀ with s := b.slot, L := b.root, fin := f, prog := p, target := q }
+    { σ₀ with s := b.slot, L := b.root, fin := f, prog := p, target := q,
+              chain := σ₀.chain ++ [b] }
   rcases hc with ⟨_, hc⟩ | ⟨_, _, hc⟩ | ⟨_, _, hc⟩ <;> rw [hc] at hh ⊢
   · simp [FG.ChainState.advance, σ₀] at hh
   · simp [FG.ChainState.advance, σ₀] at hh
@@ -109,8 +110,10 @@ private theorem step_J_of_h {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hh ⊢
   dsimp only at hh ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he'] at hh ⊢
   · simp [FG.ChainState.advance] at hh
   · simp [FG.ChainState.advance] at hh

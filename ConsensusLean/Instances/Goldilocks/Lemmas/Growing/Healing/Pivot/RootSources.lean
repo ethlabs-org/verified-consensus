@@ -18,7 +18,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- The root comparison, given the high-height case. -/
-private theorem held_target_proposal_root_of_high
+private theorem held_target_proposal_root_of_high [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
@@ -69,7 +69,7 @@ private theorem held_target_proposal_root_of_high
 
 /-- The held-target proposal root for a target compatible with the earlier high origins
 and, under the high-source cover, the healed members up to the slot of the call. -/
-theorem held_target_proposal_root_before_covered_at
+theorem held_target_proposal_root_before_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x p : Fin sp.n} {r i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))

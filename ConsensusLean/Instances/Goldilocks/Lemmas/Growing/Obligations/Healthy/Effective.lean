@@ -149,7 +149,7 @@ theorem effective_record_of_interval_atWith {horizon : Time}
 
 /-- **The interval preserves the effective record**, for a node honest at `t`, every cut before
 `j` at a time `≤ t`. -/
-theorem effective_record_of_interval_at
+theorem effective_record_of_interval_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i j : Nat} {t : Time} (ht0 : 0 ≤ t)

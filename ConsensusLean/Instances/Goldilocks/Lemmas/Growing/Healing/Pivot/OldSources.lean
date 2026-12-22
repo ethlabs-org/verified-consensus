@@ -48,7 +48,7 @@ theorem genesis_root_anc_at
 variable {ΔF a b : Time}
 
 /-- The finalized cache compares with a high origin at independently honest cuts. -/
-theorem finalized_compatible_high_origin_at
+theorem finalized_compatible_high_origin_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {c : Nat} (hz : z ∈ H (tr.time c)) (hcb : tr.time c ≤ b)
@@ -83,7 +83,7 @@ theorem finalized_compatible_high_origin_at
   · exact Or.inl (hp.low_finalized_below_origin_at ht hle hz hcb (by omega) ho hib)
 
 /-- After the reset, finality is below an earlier high origin or a label-bounded healed member. -/
-theorem finalized_below_high_origin_or_covered_before_at
+theorem finalized_below_high_origin_or_covered_before_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
@@ -123,7 +123,7 @@ theorem finalized_below_high_origin_or_covered_before_at
     hp.low_finalized_below_origin_at ht hle hy hkb (by omega) ho (hra.trans hp.reset_le)⟩
 
 /-- The pre-cut finality source, forgetting the writer cut. -/
-theorem finalized_below_high_origin_or_covered_at
+theorem finalized_below_high_origin_or_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))

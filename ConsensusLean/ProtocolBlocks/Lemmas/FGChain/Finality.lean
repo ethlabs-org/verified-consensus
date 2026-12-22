@@ -14,14 +14,14 @@ namespace Consensus.Goldilocks.FG
 
 /-- **G0.8.** -/
 theorem finality_before_gate (gp : FGParams) : FinalityBeforeGate gp := by
-  intro σ _ hm hpw hle hq
-  cases hb : gp.bestFinal σ with
-  | none => exact absurd hq (Nat.not_le.2 (gp.bestFinal_eq_none hb _ hm))
+  intro Q _ σ _ hm hpw hle hq
+  cases hb : QuorumStep.bestFinal Q σ with
+  | none => exact absurd hq (QuorumStep.bestFinal_eq_none Q hb _ hm)
   | some r =>
-    obtain ⟨hr, -, hmax⟩ := gp.bestFinal_eq_some hb
+    obtain ⟨hr, -, hmax⟩ := QuorumStep.bestFinal_eq_some Q hb
     have := eq_of_pairwise_fst_lt hpw hr hm (le_antisymm (hle r hr) (hmax _ hm hq))
     subst this
-    simp only [FGParams.finalizePrune, hb, FGParams.justifies]
+    simp only [QuorumStep.finalizePrune, hb, QuorumStep.justifies]
     simp
 
 end Consensus.Goldilocks.FG

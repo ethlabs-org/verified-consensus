@@ -154,7 +154,7 @@ private theorem optimisticLock_pair_compatible_at
   optimisticLock_pair_compatible_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
     hK.facts.hP hK.facts.hsize hx hy hf hd he
 
-private theorem proposal_root_viable_at
+private theorem proposal_root_viable_at [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     (hf : (H (tr.time i))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
@@ -505,7 +505,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_o
 /-- An optimistic prefix reaches later honest calls through a window witness: the window-free
 core of `optimistic_later_heads_of_early_witness_at`. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_windowWitness_at
-    {K : AC.CommitteeDict sp.n}
+    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
@@ -554,7 +554,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_
 
 /-- An early P-U viable witness propagates an optimistic prefix to later honest calls. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_early_witness_at
-    {K : AC.CommitteeDict sp.n}
+    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
@@ -599,7 +599,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_
 
 /-- An honest cast is before its vote deadline, and its anchor is below a viable head of its
 frame. -/
-theorem supporter_anchor_viable_head_at
+theorem supporter_anchor_viable_head_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time}
@@ -637,7 +637,7 @@ theorem supporter_anchor_viable_head_at
 
 /-- An optimistic supporter's anchor propagates to independently honest later calls. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_supporter_later_heads_at
-    {s₀ s N M : Nat}
+    [sp.toParams.fg.StockRule] {s₀ s N M : Nat}
     {isTop : Prop} {J L D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}

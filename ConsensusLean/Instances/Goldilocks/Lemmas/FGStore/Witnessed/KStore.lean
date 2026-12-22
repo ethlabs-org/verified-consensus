@@ -106,40 +106,9 @@ namespace FGParams
 
 variable (gp : FGParams)
 
-open Classical in
-/-- `state_transition` under the witnessed timeout: today's assertions with `validAttW`, the
-attestations counted with `processAttW`, and today's height events. -/
-noncomputable def stateTransitionW (σ : ChainState gp.n) (B : FGBlock gp.n) :
-    Option (ChainState gp.n) :=
-  if σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a then
-    some (gp.heightEvents
-      { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with L := B.root })
-  else none
-
 theorem validAttW_iff {σ : ChainState gp.n} {a : Att gp.n} :
     σ.validAttW a ↔ (a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) ∨
       ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h := Iff.rfl
-
-/-- `stateTransitionW` succeeds exactly when its assertions hold. -/
-theorem stateTransitionW_isSome_iff {σ : ChainState gp.n} {B : FGBlock gp.n} :
-    (gp.stateTransitionW σ B).isSome ↔
-      σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a := by
-  unfold stateTransitionW
-  split_ifs with h
-  · exact ⟨fun _ => h, fun _ => rfl⟩
-  · exact ⟨fun e => (by cases e), fun h' => absurd h' h⟩
-
-/-- `stateTransitionW` returns the height events of the witnessed counting when its assertions
-hold. -/
-theorem stateTransitionW_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
-    gp.stateTransitionW σ B = some σ' ↔
-      (σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a) ∧
-      gp.heightEvents
-        { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with L := B.root } = σ' := by
-  unfold stateTransitionW
-  split_ifs with h
-  · exact ⟨fun e => ⟨h, Option.some.inj e⟩, fun ⟨_, e⟩ => congrArg some e⟩
-  · exact ⟨fun e => (nomatch e), fun ⟨h', _⟩ => absurd h' h⟩
 
 /-- The chain state after a chain (oldest first) under a transition `δ` from `σ₀`, or `none` if
 a block is refused. -/

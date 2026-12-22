@@ -103,7 +103,7 @@ theorem faultBoundK_after_slot_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- After a unanimous slot, the bounded old origins and healed members give viability for the
 shared next-slot batch transfer. -/
-theorem reset_unanimous_next_votes_extend_at
+theorem reset_unanimous_next_votes_extend_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
@@ -136,7 +136,7 @@ theorem reset_unanimous_next_votes_extend_at
           hP hun hgu hR hub C s hC.healedOrigin (by omega)))
 
 /-- The reset premises make a slot-`(u+1)` optimistic selection compatible with `P`. -/
-theorem unanimous_next_optimistic_compatible_at
+theorem unanimous_next_optimistic_compatible_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)

@@ -1,4 +1,5 @@
 module
+public import Mathlib.Data.Set.Card
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 
 public section
@@ -25,6 +26,18 @@ theorem eq_of_pairwise_fst_lt {l : List (Nat × Nat)} (hl : l.Pairwise (fun p r 
     · exact absurd h (hl.1 r hr).ne
     · exact absurd h (hl.1 p hp).ne'
     · exact ih hl.2 hp hr
+
+namespace QuorumRule
+
+variable {n : Nat} (Q : QuorumRule n) {c : List (FGBlock n)}
+
+theorem on_mono {S T : Finset (Fin n)} (h : S ⊆ T) (hS : Q.On c S) : Q.On c T := Q.mono h hS
+
+/-- The stock rule counts signers. -/
+theorem stock_on {hn : 1 ≤ n} {S : Finset (Fin n)} :
+    (stock n hn).On c S ↔ (2 * n + 2) / 3 ≤ S.card := by simp [On, stock]
+
+end QuorumRule
 
 namespace ChainState
 
@@ -90,12 +103,27 @@ theorem chainState_induction {P : List (FGBlock gp.n) → ChainState gp.n → Pr
     obtain ⟨σ₀, h₀, hB⟩ := h
     exact step c σ₀ B σ h₀ (ih h₀) hB
 
+/-- Under the stock rule a quorum is `q` signers. -/
+theorem on_iff [gp.StockRule] {c : List (FGBlock gp.n)} {S : Finset (Fin gp.n)} :
+    gp.quorum.On c S ↔ gp.q ≤ S.card := by
+  rw [StockRule.quorum_eq, QuorumRule.stock_on, q]
+
+/-- With fewer than `q` signers outside `H`, a quorum of the stock rule has a signer in `H`. -/
+theorem exists_mem_of_on [gp.StockRule] {c : List (FGBlock gp.n)} {S : Finset (Fin gp.n)}
+    {H : Set (Fin gp.n)} (hq : Hᶜ.ncard < gp.q) (hS : gp.quorum.On c S) : ∃ v ∈ S, v ∈ H := by
+  by_contra! h
+  have := Set.ncard_le_ncard (s := (S : Set (Fin gp.n))) (t := Hᶜ) h (Set.toFinite _)
+  rw [Set.ncard_coe_finset] at this
+  have := gp.on_iff.1 hS
+  omega
+
 theorem stateTransition_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
     gp.stateTransition σ B = some σ' ↔
       (σ.s < B.slot ∧
         ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a) ∧
-      gp.heightEvents
-        { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root } = σ' := by
+      QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+        { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
+          L := B.root, chain := σ.chain ++ [B] } = σ' := by
   unfold stateTransition
   split_ifs with h
   · exact ⟨fun e => ⟨h, Option.some.inj e⟩, fun ⟨_, e⟩ => congrArg some e⟩
@@ -186,49 +214,13 @@ end pick
 
 variable {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
 
-/-- Select the highest pending pair whose finality bits satisfy the quorum test. -/
-def bestFinal (σ : ChainState n) : Option (Nat × Nat) :=
-  σ.pending.foldl (pick (fun p => Q (σ.fin p.1))) none
-
-/-- Finalize the selected pair, then prune the pairs at or below it. -/
-def finalizePrune (σ : ChainState n) : ChainState n :=
-  let σ₁ := match bestFinal Q σ with
-    | some p => { σ with F := p.2, hF := p.1 }
-    | none => σ
-  { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) }
-
-/-- The loose-BJ gate, independent of how quorums are measured. -/
-def justifies (σ : ChainState n) : Prop :=
-  Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)
-
 omit [DecidablePred Q] in
 theorem justifies_iff (σ : ChainState n) :
     justifies Q σ ↔ Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj) := by rfl
 
-instance (σ : ChainState n) : Decidable (justifies Q σ) :=
-  inferInstanceAs (Decidable (Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)))
-
-/-- A mature progress quorum permits a timeout. -/
-def timesOut (δt : Nat) (σ : ChainState n) : Prop :=
-  Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s
-
 omit [DecidablePred Q] in
 theorem timesOut_iff (δt : Nat) (σ : ChainState n) :
     timesOut Q δt σ ↔ Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s := by rfl
-
-instance (δt : Nat) (σ : ChainState n) : Decidable (timesOut Q δt σ) :=
-  inferInstanceAs (Decidable (Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s))
-
-/-- Finalize, prune, then justify or time out, retaining the newest pending pair. -/
-def heightEvents (δt : Nat) (σ : ChainState n) : ChainState n :=
-  let σ₁ := finalizePrune Q σ
-  if justifies Q σ₁ then
-    let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
-    ChainState.advance
-      { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - 1),
-                fin := Function.update σ₁.fin σ₁.h ∅ }
-  else if timesOut Q δt σ₁ then ChainState.advance σ₁
-  else σ₁
 
 /-- Characterisation of the finality, justification and timeout event branches. -/
 theorem heightEvents_eq (δt : Nat) (σ : ChainState n) :
@@ -404,59 +396,6 @@ theorem crossing_test (δt : Nat) (σ : ChainState n)
   · omega
 
 end QuorumStep
-
-namespace FGParams
-
-variable (gp : FGParams)
-
-private theorem bestFinal_quorumStep (σ : ChainState gp.n) :
-    gp.bestFinal σ = QuorumStep.bestFinal (fun S => gp.q ≤ S.card) σ := by rfl
-
-private theorem finalizePrune_quorumStep (σ : ChainState gp.n) :
-    gp.finalizePrune σ = QuorumStep.finalizePrune (fun S => gp.q ≤ S.card) σ := by rfl
-
-theorem heightEvents_quorumStep (σ : ChainState gp.n) :
-    gp.heightEvents σ = QuorumStep.heightEvents (fun S => gp.q ≤ S.card) gp.δt σ := by
-  unfold FGParams.heightEvents QuorumStep.heightEvents
-  rw [gp.finalizePrune_quorumStep]
-  rfl
-
-/-- Stock counting specializes the quorum-parametric finality selection. -/
-theorem bestFinal_eq_some {σ : ChainState gp.n} {r : Nat × Nat} (h : gp.bestFinal σ = some r) :
-    r ∈ σ.pending ∧ gp.q ≤ (σ.fin r.1).card ∧
-      ∀ p ∈ σ.pending, gp.q ≤ (σ.fin p.1).card → p.1 ≤ r.1 :=
-  QuorumStep.bestFinal_eq_some (fun S => gp.q ≤ S.card) ((gp.bestFinal_quorumStep σ) ▸ h)
-
-/-- Stock counting specializes absence of a quorum-qualified pending pair. -/
-theorem bestFinal_eq_none {σ : ChainState gp.n} (h : gp.bestFinal σ = none) :
-    ∀ p ∈ σ.pending, (σ.fin p.1).card < gp.q := by
-  simpa using QuorumStep.bestFinal_eq_none (fun S => gp.q ≤ S.card)
-    ((gp.bestFinal_quorumStep σ) ▸ h)
-
-/-- The stock finality and pruning step. -/
-theorem finalizePrune_eq (σ : ChainState gp.n) :
-    ∃ F hF, gp.finalizePrune σ =
-        { σ with F := F, hF := hF, pending := σ.pending.filter (fun p => hF < p.1) } ∧
-      ((F = σ.F ∧ hF = σ.hF) ∨ ((hF, F) ∈ σ.pending ∧ gp.q ≤ (σ.fin hF).card)) := by
-  rw [gp.finalizePrune_quorumStep]
-  exact QuorumStep.finalizePrune_eq (fun S => gp.q ≤ S.card) σ
-
-/-- The stock height events specialize the quorum-parametric case split. -/
-theorem heightEvents_cases (σ : ChainState gp.n) :
-    ∃ F hF σ₁, σ₁ = { σ with F := F, hF := hF, pending := σ.pending.filter (fun p => hF < p.1) } ∧
-      ((F = σ.F ∧ hF = σ.hF) ∨ ((hF, F) ∈ σ.pending ∧ gp.q ≤ (σ.fin hF).card)) ∧
-      ((gp.justifies σ₁ ∧ gp.heightEvents σ = ChainState.advance
-          { σ₁ with J := σ₁.Th, hj := σ₁.h,
-                    pending := (σ₁.pending ++ [(σ₁.h, σ₁.Th)]).drop
-                      ((σ₁.pending ++ [(σ₁.h, σ₁.Th)]).length - KW),
-                    fin := Function.update σ₁.fin σ₁.h ∅ }) ∨
-        (¬ gp.justifies σ₁ ∧ gp.timesOut σ₁ ∧ gp.heightEvents σ = ChainState.advance σ₁) ∨
-        (¬ gp.justifies σ₁ ∧ ¬ gp.timesOut σ₁ ∧ gp.heightEvents σ = σ₁)) := by
-  simpa only [gp.heightEvents_quorumStep, FGParams.justifies, FGParams.timesOut,
-    QuorumStep.justifies, QuorumStep.timesOut, KW] using
-    QuorumStep.heightEvents_cases (fun S => gp.q ≤ S.card) gp.δt σ
-
-end FGParams
 
 end Consensus.Goldilocks.FG
 

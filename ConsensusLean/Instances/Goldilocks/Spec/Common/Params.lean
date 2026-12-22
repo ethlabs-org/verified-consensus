@@ -1,20 +1,22 @@
 module
 public import ConsensusLean.Spec.Problem.Basic
+public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 
 @[expose] public section
 
 /-! # Goldilocks: shared parameters
 
 The parameters both components read (composition.tex §"Model"): `n ≥ 1`
-validators `Fin n` of weight `1` and the quorum `q = ⌈2n/3⌉`; the delivery parameter `Δ > 0`;
+validators `Fin n`; the delivery parameter `Δ > 0`;
 the slot start times `t_s` (public times, `t_0 = 0`, strictly increasing; the AC fixes them);
-the genesis root; and the FG timeout delay `δ_t` in slots (fg.tex: the AC
-sets it). Time is integer (`Consensus.Time`). The FG's own parameter bundle `FG.FGParams` is
+the genesis root; the FG timeout delay `δ_t` in slots (fg.tex: the AC
+sets it); and the FG quorum rule (the stock rule asks for `q = ⌈2n/3⌉` signers). Time is integer
+(`Consensus.Time`). The FG's own parameter bundle `FG.FGParams` is
 derived from these where both are in scope (the FG store), not declared twice.
 
-This module holds only what the Challenge statements reach; `Params.q`, the quorum on `Params` (the
-FG reads `FG.FGParams.q`), is in `Milestones/Spec/Common/Params` (`docs/decisions.md`
-§"Trusted surface and Challenge scope"). -/
+This module holds only what the Challenge statements reach; `Params.q`, the count `⌈2n/3⌉` on
+`Params` (the FG reads the rule `Params.quorum`, not the count), is in
+`Milestones/Spec/Common/Params` (`docs/decisions.md` §"Trusted surface and Challenge scope"). -/
 
 namespace Consensus.Goldilocks
 
@@ -36,6 +38,8 @@ structure Params where
   genesisRoot : Nat
   /-- The FG timeout delay `δ_t`, in slots. -/
   δt : Nat
+  /-- The FG quorum rule; the stock rule counts `⌈2n/3⌉` signers. -/
+  quorum : FG.QuorumRule n := .stock n hn
 
 namespace Params
 

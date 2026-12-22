@@ -141,7 +141,7 @@ a block `B` on a held `W` with `σ[W].h = h_j` and `J ⪯ W` that carries the st
 `proposal_attestations` for `W` enters a height above `h_j`: it counts `J`'s justification
 quorum and, at an entry whose previous height is justified, the predecessor's finality
 quorum, both on the chain of a held justification of `J`. -/
-theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
+theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     (hh : (st.σ W.root).h = st.hj) (hJW : st.Anc st.J W)
     {B : FGBlock P.n} (hB : B.atts = st.proposalAttestations W) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ W.root) B = some σ') : st.hj < σ'.h := by
@@ -269,7 +269,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     rcases hc with hc | ⟨hah, haT⟩
     · omega
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
-  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
+  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ (P.fg.on_iff.2 htq)
+    fun hb hp => P.fg.on_iff.2 (hfq hb hp)
   have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
     have e := FGParams.chainState_append P.fg (cW.map Block.fgView) B
     rw [hcW] at e
@@ -296,7 +297,8 @@ theorem hmax_pred_le_of_isViable {D : NodeBlock P ACP} (hv : st.IsViable D)
   rcases (Store.isViable_iff st D).1 hv with h | ⟨h, -⟩ <;> omega
 
 /-- A proposal on a viable parent crosses the store's justified height. -/
-theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree) (hv : st.IsViable D)
+theorem hj_lt_of_isViable [P.fg.StockRule] {D : NodeBlock P ACP} (hD : D ∈ st.tree)
+    (hv : st.IsViable D)
     {B : FGBlock P.n} (hB : B.atts = st.proposalAttestations D) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hj < σ'.h := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hr
@@ -324,7 +326,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- The viable proposal parent transfers its primed-window witness to its child. -/
-theorem proposal_window_witness
+theorem proposal_window_witness [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -418,7 +420,7 @@ theorem proposal_window_witness
   exact Anc.mono (RunTrace.honestBlocks_upTo_subset hrun.time_mono ht) (hJD'.trans hDB)
 
 /-- Relay or early membership preserves the primed proposal witness at an honest call. -/
-theorem proposal_viable_at_call_with_early_at
+theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -512,7 +514,7 @@ theorem proposal_viable_at_call_with_early_at
     exact ⟨hPyi, hstore, hv.2⟩
 
 /-- Late calls obtain proposal membership from relay. -/
-theorem proposal_viable_at_call_primed_at'
+theorem proposal_viable_at_call_primed_at' [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -533,7 +535,7 @@ theorem proposal_viable_at_call_primed_at'
     (fun h => absurd h (not_lt.mpr hlo))
 
 /-- An honest cast retains the proposal in its voter-domain viable tree. -/
-theorem proposal_viable_at_cast_primed_at'
+theorem proposal_viable_at_cast_primed_at' [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}

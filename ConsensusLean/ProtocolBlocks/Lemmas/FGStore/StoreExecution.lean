@@ -25,8 +25,8 @@ structure FGStoreExecution {P : Goldilocks.Params} {ACP : Type} {ι : Type}
   replay : ∀ B ∈ st.tree, E.replay ((chains B.root).map embed) = some (stateAt B.root)
 
 /-- The stock store certificate follows from its existing chain invariant. -/
-noncomputable def FGStoreExecution.stock {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} (hr : st.Reachable acp₀) :
+noncomputable def FGStoreExecution.stock {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
+    {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀) :
     FGStoreExecution (FGExecution.stock P.fg) acp₀ st := by
   classical
   have hc := Goldilocks.Store.chain_state_of_chain P ACP acp₀ st hr

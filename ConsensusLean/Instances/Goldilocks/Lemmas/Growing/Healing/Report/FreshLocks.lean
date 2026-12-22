@@ -756,7 +756,7 @@ variable {sp : ACParams}
 
 include hframe hrun hnc hsvc hf hnr hmargin hTb hz hdes hP hPs in
 /-- Late honest calls retain the primed proposal's full-frame geometry. -/
-theorem proposal_viable_after_votes_primed_at'
+theorem proposal_viable_after_votes_primed_at' [sp.toParams.fg.StockRule]
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y k ell)
     (hlo : sp.ts u + 2 * sp.Δ ≤ tr.time k)
@@ -772,7 +772,7 @@ theorem proposal_viable_after_votes_primed_at'
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- Primed geometry supplies the window-free unanimous selection proof. -/
-theorem unanimous_update_selection_primed_at'
+theorem unanimous_update_selection_primed_at' [sp.toParams.fg.StockRule]
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y k u ell) :
     P ∈ ell.frame.viableTree ell.frame.tree ∧
@@ -788,7 +788,7 @@ theorem unanimous_update_selection_primed_at'
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- The next honest votes extend the unanimous proposal under the primed window. -/
-theorem unanimous_next_votes_primed_at' :
+theorem unanimous_next_votes_primed_at' [sp.toParams.fg.StockRule] :
     ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
       e.msg.slot = u + 1 → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P := by
   refine unanimous_next_votes_at hrun hnc hsvc hawake hf hcatch hnr
@@ -805,7 +805,7 @@ theorem unanimous_next_votes_primed_at' :
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- Primed selection and geometry discharge the shared lock-veto proof. -/
-theorem unanimous_update_no_veto_primed_at'
+theorem unanimous_update_no_veto_primed_at' [sp.toParams.fg.StockRule]
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y k u ell) :
     ¬ AC.conflictsWithLock sp (tr.projAC.state y k).locks ell.frame (tr.time k) P := by
@@ -824,7 +824,7 @@ theorem unanimous_update_no_veto_primed_at'
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- An awake honest update installs the fresh unanimous lock over the primed window. -/
-theorem fresh_fast_lock_update_at
+theorem fresh_fast_lock_update_at [sp.toParams.fg.StockRule]
     {y : Fin sp.n} (hy : y ∈ H (sp.ts (u + 1 : Nat) + 2 * sp.Δ)) :
     ∃ k ell, AC.UpdateAt tr.projAC y k u ell ∧
       AC.getConfirmation sp (tr.projAC.state y k) ell.frame u = some P ∧

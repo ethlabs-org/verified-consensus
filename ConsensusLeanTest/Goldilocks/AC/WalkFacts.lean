@@ -47,8 +47,8 @@ set_option linter.style.longLine false
 /-- info: 'Consensus.Goldilocks.WalkFactsTest.deepest_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.WalkFactsTest.deepest_empty
 
-/-- info: 'Consensus.Goldilocks.WalkFactsTest.blockReceipt_restartTime' depends on axioms: [propext] -/
+/-- info: 'Consensus.Goldilocks.WalkFactsTest.blockReceipt_restartTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.WalkFactsTest.blockReceipt_restartTime
 
-/-- info: 'Consensus.Goldilocks.WalkFactsTest.slot_of_neg' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Consensus.Goldilocks.WalkFactsTest.slot_of_neg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.WalkFactsTest.slot_of_neg

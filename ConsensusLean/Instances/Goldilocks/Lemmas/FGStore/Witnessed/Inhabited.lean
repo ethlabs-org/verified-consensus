@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Normal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Relay
 
 public section

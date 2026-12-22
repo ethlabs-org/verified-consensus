@@ -29,7 +29,9 @@ open FG
 /-! ## Chain level: conviction at `n = 4` -/
 
 /-- Four validators, `δt = 2`, genesis root `0`. -/
-abbrev gp4 : FGParams := ⟨4, by decide, 2, 0⟩
+abbrev gp4 : FGParams := ⟨4, by decide, 2, 0, .stock 4 (by decide)⟩
+
+instance : gp4.StockRule := ⟨rfl⟩
 
 /-- `q = 3` and `2q − n = 2` at `n = 4`. -/
 theorem gp4_quorum : gp4.q = 3 ∧ 2 * gp4.q - gp4.n = 2 := by decide
@@ -44,13 +46,13 @@ def tvs (vs : List (Fin 4)) (h T : Nat) (f : Option (Nat × Nat)) : List (Att 4)
 /-- Branch A, signed by validators `0, 1, 2`: blocks `1, 2, 3` on genesis, each carrying a target
 quorum for the current entry, with the predecessor as finality pair from height `2` on. -/
 def chainA : List (FGBlock 4) :=
-  [⟨1, 1, 0, tvs [0, 1, 2] 1 0 none⟩, ⟨2, 2, 0, tvs [0, 1, 2] 2 1 (some (1, 0))⟩,
-   ⟨3, 3, 0, tvs [0, 1, 2] 3 2 (some (2, 1))⟩]
+  [⟨1, 1, 0, tvs [0, 1, 2] 1 0 none, 0⟩, ⟨2, 2, 0, tvs [0, 1, 2] 2 1 (some (1, 0)), 0⟩,
+   ⟨3, 3, 0, tvs [0, 1, 2] 3 2 (some (2, 1)), 0⟩]
 
 /-- Branch B, signed by validators `1, 2, 3`: blocks `11, 12, 13` on genesis, finalizing `11`. -/
 def chainB : List (FGBlock 4) :=
-  [⟨11, 1, 0, tvs [1, 2, 3] 1 0 none⟩, ⟨12, 2, 0, tvs [1, 2, 3] 2 11 (some (1, 0))⟩,
-   ⟨13, 3, 0, tvs [1, 2, 3] 3 12 (some (2, 11))⟩]
+  [⟨11, 1, 0, tvs [1, 2, 3] 1 0 none, 0⟩, ⟨12, 2, 0, tvs [1, 2, 3] 2 11 (some (1, 0)), 0⟩,
+   ⟨13, 3, 0, tvs [1, 2, 3] 3 12 (some (2, 11)), 0⟩]
 
 /-- The attestations of the two chains. -/
 def bothAtts : List (Att 4) := gp4.chainAtts chainA ++ gp4.chainAtts chainB
@@ -107,6 +109,8 @@ def P₄ : Params where
   slotTime_public := fun _ => one_dvd _
   genesisRoot := 0
   δt := 2
+
+instance : P₄.fg.StockRule := ⟨rfl⟩
 
 /-- Honest validator `0`. -/
 def v₀ : Fin P₄.n := ⟨0, by decide⟩

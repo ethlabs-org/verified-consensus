@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 /-! # Goldilocks milestone M₁: FG chain and client safety (statements)
 
 Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex`,
-nodes G0.2, G0.5, G0.7–G0.10, G1.1 and G1.3, against the FG of `Spec/FG/` (fg.tex with
+nodes G0.2, G0.5, G0.8–G0.10, G1.1 and G1.3, against the FG of `Spec/FG/` (fg.tex with
 loose BJ and the weakened E1). Every statement is about the pure FG: chains, chain states
 and the client; none reads a run. The run-level nodes (the store G0.3/G0.4, finalized
 monotone C0.2, honest acceptance G0.6, finalized safety G1.4, the evidence binding G1.5)
@@ -55,24 +55,17 @@ def HeightStep : Prop :=
     (σ'.h = σ.h + 1 → σ'.Th = B.root ∧ (σ'.previousHeightJustified ↔ σ'.hj = σ.h) ∧
       (σ'.previousHeightJustified → σ'.hF < σ'.hj ∧ σ'.pending.getLast? = some (σ'.hj, σ'.J)))
 
-/-- **G0.7 (c), gated consumption (I7 restated).** A chain state that keeps a target quorum is at a
-height whose previous height is justified and whose predecessor is pending and unfinalized, and its
-timeout is not yet due. (The old "a target quorum is consumed" does not hold.) -/
-def GatedConsumption : Prop :=
-  ∀ (c : List (FGBlock gp.n)) (σ : ChainState gp.n), gp.chainState c = some σ →
-    gp.q ≤ σ.target.card →
-    σ.previousHeightJustified ∧ (σ.hj, σ.J) ∈ σ.pending ∧ σ.hF < σ.hj ∧ σ.s < σ.ThSlot + gp.δt
-
 /-- **G0.8, finality before the gate (I7-LB).** At a height whose previous height is justified and
 whose predecessor `(h_j, J)` is pending (pairs strictly increasing, none above `h_j`), a finality
 quorum for `h_j` finalizes it in the finality step of the same block, and with a target quorum the
 same block justifies. -/
 def FinalityBeforeGate : Prop :=
-  ∀ σ : ChainState gp.n, σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
+  ∀ (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q] (σ : ChainState gp.n),
+    σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
     σ.pending.Pairwise (fun p r => p.1 < r.1) → (∀ p ∈ σ.pending, p.1 ≤ σ.hj) →
-    gp.q ≤ (σ.fin σ.hj).card →
-    (gp.finalizePrune σ).hF = σ.hj ∧ (gp.finalizePrune σ).F = σ.J ∧
-    (gp.q ≤ σ.target.card → gp.justifies (gp.finalizePrune σ))
+    Q (σ.fin σ.hj) →
+    (QuorumStep.finalizePrune Q σ).hF = σ.hj ∧ (QuorumStep.finalizePrune Q σ).F = σ.J ∧
+    (Q σ.target → QuorumStep.justifies Q (QuorumStep.finalizePrune Q σ))
 
 /-- **G0.9, retention.** While a height whose previous height is justified stays current and its
 predecessor is not finalized, the predecessor stays pending. -/
@@ -125,14 +118,14 @@ structure FGSafetyAt : Prop where
   quorumIntersection : QuorumIntersection gp
   chainInvariants : ChainInvariants gp
   heightStep : HeightStep gp
-  gatedConsumption : GatedConsumption gp
   finalityBeforeGate : FinalityBeforeGate gp
   retention : Retention gp
   aggregation : Aggregation gp
   clientSafety : ClientSafety gp
-  accountableSafety : AccountableSafety gp
+  accountableSafety : ∀ [gp.StockRule], AccountableSafety gp
 
-/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter. -/
+/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter; accountable safety,
+which counts signers, under the stock quorum rule. -/
 def FGSafety : Prop := ∀ gp : FGParams, FGSafetyAt gp
 
 end Consensus.Goldilocks.FG

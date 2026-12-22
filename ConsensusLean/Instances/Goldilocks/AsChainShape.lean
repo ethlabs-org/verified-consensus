@@ -884,7 +884,8 @@ abbrev Setup.params (S : Setup) (pub : Public) (hn : 1 ≤ pub.n) : ACParams whe
         mul_lt_mul_of_pos_left (by exact_mod_cast h) (by have := pub.ΔAC_pos; linarith)
       slotTime_public := fun s => ⟨4 * s, by ring⟩
       genesisRoot := S.genesisRoot
-      δt := S.δt }
+      δt := S.δt
+      quorum := .stock pub.n hn }
   slotTime_eq := fun _ => rfl
   k := S.k
   two_le_k := S.two_le_k

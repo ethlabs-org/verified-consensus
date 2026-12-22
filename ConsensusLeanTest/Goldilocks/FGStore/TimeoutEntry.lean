@@ -71,6 +71,7 @@ def σBk : FG.ChainState P₁.n where
   hj := 1
   F := 0
   hF := 0
+  chain := [Bk.fgView]
 
 /-- `state_transition` of `Bk` from the genesis state gives `σBk`. -/
 theorem stateTransition_Bk : P₁.fg.stateTransition (stBf.σ 0) Bk.fgView = some σBk := rfl
@@ -182,6 +183,7 @@ def σBc : FG.ChainState P₁.n where
   hj := 2
   F := 0
   hF := 1
+  chain := [Bs.fgView, Bf.fgView, Bc.fgView]
 
 /-- `state_transition` of `Bc` from `σBf` gives `σBc`. -/
 theorem stateTransition_Bc : P₁.fg.stateTransition (stKb.σ 2) Bc.fgView = some σBc := rfl
@@ -287,6 +289,7 @@ def σBx : FG.ChainState P₁.n where
   hj := 4
   F := 0
   hF := 1
+  chain := [Bs.fgView, Bf.fgView, Bc.fgView, Bx.fgView]
 
 /-- `state_transition` of `Bx` from `σBc` gives `σBx`. -/
 theorem stateTransition_Bx : P₁.fg.stateTransition (stCa.σ 4) Bx.fgView = some σBx := rfl

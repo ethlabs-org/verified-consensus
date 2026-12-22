@@ -95,7 +95,7 @@ theorem FGStoreExecution.finalized_anc_or_budget_failure {ι : Type}
 
 /-- **Equal justified heights agree** (G1.1, G0.5 at the stores). Two justification quorums at
 one height with different `J` meet in `2q − n` validators with E2 pairs, one of them in `V`. -/
-theorem J_eq_of_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem J_eq_of_hj_eq_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {V : Set (Fin P.n)} (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
     -- slashable.
@@ -114,7 +114,7 @@ theorem J_eq_of_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachab
 ancestor of every held `W` of `st₂` whose state height exceeds the finalized height: otherwise
 `F` is not on `W`'s chain (roots are injective on the coherent `U`), and the finality and
 crossing quorums meet in `2q − n` validators with slashable pairs, one of them in `V`. -/
-theorem finalized_anc_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem finalized_anc_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
@@ -134,7 +134,7 @@ theorem finalized_anc_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachab
 
 /-- **`Σ.F` below every block of state height `≥ h_max`** (G1.2 with `h_F ≤ h_j < h ≤ h_max`
 on the chain of the block whose state finalizes `Σ.F`). -/
-theorem F_anc_of_hmax_le_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem F_anc_of_hmax_le_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)

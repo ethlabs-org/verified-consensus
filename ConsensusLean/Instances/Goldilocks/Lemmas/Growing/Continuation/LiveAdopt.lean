@@ -75,7 +75,7 @@ vote is `P`, through `b ≥ t_s + Δ`: by induction on the vote's cut, `later_tr
 the block `P`, compatible with every member of a label `≤ s` (`seeded_member_anc_proposal`), with
 the live locks of the vote of labels `≥ r` (`handover_live_lock_label_at`) and the frozen witness
 `seeded_vote_frame_of`. -/
-theorem seeded_votes_succ_extend
+theorem seeded_votes_succ_extend [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hsb : sp.ts s + sp.Δ ≤ b)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root) :
@@ -116,7 +116,7 @@ compatible with `P` (`updater_F_anc_of_compatible`). A low updater's `Σ.F` is b
 seed, a member of a label `< r`, below `P`. A high updater's `Σ.J` is below the source of a high
 row, below a member written before the update, of a label `≤ s + 1`: below `P` for a label `≤ s`,
 and below an optimistic origin of label `s + 1` whose honest supporter extends `P`. -/
-theorem seeded_updater_F_anc
+theorem seeded_updater_F_anc [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hPs : P.slot = s)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root)
@@ -209,7 +209,7 @@ theorem seeded_updater_F_anc
 /-- **A result of an update at a time in `[t₁, b]` that is a member of the healed family is not
 vetoed**: every live lock block of the updater is on the healed chain (`seeded_locks_at`), so
 compatible with the member. -/
-theorem seeded_result_not_vetoed
+theorem seeded_result_not_vetoed [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     {y : Fin sp.n} {k₀ m : Nat} (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
     (hu : AC.UpdateAt tr.projAC y k₀ m ℓ) (ht₁ : t₁ ≤ tr.time k₀) (hb : tr.time k₀ ≤ b)
@@ -237,7 +237,7 @@ honest slot-`s` vote is `P` (`seeded_votes_eq_proposal`), the updater's `Σ.F` i
 (`seeded_updater_F_anc`), so `P` is held above it with a strict majority
 (`proposal_held_at_update_from`, `proposal_majority_at_update_from`, `adopt_result_of`); the
 result is an origin of label `s ≥ r + k − 1`, a member, so not vetoed. -/
-theorem seeded_adopt_result
+theorem seeded_adopt_result [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) {p : Fin sp.n} {k : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (ht₁ : t₁ ≤ sp.ts s)

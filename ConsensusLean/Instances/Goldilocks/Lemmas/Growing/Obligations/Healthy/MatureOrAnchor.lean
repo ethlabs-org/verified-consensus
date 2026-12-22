@@ -65,7 +65,8 @@ private theorem opening_before_read (D : RepairSchedule tr H proposer dg g b cm 
 /-- **Actual anchor coverage or a mature raw witness**, at a read point after the repair window.
 Young optimistic writers retain their normalized lock until the next-result deadline; older ones
 reach the next result or finalization at the reader's update of the next label. -/
-theorem healthy_current_mature_or_anchor_at (D : RepairSchedule tr H proposer dg g b cm βK)
+theorem healthy_current_mature_or_anchor_at [sp.toParams.fg.StockRule]
+    (D : RepairSchedule tr H proposer dg g b cm βK)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     (hupd : ∀ u : Nat, sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u →
       sp.ts u + 6 * sp.Δ ≤ t → sp.ts u + 6 * sp.Δ < tr.time n →

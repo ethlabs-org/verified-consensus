@@ -64,7 +64,8 @@ height; its pending pairs are the parent's or the parent's `(h, T_h)`. -/
 private theorem step_pending {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
     (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (h : σ' = FG.QuorumStep.heightEvents Q δt
-      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root }) :
+      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with
+        L := B.root, chain := σ.chain ++ [B] }) :
     ((σ'.J = σ.J ∧ σ'.hj = σ.hj) ∨ (σ'.J = σ.Th ∧ σ'.hj = σ.h)) ∧
       ∀ p ∈ σ'.pending, p ∈ σ.pending ∨ p = (σ.h, σ.Th) := by
   rw [h]
@@ -72,7 +73,8 @@ private theorem step_pending {n : Nat} (Q : Finset (Fin n) → Prop) [DecidableP
   rw [he]
   dsimp only
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases Q δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := pr, target := t }
+    { σ with s := B.slot, L := B.root, fin := f, prog := pr, target := t,
+             chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · refine ⟨Or.inr ⟨rfl, rfl⟩, ?_⟩
     intro q hq
@@ -126,7 +128,8 @@ theorem FGStoreExecution.chain_pairs_entry {P : Goldilocks.Params} {ACP : Type}
 /-- **The justification and the pending pairs of a held block name entries of its chain**
 (G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
 ancestor whose state has height `j` and itself as entry. -/
-theorem chain_pairs_entry {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem chain_pairs_entry {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP}
     (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     (1 ≤ (st.σ W.root).hj → ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
       (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root) ∧

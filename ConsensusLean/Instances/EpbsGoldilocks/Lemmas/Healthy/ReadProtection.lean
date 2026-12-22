@@ -1644,7 +1644,8 @@ private theorem projected_cache_grows {P : Goldilocks.Params} {ACP : Type} {gene
 open Goldilocks in
 /-- Transfer replay coverage from the fourth anchor's holder to a reader's live FG cache.
 Only the branch with a lagging reader needs the fourth anchor's accepting call. -/
-theorem final_window_reader_cache {P : Goldilocks.Params} {ACP : Type} {genesis : ACP}
+theorem final_window_reader_cache {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
+    {genesis : ACP}
     {H : Time → Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (run : Growing.FGLocalRun genesis H U tr) {x y : Fin P.n} {i j : Nat} {s t : Time}
     (hs : 0 ≤ s) (ht : 0 ≤ t) (hx : x ∈ H s) (hy : y ∈ H t)
@@ -1950,7 +1951,8 @@ private theorem accepted_anchor_step (hv : (epbsSystem ep V).Valid r)
   rw [ProtocolBlocks.σ_eq_of_mem (reachable_atCut x (i + 1)) hr coh.1 sx sy hB hBy]
   rcases rises with high | ⟨age, S, quorum, rows⟩
   · exact high.trans_le (Healing.h_le_of_store_anc hr (.single ⟨hP, hC, parent⟩))
-  · have cross := ProtocolBlocks.cross_of_rows hr hC hP parent S quorum rows age
+  · have cross := ProtocolBlocks.cross_of_rows hr hC hP parent S
+      ((FG.FGParams.on_iff _).2 quorum) rows age
     have prior := Healing.h_le_of_store_anc hr bp
     omega
 

@@ -37,7 +37,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- The operational proposal is held and selected at every bounded honest update. -/
-theorem operational_update_selection_proof_at {b : Time}
+theorem operational_update_selection_proof_at [sp.toParams.fg.StockRule] {b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

@@ -58,13 +58,16 @@ theorem stateTransition_bits {gp : FGParams} {σ σ' : ChainState gp.n} {B : FGB
     (h : gp.stateTransition σ B = some σ') :
     (σ'.h = σ.h ∧ ∀ v ∈ σ'.prog ∪ σ'.target,
         v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h) ∨
-      (σ'.h = σ.h + 1 ∧ σ'.prog ∪ σ'.target = ∅ ∧ ∃ S : Finset (Fin gp.n), gp.q ≤ S.card ∧
+      (σ'.h = σ.h + 1 ∧ σ'.prog ∪ σ'.target = ∅ ∧ ∃ S : Finset (Fin gp.n),
+        gp.quorum.On σ.chain S ∧
         ∀ v ∈ S, v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h) := by
   obtain ⟨-, rfl⟩ := (gp.stateTransition_eq_some).1 h
   obtain ⟨h1, h2⟩ := foldl_processAtt_bits { σ with s := B.slot } B.atts
   have h1' : (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).h = σ.h := h1
-  obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := gp.heightEvents_cases
-    { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root }
+  obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
+      L := B.root, chain := σ.chain ++ [B] }
   rcases hc with ⟨hj, he⟩ | ⟨-, ht, he⟩ | ⟨-, -, he⟩ <;> rw [he]
   · exact Or.inr ⟨by simp [ChainState.advance, h1'], by simp [ChainState.advance], _,
       hj.1, fun v hv => h2 v (Finset.mem_union_right _ hv)⟩
@@ -114,21 +117,24 @@ theorem step_prog {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlo
     (h : gp.stateTransition σ B = some σ') (ht : σ.target ⊆ σ.prog) :
     σ'.target ⊆ σ'.prog ∧ ∃ p : Finset (Fin gp.n),
       (∀ v ∈ p, v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.T = σ.Th) ∧
-      ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.prog = p) ∨ (gp.q ≤ p.card ∧ σ'.prog = ∅)) := by
+      ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.prog = p) ∨
+        (gp.quorum.On σ.chain p ∧ σ'.prog = ∅)) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hsub := FG.ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts ht
   have hP := fun v => @mem_foldl_prog _ { σ with s := B.slot } B.atts v
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hsub hP ⊢
   dsimp only at hsub hP ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   refine ⟨?_, p, hP, ?_⟩ <;>
     rcases hcase with ⟨hj, he'⟩ | ⟨-, hto, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · exact Finset.Subset.refl _
   · exact Finset.Subset.refl _
   · exact hsub
-  · exact Or.inr ⟨hj.1.trans (Finset.card_le_card hsub), rfl⟩
+  · exact Or.inr ⟨gp.quorum.on_mono hsub hj.1, rfl⟩
   · exact Or.inr ⟨hto.1, rfl⟩
   · exact Or.inl ⟨rfl, rfl, rfl⟩
 
@@ -142,8 +148,10 @@ theorem step_fields {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he]
   dsimp only
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · exact ⟨Or.inr ⟨rfl, rfl⟩, Or.inr ⟨rfl, rfl⟩⟩
   · exact ⟨Or.inr ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩⟩

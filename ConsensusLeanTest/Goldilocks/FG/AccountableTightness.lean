@@ -87,7 +87,9 @@ theorem card_filter_Ico (a b : Nat) (hb : b ≤ n) :
 variable [NeZero n]
 
 /-- `n` validators, `δt = 2`, genesis root `0`. -/
-abbrev gp : FGParams := ⟨n, Nat.pos_of_neZero n, 2, 0⟩
+abbrev gp : FGParams := ⟨n, Nat.pos_of_neZero n, 2, 0, .stock n (Nat.pos_of_neZero n)⟩
+
+instance : (gp n).StockRule := ⟨rfl⟩
 
 theorem q_le : (gp n).q ≤ n := by simp only [FGParams.q]; omega
 
@@ -114,13 +116,13 @@ theorem signersB_card : (signersB n).toFinset.card = (gp n).q := by
 /-- Branch A, signed by `[0, q)`: blocks `1, 2, 3` on genesis, each carrying a target quorum for
 the current entry, with the predecessor as finality pair from height `2` on. -/
 def chainA : List (FGBlock n) :=
-  [⟨1, 1, 0, tvs n (signersA n) 1 0 none⟩, ⟨2, 2, 0, tvs n (signersA n) 2 1 (some (1, 0))⟩,
-   ⟨3, 3, 0, tvs n (signersA n) 3 2 (some (2, 1))⟩]
+  [⟨1, 1, 0, tvs n (signersA n) 1 0 none, 0⟩, ⟨2, 2, 0, tvs n (signersA n) 2 1 (some (1, 0)), 0⟩,
+   ⟨3, 3, 0, tvs n (signersA n) 3 2 (some (2, 1)), 0⟩]
 
 /-- Branch B, signed by `[n − q, n)`: blocks `11, 12, 13` on genesis, finalizing `11`. -/
 def chainB : List (FGBlock n) :=
-  [⟨11, 1, 0, tvs n (signersB n) 1 0 none⟩, ⟨12, 2, 0, tvs n (signersB n) 2 11 (some (1, 0))⟩,
-   ⟨13, 3, 0, tvs n (signersB n) 3 12 (some (2, 11))⟩]
+  [⟨11, 1, 0, tvs n (signersB n) 1 0 none, 0⟩, ⟨12, 2, 0, tvs n (signersB n) 2 11 (some (1, 0)), 0⟩,
+   ⟨13, 3, 0, tvs n (signersB n) 3 12 (some (2, 11)), 0⟩]
 
 /-- The attestations of the two chains. -/
 def bothAtts : List (Att n) := (gp n).chainAtts (chainA n) ++ (gp n).chainAtts (chainB n)
@@ -137,12 +139,13 @@ def convicted : Finset (Fin n) :=
 finalizes its first block. -/
 theorem branch_F (vs : List (Fin n)) (hvs : (gp n).q ≤ vs.toFinset.card) (r₁ r₂ r₃ : Nat) :
     ((gp n).chainState
-      [⟨r₁, 1, 0, tvs n vs 1 0 none⟩, ⟨r₂, 2, 0, tvs n vs 2 r₁ (some (1, 0))⟩,
-       ⟨r₃, 3, 0, tvs n vs 3 r₂ (some (2, r₁))⟩]).map (fun σ => σ.F) = some r₁ := by
+      [⟨r₁, 1, 0, tvs n vs 1 0 none, 0⟩, ⟨r₂, 2, 0, tvs n vs 2 r₁ (some (1, 0)), 0⟩,
+       ⟨r₃, 3, 0, tvs n vs 3 r₂ (some (2, r₁)), 0⟩]).map (fun σ => σ.F) = some r₁ := by
   simp [FGParams.chainState, FGParams.stateTransition, ChainState.init, foldl_tvs_none,
-    foldl_tvs_some, mem_tvs, FGParams.heightEvents, FGParams.finalizePrune, FGParams.bestFinal,
-    FGParams.justifies, FGParams.timesOut, ChainState.advance,
-    ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed, hvs, FGParams.KW]
+    foldl_tvs_some, mem_tvs, QuorumStep.heightEvents, QuorumStep.finalizePrune,
+    QuorumStep.bestFinal, QuorumStep.justifies, QuorumStep.timesOut, ChainState.advance,
+    ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed,
+    (gp n).on_iff, hvs, FGParams.KW]
 
 theorem mem_bothAtts (a : Att n) : a ∈ bothAtts n ↔
     (∃ v : Fin n, v.val < (gp n).q ∧ (⟨v, 1, 0, false, none⟩ : Att n) = a) ∨

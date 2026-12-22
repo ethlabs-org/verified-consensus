@@ -21,7 +21,8 @@ the state of a held `X` in an honest store is an ancestor of every block `W` of 
 whose state height exceeds the finalized height: otherwise `F` is not a root of `W`'s chain, and
 the finality quorum on `X`'s chain meets the crossing quorum on `W`'s chain in an honest
 validator with an E1 pair, against client safety. -/
-theorem finalized_anc_of_lt_fg (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
+theorem finalized_anc_of_lt_fg [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr)
+    (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {y z : Fin P.n} (hy : y ∈ H) (hz : z ∈ H) {k m : Nat} {X F W : NodeBlock P ACP}
     (hX : X ∈ (tr.store y k).tree) (hF : F ∈ (tr.store y k).tree)
     (hFr : F.root = ((tr.store y k).σ X.root).F) (hW : W ∈ (tr.store z m).tree)

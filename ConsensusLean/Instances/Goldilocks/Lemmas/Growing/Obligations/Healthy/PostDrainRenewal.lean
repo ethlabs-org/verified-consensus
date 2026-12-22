@@ -118,7 +118,8 @@ private theorem next_cs2 {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 written before `t_{u+1}` are below `P`; a later origin is a fast lock of a slot `l ≥ u` whose
 lock block has an honest supporting vote of slot `l`, no later than the lock, that extends it;
 that vote also extends `P` (it names `P` when `l = u`, and `hext` when `l > u`). -/
-theorem high_origin_compatible_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem high_origin_compatible_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -216,7 +217,7 @@ private theorem member_compatible_post_at {cm : Time → Finset (Fin sp.n)} {βK
 at a cut of a node honest at it from `t_u` on, before the slot `M + 1` whose earlier slots'
 honest votes extend `P`, the finalized block is below a high origin written by the cut, which is
 compatible with `P` (`high_origin_compatible_post_at`). -/
-theorem finalized_below_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem finalized_below_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u M : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -266,7 +267,8 @@ theorem finalized_below_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- **A slot-`(m+1)` cast after a run of slots extending `P` has `P` above its finality and
 viable**, or a higher report extends `P` by the cast. Compare finality using the pre-slot
 sources, then use the earlier votes of slot `m+1` for the held-target viability comparison. -/
-theorem cast_viable_or_escape_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem cast_viable_or_escape_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u m : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u)
@@ -379,7 +381,8 @@ proposal `P`**, unless a node honest at its report and at `c_z` reports a strict
 descendant of `P` by `T`: by induction on `r`, the slot-`(u+1)` votes by
 `reset_unanimous_next_votes_extend_at`, each later slot by `extend_next_votes_core_at` through `T`,
 with no honest proposer needed. -/
-theorem post_drain_votes_extend_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem post_drain_votes_extend_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u N : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u)
@@ -425,7 +428,8 @@ the unanimous post-drain proposal `P`, unless a node honest at its report and at
 strictly higher descendant of `P` by then. The honest slot-`r` votes extend `P`
 (`post_drain_votes_extend_at`) and are resolved before `t_r + 2Δ` at the updater, whatever the
 slot-`r` proposer; no live lock vetoes `P`. -/
-theorem fast_lock_renewal_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem fast_lock_renewal_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u N : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u) (hPg : P.root ≠ sp.genesisRoot)
@@ -499,7 +503,7 @@ theorem fast_lock_renewal_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 report extends `P` by `T`: at a cut of a node honest at it from `t_u + Δ` through `T`, holding `P`,
 when the honest votes of the slots after `u` cast by `T` extend `P`, `P` is in the store frame,
 above its finalized-chain root, and among its viable heads. -/
-theorem viable_head_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem viable_head_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -556,7 +560,7 @@ honest at it, through slot `N + 2`, unless a node honest at its report and at `c
 strictly higher descendant of `P` by the call: the fast lock of slot `max u (slot(t) − 2)`
 (`fast_lock_renewal_post_at`) is live and within the two-slot window of `toFGCandidates` at the
 call, on a block of the full viable tree. -/
-theorem toFG_candidate_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem toFG_candidate_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u N : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u) (hPg : P.root ≠ sp.genesisRoot)

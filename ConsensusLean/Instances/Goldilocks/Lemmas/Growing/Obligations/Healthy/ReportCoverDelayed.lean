@@ -40,7 +40,8 @@ variable {hold : Time}
 a signing calendar with gap `G` from `t_u + 6Δ`: every node honest at `t_u + 6Δ + G·Δ` reports a
 descendant of `P` by then, or a node honest at its report and at `c_z` reports a strict height
 increase above `P` by then. -/
-theorem report_cover_delayed_of_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem report_cover_delayed_of_unanimous_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {sign : Fin sp.n → Time → Bool} (hcal : tr.SignCalendarAt proposer dg H sign)
     {G u : Nat} (hgap : SignGapAt sp.toParams sign G (sp.ts u + 6 * sp.Δ))
@@ -119,7 +120,8 @@ theorem report_cover_delayed_of_unanimous_at {cm : Time → Finset (Fin sp.n)} {
 
 /-- **The responsive case `G = 0`**: under a calendar that signs at every public time, the delayed
 cover gives a report by the stock update deadline `t_u + 6Δ`. -/
-theorem report_cover_of_unanimous_responsive_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem report_cover_of_unanimous_responsive_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (hcal : tr.SignCalendarAt proposer dg H (fun _ _ => true))
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

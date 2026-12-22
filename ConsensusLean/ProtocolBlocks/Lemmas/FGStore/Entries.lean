@@ -218,7 +218,7 @@ private theorem le_of_dvd_lt {Δ x t : Int} (hΔ : 0 < Δ) (hx : Δ ∣ x) (ht :
 variable (P ACP)
 
 /-- **G1.10, the core.** -/
-theorem quorum_free_entries : QuorumFreeEntries P ACP := by
+theorem quorum_free_entries [P.fg.StockRule] : QuorumFreeEntries P ACP := by
   intro acp₀ H U tr 𝓔 T₀ T y hr _ hT hy hK hK' i X hX htime E hE h A hA hAX hAh hATh
   set st := tr.store y (i + 1)
   have hreach := store_reachable hr hy (i + 1)
@@ -300,7 +300,7 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
         · exact hav ▸ hN _ h2 hWX a ha (haT.trans ihT)
       rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq, -⟩
       · exact ⟨hh.trans ihh, hTh.trans ihT⟩
-      · exact absurd hq (not_le.2 (hcard p hpn))
+      · exact absurd (P.fg.on_iff.1 hq) (not_le.2 (hcard p hpn))
   have hXt : X ∈ st.tree := by
     rcases hAX.cases_tail with rfl | ⟨_, -, -, hXt, -⟩
     · exact hA

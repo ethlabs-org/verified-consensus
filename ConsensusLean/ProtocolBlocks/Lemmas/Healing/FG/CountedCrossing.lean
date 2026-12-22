@@ -20,7 +20,8 @@ def SelectedCountedQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
     E.step s B = some t ∧ E.index s = cfg ∧
     let σ := { (E.block B).atts.foldl FG.ChainState.processAtt
-      { E.view s with s := (E.block B).slot } with L := (E.block B).root }
+      { E.view s with s := (E.block B).slot } with
+        L := (E.block B).root, chain := (E.view s).chain ++ [E.block B] }
     ((j, root) ∈ σ.pending ∧ Q = σ.fin j ∧ (K.model cfg).Q Q ∧
       (FG.QuorumStep.heightEvents (K.model cfg).Q gp.δt σ).hF = j ∧
       (FG.QuorumStep.heightEvents (K.model cfg).Q gp.δt σ).F = root) ∨
@@ -119,7 +120,8 @@ theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
     simp only [hn, ↓reduceIte] at hjt
     obtain ⟨F, hF, hprune, _⟩ := FG.QuorumStep.finalizePrune_eq (K.model cfg).Q
       { E.view s with s := (E.block B).slot, L := (E.block B).root, fin := f,
-                      prog := p, target := target }
+                      prog := p, target := target,
+                      chain := (E.view s).chain ++ [E.block B] }
     rw [hprune] at hjt
     split_ifs at hjt <;>
       simp only [FG.ChainState.advance] at hjt <;> omega

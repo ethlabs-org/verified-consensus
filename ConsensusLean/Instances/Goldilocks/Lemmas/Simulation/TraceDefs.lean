@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Spec.Shape.Run
 public import ConsensusLean.Instances.Goldilocks.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
@@ -24,6 +25,14 @@ namespace Node
 variable {P : Params} {A : NodeAC P}
 
 end Node
+
+namespace AsChainShape
+
+/-- The parameters of a setup name the stock quorum rule. -/
+instance {V : Type} [Fintype V] {E : Env V} {S : Setup} {hn : 1 ≤ Fintype.card V} :
+    (S.params (Model.pubOf E) hn).toParams.fg.StockRule := ⟨rfl⟩
+
+end AsChainShape
 
 namespace Simulation
 open AsChainShape

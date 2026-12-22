@@ -127,7 +127,8 @@ private theorem cover_base_at {i : Nat} (hinv : OutageLockInv D i) {x : Fin sp.n
 /-- **(H) for a cast of `A₀` after `b₀`**, by a node honest at its cast: through the
 label-`(j₀ − 1)` protection for slots `≤ j₀ − 1 + k`, and through the cover protection for slot
 `j₀ + k`. -/
-private theorem holder_vote_extends_at {i : Nat} (hinv : OutageLockInv D i) {x : Fin sp.n}
+private theorem holder_vote_extends_at [sp.toParams.fg.StockRule] {i : Nat}
+    (hinv : OutageLockInv D i) {x : Fin sp.n}
     (hx : x ∈ D.A₀) {e : AC.Em sp (List (FG.Att sp.n))} (hv : HVoteAt tr H x i e)
     (hsK : e.msg.slot ≤ D.j₀ + sp.k) (hb : D.b₀ < tr.time i) :
     AC.VoteExtends (tr.HonestBlocksAt H) e.msg D.P := by
@@ -271,7 +272,8 @@ private theorem caches_zero (D : OutageLockPremises tr H proposer dg ini) {y : F
 
 /-- **The outage lock invariant at every cut**: from the premise package and the step
 `OutageS5StepAt` at each cut. -/
-theorem outage_lock_inv_at (D : OutageLockPremises tr H proposer dg ini) (hS5 : OutageS5StepAt D) :
+theorem outage_lock_inv_at [sp.toParams.fg.StockRule] (D : OutageLockPremises tr H proposer dg ini)
+    (hS5 : OutageS5StepAt D) :
     ∀ i, OutageLockInv D i := by
   have hrun := D.hrun
   have hK := sp.two_le_k

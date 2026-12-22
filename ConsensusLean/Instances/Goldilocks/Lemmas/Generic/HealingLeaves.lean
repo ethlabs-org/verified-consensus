@@ -681,7 +681,7 @@ theorem held_atts_safe_at_from {P : Params} {A : NodeAC P} {proposer : Nat → F
 
 /-- Before any height advance, an honest observer's cached height is at most the snapshot
 height plus one, with the quorum budget charged at the later of the snapshot and observation. -/
-theorem hmax_le_of_noAdvance_at_from {P : Params} {A : NodeAC P}
+theorem hmax_le_of_noAdvance_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {g T : Time} {y : Fin P.n} {i : Nat}
@@ -715,7 +715,7 @@ theorem hmax_le_of_noAdvance_at_from {P : Params} {A : NodeAC P}
 /-! ## Leaf 1 -/
 
 /-- **Leaf 1**: a high signing by a signer honest at it and at `c_z` gives a reset no later. -/
-theorem reset_of_height_advance_at_from {P : Params} {A : NodeAC P}
+theorem reset_of_height_advance_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {tr : RunTrace A} {ini : Fin P.n → A.State}
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
@@ -858,7 +858,7 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
 
 /-- **Leaf 6c**: a high FG source of a node honest at it and at `c_z` forces a reset no later. -/
-theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
+theorem reset_of_high_source_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {tr : RunTrace A} {ini : Fin P.n → A.State}
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
@@ -961,7 +961,8 @@ theorem voteLatency_zero_from {P : Params} {A : NodeAC P} {proposer : Nat → Fi
 /-- **Leaf 6 under vote latency `D`**: a report of height at least `HZ + 1`, by a reporter honest
 at `D` after it and at `c_z`, with fewer than `q` faulty at that time, gives a reset no later than
 `D` after the report. -/
-theorem reset_of_high_report_within_from {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
+theorem reset_of_high_report_within_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
+    {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)}
     {tr : RunTrace A} {ini : Fin P.n → A.State} {g D : Time}
     {y : Fin P.n} {i : Nat} {R : A.Blk}
@@ -985,7 +986,7 @@ theorem reset_of_high_report_within_from {P : Params} {A : NodeAC P} {proposer :
 
 /-- A high report gives a high FG source in the same tick, hence a reset no later
 (`reset_of_high_report_within_from` at latency `0`). -/
-theorem reset_of_high_report_at_from {P : Params} {A : NodeAC P}
+theorem reset_of_high_report_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {g : Time} {y : Fin P.n} {i : Nat} {R : A.Blk}
@@ -1101,7 +1102,7 @@ theorem σ_eq_honest_at_from
     (fun _ hX => ⟨z, j, u, hu, hle', hz, hX⟩) hBy hBz
 
 /-- Strict-height finalized ancestry for two independently honest held-state observations. -/
-theorem F_anc_of_hmax_le_at_from
+theorem F_anc_of_hmax_le_at_from [P.fg.StockRule]
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {y x : Fin P.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
@@ -1119,7 +1120,7 @@ theorem F_anc_of_hmax_le_at_from
     hB hle
 
 /-- Relay and catch-up carry a held block to a receiver whose height has not passed it. -/
-theorem held_of_relay_le_at_from
+theorem held_of_relay_le_at_from [P.fg.StockRule]
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g ΔF b κ τ : Time}
     (hsvc : Service tr H g ΔF b hold) (hcatch : CatchRun tr H g κ)
@@ -1212,7 +1213,8 @@ theorem HZ_le_hmax_of_relay {g : Time}
 
 /-- **Leaf 2, lower bound.** After its relay obligation is paid, a receiver honest at its cut
 has at least the snapshot height, for any node run under growing faults from any starts `ini`. -/
-theorem HZ_le_hmax_at_from (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
+theorem HZ_le_hmax_at_from [P.fg.StockRule]
+    (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g ΔF b κ : Time}
     (hsvc : Service tr H g ΔF b hold) (hcatch : CatchRun tr H g κ)
     (hH : (H (cutZ P g)).Nonempty) (hsnap : ∃ j, FirstCutAfter tr j (cutZ P g))
@@ -1322,7 +1324,7 @@ theorem proposal_mem_at_from
   rwa [Trace.upTo_state tr p (fun q hq => hrun.time_mono (by omega))] at hm
 
 /-- Delivered historical rows cross one height. -/
-theorem round_cross_at_from
+theorem round_cross_at_from [P.fg.StockRule]
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hq : ∀ y, ({ A with initial := ini y } : NodeAC P).Requirements)
     (hroot : (P.genesisBlock A.genesisPayload).RootOk dg)
@@ -1403,7 +1405,7 @@ theorem round_cross_at_from
     omega
   obtain ⟨hXt, hDt, -, hσD', hplace⟩ :=
     hrun.proposal_rows_placed hnc hroot hq hp hX hpar hPr
-  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S hScard ?_ ?_
+  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (P.fg.on_iff.2 hScard) ?_ ?_
   · have h1 := hcross
     rw [← hσD'] at h1
     omega
@@ -1495,7 +1497,7 @@ private theorem signed_fin_justified_at
   exact Healing.Store.finalityPair_justified hr hW hfp.symm
 
 /-- Finalized-cache ancestry under held-attestation safety. -/
-private theorem F_anc_of_hj_lt_at
+private theorem F_anc_of_hj_lt_at [P.fg.StockRule]
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     {y : Fin P.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
@@ -1509,7 +1511,7 @@ private theorem F_anc_of_hj_lt_at
     (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl) hB hlt
 
 /-- A finality lock is below the justified cache when that cache is maximal. -/
-private theorem hj_ge_of_lock_at
+private theorem hj_ge_of_lock_at [P.fg.StockRule]
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     {y : Fin P.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
@@ -1546,7 +1548,7 @@ private theorem hj_ge_of_lock_at
       omega
 
 /-- A lock at the cache's justified height names the cache's justified root. -/
-private theorem lock_root_eq_J_at
+private theorem lock_root_eq_J_at [P.fg.StockRule]
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin P.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
@@ -1585,7 +1587,7 @@ private theorem lock_none_of_noAdvance_at
   omega
 
 /-- In kind F the source-height lock is free; in kind J it is free or the entry. -/
-private theorem lock_free_or_entry_of_frame_at
+private theorem lock_free_or_entry_of_frame_at [P.fg.StockRule]
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin P.n} {k : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ i < k, tr.time i ≤ t) (hy : y ∈ H t)
@@ -1675,7 +1677,7 @@ private theorem client_progress_of_lock_at
 above `B`, by a caller honest at it and at `c_z` before any height advance, with `B`'s kind at
 `k`, has signed a row for `B`'s height and entry by `k`, or `C` is higher than `B`. The call need
 not follow a report in the same tick, so a delayed vote uses this directly. -/
-theorem row_or_high_of_attest_at_from
+theorem row_or_high_of_attest_at_from [P.fg.StockRule]
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g T : Time}
     (hf : ∀ t, 0 ≤ t → t < T → 3 * (H t)ᶜ.ncard ≤ P.n - 1) (hna : NoAdvance tr H g T)
@@ -1735,7 +1737,7 @@ theorem row_or_high_of_attest_at_from
 /-- Leaf 4: a held report by a reporter honest at it and at `c_z`, before any height advance and
 under the fault bound, either supplies a row of the lower block signed while honest, or is strictly
 higher than it. -/
-theorem row_or_high_of_report_at_from
+theorem row_or_high_of_report_at_from [P.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g T : Time}
     (hf : ∀ t, 0 ≤ t → t < T → 3 * (H t)ᶜ.ncard ≤ P.n - 1) (hna : NoAdvance tr H g T)

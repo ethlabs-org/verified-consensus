@@ -60,7 +60,7 @@ theorem old_cover (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoC
 at `t ∈ [t_{r+k}, t_s + Δ]` (earlier cuts at times `≤ t`) that has called from `t_{r−k−3}` on,
 whose high rows have sources below members of labels below `s` (`hlab`): `F` is below a member
 of `SeededOld s`, and every held block above all members of `SeededOld s` is viable. -/
-theorem seeded_reader_old
+theorem seeded_reader_old [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     {s : Nat}
     (hs : σ + 1 ≤ s) {y : Fin sp.n} {i : Nat} {t : Time} (hdt : sp.ts (r + sp.k : Nat) ≤ t)

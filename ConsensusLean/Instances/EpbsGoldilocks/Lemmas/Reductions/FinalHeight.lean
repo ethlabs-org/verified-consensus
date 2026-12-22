@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
@@ -416,8 +417,9 @@ theorem final_height_of_served_targets {g z : Time} (hnet : NetService r g z)
       · exact ⟨bt (ht hto), fun hb hpend => bf _ (hf' _ (hf hb hpend) hpend)⟩
   obtain ⟨c, _, _, _, hc⟩ := Store.chain_state_of_chain _ _ _ _ hr Pr hPr
   have hj := ((Family.params (Reads.atCut r y i)).toParams.fg.justify_of_target_chain hc hstep
-    (hS.trans (Finset.card_le_card fun v hv => (credit v hv).1))
-    (fun hb hpend => hS.trans (Finset.card_le_card fun v hv => (credit v hv).2 hb hpend))).1
+    ((FG.FGParams.on_iff _).2 (hS.trans (Finset.card_le_card fun v hv => (credit v hv).1)))
+    (fun hb hpend => (FG.FGParams.on_iff _).2
+      (hS.trans (Finset.card_le_card fun v hv => (credit v hv).2 hb hpend)))).1
   have hB : B ∈ (fgBeforeCall r y i (p+1)).tree := by
     change (fgBeforeCall r y i (p+1)).blocks B.root = some B
     rw [hblocks, Function.update_self]

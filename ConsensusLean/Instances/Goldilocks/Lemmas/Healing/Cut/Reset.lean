@@ -125,7 +125,7 @@ theorem signAt_report_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini) {v
 
 /-- A cache strictly ahead of a held target is backed by an actual earlier
 honest report at a strictly higher height. No report at the reader is invented. -/
-theorem cache_ahead_report {ini : Fin sp.n → (goldilocksNode sp).State}
+theorem cache_ahead_report [sp.toParams.fg.StockRule] {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hf : Hᶜ.ncard < sp.toParams.fg.q)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
@@ -346,7 +346,8 @@ theorem toFG_fastLock (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.Healt
 
 /-- **HR.1 (b) (G0.2 (f)).** The chain of an honest accepted block of state height `≥ H_z + 2`
 carries an honest attestation of height `H_z + 1`. -/
-theorem honest_row_of_height (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
+theorem honest_row_of_height [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
+    (hh : tr.HealthyRun H ΔF g)
     {y : Fin sp.n} (hy : y ∈ H) (i : Nat) {X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : X ∈ (tr.state y i).fg.tree) (hXh : HZ tr H g + 2 ≤ ((tr.state y i).fg.σ X.root).h) :
     ∃ Y, (tr.state y i).fg.Anc Y X ∧ ∃ att ∈ Y.fgPayload, att.val ∈ H ∧ att.h = HZ tr H g + 1 :=
@@ -374,7 +375,8 @@ theorem cutZ_lt_reset (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.Healt
 /-- An honest attestation on a block that a node holds at its `fg_attest` cut was signed before the
 reset when that cut is at or before the reset (it was signed before that cut's time), so its
 height is at most `H_z`. -/
-private theorem held_row_lt (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
+private theorem held_row_lt [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
+    (hh : tr.HealthyRun H ΔF g)
     {a : Time} (hR : IsReset tr H g a) {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Option (FG.Att sp.n)}
     (hc : tr.CallAt y k (.fg (.attest C s))) (hk : tr.time k ≤ a)
@@ -392,7 +394,8 @@ private theorem held_row_lt (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr
   linarith
 
 /-- **HR.1 (c), no honest high attestation before the reset.** -/
-theorem reset_le_of_high (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
+theorem reset_le_of_high [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
+    (hh : tr.HealthyRun H ΔF g)
     {a : Time}
     (hR : IsReset tr H g a) {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {att : FG.Att sp.n}
     (hs : tr.SignAt y k att) (hatt : HZ tr H g + 1 ≤ att.h) : a ≤ tr.time k := by
@@ -405,7 +408,8 @@ theorem reset_le_of_high (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.He
   · exact hR.2 y hy k att hs hatt.symm
 
 /-- **HR.1 (c), the frontier at the ticks at the reset is `≤ H_z + 1`.** -/
-theorem hmax_le_at_reset (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
+theorem hmax_le_at_reset [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
+    (hh : tr.HealthyRun H ΔF g)
     {a : Time}
     (hR : IsReset tr H g a) {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
     {src : AC.Blk sp.n (List (FG.Att sp.n))} {signed : Option (FG.Att sp.n)}
@@ -417,7 +421,8 @@ theorem hmax_le_at_reset (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.He
   omega
 
 /-- **HR.1 (c), the attestations signed at the reset have height `≤ H_z + 1`.** -/
-theorem signed_le_at_reset (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
+theorem signed_le_at_reset [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
+    (hh : tr.HealthyRun H ΔF g)
     {a : Time} (hR : IsReset tr H g a) {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {att : FG.Att sp.n}
     (hs : tr.SignAt y k att) (hk : tr.time k = a) : att.h ≤ HZ tr H g + 1 := by
   obtain ⟨src, hc⟩ := hs
@@ -440,7 +445,8 @@ private theorem highEntry_h {E : AC.Blk sp.n (List (FG.Att sp.n))}
 /-- **HR.1 (c), the first clause of (K1_𝓔) of G1.10 with `T₀ = a_z − Δ`.** The namers of a high
 entry by `a_z − Δ` are the faulty validators: an honest one would have signed an attestation of
 height `≥ H_z + 1` (the entry's state is the same at every honest node) before `a_z`. -/
-theorem namers_lt_q (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
+theorem namers_lt_q [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
+    (hh : tr.HealthyRun H ΔF g)
     (hnc : Compose.NoCollRun dg tr) {a : Time} (hR : IsReset tr H g a)
     {E : AC.Blk sp.n (List (FG.Att sp.n))} (hE : E ∈ HighEntries tr H (HZ tr H g)) :
     (Store.namers sp.toParams (Payload sp.n) H tr.projFG (a - sp.Δ) E).ncard <
@@ -465,7 +471,7 @@ theorem namers_lt_q (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.Healthy
 
 /-- **HR.1, cut and reset.** -/
 theorem cut_and_reset : CutAndReset := by
-  intro sp proposer dg H tr g ΔF hrun hh hnc
+  intro sp _ proposer dg H tr g ΔF hrun hh hnc
   refine ⟨ProtocolBlocks.cutZ_le sp g, fun y hy k att hs hk => signed_le_HZ hrun hh hy hs hk,
     fun x hx i ℓ C hto hi => ?_,
     fun y hy i X hX hXh => honest_row_of_height hrun hh hy i hX hXh, fun a hR => ?_⟩

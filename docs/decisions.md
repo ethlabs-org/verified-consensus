@@ -581,6 +581,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   frame and merged view. The generic interface requires the parent to extend `F`, not to
   equal the served head of the returned state. Requirement ids 1–3 and 5 are kept; there is no
   requirement 4. The virtually unlocked head equality is Goldilocks-specific.
+- **The FG quorum is a rule of the chain.** `Params.quorum` (`FG.QuorumRule`) says which signers are a quorum for the
+  tests of a block, as a function of the chain that the block extends (`ChainState.chain`). Its laws: adding signers
+  keeps a quorum, and two quorums for the same chain share a signer. The rule reads the parent's chain, so the test
+  belongs to the state that is extended and a block cannot change its own quorum. The certified protocols use
+  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.params` and the ePBS `clock` name it explicitly, so the
+  headlines quantify over no rule. FG lemmas that do not count signers hold for every rule; the others assume
+  `FGParams.StockRule`. The rule is a parameter so that validator sets that change need no second copy of the FG.
 - **Graded fast locks.** Each lock carries its own expiry, fixed at the write; a lock is live at `t` while
   `slot(t) ≤ l.expiry` (`Lock.LiveAt`); unlock and the move back keep it, and a restart keeps the locks. A slow lock
   of slot `s` gets `s + k`. A fast lock of slot `s` gets `fastExpiry`, `min(s + k, E + c)`, with `E` the

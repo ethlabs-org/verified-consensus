@@ -33,7 +33,7 @@ private theorem held_row_signed {P : Params} {A : NodeAC P} {proposer : Nat → 
       (Or.inr ⟨Z, ⟨true, hcall⟩, ha⟩) (hr.antitone hmt hav)
     exact ⟨k, hkm.trans hmi, hi k (hkm.trans hmi), hsign⟩
 
-theorem cache_provenance {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n}
+theorem cache_provenance {P : Params} [P.fg.StockRule] {A : NodeAC P} {sg : A.Msg → Fin P.n}
     {fgHold : Time} (C : ACCorrectLocal A sg fgHold) (D : Data A) : CacheProvenance C D := by
   intro cm proposer dg H tr b hrun hnc y i t hread hf hrows
   obtain ⟨hy, ⟨hi, -⟩, ht0, htb⟩ := hread
@@ -136,7 +136,7 @@ theorem row_provenance {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n}
   · exact Or.inr ⟨B, ⟨x, m, s, hxm, (hr.time_mono hmj).trans ht.le, hmb, hevent⟩,
       hECU.trans hsrcB⟩
 
-theorem conditional_viability {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n}
+theorem conditional_viability {P : Params} [P.fg.StockRule] {A : NodeAC P} {sg : A.Msg → Fin P.n}
     {fgHold : Time} (C : ACCorrectLocal A sg fgHold) (D : Data A) : ConditionalViability C D := by
   intro cm proposer dg H tr b hrun hnc y i t hread hf hrows hcompare B hB hBc
   obtain ⟨hy, ⟨hi, -⟩, ht0, htb⟩ := hread

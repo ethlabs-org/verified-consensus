@@ -54,7 +54,8 @@ private theorem chain_signed_at (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} {i
 held `X` in the store of a reader honest at `t` is an ancestor of every block `W` held by a
 reader honest at `u` whose state height exceeds the finalized height, when fewer than `2q − n`
 validators are faulty at `max t u`. -/
-theorem FGLocalRun.finalized_anc_of_lt_at (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n}
+theorem FGLocalRun.finalized_anc_of_lt_at [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr)
+    {y z : Fin P.n}
     {k m : Nat} {t u : Time} (ht : 0 ≤ t) (hk : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t)
     (hu : 0 ≤ u) (hm : ∀ q < m, tr.time q ≤ u) (hz : z ∈ H u)
     (hH : (H (max t u))ᶜ.ncard < 2 * P.fg.q - P.n) {X F W : NodeBlock P ACP}
@@ -133,7 +134,8 @@ private theorem projFG_store_at
   simp only [FGTrace.store, h]
 
 /-- A low finalized block of a reader honest at `t ≤ b` is below every bounded high origin. -/
-theorem low_finalized_below_origin_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem low_finalized_below_origin_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < m, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) (hlow : (tr.state y m).fg.hj ≤ HZ tr H g) {x : Fin sp.n}

@@ -143,7 +143,7 @@ variable {sp : ACParams}
 
 /-- A viable head transfers between warm frames whenever the receiving tree holds it.
 (`FrameWindow.viableHead_transfer_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem viableHead_transfer_at {lo hi : Time} {M : Nat}
+theorem viableHead_transfer_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
@@ -169,7 +169,7 @@ theorem viableHead_transfer_at {lo hi : Time} {M : Nat}
   exact ⟨hQ.1, hQ.2, (hW.held y i hy hilo hihi hf hQ.1).2⟩
 
 /-- `viableHead_transfer_at` between the frames of two calls inside the window. -/
-theorem viableHead_transfer_call_at {lo hi : Time} {M : Nat}
+theorem viableHead_transfer_call_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

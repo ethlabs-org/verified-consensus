@@ -203,7 +203,8 @@ theorem HighOrigin.mem_tree (hrun : Growing.GoldilocksRun proposer dg H tr ini)
 /-- **A low `Σ.F` is below every high origin** (G1.2 at strict height under
 `ChainConvictedBelow`): `Σ.F` is finalized at a height `≤ h_j ≤ H_z`, below the high origin's
 height. -/
-private theorem low_finalized_below (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem low_finalized_below [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hcv : ChainConvictedBelowUpTo tr H b) {y : Fin sp.n}
     {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
     (htb : t ≤ b)
@@ -248,7 +249,8 @@ private theorem low_finalized_below (hrun : Growing.GoldilocksRun proposer dg H 
 label `< r` written by `T`, with `Σ.F ⪯ S`: at the call at `t_{r−k−3}` before the read, `Σ.F` is
 below `S` (finality only grows, and the current `Σ.F` is below `S`), so the seed's holding at
 calls puts `S` in the frame there; the tree only grows. -/
-theorem low_seed_held_upTo (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem low_seed_held_upTo [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
@@ -282,7 +284,7 @@ theorem low_seed_held_upTo (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   exact ⟨x, q, l, S, hS, hqT, hlr, hFS, hSi, hSc⟩
 
 /-- `low_seed_held_upTo` under conviction below a third at every time. -/
-theorem low_seed_held (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem low_seed_held [sp.toParams.fg.StockRule] (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hcv : ChainConvictedBelow tr H) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {y : Fin sp.n}
@@ -338,7 +340,8 @@ written by an honest writer at a cut `c < k` and below that writer's origin `O` 
 cut. Up to `T` this is the reset cluster's high row (`high_row_source_at`: the entry is on the
 chain of the signer's high origin); after `T` a lock supplies its write, or the finalized cache's
 quorum supplies an earlier row for the induction (`signed_source_lock`). -/
-private theorem high_row_member (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem high_row_member [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {d : Time} (hd : 0 ≤ d)
@@ -483,7 +486,7 @@ private theorem high_row_member (hrun : Growing.GoldilocksRun proposer dg H tr i
 `RowsAbove` premise of the store geometry at height `H_z + 1`, for every property `Q` of the
 members that the classification of each high row supplies. The signers, honest at `d`, are then
 honest at `c_z`, which `H_z` bounds. -/
-theorem rowsAbove_of (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem rowsAbove_of [sp.toParams.fg.StockRule] (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {d : Time} (hd : 0 ≤ d)
@@ -566,7 +569,8 @@ private theorem onHealedChain_compatible (hrun : Growing.GoldilocksRun proposer 
 reader honest at `t`): on the prefix through `t`, every row of its tree naming a held entry of
 height `≥ H_z + 1`, by a signer honest at `t`, has an honest source below a member of the healed
 family within `t` held in the prefix (`RowsAbove` at height `H_z + 1`). -/
-theorem seeded_rows_above_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem seeded_rows_above_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {y : Fin sp.n}
@@ -606,7 +610,8 @@ private theorem entry_below_member (hrun : Growing.GoldilocksRun proposer dg H t
   exact Anc.mono (upTo_subset hrun ht0) (hED'.trans hDC)
 
 /-- A high justification is an honest row entry below one of the covered members. -/
-private theorem high_justification_member (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem high_justification_member [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time}
     (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)
     {Q : AC.Blk sp.n (List (FG.Att sp.n)) → Nat → Prop}
@@ -628,7 +633,8 @@ private theorem high_justification_member (hrun : Growing.GoldilocksRun proposer
 /-- A full or frozen witness above the target. The caller supplies the witnesses in its domain
 for the held seed, the target itself and each covered member above `F`. At a tight top a witness
 one below `hmax` must extend `J`; all other witnesses only need the height bound. -/
-private theorem seeded_witness (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem seeded_witness [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time}
     (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)
     {Q : AC.Blk sp.n (List (FG.Att sp.n)) → Nat → Prop}
@@ -690,7 +696,8 @@ private theorem seed_cutZ_le {T t : Time} {r σ i : Nat} {y : Fin sp.n}
 
 /-- The finalized tip of a seeded reader is below either the reset seed or a member covering a
 high justification row. -/
-private theorem seeded_reader_F_on_chain_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem seeded_reader_F_on_chain_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
     (hcv : ChainConvictedBelowUpTo tr H b) (hTb : T ≤ b) {y : Fin sp.n}
@@ -711,7 +718,8 @@ private theorem seeded_reader_F_on_chain_at (hrun : Growing.GoldilocksRun propos
     (Healing.Growing.honest_anc_of_store_anc_at ht0 hi hy hFJ).trans hJC⟩
 
 /-- At a seeded read, `F` is on the healed chain and compatible with every member in the frame. -/
-theorem seeded_caches_of (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem seeded_caches_of [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
@@ -732,7 +740,8 @@ theorem seeded_caches_of (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hn
     (onHealedChain_iff.2 ⟨C, s, hC, .refl⟩)⟩
 
 /-- A held block on the healed chain is below `F` or has a viable full-tree witness. -/
-theorem seeded_viable_of (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem seeded_viable_of [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
@@ -987,7 +996,8 @@ private theorem member_label_le (hrun : Growing.GoldilocksRun proposer dg H tr i
 
 set_option linter.unusedVariables false in
 /-- At a vote past the split, the healed target is below `F` or has a viable frozen witness. -/
-theorem seeded_vote_frame_of (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem seeded_vote_frame_of [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}

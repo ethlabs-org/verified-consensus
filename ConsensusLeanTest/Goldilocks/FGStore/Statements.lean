@@ -35,6 +35,8 @@ def P₁ : Params where
   genesisRoot := 0
   δt := 2
 
+instance : P₁.fg.StockRule := ⟨rfl⟩
+
 /-- A block on genesis: root `1`, slot `1`, no attestations. -/
 def b₁ : NodeBlock P₁ Unit := ⟨1, some 0, 1, ⟨0, Nat.one_pos⟩, 0, [], ()⟩
 
@@ -147,7 +149,8 @@ def B₂ : NodeBlock P₂ Unit := ⟨1, some 0, 1, v₀, 0, [], ()⟩
 
 /-- The chain state of `B₂`: the initial one at slot `1` with latest block `B₂` (no quorum, so
 no height event). -/
-def σB₂ : FG.ChainState P₂.fg.n := { FG.ChainState.init P₂.fg with s := 1, L := 1 }
+def σB₂ : FG.ChainState P₂.fg.n := { FG.ChainState.init P₂.fg with
+  s := 1, L := 1, chain := [B₂.fgView] }
 
 /-- The FG state after accepting `B₂` on the initial state: `B₂` and its chain state added. -/
 def stB₂ : Store P₂ Unit :=

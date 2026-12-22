@@ -22,7 +22,7 @@ variable {hold : Time}
 
 /-- **S3, anchor part, through the horizon**, under growing faults: with `t_{s₁} ≤ b`, and
 `t_{s₀} + 6Δ ≤ b` when `s₁ = s₀ + 1`. -/
-theorem anchors_chain_upTo_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem anchors_chain_upTo_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {s₀ s₁ : Nat}
     {P₀ P₁ : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -50,7 +50,7 @@ private theorem fin4_pairs : ∀ i j : Fin 4, i < j →
 
 /-- **S3, anchor part, for four anchors, through the horizon**, under growing faults: with
 `t_{s 3} ≤ b`, and `t_{s 2} + 6Δ ≤ b` when `s 3 = s 2 + 1`. -/
-theorem window_anchors_chain_upTo_at
+theorem window_anchors_chain_upTo_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {s : Fin 4 → Nat}

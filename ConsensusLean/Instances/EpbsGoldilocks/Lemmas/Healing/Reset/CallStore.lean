@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Servi
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
@@ -1075,7 +1076,8 @@ theorem accepted_height_of_parent_or_rows {y i B Pr H} (ha : AcceptAt r y i B)
   have hB := accepted_mem_post ha
   rcases hheight with hhigh | ⟨hlow, hmature, S, hS, hrows⟩
   · exact hhigh.trans (Healing.h_le_of_store_anc hr (.single ⟨hPr, hB, hpar⟩))
-  · have hc := ProtocolBlocks.cross_of_rows hr hB hPr hpar S hS hrows hmature
+  · have hc := ProtocolBlocks.cross_of_rows hr hB hPr hpar S
+      ((params (Reads.atCut r y (i + 1))).toParams.fg.on_iff.2 hS) hrows hmature
     change (st.σ B.root).h = (st.σ Pr.root).h + 1 at hc
     omega
 
