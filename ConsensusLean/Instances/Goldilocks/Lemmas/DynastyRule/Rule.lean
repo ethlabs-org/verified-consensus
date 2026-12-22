@@ -6,8 +6,8 @@ public section
 
 /-! # The dynasty rule for proofs
 
-The dynasty rule with its tables written out: each remembers its number, the block that captured it
-and every transaction up to that block. `dynasty_quorum` proves that it is the rule of the
+The dynasty rule with its tables written out: each remembers its number and every transaction up to
+the block that captured it. `dynasty_quorum` proves that it is the rule of the
 mechanism `dynasty`. -/
 
 namespace Consensus.Goldilocks.DynastyRule
@@ -15,11 +15,9 @@ open FG TableRule
 
 variable {n : Nat}
 
-/-- A table: its number, the root of the block that captured it, and the requests that it applies,
-in chain order. -/
+/-- A table: its number, and the requests that it applies, in chain order. -/
 structure Capture where
   index : Nat
-  block : Nat
   requests : List Tx
 
 /-- The weights of a table. -/
@@ -33,8 +31,8 @@ structure Tables where
   next : Capture
   start : Nat
 
-/-- The tables of genesis, whose root is `g`. -/
-abbrev Tables.genesis (g : Nat) : Tables := ⟨⟨0, g, []⟩, ⟨0, g, []⟩, ⟨1, g, []⟩, 0⟩
+/-- The tables of genesis. -/
+abbrev Tables.genesis : Tables := ⟨⟨0, []⟩, ⟨0, []⟩, ⟨1, []⟩, 0⟩
 
 /-- The two tables that test the next block. -/
 abbrev Tables.installed (T : Tables) : List Capture := [T.previous, T.current]
@@ -52,12 +50,12 @@ instance (T : Tables) (A : Finset (Fin n)) : Decidable (T.Passes A) :=
 /-- The tables after a block took the chain state from `σ` to `σ'`. -/
 def Tables.rotate (T : Tables) (σ σ' : ChainState n) : Tables :=
   if σ.h < σ'.h ∧ 0 < σ'.hF ∧ T.start ≤ slotOf σ'.chain σ'.F then
-    ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, txs σ'.chain⟩, σ'.s⟩
+    ⟨T.current, T.next, ⟨T.next.index + 1, txs σ'.chain⟩, σ'.s⟩
   else T
 
 theorem Tables.rotate_eq (T : Tables) (σ σ' : ChainState n) : T.rotate σ σ' =
     if σ.h < σ'.h ∧ 0 < σ'.hF ∧ T.start ≤ slotOf σ'.chain σ'.F then
-      ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, txs σ'.chain⟩, σ'.s⟩
+      ⟨T.current, T.next, ⟨T.next.index + 1, txs σ'.chain⟩, σ'.s⟩
     else T := by rfl
 
 theorem Tables.passes_mono {T : Tables} {A B : Finset (Fin n)} (h : A ⊆ B) (hA : T.Passes A) :
@@ -97,10 +95,10 @@ tables of its parent. `none`: a block is refused. -/
 def run (gp : FGParams) (c : List (FGBlock gp.n)) : Option (ChainState gp.n × Tables) :=
   c.foldl (fun o B => o.bind fun s =>
     (({ gp with quorum := s.2.rule } : FGParams).stateTransition s.1 B).map
-      fun σ' => (σ', s.2.rotate s.1 σ')) (some (ChainState.init gp, .genesis gp.genesis))
+      fun σ' => (σ', s.2.rotate s.1 σ')) (some (ChainState.init gp, .genesis))
 
 theorem run_nil (gp : FGParams) :
-    run gp [] = some (ChainState.init gp, .genesis gp.genesis) := by rfl
+    run gp [] = some (ChainState.init gp, .genesis) := by rfl
 
 theorem run_append (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) :
     run gp (c ++ [B]) = (run gp c).bind fun s =>

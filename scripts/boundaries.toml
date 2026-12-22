@@ -1272,7 +1272,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.ViableEntry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StrictReplay",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
@@ -3862,8 +3861,7 @@ about = "comparator solution: the review statements, the Goldilocks obligations 
 name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
-allow = ["Instances.Goldilocks.DynastyReplay",
-         "Instances.Goldilocks.TableRule",
+allow = ["Instances.Goldilocks.TableRule",
          "Instances.Goldilocks.DynastyRule",
          "Instances.Goldilocks.Lemmas.TableRule",
          "Instances.Goldilocks.Lemmas.DynastyRule",
@@ -3979,8 +3977,7 @@ name = "Witness"
 prefixes = ["ConsensusLeanWitness"]
 expose = true
 sorry = false
-allow = ["Instances.Goldilocks.DynastyReplay",
-         "Instances.Goldilocks.TableRule",
+allow = ["Instances.Goldilocks.TableRule",
          "Instances.Goldilocks.DynastyRule",
          "Instances.Goldilocks.Lemmas.TableRule",
          "Instances.Goldilocks.Lemmas.DynastyRule",
@@ -4196,39 +4193,10 @@ allow = ["Init",
 about = "proofs about every mechanism"
 
 [[layer]]
-name = "Instances.Goldilocks.DynastyReplay"
-prefixes = ["ConsensusLean.Instances.Goldilocks.DynastyReplay"]
-expose = true
-allow = ["Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Statements",
-         "Lemmas",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape",
-         "Instances.Goldilocks.Milestones.Spec.Common",
-         "Instances.Goldilocks.Milestones.Spec.FG",
-         "ProtocolBlocks.Lemmas.FGChain",
-         "ProtocolBlocks.Lemmas.Quorum",
-         "ProtocolBlocks.Milestones.Statements.FG",
-         "Instances.Goldilocks.TableRule",
-         "Instances.Goldilocks.Lemmas.TableRule"]
-about = "temporary: a replay of dynasties with its finality proofs, read only by Lemmas.DynastyRule; one folder, so that it can go at once"
-
-[[layer]]
 name = "Instances.Goldilocks.Lemmas.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
 sorry = true
-allow = ["Instances.Goldilocks.DynastyReplay",
-         "Proofs.RegimesRealizable",
+allow = ["Proofs.RegimesRealizable",
          "Instances.Goldilocks.Milestones.Statements.Generic",
          "Instances.Goldilocks.Lemmas.Generic",
          "Init",
@@ -4298,8 +4266,7 @@ about = "proofs about dynasties, and about the Goldilocks node that counts with 
 [[layer]]
 name = "Instances.Goldilocks.Proofs.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
-allow = ["Instances.Goldilocks.DynastyReplay",
-         "Instances.Goldilocks.Lemmas.DynastyRule",
+allow = ["Instances.Goldilocks.Lemmas.DynastyRule",
          "Proofs.RegimesRealizable",
          "Instances.Goldilocks.Milestones.Statements.Generic",
          "Instances.Goldilocks.Lemmas.Generic",
@@ -4381,8 +4348,7 @@ outside = true
 surfaces = ["goldilocks", "epbs"]
 trusted = true
 modules = ["Solution"]
-exclude = ["ConsensusLean.Instances.Goldilocks.DynastyReplay",
-           "ConsensusLean.Instances.Goldilocks.TableRule",
+exclude = ["ConsensusLean.Instances.Goldilocks.TableRule",
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule",

@@ -65,7 +65,7 @@ aggregate, or `import all`, outside the tests; a module that does not reach `Con
 public imports (except `ToMathlib` and the meta tool `ReviewGuard`); a fixture module or an unknown
 top-level name; the attribute `expose` (a whole-file `@[expose]` section, on a declaration, or `attribute
 [expose]`; comments and strings ignored) in a layer without `expose = true`, which only Core, Spec, Statements,
-the instance Spec, Statements and `AsChainShape` layers, the temporary `DynastyReplay` layer, the Examples layer, the solution and the tests have (Lemmas, Proofs, Main and ToMathlib export no
+the instance Spec, Statements and `AsChainShape` layers, the Examples layer, the solution and the tests have (Lemmas, Proofs, Main and ToMathlib export no
 bodies; the solution and the tests are leaves, so their exposure costs no rebuild), or `expose = true` on a
 Lemmas, Proofs, ToMathlib or Main layer. Lean also exports the bodies of `abbrev`s and of instances of non-`Prop`
 classes without the attribute; the checker does not flag those (today `Trace.Agree` and `kv`). Its self-test (`scripts/fixtures/boundaries/cases.toml`, one case per

@@ -11,6 +11,17 @@ abbrev Consensus.Valset.Below {V : Type} [Fintype V] (w : Weight V) (faulty : Fi
     Prop :=
   0 < total w ∧ (mass w faulty : ℚ) < f * (total w : ℚ)
 
+namespace Consensus.Goldilocks.FG.QuorumStep
+
+/-- Equal tests give equal height events, whatever their decision procedures. -/
+theorem heightEvents_test_congr {n : Nat} {Q Q' : Finset (Fin n) → Prop} [i : DecidablePred Q]
+    [i' : DecidablePred Q'] (h : Q = Q') (δt : Nat) (σ : ChainState n) :
+    heightEvents Q δt σ = heightEvents Q' δt σ := by
+  subst h
+  rw [Subsingleton.elim i i']
+
+end Consensus.Goldilocks.FG.QuorumStep
+
 namespace Consensus.Goldilocks.TableRule.Mechanism
 open FG
 
