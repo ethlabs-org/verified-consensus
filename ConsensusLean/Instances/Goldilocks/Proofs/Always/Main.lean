@@ -50,6 +50,13 @@ private theorem shape_finalMonotone (rho : Model.Run (compiled (goldilocks S)) E
   simp only [Trace.Monotone, Trace.map_point]
   exact (rules_finalMonotone S rho hs).map Blocks.ledgerOf_prefix
 
+private theorem shape_noRepeats (rho : Model.Run (compiled (goldilocks S)) E) (g : schema.Id)
+    (v : V) (i : Nat) : (rho.readIdx g v i).Nodup := by
+  have e : reads rho = (chainTrace rho).map Blocks.ledgerOf := ledgerTrace rho
+  change ((reads rho).read g v i).Nodup
+  rw [e, Trace.map_read]
+  exact Blocks.ledgerOf_nodup _
+
 private theorem shape_accountable [S.Stock] (rho : Model.Run (compiled (goldilocks S)) E)
     (hs : rho.StructuralValid) (g : schema.Id) (hg : schema.output .final = some g) :
     Accountable (1 / 3) rho g ∨ rho.HashCollision := by
@@ -90,12 +97,9 @@ theorem goldilocks_always (rho : Model.Run (goldilocksFamily S) E) (hs : rho.Str
       (reads rho).Nested g₁ g₂) shape_nested rho hs
   finalMonotone := of_shape S (p := fun F => ∀ rho : Model.Run F E, rho.StructuralValid →
     ∀ g, schema.output .final = some g → (reads rho).Monotone g 0) shape_finalMonotone rho hs
-  noRepeats := of_shape S (p := fun F => ∀ rho : Model.Run F E, ∀ g v i, (rho.readIdx g v i).Nodup)
-    (fun rho g v i => by
-      have e : reads rho = (chainTrace rho).map Blocks.ledgerOf := ledgerTrace rho
-      change ((reads rho).read g v i).Nodup
-      rw [e, Trace.map_read]
-      exact Blocks.ledgerOf_nodup _) rho |> fun h _ g _ v i _ _ => h g v i
+  noRepeats _ g _ v i _ _ := of_shape S
+    (p := fun F => ∀ rho : Model.Run F E, ∀ g v i, (rho.readIdx g v i).Nodup)
+    shape_noRepeats rho g v i
   noneInvented := goldilocks_noneInvented S rho hs
   finalAccountable := h
   nonFraming _ _ := nonFraming_of (of_shape S (p := fun F => ∀ rho : Model.Run F E,
