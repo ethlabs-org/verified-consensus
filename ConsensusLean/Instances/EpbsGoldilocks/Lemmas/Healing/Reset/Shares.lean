@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
@@ -238,13 +239,10 @@ open Goldilocks FGProjection.RunCuts in
 cache is at least `h`. The node that had `h` may turn faulty after it did: the relay of its blocks
 is owed from their acceptance. The two store-safety inputs are stated on native cuts, independently
 of any projected run. -/
-theorem ResetBound.le_hmax_after_service [ep.Stock] {b : Time} (hbd : ResetBound r g h b)
+theorem ResetBound.le_hmax_after_service {b : Time} (hbd : ResetBound r g h b)
     (hv : (epbsSystem ep V).Valid r)
     (hcoh : Coherent (HonestBlocks r))
-    (hsafe : ∀ {a b},
-      (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
-      r.2.point.HonestAt (r.2.key a.val) r.2.horizon → ¬ FG.slashable a b)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     {y j} (hy : r.2.point.HonestAt y (evtTime r j)) (hj : IsCall r y j)
     (hjz : evtTime r j ≤ z) (hcj : max g 0 + 2 * r.1.ΔAC ≤ evtTime r j)
@@ -255,7 +253,6 @@ theorem ResetBound.le_hmax_after_service [ep.Stock] {b : Time} (hbd : ResetBound
     simp only [evtTime, Model.Run.cutTime, List.getElem?_eq_getElem hk]
   have hmon {k l : Nat} (hkl : k ≤ l) (hl : l < r.2.events.length) :
       evtTime r k ≤ evtTime r l := evtTime_mono hv hkl hl
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
   -- the holder was honest at `t`, by the reset cut; it may be faulty at the reset cut itself
   obtain ⟨x, t, h0, htc, hx, hxe⟩ := hbd.attained
   let i := ((epbsSystem ep V).trace r).endCut t
@@ -280,16 +277,25 @@ theorem ResetBound.le_hmax_after_service [ep.Stock] {b : Time} (hbd : ResetBound
       exact evTime_nonneg r.2 hv j
     · intro l hl
       exact hmon (by omega) hj.1
-  have hq : Hᶜ.ncard < 2 * (Family.params (Reads.atCut r x i)).toParams.fg.q - Fintype.card V :=
-    (fgShareBudget_of_faultCount hfault).honestKeys
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨x⟩
+  have hjH := evtTime_le_horizon hv hj.1
+  have htH : t ≤ r.2.horizon := by
+    have : max (resetCut r g) g ≤ deadline r y j (max (resetCut r g) g) r.1.ΔAC := by
+      have hΔ := r.1.ΔAC_pos
+      unfold deadline
+      cases lastRestart r y j with
+      | none => exact le_add_of_nonneg_right hΔ.le
+      | some w => exact (le_max_left _ w).trans (le_add_of_nonneg_right hΔ.le)
+    exact htc.trans ((le_max_left _ _).trans (this.trans (hd.trans hjH)))
   have hF {k : Nat} (hk : k ≤ j) :
       Anc (HonestBlocks r) (Reads.atCut r y k).node.fg.F B := by
     have hle : (Reads.atCut r y k).node.fg.hmax ≤ ((Reads.atCut r x i).node.fg.σ B.root).h :=
       hBh.symm ▸ hxe.symm ▸ (hmax_mono_atCut (r := r) y hk).trans hlow.le
     have ha := ProtocolBlocks.F_anc_of_hmax_le_of_safe (reachable_atCut y k) hRx hcoh
       (hys hk) hxs
-      (ProtocolBlocks.certsAgreeWith_of_safe (V := H) (reachable_atCut y k) hRx hq
-        fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv => hsafe ⟨C, hys hk hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hle
+      ((honestStore_atCut (hn := hn) (hk.trans hj.1.le) (evtTime_nonneg hv hj.1) hjH
+        (fun l hl => hmon (by omega) hj.1) hy).agree (heldCertsAgree_iff.1 hagree hn)
+        (honestStore_atCut hcut_le h0 htH htpre hx)) hB hle
     exact ha.mono hxs
   have hBy : B ∈ (Reads.atCut r y j).node.fg.tree := by
     rcases held_atCut_source x i hB with hg | ⟨k, hk, ha⟩
@@ -306,12 +312,8 @@ theorem ResetBound.le_hmax_after_service [ep.Stock] {b : Time} (hbd : ResetBound
   omega
 
 open Goldilocks FGProjection.RunCuts in
-private theorem held_fgBeforeCall_of_relay [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
-    (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
-    (hsafe : ∀ {a b},
-      (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
-      a.val ∈ H → ¬ FG.slashable a b)
+private theorem held_fgBeforeCall_of_relay (hv : (epbsSystem ep V).Valid r)
+    (hcoh : Coherent (HonestBlocks r)) (hagree : HeldCertsAgree r)
     {z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     {x y i j p q} (hx : r.2.point.HonestAt x (evtTime r i)) (hi : i < r.2.events.length)
     (hy : r.2.point.HonestAt y (evtTime r j)) (hj : IsCall r y j) (hjz : evtTime r j ≤ z)
@@ -320,6 +322,7 @@ private theorem held_fgBeforeCall_of_relay [ep.Stock] (hv : (epbsSystem ep V).Va
     {B} (hB : B ∈ (fgBeforeCall r x i p).tree)
     (hle : (fgBeforeCall r y j q).hmax ≤ ((fgBeforeCall r x i p).σ B.root).h) :
     B ∈ (fgBeforeCall r y j q).tree := by
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨x⟩
   have htime {k : Nat} (hk : k < r.2.events.length) : evtTime r k = evTime r.2 k := by
     rw [evTime_of (List.getElem?_eq_getElem hk)]
     simp only [evtTime, Model.Run.cutTime, List.getElem?_eq_getElem hk]
@@ -342,9 +345,10 @@ private theorem held_fgBeforeCall_of_relay [ep.Stock] (hv : (epbsSystem ep V).Va
     have hys := hsub hj.1 (show k ≤ j+1 by omega) hy
     have ha := ProtocolBlocks.F_anc_of_hmax_le_of_safe (reachable_atCut y k)
       (reachable_fgBeforeCall x i p) hcoh hys hxs
-      (ProtocolBlocks.certsAgreeWith_of_safe (V := H) (reachable_atCut y k)
-        (reachable_fgBeforeCall x i p) hq fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
-          hsafe ⟨C, hys hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hhk
+      ((honestStore_atCut (hn := hn) (hk.trans hj.1.le) (evtTime_nonneg hv hj.1)
+        (evtTime_le_horizon hv hj.1) (fun l hl => hmon (by omega) hj.1) hy).agree
+        (heldCertsAgree_iff.1 hagree hn)
+        (honestStore_beforeCall hv hi (evtTime_le_horizon hv hi) hx p)) hB hhk
     exact ha.mono hxs
   apply (fgBeforeCall_tree_bounds y j q).1
   rcases held_atCut_source x (i+1) ((fgBeforeCall_tree_bounds x i p).2 hB) with hg | ⟨k, hk, ha⟩
@@ -370,12 +374,8 @@ theorem fgBeforeCall_honestBlocks (hv : (epbsSystem ep V).Valid r)
 
 open Goldilocks in
 /-- After one relay deadline, an honest reader's FG frame key dominates the sender's key. -/
-theorem fgBeforeCall_key_le_of_service [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
-    (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
-    (hsafe : ∀ {a b},
-      (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
-      a.val ∈ H → ¬ FG.slashable a b)
+theorem fgBeforeCall_key_le_of_service (hv : (epbsSystem ep V).Valid r)
+    (hcoh : Coherent (HonestBlocks r)) (hagree : HeldCertsAgree r)
     {z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     {x y i j p q} (hx : r.2.point.HonestAt x (evtTime r i)) (hi : i < r.2.events.length)
     (hy : r.2.point.HonestAt y (evtTime r j)) (hj : IsCall r y j) (hjz : evtTime r j ≤ z)
@@ -390,21 +390,16 @@ theorem fgBeforeCall_key_le_of_service [ep.Stock] (hv : (epbsSystem ep V).Valid 
   have hxs := fgBeforeCall_honestBlocks (p := p) hv hi hx
   have hys := fgBeforeCall_honestBlocks (p := q) hv hj.1 hy
   exact ProtocolBlocks.key_le_of_relay hRx hRy hcoh hxs hys
-    (ProtocolBlocks.certsAgreeWith_of_safe hRy hRx hq
-      fun a b ⟨B,hB,ha⟩ ⟨C,hC,hb⟩ h => hsafe ⟨B,hys hB,ha⟩ ⟨C,hxs hC,hb⟩ h)
+    (hagree.beforeCall hv hj.1 hy hi hx q p)
     (fun _ _ h hC => ProtocolBlocks.anc_of_anc_universe hRy hcoh hys h hC)
     (fun _ hB hle =>
-      held_fgBeforeCall_of_relay hv hcoh hq hsafe hnet hcatch hx hi hy hj hjz hcj hd hB hle)
+      held_fgBeforeCall_of_relay hv hcoh hagree hnet hcatch hx hi hy hj hjz hcj hd hB hle)
 
 open Goldilocks in
 /-- A constant frame key fixes the height and top bit; the justified block is common
 in top frames by quorum intersection. -/
-theorem frameWindow_of_constant_key [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
-    (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
-    (hsafe : ∀ {a b},
-      (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
-      a.val ∈ H → ¬ FG.slashable a b)
+theorem frameWindow_of_constant_key [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+    (hcoh : Coherent (HonestBlocks r)) (hagree : HeldCertsAgree r)
     {lo hi : Time} {K : Nat}
     (hkey : ∀ y i p, p < (eventLog r y i).length → r.2.point.HonestAt y (evtTime r i) →
       lo ≤ evtTime r i → evtTime r i ≤ hi →
@@ -434,28 +429,17 @@ theorem frameWindow_of_constant_key [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     have hJ : Y.hj = X.hj := by omega
     exact ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe (reachable_fgBeforeCall y j q)
       (reachable_fgBeforeCall x i p) hcoh hys hxs
-      (ProtocolBlocks.certsAgreeWith_of_safe (reachable_fgBeforeCall y j q)
-        (reachable_fgBeforeCall x i p) hq fun a b ⟨B, hB, ha⟩ ⟨C, hC, hb⟩ h =>
-          hsafe ⟨B, hys hB, ha⟩ ⟨C, hxs hC, hb⟩ h) hJ
-  · by_cases hn : 0 < Fintype.card V
-    · obtain ⟨y⟩ := Fintype.card_pos_iff.mp hn
-      let S := Family.params (Reads.atCut r y 0)
-      exact ⟨S.toParams.genesisBlock (epbsAC S).genesisPayload,
-        fun y i p hp hy hl hh => (hex ⟨y,i,p,hp,hy,hl,hh⟩).elim⟩
-    · exfalso
-      have hzero : Fintype.card V = 0 := by omega
-      have hpos := (Nat.zero_le _).trans_lt hq
-      simp [hzero] at hpos
+      (hagree.beforeCall hv (isCall_of_log_index hq').1 hy (isCall_of_log_index hp).1 hx q p) hJ
+  · obtain ⟨y⟩ := ‹Nonempty V›
+    let S := Family.params (Reads.atCut r y 0)
+    exact ⟨S.toParams.genesisBlock (epbsAC S).genesisPayload,
+      fun y i p hp hy hl hh => (hex ⟨y,i,p,hp,hy,hl,hh⟩).elim⟩
 
 open Goldilocks in
 /-- With the four possible pre-reset keys and one relay delay between attempts, some
 window has a common FG frame. Window lengths may depend on the key of the attempt. -/
-theorem exists_frameWindow_of_key_range [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
-    (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
-    (hsafe : ∀ {a b},
-      (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
-      a.val ∈ H → ¬ FG.slashable a b)
+theorem exists_frameWindow_of_key_range [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+    (hcoh : Coherent (HonestBlocks r)) (hagree : HeldCertsAgree r)
     {lo z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     (hc : max g 0 + 2 * r.1.ΔAC ≤ lo) (base : Nat) (len : Nat → Time)
     (hlen : ∀ k, 0 ≤ len k)
@@ -490,11 +474,11 @@ theorem exists_frameWindow_of_key_range [ep.Stock] (hv : (epbsSystem ep V).Valid
     have hjy := isCall_of_log_index hy.1
     have ht : max g 0 + 2 * r.1.ΔAC ≤ evtTime r j := by
       linarith only [hc, hli, hij, r.1.ΔAC_pos]
-    exact fgBeforeCall_key_le_of_service (p := xp.2) (q := yp.2) hv hcoh hq hsafe hnet hcatch
+    exact fgBeforeCall_key_le_of_service (p := xp.2) (q := yp.2) hv hcoh hagree hnet hcatch
       hx.2 hix.1 hy.2 hjy hjz.le ht (hd xp.1 yp.1 i j hix hjy hy.2 hli hjz hij)
   obtain ⟨k, hk, hk', a, ha, hab, hkey⟩ := ProtocolBlocks.exists_const_window_seq_of_mem
     mem (evtTime r) key (2 * base) 3 len hlen r.1.ΔAC_pos.le range' lag hz
-  exact ⟨k, hk, hk', a, ha, hab, frameWindow_of_constant_key hv hcoh hq hsafe
+  exact ⟨k, hk, hk', a, ha, hab, frameWindow_of_constant_key hv hcoh hagree
     (fun y i p hp hy hl hh => hkey (y,p) i ⟨hp,hy⟩ hl hh)⟩
 
 namespace ResetBound
@@ -615,12 +599,9 @@ theorem ResetBound.hmax_le_of_no_reset {b : Time} (hbd : ResetBound r g h b)
 open Goldilocks in
 /-- After the relay of the reset cut and before any bounded reset, the actual call height has only
 two possible values. The event may execute earlier store writes before this call. -/
-theorem ResetBound.fgBeforeCall_range [ep.Stock] (hbd : ResetBound r g h r.2.horizon)
+theorem ResetBound.fgBeforeCall_range (hbd : ResetBound r g h r.2.horizon)
     (hv : (epbsSystem ep V).Valid r) (hcoh : Coherent (HonestBlocks r))
-    (hsafe : ∀ {a b},
-      (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
-      r.2.point.HonestAt (r.2.key a.val) r.2.horizon → ¬ FG.slashable a b)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     (hn : ¬ ∃ a, IsResetAt r g h a ∧ a ≤ z)
     {y j p} (hy : r.2.point.HonestAt y (evtTime r j)) (hj : IsCall r y j)
@@ -628,7 +609,7 @@ theorem ResetBound.fgBeforeCall_range [ep.Stock] (hbd : ResetBound r g h r.2.hor
     (hd : deadline r y j (max (resetCut r g) g) r.1.ΔAC ≤ evtTime r j) :
     h ≤ (fgBeforeCall r y j p).hmax ∧ (fgBeforeCall r y j p).hmax ≤ h + 1 := by
   obtain ⟨hlo, hhi⟩ := hmax_bounds_fgBeforeCall (r := r) y j p
-  exact ⟨(hbd.le_hmax_after_service hv hcoh hsafe hfault hnet hcatch
+  exact ⟨(hbd.le_hmax_after_service hv hcoh hagree hnet hcatch
     hy hj hjz hcj hd).trans hlo, hhi.trans (hbd.hmax_le_of_no_reset hv hj.1
       (evtTime_le_horizon hv hj.1) hy hjz hn)⟩
 
@@ -645,9 +626,8 @@ theorem horizon_faults_below_intersection
 open Goldilocks FGProjection.RunCuts in
 /-- Search for a constant frame in the served pre-reset interval. The only possible
 keys are the snapshot height or its successor, each with either top bit. -/
-theorem ResetBound.exists_frameWindow [ep.Stock] (hbd : ResetBound r g h r.2.horizon)
-    (hclean : CleanRun r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+theorem ResetBound.exists_frameWindow (hbd : ResetBound r g h r.2.horizon)
+    (hclean : CleanRun r) (hagree : HeldCertsAgree r)
     {lo z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     (hcut : max g 0 ≤ resetCut r g)
     (hn : ¬ ∃ a, IsResetAt r g h a ∧ a ≤ z)
@@ -662,12 +642,8 @@ theorem ResetBound.exists_frameWindow [ep.Stock] (hbd : ResetBound r g h r.2.hor
       a + len k ≤ lo + ∑ j ∈ Finset.range (k - 2 * base + 1), (len (2 * base + j) + r.1.ΔAC) ∧
       ∃ J, FrameWindow r a (a + len k) (k / 2) (k % 2 = 1) J := by
   obtain ⟨hv, hnc⟩ := hclean
+  have : Nonempty V := ⟨hbd.attained.choose⟩
   have hcoh := held_coherent r hv hnc honestBlocks_subset_heldBlocks
-  have hsafe {a b} (ha : ∃ B ∈ HonestBlocks r, a ∈ B.fgPayload)
-      (hb : ∃ B ∈ HonestBlocks r, b ∈ B.fgPayload)
-      (hk : r.2.point.HonestAt (r.2.key a.val) r.2.horizon) : ¬ FG.slashable a b :=
-    held_atts_not_slashable r hv honestBlocks_subset_heldBlocks ha hb hk
-  have hq := horizon_faults_below_intersection hfault
   have deadline_le {y i τ} (hy : r.2.point.HonestAt y (evtTime r i)) (hi : IsCall r y i)
       (hiz : evtTime r i ≤ z) (ht : max g 0 ≤ τ) :
       deadline r y i τ r.1.ΔAC ≤ τ + r.1.ΔAC := by
@@ -675,12 +651,12 @@ theorem ResetBound.exists_frameWindow [ep.Stock] (hbd : ResetBound r g h r.2.hor
     cases hw : lastRestart r y i with
     | none => exact le_rfl
     | some w => simp [max_eq_left ((hrest y i hy hi hiz w hw).trans ht)]
-  apply exists_frameWindow_of_key_range hv hcoh hq hsafe hnet hcatch hc
+  apply exists_frameWindow_of_key_range hv hcoh hagree hnet hcatch hc
     (h) len hlen _ _ hz
   · intro y i p hp hy hli hiz
     have hi := isCall_of_log_index hp
     have hT : max g 0 + 2 * r.1.ΔAC ≤ evtTime r i := hc.trans hli
-    apply hbd.fgBeforeCall_range hv hcoh hsafe hfault hnet hcatch hn hy hi hiz.le hT
+    apply hbd.fgBeforeCall_range hv hcoh hagree hnet hcatch hn hy hi hiz.le hT
     rw [max_eq_left ((le_max_left g 0).trans hcut)]
     exact (deadline_le hy hi hiz.le hcut).trans (hlo.trans hli)
   · intro x y i j _ hj hy hli hjz hij
@@ -688,26 +664,6 @@ theorem ResetBound.exists_frameWindow [ep.Stock] (hbd : ResetBound r g h r.2.hor
     have ht : max g 0 ≤ evtTime r i := by linarith only [hc, hli, hΔ]
     rw [max_eq_left ((le_max_left g 0).trans ht)]
     exact (deadline_le hy hj hjz.le ht).trans hij
-
-open Goldilocks FGProjection.RunCuts in
-/-- `ResetBound.exists_frameWindow` at the trusted height, under the stock count. -/
-theorem exists_frameWindow_of_no_reset [ep.Stock] (hclean : CleanRun r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
-    {lo z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
-    (hcut : max g 0 ≤ resetCut r g) (hcz : resetCut r g ≤ r.2.horizon)
-    (hn : ¬ ∃ a, IsReset r g a ∧ a ≤ z)
-    (hc : max g 0 + 2 * r.1.ΔAC ≤ lo) (hlo : resetCut r g + r.1.ΔAC ≤ lo)
-    (hrest : ∀ y i, r.2.point.HonestAt y (evtTime r i) → IsCall r y i → evtTime r i ≤ z →
-      ∀ w, lastRestart r y i = some w → w ≤ max g 0)
-    (len : Nat → Time) (hlen : ∀ k, 0 ≤ len k)
-    (hz : lo + ∑ j ∈ Finset.range 4, (len (2 * resetHeight r g + j) + r.1.ΔAC) < z) :
-    let base := resetHeight r g
-    ∃ k, 2 * base ≤ k ∧ k ≤ 2 * base + 3 ∧ ∃ a,
-      lo + r.1.ΔAC ≤ a ∧
-      a + len k ≤ lo + ∑ j ∈ Finset.range (k - 2 * base + 1), (len (2 * base + j) + r.1.ΔAC) ∧
-      ∃ J, FrameWindow r a (a + len k) (k / 2) (k % 2 = 1) J :=
-  (resetBound_resetHeight hclean.1 hfault hcz).exists_frameWindow hclean hfault hnet hcatch hcut
-    (fun ⟨a, ha, haz⟩ => hn ⟨a, isReset_iff.2 ha, haz⟩) hc hlo hrest len hlen hz
 
 /-- Separate the reset search from its protocol-specific height facts: a bounded high
 signature, crossing provenance, and the snapshot ceiling produce a bounded reset strictly
