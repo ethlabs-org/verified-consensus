@@ -36,12 +36,13 @@ deadline processing the object. Each event's deadline is one delay after the
 latest of $g$, $\tau$ and the reader's last restart through that event. A networked
 AC message may already be held; observations are not networked.
 A block accepted or directly proposed must be accepted if it extends the reader's
-pre-event finalized block in honest history. A signature must be processed as an
-attestation or carried by an accepted block within the slow delay: finality votes sent
-alone are slow messages, which in healthy periods arrive within the slow delay that the
-contract advertises, not within the AC delay. An unsigned relay wrapper carrying at least one
-attestation and only signed attestations is slow too. The Sleepy beacon alternative has none of
-these Healthy premises.
+pre-event finalized block in honest history. For an attestation signed by a
+then-honest validator, the same service rule uses the advertised slow delay in both deadlines:
+the reader must have processed the attestation or accepted a block carrying it. Separately, a
+standalone signed FG attestation and an unsigned relay wrapper carrying a nonempty list of
+signed FG attestations and nothing else are slow messages. In healthy periods their delivery is
+required within the advertised slow delay; they may arrive within the AC delay. The Sleepy
+beacon alternative has none of these Healthy premises.
 
 \paragraph{Settlement.}
 Under $H$ the Healthy start is healed and aligned: prior freezes have been relayed,
