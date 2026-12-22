@@ -39,16 +39,21 @@ def epbsAdvert (ep : EpbsParams) : Advert where
 /-- **ePBS Goldilocks is correct.** For every parameter set `ep`:
 
 * its numbers have the optimal fault-tolerance fractions;
-* on every valid run, whatever the timeout and the network: no honest validator is framed, final is
-  a prefix of stable and stable of available, final never rolls back, and conflicting final reads
-  are accountable or a hash collision was seen. These are the rows of `RunTable` that assume no
-  regime, so the table is taken at regimes that never hold;
-* if the timeout is at least three times the number of FG slots, the protocol is `Correct`: every
-  valid run, with any finite set of validators in any environment, meets the whole table, each
-  regime row up to a hash collision seen by honest nodes; the regimes occur among any finite set
-  of validators large enough for the fractions (`Params.Room`); and on every run that respects the
-  schedule and sleep rules, the table holds or a signature was forged, a membership credential
-  failed, or the selection is inadmissible (`BindingFailure`).
+* whatever the timeout and the network, on every run that respects the schedule and sleep rules: no
+  honest validator is framed, final is a prefix of stable and stable of available, final never rolls
+  back, and conflicting final reads are accountable or a hash collision was seen; or one of the
+  failures below happened. These are the rows of `RunTable` that assume no regime, so the table is
+  taken at regimes that never hold;
+* if the timeout is at least three times the number of FG slots, the protocol is `Correct`: on every
+  such run, with any finite set of validators in any environment, the whole table holds or one of
+  the failures below happened; and the regimes occur among any finite set of validators large enough
+  for the fractions (`Params.Room`).
+
+The failures (`BindingFailure`) are a forged signature, a message signed by someone who was not
+selected for its role, and an inadmissible selection. One of them anywhere in the run, even at its
+end, lifts every guarantee for that run. A hash collision does not: it excuses only the claims of
+the table that name it. A wrongly selected signer counts for every signed message, HEAD votes
+included: this protocol checks no membership proof of its own (`Protocol.checks`).
 
 At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). The one
 further hypothesis is that the FG quorum rule is the stock rule, `⌈2n/3⌉` signers; it weights FG
@@ -67,14 +72,13 @@ def EpbsGoldilocksCorrectAll : Prop :=
     let K := epbsAdvert ep
     K.params.OptimalFaultTolerance ∧
     (∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
-      rho.ExecutionValid →
-        RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho)) ∧
+      rho.StructuralValid →
+        RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho) ∨
+          rho.BindingFailure) ∧
     (3 * ep.fgSlots ≤ ep.timeout →
       Correct L K ∧
-      (∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-        Occurs L K (regimes L K) V) ∧
-      ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
-        rho.StructuralValid → RunCorrect L K rho ∨ rho.BindingFailure)
+      ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
+        Occurs L K (regimes L K) V)
 
 end Consensus.EpbsGoldilocks
 

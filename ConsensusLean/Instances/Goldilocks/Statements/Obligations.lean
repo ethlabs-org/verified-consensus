@@ -48,8 +48,8 @@ The time numbers (catch-up, heal, latency, arming lag, outage budget, outage loo
 delay) are coefficients of `ΔAC`, the node and the engine delay alike (`Δp = Δe`: L0 delivers
 strictly before the bound).
 
-**The certified statements**: the endpoint `MeetsObligations`, the headline `GoldilocksCorrect`
-(with `ObligationsSufficient`) and the per-run headline `GoldilocksCorrectWithExcuses`.
+**The certified statements**: the endpoint `MeetsObligations` and the headline `GoldilocksCorrect`
+(with `ObligationsSufficient`).
 The endpoint's shape claims include outage resilience and sleepy safety and liveness.
 
 Statements only: no proofs here. -/
@@ -261,11 +261,18 @@ setup `S` that counts FG quorums with the stock rule and every assumption set `A
 signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol
 `goldilocksFamily S`
 
-* is `Correct`: every valid run, with any finite set of validators in any environment, meets the
-  property table at the numbers and leader patterns of `goldilocksAdvert A`;
+* is `Correct`: on every run that respects the schedule and sleep rules, with any finite set of
+  validators in any environment, either the whole property table holds, at the numbers and leader
+  patterns of `goldilocksAdvert A`, or a signature was forged, a message was signed by someone who
+  was not selected for its role, or the selection is inadmissible (`BindingFailure`);
 * has the optimal fault-tolerance fractions (`Params.OptimalFaultTolerance`);
 * is judged under regimes that occur (`Occurs`), among any finite set of validators large enough
   for its fractions (`Params.Room`; here at least five).
+
+One such failure anywhere in the run, even at its end, lifts every guarantee for that run. A hash
+collision does not: it excuses only the claims of the table that name it. The check of a head vote's
+membership proof is assumed to be reliable (`Run.membership`); its malfunction is not among the
+failures.
 
 No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
 protocol's own. -/
@@ -276,20 +283,6 @@ def GoldilocksCorrect : Prop :=
     ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
       Occurs (goldilocksLeaders S) (goldilocksAdvert A)
         (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
-
-/-- **Goldilocks is correct or a binding fails**: for every setup that counts FG quorums with the
-stock rule and every assumption set, on every run that respects the schedule and sleep rules
-(`StructuralValid`), the whole property table holds, or a signature was forged, a delivered object
-contains a signed object, other than a head vote, whose signer was not selected for its role, or the
-selection is inadmissible (`BindingFailure`). A malfunction of the check of a head vote's membership
-proof is not in this list: the model assumes the check reliable (`Run.membership`). A hash collision
-excuses only the rows of the table that name it. The selection covers every role, slots beyond the
-horizon included, and is fixed before execution, so its failure need not be an observed event. -/
-def GoldilocksCorrectWithExcuses : Prop :=
-  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
-    (rho : Model.Run (goldilocksFamily S) E), rho.StructuralValid →
-      RunCorrect (goldilocksLeaders S) (goldilocksAdvert A) rho ∨ rho.BindingFailure
 
 end Consensus.Goldilocks
 

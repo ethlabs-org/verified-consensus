@@ -6,16 +6,18 @@ public import ConsensusLean.Spec.Model.Conditions
 
 /-! # The definition of a correct protocol
 
-`Correct L K`: every valid run of a protocol family, with any finite set of validators in any
-environment, meets the property table `RunTable` under the regimes `Healthy`, `Sleepy` and
-`Outage`, at the numbers `K` the protocol advertises. `Occurs L K` says that those regimes are not
-empty: runs exist in each, with static and with growing faults, and with the guarantee at stake.
+`Correct L K`: on every run of a protocol family that respects the schedule and sleep rules, with
+any finite set of validators in any environment, either the property table `RunTable` holds, under
+the regimes `Healthy`, `Sleepy` and `Outage` and at the numbers `K` the protocol advertises, or a
+signature, a committee membership or the selection failed (`Run.BindingFailure`). `Occurs L K` says
+that the regimes are not empty: runs without such a failure exist in each, with static and with
+growing faults, and with the guarantee at stake.
 
 Everything is stated on one run of the execution model. The table takes its three regimes and its
 accountability row as arguments; `RunCorrect` is the table at the regimes of this file.
 
 A claim marked "or a collision" may fail on a run where honest nodes saw two items with one hash
-(`Run.HashCollision`). There is no other escape. -/
+(`Run.HashCollision`). There is no other escape inside the table. -/
 
 namespace Consensus
 
@@ -168,13 +170,19 @@ end Run
 
 /-! ## Correctness -/
 
-/-- **A correct protocol**: admissible numbers, a final or an available output, and every valid run
-correct, for every finite set of validators and every environment. -/
+/-- **A correct protocol**: admissible numbers, a final or an available output, and, for every
+finite set of validators, every environment and every run that respects the schedule and sleep
+rules, one of two things. Either the run is correct (`RunCorrect`), or one of three failures
+happened in it (`Run.BindingFailure`): a forged signature, a message signed by someone who was not
+selected for its role, or an inadmissible selection.
+
+One such failure anywhere in the run, even at its end, lifts every guarantee for the whole run. A
+hash collision is not such a failure: it excuses only the claims of the table that name it. -/
 structure Correct (L : Leaders F) (K : Advert) : Prop where
   admissible : K.params.Admissible
   serves : O.Serves
   runs : ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E),
-    rho.ExecutionValid → RunCorrect L K rho
+    rho.StructuralValid → RunCorrect L K rho ∨ rho.BindingFailure
 
 /-- Three regimes, for every run of a family. -/
 structure Regimes (F : ProtocolFamily O) where

@@ -84,14 +84,16 @@ structure ExecutionValid : Prop extends StructuralValid rho where
   selValid : SelValid rho
   credentials : Credentials rho
 
-/-- A failed execution binding: a delivered forgery, an unsound membership
-credential, or an inadmissible selection. A malfunction of the check of
-delegated bodies (`Protocol.checks`) is not among these: `Run.membership` assumes it sound and
-complete. Selection is included as a deployment binding, without claiming that committee
-admissibility itself is cryptographic.
-`SelValid` ranges over every selection role, including slots beyond the horizon.
-Selection is external data fixed before execution: its failure is a concrete
-fact about the run data, not necessarily an observed event. -/
+/-- **What can fail outside the protocol**, one of:
+
+* a forged signature: a delivered object contains an object signed by a validator that was honest
+  then and had not released it (`Unforgeable`);
+* a message signed by someone who was not selected for its role, inside a delivered object
+  (`Credentials`). Messages whose membership proof the protocol checks itself (`Protocol.checks`)
+  do not count: that check is assumed to be reliable (`Run.membership`), so its malfunction is not
+  covered by any statement;
+* an inadmissible selection (`SelValid`). It covers every role, slots beyond the horizon included,
+  and is fixed before the run, so its failure need not be an event that anyone sees. -/
 def BindingFailure : Prop :=
   ¬ rho.Unforgeable ∨ ¬ rho.Credentials ∨ ¬ rho.SelValid
 
