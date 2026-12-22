@@ -641,7 +641,7 @@ theorem mempoolW (v : VW) (t : Time) : mempool runW.inbox v t = [] := by
   · rfl
   · simp [Run.inbox, runW]
 
-noncomputable abbrev L1 : Loc := PW.restore (runW.ownKey 1) (PW.durable (runW.initWorld 1).st) 2
+noncomputable abbrev L1 : Loc := PW.restart (runW.ownKey 1) (runW.initWorld 1).st 2
 
 theorem q_clock : Q (PW.clock L1 2 (mempool runW.inbox 1 2)) := by
   rw [mempoolW]

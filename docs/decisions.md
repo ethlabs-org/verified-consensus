@@ -105,10 +105,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   depends on it, and delivery clocks need no change: `lastClock_deliver` and `now_eq_lastClock` establish the
   receipt time from event order.
 - **Own membership is known at `init` only.** `Protocol.init` and `ChainShape.init` receive the node's own role
-  membership and the check of others' proofs; `restore` receives only the own key, what `durable` kept and the
-  restart time. The selection is fixed before execution, so the membership given at `init` is the membership at every later restart: a protocol that
-  needs it after a restart keeps it in its durable state (`Durable`). Goldilocks does so: `acRestart` carries
-  `mayVote`.
+  membership and the check of others' proofs. `Protocol.restart` receives only the own key, the state before the
+  restart and the restart time; it returns the new state, and a restart keeps only what this function carries over.
+  A chain shape writes it as `restore` of what `durable` kept. The selection is fixed before execution, so the
+  membership given at `init` is the membership at every later restart: a protocol that needs it then carries it over.
+  Goldilocks does so: `acRestart` carries `mayVote`.
 
 ## Network and delivery
 
@@ -830,7 +831,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   envelope wait, so that every FULL binding in an honest store comes with that node's own receipt of the payload;
   the wait for the parent block itself has no recorded reason.
 - **`seen` survives a restart.** A restart clears the pending and inbox queues and both vote pools but keeps
-  `seen` (`epbsFamily`'s `restore`), so a ballot redelivered after a restart is ignored (spec §"Restart": replaying
+  `seen` (`epbsFamily`'s `restart`), so a ballot redelivered after a restart is ignored (spec §"Restart": replaying
   a seen packet cannot resurrect a ballot). Stock readmits it. No recorded reason; only a node that has not yet
   rejoined is affected.
 - **A block may declare any number of HEAD names.** A proposal's declaration has no limit per validator; entries

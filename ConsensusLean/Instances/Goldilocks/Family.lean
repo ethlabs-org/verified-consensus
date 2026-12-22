@@ -42,7 +42,6 @@ noncomputable def atNode (S : Setup) (pub : Public) {α : Type} (st : PubState S
 noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pub =>
   let slotLen := 4 * pub.ΔAC
   { State := PubState S pub × List Tx
-    Durable := PubState S pub
     Role := ShapeRole S.vote.Kind
     Duty := ShapeDuty S.vote.Kind
     Item := Header Info
@@ -92,8 +91,7 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       else []
     process := fun st o hs => (fun hn => process (st.1 hn) o hs, st.2)
     recordOwn := fun st o hs => (fun hn => recordOwn (st.1 hn) o hs, st.2)
-    durable := fun st => st.1
-    restore := fun k d t => (fun hn => restore k (d hn) t, [])
+    restart := fun k st t => (fun hn => restore k (st.1 hn) t, [])
     out := fun g st =>
       ledgerOf (if hn : 1 ≤ pub.n then outOf (st.1 hn).node (st.1 hn).now g else [])
     conflicts := conflicts (binding := S.vote)
