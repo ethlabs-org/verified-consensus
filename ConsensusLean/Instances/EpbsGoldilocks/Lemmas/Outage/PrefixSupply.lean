@@ -21,6 +21,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -437,12 +438,12 @@ private theorem outage_cast_root_compatible (clean : CleanRun r) (hout : OutageP
   obtain ⟨st, hr, _, hfr, _, hsub, _, _, _⟩ := Family.castStore_in_cut hq ha
   have hroot : q.frame.F.root = st.F.root := by rw [hfr]; rfl
   rw [hroot]
-  rcases ProtocolBlocks.cache_quorum hr st.F (Or.inr rfl) with hg' | ⟨Q, hQ, rows⟩
+  rcases ProtocolBlocks.cache_quorum hr st.F (Or.inr rfl) with hg' | ⟨_, Q, hQ, rows⟩
   · exact Or.inr (hg' ▸ hg)
   let laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
   have h0 := laws.cutTime_zero ▸ laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj
   have hh := laws.cutTime_le_horizon (j + 1) hj
-  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout h0 hh Q hQ
+  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout h0 hh Q ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
   obtain ⟨B, hB, row, hrow, hkey, hT⟩ := rows k hk
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   obtain ⟨i, hi, t, o, hs, ho, hm⟩ :=

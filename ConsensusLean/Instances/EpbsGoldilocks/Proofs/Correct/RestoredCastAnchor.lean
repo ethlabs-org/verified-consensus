@@ -102,6 +102,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # The anchor of an honest cast is below genesis or an earlier honest HEAD
 
@@ -150,7 +151,7 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
         RunExtends r ⟨qw.frame.F.root, .pending⟩ b.target := by
     obtain ⟨st, hr, -, hf, -, hsub, -⟩ := Family.castStore_in_cut hqw hqww
     have hroot : qw.frame.F.root = st.F.root := by rw [hf]; rfl
-    rcases ProtocolBlocks.cache_quorum hr st.F (Or.inr rfl) with hg | ⟨Q, hQ, rows⟩
+    rcases ProtocolBlocks.cache_quorum hr st.F (Or.inr rfl) with hg | ⟨_, Q, hQ, rows⟩
     · refine Or.inl ?_
       have e : (⟨qw.frame.F.root, .pending⟩ : Node) = ⟨ep.genesisRoot, .pending⟩ := by
         rw [hroot, hg]; rfl
@@ -159,7 +160,7 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
     have h0 : 0 ≤ r.2.cutTime (k + 1) :=
       laws.cutTime_zero ▸ laws.cutTime_mono 0 (k + 1) (Nat.zero_le _) hk
     have hh := laws.cutTime_le_horizon (k + 1) hk
-    obtain ⟨u, hu, hon⟩ := outage_fg_quorum_honest hout h0 hh Q hQ
+    obtain ⟨u, hu, hon⟩ := outage_fg_quorum_honest hout h0 hh Q ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
     obtain ⟨Z, hZ, row, hrow, hval, hT⟩ := rows u hu
     have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
     obtain ⟨j', hj', t', o, hs, ho, hm⟩ := held_att_released_before_of_cut hv hn

@@ -16,6 +16,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # Anchored frames in a sleepy run
 
@@ -71,9 +72,9 @@ theorem sleepy_cache_anchored (sleepy : SleepyRun r) {v : V} {i : Nat} (hi : Hon
     rcases hX with rfl | rfl
     · exact Or.inl rfl
     · exact Or.inr rfl
-  rcases ProtocolBlocks.cache_quorum hr X hXmem with hg' | ⟨Q, hQ, rows⟩
+  rcases ProtocolBlocks.cache_quorum hr X hXmem with hg' | ⟨_, Q, hQ, rows⟩
   · exact (hg hg').elim
-  obtain ⟨k, hk, hon⟩ := exists_mem_of_ncard_compl_lt' hQ
+  obtain ⟨k, hk, hon⟩ := exists_mem_of_ncard_compl_lt' ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
     (sleepy_quorum_honest sleepy (y := v) i)
   obtain ⟨Z, hZ, a, ha, hak, hT⟩ := rows k hk
   have hon' : r.2.point.HonestAt (r.2.key a.val) r.2.horizon := hak ▸ hon
