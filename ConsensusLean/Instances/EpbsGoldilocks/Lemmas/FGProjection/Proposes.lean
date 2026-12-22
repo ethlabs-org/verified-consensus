@@ -1,13 +1,18 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Protection
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Retention
 
 public section
 
@@ -20,8 +25,7 @@ releases the block's item only at the start of the block's slot, and accepts the
 tick, while another node takes the item from that release. -/
 
 namespace Consensus.EpbsGoldilocks
-open Model Goldilocks Goldilocks.TableRule Goldilocks.DynastyRule FGProjection.RunCuts
-  FGProjection.Calls
+open Model Goldilocks FGProjection.RunCuts FGProjection.Calls
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
@@ -32,10 +36,11 @@ theorem not_held_before_tick {B : Beacon (Fintype.card V)} (hp : B.parent.isSome
     (he : rho.events[e]? = some (.tick (rho.key B.proposer) (4 * E.ΔAC * B.slot)))
     (hh : rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot)) {z : V} {i : Nat}
     (hi : i ≤ e) :
-    B ∉ (nodeAt (epbsHost ep (pubOf E) hn) rho z i).fg.tree := by
+    B ∉ (rho.stateBefore i z).st.node.fg.tree := by
   intro hB
+  have hn : 1 ≤ (pubOf E).n := Fin.pos B.proposer
   have hl := (List.getElem?_eq_some_iff.mp he).1
-  obtain ⟨o, hview, it, hm, ha, -, hs⟩ := epbs_held_seen rho hn hB hp
+  obtain ⟨o, hview, it, hm, ha, -, hs⟩ := block_in_view rho hn hB hp
   have ht : rho.cutTime i ≤ 4 * E.ΔAC * B.slot := by
     have h := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, rho⟩ hv).cutTime_mono i (e + 1)
       (by omega) hl
@@ -49,15 +54,67 @@ theorem not_held_before_tick {B : Beacon (Fintype.card V)} (hp : B.parent.isSome
     ((List.getElem?_eq_some_iff.mp he').2.trans (List.getElem?_eq_some_iff.mp he).2.symm)
   omega
 
+/-- The FG calls of the events before `i` are at times up to the cut `i`. -/
+theorem time_le_of_lt_offs {i : Nat} (hi : i ≤ rho.events.length) :
+    ∀ k < offs rho hn i, (runTrace rho hn).time k ≤ rho.cutTime i := by
+  intro k hk
+  have hlen : k < (cuts rho hn).length := by
+    rw [cuts_length]; exact hk.trans_le (offs_mono rho hn hi)
+  obtain ⟨c, hc⟩ : ∃ c, (cuts rho hn)[k]? = some c := ⟨_, List.getElem?_eq_getElem hlen⟩
+  obtain ⟨he, l, hk', -⟩ := cuts_inv rho hn hc
+  have hci : c.1 < i := by
+    by_contra! hle
+    have := offs_mono rho hn hle
+    omega
+  obtain ⟨ev, hev⟩ : ∃ ev, rho.events[c.1]? = some ev := ⟨_, List.getElem?_eq_getElem he⟩
+  rw [time_of hc, evTime_of hev]
+  have h := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, rho⟩ hv).cutTime_mono
+    (c.1 + 1) i hci hi
+  change rho.cutTime (c.1 + 1) ≤ rho.cutTime i at h
+  simpa only [Model.Run.cutTime, hev] using h
+
 variable (hc : ¬ rho.HashCollision)
 include hc
+
+/-- A node holds every block that it accepted in an earlier event. -/
+private theorem held_of_accept {y : Fin (Fintype.card V)} {i m : Nat} {u : Time}
+    (hi : i ≤ rho.events.length) (h0 : 0 ≤ u) (hq : ∀ q < offs rho hn i, (runTrace rho hn).time q ≤ u)
+    (hy : y ∈ honestAt rho u) (hm : m < offs rho hn i) {X : Beacon (Fintype.card V)}
+    (hX : (runTrace rho hn).AcceptAt y m X) :
+    X ∈ (rho.stateBefore i (rho.key y)).st.node.fg.tree := by
+  have hs := (fgLocalRun ⟨E, rho⟩ hn hv hc).upTo h0
+  obtain ⟨-, -, -, -, -, -, h, -⟩ := Store.onBlock_fields (Store.accept_onBlock hs hy
+    ((Trace.upTo_callAt _).2 ⟨hq m hm, Compose.projFG_callAt.2 hX⟩))
+  have h1 : X ∈ (FGTrace.store ((runTrace rho hn).projFG.upTo u) y (m + 1)).tree := by
+    change _ = _
+    rw [h, Function.update_self]
+  have h2 := Store.store_tree_mono hs hy hm h1
+  have e := store_offs rho hn (rho.key y) hi
+  rw [show rho.ownKey (rho.key y) = y from rho.key.symm_apply_apply y] at e
+  exact (congrArg (fun s => X ∈ s.tree)
+    ((congrArg Prod.fst (Trace.upTo_state (runTrace rho hn).projFG y hq)).trans e)).mp h2
+
+/-- A node accepted every block that it holds, other than genesis, in an earlier event. -/
+private theorem accepted_of_held {v : V} {i : Nat} {u : Time} (hi : i ≤ rho.events.length)
+    (h0 : 0 ≤ u) (hq : ∀ q < offs rho hn i, (runTrace rho hn).time q ≤ u)
+    (hy : rho.ownKey v ∈ honestAt rho u) {X : Beacon (Fintype.card V)} (hp : X.parent.isSome)
+    (hX : X ∈ (rho.stateBefore i v).st.node.fg.tree) :
+    ∃ m < offs rho hn i, (runTrace rho hn).AcceptAt (rho.ownKey v) m X := by
+  have hs := (fgLocalRun ⟨E, rho⟩ hn hv hc).upTo h0
+  have h1 : X ∈ (FGTrace.store ((runTrace rho hn).projFG.upTo u) (rho.ownKey v)
+      (offs rho hn i)).tree :=
+    (congrArg (fun s => X ∈ s.tree) ((congrArg Prod.fst
+      (Trace.upTo_state (runTrace rho hn).projFG (rho.ownKey v) hq)).trans
+        (store_offs rho hn v hi))).mpr hX
+  rcases Store.tree_accepted hs hy h1 with rfl | ⟨m, hm, h⟩
+  · cases hp
+  · exact ⟨m, hm, Compose.projFG_callAt.1 ((Trace.upTo_callAt _).1 h).2⟩
 
 /-- **The tick that proposes a block accepts it in its first call.** -/
 private theorem accept_first {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : Proposed ep ⟨E, rho⟩ i B)
     (hh : rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot)) :
     ∃ hj : 0 < (calls rho hn i).length, (calls rho hn i)[0] = .block B true := by
-  have L := epbs_link rho hn hv hc
   obtain ⟨he, o, ho, it, hm, ha, hBi⟩ := id hB
   have hp : B.parent.isSome := by rw [hBi]; rfl
   have hs0 := (released_proposer_item_tick (r := ⟨E, rho⟩) ⟨i, Or.inl he, ho⟩ hm ha).1
@@ -67,14 +124,12 @@ private theorem accept_first {i : Nat} {B : Beacon (Fintype.card V)}
   have ht : rho.cutTime (i + 1) = 4 * E.ΔAC * B.slot := by
     simp only [Model.Run.cutTime, he, Event.time]
   have h0 : 0 ≤ 4 * E.ΔAC * (B.slot : Time) := (hv.in_horizon _ (List.mem_of_getElem? he)).1
-  have hy : ownOf rho rfl (rho.key B.proposer) ∈ honestAt rho (4 * E.ΔAC * B.slot) :=
-    (L.honest _ (hv.in_horizon _ (List.mem_of_getElem? he)).2 _).2 hh
+  have hown : rho.ownKey (rho.key B.proposer) = B.proposer := rho.key.symm_apply_apply _
+  have hy : rho.ownKey (rho.key B.proposer) ∈ honestAt rho (4 * E.ΔAC * B.slot) := by
+    rw [mem_honestAt, hown]; exact hh
   have hq : ∀ q < offs rho hn (i + 1), (runTrace rho hn).time q ≤ 4 * E.ΔAC * B.slot :=
-    fun q hq => ht ▸ L.before (i + 1) hl q hq
-  have hX : B ∈ ((runTrace rho hn).state (ownOf rho rfl (rho.key B.proposer))
-      (offs rho hn (i + 1))).fg.tree := (congrArg (fun s => B ∈ s.tree) (L.state _ hl _)).mpr hheld
-  rcases (L.held h0 hq hy).2.2 B hX with h | ⟨m, hm, hacc⟩
-  · rw [h] at hp; cases hp
+    fun q hq => ht ▸ time_le_of_lt_offs rho hn hv hl q hq
+  obtain ⟨m, hm, hacc⟩ := accepted_of_held rho hn hv hc (i := i + 1) hl h0 hq hy hp hheld
   obtain ⟨hnode, hlab⟩ := id hacc
   rcases hcut : (cuts rho hn)[m]? with _ | ⟨e, j, ℓ⟩
   · rw [label_none hcut] at hlab; cases hlab
@@ -87,12 +142,12 @@ private theorem accept_first {i : Nat} {B : Beacon (Fintype.card V)}
     have := offs_mono rho hn (show i + 1 ≤ e from hlt)
     omega
   rcases Nat.lt_or_eq_of_le hei with hlt | rfl
-  · refine absurd ?_ (not_held_before_tick rho hn hv hp he hh (z := rho.key B.proposer)
+  · refine absurd ?_ (not_held_before_tick rho hv hp he hh (z := rho.key B.proposer)
       (i := e + 1) hlt)
     have hme1 : m < offs rho hn (e + 1) := by rw [offs_succ]; omega
-    have := L.held_of_accept h0 (fun q hq' => hq q (hq'.trans_le (offs_mono rho hn (by omega)))) hy
-      hme1 hacc
-    exact (congrArg (fun s => B ∈ s.tree) (L.state _ hel _)).mp this
+    exact held_of_accept rho hn hv hc (i := e + 1) hel h0
+      (fun q hq' => hq q (hq'.trans_le (offs_mono rho hn (by omega)))) (hown ▸ hy) hme1
+      (hown ▸ hacc)
   · obtain ⟨hj0, -⟩ := own_call_first rho hn hv he hh hj hℓ.symm
       (rho.key.symm_apply_apply _).symm rfl
     subst hj0
@@ -102,7 +157,6 @@ private theorem accept_first {i : Nat} {B : Beacon (Fintype.card V)}
 theorem firstAccept_of_proposesAt {y : Fin (pubOf E).n} {k : Nat} {X : Beacon (Fintype.card V)}
     (hy : y ∈ honestAt rho ((runTrace rho hn).time k)) (hX : (runTrace rho hn).ProposesAt y k X) :
     (runTrace rho hn).FirstAcceptAt (honestAt rho) y k X := by
-  have L := epbs_link rho hn hv hc
   obtain ⟨⟨⟨acc, hnode, hlab⟩, -⟩, hXy, hs⟩ := hX
   rcases hcut : (cuts rho hn)[k]? with _ | ⟨e, j, ℓ⟩
   · rw [label_none hcut] at hlab; cases hlab
@@ -142,18 +196,14 @@ theorem firstAccept_of_proposesAt {y : Fin (pubOf E).n} {k : Nat} {X : Beacon (F
     have := offs_mono rho hn hle
     omega
   have hme : m < offs rho hn (e' + 1) := by rw [offs_succ]; omega
-  have hz' : ownOf rho rfl (rho.key z) = z := (ownOf_rfl rho _).trans (rho.key.symm_apply_apply z)
   have hq : ∀ q < offs rho hn (e' + 1), (runTrace rho hn).time q ≤ (runTrace rho hn).time m := by
     intro q hq
-    have h1 := L.before (e' + 1) hel' q hq
+    have h1 := time_le_of_lt_offs rho hn hv hel' q hq
     obtain ⟨ev', hev'⟩ : ∃ ev, rho.events[e']? = some ev := ⟨_, List.getElem?_eq_getElem hel'⟩
     rw [time_of hcut', evTime_of hev']
     simpa only [Model.Run.cutTime, hev'] using h1
-  have h1 := L.held_of_accept (L.local_.time_nonneg m) hq hz hme hzX
-  refine not_held_before_tick rho hn hv (by rw [hXi]; rfl) hev' hh' (z := rho.key z)
-    (i := e' + 1) hee ((congrArg (fun s => X ∈ s.tree) (L.state _ hel' _)).mp ?_)
-  exact (congrArg (fun y => X ∈ ((runTrace rho hn).state y (offs rho hn (e' + 1))).fg.tree)
-    hz').mpr h1
+  exact not_held_before_tick rho hv (by rw [hXi]; rfl) hev' hh' hee
+    (held_of_accept rho hn hv hc (i := e' + 1) hel' (fg_time_nonneg rho hn hv m) hq hz hme hzX)
 
 /-- **An honest proposal of the run is one of the trace**, at the first call of its tick. -/
 theorem HonestProposal.proposesAt {i : Nat} {B : Beacon (Fintype.card V)}

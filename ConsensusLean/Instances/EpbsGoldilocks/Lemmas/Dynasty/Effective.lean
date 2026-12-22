@@ -41,7 +41,9 @@ variable (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hn : 1 ≤ (pubOf 
   (fin : AnchorWindow (ep := withDynasties ep) ⟨E, rho⟩ g X)
   (hc : ¬ rho.HashCollision)
   (ht : 3 * ep.fgSlots ≤ ep.timeout)
-  (healed : ∀ s : Nat, healFrom (epbsAdvert (withDynasties ep)) rho .final X g ≤
+  (healed : healFrom (epbsAdvert (withDynasties ep)) rho .final X g +
+      delays rho ((epbsAdvert (withDynasties ep)).params.latency .final X) ≤ rho.horizon →
+    ∀ s : Nat, healFrom (epbsAdvert (withDynasties ep)) rho .final X g ≤
     slotStart (ep := withDynasties ep) (V := V) ⟨E, rho⟩ s →
       HealedFrom (ep := withDynasties ep) ⟨E, rho⟩ s rho.horizon)
 include hv service led fin hc ht healed
@@ -54,7 +56,7 @@ theorem epbs_freshFinal :
       ((epbsAdvert (withDynasties ep)).params.latency .final X - 1)
       ((epbsAdvert (withDynasties ep)).params.latency .final X + 1) := by
   refine (epbs_link rho hn hv hc).freshFinal_of_windows hv (dynasty.quorum_rule _ _).symm
-    (Nat.le_add_left 1 _) ?_ service (fun _ => epbs_chained rho hn hv hc healed)
+    (Nat.le_add_left 1 _) ?_ service (fun h => epbs_chained rho hn hv hc (healed h))
     (epbs_finalWindows rho hn hv hc ht led fin)
   have hΔ := E.ΔAC_pos
   change max g 0 + (19 : Time) * E.ΔAC + 1 ≤ max g 0 +

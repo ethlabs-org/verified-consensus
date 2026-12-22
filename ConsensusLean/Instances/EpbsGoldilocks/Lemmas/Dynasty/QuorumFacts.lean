@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Proposes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Proposes
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.HealthyFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 

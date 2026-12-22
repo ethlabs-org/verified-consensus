@@ -55,7 +55,7 @@ variable {hn : N.P.n = Fintype.card V} {tr : RunTrace N.A} {H : Time → Set (Fi
   {U : Set N.A.Blk} {cut : Nat → Nat}
 
 /-- What an honest node holds at a cut of the trace. -/
-theorem held (L : TraceLink N rho hn tr H U cut) {y : Fin N.P.n} {k : Nat} {u : Time}
+private theorem held (L : TraceLink N rho hn tr H U cut) {y : Fin N.P.n} {k : Nat} {u : Time}
     (hu : 0 ≤ u) (hk : ∀ q < k, tr.time q ≤ u) (hy : y ∈ H u) :
     (tr.state y k).fg.Reachable N.A.genesisPayload ∧ (tr.state y k).fg.tree ⊆ U ∧
       ∀ X ∈ (tr.state y k).fg.tree, X = N.P.genesisBlock N.A.genesisPayload ∨
@@ -123,16 +123,6 @@ private theorem step (L : TraceLink N rho hn tr H U cut) {y : Fin N.P.n} {k : Na
   rwa [RunTrace.storesFG_iff.1 L.stores y k _ h0 (fun q hq => L.local_.time_mono hq.le) hy,
     RunTrace.storesFG_iff.1 L.stores y (k + 1) _ h0
       (fun q hq => L.local_.time_mono (Nat.lt_succ_iff.1 hq)) hy] at hstep
-
-/-- A node holds every block that it accepted at an earlier cut. -/
-theorem held_of_accept (L : TraceLink N rho hn tr H U cut) {y : Fin N.P.n} {k b : Nat} {u : Time}
-    (hu : 0 ≤ u) (hb : ∀ q < b, tr.time q ≤ u) (hy : y ∈ H u) (hk : k < b) {X : N.A.Blk}
-    (hX : tr.AcceptAt y k X) : X ∈ (tr.state y b).fg.tree := by
-  obtain ⟨-, -, -, -, -, -, h, -⟩ :=
-    Store.onBlock_fields (L.step (L.local_.antitone (hb k hk) hy) hX)
-  refine (L.advances hu hb hy hk).1 ?_
-  change _ = _
-  rw [h, Function.update_self]
 
 /-- After the step the node holds the block, on the chain of its parent. -/
 private theorem step_chain (L : TraceLink N rho hn tr H U cut) {y : Fin N.P.n} {k : Nat}

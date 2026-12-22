@@ -117,12 +117,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Assembly
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.FinalWindows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Occurs
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.QuorumFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Rows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
@@ -139,6 +139,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAn
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.HeldSteps
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Trace
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom

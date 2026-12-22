@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Proposes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
@@ -49,21 +50,7 @@ theorem epbs_link (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     refine (iff_of_eq (congrArg (· ∈ honestAt rho t) h)).trans ((mem_honestAt rho).trans ?_)
     rw [show rho.key (rho.ownKey v) = v from rho.key.apply_symm_apply v]
   mono _ _ := offs_mono rho hn
-  before i hi k hk := by
-    have hlen : k < (cuts rho hn).length := by
-      rw [cuts_length]; exact hk.trans_le (offs_mono rho hn hi)
-    obtain ⟨c, hc⟩ : ∃ c, (cuts rho hn)[k]? = some c := ⟨_, List.getElem?_eq_getElem hlen⟩
-    obtain ⟨he, l, hk', -⟩ := cuts_inv rho hn hc
-    have hci : c.1 < i := by
-      by_contra! hle
-      have := offs_mono rho hn hle
-      omega
-    obtain ⟨ev, hev⟩ : ∃ ev, rho.events[c.1]? = some ev := ⟨_, List.getElem?_eq_getElem he⟩
-    rw [time_of hc, evTime_of hev]
-    have h := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, rho⟩ hv).cutTime_mono
-      (c.1 + 1) i hci hi
-    change rho.cutTime (c.1 + 1) ≤ rho.cutTime i at h
-    simpa only [Model.Run.cutTime, hev] using h
+  before i hi := time_le_of_lt_offs rho hn hv hi
   event k hk := by
     cases hc : (cuts rho hn)[k]? with
     | none => exact absurd (label_none hc) hk
@@ -215,29 +202,6 @@ theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
   · exact absurd ‹_› h0
   · exact List.mem_append_left _ hxb
 
-/-- A held block other than genesis is the beacon of an item that the node has seen, signed by the
-block's proposer for its slot. -/
-theorem epbs_held_seen (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n) {v : V} {i : Nat}
-    {B} (hB : (nodeAt (epbsHost ep (pubOf E) hn) rho v i).fg.blocks B.root = some B)
-    (hp : B.parent.isSome) :
-    ∃ o ∈ rho.ViewIdx v i, ∃ it, o.msg = .item it ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
-      B.input = it.input ∧ rho.signerOf o = some (rho.key B.proposer) := by
-  rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
-    ⟨o, ho, it, hm, ha, hBi, -⟩
-  · cases hp
-  have hs : rho.signerOf o = some (rho.key B.proposer) := by
-    obtain ⟨auth, msg, carried⟩ := o
-    change auth = _ at ha
-    subst auth
-    rfl
-  refine ⟨o, ?_, it, hm, ha, congrArg (·.input) hBi, hs⟩
-  have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
-    (by rw [Obj.parts_eq]; exact List.mem_cons_self)
-  apply (rho.mem_viewIdx_iff).mpr
-  rcases (src_iff rho).mp H with ⟨j, hj, O, t, he, hp⟩ | ⟨j, hj, t, he, hp⟩
-  · exact ⟨j, O, hj, Or.inr ⟨t, he⟩, hp⟩
-  · exact ⟨j, o, hj, Or.inl ⟨t, he, hp⟩, Obj.Contains.refl o⟩
-
 /-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
@@ -249,7 +213,7 @@ theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).
           ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s := by
   intro N v i hi B hB hp k hk hh x hx
   obtain rfl : k = B.proposer := Fin.ext hk
-  obtain ⟨o, hview, it, hm, ha, hBin, hs⟩ := epbs_held_seen rho hn hB hp
+  obtain ⟨o, hview, it, hm, ha, hBin, hs⟩ := block_in_view rho hn hB hp
   obtain ⟨j, -, t, hsend, hrel⟩ := rho.signed_seen_released hv hi.1 hview hh hs
   obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel hm ha
   have hin := released_item_input (r := ⟨E, rho⟩) hpos he hrel hm
@@ -281,7 +245,7 @@ theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E)
     ⟨d', by
       change _ = chainOf (nodeAt (epbsHost ep (pubOf E) hn) rho v i) B.root
       rw [hd]; exact List.append_assoc d [b] d'⟩
-  obtain ⟨o, ho, it, hm, hauth, hin, hs⟩ := epbs_held_seen rho hn (v := v) (i := i) hC
+  obtain ⟨o, ho, it, hm, hauth, hin, hs⟩ := block_in_view rho hn (v := v) (i := i) hC
     (Option.isSome_iff_exists.2 ⟨_, hp⟩)
   obtain ⟨j, t, hsend, hrel'⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2, ho⟩ hs
   obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel' hm hauth
