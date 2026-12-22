@@ -17,9 +17,8 @@ lane (3 and 4) alone. No proof in them fails because of the message rules; the t
 **The base is `work/epbs-next` at e442563ff1**, which has the new message rules, the quorum rule field and one message
 delay. `ConsensusLean` builds on it. The file lists and sizes below come from a text search of ad2fdeb378, after the deletion of the dead proofs.
 
-**43 proofs on the base are stubs**: `sorry`, marked `-- STUB <lane>`. M1 has 1, M2 24, M3 18. The original proofs are in
-the parent commit, e92dc46c5a. A stub whose statement is false changes its statement, and that comes first, before anyone
-builds on it. M1's stub is done (`attInv_act`, `work/epbs-m1` 58e77e4a07).
+**The message lanes M1, M2 and M3 are done**: no stub is left on f384c98727 of `work/epbs-sweep`, which has everything of
+`work/epbs-next` up to 659e761259.
 
 Proofs that need the stock rule take `[ep.Stock]` on the base, so the quorum lanes start from proofs that build. Before
 that, 77 declarations (5,319 lines) failed without it. The quorum table counts them, because the lanes remove the
@@ -30,7 +29,8 @@ dynasties cannot use it.
 
 | lane | owner |
 |---|---|
-| 0, then 1 | T-01a29a9c |
+| 0 | T-01a29a9c |
+| 1 | T-01a29a92-22d0 and T-01a29aeb-4955 |
 | M1, and the premise sweep | T-01a29a92-6df1 |
 | M2 | T-01a29aeb-4955 |
 | M3, and `Lemmas/Dynasty/Link` | T-01a29a92-22d0 |
@@ -74,18 +74,9 @@ The specification change is done on the base: the message rules, the field `Epbs
    a premise of the sweep in nine files of M3: `Reset/Progress`, `OutageReaderAnchor`, `OutageReaderLaterCasts`,
    `OutageReaderRegular`, `RestoredLockFast`, `RestoredLockSlow`, `RestoredSlotScored`, `Transfer/FullParentReady` and
    `Transfer/Refined`.
-3. **The premise sweep: one thread changes the shared premises**, before the lanes that run beside each other. It edits
-   no trusted file:
-   - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 187 declarations in 78 files. A lemma for every
-     `avail` is specialised to `availFromSamples`, not deleted.
-   - The healthy premise of the proofs loses the count (section "The healthy premise"). 158 files state it, and 101 of
-     them are in no quorum lane, so no lane would reach them otherwise.
-   - The proofs take the height as a parameter (section "Reset height"). 70 files. The trusted `resetHeight`, `IsReset` and
-     `ResetPremisesUpTo` do not change.
-
-   Together 196 files. `prototypes/sweep/STATEMENTS.md` has the new statements beside the old ones, which stay and are
-   derived. The commit message records the restatement. The sweep starts when lane 0's `HealthyFacts` and `StockFacts` are
-   on the base.
+3. **The premise sweep is done**: `work/epbs-sweep`, bad4b84ca2 (premises) and 22146f63ba (attestation sources). The
+   section "The premises after the sweep" says what the lanes start from. No trusted file changed. Quorum lanes 1 to 5
+   start from f384c98727 or later.
 4. M2 and quorum lanes 1 to 4 run beside each other, with the waits named in the table.
 5. Lane 5, then lane 6.
 
@@ -281,7 +272,7 @@ Goldilocks' `Growing/Obligations/Queries/HealthyRun` (`work/fradamt/healthy-quer
 **One definition, `HealthyFor`**, for a run of the system and in the order of `Healthy`: `PSync ∧ (QuorumFacts ∧ awake) ∧
 fgDelay ∧ committee`. A proof that opens the premise by position then still works, except where it reads the count.
 `HealthyFacts` in `Lemmas/Unrestricted/RegimeProofs` is defined by it, and `healthyFacts_iff` keeps its statement
-(`prototypes/sweep/OneDefinition.lean`). The sweep makes this edit.
+(`prototypes/sweep/OneDefinition.lean`). The sweep made this edit.
 
 **No trusted definition changes.** `HealthyRun` and `DrainedAt` contain `Healthy`; 183 declarations state the first
 and 331 the second.
@@ -290,7 +281,7 @@ and 331 the second.
   height `h` as an argument, `ResetPremisesAt` in place of `ResetPremisesUpTo`, and the form above in place of `Healthy`.
   A script renames the callers. `DrainWindow` and `FGDrained` belong to the inclusion statement and stay too.
 - The other statements stay in `Milestones/Statements` too, and are proved from new ones under the stock rule. The new
-  ones go to `Lemmas/Unrestricted/Healing`, under names of their own: `QuorumFacts` is about `runTrace`, which is defined
+  ones are in `Lemmas/RegimeStatements`, under names of their own: `QuorumFacts` is about `runTrace`, which is defined
   under `Lemmas`, and a milestone statement may not import that. A script renames the callers.
 - The new `SleepyRun` and `OutageReadPoint` have the premise `FaultyFail`. Without it they would claim something for rules under
   which the faulty validators can be a quorum.
@@ -300,6 +291,39 @@ that has them only as premises gets stronger. `ResetHealBudgetSupply` also has `
 new form no longer gives the count, which its user has from its own `Healthy`. Say this in the read-back.
 
 Which results dynasties need under that premise is in the next section.
+
+## The premises after the sweep
+
+They are structures in `Lemmas/RegimePremises`.
+
+| premise | what it says |
+|---|---|
+| `HealthyFor r g` | the healthy regime with `QuorumFacts` in place of the count |
+| `RunHealthy r g` | a clean run, `HealthyFor`, and `few` |
+| `RunSleepy r` | a clean sleepy run, and `FaultyShort r`: the faulty validators alone pass no certificate |
+| `DrainedFrom r g rh a u z` | `DrainedAt` at a height `rh`, with `ResetBound r g rh r.2.horizon` and `few` |
+
+`few : FewFaulty r` is the old count. **Every lane removes its uses of `few`; the field goes with the last one.** No field
+of `RegimeProofs` and nothing the dynasty theorem uses may depend on it. If a proof would force that, stop and tell the
+manager. These files use it at 22146f63ba:
+
+| lane | files |
+|---|---|
+| 0. Store lemmas | `Compat/CastDomain`, `Healthy/FullDomain` |
+| 1. Reset | `Report/Frame`, `Report/ProposalHeight`, `Reset/CastProposal`, `Reset/FollowSource`, `Reset/Progress`, `Reset/ProposerResolved`, `Reset/ReportFollow`, `Reset/Round`, `Reset/SeedAssembly`, `Service/SharedViable` |
+| 2. Healthy | `Compat/CarryRun`, `Compat/FastCarry`, `Compat/HealedSources`, `Compat/HealedStatusFinal`, `Compat/JointLocks`, `Compat/NextSlotDrained`, `Compat/OlderFastRun`, `Compat/ProposerStatusLine`, `Compat/SlowCarryLater`, `Compat/SlowProposalCarry`, `Compat/SlowProposalDrained`, `Compat/StatusDrained`, `Compat/WarmCarry`, `FGLine`, `HealedReadOld`, `Healthy/FinalizedBefore`, `Healthy/NextSlotLine`, `Healthy/ViableLine`, `Reductions/FinalHeight`, `Service/HeadsDrained`, `Service/ParentHighRun` |
+| 3. Outage | `Proofs/Correct/Persists` |
+| 5. Windows | `Reset/ProposalAboveVotes`, `Reset/WindowHeldCarry`, `Reset/WindowRetainedCarry`, `Reset/WindowSlowCarryEff`, `Reset/WindowStatusFamily`, `Reset/WindowWarmCarry`, `Healthy/ProposerNodeFloorGuard`, `Service/WarmLockLines`, `Service/WarmWindow`, `Transfer/DeadlineHeads` |
+
+`AnyRule.X` in `Lemmas/RegimeStatements` is the milestone statement `X` on the new premises, and
+`AnyRule.X.stock` in `Lemmas/StockStatements` derives the old one. `ACHealing` has no new form; lane 6 decides about it.
+
+**A row's signer is honest when it signed, not at the horizon.** `AttSourcedByLock`, `AttSourcedByLockBy` and
+`HonestTargetsOnLineBefore` ask for a signer honest at `max cut t`, with `t` the release time and `cut` the reset cut. The
+consumers still turn a signer honest at the horizon into this with `honestAt_max_of_horizon`. When a lane has replaced
+the count in a lemma, that call and the premise `cut ≤ r.2.horizon` go. `ResetBound.certRows_inEvent` (`Reset/EventRows`)
+gives such rows for a store inside an event, and `ResetBound.rows` for a store at a cut. `HeldStatusLine`
+(`Compat/ProposerStatusLine`) still asks for the horizon; lane 2 changes it.
 
 ## What the dynasty theorem needs from the lanes
 
