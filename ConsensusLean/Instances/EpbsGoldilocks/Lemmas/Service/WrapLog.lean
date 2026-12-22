@@ -288,243 +288,27 @@ theorem WrapNew.release {L U : Local ep p} {log : List (LogEntry (params L))}
     (h : WrapNew hash L U log) : WrapNew hash L (Family.release U) log :=
   h.post (release_wrappers_key U).1 (release_wrappers_key U).2
 
-theorem retryLog_wrapNew (k : Nat) (L : Local ep p) (h : PendDs hash L) :
-    WrapNew hash L (retryLog k L).1 (retryLog k L).2 := by
-  classical
-  induction k generalizing L with
-  | zero => exact WrapNew.refl L _
-  | succ k ih =>
-    unfold retryLog
-    split
-    · exact WrapNew.refl L _
-    · rename_i e he
-      have hmem := List.mem_of_find?_eq_some he
-      have hd : DsFor hash e.1 e.2 := (pendDs_iff L).mp h e hmem
-      let L₁ : Local ep p := {L with pending := L.pending.erase e}
-      have h₁ : PendDs hash L₁ := h.of_sub List.erase_subset
-      have h₂ : WrapNew hash L (release (ingestLog L₁ e.1 e.2 (.retry e.1)).1)
-          (ingestLog L₁ e.1 e.2 (.retry e.1)).2 :=
-        (WrapNew.pre rfl rfl (ingestLog_wrapNew L₁ e.1 e.2 (.retry e.1) hd)).release
-      have hp : PendDs hash (release (ingestLog L₁ e.1 e.2 (.retry e.1)).1) := by
-        rw [ingestLog_state]; exact (h₁.ingest hd).release
-      exact WrapNew.trans h₂ (ih _ hp)
-
-theorem foldLog_wrapNew' {α β : Type} (st : β → Local ep p) (start : β)
-    (f : β → α → β × List (LogEntry (params (st start))))
-    (hf : ∀ u x, WrapNew hash (st u) (st (f u x).1) (f u x).2)
-    (xs : List α) : WrapNew hash (st start) (st (foldLog f start xs).1) (foldLog f start xs).2 := by
-  unfold foldLog
-  suffices ∀ acc : β × List (LogEntry (params (st start))),
-      WrapNew hash (st start) (st acc.1) acc.2 →
-      WrapNew hash (st start) (st (xs.foldl (fun r x => let u := f r.1 x; (u.1, r.2 ++ u.2)) acc).1)
-        (xs.foldl (fun r x => let u := f r.1 x; (u.1, r.2 ++ u.2)) acc).2 from
-    this (start, []) (WrapNew.refl _ [])
-  induction xs with
-  | nil => intro acc h; exact h
-  | cons x xs ih =>
-    intro acc h
-    exact ih _ (WrapNew.trans h (hf acc.1 x))
-
-theorem processLog_wrapNew (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
-    (hds : ∀ x ∈ o.parts, DsFor hash x ds) (h : PendDs hash L) :
-    WrapNew hash L (processLog L o ds origin).1 (processLog L o ds origin).2 := by
-  unfold processLog
-  have h0 : PendDs hash (noteProposals L o.parts ds) := (pendDs_iff _).mpr ((pendDs_iff L).mp h)
-  refine WrapNew.pre (L' := noteProposals L o.parts ds) rfl rfl ?_
-  unfold foldLog
-  suffices ∀ (ys : List (Object p.n)), (∀ y ∈ ys, y ∈ o.parts) →
-      ∀ acc : Local ep p × List (LogEntry (params (noteProposals L o.parts ds))),
-      WrapNew hash (noteProposals L o.parts ds) acc.1 acc.2 → PendDs hash acc.1 →
-      WrapNew hash (noteProposals L o.parts ds)
-        (ys.foldl (fun r x => let u := (let a := ingestLog r.1 x ds origin
-          let v := release a.1
-          let b := retryLog v.pending.length v
-          (b.1, a.2 ++ b.2)); (u.1, r.2 ++ u.2)) acc).1
-        (ys.foldl (fun r x => let u := (let a := ingestLog r.1 x ds origin
-          let v := release a.1
-          let b := retryLog v.pending.length v
-          (b.1, a.2 ++ b.2)); (u.1, r.2 ++ u.2)) acc).2 from
-    this _ (fun y hy => List.mem_reverse.mp hy) (_, []) (WrapNew.refl _ []) h0
-  intro ys
-  induction ys with
-  | nil => intro _ acc h _; exact h
-  | cons y ys ih =>
-    intro hys acc hacc hp
-    have hdy := hds y (hys y List.mem_cons_self)
-    have hp' : PendDs hash (release (ingestLog acc.1 y ds origin).1) := by
-      rw [ingestLog_state]; exact (hp.ingest hdy).release
-    refine ih (fun z hz => hys z (List.mem_cons_of_mem _ hz)) _
-      (WrapNew.trans hacc (WrapNew.trans ((ingestLog_wrapNew acc.1 y ds origin hdy).release)
-        (retryLog_wrapNew _ _ hp'))) ?_
-    exact (retryLog_itemLogged _ _ hp').2
-
-theorem recordOwnLog_wrapNew (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty)
-    (hds : DsFor hash o ds) (h : PendDs hash L) :
-    WrapNew hash L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
-  classical
-  unfold recordOwnLog
-  dsimp only
-  have h0 : PendDs hash (noteProposals L [o] ds) := (pendDs_iff _).mpr ((pendDs_iff L).mp h)
-  have hA : WrapNew hash L (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1
-      (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 :=
-    WrapNew.pre rfl rfl (ingestLog_wrapNew (noteProposals L [o] ds) o ds (.own d o true) hds)
-  have hAp : PendDs hash (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1) := by
-    rw [ingestLog_state]; exact (h0.ingest hds).release
-  generalize ingestLog (noteProposals L [o] ds) o ds (.own d o true) = A at hA hAp ⊢
-  generalize (if L.atTick = true then 0 else (release A.1).pending.length) = k
-  have h₀ := WrapNew.trans hA.release (retryLog_wrapNew k (release A.1) hAp)
-  have hRp := (retryLog_itemLogged (hash := hash) k (release A.1) hAp).2
-  generalize retryLog k (release A.1) = R at h₀ hRp ⊢
-  exact h₀
-
-theorem actLog_wrapNew (L : Local ep p) (d : Duty) (h : PendDs hash L) (hin : InboxDs hash L) :
-    WrapNew hash L (actLog L d).1.1 (actLog L d).2 := by
-  classical
-  cases d with
-  | retry => exact (retryLog_wrapNew _ _ h).post rfl rfl
-  | receive t =>
-    have h0 : PendDs hash ({L with time := t, inbox := []} : Local ep p) :=
-      (pendDs_iff _).mpr ((pendDs_iff L).mp h)
-    have hin' := (inboxDs_iff L).mp hin
-    suffices ∀ (ys : List (Object p.n × List (Item p.n × Nat))), (∀ y ∈ ys, y ∈ L.inbox) →
-        ∀ acc : Local ep p × List (LogEntry (params ({L with time := t, inbox := []} :
-          Local ep p))),
-        WrapNew hash {L with time := t, inbox := []} acc.1 acc.2 → PendDs hash acc.1 →
-        WrapNew hash {L with time := t, inbox := []}
-          (ys.foldl (fun r x => let u := processLog r.1 x.1 x.2 (.duty (.receive t));
-            (u.1, r.2 ++ u.2)) acc).1
-          (ys.foldl (fun r x => let u := processLog r.1 x.1 x.2 (.duty (.receive t));
-            (u.1, r.2 ++ u.2)) acc).2 by
-      have := this L.inbox (fun _ h => h) (_, []) (WrapNew.refl _ []) h0
-      exact (WrapNew.pre rfl rfl this).post rfl rfl
-    intro ys
-    induction ys with
-    | nil => intro _ acc h _; exact h
-    | cons y ys ih =>
-      intro hys acc hacc hp
-      have hdy := hin' y (hys y List.mem_cons_self)
-      exact ih (fun z hz => hys z (List.mem_cons_of_mem _ hz)) _
-        (WrapNew.trans hacc (processLog_wrapNew _ _ _ _ hdy hp))
-        (processLog_itemLogged _ _ _ _ hdy hp).2
-  | tick t =>
-    exact (publish_wrapNew L none _ _ (fun _ _ h => by cases h)).post rfl rfl
-  | propose s =>
-    simp only [actLog]
-    split <;> exact WrapNew.of_eq rfl rfl _
-  | offer s =>
-    simp only [actLog, act]
-    split <;> exact WrapNew.of_eq rfl rfl _
-  | release => exact (WrapNew.refl L _).release.post rfl rfl
-  | attest =>
-    simp only [actLog]
-    split
-    · exact WrapNew.of_eq rfl rfl _
-    · split
-      · exact WrapNew.of_eq rfl rfl _
-      · split <;> exact WrapNew.of_eq rfl rfl _
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem releaseAllLog_wrapNew (y : V) (d : Option Duty) (nd : EngineNode ep E) (cs)
-    (h : PendDs ρ.hash nd.st) :
-    WrapNew ρ.hash nd.st (releaseAllLog ρ y d nd cs).1.1.st (releaseAllLog ρ y d nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact WrapNew.refl _ _
-  | cons c cs ih =>
-    unfold releaseAllLog
-    dsimp only
-    split
-    · have hds := dsFor_digests (hash := ρ.hash) c c (mem_parts_self c)
-      exact WrapNew.trans (recordOwnLog_wrapNew nd.st c _ d hds h)
-        (ih ⟨(recordOwnLog nd.st c (Model.digests ρ.hash c) d).1, nd.seen ++ [c]⟩
-          (recordOwnLog_itemLogged nd.st c _ d hds h).2)
-    · exact ih nd h
-
-theorem dutyStepLog_wrapNew (y : V) (nd : EngineNode ep E) (d : Duty)
-    (h : PendDs ρ.hash nd.st) (hin : InboxDs ρ.hash nd.st) :
-    WrapNew ρ.hash nd.st (dutyStepLog ρ y nd d).1.1.st (dutyStepLog ρ y nd d).2 := by
-  unfold dutyStepLog
-  dsimp only
-  split
-  · exact WrapNew.trans (actLog_wrapNew nd.st d h hin)
-      (releaseAllLog_wrapNew ρ y (some d) ⟨(actLog nd.st d).1.1, nd.seen⟩ _
-        (actLog_itemLogged nd.st d h hin).2)
-  · exact WrapNew.refl _ _
-
-theorem runDutiesLog_wrapNew (y : V) (nd : EngineNode ep E) (ds : List Duty)
-    (h : PendDs ρ.hash nd.st) (hin : InboxDs ρ.hash nd.st) :
-    WrapNew ρ.hash nd.st (runDutiesLog ρ y nd ds).1.1.st (runDutiesLog ρ y nd ds).2 := by
-  unfold runDutiesLog
-  unfold foldLog
-  suffices ∀ (acc : (EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) ×
-      List (LogEntry (params nd.st))),
-      WrapNew ρ.hash nd.st acc.1.1.st acc.2 → PendDs ρ.hash acc.1.1.st →
-      InboxDs ρ.hash acc.1.1.st →
-      WrapNew ρ.hash nd.st (ds.foldl (fun r x => let u := (let u := dutyStepLog ρ y r.1.1 x;
-          ((u.1.1, r.1.2 ++ u.1.2), u.2)); (u.1, r.2 ++ u.2)) acc).1.1.st
-        (ds.foldl (fun r x => let u := (let u := dutyStepLog ρ y r.1.1 x;
-          ((u.1.1, r.1.2 ++ u.1.2), u.2)); (u.1, r.2 ++ u.2)) acc).2 from
-    this ((nd, []), []) (WrapNew.refl _ []) h hin
-  induction ds with
-  | nil => intro acc h _ _; exact h
-  | cons x xs ih =>
-    intro acc hacc hp hi
-    refine ih _ (WrapNew.trans hacc (dutyStepLog_wrapNew ρ y acc.1.1 x hp hi))
-      (dutyStepLog_itemLogged ρ y acc.1.1 x hp hi).2 ?_
-    have := dutyStep_inboxDs ρ y acc.1.1 x hi
-    rw [← dutyStepLog_state] at this
-    exact this
-
-theorem tickLog_wrapNew (nd : EngineNode ep E) (y : V) (t : Time)
-    (h : PendDs ρ.hash nd.st) (hin : InboxDs ρ.hash nd.st) :
-    WrapNew ρ.hash nd.st (tickLog ρ nd y t).1.1.st (tickLog ρ nd y t).2 := by
-  unfold tickLog
-  dsimp only
-  split
-  · have h' : PendDs ρ.hash ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-        (Model.mempool ρ.inbox y t)) := (pendDs_iff _).mpr ((pendDs_iff nd.st).mp h)
-    have hin₁ : InboxDs ρ.hash ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-        (Model.mempool ρ.inbox y t)) := (inboxDs_iff _).mpr ((inboxDs_iff nd.st).mp hin)
-    have hr := runDutiesLog_wrapNew ρ y
-      ⟨(Model.protoOf (epbsFamily ep) E).clock nd.st t (Model.mempool ρ.inbox y t), nd.seen⟩
-      ((Model.protoOf (epbsFamily ep) E).duties t) h' hin₁
-    have hp := (runDutiesLog_itemLogged ρ y
-      ⟨(Model.protoOf (epbsFamily ep) E).clock nd.st t (Model.mempool ρ.inbox y t), nd.seen⟩
-      ((Model.protoOf (epbsFamily ep) E).duties t) h' hin₁).2
-    refine WrapNew.trans (WrapNew.pre ?_ ?_ hr) (releaseAllLog_wrapNew ρ y _ _ _ hp) <;> rfl
-  · exact WrapNew.of_eq rfl rfl _
-
-theorem deliverLog_wrapNew (nd : EngineNode ep E) (y : V) (o) (t : Time)
-    (h : PendDs ρ.hash nd.st) (hin : InboxDs ρ.hash nd.st) :
-    WrapNew ρ.hash nd.st (deliverLog ρ nd y o t).1.1.st (deliverLog ρ nd y o t).2 := by
-  unfold deliverLog
-  dsimp only
-  have hin' : InboxDs ρ.hash ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := by
-    refine (inboxDs_iff _).mpr fun e he => ?_
-    change e ∈ nd.st.inbox ++ ([(o, Model.digests ρ.hash o)] :
-      List (Object (Model.pubOf E).n × List (Item (Model.pubOf E).n × Nat))) at he
-    rcases List.mem_append.mp he with he | he
-    · exact (inboxDs_iff _).mp hin e he
-    · obtain rfl := List.mem_singleton.mp he
-      exact fun x hx => dsFor_digests o x hx
-  have h' : PendDs ρ.hash ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := (pendDs_iff _).mpr ((pendDs_iff nd.st).mp h)
-  have hr := runDutiesLog_wrapNew ρ y
-    ⟨(Model.protoOf (epbsFamily ep) E).process nd.st o (Model.digests ρ.hash o), nd.seen ++ [o]⟩
-    ((Model.protoOf (epbsFamily ep) E).deliverDuties t) h' hin'
-  have hp := (runDutiesLog_itemLogged ρ y
-    ⟨(Model.protoOf (epbsFamily ep) E).process nd.st o (Model.digests ρ.hash o), nd.seen ++ [o]⟩
-    ((Model.protoOf (epbsFamily ep) E).deliverDuties t) h' hin').2
-  refine WrapNew.trans (WrapNew.pre ?_ ?_ hr) (releaseAllLog_wrapNew ρ y _ _ _ hp) <;> rfl
-
-theorem restartLog_wrapNew (nd : EngineNode ep E) (y : V) (t : Time) :
-    WrapNew ρ.hash nd.st (restartLog ρ nd y t).1.st (restartLog ρ nd y t).2 :=
-  WrapNew.of_eq rfl rfl _
-
-end Engine
+theorem wrapSteps (hash : Item p.n → Nat) (L₀ : Local ep p) :
+    Steps L₀ (DsFor hash) (WrapNew hash L₀) where
+  note _ _ _ _ h := h.post rfl rfl
+  ingest L _ o ds g ho h := h.trans (ingestLog_wrapNew L o ds g ho)
+  release _ _ h := h.release
+  pop _ _ _ h := h.post rfl rfl
+  take _ _ _ h := h.post rfl rfl
+  drain _ _ h := h.post rfl rfl
+  own L _ d h₁ h₂ h := h.trans <| by
+    classical
+    cases d with
+    | retry => exact absurd rfl h₂
+    | receive t => exact absurd rfl (h₁ t)
+    | tick t => exact (publish_wrapNew L none _ _ (fun _ _ h => by cases h)).post rfl rfl
+    | release => exact (WrapNew.refl L _).release.post rfl rfl
+    | propose s => simp only [actLog]; split <;> exact WrapNew.of_eq rfl rfl _
+    | offer s => simp only [actLog, act]; split <;> exact WrapNew.of_eq rfl rfl _
+    | attest =>
+      simp only [actLog]
+      repeat' split
+      all_goals exact WrapNew.of_eq rfl rfl _
 
 end Consensus.EpbsGoldilocks.CallLog
 
@@ -535,41 +319,9 @@ open Family Wire CallLog
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 theorem eventLog_wrapNew (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
-    WrapNew r.2.hash (Reads.atCut r y k) (Reads.atCut r y (k+1)) (eventLog r y k) := by
-  have hinv := itemInv_atCut r y k
-  unfold Reads.atCut eventLog at *
-  cases he : r.2.events[k]? with
-  | none =>
-    have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-      simp [Model.Run.stateBefore, List.take_add_one, he]
-    rw [hw]
-    exact WrapNew.refl _ _
-  | some e =>
-    rw [r.2.stateBefore_succ he]
-    cases e with
-    | tick v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← tickLog_state]
-        exact tickLog_wrapNew r.2 _ y t hinv.1 hinv.2
-      · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
-        exact WrapNew.refl _ _
-    | deliver v o t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← deliverLog_state]
-        exact deliverLog_wrapNew r.2 _ y o t hinv.1 hinv.2
-      · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
-        exact WrapNew.refl _ _
-    | restart v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        exact restartLog_wrapNew r.2 _ y t
-      · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
-        exact WrapNew.refl _ _
+    WrapNew r.2.hash (Reads.atCut r y k) (Reads.atCut r y (k+1)) (eventLog r y k) :=
+  next_cut_ds (wrapSteps r.2.hash _) (.refl _ _) (fun _ _ => .of_eq rfl rfl _)
+    (fun _ => .of_eq rfl rfl _) fun _ => .of_eq rfl rfl _
 
 end Consensus.EpbsGoldilocks
 
