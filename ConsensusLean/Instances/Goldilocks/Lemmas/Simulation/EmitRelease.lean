@@ -30,7 +30,7 @@ theorem emit_released_of (hv : rho.ExecutionValid)
     {y : Fin (Fintype.card V)} {k : Nat} {m : AC.Vote (Fintype.card V)}
     (hc : (simTrace S rho hn).EmitAt y k m)
     (htok : ∃ z, ownToken (sp := S.params (pubOf E) hn) (binding := S.vote)
-      (rho.voteIO (rho.key y)) m = some z) :
+      (voteAuth (rho.membership (rho.key y))) m = some z) :
     ∃ z, ReleasedFrom S rho (rho.key y) (voteObj m z) ((simTrace S rho hn).time k) := by
   obtain ⟨ℓ, ⟨hnode, hlab⟩, em, hem, rfl⟩ := hc
   obtain ⟨z, hz⟩ := htok

@@ -328,7 +328,7 @@ theorem held_eq_proposal (hv : (epbsSystem ep V).Valid r) {i e : Nat}
       r.2.SendsAt (r.2.key C.proposer) k t ∧ o ∈ r.2.releasesAt k ∧ E.proposer = C.proposer := by
     rcases (FGProjection.RunCuts.src_iff r.2).mp hsrc with
       ⟨j, hj, O, τ, he, hpart⟩ | ⟨j, hj, τ, hsend, hrel⟩
-    · have hsel := hv.credentials.2 j v O τ he o hpart _ _ ha
+    · have hsel := hv.credentials j v O τ he o hpart _ _ ha
         (fun b hb => by have := hm.symm.trans hb; cases this)
       have hkey := proposer_sel_unique r hv hsel hselC
       rw [hkey] at ha

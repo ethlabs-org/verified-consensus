@@ -317,7 +317,7 @@ open Classical in
 for its actual proposal candidate. -/
 theorem toLawful [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
     (own : e.AdmitsOwn) : e.Lawful due where
-  init_due k sel x := (L.init_obs k sel x).2
+  init_due k m := (L.init_obs k m).2
   set_due st b := (L.setDue_obs st b).2.2.2
   clock_due st t := (L.clock_obs st t).2.2.2
   process_due st o hs := (process_pres L st o hs).2.2

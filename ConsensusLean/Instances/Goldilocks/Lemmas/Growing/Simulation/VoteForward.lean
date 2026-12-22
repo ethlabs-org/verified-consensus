@@ -129,7 +129,7 @@ theorem simTraceAt_vote_forwarded (hv : rho.ExecutionValid) :
       ((simTraceAt S rho hn).MsgCallAt y k m ∧
         m ∉ ((simTraceAt S rho hn).state y k).ac.pool m.slot ∧
         m ∈ ((simTraceAt S rho hn).post k).ac.pool m.slot)) →
-    ∃ z, rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true ∧
+    ∃ z, voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
       let envelope : (Model.protoOf (compiled (goldilocks S)) E).Object :=
         .mk (.signed y .poll) (.data (.voteForward ((simTraceAt S rho hn).time k) (encodeVote m)))
           [voteObj m z]
@@ -194,7 +194,7 @@ theorem simTraceAt_vote_forwarded (hv : rho.ExecutionValid) :
     · exact hnew
   obtain ⟨hold, hnew⟩ := sending_event_insertion_at S rho hn hv hy hs hlo hhi hcall hfresh hnew
   obtain ⟨z, hck, hrel⟩ : ∃ z,
-      rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true ∧
+      voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
       Model.Obj.mk (.signed (rho.ownKey (rho.key y)) .poll)
         (.data (.voteForward ((simTrace S rho hn).time k) (encodeVote m))) [voteObj m z] ∈
           rho.releasesAt i := by

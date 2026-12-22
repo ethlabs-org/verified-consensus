@@ -268,8 +268,7 @@ structure SameTrace (rho r : Run F E) : Prop where
   sel : r.sel = rho.sel
   submit : r.submit = rho.submit
   relay : r.relay = rho.relay
-  issue : r.issue = rho.issue
-  verify : r.verify = rho.verify
+  proof : r.proof = rho.proof
   hash : ∀ x, rho.ObservedItem x → r.hash x = rho.hash x
 
 namespace SameTrace
@@ -282,8 +281,7 @@ theorem trace (hv : rho.ExecutionValid) :
   have hr : r = {rho with hash := r.hash} := by
     cases rho; cases r
     simp only [Run.mk.injEq]
-    exact ⟨h.faultyAt, h.horizon, h.events, h.key, h.sel, h.submit, h.relay, trivial, h.issue,
-      h.verify⟩
+    exact ⟨h.faultyAt, h.horizon, h.events, h.key, h.sel, h.submit, h.relay, trivial, h.proof⟩
   rw [hr]
   exact rho.rehash_trace hv r.hash h.hash
 
@@ -336,14 +334,13 @@ theorem executionValid (hv : rho.ExecutionValid) : r.ExecutionValid := by
   · simpa only [Unforgeable, SendsAt, signerOf, h.events, h.faultyAt, h.key, hr] using
       hv.unforgeable
   · simpa only [SelValid, h.sel] using hv.selValid
-  · simpa only [Credentials, VoteVerification, Canonical, OtherCredentials, h.events, h.sel,
-      h.issue, h.verify] using hv.credentials
+  · simpa only [Credentials, h.events, h.sel] using hv.credentials
 
 end SameTrace
 
 theorem rehash_sameTrace (rho : Run F E) (hash' : (protoOf F E).Item → Nat)
     (ha : ∀ x, rho.ObservedItem x → hash' x = rho.hash x) :
-    rho.SameTrace {rho with hash := hash'} := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha⟩
+    rho.SameTrace {rho with hash := hash'} := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha⟩
 
 /-- Every collision-free run has an injective-hash trace twin. -/
 theorem injective_twin (rho : Run F E) (hn : ¬ rho.HashCollision) :

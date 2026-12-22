@@ -53,13 +53,13 @@ theorem deliver_seq_of_state {v : V} {i : Nat} {o} {t : Time}
     (hstate : (stateAt S rho hn v i).node =
       (simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i)) :
     DeliverSeq (runProposer S rho hn) (simTrace S rho hn) (digestOf S rho)
-      (rho.voteIO v) (Model.digests rho.hash o) (rho.ownKey v) t
-      (delivered (rho.voteIO v) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+      (voteAuth (rho.membership v)) (Model.digests rho.hash o) (rho.ownKey v) t
+      (delivered (voteAuth (rho.membership v)) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
         (cutMap S rho hn i) (cutMap S rho hn (i + 1)) := by
   have hi : i < rho.events.length := (List.getElem?_eq_some_iff.mp he).1
   rw [cutMap_succ, eventCuts_deliver S rho hn i v o t he]
   refine deliverSeq_of_recs S rho hn (runProposer S rho hn) (digestOf S rho)
-    (rho.voteIO v) _ _ _ 0 _ (fun k hk => ?_) hstate.symm (fun k s hk _ => ?_)
+    (voteAuth (rho.membership v)) _ _ _ 0 _ (fun k hk => ?_) hstate.symm (fun k s hk _ => ?_)
   · rw [← eventCuts_deliver S rho hn i v o t he] at hk ⊢
     exact allCuts_getElem?_add S rho hn i k hi hk
   · have := range_of_event S rho hn hi hk

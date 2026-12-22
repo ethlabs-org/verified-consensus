@@ -75,8 +75,7 @@ noncomputable def base2 : Run F2 env2 where
   submit _ _ := []
   relay _ _ := []
   hash := hash2
-  issue q := q.2.2.elim
-  verify _ _ := false
+  proof _ _ _ := 0
 
 theorem ownKey_zero : base2.ownKey 0 = k0 := rfl
 

@@ -101,7 +101,7 @@ open Classical in
 /-- Local operation laws and valid-run alignment for the encoded shape. `due` is an observer
 used only in the proofs of these laws, never in the construction of the replay. -/
 structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Bool) : Prop where
-  init_due : ∀ k select io, due ((e.ops hn).init k select io) = false
+  init_due : ∀ k m, due ((e.ops hn).init k m) = false
   set_due : ∀ st b, due (e.adapter.setDue st b) = b
   clock_due : ∀ st t, due ((e.ops hn).clock st t) = due st
   process_due : ∀ st o hs, due ((e.ops hn).process st o hs) = due st
@@ -165,13 +165,12 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
     e.adapter.node ((e.ops hn).restore k st t) = (Node.restart k (e.adapter.node st) t).1
 
 omit [DecidableEq V] in
-private theorem cast_init {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')
-    (k : Fin (Fintype.card V)) (select : (compile s).Role → Bool)
-    (io : Model.VoteIO s.Token (compile s).Role s.VoteData (Fintype.card V)) :
-    cast (congrArg (fun q => q.State) h) (s.init k select io) =
-      s'.init k (fun r => select (cast (congrArg (fun q => (compile q).Role) h.symm) r))
-        (cast (congrArg (fun q => Model.VoteIO q.Token (compile q).Role q.VoteData
-          (Fintype.card V)) h) io) := by
+private theorem cast_init {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
+    (k : Fin (Fintype.card V))
+    (m : Model.Membership (Fintype.card V) (compile s).Role (compile s).Body) :
+    cast (congrArg (fun x => x.State) h) (s.init k m) =
+      q.init k (cast (congrArg (fun x => Model.Membership (Fintype.card V) (compile x).Role
+        (compile x).Body) h) m) := by
   cases h
   rfl
 
@@ -180,13 +179,12 @@ private theorem stateAt_zero (v : V) :
   rw [stateAt_eq, initial_eq]
   have hk : rho.key (rho.ownKey v) = v := rho.key.apply_symm_apply v
   simp only [Model.Run.stateBefore, List.take_zero, List.foldl_nil, Model.Run.initWorld,
-    engineRole_eq, voteIOAt_eq, hk]
+    membershipAt_eq, hk]
   change e.adapter.node ((cast (congrArg (fun q : ChainShape (Model.pubOf E) O.Id I => q.State)
     e.shape_eq)
-    ((F (Model.pubOf E)).init (rho.ownKey v) _ (rho.voteIO v))) hn) = _
+    ((F (Model.pubOf E)).init (rho.ownKey v) (rho.membership v))) hn) = _
   exact congrArg (fun st : ∀ h, e.State h => e.adapter.node (st hn))
-    (cast_init e.shape_eq (rho.ownKey v) (fun r => decide (rho.ownKey v ∈ rho.sel r))
-      (rho.voteIO v))
+    (cast_init e.shape_eq (rho.ownKey v) (rho.membership v))
 
 omit [DecidableEq V] in
 private theorem cast_restore {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')

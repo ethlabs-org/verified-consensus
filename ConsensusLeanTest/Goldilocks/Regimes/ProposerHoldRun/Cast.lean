@@ -486,7 +486,8 @@ theorem twin_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
   have hd := (simTraceAt_simulates { S with vote := stock } (rhoc S) one_le_card rhoc_valid).deliver
     _ i _ _ hi
   rw [simTraceAt_eq] at hd
-  let io : VoteAuth (Fintype.card (Fin 5)) stock := (rhoc S).voteIO ((rhoc S).key y)
+  let io : VoteAuth (Fintype.card (Fin 5)) stock :=
+    voteAuth ((rhoc S).membership ((rhoc S).key y))
   have htwin : delivered io (Model.digests (rhoc S).hash (twin S))
       (stateAt { S with vote := stock } (rhoc S) one_le_card ((rhoc S).key y) i) (twin S) =
       [twin S] := delivered_of_carried_eq_nil _ _ _ rfl

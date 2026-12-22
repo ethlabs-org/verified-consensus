@@ -37,21 +37,7 @@ theorem simTrace_init :
       Node.initWith (goldilocksNode (S.params (pubOf E) hn))
         (S.vote.installVote (fun r => decide (y ∈ rho.sel r))
           (goldilocksNode (S.params (pubOf E) hn)).initial) :=
-  by
-    intro y _
-    rw [(simTrace_encoding S rho hn).1]
-    refine traceEncoding_induction S hn (fun e _ _ =>
-      (NodeAsChainShape.CanonicalTrace.simTrace e rho).init y = _) ?_
-    intro e _
-    have hinit := NodeAsChainShape.CanonicalTrace.initial_eq e rho y
-    have hf : (NodeAsChainShape.CanonicalTrace.initial e rho y).fg =
-        Store.init (goldilocksNode (S.params (pubOf E) hn)).genesisPayload := by
-      rw [hinit]; rfl
-    have hr : (NodeAsChainShape.CanonicalTrace.initial e rho y).record = FG.Record.empty := by
-      rw [hinit]; rfl
-    rw [NodeAsChainShape.CanonicalTrace.init e rho y hf hr, hinit]
-    simp only [NodeAsChainShape.CanonicalTrace.engineRole_eq]
-    rfl
+  fun y _ => simTrace_init_eq S rho hn y
 
 /-! ### The engine's schedule and the trace's cuts -/
 

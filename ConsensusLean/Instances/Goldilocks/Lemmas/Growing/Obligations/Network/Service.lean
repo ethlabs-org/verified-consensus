@@ -191,7 +191,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 /-- Goldilocks interprets message publication as its first release of the vote envelope. -/
 def VotePublication (x : Fin (Fintype.card V)) (τ : Time) (m : AC.Vote (Fintype.card V))
     (o : Wire (Fintype.card V) S.vote) : Prop :=
-  (∃ z, rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true ∧
+  (∃ z, voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
     o = .mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z]) ∧
     ∃ i, rho.SendsAt (rho.key x) i τ ∧ o ∈ rho.releasesAt i ∧
       ∀ j < i, o ∉ rho.releasesAt j
@@ -213,7 +213,7 @@ theorem votePublication_process (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionV
 /-- Construct the instance's publication witness from the containing event's first release. -/
 theorem votePublication_intro {source : Nat} {x : Fin (Fintype.card V)}
     {τ : Time} {m : AC.Vote (Fintype.card V)} {z : Nat}
-    (hck : rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true)
+    (hck : voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true)
     (hs : rho.SendsAt (rho.key x) source τ)
     (hrel : Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z] ∈
       rho.releasesAt source)
