@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Spec.Model.System
+import ConsensusLean.Lemmas.Model.Laws
 
 public section
 

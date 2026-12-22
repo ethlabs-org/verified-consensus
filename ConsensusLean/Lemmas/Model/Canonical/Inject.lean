@@ -602,8 +602,8 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
   have hsel' : r.SelValid := by
     change (protoOf F E).SelAdmits r.sel
     rw [hSel]; exact hsel
-  refine ⟨hH ▸ h0, hs, hev ▸ rho.injectStages_nodup delay inj _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hunf,
-    hsel', hcr⟩
+  refine ⟨⟨hH ▸ h0, hs, hev ▸ rho.injectStages_nodup delay inj _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    hunf, hsel', hcr⟩
   · exact fun e he => hH ▸ rho.injectEvents_in_horizon delay inj h0 (hev ▸ he)
   · intro e he
     obtain ⟨k, hk⟩ := event_layer he

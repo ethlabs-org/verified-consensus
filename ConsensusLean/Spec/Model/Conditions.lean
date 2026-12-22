@@ -49,7 +49,8 @@ def Credentials : Prop :=
     ∀ o', Obj.Contains o o' → ∀ k r, o'.auth = .signed k r →
       (∀ b, o'.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r
 
-/-- A valid execution.
+/-- A run that respects the schedule and the sleep rules. Signatures, the selection and credentials
+are not constrained.
 
 Schedule: events are in time order, finite, and each at a node honest at the
 event's time; every node honest and awake at an integer time of `[0, horizon]`
@@ -57,10 +58,10 @@ ticks there (unit ticks). From its compromise on, a node has no engine events:
 what it does is adversarial injection (deliveries of the objects its key signs);
 its engine state stays where it was and is no longer a read of the property
 table. Compromise is neither a wake nor a restart and removes nothing from
-another node's `seen`. Sleep: an asleep node has no events; a node honest at a
-wake (after time 0) restarts exactly then. Then unforgeable signatures, an admissible selection, and
-credentials. -/
-structure ExecutionValid : Prop where
+another node's `seen`. Sleep: an asleep node has no events; a node that wakes
+after time 0 and by the horizon, and is honest then, restarts at that time, and
+no node restarts at any other time. -/
+structure StructuralValid : Prop where
   -- Schedule.
   horizon_nonneg : 0 ≤ rho.horizon
   sorted : rho.events.Pairwise Event.keyLe
@@ -75,26 +76,13 @@ structure ExecutionValid : Prop where
   restart_at_wake : ∀ v t, Event.restart v t ∈ rho.events → 0 < t ∧ Wakes E v t
   wake_restart : ∀ v t, 0 < t → t ≤ rho.horizon → v ∉ rho.faultyAt t →
     Wakes E v t → Event.restart v t ∈ rho.events
-  -- Bindings.
+
+/-- **A valid execution**: the schedule and sleep rules, unforgeable signatures, an admissible
+selection, and credentials. -/
+structure ExecutionValid : Prop extends StructuralValid rho where
   unforgeable : Unforgeable rho
   selValid : SelValid rho
   credentials : Credentials rho
-
-/-- Schedule and sleep alone: the structural fields of `ExecutionValid`, with
-no signature, selection-admissibility or credential binding. -/
-structure StructuralValid : Prop where
-  horizon_nonneg : 0 ≤ rho.horizon
-  sorted : rho.events.Pairwise Event.keyLe
-  nodup : rho.events.Nodup
-  in_horizon : ∀ e ∈ rho.events, 0 ≤ e.time ∧ e.time ≤ rho.horizon
-  honest_only : ∀ e ∈ rho.events, e.node ∉ rho.faultyAt e.time
-  tick_total : ∀ v t, 0 ≤ t → t ≤ rho.horizon → v ∉ rho.faultyAt t →
-    E.awake v t = true → Event.tick v t ∈ rho.events
-  tick_awake : ∀ v t, Event.tick v t ∈ rho.events → E.awake v t = true
-  deliver_awake : ∀ v o t, Event.deliver v o t ∈ rho.events → E.awake v t = true
-  restart_at_wake : ∀ v t, Event.restart v t ∈ rho.events → 0 < t ∧ Wakes E v t
-  wake_restart : ∀ v t, 0 < t → t ≤ rho.horizon → v ∉ rho.faultyAt t →
-    Wakes E v t → Event.restart v t ∈ rho.events
 
 /-- A failed execution binding: a delivered forgery, an unsound membership
 credential, or an inadmissible selection. A malfunction of the check of
@@ -106,22 +94,6 @@ Selection is external data fixed before execution: its failure is a concrete
 fact about the run data, not necessarily an observed event. -/
 def BindingFailure : Prop :=
   ¬ rho.Unforgeable ∨ ¬ rho.Credentials ∨ ¬ rho.SelValid
-
-/-- Execution validity splits into exactly the structural conditions and the
-three bindings. Both directions enumerate the fields to detect validity drift. -/
-theorem executionValid_iff_structuralValid :
-    rho.ExecutionValid ↔
-      rho.StructuralValid ∧ rho.Unforgeable ∧ rho.Credentials ∧ rho.SelValid := by
-  constructor
-  · intro h
-    rcases h with ⟨horizon, sorted, nodup, within, honest, total, tick, deliver,
-      restart, wake, unforgeable, selection, credentials⟩
-    exact ⟨⟨horizon, sorted, nodup, within, honest, total, tick, deliver, restart, wake⟩,
-      unforgeable, credentials, selection⟩
-  · rintro ⟨⟨horizon, sorted, nodup, within, honest, total, tick, deliver, restart, wake⟩,
-      unforgeable, credentials, selection⟩
-    exact ⟨horizon, sorted, nodup, within, honest, total, tick, deliver, restart, wake,
-      unforgeable, selection, credentials⟩
 
 /-- The run's communication log (L0 `CommLog`): engine releases, raw arrivals
 and inboxes, independently of handler admission. Network conditions are the L0 ones
