@@ -256,11 +256,14 @@ theorem served_ancestor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
   have hCt : C ∈ (Reads.atCut r x (iC + 1)).node.fg.tree := accept_tree hv hAC
   -- publication of the acceptor's wrapper
   obtain ⟨O, hO, hs, hnf, hsig, o, ho, hio⟩ := acceptance_publication hv hnw hxC hAC
-  obtain ⟨it, key, sl, hmsgo, hauth, hchk, hbeacon⟩ := (CallLog.itemOf_iff _ _ _).mp hio
+  obtain ⟨it, key, sl, env, hmsgo, hauth, hchk, hbeacon, Q, hQ, hbind⟩ :=
+    (CallLog.itemOf_iff _ _ _ _).mp hio
   -- the parent, consistent with `C`
   obtain ⟨P, hPb, hcons⟩ := (treeConsistent_iff _).mp (treeConsistent_atCut r x (iC + 1))
     C.root C hCt _ (show C.parent = some (parentRoot ep.genesisRoot it.parent) by
       rw [← hbeacon]; rfl)
+  have hQP : Q = P := Option.some.inj (hQ.symm.trans hPb)
+  subst Q
   have hPr : P.root = parentRoot ep.genesisRoot it.parent :=
     Goldilocks.Store.Reachable.blocks_root (reachable_atCut x (iC + 1)) hPb
   have hPt : P ∈ (Reads.atCut r x (iC + 1)).node.fg.tree := by
@@ -348,18 +351,19 @@ theorem served_ancestor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
     hseen
   have hparent : ∀ P', (Reads.atCut r y (l + 1)).node.fg.blocks
       (parentRoot ep.genesisRoot it.parent) = some P' →
-      it.header.parentPayload = none ∨
-        it.header.parentPayload = some P'.acPayload.bid.digest := by
+      (it.header.parentPayload = none ∨
+        it.header.parentPayload = some P'.acPayload.bid.digest) ∧ ∀ e ∈ env, e.Binds P' id := by
     intro P' hP'
     have hP'r := Goldilocks.Store.Reachable.blocks_root (reachable_atCut y (l + 1)) hP'
     have hP't : P' ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
       change (Reads.atCut r y (l + 1)).node.fg.blocks P'.root = some P'
       rw [hP'r]; exact hP'
     obtain rfl : P' = P := hU.1 (held hP't) (held hPt) (hP'r.trans hPr.symm)
+    refine ⟨?_, hbind⟩
     rw [← hpp]
     exact (consistentWith_iff (p := Model.pubOf r.1) C P').mp hcons
   have hlog := ((CallLog.itemLogged_iff _ _ _ _).mp (eventLog_itemLogged r y l)).2 o hl1 hl0
-    it key sl hmsgo hauth hchk hparent
+    it key sl hmsgo hauth env hchk hparent
   rw [hbeacon] at hlog
   have hCl : C ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
     rcases hlog with ⟨X, hX⟩ | ⟨e, he, acc, hce⟩

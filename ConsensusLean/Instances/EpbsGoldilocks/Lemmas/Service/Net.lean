@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Lemmas.Model.SysLog

@@ -147,8 +147,55 @@ theorem ingestLog_block (L : Local ep p) (o : Object p.n) (ds) (origin : Origin 
       (acc = false → L.node.fg.onBlock B = none) ∧
       (acc = true → (L.node.fg.onBlock B).isSome) ∧
       e.acPre.envelopes = L.node.ac.envelopes ∧ e.acPre.observations = L.node.ac.observations := by
-  -- STUB M2
-  sorry
+  classical
+  unfold ingestLog at he
+  by_cases fwd : Forwarding o
+  · simp [fwd] at he
+  by_cases seen : o ∈ L.seen
+  · simp [fwd, seen] at he
+  by_cases fut : futureSlot L o
+  · simp [fwd, seen, fut] at he
+  by_cases dep : missingDependency L o
+  · simp [fwd, seen, fut, dep] at he
+  simp only [fwd, seen, fut, dep, ite_false] at he
+  split at he
+  · rename_i hm'; rw [hm] at hm'; cases hm'
+  · rename_i hm'; rw [hm] at hm'; cases hm'
+  · rename_i hm'; rw [hm] at hm'; cases hm'
+  rename_i i' hm'
+  rw [hm] at hm'
+  cases hm'
+  split at he
+  · rename_i k s dg hauth hlook
+    split_ifs at he with hcond hU
+    all_goals try simp at he
+    all_goals
+      obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+      simp only at hc
+      subst hc
+      unfold Goldilocks.Node.onBlock at hcm
+      split at hcm
+      · cases hcm
+      split at hcm
+      · rename_i hnone
+        have hc' := List.mem_singleton.mp hcm
+        injection hc' with h; injection h with h h'
+        subst h; subst h'
+        refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
+          hcond.2.2.2.2, (by obtain ⟨P, _, hp, hc, _⟩ := hcond.2.2.2.1; exact ⟨P, hp, hc⟩),
+          fun _ => hnone, ?_, rfl, rfl⟩
+        intro h; exact absurd h Bool.false_ne_true
+      · rename_i fg' hsome
+        rcases List.mem_cons.mp hcm with h | h
+        · injection h with h; injection h with h h'
+          subst h; subst h'
+          refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
+            hcond.2.2.2.2, (by obtain ⟨P, _, hp, hc, _⟩ := hcond.2.2.2.1; exact ⟨P, hp, hc⟩),
+            ?_, ?_, rfl, rfl⟩
+          · intro h; exact absurd h (by decide)
+          · intro _; rw [hsome]; rfl
+        · simp [Goldilocks.Node.acCall] at h
+  · simp at he
 
 /-- A block cut of an ingest is its first entry. -/
 theorem ingestLog_block_index (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
