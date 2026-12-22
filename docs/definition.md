@@ -405,8 +405,8 @@ received at every awake time in `(max t g, horizon]`, and no message is
 received before `g` ("silent" refers to message receipts only:
 `EagerFrom.txs` still relays transaction inboxes at once). It meets an
 instance only under these hypotheses:
-- `EagerFrom.delivers`: `Delivers dl dlF cut` for any `dl`, `dlF` with
-  `∀ a, max a g < dl a` and `∀ a, max a g < dlF a`;
+- `EagerFrom.delivers`: `Delivers dl cut` for any `dl` with
+  `∀ a, max a g < dl a`;
 - `EagerFrom.psync`: `PSync g'` for `g ≤ g'`;
 - `EagerFrom.syncUntil`: `SyncUntil b` for every `b`, given `g ≤ 0` and
   `SendsFromZero`.

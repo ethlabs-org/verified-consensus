@@ -39,9 +39,6 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   (r : (epbsSystem ep V).Run)
 
-private theorem fgDelay_pos : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
-  mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
-
 /-- At an actual zero-gap close, the anchor's pending node remains eligible on a
 live fast path and the actual report extends the anchor, or a preceding actual
 reset-honest report already advanced its height. An origin HEAD names PENDING,
@@ -506,7 +503,9 @@ theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
   obtain ⟨j, row, hs, hj, hrow⟩ := hrows k hH
   have hx : r.2.point.HonestAt (r.2.key k) (evtTime r j) := by
     intro h
-    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, fgDelay_pos r, hiz, hz]) h)
+    have hfg : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
+      mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
+    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, hfg, hiz, hz]) h)
   refine ⟨j, row, hs, hx, ?_, hrow⟩
   have hτ : max (evtTime r j) g ≤ v := max_le hj ((le_max_left g 0).trans hgv)
   unfold deadline
@@ -737,7 +736,7 @@ theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
 
 /-- The configured FG delay uses the exact time from a zero-gap close to
 the next fixed anchor, including when `fgSlots = 2`. -/
-theorem final_close_served_by_next_anchor {g : Time} {s : Nat} (run : HealthyRun r g) :
+theorem final_close_served_by_next_anchor {s : Nat} :
     slotStart r (s+1) + 2 * r.1.ΔAC + (ep.fgDelay : Time) * r.1.ΔAC ≤
       slotStart r (s+ep.fgSlots) := by
   have hdelay : (ep.fgDelay : Time) * r.1.ΔAC ≤ ((4 * ep.fgSlots - 6 : Nat) : Time) * r.1.ΔAC :=
@@ -837,7 +836,7 @@ theorem final_adjacent_step {g a z : Time} {i j p K : Nat} {A B Pr : Beacon (Fin
   have hserve : slotStart r (A.slot + 1) + 2 * r.1.ΔAC + (ep.fgDelay : Time) * r.1.ΔAC ≤
       evtTime r j := by
     rw [ht, hgap]
-    exact final_close_served_by_next_anchor r run
+    exact final_close_served_by_next_anchor r
   obtain ⟨hs, finish⟩ := final_step_seed_at_cuts r run.1 ha he hcut hPr hAP seed
   exact finish (final_step_of_close_reports r dr run cover he hcut hPr hparent hAP hy
     (ht ▸ hbz) hpayload hτ hserve hs reports)
