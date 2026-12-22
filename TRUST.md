@@ -81,9 +81,11 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,
-   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and for ePBS
-   `Instances/EpbsGoldilocks/DynastyHost.lean`. They read only the static files of steps 1 and 2.
+3. Changing validator sets (not certified): `Instances/Goldilocks/TableRule/{Spec,
+   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, whose theorem is proved, and
+   for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`, a statement whose proof is not finished: it depends on seven
+   regime proofs that are still open. The Goldilocks files read only the static files of step 1;
+   `DynastyHost.lean` reads the static files of steps 1 and 2 and the Goldilocks dynasty files above.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
 `dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
