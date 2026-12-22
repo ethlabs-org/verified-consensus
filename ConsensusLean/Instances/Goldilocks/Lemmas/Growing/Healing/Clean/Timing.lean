@@ -8,10 +8,9 @@ public section
 
 /-! # The clean window after the reset, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.clean_window_timing`: a clean label places the
-whole slow window after the high-origin cutoff `c_z`. The static proof reads `c_z` below the slot
-of a reset seed. Here `c_z < a` comes directly from the finite reset lower bound
-`cutZ_lt_reset_at`, and every slot of the window starts after the reset `a`. -/
+A clean label places the whole slow window after the high-origin cutoff `c_z`: `c_z < a` comes
+directly from the finite reset lower bound `cutZ_lt_reset_at`, and every slot of the window starts
+after the reset `a`. -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

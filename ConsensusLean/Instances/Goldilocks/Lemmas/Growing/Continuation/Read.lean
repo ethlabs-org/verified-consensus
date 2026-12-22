@@ -165,7 +165,7 @@ private theorem origin_label_ge {x : Fin sp.n} {q s rO : Nat}
 are written from `t_{rO+1}` on, so their labels are `≥ rO` and they are family members; with
 every later `Σ.F` they are compatible with the earlier record, which is on the healed chain, so
 the effective record survives the interval. -/
-theorem seeded_effective_record_mono_at [sp.toParams.fg.StockRule]
+theorem seeded_effective_record_mono_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {rL rO : Nat} {t₁ t₀ b : Time}
     (hinv : SeededInvariant tr H g rL rO t₁ b) (ht₁ : t₁ ≤ t₀)
@@ -362,7 +362,7 @@ at or below `F` and not genesis (which is below `Σ.F`), has a last writer, the 
   is kept to the read, since every call in between is at most one slot later and holds `R` as a
   candidate, so `R` is a live lock block, below the anchor;
 * a label `< rO`: `seeded_stale_record_viable_at`, `seeded_stale_record_votes_at`. -/
-theorem seeded_ready_read_record_at [sp.toParams.fg.StockRule]
+theorem seeded_ready_read_record_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
@@ -551,7 +551,7 @@ private theorem readyAt_of_le {c c' : Time} (hcc : c' ≤ c) {y : Fin sp.n} {t :
 A ready read is the effective record (`seeded_ready_read_record_at`); two effective records are
 compatible (`seeded_records_compatible_at`), and one reader's only extends
 (`seeded_effective_record_mono_at`). -/
-theorem continued_safe_on_at [sp.toParams.fg.StockRule]
+theorem continued_safe_on_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ t₀ b : Time}

@@ -38,24 +38,31 @@ theorem trT_namers_Bc : namers P₁ Unit {w₀} trT 4 Bc = ∅ := by
       ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ <;>
       cases h' <;> first | exact absurd hT (by decide) | exact absurd ht (by decide)
 
-/-- (K1) at `T₀ = 4` for `𝓔 = {Bc}`: no namers, so weight `0 < q = 1`. -/
-theorem trT_namers_lt :
-    ∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)), (namers P₁ Unit {w₀} trT 4 E).ncard < P₁.fg.q := by
-  intro E hE
-  rw [Set.mem_singleton_iff.mp hE, trT_namers_Bc, Set.ncard_empty]
-  decide
+open Classical in
+/-- (K1) at `T₀ = 4` for `𝓔 = {Bc}`: no namers, so they are no quorum on any chain. -/
+theorem trT_namers_fail (c : List (FG.FGBlock P₁.n)) :
+    ∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)),
+      ¬ P₁.fg.quorum.On c (Finset.univ.filter (· ∈ namers P₁ Unit {w₀} trT 4 E)) := by
+  intro E hE hq
+  have he : (Finset.univ.filter (· ∈ namers P₁ Unit {w₀} trT 4 E) : Finset (Fin P₁.fg.n)) = ∅ := by
+    refine Finset.filter_eq_empty_iff.2 fun v _ hv => ?_
+    rw [Set.mem_singleton_iff.mp hE, trT_namers_Bc] at hv
+    exact hv
+  exact absurd (P₁.fg.on_iff.1 (he ▸ hq)) (by decide)
 
 /-- The FG state of `w₀` after cut `11` of `trT` (the acceptance of `Bc`). -/
 theorem trT_store_twelve : trT.store w₀ (11 + 1) = stC :=
   congrArg Prod.fst (trT_state_succ 11 (by omega))
 
+open Classical in
 /-- (a) Every premise of `QuorumFreeEntries` holds on `trT` at `𝓔 = {Bc}`, `T₀ = T = 4`,
 `y = w₀`, `X = Bc` accepted at cut `11` (time `5 = T + Δ`, `w₀`'s own proposal of slot `5`),
 `E = A = Bc` and `h = 4`. The quiet window `(4, 4]` is empty. -/
 theorem trT_quorumFreeEntries_premises :
     FGLocalRun () {w₀} {g₁, Bs, Bf, Bk, Bc, Bx} trT ∧ P₁.IsPublic 4 ∧ P₁.IsPublic 4 ∧
       w₀ ∈ ({w₀} : Set (Fin P₁.n)) ∧
-      (∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)), (namers P₁ Unit {w₀} trT 4 E).ncard < P₁.fg.q) ∧
+      (∀ c, ∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)),
+        ¬ P₁.fg.quorum.On c (Finset.univ.filter (· ∈ namers P₁ Unit {w₀} trT 4 E))) ∧
       (∀ v ∈ ({w₀} : Set (Fin P₁.n)), ∀ j a, trT.SignAt v j a → 4 < trT.time j →
         trT.time j ≤ 4 → ∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)), a.T ≠ E.root) ∧
       trT.AcceptAt w₀ 11 Bc ∧
@@ -65,21 +72,22 @@ theorem trT_quorumFreeEntries_premises :
       (trT.store w₀ (11 + 1)).Anc Bc Bc ∧ ((trT.store w₀ (11 + 1)).σ Bc.root).h = 4 ∧
       ((trT.store w₀ (11 + 1)).σ Bc.root).Th = Bc.root := by
   rw [trT_store_twelve]
-  exact ⟨trT_localRun, one_dvd _, one_dvd _, rfl, trT_namers_lt,
+  exact ⟨trT_localRun, one_dvd _, one_dvd _, rfl, trT_namers_fail,
     fun _ _ _ _ _ h₁ h₂ => absurd (h₁.trans_le h₂) (lt_irrefl _), ⟨rfl, rfl⟩,
     Or.inr ⟨by decide, rfl, by decide⟩, rfl, (rfl : stC.blocks 4 = some Bc),
     Relation.ReflTransGen.refl, rfl, rfl⟩
 
 /-- (a) `quorum_free_entries` applied at `trT_quorumFreeEntries_premises`: `Bc`'s state after
-cut `11` has height `4`, entry `Bc`, and a progress set below `q`. -/
+cut `11` has height `4`, entry `Bc`, and a progress set that is no quorum. -/
 theorem trT_quorumFreeEntries_Bc :
     ((trT.store w₀ (11 + 1)).σ Bc.root).h = 4 ∧
       ((trT.store w₀ (11 + 1)).σ Bc.root).Th = Bc.root ∧
-      ((trT.store w₀ (11 + 1)).σ Bc.root).prog.card < P₁.fg.q := by
+      ¬ P₁.fg.quorum.On ((trT.store w₀ (11 + 1)).σ Bc.root).chain
+        ((trT.store w₀ (11 + 1)).σ Bc.root).prog := by
   obtain ⟨hr, hT₀, hT, hy, hK, hK', hX, ht, hE, hA, hAX, hAh, hATh⟩ :=
     trT_quorumFreeEntries_premises
-  exact quorum_free_entries P₁ Unit () {w₀} _ trT {Bc} 4 4 w₀ hr hT₀ hT hy hK hK' 11 Bc hX ht
-    Bc hE 4 Bc hA hAX hAh hATh
+  exact quorum_free_entries P₁ Unit () {w₀} _ trT {Bc} 4 4 w₀ hr hT₀ hT hy hK' 11 Bc hX ht
+    Bc hE (fun _ _ _ _ => hK _ Bc hE) 4 Bc hA hAX hAh hATh
 
 /-- (a) The conclusion of `trT_quorumFreeEntries_Bc`, checked directly: `σ[Bc]` has height `4`,
 entry `Bc` and an empty progress set. -/
@@ -90,6 +98,7 @@ theorem trT_entry_state_Bc :
   rw [trT_store_twelve]
   exact ⟨rfl, rfl, rfl⟩
 
+open Classical in
 /-- (r) The quiet window of (K1_𝓔) is needed: on `trT` at `𝓔 = {Bc}`, `T₀ = 4`, `T = 5`,
 `y = w₀`, `X = Bx` accepted at cut `14` (time `6 = T + Δ`, `w₀`'s own proposal of slot `6`),
 `E = A = Bc` and `h = 4`, every premise of `QuorumFreeEntries` but the quiet window holds; that
@@ -98,7 +107,8 @@ conclusion: `aC` in `Bx` is a quorum for `Bc`, and `σ[Bx]` has height `5 ≠ 4`
 theorem trT_quorumFreeEntries_needs_quietWindow :
     FGLocalRun () {w₀} {g₁, Bs, Bf, Bk, Bc, Bx} trT ∧ P₁.IsPublic 4 ∧ P₁.IsPublic 5 ∧
       w₀ ∈ ({w₀} : Set (Fin P₁.n)) ∧
-      (∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)), (namers P₁ Unit {w₀} trT 4 E).ncard < P₁.fg.q) ∧
+      (∀ c, ∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)),
+        ¬ P₁.fg.quorum.On c (Finset.univ.filter (· ∈ namers P₁ Unit {w₀} trT 4 E))) ∧
       ¬ (∀ v ∈ ({w₀} : Set (Fin P₁.n)), ∀ j a, trT.SignAt v j a → 4 < trT.time j →
         trT.time j ≤ 5 → ∀ E ∈ ({Bc} : Set (NodeBlock P₁ Unit)), a.T ≠ E.root) ∧
       trT.AcceptAt w₀ 14 Bx ∧
@@ -109,11 +119,12 @@ theorem trT_quorumFreeEntries_needs_quietWindow :
       ((trT.store w₀ (14 + 1)).σ Bc.root).Th = Bc.root ∧
       ¬ (((trT.store w₀ (14 + 1)).σ Bx.root).h = 4 ∧
         ((trT.store w₀ (14 + 1)).σ Bx.root).Th = Bc.root ∧
-        ((trT.store w₀ (14 + 1)).σ Bx.root).prog.card < P₁.fg.q) := by
+        ¬ P₁.fg.quorum.On ((trT.store w₀ (14 + 1)).σ Bx.root).chain
+          ((trT.store w₀ (14 + 1)).σ Bx.root).prog) := by
   rw [trT_store.2]
   have hBc : Bc ∈ stX.tree := (rfl : stX.blocks 4 = some Bc)
   have hBx : Bx ∈ stX.tree := (rfl : stX.blocks 5 = some Bx)
-  exact ⟨trT_localRun, one_dvd _, one_dvd _, rfl, trT_namers_lt,
+  exact ⟨trT_localRun, one_dvd _, one_dvd _, rfl, trT_namers_fail,
     fun h => h w₀ rfl 12 aC ⟨Bc, rfl, rfl⟩ (by decide) (by decide) Bc rfl rfl, ⟨rfl, rfl⟩,
     Or.inr ⟨by decide, rfl, by decide⟩, rfl, hBc, Relation.ReflTransGen.single ⟨hBc, hBx, rfl⟩,
     rfl, rfl, fun h => absurd h.1 (by decide)⟩

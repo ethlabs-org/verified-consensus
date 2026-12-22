@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
@@ -24,9 +23,8 @@ public section
 
 /-! # Unanimity of the post-drain slot under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.operational_unanimous` (Outcome/Supplier): every
-vote of slot `u` by a node honest at its cast, by `b`, is for the actual post-drain proposal. The
-proposer's frame is read at its call, and each voter's frame at its cast, on the prefix through
+Every vote of slot `u` by a node honest at its cast, by `b`, is for the actual post-drain proposal.
+The proposer's frame is read at its call, and each voter's frame at its cast, on the prefix through
 that cut over the validators honest there; the slot arithmetic and the ghost walk are the static
 ones (`post_drain_slot`, `voter_head_eq_proposal`). -/
 

@@ -35,6 +35,17 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
+/-- Two slashable attestations among the evidence convict their signer. -/
+theorem attObj_convicts {A : Set (Model.protoOf (compiled (goldilocks S)) E).Object}
+    {a b : FG.Att (Fintype.card V)} (ha : attObj a ∈ A) (hb : attObj b ∈ A)
+    (hab : FG.slashable a b) : rho.key a.val ∈ convicted rho.Slashable A := by
+  simp only [convicted, Finset.mem_filter, Finset.mem_univ, true_and]
+  refine ⟨attObj a, ha, attObj b, hb, ?_, ?_, ?_⟩
+  · simp [Model.Run.signerOf, attObj, Model.Obj.signer?, Model.Obj.auth]
+  · simp [Model.Run.signerOf, attObj, Model.Obj.signer?, Model.Obj.auth, hab.1]
+  · exact (conflictsIff_iff.mp conflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, hab⟩
+
+omit [DecidableEq V] in
 /-- CLAIMS G1.5's validator-count step:
 `conflicts_iff` gives E1/E2 on the two canonical attestation objects; their signed poll keys
 are transported by `rho.key`. Its injectivity preserves distinct witnesses in the count.
@@ -56,12 +67,7 @@ theorem convicted_count {A : Set (Model.protoOf (compiled (goldilocks S)) E).Obj
     intro x hx
     obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx
     obtain ⟨a, b, ha, hb, hak, hab⟩ := hw k hk
-    have hbk : b.val = k := hab.1.symm.trans hak
-    simp only [convicted, Finset.mem_filter, Finset.mem_univ, true_and]
-    refine ⟨attObj a, ha, attObj b, hb, ?_, ?_, ?_⟩
-    · simp [Model.Run.signerOf, attObj, Model.Obj.signer?, Model.Obj.auth, hak]
-    · simp [Model.Run.signerOf, attObj, Model.Obj.signer?, Model.Obj.auth, hbk]
-    · exact (conflictsIff_iff.mp conflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, hab⟩
+    exact hak ▸ attObj_convicts S rho ha hb hab
   simpa only [Finset.card_image_of_injective W rho.key.injective] using
     Finset.card_le_card hsub
 

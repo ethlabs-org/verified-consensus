@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRun
 
 public section
 
@@ -10,8 +11,7 @@ The queries of the obligations endpoint under growing faults: a valid, collision
 of the compiled Goldilocks family together with the regime premises and the reader of one claim.
 Each is its constant-fault counterpart of `Lemmas/Obligations` without the constant-fault field:
 
-* `ConfirmedQueryAt`: a nonfinal (available or stable) liveness query, in the sleepy or the
-  healthy regime, or handing over from the healthy to the sleepy regime;
+* `ConfirmedQueryAt`: a nonfinal (available or stable) liveness query, in any regime;
 * `FinalQueryAt`: a final liveness query in the healthy regime;
 * `HealthyPreparationQueryAt`: a run healthy up to a bound with a nonfinal capability, for healed
   safety;
@@ -26,11 +26,10 @@ open Blocks Shape
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
-/-- A nonfinal liveness query: a valid, collision-free run in the sleepy regime with progress on
-the whole run, or in the healthy regime, or handing over to the sleepy regime at a time `T` at or
-after the heal point (the regime conjuncts of `System.Handover`: healthy up to `T`, sleepy from
-`T`), with progress from readiness and a query time at least
-the heal point, and a ready reader at the deadline `query + latency·ΔAC ≤ horizon`. -/
+/-- A nonfinal liveness query: a valid, collision-free run, a query time, and a ready reader at the
+deadline `query + latency·ΔAC ≤ horizon`. It names no regime: each proof takes the bounds and the
+progress that it needs as premises of its own, so one query serves the sleepy, the healthy and the
+hand-over case. -/
 structure ConfirmedQueryAt (S : Setup) (A : ContractAssumptions S) (V : Type)
     [Fintype V] [DecidableEq V] where
   run : (Sys (goldilocks S) V).Run
@@ -42,29 +41,6 @@ structure ConfirmedQueryAt (S : Setup) (A : ContractAssumptions S) (V : Type)
   query : Time
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
-  regime :
-    ((Sys (goldilocks S) V).Sleepy
-        (shapeProgress (goldilocks S) V).toExternal (K S A) run ∧
-      (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A)
-        cap index 0 run.2.horizon run ∧ 0 ≤ query) ∨
-    ((Sys (goldilocks S) V).Healthy
-        (shapeProgress (goldilocks S) V).toExternal (K S A) gst run ∧
-      (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A)
-        cap index ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run ∧
-      (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ query) ∨
-    (∃ T, ((Sys (goldilocks S) V).log run).PSync
-      ((Sys (goldilocks S) V).pt run) gst ∧
-      ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst T ∧
-      ((Sys (goldilocks S) V).pt run).env.ΔFG ≤
-        ((K S A).params.fgDelay : Time) * ((Sys (goldilocks S) V).pt run).env.ΔAC ∧
-      ((Sys (goldilocks S) V).pt run).SleepyOn (K S A).params.θ
-        ((Sys (goldilocks S) V).cDur (K S A) run)
-            ((Sys (goldilocks S) V).aheadDur (K S A) run) T
-        ((Sys (goldilocks S) V).pt run).horizon ∧
-      (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ T ∧
-      (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A)
-        cap index ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run ∧
-      (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ query)
   bounded : query + ((K S A).params.latency cap index : Time) * run.1.ΔAC ≤ run.2.horizon
   reader : ∃ v, run.2.point.Ready ((Sys (goldilocks S) V).cDur (K S A) run) v
     (query + ((K S A).params.latency cap index : Time) * run.1.ΔAC)
@@ -91,8 +67,9 @@ structure FinalQueryAt where
   query : Time
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
-  healthy : (Sys (goldilocks S) V).Healthy
-      (shapeProgress (goldilocks S) V).toExternal (K S A) gst run
+  healthy : HealthyRun (K S A) run hn gst run.2.horizon
+  /-- Read only by healthy proofs that still count the faulty validators; `healthy` replaces it. -/
+  count : ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst run.2.horizon
   progress : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A) .final index
     ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run
   mature : (Sys (goldilocks S) V).heal (K S A) .final index gst run ≤ query
@@ -110,11 +87,8 @@ noncomputable abbrev deadline (Q : FinalQueryAt S A V) : Time :=
 end FinalQueryAt
 
 /-- A healed-safety query: a valid, collision-free run, healthy up to a bound within the horizon
-(partial synchrony from GST, fewer than fraction `β` compromised by the bound, full participation
-on `[max gst 0, bound]`, the FG delay within its bound), committee health on that interval
-at fraction `βK`, and a nonfinal capability at an index.
-Progress is supplied separately, on `[ready, heal]`. At `bound = horizon` the health premise is
-`Healthy`. -/
+(`HealthyRun`), and a nonfinal capability at an index. Progress is supplied separately, on
+`[ready, heal]`. -/
 structure HealthyPreparationQueryAt where
   run : (Sys (goldilocks S) V).Run
   hn : 1 ≤ Fintype.card V
@@ -126,15 +100,9 @@ structure HealthyPreparationQueryAt where
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
   bound_le : bound ≤ run.2.horizon
-  healthy : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) gst ∧
-    ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst bound ∧
-    ((Sys (goldilocks S) V).pt run).env.ΔFG ≤
-      ((K S A).params.fgDelay : Time) * ((Sys (goldilocks S) V).pt run).env.ΔAC
-  committeeHealthy : ((Sys (goldilocks S) V).pt run).CommitteeHealthyOn
-    ((shapeProgress (goldilocks S) V).toExternal.selected
-      ((Sys (goldilocks S) V).pt run).env
-      ((shapeProgress (goldilocks S) V).toExternal.ext run))
-    (K S A).params.βK (max gst 0) bound
+  healthy : HealthyRun (K S A) run hn gst bound
+  /-- Read only by healthy proofs that still count the faulty validators; `healthy` replaces it. -/
+  count : ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst bound
 
 namespace HealthyPreparationQueryAt
 variable {S A V}

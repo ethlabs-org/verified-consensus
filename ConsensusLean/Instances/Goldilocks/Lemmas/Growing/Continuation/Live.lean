@@ -30,8 +30,6 @@ are healthy ones.
   `T ≤ b`, `t_{r+k} ≤ t₁` and conviction below a third on held chains. Slots `p ≤ σ` are healthy
   ones (`operational_update_selection_proof_at`); later slots go through the seeded walk, votes and
   adoption (`Continuation/LiveWalk`, `LiveReader`, `LiveVotes`, `LiveAdopt`).
-* `handover_query_regime`: the hand-over premise of `Continues` gives the hand-over disjunct of
-  `ConfirmedQueryAt.regime`, which restates the regime conjuncts of `System.Handover`;
 * `continued_proposal_live_at`: for a nonfinal query after `t₁` and `t_{r+k}`, with progress from
   the healthy readiness, some proposal released after the query by a key ready then is in every
   ready read at the deadline: the producer slot of the progress window
@@ -103,7 +101,7 @@ events at `t`. Every honest update of slot `p` returns `P`, not vetoed: in the h
 `update_adopts_extended_from` with S1 and S2 for the member `P`), the effective record only
 extends to the read (`seeded_effective_record_mono_at`), and the read is the effective record
 (`seeded_ready_read_record_at`). -/
-theorem continued_include_at [sp.toParams.fg.StockRule]
+theorem continued_include_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
@@ -247,45 +245,12 @@ open Blocks Shape
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
-/-- **The query's hand-over regime from `System.Handover`**: a run handing over at `T` at or
-after the heal point, with progress from readiness and a query at or after the heal point, is in
-the hand-over disjunct of `ConfirmedQueryAt.regime` (the regime conjuncts of `Handover`, without
-its conviction bound). -/
-theorem handover_query_regime {run : (Sys (goldilocks S) V).Run}
-    {cap : Capability}
-    {index : (K S A).Idx} {gst T query : Time}
-    (h : (Sys (goldilocks S) V).Handover
-      (shapeProgress (goldilocks S) V).toExternal (K S A) gst T run)
-    (hT : (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ T)
-    (hp : (Sys (goldilocks S) V).prog
-      (shapeProgress (goldilocks S) V)
-      (K S A) cap index
-      ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run)
-    (hq : (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ query) :
-    ∃ T, ((Sys (goldilocks S) V).log run).PSync
-      ((Sys (goldilocks S) V).pt run) gst ∧
-      ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst T ∧
-      ((Sys (goldilocks S) V).pt run).env.ΔFG ≤
-        ((K S A).params.fgDelay : Time) *
-          ((Sys (goldilocks S) V).pt run).env.ΔAC ∧
-      ((Sys (goldilocks S) V).pt run).SleepyOn (K S A).params.θ
-        ((Sys (goldilocks S) V).cDur (K S A) run)
-            ((Sys (goldilocks S) V).aheadDur (K S A) run) T
-        ((Sys (goldilocks S) V).pt run).horizon ∧
-      (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ T ∧
-      (Sys (goldilocks S) V).prog
-        (shapeProgress (goldilocks S) V) (K S A)
-        cap index ((Sys (goldilocks S) V).ready (K S A) gst run)
-        run.2.horizon run ∧
-      (Sys (goldilocks S) V).heal (K S A) cap index gst run ≤ query :=
-  ⟨T, h.1, h.2.1, h.2.2.1, h.2.2.2.1, hT, hp, hq⟩
-
 /-- **Proposal liveness after a hand-over**, for a nonfinal query at or after `t₁` and `t_{r+k}`,
 with progress from the healthy readiness `ready ≤ query`: some proposal released after the query
 by a key ready then is in every ready read at the deadline. The proposal of the progress window's
 slot (`sleepy_query_producer_at`) is after the query, so of a slot `≥ r + k + 1`, and included
 at the deadline (`continued_include_at`); its payload projection is the engine obligation. -/
-theorem continued_proposal_live_at [S.Stock]
+theorem continued_proposal_live_at
     (Q : ConfirmedQueryAt S A V)
     {ΔF T : Time}
     {r σ : Nat}

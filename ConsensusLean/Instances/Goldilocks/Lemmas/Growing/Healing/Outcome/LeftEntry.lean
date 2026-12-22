@@ -46,11 +46,9 @@ private theorem fg_run {ini : Fin sp.n → (goldilocksNode sp).State}
 (`cutZ_lt_of_signAt`). -/
 theorem honest_at_cutZ_of_signAt {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hsnap : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g)) {v : Fin sp.n} {d : Nat}
-    {att : FG.Att sp.n} (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
+    {v : Fin sp.n} {d : Nat} {att : FG.Att sp.n} (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
     (hh : HZ tr H g + 1 ≤ att.h) : v ∈ H (max (cutZ sp.toParams g) (tr.time d)) := by
-  obtain ⟨j, hj⟩ := hsnap
-  rwa [max_eq_right (cutZ_lt_of_signAt hrun.toLocalRun hj hv hs hh).le]
+  rwa [max_eq_right (cutZ_lt_of_signAt hrun.toLocalRun hv hs hh).le]
 
 private theorem stores_fg {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) : tr.StoresFG H :=
@@ -147,7 +145,7 @@ theorem left_entry_origin_at
   obtain ⟨W, hW, att, ha, d, hdk, hv, hs, haT, hah⟩ :=
     left_row_at hrun hnc hfail ht htb hle hy hE hET hEC hlt
   obtain ⟨r, hrd, l, O, ho, E₀, hE₀, hE₀O, hE₀r, -⟩ :=
-    high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hsnap hv hs (by omega)) hs
+    high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hv hs (by omega)) hs
       (by omega) hsnap fun D hD => (hle d hdk).trans (hqt D hD)
   have hsub₀ : (tr.state att.val r).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨att.val, r, tr.time r, hrun.time_nonneg r,
@@ -248,7 +246,7 @@ theorem signed_row_lock_member_before_at
   rename_i d ih
   by_cases hq : ∀ D, sp.deepDepth = some D → tr.time d ≤ cutZ sp.toParams g + 4 * D * sp.Δ
   · obtain ⟨r, hrd, l, O, ho, E, hE, hEO, hEr, -⟩ :=
-      high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hsnap hv hs hh) hs hh hsnap hq
+      high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hv hs hh) hs hh hsnap hq
     have hO := hrun.antitone (le_max_right _ _) ho.1
     have hr0 := hrun.time_nonneg r
     have hler : ∀ q < r, tr.time q ≤ tr.time r := fun q hq => hrun.time_mono hq.le

@@ -103,6 +103,7 @@ theorem goldilocks_localClaimSuppliers (S : Setup) [S.Stock] (A : ContractAssump
     healthyRead := hcast (fun _ C => HealthyReadPoint C) (goldilocks_healthyReadPoint C hdata)
     outageRead := hcast (fun _ C => OutageReadPoint C) (goldilocks_outageReadPoint C hdata)
     deadlines := goldilocks_claimDeadlineFit S A rho hn hv C hdata hsg
+    accountableFraction := goldilocks_accountableFractionFit S A hn
     progress := goldilocks_proposalProgressTransport S rho hn hv
     proposalWitness := goldilocks_proposalWitnessRefinement S A rho hn hv C hdata hsg
     deadlinePremises := by

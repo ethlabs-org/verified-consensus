@@ -10,15 +10,19 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEnt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # The finalized-chain root at a call compares with held blocks, under growing faults
 
-The growing forms of `ResetPremisesUpTo.high_J_root_of_held_at_call_before` and
-`low_root_of_held_seed_at_call` (`Healing/Retention/Boot`). The caller is honest at its call `≤ b`.
+The caller is honest at its call `≤ b`.
 
 * `high_J_source_at`: with a high justified height, `Σ.J` is below a high origin or a healed member
   written before the call. The block that justified it left its height, so a held row names it that
@@ -59,7 +63,7 @@ theorem high_J_source_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     Outcome.high_J_row_at hrun hnc hp.faulty ht htb hle hy hhigh
   rcases hp.quarantine_or_cover_at htb with hpre | hc
   · obtain ⟨r, hrd, l, O, ho, E, hE, hEO, hEr, -⟩ :=
-      Outcome.high_row_source_at hrun hnc (Outcome.honest_at_cutZ_of_signAt hrun hsnap hv hs hh)
+      Outcome.high_row_source_at hrun hnc (Outcome.honest_at_cutZ_of_signAt hrun hv hs hh)
         hs hh hsnap fun D hD => (hle d hdk).trans (hpre D hD)
     have hsub : (tr.state att.val r).fg.tree ⊆ tr.HonestBlocksAt H :=
       fun _ h => ⟨att.val, r, tr.time r, hrun.time_nonneg r, fun q hq => hrun.time_mono hq.le,
