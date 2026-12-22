@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Lemmas.Model.Constant
@@ -136,7 +137,7 @@ section Trace
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-theorem atProposal_forwards_nil (hv : rho.ExecutionValid) (v : V)
+theorem atProposal_forwards_nil (hv : rho.StructuralValid) (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
     (shapeOf S hn (atProposal S rho v nd t)).forwards = [] := by
   rw [atProposal_shape S rho hn v nd t (poll_selected S rho hv v), nodeTick_forwards,
@@ -428,7 +429,7 @@ theorem released_candidate_batch {i : Nat} {v : V} {u : Time}
         Model.releaseAll_subset (P := Model.protoOf (compiled (goldilocks S)) E) _ _ _ _ o ho⟩
 
 /-- A forwarding candidate in an actual event batch has that event's timestamp. -/
-private theorem eventBatches_forward_stamp (hv : rho.ExecutionValid) {i : Nat} {v : V}
+private theorem eventBatches_forward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V}
     {u : Time} (he : rho.SendsAt v i u)
     (b : ReleaseBatch (Model.protoOf (compiled (goldilocks S)) E))
     (hb : b ∈ eventBatches rho i) {o : Wire (Fintype.card V) S.vote} (ho : o ∈ b.candidates)
@@ -468,7 +469,7 @@ private theorem eventBatches_forward_stamp (hv : rho.ExecutionValid) {i : Nat} {
       exact False.elim (gossip_not_forward S rho hn _ u ho hd)
 
 /-- An actually released forwarding envelope has the sending event's timestamp. -/
-theorem released_forward_stamp (hv : rho.ExecutionValid) {i : Nat} {v : V} {u : Time}
+theorem released_forward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V} {u : Time}
     (he : rho.SendsAt v i u) {o : Wire (Fintype.card V) S.vote} (ho : o ∈ rho.releasesAt i)
     {t : Time} {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
@@ -504,7 +505,7 @@ theorem acceptAt_of_eventCuts {i : Nat} (hi : i < rho.events.length)
 
 /-- The processing phase of an actual delivery queues only wrappers for acceptances in
 that delivery, at its actual time. The event-boundary queue is empty, not a premise. -/
-private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i : Nat} {v : V}
+private theorem delivery_forward_acceptance_decoded (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : Wire (Fintype.card V) S.vote} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t))
     (q : Time × List (Wire (Fintype.card V) S.vote))
@@ -535,7 +536,7 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
 
 /-- Digest-backed decoding identifies the exact accepted block behind a delivery queue
 entry. Wire equality supplies its header, not its root. -/
-private theorem delivery_decoded_forward_acceptance (hv : rho.ExecutionValid)
+private theorem delivery_decoded_forward_acceptance (hv : rho.StructuralValid)
     {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote} {u t : Time}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.deliver v receipt u))
@@ -570,7 +571,7 @@ private theorem delivery_decoded_forward_acceptance (hv : rho.ExecutionValid)
 
 /-- A decoded forwarding object released by a delivery originates in an actual
 acceptance in that delivery, with the same root and timestamp. -/
-theorem delivery_released_forward_acceptance (hv : rho.ExecutionValid)
+theorem delivery_released_forward_acceptance (hv : rho.StructuralValid)
     {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote} {u t : Time}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.deliver v receipt u))

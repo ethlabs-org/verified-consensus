@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
 
@@ -45,7 +46,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 proposal duty, the engine's node state is the trace handler's state after its AC tick and
 proposal steps, at the tick's time and key, with the FG update due exactly when the signing
 calendar says so. -/
-theorem updateNode_of_tick_public (hv : rho.ExecutionValid) (v : V) (i : Nat) (t : Time)
+theorem updateNode_of_tick_public (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time)
     (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t) :
     (shapeOf S hn (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)

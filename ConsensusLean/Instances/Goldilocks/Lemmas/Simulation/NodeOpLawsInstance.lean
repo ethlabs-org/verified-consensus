@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLawsLawful
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
@@ -27,7 +28,7 @@ variable {e : Encoding F E p hN hn A} {due : e.State hn → Bool}
 open Encoding.OpLaws
 
 private theorem tick_proposal_release [DecidableEq V] (L : e.OpLaws due)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {j : Nat} {v : V} {t : Time}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {j : Nat} {v : V} {t : Time}
     (he : rho.events[j]? = some (.tick v t)) {s : Slot} {hs : 0 < s}
     (hone : e.skel.proposeAt t = [.propose s hs])
     (o : (Model.protoOf (compiled F) E).Object)
@@ -53,7 +54,7 @@ open Classical in
 Kept for a downstream consumer. -/
 theorem tick_block_released [DecidableEq V] (e : Encoding F E p hN hn A)
     (rho : Model.Run (compiled F) E) {due : e.State hn → Bool}
-    (L : e.OpLaws due) (ready : e.ProposalReady) (hv : rho.ExecutionValid)
+    (L : e.OpLaws due) (ready : e.ProposalReady) (hv : rho.StructuralValid)
     {j : Nat} {v : V} {t : Time}
     (he : rho.events[j]? = some (.tick v t))
     (hp : (paramsAtCount p (Fintype.card V) hN hn).IsPublic t) :

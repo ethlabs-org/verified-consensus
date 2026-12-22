@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
@@ -481,7 +482,7 @@ private theorem dutyBatches_vote_pool (v : V) :
 include hn in
 /-- Every released vote envelope carries the actual sending event's time, including
 ticks and recursively processed deliveries. No first-release premise is used. -/
-theorem released_voteForward_stamp (hv : rho.ExecutionValid) {i : Nat} {v : V} {u t : Time}
+theorem released_voteForward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V} {u t : Time}
     (he : rho.SendsAt v i u) (m : AC.Vote (Fintype.card V)) {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈ rho.releasesAt i) : t = u := by
@@ -528,7 +529,7 @@ theorem released_voteForward_stamp (hv : rho.ExecutionValid) {i : Nat} {v : V} {
 include hn in
 /-- Every released vote envelope is backed by its sender's pool at the end of
 the sending event, for ticks as well as recursive deliveries. -/
-theorem released_voteForward_pool (hv : rho.ExecutionValid) {i : Nat} {v : V} {u t : Time}
+theorem released_voteForward_pool (hv : rho.StructuralValid) {i : Nat} {v : V} {u t : Time}
     (he : rho.SendsAt v i u) (m : AC.Vote (Fintype.card V)) {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈ rho.releasesAt i) :
@@ -712,7 +713,7 @@ theorem dutyStep_poll_voteForward_of_own_vote (v : V)
 /-- A poll with at most one ordinary pending body releases its vote queue when each queued
 object is a canonical vote object that is held or is the pending own vote with that token.
 The FG update appends only an attestation. -/
-theorem dutyStep_poll_voteForward_of_available (hv : rho.ExecutionValid) {v : V}
+theorem dutyStep_poll_voteForward_of_available (hv : rho.StructuralValid) {v : V}
     (hv' : v ∉ rho.faultyAt 0) {i p : Nat}
     {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)}
     (hc : EngineDutyCut S rho v i p nd) (t : Nat)

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Release
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksStateAgreement
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLawsInstance
@@ -20,7 +21,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- Every block and vote emitted by a public tick is released at that engine event. -/
-theorem tick_block_vote_releases_at (hv : rho.ExecutionValid)
+theorem tick_block_vote_releases_at (hv : rho.StructuralValid)
     {i : Nat} {v : V} {t : Time} (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t) :
     ∀ r ∈ eventCuts S rho hn i,

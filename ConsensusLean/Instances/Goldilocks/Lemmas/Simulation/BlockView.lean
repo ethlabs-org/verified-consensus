@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
@@ -56,7 +57,7 @@ theorem block_call_in_view_of_releases (hrel : ∀ {j : Nat} {v : V} {t : Time},
 /-- **An accepted block is in its reader's engine view at every later mapped cut.** `hrel`:
 every block a public tick of the reader calls at a positive position is released at that
 event. -/
-theorem accepted_in_view_of_releases (hv : rho.ExecutionValid) {v : V}
+theorem accepted_in_view_of_releases (hv : rho.StructuralValid) {v : V}
     (hrel : ∀ {j : Nat} {t : Time}, rho.events[j]? = some (.tick v t) →
       (S.params (pubOf E) hn).toParams.IsPublic t →
       ∀ r ∈ eventCuts S rho hn j, ∀ B acc, r.label = .fg (.block B acc) → r.pos ≠ 0 →

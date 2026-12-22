@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Release
@@ -449,7 +450,7 @@ the tick's cuts emit followed by the attestation they sign, at most two bodies, 
 schedule allows release at the tick's time (otherwise the attestation is held). The held
 attestations (`relFlush`) leave at the end of the first trailing poll's batch, after its body and
 forwards: only `pollPropose` sets the tick flag, so the leading polls flush nothing. -/
-theorem tick_public_analysis (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t)
     (hrel : ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
@@ -833,7 +834,7 @@ theorem preNode_eq_atProposal (v : V) (nd : Model.Node (Model.protoOf (compiled
 
 /-- The proposal of an honest node's tick carries only objects the node has seen
 (`proposal_releasable`, Steps). -/
-theorem preNode_releasable (_hf : rho.point.ConstantFaults) (hv : rho.ExecutionValid)
+theorem preNode_releasable (_hf : rho.point.ConstantFaults) (hv : rho.StructuralValid)
     {i : Nat} {v : V} {t : Time}
     (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t)) :
     ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
@@ -847,7 +848,7 @@ theorem preNode_releasable (_hf : rho.point.ConstantFaults) (hv : rho.ExecutionV
 
 /-- At a tick at a non-public time an honest node releases only its queued body, the held
 attestations the release schedule lets its first trailing poll flush, and unsigned gossip. -/
-theorem tick_other_releases (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem tick_other_releases (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
     (hnp : ¬ (S.params (pubOf E) hn).toParams.IsPublic t) :
     ∀ o ∈ rho.releasesAt i, o ∈ relHead S rho v
@@ -1010,7 +1011,7 @@ theorem signAt_before_tick_end {j : Nat} {v : V} {t : Time}
 
 /-- A vote emitted by a cut of `v`'s handler run from its engine state is of a slot whose vote
 role selects `v` (the emission gate at the state's installed permission). -/
-theorem exec_emit_selected (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
+theorem exec_emit_selected (hv : rho.StructuralValid) {v : V} {i : Nat} {t : Time}
     {e : Event (goldilocksNode (S.params (pubOf E) hn))}
     {ℓ : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
     (hℓ : Cut.ac ℓ ∈ (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)

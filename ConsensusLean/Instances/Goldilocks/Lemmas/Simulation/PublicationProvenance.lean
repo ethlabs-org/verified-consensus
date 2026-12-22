@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationQueue
 import ConsensusLean.Lemmas.Model.Constant
@@ -17,7 +18,7 @@ section Trace
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
+private theorem tick_forward_queue (hv : rho.StructuralValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
@@ -104,7 +105,7 @@ private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
       · exact False.elim (noPoll _ (hpoll _) h)
     · exact False.elim (noGossip _ h)
 
-private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat} {v : V}
+private theorem tick_forward_acceptance_wire (hv : rho.StructuralValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
@@ -189,7 +190,7 @@ private theorem decoded_block_root {o : Wire (Fintype.card V) S.vote}
 
 /-- A forwarding release during a tick identifies an actual successful proposal cut,
 including the digest-backed root rather than just the serialized block fields. -/
-theorem tick_released_forward_acceptance (hv : rho.ExecutionValid) {i : Nat} {v : V}
+theorem tick_released_forward_acceptance (hv : rho.StructuralValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)

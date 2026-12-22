@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReleaseTick
 import ConsensusLean.Lemmas.Model.Constant
@@ -69,7 +70,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 node's tick has a signing cut of `a`, at a time the release schedule refuses release, leaves `a`
 in `v`'s held queue after the event: the held signing changes only the record, and `a` enters the
 pool at its release. Premise `hpre` as for `tick_public_analysis`. -/
-theorem tick_sign_held (hv : rho.ExecutionValid) {i : Nat} {v : V} {s : Time}
+theorem tick_sign_held (hv : rho.StructuralValid) {i : Nat} {v : V} {s : Time}
     (he : rho.events[i]? = some (.tick v s))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic s)
     (hpre : ∀ sl (hs : 0 < sl), (skeleton (pubOf E) S.vote).proposeAt s = [.propose sl hs] →

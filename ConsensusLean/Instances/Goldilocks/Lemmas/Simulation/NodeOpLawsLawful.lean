@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLaws
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
@@ -33,13 +34,13 @@ variable {e : Encoding F E p hN hn A} {due : e.State hn → Bool}
 /-- The instance's own-admission guard: every attestation the engine admits to a node's pool
 during its tick carries the node's own key. -/
 def Encoding.AdmitsOwn [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :=
-  ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
       ∀ a ∈ admitsAt e rho v i, a.val = rho.ownKey v
 
 /-- `AdmitsOwn` unfolded. -/
 theorem Encoding.admitsOwn_iff [DecidableEq V] (e : Encoding F E p hN hn A) : e.AdmitsOwn ↔
-    ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+    ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
       ∀ {i v t}, rho.events[i]? = some (.tick v t) →
         ∀ a ∈ admitsAt e rho v i, a.val = rho.ownKey v := Iff.rfl
 
@@ -183,7 +184,7 @@ open Classical in
 /-- The node at the end of a tick's proposal duty: the slot proposal of the node after the
 leading polls and the node's tick. -/
 private theorem tick_proposal_at [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v t}
     (he : rho.events[i]? = some (.tick v t)) :
     let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
       ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1
@@ -238,7 +239,7 @@ open Classical in
 `on_attestation`s of what the first trailing poll releases (`relOf`, at the state after the
 proposal duty); the second trailing poll is quiet and not due. -/
 theorem tick_node_rel [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v t}
     (he : rho.events[i]? = some (.tick v t)) (l : List (FG.Att (Fintype.card V)))
     (hl : let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
       ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1
@@ -281,7 +282,7 @@ open Classical in
 they release (`tick_node_rel`); the node's tick keeps the pool (`exec_tick_atts`), so the
 attestations processed are the pool's growth (`foldl_onAttestation_growth`). -/
 theorem tick_admits [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v t}
     (he : rho.events[i]? = some (.tick v t)) :
     e.adapter.node (stateAt e rho v (i + 1)) =
       (admitsAt e rho v i).foldl
@@ -298,7 +299,7 @@ open Classical in
 list `l` that poll releases (by the instance: a flushed held attestation or the attestation the
 FG update signs and releases at once). -/
 theorem mem_admitsAt_rel [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v t}
     (he : rho.events[i]? = some (.tick v t)) (l : List (FG.Att (Fintype.card V)))
     (hl : let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
       ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Events
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksStateAgreement
 
@@ -15,7 +16,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- Every labelled cut, including one preceding a later compromise, belongs to a handler. -/
-theorem simTraceAt_grouped (hv : rho.ExecutionValid) :
+theorem simTraceAt_grouped (hv : rho.StructuralValid) :
     ∀ y i c, (simTraceAt S rho hn).CallAt y i c →
       ∃ j e, (simTraceAt S rho hn).InGroup (runProposer S rho hn)
         (digestOf S rho) y j i ((simTraceAt S rho hn).time i) e := by
@@ -24,7 +25,7 @@ theorem simTraceAt_grouped (hv : rho.ExecutionValid) :
   exact NodeAsChainShape.CanonicalTrace.grouped _ rho (traceEncoding_lawful S hn) hv
 
 /-- The canonical record expansion obeys the handler cut law at every actual call. -/
-theorem simTraceAt_cutLaw (hv : rho.ExecutionValid) :
+theorem simTraceAt_cutLaw (hv : rho.StructuralValid) :
     ∀ y i c, (simTraceAt S rho hn).CallAt y i c →
       CutStep y ((simTraceAt S rho hn).time i) ((simTraceAt S rho hn).state y i) c
         ((simTraceAt S rho hn).post i) := by
@@ -33,7 +34,7 @@ theorem simTraceAt_cutLaw (hv : rho.ExecutionValid) :
 
 /-- Every trace state's vote permission is its node's installed membership: the init
 installs it, and every cut keeps it (the canonical cut law holds with no honesty premise). -/
-theorem simTraceAt_mayVote (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (i : Nat) :
+theorem simTraceAt_mayVote (hv : rho.StructuralValid) (y : Fin (Fintype.card V)) (i : Nat) :
     ((simTraceAt S rho hn).state y i).ac.mayVote =
       fun s => decide (y ∈ rho.sel (S.vote.voteRole s)) := by
   induction i with

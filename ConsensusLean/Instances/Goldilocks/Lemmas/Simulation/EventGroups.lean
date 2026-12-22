@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunBlocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksStateAgreement
 
@@ -30,7 +31,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 set_option linter.unusedVariables false in
 /-- **The engine node's state is the trace's state at every mapped cut.** The concrete interface
 retains the event-local premises; the encoded-node replay now derives agreement from validity. -/
-theorem simTrace_state_of (hv : rho.ExecutionValid) {v : V}
+theorem simTrace_state_of (hv : rho.StructuralValid) {v : V}
     (hv0 : ∀ {i : Nat} {ev}, rho.events[i]? = some ev → ev.node = v → v ∉ rho.faultyAt 0) :
     ∀ i ≤ rho.events.length, (stateAt S rho hn v i).node =
         (simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i) := by

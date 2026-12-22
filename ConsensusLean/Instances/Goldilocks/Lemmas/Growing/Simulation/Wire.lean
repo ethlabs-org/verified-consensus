@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Groups
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
@@ -22,7 +23,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 set_option linter.unusedVariables false in
 /-- Every canonical handler group passes wire checks, independently of later compromise. -/
-theorem simTraceAt_wire (hv : rho.ExecutionValid) :
+theorem simTraceAt_wire (hv : rho.StructuralValid) :
     ∀ y j t e,
       (simTraceAt S rho hn).GroupAt (runProposer S rho hn) (digestOf S rho) y j t e →
       WireOK (digestOf S rho) e := by

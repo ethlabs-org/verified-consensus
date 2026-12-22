@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
@@ -116,7 +117,7 @@ theorem prefix_inventory {Inv : Model.Node (Engine F E) → Prop} {v : V}
 /-- The event induction uses local laws at the actual operation, not an invariant at every cut. -/
 theorem event_inventory {Inv : Model.Node (Engine F E) → Prop}
     {Admissible : (Engine F E).Object → Prop}
-    (v : V) (hv : rho.ExecutionValid) (init : Inv (rho.initWorld v))
+    (v : V) (hv : rho.StructuralValid) (init : Inv (rho.initWorld v))
     (clock : ∀ nd t, 0 ≤ t → Inv nd → Inv (afterClock rho nd v t))
     (process : ∀ nd o, Inv nd → Inv
       ⟨(Engine F E).process nd.st o (Model.digests rho.hash o), nd.seen ++ [o]⟩)

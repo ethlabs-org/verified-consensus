@@ -84,13 +84,12 @@ structure Encoding (F : ChainShapeFamily O I) (E : Env V)
   decodeMessage : Auth → ShapeObj (pubOf E).n skel.Kind I Body → Option A.Msg
   adapter : Adapter A skel.Kind I Body (State hn)
   ops : (h : 1 ≤ (pubOf E).n) → Ops (pubOf E).n skel.Kind I Body O.Id (State h)
-  checks : Body → Bool
   role : ShapeDuty skel.Kind → Model.Msg (Header I) Body → Option (ShapeRole skel.Kind)
   conflict : ShapeObj (pubOf E).n skel.Kind I Body → ShapeObj (pubOf E).n skel.Kind I Body → Bool
   isFGAtt : ShapeObj (pubOf E).n skel.Kind I Body → Prop
   shape_eq : F (pubOf E) =
     (letI : DecidableEq Body := decBody
-     shape skel (familyOps ops) checks role conflict isFGAtt)
+     shape skel (familyOps ops) role conflict isFGAtt)
 
 variable {A : NodeAC (paramsAtCount p (Fintype.card V) hN hn)}
 variable (e : Encoding F E p hN hn A)

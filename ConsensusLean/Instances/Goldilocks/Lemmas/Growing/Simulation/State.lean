@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Signing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Trace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
@@ -23,7 +24,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- Every bounded engine state matches the canonical event expansion. -/
-theorem simTraceAt_state_all (hv : rho.ExecutionValid) (v : V) :
+theorem simTraceAt_state_all (hv : rho.StructuralValid) (v : V) :
     ∀ i ≤ rho.events.length, (stateAt S rho hn v i).node =
         (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) := by
   rw [simTraceAt_eq]
@@ -31,7 +32,7 @@ theorem simTraceAt_state_all (hv : rho.ExecutionValid) (v : V) :
 
 /-- Time-local state interface: the trace state at the mapped cut is the engine node
 state observed while that node is honest. -/
-theorem simTraceAt_state (hv : rho.ExecutionValid) {v : V} {i : Nat}
+theorem simTraceAt_state (hv : rho.StructuralValid) {v : V} {i : Nat}
     (_hh : v ∉ rho.faultyAt (rho.cutTime i)) (hi : i ≤ rho.events.length) :
     (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) =
       (stateAt S rho hn v i).node :=

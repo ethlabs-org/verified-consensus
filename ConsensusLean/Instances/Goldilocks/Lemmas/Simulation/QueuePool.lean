@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
@@ -222,7 +223,7 @@ theorem runDuties_pool_subset (v : V)
 
 /-- Delivery processing keeps every queued admission's vote in the final pool. The actual
 event-boundary queue is empty, and none of the delivery handlers restarts the AC. -/
-theorem delivery_voteForward_in_pool (hv : rho.ExecutionValid) (v : V) (i : Nat)
+theorem delivery_voteForward_in_pool (hv : rho.StructuralValid) (v : V) (i : Nat)
     (o : (Model.protoOf (compiled (goldilocks S)) E).Object)
     (tv : Time × Vote (Fintype.card V) × Wire (Fintype.card V) S.vote)
     (htv : tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards) :
