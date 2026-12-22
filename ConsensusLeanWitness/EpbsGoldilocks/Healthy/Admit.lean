@@ -73,9 +73,8 @@ def AdmitC (S : Sym) (o : Obj) (i : Wire.Item N) (k : Fin N) (s : Nat)
     S.cc.getLast? = some S.tip ∧ B.parent = some S.tip.root ∧ S.tip.slot < B.slot ∧
     (i.header.parentPayload = none ∨ i.header.parentPayload = some S.tip.acPayload.bid.digest) ∧
     (∀ X ∈ S.cc.take 1, X.parent ≠ some B.root) ∧
-    (∀ a ∈ i.atts, a.WellFormed ∧
-      anyPart (fun x => decide (x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a))) o = true) ∧
-    (i.header.bid.builder = k ∨ backedO o (.bid i.header.bid) = true) ∧
+    (∀ a ∈ i.atts, a.WellFormed) ∧
+    CarryC o i k S.tip ∧
     ¬ spH.toParams.slotOf S.time < B.slot ∧
     ¬ (i.header.parentPayload = some S.tip.acPayload.bid.digest ∧ ¬ readyC S.ac S.tip) ∧
     (∀ X ∈ cc.drop fi, viableC st X ↔ X.root ∈ viableRoots st (cc.drop fi))
@@ -83,7 +82,7 @@ def AdmitC (S : Sym) (o : Obj) (i : Wire.Item N) (k : Fin N) (s : Nat)
 noncomputable instance (S : Sym) (o : Obj) (i : Wire.Item N) (k : Fin N) (s : Nat)
     (σ : FG.ChainState spH.n) : Decidable (AdmitC S o i k s σ) := by
   unfold AdmitC; dsimp only
-  repeat' refine @instDecidableAnd _ _ ?_ ?_
+  repeat' first | exact decCarryC _ _ _ _ | refine @instDecidableAnd _ _ ?_ ?_
   all_goals first
     | infer_instance
     | exact instDecidableBlkAt _ _ _
@@ -266,7 +265,7 @@ theorem ingest_admit (hS : S.Ok) (rc : List (Family.ReleaseCheck N))
   have hpar : Wire.parentRoot 0 i.parent = S.tip.root := Option.some.inj h.2.2.2.2.1
   have htip : S.fg.blocks S.tip.root = some S.tip := (hS.store _ _).2 ⟨h.tip_mem, rfl⟩
   have hmd : ¬ Family.missingDependency (S.loc rc) o := by
-    rintro ⟨i', hi', hmis⟩
+    rintro ⟨i', _, _, _, hi', -, -, -, hmis⟩
     rw [hm] at hi'; cases hi'
     split at hmis
     · rename_i heq
@@ -275,18 +274,16 @@ theorem ingest_admit (hS : S.Ok) (rc : List (Family.ReleaseCheck N))
     · rename_i P heq
       change S.fg.blocks (Wire.parentRoot 0 i.parent) = some P at heq
       rw [hpar, htip] at heq; cases heq
-      exact h.2.2.2.2.2.2.2.2.2.2.2.1 ⟨hmis.1, fun hr => hmis.2 ((ready_iff _ _).2 hr)⟩
+      exact h.2.2.2.2.2.2.2.2.2.2.2.1 ⟨hmis.2.1, fun hr => hmis.2.2 ((ready_iff _ _).2 hr)⟩
   have hcond : (S.fg.blocks (i.beacon 0 i.slot k).root).isNone ∧ i.slot = s ∧
       i.header.bid.slot = s ∧
-      (∃ P, S.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
-        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧
-        x.msg = .data (.fg a)) ∧
-      (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid)) :=
-    ⟨h.1, h.2.1, h.2.2.1, ⟨S.tip, hpar ▸ htip, h.2.2.2.2.2.2.1⟩,
-      fun a ha => ⟨(h.2.2.2.2.2.2.2.2.1 a ha).1, by
-        simpa only [decide_eq_true_eq] using (anyPart_iff _ o).1 (h.2.2.2.2.2.2.2.2.1 a ha).2⟩,
-      h.2.2.2.2.2.2.2.2.2.1.imp_right fun hb => (backed_iff _ _).2 ((backedO_iff _ _).1 hb)⟩
+      (∃ P env, S.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
+        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest) ∧
+        Wire.EnvelopeFor 0 i env ∧ o.carried = Wire.carried k i env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      (∀ a ∈ i.atts, a.WellFormed) :=
+    ⟨h.1, h.2.1, h.2.2.1, ⟨S.tip, parentEnvOf o i, hpar ▸ htip, h.2.2.2.2.2.2.1,
+      h.2.2.2.2.2.2.2.2.2.1.spec⟩, h.2.2.2.2.2.2.2.2.1⟩
   have hblk : (newFG S.fg S.cc (beaconN i k) σ).blocks (beaconN i k).root = some (beaconN i k) :=
     (congrFun (newFG_blocks _ _ _ _) _).trans (insertS_self _ _ _)
   exact ingest_item hS rc ds hn hf hm ha hmd hd hcond h.2.2.2.2.2.2.2.2.2.2.1 (h.onBlock hS hσ)

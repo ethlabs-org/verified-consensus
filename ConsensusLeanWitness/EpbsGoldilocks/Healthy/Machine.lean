@@ -23,8 +23,9 @@ noncomputable def ingestN (S : Sym) (o : Obj) : Sym :=
   if o ∈ S.seen then S else
   if futC S o then S else
   match o.msg with
-  | .data (.ac m) => if Wire.authentic o m then acMsgS S o m else seeS S o
-  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed then fgAttS S o a else seeS S o
+  | .data (.ac m) => if Wire.authentic o m ∧ o.carried = [] then acMsgS S o m else seeS S o
+  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
+      fgAttS S o a else seeS S o
   | .data _ => seeS S o
   | .item i => match o.auth with
     | .signed k (.proposer s) => match transN S i k with
@@ -99,13 +100,14 @@ theorem Sym.Ok.ingestN {S : Sym} (h : S.Ok) (o : Obj) : (ingestN S o).Ok := by
 theorem ingest_bad (S : Sym) (rc : List (Family.ReleaseCheck N)) {o : Obj}
     (hw : fwdB o.msg = false) (hn : o ∉ S.seen)
     (hfu : ¬ futC S o) (hi : ∀ i, o.msg ≠ .item i)
-    (hb : ∀ m, o.msg = .data (.ac m) → ¬ Wire.authentic o m)
-    (hf : ∀ a, o.msg = .data (.fg a) → ¬ (o.auth = .signed a.val .fg ∧ a.WellFormed))
+    (hb : ∀ m, o.msg = .data (.ac m) → ¬ (Wire.authentic o m ∧ o.carried = []))
+    (hf : ∀ a, o.msg = .data (.fg a) → 
+      ¬ (o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = []))
     (ds : List (Wire.Item N × Nat)) :
     Family.ingest (S.loc rc) o ds = (seeS S o).loc rc := by
   unfold Family.ingest
   have hmd : ¬ Family.missingDependency (S.loc rc) o := by
-    rintro ⟨i, hi', -⟩; exact hi i hi'
+    rintro ⟨i, _, _, _, hi', -⟩; exact hi i hi'
   have hf' : ¬ Family.futureSlot (S.loc rc) o := fun h => hfu ((futureSlot_iff S rc o).1 h)
   rw [ite_eq_right (mt (forwarding_iff o).1 (by simp [hw])),
     ite_eq_right (show o ∉ (S.loc rc).seen from hn), ite_eq_right hf', ite_eq_right hmd]
@@ -273,9 +275,6 @@ theorem Sym.Ok.foldN : ∀ (xs : List Obj) {S : Sym} (rc : List (Family.ReleaseC
   | cons x xs ih => intro S rc h; exact ih _ (h.ingestN x).release
 
 /-! ## Recording an own object -/
-
-instance binds_dec (e : Envelope N) (B : Beacon spH.n) : Decidable (e.Binds B id) := by
-  unfold Envelope.Binds; infer_instance
 
 theorem ingestN_key (S : Sym) (o : Obj) : (ingestN S o).key = S.key := by
   unfold Healthy.ingestN

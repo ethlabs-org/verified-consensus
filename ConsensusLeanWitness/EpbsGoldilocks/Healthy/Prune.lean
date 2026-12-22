@@ -5,8 +5,8 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Machine
 
 /-! # Healthy kit: the pruned process fold
 
-`process` folds over every part of an object, and an honest object carries every signed object
-its sender has seen, so the part list grows exponentially along a run. When the seen list is
+`process` folds over every part of an object, and most parts of an honest object were seen before:
+gossip and block wrappers carry what their sender has already processed. When the seen list is
 closed under carried objects (`Closed`) and the state is stable under the release step, a part
 that is already seen changes nothing but the release-check log, and so does every part of it.
 `pf` walks the carried tree and skips seen subtrees; `pf_eq` proves it equal to the fold, with
