@@ -11,9 +11,9 @@ node's stamp. `Relayed` names these three parts. They are proof devices of the m
 not assumptions of any statement.
 
 Availability read off honest stamps, `availFromSamples`, satisfies sample soundness and
-persistence by construction. Hence some predicate satisfies all three parts exactly when
-`availFromSamples` meets the receipt deadline (`SampleRelay`), which holds on every valid run
-because receiving an envelope stamps its payload immediately.
+persistence by construction. It also meets the receipt deadline (`SampleRelay`) on every valid
+run, because receiving an envelope stamps its payload immediately, and then it satisfies all
+three parts (`SampleRelay.relayed`).
 -/
 
 @[expose] public section
@@ -67,19 +67,6 @@ theorem SampleRelay.relayed {r : (epbsSystem ep V).Run} (h : SampleRelay r) :
     Relayed r (availFromSamples r) :=
   ⟨⟨fun _ _ _ ⟨v, i, τ, hi, hh, hs, hτ⟩ htu _ => ⟨v, i, τ, hi, hh, hs, hτ.trans htu⟩, h⟩,
     fun v i hi hh _ τ hs => ⟨v, i, τ, hi, hh, hs, le_rfl⟩⟩
-
-/-- The converse: any predicate with the three parts contains `availFromSamples` up to the
-horizon, and the deadline guard bounds its availability time by the horizon. -/
-theorem Relayed.sampleRelay {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
-    (h : Relayed r avail) : SampleRelay r := by
-  intro B P e₀ t v w hB ⟨x, i, τ, hi, hh, hs, hτ⟩ hw
-  dsimp only
-  intro hP hfirst hd hhd haw
-  have hΔ := r.1.ΔAC_pos
-  have ht : t ≤ r.2.horizon := by
-    refine le_trans ?_ hd
-    split <;> simp only [Time] at * <;> omega
-  exact h.1.2 B P e₀ t v w hB (h.1.1 _ τ t (h.2 x i hi hh _ τ hs) hτ ht) hw hP hfirst hd hhd haw
 
 end Consensus.EpbsGoldilocks
 

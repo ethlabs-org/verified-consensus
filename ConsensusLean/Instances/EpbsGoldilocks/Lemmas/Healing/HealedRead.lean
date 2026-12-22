@@ -9,7 +9,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The healed read point's `healed` conclusions
 
-The three conclusions of `HealthyReadPoint.healed` (Statements/Healing.lean) for a drained
+The three conclusions of `HealthyReadPoint.healed` (Lemmas/RegimeStatements) for a drained
 honest opening `B`, from `healed_read_of_healedQ` with its inputs supplied: the opening's HEAD
 unanimity (`openingHeadUnanimous_of_drained`, from `finalOpeningHeads_of_drained`), the batch
 protection at `d = ts(B.slot) + 6Δ` (`healed_opening_batch_heads`), the pre-base tip coverage at

@@ -49,9 +49,6 @@ def CompatibleNodes (x y : Node) := RunExtends r x y ∨ RunExtends r y x
 
 def CleanRun := (epbsSystem ep V).Valid r ∧ ¬ (epbsSystem ep V).Excuse r
 
-def SleepyRun := CleanRun r ∧ (∃ avail, Relayed r avail) ∧
-  (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r
-
 def Anchored (i : Nat) (c : Node) := c = ⟨ep.genesisRoot,.pending⟩ ∨
   ∃ x, EventWithin r i x ∧ RunExtends r c x
 
@@ -64,35 +61,6 @@ def AnchoredFrames := ∀ y i, HonestCut r y i →
     ((∀ x z, EventWithin r i x → EventWithin r i z → CompatibleNodes r x z) →
       ∀ B ∈ Φ.tree, (∀ x, EventWithin r i x → CompatibleNodes r ⟨B.root,.pending⟩ x) →
       Φ.Anc B Φ.F ∨ B ∈ Φ.viableTree Φ.tree)
-
-/-- Event agreement alone does not give extension by the same reader. Keep these
-obligations distinct. A useful execution makes two honest confirmations, a later
-ready read, an AC-to-FG report and a ready proposal followed by a six-delay read.
-Proposal coverage promises the beacon; FULL still needs an envelope and sample. -/
-structure SleepyLayer1 (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
-  frames : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → AnchoredFrames r
-  EventSafety : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
-    AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
-    EventWithin r i x → EventWithin r i y → CompatibleNodes r x y
-  OutputProvenance : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ y i, HonestCut r y i →
-    let c := confirmedReadAtCut r y i
-    let L := Reads.atCut r y i
-    (∃ B ∈ L.node.fg.tree, B.root = c.root) ∧
-      (Anchored r i c ∨ RunExtends r c ⟨L.node.fg.F.root,.pending⟩)
-  Extension : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
-    AnchoredFrames r → ∀ y i j, i ≤ j → ReadyCut r y i → ReadyCut r y j →
-    RunExtends r (confirmedReadAtCut r y i) (confirmedReadAtCut r y j)
-  SourceProvenance : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ y i p Φ B,
-    r.2.point.HonestAt y (evtTime r i) → ReportEntry r y i p Φ B →
-    ∃ R ∈ Φ.tree, eraseBlock R = B ∧ (R.root = ep.genesisRoot ∨ Φ.Anc R Φ.F ∨
-      ∃ j q x, Earlier j q i p ∧ r.2.point.HonestAt y (evtTime r j) ∧ ConfirmedEvent r y j q x ∧
-        RunExtends r ⟨R.root,.pending⟩ x)
-  ProposalCoverage : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
-    AnchoredFrames r → ∀ i B, Proposed ep r i B →
-    let t := evtTime r i
-    ReadyRead ep r (r.2.key B.proposer) t → r.2.point.HonestAt (r.2.key B.proposer) (t + r.1.ΔAC) →
-    ∀ y u, t + 6*r.1.ΔAC ≤ u →
-    ReadyRead ep r y u → RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y u)
 
 end Consensus.EpbsGoldilocks
 
