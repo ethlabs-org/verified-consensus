@@ -336,8 +336,9 @@ private theorem dutyStep_voteIO (v : V)
     v nd d
 
 /-- **Every engine state holds the node's own vote authentication**: the generic `cut_io` at
-Goldilocks' laws (`init` installs `rho.voteIO v` and every handler keeps it). -/
-theorem stateAt_voteIO (v : V) (i : Nat) : (stateAt S rho hn v i).voteIO = rho.voteIO v :=
+Goldilocks' laws (`init` installs `voteAuth (rho.membership v)` and every handler keeps it). -/
+theorem stateAt_voteIO (v : V) (i : Nat) :
+    (stateAt S rho hn v i).voteIO = voteAuth (rho.membership v) :=
   stateAt_voteIO_of_trace S rho hn (NodeAsChainShape.CanonicalTrace.Encoding.OpLaws.cut_io
     (traceEncoding_opLaws S hn) (traceEncoding_ioLaws S hn) rho) v i
 

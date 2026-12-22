@@ -281,7 +281,7 @@ def forgedProposal : Model.Run (compiled trivialFamily) point3.env :=
       [.deliver 1 (.mk (.signed ⟨1, by simp⟩ (ShapeRole.proposer 0))
         (.item ⟨.root, 0, 0, ()⟩) []) 0]
       (pkiFin 3) sel3 (fun _ _ => []) (fun _ _ => []) (fun _ => 1)
-      (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ _ => 0)
 
 /-- The forged run has an admissible selection, and is invalid. -/
 theorem forgedProposal_invalid : forgedProposal.SelValid ∧ ¬ forgedProposal.ExecutionValid := by

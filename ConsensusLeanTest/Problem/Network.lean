@@ -307,7 +307,7 @@ open Consensus.Model in
 def deliveredRun (o : (protoOf Model.family Model.env).Object) : Run Model.family Model.env :=
   Run.mk (fun _ => ∅) monotone_const 5 [.deliver 1 o 1] (pkiFin 2) Model.sel
       (fun _ _ => []) (fun _ _ => [])
-      (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ => 0) (fun _ _ _ => 0)
 
 open Consensus.Model in
 /-- The delivery is a receipt in the system's log, tagged with the run's
@@ -364,7 +364,8 @@ theorem silent_run_valid (O : OutputSchema) (F : ProtocolFamily O) (V : Type) [F
           (∀ t', t' ≤ max t g' + E.ΔAC - 1 → ¬ rho.releases w o t') →
           ¬ CommLog.PSync rho.point rho.log g' := by
   obtain ⟨relay, events, hv, he⟩ :=
-    canonical_run_from O F V E faultyAt hmono horizon hh key sel hsel submit hash (fun _ _ _ => 0) (horizon + 1)
+    canonical_run_from O F V E faultyAt hmono horizon hh key sel hsel submit hash (fun _ _ _ => 0)
+      (horizon + 1)
   refine ⟨relay, events, hv, ?_, ?_⟩
   · intro w o t hr
     have hq := he.quiet w o t hr
@@ -391,7 +392,7 @@ def tickedRun : Run Model.family Model.env :=
   Run.mk (fun _ => ∅) monotone_const 2
       [.tick 0 0, .tick 1 0, .tick 0 1, .tick 1 1, .tick 0 2, .tick 1 2] (pkiFin 2)
       Model.sel (fun _ _ => []) (fun _ t => if t = 1 then [42] else []) (fun _ => 0)
-      (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ _ => 0)
 
 open Consensus.Model in
 theorem tickedRun_valid : tickedRun.ExecutionValid := by

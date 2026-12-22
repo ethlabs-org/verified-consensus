@@ -870,7 +870,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
     rw [stateAt_eq] at hmv
     have hm' : (shapeOf S hn (rho.stateBefore 0 v)).node.ac.mayVote m.slot = true := hm
     rw [hmv] at hm'
-    exact ⟨_, rho.voteIO_own_isSome (of_decide_eq_true hm') _⟩
+    exact ⟨_, congrArg (Option.map _) (rho.membership_own_eq (of_decide_eq_true hm'))⟩
   · intro nd t _ hi
     rw [NodeAsChainShape.CanonicalTrace.afterClock_eq]
     exact hi

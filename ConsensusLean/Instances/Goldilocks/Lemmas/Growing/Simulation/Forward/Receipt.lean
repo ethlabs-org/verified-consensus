@@ -60,7 +60,7 @@ the delivery's group, no earlier than the stamp. -/
 private theorem received_voteForward_processAt_at (hv : rho.ExecutionValid)
     {source i : Nat} {x : Fin (Fintype.card V)} {v : V} {τ u : Time}
     {receipt : Wire (Fintype.card V) S.vote} {m : AC.Vote (Fintype.card V)} {z : Nat}
-    (hcheck : rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true)
+    (hcheck : voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true)
     (hx : rho.key x ∉ rho.faultyAt τ) (hs : rho.SendsAt (rho.key x) source τ)
     (hfirst : ∀ j < source,
       Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z] ∉
@@ -101,9 +101,9 @@ private theorem received_voteForward_processAt_at (hv : rho.ExecutionValid)
   have hw : NodeAsChainShape.CanonicalTrace.wireOf e receipt = receipt :=
     NodeAsChainShape.CanonicalTrace.wireOf_eq e receipt
   have hcan := canonEvent_voteObj (sp := S.params (pubOf E) hn)
-    (binding := S.vote) (rho.voteIO v) (Model.digests rho.hash receipt) m z
-  rw [ite_eq_left (show (rho.voteIO v).check m.val (S.vote.voteRole m.slot) (encodeVote m) z = true
-    from hcheck)] at hcan
+    (binding := S.vote) (voteAuth (rho.membership v)) (Model.digests rho.hash receipt) m z
+  rw [ite_eq_left (show (voteAuth (rho.membership v)).check m.val (S.vote.voteRole m.slot)
+    (encodeVote m) z = true from hcheck)] at hcan
   obtain ⟨k, hlo, hhi, hp, ht⟩ :=
     NodeAsChainShape.CanonicalTrace.received_carried_message_processAt e rho he
       (w := voteObj (binding := S.vote) m z)
@@ -114,7 +114,7 @@ private theorem received_voteForward_processAt_at (hv : rho.ExecutionValid)
       (hw.symm ▸ (by rw [hro]; exact List.mem_singleton_self _))
       (by
         rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
-          NodeAsChainShape.CanonicalTrace.voteIOAt_eq]
+          NodeAsChainShape.CanonicalTrace.membershipAt_eq]
         exact hcan)
   exact ⟨k, hlo, hhi, hp, ht, htime⟩
 
@@ -124,7 +124,7 @@ The source alternative is not itself a fresh-processing claim. -/
 theorem held_voteForward_source_or_process_at (hv : rho.ExecutionValid)
     {source : Nat} {x y : Fin (Fintype.card V)} {τ d : Time}
     {m : AC.Vote (Fintype.card V)} {z : Nat}
-    (hcheck : rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true)
+    (hcheck : voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true)
     (hx : rho.key x ∉ rho.faultyAt τ) (hs : rho.SendsAt (rho.key x) source τ)
     (hfirst : ∀ j < source,
       Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z] ∉

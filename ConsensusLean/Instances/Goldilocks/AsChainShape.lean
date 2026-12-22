@@ -171,7 +171,7 @@ def decodeInfo (n : Nat) (i : Info) : Option (List (FG.Att n) × Payload n) := d
 /-- The protocol data a node signs in the `.poll` role, or relays unsigned (`n`-independent, as
 `Info`: the family fixes one body type for every parameter set). -/
 inductive Body where
-  /-- A head vote (an AC message) with its authentication evidence `z`, signed together. -/
+  /-- A head vote (an AC message) with its membership proof `z`, signed together. -/
   | vote (v : WireVote) (z : Nat)
   /-- An FG attestation. -/
   | att (a : WireAtt)
@@ -303,7 +303,7 @@ abbrev Wire (n : Nat) (binding : VoteBinding := stock) := ShapeObj n binding.Kin
 variable (sp : ACParams)
   {binding : optParam VoteBinding stock}
 
-/-- The canonical object of a vote with evidence `z`: signed by its validator in the binding's
+/-- The canonical object of a vote with proof `z`: signed by its validator in the binding's
 effective vote role, carrying nothing. -/
 def voteObj {n : Nat} (v : Vote n) (z : Nat) :
     Wire n (binding := binding) :=
@@ -321,7 +321,7 @@ def voteBody : Body → Bool
 
 /-- **The presented signed vote** of a received object: a head-vote body signed by its decoded
 validator in the binding's vote role of its slot, carrying nothing, with its claimed signer, role,
-vote data and evidence. A parser, not a membership test; `none` for anything else. -/
+vote data and proof. A parser, not a membership test; `none` for anything else. -/
 def presented {n : Nat} :
     Wire n (binding := binding) →
       Option ((Fin n × ShapeRole binding.Kind × WireVote) × Nat)
@@ -333,8 +333,8 @@ def presented {n : Nat} :
 
 /-- **The vote authentication a Goldilocks node holds** (installed at `init`, kept across restarts):
 `check k r w z` verifies the proof `z` shown with vote data `w` claimed signed by key `k` in role
-`r`; `own r w` gives the proof for the node's *own* vote data `w` in role `r` (`none` when its key is
-not selected for `r`). -/
+`r`; `own r w` gives the proof for the node's *own* vote data `w` in role `r` (`none` when its key
+is not selected for `r`). -/
 structure VoteAuth (n : Nat) (binding : VoteBinding := stock) where
   check : Fin n → ShapeRole binding.Kind → WireVote → Nat → Bool
   own : ShapeRole binding.Kind → WireVote → Option Nat
@@ -482,12 +482,12 @@ structure State (binding : VoteBinding := stock) where
 
 variable {sp}
 
-/-- The own evidence for an own vote: the node's issuer in the vote's role. -/
+/-- The own proof for an own vote, in the vote's role. -/
 def ownToken (io : VoteAuth sp.n binding) (v : Vote sp.n) : Option Nat :=
   io.own (binding.voteRole v.slot) (encodeVote v)
 
-/-- The votes the cuts emit, as bodies to release, each with its own evidence; a vote without
-evidence is not released. -/
+/-- The votes the cuts emit, as bodies to release, each with its own proof; a vote without
+a proof is not released. -/
 def emitted (io : VoteAuth sp.n binding) (cs : List (Cut (goldilocksNode sp))) : List Body :=
   cs.flatMap fun
     | .ac ℓ => ℓ.emits.filterMap fun e =>
@@ -550,7 +550,7 @@ def queueAccepted (st : State sp (binding := binding))
 insertions. Candidate votes come from message calls and own emissions (a block call admits no
 vote, and neither does restart stamping). The pool difference preserves admission's duplicate and
 two-vote-cap checks. A fresh received vote is queued with the exact object it arrived in
-(`origin`); a fresh own vote with its own signed object and the same evidence as its release. -/
+(`origin`); a fresh own vote with its own signed object and the same proof as its release. -/
 def apply (st : State sp (binding := binding))
     (origin : Option (Wire sp.n (binding := binding)))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp))) :
@@ -581,7 +581,7 @@ def apply (st : State sp (binding := binding))
 
 variable (sp) in
 /-- The vote a received object is the canonical object of (`voteObj`), when the node's verifier
-accepts its evidence: the presented signed vote (`presented`), checked by `io.check`. A vote that
+accepts its proof: the presented signed vote (`presented`), checked by `io.check`. A vote that
 fails the check makes no message call. -/
 def decodeVoteObj (io : VoteAuth sp.n binding) (o : Wire sp.n (binding := binding)) :
     Option (Vote sp.n) :=

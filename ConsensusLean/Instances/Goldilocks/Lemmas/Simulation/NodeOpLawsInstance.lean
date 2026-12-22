@@ -241,7 +241,7 @@ theorem traceEncoding_ioLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
   traceEncoding_induction S hn (fun e _ io => e.IOLaws io) <| by
   intro e _
   exact {
-    init_io := fun _ _ _ => rfl
+    init_io := fun _ _ => rfl
     setNode_io := fun _ _ => rfl
     setDue_io := fun _ _ => rfl
     applyCuts_io := fun _ _ _ => rfl
@@ -277,7 +277,7 @@ theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
       dsimp only
       split <;> first | exact ⟨⟨[], rfl⟩, rfl, rfl⟩ | exact ⟨⟨[_], rfl⟩, rfl, rfl⟩
     wake_obs := fun _ _ _ => ⟨rfl, rfl⟩
-    init_obs := fun _ _ _ => ⟨rfl, rfl⟩
+    init_obs := fun _ _ => ⟨rfl, rfl⟩
     clock_obs := fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
     voteIO := ⟨_, hio⟩
     propose_eq := rfl

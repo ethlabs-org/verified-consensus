@@ -35,7 +35,7 @@ def payload (nested role : Bool) : (protoOf family env).Object :=
 
 def arrival (t : Time) (nested role : Bool) : Run family env :=
   Run.mk faults faults_mono 2 [.deliver 0 (payload nested role) t] (pkiFin 2) sel
-    (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+    (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
 /-- At key exposure, no earlier honest release is required, even for a nested signature. -/
 theorem arrival_at_compromise_unforgeable (nested role : Bool) :
@@ -130,8 +130,7 @@ def forgedBit : (protoOf bitFamily bitEnv).Object :=
 def growthRun : Run bitFamily bitEnv :=
   Run.mk faults faults_mono 1
     [.tick 0 0, .tick 1 0, .tick 0 1, .deliver 0 forgedBit 1]
-    (pkiFin 2) sel (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim)
-    (fun _ _ => false)
+    (pkiFin 2) sel (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
 /-- Non-vacuity at L1: the honest release and the post-exposure forgery share a valid run. -/
 theorem growth_run_valid : growthRun.ExecutionValid := by

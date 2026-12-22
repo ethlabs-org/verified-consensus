@@ -531,7 +531,7 @@ theorem wire
     obtain ⟨_, v, _, _, w, _, _, hc⟩ | ⟨a, h, -⟩ := delivery_group_source e rho hg rfl
     swap
     · cases h
-    apply hmsg (io := voteIOAt e rho v) (w := w)
+    apply hmsg (io := e.auth (membershipAt e rho v)) (w := w)
     rw [receiverCodec_eq] at hc
     unfold canonEvent at hc
     split at hc <;> cases hc

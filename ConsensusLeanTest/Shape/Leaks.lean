@@ -261,11 +261,11 @@ theorem fabricated :
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema
     (compiled (family false false true)) (Fin 1) env (fun _ => ∅) monotone_const
     0 le_rfl (pkiFin 1) testSel
-    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun q => q.2.2.elim) (fun _ _ => false)
+    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun _ _ _ => 0)
     (fun _ => ⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩) 0
   let r : Model.Run (compiled (family false false true)) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 0 es (pkiFin 1) testSel
-      (fun _ _ => []) relay goodHash (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ => []) relay goodHash (fun _ _ _ => 0)
   have hv := hc.outputValid ⟨env, r⟩ valid (fun _ => rfl) .available () rfl 0
     0 (Nat.zero_le _) (by simp [EnvPoint.HonestAt, r, Model.Run.point])
   obtain ⟨_, _, _, _, hmem⟩ := hv.2.2 fab (List.mem_singleton_self _)

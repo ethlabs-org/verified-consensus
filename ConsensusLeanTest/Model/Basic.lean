@@ -90,7 +90,7 @@ carrier-first refuses the carrier without retry. An unselected duty releases nei
 theorem signed_batch_carried_order :
     let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
       Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
-        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
     let parent := Obj.mk (.signed (0 : Fin 1) false) (.item ()) []
     let child := Obj.mk (.signed (0 : Fin 1) false) (.data ()) [parent]
     (rho.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [parent, child] ∧
@@ -131,7 +131,7 @@ theorem sel_valid (rho : Run family env) (h : rho.sel = sel) : rho.SelValid := b
 survives restarts and is available to the next clock. -/
 def relayedRun : Run family env :=
   Run.mk (fun _ => ∅) monotone_const 5 [.restart 0 3] (pkiFin 2) sel (fun _ _ => [])
-      (fun _ t => if t = 2 then [42] else []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ t => if t = 2 then [42] else []) (fun _ => 0) (fun _ _ _ => 0)
 
 theorem injected_held : CommLog.TxHeld relayedRun.log 0 42 3 :=
   ⟨2, by decide, by decide, by simp [relayedRun, Run.log, Run.inbox]⟩
@@ -170,7 +170,7 @@ admissible selection but violates `Credentials`. -/
 def forgedRun : Run family env :=
   Run.mk (fun _ => ∅) monotone_const 5
       [.deliver 0 (.mk (.signed 1 true) (.data ()) []) 0] (pkiFin 2) sel
-      (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
 theorem forged_role_invalid : forgedRun.SelValid ∧ ¬ forgedRun.Credentials := by
   refine ⟨sel_valid _ rfl, ?_⟩
@@ -230,7 +230,7 @@ has no idle guard. -/
 theorem conflictsTrue_guard_fires :
     let rho : Run (O := schema) familyC (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
       Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
-        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
     let c := Obj.mk (.signed (0 : Fin 1) false) (.data ()) []
     (rho.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [c] ∧
       rho.dutyRefusals 0 ⟨(), []⟩ (0 : Time) = [c] := by

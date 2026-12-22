@@ -518,8 +518,8 @@ theorem time_le_of_lt (hs : rho.events.Pairwise Event.keyLe) {i j : Nat}
   · exact h.le
   · exact h.le
 
-/-- **The schedule is a valid execution** when the selection is admissible and every injected object is signed only by keys compromised at its delivery
-time, each selected for its role. -/
+/-- **The schedule is a valid execution** when the selection is admissible and every
+injected object is signed only by keys compromised at its delivery time, each selected for its role. -/
 theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
     (hdelay : ∀ e, 0 ≤ delay e)
     (hfaulty : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ u, rho.signerOf d = some u →

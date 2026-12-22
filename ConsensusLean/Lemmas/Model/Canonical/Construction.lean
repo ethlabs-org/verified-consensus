@@ -99,7 +99,8 @@ theorem eagerRelay_txs {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fin
 
 /-- The canonical schedule with GST `g` is a valid execution. -/
 private theorem Run.canonical_valid {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V]
-    [DecidableEq V] {E : Env V} (base : Run F E) (hh : 0 ≤ base.horizon) (hsel : base.SelValid) (g : Time) :
+    [DecidableEq V] {E : Env V} (base : Run F E) (hh : 0 ≤ base.horizon) (hsel : base.SelValid)
+    (g : Time) :
     (base.withEvents (base.canonicalEvents g)).ExecutionValid :=
   base.canonical_valid_of g hh
     ((base.withEvents (base.canonicalEvents g)).unforgeable_of_causal (base.canonical_causal g))

@@ -89,12 +89,12 @@ theorem simTraceAt_msgCall_member (hv : rho.ExecutionValid) (hK : K.BindsSel rho
   obtain ⟨_, v, _, _, w, _, _, hd, _, _⟩ :=
     NodeAsChainShape.CanonicalTrace.simTraceAt_msgCall_delivered e rho hc
   rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
-    NodeAsChainShape.CanonicalTrace.voteIOAt_eq] at hd
-  have hd' : decodeVoteObj (S.params (pubOf E) hn) (binding := S.vote) (rho.voteIO v) w =
-      some m := hd
+    NodeAsChainShape.CanonicalTrace.membershipAt_eq] at hd
+  have hd' : decodeVoteObj (S.params (pubOf E) hn) (binding := S.vote)
+      (voteAuth (rho.membership v)) w = some m := hd
   obtain ⟨data, token, _, hcheck⟩ := decodeVoteObj_verified
-    (sp := S.params (pubOf E) hn) (binding := S.vote) (rho.voteIO v) hd'
-  exact ((hv.credentials.1.2 m.val (S.vote.voteRole m.slot) data token).mp hcheck).2.1
+    (sp := S.params (pubOf E) hn) (binding := S.vote) (voteAuth (rho.membership v)) hd'
+  exact ((voteCheck_iff S rho).mp hcheck).2.1
 
 /-- **The installed permission is the committee**: a node may vote in slot `s` iff it is in
 `K.committee s`, at every cut and for every node. -/
