@@ -1,0 +1,8 @@
+# LaTeX build output (build with latexmk; see the README.md of each tex folder)
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.pdf
+*.synctex.gz

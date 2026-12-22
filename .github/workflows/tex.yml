@@ -1,0 +1,53 @@
+# Compiles every TeX document under specs/ on its own, when specs/** changes. A file in a `shared/` folder is a part
+# that the documents include. An undefined or doubly defined reference fails too; latexmk only warns about it.
+name: tex
+
+on:
+  push:
+    branches: [main]
+    paths: ["specs/**", ".github/workflows/tex.yml"]
+  pull_request:
+    paths: ["specs/**", ".github/workflows/tex.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tex:
+    name: Compile specs/**/*.tex
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends latexmk texlive-latex-extra texlive-science \
+            texlive-pictures texlive-fonts-recommended
+
+      - name: Compile each document
+        run: |
+          set -euo pipefail
+          mapfile -t docs < <(find specs -name '*.tex' -not -path '*/shared/*' | sort)
+          ((${#docs[@]})) || { echo "::error::no TeX document under specs/"; exit 1; }
+          rc=0
+          for f in "${docs[@]}"; do
+            log="${f%.tex}.log"
+            if ! latexmk -cd -pdf -interaction=nonstopmode -halt-on-error "$f" > "$RUNNER_TEMP/out" 2>&1; then
+              tail -n 40 "$RUNNER_TEMP/out"; echo "::error file=$f::does not compile"; rc=1
+            elif grep -qE '^LaTeX Warning: There were (undefined references|multiply-defined labels)' "$log"; then
+              grep -A1 -E '^LaTeX Warning: (Reference|Citation|Label) ' "$log" | sort -u
+              echo "::error file=$f::undefined or doubly defined reference"; rc=1
+            else
+              echo "ok $f"
+            fi
+          done
+          exit "$rc"

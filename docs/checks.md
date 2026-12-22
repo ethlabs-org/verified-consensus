@@ -50,7 +50,8 @@ Only an unsplit `--full` ends with `check.sh: ALL CHECKS PASSED`; a `--split` pa
 CI is GitHub Actions. A green CI result means the GitHub check of the commit: `check`
 (`.github/workflows/ci.yml`: the fast tier and the review boundary) on every pull request and every push to
 `main`, and `full` (`.github/workflows/full.yml`: the full tier, in two parallel parts) nightly at 03:17 UTC, on
-`milestone*`/`release*` tags and on demand. `check` runs fast mode (no replay, `lake check` or comparator;
+`milestone*`/`release*` tags and on demand. `tex` (`.github/workflows/tex.yml`) compiles every TeX document under
+`specs/` on its own when `specs/**` changes. `check` runs fast mode (no replay, `lake check` or comparator;
 check-decls, axiom audit, snapshot diff and review pins included) on every pull request (its merge commit) and every
 push to `main`, with docs-only changes in `--changed` mode, plus review-boundary and its self-test. Review-boundary
 accepts a read-back line only as `Fidelity read-back: PASS` alone or followed by a space or `(` and an explanation,

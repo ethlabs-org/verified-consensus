@@ -1,3 +1,13 @@
+\documentclass{article}
+\input{../../goldilocks/tex/shared/preamble}
+
+\title{ePBS Goldilocks}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
 \section{Overview}
 The refined read extends the available chain in the shared composition.
 The finality gadget sees beacon roots, never distinct roots for status children.
@@ -43,7 +53,7 @@ envelope is processed before the block, a FULL binding of a held parent never wa
 payload. Carried objects are still processed before
 the block that carries them.
 
-\section{Schedule}
+\section{Schedule}\label{sec:ac-schedule}
 Slot $s$ starts at $t_s=4\Delta s$. By $t_s+\Delta$, C1 votes for a refined
 head. At the origin every block receives PENDING, whether built externally or
 by its proposer, even if its payload is already received. Only inherited FULL
@@ -71,7 +81,10 @@ requires the verified envelope, whose receipt is the payload receipt. This duty 
 The single selected proposer takes the first external bid for the slot, or
 builds from its own current inputs if there is none.
 
-\section{Votes and views}
+The timeout delay $\delta_{\mathrm{t}}\geq0$ of the finality gadget (Section~\ref{sec:fg-state}), in slots, is a
+parameter of the protocol.
+
+\section{Votes and views}\label{sec:ac-views}
 Each role retains at most two different authenticated ballots per signer per
 slot. Duplicate packets are not votes. HEAD freezes at $t_s+3\Delta$:
 hold items stamped strictly before the freeze; mark only support whose
@@ -288,3 +301,5 @@ The final read ends at the finalized beacon,
 with a payload status only for its strict ancestors, one binding block later.
 Concatenate each beacon's input and each FULL envelope's transactions in chain
 order, suppressing duplicates. The FG receives only beacon roots.
+
+\end{document}
