@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedReads
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedStatusFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ConfWalkDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSameSlot

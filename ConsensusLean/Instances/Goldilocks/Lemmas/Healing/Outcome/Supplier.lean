@@ -1,7 +1,7 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierViews
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.UnanimityWalk
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain

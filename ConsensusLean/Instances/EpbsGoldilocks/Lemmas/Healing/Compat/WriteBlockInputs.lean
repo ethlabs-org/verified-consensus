@@ -1,8 +1,9 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteBlockViable
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteInputs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest

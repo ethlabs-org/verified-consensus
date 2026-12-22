@@ -7,7 +7,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Nativ
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalFramePersistence
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Participation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.ACRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeNoVeto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views

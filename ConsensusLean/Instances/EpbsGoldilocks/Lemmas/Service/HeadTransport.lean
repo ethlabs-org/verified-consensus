@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.EarlierHead
+public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries

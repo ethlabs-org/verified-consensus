@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Targets
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Accountability
 
 public section
 namespace Consensus.Goldilocks.Dynasty

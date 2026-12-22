@@ -1,6 +1,9 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.HistoricalFacts
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.ReadRecord
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.SelectedReadRecord
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedTickPrefix
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Joined
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedSourceCalls
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.CommitteeBounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePrefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.ReadRecord

@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Decoder
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Chains
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.ReadAuth
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Coherence
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 

@@ -3,7 +3,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 
 public section

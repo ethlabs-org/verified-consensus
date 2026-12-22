@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Evidence
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Targets
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Accountability
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Lemmas.Tactic.Linarith

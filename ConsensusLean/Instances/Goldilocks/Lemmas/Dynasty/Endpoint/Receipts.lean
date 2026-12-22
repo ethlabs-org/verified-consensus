@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Targets
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Accountability
 public import ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape
 public import ConsensusLean.Lemmas.Model.Candidates
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto

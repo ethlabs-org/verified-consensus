@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedActions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedDelivery
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedHistory
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedReader
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Projection
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedFGActions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedFGDelivery
 import ConsensusLean.Lemmas.Model.Candidates
