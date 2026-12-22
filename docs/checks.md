@@ -180,7 +180,7 @@ Spec drift is checked by the snapshot diff, committed with each change.
   changes the snapshot.
 - **Protected-surface drift:** the same generator and verdict over the **protected surface**, against one file per
   surface, `scripts/instance-spec-snapshot/<surface>.txt`: `goldilocks` (the static Goldilocks instance), `epbs`
-  (`Instances/EpbsGoldilocks`), `dynamic` (`Dynamic/**` and `Instances/Goldilocks/Dynasty/**`) and
+  (`Instances/EpbsGoldilocks`) and
   `dynasties` (`Instances/Goldilocks/{TableRule,DynastyRule}/**`), so a reviewer of one surface reads only its own diff. A module's surface is the `surface` of its layer (the inventory's 7th column);
   `check-boundaries.py` requires one from `[checks] protected_surfaces` on every protected layer and on the layer of
   every module of the protected surface, none on a trusted layer, and a module for every listed surface; step 4

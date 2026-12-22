@@ -94,7 +94,7 @@ status) and `docs/decisions.md` (the design rationale). Checks and CI tiers: `do
 - **Spec snapshot:** a Spec change fails step 4 until `scripts/spec-snapshot.txt` is regenerated
   (`scripts/check.sh --update-snapshot`, which then fails on purpose) and the diff is committed for review. So
   does a change of an instance Spec/Statements module or another module of the protected surface (TRUST.md), with
-  its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynamic`, `dynasties`:
+  its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynasties`:
   the `surface` of its layer in `scripts/boundaries.toml`).
 - **Cited names:** every `Consensus.`-prefixed token in `docs/roadmap.md`, `docs/goldilocks-mapping.md` and `docs/epbs-goldilocks-mapping.md`
   (`doc_name_files` in `scripts/boundaries.toml`) is a fully qualified declaration name listed in
