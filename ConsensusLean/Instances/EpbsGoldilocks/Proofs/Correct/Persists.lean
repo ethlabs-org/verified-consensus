@@ -57,6 +57,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 set_option linter.style.longFile 3100
 
@@ -1034,17 +1035,9 @@ private theorem outage_replay_faults_lt_q {r : (epbsSystem ep V).Run} {T b₀ b�
     let t := r.2.cutTime (j + 1)
     ({k | r.2.point.HonestAt (r.2.key k) t} : Set (Fin (Fintype.card V)))ᶜ.ncard <
       (Family.params (Reads.atCut r y j)).toParams.fg.q := by
-  intro t
-  have hEq : ({k | r.2.point.HonestAt (r.2.key k) t} : Set (Fin (Fintype.card V)))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt t) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  rw [hEq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-  · have tr := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    exact outage_fg_faults_lt hout (tr.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj.1)
-      (tr.cutTime_le_horizon (j + 1) hj.1)
-  · rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
+  have tr := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+  exact (outage_fgMeetBudget hout (tr.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj.1)
+    (tr.cutTime_le_horizon (j + 1) hj.1)).honestKeys
 
 /-- A non-PENDING prefix can stop at its viable beacon or proceed through a
 viable child binding its status. An equal-root row only witnesses the beacon. -/
@@ -2122,7 +2115,8 @@ theorem outage_finalized_compatible {r : (epbsSystem ep V).Run} {T b₀ b₁ : T
     rw [hg] at hpath
     exact Or.inr (runExtends_trans hpath genesis)
   · obtain ⟨Y, hY, row, hrow, hH, _, hT⟩ :=
-      ProtocolBlocks.J_honest_att hr (outage_replay_faults_lt_q clean.1 hout hj) (H := 0)
+      ProtocolBlocks.J_honest_att hr
+        (ProtocolBlocks.certRows_of_card hr (outage_replay_faults_lt_q clean.1 hout hj)) (H := 0)
         (Nat.pos_of_ne_zero h0)
     rcases outage_replayed_row_pending_compatible clean hj.1 locks hY hrow hH with ha | ha
     · rw [hT] at ha

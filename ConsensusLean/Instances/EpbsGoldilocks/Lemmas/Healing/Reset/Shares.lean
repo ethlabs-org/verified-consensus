@@ -12,6 +12,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -161,15 +162,6 @@ theorem resetHeight_le_hmax_after_service (hv : (epbsSystem ep V).Valid r)
     exact (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
       (k + 1) i (by omega) hcut_le).trans ht
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hncard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
     exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
       linarith only [hfault])
@@ -205,16 +197,16 @@ theorem resetHeight_le_hmax_after_service (hv : (epbsSystem ep V).Valid r)
       exact evTime_nonneg r.2 hv j
     · intro l hl
       exact hmon (by omega) hj.1
-  have hq : Hᶜ.ncard < 2 * (Family.params (Reads.atCut r x i)).toParams.fg.q - Fintype.card V := by
-    change Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
+  have hq : Hᶜ.ncard < 2 * (Family.params (Reads.atCut r x i)).toParams.fg.q - Fintype.card V :=
+    (fgShareBudget_of_faultCount hfault).honestKeys
   have hF {k : Nat} (hk : k ≤ j) :
       Anc (HonestBlocks r) (Reads.atCut r y k).node.fg.F B := by
     have hle : (Reads.atCut r y k).node.fg.hmax ≤ ((Reads.atCut r x i).node.fg.σ B.root).h :=
       hBh.symm ▸ hxe.symm ▸ (hmax_mono_atCut (r := r) y hk).trans hlow.le
     have ha := ProtocolBlocks.F_anc_of_hmax_le_of_safe (reachable_atCut y k) hRx hcoh
-      (hys hk) hxs (V := H) hq (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
-        hsafe ⟨C, hys hk hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hle
+      (hys hk) hxs
+      (ProtocolBlocks.certsAgreeWith_of_safe (V := H) (reachable_atCut y k) hRx hq
+        fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv => hsafe ⟨C, hys hk hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hle
     exact ha.mono hxs
   have hBy : B ∈ (Reads.atCut r y j).node.fg.tree := by
     rcases held_atCut_source x i hB with hg | ⟨k, hk, ha⟩
@@ -265,8 +257,10 @@ private theorem held_fgBeforeCall_of_relay (hv : (epbsSystem ep V).Valid r)
       ((hmax_bounds_fgBeforeCall y j q).1.trans hle)
     have hys := hsub hj.1 (show k ≤ j+1 by omega) hy
     have ha := ProtocolBlocks.F_anc_of_hmax_le_of_safe (reachable_atCut y k)
-      (reachable_fgBeforeCall x i p) hcoh hys hxs (V := H) hq
-      (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv => hsafe ⟨C, hys hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hhk
+      (reachable_fgBeforeCall x i p) hcoh hys hxs
+      (ProtocolBlocks.certsAgreeWith_of_safe (V := H) (reachable_atCut y k)
+        (reachable_fgBeforeCall x i p) hq fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
+          hsafe ⟨C, hys hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hhk
     exact ha.mono hxs
   apply (fgBeforeCall_tree_bounds y j q).1
   rcases held_atCut_source x (i+1) ((fgBeforeCall_tree_bounds x i p).2 hB) with hg | ⟨k, hk, ha⟩
@@ -354,8 +348,10 @@ theorem frameWindow_of_constant_key (hv : (epbsSystem ep V).Valid r)
     have hys := fgBeforeCall_honestBlocks (p := q) hv (isCall_of_log_index hq').1 hy
     have hJ : Y.hj = X.hj := by omega
     exact ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe (reachable_fgBeforeCall y j q)
-      (reachable_fgBeforeCall x i p) hcoh hys hxs hq
-      (fun a b ⟨B,hB,ha⟩ ⟨C,hC,hb⟩ h => hsafe ⟨B,hys hB,ha⟩ ⟨C,hxs hC,hb⟩ h) hJ
+      (reachable_fgBeforeCall x i p) hcoh hys hxs
+      (ProtocolBlocks.certsAgreeWith_of_safe (reachable_fgBeforeCall y j q)
+        (reachable_fgBeforeCall x i p) hq fun a b ⟨B, hB, ha⟩ ⟨C, hC, hb⟩ h =>
+          hsafe ⟨B, hys hB, ha⟩ ⟨C, hxs hC, hb⟩ h) hJ
   · by_cases hn : 0 < Fintype.card V
     · obtain ⟨y⟩ := Fintype.card_pos_iff.mp hn
       let S := Family.params (Reads.atCut r y 0)
@@ -434,23 +430,11 @@ private theorem height_one_sign_of_held (hv : (epbsSystem ep V).Valid r)
     ∃ v j row, r.2.point.HonestAt v (max (resetCut r g) (evtTime r j)) ∧ SignAt r v j row ∧
       row.h = resetHeight r g + 1 ∧ evtTime r j ≤ evtTime r i := by
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hncard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y (i + 1))).toParams.fg.q := by
-    have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hfault])
-    change Hᶜ.ncard < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y (i + 1))).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hfault).meet.honestKeys
   obtain ⟨C, hCB, row, hrow, hH, he⟩ := ProtocolBlocks.exists_honest_att_of_lt
-    (reachable_atCut y (i + 1)) hq hB (resetHeight r g + 1) (by omega) hh
+    (reachable_atCut y (i + 1)) (ProtocolBlocks.certRows_of_card (reachable_atCut y (i + 1)) hq)
+    hB (resetHeight r g + 1) (by omega) hh
   have hC : C ∈ (Reads.atCut r y (i + 1)).node.fg.tree := by
     by_cases h : C = B
     · exact h.symm ▸ hB
@@ -570,22 +554,8 @@ private theorem honestBlocks_subset_heldBlocks :
 theorem horizon_faults_below_intersection
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V) :
     ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V := by
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  change Hᶜ.ncard < _
-  have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [H, EnvPoint.HonestAt]
-  have hcard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
-  rw [hcard]
-  have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hfault])
-  omega
+      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V :=
+  (fgShareBudget_of_faultCount hfault).honestKeys
 
 open Goldilocks FGProjection.RunCuts in
 /-- Search for a constant frame in the served pre-reset interval. The only possible
@@ -713,22 +683,11 @@ theorem high_crossing_signed_after_reset {a : Time} (hr : IsReset r g a)
       row.h = h ∧ r.2.point.HonestAt (r.2.key row.val) r.2.horizon ∧
       ∃ k ≤ i, SignAt r (r.2.key row.val) k row ∧ a ≤ evtTime r k := by
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hncard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-    have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hfault])
-    change Hᶜ.ncard < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hfault).meet.honestKeys
   obtain ⟨B, hBX, row, hrow, hH, rfl⟩ := ProtocolBlocks.exists_honest_att_of_lt
-    (reachable_fgBeforeCall y i p) hq hX h (by omega) hcross
+    (reachable_fgBeforeCall y i p)
+      (ProtocolBlocks.certRows_of_card (reachable_fgBeforeCall y i p) hq) hX h (by omega) hcross
   have hB : B ∈ (fgBeforeCall r y i p).tree := by
     by_cases h : B = X
     · exact h.symm ▸ hX
@@ -754,10 +713,9 @@ theorem reset_low_finality_at_call (hclean : CleanRun r)
   have hxs := fgBeforeCall_honestBlocks (p := p) hv hi hx
   have hys := fgBeforeCall_honestBlocks (p := q) hv hj hy
   have ha := ProtocolBlocks.F_anc_of_hj_lt_of_safe
-    (reachable_fgBeforeCall y j q) (reachable_fgBeforeCall x i p) hcoh hys hxs hq
-    (fun a b ⟨B, hB, ha⟩ ⟨C, hC, hb⟩ h =>
-      held_atts_not_slashable r hv honestBlocks_subset_heldBlocks
-        ⟨B, hys hB, ha⟩ ⟨C, hxs hC, hb⟩ h)
+    (reachable_fgBeforeCall y j q) (reachable_fgBeforeCall x i p) hcoh hys hxs
+    (certsAgreeWith_of_held r hv (reachable_fgBeforeCall y j q) (reachable_fgBeforeCall x i p)
+      (hys.trans honestBlocks_subset_heldBlocks) (hxs.trans honestBlocks_subset_heldBlocks) hq)
     hW (hlow.trans_lt hhigh)
   exact ha.mono hxs
 

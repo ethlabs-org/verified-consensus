@@ -17,7 +17,8 @@ type it is, so the kernel checks the statement against that theorem's type; the 
 obligations endpoint is proved by its milestone proof, and the headline `GoldilocksCorrect` by
 that proof and `ShapeObligations.correct`. Outage resilience and sleepy safety and liveness
 are fields of the endpoint's shape claims, not separate comparator roots. The ePBS headline
-`EpbsGoldilocksCorrectAll` is proved by `correct_of_valid` and `safety_unrestricted`, neither of
+`EpbsGoldilocksCorrectAll` is proved by `correct_all`, from `correct_of_valid` and
+`safety_unrestricted`, neither of
 which has premises.
 This module is the comparator's solution
 module (`comparator.json`). The other Goldilocks milestones are proved lemmas, pinned by
@@ -57,13 +58,12 @@ including slots beyond the horizon, in data fixed before execution, not only
 observed events. No binding premise is assumed. -/
 theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses :
     Consensus.Goldilocks.GoldilocksCorrectWithExcuses :=
-  fun S hq A V => Consensus.Model.correctProtocol_with_excuses (goldilocksCorrect S hq A V).1
+  Consensus.Goldilocks.Growing.goldilocks_correct_with_excuses
 
-/-- ePBS Goldilocks is correct: G4(a) from the run model alone (`correct_of_valid`), paired with
-the always and any-network rows on every parameter set (`safety_unrestricted`). -/
+/-- ePBS Goldilocks is correct on every valid run, its regimes occur, and its always rows hold at
+every timeout (`EpbsGoldilocks.Correct.correct_all`). -/
 theorem Consensus.EpbsGoldilocks.epbsGoldilocksCorrectAll :
     Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll :=
-  fun ep V _ _ => ⟨Consensus.EpbsGoldilocks.Correct.correct_of_valid (V := V) (ep := ep),
-    Consensus.EpbsGoldilocks.Correct.safety_unrestricted (V := V) (ep := ep)⟩
+  Consensus.EpbsGoldilocks.Correct.correct_all
 
 end

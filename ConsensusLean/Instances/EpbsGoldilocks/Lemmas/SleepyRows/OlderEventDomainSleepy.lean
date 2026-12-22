@@ -34,6 +34,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
@@ -231,26 +232,12 @@ private theorem sleepy_quorum' (hrun : SleepyRun r) {y : V} {k : Nat}
     {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon}ᶜ.ncard <
       (Family.params (Reads.atCut r y k)).toParams.fg.q := by
   have hv := hrun.1.1
-  have he : {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon}ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext x
-    simp [EnvPoint.HonestAt]
-  have hc : {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon}ᶜ.ncard =
-      r.2.point.faultCount r.2.horizon := by
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have h0 : 0 ≤ r.2.horizon := by
     have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
     have h1 : r.2.cutTime 0 ≤ r.2.cutTime k := hlaws.cutTime_mono 0 k (by omega) hk
     have h2 : r.2.cutTime k ≤ r.2.horizon := hlaws.cutTime_le_horizon k hk
     exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-  have hf2 := sleepy_faults_half hrun h0
-  rw [hc]
-  change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-  omega
+  exact (sleepy_fgMeetBudget hrun h0).honestKeys
 
 private theorem eraseBlock_root'' {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
   cases B; rfl
@@ -329,7 +316,8 @@ theorem olderEvent_domain_sleepy (hrun : SleepyRun r)
     exact released_row_comparable hrun hP hgx (attest_locks_anchored hv) hso ho hom
       (by omega) haH hEr
   have hXv : X ∈ S.toFrame.viableTree S.toFrame.tree := by
-    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS hq 0 (Pb := X)
+    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS
+        (ProtocolBlocks.certRows_of_card hRS hq) 0 (Pb := X)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))

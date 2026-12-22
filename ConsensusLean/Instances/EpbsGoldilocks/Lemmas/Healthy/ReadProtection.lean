@@ -63,6 +63,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 -- Keep the final-window assembly beside the native reader relay it invokes.
 set_option linter.style.longFile 2400
@@ -1672,7 +1673,9 @@ theorem final_window_reader_cache {P : Goldilocks.Params} [P.fg.StockRule] {ACP 
   have readBack (h : Anc U A (tr.store y j).F) : (tr.store y j).Anc A (tr.store y j).F := by
     rw [← readStore le_rfl] at h ⊢
     exact Store.anc_of_U rt hy h (Store.cache_invariants _ _ _ _ (Store.store_reachable rt hy j)).1
-  rcases run.replay_finalized_safety_upTo_at hs hi hx ht hj hy faults held hFt hFr with h | h
+  rcases run.replay_finalized_safety_upTo_at hs hi hx ht hj hy
+      (run.certsAgreeWith hs hi hx ht hj hy faults)
+      (run.certsAgreeWith ht hj hy hs hi hx (max_comm s t ▸ faults)) held hFt hFr with h | h
   · exact readBack ((covered.mono sub).trans h)
   have hFB : (tr.store x i).Anc F B := by
     obtain ⟨_, ⟨F', hF', hF'r, hF'B⟩, _⟩ := Store.entry_state_of_source _ _ _ _ reach _ held
@@ -1695,7 +1698,8 @@ theorem final_window_reader_cache {P : Goldilocks.Params} [P.fg.StockRule] {ACP 
   have hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n :=
     lt_of_le_of_lt
       (Set.ncard_le_ncard (Set.compl_subset_compl.mpr (run.antitone (le_max_right s t)))) faults
-  have hcache := ProtocolBlocks.accepted_replay_finalized_cached rt hf hy hac
+  have hcache := ProtocolBlocks.accepted_replay_finalized_cached rt hy
+    (ProtocolBlocks.certsAgreeWith_of_run rt hf hy hy _ _) hac
     ((readStore hk').symm ▸ hpostF)
     (by rw [readStore hk', ← hσ]; exact hFr)
     (by rw [readStore hk.le]; exact (grow hk.le).trans h)
@@ -1896,25 +1900,16 @@ theorem final_window_onChain_of_healthy (hn : 0 < (pubOf r.1).n) {g T : Time}
     exact hbound.trans hg
   have hobs : max (evtTime r i) T ≤ r.2.horizon :=
     max_le ((le_add_of_nonneg_right r.1.ΔAC_pos.le).trans (hT.trans ready.2.1)) ready.2.1
-  have eq : (honestAt r.2 (max (evtTime r i) T))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt (max (evtTime r i) T)) : Set V) := by
+  have heq : honestAt r.2 (max (evtTime r i) T) =
+      {k | r.2.point.HonestAt (r.2.key k) (max (evtTime r i) T)} := by
     ext k
-    simp only [Set.mem_compl_iff, mem_honestAt, Set.mem_preimage, Finset.mem_coe, not_not]
+    simp [mem_honestAt, EnvPoint.HonestAt]
     rfl
-  have hf : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    have h := healthy.2.2.2.1.1
-    change (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V at h
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [h])
   have faults : (honestAt r.2 (max (evtTime r i) T))ᶜ.ncard <
       2 * (sp ep r.1 hn).toParams.fg.q - Fintype.card V := by
-    rw [eq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have hcard := Finset.card_le_card (r.2.point.faultyAt_mono hobs)
-      change (r.2.point.faultyAt _).card < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-      change 3 * (r.2.point.faultyAt r.2.horizon).card < Fintype.card V at hf
-      omega
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+    rw [heq]
+    exact ((fgShareBudget_of_faultCount healthy.2.2.2.1.1).mono
+      (r.2.point.faultyAt_mono hobs)).honestKeys
   exact final_window_onChain hn hv run P net source hx ((le_max_left g 0).trans hg) call
     (hji.trans ready.2.1) hji ht restarts ready faults nonGenesis hspan hslot ancestry height
 

@@ -192,6 +192,23 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 -/
 #guard_msgs in #print axioms Consensus.Goldilocks.Healing.Growing.cacheAcceptance
 
+/-! The one-run headlines are the system-level statements (`CorrectProtocol`), both ways. -/
+
+/--
+info: 'Consensus.correct_iff_system' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.correct_iff_system
+
+/--
+info: 'Consensus.Goldilocks.goldilocks_correct_iff_system' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Goldilocks.goldilocks_correct_iff_system
+
+/--
+info: 'Consensus.EpbsGoldilocks.Correct.correct_iff_system' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.correct_iff_system
+
 /-- info: 'Consensus.Goldilocks.goldilocks_continues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.goldilocks_continues
 

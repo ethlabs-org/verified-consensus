@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Goldilocks.FG.Faulty
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 @[expose] public section
 
 /-! # A finalization with a faulty validator in the quorum, under `FinalizedSafety`'s premises
