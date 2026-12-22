@@ -16,7 +16,7 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 
-/-- Actual accepted-tree rows are authentic for the cohort surviving at observation, with
+/-- A held row that its signer signed while honest names an entry of the signing store, with
 honesty read at the later of each cut and a cutoff `c`. -/
 theorem local_observations
     {ini : Fin sp.n → (goldilocksNode sp).State}
@@ -24,15 +24,11 @@ theorem local_observations
     (hnc : Compose.NoCollRun dg tr) (c : Time) (Hz : Nat) (b : Time) :
     LocalSources.Observations (fun v i => (tr.state v i).fg) tr.time (fun t => H (max c t))
       tr.SignAt Hz b := by
-  intro y k hyc _ E hE _ _ W hW att ha haT haHc
+  intro y k hyc _ E hE _ _ W hW att ha haT d hdk hs hvc
   have hy := hrun.antitone (le_max_right _ _) hyc
-  have haH := hrun.antitone (le_max_right _ _) haHc
   have hk0 := hrun.time_nonneg k
   have hlek : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hrun.time_mono hq.le
-  obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
-    hrun.toLocalRun hk0 hlek hy hW ha haH
-  have hdk := hd.trans hi
-  have hv := hrun.antitone (hlek d hdk) haH
+  have hv := hrun.antitone (le_max_right _ _) hvc
   obtain ⟨Es, hEs, hEsr, hEsh⟩ := Consensus.Goldilocks.Growing.LocalRun.signAt_entry
     hrun.toLocalRun hv hs
   have hU := Compose.Growing.honest_blocks_coherent hrun hnc
@@ -44,7 +40,7 @@ theorem local_observations
   obtain rfl : Es = E := hU.1 (hsub' hEs) (hsub hE) (hEsr.trans haT)
   have hσ := σ_eq_honest_at hrun hnc (hrun.time_nonneg d)
     (fun q hq => hrun.time_mono hq.le) hv hk0 hlek hy hEs hE
-  exact ⟨d, hdk, hs, hrun.antitone (max_le_max le_rfl (hlek d hdk)) haHc, Es, hEs, hEsr, hEsh,
+  exact ⟨Es, hEs, hEsr, hEsh,
     congrArg FG.ChainState.h hσ⟩
 
 /-- The signed-source supplier includes actual source-tree membership, recovered from the

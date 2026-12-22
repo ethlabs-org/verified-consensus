@@ -7,6 +7,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 
 public section
 
@@ -175,6 +176,26 @@ theorem signedRow (h : FaultyFail tr H b)
 
 variable {y : Fin P.n} {i : Nat} {t : Time}
 
+/-- The FG state of a node honest at `t` is reachable, and each certificate on a chain that it holds
+has a row signed while its signer was honest. So the store proofs over `Store.CertRows` apply. -/
+theorem certRows (h : FaultyFail tr H b)
+    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
+    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) :
+    (tr.state y i).fg.Reachable A.genesisPayload ∧
+      (tr.state y i).fg.CertRows fun a => ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j) :=
+  ⟨RunTrace.storesFG_iff.1 hst y i t ht hi hy ▸ reachable hr ht hi hy,
+    fun _ hW _ _ _ _ hd hQ hv => h.signedRow hr hst ht htb hi hy hW hd hQ hv⟩
+
+/-- A held chain has left each height below its own with a row of that height. -/
+theorem height_row (h : FaultyFail tr H b)
+    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
+    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
+    {X : A.Blk} (hX : X ∈ (tr.state y i).fg.tree) {k : Nat} (h1 : 1 ≤ k)
+    (hlt : k < ((tr.state y i).fg.σ X.root).h) : tr.SignedRow H y i X fun a => a.h = k := by
+  obtain ⟨hR, hG⟩ := h.certRows hr hst ht htb hi hy
+  obtain ⟨-, -, -, -, Y, hY, hYX, a, ha, hGa, hah, -⟩ := hG.left hR hX h1 hlt
+  exact ⟨Y, hY, hYX, a, ha, hah, hGa⟩
+
 /-- A held chain has left the height of `E` with a row on the entry of `E`. -/
 theorem left_row (h : FaultyFail tr H b)
     (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
@@ -183,24 +204,9 @@ theorem left_row (h : FaultyFail tr H b)
     (hEW : (tr.state y i).fg.Anc E W)
     (hlt : ((tr.state y i).fg.σ E.root).h < ((tr.state y i).fg.σ W.root).h) :
     tr.SignedRow H y i W fun a =>
-      a.h = ((tr.state y i).fg.σ E.root).h ∧ a.T = ((tr.state y i).fg.σ E.root).Th := by
-  have hR := reachable hr ht hi hy
-  rw [RunTrace.storesFG_iff.1 hst y i t ht hi hy] at hR
-  have hE1 := (FG.chain_invariants P.fg _ _ (ProtocolBlocks.held_certified hR hE).1).1
-  obtain ⟨d, D, x, S, hd, hS, -, hv⟩ :=
-    (ProtocolBlocks.held_certified hR hW).2.leaves _ hE1 hlt
-  obtain ⟨τ, hτ, hQ, eh, eT⟩ : ∃ τ, P.fg.chainState d = some τ ∧ P.quorum.On d S ∧
-      τ.h = ((tr.state y i).fg.σ E.root).h ∧ τ.Th = x := by
-    rcases hS with ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ | ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ <;>
-      exact ⟨τ, h, hQ, e₁, e₂⟩
-  obtain ⟨Y, hY, C, hC, hp, -, hCW, rfl⟩ := ProtocolBlocks.held_prefix hR hW hd
-  obtain rfl := Option.some.inj ((ProtocolBlocks.held_certified hR hY).1.symm.trans hτ)
-  have hYW : (tr.state y i).fg.Anc Y W := .head ⟨hY, hC, hp⟩ hCW
-  have hx : x = ((tr.state y i).fg.σ E.root).Th := by
-    rcases Anc.total (Store.accepted_tree _ _ _ _ hR).2.1 hEW hYW with h | h
-    · exact eT.symm.trans (Healing.Th_eq_of_anc hR h eh)
-    · exact eT.symm.trans (Healing.Th_eq_of_anc hR h eh.symm).symm
-  exact h.signedRow hr hst ht htb hi hy hW hd hQ (hx ▸ hv)
+      a.h = ((tr.state y i).fg.σ E.root).h ∧ a.T = ((tr.state y i).fg.σ E.root).Th :=
+  have hG := h.certRows hr hst ht htb hi hy
+  hG.2.left_row hG.1 hE hW hEW hlt
 
 /-- The cached justified and finalized blocks are genesis or have a target vote. -/
 theorem cache_row (h : FaultyFail tr H b)
@@ -208,23 +214,24 @@ theorem cache_row (h : FaultyFail tr H b)
     (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) :
     ∀ X ∈ ({(tr.state y i).fg.J, (tr.state y i).fg.F} : Set A.Blk), X.root = P.genesisRoot ∨
       ∃ W ∈ (tr.state y i).fg.tree,
-        tr.SignedRow H y i W fun a => a.T = X.root ∧ a.timeout = false := by
-  have hR := reachable hr ht hi hy
-  rw [RunTrace.storesFG_iff.1 hst y i t ht hi hy] at hR
-  obtain ⟨-, -, -, ⟨BJ, hBJ, hJ, -⟩, -, -, BF, hBF, hF⟩ := Store.cache_invariants _ _ _ _ hR
-  rintro X (rfl | rfl)
-  · obtain ⟨hc, hC⟩ := ProtocolBlocks.held_certified hR hBJ
-    rcases Nat.eq_zero_or_pos ((tr.state y i).fg.σ BJ.root).hj with h0 | h0
-    · exact .inl (hJ ▸ (FG.chain_invariants P.fg _ _ hc).2.2.2.1 h0)
-    · obtain ⟨d, D, S, hd, ⟨_, _, _, _, hQ, _⟩, hv⟩ := hC.justified h0
-      exact .inr ⟨BJ, hBJ, h.signedRow hr hst ht htb hi hy hBJ hd hQ fun v hvS =>
-        (hv v hvS).imp fun _ h => ⟨h.1, h.2.1, h.2.2.2.1.trans hJ, h.2.2.2.2⟩⟩
-  · obtain ⟨hc, hC⟩ := ProtocolBlocks.held_certified hR hBF
-    rcases Nat.eq_zero_or_pos ((tr.state y i).fg.σ BF.root).hF with h0 | h0
-    · exact .inl (hF ▸ (FG.chain_invariants P.fg _ _ hc).2.2.2.2.1 h0)
-    · obtain ⟨d, D, S, hd, ⟨_, _, _, _, hQ, _⟩, hv⟩ := hC.final_justified h0
-      exact .inr ⟨BF, hBF, h.signedRow hr hst ht htb hi hy hBF hd hQ fun v hvS =>
-        (hv v hvS).imp fun _ h => ⟨h.1, h.2.1, h.2.2.2.1.trans hF, h.2.2.2.2⟩⟩
+        tr.SignedRow H y i W fun a => a.T = X.root ∧ a.timeout = false :=
+  have hG := h.certRows hr hst ht htb hi hy
+  hG.2.cache_row hG.1
+
+/-- **A high `Σ.J` is compatible with `B`** when no row signed while its signer was honest names a
+high entry that conflicts with `B`. -/
+theorem J_compatible_of_rows (h : FaultyFail tr H b)
+    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
+    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
+    {U' : Set A.Blk} (hU : Coherent U') (hsub : (tr.state y i).fg.tree ⊆ U') {B : A.Blk}
+    (hgB : Anc U' (P.genesisBlock A.genesisPayload) B) {Hz : Nat}
+    (hrow : ∀ E ∈ (tr.state y i).fg.tree, Hz + 1 ≤ ((tr.state y i).fg.σ E.root).h →
+      ((tr.state y i).fg.σ E.root).Th = E.root → ¬ Compatible U' E B →
+      ∀ W ∈ (tr.state y i).fg.tree, ∀ a ∈ W.fgPayload, a.T = E.root →
+        ¬ ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j))
+    (hj : Hz + 1 ≤ (tr.state y i).fg.hj) : Compatible U' (tr.state y i).fg.J B :=
+  have hG := h.certRows hr hst ht htb hi hy
+  ProtocolBlocks.J_compatible_of_rows hG.1 hG.2 hU hsub hgB hrow hj
 
 end FaultyFail
 

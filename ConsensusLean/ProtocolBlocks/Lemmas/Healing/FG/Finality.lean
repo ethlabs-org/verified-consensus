@@ -159,11 +159,10 @@ theorem FGStoreExecution.replay_finalized_below_justification {P : Goldilocks.Pa
 
 /-- A retained justification at least as high as a replay-finalized target covers that
 target. At equal height the retained carrier supplies the common descendant and self-entries. -/
-theorem replay_finalized_below_justification {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
-    {acp₀ : ACP}
+theorem replay_finalized_below_justification {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
-    (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
-    {x y : Fin P.n} (hx : x ∈ H) (hy : y ∈ H) {i j : Nat} {B X Y J : NodeBlock P ACP}
+    (hr : FGLocalRun acp₀ H U tr) {x y : Fin P.n} (hx : x ∈ H) (hy : y ∈ H) {i j : Nat}
+    (hA : (tr.store x i).CertsAgreeWith (tr.store y j)) {B X Y J : NodeBlock P ACP}
     (hB : B ∈ (tr.store x i).tree) (hX : X ∈ (tr.store x i).tree)
     (hXr : X.root = ((tr.store x i).σ B.root).F)
     (hY : Y ∈ (tr.store y j).tree) (hJ : J ∈ (tr.store y j).tree)
@@ -174,43 +173,32 @@ theorem replay_finalized_below_justification {P : Goldilocks.Params} [P.fg.Stock
   have hry := Goldilocks.Store.store_reachable hr hy j
   have subx := hr.tree_subset x hx i
   have suby := hr.tree_subset y hy j
+  have hgen := (Goldilocks.Store.accepted_tree P ACP acp₀ _ hry).2.2
+  rcases fin_pair_self_entry hrx hB with ⟨hg, -⟩ | ⟨X', hX', hX'r, hXh, hXT⟩
+  · rw [hr.coherent.1 (subx hX) (suby hgen.1) (hXr.trans hg)]
+    exact (hgen.2 J hJ).mono suby
+  obtain rfl : X' = X := hr.coherent.1 (subx hX') (subx hX) (hX'r.trans hXr.symm)
+  have cover : ∀ W ∈ (tr.store y j).tree,
+      ((tr.store x i).σ B.root).hF < ((tr.store y j).σ W.root).h → (tr.store y j).Anc X' W :=
+    fun W hW => finalized_anc_of_safe hrx hry hr.coherent subx suby hA hB hX hXr hW
+  by_cases hlt : ((tr.store x i).σ B.root).hF < ((tr.store y j).σ J.root).h
+  · exact (cover J hJ hlt).mono suby
   obtain ⟨J', hJ', hJ'r, hJY, hcase⟩ := J_entry_of_reachable hry hY
-  have he : J' = J := hr.coherent.1 (suby hJ') (suby hJ) (hJ'r.trans hJr.symm)
-  subst J'
-  have hJT : ((tr.store y j).σ J.root).Th = J.root := by
+  obtain rfl : J' = J := hr.coherent.1 (suby hJ') (suby hJ) (hJ'r.trans hJr.symm)
+  have hJT : ((tr.store y j).σ J'.root).Th = J'.root := by
     rcases hcase with rfl | hcase
-    · rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, σ_genesis hry]
-      rfl
+    · rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, σ_genesis hry]; rfl
     · exact hcase.2
-  have steps : ∀ {st : Store P ACP} (hs : st.Reachable acp₀), ∀ A B,
-      A ∈ st.tree → B ∈ st.tree → B.parent = some A.root →
-      (FGExecution.stock P.fg).step ((FGStoreExecution.stock hs).stateAt A.root)
-        ((FGStoreExecution.stock hs).embed B) =
-          some ((FGStoreExecution.stock hs).stateAt B.root) := by
-    intro st hs A B hA hB hp
-    have hv : ∀ r, (FGStoreExecution.stock hs).stateAt r = st.σ r :=
-      (FGStoreExecution.stock hs).view_stateAt
-    have hb : ∀ B, (FGStoreExecution.stock hs).embed B = B.fgView :=
-      (FGStoreExecution.stock hs).block_view
-    rw [hv, hv, hb]
-    change P.fg.stateTransition (st.σ A.root) B.fgView = some (st.σ B.root)
-    obtain ⟨A', hA', hAr, ht⟩ := hs.step_σ hB hp
-    have he : A' = A := (Goldilocks.Store.accepted_tree P ACP acp₀ st hs).2.1.1
-      hA' hA hAr
-    exact he ▸ ht
-  refine (FGStoreExecution.stock hrx).replay_finalized_below_justification
-    (FGStoreExecution.stock hry) hr.coherent subx suby (σ_genesis hrx) (steps hrx) ?_
-    (steps hry) (Goldilocks.Store.accepted_tree P ACP acp₀ _ hry).2.2.2
-    (fun A hA hA' => Goldilocks.Store.σ_eq_of_held hr hx hy hA hA')
-    ((Goldilocks.Store.accepted_tree P ACP acp₀ _ hrx).2.2.2 B hB)
-    hX hXr hY hJ hJY hJT (J_height_le hry hY hJ hJr) ?_ hh
-  · intro Y hY
-    obtain ⟨⟨A, hA, hAr, hAY, hAh, hAT⟩, _⟩ :=
-      Goldilocks.Store.entry_state_of_source P ACP acp₀ _ hrx Y hY
-    exact ⟨A, hA, hAr, hAY, hAh, hAT.trans hAr.symm⟩
-  · intro W hW hlt
-    exact Goldilocks.Store.anc_of_U hr hy
-      (finalized_anc_of_lt_fg hr hH hx hy hB hX hXr hW hlt) hW
+  have hXY := cover Y hY (hh.trans_lt (hj_lt_h hry hY))
+  have hXt : X' ∈ (tr.store y j).tree := by
+    by_cases he : X' = Y
+    · exact he ▸ hY
+    · exact (Anc.mem hXY he).1
+  have hσ := Goldilocks.Store.σ_eq_of_held hr hx hy hX hXt
+  have hJh := J_height_le hry hY hJ hJr
+  obtain rfl : X' = J' := self_entries_eq hry hXt hJ hXY hJY (by rw [← hσ, hXh]; omega)
+    (by rw [← hσ]; exact hXT) hJT
+  exact .refl
 
 /-- Cache acceptance uses the actual inserted post-state, independently of its quorum law.
 The two replay premises are supplied by selected-certificate safety and replay geometry. -/
@@ -302,11 +290,10 @@ theorem accepted_replay_finalized_cachedWith {P : Goldilocks.Params} {ACP : Type
 
 /-- Successful acceptance transfers replay finality into the actual cache when the old
 cache is below the target. The inserted store is used only through its actual post-state. -/
-theorem accepted_replay_finalized_cached {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
-    {acp₀ : ACP}
+theorem accepted_replay_finalized_cached {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
-    (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
-    {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B X : NodeBlock P ACP}
+    (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {k : Nat}
+    (hA : (tr.store y (k + 1)).CertsAgreeWith (tr.store y (k + 1))) {B X : NodeBlock P ACP}
     (ha : tr.AcceptAt y k B) (hX : X ∈ (tr.store y (k + 1)).tree)
     (hXr : X.root = ((tr.store y (k + 1)).σ B.root).F)
     (hFX : Anc U (tr.store y k).F X) : Anc U X (tr.store y (k + 1)).F := by
@@ -346,7 +333,7 @@ theorem accepted_replay_finalized_cached {P : Goldilocks.Params} [P.fg.StockRule
   obtain ⟨J, hJ, hJr, _⟩ :=
     (Goldilocks.Store.entry_state_of_source P ACP acp₀ _ hpost B hB).2.2
   have hXJ : post.Anc X J := Goldilocks.Store.anc_of_U hr hy
-    (replay_finalized_below_justification hr hH hy hy hB hX hXr hB hJ hJr hfin) hJ
+    (replay_finalized_below_justification hr hy hy hA hB hX hXr hB hJ hJr hfin) hJ
   refine (accepted_replay_finalized_cachedWith hp hX hXr hFX'
     ((Goldilocks.Store.finalized_monotone P ACP _).1 B _ hab) hXB hfin hlimits.2.1
     ⟨J, hJ, hJr, hXJ⟩ ?_ ?_ ?_ ?_).mono sub
@@ -362,10 +349,10 @@ theorem accepted_replay_finalized_cached {P : Goldilocks.Params} [P.fg.StockRule
     exact ⟨M, hm.1, by rw [hm.2]; exact hMh⟩
   · intro Y hY J hJ hJr hh
     exact Goldilocks.Store.anc_of_U hr hy
-      (replay_finalized_below_justification hr hH hy hy hB hX hXr hY hJ hJr hh) hJ
+      (replay_finalized_below_justification hr hy hy hA hB hX hXr hY hJ hJr hh) hJ
   · intro W hW hlt
     exact Goldilocks.Store.anc_of_U hr hy
-      (finalized_anc_of_lt_fg hr hH hy hy hB hX hXr hW hlt) hW
+      (finalized_anc_of_lt_fg hr hy hy hA hB hX hXr hW hlt) hW
 
 
 /-- Replay safety and actual cache mutation compose without a stock local run. The

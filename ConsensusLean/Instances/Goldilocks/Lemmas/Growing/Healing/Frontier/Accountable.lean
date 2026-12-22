@@ -125,13 +125,18 @@ theorem finalized_anc_of_lt_conv_upTo [sp.toParams.fg.StockRule]
   have hU := Compose.Growing.honest_blocks_coherent hrun hnc
   have hsub₁ : (tr.state y k).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h => ⟨y, k, t, ht, hk, hy, h⟩
   have hsub₂ : (tr.state z m).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h => ⟨z, m, u, hu, hm, hz, h⟩
-  obtain ⟨S, hS, hw⟩ := Store.finalized_crossing (Healing.Growing.fg_reachable_at hrun ht hk hy)
+  obtain ⟨c, S₁, d, S₂, hS₁, hS₂, hw⟩ :=
+    Store.finalized_crossing (Healing.Growing.fg_reachable_at hrun ht hk hy)
     (Healing.Growing.fg_reachable_at hrun hu hm hz) hX hFr hW hlt fun Y hY hYW hYF => by
       obtain rfl : Y = F := hU.1 (hsub₂ hY) (hsub₁ hF) hYF
       exact hn (Anc.mono hsub₂ hYW)
-  have h3 := hcv y z k m t u ht htb hk hy hu hub hm hz X hX W hW S fun v hv => by
+  have h3 : 3 * (S₁ ∩ S₂).card < sp.n := hcv y z k m t u ht htb hk hy hu hub hm hz X hX W hW
+      (S₁ ∩ S₂) fun v hv => by
     obtain ⟨a, ha, b, hb, hav, hab⟩ := hw v hv
     exact ⟨a, Or.inl ha, b, Or.inr hb, hav, hab⟩
+  have hS : 2 * sp.toParams.fg.q - sp.n ≤ (S₁ ∩ S₂).card :=
+    (FG.quorum_intersection sp.toParams.fg S₁ S₂ (sp.toParams.fg.on_iff.1 hS₁)
+      (sp.toParams.fg.on_iff.1 hS₂)).1
   have hq : sp.toParams.fg.q = (2 * sp.n + 2) / 3 := rfl
   have hn' : sp.toParams.n = sp.n := rfl
   omega

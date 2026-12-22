@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.AcceptedFinality
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 
@@ -36,7 +37,9 @@ theorem cache_acceptance : CacheAcceptance := by
     change 3 * (H d)ᶜ.ncard ≤ sp.toParams.n - 1 at hf3
     change (H d)ᶜ.ncard < 2 * ((2 * sp.toParams.n + 2) / 3) - sp.toParams.n
     omega
-  have h := accepted_finality_cached hfg hf hy (Compose.projFG_callAt.mpr hBd)
+  have h := accepted_finality_cached hfg hy
+    (fun i j => ProtocolBlocks.certsAgreeWith_of_run hfg hf hy hy i j)
+    (Compose.projFG_callAt.mpr hBd)
     (hpk.symm ▸ hFs) (hpk.symm ▸ hroot)
   simpa only [hpk] using h
 

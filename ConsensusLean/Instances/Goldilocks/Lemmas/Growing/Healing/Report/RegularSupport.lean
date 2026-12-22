@@ -263,8 +263,10 @@ private theorem finalized_below_viable [P.fg.StockRule] {ACP : Type} {acp₀ : A
     {Q : NodeBlock P ACP} (hQ : Q ∈ st.tree) (hv : st.IsViable Q) : st.Anc st.F Q := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hR
   rcases (Store.isViable_iff st Q).mp hv with hh | ⟨hh, hgap | hJ⟩
-  · exact Healing.Store.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
-  · exact Healing.Store.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
+  · exact Healing.Store.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub
+      (ProtocolBlocks.certsAgreeWith_of_safe hR hR hV hsafe) hQ (by omega)
+  · exact Healing.Store.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub
+      (ProtocolBlocks.certsAgreeWith_of_safe hR hR hV hsafe) hQ (by omega)
   · exact (Store.cache_invariants _ _ _ _ hR).2.2.1.trans hJ
 
 /-- Viability transport within fixed numerical frame data. The caller separately supplies

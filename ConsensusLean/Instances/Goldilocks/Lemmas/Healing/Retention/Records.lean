@@ -34,7 +34,7 @@ theorem self_entries_eq {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P A
 /-- **The justification and the pending pairs of a held block name entries of its chain**
 (G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
 ancestor whose state has height `j` and itself as entry. -/
-theorem chain_pairs_entry {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem chain_pairs_entry {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     (1 ≤ (st.σ W.root).hj → ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
       (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root) ∧

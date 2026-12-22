@@ -51,7 +51,8 @@ theorem left_entry_origin_at [sp.toParams.fg.StockRule]
           Anc (tr.HonestBlocksAt H) E O := by
   have hU := Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
-    (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
+    (Compose.Growing.reachable_at hrun ht hy hle)
+    (ProtocolBlocks.certRows_of_card (Compose.Growing.reachable_at hrun ht hy hle) hq) hET hEC hlt
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
     hrun.toLocalRun ht hle hy hW ha haH
@@ -315,7 +316,8 @@ theorem left_entry_covered_before_at [sp.toParams.fg.StockRule]
       ∃ d < k, tr.SignAt v d att ∧ att.T = E.root ∧ CoveredBefore tr H g a b (sp.slot t) k E := by
   have hU := Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
-    (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
+    (Compose.Growing.reachable_at hrun ht hy hle)
+    (ProtocolBlocks.certRows_of_card (Compose.Growing.reachable_at hrun ht hy hle) hq) hET hEC hlt
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
     hrun.toLocalRun ht hle hy hW ha haH

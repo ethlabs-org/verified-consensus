@@ -221,8 +221,10 @@ private theorem finalized_anc_obs [sp.toParams.fg.StockRule]
   honest_anc_of_store_anc_at ht hxtime hx <| Store.finalized_anc_of_safe
     (fg_reachable_at hrun hu hytime hy) (fg_reachable_at hrun ht hxtime hx)
     (Compose.Growing.honest_blocks_coherent hrun hnc) (fun _ h => ⟨y, m, u, hu, hytime, hy, h⟩)
-    (fun _ h => ⟨x, i, t, ht, hxtime, hx, h⟩) hf
-    (held_atts_safe_at hrun hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _))
+    (fun _ h => ⟨x, i, t, ht, hxtime, hx, h⟩)
+    (ProtocolBlocks.certsAgreeWith_of_safe (fg_reachable_at hrun hu hytime hy)
+      (fg_reachable_at hrun ht hxtime hx) hf
+      (held_atts_safe_at hrun hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _)))
     hX hFt hFr hW hlt
 
 /-- A source's replay floor passes to a descendant held at an independently honest cut. -/

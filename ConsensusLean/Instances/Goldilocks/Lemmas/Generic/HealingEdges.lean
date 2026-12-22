@@ -470,8 +470,9 @@ theorem frameKey_lag_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
     · exact Or.inl ⟨congrArg (·.root) he, hh⟩
     · exact Or.inr he.1
   · intro hlt
-    exact Healing.Store.F_anc_of_hj_lt_of_safe hRz hRx hcoh subz subx (hf _ hm0 hmb)
-      (held_atts_safe_at_from h hm0 hzle hz hi0 hxle hx le_rfl him) hJx hlt
+    exact Healing.Store.F_anc_of_hj_lt_of_safe hRz hRx hcoh subz subx
+      (ProtocolBlocks.certsAgreeWith_of_safe hRz hRx (hf _ hm0 hmb)
+        (held_atts_safe_at_from h hm0 hzle hz hi0 hxle hx le_rfl him)) hJx hlt
 
 /-- A milestone key that is constant over the cuts of `[lo, hi]` of nodes honest at them gives a
 `FrameWindow`, when `hi ≤ b`: `J` from agreement at equal `h_j`. -/
@@ -497,9 +498,12 @@ theorem frameWindow_of_frameKey_eq_obs_from [P.fg.StockRule] {proposer : Nat →
         (Compose.Growing.honest_blocks_coherent_local h hnc)
         (fun _ hX => ⟨y, i, tr.time i, h.time_nonneg i, hle i, hy, hX⟩)
         (fun _ hX => ⟨z, m, tr.time m, h.time_nonneg m, hle m, hz, hX⟩)
-        (hf _ ((h.time_nonneg i).trans (le_max_left _ _)) (max_le (hi.trans hhi) (hm.trans hhi)))
-        (held_atts_safe_at_from h (h.time_nonneg i) (hle i) hy (h.time_nonneg m) (hle m) hz
-          (le_max_left _ _) (le_max_right _ _))
+        (ProtocolBlocks.certsAgreeWith_of_safe (h.reachable_at (h.time_nonneg i) (hle i) hy)
+          (h.reachable_at (h.time_nonneg m) (hle m) hz)
+          (hf _ ((h.time_nonneg i).trans (le_max_left _ _))
+            (max_le (hi.trans hhi) (hm.trans hhi)))
+          (held_atts_safe_at_from h (h.time_nonneg i) (hle i) hy (h.time_nonneg m) (hle m) hz
+            (le_max_left _ _) (le_max_right _ _)))
         he)
   exact ⟨M, isTop, J, ⟨h1, h2, h3⟩⟩
 

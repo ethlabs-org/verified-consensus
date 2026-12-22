@@ -118,7 +118,8 @@ theorem proposal_parent_viable_full_frame_at
     rw [RunTrace.upTo_projAC]
     exact (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩
   obtain ⟨Q, hQ, hv, hroot⟩ :=
-    Healing.full_frame_viable_witness hprefix (hnc.upTo _) hf hy i
+    Healing.full_frame_viable_witness hprefix (hnc.upTo _) hy i
+      (Healing.certsAgreeWith_of_run hprefix (hnc.upTo _) hf hy hy i i)
   rw [← Compose.frame_of_projAC hprefix hy hc'] at hQ hv hroot
   apply Healing.proposal_head_viable hr.localRun hrun.vstart hy hc' hcall hti
     (by rw [RunTrace.upTo_projAC,

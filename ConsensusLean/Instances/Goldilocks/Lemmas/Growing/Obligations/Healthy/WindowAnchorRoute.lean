@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Fin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 
 public section
 
@@ -135,7 +136,9 @@ theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
   -- finalized safety between the holder and the reader, charged at the read time
   have hf' : (H (max (tr.time c) t))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
     rw [max_eq_right hct]; exact hf
-  have hsafe := fg.replay_finalized_safety_upTo_at hc0 hlc hx ht0 hle hy hf'
+  have hsafe := fg.replay_finalized_safety_upTo_at hc0 hlc hx ht0 hle hy
+    (fg.certsAgreeWith hc0 hlc hx ht0 hle hy hf')
+    (fg.certsAgreeWith ht0 hle hy hc0 hlc hx (by rwa [max_comm]))
     (B := B) (X := X) (by rw [hsx]; exact hBx) (by rw [hsx]; exact hXt)
     (by rw [hsx]; exact hXR)
   rw [hstore ht0 hle hy] at hsafe
@@ -183,7 +186,8 @@ theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
     rw [show FGTrace.store (tr.projFG.upTo t) y k = tr.projFG.store y k by
       simp only [FGTrace.store, hpre], hsk]
     exact (hgrow hkj.le le_rfl).trans hFX
-  have hcache := Healing.accepted_replay_finalized_cached fgt hf hy hac
+  have hcache := Healing.accepted_replay_finalized_cached fgt hy
+    (ProtocolBlocks.certsAgreeWith_of_run fgt hf hy hy _ _) hac
     (by simpa only [FGTrace.store, hpre1] using hpostX)
     (by simpa only [FGTrace.store, hpre1] using hXr') hFX'
   rw [show FGTrace.store (tr.projFG.upTo t) y (k + 1) = tr.projFG.store y (k + 1) by
