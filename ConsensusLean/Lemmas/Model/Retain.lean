@@ -281,8 +281,8 @@ theorem retain_valid (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) :
     (mem_retain_events.mp he).1
   have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
     fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
-  refine ⟨hv.horizon_nonneg, hv.sorted.sublist List.filter_sublist, hv.nodup.filter _, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, hv.selValid, ?_⟩
+  refine ⟨⟨hv.horizon_nonneg, hv.sorted.sublist List.filter_sublist, hv.nodup.filter _, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_⟩, ?_, hv.selValid, ?_⟩
   · exact fun e he => hv.in_horizon e (hsub e he)
   · exact fun e he => (mem_retain_events.mp he).2
   · intro v t ht0 hth hvh haw

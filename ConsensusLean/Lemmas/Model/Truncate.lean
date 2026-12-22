@@ -185,8 +185,8 @@ theorem truncate_valid (hv : rho.ExecutionValid) {b : Time} (hb : 0 ≤ b)
   obtain ⟨ys, hsplit, hys⟩ := rho.truncate_split hv.sorted b
   have hsub : ∀ e, e ∈ (rho.truncate b).events → e ∈ rho.events := fun e he =>
     (mem_truncate_events.mp he).1
-  refine ⟨hb, hv.sorted.sublist List.filter_sublist, hv.nodup.filter _, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, hv.selValid, ?_⟩
+  refine ⟨⟨hb, hv.sorted.sublist List.filter_sublist, hv.nodup.filter _, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩, ?_, hv.selValid, ?_⟩
   · intro e he
     exact ⟨(hv.in_horizon e (hsub e he)).1, (mem_truncate_events.mp he).2⟩
   · intro e he
