@@ -30,18 +30,15 @@ variable {hold : Time}
 form of `cutZ_lt_reset_of_snapshot`; no fault count. -/
 theorem cutZ_lt_reset_of_snapshot_at
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hsnapshot : ∃ j, FirstCutAfter tr j (cutZ sp.toParams g))
     (hR : IsReset tr H g a) : cutZ sp.toParams g < a := by
   obtain ⟨⟨y, k, att, hyz, hs, hh, rfl⟩, -⟩ := hR
-  obtain ⟨j, hj⟩ := hsnapshot
-  exact cutZ_lt_of_signAt hrun.toLocalRun hj (hrun.antitone (le_max_right _ _) hyz) hs hh.ge
+  exact cutZ_lt_of_signAt hrun.toLocalRun (hrun.antitone (le_max_right _ _) hyz) hs hh.ge
 
-/-- Finite reset premises suffice; the snapshot is observed before their horizon. -/
+/-- The reset of the bundled premises lies after the snapshot. -/
 theorem ResetPremisesUpTo.cutZ_lt_reset_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) : cutZ sp.toParams g < a :=
-  let ⟨j, hj, _⟩ := hp.snapshot
-  cutZ_lt_reset_of_snapshot_at hp.run ⟨j, hj⟩ hp.reset
+  cutZ_lt_reset_of_snapshot_at hp.run hp.reset
 
 /-- A slot from the reset's clean label on starts after `ḡ`: the reset is after `c_z`, and the
 clean label's slot after the reset's. -/

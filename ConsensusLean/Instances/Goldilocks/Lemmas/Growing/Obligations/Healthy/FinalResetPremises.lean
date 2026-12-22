@@ -123,12 +123,12 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
           push_cast; nlinarith) Q.bounded hc2 h3c
   have hb0 : (0 : Time) ≤ Q.run.2.horizon := by linarith only [hr0, h4B, hBh, hD]
   have hf := healthy_preparation_faults_at Q.run Q.hn
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) le_rfl Q.healthy.2.1
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) le_rfl Q.count
   have hstart := simIni_eq_runStart S Q.run.2 Q.hn Q.valid ▸ hrun
   have hfacts := runCommittee_facts S Q.run.2 Q.hn Q.valid hs.noColl
   have hβ : (K S A).params.βK ≤ 1 / 2 := by
     rw [goldilocksContract_params_eq]; exact le_rfl
-  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.2.2.2
+  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee
   have hH : (H Q.run.2.horizon).Nonempty := honestKeys_nonempty_of_committee hcf hβ
     (hgr.trans (by change _ ≤ Q.run.2.horizon; linarith only [h4B, hBh, hD])) (by
       rw [runCommittee_card S Q.run.2 Q.hn Q.valid]
@@ -136,9 +136,9 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
   -- Catch with `κ = 2Δ`
   have hcatch : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
     have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1
+      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
     exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid hs.noColl hnet
-      (fun v t ht hb _ hv => Q.healthy.2.1.2 v t ht hb hv)
+      (fun v t ht hb _ hv => Q.healthy.awake v t ht hb hv)
   obtain ⟨j, hj, hjt⟩ := Healing.snapshot_of_awake (hrun.upTo hb0).toLocalRun
     (fun y hy t ht htb => ⟨hs.awake y t (hrun.antitone htb hy) ht htb, htb⟩) hH
     (b := Q.run.2.horizon) (by linarith only [hcz, h4B, hBh])
@@ -156,7 +156,9 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl
     ⟨hs.sync.deltaF, hs.sync.message, hs.sync.block, hs.sync.relay, hs.sync.signedRow,
-      hs.sync.hold_le⟩ hs.awake hf hcatch
+      hs.sync.hold_le⟩ hs.awake hf
+    ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
+    hrun.time_mono hcatch
     (fun y k hy hr hk => hs.noRestart y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
     (Generic.slotLen_of_grid hgrid) ⟨j, hj, hjt⟩ hH
@@ -245,7 +247,7 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     linarith
   refine ⟨ΔF, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
     hstart hs.noColl hs.sync
-    hs.awake hs.faulty hs.agree hf ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
+    hs.awake hs.faulty hs.agree ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) (by rw [hδeq]; exact hs.timeoutDelay) hH
     hfacts hβ (S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn) hcf hdrain (hcover a), ?_⟩
   -- the placement (H3)

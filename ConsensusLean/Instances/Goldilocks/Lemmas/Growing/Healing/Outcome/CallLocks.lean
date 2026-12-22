@@ -14,8 +14,7 @@ public section
 
 /-! # Live locks at a call compare with the unanimous head, under growing faults
 
-`call_locks_compatible_of_unanimous_at`, the growing form of
-`Healing.ResetPremisesUpTo.call_locks_compatible_of_unanimous`: through the update deadline, the
+`call_locks_compatible_of_unanimous_at`: through the update deadline, the
 normalized live locks of a call of a node honest at it compare with the head `P` of a unanimous
 slot `u`. Each live lock comes from an earlier write of the caller (honest then, as it is honest at
 the later call):

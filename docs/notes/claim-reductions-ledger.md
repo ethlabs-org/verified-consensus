@@ -245,7 +245,7 @@ proved evidence at the canonical run map, not assumptions of the Goldilocks endp
 | proposal hold through horizon and proposer cDur | ProposalWitnessRefinement → AdmissibleProposal; FinalWindowSupply for anchor 0 | Goldilocks: PROVED by `goldilocks_proposalWitnessRefinement` for nonfinal proposals; FinalWindowSupply PROVED for Goldilocks by `Simulation.goldilocks_finalWindowSupply`, with anchor-0 engine readiness. Same jointly selected witnesses; OPEN for an arbitrary map |
 | sleepy finite service and independent count windows | RegimeTransport.sleepy → `SleepyServicePrefix C` (0 ≤ b, `ACServiceBefore` through b, slot `FaultBoundAt` counts at the look-ahead clamped at b; no `Δ ≤ ΔFG` order); SleepyWindowSupply → CommitteeWindow and PopulationWindow | SleepyWindowSupply supplied for Goldilocks; RegimeTransport.sleepy PROVED for Goldilocks by `goldilocks_regimeTransport`; the concrete bridge `sleepyServiceBefore_of_prefix` gives the finite sleepy service at the S4 retained-evidence `served`; separate population/committee look-aheads; no finite⇒unbounded inference |
 | healthy finite service/awake/cardinal bounds | RegimeTransport.healthy: generic `Service … g E.ΔFG horizon` (the `Premises.sync` form; no `Δ ≤ ΔFG` order), awake, population and committee bounds | Goldilocks: PROVED by `goldilocks_regimeTransport` at the local data and `K S A`; Goldilocks service source `resetService_of_psync_at` with `signed_row_service_psync_at` at E.ΔFG. `GSTRunAt` was replaced: its `delta_le` failed when ΔFG < ΔAC |
-| accountable fraction and final population threshold | ClaimDeadlineFit.accountable/final_faults | Goldilocks: PROVED by `goldilocks_claimDeadlineFit`; open for an arbitrary map |
+| accountable fraction | AccountableFractionFit | Goldilocks: PROVED by `goldilocks_accountableFractionFit`; open for arbitrary parameters |
 | all progress forms and matching query budget | ProposalWitnessRefinement, FinalWindowSupply | Goldilocks: PROVED by `goldilocks_proposalWitnessRefinement` for nonfinal proposals; FinalWindowSupply PROVED for Goldilocks by `Simulation.goldilocks_finalWindowSupply`. No single-pattern-only exclusion; OPEN for an arbitrary map |
 | final four anchors / three height steps | FinalWindowSupply jointly selects SAME W with pointwise FinalHeightSupply evidence | Goldilocks: PROVED by `Simulation.goldilocks_finalWindowSupply`; OPEN for an arbitrary map. No independent arbitrary-window height supplier, no constant FrameWindow manufacture |
 | actual-read final cache ancestry | FinalReadTransport.cache | no cut-clock cache twin; supplied for Goldilocks (`goldilocks_finalReadTransport`); OPEN for an arbitrary map |
@@ -320,23 +320,21 @@ and pre-state `hj <` that height. The report field puts `R` in the store's tree
 and requires `Anc F R`. The protocol frame and viable-head
 rules are in `specs/goldilocks/tex/shared/fg.tex`, lines 71–77 and 136–152.
 
-Instance obligation: `round_of_warm_at` and `rise_reset_rounds_at` require
+Instance obligation: `round_of_warm_at` and the rise require
 `∀ s, P.slotTime (s + 1) + 2 * P.Δ + ΔF ≤ P.slotTime (s + P.δt)`.
 They are proved over any `ACHealing` with this inequality as a premise
 (`round_of_warm_at_of_healing` in Lemmas/Generic/HealingRounds.lean;
-`rise_reset_rounds_at_of` and `rise_reset_rounds_within_of` in
+`rise_reset_rounds_within_of` in
 Lemmas/Generic/HealingEdges.lean). The real-time reset `exists_reset_within`
 (Lemmas/Generic/HealingEdges.lean) supplies it on the four-delay grid from
 `6Δ + (D + GΔ) + ΔF ≤ 4Δ·δt`; its callers are the healthy preparation and final
-reset premises. The leaves also require `slotLen`; the assemblies obtain it from
-`Premises`.
+reset premises. The other premises, among them `slotLen` and the nonempty honest set
+at the horizon, are the fields of `Premises`.
 On the four-Δ grid, substituting slotTime(s) = 4sΔ reduces the delay condition to
 6Δ + ΔF ≤ 4Δ·δt. The generic instance obligation for an arbitrary schedule is not
 discharged here.
-`round_of_warm_at` additionally requires `(H b).Nonempty`, explicit in its
-generic contract (Milestones/Statements/Generic/Healing.lean). Earlier proposer
-honesty does not supply honesty at the later horizon. The rise contract already
-has this premise.
+The leaves count no faulty validators. They read the rule through `QuorumFacts` (`Premises.quorum`):
+the stock instance derives it from its bound (`quorumFacts_of_third`).
 
 ### Goldilocks healing witness
 

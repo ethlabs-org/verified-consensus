@@ -22,15 +22,16 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (
   {tr : FGTrace P ACP}
 
 /-- **The crossing at one block**: a held block `X` on the held parent `Pr`, at a slot at least
-`δ_t` after `Pr`'s entry, and a set `S` of weight `≥ q` of validators, each with an attestation
-(target or timeout) for `Pr`'s entry in `X`'s payload or on `Pr`'s chain: `X` enters the next height
-as its own entry; it has its previous height justified exactly when `X` justified `Pr`'s entry, and
-then, at a height whose previous height is justified, `h_F = h_j`. -/
-theorem cross_step [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
+`δ_t` after `Pr`'s entry, and a set `S` of validators that is a quorum for `Pr`'s chain, each
+with an attestation (target or timeout) for `Pr`'s entry in `X`'s payload or on `Pr`'s chain: `X`
+enters the next height as its own entry; it has its previous height justified exactly when `X`
+justified `Pr`'s entry, and then, at a height whose previous height is justified, `h_F = h_j`. -/
+theorem cross_step (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
     {i : Nat}
     {X Pr : NodeBlock P ACP} (hX : X ∈ (tr.store y i).tree) (hPr : Pr ∈ (tr.store y i).tree)
     (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin P.n)) (hS : P.fg.q ≤ S.card)
+    (S : Finset (Fin P.n))
+    (hS : P.fg.quorum.On ((tr.store y i).σ Pr.root).chain S)
     (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = ((tr.store y i).σ Pr.root).h ∧
       a.T = ((tr.store y i).σ Pr.root).Th ∧ (a ∈ X.fgPayload ∨ (tr.store y i).OnChain Pr a))
     (hage : ((tr.store y i).σ Pr.root).ThSlot + P.fg.δt ≤ X.slot) :
@@ -43,7 +44,7 @@ theorem cross_step [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n
         ((tr.store y i).σ X.root).hF = ((tr.store y i).σ Pr.root).hj) := by
   have hstep := step_σ hr hy hX hpar
   have hr' := store_reachable hr hy i
-  have hh := cross_of_rows hr' hX hPr hpar S (P.fg.on_iff.2 hS) hrow hage
+  have hh := cross_of_rows hr' hX hPr hpar S hS hrow hage
   obtain ⟨c, -, -, -, hc⟩ := chain_state_of_chain P ACP acp₀ _ hr' Pr hPr
   obtain ⟨-, -, -, -, h5⟩ := FG.height_step P.fg _ _ _ _ hc hstep
   obtain ⟨hT, hiff, -⟩ := h5 hh

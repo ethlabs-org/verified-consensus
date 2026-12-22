@@ -35,6 +35,14 @@ theorem HealthyService.somebody_honest {g t : Time} (h : HealthyService L K rho 
   have := mul_le_mul_of_nonneg_right hK h0.le
   linarith
 
+/-- In a healthy run every honest node is ready, from the time at which readers can be. -/
+theorem HealthyService.ready {g t : Time} (h : HealthyService L K rho g)
+    (ht : readyFrom K rho g ≤ t) (hh : t ≤ rho.horizon) {v : V} (hv : rho.point.HonestAt v t) :
+    rho.point.Ready (delays rho K.params.catchUp) v t := by
+  refine ⟨hv, fun s hs hst => h.2.1 v s ?_ (hst.trans hh) fun hf => hv (rho.faultyAt_mono hst hf)⟩
+  have : max g 0 + delays rho K.params.catchUp + 1 ≤ t := ht
+  exact le_trans (by linarith) ((le_max_right _ _).trans hs)
+
 /-- A smaller healthy case has the same table. -/
 theorem healthy_mono {h h' : Time → Prop} {s o a} (H : RunTable L K rho h s o a)
     (hh : ∀ g, h' g → h g) : RunTable L K rho h' s o a where

@@ -18,7 +18,7 @@ G1.2 at strict height (for a low finalized height `d ≤ H`): the cut
 step's conclusion for `Σ.F` when `Σ.J` is low. The finalized pair of a state names the entry of
 its height (`fin_pair_self_entry`: a pending pair is a past justification, at the entry of
 the justified height), so `Σ.F ⪯ Σ.J` is finalized at a height `≤ Σ.h_j`.
-By `finalized_anc_of_height_lt_of_run`, it is below every honest block of greater state height. -/
+A held block of sufficient height is a viable head of the frame (`viable_head_of_height`). -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -80,23 +80,6 @@ theorem certsAgreeWith_of_run [sp.toParams.fg.StockRule]
     hrun.genesis_root_ok hrun.toLocalRun hnc) hf hy hz k m
   simpa only [FGTrace.store, Compose.projFG_state hrun.toLocalRun hy,
     Compose.projFG_state hrun.toLocalRun hz] using h
-
-/-- **G1.2 over the run** (claims G1.2, G1.3, G0.5). A block `F` finalized by the state of a
-held `X` in an honest store is an ancestor of every honest block `W` whose state height exceeds the
-finalized height, when the certificates of the two stores agree. -/
-theorem finalized_anc_of_height_lt_of_run (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} (hy : y ∈ H) (hz : z ∈ H) {k m : Nat}
-    (hA : (tr.state y k).fg.CertsAgreeWith (tr.state z m).fg)
-    {X F W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hX : X ∈ (tr.state y k).fg.tree) (hF : F ∈ (tr.state y k).fg.tree)
-    (hFr : F.root = ((tr.state y k).fg.σ X.root).F) (hW : W ∈ (tr.state z m).fg.tree)
-    (hlt : ((tr.state y k).fg.σ X.root).hF < ((tr.state z m).fg.σ W.root).h) :
-    Anc (tr.HonestBlocks H) F W :=
-  have hsub : (tr.state z m).fg.tree ⊆ tr.HonestBlocks H := fun _ hB => ⟨z, hz, m, hB⟩
-  (ProtocolBlocks.finalized_anc_of_safe (Compose.fg_reachable hrun.toLocalRun hy k)
-    (Compose.fg_reachable hrun.toLocalRun hz m)
-    (Compose.honest_blocks_coherent hrun.toLocalRun hnc) (fun _ hB => ⟨y, hy, k, hB⟩) hsub
-    hA hX hF hFr hW hlt).mono hsub
 
 /-- A held block at or above `hmax - 1` is a viable frame head if it extends `J` when its
 height is not above `hj`. In that case `F ⪯ J ⪯ X`; otherwise strict height gives `F ⪯ X`. -/

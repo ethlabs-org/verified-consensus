@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunBlocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
@@ -118,7 +117,7 @@ variable {S A V}
 (`signed_row_service_psync_at` at `A.release_liveness`), the rise timeout
 `6Δ + Δ_F,p + R·Δ ≤ 4Δ·δ_t` (`protoFGDelay_delivery_of_fgDelay` and
 `ContractAssumptions.fgSlots_releaseGap_signGap_le`), and the digest of the run. -/
-theorem hsSharedUpTo_at [S.Stock]
+theorem hsSharedUpTo_at
     (Q : FinalQueryAt S A V) :
     Healing.Growing.HSSharedUpTo Q.trace Q.keys (digestOf S Q.run.2) Q.gst
       (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.run.1.ΔAC)
@@ -129,14 +128,12 @@ theorem hsSharedUpTo_at [S.Stock]
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have hd : 6 * Q.run.1.ΔAC + protoFGDelay (Model.pubOf Q.run.1) ≤
       4 * Q.run.1.ΔAC * (A.fgSlots : Time) :=
-    protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.2.2.1
+    protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
   have hc : 4 * (A.fgSlots : Time) + (A.releaseGap : Time) ≤ 4 * (S.δt : Time) := by
     have := A.fgSlots_releaseGap_signGap_le
     exact_mod_cast (show 4 * A.fgSlots + A.releaseGap ≤ 4 * S.δt by omega)
   have hcΔ := mul_le_mul_of_nonneg_left hc hΔ.le
-  exact hsSharedUpTo_of_rows_at S V Q.run Q.hn Q.valid Q.noCollision (K S A)
-    (HealthyRun.of_healthy (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
-      Q.hn Q.valid Q.healthy)
+  exact hsSharedUpTo_of_rows_at S V Q.run Q.hn Q.valid Q.noCollision (K S A) Q.healthy
     (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
       (releaseGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn))
     (by linarith) (by linarith)
@@ -146,7 +143,7 @@ theorem hsSharedUpTo_at [S.Stock]
 theorem protoFGDelay_delivery_at
     (Q : FinalQueryAt S A V) :
     6 * Q.params.Δ + protoFGDelay (Model.pubOf Q.run.1) ≤ 4 * Q.params.Δ * (A.fgSlots : Time) :=
-  protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.2.2.1
+  protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
 
 end FinalQueryAt
 

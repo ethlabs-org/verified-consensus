@@ -11,8 +11,7 @@ public section
 
 /-! # A held target is an ancestor candidate, under growing faults
 
-`held_target_ancestor_candidate_at_state_covered_at`, the growing form of
-The held-target ancestor candidate: at a state of a reader honest at an
+`held_target_ancestor_candidate_at_state_covered_at`: at a state of a reader honest at an
 observation `t ≤ b`, every earlier cut at a time `≤ t`, a held target above a bounded high seed
 and compatible with every earlier high origin is an ancestor candidate of the reader's frame.
 
@@ -33,7 +32,7 @@ variable {hold : Time}
 earlier cut at a time `≤ t`, a target held in the reader's frame above a bounded high seed,
 compatible with the earlier high origins and, under the high-source cover, the healed members up
 to the slot of `t`, is an ancestor candidate of the frame. -/
-theorem held_target_ancestor_candidate_at_state_covered_at [sp.toParams.fg.StockRule]
+theorem held_target_ancestor_candidate_at_state_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t)

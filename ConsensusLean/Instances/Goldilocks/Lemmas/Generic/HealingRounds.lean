@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.Kernel.ReplayRows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
@@ -33,7 +34,7 @@ proposer's store has `HZ + 1 ≤ floor + r(v)` (`pred_add_riseRounds_of_key`); a
 the proposal's height above it is at or above the reader's floor, so above `h_j`, or at it
 with `J` below the report (`ACHealing.report_in_frame`).
 
-Leaf 10 (`reset_of_high_proposal_at_of_healing`), over any `ACHealing`: the leaf's premises are
+Leaf 10 (`reset_of_high_proposal_within_of_healing`), over any `ACHealing`: the leaf's premises are
 `Premises`, so `ACHealing.report_follow` gives a node honest at the horizon a report above a warm
 high proposal by the next slot's report deadline. The reader is honest at `c_z` and at the report,
 the report is at least as high as the proposal in its store, and leaf 6 gives the reset.
@@ -289,6 +290,13 @@ variable {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {runs : ACRun A sg
 
 open Healing.Growing (HZ)
 
+/-- The FG projection of an available chain's run is a local FG run. -/
+theorem ACRun.fgLocalRun {cm proposer dg H tr} (hrun : runs.Run cm proposer dg H tr)
+    (hnc : Compose.NoCollRun dg tr) :
+    Growing.FGLocalRun A.genesisPayload H (tr.HonestBlocksAt H) tr.projFG :=
+  Compose.Growing.fg_projection P A dg H sg tr proposer (runs.run_requirements hrun)
+    (runs.run_root hrun) (runs.run_local hrun) hnc
+
 /-- An honest proposal below a block held at an honest reader is in the reader's tree, below that
 block in the reader's store, with the proposer's replay state after its proposal. -/
 private theorem proposal_below_held_at {cm proposer dg H tr}
@@ -312,8 +320,8 @@ proposal at most `r(v)` rounds below `HZ + 1`. -/
 theorem rounds_le_warm_proposal_at_of_healing {hold : Time} (O : ACHealing A sg runs hold) :
     rounds_le_warm_proposal_at A sg O := by
   intro cm proposer dg H tr g af len u floor v kindJ J B z kB hrun hnc hwin hK hv hlo hhi hz
-    hdes hB hBs hf
-  have hfl := (O.proposal_height hrun hnc hwin hz hdes hB hBs hlo hhi hf).1
+    hdes hB hBs hf hse
+  have hfl := (O.proposal_height hrun hnc hwin hz hdes hB hBs hlo hhi hf hse).1
   have hrl := runs.run_local hrun
   have ht : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
   have hzk : z ∈ H (tr.time kB) := ht ▸ hz
@@ -330,9 +338,9 @@ Neither the report's `fcRoot` ancestry nor the conditional window root is needed
 theorem report_kind_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold) :
     report_kind_of_warm_at A sg O := by
   intro cm proposer dg H tr lo hi floor u kindJ J B R z kB y i hrun hnc hframe hz hdes hB hBs
-    hlo hhi hf hy hR hBR hil hih heq
+    hlo hhi hf hse hy hR hBR hil hih heq
   have hrl := runs.run_local hrun
-  obtain ⟨hfl, hstrict⟩ := O.proposal_height hrun hnc hframe hz hdes hB hBs hlo hhi hf
+  obtain ⟨hfl, hstrict⟩ := O.proposal_height hrun hnc hframe hz hdes hB hBs hlo hhi hf hse
   have ht : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
   have hzk : z ∈ H (tr.time kB) := ht ▸ hz
   have hzlo : lo ≤ tr.time kB := ht ▸ hlo
@@ -369,12 +377,6 @@ open AC (gbar)
 open Healing (cutZ)
 open Healing.Growing (HZ IsReset)
 
-/-- The fault bound up to the horizon gives fewer than `q` faulty nodes there. -/
-theorem faults_lt_q {H : Time → Set (Fin P.n)} {b : Time}
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) {t : Time} (ht : 0 ≤ t)
-    (htb : t ≤ b) : (H t)ᶜ.ncard < P.fg.q := by
-  exact Consensus.ProtocolBlocks.faults_lt_q hf ht htb
-
 /-- Arithmetic form of the report-time shift, including its zero case. -/
 theorem shiftDelay_eq_add (P : Params) (d : Nat) (t : Time) :
     shiftDelay P d t = t + (d : Time) * P.Δ := by
@@ -390,13 +392,13 @@ the next slot's report deadline. `ACHealing.report_follow` gives a report above 
 an observer honest at the horizon, which is honest at `c_z` and `D` after the report, and the
 report is at least as high as the proposal in the reader's store; leaf 6 under latency
 (`reset_of_high_report_within_from`) gives the reset. -/
-theorem reset_of_high_proposal_within_of_healing [P.fg.StockRule] {hold : Time}
+theorem reset_of_high_proposal_within_of_healing {hold : Time}
     (O : ACHealing A sg runs hold)
     {cm proposer dg H tr} {βK : ℚ} {g ΔF b D : Time} {s₀ u N M : Nat} {isTop : Prop}
     {J B : A.Blk} {z : Fin P.n} {kB : Nat}
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
     (hrun : runs.Run cm proposer dg H tr) (hP : Premises tr H cm βK proposer dg sg g ΔF b hold)
-    (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
+    (hlat : VoteLatencyAt tr H D)
     (hm : gbar g + 4 * P.Δ ≤ P.slotTime s₀) (hwarm : s₀ + O.warmup ≤ u) (hN : u + 1 ≤ N)
     (hmb : shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b)
     (hDb : shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) + D ≤ b)
@@ -420,24 +422,10 @@ theorem reset_of_high_proposal_within_of_healing [P.fg.StockRule] {hold : Time}
   obtain ⟨k, hk, hkb⟩ := hP.snapshot
   have hmaxb : max (cutZ P g) (tr.time i + D) ≤ b :=
     max_le (hk.2.le.trans hkb) (by linarith)
-  obtain ⟨a, ha, hat⟩ := reset_of_high_report_within_from hrl hlat (hrl.antitone hmaxb hy)
-    (faults_lt_q hP.faults ((add_nonneg (hrl.time_nonneg i) hD).trans (le_max_right _ _)) hmaxb)
-    hR (hh.trans hBR')
+  obtain ⟨a, ha, hat⟩ := reset_of_high_report_within_from hrl
+    (ACRun.fgLocalRun hrun hP.noColl) hlat (hrl.antitone hmaxb hy)
+    (hP.quorum.faulty.mono ((le_max_right _ _).trans hmaxb)) hR (hh.trans hBR')
   exact ⟨a, ha, by linarith⟩
-
-/-- Leaf 10 is the latency-`0` case of `reset_of_high_proposal_within_of_healing`: every node
-run meets latency `0` (`voteLatency_zero_from`). -/
-theorem reset_of_high_proposal_at_of_healing [P.fg.StockRule] {hold : Time}
-    (O : ACHealing A sg runs hold) :
-    reset_of_high_proposal_at A sg O := by
-  intro cm proposer dg H tr βK g ΔF b s₀ u N floor kindJ J B z kB hβ hcom hframe hrun hnc hsvc
-    hawake hf hcatch hnr hsl htd hsnap hm hs₀ hwarm hN hmb hH hz hdes hB hBs hh
-  have hu1N : P.slotTime (u + 1) ≤ P.slotTime N := P.slotTime_strictMono.monotone hN
-  have hdeadline := shiftDelay_le (P := P) O.reportDelay (add_le_add_left hu1N (2 * P.Δ))
-  simpa only [add_zero] using reset_of_high_proposal_within_of_healing O hβ hframe hrun
-    ⟨hcom, hnc, hsvc, hawake, hf, hcatch, hnr, htd, hsl, hsnap, hH⟩
-    (voteLatency_zero_from (runs.run_local hrun)) le_rfl hm hwarm hN hmb
-    (by rw [add_zero]; exact hdeadline.trans hmb) hz hdes hB hBs hh
 
 end HighProposal
 
@@ -512,35 +500,14 @@ the later proposal a report above the earlier proposal and below the later propo
 the earlier proposal or strictly higher, and leaf 5 crosses one height. The report-delivery
 spacing `t_{s+1} + 2Δ + ΔF ≤ t_{s+δt}` gives the row deadline and `δt ≥ 2`, so the later proposal
 is at or after `c_z`. -/
-theorem round_of_warm_at_of_healing [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold) :
-    ∀ {cm proposer dg H} {tr : RunTrace A} {βK : ℚ} {g ΔF b T : Time} {s₀ u x N M : Nat}
-      {isTop : Prop} {J B X : A.Blk} {z : Fin P.n} {kB : Nat} {p : Fin P.n} {kX : Nat},
-    βK ≤ 1 / 2 → CommitteeFaultsUpTo βK cm H g b →
-    SlotWindowWithin tr H O.reportDelay s₀ N M isTop J →
-    runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    Service tr H g ΔF b hold → (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
-    (∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) →
-    Healing.Growing.CatchRun tr H g (2 * P.Δ) →
-    Healing.Growing.NoRestartAfter tr H (gbar g) →
-    (∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1)) →
-    (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
-      P.slotTime (s + P.δt)) →
-    (∃ k, Healing.FirstCutAfter tr k (cutZ P g) ∧ tr.time k ≤ b) →
-    gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u → s₀ + O.warmup ≤ u → O.follow ≤ P.δt →
-    (∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt)) →
-    u + P.δt ≤ x → x ≤ N → shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b →
-    (H b).Nonempty → T ≤ b →
-    NoAdvance tr H g T → shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) < T →
-    z ∈ H (P.slotTime u + P.Δ) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →
-    p ∈ H (tr.time kX) → p = proposer x → tr.ProposesAt p kX X → X.slot = x →
-    B ∈ (tr.state p (kX + 1)).fg.tree ∧ X ∈ (tr.state p (kX + 1)).fg.tree ∧
-      ((tr.state p (kX + 1)).fg.σ B.root).h + 1 ≤ ((tr.state p (kX + 1)).fg.σ X.root).h := by
-  intro cm proposer dg H tr βK g ΔF b T s₀ u x N floor kindJ J B X z kB p kX hβ hcom hframe
-    hrun hnc hsvc hawake hf hcatch hnr hsl hrd hsnap hm hs₀u hwarm hfol htd hux hxN hmb hHb hTb hna
-    hT hz hdes hB hBs hp hdx hX hXs
+theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold) :
+    round_of_warm_at A sg O := by
+  intro cm proposer dg H tr βK g ΔF b T s₀ u x N floor kindJ J B X z kB p kX hβ hframe hrun hP
+    hrd hm hs₀u hwarm hfol hux hxN hmb hTb hna hT hz hdes hB hBs hp hdx hX hXs
+  have hnc := hP.noColl
   have hrl := runs.run_local hrun
   have hΔ := P.hΔ
-  have hdF := hsvc.deltaF
+  have hdF := hP.sync.deltaF
   have hmono := P.slotTime_strictMono.monotone
   have hbudget : 0 ≤ (O.reportDelay : Time) * P.Δ := by positivity
   have hδ2 : 2 ≤ P.δt := by
@@ -563,8 +530,6 @@ theorem round_of_warm_at_of_healing [P.fg.StockRule] {hold : Time} (O : ACHealin
       have := hmono (show s₀ ≤ P.slotOf (gbar g) by omega)
       linarith
     exact hmono (show P.slotOf (gbar g) + 3 ≤ x by omega)
-  have hP : Premises tr H cm βK proposer dg sg g ΔF b hold :=
-    ⟨hcom, hnc, hsvc, hawake, hf, hcatch, hnr, htd, hsl, hsnap, hHb⟩
   have htX : tr.time kX = P.slotTime x := by rw [hX.2.2, hXs]
   have htB : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
   have hvle : shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) ≤ tr.time kX := by
@@ -593,9 +558,12 @@ theorem round_of_warm_at_of_healing [P.fg.StockRule] {hold : Time} (O : ACHealin
   have hBH : B ∈ tr.HonestBlocksAt H :=
     ⟨z, kB + 1, tr.time kB, hrl.time_nonneg kB, fun q hq => hrl.time_mono (by omega), hzk,
       proposal_mem_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc hzk hB⟩
+  obtain ⟨Pr, hpr, hPr⟩ := hrl.proposal_parent_held hnc (runs.run_root hrun)
+    (runs.run_requirements hrun) hp hX
+  have hroot : Pr.root = d.head.root := Option.some.inj (hpr.symm.trans hpar)
   refine round_cross_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc
-    hsvc.signedRow hsvc.hold_le hnr hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
-    (honest_on_of_faults (hf _ (hrl.time_nonneg kX) hxb) _)
+    hP.sync.signedRow hP.sync.hold_le hP.noRestart hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
+    (hroot ▸ hP.quorum.pass p kX X Pr hp hxb hX hPr hpr)
     (v := shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ))
     (by rw [shiftDelay_eq_add]; linarith [hmono (show s₀ ≤ u + 1 by omega)])
     (by rw [htX]; exact hvx) hxb
@@ -608,13 +576,12 @@ theorem round_of_warm_at_of_healing [P.fg.StockRule] {hold : Time} (O : ACHealin
   have hhi : P.slotTime u ≤ shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) := by
     rw [shiftDelay_eq_add]; linarith [hmono (show u ≤ N by omega)]
   obtain ⟨hBy, hRy, hor⟩ := row_or_high_of_report_at_from hrl hnc
-    (fun t ht htT => hf t ht (htT.le.trans hTb)) hna hyz hR (hti.trans_lt hT)
+    (hP.quorum.agree.mono ((hti.trans_lt hT).le.trans hTb)) hna hyz hR (hti.trans_lt hT)
     (O.report_in_frame hrun hyi hR).1 hBR
     (fun heq => Or.inr
       (report_kind_of_warm_at_of_healing O hrun hnc hframe (hrl.antitone (by linarith) hz) hdes
         hB hBs hlo hhi
-        (P.fg.faults_lt_quorum_margin
-          (hf _ (by linarith [hmono (Nat.zero_le u), P.slotTime_zero]) (by linarith)))
+        (hP.quorum.agree.mono (hhi.trans hmb)) (SameEntry.mono hP.quorum.entry (hhi.trans hmb))
         hyi hR hBR (hlo.trans htil) (hti.trans hdeadline) heq))
   rcases hor with ⟨k, att, hyk, hs, hk, hah, haT⟩ | hh
   · exact Or.inl ⟨y, i, hyi, hBy, k, att, hyk, hs, hk.trans hti, hah, haT⟩

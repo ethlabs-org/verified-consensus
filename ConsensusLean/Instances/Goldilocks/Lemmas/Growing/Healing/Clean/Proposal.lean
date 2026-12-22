@@ -12,7 +12,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.PivotRowSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
@@ -36,9 +35,8 @@ public section
 
 /-! # The clean-source proposal parent, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.clean_source_proposal_parent_before`: the finite
-predecessor batch makes the proposal of a node honest at its call extend every clean raw source,
-written by a node honest at its write, at least two labels earlier.
+The finite predecessor batch makes the proposal of a node honest at its call extend every clean raw
+source, written by a node honest at its write, at least two labels earlier.
 
 The proposal side is static: it is the batch proposal on the healthy AC base of the nodes honest
 at the proposal call, on the prefix through it (`healthy_base_of_reset_catch_before_at`). Votes,

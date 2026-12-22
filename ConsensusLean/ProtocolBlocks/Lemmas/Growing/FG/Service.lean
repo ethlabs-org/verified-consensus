@@ -24,12 +24,13 @@ theorem GoodWindow.upTo (hr : Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U
     Store.GoodWindow P ACP (H (tr.time i)) (tr.upTo (tr.time i)) cF T a kF p i Bs Pr R := by
   have hs := Trace.upTo_state tr p (i := i) (fun k hk => hr.time_mono hk.le)
   have hrun := hr.upTo (hr.time_nonneg i)
-  refine ⟨?_, ?_, ?_, hw.window, hw.quorum, ?_, ?_, ?_, hw.params⟩
+  refine ⟨?_, ?_, ?_, hw.window, ?_, ?_, ?_, ?_, hw.params⟩
   · obtain ⟨hp, hc, hprop, htime, hPr, hpar, hincl⟩ := hw.proposal
     refine ⟨hp, (Trace.upTo_callAt tr).mpr ⟨le_rfl, hc⟩, hprop, htime, ?_⟩
     simpa only [FGTrace.store, hs] using And.intro hPr (And.intro hpar hincl)
   · simpa only [FGTrace.store, hs] using hw.entry
   · simpa only [FGTrace.store, hs] using hw.extends_entry
+  · simpa only [FGTrace.store, hs] using hw.quorum
   · simpa only [FGTrace.store, hs] using hw.fgAtts
   · intro r hrR
     by_cases hon : (tr.store p i).OnChain Pr r
@@ -48,7 +49,7 @@ theorem GoodWindow.upTo (hr : Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U
   · simpa only [FGTrace.store, hs] using hw.pooled
 
 /-- The single-window core, retained through the serving proposal. -/
-theorem window_justifies [P.fg.StockRule] (hr : Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr)
+theorem window_justifies (hr : Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr)
     {cF a kF i : Nat} {p : Fin P.n} {T Bs Pr : NodeBlock P ACP} {R : Finset (FG.Att P.n)}
     (hw : GoodWindow P ACP H tr cF T a kF p i Bs Pr R) :
     ∃ X, JustifiesEntry P ACP (tr.store p (i + 1)) T ((tr.store p i).σ T.root).h X ∧
@@ -66,14 +67,14 @@ theorem window_justifies [P.fg.StockRule] (hr : Consensus.Goldilocks.Growing.FGL
   simpa only [FGTrace.store, hs i (by omega), hs (i + 1) le_rfl] using h
 
 /-- G1.6 at the proposal's own honest cut. -/
-theorem previousHeightJustified_entry (P : Params) [P.fg.StockRule] (ACP : Type) :
+theorem previousHeightJustified_entry (P : Params) (ACP : Type) :
     PreviousHeightJustifiedEntry P ACP := by
   intro acp₀ H U tr hr cF T a kF p i Bs Pr R hw hb
   obtain ⟨X, hJ, hXB, -, -, -, hfin⟩ := window_justifies hr hw
   exact ⟨X, hJ, hXB, (hfin hb).1, (hfin hb).2⟩
 
 /-- G1.7 uses each serving node's own honest cut, even across compromise between windows. -/
-theorem previousHeightNotJustified_entry (P : Params) [P.fg.StockRule] (ACP : Type) :
+theorem previousHeightNotJustified_entry (P : Params) (ACP : Type) :
     PreviousHeightNotJustifiedEntry P ACP := by
   intro acp₀ H U tr hr cF T a₀ kF p i Bs Pr R hw _
   obtain ⟨X, hJ, hXB, hh, hTh, hpend, -⟩ := window_justifies hr hw
@@ -95,7 +96,7 @@ theorem previousHeightNotJustified_entry (P : Params) [P.fg.StockRule] (ACP : Ty
   exact ⟨Z, hJZ.1, hZB, hF.trans hJ.2.2.2.1, hhF.trans hJ.2.2.1⟩
 
 /-- G1.8(b), transferring the finalized entry between independently honest windows. -/
-theorem coverage (P : Params) [P.fg.StockRule] (ACP : Type) : Coverage P ACP := by
+theorem coverage (P : Params) (ACP : Type) : Coverage P ACP := by
   intro acp₀ H U tr hr cF T₁ T a₀ kF p i Bs Pr R hw hnb hT₁T X hJX hXB
     a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw₁
   obtain ⟨X', hJ', hX'B, -, hh', -, -, hZ⟩ :=

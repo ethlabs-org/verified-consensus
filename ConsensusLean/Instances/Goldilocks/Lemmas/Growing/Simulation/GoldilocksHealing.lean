@@ -94,9 +94,9 @@ theorem resetPremisesUpTo_of_premises_budget [sp.toParams.fg.StockRule]
   have hsvc : Healing.Growing.ResetService tr H g ΔF b hold :=
     ⟨hp.sync.deltaF, hp.sync.message, hp.sync.block, hp.sync.relay, hp.sync.signedRow,
       hp.sync.hold_le⟩
-  obtain ⟨hfail, hagree⟩ := quorumFacts_of_third hrun'.1.toLocalRun hp.faults
+  obtain ⟨hfail, -, hagree, -⟩ := hp.quorum
   refine Healing.Growing.resetPremisesUpTo_of_reset_cover_at hrun'.1 hp.noColl hsvc hp.awake
-    hfail hagree hp.faults hr ha0 hab hp.snapshot hp.catchUp
+    hfail hagree hr ha0 hab hp.snapshot hp.catchUp
     (Healing.Growing.noRestartUpTo_iff.2 fun y q hy hq _ => hp.noRestart y q hy hq) hΔF
     hp.nonempty (hrun'.2.2.2.1 hp.noColl) hβ hrun'.2.1 hp.committee (fun D hD => ?_)
     fun T hpT hT hd hTb => Healing.Growing.healthy_high_source_cover_at hpT hT hd hTb hsvc.toAC
