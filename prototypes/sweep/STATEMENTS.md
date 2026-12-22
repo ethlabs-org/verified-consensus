@@ -21,10 +21,13 @@ Three questions for the reader:
 
 ## Where the new text goes
 
-`QuorumFacts` is about `runTrace`, which is defined under `Lemmas`. `Milestones/Statements` may not import that. So the
-changed statements move to one new file, `Lemmas/Unrestricted/Healing.lean`, beside `RegimeProofs`, and leave the four
-milestone files. No trusted or certified statement uses them. `HonestProposal`, `HealedFrom`, `FrameWindow` and the other
-definitions stay where they are.
+**The old statements stay in `Milestones/Statements`, word for word, and are proved from the new ones** as in `Sweep.lean`,
+with the class for the stock rule in place of `StockFacts`.
+
+The new statements go to one new file, `Lemmas/Unrestricted/Healing.lean`, under names of their own. They cannot be
+milestone statements: `QuorumFacts` is about `runTrace`, which is defined under `Lemmas`, and that layer may not import
+it. No trusted or certified statement uses the old or the new ones. In the diffs below, a new statement has the name of
+the old one so that the text is easy to compare.
 
 ## New definitions
 
@@ -240,12 +243,5 @@ Not weaker: premises only. `sleepy` and `outage` need no fact about the rule, be
 ```
 
 Not weaker: it is only a premise. `FaultyShort` is added for the same reason as in `OutageReadPoint`, and follows from
-the sleepy regime under the stock rule. `SleepyLayer1` keeps its text and moves along, because it is stated with
+the sleepy regime under the stock rule. `SleepyLayer1` has a new form with the same text, because it is stated with
 `SleepyRun`.
-
-## What the four milestone files keep
-
-- `Healing` loses `HealthyRun`, `ResetHealBudgetSupply`, `ACHealing` and `HealthyReadPoint`.
-- `ReadPoint` loses `OutageReadPoint`, `Service` loses `AdmissionService` and `RegimeService`, and `Sleepy` loses
-  `SleepyRun` and `SleepyLayer1`.
-- Everything else in them is unchanged.
