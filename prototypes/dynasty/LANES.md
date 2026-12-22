@@ -6,11 +6,12 @@ Two changes to the ePBS proofs, planned together so that each proof is rewritten
   that binds its parent. Deferral and the `seen` gate stay.
 - **Quorums.** Every finality proof holds for any quorum rule, so that dynasties need no second copy.
 
-The two sets of lanes barely meet. 4 files are in both, and there the message edit goes first:
+The two sets of lanes barely meet. 5 files are in both, and there the message edit goes first:
 
 - `Lemmas/Healing/Reset/CallStore`: lane 0 makes both edits, so M3 leaves this file out;
 - `Lemmas/Healing/Report/Frame`: M1, then lane 1;
-- `Proofs/Correct/Persists` and `Proofs/Correct/RestoredWalkTiming`: M3, then lane 3, as its last files.
+- `Proofs/Correct/Persists`, `Proofs/Correct/RestoredWalkTiming` and `Proofs/Correct/OutagePostWindow`: M3 first, then
+  the offline lane (3 and 4) changes the outage-row hypotheses, as its last files.
 
 **The base is `work/epbs-next`**, which has the new message rules and the quorum rule field. The file lists and sizes
 below come from a text search of 236a02dbc0. Up to 9b35ac35e0 the branch gained the dynasty files, comments and the
@@ -25,6 +26,17 @@ false. And a proof that only passes a fault count along still builds, although d
 **The stubbed tree is on `work/epbs-next-stubs` (d00500e43a), a scratch branch that never lands.** Lake does not build a file
 whose import fails, so without it a lane cannot build its files until all lower ones are repaired. Take the stubs of the
 lower files from there while you work, and drop them before you push.
+
+## Who has which lane
+
+| lane | owner |
+|---|---|
+| 0, then 1 | T-01a29a9c |
+| M1, and the premise sweep | T-01a29a92-6df1 |
+| M2 | T-01a29aeb-4955 |
+| M3, and `Lemmas/Dynasty/Link` | T-01a29a92-22d0 |
+| 3 and 4, together the offline lane | T-01a29aeb-3ddb |
+| 2, 5 and 6 | open |
 
 ## Which model may take a lane
 
@@ -98,7 +110,7 @@ part of an object that is not a block.
 |---|---|---|---|---|---|---|
 | M1. Where objects come from | 12 | 66 | 1,204 | 10 | 369 | carried objects are one level deep, so the closure invariants become direct |
 | M2. Publication and delivery | 25 | 136 | 2,948 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
-| M3. Users of `backed` and of the signed history | 30 | 51 | 2,175 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
+| M3. Users of `backed` and of the signed history | 34 | 51 | 2,175 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
 
 `Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back.
 
@@ -119,11 +131,11 @@ message rules let it fail, `skip` must say that the engine refused the candidate
 | 0. Store lemmas | first, alone | 9 | 14 | 544 | 6 | 701 | 9 |
 | 1. Reset | after 0 | 13 | 44 | 2,400 | 13 | 473 | 13 |
 | 2. Healthy | after 0, beside 1 | 33 | 30 | 1,778 | 12 | 1,136 | 26 |
-| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, `Persists` and `RestoredWalkTiming` last | 14 | 12 | 857 | 5 | 260 | 13 |
+| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, and the three files that wait for M3, last | 16 | 12 | 857 | 5 | 260 | 13 |
 | 4. Sleepy | after 0, beside 1; two files wait | 10 | 16 | 792 | 8 | 636 | 13 |
 | 5. Windows | after 1 | 19 | 10 | 391 | 21 | 2,261 | 1 |
 | 6. Endpoints | last | 4 | 2 | 64 | 2 | 86 | 2 |
-| total | | 102 | 128 | 6,826 | 67 | 5,553 | 77 |
+| total | | 104 | 128 | 6,826 | 67 | 5,553 | 77 |
 
 Lines are the length of the declarations, not the size of the edit.
 
@@ -330,7 +342,10 @@ optional later work and belongs to no lane.
 
 ### M3
 
-`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`
+`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`, `Lemmas/Adequate/Envelopes`, `Lemmas/Batch/FrameHeaders`, `Lemmas/AC/ProposalInput`, `Lemmas/Batch/Carrier`
+
+In the last four files the proofs that fail are on the dead-code list (`new_envelope_ingest`, `Covered.ingest_admits`,
+`ingest_head_same`, `proposal_carries_held`). After the deletion nothing in them should be left to repair.
 
 ### 0. Store lemmas
 
@@ -352,9 +367,9 @@ Mostly hypotheses passed along.
 
 ### 3. Outage
 
-Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4, `Persists` and `RestoredWalkTiming` for M3.
+Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4. `Persists`, `RestoredWalkTiming` and `OutagePostWindow` wait for M3.
 
-`Lemmas/Outage/Timing`, `Lemmas/Healing/Outcome/OutageCallDomain`, `Lemmas/Outage/Arming`, `Lemmas/Outage/Prefix`, `Lemmas/Outage/RestoredCarrier`, `Proofs/Correct/OutageReaderHeadDomain`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredCastAnchor`, `Proofs/Correct/RestoredEarlyTimingLow`, `Proofs/Correct/RestoredFirstLate`, `Proofs/Correct/RestoredNamedEntryHeld`, `Proofs/Correct/RestoredWalkHighArm`, `Proofs/Correct/RestoredWalkTiming`, `Lemmas/Outage/PrefixSupply`
+`Lemmas/Outage/Timing`, `Lemmas/Healing/Outcome/OutageCallDomain`, `Lemmas/Outage/Arming`, `Lemmas/Outage/Prefix`, `Lemmas/Outage/RestoredCarrier`, `Proofs/Correct/OutageReaderHeadDomain`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredCastAnchor`, `Proofs/Correct/RestoredEarlyTimingLow`, `Proofs/Correct/RestoredFirstLate`, `Proofs/Correct/RestoredNamedEntryHeld`, `Proofs/Correct/RestoredWalkHighArm`, `Proofs/Correct/RestoredWalkTiming`, `Lemmas/Outage/PrefixSupply`, `Lemmas/Healing/Outcome/OutageArmedCall`, `Proofs/Correct/OutagePostWindow`
 
 ### 4. Sleepy
 
