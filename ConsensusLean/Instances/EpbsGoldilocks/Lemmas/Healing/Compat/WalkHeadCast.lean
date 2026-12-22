@@ -11,12 +11,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 
 `tryHead` (Spec/AC.lean) emits `present x`, where `x` is the walk head `H` when every FULL edge
 below `H` is sampled before the slot's deadline, and otherwise the deepest such ancestor (or the
-floor). `HonestHeadPresented` states that the fallback never fires: for every honest emitted HEAD
-there is a state `A` on which `tryHead` emits the ballot, whose walk head `H` is ready in that
-sense, and the ballot targets `present H`. `HonestHeadWalkHead` adds, for casts in a
-fixed-viability window, that `H`'s beacon is a viable head of the cast frame or has a viable
-current-slot child. Both assume a run healthy from `g`, with `g` before the cast's previous slot
-(the deadline cast is then the tick's, `deadline_cast_is_tick`). Both are named inputs here. -/
+floor). In a run healthy from before the cast's previous slot the deadline cast is the tick's
+(`deadline_cast_is_tick`). -/
 
 public section
 

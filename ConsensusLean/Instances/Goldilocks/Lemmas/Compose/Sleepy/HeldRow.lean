@@ -30,8 +30,7 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- An honest signing is at a public time (a cut of a tick), for any node AC. (As
-`Persist/Attest`'s `sign_public`.) -/
+/-- An honest signing is at a public time (a cut of a tick), for any node AC. -/
 private theorem sign_at_public {A : NodeAC sp.toParams}
     {dg : Digest (List (FG.Att sp.n)) A.Payload} {sg : A.Msg → Fin sp.n} {tr : RunTrace A}
     {ini : Fin sp.n → A.State} (hl : Node.LocalRun proposer dg H sg tr ini)

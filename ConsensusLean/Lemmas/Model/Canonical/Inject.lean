@@ -15,9 +15,8 @@ no injection this is the eager canonical network from time `0`.
 * `injectEvents_source`: every delivery is an injection or the release of an earlier event whose
   batch is due.
 * `closed_of_sources`: a predicate on objects that every injection and every released root of the
-  events of a "good" class satisfy, and that only good events feed, holds of everything those
-  events release (and, `seen_closed_of_sources`, of everything their nodes have seen). This is the
-  object-indexed provenance the proofs about such runs read.
+  events of a "good" class satisfy, and that only good events feed, holds of everything those events
+  release. This is the object-indexed provenance the proofs about such runs read.
 * `injectEvents_valid`: the schedule is a valid execution when every injected object is signed only
   by keys compromised at its delivery time and only by selected keys.
 * `injectEvents_psync`: with every delay below both network bounds the log is synchronous

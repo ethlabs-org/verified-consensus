@@ -12,18 +12,18 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The resolution fields of earlier HEAD transport at a deadline cast, per vote above the floor
 
-The two resolution fields of `EarlierHeadTransport` between an honest proposal's proposer tally
-`p` (slot `k + 1`) and an honest deadline cast `q` of that slot, on the cast's actual input `A`,
-for one vote at a time whose target block is above the effective floor `G` of the two frames (the
-caster's floor when it is in the proposer's tree, else the proposer's), without assuming that the
-frames share their tree below the slot. A vote whose target is below `G` extends no node above
-`G` in either frame, so score comparisons above `G` never need it.
+The two resolution facts between an honest proposal's proposer tally `p` (slot `k + 1`) and an
+honest deadline cast `q` of that slot, on the cast's actual input `A`, for one vote at a time whose
+target block is above the effective floor `G` of the two frames (the caster's floor when it is in
+the proposer's tree, else the proposer's), without assuming that the frames share their tree below
+the slot. A vote whose target is below `G` extends no node above `G` in either frame, so score
+comparisons above `G` never need it.
 
-* `resolvedAtCast_of_floor`: a name the proposer supports, its target above `G`, has its target
-  block in the cast frame (`deadline_sub_cast_of_served`) and is resolved there;
-* `resolvedAtProposal_of_floor`: a name in the cast input's frozen support that the proposer
-  holds, its target above `G`, has its target block in the proposer's frame, else that block is
-  an extra old block of the caster, stamped no earlier than the freeze (`extraOld_late`). -/
+* at the cast: a name the proposer supports, its target above `G`, has its target block in the cast
+  frame (`deadline_sub_cast_of_served`) and is resolved there;
+* at the proposal: a name in the cast input's frozen support that the proposer holds, its target
+  above `G`, has its target block in the proposer's frame, else that block is an extra old block of
+  the caster, stamped no earlier than the freeze (`extraOld_late`). -/
 
 public section
 
@@ -50,12 +50,12 @@ theorem proposer_heads_eq_read {i k : Nat} {Q : Beacon (Fintype.card V)}
     ite_true]
   rfl
 
-/-- **`resolvedAtCast` at an honest deadline cast, for a vote above the floor.** A name the
-proposer supports is resolved in the cast frame at the cast input `A` when its target's block of
-the proposer's frame is above the caster's floor whenever that floor is in the proposer's tree
-(`hAbove`). The block is then in the cast frame (`deadline_sub_cast_of_served`), `A` holds
-the cast frame's blocks, and a FULL target's envelope, admitted by the proposer by its proposal,
-reached the caster (`transport_envelopes`). -/
+/-- **`resolvedAtCast` at an honest deadline cast, for a vote above the floor.** A name the proposer
+supports is resolved in the cast frame at the cast input `A` when its target's block of the
+proposer's frame is above the caster's floor whenever that floor is in the proposer's tree
+(`hAbove`). The block is then in the cast frame (`deadline_sub_cast_of_served`), `A` holds the cast
+frame's blocks, and a FULL target's envelope, admitted by the proposer by its proposal, reached the
+caster. -/
 theorem resolvedAtCast_of_floor_relayAt {g z gR : Time} (hh : HealthyRun r g)
     (hnet : NetService r g z) {i k : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1) (hg : max g 0 ≤ slotStart r Q.slot)
@@ -86,12 +86,12 @@ theorem resolvedAtCast_of_floor_relayAt {g z gR : Time} (hh : HealthyRun r g)
     fun _ _ _ E _ hE => transport_envelopes_of_relayAt hv hQ.1 hk
       (proposalRead_envelope_admitted hv he hE) hq hh' (hs.trans hk) hhon hdl hrelay hgR hAenv
 
-/-- **`resolvedAtProposal` at an honest deadline cast, for a vote above the floor.** A name in
-the cast input's frozen slot-`k` support that the proposer holds is supported by the proposer
-when its target's block of the cast frame is above the proposer's floor whenever the caster's
-floor is not in the proposer's tree (`hAbove`). The block is in the proposer's frame: else it is
-an extra old block of the caster, stamped no earlier than the freeze in the cast input
-(`extraOld_late`), against the frozen support. The rest is `resolvedAtProposal_of_service`. -/
+/-- **`resolvedAtProposal` at an honest deadline cast, for a vote above the floor.** A name in the
+cast input's frozen slot-`k` support that the proposer holds is supported by the proposer when its
+target's block of the cast frame is above the proposer's floor whenever the caster's floor is not in
+the proposer's tree (`hAbove`). The block is in the proposer's frame: else it is an extra old block
+of the caster, stamped no earlier than the freeze in the cast input (`extraOld_late`), against the
+frozen support. -/
 theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : HealthyRun r g)
     {i k : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)

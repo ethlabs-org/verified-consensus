@@ -1934,9 +1934,8 @@ private theorem head_cast_fresh_ptc (hv : (epbsSystem ep V).Valid r)
     obtain ⟨D, hD', hDe⟩ := hΨ e.1 e.2 he
     exact ⟨D, hD', hDe.trans hee⟩
 
-/-- **One cast witness with its PTC lower bound, cast-state facts, kept blocks, voting guard,
-pool sources and pre-cast locks**: `walkInput_of_head_cast_ptc_kept`'s witness with the rest of
-`walkInput_of_head_cast_fresh`'s tuple. -/
+/-- **One cast witness with its PTC lower bound, cast-state facts, kept blocks, voting guard, pool
+sources and pre-cast locks**, with the rest of `walkInput_of_head_cast_fresh`'s tuple. -/
 theorem walkInput_of_head_cast_ptc_locks (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
     (hh : q.emittedHead = some h) : let sp := Family.params (Reads.atCut r v j)

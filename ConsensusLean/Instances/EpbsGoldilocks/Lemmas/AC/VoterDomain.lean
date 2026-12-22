@@ -8,9 +8,8 @@ A voter walk's recorded domain `dq` (`q.walkDomain = some (aq, dq)` with `WalkIn
 is `AC.domain` over the walk's restricted set `S` (beacons stamped before the freeze or below a
 current-slot block, or the whole tree when that set has no viable part), plus, for FULL nodes, a
 stamp before the freeze or a current-slot proposal above, plus `freshFullReady`
-(`walkDomain_voter_iff`; with the W1 start fallback, `walkDomain_voter_of` and
-`walkDomain_voter_cases`). On a line below `x` it follows from `AC.domain_on_line` and the two FULL
-conditions (`dq_on_line`). -/
+(`walkDomain_voter_iff`; with the W1 start fallback, `walkDomain_voter_of`). On a line below `x` it
+follows from `AC.domain_on_line` and the two FULL conditions (`dq_on_line`). -/
 
 public section
 

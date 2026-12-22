@@ -71,15 +71,14 @@ L0 table is met by a clean witness with active claims, at every `Δ`, every
 GST and arbitrarily late outages; in addition, every progress window of the
 sleepy and healthy witnesses lies inside the horizon (`ProgressActive`).
 
-The witnesses: validator `key 0` faulty, every other validator honest, at the
-point PKI `Fintype.equivFin`; the extremal selection (`.sized 1` proposer roles
-select key `1`, honest and always awake); transaction `0` submitted to
-`key 1` at time `0`, read by `key 2`. The selected committees are constant
-(`selected_of_duty`), but a `.fixed` participation specification may name the
-faulty key's index, so the run PKI is reindexed as for the outage witness: it
-keeps key `1` and moves the faulty key out of the committee unless the committee
-misses at most one key (`exists_witness_key`); then the committee is sleepy and
-its faulty fraction is below `βK` by `Room` (`committeeHealthy_of_one_fault`).
+The witnesses: validator `key 0` faulty, every other validator honest, at the point PKI
+`Fintype.equivFin`; the extremal selection (`.sized 1` proposer roles select key `1`, honest and
+always awake); transaction `0` submitted to `key 1` at time `0`, read by `key 2`. The selected
+committees are constant (`selected_of_duty`), but a `.fixed` participation specification may name
+the faulty key's index, so the run PKI is reindexed as for the outage witness: it keeps key `1` and
+moves the faulty key out of the committee unless the committee misses at most one key
+(`exists_witness_key`); then the committee is sleepy and its faulty fraction is below `βK` by
+`Room`.
 
 * stress: `m = min k (n − 1)` honest keys awake, with `θ·(m + 1) < m`; the run PKI
   puts key `1` inside a committee that is not every key and the faulty key outside it

@@ -26,14 +26,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 /-! # The older viable-head FULL rival at run level
 
-Run-level inputs of `OlderHead.splitF_head_of_honest`.
+Run-level inputs of the older viable-head FULL rival.
 
-`PostResetCoherent` (adversarial checks §19): above the reset height, every FG height step of a
-block in an honest store, by justification or by timeout, needs a quorum of rows naming the
-entry it leaves, hence an honest post-reset row, whose source lies under an honest post-reset high
-fast lock. So the entry a high block `W` left lies under such a lock. The older-edge replay uses
-it with `W` a witness of `hmax = h(P) + 2` and the entry `B`, the older viable head whose parent
-`P` is not viable. -/
+Post-reset coherence (adversarial checks §19): above the reset height, every FG height step of a
+block in an honest store, by justification or by timeout, needs a quorum of rows naming the entry it
+leaves, hence an honest post-reset row, whose source lies under an honest post-reset high fast lock.
+So the entry a high block `W` left lies under such a lock. The older-edge replay uses it with `W` a
+witness of `hmax = h(P) + 2` and the entry `B`, the older viable head whose parent `P` is not
+viable. -/
 
 public section
 
@@ -63,14 +63,13 @@ private theorem castViews_seated {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
     rw [← hs, ← hxs, ← hxk]; exact seat x' ux hux
 
 open Classical in
-/-- **The cast's participants have an honest majority, each honest one with one ballot**
-(`hMaj` and `hSingle` of `OlderHead.splitF_head_of_honest`, honesty at the horizon). In a healthy
-run (service horizon `z`) with the committee bound from `σ`, at an honest HEAD `a` cast by `z`
-(slot at least `σ + 2`)
-at its cast state `A`, with the previous slot's honest ballots relayed (`RelayedHeads`): every
-horizon-honest seat of committee `a.slot - 1` casts (`honest_seat_casts`) and its ballot is pooled
-before the freeze, so it participates; the other participants are faulty seats, fewer than half
-of the committee; and an honest participant holds one ballot (`views_honest_unique`). -/
+/-- **The cast's participants have an honest majority, each honest one with one ballot** (honesty at
+the horizon). In a healthy run (service horizon `z`) with the committee bound from `σ`, at an honest
+HEAD `a` cast by `z` (slot at least `σ + 2`) at its cast state `A`, with the previous slot's honest
+ballots relayed (`RelayedHeads`): every horizon-honest seat of committee `a.slot - 1` casts
+(`honest_seat_casts`) and its ballot is pooled before the freeze, so it participates; the other
+participants are faulty seats, fewer than half of the committee; and an honest participant holds one
+ballot (`views_honest_unique`). -/
 theorem castHonestMajority {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g : Time} {z : Time}
     (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
@@ -338,12 +337,11 @@ theorem payloadSample_of_emittedFull {r : (epbsSystem ep V).Run} (hv : (epbsSyst
   exact payloadSample_of_emittedFull_honestCut hv hnc hSS hec
     (fun hf => hck (r.2.point.faultyAt_mono hjcH hf)) hB hext hT
 
-/-- **An honest supported FULL voter's payload sample reaches the proposer** (`hFullReady` of
-`OlderHead.splitF_head_of_honest`). At an honest cast `a` of slot `k + 1` (event `j`, cast state
-`A`), let a ballot `c` held in the cast's views, of a seat honest at the horizon, extend
-`⟨B, FULL⟩` in the cast frame. Its voter emitted it by `ts k + Δ` and sampled `B`'s payload by
-then (`payloadSample_of_emittedFull`), which is ready at the slot-`k+1` proposal's read
-(`proposalRead_ready_sharp`). -/
+/-- **An honest supported FULL voter's payload sample reaches the proposer**. At an honest cast `a`
+of slot `k + 1` (event `j`, cast state `A`), let a ballot `c` held in the cast's views, of a seat
+honest at the horizon, extend `⟨B, FULL⟩` in the cast frame. Its voter emitted it by `ts k + Δ` and
+sampled `B`'s payload by then (`payloadSample_of_emittedFull`), which is ready at the slot-`k+1`
+proposal's read (`proposalRead_ready_sharp`). -/
 theorem honestFull_proposalReady {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
     (hS : SampleService r avail) (hSS : SampleSound r avail) {g z : Time} (hnet : NetService r g z)

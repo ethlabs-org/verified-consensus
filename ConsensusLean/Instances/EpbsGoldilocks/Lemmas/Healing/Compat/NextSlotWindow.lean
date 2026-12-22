@@ -39,11 +39,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 
 /-! # `NextSlotFastCarry` without the supported-target disjunction
 
-`nextSlotFastCarry_of_frameDomain` (`Compat/ProposerCover`) asks, besides each previous-slot lock's
-target line (`hlock`), that every supported target of every slot-`s` tally be above or below the
-proposer's finalized block (`hF`). That premise quantifies over faulty support and is not needed:
-the lock writer's optimistic supporters refine the lock's target, so when the target's honest
-blocks are above the finalized block theirs are too (`prevSlotLock_comparable`). -/
+The argument from each previous-slot lock's target line could also ask that every supported target
+of every slot-`s` tally be above or below the proposer's finalized block. That premise would
+quantify over faulty support and is not needed: the lock writer's optimistic supporters refine the
+lock's target, so when the target's honest blocks are above the finalized block theirs are too
+(`prevSlotLock_comparable`). -/
 
 public section
 
@@ -132,11 +132,10 @@ private theorem prevSlotLock_supporter (hv : (epbsSystem ep V).Valid r) {s : Nat
   exact ⟨a, ja, hae, has, hah, hseat, runExtends_trans hxx'
     (runExtends_of_tally hv hj₁ hh₁ hq (mem_optimisticSupporters.mp ha).2.1)⟩
 
-/-- **Named input (`hFB`, node form): the proposer's finalized block is comparable with the
-previous slot's honest HEAD targets.** At the proposal `Q` (event `i`), the node
-`⟨F, PENDING⟩` of the finalized block `F` of the proposer's store at the cut before the event is
-below or above every horizon-honest HEAD target of slot `Q.slot − 1`. Implied by
-`ProposerFloorPrev` (`proposerNodeFloorPrev_of_floor`). -/
+/-- **Named input (`hFB`, node form): the proposer's finalized block is comparable with the previous
+slot's honest HEAD targets.** At the proposal `Q` (event `i`), the node `⟨F, PENDING⟩` of the
+finalized block `F` of the proposer's store at the cut before the event is below or above every
+horizon-honest HEAD target of slot `Q.slot − 1`. -/
 def ProposerNodeFloorPrev (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
     Prop :=
   ∀ a j, EmittedAt r a j → a.slot + 1 = Q.slot →
@@ -200,12 +199,12 @@ theorem prevSlotLock_F_of_nodeFloor (hv : (epbsSystem ep V).Valid r)
     · exact Or.inr hlF
   · exact Or.inr (runExtends_trans hla haF)
 
-/-- **The proposer-frame line of a previous-slot fast lock, over its effective target**
-(`WindowLockLine` with the status clause asked of `effTarget r l`): every block `R` of the target's
-root held above the proposer's finalized block is in the viable tree of the proposer's erased read
-frame, and for a FULL or EMPTY effective target it is a viable head or has a viable-tree child
-binding that status. A presented EMPTY target that no honest exact-target ballot chose is
-effectively PENDING, so only the first clause is asked of it. -/
+/-- **The proposer-frame line of a previous-slot fast lock, over its effective target** (the status
+clause is asked of `effTarget r l`): every block `R` of the target's root held above the proposer's
+finalized block is in the viable tree of the proposer's erased read frame, and for a FULL or EMPTY
+effective target it is a viable head or has a viable-tree child binding that status. A presented
+EMPTY target that no honest exact-target ballot chose is effectively PENDING, so only the first
+clause is asked of it. -/
 def WindowLockLineEff (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
     Prop :=
   ∀ (w : V) (n : Nat) (l : Lock), n ≤ r.2.events.length →
@@ -236,9 +235,8 @@ theorem windowLockLineEff_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
 
 open Classical in
 set_option backward.isDefEq.respectTransparency false in
-/-- **`NextSlotFastCarryEff` at a warm proposal from the node floor**: as
-`nextSlotFastCarryEff_of_window_warm`, with the proposer's floor in node form
-(`ProposerNodeFloorPrev`, through `prevSlotLock_F_of_nodeFloor`). -/
+/-- **`NextSlotFastCarryEff` at a warm proposal from the node floor**: the proposer's floor is in
+node form (`ProposerNodeFloorPrev`, through `prevSlotLock_F_of_nodeFloor`). -/
 theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat}
     (hh : HealthyRun r g) (hnet : NetService r g b)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)

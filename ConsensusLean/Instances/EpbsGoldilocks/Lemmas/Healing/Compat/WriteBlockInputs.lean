@@ -12,7 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
-/-! # The call-site inputs of `writeBlockViable_of_lineTargets`
+/-! # The call-site inputs of the write block's viability
 
 For an optimistic selection `x` of the writer `v` at entry `p` of its event `a`, with the
 current-slot honest block `C` above it: `C`'s height at the cut after the event is above the reset
@@ -115,8 +115,7 @@ theorem writeBlock_lineTargets (hv : (epbsSystem ep V).Valid r)
   · exact Or.inl (store_anc_of_held_anc hcoh h hY)
   · exact Or.inr (store_anc_of_held_anc hcoh h hX)
 
-/-- The locks before a tick's attest duty have slot at most the tick's slot (as PostReset's
-`tickPre_lock_slot`). -/
+/-- The locks before a tick's attest duty have slot at most the tick's slot. -/
 private theorem tickPre_lock_slot' (hv : (epbsSystem ep V).Valid r) {w : V} {j : Nat} {t : Time}
     (he : r.2.events[j]? = some (.tick w t)) (hw : r.1.awake w t = true) {pre post : List Duty}
     (hds : (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ post) {l : Lock}

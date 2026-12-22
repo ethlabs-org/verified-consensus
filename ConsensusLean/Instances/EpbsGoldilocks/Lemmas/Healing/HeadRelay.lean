@@ -44,16 +44,10 @@ slot's voting window (`head_cast_sends`), and the caster did not restart after t
 slot's start (`head_cast_restarts`, the cast's `joined`). So the previous slot's honest casts are
 held at every later cast (`heads_relayed_at_cast`).
 
-Every pooled HEAD was admitted, or emitted, by its node at its stamp (`pool_head_admitted`), and
-a regular tally reads the whole pre-call pool of its slot at `ts(s+1) + 2Δ`, supporting only
-entries stamped before `ts(s) + 2Δ` (`AC.RegTally`). So two regular reads of one slot hold each
-other's resolved support, or an equivocation of its signer (`regular_supporters_relayed`).
-
-An envelope is relayed through the same message row (`envelope_held_before`). Envelopes survive
-restarts, so that relay needs no restart premise. `envelope_sampled_before_freeze` combines it
-with the availability service's sample (`sample_before_max`). Stock Goldilocks has no payload
-and so no envelope analogue; the step exists because ePBS separates the block from its
-payload. -/
+Every pooled HEAD was admitted, or emitted, by its node at its stamp (`pool_head_admitted`), and a
+regular tally reads the whole pre-call pool of its slot at `ts(s+1) + 2Δ`, supporting only entries
+stamped before `ts(s) + 2Δ` (`AC.RegTally`). So two regular reads of one slot hold each other's
+resolved support, or an equivocation of its signer. -/
 
 namespace Consensus.EpbsGoldilocks
 open Family in
@@ -560,9 +554,10 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
   · exact Or.inr ⟨a₁, inHeld a₁ hl1 hm1, a₂, inHeld a₂ hl2 hm2, h12, h1, h2, hs1, hs2, hl1, hl2⟩
 
 open Family in
-/-- `regular_supporters_relayed` with the reader's event unbounded: the service horizon `z`
-need only cover the freeze `ts(s) + 3Δ`, at which the reader ticks before its read (it did not
-restart after `ts(s)`, so it was awake, `tick_before`). -/
+/-- **Two regular reads of one slot hold each other's resolved support, or an equivocation of its
+signer**, with the reader's event unbounded: the service horizon `z` need only cover the freeze
+`ts(s) + 3Δ`, at which the reader ticks before its read (it did not restart after `ts(s)`, so it was
+awake, `tick_before`). -/
 theorem regular_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
@@ -588,9 +583,10 @@ theorem regular_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep :
     (Or.inr hdz)
 
 open Family in
-/-- `optimistic_supporters_relayed` with the reader's event unbounded: the service horizon `z`
-need only cover the freeze `ts(s) + 3Δ`, at which the reader ticks before its read (it did not
-restart after `ts(s)`, so it was awake, `tick_before`). -/
+/-- **A regular read of the slot holds an optimistic read's supporters, or an equivocation of the
+signer**, with the reader's event unbounded: the service horizon `z` need only cover the freeze
+`ts(s) + 3Δ`, at which the reader ticks before its read (it did not restart after `ts(s)`, so it was
+awake, `tick_before`). -/
 theorem optimistic_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
@@ -620,14 +616,13 @@ theorem optimistic_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {e
   exact regular_read_holds hv hnet hx hsj hu has hq₂ hk₂ hs₂ hh₂ hg (Or.inr hdz)
 
 open Family in
-/-- **The previous slot's honest targets are resolved at a cast.** Let `v` cast a HEAD `a` of
-slot `s + 1 ≥ 1` at event `j`, honestly, with the GST `g` at or before `ts(s)` and `j` before
-`z`, and let an honest `x` cast a slot-`s` HEAD `c` at event `jc`, holding a block `Bc` of
-`c`'s target root at the next cut, with `Bc` above `v`'s finalized block. Then at the cut before
-`j`, `v` holds an AC block entry of `c`'s target root stamped before the freeze `ts(s) + 3Δ`,
-and for a FULL target an envelope binding it, also so stamped. As stock relays the target
-(S5Carry.lean:41-52, `honest_head_accepted_after_at`), from `NetService`'s block row; the
-envelope is the one `x`'s cast readiness held (`AC.FullReady`), relayed by the message row. -/
+/-- **The previous slot's honest targets are resolved at a cast.** Let `v` cast a HEAD `a` of slot
+`s + 1 ≥ 1` at event `j`, honestly, with the GST `g` at or before `ts(s)` and `j` before `z`, and
+let an honest `x` cast a slot-`s` HEAD `c` at event `jc`, holding a block `Bc` of `c`'s target root
+at the next cut, with `Bc` above `v`'s finalized block. Then at the cut before `j`, `v` holds an AC
+block entry of `c`'s target root stamped before the freeze `ts(s) + 3Δ`, and for a FULL target an
+envelope binding it, also so stamped. It comes from `NetService`'s block row; the envelope is the
+one `x`'s cast readiness held (`AC.FullReady`), relayed by the message row. -/
 theorem resolved_relayed {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {a : HeadVote (Fintype.card V)} {j : Nat}

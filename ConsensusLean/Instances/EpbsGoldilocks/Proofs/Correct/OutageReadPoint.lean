@@ -21,15 +21,14 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 /-! # The outage read point: the reader side
 
 `OutageReadPoint` from the proved `outagePrefixSupply` and the reader-side facts at the restored
-gate. A post-recovery reader at `t ≥ b₁ + 9Δ` is awake through its latest regular gate
-`g = ts(s) + 6Δ` of a restored slot (`outage_reader_window`), and that gate's tick is logged
-(`regular_gate_logged`). The source read `a` is genesis-rooted, or carried by the pre-stop
-prefix (`outage_prefix_vote_line`). At the gate the finalized tip covers `a`, or the regular
-result extends `a` and the record then does too (`restored_gate_record_extends`); comparable
-later confirmations, a comparable finalized tip and the reader's head cover transport the record
-to the read (`recordTransport_compat`, `read_extends_of_cover`). The gate cover, anchor
-comparability, later confirmations, finalized tip and head cover are the reader-side input
-`OutageReaderCover`. -/
+gate. A post-recovery reader at `t ≥ b₁ + 9Δ` is awake through its latest regular gate `g = ts(s) +
+6Δ` of a restored slot (`outage_reader_window`), and that gate's tick is logged
+(`regular_gate_logged`). The source read `a` is genesis-rooted, or carried by the pre-stop prefix.
+At the gate the finalized tip covers `a`, or the regular result extends `a` and the record then does
+too; comparable later confirmations, a comparable finalized tip and the reader's head cover
+transport the record to the read (`recordTransport_compat`, `read_extends_of_cover`). The gate
+cover, anchor comparability, later confirmations, finalized tip and head cover are the reader-side
+input. -/
 
 public section
 

@@ -12,13 +12,13 @@ public section
 
 /-! # Run-level inputs of the carry step
 
-The two branches of the vote-domain disjunction of `LockCarryStep` (stock's `hdomain`,
+The two branches of the vote-domain disjunction of the carry step (stock's `hdomain`,
 Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:43), at an honest cast of `a` at event `j`
 with the voter's finalized block `F` at cut `j`:
-* `P ⪯ F`: the cast is above `P`, since its target extends the cast frame's finalized block,
-  which descends from `F` (`ballotAbove_of_le_F`; stock's first branch, FastVotes.lean:83-85);
+* `P ⪯ F`: the cast is above `P`, since its target extends the cast frame's finalized block, which
+  descends from `F` (stock's first branch, FastVotes.lean:83-85);
 * `F ⪯ P`: every block above `P` is above `F`, which supplies the ancestry premises of
-  `RelayedResolved` and `LineSampled` (`above_F_of_F_le`). -/
+  `RelayedResolved` and `LineSampled`. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -126,9 +126,9 @@ theorem honestReadMajority_iff {g z : Time} : HonestReadMajority r g z ↔
           (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧ ∃ j ≤ i, EmittedAt r a j :=
   Iff.rfl
 
-/-- **`HonestViewMajority` with the target premises at horizon-honest signers only** (`hFB`
-and the target shape for slot-`s` ballots whose signer is honest at the horizon). The proof uses
-them only at the honest seats' casts; `HonestViewMajority` follows. -/
+/-- **The honest majority of the cast views, with the target premises at horizon-honest signers
+only** (`hFB` and the target shape for slot-`s` ballots whose signer is honest at the horizon). The
+proof uses them only at the honest seats' casts. -/
 def HonestViewMajorityH (r : (epbsSystem ep V).Run) (g z : Time) : Prop :=
   ∀ (v : V) (i : Nat) (q : Tally (Fintype.card V)) (s : Nat), i < r.2.events.length →
     r.2.point.HonestAt v (r.2.cutTime (i + 1)) → q ∈ Reads.talliesAt r v i →

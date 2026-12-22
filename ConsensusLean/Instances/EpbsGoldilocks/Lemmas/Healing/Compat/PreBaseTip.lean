@@ -31,13 +31,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 /-! # Confirmed tips whose record predates the opening's regular read
 
 `PreBaseTipCovered` (`HealedSources`) at the base `d = ts(B.slot) + 6Δ`, the time of the regular
-read of the opening's slot. A ready reader's record evolves after `d` only by confirmation writes
-at events after `d`, which are post-base confirmation outputs (`ConfRecord`); so its record is
-either such an output or its record at the last cut before those events. That record extends the
-opening `⟨B, PENDING⟩` (D3's opening protection at `d`, for a reader ready then) and is below a
-reset source (`BelowResetSource`).
-`preBaseTipCovered_of_parts` composes these; it covers every non-floor tip, whatever its record's
-writer. -/
+read of the opening's slot. A ready reader's record evolves after `d` only by confirmation writes at
+events after `d`, which are post-base confirmation outputs (`ConfRecord`); so its record is either
+such an output or its record at the last cut before those events. That record extends the opening
+`⟨B, PENDING⟩` (D3's opening protection at `d`, for a reader ready then) and is below a reset
+source. `preBaseTipCovered_of_parts` composes these; it covers every non-floor tip, whatever its
+record's writer. -/
 
 public section
 

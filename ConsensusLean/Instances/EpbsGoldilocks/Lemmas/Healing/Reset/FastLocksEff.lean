@@ -7,15 +7,14 @@ import ConsensusLean.Lemmas.Model.Laws
 
 /-! # Recent fast locks over their effective targets
 
-The fast-lock carries of `FastLocks.lean` stated over the effective target `effTarget r l` of a
-lock instead of its raw target (the frame-window path). A presented `⟨B, EMPTY⟩` target that no
-honest exact-target ballot had in its walk domain is read as `⟨B, PENDING⟩`: later honest
-proposals need not cross its EMPTY edge, so the raw status carry fails for it while the
-effective one holds. The effective target is below the raw target (`effTarget_runExtends`), so
-every raw carry gives the effective one (`fastLocksComparableEff_of_raw`,
-`olderFastStatusCarryEff_of_raw`, `nextSlotFastCarryEff_of_raw`): the drained path keeps the raw
-form and transfers. The beacon carry `OlderFastBeaconCarry` reads only the target's root, which
-the effective target keeps (`effTarget_root`). -/
+The fast-lock carries of `FastLocks.lean` stated over the effective target `effTarget r l` of a lock
+instead of its raw target (the frame-window path). A presented `⟨B, EMPTY⟩` target that no honest
+exact-target ballot had in its walk domain is read as `⟨B, PENDING⟩`: later honest proposals need
+not cross its EMPTY edge, so the raw status carry fails for it while the effective one holds. The
+effective target is below the raw target (`effTarget_runExtends`), so every raw carry gives the
+effective one (`fastLocksComparableEff_of_raw`): the drained path keeps the raw form and transfers.
+The beacon carry `OlderFastBeaconCarry` reads only the target's root, which the effective target
+keeps (`effTarget_root`). -/
 
 public section
 
@@ -39,9 +38,8 @@ theorem fastLocksComparableEff_iff {b : Beacon (Fintype.card V)} :
         b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot →
         NodesComparable r ⟨b.root, .pending⟩ (effTarget r l) := Iff.rfl
 
-/-- **Named input: the effective status of an older fast lock is carried to the proposal**
-(`OlderFastStatusCarry` over effective targets): for a FULL or EMPTY effective target, `b`'s
-PENDING node refines it. -/
+/-- **Named input: the effective status of an older fast lock is carried to the proposal**: for a
+FULL or EMPTY effective target, `b`'s PENDING node refines it. -/
 def OlderFastStatusCarryEff (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Prop :=
   ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
     r.2.cutTime n < slotStart r b.slot →
@@ -111,9 +109,9 @@ theorem fastLocksComparableEff_of_raw (hv : (epbsSystem ep V).Valid r)
       (fastLocksComparable_iff.mp h v n hn hvn hts l hl hf hk)
 
 /-- **Honest proposals extend recent fast locks in effect** (`FastLocksComparableEff`), from the
-beacon carry for locks two or more slots old (an effectively PENDING target is the PENDING node
-of the raw root), the effective status carry for effectively FULL or EMPTY targets, and the
-effective next-slot case (`fastLocksComparable_of_carry` over effective targets). -/
+beacon carry for locks two or more slots old (an effectively PENDING target is the PENDING node of
+the raw root), the effective status carry for effectively FULL or EMPTY targets, and the effective
+next-slot case. -/
 theorem fastLocksComparableEff_of_carry (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {b : Beacon (Fintype.card V)}
     (hbeacon : OlderFastBeaconCarry r b) (hstatus : OlderFastStatusCarryEff r b)

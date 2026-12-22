@@ -15,9 +15,9 @@ PENDING to EMPTY at the same root, so these are the only two cases.
 
 Properties here: the effective target is the raw target or its root's PENDING node
 (`effTarget_cases`), with the raw root (`effTarget_root`), below the raw target
-(`effTarget_extends`, `effTarget_runExtends`), equal to it when some such ballot chose it or
-none exists (`effTarget_eq_of_chosen`), and comparable with any node below the raw target, e.g.
-a reader's live clip (`effTarget_comparable`). -/
+(`effTarget_extends`, `effTarget_runExtends`), equal to it when some such ballot chose it or none
+exists (`effTarget_eq_of_chosen`), and comparable with any node below the raw target, e.g. a
+reader's live clip. -/
 
 public section
 

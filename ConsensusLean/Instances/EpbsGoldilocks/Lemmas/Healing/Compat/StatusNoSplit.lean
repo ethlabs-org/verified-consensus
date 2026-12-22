@@ -18,11 +18,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSu
 
 /-! # No sibling status above the voter's live locks (`StatusLockNoSplit`, lock clause)
 
-A live lock `l₀` of the voter at the cut before a later honest cast `c`, above a sibling
-`⟨B, st'⟩` of a FULL or EMPTY source `L = ⟨B, st⟩`, is a source of `Q` too (a high lock above the
-floor: `StatusCutSource`). Two sources are then compared as in `nodesComparable_of_sources`
-(Refined.lean), with the carry restricted to the ballots emitted before the cast
-(`StatusPrior`), which is what the induction over the emission index provides:
+A live lock `l₀` of the voter at the cut before a later honest cast `c`, above a sibling `⟨B, st'⟩`
+of a FULL or EMPTY source `L = ⟨B, st⟩`, is a source of `Q` too (a high lock above the floor). Two
+sources are then compared as in Refined.lean, with the carry restricted to the ballots emitted
+before the cast (`StatusPrior`), which is what the induction over the emission index provides:
 
 * same slot: `RefinedSameSlot`;
 * `L.slot < l₀.slot`: `l₀`'s counted ballot is emitted before `l₀`'s cut, so before the cast, and
@@ -273,13 +272,11 @@ theorem statusEventSupport_of_quorum (hv : (epbsSystem ep V).Valid r)
 
 /-! ### Sources compared before an event -/
 
-/-- **Two sources are comparable given the carry before an event** (the comparison of
-`statusLockNoSplit_of_sources` with a source `L'` held by the event's cut): for a FULL or EMPTY
-source `L` below a cast `c` at event `j` and a source `L'` held at a cut `n' ≤ j`, the targets
-are comparable: by same-slot comparability, by the carry of `L` to `L'`'s counted ballot (emitted
-before `n'`), or by the carry of `L'` (or its beacon ancestry) to `L`'s counted ballot (of a slot
-below `c`'s, so emitted before `j`). The form of `nodesComparable_of_sources` (Refined.lean)
-inside the induction. -/
+/-- **Two sources are comparable given the carry before an event**: for a FULL or EMPTY source `L`
+below a cast `c` at event `j` and a source `L'` held at a cut `n' ≤ j`, the targets are comparable:
+by same-slot comparability, by the carry of `L` to `L'`'s counted ballot (emitted before `n'`), or
+by the carry of `L'` (or its beacon ancestry) to `L`'s counted ballot (of a slot below `c`'s, so
+emitted before `j`). This is the comparison of Refined.lean inside the induction. -/
 theorem sourcesComparable_before (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop} {z : Time}
     (hC : RefinedCountedBefore r Q) (hS : RefinedSameSlot r Q)

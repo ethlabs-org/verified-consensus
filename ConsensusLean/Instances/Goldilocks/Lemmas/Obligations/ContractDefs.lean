@@ -155,10 +155,10 @@ private theorem cDur_ge_of_catchUp {S : Setup} (A : ContractAssumptions S) (V : 
   change 18 * r.1.ΔAC + 1 ≤ ((C.catchUp : Nat) : Time) * r.1.ΔAC
   linarith [mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)]
 
-/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 19`:
-`c_z + Δp + 1 ≤ max ready 0 + 4Δp`, the `lo` condition of `snapshotCall_of_awake` at the frame
-base `max ready 0 + 4Δp`. Generic in `C` as `cDur_ge_of_catchUp`; its instance at `K S A` is
-`C := contract_coefficients S A`, `hC := contract_catchUp_ge_sleepy S A`. -/
+/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 19`: `c_z + Δp + 1
+≤ max ready 0 + 4Δp`, the `lo` condition of the snapshot call at the frame base `max ready 0 + 4Δp`.
+Generic in `C` as `cDur_ge_of_catchUp`; its instance at `K S A` is `C := contract_coefficients S A`,
+`hC := contract_catchUp_ge_sleepy S A`. -/
 theorem cutZ_fit_of_catchUp {S : Setup} (A : ContractAssumptions S) (V : Type) [Fintype V]
     [DecidableEq V] (C : ContractCoefficients) (hC : 19 ≤ (C.catchUp : Nat))
     (r : (Sys (goldilocks S) V).Run) (hn : 1 ≤ Fintype.card V) (g : Time) :

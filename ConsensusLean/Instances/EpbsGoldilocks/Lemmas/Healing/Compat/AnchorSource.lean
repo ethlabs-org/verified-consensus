@@ -12,12 +12,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
 
 /-! # The source lock of the proposer's anchor
 
-The proposer's starting anchor `ap` (the anchor after unlocking its proposal-read state against
-its views) is the finalized root's PENDING node, or lies below the target of a lock the proposer
-holds at the cut before its event (`anchor_source`, `proposer_anchor_source`): `unlock` and
-`live` only move targets down. That stored lock is a `SourceLock` of its slot (and, when fast, an
+The proposer's starting anchor `ap` (the anchor after unlocking its proposal-read state against its
+views) is the finalized root's PENDING node, or lies below the target of a lock the proposer holds
+at the cut before its event (`anchor_source`, `proposer_anchor_source`): `unlock` and `live` only
+move targets down. That stored lock is a `SourceLock` of its slot (and, when fast, an
 `HonestFastLock`), so the lock-family carries apply to it, and every ballot extending its target
-extends `ap` (`honestCarry_of_anchor`). -/
+extends `ap`. -/
 
 public section
 

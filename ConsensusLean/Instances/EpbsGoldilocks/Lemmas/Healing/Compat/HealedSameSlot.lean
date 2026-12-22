@@ -16,15 +16,15 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Confirmations of one slot are comparable after the reset
 
-`SameSlotConfirmationsComparable` (HealedSources) under `DrainedAt`, for confirmation events
-after `g + 6Δ`. Each confirmation event is a recorded tally of its slot `m` at the event: a
-regular tally read at `ts(m+1) + 2Δ`, or an optimistic tally read in `[ts(m), ts(m) + 2Δ)`. Two of
-them meet in a counted ballot above both outputs, as for the same-slot lock writers
-(SameSlotRun.lean): two regular majorities through the relay (`regularReads_comparable_of_relayed`),
-a relayed optimistic quorum and a regular majority (`quorum_meets_majority`), two optimistic
-quorums in a seat honest at the horizon (`quorums_share_ballot`, X4's `same_slot_impossible`).
-Every comparison is of nodes, at the refined level; none goes through a payload status split.
-Stock compares lock writers the same way (Goldilocks/Lemmas/Growing/AC/Transfer.lean). -/
+`SameSlotConfirmationsComparable` (HealedSources) under `DrainedAt`, for confirmation events after
+`g + 6Δ`. Each confirmation event is a recorded tally of its slot `m` at the event: a regular tally
+read at `ts(m+1) + 2Δ`, or an optimistic tally read in `[ts(m), ts(m) + 2Δ)`. Two of them meet in a
+counted ballot above both outputs, as for the same-slot lock writers (SameSlotRun.lean): two regular
+majorities through the relay (`regularReads_comparable_of_relayed`), a relayed optimistic quorum and
+a regular majority (`quorum_meets_majority`), two optimistic quorums in a seat honest at the horizon
+(`quorums_share_ballot`). Every comparison is of nodes, at the refined level; none goes through a
+payload status split. Stock compares lock writers the same way
+(Goldilocks/Lemmas/Growing/AC/Transfer.lean). -/
 
 public section
 
@@ -133,10 +133,9 @@ private theorem optimistic_regular_confirmations (hv : (epbsSystem ep V).Valid r
     (runExtends_of_tally hv hi₂ hon₂ hq₂ hb₂)
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **Two optimistic confirmations of one slot are comparable** (X4's `same_slot_impossible`):
-their three-quarter quorums meet in a seat honest at the horizon, whose single ballot is above
-both outputs (SameSlotRun's `optimistic_optimistic_comparable`, with the supporters' pooling from
-the event). -/
+/-- **Two optimistic confirmations of one slot are comparable**: their three-quarter quorums meet in
+a seat honest at the horizon, whose single ballot is above both outputs (SameSlotRun's
+`optimistic_optimistic_comparable`, with the supporters' pooling from the event). -/
 private theorem optimistic_optimistic_confirmations (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {m : Nat} (hF : CommitteeHonestHalf r m)
     (hH : 4 * r.1.ΔAC * m ≤ r.2.horizon)

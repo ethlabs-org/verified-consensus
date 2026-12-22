@@ -19,8 +19,7 @@ A HEAD of slot `s` is cast by `ts(s) + Δ` (`walkInput_of_head_cast`), so there 
   slot `s` in an honest cast frame while the proposer is honest (`slot_succ_tree_unique`), and a
   target on a block of the HEAD's own slot is PENDING (C-rows' `emitted_target_pending`, named input
   `CurrentSlotPending`).
-* A deadline cast (at `ts(s) + Δ`) targets the proposal by B's deadline replay
-  (`deadline_walk_of_proposer_replay`, named input `DeadlineCastsTarget`).
+* A deadline cast (at `ts(s) + Δ`) targets the proposal by the deadline replay.
 
 The inputs are stated as their owners' conclusions, so this file builds on any branch carrying
 `CastInput`, `ParentSplit` and `Ptc`. -/

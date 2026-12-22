@@ -8,14 +8,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 
 /-! # Counted provenance of every source lock (`RefinedCountedBefore` for `SourceLock`)
 
-`refinedCountedBefore_of_run` covers the fast (joint) locks: their writers count a committee
-quorum, which the committee fault bound makes contain an honest ballot. A slow lock is written by
+`refinedCountedBefore_of_run` covers the fast (joint) locks: their writers count a committee quorum,
+which the committee fault bound makes contain an honest ballot. A slow lock is written by
 `AC.regular` (Spec/AC.lean:243-262) below a regular confirmation, a majority of the read's
-participants, not of the committee: an honest supporter needs every honest awake ballot of the
-slot in the read and an honest majority of the awake committee, as stock's clean results do
-(Goldilocks/Lemmas/Growing/Obligations/Healthy/CurrentSources.lean:126-150, `ResultAt` covers).
-That synchrony fact is the named input `RegularCounted`; from it every source lock, fast or slow,
-has counted refined provenance. -/
+participants, not of the committee: an honest supporter needs every honest awake ballot of the slot
+in the read and an honest majority of the awake committee, as stock's clean results do
+(Goldilocks/Lemmas/Growing/Obligations/Healthy/CurrentSources.lean:126-150, `ResultAt` covers). From
+that synchrony fact every source lock, fast or slow, has counted refined provenance. -/
 
 public section
 

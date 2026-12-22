@@ -3,12 +3,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfir
 
 /-! # Named inputs: the earlier read stays in the reader's walk domain
 
-`ReadHeadCover` replays the reader's raw head at a later ready cut `k` over the earlier
-confirmed read `x = confirmedReadAtCut r y i`. Both routes need `x` in the walk's domain
-`AC.domain`: at the read cut `k` (the majority route, `ReadDomainAt`), and at every AC call of the
-reader from its selection of the record above `x` to `k` (the lock route, `ReadDomainAlong`,
-in the form `AC.step_keeps_armed_lock` takes: the call's erased frame and erased pre-state).
-Neither is required once the finalized floor covers `x`. -/
+`ReadHeadCover` replays the reader's raw head at a later ready cut `k` over the earlier confirmed
+read `x = confirmedReadAtCut r y i`. Both routes need `x` in the walk's domain `AC.domain`: at the
+read cut `k` (the majority route, `ReadDomainAt`), and at every AC call of the reader from its
+selection of the record above `x` to `k` (the lock route, in the form `AC.step_keeps_armed_lock`
+takes: the call's erased frame and erased pre-state). Neither is required once the finalized floor
+covers `x`. -/
 
 public section
 
