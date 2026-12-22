@@ -124,7 +124,7 @@ theorem toFG_time_ge_of_ancestor_slot_atWith
     · simpa only [hs, Trace.upTo_time] using hR.2.2
   have hp := hac.upTo hd
   have hRc := (AC.toFG_source (AC.frameIn_of_callAt hp.localRun hy hR'.1).1 hR'.2.2).1.1
-  have hRs : R.slot ≤ sp.slot (tr.time i) := AC.frame_slot_leU sp hp.localRun.toU hy hR'.1 R hRc
+  have hRs : R.slot ≤ sp.slot (tr.time i) := AC.frame_slot_le sp hp.localRun hy hR'.1 R hRc
   have hPRs := (Anc.slot_le hr.coherent hPR).1
   have hi0 : 0 ≤ tr.time i := hd
   exact (AC.ts_le_iff_le_slot sp hi0 _).2 (by omega)

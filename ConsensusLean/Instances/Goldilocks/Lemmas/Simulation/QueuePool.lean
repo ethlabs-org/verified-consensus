@@ -182,19 +182,6 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
-/-- Every duty prefix preserves the fact that queued vote envelopes name stored
-votes. In particular this applies to the polls of a tick, not only deliveries. -/
-theorem runDuties_voteForward_in_pool (v : V)
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (ds : List (Model.protoOf (compiled (goldilocks S)) E).Duty)
-    (h : ∀ tv ∈ (shapeOf S hn nd).voteForwards,
-      tv.2.1 ∈ (shapeOf S hn nd).node.ac.pool tv.2.1.slot) :
-    ∀ tv ∈ (shapeOf S hn (rho.runDuties v nd ds).1).voteForwards,
-      tv.2.1 ∈ (shapeOf S hn (rho.runDuties v nd ds).1).node.ac.pool tv.2.1.slot := by
-  exact runDuties_pres S rho hn QueuedInPool record_queuedInPool propose_queuedInPool
-    nodeTick_queuedInPool (fun st t _ => poll_queuedInPool st t) v nd ds h
-
-omit [DecidableEq V] in
 /-- A single duty preserves queue backing, including its own released blocks. -/
 theorem dutyStep_voteForward_in_pool (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))

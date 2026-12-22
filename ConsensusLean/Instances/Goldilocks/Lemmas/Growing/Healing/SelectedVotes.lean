@@ -185,7 +185,7 @@ theorem selected_origins_compatible_before_geometry
         · omega
         · apply ht c
           obtain ⟨ellv, hcast⟩ := hve
-          have hslot := (AC.castAt_specU (hac.upTo (hrun.time_nonneg c)).localRun.toU hv
+          have hslot := (AC.castAt_spec (hac.upTo (hrun.time_nonneg c)).localRun hv
             (AC.upTo_castAt.mpr ⟨le_rfl, hcast⟩)).2.1
           change e.msg.slot = sp.slot (tr.time c) at hslot
           by_contra hn
@@ -378,7 +378,7 @@ theorem selected_later_carry_above_origin
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g]
   have hrk := hac.localRun.upTo (hrun.time_nonneg k)
   have hck := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hyk := (AC.castAt_specU hrk.toU hy hck).2.1
+  have hyk := (AC.castAt_spec hrk hy hck).2.1
   change e.msg.slot = sp.slot (tr.time k) at hyk
   refine selected_carry_of_post_gst_senders hrun hac hgm hsync hy hc hs ?_
   rintro v ⟨z, q, e', hzv, rfl, hvs⟩
@@ -386,7 +386,7 @@ theorem selected_later_carry_above_origin
   have hrq := hac.localRun.upTo (hrun.time_nonneg q)
   have hcq' : AC.CastAt (tr.projAC.upTo (tr.time q)) z q ellq e' :=
     ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hcq⟩, he'⟩
-  have hzs := (AC.castAt_specU hrq.toU hzq hcq').2.1
+  have hzs := (AC.castAt_spec hrq hzq hcq').2.1
   change e'.msg.slot = sp.slot (tr.time q) at hzs
   change e'.msg.slot = m at hvs
   have hqk : q < k := by
@@ -406,7 +406,7 @@ theorem selected_later_carry_above_origin
     D, hDr, hF.trans hBW, ?_⟩
   have hZq : Healing.cutZ sp.toParams g ≤ tr.time q := hZj.trans (hjm'.trans hmq)
   have hcq'' := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hcq)
-  rcases Compose.frame_anc_acceptedU hrq.toU hzq q ellq hcq'' D hD D .refl with hg |
+  rcases Compose.frame_anc_accepted hrq hzq q ellq hcq'' D hD D .refl with hg |
       ⟨d, hdq, hacc⟩
   · have hfr := S.frame z q ellq hzq ((hm hqk.le).trans hkb) (Compose.projAC_callAt.mp hcq)
     have hDs : D ∈ (tr.state z q).fg.tree := by
@@ -435,11 +435,11 @@ theorem selected_committeeTAt
     hrun.time_mono (Nat.lt_succ_iff.mp hk)
   have hcU := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
   have hpool : ∀ k, ∀ w ∈ e.readPoint.pool k, w.slot = k := fun k w hw =>
-    AC.state_pool_slotU _ hr.localRun.toU hr.vstart hy (i + 1) k w
-      (AC.readPoint_poolU hr.localRun.toU hy hcU hw).1
+    AC.state_pool_slot _ hr.localRun hr.vstart hy (i + 1) k w
+      (AC.readPoint_pool hr.localRun hy hcU hw).1
   have hmem : ∀ w ∈ e.readPoint.pool v.slot, w.val = v.val → v.val ∈ K.committee v.slot := by
     intro w hw hwv
-    have hp := (AC.readPoint_poolU hr.localRun.toU hy hcU hw).1
+    have hp := (AC.readPoint_pool hr.localRun hy hcU hw).1
     rw [Trace.upTo_state tr.projAC y hb] at hp
     exact hwv ▸ hK.hP.1 (tr.time i) y hy (i + 1) hb _ w hp
   rcases AC.merged_declared_backing_at_vote_slot hpool hv with h | ⟨w, hw, _, _, _, hwv, _⟩
@@ -518,9 +518,9 @@ theorem selected_high_vote_extends_of_domain
       (by simpa only [hm] using he)
     · intro z q e' hz hv hs'
       obtain ⟨ell', hcq⟩ := hv
-      have hzs := (AC.castAt_specU (hac.localRun.upTo (hrun.time_nonneg q)).toU hz
+      have hzs := (AC.castAt_spec (hac.localRun.upTo (hrun.time_nonneg q)) hz
         (AC.upTo_castAt.mpr ⟨le_rfl, hcq⟩)).2.1
-      have hys := (AC.castAt_specU hrk.toU hy hc').2.1
+      have hys := (AC.castAt_spec hrk hy hc').2.1
       change e'.msg.slot = sp.slot (tr.time q) at hzs
       change e.msg.slot = sp.slot (tr.time k) at hys
       have hqk : q < k := by
@@ -591,7 +591,7 @@ theorem selected_high_origin_votes_of_domain
             AC.VoteExtends (tr.HonestBlocksAt H) e'.msg B := by
       rintro x i j B ho hib z d e' hdk hz hdb ⟨ell', hc'⟩ hj'
       exact ih d hdk hdb x i j B ho hib z ell' e' hz hc' hj'
-    have hslot := (AC.castAt_specU (hac.localRun.upTo (hrun.time_nonneg k)).toU hy
+    have hslot := (AC.castAt_spec (hac.localRun.upTo (hrun.time_nonneg k)) hy
       (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)).2.1
     change e.msg.slot = sp.slot (tr.time k) at hslot
     have hts : sp.ts e.msg.slot ≤ tr.time k :=

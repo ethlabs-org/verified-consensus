@@ -121,7 +121,7 @@ theorem call_locks_compatible_of_sources_atWith {acini : Fin sp.n → AC.ACState
   have hDP : Compatible (tr.HonestBlocksAt H) D P := by
     by_cases hlu : l.slot ≤ u
     · have hwf : AC.LocksWF sp ((tr.projAC.upTo (tr.time j)).state y j).locks :=
-        AC.locksWF_stateU (hr := hr.toU) hac.vstart hy j
+        AC.locksWF_state (hr := hr) hac.vstart hy j
       rw [hst] at hwf
       have hs := drain_live_locks hwf hafter _ ⟨l, hl, B, hB, hBr, hlive, rfl⟩
       exact hsrc r hrj l.slot D hyr horig hs hlu

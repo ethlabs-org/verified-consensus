@@ -78,9 +78,9 @@ theorem reset_vote_root_below_proposal_at {cm : Time → Finset (Fin sp.n)}
   have hjupper : tr.time j ≤ sp.ts u + sp.Δ := by
     have hr := hac.localRun.upTo (hp.run.time_nonneg j)
     have hcy' := AC.upTo_castAt.mpr (And.intro le_rfl hcy)
-    have hsl := (AC.castAt_specU hr.toU hy hcy').2.1
+    have hsl := (AC.castAt_spec hr hy hcy').2.1
     change e.msg.slot = sp.slot (tr.time j) at hsl
-    have ht := AC.vote_time_leU hr.toU hy ⟨elly, hcy'⟩
+    have ht := AC.vote_time_le hr hy ⟨elly, hcy'⟩
     change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
     simpa only [← hsl, hes] using ht
   rw [Outcome.frame_of_call hp.run hy hcy.1]

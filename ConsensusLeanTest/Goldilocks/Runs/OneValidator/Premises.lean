@@ -23,7 +23,7 @@ witness with a faulty validator, e.g. `n = 4`, `f = 1` silent, is a follow-up).
   id. (a) `tickRun_localRun`: it is a `Node.LocalRun` (own votes count as processed through their
   emission, own blocks and attestations are processed inside the tick, so no delivery is needed);
   the attestation pool holds only attestations the validator signed earlier (`tickRun_pool`).
-* **The Goldilocks node** (`One`: `goldilocksNode` with `k = 2`, `δ_t = 2`, `t_s = 4s`, a
+* **The Goldilocks node** (`One`: `goldilocksNode` with `k = 2`, `δ_t = 6`, `t_s = 4s`, a
   collision-free digest `dg1`): (a) `tickRun_goldilocksRun`: the tick run is a `GoldilocksRun` (the
   vote pool holds only votes the validator emitted earlier, `tickRun_votes`, so carried votes are
   unforgeable); (a) `tickRun_syncOn`, `tickRun_healthy`, `tickRun_catch`, `tickRun_hsShared`:
@@ -41,7 +41,7 @@ namespace One
 
 open AC
 
-/-- The shared parameters: one validator, `Δ = 1`, `t_s = 4s`, genesis root `0`, `δ_t = 2`. -/
+/-- The shared parameters: one validator, `Δ = 1`, `t_s = 4s`, genesis root `0`, `δ_t = 6`. -/
 abbrev P1 : Params where
   n := 1
   hn := le_rfl
@@ -52,7 +52,7 @@ abbrev P1 : Params where
   slotTime_strictMono := fun a b h => by change 4 * (a : Int) < 4 * (b : Int); omega
   slotTime_public := fun _ => one_dvd _
   genesisRoot := 0
-  δt := 2
+  δt := 6
 
 /-- The AC parameters: `P1` with `k = 2`. -/
 abbrev sp1 : ACParams where

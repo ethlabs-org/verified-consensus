@@ -89,38 +89,6 @@ theorem mem_headView_top_support {n : Nat} {A : State n} {Φ : Frame n} {s : Nat
   · rintro ⟨⟨u, hu, hs⟩, h⟩
     exact ⟨⟨(a, u), ⟨hu, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top u)⟩, rfl⟩, h⟩
 
-/-- **A vote stays in the reader's support.** -/
-theorem headSupport_persist (hv : (epbsSystem ep V).Valid r) (y : V) {i k : Nat} (hik : i ≤ k)
-    (hk : k ≤ r.2.events.length)
-    (hno : ∀ j, i ≤ j → j < k → ∀ w, r.2.events[j]? ≠ some (.restart y w)) {s : Nat}
-    {a : HeadVote (Fintype.card V)}
-    (ha : a ∈ ((Reads.atCut r y i).node.ac.headView
-      (Goldilocks.Node.frame (Reads.atCut r y i).node) s ⊤).support)
-    (hpend : a.target.status ≠ .full)
-    (hFB : ∀ B ∈ (Reads.atCut r y k).node.fg.tree, B.root = a.target.root →
-      (Reads.atCut r y k).node.fg.Anc (Reads.atCut r y k).node.fg.F B) :
-    a ∈ ((Reads.atCut r y k).node.ac.headView
-      (Goldilocks.Node.frame (Reads.atCut r y k).node) s ⊤).support := by
-  classical
-  have htree : (Reads.atCut r y i).node.fg.tree ⊆ (Reads.atCut r y k).node.fg.tree := by
-    clear ha hFB hno
-    induction k, hik using Nat.le_induction with
-    | base => exact fun _ h => h
-    | succ m _ ih => exact fun _ h => store_tree_mono_atCut r y (by omega) (ih (by omega) h)
-  obtain ⟨⟨u, hu, hs⟩, hst⟩ := mem_headView_top_support.mp ha
-  refine mem_headView_top_support.mpr ⟨⟨u, Family.heads_persist hv y hik hno _ hu, hs⟩, ?_⟩
-  unfold State.headStamp at hst ⊢
-  split at hst
-  · rename_i hB
-    obtain ⟨B, hB, hBr, hBs, hBp⟩ := hB
-    have hBk := htree hB.1
-    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨B, ⟨hBk, hFB B hBk hBr⟩, hBr, hBs, hBp⟩)]
-    unfold State.targetStamp at hst ⊢
-    rw [ite_eq_right_of_eq_false _ _ (eq_false hpend)] at hst ⊢
-    obtain ⟨e, he, hok⟩ := exists_of_stamp_lt_top hst
-    exact stamp_lt_top_of_mem (Family.blocks_persist hv y hik he) hok
-  · exact absurd hst (lt_irrefl _)
-
 /-- **A vote of any target status stays in the reader's support** (`headSupport_persist` with a
 FULL target too): a FULL target's stamp also reads a binding envelope over a stored block, and
 envelopes persist (`envelope_mono`). -/
@@ -496,73 +464,6 @@ variable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {x : Node}
   (hFb : Extends Φ ⟨Φ.F.root, .pending⟩ x) (seats F : Finset (Fin sp.n))
   (hseats : seats.card = sp.committeeSize) (hFault : 4 * (seats ∩ F).card < 3 * seats.card)
 include hRoot hFb hseats hFault
-
-/-- **A HEAD attempt keeps every lock on `x`'s line**, when the pool it ends with is on the
-line. -/
-theorem tryHead_onLine (hA : LocksOnLine Φ x 0 A) (self : Fin sp.n)
-    (hPool : PoolOnLine Φ x (sp.slot t) seats F (tryHead sp A Φ t self).1.heads) :
-    LocksOnLine Φ x 0 (tryHead sp A Φ t self).1 := by
-  revert hPool
-  unfold tryHead
-  dsimp only
-  split
-  · exact fun _ => hA
-  have hw := walk_locks (sp := sp) (A := A) (Φ := Φ) (t := t) false false
-  generalize walk sp A Φ t false = w at hw
-  obtain ⟨U, H, d⟩ := w
-  simp only [Bool.false_eq_true, ↓reduceIte] at hw
-  have hU : LocksOnLine Φ x 0 U :=
-    locksOnLine_of_locks_eq hw (onLine_unlock hRoot hFb hA _ _)
-  dsimp only
-  split
-  · exact fun _ => hA
-  split
-  · exact fun _ => locksOnLine_of_locks_eq (A := U) rfl hU
-  intro hPool
-  refine onLine_optimistic hRoot ?_ seats F hseats hFault fun _ => ?_
-  · exact locksOnLine_of_locks_eq ((receive_locks _).1.trans rfl)
-      (locksOnLine_of_locks_eq (A := U) rfl hU)
-  · rw [optimistic_pool] at hPool; exact hPool
-
-/-- **One AC call keeps every lock on `x`'s line** before the regular confirmation time. -/
-theorem step_onLine_eq {Ψ : Frame sp.n} (hΦ : Φ = eraseFrame Ψ) (hA : LocksOnLine Φ x 0 A)
-    (self : Fin sp.n) (ht : t ≠ sp.ts (sp.slot t) + 2 * sp.Δ) (c : (epbsAC sp).Call)
-    (hPool : PoolOnLine Φ x (sp.slot t) seats F ((epbsAC sp).step self A Ψ t c).1.heads) :
-    LocksOnLine Φ x 0 ((epbsAC sp).step self A Ψ t c).1 := by
-  subst hΦ
-  have hsub : ∀ {B : State sp.n}
-      (hBC : ∀ e ∈ B.heads, e ∈ ((epbsAC sp).step self A Ψ t c).1.heads),
-      PoolOnLine (eraseFrame Ψ) x (sp.slot t) seats F B.heads := fun hBC =>
-    poolOnLine_iff.mpr fun e he => poolOnLine_iff.mp hPool e (hBC e he)
-  have hE : LocksOnLine (eraseFrame Ψ) x 0 (eraseState A) :=
-    locksOnLine_of_locks_eq (A := A) rfl hA
-  cases c with
-  | tick =>
-    revert hPool
-    change PoolOnLine _ x _ seats F (tick sp (eraseState A) (eraseFrame Ψ) t self).1.heads →
-      LocksOnLine _ x 0 (tick sp (eraseState A) (eraseFrame Ψ) t self).1
-    unfold tick
-    dsimp only
-    split_ifs <;>
-      first
-      | exact fun _ => hE
-      | exact tryHead_onLine hRoot hFb seats F hseats hFault hE self
-  | proposal =>
-    exact locksOnLine_of_locks_eq (proposal_locks (sp := sp) (A := eraseState A)) hE
-  | toFG => exact hE
-  | message m =>
-    refine tryHead_onLine hRoot hFb seats F hseats hFault
-      (onLine_optimistic hRoot ?_ seats F hseats hFault fun _ => hsub fun e he => ?_) self hPool
-    · exact locksOnLine_of_locks_eq (receive_locks m).1 hE
-    · exact tryHead_heads_sub self e (by rw [optimistic_pool]; exact he)
-  | block B =>
-    refine tryHead_onLine hRoot hFb seats F hseats hFault
-      (onLine_optimistic hRoot ?_ seats F hseats hFault fun _ => hsub fun e he => ?_) self hPool
-    · split
-      · exact hE
-      · exact locksOnLine_of_locks_eq (A := eraseState A) rfl hE
-    · exact tryHead_heads_sub self e (by rw [optimistic_pool]; exact he)
-  | restart => exact locksOnLine_of_locks_eq (A := eraseState A) rfl hE
 
 end OnLine
 

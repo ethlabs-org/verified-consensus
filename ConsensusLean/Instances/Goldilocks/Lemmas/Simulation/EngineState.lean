@@ -3,6 +3,7 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.DutyFold
+import ConsensusLean.Lemmas.Model.NodeInduction
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
 
 public section
@@ -411,34 +412,34 @@ theorem stateAt_restart (v : V) {i : Nat} {t : Time}
 
 /-! ## Invariants of every engine cut -/
 
+/-- **Induction over the cuts of one node**, for the shape's state (`Model.Run.node_induction`). -/
+theorem stateAt_induction (v : V) {Q : Nat → State (S.params (pubOf E) hn) S.vote → Prop}
+    (init : Q 0 (stateAt S rho hn v 0))
+    (idle : ∀ i st, (∀ e, rho.events[i]? = some e → e.node ≠ v) → Q i st → Q (i + 1) st)
+    (tick : ∀ i t, rho.events[i]? = some (.tick v t) → Q i (stateAt S rho hn v i) →
+      Q (i + 1) (shapeOf S hn (rho.tick (rho.stateBefore i v) v t).1))
+    (deliver : ∀ i o t, rho.events[i]? = some (.deliver v o t) → Q i (stateAt S rho hn v i) →
+      Q (i + 1) (shapeOf S hn (rho.deliver (rho.stateBefore i v) v o t).1))
+    (restart : ∀ i t, rho.events[i]? = some (.restart v t) → Q i (stateAt S rho hn v i) →
+      Q (i + 1) (restore (rho.ownKey v) (stateAt S rho hn v i) t)) :
+    ∀ i, Q i (stateAt S rho hn v i) := by
+  simp only [stateAt_eq] at *
+  exact rho.node_induction v (Q := fun i nd => Q i (shapeOf S hn nd)) init
+    (fun i _ => idle i _) tick deliver restart
+
 /-- The shape's key at every cut is the node's own key. -/
-theorem self_eq_ownKey (v : V) : ∀ i, (stateAt S rho hn v i).self = rho.ownKey v
-  | 0 => by rw [stateAt_zero]; rfl
-  | i + 1 => by
-    match he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact self_eq_ownKey v i
-    | some e =>
-      by_cases hv : e.node = v
-      · cases e with
-        | tick v' t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_tick S rho hn _ he]
-          exact tick_pres S rho hn (fun st => st.self = rho.ownKey v')
-            (fun st o hs h => (recordOwn_self st o hs).trans h)
-            (fun st s h => (propose_self st s).trans h) (fun st h => (nodeTick_self st).trans h)
-            (fun st t h => (pollBatch_self st t).trans h) v' _ t
-            (by simpa only [stateAt_eq] using self_eq_ownKey v' i)
-        | deliver v' o t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_deliver S rho hn _ he]
-          exact deliver_pres S rho hn (fun st => st.self = rho.ownKey v')
-            (fun st t h => (pollBatch_self st t).trans h)
-            (fun st _ _ hs h => (recordOwn_self st _ hs).trans h) v' _ o t
-            ((process_self _ _ _).trans (by simpa only [stateAt_eq] using self_eq_ownKey v' i))
-        | restart v' t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_restart S rho hn _ he]; rfl
-      · rw [state_of_other S rho hn v i e he hv]; exact self_eq_ownKey v i
+theorem self_eq_ownKey (v : V) : ∀ i, (stateAt S rho hn v i).self = rho.ownKey v := by
+  refine stateAt_induction S rho hn v (Q := fun _ st => st.self = rho.ownKey v)
+    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t _ h => ?_) (fun i o t _ h => ?_)
+    fun _ _ _ _ => rfl
+  · exact tick_pres S rho hn (fun st => st.self = rho.ownKey v)
+      (fun st o hs h => (recordOwn_self st o hs).trans h)
+      (fun st s h => (propose_self st s).trans h) (fun st h => (nodeTick_self st).trans h)
+      (fun st t h => (pollBatch_self st t).trans h) v _ t (by simpa only [stateAt_eq] using h)
+  · exact deliver_pres S rho hn (fun st => st.self = rho.ownKey v)
+      (fun st t h => (pollBatch_self st t).trans h)
+      (fun st _ _ hs h => (recordOwn_self st _ hs).trans h) v _ o t
+      ((process_self _ _ _).trans (by simpa only [stateAt_eq] using h))
 
 /-- `lastClock` after a tick of `v` is the tick time. -/
 theorem lastClock_succ_tick (v : V) {i : Nat} {t : Time}
@@ -472,35 +473,24 @@ theorem lastClock_succ_other (v : V) {i : Nat}
 /-- **`SimulatesAt.now`.** The shape's clock before an engine cut is the time of the node's last
 tick or restart before it. -/
 theorem now_eq_lastClock (_hv : rho.ExecutionValid) (v : V) :
-    ∀ i, (stateAt S rho hn v i).now = lastClock S rho v i
-  | 0 => by rw [stateAt_zero, lastClock_zero]; rfl
-  | i + 1 => by
-    match he : rho.events[i]? with
-    | none =>
-      rw [stateAt_succ_none S rho hn v he, lastClock_succ_none S rho v he]
-      exact now_eq_lastClock _hv v i
-    | some e =>
-      by_cases hv : e.node = v
-      · cases e with
-        | tick v' t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_tick S rho hn _ he, lastClock_succ_tick S rho _ he]
-          exact tick_pres S rho hn (fun st => st.now = t)
-            (fun st o hs h => (recordOwn_now st o hs).trans h)
-            (fun st s h => (propose_now st s).trans h) (fun st h => (nodeTick_now st).trans h)
-            (fun st t h => (pollBatch_now st t).trans h) v' _ t rfl
-        | deliver v' o t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_deliver S rho hn _ he, lastClock_succ_deliver S rho _ he]
-          exact deliver_pres S rho hn (fun st => st.now = lastClock S rho v' i)
-            (fun st t h => (pollBatch_now st t).trans h)
-            (fun st _ _ hs h => (recordOwn_now st _ hs).trans h) v' _ o t
-            ((process_now _ _ _).trans (by simpa only [stateAt_eq] using now_eq_lastClock _hv v' i))
-        | restart v' t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_restart S rho hn _ he, lastClock_succ_restart S rho _ he]; rfl
-      · rw [state_of_other S rho hn v i e he hv, lastClock_succ_other S rho v he hv]
-        exact now_eq_lastClock _hv v i
+    ∀ i, (stateAt S rho hn v i).now = lastClock S rho v i := by
+  refine stateAt_induction S rho hn v (Q := fun i st => st.now = lastClock S rho v i)
+    (by rw [stateAt_zero, lastClock_zero]; rfl) (fun i st hi h => h.trans ?_)
+    (fun i t he _ => ?_) (fun i o t he h => ?_) fun i t he _ => ?_
+  · cases he : rho.events[i]? with
+    | none => exact (lastClock_succ_none S rho v he).symm
+    | some e => exact (lastClock_succ_other S rho v he (hi e he)).symm
+  · rw [lastClock_succ_tick S rho _ he]
+    exact tick_pres S rho hn (fun st => st.now = t)
+      (fun st o hs h => (recordOwn_now st o hs).trans h)
+      (fun st s h => (propose_now st s).trans h) (fun st h => (nodeTick_now st).trans h)
+      (fun st t h => (pollBatch_now st t).trans h) v _ t rfl
+  · rw [lastClock_succ_deliver S rho _ he]
+    exact deliver_pres S rho hn (fun st => st.now = lastClock S rho v i)
+      (fun st t h => (pollBatch_now st t).trans h)
+      (fun st _ _ hs h => (recordOwn_now st _ hs).trans h) v _ o t
+      ((process_now _ _ _).trans (by simpa only [stateAt_eq] using h))
+  · rw [lastClock_succ_restart S rho _ he]; rfl
 
 /-! ## The duties of a tick -/
 
@@ -532,100 +522,87 @@ theorem duties_eq_nil (t : Time) (ht : t < 0) :
   rfl
 
 /-- The FG update is never due at a cut: every tick ends with a poll step, which runs it. -/
-theorem fgDue_eq_false (v : V) : ∀ i, (stateAt S rho hn v i).fgDue = false
-  | 0 => by rw [stateAt_zero]; rfl
-  | i + 1 => by
-    match he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact fgDue_eq_false v i
-    | some e =>
-      by_cases hv : e.node = v
-      · cases e with
-        | tick v' t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_tick S rho hn _ he]
-          unfold Model.Run.tick
-          simp only
-          split
-          · apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
-              (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
-            rcases le_or_gt 0 t with ht | ht
-            · rw [duties_eq S t ht, runDuties_fst_append]
-              change ((rho.dutyStep v' _ (.poll t.toNat)).1.st.1 hn).fgDue = false
-              by_cases hsel : rho.ownKey v' ∈ rho.sel .poll
-              case neg =>
-                have hpres : ∀ ds (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)),
-                    (nd.st.1 hn).fgDue = false →
-                    ((rho.runDuties v' nd ds).1.st.1 hn).fgDue = false := by
-                  intro ds
-                  induction ds with
-                  | nil => intro nd hh; exact hh
-                  | cons d ds ih =>
-                    intro nd hh
-                    rw [runDuties_fst_cons]
-                    apply ih
-                    cases d with
-                    | act s k =>
-                      erw [Model.Run.dutyStep_send]
-                      split
-                      case isFalse => exact hh
-                      exact releaseAll_pres S rho hn (fun st => st.fgDue = false)
-                        (fun st o hs hh => (recordOwn_fgDue st o hs).trans hh) _ _ _ hh
-                    | propose s hs =>
-                      erw [Model.Run.dutyStep_send]
-                      split
-                      case isFalse => exact hh
-                      apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
-                        (fun st o hs hh => (recordOwn_fgDue st o hs).trans hh)
-                      change ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st
-                        (.propose s hs)).1.1 hn).fgDue = false
-                      rw [shapeOf_act_propose]
-                      exact (propose_fgDue _ s).trans hh
-                    | poll t =>
-                      erw [Model.Run.dutyStep_send]
-                      simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) =
-                          .poll from rfl,
-                        hsel, ↓reduceIte]
-                      exact hh
-                    | pollPropose t =>
-                      erw [Model.Run.dutyStep_send]
-                      simp only [
-                        show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) =
-                          .poll from rfl,
-                        hsel, ↓reduceIte]
-                      exact hh
+theorem fgDue_eq_false (v : V) : ∀ i, (stateAt S rho hn v i).fgDue = false := by
+  refine stateAt_induction S rho hn v (Q := fun _ st => st.fgDue = false)
+    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t _ h => ?_) (fun i o t _ h => ?_)
+    fun _ _ _ _ => rfl
+  · unfold Model.Run.tick
+    simp only
+    split
+    · apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
+        (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
+      rcases le_or_gt 0 t with ht | ht
+      · rw [duties_eq S t ht, runDuties_fst_append]
+        change ((rho.dutyStep v _ (.poll t.toNat)).1.st.1 hn).fgDue = false
+        by_cases hsel : rho.ownKey v ∈ rho.sel .poll
+        case neg =>
+          have hpres : ∀ ds (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)),
+              (nd.st.1 hn).fgDue = false →
+              ((rho.runDuties v nd ds).1.st.1 hn).fgDue = false := by
+            intro ds
+            induction ds with
+            | nil => intro nd hh; exact hh
+            | cons d ds ih =>
+              intro nd hh
+              rw [runDuties_fst_cons]
+              apply ih
+              cases d with
+              | act s k =>
                 erw [Model.Run.dutyStep_send]
-                simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
+                split
+                case isFalse => exact hh
+                exact releaseAll_pres S rho hn (fun st => st.fgDue = false)
+                  (fun st o hs hh => (recordOwn_fgDue st o hs).trans hh) _ _ _ hh
+              | propose s hs =>
+                erw [Model.Run.dutyStep_send]
+                split
+                case isFalse => exact hh
+                apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
+                  (fun st o hs hh => (recordOwn_fgDue st o hs).trans hh)
+                change ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st
+                  (.propose s hs)).1.1 hn).fgDue = false
+                rw [shapeOf_act_propose]
+                exact (propose_fgDue _ s).trans hh
+              | poll t =>
+                erw [Model.Run.dutyStep_send]
+                simp only [
+                  show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) =
                     .poll from rfl,
                   hsel, ↓reduceIte]
-                apply hpres
-                change ((rho.stateBefore i v').st.1 hn).fgDue = false
-                simpa only [stateAt_eq] using fgDue_eq_false v' i
-              erw [Model.Run.dutyStep_send]
-              simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
-                .poll from rfl, hsel, ↓reduceIte]
-              apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
-                (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
-              change ((Shape.send ((goldilocks S) (Model.pubOf E)) _
-                (.poll t.toNat)).1.1 hn).fgDue = false
-              rw [shapeOf_act_poll]
-              exact pollBatch_fgDue _ _
-            · rw [duties_eq_nil S t ht]
-              change ((rho.stateBefore i v').st.1 hn).fgDue = false
-              simpa only [stateAt_eq] using fgDue_eq_false v' i
-          · change ((rho.stateBefore i v').st.1 hn).fgDue = false
-            simpa only [stateAt_eq] using fgDue_eq_false v' i
-        | deliver v' o t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_deliver S rho hn _ he]
-          exact deliver_pres S rho hn (fun st => st.fgDue = false)
-            (fun st t _ => pollBatch_fgDue st t)
-            (fun st _ _ hs h => (recordOwn_fgDue st _ hs).trans h) v' _ o t
-            ((process_fgDue _ _ _).trans (by simpa only [stateAt_eq] using fgDue_eq_false v' i))
-        | restart v' t =>
-          simp only [Model.Event.node] at hv; subst hv
-          rw [stateAt_restart S rho hn _ he]; rfl
-      · rw [state_of_other S rho hn v i e he hv]; exact fgDue_eq_false v i
-
+                exact hh
+              | pollPropose t =>
+                erw [Model.Run.dutyStep_send]
+                simp only [
+                  show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) =
+                    .poll from rfl,
+                  hsel, ↓reduceIte]
+                exact hh
+          erw [Model.Run.dutyStep_send]
+          simp only [
+            show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
+              .poll from rfl,
+            hsel, ↓reduceIte]
+          apply hpres
+          change ((rho.stateBefore i v).st.1 hn).fgDue = false
+          simpa only [stateAt_eq] using h
+        erw [Model.Run.dutyStep_send]
+        simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
+          .poll from rfl, hsel, ↓reduceIte]
+        apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
+          (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
+        change ((Shape.send ((goldilocks S) (Model.pubOf E)) _
+          (.poll t.toNat)).1.1 hn).fgDue = false
+        rw [shapeOf_act_poll]
+        exact pollBatch_fgDue _ _
+      · rw [duties_eq_nil S t ht]
+        change ((rho.stateBefore i v).st.1 hn).fgDue = false
+        simpa only [stateAt_eq] using h
+    · change ((rho.stateBefore i v).st.1 hn).fgDue = false
+      simpa only [stateAt_eq] using h
+  · exact deliver_pres S rho hn (fun st => st.fgDue = false)
+      (fun st t _ => pollBatch_fgDue st t)
+      (fun st _ _ hs h => (recordOwn_fgDue st _ hs).trans h) v _ o t
+      ((process_fgDue _ _ _).trans (by simpa only [stateAt_eq] using h))
 
 /-! ## The clock at a delivery -/
 

@@ -24,6 +24,29 @@ theorem weighted_quorum_intersection {V : Type} [Fintype V] [DecidableEq V] (w :
     Finset.sum_union_inter
   omega
 
+/-- Under the budget `3 · w(F) < W`, two sets holding at least `⌈2W/3⌉` each share a member
+outside `F`. -/
+theorem weighted_quorum_share {V : Type} [Fintype V] [DecidableEq V] (w : V → Nat)
+    (F A B : Finset V) (hf : 3 * ∑ v ∈ F, w v < ∑ v, w v)
+    (ha : (2 * ∑ v, w v + 2) / 3 ≤ ∑ v ∈ A, w v)
+    (hb : (2 * ∑ v, w v + 2) / 3 ≤ ∑ v ∈ B, w v) :
+    ∃ v ∈ A ∩ B, v ∉ F := by
+  by_contra h
+  have hsub : A ∩ B ⊆ F := fun v hv => by
+    by_contra hvf
+    exact h ⟨v, hv, hvf⟩
+  have hi : ∑ v ∈ A ∩ B, w v ≤ ∑ v ∈ F, w v := Finset.sum_le_sum_of_subset hsub
+  have := weighted_quorum_intersection w A B ha hb
+  omega
+
+/-- Under the budget `3 · w(F) < W`, the complement of `F` holds at least `⌈2W/3⌉`. -/
+theorem weighted_honest_quorum {V : Type} [Fintype V] [DecidableEq V] (w : V → Nat)
+    (F : Finset V) (hf : 3 * ∑ v ∈ F, w v < ∑ v, w v) :
+    (2 * ∑ v, w v + 2) / 3 ≤ ∑ v ∈ Finset.univ \ F, w v := by
+  have he : ∑ v ∈ Finset.univ \ F, w v + ∑ v ∈ F, w v = ∑ v, w v :=
+    Finset.sum_sdiff (Finset.subset_univ F)
+  omega
+
 /-- **G1.1.** -/
 theorem quorum_intersection (gp : FGParams) : QuorumIntersection gp := by
   intro S₁ S₂ h₁ h₂

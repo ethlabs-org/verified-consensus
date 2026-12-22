@@ -2,7 +2,6 @@ module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation
@@ -99,7 +98,7 @@ theorem candidate_after_fast_update {A : AC.ACState sp.n} {Phi : AC.Frm sp.n FGP
       (AC.updateConfirmation sp A Phi t u).locks := by
     rw [AC.updateConfirmation_locks_of_some hconf]
     exact ⟨_, AC.slot_le_fastExpiry sp _ _ _ _ hcap hage, ⟨P.root, u, true, _⟩,
-      Or.inr ⟨_, AC.mem_newLocksM.2 (Or.inl ⟨rfl, P, hD, rfl⟩), rfl⟩, P, hPv.1, rfl,
+      Or.inr ⟨_, AC.mem_newLocks.2 (Or.inl ⟨P, hD, rfl⟩), rfl⟩, P, hPv.1, rfl,
       AC.slot_le_fastExpiry sp _ _ _ _ hcap hage, by rw [hself]⟩
   obtain ⟨e, he, hlock⟩ := hlock
   exact ⟨hPv, ⟨P.root, u, true, e⟩, ⟨⟨P.root, u, true, e⟩, hlock, P, hPv.1, rfl, he,

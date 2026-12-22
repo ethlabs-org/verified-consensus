@@ -511,22 +511,6 @@ theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
   obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he
   exact ⟨k₀, p, e, Or.inl hk₀j, hp, hce, htime⟩
 
-/-- **The relay row of `ACServiceBefore` from synchrony up to `b`** (`g = 0`, `eff = τ`). -/
-theorem acRelay_of_syncUntil (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {b : Time}
-    (hsync : r.2.log.SyncUntil r.2.point b) :
-    ∀ x i B, r.2.point.HonestAt x (evtTime r i) → AcceptAt r x i B →
-    0 ≤ evtTime r i → ∀ y j q, r.2.point.HonestAt y (evtTime r j) →
-    q < (eventLog r y j).length →
-    deadline r y j (evtTime r i) r.1.ΔAC ≤ b → deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j →
-    Anc (HonestBlocks r) (fgBeforeCall r y j q).F B →
-    AcceptedBy r y j q (evtTime r i) B :=
-  fun _ _ _ hx hA hτ _ _ _ hy hq hb hdj hanc =>
-    acceptedBy_of_delivers hv hnc hadm hsync (fun _ _ => rfl)
-      (envelopeCalls_of_delivers hv hsync fun _ _ => rfl) hx hA le_rfl hτ hy hq hdj
-      (by linarith) hanc
-
 end Relay
 
 end Consensus.EpbsGoldilocks

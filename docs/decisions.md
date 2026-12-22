@@ -70,7 +70,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   every network, final accountability in every environment and healthy liveness, and an available protocol keeps
   for its available and stable outputs sleepy safety and liveness (`sleepySafe`, `sleepyLive`), outage
   persistence of the stable output (`persists`), healthy liveness (`healthyLive`) and healed safety (`healedSafe`):
-  it need not be safe under asynchrony, but it recovers after it. Reason: a
+  it need not be safe under asynchrony, but healed safety holds again after the GST, given healthy participation, the
+  FG delay bound and proposer progress until the heal point. Reason: a
   reviewer sees the advertised capability set checked in the endpoint, while what is claimed of each capability
   stays one fixed table.
 - **The ordinary regime witnesses are not gated by the provided outputs.** The `sleepy`, `healthy` and `outage`
@@ -79,7 +80,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   bad-proposer witness are gated by the provided outputs. Reason: gating the ordinary witnesses by profile would
   drop non-vacuity obligations without adding a claim.
 - **`stable := final` is not a correct choice**: stable must be sleepy-live.
-- **The outage regime is η-sleepy, and its end acts as GST**: after an outage, every after-GST property applies.
+- **The outage regime is η-sleepy, and its end acts as GST** for network delivery (`OutageNet` contains `PSync b₁`).
+  An after-GST guarantee applies only if its other premises also hold: healthy participation and the FG delay bound
+  (`System.Healthy`), and proposer progress.
 - **Per-slot proposer selection in the skeleton.** `Skeleton.proposerSel : Slot → SelSpec n`, so that a shape can
   fix its schedule (`fun s => .fixed {p s}`) or leave the choice to the run (`fun _ => .sized 1`).
   `ProgressReq.Fits (.recur _)` is `∀ s, proposerSel s = .sized 1`: a recurrence fits only a run-chosen proposer. A
@@ -173,8 +176,15 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   A chain shape applies such a rule in its own steps, and cannot make it depend on the engine-written `input`.
   Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
-  does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations. No
-  FIFO channel, retry queue or separate full-ancestry envelope is assumed.
+  does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations.
+  - No FIFO channel or retry queue is assumed. The forwarding wrapper is itself a full-ancestry envelope
+    (`AsChainShape.queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
+    brings the accepted chain from genesis. The model has no size limit or bandwidth charge: the same delivery deadline
+    (`CommLog.Delivers`) applies however long the chain is.
+    Goldilocks receivers process the blocks oldest first (`specs/goldilocks/tex/shared/composition.tex` §"Model").
+    The proved acceptance relay uses this (`received_forward_accepted_before_of_released_at`,
+    `Lemmas/Growing/Simulation/Forward/Accepted`): without it, a child delivered before its parent is refused and
+    need not be delivered again.
 - **Release at the delivery's own time.** What a delivery makes a node emit, relay or acknowledge leaves at the
   delivery's time. A protocol has `deliverDuties : Time → List Duty` (default `[]`; a skeleton lists them as
   `deliverOrder`), and `Run.step` at `.deliver v o t` runs them on the processed node and then the gossip
@@ -299,17 +309,21 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   At the optimal fractions these are exactly the former population minimum five and awake bound two.
 - **Fixed assumptions, then guarantees.** `ContractAssumptions` is fixed before any coefficient is chosen and is
   independent of the outer gap `X`; the coefficients (`contract_coefficients`) are closed formulas in `k`, `δ_t`,
-  `fgSlots` and `X`. The outage lag, budget, look-back and recovery delay are fixed numbers, not guarantees.
-- **No ratio on the review surface.** `ContractAssumptions` takes the FG delay in slots, `fgSlots ≥ 2`, with the
-  timeout `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉` also counts the
-  release and signing gaps; the contract sets `slowDelay := 4·fgSlots − 6`, so in healthy runs the FG attestations of
-  a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
+  `fgSlots`, the signing and release gaps `G` and `R`, and `X`. The outage lag, budget, look-back and recovery
+  delay are fixed numbers, not guarantees.
+- **No ratio on the review surface.** `ContractAssumptions` takes the FG delay in slots, `fgSlots ≥ 2`. With signing and
+  release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
+  (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
+  `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
+  meets `deep_final`. The contract (`goldilocksContract`) sets `slowDelay := 4·fgSlots − 6`, so in healthy
+  runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
   - catch-up `19` (`contract_catchUp`): it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every `ΔAC ≥ 1`. It is
     flat, not `k`-dependent. Outage participation has a separate, longer catch-up; readers keep this one.
-  - latency `4X + 6` for available and stable (independent of `fgSlots`), `4(X + 3·fgSlots) + 1` for final: the
-    final latency covers the window of span `3·fgSlots` (`finalWindow`) and one delay. The post-heal proofs do not
+  - latency (`contract_latency`) `4X + 6` for available and stable (independent of `fgSlots`),
+    `4(X + 3·finalSlots) + 1` for final: the final latency covers the window of span `3·finalSlots` (`finalWindow`)
+    and one delay. The post-heal proofs do not
     consume the row-timing components of their premise bundles, which is why the nonfinal latency does not read
     `fgSlots`; this is not a theorem that removes all row assumptions.
   - heal `catchUp + M_f` (`contract_heal`), with `M_f = healMargin = 16 L_drain + 8k + 28δ_t + 28X + 56 + 5G` and
@@ -665,12 +679,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   lock blocks form a chain, and `getAnchor` agrees on every `FrameOK` frame. They can differ on a lock set whose
   live blocks are siblings: for siblings `H` and `K` with `H` the higher, the old veto rejects the candidate `H`
   (it conflicts with `K`), the new one accepts it. Such a set does not arise on a lawful run from a start that
-  preserves the invariant. Where it can arise, the meaning of a raw definition changes: the write helpers
-  `newLocksM` and `updateConfirmationM` (they read the veto from an arbitrary lock set), the raw predicates
+  preserves the invariant. Where it can arise, the meaning of a raw definition changes: the raw predicates
   `FastUpdateAt`, `SlowLockAt` and `OptimisticLockAt` (the last through `optimisticSelect`, whose candidate test
-  contains the veto), and the trace shapes that do not constrain the stored locks: `ReachableAtUFrom` from an
-  arbitrary `s₀`, `ACLocalRunU` from an arbitrary `ini` (no `VoteStart`), and `ACLocalRunStep` replacement
-  outputs (`lawful` constrains the oracle lock set, not the output). `UpdateAt` and `ResultAt` read no veto or
+  contains the veto), and the trace shapes that do not constrain the stored locks: `ACLocalRun` from
+  an arbitrary `ini` (no `VoteStart`). `UpdateAt` and `ResultAt` read no veto or
   anchor and are unchanged; `deepAnchor` is definitionally unchanged. The test
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
@@ -722,10 +734,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   faulty than honest, awake and joined members). `CommitteeDict.BindsSel` is the one link from a dictionary to the
   run's actual selection of `voteRole s`.
 - **Statements at population-sized committees take the size equation as a premise.** The run records
-  `GoldilocksRun`, `Growing.GoldilocksRun`, `AC.ACRun`, `AC.ACRunU` and `AC.Growing.ACRun` state the
+  `GoldilocksRun`, `Growing.GoldilocksRun`, `AC.ACRun` and `AC.Growing.ACRun` state the
   run and trace laws only, for every vote binding, and carry no committee size. A milestone statement proved or
-  stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise (as the `stock` field of
-  `AC.HealthyBaseU` does). The growing-fault R.2 rows
+  stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise. The growing-fault R.2 rows
   `Regimes.Growing.IncludeSleepy` and `GrowSleepy` (`Results/Statements/SleepyGrowth`) are stated at a slot
   dictionary `K` instead: from its committee start, with its committee facts and its committee support
   `CommitteeSleepy`, and no size equation. So are the static healing statements: the HS shared premises
@@ -735,10 +746,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   and CS2 for every slot after the slot of
   `ḡ` (`twoK`; no count at a slot that starts at or before `ḡ`); the retired HR.3, HS.1, HS.2 and HS.4 ran
   from `K`'s committee start. CS (`FaultBoundK`) is not a premise: the proofs
-  derive it where they count, at slots whose previous slot starts after `ḡ`. The AC healing bundle
-  `HealthyBaseU` (`Milestones/Statements/Healing/ACU`) and the proof-side `AC.HealthyBase` built on it
-  carry the size equation as a field;
-  `GoldilocksRunData`, the run conjunct of `GoldilocksHealingData`, does not: its `Run` equation is the
+  derive it where they count, at slots whose previous slot starts after `ḡ`. `GoldilocksRunData`, the run conjunct of
+  `GoldilocksHealingData`, does not carry the size equation as a field: its `Run` equation is the
   committee-start run with `0 < committeeSize`, every slot committee of size `committeeSize`, and
   `NoCollRun → CommitteeFacts`, and its `start` equation is the committee start.
   The lemmas on those chains take it as an explicit
@@ -786,14 +795,16 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 ## Final liveness
 
 - **Final recurrence is a good window every `X` slots.** The final pattern is a bounded window of honest ready
-  proposers with a fixed internal span, repeated with an arbitrary outer gap `X` (`.recur`). `δ_t` may depend on the
+  proposers with a fixed internal span, repeated with any outer gap `X` that `DeepAdmits` allows (every
+  `X ≥ 1` with deep sources off; `.recur`). `δ_t` may depend on the
   internal span, never on `X`; no local parameter may silently depend on `X`.
-- **Route A, four anchors.** `finalWindow A = [0, c, 2c, 3c]` at `c = fgSlots` (span `3c`, `[0, 2, 4, 6]` at
-  `fgSlots = 2`), with the timeout `3·fgSlots ≤ δ_t`. The window coverage comes from the anchor route
+- **Route A, four anchors.** `finalWindow A = [0, c, 2c, 3c]` at `c = finalSlots` (span `3c`), with the timeout
+  `3·finalSlots ≤ δ_t` (`ContractAssumptions`). With signing and release gaps 0, `c = fgSlots`: at `fgSlots = 2` the
+  window is `[0, 2, 4, 6]`. The window coverage comes from the anchor route
   (`cacheCoverage_of_anchor_window_upTo_at`, `Lemmas/Growing/Obligations/Healthy/WindowAnchorRoute`): honest proposers
   only at the four anchors, three anchor steps of `c`, and `P₃.slot ≤ P₀.slot + δ_t`. Only this coverage lemma needs
   the span bound; the seed needs `δ_t ≥ 4`. `δ_t` is a fixed constant, independent of `X`; tolerance keeps
-  `X = span + 2` as an existential witness only, and every leaf stays valid for all positive `X`. The row delay
+  `X = span + 2` as an existential witness only, and every leaf stays valid for every admitted `X`. The row delay
   enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the
   contract's slow delay `slowDur (K S A)` (`FinalQueryAt.hsSharedUpTo_at`).
 - **The good window requires inclusion only of current-entry attestations.** P5 of `Store.GoodWindow` (`Store.HonestProposal`

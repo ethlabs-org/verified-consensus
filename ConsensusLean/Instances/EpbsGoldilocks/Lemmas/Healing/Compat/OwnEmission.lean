@@ -66,12 +66,6 @@ def EmitStep (A U : State sp.n) (es : List (AC.Em sp)) (m : Option (Message sp.n
     (∀ e ∈ es, ∀ h, e.msg = .head h → ∃ q ∈ qs, q.emittedHead = some h) ∧
     ∀ e ∈ U.heads, e ∈ A.heads ∨ m = some (.head e.1) ∨ ∃ q ∈ qs, q.emittedHead = some e.1
 
-theorem emitStep_iff {A U : State sp.n} {es : List (AC.Em sp)} {m : Option (Message sp.n)} :
-    EmitStep A U es m ↔ ∃ qs, U.tallies = qs ++ A.tallies ∧
-      (∀ e ∈ es, ∀ h, e.msg = .head h → ∃ q ∈ qs, q.emittedHead = some h) ∧
-      ∀ e ∈ U.heads, e ∈ A.heads ∨ m = some (.head e.1) ∨
-        ∃ q ∈ qs, q.emittedHead = some e.1 := Iff.rfl
-
 private theorem EmitStep.of_eq {A U : State sp.n} {m : Option (Message sp.n)}
     (ht : U.tallies = A.tallies) (hh : U.heads = A.heads) : EmitStep A U [] m :=
   ⟨[], ht, fun _ h => (List.not_mem_nil h).elim, fun _ he => Or.inl (hh ▸ he)⟩
@@ -694,13 +688,6 @@ private def OwnInv (v : V) (i : Nat) : Prop :=
   (∀ e ∈ L.node.ac.heads, e.1.signer = L.key →
     (∃ j < i, Em e.1 j) ∨ Wire.backed L.seen (.head e.1)) ∧
   ∀ j < i, ∀ τ, r.2.SendsAt v j τ → ∀ a, RelHeadIn (r.2.releasesAt j) a → ∃ j' ≤ j, Em a j'
-
-private theorem talliesAt_same {v : V} {j : Nat}
-    (h : (Reads.atCut r v (j + 1)).node.ac.tallies = (Reads.atCut r v j).node.ac.tallies) :
-    Reads.talliesAt r v j = [] := by
-  unfold Reads.talliesAt
-  dsimp only
-  rw [h, Nat.sub_self, List.take_zero, List.reverse_nil]
 
 private theorem ownInv_step {v : V} {i : Nat} {R : List (Wire.Object (Fintype.card V))}
     (ih : OwnInv r v i) (hE : EOut (Reads.atCut r v i) (Reads.atCut r v (i + 1)) R)

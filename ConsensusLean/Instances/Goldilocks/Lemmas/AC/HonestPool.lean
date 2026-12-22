@@ -11,13 +11,13 @@ public section
 
 namespace Consensus.Goldilocks.AC
 
-variable {wm : WriteMode} {sp : ACParams} {FGP : Type}
+variable {sp : ACParams} {FGP : Type}
   {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
   {ini : Fin sp.n → ACState sp.n} {proposer : Nat → Fin sp.n}
 
-/-- **An honest validator is not an equivocator in an honest node's pool**, with the unlock
-given, from starts up to the vote permission. -/
-theorem honest_pool_not_equivocator {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+/-- **An honest validator is not an equivocator in an honest node's pool**,
+from starts up to the vote permission. -/
+theorem honest_pool_not_equivocator (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) (hho : HonestObjects proposer tr H)
     {y : Fin sp.n} (hy : y ∈ H) (i σ : Nat) {w : Fin sp.n} (hw : w ∈ H) :
     w ∉ equivocators {v | v ∈ (tr.state y i).pool σ} := by
@@ -25,8 +25,8 @@ theorem honest_pool_not_equivocator {u : Nat → Set Lock} (hr : ACLocalRunU wm 
   obtain ⟨ja, -, ea, hva, rfl⟩ := hho.pool_vote y hy i σ _ ha hw
   obtain ⟨jb, -, eb, hvb, rfl⟩ := hho.pool_vote y hy i σ _ hb (hbw ▸ hw)
   rw [hbw] at hvb
-  obtain ⟨-, rfl⟩ := one_vote_per_slotU sp FGP H U tr hr _ hw ja jb ea eb hva hvb
-    ((state_pool_slotU sp hr hini hy i σ _ ha).trans (state_pool_slotU sp hr hini hy i σ _ hb).symm)
+  obtain ⟨-, rfl⟩ := one_vote_per_slot sp FGP H U tr hr _ hw ja jb ea eb hva hvb
+    ((state_pool_slot sp hr hini hy i σ _ ha).trans (state_pool_slot sp hr hini hy i σ _ hb).symm)
   exact hab rfl
 
 end Consensus.Goldilocks.AC

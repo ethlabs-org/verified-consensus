@@ -12,14 +12,12 @@ public section
 
 Over the healthy setting, with `r = r_AC(ḡ)` (a slot `j` is `≥ r` exactly when `ḡ + 4Δ ≤ t_j`):
 
-* **stamps of held votes** (`stamp_lt_of_held_of_runU`, `heldBefore_readPointU`);
+* **stamps of held votes** (`stamp_lt_of_held_of_run`, `heldBefore_readPoint`);
 * **the honest batch** (`honest_votes_in_slot_before`, `honest_voters_half_before`): every honest
   committee member votes by the bounded slot deadline, at least half the committee size;
-* **a fast lock's honest vote** (`fastLock_honest_voteU`). -/
+* **a fast lock's honest vote** (`fastLock_honest_vote`). -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {g : Time} {proposer : Nat → Fin sp.n}
@@ -31,28 +29,28 @@ theorem ts_succ (s : Nat) : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
 
 /-- A vote an honest node holds at cut `a` is held at every later cut `b` with no restart in
 between, with a stamp before `T` when every cut before `a`, every own vote of its slot and every
-restart are before `T`. With the unlock given. -/
-theorem stamp_lt_of_held_of_runU
-    {u : Nat → Set Lock} {ini} (hr : ACLocalRunU wm u H U tr ini)
+restart are before `T`. -/
+theorem stamp_lt_of_held_of_run
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H)
     {a b : Nat} (hab : a ≤ b) {w : Vote sp.n} (hw : w ∈ (tr.state y a).pool w.slot) {T : Time}
     (hta : ∀ k < a, tr.time k < T) (hwT : sp.ts w.slot + sp.Δ < T)
     (hrestart : ∀ k < b, tr.RestartAt y k → tr.time k < T)
     (hnr : ∀ k, a ≤ k → k < b → ¬ tr.RestartAt y k) :
     w ∈ (tr.state y b).pool w.slot ∧ (tr.state y b).voteStamp w < ETime.of T := by
-  have hmem := pool_monoU hr hy hab hnr w.slot hw
+  have hmem := pool_mono hr hy hab hnr w.slot hw
   refine ⟨hmem, ?_⟩
-  rcases pool_originU hr hini hy b w hmem with
+  rcases pool_origin hr hini hy b w hmem with
     ⟨k, hk, hsend, hst, -⟩ | ⟨k, hk, ℓ, hc, hcall, hst, -⟩
   · rw [hst, etime_of_lt_of]
     by_cases hka : k < a
     · exact hta k hka
     obtain ⟨ℓ, hc, ⟨e, he, rfl⟩ | ⟨-, hnh, -⟩⟩ := hsend
-    · obtain ⟨-, hsl, -, -⟩ := castAt_specU hr hy ⟨hc, he⟩
-      have := vote_time_leU hr hy ⟨ℓ, hc, he⟩
+    · obtain ⟨-, hsl, -, -⟩ := castAt_spec hr hy ⟨hc, he⟩
+      have := vote_time_le hr hy ⟨ℓ, hc, he⟩
       rw [← hsl] at this
       linarith only [hwT, this]
-    · exact absurd (pool_monoU hr hy (not_lt.1 hka) (fun k' h1 h2 => hnr k' h1 (h2.trans hk))
+    · exact absurd (pool_mono hr hy (not_lt.1 hka) (fun k' h1 h2 => hnr k' h1 (h2.trans hk))
         _ hw) hnh
   · rw [hst, etime_of_lt_of]
     exact hrestart k hk ⟨ℓ, hc, hcall⟩
@@ -80,9 +78,9 @@ private theorem optimistic_pool_stamp (A : ACState sp.n) (Φ : Frm sp.n FGP) (t 
   exact ⟨rfl, rfl⟩
 
 /-- **A vote of another slot that the state after a vote branch holds, the branch's read point
-held**, with its stamp, whether or not the node may vote in the slot. With the unlock given. -/
-theorem heldBefore_readPoint_branchU
-    {u : Nat → Set Lock} {ini} (hr : ACLocalRunU wm u H U tr ini)
+held**, with its stamp, whether or not the node may vote in the slot. -/
+theorem heldBefore_readPoint_branch
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {R : ACState sp.n} (hb : VoteBranchAt tr y i ℓ R) {w : Vote sp.n}
     (hne : sp.slot (tr.time i) ≠ w.slot) {T : Time}
@@ -91,7 +89,7 @@ theorem heldBefore_readPoint_branchU
   have hst : tr.state y (i + 1) = tr.post i := by
     simp [Trace.state, hb.callAt.1, hb.callAt.2]
   rw [hst] at h
-  rcases post_of_voteBranchAtU hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, hsl, hpost⟩
+  rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, hsl, hpost⟩
   · rw [hpost] at h
     exact h
   · rw [← hsl] at hne
@@ -100,15 +98,15 @@ theorem heldBefore_readPoint_branchU
     exact h
 
 /-- A vote of another slot that the state after an honest cast holds, it held at the read point,
-with its stamp. With the unlock given. -/
-theorem heldBefore_readPointU
-    {u : Nat → Set Lock} {ini} (hr : ACLocalRunU wm u H U tr ini)
+with its stamp. -/
+theorem heldBefore_readPoint
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) {w : Vote sp.n} (hne : e.msg.slot ≠ w.slot) {T : Time}
     (h : w ∈ (tr.state y (i + 1)).pool w.slot ∧ (tr.state y (i + 1)).voteStamp w < ETime.of T) :
     HeldBefore e.readPoint w T :=
-  heldBefore_readPoint_branchU hr hy (voteBranchAt_of_castAtU hr hy hc)
-    ((castAt_specU hr hy hc).2.1 ▸ hne) h
+  heldBefore_readPoint_branch hr hy (voteBranchAt_of_castAt hr hy hc)
+    ((castAt_spec hr hy hc).2.1 ▸ hne) h
 
 /-- Every honest member of the slot's committee has an actual vote by the bounded slot deadline
 (the committee start lets it vote there). Restart bounds are required only before that deadline,
@@ -131,7 +129,7 @@ theorem honest_votes_in_slot_before {K : AC.CommitteeDict sp.n} {b : Time}
     ⟨4 * m + 1, by simp only [ACParams.ts]; ring⟩ (hS.awake x hx _ (by linarith) hmb)
   have hj : joined sp (tr.state x c) (tr.time c) := by
     unfold joined
-    rcases restartTime_stateU hr.toU hS.run.vstart hx c with h | ⟨r, hrc, hrs, h⟩
+    rcases restartTime_state hr hS.run.vstart hx c with h | ⟨r, hrc, hrs, h⟩
     · rw [h]; exact bot_le
     · rw [h]
       apply WithBot.coe_le_coe.mpr
@@ -139,7 +137,7 @@ theorem honest_votes_in_slot_before {K : AC.CommitteeDict sp.n} {b : Time}
       exact hrestart x hx r ((hr.time_mono hrc.le).trans htc.le) hrs
   by_cases hv : (tr.state x c).votedSlot = (sp.slot (tr.time c) : Int)
   · obtain ⟨j, hjc, e, he, hes⟩ :=
-      (cast_of_votedSlotU hr.toU hS.run.vstart hx c _ hv).resolve_right
+      (cast_of_votedSlot hr hS.run.vstart hx c _ hv).resolve_right
         (by rw [(trace_mayVote_iff hr hx c _).2 (by rw [htc, hslot]; exact hxK)]; decide)
     exact ⟨j, e, he, by rw [hes, htc, hslot], (hr.time_mono hjc.le).trans htc.le⟩
   · have hT : tr.time c = sp.ts (sp.slot (tr.time c)) + sp.Δ := by rw [htc, hslot]
@@ -174,9 +172,12 @@ theorem honest_voters_half_before {K : AC.CommitteeDict sp.n} {b : Time}
   have hf := hS.cs2 m (by linarith) (by linarith)
   omega
 
-/-- `fastLock_honest_vote` with the unlock given. -/
-theorem fastLock_honest_voteU
-    {uL : Nat → Set Lock} {ini} (hrun : ACRunU wm uL proposer tr H U ini) (K : CommitteeDict sp.n)
+/-- A fast lock of an honest node is extended by an honest vote of its slot: the fast test
+counts at least half of the committee size in non-equivocating supporters, an optimistic
+confirmation three quarters of it in voters, all committee members (P), and fewer than half of
+the slot committee is faulty. -/
+theorem fastLock_honest_vote
+    {ini} (hrun : ACRun proposer tr H U ini) (K : CommitteeDict sp.n)
     (hP : CommitteeP K tr H) {x : Fin sp.n}
     (hx : x ∈ H) {i₀ s : Nat} {B : Blk sp.n FGP} {CV : Set (Vote sp.n)}
     (hfl : FastLockAt tr x i₀ s B CV)
@@ -184,7 +185,7 @@ theorem fastLock_honest_voteU
     ∃ z ∈ H, ∃ j e, VoteAt tr z j e ∧ e.msg.slot = s ∧ VoteExtends U e.msg B := by
   have hr := hrun.localRun
   rcases hfl with ⟨ℓ, C, ⟨hc, -⟩, -, hD, -⟩ | ⟨ℓ, A, hpt, hsl, hsel, -⟩
-  · obtain ⟨-, hΦU⟩ := frameIn_of_callAtU hr hx hc
+  · obtain ⟨-, hΦU⟩ := frameIn_of_callAt hr hx hc
     have hfast := (deepest_mem hD).1.2.2
     have hlt := Nat.lt_of_mul_lt_mul_left (lt_of_lt_of_le hf hfast.half_fastCounted)
     obtain ⟨u, ⟨v, ⟨hvp, -, -, R, hR, hRr, hBR⟩, rfl⟩, hu⟩ :=
@@ -194,9 +195,9 @@ theorem fastLock_honest_voteU
       by_contra h
       exact hu ⟨hP.1 x hx i₀ s v hvp, h⟩
     obtain ⟨j, -, e, hve, rfl⟩ := hrun.honest.pool_vote x hx i₀ s _ hvp hvH
-    exact ⟨_, hvH, j, e, hve, state_pool_slotU sp hr hrun.vstart hx i₀ s _ hvp, R, hΦU hR, hRr,
+    exact ⟨_, hvH, j, e, hve, state_pool_slot sp hr hrun.vstart hx i₀ s _ hvp, R, hΦU hR, hRr,
       Anc.mono hΦU hBR⟩
-  · obtain ⟨-, hΦU⟩ := frameIn_of_callAtU hr hx hpt.1
+  · obtain ⟨-, hΦU⟩ := frameIn_of_callAt hr hx hpt.1
     have h34 := optimisticSelect_pass hsel
     rw [hsl] at h34
     have hOK : optimisticVoters sp A ℓ.frame s B ⊆ K.committee s :=
@@ -207,21 +208,8 @@ theorem fastLock_honest_voteU
     have huH : u ∈ H := by_contra fun h => huF ⟨hOK hu, h⟩
     rw [← hsl] at hu
     obtain ⟨v, hv, rfl, R, hR, hRr, hBR⟩ := hu
-    obtain ⟨hvs, j, -, e, hve, rfl⟩ := optimisticPoint_pool_voteU hrun hx hpt hv huH
+    obtain ⟨hvs, j, -, e, hve, rfl⟩ := optimisticPoint_pool_vote hrun hx hpt hv huH
     exact ⟨_, huH, j, e, hve, hvs.trans hsl, R, hΦU hR, hRr, Anc.mono hΦU hBR⟩
-
-/-- A fast lock of an honest node is extended by an honest vote of its slot: the fast test
-counts at least half of the committee size in non-equivocating supporters, an optimistic
-confirmation three quarters of it in voters, all committee members (P), and fewer than half of
-the slot committee is faulty. -/
-theorem fastLock_honest_vote {ini}
-    (hrun : ACRun proposer tr H U ini) (K : CommitteeDict sp.n) (hP : CommitteeP K tr H)
-    {x : Fin sp.n}
-    (hx : x ∈ H) {i₀ s : Nat} {B : Blk sp.n FGP} {CV : Set (Vote sp.n)}
-    (hfl : FastLockAt tr x i₀ s B CV)
-    (hf : 2 * (K.committee s ∩ Hᶜ).ncard < sp.committeeSize) :
-    ∃ z ∈ H, ∃ j e, VoteAt tr z j e ∧ e.msg.slot = s ∧ VoteExtends U e.msg B :=
-  fastLock_honest_voteU hrun.toU K hP hx hfl hf
 
 end Consensus.Goldilocks.AC
 

@@ -191,26 +191,9 @@ theorem finalized_anc_head_at_cast_atWith
     · exact (Anc.mem (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i)) he).2
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e := ⟨hci, hc.2⟩
   exact Anc.mono hPhi.2 (AC.finalized_floor_anc_getHead hPhi.1 (fun _ h => h.1)
-    (AC.voterBlockTree_ancU hri.toU hac.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
+    (AC.voterBlockTree_anc hri hac.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
     e.readPoint (tr.time i) _ _ (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i))
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hat haF hFt))
-
-/-- A source frame rooted at its actual cached finalization specializes the
-selected native cast-head theorem. -/
-theorem fcRoot_anc_head_at_cast_atWith
-    {ellz : ACLabel (goldilocksNode sp)}
-    (hsourceFrame : ellz.frame = Node.frame (tr.state z c))
-    (haF : Anc (tr.HonestBlocksAt H) (AC.getAnchor sp e.readPoint ell.frame (tr.time i))
-      ellz.frame.F) :
-    Anc (tr.HonestBlocksAt H) ellz.frame.F
-      (AC.getHead sp e.readPoint ell.frame (tr.time i)
-        (ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot))
-        (AC.mergedVoteView sp e.readPoint ell.frame e.msg.slot) ((e.msg.slot : Int) - 1)) := by
-  have hrootFrame : ellz.frame.F = (tr.state z c).fg.F := by
-    rw [hsourceFrame, Node.frame_eq, Store.toFrame_F]
-  rw [hrootFrame] at haF ⊢
-  exact finalized_anc_head_at_cast_atWith facts crossing hrun hac hinput hframe hz hy
-    hch hih hb₁ hb₂ hclo hchi hilo hihi hF hFJ hj hcarrier hroot hheight hc hcallFrame hY hvY haF
 
 end Selected
 
@@ -265,7 +248,7 @@ theorem finalized_anc_head_at_cast_at {lo hi : Time} {M : Nat}
     · exact (Anc.mem (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i)) he).2
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e := ⟨hci, hc.2⟩
   exact Anc.mono hPhi.2 (AC.finalized_floor_anc_getHead hPhi.1 (fun _ h => h.1)
-    (AC.voterBlockTree_ancU hri.toU hrun.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
+    (AC.voterBlockTree_anc hri hrun.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
     e.readPoint (tr.time i) _ _ (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i))
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hat haF hFt))
 

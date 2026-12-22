@@ -90,7 +90,7 @@ private theorem report_below_later_duty_head
     rw [RunTrace.upTo_projAC]
     exact (Trace.upTo_callAt_of_le _ le_rfl).mpr hto.1
   have hl₀' : l₀ ∈ ((tr.upTo (tr.time r)).projAC.state z r).locks := by rw [hst]; exact hl₀
-  have hwf := AC.locksWF_stateU (hr := hr.toU) hrun.vstart hz r
+  have hwf := AC.locksWF_state (hr := hr) hrun.vstart hz r
   rw [hst] at hwf
   have hlive : sp.slot (tr.time r) ≤ l₀.slot + sp.k := le_trans hlive' (hwf.cap hl₀)
   obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hz hck

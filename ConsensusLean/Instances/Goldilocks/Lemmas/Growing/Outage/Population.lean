@@ -30,14 +30,6 @@ def outageHolders (p : EnvPoint (Fin sp.n)) (c z : Time) : Set (Fin sp.n) :=
 def outageOpponents (p : EnvPoint (Fin sp.n)) (η c z : Time) : Set (Fin sp.n) :=
   ProtocolBlocks.outageOpponents p η c z
 
-/-- The holders are the protocol-generic `ProtocolBlocks.outageHolders`. -/
-theorem outageHolders_eq_copy (p : EnvPoint (Fin sp.n)) (c z : Time) :
-    outageHolders p c z = ProtocolBlocks.outageHolders p c z := by rfl
-
-/-- The opponents are the protocol-generic `ProtocolBlocks.outageOpponents`. -/
-theorem outageOpponents_eq_copy (p : EnvPoint (Fin sp.n)) (η c z : Time) :
-    outageOpponents p η c z = ProtocolBlocks.outageOpponents p η c z := by rfl
-
 theorem mem_outageHolders {c z : Time} {x : Fin sp.n} :
     x ∈ outageHolders p c z ↔ x ∈ (p.retain z).readyAt c z :=
   ProtocolBlocks.mem_outageHolders

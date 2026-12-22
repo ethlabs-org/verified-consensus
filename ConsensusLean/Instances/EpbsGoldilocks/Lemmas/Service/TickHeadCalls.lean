@@ -26,9 +26,6 @@ variable {ep : EpbsParams} {p : Model.Public}
 /-- Every queued entry is a block item. -/
 def PendItems (L : Local ep p) : Prop := ∀ e ∈ L.pending, ∃ i, e.1.msg = .item i
 
-theorem pendItems_iff (L : Local ep p) : PendItems L ↔ ∀ e ∈ L.pending, ∃ i, e.1.msg = .item i :=
-  Iff.rfl
-
 theorem PendItems.of_sub {L U : Local ep p} (h : PendItems L) (hq : U.pending ⊆ L.pending) :
     PendItems U := fun e he => h e (hq he)
 
@@ -61,10 +58,6 @@ theorem PendItems.release {L : Local ep p} (h : PendItems L) : PendItems (Family
 /-- Every HEAD message call of `log` is on a ballot signed by `k`. -/
 def HeadOwn {sp : Goldilocks.AC.ACParams} (k : Fin sp.n) (log : List (LogEntry sp)) : Prop :=
   ∀ e ∈ log, ∀ ℓ b, e.cut = .ac ℓ → ℓ.call = .message (.head b) → b.signer = k
-
-theorem headOwn_iff {sp : Goldilocks.AC.ACParams} (k : Fin sp.n) (log : List (LogEntry sp)) :
-    HeadOwn k log ↔ ∀ e ∈ log, ∀ ℓ b, e.cut = .ac ℓ → ℓ.call = .message (.head b) →
-      b.signer = k := Iff.rfl
 
 theorem HeadOwn.nil {sp : Goldilocks.AC.ACParams} (k : Fin sp.n) :
     HeadOwn k ([] : List (LogEntry sp)) :=
@@ -154,9 +147,6 @@ theorem ingestLog_head (L : Local ep p) (o : Object p.n) (ds : List (Item p.n ×
 
 /-- An object signed by `k` or unsigned. -/
 def OwnSigned (k : Fin p.n) (o : Object p.n) : Prop := ∀ k' ro, o.auth = .signed k' ro → k' = k
-
-theorem ownSigned_iff (k : Fin p.n) (o : Object p.n) :
-    OwnSigned k o ↔ ∀ k' ro, o.auth = .signed k' ro → k' = k := Iff.rfl
 
 /-- An ingest of a block item logs no HEAD message call; of an object signed by `k` or unsigned,
 only calls on ballots signed by `k`. -/

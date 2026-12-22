@@ -3,7 +3,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 
@@ -26,7 +26,6 @@ The store facts that HR.1 reads at the honest nodes of a run:
 namespace Consensus.Goldilocks.Healing
 
 open FG
-
 
 /-! ## A reachable store -/
 

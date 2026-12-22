@@ -65,7 +65,7 @@ private theorem selected_counted_honest {y : Fin sp.n} {k m : Nat}
   rw [hCV] at hv
   obtain ⟨hvp, -, -, R, hR, hRr, hCR⟩ := hv
   obtain ⟨j, hj, e, he, hev⟩ := D.acRun.honest.pool_vote y k m hy v hvp hvH
-  have hvs := AC.state_pool_slotU sp hr.localRun.toU hr.vstart hy k m v (hst.symm ▸ hvp)
+  have hvs := AC.state_pool_slot sp hr.localRun hr.vstart hy k m v (hst.symm ▸ hvp)
   have hΦU := (AC.frameIn_of_callAt hr.localRun hy
     ((AC.upTo_updateAt D.hrun.time_mono).mpr ⟨le_rfl, hu⟩).1).2
   exact ⟨j, hj, e, hVoteAt_iff.mpr ⟨D.hrun.antitone (D.hrun.time_mono hj.le) hvH, he⟩,
@@ -81,7 +81,7 @@ private theorem selected_voter_of_ready {y : Fin sp.n} {k m : Nat}
   obtain ⟨k', e, hve, hes, hkt⟩ := vote_of_awake_joined_at_with D hx hxK haw hjn
   obtain ⟨hx', ℓ', hc', he'⟩ := hVoteAt_iff.mp hve
   have hr := D.acRun.upTo (D.hrun.time_nonneg k')
-  have hval := (AC.castAt_specU hr.localRun.toU hx'
+  have hval := (AC.castAt_spec hr.localRun hx'
     ⟨(Trace.upTo_callAt_of_le tr.projAC le_rfl).mpr hc', he'⟩).1
   have hproj := projAC_stateWith (D.hrun.upTo (D.hrun.time_nonneg k)).toLocalRun hy k
   have hb : ∀ j < k, tr.time j ≤ tr.time k := fun _ hj => D.hrun.time_mono hj.le
@@ -109,8 +109,8 @@ private theorem selected_voter_early {y x : Fin sp.n} {k m : Nat}
     (D.hrun.antitone hmkt hx) hxK haw hjn
   obtain ⟨hxj, ℓj, hcj, hem⟩ := hVoteAt_iff.mp hv
   have hcj' := (Trace.upTo_callAt_of_le tr.projAC (hj.trans hmkt)).mpr hcj
-  have hval := (AC.castAt_specU hr.localRun.toU hx ⟨hcj', hem⟩).1
-  have hslot := (AC.castAt_specU hr.localRun.toU hx ⟨hcj', hem⟩).2.1
+  have hval := (AC.castAt_spec hr.localRun hx ⟨hcj', hem⟩).1
+  have hslot := (AC.castAt_spec hr.localRun hx ⟨hcj', hem⟩).2.1
   have hsk : sp.ts m ≤ tr.time j := by
     apply (AC.ts_le_iff_le_slot sp (D.hrun.time_nonneg j) m).mpr
     change e.msg.slot = sp.slot (tr.time j) at hslot
@@ -263,8 +263,8 @@ theorem OutageVoteInvWith.result_compatible_at_with {i : Nat} (hinv : OutageVote
     have hr := D.acRun.upTo (D.hrun.time_nonneg j)
     have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) v.val j ℓj e :=
       AC.upTo_castAt.mpr ⟨le_rfl, hcj, hem⟩
-    have hte := AC.vote_time_leU hr.localRun.toU hx ⟨ℓj, hc'⟩
-    have hsl := (AC.castAt_specU hr.localRun.toU hx hc').2.1
+    have hte := AC.vote_time_le hr.localRun hx ⟨ℓj, hc'⟩
+    have hsl := (AC.castAt_spec hr.localRun hx hc').2.1
     change e.msg.slot = sp.slot (tr.time j) at hsl
     change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at hte
     rw [← hsl, hs, hmeq] at hte

@@ -4,7 +4,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
 
 public section

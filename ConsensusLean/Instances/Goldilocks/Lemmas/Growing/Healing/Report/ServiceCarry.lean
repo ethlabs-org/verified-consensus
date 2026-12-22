@@ -110,7 +110,7 @@ theorem carry_of_service_senders_atWith
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hcast⟩
   have hgg := AC.le_gbar g
   have hti : sp.ts s + 4 * sp.Δ ≤ tr.time i := by
-    have hsl := (AC.castAt_specU hr.toU hy hc').2.1
+    have hsl := (AC.castAt_spec hr hy hc').2.1
     change e.msg.slot = sp.slot (tr.time i) at hsl
     have h := (AC.ts_le_iff_le_slot sp hd ((s + 1 : Nat) : Int)).2 (by rw [← hsl, hs])
     simp only [ACParams.ts] at h ⊢
@@ -145,27 +145,6 @@ theorem carry_of_service_senders_atWith
   refine ⟨Hv, hHv, hHvr, fun X hX => ?_⟩
   exact (hacc X hX).imp_right
     fun ⟨k, hk, hkt⟩ => ⟨k, ((ACTrace.upTo_acceptAt (tr := _)).mp hk).2, hkt⟩
-
-/-- The stock service projects the native AC delivery contracts for historical carry. -/
-theorem carry_of_service_senders
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
-    (hcatch : CatchRun tr H g (2 * sp.Δ)) {s : Nat} (hts : gbar g ≤ sp.ts s)
-    {y : Fin sp.n} {i : Nat} {ell : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))
-    (hcast : AC.CastAt tr.projAC y i ell e) (hs : e.msg.slot = s + 1) {CV : Set (Vote sp.n)}
-    (hW : ∀ v ∈ CV, v.slot = s ∧
-      (∃ w k, w ∈ H (tr.time k) ∧ tr.projAC.SendOrAdmit w k v ∧ sp.ts s ≤ tr.time k ∧
-        tr.time k < sp.ts s + 2 * sp.Δ) ∧
-      ∃ Hv : AC.Blk sp.n (List (FG.Att sp.n)), Hv.root = v.head ∧
-        Anc (tr.HonestBlocksAt H) ell.frame.F Hv ∧
-        (Hv.root = sp.genesisRoot ∨ ∃ w k, w ∈ H (tr.time k) ∧ tr.projAC.AcceptAt w k Hv ∧
-          tr.time k < sp.ts s + 2 * sp.Δ)) :
-    AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e s CV :=
-  carry_of_service_senders_atWith (goldilocks_ac_projection_from hrun hnc)
-    (service_syncACAt hrun hsvc le_rfl)
-    (fun _ _ _ hw ha ht _ _ _ hy hc hi hanc =>
-      service_catch_at hrun hcatch hw ha ht hy hc hi hanc) hts hy hcast hs hW
 
 /-- Either native AC writer's counted votes reach the next cast after historical release. -/
 theorem writer_carry_service_atWith

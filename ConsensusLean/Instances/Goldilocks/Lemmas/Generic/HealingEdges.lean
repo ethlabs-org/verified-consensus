@@ -3,16 +3,19 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.T
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameWindow
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 
 public section
 
@@ -42,8 +45,8 @@ latency `D`, report delay `G = O.reportDelay`, proposal gap `Gp`, drain length `
 
 Without an advance before the bound there is no high signing (`reset_or_noAdvance`), so honest
 `h_max` is in `[HZ, HZ + 1]` from `r + 4Δ` (leaf 2) and the key `frameKey` takes at most four
-values. The sequential pigeonhole (`Healing.exists_const_window_seq_of_mem`, lag `2Δ` by the relay
-calls) gives a window at a constant key `v` of real length
+values. The sequential pigeonhole (`ProtocolBlocks.exists_const_window_seq_of_mem`, lag `2Δ` by the
+relay calls) gives a window at a constant key `v` of real length
 `len v = 4Δ(L + 2) + r(v)·4Δρ + 2Δ - 1 + D + GΔ`. The first slot `s₀` in the window starts the
 proposal gap: a warm proposal `u ≤ s₀ + L` is at most `r(v)` rounds below `HZ + 1` (leaf 8), and
 the rise under latency (`rise_reset_rounds_within_of`) resets by
@@ -440,7 +443,7 @@ theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
     obtain ⟨E, hE, hEr, hEB, _⟩ := Store.J_entry_hj P A.Payload hRx hBj
     have he : E = (tr.state x i).fg.J := hcoh.1 (subx hE) (subx hJx) (hEr.trans hBjJ)
     exact ⟨hJx, Bj, hBj, hBjJ, hBjhj,
-      hBjhj ▸ Healing.Store.hj_lt_h hRx hBj, he ▸ hEB⟩
+      hBjhj ▸ ProtocolBlocks.hj_lt_h hRx hBj, he ▸ hEB⟩
   apply frameKey_lag_with hmax hjust ?_
     (Store.cache_invariants _ _ _ _ hRz).2.2.2.2.1
     (Healing.Store.hj_lt_hmax_of_reachable hRz)
@@ -453,7 +456,7 @@ theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
     · exact Or.inl ⟨congrArg (·.root) he, hh⟩
     · exact Or.inr he.1
   · intro hlt
-    exact Healing.Store.F_anc_of_hj_lt_of_safe hRz hRx hcoh subz subx
+    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hRz hRx hcoh subz subx
       (hf.agreeWith ⟨_, hm0, hmb, hzle, hz, Healing.Store.genesis_mem hRz⟩
         ⟨_, hi0, him.trans hmb, hxle, hx, hJx⟩) hJx hlt
 
@@ -475,7 +478,7 @@ theorem frameWindow_of_frameKey_eq_obs_from {proposer : Nat → Fin P.n}
     (fun y i => y ∈ H (tr.time i)) tr.time (fun y i => (tr.state y i).fg)
     (P.genesisBlock A.genesisPayload) hK
     (fun y z i m hy hz _ hi _ hm he =>
-      Healing.Store.J_eq_of_cache_hj_eq_of_safe
+      ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe
         (h.reachable_at (h.time_nonneg i) (hle i) hy)
         (h.reachable_at (h.time_nonneg m) (hle m) hz)
         (Compose.Growing.honest_blocks_coherent_local h hnc)
@@ -617,7 +620,7 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     dsimp [lo, slack]
     rw [hBdef]
     ring
-  obtain ⟨v, hv, hv3, a, ha, hav, hK⟩ := Healing.exists_const_window_seq_of_mem
+  obtain ⟨v, hv, hv3, a, ha, hav, hK⟩ := ProtocolBlocks.exists_const_window_seq_of_mem
     (fun y i => y ∈ H' (tr.time i)) tr.time (fun y i => frameKey A (tr.state y i).fg)
     (2 * HZ tr H' g) 3 len hlen (show (0 : Time) ≤ 2 * P.Δ by linarith) (lo := lo) (T := B)
     (fun y i hy hi hiB => by
@@ -815,7 +818,7 @@ theorem selectedTimedReset :
     norm_num
     dsimp [lo, slack, T]
     ring
-  obtain ⟨v, hvl, hvh, af, haf, hend, hkey⟩ := Healing.exists_const_window_seq_of_mem
+  obtain ⟨v, hvl, hvh, af, haf, hend, hkey⟩ := ProtocolBlocks.exists_const_window_seq_of_mem
     (fun y i => y ∈ H (tr.time i)) tr.time (fun y i => frameKey A (tr.state y i).fg)
     (2 * HZ tr H g) 3 len hlen (show (0 : Time) ≤ 2 * P.Δ by linarith)
     (lo := lo) (T := T)

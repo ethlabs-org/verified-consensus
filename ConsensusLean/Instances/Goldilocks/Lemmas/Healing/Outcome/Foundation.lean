@@ -6,7 +6,7 @@ public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Committee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.ExpiryFloor
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
@@ -39,7 +39,7 @@ With `b = slot(a) + 3` (`cleanLabel`) and `R = t_{b+2k+2}` (`drainTime`, the `R_
 
 * **RN, stored ancestry is irreversible**: every lock stored at a later cut sits below a
   stored lock of its slot at an earlier cut, or below a fresh write between them
-  (`AC.lock_provenance_fromU` on the AC projection). **RU** is
+  (`AC.lock_provenance_from` on the AC projection). **RU** is
   `AC.unlock_compatible`: unlocking against a view with at least `n/2` validators whose slot-`s`
   support votes extend `B`, or that equivocate, moves every lock of a slot below `s` to a block
   compatible with `B`.

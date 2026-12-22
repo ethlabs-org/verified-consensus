@@ -30,9 +30,6 @@ variable {sp : ACParams}
 def FramedAppend (Φ : Frame sp.n) (A B : State sp.n) : Prop :=
   ∃ qs, B.tallies = qs ++ A.tallies ∧ ∀ q ∈ qs, q.emittedHead ≠ none → q.frame = Φ
 
-theorem framedAppend_iff {Φ : Frame sp.n} {A B : State sp.n} : FramedAppend Φ A B ↔
-    ∃ qs, B.tallies = qs ++ A.tallies ∧ ∀ q ∈ qs, q.emittedHead ≠ none → q.frame = Φ := Iff.rfl
-
 theorem FramedAppend.quiet {Φ : Frame sp.n} {A B : State sp.n}
     (h : ∃ qs, B.tallies = qs ++ A.tallies ∧ ∀ q ∈ qs, q.emittedHead = none) :
     FramedAppend Φ A B := by
@@ -240,14 +237,6 @@ theorem castFrameStore_of_run (hv : (epbsSystem ep V).Valid r) : CastFrameStore 
   obtain ⟨st, hr, hb, hsub, hfr⟩ := hnew q (List.mem_reverse.mp hq)
     (by rw [hqe]; exact Option.some_ne_none c)
   exact ⟨st, hr, hb, hsub.trans (store_subset_honestBlocks hv hj hvj), hfr⟩
-
-/-- **`StatusCarried` from `StatusCast` alone.** -/
-theorem statusCarried_of_statusCast (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop} {z : Time}
-    (hC : RefinedCountedBefore r Q) (hFin : StatusFinalCase r Q z) (hSC : StatusCast r Q z) :
-    StatusCarried r Q z :=
-  statusCarried_of_cast hv hnc (castFrameStore_of_run hv) hC (honestTargetSlot_of_run hv hnc) hFin
-    hSC
 
 end Consensus.EpbsGoldilocks
 

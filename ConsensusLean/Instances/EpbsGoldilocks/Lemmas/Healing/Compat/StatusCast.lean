@@ -346,14 +346,6 @@ theorem statusCarryStep_of_cast (hv : (epbsSystem ep V).Valid r)
       (fun q hq hqe hBf => statusCastAt_iff.mpr
         (statusCast_iff.mp hSC L n hL hst c j hc hjz hlt hab hprior q hq hqe hBf))
 
-/-- **`StatusCarried` from the voter's casts.** -/
-theorem statusCarried_of_cast (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop} {z : Time}
-    (hFS : CastFrameStore r) (hC : RefinedCountedBefore r Q) (hTS : HonestTargetSlot r)
-    (hFin : StatusFinalCase r Q z) (hSC : StatusCast r Q z) :
-    StatusCarried r Q z :=
-  statusCarried_of_step (statusCarryStep_of_cast hv hnc hFS hC hTS hFin hSC)
-
 end Consensus.EpbsGoldilocks
 
 end

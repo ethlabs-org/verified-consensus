@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Captures
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Today
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 
 public section
@@ -61,7 +60,7 @@ private theorem Rel.passes {c : List (FGBlock n)} {T : Tables} {t : Counts} (h :
 
 private theorem rotate_cases (T : Tables) (t : Counts) (h : T.start = t.start)
     (σ σ' : ChainState n) :
-    (T.rotate σ σ' = ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, txs σ'.chain⟩, σ'.s⟩ ∧
+    (T.rotate σ σ' = ⟨T.current, T.next, ⟨T.next.index + 1, txs σ'.chain⟩, σ'.s⟩ ∧
       t.rotate σ σ' = ⟨t.current, t.next, (requests σ'.chain).length, σ'.s⟩) ∨
     (T.rotate σ σ' = T ∧ t.rotate σ σ' = t) := by
   rw [Tables.rotate_eq]
@@ -76,7 +75,7 @@ private theorem run_rel (gp : FGParams) (c : List (FGBlock gp.n)) :
       (run gp c = none ∧ dynasty.run gp c = none) := by
   induction c using List.reverseRecOn with
   | nil =>
-    have z : Stands ([] : List (FGBlock gp.n)) ⟨0, gp.genesis, []⟩ 0 := ⟨List.nil_prefix, rfl⟩
+    have z : Stands ([] : List (FGBlock gp.n)) ⟨0, []⟩ 0 := ⟨List.nil_prefix, rfl⟩
     exact Or.inl ⟨_, _, _, run_nil gp, rfl, z, z, z, rfl, le_rfl, le_rfl⟩
   | append_singleton c B ih =>
     have hd := dynasty.run_append gp c B

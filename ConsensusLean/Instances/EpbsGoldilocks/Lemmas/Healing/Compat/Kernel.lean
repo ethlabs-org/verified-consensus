@@ -29,22 +29,6 @@ namespace Consensus.EpbsGoldilocks.Compat
 
 variable {n : Nat}
 
-/-- **Two three-quarter quorums of one committee share an honest signer** when strictly fewer
-than half of the committee's seats are faulty. -/
-theorem quorums_share_honest {K S T F : Finset (Fin n)} {c : Nat} (hS : S ⊆ K) (hT : T ⊆ K)
-    (hK : K.card ≤ c) (h3S : 3 * c ≤ 4 * S.card) (h3T : 3 * c ≤ 4 * T.card)
-    (hF : 2 * (K ∩ F).card < c) : ∃ k ∈ S, k ∈ T ∧ k ∉ F := by
-  classical
-  by_contra h
-  push Not at h
-  have hsub : S ∩ T ⊆ K ∩ F := fun k hk => by
-    obtain ⟨hkS, hkT⟩ := Finset.mem_inter.mp hk
-    exact Finset.mem_inter.mpr ⟨hS hkS, h k hkS hkT⟩
-  have hu : (S ∪ T).card ≤ c := (Finset.card_le_card (Finset.union_subset hS hT)).trans hK
-  have hi := Finset.card_le_card hsub
-  have he := Finset.card_union_add_card_inter S T
-  omega
-
 /-- **A half quorum contains an honest signer** when strictly fewer than half of the
 committee's seats are faulty. -/
 theorem half_quorum_honest {K S F : Finset (Fin n)} {c : Nat} (hS : S ⊆ K)
@@ -66,20 +50,6 @@ theorem quorum_meets_half {K S T : Finset (Fin n)} {c : Nat} (hS : S ⊆ K) (hT 
   have hd : Disjoint S T := Finset.disjoint_left.mpr fun a hkS hkT => h a hkS hkT
   have hu := (Finset.card_le_card (Finset.union_subset hS hT)).trans hK
   rw [Finset.card_union_of_disjoint hd] at hu
-  omega
-
-/-- **Two strict majorities meet** when each side's participants include the other side's
-counted signers. -/
-theorem majorities_meet {S T P Q : Finset (Fin n)} (hSP : S ⊆ P) (hTP : T ⊆ P)
-    (hSQ : S ⊆ Q) (hTQ : T ⊆ Q) (hP : P.card < 2 * S.card) (hQ : Q.card < 2 * T.card) :
-    ∃ k ∈ S, k ∈ T := by
-  classical
-  by_contra h
-  push Not at h
-  have hd : Disjoint S T := Finset.disjoint_left.mpr fun a hkS hkT => h a hkS hkT
-  have hp := Finset.card_le_card (Finset.union_subset hSP hTP)
-  have hq := Finset.card_le_card (Finset.union_subset hSQ hTQ)
-  rw [Finset.card_union_of_disjoint hd] at hp hq
   omega
 
 variable {Φ : Frame n}
@@ -121,25 +91,7 @@ theorem exists_score_set {D : Declaration n Node} {P : Node → Prop} :
   refine ⟨b, hbh, rfl, hs, hp, fun b' hb' hk' => ?_⟩
   exact Finset.card_le_one.mp (not_lt.mp h) b' (Finset.mem_filter.mpr ⟨hb', hk'⟩) b hb
 
-
 /-! ### Same-slot pairs in one frame -/
-
-/-- **Two optimistic counts of one slot select comparable targets.** Both actual signer sets
-are three quarters of a committee `K` with strictly fewer than half faulty seats, and an honest
-signer holds the same ballot in both views. -/
-theorem optimistic_pair_comparable (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    {V₁ V₂ : Declaration n Node} {x₁ x₂ : Node} {K F : Finset (Fin n)} {c : Nat}
-    (hK : K.card ≤ c) (hF : 2 * (K ∩ F).card < c)
-    (h₁ : 3 * c ≤ 4 * (Confirmation.actual Φ V₁ x₁).card)
-    (h₂ : 3 * c ≤ 4 * (Confirmation.actual Φ V₂ x₂).card)
-    (hK₁ : Confirmation.actual Φ V₁ x₁ ⊆ K) (hK₂ : Confirmation.actual Φ V₂ x₂ ⊆ K)
-    (hHonest : ∀ k ∉ F, ∀ b₁ ∈ V₁.held, ∀ b₂ ∈ V₂.held, b₁.signer = k → b₂.signer = k → b₁ = b₂) :
-    Extends Φ x₁ x₂ ∨ Extends Φ x₂ x₁ := by
-  obtain ⟨k, hk₁, hk₂, hkF⟩ := quorums_share_honest hK₁ hK₂ hK h₁ h₂ hF
-  obtain ⟨b₁, hb₁, hs₁, he₁, -⟩ := mem_actual hk₁
-  obtain ⟨b₂, hb₂, hs₂, he₂, -⟩ := mem_actual hk₂
-  obtain rfl := hHonest k hkF b₁ hb₁ b₂ hb₂ hs₁ hs₂
-  exact comparable_of_common hRoot he₁ he₂
 
 /-- **An optimistic count and a regular fast test of one slot select comparable targets.** The
 optimistic actual signers are three quarters of `K`; the regular direct supporters of `x₂` are
@@ -157,44 +109,6 @@ theorem optimistic_regular_comparable (hRoot : Set.InjOn (fun B : Beacon n => B.
   obtain ⟨b₂, -, -, -, he₂, hu⟩ := hTb k hk₂
   obtain rfl := hu b₁ (hHeld b₁ hb₁) hs₁
   exact comparable_of_common hRoot he₁ he₂
-
-/-- **Two regular confirmations of one slot are comparable.** Each is backed by a strict
-majority of its view's participants as direct supporters, and each view holds the other's
-resolved ballots. -/
-theorem regular_pair_comparable (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    {V₁ V₂ : Declaration n Node} {x₁ x₂ : Node}
-    (h₁ : V₁.participants.card < 2 * V₁.score (Extends Φ x₁))
-    (h₂ : V₂.participants.card < 2 * V₂.score (Extends Φ x₂))
-    (h₁₂ : ∀ b ∈ V₁.support, b ∈ V₂.held) (h₂₁ : ∀ b ∈ V₂.support, b ∈ V₁.held) :
-    Extends Φ x₁ x₂ ∨ Extends Φ x₂ x₁ := by
-  classical
-  obtain ⟨S, hS, hSP, hSb⟩ := exists_score_set (D := V₁) (P := Extends Φ x₁)
-  obtain ⟨T, hT, hTQ, hTb⟩ := exists_score_set (D := V₂) (P := Extends Φ x₂)
-  have cross : ∀ {D D' : Declaration n Node} {P : Node → Prop} {U : Finset (Fin n)},
-      (∀ b ∈ D.support, b ∈ D'.held) →
-      (∀ k ∈ U, ∃ b ∈ D.held, b.signer = k ∧ b ∈ D.support ∧ P b.target ∧
-        ∀ b' ∈ D.held, b'.signer = k → b' = b) → U ⊆ D'.participants := by
-    intro D D' P U hDD hU k hk
-    obtain ⟨b, -, rfl, hs, -⟩ := hU k hk
-    exact Finset.mem_image.mpr ⟨b, hDD b hs, rfl⟩
-  obtain ⟨k, hkS, hkT⟩ := majorities_meet hSP (cross h₂₁ hTb) (cross h₁₂ hSb) hTQ
-    (hS ▸ h₁) (hT ▸ h₂)
-  obtain ⟨b₁, hb₁, hs₁, hsup, he₁, -⟩ := hSb k hkS
-  obtain ⟨b₂, -, -, -, he₂, hu⟩ := hTb k hkT
-  obtain rfl := hu b₁ (h₁₂ b₁ hsup) hs₁
-  exact comparable_of_common hRoot he₁ he₂
-
-/-- **A fast lock carried by honest ballots is comparable with what they extend.** The counted
-signers `S` of a fast lock on `y` are half of a committee `K` with strictly fewer than half
-faulty seats; each honest one has a ballot above both `y` and `x`. -/
-theorem comparable_of_honest_ballots (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    {K S F : Finset (Fin n)} {c : Nat} {x y : Node} (hS : S ⊆ K) (hc : c ≤ 2 * S.card)
-    (hF : 2 * (K ∩ F).card < c)
-    (hBallot : ∀ k ∈ S, k ∉ F → ∃ b : HeadVote n, Extends Φ y b.target ∧ Extends Φ x b.target) :
-    Extends Φ x y ∨ Extends Φ y x := by
-  obtain ⟨k, hk, hkF⟩ := half_quorum_honest hS hc hF
-  obtain ⟨b, hy, hx⟩ := hBallot k hk hkF
-  exact comparable_of_common hRoot hx hy
 
 end Consensus.EpbsGoldilocks.Compat
 

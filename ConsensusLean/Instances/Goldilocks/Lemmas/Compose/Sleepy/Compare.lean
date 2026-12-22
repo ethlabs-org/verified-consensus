@@ -19,6 +19,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.SideCount
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.Participants
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -46,16 +47,7 @@ private theorem acOnTick_votes (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp
     (hm : A.mayVote (sp.slot t) = true) :
     A.votedSlot = sp.slot t ∨ ∃ e ∈ (acOnTick sp self A Φ t).2, e.msg.slot = sp.slot t := by
   rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
-  unfold AC.tryVote
-  have hlate : ¬ t < sp.ts (sp.slot t) + sp.Δ := not_lt.mpr ht.ge
-  simp only [hlate, false_and, ite_false]
-  simp only [hm, ↓reduceIte]
-  split_ifs with h₁
-  · rcases h₁ with h | h | h
-    · exact absurd hj h
-    · exact Or.inl h
-    · exact absurd ht h.ne'
-  all_goals exact Or.inr ⟨_, List.mem_singleton_self _, rfl⟩
+  exact or_iff_not_imp_left.2 fun hv => AC.tryVote_casts self Φ hj hv ht hm
 
 private theorem add_mul_delta_le {x a b : Time} (h : a ≤ b) : x + a * sp.Δ ≤ x + b * sp.Δ :=
   add_le_add le_rfl (mul_le_mul_of_nonneg_right h sp.toParams.hΔ.le)
@@ -123,7 +115,7 @@ theorem vote_of_awake_joined {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   rcases AC.acOnTick_votes y _ ℓ.frame hjo (by rw [htj, hslot])
       (by rw [htj, hslot, projAC_state hrun.toLocalRun hy j]; exact hmv j) with hv | ⟨e, he', hes⟩
   · rw [htj, hslot] at hv
-    rcases AC.cast_of_votedSlotU hr.toU hrun.vstart hy j s hv with
+    rcases AC.cast_of_votedSlot hr hrun.vstart hy j s hv with
       ⟨k, hk, e, hve, hes⟩ | hmf
     · exact ⟨k, e, hve, hes, (hr.time_mono hk.le).trans htj.le⟩
     · rw [projAC_state hrun.toLocalRun hy j, hmv j] at hmf
@@ -176,7 +168,7 @@ theorem awake_participant_early {ini} (hrun : GoldilocksRun proposer dg H tr ini
   have hr := (goldilocks_ac_projection_from hrun hnc).localRun
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   obtain ⟨k, e, ⟨ℓ, hc, he⟩, hes, hk⟩ := vote_of_awake_joined hrun hnc hy hmv hw hj
-  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_specU hr.toU hy ⟨hc, he⟩
+  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_spec hr hy ⟨hc, he⟩
   have hsk : sp.ts s ≤ tr.projAC.time k :=
     (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by omega)
   have ht : tr.time i₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1

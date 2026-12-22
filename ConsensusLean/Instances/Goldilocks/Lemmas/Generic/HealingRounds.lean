@@ -6,13 +6,12 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometr
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.Kernel.ReplayRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -155,24 +154,6 @@ theorem honest_row_of_left_replay_with {P : Params} {ι : Type} {K : QuorumFamil
   obtain ⟨W, hW, a, ha, hav, hah, haT⟩ := rows v hv
   exact ⟨W, hW, a, ha, hav ▸ hvV, hah, haT⟩
 
-/-- Extract the frontier row from an actual held chain replay. Only prefixes
-feeding an actual step need honest quorums, not the terminal installed configuration. -/
-theorem held_row_below_replay_with {P : Params} {ACP : Type} {ι : Type}
-    {K : QuorumFamily ι P.n} (E : FGExecution P.fg K) (st : Store P ACP)
-    (embed : NodeBlock P ACP → E.Block)
-    (hblock : ∀ B, E.block (embed B) = B.fgView)
-    {c : List (NodeBlock P ACP)} {s : E.State}
-    (hr : E.replay (c.map embed) = some s)
-    (hheld : ∀ B ∈ c, B ∈ st.tree) (V : Set (Fin P.n))
-    (hhonest : ∀ d B s, d ++ [B] <+: c.map embed → E.replay d = some s →
-      ∀ Q, (K.model (E.index s)).Q Q → ∃ v ∈ Q, v ∈ V)
-    {h : Nat} (h1 : 1 ≤ h) (hh : h < (E.view s).h) :
-    ∃ B ∈ st.tree, ∃ a ∈ B.fgPayload, a.val ∈ V ∧ a.h = h := by
-  obtain ⟨W, hW, a, ha, hav, hah⟩ := honest_row_below_replay_with E V hr hhonest h1 hh
-  obtain ⟨B, hB, rfl⟩ := List.mem_map.1 hW
-  rw [hblock] at ha
-  exact ⟨B, hheld B hB, a, ha, hav, hah⟩
-
 /-- A high report resets within its vote latency for a selected-law run.
 The report-to-attest schedule and native entry/replay suppliers are separate
 from the timed client argument. -/
@@ -241,46 +222,6 @@ theorem round_cross_at_with {P : Params} {A : NodeAC P} {ι : Type}
   apply round_cross_with facts E hstep hbudget hparent ?_ hage
   intro he v hv
   exact Store.mem_foldl_prog_of (hrows he v hv)
-
-/-- Signed-row service delivers historical rows before a later actual own
-block cut under any selected law and event labels. No proposal-admission
-argument or FG quorum is needed for this timing step. -/
-theorem rows_delivered_service_at_with {P : Params} {A : NodeAC P}
-    {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
-    {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
-    {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
-    {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
-    (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    {g ΔF b v hold : Time}
-    (hrows : ∀ x i att, x ∈ H (tr.time i) → tr.SignAt x i att →
-      (∀ k ≤ i, tr.SignAt x k att → tr.time k = tr.time i → hold ≠ 0 →
-        x ∈ H (max (tr.time i) g + hold)) →
-      ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ b →
-        tr.deadline y j (max (tr.time i) g) ΔF ≤ tr.time j →
-        ∃ k ≤ j, tr.ProcessAttAt y k att ∧
-          tr.time k < tr.deadline y k (max (tr.time i) g) ΔF)
-    (hhold : hold ≤ ΔF) (hnr : Healing.Growing.NoRestartAfter tr H (AC.gbar g))
-    (hv : AC.gbar g ≤ v) {p : Fin P.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
-    (hcall : tr.IsCall p kX) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
-    {y : Fin P.n} {k : Nat} (hy : y ∈ H (tr.time k)) {att : FG.Att P.n}
-    (hsig : tr.SignAt y k att) (hk : tr.time k ≤ v) (hyX : y ∈ H (tr.time kX)) :
-    ∃ k' < kX, tr.ProcessAttAt p k' att := by
-  have hdl : ∀ j ≤ kX, tr.deadline p j (max (tr.time k) g) ΔF ≤ v + ΔF := by
-    intro j hj
-    have hd := Compose.deadline_le_of_restarts
-      (fun k' hk' hr => hnr p k' (hrun.antitone (hrun.time_mono (hk'.trans hj)) hp) hr)
-      (max (tr.time k) g) ΔF
-    have hg : max (tr.time k) g ≤ v := max_le hk ((le_max_left g 0).trans hv)
-    have := max_le hg hv
-    linarith
-  obtain ⟨k', hk', hproc, hlt⟩ := hrows y k att hy hsig
-    (fun _ _ _ _ _ => hrun.antitone (by
-      have hg : max (tr.time k) g ≤ v := max_le hk ((le_max_left g 0).trans hv)
-      linarith) hyX) p kX hp hcall hkb
-    (by linarith [hdl kX le_rfl])
-  refine ⟨k', lt_of_le_of_ne hk' (fun he => ?_), hproc⟩
-  subst he
-  linarith only [hdl k' le_rfl, hlt, hvx]
 
 /-! ## Leaves 8 and 9, warm proposals in a frame window -/
 

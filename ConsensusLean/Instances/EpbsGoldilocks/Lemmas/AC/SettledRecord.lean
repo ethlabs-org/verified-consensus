@@ -131,9 +131,6 @@ theorem Quietly.lockSlot {L U : Local ep p} (h : Quietly L U) {s : Nat}
 def RootOK (L : Local ep p) (R : Nat → Prop) : Prop :=
   ∀ r, R r → ∀ P ∈ L.node.fg.tree, P.root = r → (params L).slot L.time ≤ P.slot
 
-theorem rootOK_iff {L : Local ep p} {R : Nat → Prop} : RootOK L R ↔
-    ∀ r, R r → ∀ P ∈ L.node.fg.tree, P.root = r → (params L).slot L.time ≤ P.slot := Iff.rfl
-
 /-- **A retry after a calm step is quiet**, and the node stays final apart from its outbox. -/
 theorem retry_after_calm {R : Nat → Prop} {s : Nat} {L V : Local ep p} (hF : FinalOK s L)
     (hR : RootOK L R) (hc : Calm R L V) (k : Nat) (hk : k = 0 ∨ L.atTick = false) :

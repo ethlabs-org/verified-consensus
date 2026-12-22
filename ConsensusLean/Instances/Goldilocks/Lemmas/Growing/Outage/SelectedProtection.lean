@@ -64,7 +64,7 @@ theorem unlockKeeps_of_voteCompat_with {G : Set (Fin sp.n)} {y : Fin sp.n} {j : 
   have hpool : ∀ m ≤ j + 1, ∀ s, ∀ v ∈ (tr.state y m).ac.pool s, v.slot = s := by
     intro m hm s v hv
     rw [← hproj m hm] at hv
-    exact AC.state_pool_slotU sp hr.localRun.toU hr.vstart hy m s v hv
+    exact AC.state_pool_slot sp hr.localRun hr.vstart hy m s v hv
   have hem : ∀ v ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac
       (Node.frame (tr.state y j)), v.val ∈ H (tr.time j) →
       ∃ k e, AC.VoteAt (tr.projAC.upTo (tr.time j)) v.val k e ∧ e.msg = v := by
@@ -83,7 +83,7 @@ theorem unlockKeeps_of_voteCompat_with {G : Set (Fin sp.n)} {y : Fin sp.n} {j : 
       obtain ⟨k₂, _, e₂, he₂, rfl⟩ := hr.honest.pool_vote y hy _ _ v₂ hv₂ (h₂ ▸ hvH)
       rw [h₂, ← h₁] at he₂
       exact absurd (congrArg (fun e : AC.Em sp (List (FG.Att sp.n)) => e.msg)
-        (AC.one_vote_per_slotU sp _ _ _ _ hr.localRun.toU _ (h₁ ▸ hvH) k₁ k₂ e₁ e₂ he₁ he₂
+        (AC.one_vote_per_slot sp _ _ _ _ hr.localRun _ (h₁ ▸ hvH) k₁ k₂ e₁ e₂ he₁ he₂
           (hs₁.trans hs₂.symm)).2) hne
   have hmem : ∀ v ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac
       (Node.frame (tr.state y j)), v.val ∈ D.K.committee v.slot := by
@@ -113,7 +113,7 @@ theorem unlockKeeps_of_voteCompat_with {G : Set (Fin sp.n)} {y : Fin sp.n} {j : 
     rw [tr.state_succ_of_call hc, hstep]
   refine AC.unlockTarget_unlockView_held_of_honest_slot (Hn := Good) y ℓ.call hA' hΦ _ hB
     (hpool j (by omega)) (hpool (j + 1) le_rfl)
-    (fun C hC => AC.frame_validPayloadU sp hr.localRun.toU hy
+    (fun C hC => AC.frame_validPayload sp hr.localRun hy
       ((Trace.upTo_callAt_of_le _ le_rfl).mpr (projAC_callAt.mpr hc)) C (hlaw.1 ▸ hC))
     (fun v hv w hw hg hwv hs hslot => ?_) (fun v hv hg hs Hd hHd hHdr => ?_) ?_
   · have hvH := hG (good v hv hg hslot)
@@ -121,14 +121,14 @@ theorem unlockKeeps_of_voteCompat_with {G : Set (Fin sp.n)} {y : Fin sp.n} {j : 
     obtain ⟨k', e', he', rfl⟩ := hem w hw (hwv ▸ hvH)
     rw [hwv] at he'
     exact congrArg (fun e : AC.Em sp (List (FG.Att sp.n)) => e.msg)
-      (AC.one_vote_per_slotU sp _ _ _ _ hr.localRun.toU _ hvH k k' e e' he he' hs).2
+      (AC.one_vote_per_slot sp _ _ _ _ hr.localRun _ hvH k k' e e' he he' hs).2
   · have hvG := good v hv hg hs
     obtain ⟨k, e, he, rfl⟩ := hem v hv (hG hvG)
     obtain ⟨hkd, he₀⟩ := AC.upTo_voteAt.mp he
     have hk : k < j := by
       by_contra hn
       obtain ⟨ℓ', hc', hem'⟩ := he
-      have hslot := (AC.castAt_specU hr.localRun.toU (hG hvG) ⟨hc', hem'⟩).2.1
+      have hslot := (AC.castAt_spec hr.localRun (hG hvG) ⟨hc', hem'⟩).2.1
       have hk' : tr.time j ≤ tr.time k := D.hrun.time_mono (by omega)
       rw [Trace.upTo_time] at hslot
       change e.msg.slot = sp.slot (tr.time k) at hslot
@@ -183,11 +183,11 @@ theorem voteCompat_of_not_opponent_with {i : Nat} (hinv : OutageVoteInvWith D i)
   have hr := D.acRun.upTo (D.hrun.time_nonneg k)
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time k)) x k ℓ e :=
     AC.upTo_castAt.mpr ⟨le_rfl, hc, he⟩
-  have hslot := (AC.castAt_specU hr.localRun.toU hx hcast).2.1
+  have hslot := (AC.castAt_spec hr.localRun hx hcast).2.1
   change e.msg.slot = sp.slot (tr.time k) at hslot
   have hts : sp.ts e.msg.slot ≤ tr.time k :=
     (AC.ts_le_iff_le_slot sp (D.hrun.time_nonneg k) _).mpr (by rw [hslot])
-  have hte := AC.vote_time_leU hr.localRun.toU hx ⟨ℓ, hcast⟩
+  have hte := AC.vote_time_le hr.localRun hx ⟨ℓ, hcast⟩
   change tr.time k ≤ sp.ts (sp.slot (tr.time k)) + sp.Δ at hte
   rw [← hslot] at hte
   obtain ⟨hxz, hxW⟩ := hxz (by omega)
@@ -355,7 +355,7 @@ theorem vote_extends_of_prot_with {x : Fin sp.n} {k j m : Nat}
     rwa [RunTrace.upTo_projAC, Trace.upTo_state tr x ht] at hp
   rcases hp with hfl | hroot
   swap
-  · obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frameU hr.localRun.toU hx hcast
+  · obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frame hr.localRun hx hcast
     have hFHd : ℓ.frame.Anc ℓ.frame.F Hd := (hfr ▸ hΦ).rooted.2 Hd hHd
     have hFHU := hFHd.mono hΦU
     rw [hfr] at hFHU
@@ -418,7 +418,7 @@ theorem vote_extends_of_prot_of_votes_with {k : Nat} (hvi : OutageVoteInvWith D 
   · have hr := D.acRun.upTo (D.hrun.time_nonneg k)
     have hcast : AC.CastAt (tr.projAC.upTo (tr.time k)) x k ℓ e :=
       AC.upTo_castAt.mpr ⟨le_rfl, hc, he⟩
-    obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frameU hr.localRun.toU hx hcast
+    obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frame hr.localRun hx hcast
     have hfr := (D.hrun.cutLaw x k _ (projAC_callAt.mp hc) hx).1
     have ht : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => D.hrun.time_mono hq.le
     have hΦ := D.geometry.frameOK x k (tr.time k) (D.hrun.time_nonneg k)

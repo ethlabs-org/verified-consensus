@@ -71,48 +71,6 @@ theorem proposal_call_restarts_at {ini} (hrun : Growing.GoldilocksRun proposer d
   SleepyKernel.proposal_call_restarts_with hrun
   (goldilocks_ac_projection_from hrun hnc) hp hc hcall hd
 
-/-- **A message sent or admitted from `a` by a node honest then is held by a later caller**
-(forwarding, windowed): under the service from `a`, a slot-window message
-sent at `τ ≥ a` by a node honest then is in the pool of a caller honest at a cut at or after
-`τ + Δ`, whose restarts up to it are at or before `τ`, or its sender equivocates there. -/
-theorem sync_from_forward_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
-    {y X : Fin sp.n} {k : Nat} {v : Vote sp.n} (ha : a ≤ tr.time k) (hy : y ∈ H (tr.time k))
-    (hsend : tr.projAC.SendOrAdmit y k v) (hb : tr.time k + sp.Δ ≤ b) {i : Nat}
-    (hX : X ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt X i ℓ)
-    (hrs : ∀ k' ≤ i, tr.projAC.RestartAt X k' → tr.time k' ≤ tr.time k)
-    (hdl : tr.time k + sp.Δ ≤ tr.time i)
-    (hslot : ∀ t, tr.time k ≤ t → t < tr.time k + sp.Δ →
-      (sp.slot t : Int) - 1 ≤ v.slot ∧ v.slot ≤ sp.slot t) :
-    v ∈ (tr.projAC.state X i).pool v.slot ∨
-      v.val ∈ AC.equivocators {w | w ∈ (tr.projAC.state X i).pool v.slot} :=
-  SleepyKernel.sync_from_forward_with hrun
-  (goldilocks_ac_projection_from hrun hnc) hsync ha hy hsend hb
-    hX hc hrs hdl hslot
-
-/-- **A block accepted by `t_{s−1} + 2Δ` by a node honest then reaches the proposer** of slot
-`s`, under the service from `a` with its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0`
-(`SleepyServiceFrom`; at `a + κ ≤ 0` no acceptance is before `a`; the proposer awake since its
-last restart at or before `t_{s−1}`): when the proposer's `Σ.F` is below it, it is in the
-proposal's frame, accepted before `t_{s−1} + 3Δ`. An
-acceptance from `a` on is relayed; an older one is caught up before `a + κ`. -/
-theorem proposer_relay_from {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
-    {p : Fin sp.n} {s i : Nat} (hp : p ∈ H (tr.time i))
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b)
-    (hκ : a + κ ≤ max (sp.ts ((s : Int) - 1) + 3 * sp.Δ) 0)
-    {x : Fin sp.n} {B : AC.Blk sp.n (List (FG.Att sp.n))} (hB : B ∈ tr.HonestBlocksAt H)
-    (hacc : B.root = sp.genesisRoot ∨ ∃ kx, x ∈ H (tr.time kx) ∧ tr.projAC.AcceptAt x kx B ∧
-      tr.projAC.time kx ≤ sp.ts ((s : Int) - 1) + 2 * sp.Δ)
-    (hFB : Anc (tr.HonestBlocksAt H) ℓp.frame.F B) :
-    B ∈ ℓp.frame.tree ∧ AC.AcceptedBefore tr.projAC p B (sp.ts ((s : Int) - 1) + 3 * sp.Δ) :=
-  SleepyKernel.proposer_relay_from_with hrun (goldilocks_ac_projection_from hrun hnc) hsync
-    (SleepyKernel.stock_geometry hrun hnc b) hp hc hcall hd hti hb hκ hB hacc hFB
-
 /-- **The head of a vote of a slot before `s`, cast by a node honest then, reaches the proposer**
 of slot `s`: its voter accepted it (or it is genesis) by `t_{s−1} + Δ`, and
 `proposer_relay_from`, under the service from `a` with its catch-up before
@@ -177,55 +135,6 @@ theorem proposal_holds_old_at {ini}
     ∀ O, OldOrigin tr H s O → O ∈ ℓp.frame.tree ∨ Anc (tr.HonestBlocksAt H) O ℓp.frame.F :=
   SleepyKernel.proposal_holds_old_at_with hrun (goldilocks_ac_projection_from hrun hnc) hsync
     (SleepyKernel.stock_geometry hrun hnc b) stock_tickCalendar hinv hp hc hcall hd hti hb hKB hBK
-
-/-- **The support of an old origin at the votes of slot `s − 1`**: an old origin of slot `s`
-within `b ≥ t_s` of a label below `s − 1` is extended by every slot-`(s−1)` vote by a node honest
-at it, at a time `≤ b` (S2); otherwise it is an optimistic origin of label `s − 1`. -/
-theorem OldOrigin.support_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) {b : Time}
-    (hinv : SleepyInvariantUpTo tr H b) {s : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hO : OldOrigin tr H s O) (hb : sp.ts s ≤ b) :
-    (∀ x j e, HVoteAt tr H x j e → e.msg.slot + 1 = s → tr.time j ≤ b →
-        AC.VoteExtends (tr.HonestBlocksAt H) e.msg O) ∨
-      ∃ x k CV, x ∈ H (tr.time k) ∧ AC.OptimisticLockAt tr.projAC x k (s - 1) O CV :=
-  SleepyKernel.OldOrigin.support_at_with hrun hinv hO hb
-
-/-- **The children towards a supported held block win the proposal walk**, under the service
-from `a ≤ t_{s−1}` with its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0` and the counts from
-`σ₀ ≤ s − 1`: at every block `X` (of the full viable tree, with the proposal's slot-`(s−1)` pool
-view `pay`), a viable child `Cx` of `X` below a block `O` held by the proposer is the best eligible
-child, when every slot-`(s−1)` vote by a node honest at it extends `O`, or `O` is an optimistic
-origin of label `s − 1`. Counted at the proposer's cut, `d = t_s`, inside the slot-`(s−1)`
-committee `K (s − 1)`: a validator honest at `d` has one vote in the pool (`pool_vote_at`,
-`one_vote_per_slot_at`), the others are members of `K (s − 1)` in `(H d)ᶜ` (P). In the first
-case every such vote is relayed to the proposer (`sync_from_forward_at`) and resolved there
-(`proposer_accepts_head_from`), so the slot-`(s−1)` voters still honest at `d` support `O` and
-outnumber `K (s − 1) ∩ (H d)ᶜ` (`faults_lt_voters`). For an optimistic origin of label `s − 1`,
-its at least `3/4 · committeeSize` counted votes, all by members of `K (s − 1)`, are relayed
-likewise, so each of its seats supports it or equivocates, against
-`2 |K (s − 1) ∩ (H d)ᶜ| < committeeSize` (the slot count of `hBK`, `AC.isBest_of_cover`). -/
-theorem proposal_best_toward_from {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K σ₀ b) {p : Fin sp.n} {s i : Nat} (hp : p ∈ H (tr.time i))
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b) (hs0 : 0 < s) (hσ₀ : σ₀ + 1 ≤ s)
-    (ha : a ≤ sp.ts ((s : Int) - 1)) (hκ : a + κ ≤ max (sp.ts ((s : Int) - 1) + 3 * sp.Δ) 0)
-    {O : AC.Blk sp.n (List (FG.Att sp.n))} (hOt : O ∈ ℓp.frame.tree)
-    (hO : (∀ x j e, HVoteAt tr H x j e → e.msg.slot + 1 = s → tr.time j ≤ b →
-        AC.VoteExtends (tr.HonestBlocksAt H) e.msg O) ∨
-      ∃ x k CV, x ∈ H (tr.time k) ∧ AC.OptimisticLockAt tr.projAC x k (s - 1) O CV) :
-    ∀ X Cx : AC.Blk sp.n (List (FG.Att sp.n)),
-      Cx ∈ ℓp.frame.viableTree ℓp.frame.tree → Cx.parent = some X.root → ℓp.frame.Anc Cx O →
-      AC.IsBest sp (AC.headScore sp ℓp.frame (AC.View.ofLists pay) ((s : Int) - 1))
-        {B | B ∈ ℓp.frame.viableTree ℓp.frame.tree ∧ B.parent = some X.root ∧
-          AC.headEligible sp ℓp.frame (tr.time i) (AC.View.ofLists pay) ((s : Int) - 1) B}
-        Cx :=
-  SleepyKernel.proposal_best_toward_from_with hrun (goldilocks_ac_projection_from hrun hnc) hsync
-    (SleepyKernel.stock_geometry hrun hnc b) stock_tickCalendar hKB hBK hp hc hcall hd hti hb hs0
-    hσ₀ ha hκ hOt hO
 
 end Consensus.Goldilocks.Compose.Growing
 

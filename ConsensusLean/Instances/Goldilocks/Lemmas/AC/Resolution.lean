@@ -137,7 +137,7 @@ theorem merged_opponents : MergedOpponents sp := by
   have h := minv_of_reachable sp hr
   have hle := tree_blockStamp_le sp hU hr
   have stamped (x : Vote sp.n) (hx : x ∈ A.pool σ) : A.voteStamp x ≠ ⊤ := by
-    have hs := (pool_cap sp FGP self U hU A Φ t₀ hr σ).1 x hx
+    have hs := (pool_cap sp FGP self U hU (voteStart_initial _) A Φ t₀ hr σ).1 x hx
     obtain ⟨p, hp, he⟩ := List.mem_map.mp hx
     unfold ACState.voteStamp
     rw [hs]

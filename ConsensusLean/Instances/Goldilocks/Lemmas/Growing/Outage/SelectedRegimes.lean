@@ -130,7 +130,7 @@ private theorem accepted_held_before_early_at_with
       (sp.ts q + 2 * sp.Δ) ∧ B ∈ ℓ.frame.tree := by
     rcases hacc with hgen | ⟨x, k, hx, hax, hkt⟩
     · refine ⟨Or.inl hgen, ?_⟩
-      obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_callU sp hr.localRun.toU hy c ℓ hc'
+      obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp hr.localRun hy c ℓ hc'
       obtain rfl : B = G := D.coherent.1 hBU hGU (hgen.trans hGr.symm)
       rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).mp hF with h | ⟨Q, _, hQ⟩
       · exact h ▸ hΦ.rooted.1
@@ -139,10 +139,10 @@ private theorem accepted_held_before_early_at_with
         ((hdl c le_rfl (tr.time k) hkt).trans hct) hF
       have hak := ACTrace.upTo_acceptAt.mpr ⟨D.hrun.time_mono hky, hay⟩
       exact ⟨Or.inr ⟨ky, hak, hkyt.trans_le (hdl ky hky (tr.time k) hkt)⟩,
-        AC.mem_tree_of_acceptAtU sp hr.localRun.toU hy hak hky hc' hF⟩
+        AC.mem_tree_of_acceptAt sp hr.localRun hy hak hky hc' hF⟩
   obtain ⟨hab, hBt⟩ := hab
   refine ⟨hBt, ?_⟩
-  have h := AC.blockStamp_lt_of_acceptedBeforeU sp hr.localRun.toU hr.vstart hy hc' hBt hab
+  have h := AC.blockStamp_lt_of_acceptedBefore sp hr.localRun hr.vstart hy hc' hBt hab
     (fun k hk hrk => by
       have := hres k hk (ACTrace.upTo_restartAt.mp hrk).2
       change tr.time k < _
@@ -164,7 +164,7 @@ private theorem vote_pooled_before_early_at_with
   have hrj := (D.acRun.upTo (D.hrun.time_nonneg j)).localRun
   have hvj := AC.upTo_voteAt.mpr ⟨le_rfl, ℓv, hcv, hev⟩
   have hjt : tr.time j ≤ sp.ts q + sp.Δ := by
-    have h := AC.vote_time_leU hrj.toU hxj hvj
+    have h := AC.vote_time_le hrj hxj hvj
     have hs := (AC.vote_signer_slot hrj hxj hvj).2
     rw [← hs, hes] at h
     exact h
@@ -218,17 +218,17 @@ theorem vote_held_before_early_at_with
   have hcv' : (tr.projAC.upTo (tr.time j)).CallAt x j ℓv :=
     (Trace.upTo_callAt _).mpr ⟨le_rfl, hcv⟩
   have hvj := AC.upTo_voteAt.mpr ⟨le_rfl, ℓv, hcv, hev⟩
-  obtain ⟨Hd₀, hHd₀, hHd₀r, hHd₀s⟩ := AC.honest_head_frameU hr.toU hxj ⟨hcv', hev⟩
+  obtain ⟨Hd₀, hHd₀, hHd₀r, hHd₀s⟩ := AC.honest_head_frame hr hxj ⟨hcv', hev⟩
   obtain rfl : Hd₀ = Hd := D.coherent.1 ((AC.frameIn_of_callAt hr hxj hcv').2 hHd₀)
     hHdU (hHd₀r.trans hHdr.symm)
   have htj : tr.time j ≤ sp.ts q + sp.Δ := by
-    have h := AC.vote_time_leU hr.toU hxj hvj
+    have h := AC.vote_time_le hr hxj hvj
     have hs := (AC.vote_signer_slot hr hxj hvj).2
     rw [← hs, hes] at h
     exact h
   have hacc : Hd₀.root = sp.genesisRoot ∨
       ∃ k, x ∈ H (tr.time k) ∧ tr.projAC.AcceptAt x k Hd₀ ∧ tr.time k ≤ sp.ts q + sp.Δ := by
-    rcases AC.frame_acceptedU hr.toU hxj j hcv' Hd₀ hHd₀ with hgen | ⟨k, _, hak⟩
+    rcases AC.frame_accepted hr hxj j hcv' Hd₀ hHd₀ with hgen | ⟨k, _, hak⟩
     · exact Or.inl hgen
     · obtain ⟨hkt, hak⟩ := ACTrace.upTo_acceptAt.mp hak
       exact Or.inr ⟨k, D.hrun.antitone hkt hxj, hak, hkt.trans htj⟩

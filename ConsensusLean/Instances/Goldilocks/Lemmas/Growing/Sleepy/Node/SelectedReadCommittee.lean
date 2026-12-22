@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -62,15 +63,7 @@ private theorem tick_votes {sp : ACParams} {FGP : Type} (self : Fin sp.n)
     A.votedSlot = sp.slot t ∨ ∃ e ∈ (AC.acOnTick sp self A Phi t).2,
       e.msg.slot = sp.slot t := by
   rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
-  unfold AC.tryVote
-  have hlate : ¬ t < sp.ts (sp.slot t) + sp.Δ := not_lt.mpr ht.ge
-  simp only [hlate, false_and, hm, ↓reduceIte]
-  split_ifs with h
-  · rcases h with h | h | h
-    · exact absurd hj h
-    · exact Or.inl h
-    · exact absurd ht h.ne'
-  all_goals exact Or.inr ⟨_, List.mem_singleton_self _, rfl⟩
+  exact or_iff_not_imp_left.2 fun hv => AC.tryVote_casts self Phi hj hv ht hm
 
 /-- An awake joined selected-calendar participant actually votes by the slot's
 vote deadline. No outage result or read support is assumed. -/
@@ -116,7 +109,7 @@ theorem selected_vote_of_awake_joined
   rw [ht] at hem
   rcases tick_votes y _ ell.frame hjo (by rw [hslot]) (by rwa [hslot]) with hv | ⟨e, hev, hes⟩
   · rw [hslot] at hv
-    rcases AC.cast_of_votedSlotU hr.localRun.toU hr.vstart hy k s hv with
+    rcases AC.cast_of_votedSlot hr.localRun hr.vstart hy k s hv with
       ⟨q, _, e, hv, hes⟩ | hfalse
     · obtain ⟨hqt, hv⟩ := AC.upTo_voteAt.mp hv
       exact ⟨q, e, hrun.antitone hqt hy, hv, hes, hqt⟩

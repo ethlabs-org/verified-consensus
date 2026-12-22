@@ -157,7 +157,20 @@ membership proofs, unforgeable key/role-binding signatures, the stated delivery 
 restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
 A node's check of a membership proof (in Goldilocks, the proof on a head vote) is assumed reliable: the proof of a
 selected signer for that role and that body always passes, and nothing else does. This is built into the
-model (`Run.membership`), so no headline lists a malfunction of this check as an excuse, and none covers a deployment in which it can malfunction.
+model (`Run.membership`), so no headline lists a malfunction of this check as an excuse, and none covers a deployment
+in which it can malfunction.
+
+A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
+honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When
+the network owes a delivery, one deadline covers the whole object, with no limit on its size or on what it carries
+(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` after the later of
+the GST and the start of the service, by every honest node awake throughout (`CommLog.Delivers`, `CommLog.PSync`). Slow
+messages, here the FG attestation objects, are owed only in the healthy regime, within `slowDelay·ΔAC`
+(`CommLog.SlowWithin`). Both certified protocols use this. An ePBS node's votes, envelopes and proposals
+carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
+`EpbsGoldilocks/Spec/Family.lean`). In both protocols, the wrapper that forwards a block contains the sender's own wrapper
+of the parent, and so on back to the child of genesis (`queueAccepted`). So the theorems do not cover fetching missing
+ancestors or evidence, or an honest vote that arrives before what it carries.
 
 All-knowing adversary whose set of compromised validators grows (`EnvPoint.faultyAt`, monotone): a compromise is
 immediate and permanent, with the ordinary signing key (no forward-secure keys, no corruption delay); it takes

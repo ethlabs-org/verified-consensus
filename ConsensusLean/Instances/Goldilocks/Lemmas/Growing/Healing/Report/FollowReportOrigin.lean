@@ -37,7 +37,7 @@ theorem fast_selection_slot_le_atWith
   obtain ⟨y, hy, i, e, hv, hs, W, hW, hWr, hDW⟩ :=
     AC.fastLock_honest_vote hr K
       (AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hPK _) hx ho' hf
-  obtain ⟨W', hW', hW'r, hWs⟩ := AC.honest_headU hr.toU hy hv
+  obtain ⟨W', hW', hW'r, hWs⟩ := AC.honest_head hr hy hv
   obtain rfl : W' = W := hac.localRun.coherent.1 hW' hW (hW'r.trans hWr.symm)
   exact (Anc.slot_le hac.localRun.coherent hDW).1.trans (hWs.trans_eq hs)
 
@@ -117,27 +117,6 @@ theorem toFG_fast_candidate_origin_atWith
         obtain ⟨l, hl, hla, hlf⟩ := hslow
         have hat : a ∈ ell.frame.tree := (AC.deepest_mem ha).1.1
         exact Or.inl (fast l hl (by simpa using hlf) a hat hla.symm hRa)
-
-/-- The stock run supplies the AC contract for historical report provenance. -/
-theorem toFG_fast_candidate_origin_at
-    {sp : ACParams}
-    {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-    {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i : Nat}
-    (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}
-    {R : AC.Blk sp.n (List (FG.Att sp.n))} (hto : AC.ToFGAt tr.projAC y i ell R) :
-    (∃ a < i, ∃ j ellw D CV, y ∈ H (tr.time a) ∧
-      tr.projAC.CallAt y a ellw ∧ D ∈ ellw.frame.tree ∧
-      AC.FastLockAt tr.projAC y a j D CV ∧
-      Anc (tr.HonestBlocksAt H) R (ellw.frame.viableAncestor D)) ∨
-    (AC.FallbackSourceAt sp (tr.projAC.state y i) ell.frame (tr.time i) R ∧
-      ∀ a, AC.highestLiveLock sp (tr.projAC.state y i).locks ell.frame (tr.time i) = some a →
-        ∀ l ∈ AC.liveLocks sp (tr.projAC.state y i).locks ell.frame (tr.time i),
-          l.block = a.root → l.fast = false) :=
-  toFG_fast_candidate_origin_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hy hto
 
 /-- An actual report is below finality or has an honest historical fast or slow
 write. The slow origin keeps its raw block and slot, without a later-head premise. -/
@@ -232,7 +211,7 @@ theorem toFG_warm_origin_atWith
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, ha⟩)
     have hRD := hRA.trans ((AC.viableAncestor_anc hW.1 hD).2.mono hW.2)
     have hPD := (Anc.slot_le hac.localRun.coherent (hPR.trans hRD)).1
-    have hDa := AC.frame_slot_leU sp hr.localRun.toU hya
+    have hDa := AC.frame_slot_le sp hr.localRun hya
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, ha⟩) D hD
     change D.slot ≤ sp.slot (tr.time a) at hDa
     have hDj : sp.slot (tr.time a) ≤ j + 1 := by
@@ -266,7 +245,7 @@ theorem toFG_warm_origin_atWith
     have hr := hac.upTo (hac.localRun.time_nonneg i)
     have hRc := (AC.toFG_source (AC.frameIn_of_callAt hr.localRun hy
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, hto.1⟩)).1 hto.2.2).1.1
-    have hRs := AC.frame_slot_leU sp hr.localRun.toU hy
+    have hRs := AC.frame_slot_le sp hr.localRun hy
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, hto.1⟩) R hRc
     change R.slot ≤ sp.slot (tr.time i) at hRs
     have hPRs := (Anc.slot_le hac.localRun.coherent hPR).1

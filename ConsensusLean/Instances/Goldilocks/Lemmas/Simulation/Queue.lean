@@ -13,6 +13,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Lemmas.Problem.Constant
 import ConsensusLean.Lemmas.Model.Credentials
 public import Mathlib.Tactic.IntervalCases
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -60,18 +61,12 @@ private theorem pool_tryVote {P : Vote sp.n → Prop} (self : Fin sp.n)
     (A : ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time) (h : PoolIn P A)
     (he : ∀ e ∈ (AC.tryVote sp self A Φ t).2, P e.msg) :
     PoolIn P (AC.tryVote sp self A Φ t).1 := by
-  unfold AC.tryVote at he ⊢
-  dsimp only at he ⊢
-  split_ifs at he ⊢
-  · exact h
-  · exact h
-  all_goals try exact h
-  all_goals
-    intro s v hv
-    rw [AC.optimistic_pool_eq] at hv
-    apply pool_admit (A := _) (P := P) (t := t) (v := _) ?_ ?_ s v hv
-    · exact h
-    · exact he _ (List.mem_singleton_self _)
+  revert he
+  refine AC.tryVote_ind (P := fun r => (∀ e ∈ r.2, P e.msg) → PoolIn P r.1) (fun _ => h)
+    (fun _ _ _ _ _ s v hv => h s v (by simpa using hv)) fun _ _ _ _ he s v hv => ?_
+  rw [AC.optimistic_pool_eq] at hv
+  exact pool_admit (A := _) (P := P) (t := t) (v := _)
+    (fun s v hv => h s v (by simpa using hv)) (he _ (List.mem_singleton_self _)) s v hv
 
 private theorem pool_block {P : Vote sp.n → Prop} (self : Fin sp.n)
     (A : ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time) (B : AC.Blk sp.n FGP)

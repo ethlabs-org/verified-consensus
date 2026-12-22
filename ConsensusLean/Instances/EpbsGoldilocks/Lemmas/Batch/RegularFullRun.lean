@@ -32,48 +32,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **A run drained at a slot is drained at every later slot**, with the same read bound. -/
-theorem drainedAt_mono {g aR z : Time} {u u' : Nat} (hD : DrainedAt ep r g aR u z)
-    (hu : u ≤ u') : DrainedAt ep r g aR u' z := by
-  have hΔ := r.1.ΔAC_pos
-  refine ⟨hD.1, hD.2.1.trans ?_, hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.1.trans hu, hD.2.2.2.2.2⟩
-  have : (4 * r.1.ΔAC * u : Time) ≤ 4 * r.1.ΔAC * u' :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hu) (by linarith)
-  linarith
-
-/-- **The finalized tip of an honest cut store, two slots after the candidate, is below it.** As
-`finalized_anc_candidate` (NextSlotLine.lean), for a store of blocks of slot at most
-`b.slot + 2`: the finalized tip is comparable with `b` (`voterFinalized_comparable`), and strictly
-above `b` it would be two slots below a block of the store (`store_F_slot`), of slot above
-`b.slot + 2`. -/
-theorem finalized_anc_candidate_two (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
-    {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
-    (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
-    (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
-    (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
-    (hbj : b ∈ (Reads.atCut r y j).node.fg.tree)
-    (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 2) :
-    (Reads.atCut r y j).node.fg.Anc (Reads.atCut r y j).node.fg.F b := by
-  have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)
-  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  rcases voterFinalized_comparable hv hnc hD hA hi hx hbx hbh hj hy hlines with h | h
-  · have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hFm
-    rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
-    · exact .refl
-    rcases store_F_slot hR with hg | ⟨W, hW, hFW⟩
-    · have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hR
-      have hFg := hacc.2.1.1 hFm hacc.2.2.1 hg
-      rw [hFg] at hlt
-      exact absurd hlt (by simp [Goldilocks.Params.genesisBlock])
-    · have := hslot W hW
-      omega
-  · exact store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hbj
-
 open Classical in
 /-- **The batch votes in a reader's regular view, for any candidate node.** `regularView_batch`
 (RegularVotes.lean) for the Healthy batch premise (denominator 3) for a node `x` at slot `σ`: with

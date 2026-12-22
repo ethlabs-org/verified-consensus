@@ -159,7 +159,7 @@ theorem ready_update_selection_of_pool_core_at
     intro vote hm
     have hm' : vote ∈ ((tr.projAC.upTo (tr.time j)).state y j).pool u := by
       simpa only [Trace.upTo_state tr.projAC y (fun _ hk => hrun.time_mono hk.le)] using hm
-    exact AC.state_pool_slotU sp hr.toU (fun _ => (hrun.upTo hd0).vstart _) hy j u vote hm'
+    exact AC.state_pool_slot sp hr (fun _ => (hrun.upTo hd0).vstart _) hy j u vote hm'
   obtain ⟨hconf, hfast⟩ := AC.confirmation_of_unanimous_early_pool hPhi hPt hPg K hsize hP
     hcs2 hslots hpool
   have hnv : ¬ AC.conflictsWithLock sp A.locks ell.frame (tr.time j) P :=

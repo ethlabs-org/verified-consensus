@@ -828,49 +828,28 @@ all other handlers preserve them, including restart. No execution-validity assum
 needed for this structural invariant. -/
 theorem stateAt_wrappersCover {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (v : V) : ∀ i, WrappersCover (stateAt S rho hn v i)
-  | 0 => by
-    rw [stateAt_zero]
+    (v : V) : ∀ i, WrappersCover (stateAt S rho hn v i) := by
+  refine stateAt_induction S rho hn v (Q := fun _ => WrappersCover) ?_ (fun _ _ _ h => h)
+    (fun i t _ ih => ?_) (fun i o t _ ih => ?_) fun _ _ _ ih => ih
+  · rw [stateAt_zero]
     intro root hg hh
     change (if root = S.genesisRoot then some _ else none).isSome at hh
     simp only [show root ≠ S.genesisRoot from hg, ↓reduceIte, Option.isSome_none] at hh
     contradiction
-  | i + 1 => by
-    have ih := stateAt_wrappersCover S rho hn v i
-    cases he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact ih
-    | some ev =>
-      by_cases hnode : ev.node = v
-      · cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_tick S rho hn v he]
-          rw [stateAt_eq] at ih
-          exact tick_pres S rho hn WrappersCover wrappersCover_recordOwn
-            wrappersCover_propose wrappersCover_nodeTick wrappersCover_poll v _ t ih
-        | deliver w o t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_deliver S rho hn v he]
-          rw [stateAt_eq] at ih
-          apply deliver_pres S rho hn WrappersCover wrappersCover_poll
-            (fun st m cs hs h => wrappersCover_recordOwn st _ hs h)
-          have hf : ∀ io (xs : List (Wire (Fintype.card V) S.vote))
-              (st : State (S.params (pubOf E) hn) S.vote),
-              WrappersCover st →
-                WrappersCover (xs.foldl (processOne io (digests rho.hash o)) st) := by
-            intro io xs
-            induction xs with
-            | nil => exact fun _ h => h
-            | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne io st x _ h)
-          exact hf _ _ _ ih
-        | restart w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_restart S rho hn v he]
-          exact ih
-      · rw [state_of_other S rho hn v i ev he hnode]
-        exact ih
+  · rw [stateAt_eq] at ih
+    exact tick_pres S rho hn WrappersCover wrappersCover_recordOwn
+      wrappersCover_propose wrappersCover_nodeTick wrappersCover_poll v _ t ih
+  · rw [stateAt_eq] at ih
+    apply deliver_pres S rho hn WrappersCover wrappersCover_poll
+      (fun st m cs hs h => wrappersCover_recordOwn st _ hs h)
+    have hf : ∀ io (xs : List (Wire (Fintype.card V) S.vote))
+        (st : State (S.params (pubOf E) hn) S.vote),
+        WrappersCover st →
+          WrappersCover (xs.foldl (processOne io (digests rho.hash o)) st) := by
+      intro io xs
+      induction xs with
+      | nil => exact fun _ h => h
+      | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne io st x _ h)
+    exact hf _ _ _ ih
 
 end Consensus.Goldilocks.Simulation
