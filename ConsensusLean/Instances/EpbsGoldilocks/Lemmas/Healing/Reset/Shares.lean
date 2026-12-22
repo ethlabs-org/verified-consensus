@@ -305,8 +305,9 @@ theorem fgBeforeCall_key_le_of_service (hv : (epbsSystem ep V).Valid r)
   have hRy := reachable_fgBeforeCall (r := r) y j q
   have hxs := fgBeforeCall_honestBlocks (p := p) hv hi hx
   have hys := fgBeforeCall_honestBlocks (p := q) hv hj.1 hy
-  exact ProtocolBlocks.key_le_of_relay hRx hRy hcoh hxs hys hq
-    (fun a b ⟨B,hB,ha⟩ ⟨C,hC,hb⟩ h => hsafe ⟨B,hys hB,ha⟩ ⟨C,hxs hC,hb⟩ h)
+  exact ProtocolBlocks.key_le_of_relay hRx hRy hcoh hxs hys
+    (ProtocolBlocks.certsAgreeWith_of_safe hRy hRx hq
+      fun a b ⟨B,hB,ha⟩ ⟨C,hC,hb⟩ h => hsafe ⟨B,hys hB,ha⟩ ⟨C,hxs hC,hb⟩ h)
     (fun _ _ h hC => ProtocolBlocks.anc_of_anc_universe hRy hcoh hys h hC)
     (fun _ hB hle =>
       held_fgBeforeCall_of_relay hv hcoh hq hsafe hnet hcatch hx hi hy hj hjz hcj hd hB hle)

@@ -156,7 +156,8 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl
     ⟨hs.sync.deltaF, hs.sync.message, hs.sync.block, hs.sync.relay, hs.sync.signedRow,
-      hs.sync.hold_le⟩ hs.awake hf hcatch
+      hs.sync.hold_le⟩ hs.awake hf (quorumFacts_of_third hrun.toLocalRun hf)
+    hrun.time_mono hcatch
     (fun y k hy hr hk => hs.noRestart y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
     (Generic.slotLen_of_grid hgrid) ⟨j, hj, hjt⟩ hH

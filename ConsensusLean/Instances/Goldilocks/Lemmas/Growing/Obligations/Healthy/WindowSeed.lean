@@ -6,9 +6,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowCrossing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalUnanimous
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Seed
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeight
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SeedHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalPersistence
@@ -188,12 +188,19 @@ private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b 
     rw [← Healing.Growing.σ_eq_honest_at hrun hnc h0 hle0 hpH h0 hle1 hpH hPr hPrm] at hs
     rw [he]
     exact hs
-  apply Generic.selected_seed_height_of_reports
+  classical
+  -- the nodes honest at the proposal pass at `Pr`
+  have hpass : sp.toParams.quorum.On ((tr.state (proposer s₀) kX).fg.σ Pr.root).chain
+      (Finset.univ.filter (· ∈ H (tr.time kX))) :=
+    honest_on_of_faults (hp.faults _ h0 (by rw [htk]; exact hb)) _
+  have hdX : sp.ts u + 6 * sp.Δ + G * sp.Δ + hold ≤ tr.time kX := by
+    rw [htk]; linarith [hs.sync.hold_le]
+  apply Generic.seed_height_of_reports
     (Compose.Growing.SleepyKernel.stock_geometry hrun hnc b)
-    (Generic.SelectedQuorumFacts.stock hrun.toLocalRun) (FGExecution.stock sp.toParams.fg)
-    hstep (d := sp.ts u + 6 * sp.Δ + G * sp.Δ + hold) hubG
-    ((Generic.SelectedQuorumFacts.stock_liveBudget hrun.toLocalRun () _).mpr
-      (hp.faults _ (by linarith) hubGh)) h0 (by rw [htk]; exact hb) hle0 hpH hQst hQPrs hQh rfl
+    (d := sp.ts u + 6 * sp.Δ + G * sp.Δ + hold) hubG h0 (by rw [htk]; exact hb) hle0 hpH hQst
+    hQPrs hQh hstep
+    (sp.toParams.quorum.mono
+      (Finset.monotone_filter_right _ fun _ _ h => hrun.antitone hdX h) hpass)
     ?_ hrun.time_nonneg (fun _ _ h => hrun.time_mono h.le) hcross ?_ ?_
   · rcases hcover hQH hQs hu hPg
         (fun y j e hy hv hjb hs' => hun y j e hy hv hs' hjb) hgu hR1 hubG with
