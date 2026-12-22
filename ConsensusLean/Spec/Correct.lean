@@ -9,7 +9,7 @@ public import ConsensusLean.Spec.Model.Conditions
 Users read ledgers of transactions. A protocol serves up to three: *final*, *stable* and
 *available*. The guarantees come in three groups, by what they assume:
 
-* `AlwaysCorrect F α`: on every run, whatever the network, the participation and the number of
+* `AlwaysCorrect F txs α`: on every run, whatever the network, the participation and the number of
   faulty validators;
 * `SleepyCorrect L K`: when the network is synchronous and enough of the validators that are awake
   are honest, and for stable reads through a bounded outage;
@@ -73,8 +73,16 @@ def Accountable (α : ℚ) (rho : Run F E) (g : O.Id) : Prop :=
   (reads rho).AccountablySafe rho.ViewIdx rho.Slashable α g 0
 
 /-- **What holds on every run**, for a given form of accountability. Each guarantee names the
-cryptographic failure that lifts it. -/
-structure AlwaysRun (rho : Run F E) (accountable : O.Id → Prop) : Prop where
+cryptographic failure that lifts it.
+
+`txs o` lists transactions that the object `o` itself contains or commits to. It may leave some out,
+which only strengthens `noneInvented`, the one guarantee that uses it. Objects that `o` carries are
+objects of their own, which the reader has seen too. **A reader has to check `txs`**, one function
+per protocol: a transaction that it lists wrongly can be excused wrongly. For example, a function
+that lists `[x]` for every object excuses `x` as soon as the reader has seen any object signed by a
+validator that is faulty by the time of the read. -/
+structure AlwaysRun (rho : Run F E) (txs : (protoOf F E).Object → List Tx)
+    (accountable : O.Id → Prop) : Prop where
   /-- Final is a prefix of stable, and stable of available, in every honest read. -/
   nested : ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
     (reads rho).Nested g₁ g₂
@@ -84,13 +92,14 @@ structure AlwaysRun (rho : Run F E) (accountable : O.Id → Prop) : Prop where
   noRepeats : ∀ c g, O.output c = some g → ∀ v i, i ≤ rho.events.length →
     rho.point.HonestAt v (rho.cutTime i) → (rho.readIdx g v i).Nodup
   /-- Nodes invent no transaction: whatever an honest node reads was submitted or relayed to some
-  node by the time of the read, unless the reader has seen some object signed by a validator that is
-  faulty by then. That object need not carry the transaction. A forgery or a collision anywhere in
-  the run lifts this guarantee. -/
+  node by the time of the read, unless the reader has seen an object that lists it (`txs`) and is
+  signed by a validator that is faulty by then. The node need not have used that object. A forgery
+  or a collision anywhere in the run lifts this guarantee. -/
   noneInvented : (∀ c g, O.output c = some g → ∀ v i, i ≤ rho.events.length →
     rho.point.HonestAt v (rho.cutTime i) → ∀ x ∈ rho.readIdx g v i,
       (∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨
-      ∃ o ∈ rho.ViewIdx v i, ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
+      ∃ o ∈ rho.ViewIdx v i, x ∈ txs o ∧
+        ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
     rho.Forgery ∨ rho.HashCollision
   /-- Two conflicting final reads are accountable. -/
   finalAccountable : ∀ g, O.output .final = some g → accountable g ∨ rho.HashCollision
@@ -187,10 +196,11 @@ end Run
 
 /-! ## Correctness -/
 
-/-- **Always correct**, with accountable fraction `α`. -/
-def AlwaysCorrect (F : ProtocolFamily O) (α : ℚ) : Prop :=
+/-- **Always correct**, with accountable fraction `α`, for a protocol whose objects contain the
+transactions `txs`. -/
+def AlwaysCorrect (F : ProtocolFamily O) (txs : ∀ pub, (F pub).Object → List Tx) (α : ℚ) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E),
-    rho.StructuralValid → AlwaysRun rho (Accountable α rho)
+    rho.StructuralValid → AlwaysRun rho (txs (pubOf E)) (Accountable α rho)
 
 /-- **Correct when sleepy**: the sleepy guarantees, or cryptography failed. -/
 def SleepyCorrect (L : Leaders F) (K : Advert) : Prop :=

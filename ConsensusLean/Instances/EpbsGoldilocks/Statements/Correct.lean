@@ -37,6 +37,28 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   progress := fun cap X => { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
+/-- The transactions in an ePBS object, decoded as the ledger decodes them (`Family.out`):
+
+* a beacon block of a slot after 0 (the ledger skips slot 0), signed in the proposer role of its own
+  slot, lists those of its input and, if its proposer builds the payload itself, those of the
+  payload that it commits to;
+* a bid, signed by its builder in the builder role, lists those of the payload that it commits to;
+* all other objects list none.
+
+A block with another builder's bid lists only its input. The node refuses the block unless it
+carries the matching bid signed by that builder. That signed bid lists the payload transactions. The
+model takes a payload as its own digest, so the digest in a bid is the payload that it commits to.
+An envelope lists none, although it contains a payload: a payload reaches the ledger only if a
+block's bid commits to it, and that bid is in one of the two objects above. -/
+def epbsTxs (ep : EpbsParams) (pub : Model.Public) : (epbsFamily ep pub).Object → List Tx
+  | .mk (.signed k (.proposer s)) (.item it) _ =>
+      if s ≠ 0 ∧ it.slot = s then decodeTxs it.input ++
+        if it.header.bid.builder = k then decodeTxs it.header.bid.digest else []
+      else []
+  | .mk (.signed k .builder) (.data (.ac (.bid b))) _ =>
+      if b.builder = k then decodeTxs b.digest else []
+  | _ => []
+
 /-- **ePBS Goldilocks is correct.** It provides all three ledgers (available and stable are one
 output), and for every parameter set that counts FG quorums with the stock rule:
 
@@ -56,7 +78,7 @@ It promises nothing about payloads: it holds even if every payload is withheld. 
 def EpbsCorrect : Prop :=
   (∀ c, (epbsSchema.output c).isSome) ∧
   ∀ ep : EpbsParams, (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
-    AlwaysCorrect (epbsFamily ep) (1 / 3) ∧
+    AlwaysCorrect (epbsFamily ep) (epbsTxs ep) (1 / 3) ∧
     (epbsAdvert ep).params.OptimalFaultTolerance ∧
     SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
     (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))

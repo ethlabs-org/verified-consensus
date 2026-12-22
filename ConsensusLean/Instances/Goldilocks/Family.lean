@@ -105,6 +105,13 @@ def goldilocksLeaders (S : Setup) : Leaders (goldilocksFamily S) where
   role _ s := ShapeRole.proposer s
   committee pub t := S.vote.participationKind.map (.duty (t / (4 * pub.ΔAC)).toNat)
 
+/-- The transactions in a Goldilocks object: those of a block that is signed in the proposer role of
+its own slot, decoded as the ledger decodes them (`ledgerOf`). All other objects list none. -/
+def goldilocksTxs (S : Setup) (pub : Public) : (goldilocksFamily S pub).Object → List Tx
+  | .mk (.signed _ (.proposer s)) (.item (h : Header Info)) _ =>
+      if h.pos = s then decodeTxs h.input else []
+  | _ => []
+
 end Consensus.Goldilocks
 
 end

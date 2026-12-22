@@ -89,7 +89,8 @@ structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F)
 
 /-- **Correct while the validator set changes by `M`**, with the guarantees in the groups of
 `Spec/Correct`. -/
-structure Correct {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
+structure Correct {O : OutputSchema} {F : ProtocolFamily O}
+    (txs : ∀ pub, (F pub).Object → List Tx) (L : Leaders F) (K : Advert)
     (M : Mechanism) (D : K.Idx → Nat → Nat) (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub) :
     Prop where
   admissible : K.params.Admissible
@@ -99,7 +100,7 @@ structure Correct {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K :
   counts : ∀ pub hn, (N pub hn).P.n = pub.n ∧ (N pub hn).P.fg.quorum = M.quorum (N pub hn).P.fg
   runs : ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V),
     (∀ (E : Env V) (rho : Run F E), rho.StructuralValid →
-      AlwaysRun rho (WeightAccountable K M (N (pubOf E) hn) rho) ∧
+      AlwaysRun rho (txs (pubOf E)) (WeightAccountable K M (N (pubOf E) hn) rho) ∧
       RequestsKept (N (pubOf E) hn) rho ∧
       (SleepyRun L K rho ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho) ∧
         HealthyRun L K rho ((weighted L K M N).healthy rho) ∧
@@ -131,7 +132,8 @@ theorem ChangesOccur.table {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} {V
     ⟨E₅, r₅, i, g, v, j, ⟨c₅.1, c₅.2.1⟩, c₅.2.2, t₅⟩⟩
 
 /-- **The stated form follows.** -/
-theorem Correct.table {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (H : Correct L K M D N) :
+theorem Correct.table {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub}
+    {txs : ∀ pub, (F pub).Object → List Tx} (H : Correct txs L K M D N) :
     TableRule.Correct L K M D N := by
   refine ⟨H.admissible, H.optimal, H.serves, H.forward, H.counts, fun V _ _ hn =>
     ⟨fun E rho hv => ?_, fun hr => ((H.runs V hn).2 hr).imp_right ChangesOccur.table⟩⟩

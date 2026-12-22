@@ -55,12 +55,33 @@ private theorem mem_collect {n : Nat} (blocks : List (Beacon n)) (k : Nat) (x : 
       · obtain rfl := List.mem_singleton.1 hy
         exact List.mem_of_find?_eq_some hB
 
+/-- What a block of the slot `s` lists. -/
+private theorem mem_block {p : Model.Public} {k : Fin p.n} {s : Nat} {it : Wire.Item p.n}
+    {cs : List (Wire.Object p.n)} (h0 : s ≠ 0) (hs : it.slot = s) :
+    (∀ y ∈ Blocks.decodeTxs it.input,
+      y ∈ epbsTxs ep p (.mk (.signed k (.proposer s)) (.item it) cs)) ∧
+    (it.header.bid.builder = k → ∀ y ∈ Blocks.decodeTxs it.header.bid.digest,
+      y ∈ epbsTxs ep p (.mk (.signed k (.proposer s)) (.item it) cs)) := by
+  simp only [epbsTxs]
+  rw [ite_eq_left ⟨h0, hs⟩]
+  refine ⟨fun y hy => List.mem_append_left _ hy, fun h y hy => List.mem_append_right _ ?_⟩
+  rw [ite_eq_left h]
+  exact hy
+
+private theorem mem_bid {p : Model.Public} {b : Bid p.n} {y : Tx}
+    (hy : y ∈ Blocks.decodeTxs b.digest) :
+    y ∈ epbsTxs ep p (Wire.acObj b.builder (.bid b)) := by
+  simp only [epbsTxs, Wire.acObj, Wire.msgRole]
+  rw [ite_eq_left trivial]
+  exact hy
+
 /-- **Nodes invent no transaction** (`AlwaysRun.noneInvented`), for any quorum rule. -/
 theorem epbs_noneInvented (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid) :
     (∀ c g, epbsSchema.output c = some g → ∀ v i, i ≤ rho.events.length →
       rho.point.HonestAt v (rho.cutTime i) → ∀ x ∈ rho.readIdx g v i,
         (∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨
-        ∃ o ∈ rho.ViewIdx v i, ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
+        ∃ o ∈ rho.ViewIdx v i, x ∈ epbsTxs ep (pubOf E) o ∧
+          ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
       rho.Forgery ∨ rho.HashCollision := by
   by_cases hf : rho.Forgery
   · exact .inr (.inl hf)
@@ -70,12 +91,14 @@ theorem epbs_noneInvented (rho : Model.Run (epbsFamily ep) E) (hs : rho.Structur
   -- A signed object in the view: its signer is faulty, or released it with its mempool.
   have source {o : Wire.Object (Fintype.card V)} {k : Fin (Fintype.card V)}
       (ho : o ∈ rho.ViewIdx v i) (hsg : rho.signerOf o = some (rho.key k))
+      (hin : x ∈ epbsTxs ep (pubOf E) o)
       (hx : ∀ j t, rho.SendsAt (rho.key k) j t → o ∈ rho.releasesAt j →
         x ∈ mempool rho.inbox (rho.key k) t) :
       (∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨
-        ∃ o ∈ rho.ViewIdx v i, ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u := by
+        ∃ o ∈ rho.ViewIdx v i, x ∈ epbsTxs ep (pubOf E) o ∧
+          ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u := by
     by_cases hk : rho.key k ∈ rho.faultyAt (rho.cutTime i)
-    · exact .inr ⟨o, ho, _, hk, hsg⟩
+    · exact .inr ⟨o, ho, hin, _, hk, hsg⟩
     · obtain ⟨j, hj, t, hse, hr⟩ := rho.signed_seen_released hv hi ho hk hsg
       exact .inl (rho.inbox_of_mempool hs hi hj hse (hx j t hse hr))
   change x ∈ Family.out (Reads.atCut ⟨E, rho⟩ v i) g at hx
@@ -101,10 +124,18 @@ theorem epbs_noneInvented (rho : Model.Run (epbsFamily ep) E) (hs : rho.Structur
     change auth = _ at ha
     subst auth
     rfl
+  have hsay : (∀ y ∈ Blocks.decodeTxs it.input, y ∈ epbsTxs ep (pubOf E) o) ∧
+      (it.header.bid.builder = D.proposer →
+        ∀ y ∈ Blocks.decodeTxs it.header.bid.digest, y ∈ epbsTxs ep (pubOf E) o) := by
+    obtain ⟨auth, msg, carried⟩ := o
+    change auth = _ at ha
+    change msg = _ at hm
+    subst auth msg
+    exact mem_block hslot (congrArg (·.slot) hDi).symm
   have hin : D.input = it.input := congrArg (·.input) hDi
   have hbe : D.acPayload.bid = it.header.bid := congrArg (·.acPayload.bid) hDi
   rcases List.mem_append.1 hx with hx | hx
-  · refine source hview hsg fun j t hse hr => ?_
+  · refine source hview hsg (hsay.1 x (hin ▸ hx)) fun j t hse hr => ?_
     obtain ⟨hpos, rfl, het⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hse hr hm ha
     have h := released_item_input (r := ⟨E, rho⟩) hpos het hr hm
     change x ∈ Blocks.decodeTxs D.input at hx
@@ -117,11 +148,11 @@ theorem epbs_noneInvented (rho : Model.Run (epbsFamily ep) E) (hs : rho.Structur
     have hpay : P.1.payload = D.acPayload.bid.digest := (@of_decide_eq_true _ (_) hbind).2.2.2
     rw [hpay] at hx
     by_cases hself : D.acPayload.bid.builder = D.proposer
-    · refine source hview hsg fun j t hse hr => ?_
+    · refine source hview hsg (hsay.2 (hbe ▸ hself) x (hbe ▸ hx)) fun j t hse hr => ?_
       have h := released_self_bid rho hse hr hm ha (by
         rw [← hbe, hself]; exact (rho.key.symm_apply_apply _).symm)
       rwa [hbe, h, Blocks.decode_encodeTxs] at hx
-    · refine source (part_in_view rho ho (hbid hself)) rfl fun j t hse hr => ?_
+    · refine source (part_in_view rho ho (hbid hself)) rfl (mem_bid hx) fun j t hse hr => ?_
       have h := released_bid rho ⟨j, hse, hr⟩ rfl
       rwa [h, Blocks.decode_encodeTxs] at hx
 

@@ -25,7 +25,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 theorem epbs_always (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid)
     {accountable : epbsSchema.Id → Prop}
     (h : ∀ g, epbsSchema.output .final = some g → accountable g ∨ rho.HashCollision) :
-    AlwaysRun rho accountable where
+    AlwaysRun rho (epbsTxs ep (pubOf E)) accountable where
   nested := Correct.epbs_nested rho
   finalMonotone := Correct.epbs_finalMonotone rho
   noRepeats _ _ _ _ _ _ _ := Blocks.nodup_eraseDups _

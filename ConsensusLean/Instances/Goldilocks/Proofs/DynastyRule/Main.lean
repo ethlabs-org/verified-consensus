@@ -29,7 +29,7 @@ theorem goldilocksDynasty_split (S : Setup) (A : ContractAssumptions (withDynast
     let L := goldilocksLeaders (withDynasties S)
     let K := goldilocksAdvert A
     let N := goldilocksHost (withDynasties S)
-    Split.Correct L K dynasty (deadline K) N ∧
+    Split.Correct (goldilocksTxs (withDynasties S)) L K dynasty (deadline K) N ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
       (rho : Model.Run (goldilocksFamily (withDynasties S)) E), rho.StructuralValid →
       ∀ g, schema.output .final = some g →

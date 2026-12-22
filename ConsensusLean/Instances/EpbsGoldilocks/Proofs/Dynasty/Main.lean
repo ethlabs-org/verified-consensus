@@ -20,10 +20,12 @@ theorem epbsDynasty_split (ep : EpbsParams) :
     let K := epbsAdvert (withDynasties ep)
     let N := epbsHost (withDynasties ep)
     (3 * ep.fgSlots ≤ ep.timeout →
-      Split.Correct L K dynasty (Goldilocks.DynastyRule.deadline K) N) ∧
+      Split.Correct (epbsTxs (withDynasties ep)) L K dynasty (Goldilocks.DynastyRule.deadline K)
+        N) ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
       (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.StructuralValid →
-      AlwaysRun rho (SharedAccountable K dynasty (N (pubOf E) hn) rho) :=
+      AlwaysRun rho (epbsTxs (withDynasties ep) (pubOf E))
+        (SharedAccountable K dynasty (N (pubOf E) hn) rho) :=
   epbsDynasty_split_of (fun _ ht _ _ _ _ hn _ hv hc => Correct.regimeProofs ht hn hv hc)
     (fun _ _ _ _ _ rho hs _ h => epbs_always rho hs h) ep
 

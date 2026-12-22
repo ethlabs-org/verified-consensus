@@ -275,7 +275,7 @@ The finite set of validators and the environment are any. -/
 def GoldilocksCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
-    AlwaysCorrect (goldilocksFamily S) (1 / 3) ∧
+    AlwaysCorrect (goldilocksFamily S) (goldilocksTxs S) (1 / 3) ∧
     ∀ A : ContractAssumptions S,
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
       SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧

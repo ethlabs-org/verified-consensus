@@ -56,7 +56,7 @@ The finite set of validators and the environment are any. -/
 def GoldilocksCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
-    AlwaysCorrect (goldilocksFamily S) (1 / 3) ∧
+    AlwaysCorrect (goldilocksFamily S) (goldilocksTxs S) (1 / 3) ∧
     ∀ A : ContractAssumptions S,
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
       SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
@@ -228,9 +228,12 @@ stated on single runs of the execution model. A run follows the rules of a run (
 sleep rules and an admissible selection). The rules assume nothing about signatures, hashes, the network or faults. The
 guarantees come in three groups, by what they assume:
 
-- **`AlwaysCorrect F α`**, on every run (`AlwaysRun`): final is a prefix of stable and stable of available; final never
+- **`AlwaysCorrect F txs α`**, on every run (`AlwaysRun`): final is a prefix of stable and stable of available; final never
   rolls back; no read lists a transaction twice; nodes invent no transaction; conflicting final reads convict `α·n`
-  validators; no validator is framed. Each guarantee names the cryptographic failure that lifts it, if there is one.
+  validators; no validator is framed. Each guarantee names the cryptographic failure that lifts it, if there is one. What an
+  honest node reads was submitted or relayed to some node, or the reader has seen it in an object signed by a faulty
+  validator. `txs` lists transactions that an object contains or commits to (`goldilocksTxs`, `epbsTxs`); a reader has
+  to check these two functions, because one that lists too much weakens the guarantee.
 - **`SleepyCorrect L K`**, when the network is synchronous and enough of the awake validators are honest (`Sleepy`), and
   for stable reads through a bounded outage (`Outage`): `SleepyRun`, or a signature was forged or two items collided.
 - **`HealthyCorrect L K`**, from some time after the network becomes synchronous, with few faults and every honest

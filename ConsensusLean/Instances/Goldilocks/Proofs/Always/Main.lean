@@ -91,7 +91,7 @@ theorem goldilocks_finalAccountable (hq : ∀ gp, S.quorum gp = .stock gp.n gp.h
 theorem goldilocks_always (rho : Model.Run (goldilocksFamily S) E) (hs : rho.StructuralValid)
     {accountable : schema.Id → Prop}
     (h : ∀ g, schema.output .final = some g → accountable g ∨ rho.HashCollision) :
-    AlwaysRun rho accountable where
+    AlwaysRun rho (goldilocksTxs S (pubOf E)) accountable where
   nested := of_shape S (p := fun F => ∀ rho : Model.Run F E, rho.StructuralValid →
     ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → schema.output c₁ = some g₁ → schema.output c₂ = some g₂ →
       (reads rho).Nested g₁ g₂) shape_nested rho hs

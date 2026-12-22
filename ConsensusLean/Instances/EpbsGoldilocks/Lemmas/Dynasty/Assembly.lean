@@ -93,15 +93,17 @@ theorem epbsDynasty_split_of
       (rho : Model.Run (epbsFamily ep) E), rho.StructuralValid →
       ∀ accountable : epbsSchema.Id → Prop,
         (∀ g, epbsSchema.output .final = some g → accountable g ∨ rho.HashCollision) →
-        AlwaysRun rho accountable) (ep : EpbsParams) :
+        AlwaysRun rho (epbsTxs ep (pubOf E)) accountable) (ep : EpbsParams) :
     let L := epbsLeaders (withDynasties ep)
     let K := epbsAdvert (withDynasties ep)
     let N := epbsHost (withDynasties ep)
     (3 * ep.fgSlots ≤ ep.timeout →
-      Split.Correct L K dynasty (Goldilocks.DynastyRule.deadline K) N) ∧
+      Split.Correct (epbsTxs (withDynasties ep)) L K dynasty (Goldilocks.DynastyRule.deadline K)
+        N) ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
       (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.StructuralValid →
-      AlwaysRun rho (SharedAccountable K dynasty (N (pubOf E) hn) rho) := by
+      AlwaysRun rho (epbsTxs (withDynasties ep) (pubOf E))
+        (SharedAccountable K dynasty (N (pubOf E) hn) rho) := by
   intro L K N
   have hα : K.params.α ≤ 1 / 3 := le_rfl
   have ha := Params.standard_admissible (catchUp := 19) (lag := 4 * ep.k + 6)

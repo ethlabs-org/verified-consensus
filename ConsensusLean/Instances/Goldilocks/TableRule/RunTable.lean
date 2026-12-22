@@ -67,7 +67,7 @@ variable {L K rho}
 /-- The guarantees of `Spec/Correct` give the table on every run without a forged signature. -/
 theorem RunTable.of_groups {healthy : Time → Prop} {sleepy : Prop}
     {outage : Time → Time → Time → Prop} {accountable : O.Id → Prop} (hv : rho.ExecutionValid)
-    (always : AlwaysRun rho accountable)
+    {txs : (protoOf F E).Object → List Tx} (always : AlwaysRun rho txs accountable)
     (regimes : SleepyRun L K rho sleepy outage ∧ HealthyRun L K rho healthy ∨
       rho.Forgery ∨ rho.HashCollision) :
     RunTable L K rho healthy sleepy outage accountable := by
