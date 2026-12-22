@@ -370,7 +370,7 @@ theorem firstTransferLocks_high (hv : (epbsSystem ep V).Valid r)
 theorem jointCarryStep_of_rowSources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hRows : ∀ aR u z, DrainedFrom r g rh aR u z →
-      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r rh z
+      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g rh z
         (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
           n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)) :
     JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh :=

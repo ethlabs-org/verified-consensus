@@ -448,7 +448,8 @@ theorem close_justification_of_high_line [ep.Stock] {g : Time} (hh : RunHealthy 
       a ∈ Y.fgPayload → r.2.point.HonestAt (r.2.key a.val) r.2.horizon →
       ∃ j < i, ∃ t o, r.2.SendsAt (r.2.key a.val) j t ∧ o ∈ r.2.releasesAt j ∧
         o.msg = .data (.fg a))
-    (hline : HonestTargetsOnLineBefore r rh B i) :
+    (hcut : resetCut r g ≤ r.2.horizon)
+    (hline : HonestTargetsOnLineBefore r (resetCut r g) rh B i) :
     Goldilocks.Compatible (fgBeforeCall r y i p).tree (fgBeforeCall r y i p).J B := by
   let st := fgBeforeCall r y i p
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
@@ -463,7 +464,8 @@ theorem close_justification_of_high_line [ep.Stock] {g : Time} (hh : RunHealthy 
   have hsub := (fgBeforeCall_tree_bounds (r := r) y i p).2
   obtain ⟨j, hj, t, o, hsend, ho, hm⟩ := hrelease Y hY a ha haH
   have hJt : st.J ∈ st.tree := (Store.cache_invariants _ _ _ _ hr).2.1
-  have hcmp := (honestTargetsOnLineBefore_iff.mp hline) j hj _ t o hsend ho haH a hm hah
+  have hcmp := (honestTargetsOnLineBefore_iff.mp hline) j hj _ t o hsend ho
+    (honestAt_max_of_horizon hh.clean.1 hcut hsend haH) a hm hah
     y (i + 1) (by omega) st.J (hsub hJt) hat.symm B (hsub hB) rfl
   have hs : st.tree ⊆ HonestBlocks r := reportStore_honestBlocks hh.clean.1 hi hy
   have hs' := postStore_honestBlocks hh.clean.1 hi hy
@@ -482,14 +484,15 @@ theorem close_tight_justification_of_high_line [ep.Stock] {g : Time} (hh : RunHe
       a ∈ Y.fgPayload → r.2.point.HonestAt (r.2.key a.val) r.2.horizon →
       ∃ j < i, ∃ t o, r.2.SendsAt (r.2.key a.val) j t ∧ o ∈ r.2.releasesAt j ∧
         o.msg = .data (.fg a))
-    (hline : HonestTargetsOnLineBefore r rh B i) :
+    (hcut : resetCut r g ≤ r.2.horizon)
+    (hline : HonestTargetsOnLineBefore r (resetCut r g) rh B i) :
     let st := fgBeforeCall r y i p
     st.hmax = st.hj + 1 → (st.σ B.root).h + 1 = st.hmax →
       Goldilocks.Compatible st.tree st.J B := by
   intro st htight hpred
   change rh + 1 ≤ (st.σ B.root).h at hseed
   have hhigh : rh < st.hj := by omega
-  exact close_justification_of_high_line hh hi hy hB hhigh hrelease hline
+  exact close_justification_of_high_line hh hi hy hB hhigh hrelease hcut hline
 
 open Goldilocks in
 /-- Use the window's first indexed cut for the service test and its consuming
@@ -1314,13 +1317,7 @@ theorem close_viable_or_higher_report [ep.Stock] {g a : Time}
     (hJ : let st := fgBeforeCall r y i p
       st.hmax = st.hj + 1 → (st.σ B.root).h + 1 = st.hmax →
       Goldilocks.Compatible st.tree st.J B)
-    (hline : ∀ j < i, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-      r.2.point.HonestAt w r.2.horizon →
-      ∀ row : Goldilocks.FG.Att (Fintype.card V),
-        o.msg = .data (.fg row) → rh < row.h →
-        ∀ z l, l ≤ r.2.events.length → let st := (Reads.atCut r z l).node.fg
-          ∀ T ∈ st.tree, T.root = row.T →
-            ∀ A ∈ st.tree, A.root = B.root → st.Anc T A ∨ st.Anc A T) :
+    (hline : HonestTargetsOnLineBefore r (resetCut r g) rh B i) :
     (let Φ := (fgBeforeCall r y i p).toFrame; B ∈ Φ.viableTree Φ.tree) ∨
     ∃ x k q Φ E R, k < i ∧ r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)) ∧
       ReportEntry r x k q Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
@@ -1393,8 +1390,9 @@ theorem close_viable_or_higher_report [ep.Stock] {g a : Time}
     intro U hU hUr
     have heq : U = T := hcoh.1 hU htU (hUr.trans hTr.symm)
     subst U
-    have hc := hline k hk _ t o hsend ho hx row hm (hh ▸ hhigh)
-      y (i+1) (by omega) T (hpost hT) hTr B (hpost hB.1) rfl
+    have hc := honestTargetsOnLineBefore_iff.mp hline k hk _ t o hsend ho
+      (honestAt_max_of_horizon hclean.1 hcut hsend hx) row hm (hh ▸ hhigh) y (i+1) (by omega) T
+        (hpost hT) hTr B (hpost hB.1) rfl
     exact hc.elim (fun h => Or.inr (Anc.mono hpostU h)) (fun h => Or.inl (Anc.mono hpostU h))
   have hlt : ((fgBeforeCall r y i p).σ B.root).h < row.h := by omega
   obtain ⟨q, Φ, E, R, hrep, hR, hRe, hBt, hRt, hAnc, hHeight⟩ :=
@@ -1470,7 +1468,8 @@ open Goldilocks FGProjection.RunCuts in
 /-- Compare a high signed target to an anchor in a different store. The proof
 does not need the anchor and target to be held together before service. -/
 theorem close_signed_target_comparable (hclean : CleanRun r) {Q : Lock → Nat → Prop} {H : Nat}
-    (hA : AttSourcedByLock r Q H) (hB : B ∈ HonestBlocks r)
+    {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H) (hB : B ∈ HonestBlocks r)
     {k : Nat} {w : V} {t : Time} {o : Wire.Object (Fintype.card V)}
     {row : FG.Att (Fintype.card V)} (hs : r.2.SendsAt w k t) (ho : o ∈ r.2.releasesAt k)
     (hw : r.2.point.HonestAt w r.2.horizon) (hm : o.msg = .data (.fg row)) (hH : H < row.h)
@@ -1478,7 +1477,8 @@ theorem close_signed_target_comparable (hclean : CleanRun r) {Q : Lock → Nat �
     ∀ T ∈ HonestBlocks r, T.root = row.T → Goldilocks.Compatible (HonestBlocks r) B T := by
   intro T hT hTr
   obtain ⟨l, hl, X, hX, hXr, L, hL, hLr, hXL⟩ :=
-    attSourcedByLock_iff.mp hA k w t o hs ho hw row hm hH
+    attSourcedByLock_iff.mp hA k w t o hs ho
+      (honestAt_max_of_horizon hclean.1 hcut hs hw) row hm hH
   have hcoh := heldBlocks_coherent hclean.1 hclean.2
   have hTh := honestBlocks_subset_held hT
   have hBh := honestBlocks_subset_held hB
@@ -1497,7 +1497,7 @@ open Goldilocks Model in
 /-- Split the close floor from the comparison of the source locks of its
 carried rows. Strict release chronology holds even in the full replay. -/
 theorem close_floor_or_report_of_lock_sources [ep.Stock] {g : Time} (hh : RunHealthy r g)
-    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q rh)
+    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r (resetCut r g) Q rh)
     {u : V} {j q : Nat} (hq : q < (eventLog r u j).length)
     (hu : r.2.point.HonestAt u (evtTime r j)) (hB : B ∈ (fgBeforeCall r u j q).tree)
     (hhigh : rh < ((fgBeforeCall r u j q).σ B.root).h)
@@ -1514,7 +1514,7 @@ theorem close_floor_or_report_of_lock_sources [ep.Stock] {g : Time} (hh : RunHea
   intro C hC row hrow hhon hheight
   obtain ⟨k, hk, t, o, hs, ho, hm⟩ := close_carried_release_before_attest hh.clean.1 hC hrow hhon
   exact ⟨k, hk, (release_report hs ho hm).1,
-    close_signed_target_comparable hh.clean hA (reportStore_honestBlocks hh.clean.1
+    close_signed_target_comparable hh.clean hcut hA (reportStore_honestBlocks hh.clean.1
       (isCall_of_log_index hq).1 hu hB) hs ho hhon hm (hhigh.trans hheight) (hlines k hk)⟩
 
 open Goldilocks in
@@ -1538,7 +1538,7 @@ theorem close_floor_or_report_of_drained [ep.Stock] {g a z : Time} (hh : RunHeal
       Anc (HonestBlocks r) B R ∧
       ((fgBeforeCall r x k a).σ B.root).h < ((fgBeforeCall r x k a).σ R.root).h := by
   have hr := resetCut_le_horizon hD
-  have hA := attSourcedByLock_high hh.clean.1 hh.clean.2 hr
+  have hA := attSourcedByLock_high hh.clean.1 hh.clean.2
     (highSourceFloor_of hh.clean.1 hh.clean.2 hD hF)
   apply close_floor_or_report_of_lock_sources hh hA hq hu hB hhigh hi hy hr
   intro k hk l hl
@@ -1562,7 +1562,7 @@ theorem final_anchor_report_at_close [ep.Stock] {g a : Time} (hh : RunHealthy r 
     (he : (eventLog r y i)[p]? = some e) (hc : e.cut = .ac ℓ) (ht : ℓ.call = .toFG)
     (hB : B ∈ (fgBeforeCall r y i p).toFrame.tree)
     (hseed : rh + 1 ≤ ((fgBeforeCall r y i p).σ B.root).h)
-    (hline : HonestTargetsOnLineBefore r rh B i)
+    (hline : HonestTargetsOnLineBefore r (resetCut r g) rh B i)
     (hlock : B ∈ (fgBeforeCall r y i p).toFrame.viableTree (fgBeforeCall r y i p).toFrame.tree →
       ∃ e₀ expiry, (eventLog r y i)[0]? = some e₀ ∧
         (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e₀.acPost.locks ∧
@@ -1586,10 +1586,11 @@ theorem final_anchor_report_at_close [ep.Stock] {g a : Time} (hh : RunHealthy r 
     Family.evtTime_of htick
   have hz := (hh.clean.1.in_horizon _ (List.mem_of_getElem? htick)).2
   have hJ := close_tight_justification_of_high_line hh hi hy hB.1 hseed
-    (fun _ hC _ hrow hh' => close_carried_release_before_attest hh.clean.1 hC hrow hh') hline
+    (fun _ hC _ hrow hh' => close_carried_release_before_attest hh.clean.1 hC hrow hh')
+    hcut hline
   have hhigh : rh < ((fgBeforeCall r y i p).σ B.root).h + 1 := by omega
   rcases close_viable_or_higher_report hbd hreset hh.clean hh.few hcut hi hy he hc ht hB hhigh hJ
-      (honestTargetsOnLineBefore_iff.mp hline) with hv | hprev
+      hline with hv | hprev
   · obtain ⟨e₀, h₀, hlocks, hf, hj, hchain⟩ :=
       CallLog.regular_close_at_attest_index hh hg hz (htime ▸ hy) htick he hc ht
     obtain ⟨e₀', expiry, h₀', hl, hexp⟩ := hlock hv
@@ -1860,9 +1861,9 @@ theorem final_anchor_report_of_drained [ep.Stock] {g a z : Time} (hh : RunHealth
   have hz := hD.le_horizon
   have hreset := hD.reset.isReset
   have hcut := resetCut_le_horizon hD
-  have hlSource := attSourcedByLock_high hh.clean.1 hh.clean.2 hcut
+  have hlSource := attSourcedByLock_high hh.clean.1 hh.clean.2
     (highSourceFloor_of hh.clean.1 hh.clean.2 hD hF)
-  have hline : HonestTargetsOnLineBefore r rh B i := by
+  have hline : HonestTargetsOnLineBefore r (resetCut r g) rh B i := by
     refine honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hh.clean.1 hh.clean.2) hlSource
       fun l n hn hl => ?_
     have hnT := cutTime_le hh.clean.1 (show n ≤ i + 1 by omega) hi

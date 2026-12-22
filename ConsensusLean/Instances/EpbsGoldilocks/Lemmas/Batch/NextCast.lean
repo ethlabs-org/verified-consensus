@@ -111,12 +111,12 @@ theorem nextCast_above [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hcoh := heldBlocks_coherent hv hnc
   have hcut : ∀ B ∈ (Reads.atCut r v (j + 1)).node.fg.tree, B.slot ≤ b.slot + 1 :=
     has ▸ castCut_slot_le hv hq ha
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   have hbj1 : b ∈ (Reads.atCut r v (j + 1)).node.fg.tree :=
     Family.fg_blocks_mono hv v (Nat.le_succ j) hbj
   -- `b`'s state above the reset height, the honest targets on its line, the finalized tip below it
   have hHigh := hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z ha₀u hbH ha₀b hbj1
-  have hT : HonestTargetsOnLineBefore r rh b j :=
+  have hT : HonestTargetsOnLineBefore r (resetCut r g) rh b j :=
     honestTargetsOnLineBefore_of_lines hcoh hA hlines
   have hbF : (Reads.atCut r v (j + 1)).node.fg.Anc (Reads.atCut r v (j + 1)).node.fg.F b :=
     finalized_anc_candidate_before hv hnc hD hA hj1 hvh hbj1 hHigh hj1 hvh hlines hbj1 hcut

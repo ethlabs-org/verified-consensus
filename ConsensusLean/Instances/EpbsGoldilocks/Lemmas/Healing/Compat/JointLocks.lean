@@ -175,12 +175,12 @@ finalized block that holds `P` above its finalized block, the honest high attest
 store's blocks are sourced by locks of a counted family whose lines are comparable with `P` up to
 the cast, each of a slot at most the cast's, and of a slot below the cast's unless its target is
 below `P` or below a cast-slot block above `P`. -/
-def CastRowSources (r : (epbsSystem ep V).Run) (rh : Nat) (z : Time)
+def CastRowSources (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (z : Time)
     (Q : Lock → Nat → Prop) : Prop :=
   ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
     ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-      HonestTargetsOnLineBefore r rh P j →
-      (∃ Q₀ : Lock → Nat → Prop, AttSourcedByLock r Q₀ rh ∧
+      HonestTargetsOnLineBefore r (resetCut r g) rh P j →
+      (∃ Q₀ : Lock → Nat → Prop, AttSourcedByLock r (resetCut r g) Q₀ rh ∧
         CountedHonest r Q₀ ∧
         ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root) →
       HighAt r rh P.root →
@@ -205,12 +205,12 @@ def CastRowSources (r : (epbsSystem ep V).Run) (rh : Nat) (z : Time)
                   Goldilocks.Anc (HeldBlocks r) T L) ∧
           ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root
 
-theorem castRowSources_iff {z : Time} {Q : Lock → Nat → Prop} :
-    CastRowSources r rh z Q ↔
+theorem castRowSources_iff {g z : Time} {Q : Lock → Nat → Prop} :
+    CastRowSources r g rh z Q ↔
   ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
     ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-      HonestTargetsOnLineBefore r rh P j →
-      (∃ Q₀ : Lock → Nat → Prop, AttSourcedByLock r Q₀ rh ∧
+      HonestTargetsOnLineBefore r (resetCut r g) rh P j →
+      (∃ Q₀ : Lock → Nat → Prop, AttSourcedByLock r (resetCut r g) Q₀ rh ∧
         CountedHonest r Q₀ ∧
         ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root) →
       HighAt r rh P.root →
@@ -247,7 +247,7 @@ theorem castCover_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hVC : CastVoterCover r ((g / (4 * r.1.ΔAC)).toNat + 3) g rh z)
-    (hRows : CastRowSources r rh z (fun l n =>
+    (hRows : CastRowSources r g rh z (fun l n =>
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)) :
     CastCover r z (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
@@ -266,7 +266,7 @@ theorem castCover_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     linarith
   have hjl := emittedAt_lt_length hv ha
   have hA₀ :=
-    attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
+    attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   have hlines : ∀ l' n', n' ≤ j →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l' n' →
       RootsComparable r l'.target.root P.root :=
@@ -294,7 +294,7 @@ theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hVC : ∀ z, CastVoterCover r ((g / (4 * r.1.ΔAC)).toNat + 3) g rh z)
     (hRows : ∀ aR u z, DrainedFrom r g rh aR u z →
-      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r rh z
+      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g rh z
         (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
           n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z))
     (hFT : ∀ aR u z, DrainedFrom r g rh aR u z →
@@ -304,8 +304,8 @@ theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh :=
   jointCarryStep_iff.mpr fun aR u z hD hF _ =>
     lockCarryCore_of_castCover hv hnc
-      (fgAtCast_of_sources hv hnc hD.few
-        (attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF))
+      (fgAtCast_of_sources hv hnc hD.few (resetCut_le_horizon hD)
+        (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
         (fun _ _ h hn hz => ⟨h, hn, hz⟩) (fun _ _ hl => (highLock_iff.mp hl.1).2))
       (castCover_of_voterCover hv hnc hD hF (hVC z) (hRows aR u z hD hF))
       (castLockLine_of_firstTransfer hv hnc hF
@@ -316,7 +316,7 @@ theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 theorem jointCarryStep_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hRows : ∀ aR u z, DrainedFrom r g rh aR u z →
-      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r rh z
+      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g rh z
         (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
           n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z))
     (hFT : ∀ aR u z, DrainedFrom r g rh aR u z →

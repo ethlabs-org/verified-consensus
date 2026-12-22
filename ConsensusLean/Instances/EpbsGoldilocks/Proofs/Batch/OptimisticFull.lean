@@ -117,7 +117,7 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
         (promptBallot_runExtends hv hPH hH hd hds hdH))
       (Nat.findGreatest_le _) (hcutU u hu).1 (hcutU u hu).2
   have hTL : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
-      HonestTargetsOnLineBefore r rh b (((epbsSystem ep V).trace r).endCut u) :=
+      HonestTargetsOnLineBefore r (resetCut r g) rh b (((epbsSystem ep V).trace r).endCut u) :=
     fun u hu => honestTargetsOnLineBefore_of_lines hcoh hA (hlines u hu)
   have hh : ∀ k, b ∈ (Reads.atCut r v k).node.fg.tree →
       rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := fun _ hbk =>

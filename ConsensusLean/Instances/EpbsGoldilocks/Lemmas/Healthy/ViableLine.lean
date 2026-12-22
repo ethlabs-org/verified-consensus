@@ -38,7 +38,7 @@ holding a block of `b`'s root above its finalized block
 theorem viableHead_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
     (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r rh b k)
+    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
     (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)
@@ -90,7 +90,8 @@ theorem viableHead_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Ti
       (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX (by rw [hσ]; exact hh)
       (fun Y hY => hslot Y (hT hY))
     obtain ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn (hT hY) ha haH
-    rcases honestTargetsOnLineBefore_iff.mp hTL j hj _ t o hs ho haH a hom hH v k hk E (hT hE) hEr X
+    rcases honestTargetsOnLineBefore_iff.mp hTL j hj _ t o hs ho
+        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hom hH v k hk E (hT hE) hEr X
         hbk rfl with h | h
     · exact Or.inl (restrict h hX)
     · exact Or.inr (restrict h hE)

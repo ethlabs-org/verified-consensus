@@ -60,7 +60,7 @@ from any floor after `g`). -/
 theorem castRowSources_at (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) :
-    CastRowSources r rh z (HighHeld r σ rh z) := by
+    CastRowSources r g rh z (HighHeld r σ rh z) := by
   apply castRowSources_iff.mpr
   intro l n hl P _ _ a j _ hjz hlt _ hSources _ q hq hqa hqh st hst hf hlo hhi hP hFP _
   obtain ⟨Q, hA, hCH, hLines⟩ := hSources
@@ -114,7 +114,7 @@ theorem castCover_at [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hjl := emittedAt_lt_length hv ha
   have hF3 := hF.mono hσ3
   have hA₀ :=
-    attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF3)
+    attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF3)
   have hlines : ∀ l' n', n' ≤ j →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l' n' →
       RootsComparable r l'.target.root P.root :=
@@ -143,8 +143,8 @@ theorem lockCarryCore_at [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3) :
     LockCarryCore r z (HighHeld r σ rh z) :=
   lockCarryCore_of_castCover hv hnc
-    (fgAtCast_of_sources hv hnc hD.few
-      (attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+    (fgAtCast_of_sources hv hnc hD.few (resetCut_le_horizon hD)
+      (attSourcedByLock_high hv hnc
         (highSourceFloor_of hv hnc hD (hF.mono hσ3)))
       (fun _ _ h hn hz => ⟨h.mono hσ3, hn, hz⟩) (fun _ _ hl => (highLock_iff.mp hl.1).2))
     (castCover_at hv hnc hD hF hσ hσ3)

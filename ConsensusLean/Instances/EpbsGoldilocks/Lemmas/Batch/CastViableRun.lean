@@ -62,9 +62,10 @@ theorem releasedTarget_fullSide (hv : (epbsSystem ep V).Valid r)
   have hinjH : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
   have hXh : X ∈ HeldBlocks r := FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i, hX⟩
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   obtain ⟨l, hl, T, hT, hTr, Lb, hL, hLr, hTL⟩ :=
-    attSourcedByLock_iff.mp hA j' w t o hs ho hw a hm hH
+    attSourcedByLock_iff.mp hA j' w t o hs ho
+      (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs hw) a hm hH
   obtain rfl : T = X := hcoh.1 hT hXh (hTr.trans hXr.symm)
   obtain ⟨d, jd, hjd, hd, hds, hdA, hdH⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
   obtain ⟨R, hR, hRr, T', hT', hT'r, hRT'⟩ := ballotAbove_iff.mp hdA

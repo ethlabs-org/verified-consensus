@@ -151,13 +151,18 @@ noncomputable def propItem (S : Sym) (s : Nat)
   ⟨Wire.parentRef epH.genesisRoot d.head.root, s, S.ac.input, propAttsS S d.head,
     {h with paymentEvidence := proposalEvidenceC spH (eraseState S.ac) S.c S.time}⟩
 
+/-- The parent envelope a proposer attaches for a FULL binding: the held one that binds the head. -/
+noncomputable def propEnv (S : Sym) (h : Header spH.n) (H : Blk) : Option (Envelope N) :=
+  if h.parentPayload.isSome then
+    (S.ac.envelopes.find? fun e => decide (e.1.Binds H id)).map Prod.fst else none
+
 /-- The action of a duty: state, new release checks, candidates. -/
 noncomputable def actN (S : Sym) : PH.Duty →
     Sym × List (Family.ReleaseCheck N) × List (Model.Msg PH.Item PH.Body × List PH.Object)
   | .tick t =>
     let r := tickC spH (eraseState S.ac) S.c S.F S.hr t S.key
-    ({S with ac := r.1, outbox := [], forwards := []}, [], S.outbox ++ emitC S.seen r.2 ++
-      (S.forwards ++ fwdC S.seen S.key S.time S.ac r.1 [] (r.2.map (·.msg)) none).map
+    ({S with ac := r.1, outbox := [], forwards := []}, [], S.outbox ++ emitC r.2 ++
+      (S.forwards ++ fwdC S.key S.time S.ac r.1 [] (r.2.map (·.msg)) none).map
         Family.forwardCandidate)
   | .receive t => ({S with time := t, outbox := [], forwards := []}, [],
       S.outbox ++ S.forwards.map Family.forwardCandidate)
@@ -177,7 +182,8 @@ noncomputable def actN (S : Sym) : PH.Duty →
     let r := proposalC spH (eraseState S.ac) S.c S.F S.hr S.time
     match r.2 with
     | none => ({S with ac := r.1}, [], [])
-    | some (d, h) => ({S with ac := r.1}, [], [(.item (propItem S s d h), signedOf S.seen)])
+    | some (d, h) => ({S with ac := r.1}, [],
+      [(.item (propItem S s d h), carriedC S.key (propItem S s d h) (propEnv S h d.head))])
 
 def NotPropose : PH.Duty → Prop
   | .propose _ => False
@@ -216,7 +222,15 @@ theorem act_propose {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) (s
   · rename_i d h hdh
     rw [hdh]
     dsimp only
-    erw [he, filter_signed]
+    erw [he, carriedC_eq]
+    have hpe : propEnv S h d.head = if h.parentPayload.isSome then
+        (S.ac.envelopes.find? fun e => @decide (e.1.Binds d.head id)
+          (Classical.propDecidable _)).map Prod.fst else none := by
+      unfold propEnv
+      split
+      · congr 2; funext e; exact decide_eq_decide.mpr Iff.rfl
+      · rfl
+    rw [hpe]
     unfold propItem
     rw [propAttsS_eq hS]
     rfl
@@ -275,12 +289,24 @@ noncomputable def runN (v : VH) : Nd × List PH.Object → List PH.Duty → Nd �
       runN v ((dutyN v p.1 d).1, p.2 ++ (dutyN v p.1 d).2) ds
     else runN v p ds
 
-/-- A selected duty's candidates are all selected and release well. -/
+/-- The node has seen everything its proposal carries. -/
+def PropSeen (S : Sym) : PH.Duty → Prop
+  | .propose s => ((actN S (.propose s)).2.2.all fun c => c.2.all fun y : Obj =>
+    decide (y ∈ S.seen)) = true
+  | _ => True
+
+noncomputable instance (S : Sym) (d : PH.Duty) : Decidable (PropSeen S d) := by
+  cases d <;> dsimp only [PropSeen] <;> infer_instance
+
+/-- A selected duty's candidates are all selected and release well, and a proposal carries only
+objects the node has seen. -/
 def DutyOk (v : VH) (x : Nd) (d : PH.Duty) : Prop :=
   (∀ c ∈ (actN x.S d).2.2, baseH.ownKey v ∈ baseH.sel (PH.candidateRole d c.1)) ∧
+    PropSeen x.S d ∧
     ReleaseOk ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ (signN v d (actN x.S d).2.2)
 
-noncomputable instance (v : VH) (x : Nd) (d : PH.Duty) : Decidable (DutyOk v x d) := by
+noncomputable instance decDutyOk (v : VH) (x : Nd) (d : PH.Duty) :
+    Decidable (DutyOk v x d) := by
   unfold DutyOk; infer_instance
 
 def RunOk (v : VH) : Nd × List PH.Object → List PH.Duty → Prop
@@ -310,7 +336,7 @@ theorem actN_seen (S : Sym) (d : PH.Duty) : (actN S d).1.seen = S.seen := by
   | propose s => dsimp only [actN]; split <;> rfl
   | _ => rfl
 
-theorem actN_out {S : Sym} (h : OutOk S) (d : PH.Duty) :
+theorem actN_out {S : Sym} (h : OutOk S) (d : PH.Duty) (hp : PropSeen S d) :
     OutOk (actN S d).1 ∧ ∀ c ∈ (actN S d).2.2, fwdB c.1 = false → ∀ y ∈ c.2, y ∈ S.seen := by
   have hnil : ∀ T : Sym, (∀ y ∈ T.relay, y ∈ T.seen) →
       OutOk {T with outbox := [], forwards := []} :=
@@ -325,7 +351,7 @@ theorem actN_out {S : Sym} (h : OutOk S) (d : PH.Duty) :
     rcases List.mem_append.1 hc with hc | hc
     · rcases List.mem_append.1 hc with hc | hc
       · exact h.1 c hc y hy
-      · exact emitC_sub _ _ c hc y hy
+      · rw [emitC_nil _ c hc] at hy; cases hy
     · exact (hfw hc hw).elim
   | receive t =>
     refine ⟨hnil _ h.2, fun c hc hw y hy => ?_⟩
@@ -356,10 +382,15 @@ theorem actN_out {S : Sym} (h : OutOk S) (d : PH.Duty) :
       · refine ⟨h, fun c hc _ y hy => ?_⟩
         rw [List.mem_singleton] at hc; subst hc; exact absurd hy List.not_mem_nil
   | propose s =>
-    dsimp only [actN]; split
-    · exact ⟨h, fun _ h => absurd h List.not_mem_nil⟩
-    · refine ⟨h, fun c hc _ y hy => ?_⟩
-      rw [List.mem_singleton] at hc; subst hc; exact signedOf_sub _ y hy
+    refine ⟨?_, fun c hc _ y hy => of_decide_eq_true (p := (show Obj from y) ∈ S.seen)
+      (List.all_eq_true.1 (List.all_eq_true.1 hp c hc) y hy)⟩
+    dsimp only [actN]; split <;> exact h
+
+/-- `OutOk` survives a duty whatever a proposal carries. -/
+theorem actN_outOk {S : Sym} (h : OutOk S) (d : PH.Duty) : OutOk (actN S d).1 := by
+  cases d with
+  | propose s => dsimp only [actN]; split <;> exact h
+  | _ => exact (actN_out h _ (by trivial)).1
 
 theorem actN_fr {S : Sym} (h : FrS S) (hS : S.Ok) (d : PH.Duty) : FrS (actN S d).1 := by
   cases d with
@@ -398,11 +429,11 @@ theorem dutyStep_N {es : List (Event VH PH.Object)} (v : VH) (x : Nd) (d : PH.Du
       Good (dutyN v x d).1 := by
   have hstep := dutyStep_eq (es := es) (hz := hz) (E := x.E) hsel (act_eq hx.ok x.rc (d := d))
   rw [signedCandidate_eq (es := es) (hz := hz) hsel _ h.1] at hstep
-  have ho := actN_out hx.out d
+  have ho := actN_out hx.out d h.2.1
   obtain ⟨h1, h2⟩ := releaseAll_eq (baseH.ownKey v) _ ⟨_, _, x.E⟩
     ⟨hx.ok.actN d, closed_of_seen (actN_seen x.S d) hx.closed,
       fun y hy => hx.inE y (by rw [← actN_seen x.S d]; exact hy), ho.1, actN_fr hx.fr hx.ok d⟩
-    (signN_carried fun c hc y hy => by rw [actN_seen]; exact ho.2 c hc y hy) h.2
+    (signN_carried fun c hc y hy => by rw [actN_seen]; exact ho.2 c hc y hy) h.2.2
   exact ⟨hstep.trans h1, h2⟩
 
 theorem runDuties_eq {es : List (Event VH PH.Object)} (v : VH) : ∀ (ds : List PH.Duty)
@@ -533,7 +564,7 @@ noncomputable instance (v : VH) (t : Time) (x : Nd) (o : PH.Object) :
   exact @instDecidableAnd _ _ (@instDecidableAnd _ _ (by unfold Stable; infer_instance)
     (decPfOk _ _)) (@instDecidableAnd _ _ (List.decidableBAll _ _)
     (@instDecidableAnd _ _ (decReleaseOk _ _) (@instDecidableAnd _ _
-        (by unfold DutyOk; infer_instance)
+        (decDutyOk _ _ _)
       (decReleaseOk _ _))))
 
 set_option maxHeartbeats 400000 in

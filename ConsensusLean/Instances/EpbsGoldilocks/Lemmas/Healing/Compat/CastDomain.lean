@@ -752,7 +752,9 @@ theorem deadline_tick_row_carrier_by (hv : (epbsSystem ep V).Valid r)
     (hhi : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
     {P Y : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hY : Y ∈ st.tree)
     (hFP : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F P)
-    {Q : Lock → Nat → Prop} (hC : CountedBefore r Q) {H : Nat} (hA : AttSourcedByLockBy r Q H z)
+    {Q : Lock → Nat → Prop} (hC : CountedBefore r Q) {H : Nat} {cut : Time}
+    (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLockBy r cut Q H z)
     (hLines : ∀ L n, n ≤ j → Q L n → RootsComparable r L.target.root P.root)
     {att : Goldilocks.FG.Att (Fintype.card V)} (hatt : att ∈ Y.fgPayload)
     (hh : r.2.point.HonestAt (r.2.key att.val) r.2.horizon) (hH : H < att.h) :
@@ -768,7 +770,8 @@ theorem deadline_tick_row_carrier_by (hv : (epbsSystem ep V).Valid r)
   have hiz : r.2.cutTime (i + 1) ≤ z :=
     (cutTime_le hv (by omega : i + 1 ≤ j + 1) (List.getElem?_eq_some_iff.mp he).1).trans hjz
   obtain ⟨L, hL, T, hT, hTr, O, hO, hOr, hTO⟩ :=
-    attSourcedByLockBy_iff.mp hA i _ t o hs ho hiz hh att hm hH
+    attSourcedByLockBy_iff.mp hA i _ t o hs ho hiz
+      (honestAt_max_of_horizon hv hcut hs hh) att hm hH
   rcases lt_or_ge L.slot a.slot with hlt | hge
   · exact ⟨L, i + 1, hij, hL, hlt.le, T, hT, hTr, Or.inl hlt, O, hO, hOr, hTO⟩
   have hΔ := r.1.ΔAC_pos
@@ -933,7 +936,7 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     {Q : Lock → Nat → Prop}
     (hCH : ∀ L n, Q L n → ∃ c k, k < n ∧ EmittedAt r c k ∧ c.slot = L.slot ∧
       BallotAbove r L.target.root c ∧ r.2.point.HonestAt (r.2.key c.signer) r.2.horizon)
-    {H : Nat} (hA : AttSourcedByLockBy r Q H z)
+    {H : Nat} (hA : AttSourcedByLockBy r (resetCut r g) Q H z)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
     (hvh : r.2.point.HonestAt v q.time) (hjz : evtTime r j ≤ z) (hs : 0 < a.slot)
@@ -975,8 +978,9 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
   rcases hdl.lt_or_eq with hEarly | hdl
   · obtain ⟨L, i, hij, hL, hcase, T, hT, hTr, O, hO, hOr, hTO⟩ :=
       early_cast_row_source_by hv hj hEarly (hhi hY) hatt hh hCH
-        (fun i w t o hij hs ho => attSourcedByLockBy_iff.mp hA i w t o hs ho
-          ((cutTime_le hv (by omega : i + 1 ≤ j + 1) hj).trans hjz)) hhH
+        (fun i w t o hij hs ho hw => attSourcedByLockBy_iff.mp hA i w t o hs ho
+          ((cutTime_le hv (by omega : i + 1 ≤ j + 1) hj).trans hjz)
+          (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs hw)) hhH
     refine ⟨L, i + 1, by omega, hL, ?_, ?_, T, hT, hTr, O, hO, hOr, hTO⟩
     · exact hcase.elim Nat.le_of_lt (fun h => h.1.le)
     rcases hcase with hlt | ⟨-, htick, c, k, hk, hc, hcs, hcO, hct, hcH⟩
@@ -1013,7 +1017,7 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
       (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le a.slot 1) (by positivity))
     obtain ⟨L, n, hn, hL, hLs, T, hT, hTr, hcase, O, hO, hOr, hTO⟩ :=
       deadline_tick_row_carrier_by hv hnc hD.reset.net hq ha hvj hjz he hg' hr hlo hhi hP hY hAnc
-        hC hA hLines hatt hh hhH
+        hC (resetCut_le_horizon hD) hA hLines hatt hh hhH
     exact ⟨L, n, hn, hL, hLs, hcase.imp id (local_row hTr), T, hT, hTr, O, hO, hOr, hTO⟩
 
 /-- Cast row sources from run-wide attestation sourcing. -/
@@ -1027,7 +1031,7 @@ theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
     {Q : Lock → Nat → Prop}
     (hCH : ∀ L n, Q L n → ∃ c k, k < n ∧ EmittedAt r c k ∧ c.slot = L.slot ∧
       BallotAbove r L.target.root c ∧ r.2.point.HonestAt (r.2.key c.signer) r.2.horizon)
-    {H : Nat} (hA : AttSourcedByLock r Q H)
+    {H : Nat} (hA : AttSourcedByLock r (resetCut r g) Q H)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
     (hvh : r.2.point.HonestAt v q.time) (hjz : evtTime r j ≤ z) (hs : 0 < a.slot)

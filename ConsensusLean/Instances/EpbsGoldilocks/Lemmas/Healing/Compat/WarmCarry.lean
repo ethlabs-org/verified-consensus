@@ -109,9 +109,10 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     · obtain ⟨a, k, hk, ha, has, hKa, -⟩ := countedBallot_joint hv hF (highLock_iff.mp hKl).1
       exact rootsComparable_of_common_ballot hcoh hKa
         (hPrior a k (hk.trans_le hm) ha (has ▸ hKL))
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
-  rcases slowCarry_castFinalized_of_sources hv hnc hD.few hA hL hHigh hQ hQb hHon
+  rcases slowCarry_castFinalized_of_sources hv hnc hD.few (resetCut_le_horizon hD) hA hL hHigh hQ
+    hQb hHon
     hLines with h | hFP
   · exact h
   have hT := honestTargetsOnLineBefore_of_lines hcoh hA hLines

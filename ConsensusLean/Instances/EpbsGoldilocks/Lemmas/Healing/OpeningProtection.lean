@@ -204,7 +204,7 @@ theorem opening_heads_next [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i :
   have hbh := hHigh_of_drained hv hclean.2 hD hF hK hk hkz hcs.ge hBH (congrArg Node.root hct) hT
   have hslotj : ∀ C ∈ (Reads.atCut r (r.2.key b.signer) j).node.fg.tree, C.slot ≤ B.slot + 1 :=
     fun C hC => hbs ▸ castCut_slot_le hv hq hem C (Family.fg_blocks_mono hv _ (Nat.le_succ j) hC)
-  have hA := attSourcedByLock_high hv hclean.2 (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hclean.2
     (highSourceFloor_of hv hclean.2 hD hF)
   have hFb := finalized_anc_candidate_run hv hclean.2 hD hA (emittedAt_lt_length hv hk) hx hT hbh
     hjl.le hvj hlines hslotj
@@ -380,7 +380,7 @@ theorem openingFloorBelow [ep.Stock] {g aR z : Time} {i : Nat}
     have hinj := coh.1.mono (honestBlocks_subset_held (r := r))
     obtain ⟨X', hX', hX'r, hBX'⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, W, ∅⟩) hinj hBH hW
     exact Or.inr (hinj hX' hX (hX'r.trans hXr.symm) ▸ hBX')
-  have hA := attSourcedByLock_high hv hclean.2 (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hclean.2
     (highSourceFloor_of hv hclean.2 hD hF)
   have hy : r.2.point.HonestAt y (r.2.cutTime j) := ready.2.2.1
   rcases voterFinalized_comparable hv hclean.2 hD hA (emittedAt_lt_length hv hk) hx hT hHigh

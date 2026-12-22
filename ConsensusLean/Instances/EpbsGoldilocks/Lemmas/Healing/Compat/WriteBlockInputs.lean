@@ -63,7 +63,7 @@ def EarlyAttestLocksOld (r : (epbsSystem ep V).Run) (C : Beacon (Fintype.card V)
     Prop :=
   ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
     ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) →
-    r.2.point.HonestAt w r.2.horizon →
+    r.2.point.HonestAt w t →
     ∀ pre post, (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
     ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, l.fast = true →
       l.slot < C.slot ∨ RootsComparable r l.target.root C.root
@@ -80,20 +80,13 @@ theorem writeBlock_lineTargets (hv : (epbsSystem ep V).Valid r)
     {C : Beacon (Fintype.card V)} (hVoted : LineVotedBy r C z) {k : Nat}
     (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z)
     (hOld : EarlyAttestLocksOld r C k) :
-    HonestTargetsOnLineBefore r rh C k := by
+    HonestTargetsOnLineBefore r (resetCut r g) rh C k := by
   have hcoh := heldBlocks_coherent hv hnc
-  have hRC := resetCut_le_horizon hD
   have hfloor := highSourceFloor_of hv hnc hD hF
   rw [honestTargetsOnLineBefore_iff]
   intro j hj w t o hs ho hwH a hm hH z' i _ st X hX hXr Y hY hYr
   obtain ⟨pre, post, hds, he, haw, l, hlm, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    highLock_of_release hv hnc hfloor hs ho hm hH fun he hft => hwH
-      (r.2.point.faultyAt_mono (max_le hRC (by
-        have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-        have h := (show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)
-        rw [show r.2.events[j] = .tick w t from Option.some.inj
-          ((List.getElem?_eq_getElem hjl).symm.trans he)] at h
-        exact h.2)) hft)
+    highLock_of_release hv hnc hfloor hs ho hm hH fun _ => hwH
   have hfast : l.fast = true := by
     rcases jointLock_iff.mp (highLock_iff.mp hl).1 with h | h
     · obtain ⟨_, _, _, _, hf, _⟩ := honestFastLock_iff.mp h
@@ -101,7 +94,9 @@ theorem writeBlock_lineTargets (hv : (epbsSystem ep V).Valid r)
     · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hf, _⟩ := h
       exact hf
   have hcmp : RootsComparable r l.target.root C.root := by
-    rcases hOld j hj w t o hs ho a hm hwH pre post hds l hlm hfast with hls | hcmp
+    rcases hOld j hj w t o hs ho a hm
+        (fun hf => hwH (r.2.point.faultyAt_mono (le_max_right _ _) hf)) pre post hds l hlm hfast
+          with hls | hcmp
     · obtain ⟨b, jb, hb, hbz, hCb, hbA⟩ := lineVotedBy_iff.mp hVoted
       have hn : j + 1 ≤ r.2.events.length := hj.trans_le hk
       exact rootsComparable_of_common_ballot hcoh
@@ -168,7 +163,7 @@ def SlotStartAttestLocks (r : (epbsSystem ep V).Run) (C : Beacon (Fintype.card V
     r.2.point.HonestAt (r.2.key b.signer) r.2.horizon ∧ b.target.root = C.root) →
   ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
     ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) →
-    r.2.point.HonestAt w r.2.horizon → 4 * r.1.ΔAC * (C.slot : Int) ≤ t →
+    r.2.point.HonestAt w t → 4 * r.1.ΔAC * (C.slot : Int) ≤ t →
     t < 4 * r.1.ΔAC * (C.slot : Int) + r.1.ΔAC →
     ∀ pre post, (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
     ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, l.fast = true →
@@ -180,7 +175,7 @@ theorem slotStartAttestLocks_iff {C : Beacon (Fintype.card V)} {k : Nat} :
       r.2.point.HonestAt (r.2.key b.signer) r.2.horizon ∧ b.target.root = C.root) →
     ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
       ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) →
-      r.2.point.HonestAt w r.2.horizon → 4 * r.1.ΔAC * (C.slot : Int) ≤ t →
+      r.2.point.HonestAt w t → 4 * r.1.ΔAC * (C.slot : Int) ≤ t →
       t < 4 * r.1.ΔAC * (C.slot : Int) + r.1.ΔAC →
       ∀ pre post, (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
       ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, l.fast = true →
