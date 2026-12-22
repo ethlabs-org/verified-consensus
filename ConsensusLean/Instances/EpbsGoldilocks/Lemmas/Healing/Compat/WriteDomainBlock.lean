@@ -22,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ViableLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # `WriteDomain` from the slot's honest early-voted block
 
@@ -90,37 +91,19 @@ theorem writeFinalLine_of_lineTargets (hv : (epbsSystem ep V).Valid r)
   have hcmp : Goldilocks.Anc (HeldBlocks r) L st.F ∨ Goldilocks.Anc (HeldBlocks r) st.F L := by
     -- fewer than `q` validators faulty at the horizon
     let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-    have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-        hD.2.2.1.2.1.1
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hf])
-    have hcard : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-        ext k
-        simp [Hs, EnvPoint.HonestAt]
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
     have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r v (a + 1))).toParams.fg.q -
-        (Family.params (Reads.atCut r v (a + 1))).toParams.n := by
-      rw [hcard]
-      change r.2.point.faultCount r.2.horizon <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-      omega
-    have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (a + 1))).toParams.fg.q := by
-      rw [hcard]
-      change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-      omega
+        (Family.params (Reads.atCut r v (a + 1))).toParams.n :=
+      (healthy_fgShareBudget hD.2.2.1).honestKeys
+    have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (a + 1))).toParams.fg.q :=
+      (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
     have common {D : Beacon (Fintype.card V)} (h1 : Goldilocks.Anc (HeldBlocks r) L D)
         (h2 : Goldilocks.Anc (HeldBlocks r) st.F D) :
         Goldilocks.Anc (HeldBlocks r) L st.F ∨ Goldilocks.Anc (HeldBlocks r) st.F L :=
       Goldilocks.Anc.total hcoh h1 h2
     by_cases hhighJ : resetHeight r g + 1 ≤ K.hj
     · -- the justification is honestly attested above the reset height, on `C`'s line
-      obtain ⟨Y, hY, a', ha', haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hRK hq hhighJ
+      obtain ⟨Y, hY, a', ha', haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hRK
+          (ProtocolBlocks.certRows_of_card hRK hq) hhighJ
       obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha' haH
       have hJm : K.J ∈ K.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hRK).2.1
       have hFJ : Goldilocks.Anc (HeldBlocks r) K.F K.J :=
@@ -135,10 +118,8 @@ theorem writeFinalLine_of_lineTargets (hv : (epbsSystem ep V).Valid r)
       have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i')).1
       have hheld₂ : (Reads.atCut r y i').node.fg.tree ⊆ HeldBlocks r :=
         fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i', h⟩
-      have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hRK hR₂ hcoh hheldK hheld₂ hV
-        (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv
-          (S := HeldBlocks r) (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheldK hY, h⟩)
-          (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld₂ hY, h⟩) hav) hX (by omega)
+      have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hRK hR₂ hcoh hheldK hheld₂
+          (FGProjection.RunCuts.certsAgreeWith_of_held r hv hRK hR₂ hheldK hheld₂ hV) hX (by omega)
       obtain rfl : X = L := hinj (store_subset_honestBlocks hv hi' hy hX) hL (hXr.trans hLr.symm)
       exact Or.inr (hFF.trans (Goldilocks.Anc.mono hheld₂ hFX))
   rcases hcmp with hLF | hFL

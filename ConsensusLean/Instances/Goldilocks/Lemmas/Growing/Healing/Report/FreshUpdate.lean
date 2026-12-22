@@ -203,7 +203,6 @@ theorem honest_vote_early_pool_before_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
@@ -215,7 +214,7 @@ theorem honest_vote_early_pool_before_at
     (hit : tr.time i ≤ tr.time j) (hK : CommitteeHalfUpTo tr H K g b) :
     e.msg ∈ (tr.projAC.state y j).pool u ∧
       (tr.projAC.state y j).voteStamp e.msg < AC.ETime.of (sp.ts u + 2 * sp.Δ) := by
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch (hrun.time_nonneg j) hjb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch (hrun.time_nonneg j) hjb
   exact honest_vote_early_pool_before_atWith
     (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hS hmargin hy hc ht
     (fun k hkj hk => hnr y k (hrun.antitone (hrun.time_mono hkj) hy)
@@ -349,7 +348,6 @@ theorem unanimous_early_pool_of_blockStamp_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPs : P.slot = u)
@@ -369,7 +367,7 @@ theorem unanimous_early_pool_of_blockStamp_at
       AC.resolutionTime (tr.projAC.state y j) ell.frame v <
         AC.ETime.of (sp.ts u + 2 * sp.Δ) ∧
       ∀ v' ∈ (tr.projAC.state y j).pool u, v'.val = x → v' = v := by
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch (hrun.time_nonneg j) hjb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch (hrun.time_nonneg j) hjb
   exact unanimous_early_pool_of_blockStamp_atWith
     (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hS hmargin hPs hun hy hc ht
     (fun k hkj hk => hnr y k (hrun.antitone (hrun.time_mono hkj) hy)
@@ -385,7 +383,6 @@ theorem unanimous_early_pool_of_acceptance_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
@@ -405,11 +402,11 @@ theorem unanimous_early_pool_of_acceptance_at
       ∀ v' ∈ (tr.projAC.state y j).pool u, v'.val = x → v' = v := by
   have hgu : gbar g ≤ sp.ts u := by linarith [sp.toParams.hΔ]
   have hshort : sp.ts u + sp.Δ ≤ tr.time j := by linarith [sp.toParams.hΔ]
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (show 0 ≤ sp.ts u + sp.Δ by
       linarith [AC.gbar_nonneg g, sp.toParams.hΔ]) (hshort.trans hjb)
   have hvotes := honest_votes_of_joined_before_at hS hgu hjoin
-  exact unanimous_early_pool_of_blockStamp_at hrun hnc hsvc hawake hf hcatch hnr
+  exact unanimous_early_pool_of_blockStamp_at hrun hnc hsvc hawake hcatch hnr
     hmargin hPs hun hy hc ht hjb hPt
     (blockStamp_early_of_historical_acceptance_at hrun hnc hsvc hnr hgu hz ha hta hy hc ht hPt)
     (fun x hx hxK => by
@@ -682,7 +679,6 @@ theorem unanimous_update_selection_at
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
@@ -723,10 +719,10 @@ theorem unanimous_update_selection_at
     exact ⟨ella, ((Trace.upTo_callAt _).mp hca).2, hea⟩
   have hta : tr.time (kP + 1) = sp.ts u := hta'.trans htime
   have hza : z ∈ H (tr.time (kP + 1)) := hta' ▸ hzk
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (hrun.time_nonneg k) hkb
   have hshort : sp.ts u + sp.Δ ≤ tr.time k := by linarith
-  have hSv := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hSv := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (show 0 ≤ sp.ts u + sp.Δ by linarith [AC.gbar_nonneg g]) (hshort.trans hkb)
   have hvotes := honest_votes_of_joined_before_at hSv hgu hjoin
   obtain ⟨hconf, hfast⟩ := unanimous_update_selection_of_acceptance_atWith

@@ -18,18 +18,16 @@ public section
 /-! # The healed frontier after the deep quarantine
 
 From reset premises up to a time `T` with the drain of the reset at least `4Δ` before `T`, and the
-healthy participation from `ḡ` through `b ≥ T` (awake honest nodes, faults below a third,
-committee faults below `βK`) and the reset service, the healed family
-of the reset at the floors `(cleanLabel a + k + 2, cleanLabel a + 2k + 1)` is pairwise compatible
-and extended by every later honest vote through `b` (`healthy_healed_frontier_at`). Conviction
-below a third through `b` follows from the faults through `b` (`chainConvictedBelowUpTo_of_faults`):
-the frontier reads conviction only for readers honest by `b`.
+healthy participation from `ḡ` through `b ≥ T` (awake honest nodes, committee faults below `βK`),
+the certificate facts `FaultyFail` and `CertsAgree` through `b` and the reset service, the healed
+family of the reset at the floors `(cleanLabel a + k + 2, cleanLabel a + 2k + 1)` is pairwise
+compatible and extended by every later honest vote through `b` (`healthy_healed_frontier_at`). No
+quorum rule is assumed.
 
-The hand-over core is built at `T` (`HandoverCore.of_reset`); the slot and committee counts from
-its lock floor through `b` come from the healthy participation (`sleepyBoundsFrom_of_faultBoundAt`
-and the committee bound below); `healed_frontier_at` then gives the frontier at every label. At
-`T = c_z + 4DΔ` the reset premises are inside the deep quarantine, so the seed uses only
-pre-expiry facts. -/
+The hand-over core is built at `T` (`HandoverCore.of_reset`); the committee counts from its lock
+floor through `b` come from the healthy participation (`faultBoundK_of_awake_at`);
+`healed_frontier_at` then gives the frontier at every label. At `T = c_z + 4DΔ` the reset premises
+are inside the deep quarantine, so the seed uses only pre-expiry facts. -/
 
 namespace Consensus.Goldilocks.Healing.Growing
 
@@ -53,26 +51,6 @@ private theorem awake_joined_of_awake (hrun : Consensus.Goldilocks.Growing.Goldi
   intro u hu hut
   exact hawake y u (hrun.antitone hut hy) (by linarith [le_max_right 0 (t - (8 * sp.Δ - 1) - 1)])
     (hut.trans htb)
-
-/-- **The population count from `c_z` through `b`**: the nodes compromised by `d ∈ [t, b]` are
-fewer than those honest at `d`, awake and joined at `t`. -/
-private theorem faultBoundAt_of_awake (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer
-      dg H tr ini)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
-    {t d : Time} (ht : cutZ sp.toParams g ≤ t) (htd : t ≤ d) (hdb : d ≤ b) :
-    tr.FaultBoundAt H t d := by
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
-  have hsub : H d ⊆ {y | y ∈ H d ∧ tr.awake y t ∧ tr.JoinedAt y t} := fun y hy =>
-    ⟨hy, awake_joined_of_awake hrun hawake ht (htd.trans hdb) (hrun.antitone htd hy)⟩
-  have hle := Set.ncard_le_ncard hsub
-  have hn : (H d).ncard + (H d)ᶜ.ncard = sp.n := by
-    rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
-  have h3 := hf d (ht0.trans htd) hdb
-  have hpos := sp.toParams.hn
-  have hn' : sp.n = sp.toParams.n := rfl
-  exact lt_of_lt_of_le (by omega : (H d)ᶜ.ncard < (H d).ncard) hle
 
 /-- **CS at a slot committee from `c_z` through `b`** (the argument of `faultBoundK_late_at`):
 the faulty members at `d ∈ [t, b]` of a slot committee from `ḡ` are fewer than its members honest
@@ -111,94 +89,21 @@ private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {βK :
   unfold AC.FaultBoundK
   exact lt_of_lt_of_le (by omega) (Set.ncard_le_ncard hsub)
 
-/-- **Conviction below a third from faults below a third at every time**: a validator with a
-slashable pair among the attestations on the chains held by two readers, honest at `t` and `t'`,
-is compromised by `max t t'` (`held_atts_safe_at`), and fewer than a third are. -/
-theorem chainConvictedBelow_of_faults (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer
-      dg H tr ini)
-    (hf : ∀ t, 0 ≤ t → 3 * (H t)ᶜ.ncard ≤ sp.n - 1) :
-    Compose.Growing.ChainConvictedBelow tr H := by
-  classical
-  refine Compose.Growing.chainConvictedBelow_iff.2 fun y z i j t t' ht hi hy ht' hj hz X₁ _ X₂ _ W
-    hW => ?_
-  set d := max t t'
-  have hheld : ∀ c ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-      (∃ Y ∈ (tr.state y i).fg.tree, c ∈ Y.fgPayload) ∨
-        ∃ Y ∈ (tr.state z j).fg.tree, c ∈ Y.fgPayload := by
-    rintro c (⟨Y, hY, -, hc⟩ | ⟨Y, hY, -, hc⟩)
-    · exact Or.inl ⟨Y, hY, hc⟩
-    · exact Or.inr ⟨Y, hY, hc⟩
-  have hsub : (W : Set (Fin sp.n)) ⊆ (H d)ᶜ := by
-    intro v hv hvd
-    obtain ⟨a, ha, b', hb, hav, hab⟩ := hW v hv
-    have hav' : a.val ∈ H d := hav ▸ hvd
-    have hyd := le_max_left t t'
-    have hzd := le_max_right t t'
-    rcases hheld a ha with ha' | ha' <;> rcases hheld b' hb with hb' | hb'
-    · exact held_atts_safe_at hrun ht hi hy ht hi hy hyd hyd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht hi hy ht' hj hz hyd hzd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht' hj hz ht hi hy hzd hyd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht' hj hz ht' hj hz hzd hzd a b' ha' hb' hav' hab
-  have hle : W.card ≤ (H d)ᶜ.ncard := by
-    rw [← Set.ncard_coe_finset]
-    exact Set.ncard_le_ncard hsub
-  have h3 := hf d (ht.trans (le_max_left _ _))
-  have hpos := sp.toParams.hn
-  have hn' : sp.toParams.n = sp.n := rfl
-  omega
-
-/-- **Conviction below a third through `b` from faults below a third through `b`**: a validator
-with a slashable pair among the attestations on the chains held by two readers, honest at
-`t, t' ≤ b`, is compromised by `max t t' ≤ b` (`held_atts_safe_at`), and fewer than a third are. -/
-theorem chainConvictedBelowUpTo_of_faults
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {b : Time} (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1) :
-    Compose.Growing.ChainConvictedBelowUpTo tr H b := by
-  classical
-  refine Compose.Growing.chainConvictedBelowUpTo_iff.2 fun y z i j t t' ht htb hi hy ht' ht'b hj hz
-    X₁ _ X₂ _ W hW => ?_
-  set d := max t t'
-  have hheld : ∀ c ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-      (∃ Y ∈ (tr.state y i).fg.tree, c ∈ Y.fgPayload) ∨
-        ∃ Y ∈ (tr.state z j).fg.tree, c ∈ Y.fgPayload := by
-    rintro c (⟨Y, hY, -, hc⟩ | ⟨Y, hY, -, hc⟩)
-    · exact Or.inl ⟨Y, hY, hc⟩
-    · exact Or.inr ⟨Y, hY, hc⟩
-  have hsub : (W : Set (Fin sp.n)) ⊆ (H d)ᶜ := by
-    intro v hv hvd
-    obtain ⟨a, ha, b', hb, hav, hab⟩ := hW v hv
-    have hav' : a.val ∈ H d := hav ▸ hvd
-    have hyd := le_max_left t t'
-    have hzd := le_max_right t t'
-    rcases hheld a ha with ha' | ha' <;> rcases hheld b' hb with hb' | hb'
-    · exact held_atts_safe_at hrun ht hi hy ht hi hy hyd hyd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht hi hy ht' hj hz hyd hzd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht' hj hz ht hi hy hzd hyd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht' hj hz ht' hj hz hzd hzd a b' ha' hb' hav' hab
-  have hle : W.card ≤ (H d)ᶜ.ncard := by
-    rw [← Set.ncard_coe_finset]
-    exact Set.ncard_le_ncard hsub
-  have h3 := hf d (ht.trans (le_max_left _ _)) (max_le htb ht'b)
-  have hpos := sp.toParams.hn
-  have hn' : sp.toParams.n = sp.n := rfl
-  omega
-
 /-- **The healed frontier through `b` from reset premises up to `T`**: with the drain of the reset
-`a` at least `4Δ` before `T`, the healthy participation from `ḡ` through `b ≥ T` and the reset
-service, the healed family of `a` at the floors
-`(cleanLabel a + k + 2, cleanLabel a + 2k + 1)` satisfies S1 (`HealedOriginsBelow`) and S2
-(`HealedVotesBelow`) at every label through `b`. The seed is `HandoverCore.of_reset` at `T` with
-the split slot `σ = cleanLabel a + 2k + 1` (`t_σ + 8Δ = drainTime a + 4Δ`); the slot counts and
-the committee counts from the lock floor and conviction below a third through `b` come from the
-participation; `healed_frontier_at` concludes. -/
-theorem healthy_healed_frontier_at [sp.toParams.fg.StockRule] {T : Time}
+`a` at least `4Δ` before `T`, the healthy participation from `ḡ` and the certificate facts through
+`b ≥ T` and the reset service, the healed family of `a` at the floors `(cleanLabel a + k + 2,
+cleanLabel a + 2k + 1)` satisfies S1 (`HealedOriginsBelow`) and S2 (`HealedVotesBelow`) at every
+label through `b`. The seed is `HandoverCore.of_reset` at `T` with the split slot `σ = cleanLabel a
++ 2k + 1` (`t_σ + 8Δ = drainTime a + 4Δ`); the committee counts from the lock floor through `b` come
+from the participation; `healed_frontier_at` concludes. -/
+theorem healthy_healed_frontier_at {T : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time}
     (hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
     (hdrain : Healing.drainTime sp a + 4 * sp.Δ ≤ T) (hTb : T ≤ b)
     (hsvc : ACResetService tr H g ΔF)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
     (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
     ∀ s, Compose.Growing.HealedOriginsBelow tr H g (Healing.cleanLabel sp a + sp.k + 2)
         (Healing.cleanLabel sp a + sp.k + 2 + sp.k - 1) s b ∧
@@ -235,12 +140,6 @@ theorem healthy_healed_frontier_at [sp.toParams.fg.StockRule] {T : Time}
     have := Compose.ts_le_ts (sp := sp) (show r ≤ r + sp.k - 1 by have := sp.two_le_k; omega)
     linarith
   have hgz := ProtocolBlocks.lt_cutZ sp g
-  -- the slot counts from `r` through `b`
-  have hB : Compose.Growing.SleepyBoundsFrom tr H r b :=
-    Obligations.Growing.sleepyBoundsFrom_of_faultBoundAt hrun.antitone le_rfl
-      (le_max_of_le_left (hrT.trans hTb)) fun t _ ht htb =>
-        faultBoundAt_of_awake hrun hawake hf
-          ((hzr r le_rfl).trans (by linarith)) (le_min (by linarith) htb) (min_le_right _ _)
   -- the committee counts from `r` through `b`
   have hKB : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) r b := by
     refine ⟨fun s d hs h1 hdb _ => ?_, fun s d hs h0 hdb _ => ?_⟩
@@ -252,17 +151,16 @@ theorem healthy_healed_frontier_at [sp.toParams.fg.StockRule] {T : Time}
         (hpT.committeeFacts.hsize s) (by linarith) (h0.trans hdb)
         (by linarith [AC.gbar_nonneg g]) hdb
       rwa [hpT.committeeFacts.hsize s]
-  exact Compose.Growing.healed_frontier_at hrun hpT.noColl hcore hTb hsvc hB
-    (chainConvictedBelowUpTo_of_faults hrun hf)
+  exact Compose.Growing.healed_frontier_at hrun hpT.noColl hcore hTb hsvc hfail hagree
     hpT.committeeFacts hKB
 
 /-- **The high-source cover after the deep quarantine** (the post-expiry arm of `deepCover`): from
-reset premises up to `T` inside the deep quarantine, with the drain of `a` at least `4Δ` before
-`T`, and the healthy participation and the reset service through `b ≥ T`, the healed family of
-`a` satisfies S1 and S2 through `b`
-(`healthy_healed_frontier_at`); the quarantine ends `4Δ` after the drain at the latest. At
-`T = c_z + 4DΔ` nothing is circular: the premises up to `T` take the quarantine arm. -/
-theorem healthy_high_source_cover_at [sp.toParams.fg.StockRule] {T : Time}
+reset premises up to `T` inside the deep quarantine, with the drain of `a` at least `4Δ` before `T`,
+and the healthy participation, the certificate facts and the reset service through `b ≥ T`, the
+healed family of `a` satisfies S1 and S2 through `b` (`healthy_healed_frontier_at`); the quarantine
+ends `4Δ` after the drain at the latest. At `T = c_z + 4DΔ` nothing is circular: the premises up to
+`T` take the quarantine arm. -/
+theorem healthy_high_source_cover_at {T : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time}
     (hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
@@ -270,10 +168,10 @@ theorem healthy_high_source_cover_at [sp.toParams.fg.StockRule] {T : Time}
     (hdrain : Healing.drainTime sp a + 4 * sp.Δ ≤ T) (hTb : T ≤ b)
     (hsvc : ACResetService tr H g ΔF)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
     (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
     HighSourceCover tr H g a b := by
-  have hF := healthy_healed_frontier_at hpT hdrain hTb hsvc hawake hf hcf
+  have hF := healthy_healed_frontier_at hpT hdrain hTb hsvc hawake hfail hagree hcf
   refine ⟨fun D hD => hdrain.trans (hT D hD), fun C s C' s' h h' =>
     Compose.Growing.healedOriginsBelow_iff.1 (hF (max s s' + 1)).1 C s C' s' (by omega)
       (by omega) h h', fun C s h y i e he hib hs => ?_⟩

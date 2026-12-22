@@ -8,7 +8,15 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.PivotRowSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 
 public section
 
@@ -28,7 +36,7 @@ variable {hold : Time}
 `h_max − 1` of a maximal block (compared through its left entry); a block at `h_max − 1` is viable
 in a gap frame, and in a top frame it extends `Σ.J` or lies below `Σ.J`, which is viable (compared
 through `Σ.J`'s left entry). -/
-theorem held_high_origin_viable_at [sp.toParams.fg.StockRule]
+theorem held_high_origin_viable_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {c : Nat} (hpH : p ∈ H (tr.time c))
@@ -68,7 +76,7 @@ theorem held_high_origin_viable_at [sp.toParams.fg.StockRule]
     intro E W hE hET hEh hEW hlt
     obtain ⟨_, _, _, _, v, d, _, hdc, _, _, hor⟩ :=
       hp.left_entry_origin_or_covered_at ht hle hpH hcb hE hET hEh hEW hlt
-    rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | ⟨-, hcov⟩
+    rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | hcov
     · rcases hp.origins_compatible_at hoO
           ((hp.run.time_mono (show r ≤ c by omega)).trans hcb) ho hib with h | h
       · exact Or.inl (hEO.trans h)

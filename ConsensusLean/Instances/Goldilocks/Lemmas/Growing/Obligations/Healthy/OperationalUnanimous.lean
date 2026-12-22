@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
@@ -24,9 +23,8 @@ public section
 
 /-! # Unanimity of the post-drain slot under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.operational_unanimous` (Outcome/Supplier): every
-vote of slot `u` by a node honest at its cast, by `b`, is for the actual post-drain proposal. The
-proposer's frame is read at its call, and each voter's frame at its cast, on the prefix through
+Every vote of slot `u` by a node honest at its cast, by `b`, is for the actual post-drain proposal.
+The proposer's frame is read at its call, and each voter's frame at its cast, on the prefix through
 that cut over the validators honest there; the slot arithmetic and the ghost walk are the static
 ones (`post_drain_slot`, `voter_head_eq_proposal`). -/
 
@@ -42,7 +40,7 @@ variable {fgHold : Time}
 
 /-- Every vote of slot `u` by a node honest at its cut, by `b`, is for the post-drain operational
 proposal `P` of slot `u`, whose proposer is honest through `t_u + hold`. -/
-theorem operational_unanimous_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem operational_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpH : p ∈ H (sp.ts u + hold sp)) (hdesignated : p = proposer u)

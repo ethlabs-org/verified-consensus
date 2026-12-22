@@ -37,11 +37,10 @@ public section
 
 /-! # The clean optimistic source and the next proposal, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.clean_optimistic_proposal_parent`. The proposer is
-honest at its call: its locks and frame are read on the prefix through the call. The source's
-writer is honest at its write only. Its counted votes reach the proposer through the release
-service owed at each release (`heldAtProposal_of_writer_at`), and the optimistic count is read
-across the two cuts (`optimistic_first_proposal_anc_at`). -/
+The proposer is honest at its call: its locks and frame are read on the prefix through the call. The
+source's writer is honest at its write only. Its counted votes reach the proposer through the
+release service owed at each release (`heldAtProposal_of_writer_at`), and the optimistic count is
+read across the two cuts (`optimistic_first_proposal_anc_at`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
@@ -54,7 +53,7 @@ variable {hold : Time}
 
 /-- A clean optimistic source, written at a cut of a node honest at it, extends the duty head of
 the next honest proposal call, within the finite horizon. -/
-theorem clean_optimistic_proposal_parent_at [sp.toParams.fg.StockRule]
+theorem clean_optimistic_proposal_parent_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x p : Fin sp.n} {r s i : Nat}

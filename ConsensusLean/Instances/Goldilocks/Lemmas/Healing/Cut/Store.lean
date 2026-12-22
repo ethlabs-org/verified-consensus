@@ -4,6 +4,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 
 public section
@@ -18,9 +19,9 @@ The store facts that HR.1 reads at the honest nodes of a run:
   has height `h` (`exists_entry_of_createAtt`), so `h ≤ Σ.h_max`;
 * two reachable stores whose trees lie in a set with injective roots give a common block the same
   state (`σ_eq_of_mem`);
-* **G0.2 (f)**: a chain leaves a height only with a progress quorum of attestations of that height
-  on it, so with fewer than `q` faulty validators every height below a block's state height has an
-  honest attestation on the block's chain (`exists_honest_att_of_lt`);
+* **G0.2 (f)**: a chain leaves a height only with a quorum of attestations of that height on it, so
+  when every certificate has an attestation in `G`, every height below a block's state height has
+  one on the block's chain (`exists_honest_att_of_lt`);
 * along the store's ancestry the state height does not decrease (`h_le_of_store_anc`), and while
   it stays the entry stays (`Th_eq_of_anc`, G0.2 (i)) and so does its slot (`ThSlot_eq_of_anc`);
   a held block's entry slot is at most its slot (`ThSlot_le_slot`). -/
@@ -88,14 +89,13 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
     st₁.σ B.root = st₂.σ B.root := by
   exact Consensus.ProtocolBlocks.σ_eq_of_mem hr₁ hr₂ hU h₁ h₂ hB₁ hB₂
 
-/-- **G0.2 (f) at a store.** With fewer than `q` faulty validators, every height `h ≥ 1` below
-the state height of a held block `X` has an honest attestation of height `h` on `X`'s chain
-(a chain leaves a height only with a progress quorum of attestations of that height). -/
-theorem exists_honest_att_of_lt [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
-    (hq : Hᶜ.ncard < P.fg.q) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
+/-- **G0.2 (f) at a store.** Every height `h ≥ 1` below the state height of a held block `X` has an
+attestation of height `h` in `G` on `X`'s chain, when every certificate has one. -/
+theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {G : Att P.n → Prop}
+    (hG : st.CertRows G) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
     ∀ h, 1 ≤ h → h < (st.σ X.root).h →
-      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ a.h = h := by
-  exact Consensus.ProtocolBlocks.exists_honest_att_of_lt hr hq hX
+      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, G a ∧ a.h = h := by
+  exact Consensus.ProtocolBlocks.exists_honest_att_of_lt hr hG hX
 
 end Store
 

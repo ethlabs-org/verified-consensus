@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Live
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Query
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
@@ -17,6 +18,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Proofs.Behaviour.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -27,17 +29,16 @@ public section
 run has a hash collision. Deadlines up to `T` are the healthy prefix's
 (`continued_live_upTo_handover`).
 
-Each query `q ≥ heal` with deadline `> T` is a confirmed query in the hand-over regime
-(`handover_query_regime`). Its proposal liveness (`continued_proposal_live_at`) takes the seed and
-the read start `t₁` of the seeded invariant of the hand-over query bounded at `T`
-(`handover_invariant_at`: `t_{r+k} ≤ t₁`, `t₁ + 8Δ + 1 ≤ heal ≤ q`), the reset service from
-partial synchrony (`acResetService_of_psync_at`), the slot counts from `r` from the sleepy budget
-from `ready` (`sleepy_bounds_at`), the committee counts of the run's committees `voteK` from `r`
-from the committee budget from `ready` (`Handover.committeeSleepyOn_from_ready`,
-`committee_bounds_at`), conviction below a third on held chains
-(`chainConvictedBelow_at`), all restricted to the deadline, and `ready ≤ t_r ≤ t₁ ≤ q` from the
-seed's timing. The payload bridge for the deadlines after `T` (`proposalLive_txLive_above`) gives
-the transaction reads. -/
+Each query `q ≥ heal` with deadline `> T` is a confirmed query. Its proposal liveness
+(`continued_proposal_live_at`) takes the seed and the read start `t₁` of the seeded invariant of
+the hand-over query bounded at `T` (`handover_invariant_at`: `t_{r+k} ≤ t₁`, `t₁ + 8Δ + 1 ≤ heal ≤
+q`), the reset service from partial synchrony (`acResetService_of_psync_at`), the slot counts from
+`r` from the sleepy budget from `ready` (`sleepy_bounds_at`), the committee counts of the run's
+committees `voteK` from `r` from the committee budget from `ready`
+(`Handover.committeeSleepyOn_from_ready`, `committee_bounds_at`), conviction below a third on held
+chains (`chainConvictedBelow_at`), all restricted to the deadline, and `ready ≤ t_r ≤ t₁ ≤ q` from
+the seed's timing. The payload bridge for the deadlines after `T` (`proposalLive_txLive_above`)
+gives the transaction reads. -/
 
 namespace Consensus.Goldilocks
 
@@ -48,8 +49,8 @@ open Blocks Shape
 `heal ≤ T` and progress on `[ready, horizon]`, a transaction submitted at `t` is read by every
 ready reader of the available and the stable output at every deadline
 `t' ∈ [max t heal + ΔAC + lat, horizon]` with `T < t'`, or the run has a hash collision. -/
-theorem continued_live_after_handover (S : Setup) (A : ContractAssumptions S) (V : Type)
-    [Fintype V] [DecidableEq V] :
+theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V] :
     let Sy := Model.sysOf schema (compiled (goldilocks S)) V
     let K := goldilocksContract A (contract_coefficients S A)
     ∀ cap g, (cap = .available ∨ cap = .stable) → Sy.schema.output cap = some g →
@@ -133,8 +134,11 @@ theorem continued_live_after_handover (S : Setup) (A : ContractAssumptions S) (V
       hW.ge le_rfl (hh.committeeSleepyOn_from_ready hθ.le (by
         rw [hW]; change 5 * E.ΔAC ≤ 6 * E.ΔAC; linarith)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hTh))
-  -- conviction below a third on held chains
-  have hcv := Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+  -- the certificate facts: fewer than half faulty, and conviction below a third on held chains
+  have hfail := Compose.Growing.SleepyKernel.faultyFail_of_two
+    (simTraceAt_goldilocksRun S rho hn hv) hB.two
+  have hagree := (Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+    rho.horizon).certsAgree (simTraceAt_goldilocksRun S rho hn hv)
   -- the payload bridge for the deadlines after `T`
   rw [show Sy.trace ⟨E, rho⟩ = _ from ledgerTrace rho, Trace.map_eq]
   refine proposalLive_txLive_above (b := T + 1) hv (c₀ := contract_catchUp S A)
@@ -143,14 +147,15 @@ theorem continued_live_after_handover (S : Setup) (A : ContractAssumptions S) (V
   intro q hq hTq hqh hrq
   let Q : Obligations.Growing.ConfirmedQueryAt S A V :=
     ⟨⟨E, rho⟩, hn, cap, hcap, i, gst, q, hv,
-      hx, Or.inr (Or.inr (Obligations.Growing.handover_query_regime S A V hh hhT hp hq)), hqh, hrq⟩
+      hx, hqh, hrq⟩
   have hqb : Q.deadline ≤ rho.horizon := hqh
   have hsvc' : Healing.Growing.ACResetService Q.trace Q.keys gst ΔF := hsvc
   have hTQ : T ≤ Q.deadline := by
     change T ≤ q + (K.params.latency cap i : Time) * E.ΔAC
     exact (le_add_of_nonneg_right (by norm_num : (0 : Time) ≤ 1)).trans hTq
-  exact Obligations.Growing.continued_proposal_live_at S A V Q hcv hseed hTQ hsvc' (hB.mono hqb)
-    (hKB.mono hqb) (hinv Q.deadline hTQ hsvc' (hB.mono hqb) (hKB.mono hqb) hcv) hp
+  exact Obligations.Growing.continued_proposal_live_at S A V Q hseed hTQ hsvc'
+    (hfail.mono hqb) (hagree.mono hqb) (hB.mono hqb) (hKB.mono hqb)
+    (hinv Q.deadline hTQ hsvc' (hfail.mono hqb) (hagree.mono hqb) (hKB.mono hqb)) hp
     (by change Sy.ready K gst ⟨E, rho⟩ ≤ q; rw [hready]; linarith) hdt₁
     (by change t₁ + 8 * sp.Δ ≤ q; linarith)
 

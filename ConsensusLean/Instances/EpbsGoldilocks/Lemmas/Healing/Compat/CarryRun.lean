@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -91,33 +92,15 @@ theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     (Goldilocks.Store.cache_invariants _ _ _ _ hR₁).1
   -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-      hD.2.2.1.2.1.1
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y j)).toParams.fg.q -
-      (Family.params (Reads.atCut r y j)).toParams.n := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r y j)).toParams.n :=
+    (healthy_fgShareBudget hD.2.2.1).honestKeys
+  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   by_cases hhigh : resetHeight r g + 1 ≤ (Reads.atCut r y j).node.fg.hj
   · -- the justification is honestly attested above `H`, by a lock on `P`'s line
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR₁ hq hhigh
+    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR₁
+        (ProtocolBlocks.certRows_of_card hR₁ hq) hhigh
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
       attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
@@ -135,10 +118,9 @@ theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     · exact Or.inl (Goldilocks.Anc.mono hH₁ (store_anc_of_held_anc hcoh h hFm))
   · -- a low justification: `F` is finalized at most at `H`, below `P` (G1.2)
     refine Or.inr (Goldilocks.Anc.mono hH₂ ?_)
-    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₁ hR₂ hcoh (hheld y j) (hheld x i) hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld y j hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i hY, h⟩) hav) hPx (by omega)
+    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₁ hR₂ hcoh (hheld y j) (hheld x i)
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR₁ hR₂ (hheld y j) (hheld x i) hV)
+        hPx (by omega)
 
 /-- **`VoterFinalizedOnLine` in a drained run** at the reset height (`voterFinalized_comparable`
 at the voter's emission cut). -/

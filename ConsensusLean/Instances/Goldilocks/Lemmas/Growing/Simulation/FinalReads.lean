@@ -31,7 +31,7 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The final read transport of the canonical run map**, at any local supplier. -/
-theorem goldilocks_finalReadTransport (S : Setup) [S.Stock] {E : Env V}
+theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -55,7 +55,7 @@ theorem goldilocks_finalReadTransport (S : Setup) [S.Stock] {E : Env V}
     rw [goldilocksRunMap_trace S rho hn hv] at hacc hcD hp3 hpD
     rw [goldilocksRunMap_trace S rho hn hv, goldilocksRunMap_honest S rho hn hv]
       at hanc hheights hrr hx ⊢
-    rw [goldilocksRunMap_honest S rho hn hv] at hft
+    rw [goldilocksRunMap_trace S rho hn hv, goldilocksRunMap_honest S rho hn hv] at hft
     set tr := simTraceAt S rho hn
     set H := honestKeysAt S rho
     have hnc : Compose.NoCollRun (digestOf S rho) tr := hP.noColl

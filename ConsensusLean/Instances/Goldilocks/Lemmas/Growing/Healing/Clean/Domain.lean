@@ -5,7 +5,15 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Ti
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.Domain
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Seed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.PivotRowSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
@@ -13,13 +21,11 @@ public section
 
 /-! # The proposal domain of a clean source, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.clean_source_proposal_domain_before`. The source's
-writer is honest at its write, the proposer at its call. The source block is held by the writer;
-the held-target domain (`held_target_proposal_domain_before_covered_at`) needs it held by the
-proposer
-when the proposer's finalized block is below it (`raw_writer_held_at_slot_start_at`), compatible
-with a reset seed written before the proposal and with every high origin written before the call
-(`protected_source_compatible_high_origin_at`). -/
+The source's writer is honest at its write, the proposer at its call. The source block is held by
+the writer; the held-target domain (`held_target_proposal_domain_before_covered_at`) needs it held
+by the proposer when the proposer's finalized block is below it
+(`raw_writer_held_at_slot_start_at`), compatible with a reset seed written before the proposal and
+with every high origin written before the call (`protected_source_compatible_high_origin_at`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
@@ -32,7 +38,7 @@ variable {hold : Time}
 
 /-- A clean protected source, written by a node honest at its write, is below the frame root of
 every later proposal call of a node honest at it, or viable in its frame. -/
-theorem clean_source_proposal_domain_before_at [sp.toParams.fg.StockRule]
+theorem clean_source_proposal_domain_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x p : Fin sp.n} {r s i u : Nat}
@@ -76,7 +82,7 @@ theorem clean_source_proposal_domain_before_at [sp.toParams.fg.StockRule]
     have ha0 : 0 ≤ a := (hp.run.time_nonneg q).trans hqa
     have := (AC.ts_le_iff_le_slot sp ha0 u).mp ((not_lt.mp h).trans hqa)
     clear * - this hau; omega
-  refine ProposalImpl.held_target_proposal_domain_before_covered_at hp hx hpH hBx hci hcall hd hti
+  refine ProposalImpl.held_target_proposal_domain_before_covered_at hp hpH hci hcall hd hti
     hib ?_ ?_ ?_
   · exact ProposalImpl.raw_writer_held_at_slot_start_at hp hx hpH hw hBC htiming hsu hci hti hib
   · exact ⟨v, q, m, S, hS, hqt,

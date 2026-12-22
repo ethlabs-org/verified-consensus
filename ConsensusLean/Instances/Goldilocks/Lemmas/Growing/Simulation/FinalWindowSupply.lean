@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Fi
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealedReadAncestry
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealthyFacts
 
 public section
 
@@ -17,7 +18,7 @@ open AsChainShape Shape Blocks Generic Obligations
 variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- The extracted four anchors jointly supply the final production window and its evidence. -/
-theorem goldilocks_finalWindowSupply (S : Setup) [S.Stock] (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_finalWindowSupply (S : Setup) (A : ContractAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) :
     FinalWindowSupply (goldilocksRunMap S rho hn hv) (K S A) (18 * E.ΔAC) E.ΔAC := by
@@ -25,7 +26,8 @@ theorem goldilocks_finalWindowSupply (S : Setup) [S.Stock] (A : ContractAssumpti
   intro hv' hc idx gst t hhealthy hp hm hb hr
   let Q : Growing.FinalQueryAt S A V :=
     { run := ⟨E, rho⟩, hn := hn, index := idx, gst := gst, query := t,
-      valid := hv', noCollision := hc, healthy := hhealthy, progress := hp,
+      valid := hv', noCollision := hc, progress := hp,
+      healthy := healthyFacts_iff.1 hhealthy,
       mature := hm, bounded := hb, reader := hr }
   obtain ⟨W, hslack, hrunW, hsteps⟩ := Growing.final_window_extract_at S A V Q
   have hrun := simTraceAt_goldilocksRun S rho hn hv'

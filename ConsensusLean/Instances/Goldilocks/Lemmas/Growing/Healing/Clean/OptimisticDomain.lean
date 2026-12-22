@@ -20,7 +20,7 @@ public section
 
 /-! # The vote domain of a clean optimistic source, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.optimistic_vote_domain_before`: a clean optimistic
+A clean optimistic
 source, written by a node honest at its write, is below the frame root of a later vote of a node
 honest at it, or viable in its voter block tree, given the earlier votes of nodes honest at them.
 The held-target vote domain (`held_target_vote_domain_before_of_quarantine_at`) receives the
@@ -56,7 +56,7 @@ private theorem catch_ac {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- **A clean optimistic source has the vote domain** of every later vote of a node honest at it
 through the horizon, given the earlier votes of nodes honest at them, inside the deep quarantine
 (`hpre`). -/
-theorem optimistic_vote_domain_before_of_quarantine_at [sp.toParams.fg.StockRule]
+theorem optimistic_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s i : Nat}

@@ -52,7 +52,7 @@ theorem goldilocks_outageServiceSupply (S : Setup) (A : ContractAssumptions S) {
   rw [es, hserved]
   exact (AC.FamilyFacts.messageServedBefore_iff_old ..).mpr h
 
-/-- The local read deadlines and quorum thresholds fit the endpoint contract. -/
+/-- The local read deadlines fit the endpoint contract. -/
 theorem goldilocks_claimDeadlineFit (S : Setup) (A : ContractAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
@@ -69,7 +69,7 @@ theorem goldilocks_claimDeadlineFit (S : Setup) (A : ContractAssumptions S) {E :
       ⟨rfl, rfl, rfl⟩
     exact ⟨hc.trans hC.catchUp, hl.trans hC.latency,
       hm.trans hC.margin⟩
-  refine ⟨?_, by rw [hdata.2.1, hdata.2.2], ?_, ?_, ?_⟩
+  refine ⟨?_, by rw [hdata.2.1, hdata.2.2], ?_⟩
   · exact (goldilocks_outageRecoveryBinding S A hn
       (goldilocksRunMap S rho hn hv) C hC hsg).catchUp
   · intro cap idx gst _
@@ -80,18 +80,22 @@ theorem goldilocks_claimDeadlineFit (S : Setup) (A : ContractAssumptions S) {E :
       exact_mod_cast (show 6 ≤ contract_heal S A cap idx by
         rw [contract_heal_val, contract_catchUp_val]; omega)
     exact add_le_add_right (mul_le_mul_of_nonneg_right hh E.ΔAC_pos.le) _
-  · change (1 / 3 : ℚ) * Fintype.card V ≤
-      ((2 * (S.params (pubOf E) hn).toParams.q - Fintype.card V : Nat) : ℚ)
-    have hq : Fintype.card V ≤
-        3 * (2 * (S.params (pubOf E) hn).toParams.q - Fintype.card V) := by
-      simp only [Params.q]
-      omega
-    have hq' : (Fintype.card V : ℚ) ≤
-        3 * ((2 * (S.params (pubOf E) hn).toParams.q - Fintype.card V : Nat) : ℚ) := by
-      exact_mod_cast hq
-    linarith
-  · intro t _ _ hf
-    exact (S.params (pubOf E) hn).toParams.fg.faults_lt_quorum_margin hf
+
+omit [DecidableEq V] in
+/-- The endpoint contract's accountable fraction fits the stock FG threshold. -/
+theorem goldilocks_accountableFractionFit (S : Setup) (A : ContractAssumptions S) {E : Env V}
+    (hn : 1 ≤ Fintype.card V) :
+    AccountableFractionFit (S.params (pubOf E) hn).toParams (K S A) := by
+  change (1 / 3 : ℚ) * Fintype.card V ≤
+    ((2 * (S.params (pubOf E) hn).toParams.q - Fintype.card V : Nat) : ℚ)
+  have hq : Fintype.card V ≤
+      3 * (2 * (S.params (pubOf E) hn).toParams.q - Fintype.card V) := by
+    simp only [Params.q]
+    omega
+  have hq' : (Fintype.card V : ℚ) ≤
+      3 * ((2 * (S.params (pubOf E) hn).toParams.q - Fintype.card V : Nat) : ℚ) := by
+    exact_mod_cast hq
+  linarith
 
 private theorem query_proposal_witness (S : Setup) (A : ContractAssumptions S)
     (Q : Growing.ConfirmedQueryAt S A V) {ready : Time}
@@ -140,19 +144,19 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
   have hh := hhold.trans hC.hold
   have hm := hmargin.trans hC.margin
   constructor
-  · intro hv' hnc cap idx t hcap hs hp ht hb hr
+  · intro hv' hnc cap idx t hcap hp ht hb hr
     let Q : Growing.ConfirmedQueryAt S A V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := 0, query := t, valid := hv', noCollision := hnc,
-        regime := .inl ⟨hs, hp, ht⟩, bounded := hb, reader := hr }
+        bounded := hb, reader := hr }
     simpa only [goldilocksRunMap_trace, goldilocksRunMap_honest,
       AdmissibleProposal, goldilocksRunMap_validator, hc, hh, hm] using
       query_proposal_witness S A Q hp (by simpa using ht)
-  · intro hv' hnc cap idx gst t hcap hs hp ht hb hr
+  · intro hv' hnc cap idx gst t hcap hp ht hb hr
     let Q : Growing.ConfirmedQueryAt S A V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := gst, query := t, valid := hv', noCollision := hnc,
-        regime := .inr (.inl ⟨hs, hp, ht⟩), bounded := hb, reader := hr }
+        bounded := hb, reader := hr }
     have hready : (Sys (goldilocks S) V).ready (K S A) gst ⟨E, rho⟩ ≤
         (Sys (goldilocks S) V).heal (K S A) cap idx gst ⟨E, rho⟩ := by
       apply ready_le_heal E.ΔAC_pos

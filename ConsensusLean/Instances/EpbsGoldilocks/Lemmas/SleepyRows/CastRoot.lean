@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The call-time finalized block of a Sleepy cast is comparable with the proposal
 
@@ -64,24 +65,12 @@ theorem castRoot_comparable (hrun : SleepyRun r) {v : V} {j : Nat}
   -- fewer than an FG quorum are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
   have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
     have h0 : 0 ≤ r.2.horizon := by
       have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
       have h1 : r.2.cutTime 0 ≤ r.2.cutTime (j + 1) := hlaws.cutTime_mono 0 (j + 1) (by omega) hjl
       have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
       exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-    have hf2 := sleepy_faults_half hrun h0
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+    exact (sleepy_fgMeetBudget hrun h0).honestKeys
   -- the justified block is comparable with `B₀`
   obtain ⟨hFm, hJm, hFJ, ⟨Bj, hBj, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ st hr
@@ -108,7 +97,8 @@ theorem castRoot_comparable (hrun : SleepyRun r) {v : V} {j : Nat}
         rcases nodesComparable_iff.mp hcmp with h | h
         · exact hc (Or.inl (conv (hsub hJm) h hB₀))
         · exact hc (Or.inr (conv hB₀ h (hsub hJm)))
-      have h₁ := (ProtocolBlocks.entry_kept hr hq' hrow hEBj hETh).1
+      have h₁ := (ProtocolBlocks.entry_kept hr
+          (ProtocolBlocks.certRows_of_card hr hq') hrow hEBj hETh).1
       have h₂ := ProtocolBlocks.hj_lt_h hr hBj
       omega
   -- so is the finalized block below it

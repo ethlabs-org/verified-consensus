@@ -21,6 +21,31 @@ theorem exists_honest_of_not_on {n : Nat} {Q : FG.QuorumRule n} {c : List (FG.FG
   push Not at h
   exact hF (Q.mono h hS)
 
+/-- `FaultyFail` through `b` holds through every earlier time. -/
+theorem FaultyFail.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : FaultyFail tr H b) (hc : c ≤ b) : FaultyFail tr H c :=
+  fun y k X Y hX hk => h y k X Y hX (hk.trans hc)
+
+/-- `CertsAgree` through `b` holds through every earlier time. -/
+theorem CertsAgree.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : CertsAgree tr H b) (hc : c ≤ b) : CertsAgree tr H c :=
+  have hb : ∀ {y i X}, tr.HoldsBy H c y i X → tr.HoldsBy H b y i X :=
+    fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
+  ⟨fun hX hW => h.final (hb hX) (hb hW), fun hX hW => h.justified (hb hX) (hb hW)⟩
+
+/-- `SameEntry` through `b` holds through every earlier time. -/
+theorem SameEntry.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : SameEntry tr H b) (hc : c ≤ b) : SameEntry tr H c :=
+  have hb : ∀ {y i X}, tr.HoldsBy H c y i X → tr.HoldsBy H b y i X :=
+    fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
+  fun hX hW => h (hb hX) (hb hW)
+
+/-- `QuorumFacts` through `b` hold through every earlier time. -/
+theorem QuorumFacts.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : QuorumFacts tr H b) (hc : c ≤ b) : QuorumFacts tr H c :=
+  ⟨h.faulty.mono hc, fun y k X Y hy hk => h.pass y k X Y hy (hk.trans hc), h.agree.mono hc,
+    SameEntry.mono h.entry hc⟩
+
 open Classical in
 /-- Stock: `FaultyFail` is today's premise `Fᶜ.ncard < q`, at each cut. -/
 theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
@@ -66,7 +91,24 @@ theorem honest_on_of_faults [P.fg.StockRule] {H : Set (Fin P.n)} (hf : 3 * Hᶜ.
   have hp : 1 ≤ P.n := P.hn
   omega
 
+/-- **Stock**: with at most a third of the validators faulty through `b`, `HonestPass` holds. -/
+theorem honestPass_stock [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
+    (h0 : ∀ i, 0 ≤ tr.time i) (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) :
+    HonestPass tr H b :=
+  fun _ k _ _ _ hk _ _ _ => honest_on_of_faults (hf _ (h0 k) hk) _
+
 /-! ### What `CertsAgree` gives about held blocks -/
+
+/-- The certificates of two stores that hold blocks by `b` agree. So the store proofs over
+`Store.CertsAgreeWith` apply. -/
+theorem CertsAgree.agreeWith {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
+    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {B B' : A.Blk}
+    (hB : tr.HoldsBy H b y i B) (hB' : tr.HoldsBy H b z k B') :
+    (tr.state y i).fg.CertsAgreeWith (tr.state z k).fg := by
+  obtain ⟨t, h0, h1, h2, h3, -⟩ := hB
+  obtain ⟨u, h0', h1', h2', h3', -⟩ := hB'
+  exact ⟨fun hX hW => h.final ⟨t, h0, h1, h2, h3, hX⟩ ⟨u, h0', h1', h2', h3', hW⟩,
+    fun hX hW => h.justified ⟨t, h0, h1, h2, h3, hX⟩ ⟨u, h0', h1', h2', h3', hW⟩⟩
 
 /-- **Equal justified heights agree**, for any rule whose certificates agree. -/
 theorem CertsAgree.J_eq {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
@@ -75,18 +117,9 @@ theorem CertsAgree.J_eq {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time
     (hR : (tr.state y i).fg.Reachable A.genesisPayload)
     (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
     (he : ((tr.state y i).fg.σ B.root).hj = ((tr.state z k).fg.σ B'.root).hj) :
-    ((tr.state y i).fg.σ B.root).J = ((tr.state z k).fg.σ B'.root).J := by
-  obtain ⟨c, hc, -⟩ := ProtocolBlocks.held_chain hR hB.choose_spec.2.2.2.2
-  obtain ⟨c', hc', -⟩ := ProtocolBlocks.held_chain hR' hB'.choose_spec.2.2.2.2
-  obtain ⟨-, -, -, hJ, -⟩ := FG.chain_invariants _ _ _ hc
-  obtain ⟨-, -, -, hJ', -⟩ := FG.chain_invariants _ _ _ hc'
-  rcases Nat.eq_zero_or_pos ((tr.state y i).fg.σ B.root).hj with h0 | h0
-  · exact (hJ h0).trans (hJ' (he ▸ h0)).symm
-  · obtain ⟨d, D, S, hd, hS, -⟩ :=
-      (ProtocolBlocks.held_certified hR hB.choose_spec.2.2.2.2).2.justified h0
-    obtain ⟨d', D', S', hd', hS', -⟩ :=
-      (ProtocolBlocks.held_certified hR' hB'.choose_spec.2.2.2.2).2.justified (he ▸ h0)
-    exact h.justified hB hB' hd hd' hS (he ▸ hS')
+    ((tr.state y i).fg.σ B.root).J = ((tr.state z k).fg.σ B'.root).J :=
+  ProtocolBlocks.J_eq_of_hj_eq_of_safe hR hR' (h.agreeWith hB hB') hB.choose_spec.2.2.2.2
+    hB'.choose_spec.2.2.2.2 he
 
 /-- **A finalized block is below every held block of a greater height**, for any rule whose
 certificates agree. -/
@@ -99,27 +132,36 @@ theorem CertsAgree.finalized_anc {tr : RunTrace A} {H : Time → Set (Fin P.n)} 
     (hsub' : (tr.state z k).fg.tree ⊆ U) (hF : F ∈ (tr.state y i).fg.tree)
     (hFr : F.root = ((tr.state y i).fg.σ X.root).F)
     (hlt : ((tr.state y i).fg.σ X.root).hF < ((tr.state z k).fg.σ W.root).h) :
-    (tr.state z k).fg.Anc F W := by
-  obtain ⟨c, hc, -⟩ := ProtocolBlocks.held_chain hR hX.choose_spec.2.2.2.2
-  obtain ⟨c', hc', hmem, -⟩ := ProtocolBlocks.held_chain hR' hW.choose_spec.2.2.2.2
-  obtain ⟨-, -, -, -, hF0, -⟩ := FG.chain_invariants _ _ _ hc
-  have hC' := P.fg.certified hc'
-  have hroot : ((tr.state y i).fg.σ X.root).F ∈ P.fg.roots (c'.map Block.fgView) := by
-    rcases Nat.eq_zero_or_pos ((tr.state y i).fg.σ X.root).hF with h0 | h0
-    · rw [hF0 h0]; exact List.mem_cons_self
-    · obtain ⟨d, D, S, hd, hS, -⟩ :=
-      (ProtocolBlocks.held_certified hR hX.choose_spec.2.2.2.2).2.final h0
-      obtain ⟨d', D', x, S', hd', hS', hx, -⟩ := hC'.leaves _ h0 hlt
-      rw [← hC'.chain_eq] at hd'
-      exact h.final hX hW hd hd' hS hS' ▸ hx
-  obtain ⟨Y, hY, hYr⟩ : ∃ Y ∈ P.genesisBlock A.genesisPayload :: c', Y.root = F.root := by
-    simp only [FG.FGParams.roots, List.mem_cons, List.mem_map] at hroot
-    rcases hroot with h0 | ⟨Y', hY', hYr⟩
-    · exact ⟨_, List.mem_cons_self, (hFr.trans h0).symm⟩
-    obtain ⟨Y, hY, rfl⟩ := List.mem_map.1 hY'
-    exact ⟨Y, List.mem_cons_of_mem _ hY, hYr.trans hFr.symm⟩
-  obtain ⟨hYm, hYW⟩ := hmem Y hY
-  exact hU.1 (hsub' hYm) (hsub hF) hYr ▸ hYW
+    (tr.state z k).fg.Anc F W :=
+  ProtocolBlocks.finalized_anc_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW)
+    hX.choose_spec.2.2.2.2 hF hFr hW.choose_spec.2.2.2.2 hlt
+
+/-- **The cached finalized block is below every held block of height at least `h_max`**, for any
+rule whose certificates agree. -/
+theorem CertsAgree.F_anc_of_hmax_le {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
+    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {X W : A.Blk}
+    (hX : tr.HoldsBy H b y i X) (hW : tr.HoldsBy H b z k W)
+    (hR : (tr.state y i).fg.Reachable A.genesisPayload)
+    (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
+    {U : Set A.Blk} (hU : Coherent U) (hsub : (tr.state y i).fg.tree ⊆ U)
+    (hsub' : (tr.state z k).fg.tree ⊆ U)
+    (hle : (tr.state y i).fg.hmax ≤ ((tr.state z k).fg.σ W.root).h) :
+    (tr.state z k).fg.Anc (tr.state y i).fg.F W :=
+  ProtocolBlocks.F_anc_of_hmax_le_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW)
+    hW.choose_spec.2.2.2.2 hle
+
+/-- **Equal cached justified heights give equal cached justifications**, for any rule whose
+certificates agree. -/
+theorem CertsAgree.J_eq_of_cache_hj_eq {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
+    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {X W : A.Blk}
+    (hX : tr.HoldsBy H b y i X) (hW : tr.HoldsBy H b z k W)
+    (hR : (tr.state y i).fg.Reachable A.genesisPayload)
+    (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
+    {U : Set A.Blk} (hU : Coherent U) (hsub : (tr.state y i).fg.tree ⊆ U)
+    (hsub' : (tr.state z k).fg.tree ⊆ U)
+    (he : (tr.state y i).fg.hj = (tr.state z k).fg.hj) :
+    (tr.state y i).fg.J = (tr.state z k).fg.J :=
+  ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW) he
 
 end Consensus.Goldilocks
 

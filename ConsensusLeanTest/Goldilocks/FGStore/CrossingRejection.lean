@@ -281,8 +281,9 @@ theorem trS₀_proposal_Bs : HonestProposal P₀ Unit {w₀} trS₀ w₀ 2 Bs g�
 /-- (a) At the proposal cut of `Bs`, `w₀`'s pool holds a progress quorum (`q = 1`) of
 current-entry rows for genesis at cut `3`: `a₀`, of height `1` and root `0`. -/
 theorem trS₀_quorum :
-    P₀.fg.q ≤ (((trS₀.store w₀ 2).atts.filter fun x =>
-      x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map FG.Att.val).toFinset.card := by
+    P₀.fg.quorum.On ((trS₀.store w₀ 2).σ g₀.root).chain (((trS₀.store w₀ 2).atts.filter fun x =>
+      x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map FG.Att.val).toFinset := by
+  refine P₀.fg.on_iff.2 ?_
   rw [trS₀_store_two, trS₀_store_three]
   decide
 
@@ -295,9 +296,10 @@ theorem trS₀_window (r : Nat) :
         HonestProposal P₀ Unit {w₀} trS₀ p j Y Pr ∧ (trS₀.store w₀ 3).Anc Y Bs ∧ w ≤ Y.slot ∧
         Y.slot ≤ w + 1 - 1 ∧
         (g₀.slot + r ≤ Y.slot →
-          P₀.fg.q ≤ (((trS₀.store p j).atts.filter fun x =>
+          P₀.fg.quorum.On ((trS₀.store p j).σ Pr.root).chain
+            (((trS₀.store p j).atts.filter fun x =>
             x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map
-              FG.Att.val).toFinset.card) := by
+              FG.Att.val).toFinset) := by
   intro w hw hwC
   have hw1 : w = 1 := by
     change 0 < w at hw
@@ -337,8 +339,9 @@ theorem crossing_needs_one_le_r :
         HonestProposal P₀ Unit {w₀} trS₀ p j Y Pr ∧ (trS₀.store w₀ 3).Anc Y Bs ∧ w ≤ Y.slot ∧
         Y.slot ≤ w + 1 - 1 ∧
         (g₀.slot + 0 ≤ Y.slot →
-          P₀.fg.q ≤ (((trS₀.store p j).atts.filter fun x =>
-            x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map FG.Att.val).toFinset.card)) ∧
+          P₀.fg.quorum.On ((trS₀.store p j).σ Pr.root).chain
+            (((trS₀.store p j).atts.filter fun x =>
+            x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map FG.Att.val).toFinset)) ∧
     ¬ ∃ X ∈ (trS₀.store w₀ 3).tree, (trS₀.store w₀ 3).Anc g₀ X ∧ (trS₀.store w₀ 3).Anc X Bs ∧
       ((trS₀.store w₀ 3).σ g₀.root).h < ((trS₀.store w₀ 3).σ X.root).h ∧
       X.slot ≤ g₀.slot + max P₀.δt 0 + 1 - 1 := by
@@ -359,8 +362,9 @@ theorem crossing_one_le_r :
         HonestProposal P₀ Unit {w₀} trS₀ p j Y Pr ∧ (trS₀.store w₀ 3).Anc Y Bs ∧ w ≤ Y.slot ∧
         Y.slot ≤ w + 1 - 1 ∧
         (g₀.slot + 1 ≤ Y.slot →
-          P₀.fg.q ≤ (((trS₀.store p j).atts.filter fun x =>
-            x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map FG.Att.val).toFinset.card)) ∧
+          P₀.fg.quorum.On ((trS₀.store p j).σ Pr.root).chain
+            (((trS₀.store p j).atts.filter fun x =>
+            x.h = ((trS₀.store w₀ 3).σ g₀.root).h ∧ x.T = g₀.root).map FG.Att.val).toFinset)) ∧
     (∃ X ∈ (trS₀.store w₀ 3).tree, (trS₀.store w₀ 3).Anc g₀ X ∧ (trS₀.store w₀ 3).Anc X Bs ∧
       ((trS₀.store w₀ 3).σ g₀.root).h < ((trS₀.store w₀ 3).σ X.root).h ∧
       X.slot ≤ g₀.slot + max P₀.δt 1 + 1 - 1) ∧

@@ -15,6 +15,8 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # Anchored frames in a sleepy run
 
@@ -49,19 +51,10 @@ private theorem sleepy_quorum_honest (sleepy : SleepyRun r) {y : V} (i : Nat) :
     {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ.ncard <
       (Family.params (Reads.atCut r y i)).toParams.fg.q := by
   have hv := sleepy.1.1
-  have he : {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-  · have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 0 le_rfl (Nat.zero_le _)).trans
-      (laws.cutTime_le_horizon 0 (Nat.zero_le _))
-    have := sleepy_faults_half sleepy h0
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
-  · rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
+  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+  have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 0 le_rfl (Nat.zero_le _)).trans
+    (laws.cutTime_le_horizon 0 (Nat.zero_le _))
+  exact (sleepy_fgMeetBudget sleepy h0).honestKeys
 
 /-- **The cache blocks of an honest cut are anchored** in a sleepy run: the finalized or
 justified block `X` is genesis, or below a confirmation of an honest node before the cut. -/
@@ -79,9 +72,9 @@ theorem sleepy_cache_anchored (sleepy : SleepyRun r) {v : V} {i : Nat} (hi : Hon
     rcases hX with rfl | rfl
     · exact Or.inl rfl
     · exact Or.inr rfl
-  rcases ProtocolBlocks.cache_quorum hr X hXmem with hg' | ⟨Q, hQ, rows⟩
+  rcases ProtocolBlocks.cache_quorum hr X hXmem with hg' | ⟨_, Q, hQ, rows⟩
   · exact (hg hg').elim
-  obtain ⟨k, hk, hon⟩ := exists_mem_of_ncard_compl_lt' hQ
+  obtain ⟨k, hk, hon⟩ := exists_mem_of_ncard_compl_lt' ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
     (sleepy_quorum_honest sleepy (y := v) i)
   obtain ⟨Z, hZ, a, ha, hak, hT⟩ := rows k hk
   have hon' : r.2.point.HonestAt (r.2.key a.val) r.2.horizon := hak ▸ hon
@@ -136,7 +129,7 @@ theorem sleepy_cut_viable (sleepy : SleepyRun r) {y : V} {i : Nat} (hi : HonestC
   have hg := genesis_le_store hv hi hBt
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-    (sleepy_quorum_honest sleepy i) 0 (Pb := B)
+    (ProtocolBlocks.certRows_of_card hr (sleepy_quorum_honest sleepy i)) 0 (Pb := B)
     (fun Y hY row hrow hrowH _ E hE hEr => by
       obtain ⟨j, hj, t, o, hs, ho, hm⟩ := held_att_released hv hn hY hrow hrowH
       have hcmp := rootsComparable_of_nodesComparable hv sleepy.1.2 ⟨B, hHon hBt, rfl⟩

@@ -60,15 +60,6 @@ theorem ACService.syncAC {sp : ACParams}
     simpa only [he] using hs.relay x hx i' B hi' hgi y hy j ⟨_, projAC_callAt.1 hc⟩
       (by rw [he, ← projAC_deadline]; exact hdl) (hfr ▸ hanc)
 
-/-- Reset service projects to AC synchrony on any source window after GST (`ACService.syncAC`);
-signed-attestation processing times play no role. -/
-theorem ResetService.syncAC {sp : ACParams}
-    {tr : GoldilocksTrace sp} {H : Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF b lo hi : Time}
-    (hs : ResetService tr H g ΔF b) {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hg : g ≤ lo) : SyncAC (goldilocksNode sp) H (tr.HonestBlocks H) lo hi tr.projAC :=
-  hs.toACService.syncAC hrun hg
-
 /-! ### One honest node over an AC trace -/
 
 section Node

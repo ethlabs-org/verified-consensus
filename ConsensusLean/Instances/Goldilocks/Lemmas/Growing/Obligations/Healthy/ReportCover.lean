@@ -10,7 +10,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HigherReports
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
@@ -123,10 +122,10 @@ private theorem isViable_or_lt_hmax_pred_or_strict_below_J
 /-- **A held target above a high seed is fully viable, or an earlier strictly higher report
 extends it**, for a target compatible with the earlier high origins and, under the high-source
 cover, the healed members up to the slot of the cut written before it. -/
-theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.StockRule]
+theorem held_target_viableHeads_or_higher_report_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y v : Fin sp.n} {i q m : Nat} (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time i)))
+    {y v : Fin sp.n} {i q m : Nat} (hy : y ∈ H (tr.time i))
     (hib : tr.time i ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPt : P ∈ (Node.frame (tr.state y i)).tree) (hseed : HighOrigin tr H g v q m S)
     (hqb : tr.time q ≤ b) (hSP : Anc (tr.HonestBlocksAt H) S P)
@@ -138,7 +137,6 @@ theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.Stoc
         AC.ToFGAt tr.projAC x r ell' C ∧ Anc (tr.HonestBlocksAt H) P C ∧
         ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h := by
   have hrun := hp.run
-  have hy := hrun.antitone (le_max_right _ _) hyz
   have hd := hrun.time_nonneg i
   have hle := before_cut hrun i
   have hPy := hPt.1
@@ -147,7 +145,7 @@ theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.Stoc
       Compatible (tr.state y i).fg.tree (tr.state y i).fg.J P := by
     have hPh := Outcome.high_of_anc_at hrun hp.noColl hseed hd hle hy hPy hSP
     have hJt := (Store.cache_invariants _ _ _ _ (fg_reachable_at hrun hd hle hy)).2.1
-    exact (hp.high_J_root_J_compatible_covered_at hd hle hy hib hPy (by omega) hcompare).imp
+    exact (hp.high_J_root_J_compatible_covered_at hd hle hy hib (by omega) hcompare).imp
       (fun h => store_anc_of_honest_anc_at hrun hp.noColl hd hle hy h hPy)
       (fun h => store_anc_of_honest_anc_at hrun hp.noColl hd hle hy h hJt)
   rcases isViable_or_lt_hmax_pred_or_strict_below_J hJ with hv | hbelow | ⟨hPJ, he⟩
@@ -156,28 +154,15 @@ theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.Stoc
       (fun x r l B hri ho => hp.origins_compatible_at hseed hqb ho
         ((hrun.time_mono hri.le).trans hib)) hcompare (by omega))
   · have hPR := honest_anc_of_store_anc_at hd hle hy hPJ
-    have hcz := ProposalImpl.cutZ_lt_of_anc_at hp hseed (by rwa [max_comm]) hPy hSP
-    have hf : (H (tr.time i))ᶜ.ncard < sp.toParams.fg.q := by
-      have hf := hp.faults _ hd hib
-      have hn : 0 < sp.n := sp.toParams.hn
-      change (H (tr.time i))ᶜ.ncard < (2 * sp.n + 2) / 3
-      omega
-    obtain ⟨x, hx, r, hri, _, _, _, ell', C, _, _, _, _, hto, _, hJx, hJC, _, hCh, hPh⟩ :=
-      cache_ahead_report_at hrun hp.noColl hy hf (Or.inr rfl) hPy hPR he
-    have hxle : ∀ k < r, tr.time k ≤ tr.time i := fun k hk => hrun.time_mono (by omega)
-    have hPx := mem_of_honest_anc_at hrun hp.noColl hd hxle hx hPR hJx
-    have hσ := σ_eq_honest_at hrun hp.noColl hd hle hy hd hxle hx hPy hPx
-    exact Or.inr ⟨x, r, ell', C,
-      hrun.antitone (max_le hcz.le (hrun.time_mono hri.le)) hx, hri, hto,
-      hPR.trans hJC, by rw [← hσ, hCh]; exact hPh⟩
+    exact Or.inr (hp.cache_descendant_report_at hy hib hseed hSP (Or.inl rfl) hPR he)
 
 /-- The any-cut viability alternative read through the frame of an AC call, for a target
 compatible with the earlier high origins and, under the high-source cover, the healed members up
 to the slot of the cut. -/
-theorem held_target_viable_or_higher_report_covered_at [sp.toParams.fg.StockRule]
+theorem held_target_viable_or_higher_report_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y v : Fin sp.n} {i q m : Nat} (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time i)))
+    {y v : Fin sp.n} {i q m : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} (hcall : tr.projAC.CallAt y i ell)
     (hib : tr.time i ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPt : P ∈ ell.frame.tree) (hseed : HighOrigin tr H g v q m S)
@@ -187,9 +172,9 @@ theorem held_target_viable_or_higher_report_covered_at [sp.toParams.fg.StockRule
       ∃ x r ell' C, x ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ r < i ∧
         AC.ToFGAt tr.projAC x r ell' C ∧ Anc (tr.HonestBlocksAt H) P C ∧
         ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h := by
-  rw [Compose.Growing.frame_of_projAC_at hp.run (hp.run.antitone (le_max_right _ _) hyz) hcall]
+  rw [Compose.Growing.frame_of_projAC_at hp.run hy hcall]
     at hPt ⊢
-  rcases held_target_viableHeads_or_higher_report_covered_at hp hyz hib hPt hseed hqb hSP
+  rcases held_target_viableHeads_or_higher_report_covered_at hp hy hib hPt hseed hqb hSP
       hcompare with ⟨hPt, hroot, hhead⟩ | hreport
   · exact Or.inl ⟨hPt, hroot, P, hPt, hhead, .refl⟩
   · exact Or.inr hreport
@@ -197,7 +182,7 @@ theorem held_target_viable_or_higher_report_covered_at [sp.toParams.fg.StockRule
 /-- **At the update deadline, finality below the unanimous head gives full viability or an
 earlier higher report**: the update of a node honest at `t_u + 6Δ` holds `P`, above a reset seed
 and compatible with every earlier high origin. -/
-theorem unanimous_viable_or_higher_report_at [sp.toParams.fg.StockRule]
+theorem unanimous_viable_or_higher_report_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
@@ -215,13 +200,6 @@ theorem unanimous_viable_or_higher_report_at [sp.toParams.fg.StockRule]
         Anc (tr.HonestBlocksAt H) P C ∧
         ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h := by
   have hjb : tr.time j ≤ b := ht ▸ hTb
-  have hcz : cutZ sp.toParams g ≤ tr.time j := by
-    have hca := hp.cutZ_lt_reset_at
-    have ha : 0 ≤ a := by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
-    have hj : sp.ts (u + 1 : Nat) ≤ tr.time j := by
-      rw [ht]
-      simp only [ACParams.ts]; push_cast; linarith [sp.toParams.hΔ]
-    exact hca.le.trans ((Healing.lt_drainTime (sp := sp) ha).le.trans (hR.trans hj))
   have hPt := unanimous_head_held_at_call_at hp hP hun hgu hR hy hcall
     (by rw [ht]; linarith [sp.toParams.hΔ]) hjb hFP
   obtain ⟨v, q, m, S, ho, hqb, _, hqt⟩ := hp.reset_seed_before_slot_at hR
@@ -236,7 +214,7 @@ theorem unanimous_viable_or_higher_report_at [sp.toParams.fg.StockRule]
       fun hc D l hD hl =>
         (healed_member_compatible_before_update_at hp hc hP hslot hu hun hgu hR hTb D l
           hD.healedOrigin (by omega)).symm⟩
-  rcases held_target_viable_or_higher_report_covered_at hp (by rwa [max_eq_right hcz]) hcall
+  rcases held_target_viable_or_higher_report_covered_at hp hy hcall
       hjb hPt ho hqb hSP hcompare with
     hv | ⟨x, r, e, C, hx, hrj, hto, hPC, hh⟩
   · exact Or.inl hv
@@ -244,7 +222,7 @@ theorem unanimous_viable_or_higher_report_at [sp.toParams.fg.StockRule]
 
 /-- **Finite deadline alternative**: finality at a cut after the reset, by the update deadline, is
 below `P`, or an earlier report extends `P` with a strictly greater height. -/
-theorem finality_alternative_before_update_at [sp.toParams.fg.StockRule]
+theorem finality_alternative_before_update_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
@@ -259,7 +237,10 @@ theorem finality_alternative_before_update_at [sp.toParams.fg.StockRule]
         AC.ToFGAt tr.projAC z r ell C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
         Anc (tr.HonestBlocksAt H) P C ∧
         ((tr.state z r).fg.σ P.root).h < ((tr.state z r).fg.σ C.root).h := by
-  rcases hp.finality_below_or_higher_report_at hy (ht.trans hTb)
+  obtain ⟨v, q, m, S, ho, hqb, -, hqt⟩ := hp.reset_seed_before_slot_at hR
+  have hSP := high_origins_before_next_slot_below_at hp hP hun hgu hR
+    (by linarith [sp.toParams.hΔ]) ho hqt hqb
+  rcases hp.finality_below_or_higher_report_at hy (ht.trans hTb) ho hSP
       (finalized_compatible_before_update_at hp hP hslot hu hun hgu hR hTb hy ha ht) with
     h | ⟨z, r, ell, C, hz, hrk, hto, hPC, hlt⟩
   · exact Or.inl h
@@ -307,7 +288,7 @@ theorem report_of_viable_unanimous_pool_at {cm : Time → Finset (Fin sp.n)} {β
 /-- **The report at the update deadline**, for a node honest there with adjacent joined update
 and `ac_to_fg` calls: it reports a descendant of `P` by `t_u + 6Δ`, or a node honest at its
 report and at `c_z` reports a strictly higher descendant of `P` by then. -/
-theorem report_at_update_of_unanimous_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+theorem report_at_update_of_unanimous_at {cm : Time → Finset (Fin sp.n)}
     {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -385,7 +366,7 @@ tick there signs reports a descendant of a unanimous post-drain proposal `P` by 
 honest at its report and at `c_z` reports a strict height increase above `P` by then. The tick's
 adjacent update and `ac_to_fg` cuts are the shared ones (`update_toFG_of_signTick_at`); only this
 tick need sign. -/
-theorem report_of_signTick_unanimous_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+theorem report_of_signTick_unanimous_at {cm : Time → Finset (Fin sp.n)}
     {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

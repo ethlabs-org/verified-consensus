@@ -15,7 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Realizable
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead

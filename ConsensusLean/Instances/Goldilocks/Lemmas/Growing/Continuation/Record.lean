@@ -44,14 +44,13 @@ variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 honest at a read point `t ∈ [t₁, b]` is its `Σ.F` or below an origin of label `≥ r + k − 1`
 written before the read. Past `T` the cover runs over the reader's cuts from the read point at
 `T` (the seed's own cover): a kept root keeps the block or follows `Σ.F`, and a new root is the
-reader's own result or selection, of label `≥ σ` after `T`. The service, the counts, conviction
-and the drain are not read: the argument is the reader's own record steps. -/
+reader's own result or selection, of label `≥ σ` after `T`. The service and the drain are not
+read: the argument is the reader's own record steps. -/
 theorem seeded_record_cover_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK))
       {t₁ b : Time}
     (_hTb : T ≤ b) (_hsvc : Healing.Growing.ACResetService tr H g ΔF)
-    (_hB : SleepyBoundsFrom tr H r b) (_hcv : ChainConvictedBelow tr H)
     (_hdt : sp.ts (r + sp.k : Nat) ≤ t₁)
     (hcov : ∀ y n t, t₁ ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t

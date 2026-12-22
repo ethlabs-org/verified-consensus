@@ -12,15 +12,14 @@ public section
 
 /-! # A guarded high seed supplies current candidacy, under growing faults
 
-`guarded_seed_ancestor_candidate_at_state_covered_at`, the growing form of
-The guarded seed ancestor candidate: at a state of a reader honest at an
+`guarded_seed_ancestor_candidate_at_state_covered_at`: at a state of a reader honest at an
 observation `t ≤ b`, every earlier cut at a time `≤ t`, a target held in the reader's frame,
 compatible with a bounded high seed that is held whenever it is above finalization, and compatible
 with every earlier high origin, is an ancestor candidate of the frame.
 
 The store argument is `Store.guarded_seed_ancestor_candidate`. The fork-choice root compares
 with the target by the state-level forms of the call-level root lemmas
-`high_J_root_of_held_at_call_before_covered_at` and `low_root_of_held_seed_at_call_at` (the same
+`high_J_root_at_call_before_covered_at` and `low_root_of_held_seed_at_call_at` (the same
 arguments, with the reader's honesty read at `t`); a seed below the head-height floor leaves an
 entry at or past it below an earlier high origin, from a high floor's signed source
 (`high_pred_signed_source_or_covered_before_at`). -/
@@ -53,7 +52,7 @@ private theorem guarded_row_bound {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   omega
 
 /-- The candidacy argument, given the high-height root comparison and a source for the floor. -/
-private theorem guarded_seed_ancestor_candidate_of_root [sp.toParams.fg.StockRule]
+private theorem guarded_seed_ancestor_candidate_of_root
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t)
@@ -122,7 +121,7 @@ private theorem guarded_seed_ancestor_candidate_of_root [sp.toParams.fg.StockRul
 candidacy**, at a state of a reader honest at a read time `t ≤ b`, every earlier cut at a time
 `≤ t`, for a target compatible with the earlier high origins and, under the high-source cover, the
 healed members up to the slot of `t`. A local signed entry witnesses any higher floor. -/
-theorem guarded_seed_ancestor_candidate_at_state_covered_at [sp.toParams.fg.StockRule]
+theorem guarded_seed_ancestor_candidate_at_state_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t)
@@ -140,7 +139,7 @@ theorem guarded_seed_ancestor_candidate_at_state_covered_at [sp.toParams.fg.Stoc
     (fun B hB => hB.elim (fun ⟨x, r, l, hri, ho⟩ => hcomp1 x r l B hri ho)
       (fun ⟨hc, s, hs, hsm⟩ => hcomp2 hc B s hs hsm))
     (fun hSf => ?_)
-    fun _ hlow => hp.high_J_root_J_compatible_covered_at ht hle hy htb hPt.1 (by omega) hcompare
+    fun _ hlow => hp.high_J_root_J_compatible_covered_at ht hle hy htb (by omega) hcompare
   rcases high_pred_signed_source_or_covered_before_at
       hp hseed ht hle hy htb
       (u := sp.slot t + 1)

@@ -869,7 +869,8 @@ structure Setup where
   By default there are no deep sources (the stock node). -/
   deepDepth : Option Nat := none
   /-- The FG quorum rule at the FG parameters of the run (`n`, `δ_t` and the genesis root).
-  By default it counts `⌈2n/3⌉` signers (the stock node). -/
+  By default it counts `⌈2n/3⌉` signers (the stock node). The certified statements assume this
+  default. -/
   quorum : (gp : FG.FGParams) → FG.QuorumRule gp.n := fun gp => .stock gp.n gp.hn
 
 /-- The AC parameters use protocol delay `pub.ΔAC` and slots of four protocol delays: L0 delivers

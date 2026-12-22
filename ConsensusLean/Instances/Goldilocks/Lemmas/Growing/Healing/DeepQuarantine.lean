@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retentio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -106,12 +107,8 @@ theorem high_toFG_fast_at {ini}
       Store.Reachable (goldilocksNode sp).genesisPayload (tr.state z m).fg := fun m h => by
     rw [← hst m h]; exact Compose.fg_reachable hrun'.toLocalRun hzz m
   -- `Σ.h_max` of `z` after all events at `c_z` is at most `H_z`
-  have hHZ : (tr.state z j).fg.hmax ≤ HZ tr H g := by
-    refine le_csSup (((Set.finite_range fun y => (tr.state y j).fg.hmax).subset ?_).bddAbove)
-      ⟨z, hzc, j, hj, rfl⟩
-    rintro _ ⟨y, -, j', hj', rfl⟩
-    obtain rfl := hj'.unique hj
-    exact ⟨y, rfl⟩
+  have hHZ : (tr.state z j).fg.hmax ≤ HZ tr H g :=
+    hmax_le_HZ_at_snapshot hj hzc
   -- the frame's tree is the caller's
   have hfr := Compose.Growing.frame_of_projAC_at hrun hz hc
   have hCt : C ∈ (tr.state z r).fg.tree := by

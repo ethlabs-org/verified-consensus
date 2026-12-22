@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 
 @[expose] public section
 
@@ -102,7 +103,7 @@ structure Premises (tr : RunTrace A) (H : Time → Set (Fin P.n))
   noColl : Compose.NoCollRun dg tr
   sync : Service tr H g ΔF b hold
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
-  faults : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1
+  quorum : QuorumFacts tr H b
   catchUp : CatchRun tr H g (2 * P.Δ)
   noRestart : NoRestartAfter tr H (gbar g)
   timeoutDelay : ∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt)
@@ -184,7 +185,7 @@ structure ACHealing (A : NodeAC P) (sg : A.Msg → Fin P.n) (runs : ACRun A sg)
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr → FrameWindow tr H lo hi M isTop J →
     z ∈ H (P.slotTime u) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →
     lo ≤ P.slotTime u → P.slotTime u ≤ hi →
-    (H (P.slotTime u))ᶜ.ncard < 2 * P.fg.q - P.n →
+    CertsAgree tr H (P.slotTime u) → SameEntry tr H (P.slotTime u) →
     (tr.state z kB).fg.hmax - 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h ∧
       (tr.state z kB).fg.hj < ((tr.state z (kB + 1)).fg.σ B.root).h
   /-- After warmup, an honest proposal is reported within one slot plus `2 + reportDelay` delays,

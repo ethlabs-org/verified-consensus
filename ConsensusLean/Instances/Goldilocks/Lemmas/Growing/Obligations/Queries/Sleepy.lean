@@ -7,8 +7,8 @@ public section
 
 /-! # Growing-fault sleepy queries: proposal production
 
-The sleepy suppliers of `Obligations/NonfinalSuppliers` for a `ConfirmedQueryAt` in the sleepy
-regime, on the canonical growing trace:
+The sleepy suppliers of `Obligations/NonfinalSuppliers` for a `ConfirmedQueryAt`, on the canonical
+growing trace:
 
 * `sleepyOn_of_duration`: a shorter readiness duration keeps the sleepy participation;
 * `sleepy_query_producer_at`: a proposal of the selected slot, its proposer ready at the slot time

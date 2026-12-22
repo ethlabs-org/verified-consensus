@@ -19,25 +19,28 @@ headline `EpbsGoldilocksCorrectAll` (G4(a) with no restriction of its valid runs
 parameter set with `3 · fgSlots ≤ timeout`, `2 ≤ fgSlots` being the standing bound of `EpbsParams`,
 and every finite validator type; and, for every parameter set, non-framing, nesting and
 final monotonicity on every valid run, and accountable safety up to hash collisions).
-All three Goldilocks statements cover `goldilocks S` at every `S : Setup`; the endpoint includes
+All three Goldilocks statements cover `goldilocks S` at every `S : Setup` with the stock FG quorum rule; the endpoint includes
 the `persists`, `sleepySafe` and `sleepyLive` shape claims. The headline is `Consensus.Goldilocks.GoldilocksCorrect`, from
 `ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean` (in namespace `Consensus.Goldilocks`), together
 with the endpoint it composes:
 
 ```lean
-/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup and every
-assumption set (the FG delay in slots `fgSlots ≥ 2` and the timeout `3·fgSlots ≤ δ_t`), the
-Goldilocks family meets the obligations as an Ebb-and-Flow protocol (its schema provides exactly
-the final, stable and available capabilities; available and stable are both the `confirmed`
-output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
-is fixed above. -/
+/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with the stock FG
+quorum rule and every assumption set (the FG delay, signing-gap and release-gap bounds and
+timeout), the Goldilocks family at the setup's vote binding meets the obligations as an
+Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema
+provides exactly the final, stable and available capabilities; available and stable are both the
+`confirmed` output) at the contract `goldilocksContract A (contract_coefficients S A)`, every
+number of which is fixed above. -/
 def MeetsObligations : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S),
-    ShapeObligationsAs .ebbAndFlow (goldilocks S) (goldilocksContract A (contract_coefficients S A))
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
+    ShapeObligationsAs .ebbAndFlow (goldilocks S)
+      (goldilocksContract A (contract_coefficients S A))
 
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement: for every
-setup `S` and every assumption set `A` (the FG delay, signing-gap and release-gap bounds, the
-timeout and the deep-source depth), the Goldilocks protocol `goldilocksFamily S`
+setup `S` that counts FG quorums with the stock rule and every assumption set `A` (the FG delay,
+signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol
+`goldilocksFamily S`
 
 * is `Correct`: every valid run, with any finite set of validators in any environment, meets the
   property table at the numbers and leader patterns of `goldilocksAdvert A`;
@@ -48,7 +51,7 @@ timeout and the deep-source depth), the Goldilocks protocol `goldilocksFamily S`
 No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
 protocol's own. -/
 def GoldilocksCorrect : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S),
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
     Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
     (goldilocksAdvert A).params.OptimalFaultTolerance ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
@@ -496,8 +499,8 @@ Correctness admits non-optimal fractions. `Params.OptimalFaultTolerance` separat
 Accountability retains `β ≤ α ≤ 1`, so healthy faults are below the accountable fraction.
 There is no ordering between `β` and `βK` in admissibility: full-selection healthy equivalence
 takes `β ≤ βK` explicitly, which standard and Goldilocks fractions satisfy.
-The healthy generic reductions require the instance fits `HealthyBetaFit` (`β ≤ ⅓`)
-and `CommitteeHalfFit` (`βK ≤ ½`); these do not restrict the definition of correctness.
+The proofs of the healthy claims require `β ≤ ⅓` (for a fixed validator set) and
+`CommitteeHalfFit` (`βK ≤ ½`); these do not restrict the definition of correctness.
 
 `Params.Room P n` is `θ·n < n − 2 ∧ 1 < β·(n − 1) ∧ 1 < βK·(n − 1)`, over rationals.
 Admissibility permits some such `n`. At the optimal fractions this is exactly `5 ≤ n`,

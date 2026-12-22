@@ -8,12 +8,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Fi
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Sources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalReplay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -30,7 +28,7 @@ every reader honest at its read time and every source writer honest at its own c
   record at the start of the interval (the current-record cover at the start, from
   `record_sources_before_now_at`), so the interval contract holds.
 
-Finalized blocks compare by FG finalized safety at the later read time; a finalized block and a
+Finalized blocks compare by agreement of held certificates; a finalized block and a
 clean source, and two clean sources, by the clean-source comparisons
 (`finalized_compatible_clean_source_at`, `clean_sources_compatible_at`). -/
 
@@ -43,21 +41,8 @@ variable {sp : AC.ACParams}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g b : Time}
   {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
-/-- The fault bound of the reset schedule is below the FG quorum excess at every time up to the
-query's bound. -/
-private theorem faults_lt_excess (D : RepairSchedule tr H proposer dg g b cm βK) {t : Time}
-    (ht : 0 ≤ t) (htb : t ≤ b) :
-    (H t)ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
-  have h := D.reset.faults t ht htb
-  have hn := sp.toParams.hn
-  change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at h
-  change (H t)ᶜ.ncard < 2 * ((2 * sp.toParams.n + 2) / 3) - sp.toParams.n
-  clear * - h hn
-  omega
-
-/-- **Finalized safety at two read points**: the finalized blocks of two readers, each honest at
-its read time, compare, with the certificate intersection charged at the later read time. -/
-private theorem finalized_safe_read [sp.toParams.fg.StockRule]
+/-- Finalized blocks at honest read points compare by agreement of their certificates. -/
+private theorem finalized_safe_read
     (D : RepairSchedule tr H proposer dg g b cm βK)
     {y z : Fin sp.n} {n n' : Nat} {t t' : Time} (ht : 0 ≤ t)
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t) (ht' : 0 ≤ t')
@@ -66,56 +51,20 @@ private theorem finalized_safe_read [sp.toParams.fg.StockRule]
     Goldilocks.Compatible (tr.HonestBlocksAt H)
       (tr.state y n).fg.F (tr.state z n').fg.F := by
   have hrun := D.reset.run
-  have hnc := D.reset.noColl
-  have hU := Compose.Growing.honest_blocks_coherent hrun hnc
-  have fg : Consensus.Goldilocks.Growing.FGLocalRun
-      (goldilocksNode sp).genesisPayload H
-      (tr.HonestBlocksAt H) tr.projFG :=
-    Compose.Growing.fg_projection sp.toParams (goldilocksNode sp) dg H (fun v => v.val) tr proposer
-      (fun y => Compose.requirements_from _ (hrun.vstart y))
-      hrun.genesis_root_ok hrun.toLocalRun hnc
-  have store_eq : ∀ {x : Fin sp.n} {m : Nat} {s : Time}, 0 ≤ s →
-      (∀ k < m, tr.time k ≤ s) → x ∈ H s →
-      tr.projFG.store x m = (tr.state x m).fg := by
-    intro x m s hs hle hx
-    have h := Compose.projFG_state
-      (Consensus.Goldilocks.Growing.LocalRun.upTo hrun.toLocalRun hs) hx m
-    rw [RunTrace.upTo_projFG, Trace.upTo_state tr.projFG x hle,
-      Trace.upTo_state tr x hle] at h
-    exact congrArg Prod.fst h
-  -- certificate intersection at `max t t'`
-  have hf := faults_lt_excess D (le_max_of_le_left ht) (max_le htb ht'b)
-  rw [← store_eq ht hrp.1 hy, ← store_eq ht' hrp'.1 hz]
-  by_contra hne
-  obtain ⟨c₁, σ₁, h₁, hF₁, hU₁, hc₁, ha₁⟩ := fg.finalized_chain_upTo_at ht hrp.1 hy
-  obtain ⟨c₂, σ₂, h₂, hF₂, hU₂, hc₂, ha₂⟩ := fg.finalized_chain_upTo_at ht' hrp'.1 hz
-  obtain ⟨Sv, hS, hSv⟩ := FG.accountable_safety sp.toParams.fg c₁ c₂ σ₁ σ₂ h₁ h₂
-    (fun h => hne (hc₂ _ hU₁ (hF₁ ▸ h))) (fun h => hne (hc₁ _ hU₂ (hF₂ ▸ h)).symm)
-  obtain ⟨v, hvS, hv⟩ : ∃ v ∈ Sv, v ∈ H (max t t') := by
-    by_contra! hS'
-    have hcard := Set.ncard_le_ncard
-      (s := (Sv : Set (Fin sp.toParams.fg.n))) (t := (H (max t t'))ᶜ) hS'
-    rw [Set.ncard_coe_finset] at hcard
-    have : ((H (max t t'))ᶜ : Set (Fin sp.toParams.fg.n)).ncard =
-        ((H (max t t'))ᶜ : Set (Fin sp.n)).ncard := rfl
-    have : sp.toParams.fg.n = sp.n := rfl
-    omega
-  obtain ⟨a, ha, b, hb, rfl, hab⟩ := hSv v hvS
-  have signs : ∀ x ∈ sp.toParams.fg.chainAtts c₁ ++ sp.toParams.fg.chainAtts c₂,
-      x.val = a.val → ∃ k, tr.time k ≤ max t t' ∧ tr.projFG.SignAt a.val k x := by
-    intro x hx hxv
-    rcases List.mem_append.mp hx with hx | hx
-    · obtain ⟨k, hk, hs⟩ := ha₁ x hx (hxv ▸ fg.antitone (le_max_left _ _) hv)
-      exact ⟨k, (hrp.1 k hk).trans (le_max_left _ _), hxv ▸ hs⟩
-    · obtain ⟨k, hk, hs⟩ := ha₂ x hx (hxv ▸ fg.antitone (le_max_right _ _) hv)
-      exact ⟨k, (hrp'.1 k hk).trans (le_max_right _ _), hxv ▸ hs⟩
-  obtain ⟨k, hk, hka⟩ := signs a ha rfl
-  obtain ⟨l, hl, hlb⟩ := signs b hb hab.1.symm
-  exact fg.non_framing hka hlb (fg.antitone (max_le hk hl) hv) hab
+  have hU := Compose.Growing.honest_blocks_coherent hrun D.reset.noColl
+  have hR := Healing.Growing.fg_reachable_at hrun ht hrp.1 hy
+  have hR' := Healing.Growing.fg_reachable_at hrun ht' hrp'.1 hz
+  obtain ⟨hF, -, -, -, -, -, B, hB, hBF⟩ := Store.cache_invariants _ _ _ _ hR
+  have hY : tr.HoldsBy H b y n B := ⟨t, ht, htb, hrp.1, hy, hB⟩
+  have hZ : tr.HoldsBy H b z n' (tr.state z n').fg.F :=
+    ⟨t', ht', ht'b, hrp'.1, hz, (Store.cache_invariants _ _ _ _ hR').1⟩
+  exact ProtocolBlocks.finalized_compatible hR hR' hU
+    (fun _ h => ⟨y, n, t, ht, hrp.1, hy, h⟩) (fun _ h => ⟨z, n', t', ht', hrp'.1, hz, h⟩)
+    (D.reset.agree.agreeWith hY hZ) (D.reset.agree.agreeWith hZ hY) hB hF hBF.symm
 
 /-- A finalized block of a reader honest at its read point compares with a clean source of a
 writer honest at its write. -/
-private theorem finalized_compatible_source [sp.toParams.fg.StockRule]
+private theorem finalized_compatible_source
     (D : RepairSchedule tr H proposer dg g b cm βK)
     {y : Fin sp.n} {n : Nat} {t : Time} (ht : 0 ≤ t) (hrp : Regimes.ReadPoint tr n t)
     (htb : t ≤ b) (hy : y ∈ H t) {x : Fin sp.n} {r s : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -129,7 +78,7 @@ private theorem finalized_compatible_source [sp.toParams.fg.StockRule]
 /-- **Two record covers compare**: the records of two readers, each honest at its read point,
 covered by their finalized blocks or by clean sources of writers honest at their writes, are
 compatible in the blocks held while honest. -/
-theorem healthy_current_sources_compatible_at [sp.toParams.fg.StockRule]
+theorem healthy_current_sources_compatible_at
     (D : RepairSchedule tr H proposer dg g b cm βK)
     {y z : Fin sp.n} {n n' : Nat} {t t' : Time} (ht : 0 ≤ t)
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t) (ht' : 0 ≤ t')
@@ -157,7 +106,7 @@ theorem healthy_current_sources_compatible_at [sp.toParams.fg.StockRule]
 of two read points, its results and optimistic selections between the two cuts, and its floors
 after them, compare with its record at the first read point: the interval contract of that
 record holds. -/
-theorem healthy_current_record_interval_at [sp.toParams.fg.StockRule]
+theorem healthy_current_record_interval_at
     (D : RepairSchedule tr H proposer dg g b cm βK)
     (O : RepairOpening D) {y : Fin sp.n} {n n' : Nat} {t t' : Time}
     (hrp : Regimes.ReadPoint tr n t) (hrp' : Regimes.ReadPoint tr n' t')

@@ -13,6 +13,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -80,14 +81,7 @@ theorem horizon_honest_quorum {g : Time}
     congr 1
     ext v
     simp [H]
-  have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [H, EnvPoint.HonestAt]
-  have hc : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have hc : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := honestKeys_compl_ncard r _
   have hn : H.ncard + Hᶜ.ncard = Fintype.card V := by
     rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
   have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by

@@ -14,8 +14,7 @@ public section
 
 /-! # Live locks at a call compare with the unanimous head, under growing faults
 
-`call_locks_compatible_of_unanimous_at`, the growing form of
-`Healing.ResetPremisesUpTo.call_locks_compatible_of_unanimous`: through the update deadline, the
+`call_locks_compatible_of_unanimous_at`: through the update deadline, the
 normalized live locks of a call of a node honest at it compare with the head `P` of a unanimous
 slot `u`. Each live lock comes from an earlier write of the caller (honest then, as it is honest at
 the later call):
@@ -37,7 +36,7 @@ variable {hold : Time}
 
 /-- A bounded clean source, written by a node honest at its write, is below the head of an actual
 later-label cast of a node honest at it. The cast's head is supplied explicitly. -/
-theorem clean_source_below_cast_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+theorem clean_source_below_cast_at {cm : Time → Finset (Fin sp.n)}
     {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s i : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
@@ -149,7 +148,7 @@ theorem call_locks_compatible_of_sources_atWith {acini : Fin sp.n → AC.ACState
 /-- **Through the update deadline, normalized live locks compare with the unanimous head**, at a
 call of a node honest at it. Older and same-label source ancestry are derived from actual bounded
 votes. -/
-theorem call_locks_compatible_of_unanimous_at [sp.toParams.fg.StockRule]
+theorem call_locks_compatible_of_unanimous_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

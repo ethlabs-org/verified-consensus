@@ -128,31 +128,15 @@ theorem FGStoreExecution.chain_pairs_entry {P : Goldilocks.Params} {ACP : Type}
 /-- **The justification and the pending pairs of a held block name entries of its chain**
 (G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
 ancestor whose state has height `j` and itself as entry. -/
-theorem chain_pairs_entry {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP}
+theorem chain_pairs_entry {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     (1 ≤ (st.σ W.root).hj → ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
       (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root) ∧
     ∀ p ∈ (st.σ W.root).pending, ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = p.2 ∧
-      (st.σ Z.root).h = p.1 ∧ (st.σ Z.root).Th = Z.root := by
-  let C := FGStoreExecution.stock hr
-  have hs : ∀ r, C.stateAt r = st.σ r := C.view_stateAt
-  have hb : ∀ B, C.embed B = B.fgView := C.block_view
-  refine C.chain_pairs_entry (σ_genesis hr) ?_ ?_
-    ((Store.accepted_tree _ _ _ _ hr).2.2.2 W hW)
-  · intro Y Z hY hZ hp
-    rw [hs, hs, hb]
-    obtain ⟨Y', hY', hYr, ht⟩ := hr.step_σ hZ hp
-    have he : Y' = Y := Option.some.inj
-      ((hY' : st.blocks Y'.root = some Y').symm.trans
-        (hYr ▸ (hY : st.blocks Y.root = some Y)))
-    subst Y'
-    exact ht
-  · intro Y hY
-    obtain ⟨⟨A, hA, hAr, hAY, hAh, hAT⟩, -⟩ :=
-      Store.entry_state_of_source _ _ _ _ hr _ hY
-    exact ⟨A, hA, hAr, hAY, hAh, hAT.trans hAr.symm⟩
-
+      (st.σ Z.root).h = p.1 ∧ (st.σ Z.root).Th = Z.root :=
+  have hC := (held_certified hr hW).2
+  ⟨fun h1 => let ⟨_, _, _, hd, hS, _⟩ := hC.justified h1; held_justified hr hW hd hS,
+    fun p hp => let ⟨_, _, _, hd, hS, _⟩ := hC.pending p hp; held_justified hr hW hd hS⟩
 
 end Consensus.ProtocolBlocks
 

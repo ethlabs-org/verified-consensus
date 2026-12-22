@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Healthy liveness: ingress, a timely anchor, and the output-specific read -/
 
@@ -66,25 +67,13 @@ private theorem final_read_of_window {r : (epbsSystem ep V).Run} {g a z T : Time
     fun hf => prop.2 (r.2.faultyAt_mono (hi ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le) hf)
   have hn : 0 < (pubOf r.1).n := Fin.pos D.proposer
   have hnorm := final_relay_deadline_eq r dr run call hy hz (hi.symm ▸ hstart) (hi.symm ▸ ht)
-  have hbound : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=
-    run.2.2.2.1.1
-  have hnat : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hbound])
   have hfaults : ((honestAt r.2 (max (evtTime r i) T))ᶜ : Set (Fin (Fintype.card V))).ncard <
       2 * (sp ep r.1 hn).toParams.fg.q - Fintype.card V := by
-    rw [max_eq_right (hij.trans hT)]
-    have heq : (honestAt r.2 T)ᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt T) : Set V) := by
-      ext k
-      simp [mem_honestAt]
-      rfl
-    rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have hmon := Finset.card_le_card (r.2.faultyAt_mono ready.2.1)
-      change (r.2.point.faultyAt T).card ≤ r.2.point.faultCount r.2.horizon at hmon
-      change (r.2.point.faultyAt T).card < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-      omega
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+    have heq : honestAt r.2 T = {k | r.2.point.HonestAt (r.2.key k) T} :=
+      Set.ext fun _ => mem_honestAt r.2
+    rw [max_eq_right (hij.trans hT), heq]
+    exact ((fgShareBudget_of_faultCount run.2.2.2.1.1).mono
+      (r.2.faultyAt_mono ready.2.1)).honestKeys
   exact finalized_window_onChain hn run.1 dr.2.2.2.1.1 accept hx
     ((le_max_left g 0).trans (hi.symm ▸ hstart)) call hz hT (hi.symm ▸ ht) hnorm ready
     hfaults hgen hanc hheight span

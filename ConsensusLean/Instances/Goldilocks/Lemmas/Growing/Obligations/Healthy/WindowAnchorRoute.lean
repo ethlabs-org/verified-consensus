@@ -3,10 +3,12 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalWindowDefs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowAnchorRoute
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalReplay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 
 public section
 
@@ -66,7 +68,7 @@ private theorem anchor_window_advance_at
 `P 3` in the honest blocks, three anchor steps, and `(P 3).slot ≤ (P 0).slot + δt`. For a holder
 `y` of `P 3` at cut `k`, honest at an observation time `t` after its earlier cuts, the block `F` of
 root `σ[P₃].F` is held by `y` and `P₀ ⪯ F` in the honest blocks. -/
-theorem cacheCoverage_of_anchor_window_upTo_at [sp.toParams.fg.StockRule]
+theorem cacheCoverage_of_anchor_window_upTo_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {P : Fin 4 → AC.Blk sp.n (List (FG.Att sp.n))}
@@ -88,11 +90,11 @@ theorem cacheCoverage_of_anchor_window_upTo_at [sp.toParams.fg.StockRule]
 /-- **The reader's finalized cache covers a held window anchor** under growing faults. A holder
 `x` of `B` at cut `c + 1`, honest at `time c`, caches the block `X` of root `σ[B].F` with
 `A ⪯ X`. A reader `y` read at `j` and honest at `t ≥ time c`, with every cut before `j` at a time
-`≤ t` and fewer than `2q − n` faults at `t`, has `A` below its finalized cache. Finalized safety,
-charged at `t`, puts `X` below the reader's cache or the cache below `X ⪯ B`. In the second case
+`≤ t` and the certificates through `t` agreeing, has `A` below its finalized cache. Finalized safety
+puts `X` below the reader's cache or the cache below `X ⪯ B`. In the second case
 the reader accepts `B` before `j` (`hacc`), caches `X` there, and its cache grows on the run up to
 `j`. -/
-theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
+theorem reader_cache_covers_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {x : Fin sp.n} {c : Nat}
@@ -101,7 +103,7 @@ theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
     (hX : (tr.state x (c + 1)).fg.blocks ((tr.state x (c + 1)).fg.σ B.root).F = some X)
     (hAX : Anc (tr.HonestBlocksAt H) A X) {y : Fin sp.n} {j : Nat} {t : Time}
     (hct : tr.time c ≤ t) (hle : ∀ q < j, tr.time q ≤ t) (hy : y ∈ H t)
-    (hf : (H t)ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    (hf : CertsAgree tr H t)
     (hacc : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F B → ∃ k < j, tr.AcceptAt y k B) :
     Anc (tr.HonestBlocksAt H) A (tr.state y j).fg.F := by
   have fg := Compose.Growing.fg_projection sp.toParams (goldilocksNode sp)
@@ -132,10 +134,13 @@ theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
   have hXB : Anc (tr.HonestBlocksAt H) X B :=
     Healing.Growing.honest_anc_of_store_anc_at hc0 hlc hx hancx
   have hsx := hstore hc0 hlc hx
-  -- finalized safety between the holder and the reader, charged at the read time
-  have hf' : (H (max (tr.time c) t))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
-    rw [max_eq_right hct]; exact hf
-  have hsafe := fg.replay_finalized_safety_upTo_at hc0 hlc hx ht0 hle hy hf'
+  -- finalized safety between the holder and the reader
+  have hgy := Healing.Store.genesis_mem (Healing.Growing.fg_reachable_at hrun ht0 hle hy)
+  have hBxt : tr.HoldsBy H t x (c + 1) B := ⟨_, hc0, hct, hlc, hx, hBx⟩
+  have hyt' : tr.HoldsBy H t y j _ := ⟨t, ht0, le_rfl, hle, hy, hgy⟩
+  have hsafe := fg.replay_finalized_safety_upTo_at hc0 hlc hx ht0 hle hy
+    (by rw [hsx, hstore ht0 hle hy]; exact hf.agreeWith hBxt hyt')
+    (by rw [hsx, hstore ht0 hle hy]; exact hf.agreeWith hyt' hBxt)
     (B := B) (X := X) (by rw [hsx]; exact hBx) (by rw [hsx]; exact hXt)
     (by rw [hsx]; exact hXR)
   rw [hstore ht0 hle hy] at hsafe
@@ -183,7 +188,12 @@ theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
     rw [show FGTrace.store (tr.projFG.upTo t) y k = tr.projFG.store y k by
       simp only [FGTrace.store, hpre], hsk]
     exact (hgrow hkj.le le_rfl).trans hFX
-  have hcache := Healing.accepted_replay_finalized_cached fgt hf hy hac
+  have hcache := Healing.accepted_replay_finalized_cached fgt hy
+    (by
+      rw [show FGTrace.store (tr.projFG.upTo t) y (k + 1) = (tr.state y (k + 1)).fg by
+        rw [← hsk1]; simp only [FGTrace.store, hpre1]]
+      have hky : tr.HoldsBy H t y (k + 1) B := ⟨t, ht0, le_rfl, hlk, hy, hsk1 ▸ hpostB'⟩
+      exact hf.agreeWith hky hky) hac
     (by simpa only [FGTrace.store, hpre1] using hpostX)
     (by simpa only [FGTrace.store, hpre1] using hXr') hFX'
   rw [show FGTrace.store (tr.projFG.upTo t) y (k + 1) = tr.projFG.store y (k + 1) by

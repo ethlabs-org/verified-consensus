@@ -34,8 +34,8 @@ variable {sp : ACParams}
 
 /-! ## Blocks -/
 
-/-- **An honest node accepts its own block at its cut**, so it is held after it: for any AC, from the
-node's AC start `ini p` at which the AC meets the requirements. -/
+/-- **An honest node accepts its own block at its cut**, so it is held after it: for any AC, from
+the node's AC start `ini p` at which the AC meets the requirements. -/
 theorem accept_of_ownBlockAt_from {P : Params} {A : NodeAC P}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Set (Fin P.n)} {sg : A.Msg → Fin P.n}
     {tr : RunTrace A} {proposer : Nat → Fin P.n} {ini : Fin P.n → A.State}

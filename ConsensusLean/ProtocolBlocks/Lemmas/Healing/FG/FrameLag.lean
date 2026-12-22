@@ -7,7 +7,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/M1/FrameLagCore.lean`
 * `Healing/Settle.lean` (the private ancestry helper below)
 -/
 
@@ -30,13 +29,11 @@ private theorem mem_of_anc {st : Store P A.Payload} {X Y : NodeBlock P A.Payload
 open Classical in
 /-- **The key lag of a relay**, for the milestone key `2·h_max + [h_max = h_j + 1]`
 (`Generic.frameKey`): only the maximum-height and `J` carriers are needed. -/
-theorem key_le_of_relay [P.fg.StockRule] {acp₀ : A.Payload} {stx stz : Store P A.Payload}
+theorem key_le_of_relay {acp₀ : A.Payload} {stx stz : Store P A.Payload}
     (hRx : stx.Reachable acp₀) (hRz : stz.Reachable acp₀)
     {U : Set (NodeBlock P A.Payload)} (hU : Coherent U)
-    (hsubx : stx.tree ⊆ U) (hsubz : stz.tree ⊆ U) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    (hsafe : ∀ a b, (∃ Y ∈ stz.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ stx.tree, b ∈ Y.fgPayload) → a.val ∈ V → ¬ FG.slashable a b)
+    (hsubx : stx.tree ⊆ U) (hsubz : stz.tree ⊆ U)
+    (hagree : stz.CertsAgreeWith stx)
     (hancz : ∀ A C, Anc U A C → C ∈ stz.tree → stz.Anc A C)
     (hheld : ∀ B ∈ stx.tree, stz.hmax ≤ (stx.σ B.root).h → B ∈ stz.tree) :
     2 * stx.hmax + (if stx.hmax = stx.hj + 1 then 1 else 0) ≤
@@ -66,8 +63,8 @@ theorem key_le_of_relay [P.fg.StockRule] {acp₀ : A.Payload} {stx stz : Store P
     by_contra hn
     have hJh : stz.hj < (stx.σ stx.J.root).h := by
       rcases hentry with ⟨-, hzero⟩ | ⟨hh, -⟩ <;> omega
-    have hFJ := hancz _ _ ((F_anc_of_hj_lt_of_safe hRz hRx hU hsubz hsubx
-      hV hsafe hJx hJh).mono hsubx) hJz
+    have hFJ := hancz _ _ 
+      ((F_anc_of_hj_lt_of_safe hRz hRx hU hsubz hsubx hagree hJx hJh).mono hsubx) hJz
     have hσj := hσ hBjz hBj
     have := (jMax_iff _).mp (jMax_of_reachable hRz) Bj hBjz _ hJz (by rw [hσj, hBjJ]) hFJ
     rw [hσj] at this

@@ -28,7 +28,7 @@ variable {hold : Time}
 
 /-- Before the next slot, high origins have either an older label or the unanimous label.
 Older origins are tested against a surviving voter, not their possibly compromised writer. -/
-theorem high_origins_before_next_slot_below_at [sp.toParams.fg.StockRule]
+theorem high_origins_before_next_slot_below_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)

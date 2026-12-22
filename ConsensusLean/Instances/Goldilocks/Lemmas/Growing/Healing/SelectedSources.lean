@@ -13,6 +13,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
@@ -268,12 +269,8 @@ theorem selected_snapshot_lt_of_high_geometry
   have he := G.shared_state z k (Healing.cutZ sp.toParams g)
     z c (Healing.cutZ sp.toParams g) hz0 hzb hle hz hz0 hzb hsnap.1 hz W hW hWc
   have hb := (G.cache z c (Healing.cutZ sp.toParams g) hz0 hzb hsnap.1 hz).2.2.2.2.1 W hWc
-  have hmax : (tr.state z c).fg.hmax ≤ Healing.Growing.HZ tr H g := by
-    refine le_csSup (((Set.finite_range fun v => (tr.state v c).fg.hmax).subset ?_).bddAbove)
-      ⟨z, hz, c, hsnap, rfl⟩
-    rintro _ ⟨v, _, c', hc', rfl⟩
-    obtain rfl := hc'.unique hsnap
-    exact ⟨v, rfl⟩
+  have hmax : (tr.state z c).fg.hmax ≤ Healing.Growing.HZ tr H g :=
+    Healing.Growing.hmax_le_HZ_at_snapshot hsnap hz
   rw [he] at hh
   omega
 
@@ -298,12 +295,8 @@ theorem selected_high_not_held_before_snapshot_geometry
   have he := G.shared_state z r (tr.time r) z c (Healing.cutZ sp.toParams g)
     hr0 hrb (fun _ hq => hm hq.le) hzr hz0 hzb hsnap.1 hz W hW hWc
   have hb := (G.cache z c (Healing.cutZ sp.toParams g) hz0 hzb hsnap.1 hz).2.2.2.2.1 W hWc
-  have hmax : (tr.state z c).fg.hmax ≤ Healing.Growing.HZ tr H g := by
-    refine le_csSup (((Set.finite_range fun v => (tr.state v c).fg.hmax).subset ?_).bddAbove)
-      ⟨z, hz, c, hsnap, rfl⟩
-    rintro _ ⟨v, _, c', hc', rfl⟩
-    obtain rfl := hc'.unique hsnap
-    exact ⟨v, rfl⟩
+  have hmax : (tr.state z c).fg.hmax ≤ Healing.Growing.HZ tr H g :=
+    Healing.Growing.hmax_le_HZ_at_snapshot hsnap hz
   rw [he] at hh
   omega
 

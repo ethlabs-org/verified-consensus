@@ -495,55 +495,6 @@ theorem entry_at_height {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp
           (clear * - hlt hh; omega))
       exact ⟨Z, hZ, hZY.tail hYW, hZh, hZT⟩
 
-/-- If every attestation naming an entry is faulty, no descendant leaves its height or entry. -/
-theorem entry_kept [P.fg.StockRule] {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
-    {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q) {E : NodeBlock P ACP}
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
-    {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
-    (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root := by
-  have hg := good hr
-  have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
-      (st.σ W.root).target ⊆ (st.σ W.root).prog ∧ ∀ v ∈ (st.σ W.root).prog,
-        ∃ W' ∈ st.tree, st.Anc W' W ∧ ∃ a ∈ W'.fgPayload, a.val = v ∧
-          a.T = (st.σ W.root).Th := by
-    intro W hW
-    induction hW with
-    | refl =>
-      rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, hg.σ_genesis]
-      exact ⟨fun _ h => h, fun v hv => (Finset.notMem_empty v hv).elim⟩
-    | tail _ hpar ih =>
-      obtain ⟨-, h2, hp⟩ := id hpar
-      obtain ⟨-, -, -, ht⟩ := hg.step _ h2 _ hp
-      obtain ⟨htp, p, hpv, hcase⟩ := step_prog ht ih.1
-      refine ⟨htp, ?_⟩
-      rcases hcase with ⟨-, hTh, hpe⟩ | ⟨-, hpe⟩
-      · rw [hpe, hTh]
-        intro v hv
-        rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
-        · obtain ⟨W', hW't, hW', a, ha, h'⟩ := ih.2 v hv
-          exact ⟨W', hW't, hW'.tail hpar, a, ha, h'⟩
-        · exact ⟨_, h2, .refl, a, ha, hav, haT⟩
-      · rw [hpe]
-        exact fun v hv => (Finset.notMem_empty v hv).elim
-  have hgen := (accepted_tree P ACP acp₀ st hr).2.2.2
-  induction hAX with
-  | refl => exact ⟨rfl, hATh⟩
-  | tail _ hpar ih =>
-    obtain ⟨h1, h2, hp⟩ := hpar
-    obtain ⟨-, -, -, ht⟩ := hg.step _ h2 _ hp
-    obtain ⟨ihh, ihT⟩ := ih
-    obtain ⟨-, p, hpv, hcase⟩ := step_prog ht (hU _ (hgen _ h1)).1
-    have hpn : ∀ v ∈ p, v ∉ H := by
-      intro v hv
-      rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
-      · obtain ⟨W', hW't, -, a, ha, hav, haT⟩ := (hU _ (hgen _ h1)).2 v hv
-        exact hav ▸ hE W' hW't a ha (haT.trans ihT)
-      · exact hav ▸ hE _ h2 a ha (haT.trans ihT)
-    rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq', -⟩
-    · exact ⟨hh.trans ihh, hTh.trans ihT⟩
-    · obtain ⟨v, hv, hvH⟩ := P.fg.exists_mem_of_on hq hq'
-      exact absurd hvH (hpn v hv)
-
 variable {P ACP}
 
 /-- Genesis has the initial state in every reachable store. -/

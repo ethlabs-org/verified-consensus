@@ -56,7 +56,7 @@ secondaries: `RegimesRealizable`, `LogFaithful`, `HeldIffServed`. Challenge adds
 `MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is `Correct` under the growing
 adversary and its contract satisfies `Params.OptimalFaultTolerance`), the headline's explicit-excuse form
 `GoldilocksCorrectWithExcuses`, from `Instances/Goldilocks/Statements/Obligations.lean`.
-All three Goldilocks statements cover every vote binding. The endpoint includes outage
+All three Goldilocks statements cover every vote binding, with the stock FG quorum rule. The endpoint includes outage
 resilience and sleepy safety and liveness as shape-claim fields, not separate comparator roots.
 Challenge also certifies the ePBS Goldilocks headline `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll`
 (`Instances/EpbsGoldilocks/Statements/Correct.lean`): for every parameter set `ep` and every finite validator
@@ -71,7 +71,7 @@ The dynamic extension (weighted, changing FG validator tables from finalized dep
 protected but **not certified**: no Challenge root reaches it. Its headlines (`dynamic_goldilocks_correct`, the
 form with excuses, `dynamic_meets_obligations`, `dynamic_premises_realizable`, statements in
 `Instances/Goldilocks/Dynasty/Statements.lean`) are proved lemmas gated like the other proved milestones
-(`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer certifying static Goldilocks or
+(`proved_milestone_modules`, `ConsensusLeanTest/DynastyAxioms.lean`). A reviewer certifying static Goldilocks or
 ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected

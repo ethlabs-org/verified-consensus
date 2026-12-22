@@ -57,14 +57,15 @@ theorem reportAt_iff_toFGAt {ini}
   reportAt_iff_toFGAtWith hrun hy
 
 /-- **The warm proposal bounds at one store** (`warm_proposal_bounds_at'` without a window): a
-designated honest proposal, under the FG fault bound at its slot, reaches the predecessor of the
+designated honest proposal, when the certificates through its slot agree and one entry has one rule,
+reaches the predecessor of the
 pre-proposal maximum height and exceeds the pre-proposal justification height. -/
-private theorem warm_proposal_store_bounds_at [sp.toParams.fg.StockRule] {ini}
+private theorem warm_proposal_store_bounds_at {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     {z : Fin sp.n} {kP : Nat} (hz : z ∈ H (sp.ts u)) (_hdes : z = proposer u)
     (hP : tr.ProposesAt z kP P) (hPs : P.slot = u)
-    (hf : (H (sp.ts u))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) :
+    (hf : CertsAgree tr H (sp.ts u)) (hse : SameEntry tr H (sp.ts u)) :
     (tr.state z kP).fg.hmax - 1 ≤ ((tr.state z (kP + 1)).fg.σ P.root).h ∧
       (tr.state z kP).fg.hj < ((tr.state z (kP + 1)).fg.σ P.root).h := by
   have htime : tr.time kP = sp.ts u := by
@@ -98,10 +99,8 @@ private theorem warm_proposal_store_bounds_at [sp.toParams.fg.StockRule] {ini}
   rw [Trace.upTo_state tr z hle1] at hfr
   have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo _)).localRun
   obtain ⟨Q, hQ, hv, hroot⟩ :=
-    Healing.Growing.full_frame_viable_witness_at hrun hnc hzi (by
-      have : tr.time (j + 1) = sp.ts u := hj1
-      rw [this]
-      exact hf)
+    Healing.Growing.full_frame_viable_witness_at hrun hnc hzi hf
+      (show tr.time (j + 1) ≤ sp.ts u from hj1.le)
   rw [← hfr] at hQ hv hroot
   have hd : (AC.acProposal sp (tu.projAC.state z (j + 1))
       (Node.frame (Node.tickStep proposer dg z (tu.state z j) (tu.time (j + 2)) x
@@ -142,14 +141,18 @@ private theorem warm_proposal_store_bounds_at [sp.toParams.fg.StockRule] {ini}
       fun q hq => hrun.time_mono (by omega)
     rw [← Trace.upTo_state tr z hle2, hst2]
   rw [hkP]
+  have hstj : tu.state z j = tr.state z j := Trace.upTo_state tr z fun q hq => hle1 q (by omega)
+  rw [hstj] at hreach hDm hDv hatts hσ' ⊢
+  have hheld : ∀ X ∈ (tr.state z j).fg.tree, tr.HoldsBy H (sp.ts u) z j X := fun X hX =>
+    ⟨_, ht, htime.le, fun q hq => hle1 q (by omega), hzk, hX⟩
   exact ⟨hmax_pred_le_of_isViable hDv hσ',
-    hj_lt_of_isViable hreach hDm hDv (sameEntryAs_stock _ _) hatts hσ'⟩
+    hj_lt_of_isViable hreach hDm hDv (hse.sameEntryAs hheld hDm) hatts hσ'⟩
 
 /-- **The `proposal_height` field** at the Goldilocks run interface: an honest designated proposal,
-under the FG fault bound at its slot, reaches the predecessor of its proposer's pre-proposal
+reaches the predecessor of its proposer's pre-proposal
 maximum height and exceeds its pre-proposal justification height
 (`warm_proposal_store_bounds_at`). -/
-theorem goldilocks_proposal_height [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+theorem goldilocks_proposal_height {cm : Time → Finset (Fin sp.n)}
     {lo hi : Time}
     {M u : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
     {kB : Nat} (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
@@ -157,15 +160,16 @@ theorem goldilocks_proposal_height [sp.toParams.fg.StockRule] {cm : Time → Fin
     (hz : z ∈ H (sp.toParams.slotTime u)) (hdes : z = proposer u) (hP : tr.ProposesAt z kB B)
     (hBs : B.slot = u) (_hlo : lo ≤ sp.toParams.slotTime u)
     (_hhi : sp.toParams.slotTime u ≤ hi)
-    (hf : (H (sp.toParams.slotTime u))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) :
+    (hf : CertsAgree tr H (sp.toParams.slotTime u))
+    (hse : SameEntry tr H (sp.toParams.slotTime u)) :
     (tr.state z kB).fg.hmax - 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h ∧
       (tr.state z kB).fg.hj < ((tr.state z (kB + 1)).fg.σ B.root).h := by
   have hts : sp.toParams.slotTime u = sp.ts u := by
     rw [sp.slotTime_eq]
     rfl
-  rw [hts] at hz hf
+  rw [hts] at hz hf hse
   exact warm_proposal_store_bounds_at ((goldilocksRunInterface_run_iff cm).mp hrun).1 hnc hz hdes
-    hP hBs hf
+    hP hBs hf hse
 
 /-- `committeeHalf_of_committeeFaults` from the committee size, positivity and facts alone, without
 the rest of the run interface (its calendar and release laws). -/
@@ -193,7 +197,7 @@ theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK 
 /-- **The `report_follow` field** at the Goldilocks run interface: after warmup the proposal is
 reported by nodes honest at the delayed report deadline, and the same report is an ancestor of
 later honest proposal heads (`Shadow.PU.Growing.proposal_report_follow_delayed_at`). -/
-theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time} {g ΔF b : Time}
     {s₀ N u M : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
     {kB : Nat} (hβ : βK ≤ 1 / 2)
@@ -239,7 +243,8 @@ theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finse
     Shadow.PU.Growing.proposal_report_follow_delayed_at (hframe.mono le_rfl hmax) hr hp.noColl
       ⟨hp.sync.deltaF, hp.sync.message, hp.sync.block, hp.sync.relay, hp.sync.signedRow,
       hp.sync.hold_le⟩
-      hp.awake hp.faults hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
+      hp.awake hp.quorum.agree
+      hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
       hcal hgap ht₀ hy hK
   refine ⟨i, R, hyi, (reportAt_iff_toFGAt hr hyi).mpr ⟨ell, hto⟩, (hts u).symm ▸ hlo,
     by rw [shiftDelay_eq_add, hts]; exact hhi, hPR, ?_⟩
@@ -250,7 +255,7 @@ theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finse
 
 /-- The Goldilocks healing witness, with the committee-start run interface and the exact
 warmup, follow, drain and joined stored-fast-lock origin equations. -/
-theorem goldilocks_ac_healing [sp.toParams.fg.StockRule] {Rg : Nat}
+theorem goldilocks_ac_healing {Rg : Nat}
     (hδ : 3 + (G + 3) / 4 ≤ sp.toParams.δt) :
     goldilocksACHealing sp sign G Rg := by
   let O : ACHealing (goldilocksNode sp) (fun v => v.val)

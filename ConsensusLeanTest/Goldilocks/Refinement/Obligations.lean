@@ -393,7 +393,7 @@ theorem meetsObligations_realizable_small :
     RealizableActive (goldilocks { setupSmall with vote := AsChainShape.stock })
       (goldilocksContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall))
       (Fin 5) :=
-  have h := (Growing.meets_obligations setupSmall assumptionsSmall).2
+  have h := (Growing.meets_obligations setupSmall (fun _ => rfl) assumptionsSmall).2
   regimes_realizable _ _ h.admissible h.progressFits h.progressTolerant (Fin 5)
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
@@ -405,7 +405,7 @@ theorem goldilocksCorrect_occurs_small :
       (goldilocksAdvert assumptionsSmall)
       (regimes (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
         (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
-  have h := Consensus.Goldilocks.goldilocksCorrect setupSmall assumptionsSmall
+  have h := Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
   h.2.2 (Fin 5) ((h.2.1.room_iff _).mpr (by decide))
 
 /-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delays
@@ -425,7 +425,7 @@ theorem goldilocksCorrectWithExcuses_nonvacuous :
     · exact hf h.2.2.1
     · exact hf h.2.2.2
   exact ⟨E, rho, h.1, hf, hx, (Consensus.Goldilocks.goldilocksCorrectWithExcuses setupSmall
-    assumptionsSmall (Fin 5) E rho h.1).resolve_right hf⟩
+    (fun _ => rfl) assumptionsSmall (Fin 5) E rho h.1).resolve_right hf⟩
 
 /-! ## The outage and sleepy rows at every vote binding
 

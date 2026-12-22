@@ -366,7 +366,7 @@ theorem σ_eq_of_held (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n} (hy : y �
 /-- **Theorem A's core.** A good window's serving block justifies the entry on its chain, at a
 block `X ⪯ B*` before which the height is not left; `X` enters the next height as its own entry
 with `(h, T_h)` pending; at an entry whose previous height is justified, `X` has finalized `P_E`. -/
-theorem window_justifies [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {cF : Nat}
+theorem window_justifies (hr : FGLocalRun acp₀ H U tr) {cF : Nat}
     {T : NodeBlock P ACP}
     {a kF : Nat} {p : Fin P.n} {i : Nat} {Bs Pr : NodeBlock P ACP} {R : Finset (FG.Att P.n)}
     (hw : GoodWindow P ACP H tr cF T a kF p i Bs Pr R) :
@@ -393,7 +393,7 @@ theorem window_justifies [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {cF : 
     change st'.blocks Bs.root = some Bs
     rw [hbl, Function.update_self]
   rw [← hσ T hT] at hrows hTe ⊢
-  rw [← hσ Pr hPr] at hincl
+  rw [← hσ Pr hPr] at hincl hq
   have hPrBs : ParentIn st'.tree Pr Bs := ⟨hsub hPr, hBs, hpar⟩
   have hTPr' : st'.Anc T Pr := hTPr.mono hsub
   have hslot : Pr.slot < Bs.slot := hcoh.2 Pr (hsub hPr) Bs hBs hpar
@@ -469,15 +469,12 @@ theorem window_justifies [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {cF : 
         hincl r ((hpool r hrR).resolve_left hon) rh' rT' hon
       obtain ⟨a1, a2⟩ := brow r hin rh' rT'
       exact ⟨a1 rto, fun hb hm => a2 _ (rfin hb) hm⟩
-  have hcard : ∀ c, ∀ s : Finset (Fin P.n), (∀ r ∈ R, r.val ∈ s) → P.fg.quorum.On c s := by
-    intro c s hs
-    apply P.fg.on_iff.2
-    refine hq.trans (Finset.card_le_card fun v hv => ?_)
-    obtain ⟨r, hrR, rfl⟩ := Finset.mem_image.1 hv
-    exact hs r hrR
+  have hcard : ∀ s : Finset (Fin P.n), (∀ r ∈ R, r.val ∈ s) →
+      P.fg.quorum.On (st'.σ Pr.root).chain s := fun s hs =>
+    P.fg.quorum.mono (Finset.image_subset_iff.2 hs) hq
   obtain ⟨hh', hTh', hj', hJ', hpend, hfin⟩ :=
     (step_current hc (step_σ hr hp hBs hpar) hh hTh hu hj hJ hP).2
-      (hcard _ _ fun r hr => (hR r hr).1) (fun hb hm => hcard _ _ fun r hr => (hR r hr).2 hb hm)
+      (hcard _ fun r hr => (hR r hr).1) (fun hb hm => hcard _ fun r hr => (hR r hr).2 hb hm)
   refine ⟨Bs, ⟨hBs, hTPr'.tail hPrBs, hj', hJ', fun Y hY hTY hYB hne => ?_⟩, .refl, hh', hTh',
     hpend, hfin⟩
   rcases anc_parent (hsub hPr) hpar hYB with rfl | hYPr

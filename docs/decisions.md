@@ -423,9 +423,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   selected from GST onward, charging faults at the horizon. Correctness statements are parameterized; instances
   supply their concrete fractions. Full-selection healthy equivalence takes β ≤ βK explicitly:
   it makes the population bound imply the committee bound at full selection, but is not an admissibility
-  restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The healthy generic
-  reductions separately require `HealthyBetaFit` (β ≤ ⅓) and `CommitteeHalfFit` (βK ≤ ½), discharged
-  by the instance. Population thresholds serve population claims; committee bounds serve committee-counted claims.
+  restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The proofs of the
+  healthy claims take the facts about the quorum rule (`HealthyFacts`) and `CommitteeHalfFit` (βK ≤ ½); a fixed
+  validator set derives the facts from β ≤ ⅓. Population thresholds serve population claims; committee bounds serve committee-counted claims.
 - **Faults of a changing set are charged while a table is in use** (`TableRule/Statement`). A table is charged with
   the validators faulty at the moment an honest node is the first to accept a block that it tests, and at no other
   moment. A charge at the end of the run would count every validator that ever exited, because every honest node once
@@ -596,8 +596,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   tests of a block, as a function of the chain that the block extends (`ChainState.chain`). Its laws: adding signers
   keeps a quorum, and two quorums for the same chain share a signer. The rule reads the parent's chain, so the test
   belongs to the state that is extended and a block cannot change its own quorum. The certified protocols use
-  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.params` and the ePBS `clock` name it explicitly, so the
-  headlines quantify over no rule. FG lemmas that do not count signers hold for every rule; the others assume
+  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.quorum` is a field, and the three certified statements
+  assume that it is the stock rule; the ePBS `clock` fixes it. FG lemmas that do not count signers hold for every rule; the others assume
   `FGParams.StockRule`. The rule is a parameter so that validator sets that change need no second copy of the FG.
 - **Graded fast locks.** Each lock carries its own expiry, fixed at the write; a lock is live at `t` while
   `slot(t) ≤ l.expiry` (`Lock.LiveAt`); unlock and the move back keep it, and a restart keeps the locks. A slow lock
@@ -691,7 +691,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   slot. Which certified statement holds at which binding is in §"Trusted surface and Challenge scope".
   Stock-only consumers specialize binding-generic queries explicitly at `goldilocks {S with vote := stock}`. The growing queries `FinalQueryAt`, `HealthyPreparationQueryAt` and `ConfirmedQueryAt`, and the final-window extraction, take every `S : Setup`; this does not by itself generalize every supplier or the endpoint. Their stock users pass `{S with vote := stock}`.
   The trusted statements and `meetsObligations_growing` hold at every vote binding
-  (`goldilocks S`, for every `S : Setup`). Source contract assumptions
+  (`goldilocks S`, for every `S : Setup` with the stock quorum rule). Source contract assumptions
   and coefficients retain their original setup index; stock query consumers reconstruct the same assumption
   fields locally when the query requires the updated setup index.
 - **Votes leave through the poll outbox and are signed in their historical role (`candidateRole`).** No binding
@@ -844,11 +844,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **`AsChainShape` keeps its `stock` defaults.** The trusted `AsChainShape` API defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variable at `AsChainShape.lean:290` and the
   named defaults). The Challenge and Solution roots state their binding
-  explicitly (`goldilocks S`, for every `S : Setup`), so the reviewed roots carry the arbitrary-binding result; the
+  explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the arbitrary-binding result; the
   explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
-- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup,
-  assumption set and finite validator type, the Goldilocks family in the general execution model is an L0
+- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup
+  with the stock quorum rule, assumption set and finite validator type, the Goldilocks family in the general execution model is an L0
   `CorrectProtocol` at `goldilocksContract A (contract_coefficients S A)`, conjoined with that contract's
   `Params.OptimalFaultTolerance`. The correctness conjunct is the composition of
   `MeetsObligations` with `Review.ObligationsSufficient` (proved in `Solution` by `ShapeObligations.correct` of

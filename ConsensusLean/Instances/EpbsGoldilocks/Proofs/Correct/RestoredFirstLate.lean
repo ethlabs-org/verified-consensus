@@ -41,6 +41,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Pieces of the first-late-event induction
 
@@ -674,15 +675,9 @@ theorem late_parent_viable
   let Hs : Set (Fin (Fintype.card V)) :=
     {k | r.2.point.HonestAt (r.2.key k) (r.2.cutTime (m + 1))}
   have hqw' : Hsᶜ.ncard <
-      (Family.params (Reads.atCut r (r.2.key w.signer) (m + 1))).toParams.fg.q := by
-    have hEq : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt (r.2.cutTime (m + 1))) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [hEq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · exact outage_fg_faults_lt hout (hl.cutTime_mono 0 (m + 1) (Nat.zero_le _)
-        (Nat.succ_le_of_lt hml)) (hl.cutTime_le_horizon (m + 1) (Nat.succ_le_of_lt hml))
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+      (Family.params (Reads.atCut r (r.2.key w.signer) (m + 1))).toParams.fg.q :=
+    (outage_fgMeetBudget hout (hl.cutTime_mono 0 (m + 1) (Nat.zero_le _)
+      (Nat.succ_le_of_lt hml)) (hl.cutTime_le_horizon (m + 1) (Nat.succ_le_of_lt hml))).honestKeys
   -- an honest row of `w`'s store was released before `m` and is comparable with `P`
   have rowsW : ∀ Y ∈ stw.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs →
       CompatibleNodes r P ⟨a.T, .pending⟩ ∧ ∃ j < m, ∃ t o, r.2.SendsAt (r.2.key a.val) j t ∧
@@ -702,7 +697,8 @@ theorem late_parent_viable
   have hmaxw : stw.hmax + 1 ≤ (fgBeforeCall r (r.2.key v.signer) i p).hmax := by
     by_contra hcon
     obtain ⟨W₀, hW₀, hW₀h⟩ := (Goldilocks.Store.cache_invariants _ _ _ _ hrw).2.2.2.2.2.1
-    obtain ⟨Z, -, hZW, hZh, Y, hY, a, ha, haH, -, haT⟩ := entry_att_of_lt hrw hqw' hW₀
+    obtain ⟨Z, -, hZW, hZh, Y, hY, a, ha, haH, -, haT⟩ := entry_att_of_lt hrw
+        (certRows_of_card hrw hqw') hW₀
       ((fgBeforeCall r (r.2.key v.signer) i p).hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEW, hEh, hET⟩ := Goldilocks.Store.entry_at_height _ _ hrw hW₀
       (h := (fgBeforeCall r (r.2.key v.signer) i p).hmax - 1) (by omega) (by omega)
@@ -786,7 +782,8 @@ theorem late_parent_viable
   rcases ProtocolBlocks.J_self_entry hrw with ⟨-, h0⟩ | ⟨hJh, hJT⟩
   · omega
   have hJw := (Goldilocks.Store.cache_invariants _ _ _ _ hrw).2.1
-  obtain ⟨Yj, hYj, aj, haj, hajH, -, hajT⟩ := ProtocolBlocks.J_honest_att hrw hqw'
+  obtain ⟨Yj, hYj, aj, haj, hajH, -, hajT⟩ := ProtocolBlocks.J_honest_att hrw
+      (ProtocolBlocks.certRows_of_card hrw hqw')
     (H := stw.hj - 1) (by omega)
   obtain ⟨hcmp, -⟩ := rowsW Yj hYj aj haj hajH
   rw [hajT] at hcmp
