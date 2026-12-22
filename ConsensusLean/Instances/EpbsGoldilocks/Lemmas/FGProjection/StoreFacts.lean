@@ -3,8 +3,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Coheren
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Unforgeable
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 
@@ -14,9 +12,7 @@ public section
 
 The FG store of a node at an event cut (`Reads.atCut`) is the store of the run trace's FG
 projection at the cut's offset, so the projection's facts hold at the event cuts, for every node:
-the blocks the nodes hold are coherent (`held_coherent`), and two attestations in held blocks whose
-signer is honest at the horizon are not slashable (`held_atts_not_slashable`): the signer signed
-both, in one client run. -/
+the blocks the nodes hold are coherent (`held_coherent`). -/
 
 namespace Consensus.EpbsGoldilocks.FGProjection.RunCuts
 
@@ -75,99 +71,6 @@ theorem held_coherent (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
     have hXB : X = B := hroot (final_of_held r hXH) (final_of_held r (hS hB)) hXr
     subst hXB
     exact hcoh.2 X hX C hCs hXC
-
-/-- A block of the projection's store is genesis or was accepted by the node at an earlier cut.
-Every node of the projection executes its calls, honest or not. -/
-private theorem proj_tree_accepted (hn : 0 < (pubOf r.1).n) (k : Fin (Fintype.card V))
-    {c : Nat} {B : Beacon (Fintype.card V)}
-    (hB : B ∈ ((runTrace r.2 hn).projFG.store k c).tree) :
-    B = (sp ep r.1 hn).toParams.genesisBlock (epbsAC (sp ep r.1 hn)).genesisPayload ∨
-      ∃ m < c, (runTrace r.2 hn).projFG.AcceptAt k m B := by
-  induction c generalizing B with
-  | zero =>
-    left
-    change ((runTrace r.2 hn).projFG.init k).1.blocks B.root = some B at hB
-    rw [fg_init r.2 hn k] at hB
-    change (if B.root = (sp ep r.1 hn).toParams.genesisRoot then some _ else none) = some B at hB
-    split_ifs at hB
-    exact (Option.some.inj hB).symm
-  | succ c ih =>
-    have hR := fg_reachable r.2 hn k c
-    have old (h : B ∈ ((runTrace r.2 hn).projFG.store k c).tree) :
-        B = (sp ep r.1 hn).toParams.genesisBlock (epbsAC (sp ep r.1 hn)).genesisPayload ∨
-          ∃ m < c + 1, (runTrace r.2 hn).projFG.AcceptAt k m B :=
-      (ih h).imp_right fun ⟨m, hm, h⟩ => ⟨m, hm.trans (Nat.lt_succ_self c), h⟩
-    change B ∈ ((runTrace r.2 hn).projFG.state k (c + 1)).1.tree at hB
-    erw [Trace.state.eq_2] at hB
-    split_ifs at hB with hnode
-    · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.1 hnode.2
-      have hs := fg_exec r.2 hn c ℓ hℓ
-      rw [hnode.1] at hs
-      cases ℓ with
-      | block X acc =>
-        rcases hs with ⟨rfl, h, -⟩ | ⟨-, -, he⟩
-        · rw [(Store.tree_grows _ _ _ _ hR).1 X _ h] at hB
-          rcases hB with rfl | hB
-          exacts [Or.inr ⟨c, Nat.lt_succ_self c, hnode.1, hℓ⟩, old hB]
-        · rw [he] at hB
-          exact old hB
-      | attestation a =>
-        rw [hs] at hB
-        exact old ((Store.tree_grows _ _ _ _ hR).2 a ▸ hB)
-      | attest src signed =>
-        rw [hs.1] at hB
-        exact old hB
-    · exact old hB
-
-/-- An attestation in a held block, with a signer honest at the horizon, was signed by that
-signer at a cut of the projection. -/
-private theorem held_att_signed (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1).n)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ HeldBlocks r) {a : FG.Att (Fintype.card V)}
-    (ha : a ∈ B.fgPayload) (hk : r.2.point.HonestAt (r.2.key a.val) r.2.horizon) :
-    ∃ j, (runTrace r.2 hn).projFG.SignAt a.val j a := by
-  obtain ⟨y, i, hBt⟩ := hB
-  rcases proj_tree_accepted r hn _ ((mem_atCut_tree r hn).mp hBt) with rfl | ⟨m, -, hacc⟩
-  · cases ha
-  have htime : (runTrace r.2 hn).projFG.time m ≤ r.2.horizon := by
-    change (runTrace r.2 hn).time m ≤ _
-    rcases hc : (cuts r.2 hn)[m]? with _ | c
-    · rw [time_none hc]
-    · rw [time_of hc]
-      exact evTime_le_horizon r.2 hv _
-  have hh : a.val ∈ honestAt r.2 ((runTrace r.2 hn).projFG.time m) :=
-    (mem_honestAt r.2).mpr fun hf => hk (r.2.faultyAt_mono htime hf)
-  obtain ⟨j, -, hj⟩ := fg_unforgeable r.2 hn hv _ m a ⟨_, hacc, ha⟩ hh
-  exact ⟨j, hj⟩
-
-/-- **Held attestations are not slashable.** Two attestations in blocks the nodes hold, whose
-signer is honest at the horizon, are not a slashable pair. -/
-theorem held_atts_not_slashable (hv : (epbsSystem ep V).Valid r)
-    {S : Set (Beacon (Fintype.card V))} (hS : S ⊆ HeldBlocks r) {a b : FG.Att (Fintype.card V)}
-    (ha : ∃ B ∈ S, a ∈ B.fgPayload) (hb : ∃ B ∈ S, b ∈ B.fgPayload)
-    (hk : r.2.point.HonestAt (r.2.key a.val) r.2.horizon) : ¬ FG.slashable a b := fun hab => by
-  obtain ⟨A, hA, haA⟩ := ha
-  obtain ⟨C, hC, hbC⟩ := hb
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨r.2.key a.val⟩
-  obtain ⟨j, hj⟩ := held_att_signed r hv hn (hS hA) haA hk
-  obtain ⟨l, hl⟩ := held_att_signed r hv hn (hS hC) hbC (hab.1 ▸ hk)
-  rw [← hab.1] at hl
-  obtain ⟨inputs, hin, hrun⟩ := Store.signed_run_of_exec (H := Set.univ)
-    ⟨fun y _ => fg_init r.2 hn y, fun i ℓ hl _ => fg_exec r.2 hn i ℓ hl⟩ (Set.mem_univ a.val)
-    (j + l + 1)
-  exact FG.client_safety _ a.val inputs hin a (hrun j (by omega) a hj) b
-    (hrun l (by omega) b hl) hab
-
-/-- **The certificates of two held stores agree** when fewer than `2q − n` keys are not honest at
-the horizon. -/
-theorem certsAgreeWith_of_held [ep.Stock] (hv : (epbsSystem ep V).Valid r) {hn : 0 < (pubOf r.1).n}
-    {acp₀ : Header (Fintype.card V)}
-    {S₁ S₂ : Store (sp ep r.1 hn).toParams (Header (Fintype.card V))}
-    (hR₁ : S₁.Reachable acp₀) (hR₂ : S₂.Reachable acp₀) (h₁ : S₁.tree ⊆ HeldBlocks r)
-    (h₂ : S₂.tree ⊆ HeldBlocks r)
-    (hV : ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V) : S₁.CertsAgreeWith S₂ :=
-  ProtocolBlocks.certsAgreeWith_of_safe hR₁ hR₂ hV fun _ _ ⟨A, hA, ha⟩ ⟨C, hC, hb⟩ hk =>
-    held_atts_not_slashable r hv subset_rfl ⟨A, h₁ hA, ha⟩ ⟨C, h₂ hC, hb⟩ hk
 
 end Consensus.EpbsGoldilocks.FGProjection.RunCuts
 
