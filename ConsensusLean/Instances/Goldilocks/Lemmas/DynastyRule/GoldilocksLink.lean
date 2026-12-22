@@ -204,7 +204,7 @@ theorem goldilocks_shared_accountable (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf
       exact hB
     exact attObj_convicts _ rho (Or.inl (view hu hB hx)) (Or.inr (view hw hC hy)) hxy
 
-/-- An exact read contains every transaction of the finalized chain (`SetCorrect.read`). -/
+/-- An exact read contains every transaction of the finalized chain (`RequestsKept.read`). -/
 theorem _root_.Consensus.Goldilocks.TableRule.ExactRead.mem {O : OutputSchema}
     {F : ProtocolFamily O} {N : Host F (pubOf E)} {rho : Model.Run F E} {g : O.Id}
     (h : ExactRead N rho g) {v : V} {i : Nat} (hi : HonestCut rho v i) {x : Tx}
@@ -374,7 +374,7 @@ theorem compiled_submitted (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1
   rw [hin, Blocks.decode_encodeTxs] at hx
   exact mempool_submitted_of_eager rho hrel hx
 
-/-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
+/-- **An honest proposer makes up no transaction** (`RequestsKept.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
     (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid) :

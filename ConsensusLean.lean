@@ -818,7 +818,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Quiet
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.SharedTable
@@ -1592,6 +1591,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.G
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
 public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main
+public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
+public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Open
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose.Main

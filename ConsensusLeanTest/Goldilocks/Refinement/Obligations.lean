@@ -36,7 +36,8 @@ Labelled by kind (CONTRIBUTING "Statements"):
 `contract_heal` (`catchUp + healMargin`, `contract_heal_val`) is pinned by `heal_val`, which also
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
 
-* (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_occurs_small`.
+* (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_occurs_small`, and its
+  sleepy guarantees hold on a run in which cryptography did not fail, `sleepyCorrect_without_failure`.
 * (a) The endpoint is not vacuous: `meetsObligations_realizable_small` instantiates
   `MeetsObligations` (`meets_obligations`) at `setupSmall`, `assumptionsSmall` and gives its
   contract's active witnesses on five validators (`Shape.regimes_realizable` from
@@ -388,33 +389,27 @@ theorem meetsObligations_realizable_small :
       (by decide))
 
 /-- (a) **The headline is not vacuous**: at `setupSmall`, `assumptionsSmall` and five validators,
-`goldilocksCorrect` gives runs in every regime. -/
+`regimesOccur` gives runs in every regime. -/
 theorem goldilocksCorrect_occurs_small :
-    Occurs (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
-      (goldilocksAdvert assumptionsSmall)
-      (regimes (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
-        (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
-  have h := Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
-  h.2.2 (Fin 5) ((h.2.1.room_iff _).mpr (by decide))
+    Occurs (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)
+      (regimes (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
+  Consensus.Goldilocks.regimesOccur setupSmall assumptionsSmall (Fin 5) (fun _ => rfl)
+    (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
+      (by decide))
 
-/-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delay
-two, no binding failed and no collision was seen, so the whole property table holds. -/
-theorem goldilocksCorrectWithExcuses_nonvacuous :
-    ∃ (E : Env (Fin 5))
-      (rho : Model.Run (goldilocksFamily { setupSmall with vote := AsChainShape.stock }) E),
-      rho.StructuralValid ∧ ¬ rho.BindingFailure ∧ ¬ rho.HashCollision ∧
-      RunCorrect (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
-        (goldilocksAdvert assumptionsSmall) rho := by
-  obtain ⟨E, rho, ⟨-, hv, hx⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
+/-- (a) The failures of cryptography do not absorb all runs: on a sleepy run at delay two no
+signature was forged and no collision was seen, so the sleepy guarantees hold. -/
+theorem sleepyCorrect_without_failure :
+    ∃ (E : Env (Fin 5)) (rho : Model.Run (goldilocksFamily setupSmall) E),
+      rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
+      Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho ∧
+      SleepyRun (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho
+        (Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho)
+        (Outage (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho) := by
+  obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨h, -⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
     .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
-  have h := rho.executionValid_iff_structuralValid.mp hv
-  have hf : ¬ rho.BindingFailure := by
-    rintro (hf | hf | hf)
-    · exact hf h.2.1
-    · exact hf h.2.2.1
-    · exact hf h.2.2.2
-  exact ⟨E, rho, h.1, hf, hx, (Consensus.Goldilocks.goldilocksCorrectWithExcuses setupSmall
-    (fun _ => rfl) assumptionsSmall (Fin 5) E rho h.1).resolve_right hf⟩
+  exact ⟨E, rho, hs, hf, hc, h, (((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall
+    (fun _ => rfl)).2 assumptionsSmall).2.1 (Fin 5) E rho hs).resolve_right (not_or.2 ⟨hf, hc⟩)⟩
 
 /-! ## The outage and sleepy rows at every vote binding
 

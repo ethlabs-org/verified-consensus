@@ -88,7 +88,7 @@ theorem frozen_rejected {n : Nat} (hn : 1 ≤ n) (hroom : K.params.Room n)
     (hM : ∀ s, ∀ k ∈ M.applied s, k = 0) : ¬ Correct L K M D N := by
   intro h
   have hr : K.params.Room (Fintype.card (Fin n)) := by rwa [Fintype.card_fin]
-  obtain ⟨E, rho, -, -, i, gst, u, k, v, j, pre, x, post, o, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨E, rho, -, i, gst, u, k, v, j, pre, x, post, o, -, -, -, -, -, -, -, -, -, -, -, -,
     hne, hall⟩ := ((h.2.2.2.2.2 (Fin n) (by simpa using hn)).2 hr).2.deposit
   obtain ⟨H, hH⟩ := List.exists_mem_of_ne_nil _ hne
   have h1 := (hall H hH).1

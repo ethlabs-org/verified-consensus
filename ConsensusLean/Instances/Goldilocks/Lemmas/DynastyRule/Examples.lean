@@ -475,9 +475,11 @@ theorem changesOccur_of {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F
   have A' := A E (fun _ _ => rfl) h12
   obtain ⟨rho, hv, hx, hd, hs, hq, hu, T, b₀, b₁, ho, hT⟩ := deposit_run A' B i
   obtain ⟨rho', v, j, hv', hx', he, hh, hf, hl, hfa, hheal, hbig⟩ := exit_run A' B i
-  exact ⟨⟨E, rho, hv, hx, hd⟩, ⟨E, rho', hv', hx', he⟩, ⟨E, rho, hv, hx, ⟨hs, fun _ => hq⟩, hu⟩,
-    ⟨E, rho, T, b₀, b₁, hv, hx, ⟨ho, fun _ => hq⟩, hT⟩,
-    ⟨E, rho', i, 0, v, j, hv', hx', ⟨hh, fun _ => hf⟩, hl, hfa, hheal, hbig⟩⟩
+  have c : Clean rho := ⟨hv.toStructuralValid, hv.unforged, hx⟩
+  have c' : Clean rho' := ⟨hv'.toStructuralValid, hv'.unforged, hx'⟩
+  exact ⟨⟨E, rho, c, hd⟩, ⟨E, rho', c', he⟩, ⟨E, rho, c, ⟨hs, fun _ => hq⟩, hu⟩,
+    ⟨E, rho, T, b₀, b₁, c, ⟨ho, fun _ => hq⟩, hT⟩,
+    ⟨E, rho', i, 0, v, j, c', ⟨hh, fun _ => hf⟩, hl, hfa, hheal, hbig⟩⟩
 
 end Consensus.Goldilocks.DynastyRule
 end

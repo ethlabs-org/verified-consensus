@@ -40,5 +40,13 @@ theorem epbs_finalAccountable [ep.Stock] (rho : Model.Run (epbsFamily ep) E)
     ∀ g, epbsSchema.output .final = some g → Accountable (1 / 3) rho g ∨ rho.HashCollision := by
   sorry
 
+/-- **The blocks that honest nodes hold are coherent**, on every run without a hash collision: their
+roots differ, and slots rise along parents. -/
+theorem epbs_held_coherent (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid)
+    (hc : ¬ rho.HashCollision) :
+    Goldilocks.Coherent {B : Beacon (Fintype.card V) | ∃ v i, i ≤ rho.events.length ∧
+      rho.point.HonestAt v (rho.cutTime i) ∧ B ∈ (rho.stateBefore i v).st.node.fg.tree} := by
+  sorry
+
 end Consensus.EpbsGoldilocks
 end
