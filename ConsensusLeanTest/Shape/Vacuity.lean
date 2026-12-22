@@ -23,11 +23,11 @@ import ConsensusLean.Lemmas.Tactic.Linarith
   index is not `ProgressTolerant`), generally `recur_noSlack_not_tolerant`
   (`gap < span + 2` at every index); `recur_single_one_bad_slots` (why: it
   fails on a point whose slots all have faulty proposers).
-* `credential_forgery_excluded`: the L2 form of the model-level credential
-  test (`forged_role_invalid`): a delivered proposal signed by a key not
-  selected as the slot's proposer violates `ExecutionValid`, for every family;
-  `forgedProposal` is a concrete such run of the trivial shape (admissible
-  selection, key 2 proposes, key 1 forges), `forgedProposal_invalid`.
+* `unselected_proposal_discarded`: the L2 form of the model-level test
+  `unselected_role_discarded`: no node acts on a proposal signed by a key not
+  selected as the slot's proposer, for every family; `forgedProposal` is a
+  concrete such run of the trivial shape (admissible selection, key 2
+  proposes, key 1 signs), `forgedProposal_discarded`.
 * `noService_not_obligations`: a schema with no output at all, or only a stable
   one, is not `ShapeObligations`, whatever its claims (`OutputSchema.Serves`).
 
@@ -256,19 +256,17 @@ end ProgressFit
 
 variable {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
 
-/-- Credential forgery (L2 form): a delivered object containing a
-proposal signed by a key not selected as the slot's proposer makes the run
-invalid, for every family. The signed object must not be a delegated vote body
-(`checks`): the protocol checks their signer's membership itself. -/
-theorem credential_forgery_excluded {F : ChainShapeFamily O Info} {V : Type} [Fintype V]
-    [DecidableEq V] {E : Env V} (rho : Model.Run (compiled F) E) {i : Nat} {w : V}
-    {o : (protoOf (compiled F) E).Object} {t : Time}
-    (he : rho.events[i]? = some (.deliver w o t)) {o' : (protoOf (compiled F) E).Object}
+/-- An unselected proposer (L2 form): on every run of every family, no node acts on an object that
+contains a proposal signed by a key not selected as the slot's proposer. -/
+theorem unselected_proposal_discarded {F : ChainShapeFamily O Info} {V : Type} [Fintype V]
+    [DecidableEq V] {E : Env V} (rho : Model.Run (compiled F) E) {w : V}
+    {o : (protoOf (compiled F) E).Object} {t : Time} {o' : (protoOf (compiled F) E).Object}
     (hc : Obj.Contains o o') {k : Fin (Fintype.card V)} {s : Nat}
     (ha : o'.auth = .signed k (ShapeRole.proposer s))
-    (hb : ∀ b, o'.msg = .data b → (protoOf (compiled F) E).checks b = false)
-    (hk : k ∉ rho.sel (ShapeRole.proposer s)) : ¬ rho.ExecutionValid := fun hv =>
-  hk (hv.credentials i w o t he o' hc k _ ha hb)
+    (hk : k ∉ rho.sel (ShapeRole.proposer s)) : Model.Event.deliver w o t ∉ rho.events := by
+  intro he
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp he
+  exact hk (rho.credentials i w o t hi o' hc k _ ha)
 
 open Consensus.Shape.Tests.Shapes (trivialFamily)
 open Consensus.Shape.Tests.Realizable (point3 sel3 sel3_admits)
@@ -283,10 +281,12 @@ def forgedProposal : Model.Run (compiled trivialFamily) point3.env :=
       (pkiFin 3) sel3 (fun _ _ => []) (fun _ _ => []) (fun _ => 1)
       (fun _ _ _ => 0)
 
-/-- The forged run has an admissible selection, and is invalid. -/
-theorem forgedProposal_invalid : forgedProposal.SelValid ∧ ¬ forgedProposal.ExecutionValid := by
-  refine ⟨sel3_admits, credential_forgery_excluded forgedProposal (i := 0) rfl (.refl _) rfl
-    (fun _ h => by cases h) ?_⟩
+/-- The run has an admissible selection, and validator 1 discards the proposal: no event is left. -/
+theorem forgedProposal_discarded :
+    forgedProposal.SelValid ∧ forgedProposal.schedule.length = 1 ∧ forgedProposal.events = [] := by
+  refine ⟨sel3_admits, rfl, List.eq_nil_iff_forall_not_mem.mpr fun e he => ?_⟩
+  obtain rfl := List.mem_singleton.mp (forgedProposal.mem_events.mp he).1
+  refine unselected_proposal_discarded forgedProposal (.refl _) rfl ?_ he
   change (⟨1, by simp⟩ : Fin (Fintype.card (Fin 3))) ∉ ({⟨2, by simp⟩} : Finset _)
   simp
 

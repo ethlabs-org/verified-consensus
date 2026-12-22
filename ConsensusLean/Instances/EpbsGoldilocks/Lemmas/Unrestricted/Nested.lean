@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
+public import ConsensusLean.Spec.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 
@@ -178,16 +179,21 @@ namespace Correct
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
+/-- **Final is a prefix of stable, and stable of available** (`AlwaysRun.nested`), on every
+run. -/
+theorem epbs_nested {E : Consensus.Env V} (rho : Model.Run (epbsFamily ep) E) (c₁ c₂ : Capability)
+    (g₁ g₂ : epbsSchema.Id) (hlt : c₁.rank < c₂.rank) (h₁ : epbsSchema.output c₁ = some g₁)
+    (h₂ : epbsSchema.output c₂ = some g₂) : (reads rho).Nested g₁ g₂ := by
+  intro v i _ _
+  cases c₁ <;> cases c₂ <;> simp [Capability.rank, epbsSchema] at hlt h₁ h₂
+  all_goals cases h₁; cases h₂
+  all_goals first | exact List.prefix_rfl | exact finalized_prefix ⟨E, rho⟩ v i
+
 /-- Nesting of the provided ledgers on every valid run of the unrestricted system. -/
 theorem nested_unrestricted : ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank →
     (epbsSystem ep V).schema.output c₁ = some g₁ → (epbsSystem ep V).schema.output c₂ = some g₂ →
-    (epbsSystem ep V).HoldsAlways (fun r => ((epbsSystem ep V).trace r).Nested g₁ g₂) := by
-  intro c₁ c₂ g₁ g₂ hlt h₁ h₂ r _ v i _ _
-  change epbsSchema.output c₁ = some g₁ at h₁
-  change epbsSchema.output c₂ = some g₂ at h₂
-  cases c₁ <;> cases c₂ <;> simp [Capability.rank, epbsSchema] at hlt h₁ h₂
-  all_goals cases h₁; cases h₂
-  all_goals first | exact List.prefix_rfl | exact finalized_prefix r v i
+    (epbsSystem ep V).HoldsAlways (fun r => ((epbsSystem ep V).trace r).Nested g₁ g₂) :=
+  fun c₁ c₂ g₁ g₂ hlt h₁ h₂ r _ => epbs_nested r.2 c₁ c₂ g₁ g₂ hlt h₁ h₂
 
 theorem nested : Nested ep V := fun c₁ c₂ g₁ g₂ hlt h₁ h₂ r hv =>
   nested_unrestricted c₁ c₂ g₁ g₂ hlt h₁ h₂ r hv

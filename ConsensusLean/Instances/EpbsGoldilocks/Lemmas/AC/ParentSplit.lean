@@ -11,6 +11,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.Lemmas.Model.Accepted
 
 /-! # The immediate parent split at an A1.1 cast
 
@@ -134,8 +135,7 @@ theorem held_eq_proposal (hv : (epbsSystem ep V).Valid r) {i e : Nat}
       r.2.SendsAt (r.2.key C.proposer) k t ∧ o ∈ r.2.releasesAt k ∧ E.proposer = C.proposer := by
     rcases (FGProjection.RunCuts.src_iff r.2).mp hsrc with
       ⟨j, hj, O, τ, he, hpart⟩ | ⟨j, hj, τ, hsend, hrel⟩
-    · have hsel := hv.credentials j v O τ he o hpart _ _ ha
-        (fun b hb => by have := hm.symm.trans hb; cases this)
+    · have hsel := r.2.credentials j v O τ he o hpart _ _ ha
       have hkey := proposer_sel_unique r hv hsel hselC
       rw [hkey] at ha
       obtain ⟨k, hk, t, hs, ho⟩ := FGProjection.RunCuts.signed_part_released r.2 hv

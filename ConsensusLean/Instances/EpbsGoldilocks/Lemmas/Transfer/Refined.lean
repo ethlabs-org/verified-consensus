@@ -50,6 +50,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.Lemmas.Model.Accepted
 
 /-! # Refined ancestry transport and pre-retreat walk replay -/
 
@@ -595,8 +596,7 @@ theorem signedProposal_eq_of_view {V : Type} [Fintype V] [DecidableEq V]
   have hcr := hc
   rw [Run.releasesAt, hit] at hcr
   have hcSel := r.2.tick_selected _ _ _ hcr hca
-  have hoSel := r.2.selected_of_observed hv ⟨y, j, hj, hy, hView⟩ (Obj.Contains.refl o) hoa
-    (fun d hd => by cases hom.symm.trans hd)
+  have hoSel := r.2.selected_of_observed ⟨y, j, hj, hy, hView⟩ (Obj.Contains.refl o) hoa
   have hcard : (r.2.sel (.proposer Q.slot)).card ≤ 1 := by
     have hs := hv.selValid (.proposer Q.slot)
     change (r.2.sel (.proposer Q.slot)).card = min 1 (Fintype.card V) at hs

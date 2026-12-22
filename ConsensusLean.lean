@@ -112,7 +112,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Occurs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.QuorumFacts
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Rows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
@@ -566,6 +565,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.OptimisticFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.RegularFull

@@ -11,6 +11,7 @@ public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.DutyFold
+import ConsensusLean.Lemmas.Model.Accepted
 
 -- The release and held-view proofs share the private local-state invariants in this file.
 set_option linter.style.longFile 3000
@@ -1099,10 +1100,8 @@ theorem wire_proposal_unique (hv : (epbsSystem ep V).Valid r)
     exact hnc ⟨i, j, hne, ⟨x, ho, hi⟩, ⟨y, hp, hj⟩, hh⟩
   subst j
   have hs : C.slot = B.slot := by rw [hBi, hCj]; rfl
-  have hks := r.2.selected_of_observed hv ho (Obj.Contains.refl x)
-    hxa (fun _ hd => nomatch hxi.symm.trans hd)
-  have hks' := r.2.selected_of_observed hv hp (Obj.Contains.refl y)
-    hya (fun _ hd => nomatch hyj.symm.trans hd)
+  have hks := r.2.selected_of_observed ho (Obj.Contains.refl x) hxa
+  have hks' := r.2.selected_of_observed hp (Obj.Contains.refl y) hya
   rw [hs] at hks'
   have hcard : (r.2.sel (.proposer B.slot)).card ≤ 1 := by
     have h := hv.selValid (.proposer B.slot)
