@@ -31,17 +31,19 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (
   {tr : FGTrace P ACP}
 
 /-- **Justification at one block**: a held block `X` on the held parent `Pr`, and a
-set `S` of weight `≥ q` of validators, each with a target attestation for `Pr`'s entry in `X`'s
-payload or on `Pr`'s chain (with the finality pair `(h_j, J)` when `Pr`'s state has its previous
-height justified and the pair is pending): `X`'s state justifies `Pr`'s entry, and at a height whose
-previous height is justified it has `h_F = h_j`. By `FGParams.pred_pending_or_finalized`, used in
-`FGParams.justify_of_target_chain`, a height whose previous height is justified has `(h_j, J)`
-pending or `h_F = h_j`; in the second case the target quorum alone passes the loose-BJ gate. -/
-theorem justify_step' [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
+set `S` of validators that is a quorum for `Pr`'s chain, each with a target attestation for `Pr`'s
+entry in `X`'s payload or on `Pr`'s chain (with the finality pair `(h_j, J)` when `Pr`'s state has
+its previous height justified and the pair is pending): `X`'s state justifies `Pr`'s entry, and at a
+height whose previous height is justified it has `h_F = h_j`. By
+`FGParams.pred_pending_or_finalized`, used in `FGParams.justify_of_target_chain`, a height whose
+previous height is justified has `(h_j, J)` pending or `h_F = h_j`; in the second case the target
+quorum alone passes the loose-BJ gate. -/
+theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
     {i : Nat}
     {X Pr : NodeBlock P ACP} (hX : X ∈ (tr.store y i).tree) (hPr : Pr ∈ (tr.store y i).tree)
     (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin P.n)) (hS : P.fg.q ≤ S.card)
+    (S : Finset (Fin P.n))
+    (hS : P.fg.quorum.On ((tr.store y i).σ Pr.root).chain S)
     (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = ((tr.store y i).σ Pr.root).h ∧
       a.T = ((tr.store y i).σ Pr.root).Th ∧ a.timeout = false ∧
       (((tr.store y i).σ Pr.root).previousHeightJustified →
@@ -70,8 +72,8 @@ theorem justify_step' [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {y : Fin 
   obtain ⟨c, -, -, -, hc⟩ :=
     chain_state_of_chain P ACP acp₀ _ (store_reachable hr hy i) Pr hPr
   exact P.fg.justify_of_target_chain hc hstep
-    (P.fg.on_iff.2 (hS.trans (Finset.card_le_card fun v hv => (credit v hv).1)))
-    fun hb hp => P.fg.on_iff.2 (hS.trans (Finset.card_le_card fun v hv => (credit v hv).2 hb hp))
+    (P.fg.quorum.mono (fun v hv => (credit v hv).1) hS)
+    fun hb hp => P.fg.quorum.mono (fun v hv => (credit v hv).2 hb hp) hS
 
 end Chain
 

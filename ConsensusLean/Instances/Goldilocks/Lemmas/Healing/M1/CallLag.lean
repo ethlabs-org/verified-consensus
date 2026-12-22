@@ -57,8 +57,8 @@ private theorem exists_call_of_public (hrun : Node.LocalRun proposer dg H sg tr 
   simp only [Nat.add_zero] at hn ht hl
   exact ⟨j, ⟨_, hn, hl⟩, ht⟩
 
-/-- An honest restart up to `b` is at or before `t_{slot(ḡ)+1}` (`restart_le_before` from
-wakefulness alone): the node was asleep at some `u` with no call in `[u, restart)`; `u ≥ ḡ`
+/-- An honest restart up to `b` is at or before `t_{slot(ḡ)+1}`, from
+wakefulness alone: the node was asleep at some `u` with no call in `[u, restart)`; `u ≥ ḡ`
 contradicts wakefulness, and `u < ḡ` the call of the tick at `t_{slot(ḡ)+1}`. -/
 private theorem restart_le_of_awake (hrun : Node.LocalRun proposer dg H sg tr ini) {g b : Time}
     (hawake : ∀ y ∈ H, ∀ t, gbar g ≤ t → t ≤ b → tr.awake y t)

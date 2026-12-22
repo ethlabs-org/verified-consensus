@@ -210,14 +210,13 @@ private theorem updateFinality_F (st : Store P ACP) (σ : FG.ChainState P.n)
 variable (P ACP)
 
 /-- **G1.6.** -/
-theorem previousHeightJustified_entry [P.fg.StockRule] : PreviousHeightJustifiedEntry P ACP := by
+theorem previousHeightJustified_entry : PreviousHeightJustifiedEntry P ACP := by
   intro acp₀ H U tr hr cF T a kF p i Bs Pr R hw hb
   obtain ⟨X, hJ, hXB, -, -, -, hfin⟩ := window_justifies hr hw
   exact ⟨X, hJ, hXB, (hfin hb).1, (hfin hb).2⟩
 
 /-- **G1.7.** -/
-theorem previousHeightNotJustified_entry
-    [P.fg.StockRule] : PreviousHeightNotJustifiedEntry P ACP := by
+theorem previousHeightNotJustified_entry : PreviousHeightNotJustifiedEntry P ACP := by
   intro acp₀ H U tr hr cF T a₀ kF p i Bs Pr R hw _
   obtain ⟨X, hJ, hXB, hh, hTh, hpend, -⟩ := window_justifies hr hw
   have hp := hw.proposal.1
@@ -232,7 +231,7 @@ theorem previousHeightNotJustified_entry
   exact ⟨Z, hJZ.1, hZB, hF.trans hJ.2.2.2.1, hhF.trans hJ.2.2.1⟩
 
 /-- **G1.8 (a).** -/
-theorem crossing [P.fg.StockRule] : Crossing P ACP := by
+theorem crossing : Crossing P ACP := by
   intro acp₀ H U tr hr y hy k C T g r hC hT hTC _ _ hCs hw
   have coh : Coherent (tr.store y k).tree := hr.coherent.mono (hr.tree_subset y hy k)
   have hM := le_max_left P.δt r
@@ -307,16 +306,19 @@ theorem crossing [P.fg.StockRule] : Crossing P ACP := by
         exact ⟨by omega, hxT.trans hPrTh.symm⟩
       exact ⟨x, hP5 x hx hv.1 hv.2 hon, rfl, by omega, hxT.trans hPrTh.symm⟩
   rcases step_entry (step_σ hr hy hYt hYpar) with ⟨-, -, -, hp, hto⟩ | ⟨hh, -, -⟩
-  · refine absurd ⟨P.fg.on_iff.2 (hq'.trans (Finset.card_le_card fun v hv => ?_)), ?_⟩ hto
-    · simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq] at hv
-      obtain ⟨x, ⟨hx, hxh, hxT⟩, rfl⟩ := hv
+  · rw [σ_eq_of_held hr hpH hy hPrp hPrt] at hq'
+    refine absurd ⟨P.fg.quorum.mono ?_ hq', ?_⟩ hto
+    · intro v hv
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 hv)
+      obtain ⟨hx, hx'⟩ := List.mem_filter.1 hx
+      obtain ⟨hxh, hxT⟩ := of_decide_eq_true hx'
       exact hp _ (hrows x hx hxh hxT)
     · change ((tr.store y k).σ Pr.root).ThSlot + P.δt ≤ Y.slot
       omega
   · omega
 
 /-- **G1.8 (b).** -/
-theorem coverage [P.fg.StockRule] : Coverage P ACP := by
+theorem coverage : Coverage P ACP := by
   intro acp₀ H U tr hr cF T₁ T a₀ kF p i Bs Pr R hw hnb hT₁T X hJX hXB a₁ p₁ i₁ Bs₁ Pr₁ R₁
     hw₁
   obtain ⟨X', hJ', hX'B, -, hh', -, -, hZ⟩ :=
