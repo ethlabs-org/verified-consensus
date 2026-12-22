@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteForwardQueue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteQueueStamp
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Queue
@@ -31,7 +32,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- The own-token gate holds at every engine state. -/
-private theorem stateAt_voteGate (hv : rho.ExecutionValid) (v : V) (i : Nat) :
+private theorem stateAt_voteGate (hv : rho.StructuralValid) (v : V) (i : Nat) :
     VoteGate (stateAt S rho hn v i) :=
   (voteGate_iff _).2 fun m hm => stateAt_ownToken_exists S rho hn hv v i m hm
 
@@ -57,7 +58,7 @@ private theorem nodeTick_mayVote (st : State (S.params (pubOf E) hn) S.vote) :
 /-- **A tick's pool insertion is queued before its trailing polls.** A vote `m` that the tick
 event `i` of `v` at `t` newly inserts into `v`'s pool is the envelope `(t, m)` of the shape after
 the tick's leading polls and proposal duties. -/
-theorem tick_pool_insertion_queued (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
+theorem tick_pool_insertion_queued (hv : rho.StructuralValid) {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (m : AC.Vote (Fintype.card V))
     (hold : m ∉ (stateAt S rho hn v i).node.ac.pool m.slot)
     (hnew : m ∈ (stateAt S rho hn v (i + 1)).node.ac.pool m.slot) :
@@ -113,7 +114,7 @@ theorem tick_pool_insertion_queued (hv : rho.ExecutionValid) {v : V} {i : Nat} {
 the canonical object of its vote with some token, held in the seen closure or the own vote with
 that token at the outbox head (`delivery_voteForward_canonical_held`); `hv'`, the delivering node
 is honest at `0`, so it signs the outbox votes. -/
-theorem delivery_voteForward_released_of (hv : rho.ExecutionValid) {v : V}
+theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
     (hv' : v ∉ rho.faultyAt 0)
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t))
@@ -178,7 +179,7 @@ theorem delivery_voteForward_released_of (hv : rho.ExecutionValid) {v : V}
 /-- **A delivery's pool insertion is queued by its processing.** A vote `m` that the delivery
 event `i` of `v` at `t` newly inserts into `v`'s pool, `v` honest at `0`, is the envelope `(t, m)`
 of the processed shape. -/
-theorem delivery_pool_insertion_queued (hv : rho.ExecutionValid) {v : V}
+theorem delivery_pool_insertion_queued (hv : rho.StructuralValid) {v : V}
     (hv' : v ∉ rho.faultyAt 0)
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) (m : AC.Vote (Fintype.card V))
@@ -326,7 +327,7 @@ the delivered receipt and so in the seen closure, or the own object, whose body 
 token is the head of the ordinary outbox. The queue is empty at every event boundary, so the
 delivery's processing is the whole history. Discharges `hheld` of
 `delivery_voteForward_released_of`. -/
-theorem delivery_voteForward_canonical_held (hv : rho.ExecutionValid) {v : V}
+theorem delivery_voteForward_canonical_held (hv : rho.StructuralValid) {v : V}
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) :
     ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,
@@ -512,7 +513,7 @@ theorem ownChecks_of_eq_voteIO {v : V}
   rfl
 
 /-- **Every envelope a delivery queues carries a token that verifies.** -/
-theorem delivery_voteForward_checked (hv : rho.ExecutionValid) {v : V}
+theorem delivery_voteForward_checked (hv : rho.StructuralValid) {v : V}
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) :
     ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,

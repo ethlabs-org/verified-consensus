@@ -52,6 +52,12 @@ theorem keptAt_iff {e : Event V (protoOf F E).Object} :
     rho.keptAt d e = true ↔ e.node ∉ rho.faultyAt d := by
   simp [keptAt]
 
+theorem retain_eq : rho.retain d =
+    { rho with
+      faultyAt := fun _ => rho.faultyAt d
+      faultyAt_mono := monotone_const
+      schedule := rho.schedule.filter (rho.keptAt d) } := by rfl
+
 theorem retain_events : (rho.retain d).events = rho.events.filter (rho.keptAt d) := by
   change (rho.schedule.filter _).filter rho.accepts = (rho.schedule.filter rho.accepts).filter _
   rw [List.filter_filter, List.filter_filter]

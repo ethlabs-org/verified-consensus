@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Spec.Shape.Run
 
 public section
@@ -12,7 +13,7 @@ variable {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]
 variable {F : ChainShapeFamily O I} (rho : Model.Run (compiled F) E)
 
 /-- Events in a valid run are sorted by their scheduling key. -/
-theorem keyLe_of_lt (hv : rho.ExecutionValid) {j k : Nat}
+theorem keyLe_of_lt (hv : rho.StructuralValid) {j k : Nat}
     {e f : Model.Event V (Model.protoOf (compiled F) E).Object}
     (hj : rho.events[j]? = some e) (hk : rho.events[k]? = some f) (hjk : j < k) :
     e.keyLe f := by
@@ -22,7 +23,7 @@ theorem keyLe_of_lt (hv : rho.ExecutionValid) {j k : Nat}
 
 /-- Restarts precede sending events at a fixed time, so cannot intervene
 between two sends at that time, independently of the shape's handlers. -/
-theorem noRestart_between_same_time_sends (hv : rho.ExecutionValid)
+theorem noRestart_between_same_time_sends (hv : rho.StructuralValid)
     {v : V} {a b : Nat} {t : Time} (ha : rho.SendsAt v a t) (hb : rho.SendsAt v b t)
     {j : Nat} (haj : a ≤ j) (hjb : j < b) (w : V) (u : Time) :
     rho.events[j]? ≠ some (.restart w u) := by
@@ -66,7 +67,7 @@ theorem lastRestart_other {v : V} {i : Nat}
   · exact hev ev hl
 
 /-- A delivery cannot directly follow a restart of its node: a tick comes in between. -/
-theorem not_lastRestart_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V}
+theorem not_lastRestart_deliver (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : (Model.protoOf (compiled F) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) : ¬ LastRestart rho v i := by
   rintro ⟨r, hri, t', hr, hno⟩

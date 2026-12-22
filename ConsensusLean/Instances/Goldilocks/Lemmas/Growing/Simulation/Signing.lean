@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.EngineSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ProvenanceGuard
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.DutyRelease
@@ -150,7 +151,7 @@ theorem engine_seen_att_signed_at (hv : rho.ExecutionValid) {v u : V}
       exact huv ▸ ⟨j, r, hs⟩
 
 /-- Actual event nodes remain honest through all duties of that event. -/
-theorem duty_honest_at (hv : rho.ExecutionValid) {v : V} {i p : Nat} {nd}
+theorem duty_honest_at (hv : rho.StructuralValid) {v : V} {i p : Nat} {nd}
     (hc : EngineDutyCut S rho v i p nd) : v ∉ rho.faultyAt (rho.cutTime (i + 1)) := by
   cases hc with
   | tick he _ _ =>

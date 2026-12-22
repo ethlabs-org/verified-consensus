@@ -70,7 +70,6 @@ noncomputable def traceEncoding (S : Setup) (hn : 1 ≤ Fintype.card V) :
   adapter := nodeAdapter _ S.vote (S.sign (pubOf E)) (S.release (pubOf E))
   ops h := nodeOps (S.params (pubOf E) h) S.vote (S.sign (pubOf E))
     (S.release (pubOf E))
-  checks := voteBody
   role := S.vote.candidateRole _
   conflict := conflicts (binding := S.vote)
   isFGAtt := isFGAtt (binding := S.vote)
@@ -133,7 +132,6 @@ theorem traceEncoding_induction {V : Type} [Fintype V] {E : Env V}
              adapter := nodeAdapter _ S.vote (S.sign (pubOf E)) (S.release (pubOf E))
              ops h := nodeOps (S.params (pubOf E) h) S.vote (S.sign (pubOf E))
                (S.release (pubOf E))
-             checks := voteBody
              role := S.vote.candidateRole _
              conflict := conflicts (binding := S.vote)
              isFGAtt := isFGAtt (binding := S.vote)

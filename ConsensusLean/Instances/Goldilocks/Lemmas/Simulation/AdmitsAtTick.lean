@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksReady
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLawsLawful
@@ -92,7 +93,7 @@ theorem trailing_rel {i : Nat} {v : V} {t : Time} :
       (encodeTxs (Model.mempool rho.inbox v t)) _ t.toNat
 
 /-- An attestation admitted during a tick is released by the tick's first trailing poll. -/
-theorem mem_admitsAt_rel_tick (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem mem_admitsAt_rel_tick (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ admitsAt S rho hn v i) :
     a ∈ pollFlush (shapeOf S hn (beforeTrailing S rho v i t)) (S.release (pubOf E)) ++
@@ -107,7 +108,7 @@ theorem mem_admitsAt_rel_tick (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : T
 
 /-- The engine node before a tick's first trailing poll is the engine duty cut of that poll
 (duty `p`, a `.poll` of an awake node). -/
-theorem beforeTrailing_dutyCut (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem beforeTrailing_dutyCut (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) :
     ∃ p, EngineDutyCut S rho v i p (beforeTrailing S rho v i t) ∧ E.awake v t = true ∧
       ((Model.protoOf (compiled (goldilocks S)) E).duties t)[p]? = some (.poll t.toNat) := by
@@ -147,7 +148,7 @@ theorem beforeTrailing_dutyCut (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : 
 
 /-- The attestation that the FG update of a tick's first trailing poll signs, when it is due, is
 an engine signing of that poll. -/
-theorem engineSignsAt_of_fgSigned (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem engineSignsAt_of_fgSigned (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) {p : Nat}
     (hcut : EngineDutyCut S rho v i p (beforeTrailing S rho v i t)) (hw : E.awake v t = true)
     (hpoll : ((Model.protoOf (compiled (goldilocks S)) E).duties t)[p]? = some (.poll t.toNat))
@@ -164,7 +165,7 @@ theorem engineSignsAt_of_fgSigned (hv : rho.ExecutionValid) {i : Nat} {v : V} {t
 /-- **An attestation the engine admits to a node's pool during a tick is released by the tick's
 first trailing poll** (duty `p`, at the engine node `nd` before it): a held attestation that poll
 flushes, or the attestation that poll's FG update signs at a time the schedule allows. -/
-private theorem mem_admitsAt_tick (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+private theorem mem_admitsAt_tick (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ admitsAt S rho hn v i) :
     ∃ p nd, EngineDutyCut S rho v i p nd ∧
@@ -186,7 +187,7 @@ private theorem mem_admitsAt_tick (hv : rho.ExecutionValid) {i : Nat} {v : V} {t
     · cases h
 
 /-- **An attestation admitted during a tick was signed by the engine** at that tick or earlier. -/
-theorem admitsAt_tick_signed (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem admitsAt_tick_signed (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ admitsAt S rho hn v i) :
     ∃ j ≤ i, ∃ q, EngineSignsAt S rho hn v j q a := by
@@ -197,7 +198,7 @@ theorem admitsAt_tick_signed (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Ti
 
 /-- **A tick admits only the node's own attestations**: a flushed held attestation and a fresh
 signing both carry the node's own key. -/
-private theorem admitsAt_tick_own (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+private theorem admitsAt_tick_own (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ admitsAt S rho hn v i) : a.val = rho.ownKey v := by
   obtain ⟨p, nd, hc, h | h⟩ := mem_admitsAt_tick S rho hn hv he ha

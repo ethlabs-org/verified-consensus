@@ -102,7 +102,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- The time of the last tick or restart of `v` before engine cut `i` (`0` if none): what the
 shape's clock holds there. -/
-def lastClock (v : V) : Nat → Time
+noncomputable def lastClock (v : V) : Nat → Time
   | 0 => 0
   | i + 1 =>
     match rho.events[i]? with

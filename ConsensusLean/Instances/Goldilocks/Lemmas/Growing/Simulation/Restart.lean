@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Events
 
 public section
@@ -18,7 +19,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- A node honest at the later awake time has restarted since an earlier sleep. -/
-theorem simTraceAt_restart_at_wake (hv : rho.ExecutionValid) :
+theorem simTraceAt_restart_at_wake (hv : rho.StructuralValid) :
     ∀ y (u v : Time), y ∈ honestKeysAt S rho v → 0 ≤ u → u < v →
       ¬ (simTraceAt S rho hn).awake y u → (simTraceAt S rho hn).awake y v →
         ∃ k, (simTraceAt S rho hn).RestartAt y k ∧ u < (simTraceAt S rho hn).time k ∧
@@ -30,7 +31,7 @@ theorem simTraceAt_restart_at_wake (hv : rho.ExecutionValid) :
     hy hu0 huv hsu hav
 
 /-- The first call after a sleep is the restart required at the intervening wake. -/
-theorem simTraceAt_restart_of_sleep (hv : rho.ExecutionValid) :
+theorem simTraceAt_restart_of_sleep (hv : rho.StructuralValid) :
     ∀ y i (u : Time), y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i) →
       (simTraceAt S rho hn).IsCall y i → 0 ≤ u →
       u < (simTraceAt S rho hn).time i → ¬ (simTraceAt S rho hn).awake y u →
@@ -44,7 +45,7 @@ theorem simTraceAt_restart_of_sleep (hv : rho.ExecutionValid) :
 
 /-- An observed restart has the same preceding sleep as in the canonical static trace.
 Only node-local history is used; honesty at the restart implies honesty at zero. -/
-theorem simTraceAt_sleep_of_restart (hv : rho.ExecutionValid) :
+theorem simTraceAt_sleep_of_restart (hv : rho.StructuralValid) :
     ∀ y i, y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i) →
       (simTraceAt S rho hn).RestartAt y i →
       ∃ u : Time, 0 ≤ u ∧ u < (simTraceAt S rho hn).time i ∧

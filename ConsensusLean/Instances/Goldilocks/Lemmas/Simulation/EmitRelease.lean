@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 
 public section
@@ -23,7 +24,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 cut's time. Premise `htick`: a public tick releases the votes its cuts emit
 (`tick_block_vote_releases_at`). Premise `htok`: `y` holds its own token for the vote (the
 own-token gate; an emission of an installed member's slot). -/
-theorem emit_released_of (hv : rho.ExecutionValid)
+theorem emit_released_of (hv : rho.StructuralValid)
     (htick : ∀ {i v t}, rho.events[i]? = some (.tick v t) →
       (S.params (pubOf E) hn).toParams.IsPublic t → ∀ r ∈ eventCuts S rho hn i,
       ∀ ℓ, r.label = .ac ℓ → ∀ m ∈ ℓ.emits, ∃ z, voteObj m.msg z ∈ rho.releasesAt i)

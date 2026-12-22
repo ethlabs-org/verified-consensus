@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
 
@@ -19,14 +20,14 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- A labelled growing-trace cut is within the observation horizon. -/
-theorem simTraceAt_labelled_time_le (hv : rho.ExecutionValid) {k : Nat}
+theorem simTraceAt_labelled_time_le (hv : rho.StructuralValid) {k : Nat}
     (hk : (simTraceAt S rho hn).label k ≠ none) :
     (simTraceAt S rho hn).time k ≤ rho.horizon := by
   rw [simTraceAt_eq] at hk ⊢
   exact simTrace_labelled_time_le S rho hn hv hk
 
 /-- Every labelled cut's node is honest at that cut's time. -/
-private theorem simTraceAt_labelled_honest (hv : rho.ExecutionValid) {k : Nat}
+private theorem simTraceAt_labelled_honest (hv : rho.StructuralValid) {k : Nat}
     (hk : (simTraceAt S rho hn).label k ≠ none) :
     (simTraceAt S rho hn).node k ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) := by
   rw [simTraceAt_eq] at hk ⊢
@@ -37,7 +38,7 @@ private theorem simTraceAt_labelled_honest (hv : rho.ExecutionValid) {k : Nat}
     (hv.in_horizon ev (List.mem_of_getElem? he)).2
 
 /-- A trace call's node is honest when it runs, even if compromised later. -/
-theorem simTraceAt_call_honest (hv : rho.ExecutionValid) {y k c}
+theorem simTraceAt_call_honest (hv : rho.StructuralValid) {y k c}
     (hc : (simTraceAt S rho hn).CallAt y k c) :
     y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) := by
   obtain ⟨hy, hl⟩ := hc
