@@ -14,7 +14,7 @@ per output identifier of its schema), and its slashing rule. There is no slot,
 proposer or block here: a proposer is a role whose selection has one key and
 whose duty acts at the proposal time, and blocks are items of the protocol.
 
-Honest code knows the public parameters `n`, `ΔAC` and `ΔFG`, its own key
+Honest code knows the public parameters `n` and `ΔAC`, its own key
 (`init` and `restore` receive it) and its own role membership (`init` receives
 it). It is not given other nodes' membership, except what `Membership.check` tells it. It never
 sees the PKI, the fault profile, the GST, the awake profile, the submission or relay functions, or
@@ -28,13 +28,11 @@ the model does not attempt it. -/
 namespace Consensus.Model
 
 /-- The public parameters that honest code may depend on: the number of
-validators and the two delay bounds (`Env.ΔAC`, `Env.ΔFG`). -/
+validators and the delay bound (`Env.ΔAC`). -/
 structure Public where
   n : Nat
   ΔAC : Time
   ΔAC_pos : 0 < ΔAC
-  ΔFG : Time
-  ΔFG_pos : 0 < ΔFG
 
 /-- Validator keys: the public key space `Fin n`. The run's PKI maps keys to
 validators. -/
@@ -145,10 +143,10 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   /-- The slashing rule: two objects that, signed by one validator, convict
   it. -/
   conflicts : Obj pub.n Role Item Body → Obj pub.n Role Item Body → Bool
-  /-- The FG attestation objects: delivered within the FG delay `ΔFG` instead of `ΔAC`
-  (`CommLog.fgAtt`, through `Run.log`). Every other object is delivered within
-  `ΔAC`. Default: none. -/
-  isFGAtt : Obj pub.n Role Item Body → Prop := fun _ => False
+  /-- The objects that the network may deliver late (`CommLog.slow`, through `Run.log`). They are
+  owed only in the healthy regime, within the delay that the protocol advertises
+  (`Params.slowDelay`). Every other object is delivered within `ΔAC`. Default: none. -/
+  slow : Obj pub.n Role Item Body → Prop := fun _ => False
 
 attribute [instance] Protocol.decRole Protocol.decItem Protocol.decBody Protocol.cntItem
 

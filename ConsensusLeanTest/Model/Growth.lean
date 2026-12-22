@@ -113,12 +113,12 @@ def bitProto (pub : Public) : Protocol pub Unit :=
     gossip := fun _ _ => []
     process := fun _ _ _ => ()
     recordOwn := fun _ _ _ => ()
-    isFGAtt := fun _ => False
+    slow := fun _ => False
     conflicts := fun a b => decide (a.msg ≠ b.msg) }
 
 def bitFamily : ProtocolFamily schema := bitProto
 
-def bitEnv : Env (Fin 2) := ⟨1, by decide, 1, by decide, fun _ _ => true⟩
+def bitEnv : Env (Fin 2) := ⟨1, by decide, fun _ _ => true⟩
 
 def honestBit : (protoOf bitFamily bitEnv).Object :=
   .mk (.signed 1 false) (.data false) []

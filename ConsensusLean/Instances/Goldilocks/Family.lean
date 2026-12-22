@@ -97,7 +97,7 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
     out := fun g st =>
       ledgerOf (if hn : 1 ≤ pub.n then outOf (st.1 hn).node (st.1 hn).now g else [])
     conflicts := conflicts (binding := S.vote)
-    isFGAtt := isFGAtt (binding := S.vote) }
+    slow := isFGAtt (binding := S.vote) }
 
 /-- Slots of four delays, each led by its proposer role. -/
 def goldilocksLeaders (S : Setup) : Leaders (goldilocksFamily S) where

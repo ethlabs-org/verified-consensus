@@ -115,26 +115,26 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **The normal-delivery rule.** An honest send at `t` is held at `dl a` by every honest node awake throughout
   `[a, dl a]`, for every `a ≥ t`; a node that wakes at `u` gets the message by its deadline from `u`.
 - **Half-open delivery.** `CommLog.PSync` and `SyncUntil` hold a message strictly before the bound: deadlines
-  `max a g + ΔAC − 1` and `a + ΔAC − 1` (and `− 1` for rows), the paper's `[τ, max(τ, w) + Δ)`. So the
-  Goldilocks transport has the protocol delays equal to the engine delays (`Δ_p = Δ_e`, `ΔF_p = ΔF_e`;
-  `Setup.params`, `protoFGDelay`). The earlier inclusive form needed `Δ_p = Δ_e + 1`, whose extra unit only
+  `max a g + ΔAC − 1` and `a + ΔAC − 1`, the paper's `[τ, max(τ, w) + Δ)`. So the
+  Goldilocks transport has the protocol delay equal to the engine delay (`Δ_p = Δ_e`, `Setup.params`). The earlier inclusive form needed `Δ_p = Δ_e + 1`, whose extra unit only
   converted the inclusive engine endpoint to the strict node endpoint and budgeted no relay delay; half-open
   delivery makes it unnecessary.
-  - `Realizable` and `RealizableActive` quantify over `ΔAC > 1` and `ΔFG > 1`: at a delay of `1`, half-open
+  - `Realizable` and `RealizableActive` quantify over `ΔAC > 1`: at a delay of `1`, half-open
     delivery is same-time delivery, which no protocol-agnostic eager log meets. Behaviour still covers every
     delay `≥ 1`.
   - Direction: `Delivers` at `dl − 1` implies it at `dl`, so `PSync`, `SyncUntil` and `OutageNet` are strictly
     stronger premises than in the inclusive form, and with them `Sleepy`, `Healthy`, `Outage` and the prefix lemmas;
     every Behaviour row, and so `CorrectProtocol`, `ObligationsSufficient` and `MeetsObligations`, is weaker at each
     fixed delay (it covers the runs that deliver by `Δ − 1`). This is the paper's reading.
-- **Two delay bounds.** `Env` and `Model.Public` carry the message bound `ΔAC` and the row bound `ΔFG`,
-  both positive; neither bounds the other. The log carries the protocol's message class (`CommLog.fgAtt`, filled
-  only from `Protocol.isFGAtt` by `Model.Run.log` and `Model.tagLog`). `Delivers` serves rows within
-  `ΔFG` (`fgAtts`) and every other message and every transaction within `ΔAC` (`msgs`, `txs`). So no statement may
-  claim a block or a vote within `ΔFG`, and when `ΔFG < ΔAC` rows may overtake blocks.
-  - Only `System.Healthy` relates the two, by `ΔFG ≤ fgDelay·ΔAC` (`Params.fgDelay`, a plain `ΔAC`-coefficient: an
-    upper envelope for the coefficients, never a deadline; a larger bound weakens the premise). Sleepy and Outage
-    carry no ratio and so cover every `ΔFG > 0`: a weaker premise, stronger claims.
+- **One delay bound, and slow messages.** `Env` and `Model.Public` carry one message bound, `ΔAC`. A protocol may
+  mark a class of messages as slow (`Protocol.slow`, default none; `CommLog.slow` is filled only from it, by
+  `Model.Run.log` and `Model.tagLog`). `Delivers` serves transactions and every message that is not slow within `ΔAC`.
+  - Only `System.Healthy` owes slow messages, within `slowDelay·ΔAC` after both their sending and the GST
+    (`SlowWithin`; a larger `Params.slowDelay` weakens the premise). Sleepy and Outage owe nothing for them: a weaker
+    premise, stronger claims.
+  - A protocol is given no independently supplied bound on slow messages, so its behaviour, its leaders and its
+    committees cannot depend on one. A protocol with such a dependence is outside the model. A setup can still use a
+    multiple of `ΔAC` that it computes itself, such as the one it advertises.
   - Goldilocks rows are the standalone attestations and the relay wrappers of attestations only. A mixed relay
     wrapper (attestations with a block or a vote) and the empty wrapper are delivered within `ΔAC`, so
     attestations bundled with a block reach the others within `ΔAC`.
@@ -152,7 +152,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     `Δ`. So the node statements built on it (`SyncRun`, `GSTRun`, `SleepyRun`, `HealthyRun`, `HSShared`, the
     Persist, Run, Service and healing rows) cover only `Δ ≤ Δ_F`, the paper's range. No proof reads `delta_le`; the
     consumers of the clause read signings only.
-  - The generic L0 two-bound network stays unordered. The full network transports (`PSync ⇒ GSTRun`,
+  - L0 does not require the slow delay to be at least `Δ`. The full network transports (`PSync ⇒ GSTRun`,
     `SyncUntil ⇒ SyncBefore`, `PSync 0 ⇒ SyncRun`) are not stated; each would take `Δ ≤ Δ_F` as a hypothesis, and
     with the lower bound gone it would owe no signer provenance for attestations.
   - `MeetsObligations` needs no `Δ ≤ Δ_F`: `SyncOn` and `SyncRun` are outside the elaborated closure of
@@ -267,7 +267,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     second proposal (fork choice breaks score ties by the smaller root), and all votes are cast by the tick at
     `t_s + Δ`.
   The healthy budget needs no window: it is the bound at the horizon, and claims through a time `b` need only the
-  faults by `b` (prefix closure). `ΔFG` enters no window. Increasing a window, or adding a premise, after the
+  faults by `b` (prefix closure). Increasing a window, or adding a premise, after the
   statements land is a statement correction, raised with a counterexample.
 - **The static adversary keeps full strength.** `ShapeObligationsOn`, `CorrectProtocolOn` and
   `Review.ObligationsSufficientOn` state the obligations and correctness on a class of runs. At constant faults
@@ -315,8 +315,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
   (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
   `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
-  meets `deep_final`. The contract (`goldilocksContract`) sets `fgDelay := 4·fgSlots − 6`, so healthy runs have
-  `6·ΔAC + ΔFG ≤ 4·fgSlots·ΔAC` (the paper's `c_F ≤ fgSlots`).
+  meets `deep_final`. The contract (`goldilocksContract`) sets `slowDelay := 4·fgSlots − 6`, so in healthy
+  runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
   - catch-up `19` (`contract_catchUp`): it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every `ΔAC ≥ 1`. It is
@@ -418,7 +418,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   the proof window; instead, the θ-fraction participation bound over the look-back holds at every run time, in
   the population and in every nonempty committee selected in the look-back (a majority at the Goldilocks
   `θ = ½`). Increasing `η` strengthens this participation premise.
-- **Sleepy and Outage carry no ratio** (§"Network and delivery"); only Healthy bounds `ΔFG`.
+- **Sleepy and Outage owe nothing for slow messages** (§"Network and delivery"); only Healthy does.
 - **Committee clause of the outage regime.** `System.Outage` also reads the external selection
   (`External.selected`: in the model, the actual selection of the protocol's public `participationRole` at the
   observation slot, the whole population when it has none). Its look-back committee clause asks η-sleepy
@@ -857,8 +857,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   only at the four anchors, three anchor steps of `c`, and `P₃.slot ≤ P₀.slot + δ_t`. Only this coverage lemma needs
   the span bound; the seed needs `δ_t ≥ 4`. `δ_t` is a fixed constant, independent of `X`; tolerance keeps
   `X = span + 2` as an existential witness only, and every leaf stays valid for every admitted `X`. The row delay
-  enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the actual
-  protocol FG delay `protoFGDelay` (`FinalQueryAt.hsSharedUpTo_at`).
+  enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the
+  contract's slow delay `slowDur (K S A)` (`FinalQueryAt.hsSharedUpTo_at`).
 - **The good window requires inclusion only of current-entry attestations.** P5 of `Store.GoodWindow` (`Store.HonestProposal`
   and its growing copy) asks the honest proposal to include the pooled attestations for its parent's current entry
   (its height and entry, target or timeout), not every pooled attestation valid against the parent's state (CLAIMS
@@ -952,11 +952,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   The instances are Goldilocks and EpbsGoldilocks. The statement about changing validator
   sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way; it is proved, not certified, and no
   static layer imports it.
-- **The two delivery classes are protocol-neutral.** The generic model has two delivery bounds, `Env.ΔAC` for
-  every message and `Env.ΔFG` for the class `CommLog.fgAtt` (`Protocol.isFGAtt`, default `False`), with the regime
-  coefficient `Params.fgDelay`. The second class is a slot for any message kind a protocol delivers under its own
-  bound; with the default, a protocol has none. The names come from Goldilocks' available chain and finality gadget.
-  Reason they stay: a rename would touch every trusted file and proof without changing any meaning.
+- **Slow messages are protocol-neutral.** The generic model has one delay bound and one class of messages that may
+  arrive late (`Protocol.slow`), which a protocol fills with any message kind. With the default, a protocol has none.
 - **The Shape examples are not on the trusted surface.** `ConsensusLean/Examples/Shape/{Bft,Streamlet,Tendermint}`
   form one unprotected `Examples` layer. Reason: they are demonstrations of `Shape` (contract values with fit and
   tolerance proofs), not protocol instances, and no Challenge or comparator statement reaches them (a compiled
@@ -1016,12 +1013,6 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 
 ## Open questions
 
-- **Sleepy row-independence.** Do the sleepy claims hold at every `ΔFG > 0`, as `System.Sleepy` (no ratio) states,
-  for every family? Goldilocks's `sleepySafe`, `sleepyLive` and `persists` are proved with no ratio premise, for
-  each positive `ΔFG`, in the two-bound model (`Obligations.Growing.meetsObligations_growing`, standard axioms). That
-  model still imposes finite row delivery at `ΔFG`: `System.Sleepy` contains `PSync 0` and `System.Outage` contains
-  `OutageNet`, whose `fgAtts` clause delivers rows by `ΔFG`. This is not independence from any row-delivery
-  assumption, and it does not allow unbounded or missing delivery. Generically the question is open.
 - **All-occurrences provenance.** Collision transport targets the constructed trace; provenance over all
   occurrences, including refused calls and non-honest nodes, is not stated.
 - **The first part of claims HS.3** (§"Goldilocks model choices"): neither a proof nor a counterexample is known.

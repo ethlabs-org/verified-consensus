@@ -43,7 +43,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- `NetService` up to `z` gives it up to any earlier `z'`. -/
 private theorem netService_mono {g z z' : Time} (h : NetService r g z) (hz : z' ≤ z) :
     NetService r g z' :=
-  ⟨h.deltaF, fun x i m hx hm y j hy hc hj hd => h.message x i m hx hm y j hy hc (hj.trans hz) hd,
+  ⟨fun x i m hx hm y j hy hc hj hd => h.message x i m hx hm y j hy hc (hj.trans hz) hd,
     fun x i B hx hB y j hy hc hj hd hF => h.block x i B hx hB y j hy hc (hj.trans hz) hd hF,
     fun x i a hx ha y j hy hc hj hd => h.signedRow x i a hx ha y j hy hc (hj.trans hz) hd⟩
 

@@ -95,13 +95,13 @@ theorem healthy_preparation_service_at (run : (Sys (goldilocks S) V).Run)
     (hnc : ¬ run.2.HashCollision) {g b : Time} (hb : b ≤ run.2.horizon)
     (hps : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) g)
     {ΔF hold : Time}
-    (hrow : PSyncFGAttTransportAt S run.2 (simTraceAt S run.2 hn) (honestKeysAt S run.2) ΔF hold)
+    (hrow : FGAttServiceAt S run.2 (simTraceAt S run.2 hn) (honestKeysAt S run.2) ΔF g hold)
     (hawake : hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t →
       run.2.point.env.awake v t = true)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :
     Healing.Growing.ResetService (simTraceAt S run.2 hn) (honestKeysAt S run.2) g ΔF b hold :=
   resetService_of_psync_upTo S run.2 hn hv (noCollRun_simTraceAt S run.2 hn hv hnc)
-    ((Model.sysOf_delivers_iff _ _ _ _).mp hps) hrow hb hawake hΔF hhold
+    ((Model.sysOf_delivers_iff _ _ _).mp hps) hrow hb hawake hΔF hhold
 
 /-- An honest restart up to a healthy bound cannot follow GST: its preceding sleep contradicts
 healthy wakefulness. -/

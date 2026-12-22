@@ -260,8 +260,8 @@ that a claim or regime evaluates.
     selected population at every time, not just times up to `b`.
 - **`Realizable`** (a validator count satisfying `Params.Room`): every regime is met by a clean
   witness. A witness is valid, has no excuse, and has a faulty and an honest
-  validator. The witnesses exist at every `ΔAC` and every FG delay `ΔFG` (healthy: every
-  `ΔFG ≤ fgDelay·ΔAC`), at every GST `g ≥ 0` (healthy: with a
+  validator. The witnesses exist at every `ΔAC > 1` (healthy: with slow messages
+  within `slowDelay·ΔAC`), at every GST `g ≥ 0` (healthy: with a
   log that is silent before the GST), and for outages armed arbitrarily late.
   Each witness has active claims (the sleepy and healthy witnesses bundle
   regime, progress and `TxLiveActive` as `SleepyLive` and `HealthyLive`):
@@ -276,8 +276,8 @@ that a claim or regime evaluates.
   participation. For every provided available or stable output and every
   validator count satisfying `Params.Room`, at *one* index for each eligible `k`
   (it may depend on the validators, capability and `k`, not on
-  `ΔAC` or `ΔFG`):
-  - `sleepyStress`: at every `ΔAC` and `ΔFG`, a sleepy witness where at most
+  `ΔAC`):
+  - `sleepyStress`: at every `ΔAC > 1`, a sleepy witness where at most
     `k` honest validators are awake at any one time, for every `k ≥ 2` with
     `θ·(k + 1) < k`, with `prog[0, horizon]` and
     `TxLiveActive`.
@@ -355,7 +355,7 @@ other premises hold.
 
 The delivery rule is normal delivery (`CommLog.Delivers.msgs`):
 
-> every message an honest node sends at `t` is received, strictly before the
+> every ordinary (not slow) message an honest node sends at `t` is received, strictly before the
 > delivery bound, by every honest node that is awake over the delivery
 > interval, and is re-served, strictly before the bound, to nodes that wake
 > later.
@@ -369,22 +369,19 @@ at `dl a`. At `a = t`: a node awake over `[t, max(t, GST) + ΔAC − 1]` has it 
 deliveries of that time) reads it. At a later `a`: a node that wakes at `a` and
 stays awake has it by `max(a, GST) + ΔAC − 1`, not at the wake itself (no instant
 re-delivery; tests `waker_within_bound`, `waker_not_instant`). At `ΔAC = 1` this
-is same-time delivery; realizability starts at `ΔAC = ΔFG = 2` (`Realizable`), and
+is same-time delivery; realizability starts at `ΔAC = 2` (`Realizable`), and
 every behaviour claim holds at every `ΔAC ≥ 1`.
 
-**Two bounds.** The environment has a message bound `ΔAC` and an FG attestation bound `ΔFG`
-(`Env.ΔAC`, `Env.ΔFG`, both positive; neither bounds the other). The log carries
-the protocol's message class (`CommLog.fgAtt`): for model runs it is filled only
-from `Protocol.isFGAtt` (`Run.log`, `tagLog`, `sysOf_log_fgAtt`), so no theorem or
-regime about the model can choose another one (an abstract L0 `System` fixes
-its own). FG attestations are served by `Delivers.fgAtts` with their own deadline function
-`dlF` (`max a GST + ΔFG − 1` in partial synchrony); every other message by
-`Delivers.msgs` with `dl`, and an FG attestation is never served by `msgs`. When `ΔFG < ΔAC`,
-FG attestations may overtake blocks; no statement claims a block or a vote strictly before `ΔFG`.
-For Goldilocks the FG attestation objects are the standalone attestations and the relay wrappers
-of attestations only; a mixed relay wrapper is delivered strictly before `ΔAC`. Every other protocol has none (`isFGAtt` defaults to
-`False`), which is the single-bound model (tests `two_bound_witnesses`,
-`row_held_to_row_bound`, `nonrow_held_to_message_bound`).
+**Slow messages.** The environment has one message bound, `ΔAC`. A protocol may mark some of
+its messages as slow (`Protocol.slow`, default none). For model runs the log's class
+`CommLog.slow` is filled only from it (`Run.log`, `tagLog`), so no theorem or regime about
+the model can choose another one (an abstract L0 `System` fixes its own). `Delivers.msgs`
+covers every message that is not slow. Slow messages are owed only by `SlowWithin D g`:
+within `D` after both their sending and GST `g`. Only the healthy regime asks for it, with
+`D = slowDelay·ΔAC`; the sleepy and outage regimes owe nothing for slow messages. For
+Goldilocks the slow messages are the standalone attestations and the relay wrappers of
+attestations only. A block, or a relay wrapper that also carries a block or a vote, is an
+ordinary message, so the attestations inside it arrive with it, within `ΔAC`.
 
 - "Has it at `d`" is `Held`. The node sent or received the message
   at some `t' ≤ d`, and did not wake in `(t', d]`. Receipt at the deadline
@@ -401,10 +398,10 @@ of attestations only; a mixed relay wrapper is delivered strictly before `ΔAC`.
   and release at once; a tick first reads it at the node's next tick, at the
   latest the tick at the bound itself.
 
-Instances: `PSync g` (deadline `max a g + ΔAC − 1`, FG attestations `max a g + ΔFG − 1`),
-`SyncUntil b` (deadline `a + ΔAC − 1`, FG attestations `a + ΔFG − 1`, for deadlines up to `b`), and
-`OutageNet b₀ b₁ = SyncUntil b₀ ∧ PSync b₁`. Every delivery obligation (all
-three clauses, in every instance)
+Instances: `PSync g` (deadline `max a g + ΔAC − 1`), `SyncUntil b` (deadline `a + ΔAC − 1`, for
+deadlines up to `b`), and `OutageNet b₀ b₁ = SyncUntil b₀ ∧ PSync b₁`, all for transactions and
+messages that are not slow. Every delivery obligation (both clauses in every instance, and
+`SlowWithin`)
 applies only when its deadline is within both the cut and the horizon: a
 `SyncUntil b` with `b` past the horizon still promises nothing after the
 horizon. `PSync.mono` (tests): a later GST is weaker.
@@ -414,8 +411,8 @@ received at every awake time in `(max t g, horizon]`, and no message is
 received before `g` ("silent" refers to message receipts only:
 `EagerFrom.txs` still relays transaction inboxes at once). It meets an
 instance only under these hypotheses:
-- `EagerFrom.delivers`: `Delivers dl dlF cut` for any `dl`, `dlF` with
-  `∀ a, max a g < dl a` and `∀ a, max a g < dlF a`;
+- `EagerFrom.delivers`: `Delivers dl cut` for any `dl` with
+  `∀ a, max a g < dl a`;
 - `EagerFrom.psync`: `PSync g'` for `g ≤ g'`;
 - `EagerFrom.syncUntil`: `SyncUntil b` for every `b`, given `g ≤ 0` and
   `SendsFromZero`.
@@ -458,7 +455,7 @@ satisfy it.
 | Regime | Definition |
 |---|---|
 | `System.Sleepy X` | `L.PSync p 0 ∧ ∀ t ∈ [0, horizon], θ·(\|ready_t\| + f_d) < \|ready_t\|` on the view retained through `d = min (t + ahead·ΔAC) horizon` (ready at `t` and honest at `d`; `f_d` compromised by `d`) `∧ CommitteeSleepyOn selected θ 0 c (committeeAhead·ΔAC) 0 horizon` |
-| `System.Healthy X g` | `L.PSync p g ∧ f_horizon < β·n ∧ ∀ t ∈ [max g 0, horizon], every validator honest at t is awake at t ∧ ΔFG ≤ fgDelay·ΔAC ∧ CommitteeHealthyOn selected βK (max g 0) horizon` (full participation; awake, not ready; the FG delay bound is an upper envelope, not a deadline) |
+| `System.Healthy X g` | `L.PSync p g ∧ f_horizon < β·n ∧ (∀ t ∈ [max g 0, horizon], every validator honest at t is awake at t) ∧ L.SlowWithin p (slowDelay·ΔAC) g ∧ CommitteeHealthyOn selected βK (max g 0) horizon` (full participation; awake, not ready) |
 | `System.Outage X T b₀ b₁` | `OutageTimes ∧ L.OutageNet p b₀ b₁ ∧ EtaSleepyOn θ (η·ΔAC) c_out (ahead·ΔAC) 0 horizon ∧ ∀ δ ∈ [0, η·ΔAC], CommitteeSleepyOn (fun t => selected (max 0 (t − δ))) θ (η·ΔAC) c_out (committeeAhead·ΔAC) 0 horizon`, with `c_out = max c (η·ΔAC − 1)` |
 | `CommitteeSleepyOn K θ η c W 0 horizon` | at each `t` with `K t` nonempty, on the view retained through `t + W`: the η-sleepy inequality (plain sleepy for `η = 0`) with every set intersected with `K t` |
 | `CommitteeHealthyOn K βK a b` | at each `t ∈ [a, b]` with `K t` nonempty, `\|faulty_b ∩ K t\| < βK·\|K t\|` (selection at `t`, faults charged at `b`) |
@@ -490,12 +487,12 @@ structure Params (Idx : Type) where
   lag budget η : Nat                         -- outage arming lag, budget, look-back (ΔAC-coefficients)
   recovery : Nat                             -- outage recovery delay (ΔAC-coefficient)
   heal latency : Capability → Idx → Nat      -- heal point after max g 0; transaction latency
-  fgDelay : ℕ+                               -- healthy regime: ΔFG ≤ fgDelay·ΔAC (larger = weaker premise)
+  slowDelay : ℕ+                             -- healthy regime: slow messages within slowDelay·ΔAC (larger = weaker premise)
   ahead : Nat                                -- population fault look-ahead (ΔAC-coefficient)
   committeeAhead : Nat := 0                  -- committee fault look-ahead (ΔAC-coefficient)
 def Params.standard (catchUp lag budget heal latency) :=
   { catchUp, θ := ½, β := ⅓, βK := ½, α := ⅓, lag, budget, η := 0,
-    recovery := 0, heal, latency, fgDelay := 1, ahead := 0, committeeAhead := 0 }
+    recovery := 0, heal, latency, slowDelay := 1, ahead := 0, committeeAhead := 0 }
 structure Params.Admissible (P) : Prop :=
   1 ≤ catchUp,  0 ≤ θ < 1,  0 < β,  0 < βK,  β ≤ α ≤ 1,  1 ≤ budget
 ```
@@ -527,7 +524,7 @@ realizable (`outage_witness`); the reviewer reads these as numbers.
 
 A protocol may count participation inside a committee instead of the whole
 population. It declares this with two public fields of `Protocol`, which read
-no state, fault or awake profile and depend only on public delays and
+no state, fault or awake profile and depend only on the public delay and
 population size:
 
 - `participationRole t : Option Role`: the role whose actual selection is the
@@ -590,7 +587,7 @@ The slot is checked, within limits:
 
 - `Adequate.covers` transports it to the covering run.
 - `Realizable` requires it to hold on every witness, and, at some index
-  chosen before `ΔAC` and `ΔFG`, on the stress witness with many honest
+  chosen before `ΔAC`, on the stress witness with many honest
   validators asleep. A reader that
   never holds fails `CorrectProtocol` (`false_progress_not_correct`); a requirement of
   near-full participation at every index fails the stress witness.
@@ -802,7 +799,7 @@ independently of the committee's selection time in the look-back; all charge
 times are clamped to the horizon. The healthy
 budget is the bound at the horizon, which by monotonicity is the bound at every
 time. A recurrence's good proposer stays honest `hold·ΔAC` after its slot. A
-larger window is a stronger premise. `ΔFG` enters no window.
+larger window is a stronger premise.
 
 **Certified scope.** The generic statements and the Goldilocks endpoint and
 headline (`MeetsObligations`, `GoldilocksCorrect`) are certified for growing
@@ -834,7 +831,7 @@ faults.
   admission. Buffering and retries belong to the protocol; `seen` is durable
   evidence, not a retry queue. Goldilocks processes carried parent chains in the same arrival and
   proves acceptance separately from receipt.
-- **ΔAC, ΔFG known; unit ticks:** honest code knows `n`, `ΔAC` and `ΔFG`. Every awake honest
+- **ΔAC known; unit ticks:** honest code knows `n` and `ΔAC`. Every awake honest
   node ticks at every integer time.
 - **Order within one time:** restarts, then ticks, then deliveries. What
   arrives at a deadline is processed at the delivery (whose duties and gossip
@@ -866,8 +863,8 @@ are the intended ones.
   fixed ⅔ with one honest sleeper (`healthy_needs_full_participation`).
   Liveness with honest validators asleep is asked by the sleepy regime and
   its stress witness.
-- Growing compromise without delay, recovery or forward-secure keys; equal weights, two delay bounds (`ΔAC` for messages and
-  transactions, `ΔFG` for FG attestations), no probabilistic protocols, no
+- Growing compromise without delay, recovery or forward-secure keys; equal weights, one delay bound known to
+  the protocol (`ΔAC`), no probabilistic protocols, no
   proof of work, no non-validator readers, no responsiveness claim.
 - No transaction validity, fees, capacity or chain-quality bounds. Liveness
   is bounded-latency.

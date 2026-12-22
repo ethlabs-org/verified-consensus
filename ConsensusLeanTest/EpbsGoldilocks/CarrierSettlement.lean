@@ -11,7 +11,7 @@ namespace Consensus.EpbsGoldilocks.Test.Carrier
 
 open Goldilocks Model Wire
 
-abbrev pub : Model.Public := ⟨2, 1, by decide, 1, by decide⟩
+abbrev pub : Model.Public := ⟨2, 1, by decide⟩
 abbrev ep := Singleton.ep1
 abbrev B := Test.beacon 2 1 1 0 1 7 (parent := some 0) (value := 5)
 abbrev vote : HeadVote 2 := ⟨0, 1, ⟨1, .pending⟩⟩

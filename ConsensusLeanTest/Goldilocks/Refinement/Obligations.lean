@@ -27,12 +27,11 @@ Labelled by kind (CONTRIBUTING "Statements"):
   `contract_latency` takes its documented value (`4X + 6`, `4(X + 3c) + 1`) at each capability,
   and both Sleepy margins hold there.
 
-* (b) The FG delay in slots `fgSlots` (its FG delay bound `fgDelay = 4·fgSlots − 6`):
+* (b) The FG delay in slots `fgSlots` (its slow delay `fgDelay = 4·fgSlots − 6`):
   `fgSlots_two` gives every constant at the smallest gap (`6 ≤ δt`, the window `[0, 2, 4, 6]`,
   final latency `4(X + 6) + 1`, bound `2`); `fgSlots_three` and `fgSlots_ten` give the window,
   latency and bound at `fgSlots = 3` and `10`; `timeout_rejects_gap` rejects `fgSlots = 10` at
-  `δt = 29`; `fg_transport_slow` and `fg_transport_fast` instantiate `fgDelay_bound_iff` at
-  `ΔFG > ΔAC` and `ΔFG < ΔAC`.
+  `δt = 29`.
 
 `contract_heal` (`catchUp + healMargin`, `contract_heal_val`) is pinned by `heal_val`, which also
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
@@ -138,7 +137,7 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
 theorem assumptions_empty_of_never_sign :
     ¬ Nonempty (ContractAssumptions { setupSmall with sign := fun _ _ _ => false }) := by
   rintro ⟨A⟩
-  let pub : Model.Public := ⟨1, 1, by decide, 1, by decide⟩
+  let pub : Model.Public := ⟨1, 1, by decide⟩
   obtain ⟨t', -, -, -, hs⟩ := A.sign_liveness pub ⟨0, by decide⟩ 0 le_rfl
   cases hs
 
@@ -313,13 +312,13 @@ noncomputable def setupRow : Setup where
   vote := stock
 
 /-- (b) FG gap `2`: `6 ≤ δt`, the window `[0, 2, 4, 6]` of span `6`, final latency `4(X + 6) + 1`;
-the contract's FG delay bound is `4·2 − 6 = 2` (its healthy regime assumes `ΔFG ≤ 2·ΔAC`). -/
+the contract's slow delay is `4·2 − 6 = 2`. -/
 theorem fgSlots_two (X : ℕ+) :
     assumptionsSmall.fgSlots = 2 ∧ 6 ≤ setupSmall.δt ∧
       (finalWindow assumptionsSmall).offsets = [0, 2, 4, 6] ∧
       (finalWindow assumptionsSmall).span = 6 ∧
       contract_latency setupSmall assumptionsSmall .final X = 4 * ((X : Nat) + 6) + 1 ∧
-      (K setupSmall assumptionsSmall).params.fgDelay = 2 :=
+      (K setupSmall assumptionsSmall).params.slowDelay = 2 :=
   ⟨rfl, assumptionsSmall.six_le_δt, by rw [finalWindow_offsets]; rfl, by rw [finalWindow_span]; rfl,
     by rw [contract_latency_final]; rfl, rfl⟩
 
@@ -349,24 +348,23 @@ def assumptionsGapTen : ContractAssumptions setupRow where
   release_liveness _ _ t _ := ⟨t, le_rfl, by simp, rfl⟩
   timeout := by decide
 
-/-- (b) FG gap `3`: the window `[0, 3, 6, 9]`, final latency `4(X + 9) + 1`, FG delay bound `6`. -/
+/-- (b) FG gap `3`: the window `[0, 3, 6, 9]`, final latency `4(X + 9) + 1`, slow delay `6`. -/
 theorem fgSlots_three (X : ℕ+) :
     (finalWindow assumptionsGapThree).offsets = [0, 3, 6, 9] ∧
       contract_latency setupRow assumptionsGapThree .final X = 4 * ((X : Nat) + 9) + 1 ∧
       contract_latency setupRow assumptionsGapThree .available X = 4 * (X : Nat) + 6 ∧
-      (K setupRow assumptionsGapThree).params.fgDelay = 6 :=
+      (K setupRow assumptionsGapThree).params.slowDelay = 6 :=
   ⟨by rw [finalWindow_offsets]; rfl, by rw [contract_latency_final]; rfl,
     by rw [contract_latency_available], rfl⟩
 
 /-- (b) FG gap `10`: the window `[0, 10, 20, 30]` (span `30 = δt`), final latency `4(X + 30) + 1`;
-the nonfinal latency stays `4X + 6`; the FG delay bound is `34` (so the healthy regime assumes
-`ΔFG ≤ 34·ΔAC`, i.e. `6·ΔAC + ΔFG ≤ 40·ΔAC`). -/
+the nonfinal latency stays `4X + 6`; the slow delay is `34`. -/
 theorem fgSlots_ten (X : ℕ+) :
     (finalWindow assumptionsGapTen).offsets = [0, 10, 20, 30] ∧
       (finalWindow assumptionsGapTen).span = setupRow.δt ∧
       contract_latency setupRow assumptionsGapTen .final X = 4 * ((X : Nat) + 30) + 1 ∧
       contract_latency setupRow assumptionsGapTen .stable X = 4 * (X : Nat) + 6 ∧
-      (K setupRow assumptionsGapTen).params.fgDelay = 34 :=
+      (K setupRow assumptionsGapTen).params.slowDelay = 34 :=
   ⟨by rw [finalWindow_offsets]; rfl, by rw [finalWindow_span]; rfl,
     by rw [contract_latency_final]; rfl, by rw [contract_latency_stable], rfl⟩
 
@@ -376,15 +374,6 @@ theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
   rintro ⟨A, hA⟩
   have := A.timeout
   omega
-
-/-- (b) Slower FG attestations (`ΔFG = 34 > ΔAC = 1`, FG gap `10`): the healthy bound
-`ΔFG ≤ 34·ΔAC` is `6ΔAC + ΔFG = 40 ≤ 40 = 4ΔAC·10`. -/
-theorem fg_transport_slow : 6 * (1 : Time) + 34 ≤ 4 * 1 * (assumptionsGapTen.fgSlots : Time) :=
-  (fgDelay_bound_iff assumptionsGapTen 1 34).1 (by decide)
-
-/-- (b) Faster FG attestations (`ΔFG = 1 < ΔAC = 5`, FG gap `2`): `31 ≤ 40 = 4ΔAC·2`. -/
-theorem fg_transport_fast : 6 * (5 : Time) + 1 ≤ 4 * 5 * (assumptionsSmall.fgSlots : Time) :=
-  (fgDelay_bound_iff assumptionsSmall 5 1).1 (by decide)
 
 /-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five
 validators: sleepy, healthy, sleepy-stress, outage and bad-proposer runs exist
@@ -408,7 +397,7 @@ theorem goldilocksCorrect_occurs_small :
   have h := Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
   h.2.2 (Fin 5) ((h.2.1.room_iff _).mpr (by decide))
 
-/-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delays
+/-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delay
 two, no binding failed and no collision was seen, so the whole property table holds. -/
 theorem goldilocksCorrectWithExcuses_nonvacuous :
     ∃ (E : Env (Fin 5))
@@ -416,8 +405,8 @@ theorem goldilocksCorrectWithExcuses_nonvacuous :
       rho.StructuralValid ∧ ¬ rho.BindingFailure ∧ ¬ rho.HashCollision ∧
       RunCorrect (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
         (goldilocksAdvert assumptionsSmall) rho := by
-  obtain ⟨E, rho, ⟨-, -, hv, hx⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
-    .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 2 (by decide) (by decide)
+  obtain ⟨E, rho, ⟨-, hv, hx⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
+    .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
   have h := rho.executionValid_iff_structuralValid.mp hv
   have hf : ¬ rho.BindingFailure := by
     rintro (hf | hf | hf)
@@ -483,12 +472,12 @@ theorem committeeOne_selected_ne_univ (S : Setup) (V : Type) [Fintype V] [Decida
   rw [Finset.card_map, hc, Finset.card_univ] at hcard
   omega
 
-/-- (a) **The committee outage regime is not vacuous**: on five validators, at `Δ = ΔF = 2`, a
+/-- (a) **The committee outage regime is not vacuous**: on five validators, at `Δ = 2`, a
 clean witness of the committee binding lies in the outage regime of the obligations contract,
 and its committee is a proper subset at every time. -/
 theorem committeeOne_outage_witness (S : Setup) (A : ContractAssumptions S) :
     ∃ r T b₀ b₁,
-      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 2 r ∧
+      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 r ∧
       (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).Outage
         (shapeProgress (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal
         (K S A) T b₀ b₁ r ∧
@@ -499,11 +488,11 @@ theorem committeeOne_outage_witness (S : Setup) (A : ContractAssumptions S) :
           (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal.ext r)
         t ≠ Finset.univ := by
   obtain ⟨r, T, b₀, b₁, hw, ho, -, -⟩ :=
-    (committeeOne_realizable S A (Fin 5) (by decide)).outage 2 2 0 (by decide) (by decide)
+    (committeeOne_realizable S A (Fin 5) (by decide)).outage 2 0 (by decide)
   exact ⟨r, T, b₀, b₁, hw, ho,
     committeeOne_selected_ne_univ S (Fin 5) (by decide) r hw.1.1⟩
 
-/-- (a) **The committee sleepy regime is not vacuous**: on five validators, at `Δ = ΔF = 2`, for
+/-- (a) **The committee sleepy regime is not vacuous**: on five validators, at `Δ = 2`, for
 every output capability `cap` and index `i`, a clean witness of the committee binding satisfies
 the endpoint's liveness premise at `cap, i` (`System.Sleepy` at the obligations contract and the
 contract's proposer progress over the whole run, the first two conjuncts of `SleepyLive`), hence
@@ -511,7 +500,7 @@ also its safety premise (`System.Sleepy`), and its committee is a proper subset 
 theorem committeeOne_sleepy_witness (S : Setup) (A : ContractAssumptions S) (cap : Capability)
     (i : (K S A).Idx) :
     ∃ r,
-      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 2 r ∧
+      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 r ∧
       ((Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).Sleepy
           (shapeProgress (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal
           (K S A) r ∧
@@ -526,7 +515,7 @@ theorem committeeOne_sleepy_witness (S : Setup) (A : ContractAssumptions S) (cap
           (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal.ext r)
         t ≠ Finset.univ := by
   obtain ⟨r, hw, ⟨hs, hp, -⟩, -⟩ :=
-    (committeeOne_realizable S A (Fin 5) (by decide)).sleepy cap i 2 2 (by decide) (by decide)
+    (committeeOne_realizable S A (Fin 5) (by decide)).sleepy cap i 2 (by decide)
   exact ⟨r, hw, ⟨hs, hp⟩, committeeOne_selected_ne_univ S (Fin 5) (by decide) r hw.1.1⟩
 
 /-! ## The profile label

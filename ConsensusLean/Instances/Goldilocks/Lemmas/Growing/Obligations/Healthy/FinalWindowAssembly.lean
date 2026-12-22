@@ -103,7 +103,7 @@ theorem final_window_extract_of_gap_delayed_at
       hlat hplace
   have hc : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
     have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
+      (Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync
     exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid
       (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision) hnet
       (fun v t ht hb _ hv => Q.healthy.awake v t ht hb hv)

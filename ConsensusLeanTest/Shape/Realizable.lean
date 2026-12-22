@@ -66,7 +66,7 @@ open Consensus.Shape.Tests.Shapes (trivialFamily pollSkel pollShape)
 /-- Three validators, validator 0 faulty, everyone awake, `Δ = 1`, horizon
 10, no submissions. -/
 def point3 : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => {0}, monotone_const,
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => {0}, monotone_const,
     10, fun _ _ => []⟩
 
 /-- Key 2 proposes at every slot; every key signs the committee kind; nobody
@@ -215,10 +215,8 @@ theorem healed_witness_late (h : Realizable S X K) (cap : Capability)
       S.prog X K cap i (S.ready K 1000 r) (S.pt r).horizon r ∧
       (S.pt r).TxLiveActive (S.cDur K r) (S.heal K cap i 1000 r) (S.lat K cap i r) ∧
       SafeActive (S.cDur K r) (S.heal K cap i 1000 r) (S.pt r) := by
-  have hr : (7 : Time) ≤ (K.params.fgDelay : Time) * 7 :=
-    le_mul_of_one_le_left (by norm_num) (by exact_mod_cast K.params.fgDelay.pos)
-  obtain ⟨r, ⟨hw, hΔ, -⟩, ⟨he, hH, hp, ht⟩, hs⟩ :=
-    h.healthy cap i 7 7 1000 (by norm_num) (by norm_num) hr (by norm_num)
+  obtain ⟨r, ⟨hw, hΔ⟩, ⟨he, hH, hp, ht⟩, hs⟩ :=
+    h.healthy cap i 7 1000 (by norm_num) (by norm_num)
   refine ⟨r, hw, hΔ, he.quiet, hH, ?_, hp, ht, hs⟩
   unfold System.heal
   rw [hΔ]
@@ -232,7 +230,7 @@ theorem outage_witness_late (h : Realizable S X K) :
     ∃ r T b₀ b₁, S.Witness r ∧ (S.pt r).env.ΔAC = 7 ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
       OutageActive (S.cDur K r) ((K.params.recovery : Time) * 7) T b₀ b₁ (S.pt r) ∧
       7000 ≤ T := by
-  obtain ⟨r, T, b₀, b₁, ⟨hw, hΔ, -⟩, ho, ha, hT⟩ := h.outage 7 7 1000 (by norm_num) (by norm_num)
+  obtain ⟨r, T, b₀, b₁, ⟨hw, hΔ⟩, ho, ha, hT⟩ := h.outage 7 1000 (by norm_num)
   exact ⟨r, T, b₀, b₁, hw, hΔ, ho, ha, by norm_num at hT; exact hT⟩
 
 /-- Every good system with room for its fractions has both late witnesses. -/
@@ -319,7 +317,7 @@ at least the population size, for both full and proper committees. -/
 theorem stress_above_half (proper : Bool) (k : Nat) (hk : 3 ≤ k) :
     let F := smallFamily proper
     let K := smallContract (2/3) (1/2)
-    ∃ i r, (Sys F (Fin 7)).WitnessAt 2 2 r ∧
+    ∃ i r, (Sys F (Fin 7)).WitnessAt 2 r ∧
       (Sys F (Fin 7)).SleepyLive (shapeProgress F (Fin 7)) K .available i r ∧
       ((Sys F (Fin 7)).pt r).AwakeAtMost k ∧ ProgressActive F K .available i 0 r.2 := by
   have h : RealizableActive (smallFamily proper) (smallContract (2/3) (1/2)) (Fin 7) := by
@@ -332,7 +330,7 @@ theorem stress_above_half (proper : Bool) (k : Nat) (hk : 3 ≤ k) :
   have hkq : (3 : ℚ) ≤ k := by exact_mod_cast hk
   obtain ⟨i, hi⟩ := h.sleepyStress .available (Or.inl rfl) rfl k (by omega)
     (by change (2/3 : ℚ) * ((k : ℚ) + 1) < k; linarith)
-  obtain ⟨r, hr⟩ := hi 2 2 (by norm_num) (by norm_num)
+  obtain ⟨r, hr⟩ := hi 2 (by norm_num)
   exact ⟨i, r, hr⟩
 
 end SmallPopulations

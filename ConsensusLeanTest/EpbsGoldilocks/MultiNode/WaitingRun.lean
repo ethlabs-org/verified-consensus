@@ -31,7 +31,7 @@ def epW : EpbsParams where
 abbrev VW := Fin 2
 
 /-- Validator `1` is awake from `2`; validator `0` (faulty) is never awake. -/
-def envW : Env VW := ⟨1, one_pos, 1, one_pos, fun v t => v = 1 && decide (2 ≤ t)⟩
+def envW : Env VW := ⟨1, one_pos, fun v t => v = 1 && decide (2 ≤ t)⟩
 
 noncomputable abbrev FW := epbsFamily epW
 noncomputable abbrev PW := protoOf FW envW

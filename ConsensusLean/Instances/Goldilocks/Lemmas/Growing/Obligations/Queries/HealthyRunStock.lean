@@ -19,7 +19,8 @@ theorem HealthyRun.of_healthyOn [S.Stock] {K : Contract ProgressReq} (hβ : K.pa
     (hv : (Sys (goldilocks S) V).Valid run) {g b : Time} (hb : b ≤ run.2.horizon)
     (sync : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) g)
     (on : ((Sys (goldilocks S) V).pt run).HealthyOn K.params.β g b)
-    (fgDelay : run.1.ΔFG ≤ (K.params.fgDelay : Time) * run.1.ΔAC)
+    (slow : ((Sys (goldilocks S) V).log run).SlowWithin ((Sys (goldilocks S) V).pt run)
+      ((K.params.slowDelay : Time) * run.1.ΔAC) g)
     (committee : ((Sys (goldilocks S) V).pt run).CommitteeHealthyOn
       ((shapeProgress (goldilocks S) V).toExternal.selected ((Sys (goldilocks S) V).pt run).env
         ((shapeProgress (goldilocks S) V).toExternal.ext run)) K.params.βK (max g 0) b) :
@@ -27,7 +28,7 @@ theorem HealthyRun.of_healthyOn [S.Stock] {K : Contract ProgressReq} (hβ : K.pa
   have hrun := simTraceAt_goldilocksRun S run.2 hn hv
   have hf := healthy_preparation_faults_at run hn hβ hb on
   have hq := quorumFacts_of_third hrun.toLocalRun hf
-  exact ⟨sync, on.2, fgDelay, committee, hq.faulty, hq.pass, hq.agree, hq.entry⟩
+  exact ⟨sync, on.2, slow, committee, hq.faulty, hq.pass, hq.agree, hq.entry⟩
 
 /-- The healthy regime of a fixed validator set, through the horizon. -/
 theorem HealthyRun.of_healthy [S.Stock] {K : Contract ProgressReq} (hβ : K.params.β ≤ 1 / 3)

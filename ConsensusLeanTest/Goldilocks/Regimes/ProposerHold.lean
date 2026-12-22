@@ -16,7 +16,7 @@ index `1`. It refutes only that L2 field at hold `0`, and so the shape obligatio
 makes no claim that `GoldilocksCorrect` fails at hold `0`: the L0 row `TxLive` is not refuted by
 this run.
 
-**The run** (`ProposerHoldRun/Run.lean`): five validators, everyone awake, `ΔAC = ΔFG = 3` (slots of
+**The run** (`ProposerHoldRun/Run.lean`): five validators, everyone awake, `ΔAC = 3` (slots of
 `12`), horizon `41`, no submissions. Key `0` is faulty from the start and silent; key `1` proposes
 slot `1` at time `12` and is compromised at `13`; key `2` proposes every other slot. Key `1`'s
 releases at `12` are held back until `14`, and at `13` the honest keys `2, 3, 4` receive a forged

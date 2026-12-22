@@ -97,8 +97,7 @@ theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Sto
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   -- the reset service through the horizon, from partial synchrony
   have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc
-    ((Model.sysOf_delivers_iff _ _ _ _).mp hh.1)
-    (Obligations.releaseGapAt_of_assumptions A _ hn) hΔF
+    ((Model.sysOf_delivers_iff _ _ _).mp hh.1) hΔF
   -- the slot counts from `r'` through the horizon, from the sleepy budget from `ready`
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧

@@ -21,8 +21,8 @@ def epbsContract (ep : EpbsParams) : Contract ProgressReq where
     (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
     (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
       else 4 * (X : Nat) + 6) with
-    η := 12 * ep.k + 7, recovery := 9, fgDelay := ⟨4 * ep.fgSlots - 6, by
-      have := ep.two_le_fgSlots; omega⟩, ahead := 5, committeeAhead := 5 }
+    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
+    committeeAhead := 5 }
   progress := fun cap X => .recur { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 

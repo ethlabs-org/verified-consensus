@@ -21,7 +21,7 @@ namespace Consensus.Tests.Growth
 
 /-- Two faults at time five, none before; three validators are always awake. -/
 def point : EnvPoint (Fin 5) where
-  env := ⟨1, by decide, 1, by decide, fun v _ => decide (v.val < 3)⟩
+  env := ⟨1, by decide, fun v _ => decide (v.val < 3)⟩
   faultyAt := fun t => if 5 ≤ t then {0, 1} else ∅
   faultyAt_mono := by
     intro a b hab
@@ -70,7 +70,7 @@ theorem lookAhead_rejects_compromised_support : ¬ point.SleepyOn (1 / 2) 0 1 4 
 
 /-- Awake support rotates at compromise, so every current budget passes. -/
 def rotatingSupport : EnvPoint (Fin 5) :=
-  { point with env := ⟨1, by decide, 1, by decide,
+  { point with env := ⟨1, by decide,
       fun v t => decide (v.val < 3 ∨ 4 ≤ t)⟩ }
 
 theorem rotatingSupport_current_budget (t : Time) (ht : 0 ≤ t) (hb : t ≤ 10) :
@@ -175,7 +175,7 @@ theorem retained_lookback_rejected :
 /-- One existing fault grows to two while exactly two honest validators remain awake. -/
 def stressPoint : EnvPoint (Fin 5) :=
   { point with
-    env := ⟨1, by decide, 1, by decide, fun v _ => decide (2 ≤ v.val ∧ v.val < 4)⟩
+    env := ⟨1, by decide, fun v _ => decide (2 ≤ v.val ∧ v.val < 4)⟩
     faultyAt := fun t => if 5 ≤ t then {0, 1} else {0}
     faultyAt_mono := by
       intro a b hab
@@ -211,7 +211,7 @@ namespace Consensus.Shape.Tests.Growth
 
 /-- Seven awake validators; key zero is compromised at two, key one at five. -/
 def growthPoint : EnvPoint (Fin 7) where
-  env := ⟨1, by decide, 1, by decide, fun _ _ => true⟩
+  env := ⟨1, by decide, fun _ _ => true⟩
   faultyAt := fun t => (if 2 ≤ t then {0} else ∅) ∪ (if 5 ≤ t then {1} else ∅)
   faultyAt_mono := by
     intro a b hab
@@ -400,9 +400,9 @@ theorem growing_healthyLive_prefix (h : CorrectProtocol S X K)
     (r : S.Run) (hv : S.Valid r) (hp : S.pt r = growthPoint) (i : K.Idx)
     (hβ : K.params.β = 1 / 3)
     (hs : (S.log r).Delivers (S.pt r)
-      (fun a => max a 0 + (S.pt r).env.ΔAC - 1)
-      (fun a => max a 0 + (S.pt r).env.ΔFG - 1) 8)
-    (hr : (S.pt r).env.ΔFG ≤ (K.params.fgDelay : Time) * (S.pt r).env.ΔAC)
+      (fun a => max a 0 + (S.pt r).env.ΔAC - 1) 8)
+    (hslow : (S.log r).Arrives (S.pt r) (S.log r).slow
+      (fun a => max a 0 + (K.params.slowDelay : Time) * (S.pt r).env.ΔAC - 1) 8)
     (hch : (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r)) K.params.βK (max 0 0) 8)
     (hx : S.prog X K .final i (S.ready K 0 r) 8 r) :
     (∀ x t t', (S.pt r).SubmittedToSome x t →
@@ -410,7 +410,7 @@ theorem growing_healthyLive_prefix (h : CorrectProtocol S X K)
       t' ≤ 8 → ∀ v, (S.pt r).Ready (S.cDur K r) v t' →
         x ∈ (S.trace r).readAt g v t') ∨ S.Excuse r :=
   h.healthyLive_prefix hg r hv i 0 (by decide) (by rw [hp]; exact le_rfl) hs
-    (by rw [hp, hβ]; exact growthPoint_healthy) hr hch hx
+    (by rw [hp, hβ]; exact growthPoint_healthy) hslow hch hx
 
 end PrefixLiveness
 

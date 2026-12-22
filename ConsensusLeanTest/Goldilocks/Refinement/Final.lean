@@ -41,14 +41,14 @@ theorem healthy_run (A : ContractAssumptions S) (C : ContractCoefficients) (H : 
     (goldilocks { S with vote := AsChainShape.stock }) (point H) hH
     (by exact Equiv.refl _) (sel S H) (sel_admits S H) 0
   refine ⟨⟨(point H).env, rho⟩, rfl, hp, hs, hk, hv, hc, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
-  · exact (Model.sysOf_delivers_iff rho _ _ _).mpr
-      (he.psync le_rfl (show (1 : Time) < 2 by decide) (show (1 : Time) < 2 by decide))
+  · exact (Model.sysOf_delivers_iff rho _ _).mpr
+      (he.psync le_rfl (show (1 : Time) < 2 by decide))
   · change ((rho.point.faultyAt rho.point.horizon).card : ℚ) < _ * _
     rw [hp, point_faulty]
     norm_num [Params.standard]
   · exact fun _ _ _ _ _ => rfl
-  · exact le_mul_of_one_le_left zero_le_two
-      (by exact_mod_cast (goldilocksContract A C).params.fgDelay.pos)
+  · exact (Model.sysOf_slowWithin_iff rho _ _).mpr
+      (he.slowWithin le_rfl (show (1 : Time) < 2 by decide))
   · change rho.point.CommitteeHealthyOn (fun _ => Finset.univ) _ _ _
     intro t _ _ _
     change ((rho.point.faultyAt rho.point.horizon ∩ Finset.univ).card : ℚ) < _ * _

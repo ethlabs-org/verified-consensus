@@ -62,9 +62,9 @@ theorem outage_witness_l9_premises (S : Setup) (A : ContractAssumptions S) :
     simp only [b₁]; linarith
   obtain ⟨rho, hp, -, hwit, ho, hact⟩ := outage_witness
     (F := goldilocks { S with vote := AsChainShape.stock }) key hn (Δ := 2)
-    (by decide) (ΔF := 2) (by decide) H ha
+    (by decide) H ha
     (((Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _).mpr (by decide))
-    (by decide) (by decide) hT (by simp [b₀]; positivity)
+    (by decide) hT (by simp [b₀]; positivity)
     (by simp [b₁]) le_rfl
   obtain ⟨-, -, -, ⟨u, hu⟩, -, w, t, hwt, htH, hw⟩ := hact
   have hΔ : (Y.pt ⟨_, rho⟩).env.ΔAC = 2 := by

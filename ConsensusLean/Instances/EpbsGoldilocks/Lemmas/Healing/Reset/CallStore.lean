@@ -1187,7 +1187,7 @@ theorem proposal_places_served_row {z : Time} (hnet : NetService r g z)
     {x y j i p Pr row} {X : Beacon (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r j)) (hs : SignAt r x j row)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hi : IsCall r y i) (hiz : evtTime r i ≤ z)
-    (hd : deadline r y i (max (evtTime r j) g) r.1.ΔFG ≤ evtTime r i)
+    (hd : deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i)
     (hpayload : X.fgPayload = (fgBeforeCall r y i p).proposalAttestations Pr)
     (hvalid : ((fgBeforeCall r y i p).σ Pr.root).validAtt row) :
     row ∈ X.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row := by

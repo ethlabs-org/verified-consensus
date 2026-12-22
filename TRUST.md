@@ -163,9 +163,10 @@ in which it can malfunction.
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
 honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When
 the network owes a delivery, one deadline covers the whole object, with no limit on its size or on what it carries
-(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` (`ΔFG` for FG
-attestation objects) after the later of the GST and the start of the service, by every honest node awake throughout
-(`CommLog.Delivers`, `CommLog.PSync`). Both certified protocols use this. An ePBS node's votes, envelopes and proposals
+(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` after the later of
+the GST and the start of the service, by every honest node awake throughout (`CommLog.Delivers`, `CommLog.PSync`). Slow
+messages, here the FG attestation objects, are owed only in the healthy regime, within `slowDelay·ΔAC`
+(`CommLog.SlowWithin`). Both certified protocols use this. An ePBS node's votes, envelopes and proposals
 carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
 `EpbsGoldilocks/Spec/Family.lean`). In both protocols, the wrapper that forwards a block contains the sender's own wrapper
 of the parent, and so on back to the child of genesis (`queueAccepted`). So the theorems do not cover fetching missing

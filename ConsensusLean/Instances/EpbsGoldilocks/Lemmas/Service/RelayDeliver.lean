@@ -144,7 +144,7 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
     (hnw : NewWrapperReleased r) (hop : OwnPartsNow r) (hsn : SeenNotFuture r)
     {y : V} {a : Time}
     (hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
-      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O → 0 ≤ τ' →
+      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → 0 ≤ τ' →
       τ' ≤ a → CommLog.Held r.2.point r.2.log y O (a + r.1.ΔAC - 1))
     (henv : ∀ x' i' P, r.2.point.HonestAt x' (evtTime r i') →
       SendOrAdmitAt r x' i' (.envelope P) → evtTime r i' ≤ a →
@@ -369,7 +369,7 @@ theorem envelopeCalls_iff (r : (epbsSystem ep V).Run) (g cut : Time) : EnvelopeC
 /-- `EnvelopeCalls` from a `Delivers` deadline that is `a + Δ − 1` for starts `a ≥ g`
 (`msgCall_of_delivers`). -/
 theorem envelopeCalls_of_delivers (hv : (epbsSystem ep V).Valid r) {g cut : Time}
-    {dl dlF : Time → Time} (hdel : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) : EnvelopeCalls r g cut := by
   intro x i P y a hx hs hia hga hcut hhor hy hawake
   have hΔ : (1 : Time) ≤ r.1.ΔAC := r.1.ΔAC_pos
@@ -386,7 +386,7 @@ been awake since `max eff w` (`awake_since_of_sends`), so the delivery facts of
 `served_ancestor_from` hold at the start `D − Δ`. -/
 theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g cut : Time}
-    {dl dlF : Time → Time} (hdel : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hA : AcceptAt r x i B) {eff : Time} (hie : evtTime r i ≤ eff) (hge : g ≤ eff)
@@ -422,7 +422,7 @@ theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
     fun v h1 h2 => hawk v h1 (h2.trans (hkt ▸ hdk))
   have hyD : r.2.point.HonestAt y (a + r.1.ΔAC) := honestAt_of_le hdk hy
   have hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
-      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O → 0 ≤ τ' →
+      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → 0 ≤ τ' →
       τ' ≤ a → CommLog.Held r.2.point r.2.log y O (a + r.1.ΔAC - 1) := by
     intro x' O τ' hs hx' hnf _ hτ'
     have h := hdel.msgs x' O τ' hs hx' hnf y a hτ' (by rw [hdl a hga]; exact hcut)
@@ -457,7 +457,7 @@ it at or after its own deadline, `tree_by_deadline` at `k₀` would put `B` in t
 theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g cut : Time}
-    {dl dlF : Time → Time} (hdel : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hA : AcceptAt r x i B) {eff : Time} (hie : evtTime r i ≤ eff) (hge : g ≤ eff)

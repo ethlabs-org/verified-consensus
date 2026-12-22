@@ -91,7 +91,7 @@ theorem netService_of (h : HKOkOf hz) (hl : LogFacts hz) (z : Time) :
     NetService (RHof hz) 0 z := by
   have hτ : ∀ i, max (evtTime (RHof hz) i) 0 = evtTime (RHof hz) i :=
     fun i => max_eq_left (evtTime_nonneg h i)
-  refine ⟨one_pos, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · intro x i m _ hs y j _ hc _ hd
     rw [deadline_eq hl, hτ] at hd
     change evtTime (RHof hz) i + 1 ≤ _ at hd
@@ -106,10 +106,11 @@ theorem netService_of (h : HKOkOf hz) (hl : LogFacts hz) (z : Time) :
     rw [deadline_eq hl, hτ]; exact Int.lt_add_one_iff.2 hkt
   · intro x i a _ hs y j _ hc _ hd
     rw [deadline_eq hl, hτ] at hd
-    change evtTime (RHof hz) i + 1 ≤ _ at hd
+    change evtTime (RHof hz) i + 2 ≤ _ at hd
     obtain ⟨k, hk, hkt, ha⟩ := hl.signed x i a hs y
-    refine ⟨k, le_of_time h hk hkt (Int.lt_iff_add_one_le.2 hd), ha, ?_⟩
-    rw [deadline_eq hl, hτ]; exact Int.lt_add_one_iff.2 hkt
+    refine ⟨k, le_of_time h hk hkt ((Int.lt_add_of_pos_right _ two_pos).trans_le hd), ha, ?_⟩
+    rw [deadline_eq hl, hτ]
+    exact hkt.trans_lt (Int.lt_add_of_pos_right _ (show (0 : Time) < 2 from two_pos))
 
 /-! ## The reset -/
 
@@ -174,10 +175,9 @@ catch-up from any GST: a block accepted before GST is accepted by every node by 
 theorem healthy_Hg (h : HKOkOf hz) (g : Time) :
     (epbsSystem epH VH).Healthy (epbsProgress epH VH).toExternal (epbsContract epH) g
       (RHof hz) := by
-  refine ⟨psync_H h g, ⟨?_, fun _ _ _ _ _ => rfl⟩, ?_, ?_⟩
+  refine ⟨psync_H h g, ⟨?_, fun _ _ _ _ _ => rfl⟩, slowWithin_H h g, ?_⟩
   · change ((∅ : Finset VH).card : ℚ) < 1 / 3 * Fintype.card VH
     simp
-  · change (1 : Time) ≤ ((4 * 2 - 6 : Nat) : Time) * 1; decide
   · intro t _ _ hK
     change (((∅ : Finset VH) ∩ _).card : ℚ) < 1 / 2 * _
     simp only [Finset.empty_inter, Finset.card_empty, Nat.cast_zero]
@@ -189,7 +189,7 @@ theorem netService_of_g (h : HKOkOf hz) (hl : LogFacts hz) (g z : Time) :
   have hle : ∀ i k, evtTime (RHof hz) k ≤ evtTime (RHof hz) i →
       evtTime (RHof hz) k ≤ max (evtTime (RHof hz) i) g :=
     fun _ _ hk => le_trans hk (le_max_left _ _)
-  refine ⟨one_pos, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · intro x i m _ hs y j _ hc _ hd
     rw [deadline_eq hl] at hd
     change max (evtTime (RHof hz) i) g + 1 ≤ _ at hd
@@ -204,10 +204,12 @@ theorem netService_of_g (h : HKOkOf hz) (hl : LogFacts hz) (g z : Time) :
     rw [deadline_eq hl]; exact Int.lt_add_one_iff.2 (hle i k hkt)
   · intro x i a _ hs y j _ hc _ hd
     rw [deadline_eq hl] at hd
-    change max (evtTime (RHof hz) i) g + 1 ≤ _ at hd
+    change max (evtTime (RHof hz) i) g + 2 ≤ _ at hd
     obtain ⟨k, hk, hkt, ha⟩ := hl.signed x i a hs y
-    refine ⟨k, le_of_time h hk (hle i k hkt) (Int.lt_iff_add_one_le.2 hd), ha, ?_⟩
-    rw [deadline_eq hl]; exact Int.lt_add_one_iff.2 (hle i k hkt)
+    refine ⟨k, le_of_time h hk (hle i k hkt)
+      ((Int.lt_add_of_pos_right _ two_pos).trans_le hd), ha, ?_⟩
+    rw [deadline_eq hl]
+    exact (hle i k hkt).trans_lt (Int.lt_add_of_pos_right _ (show (0 : Time) < 2 from two_pos))
 
 /-- Catch-up from any GST: a block accepted before GST is accepted by every node by then. -/
 theorem catchRun_of (h : HKOkOf hz) (hl : LogFacts hz) (g κ : Time) (hκ : 0 ≤ κ) :

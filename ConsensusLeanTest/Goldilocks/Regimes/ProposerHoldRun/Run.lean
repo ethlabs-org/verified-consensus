@@ -12,7 +12,7 @@ import all ConsensusLean.Lemmas.Model.Retain
 /-! # The proposer-hold counterexample: the run and its premises
 
 The compiled Goldilocks run of the hold-zero counterexample (`ProposerHold.lean`), at every
-`Setup`: five validators with the identity PKI, everyone awake, `ΔAC = ΔFG = 3` (slots of `12`),
+`Setup`: five validators with the identity PKI, everyone awake, `ΔAC = 3` (slots of `12`),
 horizon `41`, no submissions. Key `0` is faulty from the start and silent; key `1` proposes
 slot `1` (at time `12`) and is compromised at `13`; key `2` proposes every other slot. The
 schedule (`Model.Run.injectEvents`) is the canonical one with two changes: the objects key `1`
@@ -28,8 +28,8 @@ namespace Consensus.Goldilocks.Test.ProposerHold
 open AsChainShape Shape Blocks
 open Consensus.Model (pubOf)
 
-/-- `ΔAC = ΔFG = 3`, everyone awake at every time. -/
-def env : Env (Fin 5) := ⟨3, by decide, 3, by decide, fun _ _ => true⟩
+/-- `ΔAC = 3`, everyone awake at every time. -/
+def env : Env (Fin 5) := ⟨3, by decide, fun _ _ => true⟩
 
 /-- Key `0` from the start, key `1` from `13`. -/
 def faulty (t : Time) : Finset (Fin 5) := if 13 ≤ t then {0, 1} else {0}
@@ -174,10 +174,10 @@ theorem rho_valid : (rho S).ExecutionValid := by
     obtain ⟨rfl, rfl⟩ := ha
     simp [base, sel]
 
-/-- **The run is synchronous**: every delay is below `ΔAC = ΔFG = 3`. -/
+/-- **The run is synchronous**: every delay is below `ΔAC = 3`. -/
 theorem rho_psync : (rho S).log.PSync (rho S).point 0 := by
-  apply (base S).injectEvents_psync (delay S) (inj S) (by simp [base]) (by decide) (by decide)
-    (fun e => ⟨delay_nonneg S e, delay_lt S e, delay_lt S e⟩)
+  apply (base S).injectEvents_psync (delay S) (inj S) (by simp [base]) (by decide)
+    (fun e => ⟨delay_nonneg S e, delay_lt S e⟩)
   rw [Model.Run.eagerTxDelivery_iff]
   intro u x τ _ _ _ hx
   exact absurd hx (by simp [base, Model.Run.injectRun, Model.Run.withEvents])
@@ -248,7 +248,7 @@ theorem run_sleepy (A : ContractAssumptions S) (C : ContractCoefficients) (h : N
     simp only [EnvPoint.faultCount, EnvPoint.retain, faulty_of_ge hd]
     change (1 / 2 : ℚ) * (_ + _) < _
     norm_num [Finset.card_insert_of_notMem, Finset.mem_insert, Finset.mem_singleton]
-  refine ⟨(Model.sysOf_delivers_iff (rho S) _ _ _).mpr (rho_psync S), hpop, ?_⟩
+  refine ⟨(Model.sysOf_delivers_iff (rho S) _ _).mpr (rho_psync S), hpop, ?_⟩
   have hsel : (shapeProgress
       (goldilocks { S with vote := AsChainShape.stock }) (Fin 5)).toExternal.selected
       ((Sys (goldilocks { S with vote := AsChainShape.stock }) (Fin 5)).pt (run S)).env

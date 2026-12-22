@@ -32,7 +32,7 @@ open Consensus.Model (pubOf)
 /-- Validator `0` is asleep at time `0` only (awake from `1`); validator `1` is always awake.
 Engine `Δ = ΔF = 2`, horizon `64`, no submissions. -/
 def point : EnvPoint (Fin 2) :=
-  ⟨⟨2, by decide, 2, by decide, fun v t => decide (v ≠ 0 ∨ 1 ≤ t)⟩,
+  ⟨⟨2, by decide, fun v t => decide (v ≠ 0 ∨ 1 ≤ t)⟩,
     fun _ => ∅, monotone_const, 64,
     fun _ _ => []⟩
 

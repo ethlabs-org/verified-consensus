@@ -19,7 +19,7 @@ namespace Consensus.EpbsGoldilocks.FGCadence
 open Goldilocks
 
 /-- Two validators, `Δ_AC = 2`. -/
-def pubC : Model.Public := ⟨2, 2, by decide, 1, one_pos⟩
+def pubC : Model.Public := ⟨2, 2, by decide⟩
 
 variable {ep : EpbsParams}
 
