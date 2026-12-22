@@ -15,9 +15,8 @@ public section
 
 The characterising lemmas of the fixed assumptions (`ContractAssumptions`: the FG delay in slots
 `fgSlots`, the delay `fgDelay = 4·fgSlots − 6` in message delays, and the timeout), the final
-pattern
-(`finalWindow`, gap `finalSlots`, including the signing wait), the coefficients (`contract_catchUp`,
-`contract_heal`, `contract_latency`) and the contract `goldilocksContract`, all defined in the
+pattern (`finalWindow`, gap `finalSlots`, including the signing wait), the coefficients
+(`contract_catchUp`, `contract_heal`, `contract_latency`) and the contract `goldilocksContract`, all defined in the
 statement module `Statements/Obligations`, and the abbreviation `K`. The attestation
 delay of a healthy run is `slowDur` (HSSharedRun). -/
 

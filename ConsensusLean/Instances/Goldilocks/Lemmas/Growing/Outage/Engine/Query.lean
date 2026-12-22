@@ -59,7 +59,7 @@ theorem outage_pre_service_at (Q : OutageQueryAt S A V) :
   have h0 : Q.run.2.log.SyncUntil Q.run.2.point Q.start :=
     (Model.sysOf_delivers_iff _ _ _).mp Q.outage.net.1
   have hnet : Q.run.2.log.SyncUntil Q.run.2.point b :=
-    CommLog.Delivers.reindex h0 (f := id) (fun _ => le_rfl) (fun _ => rfl) (fun _ => rfl)
+    CommLog.Delivers.reindex h0 (f := id) (fun _ => le_rfl) (fun _ => rfl)
       (min_le_left _ _)
   have service := sleepyServiceBefore_of_syncUntil_at S Q.run.2 Q.hn Q.valid
     (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision)
