@@ -104,7 +104,8 @@ structure HSSharedUpTo
   genesisRoot : (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).RootOk dg
   sync : ResetService tr H g ΔF b hold
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
-  faults : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1
+  faulty : FaultyFail tr H b
+  agree : CertsAgree tr H b
   noRestart : ∀ y k, y ∈ H (tr.time k) → tr.RestartAt y k →
     tr.time k ≤ b → tr.time k ≤ gbar g
   timeoutDelay : 6 * sp.Δ + ΔF ≤ 4 * sp.Δ * (sp.toParams.δt : Time)
