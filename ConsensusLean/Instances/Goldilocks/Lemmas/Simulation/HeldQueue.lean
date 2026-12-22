@@ -22,17 +22,15 @@ invariants follow from these by induction over the duties of a run.
   (`heldRefused_pollBatch`), and so does every
   step that keeps the key and the clock and does not grow `held` (`heldRefused_of_held`); only the
   clock and a restart set the time.
-* **The flush.** A batch poll after the tick step at a time the schedule allows processes every
-  held attestation by the own `on_attestation`, oldest first, before its FG update
-  (`heldDrain`), releases them at the end of its batch, and empties `held` (`pollBatch_snd`,
-  `pollBatch_flush`). Processing an attestation changes only the pool, which neither `ac_to_fg`
-  nor `fg_attest` reads, so the flush leaves what the FG update signs and queues unchanged
-  (`fgSigned_heldDrain`, `fgUpdate_outbox_heldDrain`).
-* **The stock schedule.** With `release ≡ true` no step makes `held` non-empty (`init_held`,
-  `fgUpdate_held_stock`, `pollBatch_held_stock` and the laws that keep `held`), and with
-  `held = []` the batch poll is the one of the stock node, releasing nothing more
-  (`pollBatch_of_held_nil`), so every stock lemma about `poll` applies
-  unchanged.
+* **The flush.** A batch poll after the tick step at a time the schedule allows processes every held
+  attestation by the own `on_attestation`, oldest first, before its FG update (`heldDrain`),
+  releases them at the end of its batch, and empties `held` (`pollBatch_snd`). Processing an
+  attestation changes only the pool, which neither `ac_to_fg` nor `fg_attest` reads, so the flush
+  leaves what the FG update signs and queues unchanged (`fgSigned_heldDrain`,
+  `fgUpdate_outbox_heldDrain`).
+* **The stock schedule.** With `release ≡ true` no step makes `held` non-empty (the laws that keep
+  `held`), and with `held = []` the batch poll is the one of the stock node, releasing nothing more,
+  so every stock lemma about `poll` applies unchanged.
 
 Every step is proved. -/
 
@@ -250,11 +248,6 @@ theorem heldDrain_held (st : State sp binding) : (heldDrain st).held = [] := by 
 theorem heldDrain_node (st : State sp binding) :
     (heldDrain st).node = st.held.foldl (fun n a => (Node.onAttestation n a).1) st.node := by rfl
 
-/-- With nothing held the flush changes nothing. -/
-theorem heldDrain_of_held_nil (st : State sp binding) (hh : st.held = []) :
-    heldDrain st = st := by
-  cases st; simp only at hh; subst hh; rfl
-
 /-- After the flush the FG update queues what it queues from the state before it. -/
 theorem fgUpdate_outbox_heldDrain (st : State sp binding) :
     (fgUpdate (heldDrain st) release).outbox = (fgUpdate st release).outbox := by
@@ -341,15 +334,6 @@ theorem pollBatch_held (st : State sp binding) t : (pollBatch st t release).1.he
     simp [hr, hd, fgUpdate_held, heldDrain_fgDue, heldDrain_held, heldDrain_self,
       heldDrain_now]
 
-/-- **The flush.** At a time the schedule allows, the batch poll empties the held queue and
-releases every held attestation, oldest first, at the end of its batch. -/
-theorem pollBatch_flush (st : State sp binding) t (hr : release st.self st.now = true)
-    (hk : st.ticked = true) :
-    (pollBatch st t release).1.held = [] ∧
-      ∃ pre, (pollBatch st t release).2 = pre ++ st.held.map fun a => (.att (encodeAtt a), []) :=
-  ⟨by simp [pollBatch_held, hr, hk],
-    ⟨_, by rw [pollBatch_snd]; simp only [hr, hk, Bool.and_self, ↓reduceIte]; rfl⟩⟩
-
 /-- A property kept by the poll step and by emptying the held queue is kept by the batch poll. -/
 theorem pollBatch_pres {Q : State sp binding → Prop} {st : State sp binding} {t : Time}
     (hpoll : ∀ st, Q st → Q (poll st t release).1) (hclear : ∀ st, Q st → Q (heldDrain st))
@@ -405,33 +389,6 @@ theorem pollFlush_eq_nil {st : State sp binding} (h : HeldRefused release st) :
   · simp [h hh]
 
 /-! ## The stock schedule -/
-
-/-- The initial state holds nothing. -/
-theorem init_held (sign release : Fin sp.n → Time → Bool) k m :
-    ((nodeOps sp binding sign release).init k m).held = [] := by rfl
-
-/-- The stock FG update (`release ≡ true`) holds nothing new. -/
-theorem fgUpdate_held_stock (st : State sp binding) : (fgUpdate st).held = st.held := by
-  simp [fgUpdate_held]
-
-/-- The stock batch poll leaves the held queue empty. -/
-theorem pollBatch_held_stock (st : State sp binding) t (hh : st.held = []) :
-    (pollBatch st t).1.held = [] := by
-  rw [pollBatch_held]; simp [hh]
-
-/-- **The R = 0 identity.** With nothing held (at the stock
-schedule `release ≡ true`, every reachable state: `init_held`, `pollBatch_held_stock`,
-`fgUpdate_held_stock` and the `*_held` laws), the batch poll is the stock node's: the poll step's
-state and body, the block wrappers and the vote envelopes, releasing nothing more. -/
-theorem pollBatch_of_held_nil (st : State sp binding) t (hh : st.held = []) :
-    pollBatch st t release =
-      ((poll st t release).1, (poll st t release).2.toList ++
-        (st.forwards.map fun p => (.forward p.1, p.2)) ++
-        (st.voteForwards.map fun p => (.voteForward p.1 (encodeVote p.2.1), [p.2.2]))) := by
-  have hst : heldDrain st = st := heldDrain_of_held_nil st hh
-  refine Prod.ext ?_ ?_
-  · rw [pollBatch_fst, hst, ite_self]
-  · rw [pollBatch_snd_flush, pollFlush_eq, hh, ite_self, List.map_nil, List.append_nil]
 
 end Consensus.Goldilocks.Simulation
 

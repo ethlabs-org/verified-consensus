@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Release
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteMember
@@ -94,7 +95,7 @@ theorem dutyStep_poll_eq (v : V) (nd : Model.Node (Model.protoOf (compiled (gold
     (hfl : pollFlush (shapeOf S hn nd) (S.release (pubOf E)) = []) :
     (rho.dutyStep v nd (.poll k)).2 =
       relHead S rho v (pollPre (shapeOf S hn nd) (S.release (pubOf E))).outbox.head? := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k) = .poll from rfl,
       hsel, ↓reduceIte]
   rw [signedCandidate_poll S rho hn v nd k hsel, hempty, hvote, hfl]
@@ -112,7 +113,7 @@ private theorem dutyStep_poll_first (v : V)
     (rho.dutyStep v nd (.poll k)).2 =
       relHead S rho v (pollPre (shapeOf S hn nd) (S.release (pubOf E))).outbox.head? ++
         (pollFlush (shapeOf S hn nd) (S.release (pubOf E))).map (heldObj S rho v) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k) = .poll from rfl,
       hsel, ↓reduceIte]
   rw [signedCandidate_poll S rho hn v nd k hsel, hempty, hvote]
@@ -141,7 +142,7 @@ private theorem dutyStep_poll_batch (v : V) (nd : Model.Node (Model.protoOf (com
     (rho.dutyStep v nd (.poll k)).2 = headRelease.2 ++
       (Model.releaseAll P rho.hash (rho.ownKey v) headRelease.1 forwards).2 := by
   dsimp only
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k) = .poll from rfl,
       hsel, ↓reduceIte]
   rw [signedCandidate_poll S rho hn v nd k hsel]
@@ -403,7 +404,7 @@ private theorem trailing_polls (v : V) (N4 : Model.Node (Model.protoOf (compiled
         (.data (.voteForward p.1 (encodeVote p.2.1))) [p.2.2]))).2
   change (rho.dutyStep v N4 (.poll k)).2 =
     (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash (rho.ownKey v)
-      ⟨((Model.protoOf (compiled (goldilocks S)) E).act N4.st (.poll k)).1, N4.seen⟩
+      ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) N4.st (.poll k)).1, N4.seen⟩
       (pollOrdinary S rho v ((pollPre (shapeOf S hn N4) (S.release (pubOf E))).outbox.head?.map
         fun b => (b, [])))).2 ++ (F ++
           (pollFlush (shapeOf S hn N4) (S.release (pubOf E))).map (heldObj S rho v)) at hR5

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Tallies
 
 @[expose] public section
@@ -201,7 +202,8 @@ theorem ne_proposer {r : Role} (h : isProposer r = false) : ∀ s, r ≠ .propos
   intro s hr; rw [hr] at h; cases h
 
 theorem act_propose {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) (s : Nat) :
-    PH.act (S.loc rc) (.propose s) = ((actN S (.propose s)).1.loc ((actN S (.propose s)).2.1 ++ rc),
+    Family.act (S.loc rc) (.propose s) =
+      ((actN S (.propose s)).1.loc ((actN S (.propose s)).2.1 ++ rc),
       (actN S (.propose s)).2.2) := by
   change Family.act (S.loc rc) (.propose s) = _
   unfold Family.act Goldilocks.Node.acProposal
@@ -237,7 +239,7 @@ theorem act_propose {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) (s
 
 theorem act_eq {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) {d : PH.Duty}
     (_hd : True := trivial) :
-    PH.act (S.loc rc) d = ((actN S d).1.loc ((actN S d).2.1 ++ rc), (actN S d).2.2) := by
+    Family.act (S.loc rc) d = ((actN S d).1.loc ((actN S d).2.1 ++ rc), (actN S d).2.2) := by
   cases d with
   | tick t => exact act_tick hS rc t
   | receive t => exact act_receive_tick S rc t
@@ -272,14 +274,14 @@ theorem Sym.Ok.actN {S : Sym} (h : S.Ok) (d : PH.Duty) : (Healthy.actN S d).1.Ok
 
 /-! ## Duties -/
 
-/-- The candidates of a duty, signed in their roles. -/
-noncomputable def signN (v : VH) (d : PH.Duty)
+/-- The messages that a duty returns, signed in their roles. -/
+noncomputable def signN (v : VH)
     (cs : List (Model.Msg PH.Item PH.Body × List PH.Object)) : List PH.Object :=
-  cs.map fun c => (.mk (.signed (baseH.ownKey v) (PH.candidateRole d c.1)) c.1 c.2 : PH.Object)
+  cs.map fun c => (.mk (.signed (baseH.ownKey v) (Wire.signRole c.1)) c.1 c.2 : PH.Object)
 
 /-- A selected duty followed by the release of its own candidates. -/
 noncomputable def dutyN (v : VH) (x : Nd) (d : PH.Duty) : Nd × List PH.Object :=
-  releaseAllN ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ (signN v d (actN x.S d).2.2)
+  releaseAllN ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ (signN v (actN x.S d).2.2)
 
 /-- Run duties in order; a duty whose role does not select the node is skipped. -/
 noncomputable def runN (v : VH) : Nd × List PH.Object → List PH.Duty → Nd × List PH.Object
@@ -301,9 +303,9 @@ noncomputable instance (S : Sym) (d : PH.Duty) : Decidable (PropSeen S d) := by
 /-- A selected duty's candidates are all selected and release well, and a proposal carries only
 objects the node has seen. -/
 def DutyOk (v : VH) (x : Nd) (d : PH.Duty) : Prop :=
-  (∀ c ∈ (actN x.S d).2.2, baseH.ownKey v ∈ baseH.sel (PH.candidateRole d c.1)) ∧
+  (∀ c ∈ (actN x.S d).2.2, baseH.ownKey v ∈ baseH.sel (Wire.signRole c.1)) ∧
     PropSeen x.S d ∧
-    ReleaseOk ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ (signN v d (actN x.S d).2.2)
+    ReleaseOk ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ (signN v (actN x.S d).2.2)
 
 noncomputable instance decDutyOk (v : VH) (x : Nd) (d : PH.Duty) :
     Decidable (DutyOk v x d) := by
@@ -415,10 +417,10 @@ theorem actN_fr {S : Sym} (h : FrS S) (hS : S.Ok) (d : PH.Duty) : FrS (actN S d)
     · exact TallyFr.grow h g hS.c_infix
     · exact TallyFr.grow h g hS.c_infix
 
-theorem signN_carried {S : Sym} {v : VH} {d : PH.Duty}
+theorem signN_carried {S : Sym} {v : VH}
     {cs : List (Model.Msg PH.Item PH.Body × List PH.Object)}
     (h : ∀ c ∈ cs, fwdB c.1 = false → ∀ y ∈ c.2, y ∈ S.seen) :
-    CarriedSeen S (signN v d cs) := by
+    CarriedSeen S (signN v cs) := by
   intro c hc hw y hy
   obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hc
   exact h c' hc' hw y hy
@@ -538,7 +540,7 @@ noncomputable def recvN (t : Time) (x : Nd) (o : PH.Object) : Sym × List (Famil
 noncomputable def deliverN (v : VH) (t : Time) (x : Nd) (o : PH.Object) : Nd × List PH.Object :=
   let f := recvN t x o
   let objs := (f.1.outbox ++ f.1.forwards.map Family.forwardCandidate).map fun c =>
-    (.mk (.signed (baseH.ownKey v) (PH.candidateRole (.receive t) c.1)) c.1 c.2 : PH.Object)
+    (.mk (.signed (baseH.ownKey v) (Wire.signRole c.1)) c.1 c.2 : PH.Object)
   let a := releaseAllN ⟨{f.1 with outbox := [], forwards := []}, f.2, x.E ++ [o]⟩ objs
   let r := dutyN v a.1 .release
   let g := releaseAllN r.1 (gossipN r.1.S)
@@ -547,13 +549,13 @@ noncomputable def deliverN (v : VH) (t : Time) (x : Nd) (o : PH.Object) : Nd × 
 def DeliverOk (v : VH) (t : Time) (x : Nd) (o : PH.Object) : Prop :=
   let f := recvN t x o
   let objs := (f.1.outbox ++ f.1.forwards.map Family.forwardCandidate).map fun c =>
-    (.mk (.signed (baseH.ownKey v) (PH.candidateRole (.receive t) c.1)) c.1 c.2 : PH.Object)
+    (.mk (.signed (baseH.ownKey v) (Wire.signRole c.1)) c.1 c.2 : PH.Object)
   let a := releaseAllN ⟨{f.1 with outbox := [], forwards := []}, f.2, x.E ++ [o]⟩ objs
   let r := dutyN v a.1 .release
   let start := {x.S with relay := [], atTick := false, time := t}
   (Stable start ∧ PfOk (noteRcS start (rcPart o), x.rc) o) ∧
     (∀ c ∈ f.1.outbox ++ f.1.forwards.map Family.forwardCandidate,
-      baseH.ownKey v ∈ baseH.sel (PH.candidateRole (.receive t) c.1)) ∧
+      baseH.ownKey v ∈ baseH.sel (Wire.signRole c.1)) ∧
     ReleaseOk ⟨{f.1 with outbox := [], forwards := []}, f.2, x.E ++ [o]⟩ objs ∧
     DutyOk v a.1 .release ∧
     ReleaseOk r.1 (gossipN r.1.S)
@@ -613,14 +615,15 @@ theorem deliver_eq {es : List (Event VH PH.Object)} {v : VH} {t : Time} {x : Nd}
   have hstep : (runH es hz).dutyStep v ⟨pendN x o, x.E ++ [o]⟩ (.receive t) =
       releaseAll PH hashH (baseH.ownKey v)
         (Sym.nd {(recvN t x o).1 with outbox := [], forwards := []}
-        (recvN t x o).2 (x.E ++ [o])) ((runH es hz).signedCandidate v (.receive t)
+        (recvN t x o).2 (x.E ++ [o])) ((runH es hz).signedMsgs v (.receive t)
           ((recvN t x o).1.outbox ++ (recvN t x o).1.forwards.map Family.forwardCandidate)) := by
-    unfold Run.dutyStep
+    rw (config := {transparency := .default}) [Run.dutyStep_msgs]
     rw [ite_eq_left
       (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role (.receive t)) from hsel)]
-    change releaseAll PH hashH (baseH.ownKey v) ⟨(PH.act (pendN x o) (.receive t)).1, x.E ++ [o]⟩
-      ((runH es hz).signedCandidate v (.receive t) (PH.act (pendN x o) (.receive t)).2) = _
-    have hrecv' : PH.act (pendN x o) (.receive t) =
+    change releaseAll PH hashH (baseH.ownKey v)
+      ⟨(Family.act (pendN x o) (.receive t)).1, x.E ++ [o]⟩
+      ((runH es hz).signedMsgs v (.receive t) (Family.act (pendN x o) (.receive t)).2) = _
+    have hrecv' : Family.act (pendN x o) (.receive t) =
         (({(recvN t x o).1 with outbox := [], forwards := []} : Sym).loc (recvN t x o).2,
           (recvN t x o).1.outbox ++ (recvN t x o).1.forwards.map Family.forwardCandidate) := hrecv
     rw [hrecv']
@@ -628,7 +631,7 @@ theorem deliver_eq {es : List (Event VH PH.Object)} {v : VH} {t : Time} {x : Nd}
   rw [hstep, signedCandidate_eq (es := es) (hz := hz) hsel _ hrole]
   obtain ⟨a1, a2⟩ := releaseAll_eq (baseH.ownKey v) _
     (⟨{(recvN t x o).1 with outbox := [], forwards := []}, (recvN t x o).2, x.E ++ [o]⟩ : Nd)
-    hfo (signN_carried (d := .receive t) fun c hc hw y hy => by
+    hfo (signN_carried fun c hc hw y hy => by
       rcases List.mem_append.1 hc with hc | hc
       · exact pof.1 c hc y hy
       · obtain ⟨⟨t', _ | m', cs'⟩, -, rfl⟩ := List.mem_map.1 hc <;> cases hw) hrel

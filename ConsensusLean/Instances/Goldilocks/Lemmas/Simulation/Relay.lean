@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
@@ -13,6 +14,8 @@ public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Lemmas.Model.NodeInduction
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -658,7 +661,7 @@ private theorem act_preserves (Q : State (S.params (pubOf E) hn) S.vote → Prop
     (hpoll : ∀ st t, Q st → Q (pollBatch st t (S.release (pubOf E))).1)
     (st : (Model.protoOf (compiled (goldilocks S)) E).State)
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (h : Q (st.1 hn)) :
-    Q (((Model.protoOf (compiled (goldilocks S)) E).act st d).1.1 hn) := by
+    Q ((Shape.send ((goldilocks S) (Model.pubOf E)) st d).1.1 hn) := by
   cases d with
   | propose s h' =>
     change Q (((goldilocks S (pubOf E)).propose st.1 s).1 hn)
@@ -748,61 +751,35 @@ private theorem process_relay_seen {i : Nat} {v : V}
 /-- **The relay queue is seen.** Every object queued for relay by node `v` is in the closure of
 what `v` has seen. -/
 private theorem stateAt_relay_seen (v : V) : ∀ i, ∀ x ∈ (stateAt S rho hn v i).relayBuf,
-    x ∈ Model.closure (rho.stateBefore i v).seen
-  | 0 => by rw [stateAt_zero]; exact fun x hx => absurd hx List.not_mem_nil
-  | i + 1 => by
-    have ih := stateAt_relay_seen v i
-    cases he : rho.events[i]? with
-    | none =>
-      simp only [stateAt_eq, stateBefore_succ_none S rho he] at ih ⊢
-      exact ih
-    | some e =>
-      by_cases hne : e.node = v
-      · cases e with
-        | tick w t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          intro x hx
-          rw [stateAt_succ_tick S rho hn he] at hx
-          have hQ := tick_preserves S rho hn
-            (fun st => ∀ x ∈ st.relayBuf, x ∈ Model.closure (rho.stateBefore i w).seen)
-            (fun _ _ h => h)
-            (fun st s h => by rw [(propose_keeps st s).1]; exact h)
-            (fun st h => by dsimp only; rw [(nodeTick_keeps st).1]; exact h)
-            (fun st t h => by rw [(poll_keeps st t).1]; exact h)
-            (fun st o hs h => by
-              rcases (recordOwn_keeps st o hs).1 with h' | h' <;> rw [h']
-              · exact h
-              · simp)
-            _ w t (by simpa only [stateAt_eq] using ih) x hx
-          rw [rho.stateBefore_succ he]
-          simp only [Model.Run.step, Function.update_self, Model.Run.tick_seen,
-            Model.closure_append]
-          exact List.mem_append_left _ hQ
-        | deliver w o t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          intro x hx
-          rw [stateAt_succ_deliver S rho hn he] at hx
-          have hQ := deliver_pres S rho hn
-            (fun st => ∀ x ∈ st.relayBuf, x ∈ Model.closure ((rho.stateBefore i w).seen ++ [o]))
-            (fun st t h => by rw [(poll_keeps st t).1]; exact h)
-            (fun st _ _ hs h => by
-              rcases (recordOwn_keeps st _ hs).1 with h' | h' <;> rw [h']
-              · exact h
-              · simp) w _ o t
-                (by simpa only [stateAt_eq] using process_relay_seen S rho hn o ih) x hx
-          rw [stateBefore_succ_deliver S rho he, rho.deliver_seen, Model.closure_append]
-          exact List.mem_append_left _ hQ
-        | restart w t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          rw [stateAt_succ_restart S rho hn he]
-          rw [rho.stateBefore_succ he]
-          simp only [Model.Run.step, Function.update_self]
-          exact ih
-      · simp only [stateAt_eq, stateBefore_succ_of_ne S rho he hne] at ih ⊢
-        exact ih
+    x ∈ Model.closure (rho.stateBefore i v).seen := by
+  simp only [stateAt_eq]
+  refine rho.node_induction v (Q := fun _ nd => ∀ x ∈ (shapeOf S hn nd).relayBuf,
+    x ∈ Model.closure nd.seen) (fun x hx => absurd hx List.not_mem_nil) (fun _ _ _ h => h)
+    (fun i t _ ih x hx => ?_) (fun i o t _ ih x hx => ?_) fun _ _ _ ih => ih
+  · have hQ := tick_preserves S rho hn
+      (fun st => ∀ x ∈ st.relayBuf, x ∈ Model.closure (rho.stateBefore i v).seen)
+      (fun _ _ h => h)
+      (fun st s h => by rw [(propose_keeps st s).1]; exact h)
+      (fun st h => by dsimp only; rw [(nodeTick_keeps st).1]; exact h)
+      (fun st t h => by rw [(poll_keeps st t).1]; exact h)
+      (fun st o hs h => by
+        rcases (recordOwn_keeps st o hs).1 with h' | h' <;> rw [h']
+        · exact h
+        · simp)
+      _ v t ih x hx
+    rw [Model.Run.tick_seen, Model.closure_append]
+    exact List.mem_append_left _ hQ
+  · have hQ := deliver_pres S rho hn
+      (fun st => ∀ x ∈ st.relayBuf, x ∈ Model.closure ((rho.stateBefore i v).seen ++ [o]))
+      (fun st t h => by rw [(poll_keeps st t).1]; exact h)
+      (fun st _ _ hs h => by
+        rcases (recordOwn_keeps st _ hs).1 with h' | h' <;> rw [h']
+        · exact h
+        · simp) v _ o t
+      (by simpa only [stateAt_eq] using
+        process_relay_seen S rho hn o (by simpa only [stateAt_eq] using ih)) x hx
+    rw [rho.deliver_seen, Model.closure_append]
+    exact List.mem_append_left _ hQ
 
 end
 
@@ -892,11 +869,11 @@ private theorem runDuties_signed (v : V) :
     intro o ho
     rw [rho.runDuties_cons] at ho
     rcases List.mem_append.mp ho with ho | ho
-    · rw [rho.dutyStep_eq] at ho
+    · rw [rho.dutyStep_send] at ho
       split at ho
       case isFalse => simp at ho
       obtain ⟨m, cs, -, -, -, rfl⟩ :=
-        (rho.mem_signedCandidate).mp (Model.releaseAll_subset _ _ _ _ o ho)
+        (rho.mem_signedSends).mp (Model.releaseAll_subset _ _ _ _ o ho)
       exact ⟨_, _, m, cs, rfl⟩
     · exact runDuties_signed v ds _ o ho
 
@@ -908,7 +885,7 @@ private theorem runDuties_seen (v : V) :
       (rho.runDuties v nd ds).1.seen = nd.seen ++ (rho.runDuties v nd ds).2
   | [], nd => by simp [rho.runDuties_nil]
   | d :: ds, nd => by
-    rw [rho.runDuties_cons, runDuties_seen v ds, rho.dutyStep_eq]
+    rw [rho.runDuties_cons, runDuties_seen v ds, rho.dutyStep_send]
     split
     · rw [Model.releaseAll_seen]; simp
     · simp
@@ -1078,9 +1055,10 @@ variable {sp : ACParams}
 
 private theorem tryVote_val {FGP : Type} (self : Fin sp.n) (A : AC.ACState sp.n) (Φ)
     (t : Time) : ∀ e ∈ (AC.tryVote (FGP := FGP) sp self A Φ t).2, e.msg.val = self := by
-  unfold AC.tryVote
-  dsimp only
-  split_ifs <;> simp
+  refine AC.tryVote_ind (P := fun r => ∀ e ∈ r.2, e.msg.val = self) (by simp) (by simp)
+    fun _ _ _ _ e he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  simp
 
 /-- Every emission of the node's AC is a vote of its own validator. -/
 theorem emits_val (self : Fin sp.n) (s : (goldilocksNode sp).State)

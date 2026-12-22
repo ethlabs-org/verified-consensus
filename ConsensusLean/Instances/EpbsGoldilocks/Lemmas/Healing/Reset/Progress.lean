@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -106,17 +107,17 @@ private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Na
   obtain ⟨item, cs, hs, hc⟩ := proposal_candidate nd.st s hj
   let o : (RunProto r).Object := .mk (.signed (r.2.ownKey v) (.proposer s))
     (.item item) cs
-  have hcan : r.2.signedCandidate v (.propose s) (Family.act nd.st (.propose s)).2 = [o] := by
+  have hcan : r.2.signedMsgs v (.propose s) (Family.act nd.st (.propose s)).2 = [o] := by
     rw [hc]
-    simp only [Run.signedCandidate]
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     change (if r.2.ownKey v ∈ r.2.sel (.proposer s) then
       [(.item item, cs)].filterMap (fun (m, cs) =>
-        if r.2.ownKey v ∈ r.2.sel ((RunProto r).candidateRole (.propose s) m) then
-          some (.mk (.signed (r.2.ownKey v) ((RunProto r).candidateRole (.propose s) m)) m cs)
+        if r.2.ownKey v ∈ r.2.sel (Wire.signRole m) then
+          some (.mk (.signed (r.2.ownKey v) (Wire.signRole m)) m cs)
         else none) else []) = [o]
     rw [ite_eq_left hk]
     simp only [List.filterMap_cons, List.filterMap_nil]
-    have hrole : (RunProto r).candidateRole (.propose s) (.item item) = .proposer s :=
+    have hrole : Wire.signRole (.item item) = .proposer s :=
       congrArg Role.proposer hs
     rw [hrole, ite_eq_left hk]
   have hReady : releasable nd.seen o = true :=
@@ -124,9 +125,9 @@ private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Na
       (hcar _ (hc ▸ List.mem_singleton_self _) x hx))
   refine ⟨item, o, ?_, hs, rfl, rfl⟩
   have hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role (.propose s)) := hk
-  rw [r.2.dutyStep_eq, ite_eq_left hsel]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hsel]
   change o ∈ (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) _
-    (r.2.signedCandidate v (.propose s) (Family.act nd.st (.propose s)).2)).2
+    (r.2.signedMsgs v (.propose s) (Family.act nd.st (.propose s)).2)).2
   rw [hcan, releaseAll, hReady]
   exact List.mem_cons_self
 
@@ -163,7 +164,7 @@ private theorem joined_after_opening_tick {s i : Nat} {v : V}
     L.node.ac.restartTime ≤ (t - 4 * r.1.ΔAC : Time)
   have hpre : Q pre.st := ⟨rfl, hstart⟩
   have hmid : Q (r.2.dutyStep v pre (.tick t)).1.st := by
-    rw [r.2.dutyStep_eq]
+    rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
     split
     · refine releaseAll_invariant (P := RunProto r) Q _ _ _ _ ?_ ?_
       · intro L o ds _ hL
@@ -384,7 +385,7 @@ private theorem heldAt_dutyStep (v : V) (nd : Model.Node (RunProto r)) (d : Duty
     let mid := r.2.dutyStep v nd d
     HeldAt {o | o ∈ closure mid.1.seen} mid.1.st := by
   dsimp only
-  rw [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   · exact heldAt_releaseAll v _ _ (h.act d)
   · exact h

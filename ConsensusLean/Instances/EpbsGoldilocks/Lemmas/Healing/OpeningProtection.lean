@@ -47,12 +47,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 /-! # Opening protection on the healed path
 
 The two protection premises of `healed_read_of_healedQ` (Outcome/ReadCoverage.lean): at the
-opening's regular deadline `d = ts(B.slot) + 6Δ` every ready reader's refined prefix protects
-the opening `x = ⟨B, PENDING⟩` (`batch`), and every later event of a ready reader up to `z`
-keeps it protected (`keep`). The batch half is `protectedPrefixAt_batch`
-(Healthy/ReadProtection.lean) at the reader's actual regular call; its two run-level inputs are
-the opening's HEAD unanimity (`OpeningHeadUnanimous`) and the batch call's lock origins and line
-viability (`OpeningBatchInput`). -/
+opening's regular deadline `d = ts(B.slot) + 6Δ` every ready reader's refined prefix protects the
+opening `x = ⟨B, PENDING⟩` (`batch`), and every later event of a ready reader up to `z` keeps it
+protected (`keep`). The batch half is `protectedPrefixAt_batch` (Healthy/ReadProtection.lean) at the
+reader's actual regular call; its two run-level inputs are the opening's HEAD unanimity
+(`OpeningHeadUnanimous`) and the batch call's lock origins and line viability. -/
 
 public section
 

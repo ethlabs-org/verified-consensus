@@ -108,8 +108,7 @@ def bitProto (pub : Public) : Protocol pub Unit :=
     decBody := inferInstance
     checks := fun _ => false
     init := fun _ _ => ()
-    candidateRole := fun d _ => (proto pub).role d
-    act := fun _ _ => ((), [(.data false, [])])
+    act := fun _ _ => ((), [(false, .data false, [])])
     gossip := fun _ _ => []
     process := fun _ _ _ => ()
     recordOwn := fun _ _ _ => ()
@@ -134,7 +133,7 @@ def growthRun : Run bitFamily bitEnv :=
 
 /-- Non-vacuity at L1: the honest release and the post-exposure forgery share a valid run. -/
 theorem growth_run_valid : growthRun.ExecutionValid := by
-  refine ⟨by decide, ?_, by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨by decide, ?_, by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · simp [growthRun, Event.keyLe, Event.time, Event.phase]
   · intro e he
     simp only [growthRun, List.mem_cons, List.not_mem_nil, or_false] at he

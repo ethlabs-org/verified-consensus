@@ -136,10 +136,9 @@ private theorem optimistic_regular_confirmations (hv : (epbsSystem ep V).Valid r
     (runExtends_of_tally hv hi₂ hon₂ hq₂ hb₂)
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **Two optimistic confirmations of one slot are comparable** (X4's `same_slot_impossible`):
-their three-quarter quorums meet in a seat honest at the horizon, whose single ballot is above
-both outputs (SameSlotRun's `optimistic_optimistic_comparable`, with the supporters' pooling from
-the event). -/
+/-- **Two optimistic confirmations of one slot are comparable**: their three-quarter quorums meet in
+a seat honest at the horizon, whose single ballot is above both outputs (SameSlotRun's
+`optimistic_optimistic_comparable`, with the supporters' pooling from the event). -/
 private theorem optimistic_optimistic_confirmations (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {m : Nat} (hF : CommitteeHonestHalf r m)
     (hH : 4 * r.1.ΔAC * m ≤ r.2.horizon)

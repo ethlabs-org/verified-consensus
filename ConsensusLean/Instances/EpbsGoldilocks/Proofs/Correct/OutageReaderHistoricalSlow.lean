@@ -21,14 +21,13 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The outage reader: historical slow lock targets
 
-A slow lock held by an outage holder `y`, of a slot `σ_l` before the restored label, lies below
-each of `y`'s regular results in its creation window (`slowLock_window_reads`). The window
-contains a row `m` whose early support cut `ts m + 2Δ` is by the stop `b₀`: the latest such row
-is the cover label, and the window's first row `σ_l − k + 1` already has its cut before `b₀`,
-since `ts σ_l + Δ < b₁ ≤ b₀ + (4k − 5)Δ`. At that pre-stop gate the holder's result is above the
-source read `a` (`outage_prefix_gate_result`), or `a` is below the gate's finalized block, which
-is below the result. So `a` and the lock target are both below one result, hence comparable
-(`outage_historical_slow_target_compatible`). -/
+A slow lock held by an outage holder `y`, of a slot `σ_l` before the restored label, lies below each
+of `y`'s regular results in its creation window (`slowLock_window_reads`). The window contains a row
+`m` whose early support cut `ts m + 2Δ` is by the stop `b₀`: the latest such row is the cover label,
+and the window's first row `σ_l − k + 1` already has its cut before `b₀`, since `ts σ_l + Δ < b₁ ≤
+b₀ + (4k − 5)Δ`. At that pre-stop gate the holder's result is above the source read `a`, or `a` is
+below the gate's finalized block, which is below the result. So `a` and the lock target are both
+below one result, hence comparable. -/
 
 public section
 

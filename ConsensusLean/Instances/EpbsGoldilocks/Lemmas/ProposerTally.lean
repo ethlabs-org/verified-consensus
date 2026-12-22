@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
@@ -1001,13 +1002,13 @@ private theorem noItem_duties (ρ : Run (epbsFamily ep) E) (v : V)
     have htail : ∀ d ∈ ds, ∀ s, d ≠ Duty.propose s :=
       fun d hd' => hd d (List.mem_cons_of_mem _ hd')
     have hd' := noItems_act h d
-    rw [ρ.dutyStep_eq] at ho
+    rw (config := {transparency := .default}) [ρ.dutyStep_msgs] at ho
     split at ho
     · rename_i hkey
       rcases List.mem_append.mp ho with ho | ho
       · intro he
         have hc := releaseAll_subset (P := Proto ep E) ρ.hash (ρ.ownKey v) _ _ o ho
-        obtain ⟨msg, cs, hm, _, _, rfl⟩ := (ρ.mem_signedCandidate (d := d)).mp hc
+        obtain ⟨msg, cs, hm, _, _, rfl⟩ := (ρ.mem_signedMsgs (d := d)).mp hc
         change msg = .item it at he
         subst msg
         exact hd'.2 (hd d List.mem_cons_self) it cs hm
@@ -1119,7 +1120,7 @@ private theorem tick_start_append (ρ : Run (epbsFamily ep) E) (v : V)
     (nd : Model.Node (Proto ep E)) (s : Nat) (t : Time) (ht : t = 4 * E.ΔAC * s) :
     NoProposerAppend nd.st (ρ.dutyStep v nd (.tick t)).1.st ∧
     (ρ.dutyStep v nd (.tick t)).1.st.time = nd.st.time := by
-  rw [ρ.dutyStep_eq v nd (Duty.tick t)]
+  rw (config := {transparency := .default}) [ρ.dutyStep_msgs v nd (Duty.tick t)]
   split
   · have h := act_tick_start nd.st t s ht
     change NoProposerAppend nd.st (releaseAll (Proto ep E) ρ.hash (ρ.ownKey v)
@@ -1315,7 +1316,7 @@ theorem released_item_input {r : (epbsSystem ep V).Run} {i : Nat} {v : V} {s : N
   let Stable (U : (Proto ep r.1).State) := U.atTick = true ∧ U.node.ac.input = Blocks.encodeTxs tx
   have hmid : Stable mid.st := by
     change Stable (ρ.dutyStep v pre (.tick t)).1.st
-    rw [ρ.dutyStep_eq]
+    rw (config := {transparency := .default}) [ρ.dutyStep_msgs]
     split
     · apply releaseAll_invariant Stable
       · intro U x ds _ hU
@@ -1327,10 +1328,10 @@ theorem released_item_input {r : (epbsSystem ep V).Run} {i : Nat} {v : V} {s : N
         exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
   have hproposal : o ∈ (ρ.dutyStep v mid (.propose s)).2 := tick_item_proposal ρ hpos htick ho hm
-  rw [ρ.dutyStep_eq] at hproposal
+  rw (config := {transparency := .default}) [ρ.dutyStep_msgs] at hproposal
   split at hproposal
   · have hc := releaseAll_subset (P := Proto ep r.1) ρ.hash (ρ.ownKey v) _ _ o hproposal
-    obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedCandidate (d := .propose s)).mp hc
+    obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedMsgs (d := .propose s)).mp hc
     have hmsg : msg = .item it := (congrArg Model.Obj.msg hobj).symm.trans hm
     subst msg
     change (.item it, args) ∈ (Family.act mid.st (.propose s)).2 at hmem
@@ -1366,7 +1367,7 @@ theorem released_item_propose_selected {r : (epbsSystem ep V).Run} {i : Nat} {v 
     · rfl
   · have hproposal := tick_item_proposal ρ hpos htick ho hm
     by_contra hn
-    rw [ρ.dutyStep_eq, ite_eq_right hn] at hproposal
+    rw (config := {transparency := .default}) [ρ.dutyStep_msgs, ite_eq_right hn] at hproposal
     cases hproposal
 
 set_option backward.isDefEq.respectTransparency false in
@@ -1388,7 +1389,7 @@ theorem released_item_propose_read {r : (epbsSystem ep V).Run} {i : Nat} {v : V}
     L.time = 4 * r.1.ΔAC * s ∧
       (∃ args, (Model.Msg.item it, args) ∈ (Family.act L (.propose s)).2 ∧
         o = .mk (.signed (r.2.ownKey v)
-          ((protoOf (epbsFamily ep) r.1).candidateRole (.propose s) (.item it))) (.item it) args) ∧
+          (Wire.signRole (.item it))) (.item it) args) ∧
       (∃ q ∈ Reads.talliesAt r v i,
         (Family.act L (.propose s)).1.node.ac.tallies = q :: L.node.ac.tallies ∧
         q.kind = .proposer ∧
@@ -1431,13 +1432,13 @@ theorem released_item_propose_read {r : (epbsSystem ep V).Run} {i : Nat} {v : V}
   have hproposal : o ∈ (ρ.dutyStep v mid d).2 := tick_item_proposal ρ hpos htick ho hm
   have hsel : ρ.ownKey v ∈ ρ.sel ((Proto ep r.1).role d) := by
     by_contra hn
-    rw [ρ.dutyStep_eq, ite_eq_right hn] at hproposal
+    rw (config := {transparency := .default}) [ρ.dutyStep_msgs, ite_eq_right hn] at hproposal
     cases hproposal
-  have hstep := ρ.dutyStep_eq v mid d
+  have hstep := ρ.dutyStep_msgs v mid d
   rw [ite_eq_left hsel] at hstep
   rw [hstep] at hproposal
   have hcan := releaseAll_subset (P := Proto ep r.1) ρ.hash (ρ.ownKey v) _ _ o hproposal
-  obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedCandidate (d := d)).mp hcan
+  obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedMsgs (d := d)).mp hcan
   have hmsg : msg = .item it := (congrArg Model.Obj.msg hobj).symm.trans hm
   subst msg
   have hact := proposal_act mid.st s it args hmem
@@ -1540,7 +1541,7 @@ theorem released_item_propose {r : (epbsSystem ep V).Run} {i : Nat} {v : V} {s :
     ∃ L : Family.Local ep (pubOf r.1), L.time = 4 * r.1.ΔAC * s ∧
       (∃ args, (Model.Msg.item it, args) ∈ (Family.act L (.propose s)).2 ∧
         o = .mk (.signed (r.2.ownKey v)
-          ((protoOf (epbsFamily ep) r.1).candidateRole (.propose s) (.item it))) (.item it) args) ∧
+          (Wire.signRole (.item it))) (.item it) args) ∧
       (∃ q ∈ Reads.talliesAt r v i,
         (Family.act L (.propose s)).1.node.ac.tallies = q :: L.node.ac.tallies ∧
         q.kind = .proposer ∧
@@ -1658,18 +1659,18 @@ private theorem propose_step_item (ρ : Run (epbsFamily ep) E) (v : V)
       o = (.mk (.signed (ρ.ownKey v) (Role.proposer s)) (.item it) args :
         Wire.Object (Fintype.card V)) := by
   by_cases hsel : ρ.ownKey v ∈ ρ.sel ((Proto ep E).role (.propose s))
-  · have hstep := ρ.dutyStep_eq v nd (.propose s)
+  · have hstep := ρ.dutyStep_msgs v nd (.propose s)
     rw [ite_eq_left hsel] at hstep
     rw [hstep] at ho
     have hcan := releaseAll_subset (P := Proto ep E) ρ.hash (ρ.ownKey v) _ _ o ho
-    obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedCandidate (d := .propose s)).mp hcan
+    obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedMsgs (d := .propose s)).mp hcan
     have hmsg : msg = .item it := (congrArg Model.Obj.msg hobj).symm.trans hm
     subst msg
     have hsl := (proposal_act nd.st s it args hmem).2.1
     refine ⟨args, hmem, hobj.trans ?_⟩
     change Model.Obj.mk (.signed (ρ.ownKey v) (Role.proposer it.slot)) _ _ = _
     rw [hsl]
-  · rw [ρ.dutyStep_eq, ite_eq_right hsel] at ho
+  · rw (config := {transparency := .default}) [ρ.dutyStep_msgs, ite_eq_right hsel] at ho
     cases ho
 
 set_option backward.isDefEq.respectTransparency false in

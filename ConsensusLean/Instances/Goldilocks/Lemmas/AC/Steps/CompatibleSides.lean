@@ -15,8 +15,6 @@ These facts are shared by fast-lock compatibility and Healing's result compatibi
 
 namespace Consensus.Goldilocks.AC
 
-variable {wm : AC.WriteMode}
-
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → ACState sp.n}
@@ -46,23 +44,22 @@ theorem CompatibleSides.slot_of_lt {s : Nat} {t : Time}
 
 /-- A vote that an honest node holds before cut `c`, of slot `s`, admitted before a time of slot
 `s`, was admitted by the node at a time in `[t_s, T)` (a restart puts in the pools only votes of
-frame blocks, whose slots are at most the restart's). From starts up to the vote permission. With
-the unlock given. -/
-theorem admitted_of_heldU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+frame blocks, whose slots are at most the restart's). From starts up to the vote permission. -/
+theorem admitted_of_held
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {X : Fin sp.n}
     (hX : X ∈ H) {c s : Nat} {v : Vote sp.n} (hvs : v.slot = s) (hv : v ∈ (tr.state X c).pool s)
     {T : Time} (hT : T ≤ sp.ts s + 2 * sp.Δ)
     (hlt : ∀ k < c, (tr.state X c).voteStamp v = ETime.of (tr.time k) → tr.time k < T) :
     ∃ k, tr.SendOrAdmit X k v ∧ sp.ts s ≤ tr.time k ∧ tr.time k < T := by
   have hΔ := sp.toParams.hΔ
-  rcases pool_originU hr hini hX c v (hvs ▸ hv) with ⟨k, hk, hsend, hst, hsl⟩ |
+  rcases pool_origin hr hini hX c v (hvs ▸ hv) with ⟨k, hk, hsend, hst, hsl⟩ |
     ⟨k, hk, ℓ, hck, -, hst, B, hB, hvB⟩
   · refine ⟨k, hsend, ?_, hlt k hk hst⟩
     exact ((ts_le_iff_le_slot sp (hr.time_nonneg k)) _).2 (by rw [← hvs]; exact_mod_cast hsl)
   · exfalso
-    have h1 := (frame_validPayloadU sp hr hX hck B hB).1 v hvB
-    have h2 := frame_slot_leU sp hr hX hck B hB
+    have h1 := (frame_validPayload sp hr hX hck B hB).1 v hvB
+    have h2 := frame_slot_le sp hr hX hck B hB
     have h3 := hlt k hk hst
     have h4 : sp.slot (tr.time k) ≤ s := by
       by_contra h
@@ -71,9 +68,9 @@ theorem admitted_of_heldU
       linarith
     omega
 
-/-- `optimistic_side` with the unlock given. From starts up to the vote permission. -/
-theorem optimistic_sideU
-    {uL : Nat → Set Lock} (hrun : ACRunU wm uL proposer tr H U ini)
+/-- `optimistic_side`. From starts up to the vote permission. -/
+theorem optimistic_side
+    (hrun : ACRun proposer tr H U ini)
     {X : Fin sp.n} (hX : X ∈ H) {k s : Nat}
     {D : Blk sp.n FGP} {CV : Set (Vote sp.n)} (hfl : OptimisticLockAt tr X k s D CV) :
     ∃ ℓ A, OptimisticPoint tr X k ℓ A ∧ ℓ.frame.tree ⊆ U ∧
@@ -81,35 +78,23 @@ theorem optimistic_sideU
       optimisticVoters sp A ℓ.frame s D ⊆ Fwd tr U X s D := by
   have hr := hrun.localRun
   obtain ⟨ℓ, A, hpt, hsl, hsel, -⟩ := hfl
-  obtain ⟨-, hΦU⟩ := frameIn_of_callU hr hX hpt.1
+  obtain ⟨-, hΦU⟩ := frameIn_of_call hr hX hpt.1
   have h34 := optimisticSelect_pass hsel
   rw [hsl] at h34
   refine ⟨ℓ, A, hpt, hΦU, h34, ?_⟩
   rintro u ⟨v, hv, rfl, R, hR, hRr, hDR⟩
-  have hvs := optimisticPoint_pool_slotU hr hrun.vstart hX hpt hv
+  have hvs := optimisticPoint_pool_slot hr hrun.vstart hX hpt hv
   have htk : tr.time k < sp.ts s + 2 * sp.Δ := by
     exact hsl ▸ optimisticSelect_time_lt hsel
   rw [fwd_iff]
   refine ⟨v, rfl, hvs, ⟨R, hΦU hR, hRr, Anc.mono hΦU hDR⟩, ?_⟩
-  exact admitted_of_heldU hr hrun.vstart hX hvs (optimisticPoint_pool_postU hr hX hpt s hv) le_rfl
+  exact admitted_of_held hr hrun.vstart hX hvs (optimisticPoint_pool_post hr hX hpt s hv) le_rfl
     fun k' hk' _ => lt_of_le_of_lt (hr.time_mono (Nat.lt_succ_iff.1 hk')) htk
 
-/-- **The optimistic side.** At an honest optimistic confirmation of slot `s` on `D`, three
-quarters of the committee are optimistic voters of `D`, each with a vote extending `D` that the
-node admitted (or cast) in `[t_s, t_s + 2Δ)`. From starts up to the vote permission. -/
-theorem optimistic_side (hrun : ACRun proposer tr H U ini)
-    {X : Fin sp.n} (hX : X ∈ H) {k s : Nat}
-    {D : Blk sp.n FGP} {CV : Set (Vote sp.n)} (hfl : OptimisticLockAt tr X k s D CV) :
-    ∃ ℓ A, OptimisticPoint tr X k ℓ A ∧ ℓ.frame.tree ⊆ U ∧
-      3 * sp.committeeSize ≤ 4 * (optimisticVoters sp A ℓ.frame s D).ncard ∧
-      optimisticVoters sp A ℓ.frame s D ⊆ Fwd tr U X s D :=
-  optimistic_sideU hrun.toU hX hfl
-
 /-- A vote of `Fwd` reaches an honest node's update of slot `s` (its restarts at or before
-`t_s`) under `Sync`: the node holds it, or two other votes of its validator, with the unlock
-given. -/
-theorem fwd_heldU
-    {uL : Nat → Set Lock} {ini} (hr : ACLocalRunU wm uL H U tr ini) {s : Nat}
+`t_s`) under `Sync`: the node holds it, or two other votes of its validator. -/
+theorem fwd_held
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {s : Nat}
     (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat) + sp.Δ) tr)
     {X Y : Fin sp.n} (hX : X ∈ H) (hY : Y ∈ H) {c : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     (hc : tr.CallAt Y c ℓ) (ht : tr.time c = sp.ts s + 6 * sp.Δ)
@@ -121,17 +106,17 @@ theorem fwd_heldU
   rw [fwd_iff] at hu
   obtain ⟨v, rfl, hvs, hR, k, hsend, h1, h2⟩ := hu
   refine ⟨v, rfl, hR, ?_⟩
-  have := sync_forwardU hr hsync hX hsend h1 (by rw [ts_add]; linarith) hY hc
+  have := sync_forward hr hsync hX hsend h1 (by rw [ts_add]; linarith) hY hc
     (fun k' hk' hr' => (hrs k' hk' hr').trans h1) (by rw [ht]; linarith)
     fun t ht₁ ht₂ => by
       rw [CompatibleSides.slot_of_lt (s := s) (h1.trans ht₁) (by linarith), hvs]; omega
   rwa [hvs] at this
 
-/-- **Against an update**, with the unlock given. At an honest update of slot `s` on `DY`, the
+/-- **Against an update**. At an honest update of slot `s` on `DY`, the
 validators `T` with forwardable votes for a block `D` that conflicts with `DY` are voters there
 and none is a supporter `S` of `DY`. -/
-theorem against_updateU
-    {uL : Nat → Set Lock} {ini} (hr : ACLocalRunU wm uL H U tr ini) {s : Nat}
+theorem against_update
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {s : Nat}
     (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat) + sp.Δ) tr)
     {X Y : Fin sp.n} (hX : X ∈ H) (hY : Y ∈ H) {c : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     (hc : tr.CallAt Y c ℓ) (ht : tr.time c = sp.ts s + 6 * sp.Δ)
@@ -141,7 +126,7 @@ theorem against_updateU
       ∃ v ∈ (tr.state Y c).pool s, v.val = u ∧ ∃ R ∈ U, R.root = v.head ∧ Anc U DY R)
     (hT : T ⊆ Fwd tr U X s D) (hnc : ¬ Compatible U D DY) :
     T.ncard + S.ncard ≤ (voters {v | v ∈ (tr.state Y c).pool s}).ncard := by
-  exact side_count hr.coherent hS (fun u hu => fwd_heldU hr hsync hX hY hc ht hrs (hT hu)) hnc
+  exact side_count hr.coherent hS (fun u hu => fwd_held hr hsync hX hY hc ht hrs (hT hu)) hnc
 
 end Consensus.Goldilocks.AC
 

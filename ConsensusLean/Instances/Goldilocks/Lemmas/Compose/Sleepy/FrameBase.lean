@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameSourceGeometry
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
@@ -15,8 +15,7 @@ public section
 
 /-! # Goldilocks under `Sleepy`: the honest-store vocabulary of the frame geometry
 
-The FG projection supplies the ancestry and heights of held blocks. `RowsAbove` restricts the
-source requirement to the entries at or above the crossing height. -/
+The FG projection supplies the ancestry and heights of held blocks. -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -76,54 +75,6 @@ theorem honest_row_signed_before {ini} (hrun : GoldilocksRun proposer dg H tr in
   · simp [Params.genesisBlock] at ha
   · exact ⟨m, hm, projFG_callAt.1 hA,
       hrun.att_unforgeable y hy m a (Or.inr ⟨X, ⟨true, projFG_callAt.1 hA⟩, ha⟩) hav⟩
-
-/-! ### Honest sources -/
-
-/-- `D` is an honest source naming the entry `T`: a block of an honest node's tree whose state
-has the entry `T`. -/
-def IsHonestSource (tr : GoldilocksTrace sp) (H : Set (Fin sp.n))
-    (D : AC.Blk sp.n (List (FG.Att sp.n))) (T : Nat) : Prop :=
-  ∃ x ∈ H, ∃ k, D ∈ (tr.state x k).fg.tree ∧ ((tr.state x k).fg.σ D.root).Th = T
-
-theorem isHonestSource_iff {D : AC.Blk sp.n (List (FG.Att sp.n))} {T : Nat} :
-    IsHonestSource tr H D T ↔
-      ∃ x ∈ H, ∃ k, D ∈ (tr.state x k).fg.tree ∧ ((tr.state x k).fg.σ D.root).Th = T :=
-  Iff.rfl
-
-/-- Every honest attestation on a block of `y`'s tree before cut `i` has a source satisfying `G`. -/
-def HonestRowsSourced (tr : GoldilocksTrace sp) (H : Set (Fin sp.n))
-    (G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop) (y : Fin sp.n) (i : Nat) : Prop :=
-  ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H → ∃ D, G D ∧ IsHonestSource tr H D a.T
-
-/-- Every honest attestation on a block of `y`'s tree before cut `i` that names a block of the tree
-(its entry) of height at least `h₀` (in `y`'s states) has a source satisfying `G`: the
-attestations the geometry reads at the crossing heights `≥ h₀`. An attestation may name a root
-the reader does not hold (a finality-pair attestation of a longer chain); the geometry never
-reads those. -/
-def RowsAbove (tr : GoldilocksTrace sp) (H : Set (Fin sp.n))
-    (G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop) (y : Fin sp.n) (i h₀ : Nat) : Prop :=
-  ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H →
-    (∃ E ∈ (tr.state y i).fg.tree, E.root = a.T) →
-    h₀ ≤ ((tr.state y i).fg.σ a.T).h → ∃ D, G D ∧ IsHonestSource tr H D a.T
-
-theorem rowsAbove_iff {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} {y : Fin sp.n}
-    {i h₀ : Nat} : RowsAbove tr H G y i h₀ ↔
-      ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H →
-        (∃ E ∈ (tr.state y i).fg.tree, E.root = a.T) →
-        h₀ ≤ ((tr.state y i).fg.σ a.T).h → ∃ D, G D ∧ IsHonestSource tr H D a.T :=
-  Iff.rfl
-
-/-- Concrete source rows supply the AC-independent frame geometry. -/
-theorem RowsAbove.toFrameGeometry {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    {y : Fin sp.n} {i h₀ : Nat} (h : RowsAbove tr H G y i h₀) :
-    FrameGeometry.RowsAbove tr H G y i h₀ := by
-  simpa only [rowsAbove_iff, FrameGeometry.rowsAbove_iff,
-    isHonestSource_iff, FrameGeometry.isHonestSource_iff] using h
-
-theorem HonestRowsSourced.above {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    {y : Fin sp.n} {i : Nat} (h : HonestRowsSourced tr H G y i) (h₀ : Nat) :
-    RowsAbove tr H G y i h₀ :=
-  fun X hX a ha hav _ _ => h X hX a ha hav
 
 end Consensus.Goldilocks.Compose
 

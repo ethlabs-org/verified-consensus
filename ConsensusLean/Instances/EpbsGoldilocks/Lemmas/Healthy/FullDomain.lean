@@ -20,16 +20,15 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FinalizedComparable
 
 /-! # A status child of `b` in the domain at a read without a slot bound
 
-At an honest read cut after a line reset, a held block `b` above the reset height, with every
-honest attestation since the reset naming a block at or below `b` or at or above a child of `b`
-binding a status `st`, is on a viable line with such a child (`viable_line_at_read`), so
-`⟨b, st⟩` is in the domain of the node's frame when `b`'s payload is ready for FULL
-(`status_domain_at_read`, `full_domain_at_read`). Unlike `viableHead_of_line` this needs no bound
-on the slots of the held blocks, so it applies at reads where blocks two slots above `b` are held:
-the honest entry below the top height is either on a binding child's line, which reaches a viable
-block, or at or below `b`, which puts `b` at the height below the top, where `b` or the
-justification's line is viable. Several binding children (an equivocating proposer) are allowed;
-any one on a viable line serves. -/
+At an honest read cut after a line reset, a held block `b` above the reset height, with every honest
+attestation since the reset naming a block at or below `b` or at or above a child of `b` binding a
+status `st`, is on a viable line with such a child, so `⟨b, st⟩` is in the domain of the node's
+frame when `b`'s payload is ready for FULL. Unlike `viableHead_of_line` this needs no bound on the
+slots of the held blocks, so it applies at reads where blocks two slots above `b` are held: the
+honest entry below the top height is either on a binding child's line, which reaches a viable block,
+or at or below `b`, which puts `b` at the height below the top, where `b` or the justification's
+line is viable. Several binding children (an equivocating proposer) are allowed; any one on a viable
+line serves. -/
 
 public section
 
@@ -192,11 +191,10 @@ theorem status_domain_at_store (hv : (epbsSystem ep V).Valid r)
   exact ⟨b, hbV, rfl, Or.inr ⟨hR, hTop⟩⟩
 
 /-- **The viable line in a sub-store, restricted to a domain set, from its witnesses, each with a
-strict descendant** (no slot bound). As `viable_line_substore_closed`, but `S` need only contain
-the witnesses of the case split: `b` when it is viable (`hSb`), and, for a child `C` of `b`
-binding `st₀` below a viable block `E` with a strict descendant, named by a horizon-honest
-attestation above the reset height (the entry below the top height, or the justification `Σ.J`),
-the blocks from `b` up to `E` (`hSE`). -/
+strict descendant** (no slot bound). `S` need only contain the witnesses of the case split: `b` when
+it is viable (`hSb`), and, for a child `C` of `b` binding `st₀` below a viable block `E` with a
+strict descendant, named by a horizon-honest attestation above the reset height (the entry below the
+top height, or the justification `Σ.J`), the blocks from `b` up to `E` (`hSE`). -/
 theorem viable_line_substore_strict (hv : (epbsSystem ep V).Valid r)
     {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} (hvk : HonestCut r v k)

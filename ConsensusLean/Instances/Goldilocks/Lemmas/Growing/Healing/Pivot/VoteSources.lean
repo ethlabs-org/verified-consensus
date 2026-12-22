@@ -27,8 +27,8 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-/-- Run-parametric form of `vote_old_lock_source_before_at`, from the AC run of
-the trace with its historical honest blocks. -/
+/-- **The source of an old lock before a vote**, from the AC run of the trace with its historical
+honest blocks. -/
 theorem vote_old_lock_source_before_atWith {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j))
@@ -51,7 +51,7 @@ theorem vote_old_lock_source_before_atWith {acini : Fin sp.n → AC.ACState sp.n
     AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
   obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hy hc'.1
   have hslot : sp.slot (tr.time j) = u :=
-    ((AC.castAt_specU hr.toU hy hc').2.1).symm.trans hes
+    ((AC.castAt_spec hr hy hc').2.1).symm.trans hes
   have hclean : cleanLabel sp a + sp.k + 2 ≤ l.slot := by
     rw [Healing.drainTime_eq] at hR
     have := (AC.ts_le_iff sp).mp hR
@@ -105,27 +105,6 @@ theorem vote_old_lock_source_before_atWith {acini : Fin sp.n → AC.ACState sp.n
     omega
   refine ⟨r, D, hrj, hclean, by omega, hac.localRun.antitone hrtime hy, hs ▸ hraw₀, ?_⟩
   exact (Anc.mono hPhiU ((AC.anc_viableAncestor ell.frame L').trans hLB)).trans hXD
-
-/-- Non-current live read-point locks descend from an earlier clean raw write. -/
-theorem vote_old_lock_source_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y j ell e) (hes : e.msg.slot = u)
-    (hR : drainTime sp a ≤ sp.ts u)
-    {l : AC.Lock} (hl : l ∈ e.readPoint.locks) (hne : l.slot ≠ u)
-    (hlive : sp.slot (tr.time j) ≤ l.slot + sp.k)
-    {L : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hL : L ∈ ell.frame.tree) (hLr : L.root = l.block) :
-    ∃ r D, r < j ∧ cleanLabel sp a + sp.k + 2 ≤ l.slot ∧ l.slot < u ∧
-      y ∈ H (tr.time r) ∧
-      ((∃ CV, AC.FastLockAt tr.projAC y r l.slot D CV) ∨
-        AC.SlowLockAt tr.projAC y r l.slot D) ∧
-      Anc (tr.HonestBlocksAt H) (ell.frame.viableAncestor L) D :=
-  vote_old_lock_source_before_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl)
-    hy hc hes hR hl hne hlive hL hLr
 
 end Consensus.Goldilocks.Healing.Growing.ProposalImpl
 

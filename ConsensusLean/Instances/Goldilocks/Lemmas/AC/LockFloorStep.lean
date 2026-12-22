@@ -7,6 +7,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -33,15 +34,6 @@ theorem anc_viableAncestor_of_floor {n : Nat} {FGP : Type} {Φ : Frm n FGP} (hΦ
   have hc := (viableAncestor_spec hΦ hB0).2.1
   rw [hva0] at hc
   exact (viableAncestor_spec hΦ hB).2.2 B₀ h hc
-
-/-- `anc_viableAncestor_of_floor` for a candidate `B₀`: viable or at or below `F`. -/
-theorem anc_viableAncestor_of_candidate {n : Nat} {FGP : Type} {Φ : Frm n FGP}
-    (hΦ : FrameOK Φ) {B₀ B : Blk n FGP}
-    (hc : B₀ ∈ Φ.viableTree Φ.tree ∨ Φ.Anc B₀ Φ.F) (hB : B ∈ Φ.tree)
-    (h : Φ.Anc B₀ B) : Φ.Anc B₀ (Φ.viableAncestor B) :=
-  (Frame.isViableAncestor_iff.mp (viableAncestor_spec hΦ hB)).2.2 B₀ h
-    (hc.elim (fun hv => Frame.ancestorCandidate_iff.mpr (Or.inr hv))
-      (Frame.ancestorCandidate_of_anc_finalized hΦ))
 
 variable {FGP : Type} {sp : ACParams} {Φ : Frm sp.n FGP} {t : Time} {j m : Nat}
   {B₀ : Blk sp.n FGP} {ini : Fin sp.n → ACState sp.n}
@@ -114,15 +106,16 @@ private theorem floorWith_tryVote {A : ACState sp.n}
     (hu : (sp.slot t : Int) - 1 ≤ j ∨
       unlockTarget sp Φ (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1) B₀ = B₀)
     (h : FloorWith P Φ B₀ j m A.locks) : FloorWith P Φ B₀ j m (tryVote sp self A Φ t).1.locks := by
-  unfold tryVote
-  dsimp only
-  split_ifs <;> first
-    | exact h
-    | exact floorWith_unlock hΦ hB0 hva0 hk hu h
-    | (apply floorWith_optimisticConfirmation hΦ hB0 hva0 hk
-       rw [admitVote_locks_eq]
-       exact floorWith_unlock hΦ hB0 hva0 hk hu h)
-    | exact floorWith_optimisticConfirmation hΦ hB0 hva0 hk (by rwa [admitVote_locks_eq])
+  have hp {L} (hL : L = unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
+      (mergedVoteView sp A Φ (sp.slot t))) :
+      FloorWith P Φ B₀ j m (votePoint sp L A (sp.slot t)).locks := by
+    rw [votePoint_locks]
+    split
+    · exact hL ▸ floorWith_unlock hΦ hB0 hva0 hk hu h
+    · exact h
+  exact tryVote_ind (P := fun r => FloorWith P Φ B₀ j m r.1.locks) h (fun _ hL _ _ => hp hL)
+    fun _ hL _ _ => floorWith_optimisticConfirmation hΦ hB0 hva0 hk
+      (by rw [admitVote_locks_eq]; exact hp hL)
 
 private theorem floorWith_receipt {A R : ACState sp.n} (he : R.locks = A.locks)
     (hu : (sp.slot t : Int) - 1 ≤ j ∨ unlockTarget sp Φ
@@ -196,15 +189,6 @@ theorem floor_liveLocks {L : Set Lock} (hΦ : FrameOK Φ) (hB0 : B₀ ∈ Φ.tre
   simpa only [FloorWith, true_and] using floorWith_liveLocks (P := fun _ => True) hΦ hB0 hva0 hk
     (by simpa only [FloorWith, true_and] using h)
 
-/-- `add_locks` keeps the floor. -/
-theorem floor_addLocks {L : Set Lock} {s : Nat} {N : Set (Nat × Bool × Nat)} (hΦ : FrameOK Φ)
-    (hB0 : B₀ ∈ Φ.tree) (hva0 : Φ.viableAncestor B₀ = B₀) (hk : sp.slot t ≤ m)
-    (h : ∃ l ∈ L, l.slot = j ∧ m ≤ l.expiry ∧ ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ addLocks sp L Φ t s N, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [FloorWith, true_and] using floorWith_addLocks (P := fun _ => True) (s := s)
-    (N := N) hΦ hB0 hva0 hk (by simpa only [FloorWith, true_and] using h)
-
 /-- `unlock` against the slot-`s` votes of `V` keeps the floor when `s ≤ j` or the unlock
 target of `B₀` is `B₀`. -/
 theorem floor_unlock {L : Set Lock} {s : Int} {V : View sp.n} (hΦ : FrameOK Φ)
@@ -225,79 +209,6 @@ theorem floor_optimisticConfirmation {A : ACState sp.n} (hΦ : FrameOK Φ) (hB0 
       ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
   simpa only [FloorWith, true_and] using floorWith_optimisticConfirmation (P := fun _ => True)
     hΦ hB0 hva0 hk (by simpa only [FloorWith, true_and] using h)
-
-/-- The confirmation update keeps the floor. -/
-theorem floor_updateConfirmation {A : ACState sp.n} {s : Nat} (hΦ : FrameOK Φ)
-    (hB0 : B₀ ∈ Φ.tree) (hva0 : Φ.viableAncestor B₀ = B₀) (hk : sp.slot t ≤ m)
-    (h : ∃ l ∈ A.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ (updateConfirmation sp A Φ t s).locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [FloorWith, true_and] using floorWith_updateConfirmation (P := fun _ => True)
-    (s := s) hΦ hB0 hva0 hk (by simpa only [FloorWith, true_and] using h)
-
-/-- `try_vote` keeps the floor when `unlock` at the merged vote view of its input keeps `B₀`. -/
-theorem floor_tryVote (self : Fin sp.n) {A : ACState sp.n} (hΦ : FrameOK Φ)
-    (hB0 : B₀ ∈ Φ.tree) (hva0 : Φ.viableAncestor B₀ = B₀) (hk : sp.slot t ≤ m)
-    (hu : (sp.slot t : Int) - 1 ≤ j ∨
-      unlockTarget sp Φ (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1) B₀ = B₀)
-    (h : ∃ l ∈ A.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ (tryVote sp self A Φ t).1.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [FloorWith, true_and] using floorWith_tryVote (P := fun _ => True) hΦ hB0 hva0 hk
-    self hu (by simpa only [FloorWith, true_and] using h)
-
-/-- `ac_on_message` keeps the floor (the view of the state after the admission). -/
-theorem floor_acOnMessage (self : Fin sp.n) {A : ACState sp.n} (v : Vote sp.n)
-    (hΦ : FrameOK Φ) (hB0 : B₀ ∈ Φ.tree) (hva0 : Φ.viableAncestor B₀ = B₀)
-    (hk : sp.slot t ≤ m)
-    (hu : (sp.slot t : Int) - 1 ≤ j ∨ unlockTarget sp Φ
-      (mergedVoteView sp (optimisticConfirmation sp (admitVote sp A t v) Φ t) Φ (sp.slot t))
-      ((sp.slot t : Int) - 1) B₀ = B₀)
-    (h : ∃ l ∈ A.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ (acOnMessage sp self A Φ t v).1.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [acOnMessage, FloorWith, true_and] using
-    floorWith_receipt (P := fun _ => True) hΦ hB0 hva0 hk
-    self (admitVote_locks_eq A t v) hu (by simpa only [FloorWith, true_and] using h)
-
-/-- `ac_on_block` keeps the floor (the view of the state after the block receipt). -/
-theorem floor_acOnBlock (self : Fin sp.n) {A : ACState sp.n} (C : Blk sp.n FGP)
-    (hΦ : FrameOK Φ) (hB0 : B₀ ∈ Φ.tree) (hva0 : Φ.viableAncestor B₀ = B₀)
-    (hk : sp.slot t ≤ m)
-    (hu : (sp.slot t : Int) - 1 ≤ j ∨ unlockTarget sp Φ
-      (mergedVoteView sp (optimisticConfirmation sp (blockReceipt sp A t C) Φ t) Φ (sp.slot t))
-      ((sp.slot t : Int) - 1) B₀ = B₀)
-    (h : ∃ l ∈ A.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ (acOnBlock sp self A Φ t C).1.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [acOnBlock, FloorWith, true_and] using
-    floorWith_receipt (P := fun _ => True) hΦ hB0 hva0 hk
-    self (blockReceipt_locks A t C) hu (by simpa only [FloorWith, true_and] using h)
-
-/-- `ac_on_tick` keeps the floor (the view of the state before the call). -/
-theorem floor_acOnTick (self : Fin sp.n) {A : ACState sp.n} (hΦ : FrameOK Φ)
-    (hB0 : B₀ ∈ Φ.tree) (hva0 : Φ.viableAncestor B₀ = B₀) (hk : sp.slot t ≤ m)
-    (hu : (sp.slot t : Int) - 1 ≤ j ∨
-      unlockTarget sp Φ (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1) B₀ = B₀)
-    (h : ∃ l ∈ A.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ (acOnTick sp self A Φ t).1.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [FloorWith, true_and] using floorWith_acOnTick (P := fun _ => True) hΦ hB0 hva0 hk
-    self hu (by simpa only [FloorWith, true_and] using h)
-
-/-- `ac_proposal` keeps the floor by leaving the stored state unchanged; its unlock is
-confined to the working copy used for the parent and anchor. -/
-theorem floor_acProposal {A : ACState sp.n}
-    (h : ∃ l ∈ A.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ (acProposal sp A Φ t).1.locks, l.slot = j ∧ m ≤ l.expiry ∧
-      ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  simpa only [acProposal_state] using h
 
 /-- **The floor lemma of an AC call.** A call of the AC at time `t ≥ 0` with a well-formed frame
 `Φ` keeps the floor: if `A.locks` holds a lock of slot `j` and expiry `≥ m` on a block `⪰ B₀`

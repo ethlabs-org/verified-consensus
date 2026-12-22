@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.Handlers
 public import ConsensusLean.Spec.Model.System
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 public import Mathlib.Tactic.DeriveCountable
 public import Mathlib.Logic.Equiv.List
 public import Mathlib.Data.Finset.Sort
@@ -95,6 +95,13 @@ def msgRole {n : Nat} : Message n → Role
   | .ptc v => .ptc v.slot
   | .bid _ | .envelope _ => .builder
   | .observation _ => .localDuty
+
+/-- A message to sign, with the role it is signed in: its own, whatever duty sends it. -/
+def withRole {n : Nat} : Model.Msg (Item n) (Body n) × List (Object n) →
+    Role × Model.Msg (Item n) (Body n) × List (Object n)
+  | (m, cs) => (match m with
+      | .item i => .proposer i.slot | .data (.ac m) => msgRole m
+      | .data (.fg _) => .fg | _ => .localDuty, m, cs)
 
 def authentic {n : Nat} (o : Object n) (msg : Message n) : Prop := match msg with
   | .head v => o.auth = .signed v.signer (.c1 v.slot)
@@ -494,7 +501,7 @@ open Classical in
 duty, so signature validation and first receipt stamps use the arrival time. -/
 noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema := fun p =>
   let slot := fun t : Time => (t / (4*p.ΔAC)).toNat
-  { State := Family.Local ep p, Durable := Family.Local ep p
+  { State := Family.Local ep p
     Role := Role, Duty := Duty, Item := Wire.Item p.n, Body := Wire.Body p.n
     decRole := inferInstance, decItem := Classical.decEq _, decBody := Classical.decEq _
     cntItem := inferInstance
@@ -502,9 +509,6 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     role := fun d => match d with
       | .propose s => .proposer s | .offer _ | .release => .builder
       | .attest => .fg | _ => .localDuty
-    candidateRole := fun _ m => match m with
-      | .item i => .proposer i.slot | .data (.ac m) => Wire.msgRole m
-      | .data (.fg _) => .fg | _ => .localDuty
     participationRole := fun t => some (.c1 (slot t))
     duties := fun t => [.tick t] ++
       (if t > 0 ∧ t % (4*p.ΔAC) = 0 then [.propose (slot t)] else []) ++
@@ -515,12 +519,11 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     clock := fun L t tx => {L with
       time := t, relay := [], atTick := true
       node := {L.node with ac := {L.node.ac with input := Blocks.encodeTxs tx}}}
-    act := Family.act
+    act := fun L d => let a := Family.act L d; (a.1, a.2.map Wire.withRole)
     process := fun L o ds => {L with atTick := false, relay := [], inbox := L.inbox ++ [(o,ds)]}
     recordOwn := Family.recordOwn
     gossip := fun L _ => if L.relay.isEmpty then [] else [(.data .forwarded,L.relay)]
-    durable := id
-    restore := fun k L t => {L with
+    restart := fun k L t => {L with
       time := t, pending := [], inbox := [], outbox := [], atTick := false
       node := (Goldilocks.Node.restart k L.node t).1}
     out := fun o L => Family.out L o

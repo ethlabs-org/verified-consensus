@@ -130,7 +130,7 @@ theorem frame_relay_before_at {ini}
     rw [(rc.cutLaw y j _ (Compose.projAC_callAt.mp hcy) hy).1]
     rfl
   rcases frame_block_acceptance_at rc hx hcx hB with hgB | ⟨k, hk, hxk, ha⟩
-  · obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_callU sp hac.localRun.toU hy j elly hc'
+  · obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_call sp hac.localRun hy j elly hc'
     have he : B = G := (Compose.Growing.honest_blocks_coherent rc hnc).1
       ((Compose.Growing.frameIn_at rc hnc hx hcx).2 hB)
       (RunTrace.honestBlocks_upTo_subset rc.time_mono hd hG)

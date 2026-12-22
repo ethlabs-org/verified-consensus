@@ -7,10 +7,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.RecordLoc
 /-! # The Sleepy invariant from its two remaining named inputs
 
 `SleepyInvariant` (event safety and directional read extension) on a Sleepy run under AC service
-through the horizon with anchored frames: event safety is `sleepy_eventSafety`, and read
-extension is `sleepy_read_extension_of_lockSeed` with event safety and `headExtends`
-discharged. The named inputs left are `RecordLockSeed` (the conclusion of
-`optimistic_select_held_expiry`) and `SameSlotFullCover` (the FULL tip case);
+through the horizon with anchored frames: event safety is `sleepy_eventSafety`, and read extension
+is `sleepy_read_extension_of_lockSeed` with event safety and `headExtends` discharged. The named
+inputs left are `RecordLockSeed` and `SameSlotFullCover` (the FULL tip case);
 `sleepyInvariant_of_fullCover` discharges the seed (`recordLockSeed_of_sleepy`). -/
 
 public section

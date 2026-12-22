@@ -45,7 +45,7 @@ theorem optimistic_supporter_le_at
   have hzH : z ∈ H (tr.time r) := by_contra fun h => hz ⟨hOK hzO, h⟩
   rw [← hsl] at hzO
   obtain ⟨v, hv, rfl, R, hR, hRr, hBR⟩ := hzO
-  obtain ⟨hvs, q, hqr, e, he, rfl⟩ := AC.optimisticPoint_pool_voteU hr.toU hx hpt hv hzH
+  obtain ⟨hvs, q, hqr, e, he, rfl⟩ := AC.optimisticPoint_pool_vote hr hx hpt hv hzH
   have hframe := (AC.frameIn_of_callAt hr.localRun hx hpt.1).2
   exact ⟨_, q, e, hqr, hac.localRun.antitone (hac.localRun.time_mono hqr) hzH,
     (AC.upTo_voteAt.mp he).2, hvs.trans hsl, R, hframe hR, hRr, hBR.mono hframe⟩
@@ -98,8 +98,8 @@ theorem optimistic_sources_compatible_at
   have hz := not_not.mp hz
   have hzr := hac.localRun.antitone (le_max_left _ _) hz
   have hzq := hac.localRun.antitone (le_max_right _ _) (hvz ▸ hz)
-  obtain ⟨hvs, i, _, e, he, rfl⟩ := AC.optimisticPoint_pool_voteU hr.toU hx hpt hv hzr
-  obtain ⟨hvs', i', _, e', he', rfl⟩ := AC.optimisticPoint_pool_voteU hq.toU hy hpt' hv' hzq
+  obtain ⟨hvs, i, _, e, he, rfl⟩ := AC.optimisticPoint_pool_vote hr hx hpt hv hzr
+  obtain ⟨hvs', i', _, e', he', rfl⟩ := AC.optimisticPoint_pool_vote hq hy hpt' hv' hzq
   rw [hvz] at he'
   obtain ⟨hit, he₀⟩ := AC.upTo_voteAt.mp he
   obtain ⟨hit', he₀'⟩ := AC.upTo_voteAt.mp he'
@@ -107,7 +107,7 @@ theorem optimistic_sources_compatible_at
     ⟨hit.trans (le_max_left _ _), he₀⟩
   have heD' := (AC.upTo_voteAt (d := max (tr.time r) (tr.time q))).mpr
     ⟨hit'.trans (le_max_right _ _), he₀'⟩
-  obtain ⟨_, rfl⟩ := AC.one_vote_per_slotU sp _ _ _ _ hd.localRun.toU _ hz i i' e e' heD
+  obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp _ _ _ _ hd.localRun _ hz i i' e e' heD
     heD' (hvs.trans hvs'.symm)
   obtain rfl : R = R' := hac.localRun.coherent.1 (hU hR) (hU' hR') (hRr.trans hRr'.symm)
   exact AC.anc_total hac.localRun.coherent (hCR.mono hU) (hDR.mono hU')

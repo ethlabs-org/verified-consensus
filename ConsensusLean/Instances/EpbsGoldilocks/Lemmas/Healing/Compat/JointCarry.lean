@@ -30,9 +30,9 @@ fast-source induction (Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:96
 The beacon-level argument is `AC.tryHead_carry` (Carry.lean), at the state `A` that the
 emitting `tryHead` reads (`walkInput_of_head_cast_decl`). This file reduces the run-level step to
 that call:
-* the vote-domain disjunction: when the lock's beacon `P` is below the voter's finalized block
-  at the cut, or at the cast, the ballot is above `P` (`ballotAbove_of_le_F`, and the first
-  disjunct of `CastCover`), as in stock's first branch (FastVotes.lean:83-85);
+* the vote-domain disjunction: when the lock's beacon `P` is below the voter's finalized block at
+  the cut, or at the cast, the ballot is above `P` (the first disjunct of `CastCover`), as in
+  stock's first branch (FastVotes.lean:83-85);
 * otherwise `CastCover` supplies `tryHead_carry`'s premises in the cast frame, and the
   conclusion, ancestry in the erased cast frame, is moved to the honest blocks
   (`ballotAbove_of_cast`). -/
@@ -396,9 +396,8 @@ theorem castWalkDomain_iff {g z : Time} : CastWalkDomain r g rh z ↔
         ∀ x, Extends q.frame ⟨q.frame.F.root, .pending⟩ x →
           Extends q.frame x ⟨(eraseBlock P).root, .pending⟩ → d x := Iff.rfl
 
-/-- **A cast above the cast store's finalized block** is above every honest block below it
-(`ballotAbove_of_le_F` at the cast store): the cast target names a block of the cast frame, which
-descends from the frame's finalized block. -/
+/-- **A cast above the cast store's finalized block** is above every honest block below it: the cast
+target names a block of the cast frame, which descends from the frame's finalized block. -/
 theorem ballotAbove_of_le_castF (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j) (hqa : q.emittedHead = some a)
@@ -502,7 +501,7 @@ theorem castCover_iff {z : Time} {Q : Lock → Nat → Prop} :
   Iff.rfl
 
 /-- **Named input: the pre-cast locks are on `P`'s line** (the source of stock's `hlocks`,
-`locks_compatibleU`, Goldilocks/Lemmas/AC/Steps/Unlock.lean:115; the later-slot form of S4's
+`locks_compatible`, Goldilocks/Lemmas/AC/Steps/Unlock.lean:115; the later-slot form of S4's
 `castLocks_comparable`, Batch/CastLocksLine.lean). Under the premises of `LockCarryCore`, at a
 pre-cast state `A` of the cast with the lock provenance of `walkInput_of_head_cast_locks_own`
 that has not voted in the cast's slot nor pooled the cast, every lock of `A` of the batch slot or

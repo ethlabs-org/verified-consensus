@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OutboxShape
@@ -474,12 +475,12 @@ section Run
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-private theorem mem_signedCandidate {r : (epbsSystem ep V).Run} {v : V}
+private theorem mem_signedMsgs {r : (epbsSystem ep V).Run} {v : V}
     {d : (protoOf (epbsFamily ep) r.1).Duty}
     {cs : List (Msg (protoOf (epbsFamily ep) r.1).Item (protoOf (epbsFamily ep) r.1).Body ×
       List (protoOf (epbsFamily ep) r.1).Object)} {o : (protoOf (epbsFamily ep) r.1).Object}
-    (ho : o ∈ r.2.signedCandidate v d cs) : ∃ c ∈ cs, o.msg = c.1 := by
-  unfold Run.signedCandidate at ho
+    (ho : o ∈ r.2.signedMsgs v d cs) : ∃ c ∈ cs, o.msg = c.1 := by
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at ho
   split at ho
   · obtain ⟨⟨m, ps⟩, hc, he⟩ := List.mem_filterMap.mp ho
     dsimp only at he
@@ -541,14 +542,14 @@ theorem lockSlot_proposalRead (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V
       rw [hem] at hc
       cases hc
   suffices h : ReadInv s t (r.2.dutyStep v ⟨P, nd.seen⟩ (.tick t)).1.st from ⟨h.1, h.2.1⟩
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   swap
   · exact hP
   · refine releaseAll_invariant (ReadInv s t) _ _ ⟨(Family.act P (.tick t)).1, nd.seen⟩ _ ?_ hact
     intro L o ds ho hL
     have ho' := mem_releaseAll ho
-    obtain ⟨c, hc, hoc⟩ := mem_signedCandidate ho'
+    obtain ⟨c, hc, hoc⟩ := mem_signedMsgs ho'
     rcases houts c hc with hcP | ⟨f, rfl⟩
     swap
     · obtain ⟨t', hf⟩ := forwardCandidate_msg f

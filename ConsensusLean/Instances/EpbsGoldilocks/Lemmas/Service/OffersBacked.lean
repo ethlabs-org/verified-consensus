@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledCut
@@ -446,7 +447,7 @@ theorem proposal_read_fields {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
   · exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   refine releaseAll_invariant (P := protoOf (epbsFamily ep) r.1) Q _ _ _ _ ?_ ?_
   · intro L o ds ho hL
-    obtain ⟨m, parts, hc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp
+    obtain ⟨m, parts, hc, -, -, rfl⟩ := r.2.mem_signedCandidate_msgs.mp
       (releaseAll_subset (P := protoOf (epbsFamily ep) r.1) _ _ _ _ _ ho)
     rcases List.mem_append.mp hc with hc | hc
     · change (m, parts) ∈ P.outbox ++ _ at hc

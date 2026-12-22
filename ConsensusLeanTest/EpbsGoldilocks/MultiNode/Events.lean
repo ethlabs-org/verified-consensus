@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Admit
 
 @[expose] public section
@@ -93,12 +94,14 @@ theorem hds_basic {ph : Bool} {v : V2} {t : Nat} (ht5 : t ≤ 5) (h2 : t = 2 →
     (h4 : t = 4 → v = 1) (hs0 : ph = false → sp2.slot t = 0 ∨ (t : Int) = 4) :
     ∀ d ∈ P2.duties t, base2.ownKey v ∈ base2.sel (P2.role d) → ∀ (R' : Req) (L : Loc),
       Inv b it (base2.ownKey v) ph t R' L →
-      Inv b it (base2.ownKey v) ph t R' (P2.act L d).1 ∧ OutGood b it ph R' (P2.act L d).2 := by
+      Inv b it (base2.ownKey v) ph t R' (Family.act L d).1 ∧
+        OutGood b it ph R' (Family.act L d).2 := by
   have hs0' : ph = false → sp2.slot ((t : Nat) : Int) = 0 ∨ ((t : Nat) : Int) = 4 := hs0
   intro d hd hk R' L hL
   have hplain :
       d = .tick (t : Int) ∨ d = .receive (t : Int) ∨ d = .release ∨ d = .attest ∨ d = .retry →
-      Inv b it (base2.ownKey v) ph t R' (P2.act L d).1 ∧ OutGood b it ph R' (P2.act L d).2 := by
+      Inv b it (base2.ownKey v) ph t R' (Family.act L d).1 ∧
+        OutGood b it ph R' (Family.act L d).2 := by
     rintro (rfl | rfl | rfl | rfl | rfl)
     · exact hL.act_tick hs0'
     · exact hL.act_receive
@@ -166,22 +169,23 @@ theorem act_offer1 (hk : L1t.key = k1) :
   rfl
 
 theorem act_offer1' {nd : Model.Node P2} (hnd : nd.st = L1t) (hk : L1t.key = k1) :
-    P2.act nd.st (.offer 1) = ({L1t with offered := (bid1, L1t.node.ac.input) :: L1t.offered},
+    Family.act nd.st (.offer 1) = ({L1t with offered := (bid1, L1t.node.ac.input) :: L1t.offered},
       [(.data (.ac (.bid bid1)), [])]) := by
   obtain ⟨st, seen⟩ := nd
   subst hnd
   exact act_offer1 hk
 
 theorem signed_bid :
-    base2.signedCandidate 1 (.offer 1) [(Msg.data (Wire.Body.ac (Message.bid bid1)), [])] =
+    base2.signedMsgs 1 (.offer 1) [(Msg.data (Wire.Body.ac (Message.bid bid1)), [])] =
       [oBid] := by
+  rw (config := {transparency := .default}) [Run.signedMsgs_eq]
   rfl
 
 /-- The offer duty of `k1` at time `2` releases `oBid`. -/
 theorem dutyStep_offer {nd : Model.Node P2} (hnd : nd.st = L1t) (hk : L1t.key = k1) :
     oBidE ∈ (base2.dutyStep 1 nd (.offer 1)).2 := by
   have hsel : base2.ownKey 1 ∈ base2.sel (P2.role (.offer 1)) := Finset.mem_univ _
-  erw [Run.dutyStep_eq, ite_eq_left_of_eq_true _ _ (eq_true hsel), act_offer1' hnd hk]
+  erw [Run.dutyStep_msgs, ite_eq_left_of_eq_true _ _ (eq_true hsel), act_offer1' hnd hk]
   dsimp only
   erw [signed_bid]
   simp only [Model.releaseAll]
@@ -215,7 +219,8 @@ theorem tick_offer (h : Inv bid1 it k1 false 1 (Rs R (runA.stateBefore 5 1).seen
     (fun hk => absurd (sel_local (Or.inr (Or.inl rfl))) hk) (fun _ => by
       have hA := h1.act_offer (s := 1) (fun _ => rfl)
       have hmem : (bid1, bid1.digest) ∈
-          (P2.act (base2.dutyStep 1 nd1c (.tick ((2 : Nat) : Int))).1.st (.offer 1)).1.offered := by
+          (Family.act (base2.dutyStep 1 nd1c (.tick ((2 : Nat) : Int))).1.st
+            (.offer 1)).1.offered := by
         erw [act_offer1' rfl hkey]; exact List.mem_cons_self
       exact ⟨hA.1.addOffered hmem, hA.2⟩)
   obtain ⟨h3, g3⟩ := Inv.dutyStep (v := 1) (d := .receive ((2 : Nat) : Int)) hs0 (fun _ => h2)
@@ -260,6 +265,8 @@ theorem process_single (L : Loc) {o : Wire.Object pub2.n} (hc : o.carried = [])
   rw [hn, hp]
   rfl
 
+-- The proof below uses a delivery only through `Inv.deliver_of`.
+attribute [local irreducible] Run.deliver
 
 /-- The delivery of `oBid` to `k0` at time `2`: it then holds `bid1`. -/
 theorem deliver_bid {nd : Model.Node P2} (h : Inv bid1 it k0 false 2 (Rs R nd.seen) nd.st)

@@ -406,8 +406,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **An honest HEAD names a block of slot at most its own, PENDING at equality.** Every honest
 block with the root of an emitted HEAD's target has slot at most the HEAD's, and the target is
-PENDING when the slots are equal. (The `headStamp` shape gate, Spec/AC.lean:104-106, and the
-lock shape that `anchor_pending_at_origin` assumes, AC/Agree.lean.) -/
+PENDING when the slots are equal. (The `headStamp` shape gate, Spec/AC.lean:104-106.) -/
 def HonestTargetSlot (r : (epbsSystem ep V).Run) : Prop :=
   ∀ a j, EmittedAt r a j → ∀ B ∈ HonestBlocks r, B.root = a.target.root →
     B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)

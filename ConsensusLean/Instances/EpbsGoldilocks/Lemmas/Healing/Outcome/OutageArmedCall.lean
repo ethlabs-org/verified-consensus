@@ -29,10 +29,10 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 /-! # The armed node at an actual AC call of the outage
 
-At each logged AC call of an event that holds the retargeted seed lock at `x` with `a ⪯ x`,
-either the call frame's finalized root covers `a`, or `a` is above the call frame's finalized
-root, in that frame, in the call's AC domain, and the lock target `x` is rooted in the frame
-(`outage_armed_call_replay`). The coarser `outage_armed_call` suffices at event exit.
+At each logged AC call of an event that holds the retargeted seed lock at `x` with `a ⪯ x`, either
+the call frame's finalized root covers `a`, or `a` is above the call frame's finalized root, in that
+frame, in the call's AC domain, and the lock target `x` is rooted in the frame
+(`outage_armed_call_replay`).
 
 The finalized root of the call frame is comparable with `a` (a narrow input). When it is above
 `a`, it is below the post-event finalized root (`fgBeforeCall_F_anc`). Otherwise the lock

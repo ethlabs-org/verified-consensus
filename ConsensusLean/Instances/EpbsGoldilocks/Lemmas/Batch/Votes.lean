@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.SysLog
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.BatchMajority
+import Mathlib.Data.Finset.Card
+import ConsensusLean.Init
 
 /-! # Signers in a healthy HEAD batch -/
 

@@ -419,7 +419,7 @@ private theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {
   obtain ⟨X, ⟨hX, hFX⟩, rfl⟩ := hB
   exact ⟨X, hX, hFX, (eraseBlock_root' X).symm.trans hBr⟩
 
-/-- **`ReadDomainAlong` in a sleepy run, for reads below their record, given readiness of a FULL
+/-- **The read stays in the walk domain, for reads below their record, given readiness of a FULL
 record at the call.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to
 `k`, the call store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s;
 its finalized tip is below `x` (the post-event tip is anchored and not above `x`); honest rows

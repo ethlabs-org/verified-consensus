@@ -45,9 +45,9 @@ public section
 In a run drained at `u`, the honest parent `R` of an honest proposal `B`
 of a slot after `u` lies above the target block `X` of the reset's high joint lock `l`
 (`highSeed_of_drained_held`): `l`'s target refines `⟨B, PENDING⟩` (`runExtends_proposal_of_highLock`
-with the seat witness `seatTarget_above_F`), and `X` is of slot at most `l.slot < B.slot`, so
-`X ≠ B`. `X` is held above the reset height, so `R` is above it in every store holding `R`
-(`parent_highAnchor_of_drained`, `proposalParentHigh_of_drained`).
+with the seat witness `seatTarget_above_F`), and `X` is of slot at most `l.slot < B.slot`, so `X ≠
+B`. `X` is held above the reset height, so `R` is above it in every store holding `R`
+(`parent_highAnchor_of_drained`).
 
 The proposal itself is high (`highAt_proposal_of_drained`). So a fast lock on `⟨B, PENDING⟩` of
 slot `B.slot` is a high joint lock, carried by every later honest ballot cast by `z`

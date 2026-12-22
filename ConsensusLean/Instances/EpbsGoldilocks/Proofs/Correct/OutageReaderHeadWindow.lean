@@ -21,16 +21,15 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The in-window outage reader head
 
-The raw head at a post-recovery read cut extends the source read `a` when the scored
-declaration's voting deadline is inside the arming window: the walk follows a strict, unique,
-resolved majority above `a` (`headReadAtCut_extends_of_majority`). Every honest ballot of the
-scored slot is cast by its deadline and served, with its block, strictly before the support
-cutoff, so it is held and resolved at the cut; counting at the read time, the participants are
-ready holders or outage opponents with fewer opponents than holders, and each holder's cast
-extends `a` by the slot-indexed carry (`OutagePostWindowCarry`; at the first restored slot
-through its awake clause, from readiness at the cast deadline). The anchor comparison, the
-domain along the anchor-to-`a` path and the split clause are the named input
-`OutageReaderHeadDomain`. -/
+The raw head at a post-recovery read cut extends the source read `a` when the scored declaration's
+voting deadline is inside the arming window: the walk follows a strict, unique, resolved majority
+above `a` (`headReadAtCut_extends_of_majority`). Every honest ballot of the scored slot is cast by
+its deadline and served, with its block, strictly before the support cutoff, so it is held and
+resolved at the cut; counting at the read time, the participants are ready holders or outage
+opponents with fewer opponents than holders, and each holder's cast extends `a` by the slot-indexed
+carry (at the first restored slot through its awake clause, from readiness at the cast deadline).
+The anchor comparison, the domain along the anchor-to-`a` path and the split clause are the named
+input `OutageReaderHeadDomain`. -/
 
 public section
 

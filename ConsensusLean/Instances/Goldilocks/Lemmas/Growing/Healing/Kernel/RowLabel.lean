@@ -138,7 +138,7 @@ theorem row_origin_not_current_at
       · simpa only [max_eq_left h] using hvj
     have hrmax := (hac.upTo (d := max (tr.time j') (tr.time k))
       ((rc.time_nonneg j').trans (le_max_left _ _))).localRun
-    have := (AC.one_vote_per_slotU sp _ _ _ _ hrmax.toU y hmax j' k e' e
+    have := (AC.one_vote_per_slot sp _ _ _ _ hrmax y hmax j' k e' e
       (AC.upTo_voteAt.mpr ⟨le_max_left _ _, ℓv, hcv⟩)
       (AC.upTo_voteAt.mpr ⟨le_max_right _ _, ell, hc⟩) hes).1
     omega
@@ -161,7 +161,7 @@ theorem row_origin_label_lt_at
   have hr := ((Compose.Growing.goldilocks_ac_projection_from rc hp.noColl).upTo
     (rc.time_nonneg k)).localRun
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hk : e.msg.slot = sp.slot (tr.time k) := (AC.castAt_specU hr.toU hy hc').2.1
+  have hk : e.msg.slot = sp.slot (tr.time k) := (AC.castAt_spec hr hy hc').2.1
   have htr : tr.time r ≤ tr.time k := rc.time_mono (by omega)
   obtain ⟨_, _, ⟨CV, ellw, D, _, hfl, _⟩, _⟩ := ho
   rcases hfl with ⟨ell', C, ⟨-, -, ht, -⟩, -⟩ | hopt

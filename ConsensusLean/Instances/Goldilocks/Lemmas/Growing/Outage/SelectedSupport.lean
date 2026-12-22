@@ -49,7 +49,7 @@ theorem frame_anc_accepted_at_with {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.ti
     {X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hXB : Anc (tr.HonestBlocksAt H) X B) :
     X.root = sp.genesisRoot ∨ ∃ k ≤ i, tr.projAC.AcceptAt y k X := by
-  rcases frame_anc_acceptedU (D.acRun.upTo (D.hrun.time_nonneg i)).localRun.toU hy i ℓ
+  rcases frame_anc_accepted (D.acRun.upTo (D.hrun.time_nonneg i)).localRun hy i ℓ
       ((Trace.upTo_callAt_of_le _ le_rfl).mpr hc) B hB X hXB with h | ⟨k, hk, hA⟩
   · exact Or.inl h
   · exact Or.inr ⟨k, hk, (ACTrace.upTo_acceptAt.mp hA).2⟩
@@ -63,15 +63,15 @@ theorem honest_vote_restarts_at_with {s : Nat} {y : Fin sp.n} {i : Nat}
       sp.ts s + 4 * sp.Δ ≤ tr.time i := by
   have hr := (D.acRun.upTo (D.hrun.time_nonneg i)).localRun
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  obtain ⟨_, hslot, hjoin, _⟩ := AC.castAt_specU hr.toU hy hc'
+  obtain ⟨_, hslot, hjoin, _⟩ := AC.castAt_spec hr hy hc'
   have hti : sp.slot (tr.projAC.time i) = s + 1 := hslot ▸ hs
   change sp.slot (tr.time i) = s + 1 at hti
   have hjp : AC.joined sp ((tr.projAC.upTo (tr.time i)).post i) (tr.time i) := by
     unfold AC.joined
-    rw [AC.restartTime_of_castAtU hr.toU hy hc']
+    rw [AC.restartTime_of_castAt hr hy hc']
     exact hjoin
   refine ⟨fun c hci hrc => ?_, ?_⟩
-  · have h := (AC.joined_awakeU sp _ _ _ _ hr.toU y hy i ℓ hc'.1 hjp).2 c hci
+  · have h := (AC.joined_awake sp _ _ _ _ hr y hy i ℓ hc'.1 hjp).2 c hci
       ((ACTrace.upTo_restartAt (tr := _)).mpr ⟨D.hrun.time_mono hci, hrc⟩)
     change tr.time c ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) at h
     rw [hti, show (((s + 1 : Nat) : Int) - 1) = (s : Int) by push_cast; ring] at h
@@ -149,7 +149,7 @@ theorem slowLock_extending_vote_at_with {x : Fin sp.n} {i : Nat}
     have hrk := D.hrk
     obtain ⟨S, hS, hsaved, hLbS⟩ := hsave (D.j₀ : Int) (by omega) (by omega)
     obtain ⟨k', hk'c, C', CV', hC', hroot⟩ :=
-      AC.saved_resultU hr.localRun.toU D.hrun.vstart hx c D.j₀ hsaved
+      AC.saved_result hr.localRun D.hrun.vstart hx c D.j₀ hsaved
     obtain ⟨ℓ', hu', hconf, _⟩ := id hC'
     have hC'mem := (AC.frameIn_of_callAt hr.localRun hx hu'.1).2 (AC.deepest_mem hconf).1.1
     obtain rfl : C' = S := hr.localRun.coherent.1 hC'mem (hΦU hS) hroot

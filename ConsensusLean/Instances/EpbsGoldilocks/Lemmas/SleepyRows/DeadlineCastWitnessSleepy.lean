@@ -18,11 +18,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # The cast witness of a Sleepy deadline cast
 
 The Sleepy supplier of `DeadlineCastWitness` (`deadlineCastWitness_sleepy`): `castWitness_of_ready`
-with the proposal in the cast frame (`DeadlineCastMem`) and the FULL ancestors of the proposal
-ready in every input keeping the cut's payload receipts (`deadline_full_line_ready_sleepy`, the
-Sleepy analogue of `cast_fullLine_ready_of_floor_at`: the proposal's line is stored by the caster
-before the deadline, and accepting its ancestry supplied the samples, as
-`cast_full_line_ready_svc` for an earlier slot). -/
+with the proposal in the cast frame (`DeadlineCastMem`) and the FULL ancestors of the proposal ready
+in every input keeping the cut's payload receipts (`deadline_full_line_ready_sleepy`, the Sleepy
+analogue of `cast_fullLine_ready_of_floor_at`: the proposal's line is stored by the caster before
+the deadline, and accepting its ancestry supplied the samples). -/
 
 public section
 

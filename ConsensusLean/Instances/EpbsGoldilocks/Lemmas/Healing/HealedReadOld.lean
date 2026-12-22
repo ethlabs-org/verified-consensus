@@ -41,9 +41,8 @@ unanimity, at a reader's later ready cut `k` past `d = ts(B.slot) + 6Δ`:
   (adversarial checks §66): every honest row above the reset height is sourced by a reset-family
   lock comparable with the source, so the floor is below `x`'s beacon and that beacon has a
   viable descendant on `x`'s refined line;
-* `laterWalk_of_line`: the raw-walk premises of the later score window
-  (`healedHeadCovers_of_later_window`) for a node `x` below a held honest beacon `b` whose
-  line every later horizon-honest ballot keeps (`LineKeptByHonest`), given `x` compatible with
+* the raw-walk premises of the later score window for a node `x` below a held honest beacon `b`
+  whose line every later horizon-honest ballot keeps (`LineKeptByHonest`), given `x` compatible with
   the live stored locks. -/
 
 public section

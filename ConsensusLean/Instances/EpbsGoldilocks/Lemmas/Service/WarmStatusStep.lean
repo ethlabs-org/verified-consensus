@@ -13,19 +13,18 @@ public section
 
 /-! # The status step of the written locks, without a seed
 
-`StatusCarryStepIH` over the written locks of floor `σ` (`WrittenAny r σ z`), assembled per cast
-as in the seeded window version (`statusCarryStepIH_writtenAny`), with the seed's three uses taken
-as inputs: the floor facts (`1 ≤ σ`, `g ≤ ts(σ − 1)`, the committee bound at `σ`), the finalized
-case (`StatusFinalCase`) and the anchor with the induction hypothesis (`StatusAnchorInputIH`). The
-readiness is derived from service (`statusReadyInput_writtenAny`) and the cover from the counted
-ballot (`statusCoverAt_writtenAny`).
+`StatusCarryStepIH` over the written locks of floor `σ` (`WrittenAny r σ z`), assembled per cast as
+in a seeded window, with the seed's three uses taken as inputs: the floor facts (`1 ≤ σ`, `g ≤ ts(σ
+− 1)`, the committee bound at `σ`), the finalized case (`StatusFinalCase`) and the anchor with the
+induction hypothesis (`StatusAnchorInputIH`). The readiness is derived from service
+(`statusReadyInput_writtenAny`) and the cover from the counted ballot.
 
 Over effective targets (`effTarget`), the status step is asked only of the written locks whose
 effective target is the raw one (`WrittenRetained`: some honest exact-target ballot of the lock's
-slot chose the target, or none exists); a demoted target is PENDING in effect and needs only
-beacon ancestry. On that family the finalized case and the walk domain are unconditional in a frame
-window (`statusFinalCase_warmFloor_eff`, `statusDomainInput_warmFloor_eff`), so the step
-(`statusCarryStepIH_writtenRetained_warm`) takes only the anchor input. -/
+slot chose the target, or none exists); a demoted target is PENDING in effect and needs only beacon
+ancestry. On that family the finalized case and the walk domain are unconditional in a frame window
+(`statusFinalCase_warmFloor_eff`, `statusDomainInput_warmFloor_eff`), so the step takes only the
+anchor input. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -40,9 +39,9 @@ def WrittenRetained (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) (L : Lock)
 theorem writtenRetained_iff {σ : Nat} {z : Time} {L : Lock} {n : Nat} :
     WrittenRetained r σ z L n ↔ WrittenAny r σ z L n ∧ SupportersChoseTarget r L := Iff.rfl
 
-/-- **The status step of a family of retained written locks at a warm floor of a frame window**
-(`statusCarryStepIH_writtenRetained_warm` for any family `Q` inside `WrittenRetained`, such as
-the retained locks with held provenance for slow members). -/
+/-- **The status step of a family of retained written locks at a warm floor of a frame window** (for
+any family `Q` inside `WrittenRetained`, such as the retained locks with held provenance for slow
+members). -/
 theorem statusCarryStepIH_of_writtenRetained_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
@@ -101,7 +100,7 @@ theorem statusCarryStepIH_of_writtenRetained_warm {g : Time} {s₀ N M : Nat} {t
     have h := statusDomainInput_warmFloor_eff hh hnet hb hW hg hL.1 (by rw [he]; exact hst) hc
       hjz hlt hq hqe (by rw [he]; exact hroot) hd
     rwa [he] at h
-  -- the cover at the cast (`statusCoverAt_writtenAny` over the retained family)
+  -- the cover at the cast, over the retained family
   have hCover : ∀ q ∈ Reads.talliesAt r (r.2.key c.signer) j, q.emittedHead = some c →
       (∃ B ∈ q.frame.tree, B.root = L.target.root) →
       (∃ S K : Finset (Fin (Fintype.card V)), S ⊆ K ∧ q.heads.participants ⊆ K ∧

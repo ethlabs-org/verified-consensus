@@ -26,13 +26,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 
 /-! # Fast locks are carried, jointly with the FG viability of their lines
 
-Honest voters enter the beacon subtree of a fast lock only if it is FG-viable in their walk
-domain, and the FG viability of a line needs every honest FG attestation above the reset height
-to name a block on it, which in turn needs the fast locks that source those attestations to be on
-it. The two are proved together (`ballotAbove_of_joint`), following stock's
-`fast_source_votes_of_domain_before_at` (Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:43):
-for a fixed lock `L`, by strong induction on the emission index of a later honest ballot, with an
-outer strong induction on `L`'s slot.
+Honest voters enter the beacon subtree of a fast lock only if it is FG-viable in their walk domain,
+and the FG viability of a line needs every honest FG attestation above the reset height to name a
+block on it, which in turn needs the fast locks that source those attestations to be on it. The two
+are proved together, following stock's `fast_source_votes_of_domain_before_at`
+(Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:43): for a fixed lock `L`, by strong
+induction on the emission index of a later honest ballot, with an outer strong induction on `L`'s
+slot.
 
 At a ballot emitted at event `j`, `L`'s line is FG-viable in every store honest at cut `j`
 (`fg_line_viable_step` with `P` the beacon of `L`), once every honest attestation released before
@@ -47,12 +47,12 @@ with `L`:
 * `l'` earlier than `L`: an honest counted ballot of `L` is above `l'` by the outer induction.
 
 The step itself, from viability of `L`'s line to a ballot above `L`, is the AC carry
-(`LockCarryStep`: unlock against the counted ballots, then the head walk's majority into the
-lock's subtree). Comparisons are made among `HeldBlocks`, which holds every store, so that
+(`LockCarryCore`: unlock against the counted ballots, then the head walk's majority into the lock's
+subtree). Comparisons are made among `HeldBlocks`, which holds every store, so that
 `HonestTargetsOnLineBefore`, which quantifies over every store, follows.
 
 Inputs, over a lock family `Q`: `CountedBefore`, `SameSlotComparable`, `AttSourcedByLock`,
-`ResolvedRelay`, `LockLineSampled`, `VoterFinalizedOnLine` and `LockCarryStep`.
+`ResolvedRelay`, `LockLineSampled` and `LockCarryCore`.
 
 The family used is `HighLock`: the joint locks (`JointLock`, with the locks of the state the
 `.attest` duty reads) whose target names a block above the reset height, as stock's high origins.
@@ -105,10 +105,9 @@ holds by event `n`": at cut `n` (`HonestFastLock`), or, for an FG attestation re
 runs after the event's tick and receive duties, which can write a fast lock, so `AttSourcedByLock`
 cannot in general name a lock of the cut before the event. -/
 
-/-- **Named input: indexed provenance.** A fast lock held by `n` has an honest counted ballot of
-its slot, emitted at an event before `n`, whose target descends from the lock's beacon
-(`fastLockCounted_of_run` with `CommitteeHonestHalf`, the counted ballot emitted no later than the
-lock's write). -/
+/-- **Named input: indexed provenance.** A fast lock held by `n` has an honest counted ballot of its
+slot, emitted at an event before `n`, whose target descends from the lock's beacon (under
+`CommitteeHonestHalf`, with the counted ballot emitted no later than the lock's write). -/
 def CountedBefore (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) : Prop :=
   ∀ l n, Q l n → ∃ a j, j < n ∧ EmittedAt r a j ∧ a.slot = l.slot ∧
     BallotAbove r l.target.root a
@@ -182,11 +181,10 @@ theorem relayedHeads_iff {r : (epbsSystem ep V).Run} {s : Nat} {y : V} {k : Nat}
   Iff.rfl
 
 /-- At cut `k`, node `y` has resolved, before the slot-`(s+1)` freeze `ts s + 3Δ`, the target of
-every honest slot-`s` ballot above its finalized block (as `NetService.block` relays, stock
-S5Carry.lean:41-52): a received block of the target's root, and for a FULL target a
-received envelope binding such a block (the stamps `AC.State.targetStamp` reads,
-Spec/AC.lean:95-98). The resolution half of the unlock and walk counts, which read the
-resolved support of the voter's merged view (Spec/AC.lean:162-171). -/
+every honest slot-`s` ballot above its finalized block (as `NetService.block` relays): a received
+block of the target's root, and for a FULL target a received envelope binding such a block (the
+stamps `AC.State.targetStamp` reads, Spec/AC.lean:95-98). The resolution half of the unlock and walk
+counts, which read the resolved support of the voter's merged view (Spec/AC.lean:162-171). -/
 def RelayedResolved (r : (epbsSystem ep V).Run) (s : Nat) (y : V) (k : Nat) : Prop :=
   ∀ c j, EmittedAt r c j → c.slot = s → ∀ Bc ∈ HonestBlocks r, Bc.root = c.target.root →
     Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y k).node.fg.F Bc →

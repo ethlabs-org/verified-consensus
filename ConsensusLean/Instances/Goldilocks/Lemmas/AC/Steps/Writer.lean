@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -15,14 +16,12 @@ Under `Sync[t_s, τ]`, every slot-`s` vote that an honest voter `y` of slot `s +
 vote at `τ ≤ t_s + 5Δ` was admitted (and so forwarded) at a time in `[t_s, τ]`, and an honest
 writer `X` whose update of slot `s` runs at `t_s + 6Δ` (joined) processed it before: it is in
 `X`'s pool, or `X`'s two-vote cap refused it and the pool holds two distinct votes of its
-validator (`writer_poolU`). A slot-`s` vote of `y`'s merged view is in `y`'s pool at the read
+validator (`writer_pool`). A slot-`s` vote of `y`'s merged view is in `y`'s pool at the read
 point, or is a declared head vote counted there because `y`'s pool holds two distinct votes of its
 validator (`merged_declared_backing`); either way `X`'s pool covers it (`writer_merged`, A1.8's
 condition (d)). -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
@@ -37,33 +36,28 @@ private theorem optimistic_restartTime (A : ACState sp.n) (Φ : Frm sp.n FGP) (t
     (optimisticConfirmation sp A Φ t).restartTime = A.restartTime := by
   exact (optimistic_keeps A Φ t).2
 
-/-- `try_vote` with the unlock given keeps the restart time. -/
-theorem tryVote_restartTimeWith
-    {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) : (tryVoteWithM sp wm x L A Φ t).1.restartTime = A.restartTime := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs <;>
-    simp only [optimistic_restartTime,
-      admitVote_restartTime]
+/-- `try_vote` keeps the restart time. -/
+theorem tryVote_restartTime (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
+    (t : Time) : (tryVote sp x A Φ t).1.restartTime = A.restartTime := by
+  exact tryVote_ind (P := fun r => r.1.restartTime = A.restartTime) rfl (fun _ _ _ _ => by simp)
+    fun _ _ _ _ => by
+      simp only [optimistic_restartTime, admitVote_restartTime, votePoint_restartTime]
 
 theorem updateConfirmation_restartTime (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
     (s : Nat) : (updateConfirmation sp A Φ t s).restartTime = A.restartTime := by
   exact (updateConfirmation_keeps A Φ t s).2
 
-/-- A tick leaves the restart time, with the unlock given. -/
-theorem onTick_restartTimeWith
-    {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) : (acOnTickWithM sp wm x L A Φ t).1.restartTime = A.restartTime := by
-  unfold acOnTickWithM
+/-- A tick leaves the restart time. -/
+theorem onTick_restartTime (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
+    (t : Time) : (acOnTick sp x A Φ t).1.restartTime = A.restartTime := by
+  unfold acOnTick
   dsimp only
   split
   · rfl
   · split
-    · rw [updateConfirmationM_field ACState.restartTime (fun _ _ => rfl),
-        updateConfirmation_restartTime]
-      split <;> first | exact tryVote_restartTimeWith (wm := wm) _ _ _ _ | rfl
-    · split <;> first | exact tryVote_restartTimeWith (wm := wm) _ _ _ _ | rfl
+    · rw [updateConfirmation_restartTime]
+      split <;> first | exact tryVote_restartTime _ _ _ _ | rfl
+    · split <;> first | exact tryVote_restartTime _ _ _ _ | rfl
 
 theorem optimistic_pool (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (optimisticConfirmation sp A Φ t).pool = A.pool := by
@@ -71,40 +65,35 @@ theorem optimistic_pool (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
 
 /-! ## Over an AC trace -/
 
-/-- An honest vote is cast at most `Δ` after the start of its slot (`try_vote`'s guard), with the
-unlock given. -/
-private theorem cast_time_leU
-    {u : Nat → Set Lock} {ini} (hr : ACLocalRunU wm u H U tr ini) {y : Fin sp.n}
+/-- An honest vote is cast at most `Δ` after the start of its slot (`try_vote`'s guard). -/
+private theorem cast_time_le
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) : tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ := by
-  have hv : ∀ (A : ACState sp.n) (t : Time), (tryVoteWithM sp wm y (u i) A ℓ.frame t).2 ≠ [] →
-      t ≤ sp.ts (sp.slot t) + sp.Δ := by
-    intro A t h
-    by_contra ht
-    have hguard : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨
-        sp.ts (sp.slot t) + sp.Δ < t := Or.inr (Or.inr (lt_of_not_ge ht))
-    simp only [tryVoteWithM, tryVoteWith, hguard, ite_true] at h
-    exact h rfl
+  have hv : ∀ (A : ACState sp.n) (t : Time), (tryVote sp y A ℓ.frame t).2 ≠ [] →
+      t ≤ sp.ts (sp.slot t) + sp.Δ :=
+    fun A t => tryVote_ind (P := fun r => r.2 ≠ [] → t ≤ sp.ts (sp.slot t) + sp.Δ)
+      (absurd rfl) (fun _ _ _ _ => absurd rfl) fun _ _ h _ _ => h.time_le
   have hΦ : FrameOK ℓ.frame := by
     rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;>
       exact h.1.1
   obtain ⟨hc, he⟩ := hc
   have hx := hr.exec i ℓ hc.2 (hc.1 ▸ hy)
   rw [hc.1] at hx
-  have hne : (stepWithM sp wm y (u i) (tr.state y i) ℓ.frame (tr.time i)
+  have hne : ((goldilocksAC sp FGP).step y (tr.state y i) ℓ.frame (tr.time i)
       ℓ.call).2 ≠ [] := by
     rw [hx]; exact List.ne_nil_of_mem he
   generalize tr.state y i = A at hne
   generalize ℓ.call = c at hne
   cases c with
   | tick =>
-    change (acOnTickWithM sp wm y (u i) A ℓ.frame (tr.time i)).2 ≠ [] at hne
-    unfold acOnTickWithM at hne
+    change (acOnTick sp y A ℓ.frame (tr.time i)).2 ≠ [] at hne
+    unfold acOnTick at hne
     dsimp only at hne
     split at hne
     · exact absurd rfl hne
     · change (if tr.time i = sp.ts (sp.slot (tr.time i)) + sp.Δ then
-        tryVoteWithM sp wm y (u i) A ℓ.frame (tr.time i) else (A, [])).2 ≠ [] at hne
+        tryVote sp y A ℓ.frame (tr.time i) else (A, [])).2 ≠ [] at hne
       split at hne
       · exact hv _ _ hne
       · exact absurd rfl hne
@@ -134,9 +123,9 @@ theorem slot_window_of_forward {s : Nat} {τ τ' : Time} (hτ : 0 ≤ τ) (hsτ 
   omega
 
 /-- The writer's pool covers the voter's pool from `Sync[t_s, τ]` or from the service window up
-to the update, with the unlock given. -/
-private theorem writer_pool_of_syncU
-    {u : Nat → Set Lock} {ini} (hrun : ACRunU wm u proposer tr H U ini) {X : Fin sp.n}
+to the update. -/
+private theorem writer_pool_of_sync
+    {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n}
     (hX : X ∈ H) {i₀ s : Nat}
     {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
@@ -153,39 +142,39 @@ private theorem writer_pool_of_syncU
   have hts₂ : sp.ts (s + 2 : Nat) = sp.ts s + 8 * sp.Δ := by
     simp only [ACParams.ts]; push_cast; ring
   have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  obtain ⟨-, hys, hyj, -⟩ := castAt_specU hr hy hc
+  obtain ⟨-, hys, hyj, -⟩ := castAt_spec hr hy hc
   have hsi : sp.slot (tr.time i) = s + 1 := by omega
   -- the restarts of the voter up to its vote, and of the writer up to its update, are at or
   -- before `t_s`
   have hrsy : ∀ k ≤ i, tr.RestartAt y k → tr.time k ≤ sp.ts s := by
     have hj' : joined sp (tr.post i) (tr.time i) := by
-      unfold joined; rw [restartTime_of_castAtU hr hy hc]; exact hyj
+      unfold joined; rw [restartTime_of_castAt hr hy hc]; exact hyj
     intro k hk hrk
-    have := ((joined_awakeU sp) FGP H U tr hr y hy i ℓ hc.1 hj').2 k hk hrk
+    have := ((joined_awake sp) FGP H U tr hr y hy i ℓ hc.1 hj').2 k hk hrk
     rwa [hsi, hcast] at this
   have hrsX : ∀ k ≤ i₀, tr.RestartAt X k → tr.time k ≤ sp.ts s := by
     obtain ⟨hcX, htick, hti₀, hjX⟩ := hupd
     have he := hr.exec i₀ ℓX hcX.2 (hcX.1 ▸ hX)
     rw [hcX.1, htick] at he
     have hj' : joined sp (tr.post i₀) (tr.time i₀) := by
-      have hpost : tr.post i₀ = (acOnTickWithM sp wm X (u i₀)
+      have hpost : tr.post i₀ = (acOnTick sp X
           (tr.state X i₀) ℓX.frame (tr.time i₀)).1 :=
         (congrArg Prod.fst he).symm
-      unfold joined; rw [hpost, onTick_restartTimeWith]; exact hjX
+      unfold joined; rw [hpost, onTick_restartTime]; exact hjX
     have hsl : sp.slot (tr.time i₀) = s + 1 := by
       rw [hti₀]
       exact slot_of_mem sp (s + 1) (by rw [hts]; linarith) (by rw [hts₂]; linarith)
     intro k hk hrk
-    have := ((joined_awakeU sp) FGP H U tr hr X hX i₀ ℓX hcX hj').2 k hk hrk
+    have := ((joined_awake sp) FGP H U tr hr X hX i₀ ℓX hcX hj').2 k hk hrk
     rwa [hsl, hcast] at this
   intro v hv
-  have hvs : v.slot = s := state_pool_slotU sp hr hrun.vstart hy (k + 1) s v hv
-  rcases pool_originU hr hrun.vstart hy (k + 1) v (hvs ▸ hv) with
+  have hvs : v.slot = s := state_pool_slot sp hr hrun.vstart hy (k + 1) s v hv
+  rcases pool_origin hr hrun.vstart hy (k + 1) v (hvs ▸ hv) with
     ⟨k', hk', hsend, -, hsl⟩ | ⟨k', hk', ℓk, hck, hrk, -, B, hB, hvB⟩
   · have hsk : sp.ts s ≤ tr.time k' :=
       (ts_le_iff_le_slot sp (hr.time_nonneg k') s).2 (by rw [← hvs]; exact_mod_cast hsl)
     have hti : tr.time i ≤ sp.ts s + 5 * sp.Δ := by
-      have := cast_time_leU hr hy hc
+      have := cast_time_le hr hy hc
       rw [hsi, hts] at this; linarith only [this]
     have hki : tr.time k' ≤ tr.time i := hr.time_mono ((Nat.le_of_lt_succ hk').trans hk)
     have hrs : ∀ k'' ≤ i₀, tr.RestartAt X k'' → tr.time k'' ≤ tr.time k' :=
@@ -196,12 +185,12 @@ private theorem writer_pool_of_syncU
         (sp.slot t : Int) - 1 ≤ v.slot ∧ v.slot ≤ sp.slot t := by
       rw [hvs]; exact slot_window_of_forward (hr.time_nonneg k') hsk hki hti
     have hheld := hsync.elim
-      (fun h => sync_forwardU hr h hy hsend hsk hki hX hupd.1 hrs hdl hslot)
-      (fun h => sync_window_before_forwardU hr h hy hsend hsk hdl hX hupd.1 hrs hdl hslot)
+      (fun h => sync_forward hr h hy hsend hsk hki hX hupd.1 hrs hdl hslot)
+      (fun h => sync_window_before_forward hr h hy hsend hsk hdl hX hupd.1 hrs hdl hslot)
     rwa [hvs] at hheld
   · -- a restart's vote is of a block of slot at most `s`, so of slot below `s`
-    have hBv := (frame_validPayloadU sp hr hy hck B hB).1 v hvB
-    have hBs := frame_slot_leU sp hr hy hck B hB
+    have hBv := (frame_validPayload sp hr hy hck B hB).1 v hvB
+    have hBs := frame_slot_le sp hr hy hck B hB
     have htk := hrsy k' ((Nat.le_of_lt_succ hk').trans hk) ⟨ℓk, hck, hrk⟩
     have : ¬ ((s + 1 : Nat) : Int) ≤ sp.slot (tr.time k') := fun h => by
       have := (ts_le_iff_le_slot sp (hr.time_nonneg k') _).2 h
@@ -211,9 +200,9 @@ private theorem writer_pool_of_syncU
 
 /-- Under `Sync` or a service window from `t_s`, every slot-`s` entry of an honest slot-`(s+1)`
 voter's merged view is in the writer `X`'s slot-`s` pool at its update, or its validator equivocates
-there, with the unlock given. -/
-private theorem writer_merged_of_syncU
-    {u : Nat → Set Lock} {ini} (hrun : ACRunU wm u proposer tr H U ini) {X : Fin sp.n}
+there. -/
+private theorem writer_merged_of_sync
+    {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n}
     (hX : X ∈ H) {i₀ s : Nat}
     {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
@@ -224,12 +213,12 @@ private theorem writer_merged_of_syncU
       v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} := by
   intro v hv hvs
   exact merged_declared_at_writer (P := {w | w ∈ (tr.state X i₀).pool s})
-    (fun w hw => writer_pool_of_syncU hrun hX hupd hy hc hs hsync le_rfl w
-      (readPoint_poolU hrun.localRun hy hc hw).1) hvs hv
+    (fun w hw => writer_pool_of_sync hrun hX hupd hy hc hs hsync le_rfl w
+      (readPoint_pool hrun.localRun hy hc hw).1) hvs hv
 
-/-- **The writer's pool, for the voter's pool**, with the unlock given. -/
-theorem writer_poolU
-    {u : Nat → Set Lock} {ini} (hrun : ACRunU wm u proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
+/-- **The writer's pool, for the voter's pool**. -/
+theorem writer_pool
+    {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
     {i₀ s : Nat}
     {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
@@ -238,22 +227,11 @@ theorem writer_poolU
     (hk : k ≤ i) :
     ∀ v ∈ (tr.state y (k + 1)).pool s, v ∈ (tr.state X i₀).pool s ∨
       v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} :=
-  writer_pool_of_syncU hrun hX hupd hy hc hs (Or.inl hsync) hk
-
-/-- `writer_merged` with the unlock given. -/
-theorem writer_mergedU
-    {u : Nat → Set Lock} {ini} (hrun : ACRunU wm u proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
-    {i₀ s : Nat}
-    {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1)
-    (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (tr.time i) tr) :
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} :=
-  writer_merged_of_syncU hrun hX hupd hy hc hs (Or.inl hsync)
+  writer_pool_of_sync hrun hX hupd hy hc hs (Or.inl hsync) hk
 
 /-- **The writer-pool condition** (A1.8 (d)) from `Sync[t_s, τ]`. -/
-theorem writer_merged {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
+theorem writer_merged
+    {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
     {i₀ s : Nat}
     {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
@@ -261,25 +239,7 @@ theorem writer_merged {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (h
     (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (tr.time i) tr) :
     ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
       v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} :=
-  writer_mergedU (hrun := hrun.toU) (X := X) (hX := hX) (i₀ := i₀) (s := s) (ℓX := ℓX)
-      (hupd := hupd) (y := y) (hy := hy) (i := i) (ℓ := ℓ) (e := e) (hc := hc) (hs := hs)
-          (hsync := hsync)
-
-/-- A1.8 (d) with an inclusive source window and the writer's update cutoff. -/
-theorem writer_merged_window_before {ini} (hrun : ACRun proposer tr H U ini) {a b : Time}
-    (hsync : ServiceWindowBefore H U a b tr) {X : Fin sp.n} (hX : X ∈ H) {i₀ s : Nat}
-    (ha : a ≤ sp.ts s)
-    {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX)
-    (hi₀ : tr.time i₀ ≤ b) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1) :
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} := by
-  exact writer_merged_of_syncU hrun.toU hX hupd hy hc hs (Or.inr {
-    message := fun x hx k m hm h0 z hz j ℓ hc hd ht =>
-      hsync.message x hx k m hm (ha.trans h0) z hz j ℓ hc (hd.trans hi₀) ht
-    relay := fun x hx k B hB h0 z hz j ℓ hc hd ht hanc =>
-      hsync.relay x hx k B hB (ha.trans h0) z hz j ℓ hc (hd.trans hi₀) ht hanc })
+  writer_merged_of_sync hrun hX hupd hy hc hs (Or.inl hsync)
 
 end Consensus.Goldilocks.AC
 

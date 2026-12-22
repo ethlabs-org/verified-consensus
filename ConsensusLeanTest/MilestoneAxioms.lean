@@ -131,6 +131,11 @@ theorem Consensus.Goldilocks.Healing.Growing.cacheAcceptance :
     Consensus.Goldilocks.Healing.Growing.CacheAcceptance :=
   Consensus.Goldilocks.Healing.Growing.cache_acceptance
 
+/-- Goldilocks with a changing validator set is correct. -/
+theorem Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect_statement :
+    Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect :=
+  Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
+
 /-! ## Axiom pins -/
 
 /-- info: 'Consensus.Goldilocks.FG.fGSafety' depends on axioms: [propext, Classical.choice, Quot.sound] -/

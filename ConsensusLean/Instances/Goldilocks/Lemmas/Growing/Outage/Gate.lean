@@ -9,7 +9,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Batch
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Record
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
@@ -150,7 +154,7 @@ theorem vote_held_before_early_at
   obtain ⟨hxi, ℓv, hcv, hev⟩ := hVoteAt_iff.1 hv
   have hr := (acRun_upTo hrun hnc (hrun.time_nonneg i)).localRun
   obtain ⟨Hd₀, hHd₀, hHd₀r, hHd₀s⟩ :=
-    AC.honest_head_frameU hr.toU hxi (AC.upTo_castAt.mpr ⟨le_rfl, hcv, hev⟩)
+    AC.honest_head_frame hr hxi (AC.upTo_castAt.mpr ⟨le_rfl, hcv, hev⟩)
   obtain rfl : Hd₀ = Hd := (honestBlocksAt_coherent hrun hnc).1
     ((frameIn_at hrun hnc hxi hcv).2 hHd₀) hHd (hHd₀r.trans hHdr.symm)
   have htj : tr.time i ≤ sp.ts q + sp.Δ := by
@@ -259,7 +263,7 @@ private theorem pool_vote_read
   have hv' : v ∈ ((tr.projAC.upTo d).state w i).pool σ := by rw [hst]; exact hv
   obtain ⟨j, hj, e, hve, hev⟩ := hr.honest.pool_vote w hw i σ v hv' hvH
   obtain ⟨hjd, hve⟩ := AC.upTo_voteAt.mp hve
-  exact ⟨AC.state_pool_slotU sp hr.localRun.toU hr.vstart hw i σ v hv', j, hj, e,
+  exact ⟨AC.state_pool_slot sp hr.localRun hr.vstart hw i σ v hv', j, hj, e,
     hVoteAt_iff.2 ⟨hrun.antitone hjd hvH, hve⟩, hev⟩
 
 /-- **L3** under growing faults: at a read by a node honest at the read time `d` (every cut
@@ -307,7 +311,7 @@ theorem read_majority_of_extending_at
     obtain rfl : Hd' = Hd := hU.1 (hΦU hHd't) hHdU (hHd'r.trans hHdr.symm)
     obtain ⟨hxk, ℓv, hcv, hev⟩ := hVoteAt_iff.1 hv
     obtain ⟨Hd₂, hHd₂, hHd₂r, hHd₂s⟩ :=
-      AC.honest_headU (acRun_upTo hrun hnc (hrun.time_nonneg k)).toU hxk
+      AC.honest_head (acRun_upTo hrun hnc (hrun.time_nonneg k)) hxk
         (AC.upTo_voteAt.mpr ⟨le_rfl, ℓv, hcv, hev⟩)
     obtain rfl : Hd' = Hd₂ :=
       hU.1 hHdU (upTo_subset hrun (hrun.time_nonneg k) hHd₂) (hHdr.trans hHd₂r.symm)

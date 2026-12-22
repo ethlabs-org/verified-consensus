@@ -71,15 +71,14 @@ L0 table is met by a clean witness with active claims, at every `Δ`, every
 GST and arbitrarily late outages; in addition, every progress window of the
 sleepy and healthy witnesses lies inside the horizon (`ProgressActive`).
 
-The witnesses: validator `key 0` faulty, every other validator honest, at the
-point PKI `Fintype.equivFin`; the extremal selection (`.sized 1` proposer roles
-select key `1`, honest and always awake); transaction `0` submitted to
-`key 1` at time `0`, read by `key 2`. The selected committees are constant
-(`selected_of_duty`), but a `.fixed` participation specification may name the
-faulty key's index, so the run PKI is reindexed as for the outage witness: it
-keeps key `1` and moves the faulty key out of the committee unless the committee
-misses at most one key (`exists_witness_key`); then the committee is sleepy and
-its faulty fraction is below `βK` by `Room` (`committeeHealthy_of_one_fault`).
+The witnesses: validator `key 0` faulty, every other validator honest, at the point PKI
+`Fintype.equivFin`; the extremal selection (`.sized 1` proposer roles select key `1`, honest and
+always awake); transaction `0` submitted to `key 1` at time `0`, read by `key 2`. The selected
+committees are constant (`selected_of_duty`), but a `.fixed` participation specification may name
+the faulty key's index, so the run PKI is reindexed as for the outage witness: it keeps key `1` and
+moves the faulty key out of the committee unless the committee misses at most one key
+(`exists_witness_key`); then the committee is sleepy and its faulty fraction is below `βK` by
+`Room`.
 
 * stress: `m = min k (n − 1)` honest keys awake, with `θ·(m + 1) < m`; the run PKI
   puts key `1` inside a committee that is not every key and the faulty key outside it
@@ -133,12 +132,6 @@ theorem txPoint_eq (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V
 def realPoint (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V) (Δ : Time)
     (hΔ : 0 < Δ) (awake : V → Time → Bool) (H : Time) : EnvPoint V :=
   txPoint key hn Δ hΔ awake H 0
-
-theorem realPoint_eq (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V) (Δ : Time)
-    (hΔ : 0 < Δ) (awake : V → Time → Bool) (H : Time) :
-    realPoint key hn Δ hΔ awake H =
-      ⟨⟨Δ, hΔ, awake⟩, fun _ => {key ⟨0, by omega⟩}, monotone_const, H,
-        fun v t => if v = key ⟨1, by omega⟩ ∧ t = 0 then [0] else []⟩ := by rfl
 
 /-- Everyone awake at every time. -/
 def allAwake : V → Time → Bool := fun _ _ => true
@@ -344,17 +337,6 @@ theorem allAwake_committee_margin_of {θ : ℚ} (hθ : 0 ≤ θ ∧ θ < 1) (C :
   · simp only [Finset.erase_eq_of_notMem hf, Finset.singleton_inter_of_notMem hf,
       Finset.card_empty, Nat.cast_zero, add_zero]
     exact mul_lt_of_lt_one_left (by exact_mod_cast hC.card_pos) hθ.2
-
-/-- Selected support at the one-fault, everyone-awake point. -/
-theorem allAwake_committee_margin {θ : ℚ} (hθ : 0 ≤ θ ∧ θ < 1)
-    (hroom : θ * (Fintype.card V : ℚ) < (Fintype.card V : ℚ) - 2) (C : Finset V)
-    (hgood : kv key hn 0 (by decide) ∉ C ∨ Fintype.card V - 1 ≤ C.card) (d : Time)
-    (hC : C.Nonempty) :
-    let p := txPoint key hn Δ hΔ allAwake H tx
-    θ * (((p.retain d).awakeAt 0 ∩ C).card + (p.faultyAt d ∩ C).card : ℚ) <
-      ((p.retain d).awakeAt 0 ∩ C).card := by
-  exact allAwake_committee_margin_of key hn hΔ H hθ C
-    (hgood.imp_right (theta_margin_of_large hθ.1 hroom C)) d hC
 
 omit [DecidableEq V] in
 /-- The room margin covers at most two unavailable validators. -/
@@ -661,15 +643,6 @@ theorem real_run_sel (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 ≤ 
       rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g := by
   obtain ⟨hash, events, hv, hnc, he, -⟩ := real_run_eager key F p hp g sel hsel
   exact ⟨hash, _, events, hv, hnc, he⟩
-
-/-- The canonical run at a witness point under the extremal selection. -/
-theorem real_run (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 ≤ p.horizon) (g : Time) :
-    ∃ hash relay events,
-      let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono
-          p.horizon events key (extremalSel F p.env) p.submit relay hash
-          (fun _ _ _ => 0)
-      rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g :=
-  real_run_sel key F p hp g _ (extremalSel_admits F p.env)
 
 /-- The sleepy witness at a run PKI `key'` and an admissible selection `sel` at which the progress
 requirement holds and every selected committee is `C`: everyone awake, the synchronous canonical

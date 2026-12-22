@@ -22,15 +22,15 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # A line held honestly before a voting deadline is stored before the next freeze
 
-The pre-stop service (`ACServiceBefore.relay`) analogue of `line_stored_before_freeze_call`: a
-block in an honest store by the slot-`l` voting deadline `4Δl + Δ`, `l ≤ s`, reaches a node
-honest at an AC call at or after `4Δs + 3Δ`, with no restart after `4Δs`, at a cut before
-`4Δs + 3Δ` (`line_stored_before_freeze_svc`). At a next-slot HEAD cast, every FULL ancestor of
-such a block was then sampled before the voting deadline, in the state the cast reads
-(`cast_full_line_ready_svc`). The recorded cast walk's domain then covers the line, given a
-viable head of the whole frame above the block (`nextSlot_walkDomain`, the `hDom` premise of
-`walk_through_of_majority`). Composed with the majority and the anchor comparability, the
-emitted HEAD is at or above the block (`nextSlot_cast_above`). -/
+The pre-stop service (`ACServiceBefore.relay`) analogue of `line_stored_before_freeze_call`: a block
+in an honest store by the slot-`l` voting deadline `4Δl + Δ`, `l ≤ s`, reaches a node honest at an
+AC call at or after `4Δs + 3Δ`, with no restart after `4Δs`, at a cut before `4Δs + 3Δ`
+(`line_stored_before_freeze_svc`). At a next-slot HEAD cast, every FULL ancestor of such a block was
+then sampled before the voting deadline, in the state the cast reads. The recorded cast walk's
+domain then covers the line, given a viable head of the whole frame above the block
+(`nextSlot_walkDomain`, the `hDom` premise of `walk_through_of_majority`). Composed with the
+majority and the anchor comparability, the emitted HEAD is at or above the block
+(`nextSlot_cast_above`). -/
 
 public section
 

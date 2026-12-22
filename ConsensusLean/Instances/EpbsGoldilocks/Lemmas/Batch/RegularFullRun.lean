@@ -39,11 +39,11 @@ open Classical in
 /-- **The batch votes in a reader's regular view, for any candidate node.** `regularView_batch`
 (RegularVotes.lean) for the Healthy batch premise (denominator 3) for a node `x` at slot `σ`: with
 GST at or before `ts(σ)` and the freeze `ts(σ) + 3Δ` within the service horizon, at an honest
-reader's regular tally `q₂` of slot `σ` whose finalized block after the event is below every
-honest block named by a horizon-honest ballot of slot `σ` (`hFB`), the seats of slot `σ` and
-their horizon-honest part `H` satisfy the batch-vote conjuncts of `onChain_of_regular_above`,
-each seat of `H` holding exactly one ballot, early-supported, whose target extends `x`
-(`promptBallot_runExtends`). -/
+reader's regular tally `q₂` of slot `σ` whose finalized block after the event is below every honest
+block named by a horizon-honest ballot of slot `σ` (`hFB`), the seats of slot `σ` and their
+horizon-honest part `H` satisfy the batch-vote conjuncts of the regular tick, each seat of `H`
+holding exactly one ballot, early-supported, whose target extends `x` (`promptBallot_runExtends`).
+-/
 theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {x : Node} {σ : Nat}

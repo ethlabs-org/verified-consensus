@@ -17,15 +17,15 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 
 /-! # The cover of a carried status (`StatusCoverInput`, after the first successor)
 
-A later honest cast `c` of slot at least two after a FULL or EMPTY source `L` reads the slot
-`c.slot − 1` ballots. After the GST the honest seats with one resolved, emitted ballot there are a
-strict majority of the read's participants (`HonestViewMajority`, CarryRun.lean). Each such ballot
-is of a slot after `L`'s, above `L`'s beacon (the beacon carry) and emitted before `c`, so it
-extends `L.target` (the prior carry); in the cast frame it does too, since the frame is an erased
-store frame holding `L`'s beacon and the ballot's target. These seats are a cover with no
-equivocator (`chooseStatus_of_carried_cover`). The first successor, `c.slot = L.slot + 1`, reads
-`L`'s own slot, where not every honest ballot extends `L.target`; it is the named input
-`StatusFirstCover`. Stock has no statuses and no analogue of the cover. -/
+A later honest cast `c` of slot at least two after a FULL or EMPTY source `L` reads the slot `c.slot
+− 1` ballots. After the GST the honest seats with one resolved, emitted ballot there are a strict
+majority of the read's participants (CarryRun.lean). Each such ballot is of a slot after `L`'s,
+above `L`'s beacon (the beacon carry) and emitted before `c`, so it extends `L.target` (the prior
+carry); in the cast frame it does too, since the frame is an erased store frame holding `L`'s beacon
+and the ballot's target. These seats are a cover with no equivocator
+(`chooseStatus_of_carried_cover`). The first successor, `c.slot = L.slot + 1`, reads `L`'s own slot,
+where not every honest ballot extends `L.target`; it is the named input `StatusFirstCover`. Stock
+has no statuses and no analogue of the cover. -/
 
 public section
 

@@ -8,11 +8,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 
 `CommitteeHonestHalf r σ` from Healthy alone, for every `σ` whose slot starts at or after the GST.
 The HEAD committee of slot `s` is the participation committee at every time of the slot
-(`participationRole t = some (.c1 (slot t))`), in particular at the slot start `ts s`. So
-Healthy's committee clause (`βK = 1/2`), applied at `ts s`, bounds the seats faulty by the
-horizon for every slot that starts within the horizon. No horizon padding is needed:
-`committeeHonestHalf_of_healthy` (JointRun.lean) observes the committee at `ts s + Δ` and so needs
-`ts s + Δ ≤ horizon`. Stock Goldilocks states the committee bound directly
+(`participationRole t = some (.c1 (slot t))`), in particular at the slot start `ts s`. So Healthy's
+committee clause (`βK = 1/2`), applied at `ts s`, bounds the seats faulty by the horizon for every
+slot that starts within the horizon. No horizon padding is needed: observing the committee at `ts s
++ Δ` instead would need `ts s + Δ ≤ horizon`. Stock Goldilocks states the committee bound directly
 (Goldilocks/Statements, the `βK` clause of its healthy model). -/
 
 public section

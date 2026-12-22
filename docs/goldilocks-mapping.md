@@ -726,7 +726,8 @@ engine simulates the node (C0.4 kept)"); the Obligations row follows CLAIMS §"T
 `shared/composition.tex` (§"Blocks", §"Model"). The milestone writes the Goldilocks node as a generic
 `ChainShape` (`AsChainShape`) so that the engine (`Spec/Model/Run`) runs it and the generic L1 theorems apply, and
 states that every valid engine run is simulated by a run of the spec's node (`Spec/Run`), with the evidence binding
-G1.5. Goldilocks' `Params` needs `1 ≤ n`; the family keeps that dependence out of its types (`PubState`).
+G1.5. The messages, queues and steps of the node are in `Spec/Engine`, which the direct family (`Family.lean`) and
+the chain shape share; their names keep the namespace `AsChainShape`. Goldilocks' `Params` needs `1 ≤ n`; the family keeps that dependence out of its types (`PubState`).
 
 The simulation interface and canonical trace are proof-side vocabulary in non-exposed
 `Lemmas/Simulation/Interface` and `TraceDefs`, not part of the trusted statement surface.

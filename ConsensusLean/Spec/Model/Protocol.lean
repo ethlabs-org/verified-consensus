@@ -15,7 +15,7 @@ proposer or block here: a proposer is a role whose selection has one key and
 whose duty acts at the proposal time, and blocks are items of the protocol.
 
 Honest code knows the public parameters `n` and `ΔAC`, its own key
-(`init` and `restore` receive it) and its own role membership (`init` receives
+(`init` and `restart` receive it) and its own role membership (`init` receives
 it). It is not given other nodes' membership, except what `Membership.check` tells it. It never
 sees the PKI, the fault profile, the GST, the awake profile, the submission or relay functions, or
 the hash function: the engine gives it its own and relayed transactions (at its
@@ -72,14 +72,12 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   /-- Signing roles. A signature binds its role. -/
   Role : Type
   /-- Duties: each executes, at the times `duties` lists it, only when its role (`role`) selects
-  the key; each candidate it returns is signed in that candidate's role (`candidateRole`). -/
+  the key; each candidate it returns names the role it is signed in (`act`). -/
   Duty : Type
   /-- Items: what the engine hashes (for example block headers). -/
   Item : Type
   /-- Protocol data. -/
   Body : Type
-  /-- What a restart keeps. -/
-  Durable : Type
   decRole : DecidableEq Role
   decItem : DecidableEq Item
   decBody : DecidableEq Body
@@ -94,9 +92,6 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   admissible set of keys. -/
   selSpec : Role → SelSpec pub.n
   role : Duty → Role
-  /-- The role authorizing a candidate, including a queued historical message.
-  Both the duty role and this role must select the signing key. -/
-  candidateRole : Duty → Msg Item Body → Role := fun d _ => role d
   /-- The signing population whose participation is observed at time `t`.
   `none` observes the whole population; `some r` observes the actual selection
   of role `r`. This public query cannot inspect state, faults or awake profiles. -/
@@ -113,9 +108,9 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   /-- The clock update at a tick, with the node's cumulative own and relayed transactions
   so far. -/
   clock : State → Time → List Tx → State
-  /-- Duty `d`: the new state and ordered candidates. A candidate `m` is signed in
-  `candidateRole d m` (by default the duty's role `role d`), and only if both that role and the
-  duty's role select the key; otherwise it is dropped. The duty's role gates execution: an
+  /-- Duty `d`: the new state and ordered candidates, each with the role to sign it in, which may
+  differ from the duty's role (a queued vote of an earlier slot). A candidate is signed only if
+  both roles select the key; otherwise it is dropped. The duty's role gates execution: an
   unselected duty does not execute. For a selected duty the engine applies
   the state even if candidates are refused. Own membership is known at init;
   there is no release feedback, no fault or awake oracle, and no other nodes'
@@ -123,7 +118,8 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   learns of a successful release only through `recordOwn`. A purely local
   step returns `[]`. Candidates are released in list order through `releaseAll`;
   each successful release updates holdings before the next candidate's release check. -/
-  act : State → Duty → State × List (Msg Item Body × List (Obj pub.n Role Item Body))
+  act : State → Duty →
+    State × List (Role × Msg Item Body × List (Obj pub.n Role Item Body))
   /-- Unsigned objects (items allowed). Relay of received objects is done here,
   by carrying them. -/
   gossip : State → Time → List (Msg Item Body × List (Obj pub.n Role Item Body))
@@ -134,10 +130,9 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   /-- Recording an object the node has just released, with the digests of the
   items it contains. -/
   recordOwn : State → Obj pub.n Role Item Body → List (Item × Nat) → State
-  durable : State → Durable
-  /-- The state after a restart of the node with the given key, from what it
-  kept, at the restart time. -/
-  restore : Key pub → Durable → Time → State
+  /-- The state of the node with the given key after a restart at the given time, from its state
+  before. A restart keeps only what this function carries over. -/
+  restart : Key pub → State → Time → State
   /-- The output ledgers, one per output identifier. -/
   out : Out → State → Ledger
   /-- The slashing rule: two objects that, signed by one validator, convict

@@ -27,14 +27,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 /-! # The older viable-head FULL rival at run level
 
-Run-level inputs of `OlderHead.splitF_head_of_honest`.
+Run-level inputs of the older viable-head FULL rival.
 
-`PostResetCoherent` (adversarial checks §19): above the reset height, every FG height step of a
-block in an honest store, by justification or by timeout, needs a quorum of rows naming the
-entry it leaves, hence an honest post-reset row, whose source lies under an honest post-reset high
-fast lock. So the entry a high block `W` left lies under such a lock. The older-edge replay uses
-it with `W` a witness of `hmax = h(P) + 2` and the entry `B`, the older viable head whose parent
-`P` is not viable. -/
+Post-reset coherence (adversarial checks §19): above the reset height, every FG height step of a
+block in an honest store, by justification or by timeout, needs a quorum of rows naming the entry it
+leaves, hence an honest post-reset row, whose source lies under an honest post-reset high fast lock.
+So the entry a high block `W` left lies under such a lock. The older-edge replay uses it with `W` a
+witness of `hmax = h(P) + 2` and the entry `B`, the older viable head whose parent `P` is not
+viable. -/
 
 public section
 
@@ -64,14 +64,13 @@ private theorem castViews_seated {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
     rw [← hs, ← hxs, ← hxk]; exact seat x' ux hux
 
 open Classical in
-/-- **The cast's participants have an honest majority, each honest one with one ballot**
-(`hMaj` and `hSingle` of `OlderHead.splitF_head_of_honest`, honesty at the horizon). In a healthy
-run (service horizon `z`) with the committee bound from `σ`, at an honest HEAD `a` cast by `z`
-(slot at least `σ + 2`)
-at its cast state `A`, with the previous slot's honest ballots relayed (`RelayedHeads`): every
-horizon-honest seat of committee `a.slot - 1` casts (`honest_seat_casts`) and its ballot is pooled
-before the freeze, so it participates; the other participants are faulty seats, fewer than half
-of the committee; and an honest participant holds one ballot (`views_honest_unique`). -/
+/-- **The cast's participants have an honest majority, each honest one with one ballot** (honesty at
+the horizon). In a healthy run (service horizon `z`) with the committee bound from `σ`, at an honest
+HEAD `a` cast by `z` (slot at least `σ + 2`) at its cast state `A`, with the previous slot's honest
+ballots relayed (`RelayedHeads`): every horizon-honest seat of committee `a.slot - 1` casts
+(`honest_seat_casts`) and its ballot is pooled before the freeze, so it participates; the other
+participants are faulty seats, fewer than half of the committee; and an honest participant holds one
+ballot (`views_honest_unique`). -/
 theorem castHonestMajority {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g : Time} {z : Time}
     (hH : HealthyFor r g)

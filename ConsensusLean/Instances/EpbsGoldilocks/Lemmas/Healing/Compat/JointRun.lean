@@ -10,8 +10,8 @@ import ConsensusLean.Lemmas.Model.Laws
 
 /-! # Post-reset high fast locks lie on `P`'s line, in a drained run
 
-The joint induction (`ballotAbove_of_joint`) over the high joint locks (`HighLock`, targets above
-the reset height, as stock's high origins), with same-slot comparability from `NetService`
+The joint induction (Joint.lean) over the high joint locks (`HighLock`, targets above the reset
+height, as stock's high origins), with same-slot comparability from `NetService`
 (`jointLocks_sameSlot_of_netService`). The remaining named inputs are the AC carry step under the
 fault bounds (`JointCarryStep`). -/
 

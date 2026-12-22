@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.QueuePool
@@ -12,6 +13,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Lemmas.Problem.Constant
 import ConsensusLean.Lemmas.Model.Credentials
 public import Mathlib.Tactic.IntervalCases
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -59,18 +61,12 @@ private theorem pool_tryVote {P : Vote sp.n → Prop} (self : Fin sp.n)
     (A : ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time) (h : PoolIn P A)
     (he : ∀ e ∈ (AC.tryVote sp self A Φ t).2, P e.msg) :
     PoolIn P (AC.tryVote sp self A Φ t).1 := by
-  unfold AC.tryVote at he ⊢
-  dsimp only at he ⊢
-  split_ifs at he ⊢
-  · exact h
-  · exact h
-  all_goals try exact h
-  all_goals
-    intro s v hv
-    rw [AC.optimistic_pool_eq] at hv
-    apply pool_admit (A := _) (P := P) (t := t) (v := _) ?_ ?_ s v hv
-    · exact h
-    · exact he _ (List.mem_singleton_self _)
+  revert he
+  refine AC.tryVote_ind (P := fun r => (∀ e ∈ r.2, P e.msg) → PoolIn P r.1) (fun _ => h)
+    (fun _ _ _ _ _ s v hv => h s v (by simpa using hv)) fun _ _ _ _ he s v hv => ?_
+  rw [AC.optimistic_pool_eq] at hv
+  exact pool_admit (A := _) (P := P) (t := t) (v := _)
+    (fun s v hv => h s v (by simpa using hv)) (he _ (List.mem_singleton_self _)) s v hv
 
 private theorem pool_block {P : Vote sp.n → Prop} (self : Fin sp.n)
     (A : ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time) (B : AC.Blk sp.n FGP)
@@ -713,7 +709,7 @@ private theorem poll_duty_inventory (hv : rho.ExecutionValid)
     apply Model.mem_closure_of_mem
     rw [Simulation.dutyStep_seen S rho v nd (.poll k)]
     refine List.mem_append_right _ ?_
-    unfold Model.Run.dutyStep
+    erw [Model.Run.dutyStep_send]
     simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k) = .poll from rfl,
       hsel, ↓reduceIte]
     rw [signedCandidate_poll S rho hn v nd k hsel]
@@ -759,11 +755,11 @@ omit [DecidableEq V] in
 include hn in
 private theorem proposal_carried (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s) :
-    ∀ o ∈ rho.signedCandidate v (.propose s hs)
-      ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2,
+    ∀ o ∈ rho.signedSends v (.propose s hs)
+      (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).2,
       PayloadCarried o := by
   intro o ho
-  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedSends.mp ho
   rw [act_propose_snd S hn] at hm
   obtain ⟨⟨par, info, os⟩, hp, he⟩ := Option.mem_toList.mp hm |> Option.mem_map.mp
   cases he
@@ -789,15 +785,15 @@ private theorem proposal_duty_inventory (v : V)
       (rho.dutyStep v nd (.propose s hs)).1.seen
       (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1))
       (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).node := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   · apply release_inventory
     · have hact := shapeOf_act_propose S hn nd.st s hs
       change Inventory
-        (((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn).voteIO
+        ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).1.1 hn).voteIO
         (Available nd.seen
-        (((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn))
-        (((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn).node
+        ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).1.1 hn))
+        ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).1.1 hn).node
       rw [hact]
       have hi := inventory_proposal h (shapeOf S hn nd).now
       rw [propose_eq]
@@ -820,7 +816,7 @@ private theorem tick_duty_inventory (v : V)
   by_cases hsel : rho.ownKey v ∈ rho.sel .poll
   · rw [dutyStep_pollPropose S rho hn v nd k hsel]
     exact tick_inventory _ _ h
-  · unfold Model.Run.dutyStep
+  · erw [Model.Run.dutyStep_send]
     simp only
         [show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose k)
             = .poll from rfl,

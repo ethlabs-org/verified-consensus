@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Engine
 public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Canonical.Inject
@@ -179,7 +180,7 @@ theorem released_shape {i : Nat} {e : Event V2 P2.Object} (he : (runE es).events
       rw [h2] at ho
       rcases hcs o (releaseAll_subset _ _ _ _ o ho) with hc | hc
       · obtain ⟨d, -, st, -, hc⟩ := (runE es).dutyCandidate_iff.mp hc
-        obtain ⟨m, cs, -, -, -, rfl⟩ := (runE es).mem_signedCandidate.mp hc
+        obtain ⟨m, cs, -, -, -, rfl⟩ := (runE es).mem_signedCandidate_msgs.mp hc
         exact Or.inl ⟨_, rfl⟩
       · obtain ⟨mc, hmc, rfl⟩ := mem_gossipCandidates.mp hc
         right
@@ -194,7 +195,7 @@ theorem released_shape {i : Nat} {e : Event V2 P2.Object} (he : (runE es).events
       rw [h2] at ho
       rcases hcs o (releaseAll_subset _ _ _ _ o ho) with hc | hc
       · obtain ⟨d, -, st, -, hc⟩ := (runE es).deliverCandidate_iff.mp hc
-        obtain ⟨m, cs, -, -, -, rfl⟩ := (runE es).mem_signedCandidate.mp hc
+        obtain ⟨m, cs, -, -, -, rfl⟩ := (runE es).mem_signedCandidate_msgs.mp hc
         exact Or.inl ⟨_, rfl⟩
       · obtain ⟨mc, hmc, rfl⟩ := mem_gossipCandidates.mp hc
         right

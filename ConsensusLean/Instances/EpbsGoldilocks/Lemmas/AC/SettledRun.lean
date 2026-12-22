@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledEvent
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledForward
 import ConsensusLean.Lemmas.Model.Candidates
@@ -29,10 +30,10 @@ theorem dutyStep_final (r : (epbsSystem ep V).Run) (v : V) {s : Nat}
     (hF : FinalOK s (Family.act nd.st d).1)
     (hc : ∀ c ∈ (Family.act nd.st d).2, DrainCand (Family.act nd.st d).1 c.1) :
     FinalOK s (r.2.dutyStep v nd d).1.st := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   simp only [hk, ↓reduceIte]
   refine final_releaseAll r v s _ _ hF fun o ho => ?_
-  obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedMsgs.mp ho
   exact (hc (m, cs) hmc).finalCand
 
 /-- **A selected draining duty** whose act empties the forwards and leaves a final node with
@@ -44,10 +45,10 @@ theorem dutyStep_final_msg (r : (epbsSystem ep V).Run) (v : V) {s : Nat}
     (hc : ∀ c ∈ (Family.act nd.st d).2, DrainCand (Family.act nd.st d).1 c.1)
     (hf : (Family.act nd.st d).1.forwards = []) :
     FinalOK s (r.2.dutyStep v nd d).1.st ∧ MsgFwd (r.2.dutyStep v nd d).1.st := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   simp only [hk, ↓reduceIte]
   refine final_releaseAll_msg r v s _ _ hF (fun o ho => ?_) (msgFwd_of_nil hf)
-  obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedMsgs.mp ho
   exact (hc (m, cs) hmc).finalCand
 
 /-- **Gossip records** keep a final node final with every forward naming a message. -/
@@ -188,11 +189,11 @@ theorem dutyStep_pre {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep 
     (h : Pre s t nd.st) (hact : Pre s t (Family.act nd.st d).1)
     (hni : ∀ c ∈ (Family.act nd.st d).2, ∀ i, c.1 ≠ .item i) :
     Pre s t (r.2.dutyStep v nd d).1.st := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   · refine releaseAll_invariant_digests r v (Pre s t) _ _ (fun L o ho hL => ?_) hact
     refine pre_record hL o _ (Or.inl (noteProposals_of_not_item L o _ fun _ _ i _ => ?_))
-    obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp (releaseAll_subset _ _ _ _ o ho)
+    obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedMsgs.mp (releaseAll_subset _ _ _ _ o ho)
     exact hni _ hmc i
   · exact h
 
@@ -269,7 +270,7 @@ theorem dutyStep_inv {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep 
     (Q : Local ep (Model.pubOf r.1) → Prop) (nd : Model.Node (protoOf (epbsFamily ep) r.1))
     (d : Duty) (h : Q nd.st) (hact : Q (Family.act nd.st d).1)
     (hrec : ∀ L o ds, Q L → Q (recordOwn L o ds)) : Q (r.2.dutyStep v nd d).1.st := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   · exact releaseAll_invariant_digests r v Q _ _ (fun L o _ hL => hrec L o _ hL) hact
   · exact h
@@ -328,10 +329,10 @@ theorem tail_final {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V)
   -- attest
   obtain ⟨hF₃', ha₃, hc₃⟩ := attest_final hF₂
   have hF₃ : FinalOK s (r.2.dutyStep v nd₂ .attest).1.st := by
-    rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+    rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
     split
     · refine final_releaseAll r v s _ _ hF₃' fun o ho => ?_
-      obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp ho
+      obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedMsgs.mp ho
       obtain ⟨a, ha⟩ := hc₃ (m, cs) hmc
       exact finalCand_iff.mpr (Or.inr (Or.inr (Or.inr ⟨ha₃.trans hf₂.1, a, ha⟩)))
     · exact hF₂
@@ -465,11 +466,11 @@ theorem propose_pre {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V
       rcases hac with e | ⟨tl, e⟩
       · rw [e]
       · rw [e]; rfl
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   · refine releaseAll_le_one r v (Pre s t) _ _ ?_ hpre fun o _ => pre_record hpre o _
       (Or.inr ⟨hqP, fun c hc => by rw [hoP, hob] at hc; cases hc⟩)
-    unfold Model.Run.signedCandidate
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;>
       exact (List.length_filterMap_le _ _).trans (FGProjection.Calls.act_propose_length nd.st s')
   · exact ⟨hg, hh, hI, ht, hin, ha, hps, hs⟩

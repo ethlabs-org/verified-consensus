@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Protection
@@ -869,7 +870,7 @@ private theorem dutyStep_anchor (hv : (epbsSystem ep V).Valid r)
     (v : V) (nd : Model.Node (Proto r)) (d : Duty) :
     anchor (r.2.dutyStep v nd d).1.st = (nd.st.key, match d with
       | .receive t => t | _ => nd.st.time) := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   · exact (releaseAll_anchor r v _ _).trans (act_key_time nd.st d)
   · rename_i hn
@@ -890,11 +891,10 @@ private theorem dutyStep_voted (v : V) (nd : Model.Node (Proto r)) (d : Duty)
   by_cases hk : r.2.ownKey v ∈ r.2.sel ((Proto r).role d)
   · let U := Family.act nd.st d
     let start : Model.Node (Proto r) := ⟨U.1, nd.seen⟩
-    let cs := r.2.signedCandidate v d U.2
+    let cs := r.2.signedMsgs v d U.2
     let post := releaseAll (Proto r) r.2.hash (r.2.ownKey v) start cs
     have heq : r.2.dutyStep v nd d = post := by
-      rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hk]
-      rfl
+      rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hk]
     suffices VotedAt post.1.st lo ∧ ReleasedHeads post.2 post.1.st.node.ac.voted from
       heq.symm ▸ this
     obtain ⟨hu, hc⟩ := h.act d ht htick
@@ -902,11 +902,11 @@ private theorem dutyStep_voted (v : V) (nd : Model.Node (Proto r)) (d : Duty)
       releaseAll_voted r v start cs ⟨le_rfl, hu.2.1, hu.2.2⟩
     refine ⟨⟨hu.1.trans hv.1, hv.2⟩, ?_⟩
     intro o ho a ha _
-    obtain ⟨m, parts, hm, _, _, rfl⟩ := (r.2.mem_signedCandidate).mp
+    obtain ⟨m, parts, hm, _, _, rfl⟩ := (r.2.mem_signedMsgs).mp
       (releaseAll_subset r.2.hash (r.2.ownKey v) start cs o ho)
     exact (hc (m, parts) hm a ha).trans hv.1
   · have heq : r.2.dutyStep v nd d = (nd, []) := by
-      rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_right hk]
+      rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_right hk]
     exact heq.symm ▸ (show VotedAt nd.st lo ∧ ReleasedHeads [] nd.st.node.ac.voted from
       ⟨h, fun _ ho => (List.not_mem_nil ho).elim⟩)
 
@@ -1025,11 +1025,10 @@ private theorem dutyStep_freshOut (v : V) (nd : Model.Node (Proto r)) (d : Duty)
   by_cases hk : r.2.ownKey v ∈ r.2.sel ((Proto r).role d)
   · let U := Family.act nd.st d
     let start : Model.Node (Proto r) := ⟨U.1, nd.seen⟩
-    let cs := r.2.signedCandidate v d U.2
+    let cs := r.2.signedMsgs v d U.2
     let post := releaseAll (Proto r) r.2.hash (r.2.ownKey v) start cs
     have heq : r.2.dutyStep v nd d = post := by
-      rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hk]
-      rfl
+      rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hk]
     rw [heq]
     have hA := fresh_act h d ht htick
     have hB := releaseAll_fresh r v start cs (h.act d ht htick).1
@@ -1040,12 +1039,12 @@ private theorem dutyStep_freshOut (v : V) (nd : Model.Node (Proto r)) (d : Duty)
       · rcases ho₂ a ha with ha | ha
         · exact Or.inl (headIn_append.mpr (Or.inl ha))
         · exact Or.inr ha
-      · obtain ⟨m, parts, hmem, _, _, rfl⟩ := (r.2.mem_signedCandidate).mp
+      · obtain ⟨m, parts, hmem, _, _, rfl⟩ := (r.2.mem_signedMsgs).mp
           (releaseAll_subset r.2.hash (r.2.ownKey v) start cs o ho)
         exact Or.inl (headIn_append.mpr (Or.inr ⟨(m, parts), hmem, hm⟩))
     exact hA.trans_out hM
   · have heq : r.2.dutyStep v nd d = (nd, []) := by
-      rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_right hk]
+      rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_right hk]
     rw [heq]
     exact (Fresh.refl _).toOut
 
@@ -1275,7 +1274,7 @@ private theorem vote_state (hv : (epbsSystem ep V).Valid r) (v : V) {i : Nat}
           (fun _ _ => by simp only [Run.releasesAt, he]; try rfl)
       | restart w t =>
         change w = v at hw; subst w
-        let R : Local ep (pubOf r.1) := (Proto r).restore (r.2.ownKey v) ((Proto r).durable nd.st) t
+        let R : Local ep (pubOf r.1) := (Proto r).restart (r.2.ownKey v) nd.st t
         rw [← hstate]
         have hh : r.2.step (r.2.stateBefore i) (.restart v t) v = ⟨R, nd.seen⟩ := by
           unfold Run.step

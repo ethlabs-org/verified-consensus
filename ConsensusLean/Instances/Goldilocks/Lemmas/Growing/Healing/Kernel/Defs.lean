@@ -31,13 +31,6 @@ def ProposalGap (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     proposer x ∈ H (sp.ts x + sp.Δ) ∧
       ∃ k Q, tr.ProposesAt (proposer x) k Q ∧ Q.slot = x
 
-/-- Characterization for consumers without exporting the proposal-gap definition body. -/
-theorem proposalGap_iff {proposer : Nat → Fin sp.n} {G s₀ N : Nat} :
-    ProposalGap tr H proposer G s₀ N ↔
-      ∀ a, s₀ ≤ a → a + G ≤ N + 1 → ∃ x, a ≤ x ∧ x < a + G ∧
-        proposer x ∈ H (sp.ts x + sp.Δ) ∧
-          ∃ k Q, tr.ProposesAt (proposer x) k Q ∧ Q.slot = x := Iff.rfl
-
 end Consensus.Goldilocks.Healing.Growing
 
 end

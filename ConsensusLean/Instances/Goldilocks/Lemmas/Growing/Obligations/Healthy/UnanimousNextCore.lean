@@ -16,7 +16,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.CarryServed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Batch
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
@@ -42,9 +45,9 @@ The cores of the growing unanimous next-slot helpers of `Healing/OperationalRepo
 the run, `ResetService`, `Catch(2Δ)` and `ḡ ≤ t_u`, with its remaining inputs explicit; none
 reads a reset:
 
-* `unanimous_next_vote_viable_core_at`: the unanimous proposal `P` is in the frozen viable tree of
-  a slot-`(u+1)` cast, given the caster's own slot-`u` vote by `t_u + Δ`, its finalized tip
-  below `P`, and viability of `P`;
+* the viability core: the unanimous proposal `P` is in the frozen viable tree of a slot-`(u+1)`
+  cast, given the caster's own slot-`u` vote by `t_u + Δ`, its finalized tip below `P`, and
+  viability of `P`;
 * `unanimous_next_votes_extend_core_at`: every slot-`(u+1)` vote extends `P`, by strong induction
   on the vote's cut, with the batch counted at the voter's cut (every validator honest at
   `t_{u+1}` voted in slot `u` by `t_u + Δ`, and the fault bound at the cut).
@@ -124,7 +127,7 @@ theorem unanimous_head_accepted_core_atWith {acini : Fin sp.n → AC.ACState sp.
   have hHdq := (AC.frameIn_of_callAt hrq.localRun hwq hvq.1).2 hHd
   obtain rfl : Hd = P := hac.localRun.coherent.1 hHdq hP
     (he.trans (hun w q e' hwq ⟨ellv, hv⟩ (hqj.trans hjb) hvs))
-  obtain hz | ⟨k, hk, ha⟩ := AC.frame_genesis_or_acceptedU sp hrq.localRun.toU hwq hvq.1 Hd hHd
+  obtain hz | ⟨k, hk, ha⟩ := AC.frame_genesis_or_accepted sp hrq.localRun hwq hvq.1 Hd hHd
   · omega
   obtain ⟨hkq, ha⟩ := (ACTrace.upTo_acceptAt (A := AC.goldilocksAC sp _)).mp ha
   change tr.time k ≤ tr.time q at hkq
@@ -189,7 +192,7 @@ theorem unanimous_later_vote_viable_core_atWith {acini : Fin sp.n → AC.ACState
     exact hroot
   have hum' : sp.ts u ≤ sp.ts m := (AC.ts_le_iff sp).2 (by exact_mod_cast hum)
   have hti : sp.ts (m + 1 : Nat) ≤ tr.time j := by
-    have h := (AC.castAt_specU hrj.localRun.toU hy hcj).2.1
+    have h := (AC.castAt_spec hrj.localRun hy hcj).2.1
     change e.msg.slot = sp.slot (tr.time j) at h
     have hnn : 0 ≤ tr.time j := hac.localRun.time_nonneg j
     exact (AC.ts_le_iff_le_slot sp hnn _).2 (by omega)
@@ -269,39 +272,6 @@ theorem unanimous_head_accepted_core_at
       KernelProof.service_catch_at hrun hc hw ha ht hy' hc' hi' hanc')
     hP hslot hu hun hg hy hcall hti hjb hnr hvote hanc
 
-/-- **The unanimous proposal is in the frozen viable tree of a slot-`(u+1)` cast** of a node
-honest at it, given a slot-`u` vote by `t_u + Δ` of some node honest at it, the caster's
-fork-choice root below `P`, and viability of `P` once `P` is held. The
-caster accepts `P` before the freeze `t_u + 3Δ` (`unanimous_head_accepted_core_at`). Only the
-caster's own restarts before the cast are bounded. -/
-theorem unanimous_next_vote_viable_core_at
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hc : CatchRun tr H g (2 * sp.Δ)) {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)
-    (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
-      e.msg.slot = u → e.msg.head = P.root)
-    (hg : AC.gbar g ≤ sp.ts u)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j)) {ell : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hcast : AC.CastAt tr.projAC y j ell e)
-    (hs : e.msg.slot = u + 1) (hjb : tr.time j ≤ b)
-    (hnr : ∀ r ≤ j, tr.RestartAt y r → tr.time r ≤ AC.gbar g)
-    (hvote : ∃ w q e', w ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC w q e' ∧ e'.msg.slot = u ∧
-      tr.time q ≤ sp.ts u + sp.Δ)
-    (hroot : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F P)
-    (hviable : P ∈ (tr.state y j).fg.tree →
-      (tr.state y j).fg.IsViable P) :
-    Anc (tr.HonestBlocksAt H) ell.frame.F P ∧
-      P ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (u + 1)) :=
-  unanimous_next_vote_viable_core_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    (KernelProof.service_syncACAt hrun hsvc le_rfl)
-    (fun _ _ _ hw ha ht _ _ _ hy' hc' hi' hanc' =>
-      KernelProof.service_catch_at hrun hc hw ha ht hy' hc' hi' hanc')
-    (fun _ _ _ hy' hc' => Outcome.frame_of_call hrun hy' hc')
-    hP hslot hu hun hg hy hcast hs hjb hnr hvote hroot hviable
-
-
 /-! ### Every slot-`(u+1)` vote extends `P` -/
 
 /-- Run-parametric form of `extend_next_votes_core_at`: the AC run, AC synchrony up to
@@ -342,7 +312,7 @@ theorem extend_next_votes_core_atWith {acini : Fin sp.n → AC.ACState sp.n}
   · intro y j ell e hy hc' hs hjb hFP hvi ih
     have htime : sp.ts (m + 1 : Nat) ≤ tr.time j := by
       have hrj := hac.upTo (hac.localRun.time_nonneg j)
-      have h := (AC.castAt_specU hrj.localRun.toU hy
+      have h := (AC.castAt_spec hrj.localRun hy
         (AC.upTo_castAt.mpr ⟨le_rfl, hc'⟩)).2.1
       change e.msg.slot = sp.slot (tr.time j) at h
       have hnn : 0 ≤ tr.time j := hac.localRun.time_nonneg j
@@ -381,7 +351,6 @@ theorem extend_next_votes_core_at
       KernelProof.service_catch_at hrun hc hw ha ht hy' hc' hi' hanc')
     hext hg hPK hTK hsize hvotes hfault hcs2
     fun y j ell e hy hc' hs hjb hearlier => Or.inr (hcast y j ell e hy hc' hs hjb hearlier)
-
 
 /-- Run-parametric form of `unanimous_next_votes_extend_core_at`: the AC run, AC
 synchrony up to `t_u + 2Δ`, catch-up and the frame law of honest calls replace the
@@ -434,7 +403,7 @@ theorem unanimous_next_votes_extend_core_atWith {acini : Fin sp.n → AC.ACState
   · intro y j ell e hy hcast hs hjb hFP hvi ih
     have htime : sp.ts (u + 1 : Nat) ≤ tr.time j := by
       have hrj := hac.upTo (hac.localRun.time_nonneg j)
-      have h := (AC.castAt_specU hrj.localRun.toU hy
+      have h := (AC.castAt_spec hrj.localRun hy
         (AC.upTo_castAt.mpr ⟨le_rfl, hcast⟩)).2.1
       change e.msg.slot = sp.slot (tr.time j) at h
       have hnn : 0 ≤ tr.time j := hac.localRun.time_nonneg j

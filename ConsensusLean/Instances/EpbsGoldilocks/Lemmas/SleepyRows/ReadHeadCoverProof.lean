@@ -69,10 +69,9 @@ theorem readFrameAt_iff {r : (epbsSystem ep V).Run} : ReadFrameAt r ↔
             C.slot < (Family.params (Reads.atCut r y k)).slot (Reads.atCut r y k).time :=
   Iff.rfl
 
-/-- **Named input: a same-slot record is covered at the read cut by its own lock, or by the
-score view's wildcard cover.** For an optimistic selection (`s` is the selection's slot). The
-record's lock is still held unexpired above `x` (the lock route,
-`written_lock_retained` with `ReadDomainAlong`), or, after the lock was clipped (a selection
+/-- **Named input: a same-slot record is covered at the read cut by its own lock, or by the score
+view's wildcard cover.** For an optimistic selection (`s` is the selection's slot). The record's
+lock is still held unexpired above `x` (the lock route), or, after the lock was clipped (a selection
 before the reader's own payload sample), the read's score view has a wildcard cover above `x`
 (`ReadWildcardCover`, the status-vote route). -/
 def SameSlotCoverAt (r : (epbsSystem ep V).Run) : Prop :=

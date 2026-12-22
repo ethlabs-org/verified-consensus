@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Tick
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
@@ -90,11 +91,11 @@ theorem dutyStep_queues (v : V) (d : (Pr ep E).Duty) (nd : Model.Node (Pr ep E))
       (∀ t, d = .receive t → rho.ownKey v ∈ rho.sel ((Pr ep E).role d) →
         (rho.dutyStep v nd d).1.st.inbox = []) ∧
       (rho.ownKey v ∉ rho.sel ((Pr ep E).role d) → (rho.dutyStep v nd d).1 = nd) := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
     have hR := keeps_iff.mp (releaseAll_keeps rho (rho.ownKey v)
-      (rho.signedCandidate v d ((Pr ep E).act nd.st d).2) ⟨((Pr ep E).act nd.st d).1, nd.seen⟩)
+      (rho.signedMsgs v d (Family.act nd.st d).2) ⟨(Family.act nd.st d).1, nd.seen⟩)
     by_cases hr : ∃ t, d = .receive t
     · obtain ⟨t, rfl⟩ := hr
       obtain ⟨-, h2, h3⟩ := act_receive nd.st t
@@ -116,9 +117,9 @@ theorem dutyStep_fg (v : V) (d : (Pr ep E).Duty) (nd : Model.Node (Pr ep E)) (hO
     (hm : o.msg = .data (.fg a)) :
     d = .attest ∧ rho.ownKey v ∈ rho.sel ((Pr ep E).role .attest) ∧
       o.auth = .signed (rho.ownKey v) .fg ∧ AttestsAt nd.st a := by
-  rw [Run.dutyStep_eq] at ho
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs] at ho
   split at ho
-  · obtain ⟨m, cs, hc, hs, -, rfl⟩ := rho.mem_signedCandidate.mp (releaseAll_subset _ _ _ _ _ ho)
+  · obtain ⟨m, cs, hc, hs, -, rfl⟩ := rho.mem_signedMsgs.mp (releaseAll_subset _ _ _ _ _ ho)
     obtain ⟨rfl, hA⟩ := act_fg nd.st hO hc hm
     have hm' : m = .data (.fg a) := hm
     subst hm'

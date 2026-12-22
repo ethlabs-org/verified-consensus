@@ -29,11 +29,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # HEAD targets of a warm proposal in report_follow's window
 
-`heads_target_proposal_of_window` with its per-cast older-split readiness supplied by
-`olderSplitReady_of_window`, from the early seed (`acHealing_report_follow_of_earlySeed`), and the
-seedless route (`acHealing_report_follow_of_window_warm`): the same core
-(`heads_target_proposal_of_carries`) fed by the window's warm-margin inputs, each named after the
-lane export that will supply it (`WarmWindowInputs`). -/
+The seedless route: the HEAD-target assembly fed by the window's warm-margin inputs, with the
+proposer's floor in node form (`WarmFloorInputs`). -/
 
 public section
 
@@ -51,9 +48,8 @@ private theorem netService_mono {g z z' : Time} (h : NetService r g z) (hz : z' 
 /-! ## The seedless route -/
 
 /-- **The seedless window inputs of the node-floor route**
-(`heads_target_proposal_of_frameWindow_warm_nodeFloor`): as `WarmWindowInputs`, with the proposer's
-node-form floor of every warm proposal (`ProposerNodeFloorPrev`) in place of `walkHeadViable`.
-`deadlineDemotedSupport` and `keptDemotedLockBelow` are those of `WarmWindowInputs`. -/
+(`heads_target_proposal_of_frameWindow_warm_nodeFloor`), with the proposer's node-form floor of
+every warm proposal (`ProposerNodeFloorPrev`). -/
 structure WarmFloorInputs (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop where
   proposerNodeFloor : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot →
     Q.slot + 1 ≤ N → ProposerNodeFloorPrev r i Q

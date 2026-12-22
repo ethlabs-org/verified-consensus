@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
@@ -272,10 +273,10 @@ theorem releaseAllLog_headOwn (y : V) (d : Option Duty) (nd : EngineNode ep E) (
       exact ⟨h₁.append h₃, h₄⟩
     · exact ih nd (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) h
 
-theorem signedCandidate_ownSigned (y : V) (d : Duty) (cands) :
-    ∀ c ∈ ρ.signedCandidate y d cands, OwnSigned (ρ.ownKey y) c := by
+theorem signedMsgs_ownSigned (y : V) (d : Duty) (cands) :
+    ∀ c ∈ ρ.signedMsgs y d cands, OwnSigned (ρ.ownKey y) c := by
   intro c hc k' ro ha
-  unfold Model.Run.signedCandidate at hc
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
   split at hc
   · obtain ⟨⟨m, cs⟩, -, hm⟩ := List.mem_filterMap.mp hc
     dsimp only at hm
@@ -290,19 +291,18 @@ theorem dutyStepLog_headOwn (y : V) (nd : EngineNode ep E) (d : Duty)
     (h : PendItems nd.st) (hin : nd.st.inbox = []) :
     HeadOwn (ρ.ownKey y) (dutyStepLog ρ y nd d).2 ∧
       PendItems (dutyStepLog ρ y nd d).1.1.st := by
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · obtain ⟨h₁, h₂⟩ := actLog_headOwn (ρ.ownKey y) nd.st d h hin
     obtain ⟨h₃, h₄⟩ := releaseAllLog_headOwn ρ y (some d) ⟨(actLog nd.st d).1.1, nd.seen⟩ _
-      (signedCandidate_ownSigned ρ y d _) h₂
+      (signedMsgs_ownSigned ρ y d _) h₂
     exact ⟨h₁.append h₃, h₄⟩
   · exact ⟨HeadOwn.of_nil rfl, h⟩
 
 theorem dutyStep_inbox (y : V) (nd : EngineNode ep E) (d : Duty) (hin : nd.st.inbox = []) :
     (ρ.dutyStep y nd d).1.st.inbox = [] := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [Model.Run.dutyStep_msgs]
   split
   · refine (releaseAll_inbox ρ (ρ.ownKey y) ⟨(Family.act nd.st d).1, nd.seen⟩ _).trans ?_
     rcases act_inbox nd.st d with hi | hi

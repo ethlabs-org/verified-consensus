@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Nat.Pairing
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -16,7 +16,7 @@ hold two thirds of the weight in every table. Nothing else in Goldilocks changes
 
 namespace Consensus
 
-/-- Frozen, undiscounted stake, including inactivity scores fixed at capture. -/
+/-- The weight of each validator. -/
 abbrev Weight (V : Type) := V → Nat
 
 /-- Stake in a finite set of validators. -/

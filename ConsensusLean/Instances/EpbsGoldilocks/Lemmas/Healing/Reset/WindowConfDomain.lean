@@ -59,15 +59,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 /-! # The walk domain and the walk anchor at a written lock's PENDING node, in a frame window
 
 `ConfWalkDomainPending` for the written fast-lock family (`WrittenLock r σ z`) inside a frame
-window, from an honest proposal `B` of slot in `[s₀, σ]` whose honest deadline casts target it
-(the seed). The lock's counted honest ballot extends both the lock's target and `⟨B, PENDING⟩`
-(`seed_below_ballot`), so the two are comparable. If the target is at or below `⟨B, PENDING⟩`, so
-is its PENDING node, and the caster's walk domain holds `B`'s line: `B` is held by its proposer at
-its slot start, hence by the caster before the freeze, at its line height
-(`slowCarry_domain_of_frameWindow`). If the target is above `⟨B, PENDING⟩`, its block `X` is above
-`B`, hence at the window's line height too (`lineHeight_of_anc`), and held by the counted ballot's
-caster at its cast, so the line to `⟨X, PENDING⟩` is in the domain. Only the counted ballot, the
-seed and the window are used; no carry of the current ballot. -/
+window, from an honest proposal `B` of slot in `[s₀, σ]` whose honest deadline casts target it (the
+seed). The lock's counted honest ballot extends both the lock's target and `⟨B, PENDING⟩`, so the
+two are comparable. If the target is at or below `⟨B, PENDING⟩`, so is its PENDING node, and the
+caster's walk domain holds `B`'s line: `B` is held by its proposer at its slot start, hence by the
+caster before the freeze, at its line height (`slowCarry_domain_of_frameWindow`). If the target is
+above `⟨B, PENDING⟩`, its block `X` is above `B`, hence at the window's line height too, and held by
+the counted ballot's caster at its cast, so the line to `⟨X, PENDING⟩` is in the domain. Only the
+counted ballot, the seed and the window are used; no carry of the current ballot. -/
 
 public section
 
@@ -79,18 +78,18 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-! ## The walk anchor against a written lock's PENDING node, at earlier events
 
-`ConfAnchorPendingNode` for the written-lock family (`WrittenAny r σ z`, fast and slow locks of
-slot at least `σ`), against `⟨l.target.root, PENDING⟩`. The recorded anchor is the finalized
-root, or a domain-truncated live target below an unexpired lock of the cast's walk input
-(`anchor_cases`, `mem_live`, `unlock_target`), and is then comparable when that lock is. A
-walk-input lock lies below a lock of the caster at the event's cut, or below the confirmation of a
-read of the same event (`walkInput_of_head_cast_locks_own`). An anchor from a cut lock of slot
-below `σ` is the named input `PreFloorCasterLocks`. A cut lock of the family is comparable through
-counted ballots: below the lock's own counted ballot when older (the node-level carry), at the
-same slot by `writtenAny_sameSlot_nodes`, and when younger both below the younger lock's counted
-ballot, which is above the lock's root (the earlier-ballot premise). A read of the cast event is
-optimistic (a regular read's clock is off the cast's), of the cast's slot; an honest supporter
-other than the caster's own ballot is an earlier ballot above the lock's root. -/
+`ConfAnchorPendingNode` for the written-lock family (`WrittenAny r σ z`, fast and slow locks of slot
+at least `σ`), against `⟨l.target.root, PENDING⟩`. The recorded anchor is the finalized root, or a
+domain-truncated live target below an unexpired lock of the cast's walk input (`anchor_cases`,
+`mem_live`, `unlock_target`), and is then comparable when that lock is. A walk-input lock lies below
+a lock of the caster at the event's cut, or below the confirmation of a read of the same event
+(`walkInput_of_head_cast_locks_own`). An anchor from a cut lock of slot below `σ` is a named input.
+A cut lock of the family is comparable through counted ballots: below the lock's own counted ballot
+when older (the node-level carry), at the same slot by `writtenAny_sameSlot_nodes`, and when younger
+both below the younger lock's counted ballot, which is above the lock's root (the earlier-ballot
+premise). A read of the cast event is optimistic (a regular read's clock is off the cast's), of the
+cast's slot; an honest supporter other than the caster's own ballot is an earlier ballot above the
+lock's root. -/
 
 /-- **Named input: the status anchor, under the joint induction at earlier events**
 (`StatusAnchorInput` with the hypotheses of `ConfAnchorPendingNode` at the cast's cut and the

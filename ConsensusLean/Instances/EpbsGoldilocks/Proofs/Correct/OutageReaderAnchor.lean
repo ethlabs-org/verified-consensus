@@ -73,9 +73,9 @@ theorem gate_anchor_comparable_of_locks {sp : ACParams} {A : State sp.n} {Φ : F
   obtain ⟨l, hl, hexp, hroot, -, -, -, -, hml⟩ := AC.mem_live hm
   exact comparable_of_extends hRoot (hlocks l hl hexp hroot) hml
 
-/-- **The gate anchor, from the comparability of the gate's stored locks** (the second conjunct
-of `OutageReaderCover`, with the named input `hlocks`): every lock the reader stores at cut `j`
-that is unexpired at the gate is comparable with the source read `a` in the run. -/
+/-- **The gate anchor, from the comparability of the gate's stored locks** (the named input
+`hlocks`): every lock the reader stores at cut `j` that is unexpired at the gate is comparable with
+the source read `a` in the run. -/
 theorem outage_reader_gate_anchor_of_locks {r : (epbsSystem ep V).Run} {T t : Time} {x y : V}
     {s j : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -159,10 +159,9 @@ theorem outage_reader_source {r : (epbsSystem ep V).Run}
   · exact Or.inr (Or.inr ⟨σ, P, ho.mono hTb, hs, hf.trans ha⟩)
 
 open Classical ProtocolBlocks in
-/-- **A historical fast lock of an honest reader is comparable with the source read.** The fast
-branch of `outage_historical_target_compatible` with the holder's readiness at `z` replaced by
-honesty at the cut: the lock's writer and its retained ready supporter carry the comparison, so
-the reader need not be a holder (a reader that restarted after the stop is not). -/
+/-- **A historical fast lock of an honest reader is comparable with the source read.** The holder
+need only be honest at the cut: the lock's writer and its retained ready supporter carry the
+comparison, so the reader need not be a holder (a reader that restarted after the stop is not). -/
 theorem outage_historical_fast_target_compatible {r : (epbsSystem ep V).Run}
     (clean : CleanRun r) {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁)
     (hn : 0 < (Model.pubOf r.1).n) {a : Node} {y : V} {n : Nat} (hhon : HonestCut r y n) :

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.RegularClose
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
@@ -221,7 +222,7 @@ private theorem late_duty_prefix_locks (y : V) (d : Duty) (nd : EngineNode ep E)
     (hd : d = .receive nd.st.time ∨ d = .release ∨ ∃ s, d = .offer s)
     (ht : (params nd.st).ts ((params nd.st).slot nd.st.time) + 2 * (params nd.st).Δ ≤ nd.st.time) :
     lockClock (dutyStepLog ρ y nd d).1.1.st = lockClock nd.st := by
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · have h := late_act_prefix_locks nd.st d hd ht
@@ -299,7 +300,7 @@ private theorem attest_suffix_locks {V : Type} [Fintype V] {ep : EpbsParams} {E 
   induction ds generalizing nd with
   | nil =>
     have hs : ∃ rest, (dutyStepLog ρ y nd .attest).2 = (actLog nd.st .attest).2 ++ rest := by
-      unfold dutyStepLog
+      rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
       rw [ite_eq_left (show ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role .attest)
         from hkey)]
       exact ⟨_, rfl⟩
@@ -346,7 +347,7 @@ private theorem tickLog_act_prefix {V : Type} [Fintype V] {ep : EpbsParams} {E :
   erw [runDutiesLog_cons ρ start y (.tick t) (P.duties t).tail]
   have hstep : ∃ tail, (dutyStepLog ρ y start (.tick t)).2 =
       (actLog start.st (.tick t)).2 ++ tail := by
-    unfold dutyStepLog
+    rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
     rw [ite_eq_left (show ρ.ownKey y ∈ ρ.sel (P.role (.tick t)) from hkey)]
     exact ⟨_, rfl⟩
   obtain ⟨tail, ht⟩ := hstep
@@ -604,9 +605,9 @@ theorem eventLog_regular_attest_locks {V : Type} [Fintype V] [DecidableEq V] {ep
     exact Finset.mem_univ _
   have hstep : dutyStepLog r.2 y nd (.tick t) =
       let b := releaseAllLog r.2 y (some (.tick t)) ⟨a.1.1, nd.seen⟩
-        (r.2.signedCandidate y (.tick t) a.1.2)
+        (r.2.signedMsgs y (.tick t) a.1.2)
       (b.1, a.2 ++ b.2) := by
-    unfold dutyStepLog
+    rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
     rw [ite_eq_left (show r.2.ownKey y ∈ r.2.sel (P.role (.tick t)) from hlocal)]
   have hnext : lockClock next.st = lockClock a.1.1 := by
     change lockClock (dutyStepLog r.2 y nd (.tick t)).1.1.st = _

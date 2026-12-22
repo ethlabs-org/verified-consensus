@@ -23,16 +23,15 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The lock half of `SameSlotCoverAt`
 
-A same-slot optimistic record `c` of the reader, selected at `(j₀, q)`, leaves a fast lock above
-the earlier read `x ⪯ c` at the cut after its event, of the selection's slot `s` and expiring no
-earlier than `s + 2` (`RecordLockSeed`, the prefix form of `optimistic_select_held_expiry`). Each
-later AC call of the reader up to the read cut keeps a lock of the same label above `x`
-(`armed_lock_call`):
-`x` is in the call's walk domain above its floor (`readDomainAlong_of_sleepy`, when `x ≠ c` or `x`
-is not FULL), the lock target is held by the call's store (`entry_lock_held`), and the call's slot
-is at most `s + 1` (the reader's clock, `clock_ge_of_event`). D3's fold carries it to the read cut,
-or the floor covers `x` first (`floor_or_stored_lock_of_retention`). The case `x = c` FULL is the
-separate named input `SameSlotFullCover` (lock or wildcard cover). -/
+A same-slot optimistic record `c` of the reader, selected at `(j₀, q)`, leaves a fast lock above the
+earlier read `x ⪯ c` at the cut after its event, of the selection's slot `s` and expiring no earlier
+than `s + 2` (`RecordLockSeed`). Each later AC call of the reader up to the read cut keeps a lock of
+the same label above `x` (`armed_lock_call`): `x` is in the call's walk domain above its floor
+(`readDomainAlong_of_sleepy`, when `x ≠ c` or `x` is not FULL), the lock target is held by the
+call's store (`entry_lock_held`), and the call's slot is at most `s + 1` (the reader's clock,
+`clock_ge_of_event`). D3's fold carries it to the read cut, or the floor covers `x` first
+(`floor_or_stored_lock_of_retention`). The case `x = c` FULL is the separate named input
+`SameSlotFullCover` (lock or wildcard cover). -/
 
 public section
 
@@ -40,13 +39,12 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-/-- **Named input: an optimistic record leaves an armed fast lock above the earlier read** at
-the cut after its selection's event: for a reader ready at `i`, whose record `c` at `i` was
-selected optimistically at `(j₀, q)` in slot `s`, and whose earlier read `x` is below `c` and is
-not `c` itself at FULL, a fast lock of slot `s`, expiring no earlier than `s + 2`, above `x`,
-unless the reader's floor after the selection's event already covers `x`.
-The prefix form of `optimistic_select_held_expiry` (a lock above `c` itself can be clipped when
-`c` is FULL and the reader has not yet sampled its payload). -/
+/-- **Named input: an optimistic record leaves an armed fast lock above the earlier read** at the
+cut after its selection's event: for a reader ready at `i`, whose record `c` at `i` was selected
+optimistically at `(j₀, q)` in slot `s`, and whose earlier read `x` is below `c` and is not `c`
+itself at FULL, a fast lock of slot `s`, expiring no earlier than `s + 2`, above `x`, unless the
+reader's floor after the selection's event already covers `x`. (A lock above `c` itself can be
+clipped when `c` is FULL and the reader has not yet sampled its payload.) -/
 def RecordLockSeed (r : (epbsSystem ep V).Run) : Prop :=
   ∀ y i, ReadyCut r y i → ∀ j₀ q s, j₀ < i →
     SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →

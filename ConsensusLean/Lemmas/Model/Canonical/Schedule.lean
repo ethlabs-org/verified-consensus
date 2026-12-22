@@ -290,7 +290,7 @@ theorem canonical_valid_of (g : Time) (h0 : 0 ≤ rho.horizon)
       ∃ k, e ∈ rho.layer g (rho.stages g k) (k : Time) := by
     obtain ⟨k, _, hk⟩ := (rho.mem_stages g _ e).mp he
     exact ⟨k, hk⟩
-  refine ⟨h0, rho.stages_sorted g _, rho.stages_nodup g _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hu, hsel,
+  refine ⟨⟨h0, rho.stages_sorted g _, rho.stages_nodup g _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hu, hsel,
     hc⟩
   · exact fun e he => rho.canonical_in_horizon g h0 he
   · intro e he

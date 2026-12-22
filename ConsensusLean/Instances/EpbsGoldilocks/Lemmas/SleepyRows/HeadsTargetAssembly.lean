@@ -52,9 +52,8 @@ open Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-/-- **An honest HEAD of `Q`'s slot targets `⟨Q, PENDING⟩`** when the deadline casts at its own
-event do: an early cast targets the unique block of its slot, PENDING
-(`honest_heads_target_proposal` at one event). -/
+/-- **An honest HEAD of `Q`'s slot targets `⟨Q, PENDING⟩`** when the deadline casts at its own event
+do: an early cast targets the unique block of its slot, PENDING. -/
 theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot)
     {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (has : a.slot = Q.slot)
@@ -170,9 +169,8 @@ theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
 
 open Classical in
 /-- **Honest HEADs of a warm proposal's slot target it**, with the deadline prefix callbacks asked
-only at the deadline casts (`DeadlinePrefixCallbacksAt`): the proof of
-`heads_target_proposal_of_carries`, which reads the callbacks only there (an early cast targets the
-unique current-slot block, `emitted_target_of_deadline_at`). -/
+only at the deadline casts (`DeadlinePrefixCallbacksAt`): the proof reads the callbacks only there
+(an early cast targets the unique current-slot block, `emitted_target_of_deadline_at`). -/
 theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))

@@ -13,18 +13,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # Run wrappers for the refined and optimistic origins of the cast walk-through
+/-! # The optimistic origin of the cast walk-through, at run level
 
-Proposition (2) of the start-prefix pair, at run level, for two origins of the proposer's anchor:
-
-- `cast_through_refined_run`: a FULL or EMPTY lock target, with the status carry discharged by
-  Refined's `statusCarry_all_of_drained_admissible` (a high lock family in a drained admissible
-  run).
-- `cast_through_quorum_run`: the target of an honest optimistic read of the previous slot. Its
-  three-quarter quorum (`optimistic_quorum`) is relayed into the cast views
-  (`optSupporters_in_cast_views`); the views' participants are seats, and an equivocating
-  participant is not honest at the horizon (`views_honest_unique`), so under the committee bound
-  `walk_through_of_quorum` applies. -/
+For an anchor that is the target of an honest optimistic read of the previous slot: the read's
+three-quarter quorum (`optimistic_quorum`) is relayed into the cast views
+(`optSupporters_in_cast_views`); the views' participants are seats, and an equivocating participant
+is not honest at the horizon (`views_honest_unique`). -/
 
 public section
 

@@ -15,9 +15,8 @@ no injection this is the eager canonical network from time `0`.
 * `injectEvents_source`: every delivery is an injection or the release of an earlier event whose
   batch is due.
 * `closed_of_sources`: a predicate on objects that every injection and every released root of the
-  events of a "good" class satisfy, and that only good events feed, holds of everything those
-  events release (and, `seen_closed_of_sources`, of everything their nodes have seen). This is the
-  object-indexed provenance the proofs about such runs read.
+  events of a "good" class satisfy, and that only good events feed, holds of everything those events
+  release. This is the object-indexed provenance the proofs about such runs read.
 * `injectEvents_valid`: the schedule is a valid execution when every injected object is signed only
   by keys compromised at its delivery time and only by selected keys.
 * `injectEvents_psync`: with every delay below both network bounds the log is synchronous
@@ -97,20 +96,6 @@ theorem closed_of_sources
           · exact hmono (Nat.le_succ i) (h d hd)
           · exact hmono (by omega) (ih j hj hGj p hrj d hd)
       | restart v t => simp [releasesAt, he] at ho
-
-/-- The seen form of `closed_of_sources`: at a cut before which every event of `v` is good,
-everything `v` has seen is closed. -/
-private theorem seen_closed_of_sources
-    (hmono : ∀ {i i' : Nat} {d : (protoOf F E).Object}, i ≤ i' → P i d → P i' d)
-    (hnode : ∀ {i j : Nat} {ei ej : Event V (protoOf F E).Object}, G i → j < i →
-      rho.events[i]? = some ei → rho.events[j]? = some ej → ej.node = ei.node → G j)
-    (hroot : ∀ i, G i → ∀ o ∈ rho.releasesAt i, P (i + 1) o)
-    (hdel : ∀ i w o t, G i → rho.events[i]? = some (.deliver w o t) →
-      (∀ d, Obj.Contains o d → P i d) ∨ ∃ j < i, G j ∧ o ∈ rho.releasesAt j)
-    {c : Nat} {v : V} (hgood : ∀ k < c, ∀ e, rho.events[k]? = some e → e.node = v → G k) :
-    ∀ o ∈ (rho.stateBefore c v).seen, ∀ d, Obj.Contains o d → P c d :=
-  rho.seen_closed_aux P G hmono hdel
-    (fun k _ hk => rho.closed_of_sources P G hmono hnode hroot hdel k hk) hgood
 
 end Closure
 
@@ -617,8 +602,8 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
   have hsel' : r.SelValid := by
     change (protoOf F E).SelAdmits r.sel
     rw [hSel]; exact hsel
-  refine ⟨hH ▸ h0, hs, hev ▸ rho.injectStages_nodup delay inj _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hunf,
-    hsel', hcr⟩
+  refine ⟨⟨hH ▸ h0, hs, hev ▸ rho.injectStages_nodup delay inj _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    hunf, hsel', hcr⟩
   · exact fun e he => hH ▸ rho.injectEvents_in_horizon delay inj h0 (hev ▸ he)
   · intro e he
     obtain ⟨k, hk⟩ := event_layer he

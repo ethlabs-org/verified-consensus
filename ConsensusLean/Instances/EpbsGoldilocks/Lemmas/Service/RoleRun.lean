@@ -207,7 +207,7 @@ theorem deliver_roles (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time) :
     ((runDuties_roles ρ y ⟨_, nd.seen ++ [o]⟩ _).trans (by rfl))
 
 theorem restore_roles (k) (L : Local ep (Model.pubOf E)) (t : Time) :
-    roles ((Model.protoOf (epbsFamily ep) E).restore k ((Model.protoOf (epbsFamily ep) E).durable L)
+    roles ((Model.protoOf (epbsFamily ep) E).restart k L
       t) = roles L := by
   change ((Goldilocks.Node.acCall k L.node t .restart).1.ac.mayHead,
     (Goldilocks.Node.acCall k L.node t .restart).1.ac.mayPtc) = _

@@ -101,7 +101,7 @@ theorem call_record_extends {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U 
   · rw [hB] at hpost hemits
     exact receipt _ (Prod.ext hpost.symm hemits.symm) hsel
   · change RecAbove ℓ.frame P _
-    rw [AC.post_of_castAtU hr.toU hx ⟨hc, he'⟩]
+    rw [AC.post_of_castAt hr hx ⟨hc, he'⟩]
     exact optimisticConfirmation_recAbove hsel
 
 /-- **The last optimistic point of a call.** A non-restart call of an honest node with an
@@ -122,13 +122,13 @@ theorem point_top {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
     rw [hc.1] at he
     have hpost := congrArg Prod.fst he
     simp only at hpost
-    have hP := AC.post_of_castAtU hr.toU hx ⟨hc, he'⟩
+    have hP := AC.post_of_castAt hr hx ⟨hc, he'⟩
     have hpool := AC.optimistic_pool (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame
       (tr.time i)
     have hrt := (AC.optimistic_keeps (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame
       (tr.time i)).2
     refine ⟨_, ⟨hc, Or.inr (Or.inr ⟨e, he', rfl⟩)⟩, fun A' hA' σ v hv => ?_, fun σ v hv => ?_, ?_⟩
-    · have h := AC.optimisticPoint_pool_postU hr.toU hx hA' σ hv
+    · have h := AC.optimisticPoint_pool_post hr hx hA' σ hv
       rwa [AC.state_succ_of_call hc, hP, hpool] at h
     · have h := AC.step_pool_subset x _ ℓ.frame (tr.time i) ℓ.call hnr σ hv
       rwa [hpost, hP, hpool] at h

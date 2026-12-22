@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.DutyFold
@@ -90,7 +91,7 @@ private theorem dutyStep_poll_flush (v : V) (hsel : rho.ownKey v ∈ rho.sel .po
       (shapeOf S hn nd).ticked) = true)
     {a : FG.Att (Fintype.card V)} (ha : a ∈ (shapeOf S hn nd).held) :
     heldObj S rho v a ∈ (rho.dutyStep v nd (.poll t)).2 := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
     hsel, ↓reduceIte]
   rw [signedCandidate_poll S rho hn v nd t hsel]

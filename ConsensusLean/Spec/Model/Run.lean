@@ -20,8 +20,8 @@ At a tick of awake node `v` at `t`, the engine
    state the previous one left. A duty whose role does not select `v`'s key is
    skipped: no state change and no candidates (`dutyStep`). A selected duty's
    `act` gives a new state, which the engine applies, and ordered messages. Each
-   message `m` becomes a candidate signed with `v`'s own key in its candidate
-   role `candidateRole d m`, kept only if that role selects `v`'s key as the
+   message becomes a candidate signed with `v`'s own key in the role that `act`
+   returns with it, kept only if that role selects `v`'s key as the
    duty's role does (`signedCandidate`); the candidates go through release (3),
    in order, before the next duty runs;
 3. releases a candidate only if every object it carries is already in the
@@ -44,8 +44,7 @@ next tick (which may never come if the node sleeps). The engine passes every
 arrival on and buffers none; admission and retries are
 the protocol's responsibility. The durable `seen` log is evidence, not a retry queue.
 At a restart it runs
-`restore` (with the own key) of
-`durable`, keeping `seen`. The engine has no slashing protection: whether a
+`restart` (with the own key), keeping `seen`. The engine has no slashing protection: whether a
 node signs conflicting objects is up to the protocol. `protects` states what
 slashing protection would refuse, and `Run.GuardIdle` (`Spec/Model/Guard`)
 that a run never has such a candidate, which is how a protocol establishes
@@ -212,11 +211,10 @@ def initWorld (v : V) : Node (protoOf F E) :=
 in each candidate's signing role. The node must belong to both the duty's selection
 and the candidate role's selection; otherwise that candidate is not signed. -/
 def signedCandidate (v : V) (d : (protoOf F E).Duty) :
-    List (Msg (protoOf F E).Item (protoOf F E).Body × List (protoOf F E).Object) →
-      List (protoOf F E).Object := fun candidates =>
+    List ((protoOf F E).Role × Msg (protoOf F E).Item (protoOf F E).Body ×
+      List (protoOf F E).Object) → List (protoOf F E).Object := fun candidates =>
   if rho.ownKey v ∈ rho.sel ((protoOf F E).role d) then
-    candidates.filterMap fun (m, cs) =>
-      let r := (protoOf F E).candidateRole d m
+    candidates.filterMap fun (r, m, cs) =>
       if rho.ownKey v ∈ rho.sel r then some (.mk (.signed (rho.ownKey v) r) m cs)
       else none
   else []
@@ -267,7 +265,7 @@ def step (w : V → Node (protoOf F E)) : Event V (protoOf F E).Object → V →
   | .deliver v o t => Function.update w v (rho.deliver (w v) v o t).1
   | .restart v t =>
       Function.update w v
-        ⟨(protoOf F E).restore (rho.ownKey v) ((protoOf F E).durable (w v).st) t, (w v).seen⟩
+        ⟨(protoOf F E).restart (rho.ownKey v) (w v).st t, (w v).seen⟩
 
 /-- The world before event `i` (event cut `i`). -/
 def stateBefore (i : Nat) : V → Node (protoOf F E) :=

@@ -398,7 +398,7 @@ theorem tickedRun_valid : tickedRun.ExecutionValid := by
     intro i w o t h
     have := List.mem_of_getElem? h
     simp [tickedRun] at this
-  refine ⟨by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, Model.sel_valid _ rfl, ?_⟩
+  refine ⟨⟨by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, Model.sel_valid _ rfl, ?_⟩
   · simp [tickedRun, Event.keyLe, Event.time, Event.phase]
   · simp [tickedRun]
   · intro e he

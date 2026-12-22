@@ -31,17 +31,16 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # HEAD targets of a post-drain honest proposal, without a frame window
 
-`HeadsTargetProposal r Q` for an honest proposal `Q` of a slot at or after the drain slot `u`,
-from the per-cast deadline replay inputs (`DeadlineCastInputsAt`), by strong induction over cast
-events as in the frame-window assembly (`heads_target_proposal_of_window`), with the window's
-suppliers replaced by drained ones: the cast floor (`deadlineCast_floor`), payload readiness from
-it (`cast_fullLine_ready_of_floor_at`), the proposal a viable head of the cast frame
-(`proposal_mem_viableHeads_of_drained`), and the cast witness's lock lines (`castLockLines`, with
-`FastLocksComparable` from `fastLocksComparable_of_drained_run`), with the remaining suppliers
-listed at the theorem. The drained ones take, at a deadline cast
-at event `j`, that the honest HEADs of `Q`'s slot emitted before `j` target `⟨Q, PENDING⟩`, which
-the induction supplies. The remaining conjuncts are named inputs, in the exact shape of the
-replay's conjuncts. -/
+`HeadsTargetProposal r Q` for an honest proposal `Q` of a slot at or after the drain slot `u`, from
+the per-cast deadline replay inputs (`DeadlineCastInputsAt`), by strong induction over cast events
+as in the frame-window assembly, with the window's suppliers replaced by drained ones: the cast
+floor (`deadlineCast_floor`), payload readiness from it (`cast_fullLine_ready_of_floor_at`), the
+proposal a viable head of the cast frame (`proposal_mem_viableHeads_of_drained`), and the cast
+witness's lock lines (`castLockLines`, with `FastLocksComparable` from
+`fastLocksComparable_of_drained_run`), with the remaining suppliers listed at the theorem. The
+drained ones take, at a deadline cast at event `j`, that the honest HEADs of `Q`'s slot emitted
+before `j` target `⟨Q, PENDING⟩`, which the induction supplies. The remaining conjuncts are named
+inputs, in the exact shape of the replay's conjuncts. -/
 
 public section
 

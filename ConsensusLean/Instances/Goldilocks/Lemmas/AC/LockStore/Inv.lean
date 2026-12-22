@@ -4,8 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -193,11 +193,10 @@ private theorem LockInv.update {A : ACState sp.n} (h : LockInv U A Φ) (t : Time
   · exact h.of_eq (updateConfirmation_locks_of_none hC)
       (updateConfirmation_latestConfirmed_of_none hC)
   · have hw := updateConfirmation_locks_of_some (t := t) hC
-    have path : ∀ p ∈ newLocksM sp (WriteMode.parent sp) A Φ t s C
-        (Function.update A.saved s (some C.root)) A.locks,
+    have path : ∀ p ∈ newLocks sp A Φ t s C,
         ∃ Y ∈ Φ.tree, Y.root = p.1 ∧ Φ.Anc Y C ∧ ¬ conflictsWithLock sp A.locks Φ t Y := by
       intro p hp
-      rcases mem_newLocksM.1 hp with ⟨-, Y, hY, rfl⟩ | ⟨Y, hY, rfl⟩ <;>
+      rcases mem_newLocks.1 hp with ⟨Y, hY, rfl⟩ | ⟨Y, hY, rfl⟩ <;>
         obtain ⟨⟨⟨ht, -, ha⟩, hv⟩, -⟩ := (deepest_mem hY).1 <;> exact ⟨Y, ht, rfl, ha, hv⟩
     by_cases hconf : conflictsWithLock sp A.locks Φ t C
     · refine h.addLocks_below hU hΦ hΦU hw (fun p hp => ?_)
@@ -216,21 +215,16 @@ private theorem LockInv.update {A : ACState sp.n} (h : LockInv U A Φ) (t : Time
 
 private theorem LockInv.tryVote {A : ACState sp.n} (h : LockInv U A Φ) (x : Fin sp.n)
     (t : Time) : LockInv U (AC.tryVote sp x A Φ t).1 Φ := by
-  unfold AC.tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  have hA₂ : LockInv U A₂ Φ := by
-    simp only [A₂, A₁]
-    split
-    · exact LockInv.of_eq (h.unlock hU hΦ hΦU _ _ _) rfl rfl
-    · exact LockInv.of_eq h rfl rfl
-  split_ifs with h₁ h₂ h₃
-  · exact h
-  · exact h
-  · simp only [A₃, h₃, ↓reduceIte]
-    refine LockInv.optimistic hU hΦ hΦU ?_ _
-    exact LockInv.of_eq hA₂ (admitVote_keeps_locks _ _ _).1 (admitVote_keeps_locks _ _ _).2
-  · simpa only [A₃, h₃, Bool.false_eq_true, ↓reduceIte] using hA₂
+  have hp {L} (hL : L = AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
+      (AC.mergedVoteView sp A Φ (sp.slot t))) :
+      LockInv U (AC.votePoint sp L A (sp.slot t)) Φ := by
+    by_cases hs : 0 < sp.slot t
+    · exact LockInv.of_eq (h.unlock hU hΦ hΦU t ((sp.slot t : Int) - 1)
+        (AC.mergedVoteView sp A Φ (sp.slot t))) (by simp [hs, hL]) (by simp)
+    · exact LockInv.of_eq h (by simp [hs]) (by simp)
+  exact AC.tryVote_ind (P := fun r => LockInv U r.1 Φ) h (fun _ hL _ _ => hp hL)
+    fun _ hL _ _ => LockInv.optimistic hU hΦ hΦU (LockInv.of_eq (hp hL)
+      (admitVote_keeps_locks _ _ _).1 (admitVote_keeps_locks _ _ _).2) _
 
 private theorem LockInv.step {A : ACState sp.n} (h : LockInv U A Φ)
     (x : Fin sp.n) (t : Time) (ht : 0 ≤ t) (c : (goldilocksAC sp FGP).Call) :
@@ -305,21 +299,15 @@ include hU hΦ hΦU
 
 private theorem LockInv.tryVote_emits {A : ACState sp.n} (h : LockInv U A Φ) (x : Fin sp.n)
     (t : Time) : EmitOK U Φ t (AC.tryVote sp x A Φ t).1 (AC.tryVote sp x A Φ t).2 := by
-  unfold AC.tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  have hA₁ : LockInv U A₁ Φ := by
-    simp only [A₁]
-    split
-    · exact h.unlock hU hΦ hΦU _ _ _
-    · exact h
-  split_ifs with h₁ h₂ h₃
-  · simp [EmitOK]
-  · simp [EmitOK]
-  · simp only [EmitOK, A₃, h₃, ↓reduceIte, List.mem_singleton, forall_eq, Option.some.injEq,
-      forall_eq']
-    exact ⟨hA₁.of_eq rfl rfl, by rw [optimistic_blockStamp, admitVote_blockStamp], V, _, rfl⟩
-  · simp [EmitOK]
+  refine AC.tryVote_ind (P := fun r => EmitOK U Φ t r.1 r.2) (by simp [EmitOK])
+    (by simp [EmitOK]) fun L hL _ _ => ?_
+  simp only [EmitOK, List.mem_singleton, forall_eq, AC.ownVote_readPoint, AC.ownVote_head,
+    Option.some.injEq, forall_eq']
+  refine ⟨?_, by rw [optimistic_blockStamp, admitVote_blockStamp], _, _, by rw [AC.voterHead_eq]⟩
+  by_cases hs : 0 < sp.slot t
+  · exact LockInv.of_eq (h.unlock hU hΦ hΦU t ((sp.slot t : Int) - 1)
+      (AC.mergedVoteView sp A Φ (sp.slot t))) (by simp [hs, hL]) (by simp)
+  · exact LockInv.of_eq h (by simp [hs]) (by simp)
 
 private theorem LockInv.emissions {A : ACState sp.n} (h : LockInv U A Φ)
     (x : Fin sp.n) (t : Time) (ht : 0 ≤ t) (c : (goldilocksAC sp FGP).Call) :

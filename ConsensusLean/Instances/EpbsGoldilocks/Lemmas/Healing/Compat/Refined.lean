@@ -8,9 +8,9 @@ import ConsensusLean.Lemmas.Model.Laws
 
 /-! # Post-heal honest sources are comparable at the refined level
 
-`ballotAbove_of_joint` (Joint.lean) carries honest fast locks at the beacon level only: a later
-honest ballot's target beacon descends from the lock's beacon. That admits a FULL source and an
-EMPTY source of one beacon, which `CompatibleNodes` (status-strict `RunExtends`) rejects. This file
+The joint induction (Joint.lean) carries honest fast locks at the beacon level only: a later honest
+ballot's target beacon descends from the lock's beacon. That admits a FULL source and an EMPTY
+source of one beacon, which `CompatibleNodes` (status-strict `RunExtends`) rejects. This file
 refines the comparison to nodes, for a source family `Q` (read "`l` is an effective source held by
 event `n`": an authenticated writer, its target the post-`live`/post-`unlock` lock target or a
 recorded regular result, with its slot). Every member needs a counted honest ballot
@@ -24,13 +24,11 @@ then their tips. Here, as there, two sources of slots `s ≤ s'` are compared th
 honest ballot `c` of the later one: `c` lies above both, and two ancestors of one node are
 comparable (`extends_total`, Batch/Refined.lean:68-71).
 
-* `s = s'`: `RefinedSameSlot` (optimistic (a′) quorums of one slot cannot split FULL/EMPTY,
-  `same_slot_impossible`; regular majorities over shared resolved supporters cannot conflict,
-  `no_conflicting_majorities`).
-* `s < s'`, the earlier source at PENDING: the beacon carry (`ballotAbove_of_joint`) puts `c`'s
-  beacon above the source's beacon, and each honest beacon child binds a status
-  (`honestChildBinds`, proved in ChildBinds.lean), so the beacon chain is a refined chain from the
-  PENDING node.
+* `s = s'`: `RefinedSameSlot` (optimistic (a′) quorums of one slot cannot split FULL/EMPTY; regular
+  majorities over shared resolved supporters cannot conflict).
+* `s < s'`, the earlier source at PENDING: the beacon carry (Joint.lean) puts `c`'s beacon above the
+  source's beacon, and each honest beacon child binds a status (`honestChildBinds`, proved in
+  ChildBinds.lean), so the beacon chain is a refined chain from the PENDING node.
 * `s < s'`, the earlier source at FULL or EMPTY: `StatusCarried`. It is required only of a counted
   ballot of a later source, already above the earlier source's beacon, not of every later honest
   ballot and not of a raw lock: a status split before the next child counts at PENDING
@@ -42,9 +40,8 @@ comparable (`extends_total`, Batch/Refined.lean:68-71).
   discharge needs sample service (`relayed_of_valid`) and the FULL line staying in the voters'
   domain.
 
-The consumer form (`runExtends_total_of_sources`) takes any node below an effective source, so the
-read-time clipping of a source to an ancestor (`AC.live`, the `⟨F, PENDING⟩` fallback) needs no
-separate case. -/
+The consumer form takes any node below an effective source, so the read-time clipping of a source to
+an ancestor (`AC.live`, the `⟨F, PENDING⟩` fallback) needs no separate case. -/
 
 public section
 
@@ -149,7 +146,7 @@ theorem refinedCountedBefore_iff {Q : Lock → Nat → Prop} : RefinedCountedBef
   Iff.rfl
 
 /-- **Named input: sources of one slot are comparable at the refined level** (optimistic (a′)
-quorums: `same_slot_impossible`; regular majorities: `no_conflicting_majorities`). -/
+quorums and regular majorities). -/
 def RefinedSameSlot (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) : Prop :=
   ∀ l₁ n₁ l₂ n₂, Q l₁ n₁ → Q l₂ n₂ → l₁.slot = l₂.slot →
     NodesComparable r l₁.target l₂.target

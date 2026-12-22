@@ -7,9 +7,8 @@ public section
 /-! # Goldilocks Healing, HR.4: honest ancestry, stored fast locks and joined writes
 
 Run facts read by the retention and growing-fault source arguments: honest ancestry in a node's
-store (`store_anc_of_honest_anc`, `σ_eq_honest`), a frame's tree in the
-caller's store (`mem_tree_of_frame`), the stored block of a fast lock (`storedFastLock_mem`) and a
-joined fast-lock write (`joinedAt_of_fastLockAt`). -/
+store (`store_anc_of_honest_anc`, `σ_eq_honest`), a frame's tree in the caller's store
+(`mem_tree_of_frame`), and a joined fast-lock write (`joinedAt_of_fastLockAt`). -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -40,20 +39,6 @@ theorem mem_tree_of_frame {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     B ∈ (tr.state y k).fg.tree := by
   rw [Compose.frame_of_projAC hrun hy hc] at hB
   exact hB.1
-
-/-- The stored block of a fast-lock write is in the writer's FG tree, below its selection. -/
-theorem storedFastLock_mem (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr)
-    {x : Fin sp.n} (hx : x ∈ H) {i s : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    {CV : Set (AC.Vote sp.n)} (h : Compose.StoredFastLockAt tr x i s B CV) :
-    B ∈ (tr.state x i).fg.tree ∧ ∃ D, AC.FastLockAt tr.projAC x i s D CV ∧
-      Anc (tr.HonestBlocks H) B D := by
-  unfold Compose.StoredFastLockAt at h
-  obtain ⟨ℓ, D, hc, hfl, rfl⟩ := h
-  have hr := (Compose.goldilocks_ac_projection_from hrun hnc).localRun
-  obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr hx hc
-  obtain ⟨hvt, hva⟩ := AC.viableAncestor_anc hΦ (fastLockAt_frame_mem hfl hc)
-  exact ⟨mem_tree_of_frame hrun hx hc hvt, D, hfl, hva.mono hΦU⟩
 
 /-- **A fast-lock write is joined** (run level): `JoinedAt` at the write's time. -/
 theorem joinedAt_of_fastLockAt {ini} (hrun : GoldilocksRun proposer dg H tr ini)

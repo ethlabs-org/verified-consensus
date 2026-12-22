@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
@@ -301,7 +302,7 @@ theorem releaseAllLog_ownFor (y : V) (d : Option Duty) (nd : EngineNode ep E) (c
 
 theorem dutyStepLog_ownFor (y : V) (nd : EngineNode ep E) (d : Duty) :
     OwnFor (some d) (dutyStepLog ρ y nd d).2 := by
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · exact (actLog_ownFor _ _ _).append (releaseAllLog_ownFor ρ y _ _ _)
@@ -321,30 +322,30 @@ theorem releaseAllLog_single (y : V) (d : Option Duty) (nd : EngineNode ep E) (c
     · cases h
   · cases he
 
-theorem signedCandidate_single (y : V) (d : Duty) (m cs) :
-    ρ.signedCandidate y d [(m, cs)] = [] ∨
-      ρ.signedCandidate y d [(m, cs)] = [.mk (.signed (ρ.ownKey y)
-        ((Model.protoOf (epbsFamily ep) E).candidateRole d m)) m cs] := by
-  unfold Model.Run.signedCandidate
+theorem signedMsgs_single (y : V) (d : Duty) (m cs) :
+    ρ.signedMsgs y d [(m, cs)] = [] ∨
+      ρ.signedMsgs y d [(m, cs)] = [.mk (.signed (ρ.ownKey y)
+        (Wire.signRole m)) m cs] := by
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   split_ifs
   · simp only [List.filterMap_cons, List.filterMap_nil]
     split_ifs <;> simp
   · exact Or.inl rfl
 
 theorem releaseAllLog_signed_single (y : V) (d : Option Duty) (nd : EngineNode ep E) (d' : Duty)
-    (m cs) {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedCandidate y d' [(m, cs)])).2) :
+    (m cs) {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [(m, cs)])).2) :
     e ∈ (recordOwnLog nd.st (.mk (.signed (ρ.ownKey y)
-      ((Model.protoOf (epbsFamily ep) E).candidateRole d' m)) m cs)
+      (Wire.signRole m)) m cs)
       (Model.digests ρ.hash (.mk (.signed (ρ.ownKey y)
-        ((Model.protoOf (epbsFamily ep) E).candidateRole d' m)) m cs)) d).2 := by
-  rcases signedCandidate_single ρ y d' m cs with h0 | h0 <;> rw [h0] at he
+        (Wire.signRole m)) m cs)) d).2 := by
+  rcases signedMsgs_single ρ y d' m cs with h0 | h0 <;> rw [h0] at he
   · cases he
   · exact releaseAllLog_single ρ y d nd _ he
 
 theorem releaseAllLog_signed_nil (y : V) (d : Option Duty) (nd : EngineNode ep E) (d' : Duty)
-    {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedCandidate y d' [])).2) : False := by
-  have h0 : ρ.signedCandidate y d' [] = [] := by
-    unfold Model.Run.signedCandidate; split_ifs <;> rfl
+    {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [])).2) : False := by
+  have h0 : ρ.signedMsgs y d' [] = [] := by
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]; split_ifs <;> rfl
   rw [h0] at he; cases he
 
 /-- **A refused direct own call of the propose duty** is the call on the duty's item block,
@@ -368,7 +369,7 @@ theorem dutyStepLog_propose_block (y : V) (nd : EngineNode ep E) (s : Nat) {e}
   have hno : ∀ {l : List (LogEntry (params nd.st))}, (∀ d₀, OwnFor d₀ l) → e ∈ l → False := by
     intro l h hl
     cases h none e hl _ _ _ ho
-  unfold dutyStepLog at he
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs] at he
   dsimp only at he
   split at he
   swap
@@ -435,12 +436,12 @@ theorem releaseAllLog_single_eq (y : V) (d : Option Duty) (nd : EngineNode ep E)
 
 theorem releaseAllLog_signed_single_index (y : V) (d : Option Duty) (nd : EngineNode ep E)
     (d' : Duty) (m cs) {q : Nat} {e}
-    (he : (releaseAllLog ρ y d nd (ρ.signedCandidate y d' [(m, cs)])).2[q]? = some e) :
+    (he : (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [(m, cs)])).2[q]? = some e) :
     (recordOwnLog nd.st (.mk (.signed (ρ.ownKey y)
-      ((Model.protoOf (epbsFamily ep) E).candidateRole d' m)) m cs)
+      (Wire.signRole m)) m cs)
       (Model.digests ρ.hash (.mk (.signed (ρ.ownKey y)
-        ((Model.protoOf (epbsFamily ep) E).candidateRole d' m)) m cs)) d).2[q]? = some e := by
-  rcases signedCandidate_single ρ y d' m cs with h0 | h0 <;> rw [h0] at he
+        (Wire.signRole m)) m cs)) d).2[q]? = some e := by
+  rcases signedMsgs_single ρ y d' m cs with h0 | h0 <;> rw [h0] at he
   · simp [releaseAllLog] at he
   · rcases releaseAllLog_single_eq ρ y d nd _ with h1 | h1 <;> rw [h1] at he
     · exact he
@@ -463,7 +464,7 @@ theorem dutyStepLog_propose_index (y : V) (nd : EngineNode ep E) (s : Nat) {q : 
       e₀.origin = .duty (.propose s) ∧
       e₀.cut = .ac ⟨.proposal, Goldilocks.Node.frame nd.st.node, []⟩ := by
   classical
-  unfold dutyStepLog at hq ⊢
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs] at hq ⊢
   dsimp only at hq ⊢
   split at hq
   swap

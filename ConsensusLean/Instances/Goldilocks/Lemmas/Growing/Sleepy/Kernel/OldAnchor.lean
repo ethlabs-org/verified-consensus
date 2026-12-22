@@ -274,7 +274,7 @@ theorem vote_anchor_cases_with
       (frameIn_at run facts.acRun hx hpt.1).2 h34 (hKB.hP.2 x k ℓO AO hx hpt s)
       (hfK (tr.time k) ((AC.ts_le_iff_le_slot sp (run.time_nonneg k) _).2 (by rw [hslc])) htk)
       (fun v hv hvH => ?_) hE hPU))
-    obtain ⟨hvs, j', hj', e', hv', rfl⟩ := AC.optimisticPoint_pool_voteU hrk.toU hx
+    obtain ⟨hvs, j', hj', e', hv', rfl⟩ := AC.optimisticPoint_pool_vote hrk hx
       ((AC.upTo_optimisticPoint hm).mpr ⟨le_rfl, hpt⟩) hv hvH
     obtain ⟨hjt, hv'⟩ := AC.upTo_voteAt.mp hv'
     exact ⟨hvs, j', e', by omega, hVoteAt_iff.2 ⟨run.antitone hjt hvH, hv'⟩, rfl⟩

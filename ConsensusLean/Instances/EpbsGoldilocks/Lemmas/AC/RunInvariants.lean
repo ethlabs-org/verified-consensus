@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
@@ -125,12 +126,6 @@ def OwnSigned {n : Nat} (k : Fin n) : Message n → Prop
 theorem poolBacked_iff {n : Nat} {A : State n} {backed : Message n → Prop} :
     PoolBacked A backed ↔ (∀ a ∈ A.heads, backed (.head a.1)) ∧ (∀ a ∈ A.ptc, backed (.ptc a.1)) :=
   Iff.rfl
-
-@[simp] theorem ownSigned_head {n : Nat} {k : Fin n} {v : HeadVote n} :
-    OwnSigned k (.head v) ↔ v.signer = k := Iff.rfl
-
-@[simp] theorem ownSigned_ptc {n : Nat} {k : Fin n} {v : PtcVote n} :
-    OwnSigned k (.ptc v) ↔ v.signer = k := Iff.rfl
 
 theorem PoolBacked.receive {A : State sp.n} {t : Time} {m : Message sp.n}
     {Q : Message sp.n → Prop} (h : PoolBacked A Q) (hm : Q m) :
@@ -2430,7 +2425,7 @@ private theorem runDuties_holds_envelope (v : V) (nd : Model.Node (RunProto r))
       by_cases hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role d)
       · rw [ite_eq_left hsel] at ho ⊢
         have hbare : o.carried = [] := by
-          obtain ⟨m, cs, hmem, -, -, rfl⟩ := r.2.mem_signedCandidate.mp
+          obtain ⟨m, cs, hmem, -, -, rfl⟩ := r.2.mem_signedCandidate_msgs.mp
             (releaseAll_subset r.2.hash (r.2.ownKey v) _ _ _ ho)
           exact act_message_bare h d _ hmem _ hm
         exact releaseAll_holds_envelope r v _ _ (h.act d) hm ha hbare ho hg

@@ -138,13 +138,12 @@ theorem statusCastAt_iff {L : Lock} {c : HeadVote (Fintype.card V)} {j : Nat}
               (⟨p.slot, p.root, p.payload⟩, u) ∈
                 (Reads.atCut r (r.2.key c.signer) j).node.ac.observations) id := Iff.rfl
 
-/-- **Named input: the source's beacon in the cast frame, or finalized past.** At a later cast
-above the source, either the source's beacon is in the cast frame (above the voter's finalized
-block), or the voter's finalized block is already above the source with its status: the refined
-`⟨F, PENDING⟩` of the cast frame extends `L.target` in the honest tree. Comparability of the
-voter's finalized block with the source's beacon is the Joint lane's `VoterFinalizedOnLine`
-(discharged by `voterFinalizedOnLine_of_drained`, CarryRun.lean); the second case further needs
-FG finality to respect the source's status. -/
+/-- **Named input: the source's beacon in the cast frame, or finalized past.** At a later cast above
+the source, either the source's beacon is in the cast frame (above the voter's finalized block), or
+the voter's finalized block is already above the source with its status: the refined `⟨F, PENDING⟩`
+of the cast frame extends `L.target` in the honest tree. The voter's finalized block is comparable
+with the source's beacon by the joint induction (Joint.lean); the second case further needs FG
+finality to respect the source's status. -/
 def StatusFinalCase (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
   ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
     r.2.cutTime (j + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c →

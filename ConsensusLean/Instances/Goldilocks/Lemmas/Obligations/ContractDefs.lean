@@ -64,17 +64,6 @@ theorem contract_heal_ge_reset (S : Setup) (A : ContractAssumptions S) (cap : Ca
   have := healMargin_ge_reset S A X A.six_le_δt
   omega
 
-/-- The final route's coefficient form `contract_heal(final, X) ≥ C + M_f`,
-`M_f = 16 L_drain + 8k + 28δ_t + 28X + 56` at `λ = 2Δ` and `L_drain = healthyDrainLen` (the
-rise-round route, checked by the test `Obligations.Test.Contract.heal_val`). A budget for
-the final route, not a proof of its reset. -/
-theorem contract_heal_ge_final (S : Setup) (A : ContractAssumptions S) (X : ℕ+) :
-    (contract_catchUp S A : Nat) +
-        (16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * (X : Nat) + 56) ≤
-      contract_heal S A .final X := by
-  rw [contract_heal_val, healMargin_val]
-  omega
-
 theorem contract_latency_available (S : Setup) (A : ContractAssumptions S) (X : ℕ+) :
     contract_latency S A .available X = 4 * (X : Nat) + 6 := by rfl
 
@@ -166,10 +155,10 @@ private theorem cDur_ge_of_catchUp {S : Setup} (A : ContractAssumptions S) (V : 
   change 18 * r.1.ΔAC + 1 ≤ ((C.catchUp : Nat) : Time) * r.1.ΔAC
   linarith [mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)]
 
-/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 19`:
-`c_z + Δp + 1 ≤ max ready 0 + 4Δp`, the `lo` condition of `snapshotCall_of_awake` at the frame
-base `max ready 0 + 4Δp`. Generic in `C` as `cDur_ge_of_catchUp`; its instance at `K S A` is
-`C := contract_coefficients S A`, `hC := contract_catchUp_ge_sleepy S A`. -/
+/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 19`: `c_z + Δp + 1
+≤ max ready 0 + 4Δp`, the `lo` condition of the snapshot call at the frame base `max ready 0 + 4Δp`.
+Generic in `C` as `cDur_ge_of_catchUp`; its instance at `K S A` is `C := contract_coefficients S A`,
+`hC := contract_catchUp_ge_sleepy S A`. -/
 theorem cutZ_fit_of_catchUp {S : Setup} (A : ContractAssumptions S) (V : Type) [Fintype V]
     [DecidableEq V] (C : ContractCoefficients) (hC : 19 ≤ (C.catchUp : Nat))
     (r : (Sys (goldilocks S) V).Run) (hn : 1 ≤ Fintype.card V) (g : Time) :

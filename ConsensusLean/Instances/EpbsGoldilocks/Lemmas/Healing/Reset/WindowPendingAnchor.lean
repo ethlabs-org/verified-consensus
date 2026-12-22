@@ -429,8 +429,8 @@ theorem anchor_of_firstClip {g z : Time} {s₀ : Nat}
     · exact Or.inr (runExtends_in_cast hv hnc hq hqa hj hHon h ⟨B, hB, hBr⟩ hOldRoot)
     · exact Or.inl (runExtends_in_cast hv hnc hq hqa hj hHon h hOldRoot ⟨B, hB, hBr⟩)
 
-/-- **The PENDING cast anchor of one written source with a held slow member**, with no
-earlier-node or earlier-line premise (the content of `confAnchorPendingNode_writtenAnyHeld`). -/
+/-- **The PENDING cast anchor of one written source with a held slow member**, with no earlier-node
+or earlier-line premise. -/
 theorem pendingAnchor_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
     (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) {l : Lock} {n : Nat}

@@ -187,11 +187,10 @@ theorem floor_refinedSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     exact finish (hl.resetSource hn hnz) (store_subset_honestBlocks hv hi' hx hX) hXr hFX
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **Reset sources' effective targets are comparable** (`nodesComparable_of_sources` with R's
-derived inputs): an earlier source is carried to a later source's counted ballot
-(`ballotAbove_of_boundedHighSource`, `boundedHighSource_counted`), with its effective status when
-FULL or EMPTY (`EffStatusCarried`); sources of one slot by `boundedSource_sameSlot`, down to the
-effective targets (`nodesComparable_effTarget`). -/
+/-- **Reset sources' effective targets are comparable**: an earlier source is carried to a later
+source's counted ballot (`ballotAbove_of_boundedHighSource`, `boundedHighSource_counted`), with its
+effective status when FULL or EMPTY (`EffStatusCarried`); sources of one slot by
+`boundedSource_sameSlot`, down to the effective targets (`nodesComparable_effTarget`). -/
 theorem resetSources_nodesComparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
@@ -457,13 +458,13 @@ private theorem signedCandidate_propose_canonical {V : Type} [Fintype V] {E : En
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
     (o : (protoOf (compiled (goldilocks S)) E).Object)
-    (ho : o ∈ rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2) :
+    (ho : o ∈ rho.signedSends v (.propose s hs)
+      (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2) :
     ∀ k s' hd cs, o = .mk (.signed k (.proposer s')) (.item hd) cs →
       ∀ atts p d, decodeInfo (Fintype.card V) hd.info = some (atts, p) →
         blockObj (S.params (pubOf E) hn)
           (blockOf (S.params (pubOf E) hn) d hd k atts p) = o := by
-  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedSends.mp ho
   rw [act_propose_snd S hn] at hm
   obtain ⟨q, hq, he⟩ := Option.mem_map.mp (Option.mem_toList.mp hm)
   cases he
@@ -558,18 +559,18 @@ theorem dutyStep_propose_pendingReady {V : Type} [Fintype V] {E : Env V} (S : Se
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
       PendingReady result.seen (pendingWrappers (shapeOf S hn result)) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   swap
   · exact ⟨ha, hr⟩
   apply releaseAll_pendingReady S hn rho.hash (rho.ownKey v)
-  · change WrappersAccounted _ (((protoOf (compiled (goldilocks S)) E).act nd.st
+  · change WrappersAccounted _ ((Shape.send ((goldilocks S) (pubOf E)) nd.st
       (.propose s hs)).1.1 hn)
     rw [shapeOf_act_propose S hn]
     rw [propose_eq]
     dsimp only
     split <;> exact ha
-  · change PendingReady _ (pendingWrappers (((protoOf (compiled (goldilocks S)) E).act nd.st
+  · change PendingReady _ (pendingWrappers ((Shape.send ((goldilocks S) (pubOf E)) nd.st
       (.propose s hs)).1.1 hn))
     rw [shapeOf_act_propose S hn]
     rw [propose_eq]
@@ -827,49 +828,28 @@ all other handlers preserve them, including restart. No execution-validity assum
 needed for this structural invariant. -/
 theorem stateAt_wrappersCover {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (v : V) : ∀ i, WrappersCover (stateAt S rho hn v i)
-  | 0 => by
-    rw [stateAt_zero]
+    (v : V) : ∀ i, WrappersCover (stateAt S rho hn v i) := by
+  refine stateAt_induction S rho hn v (Q := fun _ => WrappersCover) ?_ (fun _ _ _ h => h)
+    (fun i t _ ih => ?_) (fun i o t _ ih => ?_) fun _ _ _ ih => ih
+  · rw [stateAt_zero]
     intro root hg hh
     change (if root = S.genesisRoot then some _ else none).isSome at hh
     simp only [show root ≠ S.genesisRoot from hg, ↓reduceIte, Option.isSome_none] at hh
     contradiction
-  | i + 1 => by
-    have ih := stateAt_wrappersCover S rho hn v i
-    cases he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact ih
-    | some ev =>
-      by_cases hnode : ev.node = v
-      · cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_tick S rho hn v he]
-          rw [stateAt_eq] at ih
-          exact tick_pres S rho hn WrappersCover wrappersCover_recordOwn
-            wrappersCover_propose wrappersCover_nodeTick wrappersCover_poll v _ t ih
-        | deliver w o t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_deliver S rho hn v he]
-          rw [stateAt_eq] at ih
-          apply deliver_pres S rho hn WrappersCover wrappersCover_poll
-            (fun st m cs hs h => wrappersCover_recordOwn st _ hs h)
-          have hf : ∀ io (xs : List (Wire (Fintype.card V) S.vote))
-              (st : State (S.params (pubOf E) hn) S.vote),
-              WrappersCover st →
-                WrappersCover (xs.foldl (processOne io (digests rho.hash o)) st) := by
-            intro io xs
-            induction xs with
-            | nil => exact fun _ h => h
-            | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne io st x _ h)
-          exact hf _ _ _ ih
-        | restart w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_restart S rho hn v he]
-          exact ih
-      · rw [state_of_other S rho hn v i ev he hnode]
-        exact ih
+  · rw [stateAt_eq] at ih
+    exact tick_pres S rho hn WrappersCover wrappersCover_recordOwn
+      wrappersCover_propose wrappersCover_nodeTick wrappersCover_poll v _ t ih
+  · rw [stateAt_eq] at ih
+    apply deliver_pres S rho hn WrappersCover wrappersCover_poll
+      (fun st m cs hs h => wrappersCover_recordOwn st _ hs h)
+    have hf : ∀ io (xs : List (Wire (Fintype.card V) S.vote))
+        (st : State (S.params (pubOf E) hn) S.vote),
+        WrappersCover st →
+          WrappersCover (xs.foldl (processOne io (digests rho.hash o)) st) := by
+      intro io xs
+      induction xs with
+      | nil => exact fun _ h => h
+      | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne io st x _ h)
+    exact hf _ _ _ ih
 
 end Consensus.Goldilocks.Simulation

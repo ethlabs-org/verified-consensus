@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
@@ -436,15 +437,15 @@ theorem sel_univ (d : PW.Duty) (hd : PW.role d = .builder ∨ PW.role d = .local
 theorem dutyStep_offer (nd : Model.Node PW) (h : Q nd.st) :
     Q (runW.dutyStep 1 nd (.offer 1)).1.st ∧ (runW.dutyStep 1 nd (.offer 1)).2 = [oBid] := by
   obtain ⟨h1, h2⟩ := h.act_offer
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   rw [ite_eq_left (sel_univ (.offer 1) (Or.inl rfl))]
   change Q (releaseAll PW hashW (runW.ownKey 1) ⟨(Family.act nd.st (.offer 1)).1, nd.seen⟩
-      (runW.signedCandidate 1 (.offer 1) (Family.act nd.st (.offer 1)).2)).1.st ∧
+      (runW.signedMsgs 1 (.offer 1) (Family.act nd.st (.offer 1)).2)).1.st ∧
     (releaseAll PW hashW (runW.ownKey 1) ⟨(Family.act nd.st (.offer 1)).1, nd.seen⟩
-      (runW.signedCandidate 1 (.offer 1) (Family.act nd.st (.offer 1)).2)).2 = [oBid]
+      (runW.signedMsgs 1 (.offer 1) (Family.act nd.st (.offer 1)).2)).2 = [oBid]
   rw [h2]
-  have hs : runW.signedCandidate 1 (.offer 1) [(.data (.ac (.bid bidW)), [])] = [oBid] := by
-    unfold Run.signedCandidate
+  have hs : runW.signedMsgs 1 (.offer 1) [(.data (.ac (.bid bidW)), [])] = [oBid] := by
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     rw [ite_eq_left (sel_univ (.offer 1) (Or.inl rfl))]
     simp only [List.filterMap_cons, List.filterMap_nil]
     split
@@ -475,15 +476,15 @@ theorem Q.recordOwn_wrap {L : Loc} (h : Q L) {o : Obj} (hw : Wire.Forwarding o)
 
 /-- A selected duty whose candidates are wrappers releases only wrappers. -/
 theorem dutyStep_wrap (nd : Model.Node PW) (d : PW.Duty)
-    (hs : runW.ownKey 1 ∈ runW.sel (PW.role d)) (hq : Q (PW.act nd.st d).1)
-    (he : OutW (PW.act nd.st d).2) :
+    (hs : runW.ownKey 1 ∈ runW.sel (PW.role d)) (hq : Q (Family.act nd.st d).1)
+    (he : OutW (Family.act nd.st d).2) :
     Q (runW.dutyStep 1 nd d).1.st ∧ ∀ o ∈ (runW.dutyStep 1 nd d).2, SW o := by
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   rw [ite_eq_left hs]
   dsimp only
-  have hc : ∀ o ∈ runW.signedCandidate 1 d (PW.act nd.st d).2, SW o := by
+  have hc : ∀ o ∈ runW.signedMsgs 1 d (Family.act nd.st d).2, SW o := by
     intro o ho
-    obtain ⟨m, cs, hm, -, -, rfl⟩ := runW.mem_signedCandidate.1 ho
+    obtain ⟨m, cs, hm, -, -, rfl⟩ := runW.mem_signedMsgs.1 ho
     obtain ⟨f, hf, hfc⟩ := he _ hm
     have hm' : m = (Family.forwardCandidate f).1 := congrArg Prod.fst hf
     have hcs : cs = f.2.2 := by
@@ -502,7 +503,7 @@ theorem dutyStep_Q (nd : Model.Node PW) (h : Q nd.st) {d : PW.Duty} (hd : Duty2 
     Q (runW.dutyStep 1 nd d).1.st ∧ (∀ o ∈ (runW.dutyStep 1 nd d).2, o = oBid ∨ SW o) ∧
       (d = .offer 1 → oBid ∈ (runW.dutyStep 1 nd d).2) := by
   have quiet : ∀ (hr : PW.role d = .builder ∨ PW.role d = .localDuty ∨ PW.role d = .fg),
-      Q (PW.act nd.st d).1 → OutW (PW.act nd.st d).2 → (d = .offer 1 → False) →
+      Q (Family.act nd.st d).1 → OutW (Family.act nd.st d).2 → (d = .offer 1 → False) →
       Q (runW.dutyStep 1 nd d).1.st ∧ (∀ o ∈ (runW.dutyStep 1 nd d).2, o = oBid ∨ SW o) ∧
         (d = .offer 1 → oBid ∈ (runW.dutyStep 1 nd d).2) := by
     intro hr hq he hn
@@ -523,6 +524,9 @@ theorem dutyStep_Q (nd : Model.Node PW) (h : Q nd.st) {d : PW.Duty} (hd : Duty2 
     · change OutW ((Family.retry nd.st.pending.length nd.st).outbox ++
         (Family.retry nd.st.pending.length nd.st).forwards.map Family.forwardCandidate)
       rw [he]; exact h.drain
+
+-- The proofs below use a duty step only through `dutyStep_Q` and `dutyStep_wrap`.
+attribute [local irreducible] Run.dutyStep
 
 theorem runDuties_Q : ∀ (ds : List PW.Duty) (nd : Model.Node PW) (acc : List PW.Object),
     (∀ d ∈ ds, Duty2 d) → Q nd.st →
@@ -588,8 +592,8 @@ theorem tick_step (nd : Model.Node PW) (h : Q (PW.clock nd.st 2 (mempool runW.in
   · exact Or.inr (Or.inl (gossip_fwd q x (g2 x hx)))
 
 theorem receive_item {L : Loc} (h : Q L) (ds : List (Wire.Item NW × Nat)) :
-    Q (PW.act (PW.process L oItemP ds) (.receive 2)).1 ∧
-      OutW (PW.act (PW.process L oItemP ds) (.receive 2)).2 := by
+    Q (Family.act (PW.process L oItemP ds : Loc) (.receive 2)).1 ∧
+      OutW (Family.act (PW.process L oItemP ds : Loc) (.receive 2)).2 := by
   change Q (Family.act { L with atTick := false, relay := [], inbox := L.inbox ++ [(oItem, ds)] }
       (.receive 2)).1 ∧
     OutW (Family.act { L with atTick := false, relay := [], inbox := L.inbox ++ [(oItem, ds)] }
@@ -605,8 +609,8 @@ theorem receive_item {L : Loc} (h : Q L) (ds : List (Wire.Item NW × Nat)) :
 
 theorem runDuties2 (nd : Model.Node PW) (d1 d2 : PW.Duty)
     (h1 : runW.ownKey 1 ∈ runW.sel (PW.role d1)) (h2 : runW.ownKey 1 ∈ runW.sel (PW.role d2))
-    (hq1 : Q (PW.act nd.st d1).1) (he1 : OutW (PW.act nd.st d1).2)
-    (hq2 : ∀ L, Q L → Q (PW.act L d2).1 ∧ OutW (PW.act L d2).2) :
+    (hq1 : Q (Family.act nd.st d1).1) (he1 : OutW (Family.act nd.st d1).2)
+    (hq2 : ∀ L, Q L → Q (Family.act L d2).1 ∧ OutW (Family.act L d2).2) :
     Q ([d1, d2].foldl (fun r d => let s := runW.dutyStep 1 r.1 d; (s.1, r.2 ++ s.2))
       (nd, [])).1.st ∧
     ∀ o ∈ ([d1, d2].foldl (fun r d => let s := runW.dutyStep 1 r.1 d; (s.1, r.2 ++ s.2))
@@ -641,7 +645,7 @@ theorem mempoolW (v : VW) (t : Time) : mempool runW.inbox v t = [] := by
   · rfl
   · simp [Run.inbox, runW]
 
-noncomputable abbrev L1 : Loc := PW.restore (runW.ownKey 1) (PW.durable (runW.initWorld 1).st) 2
+noncomputable abbrev L1 : Loc := PW.restart (runW.ownKey 1) (runW.initWorld 1).st 2
 
 theorem q_clock : Q (PW.clock L1 2 (mempool runW.inbox 1 2)) := by
   rw [mempoolW]

@@ -22,12 +22,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointStatus
 /-! # The raw walk at a healed read
 
 Reader-state facts at an honest read cut used by the raw-head coverage of the healed read point
-(`HealedHeadCovers`), stated for a general node `x` with its suppliers as premises: the live
-anchor is comparable with `x` once every stored lock target held in the frame is comparable with
-`x` in the run (`anchor_comparable_of_locks`); a node below the anchor is covered by the raw head
-(`healedHeadCovers_of_anchor`), in particular a protected prefix (`healedHeadCovers_of_protected`).
-For the opening, the reader's unexpired locks after its deadline are comparable with it
-(`locks_comparable_opening`). -/
+(`HealedHeadCovers`), stated for a general node `x` with its suppliers as premises: the live anchor
+is comparable with `x` once every stored lock target held in the frame is comparable with `x` in the
+run (`anchor_comparable_of_locks`); a node below the anchor is covered by the raw head, in
+particular a protected prefix. For the opening, the reader's unexpired locks after its deadline are
+comparable with it (`locks_comparable_opening`). -/
 
 public section
 

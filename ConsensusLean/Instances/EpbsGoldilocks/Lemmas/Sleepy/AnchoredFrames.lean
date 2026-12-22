@@ -31,8 +31,7 @@ sleepy run:
   (`attestation_source_at_honest_release`);
 * a store block compatible with every confirmation before the cut is finalized or in the viable
   tree: every honest row is compatible with it (`compatible_of_attestation_before_cast`), so its
-  line is viable (`ProtocolBlocks.mem_viableTree_of_line`), as `anchoredCallFrames_of_sleepy`
-  does at a call's pre-call store. -/
+  line is viable (`ProtocolBlocks.mem_viableTree_of_line`). -/
 
 public section
 

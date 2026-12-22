@@ -14,7 +14,6 @@ form the growing proofs use,
 (`twoK`). This module reads them at the constant honest set:
 
 * `committeeP_of_facts`: P over the AC projection;
-* `mayVote_iff_of_facts`: an honest node may vote in exactly its committees' slots (the gate);
 * `cs2_of_twoK`: CS2 against `committeeSize`. -/
 
 namespace Consensus.Goldilocks.Healing
@@ -32,13 +31,6 @@ theorem committeeP_of_facts (hK : Compose.Growing.CommitteeFacts tr (fun _ => H)
   ⟨fun y hy i s v hv => hK.hP.1 (tr.time i) y hy i
       (fun _ hk => hrun.time_mono hk.le) s v hv,
     fun y hy i ℓ A hpt s v hv => hK.hP.2 y i ℓ A hy hpt s v hv⟩
-
-/-- **The gate**: an honest node may vote in slot `s`, at every cut, iff it is in the slot-`s`
-committee. -/
-private theorem mayVote_iff_of_facts (hK : Compose.Growing.CommitteeFacts tr (fun _ => H) K)
-    (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H) (i s : Nat) :
-    (tr.state y i).ac.mayVote s = true ↔ y ∈ K.committee s :=
-  hK.hGate (tr.time i) (hrun.time_nonneg i) y hy i (fun _ hk => hrun.time_mono hk.le) s
 
 /-- **CS2** against `committeeSize`, at a slot after the slot of `ḡ`. -/
 theorem cs2_of_twoK (hK : Compose.Growing.CommitteeFacts tr (fun _ => H) K) {g : Time}
@@ -73,11 +65,6 @@ theorem hsize (s : Nat) : (K.committee s).ncard = sp.committeeSize := hs.committ
 /-- P over the AC projection of a run. -/
 theorem hP (hrun : GoldilocksRun proposer dg H tr ini) : AC.CommitteeP K tr.projAC H :=
   committeeP_of_facts hs.committee hrun
-
-/-- The gate. -/
-theorem mayVote_iff (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H)
-    (i s : Nat) : (tr.state y i).ac.mayVote s = true ↔ y ∈ K.committee s :=
-  mayVote_iff_of_facts hs.committee hrun hy i s
 
 end HSShared
 

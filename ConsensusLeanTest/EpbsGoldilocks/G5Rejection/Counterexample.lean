@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
@@ -653,7 +654,7 @@ theorem process_main {L : Loc} (h : Inv xs 0 false false L) (hs : L.seen = []) :
 theorem ownKey0 : (run3 xs).ownKey 0 = k0 := rfl
 
 noncomputable abbrev L1 (xs : List Tx := []) : Loc :=
-  P3.restore ((run3 xs).ownKey 0) (P3.durable ((run3 xs).initWorld 0).st) 16
+  P3.restart ((run3 xs).ownKey 0) ((run3 xs).initWorld 0).st 16
 
 theorem inv_L1 : Inv xs 0 false false (L1 xs) := by
   refine ⟨rfl, rfl, ⟨[], rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
@@ -895,17 +896,17 @@ theorem dutyStep_wrap (Q : Loc → Prop)
     (hQ : ∀ L o ds, Q L → Wire.Forwarding o → Q (P3.recordOwn L o ds))
     (nd : Model.Node P3) (d : P3.Duty)
     (h : (run3 xs).ownKey 0 ∈ (run3 xs).sel (P3.role d) →
-      Q (P3.act nd.st d).1 ∧ WrapOut (P3.act nd.st d).2)
+      Q (Family.act nd.st d).1 ∧ WrapOut (Family.act nd.st d).2)
     (hq : (run3 xs).ownKey 0 ∉ (run3 xs).sel (P3.role d) → Q nd.st) :
     Q ((run3 xs).dutyStep 0 nd d).1.st ∧
       ∀ o ∈ ((run3 xs).dutyStep 0 nd d).2, Wire.Forwarding o := by
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   split
   · rename_i hs
     obtain ⟨h1, h2⟩ := h hs
-    have hc : ∀ o ∈ (run3 xs).signedCandidate 0 d (P3.act nd.st d).2, Wire.Forwarding o := by
+    have hc : ∀ o ∈ (run3 xs).signedMsgs 0 d (Family.act nd.st d).2, Wire.Forwarding o := by
       intro o ho
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := (run3 xs).mem_signedCandidate.1 ho
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := (run3 xs).mem_signedMsgs.1 ho
       obtain ⟨f, hf⟩ := h2 _ hm
       have hm' : m = (Family.forwardCandidate f).1 := congrArg Prod.fst hf
       obtain ⟨t, ht | ⟨x, ht⟩⟩ := Family.forwardCandidate_msg f
@@ -1071,6 +1072,9 @@ theorem receive_deliver' {L : Loc} (h : TInv xs L) :
       (.receive 16)).2
   rw [h.1.inbox, List.nil_append]
   exact receive_deliver h
+
+-- The proofs below use a duty step only through `dutyStep_wrap`.
+attribute [local irreducible] Run.dutyStep
 
 theorem runDuties2 (nd : Model.Node P3) (d1 d2 : P3.Duty) (Q : Loc → Prop)
     (hQ : ∀ L o ds, Q L → Wire.Forwarding o → Q (P3.recordOwn L o ds))

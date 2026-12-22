@@ -25,8 +25,6 @@ For an update result `C` of an honest `X` in slot `s` with counted votes `CV`, a
 
 namespace Consensus.Goldilocks.AC
 
-variable {wm : AC.WriteMode}
-
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → ACState sp.n}
@@ -37,21 +35,21 @@ theorem mem_admitVote_pool {A : ACState sp.n} {t : Time} {v x : Vote sp.n} {σ :
 
 /-- **A vote branch's call keeps its read point's pools**: it leaves the read point, or the read
 point with the own vote admitted and the optimistic check run. -/
-theorem pool_post_of_voteBranchAtU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {y : Fin sp.n}
+theorem pool_post_of_voteBranchAt
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n}
     (hb : VoteBranchAt tr y i ℓ R) {σ : Nat} {v : Vote sp.n} (hv : v ∈ R.pool σ) :
     v ∈ (tr.post i).pool σ := by
-  rcases post_of_voteBranchAtU hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, -, hpost⟩
+  rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, -, hpost⟩
   · rw [hpost]
     exact hv
   · rw [hpost, optimistic_pool]
     exact mem_admitVote_pool hv
 
-/-- `merged_vote_slotU` at a vote branch, with the unlock given, from starts up to the vote
+/-- `merged_vote_slot` at a vote branch, from starts up to the vote
 permission: every vote of the read point's merged view of slot `s + 1` has slot `s`. -/
-theorem merged_vote_slot_branchU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+theorem merged_vote_slot_branch
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n}
     (hb : VoteBranchAt tr y i ℓ R) {s : Nat} :
@@ -59,24 +57,24 @@ theorem merged_vote_slot_branchU
   rintro v (hv | ⟨B, hB, hBs, hv, -⟩)
   · have hv : v ∈ R.pool s := by simpa using (List.mem_filter.1 hv).1
     have hpost : v ∈ (tr.post i).pool s :=
-      pool_post_of_voteBranchAtU hr hy hb (by simpa using hv)
-    refine state_pool_slotU sp hr hini hy (i + 1) s v ?_
+      pool_post_of_voteBranchAt hr hy hb (by simpa using hv)
+    refine state_pool_slot sp hr hini hy (i + 1) s v ?_
     rw [Trace.state]
     split_ifs with h
     · exact hpost
     · exact absurd ⟨hb.callAt.1, by simp [hb.callAt.2]⟩ h
-  · have := (frame_validPayloadU sp hr hy hb.callAt B hB).1 v hv
+  · have := (frame_validPayload sp hr hy hb.callAt B hB).1 v hv
     exact Nat.succ_injective (this.trans hBs)
 
 /-- Every vote of an honest voter's merged view of slot `s + 1` has slot `s`, from starts up to the
-vote permission. With the unlock given. -/
-theorem merged_vote_slotU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+vote permission. -/
+theorem merged_vote_slot
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) {s : Nat} :
     ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s :=
-  merged_vote_slot_branchU hr hini hy (voteBranchAt_of_castAtU hr hy hc)
+  merged_vote_slot_branch hr hini hy (voteBranchAt_of_castAt hr hy hc)
 
 /-- Support is drawn from counted votes, even before specializing to a run. -/
 theorem merged_support_subset {A : ACState sp.n} {Φ : Frm sp.n FGP} {σ : Nat} :
@@ -97,9 +95,9 @@ theorem result_majority {X : Fin sp.n} {i₀ s : Nat} {C : Blk sp.n FGP} {CV : S
   exact ⟨x, ⟨hx, hval ▸ hw, hres, hanc⟩, hval⟩
 
 /-- Under the writer-pool condition (d), the voters of `y`'s merged view are participants at `X`,
-from starts up to the vote permission. With the unlock given. -/
-theorem merged_voters_subsetU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+from starts up to the vote permission. -/
+theorem merged_voters_subset
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) {s : Nat} {P : List (Vote sp.n)}
@@ -107,7 +105,7 @@ theorem merged_voters_subsetU
       v ∈ P ∨ v.val ∈ equivocators {w | w ∈ P}) :
     voters (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes ⊆ voters {v | v ∈ P} := by
   rintro w ⟨v, hv, rfl⟩
-  exact voter_of_backed (hd v hv (merged_vote_slotU hr hini hy hc v hv))
+  exact voter_of_backed (hd v hv (merged_vote_slot hr hini hy hc v hv))
 
 /-- In a well-formed frame, `lookup` finds every block of the tree by its root. -/
 theorem lookup_of_mem {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {B : Blk sp.n FGP}
@@ -134,20 +132,15 @@ private theorem blockReceipt_blockStamp (A : ACState sp.n) (t : Time) (B : Blk s
   rfl
 
 /-- **The read point of a vote branch has the block stamps of the state before its call**,
-except for the block that an `on_block` call receives, with the unlock given. -/
-theorem readPoint_blockStamp_branchU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+except for the block that an `on_block` call receives. -/
+theorem readPoint_blockStamp_branch
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {R : ACState sp.n} (hb : VoteBranchAt tr y i ℓ R) {r : Nat}
     (hrB : ∀ B, ℓ.call = .block B → r ≠ B.root) :
     R.blockStamp r = (tr.state y i).blockStamp r := by
-  obtain ⟨-, rfl, -⟩ := voteBranchAt_inputU hr hy hb
-  have hR : ∀ (P : ACState sp.n) (L : Set Lock),
-      ({ (if 0 < sp.slot (tr.time i) then { P with locks := L } else P) with
-        votedSlot := (sp.slot (tr.time i) : Int) } : ACState sp.n).blockStamp = P.blockStamp := by
-    intro P L
-    split_ifs <;> rfl
-  rw [hR]
+  obtain ⟨rfl, -⟩ := voteBranchAt_input hr hy hb
+  rw [votePoint_blockStamp]
   generalize tr.state y i = A
   revert hrB
   cases ℓ.call with
@@ -163,14 +156,14 @@ theorem readPoint_blockStamp_branchU
   | restart => exact fun _ => rfl
 
 /-- The read point of an honest vote has the block stamps of the state before its call, except for
-the block that an `on_block` call receives. With the unlock given. -/
-theorem readPoint_blockStampU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+the block that an `on_block` call receives. -/
+theorem readPoint_blockStamp
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {e : Em sp FGP} (hc : CastAt tr y i ℓ e) {r : Nat}
     (hrB : ∀ B, ℓ.call = .block B → r ≠ B.root) :
     e.readPoint.blockStamp r = (tr.state y i).blockStamp r :=
-  readPoint_blockStamp_branchU hr hy (voteBranchAt_of_castAtU hr hy hc) hrB
+  readPoint_blockStamp_branch hr hy (voteBranchAt_of_castAt hr hy hc) hrB
 
 /-- An early accepted block retained in the frame has a strictly early stamp at the
 emission read point, including through restart stamping. Unique acceptance excludes a
@@ -187,16 +180,16 @@ theorem readPoint_blockStamp_lt_of_acceptedBefore
   have hPhiU : ell.frame.tree ⊆ U := by
     rcases hr.frameLaw y hy i ell hc.1 with ⟨-, _, -, -, h⟩ | ⟨_, _, -, -, -, h⟩ <;>
       exact h.1.2
-  have hstamp := blockStamp_lt_of_acceptedBeforeU sp hr.toU hini hy hc.1 hB hacc hrs (Or.inl ht)
-  rw [readPoint_blockStampU hr.toU hy hc ?_]
+  have hstamp := blockStamp_lt_of_acceptedBefore sp hr hini hy hc.1 hB hacc hrs (Or.inl ht)
+  rw [readPoint_blockStamp hr hy hc ?_]
   · exact hstamp
   intro C hcall hroot
   have hC := (accept_new sp hr hy ⟨ell, hc.1, hcall⟩).1 ell hc.1
   have heq : C = B := hr.coherent.1 (hPhiU hC) (hPhiU hB) hroot.symm
   subst C
   rcases hacc with hg | ⟨k, hk, hkt⟩
-  · exact accept_ne_genesisU sp hr.toU hy ⟨ell, hc.1, hcall⟩ hg
-  · obtain rfl := accept_uniqueU sp hr.toU hy hk ⟨ell, hc.1, hcall⟩
+  · exact accept_ne_genesis sp hr hy ⟨ell, hc.1, hcall⟩ hg
+  · obtain rfl := accept_unique sp hr hy hk ⟨ell, hc.1, hcall⟩
     exact (not_lt_of_ge ht) hkt
 
 /-- **A carried vote is a supporter at a vote branch.** A slot-`s` vote that an honest node taking
@@ -205,10 +198,10 @@ freeze `t_s + 3Δ`, whose head (of slot at most `s`) extends a block `C` of the 
 accepted by the node before the freeze, and whose validator does not equivocate in `R`'s merged
 view, makes that validator a supporter of `C` there (the head is still in the node's tree, and the
 vote is resolved before the freeze: the node is joined, so its restarts were before `t_s`). The node
-need not be able to vote in the slot. From starts up to the vote permission. With the unlock given.
+need not be able to vote in the slot. From starts up to the vote permission.
 -/
-theorem carried_supporter_branchU
-    {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini)
+theorem carried_supporter_branch
+    (hrun : ACRun proposer tr H U ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n} (hb : VoteBranchAt tr y i ℓ R)
     {s : Nat} (hs : sp.slot (tr.time i) = s + 1) {C : Blk sp.n FGP} (hC : C ∈ ℓ.frame.tree)
@@ -223,7 +216,7 @@ theorem carried_supporter_branchU
   obtain ⟨Hv, hHvU, hHvr, hHvs, hCHv, hacc⟩ := hhead
   obtain ⟨hΦ, hΦU⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
     rcases hr.frameLaw y hy i ℓ hc with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
-  obtain ⟨-, hjoin, -⟩ := voteBranchAt_specU hr hy hb
+  obtain ⟨-, hjoin, -⟩ := voteBranchAt_spec hr hy hb
   have hti : sp.slot (tr.time i) = s + 1 := hs
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   -- the vote is cast after the freeze `t_s + 3Δ`
@@ -232,7 +225,7 @@ theorem carried_supporter_branchU
       (by rw [hti]; push_cast; rfl)
     simp only [ACParams.ts] at h ⊢
     linarith
-  obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_callU sp hr hy _ _ hc
+  obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp hr hy _ _ hc
   -- the head is in the voter's tree
   have hF : Anc U ℓ.frame.F Hv := ((hΦ.rooted.2 C hC).mono hΦU).trans hCHv
   have hHvt : Hv ∈ ℓ.frame.tree := by
@@ -245,16 +238,16 @@ theorem carried_supporter_branchU
         by_contra h
         have := hr.time_mono (le_of_not_ge h)
         exact lt_irrefl _ (lt_trans (hT.trans_le this) hkt)
-      exact mem_tree_of_acceptAtU sp hr hy hk hki hc hF
+      exact mem_tree_of_acceptAt sp hr hy hk hki hc hF
   -- the voter's restarts were before `t_s`
   have hjp : joined sp (tr.post i) (tr.time i) := by
     unfold joined at hjoin ⊢
-    rcases post_of_voteBranchAtU hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, -, hpost⟩
+    rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, -, hpost⟩
     · rwa [hpost]
     · rwa [hpost, (optimistic_fields _ _ _).2, (admitVote_fields _ _ _).2]
   have hrs : ∀ k ≤ i, tr.RestartAt y k → tr.time k < sp.ts s + 3 * sp.Δ := by
     intro k hk hrk
-    have h := (joined_awakeU sp FGP H U tr hr y hy i ℓ hc hjp).2 k hk hrk
+    have h := (joined_awake sp FGP H U tr hr y hy i ℓ hc hjp).2 k hk hrk
     rw [hti] at h
     have : sp.ts (((s + 1 : Nat) : Int) - 1) = sp.ts s := by congr 1; push_cast; ring
     exact (h.trans_eq this).trans_lt (lt_add_of_pos_right _ (mul_pos (by decide) hΔ))
@@ -293,11 +286,11 @@ theorem carried_supporter_branchU
           exact h.1
       have hanc : Anc U ℓ'.frame.F B₀ :=
         Anc.mono (Set.insert_subset_iff.2 ⟨hHvU, hΦ'U⟩) (hst.F_anc_F'.trans hst.F'_anc_B)
-      exact hst.new (mem_tree_of_acceptAtU sp hr hy ⟨ℓk, hck, hkB⟩ hkj hc' hanc)
+      exact hst.new (mem_tree_of_acceptAt sp hr hy ⟨ℓk, hck, hkB⟩ hkj hc' hanc)
   -- the vote is resolved before the freeze
-  have hbs := blockStamp_lt_of_acceptedBeforeU sp hr hrun.vstart hy hc hHvt hacc hrs
+  have hbs := blockStamp_lt_of_acceptedBefore sp hr hrun.vstart hy hc hHvt hacc hrs
     (Or.inl hT.le)
-  rw [hHvr, ← readPoint_blockStamp_branchU hr hy hb hne] at hbs
+  rw [hHvr, ← readPoint_blockStamp_branch hr hy hb hne] at hbs
   have hfz : freeze sp (s + 1) = sp.ts s + 3 * sp.Δ := by simp [freeze]
   have hres : resolutionTime R ℓ.frame v < ETime.of (freeze sp (s + 1)) := by
     apply (resolutionTime_lt_iff hΦ).2
@@ -313,10 +306,9 @@ theorem carried_supporter_branchU
 received before the vote freeze `t_s + 3Δ`, whose head (of slot at most `s`) extends a block `C` of
 the voter's tree and was accepted by the voter before the freeze, and whose validator does not
 equivocate in the voter's merged view, makes that validator a supporter of `C` there
-(`carried_supporter_branchU` at the cast's vote branch). From starts up to the vote permission. With
-the unlock given. -/
-theorem carried_supporterU
-    {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini)
+(`carried_supporter_branch` at the cast's vote branch). From starts up to the vote permission. -/
+theorem carried_supporter
+    (hrun : ACRun proposer tr H U ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} (hc : CastAt tr y i ℓ e) {s : Nat}
     (hs : e.msg.slot = s + 1) {C : Blk sp.n FGP} (hC : C ∈ ℓ.frame.tree) {v : Vote sp.n}
@@ -325,15 +317,15 @@ theorem carried_supporterU
       AcceptedBefore tr y Hv (sp.ts s + 3 * sp.Δ))
     (hneq : v.val ∉ equivocators (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes) :
     v.val ∈ supporters ℓ.frame (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) s C :=
-  carried_supporter_branchU hrun hy (voteBranchAt_of_castAtU hrun.localRun hy hc)
-    ((castAt_specU hrun.localRun hy hc).2.1.symm.trans hs) hC hvs hheld hhead hneq
+  carried_supporter_branch hrun hy (voteBranchAt_of_castAt hrun.localRun hy hc)
+    ((castAt_spec hrun.localRun hy hc).2.1.symm.trans hs) hC hvs hheld hhead hneq
 
 /-- **A carried vote covers its validator.** The validator of a slot-`s` vote that `Carry_y` covers,
 whose head (of slot at most `s`) extends a block `C` of the voter's tree, is a supporter of `C` in
 the voter's merged view or an equivocator there (two other held votes of it, or a second vote beside
-the held one). From starts up to the vote permission. With the unlock given. -/
-theorem carried_coverU
-    {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini)
+the held one). From starts up to the vote permission. -/
+theorem carried_cover
+    (hrun : ACRun proposer tr H U ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} (hc : CastAt tr y i ℓ e) {s : Nat}
     (hs : e.msg.slot = s + 1) {C : Blk sp.n FGP} (hC : C ∈ ℓ.frame.tree) {CV : Set (Vote sp.n)}
@@ -354,16 +346,16 @@ theorem carried_coverU
     obtain ⟨Hv, hHv, hHvr, hHvs, hCHv⟩ := hhead
     obtain ⟨Hv', hHv', hHv'r, hacc⟩ := hcarry.heads v hv
     obtain rfl : Hv' = Hv := hU.1 hHv' hHv (hHv'r.trans hHvr.symm)
-    exact Or.inl (carried_supporterU hrun hy hc hs hC hvs hheld
+    exact Or.inl (carried_supporter hrun hy hc hs hC hvs hheld
       ⟨Hv', hHv', hHv'r, hHvs, hCHv, hacc Hv' Relation.ReflTransGen.refl⟩ heq)
   · exact Or.inr ⟨v₁, hm v₁ hs₁ hh₁, v₂, hm v₂ hs₂ hh₂, h12, hv₁, hv₂⟩
 
 /-- The validators that an honest `X`'s update counts for a block `D` (`fastCounted`, at a call of
 `X`) are supporters of every `C ⪯ D` in an honest voter's merged view of the next slot, under
 `Carry_y` for the counted votes, `C` viable at the vote, and the writer-pool condition (A1.8 (a),
-(c), (d)). With the unlock given. -/
-theorem counted_supportersU
-    {u : Nat → Set Lock} {ini} (hrun : ACRunU wm u proposer tr H U ini) {X y : Fin sp.n}
+(c), (d)). -/
+theorem counted_supporters
+    {ini} (hrun : ACRun proposer tr H U ini) {X y : Fin sp.n}
     (hX : X ∈ H)
         (hy : y ∈ H)
     {i₀ i s : Nat} {C D : Blk sp.n FGP} {ℓX ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
@@ -393,15 +385,15 @@ theorem counted_supportersU
       v₁.val = w → v₂.val = w → v₁ = v₂ := by
     intro w hw v₁ v₂ h₁ h₂ hv₁ hv₂
     by_contra hne
-    rcases hd v₁ h₁ (merged_vote_slotU hr hrun.vstart hy hc v₁ h₁) with
+    rcases hd v₁ h₁ (merged_vote_slot hr hrun.vstart hy hc v₁ h₁) with
       h₁' | h₁'
-    · rcases hd v₂ h₂ (merged_vote_slotU hr hrun.vstart hy hc v₂ h₂) with
+    · rcases hd v₂ h₂ (merged_vote_slot hr hrun.vstart hy hc v₂ h₂) with
         h₂' | h₂'
       · exact hw ⟨v₁, h₁', v₂, h₂', hne, hv₁, hv₂⟩
       · exact hw (hv₂ ▸ h₂')
     · exact hw (hv₁ ▸ h₁')
   rintro w ⟨v, ⟨hvp, hvw, hvres, hvanc⟩, rfl⟩
-  have hvs : v.slot = s := state_pool_slotU sp hr hrun.vstart hX i₀ s v hvp
+  have hvs : v.slot = s := state_pool_slot sp hr hrun.vstart hX i₀ s v hvp
   -- the head is the block of `X`'s tree that the vote resolves on, of slot at most `s`
   obtain ⟨Hd, hHd, hHdr, hHds⟩ := (resolutionTime_elim hvres).1
   have hCHd : Anc U C Hd := by
@@ -425,7 +417,7 @@ theorem counted_supportersU
   obtain ⟨Hv, hHv, hHvr, hacc⟩ := hcarry.heads v ⟨hvp, hvw, hvres, hvanc⟩
   have hHvd : Hv = Hd := hU.1 hHv (hΦXU hHd) (hHvr.trans hHdr.symm)
   subst hHvd
-  refine carried_supporterU hrun hy hc hs hCt hvs hheld
+  refine carried_supporter hrun hy hc hs hCt hvs hheld
     ⟨Hv, hHv, hHvr, hvs ▸ hHds, hCHd, hacc Hv Relation.ReflTransGen.refl⟩ fun hq => ?_
   obtain ⟨x, hx, x', hx', hne, hxv, hx'v⟩ := hq
   exact hne (hone _ hvw x x' hx hx' hxv hx'v)

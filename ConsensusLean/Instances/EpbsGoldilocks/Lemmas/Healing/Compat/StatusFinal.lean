@@ -5,11 +5,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 
 /-! # The final case of the status carry
 
-`StatusFinalCase` (StatusCast.lean) for high sources: the source's beacon is in the cast frame,
-or the cast frame's finalized block is above the source with its status (`statusFinal_at_cast`,
-JointStatus.lean, X4's route). Its comparability premise, with the sources held before the cast,
-comes from the carry before the cast (`sourcesComparable_before`), not from the status carry it
-serves. -/
+`StatusFinalCase` (StatusCast.lean) for high sources: the source's beacon is in the cast frame, or
+the cast frame's finalized block is above the source with its status. Its comparability premise,
+with the sources held before the cast, comes from the carry before the cast
+(`sourcesComparable_before`), not from the status carry it serves. -/
 
 public section
 

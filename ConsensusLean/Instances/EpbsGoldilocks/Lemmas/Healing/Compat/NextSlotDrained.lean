@@ -49,15 +49,15 @@ import Mathlib.Tactic.Positivity
 /-! # Next-slot fast locks are comparable with an honest proposal, in a drained run
 
 `NextSlotFastCarry` at an honest proposal `C` of slot `s + 1` in an admissible run drained at
-`C.slot`. A fast lock of slot `s` held before `ts(C.slot)` either has a high target, and is then
-a high joint lock: its target is above the proposer's finalized block `F` or refines
-`⟨F, PENDING⟩` (the justification's honest attestation is on the target's status line,
-`heldStatusLine_of_highLock`; a low justification puts `F` below every high block), its line is
-in the proposer walk's domain (`proposerDomain_of_statusLine`), and the proposer walk covers it
-(`prevSlotLock_comparable`, ProposerCover's `proposal_extends_prevSlot_lock` with the supported
-targets placed above `F` through the target itself). Or its target is not high, and the reset
-seed carries it (`fastLock_comparable_of_seed` with `seedCarry_at_proposal`). Stock Goldilocks
-compares the previous slot's fast locks with the proposal through its fork-choice head
+`C.slot`. A fast lock of slot `s` held before `ts(C.slot)` either has a high target, and is then a
+high joint lock: its target is above the proposer's finalized block `F` or refines `⟨F, PENDING⟩`
+(the justification's honest attestation is on the target's status line,
+`heldStatusLine_of_highLock`; a low justification puts `F` below every high block), its line is in
+the proposer walk's domain (`proposerDomain_of_statusLine`), and the proposer walk covers it
+(`prevSlotLock_comparable`, with the supported targets placed above `F` through the target itself).
+Or its target is not high, and the reset seed carries it (`fastLock_comparable_of_seed` with
+`seedCarry_at_proposal`). Stock Goldilocks compares the previous slot's fast locks with the proposal
+through its fork-choice head
 (Goldilocks/Lemmas/Growing/Simulation/GoldilocksReadPoint.lean:230-237); ePBS reads the status of
 the target's child as well. -/
 
@@ -87,9 +87,8 @@ private theorem anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
 open Classical in
 set_option backward.isDefEq.respectTransparency false in
 /-- **A previous-slot lock is comparable with the proposal, when its target's honest blocks are
-above the proposer's finalized block or the target refines `⟨F, PENDING⟩`** (ProposerCover's
-`proposal_extends_prevSlot_lock` without its `hF`: the writer's supported targets refine the
-lock's target, so their honest blocks are above `F` with it). -/
+above the proposer's finalized block or the target refines `⟨F, PENDING⟩`** (the writer's supported
+targets refine the lock's target, so their honest blocks are above `F` with it). -/
 theorem prevSlotLock_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
     (hnet : NetService r g z) {i s : Nat} {C : Beacon (Fintype.card V)}

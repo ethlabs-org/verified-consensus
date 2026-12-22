@@ -265,7 +265,8 @@ noncomputable def dutyStepLog (y : V) (nd : EngineNode ep E) (d : Duty) :=
   let P := Model.protoOf (epbsFamily ep) E
   if ρ.ownKey y ∈ ρ.sel (P.role d) then
     let a := actLog nd.st d
-    let b := releaseAllLog ρ y (some d) ⟨a.1.1, nd.seen⟩ (ρ.signedCandidate y d a.1.2)
+    let b := releaseAllLog ρ y (some d) ⟨a.1.1, nd.seen⟩
+      (ρ.signedCandidate y d (a.1.2.map Wire.withRole))
     (b.1, a.2 ++ b.2)
   else ((nd, []), [])
 
@@ -324,8 +325,8 @@ noncomputable def restartLog (nd : EngineNode ep E) (y : V) (t : Time) :=
   ((⟨next, nd.seen⟩ : EngineNode ep E), entries L .restart r)
 
 theorem restartLog_state (nd : EngineNode ep E) (y : V) (t : Time) :
-    (restartLog ρ nd y t).1 = ⟨(Model.protoOf (epbsFamily ep) E).restore (ρ.ownKey y)
-      ((Model.protoOf (epbsFamily ep) E).durable nd.st) t, nd.seen⟩ := rfl
+    (restartLog ρ nd y t).1 =
+      ⟨(Model.protoOf (epbsFamily ep) E).restart (ρ.ownKey y) nd.st t, nd.seen⟩ := rfl
 
 end CallLog
 

@@ -58,18 +58,17 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 /-! # Older fast locks and the deadline prefix at a warm proposal, without a seed
 
 `OlderFastStatusCarryEff r Q` (over effective lock targets, `effTarget`) at an honest proposal `Q`
-of a frame window with `s₀ + 2k ≤ Q.slot`, as in the seeded `olderFastStatusCarry_of_window`, the
-seed's floor `B.slot` replaced by `s₀ + k`: a fast lock live at `Q` has slot at least `Q.slot − k ≥
-s₀ + k`. The effective carry of the written locks of that floor is named (`hX1`: later honest
-ballots extend each written lock's effective target), as are the proposer-specific facts the seed
-gave: its call's finalized block below the previous slot's honest HEAD targets
-(`ProposerFloorPrev`), and an older live fast lock's line in the proposer's viable frame
-(`OlderWindowLockLine`). The finalized block's comparability with such a lock's target is seedless
-(`callFloor_head_comparable_of_window` at the lock's counted ballot). The deadline prefix callbacks
-(`deadline_prefix_of_frameWindow_warm`) follow the same pattern: an older stored lock whose
-effective target is the raw one is carried by `hX1`, and the cover of the proposer's anchor below
-a demoted older lock is a named input (`hDemoted`): the proposal is below the anchor's line by the
-proposer's walk, so what remains is the casters' agreement. -/
+of a frame window with `s₀ + 2k ≤ Q.slot`, with a seed's floor `B.slot` replaced by `s₀ + k`: a fast
+lock live at `Q` has slot at least `Q.slot − k ≥ s₀ + k`. The effective carry of the written locks
+of that floor is named (`hX1`: later honest ballots extend each written lock's effective target), as
+are the proposer-specific facts the seed gave: its call's finalized block below the previous slot's
+honest HEAD targets (`ProposerNodeFloorPrev`), and an older live fast lock's line in the proposer's
+viable frame (`OlderWindowLockLine`). The finalized block's comparability with such a lock's target
+is seedless (`callFloor_head_comparable_of_window` at the lock's counted ballot). The deadline
+prefix callbacks (`deadline_prefix_of_frameWindow_warm_at`) follow the same pattern: an older stored
+lock whose effective target is the raw one is carried by `hX1`, and the cover of the proposer's
+anchor below a demoted older lock is a named input (`hDemoted`): the proposal is below the anchor's
+line by the proposer's walk, so what remains is the casters' agreement. -/
 
 public section
 

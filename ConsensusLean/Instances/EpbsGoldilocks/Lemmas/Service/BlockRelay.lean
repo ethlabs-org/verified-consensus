@@ -115,7 +115,7 @@ theorem envelope_held_before_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   exact ⟨u, lt_of_le_of_lt hu' hk'T,
     envelope_mono r.2 hv y (hj₀.trans (by omega)) hkl.le hu⟩
 
-/-- `acceptor_envelope_at_reader` from the message row alone. -/
+/-- **The acceptor's envelope at the reader**, from the message row alone. -/
 theorem acceptor_envelope_at_reader_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g z : Time} (hmsg : MsgRow r g z) {x : V} {i : Nat}
     {D C : Beacon (Fintype.card V)} {ρ : Nat} (hx : r.2.point.HonestAt x (evtTime r i))
@@ -136,7 +136,7 @@ theorem acceptor_envelope_at_reader_msg {r : (epbsSystem ep V).Run} (hv : (epbsS
     (deadline_mono_start r y k (max_le_max hle (le_refl g)) _) hd
   exact ⟨P, hb, u, hu, hmem⟩
 
-/-- `reader_sample_before` from the message row alone, for the block-row assembly. -/
+/-- **The reader's sample**, from the message row alone, for the block-row assembly. -/
 theorem reader_sample_before_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g z : Time}
     (hh : HealthyFor r g)

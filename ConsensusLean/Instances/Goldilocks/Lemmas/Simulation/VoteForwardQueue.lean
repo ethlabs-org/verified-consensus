@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Forwarding
@@ -324,10 +325,10 @@ private theorem poll_candidate_vote_stamp (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (u : Nat)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
-      (.data (.voteForward t (encodeVote m))) [w] ∈ rho.signedCandidate v (.poll u)
-        ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll u)).2) :
+      (.data (.voteForward t (encodeVote m))) [w] ∈ rho.signedSends v (.poll u)
+        (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.poll u)).2) :
     ∃ q ∈ (shapeOf S hn nd).voteForwards, q.1 = t ∧ q.2.1 = m ∧ q.2.2 = w := by
-  obtain ⟨body, cs, hm, _, _, he⟩ := rho.mem_signedCandidate.mp ho
+  obtain ⟨body, cs, hm, _, _, he⟩ := rho.mem_signedSends.mp ho
   have hmsg := congrArg Model.Obj.msg he
   have hcar := congrArg Model.Obj.carried he
   rw [act_poll_snd S hn] at hm
@@ -365,17 +366,17 @@ private theorem duty_vote_stamp (v : V)
     {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈
-        rho.signedCandidate v d ((Model.protoOf (compiled (goldilocks S)) E).act nd.st d).2) :
+        rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2) :
     t = u := by
   cases d with
   | poll n =>
     obtain ⟨q, hq, ht, -, -⟩ := poll_candidate_vote_stamp S rho hn v nd n ho
     exact ht.symm.trans (((voteQueueStamped_iff _ _).mp hs).2 q hq)
   | act s k =>
-    obtain ⟨_, _, hm, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨_, _, hm, _⟩ := rho.mem_signedSends.mp ho
     exact absurd hm List.not_mem_nil
   | propose s hpos =>
-    obtain ⟨body, cs, _, _, _, he⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨body, cs, _, _, _, he⟩ := rho.mem_signedSends.mp ho
     injection he with hauth hmsg _
     subst hmsg
     have hh : (ShapeRole.poll : ShapeRole S.vote.Kind) = .proposer s := by
@@ -383,12 +384,12 @@ private theorem duty_vote_stamp (v : V)
       exact h.trans (propose_candidateRole_of_not_vote S s hpos fun _ _ h => by cases h)
     cases hh
   | pollPropose n =>
-    have hempty : ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose n)).2 =
+    have hempty : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose n)).2 =
         [] := by
       change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 n).2).toList = []
       rw [goldilocks_pollPropose_eq S _ nd.st.1 n, dite_eq_left hn]
       rfl
-    obtain ⟨body, cs, hm, _, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨body, cs, hm, _, _⟩ := rho.mem_signedSends.mp ho
     rw [hempty] at hm
     cases hm
 
@@ -401,17 +402,17 @@ private theorem duty_vote_pool (v : V)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈
-        rho.signedCandidate v d ((Model.protoOf (compiled (goldilocks S)) E).act nd.st d).2) :
+        rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2) :
     m ∈ (shapeOf S hn nd).node.ac.pool m.slot := by
   cases d with
   | poll n =>
     obtain ⟨q, hq, -, hqm, -⟩ := poll_candidate_vote_stamp S rho hn v nd n ho
     exact hqm ▸ hp q hq
   | act s k =>
-    obtain ⟨_, _, hm, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨_, _, hm, _⟩ := rho.mem_signedSends.mp ho
     exact absurd hm List.not_mem_nil
   | propose s hpos =>
-    obtain ⟨body, cs, _, _, _, he⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨body, cs, _, _, _, he⟩ := rho.mem_signedSends.mp ho
     injection he with hauth hmsg _
     subst hmsg
     have hh : (ShapeRole.poll : ShapeRole S.vote.Kind) = .proposer s := by
@@ -419,12 +420,12 @@ private theorem duty_vote_pool (v : V)
       exact h.trans (propose_candidateRole_of_not_vote S s hpos fun _ _ h => by cases h)
     cases hh
   | pollPropose n =>
-    have hempty : ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose n)).2 =
+    have hempty : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose n)).2 =
         [] := by
       change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 n).2).toList = []
       rw [goldilocks_pollPropose_eq S _ nd.st.1 n, dite_eq_left hn]
       rfl
-    obtain ⟨body, cs, hm, _, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨body, cs, hm, _, _⟩ := rho.mem_signedSends.mp ho
     rw [hempty] at hm
     cases hm
 
@@ -441,7 +442,7 @@ private theorem dutyBatches_vote_stamp (v : V) (u : Time) :
   | nil => intro nd hs b hb; rw [dutyBatches_nil] at hb; cases hb
   | cons d ds ih =>
     intro nd hs b hb t m w ho
-    rw [dutyBatches_cons] at hb
+    erw [dutyBatches_cons_send] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · split at ho
       · exact duty_vote_stamp S rho hn v nd d u hs ho
@@ -466,7 +467,7 @@ private theorem dutyBatches_vote_pool (v : V) :
   | nil => intro nd hp b hb; rw [dutyBatches_nil] at hb; cases hb
   | cons d ds ih =>
     intro nd hp b hb t m w ho
-    rw [dutyBatches_cons] at hb
+    erw [dutyBatches_cons_send] at hb
     rw [rho.runDuties_cons]
     rcases List.mem_cons.mp hb with rfl | hb
     · have hm : m ∈ (shapeOf S hn nd).node.ac.pool m.slot := by
@@ -627,7 +628,7 @@ private theorem dutyStep_poll_voteForward_of_prefix (v : V)
     (hheld : ∀ tv ∈ (shapeOf S hn nd).voteForwards, ∃ z, tv.2.2 = voteObj tv.2.1 z ∧
       voteObj tv.2.1 z ∈ Model.closure
         (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash (rho.ownKey v)
-          ⟨((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll t)).1, nd.seen⟩
+          ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.poll t)).1, nd.seen⟩
           (@HAppend.hAppend _ (List (Model.protoOf (compiled (goldilocks S)) E).Object) _ _
             (pollOrdinary S rho v
               ((pollPre (shapeOf S hn nd) (S.release (pubOf E))).outbox.head?.map
@@ -638,12 +639,12 @@ private theorem dutyStep_poll_voteForward_of_prefix (v : V)
         (.data (.voteForward tv.1 (encodeVote tv.2.1))) [tv.2.2] ∈
           (rho.dutyStep v nd (.poll t)).2 := by
   intro tv htv
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
     hsel, ↓reduceIte]
   rw [signedCandidate_poll_eq S rho hn v nd t hsel hself]
   have hsuf := releaseAll_voteForward_suffix S rho.hash (rho.ownKey v)
-    ⟨((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll t)).1, nd.seen⟩ _ _ hheld
+    ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.poll t)).1, nd.seen⟩ _ _ hheld
   dsimp only at hsuf
   exact mem_releaseAll_middle S _ _ _ _ _ _ _ hsuf (List.mem_map.mpr ⟨tv, htv, rfl⟩)
 

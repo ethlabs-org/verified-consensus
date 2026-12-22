@@ -33,16 +33,15 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCast
 /-! # Honest proposals extend the recent fast locks, from the honest casts
 
 The run-level assembly of `FastLocksComparable` for an honest proposal `C` of slot `s + 1`
-(`fastLocksComparable_of_high_carry`). Fast locks whose target is not high are carried by the
-reset seed (`SeedCarry`), and the next-slot case is `NextSlotFastCarry`. For the high locks two
-or more slots old, the proposer walk's cover (`proposerStatusCover_of_casts`) feeds both the
-beacon carry (`olderFastBeaconCarry_high_of_proposer`) and the status carry
-(`olderFastStatusCarry_high_of_proposer`). Per lock, what remains is `ProposerLockInputs`: a frame
-block of the target, the run-level carry of the target to every honest ballot of slot at least
-`s` emitted by the proposal, and the target's line in the walk domain. Stock Goldilocks compares
-an honest proposal with recent locks through its own fork-choice head
-(Goldilocks/Lemmas/Growing/Simulation/GoldilocksReadPoint.lean:230-237); ePBS reads them through
-the proposer walk because the target may carry a FULL or EMPTY status. -/
+(`fastLocksComparable_of_high_carry`). Fast locks whose target is not high are carried by the reset
+seed (`SeedCarry`), and the next-slot case is `NextSlotFastCarry`. For the high locks two or more
+slots old, the proposer walk's cover (`proposerStatusCover_of_casts`) feeds both the beacon carry
+and the status carry. Per lock, what remains is `ProposerLockInputs`: a frame block of the target,
+the run-level carry of the target to every honest ballot of slot at least `s` emitted by the
+proposal, and the target's line in the walk domain. Stock Goldilocks compares an honest proposal
+with recent locks through its own fork-choice head
+(Goldilocks/Lemmas/Growing/Simulation/GoldilocksReadPoint.lean:230-237); ePBS reads them through the
+proposer walk because the target may carry a FULL or EMPTY status. -/
 
 public section
 
@@ -79,11 +78,11 @@ theorem proposerLockInputs_iff {i : Nat} {C : Beacon (Fintype.card V)} {x : Node
 
 /-- **The carry part of `ProposerLockInputs` from the status carry.** Let `l` be a source of a
 family `Q` whose FULL or EMPTY sources are carried to every later honest ballot above their beacon
-emitted by `z` (`statusCarry_all`'s conclusion, e.g. `statusCarry_all_of_drained_writers`), and
-let every honest ballot emitted by `z` of a later slot than `l` be above `l`'s beacon. Then for a
-proposal `C` with `l.slot + 2 ≤ C.slot` and `ts(C.slot) ≤ z`, every honest ballot of slot at least
-`C.slot - 1` emitted by the proposal extends `l`'s target: by the carry when FULL or EMPTY, and by
-the beacon ancestry alone when PENDING (`runExtends_pending_of_anc`). -/
+emitted by `z` (`statusCarry_all`'s conclusion), and let every honest ballot emitted by `z` of a
+later slot than `l` be above `l`'s beacon. Then for a proposal `C` with `l.slot + 2 ≤ C.slot` and
+`ts(C.slot) ≤ z`, every honest ballot of slot at least `C.slot - 1` emitted by the proposal extends
+`l`'s target: by the carry when FULL or EMPTY, and by the beacon ancestry alone when PENDING
+(`runExtends_pending_of_anc`). -/
 theorem lockCarry_of_statusCarry (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop} {z : Time}
     (hcarry : ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
@@ -456,13 +455,12 @@ theorem fastLocksComparable_of_runs (hv : (epbsSystem ep V).Valid r)
   obtain ⟨B0, -, hE⟩ := runExtends_iff.mp (hruns v n hn hvn hts l hl hf hk h2 hH)
   exact anc_of_extends_to (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hCH hE
 
-/-- **A carried high lock target refines the proposal, by the finalized split.** For a lock
-target `x` on an honest block `P` held above `H` at an honest cut, the proposer store's finalized
-block `F` (at the cut `j + 1` before the proposal) and `P` are comparable
-(`proposerF_comparable_high`). If `F` is below `P`, the frame route applies (`hframe`, e.g.
-`proposerLockInputs_of_carry` with `proposerStatusCover_of_casts`); if `P` is strictly below `F`,
-`x` refines the proposal through `F`, given a node `z` on a store block above `F` that `x` refines
-(`runExtends_proposal_of_below_finalized`). -/
+/-- **A carried high lock target refines the proposal, by the finalized split.** For a lock target
+`x` on an honest block `P` held above `H` at an honest cut, the proposer store's finalized block `F`
+(at the cut `j + 1` before the proposal) and `P` are comparable (`proposerF_comparable_high`). If
+`F` is below `P`, the frame route applies (`hframe`, e.g. `proposerStatusCover_of_casts`); if `P` is
+strictly below `F`, `x` refines the proposal through `F`, given a node `z` on a store block above
+`F` that `x` refines (`runExtends_proposal_of_below_finalized`). -/
 theorem lockTarget_runExtends_proposal (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hag : HeldCertsAgree r) {g : Time} {H : Nat} (hb : ResetBound r g H r.2.horizon)

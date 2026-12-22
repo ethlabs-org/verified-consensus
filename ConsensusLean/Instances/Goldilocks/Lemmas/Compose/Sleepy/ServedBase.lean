@@ -49,7 +49,7 @@ theorem mem_latest_votes {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     {u : Vote sp.n} (hu : u ∈ (tr.projAC.state y i).pool L) :
     u ∈ (AC.latestView sp (tr.state y i).ac (Node.frame (tr.state y i)) t).1.votes := by
   have hr := (goldilocks_ac_projection_from hrun hnc).localRun
-  have hus : u.slot = L := AC.state_pool_slotU sp hr.toU hrun.vstart hy i L u hu
+  have hus : u.slot = L := AC.state_pool_slot sp hr hrun.vstart hy i L u hu
   have hst : (tr.projAC.state y i).voteStamp u < ⊤ := by
     rcases AC.pool_origin hr hrun.vstart hy i u (hus ▸ hu) with
       ⟨k, -, -, h, -⟩ | ⟨k, -, -, -, -, h, -⟩ <;>

@@ -114,9 +114,8 @@ theorem proposal_floor_of_window {g lo hi : Time} {M : Nat} {top : Prop}
   exact floor_anc_of_frameWindow hW hh.clean hn hp hyi hy (ht ▸ hlo) (ht ▸ hhi) hyl hyh hQpost hV
     hh.healthy.certsAgree
 
-/-- **`hfloor` of the deadline cast** (D1's `heads_target_proposal_of_window` input): at an
-honest deadline cast of `Q`'s slot inside the window, every call store of the cast event has its
-finalized block below `Q`. -/
+/-- **The floor of the deadline cast**: at an honest deadline cast of `Q`'s slot inside the window,
+every call store of the cast event has its finalized block below `Q`. -/
 theorem cast_floor_below_proposal {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
@@ -274,10 +273,10 @@ theorem cast_fullLine_ready_of_floor {g z : Time} (hh : RunHealthy r g)
   fun y j q h hq hh' hhs ht hy => cast_fullLine_ready_of_floor_at hh hnet hQ hs0 hg hzQ hq hh'
     hhs ht hy (hfloor y j q h hq hh' hhs ht hy)
 
-/-- **`hReady` of the deadline cast** (D1's `heads_target_proposal_of_window` input): at an honest
-deadline cast of `Q`'s slot inside the window, every FULL edge below `⟨Q, PENDING⟩` in the cast
-frame is ready in every state keeping the cut's envelopes and observations, with a sample strictly
-before the cast (`cast_fullLine_ready_of_floor` with `cast_floor_below_proposal`). -/
+/-- **The readiness of the deadline cast**: at an honest deadline cast of `Q`'s slot inside the
+window, every FULL edge below `⟨Q, PENDING⟩` in the cast frame is ready in every state keeping the
+cut's envelopes and observations, with a sample strictly before the cast
+(`cast_fullLine_ready_of_floor` with `cast_floor_below_proposal`). -/
 theorem cast_fullLine_ready {g z lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     (hnet : NetService r g z) {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
@@ -558,8 +559,8 @@ private theorem propose_release_log_prefix {ep : EpbsParams} {V : Type} [Fintype
       ((CallLog.recordOwnLog (act nd.st (.propose s)).1 o (Model.digests ρ.hash o)
         (some (.propose s))).2 ++ rest) := by
   classical
-  rw (config := {transparency := .default}) [ρ.dutyStep_eq] at ho
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [ρ.dutyStep_msgs] at ho
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only at ho ⊢
   split at ho
   swap
@@ -569,12 +570,12 @@ private theorem propose_release_log_prefix {ep : EpbsParams} {V : Type} [Fintype
   dsimp only
   erw [CallLog.actLog_state]
   change o ∈ (Model.releaseAll _ ρ.hash (ρ.ownKey y) ⟨(act nd.st (.propose s)).1, nd.seen⟩
-    (ρ.signedCandidate y (.propose s) (act nd.st (.propose s)).2)).2 at ho
-  have hlen : (ρ.signedCandidate y (.propose s) (act nd.st (.propose s)).2).length ≤ 1 := by
-    unfold Model.Run.signedCandidate
+    (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2)).2 at ho
+  have hlen : (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2).length ≤ 1 := by
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;> exact (List.length_filterMap_le _ _).trans
       (FGProjection.Calls.act_propose_length nd.st s)
-  generalize hC : ρ.signedCandidate y (.propose s) (act nd.st (.propose s)).2 = C at ho hlen ⊢
+  generalize hC : ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2 = C at ho hlen ⊢
   match C, hlen with
   | [], _ => cases ho
   | [c], _ =>

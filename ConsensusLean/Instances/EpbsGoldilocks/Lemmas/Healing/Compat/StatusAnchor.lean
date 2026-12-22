@@ -18,14 +18,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
 /-! # The recorded anchor of a later cast, in its consumed form
 
 `StatusWalkInput` (StatusParts.lean) needs of the recorded anchor `a` only the trichotomy: `a` is
-not above `⟨B, PENDING⟩`, is `⟨B, PENDING⟩`, or is above `L.target = ⟨B, st⟩`
-(`StatusAnchorGood`). `StatusAnchorInput` (a node comparable with `L.target` above `a`) is one
-way to get it; the other is a node `y` above `a` that is not above a sibling status of `B`
-(`anchor_good_of_noSplit`): with `y` the target of the anchor's lock, a low lock target never
-meets the sibling case, since a target above `⟨B, st'⟩` is above `B` and so high. This is the
-status form of stock's anchor step, which compares the anchor's lock with the source over blocks
-(Goldilocks/Lemmas/Growing/Obligations/Healthy/CurrentSources.lean:126-150); over refined nodes
-only the sibling status has to be excluded. -/
+not above `⟨B, PENDING⟩`, is `⟨B, PENDING⟩`, or is above `L.target = ⟨B, st⟩` (`StatusAnchorGood`).
+A node comparable with `L.target` above `a` gives it; so does a node `y` above `a` that is not above
+a sibling status of `B` (`anchor_good_of_noSplit`): with `y` the target of the anchor's lock, a low
+lock target never meets the sibling case, since a target above `⟨B, st'⟩` is above `B` and so high.
+This is the status form of stock's anchor step, which compares the anchor's lock with the source
+over blocks (Goldilocks/Lemmas/Growing/Obligations/Healthy/CurrentSources.lean:126-150); over
+refined nodes only the sibling status has to be excluded. -/
 
 public section
 

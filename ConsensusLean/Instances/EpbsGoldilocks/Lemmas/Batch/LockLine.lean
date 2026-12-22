@@ -6,11 +6,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
 /-! # Locks on a candidate's line
 
-The per-call state steps of obligation O1 of G4(b), in one frame. `LocksOnLine Φ b lo A`: every
-rooted stored lock of slot at least `lo` is comparable with the candidate node `b`. Every AC call
-keeps it, when an optimistic step of a slot at least `lo` reads a pool whose honest ballots of
-that slot are on `b`'s line, and an unlock against a batch supporting `b` extends it to every
-slot. The lift through node events is separate. -/
+The per-call state steps of obligation O1 of G4(b), in one frame. The invariant is that every rooted
+stored lock of slot at least `lo` is comparable with the candidate node `b`. Every AC call keeps it,
+when an optimistic step of a slot at least `lo` reads a pool whose honest ballots of that slot are
+on `b`'s line, and an unlock against a batch supporting `b` extends it to every slot. The lift
+through node events is separate. -/
 
 public section
 

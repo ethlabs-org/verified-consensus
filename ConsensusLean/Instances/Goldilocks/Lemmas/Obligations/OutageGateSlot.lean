@@ -12,7 +12,6 @@ public section
 A reader ready at `t` from the recovery point `b₁ + 9Δ` has its latest gate at the slot
 `s = slot(t − 6Δ)`. Its timing reads the slot schedule only, not the run or its fault model:
 
-* `outage_stop_nonneg`: the outage ends at `b₁ ≥ 0`;
 * `outage_latest_gate`: `b₁ ≤ t_s + Δ` and `t_s + 6Δ ≤ t < t_s + 10Δ`;
 * `outage_gate_restarts`: the gate tick `t_s + 6Δ` is in slot `s + 1`, so a restart up to `t_s + 6Δ`
   is at or before `t_s`, and every restart allowed by joining at `t` is before the tick;
@@ -21,19 +20,6 @@ A reader ready at `t` from the recovery point `b₁ + 9Δ` has its latest gate a
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape
 open Blocks Shape
-
-/-- The outage ends at a time `b₁ ≥ 0`: `0 ≤ T`, `T + lag·Δ_AC ≤ b₀ ≤ b₁`. -/
-theorem outage_stop_nonneg {S : Setup} {A : ContractAssumptions S} {V : Type}
-    [Fintype V] [DecidableEq V] {run : (Sys (goldilocks S) V).Run} {T start stop : Time}
-    (h : (Sys (goldilocks S) V).Outage
-      (shapeProgress (goldilocks S) V).toExternal (K S A) T start stop run) :
-    0 ≤ stop := by
-  obtain ⟨hT, hlag, h01, -⟩ := h.times
-  have : (0 : Time) ≤ ((K S A).params.lag : Time) * run.1.ΔAC := by
-    have := run.1.ΔAC_pos; positivity
-  change T + _ * run.1.ΔAC ≤ start at hlag
-  change start ≤ stop at h01
-  linarith
 
 variable (sp : AC.ACParams)
 

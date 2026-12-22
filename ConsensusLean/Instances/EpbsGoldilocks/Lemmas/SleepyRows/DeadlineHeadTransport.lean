@@ -13,18 +13,18 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The resolution fields of earlier HEAD transport at a deadline cast, per vote above the floor
 
-The two resolution fields of `EarlierHeadTransport` between an honest proposal's proposer tally
-`p` (slot `k + 1`) and an honest deadline cast `q` of that slot, on the cast's actual input `A`,
-for one vote at a time whose target block is above the effective floor `G` of the two frames (the
-caster's floor when it is in the proposer's tree, else the proposer's), without assuming that the
-frames share their tree below the slot. A vote whose target is below `G` extends no node above
-`G` in either frame, so score comparisons above `G` never need it.
+The two resolution facts between an honest proposal's proposer tally `p` (slot `k + 1`) and an
+honest deadline cast `q` of that slot, on the cast's actual input `A`, for one vote at a time whose
+target block is above the effective floor `G` of the two frames (the caster's floor when it is in
+the proposer's tree, else the proposer's), without assuming that the frames share their tree below
+the slot. A vote whose target is below `G` extends no node above `G` in either frame, so score
+comparisons above `G` never need it.
 
-* `resolvedAtCast_of_floor`: a name the proposer supports, its target above `G`, has its target
-  block in the cast frame (`deadline_sub_cast_of_served`) and is resolved there;
-* `resolvedAtProposal_of_floor`: a name in the cast input's frozen support that the proposer
-  holds, its target above `G`, has its target block in the proposer's frame, else that block is
-  an extra old block of the caster, stamped no earlier than the freeze (`extraOld_late`). -/
+* at the cast: a name the proposer supports, its target above `G`, has its target block in the cast
+  frame (`deadline_sub_cast_of_served`) and is resolved there;
+* at the proposal: a name in the cast input's frozen support that the proposer holds, its target
+  above `G`, has its target block in the proposer's frame, else that block is an extra old block of
+  the caster, stamped no earlier than the freeze (`extraOld_late`). -/
 
 public section
 

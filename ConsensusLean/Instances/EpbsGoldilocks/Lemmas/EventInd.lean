@@ -44,7 +44,7 @@ structure EventInd (nd₀ : EngineNode ep E)
   skip : ∀ nd R ℓ c cs, Model.releasable nd.seen c = false → J nd R ℓ (c :: cs) → J nd R ℓ cs
   act : ∀ nd R ℓ d, ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d) → J nd R ℓ [] →
     J ⟨(actLog nd.st d).1.1, nd.seen⟩ R (ℓ ++ (actLog nd.st d).2)
-      (ρ.signedCandidate y d (actLog nd.st d).1.2)
+      (ρ.signedCandidate y d ((actLog nd.st d).1.2.map Wire.withRole))
   gossip : ∀ nd R ℓ t, J nd R ℓ [] →
     J nd R ℓ (Model.gossipCandidates (Model.protoOf (epbsFamily ep) E) nd.st t)
 

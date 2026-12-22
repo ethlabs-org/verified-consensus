@@ -318,10 +318,9 @@ walk, as stock's latest-result induction takes `hdomain` and `hstored`
 * `ConfWalkDomain` (P2): the recorded walk domain of every later honest cast contains the line
   from its frame's finalized node up to the output;
 * `ConfAnchor` (P1): the recorded walk anchor of every later honest cast is comparable with the
-  output in its frame.
-The first successor passes the output by the confirming read's relayed majority
-(`walk_through_of_majority`; for an optimistic read its quorum, `cast_through_quorum_run`); later
-successors by the previous slot's honest ballots, all above the output by the induction. -/
+  output in its frame. The first successor passes the output by the confirming read's relayed
+  majority (`walk_through_of_majority`; for an optimistic read its quorum); later successors by the
+  previous slot's honest ballots, all above the output by the induction. -/
 
 /-- **Named input (P2): the walk domain covers the output's line.** For a pseudo-lock of `Q` and
 an honest HEAD `a` of a later slot cast by `z` through tally `q` with recorded walk domain

@@ -88,6 +88,10 @@ def withMempool {σ α β : Type} (xs : List Tx) (f : α → β) (r : σ × Opti
     (σ × List Tx) × List β :=
   ((r.1, xs), (r.2.map f).toList)
 
+/-- A step's result with the role of each message: `role` of the message. -/
+def withRoles {σ ρ μ γ : Type} (role : μ → ρ) (r : σ × List (μ × γ)) : σ × List (ρ × μ × γ) :=
+  (r.1, r.2.map fun (m, cs) => (role m, m, cs))
+
 /-- The model protocol of a chain shape (see the module docstring). -/
 def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   State := S.State × List Tx
@@ -95,7 +99,6 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   Duty := ShapeDuty S.skel.Kind
   Item := Header Info
   Body := S.Body
-  Durable := S.Durable
   decRole := inferInstance
   decItem := inferInstance
   decBody := inferInstance
@@ -103,14 +106,13 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   checks := S.checks
   selSpec := S.skel.selSpec
   role := S.skel.role
-  candidateRole d m := (S.candidateRole d m).getD (S.skel.role d)
   participationRole t := S.skel.participationKind.map fun k =>
     ShapeRole.duty (S.skel.grid.slotOf t) k
   duties := S.skel.duties
   deliverDuties := S.skel.deliverDuties
   init k m := (S.init k m, [])
   clock st t xs := (S.clock st.1 t, xs)
-  act st d := match d with
+  act st d := withRoles (fun m => (S.candidateRole d m).getD (S.skel.role d)) <| match d with
     | .propose s _ => withMempool st.2 (fun (par, info, cs) =>
         (.item ⟨par, s, encodeTxs st.2, info⟩, cs)) (S.propose st.1 s)
     | .act s k => withMempool st.2 (fun (b, cs) => (.data b, cs)) (S.act st.1 s k)
@@ -122,8 +124,7 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   gossip st t := S.gossip st.1 t
   process st o hs := (S.process st.1 o hs, st.2)
   recordOwn st o hs := (S.recordOwn st.1 o hs, st.2)
-  durable st := S.durable st.1
-  restore k d t := (S.restore k d t, [])
+  restart k st t := (S.restore k (S.durable st.1) t, [])
   out g st := ledgerOf (S.out g st.1)
   conflicts := S.conflicts
   slow := S.slow

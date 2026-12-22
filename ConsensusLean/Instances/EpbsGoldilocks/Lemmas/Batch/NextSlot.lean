@@ -14,11 +14,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Honest ballots of the candidate's slot and the next are above the candidate
 
-G4(b) conjunct 1's ballot step (`nextSlotBallot_above`), by strong induction on the event index:
-a seated, horizon-honest ballot of slot `b.slot` is above `⟨b, PENDING⟩` (`healthyBallot_above`);
-one of slot `b.slot + 1` is (`nextCast_above`), given the lines of the high joint locks
-(`linesStep_of_line`) and of the pre-cast locks (`castLocks_comparable`), which follow from the
-claim for the earlier events. -/
+G4(b) conjunct 1's ballot step (`nextSlotBallot_above`), by strong induction on the event index: a
+seated, horizon-honest ballot of slot `b.slot` is above `⟨b, PENDING⟩`; one of slot `b.slot + 1` is
+(`nextCast_above`), given the lines of the high joint locks (`linesStep_of_line`) and of the
+pre-cast locks (`castLocks_comparable`), which follow from the claim for the earlier events. -/
 
 public section
 

@@ -97,7 +97,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   public parameters. The generic progress and realizability proofs need only a positive slot length, not scaling
   or divisibility by the delay.
 - **Ordered duty batches.** A selected protocol duty returns an ordered list of candidates, each signed by its own
-  key in the candidate's role (`candidateRole`, by default the duty's role; §"Committee modelling"). `releaseAll`
+  key in the role that the duty returned with it (`act`; §"Committee modelling"). `releaseAll`
   checks each candidate against the holdings left by the successful earlier
   candidates; a rejection does not retry or reorder the batch. This permits a same-event parent-wrapper
   publication before the child that carries it. Shape `pollBatch` defaults to the optional poll as a zero-or-one
@@ -105,10 +105,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   depends on it, and delivery clocks need no change: `lastClock_deliver` and `now_eq_lastClock` establish the
   receipt time from event order.
 - **Own membership is known at `init` only.** `Protocol.init` and `ChainShape.init` receive the node's own role
-  membership and the check of others' proofs; `restore` receives only the own key, what `durable` kept and the
-  restart time. The selection is fixed before execution, so the membership given at `init` is the membership at every later restart: a protocol that
-  needs it after a restart keeps it in its durable state (`Durable`). Goldilocks does so: `acRestart` carries
-  `mayVote`.
+  membership and the check of others' proofs. `Protocol.restart` receives only the own key, the state before the
+  restart and the restart time; it returns the new state, and a restart keeps only what this function carries over.
+  A chain shape writes it as `restore` of what `durable` kept. The selection is fixed before execution, so the
+  membership given at `init` is the membership at every later restart: a protocol that needs it then carries it over.
+  Goldilocks does so: `acRestart` carries `mayVote`.
 
 ## Network and delivery
 
@@ -177,7 +178,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
   does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations.
   - No FIFO channel or retry queue is assumed. The forwarding wrapper is itself a full-ancestry envelope
-    (`AsChainShape.queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
+    (`queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
     brings the accepted chain from genesis. The model has no size limit or bandwidth charge: the same delivery deadline
     (`CommLog.Delivers`) applies however long the chain is.
     Goldilocks receivers process the blocks oldest first (`specs/goldilocks/tex/shared/composition.tex` §"Model").
@@ -678,12 +679,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   lock blocks form a chain, and `getAnchor` agrees on every `FrameOK` frame. They can differ on a lock set whose
   live blocks are siblings: for siblings `H` and `K` with `H` the higher, the old veto rejects the candidate `H`
   (it conflicts with `K`), the new one accepts it. Such a set does not arise on a lawful run from a start that
-  preserves the invariant. Where it can arise, the meaning of a raw definition changes: the write helpers
-  `newLocksM` and `updateConfirmationM` (they read the veto from an arbitrary lock set), the raw predicates
+  preserves the invariant. Where it can arise, the meaning of a raw definition changes: the raw predicates
   `FastUpdateAt`, `SlowLockAt` and `OptimisticLockAt` (the last through `optimisticSelect`, whose candidate test
-  contains the veto), and the trace shapes that do not constrain the stored locks: `ReachableAtUFrom` from an
-  arbitrary `s₀`, `ACLocalRunU` from an arbitrary `ini` (no `VoteStart`), and `ACLocalRunStep` replacement
-  outputs (`lawful` constrains the oracle lock set, not the output). `UpdateAt` and `ResultAt` read no veto or
+  contains the veto), and the trace shapes that do not constrain the stored locks: `ACLocalRun` from
+  an arbitrary `ini` (no `VoteStart`). `UpdateAt` and `ResultAt` read no veto or
   anchor and are unchanged; `deepAnchor` is definitionally unchanged. The test
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
@@ -707,17 +706,17 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`goldilocks S`, for every `S : Setup` with the stock quorum rule). Source contract assumptions
   and coefficients retain their original setup index; stock query consumers reconstruct the same assumption
   fields locally when the query requires the updated setup index.
-- **Votes leave through the poll outbox and are signed in their historical role (`candidateRole`).** No binding
+- **Votes leave through the poll outbox and are signed in their historical role.** No binding
   schedules a committee duty (`kinds := []`): the AC emits a vote at a delivery or a tick, the shape queues it, and
-  the next selected poll releases it, possibly in a later slot. The generic `candidateRole d m` names the role
-  that authorizes candidate `m` of duty `d`; the engine signs a candidate only if the node's key is selected for
-  both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `VoteBinding.candidateRole`
-  gives a canonical vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
-  and leaves every other body in its duty's role. Reasons: this is the per-candidate historical role, so
+  a selected poll can release it, possibly in a later slot. A duty returns each candidate with the
+  role to sign it in (`Protocol.act`); the engine signs a candidate only if the node's key is selected for
+  both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `pollRole`
+  gives a decodable head vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
+  and every other polled body `.poll`. Reasons: this is the per-candidate historical role, so
   a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
   the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
-  and release order stay those of the population binding. Restricting `candidateRole` to duty roles was rejected:
-  the population vote role is `.poll`, which is not a duty role, and the membership proof already ties the vote's
+  and release order stay those of the population binding. Restricting these roles to duty roles was rejected:
+  the population vote role is `.poll`, which is not of the form `.duty s k`, and the membership proof already ties the vote's
   claimed role to its signer's selection.
 - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
   binding, `installVote` sets it at `init` from the actual own-role membership the engine passes
@@ -735,10 +734,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   faulty than honest, awake and joined members). `CommitteeDict.BindsSel` is the one link from a dictionary to the
   run's actual selection of `voteRole s`.
 - **Statements at population-sized committees take the size equation as a premise.** The run records
-  `GoldilocksRun`, `Growing.GoldilocksRun`, `AC.ACRun`, `AC.ACRunU` and `AC.Growing.ACRun` state the
+  `GoldilocksRun`, `Growing.GoldilocksRun`, `AC.ACRun` and `AC.Growing.ACRun` state the
   run and trace laws only, for every vote binding, and carry no committee size. A milestone statement proved or
-  stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise (as the `stock` field of
-  `AC.HealthyBaseU` does). The growing-fault R.2 rows
+  stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise. The growing-fault R.2 rows
   `Regimes.Growing.IncludeSleepy` and `GrowSleepy` (`Results/Statements/SleepyGrowth`) are stated at a slot
   dictionary `K` instead: from its committee start, with its committee facts and its committee support
   `CommitteeSleepy`, and no size equation. So are the static healing statements: the HS shared premises
@@ -748,10 +746,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   and CS2 for every slot after the slot of
   `ḡ` (`twoK`; no count at a slot that starts at or before `ḡ`); the retired HR.3, HS.1, HS.2 and HS.4 ran
   from `K`'s committee start. CS (`FaultBoundK`) is not a premise: the proofs
-  derive it where they count, at slots whose previous slot starts after `ḡ`. The AC healing bundle
-  `HealthyBaseU` (`Milestones/Statements/Healing/ACU`) and the proof-side `AC.HealthyBase` built on it
-  carry the size equation as a field;
-  `GoldilocksRunData`, the run conjunct of `GoldilocksHealingData`, does not: its `Run` equation is the
+  derive it where they count, at slots whose previous slot starts after `ḡ`. `GoldilocksRunData`, the run conjunct of
+  `GoldilocksHealingData`, does not carry the size equation as a field: its `Run` equation is the
   committee-start run with `0 < committeeSize`, every slot committee of size `committeeSize`, and
   `NoCollRun → CommitteeFacts`, and its `start` equation is the committee start.
   The lemmas on those chains take it as an explicit
@@ -911,8 +907,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   certified endpoint directly.
   `Review.ObligationsSufficientOn` stays a root; it states correctness on a class of runs, which the
   constant-fault rejection tests use.
-- **`AsChainShape` keeps its `stock` defaults.** The trusted `AsChainShape` API defaults its vote binding to
-  `stock` at its optional vote-binding parameters (the section variable at `AsChainShape.lean:290` and the
+- **`AsChainShape` keeps its `stock` defaults.** The trusted API of `Spec/Engine` and `AsChainShape` defaults its vote binding to
+  `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The Challenge and Solution roots state their binding
   explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the arbitrary-binding result; the
   explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults

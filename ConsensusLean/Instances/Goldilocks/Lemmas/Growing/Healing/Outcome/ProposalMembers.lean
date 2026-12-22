@@ -102,7 +102,7 @@ private theorem result_proposal_parent_at
       AC.VoteExtends ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i))) e.msg B := by
     intro z hz q e hv hes
     obtain ⟨hqi, hv₀⟩ := AC.upTo_voteAt.mp hv
-    obtain ⟨R, hR, hRr, -⟩ := AC.honest_headU hS.run.toU hz hv
+    obtain ⟨R, hR, hRr, -⟩ := AC.honest_head hS.run hz hv
     obtain ⟨R', hR', hR'r, hBR⟩ := hc.s2 B s hmem z q e
       (Compose.Growing.hVoteAt_iff.2 ⟨hp.run.antitone hqi hz, hv₀⟩)
       (hqi.trans hib) (by omega)

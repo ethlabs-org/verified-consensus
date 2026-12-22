@@ -13,13 +13,13 @@ public section
 
 /-! # Run-level inputs of the carry step
 
-The two branches of the vote-domain disjunction of `LockCarryStep` (stock's `hdomain`,
+The two branches of the vote-domain disjunction of the carry step (stock's `hdomain`,
 Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:43), at an honest cast of `a` at event `j`
 with the voter's finalized block `F` at cut `j`:
-* `P ⪯ F`: the cast is above `P`, since its target extends the cast frame's finalized block,
-  which descends from `F` (`ballotAbove_of_le_F`; stock's first branch, FastVotes.lean:83-85);
+* `P ⪯ F`: the cast is above `P`, since its target extends the cast frame's finalized block, which
+  descends from `F` (stock's first branch, FastVotes.lean:83-85);
 * `F ⪯ P`: every block above `P` is above `F`, which supplies the ancestry premises of
-  `RelayedResolved` and `LineSampled` (`above_F_of_F_le`). -/
+  `RelayedResolved` and `LineSampled`. -/
 
 namespace Consensus.EpbsGoldilocks
 

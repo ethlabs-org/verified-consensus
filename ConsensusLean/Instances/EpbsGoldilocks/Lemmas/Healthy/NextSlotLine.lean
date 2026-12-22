@@ -272,9 +272,9 @@ theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
 
 end Before
 
-/-- **(H1) in a drained run** (`hHigh_of_seed` with Joint's `highSeed_of_drained`): an honest
-ballot of slot at least `u` emitted by `z` and naming the honest block `b` puts `b`'s state above
-the reset height in every node's store holding `b`. -/
+/-- **(H1) in a drained run** (`hHigh_of_seed`): an honest ballot of slot at least `u` emitted by
+`z` and naming the honest block `b` puts `b`'s state above the reset height in every node's store
+holding `b`. -/
 theorem hHigh_of_drained (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))

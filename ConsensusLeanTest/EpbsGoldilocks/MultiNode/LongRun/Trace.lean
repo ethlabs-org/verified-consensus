@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Engine
 
 @[expose] public section
@@ -43,7 +44,7 @@ theorem Inv.tick {ph : Bool} {nd : Model.Node P1} (h : Inv it ph T (Rs R nd.seen
     {t : Nat} (hT : T ≤ t) (ht : ph = true → 4 ≤ (t : Time) ∧ (t : Time) ≤ 14)
     (hs0 : ph = false → sp1.slot t = 0 ∨ (t : Int) = 4)
     (hds : ∀ d ∈ P1.duties t, run1.ownKey 0 ∈ run1.sel (P1.role d) → ∀ (R : Req) (L : Loc),
-      Inv it ph t R L → Inv it ph t R (P1.act L d).1 ∧ OutGood it ph R (P1.act L d).2) :
+      Inv it ph t R L → Inv it ph t R (Family.act L d).1 ∧ OutGood it ph R (Family.act L d).2) :
     Inv it ph t (Rs R (run1.tick nd 0 t).1.seen) (run1.tick nd 0 t).1.st ∧
       ∀ o ∈ (run1.tick nd 0 t).2, ObjGood it ph o := by
   have h1 : Inv it ph t (Rs R nd.seen) (P1.clock nd.st t (mempool run1.inbox 0 t)) :=
@@ -61,7 +62,7 @@ theorem Inv.act_basic {ph : Bool} {L : Loc} (h : Inv it ph T R L)
     (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     {d : P1.Duty} (hd : d = .tick T ∨ d = .receive T ∨ d = .release ∨ d = .attest ∨ d = .retry ∨
       ∃ s, d = .offer s) :
-    Inv it ph T R (P1.act L d).1 ∧ OutGood it ph R (P1.act L d).2 := by
+    Inv it ph T R (Family.act L d).1 ∧ OutGood it ph R (Family.act L d).2 := by
   rcases hd with rfl | rfl | rfl | rfl | rfl | ⟨s, rfl⟩
   · exact h.act_tick hs0
   · exact h.act_receive

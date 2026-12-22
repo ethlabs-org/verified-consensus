@@ -121,11 +121,11 @@ theorem tickPre_prevSlot_roots (hv : (epbsSystem ep V).Valid r)
       linarith
 
 open Classical in
-/-- **A joint lock of the proposal's slot held by the deadline cast is on the proposal's line**,
-for both kinds of joint lock (`sameSlotLock_roots` from its writing read, `jointLock_writer_fast`):
-the writing read is optimistic, since a regular read of that slot is at `ts(C.slot + 1) + 2Δ`, and
-its quorum holds an honest ballot of the slot emitted before the lock's cut, which targets
-`⟨C, PENDING⟩` by `hcasts`. -/
+/-- **A joint lock of the proposal's slot held by the deadline cast is on the proposal's line**, for
+both kinds of joint lock (from its writing read, `jointLock_writer_fast`): the writing read is
+optimistic, since a regular read of that slot is at `ts(C.slot + 1) + 2Δ`, and its quorum holds an
+honest ballot of the slot emitted before the lock's cut, which targets `⟨C, PENDING⟩` by `hcasts`.
+-/
 theorem sameSlotJointLock_roots (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {C : Beacon (Fintype.card V)}
     (hC : C ∈ HonestBlocks r)

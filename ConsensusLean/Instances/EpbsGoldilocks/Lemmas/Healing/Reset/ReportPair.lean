@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Engine
@@ -696,7 +697,7 @@ private theorem NoReport.releaseAll (y : W) (d) (nd : CallLog.EngineNode ep E) (
 
 private theorem dutyStep_noReport (y : W) (nd : CallLog.EngineNode ep E) {d : Duty}
     (hd : d ≠ .attest) : NoReport (CallLog.dutyStepLog ρ y nd d).2 := by
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · exact (act_noReport nd.st hd).append (NoReport.releaseAll ρ y _ _ _)
@@ -704,7 +705,7 @@ private theorem dutyStep_noReport (y : W) (nd : CallLog.EngineNode ep E) {d : Du
 
 private theorem dutyStep_paired (y : W) (nd : CallLog.EngineNode ep E) (d : Duty) :
     Paired nd.st.time (CallLog.dutyStepLog ρ y nd d).2 := by
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · exact (act_paired nd.st d).append ((NoReport.releaseAll ρ y _ _ _).paired _)
@@ -743,7 +744,7 @@ private theorem dutyStep_keeps (y : W) (nd : CallLog.EngineNode ep E) {d : Duty}
     (hd : d ≠ .attest) :
     recOf (CallLog.dutyStepLog ρ y nd d).1.1.st = recOf nd.st ∧
       (CallLog.dutyStepLog ρ y nd d).1.1.st.key = nd.st.key := by
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · rw [CallLog.releaseAllLog_state]
@@ -782,7 +783,7 @@ private theorem runDuties_keeps (y : W) (ds : List Duty) (hds : ∀ d ∈ ds, d 
 private theorem dutyStep_attestOK (y : W) (nd : CallLog.EngineNode ep E) :
     AttestOK nd.st.node.fg nd.st.node.record nd.st.key
       (CallLog.dutyStepLog ρ y nd .attest).2 := by
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · exact (act_attestOK nd.st).clean_right (NoReport.releaseAll ρ y _ _ _)
@@ -883,7 +884,7 @@ private theorem tick_frameOK (nd : CallLog.EngineNode ep E) (y : W) (t : Time) :
         | attest B a => simp [fgStep, h]
         | attestation a => simp [fgStep, h]
     have hA : FrameOK mid.st.node.fg (CallLog.dutyStepLog ρ y mid .attest).2 := by
-      unfold CallLog.dutyStepLog
+      rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
       dsimp only
       split
       · exact (act_frameOK mid.st .attest).clean_right (NoReport.releaseAll ρ y _ _ _)
@@ -907,14 +908,14 @@ private theorem dutyStep_attest_record (y : W) (nd : CallLog.EngineNode ep E) :
     recOf (CallLog.dutyStepLog ρ y nd .attest).1.1.st = recOf nd.st ∨
       ∃ e ∈ (CallLog.dutyStepLog ρ y nd .attest).2, ∃ B a, e.cut = .fg (.attest B (some a)) ∧
         recOf (CallLog.dutyStepLog ρ y nd .attest).1.1.st = (recOf nd.st).recordAtt a := by
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · rw [CallLog.releaseAllLog_state]
     have hrel := releaseAll_invariant (P := protoOf (epbsFamily ep) E)
       (fun s => recOf s = recOf (CallLog.actLog nd.st .attest).1.1) ρ.hash (ρ.ownKey y)
       ⟨(CallLog.actLog nd.st .attest).1.1, nd.seen⟩
-      (ρ.signedCandidate y .attest (CallLog.actLog nd.st .attest).1.2)
+      (ρ.signedMsgs y .attest (CallLog.actLog nd.st .attest).1.2)
       (fun s o hs _ h => (recordOwn_record s o hs).trans h) rfl
     rcases act_attest_record nd.st with h | ⟨e, he, B, a, hc, h⟩
     · exact Or.inl (hrel.trans h)
@@ -1013,7 +1014,7 @@ private theorem dutyStep_attest_released (y : W) (nd : CallLog.EngineNode ep E)
     ∃ o ∈ (CallLog.dutyStepLog ρ y nd .attest).1.2, o.msg = .data (.fg a) ∧
       o.auth = .signed (ρ.ownKey y) .fg ∧ o.carried = [] := by
   classical
-  unfold CallLog.dutyStepLog at he ⊢
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs] at he ⊢
   dsimp only at he ⊢
   split at he
   · rename_i hsel
@@ -1024,10 +1025,10 @@ private theorem dutyStep_attest_released (y : W) (nd : CallLog.EngineNode ep E)
       rw [CallLog.releaseAllLog_state]
       refine mem_releaseAll_of_bare ρ _
         (c := .mk (.signed (ρ.ownKey y) .fg) (.data (.fg a)) []) rfl _ _ ?_
-      unfold Model.Run.signedCandidate
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
       simp only [hsel, ↓reduceIte]
       refine List.mem_filterMap.mpr ⟨_, hm, ?_⟩
-      have hr : (protoOf (epbsFamily ep) E).candidateRole Duty.attest (Msg.data (Body.fg a)) =
+      have hr : Wire.signRole (Msg.data (Body.fg a)) =
           (protoOf (epbsFamily ep) E).role Duty.attest := rfl
       dsimp only
       split
@@ -1035,7 +1036,7 @@ private theorem dutyStep_attest_released (y : W) (nd : CallLog.EngineNode ep E)
       · rename_i hn
         exact (hn (hr ▸ hsel)).elim
     · exact ((NoReport.releaseAll ρ y (some .attest) ⟨(CallLog.actLog nd.st .attest).1.1, nd.seen⟩
-        (ρ.signedCandidate y .attest (CallLog.actLog nd.st .attest).1.2) e he).2 B (some a)
+        (ρ.signedMsgs y .attest (CallLog.actLog nd.st .attest).1.2) e he).2 B (some a)
         hc).elim
   · cases he
 
@@ -1108,7 +1109,7 @@ private theorem tick_one (nd : CallLog.EngineNode ep E) (y : W) (t : Time) :
     dsimp only
     have hA : OneReport A.2 := by
       change OneReport (CallLog.dutyStepLog ρ y mid .attest).2
-      unfold CallLog.dutyStepLog
+      rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
       dsimp only
       split
       · exact (act_one mid.st .attest).append_noReport (NoReport.releaseAll ρ y _ _ _)
@@ -1147,7 +1148,7 @@ private theorem tick_preAt (nd : CallLog.EngineNode ep E) (y : W) (t : Time)
     dsimp only
     have hA : PreAt mid.st.node.ac A.2 := by
       change PreAt _ (CallLog.dutyStepLog ρ y mid .attest).2
-      unfold CallLog.dutyStepLog
+      rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
       dsimp only
       split
       · exact (act_attest_preAt mid.st).append ((NoReport.releaseAll ρ y _ _ _).preAt _)

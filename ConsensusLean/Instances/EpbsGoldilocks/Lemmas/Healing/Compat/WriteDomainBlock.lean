@@ -31,7 +31,7 @@ of an honest block `C` of the slot (part (a)); while a later call frame of the e
 block, `C` is viable there (`writeLineViable_of_lineTargets`, with its height from
 `writeBlock_height` and honest targets on its line from `writeBlock_lineTargets`), so `x` is in its
 domain (`writeDomain_of_lineViable`); once a frame loses `x`'s block, finality passed it on its
-line (`writeFinalLine_of_lineTargets`). -/
+line. -/
 
 public section
 

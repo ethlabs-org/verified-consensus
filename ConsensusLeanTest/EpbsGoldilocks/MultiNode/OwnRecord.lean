@@ -433,7 +433,7 @@ theorem S1_eq : fgOf S1 = st0 ∧ S1.seen = [oW] ∧ S1.pending = [(oX, dg oW)] 
   · intro e he; rw [hU'.2.2.1, hIW.2.1, hpV, List.mem_singleton] at he; rw [he]
 
 /-- A restart at time `9` drops the queue. -/
-noncomputable def S2 : Loc := P2.restore k1 S1 9
+noncomputable def S2 : Loc := P2.restart k1 S1 9
 
 theorem S2_eq : fgOf S2 = st0 ∧ S2.seen = [oW] ∧ S2.pending = [] ∧ S2.time = 9 := by
   refine ⟨?_, S1_eq.2.1, rfl, rfl⟩

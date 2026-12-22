@@ -110,7 +110,7 @@ theorem SuffixService.le_time {a κ b : Time} {s j : Nat}
   h.start.trans (((AC.ts_le_iff sp).2 (by omega)).trans hj)
 
 /-- **The voter holds the proposal**: an early vote names a slot-`s` block of its frame
-(`AC.cast_proposalU`), which is `P` (`eq_of_slot`); a vote at `t_s + Δ` follows the relay of
+(`AC.cast_proposal`), which is `P` (`eq_of_slot`); a vote at `t_s + Δ` follows the relay of
 `P`, accepted by its proposer at `t_s`, to the voter (restarted at or before `t_{s−1}`), when `P`
 extends the voter's `Σ.F`. -/
 private theorem voter_holds_proposal_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
@@ -125,7 +125,7 @@ private theorem voter_holds_proposal_before {ini} (hrun : GoldilocksRun proposer
   have hr := (goldilocks_ac_projection_from hrun hnc).localRun
   obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr hy hcy.1
   by_cases ht : tr.projAC.time j < sp.ts e.msg.slot + sp.Δ
-  · obtain ⟨P', hP't, hP's, -⟩ := AC.cast_proposalU hr.toU hy hcy ht
+  · obtain ⟨P', hP't, hP's, -⟩ := AC.cast_proposal hr hy hcy ht
     rwa [eq_of_slot hrun hp hP (hΦU hP't) (hP's.trans (hes.trans hPs.symm))] at hP't
   obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
   have hacc := proposal_accepted hrun hnc hp hP
