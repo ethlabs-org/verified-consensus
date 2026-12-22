@@ -113,7 +113,7 @@ change; the comparator cannot replace that reading.
 | Spec drift | Spec snapshot diff (4) | Every Spec-owned constant (readable text and structural hashes) equals `scripts/spec-snapshot.txt`; a change fails until the snapshot is regenerated and its diff committed. |
 | Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynasties`, `epbs-dynasties`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
 | Dependency drift | pins (0) | Exact toolchain, manifest and revisions, clean checkouts, Lake's resolution. The v4.35.0 upgrade was also audited constant by constant (`docs/checks.md`). |
-| Unfinished proofs, extra axioms | check-decls (3), axiom audit (3b), grep (7) | `sorry` only in the `sorry = true` layers (`Lemmas`, `Proofs.<M>`), never an axiom; every declaration in the closure of `Solution`, of each `proved_milestone_modules` entry and of every test uses only the three standard axioms; no proof `example`s. |
+| Unfinished proofs, extra axioms | check-decls (3), axiom audit (3b), grep (7) | No `sorry` and no extra axiom: every declaration of the library, of `Solution` and of the tests uses only the three standard axioms; no proof `example`s. |
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |
 | Wrong statements proved | review pins (6), comparator config (9), comparator (11) | The review statements are alpha-equal to their source theorems with exact axiom lists; `Solution` proves exactly the statements of `Challenge`, built from Spec alone, with identical reachable constants in both exports. |
 | Layering | `check-boundaries.py` (2) | The import matrix of `scripts/boundaries.toml`, its exceptions and the static reuse API (`[[reuse]]`: exact untrusted, unprotected static modules, per area, and the dynasty module prefixes that may import them; every consumer prefix lies under an `[[independence]]` exclude prefix and no listed module under one); the trusted closure contains only trusted modules. |
@@ -139,12 +139,10 @@ allowlist: a privacy check, not a trust check.
   `ReviewGuard`: step 6), `Challenge.lean` (step 9), the extension and theorem policies (trusted layers only) or the
   non-Lean trusted files.
 - The comparator is not a Spec-drift check: both sides read the same source tree.
-- `lake check` covers the default targets only while the sorry layers hold no `sorry`; otherwise only the comparator
-  replays what the solution uses of the dependencies.
 - Without bubblewrap, `lake check` and the comparator are skipped and listed as CI-only; that is not a passing
   full result. A proof change merged after a green fast run is replayed by the kernel at the latest the next night.
 - axiom-audit's shared memo can under-count inside an inductive cycle when the declaration that uses the axiom
-  directly is not audited; check-decls still fails a direct `sorry` outside the sorry layers.
+  directly is not audited; check-decls still fails a direct `sorry`.
 - check-decls and axiom-audit load `.olean` files at `trustLevel := 1024` and check-decls runs imported modules'
   initializers: a defence against mistakes, not an adversarial checker. Kernel replay and the grep for `debug.`
   options cover what they trust.

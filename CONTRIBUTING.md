@@ -55,8 +55,8 @@ before proofs start. A commit that changes a statement and its proof together sa
   two files share moves to `Lemmas/`.
 - If milestone M needs N, M's `Main` proves `Stmt_N → Stmt_M` and imports `Statements.N`, not N's proofs.
   The top-level `Main` (or `Instances/<P>/Main`) composes the milestones. Chains inside a milestone are fine.
-- `sorry` only under `Lemmas/` and `Proofs/`; never an axiom. A milestone joins `Main` and `Solution` only
-  when its closure is free of `sorry` (check.sh step 3b).
+- No `sorry` and no axiom on `main`, anywhere in the library, `Solution` or the tests (check.sh step 3b). An
+  unfinished proof stays on its work branch.
 - Files stay under 1,500 lines (Mathlib's soft bound, `linter.style.longFile`); an exception is a
   `set_option linter.style.longFile N` with a comment giving the reason.
 - Heartbeats: the defaults. Profile before raising them; a raise is a scoped `set_option maxHeartbeats N in`

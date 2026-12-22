@@ -73,8 +73,8 @@ root_lists_all = true
 # computes that closure, which also bounds everything the layer reaches. So one new entry can widen every layer
 # above: `check-boundaries.py --closure-base <rev>` prints the pairs gained and lost. `trusted`: the Spec surface
 # (snapshot, extensions, theorems, grep 7b, the trusted-file list of docs/definition.md, trusted_paths); it allows only trusted
-# layers. `sorry`: unfinished proofs may stay here (only Lemmas and Proofs, never a trusted layer;
-# check.sh steps 3 and 7 fail a `sorry` anywhere else, and step 3b fails one in the closure of the solution). Tests: `may_import_roots` (the generated roots,
+# layers. No layer sets `sorry = true` (steps 3 and 7 would then let
+# unfinished proofs stay in it): step 3b fails any declaration that depends on one. Tests: `may_import_roots` (the generated roots,
 # import-only aggregates) and `may_import_all`. `expose`: `@[expose]` may appear here (whole-file expose
 # in Core, Spec, Statements, the instance Spec/Statements and Milestones layers, AsChainShape and Examples; none in Lemmas, Proofs, Main and ToMathlib,
 # where a definition used elsewhere gets characterising lemmas instead; check-boundaries.py refuses `expose` on a
@@ -87,7 +87,6 @@ root_lists_all = true
 name = "Instances.Goldilocks.Milestones.Statements.Generic"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic"]
 expose = true
-sorry = false
 trusted = false
 protected = false
 allow = ["Instances.Goldilocks.Milestones.Statements.Compose"]
@@ -96,7 +95,6 @@ about = "generic growing contracts over any AC sharing the FG; no proof imports"
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Generic"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic"]
-sorry = false
 expose = false
 trusted = false
 protected = false
@@ -579,28 +577,24 @@ about = "generic milestone and review statements as Props"
 [[layer]]
 name = "Lemmas"
 prefixes = ["ConsensusLean.Lemmas"]
-sorry = true
 allow = ["Statements"]
 about = "generic proof support, including derived definitions outside the trusted surface"
 
 [[layer]]
 name = "Proofs.Behaviour"
 prefixes = ["ConsensusLean.Proofs.Behaviour"]
-sorry = true
 allow = ["Lemmas"]
 about = "milestone: shape claims give the L0 Behaviour (refinement)"
 
 [[layer]]
 name = "Proofs.RegimesRealizable"
 prefixes = ["ConsensusLean.Proofs.RegimesRealizable"]
-sorry = true
 allow = ["Lemmas"]
 about = "milestone: RegimesRealizable"
 
 [[layer]]
 name = "Proofs.Faithful"
 prefixes = ["ConsensusLean.Proofs.Faithful"]
-sorry = true
 allow = ["Lemmas"]
 about = "milestone: LogFaithful and HeldIffServed"
 
@@ -878,14 +872,12 @@ about = "untrusted milestone layer: the Goldilocks continuation side property (n
 name = "ProtocolBlocks.Lemmas.AC"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.AC.Start",
             "ConsensusLean.ProtocolBlocks.Lemmas.AC.Core"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Spec.AC"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Common"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Common.Order",
             "ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Spec.Common"]
 
 [[layer]]
@@ -895,14 +887,12 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts",
          "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Interface",
          "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Node",
          "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.AC", "ProtocolBlocks.Lemmas.FGStore", "ProtocolBlocks.Lemmas.Frame",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.ComposeRun"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.Compose", "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun"]
 about = "AC-parametric run cuts, honest trees and static FG projection"
 
@@ -920,7 +910,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.QuorumMargin",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition"]
-sorry = false
 allow = ["ProtocolBlocks.Milestones.Statements.FG"]
 
 [[layer]]
@@ -930,13 +919,11 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.GateSlot",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Statements.AC", "Lemmas"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.HealingFG"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Statements.Compose", "ProtocolBlocks.Lemmas.FGStore",
          "ProtocolBlocks.Lemmas.Schedule"]
 
@@ -949,7 +936,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters"
             "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReleaseGap",
             "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinalHealHorizon",
             "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowPlacement"]
-sorry = false
 allow = ["Lemmas"]
 
 [[layer]]
@@ -959,7 +945,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinPair",
          "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowEntry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute",
          "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.HealingFG"]
 
 [[layer]]
@@ -969,7 +954,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CommitteeFaults",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.Population",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.PopulationCounts"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Statements.Generic", "ProtocolBlocks.Lemmas.Schedule"]
 
 [[layer]]
@@ -989,7 +973,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FGStore",
          "ProtocolBlocks.Lemmas.FGAccountable"]
 
@@ -997,7 +980,6 @@ allow = ["ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.F
 name = "ProtocolBlocks.Lemmas.Frame"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry",
             "ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Spec.Frame", "ProtocolBlocks.Lemmas.Common"]
 
 [[layer]]
@@ -1012,13 +994,11 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Crossing",
          "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service",
          "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State",
          "ConsensusLean.ProtocolBlocks.Lemmas.Growing.Trace.UpTo"]
-sorry = false
 allow = ["Instances.Goldilocks.Milestones.Spec.TraceUpTo", "ProtocolBlocks.Lemmas.FGStore"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.GrowingCompose"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.ComposeRun", "ProtocolBlocks.Lemmas.Growing"]
 about = "AC-parametric retention, honest trees and growing FG projection"
 
@@ -1047,78 +1027,66 @@ allow = ["Instances.Goldilocks.Milestones.Spec.FGStore"]
 [[layer]]
 name = "ProtocolBlocks.Proofs.ComposeAnyAC"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.ComposeAnyAC"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.Compose"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.FGSafety"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.FGAccountable"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.FGStore"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.FGStore"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.FGStore"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.Growing.FGStore"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.Growing.FGStore"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.Growing"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Common"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Common"]
-sorry = true
 allow = ["Lemmas", "ProtocolBlocks.Lemmas.Common"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.FGChain"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.FGChain"]
-sorry = true
 allow = ["Instances.Goldilocks.Lemmas.Common", "ProtocolBlocks.Lemmas.FGChain"]
 about = "chain-level FG helpers"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.FGStore"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.FGStore"]
-sorry = true
 allow = ["Instances.Goldilocks.Lemmas.FGChain", "ProtocolBlocks.Lemmas.FGStore"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.AC"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.AC"]
-sorry = true
 allow = ["Instances.Goldilocks.Lemmas.Common", "ProtocolBlocks.Lemmas.AC", "ProtocolBlocks.Lemmas.Frame",
          "ProtocolBlocks.Lemmas.Schedule"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Compose"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose"]
-sorry = true
 allow = ["Instances.Goldilocks.Lemmas.FGStore", "Instances.Goldilocks.Lemmas.AC",
          "ProtocolBlocks.Lemmas.ComposeRun", "ProtocolBlocks.Lemmas.HealingFG"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Healing"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Healing"]
-sorry = true
 allow = ["Instances.Goldilocks.Milestones.Statements.FGStore", "Instances.Goldilocks.Lemmas.Compose"]
 about = "healing support (H.1, H.2, HR.1–HR.4, H.3, H.4, C1.2): AC healing over AC traces, the reset and retention over runs"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Simulation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Simulation"]
-sorry = true
 allow = ["Instances.Goldilocks.AsChainShape", "Instances.Goldilocks.Lemmas.Healing"]
 about = "the engine simulates the node (G1.5, C0.4 kept); never imports Obligations"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Obligations"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Obligations"]
-sorry = true
 allow = ["Instances.Goldilocks.Statements.Obligations", "Instances.Goldilocks.Lemmas.Simulation",
          "ProtocolBlocks.Lemmas.Arithmetic", "ProtocolBlocks.Lemmas.FinalWindow.Store"]
 about = "the shape obligations of the Goldilocks family (MeetsObligations)"
@@ -1152,14 +1120,12 @@ import it, so no correctness proof depends on the side property"""
 [[layer]]
 name = "Instances.Goldilocks.Proofs.ACBase"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.ACBase"]
-sorry = true
 allow = ["Instances.Goldilocks.Lemmas.AC"]
 about = "Goldilocks milestone"
 
 [[layer]]
 name = "Instances.Goldilocks.Proofs.Regimes"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Regimes"]
-sorry = true
 allow = ["Instances.Goldilocks.Lemmas.Healing"]
 about = "Goldilocks milestone"
 
@@ -1178,7 +1144,6 @@ growing-fault milestone is its own layer Proofs.Growing.<M>"""
 [[layer]]
 name = "Instances.Goldilocks.Proofs.Growing.AC"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC"]
-sorry = true
 allow = ["Main", "Instances.Goldilocks.Lemmas.Growing"]
 about = "Goldilocks growing-fault AC milestone"
 
@@ -1237,7 +1202,6 @@ about = "ePBS Goldilocks protocol statements: G4 correctness and inclusion, G5 p
 name = "Instances.EpbsGoldilocks.Milestones.Statements"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements"]
 expose = true
-sorry = false
 allow = ["Instances.EpbsGoldilocks.Statements"]
 about = "untrusted milestone layer: ePBS builder and proposer economics (G1-G3)"
 
@@ -1261,7 +1225,6 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes"]
-sorry = false
 allow = ["Instances.EpbsGoldilocks.Milestones.Statements", "ProtocolBlocks.Lemmas.Arithmetic",
          "ProtocolBlocks.Lemmas.FinalWindow.Store", "ProtocolBlocks.Lemmas.RunArithmetic",
          "ProtocolBlocks.Lemmas.Compose"]
@@ -1364,7 +1327,6 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ProposerWalk",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Lemmas.Projection"]
 about = "ePBS proof support: counts, merged split, status selection, available prefix, settlement, adequacy"
 
@@ -1705,7 +1667,6 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotTick",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWindow",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalFinalized"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Lemmas", "ProtocolBlocks.Lemmas.Growing"]
 about = "ePBS lemmas over the FG store: proposal-line viability in the walk domain, the lock chain at every cut"
 
@@ -1713,7 +1674,6 @@ about = "ePBS lemmas over the FG store: proposal-line viability in the walk doma
 name = "Instances.EpbsGoldilocks.Lemmas.Adequate"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head"]
-sorry = true
 may_import_all = true
 allow = ["Instances.EpbsGoldilocks.Lemmas"]
 about = "ePBS restricted adequacy: retained evidence and HEAD service"
@@ -1721,7 +1681,6 @@ about = "ePBS restricted adequacy: retained evidence and HEAD service"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Lemmas.Unrestricted"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
-sorry = true
 allow = ["Proofs.RegimesRealizable", "Instances.EpbsGoldilocks.Lemmas.Adequate",
          "Instances.EpbsGoldilocks.Lemmas.FG", "Instances.EpbsGoldilocks.Proofs.FGProjection"]
 about = "ePBS rows that hold on every valid run, for every quorum rule"
@@ -1734,7 +1693,6 @@ allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Correct"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Proofs.Always"]
 about = "milestone: ePBS Goldilocks correctness rows"
 
@@ -1747,7 +1705,6 @@ about = "ePBS confirmed read geometry and retained-store membership"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Batch"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Proofs.Correct", "Instances.EpbsGoldilocks.Proofs.LocalReadPoint",
          "Instances.EpbsGoldilocks.Proofs.PaymentNonInterference"]
 about = "milestone: ePBS G4(b) batch reads (the Sleepy beacon read)"
@@ -1769,7 +1726,6 @@ about = "ePBS AC requirements and specialization of the shared Compose/AnyAC mil
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.FGProjection"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection"]
-sorry = false
 allow = ["Instances.EpbsGoldilocks.Lemmas", "Instances.EpbsGoldilocks.Proofs.HeadViability",
          "ProtocolBlocks.Proofs.ComposeAnyAC", "ProtocolBlocks.Lemmas.GrowingCompose"]
 about = "ePBS growing FG projection: the tick order of the run trace and the FG local run of an L1 run"
@@ -1777,7 +1733,6 @@ about = "ePBS growing FG projection: the tick order of the run trace and the FG 
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.FGReuse"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGReuse"]
-sorry = false
 allow = ["Instances.EpbsGoldilocks.Spec", "ProtocolBlocks.Lemmas.Compose", "ProtocolBlocks.Proofs.FGSafety",
          "ProtocolBlocks.Proofs.FGStore", "ProtocolBlocks.Lemmas.Arithmetic",
          "ProtocolBlocks.Lemmas.FinalWindow.Store", "ProtocolBlocks.Lemmas.RunArithmetic"]
@@ -1804,14 +1759,12 @@ about = "ePBS next-slot proposal availability milestone"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.PaymentNonInterference"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Lemmas"]
 about = "ePBS Goldilocks milestone"
 
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Lemmas"]
 about = "ePBS Goldilocks milestone"
 
@@ -1856,7 +1809,6 @@ about = "tests, review pins (ReviewAxioms, ReviewGuard) and the cited-name index
 name = "Witness"
 prefixes = ["ConsensusLeanWitness"]
 expose = true
-sorry = false
 allow = ["Test"]
 may_import_roots = true
 may_import_all = true
@@ -1865,13 +1817,11 @@ about = "witness runs too large for the default memory tier (scripts/check-witne
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Quorum"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Quorum"]
-sorry = true
 allow = ["ProtocolBlocks.Lemmas.FGChain"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.FGAccountable"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable"]
-sorry = false
 allow = ["ProtocolBlocks.Lemmas.Quorum"]
 about = "Quorum-family accountability evidence above the quorum-independent chain core"
 
@@ -1896,14 +1846,12 @@ about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.TableRule"]
-sorry = true
 allow = ["Lemmas", "ProtocolBlocks.Lemmas.FGChain", "Instances.Goldilocks.TableRule"]
 about = "proofs about every mechanism"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
-sorry = true
 allow = ["Proofs.RegimesRealizable", "Instances.Goldilocks.Lemmas.Growing",
          "Instances.Goldilocks.DynastyRule", "Instances.Goldilocks.Lemmas.TableRule"]
 about = "proofs about dynasties, and about the Goldilocks node that counts with them"
@@ -1926,7 +1874,6 @@ about = "the ePBS host and the headline of ePBS with dynasties"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Lemmas.Dynasty"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty"]
-sorry = true
 allow = ["Instances.EpbsGoldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.DynastyRule",
          "Instances.EpbsGoldilocks.DynastyHost"]
 about = "proofs about the ePBS node that counts with dynasties"
@@ -1992,29 +1939,6 @@ statements_module = "ConsensusLean.Statements.Review"
 milestone_statements_modules = ["ConsensusLean.Spec.Correct",
                                 "ConsensusLean.Instances.Goldilocks.Statements.Obligations",
                                 "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
-proved_milestone_modules = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main",
-                             "ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
-                             "ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main",
-                             "ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main",
-                             "ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main",
-                             "ConsensusLean.ProtocolBlocks.Proofs.ComposeAnyAC.Main",
-                             "ConsensusLean.ProtocolBlocks.Proofs.Growing.FGStore.Main",
-                             "ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose.Main",
-                             "ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main",
-                             "ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main",
-                             "ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main",
-                             "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CacheAcceptance",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGReuse.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main"]
 extra_build_targets = ["ConsensusLeanTest",
                         "Solution",
                         "CheckFixtures",

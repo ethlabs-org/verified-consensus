@@ -14,9 +14,9 @@
 #   2b linarith front  every module that calls plain linarith/nlinarith and may  (linarith-imports.py)
 #                       import Lemmas imports the front end, or is exempt (source)
 #   3  declarations     axioms/sorry/opaque/unsafe/extern/csimp per library;    (EthLib check-decls)
-#                       `sorry` only in the `sorry = true` layers (Lemmas, Proofs)
-#   3b axiom audit      Solution closure and tests: only the three standard     (axiom-audit)
-#                       axioms (gate); unfinished declarations of the default library (report)
+#                       no `sorry` (no layer sets `sorry = true`)
+#   3b axiom audit      every declaration of the default library, the solution  (axiom-audit)
+#                       and the tests: only the three standard axioms
 #   3c sorry inventory  MeetsObligations proof closure and ledger (REPORT ONLY; JSON in WORK)
 #   4  Spec surface     persisted extensions, snapshot, theorems, noconst,      (SpecSurface.lean)
 #                       reach (report); the protected-surface snapshots (the instance Spec, Statements and
@@ -24,7 +24,7 @@
 #                       the trusted layers: scripts/instance-spec-snapshot/<surface>.txt, one per surface)
 #   5  kernel replay    every leaf module of every checked library              (leanchecker)
 #   6  review pins      ReviewAxioms compiled into the tests root               (#guard_msgs)
-#   7  backstop         grep for sorry/admit outside the sorry layers (count inside them reported), proof `example`s,
+#   7  backstop         scan for sorry/admit (comments ignored) and proof `example`s,
 #                       native_decide, kernel/debug options, Spec meta commands, lakefile options
 #   8  vendored         sha256 of every vendored copy                           (scripts/vendor.sha256)
 #   9  comparator config  exact comparator.json + Challenge.lean; the types    (jq, lean --deps-json,
@@ -242,7 +242,6 @@ SOLUTION="$(cfg solution_module)"
 STATEMENTS="$(cfg statements_module)"
 mapfile -t MILESTONE_STATEMENTS < <(cfg milestone_statements_modules)
 COMPARATOR_STATEMENTS=("${MILESTONE_STATEMENTS[@]}")  # step 9: the challenge states exactly their closed statements
-mapfile -t PROVED_MILESTONES < <(cfg proved_milestone_modules)  # step 3b: gated like the solution, not certified
 case "$THEOREMS_MODE" in report|enforce) ;; *) echo "check.sh: theorems_mode must be report or enforce" >&2; exit 2 ;; esac
 ((${#LIBS[@]} > 0 && ${#DEFAULT_LIBS[@]} > 0 && ${#EXTRA_TARGETS[@]} > 0)) ||
   { echo "check.sh: empty configuration" >&2; exit 2; }
@@ -254,7 +253,7 @@ CHANGED=()                # --changed: paths changed since $base (committed, sta
 CONE=()                   # --changed: checked-library modules changed or (transitively) importing one
 BUILD_TARGETS=()          # --changed: what step 1 builds
 do_surface=1 do_comparator_config=1 do_protected=1
-do_audit=1 do_audit_tests=1 do_audit_report=1  # step 3b: the gates (solution and proved milestones, tests); the report
+do_audit=1 do_audit_tests=1  # step 3b: the gates (the default library and the solution; the tests)
 
 # compute_changes: the change set since $base and its downstream cone (--changed). Falls back to --fast
 # (setting `mode`) where no sound restriction exists: the check stack or the build configuration changed.
@@ -359,11 +358,10 @@ PY
     [[ "$f" == comparator.json || "$f" == "$(mod_file "$CHALLENGE")" ]] && do_comparator_config=1
   done
   printf '%s\n' "${CONE[@]}" | grep -xF "$SOLUTION" >/dev/null && do_comparator_config=1
-  printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "$SOLUTION" "${PROVED_MILESTONES[@]}") >/dev/null || do_audit=0
+  printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "$SOLUTION" "${DEFAULT_LIBS[@]}") >/dev/null || do_audit=0
   printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "${TEST_LIBS[@]}" | awk NF) >/dev/null || do_audit_tests=0
-  printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "${DEFAULT_LIBS[@]}") >/dev/null || do_audit_report=0
   BUILD_TARGETS=("${CONE[@]}")
-  ((do_audit || do_audit_tests || do_audit_report)) && BUILD_TARGETS+=(axiom-audit)
+  ((do_audit || do_audit_tests)) && BUILD_TARGETS+=(axiom-audit)
   ((do_comparator_config)) && BUILD_TARGETS+=("$CHALLENGE" "$SOLUTION")  # step 9 reads the solution's types
   ((${#DECL_LIBS[@]})) && BUILD_TARGETS+=(check-decls)
   # steps 4 (Spec surface, or noconst alone for any Lean change) and 9 call it
@@ -547,7 +545,7 @@ step_boundaries() {
   # Every module named in [checks] must be in the inventory (a typo would silently check less).
   local m l bad=0
   [[ -n "$(inv_trusted)" ]] || { echo "  FAIL[config] no module in a trusted layer"; bad=1; }
-  for m in "$REVIEW_AXIOMS" "$REVIEW_ROOT" "${COMPARATOR_STATEMENTS[@]}" "$SOLUTION" "${PROVED_MILESTONES[@]}"; do
+  for m in "$REVIEW_AXIOMS" "$REVIEW_ROOT" "${COMPARATOR_STATEMENTS[@]}" "$SOLUTION"; do
     cut -f2 "$INV" | grep -xF "$m" >/dev/null || { echo "  FAIL[config] $m (boundaries.toml [checks]) is not in the inventory"; bad=1; }
   done
   for m in "${NOCONST_EXEMPT[@]}"; do
@@ -668,51 +666,20 @@ audit_closure() {
   done
   return "$rc"
 }
-# audit_report <root> <modules,...>: the declarations under <root> (in the closure of the modules) that depend on
-# sorryAx (unfinished) or another non-standard axiom. A report: it fails only when the tool cannot run.
-audit_report() {
-  local out rc
-  out="$(lake exe axiom-audit --root "$1" --modules "$2" --json 2>&1)" && rc=0 || rc=$?
-  if ((rc > 1)) || ! grep -q '^{' <<<"$out"; then
-    echo "$out" | tail -5; echo "  axiom-audit could not run (exit $rc)"; return 1
-  fi
-  grep '^{' <<<"$out" | tail -1 | python3 -I -c 'import json, sys
-r = json.load(sys.stdin)
-if r["audited"] == 0: sys.exit("  axiom-audit audited 0 declarations under %s: miswired root or modules" % r["root"])
-v = r["violations"]
-unfinished = sorted(x["decl"] for x in v if "sorryAx" in x["axioms"])
-other = sorted(x["decl"] + " -> " + ", ".join(x["axioms"]) for x in v if x["axioms"] != ["sorryAx"])
-print("  NOTE  unfinished (report): %d of the %d declarations under %s depend on sorryAx" % (len(unfinished), r["audited"], r["root"]))
-for d in unfinished[:50]: print("    " + d)
-if len(unfinished) > 50: print("    ... and %d more" % (len(unfinished) - 50))
-if other: print("  NOTE  %d depend on another non-standard axiom (step 3 fails them):" % len(other))
-for d in other[:50]: print("    " + d)'
-}
-# audit_proved <roots> <modules...>: the gate of the proved milestones that are not Challenge statements
-# (proved_milestone_modules; docs/decisions.md §"Trusted surface and Challenge scope"): the import closure of each module, under each root
-# (space-separated), passes audit_closure, so none of them may rest on `sorry` although Solution no longer
-# imports them. No module: nothing to gate.
-audit_proved() {
-  local roots="$1"
-  shift
-  (($#)) || return 0
-  # shellcheck disable=SC2086  # the roots are words
-  audit_closure "$(IFS=,; echo "$*")" $roots
-}
 step_audit() {
   set +e
   local rc=0 r
+  # The whole library, not only what the solution imports: an unfinished proof stays off main, wherever it is.
   if ((do_audit)); then
-    echo "  gate: the import closure of $SOLUTION (roots: ${DEFAULT_LIBS[*]} $SOLUTION)"
-    audit_closure "$SOLUTION" "${DEFAULT_LIBS[@]}" "$SOLUTION" || rc=1
-    echo "  gate: the import closure of the proved milestones ${PROVED_MILESTONES[*]} (roots: ${DEFAULT_LIBS[*]})"
-    audit_proved "${DEFAULT_LIBS[*]}" "${PROVED_MILESTONES[@]}" || rc=1
+    for r in "${DEFAULT_LIBS[@]}" "$SOLUTION"; do
+      echo "  gate: every declaration of $r"
+      audit_closure "$r" "$r" || rc=1
+    done
   else
-    echo "  NOTE  gate not run: nothing in the closure of $SOLUTION or of the proved milestones changed"
+    echo "  NOTE  gate not run: no module of ${DEFAULT_LIBS[*]} $SOLUTION changed"
   fi
   # A test, witness or rejection built on an unfinished lemma would prove nothing: no test declaration may
-  # depend on sorryAx (or another non-standard axiom), also through an import. Main and the instances may
-  # (they are not certified); the report lists them.
+  # depend on sorryAx (or another non-standard axiom), also through an import.
   if ((do_audit_tests)); then
     for r in "${TEST_LIBS[@]}"; do
       echo "  gate: every declaration of the tests $r"
@@ -721,20 +688,15 @@ step_audit() {
   else
     echo "  NOTE  tests gate not run: no test module changed"
   fi
-  if ((do_audit_report)); then
-    for r in "${DEFAULT_LIBS[@]}"; do audit_report "$r" "$r" || rc=1; done
-  else
-    echo "  NOTE  report not run: no module of ${DEFAULT_LIBS[*]} changed"
-  fi
   set -e
   return "$rc"
 }
 # Fixtures CheckFixtures.Audit.*: a solution with a direct sorry, one reaching a sorry through an import, one with
-# a declared axiom and one with native_decide each fail; a clean one passes, and a sorry outside its closure
-# (Outside) does not fail it but is listed by the report.
+# a declared axiom and one with native_decide each fail; a clean one passes; a sorry outside the solution's closure
+# (Outside) passes the solution's audit and fails an audit whose closure holds it, as the library's does.
 selftest_audit() {
   set +e
-  local rc=0 fx=CheckFixtures.Audit out
+  local rc=0 fx=CheckFixtures.Audit
   expect_pass audit_closure $fx.SolGood $fx || rc=1
   expect_fail "$fx.SolDirect.s → [sorryAx]" audit_closure $fx.SolDirect $fx || rc=1
   expect_fail "$fx.Lemma.helper → [sorryAx]" audit_closure $fx.SolTransitive $fx || rc=1
@@ -742,18 +704,12 @@ selftest_audit() {
   # As the tests gate runs it (the root is the module itself): the sorry comes from outside the root.
   expect_fail "$fx.SolTransitive.s → [sorryAx]" audit_closure $fx.SolTransitive $fx.SolTransitive || rc=1
   expect_fail "$fx.SolAxiom.s → [$fx.SolAxiom.ax]" audit_closure $fx.SolAxiom $fx || rc=1
-  # The proved-milestones gate: a sorry in a proved milestone's closure fails it, as in the solution's; clean
-  # entries (one or several, comma-joined into one audit) pass, and no entry passes.
-  expect_pass audit_proved $fx $fx.SolGood || rc=1
-  expect_pass audit_proved $fx || rc=1
-  expect_fail "$fx.Lemma.helper → [sorryAx]" audit_proved $fx $fx.SolGood $fx.SolTransitive || rc=1
+  # The library gate: a sorry that the solution does not import fails the root whose closure holds it.
+  expect_fail "$fx.Outside.o → [sorryAx]" audit_closure "$fx.SolGood,$fx.Outside" $fx || rc=1
   # native_decide's auxiliary axiom (v4.35: a private `<decl>._native.native_decide.ax_*`), not Lean.ofReduceBool.
   expect_fail "$fx.SolNative.s → [_private.$fx.SolNative.0.$fx.SolNative.s._native.native_decide.ax_" \
     audit_closure $fx.SolNative $fx || rc=1
   expect_fail 'audited 0 declaration' audit_closure $fx.SolGood CheckFixtures.Nowhere || rc=1
-  out="$(audit_report $fx "$fx.SolGood,$fx.Outside")" && grep -qF "    $fx.Outside.o" <<<"$out" &&
-    grep -qF 'NOTE  unfinished (report): 1 of the' <<<"$out" &&
-    echo "  ok: the report lists the sorry outside the closure" || { echo "  report: $out"; rc=1; }
   set -e
   return "$rc"
 }
@@ -1136,7 +1092,6 @@ grep_7a() {  # every library file
   scan 'skipKernelTC|decide \+native|debug\.[A-Za-z]' "$@" || r=2
   return "$r"
 }
-grep_sorry() { scan 'sorry|admit' -w "$@"; }  # the library files outside the sorry layers
 # lib_files <dir> <lib>: the files of a root_lists_all lib under <dir> (its root and every file below it).
 lib_files() { [[ ! -f "$1/$2.lean" ]] || echo "$1/$2.lean"; [[ ! -d "$1/$2" ]] || find "$1/$2" -name '*.lean' | LC_ALL=C sort; }
 # layer_files <inventory> <in|out> <layers...>: the files of the inventory's modules in (or outside) the layers.
@@ -1233,30 +1188,30 @@ step_grep() {
   mapfile -t strict < <(layer_files "$INV" out "${SORRY_LAYERS[@]}"; printf '%s\n' "${sep[@]}" | awk NF)
   [[ "$mode" != changed ]] || mapfile -t strict < <(only_changed "${strict[@]}")
   found="$({ { ((${#files[@]} == 0)) || grep_7a "${files[@]}"; } &&
-    { ((${#strict[@]} == 0)) || grep_sorry "${strict[@]}"; } &&
+    { ((${#strict[@]} == 0)) || lean_scan sorry lines "${strict[@]}"; } &&
     { ((${#files[@]} == 0)) || lean_scan example lines "${files[@]}"; } &&
     { ((${#spec[@]} == 0)) || grep_7b "${spec[@]}"; } && grep_7c lakefile.toml; } 2>&1)" || rc=1
   [[ -z "$found" && $rc -eq 0 ]] || { echo "$found"; return 1; }
   # Lake prefers lakefile.lean to lakefile.toml; every check here reads lakefile.toml (step 2 refuses it too).
   [[ ! -e lakefile.lean ]] || { echo "  lakefile.lean exists"; return 1; }
-  echo "  scanned ${#files[@]} library files (sorry/admit: the ${#strict[@]} outside the sorry layers ${SORRY_LAYERS[*]}; no proof \`example\`), ${#spec[@]} Spec files$what, lakefile.toml"
+  echo "  scanned ${#files[@]} library files (sorry/admit: the ${#strict[@]} outside the sorry layers ${SORRY_LAYERS[*]:-(none)}; no proof \`example\`), ${#spec[@]} Spec files$what, lakefile.toml"
   n="$(sorry_count "$INV")" || { echo "  cannot count sorry in the sorry layers"; return 1; }
   echo "  NOTE  sorry/admit in the sorry layers (report, every file, comments removed): $n"
 }
 selftest_grep() {
   set +e
-  local rc=0 out
+  local rc=0 out SORRY_LAYERS=(Lemmas)  # the fixtures' own sorry layer (the project has none)
   [[ $(grep_7a "$FX/grep/Bad.lean" | wc -l) -eq 7 ]] && echo "  ok: 7a flags grep/Bad.lean" || { echo "  7a misses grep/Bad.lean"; rc=1; }
-  [[ $(grep_sorry "$FX/grep/Bad.lean" | wc -l) -eq 2 ]] && echo "  ok: sorry/admit flagged in grep/Bad.lean" || { echo "  sorry/admit missed in grep/Bad.lean"; rc=1; }
+  [[ $(lean_scan sorry lines "$FX/grep/Bad.lean" | wc -l) -eq 2 ]] && echo "  ok: sorry/admit flagged in grep/Bad.lean" || { echo "  sorry/admit missed in grep/Bad.lean"; rc=1; }
   # Placement, through the inventory: a sorry in a Spec file is flagged, the one in a Lemmas file only counted.
   printf 'Fx\tscripts.fixtures.grep.sorry.Lemmas\tleaf\tLemmas\t-\nFx\tscripts.fixtures.grep.sorry.Spec\tleaf\tSpec\ttrusted\n' >"$WORK/fx-sorry-inv.tsv"
   out="$(layer_files "$WORK/fx-sorry-inv.tsv" out "${SORRY_LAYERS[@]}")"
-  [[ "$out" == "$FX/grep/sorry/Spec.lean" ]] && [[ $(grep_sorry "$out" | wc -l) -eq 1 ]] &&
+  [[ "$out" == "$FX/grep/sorry/Spec.lean" ]] && [[ $(lean_scan sorry lines "$out" | wc -l) -eq 1 ]] &&
     echo "  ok: only the Spec fixture's sorry is outside the sorry layers" || { echo "  placement: '$out'"; rc=1; }
   # A separate lib (the witness library), outside the inventory: lib_files lists its files, so a sorry there is flagged.
   out="$(lib_files "$FX/grep" sorry | tr '\n' ' ')"
   [[ "$out" == "$FX/grep/sorry/Lemmas.lean $FX/grep/sorry/Spec.lean $FX/grep/sorry/Tokens.lean " ]] &&
-    [[ $(grep_sorry $out | wc -l) -ge 2 ]] && echo "  ok: a separate lib's files are listed and their sorry flagged" ||
+    [[ $(lean_scan sorry lines $out | wc -l) -ge 2 ]] && echo "  ok: a separate lib's files are listed and their sorry flagged" ||
     { echo "  lib_files: '$out'"; rc=1; }
   [[ "$(sorry_count "$WORK/fx-sorry-inv.tsv")" == 1 ]] && echo "  ok: the Lemmas fixture's sorry is counted, its comments are not" ||
     { echo "  sorry_count: $(sorry_count "$WORK/fx-sorry-inv.tsv")"; rc=1; }
@@ -1793,8 +1748,8 @@ run_selftest "2b linarith front end self-test (throwaway source trees)" python3 
 run_if "${#DECL_LIBS[@]}" "no library affected" "3 declarations (check-decls: ${DECL_LIBS[*]:-none})" step_decls
 run_selftest "3 declarations self-test (test_check_decls.sh, OrphanLib, EmptyScope, HiddenOpaque, SorryPlace)" selftest_decls
 run_selftest "3 declaration waiver self-test (per declaration and kind)" bash scripts/test_check_decls_waivers.sh
-run_if "$((do_audit || do_audit_tests || do_audit_report))" "nothing in the closure of $SOLUTION, ${TEST_LIBS[*]} or ${DEFAULT_LIBS[*]} changed" \
-  "3b axiom audit (closure of $SOLUTION, ${TEST_LIBS[*]}: gate; unfinished in ${DEFAULT_LIBS[*]}: report)" step_audit
+run_if "$((do_audit || do_audit_tests))" "no module of ${DEFAULT_LIBS[*]}, $SOLUTION or ${TEST_LIBS[*]} changed" \
+  "3b axiom audit (every declaration of ${DEFAULT_LIBS[*]}, $SOLUTION and ${TEST_LIBS[*]})" step_audit
 run_selftest "3b axiom audit self-test (CheckFixtures.Audit)" selftest_audit
 run_step "3c obligations sorry inventory (REPORT ONLY)" step_sorry_inventory
 run_selftest "3c sorry inventory self-test (private/type/cyclic dependencies, config, no-owner control)" python3 -I scripts/test_sorry_inventory.py

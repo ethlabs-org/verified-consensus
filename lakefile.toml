@@ -7,9 +7,8 @@ testDriver = "ConsensusLeanTest"
 lintDriver = "batteries/runLinter"
 
 # FLT's options plus the longFile soft bound. `warn.sorry = false`: `sorry` does not warn, so
-# `lake build --wfail` fails on every other warning while unfinished proofs stay possible; where `sorry` may
-# appear (only the `sorry = true` layers of scripts/boundaries.toml: Lemmas, Proofs) is checked by
-# scripts/check.sh (steps 3, 7) and the `Solution` closure must be free of it (step 3b, axiom audit).
+# `lake build --wfail` fails on every other warning while an unfinished proof still builds on a work branch;
+# scripts/check.sh fails it (steps 3, 3b and 7).
 [leanOptions]
 pp.unicode.fun = true
 autoImplicit = false

@@ -51,7 +51,7 @@ replay_leaf() { echo "EXEC replay $1"; echo '1024 0.01' >"$WORK/time.$1"; }
                 stubs += 'lake() { return 1; }\n'
             if changed:
                 # Isolate the result-file contract from graph selection (separate fixtures).
-                stubs += 'compute_changes() { BUILD_TARGETS=(); DECL_LIBS=(); do_surface=0; do_protected=0; do_comparator_config=0; do_audit=0; do_audit_tests=0; do_audit_report=0; }\n'
+                stubs += 'compute_changes() { BUILD_TARGETS=(); DECL_LIBS=(); do_surface=0; do_protected=0; do_comparator_config=0; do_audit=0; do_audit_tests=0; }\n'
             if paths is not None:
                 # Real Git discovery and cone selection; only graph extraction is replaced.
                 stubs += '''

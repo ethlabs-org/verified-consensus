@@ -952,7 +952,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
     `protected` layer may import only trusted and protected layers (check-boundaries.py), so that closure cannot
     reach Milestones.
   - The milestones stay gated: `ConsensusLeanTest/MilestoneAxioms.lean` states and axiom-pins each, and check.sh
-    step 3b audits the closure of the `proved_milestone_modules` like the solution's. Their mapping rows read
+    step 3b audits every declaration of the library. Their mapping rows read
     "proved (lemma)".
 - **The certified pair is the growing-fault pair.** `MeetsObligations` and `GoldilocksCorrect` in
   `Statements/Obligations` are the Challenge, Solution and comparator roots `meetsObligations` and
@@ -1031,9 +1031,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   with one configuration (`scripts/boundaries.toml`) instead of Mathlib's `directoryDependency`.
 - **`import all` only in tests.** Whole-file `@[expose]` in Spec and Statements (and the Milestones layers); none in
   Lemmas, Proofs and `Main`, so a proof edit rebuilds one module.
-- **Proof debt as in FLT and Carleson**: `sorry` only under `Lemmas/` and `Proofs/`, never an axiom; certified
-  means the closure of `Solution`, audited on every change; kernel replay and the comparator run nightly and at
-  milestone acceptance.
+- **No proof debt on `main`**: no `sorry` and no axiom, because step 3b audits every declaration of the library
+  when its gate runs; kernel replay and the comparator run nightly and at milestone acceptance.
 - **Depth, cones and critical path are reports, not gates**; the one-module rebuild property is a canary; chains
   are allowed inside a milestone.
 - **A light roadmap with checked names** (`docs/roadmap.md`) rather than a blueprint; leanblueprint becomes worth it

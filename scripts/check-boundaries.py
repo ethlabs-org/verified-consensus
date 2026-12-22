@@ -98,7 +98,6 @@ TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence", "reuse"}
 # [checks]: read by scripts/check.sh (and trusted_paths by CI's review-boundary job); a new key is added here.
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
-               "proved_milestone_modules",
                "extra_build_targets", "trusted_paths", "readback_paths", "protected_surfaces",
                "canary_module", "canary_proof_edit", "canary_statement_edit", "doc_name_files", "name_index_module"}
 LIB_KEYS = {"name", "default", "test_driver", "root_lists_all", "separate"}
