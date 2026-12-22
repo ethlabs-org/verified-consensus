@@ -1,14 +1,14 @@
 module
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 
 public section
 
@@ -68,18 +68,6 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n} {H : Set (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
   {proposer : Nat → Fin sp.n} {ini : Fin sp.n → (goldilocksNode sp).State}
-
-/-- Stock: the certificates of two honest stores of a run agree when fewer than `2q − n` validators
-are faulty. -/
-theorem certsAgreeWith_of_run [sp.toParams.fg.StockRule]
-    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) {y z : Fin sp.n} (hy : y ∈ H) (hz : z ∈ H)
-    (k m : Nat) : (tr.state y k).fg.CertsAgreeWith (tr.state z m).fg := by
-  have h := ProtocolBlocks.certsAgreeWith_of_run (Compose.fg_projection_from
-    (fun y _ => Compose.requirements_from sp (hrun.vstart y))
-    hrun.genesis_root_ok hrun.toLocalRun hnc) hf hy hz k m
-  simpa only [FGTrace.store, Compose.projFG_state hrun.toLocalRun hy,
-    Compose.projFG_state hrun.toLocalRun hz] using h
 
 /-- A held block at or above `hmax - 1` is a viable frame head if it extends `J` when its
 height is not above `hj`. In that case `F ⪯ J ⪯ X`; otherwise strict height gives `F ⪯ X`. -/

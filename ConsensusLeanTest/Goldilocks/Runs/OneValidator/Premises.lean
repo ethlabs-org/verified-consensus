@@ -11,8 +11,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # A one-validator run of the Goldilocks node: the healing premises are consistent
 
 Non-vacuity of the healing premises: a
-`GoldilocksRun` meeting the HS shared premises, and the reset of the healing
-statements. With
+`GoldilocksRun` meeting the HS shared premises. With
 one validator (`n = 1`, `f = 0`) this shows the premises **consistent**, not met with faults (a
 witness with a faulty validator, e.g. `n = 4`, `f = 1` silent, is a follow-up).
 
@@ -30,10 +29,7 @@ witness with a faulty validator, e.g. `n = 4`, `f = 1` silent, is a follow-up).
   unforgeable); (a) `tickRun_syncOn`, `tickRun_healthy`, `tickRun_catch`, `tickRun_hsShared`:
   `Sync` for every window, `Healthy(g)`, `Catch(κ)` and the HS shared premises hold on it; (a) a
   ready proposal at every slot `s ≥ 1` (`tickRun_readyProposal`) and `Prop⁺(G_p)` for `G_p ≥ 4Δ`
-  (`tickRun_propPlus`).
-* **The reset.** `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Run` proves the reset
-  (`tickRun_isReset`, `a_z = aZ g`) for this run, over `Goldilocks/Runs/OneValidator/Chain` and
-  `Goldilocks/Runs/OneValidator/Ticks`. -/
+  (`tickRun_propPlus`). -/
 
 namespace Consensus.Goldilocks.Witness
 

@@ -52,7 +52,7 @@ provide the following applications. Do not read the old list as evidence that th
 
 | Statement | Premise / application evidence | Nonempty observation, arithmetic or rejection | Remaining limitation |
 |---|---|---|---|
-| HR.1 `CutAndReset` | `Goldilocks/Healing/TickRun.lean`: `healing_premises`, `tickRun_cutAndReset` | Reset `a_z = 16`, initial height `H_z = 3` | One honest validator, no faults, GST `0`, no restart. |
+| Healing premises | `Goldilocks/Healing/TickRun.lean`: `healing_premises` | `HSShared`, catch-up and ready proposals | One honest validator, no faults, GST `0`, no restart. |
 
 ## Candidate next scenarios
 

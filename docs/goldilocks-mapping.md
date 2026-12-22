@@ -179,9 +179,9 @@ lemma (`Store.CacheAcceptance`, `Store.cache_acceptance`). The static bundles ar
 | — | the bundle | all of the above | FGStore | `Consensus.Goldilocks.Store.FGStoreLocalAt`, `Consensus.Goldilocks.Store.FGStoreLocal` |
 | — | CLAIMS C0.4, C0.5 (c) | FG state with the record; the execution law of an FG call; an FG trace; the FG trace contract (initial state, execution, trees in `U`, time order, signing at public times, own proposal first and from the pool, attest before receipts, unforgeability) | — | `Consensus.Goldilocks.FGState`, `Consensus.Goldilocks.FGLabel.Step`, `Consensus.Goldilocks.FGLabel.processed`, `Consensus.Goldilocks.FGTrace`, `Consensus.Goldilocks.FGTrace.SignAt`, `Consensus.Goldilocks.FGTrace.AcceptAt`, `Consensus.Goldilocks.FGTrace.ProcessAt`, `Consensus.Goldilocks.FGLocalRun` |
 | G1.4 | CLAIMS G1.4 | finalized safety over FG traces | FGStore (part 2) | `Consensus.Goldilocks.Store.FinalizedSafety` |
-| G1.10 | CLAIMS G1.10 (the core, with the own proposal) | quorum-free entries | FGStore (part 2) | `Consensus.Goldilocks.Store.namers`, `Consensus.Goldilocks.Store.QuorumFreeEntries` |
+| G1.10 | CLAIMS G1.10 (the core, with the own proposal) | quorum-free entries, for any quorum rule: the namers of `E` are not a quorum for a block of `X`'s chain with entry `E` (CLAIMS: weight below `q`, the stock rule), and the progress set after `X` is not a quorum | FGStore (part 2) | `Consensus.Goldilocks.Store.namers`, `Consensus.Goldilocks.Store.QuorumFreeEntries` |
 | — | the part-2 bundle, under growing faults (the static bundle is retired, owner decision) | the above, at one and at every parameter set | FGStore (part 2) | `Consensus.Goldilocks.Store.Growing.FGStoreTraceAt`, `Consensus.Goldilocks.Store.Growing.FGStoreTrace` |
-| — | CLAIMS §"L1: components / Finality gadget" (notation: entry, window, `D`) | an entry block; an honest proposal (P5's inclusion rule, **weaker than CLAIMS**: only the pooled attestations for the parent's current entry, target or timeout, not every one valid against the parent's state; docs/decisions.md "Final liveness"); the good window `GW(E, a, k_F)` (P1–P6; P7 is `FGLocalRun`); a block that justifies an entry without leaving its height first | FGStore (part 3) | `Consensus.Goldilocks.Store.IsEntry`, `Consensus.Goldilocks.Store.HonestProposal`, `Consensus.Goldilocks.Store.GoodWindow`, `Consensus.Goldilocks.Store.JustifiesEntry` |
+| — | CLAIMS §"L1: components / Finality gadget" (notation: entry, window, `D`) | an entry block; an honest proposal (P5's inclusion rule, **weaker than CLAIMS**: only the pooled attestations for the parent's current entry, target or timeout, not every one valid against the parent's state; docs/decisions.md "Final liveness"); the good window `GW(E, a, k_F)` (P1–P6; P7 is `FGLocalRun`; P2's signers are a quorum for the parent's chain under the run's rule, in CLAIMS their weight is at least `q`); a block that justifies an entry without leaving its height first | FGStore (part 3) | `Consensus.Goldilocks.Store.IsEntry`, `Consensus.Goldilocks.Store.HonestProposal`, `Consensus.Goldilocks.Store.GoodWindow`, `Consensus.Goldilocks.Store.JustifiesEntry` |
 | G1.6 | CLAIMS G1.6 (theorem A) | entry whose previous height is justified | FGStore (part 3) | `Consensus.Goldilocks.Store.PreviousHeightJustifiedEntry` |
 | G1.7 | CLAIMS G1.7 (theorem B) | entry whose previous height is not justified, two windows | FGStore (part 3) | `Consensus.Goldilocks.Store.PreviousHeightNotJustifiedEntry` |
 | G1.8 | CLAIMS G1.8 (corollary C) | (a) crossing bound; (b) coverage after failed entries, by slot `T.slot + D₀ + D₁` (stronger than CLAIMS: `T₁` is any ancestor of `T`, not an entry strictly below it, and without the premise that the entries after `T₁` cross by timeout; the proof uses neither) | FGStore (part 3) | `Consensus.Goldilocks.Store.Crossing`, `Consensus.Goldilocks.Store.Coverage` |
@@ -491,7 +491,7 @@ paper claims.
 
 ## Healing
 
-Milestones/Statements/Healing/Run retains HR.1 over GoldilocksRun. The run bundle,
+The static HR.1 milestone over `GoldilocksRun`, the run bundle,
 H.3 (including its bridge vocabulary), and H.4 are retired as milestone statements. The AC healing
 vocabulary over driven AC traces of the AC is in `Milestones/Statements/Healing/AC`. Standalone H.1/H.2 and
 H.2 (run) are not retained Lean Results; their vocabulary and support needed by retained results or
@@ -501,11 +501,11 @@ retired; the shared phase vocabulary remains. `Settle(Δ)` and
 
 | Node | Reference | Definition | Milestone | Lean name |
 |---|---|---|---|---|
-| — | CLAIMS HR.1 | "after all events at `t`" (the state before the first cut at a time `> t`); `c_z = t_{slot(ḡ)+3}`; `H_z`, the greatest honest `Σ.h_max` after all events at `c_z`; the reset `a_z`, the first time an honest validator signs an attestation of height `H_z + 1`; the honest accepted entries of heights `≥ H_z + 1` | Healing | `Consensus.Goldilocks.Healing.FirstCutAfter`, `Consensus.Goldilocks.Healing.cutZ`, `Consensus.Goldilocks.Healing.HZ`, `Consensus.Goldilocks.Healing.IsReset`, `Consensus.Goldilocks.Healing.HighEntries` |
+| — | CLAIMS HR.1 | "after all events at `t`" (the state before the first cut at a time `> t`); `c_z = t_{slot(ḡ)+3}`; `H_z`, the greatest honest `Σ.h_max` after all events at `c_z` (under growing faults: the greatest that a node had by `c_z` while it was honest) | Healing | `Consensus.Goldilocks.Healing.FirstCutAfter`, `Consensus.Goldilocks.Healing.cutZ`, `Consensus.Goldilocks.Healing.HZ` |
 | Premises | CLAIMS §"Healing: top-level statements" (the two premises), §"Healing: phase service" (shared premises, constants) | `Catch(κ)` over a run; no honest restart after `t`; `Prop⁺(G_p)` (honest joined proposal at a slot start in every `[τ, τ + G_p]`, `τ ≥ ḡ`, with its slot-`(s−1)` support references held by every honest node at `t_s + Δ`); the HS shared premises (`NoColl`, the genesis root, `Healthy(g)`, no restart after `ḡ`, `δ_t ≥ ⌈(6Δ + Δ_F)/(4Δ)⌉`, and, for a slot dictionary `K` (not in CLAIMS, whose committee of every slot is `V`), its committee facts and fewer than half of each slot committee after the slot of `ḡ` faulty; the statements over them run from `K`'s committee start); `D`, `C`, `A` with `G = G_p` | Healing | `Consensus.Goldilocks.Healing.CatchRun`, `Consensus.Goldilocks.Healing.NoRestartAfter`, `Consensus.Goldilocks.Healing.ReadyProposal`, `Consensus.Goldilocks.Healing.PropPlus`, `Consensus.Goldilocks.Healing.HSShared`, `Consensus.Goldilocks.Healing.D_HS`, `Consensus.Goldilocks.Healing.C_HS`, `Consensus.Goldilocks.Healing.A_HS` |
 | HR.2, HS | CLAIMS HR.2 (b), §"Healing: phase service" (phases, settled) | the effective phase, its changes and its evidence are retired; **settled at `w`** retains timing, joinedness and pre-GST acceptance catch-up | Healing | `Consensus.Goldilocks.Healing.SettledAt` |
 | HR.4 | CLAIMS HR.4 | a high origin (a fast-lock write at an honest joined node, stored block of state height `≥ H_z + 1`) | Healing | `Consensus.Goldilocks.Healing.HighOrigin` |
-| HR.1 | CLAIMS HR.1 (uses A1.5, G1.10 (K1)) | **cut and reset**: `c_z ≤ ḡ + 12Δ`; (a) attestations up to `c_z` have height `≤ H_z`, sources from `c_z` on come from fast locks written after `ḡ`, or, with no fast-lock candidate, are deep candidates under the deep anchor: if the source's state height is at least `H_z + 1`, its stamp is strictly after `c_z`; otherwise there is no such lower bound; (b) a chain of height `≥ H_z + 2` carries an honest attestation of height `H_z + 1`; (c) at the reset `a`: `a > c_z`, no high attestation before `a`, frontier `≤ H_z + 1` at the FG update of the ticks at `a`, attestations at `a` of height `≤ H_z + 1`, K1's first clause at `T₀ = a − Δ` by `Store.namers` | Healing | `Consensus.Goldilocks.Healing.CutAndReset` |
+| HR.1 | CLAIMS HR.1 | **Cut and reset**: the static bundle is retired. The finite-horizon proofs use the separate facts below. | Healing | — |
 | HR.3 | CLAIMS HR.3 (with HS.0, HS.5) | **retired** as a milestone statement (reset existence: `Settle(Δ)` from `c_z`, `Producer(A)`, `a_z ≤ c_z + 6(Δ + A_HS)`), with its proof (`reset_existence`, with HS.0 `settle` and HS.5 `producer`) and witness (`tickRun_resetExistence`) | Healing | — |
 | HR.4 | CLAIMS HR.4 | **retired** as a milestone statement (height-scoped retention: (R1)–(R4) for every reset `a`, at a slot dictionary `K`), with its proof (`height_scoped_retention`) and witness (`tickRun_retention`), and its bundle `RetentionAt`; `HighOrigin` stays | Healing | — |
 | — | CLAIMS §"Healing: top-level statements" (notation, driven AC traces, the two premises) | `ḡ`, `Θ` (`4(k + 1)Δ` with the optimistic confirmation on, `(4k − 2)Δ` off); `Healthy(g)` and `Catch(κ)` over an AC trace; an honest proposal of slot `p` (the block made from `ac_proposal`: parent the returned duty head); a **driven** AC trace (assigned proposer, slot order, held parent, no future slot, honest slot = honest proposal; tick and proposal order of C0.4, including Driven (b)'s "before any object received at `t_s`": `proposal_first`, every AC message or block call of the proposer at its `ac_proposal`'s time comes after it) | Healing | `Consensus.Goldilocks.AC.gbar`, `Consensus.Goldilocks.AC.Θ`, `Consensus.Goldilocks.AC.HealthyAC`, `Consensus.Goldilocks.AC.CatchAC`, `Consensus.Goldilocks.AC.HonestProposal`, `Consensus.Goldilocks.AC.Driven` |
@@ -532,18 +532,27 @@ Modelling choices:
   `Σ.F` below the frontier do not count" too. "Justified at `m − 1`" is `σ.h_j = m − 1` at some honest accepted
   block (every justification is the latest one of the block that makes it).
 - **Times.** "At `t`" is the state before the first cut at a time `≥ t` (`FirstCutFrom`), "after all events at `t`"
-  the state before the first cut at a time `> t` (`FirstCutAfter`). `H_z` reads the latter at `c_z`. HS.0's
+  the state before the first cut at a time `> t` (`FirstCutAfter`). For a fixed honest set, `H_z` reads the latter
+  at `c_z`. Under growing faults (`Healing.Growing.HZ`), `H_z` is the greatest `Σ.h_max` that a node had by `c_z`
+  while it was honest, also of nodes compromised by `c_z`. CLAIMS writes HR.1 for a fixed faulty set; this is its
+  extension to growing faults. Otherwise HR.1 (a), that every honest attestation signed by `c_z` has height at most
+  `H_z`, could fail for a signer compromised before `c_z`. HS.0's
   "phase at `u`" is after all events at `u` and "settled at `w`" at `w`; HR.3 (b)'s "by `w + A`" is after all events
-  at `w + A`. `HZ` is an `sSup`: under `Healthy(g)` the run is infinite, so the first cut after `c_z` exists.
-- **`a_z`** is the least signing time of an honest attestation of height `H_z + 1`; it is a public time because
-  honest signing happens only in ticks (a run law), so "first public time" is not repeated in `IsReset`.
-- **HR.1 (a), sources**: A1.5's "the block of a fast lock written after `ḡ`" is: `C` is the block of a live fast lock
-  of the node at the `ac_to_fg` call, of label `j`, and some fast-lock write of label `j` at that node after `ḡ`
-  selected a descendant of `C` (locks move only back, A0.4 (c)). With deep sources on, `C` is that or, when there is
-  no fast-lock candidate, a deep candidate under the deep anchor: if the source's state height is at least `H_z + 1`, its
-  stamp is strictly after `c_z`; otherwise there is no such lower bound.
-- **HR.1 (c)**: K1's first clause is stated for every `𝓔` of honest accepted entries of heights `≥ H_z + 1`;
-  "every row signed at `a` lies in `(T₀, T]`" is stated for every `T ≥ a`.
+  at `w + A`. `HZ` is an `sSup`: under `Healthy(g)` the run is infinite, so the first cut after `c_z` exists, and
+  the set is bounded (`Healing.Growing.bddAbove_HZ` for the growing form).
+- **HR.1, cut and (a).** `ProtocolBlocks.cutZ_le` bounds `c_z` by `ḡ + 12Δ`. Under growing faults,
+  `Healing.Growing.cutZ_lt_of_signAt` puts every honest signing of height at least `H_z + 1` strictly
+  after `c_z`. Apply `AC.Growing.source_age` with `τ = ḡ` for the fast-lock write or fallback.
+  `Healing.Growing.KernelProof.high_toFG_fast_at` excludes a deep fallback for high reports during
+  quarantine, using the strict stamp bound. It does not exclude deep reports after quarantine.
+- **HR.1 (b).** At an honest store within the horizon, `FaultyFail.height_row` with `k = H_z + 1`
+  supplies an honestly signed row on a held chain of height at least `H_z + 2`. `FaultyFail.left_row`
+  also identifies its target when given the corresponding ancestor.
+- **HR.1 (c).** `Healing.Growing.IsReset` picks the earliest signing of height `H_z + 1` by a signer
+  honest through the later of the cut and signing. `ResetPremisesUpTo.cutZ_lt_reset_at` puts it after
+  `c_z`. The static bundle also excluded all earlier high signings, bounded the tick frontier and
+  signing heights at reset, and counted pre-reset namers for K1. These are not conclusions of the
+  reset-time lemma.
 - **HR.4's stored block** is the selected block after the move back of `add_locks` (`viable_ancestor` in the
   writing call's frame), as C1.1's "stored block after the move back"; (R2) is read after every cut of an honest
   node at a time `≥ a` (its states from its tick at `a` on), for the origins written at that cut or earlier. (R1)'s
@@ -568,8 +577,7 @@ Modelling choices:
   accepted tree, faulty proposals included, so it contains the voter's `Σ.F` and `B`'s chain.
 - **Genesis root**: `HSShared` takes `genesis.RootOk dg`, as C0.3 does (A1.7 does not). Without
   it an honest proposal whose digest is the genesis root is refused by every FG, so driven-trace clause (b) over a run,
-  the reset's existence (HR.3, H.3 (a)) and C1.2's window proposal can fail. HR.1 concludes nothing about
-  the acceptance of honest proposals and does not take it.
+  the reset’s existence (HR.3, H.3 (a)) and C1.2’s window proposal can fail.
 - **HS.1–HS.4** (retired with HR.3, owner decision; the notes record their transcription): "before the phase end `e`" meant no phase change from the cut that fixes the
   phase (for HS.2–HS.4 the first cut at `w`); "label `j ≥ a`" is `t_j ≥ w + 4Δ`. Stored blocks (after the move back)
   for the fast and slow locks of HS.2, as in C1.1 and HR.4. "Follows every effective live earlier-label lock" (HS.2
@@ -597,14 +605,12 @@ Modelling choices:
   infinite periodic `idleAC` run; arithmetic checks of `C_HS`, HR.3's bound and `T_heal`. The premises over a
   Goldilocks trace are witnessed on the one-validator infinite tick run (`n = 1`, `f = 0`: consistent, not met with
   faults): `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises` (`tickRun_goldilocksRun`, `tickRun_healthy`, `tickRun_catch`,
-  `tickRun_hsShared`, `tickRun_propPlus`) and `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Run` (`tickRun_isReset`).
-  `tickRun_cutAndReset` applies HR.1; the HR.3 and HR.4 application
-  witnesses are retired.
+  `tickRun_hsShared`, `tickRun_propPlus`) and `ConsensusLeanTest/Goldilocks/Healing/TickRun` (`healing_premises`).
 - **Whole-run statements and MeetsObligations**: `Healthy(g)` (`HealthyRun`, `Spec/Run/GenericPremises`) keeps every honest
   validator awake on `[max(g, 0), ∞)`, and a run's awake function lies in its horizon (`Node.LocalRun.awake_in_horizon`),
   so a run satisfying `Healthy(g)` with an honest validator is infinite. The trace of a model run is clamped to
-  `[0, horizon]` (`awakeAt`, `Lemmas/Simulation/TraceDefs`). So the live whole-run Healing statement HR.1 (and the
-  retired HR.3, HR.4 and HS.1–HS.4) never applies to the obligations proof's runs, and none is in its closure:
+  `[0, horizon]` (`awakeAt`, `Lemmas/Simulation/TraceDefs`). The retired whole-run statements
+  HR.1, HR.3, HR.4 and HS.1–HS.4 therefore do not apply to these runs:
   the obligations proof uses the finite-horizon forms over per-cut honesty (`Healing.Growing.ResetPremisesUpTo`,
   `Healing.Growing.HSSharedUpTo`, `Lemmas/Growing/Healing/Retention/Defs`) and the frame-window route
   (`Lemmas/Healing/M1`, `Lemmas/Growing/Healing/M1`), not the phase service.
@@ -707,7 +713,7 @@ Modelling choices:
   window, `Healthy(g)`, `Catch(κ)` and the HS shared premises (kind (a)), with a ready proposal at every slot `≥ 1`
   (`tickRun_readyProposal`) and `Prop⁺(G_p)` for `G_p ≥ 4Δ` (`tickRun_propPlus`). In
   `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Run` (the run computed tick by tick in `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Chain`, `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Ticks`):
-  the reset is `a_z = t_{slot(ḡ)+4}` (`tickRun_isReset`) and `Inv(t₀)` holds for every `t₀` (`tickRun_inv`; `Geo` is
+  `Inv(t₀)` holds for every `t₀` (`tickRun_inv`; `Geo` is
   not exercised and fails on this run). `n = 1` shows the premises consistent,
   not met with faults (a faulty witness is a follow-up). R.7 and R.8 have no premise beyond the run laws (and `NoColl`, `f < 2q − n` where
   stated).
@@ -748,7 +754,7 @@ scope").
 | NoColl | CLAIMS §Premises (`NoColl`); F.3 | tagged roots make `GenesisFresh` unconditional; **`NoColl` transport**: a valid engine run with no observed hash collision gives `NoCollRun` over its canonical trace, not arbitrary simulation witnesses; the engine run and provenance suppliers it uses are proved (no `sorry` remains under `Lemmas/Simulation`) | Simulation | `Consensus.Goldilocks.Simulation.GenesisFresh`, `Consensus.Goldilocks.Simulation.noCollRun_simTraceAt` |
 | G1.5 | CLAIMS G1.5 (targets `nonFraming`, `finalized_accountable`) | (a) `conflicts` holds exactly of the canonical objects of two `slashable` attestations; (b) every attestation carried by a block held by a node honest at its engine cut is in that node's view as its canonical object; (c) in a valid run whose canonical trace has `NoCollRun` (from no observed collision, `noCollRun_simTraceAt`), two finalized reads of nodes each honest at its own engine cut are compatible or at least `2q − n` validators are slashable on the two views together (the run-level G1.3; the evidence is the two whole views, as in the generic L0 `convicts`, so (c) is weaker than G1.5, which takes the attestations included on the two chains; a chain-restricted form would be a separate statement); `nonFraming` is the generic `System.NonFraming` of the compiled family (Lemmas `sysOf_nonFraming`) | Simulation | `Consensus.Goldilocks.Simulation.ConflictsIff`, `Consensus.Goldilocks.Simulation.held_att_in_view_at`, `Consensus.Goldilocks.Simulation.final_accountable_at` |
 | — | CLAIMS §"The obligations endpoint" | **Goldilocks meets the obligations**, the concrete proved endpoint: every setup with the stock quorum rule (at its vote binding) and assumption set meets `ShapeObligationsAs .ebbAndFlow` on every run, growing faults included, with adequacy and growth realizability. The assumptions (`ContractAssumptions`) are `fgSlots ≥ 2` and, with signing and release gaps 0 and deep sources off, `3·fgSlots ≤ δ_t`; in general signing and release waits are bounded by gaps `G` and `R`, the timeout is `3·finalSlots ≤ δ_t` with `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`, and with deep sources on the depth meets `deep_final`. Available and stable alias `confirmed`; `Consensus.Goldilocks.Obligations.schema_matches_ebbAndFlow` checks the exact profile. The contract keeps the standard thresholds, `ahead = 5`, `η = 12k + 7`, proposer `hold = 1`, arming lag `4k + 6`, outage budget `4k − 5`, recovery delay `9`, catch-up `19`, committee look-ahead `5`, and the established latency and heal bounds. `Consensus.Goldilocks.Obligations.Test.Contract.meetsObligations_realizable_small` instantiates the endpoint at a small population-binding setup and supplies its active regimes on five validators; `Consensus.Goldilocks.Obligations.Test.Contract.not_obligationsAs_bft` and `Consensus.Goldilocks.Obligations.Test.Contract.not_obligationsAs_available` reject the other profiles even on constant faults | Obligations | `Consensus.Goldilocks.finalWindow`, `Consensus.Goldilocks.ContractAssumptions`, `Consensus.Goldilocks.ContractCoefficients`, `Consensus.Goldilocks.goldilocksContract`, `Consensus.Goldilocks.contract_coefficients`, `Consensus.Goldilocks.MeetsObligations`, `Consensus.Goldilocks.Growing.meets_obligations` |
-| — | CLAIMS §"The obligations endpoint"; review statement `ObligationsSufficient` | **Goldilocks is correct**: every setup with the stock quorum rule (at its vote binding), assumption set and finite validator type gives `CorrectProtocol` at `goldilocksContract A (contract_coefficients S A)`, with adequacy and growth realizability, conjoined with the contract's `OptimalFaultTolerance`. This composes `MeetsObligations` (whose slashing-protection obligation is `Simulation.guardIdle`) with `ShapeObligations.correct`; it is the certified headline | Obligations | `Consensus.Goldilocks.GoldilocksCorrect`, `Consensus.Goldilocks.goldilocksCorrect` |
+| — | CLAIMS §"The obligations endpoint"; review statement `ObligationsSufficient` | **Goldilocks is correct**: every setup with the stock quorum rule (at its vote binding) and assumption set gives `Correct`, for every finite validator type, at `goldilocksContract A (contract_coefficients S A)`, with adequacy and growth realizability, conjoined with the contract's `OptimalFaultTolerance`. This composes `MeetsObligations` (whose slashing-protection obligation is `Simulation.guardIdle`) with `ShapeObligations.correct`; it is the certified headline | Obligations | `Consensus.Goldilocks.GoldilocksCorrect`, `Consensus.Goldilocks.goldilocksCorrect` |
 
 Modelling choices (`docs/decisions.md` §"Goldilocks model choices", the entries on the chain shape, the simulation and the obligations):
 

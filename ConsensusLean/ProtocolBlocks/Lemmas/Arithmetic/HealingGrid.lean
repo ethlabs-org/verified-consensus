@@ -17,17 +17,6 @@ namespace Consensus.ProtocolBlocks
 open Consensus.Goldilocks
 open Goldilocks.Generic
 
-variable {P : Goldilocks.Params}
-
-/-- The fault bound up to the horizon gives fewer than `q` faulty nodes there. -/
-theorem faults_lt_q {H : Time → Set (Fin P.n)} {b : Time}
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) {t : Time} (ht : 0 ≤ t)
-    (htb : t ≤ b) : (H t)ᶜ.ncard < P.fg.q := by
-  have h3 := hf t ht htb
-  have hn := P.hn
-  change _ < (2 * P.n + 2) / 3
-  omega
-
 /-- Arithmetic form of the report-time shift, including its zero case. -/
 theorem shiftDelay_eq_add (P : Goldilocks.Params) (d : Nat) (t : Time) :
     shiftDelay P d t = t + (d : Time) * P.Δ := by

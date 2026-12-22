@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -61,49 +62,79 @@ theorem goldilocks_slot_constancy : GoldilocksSlotConstancy (V := V) := by
       rw [AC.slot_of_neg ht, AC.slot_of_neg (by linarith : sp.ts s < 0)]
   exact runCommittee_eq_of_slot_eq S rho hn hs
 
-/-- The population clause at threshold at least one half supplies the shared FG
-quorum at each bounded time. Committee participation alone does not suffice. -/
-private theorem _root_.Consensus.Goldilocks.Generic.RunMap.population_quorum_supply
-    {P : Params} {A : NodeAC P} {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]
-    {F : ChainShapeFamily O I} {E : Env V} {rho : Model.Run (compiled F) E}
-    {payload : A.Blk → Set Nat} (M : RunMap rho payload) (K : Contract ProgressReq)
-    (hθ : (1 / 2 : ℚ) ≤ K.params.θ) : PopulationQuorumSupply M K := by
-  intro _ hs t ht htb
+/-- Ready validators above a fraction `θ ≥ 1/2` of the ready and the faulty leave the faulty below
+half of all validators, at the time of the count. -/
+private theorem two_faulty_lt {W : Type} [Fintype W] (p : EnvPoint W) {θ : ℚ}
+    {c t d : Time} (hθ : (1 / 2 : ℚ) ≤ θ) (hd : t ≤ d)
+    (h : θ * (((p.retain d).readyAt c t).card + ((p.retain d).faultyAt t).card : ℚ) <
+      ((p.retain d).readyAt c t).card) : 2 * (p.faultyAt t).card < Fintype.card W := by
   classical
-  have h := hs.2.1 t ht htb
-  change (rho.point.retain (rho.point.lookAhead _ t)).ReadyAbove K.params.θ _ t at h
-  let q := rho.point.retain (rho.point.lookAhead ((Sys F V).aheadDur K ⟨E, rho⟩) t)
-  let c := (Sys F V).cDur K ⟨E, rho⟩
-  change K.params.θ * ((q.readyAt c t).card + q.faultCount t : ℚ) < (q.readyAt c t).card at h
   have hhalf := lt_of_le_of_lt (mul_le_mul_of_nonneg_right hθ
-    (show (0 : ℚ) ≤ (q.readyAt c t).card + q.faultCount t by positivity)) h
-  have hlt : (q.faultyAt t).card < (q.readyAt c t).card := by
-    unfold EnvPoint.faultCount at hhalf
-    exact_mod_cast (show ((q.faultyAt t).card : ℚ) < (q.readyAt c t).card by linarith)
-  have hdis : Disjoint (q.readyAt c t) (q.faultyAt t) := by
-    apply Finset.disjoint_left.mpr
-    intro v hv hf
-    exact (Finset.mem_filter.mp hv).2.1 hf
-  have hcard := Finset.card_le_univ (s := q.readyAt c t ∪ q.faultyAt t)
+    (show (0 : ℚ) ≤ ((p.retain d).readyAt c t).card + ((p.retain d).faultyAt t).card by
+      positivity)) h
+  have hlt : ((p.retain d).faultyAt t).card < ((p.retain d).readyAt c t).card := by
+    exact_mod_cast (show (((p.retain d).faultyAt t).card : ℚ) < ((p.retain d).readyAt c t).card by
+      linarith)
+  have hdis : Disjoint ((p.retain d).readyAt c t) ((p.retain d).faultyAt t) :=
+    Finset.disjoint_left.mpr fun v hv hf => (Finset.mem_filter.mp hv).2.1 hf
+  have hcard := Finset.card_le_univ (s := (p.retain d).readyAt c t ∪ (p.retain d).faultyAt t)
   rw [Finset.card_union_of_disjoint hdis] at hcard
-  have htime : t ≤ rho.point.lookAhead ((Sys F V).aheadDur K ⟨E, rho⟩) t := by
-    apply le_min _ htb
-    have : 0 ≤ (Sys F V).aheadDur K ⟨E, rho⟩ := by
-      change 0 ≤ (K.params.ahead : Time) * E.ΔAC
-      exact mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
-    linarith
-  have hfc : (rho.faultyAt t).card ≤ (q.faultyAt t).card :=
-    Finset.card_le_card (rho.faultyAt_mono htime)
-  rw [M.faulty_ncard htb, ← Fintype.card_fin P.n, Fintype.card_congr M.validator]
+  have hfc : (p.faultyAt t).card ≤ ((p.retain d).faultyAt t).card :=
+    Finset.card_le_card (p.faultyAt_mono hd)
   omega
 
-/-- Goldilocks' population quorum is the run-map population quorum. -/
-theorem goldilocks_population_quorum_supply :
-    ∀ (S : Setup) (E : Env V) (rho : Model.Run (compiled (goldilocks S)) E)
-      (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (K : Contract ProgressReq),
-      (1 / 2 : ℚ) ≤ K.params.θ →
-      PopulationQuorumSupply (goldilocksRunMap S rho hn hv) K :=
-  fun S _ rho hn hv K hθ => (goldilocksRunMap S rho hn hv).population_quorum_supply K hθ
+section StockFacts
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup) [S.Stock]
+  (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+  (K : Contract ProgressReq)
+
+include hv in
+/-- At the stock rule, a faulty minority at every time gives `FaultyFail`. -/
+private theorem faultyFail_of_minority
+    (h : ∀ t, 0 ≤ t → t ≤ rho.horizon → 2 * (rho.point.faultyAt t).card < Fintype.card V) :
+    FaultyFail (goldilocksRunMap S rho hn hv).trace (goldilocksRunMap S rho hn hv).honest
+      rho.horizon := by
+  rw [goldilocksRunMap_trace, goldilocksRunMap_honest]
+  refine Compose.Growing.SleepyKernel.faultyFail_of_two (simTraceAt_goldilocksRun S rho hn hv)
+    fun t h0 ht => ?_
+  have e := (goldilocksRunMap S rho hn hv).faulty_ncard ht
+  rw [goldilocksRunMap_honest] at e
+  rw [e]
+  exact h t h0 ht
+
+/-- **At the stock rule, the participation of a sleepy run gives `FaultyFail`.** -/
+theorem goldilocks_sleepyFaultyFail (hθ : (1 / 2 : ℚ) ≤ K.params.θ) :
+    SleepyFaultyFail (goldilocksRunMap S rho hn hv) K := by
+  intro _ hs
+  refine faultyFail_of_minority S rho hn hv fun t h0 ht => ?_
+  refine two_faulty_lt rho.point (c := (Sys (goldilocks S) V).cDur K ⟨E, rho⟩)
+    (d := rho.point.lookAhead ((Sys (goldilocks S) V).aheadDur K ⟨E, rho⟩) t) hθ
+    (le_min (le_add_of_nonneg_right ?_) ht) (hs.2.1 t h0 ht)
+  exact mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
+
+/-- **At the stock rule, the participation of a run with an outage gives `FaultyFail`.** -/
+theorem goldilocks_outageFaultyFail (hθ : (1 / 2 : ℚ) ≤ K.params.θ) :
+    OutageFaultyFail (goldilocksRunMap S rho hn hv) K := by
+  intro _ T b₀ b₁ hs
+  refine faultyFail_of_minority S rho hn hv fun t h0 ht => ?_
+  refine two_faulty_lt rho.point
+    (c := max ((Sys (goldilocks S) V).cDur K ⟨E, rho⟩) ((K.params.η : Time) * E.ΔAC - 1))
+    (d := rho.point.lookAhead ((Sys (goldilocks S) V).aheadDur K ⟨E, rho⟩) t) hθ
+    (le_min (le_add_of_nonneg_right ?_) ht) ?_
+  · exact mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
+  · have h := hs.2.2.1 t h0 ht
+    unfold EnvPoint.EtaReadyAbove at h
+    split at h
+    · exact h
+    · classical
+      refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (le_trans (by norm_num) hθ)) h
+      have hdis : ∀ q : EnvPoint V, ∀ c t, Disjoint (q.readyAt c t) (q.faultyAt t) :=
+        fun q c t => Finset.disjoint_left.mpr fun v hv hf => (Finset.mem_filter.mp hv).2.1 hf
+      rw [← Nat.cast_add, ← Finset.card_union_of_disjoint (hdis _ _ _)]
+      exact_mod_cast Finset.card_le_card
+        (Finset.union_subset_union_left Finset.subset_union_left)
+
+end StockFacts
 
 /-- The run's environment point on the validator indices, with the honest sets, awake times
 and horizon of the canonical run map. -/
@@ -257,50 +288,35 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {I : Type} [DecidableEq 
   {F : ChainShapeFamily O I} {E : Env V} {rho : Model.Run (compiled F) E}
   {payload : A.Blk → Set Nat} (M : RunMap rho payload)
 
-/-- Transport both sleepy regime clauses through the run map's validator equivalence.
-The same point witnesses both windows; their look-aheads remain independent.
+/-- Transport the committee clause of the sleepy regime through the run map's validator equivalence.
 Catch-up domination belongs to `ClaimDeadlineFit`, not to this head. -/
 theorem _root_.Consensus.Goldilocks.Generic.RunMap.sleepy_window_supply
     (K : Contract ProgressReq) {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold)
     (hθ : C.θ = K.params.θ) (h0 : 0 ≤ C.θ) (h1 : C.θ ≤ 1)
-    (hlook : C.look = (Sys F V).aheadDur K ⟨E, rho⟩)
     (hcommitteeLook : C.committeeLook = (Sys F V).committeeAheadDur K ⟨E, rho⟩) :
     SleepyWindowSupply M K C := by
   classical
   let p := indexedRunPoint rho M.validator
-  refine ⟨p, M.point_binding, rfl, hθ, h0, h1, hlook, hcommitteeLook, ?_⟩
-  intro _ hs
-  constructor
-  · intro t ht htb
-    have h := hs.2.1 t ht htb
-    change (rho.point.retain (rho.point.lookAhead _ t)).ReadyAbove K.params.θ _ t at h
-    change C.θ * (((p.retain (p.lookAhead C.look t)).readyAt _ t).card +
-      ((p.retain (p.lookAhead C.look t)).faultyAt t).card : ℚ) <
-      ((p.retain (p.lookAhead C.look t)).readyAt _ t).card
-    rw [← Finset.card_map M.validator.toEmbedding, indexedRunPoint_readyAt _ _ _ _ htb,
-      ← Finset.card_map (s := (p.retain _).faultyAt t) M.validator.toEmbedding,
-      indexedRunPoint_faultyAt]
-    simpa only [p, indexedRunPoint, EnvPoint.lookAhead, min_assoc, min_self, hθ, hlook,
-      EnvPoint.ReadyAbove, EnvPoint.faultCount, EnvPoint.retain, Model.Run.point] using h
-  · intro t ht htb hne
-    have hne' := hne.map (f := M.validator.toEmbedding)
-    rw [M.committee_map ht] at hne'
-    have h := hs.2.2 t ht htb hne'
-    change K.params.θ * (((rho.point.retain (rho.point.lookAhead _ t)).readyAt _ t ∩
-      (Model.sysExternal _ (compiled F) V).selected E (rho.key, rho.sel) t).card +
-      ((rho.point.retain (rho.point.lookAhead _ t)).faultyAt t ∩
-      (Model.sysExternal _ (compiled F) V).selected
-        E (rho.key, rho.sel) t).card : Nat) <
-      (((rho.point.retain (rho.point.lookAhead _ t)).readyAt _ t ∩
-      (Model.sysExternal _ (compiled F) V).selected
-        E (rho.key, rho.sel) t).card : ℚ) at h
-    simp only [show (0 : Time) ≤ 0 from le_refl _, ite_true]
-    rw [← Finset.card_map M.validator.toEmbedding, Finset.map_inter,
-      indexedRunPoint_readyAt _ _ _ _ htb, M.committee_map ht,
-      ← Finset.card_map (s := (p.retain _).faultyAt t ∩ _) M.validator.toEmbedding,
-      Finset.map_inter, indexedRunPoint_faultyAt, M.committee_map ht]
-    simpa only [p, indexedRunPoint, EnvPoint.lookAhead, min_assoc, min_self, hθ,
-      hcommitteeLook, EnvPoint.retain, Model.Run.point] using h
+  refine ⟨p, M.point_binding, rfl, h0, h1, hcommitteeLook, ?_⟩
+  intro _ hs t ht htb hne
+  have hne' := hne.map (f := M.validator.toEmbedding)
+  rw [M.committee_map ht] at hne'
+  have h := hs.2.2 t ht htb hne'
+  change K.params.θ * (((rho.point.retain (rho.point.lookAhead _ t)).readyAt _ t ∩
+    (Model.sysExternal _ (compiled F) V).selected E (rho.key, rho.sel) t).card +
+    ((rho.point.retain (rho.point.lookAhead _ t)).faultyAt t ∩
+    (Model.sysExternal _ (compiled F) V).selected
+      E (rho.key, rho.sel) t).card : Nat) <
+    (((rho.point.retain (rho.point.lookAhead _ t)).readyAt _ t ∩
+    (Model.sysExternal _ (compiled F) V).selected
+      E (rho.key, rho.sel) t).card : ℚ) at h
+  simp only [show (0 : Time) ≤ 0 from le_refl _, ite_true]
+  rw [← Finset.card_map M.validator.toEmbedding, Finset.map_inter,
+    indexedRunPoint_readyAt _ _ _ _ htb, M.committee_map ht,
+    ← Finset.card_map (s := (p.retain _).faultyAt t ∩ _) M.validator.toEmbedding,
+    Finset.map_inter, indexedRunPoint_faultyAt, M.committee_map ht]
+  simpa only [p, indexedRunPoint, EnvPoint.lookAhead, min_assoc, min_self, hθ,
+    hcommitteeLook, EnvPoint.retain, Model.Run.point] using h
 
 end MapWindows
 
@@ -311,7 +327,6 @@ theorem goldilocks_sleepy_window_supply :
       {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
         (goldilocksRunMap S rho hn hv).signer fgHold),
       C.θ = K.params.θ → 0 ≤ C.θ → C.θ ≤ 1 →
-      C.look = (Sys (goldilocks S) V).aheadDur K ⟨E, rho⟩ →
       C.committeeLook = (Sys (goldilocks S) V).committeeAheadDur K ⟨E, rho⟩ →
       SleepyWindowSupply (goldilocksRunMap S rho hn hv) K C :=
   fun S _ rho hn hv => (goldilocksRunMap S rho hn hv).sleepy_window_supply
@@ -468,9 +483,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] (S : Setup) {E : Env V}
   (hv : rho.ExecutionValid)
 
 /-- The canonical map supplies the slot-constant committee and the horizon binding;
-the local data equations supply the numerical fits, not an existential supplier. The population
-window supplies `FaultyFail` at the stock rule. -/
-private theorem canonical_window_premises [S.Stock]
+the local data equations supply the numerical fits, not an existential supplier. -/
+private theorem canonical_window_premises
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
@@ -485,7 +499,7 @@ private theorem canonical_window_premises [S.Stock]
     (hpre : SleepyServicePrefix C' (goldilocksRunMap S rho hn hv).trace
       (goldilocksRunMap S rho hn hv).honest ΔF C.look b)
     (hK : CommitteeWindow C p (goldilocksRunMap S rho hn hv).committee b)
-    (hpop : PopulationWindow C p b) :
+    (hF : FaultyFail (goldilocksRunMap S rho hn hv).trace (goldilocksRunMap S rho hn hv).honest b) :
     GoldilocksWindowPremises (goldilocksRunMap S rho hn hv).trace
       (goldilocksRunMap S rho hn hv).honest p
       (goldilocksRunMap S rho hn hv).committee
@@ -499,53 +513,23 @@ private theorem canonical_window_premises [S.Stock]
   have hcu : Regimes.catchUp (S.params (pubOf E) hn) ≤ C.catchUp := by rw [hc]; rfl
   have hbp : b ≤ p.horizon :=
     (hbind.2.2.2 b).mp ((goldilocksRunMap S rho hn hv).horizon_eq b |>.mpr hb)
-  refine ⟨hbind, hbp, hcu, hcl.ge, ?_, hb0, ?_, ?_, ?_⟩
+  refine ⟨hbind, hbp, hcu, hcl.ge, ?_, hb0, ?_, ?_, hF⟩
   · intro s
     rw [goldilocksRunMap_committee]
     exact goldilocks_slot_constancy S E rho hn s
   · rw [goldilocksRunMap_trace, goldilocksRunMap_honest]
     exact hsvc
   · simpa only [CommitteeWindow, hθ] using hK
-  · rw [goldilocksRunMap_trace, goldilocksRunMap_honest] at hbind ⊢
-    refine faultyFail_of_population hrun hbind hcu fun t h0 htb => ?_
-    have hΔ := (S.params (pubOf E) hn).toParams.hΔ
-    simpa only [hθ] using hpop t t h0 le_rfl
-      (le_min htb (le_min (by linarith) (htb.trans hbp)))
 
-/-- The fixed concrete event proof supplies the generic map-bound event-safety row. -/
-theorem goldilocksRunMap_event_safety [S.Stock]
+/-- The concrete safety proof supplies the generic row on the canonical map. -/
+theorem goldilocksRunMap_readSafety
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg) :
-    EventSafety (goldilocksRunMap S rho hn hv)
-      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C)
-      (goldilocksEvents (S.params (pubOf E) hn)) := by
-  intro ΔF b p hb hrun hnc hbind hpre hK hpop _ B B' hB hB'
-  obtain ⟨hsv, hl, hc, hr, hcl, hθ⟩ :=
-    Generic.ACCorrectLocal.cast_signer (goldilocksRunMap_signer S rho hn hv).symm C
-      (fun _ C' => C'.served = C.served ∧ C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
-        C'.run.Run = C.run.Run ∧ C'.committeeLook = C.committeeLook ∧ C'.θ = C.θ)
-      ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  rw [hr] at hrun
-  rw [hl] at hpre
-  simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
-  rw [hdata.healing.1.1] at hrun
-  exact sleepy_event_safety_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
-    (canonical_window_premises S rho hn hv C hdata hb hbind
-      (hsv.trans hdata.served) hpre hK hpop)
-    hB hB'
-
-/-- The concrete extension proof keeps the canonical map's two read boundaries. -/
-theorem goldilocksRunMap_extension [S.Stock]
-    {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
-      (fun v => v.val) fgHold)
-    {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
-    {Rg : Nat} (hdata : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg) :
-    Extension (goldilocksRunMap S rho hn hv)
-      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C)
-      (goldilocksEvents (S.params (pubOf E) hn)) := by
-  intro ΔF b p hb hrun hnc hbind hpre hK hpop _ y i j t u hi hj hbi hbj hij htu
+    ReadSafety (goldilocksRunMap S rho hn hv)
+      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) := by
+  intro ΔF b p hb hrun hnc hbind hpre hK hF
   obtain ⟨hsv, hl, hc, hr, hcl, hθ⟩ :=
     Generic.ACCorrectLocal.cast_signer (goldilocksRunMap_signer S rho hn hv).symm C
       (fun _ C' => C'.served = C.served ∧ C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
@@ -553,23 +537,21 @@ theorem goldilocksRunMap_extension [S.Stock]
       ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   rw [hr, hdata.healing.1.1] at hrun
   rw [hl] at hpre
-  rw [hc] at hi hj
-  simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
-  exact sleepy_extension_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
+  rw [hc]
+  simp only [CommitteeWindow, hc, hcl, hθ] at hK
+  exact sleepy_read_safety_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
-      (hsv.trans hdata.served) hpre hK hpop)
-    hi hj hbi hbj hij htu
+      (hsv.trans hdata.served) hpre hK hF)
 
 /-- The proposal adapter retains the local hold and margin equations. -/
-theorem goldilocksRunMap_proposal_coverage [S.Stock]
+theorem goldilocksRunMap_proposal_coverage
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg) :
     ProposalCoverage (goldilocksRunMap S rho hn hv)
-      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C)
-      (goldilocksEvents (S.params (pubOf E) hn)) := by
-  intro ΔF b p hb hrun hnc hbind hpre hK hpop _ B k y j t hP _ _ _ hkt hy _ hjt
+      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) := by
+  intro ΔF b p hb hrun hnc hbind hpre hK hF B k y j t hP _ _ _ hkt hy _ hjt
   obtain ⟨hsv, hl, hc, hm, hh, hr, hcl, hθ⟩ :=
     Generic.ACCorrectLocal.cast_signer (goldilocksRunMap_signer S rho hn hv).symm C
       (fun _ C' => C'.served = C.served ∧ C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
@@ -581,10 +563,10 @@ theorem goldilocksRunMap_proposal_coverage [S.Stock]
   rw [hc, hh] at hP
   rw [hc] at hy
   rw [hm] at hkt
-  simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
+  simp only [CommitteeWindow, hc, hcl, hθ] at hK
   exact sleepy_proposal_coverage_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
-      (hsv.trans hdata.served) hpre hK hpop)
+      (hsv.trans hdata.served) hpre hK hF)
     (by rw [hdata.hold])
     (by rw [hdata.margin])
     hP hkt hy hjt

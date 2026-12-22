@@ -4,7 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameSourceGeometry
 
 public section
 
-/-! # Goldilocks under `Sleepy`: honest sources of a crossing and of the justification
+/-! # Goldilocks under `Sleepy`: honest sources of a crossing
 
 The actual-store geometry is generic in the AC (`Compose/Run/FrameSourceGeometry`). These
 facades supply the FG projection of the Goldilocks run and retain the established vocabulary.
@@ -40,20 +40,6 @@ theorem frame_crossing_source_of [sp.toParams.fg.StockRule]
   obtain ⟨E, hE, hEW, hEh, hET, D, hD, hDs⟩ :=
     FrameGeometry.frame_crossing_source_of hrun.toLocalRun hf hy hs hW hj0 hj1 hj2
   exact ⟨E, hE, hEW, hEh, hET, D, hD, isHonestSource_iff.2 (FrameGeometry.isHonestSource_iff.1 hDs)⟩
-
-include hrun hnc hf hy in
-/-- **The justification has an honest source**: at `h_j ≥ 1`, `Σ.J` is an entry block of height
-`h_j`, and an honest attestation of its target quorum has a source satisfying `G`. -/
-theorem justified_honest_source_of [sp.toParams.fg.StockRule]
-    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
-    (hj : 1 ≤ (tr.state y i).fg.hj) :
-    ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h = (tr.state y i).fg.hj ∧
-      ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧
-      ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root := by
-  have hs := hsrc.toFrameGeometry
-  obtain ⟨hh, hT, D, hD, hDs⟩ := FrameGeometry.justified_honest_source_of
-    hrun.toLocalRun (projFG_localRun hrun hnc) hf hy hs hj
-  exact ⟨hh, hT, D, hD, isHonestSource_iff.2 (FrameGeometry.isHonestSource_iff.1 hDs)⟩
 
 end Geometry
 

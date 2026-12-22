@@ -39,7 +39,6 @@ the docs that check.sh step 12 checks against this file (`doc_name_files` in
 
 /-! ## Endpoints -/
 
-
 example := ``Consensus.Review.ObligationsSufficient
 example := ``Consensus.Review.ObligationsSufficientOn
 example := ``Consensus.Review.RegimesRealizable
@@ -641,8 +640,6 @@ example := ``Consensus.Goldilocks.Compose.RecordAt
 example := ``Consensus.Goldilocks.Healing.FirstCutAfter
 example := ``Consensus.Goldilocks.Healing.cutZ
 example := ``Consensus.Goldilocks.Healing.HZ
-example := ``Consensus.Goldilocks.Healing.IsReset
-example := ``Consensus.Goldilocks.Healing.HighEntries
 example := ``Consensus.Goldilocks.Healing.CatchRun
 example := ``Consensus.Goldilocks.Healing.NoRestartAfter
 example := ``Consensus.Goldilocks.Healing.ReadyProposal
@@ -653,7 +650,6 @@ example := ``Consensus.Goldilocks.Healing.C_HS
 example := ``Consensus.Goldilocks.Healing.A_HS
 example := ``Consensus.Goldilocks.Healing.SettledAt
 example := ``Consensus.Goldilocks.Healing.HighOrigin
-example := ``Consensus.Goldilocks.Healing.CutAndReset
 example := ``Consensus.Goldilocks.AC.gbar
 example := ``Consensus.Goldilocks.AC.Θ
 example := ``Consensus.Goldilocks.AC.HealthyAC

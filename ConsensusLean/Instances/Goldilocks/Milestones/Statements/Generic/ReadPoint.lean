@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.CorrectLocal
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.EngineRepresentation
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 
 @[expose] public section
 
@@ -101,7 +102,8 @@ structure HealthyReadPoint {sg : A.Msg → Fin P.n} {fgHold : Time} (C : ACCorre
 Population and committee look-aheads are independent. Both reads are strict: every event at the
 read time precedes the read cut (as at the end-of-time cuts of `StoredReadTransport.end_read`),
 so a reader's last gate update is in its state. After the stop
-it reads only `PostStopService`; `ΔF` is the pre-stop service bound.
+it reads only `PostStopService`; `ΔF` is the pre-stop service bound. The FG proofs use `FaultyFail`,
+so the row holds for any quorum rule.
 Certificate: cert obligation open: OC-K. -/
 structure OutageReadPoint {sg : A.Msg → Fin P.n}
     {fgHold : Time} (C : ACCorrectLocal A sg fgHold) : Prop where
@@ -115,7 +117,8 @@ structure OutageReadPoint {sg : A.Msg → Fin P.n}
     p.EtaSleepyOn C.θ C.outageEta (max C.catchUp (C.outageEta - 1)) C.look 0 p.horizon →
     (∀ δ, 0 ≤ δ → δ ≤ C.outageEta →
       p.CommitteeSleepyOn (fun t => cm (max 0 (t - δ))) C.θ C.outageEta
-        (max C.catchUp (C.outageEta - 1)) C.committeeLook 0 p.horizon) → ∀ x i y j t,
+        (max C.catchUp (C.outageEta - 1)) C.committeeLook 0 p.horizon) →
+    FaultyFail tr H p.horizon → ∀ x i y j t,
     ReadyReadPoint tr H p.horizon C.catchUp x i T → ReadBoundary tr x i → T < tr.time i →
     recoveryTime ≤ t → ReadyReadPoint tr H p.horizon C.catchUp y j t →
     ReadBoundary tr y j → t < tr.time j →

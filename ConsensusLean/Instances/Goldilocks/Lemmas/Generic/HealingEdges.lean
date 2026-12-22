@@ -3,14 +3,15 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.T
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
@@ -450,7 +451,7 @@ theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
     (fun _ _ hBC hC => h.held_anc_at hnc hm0 hzle hz (hBC.mono subx) hC)
     (fun _ hB hh => held_of_relay_le_at_from h hnc hsvc hcatch hi0 hx hz
       (hf.mono (max_le (him.trans hmb) hmb)) hB hh hxle hcall
-      hcm) ?_ ((ProtocolBlocks.jMax_iff _).mp (ProtocolBlocks.jMax_of_reachable hRz))
+      hcm) ?_ ((Healing.jMax_iff _).mp (Healing.jMax_of_reachable hRz))
   · rcases Store.J_self_entry hRx with ⟨he, hh⟩ | he
     · exact Or.inl ⟨congrArg (·.root) he, hh⟩
     · exact Or.inr he.1
