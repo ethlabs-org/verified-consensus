@@ -13,8 +13,7 @@ the data equations, on the run's own trace: the run, its committee facts, the ca
 pre-start service at `Δ` (`outage_inputs_of_local`); the counts through the horizon
 (`outage_bounds_of_local`); the window numbers and the restored label
 (`outage_window_numbers`, `outageRestoredLabel_spec`); the holders and opponents at the window
-end, read on the retained point (`Population`). The stock population bound supplies `FaultyFail`
-for the rule-independent proof `outage_lock_protected`. -/
+end, read on the retained point (`Population`). It holds for any quorum rule. -/
 
 namespace Consensus.Goldilocks.Generic
 
@@ -24,12 +23,12 @@ open Compose.Growing
 variable {sp : ACParams}
 
 /-- **L9 at the Goldilocks data equations.** -/
-theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
+theorem goldilocks_outageReadPoint
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData sp C sign G Rg) : OutageReadPoint C where
   protection cm proposer dg H tr p ΔF T b₀ b₁ R hrun hnc hb hT hlag hb01 hbud hb1R hrec hs hpost
-      hp hK x i y j t hRx _ _ hRt hRy _ htj := by
+      hp hK hF x i y j t hRx _ _ hRt hRy _ htj := by
     classical
     have hΔ := sp.toParams.hΔ
     obtain ⟨hcu, hη, hL, hbudg, hrecov⟩ := outage_durations_of_local hC
@@ -89,7 +88,7 @@ theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
         (by rw [hη]; exact hl) hu
     have hcatch : Regimes.catchUp sp ≤ C.catchUp := by rw [hcu]; exact le_refl _
     exact outage_lock_protected hgr hnc hKB hT hlag hsh hcall service hpost
-      (SleepyKernel.faultyFail_of_two hgr (hBB _ le_rfl).1.two) (fun b hb' => (hBB b hb').2)
+      hF (fun b hb' => (hBB b hb').2)
       hnum (outageRestoredLabel_spec hT hlag hb01 hbud) ha0 haj (outageHolders_subset hb)
       (outageOpponents_subset hb) outageHolders_disjoint hawake hclass hopp hzh hRx.1 hcatch
       (by linarith) hRy htj hth

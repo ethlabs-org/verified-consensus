@@ -49,7 +49,7 @@ private theorem local_binding [S.Stock] (V : Type) [Fintype V] [DecidableEq V]
       ∃ D : ∀ E hE rho hv, OutagePolicy (B.map E hE rho hv),
       ∃ R : ∀ E hE rho hv, StoredReadContext (B.map E hE rho hv),
         ∀ E hE rho hv, LocalClaimSuppliers (B.map E hE rho hv) (B.signer_eq E hE rho hv ▸ C)
-          (K S A) (D E hE rho hv) (R E hE rho hv) (SleepyLayer1.goldilocksEvents _) := by
+          (K S A) (D E hE rho hv) (R E hE rho hv) := by
   have hpl : payloadOf S = C.payload := by
     rw [hC.payload]
     funext B
@@ -72,8 +72,7 @@ private theorem local_binding [S.Stock] (V : Type) [Fintype V] [DecidableEq V]
       (hsg : (fun v => v.val : (goldilocksNode (S.params (pubOf E) hn)).Msg →
         Fin (Fintype.card V)) = M.signer),
       LocalClaimSuppliers M (hsg ▸ C) (K S A) (hM.symm ▸ goldilocksOutagePolicy S rho hn hv)
-        (hM.symm ▸ goldilocksStoredReadContext S rho hn hv)
-        (SleepyLayer1.goldilocksEvents _) := by
+        (hM.symm ▸ goldilocksStoredReadContext S rho hn hv) := by
     rintro M rfl hsg
     exact goldilocks_localClaimSuppliers S A rho hn hv C hC
   exact aux _ (goldilocksEngineBinding_map S A E hn rho hv) _
@@ -84,8 +83,6 @@ theorem meetsObligations_growing [S.Stock] : ShapeObligations (goldilocks S) (K 
   have hδ : ∀ pub : {pub : Model.Public // 1 ≤ pub.n},
       3 + (A.signGap + 3) / 4 ≤ (S.params pub.1 pub.2).toParams.δt := fun _ =>
     signGap_δt A
-  have stock (pub : {pub : Model.Public // 1 ≤ pub.n}) :
-      (S.params pub.1 pub.2).toParams.fg.StockRule := ⟨Setup.Stock.quorum_eq _⟩
   choose C hC using fun pub : {pub : Model.Public // 1 ≤ pub.n} =>
     goldilocksACCorrectLocal_of_healing
       (goldilocks_ac_healing (sign := S.sign pub.1) (G := A.signGap)
@@ -93,7 +90,7 @@ theorem meetsObligations_growing [S.Stock] : ShapeObligations (goldilocks S) (K 
   choose B D R hL using fun (V : Type) (_ : Fintype V) (_ : DecidableEq V) pub =>
     local_binding S A V pub.1 pub.2 (C pub) (hC pub)
   exact (meetsObligations_of_local_iff _ _).1 (meetsObligations_of_local_proof _ _) _ _ _ C
-    (fun _ => SleepyLayer1.goldilocksEvents _) (fun V _ _ pub => B V _ _ pub)
+    (fun V _ _ pub => B V _ _ pub)
     (fun V _ _ pub => D V _ _ pub)
     (fun V _ _ pub => R V _ _ pub) (fun V _ _ pub => hL V _ _ pub)
     (meetsObligations_admissible S A) (by simp [OutputSchema.Serves, schema])

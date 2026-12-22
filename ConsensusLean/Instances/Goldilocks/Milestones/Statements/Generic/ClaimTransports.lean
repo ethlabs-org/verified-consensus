@@ -22,24 +22,27 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
   {F : ChainShapeFamily O Info} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
 
-/-- The population quorum needed by shared FG reasoning, independently of the committee
-count. An arbitrary admissible threshold need not imply this inequality. -/
-def PopulationQuorumSupply (M : RunMap rho payload) (K : Contract ProgressReq) : Prop :=
-  rho.ExecutionValid →
-    (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
-    ∀ t, 0 ≤ t → t ≤ rho.horizon → 2 * (M.honest t)ᶜ.ncard < P.n
+/-- In a sleepy run, the validators faulty when an honest node first accepts a block are not a
+quorum for it. The stock rule has this from the participation count; another rule has it from its
+own bound on the run. -/
+def SleepyFaultyFail (M : RunMap rho payload) (K : Contract ProgressReq) : Prop :=
+  rho.ExecutionValid → (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
+    FaultyFail M.trace M.honest rho.horizon
 
-/-- One point on the mapped validator indices, with independent look-ahead fits.
-The population and committee transports retain their own charge times. -/
+/-- The same in a run with an outage. -/
+def OutageFaultyFail (M : RunMap rho payload) (K : Contract ProgressReq) : Prop :=
+  rho.ExecutionValid → ∀ T b₀ b₁,
+    (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩ →
+      FaultyFail M.trace M.honest rho.horizon
+
+/-- One point on the mapped validator indices, with the committee's participation. -/
 def SleepyWindowSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop :=
   ∃ p : EnvPoint (Fin P.n), RunPointBinding M.trace M.honest p ∧
-    p.horizon = rho.horizon ∧ C.θ = K.params.θ ∧ 0 ≤ C.θ ∧ C.θ ≤ 1 ∧
-    C.look = (Sys F V).aheadDur K ⟨E, rho⟩ ∧
+    p.horizon = rho.horizon ∧ 0 ≤ C.θ ∧ C.θ ≤ 1 ∧
     C.committeeLook = (Sys F V).committeeAheadDur K ⟨E, rho⟩ ∧
     (rho.ExecutionValid →
       (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
-      p.SleepyOn C.θ ((Sys F V).cDur K ⟨E, rho⟩) C.look 0 rho.horizon ∧
       p.CommitteeSleepyOn M.committee C.θ 0 ((Sys F V).cDur K ⟨E, rho⟩)
         C.committeeLook 0 rho.horizon)
 
