@@ -348,7 +348,8 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     ((erase_of_tree' ((fgBeforeCall_tree_bounds (r := r) y j c).2 hX1.1)).symm.trans
       hX1e).trans (erase_of_tree' hX0.1)
   subst hX1P
-  exact ⟨X1, ProtocolBlocks.isViable_of_relay_targets hrP hrS hcoh hPsub hSsub hq' hpair hrelay
+  exact ⟨X1, ProtocolBlocks.isViable_of_relay_targets hrP hrS hcoh hPsub hSsub
+    (ProtocolBlocks.certRows_of_card hrP hq') (ProtocolBlocks.certRows_of_card hrS hq') hpair hrelay
     hX0 hX1, rfl⟩
 
 open Goldilocks in
