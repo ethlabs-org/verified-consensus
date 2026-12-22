@@ -10,6 +10,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.ProposalMembers
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Proposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.OptimisticParent
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
@@ -41,7 +42,7 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {fgHold : Time}
 
-private theorem report_below_later_duty_head [sp.toParams.fg.StockRule]
+private theorem report_below_later_duty_head
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {z : Fin sp.n} {r : Nat} (hz : z ∈ H (tr.time r))
@@ -165,7 +166,7 @@ private theorem report_below_later_duty_head [sp.toParams.fg.StockRule]
 a healed-chain source, and the later proposal passes each such healed source. The latter
 premise separates proposal retention and viability from source provenance; membership alone
 does not bound the label of the member covering a source. -/
-theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at [sp.toParams.fg.StockRule]
+theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -245,14 +246,8 @@ theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at [sp.toPa
       omega
     have hle : sp.ts ((sp.slot a : Int) + 1) ≤ sp.ts u := (AC.ts_le_iff sp).2 (by omega)
     linarith [sp.toParams.hΔ]
-  obtain ⟨w, hw⟩ : (H (sp.ts u + 6 * sp.Δ)).Nonempty := by
-    by_contra hne
-    rw [Set.not_nonempty_iff_eq_empty] at hne
-    have hf := hp.faults _ hT0 hTb
-    rw [hne, Set.compl_empty, Set.ncard_univ, Nat.card_eq_fintype_card,
-      Fintype.card_fin] at hf
-    have := Fin.pos p
-    omega
+  obtain ⟨w, -, hw⟩ := hp.committee_honest_nonempty_at (s := u)
+    (by linarith [sp.toParams.hΔ]) (by linarith [sp.toParams.hΔ]) hT0 hTb
   have hjoin : sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u := by
     have hbase := (AC.ts_le_iff_le_slot sp (AC.gbar_nonneg g)
       (sp.slot (AC.gbar g))).2 le_rfl
@@ -345,7 +340,7 @@ theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at [sp.toPa
 
 /-- **A post-drain operational proposal is below every bounded honest proposal parent at least
 two slots later**, under growing faults. -/
-theorem UpTo.operational_proposal_below_later_parent_at [sp.toParams.fg.StockRule]
+theorem UpTo.operational_proposal_below_later_parent_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -388,7 +383,7 @@ theorem UpTo.operational_proposal_below_later_parent_at [sp.toParams.fg.StockRul
     linarith
 
 /-- **No reorg two slots on, through the horizon**, under growing faults. -/
-theorem honest_proposal_below_later_upTo_at [sp.toParams.fg.StockRule]
+theorem honest_proposal_below_later_upTo_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {s s' : Nat}
@@ -412,7 +407,7 @@ theorem honest_proposal_below_later_upTo_at [sp.toParams.fg.StockRule]
 
 /-- **No reorg one slot on, through the horizon**, under growing faults, with the service reserve
 `t_s + 6Δ ≤ b`. -/
-theorem honest_proposal_below_next_upTo_at [sp.toParams.fg.StockRule]
+theorem honest_proposal_below_next_upTo_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {s : Nat}
