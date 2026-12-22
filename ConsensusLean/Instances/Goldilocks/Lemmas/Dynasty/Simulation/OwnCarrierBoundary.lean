@@ -205,7 +205,7 @@ theorem scheduled_recording_carrier_source (hv : rho.ExecutionValid)
     dsimp only
     apply List.mem_append_right
     rw (config := { transparency := .default }) [hcand, releaseCuts_cons]
-    simp only [hr, hd, Bool.and_self, ↓reduceIte]
+    simp only [hr, ↓reduceIte]
     exact List.mem_append_left _ hc
   have hmem : ((S.params (pubOf E) hn).ts s, .fg (.block B true)) ∈
       timedCutsAt S epochOf rho hn v i := by

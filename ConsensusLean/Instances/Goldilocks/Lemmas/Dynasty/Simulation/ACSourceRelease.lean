@@ -10,7 +10,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Envelope
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.EngineQueue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedDelivery
 
-set_option linter.style.longFile 1700
 public section
 
 /-! # Native available-chain forwarding queues
