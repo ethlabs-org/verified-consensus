@@ -94,8 +94,8 @@ theorem act_tick {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) (t : 
           ac := (tickC spH (eraseState S.ac) S.c S.F S.hr t S.key).1
           outbox := []
           forwards := [] } : Sym).loc rc,
-        S.outbox ++ emitC S.seen (tickC spH (eraseState S.ac) S.c S.F S.hr t S.key).2 ++
-          (S.forwards ++ fwdC S.seen S.key S.time S.ac
+        S.outbox ++ emitC (tickC spH (eraseState S.ac) S.c S.F S.hr t S.key).2 ++
+          (S.forwards ++ fwdC S.key S.time S.ac
             (tickC spH (eraseState S.ac) S.c S.F S.hr t S.key).1 []
             ((tickC spH (eraseState S.ac) S.c S.F S.hr t S.key).2.map (·.msg)) none).map
             Family.forwardCandidate) := by

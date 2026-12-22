@@ -17,14 +17,12 @@ open Goldilocks Model
 def OutOk (S : Sym) : Prop :=
   (∀ c ∈ S.outbox, ∀ y ∈ c.2, y ∈ S.seen) ∧ ∀ y ∈ S.relay, y ∈ S.seen
 
-theorem signedOf_sub (l : List Obj) : ∀ y ∈ signedOf l, y ∈ l :=
-  fun _ h => List.mem_of_mem_filter h
-
-theorem emitC_sub (l : List Obj) (es : List (AC.Em spH)) : ∀ c ∈ emitC l es, ∀ y ∈ c.2, y ∈ l := by
-  intro c hc y hy
+/-- An emission carries nothing. -/
+theorem emitC_nil (es : List (AC.Em spH)) : ∀ c ∈ emitC es, c.2 = [] := by
+  intro c hc
   unfold emitC at hc
   obtain ⟨e, -, rfl⟩ := List.mem_map.1 hc
-  exact signedOf_sub l y hy
+  rfl
 
 theorem OutOk.of {S T : Sym} (h : OutOk S) (hs : ∀ y ∈ S.seen, y ∈ T.seen)
     (ho : ∀ c ∈ T.outbox, c ∈ S.outbox ∨ ∀ y ∈ c.2, y ∈ T.seen)
@@ -37,14 +35,13 @@ theorem OutOk.of {S T : Sym} (h : OutOk S) (hs : ∀ y ∈ S.seen, y ∈ T.seen)
     · exact hs y (h.2 y hy)
     · exact hy
 
-theorem outbox_emit {S T : Sym} {e : List Obj} {es : List (AC.Em spH)}
-    (ho : T.outbox = S.outbox ++ emitC e es) (he : ∀ y ∈ e, y ∈ T.seen) :
+theorem outbox_emit {S T : Sym} {es : List (AC.Em spH)} (ho : T.outbox = S.outbox ++ emitC es) :
     ∀ c ∈ T.outbox, c ∈ S.outbox ∨ ∀ y ∈ c.2, y ∈ T.seen := by
   intro c hc
   rw [ho, List.mem_append] at hc
   rcases hc with hc | hc
   · exact Or.inl hc
-  · exact Or.inr fun y hy => he y (emitC_sub e es c hc y hy)
+  · exact Or.inr fun y hy => by rw [emitC_nil es c hc] at hy; cases hy
 
 theorem OutOk.see {S : Sym} (h : OutOk S) (o : Obj) : OutOk (seeS S o) :=
   h.of (fun _ hy => List.mem_cons_of_mem _ hy) (fun _ hc => Or.inl hc) (fun _ hy => Or.inl hy)
@@ -64,7 +61,7 @@ theorem OutOk.acMsg {S : Sym} (h : OutOk S) (o : Obj) (m : Message N) : OutOk (a
     cases isObs m
     · exact h.seeRelay o
     · exact h.see o
-  exact h1.of (fun y hy => hy) (outbox_emit rfl fun y hy => hy) (fun y hy => Or.inl hy)
+  exact h1.of (fun y hy => hy) (outbox_emit rfl) (fun y hy => Or.inl hy)
 
 theorem OutOk.fgAtt {S : Sym} (h : OutOk S) (o : Obj) (a : FG.Att N) : OutOk (fgAttS S o a) :=
   h.seeRelay o
@@ -72,7 +69,7 @@ theorem OutOk.fgAtt {S : Sym} (h : OutOk S) (o : Obj) (a : FG.Att N) : OutOk (fg
 theorem OutOk.admitS {S : Sym} (h : OutOk S) (o : Obj) (i : Wire.Item N) (k : Fin N) (s : Nat)
     (σ : FG.ChainState spH.n) : OutOk (admitN S o i k s σ) := by
   have h1 : OutOk (S1C S o i s i.slot k) := h.see o
-  refine h1.of (fun y hy => hy) (outbox_emit rfl fun y hy => hy) (fun y hy => ?_)
+  refine h1.of (fun y hy => hy) (outbox_emit rfl) (fun y hy => ?_)
   rcases List.mem_cons.1 hy with rfl | hy
   · exact Or.inr List.mem_cons_self
   · exact Or.inl hy
@@ -111,7 +108,7 @@ theorem OutOk.releaseS {S : Sym} (h : OutOk S) : OutOk (Healthy.releaseS S) := b
     · exact Or.inl hc
     · rw [List.mem_singleton] at hc
       subst hc
-      exact Or.inr (signedOf_sub _)
+      exact Or.inr fun _ hy => absurd hy List.not_mem_nil
 
 theorem OutOk.recordOwnN {S : Sym} (h : OutOk S) (o : Obj) : OutOk (recordOwnN S o).1 :=
   (OutOk.ingestN (S := noteProposalsS S [o]) h o).releaseS

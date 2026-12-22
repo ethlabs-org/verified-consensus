@@ -55,7 +55,7 @@ noncomputable def releaseS (S : Sym) : Sym :=
     let b := B.acPayload.bid
     let data := if B.proposer = S.key then B.input else (S.offered.lookup b).getD B.input
     {S with released := b :: S.released, outbox := S.outbox ++
-      [(.data (.ac (.envelope ⟨S.key, spH.slot S.time, B.root, data⟩)), signedOf S.seen)]}
+      [(.data (.ac (.envelope ⟨S.key, spH.slot S.time, B.root, data⟩)), [])]}
 
 theorem headViewC_erase (A : State spH.n) (l : List Blk) (s : Nat) (cut : Goldilocks.AC.ETime) :
     headViewC A (l.map eraseBlock) s cut = headViewC A l s cut := by
@@ -109,7 +109,6 @@ theorem release_eq {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) :
   unfold Family.release
   rw [hS.frame_loc]
   dsimp only [Sym.loc, params_eq]
-  rw [filter_signed]
   unfold releaseS releaseChecksS releaseKeys releaseCands
   rw [← releaseChosenK_eq hS]
   simp only [← headView_eq S.ac S.c S.F S.hr, hS.headView_raw]
@@ -127,9 +126,9 @@ theorem release_eq {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) :
 
 /-! ## Ingest -/
 
-/-- The emissions of AC calls as outbox candidates, carrying the signed objects seen. -/
-def emitC (seen : List Obj) (es : List (AC.Em spH)) : List (Family.Candidate N) :=
-  es.map fun e => (.data (.ac e.msg), signedOf seen)
+/-- The emissions of AC calls as outbox candidates. An AC message carries nothing. -/
+def emitC (es : List (AC.Em spH)) : List (Family.Candidate N) :=
+  es.map fun e => (.data (.ac e.msg), [])
 
 /-! ## Signed forwarding -/
 
@@ -161,11 +160,10 @@ def callMsgs (c : acH.Call) : List (Message N) := match c with
 
 /-- The wrappers `Family.publish` queues for fresh pool insertions, computably: own emissions
 carry their own signed object, received messages the object they arrived in. -/
-def fwdC (seen : List Obj) (key : Fin N) (t : Time) (A A' : State N)
+def fwdC (key : Fin N) (t : Time) (A A' : State N)
     (call own : List (Message N)) (origin : Option Obj) : List (Family.Forward N) :=
   ((call ++ own).dedup.filter fun m => !isObs m && !holdsB A m && holdsB A' m).filterMap fun m =>
-    (if own.contains m then some (.mk (.signed key (Wire.msgRole m)) (.data (.ac m))
-      (signedOf seen)) else origin).map fun x => (t, some m, [x])
+    (if own.contains m then some (Wire.acObj key m) else origin).map fun x => (t, some m, [x])
 
 theorem publish_eq (L : Loc) (origin : Option Obj)
     (r : NodeState acH × List (Cut acH)) :
@@ -175,7 +173,7 @@ theorem publish_eq (L : Loc) (origin : Option Obj)
 
 theorem publish_ac_forwards (L : Loc) (origin : Option Obj) (n : NodeState acH)
     (l : ACLabel acH) :
-    (Family.publish L origin (n, [.ac l])).forwards = L.forwards ++ fwdC L.seen L.key L.time
+    (Family.publish L origin (n, [.ac l])).forwards = L.forwards ++ fwdC L.key L.time
       L.node.ac n.ac (callMsgs l.call) (l.emits.map (·.msg)) origin := by
   unfold Family.publish
   dsimp only
@@ -183,7 +181,6 @@ theorem publish_ac_forwards (L : Loc) (origin : Option Obj) (n : NodeState acH)
   · cases origin <;> rfl
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
   unfold fwdC callMsgs
-  rw [filter_signed]
   congr 1
   · funext m
     by_cases h : m ∈ l.emits.map (·.msg)
@@ -203,7 +200,7 @@ theorem publish_ac_forwards (L : Loc) (origin : Option Obj) (n : NodeState acH)
 
 theorem publish_ac (L : Loc) (origin : Option Obj) (n : NodeState acH) (l : ACLabel acH) :
     Family.publish L origin (n, [.ac l]) = {Family.transition L (n, [.ac l]) with
-      forwards := L.forwards ++ fwdC L.seen L.key L.time L.node.ac n.ac (callMsgs l.call)
+      forwards := L.forwards ++ fwdC L.key L.time L.node.ac n.ac (callMsgs l.call)
         (l.emits.map (·.msg)) origin} := by
   rw [publish_eq, publish_ac_forwards]
   have hw : (Family.publish L origin (n, [.ac l])).wrappers = L.wrappers := by
@@ -226,8 +223,8 @@ noncomputable def acMsgS (S : Sym) (o : Obj) (m : Message N) : Sym :=
     S.c S.F S.hr S.time S.key
   { S with
     ac := r.1
-    outbox := S.outbox ++ emitC S.seen r.2
-    forwards := S.forwards ++ fwdC S.seen S.key S.time S.ac r.1 [m] (r.2.map (·.msg)) (some o) }
+    outbox := S.outbox ++ emitC r.2
+    forwards := S.forwards ++ fwdC S.key S.time S.ac r.1 [m] (r.2.map (·.msg)) (some o) }
 
 theorem Sym.Ok.see {S : Sym} (h : S.Ok) (o : Obj) : (seeS S o).Ok := h
 
@@ -244,10 +241,9 @@ theorem transition_ac (S : Sym) (rc : List (Family.ReleaseCheck N)) (Φ : Frame 
     (c : acH.Call) (A : State spH.n) (es : List (AC.Em spH)) :
     Family.transition (S.loc rc) (({(S.loc rc).node with ac := A} : NodeState acH),
       [.ac ⟨c, Φ, es⟩]) =
-        ({S with ac := A, outbox := S.outbox ++ emitC S.seen es} : Sym).loc rc := by
+        ({S with ac := A, outbox := S.outbox ++ emitC es} : Sym).loc rc := by
   unfold Family.transition emitC
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
-  rw [filter_signed]
   rfl
 
 /-- `Family.futureSlot`, computably. -/
@@ -287,12 +283,12 @@ theorem relayIf_eq (m : Message N) (a b : List Obj) :
 
 theorem ingest_ac {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) {o : Obj}
     {m : Message spH.n} (hn : o ∉ S.seen) (hf : ¬ futC S o) (hm : o.msg = .data (.ac m))
-    (ha : Wire.authentic o m) (ds : List (Wire.Item N × Nat)) :
+    (ha : Wire.authentic o m ∧ o.carried = []) (ds : List (Wire.Item N × Nat)) :
     Family.ingest (S.loc rc) o ds = (acMsgS S o m).loc rc := by
   have hf' : ¬ Family.futureSlot (S.loc rc) o := fun h => hf ((futureSlot_iff S rc o).1 h)
   unfold Family.ingest
   have hmd : ¬ Family.missingDependency (S.loc rc) o := by
-    rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi
+    rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
   rw [ite_eq_right (mt (forwarding_iff o).1 (by rw [hm]; exact Bool.false_ne_true)),
     ite_eq_right (show o ∉ (S.loc rc).seen from hn), ite_eq_right hf', ite_eq_right hmd]
   dsimp only
@@ -337,7 +333,7 @@ theorem ingest_relay (S : Sym) (rc : List (Family.ReleaseCheck N)) {o : Obj}
     (fun i h => by rw [hm] at h; cases h)
   unfold Family.ingest
   have hmd : ¬ Family.missingDependency (S.loc rc) o := by
-    rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi
+    rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
   rw [ite_eq_right (mt (forwarding_iff o).1 (by rw [hw]; exact Bool.false_ne_true)),
     ite_eq_right (show o ∉ (S.loc rc).seen from hn), ite_eq_right hf', ite_eq_right hmd]
   dsimp only
@@ -366,14 +362,14 @@ theorem Sym.Ok.fgAtt {S : Sym} (h : S.Ok) (o : Obj) (a : FG.Att N) : (fgAttS S o
 
 theorem ingest_fg (S : Sym) (rc : List (Family.ReleaseCheck N)) {o : Obj} {a : FG.Att N}
     (hn : o ∉ S.seen) (hm : o.msg = .data (.fg a)) (ha : o.auth = .signed a.val .fg)
-    (hw : a.WellFormed) (ds : List (Wire.Item N × Nat)) :
+    (hw : a.WellFormed ∧ o.carried = []) (ds : List (Wire.Item N × Nat)) :
     Family.ingest (S.loc rc) o ds = (fgAttS S o a).loc rc := by
   have hf' : ¬ Family.futureSlot (S.loc rc) o := not_future_of
     (fun v h => by rw [hm] at h; cases h) (fun v h => by rw [hm] at h; cases h)
     (fun i h => by rw [hm] at h; cases h)
   unfold Family.ingest
   have hmd : ¬ Family.missingDependency (S.loc rc) o := by
-    rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi
+    rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
   rw [ite_eq_right (mt (forwarding_iff o).1 (by rw [hm]; exact Bool.false_ne_true)),
     ite_eq_right (show o ∉ (S.loc rc).seen from hn), ite_eq_right hf', ite_eq_right hmd]
   dsimp only
@@ -419,10 +415,9 @@ def repChecks (k : Nat) (l : List (Family.ReleaseCheck N)) : List (Family.Releas
 
 /-! ## Parts, by structural recursion
 
-`o.parts` lists the carried tree unshared. Every honest object carries what its sender has seen,
-so that list grows exponentially along a run (a slot-4 proposal of HK carries 32 objects and has
-317347 parts). These recursions follow the tree instead: the kernel evaluates them once per shared
-subtree, so the kit evaluates them in place of any read of `o.parts`. -/
+`o.parts` lists the carried tree unshared. These recursions follow the tree instead: the kernel
+evaluates them once per shared subtree, so the kit evaluates them in place of any read of
+`o.parts`. -/
 
 mutual
 /-- Some part of an object passes `p`. -/
