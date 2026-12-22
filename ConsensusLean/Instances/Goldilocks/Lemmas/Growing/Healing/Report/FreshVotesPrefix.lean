@@ -77,7 +77,6 @@ theorem honest_prefix_of_finality_before_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts s)
     (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
@@ -108,7 +107,7 @@ theorem honest_prefix_of_finality_before_at
   have hstart : sp.ts (s + 1 : Nat) ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp hd _).2 (by rw [hslot])
   have hstep : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := AC.ts_succ s
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hd (ht.trans hmb)
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hd (ht.trans hmb)
   have hPhi := AC.frameIn_of_callAt hS.run.localRun hy hci
   have hheads' : ∀ x ∈ H (tr.time i), ∀ j ev,
       AC.VoteAt (tr.projAC.upTo (tr.time i)) x j ev → ev.msg.slot = s →
@@ -171,7 +170,6 @@ theorem honest_prefix_of_finality_before_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts s)
     (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
@@ -187,7 +185,7 @@ theorem honest_prefix_of_finality_before_at
     ell.frame.Anc B (AC.getHead sp e.readPoint ell.frame (tr.time i)
       (ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)))
       (AC.mergedVoteView sp e.readPoint ell.frame (s + 1)) s) := by
-  exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hf hcatch hnr
+  exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
     hm hmb hheads hy hc hes hB haB hK
 
 end Consensus.Goldilocks.Healing.Growing

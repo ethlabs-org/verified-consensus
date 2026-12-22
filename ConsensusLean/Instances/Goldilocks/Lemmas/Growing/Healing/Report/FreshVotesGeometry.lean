@@ -12,7 +12,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.W
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesRelay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.EarlyWitness
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Fresh-vote geometry over the shadow run and `Generic.FrameWindow`
@@ -35,13 +34,13 @@ variable {hold : Time}
 
 /-- A frozen competing child reflects into the actual proposer's full viable tree.
 (`FrameWindow.frozen_competitor_reflect_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem frozen_competitor_reflect_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
+theorem frozen_competitor_reflect_at {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (AC.gbar g))
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hm : AC.gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
     (hdesignated : z = proposer (s + 1))
@@ -84,7 +83,7 @@ theorem frozen_competitor_reflect_at [sp.toParams.fg.StockRule] {g ΔF b : Time}
   have hiph : tr.time ip ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
     rw [hti]; linarith only [sp.toParams.hΔ]
   have hvQ := Healing.Growing.proposal_parent_viable_full_frame_at hrun hnc hz'
-    (sp.toParams.fg.faults_lt_quorum_margin (hf _ (hrun.time_nonneg ip) (hti ▸ hpb))) hcp hcall
+    hf (hti ▸ hpb) hcp hcall
     (s := s + 1) (by rw [sp.slotTime_eq]; simpa only [ACParams.ts] using hti) hpay
   have hQt := hPhip.1.viableHeads_subset hvQ
   obtain ⟨⟨hBt, _⟩, _, W, hWV, hvW, hBW⟩ := hB
@@ -116,7 +115,7 @@ theorem frozen_competitor_reflect_at [sp.toParams.fg.StockRule] {g ΔF b : Time}
           (by rw [hti, hts]; linarith only [hm, sp.toParams.hΔ])
           (by rw [hti, hts]; linarith only [hqt]) hFW
       have hv' : W ∈ ellp.frame.viableHeads := viableHead_transfer_call_at hframe hrun hnc hz' hy
-        (sp.toParams.fg.faults_lt_quorum_margin (hf _ (hrun.time_nonneg ip) (hti ▸ hpb)))
+        hf (hti ▸ hpb)
         hipl hiph hil hhigh hcp hc.1 hvW hWp
       exact ⟨W, hWp, hv', hBW.mono hPhi.2⟩
     · obtain rfl := proposal_frame_unique_at hrun hnc hz hdesignated hactual hPs

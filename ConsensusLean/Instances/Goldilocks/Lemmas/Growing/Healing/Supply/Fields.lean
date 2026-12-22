@@ -98,10 +98,10 @@ private theorem warm_proposal_store_bounds_at [sp.toParams.fg.StockRule] {ini}
   rw [Trace.upTo_state tr z hle1] at hfr
   have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo _)).localRun
   obtain ⟨Q, hQ, hv, hroot⟩ :=
-    Healing.Growing.full_frame_viable_witness_at hrun hnc hzi (by
-      have : tr.time (j + 1) = sp.ts u := hj1
-      rw [this]
-      exact hf)
+    Healing.Growing.full_frame_viable_witness_at hrun hnc hzi
+      (certsAgree_of_margin hrun.toLocalRun fun _ _ hb =>
+        (Set.ncard_le_ncard (Set.compl_subset_compl.2 (hrun.antitone hb))).trans_lt hf)
+      (show tr.time (j + 1) ≤ sp.ts u from hj1.le)
   rw [← hfr] at hQ hv hroot
   have hd : (AC.acProposal sp (tu.projAC.state z (j + 1))
       (Node.frame (Node.tickStep proposer dg z (tu.state z j) (tu.time (j + 2)) x
@@ -239,7 +239,8 @@ theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finse
     Shadow.PU.Growing.proposal_report_follow_delayed_at (hframe.mono le_rfl hmax) hr hp.noColl
       ⟨hp.sync.deltaF, hp.sync.message, hp.sync.block, hp.sync.relay, hp.sync.signedRow,
       hp.sync.hold_le⟩
-      hp.awake hp.faults hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
+      hp.awake (quorumFacts_of_third hr.toLocalRun hp.faults).2
+      hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
       hcal hgap ht₀ hy hK
   refine ⟨i, R, hyi, (reportAt_iff_toFGAt hr hyi).mpr ⟨ell, hto⟩, (hts u).symm ▸ hlo,
     by rw [shiftDelay_eq_add, hts]; exact hhi, hPR, ?_⟩

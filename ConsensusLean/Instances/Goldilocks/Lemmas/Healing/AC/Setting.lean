@@ -60,7 +60,6 @@ structure HealthyBaseUpTo (K : CommitteeDict sp.n) (tr : GTrace sp FGP) (H : Set
   sync : SyncACWindowBefore H U (gbar g) b tr
   catchUp : CatchACWindowBefore tr H U (gbar g) (2 * sp.Δ) b
   awake : ∀ y ∈ H, ∀ t, gbar g ≤ t → t ≤ b → tr.awake y t
-  faults : 3 * Hᶜ.ncard ≤ sp.n - 1
   hsize : ∀ s, (K.committee s).ncard = sp.committeeSize
   hP : CommitteeP K tr H
   hT : CommitteeT K tr H

@@ -1,8 +1,7 @@
 module
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HeldSafetyAt
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesRelay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.WitnessFamily
@@ -34,7 +33,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.OptimisticFirstProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.UnanimousStep
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -154,21 +152,19 @@ private theorem optimisticLock_pair_compatible_at
   optimisticLock_pair_compatible_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
     hK.facts.hP hK.facts.hsize hx hy hf hd he
 
-private theorem proposal_root_viable_at [sp.toParams.fg.StockRule]
+private theorem proposal_root_viable_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    (hf : (H (tr.time i))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    (hnc : Compose.NoCollRun dg tr) {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b)
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell) :
     ell.frame.F ∈ ell.frame.viableTree ell.frame.tree := by
   have ht := hrun.time_nonneg i
   have hb : ∀ k < i, tr.time k ≤ tr.time i := fun _ hk => hrun.time_mono hk.le
   have hr := Compose.Growing.reachable_at hrun ht hy hb
   obtain ⟨_, _, _, _, _, ⟨Q, hQ, hheight⟩, _⟩ := Store.cache_invariants _ _ _ _ hr
-  have hFQ := Goldilocks.Store.F_anc_of_hmax_le_of_safe hr hr
-    (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl
-    (ProtocolBlocks.certsAgreeWith_of_safe hr hr hf
-      (Healing.Growing.held_atts_safe_at hrun ht hb hy ht hb hy le_rfl le_rfl))
-    hQ hheight.ge
+  have hFQ := hf.F_storeAnc_of_hj_lt hrun.toLocalRun
+    (Compose.Growing.honest_blocks_coherent hrun hnc) ht hib hb hy ht hib hb hy hQ
+    (hheight ▸ Healing.Store.hj_lt_hmax_of_reachable hr)
   rw [Compose.Growing.frame_of_projAC_at hrun hy hc, Node.frame_eq]
   have hPhi := Store.frame_realization _ _ _ _ hr
   refine Frame.mem_viableTree_iff.mpr ⟨hPhi.rooted.1, ?_, Q, ?_, ?_, ?_⟩
@@ -244,7 +240,6 @@ theorem optimistic_next_votes_of_windowWitness_at {K : AC.CommitteeDict sp.n}
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ))
     {s : Nat} (hm : gbar g ≤ sp.ts s)
     (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
@@ -263,7 +258,7 @@ theorem optimistic_next_votes_of_windowWitness_at {K : AC.CommitteeDict sp.n}
     (hXQ : Anc (tr.HonestBlocksAt H) X Q) (hK : CommitteeHalfUpTo tr H K g b) :
     ∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e →
       e.msg.slot = s + 1 → AC.VoteExtends (tr.HonestBlocksAt H) e.msg X := by
-  apply next_votes_of_windowWitness_at hrun hnc hsvc hawake hf hcatch hm le_rfl hmb
+  apply next_votes_of_windowWitness_at hrun hnc hsvc hawake hcatch hm le_rfl
     hw hat hcw hQw hW hfin hXQ
   intro y i ell e hy hcast hs hhi hFX hviab ih
   have ht0 := hrun.time_nonneg i
@@ -369,7 +364,6 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_o
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (_hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ))
     {s : Nat} (hm : gbar g ≤ sp.ts s) (hmb : sp.ts (s + 1 : Nat) ≤ b)
     {X Q D : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -397,7 +391,6 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_o
   have ht0 := hrun.time_nonneg i
   have hib : tr.time i ≤ b := hti ▸ hmb
   have hlo : sp.ts s ≤ tr.time i := by rw [hti, hts]; linarith
-  have hfq := sp.toParams.fg.faults_lt_quorum_margin (hf _ ht0 hib)
   have hU := Compose.Growing.honestBlocksAt_coherent hrun hnc
   have subU := RunTrace.honestBlocks_upTo_subset hmono (H := H) ht0
   have hacG := Compose.Growing.goldilocks_ac_projection_from hrun hnc
@@ -433,7 +426,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_o
   have hQy : Q ∈ (tr.state y i).fg.tree := by
     rw [hfr, Node.frame_eq, Store.toFrame_tree] at hQt
     exact hQt.1
-  obtain ⟨hFQy, hvy⟩ := hW.held y i hy hlo hti.le hfq hQy
+  obtain ⟨hFQy, hvy⟩ := hW.held y i hy hlo hti.le hQy
   rcases Healing.witness_frame_of_held hrun hnc hy hc hQy hFQy hvy hXQ with
     hXF | ⟨-, hXt, hrootX, hQt', hvQ', hXQf⟩
   · exact hXF_case hXF
@@ -506,13 +499,12 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_o
 /-- An optimistic prefix reaches later honest calls through a window witness: the window-free
 core of `optimistic_later_heads_of_early_witness_at`. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_windowWitness_at
-    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
+    {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s N : Nat} (hm : gbar g ≤ sp.ts s) (hmb : sp.ts N + sp.Δ ≤ b)
     {X Q D : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -537,17 +529,17 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_
   intro r hrlo hrN
   have ht : sp.ts (s + 1 : Nat) ≤ sp.ts N :=
     (AC.ts_le_iff sp).2 (by exact_mod_cast hrlo.trans hrN)
-  have hbase := optimistic_next_votes_of_windowWitness_at hrun hnc hsvc hawake hf hcatch hm
+  have hbase := optimistic_next_votes_of_windowWitness_at hrun hnc hsvc hawake hcatch hm
     (by linarith) hx hopt hXD hw hat hcw hQw (hW.mono le_rfl (by linarith))
     (fun y i hy hlo hhi => hfin y i hy hlo (by linarith)) hXQ hK
   obtain ⟨hvote, hproposal⟩ := Shadow.PU.Growing.later_heads_of_windowWitness_at
-    hrun hnc hsvc hawake hf hcatch hnr hm hmb hw hat hcw hQw hW hfin hXQ hbase hK r hrlo hrN
+    hrun hnc hsvc hawake hcatch hnr hm hmb hw hat hcw hQw hW hfin hXQ hbase hK r hrlo hrN
   refine ⟨hvote, ?_⟩
   by_cases heq : r = s + 1
   · subst r
     intro y i ell hy hc hcall hti d pay hd
     exact Shadow.PU.Growing.optimistic_next_proposal_of_windowWitness_at
-      hrun hnc hsvc hawake hf hcatch hm (by linarith [sp.toParams.hΔ]) hx hopt hXD hw hat hcw hQw
+      hrun hnc hsvc hawake hcatch hm (by linarith [sp.toParams.hΔ]) hx hopt hXD hw hat hcw hQw
       (hW.mono le_rfl (by linarith [sp.toParams.hΔ]))
       (fun y i hy hlo hhi => hfin y i hy hlo (by linarith [sp.toParams.hΔ])) hXQ hy hc hcall
       hti hd hK
@@ -555,13 +547,13 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_
 
 /-- An early P-U viable witness propagates an optimistic prefix to later honest calls. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_early_witness_at
-    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
+    {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s N M : Nat} (hm : gbar g ≤ sp.ts s) (hmb : sp.ts N + sp.Δ ≤ b)
     {isTop : Prop} {J X Q D : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -591,20 +583,18 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_
     rw [Compose.Growing.frame_of_projAC_at hrun hw hcw, Node.frame_eq, Store.toFrame_tree] at h
     exact h.1
   exact Shadow.PU.Growing.optimistic_later_heads_of_windowWitness_at
-    hrun hnc hsvc hawake hf hcatch hnr hm hmb hx hopt hXD hw hat hcw hQw
-    (Healing.windowWitness_of_frameWindow hrun hnc hframe hw hQ hwit)
+    hrun hnc hsvc hawake hcatch hnr hm hmb hx hopt hXD hw hat hcw hQw
+    (Healing.windowWitness_of_frameWindow hrun hnc hframe hf hmb hw hQ hwit)
     (fun y i hy hlo hhi => hframe.finalized_below_descendant_at hrun hnc hy hw hw
-      (sp.toParams.fg.faults_lt_quorum_margin
-        (hf _ ((hrun.time_nonneg i).trans (le_max_left _ _)) (max_le (hhi.trans hmb)
-          (hahi.trans hmb)))) hlo hhi hQ hwit hQ .refl) hXQ hK r hrlo hrN
+      hf (hhi.trans hmb) (hahi.trans hmb) hlo hhi hQ hwit hQ .refl) hXQ hK r hrlo hrN
 
 /-- An honest cast is before its vote deadline, and its anchor is below a viable head of its
 frame. -/
-theorem supporter_anchor_viable_head_at [sp.toParams.fg.StockRule]
+theorem supporter_anchor_viable_head_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time}
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     {s : Nat} (hsb : sp.ts s + sp.Δ ≤ b) {L : AC.Blk sp.n (List (FG.Att sp.n))}
     {x : Fin sp.n} {i : Nat} (hx : x ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -624,8 +614,7 @@ theorem supporter_anchor_viable_head_at [sp.toParams.fg.StockRule]
   have hroot : ell.frame.Anc ell.frame.F L := by
     rw [hanchor]; exact AC.finalized_anc_getAnchor hPhi _ _
   have hvL : L ∈ ell.frame.viableTree ell.frame.tree := by
-    have hR := proposal_root_viable_at hrun hx
-      (sp.toParams.fg.faults_lt_quorum_margin (hf _ ht0 hib)) hc.1
+    have hR := proposal_root_viable_at hrun hx hnc hf hib hc.1
     have hRv : ell.frame.F ∈ ell.frame.viableTree ell.frame.tree := hR
     rcases hanchor ▸ AC.getAnchor_mem_union (Φ := ell.frame) e.readPoint (tr.time i) with h | h
     · rcases Frame.ancestorCandidate_iff.mp
@@ -638,7 +627,7 @@ theorem supporter_anchor_viable_head_at [sp.toParams.fg.StockRule]
 
 /-- An optimistic supporter's anchor propagates to independently honest later calls. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_supporter_later_heads_at
-    [sp.toParams.fg.StockRule] {s₀ s N M : Nat}
+    {s₀ s N M : Nat}
     {isTop : Prop} {J L D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -647,7 +636,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_supporter_later
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g ≤ sp.ts s) (hs₀ : s₀ ≤ s) (hsN : s + 1 ≤ N)
     (hmb : sp.ts N + sp.Δ ≤ b)
