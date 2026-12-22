@@ -102,8 +102,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   depends on it, and delivery clocks need no change: `lastClock_deliver` and `now_eq_lastClock` establish the
   receipt time from event order.
 - **Own membership is known at `init` only.** `Protocol.init` and `ChainShape.init` receive the node's own role
-  membership; `restore` receives only the own key, what `durable` kept and the restart time. The selection is fixed
-  before execution, so the membership given at `init` is the membership at every later restart: a protocol that
+  membership and the check of others' proofs; `restore` receives only the own key, what `durable` kept and the
+  restart time. The selection is fixed before execution, so the membership given at `init` is the membership at every later restart: a protocol that
   needs it after a restart keeps it in its durable state (`Durable`). Goldilocks does so: `acRestart` carries
   `mayVote`.
 
@@ -230,8 +230,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   event: a validator in `faultyAt t` is faulty for every event stamped `t`. A constant set is the static adversary.
 - **Ordinary keys, immediate compromise.** From its compromise on, the adversary holds the validator's signing key.
   It can sign objects that claim an earlier slot or role, since the claimed slot is not the signing time.
-  `Unforgeable` binds a signer honest at the delivery time, and membership (`Credentials`, or the protocol's own
-  check) binds every key, compromised or not.
+  `Unforgeable` binds a signer honest at the delivery time. `Credentials` binds every signer of a
+  non-delegated object inside a delivery; for delegated bodies, the protocol decides whether to check.
   No forward security and no corruption delay are modelled. A delay would need corruption requests as well as
   effective compromise, and it does not stop old-key forgery once the key is extracted.
 - **Charging at consumption.** An honest signature made at `t` and consumed at `d` could be counted twice if its
