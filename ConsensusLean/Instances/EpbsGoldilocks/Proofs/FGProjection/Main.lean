@@ -42,6 +42,30 @@ theorem attestation_in_view {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPar
   subst auth
   rfl
 
+/-- A held block other than genesis is the beacon of an item in the reader's view, signed by the
+block's proposer for its slot. -/
+theorem block_in_view {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {E : Env V}
+    (rho : Model.Run (epbsFamily ep) E) (hn : 0 < (pubOf E).n) {v : V} {i : Nat}
+    {B : Beacon (Fintype.card V)} (hB : B ∈ (rho.stateBefore i v).st.node.fg.tree)
+    (hp : B.parent.isSome) :
+    ∃ o ∈ rho.ViewIdx v i, ∃ it, o.msg = .item it ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
+      B.input = it.input ∧ rho.signerOf o = some (rho.key B.proposer) := by
+  rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
+    ⟨o, ho, it, hm, ha, hBi, -⟩
+  · cases hp
+  have hs : rho.signerOf o = some (rho.key B.proposer) := by
+    obtain ⟨auth, msg, carried⟩ := o
+    change auth = _ at ha
+    subst auth
+    rfl
+  refine ⟨o, ?_, it, hm, ha, congrArg (·.input) hBi, hs⟩
+  have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
+    (by rw [Obj.parts_eq]; exact List.mem_cons_self)
+  apply (rho.mem_viewIdx_iff).mpr
+  rcases (src_iff rho).mp H with ⟨j, hj, O, t, he, hp⟩ | ⟨j, hj, t, he, hp⟩
+  · exact ⟨j, O, hj, Or.inr ⟨t, he⟩, hp⟩
+  · exact ⟨j, o, hj, Or.inl ⟨t, he, hp⟩, Obj.Contains.refl o⟩
+
 /-- **The FG projection of an ePBS run.** -/
 theorem fgLocalRun {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     (r : (epbsSystem ep V).Run) (hn : 0 < (pubOf r.1).n) (hv : (epbsSystem ep V).Valid r)
