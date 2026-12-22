@@ -123,6 +123,8 @@ LICENSE                 Apache-2.0
 - [`docs/definition.md`](docs/definition.md): the definition of a correct protocol in full: every guarantee, the network rule, the regimes, the numbers, what the execution model fixes, and the scope.
 - [`docs/goldilocks-mapping.md`](docs/goldilocks-mapping.md): from each claim of the Goldilocks paper ([`goldilocks-claims.tex`](specs/goldilocks/tex/goldilocks-claims.tex)) to its Lean statement and proof.
 - [`docs/roadmap.md`](docs/roadmap.md): every milestone and its status.
-- [`docs/checks.md`](docs/checks.md) and [`docs/layout.md`](docs/layout.md): the checks, CI, and how the code is organised.
+- [`docs/layout.md`](docs/layout.md): how the code is organised, and where a new file goes.
+- [`docs/change-a-rule.md`](docs/change-a-rule.md) and [`docs/new-protocol.md`](docs/new-protocol.md): how to change a protocol rule, and how to add a protocol or a variant.
+- [`docs/checks.md`](docs/checks.md): the checks and CI.
 
 Licence: Apache-2.0 ([`LICENSE`](LICENSE)).

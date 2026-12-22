@@ -104,7 +104,7 @@ dispatch has no base): a pre-commit check on a free runner when the local machin
 
 `lake test` checks every cited name (`ConsensusLeanTest/Index.lean`) and compiles the review
 type/axiom pins (`ConsensusLeanTest/ReviewAxioms.lean`). Step 12 checks, without a build, that every name
-`docs/roadmap.md` and `docs/goldilocks-mapping.md` cite is in that index (as FLT's `checkdecls`
+that the pages of `doc_name_files` (`scripts/boundaries.toml`) cite is in that index (as FLT's `checkdecls`
 checks its blueprint) (`scripts/check-docs.py`). `--no-build` skips compilation but still
 uses Lake's freshness gate, so stale artifacts fail. Snapshot/extension updates fail deliberately so
 their diff is reviewed; CI refuses update flags and `--no-build`, and checks that the tree stays clean.
@@ -132,13 +132,39 @@ and `FAIL[separate]` for an import of it from another library), step 2b and step
 `scripts/check-witness.sh` builds it with `lake build --wfail --iofail` and gates it as step 3b gates the tests: every
 declaration of the library, in the closure of its root, uses only `propext`, `Classical.choice` and `Quot.sound`
 (axiom-audit; a library with no module but its root has nothing to audit). It prints the build's wall time and peak
-memory. On ethlabs-box it runs itself as `job --heavy --mem 28G eth-consensus-lean witness` (`WITNESS_MEM`,
-`WITNESS_SCOPE` override; `WITNESS_NO_JOB=1` runs it in place) and returns at once: the result is in the job's log and
-in `$RUN_DIR/witness-result`. Like `check.sh` it restores unchanged modules from Lake's artifact cache, so a witness
-already built with the same inputs is not re-checked by the kernel; `WITNESS_FRESH=1` turns the cache off for the
-witness build, so its modules missing from the tree's build compile there. There is no CI workflow for it: the hosted runners this repository uses
-(`ubuntu-latest`) have 16 GB. An ePBS landing records the witness result in its landing report, next to `full.yml`,
-once the library holds a witness.
+memory. There is no CI workflow for it: the hosted runners this repository uses (`ubuntu-latest`) have 16 GB.
+
+**When a change needs it.** A change needs a passing witness build before it lands if it alters any file that
+`ConsensusLeanWitness` imports, directly or indirectly, or the toolchain, the build configuration or this check itself.
+That is about a quarter of the modules: most trusted definitions, the rules of both protocols, and the ePBS and shared
+lemmas that the witness runs use. Run this in the root of a checkout with the change committed and `origin/main` fetched.
+It prints the files that make the build necessary, and nothing if it is not needed. A deleted file is not printed, but
+the files that imported it had to change and are:
+
+```bash
+git diff --name-only --no-renames origin/main...HEAD | while read -r f; do
+  case $f in
+    ConsensusLeanWitness*|lakefile.toml|lake-manifest.json|lean-toolchain|scripts/check-witness.sh|scripts/AxiomAudit*)
+      echo "$f" ;;
+    ConsensusLean/*.lean|ConsensusLeanTest/*.lean) [[ -f $f ]] || continue; m=${f%.lean}
+      python3 -I scripts/module-cones.py cone "${m//\//.}" | grep '^ *ConsensusLeanWitness' >/dev/null && echo "$f" ;;
+  esac
+done
+```
+
+**How to run it.** In a job or on a machine with at least 32 GB for this build:
+
+```bash
+WITNESS_NO_JOB=1 LEAN_NUM_THREADS=6 scripts/check-witness.sh
+```
+
+The last line must be `check-witness: PASSED (ConsensusLeanWitness)`; with `RUN_DIR` set it is also written, with the
+commit, to `$RUN_DIR/witness-result`. The landing report records it for the exact commit, next to the `full` run. Like `check.sh`,
+the script restores modules from Lake's artifact cache, so the kernel checks again only what was not built before with
+the same inputs. That is enough for a landing. For a full recheck of the witness modules, build the library and the
+tests first, remove the witness modules from `.lake/build`, and add `WITNESS_FRESH=1`, which turns the cache off for
+the whole build. Without `WITNESS_NO_JOB=1`, on a machine
+with the `job` command, the script starts a job of its own (`WITNESS_MEM`, by default 28 GB, which can be too little).
 
 ## The statement pins and the comparator
 

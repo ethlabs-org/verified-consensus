@@ -1,6 +1,7 @@
 # Contributing
 
-How to add statements, proofs and instances. The working rules (branches, checks, landing, commit messages)
+How to add statements and proofs. To change a protocol rule, start with `docs/change-a-rule.md`; to add a
+protocol or a variant, with `docs/new-protocol.md`. The working rules (branches, checks, landing, commit messages)
 are in `AGENTS.md` and apply to everyone. The layout and its import rules are in `docs/layout.md` and
 `scripts/boundaries.toml`; what is trusted is in `TRUST.md`; the reasons behind the design are in
 `docs/decisions.md`.
@@ -20,15 +21,16 @@ A milestone statement is a `Prop` in `ConsensusLean/Statements/<M>.lean` (generi
 `ConsensusLean/Instances/<P>/Statements/<M>.lean` (instance, with one bundled parameter structure). It imports
 only Core, Spec and generic Statements (an instance's also its own Spec and, once it exists,
 `AsChainShape`; `scripts/boundaries.toml` is authoritative), so nothing proof-side changes how it
-elaborates. Only the Challenge statements are there (`docs/decisions.md` §"Trusted surface and Challenge scope"): a Goldilocks
-milestone that is not one (all but the obligations endpoint) is stated in the untrusted
+elaborates. Only what a reader must judge is there: the Challenge statements, the definitions they use, and the
+headline of a protocol that is not certified yet (`docs/decisions.md` §"Trusted surface and Challenge scope"). A Goldilocks
+milestone that is only a means to a headline is stated in the untrusted
 `ConsensusLean/Instances/Goldilocks/Milestones/Statements/<M>.lean` under the same import rule (plus the
 Milestones copies of those layers), proved by its `Proofs/<M>/Main.lean` and pinned by
 `ConsensusLeanTest/MilestoneAxioms.lean`. Write it at full strength: never a weaker version to be strengthened later.
 
 Each statement comes with:
 
-1. **A mapping entry** in `docs/<P>-mapping.md` (for Goldilocks: `docs/goldilocks-mapping.md`): reference →
+1. **A mapping entry** in `docs/goldilocks-mapping.md`, `docs/epbs-goldilocks-mapping.md` or the page of your protocol: reference →
    definition → milestone → Lean name, plus what the model leaves out. Write every Lean name fully qualified and
    list it in `ConsensusLeanTest/Index.lean` (``` example := ``Name ```): check.sh step 12 checks every
    `Consensus.`-prefixed token of the file, prose or code, so a rename fails the build. Only declarations can be
@@ -54,7 +56,7 @@ before proofs start. A commit that changes a statement and its proof together sa
   `Main.lean`, which proves the statement. Files import downward and siblings of the same milestone; a helper
   two files share moves to `Lemmas/`.
 - If milestone M needs N, M's `Main` proves `Stmt_N → Stmt_M` and imports `Statements.N`, not N's proofs.
-  The top-level `Main` (or `Instances/<P>/Main`) composes the milestones. Chains inside a milestone are fine.
+  The top-level `Main`, or for an instance the `Main` of its last milestone, composes them. Chains inside a milestone are fine.
 - No `sorry` and no axiom on `main`, anywhere in the library, `Solution` or the tests (check.sh step 3b). An
   unfinished proof stays on its work branch.
 - Files stay under 1,500 lines (Mathlib's soft bound, `linter.style.longFile`); an exception is a

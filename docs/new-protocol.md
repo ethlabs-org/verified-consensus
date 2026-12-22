@@ -1,0 +1,145 @@
+# Add a protocol or a variant
+
+How to add a variant of Goldilocks or ePBS, or a new protocol. [`layout.md`](layout.md) explains the folders. To
+change a rule for everyone, read [Change a protocol rule](change-a-rule.md) instead.
+
+Everything up to the last section is about a fixed validator set.
+
+**What it costs.** Writing down a new protocol is cheap: the rules and statements of ePBS are 11 files. Proving it
+correct is not: the ePBS proofs are about 600 files, although ePBS reuses the finality gadget, the frame and the node
+of Goldilocks. So choose the route that shares the most with what is already proved.
+
+## Choose a route
+
+| What you want | Route | Example |
+|---|---|---|
+| The same protocol with one more choice | 1. A parameter | `optimistic` and `deepDepth` in Goldilocks |
+| Another available chain on the same finality gadget | 2. A new instance on the shared node | ePBS |
+| A slot-based protocol of another kind | 3. A new chain shape | None is proved. Goldilocks uses this route inside its proofs. |
+| Another way to change the validator set | [The last section](#another-way-to-change-the-validator-set) | Dynasties |
+
+### Route 1: a parameter
+
+Add a field with a default to `Setup` or `ACParams` for Goldilocks, or to `EpbsParams` for ePBS, and use it in the
+rule. Then follow [Change a protocol rule](change-a-rule.md). No folder, layer or statement is new.
+
+A certified statement covers every value of a field, unless it says otherwise. So either prove the new values correct,
+or restrict the statement to the default. The quorum rule, for example, is a field that the certified statements fix
+to the stock two-thirds rule. A restriction changes a certified statement and needs its own review.
+
+### Route 2: another available chain on the shared node
+
+1. Define the state and the handlers of your chain, and put them together as a `NodeAC`: an `ACInterface`
+   (`Instances/Goldilocks/Spec/AC/Interface.lean`) at the payload of the shared node. ePBS does this in `epbsAC`
+   (`Instances/EpbsGoldilocks/Spec/AC.lean`), over the parameters `ACParams` that both protocols share.
+2. State the protocol directly as a `ProtocolFamily`: who signs in which role, what a message is, and what runs at a
+   tick, at a delivery and after a restart. Copy the structure of `Instances/EpbsGoldilocks/Spec/Family.lean`. You
+   need no chain shape.
+3. Reuse what holds for any available chain. `ProtocolBlocks` has the finality gadget, the frame and the node. What it
+   asks of your chain is `ACInterface.Requirements` (`Instances/Goldilocks/Milestones/Spec/AC/Interface.lean`): for
+   example, that heads extend the finalized block. `Instances/EpbsGoldilocks/Proofs/Compose` shows how to meet it.
+   `Instances/Goldilocks/Lemmas/Generic` has some results about healing and sleepy participation for any available
+   chain. ePBS uses little of it, so treat it as a start and not as a finished route. Some of its contracts, in
+   `Milestones/Statements/Generic`, are not proved, and say so.
+4. Prove the rest for your chain: votes, locks, confirmation, message delivery, and each regime. **This is most of the
+   work, and nothing shared does it for you today.** The Goldilocks proofs about its available chain are about its own
+   rules, and ePBS proves its own from the start.
+
+### Route 3: a chain shape
+
+A `ChainShape` (`Spec/Shape/Shape.lean`) describes a protocol by its slots, duties, committees and one state machine.
+If it meets `ShapeObligations` (`Spec/Shape/Obligations.lean`), `ShapeObligations.correct` in
+`ConsensusLean/Main.lean` gives the system-level `CorrectProtocol`. This saves the generic part of the proof: runs,
+logs, and the step from claims about chains to claims about ledgers. Proving the obligations is still the main work.
+
+`ConsensusLean/Examples/Shape/` shows how to write the timing contract of three other protocols. They are examples of
+the numbers only; no protocol is defined or proved there.
+
+## State what is correct
+
+Write the statement before the proofs, in `Instances/<P>/Statements/`, at full strength
+([`CONTRIBUTING.md`](../CONTRIBUTING.md#statements)). Use the generic definitions, not a copy of them:
+
+- `Leaders` (`Spec/Model/Leaders.lean`): the slot grid, who proposes in each slot, and the committee that the
+  assumptions are about.
+- `Advert` (`Spec/Correct.lean`): the protocol's numbers, such as its latency and healing time, and its leader
+  patterns.
+- `AlwaysCorrect`, `SleepyCorrect` and `HealthyCorrect` (`Spec/Correct.lean`), which say what is guaranteed for a
+  protocol, its leaders and its advert.
+- `Occurs` (`Spec/Occurs.lean`), which says that the assumptions can really be met.
+
+`EpbsCorrect` and `EpbsRegimesOccur` (`Instances/EpbsGoldilocks/Statements/Correct.lean`) are the shortest example.
+
+**A finished proof does not make a statement certified.** Certified means that it is in `Challenge.lean`. Until that
+is decided, prove it, pin its type and axioms in `ConsensusLeanTest/MilestoneAxioms.lean`, and write "proved, not
+certified" wherever you mention it. Do not add its module to `milestone_statements_modules` in
+`scripts/boundaries.toml`: every closed statement of a module in that list must be in `Challenge.lean`.
+
+## Register the new folders
+
+`scripts/check-boundaries.py` names most of what is missing. In `scripts/boundaries.toml`:
+
+- One `[[layer]]` each for `Spec`, `Statements`, `Lemmas` and every `Proofs/<M>`, and one for `Milestones` if you have
+  statements that only the proofs use. `Spec` and `Statements` are `protected = true` and `expose = true` and carry a
+  `surface` name. `allow` lists only the layers directly below.
+- Your topmost layers in the `allow` list of the layer `Test`: `Statements` at first, later the `Proofs` layers above
+  it. Without this no test may import them, and `MilestoneAxioms` cannot pin your theorem.
+- Under `[checks]`: the surface name in `protected_surfaces`, the rule and statement folders in `trusted_paths` and
+  `readback_paths`, the proofs folder in `proofs_component_prefixes`, and the mapping page in `doc_name_files`.
+- The proofs folder in `milestone_parents`, at the top of the file, once its first layer exists. An entry that matches
+  no layer fails.
+- An `[[exception]]` with a reason if you need a lemma file of another protocol. Prefer to move the lemma to
+  `ProtocolBlocks`.
+
+Nothing is needed under `[[independence]]`: a new folder counts as fixed-set code by default.
+
+And outside it:
+
+- `scripts/mk-roots.sh`, then `RUN_DIR="$(mktemp -d)" scripts/check.sh --update-snapshot`, which writes the snapshot
+  of the new surface and then fails on purpose. Review the snapshot like code.
+- The protocol text in `specs/<protocol>/tex/` and a mapping page `docs/<protocol>-mapping.md`, both in lower case as
+  for `epbs-goldilocks`. Every declaration that the page names goes into `ConsensusLeanTest/Index.lean`.
+- [`TRUST.md`](../TRUST.md): the protected layers, the reading order of the new files, and the list of surfaces, which
+  [`checks.md`](checks.md) repeats.
+- Tests in `ConsensusLeanTest/<P>/`: the witnesses and the finite model that
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md#statements) asks for, one concrete run that finalizes a block, and one test
+  for every rule that rejects something.
+
+Then run the checks as in [step 6 of the other guide](change-a-rule.md#6-update-the-records-and-run-the-checks).
+
+## Another way to change the validator set
+
+**What exists here is proved, not certified.** The dynasty folders are listed in
+[`layout.md`](layout.md#changing-validator-sets).
+
+What it means to be correct is stated once, in `Instances/Goldilocks/TableRule/Statement.lean`, for any way of
+changing the set. A way of changing it is a `Mechanism` (`TableRule/Spec.lean`); dynasties are one, in
+`DynastyRule/Spec.lean`. Read those definitions there, including what the header of `Statement.lean` says it does not
+cover.
+
+For a second mechanism:
+
+1. Define it in a folder of its own beside `Instances/Goldilocks/DynastyRule/`, with a headline that applies the
+   shared statement to it. Do not change the definitions in `TableRule` for its sake: both existing headlines use
+   them. `ConsensusLeanTest/Valset/Mechanisms.lean` has small examples of other mechanisms.
+2. Give the protocol the quorum rule of your mechanism, as `withDynasties` does in the two headline files. No rule of
+   the protocol itself changes.
+3. Prove what the fixed-set proofs ask of a quorum rule (`QuorumFacts`, in
+   `Instances/Goldilocks/Milestones/Spec/Run/Growing/QuorumFacts.lean`), and then what the statement says about the
+   set itself, for example when a request takes effect.
+4. For ePBS, put the headline in a file beside `DynastyHost.lean`. It needs `epbsHost`, which says where the ePBS
+   state holds the node. That definition is in `DynastyHost.lean` today, so first move it to a protected file that
+   does not import dynasties, as `TableRule/Host.lean` is for Goldilocks.
+5. Register the folders as above, with a surface name of their own, except that `milestone_parents` and
+   `proofs_component_prefixes` already cover new folders under `Instances/Goldilocks/Proofs`. **Add each new folder to
+   `exclude` of the entry `static` under `[[independence]]`**; until then the check fails, because every other folder
+   must stay independent of changing validator sets.
+
+**This is expensive today.** `Lemmas/TableRule` holds for every mechanism. A few lemmas of `Lemmas/DynastyRule` do
+too, but most are about dynasties in particular. Expect about 25 new files for Goldilocks and about 10 more for ePBS.
+If you need a general lemma from `Lemmas/DynastyRule`, move it to `Lemmas/TableRule` rather than import one mechanism
+from another. The layer `Lemmas.TableRule` may import little today, so some lemmas need a wider `allow` there;
+`check-boundaries.py --closure-base origin/main` shows what an `allow` edit permits.
+
+A larger change to Goldilocks itself also reaches these proofs, since they use the fixed-set ones, and can touch
+hundreds of files in total.

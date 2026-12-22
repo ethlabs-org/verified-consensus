@@ -3,8 +3,9 @@
 Rules for AI agents and humans changing this repository. `CLAUDE.md` is a symlink to this file.
 
 Read first: `README.md` (the review statement), `TRUST.md` (what is trusted and what each check
-does), `CONTRIBUTING.md` (how to write statements and proofs, style), `docs/roadmap.md` (milestones and their
-status) and `docs/decisions.md` (the design rationale). Checks and CI tiers: `docs/checks.md`.
+does), `CONTRIBUTING.md` (how to write statements and proofs, style),
+`docs/layout.md` (what each folder is for), `docs/change-a-rule.md` and `docs/new-protocol.md` (the two common
+tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` (the design rationale). Checks and CI tiers: `docs/checks.md`.
 
 ## Working on this repository
 
