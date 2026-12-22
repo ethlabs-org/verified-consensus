@@ -29,11 +29,12 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # HEAD targets of a warm proposal in report_follow's window
 
-`heads_target_proposal_of_window` with its per-cast older-split readiness supplied by
-`olderSplitReady_of_window`, from the early seed (`acHealing_report_follow_of_earlySeed`), and the
-seedless route (`acHealing_report_follow_of_window_warm`): the same core
-(`heads_target_proposal_of_carries`) fed by the window's warm-margin inputs, each named after the
-lane export that will supply it (`WarmWindowInputs`). -/
+Every honest HEAD of a warm proposal's slot targets the proposal
+(`heads_target_proposal_of_frameWindow_warm_nodeFloor`): `heads_target_proposal_of_carries_at` with
+the lock carries of the window and the older-split readiness of `olderSplitReady_of_window`. Its
+premises include the projected FG run and the parts of `WarmFloorInputs`. A report above the
+proposal follows (`acHealing_report_follow_of_window_warm_nodeFloor`) from three suppliers: the
+projected FG run, the fast-lock carry of the window (`WindowFastCarry`) and `WarmFloorInputs`. -/
 
 public section
 
@@ -51,9 +52,9 @@ private theorem netService_mono {g z z' : Time} (h : NetService r g z) (hz : z' 
 /-! ## The seedless route -/
 
 /-- **The seedless window inputs of the node-floor route**
-(`heads_target_proposal_of_frameWindow_warm_nodeFloor`): as `WarmWindowInputs`, with the proposer's
-node-form floor of every warm proposal (`ProposerNodeFloorPrev`) in place of `walkHeadViable`.
-`deadlineDemotedSupport` and `keptDemotedLockBelow` are those of `WarmWindowInputs`. -/
+(`heads_target_proposal_of_frameWindow_warm_nodeFloor`): the proposer's node-form floor of every
+warm proposal (`ProposerNodeFloorPrev`), and for locks whose effective target is not their target,
+the support at a deadline cast and the kept locks below the proposal. -/
 structure WarmFloorInputs (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop where
   proposerNodeFloor : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot →
     Q.slot + 1 ≤ N → ProposerNodeFloorPrev r i Q
@@ -164,12 +165,11 @@ theorem warmFloorInputs_of_demoted {g : Time} {s₀ N M : Nat} {top : Prop}
   exact proposerNodeFloorPrev_of_window hh hW hQ (by omega) (hmono (by omega))
     (by linarith only [hmono (show Q.slot ≤ N by omega), hΔ])
 
-/-- **Honest HEADs of a warm proposal's slot target it, from the node floor**: as
-`heads_target_proposal_of_frameWindow_warm`, with the proposer's floor as a node-form input
-(`ProposerNodeFloorPrev`) in place of the walk-head viability of `WarmWindowInputs`, the prefix
-callbacks asked only at deadline casts (`heads_target_proposal_of_carries_at`) and supplied with no
-floor (`deadline_prefix_of_frameWindow_warm_at`), and the demoted-lock support `hDem` and kept
-demoted locks `hKept` of the proposal as inputs. The growing FG run of the projected trace (`run`,
+/-- **Honest HEADs of a warm proposal's slot target it, from the node floor**: the proposer's
+floor is a node-form input (`ProposerNodeFloorPrev`), the prefix callbacks are asked only at
+deadline casts (`heads_target_proposal_of_carries_at`) and supplied with no floor
+(`deadline_prefix_of_frameWindow_warm_at`), and the demoted-lock support `hDem` and kept
+demoted locks `hKept` of the proposal are inputs. The growing FG run of the projected trace (`run`,
 supplied by `fgLocalRun`) is a premise. -/
 theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M : Nat}
     {top : Prop}
@@ -238,8 +238,8 @@ theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M
           hQV hReady))
     hKept (olderSplitReady_of_window hh hnet hbH hg hQ hwarm hQN)
 
-/-- **Main's healing report input on the node-floor route**: as
-`acHealing_report_follow_of_window_warm`, with the HEAD targets from
+/-- **Main's healing report input on the node-floor route**:
+`acHealing_report_follow` with the HEAD targets from
 `heads_target_proposal_of_frameWindow_warm_nodeFloor` and the window inputs `WarmFloorInputs`. The
 projected FG run of a clean run (`run`) is a premise; `fgLocalRun` supplies it. -/
 theorem acHealing_report_follow_of_window_warm_nodeFloor

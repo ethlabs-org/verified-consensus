@@ -607,7 +607,7 @@ theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetService r g z
 progress through heal and service through the horizon, an honest signature above the
 snapshot height, hence a reset strictly after the snapshot, occurs within the reset
 coefficient (stock `HealingEdges.lean:exists_reset_within`, `PreparationReset.lean:204–220`).
-D2's `report_follow` is the `ACHealing` field. -/
+`acHealing_report_follow_of_window_warm_nodeFloor` proves the premise `hrf`. -/
 theorem reset_within_of_rise
     (hrf : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
@@ -752,8 +752,11 @@ theorem reset_within_of_rise
   exact ⟨y, j, att, fun hf => hy (r.2.faultyAt_mono (max_le hczh (hjT.trans hTz)) hf), hs, hlt,
     hjT⟩
 
-/-- **The drain budget from the followed reports and service.** `ResetHealBudgetSupply` from the
-`report_follow` field of `ACHealing` and network service through the horizon. -/
+/-- **The drain budget from the followed reports and service.**
+`AnyRule.ResetHealBudgetSupply` from two premises: the conclusion of
+`acHealing_report_follow_of_window_warm_nodeFloor` (`hrf`), and for every healthy run
+network service and no honest restart later than `max g 0`, both through any `z ≤ r.2.horizon`,
+and catch-up (`hservice`). -/
 theorem resetHealBudgetSupply_of_rise
     (hrf : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,

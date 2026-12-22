@@ -61,43 +61,6 @@ def ResetHealBudgetSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq 
       max g 0 + 4*r.1.ΔAC ≤ slotStart r B.slot ∧ slotStart r B.slot + 6*r.1.ΔAC ≤ r.2.horizon ∧
       slotStart r B.slot + 6*r.1.ΔAC + 2 ≤ heal
 
-/-- D2's three actual-report and height suppliers are separate from D1's bounded
-existence result. `heal_after_reset` consumes that reset, not an arbitrary timestamp.
-Exercise with a bounded healthy proposal gap, a nontrivial report, the following
-proposal and a later pair of honest proposals beyond the drain. -/
-structure ACHealing (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
-  report_in_frame : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r → ∀ y i,
-    r.2.point.HonestAt y (evtTime r i) → ReportInFrame r y i
-  proposal_height : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ lo hi M top J,
-    FrameWindow r lo hi M top J → ∀ i B, Proposed ep r i B →
-    lo ≤ evtTime r i → evtTime r i ≤ hi →
-    let y := r.2.key B.proposer
-    r.2.point.HonestAt y (evtTime r i) →
-    (r.2.point.faultyAt (evtTime r i)).card < 2*(Family.params (Reads.atCut r y i)).toParams.fg.q -
-      Fintype.card V → ∃ p e o, (eventLog r y i)[p]? = some e ∧
-      e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) ∧
-      let pre := fgBeforeCall r y i p
-      let post := fgBeforeCall r y i (p+1)
-      pre.hmax - 1 ≤ (post.σ B.root).h ∧ pre.hj < (post.σ B.root).h
-  report_follow : ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
-    CatchRun r g (2*r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
-    FrameWindow r (slotStart r s₀) (slotStart r N + 2*r.1.ΔAC) M top J →
-    max g 0 + 4*r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2*r.1.ΔAC ≤ b →
-    ∀ i B, HonestProposal r i B → s₀ + 2*ep.k ≤ B.slot → B.slot + 1 ≤ N →
-    ∀ y, r.2.point.HonestAt y (slotStart r (B.slot+1) + 2*r.1.ΔAC) →
-    ∃ j p Φ E R, ReportEntry r y j p Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
-      R ∈ HonestBlocks r ∧ slotStart r B.slot ≤ evtTime r j ∧
-      evtTime r j ≤ slotStart r (B.slot+1) + 2*r.1.ΔAC ∧ Goldilocks.Anc (HonestBlocks r) B R ∧
-      ∀ w k, r.2.point.HonestAt w (evtTime r k) → ∀ e ∈ eventLog r w k, ∀ ℓ, e.cut = .ac ℓ →
-      ℓ.call = .proposal → ∀ d h, ((epbsAC (Family.params (Reads.atCut r w k))).proposal
-        e.acPre ℓ.frame (evtTime r k)).2 = some (d,h) →
-      slotStart r (B.slot+3) ≤ evtTime r k → evtTime r k ≤ slotStart r N →
-      ∃ D ∈ ℓ.frame.tree, eraseBlock D = d.head ∧ D ∈ HonestBlocks r ∧
-        Goldilocks.Anc (HonestBlocks r) R D
-  reset : ResetHealBudgetSupply ep V
-  heal_after_reset : ∀ (r : (epbsSystem ep V).Run) g a u z,
-    CleanRun r → (∃ avail, Relayed r avail) → DrainedAt ep r g a u z → HealedFrom r u z
-
 /-- Once there is a drained honest opening, the opening beacon is covered and ready
 readers agree. A later proposal's binding may be EMPTY or FULL; no PTC majority
 is assumed. Witness using an honest opening followed by two distinct ready reads. -/

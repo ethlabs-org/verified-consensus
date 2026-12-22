@@ -21,8 +21,8 @@ public section
 
 /-! # `report_follow` from the same-reader midpoint and the fast-lock carry
 
-The `ACHealing.report_follow` field (Milestones/Statements/Healing.lean) for one run and one
-frame window. A reader honest at the close `ts(B.slot + 1) + 2Δ` of a warm honest proposal `B`
+`reportFollow_of_heads_locks` for one run and one frame window; `acHealing_report_follow` states it
+for all runs. A reader honest at the close `ts(B.slot + 1) + 2Δ` of a warm honest proposal `B`
 reports a raw source `R` above `B`, holding `B`'s PENDING fast lock of slot `B.slot` at the
 report (`SameReaderReport`, the same-reader midpoint; D2's `same_reader_report_of_close_inputs`
 from the close inputs). A later honest proposal then extends `R`: below its frame's finalized
@@ -50,7 +50,7 @@ def SameReaderReport (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop :=
       (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPre.locks ∧ B.slot + 1 ≤ expiry
 
 /-- **`report_follow` for one run and window**, from the same-reader midpoint and the
-frame-window fast-lock carry: the conclusion of the `ACHealing.report_follow` field. -/
+frame-window fast-lock carry: the conclusion of `acHealing_report_follow`. -/
 theorem reportFollow_of_parts {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hsame : SameReaderReport r s₀ N)
     (carry : WindowFastCarry r g b s₀ N M top J) :
@@ -146,7 +146,7 @@ theorem sameReaderReport_of_close {g b : Time} {s₀ N : Nat} (hh : RunHealthy r
   exact ⟨hview i B hB hwarm hBN y j q e ℓ hj hy he hc ht, expiry, hl, by omega, by omega⟩
 
 /-- **Named input: the proposal's own accepted cut, with its height** (the
-`ACHealing.proposal_height` field's conclusion at the proposer's event at `ts(B.slot)`, with the
+conclusion of `own_proposal_height` at the proposer's event at `ts(B.slot)`, with the
 AC call that follows the accepted block cut). -/
 def ProposalAcceptHeight (r : (epbsSystem ep V).Run) (B : Beacon (Fintype.card V)) : Prop :=
   ∃ (k q : Nat) (e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) k))),
@@ -422,8 +422,8 @@ theorem closeLock_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
 
 /-- **`report_follow` for one run and window from its remaining inputs**: the proposal
 heights, the HEAD targets and the close readers' stored locks of the warm honest proposals,
-and the frame-window fast-lock carry: the `ACHealing.report_follow` field for one run and
-window. -/
+and the frame-window fast-lock carry: the conclusion of `acHealing_report_follow` for one
+run and window. -/
 theorem reportFollow_of_close_inputs {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) (hb : b ≤ r.2.horizon)

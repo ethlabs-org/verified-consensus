@@ -17,10 +17,12 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Healing after the reset in a drained run
 
-`ACHealing.heal_after_reset` (Milestones/Statements/Healing.lean:97) in a clean, admissible,
-drained run, with no named input. The adjacent proposal's own engine view, `AdjacentViews` (its
-accepting floor above the earlier proposal, or that proposal viable in its proposal frame and
-comparable with its walk domain), is proved at gap one (`adjacentViews_of_drained`).
+`heal_after_reset_of_drained`: in a clean run drained from slot `u`, let `B` and `C` be honest
+proposals with `u ≤ B.slot < C.slot` and `slotStart(C.slot) + 6ΔAC ≤ z`. Then `C` extends `B`
+(`HealedFrom`). There is no named input. The adjacent proposal's own engine view,
+`AdjacentViews` (its accepting floor above the earlier proposal, or that proposal viable in its
+proposal frame and comparable with its walk domain), is proved at gap one
+(`adjacentViews_of_drained`).
 Honest HEADs of a post-drain proposal's slot target it (`heads_target_proposal_of_drained`); the
 gap-two and later parent transfer follows from that (`finalParentTransfer_of_line`,
 `finalGapTwoInputs_of_heads`, `finalParentLine_of_heads`). -/
@@ -181,8 +183,8 @@ theorem adjacentViews_of_drained {g a z : Time} {u : Nat} (hclean : CleanRun r)
     rw [hslotL, Nat.add_sub_cancel] at hls
     exact recent l hl hls
 
-/-- **Healing after the reset in a drained run** (`ACHealing.heal_after_reset`), with no named
-input: the adjacent proposal views from `adjacentViews_of_drained`, HEAD targets from
+/-- **Healing after the reset in a drained run** (`HealedFrom`), with no named input:
+the adjacent proposal views from `adjacentViews_of_drained`, HEAD targets from
 `heads_target_proposal_of_drained`, and the short-horizon parent transfer from them
 (`finalParentTransfer_of_line`). -/
 theorem heal_after_reset_of_drained (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat)
