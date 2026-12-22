@@ -14,17 +14,15 @@ The two sets of lanes barely meet. 5 files are in both, and there the message ed
   the offline lane (3 and 4) changes the outage-row hypotheses, as its last files.
 
 **The base is `work/epbs-next`**, which has the new message rules and the quorum rule field. The file lists and sizes
-below come from a text search of 236a02dbc0. Up to 9b35ac35e0 the branch gained the dynasty files, comments and the
-move of four modules, and nothing that changes a lane. Declarations on the confirmed dead-code list are left out.
-The deletion removes three files of lane 5, which are off its list; the declaration counts are regenerated on the new head.
+below come from a text search of ad2fdeb378, after the deletion of the dead proofs.
 
-**What fails on the base was measured.** All 613 ePBS proof modules were built in a scratch tree; each declaration
+**What fails on the base was measured.** All 587 ePBS proof modules were built in a scratch tree; each declaration
 that failed got a `sorry` in place of its proof, and the build was repeated until the rest built.
 **63 declarations (3,000 lines) fail because of the message rules, and 77 (5,319 lines) because they need the stock
 rule.** This is less than a lane has to do, for two reasons. A stubbed proof hides a statement that is now
 false. And a proof that only passes a fault count along still builds, although dynasties cannot use it.
 
-**The stubbed tree is on `work/epbs-next-stubs` (d00500e43a), a scratch branch that never lands.** Lake does not build a file
+**The stubbed tree is on `work/epbs-next-stubs-ad2fdeb378` (d099c87439), a scratch branch that never lands.** Lake does not build a file
 whose import fails, so without it a lane cannot build its files until all lower ones are repaired. Take the stubs of the
 lower files from there while you work, and drop them before you push.
 
@@ -61,22 +59,25 @@ Claude not to open or search them. And give such a thread this file alone: the o
 The specification change is done on the base: the message rules, the field `EpbsParams.quorum`, and the premise in
 `EpbsGoldilocksCorrectAll` that names the stock rule.
 
-1. **The dead proofs go.** 1,090 dead ePBS declarations (24,322 lines) are still on the base. If they stay, the lanes
-   repair proofs that nobody uses.
-2. M1 and quorum lane 0 run, one thread each. **Lane 0 proves the four facts of `StockFacts` before the sweep starts**
-   (`prototypes/sweep/Sweep.lean` on `work/epbs-sweep-statements`): `QuorumFacts` on a healthy run, `FaultyFail` on a
-   sleepy and on an outage run, and `CertsAgree` when fewer than `2q − n` validators are faulty. The old statements
-   follow from the new ones only with these. If one fails, the sweep stops.
+1. **The dead proofs are gone** (ad2fdeb378).
+2. M1 and quorum lane 0 run, one thread each. M1 starts after the merge of the one-delay change, which converts
+   `FGAttObj` and other M1 files first. **Lane 0 has proved the four facts of `StockFacts`** (`Lemmas/StockFacts` on
+   `work/epbs-stock-facts`, 186fcc0ee1): `healthy_quorumFacts`, `sleepy_faultyFail`, `outage_faultyFail` and
+   `certsAgree_of_faultCount`, with `storesFG_runTrace`. They discharge `StockFacts` in `prototypes/sweep/Sweep.lean`
+   (`work/epbs-sweep-statements`) completely, so under the stock rule every old statement follows from the new ones and
+   the sweep can start. On this base they take `[ep.Stock]` and need `Forwarding`, `Provenance/Held`,
+   `FGProjection/ProposalReady` and `Adequate/Envelopes` to build. Lane 0 may make the smallest repairs there; M1 owns
+   the first three files.
 3. **The premise sweep: one thread changes the shared premises**, before the lanes that run beside each other. It edits
    no trusted file:
-   - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 188 declarations in 78 files. A lemma for every
+   - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 187 declarations in 78 files. A lemma for every
      `avail` is specialised to `availFromSamples`, not deleted.
-   - The healthy premise of the proofs loses the count (section "The healthy premise"). 169 files state it, and 107 of
+   - The healthy premise of the proofs loses the count (section "The healthy premise"). 158 files state it, and 101 of
      them are in no quorum lane, so no lane would reach them otherwise.
-   - The proofs take the height as a parameter (section "Reset height"). 71 files. The trusted `resetHeight`, `IsReset` and
+   - The proofs take the height as a parameter (section "Reset height"). 70 files. The trusted `resetHeight`, `IsReset` and
      `ResetPremisesUpTo` do not change.
 
-   Together 207 files. `prototypes/sweep/STATEMENTS.md` has the new statements beside the old ones, which stay and are
+   Together 196 files. `prototypes/sweep/STATEMENTS.md` has the new statements beside the old ones, which stay and are
    derived. The commit message records the restatement.
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
@@ -91,10 +92,15 @@ library `ConsensusLeanWitness`, and `EpbsGoldilocks/Healthy/Drain` in it unfolds
 `Model.Run.node_induction` (`work/fradamt/node-induction`, c59a3ce29a, not on the base yet) proves a property
 of one node at every cut. The caller supplies the start and the node's ticks, deliveries and restarts; the
 events of other nodes are handled. **Use it only in files that the lane rewrites anyway, and only once it is
-on the base.** Do not open another file for it. After the dead-code deletion 74 ePBS files still split the
-events by hand with `stateBefore_succ`, and 18 of them are in a lane. The list, with two files that the
-deletion clears, is in
+on the base.** Do not open another file for it. 73 ePBS files still split the
+events by hand with `stateBefore_succ`, and 29 of them are in a lane. The list, made before the deletion, is in
 `/srv/runs/fradamt/decoupled-consensus/reorg/proof-review/epbs-event-splits.txt`.
+
+## Rule for every lane: docstrings that name deleted declarations
+
+**Reword a docstring or comment that names a deleted declaration, in the files that the lane changes anyway.** There is no separate
+pass for it. `/srv/runs/fradamt/decoupled-consensus/reorg/epbs-stale-docstrings.tsv` lists 308 mentions in 122 files.
+They were found by name, so some may be false hits.
 
 ## Rule for every lane: when an attestation arrives
 
@@ -112,8 +118,8 @@ part of an object that is not a block.
 | lane | files | declarations | their lines | of these fail on the base | their lines | work |
 |---|---|---|---|---|---|---|
 | M1. Where objects come from | 12 | 66 | 1,204 | 10 | 369 | carried objects are one level deep, so the closure invariants become direct |
-| M2. Publication and delivery | 28 | 136 | 2,948 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
-| M3. Users of `backed` and of the signed history | 34 | 51 | 2,175 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
+| M2. Publication and delivery | 28 | 136 | 2,952 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
+| M3. Users of `backed` and of the signed history | 30 | 51 | 2,182 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
 
 `Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back.
 
@@ -146,14 +152,14 @@ message rules let it fail, `skip` must say that the engine refused the candidate
 
 | lane | order | files | declarations that count | their lines | callers that pass a bound | their lines | fail on the base |
 |---|---|---|---|---|---|---|---|
-| 0. Store lemmas | first, alone | 9 | 14 | 544 | 6 | 701 | 9 |
-| 1. Reset | after 0 | 13 | 44 | 2,400 | 13 | 473 | 13 |
-| 2. Healthy | after 0, beside 1 | 33 | 30 | 1,778 | 12 | 1,136 | 26 |
-| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, and the three files that wait for M3, last | 16 | 12 | 857 | 5 | 260 | 13 |
-| 4. Sleepy | after 0, beside 1; two files wait | 10 | 16 | 792 | 8 | 636 | 13 |
-| 5. Windows | after 1 | 16 | 10 | 391 | 21 | 2,261 | 1 |
-| 6. Endpoints | last | 4 | 2 | 64 | 2 | 86 | 2 |
-| total | | 101 | 128 | 6,826 | 67 | 5,553 | 77 |
+| 0. Store lemmas | first, alone | 9 | 14 | 544 | 6 | 705 | 9 |
+| 1. Reset | after 0 | 13 | 44 | 2,406 | 12 | 440 | 13 |
+| 2. Healthy | after 0, beside 1 | 32 | 30 | 1,790 | 12 | 1,134 | 26 |
+| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, and the three files that wait for M3, last | 15 | 12 | 861 | 5 | 260 | 13 |
+| 4. Sleepy | after 0, beside 1; `DeadlineViableSleepy` waits for lane 1 | 9 | 15 | 791 | 7 | 582 | 13 |
+| 5. Windows | after 1 | 14 | 6 | 260 | 16 | 1,468 | 1 |
+| 6. Endpoints | last | 4 | 2 | 64 | 1 | 57 | 2 |
+| total | | 96 | 123 | 6,716 | 59 | 4,646 | 77 |
 
 Lines are the length of the declarations, not the size of the edit.
 
@@ -235,8 +241,8 @@ structure `ResetBound r g h b` (the three facts) and `ResetPremisesAt` (the prem
 - `fgBeforeCall_range` and `le_hmax_after_service` still use the stock count, to make certificates agree. In the
   lanes that becomes `CertsAgree`.
 
-The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 71 live proof files name one of
-them, and 33 of those are in a quorum lane anyway. 136 declarations state `DrainedAt` beside the height, so
+The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 70 proof files name one of
+them, and 35 of those are in a quorum lane anyway. 132 declarations state `DrainedAt` beside the height, so
 the internal form of `DrainedAt` takes `h` too. In almost all of them it is a rename. The other way, keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
 
 The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
@@ -259,8 +265,8 @@ fgDelay ∧ committee`. A proof that opens the premise by position then still wo
 `HealthyFacts` in `Lemmas/Unrestricted/RegimeProofs` is defined by it, and `healthyFacts_iff` keeps its statement
 (`prototypes/sweep/OneDefinition.lean`). The sweep makes this edit.
 
-**No trusted definition changes.** `HealthyRun` and `DrainedAt` contain `Healthy`; 232 live declarations state the first
-and 337 the second.
+**No trusted definition changes.** `HealthyRun` and `DrainedAt` contain `Healthy`; 183 declarations state the first
+and 331 the second.
 
 - `DrainedAt` is in the trusted `Statements/Protocol` and stays as it is. The proofs get an internal twin with the
   height `h` as an argument, `ResetPremisesAt` in place of `ResetPremisesUpTo`, and the form above in place of `Healthy`.
@@ -362,10 +368,7 @@ optional later work and belongs to no lane.
 
 ### M3
 
-`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`, `Lemmas/Adequate/Envelopes`, `Lemmas/Batch/FrameHeaders`, `Lemmas/AC/ProposalInput`, `Lemmas/Batch/Carrier`
-
-In the last four files the proofs that fail are on the dead-code list (`new_envelope_ingest`, `Covered.ingest_admits`,
-`ingest_head_same`, `proposal_carries_held`). After the deletion nothing in them should be left to repair.
+`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`
 
 ### 0. Store lemmas
 
@@ -383,25 +386,25 @@ Shares, Rise, Frame and ProposalHeight carry the healthy agreement facts to lane
 
 Mostly hypotheses passed along.
 
-`Lemmas/Healing/Compat/CarryRun`, `Lemmas/Healing/Compat/HealedSources`, `Lemmas/Healing/Compat/HealedStatusFinal`, `Lemmas/Healing/Compat/JointCarry`, `Lemmas/Healing/Compat/JointStatus`, `Lemmas/Healing/Compat/NextSlotDrained`, `Lemmas/Healing/FGLine`, `Lemmas/Healthy/Finalized`, `Lemmas/Healthy/FinalizedBefore`, `Lemmas/Healthy/ReadProtection`, `Lemmas/Healthy/ViableLine`, `Lemmas/Reductions/FinalHeight`, `Lemmas/Batch/CastViableRun`, `Lemmas/Healing/Compat/CastFinalized`, `Lemmas/Healing/Compat/FastCarry`, `Lemmas/Healing/Compat/HealedCarry`, `Lemmas/Healing/Compat/JointLocks`, `Lemmas/Healing/Compat/OlderFastRun`, `Lemmas/Healing/Compat/StatusFinal`, `Lemmas/Healing/HealedReadOld`, `Lemmas/Healthy/NextSlotLine`, `Lemmas/Healthy/ProposerFinalTransfer`, `Lemmas/Service/HeadsDrained`, `Lemmas/Service/HealedCallDomain`, `Lemmas/Service/ParentHighRun`, `Lemmas/Healing/Compat/ProposerStatusLine`, `Lemmas/Healing/Compat/SlowCarryLater`, `Lemmas/Healing/Compat/SlowProposalCarry`, `Lemmas/Healing/Compat/StatusDrained`, `Lemmas/Healing/Compat/WarmCarry`, `Lemmas/Batch/FinalizedTwo`, `Lemmas/Batch/UnlockFull`, `Lemmas/Healing/OpeningProtection`
+`Lemmas/Healing/Compat/CarryRun`, `Lemmas/Healing/Compat/HealedSources`, `Lemmas/Healing/Compat/HealedStatusFinal`, `Lemmas/Healing/Compat/JointCarry`, `Lemmas/Healing/Compat/JointStatus`, `Lemmas/Healing/Compat/NextSlotDrained`, `Lemmas/Healing/FGLine`, `Lemmas/Healthy/Finalized`, `Lemmas/Healthy/FinalizedBefore`, `Lemmas/Healthy/ReadProtection`, `Lemmas/Healthy/ViableLine`, `Lemmas/Reductions/FinalHeight`, `Lemmas/Batch/CastViableRun`, `Lemmas/Healing/Compat/CastFinalized`, `Lemmas/Healing/Compat/FastCarry`, `Lemmas/Healing/Compat/JointLocks`, `Lemmas/Healing/Compat/OlderFastRun`, `Lemmas/Healing/Compat/StatusFinal`, `Lemmas/Healing/HealedReadOld`, `Lemmas/Healthy/NextSlotLine`, `Lemmas/Healthy/ProposerFinalTransfer`, `Lemmas/Service/HeadsDrained`, `Lemmas/Service/HealedCallDomain`, `Lemmas/Service/ParentHighRun`, `Lemmas/Healing/Compat/ProposerStatusLine`, `Lemmas/Healing/Compat/SlowCarryLater`, `Lemmas/Healing/Compat/SlowProposalCarry`, `Lemmas/Healing/Compat/StatusDrained`, `Lemmas/Healing/Compat/WarmCarry`, `Lemmas/Batch/FinalizedTwo`, `Lemmas/Batch/UnlockFull`, `Lemmas/Healing/OpeningProtection`
 
 ### 3. Outage
 
 Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4. `Persists`, `RestoredWalkTiming` and `OutagePostWindow` wait for M3.
 
-`Lemmas/Outage/Timing`, `Lemmas/Healing/Outcome/OutageCallDomain`, `Lemmas/Outage/Arming`, `Lemmas/Outage/Prefix`, `Lemmas/Outage/RestoredCarrier`, `Proofs/Correct/OutageReaderHeadDomain`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredCastAnchor`, `Proofs/Correct/RestoredEarlyTimingLow`, `Proofs/Correct/RestoredFirstLate`, `Proofs/Correct/RestoredNamedEntryHeld`, `Proofs/Correct/RestoredWalkHighArm`, `Proofs/Correct/RestoredWalkTiming`, `Lemmas/Outage/PrefixSupply`, `Lemmas/Healing/Outcome/OutageArmedCall`, `Proofs/Correct/OutagePostWindow`
+`Lemmas/Outage/Timing`, `Lemmas/Healing/Outcome/OutageCallDomain`, `Lemmas/Outage/Arming`, `Lemmas/Outage/Prefix`, `Proofs/Correct/OutageReaderHeadDomain`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredCastAnchor`, `Proofs/Correct/RestoredEarlyTimingLow`, `Proofs/Correct/RestoredFirstLate`, `Proofs/Correct/RestoredNamedEntryHeld`, `Proofs/Correct/RestoredWalkHighArm`, `Proofs/Correct/RestoredWalkTiming`, `Lemmas/Outage/PrefixSupply`, `Lemmas/Healing/Outcome/OutageArmedCall`, `Proofs/Correct/OutagePostWindow`
 
 ### 4. Sleepy
 
-The same repair as lane 3, with faults counted at the end of the run. `DeadlineViableSleepy` waits for lane 1, `HeadsTargetAssembly` for lane 5.
+The same repair as lane 3, with faults counted at the end of the run. `DeadlineViableSleepy` waits for lane 1.
 
-`Lemmas/SleepyRows/Adopt`, `Lemmas/SleepyRows/NextSlotViable`, `Lemmas/Sleepy/AnchoredFrames`, `Lemmas/Sleepy/RestrictedViable`, `Lemmas/SleepyRows/CastRoot`, `Lemmas/SleepyRows/ReadDomainProof`, `Lemmas/Sleepy/CastCarry`, `Lemmas/SleepyRows/OlderEventDomainSleepy`, `Lemmas/SleepyRows/DeadlineViableSleepy`, `Lemmas/SleepyRows/HeadsTargetAssembly`
+`Lemmas/SleepyRows/Adopt`, `Lemmas/SleepyRows/NextSlotViable`, `Lemmas/Sleepy/AnchoredFrames`, `Lemmas/Sleepy/RestrictedViable`, `Lemmas/SleepyRows/CastRoot`, `Lemmas/SleepyRows/ReadDomainProof`, `Lemmas/Sleepy/CastCarry`, `Lemmas/SleepyRows/OlderEventDomainSleepy`, `Lemmas/SleepyRows/DeadlineViableSleepy`
 
 ### 5. Windows
 
 Callers of lane 1. Most of these files only pass the bound along.
 
-`Lemmas/Transfer/DeadlineHeads`, `Lemmas/Healing/Compat/SlowCarry`, `Lemmas/Healing/Reset/ProposalAboveVotes`, `Lemmas/Healing/Report/WindowStatusCarry`, `Lemmas/Healing/Reset/CallFloorWindow`, `Lemmas/Healing/Reset/WindowConfDomain`, `Lemmas/Healing/Reset/WindowFastVotes`, `Lemmas/Healing/Reset/WindowSlowCarryEff`, `Lemmas/Service/WarmLockLines`, `Lemmas/Healing/Reset/WindowHeldCarry`, `Lemmas/Healing/Reset/WindowProposerSupply`, `Lemmas/Healing/Reset/WindowRetainedCarry`, `Lemmas/Healing/Reset/WindowWarmCarry`, `Lemmas/Healthy/ProposerNodeFloorGuard`, `Lemmas/Service/WarmWindow`, `Lemmas/Healing/Reset/WindowStatusFamily`
+`Lemmas/Transfer/DeadlineHeads`, `Lemmas/Healing/Compat/SlowCarry`, `Lemmas/Healing/Reset/ProposalAboveVotes`, `Lemmas/Healing/Report/WindowStatusCarry`, `Lemmas/Healing/Reset/CallFloorWindow`, `Lemmas/Healing/Reset/WindowFastVotes`, `Lemmas/Healing/Reset/WindowSlowCarryEff`, `Lemmas/Service/WarmLockLines`, `Lemmas/Healing/Reset/WindowHeldCarry`, `Lemmas/Healing/Reset/WindowRetainedCarry`, `Lemmas/Healing/Reset/WindowWarmCarry`, `Lemmas/Healthy/ProposerNodeFloorGuard`, `Lemmas/Service/WarmWindow`, `Lemmas/Healing/Reset/WindowStatusFamily`
 
 ### 6. Endpoints
 
