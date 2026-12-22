@@ -62,10 +62,8 @@ its tests; not declarations of this library), **scope** (outside the definition)
 * M38 global escape: removed, local accountability only; test `local_accountability_teeth`.
 * M39 HEAD: scope, protocol-internal; the sheet lists it as not yet stated.
 * vacuous system: `CorrectProtocol = Behaviour ∧ Adequate ∧ Realizable`; tests `false_progress_not_correct`, `empty_valid_not_correct`, `excuse_true_not_correct`, `no_admissible_not_correct`; progress cannot read submissions (`censoring_progress_rejected`) or demand near-full participation (`notReadyAtMost_one_not_realizable`).
-* dependency-gated network: closed by construction; raw arrivals do not require dependency readiness.
-  `Network.RawArrival.poisoned_arrival` admits the timely honest send/receipt with a withheld prerequisite.
-  The former `not_psync_of_poisoned` exclusion no longer holds; buffering and admission belong
-  to the family, while release guards and message/FG-attestation deadlines are unchanged.
+* gated network: closed by construction; every object may arrive, whatever the recipient holds.
+  Buffering and admission belong to the family.
 -/
 
 namespace Consensus.Shape.Tests.Gaps

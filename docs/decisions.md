@@ -97,7 +97,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   key in the candidate's role (`candidateRole`, by default the duty's role; §"Committee modelling"). `releaseAll`
   checks each candidate against the holdings left by the successful earlier
   candidates; a rejection does not retry or reorder the batch. This permits a same-event parent-wrapper
-  publication before a child's dependency check. Shape `pollBatch` defaults to the optional poll as a zero-or-one
+  publication before the child that carries it. Shape `pollBatch` defaults to the optional poll as a zero-or-one
   list, and the other shape handlers likewise compile to zero-or-one lists. No network or realizability premise
   depends on it, and delivery clocks need no change: `lastClock_deliver` and `now_eq_lastClock` establish the
   receipt time from event order.
@@ -157,26 +157,18 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   - Rejected: restricting the clause to signings (it drops the forwarding of admitted attestations) and a local
     `max Δ Δ_F` deadline for admissions (two attestation fields).
 - **A delivery is a raw arrival.** There is no delivery-readiness condition in `ExecutionValid`: a delivery is a
-  raw arrival into the total `process` handler and the log, independently of dependency readiness or consensus
+  raw arrival into the total `process` handler and the log, independently of what the recipient holds and of consensus
   admission. Buffering and retries belong to the family; there is no engine buffer, no extra event kind and no
-  replay of `seen`. So valid runs only increase, Behaviour and the shape claims only strengthen, and the
-  poisoned-dependency exclusion is closed by construction. Do not infer monotonicity of `CorrectProtocol` for an
+  replay of `seen`. So valid runs only increase, and Behaviour and the shape claims only strengthen. Do not infer
+  monotonicity of `CorrectProtocol` for an
   arbitrary system from that inclusion alone: its witnesses are existential. The canonical runs still prove
   `Adequate`, `Realizable` and `RealizableActive` (including `regimes_realizable`), prefix closure still uses
-  truncation, and `Run.canonical_delivery_ready` proves that the canonical witnesses also satisfy the
-  incoming-readiness condition. Goldilocks's carried parent-chain processing needs no admission premise.
-- **Dependencies guard outgoing releases.** One monotone holdings policy governs release: the engine releases a
-  candidate only when its dependencies are already held. The predicate is decidable and depends only on the
-  holdings and the object, which preserves rehashing invariance; neither it nor the protocol handlers receives the
-  hash function. Other instances use the unrestricted policy. The canonical scheduler keeps first releases rather
-  than last duplicates, which preserves dependency order at the same timestamps.
-  - Goldilocks's fresh child forwarding wrapper depends on the complete same-origin signed parent wrapper, not
-    merely a raw parent hash. Carried references are recursively processed, not inert pointers. The pre-envelope
-    dependency must already be held; nesting it in the current envelope does not satisfy the requirement. Unlike
-    the earlier `depsS`, the policy does not require `parentFG.isSome`: accepted-parent and timely-processing
-    conclusions remain protocol proof obligations, as do source/time authentication, closure to prior processing
-    (or own acceptance) and the store-to-seen/no-suppressed-release joins.
-  - No FIFO channel, retry queue or separate full-ancestry envelope is assumed.
+  truncation. Goldilocks's carried parent-chain processing needs no admission premise.
+- **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
+  already in the closure of what the node has seen. There is no second release policy. Goldilocks's child forwarding
+  wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
+  does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations. No
+  FIFO channel, retry queue or separate full-ancestry envelope is assumed.
 - **Release at the delivery's own time.** What a delivery makes a node emit, relay or acknowledge leaves at the
   delivery's time. A protocol has `deliverDuties : Time → List Duty` (default `[]`; a skeleton lists them as
   `deliverOrder`), and `Run.step` at `.deliver v o t` runs them on the processed node and then the gossip
@@ -827,7 +819,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   and optimality in one
   place, so a reader need not compose the two statements.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
-  carried objects and dependencies. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
+  carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Spec/Model/Guard`),
   so honest code never signs an object that conflicts with itself or with an own-signed object its node has seen;
   `sysOf_nonFraming` derives the `nonFraming` row from it. The statement speaks of candidates before release, since

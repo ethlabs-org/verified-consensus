@@ -236,19 +236,18 @@ omit [DecidableEq V] in
 private theorem release_free {pub : Model.Public} {Out : Type} {Q : Model.Protocol pub Out}
     (hash : Q.Item → Nat) (k : Model.Key pub) :
     ∀ (nd : Model.Node Q) (cs : List Q.Object) {c : Q.Object}, c ∈ cs → c.carried = [] →
-      (∀ held, Q.dependencies.ready held c = true) →
       c ∈ (Model.releaseAll Q hash k nd cs).2
-  | _, [], _, hc, _, _ => absurd hc List.not_mem_nil
-  | nd, d :: cs, c, hc, hcar, hready => by
+  | _, [], _, hc, _ => absurd hc List.not_mem_nil
+  | nd, d :: cs, c, hc, hcar => by
     unfold Model.releaseAll
     split
     · rcases List.mem_cons.mp hc with rfl | hc
       · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (release_free hash k _ cs hc hcar hready)
+      · exact List.mem_cons_of_mem _ (release_free hash k _ cs hc hcar)
     · rename_i hf
       rcases List.mem_cons.mp hc with rfl | hc
-      · exact absurd (by simp [Model.releasable, hcar, hready]) hf
-      · exact release_free hash k nd cs hc hcar hready
+      · exact absurd (by simp [Model.releasable, hcar]) hf
+      · exact release_free hash k nd cs hc hcar
 
 omit [DecidableEq V] in
 /-- Native poll publication puts every emitted own attestation into the release list. -/

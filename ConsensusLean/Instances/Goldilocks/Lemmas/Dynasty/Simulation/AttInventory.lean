@@ -319,9 +319,7 @@ theorem proposal_guards_of_attInventory (st : AsChainShape.State sp R binding) s
     (hp : (NodeAsChainShape.propose (wireCodec sp binding st.envelope.voteIO)
       (AsChainShape.adapter sign release) st s).2 = some (par, info, cs))
     (k : Fin sp.n) (x : Nat) :
-    cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true ∧
-      (dependencies sp.n).ready (seen.flatMap Model.Obj.parts)
-        (Model.Obj.mk (.signed k (.proposer s)) (.item ⟨par, s, x, info⟩) cs) = true := by
+    cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true := by
   apply proposal_guards st sign release s seen ?_ hp k x
   intro a ha
   rcases h a ha with h | ⟨b, _, hb⟩

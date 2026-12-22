@@ -992,12 +992,10 @@ theorem releaseAll_voteForward_suffix (hash : Blocks.Header Info → Nat)
   obtain ⟨tv, htv, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hi)
   obtain ⟨z, hz, hh⟩ := hheld tv htv
   rw [hz]
-  constructor
-  · simp only [Model.releasable, Model.Obj.carried, List.all_eq_true, decide_eq_true_eq]
-    intro o ho
-    obtain rfl := List.mem_singleton.mp ho
-    exact Model.closure_mono (fun _ h => List.mem_append_left _ h) hh
-  · exact Goldilocks.Simulation.dependencies_voteForward _ x tv.1 tv.2.1 z
+  simp only [Model.releasable, Model.Obj.carried, List.all_eq_true, decide_eq_true_eq]
+  intro o ho
+  obtain rfl := List.mem_singleton.mp ho
+  exact Model.closure_mono (fun _ h => List.mem_append_left _ h) hh
 
 variable (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
@@ -1135,8 +1133,6 @@ private theorem releaseAll_voteForward_held
     · rename_i hf
       rcases List.mem_cons.mp hc with rfl | hc
       · apply False.elim (hf ?_)
-        apply Bool.and_eq_true_iff.mpr
-        refine ⟨?_, Goldilocks.Simulation.dependencies_voteForward _ x u m z⟩
         simp only [Model.releasable, Model.Obj.carried]
         dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
           AsChainShape.goldilocks,
@@ -1187,16 +1183,8 @@ theorem releaseAll_voteForward_after_vote
   rw (config := { transparency := .default }) [Model.releaseAll.eq_def]
   dsimp only
   have hg :
-      (Model.releasable (P := dynastyProto S epochOf E)
-      (Model.releaseAll _ hash x nd pre).1.seen (voteObj m z) &&
-      (dynastyProto S epochOf E).dependencies.ready
-        (Model.closure (Model.releaseAll _ hash x nd pre).1.seen) (voteObj m z)) = true := by
-    apply Bool.and_eq_true_iff.mpr
-    refine ⟨rfl, ?_⟩
-    change (dependencies (Fintype.card V)).ready _
-      (.mk (.signed m.val (S.vote.voteRole m.slot)) (.data (.vote (encodeVote m) z)) []) = true
-    generalize S.vote.voteRole m.slot = role
-    cases role <;> rfl
+      Model.releasable (P := dynastyProto S epochOf E)
+      (Model.releaseAll _ hash x nd pre).1.seen (voteObj m z) = true := rfl
   rw (config := { transparency := .default }) [ite_eq_left hg]
   apply List.mem_cons_of_mem
   apply releaseAll_voteForward_held S epochOf hash x u m z _ _ hc
@@ -1267,16 +1255,8 @@ theorem poll_own_vote_released (v : V)
   rw (config := { transparency := .default }) [Model.releaseAll.eq_def]
   dsimp only
   have hg :
-      (Model.releasable (P := dynastyProto S epochOf E)
-      nd.seen (voteObj m z) &&
-      (dynastyProto S epochOf E).dependencies.ready
-        (Model.closure nd.seen) (voteObj m z)) = true := by
-    apply Bool.and_eq_true_iff.mpr
-    refine ⟨rfl, ?_⟩
-    change (dependencies (Fintype.card V)).ready _
-      (.mk (.signed m.val (S.vote.voteRole m.slot)) (.data (.vote (encodeVote m) z)) []) = true
-    generalize S.vote.voteRole m.slot = role
-    cases role <;> rfl
+      Model.releasable (P := dynastyProto S epochOf E)
+      nd.seen (voteObj m z) = true := rfl
   rw (config := { transparency := .default }) [ite_eq_left hg]
   exact List.mem_cons_self
 

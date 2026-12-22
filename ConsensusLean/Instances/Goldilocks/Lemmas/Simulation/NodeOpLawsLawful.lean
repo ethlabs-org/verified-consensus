@@ -55,8 +55,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       ∀ par info cs, ((e.ops hn).propose (envelope e nd) s).2 = some (par, info, cs) →
       let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
         (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs)
-      Model.releasable nd.seen o = true ∧
-        (Model.protoOf (compiled F) E).dependencies.ready (Model.closure nd.seen) o = true) :
+      Model.releasable nd.seen o = true) :
     e.adapter.node (envelope e (rho.dutyStep v nd (engineDuty e (.propose s hs))).1) =
       (tickStep (runProposer rho hn) (digestOf e rho) (rho.ownKey v)
         (e.adapter.node (envelope e nd)) (e.adapter.now (envelope e nd))
@@ -127,7 +126,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       have hsign : rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 =
           [o] := by
         rw [hcand, hp]; rfl
-      rw [dutyStep_release_singleton rho v nd d o (hrole ▸ hmem) hsign hguards.1 hguards.2]
+      rw [dutyStep_release_singleton rho v nd d o (hrole ▸ hmem) hsign hguards]
       have hrw := envelope_recordOwn (e := e)
         ⟨((Model.protoOf (compiled F) E).act nd.st d).1, nd.seen⟩ o (Model.digests rho.hash o)
       rw [hrw, hact, hp, wireOf_engineObj]

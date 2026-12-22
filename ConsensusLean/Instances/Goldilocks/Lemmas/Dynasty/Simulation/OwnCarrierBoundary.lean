@@ -183,10 +183,6 @@ theorem scheduled_recording_carrier_source (hv : rho.ExecutionValid)
         (.propose s hs)).2 = [o])
     (hr : Model.releasable
       (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen o = true)
-    (hd :
-        (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen)
-        o = true)
     (hc : let acted :=
         ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
@@ -226,7 +222,7 @@ theorem scheduled_recording_carrier_source (hv : rho.ExecutionValid)
     rw [hp]
     exact Option.some_ne_none _
   obtain ⟨p, hp⟩ := proposal_duty_acceptance_pending S epochOf rho hn v _ s hs hsel o B
-    hcand (proposalPrefix_wrappersCover S epochOf rho hn v i _) hr hd hc
+    hcand (proposalPrefix_wrappersCover S epochOf rho hn v i _) hr hc
   have hkey : ((proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.1
       hn).envelope.self =
       rho.ownKey v := by

@@ -94,8 +94,6 @@ theorem mem_releaseAll (k) {c : (Model.protoOf (epbsFamily ep) E).Object} :
     · rename_i hb
       rcases List.mem_cons.mp hc with rfl | hc
       · refine absurd ?_ hb
-        rw [Bool.and_eq_true]
-        refine ⟨?_, rfl⟩
         unfold Model.releasable
         rw [List.all_eq_true]
         intro z hz
@@ -122,8 +120,7 @@ theorem releaseAllLog_pub (d : Option Duty) {m : Message (Model.pubOf E).n} (hn 
     intro nd h hcs
     unfold releaseAllLog
     dsimp only
-    by_cases hb : (Model.releasable nd.seen c &&
-      (Model.protoOf (epbsFamily ep) E).dependencies.ready (Model.closure nd.seen) c) = true
+    by_cases hb : Model.releasable nd.seen c = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)]
       set S := nd.seen ++ ([c] : List (Model.protoOf (epbsFamily ep) E).Object)
       have hS : MI S nd.st := ((eI_iff ρ y nd).mp h).1.mono (List.subset_append_left _ _)

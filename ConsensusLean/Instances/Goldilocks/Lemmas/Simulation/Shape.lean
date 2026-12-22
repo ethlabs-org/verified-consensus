@@ -255,16 +255,6 @@ theorem protects_of_not_att {V : Type} [Fintype V] {E : Env V} (S : Setup)
     simp [hc o, hc']
   · rfl
 
-/-- A vote-forward envelope has no parent dependency, including in its carried canonical vote. -/
-theorem dependencies_voteForward {n : Nat} (held : List (Wire n binding))
-    (x : Fin n) (t : Time) (v : Vote n) (z : Nat) :
-    (dependencies n).ready held
-      (.mk (.signed x .poll) (.data (.voteForward t (encodeVote v))) [voteObj v z]) = true := by
-  cases hp : binding.participationKind <;>
-    simp only [dependencies, forwardParent?, voteObj, VoteBinding.voteRole, hp,
-      Model.Obj.parts, Model.Obj.parts.partsList,
-      List.append_nil, List.all_cons, List.all_nil, Bool.and_self]
-
 /-- The only release-holdings obligation is the canonical carried vote at the actual prefix. -/
 theorem releasable_voteForward {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (x : Fin (Fintype.card V))
@@ -278,80 +268,7 @@ theorem releasable_voteForward {V : Type} [Fintype V] {E : Env V} (S : Setup)
   obtain rfl := List.mem_singleton.mp ho
   exact hv
 
-/-- A raw block with canonical carried attestations has no forwarding dependencies. -/
-theorem dependencies_item {n : Nat} (held : List (Wire n binding))
-    (auth : Model.Auth n (ShapeRole binding.Kind)) (h : Header Info)
-    (atts : List (FG.Att n)) (p : Payload n) :
-    (dependencies n).ready held (.mk auth (.item h) (payloadObjs atts p)) = true := by
-  simp only [dependencies, forwardParent?, payloadObjs, Model.Obj.parts,
-      List.all_cons, Bool.true_and, List.all_eq_true]
-  simp only [Model.Obj.partsList_eq]
-  simp only [List.mem_flatMap, List.mem_map, attObj,
-      exists_exists_and_eq_and, Model.Obj.parts, Model.Obj.parts.partsList, List.mem_cons,
-      List.not_mem_nil, or_false]
-  rintro x ⟨a, _, rfl⟩
-  rfl
-
-/-- A dependency projected from a forwarding shape is a carried object. -/
-private theorem forwardParent_contains {n : Nat} (o parent : Wire n binding)
-    (h : forwardParent? o = some parent) : Model.Obj.Contains o parent := by
-  unfold forwardParent? at h
-  split at h
-  · cases h
-    exact Model.Obj.Contains.step (by simp [Model.Obj.carried]) (.refl _)
-  · cases h
-
-/-- Relaying already-held objects cannot introduce an unmet wrapper dependency. -/
-theorem dependencies_relay {n : Nat} (seen cs : List (Wire n binding))
-    (h : ∀ c ∈ cs, c ∈ seen.flatMap Model.Obj.parts) :
-    (dependencies n (binding := binding)).ready (seen.flatMap Model.Obj.parts)
-      (.mk .none (.data .relay) cs) = true := by
-  have hrelay : forwardParent? (binding := binding) (.mk .none (.data .relay) cs) = none := rfl
-  simp only [dependencies, Model.Obj.parts, List.all_cons, hrelay, Bool.true_and,
-    Model.Obj.partsList_eq, List.all_eq_true]
-  intro part hp
-  obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
-  cases he : forwardParent? (binding := binding) part with
-  | none => rfl
-  | some parent =>
-    apply decide_eq_true
-    obtain ⟨root, hr, hd⟩ := List.mem_flatMap.mp (h c hc)
-    exact List.mem_flatMap.mpr
-      ⟨root, hr, (show Model.Obj.Contains root c from hd).trans
-        ((show Model.Obj.Contains c part from hp).trans (forwardParent_contains part parent he))⟩
-
-/-- The parameter-free dependency projection preserves the exact parent reference. -/
-theorem forwardParent_forwardObj (origin : Fin sp.n) (t : Time)
-    (parent : Option (Wire sp.n binding)) (B : Blk sp) :
-    forwardParent? (forwardObj sp origin t parent B) = parent := by
-  cases parent <;> rfl
-
-/-- A forwarding wrapper passes the dependency guard once its exact carried objects
-are held. Nested dependencies are already contained in those held objects. -/
-private theorem dependencies_forwardObj (seen : List (Wire sp.n binding)) (origin : Fin sp.n)
-    (t : Time)
-    (parent : Option (Wire sp.n binding)) (B : Blk sp)
-    (h : ∀ c ∈ parent.toList ++ [blockObj sp B], c ∈ seen.flatMap Model.Obj.parts) :
-    (dependencies sp.n).ready (seen.flatMap Model.Obj.parts)
-      (forwardObj sp origin t parent B) = true := by
-  classical
-  have htail := dependencies_relay seen (parent.toList ++ [blockObj sp B]) h
-  simp only [dependencies, Model.Obj.parts, List.all_cons,
-    Model.Obj.partsList_eq] at htail
-  simp only [show forwardParent? (.mk .none (.data .relay)
-    (parent.toList ++ [blockObj sp B])) = none from rfl, Bool.true_and] at htail
-  have hparts : (forwardObj sp origin t parent B).parts =
-      forwardObj sp origin t parent B ::
-        (parent.toList ++ [blockObj sp B]).flatMap Model.Obj.parts := by
-    simp only [forwardObj, Model.Obj.parts, Model.Obj.partsList_eq]
-  simp only [dependencies, hparts, List.all_cons, forwardParent_forwardObj, Bool.and_eq_true]
-  constructor
-  · cases parent with
-    | none => rfl
-    | some p => exact decide_eq_true (h p (by simp))
-  · exact htail
-
-/-- Exact held parent and child suffice for both forwarding release guards.
+/-- Exact held parent and child suffice for the release guard of a forwarding wrapper.
 The remaining completeness obligation is to establish these holdings at each actual prefix. -/
 theorem forwardObj_release_guards {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (hn : 1 ≤ Fintype.card V) (seen : List (Wire (Fintype.card V) S.vote))
@@ -359,17 +276,13 @@ theorem forwardObj_release_guards {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (B : Blk (S.params (Model.pubOf E) hn))
     (h : ∀ c ∈ p.toList ++ [blockObj _ B], c ∈ seen.flatMap Model.Obj.parts) :
     Model.releasable (P := Model.protoOf (compiled (goldilocks S)) E) seen
-        (forwardObj _ x t p B) = true ∧
-      (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready (Model.closure seen)
         (forwardObj _ x t p B) = true := by
   classical
-  refine ⟨?_, ?_⟩
-  · change (p.toList ++ [blockObj _ B]).all _ = true
-    apply List.all_eq_true.mpr
-    intro c hc
-    simp only [decide_eq_true_eq]
-    exact h c hc
-  · exact dependencies_forwardObj seen x t p B h
+  change (p.toList ++ [blockObj _ B]).all _ = true
+  apply List.all_eq_true.mpr
+  intro c hc
+  simp only [decide_eq_true_eq]
+  exact h c hc
 
 variable (sp) in
 open Classical in

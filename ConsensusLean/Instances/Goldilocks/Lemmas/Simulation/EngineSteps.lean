@@ -364,7 +364,7 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
         exact Finset.mem_singleton.2 (hp.trans hself).symm
       simp only [hmem, ↓reduceIte]
       unfold Model.releaseAll
-      rw [ite_eq_left (Bool.and_eq_true_iff.2 ⟨?_, ?_⟩)]
+      rw [ite_eq_left ?_]
       · change (recordOwn (a.1.1 hn) _ _).node = _
         rw [hact1]
         refine (congrArg State.node (recordOwn_eq _ _ _)).trans ?_
@@ -379,7 +379,6 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
         rfl
       · unfold Model.releasable
         exact List.all_eq_true.2 fun o ho => decide_eq_true (hrel _ _ _ rfl o ho)
-      · exact dependencies_item _ _ _ _ _
   · simp only [tickStep, hP.not.2 hp, ite_false]
     have hmem : rho.ownKey v ∉ rho.sel (.proposer s) := by
       rw [hsel, Finset.mem_singleton]

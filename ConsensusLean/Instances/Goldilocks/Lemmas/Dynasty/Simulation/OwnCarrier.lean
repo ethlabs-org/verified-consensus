@@ -82,9 +82,7 @@ theorem scheduled_accepted_carrier_source (hv : rho.ExecutionValid)
         blockObj sp (binding := S.vote) B := by
     rw [blockObj_eq, headerOf_eq, hprop, hslot, hparent, hinput, hpay]
   rw [hwire] at hg
-  change Model.releasable pre.seen (blockObj sp B) = true ∧
-    (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure pre.seen) (blockObj sp B) = true at hg
+  change Model.releasable pre.seen (blockObj sp B) = true at hg
   have hrel := proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode
   have hrel' : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp B] := by
     dsimp only at hrel

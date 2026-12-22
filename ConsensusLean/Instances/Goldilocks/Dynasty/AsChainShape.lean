@@ -257,7 +257,7 @@ noncomputable def goldilocks (S : Setup) (epochOf : Nat → Nat) :
           nodeOps (S.params pub hn) (canonicalRegistry pub.n epochOf) S.vote
             (S.sign pub) (S.release pub))
         (voteClaim (binding := S.vote) pub.n) voteBody (presented (binding := S.vote))
-        (S.vote.candidateRole pub.n) (dependencies pub.n (binding := S.vote))
+        (S.vote.candidateRole pub.n)
         (conflicts (binding := S.vote)) (isFGAtt (binding := S.vote))
     weights.observe i pre st := if hn : 1 ≤ pub.n then observe i (pre hn) (st hn)
       else { readSnapshots := fun _ => ∅, uses := ∅ } }
