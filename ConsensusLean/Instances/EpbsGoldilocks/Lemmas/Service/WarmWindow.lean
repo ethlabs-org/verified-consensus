@@ -920,7 +920,7 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : HealthyRun
 
 open Goldilocks Classical in
 /-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed** (floor
-`s₀ + k`), with the cover from a slot-`k` proposer lock, `deadline_prefix_same_slot_cover`). Named
+`s₀ + k`), with the cover from a slot-`k` proposer lock (`deadline_prefix_same_slot_cover`). Named
 inputs: the effective carry of the written locks of floor `s₀ + k` (`hX1`), the proposer's floor
 `hFB`, and the cover of an anchor below a demoted older proposer lock (`hDemoted`). -/
 private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
