@@ -55,7 +55,7 @@ theorem early_frame_source_atWith {acini : Fin sp.n → AC.ACState sp.n}
     Q.root = sp.genesisRoot ∨ ∃ z q, z ∈ H (tr.time q) ∧
       tr.projAC.AcceptAt z q Q ∧ tr.time q < t := by
   have hr := (hac.upTo (hac.localRun.time_nonneg a)).localRun
-  rcases AC.frame_acceptedU hr.toU hw a
+  rcases AC.frame_accepted hr hw a
     ((Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩) Q hQ with hg | ⟨k, hka, hk⟩
   · exact Or.inl hg
   exact Or.inr ⟨w, k, hac.localRun.antitone (hac.localRun.time_mono hka) hw,
@@ -103,7 +103,7 @@ theorem witness_stamp_atWith {acini : Fin sp.n → AC.ACState sp.n}
   have hr := (hac.upTo ht0).localRun
   change ACLocalRun _ (H (tr.time i)) _ (tr.projAC.upTo (tr.time i)) _ at hr
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot : sp.slot (tr.time i) = s + 1 := (AC.castAt_specU hr.toU hy hc').2.1.symm.trans hs
+  have hslot : sp.slot (tr.time i) = s + 1 := (AC.castAt_spec hr hy hc').2.1.symm.trans hs
   have hti : sp.ts (s + 1 : Nat) ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp ht0 _).2 (by rw [hslot])
   have hts := AC.ts_succ s (sp := sp)
@@ -111,13 +111,13 @@ theorem witness_stamp_atWith {acini : Fin sp.n → AC.ACState sp.n}
   have hfz : AC.freeze sp (s + 1) = sp.ts s + 3 * sp.Δ := by
     simp only [AC.freeze, show ((s + 1 : Nat) : Int) - 1 = s by omega]
   have hrs : ∀ k ≤ i, tr.projAC.RestartAt y k → tr.time k ≤ sp.ts s := by
-    have hjoined := (AC.castAt_specU hr.toU hy hc').2.2.1
+    have hjoined := (AC.castAt_spec hr hy hc').2.2.1
     have hj : AC.joined sp ((tr.projAC.upTo (tr.time i)).post i) (tr.time i) := by
       unfold AC.joined
-      rw [AC.restartTime_of_castAtU hr.toU hy hc']
+      rw [AC.restartTime_of_castAt hr hy hc']
       exact hjoined
     intro k hk hrestart
-    have h := (AC.joined_awakeU sp _ (H (tr.time i)) _ _ hr.toU y hy i ell hc'.1 hj).2 k hk
+    have h := (AC.joined_awake sp _ (H (tr.time i)) _ _ hr y hy i ell hc'.1 hj).2 k hk
       (ACTrace.upTo_restartAt.mpr ⟨hac.localRun.time_mono hk, hrestart⟩)
     change tr.time k ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) at h
     simpa only [hslot, show ((s + 1 : Nat) : Int) - 1 = s by omega] using h
@@ -895,7 +895,7 @@ theorem unanimous_next_votes_of_windowWitness_atWith
     · exact Or.inl hXF
     have hQdom : Q ∈ AC.voterBlockTree sp e.readPoint ell.frame (m + 1) :=
       ⟨hQt, Or.inl hstamp⟩
-    have hdom := AC.voterBlockTree_ancU hr.localRun.toU hr.vstart hy hc'
+    have hdom := AC.voterBlockTree_anc hr.localRun hr.vstart hy hc'
     rw [hs] at hdom
     exact Or.inr ⟨hFX, Or.inl (Frame.mem_viableTree_iff.mpr
       ⟨hdom Q hQdom X hXQf, hrootX, Q, hQdom, hvQ, hXQf⟩)⟩
@@ -1140,9 +1140,9 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.unanimous_next_proposal_of
       (by rw [RunTrace.upTo_projAC]; exact hdp) hti (by rw [RunTrace.upTo_projAC]; exact hS.hP)
       (hS.cs2 (m + 1) (by linarith) (by linarith)) l hl'
     have heq : l.slot = m := by omega
-    obtain ⟨O, hLO, a, CV, hopt⟩ := AC.proposal_high_lockU hr.toU hS.run.vstart hy hti hl hlm hL hLr
+    obtain ⟨O, hLO, a, CV, hopt⟩ := AC.proposal_high_lock hr hS.run.vstart hy hti hl hlm hL hLr
     rw [heq] at hopt
-    rcases AC.optimisticLock_compatibleU hS.run.toU K hS.hP hy hopt (hS.cs2 m hgm (by linarith))
+    rcases AC.optimisticLock_compatible hS.run K hS.hP hy hopt (hS.cs2 m hgm (by linarith))
         hG' with hOX | hXO
     · exact Or.inl (hLO.trans hOX)
     · exact AC.anc_total hr.coherent hLO hXO
@@ -1233,7 +1233,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_windowWitne
         rw [RunTrace.upTo_projAC] at hr
         have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
         have hs : sp.slot (tr.time i) = m + 1 :=
-          (AC.castAt_specU hr.toU hy hc').2.1.symm.trans hes
+          (AC.castAt_spec hr hy hc').2.1.symm.trans hes
         have hlo : sp.ts s ≤ tr.time i :=
           (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by
             rw [hs]; exact_mod_cast (by omega : s ≤ m + 1))
@@ -1310,7 +1310,7 @@ theorem next_votes_of_windowWitness_at
         hXF | ⟨-, -, hroot, -, hvQ, hXQf⟩
       · exact Or.inl hXF
       have hr := (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg i)).localRun
-      have hdomA := AC.voterBlockTree_ancU hr.toU hrun.vstart hy
+      have hdomA := AC.voterBlockTree_anc hr hrun.vstart hy
         (AC.upTo_castAt.mpr ⟨le_rfl, hcast⟩)
       rw [hs] at hdomA
       exact Or.inr ⟨hFe ▸ hFX, Or.inl (Frame.mem_viableTree_iff.mpr

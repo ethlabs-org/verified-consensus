@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 
 public section
 
@@ -22,11 +23,9 @@ same slot that the node itself wrote at an earlier cut, by the fast test of an u
 only move locks back (A0.4 (c)), a restart keeps the locks (A0.7), and the only writers of fast
 locks are those two events. A1.5 and A1.9 read this. Likewise every lock, fast or slow, sits below
 a lock of its slot written by an optimistic confirmation or by the update of that slot
-(`lock_provenanceU`, read by `Steps/Origin`). -/
+(`lock_provenance`, read by `Steps/Origin`). -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams}
   {ini : Fin sp.n → ACState sp.n}
@@ -103,22 +102,23 @@ theorem FromP.of_optimistic_admit (hU : Coherent U) (hΦ : FrameOK Φ)
 /-- `try_vote` moves locks back (its unlock) and writes only the fast locks of its own vote's
 optimistic confirmation. -/
 theorem FromP.of_tryVote
-    {L : Set Lock} (hU : Coherent U) (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
-    (x : Fin sp.n) (A : ACState sp.n) (t : Time)
-    (hL : UnlockRel sp A.locks Φ t ((sp.slot t : Int) - 1) (mergedVoteView sp A Φ (sp.slot t)) L) :
-    FromP U A.locks (tryVoteWithM sp wm x L A Φ t).1.locks
+    (hU : Coherent U) (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
+    (x : Fin sp.n) (A : ACState sp.n) (t : Time) :
+    FromP U A.locks (tryVote sp x A Φ t).1.locks
       (fun s f B => ∃ D ∈ Φ.tree, B = Φ.viableAncestor D ∧
-        ∃ e ∈ (tryVoteWithM sp wm x L A Φ t).2, f = true ∧ s = sp.slot t ∧
+        ∃ e ∈ (tryVote sp x A Φ t).2, f = true ∧ s = sp.slot t ∧
           optimisticSelect sp (admitVote sp e.readPoint t e.msg) Φ t = some D) := by
-  have hp : FromP U A.locks (votePoint sp L A (sp.slot t)).locks (fun _ _ _ => False) := by
+  have hp : FromP U A.locks (votePoint sp (voteUnlock sp A Φ t) A (sp.slot t)).locks
+      (fun _ _ _ => False) := by
     rw [votePoint_locks]
     split
-    · exact FromP.of_movesBack hΦU (hL.movesBack hΦ)
+    · exact FromP.of_movesBack hΦU (((locks_move_back sp) FGP _ _ _ hΦ).2.2 _ _)
     · exact FromP.of_eq rfl
-  refine tryVoteWith_ind (P := fun r => FromP U A.locks r.1.locks
+  refine tryVote_ind (P := fun r => FromP U A.locks r.1.locks
     (fun s f B => ∃ D ∈ Φ.tree, B = Φ.viableAncestor D ∧ ∃ e ∈ r.2, f = true ∧ s = sp.slot t ∧
       optimisticSelect sp (admitVote sp e.readPoint t e.msg) Φ t = some D))
-    (FromP.of_eq rfl) (fun _ _ => hp.mono fun _ _ _ h => h.elim) fun _ _ => ?_
+    (FromP.of_eq rfl) (fun _ hL _ _ => hL ▸ hp.mono fun _ _ _ h => h.elim) fun L hL _ _ => ?_
+  subst hL
   exact FromP.trans hU (hp.mono fun _ _ _ h => h.elim)
     (FromP.mono (FromP.of_optimistic_admit hU hΦ hΦU _ rfl t _)
       fun s f B ⟨D, hD, heq, h⟩ => ⟨D, hD, heq, _, List.mem_singleton_self _, by
@@ -127,23 +127,23 @@ theorem FromP.of_tryVote
 /-- Confirmation updates attribute new locks to witnesses from the frame. -/
 theorem FromP.of_updateConfirmation (hU : Coherent U) (hΦ : FrameOK Φ)
     (hΦU : Φ.tree ⊆ U) (A : ACState sp.n) (t : Time) (s : Nat) :
-    FromP U A.locks (updateConfirmationM sp wm A Φ t s).locks
+    FromP U A.locks (updateConfirmation sp A Φ t s).locks
       (fun s' f B => ∃ D ∈ Φ.tree, B = Φ.viableAncestor D ∧
         s' = s ∧ (f = true → ∃ C, getConfirmation sp A Φ s = some C ∧
           deepest Φ {X | X ∈ confirmationPath sp Φ C ∧ ¬ conflictsWithLock sp A.locks Φ t X ∧
             FastTest sp A Φ s X} = some D) ∧
         (f = false → ∃ C, getConfirmation sp A Φ s = some C ∧ Φ.Anc D C ∧
-          ∀ m : Int, (s : Int) - wm.width < m → m < s →
+          ∀ m : Int, (s : Int) - sp.k < m → m < s →
             ∃ S ∈ Φ.tree, A.saved m = some S.root ∧ Φ.Anc D S) ∧
         (f = false → ∃ C, getConfirmation sp A Φ s = some C ∧
           deepest Φ {X | X ∈ confirmationPath sp Φ C ∧ ¬ conflictsWithLock sp A.locks Φ t X ∧
-            ∀ m : Int, (s : Int) - wm.width < m → m < s →
+            ∀ m : Int, (s : Int) - sp.k < m → m < s →
               ∃ S ∈ Φ.tree, A.saved m = some S.root ∧ Φ.Anc X S} = some D)) := by
   rcases hC : getConfirmation sp A Φ s with _ | C
-  · exact FromP.of_eq (updateConfirmationM_locks_of_none hC)
-  · rw [updateConfirmationM_locks_of_some hC]
+  · exact FromP.of_eq (updateConfirmation_locks_of_none hC)
+  · rw [updateConfirmation_locks_of_some hC]
     refine FromP.of_addLocks hU hΦ hΦU rfl fun r f e hr => ?_
-    rcases mem_newLocksM.1 hr with ⟨-, D, hD, hr⟩ | ⟨D, hD, hr⟩
+    rcases mem_newLocks.1 hr with ⟨D, hD, hr⟩ | ⟨D, hD, hr⟩
     · simp only [Prod.mk.injEq] at hr
       obtain ⟨rfl, rfl, -⟩ := hr
       refine ⟨D, (deepest_mem hD).1.1.1.1, rfl, D, (deepest_mem hD).1.1.1.1, rfl, rfl,
@@ -156,7 +156,7 @@ theorem FromP.of_updateConfirmation (hU : Coherent U) (hΦ : FrameOK Φ)
     · simp only [Prod.mk.injEq] at hr
       obtain ⟨rfl, rfl, -⟩ := hr
       have hDm := (deepest_mem hD).1
-      have hslow : ∀ m : Int, (s : Int) - wm.width < m → m < s →
+      have hslow : ∀ m : Int, (s : Int) - sp.k < m → m < s →
           ∃ S ∈ Φ.tree, A.saved m = some S.root ∧ Φ.Anc D S := by
         intro m hm hms
         obtain ⟨S, hS, hsave, hDS⟩ := hDm.2 m hm hms
@@ -175,25 +175,24 @@ theorem FromP.of_updateConfirmation (hU : Coherent U) (hΦ : FrameOK Φ)
 /-- `ac_on_tick` writes the locks of its vote (`FromP.of_tryVote`) or of its update
 (`FromP.of_updateConfirmation`). -/
 theorem FromP.of_onTick
-    {L : Set Lock} (hU : Coherent U) (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
-    (x : Fin sp.n) (A : ACState sp.n) (t : Time)
-    (hL : UnlockRel sp A.locks Φ t ((sp.slot t : Int) - 1) (mergedVoteView sp A Φ (sp.slot t)) L) :
-    FromP U A.locks (acOnTickWithM sp wm x L A Φ t).1.locks
+    (hU : Coherent U) (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
+    (x : Fin sp.n) (A : ACState sp.n) (t : Time) :
+    FromP U A.locks (acOnTick sp x A Φ t).1.locks
       (fun s f B => ∃ D ∈ Φ.tree, B = Φ.viableAncestor D ∧
-        ((∃ e ∈ (acOnTickWithM sp wm x L A Φ t).2, f = true ∧ s = sp.slot t ∧
+        ((∃ e ∈ (acOnTick sp x A Φ t).2, f = true ∧ s = sp.slot t ∧
         optimisticSelect sp (admitVote sp e.readPoint t e.msg) Φ t = some D) ∨
         (t = sp.ts (sp.slot t) + 2 * sp.Δ ∧ 0 < sp.slot t ∧ joined sp A t ∧
           s = sp.slot t - 1 ∧ (f = true → ∃ C, getConfirmation sp A Φ s = some C ∧
             deepest Φ {X | X ∈ confirmationPath sp Φ C ∧ ¬ conflictsWithLock sp A.locks Φ t X ∧
               FastTest sp A Φ s X} = some D) ∧
           (f = false → ∃ C, getConfirmation sp A Φ s = some C ∧ Φ.Anc D C ∧
-            ∀ m : Int, (s : Int) - wm.width < m → m < s →
+            ∀ m : Int, (s : Int) - sp.k < m → m < s →
               ∃ S ∈ Φ.tree, A.saved m = some S.root ∧ Φ.Anc D S) ∧
           (f = false → ∃ C, getConfirmation sp A Φ s = some C ∧
             deepest Φ {X | X ∈ confirmationPath sp Φ C ∧ ¬ conflictsWithLock sp A.locks Φ t X ∧
-              ∀ m : Int, (s : Int) - wm.width < m → m < s →
+              ∀ m : Int, (s : Int) - sp.k < m → m < s →
                 ∃ S ∈ Φ.tree, A.saved m = some S.root ∧ Φ.Anc X S} = some D)))) := by
-  unfold acOnTickWithM
+  unfold acOnTick
   dsimp only
   by_cases hj : joined sp A t
   · rw [ite_eq_right (not_not_intro hj)]
@@ -204,7 +203,7 @@ theorem FromP.of_onTick
         have hΔ := sp.toParams.hΔ
         linarith only [ht.1.symm.trans hu, hΔ]
       · rw [ite_eq_right ht]
-        exact (FromP.of_tryVote (wm := wm) hU hΦ hΦU x A t hL).mono
+        exact (FromP.of_tryVote hU hΦ hΦU x A t).mono
           fun s f B ⟨D, hD, heq, h⟩ => ⟨D, hD, heq, Or.inl h⟩
     · rw [ite_eq_right hu]
       by_cases ht : t = sp.ts (sp.slot t) + 2 * sp.Δ ∧ 0 < sp.slot t
@@ -221,24 +220,17 @@ theorem FromP.of_onTick
 
 variable {H : Set (Fin sp.n)} {tr : GTrace sp FGP}
 
-/-- `frameIn_of_callAt` with the unlock given. -/
-theorem frameIn_of_callAtU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
+/-- The frame of an honest node's call is well formed and inside `U`. -/
+theorem frameIn_of_callAt
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
     FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
   rcases hr.frameLaw x hx i ℓ hc with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
 
-/-- The frame of an honest node's call is well formed and inside `U`. -/
-theorem frameIn_of_callAt (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
-    (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
-    FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U :=
-  frameIn_of_callAtU (hr := hr.toU) (x := x) (hx := hx) (i := i) (ℓ := ℓ) (hc := hc)
-
 /-- A call of an honest node keeps its locks below earlier ones or writes locks of its own cut:
 by an optimistic confirmation, or by the update of their slot (fast ones by its fast test). -/
-private theorem call_candidate_fromPU
-    {u : Nat → Set Lock}
-    (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
+private theorem call_candidate_fromP
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
     FromP U (tr.state x i).locks (tr.post i).locks
       (fun s f B => ∃ D ∈ ℓ.frame.tree, B = ℓ.frame.viableAncestor D ∧
@@ -248,14 +240,14 @@ private theorem call_candidate_fromPU
           getConfirmation sp (tr.state x i) ℓ.frame s = some C ∧
           deepest ℓ.frame {X | X ∈ confirmationPath sp ℓ.frame C ∧
             ¬ conflictsWithLock sp (tr.state x i).locks ℓ.frame (tr.time i) X ∧
-            ∀ m : Int, (s : Int) - wm.width < m → m < s →
+            ∀ m : Int, (s : Int) - sp.k < m → m < s →
               ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧
                 ℓ.frame.Anc X S} = some D) ∧ ∃ ℓ C CV,
           UpdateAt tr x i s ℓ ∧ ResultAt tr x i s C CV ∧
           D ∈ ℓ.frame.tree ∧ ℓ.frame.Anc D C ∧
-          ∀ m : Int, (s : Int) - wm.width < m → m < s →
+          ∀ m : Int, (s : Int) - sp.k < m → m < s →
             ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧ ℓ.frame.Anc D S)) := by
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAtU hr hx hc
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hx hc
   have hU := hr.coherent
   have opt : ∀ s (f : Bool) B, f = true → (∃ CV, OptimisticLockAt tr x i s B CV) →
       (f = true → ∃ CV, FastLockAt tr x i s B CV) ∧
@@ -264,12 +256,12 @@ private theorem call_candidate_fromPU
           getConfirmation sp (tr.state x i) ℓ.frame s = some C ∧
           deepest ℓ.frame {X | X ∈ confirmationPath sp ℓ.frame C ∧
             ¬ conflictsWithLock sp (tr.state x i).locks ℓ.frame (tr.time i) X ∧
-            ∀ m : Int, (s : Int) - wm.width < m → m < s →
+            ∀ m : Int, (s : Int) - sp.k < m → m < s →
               ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧
                 ℓ.frame.Anc X S} = some B) ∧ ∃ ℓ C CV,
           UpdateAt tr x i s ℓ ∧ ResultAt tr x i s C CV ∧
           B ∈ ℓ.frame.tree ∧ ℓ.frame.Anc B C ∧
-          ∀ m : Int, (s : Int) - wm.width < m → m < s →
+          ∀ m : Int, (s : Int) - sp.k < m → m < s →
             ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧ ℓ.frame.Anc B S) :=
     fun s f B hf h => ⟨fun _ => h.imp fun _ => Or.inr, Or.inl h,
       fun hf' => Bool.false_ne_true (hf'.symm.trans hf) |>.elim⟩
@@ -279,12 +271,11 @@ private theorem call_candidate_fromPU
   have hemits := congrArg Prod.snd he
   simp only at hpost hemits
   rw [← hpost]
-  have hlaw := hr.lawfulAt hx hc hΦ
-  generalize hA : tr.state x i = A at hpost hemits opt hlaw
+  generalize hA : tr.state x i = A at hpost hemits opt
   cases hcall : ℓ.call with
   | tick =>
-    rw [hcall] at hemits hlaw
-    refine (FromP.of_onTick (L := u i) hU hΦ hΦU x A _ hlaw).mono fun s f B h => ?_
+    rw [hcall] at hemits
+    refine (FromP.of_onTick hU hΦ hΦU x A _).mono fun s f B h => ?_
     obtain ⟨D, hD, rfl, h⟩ := h
     refine ⟨D, hD, rfl, ?_⟩
     rcases h with ⟨e, he', hf, hs, hsel⟩ | ⟨ht, hs0, hj, hs, hC, hslow, hsl⟩
@@ -308,12 +299,12 @@ private theorem call_candidate_fromPU
         obtain ⟨C', hC', hdeep'⟩ := hsl hf
         exact ⟨⟨ℓ, C', hu, hA ▸ hC', hA ▸ hdeep'⟩,
           ℓ, C, _, hu, ⟨ℓ, hu, hA ▸ hC, rfl⟩, hD, hBC, hA ▸ hsave⟩
-  | proposal => exact FromP.of_eq rfl
+  | proposal => exact FromP.of_eq (congrArg ACState.locks (acProposal_state sp A _ _))
   | toFG => exact FromP.of_eq (toFG_locks A _)
   | message m =>
-    rw [hcall] at hemits hlaw
+    rw [hcall] at hemits
     refine FromP.trans hU ((FromP.of_optimistic_admit hU hΦ hΦU A rfl _ m).mono
-      fun s f B h => ?_) ((FromP.of_tryVote (wm := wm) (L := u i) hU hΦ hΦU x _ _ hlaw).mono
+      fun s f B h => ?_) ((FromP.of_tryVote hU hΦ hΦU x _ _).mono
           fun s f B h => ?_)
     · obtain ⟨D, hD, rfl, hf, hs, hsel⟩ := h
       refine ⟨D, hD, rfl, ?_, ?_, ?_⟩
@@ -330,12 +321,12 @@ private theorem call_candidate_fromPU
           ⟨e, hemits ▸ he', rfl⟩)⟩, hs.symm, hsel, rfl⟩
       · intro hf'; exact Bool.false_ne_true (hf'.symm.trans hf) |>.elim
   | block B =>
-    rw [hcall] at hemits hlaw
+    rw [hcall] at hemits
     have h₁ := FromP.of_optimistic hU hΦ hΦU (blockReceipt sp A (tr.time i) B)
       (tr.time i)
     rw [blockReceipt_locks] at h₁
     refine FromP.trans hU (h₁.mono fun s f B' h => ?_)
-      ((FromP.of_tryVote (wm := wm) (L := u i) hU hΦ hΦU x _ _ hlaw).mono
+      ((FromP.of_tryVote hU hΦ hΦU x _ _).mono
           fun s f B' h => ?_)
     · obtain ⟨D, hD, rfl, hf, hs, hsel⟩ := h
       refine ⟨D, hD, rfl, ?_, ?_, ?_⟩
@@ -355,46 +346,25 @@ private theorem call_candidate_fromPU
     exact FromP.of_eq ((restart_state sp) FGP x A ℓ.frame (tr.time i) hΦ
       (hr.time_nonneg i)).2.1
 
-
-/-- A call of an honest node keeps its locks below earlier ones or writes locks of its own cut:
-by an optimistic confirmation, or by the update of their slot (fast ones by its fast test). -/
-private theorem call_candidate_fromP
+/-- `call_candidate_fromP` for the selected blocks: the locks a call writes sit below them. -/
+private theorem call_fromP
     (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
-    (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
-    FromP U (tr.state x i).locks (tr.post i).locks
-      (fun s f B => ∃ D ∈ ℓ.frame.tree, B = ℓ.frame.viableAncestor D ∧
-        (f = true → ∃ CV, FastLockAt tr x i s D CV) ∧
-        ((∃ CV, OptimisticLockAt tr x i s D CV) ∨ ∃ ℓ', UpdateAt tr x i s ℓ') ∧
-        (f = false → (∃ ℓ C, UpdateAt tr x i s ℓ ∧
-          getConfirmation sp (tr.state x i) ℓ.frame s = some C ∧
-          deepest ℓ.frame {X | X ∈ confirmationPath sp ℓ.frame C ∧
-            ¬ conflictsWithLock sp (tr.state x i).locks ℓ.frame (tr.time i) X ∧
-            ∀ m : Int, (s : Int) - sp.k < m → m < s →
-              ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧
-                ℓ.frame.Anc X S} = some D) ∧ ∃ ℓ C CV,
-          UpdateAt tr x i s ℓ ∧ ResultAt tr x i s C CV ∧
-          D ∈ ℓ.frame.tree ∧ ℓ.frame.Anc D C ∧
-          ∀ m : Int, (s : Int) - sp.k < m → m < s →
-            ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧ ℓ.frame.Anc D S)) :=
-  call_candidate_fromPU (hr := hr.toU) (x := x) (hx := hx) (i := i) (ℓ := ℓ) (hc := hc)
-private theorem call_fromPU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
     FromP U (tr.state x i).locks (tr.post i).locks
       (fun s f B => (f = true → ∃ CV, FastLockAt tr x i s B CV) ∧
         ((∃ CV, OptimisticLockAt tr x i s B CV) ∨ ∃ ℓ', UpdateAt tr x i s ℓ') ∧
         (f = false → ∃ ℓ C CV, UpdateAt tr x i s ℓ ∧ ResultAt tr x i s C CV ∧
           B ∈ ℓ.frame.tree ∧ ℓ.frame.Anc B C ∧
-          ∀ m : Int, (s : Int) - wm.width < m → m < s →
+          ∀ m : Int, (s : Int) - sp.k < m → m < s →
             ∃ S ∈ ℓ.frame.tree, (tr.state x i).saved m = some S.root ∧ ℓ.frame.Anc B S)) := by
   rw [fromP_iff]
   intro l hl
-  rcases fromP_iff.1 (call_candidate_fromPU hr hx hc) l hl with h | ⟨A, ⟨D, hD, rfl, h⟩, hA⟩
+  rcases fromP_iff.1 (call_candidate_fromP hr hx hc) l hl with h | ⟨A, ⟨D, hD, rfl, h⟩, hA⟩
   · exact Or.inl h
   obtain ⟨L, hL, hLr, hLA⟩ := below_iff.1 hA
   exact Or.inr ⟨D, ⟨h.1, h.2.1, fun hf => (h.2.2 hf).2⟩, below_iff.2 ⟨L, hL, hLr,
-    hLA.trans ((viableAncestor_anc (frameIn_of_callAtU hr hx hc).1 hD).2.mono
-      (frameIn_of_callAtU hr hx hc).2)⟩⟩
+    hLA.trans ((viableAncestor_anc (frameIn_of_callAt hr hx hc).1 hD).2.mono
+      (frameIn_of_callAt hr hx hc).2)⟩⟩
 
 /-- Same-write provenance, retaining the selected raw block and the stored candidate
 together with its actual fast or slow selection. A slow lock's block is the slow selection
@@ -497,8 +467,8 @@ theorem lock_write_witness (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
 /-- Every lock that an honest node holds before cut `i` sits below the block of a lock of its
 slot and fast bit that the node wrote at an earlier cut (from starts up to the vote permission,
 whose locks are empty). -/
-private theorem provenanceU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+private theorem provenance
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {x : Fin sp.n}
     (hx : x ∈ H) (i : Nat) :
     ∀ l ∈ (tr.state x i).locks, ∃ j < i, ∃ B,
@@ -506,7 +476,7 @@ private theorem provenanceU
         ((∃ CV, OptimisticLockAt tr x j l.slot B CV) ∨ ∃ ℓ, UpdateAt tr x j l.slot ℓ) ∧
         (l.fast = false → ∃ ℓ C CV, UpdateAt tr x j l.slot ℓ ∧ ResultAt tr x j l.slot C CV ∧
           B ∈ ℓ.frame.tree ∧ ℓ.frame.Anc B C ∧
-          ∀ m : Int, (l.slot : Int) - wm.width < m → m < l.slot →
+          ∀ m : Int, (l.slot : Int) - sp.k < m → m < l.slot →
             ∃ S ∈ ℓ.frame.tree, (tr.state x j).saved m = some S.root ∧ ℓ.frame.Anc B S)) ∧
       ∃ L ∈ U, L.root = l.block ∧ Anc U L B := by
   induction i with
@@ -521,7 +491,7 @@ private theorem provenanceU
     rw [Trace.state] at hl
     split_ifs at hl with hnode
     · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.1 hnode.2
-      rcases fromP_iff.1 (call_fromPU hr hx ⟨hnode.1, hℓ⟩) l hl with
+      rcases fromP_iff.1 (call_fromP hr hx ⟨hnode.1, hℓ⟩) l hl with
         ⟨l₀, hl₀, hf₀, hs, hb⟩ | ⟨B, h, hB⟩
       · obtain ⟨j, hj, B, h, hB⟩ := ih l₀ hl₀
         refine ⟨j, hj.trans (Nat.lt_succ_self i), B, ?_,
@@ -531,26 +501,10 @@ private theorem provenanceU
     · obtain ⟨j, hj, h⟩ := ih l hl
       exact ⟨j, hj.trans (Nat.lt_succ_self i), h⟩
 
-
-/-- Every lock that an honest node holds before cut `i` sits below the block of a lock of its
-slot and fast bit that the node wrote at an earlier cut. -/
-private theorem provenance (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {x : Fin sp.n}
-    (hx : x ∈ H) (i : Nat) :
-    ∀ l ∈ (tr.state x i).locks, ∃ j < i, ∃ B,
-      ((l.fast = true → ∃ CV, FastLockAt tr x j l.slot B CV) ∧
-        ((∃ CV, OptimisticLockAt tr x j l.slot B CV) ∨ ∃ ℓ, UpdateAt tr x j l.slot ℓ) ∧
-        (l.fast = false → ∃ ℓ C CV, UpdateAt tr x j l.slot ℓ ∧ ResultAt tr x j l.slot C CV ∧
-          B ∈ ℓ.frame.tree ∧ ℓ.frame.Anc B C ∧
-          ∀ m : Int, (l.slot : Int) - sp.k < m → m < l.slot →
-            ∃ S ∈ ℓ.frame.tree, (tr.state x j).saved m = some S.root ∧ ℓ.frame.Anc B S)) ∧
-      ∃ L ∈ U, L.root = l.block ∧ Anc U L B :=
-  provenanceU (hr := hr.toU) hini (x := x) (hx := hx) (i := i)
-
 /-- Between cuts `a ≤ b`, the locks of an honest node sit below locks of cut `a` or below locks
 that the node wrote in `[a, b)`. -/
-private theorem fromP_betweenU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
+private theorem fromP_between
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {a b : Nat} (hab : a ≤ b) :
     FromP U (tr.state x a).locks (tr.state x b).locks fun s _ B => ∃ j, a ≤ j ∧ j < b ∧
       ((∃ CV, OptimisticLockAt tr x j s B CV) ∨ ∃ ℓ, UpdateAt tr x j s ℓ) := by
@@ -562,15 +516,15 @@ private theorem fromP_betweenU
     rw [Trace.state] at hl
     split_ifs at hl with hnode
     · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.1 hnode.2
-      exact (fromP_iff.1 (call_fromPU hr hx ⟨hnode.1, hℓ⟩) l hl).imp_right fun ⟨B, h, hB⟩ =>
+      exact (fromP_iff.1 (call_fromP hr hx ⟨hnode.1, hℓ⟩) l hl).imp_right fun ⟨B, h, hB⟩ =>
         ⟨B, ⟨b, hab, Nat.lt_succ_self b, h.2.1⟩, hB⟩
     · exact Or.inl ⟨l, hl, rfl, rfl, sitsBelow_iff.2 (Or.inl rfl)⟩
 
 /-- **Lock provenance from a cut.** Every lock that an honest node holds at cut `b` sits below a
 lock of its slot that it held at cut `a ≤ b`, or below the block of a lock of its slot that the node
-wrote at a cut in `[a, b)`. With the unlock given. -/
-theorem lock_provenance_fromU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
+wrote at a cut in `[a, b)`. -/
+theorem lock_provenance_from
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {a b : Nat} (hab : a ≤ b) :
     ∀ l ∈ (tr.state x b).locks,
       (∃ l' ∈ (tr.state x a).locks, l'.slot = l.slot ∧
@@ -579,44 +533,34 @@ theorem lock_provenance_fromU
         ((∃ CV, OptimisticLockAt tr x j l.slot B CV) ∨ ∃ ℓ, UpdateAt tr x j l.slot ℓ) ∧
         ∃ L ∈ U, L.root = l.block ∧ Anc U L B := by
   intro l hl
-  rcases fromP_iff.1 (fromP_betweenU hr hx hab) l hl with
+  rcases fromP_iff.1 (fromP_between hr hx hab) l hl with
     ⟨l', hl', -, hs, hb⟩ | ⟨B, ⟨j, h1, h2, h⟩, hB⟩
   · exact Or.inl ⟨l', hl', hs.symm, (sitsBelow_iff.1 hb).imp Eq.symm id⟩
   · exact Or.inr ⟨j, h1, h2, B, h, below_iff.1 hB⟩
 
-/-- `fast_lock_provenance` with the unlock given, from starts up to the vote permission. -/
-theorem fast_lock_provenanceU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+/-- `fast_lock_provenance`, from starts up to the vote permission. -/
+theorem fast_lock_provenance
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {x : Fin sp.n}
     (hx : x ∈ H) (i : Nat) :
     ∀ l ∈ (tr.state x i).locks, l.fast = true →
       ∃ j < i, ∃ B CV, FastLockAt tr x j l.slot B CV ∧ ∃ L ∈ U, L.root = l.block ∧ Anc U L B := by
   intro l hl hf
-  obtain ⟨j, hj, B, ⟨h, -⟩, hB⟩ := provenanceU hr hini hx i l hl
+  obtain ⟨j, hj, B, ⟨h, -⟩, hB⟩ := provenance hr hini hx i l hl
   obtain ⟨CV, h⟩ := h hf
   exact ⟨j, hj, B, CV, h, hB⟩
 
-/-- **Fast-lock provenance.** Every fast lock that an honest node holds before cut `i` sits below
-the block of a fast lock of its slot that the node wrote at an earlier cut; from starts up to
-the vote permission. -/
-theorem fast_lock_provenance (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {x : Fin sp.n}
-    (hx : x ∈ H) (i : Nat) :
-    ∀ l ∈ (tr.state x i).locks, l.fast = true →
-      ∃ j < i, ∃ B CV, FastLockAt tr x j l.slot B CV ∧ ∃ L ∈ U, L.root = l.block ∧ Anc U L B :=
-  fast_lock_provenanceU (hr := hr.toU) hini (x := x) (hx := hx) (i := i)
-
 /-- Every held lock lies below a block of a lock of its slot written by the same node at an
-earlier cut, with the unlock given and from starts up to the vote permission. -/
-theorem lock_provenanceU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+earlier cut and from starts up to the vote permission. -/
+theorem lock_provenance
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {x : Fin sp.n}
     (hx : x ∈ H) (i : Nat) :
     ∀ l ∈ (tr.state x i).locks, ∃ j < i, ∃ B,
       ((∃ CV, OptimisticLockAt tr x j l.slot B CV) ∨ ∃ ℓ, UpdateAt tr x j l.slot ℓ) ∧
       ∃ L ∈ U, L.root = l.block ∧ Anc U L B := by
   intro l hl
-  obtain ⟨j, hj, B, ⟨-, h, -⟩, hB⟩ := provenanceU hr hini hx i l hl
+  obtain ⟨j, hj, B, ⟨-, h, -⟩, hB⟩ := provenance hr hini hx i l hl
   exact ⟨j, hj, B, h, hB⟩
 
 /-- A slow lock lies below the block selected by an update, which lies below that update's

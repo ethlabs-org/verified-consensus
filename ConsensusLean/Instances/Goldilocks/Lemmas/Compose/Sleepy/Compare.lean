@@ -115,7 +115,7 @@ theorem vote_of_awake_joined {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   rcases AC.acOnTick_votes y _ ℓ.frame hjo (by rw [htj, hslot])
       (by rw [htj, hslot, projAC_state hrun.toLocalRun hy j]; exact hmv j) with hv | ⟨e, he', hes⟩
   · rw [htj, hslot] at hv
-    rcases AC.cast_of_votedSlotU hr.toU hrun.vstart hy j s hv with
+    rcases AC.cast_of_votedSlot hr hrun.vstart hy j s hv with
       ⟨k, hk, e, hve, hes⟩ | hmf
     · exact ⟨k, e, hve, hes, (hr.time_mono hk.le).trans htj.le⟩
     · rw [projAC_state hrun.toLocalRun hy j, hmv j] at hmf
@@ -168,7 +168,7 @@ theorem awake_participant_early {ini} (hrun : GoldilocksRun proposer dg H tr ini
   have hr := (goldilocks_ac_projection_from hrun hnc).localRun
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   obtain ⟨k, e, ⟨ℓ, hc, he⟩, hes, hk⟩ := vote_of_awake_joined hrun hnc hy hmv hw hj
-  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_specU hr.toU hy ⟨hc, he⟩
+  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_spec hr hy ⟨hc, he⟩
   have hsk : sp.ts s ≤ tr.projAC.time k :=
     (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by omega)
   have ht : tr.time i₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1

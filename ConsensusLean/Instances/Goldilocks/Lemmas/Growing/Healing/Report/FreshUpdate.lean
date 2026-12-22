@@ -87,7 +87,7 @@ theorem older_locks_compatible_after_unlock_at
   have hl' : l ∈ ((tr.projAC.upTo (tr.time k)).state y k).locks := by
     rwa [hstate]
   obtain ⟨_, _, _, _, B, hB, hBr, _⟩ :=
-    AC.lock_provenanceU (hr := hr.toU) hrun.vstart hy k l hl'
+    AC.lock_provenance (hr := hr) hrun.vstart hy k l hl'
   have hLB : L = B := (Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc).1
     hL (hsub hB) (hLr.trans hBr.symm)
   subst L
@@ -229,7 +229,7 @@ theorem blockStamp_early_of_historical_acceptance_atWith
   have hqe : tr.time q < sp.ts u + 2 * sp.Δ := by
     have hq : tr.time q < sp.ts u + sp.Δ := hqt.trans_le (hbound q hqj)
     linarith [sp.toParams.hΔ]
-  have hp := AC.blockStamp_lt_of_acceptedBeforeU sp hr.toU hac.vstart hy hc' hPt
+  have hp := AC.blockStamp_lt_of_acceptedBefore sp hr hac.vstart hy hc' hPt
     (Or.inr ⟨q, haq', hqe⟩)
     (fun k hkj hrs => by
       have hb := hnr k hkj (ACTrace.upTo_restartAt.mp hrs).2
@@ -278,7 +278,7 @@ theorem unanimous_early_pool_of_blockStamp_atWith
   have heP := hun x i e (hac.localRun.antitone hit hx) hv hes
   obtain ⟨hm, hvs⟩ := honest_vote_early_pool_before_atWith hac hS hmargin hy hc ht hnr
     hx hv hes hit
-  have hval := (AC.castAt_specU hr.toU hx ⟨hv'.choose_spec.1, hv'.choose_spec.2⟩).1
+  have hval := (AC.castAt_spec hr hx ⟨hv'.choose_spec.1, hv'.choose_spec.2⟩).1
   refine ⟨e.msg, hm, hval, heP,
     AC.resolutionTime_lt_of hPhi.1 hPt heP.symm (by omega) hvs (heP ▸ hbs), ?_⟩
   intro v' hm' hv'x
@@ -286,8 +286,8 @@ theorem unanimous_early_pool_of_blockStamp_atWith
     rwa [hs]
   obtain ⟨q, _, e', he', rfl⟩ := hS.run.honest.pool_vote y hy j u v' hm'' (hv'x ▸ hx)
   rw [hv'x] at he'
-  obtain ⟨_, rfl⟩ := AC.one_vote_per_slotU sp _ _ _ _ hr.toU x hx q i e' e he' hv'
-    ((AC.state_pool_slotU sp hr.toU hS.run.vstart hy j u _ hm'').trans hes.symm)
+  obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp _ _ _ _ hr x hx q i e' e he' hv'
+    ((AC.state_pool_slot sp hr hS.run.vstart hy j u _ hm'').trans hes.symm)
   rfl
 
 /-- Wakefulness and the receiver's restart cutoff produce the actual joined update, whether or
@@ -323,7 +323,7 @@ theorem update_call_of_awake_at
     intro i hi
     unfold AC.joined
     have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo T)).localRun
-    rcases AC.restartTime_stateU hac.toU hrun.vstart hy i with h | ⟨r, _, hrs, h⟩
+    rcases AC.restartTime_state hac hrun.vstart hy i with h | ⟨r, _, hrs, h⟩
     · rw [h]; exact bot_le
     · rw [h]
       apply WithBot.coe_le_coe.mpr
@@ -510,7 +510,7 @@ theorem unanimous_update_selection_of_blockStamp_atWith
     exact hS.hP.1 y hy k u v (hs.symm ▸ hv)
   · exact hS.cs2 u (by linarith [sp.toParams.hΔ]) (by linarith [sp.toParams.hΔ])
   · intro v hv
-    exact AC.state_pool_slotU sp hr.toU hS.run.vstart hy k u v (hs.symm ▸ hv)
+    exact AC.state_pool_slot sp hr hS.run.vstart hy k u v (hs.symm ▸ hv)
   · exact hpool
 
 /-- Native service turns historical acceptance and unanimous votes into update selection.
@@ -537,7 +537,7 @@ theorem unanimous_update_selection_of_acceptance_atWith
     AC.getConfirmation sp (tr.projAC.state y k) ell.frame u = some P ∧
       AC.fastSelect sp (tr.projAC.state y k) ell.frame u P = some P := by
   have hr := (hac.upTo (hac.localRun.time_nonneg i)).localRun
-  have hPg := AC.accept_ne_genesisU sp hr.toU hx
+  have hPg := AC.accept_ne_genesis sp hr hx
     (ACTrace.upTo_acceptAt.mpr ⟨le_rfl, ha⟩)
   have hkt : tr.time k = sp.ts u + 6 * sp.Δ := hu.2.2.1
   have hlate : sp.ts u + 2 * sp.Δ ≤ tr.time k := by linarith [sp.toParams.hΔ]

@@ -28,23 +28,20 @@ proposer. -/
 
 namespace Consensus.Goldilocks.AC
 
-variable {wm : AC.WriteMode}
-
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → ACState sp.n}
 
-/-- `frameIn_of_callU` with the unlock given. -/
-theorem frameIn_of_callU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
+/-- `frameIn_of_call`. -/
+theorem frameIn_of_call
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
     FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
   rcases hr.frameLaw x hx i ℓ hc with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
 
-/-- Every block of an honest node's frame is genesis or was accepted by the node. With the unlock
-given. -/
-theorem frame_acceptedU
-    {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {y : Fin sp.n}
+/-- Every block of an honest node's frame is genesis or was accepted by the node. -/
+theorem frame_accepted
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) (i : Nat) :
     ∀ {ℓ : ACLabel (goldilocksAC sp FGP)}, tr.CallAt y i ℓ → ∀ X ∈ ℓ.frame.tree,
       X.root = sp.genesisRoot ∨ ∃ k ≤ i, tr.AcceptAt y k X := by
@@ -78,8 +75,8 @@ theorem frame_acceptedU
       · exact Or.inr ⟨i, le_rfl, ℓ, hc, h⟩
 
 /-- The genesis block of an honest node's initial frame is in `U`, with slot `0`. -/
-theorem genesis_memU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {y : Fin sp.n}
+theorem genesis_mem
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) (i : Nat) :
     ∀ {ℓ : ACLabel (goldilocksAC sp FGP)}, tr.CallAt y i ℓ →
       ∃ G ∈ U, G.root = sp.genesisRoot ∧ G.slot = 0 := by
@@ -91,18 +88,17 @@ theorem genesis_memU
     · exact ⟨Φ₀.F, hsub (htree ▸ rfl), hroot, hslot⟩
     · exact ih j hj hc'
 
-/-- An honest proposer of a slot `σ > 0` has at most one block of slot `σ` in the honest frames.
-With the unlock given. -/
-theorem frameBlock_uniqueU
-    {ini} {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini) {σ : Nat} (hσ : σ ≠ 0)
+/-- An honest proposer of a slot `σ > 0` has at most one block of slot `σ` in the honest frames. -/
+theorem frameBlock_unique
+    {ini} (hrun : ACRun proposer tr H U ini) {σ : Nat} (hσ : σ ≠ 0)
     (hp : proposer σ ∈ H) {B B' : Blk sp.n FGP} (hB : HonestFrameBlock tr H B)
     (hB' : HonestFrameBlock tr H B') (hs : B.slot = σ) (hs' : B'.slot = σ) : B = B' := by
   have hr := hrun.localRun
   have hprop : ∀ X, HonestFrameBlock tr H X → X.slot = σ → X.proposer = proposer σ := by
     rintro X ⟨y, hy, i, ℓ, hc, hX⟩ hXs
-    obtain ⟨G, hG, hGr, hGs⟩ := genesis_memU hr hy i hc
+    obtain ⟨G, hG, hGr, hGs⟩ := genesis_mem hr hy i hc
     refine hXs ▸ hrun.honest.proposer X ⟨y, hy, i, ℓ, hc, hX⟩ fun hXr => hσ ?_
-    rw [← hXs, hr.coherent.1 ((frameIn_of_callU hr hy hc).2 hX) hG (hXr.trans hGr.symm), hGs]
+    rw [← hXs, hr.coherent.1 ((frameIn_of_call hr hy hc).2 hX) hG (hXr.trans hGr.symm), hGs]
   exact hrun.honest.one_block B B' hB hB' (hprop B hB hs ▸ hp)
     ((hprop B hB hs).trans (hprop B' hB' hs').symm) (hs.trans hs'.symm)
 

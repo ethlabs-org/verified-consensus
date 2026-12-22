@@ -191,7 +191,7 @@ theorem finalized_anc_head_at_cast_atWith
     · exact (Anc.mem (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i)) he).2
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e := ⟨hci, hc.2⟩
   exact Anc.mono hPhi.2 (AC.finalized_floor_anc_getHead hPhi.1 (fun _ h => h.1)
-    (AC.voterBlockTree_ancU hri.toU hac.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
+    (AC.voterBlockTree_anc hri hac.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
     e.readPoint (tr.time i) _ _ (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i))
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hat haF hFt))
 
@@ -248,7 +248,7 @@ theorem finalized_anc_head_at_cast_at {lo hi : Time} {M : Nat}
     · exact (Anc.mem (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i)) he).2
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e := ⟨hci, hc.2⟩
   exact Anc.mono hPhi.2 (AC.finalized_floor_anc_getHead hPhi.1 (fun _ h => h.1)
-    (AC.voterBlockTree_ancU hri.toU hrun.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
+    (AC.voterBlockTree_anc hri hrun.vstart hy hcast) hfloor hY hvY (hfloor Y hvY)
     e.readPoint (tr.time i) _ _ (AC.fcRoot_anc_getAnchor hPhi.1 e.readPoint (tr.time i))
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hat haF hFt))
 

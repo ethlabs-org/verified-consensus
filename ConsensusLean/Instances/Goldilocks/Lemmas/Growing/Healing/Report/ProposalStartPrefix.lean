@@ -166,11 +166,11 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
   have hSv := Healing.Growing.frozen_viable_of_anchor_path_at hrun hnc hy hc hPv'
     (Anc.mono hPhi.2 haS) hSP
   rw [hes] at hSv
-  have hslot := (AC.castAt_specU hri.toU hy hcast).2.1.symm.trans hes
+  have hslot := (AC.castAt_spec hri hy hcast).2.1.symm.trans hes
   change sp.slot (tr.time i) = s + 1 at hslot
   have hlo : sp.ts s₀ ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by rw [hslot]; omega)
-  have hhi := AC.vote_time_leU hri.toU hy ⟨ell, hcast⟩
+  have hhi := AC.vote_time_le hri hy ⟨ell, hcast⟩
   change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at hhi
   rw [hslot] at hhi
   have hplo : sp.ts s₀ ≤ tr.time ip := by

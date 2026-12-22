@@ -1,6 +1,5 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Later
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LockFloorGlobal
@@ -60,7 +59,7 @@ private theorem updateConfirmation_slow_lock_of {FGP : Type} {sp : ACParams} {A 
   refine ⟨X, hSt hXS, anc_deepest hΦ hSt hch hX C hCS, hXS.1.1.2.2, ?_⟩
   rw [updateConfirmation_locks_of_some hD]
   exact ⟨⟨X.root, s, false, s + sp.k⟩,
-    Or.inr ⟨_, mem_newLocksM.2 (Or.inr ⟨X, hX, rfl⟩), rfl⟩, X, hSt hXS, rfl, hlive, rfl⟩
+    Or.inr ⟨_, mem_newLocks.2 (Or.inr ⟨X, hX, rfl⟩), rfl⟩, X, hSt hXS, rfl, hlive, rfl⟩
 
 /-- **Effective slow formation**: with `C` a candidate of `viable_ancestor` and unvetoed, the stored
 slow block extends `C` (`anc_viableAncestor_of_candidate`). -/
@@ -211,7 +210,7 @@ theorem saved_rows_above_of_acRun {trA : AC.GTrace sp (List (FG.Att sp.n))}
         rw [h, hstate i (by omega), hR]
         rfl
   obtain ⟨r, hrs⟩ := Option.isSome_iff_exists.1 (hsome c hk₀ le_rfl)
-  obtain ⟨k', hk', C', CV, ⟨ℓ', hu', hC', -⟩, hC'r⟩ := AC.saved_resultU hr.toU hrun'.vstart hy c q
+  obtain ⟨k', hk', C', CV, ⟨ℓ', hu', hC', -⟩, hC'r⟩ := AC.saved_result hr hrun'.vstart hy c q
       hrs
   obtain ⟨R, hR, hCR⟩ := hrow q hj₁ hq₂ k' hk' ℓ' hu'
   rw [hstate k' hk'.le, hR] at hC'
@@ -255,7 +254,7 @@ theorem own_optimistic_compatible_result_of_acRun {trA : AC.GTrace sp (List (FG.
   have hsub : ∀ v ∈ A.pool s, v ∈ (trA.state y c).pool s := fun v hv =>
     AC.pool_mono hr hy (show k + 1 ≤ c by omega)
       (fun r hr₁ hr₂ hrr => hnr r (by omega) hr₂.le hrr) s
-      (AC.optimisticPoint_pool_postU hr.toU hy hp s hv)
+      (AC.optimisticPoint_pool_post hr hy hp s hv)
   set V : AC.View sp.n := ⟨{v | v ∈ (trA.state y c).pool s},
     {v | v ∈ (trA.state y c).pool s ∧ AC.resolutionTime (trA.state y c) ℓ.frame v <
       AC.ETime.of (sp.ts s + 2 * sp.Δ)}⟩

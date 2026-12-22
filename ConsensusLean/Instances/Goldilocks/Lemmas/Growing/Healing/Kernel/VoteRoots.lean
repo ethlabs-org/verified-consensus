@@ -63,7 +63,7 @@ theorem vote_viable_of_root_at {ini : Fin sp.n → (goldilocksNode sp).State}
       have hPhifB :=
         ProtocolBlocks.Frame.anc_tree_of_anc_U hr.coherent hPhi hPhiU hPhi.rooted.1 hfB hBt
       refine Or.inl (Frame.mem_viableTree_iff.mpr
-        ⟨AC.voterBlockTree_ancU hr.toU hrun.vstart hy hc' D hD B hPhiBD,
+        ⟨AC.voterBlockTree_anc hr hrun.vstart hy hc' D hD B hPhiBD,
           hPhifB, D, hD, ?_, hPhiBD⟩)
       have hfD := hPhifB.trans hPhiBD
       rw [hfr] at hDt hfD ⊢

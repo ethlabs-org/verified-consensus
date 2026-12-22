@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.RelTrace
+public import ConsensusLean.Instances.Goldilocks.Spec.AC.Actions
 
 public section
 
@@ -10,7 +10,7 @@ ready (`VoteReady`), moves to its read point (`votePoint`: the locks after the u
 `voted_slot ← s`), and stops there if the node may not vote in `s`. Or it casts its own vote
 (`ownVote`) for the head of its walk (`voterHead`), admits it and runs the optimistic check.
 
-`tryVote_ind` and `tryVoteWith_ind` are these cases as an induction rule. A proof about
+`tryVote_ind` is these cases as an induction rule. A proof about
 `try_vote` uses them and the field lemmas below, and does not unfold the handler: a change to
 when a node votes changes `VoteReady`, and a change to what it votes for changes `voterHead`. -/
 
@@ -148,8 +148,13 @@ end Guard
 
 /-! ## The cases -/
 
-private theorem tryVoteWith_core {P : ACState sp.n × List (Em sp FGP) → Prop} {self : Fin sp.n}
-    {L : Set Lock} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
+variable (sp) in
+/-- The locks after the unlock of `try_vote` at the state `A`. -/
+noncomputable abbrev voteUnlock (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Set Lock :=
+  unlock sp A.locks Φ t ((sp.slot t : Int) - 1) (mergedVoteView sp A Φ (sp.slot t))
+
+private theorem tryVote_core {P : ACState sp.n × List (Em sp FGP) → Prop} {self : Fin sp.n}
+    {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} (L : Set Lock) (hL : voteUnlock sp A Φ t = L)
     (wait : ¬ VoteReady sp L A Φ t → P (A, []))
     (silent : VoteReady sp L A Φ t → A.mayVote (sp.slot t) = false →
       P (votePoint sp L A (sp.slot t), []))
@@ -157,15 +162,17 @@ private theorem tryVoteWith_core {P : ACState sp.n × List (Em sp FGP) → Prop}
       P (optimisticConfirmation sp (admitVote sp (votePoint sp L A (sp.slot t)) t
           (ownVote sp self (votePoint sp L A (sp.slot t)) Φ t).msg) Φ t,
         [ownVote sp self (votePoint sp L A (sp.slot t)) Φ t])) :
-    P (tryVoteWith sp self L A Φ t) := by
+    P (tryVote sp self A Φ t) := by
   have hH : voterHead sp (votePoint sp L A (sp.slot t)) Φ t =
       getHead sp (if 0 < sp.slot t then { A with locks := L } else A) Φ t
         (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then { A with locks := L } else A) Φ
           (sp.slot t))) (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1) := by
     unfold voterHead votePoint
     split <;> rfl
-  unfold tryVoteWith
+  unfold tryVote
   dsimp only
+  rw [show unlock sp A.locks Φ t ((sp.slot t : Int) - 1) (mergedVoteView sp A Φ (sp.slot t)) = L
+    from hL]
   by_cases h₁ : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t
   · rw [ite_eq_left h₁]
     exact wait fun h => h₁.elim (absurd h.1) (Or.rec h.2.1 (absurd · h.2.2.1.not_gt))
@@ -193,39 +200,25 @@ private theorem tryVoteWith_core {P : ACState sp.n × List (Em sp FGP) → Prop}
     unfold votePoint at hc
     split_ifs at hc ⊢ <;> exact hc
 
-/-- **The cases of `try_vote`**, with the locks `L` after the unlock given: it waits, it is ready
-but may not vote, or it casts its own vote. -/
-theorem tryVoteWith_ind {P : ACState sp.n × List (Em sp FGP) → Prop} {self : Fin sp.n}
-    {L : Set Lock} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} (wait : P (A, []))
-    (silent : VoteReady sp L A Φ t → A.mayVote (sp.slot t) = false →
-      P (votePoint sp L A (sp.slot t), []))
-    (cast : VoteReady sp L A Φ t → A.mayVote (sp.slot t) = true →
-      P (optimisticConfirmation sp (admitVote sp (votePoint sp L A (sp.slot t)) t
-          (ownVote sp self (votePoint sp L A (sp.slot t)) Φ t).msg) Φ t,
-        [ownVote sp self (votePoint sp L A (sp.slot t)) Φ t])) :
-    P (tryVoteWith sp self L A Φ t) :=
-  tryVoteWith_core (fun _ => wait) silent cast
-
 /-- A ready node that may vote in the slot casts its own vote. -/
-theorem tryVoteWith_cast {self : Fin sp.n} {L : Set Lock} {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {t : Time} (h : VoteReady sp L A Φ t) (hm : A.mayVote (sp.slot t) = true) :
-    tryVoteWith sp self L A Φ t =
-      (optimisticConfirmation sp (admitVote sp (votePoint sp L A (sp.slot t)) t
-          (ownVote sp self (votePoint sp L A (sp.slot t)) Φ t).msg) Φ t,
-        [ownVote sp self (votePoint sp L A (sp.slot t)) Φ t]) :=
-  tryVoteWith_core (P := (· = _)) (absurd h) (fun _ hn => by simp [hm] at hn) fun _ _ => rfl
+theorem tryVote_cast {self : Fin sp.n} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
+    (h : VoteReady sp (voteUnlock sp A Φ t) A Φ t) (hm : A.mayVote (sp.slot t) = true) :
+    tryVote sp self A Φ t =
+      let R := votePoint sp (voteUnlock sp A Φ t) A (sp.slot t)
+      (optimisticConfirmation sp (admitVote sp R t (ownVote sp self R Φ t).msg) Φ t,
+        [ownVote sp self R Φ t]) :=
+  tryVote_core (P := (· = _)) _ rfl (absurd h) (fun _ hn => by simp [hm] at hn) fun _ _ => rfl
 
 /-- A ready node that may not vote in the slot stops at its read point. -/
-theorem tryVoteWith_silent {self : Fin sp.n} {L : Set Lock} {A : ACState sp.n}
-    {Φ : Frm sp.n FGP} {t : Time} (h : VoteReady sp L A Φ t)
-    (hm : A.mayVote (sp.slot t) = false) :
-    tryVoteWith sp self L A Φ t = (votePoint sp L A (sp.slot t), []) :=
-  tryVoteWith_core (P := (· = _)) (absurd h) (fun _ _ => rfl) fun _ hn => by simp [hm] at hn
+theorem tryVote_silent {self : Fin sp.n} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
+    (h : VoteReady sp (voteUnlock sp A Φ t) A Φ t) (hm : A.mayVote (sp.slot t) = false) :
+    tryVote sp self A Φ t = (votePoint sp (voteUnlock sp A Φ t) A (sp.slot t), []) :=
+  tryVote_core (P := (· = _)) _ rfl (absurd h) (fun _ _ => rfl) fun _ hn => by simp [hm] at hn
 
 /-- A node that is not ready waits. -/
-theorem tryVoteWith_wait {self : Fin sp.n} {L : Set Lock} {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {t : Time} (h : ¬ VoteReady sp L A Φ t) : tryVoteWith sp self L A Φ t = (A, []) :=
-  tryVoteWith_core (P := (· = _)) (fun _ => rfl) (absurd · h) (absurd · h)
+theorem tryVote_wait {self : Fin sp.n} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
+    (h : ¬ VoteReady sp (voteUnlock sp A Φ t) A Φ t) : tryVote sp self A Φ t = (A, []) :=
+  tryVote_core (P := (· = _)) _ rfl (fun _ => rfl) (absurd · h) (absurd · h)
 
 /-- At the vote deadline, a joined node that has not voted and may vote casts a vote of the
 slot. -/
@@ -233,8 +226,7 @@ theorem tryVote_casts (self : Fin sp.n) {A : ACState sp.n} (Φ : Frm sp.n FGP) {
     (hj : joined sp A t) (hv : A.votedSlot ≠ sp.slot t) (ht : t = sp.ts (sp.slot t) + sp.Δ)
     (hm : A.mayVote (sp.slot t) = true) :
     ∃ e ∈ (tryVote sp self A Φ t).2, e.msg.slot = sp.slot t := by
-  change ∃ e ∈ (tryVoteWith sp self _ A Φ t).2, _
-  rw [tryVoteWith_cast (voteReady_at_deadline hj hv ht) hm]
+  rw [tryVote_cast (voteReady_at_deadline hj hv ht) hm]
   exact ⟨_, List.mem_singleton_self _, by rw [ownVote_msg]⟩
 
 /-- **The cases of `try_vote`.** -/
@@ -250,8 +242,7 @@ theorem tryVote_ind {P : ACState sp.n × List (Em sp FGP) → Prop} {self : Fin 
           (ownVote sp self (votePoint sp L A (sp.slot t)) Φ t).msg) Φ t,
         [ownVote sp self (votePoint sp L A (sp.slot t)) Φ t])) :
     P (tryVote sp self A Φ t) :=
-  tryVoteWith_ind (L := unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
-    (mergedVoteView sp A Φ (sp.slot t))) wait (silent _ rfl) (cast _ rfl)
+  tryVote_core _ rfl (fun _ => wait) (silent _ rfl) (cast _ rfl)
 
 end Consensus.Goldilocks.AC
 

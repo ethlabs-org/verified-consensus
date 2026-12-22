@@ -109,7 +109,7 @@ theorem clean_optimistic_proposal_parent_at
       (tr.time i) s B := by
     refine AC.highLocksCompatible_iff.2 fun l hl _ hls X hX hXr => ?_
     rw [← hst] at hl
-    obtain ⟨q, hqi, D, hw, L, hL, hLr, hLD⟩ := AC.lock_provenanceU (hr := hr.toU) hS.run.vstart
+    obtain ⟨q, hqi, D, hw, L, hL, hLr, hLD⟩ := AC.lock_provenance (hr := hr) hS.run.vstart
       hpH i l hl
     obtain rfl : L = X := hU.1 (subU hL) hX (hLr.trans hXr.symm)
     have hLD' := hLD.mono subU

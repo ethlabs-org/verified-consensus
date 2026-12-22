@@ -21,7 +21,7 @@ and its relay to the proposer are removed with HS.4 and HR.3 (retired, owner dec
 * **`JMax`**: `Σ.h_j` is at least the justified height of every held state whose `J` is a held
   block extending `Σ.F`, an FG store invariant (`jMax_of_reachable`).
 * **The voter block tree**: a block stamped before the freeze was held by the voter at an earlier
-  call (`stamp_origin`, `readPoint_blockStamp_eqU`).
+  call (`stamp_origin`, `readPoint_blockStamp_eq`).
 * **The proposal**: the walk starts at an anchor in the viable tree (`getAnchor_viable`), and the
   proposal's parent is a viable head (`proposal_head_viable`); an `ac_proposal` cut is the second
   cut of a tick (`proposal_call_tick`). -/

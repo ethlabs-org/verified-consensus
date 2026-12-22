@@ -69,9 +69,9 @@ theorem reset_proposal_viable_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
     have hr := hac.localRun.upTo (hp.run.time_nonneg j)
     have hcy' := AC.upTo_castAt.mpr (And.intro le_rfl hcy)
-    have hsl := (AC.castAt_specU hr.toU hy hcy').2.1
+    have hsl := (AC.castAt_spec hr hy hcy').2.1
     change e.msg.slot = sp.slot (tr.time j) at hsl
-    have ht := AC.vote_time_leU hr.toU hy ⟨elly, hcy'⟩
+    have ht := AC.vote_time_le hr hy ⟨elly, hcy'⟩
     change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
     simpa only [← hsl, hes] using ht
   have hviable := hp.reset_vote_viable_above_old_or_covered_at hy hR hcy hes hjb hPyStore

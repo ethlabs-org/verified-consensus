@@ -46,7 +46,7 @@ theorem lock_roots_compatible_at_update
   · exact hold l hl hlt L hL hLr
   have hle : l.slot ≤ u + 1 := by
     obtain ⟨r, hrk, D, horig, _⟩ :=
-      lock_provenanceU hr.localRun.toU hr.vstart hy k l hl
+      lock_provenance hr.localRun hr.vstart hy k l hl
     have hm := slot_mono sp (hr.localRun.time_nonneg r) (hr.localRun.time_mono hrk.le)
     rw [hslot] at hm
     rcases horig with ⟨CV, lr, A, _, hsl, _⟩ | ⟨lr, _, _, hrt, _⟩

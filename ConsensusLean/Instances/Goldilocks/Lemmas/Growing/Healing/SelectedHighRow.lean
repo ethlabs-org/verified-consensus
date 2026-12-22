@@ -47,7 +47,7 @@ theorem selected_source_lock_after_drain_at
   · exact ⟨hsrc.1, Or.inr
       ⟨hdeep.2.1.antisymm hΦ.coherent (hΦ.rooted.2 _ hsrc.1), hnone, hdeep.2.2.1⟩⟩
   obtain ⟨A, ⟨hAt, l, hl, hlA⟩, hsA⟩ := hlock
-  have hwf := AC.locksWF_stateU hr.toU hini hv j
+  have hwf := AC.locksWF_state hr hini hv j
   have hfloor := Healing.drain_live_locks hwf hk l hl
   obtain ⟨l, hl, B, hB, hBr, _, rfl⟩ := hl
   obtain ⟨hV, hVB⟩ := AC.viableAncestor_anc hΦ hB

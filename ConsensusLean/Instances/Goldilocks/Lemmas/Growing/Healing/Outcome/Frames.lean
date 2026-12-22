@@ -84,7 +84,7 @@ theorem proposal_unique_before_hold
         rw [RunTrace.upTo_projAC]
         exact (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩
       have ha := Compose.goldilocks_ac_projection_from hrt (hnc.upTo _)
-      have h := AC.frame_slot_leU sp ha.localRun.toU hy hc' Q hQ
+      have h := AC.frame_slot_le sp ha.localRun hy hc' Q hQ
       rw [hQs] at h
       exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg j) _).mpr (by exact_mod_cast h)
     simpa only [t, max_eq_right hslot] using hy
@@ -116,7 +116,7 @@ theorem proposal_mem_of_early_cast
   have hcast : AC.CastAt (tr.upTo (tr.time j)).projAC y j ell e := ⟨hc', hc.2⟩
   have hr := (Compose.goldilocks_ac_projection_from (hrun.upTo (hrun.time_nonneg j))
     (hnc.upTo _)).localRun
-  obtain ⟨Q, hQ, hQs, -⟩ := AC.cast_proposalU hr.toU hy hcast (hes ▸ hj)
+  obtain ⟨Q, hQ, hQs, -⟩ := AC.cast_proposal hr hy hcast (hes ▸ hj)
   have he := proposal_unique_before_hold hrun hnc hp hdesignated hactual hPs hu hy hc.1
     hj.le hQ (hQs.trans hes)
   exact he ▸ hQ
@@ -138,7 +138,7 @@ theorem early_cast_head_eq_proposal
   have hc' : AC.CastAt (tr.upTo (tr.time j)).projAC y j ell e := by
     rw [RunTrace.upTo_projAC]
     exact ⟨(Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc.1⟩, hc.2⟩
-  obtain ⟨Q, hQ, hQs, hhead⟩ := AC.cast_proposalU hr.toU hy hc' (hes ▸ hj)
+  obtain ⟨Q, hQ, hQs, hhead⟩ := AC.cast_proposal hr hy hc' (hes ▸ hj)
   have he := proposal_unique_before_hold hrun hnc hp hdesignated hactual hPs hu hy hc.1
     hj.le hQ (hQs.trans hes)
   exact he ▸ hhead

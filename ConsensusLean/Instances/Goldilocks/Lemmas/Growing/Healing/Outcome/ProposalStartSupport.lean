@@ -54,7 +54,7 @@ theorem proposal_start_supported_of_sources
     (T := elly.frame.viableTree (AC.voteDomain sp e.readPoint elly.frame u))
     (fun _ h => AC.voteDomain_subset_tree h.1) e.readPoint (tr.time j)
     (AC.mergedVoteView sp e.readPoint elly.frame u) ((u : Int) - 1)
-  have hheadr := (AC.castAt_specU hrj.toU hy ((AC.upTo_castAt).mpr ⟨le_rfl, hcy⟩)).2.2.2
+  have hheadr := (AC.castAt_spec hrj hy ((AC.upTo_castAt).mpr ⟨le_rfl, hcy⟩)).2.2.2
   rw [hes] at hheadr
   have extend : ∀ B, AC.VoteExtends U e.msg B →
       Anc U B (AC.getHead sp e.readPoint elly.frame (tr.time j)
@@ -64,7 +64,7 @@ theorem proposal_start_supported_of_sources
     obtain rfl := hU.1 hW (hPsiU hhead) (hWr.trans hheadr)
     exact hBW
   rcases proposal_start_root_or_clean_lock hPhi
-      (hstate ▸ AC.locksWF_stateU (hr := hr.toU) hac.vstart hpH i) hR hti hd
+      (hstate ▸ AC.locksWF_state (hr := hr) hac.vstart hpH i) hR hti hd
     with heq | ⟨l, hl, hlo, B, hB, hBr, hsB⟩
   · exact heq ▸ hroot
   obtain ⟨r, hri, D, horig, L, hLU, hLr, hLD⟩ :

@@ -50,7 +50,7 @@ theorem optimistic_first_proposal_anc_at
   set SX := optimisticVoters sp A ellX.frame σ D
   have hcover : SX ⊆ supporters ell.frame V σ B ∪ equivocators V.votes := by
     rintro w ⟨v, hv, rfl, R', hR', hR'r, hDR'⟩
-    have hvs := optimisticPoint_pool_slotU hrX.localRun.toU hrX.vstart hX hpt' hv
+    have hvs := optimisticPoint_pool_slot hrX.localRun hrX.vstart hX hpt' hv
     by_cases heq : v.val ∈ equivocators V.votes
     · exact Or.inr heq
     left
@@ -59,20 +59,20 @@ theorem optimistic_first_proposal_anc_at
     obtain rfl : R = R' := hU.1 (hΦU hR) (hΦXU hR') (hRr.trans hR'r.symm)
     have hheld : v ∈ (T.state x i).pool σ := hheld.resolve_right fun h =>
       heq (equivocators_mono (S := {u | u ∈ (T.state x i).pool σ})
-        (fun u hu => (mem_proposalView_votesU (hr := hr.toU) hrx.vstart hx i σ ell.frame u).2
+        (fun u hu => (mem_proposalView_votes (hr := hr) hrx.vstart hx i σ ell.frame u).2
           (hs.symm ▸ hu)) h)
     have hRs : R.slot ≤ σ := by
-      have := frame_slot_leU sp hrX.localRun.toU hX hpt'.1 R hR'
+      have := frame_slot_le sp hrX.localRun hX hpt'.1 R hR'
       change R.slot ≤ sp.slot (T.time i₀) at this
       rw [hslX] at this
       omega
-    exact proposal_supporterU (hr := hr.toU) hrx.vstart hx hc' hvs (hs.symm ▸ hheld) hR hRr hRs
+    exact proposal_supporter (hr := hr) hrx.vstart hx hc' hvs (hs.symm ▸ hheld) hR hRr hRs
       (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hV.1
         (hBD.trans (Anc.mono hΦXU hDR')) hR) (hs.symm ▸ hbs) heq
   -- the pool votes of both the writer's optimistic point and the proposer are of members
   have hWK : voters V.votes ⊆ K.committee σ := by
     rintro w ⟨v, hv, rfl⟩
-    have hv' := (mem_proposalView_votesU (hr := hr.toU) hrx.vstart hx i σ ell.frame v).1 hv
+    have hv' := (mem_proposalView_votes (hr := hr) hrx.vstart hx i σ ell.frame v).1 hv
     rw [hs] at hv'
     exact hPK.1 _ x hx i (fun _ hk => hm hk.le) σ v hv'
   have hSXK : SX ⊆ K.committee σ := by
@@ -80,7 +80,7 @@ theorem optimistic_first_proposal_anc_at
     exact hPK.2 X i₀ ellX A hX hpt σ v hv
   have hEK : equivocators V.votes ⊆ K.committee σ ∩ (H (T.time i))ᶜ := fun w hw =>
     ⟨hWK (by obtain ⟨v, hv, -, -, -, hvw, -⟩ := hw; exact ⟨v, hv, hvw⟩), fun hwH =>
-      honest_not_equivocator_proposalU hrx.toU hx i σ ell.frame hwH
+      honest_not_equivocator_proposal hrx hx i σ ell.frame hwH
         (by simpa only [V, hs] using hw)⟩
   have h3 : (equivocators V.votes).ncard + (voters V.votes \ SX).ncard < SX.ncard :=
     cover_count (K.committee σ) hsize hSXK hWK hEK h34 (by rw [hsize]; exact hf)
@@ -92,7 +92,7 @@ theorem optimistic_first_proposal_anc_at
     (unlocked_compatible hU hΦ hΦU hV.1 (Or.inl ⟨SX, fun w hw => ?_, by omega⟩)
       (fun l hl hlive hlσ Y hY hYr =>
         highLocksCompatible_iff.mp hhigh' l hl hlive (by exact_mod_cast hlσ) Y hY hYr)
-      (locksWF_stateU (hr := hr.toU) hrx.vstart hx i))
+      (locksWF_state (hr := hr) hrx.vstart hx i))
     fun Y Cx hCx hp hCxB => isBest_of_cover hΦ (ofLists_support_subset _ _ _ _)
       (fun _ h => h.1) hcover (cover_sdiff_lt h3) hCx hp hCxB
   rcases hcover hw with ⟨-, v, hv, hvw, hvs, hva⟩ | h

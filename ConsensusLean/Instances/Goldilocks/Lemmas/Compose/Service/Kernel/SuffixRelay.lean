@@ -43,7 +43,7 @@ theorem proposal_call_restarts {ini}
   have hj : AC.joined sp (tr.post i) (tr.time i) := by
     rw [hpost]
     exact (AC.acProposal_joined_post sp _ _ _).2 (AC.acProposal_joined hd)
-  exact ((AC.joined_awakeU sp) _ H _ tr hr.toU p hp i ℓp hc hj).2
+  exact ((AC.joined_awake sp) _ H _ tr hr p hp i ℓp hc hj).2
 
 /-- Window service and catch-up deliver an accepted ancestor into a call's frame. -/
 theorem relay_mem_window_before {ini}
@@ -61,7 +61,7 @@ theorem relay_mem_window_before {ini}
   have hU := hr.coherent
   obtain ⟨hΦ, -⟩ := AC.frameIn_of_callAt hr hz hcz
   rcases hacc with hg | ⟨kx, hkx, hdl⟩
-  · obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_callU sp hr.toU hz _ _ hcz
+  · obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp hr hz _ _ hcz
     obtain rfl : B = G := hU.1 hBU hGU (hg.trans hGr.symm)
     obtain h | ⟨c, -, hcp⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hF
     · exact h ▸ hΦ.rooted.1
@@ -69,10 +69,10 @@ theorem relay_mem_window_before {ini}
   have hd := (ac_deadline_le_of_restarts hrs _).trans hdl
   by_cases hka : a₀ ≤ tr.time kx
   · obtain ⟨k', hk', hAz, -⟩ := hsync.relay x hx kx B hkx hka z hz jz ℓz hcz (hd.trans hb) hd hF
-    exact AC.mem_tree_of_acceptAtU sp hr.toU hz hAz hk' hcz hF
+    exact AC.mem_tree_of_acceptAt sp hr hz hAz hk' hcz hF
   · obtain ⟨k', hk', hAz, -⟩ :=
       hcat.relay x hx kx B hkx (lt_of_not_ge hka) z hz jz ℓz hcz hκz hb hF
-    exact AC.mem_tree_of_acceptAtU sp hr.toU hz hAz hk' hcz hF
+    exact AC.mem_tree_of_acceptAt sp hr hz hAz hk' hcz hF
 
 /-- At the vote deadline the proposer and voter have the same merged vote view. -/
 theorem views_agree_before {proposer : Nat → Fin sp.n} {ini}
@@ -119,13 +119,13 @@ theorem views_agree_before {proposer : Nat → Fin sp.n} {ini}
       rw [hcast] at start; linarith only [start, hk]) hib hjb ?_ ?_
   · intro Hd hHd _ hst hFHd
     refine relay_mem_window_before hr window caught hy hp (hΦyU hHd) hc hib hcatchi hrsp ?_ hFHd
-    rcases frame_anc_acceptedU hr.toU hy j ℓy hcy.1 Hd hHd Hd .refl with hg | ⟨kx, _, hA⟩
+    rcases frame_anc_accepted hr hy j ℓy hcy.1 Hd hHd Hd .refl with hg | ⟨kx, _, hA⟩
     · exact Or.inl hg
     by_cases hg : Hd.root = sp.genesisRoot
     · exact Or.inl hg
     refine Or.inr ⟨kx, hA, ?_⟩
     have hge := blockStamp_ge_of_accept hr hy hA hg (j + 1) (by omega)
-    rw [Trace.state_succ_of_call _ hcy.1, ← AC.readPoint_blockStamp_eqU hr.toU hy hcy] at hge
+    rw [Trace.state_succ_of_call _ hcy.1, ← AC.readPoint_blockStamp_eq hr hy hcy] at hge
     have hlt := AC.etime_of_lt_of.1 (lt_of_le_of_lt hge hst)
     have hfz : AC.freeze sp (s' + 1) = sp.ts (s' : Int) + 3 * sp.Δ := by
       simp only [AC.freeze, hcast]
@@ -136,7 +136,7 @@ theorem views_agree_before {proposer : Nat → Fin sp.n} {ini}
     linarith only [this]
   · intro _ _ Hd hHd _ hFHd
     refine relay_mem_window_before hr window caught hp hy (hΦpU hHd) hcy.1 hjb hcatchj hrsy ?_ hFHd
-    rcases frame_anc_acceptedU hr.toU hp i ℓp hc Hd hHd Hd .refl with hg | ⟨kx, hkx, hA⟩
+    rcases frame_anc_accepted hr hp i ℓp hc Hd hHd Hd .refl with hg | ⟨kx, hkx, hA⟩
     · exact Or.inl hg
     refine Or.inr ⟨kx, hA, ?_⟩
     have h1 : tr.time kx ≤ sp.ts (s' + 1 : Nat) := hti ▸ hr.time_mono hkx
@@ -181,13 +181,13 @@ theorem competitor_mem_before {proposer : Nat → Fin sp.n} {ini}
     have hcatchi : a + κ ≤ tr.time i := by
       rw [hcast] at start; rw [hti, hts]; linarith only [start, hΔ]
     refine relay_mem_window_before hr window caught hy hp (hΦyU hB.1) hc hib hcatchi hrsp ?_ hFB
-    rcases frame_anc_acceptedU hr.toU hy j ℓy hcy.1 B hB.1 B .refl with hg | ⟨kx, _, hA⟩
+    rcases frame_anc_accepted hr hy j ℓy hcy.1 B hB.1 B .refl with hg | ⟨kx, _, hA⟩
     · exact Or.inl hg
     by_cases hg : B.root = sp.genesisRoot
     · exact Or.inl hg
     refine Or.inr ⟨kx, hA, ?_⟩
     have hge := blockStamp_ge_of_accept hr hy hA hg (j + 1) (by omega)
-    rw [Trace.state_succ_of_call _ hcy.1, ← AC.readPoint_blockStamp_eqU hr.toU hy hcy] at hge
+    rw [Trace.state_succ_of_call _ hcy.1, ← AC.readPoint_blockStamp_eq hr hy hcy] at hge
     have hlt := AC.etime_of_lt_of.1 (lt_of_le_of_lt hge hfz)
     have hfr : AC.freeze sp (s' + 1) = sp.ts (s' : Int) + 3 * sp.Δ := by
       simp only [AC.freeze, hcast]

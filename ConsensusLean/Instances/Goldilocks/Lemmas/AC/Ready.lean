@@ -8,24 +8,21 @@ public section
 /-! # Goldilocks AC: what an honest vote's call shows
 
 The read point of an honest vote has the block stamps of the state its call leaves
-(`readPoint_blockStamp_eqU`), and a vote cast before `t_s + Δ` names a proposal of its slot
-(`cast_proposalU`, the computed-head guard of `try_vote`). -/
+(`readPoint_blockStamp_eq`), and a vote cast before `t_s + Δ` names a proposal of its slot
+(`cast_proposal`, the computed-head guard of `try_vote`). -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
 
-/-- The read point of an honest vote has the block stamps of the state its call leaves. With the
-unlock given. -/
-theorem readPoint_blockStamp_eqU
-    {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+/-- The read point of an honest vote has the block stamps of the state its call leaves. -/
+theorem readPoint_blockStamp_eq
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {e : Em sp FGP} (hc : CastAt tr y i ℓ e) :
     e.readPoint.blockStamp = (tr.post i).blockStamp := by
-  rw [post_of_castAtU hr hy hc, AC.optimistic_blockStamp,
+  rw [post_of_castAt hr hy hc, AC.optimistic_blockStamp,
     AC.admitVote_blockStamp]
 
 /-- A block already held in an earlier frame has an early read-point stamp. The
@@ -40,8 +37,8 @@ theorem readPoint_blockStamp_lt_of_earlier_frame {ini}
     (hat : tr.time a < freeze sp e.msg.slot)
     (hrs : ∀ r ≤ i, tr.RestartAt y r → tr.time r < freeze sp e.msg.slot) :
     e.readPoint.blockStamp Q.root < ETime.of (freeze sp e.msg.slot) := by
-  rw [readPoint_blockStamp_eqU hr.toU hy hc]
-  rcases stamp_casesU sp (wm := WriteMode.parent sp) hr.toU hini hy i ell hc.1 Q hQi with
+  rw [readPoint_blockStamp_eq hr hy hc]
+  rcases stamp_cases sp hr hini hy i ell hc.1 Q hQi with
     h | ⟨k, -, hk, h⟩ | ⟨r, hri, hrst, h⟩
   · rw [h]; exact WithBot.bot_lt_coe _
   · have hka : k ≤ a := by
@@ -52,14 +49,14 @@ theorem readPoint_blockStamp_lt_of_earlier_frame {ini}
   · rw [h]
     exact WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr (hrs r hri hrst))
 
-/-- An honest early vote names a block of its current slot, with the unlock given. -/
-theorem cast_proposalU
-    {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini) {y : Fin sp.n}
+/-- An honest early vote names a block of its current slot. -/
+theorem cast_proposal
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) (ht : tr.time i < sp.ts e.msg.slot + sp.Δ) :
     ∃ P ∈ ℓ.frame.tree, P.slot = e.msg.slot ∧ e.msg.head = P.root := by
-  have hb := voteBranchAt_iff.1 (voteBranchAt_of_castAtU hr hy hc)
-  obtain ⟨-, hslot, -, hhead⟩ := castAt_specU hr hy hc
+  have hb := voteBranchAt_iff.1 (voteBranchAt_of_castAt hr hy hc)
+  obtain ⟨-, hslot, -, hhead⟩ := castAt_spec hr hy hc
   have hΦ : FrameOK ℓ.frame := by
     rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, _, -, -, h⟩ | ⟨_, _, -, -, -, h⟩ <;>
       exact h.1.1

@@ -20,27 +20,25 @@ exact-or-pair condition at the cast that the merged view needs to reproduce the 
 
 The proposer admitted each such vote at a time in `[t_s, t_{s+1}]` and forwarded it, so
 `Sync` delivers it to `y` strictly before the deadline vote, and admission leaves it, or a pair
-of its validator, in `y`'s pool (`sync_forwardU`); pools only grow up to the read point.
+of its validator, in `y`'s pool (`sync_forward`); pools only grow up to the read point.
 Early casts instead select a current-slot head by construction and need not count every
 declared vote.
 
-`count_declared_of_syncU`, and the service-window form
-`count_declared_of_window_beforeU`. -/
+`count_declared_of_sync`, and the service-window form
+`count_declared_of_window_before`. -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
 
 /-- The state before a cast's call holds no slot-`σ` vote that the read point lacks. -/
-private theorem state_pool_sub_readPointU {ini} {u : Nat → Set Lock}
-    (hr : ACLocalRunU wm u H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
+private theorem state_pool_sub_readPoint {ini}
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} (hc : CastAt tr y j ℓ e) (σ : Nat) :
     (tr.state y j).pool σ ⊆ e.readPoint.pool σ := by
-  obtain ⟨-, hR, -⟩ := voteBranchAt_inputU hr hy (voteBranchAt_of_castAtU hr hy hc)
-  have hin : (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call).pool σ ⊆
+  obtain ⟨hR, -⟩ := voteBranchAt_input hr hy (voteBranchAt_of_castAt hr hy hc)
+  have hin : (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call).pool σ ⊆
       e.readPoint.pool σ := by
     rw [hR, votePoint_pool]
   refine fun x hx => hin ?_
@@ -58,9 +56,9 @@ private theorem state_pool_sub_readPointU {ini} {u : Nat → Set Lock}
 
 /-- The core: the deadline case from the delivery of the
 proposer's forwarded admissions, given by `hdeliver` for the admissions inside `[t_s, t_{s+1}]`. -/
-private theorem count_declared_coreU {ini} {u : Nat → Set Lock}
-    (hr : ACLocalRunU wm u H U tr ini) (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
-    {s : Nat} {p y : Fin sp.n} {i j : Nat}
+private theorem count_declared_core {ini}
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
+    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {s : Nat} {p y : Fin sp.n} {i j : Nat}
     {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
     (hp : p ∈ H) (hy : y ∈ H)
     (_hprop : ProposalAt tr p i ℓp pay) (hti : tr.time i = sp.ts (s + 1 : Nat))
@@ -79,24 +77,24 @@ private theorem count_declared_coreU {ini} {u : Nat → Set Lock}
     simp only [ACParams.ts]; push_cast; ring
   have hsi : sp.slot (tr.time i) = s + 1 := by
     rw [hti]; exact slot_of_mem sp (s + 1) le_rfl ((ts_lt_iff sp).2 (by push_cast; omega))
-  obtain ⟨-, hsl, hjoin, -⟩ := castAt_specU hr hy hc
+  obtain ⟨-, hsl, hjoin, -⟩ := castAt_spec hr hy hc
   have hsj : sp.slot (tr.time j) = s + 1 := hsl ▸ hes
-  have hb := voteBranchAt_of_castAtU hr hy hc
+  have hb := voteBranchAt_of_castAt hr hy hc
   obtain ⟨hcj, -, -, -, -, -, -⟩ := voteBranchAt_iff.1 hb
   have htj := hdeadline
   · -- the vote at `t_{s+1} + Δ`: the proposer's admission reached the voter
-    have hvs : v.slot = s := state_pool_slotU sp hr hini hp i s v hv
-    obtain ⟨k, hki, hsend, -, hslk⟩ := pool_origin_sentU hr hini hp i v (hvs ▸ hv)
+    have hvs : v.slot = s := state_pool_slot sp hr hini hp i s v hv
+    obtain ⟨k, hki, hsend, -, hslk⟩ := pool_origin_sent hr hini hp i v (hvs ▸ hv)
     · have htk : tr.time k ≤ tr.time i := hr.time_mono hki.le
       have hsk : sp.ts s ≤ tr.time k :=
         (ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by rw [← hvs]; exact_mod_cast hslk)
       have hpost : joined sp (tr.post j) (tr.time j) := by
         unfold joined at hjoin ⊢
-        rw [restartTime_of_castAtU hr hy hc]
+        rw [restartTime_of_castAt hr hy hc]
         exact hjoin
       have hrsy : ∀ k' ≤ j, tr.RestartAt y k' → tr.time k' ≤ tr.time k := by
         intro k' hk' hr'
-        have h := ((joined_awakeU sp) FGP H U tr hr y hy j ℓy hcj hpost).2 k' hk' hr'
+        have h := ((joined_awake sp) FGP H U tr hr y hy j ℓy hcj hpost).2 k' hk' hr'
         rw [hsj] at h
         have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
         rw [hcast] at h
@@ -104,15 +102,15 @@ private theorem count_declared_coreU {ini} {u : Nat → Set Lock}
       have hheld := hdeliver k v hsend hsk (htk.trans hti.le) hvs hrsy
         (by rw [htj]; linarith only [htk, hti])
       rw [hvs] at hheld
-      have hsub := state_pool_sub_readPointU hr hy hc s
+      have hsub := state_pool_sub_readPoint hr hy hc s
       have hpa : e.readPoint.poolAt v.slot = e.readPoint.pool s := by
         simp [hvs]
       exact backed_mono (P := {w | w ∈ (tr.state y j).pool s})
         (fun w (hw : w ∈ (tr.state y j).pool s) => hpa ▸ hsub hw) hheld
 
 /-- **Every vote an honest proposal declares is counted at an honest slot-`(s+1)` vote** under
-`Sync[t_s, t_{s+1}]` (with the unlock given). -/
-theorem count_declared_of_syncU {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+`Sync[t_s, t_{s+1}]`. -/
+theorem count_declared_of_sync {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
     {s : Nat} {p y : Fin sp.n} {i j : Nat}
     {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
@@ -123,9 +121,9 @@ theorem count_declared_of_syncU {ini} {u : Nat → Set Lock} (hr : ACLocalRunU w
     (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
     (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat)) tr) :
     ∀ v ∈ (tr.state p i).pool s, ShouldCountDeclaredVote sp e.readPoint v := by
-  refine count_declared_coreU hr hini hp hy hprop hti hc hes hP hdeadline ?_
+  refine count_declared_core hr hini hp hy hprop hti hc hes hP hdeadline ?_
   intro k v hsend hsk hkb hvs hrs hdl
-  exact sync_forwardU hr hsync hp hsend hsk hkb hy hc.1 hrs hdl (by
+  exact sync_forward hr hsync hp hsend hsk hkb hy hc.1 hrs hdl (by
       rw [hvs]
       have hΔ := sp.toParams.hΔ
       have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
@@ -135,9 +133,9 @@ theorem count_declared_of_syncU {ini} {u : Nat → Set Lock} (hr : ACLocalRunU w
 /-- **Every vote an honest proposal declares is counted at an honest slot-`(s+1)` vote** under
 the source service window `[a, b]` with `a ≤ t_s` and the vote at or before `b` (with the unlock
 given). -/
-theorem count_declared_of_window_beforeU {ini} {u : Nat → Set Lock}
-    (hr : ACLocalRunU wm u H U tr ini) (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
-    {s : Nat} {p y : Fin sp.n} {i j : Nat}
+theorem count_declared_of_window_before {ini}
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
+    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {s : Nat} {p y : Fin sp.n} {i j : Nat}
     {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
     (hp : p ∈ H) (hy : y ∈ H)
     (hprop : ProposalAt tr p i ℓp pay) (hti : tr.time i = sp.ts (s + 1 : Nat))
@@ -147,9 +145,9 @@ theorem count_declared_of_window_beforeU {ini} {u : Nat → Set Lock}
     {a b : Time} (hsync : ServiceWindowBefore H U a b tr) (ha : a ≤ sp.ts s)
     (hjb : tr.time j ≤ b) :
     ∀ v ∈ (tr.state p i).pool s, ShouldCountDeclaredVote sp e.readPoint v := by
-  refine count_declared_coreU hr hini hp hy hprop hti hc hes hP hdeadline ?_
+  refine count_declared_core hr hini hp hy hprop hti hc hes hP hdeadline ?_
   intro k v hsend hsk hkb hvs hrs hdl
-  exact sync_window_before_forwardU hr hsync hp hsend (ha.trans hsk) (hdl.trans hjb) hy hc.1
+  exact sync_window_before_forward hr hsync hp hsend (ha.trans hsk) (hdl.trans hjb) hy hc.1
     hrs hdl (by
       rw [hvs]
       have hΔ := sp.toParams.hΔ

@@ -15,7 +15,7 @@ frame of the writing call), since `Q ⪯ D` and `O ⪯ D` do not give `Q ⪯ O`.
 lock to its viable ancestor), the lock functions only move locks back (A0.4 (c)), a restart keeps
 the locks (A0.7), and every insertion is an optimistic check or the fast test of an update, in
 the frame of the call that runs it. The writing functions are read through the `FromP` lemmas of
-`AC/Steps/Provenance` at the parent's write mode. A fast-lock write is joined
+`AC/Steps/Provenance`. A fast-lock write is joined
 (`joined_of_fastLockAt`): the update's guard, or the optimistic check's guard at a substep that
 keeps `restart_time`. -/
 
@@ -55,8 +55,7 @@ private theorem call_storedFrom (hr : ACLocalRun (goldilocksAC sp FGP) H U tr in
   cases hcall : ℓ.call with
   | tick =>
     rw [hcall] at hemits
-    refine (FromP.of_onTick (wm := AC.WriteMode.parent sp) hU hΦ hΦU x A (tr.time i)
-      (unlockRel_unlock hΦ _ _ _ _)).mono fun s f O h => ?_
+    refine (FromP.of_onTick hU hΦ hΦU x A (tr.time i)).mono fun s f O h => ?_
     obtain ⟨D, -, rfl, ⟨e, he', -, hs, hsel⟩ | ⟨ht, hs0, hj, hs, hC, -, -⟩⟩ := h
     · exact opt _ _ D
         ⟨_, ℓ, _, ⟨hc, Or.inr (Or.inr ⟨e, hemits ▸ he', rfl⟩)⟩, hs.symm, hsel, rfl⟩
@@ -75,10 +74,9 @@ private theorem call_storedFrom (hr : ACLocalRun (goldilocksAC sp FGP) H U tr in
   | message m =>
     rw [hcall] at hemits
     refine FromP.trans hU ((FromP.of_optimistic_admit hU hΦ hΦU A rfl _ m).mono
-      fun s f O h => ?_) ((FromP.of_tryVote (wm := AC.WriteMode.parent sp) hU hΦ hΦU x
+      fun s f O h => ?_) ((FromP.of_tryVote hU hΦ hΦU x
         (optimisticConfirmation sp (admitVote sp A (tr.time i) m) ℓ.frame (tr.time i))
-        (tr.time i)
-        (unlockRel_unlock hΦ _ _ _ _)).mono fun s f O h => ?_)
+        (tr.time i)).mono fun s f O h => ?_)
     · obtain ⟨D, -, rfl, -, hs, hsel⟩ := h
       exact opt _ _ D ⟨_, ℓ, _, ⟨hc, Or.inl ⟨m, hcall, hA ▸ rfl⟩⟩, hs.symm, hsel, rfl⟩
     · obtain ⟨D, -, rfl, e, he', -, hs, hsel⟩ := h
@@ -89,10 +87,9 @@ private theorem call_storedFrom (hr : ACLocalRun (goldilocksAC sp FGP) H U tr in
     have h₁ := FromP.of_optimistic hU hΦ hΦU (blockReceipt sp A (tr.time i) B) (tr.time i)
     rw [blockReceipt_locks] at h₁
     refine FromP.trans hU (h₁.mono fun s f O h => ?_)
-      ((FromP.of_tryVote (wm := AC.WriteMode.parent sp) hU hΦ hΦU x
+      ((FromP.of_tryVote hU hΦ hΦU x
         (optimisticConfirmation sp (blockReceipt sp A (tr.time i) B) ℓ.frame (tr.time i))
-        (tr.time i)
-        (unlockRel_unlock hΦ _ _ _ _)).mono fun s f O h => ?_)
+        (tr.time i)).mono fun s f O h => ?_)
     · obtain ⟨D, -, rfl, -, hs, hsel⟩ := h
       exact opt _ _ D ⟨_, ℓ, _, ⟨hc, Or.inr (Or.inl ⟨B, hcall, hA ▸ rfl⟩)⟩, hs.symm, hsel, rfl⟩
     · obtain ⟨D, -, rfl, e, he', -, hs, hsel⟩ := h
@@ -172,7 +169,7 @@ theorem joined_of_fastLockAt (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) 
       simp only at h1
       rw [← h1]
       exact step_restartTime x _ _ _ _ hnr
-    have := restartTime_of_castAtU hr.toU hx ⟨hc, he⟩
+    have := restartTime_of_castAt hr hx ⟨hc, he⟩
     exact ⟨hrs _ ((AC.admitVote_restartTime _ _ _).trans (this.symm.trans hpr)) hjA, ℓ, hc, hnr⟩
 
 end Consensus.Goldilocks.Healing

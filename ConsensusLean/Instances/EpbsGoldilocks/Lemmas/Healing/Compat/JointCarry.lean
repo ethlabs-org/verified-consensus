@@ -537,7 +537,7 @@ theorem castCover_iff {z : Time} {Q : Lock → Nat → Prop} :
   Iff.rfl
 
 /-- **Named input: the pre-cast locks are on `P`'s line** (the source of stock's `hlocks`,
-`locks_compatibleU`, Goldilocks/Lemmas/AC/Steps/Unlock.lean:115; the later-slot form of S4's
+`locks_compatible`, Goldilocks/Lemmas/AC/Steps/Unlock.lean:115; the later-slot form of S4's
 `castLocks_comparable`, Batch/CastLocksLine.lean). Under the premises of `LockCarryCore`, at a
 pre-cast state `A` of the cast with the lock provenance of `walkInput_of_head_cast_locks_own`
 that has not voted in the cast's slot nor pooled the cast, every lock of `A` of the batch slot or

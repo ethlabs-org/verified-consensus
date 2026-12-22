@@ -66,7 +66,7 @@ theorem restored_majority_at_r_at_with
       obtain ⟨hxk, ℓ, hc⟩ := hVoteAt_iff.mp hv
       have hr := D.acRun.upTo (D.hrun.time_nonneg k)
       have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-      have hsl := (AC.castAt_specU hr.localRun.toU hxk hc').2.1
+      have hsl := (AC.castAt_spec hr.localRun hxk hc').2.1
       change e.msg.slot = sp.slot (tr.time k) at hsl
       have hts : sp.ts e.msg.slot ≤ tr.time k := by
         rw [hsl]
