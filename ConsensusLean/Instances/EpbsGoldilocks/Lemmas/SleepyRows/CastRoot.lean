@@ -19,8 +19,8 @@ At an honest HEAD cast in a Sleepy run, the finalized block of the cast's frame 
 cast. The store's `F` is below its justified block `J` (`cache_invariants`); `J` is genesis or a
 high entry, and an entry incompatible with `B₀` carries no row signed while its signer was honest
 (every such row, released before the cast, names a block comparable with `B₀`,
-`released_row_comparable`), so `entry_kept` would keep its height above `J`'s witness, against `h_j < h` (`J_compatible_of_rows`'
-argument, with no height floor). -/
+`released_row_comparable`), so `entry_kept` would keep its height above `J`'s witness, against
+`h_j < h` (`J_compatible_of_rows`' argument, with no height floor). -/
 
 public section
 
