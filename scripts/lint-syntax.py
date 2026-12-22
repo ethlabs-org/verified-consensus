@@ -6,6 +6,12 @@ Unlike `lake lint` (environment linters), these checks need source syntax and in
 Outputs and modified module setups stay in a temporary directory, never the build cache.
 Optional module arguments restrict a local run; --changed BASE includes tracked and untracked
 source edits, or all modules when elaboration configuration changes. Run from the repository root.
+
+--importers FILE names unedited modules (one per line) whose build warnings must be seen, after a strict build.
+Lake replays the warnings of a module it compiled into this tree, so the build has already failed on them. A
+module restored from the artifact cache has a synthetic trace without a log: it is linted here, unless MEMO (--memo,
+one dependency hash per line) says that the same inputs passed before. A module without a readable trace is linted.
+After a pass, the hashes of all named modules are added to MEMO.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +35,29 @@ ALONE = (
 )
 
 
+LIB = Path(".lake/build/lib/lean")
+
+
+def trace(module):
+    """(synthetic, dependency hash) of a built module; (True, None) if its trace cannot be read."""
+    try:
+        data = json.loads((LIB / (module.replace(".", "/") + ".trace")).read_text())
+        return data.get("synthetic", False) is not False, data.get("depHash")
+    except (OSError, ValueError, AttributeError):
+        return True, None
+
+
+def unseen(importers, memo):
+    """The importers whose warnings neither the strict build nor an earlier pass has shown."""
+    clean = set(memo.read_text().split()) if memo and memo.exists() else set()
+    out = []
+    for m in importers:
+        synthetic, dep = trace(m)
+        if synthetic and (dep is None or dep not in clean):
+            out.append(m)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modules", nargs="*")
@@ -36,21 +65,34 @@ def main():
                         help="parallel Lean processes (default 1; use 2 with 16 GiB)")
     parser.add_argument("--changed", metavar="BASE",
                         help="lint touched sources, or all after elaboration configuration changes")
+    parser.add_argument("--importers", type=Path, metavar="FILE",
+                        help="unedited modules to lint only if their build warnings were not seen")
+    parser.add_argument("--memo", type=Path, metavar="FILE",
+                        help="dependency hashes of modules that passed, read and extended with --importers")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     if args.changed and args.modules:
         parser.error("use either module arguments or --changed, not both")
+    if args.importers and args.changed or args.memo and not args.importers:
+        parser.error("--importers goes with module arguments, --memo with --importers")
     modules = sorted(
         str(path.with_suffix("")).replace("/", ".")
         for prefix in ("ConsensusLean", "ConsensusLeanTest")
         for path in [Path(prefix + ".lean"), *Path(prefix).rglob("*.lean")]
     ) + ["Solution", "Challenge"]
     missing = [m for m in ALONE if m not in modules]
-    if missing and not args.modules and not args.changed:
+    if missing and not args.modules and not args.changed and not args.importers:
         parser.error("lint-syntax: ALONE names no module: " + ", ".join(missing))
-    if args.modules:
+    if args.modules or args.importers:
         modules = args.modules
+    importers = []
+    if args.importers:
+        importers = sorted(set(args.importers.read_text().split()) - set(modules))
+        needed = unseen(importers, args.memo)
+        print(f"lint-syntax: {len(needed)} of {len(importers)} unedited importers were restored with unseen inputs",
+              flush=True)
+        modules = sorted({*modules, *needed})
     if args.changed:
         changed = subprocess.check_output([
             "git", "diff", "--name-only", "-z", args.changed, "--",
@@ -116,6 +158,11 @@ def main():
         results += pool.map(lint, [m for m in modules if m not in ALONE])
     if any(results):
         return 1
+    if args.memo:
+        old = set(args.memo.read_text().split()) if args.memo.exists() else set()
+        new = {dep for _, dep in map(trace, {*importers, *modules}) if dep} - old
+        with open(args.memo, "a") as out:
+            out.writelines(f"{dep}\n" for dep in sorted(new))
     print(f"lint-syntax: PASS ({len(modules)} modules; {len(DEFERRED)} deferred linters)")
     return 0
 

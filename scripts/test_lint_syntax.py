@@ -227,6 +227,39 @@ for target in sys.argv[3:]:
                               capture_output=True, text=True)
         assert cone.returncode != 0 and "deprecated" in cone.stdout, cone
         print("lint-syntax fixture: after (the cone): FAIL on the importer's deprecation warning")
+        # The production call of step 1b: the edited module, and the cone as importers with a memo.
+        importers, memo = tmp / "importers.txt", tmp / "cache/lint-clean"
+        importers.write_text("ConsensusLean.Dep\nConsensusLean.User\n")
+        user = tmp / ".lake/build/lib/lean/ConsensusLean/User.trace"
+
+        def step1b(ok, count, want):
+            run = subprocess.run(lint + ["--importers", str(importers), "--memo", str(memo), "ConsensusLean.Dep"],
+                                 cwd=tmp, env=env, capture_output=True, text=True)
+            assert (run.returncode == 0) == ok and want in run.stdout, run
+            assert f"{count} of 1 unedited importers" in run.stdout, run
+
+        assert json.loads(user.read_text())["synthetic"] is True, "control: the importer was restored"
+        step1b(False, 1, "deprecated")
+        assert not memo.exists(), "a failed run records nothing"
+        step1b(False, 1, "deprecated")
+        # Clean inputs: linted once, then known; a new edit changes the importer's inputs, so it is linted again.
+        for body in ("def old : Nat := 2\n", "def old : Nat := 3\n"):
+            dep.write_text(body)
+            subprocess.run(["lake", "build", "ConsensusLean.User"], cwd=tmp, env=env, check=True)
+            step1b(True, 0, "PASS (1 modules")  # compiled here: the strict build replays its warnings
+            memo.unlink()
+            shutil.rmtree(tmp / ".lake/build")
+            subprocess.run(["lake", "build", "ConsensusLean.User"], cwd=tmp, env=env, check=True)
+            step1b(True, 1, "PASS (2 modules")
+            step1b(True, 0, "PASS (1 modules")
+        # Two edits known to the memo; a third, with the warning, restored: not known, so it fails.
+        dep.write_text('@[deprecated "use a fresh name" (since := "2026-01-01")]\ndef old : Nat := 1\n')
+        subprocess.run(["lake", "build", "ConsensusLean.User"], cwd=tmp, env=env, check=True)
+        step1b(False, 1, "deprecated")
+        user.unlink()
+        step1b(False, 1, "deprecated")
+        print("lint-syntax fixture: PASS (importers: restored with unseen inputs or no trace linted;"
+              " compiled here or known clean skipped)")
         shutil.rmtree(tmp / ".lake/build")
         env["LAKE_ARTIFACT_CACHE"] = "false"
         fresh = subprocess.run(["lake", "build", "--wfail", "ConsensusLean.User"], cwd=tmp, env=env,
