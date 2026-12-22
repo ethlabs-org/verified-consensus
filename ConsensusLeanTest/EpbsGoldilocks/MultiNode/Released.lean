@@ -30,9 +30,9 @@ theorem key_k1 : R2.2.key k1 = 1 := rfl
 available from `4`. -/
 theorem avail2_B2 : ∀ t, 4 ≤ t → avail2 (payloadId B2) t := by
   intro t ht
-  have hm : Obj.msg oEnvD = .data (.ac (.envelope P2env)) := rfl
-  refine ⟨1, B2, P2env, oEnvDE, 4, ht, honest2 1 4, key_k1, P2env_binds itemOK2 bid1_builder,
-    ⟨11, Or.inr ⟨oItemE, e11 restC⟩, oEnvD_released⟩, hm, rfl, rfl⟩
+  have hm : Obj.msg oEnv = .data (.ac (.envelope P2env)) := rfl
+  refine ⟨1, B2, P2env, oEnvE, 4, ht, honest2 1 4, key_k1, P2env_binds itemOK2 bid1_builder,
+    ⟨11, Or.inr ⟨oItemE, e11 restC⟩, oEnv_released⟩, hm, rfl, rfl⟩
 
 /-! ## Times -/
 
