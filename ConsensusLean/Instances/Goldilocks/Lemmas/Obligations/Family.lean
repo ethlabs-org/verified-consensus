@@ -142,11 +142,16 @@ private theorem correct_congr {O : OutputSchema} {F G : ProtocolFamily O} (e : F
   subst e; cases hL; rfl
 
 /-- The leaders of the compiled shape. -/
-private noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :=
+noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :=
   ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s,
     fun pub => (compiled (goldilocks S) pub).participationRole⟩
 
-private theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by
+/-- They name the committee the protocol declares. -/
+theorem shapeLeaders_observes (S : Setup) : (shapeLeaders S).Observes := by
+  intro _ _; rfl
+
+/-- They are the leaders of `goldilocksFamily`, along `goldilocksFamily_eq`. -/
+theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by
   have h : ∀ (F G : ProtocolFamily schema) (_ : F = G) (g : Public → TimeGrid)
       (r : (pub : Public) → Slot → (F pub).Role) (r' : (pub : Public) → Slot → (G pub).Role)
       (c : (pub : Public) → Time → Option (F pub).Role)
@@ -155,7 +160,8 @@ private theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeader
     rintro F G rfl g r r' c c' h h'; cases h; cases h'; rfl
   exact h _ _ (goldilocksFamily_eq S) _ _ _ _ _ HEq.rfl HEq.rfl
 
-private theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V] :
+/-- Their progress reader is that of the shape. -/
+theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V] :
     (shapeLeaders S).progress V = shapeProgress (goldilocks S) V := by
   refine (Leaders.progress_eq fun π c s e p x => ?_).symm
   cases π <;> rfl
