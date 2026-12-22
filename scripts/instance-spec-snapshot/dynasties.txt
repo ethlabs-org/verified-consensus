@@ -142,9 +142,108 @@ def Consensus.Goldilocks.TableRule.requests : {n : Nat} → List.{0} (Consensus.
   #2993336509/43563995
 def Consensus.Goldilocks.TableRule.txs : {n : Nat} → List.{0} (Consensus.Goldilocks.FG.FGBlock n) → List.{0} Consensus.Tx := fun {n} c => List.flatMap.{0, 0} (fun B => Consensus.Blocks.decodeTxs B.input) c
   #2993336509/4066781330
+def Consensus.Valset.MemberState : Nat → Type := fun n => Prod.{0, 0} (Consensus.Weight (Fin n)) (List.{0} (Prod.{0, 0} (Fin n) Nat))
+  #3972626760/3629213067
+induct Consensus.Valset.Request : Nat → Type
+  #3972626760/-
+def Consensus.Valset.Request._sizeOf_1 #3456429353/1882354992
+def Consensus.Valset.Request._sizeOf_inst #2657983153/2214597138
+def Consensus.Valset.Request.casesOn : {n : Nat} → {motive : Consensus.Valset.Request n → Sort u} → (t : Consensus.Valset.Request n) → ((owner : Fin n) → (kind : Consensus.Valset.RequestKind) → (nonce : Nat) → motive { owner := owner, kind := kind, nonce := nonce }) → motive t := fun {n} {motive} t mk => Consensus.Valset.Request.rec.{u} (fun owner kind nonce => mk owner kind nonce) t
+  #3152939820/307446190
+def Consensus.Valset.Request.ctorIdx #3456429353/4195884751
+def Consensus.Valset.Request.decode : (n : Nat) → Consensus.Tx → Option.{0} (Consensus.Valset.Request n) := fun n x => Consensus.Valset.Request.decode.match_1.{1} (fun x => Option.{0} (Consensus.Valset.Request n)) (Nat.unpair x) fun o rest => Consensus.Valset.Request.decode.match_1.{1} (fun x => Option.{0} (Consensus.Valset.Request n)) (Nat.unpair rest) fun k nonce => if h : And (LT.lt.{0} 0 o) (LT.lt.{0} (HSub.hSub.{0, 0, 0} o 1) n) then Option.some.{0} { owner := ⟨HSub.hSub.{0, 0, 0} o 1, ⋯⟩, kind := ite.{1} (Eq.{1} k 0) Consensus.Valset.RequestKind.exit (Consensus.Valset.RequestKind.deposit (HSub.hSub.{0, 0, 0} k 1)), nonce := nonce } else Option.none.{0}
+  #3634402444/3992617583
+theorem Consensus.Valset.Request.decode._proof_1 #2090158792/-
+def Consensus.Valset.Request.decode.match_1 #1595908424/1073585262
+def Consensus.Valset.Request.kind : {n : Nat} → Consensus.Valset.Request n → Consensus.Valset.RequestKind := fun n self => self.2
+  #1449251415/1231850841
+ctor Consensus.Valset.Request.mk : {n : Nat} → Fin n → Consensus.Valset.RequestKind → Nat → Consensus.Valset.Request n
+  #4105682370/-
+def Consensus.Valset.Request.mk._flat_ctor #4105682370/498913714
+theorem Consensus.Valset.Request.mk.inj #2971383414/-
+theorem Consensus.Valset.Request.mk.injEq #863485935/-
+def Consensus.Valset.Request.mk.noConfusion : {n : Nat} → {P : Sort u} → {owner : Fin n} → {kind : Consensus.Valset.RequestKind} → {nonce : Nat} → {owner' : Fin n} → {kind' : Consensus.Valset.RequestKind} → {nonce' : Nat} → Eq.{1} { owner := owner, kind := kind, nonce := nonce } { owner := owner', kind := kind', nonce := nonce' } → (HEq.{1} owner owner' → Eq.{1} kind kind' → Eq.{1} nonce nonce' → P) → P := fun {n} {P} {owner} {kind} {nonce} {owner'} {kind'} {nonce'} eq k => id.{u} (Consensus.Valset.Request.noConfusion.{u} ⋯ ⋯ k)
+  #906525216/575571043
+theorem Consensus.Valset.Request.mk.sizeOf_spec #932504931/-
+def Consensus.Valset.Request.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Valset.Request n} → {n' : Nat} → {t' : Consensus.Valset.Request n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Valset.Request.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Valset.Request n'} → HEq.{1} t t' → Consensus.Valset.Request.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Valset.Request.casesOn.{u} t fun owner kind nonce k => k ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
+  #2826024245/2950731617
+def Consensus.Valset.Request.noConfusionType #1265619704/1391926375
+def Consensus.Valset.Request.nonce : {n : Nat} → Consensus.Valset.Request n → Nat := fun n self => self.3
+  #3456429353/1985436977
+def Consensus.Valset.Request.owner : {n : Nat} → Consensus.Valset.Request n → Fin n := fun n self => self.1
+  #3074248825/3829061674
+recursor Consensus.Valset.Request.rec : {n : Nat} → {motive : Consensus.Valset.Request n → Sort u} → ((owner : Fin n) → (kind : Consensus.Valset.RequestKind) → (nonce : Nat) → motive { owner := owner, kind := kind, nonce := nonce }) → (t : Consensus.Valset.Request n) → motive t
+  #3117134537/-
+def Consensus.Valset.Request.recOn : {n : Nat} → {motive : Consensus.Valset.Request n → Sort u} → (t : Consensus.Valset.Request n) → ((owner : Fin n) → (kind : Consensus.Valset.RequestKind) → (nonce : Nat) → motive { owner := owner, kind := kind, nonce := nonce }) → motive t := fun {n} {motive} t mk => Consensus.Valset.Request.rec.{u} mk t
+  #3152939820/743644797
+induct Consensus.Valset.RequestKind : Type
+  #3931117990/-
+def Consensus.Valset.RequestKind._sizeOf_1 #427140085/254153737
+def Consensus.Valset.RequestKind._sizeOf_inst #3039710774/2555264341
+def Consensus.Valset.RequestKind.casesOn : {motive : Consensus.Valset.RequestKind → Sort u} → (t : Consensus.Valset.RequestKind) → ((amount : Nat) → motive (Consensus.Valset.RequestKind.deposit amount)) → motive Consensus.Valset.RequestKind.exit → motive t := fun {motive} t deposit exit => Consensus.Valset.RequestKind.rec.{u} (fun amount => deposit amount) exit t
+  #602770869/1761855577
+def Consensus.Valset.RequestKind.ctorElim : {motive : Consensus.Valset.RequestKind → Sort u} → (ctorIdx : Nat) → (t : Consensus.Valset.RequestKind) → Eq.{1} ctorIdx t.ctorIdx → Consensus.Valset.RequestKind.ctorElimType.{u} ctorIdx → motive t := fun {motive} ctorIdx t h k => Consensus.Valset.RequestKind.casesOn.{u} (motive := fun t => Eq.{1} ctorIdx t.ctorIdx → motive t) t (fun amount h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) amount) (fun h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h)) h
+  #3355358762/764142215
+def Consensus.Valset.RequestKind.ctorElimType #3537702617/3289581275
+def Consensus.Valset.RequestKind.ctorIdx #427140085/430520085
+ctor Consensus.Valset.RequestKind.deposit : Nat → Consensus.Valset.RequestKind
+  #1938002768/-
+def Consensus.Valset.RequestKind.deposit.elim : {motive : Consensus.Valset.RequestKind → Sort u} → (t : Consensus.Valset.RequestKind) → Eq.{1} t.ctorIdx 0 → ((amount : Nat) → motive (Consensus.Valset.RequestKind.deposit amount)) → motive t := fun {motive} t h deposit => Consensus.Valset.RequestKind.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} deposit)
+  #3155033664/3446359583
+theorem Consensus.Valset.RequestKind.deposit.inj #605075550/-
+theorem Consensus.Valset.RequestKind.deposit.injEq #850245783/-
+def Consensus.Valset.RequestKind.deposit.noConfusion : {P : Sort u} → {amount amount' : Nat} → Eq.{1} (Consensus.Valset.RequestKind.deposit amount) (Consensus.Valset.RequestKind.deposit amount') → (Eq.{1} amount amount' → P) → P := fun {P} {amount amount'} eq k => id.{u} (Consensus.Valset.RequestKind.noConfusion.{u} eq k)
+  #3055623142/2021185587
+theorem Consensus.Valset.RequestKind.deposit.sizeOf_spec #776656295/-
+ctor Consensus.Valset.RequestKind.exit : Consensus.Valset.RequestKind
+  #2177048545/-
+def Consensus.Valset.RequestKind.exit.elim : {motive : Consensus.Valset.RequestKind → Sort u} → (t : Consensus.Valset.RequestKind) → Eq.{1} t.ctorIdx 1 → motive Consensus.Valset.RequestKind.exit → motive t := fun {motive} t h exit => Consensus.Valset.RequestKind.ctorElim.{u} 1 t ⋯ (PULift.up.{u, u} exit)
+  #3107874974/570194651
+theorem Consensus.Valset.RequestKind.exit.sizeOf_spec #1784364047/-
+def Consensus.Valset.RequestKind.noConfusion : {P : Sort u} → {t t' : Consensus.Valset.RequestKind} → Eq.{1} t t' → Consensus.Valset.RequestKind.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Valset.RequestKind.casesOn.{u} t (fun amount k => k ⋯) fun k => k) eq
+  #1308198316/2237124429
+def Consensus.Valset.RequestKind.noConfusionType #3773625857/69010116
+recursor Consensus.Valset.RequestKind.rec : {motive : Consensus.Valset.RequestKind → Sort u} → ((amount : Nat) → motive (Consensus.Valset.RequestKind.deposit amount)) → motive Consensus.Valset.RequestKind.exit → (t : Consensus.Valset.RequestKind) → motive t
+  #3449636113/-
+def Consensus.Valset.RequestKind.recOn : {motive : Consensus.Valset.RequestKind → Sort u} → (t : Consensus.Valset.RequestKind) → ((amount : Nat) → motive (Consensus.Valset.RequestKind.deposit amount)) → motive Consensus.Valset.RequestKind.exit → motive t := fun {motive} t deposit exit => Consensus.Valset.RequestKind.rec.{u} deposit exit t
+  #602770869/2939500689
+def Consensus.Valset.Slot : (V : Type) → [Fintype.{0} V] → Type := fun V [Fintype.{0} V] => Fin (Fintype.card.{0} V)
+  #1369823638/1052990728
+def Consensus.Valset.applyRequest : {n : Nat} → Consensus.Valset.MemberState n → Consensus.Valset.Request n → Consensus.Valset.MemberState n := fun {n} s q => ite.{1} (Membership.mem.{0, 0} (Prod.snd.{0, 0} s) (Prod.mk.{0, 0} q.owner q.nonce)) s (Prod.mk.{0, 0} (Function.update.{1, 1} (Prod.fst.{0, 0} s) q.owner (Consensus.Valset.applyRequest.match_1.{1} (fun x => Nat) q.kind (fun a => HAdd.hAdd.{0, 0, 0} (Prod.fst.{0, 0} s q.owner) a) fun _ => 0)) (HAppend.hAppend.{0, 0, 0} (Prod.snd.{0, 0} s) (List.cons.{0} (Prod.mk.{0, 0} q.owner q.nonce) List.nil.{0})))
+  #1735493407/2531524729
+theorem Consensus.Valset.applyRequest._proof_1 #3575130042/-
+def Consensus.Valset.applyRequest.match_1 #3795934077/1602400685
+def Consensus.Valset.genesis : (n : Nat) → Consensus.Weight (Fin n) := fun n x => 1
+  #2020910334/4289103373
+def Consensus.Valset.instDecidableEqRequest : {n : Nat} → DecidableEq.{1} (Consensus.Valset.Request n) := fun {n} => Consensus.Valset.instDecidableEqRequest.decEq
+  #2794249216/880300280
+def Consensus.Valset.instDecidableEqRequest.decEq : {n : Nat} → (x x_1 : Consensus.Valset.Request n) → Decidable (Eq.{1} x x_1) := fun {n} x x_1 => Consensus.Valset.instDecidableEqRequest.decEq.match_1.{1} (fun x x_2 => Decidable (Eq.{1} x x_2)) x x_1 fun a a_1 a_2 b b_1 b_2 => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (if h : Eq.{1} a_1 b_1 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_2 b_2 then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯
+  #2729838060/3716036664
+theorem Consensus.Valset.instDecidableEqRequest.decEq._proof_1 #2673873181/-
+theorem Consensus.Valset.instDecidableEqRequest.decEq._proof_3 #66437730/-
+theorem Consensus.Valset.instDecidableEqRequest.decEq._proof_4 #3535252284/-
+theorem Consensus.Valset.instDecidableEqRequest.decEq._proof_5 #4075107764/-
+def Consensus.Valset.instDecidableEqRequest.decEq.match_1 #257147829/9489417
+def Consensus.Valset.instDecidableEqRequestKind : DecidableEq.{1} Consensus.Valset.RequestKind := Consensus.Valset.instDecidableEqRequestKind.decEq
+  #4279800828/1930411930
+def Consensus.Valset.instDecidableEqRequestKind.decEq : (x x_1 : Consensus.Valset.RequestKind) → Decidable (Eq.{1} x x_1) := fun x x_1 => Consensus.Valset.instDecidableEqRequestKind.decEq.match_1.{1} (fun x x_2 => Decidable (Eq.{1} x x_2)) x x_1 (fun a b => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) (fun amount => Decidable.isFalse ⋯) (fun amount => Decidable.isFalse ⋯) fun _ => Decidable.isTrue ⋯
+  #836734940/2518738468
+theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_1 #2374311912/-
+theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_3 #499950741/-
+theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_4 #1114877226/-
+theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_5 #2707971695/-
+def Consensus.Valset.instDecidableEqRequestKind.decEq.match_1 #3203006562/2935054470
+def Consensus.Valset.pull : {V : Type} → [inst : Fintype.{0} V] → Equiv.{1, 1} (Consensus.Valset.Slot V) V → Consensus.Weight (Consensus.Valset.Slot V) → Consensus.Weight V := fun {V} [Fintype.{0} V] e w v => w (DFunLike.coe.{1, 1, 1} (Equiv.symm.{1, 1} e) v)
+  #3509315020/264493511
 def Consensus.Valset.weightsOf : (n : Nat) → List.{0} Consensus.Tx → Consensus.Weight (Fin n) := fun n H => Prod.fst.{0, 0} (List.foldl.{0, 0} (fun s x => Consensus.Valset.weightsOf.match_1.{1} n (fun x => Prod.{0, 0} (Consensus.Weight (Fin n)) (List.{0} (Prod.{0, 0} (Fin n) Nat))) (Consensus.Valset.Request.decode n x) (fun q => Consensus.Valset.applyRequest s q) fun _ => s) (Prod.mk.{0, 0} (Consensus.Valset.genesis n) List.nil.{0}) H)
   #2824557447/3937240875
 def Consensus.Valset.weightsOf.match_1 #3827249831/3014988617
+def Consensus.Weight : Type → Type := fun V => V → Nat
+  #2330190150/4191650246
+def Consensus.mass : {V : Type} → Consensus.Weight V → Finset.{0} V → Nat := fun {V} w A => Finset.sum.{0, 0} A fun v => w v
+  #398320901/720552319
+def Consensus.total : {V : Type} → [Fintype.{0} V] → Consensus.Weight V → Nat := fun {V} [Fintype.{0} V] w => Consensus.mass w Finset.univ.{0}
+  #3150715702/3466614021
 ## ConsensusLean.Instances.Goldilocks.TableRule.Statement
 def Consensus.Goldilocks.TableRule.Accepted : {P : Consensus.Goldilocks.Params} → {A : Consensus.Goldilocks.NodeAC P} → Consensus.Goldilocks.NodeState A → List.{0} (Consensus.Goldilocks.FG.FGBlock P.n) → Prop := fun {P} {A} st c => Exists.{1} fun B => And (Eq.{1} (st.fg.blocks B.root) (Option.some.{0} B)) (And (Eq.{1} (Option.isSome.{0} B.parent) Bool.true) (Eq.{1} (Consensus.Goldilocks.TableRule.chainOf st B.root) c))
   #755426961/3021111486
