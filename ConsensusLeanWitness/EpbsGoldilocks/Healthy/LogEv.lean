@@ -228,7 +228,7 @@ theorem releaseAllLog_kit {es : List Ev} (v : VH) (d : Option PH.Duty) :
 /-- The projected log of `dutyN`. -/
 noncomputable def dutyNL (v : VH) (x : Nd) (d : PH.Duty) : List PE :=
   actNL x.S d ++ releaseAllNL (some d) ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩
-    (signN v d (actN x.S d).2.2)
+    (signN v (actN x.S d).2.2)
 
 theorem dutyStepLog_kit {es : List Ev} (v : VH) (x : Nd) (d : PH.Duty) (hx : Good x)
     (hsel : baseH.ownKey v ∈ baseH.sel (PH.role d)) (h : DutyOk v x d) :
@@ -405,15 +405,15 @@ theorem deliverLog_kit {es : List Ev} {v : VH} {t : Time} {x : Nd} {o : PH.Objec
     rw [← hplog]; rfl
   obtain ⟨a1, a2⟩ := releaseAll_eq (baseH.ownKey v) _
     (recvNd t x o)
-    hfo (signN_carried (d := .receive t) fun c hc hw y hy => by
+    hfo (signN_carried fun c hc hw y hy => by
       rcases List.mem_append.1 hc with hc | hc
       · exact pof.1 c hc y hy
       · obtain ⟨⟨t', _ | m', cs'⟩, -, rfl⟩ := List.mem_map.1 hc <;> cases hw) hrel
   have hrS : (CallLog.dutyStepLog (runH es hz) v ⟨pendN x o, x.E ++ [o]⟩ (.receive t)).1 =
       ((releaseAllN (recvNd t x o)
-        (signN v (.receive t) (recvOut t x o))).1.nd,
+        (signN v (recvOut t x o))).1.nd,
        (releaseAllN (recvNd t x o)
-        (signN v (.receive t) (recvOut t x o))).2) := by
+        (signN v (recvOut t x o))).2) := by
     erw [CallLog.dutyStepLog_state]
     rw (config := {transparency := .default}) [Run.dutyStep_msgs]
     rw [ite_eq_left
@@ -427,7 +427,7 @@ theorem deliverLog_kit {es : List Ev} {v : VH} {t : Time} {x : Nd} {o : PH.Objec
     exact a1
   have hrL : (CallLog.dutyStepLog (runH es hz) v ⟨pendN x o, x.E ++ [o]⟩ (.receive t)).2.map proj
       = pfNL false (R, x.rc) o ++ releaseAllNL (some (.receive t)) (recvNd t x o)
-        (signN v (.receive t) (recvOut t x o)) := by
+        (signN v (recvOut t x o)) := by
     rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
     rw [ite_eq_left
       (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role (.receive t)) from hsel)]
@@ -439,7 +439,7 @@ theorem deliverLog_kit {es : List Ev} {v : VH} {t : Time} {x : Nd} {o : PH.Objec
       Model.Node PH) = (recvNd t x o).nd
       from rfl]
     erw [releaseAllLog_kit v (some (.receive t)) _ _ hfo
-      (signN_carried (d := .receive t) fun c hc hw y hy => by
+      (signN_carried fun c hc hw y hy => by
       rcases List.mem_append.1 hc with hc | hc
       · exact pof.1 c hc y hy
       · obtain ⟨⟨t', _ | m', cs'⟩, -, rfl⟩ := List.mem_map.1 hc <;> cases hw) hrel]
