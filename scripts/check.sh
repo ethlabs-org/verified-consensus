@@ -27,7 +27,8 @@
 #   7  backstop         grep for sorry/admit outside the sorry layers (count inside them reported), proof `example`s,
 #                       native_decide, kernel/debug options, Spec meta commands, lakefile options
 #   8  vendored         sha256 of every vendored copy                           (scripts/vendor.sha256)
-#   9  comparator config  exact comparator.json + Challenge.lean            (jq, lean --deps-json)
+#   9  comparator config  exact comparator.json + Challenge.lean; the types    (jq, lean --deps-json,
+#                       of the Solution theorems are those statements        SpecSurface.lean)
 #   10 lake check       sandboxed build + export + replay; of the default       (needs bwrap)
 #                       targets only while no sorry layer holds `sorry`
 #   11 lake comparator  Spec statements vs proofs, axioms, sandboxed replay by  (needs bwrap)
@@ -362,7 +363,7 @@ PY
   printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "${DEFAULT_LIBS[@]}") >/dev/null || do_audit_report=0
   BUILD_TARGETS=("${CONE[@]}")
   ((do_audit || do_audit_tests || do_audit_report)) && BUILD_TARGETS+=(axiom-audit)
-  ((do_comparator_config)) && BUILD_TARGETS+=("$CHALLENGE")
+  ((do_comparator_config)) && BUILD_TARGETS+=("$CHALLENGE" "$SOLUTION")  # step 9 reads the solution's types
   ((${#DECL_LIBS[@]})) && BUILD_TARGETS+=(check-decls)
   # steps 4 (Spec surface, or noconst alone for any Lean change) and 9 call it
   ((do_surface || do_protected || do_comparator_config || ${#DECL_LIBS[@]})) && BUILD_TARGETS+=(spec-surface)
@@ -1298,20 +1299,21 @@ comparator_config_ok() {
     and (.theorem_names | sort) == $want
     and (.permitted_axioms | sort) == ["Classical.choice", "Quot.sound", "propext"])' "$1" >/dev/null
 }
-# challenge_ok <file> <statements file> <names out>: the challenge imports statements modules only
+# challenge_ok <file> <statements file> <pairs out>: the challenge imports statements modules only
 # (COMPARATOR_STATEMENTS; lean --deps-json, besides the implicit `Init`), and its text with comments removed
 # (`--` to the end of the line, nested `/- ... -/` blocks, wherever they occur) and white space collapsed is
 # exactly the template: `module`, the `public import`s, `@[expose] public section`, one
 # `theorem <name> : <S> := sorry` per statement S of the statements file (any order) and `end`. Names differ,
 # and a name's namespace contains its statement, so no theorem is named after another protocol. Nothing else,
-# so no declaration can hide next to a comment. The names go to <names out>.
+# so no declaration can hide next to a comment. The pairs `<name> <S>` go to <pairs
+# out>, one per line.
 challenge_ok() {
-  local f="$1" st="$2" names="$3"
+  local f="$1" st="$2" pairs="$3"
   lake env lean --deps-json "$f" |
     jq -e --args '.imports[0].errors == [] and ([.imports[0].result.imports[].module | select(. != "Init")]
       | length > 0 and (. - $ARGS.positional) == [])' "${COMPARATOR_STATEMENTS[@]}" >/dev/null ||
     { echo "  FAIL[challenge-imports] $f may import only ${COMPARATOR_STATEMENTS[*]}"; return 1; }
-  python3 -I - "$f" "$st" "$names" <<'PY' || return 1
+  python3 -I - "$f" "$st" "$pairs" <<'PY' || return 1
 import re, sys
 src, stmts = open(sys.argv[1]).read(), open(sys.argv[2]).read().split()
 out, i, depth = [], 0, 0
@@ -1333,9 +1335,13 @@ if not ok:
     print(f"  FAIL[challenge] {sys.argv[1]} (comments removed) is not the template for {len(stmts)} statements:")
     print("    " + text)
     sys.exit(1)
-open(sys.argv[3], "w").write("".join(n + "\n" for n in names))
+open(sys.argv[3], "w").write("".join(f"{n} {t}\n" for n, t in thms))
 PY
 }
+# solution_ok <solution module> <pairs file>: for each pair `<name> <S>` of the challenge, the solution has the theorem
+# <name> and its type is S itself. The comparator (step 11, --full only) compares the two exports; this compares the
+# types in every mode.
+solution_ok() { "${SURFACE[@]}" solution --pairs "$2" --modules "$1"; }
 step_comparator_config() {
   [[ -f comparator.json ]] || { echo "  no comparator.json"; return 1; }
   local m
@@ -1344,9 +1350,11 @@ step_comparator_config() {
       { echo "  FAIL[challenge] milestone statements module $m has no closed Prop statement"; return 1; }
   done
   "${SURFACE[@]}" statements --modules "${COMPARATOR_STATEMENTS[@]}" >"$WORK/statements.txt" &&
-    challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" "$WORK/challenge-names.txt" &&
+    challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" "$WORK/challenge-pairs.txt" &&
+    cut -d' ' -f1 "$WORK/challenge-pairs.txt" >"$WORK/challenge-names.txt" &&
     comparator_config_ok comparator.json "$WORK/challenge-names.txt" &&
-    echo "  comparator.json and $(mod_file "$CHALLENGE") match the $(wc -l <"$WORK/statements.txt") statements of ${COMPARATOR_STATEMENTS[*]}"
+    solution_ok "$SOLUTION" "$WORK/challenge-pairs.txt" &&
+    echo "  comparator.json, $(mod_file "$CHALLENGE") and the theorem types of $SOLUTION match the $(wc -l <"$WORK/statements.txt") statements of ${COMPARATOR_STATEMENTS[*]}"
 }
 selftest_comparator_config() {
   set +e
@@ -1359,13 +1367,23 @@ selftest_comparator_config() {
   # The challenge module: the real one against its own and shortened statements lists, and fixture challenges.
   "${SURFACE[@]}" statements --modules "${COMPARATOR_STATEMENTS[@]}" >"$WORK/statements.txt" || { echo "  statements failed"; rc=1; }
   head -n -1 "$WORK/statements.txt" >"$WORK/statements-short.txt"
-  expect_pass challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" "$WORK/names.fx" || rc=1
-  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements-short.txt" "$WORK/names.fx" || rc=1
-  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" /dev/null "$WORK/names.fx" || rc=1
-  expect_fail 'FAIL[challenge-imports]' challenge_ok "$FX/comparator/challenge-import.lean" "$WORK/statements.txt" "$WORK/names.fx" || rc=1
+  expect_pass challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" "$WORK/pairs.fx" || rc=1
+  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements-short.txt" "$WORK/pairs.fx" || rc=1
+  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" /dev/null "$WORK/pairs.fx" || rc=1
+  expect_fail 'FAIL[challenge-imports]' challenge_ok "$FX/comparator/challenge-import.lean" "$WORK/statements.txt" "$WORK/pairs.fx" || rc=1
   for c in weaker extra hidden fewer twice rename; do
-    expect_fail 'is not the template' challenge_ok "$FX/comparator/challenge-$c.lean" "$WORK/statements.txt" "$WORK/names.fx" || rc=1
+    expect_fail 'is not the template' challenge_ok "$FX/comparator/challenge-$c.lean" "$WORK/statements.txt" "$WORK/pairs.fx" || rc=1
   done
+  # The solution's theorem types, on fixture solutions; then the real solution against the challenge with the two
+  # `regimesOccur` statements exchanged.
+  local st=CheckFixtures.SolType g=Consensus.Goldilocks e=Consensus.EpbsGoldilocks
+  echo "$st.holds $st.Stmt" >"$WORK/pairs.fx"
+  expect_pass solution_ok $st.Good "$WORK/pairs.fx" || rc=1
+  expect_fail "FAIL[solution] the type of $st.holds is not $st.Stmt" solution_ok $st.Weaker "$WORK/pairs.fx" || rc=1
+  expect_fail "FAIL[solution] no theorem $st.holds for the statement $st.Stmt" solution_ok $st.Missing "$WORK/pairs.fx" || rc=1
+  expect_fail 'no theorem to compare' solution_ok $st.Good /dev/null || rc=1
+  printf '%s\n' "$g.regimesOccur $e.EpbsRegimesOccur" "$e.regimesOccur $g.GoldilocksRegimesOccur" >"$WORK/pairs.fx"
+  expect_fail "FAIL[solution] the type of $g.regimesOccur is not $e.EpbsRegimesOccur" solution_ok "$SOLUTION" "$WORK/pairs.fx" || rc=1
   set -e
   return "$rc"
 }

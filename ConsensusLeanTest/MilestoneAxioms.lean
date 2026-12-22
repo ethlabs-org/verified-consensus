@@ -136,6 +136,11 @@ theorem Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect_statement :
     Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect :=
   Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
 
+/-- ePBS Goldilocks with a changing validator set is correct. -/
+theorem Consensus.EpbsGoldilocks.epbsDynastyCorrect_statement :
+    Consensus.EpbsGoldilocks.EpbsDynastyCorrect :=
+  Consensus.EpbsGoldilocks.epbsDynastyCorrect
+
 /-! ## Axiom pins -/
 
 /-- info: 'Consensus.Goldilocks.FG.fGSafety' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -195,7 +195,7 @@ def allow (path : String) : IO (List String) := do
 def run (args : List String) : IO UInt32 := do
   let cmd :: rest := args | throw (IO.userError "missing subcommand")
   unless ["extensions", "snapshot", "theorems", "noconst", "statements", "reach", "dependencies",
-      "manifest"].contains cmd do
+      "manifest", "solution"].contains cmd do
     throw (IO.userError s!"unknown subcommand: {cmd}")
   let mut rest := rest
   let mut allowPath : Option String := none
@@ -204,6 +204,7 @@ def run (args : List String) : IO UInt32 := do
   let mut seeds : List Name := []
   let mut within : Name := `ConsensusLean
   let mut protectedPath : Option String := none
+  let mut pairsPath : Option String := none
   while rest.head? != some "--modules" do
     match rest with
     | "--allow" :: p :: xs =>
@@ -227,6 +228,10 @@ def run (args : List String) : IO UInt32 := do
       unless cmd == "manifest" do throw (IO.userError "unexpected --protected")
       if p.startsWith "--" then throw (IO.userError "missing --protected argument")
       protectedPath := some p; rest := xs
+    | "--pairs" :: p :: xs =>
+      unless cmd == "solution" do throw (IO.userError "unexpected --pairs")
+      if p.startsWith "--" then throw (IO.userError "missing --pairs argument")
+      pairsPath := some p; rest := xs
     | "--report" :: xs =>
       unless cmd == "theorems" do throw (IO.userError "unexpected --report")
       report := true; rest := xs
@@ -295,6 +300,20 @@ def run (args : List String) : IO UInt32 := do
       return result
     for line in result do IO.println line
     return 0
+  if cmd == "solution" then
+    -- each line `<theorem> <statement>` (the challenge's theorems, from check.sh step 9): the solution has that
+    -- theorem, and its type is the constant `<statement>` itself, not only something that implies or mentions it
+    let some p := pairsPath | throw (IO.userError "missing --pairs")
+    let pairs := (← IO.FS.lines p).filter (!·.isEmpty)
+    if pairs.isEmpty then throw (IO.userError "no theorem to compare")
+    for line in pairs do
+      let [t, s] := line.splitOn " " | throw (IO.userError s!"not `<theorem> <statement>`: {line}")
+      match env.find? t.toName with
+      | some (.thmInfo v) =>
+        unless v.type == .const s.toName [] do
+          IO.println s!"FAIL[solution] the type of {t} is not {s}"; failed := true
+      | _ => IO.println s!"FAIL[solution] no theorem {t} for the statement {s}"; failed := true
+    return if failed then 1 else 0
   for m in mods do
     let some idx := env.header.moduleNames.idxOf? m | throw (IO.userError s!"module not loaded: {m}")
     if cmd == "extensions" then
