@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 import ConsensusLean.Lemmas.Blocks.Facts
@@ -16,9 +17,15 @@ open Blocks Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
+/-- The leaders name the committee the protocol declares. -/
+theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
+
+theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
+  Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl
+
 /-- The valid quiet runs: transaction `0` is the only one submitted, at most one validator is ever
 faulty, and nodes receive only what nodes released. -/
-def QuietRun (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] (r : (system ep V).Run) :
+abbrev QuietRun (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] (r : (system ep V).Run) :
     Prop := r.2.ExecutionValid ∧ Shape.Quiet r.2
 
 /-- The ePBS system on its quiet runs. -/
@@ -304,7 +311,8 @@ private theorem point_txLive (E : Env V) (f src w : V) (κ : Option Time) (H c s
     simp [witnessPoint, hw]
 
 omit [DecidableEq V] in
-private theorem room_population (hr : (epbsContract ep).params.Room (Fintype.card V)) :
+/-- With room there are at least five validators. -/
+theorem room_population (hr : (epbsContract ep).params.Room (Fintype.card V)) :
     5 ≤ Fintype.card V := by
   have h : (1 / 2 : ℚ) * Fintype.card V < (Fintype.card V : ℚ) - 2 := hr.1
   have h' : (4 : ℚ) < Fintype.card V := by linarith only [h]

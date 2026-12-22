@@ -344,12 +344,6 @@ theorem safety_unrestricted : EpbsSafetyUnrestricted (V := V) ep :=
 
 /-! ### The headline, on single runs -/
 
-/-- The leaders name the committee the protocol declares. -/
-theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
-
-theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
-  Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl
-
 /-- **The one-run form of the headline is the system-level one**: the family is correct, with
 regimes that occur, exactly when it is a `CorrectProtocol` at `epbsContract ep`, at every finite
 validator type. -/

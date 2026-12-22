@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+public import ConsensusLean.Lemmas.Model.Causal
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
@@ -198,6 +199,29 @@ theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
   · exact absurd ‹_› h0
   · exact List.mem_append_left _ hxb
 
+/-- A held block other than genesis is the beacon of an item that the node has seen, signed by the
+block's proposer for its slot. -/
+theorem epbs_held_seen (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n) {v : V} {i : Nat}
+    {B} (hB : (nodeAt (epbsHost ep (pubOf E) hn) rho v i).fg.blocks B.root = some B)
+    (hp : B.parent.isSome) :
+    ∃ o ∈ rho.ViewIdx v i, ∃ it, o.msg = .item it ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
+      B.input = it.input ∧ rho.signerOf o = some (rho.key B.proposer) := by
+  rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
+    ⟨o, ho, it, hm, ha, hBi, -⟩
+  · cases hp
+  have hs : rho.signerOf o = some (rho.key B.proposer) := by
+    obtain ⟨auth, msg, carried⟩ := o
+    change auth = _ at ha
+    subst auth
+    rfl
+  refine ⟨o, ?_, it, hm, ha, congrArg (·.input) hBi, hs⟩
+  have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
+    (by rw [Obj.parts_eq]; exact List.mem_cons_self)
+  apply (rho.mem_viewIdx_iff).mpr
+  rcases (src_iff rho).mp H with ⟨j, hj, O, t, he, hp⟩ | ⟨j, hj, t, he, hp⟩
+  · exact ⟨j, O, hj, Or.inr ⟨t, he⟩, hp⟩
+  · exact ⟨j, o, hj, Or.inl ⟨t, he, hp⟩, Obj.Contains.refl o⟩
+
 /-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
@@ -209,25 +233,10 @@ theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).
           ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s := by
   intro N v i hi B hB hp k hk hh x hx
   obtain rfl : k = B.proposer := Fin.ext hk
-  rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
-    ⟨o, ho, it, hm, ha, hBi, -⟩
-  · cases hp
-  have hs : rho.signerOf o = some (rho.key B.proposer) := by
-    obtain ⟨auth, msg, carried⟩ := o
-    change auth = _ at ha
-    subst auth
-    rfl
-  have hview : o ∈ rho.ViewIdx v i := by
-    have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
-      (by rw [Obj.parts_eq]; exact List.mem_cons_self)
-    apply (rho.mem_viewIdx_iff).mpr
-    rcases (src_iff rho).mp H with ⟨j, hj, O, t, he, hp⟩ | ⟨j, hj, t, he, hp⟩
-    · exact ⟨j, O, hj, Or.inr ⟨t, he⟩, hp⟩
-    · exact ⟨j, o, hj, Or.inl ⟨t, he, hp⟩, Obj.Contains.refl o⟩
+  obtain ⟨o, hview, it, hm, ha, hBin, hs⟩ := epbs_held_seen rho hn hB hp
   obtain ⟨j, -, t, hsend, hrel⟩ := rho.signed_seen_released hv hi.1 hview hh hs
   obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel hm ha
   have hin := released_item_input (r := ⟨E, rho⟩) hpos he hrel hm
-  have hBin : B.input = it.input := congrArg (·.input) hBi
   rw [hBin, hin, Blocks.decode_encodeTxs] at hx
   unfold mempool at hx
   split at hx
@@ -241,6 +250,28 @@ theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).
     have := List.mem_range.1 hm
     dsimp only [Time] at *
     omega
+
+/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted. -/
+theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
+    (hc : rho.Causal) (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
+    (hi : HonestCut rho v i) {c} (ha : Accepted (nodeAt (epbsHost ep (pubOf E) hn) rho v i) c) :
+    ∀ x ∈ txs c, ∃ w t, x ∈ rho.submit w t := by
+  obtain ⟨B, hB, -, rfl⟩ := ha
+  intro x hx
+  obtain ⟨b, hb, hxb⟩ := List.mem_flatMap.1 hx
+  obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut (ep := ep) ⟨E, rho⟩ v i)
+  obtain ⟨d, d', hd⟩ := List.append_of_mem hb
+  obtain ⟨A, -, C, hC, hp, rfl, -, -⟩ := ProtocolBlocks.held_prefix hr hB (d := d) (D := b)
+    ⟨d', by
+      change _ = chainOf (nodeAt (epbsHost ep (pubOf E) hn) rho v i) B.root
+      rw [hd]; exact List.append_assoc d [b] d'⟩
+  obtain ⟨o, ho, it, hm, hauth, hin, hs⟩ := epbs_held_seen rho hn (v := v) (i := i) hC
+    (Option.isSome_iff_exists.2 ⟨_, hp⟩)
+  obtain ⟨j, t, hsend, hrel'⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2, ho⟩ hs
+  obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel' hm hauth
+  change x ∈ Blocks.decodeTxs C.input at hxb
+  rw [hin, released_item_input (r := ⟨E, rho⟩) hpos he hrel' hm, Blocks.decode_encodeTxs] at hxb
+  exact mempool_submitted_of_eager rho hrel hxb
 
 end Consensus.EpbsGoldilocks
 end
