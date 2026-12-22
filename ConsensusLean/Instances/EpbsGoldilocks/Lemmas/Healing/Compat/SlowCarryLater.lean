@@ -937,7 +937,7 @@ theorem slowSource_slot_floor (hv : (epbsSystem ep V).Valid r)
   have hr (u : V) (k : Nat) := (AC.nodeChain_iff.mp (nodeChain_atCut r u k)).1
   rw [ProtocolBlocks.σ_eq_of_mem (hr w m) (hr v (i + 1)) hcoh (fun _ h => held h)
     (fun _ h => held h) hB hY] at hBh
-  have ht := resetCut_lt_of_high hv hnc hResetHon (Nat.succ_le_of_lt hi) hY hBh
+  have ht := resetCut_lt_of_high hResetHon (Nat.succ_le_of_lt hi) hY hBh
   rw [resetCut_eq, readTime hT] at ht
   by_contra! hfloor
   have hs : (s : Int) + 2 ≤ (((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Int) := by

@@ -64,7 +64,7 @@ theorem highHeldLock_slot_floor (hv : (epbsSystem ep V).Valid r)
   have hr (u : V) (i : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r u i)).1
   rw [ProtocolBlocks.σ_eq_of_mem (hr w k) (hr v (j + 1)) hcoh
     (fun _ h => held h) (fun _ h => held h) hY hX] at hYH
-  have ht := resetCut_lt_of_high hv hnc hvr (Nat.succ_le_of_lt hj) hX hYH
+  have ht := resetCut_lt_of_high hvr (Nat.succ_le_of_lt hj) hX hYH
   rw [resetCut_eq, ← hqt] at ht
   by_contra hf
   have hΔ := r.1.ΔAC_pos

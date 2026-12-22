@@ -182,7 +182,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r) [N
     have hy' : r.2.point.HonestAt y (resetCut r g) :=
       fun hf => hy (r.2.point.faultyAt_mono (le_max_left _ (evtTime r i)) hf)
     exact Nat.one_le_of_lt ((ProtocolBlocks.hj_lt_hmax_of_reachable (reachable_atCut y _)).trans_le
-      (hmax_at_resetCut_le_resetHeight hy'))
+      (hmax_le_resetHeight resetCut_nonneg le_rfl le_rfl hy'))
   have hFirst := statusFirstCover_of_count
     (statusFirstCount_of_parts hv hnc hD hg hH1 hQh hSlow hFast)
   have hLater := statusCoverLater_iff.mpr (statusCoverLater_of_drained hv hnc hD hg hQz hBA)

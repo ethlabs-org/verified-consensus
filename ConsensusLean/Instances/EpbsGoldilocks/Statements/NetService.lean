@@ -93,8 +93,11 @@ theorem NetService.relay {g z} (h : NetService r g z) {x i B}
 
 def resetCut (g : Time) : Time := 4*r.1.ΔAC*(((max g 0)/(4*r.1.ΔAC)).toNat + 3 : Nat)
 
-noncomputable def resetHeight (g : Time) := sSup {h | ∃ y, r.2.point.HonestAt y (resetCut r g) ∧
-  (Reads.atCut r y (((epbsSystem ep V).trace r).endCut (resetCut r g))).node.fg.hmax = h}
+/-- The greatest `h_max` that a node had at the end of a time `t`, by the reset cut, at which it was
+honest. A node compromised by the reset cut counts with what it held before. -/
+noncomputable def resetHeight (g : Time) := sSup {h | ∃ y t, 0 ≤ t ∧ t ≤ resetCut r g ∧
+  r.2.point.HonestAt y t ∧
+  (Reads.atCut r y (((epbsSystem ep V).trace r).endCut t)).node.fg.hmax = h}
 
 def IsReset (g a : Time) :=
   (∃ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) ∧ SignAt r y k att ∧

@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -456,48 +457,22 @@ theorem rootsComparable_of_common_ballot (hcoh : Goldilocks.Coherent (HeldBlocks
 
 /-! ### The reset height bounds what honest nodes held by the reset cut -/
 
-/-- **A block held by the reset cut is at most the reset height.** A node honest at
-`resetCut g` that holds `W` at a cut no later than `resetCut g` still holds it, with the same
-state, at the cut that `resetHeight` reads, where its height is at most the node's `h_max`. -/
-theorem height_le_resetHeight (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {w : V}
-    (hw : r.2.point.HonestAt w (resetCut r g)) {i : Nat} (hi : i ≤ r.2.events.length)
-    (ht : r.2.cutTime i ≤ resetCut r g) {W : Beacon (Fintype.card V)}
-    (hW : W ∈ (Reads.atCut r w i).node.fg.tree) :
-    ((Reads.atCut r w i).node.fg.σ W.root).h ≤ resetHeight r g := by
-  have hcoh := heldBlocks_coherent hv hnc
-  set k := ((epbsSystem ep V).trace r).endCut (resetCut r g) with hk
-  have hik : i ≤ k := Nat.le_findGreatest hi ht
-  have hkl : k ≤ r.2.events.length := Nat.findGreatest_le _
-  have hmono : ∀ m, i ≤ m → m ≤ r.2.events.length → W ∈ (Reads.atCut r w m).node.fg.tree := by
-    intro m him
-    induction m, him using Nat.le_induction with
-    | base => exact fun _ => hW
-    | succ m _ ih => exact fun hm => store_tree_mono_atCut r w (by omega) (ih (by omega))
-  have hWk := hmono k hik hkl
-  have hreach (m : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w m)).1
-  have hheld (m : Nat) : (Reads.atCut r w m).node.fg.tree ⊆ HeldBlocks r :=
-    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, m, h⟩
-  rw [ProtocolBlocks.σ_eq_of_mem (hreach i) (hreach k) hcoh.1 (hheld i) (hheld k) hW hWk]
-  refine ((Goldilocks.Store.cache_invariants _ _ _ _ (hreach k)).2.2.2.2.1 W hWk).trans ?_
-  have hmem : (Reads.atCut r w k).node.fg.hmax ∈ {h | ∃ y, r.2.point.HonestAt y (resetCut r g) ∧
-      (Reads.atCut r y k).node.fg.hmax = h} := ⟨w, hw, rfl⟩
-  have hbdd : BddAbove {h | ∃ y, r.2.point.HonestAt y (resetCut r g) ∧
-      (Reads.atCut r y k).node.fg.hmax = h} :=
-    ((Set.finite_range fun y => (Reads.atCut r y k).node.fg.hmax).subset (by
-      rintro _ ⟨y, -, hy⟩
-      exact ⟨y, hy⟩)).bddAbove
-  exact le_csSup hbdd hmem
+/-- **A block held by the reset cut is at most the reset height**, at a node honest at the reset
+cut (`held_height_le_resetHeight`). -/
+theorem height_le_resetHeight {g : Time} {w : V} (hw : r.2.point.HonestAt w (resetCut r g))
+    {i : Nat} (hi : i ≤ r.2.events.length) (ht : r.2.cutTime i ≤ resetCut r g)
+    {W : Beacon (Fintype.card V)} (hW : W ∈ (Reads.atCut r w i).node.fg.tree) :
+    ((Reads.atCut r w i).node.fg.σ W.root).h ≤ resetHeight r g :=
+  held_height_le_resetHeight resetCut_nonneg le_rfl (Nat.le_findGreatest hi ht) hw hW
 
 /-- **A block above the reset height, held by a node honest at the reset cut, is held only
 after it.** -/
-theorem resetCut_lt_of_high (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {w : V}
+theorem resetCut_lt_of_high {g : Time} {w : V}
     (hw : r.2.point.HonestAt w (resetCut r g)) {i : Nat} (hi : i ≤ r.2.events.length)
     {W : Beacon (Fintype.card V)} (hW : W ∈ (Reads.atCut r w i).node.fg.tree)
     (hh : resetHeight r g < ((Reads.atCut r w i).node.fg.σ W.root).h) :
     resetCut r g < r.2.cutTime i :=
-  lt_of_not_ge fun ht => absurd (height_le_resetHeight hv hnc hw hi ht hW) (not_le.mpr hh)
+  lt_of_not_ge fun ht => absurd (height_le_resetHeight hw hi ht hW) (not_le.mpr hh)
 
 /-! ### The lock behind an honest FG attestation -/
 
@@ -1037,7 +1012,7 @@ theorem highSourceFloor_of (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyste
       (fun _ h => hheld v (j + 1) (hsub h)) (hheld v (j + 1)) hX hXj]
     exact hH
   -- the attestation is signed after the reset cut, so its source lock is of slot at least `σ − 2`
-  have hτ := resetCut_lt_of_high hv hnc
+  have hτ := resetCut_lt_of_high
     (fun hft => hvH (r.2.point.faultyAt_mono (le_max_left _ _) hft)) (by omega) hXj hHj
   rw [htj, resetCut_eq] at hτ
   have hσt : (g / (4 * r.1.ΔAC)).toNat + 3 ≤ (Family.params L).slot t := by
@@ -1060,7 +1035,7 @@ theorem highSourceFloor_of (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyste
     have h3 := mul_le_mul_of_nonneg_left h2 (show (0 : Int) ≤ 4 * r.1.ΔAC by linarith)
     rw [resetCut_eq]
     linarith
-  have hlow := height_le_resetHeight hv hnc (honestRC haH) (by omega) htime hT'
+  have hlow := height_le_resetHeight (honestRC haH) (by omega) htime hT'
   -- the ballot's target is above the lock's block, in the signer's store
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hab
   have hsubH := honestBlocks_subset_held (r := r)
