@@ -30,7 +30,8 @@ theorem deadline_proposer_resolved_or_empty [ep.Stock] {g : Time} (hh : HealthyR
   have hmargin := horizon_faults_below_intersection hh.2.2.2.1.1
   rw [honestKeys_compl_ncard] at hmargin
   have hV := proposal_read_walk_parent_viable hh.1 hQ.1 (by omega)
-    ((Finset.card_le_card (r.2.faultyAt_mono hle)).trans_lt hmargin)
+    (proposal_cut_agree_stock hh.1 hQ.1
+      ((Finset.card_le_card (r.2.faultyAt_mono hle)).trans_lt hmargin))
   obtain ⟨-, hframe, -, -, hparent, -⟩ := proposed_read_walk r hk hQ.1 hp hpk
   rw [← hk] at hframe hparent
   let t := slotStart r Q.slot

@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
@@ -58,13 +60,10 @@ earlier store's blocks above the later store's justified height relayed into it,
 store's `h_max` and `h_j` are at least the earlier's, and at equal `h_j` both name the same
 justification (FG safety), so each viability clause at the later store gives one at the
 earlier. -/
-theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem isViable_of_relay {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
-    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    -- Safety: attestations on blocks of `U` with a signer in `V` are not slashable.
-    (hsafe : ∀ a b, (∃ Y ∈ U, a ∈ Y.fgPayload) → (∃ Y ∈ U, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U)
+    (hs₁₂ : st₁.CertsAgreeWith st₂) (hs₂₁ : st₂.CertsAgreeWith st₁)
     (hrelay : ∀ Y ∈ st₁.tree, st₂.hj < (st₁.σ Y.root).h → Y ∈ st₂.tree)
     {X : NodeBlock P ACP} (hX : X ∈ st₁.toFrame.tree) (hXv : X ∈ st₂.toFrame.viableHeads) :
     X ∈ st₁.toFrame.viableHeads := by
@@ -75,12 +74,6 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
   have hσ {Y : NodeBlock P ACP} (h₁ : Y ∈ st₁.tree) (h₂ : Y ∈ st₂.tree) :
       st₁.σ Y.root = st₂.σ Y.root :=
     ProtocolBlocks.σ_eq_of_mem hR₁ hR₂ hU.1 hsub₁ hsub₂ h₁ h₂
-  have hs₁₂ : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b := fun a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ =>
-    hsafe a b ⟨Y, hsub₁ hY, ha⟩ ⟨Y', hsub₂ hY', hb⟩
-  have hs₂₁ : ∀ a b, (∃ Y ∈ st₂.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₁.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b := fun a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ =>
-    hsafe a b ⟨Y, hsub₂ hY, ha⟩ ⟨Y', hsub₁ hY', hb⟩
   obtain ⟨-, hJ₁, -, ⟨B₁, hB₁, hB₁J, hB₁hj⟩, -, ⟨Z, hZ, hZh⟩, -⟩ :=
     Store.cache_invariants _ _ _ _ hR₁
   obtain ⟨-, -, -, -, hge₂, -, -⟩ := Store.cache_invariants _ _ _ _ hR₂
@@ -105,7 +98,7 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
     have hB₂ := hrelay _ hB₁ (by omega)
     have hFJ : st₂.Anc st₂.F st₁.J := ProtocolBlocks.anc_of_anc_universe hR₂ hU hsub₂
       ((ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₂ hR₁ hU hsub₂ hsub₁
-        (ProtocolBlocks.certsAgreeWith_of_safe hR₂ hR₁ hV hs₂₁) hJ₁
+        hs₂₁ hJ₁
         (by omega)).mono hsub₁) hJ₂
     have h := (ProtocolBlocks.jMax_iff st₂).mp (ProtocolBlocks.jMax_of_reachable hR₂) B₁ hB₂
       st₁.J hJ₂ (by rw [← hσ hB₁ hB₂, hB₁J]) hFJ
@@ -124,7 +117,7 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
   have hjeq : st₁.hj = st₂.hj := by omega
   have hJ : st₁.J = st₂.J :=
     ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe hR₁ hR₂ hU hsub₁ hsub₂
-      (ProtocolBlocks.certsAgreeWith_of_safe hR₁ hR₂ hV hs₁₂) hjeq
+      hs₁₂ hjeq
   rcases hv with hv | ⟨-, hv | hv⟩
   · omega
   · omega
@@ -331,7 +324,11 @@ theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : HealthyRun r g) {i k : 
     ((erase_of_tree ((fgBeforeCall_tree_bounds (r := r) y j c).2 hX1S)).symm.trans hX1e).trans
       (erase_of_tree hX0P)
   subst hX1P
-  exact ⟨X1, isViable_of_relay hrP hrS hcoh hPsub hSsub hV hsafe hrelay hX0 hX1, rfl⟩
+  exact ⟨X1, isViable_of_relay hrP hrS hcoh hPsub hSsub
+    (ProtocolBlocks.certsAgreeWith_of_safe hrP hrS hV (fun a b ⟨Y, hY, ha⟩ ⟨Z, hZ, hb⟩ =>
+      hsafe a b ⟨Y, hPsub hY, ha⟩ ⟨Z, hSsub hZ, hb⟩))
+    (ProtocolBlocks.certsAgreeWith_of_safe hrS hrP hV (fun a b ⟨Y, hY, ha⟩ ⟨Z, hZ, hb⟩ =>
+      hsafe a b ⟨Y, hSsub hY, ha⟩ ⟨Z, hPsub hZ, hb⟩)) hrelay hX0 hX1, rfl⟩
 
 /-- **The proposal's parent is a viable head of the deadline caster's frame** (item 5b of the
 deadline replay inputs). At an honest deadline cast `q` of the slot of a proposal `B` in the
@@ -459,7 +456,8 @@ theorem parentViable_of_cast_frameWindow [ep.Stock] (hclean : CleanRun r) {lo hi
   obtain ⟨k, hk⟩ : ∃ k, B.slot = k + 1 := ⟨B.slot - 1, by omega⟩
   obtain ⟨-, -, p, hp, hpk, -⟩ := proposed_parent_status r hB hs
   obtain ⟨-, -, -, -, hparW, -⟩ := proposed_read_walk r hk hB hp hpk
-  have hV := proposal_read_walk_parent_viable hclean hB hs hfault
+  have hV := proposal_read_walk_parent_viable hclean hB hs
+    (proposal_cut_agree_stock hclean hB hfault)
   have hst : slotStart r B.slot = 4 * r.1.ΔAC * ((k + 1 : Nat) : Int) := by
     change 4 * r.1.ΔAC * (B.slot : Int) = _
     rw [hk]
