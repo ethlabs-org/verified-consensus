@@ -97,8 +97,9 @@ Lines are the length of the declarations, not the size of the edit.
 `RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. On the integration branch
 (f129d8edf0) `FaultyFail.signedRow`, `left_row` and `cache_row` assume `Growing.FGLocalRun` for the FG
 projection of the trace, which ePBS proves in `Proofs/FGProjection/Main`. They also assume
-`tr.StoresFG H`: the projection holds the FG state of each node while it is honest. For ePBS that should
-follow from `projFG_state`; it is not compiled yet. Lane 0 restates nothing. It proves `StoresFG` and the
+`tr.StoresFG H`: the projection holds the FG state of each node while it is honest. For ePBS that is
+proved inside `resetBound_heldHeight` (`Reset/HeldHeight`) and in `epbs_link` (`Lemmas/Dynasty/Link`). Lane 0 restates
+nothing. It makes `StoresFG` a lemma and proves the
 four facts for `runTrace`, from each stock ePBS regime.
 
 **The stock rule becomes a premise.** `EpbsParams.quorum` is a field, so the `StockRule` instance for
@@ -204,23 +205,31 @@ The premise about the rule is one of these two, and nothing else:
 
 - `FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon` for the sleepy and outage rows;
 - `HealthyFacts r g` for the healthy rows, a structure that lane 0 adds: synchrony from `g`, every honest
-  validator awake from `max g 0` to the horizon, the bound on the FG delay, the committee bound, and
-  `QuorumFacts (runTrace r.2 hn) (honestAt r.2) r.2.horizon`. The model is
-  `Milestones/Statements/Generic/EngineTransport` in Goldilocks.
+  validator awake from `max g 0` to the horizon, the bound on the FG delay, the committee bound, and all four facts
+  of `QuorumFacts (runTrace r.2 hn) (honestAt r.2) r.2.horizon`. It takes `hn : 0 < (pubOf r.1).n` as an argument,
+  and contains neither `Relayed` nor a count. The model is `Milestones/Statements/Generic/EngineTransport` in
+  Goldilocks.
+
+**`HonestPass` needs a change of `runTrace` first.** It speaks about `ProposesAt`, and so about a call at a position
+other than 0. Today the proposer's own block is the first FG call of its tick, at position 0, and `HonestPass` says
+nothing. `runTrace` will number the FG calls of a tick from 1 and keep those of a delivery at 0. The dynasty owner
+makes this change on `work/fradamt/epbs-dynasty`, before lane 0 starts, and proves that every `HonestProposal` is a
+`ProposesAt` of the trace, first accepted by its proposer.
 
 | # | theorem | lane | further premises | conclusion |
 |---|---|---|---|---|
-| 1 | `healthyLive_of_facts` | 2 | `HealthyFacts r g`; `S.prog P K cap X (S.ready K g r) r.2.horizon r` | the row `Behaviour.healthyLive` on `r`, for every output |
-| 2 | `healedSafe_of_facts` | 1, then 5 | `HealthyFacts r g`; `S.prog P K cap X (S.ready K g r) (S.heal K cap X g r) r`; `cap ≠ .final` | ready reads are safe from `S.heal K cap X g r` |
+| 1 | `healthyLive_of_facts` | 2, after 7 | `HealthyFacts r g`; `S.prog P K cap X (S.ready K g r) r.2.horizon r` | the row `Behaviour.healthyLive` on `r`, for every output |
+| 2 | `healedSafe_of_facts` | 1, 2 and 5 | `HealthyFacts r g`; `S.prog P K cap X (S.ready K g r) (S.heal K cap X g r) r`; `cap ≠ .final` | ready reads are safe from `S.heal K cap X g r` |
 | 3 | `sleepySafe_of_faultyFail` | 4 | `S.Sleepy P.toExternal K r`; `FaultyFail`; `cap ≠ .final` | ready reads are safe from 0 |
 | 4 | `sleepyLive_of_faultyFail` | 4 | the same, and `S.prog P K cap X 0 r.2.horizon r` | liveness from 0 |
 | 5 | `persists_of_faultyFail` | 3 | `S.Outage P.toExternal K T b₀ b₁ r`; `FaultyFail` | the stable read at `T` is protected from the recovery point |
-| 6 | `anchorWindow_of_facts` | 2 | `HealthyFacts r g`; `S.prog P K .final X (S.ready K g r) r.2.horizon r` | `AnchorWindow r g X`, below |
-| 7 | `healedFrom_of_facts` | 1 | `HealthyFacts r g`; `S.prog P K .available X (S.ready K g r) (S.heal K .available X g r) r`; the heal point is within the horizon | `HealedFrom r u r.2.horizon` for every slot `u` with `S.heal K .available X g r ≤ slotStart r u` |
+| 6 | `anchorWindow_of_facts` | 2, after 7 | `HealthyFacts r g`; `S.prog P K .final X (S.ready K g r) r.2.horizon r` | `AnchorWindow r g X`, below |
+| 7 | `healedFrom_of_facts` | 1, 2 and 5 | `HealthyFacts r g`; `S.prog P K .available X (S.ready K g r) (S.heal K .available X g r) r`; the heal point is within the horizon | `HealedFrom r u r.2.horizon` for every slot `u` with `S.heal K .available X g r ≤ slotStart r u` |
 
-**6 extends `HealthyReadPoint.finalized`.** Its proof already has what is added. `AnchorWindow r g X` says: for every
-slot `s > 0` after the final heal point whose four anchor slots `s + j·fgSlots` have ready honest proposers, there
-are `HonestProposal`s `B` of slot `s` and `D` of slot `s + 3·fgSlots`, and
+**6 extends `HealthyReadPoint.finalized`.** Its proof already has what is added. `AnchorWindow r g X`
+(`Lemmas/Dynasty/AnchorWindow` on `work/fradamt/epbs-dynasty`) says: for every slot `s > 0` after the final heal point
+with `slotStart r (s + 3·fgSlots) + ΔAC ≤ horizon`, whose four anchor slots `s + j·fgSlots` have ready honest
+proposers, there are `HonestProposal`s `B` of slot `s` and `D` of slot `s + 3·fgSlots`, and
 
 - an honest node that holds `D` at some cut, with `Anc B D` in its store and the height of `B` plus 3 at most the
   height of `D` (this is the conclusion of `final_window_of_own_accepts`);
@@ -233,10 +242,12 @@ The route of 6 is `final_read_of_window` (`Proofs/Correct/HealthyLive`), `finali
 `final_window_of_anchor_parents`, which asks for `q ≤ S.card`. The route of 2 is `healedSafe_of_readPoint`
 (`Proofs/Correct/HealedSafe`), with the internal height below its reset.
 
-`requested`, `FreshFinal` and `effective` follow from 6 and 7. **7 is `heal_after_reset` at the reset of
-`ResetHealBudgetSupply`**, so it is available as soon as lane 1 has both without the count.
+`requested`, `FreshFinal` and `effective` follow from 6 and 7; this is proved on the same branch. 7 is
+`heal_after_reset` at the reset of `ResetHealBudgetSupply`. In the declaration graph of 5b9d4c37e5 it uses 13 files of
+lane 1, 19 of lane 2 and 16 of lane 5, so it comes after the three.
 
-The dynasty owner writes the definition of `AnchorWindow` and the proofs from 6 and 7, on `work/fradamt/epbs-dynasty`.
+**Lane 1 also needs `acHealing_proposal_height` without the count**, beside the milestone statement, which stays as it
+is until lane 6.
 
 ## Rows of ePBS with dynasties
 
@@ -247,7 +258,8 @@ The dynasty owner writes the definition of `AnchorWindow` and the proofs from 6 
 | `healthyLive`, `healedSafe`, `sleepySafe`, `sleepyLive`, `persists` | dynasty owner | theorems 1 to 5 |
 | `requested`, `effective` | dynasty owner | theorems 6 and 7 |
 | `HealthyFacts` and `FaultyFail` from the bound on the tables | dynasty owner | `HealthyFacts` of lane 0 |
-| `ChangesOccur`, assembly | dynasty owner | a run that realizes the changes; all rows |
+| `ChangesOccur` | thread T-01a29a92-22d0, in `Lemmas/Dynasty/ChangesOccur` | theorems 6 and 7, as a hypothesis until they exist |
+| assembly | dynasty owner | all rows |
 
 The hand-over milestone (Goldilocks' `GoldilocksContinues`) is outside the dynasty theorem. An ePBS version of it is
 optional later work and belongs to no lane.
