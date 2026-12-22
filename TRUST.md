@@ -38,7 +38,7 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}`, each as `X.lean` and `X/**`, and `ConsensusLean/ProtocolBlocks/Spec/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Instances/Goldilocks/TableRule/**` and `ConsensusLean/Instances/Goldilocks/DynastyRule/**` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a TableRule or DynastyRule layer. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Instances/Goldilocks/TableRule/**` and `ConsensusLean/Instances/Goldilocks/DynastyRule/**` and `ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a TableRule or DynastyRule layer. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
@@ -67,9 +67,10 @@ final monotonicity hold on every valid run, and accountable safety up to hash co
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
 
-Goldilocks with a changing validator set is protected but **not certified**: no Challenge root reaches it. Its
-headline `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) is proved and gated like the
-other proved milestones (`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
+Goldilocks and ePBS with a changing validator set are protected but **not certified**: no Challenge root reaches them.
+Their headlines `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) and `EpbsDynastyCorrect`
+(`Instances/EpbsGoldilocks/DynastyHost.lean`) are proved and gated like the other proved milestones
+(`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
 certifying static Goldilocks or ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
@@ -84,12 +85,13 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,
-   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`. They read only the
-   static files of step 1.
+3. Changing validator sets (not certified): `Instances/Goldilocks/TableRule/{Spec,
+   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and
+   for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`. The Goldilocks files read only the static files of step 1;
+   `DynastyHost.lean` reads the static files of steps 1 and 2 and the Goldilocks dynasty files above.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
-`dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
+`dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
 one surface reads only its own diff; `scripts/check.sh --update-snapshot` regenerates them.
 
 **Changes are recorded, not gated.** Every non-merge commit that touches a trusted path carries a line
@@ -110,7 +112,7 @@ change; the comparator cannot replace that reading.
 | Risk | Check (step of `scripts/check.sh`) | What it guarantees |
 |---|---|---|
 | Spec drift | Spec snapshot diff (4) | Every Spec-owned constant (readable text and structural hashes) equals `scripts/spec-snapshot.txt`; a change fails until the snapshot is regenerated and its diff committed. |
-| Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynasties`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
+| Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynasties`, `epbs-dynasties`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
 | Dependency drift | pins (0) | Exact toolchain, manifest and revisions, clean checkouts, Lake's resolution. The v4.35.0 upgrade was also audited constant by constant (`docs/checks.md`). |
 | Unfinished proofs, extra axioms | check-decls (3), axiom audit (3b), grep (7) | `sorry` only in the `sorry = true` layers (`Lemmas`, `Proofs.<M>`), never an axiom; every declaration in the closure of `Solution`, of each `proved_milestone_modules` entry and of every test uses only the three standard axioms; no proof `example`s. |
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |

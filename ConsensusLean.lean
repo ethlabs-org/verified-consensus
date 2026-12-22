@@ -4,6 +4,7 @@ public import ConsensusLean.Examples.Shape.Bft
 public import ConsensusLean.Examples.Shape.Streamlet
 public import ConsensusLean.Examples.Shape.Tendermint
 public import ConsensusLean.Init
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.AnchorFloor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock
@@ -102,6 +103,16 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Assembly
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.FinalWindows
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Occurs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.QuorumFacts
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Rows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
@@ -604,6 +615,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalk
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.AttestOrder
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.OwnFirst
@@ -804,6 +816,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Quiet
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share

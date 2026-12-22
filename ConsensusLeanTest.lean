@@ -193,6 +193,7 @@ public import ConsensusLeanTest.Shape.Leaks
 public import ConsensusLeanTest.Shape.Realizable
 public import ConsensusLeanTest.Shape.Vacuity
 public import ConsensusLeanTest.Tactic.LinarithFrontEnd
+public import ConsensusLeanTest.Valset.EpbsDynasty
 public import ConsensusLeanTest.Valset.Mechanisms
 public import ConsensusLeanTest.Valset.Members
 

@@ -1,8 +1,11 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Exits
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Lemmas.Model.Truncate
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
+import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Lemmas.Problem.Facts.Network
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -53,6 +56,50 @@ structure NodeFacts (K : Advert) (N : Host F (pubOf E)) (rho : Run F E) : Prop w
   /-- A node accepts no block before the block's slot starts. -/
   starts : ∀ v j c b, HonestCut rho v j → Accepted (nodeAt N rho v j) (c ++ [b]) →
     N.P.slotTime b.slot ≤ rho.cutTime j
+
+/-- The node facts, from the link and two facts about the store: the head is a held block above the
+finalized one, and a held block's slot has started. -/
+theorem TraceLink.nodeFacts {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
+    {hn : N.P.n = Fintype.card V} {tr : RunTrace N.A} {H : Time → Set (Fin N.P.n)} {U : Set N.A.Blk}
+    {cut : Nat → Nat} (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid)
+    (hβ : K.params.β ≤ 1 / 3) (hQ : N.P.fg.quorum = dynasty.quorum N.P.fg)
+    (head : ∀ v j, HonestCut rho v j → ∃ B ∈ (nodeAt N rho v j).fg.tree,
+      B.root = (N.A.head (nodeAt N rho v j).ac (nodeAt N rho v j).fg.toFrame
+        (N.now (rho.stateBefore j v).st)).root ∧
+      (nodeAt N rho v j).fg.Anc (nodeAt N rho v j).fg.F B)
+    (slots : ∀ v j, HonestCut rho v j → ∀ B ∈ (nodeAt N rho v j).fg.tree,
+      N.P.slotTime B.slot ≤ rho.cutTime j) : NodeFacts K N rho := by
+  refine ⟨L.finalFacts hv hβ hQ, L.headFacts hv hQ head slots,
+    fun v i j hij h => L.grows hv hij h, fun v j h => ?_, fun v j c b h hp => ?_,
+    fun v j c b h ha => ?_⟩
+  · obtain ⟨B, hB, e, -⟩ := head v j h
+    have hr := (L.holds hv h).1
+    by_cases hg : B = N.P.genesisBlock N.A.genesisPayload
+    · left
+      unfold headAt headChain chainOf
+      rw [← e, hg]
+      exact congrArg FG.ChainState.chain hr.σ_genesis
+    · right
+      obtain ⟨Y, -, hp, -⟩ := held_snoc hr hB hg
+      refine ⟨B, hB, by rw [hp]; rfl, ?_⟩
+      unfold headAt headChain
+      rw [← e]
+  · have hr := (L.holds hv h).1
+    obtain ⟨Y, hY, C, hC, hpar, rfl, -, e⟩ := ProtocolBlocks.held_prefix hr
+      (Store.cache_invariants _ _ _ _ hr).1 hp
+    exact ⟨C, hC, by rw [hpar]; rfl, by
+      unfold chainOf
+      rw [ProtocolBlocks.held_chain_step hr hY hC hpar, e]⟩
+  · obtain ⟨B, hB, hp, e⟩ := ha
+    have hr := (L.holds hv h).1
+    have hg : B ≠ N.P.genesisBlock N.A.genesisPayload := by
+      rintro rfl; cases hp
+    obtain ⟨Y, -, -, e'⟩ := held_snoc hr hB hg
+    unfold chainOf at e
+    rw [e'] at e
+    have := (List.append_inj' e rfl).2
+    cases this
+    exact slots v j h B hB
 
 /-- When everything submitted at time zero is applied: the final latency, then the deadline of
 dynasties and catch-up, all counted from the heal point after GST zero. -/
