@@ -118,7 +118,7 @@ theorem applied_after (hv : rho.ExecutionValid) (hM : M.Forward) (R : FinalFacts
 
 omit [DecidableEq V] in
 /-- The weight of a set, in a table of exits, is the number of its members that have not exited. -/
-theorem weightIn_exits [DecidableEq V] (H : List Tx)
+theorem weightIn_exits (H : List Tx)
     (h : ∀ x ∈ H, ∃ o : Fin (Fintype.card V), x = exitTx o) (Y : Finset V) :
     weightIn rho H Y = (Y.filter fun v => exitTx (rho.ownKey v) ∉ H).card := by
   unfold weightIn mass

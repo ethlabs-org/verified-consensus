@@ -10,7 +10,8 @@ public section
 /-! # Goldilocks with dynasties: changes happen
 
 `goldilocks_changesOccur`: `ChangesOccur` for Goldilocks with dynasties, from the two healthy rows
-in `HealthyRows`. What the runs in `Examples` need of the node and of the model is proved here for
+in `HealthyRows`. They are proved for every valid run and do not use the examples; the final
+theorem has to supply the proved rows, not assume them. What the runs in `Examples` need of the node and of the model is proved here for
 the compiled chain shape and carried over (`of_compiled_led`). -/
 
 namespace Consensus.Goldilocks.DynastyRule

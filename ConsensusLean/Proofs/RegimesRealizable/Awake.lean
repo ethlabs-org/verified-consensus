@@ -113,9 +113,11 @@ private theorem readyAt_retain (c d t : Time) :
   · intro h; exact (Finset.mem_filter.1 h).2.1
   · intro h; exact Finset.mem_filter.2 ⟨Finset.mem_univ _, h, fun _ _ _ => haw _ _⟩
 
+omit [DecidableEq V] in
 private theorem ready_card (hX : 2 * X.card < Fintype.card V) (c d t : Time) :
     (1 / 2 : ℚ) * Fintype.card V <
       ((((awakePoint E X κ H submit).retain d).readyAt c t).card : ℚ) := by
+  classical
   rw [readyAt_retain haw, Finset.card_compl]
   have h1 := Finset.card_le_card (faulty_sub (E := E) (X := X) (κ := κ) (H := H)
     (submit := submit) d)
@@ -125,8 +127,10 @@ private theorem ready_card (hX : 2 * X.card < Fintype.card V) (c d t : Time) :
       ((awakePoint E X κ H submit).faultyAt d).card : Nat) : ℚ) := by exact_mod_cast h2
   linarith
 
+omit [DecidableEq V] in
 private theorem point_sleepy (hX : 2 * X.card < Fintype.card V) (c W a b : Time) :
     (awakePoint E X κ H submit).SleepyOn (1 / 2) c W a b := by
+  classical
   intro t _ _
   rw [EnvPoint.readyAbove_iff_union]
   exact (mul_le_mul_of_nonneg_left (by exact_mod_cast Finset.card_le_univ _) (by norm_num)).trans_lt

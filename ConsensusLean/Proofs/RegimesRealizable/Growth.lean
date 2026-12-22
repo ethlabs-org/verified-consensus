@@ -519,9 +519,9 @@ theorem growing_outage_witness (F : ChainShapeFamily O Info) (K : Contract Progr
   obtain ⟨key', sel, C, hsel, hselected, hgood⟩ := exists_outage_selection F
     (⟨Δ, zero_lt_one.trans hΔ1, ΔF, zero_lt_one.trans hΔF1,
       asleepAlways (kv key hn 2 (by decide))⟩ : Env V) key hn
-  obtain ⟨r, T, b₀, b₁, u, κ, ⟨H, hp⟩, -, hrel, hc, h⟩ := growing_outage_witness_at (tx := 0) F K key
-    hn ha hroom Δ ΔF k hΔ1 hΔF1 key' sel hsel C hselected
-    (fun H => asleepAlways_committee_margin key hn _ _ H ha.θ_range hroom.1 C hgood)
+  obtain ⟨r, T, b₀, b₁, u, κ, ⟨H, hp⟩, -, hrel, hc, h⟩ :=
+    growing_outage_witness_at (tx := 0) F K key hn ha hroom Δ ΔF k hΔ1 hΔF1 key' sel hsel C
+      hselected (fun H => asleepAlways_committee_margin key hn _ _ H ha.θ_range hroom.1 C hgood)
   exact ⟨r, T, b₀, b₁, u, κ, quiet_of_growthPoint hp hrel hc, h⟩
 
 end Consensus.Shape
