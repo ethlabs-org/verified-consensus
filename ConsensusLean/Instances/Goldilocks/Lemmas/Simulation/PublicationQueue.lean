@@ -137,9 +137,11 @@ section Trace
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
+omit [DecidableEq V] in
 theorem atProposal_forwards_nil (hv : rho.StructuralValid) (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
     (shapeOf S hn (atProposal S rho v nd t)).forwards = [] := by
+  classical
   rw [atProposal_shape S rho hn v nd t (poll_selected S rho hv v), nodeTick_forwards,
     pollBatch_fst, poll_forwards]
 

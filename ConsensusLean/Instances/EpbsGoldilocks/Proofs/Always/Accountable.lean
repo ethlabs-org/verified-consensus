@@ -65,7 +65,8 @@ private theorem restrict_anc {n : Nat} {S : Set (Beacon n)} (hS : Coherent S)
 theorem epbs_final_prefix (rho : Model.Run (epbsFamily ep) E) (hn : 0 < (pubOf E).n)
     (hU : Goldilocks.Coherent (epbsHeld rho)) {x y : V} {a b : Nat} (ha : a ≤ rho.events.length)
     (hb : b ≤ rho.events.length)
-    (h : Goldilocks.Anc (epbsHeld rho) (rho.stateBefore a x).st.node.fg.F (rho.stateBefore b y).st.node.fg.F) :
+    (h : Goldilocks.Anc (epbsHeld rho) (rho.stateBefore a x).st.node.fg.F
+      (rho.stateBefore b y).st.node.fg.F) :
     rho.readIdx (O := epbsSchema) .finalized x a <+: rho.readIdx .finalized y b := by
   have hx := epbs_tree_subset rho hn x ha
   have hy := epbs_tree_subset rho hn y hb
@@ -136,7 +137,8 @@ theorem epbs_finalAccountable [ep.Stock] (rho : Model.Run (epbsFamily ep) E)
   change (Fintype.card V : ℚ) * (1 / 3) ≤ (count : ℚ)
   have hcount : S.card ≤ count := hcard
   have hq : (Fintype.card V : ℚ) ≤ 3 * (count : ℚ) := by
-    exact_mod_cast (show Fintype.card V ≤ 3 * count from hthird.trans (Nat.mul_le_mul_left 3 hcount))
+    exact_mod_cast (show Fintype.card V ≤ 3 * count from
+      hthird.trans (Nat.mul_le_mul_left 3 hcount))
   rw [← div_eq_mul_one_div]
   exact (div_le_iff₀ (by decide : (0 : ℚ) < 3)).mpr (by simpa only [mul_comm] using hq)
 

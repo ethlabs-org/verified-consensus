@@ -37,7 +37,8 @@ Labelled by kind (CONTRIBUTING "Statements"):
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
 
 * (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_occurs_small`, and its
-  sleepy guarantees hold on a run in which cryptography did not fail, `sleepyCorrect_without_failure`.
+  sleepy guarantees hold on a run in which cryptography did not fail,
+  `sleepyCorrect_without_failure`.
 * (a) The endpoint is not vacuous: `meetsObligations_realizable_small` instantiates
   `MeetsObligations` (`meets_obligations`) at `setupSmall`, `assumptionsSmall` and gives its
   contract's active witnesses on five validators (`Shape.regimes_realizable` from

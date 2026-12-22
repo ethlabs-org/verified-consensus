@@ -148,6 +148,7 @@ theorem simTrace_noRestart_between {y : Fin (Fintype.card V)} {a b k : Nat}
     omega
   exact hnr i hai hib _ he
 
+omit [DecidableEq V] in
 /-- Restarts precede all sending events at a fixed time, so none can intervene
 between two such events, even for a different node. -/
 theorem noRestart_between_same_time_sends (hv : rho.StructuralValid)

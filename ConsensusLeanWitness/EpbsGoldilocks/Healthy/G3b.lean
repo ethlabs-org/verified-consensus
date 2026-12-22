@@ -232,7 +232,8 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
     have hte : (esH.take (cutH 5))[i]? = some e := by rw [List.getElem?_take_of_lt hi, he]
     change o ∈ (runH esH).releasesAt i at hoi
     have hoe : o ∈ (stepE (simW w0 ((esH.take (cutH 5)).take i)) e).2 := by
-      rw [List.take_take, Nat.min_eq_left hi.le, ← releasesAt_sim hkOk.1 (accepted_of hkOk.1 hkOk.2.1) he]; exact hoi
+      rw [List.take_take, Nat.min_eq_left hi.le,
+        ← releasesAt_sim hkOk.1 (accepted_of hkOk.1 hkOk.2.1) he]; exact hoi
     obtain ⟨q, hq, hqm, -⟩ := hback
     have hQ := @allParts_at (headQ (beaconOf x) (W8 v1).S.seen) (esH.take (cutH 5)) w0 i e
       hparts hte o hoe q hq

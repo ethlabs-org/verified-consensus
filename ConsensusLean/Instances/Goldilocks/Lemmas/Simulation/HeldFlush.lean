@@ -150,7 +150,8 @@ private theorem runDuties_held (v : V) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     · exact Or.inr (List.mem_append_left _ h)
 
 /-- An engine event keeps a held attestation of its node, or releases it. -/
-private theorem event_held (hv : rho.StructuralValid) (v : V) {i : Nat} {a : FG.Att (Fintype.card V)}
+private theorem event_held (hv : rho.StructuralValid) (v : V) {i : Nat}
+    {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (stateAt S rho hn v i).held) :
     a ∈ (stateAt S rho hn v (i + 1)).held ∨
       ∃ t, rho.SendsAt v i t ∧ heldObj S rho v a ∈ rho.releasesAt i := by
@@ -209,7 +210,8 @@ private theorem event_held (hv : rho.StructuralValid) (v : V) {i : Nat} {a : FG.
       exact Or.inl ha
 
 /-- A held attestation stays held until a sending event of its node releases it. -/
-private theorem held_until (hv : rho.StructuralValid) (v : V) {i : Nat} {a : FG.Att (Fintype.card V)}
+private theorem held_until (hv : rho.StructuralValid) (v : V) {i : Nat}
+    {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (stateAt S rho hn v i).held) :
     ∀ j, i ≤ j → a ∈ (stateAt S rho hn v j).held ∨
       ∃ k t, i ≤ k ∧ k < j ∧ rho.SendsAt v k t ∧ heldObj S rho v a ∈ rho.releasesAt k := by

@@ -51,7 +51,8 @@ theorem evtTime_lt (h : HKOkOf hz) {k : Nat} (hk : k < (esOf hz).length) :
     evtTime (RHof hz) k = ((esOf hz)[k]'hk).time := by
   rw [evtTime_eq h, List.getElem?_eq_getElem hk]; rfl
 
-theorem evtTime_ge (h : HKOkOf hz) {k : Nat} (hk : (esOf hz).length ≤ k) : evtTime (RHof hz) k = 0 := by
+theorem evtTime_ge (h : HKOkOf hz) {k : Nat} (hk : (esOf hz).length ≤ k) :
+    evtTime (RHof hz) k = 0 := by
   rw [evtTime_eq h, List.getElem?_eq_none hk]; rfl
 
 theorem evtTime_nonneg (h : HKOkOf hz) (k : Nat) : 0 ≤ evtTime (RHof hz) k := by

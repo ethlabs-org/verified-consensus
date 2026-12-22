@@ -11,6 +11,7 @@ import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Problem.Facts.Transfer
 import ConsensusLean.Lemmas.Shape.Trace
+import ConsensusLean.Lemmas.Problem.DerivedFacts
 
 public section
 

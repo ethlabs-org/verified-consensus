@@ -93,7 +93,8 @@ theorem weighted_badProposer (S : Setup) (A : ContractAssumptions S) (M : Mechan
       (Obligations.meetsObligations_progressFits S A)
       (Obligations.meetsObligations_progressTolerant S A) cap (by cases cap <;> rfl) Δ g h₁
   rw [← shapeLeaders_progress S V] at hs hp
-  refine ⟨i, E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩, hst, ⟨(sysOf_eagerFrom_iff rho g).1 he,
+  refine ⟨i, E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩, hst,
+    ⟨(sysOf_eagerFrom_iff rho g).1 he,
     ⟨(TableRule.healthy_iff.1 ((healthy_iff (shapeLeaders_observes S) rho g).1 hs)).2, fun hn =>
       quiet_faultsBelow (quiet_onlyZero hn q hv) q h1 (by omega)⟩, hp⟩, hl, ?_, ?_⟩
   · rw [shapeLeaders_grid]

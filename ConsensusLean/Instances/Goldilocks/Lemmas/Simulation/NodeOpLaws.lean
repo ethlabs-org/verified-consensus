@@ -282,8 +282,9 @@ theorem deliver_schedule (L : e.OpLaws due) (t : Time) :
   by_cases ht : 0 ≤ t <;> simp [Skeleton.deliverDuties, Skeleton.stepAt, L.deliver_order, ht]
 
 /-- Every node is selected for polling in a valid run. Kept for a downstream consumer. -/
-theorem poll_selected [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
+theorem poll_selected (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     (hv : rho.StructuralValid) (v : V) : rho.ownKey v ∈ rho.sel (engineRole e .poll) := by
+  classical
   have h := hv.selValid (engineRole e .poll)
   rw [selSpec_engineRole] at h
   simp only [Skeleton.selSpec, L.poll_selection, Model.SelSpec.Admits] at h

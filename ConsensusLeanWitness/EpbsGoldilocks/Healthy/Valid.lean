@@ -8,9 +8,9 @@ public import ConsensusLean.Lemmas.Model.View
 /-! # Healthy kit: validity of a simulated run
 
 For an event list `es` that the symbolic machine handles (`SimOk`) and whose deliveries have a
-provenance (`ChkDel`): signatures are unforgeable by closure through the engine's seen filter; every observed item is the item of a released object, so the hash (the
-slot) collides only if two released items of one slot differ (`ItemsOk`). The schedule fields
-are the decidable `SchedOk`. -/
+provenance (`ChkDel`): signatures are unforgeable by closure through the engine's seen filter;
+every observed item is the item of a released object, so the hash (the slot) collides only if two
+released items of one slot differ (`ItemsOk`). The schedule fields are the decidable `SchedOk`. -/
 
 namespace Consensus.EpbsGoldilocks.Healthy
 
@@ -24,6 +24,7 @@ theorem leaf_contains {o d : PH.Object} (h : Leaf o) (hc : Obj.Contains o d) : d
   rw [contains_leaf h.2.1 hc]; exact h.1
 
 theorem hk_unforgeable (h : SimOk w0 es) (hc : ChkDel w0 [] es) : (runH es hz).Unforgeable := by
+  refine (runH es hz).unforgeable_iff.mpr ?_
   intro i w o t hi o' hco u hu _
   let r := runH es hz
   let P : Nat → PH.Object → Prop := fun k d => ∀ u, r.signerOf d = some u →
@@ -65,7 +66,8 @@ theorem hk_unforgeable (h : SimOk w0 es) (hc : ChkDel w0 [] es) : (runH es hz).U
 
 /-! ## Items and the hash -/
 
-theorem mem_relOf_of (h : SimOk w0 es) (hc : ChkDel w0 [] es) {j : Nat} {e : Ev} (he : es[j]? = some e) {o : PH.Object}
+theorem mem_relOf_of (h : SimOk w0 es) (hc : ChkDel w0 [] es) {j : Nat} {e : Ev}
+    (he : es[j]? = some e) {o : PH.Object}
     (ho : o ∈ (runH es hz).releasesAt j) : (e.node, e.time, o) ∈ relOf w0 es := by
   rw [mem_relOf]
   refine ⟨j, e, he, ?_⟩

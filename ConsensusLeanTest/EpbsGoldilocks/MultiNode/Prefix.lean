@@ -155,7 +155,8 @@ noncomputable def evP : List (Event V2 P2.Object) := evB ++ (ticks 4 ++ ticks 5)
 theorem evP_eq : evP = [tk 0 0, tk 1 0, tk 0 1, tk 1 1, tk 0 2, tk 1 2,
     .deliver 0 oBid ((2 : Nat) : Int), tk 0 3, tk 1 3, tk 0 4, tk 1 4, tk 0 5, tk 1 5] := rfl
 
-theorem accepted_P : Accepted evP := accepted_B.append ((accepted_ticks 4).append (accepted_ticks 5))
+theorem accepted_P : Accepted evP :=
+  accepted_B.append ((accepted_ticks 4).append (accepted_ticks 5))
 
 theorem evP_deliveries : DelivOk evP := by
   intro i w o t hd
@@ -302,7 +303,7 @@ theorem accepted_C0 : Accepted evC0 := by
 theorem e11 : (runE (evC0 ++ ys)).events[11]? = some (.deliver 1 oItemE ((4 : Nat) : Int)) := by
   have h := base2.withEvents_events_append evC0 ys
   rw [base2.withEvents_events accepted_C0] at h
-  change (base2.withEvents (evC0 ++ ys)).events[11]? = _
+  simp only [Run.withEvents_eq] at h
   rw [h, List.getElem?_append_left (by rw [evC0_length]; decide), evC0_eq]
   rfl
 

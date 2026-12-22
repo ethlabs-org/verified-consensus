@@ -792,6 +792,7 @@ section
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E)
 
+omit [DecidableEq V] in
 /-- An event occurs at one index of a valid run. -/
 theorem index_eq_of_events (hv : rho.StructuralValid) {i i' : Nat}
     {ev : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}

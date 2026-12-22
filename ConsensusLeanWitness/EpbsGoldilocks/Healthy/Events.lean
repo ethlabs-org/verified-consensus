@@ -57,7 +57,8 @@ def sendsB (v : VH) (u : Time) : Ev → Bool
   | .deliver w _ t => w == v && t == u
   | .restart _ _ => false
 
-theorem sendsAt_of (h : HKOkOf hz) {i : Nat} {e : Ev} (he : (esOf hz)[i]? = some e) {v : VH} {u : Time}
+theorem sendsAt_of (h : HKOkOf hz) {i : Nat} {e : Ev} (he : (esOf hz)[i]? = some e)
+    {v : VH} {u : Time}
     (hs : sendsB v u e = true) : (RHof hz).2.SendsAt v i u := by
   change (runH (esOf hz) hz).events[i]? = _ ∨ ∃ o, (runH (esOf hz) hz).events[i]? = _
   rw [show (runH (esOf hz) hz).events = esOf hz from events_RH h, he]

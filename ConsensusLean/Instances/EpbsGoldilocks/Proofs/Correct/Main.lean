@@ -141,7 +141,8 @@ theorem correct_all : EpbsCorrect := by
 /-- **The regimes of ePBS occur**, at any timeout: on the quiet runs. -/
 theorem regimes_occur : EpbsRegimesOccur := by
   intro ep V _ _ _ hr
-  have real : Consensus.Realizable ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
+  have real : Consensus.Realizable
+      ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
       (((epbsLeaders ep).progress V).withValid (QuietRun ep V)) (epbsAdvert ep).contract := by
     rw [← epbsLeaders_progress]
     exact realizable_quiet hr

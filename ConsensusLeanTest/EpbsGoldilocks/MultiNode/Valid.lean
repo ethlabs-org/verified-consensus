@@ -6,8 +6,8 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Trace
 /-! # The two-node run: validity
 
 Every delivery of the run is the release of an earlier event, or the unsigned sample `oObs`
-(`deliveries`); so signatures are unforgeable (`unforgeable_of`). The schedule is the ticks of both nodes at `0, …, 5` with four deliveries
-(`run2_valid`). The hash is injective (`run2_noExcuse`). -/
+(`deliveries`); so signatures are unforgeable (`unforgeable_of`). The schedule is the ticks of both
+nodes at `0, …, 5` with four deliveries (`run2_valid`). The hash is injective (`run2_noExcuse`). -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 
