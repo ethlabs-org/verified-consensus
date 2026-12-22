@@ -6,12 +6,13 @@ Two changes to the ePBS proofs, planned together so that each proof is rewritten
   that binds its parent. Deferral and the `seen` gate stay.
 - **Quorums.** Every finality proof holds for any quorum rule, so that dynasties need no second copy.
 
-The two sets of lanes barely meet. 5 files are in both, and there the message edit goes first:
+The two sets of lanes barely meet. Two files are in both:
 
 - `Lemmas/Healing/Reset/CallStore`: lane 0 makes both edits, so M3 leaves this file out;
-- `Lemmas/Healing/Report/Frame`: M1, then lane 1;
-- `Proofs/Correct/Persists`, `Proofs/Correct/RestoredWalkTiming` and `Proofs/Correct/OutagePostWindow`: M3 first, then
-  the offline lane (3 and 4) changes the outage-row hypotheses, as its last files.
+- `Lemmas/Healing/Report/Frame`: M1, then lane 1.
+
+`Proofs/Correct/Persists`, `Proofs/Correct/RestoredWalkTiming` and `Proofs/Correct/OutagePostWindow` belong to the offline
+lane (3 and 4) alone. No proof in them fails because of the message rules; the three that fail count faults.
 
 **The base is `work/epbs-next`**, which has the new message rules and the quorum rule field. The file lists and sizes
 below come from a text search of ad2fdeb378, after the deletion of the dead proofs.
@@ -60,7 +61,7 @@ The specification change is done on the base: the message rules, the field `Epbs
 `EpbsGoldilocksCorrectAll` that names the stock rule.
 
 1. **The dead proofs are gone** (ad2fdeb378).
-2. M1 and quorum lane 0 run, one thread each. M1 starts after the merge of the one-delay change, which converts
+2. M1, M3 and quorum lane 0 run beside each other, one thread each. M1 starts after the merge of the one-delay change, which converts
    `FGAttObj` and other M1 files first. **Lane 0 has proved the four facts of `StockFacts`** (`Lemmas/StockFacts` on
    `work/epbs-stock-facts`, 186fcc0ee1): `healthy_quorumFacts`, `sleepy_faultyFail`, `outage_faultyFail` and
    `certsAgree_of_faultCount`, with `storesFG_runTrace`. They discharge `StockFacts` in `prototypes/sweep/Sweep.lean`
@@ -68,6 +69,13 @@ The specification change is done on the base: the message rules, the field `Epbs
    the sweep can start. On this base they take `[ep.Stock]` and need `Forwarding`, `Provenance/Held`,
    `FGProjection/ProposalReady` and `Adequate/Envelopes` to build. Lane 0 may make the smallest repairs there; M1 owns
    the first three files.
+
+   **M3 starts right after lane 0's mechanical commit**, and does not wait for the sweep: 21 of its 22 failing proofs are
+   facts about one node or one step and name none of the sweep's premises. M3 repairs only the proofs that fail and leaves
+   the shared premises to the sweep. **Where both touch a file, M3 goes first and the sweep rebases.** A text search finds
+   a premise of the sweep in nine files of M3: `Reset/Progress`, `OutageReaderAnchor`, `OutageReaderLaterCasts`,
+   `OutageReaderRegular`, `RestoredLockFast`, `RestoredLockSlow`, `RestoredSlotScored`, `Transfer/FullParentReady` and
+   `Transfer/Refined`.
 3. **The premise sweep: one thread changes the shared premises**, before the lanes that run beside each other. It edits
    no trusted file:
    - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 187 declarations in 78 files. A lemma for every
@@ -79,7 +87,7 @@ The specification change is done on the base: the message rules, the field `Epbs
 
    Together 196 files. `prototypes/sweep/STATEMENTS.md` has the new statements beside the old ones, which stay and are
    derived. The commit message records the restatement.
-4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
+4. M2 and quorum lanes 1 to 4 run beside each other, with the waits named in the table.
 5. Lane 5, then lane 6.
 
 ## Rule for every lane: check-witness
@@ -119,7 +127,7 @@ part of an object that is not a block.
 |---|---|---|---|---|---|---|
 | M1. Where objects come from | 12 | 66 | 1,204 | 10 | 369 | carried objects are one level deep, so the closure invariants become direct |
 | M2. Publication and delivery | 28 | 136 | 2,952 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
-| M3. Users of `backed` and of the signed history | 30 | 51 | 2,182 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
+| M3. Users of `backed` and of the signed history | 27 | 42 | 1,604 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
 
 `Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back.
 
@@ -155,7 +163,7 @@ message rules let it fail, `skip` must say that the engine refused the candidate
 | 0. Store lemmas | first, alone | 9 | 14 | 544 | 6 | 705 | 9 |
 | 1. Reset | after 0 | 13 | 44 | 2,406 | 12 | 440 | 13 |
 | 2. Healthy | after 0, beside 1 | 32 | 30 | 1,790 | 12 | 1,134 | 26 |
-| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, and the three files that wait for M3, last | 15 | 12 | 861 | 5 | 260 | 13 |
+| 3. Outage | after 0, beside 1 and 2; `PrefixSupply` last | 15 | 12 | 861 | 5 | 260 | 13 |
 | 4. Sleepy | after 0, beside 1; `DeadlineViableSleepy` waits for lane 1 | 9 | 15 | 791 | 7 | 582 | 13 |
 | 5. Windows | after 1 | 14 | 6 | 260 | 16 | 1,468 | 1 |
 | 6. Endpoints | last | 4 | 2 | 64 | 1 | 57 | 2 |
@@ -368,7 +376,7 @@ optional later work and belongs to no lane.
 
 ### M3
 
-`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`
+`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`
 
 ### 0. Store lemmas
 
@@ -390,7 +398,7 @@ Mostly hypotheses passed along.
 
 ### 3. Outage
 
-Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4. `Persists`, `RestoredWalkTiming` and `OutagePostWindow` wait for M3.
+Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4.
 
 `Lemmas/Outage/Timing`, `Lemmas/Healing/Outcome/OutageCallDomain`, `Lemmas/Outage/Arming`, `Lemmas/Outage/Prefix`, `Proofs/Correct/OutageReaderHeadDomain`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredCastAnchor`, `Proofs/Correct/RestoredEarlyTimingLow`, `Proofs/Correct/RestoredFirstLate`, `Proofs/Correct/RestoredNamedEntryHeld`, `Proofs/Correct/RestoredWalkHighArm`, `Proofs/Correct/RestoredWalkTiming`, `Lemmas/Outage/PrefixSupply`, `Lemmas/Healing/Outcome/OutageArmedCall`, `Proofs/Correct/OutagePostWindow`
 
