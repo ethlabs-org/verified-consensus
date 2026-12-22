@@ -137,7 +137,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     attestations bundled with a block reach the others within `ΔAC`.
     ePBS classifies the same way (`Wire.isFGAtt`): a signed FG attestation object, and an unsigned relay
     wrapper (`.forwarded`) whose nonempty contents are all signed FG attestation objects. Unlike Goldilocks, the
-    carried attestation objects may themselves carry objects, as ePBS ingest does not require them to be empty.
+    class also covers attestation objects that carry something, which `ingest` does not handle.
 - **The node-level attestation clause has no lower bound, and node premises assume `Δ ≤ Δ_F`.** `AttDeliveredBy`
   has no `τ₀ ≤ time k`: a processing of the attestation before its signing or admission counts. Reason: an honest
   node forwards an admitted attestation as the same object, and L0 counts an earlier receipt (`CommLog.Held`), so a
@@ -781,6 +781,60 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   even if the signer is faulty at the read. The same lock induction and restored-vote argument
   (`outage_lock_protected_from_service_with`) then protect the confirmed read. The stock rule
   derives `FaultyFail` from the outage population bound.
+
+## ePBS model choices
+
+- **Messages carry only what they need.** An honest HEAD, PTC or envelope message, bid or FG attestation
+  carries nothing (`Wire.acObj`, `Wire.attObj`), and only that canonical form gets an AC or FG call. A
+  block carries exactly its contents (`Wire.carried`): the parent's binding envelope when it binds the
+  parent FULL, the canonical objects of its attestations, the external bid, and the HEAD votes its
+  payment evidence names, each certificate's votes sorted by `ballotKey` (within the certificate, not
+  across the block). Anything else, missing or extra, refuses the block.
+  Reason: a message that carries the sender's signed history nests every earlier message and can hide
+  missing delivery steps; stock Goldilocks votes and blocks carry the same minimum (`voteObj`,
+  `payloadObjs`). `IsFGAttObj` and `conflicts` still read wrapped attestations, so wrapping a
+  conflicting attestation does not escape accountability.
+  Visible effects beyond the size of the messages: a lone attestation is bounded only by the finality-vote
+  delay `ΔFG`, unless it travels with an AC object or in a block; a wrapped conflicting attestation counts as
+  evidence at the node where it arrives, but that node does not pass it on; and since a later message no
+  longer carries the history, nodes can disagree for longer on whether a faulty proposer equivocated.
+  Under these rules `AlignedStart`'s `seen` clause (every signed object in one ready node's `seen` is in
+  the other's) promises little. A signed object recorded even though refused can keep `AlignedStart` false at
+  later slots: it suffices that two nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and
+  the second still lacks it at `t−1`. So G1 and G3, which assume it, promise little until the clause is
+  restricted to objects the node handled. Whoever revives payments must restrict it first.
+- **A FULL child carries its parent's binding envelope, and it must bind.** The carried envelope must
+  `Binds` the parent block once the parent is held, signer and slot included. Two cases stay apart. A
+  malformed carriage (an object missing or extra, or an envelope of the wrong root or payload) is never
+  queued; it refuses the block at once. A well-shaped envelope with the wrong signer or slot can be
+  queued while the parent is missing, and the block is refused at the retry once the parent is held.
+  A FULL binding of genesis has no valid carriage, since genesis has no payload (a genesis envelope is
+  never stored, so such a block could never become ready). Reason: a FULL child that is otherwise
+  admissible and within its window then needs no separate delivery of the envelope wherever its parent
+  is held (future-slot blocks, duplicates and blocks the FG refuses are still turned away), and every
+  admitted FULL child brings an envelope that binds its parent. Under partial synchrony the envelope's own honest sends would reach a
+  late waker anyway; carrying it is a first-copy choice, not a liveness requirement.
+- **Contents before the block, and deferral.** ePBS processes a delivery's carried objects before the
+  object that carries them (reverse preorder) and defers a block for a missing parent or parent envelope;
+  stock processes in preorder, stops at a refused block, and has no queue. Reason: a FULL-binding block
+  carries its parent's binding envelope; processed block-first, such a block would be deferred for that
+  envelope with the copy it carries unprocessed, and would wait for a second copy. Contents first admits
+  it, when it is otherwise admissible and within its window. A block whose carriage is absent or
+  malformed is refused, never queued. Refusing a block whose
+  parent is missing would lose it for good at a node that stays awake: its one receipt is consumed, and
+  partial synchrony owes it no second copy.
+- **Declared HEAD names.** ePBS admits a block whatever names it declares and keeps only previous-slot
+  names; a name counts only if it is pool-held or its signer's equivocation pair is held, and after two
+  merged names for one signer, further names add no direct or wildcard weight for that signer. Stock
+  refuses a block whose declared names are of another slot, duplicated, outside the support order, or more
+  than two per validator (`Goldilocks/Spec/AC/Views.lean`, `validPayload`). Refusing the whole block is not
+  neutral: it would also change the unique-proposal merge, the tree and every count that reads the block.
+- **The FG quorum rule is a parameter, and the headline names the stock rule.** `EpbsParams.quorum` is
+  the FG quorum rule at the run's FG parameters; `clock` applies it, and it weights FG votes only (the HEAD
+  and PTC committees and the release and payment counts keep their own counts). It defaults to the stock
+  rule, but `EpbsGoldilocksCorrectAll` states its premise `∀ gp, ep.quorum gp = .stock gp.n gp.hn`, so no
+  certified claim rests on the default. The premise ranges over every `gp`, including FG parameters
+  `clock` never supplies; that is stronger than the runs need, and it matches the stock headline's form.
 
 ## Final liveness
 

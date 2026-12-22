@@ -99,7 +99,12 @@ def ReadyRead (r : (epbsSystem ep V).Run) (v : V) (t : Time) : Prop :=
   0 ≤ t ∧ t ≤ r.2.horizon ∧ r.2.point.Ready ((epbsSystem ep V).cDur (epbsContract ep) r) v t
 
 /-- Healthy through the duty, with the honest ready nodes agreeing on finalized root and
-unlocked anchor at the start of the slot. Neither the new block nor its status is assumed. -/
+unlocked anchor at the start of the slot. Neither the new block nor its status is assumed.
+Under the message rules, in which no message carries history, its `seen` clause promises little.
+A signed object recorded even though refused can keep `AlignedStart` false at later slots: it
+suffices that two nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and the
+second still lacks it at `t−1`. The clause should be restricted to objects the node handled
+before payments are revived. -/
 def AlignedStart (r : (epbsSystem ep V).Run) (s : Nat) : Prop :=
   let t : Time := 4 * r.1.ΔAC * s
   (∃ gst, gst ≤ t-r.1.ΔAC ∧

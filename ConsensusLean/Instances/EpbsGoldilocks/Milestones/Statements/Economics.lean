@@ -78,7 +78,12 @@ def PtcHonestMajority (r : (epbsSystem ep V).Run) (s : Nat) : Prop :=
     ∃ a : PtcVote (Fintype.card V), a.slot = s ∧ a.signer = k ∧ ∃ o,
       r.2.releases (r.2.key k) o t ∧ o.msg = .data (.ac (.ptc a)) ∧ Wire.authentic o (.ptc a)).card
 
-/-- G1: prompt reveal needs no successor block. FG finality is not asserted. -/
+/-- G1: prompt reveal needs no successor block. FG finality is not asserted.
+Under the message rules, in which no message carries history, this statement promises little
+until `AlignedStart`'s `seen` clause is restricted to objects the node handled. A signed object
+recorded even though refused can keep `AlignedStart` false at later slots: it suffices that two
+nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and the second still lacks
+it at `t−1`. Whoever revives payments must fix that first. -/
 def WaitingRevealCanonicalFull : Prop := ∀ (r : (epbsSystem ep V).Run),
   (epbsSystem ep V).Valid r →
   ¬ (epbsSystem ep V).Excuse r → ∀ candidate, WireProposal ep r candidate →
@@ -139,7 +144,12 @@ def WaitingNoReleaseNoCharge : Prop := ∀ (r : (epbsSystem ep V).Run), (epbsSys
   ∀ w u, HonestRead r w u → ∀ o, ¬ PaidOn ep r w u o B
 
 /-- G3: an eligible carrier opportunity requires an honest canonical carrier with room and
-evidence; it does not require the carrier to extend the original proposal. -/
+evidence; it does not require the carrier to extend the original proposal.
+Under the message rules, in which no message carries history, this statement promises little
+until `AlignedStart`'s `seen` clause is restricted to objects the node handled. A signed object
+recorded even though refused can keep `AlignedStart` false at later slots: it suffices that two
+nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and the second still lacks
+it at `t−1`. Whoever revives payments must fix that first. -/
 def HonestProposerPaid : Prop := ∀ (r : (epbsSystem ep V).Run),
   (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
   ∀ i B, Proposed ep r i B →
