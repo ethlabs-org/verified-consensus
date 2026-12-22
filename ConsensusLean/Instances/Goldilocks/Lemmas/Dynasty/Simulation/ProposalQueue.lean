@@ -87,7 +87,7 @@ theorem proposal_duty_released_of_inventory (v : V)
         (.item ⟨par, s, Blocks.encodeTxs nd.st.2, info⟩) cs] := by
   have hg := proposal_guards_of_attInventory (nd.st.1 hn) (S.sign (pubOf E))
     (S.release (pubOf E)) s nd.seen hi hq hp (rho.ownKey v) (Blocks.encodeTxs nd.st.2)
-  exact proposal_duty_released S epochOf rho hn v nd s hs hsel par info cs hp hg.1 hg.2
+  exact proposal_duty_released S epochOf rho hn v nd s hs hsel par info cs hp hg
 
 end Consensus.Goldilocks.Dynasty.Simulation
 

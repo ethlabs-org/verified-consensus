@@ -61,13 +61,12 @@ private theorem tick_block_carrier_source (hv : rho.ExecutionValid)
         rw (config := { transparency := .default }) [hcan, releaseCuts_cons] at hr
         split at hr
         · rename_i hready
-          have hready' := Bool.and_eq_true_iff.mp hready
           rcases List.mem_append.mp hr with hr | hr
           · obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hr
             obtain ⟨j, _, hj⟩ := Node.blockLaws_block_prev _ _ _ _ _
               (blockLaws_recordOwnCuts _ _ _) k l B hk hb
             exact scheduled_recording_carrier_source S epochOf rho hn hv hs he hsel
-              _ B hcan hready'.1 hready'.2 (List.mem_of_getElem? hj)
+              _ B hcan hready (List.mem_of_getElem? hj)
           · rw [releaseCuts_nil] at hr
             cases hr
         · rw [releaseCuts_nil] at hr

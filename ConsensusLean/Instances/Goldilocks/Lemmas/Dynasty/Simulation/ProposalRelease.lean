@@ -153,7 +153,7 @@ theorem proposal_released_of_guards_txs (hv : rho.ExecutionValid) {v : V} {i : N
       (rho.stateBefore i v).seen⟩
   let nd := (rho.runDuties v clk pre).1
   have hduty := proposal_duty_released S epochOf rho hn v nd s hs hsel par info cs hp
-    hguards.1 hguards.2
+    hguards
   refine ⟨i, Or.inl he, ?_⟩
   simp only [Model.Run.releasesAt, he]
   rw (config := { transparency := .default })
@@ -168,7 +168,7 @@ theorem proposal_released_of_guards_txs (hv : rho.ExecutionValid) {v : V} {i : N
   exact List.mem_singleton_self _
 
 /-- A proposal at its actual duty prefix is a publication of this run, not merely
-a canonical object in a local store. The two guard premises are inventory obligations. -/
+a canonical object in a local store. The guard premise is an inventory obligation. -/
 theorem proposal_released_of_guards (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (s : Slot) (hs : 0 < s)
     (pre post : List

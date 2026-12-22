@@ -93,7 +93,7 @@ theorem scheduled_accepted_carrier_source (hv : rho.ExecutionValid)
   obtain ⟨next, ha⟩ := scheduled_proposal_admitted S epochOf rho hn hv hcol hs he hsel hh
     hp hobs hroot hslot hparent hatts
   apply scheduled_recording_carrier_source S epochOf rho hn hv hs he hsel
-    (blockObj sp B) B hcand hg.1 hg.2
+    (blockObj sp B) B hcand hg
   dsimp only
   rw (config := { transparency := .default })
     [own_record_cuts _ B rho.hash (hparent ▸ Option.some_ne_none _) hroot]
