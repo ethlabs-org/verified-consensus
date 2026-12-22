@@ -6,7 +6,6 @@ public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
-public import ConsensusLean.Lemmas.Model.Excuses
 
 @[expose] public section
 

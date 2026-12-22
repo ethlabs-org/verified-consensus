@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.View
+public import ConsensusLean.Lemmas.Model.Accepted
 
 public section
 
@@ -14,13 +15,10 @@ namespace Consensus.Model
 variable {V : Type} [Fintype V] [DecidableEq V] {O : OutputSchema} {F : ProtocolFamily O}
     {E : Env V}
 
-/-- A valid execution is a run that respects the schedule and sleep rules and has the three
-bindings. -/
+/-- A valid execution is a run that follows the rules and in which no signature is forged. -/
 theorem Run.executionValid_iff_structuralValid (rho : Run F E) :
-    rho.ExecutionValid ↔
-      rho.StructuralValid ∧ rho.Unforgeable ∧ rho.Credentials ∧ rho.SelValid :=
-  ⟨fun h => ⟨h.toStructuralValid, h.unforgeable, h.credentials, h.selValid⟩,
-    fun ⟨h, hu, hc, hs⟩ => ⟨h, hu, hs, hc⟩⟩
+    rho.ExecutionValid ↔ rho.StructuralValid ∧ ¬ rho.Forgery :=
+  ⟨fun h => ⟨h.toStructuralValid, h.unforged⟩, fun h => ⟨h.1, h.2⟩⟩
 
 private theorem event_time_nonneg (rho : Run F E) (h : rho.ExecutionValid) (i : Nat) :
     0 ≤ rho.cutTime i := by

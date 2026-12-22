@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.Canonical.Events
+public import ConsensusLean.Lemmas.Model.Credentials
 
 public section
 
@@ -106,6 +107,42 @@ theorem stages_succ (g : Time) (n : Nat) :
     · rintro ⟨-, v, hv, hw, o, ho, rfl⟩
       exact ⟨v, ⟨hv, hw⟩, o, ho, rfl⟩
   · simp [hg]
+
+/-- Nodes accept whatever a run releases. -/
+theorem accepts_pool (es : List (Event V (protoOf F E).Object)) {o : (protoOf F E).Object}
+    (ho : o ∈ rho.pool es) (v : V) (t : Time) : rho.accepts (.deliver v o t) = true := by
+  obtain ⟨u, s, i, -, hr⟩ := (rho.mem_pool es o).mp ho
+  rw [← rho.withEvents_accepts es, accepts_deliver_iff]
+  exact (rho.withEvents es).releasesAt_authorized i o hr
+
+theorem layer_accepted (g : Time) (es : List (Event V (protoOf F E).Object)) (t : Time) :
+    ∀ e ∈ rho.layer g es t, rho.accepts e = true := by
+  intro e he
+  simp only [layer_eq, List.mem_append, mem_wakeEvents, mem_tickEvents,
+    mem_deliveryEvents] at he
+  rcases he with (⟨v, _, _, _, rfl⟩ | ⟨v, _, _, rfl⟩) | ⟨_, v, _, _, o, ho, rfl⟩
+  · exact rho.accepts_restart v t
+  · exact rho.accepts_tick v t
+  · exact rho.accepts_pool _ ho v t
+
+theorem stages_accepted (g : Time) (n : Nat) : ∀ e ∈ rho.stages g n, rho.accepts e = true := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    intro e he
+    rcases List.mem_append.mp he with he | he
+    · exact ih e he
+    · exact rho.layer_accepted g _ _ e he
+
+theorem front_accepted {es : List (Event V (protoOf F E).Object)}
+    (h : ∀ e ∈ es, rho.accepts e = true) (t : Time) :
+    ∀ e ∈ rho.front es t, rho.accepts e = true := by
+  intro e he
+  simp only [front_eq, List.mem_append, mem_wakeEvents, mem_tickEvents] at he
+  rcases he with (he | ⟨v, _, _, _, rfl⟩) | ⟨v, _, _, rfl⟩
+  · exact h e he
+  · exact rho.accepts_restart v t
+  · exact rho.accepts_tick v t
 
 theorem layer_time (g : Time) (es : List (Event V (protoOf F E).Object)) (t : Time)
     {e : Event V (protoOf F E).Object} (he : e ∈ rho.layer g es t) : e.time = t := by
@@ -247,6 +284,11 @@ noncomputable def canonicalEvents (g : Time) := rho.stages g (rho.horizon.toNat 
 theorem canonicalEvents_eq (g : Time) :
     rho.canonicalEvents g = rho.stages g (rho.horizon.toNat + 1) := by rfl
 
+/-- Nodes act on the whole canonical schedule. -/
+@[simp] theorem canonicalEvents_events (g : Time) :
+    (rho.withEvents (rho.canonicalEvents g)).events = rho.canonicalEvents g :=
+  rho.withEvents_events (rho.stages_accepted g _)
+
 theorem canonical_in_horizon (g : Time) (h0 : 0 ≤ rho.horizon)
     {e : Event V (protoOf F E).Object} (he : e ∈ (rho.canonicalEvents g)) :
     0 ≤ e.time ∧ e.time ≤ rho.horizon := by
@@ -278,20 +320,21 @@ private theorem canonical_tick_awake (g : Time) :
   · cases h; exact ha
   · cases h
 
-/-- The canonical schedule meets every schedule and sleep condition; with the
-three bindings it is a valid execution. -/
+/-- The canonical schedule follows the rules of a run; without a forged signature it is a valid
+execution. -/
 theorem canonical_valid_of (g : Time) (h0 : 0 ≤ rho.horizon)
     (hu : (rho.withEvents (rho.canonicalEvents g)).Unforgeable)
-    (hsel : (rho.withEvents (rho.canonicalEvents g)).SelValid)
-    (hc : (rho.withEvents (rho.canonicalEvents g)).Credentials) :
+    (hsel : (rho.withEvents (rho.canonicalEvents g)).SelValid) :
     (rho.withEvents (rho.canonicalEvents g)).ExecutionValid := by
-  rw [withEvents_eq] at hu hsel hc ⊢
   have event_layer {e : Event V (protoOf F E).Object} (he : e ∈ (rho.canonicalEvents g)) :
       ∃ k, e ∈ rho.layer g (rho.stages g k) (k : Time) := by
     obtain ⟨k, _, hk⟩ := (rho.mem_stages g _ e).mp he
     exact ⟨k, hk⟩
-  refine ⟨⟨h0, rho.stages_sorted g _, rho.stages_nodup g _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hu, hsel,
-    hc⟩
+  refine StructuralValid.valid_of_unforgeable ⟨by rwa [withEvents_horizon], ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_, ?_, ?_, hsel⟩ hu
+  all_goals simp only [canonicalEvents_events, withEvents_horizon, withEvents_faultyAt]
+  · exact rho.stages_sorted g _
+  · exact rho.stages_nodup g _
   · exact fun e he => rho.canonical_in_horizon g h0 he
   · intro e he
     obtain ⟨k, _, hk⟩ := (rho.mem_stages g _ e).mp he

@@ -66,9 +66,10 @@ def Causal : Prop :=
 /-- Causality restricts to an event prefix. -/
 theorem causal_prefix (xs ys : List (Event V (protoOf F E).Object))
     (hc : (rho.withEvents (xs ++ ys)).Causal) : (rho.withEvents xs).Causal := by
-  rw [withEvents_eq] at hc ⊢
+  unfold Causal SendsAt at hc
+  rw [withEvents_events_append] at hc
   intro i v o t hi
-  have hil : i < xs.length := (List.getElem?_eq_some_iff.mp hi).1
+  have hil : i < (rho.withEvents xs).events.length := (List.getElem?_eq_some_iff.mp hi).1
   obtain ⟨j, w, s, hj, hs, hr⟩ := hc i v o t
     ((List.getElem?_append_left hil).trans hi)
   refine ⟨j, w, s, hj, ?_, ?_⟩
@@ -76,7 +77,6 @@ theorem causal_prefix (xs ys : List (Event V (protoOf F E).Object))
     · exact Or.inl ((List.getElem?_append_left (lt_trans hj hil)).symm.trans hs)
     · exact Or.inr ⟨q, (List.getElem?_append_left (lt_trans hj hil)).symm.trans hs⟩
   · have he := rho.releasesAt_append xs ys (lt_trans hj hil)
-    rw [withEvents_eq, withEvents_eq] at he
     rwa [he] at hr
 
 def SignedBefore (i : Nat) (o : (protoOf F E).Object) : Prop :=
@@ -282,6 +282,7 @@ theorem causal_safe (hc : rho.Causal) :
         | restart v t => simp [releasesAt, he]
 /-- Causal delivery of roots is enough for full structural unforgeability. -/
 theorem unforgeable_of_causal (hc : rho.Causal) : rho.Unforgeable := by
+  rw [unforgeable_iff]
   intro i w o t hi d hd u hh _
   obtain ⟨j, v, t', hj, he, ho⟩ := hc i w o t hi
   have hs := (rho.causal_safe hc j).2 o ho d hd u hh

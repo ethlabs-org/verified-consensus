@@ -41,7 +41,7 @@ private theorem front_prefix (g : Time) {k n : Nat} (hk : k < n) :
 theorem canonical_causal (g : Time) : (rho.withEvents (rho.canonicalEvents g)).Causal := by
   rw [causal_iff]
   intro i w o t hi
-  rw [withEvents_events] at hi
+  rw [canonicalEvents_events] at hi
   have hm := List.mem_of_getElem? hi
   rw [canonicalEvents_eq] at hm
   obtain ⟨k, hk, he⟩ := (rho.mem_stages g _ _).mp hm
@@ -57,7 +57,8 @@ theorem canonical_causal (g : Time) : (rho.withEvents (rho.canonicalEvents g)).C
   obtain ⟨tail, htail⟩ := rho.front_prefix g hk
   obtain ⟨v, t', j, hj, ho⟩ := (rho.mem_pool _ _).mp hp
   obtain ⟨e, hje, _, _⟩ := hj.exists_event
-  rw [withEvents_events] at hje
+  have hfr := rho.withEvents_events (rho.front_accepted (rho.stages_accepted g k) (k : Time))
+  rw [hfr] at hje
   have hjl : j < (rho.front (rho.stages g k) (k : Time)).length :=
     (List.getElem?_eq_some_iff.mp hje).1
   have hni : ¬ Event.deliver w o (k : Time) ∈ rho.front (rho.stages g k) (k : Time) := by
@@ -81,7 +82,7 @@ theorem canonical_causal (g : Time) : (rho.withEvents (rho.canonicalEvents g)).C
   · rw [(rho.canonicalEvents_eq g).trans htail]
     exact rho.sendsAt_append _ tail hj
   · change (rho.withEvents (rho.canonicalEvents g)).releasesAt j |> fun l => o ∈ l
-    rw [(rho.canonicalEvents_eq g).trans htail, rho.releasesAt_append _ _ hjl]
+    rw [(rho.canonicalEvents_eq g).trans htail, rho.releasesAt_append _ _ (hfr.symm ▸ hjl)]
     exact ho
 
 /-- A canonical event whose time is below `a` lies in the stages before `a`. -/
@@ -111,7 +112,7 @@ theorem canonical_eagerFrom (g : Time) (h0 : 0 ≤ rho.horizon) :
   obtain ⟨i, hi, _⟩ := hr
   obtain ⟨e, hie, _, het⟩ := hi.exists_event
   have htm := List.mem_of_getElem? hie
-  rw [withEvents_events] at htm
+  rw [canonicalEvents_events] at htm
   have ht0 : 0 ≤ t := het ▸ (rho.canonical_in_horizon g h0 htm).1
   have ha0 : 0 ≤ a := le_trans ht0 (le_of_lt hta)
   have han : a.toNat < rho.horizon.toNat + 1 := by
@@ -120,7 +121,7 @@ theorem canonical_eagerFrom (g : Time) (h0 : 0 ≤ rho.horizon) :
   obtain ⟨tail, htail⟩ := rho.front_prefix g han
   have hr' :
       (rho.withEvents (rho.front (rho.stages g a.toNat) (a.toNat : Time))).releases v o t := by
-    apply rho.releases_restrict _ tail
+    apply rho.releases_restrict _ tail (by rw [← htail]; exact rho.stages_accepted g _)
     · rw [← htail]; exact rho.stages_nodup g _
     · intro e' he' _ het'
       rw [← htail] at he'
@@ -137,14 +138,14 @@ theorem canonical_eagerFrom (g : Time) (h0 : 0 ≤ rho.horizon) :
     apply Or.inr
     apply (rho.mem_deliveryEvents g _ a _).mpr
     exact ⟨hga, w, hw, haa, o, by simpa only [Int.toNat_of_nonneg ha0] using hpool, rfl⟩
-  rw [← withEvents_events rho (rho.canonicalEvents g)] at hdel
+  rw [← rho.canonicalEvents_events g] at hdel
   exact List.mem_iff_getElem?.mp hdel
 
 /-- No delivery before GST `g`. -/
 theorem canonical_quiet (g : Time) :
     ∀ w o t, (rho.withEvents (rho.canonicalEvents g)).receives w o t → g ≤ t := by
   intro w o t ⟨i, hi⟩
-  rw [withEvents_events, canonicalEvents_eq] at hi
+  rw [canonicalEvents_events, canonicalEvents_eq] at hi
   obtain ⟨k, _, he⟩ := (rho.mem_stages g _ _).mp (List.mem_of_getElem? hi)
   simp only [layer_eq, List.mem_append, mem_wakeEvents, mem_tickEvents,
     mem_deliveryEvents] at he

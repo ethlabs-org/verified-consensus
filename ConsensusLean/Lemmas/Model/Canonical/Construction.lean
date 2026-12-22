@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Lemmas.Model.Canonical.Network
-public import ConsensusLean.Lemmas.Model.Credentials
 
 public section
 
@@ -17,8 +16,10 @@ before `g`: the log is eager from `g` (`CommLog.EagerFrom`), so `g ≤ 0` is a
 synchronous run and `g` past the horizon a silent one. Transactions are
 relayed eagerly in every case.
 
-The construction uses no laws about the protocol. `unforgeable_of_causal`
-and `credentials_of_causal` use only the engine's signing and seen filter.
+The construction uses no laws about the protocol. Nodes accept every
+scheduled delivery, because a run releases only what selected keys signed
+(`Run.releasesAt_authorized`); `unforgeable_of_causal` uses only the engine's signing and seen
+filter.
 -/
 
 namespace Consensus.Model
@@ -105,7 +106,6 @@ private theorem Run.canonical_valid {O : OutputSchema} {F : ProtocolFamily O} {V
   base.canonical_valid_of g hh
     ((base.withEvents (base.canonicalEvents g)).unforgeable_of_causal (base.canonical_causal g))
     (by rw [Run.withEvents_eq]; exact hsel)
-    ((base.withEvents (base.canonicalEvents g)).credentials_of_causal (base.canonical_causal g))
 
 /-- `canonical_run_from` with one more fact about the schedule: its network
 is causal (every delivery is an earlier release), so it carries no object

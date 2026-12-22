@@ -1644,6 +1644,7 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
 public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
 public import ConsensusLean.Lemmas.Blocks.Facts
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Model.Adequate
 public import ConsensusLean.Lemmas.Model.Candidates
 public import ConsensusLean.Lemmas.Model.Canonical.Construction
@@ -1657,7 +1658,6 @@ public import ConsensusLean.Lemmas.Model.Causal
 public import ConsensusLean.Lemmas.Model.Constant
 public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.DutyFold
-public import ConsensusLean.Lemmas.Model.Excuses
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
 public import ConsensusLean.Lemmas.Model.NodeInduction
@@ -1826,6 +1826,7 @@ public import ConsensusLean.Spec.Model.Protocol
 public import ConsensusLean.Spec.Model.Run
 public import ConsensusLean.Spec.Model.Served
 public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Spec.Problem.Basic
 public import ConsensusLean.Spec.Problem.CorrectProtocol
 public import ConsensusLean.Spec.Problem.Network

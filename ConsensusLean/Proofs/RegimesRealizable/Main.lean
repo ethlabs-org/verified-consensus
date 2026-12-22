@@ -226,26 +226,30 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, -⟩ :=
       quiet_sleepy F K.contract V ha hn hf cap i Δ h₁
     rw [← hP] at hs hp
-    exact ⟨E, rho, ⟨hA, hv, hc⟩, hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl⟩
+    exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
+      hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, hv, hc, hA, he, hs, hcs, -, -, hp, -, hg, -⟩ :=
       growing_live_witness F K.contract (Fintype.equivFin V).symm (three_le K.contract V ha hn) ha
         hn hf cap i Δ 0 0 0 h₁
     rw [← hP] at hcs hp
-    exact ⟨E, rho, ⟨hA, hv, hc⟩, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1
+    exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
+      ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1
       ⟨he.psync le_rfl (by rwa [hA]), hs, hcs⟩), hp⟩, hg⟩
   fewAwake cap _ ho k hk hθ := by
     obtain ⟨i, hi⟩ := quiet_stress F K.contract V ha hn hf ht cap ho k hk hθ
     refine ⟨i, fun Δ h₁ => ?_⟩
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, hw, -⟩ := hi Δ h₁
     rw [← hP] at hs hp
-    exact ⟨E, rho, ⟨hA, hv, hc⟩, hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl,
+    exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
+      hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl,
       hw⟩
   healthy cap i Δ g h₁ _ := by
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨he, hs, hp, hl⟩, hg, -⟩ :=
       quiet_healthy F K.contract V ha hn hf cap i Δ g h₁
     rw [← hP] at hs hp
-    exact ⟨E, rho, ⟨hA, hv, hc⟩, hst, ⟨(sysOf_eagerFrom_iff rho g).1 he,
+    exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
+      hst, ⟨(sysOf_eagerFrom_iff rho g).1 he,
       healthy rho g q hv hc ((healthy_iff hL rho g).1 hs), hp⟩, hl, hg⟩
   healthyGrowth cap i Δ g h₁ _ := by
     obtain ⟨⟨E, rho⟩, q, hv, hc, hA, he, -, -, hs, hcs, hp, -, hg, -⟩ :=
@@ -254,7 +258,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
         (max g 0 + (K.params.catchUp : Time) * Δ + 1) h₁
     subst hA
     rw [← hP] at hcs hp
-    exact ⟨E, rho, ⟨rfl, hv, hc⟩, ⟨(sysOf_eagerFrom_iff rho g).1 he,
+    exact ⟨E, rho, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩, ⟨(sysOf_eagerFrom_iff rho g).1 he,
       healthy rho g q hv hc ((healthy_iff hL rho g).1 ⟨he.psync le_rfl h₁, hs,
         he.slowWithin le_rfl h₁, hcs⟩),
       hp⟩, hg⟩
@@ -263,7 +267,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
       quiet_outage F K.contract V ha hn Δ k h₁
     subst hA
     rw [← hP] at ho
-    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hv, hc⟩, hst,
+    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩, hst,
       outage rho T b₀ b₁ q hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact⟩
   outageGrowth Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, q, hv, hc, hA, ho, hact, hk, hu, hκ, huf, w, t, h3, h4,
@@ -271,7 +275,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
         (three_le K.contract V ha hn) ha hn Δ k h₁
     subst hA
     rw [← hP] at ho
-    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hv, hc⟩,
+    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩,
       outage rho T b₀ b₁ q hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t, h3,
       h5, h4, h6⟩
 

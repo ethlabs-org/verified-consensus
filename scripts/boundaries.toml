@@ -603,7 +603,7 @@ about = "generic definitions below Spec; none split out yet"
 [[layer]]
 name = "Spec"
 prefixes = ["ConsensusLean.Spec.Problem", "ConsensusLean.Spec.Model", "ConsensusLean.Spec.Blocks",
-            "ConsensusLean.Spec.Correct"]
+            "ConsensusLean.Spec.Correct", "ConsensusLean.Spec.Occurs"]
 expose = true
 allow = ["Init", "ToMathlib", "Core"]
 trusted = true

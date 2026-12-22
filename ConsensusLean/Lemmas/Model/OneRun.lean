@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Correct
+public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.SysLog
@@ -8,11 +8,13 @@ public section
 
 /-! # One-run correctness and the system-level definition
 
-`Correct` (`Spec/Correct`) states correctness on single runs of the execution model;
-`CorrectProtocol` (`Spec/Problem/CorrectProtocol`) states it on an abstract system with a progress
-reader. For leaders that observe the family's own participation role (`Leaders.Observes`) the two
-property tables are equivalent (`runCorrect_iff_behaviour`), and so are the whole definitions,
-witnesses included (`correct_iff_system`). The proofs work on the system-level definition. -/
+`Spec/Correct` states the guarantees on single runs of the execution model; `CorrectProtocol`
+(`Spec/Problem/CorrectProtocol`) states them on an abstract system with a progress reader, on which
+the protocol proofs work. For leaders that observe the family's own participation role
+(`Leaders.Observes`), the system-level table gives the sleepy and the healthy guarantees on every
+run (`SleepyCorrect.of_system`, `HealthyCorrect.of_system`), and each guarantee of `AlwaysRun` that
+it covers on the runs without a forged signature. The witnesses agree in both directions
+(`occurs_of_realizable`, `realizable_of_occurs`). -/
 
 namespace Consensus
 
@@ -90,94 +92,64 @@ private theorem nonfinal {cap : Capability} (h : cap ≠ .final) :
     cap = .available ∨ cap = .stable := by
   cases cap <;> simp_all
 
-/-- The system-level table gives the one-run table on every valid run. -/
-theorem runCorrect_of_behaviour (hL : L.Observes)
+/-- Non-framing on one run, from the system-level row. -/
+theorem nonFraming_of_system (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFraming)
+    (rho : Run F E) (hv : rho.ExecutionValid) (v : V) (d : Time) (hd : rho.point.HonestAt v d) :
+    ¬ rho.Slashable (evidenceBy rho d) v :=
+  fun hc => hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
+
+/-- Accountability on one run, from the system-level row. -/
+theorem finalAccountable_of_system {α : ℚ} {g : O.Id}
+    (ha : (sysOf O F V).Holds (fun _ => True) (fun r => (sysOf O F V).AccountablySafe r α g 0))
+    (rho : Run F E) (hv : rho.ExecutionValid) : Accountable α rho g ∨ rho.HashCollision := by
+  refine (ha ⟨E, rho⟩ hv trivial).imp_left fun ha u v i j a b c d => ?_
+  exact (ha u v i j a b c d).imp_right fun hc => (convicted_eq rho u v i j) ▸ hc
+
+/-- The sleepy guarantees on a run without a forgery or a collision, from the system-level table. -/
+theorem sleepyRun_of_behaviour (hL : L.Observes)
     (h : Behaviour (sysOf O F V) (L.progress V) K.contract) (rho : Run F E)
-    (hv : rho.ExecutionValid) :
-    RunCorrect L K rho where
-  nonFraming v d hd hs := h.nonFraming ⟨E, rho⟩ hv v d hd
-    ((slash_iff rho (untag_evidence rho d) v).2 hs)
-  nested c₁ c₂ g₁ g₂ hc h₁ h₂ := h.nested c₁ c₂ g₁ g₂ hc h₁ h₂ ⟨E, rho⟩ hv
-  finalMonotone g hg := h.finalMonotone g hg ⟨E, rho⟩ hv
-  finalAccountable g hg := by
-    refine (h.finalAccountable g hg ⟨E, rho⟩ hv trivial).imp_left fun ha u v i j a b c d => ?_
-    refine (ha u v i j a b c d).imp_right fun hc => ?_
-    exact (convicted_eq rho u v i j) ▸ hc
-  healthyLive cap g hg i gst hH hP := h.healthyLive cap g hg i gst ⟨E, rho⟩ hv
-    ⟨(healthy_iff hL rho gst).2 hH, hP⟩
-  sleepySafe cap g hc hg hS := h.sleepySafe cap g (nonfinal hc) hg ⟨E, rho⟩ hv
-    ((sleepy_iff hL rho).2 hS)
-  sleepyLive cap g hc hg i hS hP := h.sleepyLive cap g (nonfinal hc) hg i ⟨E, rho⟩ hv
-    ⟨(sleepy_iff hL rho).2 hS, hP⟩
-  healedSafe cap g hc hg i gst hH hP := h.healedSafe cap g (nonfinal hc) hg i gst ⟨E, rho⟩ hv
-    ⟨(healthy_iff hL rho gst).2 hH, hP⟩
-  persists g hg T b₀ b₁ hO := h.persists g hg T b₀ b₁ ⟨E, rho⟩ hv ((outage_iff hL rho _ _ _).2 hO)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
+    SleepyRun L K rho (Sleepy L K rho) (Outage L K rho) where
+  sleepySafe cap g hf hg hS := (h.sleepySafe cap g (nonfinal hf) hg ⟨E, rho⟩ hv
+    ((sleepy_iff hL rho).2 hS)).resolve_right hc
+  sleepyLive cap g hf hg i hS hP := (h.sleepyLive cap g (nonfinal hf) hg i ⟨E, rho⟩ hv
+    ⟨(sleepy_iff hL rho).2 hS, hP⟩).resolve_right hc
+  persists g hg T b₀ b₁ hO := (h.persists g hg T b₀ b₁ ⟨E, rho⟩ hv
+    ((outage_iff hL rho _ _ _).2 hO)).resolve_right hc
 
-/-- The one-run table on every valid run gives the system-level table: the system's laws hold for
-every family (`sysOf_laws`). -/
-theorem behaviour_of_runCorrect (hL : L.Observes) (ha : K.params.Admissible)
-    (hs : O.Serves)
-    (h : ∀ (E : Env V) (rho : Run F E), rho.ExecutionValid → RunCorrect L K rho) :
-    Behaviour (sysOf O F V) (L.progress V) K.contract where
-  laws := sysOf_laws O F V
-  admissible := ha
-  serves := hs
-  nonFraming := fun ⟨E, rho⟩ hv v d hd hc => (h E rho hv).nonFraming v d hd
-    ((slash_iff rho (untag_evidence rho d) v).1 hc)
-  nested c₁ c₂ g₁ g₂ hc h₁ h₂ := fun ⟨E, rho⟩ hv => (h E rho hv).nested c₁ c₂ g₁ g₂ hc h₁ h₂
-  finalMonotone g hg := fun ⟨E, rho⟩ hv => (h E rho hv).finalMonotone g hg
-  finalAccountable g hg := by
-    rintro ⟨E, rho⟩ hv -
-    refine ((h E rho hv).finalAccountable g hg).imp_left fun ha u v i j a b c d => ?_
-    refine (ha u v i j a b c d).imp_right fun hc => ?_
-    exact (convicted_eq rho u v i j).symm ▸ hc
-  healthyLive cap g hg i gst := fun ⟨E, rho⟩ hv ⟨hH, hP⟩ => (h E rho hv).healthyLive cap g hg i gst
-    ((healthy_iff hL rho gst).1 hH) hP
-  sleepySafe cap g hc hg := fun ⟨E, rho⟩ hv hS => (h E rho hv).sleepySafe cap g
-    (by rcases hc with rfl | rfl <;> decide) hg ((sleepy_iff hL rho).1 hS)
-  sleepyLive cap g hc hg i := fun ⟨E, rho⟩ hv ⟨hS, hP⟩ => (h E rho hv).sleepyLive cap g
-    (by rcases hc with rfl | rfl <;> decide) hg i ((sleepy_iff hL rho).1 hS)
-    hP
-  healedSafe cap g hc hg i gst := fun ⟨E, rho⟩ hv ⟨hH, hP⟩ => (h E rho hv).healedSafe cap g
-    (by rcases hc with rfl | rfl <;> decide) hg i gst ((healthy_iff hL rho gst).1 hH)
-    hP
-  persists g hg T b₀ b₁ := fun ⟨E, rho⟩ hv hO => (h E rho hv).persists g hg T b₀ b₁
-    ((outage_iff hL rho _ _ _).1 hO)
+/-- The healthy guarantees on a run without a forgery or a collision, from the system-level
+table. -/
+theorem healthyRun_of_behaviour (hL : L.Observes)
+    (h : Behaviour (sysOf O F V) (L.progress V) K.contract) (rho : Run F E)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
+    HealthyRun L K rho (Healthy L K rho) where
+  healthyLive cap g hg i gst hH hP := (h.healthyLive cap g hg i gst ⟨E, rho⟩ hv
+    ⟨(healthy_iff hL rho gst).2 hH, hP⟩).resolve_right hc
+  healedSafe cap g hf hg i gst hH hP := (h.healedSafe cap g (nonfinal hf) hg i gst ⟨E, rho⟩ hv
+    ⟨(healthy_iff hL rho gst).2 hH, hP⟩).resolve_right hc
 
-/-- **The two definitions of behaviour agree**: the one-run table on every valid run, with the two
-checks on the numbers and the outputs, is the system-level table. -/
-theorem runCorrect_iff_behaviour (hL : L.Observes) :
-    (K.params.Admissible ∧ O.Serves ∧
-      ∀ (E : Env V) (rho : Run F E), rho.ExecutionValid → RunCorrect L K rho) ↔
-      Behaviour (sysOf O F V) (L.progress V) K.contract :=
-  ⟨fun h => behaviour_of_runCorrect hL h.1 h.2.1 h.2.2,
-    fun h => ⟨h.admissible, h.serves, fun _ rho hv => runCorrect_of_behaviour hL h rho hv⟩⟩
+/-- What holds on every run without a forgery or a collision holds on every run up to a forgery or a
+collision. -/
+theorem or_failure_of_valid {rho : Run F E} {P : Prop} (hs : rho.StructuralValid)
+    (h : rho.ExecutionValid → ¬ rho.HashCollision → P) :
+    P ∨ rho.Forgery ∨ rho.HashCollision := by
+  by_cases hf : rho.Forgery
+  · exact .inr (.inl hf)
+  by_cases hc : rho.HashCollision
+  · exact .inr (.inr hc)
+  exact .inl (h ⟨hs, hf⟩ hc)
 
-/-- One-run correctness from system-level correctness on every finite validator type. -/
-theorem Correct.of_system (hL : L.Observes)
+/-- The sleepy guarantees from system-level correctness on every finite validator type. -/
+theorem SleepyCorrect.of_system (hL : L.Observes)
     (h : ∀ (V : Type) [Fintype V] [DecidableEq V],
-      CorrectProtocol (sysOf O F V) (L.progress V) K.contract) : Correct L K where
-  admissible := (h Empty).behaviour.admissible
-  serves := (h Empty).behaviour.serves
-  runs V _ _ _ rho hv := runCorrect_of_behaviour hL (h V).behaviour rho hv
+      Behaviour (sysOf O F V) (L.progress V) K.contract) : SleepyCorrect L K :=
+  fun V _ _ _ rho hs => or_failure_of_valid hs (sleepyRun_of_behaviour hL (h V) rho)
 
-/-- System-level correctness from one-run correctness and the system-level witnesses: adequacy
-holds for every family (`sysOf_adequate`). -/
-theorem Correct.system (hL : L.Observes) (h : Correct L K) (V : Type) [Fintype V] [DecidableEq V]
-    (hr : K.params.Room (Fintype.card V) → Realizable (sysOf O F V) (L.progress V) K.contract) :
-    CorrectProtocol (sysOf O F V) (L.progress V) K.contract :=
-  ⟨behaviour_of_runCorrect hL h.admissible h.serves fun _ rho hv => h.runs V _ rho hv,
-    sysOf_adequate _ rfl, hr⟩
-
-/-- On a run that respects the schedule and sleep rules, a correct protocol meets the property
-table, or a binding failed. -/
-theorem Correct.with_excuses (h : Correct L K) {rho : Run F E} (hs : rho.StructuralValid) :
-    RunCorrect L K rho ∨ rho.BindingFailure := by
-  by_cases hb : rho.BindingFailure
-  · exact .inr hb
-  · simp only [Run.BindingFailure, not_or, not_not] at hb
-    exact .inl (h.runs V E rho
-      (rho.executionValid_iff_structuralValid.2 ⟨hs, hb.1, hb.2.1, hb.2.2⟩))
+/-- The healthy guarantees from system-level correctness on every finite validator type. -/
+theorem HealthyCorrect.of_system (hL : L.Observes)
+    (h : ∀ (V : Type) [Fintype V] [DecidableEq V],
+      Behaviour (sysOf O F V) (L.progress V) K.contract) : HealthyCorrect L K :=
+  fun V _ _ _ rho hs => or_failure_of_valid hs (healthyRun_of_behaviour hL (h V) rho)
 
 /-- The system's log is eager exactly when the run's is. -/
 theorem sysOf_eagerFrom_iff (rho : Run F E) (g : Time) :
@@ -249,39 +221,40 @@ theorem occurs_of_realizable_on (hL : L.Observes) {W : (sysOf O F V).Run → Pro
       Outage L K rho T b₀ b₁ → R.outage rho T b₀ b₁) : Occurs L K R V where
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ h₁
-    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, hst,
+    exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
       ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, ht⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
-    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hg⟩
+    exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
+      ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hg⟩
   fewAwake cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
     refine ⟨i, fun Δ h₁ => ?_⟩
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ h₁
-    exact ⟨E, rho, ⟨ha, hW _ hv, hx⟩, hst,
+    exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hx⟩, hst,
       ⟨sleepy rho hv hx ((sleepy_iff hL rho).1 hs), hp⟩, ht, hw⟩
   healthy cap i Δ g h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
       h.healthy cap i Δ g h₁ h₂
-    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, hst,
+    exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
       ⟨(sysOf_eagerFrom_iff rho g).1 he,
         healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, ht, hg⟩
   healthyGrowth cap i Δ g h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨he, hs, hp, -⟩, hg⟩ :=
       h.healthyGrowth cap i Δ g h₁ h₂
-    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩,
+    exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
       ⟨(sysOf_eagerFrom_iff rho g).1 he,
         healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, hg⟩
   outage Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha⟩, ho, hact, hk⟩ := h.outage Δ k h₁
     subst ha
-    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hW _ hv, hc⟩, hst,
+    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
       outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact⟩
   outageGrowth Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
       h6⟩ := h.outageGrowth Δ k h₁
     subst ha
-    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hW _ hv, hc⟩,
+    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
       outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t,
       h3, h5, h4, h6⟩
 
@@ -295,46 +268,37 @@ theorem occurs_of_realizable (hL : L.Observes)
 theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) :
     Realizable (sysOf O F V) (L.progress V) K.contract where
   sleepy cap i Δ h₁ := by
-    obtain ⟨E, rho, ⟨ha, hv, hc⟩, hst, ⟨hs, hp⟩, ht⟩ := h.sleepy cap i Δ h₁
-    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, (sleepy_iff hL rho).2 hs, hp, ht⟩
+    obtain ⟨E, rho, ⟨ha, hs₀, hf, hc⟩, hst, ⟨hs, hp⟩, ht⟩ := h.sleepy cap i Δ h₁
+    exact ⟨⟨E, rho⟩, ⟨⟨⟨hs₀, hf⟩, hc, hst⟩, ha⟩, (sleepy_iff hL rho).2 hs, hp, ht⟩
   sleepyGrowth cap i Δ h₁ := by
-    obtain ⟨E, rho, ⟨ha, hv, hc⟩, ⟨hs, hp⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
-    exact ⟨⟨E, rho⟩, hv, hc, ha, ⟨(sleepy_iff hL rho).2 hs, hp, hg.txLiveActive⟩, hg⟩
+    obtain ⟨E, rho, ⟨ha, hs₀, hf, hc⟩, ⟨hs, hp⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
+    exact ⟨⟨E, rho⟩, ⟨hs₀, hf⟩, hc, ha, ⟨(sleepy_iff hL rho).2 hs, hp, hg.txLiveActive⟩, hg⟩
   sleepyStress cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.fewAwake cap (by rcases hc with rfl | rfl <;> decide) ho k hk hθ
     refine ⟨i, fun Δ h₁ => ?_⟩
-    obtain ⟨E, rho, ⟨ha, hv, hx⟩, hst, ⟨hs, hp⟩, ht, hw⟩ := hi Δ h₁
-    exact ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha⟩, ⟨(sleepy_iff hL rho).2 hs, hp, ht⟩, hw⟩
+    obtain ⟨E, rho, ⟨ha, hs₀, hf, hx⟩, hst, ⟨hs, hp⟩, ht, hw⟩ := hi Δ h₁
+    exact ⟨⟨E, rho⟩, ⟨⟨⟨hs₀, hf⟩, hx, hst⟩, ha⟩, ⟨(sleepy_iff hL rho).2 hs, hp, ht⟩, hw⟩
   healthy cap i Δ g h₁ h₂ := by
-    obtain ⟨E, rho, ⟨ha, hv, hc⟩, hst, ⟨he, hs, hp⟩, ht, hg⟩ :=
+    obtain ⟨E, rho, ⟨ha, hs₀, hf, hc⟩, hst, ⟨he, hs, hp⟩, ht, hg⟩ :=
       h.healthy cap i Δ g h₁ h₂
-    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩,
+    exact ⟨⟨E, rho⟩, ⟨⟨⟨hs₀, hf⟩, hc, hst⟩, ha⟩,
       ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, ht⟩, hg⟩
   healthyGrowth cap i Δ g h₁ h₂ := by
-    obtain ⟨E, rho, ⟨ha, hv, hc⟩, ⟨he, hs, hp⟩, hg⟩ :=
+    obtain ⟨E, rho, ⟨ha, hs₀, hf, hc⟩, ⟨he, hs, hp⟩, hg⟩ :=
       h.healthyGrowth cap i Δ g h₁ h₂
-    exact ⟨⟨E, rho⟩, hv, hc, ha,
+    exact ⟨⟨E, rho⟩, ⟨hs₀, hf⟩, hc, ha,
       ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, hg.txLiveActive⟩, hg⟩
   outage Δ k h₁ := by
-    obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hv, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ k h₁
+    obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hs₀, hf, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ k h₁
     subst ha
-    exact ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, rfl⟩, (outage_iff hL rho _ _ _).2 ho, hact, hk⟩
+    exact ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨⟨hs₀, hf⟩, hc, hst⟩, rfl⟩, (outage_iff hL rho _ _ _).2 ho,
+      hact, hk⟩
   outageGrowth Δ k h₁ := by
-    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hv, hc⟩, ho, hk, hact, hu, hκ, huf, w, t, h3, h5, h4,
+    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hs₀, hf, hc⟩, ho, hk, hact, hu, hκ, huf, w, t, h3, h5, h4,
       h6⟩ := h.outageGrowth Δ k h₁
     subst ha
-    exact ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, rfl, (outage_iff hL rho _ _ _).2 ho, hact, hk,
+    exact ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, ⟨hs₀, hf⟩, hc, rfl, (outage_iff hL rho _ _ _).2 ho, hact, hk,
       hu, hκ, huf, w, t, h3, h4, h5, h6⟩
-
-/-- **The one-run definition is the system-level one**: correct, with regimes that occur wherever
-there is room, exactly when `CorrectProtocol` holds at every finite validator type. -/
-theorem correct_iff_system (hL : L.Observes) :
-    (Correct L K ∧ ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-      Occurs L K (regimes L K) V) ↔
-    ∀ (V : Type) [Fintype V] [DecidableEq V],
-      CorrectProtocol (sysOf O F V) (L.progress V) K.contract :=
-  ⟨fun h V _ _ => h.1.system hL V fun hr => realizable_of_occurs hL (h.2 V hr),
-    fun h => ⟨.of_system hL h, fun V _ _ hr => occurs_of_realizable hL ((h V).realizable hr)⟩⟩
 
 /-- A progress reader over the model's external data is the leaders' one if it reads each leader
 pattern, and each bound on the validators not ready, as they do. -/
@@ -343,35 +307,6 @@ theorem Model.Leaders.progress_eq {h m s u}
     (⟨sysExternal O F V, h, m, s, u⟩ : Progress (sysOf O F V) ProgressReq) = L.progress V := by
   obtain rfl : h = (L.progress V).holds := by funext π c a b p x; exact hh π c a b p x
   rfl
-
-/-- Non-framing on one run, from the system-level row. -/
-theorem nonFraming_of_system (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFraming)
-    (rho : Run F E) (hv : rho.ExecutionValid) (v : V) (d : Time) (hd : rho.point.HonestAt v d) :
-    ¬ rho.Slashable (evidenceBy rho d) v :=
-  fun hc => hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
-
-/-- The rows of the table that assume no regime, from the system-level rows. -/
-theorem runTable_unconditional
-    (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFraming)
-    (hs : ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
-      (sysOf O F V).HoldsAlways (fun r => ((sysOf O F V).trace r).Nested g₁ g₂))
-    (hm : ∀ g, O.output .final = some g →
-      (sysOf O F V).HoldsAlways (fun r => ((sysOf O F V).trace r).Monotone g 0))
-    (ha : ∀ g, O.output .final = some g → (sysOf O F V).Holds (fun _ => True)
-      (fun r => (sysOf O F V).AccountablySafe r K.params.α g 0))
-    (rho : Run F E) (hv : rho.ExecutionValid) :
-    RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho) where
-  nonFraming := nonFraming_of_system hn rho hv
-  nested c₁ c₂ g₁ g₂ hc h₁ h₂ := hs c₁ c₂ g₁ g₂ hc h₁ h₂ ⟨E, rho⟩ hv
-  finalMonotone g hg := hm g hg ⟨E, rho⟩ hv
-  finalAccountable g hg := by
-    refine (ha g hg ⟨E, rho⟩ hv trivial).imp_left fun ha u v i j a b c d => ?_
-    exact (ha u v i j a b c d).imp_right fun hc => (convicted_eq rho u v i j) ▸ hc
-  healthyLive := fun _ _ _ _ _ h => h.elim
-  sleepySafe := fun _ _ _ _ h => h.elim
-  sleepyLive := fun _ _ _ _ _ h => h.elim
-  healedSafe := fun _ _ _ _ _ _ h => h.elim
-  persists := fun _ _ _ _ _ h => h.elim
 
 end Consensus
 
