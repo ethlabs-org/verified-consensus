@@ -50,41 +50,6 @@ theorem proposal_data_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr in
   rw [projAC_upTo_state hrun hid] at hdp
   exact ⟨i, ℓp, d, pay, hc, hcall, hdp, hti, hPQ, hpay⟩
 
-/-- **The stop at `P.parent`** under growing faults, from `P` in the voter's viable voter block
-tree and no old child of `Q = P.parent` eligible there: at `Q` the voter's only eligible child is
-`P`, and its walk has no best child at `P`. The proposer is honest at the vote (cast by
-`t_s + Δ`), so `AC.stop_core` applies on the prefix through the vote. -/
-theorem stop_at_parent_of {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s)
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} (hPQ : P.parent = some d.head.root)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hcy : AC.CastAt tr.projAC y j ℓy e) (hes : e.msg.slot = s)
-    (hvt : P ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s))
-    (hold : ∀ B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s),
-      B.parent = some d.head.root → B.slot < s →
-      ¬ AC.headEligible sp ℓy.frame (tr.time j)
-        (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B) :
-    (P ∈ {B | B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) ∧
-        B.parent = some d.head.root ∧ AC.headEligible sp ℓy.frame (tr.time j)
-          (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B} ∧
-      ∀ B ∈ {B | B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) ∧
-          B.parent = some d.head.root ∧ AC.headEligible sp ℓy.frame (tr.time j)
-            (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B}, B = P) ∧
-    ¬ ∃ C, AC.IsBest sp
-      (AC.headScore sp ℓy.frame (AC.mergedVoteView sp e.readPoint ℓy.frame s)
-        ((s : Int) - 1))
-      {B | B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) ∧
-        B.parent = some P.root ∧ AC.headEligible sp ℓy.frame (tr.time j)
-          (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B} C := by
-  have hΦ := frameIn_at hrun hnc hy hcy.1
-  have hgen := (honestAt_genesis_anc hrun (hΦ.2 hΦ.1.rooted.1)).1
-  exact SleepyKernel.stop_at_parent_with hrun (goldilocks_ac_projection_from hrun hnc)
-    hgen hp hP.2.1 hPs hPQ hy hcy hes hvt hold
-
 /-- **Every slot-`s` vote of a node honest at its vote is the proposal `P` of slot `s`**, from a
 pivot `D` of the proposal walk (`hvot`, as in `pivot_of`), the suffix agreement from `D` at every
 honest vote (`hsuf`), `P` in every honest voter's viable voter block tree (`hvt`) and no old child

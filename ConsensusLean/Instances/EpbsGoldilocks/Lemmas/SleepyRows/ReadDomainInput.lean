@@ -32,41 +32,6 @@ theorem readDomainAt_iff {r : (epbsSystem ep V).Run} : ReadDomainAt r ↔
       ¬ RunExtends r x ⟨Φ.F.root, .pending⟩ →
         AC.domain (Family.params L) L.node.ac Φ Φ.tree x := Iff.rfl
 
-/-- **Named input: the earlier read stays in the walk domain at every AC call of the reader from
-its selection of the record to the later ready cut.** The record `c` of the reader at cut `i`
-was selected by its own logged call `(j₀, q)` (a `SlottedConfirmation`); at each later AC call
-`(j, p)` before `k` (after `q` within event `j₀`) whose post-event floor does not cover `x`, the
-call's erased frame holds `x` above its floor, and `x` is in the walk domain of the call's
-erased pre-state. -/
-def ReadDomainAlong (r : (epbsSystem ep V).Run) : Prop :=
-  ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
-    ∀ j₀ q s, j₀ < i →
-      SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-    let x := confirmedReadAtCut r y i
-    ∀ j, j₀ ≤ j → j < k →
-      ¬ RunExtends r x ⟨(Reads.atCut r y (j + 1)).node.fg.F.root, .pending⟩ →
-      ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
-        (eventLog r y j)[p]? = some e → (j = j₀ → q < p) →
-      ∀ ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j))), e.cut = .ac ℓ →
-        let Φ := eraseFrame ℓ.frame
-        Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
-          AC.domain (Family.params (Reads.atCut r y j)) (eraseState e.acPre) Φ Φ.tree x
-
-theorem readDomainAlong_iff {r : (epbsSystem ep V).Run} : ReadDomainAlong r ↔
-    ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
-      ∀ j₀ q s, j₀ < i →
-        SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-      let x := confirmedReadAtCut r y i
-      ∀ j, j₀ ≤ j → j < k →
-        ¬ RunExtends r x ⟨(Reads.atCut r y (j + 1)).node.fg.F.root, .pending⟩ →
-        ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
-          (eventLog r y j)[p]? = some e → (j = j₀ → q < p) →
-        ∀ ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j))), e.cut = .ac ℓ →
-          let Φ := eraseFrame ℓ.frame
-          Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
-            AC.domain (Family.params (Reads.atCut r y j)) (eraseState e.acPre) Φ Φ.tree x :=
-  Iff.rfl
-
 end Consensus.EpbsGoldilocks
 
 end

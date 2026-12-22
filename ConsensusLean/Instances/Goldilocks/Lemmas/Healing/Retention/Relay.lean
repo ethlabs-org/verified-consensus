@@ -25,41 +25,6 @@ namespace Consensus.Goldilocks.Healing
 open AC (ACParams Vote Payload)
 open Compose
 
-/-- The AC service projects to AC synchrony on any source window after GST. Only message and
-relay service are used. -/
-theorem ACService.syncAC {sp : ACParams}
-    {tr : GoldilocksTrace sp} {H : Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g lo hi : Time}
-    (hs : ACService tr H g) {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hg : g ≤ lo) : SyncAC (goldilocksNode sp) H (tr.HonestBlocks H) lo hi tr.projAC := by
-  have h := hrun.toLocalRun
-  constructor
-  · intro x hx i m hsa hai _ y hy j ℓ hc hdl
-    obtain ⟨ℓ₀, hc₀, hm⟩ := hsa
-    have hsa' : tr.SendOrAdmitAt x i m := ⟨ℓ₀, projAC_callAt.1 hc₀, by
-      rw [projAC_state h hx] at hm
-      exact hm⟩
-    have he : max (tr.time i) g = tr.time i := max_eq_left (hg.trans hai)
-    obtain ⟨k, hkj, htk, hp, hlt⟩ := hs.message x hx i m hsa' y hy j
-      ⟨_, projAC_callAt.1 hc⟩ (by rw [he, ← projAC_deadline]; exact hdl)
-    refine ⟨k, hkj, htk, ?_, ?_⟩
-    · rcases hp with ⟨ℓ', hc', hm'⟩ | ⟨ℓ', hc', hm'⟩
-      exacts [⟨ℓ', projAC_callAt.2 hc', Or.inl hm'⟩, ⟨ℓ', projAC_callAt.2 hc', Or.inr hm'⟩]
-    · rw [projAC_deadline]
-      change tr.time k < tr.deadline y k (tr.time i) sp.Δ
-      simpa only [he] using hlt
-  · intro x hx i B hacc hai _ y hy j ℓ hc hdl hanc
-    obtain ⟨ℓ₀, hc₀, hb⟩ := hacc
-    obtain ⟨i', rfl, hi', hti⟩ := acBlock_prev h hx (projAC_callAt.1 hc₀) hb
-    have hfr : ℓ.frame.F = (tr.state y j).fg.F := by
-      rw [(h.cutLaw y hy j _ (projAC_callAt.1 hc)).1]
-      rfl
-    have hgi : g ≤ tr.time i' := hti ▸ hg.trans hai
-    have he : max (tr.time i') g = tr.time (i' + 1) := (max_eq_left hgi).trans hti
-    apply acRelay_of_acceptNext (σ := tr.time (i' + 1)) hc ?_ (fun _ _ => accept_next h hy)
-    simpa only [he] using hs.relay x hx i' B hi' hgi y hy j ⟨_, projAC_callAt.1 hc⟩
-      (by rw [he, ← projAC_deadline]; exact hdl) (hfr ▸ hanc)
-
 /-! ### One honest node over an AC trace -/
 
 section Node
@@ -75,30 +40,6 @@ theorem readPoint_pool_of_ne {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U
     (T.state y (i + 1)).pool σ = e.readPoint.pool σ ∧
       ∀ u : Vote sp.n, u.slot = σ → (T.state y (i + 1)).voteStamp u = e.readPoint.voteStamp u :=
   Compose.readPoint_slot hr hy hc hσ
-
-/-- **`Carry_y` from a writer, after the GST** (under `Sync[a₀, b]` instead of `Sync[0, b]`). For an
-honest `y` casting its slot-`(s+1)` vote, with `a₀ ≤ t_s` and `t_s + 2Δ ≤ b`: if each counted vote
-is of slot `s`, was sent or admitted by an honest writer `w` at a time in `[t_s, t_s + 2Δ)`, and has
-a head above `y`'s `Σ.F` that is genesis or that `w` accepted in `[a₀, t_s + 2Δ)`, then
-`Carry_y(s, ·, ·)` holds for the counted votes. -/
-theorem carryAt_of_writer_window {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
-    (hini : ∀ y, AC.VoteStart sp.genesisRoot (ini y))
-    {a₀ b : Time} (hsync : SyncAC (AC.goldilocksAC sp FGP) H U a₀ b T) {s : Nat}
-    (ha₀ : a₀ ≤ sp.ts s) (hb : sp.ts s + 2 * sp.Δ ≤ b) {w : Fin sp.n} (hw : w ∈ H) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (AC.goldilocksAC sp FGP)} {e : AC.Em sp FGP}
-    (hc : AC.CastAt T y i ℓ e) (hs : e.msg.slot = s + 1) {CV : Set (Vote sp.n)}
-    (hW : ∀ v ∈ CV, v.slot = s ∧
-      (∃ k, T.SendOrAdmit w k v ∧ sp.ts s ≤ T.time k ∧ T.time k < sp.ts s + 2 * sp.Δ) ∧
-      ∃ Hv ∈ U, Hv.root = v.head ∧ Anc U ℓ.frame.F Hv ∧
-        (Hv.root = sp.genesisRoot ∨
-          ∃ k, T.AcceptAt w k Hv ∧ a₀ ≤ T.time k ∧ T.time k < sp.ts s + 2 * sp.Δ)) :
-    AC.CarryAt T U y i e s CV := by
-  refine carryAt_of_writer_heads hr hini ha₀ hb hw hy hc hs (Or.inl hsync) fun v hv => ?_
-  obtain ⟨h₁, h₂, Hv, hHv, hHvr, hFHv, hacc⟩ := hW v hv
-  refine ⟨h₁, h₂, Hv, hHv, hHvr, hFHv, ?_⟩
-  rcases hacc with hg | hw'
-  · exact Or.inr (Or.inl hg)
-  · exact Or.inl hw'
 
 /-- **What the writer of a fast lock did with its counted votes** (main's Sleepy
 `result_writer` and `optimistic_writer`, for the selected block): each was admitted (or sent) by

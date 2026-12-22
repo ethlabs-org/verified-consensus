@@ -3,6 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -31,9 +32,8 @@ private theorem sv_optimistic (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) 
 private theorem sv_tryVote
     {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (tryVoteWithM sp wm x L A Φ t).1.saved = A.saved := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs <;> simp only [sv_optimistic, sv_admitVote]
+  exact tryVoteWith_ind (P := fun r => r.1.saved = A.saved) rfl (fun _ _ => by simp)
+    fun _ _ => by simp only [sv_optimistic, sv_admitVote, votePoint_saved]
 
 private theorem sv_blockReceipt (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
     (blockReceipt sp A t B).saved = A.saved :=

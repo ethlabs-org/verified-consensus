@@ -259,12 +259,6 @@ def HeadHeld (A : State sp.n) (v : HeadVote sp.n) : Prop :=
   v ∈ (A.heads.map Prod.fst).filter (fun w => w.slot = v.slot ∧ w.signer = v.signer) ∨
     2 ≤ ((A.heads.map Prod.fst).filter (fun w => w.slot = v.slot ∧ w.signer = v.signer)).length
 
-open Classical in
-theorem headHeld_iff {A : State sp.n} {v : HeadVote sp.n} : HeadHeld A v ↔
-    (v ∈ (A.heads.map Prod.fst).filter (fun w => w.slot = v.slot ∧ w.signer = v.signer) ∨
-      2 ≤ ((A.heads.map Prod.fst).filter
-        (fun w => w.slot = v.slot ∧ w.signer = v.signer)).length) := Iff.rfl
-
 /-- A held seat stays held when the pool grows at the front. -/
 theorem HeadHeld.mono {A B : State sp.n} {v : HeadVote sp.n} (h : HeadHeld A v)
     (hp : ∃ l, B.heads = l ++ A.heads) : HeadHeld B v := by

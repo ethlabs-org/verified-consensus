@@ -59,18 +59,6 @@ def LiveLockOrigins (r : (epbsSystem ep V).Run) (B : Beacon (Fintype.card V)) (y
           CompatibleNodes r ⟨B.root, .pending⟩ w)) ∨
       CompatibleNodes r ⟨B.root, .pending⟩ l.target
 
-theorem liveLockOrigins_iff {B : Beacon (Fintype.card V)} {y : V} :
-    LiveLockOrigins r B y ↔
-    let t := slotStart r B.slot + 6 * r.1.ΔAC
-    ∀ j, r.2.events[j]? = some (.tick y t) →
-      ∀ l ∈ (Reads.atCut r y j).node.ac.locks,
-        (Family.params (Reads.atCut r y j)).slot t ≤ l.expiry →
-        (∃ v i p m w, i < j ∧ r.2.point.HonestAt v (evtTime r i) ∧
-          ConfirmedEventAt r v i p w m ∧ RunExtends r l.target w ∧
-          ((slotStart r B.slot < evtTime r i ∧ m < B.slot) ∨
-            CompatibleNodes r ⟨B.root, .pending⟩ w)) ∨
-        CompatibleNodes r ⟨B.root, .pending⟩ l.target := Iff.rfl
-
 /-- **The opening batch call's evidence, consumer form** (the `input` of
 `protectedPrefixAt_batch_targets` for reader `y`): the floor at the deadline's end cut covers the
 opening, or at the reader's regular call each live pre-call lock has an indexed origin satisfying

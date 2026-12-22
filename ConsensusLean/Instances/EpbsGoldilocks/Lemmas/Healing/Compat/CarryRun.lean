@@ -26,39 +26,6 @@ open Family FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **A cast above the voter's finalized block.** If `P` is an ancestor, among the honest
-blocks, of the finalized block of `a`'s signer at the cut of `a`'s emission, then `a` is above
-`P`: its target names a block of the cast frame, which descends from that finalized block. -/
-theorem ballotAbove_of_le_F (hv : (epbsSystem ep V).Valid r) {a : HeadVote (Fintype.card V)}
-    {j : Nat} (ha : EmittedAt r a j) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hPF : Goldilocks.Anc (HonestBlocks r) P (Reads.atCut r (r.2.key a.signer) j).node.fg.F) :
-    BallotAbove r P.root a := by
-  obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
-  obtain ⟨-, -, -, hfa⟩ := mem_talliesAt hv hq hqa
-  obtain ⟨st, hst, hT, hA, -⟩ := frameAbove_iff.mp hfa
-  have hF := cast_frame_F_mem r hv hq hqa
-  obtain ⟨A, -, -, -, -, -, -, -, -, -, -, ⟨self, e, he, hm⟩, -⟩ :=
-    walkInput_of_head_cast r hv hq hqa
-  obtain ⟨B, hB, hBr⟩ := tryHead_target_root A q.frame q.time self hF e he a hm
-  rw [hst] at hB
-  obtain ⟨D, ⟨hD, hFD⟩, rfl⟩ := hB
-  have hjl := emittedAt_lt_length hv ha
-  have hcut : r.2.cutTime (j + 1) = q.time := by
-    obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
-    simp only [Model.Run.cutTime, hev]; exact het
-  have hsub := store_subset_honestBlocks hv (z := r.2.key a.signer) (k := j + 1) hjl
-    (hcut ▸ hqh)
-  have hDU := hT D hD
-  refine ballotAbove_iff.mpr ⟨P, hP, rfl, D, hsub hDU, hBr, hPF.trans ?_⟩
-  exact Goldilocks.Anc.mono hsub (hA.trans (Goldilocks.Anc.mono hT hFD))
-
-/-- **Blocks above `P` are above the voter's finalized block** when it is below `P`. -/
-theorem above_F_of_F_le {y : V} {j : Nat} {P : Beacon (Fintype.card V)}
-    (hFP : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F P)
-    {B : Beacon (Fintype.card V)} (hPB : Goldilocks.Anc (HonestBlocks r) P B) :
-    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F B :=
-  hFP.trans hPB
-
 /-- **The voter's finalized block is on a high lock's line** (stock's `hdomain`,
 Goldilocks/Lemmas/Growing/Healing/Kernel/VoteDomain.lean:33-185, at a cut). Let `P` be held by a
 node honest at cut `i` at a state height above the reset height `H`, every honest attestation
@@ -122,25 +89,6 @@ theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
         (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR₁ hR₂ (hheld y j) (hheld x i) hV)
         hPx (by omega)
 
-/-- **`VoterFinalizedOnLine` in a drained run** at the reset height (`voterFinalized_comparable`
-at the voter's emission cut). -/
-theorem voterFinalizedOnLine_of_drained (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) (Q : Lock → Nat → Prop) :
-    VoterFinalizedOnLine r (resetHeight r g) z Q := by
-  refine voterFinalizedOnLine_iff.mpr fun hA l n _ P hP _ hPh a j ha _ _ hlines => ?_
-  obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp hPh
-  obtain rfl : X = P := (heldBlocks_coherent hv hnc).1
-    (FGProjection.RunCuts.mem_heldBlocks.mpr ⟨x, i, hX⟩) (honestBlocks_subset_held hP) hXr
-  obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
-  have hjl := emittedAt_lt_length hv ha
-  have hcut : r.2.cutTime (j + 1) = q.time := by
-    obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
-    simp only [Model.Run.cutTime, hev]; exact het
-  have hy : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime j) := fun hf =>
-    hqh (r.2.point.faultyAt_mono (hcut ▸ cutTime_le hv (by omega) hjl) hf)
-  exact voterFinalized_comparable hv hnc hD hA hi hx hX hXh hjl.le hy hlines
-
 /-- **An honest regular read of slot `s` counts an honest strict majority of its participants**
 (stock's honest-participation count, Goldilocks/Lemmas/Growing/Healing/Clean/ResetSuppliers.lean,
 `honest_votes_carry_reset_at`). Let an honest `v` record a regular tally `q` of slot `s ≥ 1` at
@@ -176,46 +124,6 @@ theorem honestReadMajority_iff {g z : Time} : HonestReadMajority r g z ↔
       ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
         ∀ k ∈ H, ∃ a ∈ q.heads.held, a.signer = k ∧ a.slot = s ∧ a ∈ q.heads.support ∧
           (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧ ∃ j ≤ i, EmittedAt r a j :=
-  Iff.rfl
-
-/-- **An honest voter walk's views count an honest strict majority of their participants**: the
-voter-tally analogue of `HonestReadMajority`. A voter tally `q` of slot `s` is recorded by a walk
-of slot `s + 1` (emitting or not); its heads are the walk's views, the slot-`s` pool frozen at
-`ts(s) + 3Δ` merged with declared names. Under the same premises as `HonestReadMajority`, a set
-`H` of seats of slot `s`'s committee honest at the horizon, more than half of `q`'s
-participants, each has exactly one held ballot in `q`, of slot `s`, supported, whose target root
-names a block of `q`'s frame, emitted honestly at an event before `i`. -/
-def HonestViewMajority (r : (epbsSystem ep V).Run) (g z : Time) : Prop :=
-  ∀ (v : V) (i : Nat) (q : Tally (Fintype.card V)) (s : Nat), i < r.2.events.length →
-    r.2.point.HonestAt v (r.2.cutTime (i + 1)) → q ∈ Reads.talliesAt r v i →
-    q.kind = .voter → q.slot = s → 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
-    4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z →
-    (∀ a j, EmittedAt r a j → a.slot = s → ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v (i + 1)).node.fg.F B) →
-    (∀ a j, EmittedAt r a j → a.slot = s → ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-      B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)) →
-    ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
-      (r.2.sel (.c1 s)).card < 2 * H.card ∧
-      ∀ k ∈ H, k ∈ r.2.sel (.c1 s) ∧ r.2.point.HonestAt (r.2.key k) r.2.horizon ∧
-        ∃ a ∈ q.heads.held, a.signer = k ∧ a.slot = s ∧ a ∈ q.heads.support ∧
-          (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧
-          (∃ X ∈ q.frame.tree, X.root = a.target.root) ∧ ∃ j < i, EmittedAt r a j
-
-theorem honestViewMajority_iff {g z : Time} : HonestViewMajority r g z ↔
-    ∀ (v : V) (i : Nat) (q : Tally (Fintype.card V)) (s : Nat), i < r.2.events.length →
-      r.2.point.HonestAt v (r.2.cutTime (i + 1)) → q ∈ Reads.talliesAt r v i →
-      q.kind = .voter → q.slot = s → 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
-      4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z →
-      (∀ a j, EmittedAt r a j → a.slot = s → ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-        Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v (i + 1)).node.fg.F B) →
-      (∀ a j, EmittedAt r a j → a.slot = s → ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-        B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)) →
-      ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
-        (r.2.sel (.c1 s)).card < 2 * H.card ∧
-        ∀ k ∈ H, k ∈ r.2.sel (.c1 s) ∧ r.2.point.HonestAt (r.2.key k) r.2.horizon ∧
-          ∃ a ∈ q.heads.held, a.signer = k ∧ a.slot = s ∧ a ∈ q.heads.support ∧
-            (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧
-            (∃ X ∈ q.frame.tree, X.root = a.target.root) ∧ ∃ j < i, EmittedAt r a j :=
   Iff.rfl
 
 /-- **`HonestViewMajority` with the target premises at horizon-honest signers only** (`hFB`

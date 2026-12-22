@@ -44,23 +44,6 @@ theorem OwnFor.append {sp : Goldilocks.AC.ACParams} {d : Option Duty} {l₁ l₂
     (h₁ : OwnFor d l₁) (h₂ : OwnFor d l₂) : OwnFor d (l₁ ++ l₂) := fun e he =>
   (List.mem_append.mp he).elim (h₁ e) (h₂ e)
 
-theorem OwnFor.ite_snd {α : Type} {sp : Goldilocks.AC.ACParams} {d : Option Duty} {c : Prop}
-    [Decidable c] {a b : α × List (LogEntry sp)} (ha : OwnFor d a.2) (hb : OwnFor d b.2) :
-    OwnFor d (if c then a else b).2 := by
-  split <;> assumption
-
-theorem mem_ite_snd {α β : Type} {c : Prop} [Decidable c] {a b : α × List β} {x : β}
-    (h : x ∈ (if c then a else b).2) : x ∈ a.2 ∨ x ∈ b.2 := by
-  split at h
-  · exact Or.inl h
-  · exact Or.inr h
-
-theorem entries_origin (L : Local ep p) (o : Origin p.n) (r) :
-    ∀ e ∈ entries L o r, e.origin = o := by
-  intro e he
-  obtain ⟨c, -, rfl⟩ := List.mem_map.mp he
-  rfl
-
 theorem ingestLog_origin (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
     ∀ e ∈ (ingestLog L o ds origin).2, e.origin = origin := by
   classical
@@ -268,16 +251,6 @@ theorem ingestLog_block_index (L : Local ep p) (o : Object p.n) (ds) (origin : O
        · first
          | (unfold Goldilocks.Node.onMessage at h; simp at h)
          | (unfold Goldilocks.Node.onAttestation at h; simp at h))
-
-open Classical in
-theorem ingestLog_refused (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
-    {i : Item p.n} (hm : o.msg = .item i) {e} (he : e ∈ (ingestLog L o ds origin).2)
-    {B : Beacon p.n} (hc : e.cut = .fg (.block B false)) :
-    ∃ digest k s, ds.lookup i = some digest ∧ o.auth = .signed k (.proposer s) ∧
-      B = i.beacon ep.genesisRoot digest k ∧ (L.node.fg.blocks B.root).isNone ∧ i.slot = s ∧
-      (∀ a ∈ i.atts, a.WellFormed) ∧ L.node.fg.onBlock B = none := by
-  obtain ⟨dg, k, s, h1, h2, h3, h4, h5, h6, -, h7, -⟩ := ingestLog_block L o ds origin hm he hc
-  exact ⟨dg, k, s, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
 theorem retryLog_origin (k : Nat) (L : Local ep p) :
     ∀ e ∈ (retryLog k L).2, ∃ o, e.origin = .retry o := by

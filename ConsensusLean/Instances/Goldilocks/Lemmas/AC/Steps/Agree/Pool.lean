@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -93,16 +94,10 @@ private theorem grow_updateConfirmation (A : ACState sp.n) (Φ : Frm sp.n FGP) (
 private theorem grow_tryVote
     {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     Grow t A (tryVoteWithM sp wm x L A Φ t).1 := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs
-  · exact Grow.of_eq rfl rfl
-  · exact Grow.of_eq rfl rfl
-  all_goals try exact Grow.of_eq rfl rfl
-  all_goals
-    refine Grow.trans ?_ (grow_optimistic _ _ _)
-    refine Grow.trans ?_ (grow_admitVote _ _ _)
-    exact Grow.of_eq rfl rfl
+  exact tryVoteWith_ind (P := fun r => Grow t A r.1) (Grow.of_eq rfl rfl)
+    (fun _ _ => Grow.of_eq (by simp) (by simp)) fun _ _ =>
+    ((Grow.of_eq (votePoint_pool _ _ _) (votePoint_voteStamp _ _ _)).trans
+      (grow_admitVote _ _ _)).trans (grow_optimistic _ _ _)
 
 /-- A call other than a restart grows the pools (`Grow`). -/
 private theorem grow_step

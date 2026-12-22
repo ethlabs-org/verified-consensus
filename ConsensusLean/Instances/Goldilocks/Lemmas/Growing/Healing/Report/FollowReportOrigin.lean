@@ -118,27 +118,6 @@ theorem toFG_fast_candidate_origin_atWith
         have hat : a ∈ ell.frame.tree := (AC.deepest_mem ha).1.1
         exact Or.inl (fast l hl (by simpa using hlf) a hat hla.symm hRa)
 
-/-- The stock run supplies the AC contract for historical report provenance. -/
-theorem toFG_fast_candidate_origin_at
-    {sp : ACParams}
-    {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-    {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i : Nat}
-    (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}
-    {R : AC.Blk sp.n (List (FG.Att sp.n))} (hto : AC.ToFGAt tr.projAC y i ell R) :
-    (∃ a < i, ∃ j ellw D CV, y ∈ H (tr.time a) ∧
-      tr.projAC.CallAt y a ellw ∧ D ∈ ellw.frame.tree ∧
-      AC.FastLockAt tr.projAC y a j D CV ∧
-      Anc (tr.HonestBlocksAt H) R (ellw.frame.viableAncestor D)) ∨
-    (AC.FallbackSourceAt sp (tr.projAC.state y i) ell.frame (tr.time i) R ∧
-      ∀ a, AC.highestLiveLock sp (tr.projAC.state y i).locks ell.frame (tr.time i) = some a →
-        ∀ l ∈ AC.liveLocks sp (tr.projAC.state y i).locks ell.frame (tr.time i),
-          l.block = a.root → l.fast = false) :=
-  toFG_fast_candidate_origin_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hy hto
-
 /-- An actual report is below finality or has an honest historical fast or slow
 write. The slow origin keeps its raw block and slot, without a later-head premise. -/
 theorem toFG_write_or_finalized_origin_atWith

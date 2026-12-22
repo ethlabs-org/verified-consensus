@@ -28,29 +28,6 @@ open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
 
-/-- **The anchor after `unlock` is below `y`** when `y` is above the finalized root and every
-unexpired stored lock rooted in the frame is below `y`: `live` and `unlock` move targets down. -/
-theorem extends_anchor_unlock_below {V : Declaration sp.n Node} {batch : Nat} {y : Node}
-    (hFy : Extends Φ ⟨Φ.F.root, .pending⟩ y)
-    (hlocks : ∀ l ∈ A.locks, sp.slot t ≤ l.expiry → (∃ B ∈ Φ.tree, B.root = l.target.root) →
-      Extends Φ l.target y) :
-    Extends Φ (anchor sp (unlock sp A Φ t V batch) Φ t) y := by
-  rcases anchor_cases (sp := sp) (A := unlock sp A Φ t V batch) (Φ := Φ) (t := t) with
-    ha | ⟨k, hk, ha⟩
-  · rw [ha]; exact hFy
-  rw [← ha]
-  obtain ⟨k₀, hk₀, -, -, -, -, -, -, hkk₀⟩ := mem_live hk
-  obtain ⟨k₁, hk₁, -, -, -, hsame, hmove⟩ := unlock_locks hk₀
-  obtain ⟨l, hl, he, hr, -, -, -, -, hk₁l⟩ := mem_live hk₁
-  have h₁ : Extends Φ k₁.target y := hk₁l.trans (hlocks l hl he hr)
-  have h₀ : Extends Φ k₀.target y := by
-    by_cases hs : batch ≤ k₁.slot
-    · rw [hsame hs]; exact h₁
-    · rcases hmove (by omega) with h | ⟨x, hx, -, hxk, -⟩
-      · rw [h]; exact hFy
-      · rw [hx]; exact hxk.trans h₁
-  exact hkk₀.trans h₀
-
 end AC
 
 variable {sp : Goldilocks.AC.ACParams}
@@ -82,18 +59,6 @@ theorem walkInput_anchor {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q 
     aq = AC.anchor sp (AC.unlock sp A q.frame q.time (AC.views sp A q.frame q.time false)
       (sp.slot q.time - 1)) q.frame q.time :=
   (walk_head_eq hA hq).2.1
-
-/-- **The recorded cast anchor is below `y`** (the tally-local half of stock's
-`vote_anchor_below_of_earlier_heads_at`): `y` is above the finalized root and every unexpired
-stored lock of the walk input rooted in the cast frame is below `y`. -/
-theorem walk_anchor_below {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q false A)
-    {aq : Node} {dq : Node → Prop} (hq : q.walkDomain = some (aq, dq)) {y : Node}
-    (hFy : Extends q.frame ⟨q.frame.F.root, .pending⟩ y)
-    (hlocks : ∀ l ∈ A.locks, sp.slot q.time ≤ l.expiry →
-      (∃ B ∈ q.frame.tree, B.root = l.target.root) → Extends q.frame l.target y) :
-    Extends q.frame aq y := by
-  rw [walkInput_anchor hA hq]
-  exact AC.extends_anchor_unlock_below hFy hlocks
 
 section Through
 

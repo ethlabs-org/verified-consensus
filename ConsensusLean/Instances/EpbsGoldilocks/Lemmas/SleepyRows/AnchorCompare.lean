@@ -65,66 +65,6 @@ private theorem lock_compatible (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
     · exact run_extends_total hrun.1 hbc (RunExtends.trans hlx hxc)
     · exact run_extends_total hrun.1 (RunExtends.trans hbc hcx) hlx
 
-/-- **The anchor at an honest cut is comparable, in the frame, with a frame node below an
-event.** Any read time `t`; the event may be up to `n` with `k ≤ n ≤ length`. -/
-theorem anchor_comparable_atCut (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {k n : Nat} (hcut : HonestCut r y k) (hkn : k ≤ n) (hn : n ≤ r.2.events.length)
-    {b c : Node}
-    (hbΦ : ∃ X ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)).tree,
-      X.root = b.root)
-    (hcE : EventWithin r n c) (hbc : RunExtends r b c) (t : Time) :
-    Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) b
-        (AC.anchor (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
-          (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) t) ∨
-      Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node))
-        (AC.anchor (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
-          (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) t) b := by
-  have hv := hrun.1.1
-  obtain ⟨-, hR, hFmem, hanch, -⟩ := Family.frame_wellFormed_atCut r y k
-  have hFb := hanch b hbΦ
-  have hlocks : ∀ l ∈ (eraseState (Reads.atCut r y k).node.ac).locks,
-      (Family.params (Reads.atCut r y k)).slot t ≤ l.expiry →
-      (∃ B ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)).tree,
-        B.root = l.target.root) →
-      Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) b l.target ∨
-        Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) l.target b := by
-    intro l hl _ hlΦ
-    have hrun_cmp := lock_compatible r hrun hsvc hfr hsafe hcut hkn hn hbΦ hcE hbc l hl
-    rcases hrun_cmp with h1 | h1
-    · exact Or.inl (extends_frame_of_run hrun.1 hcut hbΦ hlΦ h1)
-    · exact Or.inr (extends_frame_of_run hrun.1 hcut hlΦ hbΦ h1)
-  exact AC.anchor_comparable (sp := Family.params (Reads.atCut r y k))
-    (A := eraseState (Reads.atCut r y k).node.ac) (t := t) hFb
-    (fun l hl => AC.live_comparable hR hlocks hl)
-
-/-- **The run form**: the anchor at an honest cut and a frame node below an event are
-comparable in the run. -/
-theorem anchor_nodesComparable_atCut (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {k n : Nat} (hcut : HonestCut r y k) (hkn : k ≤ n) (hn : n ≤ r.2.events.length)
-    {b c : Node}
-    (hbΦ : ∃ X ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)).tree,
-      X.root = b.root)
-    (hcE : EventWithin r n c) (hbc : RunExtends r b c) (t : Time) :
-    NodesComparable r b
-      (AC.anchor (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
-        (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) t) := by
-  have hv := hrun.1.1
-  obtain ⟨-, -, hFmem, -, -⟩ := Family.frame_wellFormed_atCut r y k
-  have lift {a d : Node}
-      (h : Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) a d) :
-      RunExtends r a d :=
-    ⟨_, frame_honest hv hcut _ hFmem,
-      extends_mono (Ψ := ⟨HonestBlocks r, _, ∅⟩) (frame_honest hv hcut) h⟩
-  rcases anchor_comparable_atCut r hrun hsvc hfr hsafe hcut hkn hn hbΦ hcE hbc t with h | h
-  · exact nodesComparable_iff.mpr (Or.inl (lift h))
-  · exact nodesComparable_iff.mpr (Or.inr (lift h))
-
 /-! ### The raw frame of an honest cut
 
 The read (`Family`'s confirmed output) walks the raw frame and state, not their erasures. -/

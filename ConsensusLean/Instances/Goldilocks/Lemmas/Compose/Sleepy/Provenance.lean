@@ -156,13 +156,6 @@ private theorem good_state {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (fun _ hz => (Store.accepted_tree _ _ _ _ (fg_reachable hrun.toLocalRun hz 0)).2.2.1)
     hy (le_refl i)
 
-/-- With deep sources off, `ac_to_fg` returns one of its fast-lock candidates. -/
-theorem toFG_candidate (hD : sp.deepDepth = none) {A : AC.ACState sp.n}
-    {Φ : AC.Frm sp.n (List (FG.Att sp.n))} {t : Time} {C : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hΦ : FrameOK Φ) (h : (AC.acToFG sp A Φ t).2 = some C) :
-    C ∈ AC.toFGCandidates sp A Φ t :=
-  AC.toFG_candidate hΦ hD h
-
 /-- The record names a held genesis or an actual origin strictly before this cut. -/
 theorem record_origin_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} (hy : y ∈ H) (i : Nat) :
@@ -235,28 +228,6 @@ private theorem before_within {i : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
   rcases h with hg | ⟨C, s, hC, hBC⟩
   · exact onOriginChainWithin_iff.2 (Or.inl hg)
   · exact onOriginChainWithin_iff.2 (Or.inr ⟨C, s, hC.within hi, hBC⟩)
-
-/-- **Every FG source is on the chain of the origins within `b`**, with an honest member
-in every FG quorum. A finalized fallback is traced through an earlier signed row. -/
-theorem source_on_chain_upTo [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {b : Time} (hi : ∀ k < i, tr.time k ≤ b)
-    {ℓ : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : AC.ToFGAt tr.projAC y i ℓ C) : OnOriginChainWithin tr H C b :=
-  before_within ((provenance_at hrun hnc hf i).2.1 y hy ℓ C h) hi
-
-/-- **Every honest attestation signed at a cut within `b` names a block on the chain of the origins
-within `b`**: an honest attestation's height pair names the entry of its source's state, an
-ancestor of the source. -/
-theorem row_on_chain_upTo [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {x : Fin sp.n} (hx : x ∈ H) {k : Nat} {a : FG.Att sp.n} (h : tr.SignAt x k a) {b : Time}
-    (hk : ∀ k' < k, tr.time k' ≤ b) :
-    ∃ E ∈ tr.HonestBlocks H, E.root = a.T ∧ OnOriginChainWithin tr H E b := by
-  obtain ⟨E, hE, hEr, hEc⟩ := (provenance_at hrun hnc hf k).2.2 x hx a h
-  exact ⟨E, hE, hEr, before_within hEc hk⟩
 
 end Consensus.Goldilocks.Compose
 

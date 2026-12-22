@@ -547,19 +547,6 @@ theorem group_cutWith {labels : RunTrace.EventLabels A} {y : Fin P.n} {j : Nat}
   obtain ⟨hn, ht, -, -, hl⟩ := hg.2.1 k hk'
   exact ⟨⟨hn, hl.trans (congrArg some hc)⟩, ht⟩
 
-/-- A signing engine-event tick contains its actual source-update call, with no fixed offset. -/
-theorem toFG_call_of_signing_tickWith {labels : RunTrace.EventLabels A}
-    (hcal : TickCalendar labels) {y : Fin P.n} {j : Nat} {t : Time} {x : Nat}
-    (hg : tr.GroupAtWith labels y j t (.tick x true)) :
-    ∃ k ℓ, tr.projAC.CallAt y (j + k) ℓ ∧ ℓ.call = .toFG ∧ tr.time (j + k) = t := by
-  have hm : true ∈ calendarCalls (labels y j t (.tick x true)) := by
-    rw [hcal y j t x true]
-    simp
-  obtain ⟨ℓ, hm, hℓ⟩ := (calendarCalls_mem _ true).mp hm
-  obtain ⟨k, hk, he⟩ := List.getElem_of_mem hm
-  obtain ⟨hc, ht⟩ := group_cutWith hg ((List.getElem?_eq_some_iff).mpr ⟨hk, he⟩)
-  exact ⟨k, ℓ, projAC_callAt.mpr hc, hℓ, ht⟩
-
 /-- Accepted-block adjacency depends on event pairing, not on stock handler offsets. -/
 theorem accept_nextWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
     {ownOrigin : Fin P.n → Nat → A.Blk → Prop}

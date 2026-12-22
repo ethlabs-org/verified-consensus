@@ -134,12 +134,6 @@ def realPoint (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V) (Δ
     (hΔ : 0 < Δ) (ΔF : Time) (hΔF : 0 < ΔF) (awake : V → Time → Bool) (H : Time) : EnvPoint V :=
   txPoint key hn Δ hΔ ΔF hΔF awake H 0
 
-theorem realPoint_eq (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V) (Δ : Time)
-    (hΔ : 0 < Δ) (ΔF : Time) (hΔF : 0 < ΔF) (awake : V → Time → Bool) (H : Time) :
-    realPoint key hn Δ hΔ ΔF hΔF awake H =
-      ⟨⟨Δ, hΔ, ΔF, hΔF, awake⟩, fun _ => {key ⟨0, by omega⟩}, monotone_const, H,
-        fun v t => if v = key ⟨1, by omega⟩ ∧ t = 0 then [0] else []⟩ := by rfl
-
 /-- Everyone awake at every time. -/
 def allAwake : V → Time → Bool := fun _ _ => true
 
@@ -345,17 +339,6 @@ theorem allAwake_committee_margin_of {θ : ℚ} (hθ : 0 ≤ θ ∧ θ < 1) (C :
   · simp only [Finset.erase_eq_of_notMem hf, Finset.singleton_inter_of_notMem hf,
       Finset.card_empty, Nat.cast_zero, add_zero]
     exact mul_lt_of_lt_one_left (by exact_mod_cast hC.card_pos) hθ.2
-
-/-- Selected support at the one-fault, everyone-awake point. -/
-theorem allAwake_committee_margin {θ : ℚ} (hθ : 0 ≤ θ ∧ θ < 1)
-    (hroom : θ * (Fintype.card V : ℚ) < (Fintype.card V : ℚ) - 2) (C : Finset V)
-    (hgood : kv key hn 0 (by decide) ∉ C ∨ Fintype.card V - 1 ≤ C.card) (d : Time)
-    (hC : C.Nonempty) :
-    let p := txPoint key hn Δ hΔ ΔF hΔF allAwake H tx
-    θ * (((p.retain d).awakeAt 0 ∩ C).card + (p.faultyAt d ∩ C).card : ℚ) <
-      ((p.retain d).awakeAt 0 ∩ C).card := by
-  exact allAwake_committee_margin_of key hn hΔ hΔF H hθ C
-    (hgood.imp_right (theta_margin_of_large hθ.1 hroom C)) d hC
 
 omit [DecidableEq V] in
 /-- The room margin covers at most two unavailable validators. -/
@@ -664,15 +647,6 @@ theorem real_run_sel (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 ≤ 
       rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g := by
   obtain ⟨hash, events, hv, hnc, he, -⟩ := real_run_eager key F p hp g sel hsel
   exact ⟨hash, _, events, hv, hnc, he⟩
-
-/-- The canonical run at a witness point under the extremal selection. -/
-theorem real_run (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 ≤ p.horizon) (g : Time) :
-    ∃ hash relay events,
-      let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono
-          p.horizon events key (extremalSel F p.env) p.submit relay hash
-          (Model.stdIssue _ _) (Model.stdVerify _ _ (extremalSel F p.env))
-      rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g :=
-  real_run_sel key F p hp g _ (extremalSel_admits F p.env)
 
 /-- The sleepy witness at a run PKI `key'` and an admissible selection `sel` at which the progress
 requirement holds and every selected committee is `C`: everyone awake, the synchronous canonical

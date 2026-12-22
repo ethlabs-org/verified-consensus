@@ -64,10 +64,6 @@ def TargetSlotIn {n : Nat} (Φ : Frame n) (a : HeadVote n) : Prop :=
   ∃ X ∈ Φ.tree, X.root = a.target.root ∧ X.slot ≤ a.slot ∧
     (a.target.status ≠ .pending → X.slot < a.slot)
 
-theorem targetSlotIn_iff {n : Nat} {Φ : Frame n} {a : HeadVote n} : TargetSlotIn Φ a ↔
-    ∃ X ∈ Φ.tree, X.root = a.target.root ∧ X.slot ≤ a.slot ∧
-      (a.target.status ≠ .pending → X.slot < a.slot) := Iff.rfl
-
 variable {A : State sp.n} {Φ : Frame sp.n} {t : Time} {T : Set (Beacon sp.n)} {c : Nat}
 
 private theorem retreat_cases {n : Nat} {Φ : Frame n} {H : Node} (c : Prop) [Decidable c]

@@ -57,11 +57,6 @@ theorem comparable_ancestors {a c a' c' : Node}
   · exact extends_total hRoot (ha.trans h) hc'
   · exact extends_total hRoot ha (hc'.trans h)
 
-omit hRoot in
-/-- A target with a root in the frame. -/
-private theorem rooted_of_live {l : Lock} (hl : l ∈ live sp A Φ t) :
-    ∃ B ∈ Φ.tree, B.root = l.target.root := live_root hl
-
 /-- Live targets of a chained state are pairwise comparable. -/
 theorem live_comparable_of_chain (hA : LockChain Φ A) :
     LocksComparable Φ (live sp A Φ t) := by
@@ -303,16 +298,6 @@ theorem proposal_locks : (proposal sp A Φ t).1.locks = A.locks := by
   · rfl
   · rfl
 
-include hTree in
-/-- **The FG source is below the anchor.** The block handed to `fg_attest` is the beacon of a
-domain node below a live fast lock, so below the deepest live target. -/
-theorem toFG_source_le_anchor (hA : LockChain Φ A) {x : Node}
-    (hx : Confirmation.deepest Φ (fun x => domain sp A Φ Φ.tree x ∧
-      ∃ l ∈ live sp A Φ t, l.fast ∧ sp.slot t ≤ l.slot + 2 ∧ Extends Φ x l.target) = some x) :
-    Extends Φ x (anchor sp A Φ t) := by
-  obtain ⟨-, l, hl, -, -, hxl⟩ := (Confirmation.deepest_spec hx).1
-  exact hxl.trans (live_le_anchor hTree hRoot (live_comparable_of_chain hRoot hA) hl)
-
 end Frame
 
 section Node
@@ -340,19 +325,6 @@ theorem lockChain_step (hA : LockChain (eraseFrame Φ) A) (self : Fin sp.n)
     · exact hE
     · exact lockChain_of_locks_eq rfl hE
   | restart => exact lockChain_of_locks_eq rfl hE
-
-omit hAnch in
-/-- **The block handed to `fg_attest` is the beacon of a node below the pre-call anchor.** -/
-theorem toFG_le_anchor (hA : LockChain (eraseFrame Φ) A) {B : Beacon sp.n}
-    (h : ((epbsAC sp).toFG A Φ t).2 = some B) :
-    ∃ x, beacon sp (eraseFrame Φ) x = B ∧
-      Extends (eraseFrame Φ) x (anchor sp (eraseState A) (eraseFrame Φ) t) := by
-  classical
-  change (if joined sp (eraseState A) t then _ else none) = some B at h
-  split at h
-  · obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact ⟨x, rfl, toFG_source_le_anchor hTree hRoot (lockChain_of_locks_eq rfl hA) hx⟩
-  · contradiction
 
 end Node
 

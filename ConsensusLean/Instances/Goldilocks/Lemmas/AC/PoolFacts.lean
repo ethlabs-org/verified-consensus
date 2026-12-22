@@ -3,6 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -162,17 +163,9 @@ private theorem tryVote_preserves {P : ACState sp.n → Prop} (self : Fin sp.n)
     (hadmit : ∀ B v, P B → P (admitVote sp B t v))
     (congr : ∀ B C : ACState sp.n, C.entries = B.entries → P B → P C) :
     P (tryVote sp self A Φ t).1 := by
-  unfold AC.tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  have hp : A₂.entries = A.entries := by simp only [A₂, A₁]; split <;> rfl
-  split_ifs with h₁ h₂ h₃
-  · exact h
-  · exact h
-  · simp only [A₃, h₃, ↓reduceIte]
-    exact congr _ _ (optimistic_entries ..) (hadmit _ _ (congr _ _ hp h))
-  · simp only [A₃, h₃, Bool.false_eq_true, ↓reduceIte]
-    exact congr A _ hp h
+  have hp (L) : P (votePoint sp L A (sp.slot t)) := congr A _ (votePoint_entries _ _ _) h
+  exact tryVote_ind (P := fun r => P r.1) h (fun L _ _ _ => hp L)
+    fun L _ _ _ => congr _ _ (optimistic_entries ..) (hadmit _ _ (hp L))
 
 theorem VoteClosed.tryVote {P : ACState sp.n → Prop} (hP : VoteClosed P) (self : Fin sp.n)
     {A : ACState sp.n} (Φ : Frm sp.n FGP) (t : Time) (h : P A) : P (tryVote sp self A Φ t).1 :=
@@ -244,30 +237,22 @@ private theorem tryVote_adds_only_own {FGP : Type} (self : Fin sp.n) (A : ACStat
     (Φ : Frm sp.n FGP) (t : Time) :
     ∀ σ, ∀ x ∈ (tryVote sp self A Φ t).1.pool σ, x ∈ A.pool σ ∨
       (x.val = self ∧ x.slot = sp.slot t) := by
-  intro σ x
-  unfold tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  have hp : A₂.pool = A.pool := by simp only [A₂, A₁]; split <;> rfl
-  split_ifs with h₁ h₂ h₃ <;> intro hx
+  refine tryVote_ind (P := fun r => ∀ σ, ∀ x ∈ r.1.pool σ, x ∈ A.pool σ ∨
+    (x.val = self ∧ x.slot = sp.slot t)) (fun _ _ => Or.inl)
+    (fun L _ _ _ σ x hx => Or.inl (by simpa using hx)) fun L _ _ _ σ x hx => ?_
+  rw [optimistic_pool_eq] at hx
+  unfold admitVote at hx
+  rw [← votePoint_pool L A (sp.slot t)]
+  split_ifs at hx
   · exact Or.inl hx
   · exact Or.inl hx
-  · simp only [A₃, h₃, ↓reduceIte, optimistic_pool_eq] at hx
-    unfold admitVote at hx
-    rw [← hp]
-    split_ifs at hx
+  · simp only [AC.pool_append, Function.update_apply] at hx
+    split_ifs at hx with hσ
+    · rcases List.mem_append.mp hx with hx | hx
+      · exact Or.inl (hσ ▸ hx)
+      · obtain rfl := List.mem_singleton.1 hx
+        exact Or.inr (by simp)
     · exact Or.inl hx
-    · exact Or.inl hx
-    · simp only [AC.pool_append, Function.update_apply] at hx
-      split_ifs at hx with hσ
-      · rcases List.mem_append.mp hx with hx | hx
-        · exact Or.inl (hσ ▸ hx)
-        · rw [List.mem_singleton] at hx
-          subst hx
-          exact Or.inr ⟨rfl, rfl⟩
-      · exact Or.inl hx
-  · simp only [A₃, h₃, Bool.false_eq_true, ↓reduceIte] at hx
-    exact Or.inl (hp ▸ hx)
 
 /-- **A0.1, a block adds no vote but the node's own.** -/
 theorem block_adds_only_own_vote : BlockAddsOnlyOwnVote sp := by

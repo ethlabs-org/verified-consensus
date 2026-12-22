@@ -142,12 +142,7 @@ theorem readPoint_blockStamp_branchU
     (hrB : ∀ B, ℓ.call = .block B → r ≠ B.root) :
     R.blockStamp r = (tr.state y i).blockStamp r := by
   obtain ⟨-, rfl, -⟩ := voteBranchAt_inputU hr hy hb
-  have hR : ∀ (P : ACState sp.n) (L : Set Lock),
-      ({ (if 0 < sp.slot (tr.time i) then { P with locks := L } else P) with
-        votedSlot := (sp.slot (tr.time i) : Int) } : ACState sp.n).blockStamp = P.blockStamp := by
-    intro P L
-    split_ifs <;> rfl
-  rw [hR]
+  rw [votePoint_blockStamp]
   generalize tr.state y i = A
   revert hrB
   cases ℓ.call with
