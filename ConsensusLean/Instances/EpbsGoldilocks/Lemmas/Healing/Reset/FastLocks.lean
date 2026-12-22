@@ -16,11 +16,11 @@ in `[s - k, s - 1]` held at an honest cut before `ts(s)` is comparable with `⟨
 honest slot-`s` proposal `b` (`FastLocksComparable`). A held lock's slot is at most the slot of
 its cut (`lockSlot_atCut`), so only slots below `s` occur, in two cases.
 
-* Slot at most `s - 2`: stock's carry (`RegularTransfer.lean:244`, `regular_later_heads_at`,
-  second clause: proposals at slot `l.slot + 2` and later extend the lock's block). At the beacon
-  level (`OlderFastBeaconCarry`) this settles a PENDING target, because honest beacon children bind
-  a status (`runExtends_pending_of_anc`). A FULL or EMPTY target also needs the status carried to
-  the proposal (`OlderFastStatusCarry`): beacon ancestry does not tell FULL from EMPTY.
+* Slot at most `s - 2`: stock's carry (`RegularTransfer.lean:244`, `regular_later_heads_at`, second
+  clause: proposals at slot `l.slot + 2` and later extend the lock's block). At the beacon level
+  (`OlderFastBeaconCarry`) this settles a PENDING target, because honest beacon children bind a
+  status (`runExtends_pending_of_anc`). A FULL or EMPTY target also needs the status carried to the
+  proposal (`OlderFastStatusCarryHigh`): beacon ancestry does not tell FULL from EMPTY.
 * Slot `s - 1` (`NextSlotFastCarry`, named): such a lock is optimistic (a regular fast lock of
   slot `s - 1` is written at `ts(s) + 2Δ`), so at least `3/4` of the slot-`s - 1` seats hold a
   ballot extending its target. The proposer's walk counts every seat that equivocates for every
@@ -92,8 +92,7 @@ theorem olderFastBeaconCarryHigh_iff {H : Nat} {b : Beacon (Fintype.card V)} :
         ∃ L ∈ HonestBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HonestBlocks r) L b :=
   Iff.rfl
 
-/-- **Named input: the status carry for high older locks** (`OlderFastStatusCarry` for targets
-high above `H`). -/
+/-- **Named input: the status carry for high older locks** (targets high above `H`). -/
 def OlderFastStatusCarryHigh (r : (epbsSystem ep V).Run) (H : Nat) (b : Beacon (Fintype.card V)) :
     Prop :=
   ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
@@ -169,10 +168,10 @@ extend (`SeedCarry`) lies above the lock's counted honest ballot target, so it i
 with the lock's target; it cannot be below the target (the target would be high,
 `highAt_of_runExtends`), so the target is below `S`, hence below `⟨b, PENDING⟩`. -/
 
-/-- **Named input: the reset seed's carry.** A node `S`, high above `H`, extended by
-`⟨b, PENDING⟩` and by every ballot of slot at least `σ` emitted before `ts(b.slot)` by a seat of
-its slot honest at the horizon. Supplied by the high-lock carry applied to the reset seed lock
-(`highSeed_of_drained_le`, a `HighLock` of slot below the window). -/
+/-- **Named input: the reset seed's carry.** A node `S`, high above `H`, extended by `⟨b, PENDING⟩`
+and by every ballot of slot at least `σ` emitted before `ts(b.slot)` by a seat of its slot honest at
+the horizon. Supplied by the high-lock carry applied to the reset seed lock (a `HighLock` of slot
+below the window). -/
 def SeedCarry (r : (epbsSystem ep V).Run) (H σ : Nat) (b : Beacon (Fintype.card V)) : Prop :=
   ∃ S : Node, HighAt r H S.root ∧ RunExtends r S ⟨b.root, .pending⟩ ∧
     ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →

@@ -31,8 +31,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 open Goldilocks
 
-/-- **A high signature is sourced by a high joint lock of slot at most its own slot**
-(the slot argument of Joint's `highSeed_of_drained_le`, for an arbitrary signature). -/
+/-- **A high signature is sourced by a high joint lock of slot at most its own slot**, for an
+arbitrary signature. -/
 theorem highLock_of_signAt (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z)
@@ -153,9 +153,8 @@ theorem exists_honest_seat (hv : (epbsSystem ep V).Valid r) {σ s : Nat}
   rw [hf, hcard] at hM
   omega
 
-/-- **The old reset origin is below the unanimous opening** (D3's `OldOriginBelowUnanimousAt`,
-stated by its body). Inputs: Joint's named carry step `JointCarryStep` and the committee bound
-`CommitteeHonestHalf` from the reset cut's slot. -/
+/-- **The old reset origin is below the unanimous opening**. Inputs: Joint's named carry step
+`JointCarryStep` and the committee bound `CommitteeHonestHalf` from the reset cut's slot. -/
 theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g) :

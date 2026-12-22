@@ -120,11 +120,11 @@ theorem tickPre_prevSlot_roots (hv : (epbsSystem ep V).Valid r)
       linarith
 
 open Classical in
-/-- **A joint lock of the proposal's slot held by the deadline cast is on the proposal's line**,
-for both kinds of joint lock (`sameSlotLock_roots` from its writing read, `jointLock_writer_fast`):
-the writing read is optimistic, since a regular read of that slot is at `ts(C.slot + 1) + 2Δ`, and
-its quorum holds an honest ballot of the slot emitted before the lock's cut, which targets
-`⟨C, PENDING⟩` by `hcasts`. -/
+/-- **A joint lock of the proposal's slot held by the deadline cast is on the proposal's line**, for
+both kinds of joint lock (from its writing read, `jointLock_writer_fast`): the writing read is
+optimistic, since a regular read of that slot is at `ts(C.slot + 1) + 2Δ`, and its quorum holds an
+honest ballot of the slot emitted before the lock's cut, which targets `⟨C, PENDING⟩` by `hcasts`.
+-/
 theorem sameSlotJointLock_roots (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {C : Beacon (Fintype.card V)}
     (hC : C ∈ HonestBlocks r)
@@ -205,14 +205,13 @@ theorem youngLockLines_of_parts (hv : (epbsSystem ep V).Valid r)
     · exact htick v j t pre post he hw hds hvt (lt_of_not_ge hlate) l hlk hf hls
 
 /-- **Item 5b in a run drained at the proposal's slot**: the proposal's parent is a viable head of
-every honest deadline cast of its slot, from `parentViable_of_cast_parentHigh` with
-`AttSourcedByLock` from `attSourcedByLock_of_drained` and the lock lines from
-`lockLines_of_drained` and `youngLockLines_of_parts`, with `NextSlotFastCarry` from
-`nextSlotFastCarry_of_drained` and the parent's height from `parent_highAnchor_of_drained`, for
-a run drained at the proposal's slot or before, `htick` from `tickPre_prevSlot_roots_early`, and
-`hsame` from `sameSlotJointLock_roots`. Named input: `hcasts`, every honest ballot of the
-proposal's slot emitted before this cast targets the proposal (the replay's conclusion at
-earlier casts). -/
+every honest deadline cast of its slot, with `AttSourcedByLock` from `attSourcedByLock_of_drained`
+and the lock lines from `lockLines_of_drained` and `youngLockLines_of_parts`, with
+`NextSlotFastCarry` from `nextSlotFastCarry_of_drained` and the parent's height from
+`parent_highAnchor_of_drained`, for a run drained at the proposal's slot or before, `htick` from
+`tickPre_prevSlot_roots_early`, and `hsame` from `sameSlotJointLock_roots`. Named input: `hcasts`,
+every honest ballot of the proposal's slot emitted before this cast targets the proposal (the
+replay's conclusion at earlier casts). -/
 theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : HealthyRun r g)
     {i₀ s u : Nat} {B : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR u z)
     (hu : u ≤ B.slot)

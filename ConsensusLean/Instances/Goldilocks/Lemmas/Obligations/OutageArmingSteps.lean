@@ -20,11 +20,11 @@ public section
 
 /-! # Goldilocks outage: the arming steps (cover label, saved attestations, slow-lock formation)
 
-For an outage `[b₀, b₁)` armed at `T` under the lag `(4k+6)Δ` (node units), every origin `C`
-within `T` has a label `σ` with `σ + k < j₀`, `j₀ := coverLabel b₀` (`armed_label_lt`); the saved
-attestations of an update are above `C` (`saved_rows_above`); an own optimistic selection is
-compatible with a later result of the same label (`own_optimistic_compatible_result`); and the pure
-AC formation of a slow lock (`updateConfirmation_slow_lock_effective`). -/
+For an outage `[b₀, b₁)` armed at `T` under the lag `(4k+6)Δ` (node units), every origin `C` within
+`T` has a label `σ` with `σ + k < j₀`, `j₀ := coverLabel b₀` (`armed_label_lt`); the saved
+attestations of an update are above `C`; an own optimistic selection is compatible with a later
+result of the same label; and the pure AC formation of a slow lock
+(`updateConfirmation_slow_lock_effective`). -/
 
 namespace Consensus.Goldilocks.AC
 
@@ -62,7 +62,7 @@ private theorem updateConfirmation_slow_lock_of {FGP : Type} {sp : ACParams} {A 
     Or.inr ⟨_, mem_newLocks.2 (Or.inr ⟨X, hX, rfl⟩), rfl⟩, X, hSt hXS, rfl, hlive, rfl⟩
 
 /-- **Effective slow formation**: with `C` a candidate of `viable_ancestor` and unvetoed, the stored
-slow block extends `C` (`anc_viableAncestor_of_candidate`). -/
+slow block extends `C`. -/
 theorem updateConfirmation_slow_lock_effective_of {FGP : Type} {sp : ACParams}
     {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {s : Nat}
     {C D : Blk sp.n FGP} (hD : getConfirmation sp A Φ s = some D)
@@ -79,7 +79,7 @@ theorem updateConfirmation_slow_lock_effective_of {FGP : Type} {sp : ACParams}
     anc_viableAncestor_of_ancestorCandidate hΦ hcand hX hCX, hl⟩
 
 /-- **Effective slow formation**: with `C` a candidate of `viable_ancestor`, the stored block
-extends `C` (`anc_viableAncestor_of_candidate`). -/
+extends `C`. -/
 theorem updateConfirmation_slow_lock_effective {FGP : Type} {sp : ACParams} {A : ACState sp.n}
     {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {s : Nat} {C D : Blk sp.n FGP}
     (hD : getConfirmation sp A Φ s = some D) (hnv : ¬ conflictsWithLock sp A.locks Φ t D)

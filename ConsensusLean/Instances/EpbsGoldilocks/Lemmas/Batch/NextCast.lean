@@ -11,14 +11,14 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # An honest next-slot cast in a drained run
 
-`castBallot_above` instantiated in a drained run (`nextCast_above`): the FG reset obligations at
-the cast's store come from `castStore_lineReset_before` (the honest targets on `b`'s line before
-the event, from the high joint locks held by cut `j` comparable with `b`, and `b`'s state above
-the reset height from a seed ballot naming `b`, `hHigh_of_drained`); the voter's finalized block
-is below `b` (`finalized_anc_candidate_before`); the seat votes are the honest view majority of
-the slot-`b.slot` views (`honestViewMajority_of_drained`) naming `⟨b, PENDING⟩`; and the recorded
-walk anchor is on `b`'s line (`castAnchor_comparable`). The state readiness at the cast and the
-line of the pre-cast locks stay inputs. -/
+`castBallot_above` instantiated in a drained run (`nextCast_above`): the FG reset obligations at the
+cast's store come from `castStore_lineReset_before` (the honest targets on `b`'s line before the
+event, from the high joint locks held by cut `j` comparable with `b`, and `b`'s state above the
+reset height from a seed ballot naming `b`, `hHigh_of_drained`); the voter's finalized block is
+below `b` (`finalized_anc_candidate_before`); the seat votes are the honest view majority of the
+slot-`b.slot` views naming `⟨b, PENDING⟩`; and the recorded walk anchor is on `b`'s line
+(`castAnchor_comparable`). The state readiness at the cast and the line of the pre-cast locks stay
+inputs. -/
 
 public section
 

@@ -35,13 +35,13 @@ public section
 
 The chain-generic steps of `Compose/Sleepy/Served`, which imports them privately, shared with the
 growing-fault forms (`Growing/Sleepy/Node/ServedRead`): the record step (`record_step_of`), the
-served cuts of the latest view's slot (`exec_tick_cuts`, `tickAt_acCall`, `not_before_tick`,
-`latest_slot_tick_at_read`), the read invariant (`ReadAtCut`, `ReadInvWith`,
-`ReadSyncOrService`), the honest head in the frame (`honest_head_in_frame_at_read`), the
-delivery of votes in the latest view (`latest_vote_delivered`, with `latestView_lt_six`), the
-record writer and its label or lock (`record_writer`, `record_label_or_lock`), and the head
-support at a read (`head_support_at`, `read_head_support_of`), given the latest view's majority
-for an older origin of the record's block. -/
+served cuts of the latest view's slot (`tickAt_acCall`, `not_before_tick`,
+`latest_slot_tick_at_read`), the read invariant (`ReadAtCut`, `ReadInvWith`, `ReadSyncOrService`),
+the honest head in the frame (`honest_head_in_frame_at_read`), the delivery of votes in the latest
+view (`latest_vote_delivered`, with `latestView_lt_six`), the record writer and its label or lock
+(`record_writer`, `record_label_or_lock`), and the head support at a read (`head_support_at`,
+`read_head_support_of`), given the latest view's majority for an older origin of the record's block.
+-/
 
 namespace Consensus.Goldilocks.Compose
 

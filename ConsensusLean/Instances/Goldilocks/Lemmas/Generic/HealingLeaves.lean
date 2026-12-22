@@ -92,11 +92,10 @@ target at the signed height.
 Slot alignment (`exists_slot_align_of_grid`): on the four-delay grid, `s₀ = ⌈a_f / 4Δ⌉` has
 `a_f ≤ t_{s₀}` and `4Δ·s₀ < a_f + 4Δ`.
 
-Relay calls from wakefulness (`snapshotCall_of_awake_at_from`, `callLag_of_awake_at_from`): a
-node awake on `[ḡ, b]` ticks at every public time there, and its restarts are at or before
-`t_{slot(ḡ)+1} ≤ c_z`, so after `c_z` the call at a public time meets the relay deadline
-(`Healing.callLag_of_awake`, `Healing.snapshotCall_of_awake` on the receiver's prefix, for any
-node AC and any slot schedule).
+Relay calls from wakefulness (`snapshotCall_of_awake_at_from`, `callLag_of_awake_at_from`): a node
+awake on `[ḡ, b]` ticks at every public time there, and its restarts are at or before `t_{slot(ḡ)+1}
+≤ c_z`, so after `c_z` the call at a public time meets the relay deadline, for any node AC and any
+slot schedule.
 
 Leaf 4 (`row_or_high_of_report_at_from`): a held report, before any height advance, either
 supplies a row of a lower block of the same height signed while honest, or is strictly higher.

@@ -12,10 +12,9 @@ public section
 
 The voter's side of the transport to a slot-`(s+1)` vote (`AC.CarryAt`), with the deliveries as
 premises: each counted vote is served to the voter from a release time in `[t_s, t_s + 2Δ)`, and
-each head is relayed from a time before `t_s + 2Δ` or accepted before the freeze `t_s + 3Δ` by
-other means. The argument reads one honest node's run over an AC trace; the sender and the
-service that delivers are its users' (`carryAt_of_writer_heads` under `Sync[0, ∞)` or a service
-window, and the growing-fault transports). -/
+each head is relayed from a time before `t_s + 2Δ` or accepted before the freeze `t_s + 3Δ` by other
+means. The argument reads one honest node's run over an AC trace; the sender and the service that
+delivers are its users' (`Sync[0, ∞)` or a service window, and the growing-fault transports). -/
 
 namespace Consensus.Goldilocks.Compose
 

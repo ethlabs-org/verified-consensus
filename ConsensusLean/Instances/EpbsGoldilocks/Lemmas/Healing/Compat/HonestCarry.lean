@@ -4,12 +4,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refin
 
 /-! # The ballot carry of the proposer's anchor lock
 
-The input `hCarry` of `cast_through_of_honest_carry`: every horizon-honest ballot of the cast's
-previous slot extends the target of the proposer's anchor lock `L`. It splits into the
-beacon-level carry `BallotAbove r L.target.root c` (from `highCarry_of_drained` for a high fast
-lock, D1's seed for a non-high fast one, SC's `ballotAbove_of_slow` for a slow one) and, for a
-FULL or EMPTY target, the status carry (Refined's `statusCarry_all` conclusion). A PENDING target
-needs only the beacon carry (`runExtends_pending_of_anc`). -/
+The carry of the cast walk-through: every horizon-honest ballot of the cast's previous slot extends
+the target of the proposer's anchor lock `L`. It splits into the beacon-level carry `BallotAbove r
+L.target.root c` (from `highCarry_of_drained` for a high fast lock, D1's seed for a non-high fast
+one, SC's `ballotAbove_of_slow` for a slow one) and, for a FULL or EMPTY target, the status carry
+(Refined's `statusCarry_all` conclusion). A PENDING target needs only the beacon carry
+(`runExtends_pending_of_anc`). -/
 
 public section
 
@@ -35,10 +35,10 @@ theorem runExtends_of_ballotAbove (hv : (epbsSystem ep V).Valid r)
     rwa [hx', hc'] at h
   · exact hStatus hx
 
-/-- **The honest ballot carry of a lock** (the `hCarry` form of `cast_through_of_honest_carry`):
-every horizon-honest slot-`s` ballot emitted by `z` is above `L`'s root (`hBA`), and, for a FULL
-or EMPTY target, the status carry of a family `Q` holding `L` (`statusCarry_all`'s conclusion,
-`hCarryAll`) applies. Then every such ballot extends `L.target`. -/
+/-- **The honest ballot carry of a lock**: every horizon-honest slot-`s` ballot emitted by `z` is
+above `L`'s root (`hBA`), and, for a FULL or EMPTY target, the status carry of a family `Q` holding
+`L` (`statusCarry_all`'s conclusion, `hCarryAll`) applies. Then every such ballot extends
+`L.target`. -/
 theorem honestCarry_of_lock (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {s : Nat} {L : Lock} (hLs : L.slot < s)
     (hBA : ∀ c j, EmittedAt r c j → c.slot = s →

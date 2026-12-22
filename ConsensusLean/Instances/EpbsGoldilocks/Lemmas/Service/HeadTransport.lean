@@ -25,12 +25,10 @@ the HEAD part of the message rows of both `ACServiceBefore` and `PostStopService
 time `b` and relaying from a time `g`; `ACServiceBefore` supplies it from `0`
 (`headRelayRow_of_service`), `PostStopService` from its stop time (`headRelayRow_of_postStop`).
 
-With it, a ballot the proposer of slot `s + 1` admitted before its proposal is pooled, or capped
-by two other ballots of its signer, at a voter's deadline cast `ts(s+1) + Δ`
-(`head_held_of_row`, the relay argument of `head_held_before_of_max` from the row): so the
-proposer's held names are backed at the voter's cast input (`transport_backed`). The two
-resolution fields of `EarlierHeadTransport` stay explicit premises of
-`earlierHeadTransport_of_deadline`. -/
+With it, a ballot the proposer of slot `s + 1` admitted before its proposal is pooled, or capped by
+two other ballots of its signer, at a voter's deadline cast `ts(s+1) + Δ` (`head_held_of_row`, the
+relay argument of `head_held_before_of_max` from the row): so the proposer's held names are backed
+at the voter's cast input. -/
 
 public section
 

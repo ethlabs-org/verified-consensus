@@ -10,18 +10,15 @@ either by the optimistic step (three quarters of the committee among the actual 
 by the regular step (half of the committee as non-equivocating resolved supporters, below a
 strict majority of the participants).
 
-* Two such signer sets of one slot meet: two three-quarter sets in an honest signer
-  (`quorums_share_honest`), a three-quarter set and a half set in some signer
-  (`quorum_meets_half`), two strict majorities of mutually held participants in some signer
-  (`majorities_meet`). A common signer whose counted ballot is the same on both sides makes the
+* Two such signer sets of one slot meet, e.g. a three-quarter set and a half set in some signer
+  (`quorum_meets_half`). A common signer whose counted ballot is the same on both sides makes the
   two targets comparable (`comparable_of_common`).
 * Across slots, `unlock` moves every older lock onto the line of a target that half of the
   committee supports or opposes by equivocation (`unlock_comparable_of_opposed`). The hypothesis
   that the counted ballots are in the reader's *resolved* support is where an optimistic lock's
   `actual` count, which reads held ballots, must meet the unlock count, which reads resolved
   ones.
-* A fast lock whose honest counted ballots all extend `x` is comparable with `x`
-  (`comparable_of_honest_ballots`). -/
+* A fast lock whose honest counted ballots all extend `x` is comparable with `x`. -/
 
 public section
 

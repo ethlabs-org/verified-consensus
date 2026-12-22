@@ -27,8 +27,8 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-/-- Run-parametric form of `vote_old_lock_source_before_at`, from the AC run of
-the trace with its historical honest blocks. -/
+/-- **The source of an old lock before a vote**, from the AC run of the trace with its historical
+honest blocks. -/
 theorem vote_old_lock_source_before_atWith {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j))

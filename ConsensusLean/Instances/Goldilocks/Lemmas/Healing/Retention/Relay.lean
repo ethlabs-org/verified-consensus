@@ -13,12 +13,11 @@ public section
 /-! # Goldilocks Healing, HR.4: relay after the GST and the writers of fast locks
 
 The relay of a counted vote and its head to a next voter under `Sync` on a window `[a₀, b]` instead
-of `Sync[0, b]` (`carryAt_of_writer_window`, with the extra premise that the head was accepted at or
-after `a₀`), and what a writer of a fast lock did with its counted votes before `t_s + 2Δ`
-(`fastLock_writer`, main's Sleepy `result_writer` / `optimistic_writer` for both origins of a fast
-lock, the fast test's selected block instead of the result), with the counted votes nonempty
-(`fastLock_counted_nonempty`). The timing and writer-carry steps are the shared ones of
-`Compose/Sleepy/Timing` and `Compose.carryAt_of_writer_heads`. -/
+of `Sync[0, b]` (with the extra premise that the head was accepted at or after `a₀`), and what a
+writer of a fast lock did with its counted votes before `t_s + 2Δ` (`fastLock_writer`, main's Sleepy
+`result_writer` / `optimistic_writer` for both origins of a fast lock, the fast test's selected
+block instead of the result), with the counted votes nonempty (`fastLock_counted_nonempty`). The
+timing and writer-carry steps are the shared ones of `Compose/Sleepy/Timing`. -/
 
 namespace Consensus.Goldilocks.Healing
 

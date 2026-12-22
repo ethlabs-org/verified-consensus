@@ -19,11 +19,10 @@ of earlier ticks or deliveries), persistence without restarts, and the relay of 
 ballot to a later call of an honest node (`ptc_counts_of_send`): after the relay deadline the
 ballot is pooled, or its signer has two pooled ballots of its slot.
 
-Between the proposer's slot-start read at `ts(k+1)` and a caster's HEAD read at `ts(k+1) + Δ`
-this gives the two fresh-PTC premises of `walk_eq_pending_of_proposer_comparisons`: a slot-`k`
-PTC ballot the caster pooled before the freeze `ts(k) + 3Δ` counts for the proposer
-(`frozenPtc_of_relay`), and every slot-`k` PTC ballot of the proposer's read counts for the
-caster (`livePtc_of_relay`). -/
+Between the proposer's slot-start read at `ts(k+1)` and a caster's HEAD read at `ts(k+1) + Δ` this
+gives the two fresh-PTC premises of the deadline replay: a slot-`k` PTC ballot the caster pooled
+before the freeze `ts(k) + 3Δ` counts for the proposer (`frozenPtc_of_relay`), and every slot-`k`
+PTC ballot of the proposer's read counts for the caster (`livePtc_of_relay`). -/
 
 namespace Consensus.EpbsGoldilocks
 namespace Family
@@ -477,9 +476,8 @@ theorem livePtc_of_relay (hv : (epbsSystem ep V).Valid r) {g zH : Time}
     (fun e he hR => hwk ▸ hrs e he hR)
   exact counts_mono hcnt fun x hx => hpre hx
 
-/-- **The frozen-PTC premise of `walk_eq_pending_of_proposer_comparisons`**, in its shape: the
-caster's pre-cast state `A` (kept into the cut after the cast event `j`) and the proposer's read
-`P` at its tick `i` at `ts(k+1)`. -/
+/-- **The frozen-PTC premise of the deadline replay**: the caster's pre-cast state `A` (kept into
+the cut after the cast event `j`) and the proposer's read `P` at its tick `i` at `ts(k+1)`. -/
 theorem frozenPtc_premise (hv : (epbsSystem ep V).Valid r) {g zH : Time}
     (hnet : NetService r g zH) {k : Nat} {y : V} {j : Nat} (hjl : j < r.2.events.length)
     (hy : r.2.point.HonestAt y (evtTime r j)) {A : State (Fintype.card V)}
@@ -494,9 +492,8 @@ theorem frozenPtc_premise (hv : (epbsSystem ep V).Valid r) {g zH : Time}
   fun w t hw hwk ht => frozenPtc_of_relay hv hnet hjl hy hpost hi hvH hzH hg hrs w t hw hwk
     (by rw [freeze_succ] at ht; exact ht)
 
-/-- **The live-PTC premise of `walk_eq_pending_of_proposer_comparisons`**, in its shape, for a
-pre-cast state `A` that keeps the caster's PTC pool at the cut before its tick `j` at
-`ts(k+1) + Δ` (`walkInput_of_head_cast_ptc`). -/
+/-- **The live-PTC premise of the deadline replay**, for a pre-cast state `A` that keeps the
+caster's PTC pool at the cut before its tick `j` at `ts(k+1) + Δ`. -/
 theorem livePtc_premise (hv : (epbsSystem ep V).Valid r) {g zH : Time}
     (hnet : NetService r g zH) {k : Nat} {v : V} {i : Nat}
     (hi : r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * (k + 1 : Nat))))

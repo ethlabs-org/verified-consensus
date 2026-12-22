@@ -10,9 +10,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 
 /-! # The status of an older fast lock is carried to an honest proposal
 
-`OlderFastStatusCarry` (D1's FastLocks.lean; stock `Clean/FastVotes.lean:136-138`, extended from
-ballots to proposals): for an honest proposal `b` and a FULL or EMPTY fast lock `l` of slot at
-most `b.slot - 2` held at an honest cut before `ts(b.slot)`, `⟨b, PENDING⟩` refines `l.target`.
+The status carry (stock `Clean/FastVotes.lean:136-138`, extended from ballots to proposals): for an
+honest proposal `b` and a FULL or EMPTY fast lock `l` of slot at most `b.slot - 2` held at an honest
+cut before `ts(b.slot)`, `⟨b, PENDING⟩` refines `l.target`.
 
 The proposer's walk (`AC.walk … true`, views of the whole previous slot, unrestricted domain)
 ends at or above `l.target` under a cover of `l.target` in its views, an anchor comparable with

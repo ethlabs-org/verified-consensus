@@ -31,9 +31,9 @@ fast-source induction (Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:96
 The beacon-level argument is `AC.tryHead_carry` (Carry.lean), at the state `A` that the
 emitting `tryHead` reads (`walkInput_of_head_cast_decl`). This file reduces the run-level step to
 that call:
-* the vote-domain disjunction: when the lock's beacon `P` is below the voter's finalized block
-  at the cut, or at the cast, the ballot is above `P` (`ballotAbove_of_le_F`, and the first
-  disjunct of `CastCover`), as in stock's first branch (FastVotes.lean:83-85);
+* the vote-domain disjunction: when the lock's beacon `P` is below the voter's finalized block at
+  the cut, or at the cast, the ballot is above `P` (the first disjunct of `CastCover`), as in
+  stock's first branch (FastVotes.lean:83-85);
 * otherwise `CastCover` supplies `tryHead_carry`'s premises in the cast frame, and the
   conclusion, ancestry in the erased cast frame, is moved to the honest blocks
   (`ballotAbove_of_cast`). -/
@@ -431,9 +431,8 @@ theorem castWalkDomain_iff {g z : Time} : CastWalkDomain r g z ↔
         ∀ x, Extends q.frame ⟨q.frame.F.root, .pending⟩ x →
           Extends q.frame x ⟨(eraseBlock P).root, .pending⟩ → d x := Iff.rfl
 
-/-- **A cast above the cast store's finalized block** is above every honest block below it
-(`ballotAbove_of_le_F` at the cast store): the cast target names a block of the cast frame, which
-descends from the frame's finalized block. -/
+/-- **A cast above the cast store's finalized block** is above every honest block below it: the cast
+target names a block of the cast frame, which descends from the frame's finalized block. -/
 theorem ballotAbove_of_le_castF (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j) (hqa : q.emittedHead = some a)
@@ -622,10 +621,10 @@ theorem fgAtCast_iff {z : Time} {Q : Lock → Nat → Prop} : FGAtCast r z Q ↔
   Iff.rfl
 
 /-- **The cast frame's finalized block is comparable with a high honest block** `P`, under the
-horizon fault bound, given the lines up to the cast of a family `Q` sourcing the honest
-attestations above `H`: it names the cast store's finalized block, which is comparable with `P`
-(`castFinalized_comparable`). No slot bound on the store is needed; when the frame's finalized
-block is above `P`, every HEAD of the cast is above `P` (`castF_anc_or_ballotAbove`). -/
+horizon fault bound, given the lines up to the cast of a family `Q` sourcing the honest attestations
+above `H`: it names the cast store's finalized block, which is comparable with `P`
+(`castFinalized_comparable`). No slot bound on the store is needed; when the frame's finalized block
+is above `P`, every HEAD of the cast is above `P`. -/
 theorem castFrameFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}

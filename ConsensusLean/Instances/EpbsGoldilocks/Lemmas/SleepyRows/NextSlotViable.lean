@@ -24,18 +24,16 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The FG fault bound of a Sleepy run
 
-Sleepy participation at the horizon makes the ready validators more than the compromised ones
-there, so fewer than half the validators are faulty at the horizon (`sleepy_faults_half`), hence
-fewer than an FG quorum `⌈2n/3⌉`. At an honest cut whose events are all compatible with a PENDING
-node `b` above genesis, the finalized block is comparable with `b` (`finalized_comparable`): it
-is genesis or below such an event (`AnchoredFrames`). Every FG row released before such a cut by
-a horizon-honest signer names a block comparable with `b` (`released_row_comparable`), given
-that every lock of an honest attest-time state is anchored: the row's entry is below a fast lock
-target of its attest-time state (`attest_source_lock`), which is genesis or below an earlier
-event. Then a
-block stored early by a next-slot caster and above its cast frame's root has a viable head of the
-whole cast frame above it (`cast_proposal_viable`, `ProtocolBlocks.mem_viableTree_of_line` at
-height `0`). -/
+Sleepy participation at the horizon makes the ready validators more than the compromised ones there,
+so fewer than half the validators are faulty at the horizon (`sleepy_faults_half`), hence fewer than
+an FG quorum `⌈2n/3⌉`. At an honest cut whose events are all compatible with a PENDING node `b`
+above genesis, the finalized block is comparable with `b`: it is genesis or below such an event
+(`AnchoredFrames`). Every FG row released before such a cut by a horizon-honest signer names a block
+comparable with `b` (`released_row_comparable`), given that every lock of an honest attest-time
+state is anchored: the row's entry is below a fast lock target of its attest-time state
+(`attest_source_lock`), which is genesis or below an earlier event. Then a block stored early by a
+next-slot caster and above its cast frame's root has a viable head of the whole cast frame above it
+(`cast_proposal_viable`, `ProtocolBlocks.mem_viableTree_of_line` at height `0`). -/
 
 public section
 

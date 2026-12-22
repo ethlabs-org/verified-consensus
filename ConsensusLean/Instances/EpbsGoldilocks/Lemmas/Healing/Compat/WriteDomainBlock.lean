@@ -31,7 +31,7 @@ of an honest block `C` of the slot (part (a)); while a later call frame of the e
 block, `C` is viable there (`writeLineViable_of_lineTargets`, with its height from
 `writeBlock_height` and honest targets on its line from `writeBlock_lineTargets`), so `x` is in its
 domain (`writeDomain_of_lineViable`); once a frame loses `x`'s block, finality passed it on its
-line (`writeFinalLine_of_lineTargets`). -/
+line. -/
 
 public section
 
@@ -41,10 +41,10 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 open FGProjection.RunCuts (HeldBlocks) in
 set_option backward.isDefEq.respectTransparency false in
-/-- **`WriteLineViable` from the honest targets on `C`'s line** (`writeBlockViable_of_lineTargets`
-per entry: at an entry whose frame still holds `x`'s block above its finalized block, `C` is above
-it too, so a viable head of the erased frame (`viableHead_of_line`), and the run path from `x`
-lies in the frame, `frame_extends_of_runExtends`). -/
+/-- **`WriteLineViable` from the honest targets on `C`'s line** (per entry: at an entry whose frame
+still holds `x`'s block above its finalized block, `C` is above it too, so a viable head of the
+erased frame (`viableHead_of_line`), and the run path from `x` lies in the frame,
+`frame_extends_of_runExtends`). -/
 theorem writeLineViable_of_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)

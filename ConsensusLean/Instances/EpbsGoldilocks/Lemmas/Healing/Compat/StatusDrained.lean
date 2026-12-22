@@ -28,16 +28,13 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 
 /-! # The status carry in a drained admissible run, with the discharged inputs
 
-`statusCarried_of_drained_noSplit` (StatusAssembly.lean) with the anchor's lock clause from the
-source comparison (`statusLockNoSplit_of_sources`), the confirmation clause from the earlier
-supporter (`statusConfirmNoSplit_of_support`,
-`statusEventSupport_of_quorum`), and the readiness inputs from the drained run
-(`statusLineSampled_of_drained`, `statusFullRetained_of_drained`), and the final case from the
-attestations' sources (`statusFinalCase_of_prior`), and the anchor's lock provenance
-(`castLockProvenance_of_valid`). The remaining named inputs: `StatusDomainInput`,
-`SlowFirstRead` and `StatusFirstCountFast` (the first-successor cover of slow and fast sources),
-`StatusCutSource` (discharged for the high source family by `statusCutSource_highSourceLock`),
-and the family's same-slot comparability, beacon carry and committee fault bound. -/
+The status carry with the anchor's lock clause from the source comparison (StatusNoSplit.lean), the
+confirmation clause from the earlier supporter (`statusConfirmNoSplit_of_support`,
+`statusEventSupport_of_quorum`), the readiness inputs from the drained run
+(`statusFullRetained_of_drained`), the final case from the attestations' sources, and the anchor's
+lock provenance (`castLockProvenance_of_valid`). The remaining named inputs: `StatusDomainInput`,
+`SlowFirstRead` and `StatusFirstCountFast` (the first-successor cover of slow and fast sources), and
+the family's same-slot comparability, beacon carry and committee fault bound. -/
 
 public section
 

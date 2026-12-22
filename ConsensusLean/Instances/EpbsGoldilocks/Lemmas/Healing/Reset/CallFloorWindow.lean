@@ -16,12 +16,10 @@ Every honest HEAD cast in a frame window has a viable descendant in its cast sto
 (`emitted_target_viable_descendant`, even when the HEAD fell back to the cast floor), and every
 honest call's finalized block of the window is below every viable block of the window
 (`floor_anc_of_frameWindow`). So the call's finalized block and the HEAD's target block lie below
-one honest block, hence are comparable. This is the comparability half of the seeded
-`callFloor_below_votes_of_seed`.
+one honest block, hence are comparable.
 
-The strict half (the finalized block below the target) holds whenever the target block is
-viable in the voter's cast store (`floor_anc_of_frameWindow`), which is the named input
-`HonestHeadTargetViable`, or high enough in that store for FG safety
+The strict half (the finalized block below the target) holds whenever the target block is viable in
+the voter's cast store (`floor_anc_of_frameWindow`), or high enough in that store for FG safety
 (`close_floor_anc_of_low_justification`, `close_floor_anc_of_low_finalized`). -/
 
 public section

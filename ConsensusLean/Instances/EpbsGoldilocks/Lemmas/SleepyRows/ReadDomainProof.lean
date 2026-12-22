@@ -431,17 +431,16 @@ private theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {
   obtain ⟨X, ⟨hX, hFX⟩, rfl⟩ := hB
   exact ⟨X, hX, hFX, (eraseBlock_root' X).symm.trans hBr⟩
 
-/-- **`ReadDomainAlong` in a sleepy run, for reads below their record, given readiness of a FULL
+/-- **The read stays in the walk domain, for reads below their record, given readiness of a FULL
 record at the call.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to
 `k`, the call store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s;
-its finalized tip is below `x` (the post-event tip is anchored and not above `x`); honest rows
-name blocks comparable with `c`, so blocks on `c`'s line are viable; FULL payloads strictly below
-`c` are ready in the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the
-record is ready by the premise `hready` (its sample can arrive after the selection). The
-domain is stated for any state `A'` whose payload pools contain the call's pre-state's, such as
-the call's state after receiving its message. The read
-must lie below the record (`hxc`; a read at the finalized floor above an older record can be
-absent from earlier stores). -/
+its finalized tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name
+blocks comparable with `c`, so blocks on `c`'s line are viable; FULL payloads strictly below `c` are
+ready in the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the record is
+ready by the premise `hready` (its sample can arrive after the selection). The domain is stated for
+any state `A'` whose payload pools contain the call's pre-state's, such as the call's state after
+receiving its message. The read must lie below the record (`hxc`; a read at the finalized floor
+above an older record can be absent from earlier stores). -/
 theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
@@ -621,14 +620,14 @@ theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFram
     obtain ⟨W', hW', hCW, hvW'⟩ := hline C hC hFC hCD
     exact Or.inr ⟨eraseBlock C, erasedViable hC hFC hW' hCW hvW', hbind⟩
 
-/-- **`ReadDomainAlong` in a sleepy run, for reads below their record that are not a FULL
-record.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the call
-store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its finalized
-tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name blocks
-comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads strictly below `c` are
-ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
-(`hxc`; a read at the finalized floor above an older record can be absent from earlier stores),
-and must not be a FULL record (its sample can arrive after the selection). -/
+/-- **The read stays in the walk domain, for reads below their record that are not a FULL record.**
+At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the call store holds
+`c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its finalized tip is below
+`x` (the post-event tip is anchored and not above `x`); honest rows name blocks comparable with `c`,
+so blocks on `c`'s line are viable; and FULL payloads strictly below `c` are ready in the call's
+pre-state (`armed_call_ready_below`). The read must lie below the record (`hxc`; a read at the
+finalized floor above an older record can be absent from earlier stores), and must not be a FULL
+record (its sample can arrive after the selection). -/
 theorem readDomainAlong_of_sleepy_le (hrun : SleepyRun r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :

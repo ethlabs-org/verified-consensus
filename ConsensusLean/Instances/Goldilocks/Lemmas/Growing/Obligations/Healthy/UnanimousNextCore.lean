@@ -45,9 +45,9 @@ The cores of the growing unanimous next-slot helpers of `Healing/OperationalRepo
 the run, `ResetService`, `Catch(2Δ)` and `ḡ ≤ t_u`, with its remaining inputs explicit; none
 reads a reset:
 
-* `unanimous_next_vote_viable_core_at`: the unanimous proposal `P` is in the frozen viable tree of
-  a slot-`(u+1)` cast, given the caster's own slot-`u` vote by `t_u + Δ`, its finalized tip
-  below `P`, and viability of `P`;
+* the viability core: the unanimous proposal `P` is in the frozen viable tree of a slot-`(u+1)`
+  cast, given the caster's own slot-`u` vote by `t_u + Δ`, its finalized tip below `P`, and
+  viability of `P`;
 * `unanimous_next_votes_extend_core_at`: every slot-`(u+1)` vote extends `P`, by strong induction
   on the vote's cut, with the batch counted at the voter's cut (every validator honest at
   `t_{u+1}` voted in slot `u` by `t_u + Δ`, and the fault bound at the cut).

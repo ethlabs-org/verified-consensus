@@ -12,7 +12,6 @@ public section
 A reader ready at `t` from the recovery point `b₁ + 9Δ` has its latest gate at the slot
 `s = slot(t − 6Δ)`. Its timing reads the slot schedule only, not the run or its fault model:
 
-* `outage_stop_nonneg`: the outage ends at `b₁ ≥ 0`;
 * `outage_latest_gate`: `b₁ ≤ t_s + Δ` and `t_s + 6Δ ≤ t < t_s + 10Δ`;
 * `outage_gate_restarts`: the gate tick `t_s + 6Δ` is in slot `s + 1`, so a restart up to `t_s + 6Δ`
   is at or before `t_s`, and every restart allowed by joining at `t` is before the tick;

@@ -17,15 +17,15 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 
 /-! # The cover of a carried status (`StatusCoverInput`, after the first successor)
 
-A later honest cast `c` of slot at least two after a FULL or EMPTY source `L` reads the slot
-`c.slot − 1` ballots. After the GST the honest seats with one resolved, emitted ballot there are a
-strict majority of the read's participants (`HonestViewMajority`, CarryRun.lean). Each such ballot
-is of a slot after `L`'s, above `L`'s beacon (the beacon carry) and emitted before `c`, so it
-extends `L.target` (the prior carry); in the cast frame it does too, since the frame is an erased
-store frame holding `L`'s beacon and the ballot's target. These seats are a cover with no
-equivocator (`chooseStatus_of_carried_cover`). The first successor, `c.slot = L.slot + 1`, reads
-`L`'s own slot, where not every honest ballot extends `L.target`; it is the named input
-`StatusFirstCover`. Stock has no statuses and no analogue of the cover. -/
+A later honest cast `c` of slot at least two after a FULL or EMPTY source `L` reads the slot `c.slot
+− 1` ballots. After the GST the honest seats with one resolved, emitted ballot there are a strict
+majority of the read's participants (CarryRun.lean). Each such ballot is of a slot after `L`'s,
+above `L`'s beacon (the beacon carry) and emitted before `c`, so it extends `L.target` (the prior
+carry); in the cast frame it does too, since the frame is an erased store frame holding `L`'s beacon
+and the ballot's target. These seats are a cover with no equivocator
+(`chooseStatus_of_carried_cover`). The first successor, `c.slot = L.slot + 1`, reads `L`'s own slot,
+where not every honest ballot extends `L.target`; it is the named input `StatusFirstCover`. Stock
+has no statuses and no analogue of the cover. -/
 
 public section
 
@@ -119,11 +119,10 @@ theorem statusFirstCover_iff {Q : Lock → Nat → Prop} {z : Time} : StatusFirs
           K.card + (S.filter fun i => 1 < (q.heads.held.filter fun v => v.signer = i).card).card <
             2 * S.card) ∨ RunExtends r L.target ⟨q.frame.F.root, .pending⟩ := Iff.rfl
 
-/-- **Named input: the first-successor cover in count form**, the form of Joint's
-`CastVoterCover` at the status target: a set of participants of the cast's view, each
-equivocating or holding a supporting ballot above `L.target` in the cast frame, outnumbering the
-participants outside it or equivocating. It allows equivocators in the cover (an optimistic
-quorum's faulty members), which `StatusFirstMajority` does not. -/
+/-- **Named input: the first-successor cover in count form**, the form of Joint's `CastVoterCover`
+at the status target: a set of participants of the cast's view, each equivocating or holding a
+supporting ballot above `L.target` in the cast frame, outnumbering the participants outside it or
+equivocating. It allows equivocators in the cover (an optimistic quorum's faulty members). -/
 def StatusFirstCount (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
   ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
     r.2.cutTime (j + 1) ≤ z → c.slot = L.slot + 1 → BallotAbove r L.target.root c →

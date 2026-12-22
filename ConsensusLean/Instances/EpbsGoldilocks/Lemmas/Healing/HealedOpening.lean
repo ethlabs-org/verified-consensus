@@ -40,10 +40,9 @@ applies it at the end cut of a ready read (`HealedOpeningCovers`). With
   the read store (`fg_line_viable_step`, `honestTargetsOnLine_of_drained'`,
   `hHigh_of_drained`);
 * the raw anchor is comparable with `B` (`opening_anchor_comparable`). Below the anchor, `B` is
-  covered (`healedHeadCovers_of_anchor`); above it, the raw walk passes `B`
-  (`headReadAtCut_extends_of_drained_tick`, with the walk's domain and splits from
-  `walk_line_of_viable` and the score slot's horizon-honest casts above `B` from
-  `opening_carried`). -/
+  covered; above it, the raw walk passes `B` (`headReadAtCut_extends_of_drained_tick`, with the
+  walk's domain and splits from `walk_line_of_viable` and the score slot's horizon-honest casts
+  above `B` from `opening_carried`). -/
 
 public section
 

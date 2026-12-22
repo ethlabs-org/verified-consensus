@@ -13,8 +13,6 @@ its recorded inputs `WalkInput sp q false A` and `q.walkDomain = some (aq, dq)`:
 
 - `walkInput_anchor`, `walk_head_eq`: the recorded anchor is the anchor after unlocking the walk
   input against the cast views, and the raw (pre-retreat) walk head is `headWalk` from it.
-- `walk_anchor_below`: `aq` is below a node `y` above the finalized root when every unexpired
-  stored lock of the walk input rooted in the frame is below `y`.
 - `walk_through`: a node `x` above `aq` is below the raw walk head when every edge between `aq`
   and `x` is chosen: its status, and its child against every sibling. -/
 

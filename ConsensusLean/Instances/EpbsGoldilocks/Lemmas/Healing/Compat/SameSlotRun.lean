@@ -302,9 +302,8 @@ theorem optimistic_regular_comparable (hv : (epbsSystem ep V).Valid r)
     (runExtends_trans hx₁ (runExtends_of_tally hv hj₁ hv₁ hq₁ hb₁))
     (runExtends_trans hx₂ (runExtends_of_tally hv hj₂ hv₂ hq₂ hb₂))
 
-/-- **Two optimistic writers of one slot are comparable** (X4's `same_slot_impossible`): their
-three-quarter quorums meet in a seat honest at the horizon, whose single ballot is above both
-selections. -/
+/-- **Two optimistic writers of one slot are comparable**: their three-quarter quorums meet in a
+seat honest at the horizon, whose single ballot is above both selections. -/
 theorem optimistic_optimistic_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} (hF : CommitteeHonestHalf r σ)
     (hE : HonestEmitsOnce r)

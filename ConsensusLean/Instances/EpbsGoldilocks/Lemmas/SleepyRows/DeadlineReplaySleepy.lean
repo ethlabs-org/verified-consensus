@@ -191,11 +191,11 @@ private theorem root_of_extends_right'' {n : Nat} {Φ : Frame n} {a b : Node}
     · exact ⟨C, hC, hCr⟩
 
 open Family Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix, given a cover of its anchor**
-(`deadline_prefix_of_window'` without the window): when the proposer's anchor `ap` is rooted in
-the cast frame, it is below `⟨Q, PENDING⟩` there (`runExtends_in_cast`), the splits below it are
-eligible (`deadline_prefix_domain`), and a cover of `ap` in the cast's views gives the status,
-child and end callbacks (`deadline_prefix_of_cover`); otherwise the callbacks are vacuous. -/
+/-- **The deadline walk follows the proposer's prefix, given a cover of its anchor**: when the
+proposer's anchor `ap` is rooted in the cast frame, it is below `⟨Q, PENDING⟩` there
+(`runExtends_in_cast`), the splits below it are eligible (`deadline_prefix_domain`), and a cover of
+`ap` in the cast's views gives the status, child and end callbacks (`deadline_prefix_of_cover`);
+otherwise the callbacks are vacuous. -/
 theorem deadline_prefix_of_anchorCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)

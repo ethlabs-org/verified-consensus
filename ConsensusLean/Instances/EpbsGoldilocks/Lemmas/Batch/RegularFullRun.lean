@@ -16,12 +16,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The regular FULL read: run-side pieces
 
-Pieces of G4(b) conjunct 4 (`RegularFull`), whose read is the reader's regular tick at
-`ts(b.slot + 2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
-* `drainedAt_mono`: a run drained at a slot is drained at every later slot (same read bound);
-* `finalized_anc_candidate_two`: the finalized-tip step of `finalized_anc_candidate` for stores of
-  blocks of slot at most `b.slot + 2` (a finalized block other than genesis is two slots below a
-  block of its store, `store_F_slot`);
+Pieces of G4(b) conjunct 4 (`RegularFull`), whose read is the reader's regular tick at `ts(b.slot +
+2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
 * `regularView_batch_node`: the batch votes in a reader's regular view (`regularView_batch`) for
   any candidate node `x` and batch slot, the honest votes extending `x` rather than naming it
   (`promptBallot_runExtends`). -/
@@ -36,11 +32,11 @@ open Classical in
 /-- **The batch votes in a reader's regular view, for any candidate node.** `regularView_batch`
 (RegularVotes.lean) for the Healthy batch premise (denominator 3) for a node `x` at slot `σ`: with
 GST at or before `ts(σ)` and the freeze `ts(σ) + 3Δ` within the service horizon, at an honest
-reader's regular tally `q₂` of slot `σ` whose finalized block after the event is below every
-honest block named by a horizon-honest ballot of slot `σ` (`hFB`), the seats of slot `σ` and
-their horizon-honest part `H` satisfy the batch-vote conjuncts of `onChain_of_regular_above`,
-each seat of `H` holding exactly one ballot, early-supported, whose target extends `x`
-(`promptBallot_runExtends`). -/
+reader's regular tally `q₂` of slot `σ` whose finalized block after the event is below every honest
+block named by a horizon-honest ballot of slot `σ` (`hFB`), the seats of slot `σ` and their
+horizon-honest part `H` satisfy the batch-vote conjuncts of the regular tick, each seat of `H`
+holding exactly one ballot, early-supported, whose target extends `x` (`promptBallot_runExtends`).
+-/
 theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {x : Node} {σ : Nat}

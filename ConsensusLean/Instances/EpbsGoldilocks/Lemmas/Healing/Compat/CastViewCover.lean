@@ -349,12 +349,12 @@ theorem castViewMajority_above_of_service (hv : (epbsSystem ep V).Valid r)
       fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon).card
     omega
 
-/-- **The later-slot status cover in a drained run** (`StatusCoverInput` past the first
-successor, `L.slot + 1 < c.slot`). The source's beacon `R` is in the cast frame (the clause's
-hypothesis), and every honest seat ballot of slot `c.slot − 1` is above it (`hBA`), so its target
-is above a frame block (`castViewMajority_above_of_casts`, no post-event finalized ancestry): the
-honest seats are a strict majority of the cast's views, each holding one supported ballot that
-extends the source (prior carry), in the cast frame too (`frame_extends_of_runExtends`). -/
+/-- **The later-slot status cover in a drained run** (`StatusCoverInput` past the first successor,
+`L.slot + 1 < c.slot`). The source's beacon `R` is in the cast frame (the clause's hypothesis), and
+every honest seat ballot of slot `c.slot − 1` is above it (`hBA`), so its target is above a frame
+block (no post-event finalized ancestry): the honest seats are a strict majority of the cast's
+views, each holding one supported ballot that extends the source (prior carry), in the cast frame
+too (`frame_extends_of_runExtends`). -/
 theorem statusCoverLater_of_prior (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
     (hHl : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
