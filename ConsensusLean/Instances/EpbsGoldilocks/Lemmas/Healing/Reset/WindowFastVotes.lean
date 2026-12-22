@@ -42,10 +42,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- The joint fast locks of floor `σ` held by `z`. -/
-abbrev JointHeld (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) : Lock → Nat → Prop :=
-  fun l n => JointLock r σ l n ∧ n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z
-
 /-- A node of a frame block's root extends the block's PENDING node. -/
 private theorem extends_rootPending' {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b ∈ Φ.tree)
     {y : Node} (hy : b.root = y.root) : Extends Φ ⟨b.root, .pending⟩ y := by
@@ -64,15 +60,6 @@ logged entry (`writtenLock_of_entry`). -/
 abbrev WrittenLock (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) : Lock → Nat → Prop :=
   fun l n => (∃ v k q x, WrittenBy r l n v k q x ∧ FastWriter r l v k q) ∧ l.fast = true ∧
     σ ≤ l.slot ∧ n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z
-
-theorem writtenLock_of_jointHeld (hv : (epbsSystem ep V).Valid r) {σ : Nat} {z : Time}
-    {l : Lock} {n : Nat} (h : JointHeld r σ z l n) : WrittenLock r σ z l n := by
-  obtain ⟨v, k, q, x, hW, -, hFW⟩ := jointLock_writer_fast hv h.1
-  refine ⟨⟨v, k, q, x, hW, hFW⟩, ?_, jointLock_slot_ge h.1, h.2.1, h.2.2⟩
-  rcases jointLock_iff.mp h.1 with h' | ⟨_, _, _, _, _, _, _, _, _, _, _, hf, _⟩
-  · obtain ⟨-, -, -, -, hf, -⟩ := honestFastLock_iff.mp h'
-    exact hf
-  · exact hf
 
 /-- A fast lock in the pre-state of an honest logged entry at event `j` is a written lock held at
 `j + 1` (`entry_fastLock_writer`). -/
@@ -588,18 +575,6 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   refine ⟨_, hXH, by rw [hframe]; rfl, ?_⟩
   exact anc_comparable_of_common hinj (hRT.trans hTW) hFW
 
-theorem fgAtCast_writtenAny (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {lo hi : Time} {M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
-    {σ : Nat} {g z : Time} (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
-    (hlo : lo ≤ 4 * r.1.ΔAC * σ) (hzhi : z ≤ hi) : FGAtCast r z (WrittenAny r σ z) :=
-  fgAtCast_of_writtenAny hv hnc hW hclean hmargin hnet hzH hH hCH hσ1 hgσ hlo hzhi (fun _ _ h => h)
-
 /-- **Combined carry for a subfamily of the written locks**, with FG and status inputs
 only for that subfamily. The earlier-event induction also ranges only over that subfamily. -/
 theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
@@ -632,22 +607,6 @@ theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
     (lockCarryCoreNode_of_majorityCover_pending hv hnc hFG hDom hAnc
       (majorityCastCover_of_writtenAny hv hnc hnet hzH hH hCH hgσ' hQ))
     hSt
-
-/-- **`runExtends_writtenAny` with the status step under the earlier-event facts**
-(`StatusCarryStepIH`). -/
-theorem runExtends_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
-    (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
-    (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
-    (hFG : FGAtCast r z (WrittenAny r σ z))
-    (hDom : ConfWalkDomainPending r z (WrittenAny r σ z))
-    (hAnc : ConfAnchorPendingNode r z (WrittenAny r σ z))
-    (hSt : StatusCarryStepIH r (WrittenAny r σ z) z) :
-    ∀ l n, WrittenAny r σ z l n → ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z →
-      l.slot < b.slot → BallotAbove r l.target.root b ∧ RunExtends r l.target b.target :=
-  runExtends_of_writtenAnyIH hv hnc hnet hzH hH hCH hσ1 hgσ (fun _ _ h => h) hFG hDom hAnc hSt
 
 end Consensus.EpbsGoldilocks
 
