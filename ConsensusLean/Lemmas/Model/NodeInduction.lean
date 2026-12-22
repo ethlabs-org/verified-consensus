@@ -25,8 +25,8 @@ theorem node_induction [DecidableEq V] (rho : Run F E) (v : V)
     (deliver : ∀ i o t, rho.events[i]? = some (.deliver v o t) → Q i (rho.stateBefore i v) →
       Q (i + 1) (rho.deliver (rho.stateBefore i v) v o t).1)
     (restart : ∀ i t, rho.events[i]? = some (.restart v t) → Q i (rho.stateBefore i v) →
-      Q (i + 1) ⟨(protoOf F E).restore (rho.ownKey v)
-        ((protoOf F E).durable (rho.stateBefore i v).st) t, (rho.stateBefore i v).seen⟩) :
+      Q (i + 1) ⟨(protoOf F E).restart (rho.ownKey v) (rho.stateBefore i v).st t,
+        (rho.stateBefore i v).seen⟩) :
     ∀ i, Q i (rho.stateBefore i v)
   | 0 => init
   | i + 1 => by
