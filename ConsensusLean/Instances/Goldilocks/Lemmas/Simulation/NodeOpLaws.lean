@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
 import ConsensusLean.Lemmas.Model.DutyFold
@@ -62,15 +63,15 @@ theorem envelope_recordOwn (nd : Model.Node (Model.protoOf (compiled F) E))
 private theorem cast_act {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
     (st : (compile s).State) (d : (compile q).Duty) :
     cast (congrArg (fun x => x.State) h)
-      ((compile s).act st (cast (congrArg (fun x => (compile x).Duty) h.symm) d)).1.1 =
-      ((compile q).act (cast (congrArg (fun x => x.State) h) st.1, st.2) d).1.1 := by
+      (Shape.send s st (cast (congrArg (fun x => (compile x).Duty) h.symm) d)).1.1 =
+      (Shape.send q (cast (congrArg (fun x => x.State) h) st.1, st.2) d).1.1 := by
   cases h
   rfl
 
 /-- Transport the engine's post-act state to its local shape operation. -/
 theorem envelope_act (nd : Model.Node (Model.protoOf (compiled F) E))
     (d : ShapeDuty e.skel.Kind) :
-    envelope e ⟨(Model.protoOf (compiled F) E).act nd.st (engineDuty e d) |>.1,
+    envelope e ⟨Shape.send (F (Model.pubOf E)) nd.st (engineDuty e d) |>.1,
       nd.seen⟩ =
       match d with
       | .poll t => ((e.ops hn).pollBatch (envelope e nd) t).1
@@ -79,9 +80,9 @@ theorem envelope_act (nd : Model.Node (Model.protoOf (compiled F) E))
       | .act _ _ => envelope e nd := by
   rw [envelope_eq, engineDuty_eq]
   change (cast (congrArg (fun x : ChainShape (pubOf E) O.Id I => x.State) e.shape_eq)
-    ((compile (F (pubOf E))).act nd.st _).1.1) hn = _
+    (Shape.send (F (pubOf E)) nd.st _).1.1) hn = _
   refine (congrArg (fun f : ∀ h, e.State h => f hn) (cast_act e.shape_eq nd.st d)).trans ?_
-  cases d <;> simp [compile, shape, familyOps, withMempool, hn, envelope_eq]
+  cases d <;> simp [Shape.send, compile, shape, familyOps, withMempool, hn, envelope_eq]
 
 private theorem cast_role {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
     (d : (compile q).Duty) :
@@ -134,7 +135,7 @@ Kept for a downstream consumer. -/
 theorem cast_poll_items {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
     (st : (compile s).State) (t : Nat)
     {m : Model.Msg (Header I) s.Body} {cs : List (compile s).Object}
-    (hm : (m, cs) ∈ ((compile s).act st
+    (hm : (m, cs) ∈ (Shape.send s st
       (cast (congrArg (fun x => (compile x).Duty) h.symm)
         (ShapeDuty.poll t : (compile q).Duty))).2) : ∃ b, m = .data b := by
   cases h
@@ -144,7 +145,7 @@ theorem cast_poll_items {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
 private theorem cast_pollPropose_candidates {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
     (st : (compile s).State) (t : Nat)
     (hnone : (q.pollPropose (cast (congrArg (fun x => x.State) h) st.1) t).2 = none) :
-    ((compile s).act st (cast (congrArg (fun x => (compile x).Duty) h.symm)
+    (Shape.send s st (cast (congrArg (fun x => (compile x).Duty) h.symm)
       (ShapeDuty.pollPropose t : (compile q).Duty))).2 = [] := by
   cases h
   change (Option.map _ (s.pollPropose st.1 t).2).toList = []
@@ -367,19 +368,19 @@ private theorem duty_poll_obs (L : e.OpLaws due) (rho : Model.Run (compiled F) E
       e.adapter.self b = e.adapter.self u ∧ e.adapter.now b = e.adapter.now u ∧ due b = false ∧
       (L.quietOf a → e.adapter.node b = e.adapter.node u) ∧ L.quietOf b := by
   dsimp only
-  rw [rho.dutyStep_eq, role_engineDuty, Skeleton.role, ite_eq_left hsel]
+  rw [rho.dutyStep_send, role_engineDuty, Skeleton.role, ite_eq_left hsel]
   let d := engineDuty e (.poll t)
-  let act := (Model.protoOf (compiled F) E).act nd.st d
+  let act := Shape.send (F (Model.pubOf E)) nd.st d
   have h := releaseAll_plain L rho v
-    ⟨act.1, nd.seen⟩ (rho.signedCandidate v d act.2) (by
+    ⟨act.1, nd.seen⟩ (rho.signedSends v d act.2) (by
       intro o ho
-      obtain ⟨m, cs, hm, _, _, rfl⟩ := (rho.mem_signedCandidate).mp ho
+      obtain ⟨m, cs, hm, _, _, rfl⟩ := (rho.mem_signedSends).mp ho
       dsimp only [act, d] at hm
       rw [engineDuty_eq] at hm
       obtain ⟨b, rfl⟩ := cast_poll_items e.shape_eq nd.st t hm
       exact Or.inr rfl)
   have hq : L.quietOf (envelope e (Model.releaseAll (Model.protoOf (compiled F) E) rho.hash
-      (rho.ownKey v) ⟨act.1, nd.seen⟩ (rho.signedCandidate v d act.2)).1) := by
+      (rho.ownKey v) ⟨act.1, nd.seen⟩ (rho.signedSends v d act.2)).1) := by
     refine releaseAll_pres rho L.quietOf _ _ _
       (fun _ _ st hs hq => (quietOf_spec L).2.2.2.1 st _ hs hq) ?_
     dsimp only [act, d]
@@ -401,18 +402,18 @@ theorem duty_pollPropose (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     let u := nodeTick e.adapter (envelope e nd)
     e.adapter.node b = e.adapter.node u ∧ e.adapter.self b = e.adapter.self u ∧
       e.adapter.now b = e.adapter.now u ∧ due b = due u := by
-  have hnone : ((Model.protoOf (compiled F) E).act nd.st (engineDuty e (.pollPropose t))).2 =
+  have hnone : (Shape.send (F (Model.pubOf E)) nd.st (engineDuty e (.pollPropose t))).2 =
       [] := by
     rw [engineDuty_eq]
     apply cast_pollPropose_candidates e.shape_eq
     simp only [shape, familyOps, dite_eq_left hn, (L.pollPropose_obs _ _).1]
-  have hs : rho.signedCandidate v (engineDuty e (.pollPropose t)) [] = [] := by
+  have hs : rho.signedSends v (engineDuty e (.pollPropose t)) [] = [] := by
     apply List.eq_nil_iff_forall_not_mem.mpr
     intro o ho
-    obtain ⟨m, cs, hm, _, _, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨m, cs, hm, _, _, _⟩ := rho.mem_signedSends.mp ho
     exact List.not_mem_nil hm
   dsimp only
-  rw [rho.dutyStep_eq, role_engineDuty, Skeleton.role, ite_eq_left hsel, hnone, hs,
+  rw [rho.dutyStep_send, role_engineDuty, Skeleton.role, ite_eq_left hsel, hnone, hs,
     Model.releaseAll]
   simp only [envelope_act]
   exact (L.pollPropose_obs _ _).2
@@ -447,7 +448,7 @@ private theorem poll_clock (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       · exact (fgUpdate_clock L _).2
       · rfl
     · simpa only [ha, Bool.false_eq_true, ↓reduceIte] using hq hqa
-  · rw [rho.dutyStep_eq, role_engineDuty, Skeleton.role, ite_eq_right hs]
+  · rw [rho.dutyStep_send, role_engineDuty, Skeleton.role, ite_eq_right hs]
     exact ⟨rfl, rfl, id, id, fun _ _ => rfl⟩
 
 open Classical in
@@ -567,10 +568,10 @@ private theorem duty_pres (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     · obtain ⟨-, hk, ht, -⟩ := duty_pollPropose L rho v nd t hs
       exact ⟨hk.trans (nodeTick_obs L _).1, ht.trans (nodeTick_obs L _).2.1,
         fun _ h => (h t rfl hs).elim⟩
-    · rw [rho.dutyStep_eq, role_engineDuty, Skeleton.role, ite_eq_right hs]
+    · rw [rho.dutyStep_send, role_engineDuty, Skeleton.role, ite_eq_right hs]
       exact ⟨rfl, rfl, fun h _ => h⟩
   | propose s hs =>
-    rw [rho.dutyStep_eq]
+    rw [rho.dutyStep_send]
     split
     · apply releaseAll_pres rho (fun st => e.adapter.self st = e.adapter.self (envelope e nd) ∧
         e.adapter.now st = e.adapter.now (envelope e nd) ∧
@@ -584,7 +585,7 @@ private theorem duty_pres (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
         exact ⟨hk, ht, fun ha _ => hd.trans ha⟩
     · exact ⟨rfl, rfl, fun hd _ => hd⟩
   | act s k =>
-    rw [rho.dutyStep_eq]
+    rw [rho.dutyStep_send]
     split
     · apply releaseAll_pres rho (fun st => e.adapter.self st = e.adapter.self (envelope e nd) ∧
         e.adapter.now st = e.adapter.now (envelope e nd) ∧
@@ -876,7 +877,7 @@ theorem process_io (hio : e.IOLaws io) (st : e.State hn)
 theorem duty_io (L : e.OpLaws due) (hio : e.IOLaws io) (rho : Model.Run (compiled F) E)
     (v : V) (nd : Model.Node (Model.protoOf (compiled F) E)) (d : ShapeDuty e.skel.Kind) :
     io (envelope e (rho.dutyStep v nd (engineDuty e d)).1) = io (envelope e nd) := by
-  rw [rho.dutyStep_eq]
+  rw [rho.dutyStep_send]
   split
   · apply releaseAll_pres rho (fun st => io st = io (envelope e nd))
     · intro o _ st hs h
@@ -1148,15 +1149,15 @@ private theorem cast_proposal_candidates {s q : ChainShape (pubOf E) O.Id I} (h 
       .proposer j) :
     let d : (compile s).Duty := cast (congrArg (fun x => (compile x).Duty) h.symm) (.propose j hj)
     let prop := q.propose (cast (congrArg (fun x => x.State) h) st.1) j
-    (((compile s).act st d).2.filterMap fun (m, cs) =>
-      let r := (compile s).candidateRole d m
+    ((Shape.send s st d).2.filterMap fun (m, cs) =>
+      let r := Shape.sendRole s d m
       if key ∈ sel r then some (.mk (.signed key r) m cs) else none) =
       (prop.2.map fun (par, info, cs) => cast (congrArg (fun x => (compile x).Object) h.symm)
         (.mk (.signed key (.proposer j)) (.item ⟨par, j, encodeTxs st.2, info⟩) cs)).toList := by
   cases h
   dsimp only
   change ((Option.map _ (s.propose st.1 j).2).toList.filterMap
-    (fun (m, cs) => let r := (compile s).candidateRole (.propose j hj) m
+    (fun (m, cs) => let r := Shape.sendRole s (.propose j hj) m
       if key ∈ sel r then some (Model.Obj.mk (.signed key r) m cs) else none)) =
     ((s.propose st.1 j).2.map fun (par, info, cs) =>
       (Model.Obj.mk (.signed key (.proposer j)) (.item ⟨par, j, encodeTxs st.2, info⟩) cs :
@@ -1165,7 +1166,7 @@ private theorem cast_proposal_candidates {s q : ChainShape (pubOf E) O.Id I} (h 
   | none => rfl
   | some abc =>
     obtain ⟨par, info, cs⟩ := abc
-    have hr : (compile s).candidateRole (.propose j hj)
+    have hr : Shape.sendRole s (.propose j hj)
         (.item ⟨par, j, encodeTxs st.2, info⟩) = .proposer j := hrole _
     change [((Model.Msg.item ⟨par, j, encodeTxs st.2, info⟩, cs) :
       Model.Msg (Header I) s.Body × List (compile s).Object)].filterMap _ = _
@@ -1180,12 +1181,12 @@ theorem proposal_candidates (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     (v : V) (nd : Model.Node (Model.protoOf (compiled F) E)) (s : Slot) (hs : 0 < s)
     (hsel : rho.ownKey v ∈ rho.sel (engineRole e (.proposer s))) :
     let d := engineDuty e (.propose s hs)
-    rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 =
+    rho.signedSends v d (Shape.send (F (Model.pubOf E)) nd.st d).2 =
       ((((e.ops hn).propose (envelope e nd) s).2).map fun (par, info, cs) =>
         engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
           (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs)).toList := by
   dsimp only
-  rw [Model.Run.signedCandidate, role_engineDuty, Skeleton.role, ite_eq_left hsel]
+  rw [Model.Run.signedSends, role_engineDuty, Skeleton.role, ite_eq_left hsel]
   have hsel' : rho.ownKey v ∈ rho.sel (.proposer s) := by
     exact engineRole_proposer e s ▸ hsel
   simp only [engineDuty_eq, engineObj_eq, envelope_eq]
@@ -1204,7 +1205,7 @@ theorem duties_mempool (rho : Model.Run (compiled F) E)
   | cons d ds ih =>
     rw [rho.runDuties_cons]
     change (rho.runDuties v (rho.dutyStep v nd d).1 ds).1.st.2 = _
-    rw [ih, rho.dutyStep_eq]
+    rw [ih, rho.dutyStep_send]
     split
     · apply Model.releaseAll_invariant (fun st : (Model.protoOf (compiled F) E).State =>
         st.2 = nd.st.2)

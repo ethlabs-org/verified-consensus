@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
@@ -234,8 +235,8 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
           (shapeOf S hn nd).node (shapeOf S hn nd).now (encodeTxs nd.st.2) .proposal).2 := by
   have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
-  unfold Model.Run.dutyStep
-  generalize (Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs) =
+  erw [Model.Run.dutyStep_send]
+  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) =
       a at hact1 hact2
   have hP : Proposes (P := (S.params (pubOf E) hn).toParams) (runProposer S rho hn) (rho.ownKey v)
         (shapeOf S hn nd).now ↔
@@ -253,7 +254,7 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
     rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
     · simp only [hr] at hact1 hact2
       rw [hact2]
-      simp only [Option.map_none, Option.toList_none, Model.Run.signedCandidate]
+      simp only [Option.map_none, Option.toList_none, Model.Run.signedSends]
       erw [List.filterMap_nil]
       simp only [ite_self, Model.releaseAll]
       refine ⟨by

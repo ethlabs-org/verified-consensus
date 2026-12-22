@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
@@ -432,7 +433,7 @@ noncomputable abbrev pollObj (v : V) (b : Body) :
 omit [DecidableEq V] in
 /-- A poll candidate's effective role is its body's poll role. -/
 theorem effRole_poll (t : Nat) (b : Body) :
-    (Model.protoOf (compiled (goldilocks S)) E).candidateRole (.poll t) (.data b)
+    Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.poll t) (.data b)
         = pollRole S.vote (pubOf E).n b := by
   rw [pollRole_eq]
   rfl
@@ -440,7 +441,7 @@ theorem effRole_poll (t : Nat) (b : Body) :
 omit [DecidableEq V] in
 /-- A poll signs every non-vote body in the poll role. -/
 private theorem poll_candidateRole_of_not_vote (t : Nat) {b : Body} (hb : ∀ w z, b ≠ .vote w z) :
-    (Model.protoOf (compiled (goldilocks S)) E).candidateRole (.poll t) (.data b) = .poll :=
+    Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.poll t) (.data b) = .poll :=
   (effRole_poll S t b).trans (pollRole_of_not_vote _ _ hb)
 
 /-- The ordinary candidate a poll releases from popping `q`: kept when its poll role selects the
@@ -510,7 +511,7 @@ omit [DecidableEq V] in
 /-- The poll candidates are its ordinary body (the head of `pollPre`'s outbox), fresh wrappers
 and vote envelopes in queue order, then the held attestations it flushes. -/
 theorem act_poll_snd (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Nat) :
-    ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll t)).2 =
+    (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.poll t)).2 =
       (((pollPre (shapeOf S hn nd) (S.release (pubOf E))).outbox.head?.map
           fun b => (b, [])).map (fun bc => (.data bc.1, bc.2))).toList ++
         (shapeOf S hn nd).forwards.map (fun p => (.data (.forward p.1), p.2)) ++
@@ -534,11 +535,10 @@ omit [DecidableEq V] in
 theorem dutyStep_act (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
     (s : Nat) (k : S.vote.Kind) :
     rho.dutyStep v nd (.act s k) = (nd, []) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
-  · have h0 : rho.signedCandidate v (.act s k) ((Model.protoOf (compiled
-      (goldilocks S)) E).act nd.st (.act s k)).2 = [] := by
-      unfold Model.Run.signedCandidate
+  · have h0 : rho.signedSends v (.act s k) (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.act s k)).2 = [] := by
+      unfold Model.Run.signedSends
       split <;> rfl
     dsimp only
     rw [h0]
@@ -548,7 +548,7 @@ theorem dutyStep_act (v : V) (nd : Model.Node (Model.protoOf (compiled (goldiloc
 omit [DecidableEq V] in
 /-- A proposal signs its block item in the slot's proposer role. -/
 theorem propose_candidateRole_item (s : Nat) (hs : 0 < s) (h : Header Info) :
-    (Model.protoOf (compiled (goldilocks S)) E).candidateRole (.propose s hs) (.item h)
+    Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.propose s hs) (.item h)
         = .proposer s :=
   congrArg (Option.getD · _) (candidateRole_item _ _ (.propose s hs) h)
 
@@ -556,7 +556,7 @@ omit [DecidableEq V] in
 /-- A proposal signs every non-vote body in the slot's proposer role. -/
 theorem propose_candidateRole_of_not_vote (s : Nat) (hs : 0 < s) {b : Body}
     (hb : ∀ w z, b ≠ .vote w z) :
-    (Model.protoOf (compiled (goldilocks S)) E).candidateRole (.propose s hs) (.data b)
+    Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.propose s hs) (.data b)
         = .proposer s :=
   congrArg (Option.getD · _) (candidateRole_of_not_vote _ _ (.propose s hs) b hb)
 
@@ -575,14 +575,14 @@ theorem signedCandidate_of_default_mem (v : V) (d : (Model.protoOf (compiled
     (a : List (Model.Msg (Model.protoOf (compiled (goldilocks S)) E).Item (Model.protoOf
         (compiled (goldilocks S)) E).Body × List (Model.protoOf (compiled
             (goldilocks S)) E).Object))
-    (h : ∀ mc ∈ a, (Model.protoOf (compiled (goldilocks S)) E).candidateRole d mc.1 =
+    (h : ∀ mc ∈ a, Shape.sendRole ((goldilocks S) (Model.pubOf E)) d mc.1 =
         (Model.protoOf (compiled (goldilocks S)) E).role d) :
-    rho.signedCandidate v d a =
+    rho.signedSends v d a =
       if rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled (goldilocks S)) E).role d) then
         a.map (fun (m, cs) => .mk (.signed (rho.ownKey v) ((Model.protoOf (compiled
             (goldilocks S)) E).role d)) m cs)
       else [] := by
-  unfold Model.Run.signedCandidate
+  unfold Model.Run.signedSends
   by_cases hk : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled (goldilocks S)) E).role d)
   · rw [ite_eq_left hk, ite_eq_left hk]
     apply filterMap_eq_map_of
@@ -597,7 +597,7 @@ envelopes in queue order, then the flushed held attestations in the `.poll` role
 theorem signedCandidate_poll (v : V) (nd : Model.Node (Model.protoOf (compiled
     (goldilocks S)) E)) (t : Nat)
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
-    rho.signedCandidate v (.poll t) ((Model.protoOf (compiled (goldilocks S)) E).act nd.st
+    rho.signedSends v (.poll t) (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st
         (.poll t)).2 =
       pollOrdinary S rho v
           ((pollPre (shapeOf S hn nd) (S.release (pubOf E))).outbox.head?.map fun b => (b, [])) ++
@@ -608,7 +608,7 @@ theorem signedCandidate_poll (v : V) (nd : Model.Node (Model.protoOf (compiled
         (pollFlush (shapeOf S hn nd) (S.release (pubOf E))).map (fun a =>
           .mk (.signed (rho.ownKey v) .poll) (.data (.att (encodeAtt a))) []) := by
   rw [act_poll_snd S hn]
-  unfold Model.Run.signedCandidate
+  unfold Model.Run.signedSends
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
     ((Model.protoOf (compiled (goldilocks S)) E).role (.poll t)) from hsel)]
   erw [List.filterMap_append, List.filterMap_append, List.filterMap_append, Option.toList_map,
@@ -620,11 +620,13 @@ theorem signedCandidate_poll (v : V) (nd : Model.Node (Model.protoOf (compiled
     rintro ⟨b, cs⟩ -
     dsimp only [Function.comp]
     rw [effRole_poll S (E := E) t b]
+    rfl
   · apply filterMap_eq_map_of
     rintro ⟨τ, cs⟩ -
     have hf := poll_candidateRole_of_not_vote S (E := E) t (b := .forward τ) fun _ _ h => by cases h
     dsimp only [Function.comp]
     rw [hf, ite_eq_left hsel]
+    rfl
   · apply filterMap_eq_map_of
     rintro ⟨τ, m, w⟩ -
     have hf := poll_candidateRole_of_not_vote S (E := E) t
@@ -645,7 +647,7 @@ omit [DecidableEq V] in
 /-- Non-poll duties still emit at most one candidate. -/
 theorem act_candidates_length (st : (Model.protoOf (compiled (goldilocks S)) E).State)
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (hd : ∀ t, d ≠ .poll t) :
-    (((Model.protoOf (compiled (goldilocks S)) E).act st d).2).length ≤ 1 := by
+    ((Shape.send ((goldilocks S) (Model.pubOf E)) st d).2).length ≤ 1 := by
   cases d with
   | propose s hs => exact Option.length_toList_le
   | act s k =>
@@ -659,7 +661,7 @@ omit [DecidableEq V] in
 theorem dutyStep_seen (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) :
     (rho.dutyStep v nd d).1.seen = nd.seen ++ (rho.dutyStep v nd d).2 := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   · exact Model.releaseAll_seen _ _ _ _
   · exact (List.append_nil _).symm
@@ -671,17 +673,17 @@ theorem dutyStep_carried (v : V) (nd : Model.Node (Model.protoOf (compiled (gold
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (hd : ∀ t, d ≠ .poll t) :
     ∀ c ∈ (rho.dutyStep v nd d).2, ∀ x ∈ c.carried, x ∈ Model.closure nd.seen := by
   intro c hc x hx
-  unfold Model.Run.dutyStep at hc
+  erw [Model.Run.dutyStep_send] at hc
   split at hc <;> (try simp at hc)
-  generalize hl : rho.signedCandidate v d
-      ((Model.protoOf (compiled (goldilocks S)) E).act nd.st d).2
+  generalize hl : rho.signedSends v d
+      (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2
     = l at hc
   have hlen : l.length ≤ 1 := by
     rw [← hl]
     by_cases hsel : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled (goldilocks S)) E).role d)
-    · simp only [Model.Run.signedCandidate, hsel, ↓reduceIte]
+    · simp only [Model.Run.signedSends, hsel, ↓reduceIte]
       exact (List.length_filterMap_le _ _).trans (act_candidates_length S nd.st d hd)
-    · simp only [Model.Run.signedCandidate, hsel, ↓reduceIte, List.length_nil, Nat.zero_le]
+    · simp only [Model.Run.signedSends, hsel, ↓reduceIte, List.length_nil, Nat.zero_le]
   match l, hlen with
   | [], _ => simp [Model.releaseAll] at hc
   | [c'], _ =>
@@ -707,7 +709,7 @@ theorem dutyStep_poll_sub (v : V) (nd : Model.Node (Model.protoOf (compiled (gol
       ∃ a ∈ pollFlush (shapeOf S hn nd) (S.release (pubOf E)),
         o = .mk (.signed (rho.ownKey v) .poll) (.data (.att (encodeAtt a))) [] := by
   intro o ho
-  unfold Model.Run.dutyStep at ho
+  erw [Model.Run.dutyStep_send] at ho
   split at ho
   · rename_i hsel
     have ho := Model.releaseAll_subset _ _ _ _ o ho
@@ -744,7 +746,7 @@ theorem dutyStep_poll_rel (v : V) (nd : Model.Node (Model.protoOf (compiled (gol
     (hb : (pollPre (shapeOf S hn nd) (S.release (pubOf E))).outbox.head? = some b)
     (hrole : rho.ownKey v ∈ rho.sel (pollRole S.vote (pubOf E).n b)) :
     pollObj S rho v b ∈ (rho.dutyStep v nd (.poll t)).2 := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
     hsel, ↓reduceIte]
   rw [signedCandidate_poll S rho hn v nd t hsel, hb, Option.map_some]
@@ -764,15 +766,15 @@ include hn in
 theorem dutyStep_pollPropose_snd (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Nat) :
     (rho.dutyStep v nd (.pollPropose t)).2 = [] := by
-  unfold Model.Run.dutyStep
-  have h2 : ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose t)).2 = []
+  erw [Model.Run.dutyStep_send]
+  have h2 : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).2 = []
       := by
     change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList = []
     rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
     rfl
   dsimp only
   rw [h2]
-  simp [Model.Run.signedCandidate, Model.releaseAll]
+  simp [Model.Run.signedSends, Model.releaseAll]
   split <;> rfl
 
 omit [DecidableEq V] in
@@ -825,25 +827,16 @@ private theorem dutyStep_propose_shape (v : V)
         recordOwn (propose (shapeOf S hn nd) s).1 c hs' := by
   have hact1 := shapeOf_act_propose S hn nd.st s hs
   have hlen := act_candidates_length S nd.st (.propose s hs) (fun _ h => by cases h)
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
     .proposer s from rfl, hsel, ↓reduceIte]
-  generalize (Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)
+  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)
       = a at hact1 hlen
-  cases hc : rho.signedCandidate v (.propose s hs) a.2 with
+  cases hc : rho.signedSends v (.propose s hs) a.2 with
   | nil => exact Or.inl hact1
   | cons c cs =>
     have hcs : cs = [] := by
-      have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-          .proposer s := rfl
-      simp only [Model.Run.signedCandidate, hrole, hsel, ↓reduceIte] at hc
-      have hle := List.length_filterMap_le (f := fun x =>
-          if rho.ownKey v ∈ rho.sel
-              ((Model.protoOf (compiled (goldilocks S)) E).candidateRole (.propose s hs) x.1)
-          then some (Model.Obj.mk (.signed (rho.ownKey v)
-            ((Model.protoOf (compiled (goldilocks S)) E).candidateRole
-              (.propose s hs) x.1)) x.1 x.2)
-          else none) (l := a.2)
+      have hle := rho.signedSends_length_le v (.propose s hs) a.2
       rw [hc, List.length_cons] at hle
       exact List.length_eq_zero_iff.mp (by omega)
     subst hcs
@@ -968,7 +961,7 @@ theorem outbox_after_pre (v : V) (σ : State (S.params (pubOf E) hn) S.vote) (t 
   · rw [hone]; erw [runDuties_fst_cons, runDuties_fst_nil]
     change (shapeOf S hn (rho.dutyStep v N3 (.propose s hs)).1).outbox.length ≤ 1
     by_cases hsel : rho.ownKey v ∉ rho.sel (.proposer s)
-    · unfold Model.Run.dutyStep
+    · erw [Model.Run.dutyStep_send]
       rw [ite_eq_right (show rho.ownKey v ∉ rho.sel
         ((Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs)) from hsel)]
       exact h3.1

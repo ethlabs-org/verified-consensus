@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineState
@@ -277,7 +278,7 @@ omit [DecidableEq V] in
 with the node's mempool. -/
 theorem act_propose_snd (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (s : Slot)
     (hs : 0 < s) :
-    ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2 =
+    (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).2 =
       ((propose (shapeOf S hn nd) s).2.map
         (fun r => (.item ⟨r.1, s, encodeTxs nd.st.2, r.2.1⟩, r.2.2))).toList := by
   change (Option.map _ ((goldilocks S (pubOf E)).propose nd.st.1 s).2).toList = _
@@ -325,8 +326,8 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
         (encodeTxs nd.st.2) .proposal).1 := by
   have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
-  unfold Model.Run.dutyStep
-  generalize (Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs) =
+  erw [Model.Run.dutyStep_send]
+  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) =
       a at hact1 hact2
   have hP : Proposes (P := (S.params (pubOf E) hn).toParams) (runProposer S rho hn) (rho.ownKey v)
         (shapeOf S hn nd).now ↔
@@ -344,7 +345,7 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
     rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
     · simp only [hr] at hact1 hact2
       rw [hact2]
-      simp only [Option.map_none, Option.toList_none, Model.Run.signedCandidate]
+      simp only [Option.map_none, Option.toList_none, Model.Run.signedSends]
       erw [List.filterMap_nil]
       simp only [ite_self, Model.releaseAll]
       change (a.1.1 hn).node = _
@@ -353,11 +354,11 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
       rw [hact2]
       have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
           .proposer s := rfl
-      have hcrole : ∀ h, (Model.protoOf (compiled (goldilocks S)) E).candidateRole
+      have hcrole : ∀ h, Shape.sendRole ((goldilocks S) (Model.pubOf E))
           (.propose s hs) (.item h) = .proposer s := fun h => by
         change (S.vote.candidateRole _ (.propose s hs) (.item h)).getD (.proposer s) = .proposer s
         exact congrArg (Option.getD · _) (candidateRole_item _ _ _ h)
-      simp only [Option.map, Option.toList_some, Model.Run.signedCandidate, hrole]
+      simp only [Option.map, Option.toList_some, Model.Run.signedSends, hrole]
       erw [List.filterMap_cons, List.filterMap_nil, hcrole]
       have hmem : rho.ownKey v ∈ rho.sel (.proposer s) := by
         rw [hsel]
@@ -510,7 +511,7 @@ omit [DecidableEq V] in
 /-- A duty keeps the mempool. -/
 theorem act_mempool (st : (Model.protoOf (compiled (goldilocks S)) E).State)
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) :
-    ((Model.protoOf (compiled (goldilocks S)) E).act st d).1.2 = st.2 := by
+    (Shape.send ((goldilocks S) (Model.pubOf E)) st d).1.2 = st.2 := by
   cases d <;> rfl
 
 omit [DecidableEq V] in
@@ -536,7 +537,7 @@ theorem runDuties_mempool (v : V) :
   | [], _ => rfl
   | d :: ds, nd => by
     rw [runDuties_fst_cons, runDuties_mempool v ds]
-    unfold Model.Run.dutyStep
+    erw [Model.Run.dutyStep_send]
     split
     case isFalse => rfl
     rw [releaseAll_mempool]
@@ -741,7 +742,7 @@ theorem dutyStep_propose_pres (Q : State (S.params (pubOf E) hn) S.vote → Prop
     (hprop : ∀ st s, Q st → Q (propose st s).1) (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
     (h : Q (shapeOf S hn nd)) : Q (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   case isFalse => exact h
   apply releaseAll_pres S rho hn Q hrec

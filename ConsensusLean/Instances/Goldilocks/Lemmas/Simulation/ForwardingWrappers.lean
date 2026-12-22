@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
@@ -457,13 +458,13 @@ private theorem signedCandidate_propose_canonical {V : Type} [Fintype V] {E : En
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
     (o : (protoOf (compiled (goldilocks S)) E).Object)
-    (ho : o ∈ rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2) :
+    (ho : o ∈ rho.signedSends v (.propose s hs)
+      (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2) :
     ∀ k s' hd cs, o = .mk (.signed k (.proposer s')) (.item hd) cs →
       ∀ atts p d, decodeInfo (Fintype.card V) hd.info = some (atts, p) →
         blockObj (S.params (pubOf E) hn)
           (blockOf (S.params (pubOf E) hn) d hd k atts p) = o := by
-  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedSends.mp ho
   rw [act_propose_snd S hn] at hm
   obtain ⟨q, hq, he⟩ := Option.mem_map.mp (Option.mem_toList.mp hm)
   cases he
@@ -558,18 +559,18 @@ theorem dutyStep_propose_pendingReady {V : Type} [Fintype V] {E : Env V} (S : Se
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
       PendingReady result.seen (pendingWrappers (shapeOf S hn result)) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   swap
   · exact ⟨ha, hr⟩
   apply releaseAll_pendingReady S hn rho.hash (rho.ownKey v)
-  · change WrappersAccounted _ (((protoOf (compiled (goldilocks S)) E).act nd.st
+  · change WrappersAccounted _ ((Shape.send ((goldilocks S) (pubOf E)) nd.st
       (.propose s hs)).1.1 hn)
     rw [shapeOf_act_propose S hn]
     rw [propose_eq]
     dsimp only
     split <;> exact ha
-  · change PendingReady _ (pendingWrappers (((protoOf (compiled (goldilocks S)) E).act nd.st
+  · change PendingReady _ (pendingWrappers ((Shape.send ((goldilocks S) (pubOf E)) nd.st
       (.propose s hs)).1.1 hn))
     rw [shapeOf_act_propose S hn]
     rw [propose_eq]

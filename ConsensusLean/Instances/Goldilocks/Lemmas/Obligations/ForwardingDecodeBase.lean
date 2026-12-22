@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ForwardingInvariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
@@ -525,30 +526,30 @@ theorem decoded_held_proposal_candidate {V : Type} [Fintype V] {E : Env V}
     (hb : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B) (ht : 0 ≤ (shapeOf S hn nd).now)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
-    (hcs : rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2 = [blockObj _ B]) :
+    (hcs : rho.signedSends v (.propose s hs)
+      (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2 = [blockObj _ B]) :
     let st' := shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1
     WrappersDecoded (digests rho.hash) st' ∧ WrappersHeld (digests rho.hash) st' := by
   have hp := decoded_held_propose (shapeOf S hn nd) s hd hh
   dsimp only
-  simp only [Model.Run.dutyStep,
-    show (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s from rfl,
+  erw [Model.Run.dutyStep_send]
+  simp only [show (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s from rfl,
     hsel, ↓reduceIte, hcs]
   erw [Model.releaseAll]
   split
   · change WrappersDecoded (digests rho.hash) (recordOwn
-        (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
+        ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn)
         (blockObj _ B) (digests rho.hash (blockObj _ B))) ∧
       WrappersHeld (digests rho.hash) (recordOwn
-        (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
+        ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn)
         (blockObj _ B) (digests rho.hash (blockObj _ B)))
     rw [shapeOf_act_propose S hn]
     exact decoded_held_recordOwn_block S rho hn _ hp.1 hp.2 hc hr B hpar hroot hb
       ((propose_now (shapeOf S hn nd) s).symm ▸ ht)
   · change WrappersDecoded (digests rho.hash)
-      (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn) ∧
+      ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn) ∧
       WrappersHeld (digests rho.hash)
-      (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
+      ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn)
     rw [shapeOf_act_propose S hn]
     exact hp
 
@@ -560,8 +561,8 @@ theorem proposal_candidate_block {V : Type} [Fintype V] {E : Env V}
     (hslot : (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now = s) :
     let r := Node.acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now
     ∀ d p, r.2.2 = some (d, p) →
-      rho.signedCandidate v (.propose s hs)
-        ((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2 =
+      rho.signedSends v (.propose s hs)
+        (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2 =
       [blockObj (S.params (pubOf E) hn) (Node.mkBlock (digestOf S rho) (rho.ownKey v)
         r.1.fg (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p)] := by
   dsimp only

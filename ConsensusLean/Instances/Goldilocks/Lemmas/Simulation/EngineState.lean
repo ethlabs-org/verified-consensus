@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.DutyFold
@@ -63,7 +64,7 @@ omit [DecidableEq V] in
 /-- The engine's `propose` duty is the shape's `propose`. -/
 theorem shapeOf_act_propose (st : (Model.protoOf (compiled (goldilocks S)) E).State) (s : Slot)
     (h : 0 < s) :
-    ((Model.protoOf (compiled (goldilocks S)) E).act st (.propose s h)).1.1 hn =
+    (Shape.send ((goldilocks S) (Model.pubOf E)) st (.propose s h)).1.1 hn =
       (propose (st.1 hn) s).1 := by
   change ((goldilocks S (pubOf E)).propose st.1 s).1 hn = _
   rw [goldilocks_propose_eq S _ st.1 s, dite_eq_left hn]
@@ -72,7 +73,7 @@ omit [DecidableEq V] in
 /-- The engine's `pollPropose` duty is the shape's `nodeTick`, marking the tick step done. -/
 theorem shapeOf_act_pollPropose (st : (Model.protoOf (compiled (goldilocks S)) E).State)
     (t : Nat) :
-    ((Model.protoOf (compiled (goldilocks S)) E).act st (.pollPropose t)).1.1 hn =
+    (Shape.send ((goldilocks S) (Model.pubOf E)) st (.pollPropose t)).1.1 hn =
       { nodeTick (st.1 hn) (S.sign (pubOf E)) with ticked := true } := by
   change ((goldilocks S (pubOf E)).pollPropose st.1 t).1 hn = _
   rw [goldilocks_pollPropose_eq S _ st.1 t, dite_eq_left hn]
@@ -81,7 +82,7 @@ omit [DecidableEq V] in
 /-- The engine's `poll` duty is the shape's `poll`. -/
 private theorem shapeOf_act_poll
     (st : (Model.protoOf (compiled (goldilocks S)) E).State) (t : Nat) :
-    ((Model.protoOf (compiled (goldilocks S)) E).act st (.poll t)).1.1 hn =
+    (Shape.send ((goldilocks S) (Model.pubOf E)) st (.poll t)).1.1 hn =
       (pollBatch (st.1 hn) t (S.release (pubOf E))).1 := by
   change ((goldilocks S (pubOf E)).pollBatch st.1 t).1 hn = _
   rw [goldilocks_pollBatch_eq S _ st.1 t, dite_eq_left hn]
@@ -97,7 +98,7 @@ theorem dutyStep_pres (Q : State (S.params (pubOf E) hn) S.vote → Prop)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (h : Q (shapeOf S hn nd)) :
     Q (shapeOf S hn (rho.dutyStep v nd d).1) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   case isFalse => exact h
   apply releaseAll_pres S rho hn Q hrec
@@ -203,10 +204,10 @@ omit [DecidableEq V] in
 /-- A poll step's signed candidate is a data body, which `recordOwn` ignores. -/
 private theorem signedCandidate_poll_recordOwn (v : V) (t : Nat)
     (o : List (Body × List (Model.protoOf (compiled (goldilocks S)) E).Object)) :
-    ∀ c ∈ rho.signedCandidate v (.poll t) (o.map fun bc => (.data bc.1, bc.2)),
+    ∀ c ∈ rho.signedSends v (.poll t) (o.map fun bc => (.data bc.1, bc.2)),
       ∀ (st : State (S.params (pubOf E) hn) S.vote) hs, recordOwn st c hs = st := by
   intro c hc st hs
-  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp hc
+  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedSends.mp hc
   obtain ⟨⟨b, bs⟩, _, he⟩ := List.mem_map.mp hm
   cases he
   exact recordOwn_data st _ _ _ _ hs
@@ -217,7 +218,7 @@ theorem dutyStep_poll (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilo
     (t : Nat) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     shapeOf S hn (rho.dutyStep v nd (.poll t)).1 =
       (pollBatch (shapeOf S hn nd) t (S.release (pubOf E))).1 := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
     hsel, ↓reduceIte]
   refine (releaseAll_shape_eq S rho hn _ _ _ ?_).trans (shapeOf_act_poll S hn nd.st t)
@@ -231,21 +232,22 @@ theorem dutyStep_pollPropose (v : V) (nd : Model.Node (Model.protoOf (compiled
     (t : Nat) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     shapeOf S hn (rho.dutyStep v nd (.pollPropose t)).1 =
       { nodeTick (shapeOf S hn nd) (S.sign (pubOf E)) with ticked := true } := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only
       [show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) = .poll from rfl,
     hsel, ↓reduceIte]
-  have h2 : ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose t)).2 = []
+  have h2 : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).2 = []
       := by
     change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList = []
     rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
     rfl
   change shapeOf S hn (Model.releaseAll _ _ _
-    ⟨((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose t)).1, nd.seen⟩
-    (rho.signedCandidate v (.pollPropose t)
-      ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose t)).2)).1 = _
+    ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).1, nd.seen⟩
+    (rho.signedSends v (.pollPropose t)
+      (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).2)).1 = _
   rw [h2]
-  simp only [Model.Run.signedCandidate, List.filterMap_nil, ite_self, Model.releaseAll]
+  erw [Model.Run.signedSends_nil]
+  simp only [Model.releaseAll]
   exact shapeOf_act_pollPropose S hn nd.st t
 
 omit [DecidableEq V] in
@@ -341,8 +343,8 @@ theorem deliver_pres (Q : State (S.params (pubOf E) hn) S.vote → Prop)
       · erw [runDuties_fst_cons, runDuties_fst_nil, dutyStep_poll _ _ _ _ _ _ hsel]
         exact hpoll _ _ h
       · erw [runDuties_fst_cons, runDuties_fst_nil]
-        simp only [Model.Run.dutyStep,
-          show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat)
+        erw [Model.Run.dutyStep_send]
+        simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat)
               = .poll from rfl,
           hsel, ↓reduceIte]
         exact h
@@ -563,46 +565,46 @@ theorem fgDue_eq_false (v : V) : ∀ i, (stateAt S rho hn v i).fgDue = false
                     apply ih
                     cases d with
                     | act s k =>
-                      unfold Model.Run.dutyStep
+                      erw [Model.Run.dutyStep_send]
                       split
                       case isFalse => exact hh
                       exact releaseAll_pres S rho hn (fun st => st.fgDue = false)
                         (fun st o hs hh => (recordOwn_fgDue st o hs).trans hh) _ _ _ hh
                     | propose s hs =>
-                      unfold Model.Run.dutyStep
+                      erw [Model.Run.dutyStep_send]
                       split
                       case isFalse => exact hh
                       apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
                         (fun st o hs hh => (recordOwn_fgDue st o hs).trans hh)
-                      change (((Model.protoOf (compiled (goldilocks S)) E).act nd.st
+                      change ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st
                         (.propose s hs)).1.1 hn).fgDue = false
                       rw [shapeOf_act_propose]
                       exact (propose_fgDue _ s).trans hh
                     | poll t =>
-                      simp only [Model.Run.dutyStep,
-                        show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) =
+                      erw [Model.Run.dutyStep_send]
+                      simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) =
                           .poll from rfl,
                         hsel, ↓reduceIte]
                       exact hh
                     | pollPropose t =>
-                      simp only [Model.Run.dutyStep,
-                        show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) =
+                      erw [Model.Run.dutyStep_send]
+                      simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) =
                           .poll from rfl,
                         hsel, ↓reduceIte]
                       exact hh
-                simp only [Model.Run.dutyStep,
-                  show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
+                erw [Model.Run.dutyStep_send]
+                simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
                     .poll from rfl,
                   hsel, ↓reduceIte]
                 apply hpres
                 change ((rho.stateBefore i v').st.1 hn).fgDue = false
                 simpa only [stateAt_eq] using fgDue_eq_false v' i
-              unfold Model.Run.dutyStep
+              erw [Model.Run.dutyStep_send]
               simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t.toNat) =
                 .poll from rfl, hsel, ↓reduceIte]
               apply releaseAll_pres S rho hn (fun st => st.fgDue = false)
                 (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
-              change (((Model.protoOf (compiled (goldilocks S)) E).act _
+              change ((Shape.send ((goldilocks S) (Model.pubOf E)) _
                 (.poll t.toNat)).1.1 hn).fgDue = false
               rw [shapeOf_act_poll]
               exact pollBatch_fgDue _ _

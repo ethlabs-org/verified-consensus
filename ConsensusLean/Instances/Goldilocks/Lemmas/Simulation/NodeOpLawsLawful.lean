@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLaws
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
@@ -82,11 +83,11 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     rw [hslot, hsel, Finset.mem_singleton]
     exact ⟨fun h => h.2.2.symm, fun h => ⟨hs, ht, h.symm⟩⟩
   by_cases hmem : rho.ownKey v ∈ rho.sel (engineRole e (.proposer s))
-  · have hact : envelope e ⟨((Model.protoOf (compiled F) E).act nd.st d).1, nd.seen⟩ =
+  · have hact : envelope e ⟨(Shape.send (F (Model.pubOf E)) nd.st d).1, nd.seen⟩ =
         ((e.ops hn).propose st s).1 := envelope_act nd (.propose s hs)
     have hcand := proposal_candidates L rho v nd s hs hmem
     dsimp only at hcand
-    change rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 = _ at hcand
+    change rho.signedSends v d (Shape.send (F (Model.pubOf E)) nd.st d).2 = _ at hcand
     have hyes : Proposes (P := paramsAtCount p (Fintype.card V) hN hn)
         (runProposer rho hn) (rho.ownKey v) (e.adapter.now (envelope e nd)) :=
       hiff.mpr hmem
@@ -102,9 +103,9 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
         unfold NodeAsChainShape.propose
         dsimp only
         rw (config := { transparency := .default }) [hr]
-      rw [rho.dutyStep_eq, hrole, ite_eq_left hmem, hcand, hp]
+      rw [rho.dutyStep_send, hrole, ite_eq_left hmem, hcand, hp]
       refine ⟨?_, by simp [Node.acProposal]⟩
-      change e.adapter.node (envelope e ⟨((Model.protoOf (compiled F) E).act nd.st d).1,
+      change e.adapter.node (envelope e ⟨(Shape.send (F (Model.pubOf E)) nd.st d).1,
         nd.seen⟩) = r.1
       rw [hact, hp]
       exact (L.setNode_obs _ _).1
@@ -123,12 +124,12 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
         dsimp only
         rw (config := { transparency := .default }) [hr]
       have hguards := hready hmem par info cs (congrArg Prod.snd hp)
-      have hsign : rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 =
+      have hsign : rho.signedSends v d (Shape.send (F (Model.pubOf E)) nd.st d).2 =
           [o] := by
         rw [hcand, hp]; rfl
       rw [dutyStep_release_singleton rho v nd d o (hrole ▸ hmem) hsign hguards]
       have hrw := envelope_recordOwn (e := e)
-        ⟨((Model.protoOf (compiled F) E).act nd.st d).1, nd.seen⟩ o (Model.digests rho.hash o)
+        ⟨(Shape.send (F (Model.pubOf E)) nd.st d).1, nd.seen⟩ o (Model.digests rho.hash o)
       rw [hrw, hact, hp, wireOf_engineObj]
       -- The first digest is for the candidate itself, even if it carries another copy.
       have hdigest : rootOf (Model.digests rho.hash o) header = some (rho.hash header) := by
@@ -172,7 +173,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       change e.codec.decode header.info = some (atts, payload) at hdec
       simp only [recordBlock, hdec, hdigest, L.applyCuts_obs, L.setNode_obs, hk, hb, proposeBlock]
       rfl
-  · rw [rho.dutyStep_eq, hrole, ite_eq_right hmem]
+  · rw [rho.dutyStep_send, hrole, ite_eq_right hmem]
     have hno : ¬ Proposes (P := paramsAtCount p (Fintype.card V) hN hn)
         (runProposer rho hn) (rho.ownKey v) (e.adapter.now (envelope e nd)) :=
       hiff.not.mpr hmem
@@ -217,7 +218,7 @@ private theorem tick_proposal_at [DecidableEq V] (L : e.OpLaws due) (ready : e.P
       rw [duties_mempool, afterClock_eq]
       rfl
     refine ⟨?_, ?_, fun h => (h (ht ▸ P.slotTime_public s)).elim⟩
-    · rw [rho.dutyStep_eq]
+    · rw [rho.dutyStep_send]
       split
       · apply releaseAll_pres rho (fun st => due st = due (envelope e pre))
         · intro o _ st digests h

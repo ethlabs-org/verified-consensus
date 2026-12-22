@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Lemmas.Model.Constant
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
@@ -159,7 +160,7 @@ theorem proposal_duty_forward_origin (v : V)
       q = ((shapeOf S hn nd).now, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) := by
   have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
-  unfold Model.Run.dutyStep at hq
+  erw [Model.Run.dutyStep_send] at hq
   split at hq
   · rename_i hselected
     change rho.ownKey v ∈ rho.sel (.proposer s) at hselected
@@ -167,7 +168,7 @@ theorem proposal_duty_forward_origin (v : V)
         (runProposer S rho hn) (rho.ownKey v) (shapeOf S hn nd).now := by
       rw [hst, proposes_iff S hn _ _ s hs]
       exact (Finset.mem_singleton.mp (hsel ▸ hselected)).symm
-    generalize (Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs) = a
+    generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) = a
       at hact1 hact2 hq
     dsimp only at hq
     change a.1.1 hn = (propose (shapeOf S hn nd) s).1 at hact1
@@ -176,7 +177,7 @@ theorem proposal_duty_forward_origin (v : V)
     rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
     · simp only [hr] at hact1 hact2
       erw [hact2] at hq
-      simp only [Option.map_none, Option.toList_none, Model.Run.signedCandidate] at hq
+      simp only [Option.map_none, Option.toList_none, Model.Run.signedSends] at hq
       split at hq
       all_goals
         change q ∈ (a.1.1 hn).forwards at hq
@@ -248,13 +249,13 @@ private theorem poll_candidate_forward_queue (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (u : Nat)
     {o : Wire (Fintype.card V) S.vote} {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
-    (ho : o ∈ rho.signedCandidate v (.poll u)
-      ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll u)).2)
+    (ho : o ∈ rho.signedSends v (.poll u)
+      (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.poll u)).2)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
       (shapeOf S hn nd).forwards := by
-  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedSends.mp ho
   rw [act_poll_snd S hn] at hm
   rcases List.mem_append.mp hm with hm | hm
   swap
@@ -303,7 +304,7 @@ theorem poll_release_forward_queue (v : V)
       some (rho.ownKey v, t, p, B)) :
     (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
       (shapeOf S hn nd).forwards := by
-  unfold Model.Run.dutyStep at ho
+  erw [Model.Run.dutyStep_send] at ho
   split at ho
   · exact poll_candidate_forward_queue S rho hn v nd u
       (Model.releaseAll_subset _ _ _ _ o ho) hd
@@ -316,17 +317,16 @@ private theorem duty_forward_stamp (v : V)
     (hs : QueueStamped u (shapeOf S hn nd))
     {o : Wire (Fintype.card V) S.vote} {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
-    (ho : o ∈ rho.signedCandidate v d ((Model.protoOf (compiled
-        (goldilocks S)) E).act nd.st d).2)
+    (ho : o ∈ rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) : t = u := by
   cases d with
   | poll n => exact hs.2 _ (poll_candidate_forward_queue S rho hn v nd n ho hd)
   | act s k =>
-    obtain ⟨_, _, hm, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨_, _, hm, _⟩ := rho.mem_signedSends.mp ho
     exact absurd hm List.not_mem_nil
   | propose s hpos =>
-    obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedSends.mp ho
     have he := forwardObj_of_decodeForward _ _ _ _ _ _ hd
     injection he with hauth hmsg _
     subst hmsg
@@ -335,12 +335,12 @@ private theorem duty_forward_stamp (v : V)
       exact (propose_candidateRole_of_not_vote S s hpos fun _ _ h => by cases h).symm.trans h
     cases hh
   | pollPropose n =>
-    have hempty : ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.pollPropose n)).2 =
+    have hempty : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose n)).2 =
         [] := by
       change (Option.map _ ((goldilocks S (Model.pubOf E)).pollPropose nd.st.1 n).2).toList = []
       rw [goldilocks_pollPropose_eq S _ nd.st.1 n, dite_eq_left hn]
       rfl
-    obtain ⟨m, cs, hm, _, _⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨m, cs, hm, _, _⟩ := rho.mem_signedSends.mp ho
     rw [hempty] at hm
     exact False.elim (List.not_mem_nil hm)
 
@@ -369,7 +369,7 @@ private theorem dutyBatches_forward_stamp (v : V) (u : Time) :
   | nil => intro nd hs b hb; rw [dutyBatches_nil] at hb; exact False.elim (List.not_mem_nil hb)
   | cons d ds ih =>
     intro nd hs b hb o ho t p B hd
-    rw [dutyBatches_cons] at hb
+    erw [dutyBatches_cons_send] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · split at ho
       · exact duty_forward_stamp S rho hn v nd d u hs ho hd
@@ -389,8 +389,8 @@ private theorem runDuties_candidate_batch (v : V) :
     intro nd o ho
     rw [rho.runDuties_cons] at ho
     rcases List.mem_append.mp ho with ho | ho
-    · rw [dutyBatches_cons]
-      unfold Model.Run.dutyStep at ho
+    · erw [dutyBatches_cons_send]
+      erw [Model.Run.dutyStep_send] at ho
       split at ho
       · rename_i hsel
         refine ⟨_, List.mem_cons_self, ?_⟩
@@ -398,7 +398,7 @@ private theorem runDuties_candidate_batch (v : V) :
         exact Model.releaseAll_subset _ _ _ _ o ho
       · exact False.elim (List.not_mem_nil ho)
     · obtain ⟨b, hb, ho⟩ := ih _ o ho
-      rw [dutyBatches_cons]
+      erw [dutyBatches_cons_send]
       exact ⟨b, List.mem_cons_of_mem _ hb, ho⟩
 
 /-- Every engine release belongs to a concrete event batch. This inverse needs no
@@ -584,7 +584,7 @@ theorem delivery_released_forward_acceptance (hv : rho.ExecutionValid)
   rcases List.mem_append.mp hb with hb | hb
   · have hu := (hv.in_horizon _ (List.mem_of_getElem? he)).1
     rw [deliverDuties_eq S u hu] at hb
-    erw [dutyBatches_cons, dutyBatches_nil] at hb
+    erw [dutyBatches_cons_send, dutyBatches_nil] at hb
     have hb' := List.mem_singleton.mp hb
     subst b
     split at ho
@@ -666,10 +666,10 @@ private theorem dutyBatches_signer (v : V) :
   | nil => intro nd b hb; rw [dutyBatches_nil] at hb; exact False.elim (List.not_mem_nil hb)
   | cons d ds ih =>
     intro nd b hb o ho
-    rw [dutyBatches_cons] at hb
+    erw [dutyBatches_cons_send] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · split at ho
-      · obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+      · obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedSends.mp ho
         rfl
       · exact False.elim (List.not_mem_nil ho)
     · exact ih _ b hb o ho

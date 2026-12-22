@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Spec.Shape.Run
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
@@ -30,7 +31,7 @@ variable {pub : Public} {Out : Type}
 
 /-- `compile`'s duties keep the mempool. -/
 theorem compile_act_mempool (S : ChainShape pub Out Info) (st : (compile S).State)
-    (d : (compile S).Duty) : ((compile S).act st d).1.2 = st.2 := by
+    (d : (compile S).Duty) : (Shape.send S st d).1.2 = st.2 := by
   cases d <;> rfl
 
 /-- Every state a tick of a compiled shape reaches has the post-clock mempool. -/
@@ -43,9 +44,9 @@ theorem tickReach_mempool {S : ChainShape pub Out Info} {ds : List (compile S).D
 state it acts from. -/
 private theorem act_item_payload (S : ChainShape pub Out Info) (st : (compile S).State)
     (d : (compile S).Duty) {h : Header Info} {cs}
-    (hact : (.item h, cs) ∈ ((compile S).act st d).2) : h.input = encodeTxs st.2 := by
-  change List.Mem (Msg.item h, cs) ((compile S).act st d).2 at hact
-  dsimp only [compile] at hact
+    (hact : (.item h, cs) ∈ (Shape.send S st d).2) : h.input = encodeTxs st.2 := by
+  change List.Mem (Msg.item h, cs) (Shape.send S st d).2 at hact
+  dsimp only [send] at hact
   cases d with
   | propose s _ =>
     cases hp : (S.propose st.1 s).2 with
@@ -158,7 +159,7 @@ theorem released_item_payload {rho : Model.Run (compiled F) E} (hv : rho.Executi
     h.input = encodeTxs (Model.mempool rho.inbox v τ) := by
   rcases rho.releases_provenance hr with ⟨i, -, hd | hc⟩ | ⟨i, q, hi, hd | hc⟩
   · obtain ⟨d, -, st', hst', hc⟩ := (rho.dutyCandidate_iff).mp hd
-    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate).mp hc
+    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate_act).mp hc
     injection he with _ hm
     subst hm
     rw [act_item_payload (F (pubOf E)) st' d hact, tickReach_mempool hst']
@@ -167,7 +168,7 @@ theorem released_item_payload {rho : Model.Run (compiled F) E} (hv : rho.Executi
     injection he with ha
     cases ha
   · obtain ⟨d, -, st', hst', hc⟩ := (rho.deliverCandidate_iff).mp hd
-    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate).mp hc
+    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate_act).mp hc
     injection he with _ hm
     subst hm
     rw [act_item_payload (F (pubOf E)) st' d hact, tickReach_mempool hst']

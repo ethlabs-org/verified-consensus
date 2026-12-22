@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.QueuePool
@@ -713,7 +714,7 @@ private theorem poll_duty_inventory (hv : rho.ExecutionValid)
     apply Model.mem_closure_of_mem
     rw [Simulation.dutyStep_seen S rho v nd (.poll k)]
     refine List.mem_append_right _ ?_
-    unfold Model.Run.dutyStep
+    erw [Model.Run.dutyStep_send]
     simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k) = .poll from rfl,
       hsel, ↓reduceIte]
     rw [signedCandidate_poll S rho hn v nd k hsel]
@@ -759,11 +760,11 @@ omit [DecidableEq V] in
 include hn in
 private theorem proposal_carried (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s) :
-    ∀ o ∈ rho.signedCandidate v (.propose s hs)
-      ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2,
+    ∀ o ∈ rho.signedSends v (.propose s hs)
+      (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).2,
       PayloadCarried o := by
   intro o ho
-  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
+  obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedSends.mp ho
   rw [act_propose_snd S hn] at hm
   obtain ⟨⟨par, info, os⟩, hp, he⟩ := Option.mem_toList.mp hm |> Option.mem_map.mp
   cases he
@@ -789,15 +790,15 @@ private theorem proposal_duty_inventory (v : V)
       (rho.dutyStep v nd (.propose s hs)).1.seen
       (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1))
       (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).node := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   · apply release_inventory
     · have hact := shapeOf_act_propose S hn nd.st s hs
       change Inventory
-        (((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn).voteIO
+        ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).1.1 hn).voteIO
         (Available nd.seen
-        (((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn))
-        (((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn).node
+        ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).1.1 hn))
+        ((Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)).1.1 hn).node
       rw [hact]
       have hi := inventory_proposal h (shapeOf S hn nd).now
       rw [propose_eq]
@@ -820,7 +821,7 @@ private theorem tick_duty_inventory (v : V)
   by_cases hsel : rho.ownKey v ∈ rho.sel .poll
   · rw [dutyStep_pollPropose S rho hn v nd k hsel]
     exact tick_inventory _ _ h
-  · unfold Model.Run.dutyStep
+  · erw [Model.Run.dutyStep_send]
     simp only
         [show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose k)
             = .poll from rfl,

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
@@ -658,7 +659,7 @@ private theorem act_preserves (Q : State (S.params (pubOf E) hn) S.vote → Prop
     (hpoll : ∀ st t, Q st → Q (pollBatch st t (S.release (pubOf E))).1)
     (st : (Model.protoOf (compiled (goldilocks S)) E).State)
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (h : Q (st.1 hn)) :
-    Q (((Model.protoOf (compiled (goldilocks S)) E).act st d).1.1 hn) := by
+    Q ((Shape.send ((goldilocks S) (Model.pubOf E)) st d).1.1 hn) := by
   cases d with
   | propose s h' =>
     change Q (((goldilocks S (pubOf E)).propose st.1 s).1 hn)
@@ -892,11 +893,11 @@ private theorem runDuties_signed (v : V) :
     intro o ho
     rw [rho.runDuties_cons] at ho
     rcases List.mem_append.mp ho with ho | ho
-    · rw [rho.dutyStep_eq] at ho
+    · rw [rho.dutyStep_send] at ho
       split at ho
       case isFalse => simp at ho
       obtain ⟨m, cs, -, -, -, rfl⟩ :=
-        (rho.mem_signedCandidate).mp (Model.releaseAll_subset _ _ _ _ o ho)
+        (rho.mem_signedSends).mp (Model.releaseAll_subset _ _ _ _ o ho)
       exact ⟨_, _, m, cs, rfl⟩
     · exact runDuties_signed v ds _ o ho
 
@@ -908,7 +909,7 @@ private theorem runDuties_seen (v : V) :
       (rho.runDuties v nd ds).1.seen = nd.seen ++ (rho.runDuties v nd ds).2
   | [], nd => by simp [rho.runDuties_nil]
   | d :: ds, nd => by
-    rw [rho.runDuties_cons, runDuties_seen v ds, rho.dutyStep_eq]
+    rw [rho.runDuties_cons, runDuties_seen v ds, rho.dutyStep_send]
     split
     · rw [Model.releaseAll_seen]; simp
     · simp

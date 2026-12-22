@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
+import ConsensusLean.Lemmas.Shape.Roles
 
 public section
 
@@ -26,10 +28,6 @@ private theorem role_eq :
     (goldilocksFamily S pub).role = (compiled (goldilocks S) pub).role := by
   funext d; cases d <;> rfl
 
-private theorem cand_eq :
-    (goldilocksFamily S pub).candidateRole = (compiled (goldilocks S) pub).candidateRole := by
-  funext d m; cases d <;> rfl
-
 private theorem gossip_eq :
     (goldilocksFamily S pub).gossip = (compiled (goldilocks S) pub).gossip := by
   funext st t
@@ -51,11 +49,24 @@ private theorem act_eq :
     (goldilocksFamily S pub).act = (compiled (goldilocks S) pub).act := by
   funext st d
   cases d with
-  | propose s hs => rfl
+  | propose s hs =>
+    refine Eq.trans ?_ (compile_act (goldilocks S pub) st _).symm
+    change ((_, _), (Option.map _ ((goldilocks S pub).propose st.1 s).2).toList) =
+      ((_, _), ((Option.map _ ((goldilocks S pub).propose st.1 s).2).toList).map _)
+    refine Prod.ext rfl ?_
+    cases ((goldilocks S pub).propose st.1 s).2 with
+    | none => rfl
+    | some x =>
+      exact congrArg (fun r => [(r, _)])
+        (congrArg (Option.getD · _) (Simulation.candidateRole_item S.vote pub.n (.propose s hs) _)).symm
   | act s k => rfl
-  | poll t => rfl
+  | poll t =>
+    refine Eq.trans ?_ (compile_act (goldilocks S pub) st _).symm
+    refine Prod.ext rfl ((List.map_congr_left fun x _ => ?_).trans List.map_map.symm)
+    exact congrArg (fun r => (r, _)) (Simulation.pollRole_eq S.vote pub.n x.1)
   | pollPropose t =>
-    change _ = withMempool st.2 _ ((goldilocks S pub).pollPropose st.1 t)
+    refine Eq.trans ?_ (compile_act (goldilocks S pub) st _).symm
+    change _ = withRoles _ (withMempool st.2 _ ((goldilocks S pub).pollPropose st.1 t))
     rw [goldilocks_pollPropose_eq]
     by_cases hn : 1 ≤ pub.n
     · rw [dite_eq_left hn]; rfl
@@ -120,18 +131,16 @@ theorem goldilocksFamily_eq (S : Setup) : goldilocksFamily S = compiled (goldilo
   funext pub
   have h1 := selSpec_eq (S := S) (pub := pub)
   have h2 := role_eq (S := S) (pub := pub)
-  have h3 := cand_eq (S := S) (pub := pub)
   have h4 := gossip_eq (S := S) (pub := pub)
   have h5 := act_eq (S := S) (pub := pub)
   have h6 := deliver_eq (S := S) (pub := pub)
   have h7 := duties_eq (S := S) (pub := pub)
   change goldilocksFamily S pub = { goldilocksFamily S pub with
     selSpec := (compiled (goldilocks S) pub).selSpec, role := (compiled (goldilocks S) pub).role
-    candidateRole := (compiled (goldilocks S) pub).candidateRole
     gossip := (compiled (goldilocks S) pub).gossip, act := (compiled (goldilocks S) pub).act
     deliverDuties := (compiled (goldilocks S) pub).deliverDuties
     duties := (compiled (goldilocks S) pub).duties }
-  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← h7]
+  rw [← h1, ← h2, ← h4, ← h5, ← h6, ← h7]
 
 /-- Correctness of a family with leaders `L` moves along an equality of families. -/
 private theorem correct_congr {O : OutputSchema} {F G : ProtocolFamily O} (e : F = G)
