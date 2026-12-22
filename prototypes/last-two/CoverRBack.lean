@@ -7,7 +7,7 @@ open Consensus.Model (Public Key Obj Msg Event pubOf Membership)
 open Consensus.ModelR
 namespace CoverRBack
 variable {O : OutputSchema}
-/-- An old protocol, in the new form. -/
+/-- A new protocol, in the old form. -/
 abbrev conv {pub : Public} {Out : Type} (P : ModelR.Protocol pub Out) : Model.Protocol pub Out where
   State := P.State
   Role := P.Role
@@ -41,7 +41,7 @@ abbrev convF (F : ModelR.ProtocolFamily O) : Model.ProtocolFamily O := fun pub =
 
 variable {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
-/-- The old run `r`, as a run of the new model. -/
+/-- A new run `r`, as a run of the old model. -/
 abbrev runB (r : Run F E) :
     Model.Run (convF F) E where
   faultyAt := r.faultyAt
@@ -57,7 +57,7 @@ abbrev runB (r : Run F E) :
 
 variable (r : Run F E)
 
-/-- A node of today's run, as one of the new run. -/
+/-- A node of a run of the new model, as one of the run in the old. -/
 abbrev nd (n : Node (protoOf F E)) : Model.Node (Model.protoOf (convF F) E) := ⟨n.st, n.seen⟩
 
 theorem release_eq (k : Key (pubOf E)) (cs : List (protoOf F E).Object) :
@@ -241,7 +241,7 @@ theorem observed_eq : (∀ g v i, (runB r).readIdx g v i = r.readIdx g v i) ∧
     exact congrArg (fun q => (⟨q, r.receives, r.inbox, (protoOf F E).slow⟩ :
       CommLog V (protoOf F E).Object)) hrel
 
-/-- **A valid run of the old model is valid in the new model.** -/
+/-- **A valid run of the new model is valid in the old model.** -/
 theorem valid_eq (hv : r.ExecutionValid) : (runB r).ExecutionValid := by
   refine ⟨hv.horizon_nonneg, hv.sorted, hv.nodup, hv.in_horizon, hv.honest_only, hv.tick_total,
     hv.tick_awake, hv.deliver_awake, hv.restart_at_wake, hv.wake_restart, ?_, hv.selValid,
