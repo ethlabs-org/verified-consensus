@@ -55,18 +55,17 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # Older fast locks and the deadline prefix at a warm proposal, without a seed
 
 `OlderFastStatusCarryEff r Q` (over effective lock targets, `effTarget`) at an honest proposal `Q`
-of a frame window with `s₀ + 2k ≤ Q.slot`, as in the seeded `olderFastStatusCarry_of_window`, the
-seed's floor `B.slot` replaced by `s₀ + k`: a fast lock live at `Q` has slot at least `Q.slot − k ≥
-s₀ + k`. The effective carry of the written locks of that floor is named (`hX1`: later honest
-ballots extend each written lock's effective target), as are the proposer-specific facts the seed
-gave: its call's finalized block below the previous slot's honest HEAD targets
-(`ProposerFloorPrev`), and an older live fast lock's line in the proposer's viable frame
-(`OlderWindowLockLine`). The finalized block's comparability with such a lock's target is seedless
-(`callFloor_head_comparable_of_window` at the lock's counted ballot). The deadline prefix callbacks
-(`deadline_prefix_of_frameWindow_warm`) follow the same pattern: an older stored lock whose
-effective target is the raw one is carried by `hX1`, and the cover of the proposer's anchor below
-a demoted older lock is a named input (`hDemoted`): the proposal is below the anchor's line by the
-proposer's walk, so what remains is the casters' agreement. -/
+of a frame window with `s₀ + 2k ≤ Q.slot`, with a seed's floor `B.slot` replaced by `s₀ + k`: a fast
+lock live at `Q` has slot at least `Q.slot − k ≥ s₀ + k`. The effective carry of the written locks
+of that floor is named (`hX1`: later honest ballots extend each written lock's effective target), as
+are the proposer-specific facts the seed gave: its call's finalized block below the previous slot's
+honest HEAD targets (`ProposerNodeFloorPrev`), and an older live fast lock's line in the proposer's
+viable frame (`OlderWindowLockLine`). The finalized block's comparability with such a lock's target
+is seedless (`callFloor_head_comparable_of_window` at the lock's counted ballot). The deadline
+prefix callbacks (`deadline_prefix_of_frameWindow_warm_at`) follow the same pattern: an older stored
+lock whose effective target is the raw one is carried by `hX1`, and the cover of the proposer's
+anchor below a demoted older lock is a named input (`hDemoted`): the proposal is below the anchor's
+line by the proposer's walk, so what remains is the casters' agreement. -/
 
 public section
 
@@ -496,12 +495,12 @@ private theorem farm_of_transfer {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
   rfl
 
 open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_window` with floor `s₀ + k`): the status, child and end callbacks of an honest
-deadline cast of `Q`, given the eligibility inputs of the cast, the effective carry of the written
-locks of that floor (`hX1`), the proposer's finalized block below the previous slot's honest HEAD
-targets (`hFB`), the cover from a slot-`k` proposer lock (`hSame`), and the cover of an anchor
-below an older proposer lock whose target `effTarget` demotes (`hDemoted`). -/
+/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed** (floor
+`s₀ + k`): the status, child and end callbacks of an honest deadline cast of `Q`, given the
+eligibility inputs of the cast, the effective carry of the written locks of that floor (`hX1`), the
+proposer's finalized block below the previous slot's honest HEAD targets (`hFB`), the cover from a
+slot-`k` proposer lock (`hSame`), and the cover of an anchor below an older proposer lock whose
+target `effTarget` demotes (`hDemoted`). -/
 private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -728,12 +727,11 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : HealthyRun 
   exact deadline_prefix_of_cover hFrame.coherent.1 S E hS hE hCount hDomain
 
 open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_window_warm` with the anchor's line to the proposal derived). When the
-proposer's anchor `ap` is rooted in the cast frame, it is below the proposer's walk head
-(`headWalk_extends`), whose beacon `Q` binds (`proposed_read_walk`), so below `⟨Q, PENDING⟩` in
-the run and then in the cast frame (`runExtends_in_cast`);
-otherwise the three callbacks are vacuous. -/
+/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed** (the
+anchor's line to the proposal is derived). When the proposer's anchor `ap` is rooted in the cast
+frame, it is below the proposer's walk head (`headWalk_extends`), whose beacon `Q` binds
+(`proposed_read_walk`), so below `⟨Q, PENDING⟩` in the run and then in the cast frame
+(`runExtends_in_cast`); otherwise the three callbacks are vacuous. -/
 private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -921,11 +919,10 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : HealthyRun
     hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hapq hLine hReady hSame hDemoted hFarm
 
 open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_frameWindow` with floor `s₀ + k`: `deadline_prefix_of_window_warm'` with the
-cover from a slot-`k` proposer lock, `deadline_prefix_same_slot_cover`). Named inputs: the
-effective carry of the written locks of floor `s₀ + k` (`hX1`), the proposer's floor `hFB`, and
-the cover of an anchor below a demoted older proposer lock (`hDemoted`). -/
+/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed** (floor
+`s₀ + k`), with the cover from a slot-`k` proposer lock, `deadline_prefix_same_slot_cover`). Named
+inputs: the effective carry of the written locks of floor `s₀ + k` (`hX1`), the proposer's floor
+`hFB`, and the cover of an anchor below a demoted older proposer lock (`hDemoted`). -/
 private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -1030,10 +1027,10 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRu
 
 open Goldilocks Classical in
 /-- **The deadline walk follows the proposer's prefix at a warm proposal's deadline cast, with no
-floor input**: `deadline_prefix_of_frameWindow_warm` without the proposer's floor `hFB`, for a cast
-at the deadline `ts(Q.slot) + Δ`. When the proposer's anchor is its finalized root, or a lock
-target moved to it, and is rooted in the cast frame, it is the cast frame's finalized root
-(`anchor_eq_castFrameF`, from `proposer_finalized_below_call`), and every callback is vacuous. -/
+floor input** (no `hFB`), for a cast at the deadline `ts(Q.slot) + Δ`. When the proposer's anchor is
+its finalized root, or a lock target moved to it, and is rooted in the cast frame, it is the cast
+frame's finalized root (`anchor_eq_castFrameF`, from `proposer_finalized_below_call`), and every
+callback is vacuous. -/
 theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun

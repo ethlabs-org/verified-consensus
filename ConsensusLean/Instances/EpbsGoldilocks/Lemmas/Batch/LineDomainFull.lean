@@ -5,11 +5,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
 /-! # The voter's walk domain holds a FULL candidate's line
 
-`walkDomain_of_line_full`: the conjunct-4 form of `walkDomain_of_line`. Every node between `F` and
-`⟨b, FULL⟩` is in the recorded walk domain when the line to `⟨b, PENDING⟩` is (the hypotheses of
-`walkDomain_of_line`) and `⟨b, FULL⟩` itself is in the domain over the frozen tree and passes its
-status checks (an early stamp or a current-slot descendant, and the frozen receipts of a fresh
-FULL edge). -/
+The conjunct-4 form of `walkDomain_of_line`. Every node between `F` and `⟨b, FULL⟩` is in the
+recorded walk domain when the line to `⟨b, PENDING⟩` is (the hypotheses of `walkDomain_of_line`) and
+`⟨b, FULL⟩` itself is in the domain over the frozen tree and passes its status checks (an early
+stamp or a current-slot descendant, and the frozen receipts of a fresh FULL edge). -/
 
 public section
 

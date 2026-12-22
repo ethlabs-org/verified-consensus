@@ -8,13 +8,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusChoice
 
 /-! # A FULL older split at a read anchored at its PENDING node
 
-At a read whose anchor is the PENDING node of a beacon `X` of the frame, the raw walk splits
-`X` first. When `X` is an older split (its slot at least two below the read's), the split is
+At a read whose anchor is the PENDING node of a beacon `X` of the frame, the raw walk splits `X`
+first. When `X` is an older split (its slot at least two below the read's), the split is
 `olderStatus` on the read's latest view, which takes FULL when FULL is in the walk domain, has a
-strict majority of the view's participants (equivocators credited), and scores at least EMPTY
-(`outputHead_full_of_older_scores`). A carried cover of the latest view, members equivocating
-or holding a resolved ballot above `⟨X, FULL⟩` and outweighing the participants outside it with
-its own equivocations, gives that majority (`outputHead_full_of_older_cover`). -/
+strict majority of the view's participants (equivocators credited), and scores at least EMPTY. A
+carried cover of the latest view, members equivocating or holding a resolved ballot above `⟨X,
+FULL⟩` and outweighing the participants outside it with its own equivocations, gives that majority
+(`outputHead_full_of_older_cover`). -/
 
 public section
 

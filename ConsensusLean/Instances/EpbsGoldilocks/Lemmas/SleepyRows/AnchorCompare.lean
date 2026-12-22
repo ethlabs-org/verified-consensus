@@ -104,8 +104,8 @@ theorem rawFrame_wellFormed :
   rw [hF] at h
   exact extends_raw_of_erase h
 
-/-- **The anchor of the raw frame and state at an honest cut is comparable with a frame node
-below an event** (the raw form of `anchor_comparable_atCut`). -/
+/-- **The anchor of the raw frame and state at an honest cut is comparable with a frame node below
+an event**. -/
 theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →

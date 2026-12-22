@@ -42,9 +42,8 @@ unanimity, at a reader's later ready cut `k` past `d = ts(B.slot) + 6Δ`:
   (adversarial checks §66): every honest row above the reset height is sourced by a reset-family
   lock comparable with the source, so the floor is below `x`'s beacon and that beacon has a
   viable descendant on `x`'s refined line;
-* `laterWalk_of_line`: the raw-walk premises of the later score window
-  (`healedHeadCovers_of_later_window`) for a node `x` below a held honest beacon `b` whose
-  line every later horizon-honest ballot keeps (`LineKeptByHonest`), given `x` compatible with
+* the raw-walk premises of the later score window for a node `x` below a held honest beacon `b`
+  whose line every later horizon-honest ballot keeps (`LineKeptByHonest`), given `x` compatible with
   the live stored locks. -/
 
 public section
@@ -388,14 +387,14 @@ private theorem extends_terminal {n : Nat} {Φ : Frame n} {w : Node} {ρ : Nat} 
   · exact (hst hp).elim
 
 open Goldilocks FGProjection.RunCuts in
-/-- **The later window's raw walk on a healed line** (adversarial checks §66, the consumer form
-of `laterWalk_of_line`). At an honest cut `k` by `z`, let `x` be below a healed source `x′`, with
-beacon `X` in the reader's store above the reset height and of slot at most the read's, and `x`
-compatible with every live rooted stored lock. For a FULL or EMPTY `x`, let `X` be older than the
-read's slot, held FULL when one slot old, and payload-ready when FULL and a viable head. If the
-floor does not cover `x`, the floor is below `x`, `x` is rooted in the raw frame, comparable with
-the anchor, and the walk from the anchor to `x` has domain and splits: the floor is below `X`
-(`healedLine_floor`), and `X` has a viable descendant on `x`'s line (`healedLine_viable`). -/
+/-- **The later window's raw walk on a healed line** (adversarial checks §66). At an honest cut `k`
+by `z`, let `x` be below a healed source `x′`, with beacon `X` in the reader's store above the reset
+height and of slot at most the read's, and `x` compatible with every live rooted stored lock. For a
+FULL or EMPTY `x`, let `X` be older than the read's slot, held FULL when one slot old, and
+payload-ready when FULL and a viable head. If the floor does not cover `x`, the floor is below `x`,
+`x` is rooted in the raw frame, comparable with the anchor, and the walk from the anchor to `x` has
+domain and splits: the floor is below `X` (`healedLine_floor`), and `X` has a viable descendant on
+`x`'s line (`healedLine_viable`). -/
 theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) (hSt : EffStatusCarried r (ResetSources r g z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g z b z P)

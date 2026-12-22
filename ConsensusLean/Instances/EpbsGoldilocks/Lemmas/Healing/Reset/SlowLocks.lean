@@ -9,9 +9,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
 
 `OlderSlowCarry r b`: every slow lock of slot in `[b.slot − k, b.slot − 2]` held at an honest cut
 before `ts(b.slot)` has its target refined-below `⟨b, PENDING⟩`. The slow half of the older-lock
-carry that item 10's lock lines consume (`OlderFastBeaconCarry`, `OlderFastStatusCarry` are the
-fast half, Reset/FastLocks.lean). Slow locks of slots `b.slot − 1` and `b.slot` are not held
-before the cast (`no_prevSlot_slowLock`, `slowLock_late`). -/
+carry that item 10's lock lines consume (`OlderFastBeaconCarry` and the fast status carry are the
+fast half, Reset/FastLocks.lean). Slow locks of slots `b.slot − 1` and `b.slot` are not held before
+the cast (`no_prevSlot_slowLock`, `slowLock_late`). -/
 
 public section
 

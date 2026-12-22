@@ -16,9 +16,9 @@ import Mathlib.Tactic.Ring
 
 /-! # The proposer's readiness of a rival FULL edge
 
-The rival-FULL premise `hSplitF` of `walk_eq_pending_of_proposer_comparisons` (a cast-domain
-FULL rival `⟨B, FULL⟩` that passes the replay's gate is in the proposer's domain) from
-`splitF_of_frames_gated` and the proposer's readiness of `B` at its read at `ts(k+1)`.
+The rival-FULL premise of the deadline replay (a cast-domain FULL rival `⟨B, FULL⟩` that passes the
+replay's gate is in the proposer's domain) from the proposer's readiness of `B` at its read at
+`ts(k+1)`.
 
 Readiness comes from a *payload sample* of `B` by `T₀ = ts(k) + 2Δ` (`PayloadSample`): an
 envelope binding `B` sent or admitted by an honest node by `T₀`, with `B`'s payload available by
@@ -278,10 +278,9 @@ theorem payloadSample_of_receipts (hv : (epbsSystem ep V).Valid r)
     hav, hτ.le⟩
 
 /-- **A payload sample by `T₀` with `T₀ + Δ` at most the slot start is ready at the proposal's
-read.** The sharp form of `proposalRead_ready_of_sample`: the relayed envelope's first receipt
-at the proposer is before `T₀ + Δ`, so the service's sampling deadline is `T₀ + Δ`
-(`SampleDeadline`). The proposer is honest at its tick, awake on
-`[w, T₀ + Δ]` with `0 ≤ w ≤ T₀`, and restarts only by `T₀`; the GST is at most `T₀`. -/
+read.** The relayed envelope's first receipt at the proposer is before `T₀ + Δ`, so the service's
+sampling deadline is `T₀ + Δ` (`SampleDeadline`). The proposer is honest at its tick, awake on `[w,
+T₀ + Δ]` with `0 ≤ w ≤ T₀`, and restarts only by `T₀`; the GST is at most `T₀`. -/
 theorem proposalRead_ready_sharp (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) {g z : Time}
     (hnet : NetService r g z) {i k : Nat} {C : Beacon (Fintype.card V)}

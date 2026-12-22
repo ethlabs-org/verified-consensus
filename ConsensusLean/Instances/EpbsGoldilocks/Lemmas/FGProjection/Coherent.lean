@@ -7,11 +7,11 @@ public section
 
 /-! # The honest blocks of an ePBS run are coherent
 
-Every block a node holds while honest is genesis or a wire proposal of the run
-(`honest_block_prov`): the node's final tree contains it, and the provenance invariant ties it to
-a seen item object, a part of a communicated object. Without an observed hash collision, wire
-proposals are determined by their roots (`Family.wire_proposal_unique`), so roots are injective
-on the honest blocks; slots increase along their parent edges because each tree is coherent. -/
+Every block a node holds while honest is genesis or a wire proposal of the run: the node's final
+tree contains it, and the provenance invariant ties it to a seen item object, a part of a
+communicated object. Without an observed hash collision, wire proposals are determined by their
+roots (`Family.wire_proposal_unique`), so roots are injective on the honest blocks; slots increase
+along their parent edges because each tree is coherent. -/
 
 namespace Consensus.EpbsGoldilocks.FGProjection.RunCuts
 

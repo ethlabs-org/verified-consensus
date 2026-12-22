@@ -24,14 +24,13 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The proposal is in a Sleepy deadline cast frame
 
-The Sleepy supplier of `DeadlineCastMem` (`deadlineCastMem_sleepy`), as the healthy
-`proposal_mem_cast_frame` with the pre-stop service in place of `NetService`. The cast's finalized
-block is below the proposal (`deadline_cast_floor_sleepy`): it is comparable with it
-(`castRoot_comparable`, given the earlier events compatible, `deadline_events_compatible`), and
-not strictly above it, since the post-event finalized block is not past the proposal
-(`floorNotPast_of_run`). The proposer's acceptance reaches the caster by the deadline, its last
-restart being before the slot (`head_cast_restarts`), so the proposal is in the call store, and
-above its finalized block it is in the cast frame. -/
+The Sleepy supplier of `DeadlineCastMem`, as the healthy `proposal_mem_cast_frame` with the pre-stop
+service in place of `NetService`. The cast's finalized block is below the proposal
+(`deadline_cast_floor_sleepy`): it is comparable with it (`castRoot_comparable`, given the earlier
+events compatible, `deadline_events_compatible`), and not strictly above it, since the post-event
+finalized block is not past the proposal (`floorNotPast_of_run`). The proposer's acceptance reaches
+the caster by the deadline, its last restart being before the slot (`head_cast_restarts`), so the
+proposal is in the call store, and above its finalized block it is in the cast frame. -/
 
 public section
 

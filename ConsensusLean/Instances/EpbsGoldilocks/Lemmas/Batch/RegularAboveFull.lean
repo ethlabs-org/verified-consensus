@@ -6,11 +6,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
 /-! # The regular confirmation above a FULL node, with the anchor on that node's line
 
-`regular_confirms_above` and `onChain_of_regular_above` ask the anchor before the tick to be
-comparable with every honest batch target. That suffices for PENDING but not for FULL: an
-equivocating slot-`σ` proposer can split the honest batch between two children of
-`x = ⟨b, FULL⟩`, so an anchor on one child is incomparable with the honest targets on the
-other, while both children still extend `x`.
+One could ask the anchor before the tick to be comparable with every honest batch target. That
+suffices for PENDING but not for FULL: an equivocating slot-`σ` proposer can split the honest batch
+between two children of `x = ⟨b, FULL⟩`, so an anchor on one child is incomparable with the honest
+targets on the other, while both children still extend `x`.
 
 Here the anchor need only be comparable with `x`. When the anchor is not below `x`, the
 confirmed candidate may be vetoed and then is not recorded, so the record before the tick must
@@ -30,9 +29,8 @@ open Goldilocks.AC (ACParams ETime)
 variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
 
 open Classical in
-/-- **Regular confirmation above `x` with the anchor on `x`'s line.** As
-`regular_confirms_above`, with the anchor comparable with `x` only, and the record before the
-tick at or above `x` whenever the anchor is not below `x`. -/
+/-- **Regular confirmation above `x` with the anchor on `x`'s line.** The anchor is comparable with
+`x` only, and the record before the tick is at or above `x` whenever the anchor is not below `x`. -/
 theorem regular_confirms_above_x (hTree : Φ.tree.Finite)
     (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {s : Nat} {x : Node}
     (hx : Confirmation.Candidate Φ s x) (hgen : x.root ≠ sp.genesisRoot)
@@ -163,11 +161,10 @@ end AC
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-/-- **Regular tick to the confirmed read of a status node, anchor on `x`'s line.** As
-`onChain_of_regular_above`, with the anchor before the tick comparable with `x = ⟨B, status⟩`
-only; `x` is above the finalized root of the tick's frame and every rooted stored lock before
-the tick is below the record (`storedLock_le_record_atCut`), so a vetoed confirmation still
-leaves the record above `x`. -/
+/-- **Regular tick to the confirmed read of a status node, anchor on `x`'s line.** The anchor before
+the tick is comparable with `x = ⟨B, status⟩` only; `x` is above the finalized root of the tick's
+frame and every rooted stored lock before the tick is below the record
+(`storedLock_le_record_atCut`), so a vetoed confirmation still leaves the record above `x`. -/
 theorem onChain_of_regular_above_x {r : (epbsSystem ep V).Run} {v : V} {T : Time}
     {B : Beacon (Fintype.card V)} {status : Status} {s : Nat}
     (A : State (Fintype.card V)) (Φ : Frame (Fintype.card V))

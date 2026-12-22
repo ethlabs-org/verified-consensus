@@ -29,14 +29,14 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The outage reader: later confirmations
 
-Every confirmation a post-recovery reader `y` makes at or after its regular gate `j` (the tick
-at `4Δs + 6Δ`, with `s` a restored slot) is comparable with the source read `a`. Each supporting
-HEAD is a restored cast by a signer retained ready at the confirmation's own event time `d`
-(never the read time), and is dispatched by slot: a cast of the first restored slot `j₁` uses
-`OutageFirstRestoredCast` (its arming lookback from `first_restored_cast_arming_lookback`, since
-`d` is at most the first restored gate, and the holder and live-fast lines up to the gate cut,
-which precedes the cast); a cast of a later slot uses `OutagePostWindowCarry`. Both contracts
-enter instantiated at the run and source read.
+Every confirmation a post-recovery reader `y` makes at or after its regular gate `j` (the tick at
+`4Δs + 6Δ`, with `s` a restored slot) is comparable with the source read `a`. Each supporting HEAD
+is a restored cast by a signer retained ready at the confirmation's own event time `d` (never the
+read time), and is dispatched by slot: a cast of the first restored slot `j₁` uses
+`OutageFirstRestoredCast` (its arming lookback from `first_restored_cast_arming_lookback`, since `d`
+is at most the first restored gate, and the holder and live-fast lines up to the gate cut, which
+precedes the cast); a cast of a later slot uses the post-window carry. Both contracts enter
+instantiated at the run and source read.
 
 * A raw regular result (even one vetoed by `y`) comes from a tally of a slot `q.slot ≥ s`, since
   its phase time is the event time, no earlier than the gate. The restored regular comparator
@@ -153,11 +153,10 @@ private theorem outage_start_signer_counts {r : (epbsSystem ep V).Run} {T b₀ b
   rw [Finset.card_union_of_disjoint hdis] at hcard
   omega
 
-/-- **First/successor dispatch for a restored cast.** A restored HEAD `v` cast by a signer
-retained ready at `d` extends the source read: at the first restored slot `j₁` through the
-first-slot bridge (`OutageFirstRestoredCast`), whose arming lookback holds because `d` is at most
-the first restored gate (`first_restored_cast_arming_lookback`); at a later slot through the
-post-window carry (`OutagePostWindowCarry`). -/
+/-- **First/successor dispatch for a restored cast.** A restored HEAD `v` cast by a signer retained
+ready at `d` extends the source read: at the first restored slot `j₁` through the first-slot bridge
+(`OutageFirstRestoredCast`), whose arming lookback holds because `d` is at most the first restored
+gate (`first_restored_cast_arming_lookback`); at a later slot through the post-window carry. -/
 private theorem outage_restored_cast_dispatch {r : (epbsSystem ep V).Run}
     {T b₀ b₁ : Time} {x : V} (hv : (epbsSystem ep V).Valid r)
     (hout : OutagePolicy r T b₀ b₁)
@@ -209,12 +208,12 @@ private theorem outage_restored_cast_dispatch {r : (epbsSystem ep V).Run}
   · exact carry v i hem (Or.inl hlt)
 
 open Classical in
-/-- **Later confirmations of a post-recovery reader.** Every confirmation `y` makes from its
-regular gate `j` on (regular, even if vetoed, or a successful optimistic selection) is
-comparable with the source read. Its supporting restored casts are dispatched by slot: the
-first restored slot through `OutageFirstRestoredCast` (with the holder and live-fast lines up to
-the gate cut), later slots through `OutagePostWindowCarry`. Readiness is taken at the
-confirmation's own event, never at the read time. -/
+/-- **Later confirmations of a post-recovery reader.** Every confirmation `y` makes from its regular
+gate `j` on (regular, even if vetoed, or a successful optimistic selection) is comparable with the
+source read. Its supporting restored casts are dispatched by slot: the first restored slot through
+`OutageFirstRestoredCast` (with the holder and live-fast lines up to the gate cut), later slots
+through the post-window carry. Readiness is taken at the confirmation's own event, never at the read
+time. -/
 theorem outage_reader_later_of_dispatch {r : (epbsSystem ep V).Run}
     {T b₀ b₁ t : Time} {x y : V} {s j : Nat}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (post : PostStopService r b₁)

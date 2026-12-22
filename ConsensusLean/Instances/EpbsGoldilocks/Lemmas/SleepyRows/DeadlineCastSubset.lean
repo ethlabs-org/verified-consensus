@@ -33,12 +33,11 @@ import ConsensusLean.Lemmas.Model.Laws
 
 /-! # The deadline cast of a held proposal's slot, the proposer's old tree included
 
-As `SleepyRows/DeadlineCast.lean`, with the deadline replay's tree equality replaced by
-inclusion and the walk-set condition on the caster's extra old blocks
-(`deadline_walk_of_proposer_replay_of_subset`): a healthy run does not give equality, since a
-faulty validator can show the caster alone a late block of an old slot. Inclusion and the
-walk-set condition are read above both finalized blocks: the caster may have finalized a newer
-block than the proposer. -/
+The deadline replay, with tree inclusion instead of equality and the walk-set condition on the
+caster's extra old blocks (`deadline_walk_of_proposer_replay_of_subset`): a healthy run does not
+give equality, since a faulty validator can show the caster alone a late block of an old slot.
+Inclusion and the walk-set condition are read above both finalized blocks: the caster may have
+finalized a newer block than the proposer. -/
 
 public section
 
@@ -244,10 +243,10 @@ private theorem own_not_pooled (hv : (epbsSystem ep V).Valid r)
       hlow
   · exact hguard
 
-/-- **The cast witness of the subset replay**: the caster's actual walk input, keeping its
-blocks (up to erasure) in the next cut (C-AC's `walkInput_of_head_cast_kept`), with the
-proposal unique in it (`uniqueProposal_of_castReceipts`) and its FULL ancestors ready, given a
-readiness supplier on every input that keeps the cut's payload receipts. -/
+/-- **The cast witness of the subset replay**: the caster's actual walk input, keeping its blocks
+(up to erasure) in the next cut, with the proposal unique in it (`uniqueProposal_of_castReceipts`)
+and its FULL ancestors ready, given a readiness supplier on every input that keeps the cut's payload
+receipts. -/
 theorem castWitness_of_ready (hv : (epbsSystem ep V).Valid r) {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) {y : V} {j : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)

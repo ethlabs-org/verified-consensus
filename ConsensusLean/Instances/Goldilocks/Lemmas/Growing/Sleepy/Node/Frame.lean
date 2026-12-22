@@ -9,11 +9,11 @@ public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: honest rows and their sources
 
-`HonestRowsSourcedAt tr H G y i`: every attestation of a block in the tree of `y` before cut `i`
-whose signer is honest at `tr.time i` has a source satisfying `G`, held by a node honest at
-`tr.time i` at a cut `k ≤ i` (the signers and the source holder are classified at the reading cut,
-Lemma G). The frame lemmas of `Compose/Sleepy/Frame` lift at the cut's time `d = tr.time i`, with
-`2 f_d < n`; their honest sources are held while honest at `d` (`IsHonestSourceAt`). -/
+Every attestation of a block in the tree of `y` before cut `i` whose signer is honest at `tr.time i`
+has a source satisfying `G`, held by a node honest at `tr.time i` at a cut `k ≤ i` (the signers and
+the source holder are classified at the reading cut, Lemma G). The frame lemmas of
+`Compose/Sleepy/Frame` lift at the cut's time `d = tr.time i`, with `2 f_d < n`; their honest
+sources are held while honest at `d` (`IsHonestSourceAt`). -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 

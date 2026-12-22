@@ -45,14 +45,13 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 /-! # The deadline replay with a larger caster tree
 
-`deadline_walk_of_proposer_replay_of_ready` assumes the caster's and the proposer's frames agree
-on every block of slot at most `k`. A healthy run does not give that: honest nodes accept
-old-slot blocks (`Spec/Family.lean`, only future-slot items are ignored), so a faulty validator
-can show the caster alone a late block of an old slot. Here the proposer's old tree is only
-included in the caster's. Every extra old block of the caster has a PENDING stamp at or after
-the freeze of the cast's slot on the cast's walk input, and no descendant of the cast's slot in
-the caster's frame, so the restricted walk set of the voter's walk (`AC.walk`) excludes it and
-it is never eligible.
+A replay could assume that the caster's and the proposer's frames agree on every block of slot at
+most `k`. A healthy run does not give that: honest nodes accept old-slot blocks (`Spec/Family.lean`,
+only future-slot items are ignored), so a faulty validator can show the caster alone a late block of
+an old slot. Here the proposer's old tree is only included in the caster's. Every extra old block of
+the caster has a PENDING stamp at or after the freeze of the cast's slot on the cast's walk input,
+and no descendant of the cast's slot in the caster's frame, so the restricted walk set of the
+voter's walk (`AC.walk`) excludes it and it is never eligible.
 
 The caster may also have finalized a newer block `T` than the proposer (late finality at the
 caster). Then the caster's tree holds nothing below `T`; inclusion is needed only above `T`, the
@@ -645,9 +644,8 @@ theorem proposer_full_domain_of_viableTree {sp : Goldilocks.AC.ACParams} {q : Ta
   simp only [true_or, ite_true]
   exact ⟨C, hC, rfl, Or.inr ⟨fun _ => hReady, hV⟩⟩
 
-/-- **An earlier line edge of the cast replays the proposer's comparison**, the proposer's old
-tree included in the caster's: as `earlier_child_best_of_proposer`, with rivals reflected
-through the voter's walk set. -/
+/-- **An earlier line edge of the cast replays the proposer's comparison**, the proposer's old tree
+included in the caster's, with rivals reflected through the voter's walk set. -/
 theorem earlier_child_best_of_proposer_subset {sp : Goldilocks.AC.ACParams} {p q : Tally sp.n}
     {P A : State sp.n} (hP : WalkInput sp p true P) (hA : WalkInput sp q false A)
     {ap aq dp dq} (hp : p.walkDomain = some (ap, dp)) (hq : q.walkDomain = some (aq, dq))
@@ -720,9 +718,8 @@ theorem earlier_child_best_of_proposer_subset {sp : Goldilocks.AC.ACParams} {p q
       · exact hm
     exact Or.inl (by omega)
 
-/-- **At the final edge, no older voter rival passes the gate**, the proposer's old tree
-included in the caster's: as `final_child_best_of_proposer_tip`, with rivals reflected through
-the voter's walk set. -/
+/-- **At the final edge, no older voter rival passes the gate**, the proposer's old tree included in
+the caster's, with rivals reflected through the voter's walk set. -/
 theorem final_child_best_of_proposer_tip_subset {sp : Goldilocks.AC.ACParams}
     {p q : Tally sp.n} {P A : State sp.n} (hP : WalkInput sp p true P)
     (hA : WalkInput sp q false A) {ap aq dp dq} (hp : p.walkDomain = some (ap, dp))
@@ -780,11 +777,11 @@ theorem extends_proposer_tip_of_line {n : Nat} {Φ Ψ : Frame n}
   have hz : z = ⟨B.root, st⟩ := (Node.mk.injEq ..).mpr ⟨hDz.symm, hst⟩
   exact extends_reflect_of_line hRoot hB hLineB (hz ▸ hxz)
 
-/-- **The recorded cast walk reaches the proposal from a checkpoint**, the two frames sharing
-their old blocks above `G`: as `walk_eq_pending_of_proposer_comparisons`, with the cast line
-below the proposal and the voter's walk set above `G` shared instead of the whole old tree. The
-cast walk reaches the checkpoint `c`, which lies after the proposer's anchor and above `G`; each
-older split after it replays from the two domains and the shared scores. -/
+/-- **The recorded cast walk reaches the proposal from a checkpoint**, the two frames sharing their
+old blocks above `G`, with the cast line below the proposal and the voter's walk set above `G`
+shared instead of the whole old tree. The cast walk reaches the checkpoint `c`, which lies after the
+proposer's anchor and above `G`; each older split after it replays from the two domains and the
+shared scores. -/
 theorem walk_eq_pending_of_proposer_checkpoint {sp : Goldilocks.AC.ACParams}
     {p q : Tally sp.n}
     {P A : State sp.n} (hP : WalkInput sp p true P) (hA : WalkInput sp q false A)
@@ -1059,10 +1056,10 @@ theorem walk_eq_pending_of_proposer_checkpoint {sp : Goldilocks.AC.ACParams}
     exact final_child_best_of_proposer_tip_subset hP hA hp hq hΦ hΨ hB hRp hQ hQs hBind hSlots
       hUnique hPFin hFp hRooted hShare hRawS hViable hRV hNe hBfl (hst'.symm ▸ hTip) hCard hCd
 
-/-- **The deadline replay result, the split inputs read on the proposer's line**: as
-`DeadlineReplayWithRivalGate`, with the FULL and EMPTY rival transports guarded by the
-proposer's walk from its anchor (`Extends p.frame ap`) instead of the caster's frame, so that
-they also reach splits above a finalized block of the caster newer than the proposer's. -/
+/-- **The deadline replay result, the split inputs read on the proposer's line**, with the FULL and
+EMPTY rival transports guarded by the proposer's walk from its anchor (`Extends p.frame ap`) instead
+of the caster's frame, so that they also reach splits above a finalized block of the caster newer
+than the proposer's. -/
 abbrev DeadlineReplaySubsetFor {sp : Goldilocks.AC.ACParams} (P A : State sp.n) (k : Nat)
     (p q : Tally sp.n) (Q : Beacon sp.n) (h : HeadVote sp.n) (post : State sp.n) : Prop :=
   ∃ ap aq dp dq, WalkInput sp q false A ∧
@@ -1102,13 +1099,12 @@ abbrev DeadlineReplaySubsetFor {sp : Goldilocks.AC.ACParams} (P A : State sp.n) 
     h.target = ⟨Q.root, .pending⟩)
 
 /-- **The deadline replay, the proposer's old tree included in the caster's above both finalized
-blocks.** As `deadline_walk_of_proposer_replay_of_ready_with_empty`, with tree equality
-replaced by inclusion and the freeze condition on the caster's extra old blocks. When the caster
-finalized a block newer than the proposer's (it is in the proposer's tree), inclusion and the
-freeze condition are needed only above it, the two frames must agree on roots, and the replay
-starts there. Viability is needed only from the caster to the proposer, and for the proposal's
-parent at the caster; an older split whose parent is viable at the proposer alone needs the
-caster's FULL majority or a larger EMPTY score. -/
+blocks.** Tree inclusion and the freeze condition on the caster's extra old blocks replace tree
+equality. When the caster finalized a block newer than the proposer's (it is in the proposer's
+tree), inclusion and the freeze condition are needed only above it, the two frames must agree on
+roots, and the replay starts there. Viability is needed only from the caster to the proposer, and
+for the proposal's parent at the caster; an older split whose parent is viable at the proposer alone
+needs the caster's FULL majority or a larger EMPTY score. -/
 theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {i j k : Nat} {y : V} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)

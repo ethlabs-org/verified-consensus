@@ -11,11 +11,11 @@ public section
 
 /-! # Goldilocks AC: shared helpers for the AC proofs
 
-Blocks by root (`lookup`, `InTree`, `AncR`), ancestry in a frame, and the extended time line.
-The viable ancestor of claims G0.4 (frame) (`viableAncestor_spec`, `viableAncestor_self`, for
-every AC payload type) is proved here: `Lemmas.Common` cannot import `Spec.Frame`. A successful
-optimistic selection is guarded by its slot and time and picks a block of the tree
-(`optimisticSelect_guard`, `optimisticSelect_mem_tree`). -/
+Blocks by root (`lookup`, `InTree`, `AncR`), ancestry in a frame, and the extended time line. The
+viable ancestor of claims G0.4 (frame) (`viableAncestor_spec`, `viableAncestor_self`, for every AC
+payload type) is proved here: `Lemmas.Common` cannot import `Spec.Frame`. A successful optimistic
+selection is guarded by its slot and time and picks a block of the tree
+(`optimisticSelect_mem_tree`). -/
 
 namespace Consensus.Goldilocks.AC
 

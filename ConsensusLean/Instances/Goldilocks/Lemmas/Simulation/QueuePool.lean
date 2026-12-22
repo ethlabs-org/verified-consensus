@@ -15,9 +15,8 @@ public section
 /-! # Vote-forward envelopes in the vote pool
 
 Every pending admission envelope keeps its vote in the stored pool: through the shape handlers,
-every duty prefix (`runDuties_voteForward_in_pool`) and delivery processing
-(`delivery_voteForward_in_pool`); the stored pool only grows along a duty prefix
-(`runDuties_pool_subset`). -/
+every duty prefix and delivery processing (`delivery_voteForward_in_pool`); the stored pool only
+grows along a duty prefix (`runDuties_pool_subset`). -/
 
 namespace Consensus.Goldilocks.Simulation
 open AsChainShape

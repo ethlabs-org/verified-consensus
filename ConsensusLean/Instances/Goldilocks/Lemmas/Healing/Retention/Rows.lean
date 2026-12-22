@@ -7,9 +7,8 @@ public section
 /-! # Goldilocks Healing, HR.4: honest ancestry, stored fast locks and joined writes
 
 Run facts read by the retention and growing-fault source arguments: honest ancestry in a node's
-store (`store_anc_of_honest_anc`, `σ_eq_honest`), a frame's tree in the
-caller's store (`mem_tree_of_frame`), the stored block of a fast lock (`storedFastLock_mem`) and a
-joined fast-lock write (`joinedAt_of_fastLockAt`). -/
+store (`store_anc_of_honest_anc`, `σ_eq_honest`), a frame's tree in the caller's store
+(`mem_tree_of_frame`), and a joined fast-lock write (`joinedAt_of_fastLockAt`). -/
 
 namespace Consensus.Goldilocks.Healing
 

@@ -45,10 +45,9 @@ public section
 
 /-! # The window status step for the written locks: family inputs
 
-The status step's family-specific inputs over `WrittenAny r B.slot z` in the frame window with
-the seed `B`, `z = ts N + 2Δ`: the finalized case (`olderFast_statusFinalCase_of_seed`, whose
-counted ballot comes from `writtenAny_counted`), and step D with the slow targets in the
-proposer's frame discharged (`slowTargetInProposerFrame_of_window`). -/
+The status step's family-specific inputs over `WrittenAny r B.slot z` in the frame window with the
+seed `B`, `z = ts N + 2Δ`: the finalized case (whose counted ballot comes from
+`writtenAny_counted`), and step D with the slow targets in the proposer's frame discharged. -/
 
 namespace Consensus.EpbsGoldilocks
 

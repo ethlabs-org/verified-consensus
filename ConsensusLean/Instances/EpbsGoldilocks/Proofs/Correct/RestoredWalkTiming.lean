@@ -57,12 +57,12 @@ input before `freeze (s + 1) = ts s + 3Δ`, or is below a current-slot block of 
 above the finalized block (`restored_cast_named_line_before_freeze`).
 
 The route splits in three:
-* `restored_row_entry_supporter`: the row's toFG source is below a live fast lock, whose quorum
-  has an honest supporter `b` with `E ⪯ b.target`, emitted no later than the row's release;
+* the entry's supporter: the row's toFG source is below a live fast lock, whose quorum has an honest
+  supporter `b` with `E ⪯ b.target`, emitted no later than the row's release;
 * `restored_named_line_of_older_supporter` (`b.slot ≤ s`): `b`'s caster held its target block by
   `ts s + Δ`, and post-stop service relays it to `y` before the freeze;
-* `restored_named_line_of_current_supporter` (`b.slot = s + 1`): the row was signed at
-  `ts (s + 1)`, and the supporters' current-slot block above `E` reaches `y` before its cast. -/
+* a current supporter (`b.slot = s + 1`): the row was signed at `ts (s + 1)`, and the supporters'
+  current-slot block above `E` reaches `y` before its cast. -/
 
 public section
 

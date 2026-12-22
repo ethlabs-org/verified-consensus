@@ -107,8 +107,7 @@ theorem openingBatchInputHeads_iff {g z : Time} {B : Beacon (Fintype.card V)} {y
       (B ∈ Ψ.tree ∧ ∀ C ∈ L.node.fg.tree, Ψ.Anc Ψ.F C → Ψ.Anc C B →
         C ∈ Ψ.viableTree L.node.fg.tree)) := Iff.rfl
 
-/-- **The batch half of opening protection, consumer form** (`healed_opening_batch` with
-`protectedPrefixAt_batch_targets`). -/
+/-- **The batch half of opening protection, consumer form** (`protectedPrefixAt_batch_targets`). -/
 theorem healed_opening_batch_heads (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)

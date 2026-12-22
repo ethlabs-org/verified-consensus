@@ -7,13 +7,12 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
 /-! # Two regular majorities share a counted ballot
 
-The counting core of `no_conflicting_majorities` (X4,
-ConsensusLeanTest/EpbsGoldilocks/G4aRejection/G4aPersistence.lean): two views `P` and `Q`, each
-of which holds the other's resolved support (relay of the supporters before the other's read),
-whose scores for `p` and `q` are strict majorities of their participants, have a counted ballot
-in common. A signer counted on both sides has a single held ballot in each view, and its counted
-ballot on one side is held on the other, so both count the same ballot. Two disjoint counted sets
-would both lie among the participants of each view, so each would exceed the other. -/
+The counting core of the comparison of two regular majorities: two views `P` and `Q`, each of which
+holds the other's resolved support (relay of the supporters before the other's read), whose scores
+for `p` and `q` are strict majorities of their participants, have a counted ballot in common. A
+signer counted on both sides has a single held ballot in each view, and its counted ballot on one
+side is held on the other, so both count the same ballot. Two disjoint counted sets would both lie
+among the participants of each view, so each would exceed the other. -/
 
 public section
 
@@ -145,10 +144,10 @@ theorem quorum_meets_majority {n : Nat} {α : Type} (Q : Declaration n α) (X : 
     have hB' : Q.participants.card < 2 * B.card := hQ
     omega
 
-/-- **Two optimistic quorums share a ballot** (X4's `same_slot_impossible`). Let `X` and `Y` be
-ballots satisfying `p` and `q`, each with signers at least three quarters of `c`, all signers in a
-seat set `C` of at most `c` seats of which fewer than half are faulty (`F`), and let a signer
-outside `F` have one ballot among `X ∪ Y`. Then one ballot satisfies both. -/
+/-- **Two optimistic quorums share a ballot**. Let `X` and `Y` be ballots satisfying `p` and `q`,
+each with signers at least three quarters of `c`, all signers in a seat set `C` of at most `c` seats
+of which fewer than half are faulty (`F`), and let a signer outside `F` have one ballot among `X ∪
+Y`. Then one ballot satisfies both. -/
 theorem quorums_share_ballot {n : Nat} {α : Type} (X Y : Finset (Ballot n α)) (p q : α → Prop)
     (C F : Finset (Fin n)) (c : Nat) (hXp : ∀ v ∈ X, p v.target) (hYq : ∀ v ∈ Y, q v.target)
     (hXC : X.image Ballot.signer ⊆ C) (hYC : Y.image Ballot.signer ⊆ C) (hC : C.card ≤ c)
@@ -245,9 +244,8 @@ theorem regularRelayed_iff {g z : Time} : RegularRelayed r g z ↔
       g ≤ 4 * r.1.ΔAC * s → 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z →
       ∀ v ∈ q₁.heads.support, HoldsOrEquivocates q₂.heads v := Iff.rfl
 
-/-- **Two honest regular confirmations of one slot are comparable** (X4's
-`no_conflicting_majorities`), when each read holds the other's resolved support or an
-equivocation of its signer. -/
+/-- **Two honest regular confirmations of one slot are comparable**, when each read holds the
+other's resolved support or an equivocation of its signer. -/
 theorem regularReads_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {v₁ v₂ : V} {i₁ i₂ : Nat}
     {q₁ q₂ : Tally (Fintype.card V)} {s : Nat} {x₁ x₂ : Node}

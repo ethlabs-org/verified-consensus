@@ -5,9 +5,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
 /-! # A regular update with a strict honest majority of participants
 
-The Sleepy form of `regular_confirms_above`: the honest signers need only outnumber the other
-participants of the batch, not two thirds of the seats. Stock counterpart: the strict majority
-of `update_adopts_extended_from` (`Goldilocks/Lemmas/Growing/Sleepy/Service/Later.lean:71`). -/
+The Sleepy form of the regular confirmation: the honest signers need only outnumber the other
+participants of the batch, not two thirds of the seats. Stock counterpart: the strict majority of
+`update_adopts_extended_from` (`Goldilocks/Lemmas/Growing/Sleepy/Service/Later.lean:71`). -/
 
 public section
 

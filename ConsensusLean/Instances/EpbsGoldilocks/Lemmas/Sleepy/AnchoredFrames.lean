@@ -29,8 +29,7 @@ sleepy run:
   fast lock above the row's entry, and that lock is anchored (`tickPre_locks_anchored`);
 * a store block compatible with every confirmation before the cut is finalized or in the viable
   tree: every honest row is compatible with it (`compatible_of_attestation_before_cast`), so its
-  line is viable (`ProtocolBlocks.mem_viableTree_of_line`), as `anchoredCallFrames_of_sleepy`
-  does at a call's pre-call store. -/
+  line is viable (`ProtocolBlocks.mem_viableTree_of_line`). -/
 
 public section
 
@@ -111,8 +110,7 @@ theorem sleepy_cache_anchored (sleepy : SleepyRun r) {v : V} {i : Nat} (hi : Hon
     exact Or.inr ⟨c, ⟨w, k, p, hk.trans_le hj, hkHon, hc⟩, hEl.trans hlc⟩
 
 /-- **The finalized line at an honest cut of a sleepy run**: a store block compatible with every
-confirmation before the cut is finalized or in the viable tree (`anchoredCallFrames_of_sleepy` at
-the cut's store). -/
+confirmation before the cut is finalized or in the viable tree. -/
 theorem sleepy_cut_viable (sleepy : SleepyRun r) {y : V} {i : Nat} (hi : HonestCut r y i) :
     let st := (Reads.atCut r y i).node.fg
     let Φ := st.toFrame

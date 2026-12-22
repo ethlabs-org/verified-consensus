@@ -10,10 +10,10 @@ public section
 
 /-! # Suppliers of the HEAD-target inputs
 
-The run-level named inputs of `honest_heads_target_proposal` from their owners' lemmas: an early
-cast targets a block of its own slot (`EarlyCastSlot`, from the AC-level `tryHead_early_slot` on
-the cast's actual walk input), and a target on a block of the HEAD's own slot is PENDING
-(`CurrentSlotPending`, C-rows' `emitted_target_pending`). Both hold on every valid run. -/
+Two run-level inputs of the HEAD-target assembly from their owners' lemmas: an early cast targets a
+block of its own slot (`EarlyCastSlot`, from the AC-level `tryHead_early_slot` on the cast's actual
+walk input), and a target on a block of the HEAD's own slot is PENDING (`CurrentSlotPending`,
+C-rows' `emitted_target_pending`). Both hold on every valid run. -/
 
 namespace Consensus.EpbsGoldilocks
 

@@ -74,9 +74,9 @@ theorem gate_anchor_comparable_of_locks {sp : ACParams} {A : State sp.n} {Φ : F
   obtain ⟨l, hl, hexp, hroot, -, -, -, -, hml⟩ := AC.mem_live hm
   exact comparable_of_extends hRoot (hlocks l hl hexp hroot) hml
 
-/-- **The gate anchor, from the comparability of the gate's stored locks** (the second conjunct
-of `OutageReaderCover`, with the named input `hlocks`): every lock the reader stores at cut `j`
-that is unexpired at the gate is comparable with the source read `a` in the run. -/
+/-- **The gate anchor, from the comparability of the gate's stored locks** (the named input
+`hlocks`): every lock the reader stores at cut `j` that is unexpired at the gate is comparable with
+the source read `a` in the run. -/
 theorem outage_reader_gate_anchor_of_locks {r : (epbsSystem ep V).Run} {T t : Time} {x y : V}
     {s j : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -160,10 +160,9 @@ theorem outage_reader_source {r : (epbsSystem ep V).Run} {avail : PayloadId → 
   · exact Or.inr (Or.inr ⟨σ, P, ho.mono hTb, hs, hf.trans ha⟩)
 
 open Classical ProtocolBlocks in
-/-- **A historical fast lock of an honest reader is comparable with the source read.** The fast
-branch of `outage_historical_target_compatible` with the holder's readiness at `z` replaced by
-honesty at the cut: the lock's writer and its retained ready supporter carry the comparison, so
-the reader need not be a holder (a reader that restarted after the stop is not). -/
+/-- **A historical fast lock of an honest reader is comparable with the source read.** The holder
+need only be honest at the cut: the lock's writer and its retained ready supporter carry the
+comparison, so the reader need not be a holder (a reader that restarted after the stop is not). -/
 theorem outage_historical_fast_target_compatible {r : (epbsSystem ep V).Run}
     (clean : CleanRun r) {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁)
     (hn : 0 < (Model.pubOf r.1).n) {a : Node} {y : V} {n : Nat} (hhon : HonestCut r y n) :
@@ -268,19 +267,18 @@ theorem outage_restored_cast_of_dispatch {r : (epbsSystem ep V).Run}
   rw [heq]; exact hd
 
 open Classical in
-/-- **The gate's stored locks are comparable with the source read, from the producer lines.**
-Every lock the reader stores at its gate cut `j` and that is unexpired at the gate has slot
-`σ ≥ s + 1 − k`. A lock of a slot before the restored label (`ts σ + Δ < b₁`) is historical:
-a slow one through the reader's joined pre-stop row
-(`outage_historical_slow_target_compatible_of_honest`), a fast one through retained casts and
-the holder line (`outage_historical_fast_target_compatible`); both need only the reader's
-honesty, not holder readiness (a reader that restarted after the stop is not a holder). A lock
-of a restored slot has an honest writer read `q` confirming `x'` above the lock's target
-(`lock_writer_atCut`): a regular `q` is comparable with `a` through its restored casts at its
-gate `ts q.slot + 6Δ` (`restored_regular_writer_of_casts`); an optimistic `q`, read before
-`ts q.slot + 2Δ`, has a retained ready supporter (`outage_optimistic_writer_cast`). Every such
-cast is dispatched by slot (`outage_restored_cast_of_dispatch`): the first restored slot by
-`OutageFirstRestoredCast`, a later one by `OutagePostWindowCarry`. -/
+/-- **The gate's stored locks are comparable with the source read, from the producer lines.** Every
+lock the reader stores at its gate cut `j` and that is unexpired at the gate has slot `σ ≥ s + 1 −
+k`. A lock of a slot before the restored label (`ts σ + Δ < b₁`) is historical: a slow one through
+the reader's joined pre-stop row (`outage_historical_slow_target_compatible_of_honest`), a fast one
+through retained casts and the holder line (`outage_historical_fast_target_compatible`); both need
+only the reader's honesty, not holder readiness (a reader that restarted after the stop is not a
+holder). A lock of a restored slot has an honest writer read `q` confirming `x'` above the lock's
+target (`lock_writer_atCut`): a regular `q` is comparable with `a` through its restored casts at its
+gate `ts q.slot + 6Δ` (`restored_regular_writer_of_casts`); an optimistic `q`, read before `ts
+q.slot + 2Δ`, has a retained ready supporter (`outage_optimistic_writer_cast`). Every such cast is
+dispatched by slot (`outage_restored_cast_of_dispatch`): the first restored slot by
+`OutageFirstRestoredCast`, a later one by the post-window carry. -/
 theorem outage_gate_locks_compatible {r : (epbsSystem ep V).Run}
     {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {s j σ : Nat} {P : Node}
     (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)

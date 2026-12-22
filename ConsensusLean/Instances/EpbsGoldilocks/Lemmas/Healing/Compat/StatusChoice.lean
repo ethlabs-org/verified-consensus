@@ -6,14 +6,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StatusSelection
 /-! # The walk's status choice at a split
 
 At an older split (walk slot at least `B.slot + 2`) `chooseStatus` is `olderStatus`
-(Spec/ForkChoice.lean:53-61, 67-80): a carried cover, a set of signers each with one resolved
-ballot extending `⟨B, st⟩` and enough of them to outweigh the committee's remainder and the
-cover's own equivocations, elects `st` (`chooseStatus_of_carried_cover`, the form of
-`selectsFull_of_carried_cover`, StatusSelection.lean, in which an equivocating member need carry
-no ballot: an equivocation counts for every status). A walk that reaches `B` undecided and elects
-`st` there ends at or above `⟨B, st⟩` (`headWalk_status_at`), and a walk that starts below
-`⟨B, PENDING⟩` and ends above it reaches `B` undecided (`headWalk_through`). The fresh split
-(`s = B.slot + 1`, with the PTC tie-break) is not covered here. -/
+(Spec/ForkChoice.lean:53-61, 67-80): a carried cover, a set of signers each with one resolved ballot
+extending `⟨B, st⟩` and enough of them to outweigh the committee's remainder and the cover's own
+equivocations, elects `st` (`chooseStatus_of_carried_cover`; an equivocating member need carry no
+ballot: an equivocation counts for every status). A walk that reaches `B` undecided and elects `st`
+there ends at or above `⟨B, st⟩` (`headWalk_status_at`), and a walk that starts below `⟨B, PENDING⟩`
+and ends above it reaches `B` undecided (`headWalk_through`). The fresh split (`s = B.slot + 1`,
+with the PTC tie-break) is not covered here. -/
 
 public section
 
@@ -22,10 +21,8 @@ namespace Consensus.EpbsGoldilocks
 variable {n : Nat} {Φ : Frame n}
 
 open Classical in
-/-- The scores of a cover whose members carry `p` or equivocate (an equivocation counts for
-every predicate in `Declaration.score`): `p` outscores an exclusive `q` and half the
-participants. The form of `score_of_cover` (StatusSelection.lean) with equivocators allowed to
-carry no ballot. -/
+/-- The scores of a cover whose members carry `p` or equivocate (an equivocation counts for every
+predicate in `Declaration.score`): `p` outscores an exclusive `q` and half the participants. -/
 theorem score_of_count_cover (V : Declaration n Node) (p q : Node → Prop)
     (S K : Finset (Fin n)) (hSK : S ⊆ K) (hVK : V.participants ⊆ K)
     (hCarry : ∀ i ∈ S, 1 < (V.held.filter fun v => v.signer = i).card ∨
