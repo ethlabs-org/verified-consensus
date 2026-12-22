@@ -1410,6 +1410,19 @@ def Consensus.Goldilocks.Dynasty.ChainAccountability : Consensus.Goldilocks.Dyna
   #992587344/2847562092
 def Consensus.Goldilocks.Dynasty.EvidenceAt : {n : Nat} → List.{0} (Consensus.Goldilocks.Dynasty.FGBlock n) → List.{0} (Consensus.Goldilocks.Dynasty.FGBlock n) → Nat → Fin n → Prop := fun {n} c d j v => Exists.{1} fun a => And (Membership.mem.{0, 0} (List.flatMap.{0, 0} (fun b => b.atts) c) a) (Exists.{1} fun b => And (Membership.mem.{0, 0} (List.flatMap.{0, 0} (fun b => b.atts) d) b) (And (Eq.{1} a.val v) (And (Eq.{1} b.val v) (And (Consensus.Goldilocks.FG.slashable a b) (Or (And (Consensus.Goldilocks.FG.e1 a b) (Eq.{1} b.h j)) (Or (And (Consensus.Goldilocks.FG.e1 b a) (Eq.{1} a.h j)) (And (Consensus.Goldilocks.FG.e2 a b) (Eq.{1} a.h j))))))))
   #765383754/505280789
+## ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.Rule
+def Consensus.Goldilocks.Dynasty.dynastyQuorum : (gp : Consensus.Goldilocks.FG.FGParams) → (Nat → Nat) → Consensus.Goldilocks.FG.QuorumRule gp.n := fun gp epochOf => { pass := fun c A => Consensus.Goldilocks.Dynasty.dynastyQuorum.match_1.{1} gp (fun x => Bool) (Consensus.Goldilocks.Dynasty.installedCfg gp epochOf c) (fun T => (Consensus.Goldilocks.Dynasty.instDecidableDualQuorum T A).decide (Consensus.Goldilocks.Dynasty.dualQuorum T A)) fun _ => Bool.false, mono := ⋯, meet := ⋯ }
+  #1455482360/3586419168
+theorem Consensus.Goldilocks.Dynasty.dynastyQuorum._proof_3 #129872984/-
+theorem Consensus.Goldilocks.Dynasty.dynastyQuorum._proof_5 #3666575634/-
+def Consensus.Goldilocks.Dynasty.dynastyQuorum.match_1 #4094359849/4234192994
+def Consensus.Goldilocks.Dynasty.installedCfg : (gp : Consensus.Goldilocks.FG.FGParams) → (Nat → Nat) → List.{0} (Consensus.Goldilocks.FG.FGBlock gp.n) → Option.{0} (Consensus.Goldilocks.Dynasty.Cfg gp.n Consensus.Goldilocks.Dynasty.CanonApp) := fun gp epochOf c => Option.map.{0, 0} (fun x => x.cfg) (Consensus.Goldilocks.Dynasty.replay { toFGParams := gp, registry := Consensus.Goldilocks.Dynasty.canonicalRegistry gp.n epochOf } (List.map.{0, 0} Consensus.Goldilocks.Dynasty.liftBlock c))
+  #1440693261/3877887397
+def Consensus.Goldilocks.Dynasty.liftBlock : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Consensus.Goldilocks.Dynasty.FGBlock n := fun {n} B => { toFGBlock := B, parent := 0 }
+  #587259941/1746457783
+theorem Consensus.Goldilocks.Dynasty.quorum_mono : ∀ {n : Nat} {p : Consensus.Snapshot (Fin n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Consensus.Goldilocks.Dynasty.quorum p S → Consensus.Goldilocks.Dynasty.quorum p T
+  #1508574250/-
+theorem _private.ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.Rule.0.Consensus.Goldilocks.Dynasty.dynastyQuorum._proof_4 #4224111704/-
 ## ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.State
 induct Consensus.Goldilocks.Dynasty.CanonApp : Type
   #3931117990/-
