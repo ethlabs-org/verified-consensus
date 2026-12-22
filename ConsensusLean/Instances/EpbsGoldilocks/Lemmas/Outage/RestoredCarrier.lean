@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
@@ -30,7 +31,6 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -43,8 +43,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- The predecessor's FULL sources reach the consuming event's starting cut in time to sample,
 with a strict stamp even when the consuming HEAD is a timeout. -/
-theorem restored_full_ready_at_cut (clean : CleanRun r) {avail : PayloadId → Time → Prop}
-    (adm : Relayed r avail) {b₁ : Time} (post : PostStopService r b₁) {y : V}
+theorem restored_full_ready_at_cut (clean : CleanRun r) {b₁ : Time} (post : PostStopService r b₁)
+    {y : V}
     {i p j : Nat} {u v : HeadVote (Fintype.card V)} (cast : HonestHeadAt r y i p v)
     (prior : EmittedAt r u j) (slot : v.slot = u.slot + 1)
     (restore : b₁ ≤ 4 * r.1.ΔAC * u.slot + r.1.ΔAC)
@@ -59,7 +59,7 @@ theorem restored_full_ready_at_cut (clean : CleanRun r) {avail : PayloadId → T
   obtain ⟨_, ht, _, htime⟩ := head_cast_sends hv hq hu
   have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hj := emittedAt_lt_length hv prior
-  obtain ⟨P, k, hb, hav, hx, hs, _, hkj⟩ := full_source_of_head_tally_run hv clean.2 adm hq hu
+  obtain ⟨P, k, hb, hav, hx, hs, _, hkj⟩ := full_source_of_head_tally_run hv clean.2 hq hu
     (ht.symm ▸ hhon) (T := evtTime r j) le_rfl
     (htrace.cutTime_le_horizon (j + 1) (Nat.succ_le_of_lt hj)) hB path
   have hd := restored_cast_prev_deadline hv cast slot awake restore (hkj.trans htime)
@@ -128,9 +128,10 @@ theorem restored_full_ready_at_cut (clean : CleanRun r) {avail : PayloadId → T
     (by omega) le_rfl hnext
   have ha' : max a w = a := max_eq_left (by dsimp [a]; linarith)
   have hH := hcall.trans (htrace.cutTime_le_horizon (i + 1) (Nat.succ_le_of_lt hi))
-  have hav' := adm.1.1 _ _ a hav htime ((by linarith : a ≤ a + r.1.ΔAC).trans hH)
+  have hav' := (relayed_of_valid clean.1).1.1 _ _ a hav htime
+    ((by linarith : a ≤ a + r.1.ΔAC).trans hH)
   obtain ⟨c, hc, hct, Q, ⟨z, hz⟩, hbind, τ, hτ⟩ := full_ready_cut_of_early_envelope
-    adm.1 hb hav' h0 hfinal (ha'.symm ▸ hea)
+    (relayed_of_valid clean.1).1 hb hav' h0 hfinal (ha'.symm ▸ hea)
     (ha'.symm ▸ hH)
     (ha'.symm ▸ fun hf => hy (r.2.point.faultyAt_mono hcall hf))
     (ha'.symm ▸ fun t hwt ht => awake t hwt (ht.trans hcall))

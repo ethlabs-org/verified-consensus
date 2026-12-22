@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
@@ -15,7 +17,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # Anchored frames in a sleepy run
@@ -24,9 +26,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 sleepy run:
 
 * the finalized and justified blocks of an honest cut are genesis or below a confirmation of an
-  honest node before the cut: their cache quorum has a horizon-honest row (fewer than half the
-  validators are faulty at the horizon), released before the cut, whose attest-time state holds a
-  fast lock above the row's entry, and that lock is anchored (`tickPre_locks_anchored`);
+  honest node before the cut: their certificate has a row that its signer signed while honest,
+  before the cut (`certRows_atCut`), and such a row names a block of that kind
+  (`attestation_source_at_honest_release`);
 * a store block compatible with every confirmation before the cut is finalized or in the viable
   tree: every honest row is compatible with it (`compatible_of_attestation_before_cast`), so its
   line is viable (`ProtocolBlocks.mem_viableTree_of_line`), as `anchoredCallFrames_of_sleepy`
@@ -38,65 +40,24 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-omit [Fintype V] [DecidableEq V] in
-private theorem exists_mem_of_ncard_compl_lt' {n k : Nat} {S : Finset (Fin n)} {W : Set (Fin n)}
-    (hS : k ≤ S.card) (hW : Wᶜ.ncard < k) : ∃ v ∈ S, v ∈ W := by
-  by_contra! h
-  have := Set.ncard_le_ncard (s := (S : Set (Fin n))) (t := Wᶜ) h
-  rw [Set.ncard_coe_finset] at this
-  omega
-
-/-- Fewer validators than a quorum are faulty at the horizon of a sleepy run. -/
-private theorem sleepy_quorum_honest (sleepy : SleepyRun r) {y : V} (i : Nat) :
-    {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ.ncard <
-      (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-  have hv := sleepy.1.1
-  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 0 le_rfl (Nat.zero_le _)).trans
-    (laws.cutTime_le_horizon 0 (Nat.zero_le _))
-  exact (sleepy_fgMeetBudget sleepy h0).honestKeys
-
-/-- **The cache blocks of an honest cut are anchored** in a sleepy run: the finalized or
-justified block `X` is genesis, or below a confirmation of an honest node before the cut. -/
-theorem sleepy_cache_anchored [ep.Stock] (sleepy : SleepyRun r) {v : V} {i : Nat}
+/-- **The cache blocks of an honest cut are anchored** when the faulty validators are never a
+quorum: the finalized or justified block `X` is genesis, or below a confirmation of an honest node
+before the cut. -/
+theorem cache_anchored (clean : CleanRun r) (hfail : FaultyShort r) {v : V} {i : Nat}
     (hi : HonestCut r v i)
     {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F) :
     Anchored r i ⟨X.root, .pending⟩ := by
-  have clean := sleepy.1
-  have hv := clean.1
   by_cases hg : X.root = ep.genesisRoot
   · exact Or.inl (congrArg (fun x => (⟨x, .pending⟩ : Node)) hg)
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
-  have hXmem : X ∈ ({(Reads.atCut r v i).node.fg.J, (Reads.atCut r v i).node.fg.F} :
-      Set (Beacon (Fintype.card V))) := by
-    rcases hX with rfl | rfl
-    · exact Or.inl rfl
-    · exact Or.inr rfl
-  rcases ProtocolBlocks.cache_quorum hr X hXmem with hg' | ⟨_, Q, hQ, rows⟩
-  · exact (hg hg').elim
-  obtain ⟨k, hk, hon⟩ := exists_mem_of_ncard_compl_lt' ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
-    (sleepy_quorum_honest sleepy (y := v) i)
-  obtain ⟨Z, hZ, a, ha, hak, hT⟩ := rows k hk
-  have hon' : r.2.point.HonestAt (r.2.key a.val) r.2.horizon := hak ▸ hon
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-  obtain ⟨j, hj, t, o, hs, ho, hm⟩ := held_att_released hv hn hZ ha hon'
-  obtain ⟨pre, post, hds, he, hw, l, hl, -, -, E, hE, hEr, -, Y, hY, hYr, hEY⟩ :=
-    attest_source_lock r hs ho hm
-  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hcut : HonestCut r (r.2.key a.val) (j + 1) :=
-    ⟨hj.trans_le hi.1, fun hf => hon' (r.2.point.faultyAt_mono
-      (laws.cutTime_le_horizon (j + 1) (hj.trans_le hi.1)) hf)⟩
-  have hsub : (Family.tickPre r (r.2.key a.val) j t pre).1.st.node.fg.tree ⊆ HonestBlocks r :=
-    fun _ h => store_subset_honestBlocks hv hcut.1 hcut.2
-      (tickPre_store_sub hv he hw hds h)
-  have hCB := honestChildBinds_iff.mpr (honestChildBinds_of_run hv clean.2)
-  have hEl := runExtends_pending_of_anc hCB (hsub hE) (Goldilocks.Anc.mono hsub hEY)
-    l.target.status
-  rw [hEr, hT, hYr] at hEl
-  rcases tickPre_locks_anchored hv hcut he hw hds hl with hlG | ⟨c, hc, hlc⟩
+  obtain ⟨_, _, _, _, _, a, _, ⟨hT, _⟩, hrow⟩ :=
+    ((certRows_atCut clean hfail hi).cache_row hr X hX).resolve_left hg
+  obtain ⟨j, hj, hsign, hon⟩ := honestRow_iff.1 hrow
+  obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
+  rcases attestation_source_at_honest_release clean hs ho hm hon with hEl | ⟨c, hc, hEl⟩ <;>
+    rw [hT] at hEl
   · -- the exact PENDING genesis node has no incoming refined edge
-    rw [hlG] at hEl
     obtain ⟨B, _, hpath⟩ := hEl
     rcases hpath.cases_tail with heq | ⟨u, _, D, hD, _, hstatus | ⟨_, C, hC, hCr, hbind⟩⟩
     · exact (hg (congrArg Node.root heq.symm)).elim
@@ -109,12 +70,12 @@ theorem sleepy_cache_anchored [ep.Stock] (sleepy : SleepyRun r) {v : V} {i : Nat
       have hnone : none = some D.root := hbind.1
       cases hnone
   · obtain ⟨w, k, p, hk, hkHon, hc⟩ := hc
-    exact Or.inr ⟨c, ⟨w, k, p, hk.trans_le hj, hkHon, hc⟩, hEl.trans hlc⟩
+    exact Or.inr ⟨c, ⟨w, k, p, hk.trans_le hj, hkHon, hc⟩, hEl⟩
 
 /-- **The finalized line at an honest cut of a sleepy run**: a store block compatible with every
 confirmation before the cut is finalized or in the viable tree (`anchoredCallFrames_of_sleepy` at
 the cut's store). -/
-theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
+theorem sleepy_cut_viable (sleepy : RunSleepy r) {y : V} {i : Nat}
     (hi : HonestCut r y i) :
     let st := (Reads.atCut r y i).node.fg
     let Φ := st.toFrame
@@ -122,21 +83,21 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
       B ∈ Φ.viableTree Φ.tree := by
   intro st Φ B hB hP
   obtain ⟨hBt, hFB⟩ : B ∈ st.tree ∧ st.Anc st.F B := hB
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
   have hHon : st.tree ⊆ HonestBlocks r := store_subset_honestBlocks hv hi.1 hi.2
   have hHeld : st.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
     fun _ h => honestBlocks_subset_held (hHon h)
-  have hcoh := heldBlocks_coherent hv sleepy.1.2
+  have hcoh := heldBlocks_coherent hv sleepy.clean.2
   have hg := genesis_le_store hv hi hBt
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-    (ProtocolBlocks.certRows_of_card hr (sleepy_quorum_honest sleepy i)) 0 (Pb := B)
+    (certRows_atCut sleepy.1 sleepy.fail hi) 0 (Pb := B)
     (fun Y hY row hrow hrowH _ E hE hEr => by
-      obtain ⟨j, hj, t, o, hs, ho, hm⟩ := held_att_released hv hn hY hrow hrowH
-      have hcmp := rootsComparable_of_nodesComparable hv sleepy.1.2 ⟨B, hHon hBt, rfl⟩
+      obtain ⟨j, hj, hsign, hon⟩ := honestRow_iff.1 hrowH
+      obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
+      have hcmp := rootsComparable_of_nodesComparable hv sleepy.clean.2 ⟨B, hHon hBt, rfl⟩
         ⟨E, hHon hE, hEr⟩ (nodesComparable_iff.mpr
-          (compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hj hrowH))
+          (compatible_of_attestation_before_cast sleepy.clean hP hg hs ho hm hj hon))
       rcases rootsComparable_iff.mp hcmp B (hHeld hBt) rfl E (hHeld hE) hEr with h | h
       · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
       · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hBt))
@@ -144,9 +105,11 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
   exact ⟨⟨hBt, hFB⟩, hFB', W, ⟨hW.1, hW.2.1⟩, hW, hBW⟩
 
 /-- **Anchored frames in a sleepy run** (the `frames` field of `SleepyLayer1`). -/
-theorem anchoredFrames_of_sleepy [ep.Stock] (sleepy : SleepyRun r) : AnchoredFrames r := by
+theorem anchoredFrames_of_sleepy (sleepy : RunSleepy r) : AnchoredFrames r := by
   intro y i hi
-  exact ⟨sleepy_cache_anchored sleepy hi (Or.inr rfl), sleepy_cache_anchored sleepy hi (Or.inl rfl),
+  have hfail := sleepy.fail
+  exact ⟨cache_anchored sleepy.1 hfail hi (Or.inr rfl),
+    cache_anchored sleepy.1 hfail hi (Or.inl rfl),
     fun _ B hB hP => Or.inr (sleepy_cut_viable sleepy hi B hB hP)⟩
 
 end Consensus.EpbsGoldilocks

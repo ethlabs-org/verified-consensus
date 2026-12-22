@@ -11,9 +11,11 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Mai
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CacheAcceptance
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
@@ -269,6 +271,8 @@ info: 'Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull' depends on 
 
 /-- info: 'Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
+/-- info: 'Consensus.EpbsGoldilocks.epbsDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbsDynastyCorrect
 
 /-- info: 'Consensus.Goldilocks.DynastyRule.weighted_badProposer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.weighted_badProposer
@@ -278,5 +282,24 @@ info: 'Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull' depends on 
 
 /-- info: 'Consensus.EpbsGoldilocks.waiting_no_release_no_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.waiting_no_release_no_charge
+
+/--
+info: 'Consensus.EpbsGoldilocks.AnyRule.ResetHealBudgetSupply.stock' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.AnyRule.ResetHealBudgetSupply.stock
+
+/-- info: 'Consensus.EpbsGoldilocks.AnyRule.HealthyReadPoint.stock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.AnyRule.HealthyReadPoint.stock
+
+/-- info: 'Consensus.EpbsGoldilocks.AnyRule.OutageReadPoint.stock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.AnyRule.OutageReadPoint.stock
+
+/-- info: 'Consensus.EpbsGoldilocks.AnyRule.RegimeService.stock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.AnyRule.RegimeService.stock
+
+/-- info: 'Consensus.EpbsGoldilocks.AnyRule.SleepyLayer1.stock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.AnyRule.SleepyLayer1.stock
 
 end

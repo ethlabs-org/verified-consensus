@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadFullAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
@@ -44,6 +44,8 @@ carried cover of the committee (`optimistic_cover_at_read`), the input of
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family
 
@@ -221,10 +223,9 @@ read head is above `⟨X, FULL⟩`, except at a read of slot `m` before `ts(m) +
 the stored optimistic lock is the anchor). The latest view is the slot-`m` batch (covered by the
 writer's three-quarter set, `optimistic_cover_at_read`) or, from `ts(m + 1) + 2Δ`, the slot-`m + 1`
 batch (`read_cover_later_batch`), and `outputHead_full_of_cover` elects FULL at `X`. -/
-theorem read_full_of_pending_anchor [ep.Stock] (clean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem read_full_of_pending_anchor (clean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
-    (drained : DrainedAt ep r g aR B.slot z)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail)
+    (drained : DrainedFrom r g rh aR B.slot z)
     {y : V} {e p j k : Nat} (hjk : j ≤ k) (hej : e < j)
     (hd : slotStart r B.slot + 6 * r.1.ΔAC < r.2.cutTime j) (hkz : r.2.cutTime k ≤ z)
     (hj : ReadyCut r y j) (hk : ReadyCut r y k) (hes : slotStart r B.slot ≤ evtTime r e)
@@ -294,7 +295,7 @@ theorem read_full_of_pending_anchor [ep.Stock] (clean : CleanRun r) {g aR z : Ti
     by_cases hcut : sp.ts s + 2 * sp.Δ ≤ L.time
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hcut)]
       rcases Nat.lt_or_ge m s with hlt | hge
-      · exact read_cover_later_batch clean hB drained adm hjk hej hd hkz hk hes he hc hU hsel
+      · exact read_cover_later_batch clean hB drained hjk hej hd hkz hk hes he hc hU hsel
           hxq hX (by omega) hcut
       · have hsm' : s = m := le_antisymm hge hms
         obtain ⟨S, K, h1, h2, h3, h4⟩ := optimistic_cover_at_read clean (by omega) hhonk hye hno

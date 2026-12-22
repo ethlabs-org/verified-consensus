@@ -161,7 +161,7 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
   obtain ⟨x, hxo, hb⟩ := opt_any hx
   obtain ⟨hbp, hg⟩ := of_decide_eq_true hb
   obtain ⟨hs, hs1, hk, hbld, -, -, -, -, hv0, hv1, -⟩ := hbp
-  obtain ⟨-, -, -, -, -, -, hlate⟩ := hg
+  obtain ⟨-, -, -, -, -, hlate⟩ := hg
   obtain ⟨hprop, hkey, hslot, hsl⟩ := proposed_B1 hkOk ho hxo hs hs1 hk
   obtain ⟨hlateOk, hall⟩ := g3Facts
   have hG3 : decide (x.2.2 = 1 → G3B x) = true := by

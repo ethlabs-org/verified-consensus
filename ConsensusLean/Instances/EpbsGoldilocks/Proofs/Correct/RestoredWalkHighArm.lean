@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.OutageCallDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
@@ -14,7 +15,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The early-cast `timing` witness when the protected block is far below the top
 
@@ -41,13 +41,11 @@ be at least three heights below the store's top and `W ⪰ Bx` a viable store bl
 current slot. Then `W` satisfies the `timing` existential: its line is below a current-slot
 block (itself), and `X` is below `⟨W, PENDING⟩` in the run through the honestly named entry at
 height `h(W) − 1`, strictly above `Bx`. -/
-theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
+theorem timing_of_current_slot_head (clean : CleanRun r) (hfail : FaultyShort r)
+    {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
     {Bx : Beacon (Fintype.card V)} (hBx : Bx ∈ (fgBeforeCall r y i p).tree)
     (hBxr : Bx.root = X.root) (hFBx : (fgBeforeCall r y i p).Anc (fgBeforeCall r y i p).F Bx)
-    (rows : ∀ Y ∈ (fgBeforeCall r y i p).tree, ∀ row ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (i + 1)) →
-      CompatibleNodes r X ⟨row.T, .pending⟩)
+    (rows : ∀ row, HonestRow r i row → CompatibleNodes r X ⟨row.T, .pending⟩)
     (hdeep : ((fgBeforeCall r y i p).σ Bx.root).h + 3 ≤ (fgBeforeCall r y i p).hmax)
     {A : State (Fintype.card V)} {t : Time} {W : Beacon (Fintype.card V)}
     (hW : W ∈ (fgBeforeCall r y i p).tree) (hWv : (fgBeforeCall r y i p).IsViable W)
@@ -66,17 +64,12 @@ theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁
   have hr := reachable_fgBeforeCall (r := r) y i p
   have hHon : (fgBeforeCall r y i p).tree ⊆ HonestBlocks r :=
     fun _ h => store_subset_honestBlocks clean.1 hi.1 hi.2 ((fgBeforeCall_tree_bounds y i p).2 h)
+  have hG := certRows_beforeCall clean hfail hi p
   generalize fgBeforeCall r y i p = st at *
   have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1
   have hinjst : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) st.tree := hstcoh.1
   have hinjF : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) st.toFrame.tree :=
     fun _ h _ h' e => hinjst h.1 h'.1 e
-  let tc := r.2.cutTime (i + 1)
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) tc}
-  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
-    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   have hFW := hFBx.trans hBxW
   refine ⟨W, hW, hFW, hWv, hBxW, fun _ => ?_, fun B _ hBW => Or.inr ⟨W, hW, hFW, hWs, hBW⟩⟩
   have hBxF : Bx ∈ st.toFrame.tree := ⟨hBx, hFBx⟩
@@ -86,8 +79,8 @@ theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁
   have hBxle := Healing.h_le_of_store_anc hr hBxW
   have hWh : st.hmax ≤ (st.σ W.root).h + 1 := by
     rcases hWv with h | ⟨h, -⟩ <;> omega
-  obtain ⟨Z, -, hZW, hZh, Y', hY', a', ha', haH', hah', haT'⟩ :=
-    entry_att_of_lt hr (certRows_of_card hr hq) hW ((st.σ W.root).h - 1) (by omega)
+  obtain ⟨Z, -, hZW, hZh, -, -, a', -, haH', -, haT'⟩ :=
+    entry_att_of_lt hr hG hW ((st.σ W.root).h - 1) (by omega)
       (show (st.σ W.root).h - 1 < (st.σ W.root).h by omega)
   obtain ⟨E', hE', hE'W, hE'h, hE'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
     (h := (st.σ W.root).h - 1) (by omega) (show (st.σ W.root).h - 1 ≤ (st.σ W.root).h by omega)
@@ -101,7 +94,7 @@ theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁
     · have : (st.σ E'.root).h ≤ (st.σ Bx.root).h := Healing.h_le_of_store_anc hr h
       omega
   have hE'F : E' ∈ st.toFrame.tree := ⟨hE', hFBx.trans hBxE'⟩
-  have hcmp := rows Y' hY' a' ha' haH'
+  have hcmp := rows a' haH'
   rw [haT', hZT] at hcmp
   -- `⟨E', PENDING⟩` is not below `X`: that would force `E' = Bx`
   have hXE : RunExtends r X ⟨E'.root, .pending⟩ := by

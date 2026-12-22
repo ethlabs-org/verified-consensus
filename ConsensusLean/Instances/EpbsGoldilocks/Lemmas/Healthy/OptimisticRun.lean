@@ -1,6 +1,6 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticBase
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
@@ -31,6 +31,8 @@ gives the confirmation and a fast lock of the slot at or above `x` (`window_read
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 /-- Full views ignore the erasure of the frame's payment evidence. -/
 theorem headView_eraseFrame {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
@@ -247,12 +249,12 @@ theorem onChain_of_window {v : V} {u : Time} {B : Beacon (Fintype.card V)} {st :
 /-- **`b`'s PENDING node is in the domain** of every reachable store inside an honest read store
 holding `b` above its finalized tip, after a line reset (`viableHead_of_line`), in the store's
 frame and in its erased frame. -/
-theorem pending_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+theorem pending_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
-    (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
+    (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
+    (hvk : HonestCut r v k) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
-    (hh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
+    (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)
     (L : Family.Local ep (Model.pubOf r.1))
     (st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V)))
@@ -262,7 +264,7 @@ theorem pending_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a 
     AC.domain (Family.params L) A' st.toFrame st.toFrame.tree ⟨b.root, .pending⟩ ∧
       AC.domain (Family.params L) A' (eraseFrame st.toFrame) (eraseFrame st.toFrame).tree
         ⟨b.root, .pending⟩ := by
-  obtain ⟨hX, hFX, hXh, hXv⟩ := viableHead_of_line hv hD hk hTL hbk hh hslot L st hst hT hx
+  obtain ⟨hX, hFX, hXh, hXv⟩ := viableHead_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx
   have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
       st.toFrame.Anc st.toFrame.F Y := by
     intro Y h
@@ -445,7 +447,7 @@ and `hslow`, SC's), a drained recovery `hD`, and at every read of the window the
 the read honest, its clock in slot `s`, `b`'s line facts after the reset
 (`HonestTargetsOnLineBefore`, height, no held block beyond slot `s + 1`) and `b` above the
 finalized tip: `b` is on the reader's confirmed chain at some honest read of the window. -/
-theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem optimisticBeacon_read (hv : (epbsSystem ep V).Valid r)
     (hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r))
     {b : Beacon (Fintype.card V)} (hb : b ∈ HonestBlocks r) (v : V)
     (Hn : Finset (Fin (Fintype.card V))) (hs0 : 0 < b.slot) (hHs : Hn ⊆ r.2.sel (.c1 b.slot))
@@ -466,7 +468,7 @@ theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hslow : ∀ l ∈ (Reads.atCut r v (((epbsSystem ep V).trace r).endCut
         (4 * r.1.ΔAC * b.slot - 1))).node.ac.locks, l.fast = false → b.slot ≤ l.expiry →
       NodesComparable r ⟨b.root, .pending⟩ l.target)
-    {g aR : Time} {u₀ : Nat} {z₀ : Time} (hD : DrainedAt ep r g aR u₀ z₀)
+    {g aR : Time} {u₀ : Nat} {z₀ : Time} (hD : DrainedFrom r g rh aR u₀ z₀)
     (hFB : ∀ u, 4 * r.1.ΔAC * b.slot ≤ u → u < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC →
       b ∈ (localAt ep r v u).node.fg.tree →
         (localAt ep r v u).node.fg.Anc (localAt ep r v u).node.fg.F b)
@@ -474,9 +476,9 @@ theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       r.2.point.HonestAt v (r.2.cutTime (((epbsSystem ep V).trace r).endCut u)) ∧
       HonestRead r v u ∧
       (Family.params (localAt ep r v u)).slot (localAt ep r v u).time = b.slot ∧
-      HonestTargetsOnLineBefore r (resetHeight r g) b (((epbsSystem ep V).trace r).endCut u) ∧
+      HonestTargetsOnLineBefore r (resetCut r g) rh b (((epbsSystem ep V).trace r).endCut u) ∧
       (b ∈ (localAt ep r v u).node.fg.tree →
-        resetHeight r g + 1 ≤ ((localAt ep r v u).node.fg.σ b.root).h) ∧
+        rh + 1 ≤ ((localAt ep r v u).node.fg.σ b.root).h) ∧
       ∀ Y ∈ (localAt ep r v u).node.fg.tree, Y.slot ≤ b.slot + 1) :
     ∃ u, 4 * r.1.ΔAC * b.slot ≤ u ∧ u < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ∧
       HonestRead r v u ∧ ∃ status, OnChain ep r .confirmed v u b status := by
@@ -518,13 +520,13 @@ theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       exact hFB u h₀ h₁ hB)
     (fun u h₀ h₁ hvotes => by
       obtain ⟨hHon, hbt, hFb⟩ := held u h₀ h₁ hvotes
-      obtain ⟨-, -, -, hTL, hh, hslot⟩ := hreadAt u h₀ h₁
+      obtain ⟨hvu, -, -, hTL, hh, hslot⟩ := hreadAt u h₀ h₁
       exact ⟨hHon, Or.inl rfl, ⟨b, hbt, rfl, hFb⟩, trivial,
-        fun L st hst hT hx A' _ => (pending_domain_of_line hv hD (Nat.findGreatest_le _) hTL hbt
-          (hh hbt) hslot L st hst hT hx A').2⟩)
+        fun L st hst hT hx A' _ => (pending_domain_of_line hv hD ⟨Nat.findGreatest_le _, hvu⟩ hTL
+          hbt (hh hbt) hslot L st hst hT hx A').2⟩)
   obtain ⟨-, hbt, hFb⟩ := held u hu₀ hu₁ hvotes
-  obtain ⟨-, hread, hclock, hTL, hh, hslot⟩ := hreadAt u hu₀ hu₁
-  have hDomU := (pending_domain_of_line hv hD (Nat.findGreatest_le _) hTL hbt (hh hbt) hslot
+  obtain ⟨hvu, hread, hclock, hTL, hh, hslot⟩ := hreadAt u hu₀ hu₁
+  have hDomU := (pending_domain_of_line hv hD ⟨Nat.findGreatest_le _, hvu⟩ hTL hbt (hh hbt) hslot
     (localAt ep r v u) (localAt ep r v u).node.fg
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v _)).1 subset_rfl ⟨b, hbt, rfl, hFb⟩
     (localAt ep r v u).node.ac).1

@@ -63,25 +63,25 @@ theorem mem_blocks_ite {c : Prop} [Decidable c] {U : Loc} {r : List (Wire.Object
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hc)]; exact h
   · rw [ite_eq_right_of_eq_false _ _ (eq_false hc)]; exact h
 
-/-- The proposal object with carried objects `cs`. -/
-noncomputable def o4 (k : Fin pub1.n) (cs : List (Wire.Object pub1.n)) : Wire.Object pub1.n :=
-  .mk (.signed k (.proposer 1)) (.item it1) cs
+/-- The proposal object: the item with exactly what it carries. -/
+noncomputable def o4 : Wire.Object pub1.n :=
+  .mk (.signed k0 (.proposer 1)) (.item it1) (Wire.carried k0 it1 none)
 
 open Classical in
-theorem lookup_o4 (k : Fin pub1.n) (cs : List (Wire.Object pub1.n)) :
-    (digests (P := P1) hash1 (o4 k cs)).lookup it1 = some (hash1 it1) := by
-  change List.lookup it1 ((List.filterMap Obj.item? ((o4 k cs) :: Obj.parts.partsList cs)).map
+theorem lookup_o4 :
+    (digests (P := P1) hash1 o4).lookup it1 = some (hash1 it1) := by
+  change List.lookup it1 ((List.filterMap Obj.item? (o4 ::
+    Obj.parts.partsList (Wire.carried k0 it1 none))).map
     fun x => (x, hash1 x)) = _
   rw [List.filterMap_cons_some (f := Obj.item?) rfl, List.map_cons]
   simp [List.lookup]
 
 /-- The node admits its proposal: `B1` is recorded at time `4`. -/
 theorem ingest_o4 {R : Req} {L : Loc} (h : Inv it1 false 4 R L) (hit : ItemOK it1)
-    (k : Fin pub1.n) (cs : List (Wire.Object pub1.n)) (hn : o4 k cs ∉ L.seen) :
+    (hn : o4 ∉ L.seen) :
     (B1, (4 : Time)) ∈
-      (Family.ingest L (o4 k cs) (digests (P := P1) hash1 (o4 k cs))).node.ac.blocks := by
+      (Family.ingest L o4 (digests (P := P1) hash1 o4)).node.ac.blocks := by
   classical
-  obtain rfl := fin1_eq k
   have hfg := h.fg0 rfl
   have hpar : Wire.parentRoot ep1.genesisRoot it1.parent = 0 := by
     rw [hit.parent]; rfl
@@ -93,27 +93,27 @@ theorem ingest_o4 {R : Req} {L : Loc} (h : Inv it1 false 4 R L) (hit : ItemOK it
   rw [ite_eq_right_of_eq_false _ _ (eq_false (Family.not_futureSlot_item L rfl (by
     rw [h.now]; change it1.slot ≤ sp1.slot 4; rw [hit.slot]; decide)))]
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by
-    rintro ⟨i, hi, hnone⟩
+    rintro ⟨i, _, _, _, hi, -, -, -, hnone⟩
     cases hi
     rw [hpar, hfg, st0_blocks, ite_eq_left rfl] at hnone
-    cases hit.pp.symm.trans hnone.1))]
-  have hlk := lookup_o4 k0 cs
+    cases hit.pp.symm.trans hnone.2.1))]
+  have hlk := lookup_o4
   dsimp only
-  rw [show Obj.msg (o4 k0 cs) = Msg.item it1 from rfl,
-    show Obj.auth (o4 k0 cs) = Auth.signed k0 (.proposer 1) from rfl]
+  rw [show Obj.msg o4 = Msg.item it1 from rfl,
+    show Obj.auth o4 = Auth.signed k0 (.proposer 1) from rfl]
   dsimp only
   rw [hlk]
   dsimp only
   have hcond : (L.node.fg.blocks (it1.beacon ep1.genesisRoot (hash1 it1) k0).root).isNone = true ∧
       it1.slot = 1 ∧ it1.header.bid.slot = 1 ∧
-      (∃ P, L.node.fg.blocks (Wire.parentRoot ep1.genesisRoot it1.parent) = some P ∧
+      (∃ P env, L.node.fg.blocks (Wire.parentRoot ep1.genesisRoot it1.parent) = some P ∧
         (it1.header.parentPayload = none ∨
-          it1.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ it1.atts, a.WellFormed ∧ ∃ x ∈ (o4 k0 cs).parts,
-        x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-      (it1.header.bid.builder = k0 ∨ Family.backed (o4 k0 cs).parts (.bid it1.header.bid)) := by
-    refine ⟨?_, hit.slot, by rw [hit.bid], ⟨G1, ?_, Or.inl hit.pp⟩, by simp [hit.atts],
-      Or.inl (by rw [hit.bid])⟩
+          it1.header.parentPayload = some P.acPayload.bid.digest) ∧
+        Wire.EnvelopeFor ep1.genesisRoot it1 env ∧ o4.carried = Wire.carried k0 it1 env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      (∀ a ∈ it1.atts, a.WellFormed) := by
+    refine ⟨?_, hit.slot, by rw [hit.bid], ⟨G1, none, ?_, Or.inl hit.pp, hit.pp, rfl, by simp⟩,
+      by simp [hit.atts]⟩
     · change (L.node.fg.blocks B1.root).isNone = true
       rw [hfg, st0_blocks, ite_eq_right_of_eq_false _ _ (eq_false (blk_root_ne it1))]; rfl
     · rw [hpar, hfg]; rfl
@@ -147,9 +147,8 @@ theorem ingest_o4 {R : Req} {L : Loc} (h : Inv it1 false 4 R L) (hit : ItemOK it
 /-- After admitting `B1` at time `4`, the builder step queues the envelope binding it. -/
 theorem release_env {R : Req} {L : Loc} (h : Inv it1 true 4 R L)
     (hb : (B1, (4 : Time)) ∈ L.node.ac.blocks) (hrel : L.released = []) :
-    ∃ (P : Envelope pub1.n) (cs : List (Wire.Object pub1.n)),
-      cs = L.seen.filter (fun o => o.auth ≠ .none) ∧
-      (Model.Msg.data (.ac (.envelope P)), cs) ∈ (Family.release L).outbox ∧
+    ∃ P : Envelope pub1.n,
+      (Model.Msg.data (.ac (.envelope P)), []) ∈ (Family.release L).outbox ∧
       P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input := by
   classical
   have ht : L.time = 4 := h.now
@@ -201,7 +200,7 @@ theorem release_env {R : Req} {L : Loc} (h : Inv it1 true 4 R L)
       rcases h.blocks _ hY with h' | ⟨-, h', -⟩
       · cases h'; cases hp
       · exact h'
-    refine ⟨_, _, rfl, List.mem_append_right _ (List.mem_singleton_self _), hs, rfl, ?_⟩
+    refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hs, rfl, ?_⟩
     dsimp only
     split
     · rfl
@@ -230,9 +229,8 @@ theorem Inv.addBlock {ph : Bool} {T : Time} {R : Req} {L : Loc} (h : Inv it1 ph 
       · exact h.reqB e' he' }
 
 /-- The envelope object released at the receive duty. -/
-noncomputable def oEnv (P : Envelope pub1.n) (cs : List (Wire.Object pub1.n)) :
-    Wire.Object pub1.n :=
-  .mk (.signed k0 .builder) (.data (.ac (.envelope P))) cs
+noncomputable def oEnv (P : Envelope pub1.n) : Wire.Object pub1.n :=
+  .mk (.signed k0 .builder) (.data (.ac (.envelope P))) []
 
 theorem Inv.addEnv {ph : Bool} {T : Time} {R : Req} {L : Loc} (h : Inv it1 ph T R L)
     {e : Envelope pub1.n × Time} (he : e ∈ L.node.ac.envelopes) :
@@ -247,7 +245,7 @@ theorem Inv.addEnv {ph : Bool} {T : Time} {R : Req} {L : Loc} (h : Inv it1 ph T 
 
 An envelope object that is seen only with its envelope held stays so through every processing
 step (`Inv.heldStep`, `Inv.processSH`, `Inv.recordOwnSH`); processing it holds its envelope
-(`Inv.processHeld`). An object never carries itself (`not_mem_carried`). -/
+(`Inv.processHeld`). -/
 
 theorem release_node (L : Loc) : (Family.release L).node = L.node := by
   classical
@@ -306,7 +304,8 @@ theorem mem_seen_ingest {L : Loc} {o : Wire.Object pub1.n} {d : Wire.Body pub1.n
     unfold Family.ingest
     rw [ite_eq_right_of_eq_false _ _ (eq_false hw)]
     rw [ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_right_of_eq_false _ _ (eq_false hf),
-      ite_eq_right_of_eq_false _ _ (eq_false (by rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi))]
+      ite_eq_right_of_eq_false _ _ (eq_false (by
+        rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi))]
     dsimp only
     split
     · split <;> rfl
@@ -321,7 +320,8 @@ theorem mem_seen_ingest {L : Loc} {o : Wire.Object pub1.n} {d : Wire.Body pub1.n
 /-- Admitting an unseen authentic AC message: the node handles it. -/
 theorem ingest_data {L : Loc} {o : Wire.Object pub1.n} {m : Message pub1.n} (hn : o ∉ L.seen)
     (hf : ¬ Family.futureSlot L o)
-    (hm : o.msg = .data (.ac m)) (ha : Wire.authentic o m) (ds : List (Wire.Item pub1.n × Nat)) :
+    (hm : o.msg = .data (.ac m)) (ha : Wire.authentic o m) (hco : o.carried = [])
+    (ds : List (Wire.Item pub1.n × Nat)) :
     (Family.ingest L o ds).node.ac = ((epbsAC (Family.params L)).step L.key L.node.ac
       (Node.frame L.node) L.time (.message m)).1 := by
   classical
@@ -330,18 +330,13 @@ theorem ingest_data {L : Loc} {o : Wire.Object pub1.n} {m : Message pub1.n} (hn 
     rintro ⟨_, hfw | ⟨_, hfw⟩⟩ <;>
       first | cases hfw | (simp only [hm] at hfw; cases hfw)))]
   rw [ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_right_of_eq_false _ _ (eq_false hf),
-    ite_eq_right_of_eq_false _ _ (eq_false (by rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi))]
+    ite_eq_right_of_eq_false _ _ (eq_false (by
+        rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi))]
   dsimp only
   rw [hm]
   dsimp only
-  rw [ite_eq_left_of_eq_true _ _ (eq_true ha)]
+  rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨ha, hco⟩)]
   rfl
-
-theorem not_mem_carried {n : Nat} {Role Item Body : Type} (o : Obj n Role Item Body) :
-    o ∉ o.carried := fun h => by
-  have h1 := List.sizeOf_lt_of_mem h
-  have h2 := Obj.carried_size_lt o
-  omega
 
 section Held
 
@@ -353,6 +348,7 @@ theorem Inv.heldStep {u : Loc} (hu : Inv it ph T R u) {x : Wire.Object pub1.n}
     (hds : ∀ i d, (i, d) ∈ ds → d = hash1 i) (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     {o : Wire.Object pub1.n} {P : Envelope pub1.n}
     (hm : o.msg = .data (.ac (.envelope P))) (ha : Wire.authentic o (.envelope P))
+    (hco : o.carried = [])
     (hgP : P.root ≠ sp1.genesisRoot)
     (hsh : o ∈ u.seen → ∃ τ, (P, τ) ∈ u.node.ac.envelopes) (atTick := false) :
     let v := Family.release (Family.ingest u x ds)
@@ -380,7 +376,7 @@ theorem Inv.heldStep {u : Loc} (hu : Inv it ph T R u) {x : Wire.Object pub1.n}
       hgP
     refine ⟨τ, ?_⟩
     erw [ingest_data ho (Family.not_futureSlot_of_msg _ (by simp [hm]) (by simp [hm])
-      (by simp [hm])) hm ha ds]
+      (by simp [hm])) hm ha hco ds]
     exact hτ
 
 /-- Processing any object keeps "`o` is seen only with `P` held"; a processed envelope object is
@@ -389,7 +385,7 @@ theorem Inv.processSH {L : Loc} (h : Inv it ph T R L) {x : Wire.Object pub1.n}
     (hx : ObjGood it ph x) (hxS : ∀ y ∈ x.parts, y ∈ R.objs) {ds : List (Wire.Item pub1.n × Nat)}
     (hds : ∀ i d, (i, d) ∈ ds → d = hash1 i) (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     {o : Wire.Object pub1.n} {P : Envelope pub1.n} (hm : o.msg = .data (.ac (.envelope P)))
-    (ha : Wire.authentic o (.envelope P))
+    (ha : Wire.authentic o (.envelope P)) (hco : o.carried = [])
     (hgP : P.root ≠ sp1.genesisRoot) (hsh : o ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
     (o ∈ (Family.process L x ds).seen → ∃ τ, (P, τ) ∈ (Family.process L x ds).node.ac.envelopes) ∧
       ∀ Q, x.msg = .data (.ac (.envelope Q)) → x ∈ (Family.process L x ds).seen := by
@@ -408,7 +404,7 @@ theorem Inv.processSH {L : Loc} (h : Inv it ph T R L) {x : Wire.Object pub1.n}
       have hyx := hl y List.mem_cons_self
       have hv := (hu.ingest (hx.part hyx) (hxS y hyx) hds hs0).release
       refine ih _ (fun z hz => hl z (List.mem_cons_of_mem _ hz)) ?_
-        (hu.heldStep (hx.part hyx) (hxS y hyx) hds hs0 hm ha hgP hs)
+        (hu.heldStep (hx.part hyx) (hxS y hyx) hds hs0 hm ha hco hgP hs)
       simpa only [f, hv.pending, List.length_nil, Family.retry] using hv
   let U := Family.noteProposals L x.parts ds
   have hU := h.noteProposals x.parts ds
@@ -429,10 +425,10 @@ theorem Inv.processHeld {L : Loc} (h : Inv it ph T R L) {o : Wire.Object pub1.n}
     (ho : ObjGood it ph o) (hoS : ∀ x ∈ o.parts, x ∈ R.objs) {ds : List (Wire.Item pub1.n × Nat)}
     (hds : ∀ i d, (i, d) ∈ ds → d = hash1 i) (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     {P : Envelope pub1.n} (hm : o.msg = .data (.ac (.envelope P)))
-    (ha : Wire.authentic o (.envelope P))
+    (ha : Wire.authentic o (.envelope P)) (hco : o.carried = [])
     (hgP : P.root ≠ sp1.genesisRoot) (hsh : o ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
     ∃ τ, (P, τ) ∈ (Family.process L o ds).node.ac.envelopes :=
-  let H := h.processSH ho hoS hds hs0 hm ha hgP hsh
+  let H := h.processSH ho hoS hds hs0 hm ha hco hgP hsh
   H.1 (H.2 _ hm)
 
 /-- Admitting an authentic envelope object alone (then the builder step and a retry) holds its
@@ -441,11 +437,11 @@ theorem Inv.stepHeld {L : Loc} (h : Inv it ph T R L) {o : Wire.Object pub1.n}
     (ho : ObjGood it ph o) (hoS : o ∈ R.objs) {ds : List (Wire.Item pub1.n × Nat)}
     (hds : ∀ i d, (i, d) ∈ ds → d = hash1 i) (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     {P : Envelope pub1.n} (hm : o.msg = .data (.ac (.envelope P)))
-    (ha : Wire.authentic o (.envelope P))
+    (ha : Wire.authentic o (.envelope P)) (hco : o.carried = [])
     (hgP : P.root ≠ sp1.genesisRoot) (hsh : o ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
     ∃ τ, (P, τ) ∈ (Family.retry (Family.release (Family.ingest L o ds)).pending.length
       (Family.release (Family.ingest L o ds))).node.ac.envelopes := by
-  refine h.heldStep ho hoS hds hs0 hm ha hgP hsh false ?_
+  refine h.heldStep ho hoS hds hs0 hm ha hco hgP hsh false ?_
   change o ∈ (Family.retry (Family.release (Family.ingest L o ds)).pending.length
     (Family.release (Family.ingest L o ds))).seen
   have hv := (h.ingest ho hoS hds hs0).release
@@ -465,7 +461,7 @@ theorem Inv.recordOwnSH {L : Loc} (h : Inv it ph T R L) {x : Wire.Object pub1.n}
     (hx : ObjGood it ph x) (hxS : ∀ y ∈ x.parts, y ∈ R.objs) {ds : List (Wire.Item pub1.n × Nat)}
     (hds : ∀ i d, (i, d) ∈ ds → d = hash1 i) (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     {o : Wire.Object pub1.n} {P : Envelope pub1.n} (hm : o.msg = .data (.ac (.envelope P)))
-    (ha : Wire.authentic o (.envelope P))
+    (ha : Wire.authentic o (.envelope P)) (hco : o.carried = [])
     (hgP : P.root ≠ sp1.genesisRoot) (hsh : o ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
     o ∈ (Family.recordOwn L x ds).seen →
       ∃ τ, (P, τ) ∈ (Family.recordOwn L x ds).node.ac.envelopes := by
@@ -474,7 +470,8 @@ theorem Inv.recordOwnSH {L : Loc} (h : Inv it ph T R L) {x : Wire.Object pub1.n}
   have hU := ((hN.ingest hx (hxS x (Obj.Contains.refl x)) hds hs0).release).retry L.atTick
   rw [recordOwn_seen L x ds]
   intro hmem
-  obtain ⟨τ, hτ⟩ := hN.heldStep hx (hxS x (Obj.Contains.refl x)) hds hs0 hm ha hgP hsh L.atTick hmem
+  obtain ⟨τ, hτ⟩ := hN.heldStep hx (hxS x (Obj.Contains.refl x)) hds hs0 hm ha hco hgP hsh
+    L.atTick hmem
   have hE : Inv it ph T {R with envReq := (P, τ) :: R.envReq}
       (Family.retry (if L.atTick then 0 else (Family.release (Family.ingest U x ds)).pending.length)
         (Family.release (Family.ingest U x ds))) :=
@@ -490,27 +487,27 @@ end Held
 /-- Recording its own envelope, the node samples `B1`'s payload by time `4`. -/
 theorem recordOwn_env {R : Req} {L : Loc} (h : Inv it1 true 4 R L)
     {P : Envelope pub1.n} (hP : P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input)
-    {cs : List (Wire.Object pub1.n)} (ho : ObjGood it1 true (oEnv P cs))
-    (hoS : ∀ x ∈ (oEnv P cs).parts, x ∈ R.objs)
-    (hsh : oEnv P cs ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
+    (ho : ObjGood it1 true (oEnv P))
+    (hoS : ∀ x ∈ (oEnv P).parts, x ∈ R.objs)
+    (hsh : oEnv P ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
     ∃ u ≤ (4 : Time), Inv it1 true 4
       {R with obs := (obs1, u) :: R.obs, envReq := (P4, 4) :: R.envReq}
-      (Family.recordOwn L (oEnv P cs) (digests (P := P1) hash1 (oEnv P cs))) := by
+      (Family.recordOwn L (oEnv P) (digests (P := P1) hash1 (oEnv P))) := by
   classical
-  let V := Family.release (Family.ingest L (oEnv P cs) (digests (P := P1) hash1 (oEnv P cs)))
-  have hV := (h.ingest ho (hoS _ (Obj.Contains.refl _)) (digests_ok (oEnv P cs))
+  let V := Family.release (Family.ingest L (oEnv P) (digests (P := P1) hash1 (oEnv P)))
+  have hV := (h.ingest ho (hoS _ (Obj.Contains.refl _)) (digests_ok (oEnv P))
     (fun h => by cases h)).release
   have hp : V.pending = [] := hV.pending
   have he : Family.retry (if L.atTick then 0 else V.pending.length) V =
       Family.retry V.pending.length V := by
     rw [hp, List.length_nil, ite_self]
   have hU := hV.retry
-  have hauth : Wire.authentic (oEnv P cs) (.envelope P) := by
-    change (oEnv P cs).auth = _
+  have hauth : Wire.authentic (oEnv P) (.envelope P) := by
+    change (oEnv P).auth = _
     rw [fin1_eq P.signer]; rfl
-  obtain ⟨τ, hτ⟩ := h.stepHeld ho (hoS _ (Obj.Contains.refl _)) (digests_ok (oEnv P cs))
+  obtain ⟨τ, hτ⟩ := h.stepHeld ho (hoS _ (Obj.Contains.refl _)) (digests_ok (oEnv P))
     (fun h => by cases h)
-    rfl hauth (hP.2.1 ▸ blk_root_ne _) hsh
+    rfl hauth rfl (hP.2.1 ▸ blk_root_ne _) hsh
   have h1 := (hU.envLe _ hτ).trans (le_of_eq hU.now)
   have h2 := (hU.env _ hτ).2.2
   obtain rfl : τ = 4 := le_antisymm h1 h2
@@ -520,19 +517,19 @@ theorem recordOwn_env {R : Req} {L : Loc} (h : Inv it1 true 4 R L)
     change sl = 1 at e1; change r = B1.root at e2; change d = B1.input at e3
     subst e1 e2 e3
     rw [show s = k0 from fin1_eq s]; rfl
-  have hτ' : (P4, (4 : Time)) ∈ (Family.retry (Family.release (Family.ingest L (oEnv P cs)
-      (digests (P := P1) hash1 (oEnv P cs)))).pending.length (Family.release
-        (Family.ingest L (oEnv P cs)
-          (digests (P := P1) hash1 (oEnv P cs))))).node.ac.envelopes := by
+  have hτ' : (P4, (4 : Time)) ∈ (Family.retry (Family.release (Family.ingest L (oEnv P)
+      (digests (P := P1) hash1 (oEnv P)))).pending.length (Family.release
+        (Family.ingest L (oEnv P)
+          (digests (P := P1) hash1 (oEnv P))))).node.ac.envelopes := by
     revert hτ
     generalize (Family.retry _ _).node.ac.envelopes = E
     intro hτ; rw [hP4] at hτ; exact hτ
   replace hU := hU.addEnv hτ'
   obtain ⟨u, hu⟩ := hU.stamped _ hτ'
-  have hrec : Family.recordOwn L (oEnv P cs) (digests (P := P1) hash1 (oEnv P cs)) =
+  have hrec : Family.recordOwn L (oEnv P) (digests (P := P1) hash1 (oEnv P)) =
       Family.retry V.pending.length V := by
     unfold Family.recordOwn
-    rw [show Family.noteProposals L [oEnv P cs] (digests (P := P1) hash1 (oEnv P cs)) = L
+    rw [show Family.noteProposals L [oEnv P] (digests (P := P1) hash1 (oEnv P)) = L
       from by cases L; rfl]
     exact he
   rw [hrec]

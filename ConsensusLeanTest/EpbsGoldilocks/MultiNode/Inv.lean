@@ -56,18 +56,18 @@ structure ItemOK : Prop where
   heads : ∀ v ∈ it.header.heads.held, GoodHead 0 v
   bid : it.header.bid = b
   ext : b.builder ≠ k0
+  evid : ∀ e ∈ it.header.paymentEvidence, ∀ w ∈ e.votes, GoodHead 0 w ∧ w.slot = 0
 
 end Good
 
 /-- What a node state must still contain (blocks, observations, held envelopes, held and own
-offers and seen objects recorded so far), and the objects its seen log, relay and queue may
+offers recorded so far), and the objects its seen log, relay and queue may
 reference (at the engine: the closure of its log). -/
 structure Req where
   blocks : List (Blk × Time) := []
   obs : List (SampleObs × Time) := []
   offers : List (Bid pub2.n) := []
   offered : List (Bid pub2.n × Nat) := []
-  seen : List (Wire.Object pub2.n) := []
   envT : Time := 0
   envs : List (Envelope pub2.n × Time) := []
   envReq : List (Envelope pub2.n × Time) := []
@@ -114,7 +114,6 @@ structure Inv (k : Fin pub2.n) (ph : Bool) (T : Time) (R : Req) (L : Loc) : Prop
   reqE : ∀ e ∈ R.envReq, e ∈ L.node.ac.envelopes
   reqOffers : ∀ x ∈ R.offers, x ∈ L.node.ac.offers
   reqOffered : ∀ x ∈ R.offered, x ∈ L.offered
-  reqSeen : ∀ o ∈ R.seen, o ∈ L.seen
   syncS : ∀ o ∈ L.seen, o ∈ R.objs
   syncR : ∀ o ∈ L.relay, o ∈ R.objs
   syncO : ∀ c ∈ L.outbox, ∀ o ∈ c.2, o ∈ R.objs

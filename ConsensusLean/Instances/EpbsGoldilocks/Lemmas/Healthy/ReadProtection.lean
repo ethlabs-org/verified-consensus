@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -62,13 +63,14 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 -- Keep the final-window assembly beside the native reader relay it invokes.
 
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
@@ -234,7 +236,7 @@ private theorem emittedAt_target_of_unanimous (hv : (epbsSystem ep V).Valid r)
 /-- Turn unanimity of the actual honest casts into one opening ballot per honest seat. -/
 theorem openingCasts_of_unanimous (hv : (epbsSystem ep V).Valid r)
     {g z : Time} {B : Beacon (Fintype.card V)}
-    (healthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (healthy : HealthyFor r g)
     (hzH : z ≤ r.2.horizon) (hs : 1 ≤ B.slot) (hg : g ≤ slotStart r (B.slot - 1))
     (hz : slotStart r B.slot + 3 * r.1.ΔAC ≤ z)
     (unanimous : ∀ x j e ℓ em a, r.2.point.HonestAt x (evtTime r j) →
@@ -243,7 +245,7 @@ theorem openingCasts_of_unanimous (hv : (epbsSystem ep V).Valid r)
     ∀ k ∈ r.2.sel (.c1 B.slot), r.2.point.HonestAt (r.2.key k) r.2.horizon →
       ∃ j, EmittedAt r ⟨k, B.slot, ⟨B.root, .pending⟩⟩ j := by
   intro k hk hh
-  obtain ⟨a, j, he, hkey, hslot⟩ := honest_seat_casts hv hzH healthy.2.1.2 B.slot hs hg hz k hk hh
+  obtain ⟨a, j, he, hkey, hslot⟩ := honest_seat_casts hv hzH healthy.awake B.slot hs hg hz k hk hh
   have htime := (emittedAt_time hv he).2
   rw [hslot] at htime
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -680,7 +682,7 @@ logged frame; the fresh lock is made live in the read frame. An already advanced
 neither local witness. -/
 theorem protectedPrefixAt_batch_targets {g : Time} {y : V} {i : Nat} {B : Beacon (Fintype.card V)}
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    (healthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (healthy : HealthyFor r g)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot)
     (ready : ReadyRead ep r y (slotStart r B.slot + 6 * r.1.ΔAC))
     {z : Time}
@@ -955,14 +957,14 @@ theorem batch_endCut_le_of_later {d : Time} {j : Nat}
 /-- Full participation makes an honest later reader ready at an earlier represented
 deadline, provided the earlier catch-up window is itself after GST. -/
 theorem readyRead_earlier_of_healthy {g d t : Time} {y : V}
-    (healthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (healthy : HealthyFor r g)
     (hd : 0 ≤ d) (hdt : d ≤ t) (ready : ReadyRead ep r y t)
     (catchStart : max g 0 ≤ max 0 (d - (epbsSystem ep V).cDur (epbsContract ep) r - 1)) :
     ReadyRead ep r y d := by
   refine ⟨hd, hdt.trans ready.2.1, ?_, ?_⟩
   · exact fun hf => ready.2.2.1 (r.2.point.faultyAt_mono hdt hf)
   · intro u hu hud
-    exact healthy.2.1.2 y u (catchStart.trans hu) (hud.trans (hdt.trans ready.2.1))
+    exact healthy.awake y u (catchStart.trans hu) (hud.trans (hdt.trans ready.2.1))
       (fun hf => ready.2.2.1 (r.2.point.faultyAt_mono (hud.trans hdt) hf))
 
 /-- A drained slot leaves enough time after the reset snapshot for the full
@@ -1005,25 +1007,16 @@ theorem batch_catchStart_of_drain {g a : Time} {s : Nat} (ha : resetCut r g ≤ 
   have hΔ1 : (1 : Time) ≤ Δ := hΔ
   linarith only [hm, hmod, hrem, hΔ1]
 
-/-- A reset signature above the snapshot's maximum signed height is later than the snapshot. -/
-private theorem IsReset.after_snapshot {g a : Time} (h : IsReset r g a) : resetCut r g < a := by
-  obtain ⟨y, i, att, hy, signed, height, time⟩ := h.1
-  by_contra! hle
-  have ht := time ▸ hle
-  rw [max_eq_left ht] at hy
-  have hh := signed_height_le_at_resetCut hy signed ht
-  omega
-
 /-- Put the later query's reader at the opening's actual regular deadline. -/
 theorem readyRead_batch_of_drained {g a z t : Time} {s : Nat} {y : V}
-    (drained : DrainedAt ep r g a s z)
+    (drained : DrainedFrom r g rh a s z)
     (hdt : slotStart r s + 6 * r.1.ΔAC ≤ t) (ready : ReadyRead ep r y t) :
     ReadyRead ep r y (slotStart r s + 6 * r.1.ΔAC) := by
   have hslot : 0 ≤ slotStart r s :=
     mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg s)
   have hd := add_nonneg hslot (mul_nonneg (by decide) r.1.ΔAC_pos.le : (0 : Time) ≤ 6 * r.1.ΔAC)
-  exact readyRead_earlier_of_healthy drained.2.2.1 hd hdt ready
-    (batch_catchStart_of_drain drained.2.2.2.1.2.1.after_snapshot.le drained.2.2.2.2.1)
+  exact readyRead_earlier_of_healthy drained.healthy hd hdt ready
+    (batch_catchStart_of_drain (drained.bound.cut_lt_reset drained.reset.isReset).le drained.drain)
 
 /-- End-of-time cuts preserve the order of query times, including equal deadlines. -/
 theorem read_endCut_le {d t : Time} (h : d ≤ t) :
@@ -1035,7 +1028,7 @@ theorem read_endCut_le {d t : Time} (h : d ≤ t) :
 committee has an honest majority, and its honest seats have already cast by `z`.
 This does not say which line those casts follow. -/
 theorem final_gap_two_predecessor {g a z : Time} {u j : Nat}
-    {C D : Beacon (Fintype.card V)} (healthy : HealthyRun r g) (drained : DrainedAt ep r g a u z)
+    {C D : Beacon (Fintype.card V)} (healthy : RunHealthy r g) (drained : DrainedFrom r g rh a u z)
     (hu : u ≤ C.slot) (gap : D.slot = C.slot + 2) (hz : slotStart r D.slot ≤ z) :
     let s := C.slot + 1
     let y := r.2.key D.proposer
@@ -1055,26 +1048,26 @@ theorem final_gap_two_predecessor {g a z : Time} {u j : Nat}
       have hslot : D.slot = s + 1 := gap
       rw [hslot, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one, slotStart]
     linarith only [hz, hstart, hΔ]
-  refine ⟨?_, committeeHonestHalf_of_healthy_gst healthy.1.1 healthy.2.2
+  refine ⟨?_, committeeHonestHalf_of_healthy_gst healthy.clean.1 healthy.healthy
     (hg.trans (mono (Nat.le_succ _))), ?_⟩
   · rw [gap]
     exact proposalRead_fg_eq_atCut r y j s
-  · exact honest_seat_casts healthy.1.1 drained.2.2.2.2.2 healthy.2.2.2.1.2 s
+  · exact honest_seat_casts healthy.clean.1 drained.le_horizon healthy.healthy.awake s
       (Nat.succ_pos _) (by simpa only [slotStart, s, Nat.add_sub_cancel] using hg) hdeadline
 
 open Goldilocks Family FGProjection.RunCuts in
 /-- A high carrier with a directional predecessor cast needs only the lines of the
 high FG sources before the proposal. The same lines compare its finalized floor
 and give viability above that floor, without a cast of the new proposal. -/
-theorem final_seed_viable_or_below_floor_of_lines [ep.Stock] {g a z : Time} {u j p s : Nat}
-    (healthy : HealthyRun r g) (drained : DrainedAt ep r g a u z)
+theorem final_seed_viable_or_below_floor_of_lines {g a z : Time} {u j p s : Nat}
+    (healthy : RunHealthy r g) (drained : DrainedFrom r g rh a u z)
     {C D : Beacon (Fintype.card V)} (held : C ∈ HonestBlocks r)
-    (high : HighAt r (resetHeight r g) C.root) (proposed : HonestProposal r j D)
+    (high : HighAt r rh C.root) (proposed : HonestProposal r j D)
     (hs : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z)
     {b : HeadVote (Fintype.card V)} {i : Nat} (cast : EmittedAt r b i) (hsb : b.slot = s)
     (direction : RunExtends r ⟨C.root, .pending⟩ b.target)
     (lines : ∀ l n, n ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root C.root)
     {e : LogEntry (params (Reads.atCut r (r.2.key D.proposer) j))}
     (he : (eventLog r (r.2.key D.proposer) j)[p]? = some e) :
@@ -1083,10 +1076,10 @@ theorem final_seed_viable_or_below_floor_of_lines [ep.Stock] {g a z : Time} {u j
     Anc (HonestBlocks r) C (fgBeforeCall r y j p).F ∨ C ∈ Φ.viableTree Φ.tree := by
   intro y Φ
   have : Nonempty V := ⟨y⟩
-  obtain ⟨hv, hnc⟩ := healthy.1
-  have half := committeeHonestHalf_of_healthy_gst hv healthy.2.2
+  obtain ⟨hv, hnc⟩ := healthy.clean
+  have half := committeeHonestHalf_of_healthy_gst hv healthy.healthy
     (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
-  have sources := attSourcedByLock_high hv hnc (resetCut_le_horizon drained)
+  have sources := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc drained half)
   have coh := heldBlocks_coherent hv hnc
   obtain ⟨x, k, hk, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp high

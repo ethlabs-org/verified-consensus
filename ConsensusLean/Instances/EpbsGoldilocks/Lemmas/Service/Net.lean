@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
@@ -99,21 +100,20 @@ end Times
 /-- Under Healthy, an honest non-attestation release at `τ ≥ 0` is held by every node honest at
 `max τ g + Δ − 1`, if that time is within the horizon. -/
 theorem held_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
     (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
     (hnf : ¬ (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
     (hdh : max τ g + r.1.ΔAC - 1 ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (max τ g + r.1.ΔAC - 1)) :
     CommLog.Held r.2.point r.2.log y O (max τ g + r.1.ΔAC - 1) := by
-  obtain ⟨hp, ⟨-, haw⟩, -⟩ := hh
+  obtain ⟨hp, -, haw, -, -⟩ := hh
   have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hp
   have := hd.msgs x O τ hs hx hnf y (max τ g) (le_max_left _ _)
-    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hy)
+    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by rw [max_eq_left (le_max_right τ g)]; exact hy)
     (by
-      beta_reduce
       rw [max_eq_left (le_max_right τ g)]
       intro u hu hu'
       refine haw y u ?_ (hu'.trans hdh) (honestAt_of_le hu' hy)
@@ -316,7 +316,7 @@ theorem not_futureSlot_of_released {r : (epbsSystem ep V).Run} (hv : (epbsSystem
 
 /-- **Message row of NetService from Healthy**, given `NoEarlyCopy` and `ReleaseCarriedSeen`. -/
 theorem netService_message {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {g : Time} (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    {g : Time} (hh : HealthyFor r g)
     (hne : NoEarlyCopy r) (hcs : ReleaseCarriedSeen r) {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →

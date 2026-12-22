@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteInputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteBlockInputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteEarlyBallot
@@ -22,7 +23,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ViableLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # `WriteDomain` from the slot's honest early-voted block
 
@@ -37,6 +37,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open FGProjection.RunCuts (HeldBlocks) in
@@ -45,16 +47,16 @@ set_option backward.isDefEq.respectTransparency false in
 per entry: at an entry whose frame still holds `x`'s block above its finalized block, `C` is above
 it too, so a viable head of the erased frame (`viableHead_of_line`), and the run path from `x`
 lies in the frame, `frame_extends_of_runExtends`). -/
-theorem writeLineViable_of_lineTargets [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem writeLineViable_of_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
     (hxC : RunExtends r x ⟨C.root, .pending⟩) (hCH : C ∈ HonestBlocks r)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
-    (hTL : HonestTargetsOnLineBefore r (resetHeight r g) C (a + 1))
+    (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh C (a + 1))
     (hCp : C ∈ (fgBeforeCall r v a p).tree)
-    (hHC : resetHeight r g + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h) :
+    (hHC : rh + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h) :
     WriteLineViable r v a p x := by
   rw [writeLineViable_iff]
   intro p' e' ℓ' hpp he hc hX _ _ _ _
@@ -88,7 +90,7 @@ theorem writeLineViable_of_lineTargets [ep.Stock] (hv : (epbsSystem ep V).Valid 
     have he : (Family.params (Reads.atCut r v (a + 1))).slot (evtTime r a) =
         (Family.params (Reads.atCut r v a)).slot (evtTime r a) := rfl
     omega
-  obtain ⟨-, -, -, hvh⟩ := viableHead_of_line hv hD (k := a + 1) (Nat.succ_le_of_lt ha) hTL
+  obtain ⟨-, -, -, hvh⟩ := viableHead_of_line hv hD (k := a + 1) ⟨ha, hon⟩ hTL
     (hstK hCst) hHC hslot (Reads.atCut r v a) st hr hstK ⟨C, hCst, rfl, hFC⟩
   have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
       st.toFrame.Anc st.toFrame.F Y := by
@@ -108,9 +110,9 @@ of its slot before its HEAD deadline (`writeBlock_lineTargets`, `earlyAttestLock
 `slotStartAttestLocks_of_valid`). -/
 private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {v : V} {a : Nat} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (haz : evtTime r a ≤ z)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
@@ -120,7 +122,7 @@ private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hdl : evtTime r a < (Family.params (Reads.atCut r v a)).ts
       ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) +
       (Family.params (Reads.atCut r v a)).Δ) :
-    HonestTargetsOnLineBefore r (resetHeight r g) C (a + 1) := by
+    HonestTargetsOnLineBefore r (resetCut r g) rh C (a + 1) := by
   have hkt : r.2.cutTime (a + 1) < 4 * r.1.ΔAC * (C.slot : Int) + r.1.ΔAC := by
     have hts : (Family.params (Reads.atCut r v a)).ts
         ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) =
@@ -138,14 +140,14 @@ writer `v` at event `a` no later than `z`, a high `x` run-below `⟨C, PENDING�
 `C` of the event's slot held in the store at entry `p`, with `C`'s line voted by `z` and an
 honest ballot of `C`'s slot targeting it, stays in the domain of every later call of the event
 whose frame still holds `x`'s block. (At or after the HEAD deadline `WriteDomain` is vacuous.) -/
-theorem writeDomain_of_block [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem writeDomain_of_block (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
-    (haz : evtTime r a ≤ z) (hH : HighAt r (resetHeight r g) x.root)
+    (haz : evtTime r a ≤ z) (hH : HighAt r rh x.root)
     (hxC : RunExtends r x ⟨C.root, .pending⟩) (hCH : C ∈ HonestBlocks r)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
     (hCp : C ∈ (fgBeforeCall r v a p).tree) (hVoted : LineVotedBy r C z)

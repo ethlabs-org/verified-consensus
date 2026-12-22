@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedWalk
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
@@ -49,6 +49,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Goldilocks Goldilocks.AC
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -90,13 +92,12 @@ private theorem anc_toFrame' {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
 /-- **The opening is covered at a healed cut after an update tick.** At an honest cut `k` by
 `z` of a reader that ticked at the update time `ts(m) + 6Δ` of a slot `m ≥ B.slot` before `k`,
 with its clock in `[ts(m) + 6Δ, ts(m + 1) + 6Δ)`, the raw head covers `⟨B, PENDING⟩`. -/
-theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g aR z : Time}
+theorem healedHeadCovers_opening_at_update (hclean : CleanRun r) {g aR z : Time}
     {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z)
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     {y : V} {k : Nat} (hk : HonestCut r y k) (hkz : r.2.cutTime k ≤ z) {m jt : Nat}
     (hBm : B.slot ≤ m) (hjt : r.2.events[jt]? = some (.tick y (updateTime r m))) (hjtk : jt < k)
     (hlo : updateTime r m ≤ (Reads.atCut r y k).time)
@@ -112,7 +113,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
   have hs := proposed_slot_pos hB.1
   have hss : slotStart r B.slot = 4 * r.1.ΔAC * B.slot := rfl
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hs
-  have hzH := hD.2.2.2.2.2
+  have hzH := hD.le_horizon
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
@@ -128,9 +129,9 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
     change 4 * r.1.ΔAC * (B.slot : Int) + 6 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (m : Int) + 6 * r.1.ΔAC
     nlinarith
   -- the drained run's committee bound, carry step and seed ballot on `B`
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g (4 * r.1.ΔAC)
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g (4 * r.1.ΔAC)
     (by linarith))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hnc hdr)
   have hgk := gstSlot_add_le_of_drained hD
   have hσ0 : (g / (4 * r.1.ΔAC)).toNat + 3 ≤ B.slot := by
@@ -144,7 +145,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
     have hc : ((B.slot - 1 : Nat) : Int) = (B.slot : Int) - 1 := by omega
     simp only [slotStart, hc, mul_sub, mul_one]
   have hgp : g ≤ slotStart r (B.slot - 1) := by linarith [le_max_left g 0]
-  obtain ⟨j₀, ha₀⟩ := openingCasts_of_unanimous hv hD.2.2.1 hzH hs hgp (by linarith)
+  obtain ⟨j₀, ha₀⟩ := openingCasts_of_unanimous hv hD.healthy hzH hs hgp (by linarith)
     ((openingHeadUnanimous_iff r B z).mp unanimous) k₀ hk₀ hk₀h
   have ha₀z := (emittedAt_time hv ha₀).2
   have ha₀z' : r.2.cutTime (j₀ + 1) ≤ z := by
@@ -162,7 +163,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
       simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hjl]
     rcases Nat.lt_or_ge B.slot a.slot with hlt | hge
     · obtain ⟨B', -, hext⟩ :=
-        opening_carried hclean hB margin deadline hD hAdm unanimous a j ha hlt hjz
+        opening_carried hclean hB margin deadline hD unanimous a j ha hlt hjz
       obtain ⟨C, hC, hCr, hBC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B', ∅⟩) hinj hBH hext
       obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
       exact Or.inr hBC
@@ -170,10 +171,10 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
       rw [hat] at hTr
       obtain rfl : T = B := hinj hT hBH hTr
       exact Or.inl .refl
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
   have hlines : ∀ n, n ≤ r.2.events.length → r.2.cutTime n ≤ z → ∀ l n', n' ≤ n →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n' →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n' →
       RootsComparable r l.target.root B.root := by
     intro n hn hnz l n' hn' hl
     have hn'z := (cutTime_le hv hn' hn).trans hnz
@@ -182,7 +183,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
     exact lineKeptByHonest_iff.mp hLine c jc hc hcH
       ((cutTime_le hv (by omega) (hn'.trans hn)).trans hn'z) hcs
   have hHigh : ∀ w K, B ∈ (Reads.atCut r w K).node.fg.tree →
-      resetHeight r g + 1 ≤ ((Reads.atCut r w K).node.fg.σ B.root).h := fun w K hbk =>
+      rh + 1 ≤ ((Reads.atCut r w K).node.fg.σ B.root).h := fun w K hbk =>
     hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z' le_rfl hBH rfl hbk
   -- the seed's voter holds `B` after its cast and accepted it by `ts(B.slot) + Δ`
   obtain ⟨q, hq, hem, hqh⟩ := emittedAt_iff.mp ha₀
@@ -214,7 +215,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
   have hrs : ∀ j < k, RestartAt r y j → evtTime r j ≤ max g 0 := by
     intro j hj hR
     have hjk : evtTime r j ≤ r.2.cutTime k := cutTime_le hv hj hk.1
-    exact hD.2.2.2.1.2.2.2.2.2 y j (fun hf => hk.2 (r.2.point.faultyAt_mono hjk hf)) hR
+    exact hD.reset.restart y j (fun hf => hk.2 (r.2.point.faultyAt_mono hjk hf)) hR
       (hjk.trans hkz)
   have hdl : EpbsGoldilocks.deadline r y jt (max (evtTime r i₀) g) r.1.ΔAC ≤ evtTime r jt := by
     refine (Family.deadline_le (S := max g 0) fun j hj hR => hrs j (by omega) hR).trans ?_
@@ -223,7 +224,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
       max_le (max_le hit (by linarith [le_max_left g 0]))
         (max_le (by linarith [le_max_left g 0]) (by linarith [le_max_right g 0]))
     linarith
-  obtain ⟨k', hk', hacc', hlt⟩ := hD.2.2.2.1.1.block (r.2.key k₀) i₀ B hxi (Or.inl hacc)
+  obtain ⟨k', hk', hacc', hlt⟩ := hD.reset.net.block (r.2.key k₀) i₀ B hxi (Or.inl hacc)
     y jt hyt (Family.tick_isCall hv hjt) (hjtc.trans hkz) hdl
     hFjt
   have hk'T : evtTime r k' < evtTime r jt :=
@@ -262,7 +263,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
   have hFH : (Reads.atCut r y k).node.fg.F ∈ HonestBlocks r :=
     store_subset_honestBlocks hv hk.1 hk.2
       (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y k)).2.2.2
-  rcases opening_anchor_comparable hclean hB margin deadline hD hAdm unanimous hk hkz
+  rcases opening_anchor_comparable hclean hB margin deadline hD unanimous hk hkz
       (by exact_mod_cast hσ) ⟨B, hBΦ, rfl⟩ with hbelow | habove
   · obtain ⟨-, -, hFr, -⟩ := rawFrame_wellFormed r y k
     exact hbelow.trans (outputHead_extends_anchor hFr)
@@ -277,7 +278,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
       walk_line_of_viable hv hk.1 hBΦ hBv (Nat.le_of_succ_le (by exact_mod_cast hσ)) _⟩
   · have hat := (emittedAt_time hv he).2
     rw [has] at hat
-    refine opening_carried hclean hB margin deadline hD hAdm unanimous a j he (by omega) ?_
+    refine opening_carried hclean hB margin deadline hD unanimous a j he (by omega) ?_
     have := hjtc.trans hkz
     rw [hjtt, hupd] at this
     push_cast at hat this ⊢
@@ -292,12 +293,11 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
 /-- **The opening is covered at every healed ready read** (`HealedOpeningCovers`): at the end
 cut of a ready read, at its clock, after the reader's tick at the update time of its score slot
 (`healedHeadCovers_opening_at_update`). -/
-theorem healedOpeningCovers_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem healedOpeningCovers_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z) :
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z) :
     HealedOpeningCovers r B z := by
   refine healedOpeningCovers_iff.mpr fun y t hdt htz ready => ?_
   have hv := hclean.1
@@ -310,7 +310,7 @@ theorem healedOpeningCovers_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z 
   obtain ⟨hct, -⟩ := ready.readyCut_endCut hv
   have hk : HonestCut r y k := (honestCut_endCut_of_readyRead ready).1
   have hyt : r.2.point.HonestAt y t := ready.2.2.1
-  have hawake := hD.2.2.1.2.1.2
+  have hawake := hD.healthy.awake
   have hgt : max g 0 ≤ t := by linarith
   obtain ⟨jt, hjt⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total y t (by linarith [le_max_right g 0]) ready.2.1 hyt
@@ -356,7 +356,7 @@ theorem healedOpeningCovers_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z 
     (hawake y _ hgτ (hlo.trans ready.2.1) hyτ))
   have hiτl : iτ < r.2.events.length := (List.getElem?_eq_some_iff.mp hiτ).1
   have hiτk : iτ < k := event_lt_endCut hiτl ((Family.evtTime_of hiτ).trans_le hlo)
-  exact healedHeadCovers_opening_at_update hclean hB margin deadline hD hAdm unanimous hk
+  exact healedHeadCovers_opening_at_update hclean hB margin deadline hD unanimous hk
     (hct ▸ htz) hBm hiτ hiτk (hLt ▸ hlo) (hLt ▸ hhi)
 
 end Consensus.EpbsGoldilocks

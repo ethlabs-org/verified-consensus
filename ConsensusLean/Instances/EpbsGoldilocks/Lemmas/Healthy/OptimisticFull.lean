@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
@@ -33,6 +34,8 @@ its wake (`sample_before_max`). Stock Goldilocks has no payload and no analogue.
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family
 
@@ -124,12 +127,12 @@ theorem payload_ready_at_read (hv : (epbsSystem ep V).Valid r) {g z : Time}
 ready: the store-level domain premise of `base_acCall` for a FULL candidate. Under the premises
 of `viableHead_of_line`, for any AC state `A'` with `b`'s payload ready, `⟨b, FULL⟩` is in `A'`'s
 domain over `st`'s erased frame. -/
-theorem full_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+theorem full_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
-    (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
+    (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
+    (hvk : HonestCut r v k) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
-    (hh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
+    (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)
     (L : Family.Local ep (Model.pubOf r.1))
     (st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V)))
@@ -139,7 +142,7 @@ theorem full_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : T
     (A' : State (Fintype.card V)) (hR : ReadyPayload b A'.holds A'.sampled id) :
     AC.domain (Family.params L) A' (eraseFrame st.toFrame) (eraseFrame st.toFrame).tree
       ⟨b.root, .full⟩ := by
-  obtain ⟨hX, hFX, -, hXv⟩ := viableHead_of_line hv hD hk hTL hbk hh hslot L st hst hT hx
+  obtain ⟨hX, hFX, -, hXv⟩ := viableHead_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx
   have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
       st.toFrame.Anc st.toFrame.F Y := by
     intro Y h

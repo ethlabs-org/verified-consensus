@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock
@@ -43,6 +43,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **Named input (G1): a ready reader after the opening's regular read was ready at it.** -/
@@ -55,7 +57,7 @@ theorem readyAtOpening_iff {d z : Time} : ReadyAtOpening r d z ↔
 
 /-- **`ReadyAtOpening` in a run drained at the opening's slot**: after GST every honest node is
 awake, so a reader ready later was ready at the regular read (`readyRead_batch_of_drained`). -/
-theorem readyAtOpening_of_drained {g a z : Time} {s : Nat} (drained : DrainedAt ep r g a s z) :
+theorem readyAtOpening_of_drained {g a z : Time} {s : Nat} (drained : DrainedFrom r g rh a s z) :
     ReadyAtOpening r (slotStart r s + 6 * r.1.ΔAC) z := by
   intro v i hvi hd hiz
   have hslot : 0 ≤ slotStart r s :=
@@ -63,23 +65,23 @@ theorem readyAtOpening_of_drained {g a z : Time} {s : Nat} (drained : DrainedAt 
   have h0 : (0 : Time) ≤ r.2.cutTime i := (add_nonneg hslot
     (mul_nonneg (by decide) r.1.ΔAC_pos.le : (0 : Time) ≤ 6 * r.1.ΔAC)).trans hd.le
   exact readyRead_batch_of_drained drained hd.le
-    (show ReadyRead ep r v (r.2.cutTime i) from ⟨h0, hiz.trans drained.2.2.2.2.2, hvi.2⟩)
+    (show ReadyRead ep r v (r.2.cutTime i) from ⟨h0, hiz.trans drained.le_horizon, hvi.2⟩)
 
 /-- **Named input: a record extending the opening at the base is in the healed family.** At an
 honest cut by `z` whose events are all at or before `d`, a record extending `⟨B, PENDING⟩` is
 below an effective reset-family source or is a confirmation output after the base `b`
 (`HealedQ`). -/
-def PreRecordCovered (r : (epbsSystem ep V).Run) (g : Time) (B : Beacon (Fintype.card V))
+def PreRecordCovered (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (B : Beacon (Fintype.card V))
     (b d z : Time) : Prop :=
   ∀ v N, HonestCut r v N → r.2.cutTime N ≤ z → (∀ k < N, evtTime r k ≤ d) →
     RunExtends r ⟨B.root, .pending⟩ (Reads.atCut r v N).node.ac.latestConfirmed →
-    HealedQ r g b z (fun _ _ => True) (Reads.atCut r v N).node.ac.latestConfirmed
+    HealedQ r g rh b z (fun _ _ => True) (Reads.atCut r v N).node.ac.latestConfirmed
 
 theorem preRecordCovered_iff {g : Time} {B : Beacon (Fintype.card V)} {b d z : Time} :
-    PreRecordCovered r g B b d z ↔
+    PreRecordCovered r g rh B b d z ↔
     ∀ v N, HonestCut r v N → r.2.cutTime N ≤ z → (∀ k < N, evtTime r k ≤ d) →
       RunExtends r ⟨B.root, .pending⟩ (Reads.atCut r v N).node.ac.latestConfirmed →
-      HealedQ r g b z (fun _ _ => True) (Reads.atCut r v N).node.ac.latestConfirmed :=
+      HealedQ r g rh b z (fun _ _ => True) (Reads.atCut r v N).node.ac.latestConfirmed :=
   Iff.rfl
 
 /-- A record write is a confirmation event of its writer. -/
@@ -146,8 +148,9 @@ theorem preBaseTipCovered_of_parts (hclean : CleanRun r) {g d z : Time}
     {B : Beacon (Fintype.card V)}
     (hkeep : ∀ y, ReadyRead ep r y d →
       ProtectedPrefixAt r y (((epbsSystem ep V).trace r).endCut d) ⟨B.root, .pending⟩)
-    (hready : ReadyAtOpening r d z) {b : Time} (hbd : b ≤ d) (hS : PreRecordCovered r g B b d z) :
-    PreBaseTipCovered r g b z d (fun _ _ => True) := by
+    (hready : ReadyAtOpening r d z) {b : Time} (hbd : b ≤ d)
+    (hS : PreRecordCovered r g rh B b d z) :
+    PreBaseTipCovered r g rh b z d (fun _ _ => True) := by
   have hv := hclean.1
   refine preBaseTipCovered_iff.mpr ?_
   intro v i hvi hd hiz hne _
@@ -221,10 +224,10 @@ set_option backward.isDefEq.respectTransparency false in
 below the reader's floor, hence below a reset source (`floor_refinedSource`); a written record
 extending `⟨B, PENDING⟩` is a confirmation output of its writer at or after the opening's slot
 start (`write_after_opening`), by the cut. -/
-theorem preRecordCovered_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem preRecordCovered_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z d : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {B : Beacon (Fintype.card V)}
-    (hBH : B ∈ HonestBlocks r) : PreRecordCovered r g B (slotStart r B.slot - 1) d z := by
+    (hD : DrainedFrom r g rh aR u z) {B : Beacon (Fintype.card V)}
+    (hBH : B ∈ HonestBlocks r) : PreRecordCovered r g rh B (slotStart r B.slot - 1) d z := by
   intro v N hN hNz hbefore hBx
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
@@ -268,14 +271,14 @@ theorem preRecordCovered_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) 
 
 /-- **`PreBaseTipCovered` in a drained run at the base `ts(B.slot) - 1`**
 (`preBaseTipCovered_of_parts`, `preRecordCovered_of_drained`). -/
-theorem preBaseTipCovered_of_drained [ep.Stock] [Nonempty V] (hclean : CleanRun r) {g aR z : Time}
-    {u : Nat} (hD : DrainedAt ep r g aR u z) {B : Beacon (Fintype.card V)}
+theorem preBaseTipCovered_of_drained [Nonempty V] (hclean : CleanRun r) {g aR z : Time}
+    {u : Nat} (hD : DrainedFrom r g rh aR u z) {B : Beacon (Fintype.card V)}
     (hBH : B ∈ HonestBlocks r)
     (hkeep : ∀ y, ReadyRead ep r y (slotStart r B.slot + 6 * r.1.ΔAC) →
       ProtectedPrefixAt r y (((epbsSystem ep V).trace r).endCut
         (slotStart r B.slot + 6 * r.1.ΔAC)) ⟨B.root, .pending⟩)
     (hready : ReadyAtOpening r (slotStart r B.slot + 6 * r.1.ΔAC) z) :
-    PreBaseTipCovered r g (slotStart r B.slot - 1) z (slotStart r B.slot + 6 * r.1.ΔAC)
+    PreBaseTipCovered r g rh (slotStart r B.slot - 1) z (slotStart r B.slot + 6 * r.1.ΔAC)
       (fun _ _ => True) :=
   preBaseTipCovered_of_parts hclean hkeep hready (by linarith only [r.1.ΔAC_pos])
     (preRecordCovered_of_drained hclean.1 hclean.2 hD hBH)

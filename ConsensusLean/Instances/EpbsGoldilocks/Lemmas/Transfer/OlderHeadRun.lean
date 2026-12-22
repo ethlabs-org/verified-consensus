@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
@@ -73,7 +74,7 @@ before the freeze, so it participates; the other participants are faulty seats, 
 of the committee; and an honest participant holds one ballot (`views_honest_unique`). -/
 theorem castHonestMajority {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g : Time} {z : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hzH : z ≤ r.2.horizon) {σ : Nat}
     (hCH : CommitteeHonestHalf r σ) (hgσ : g ≤ 4 * r.1.ΔAC * σ)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
@@ -89,7 +90,7 @@ theorem castHonestMajority {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
   intro D
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hawake : ∀ v t, max g 0 ≤ t → t ≤ r.2.horizon → r.2.point.HonestAt v t →
-      r.1.awake v t = true := hH.2.1.2
+      r.1.awake v t = true := hH.awake
   have hta := (emittedAt_time hv ha).1
   have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
   obtain ⟨⟨hLH, -, -, -⟩, -, has, -, -, -, -, -, -, -, -, -, -, -, -, -⟩ := castState_iff.mp hA
@@ -421,7 +422,7 @@ caller transports the domain. -/
 theorem olderFull_proposalReady {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
     (hS : SampleService r avail) (hSS : SampleSound r avail) {g z : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hzH : z ≤ r.2.horizon) (hnet : NetService r g z) {σ : Nat}
     (hCH : CommitteeHonestHalf r σ) (hgσ : g ≤ 4 * r.1.ΔAC * σ)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)

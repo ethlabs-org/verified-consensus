@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SlowLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowPendingAnchor
@@ -18,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
 
@@ -29,8 +31,8 @@ open Goldilocks Family in
 /-- The warm slow-lock carry over effective targets. The later-ballot premise is X1Eff.
 A demoted target uses beacon ancestry from a counted ballot; a resolved target uses the
 held status witness, which relays the actual chooser when one exists. -/
-theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+theorem olderSlowCarryEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -44,7 +46,7 @@ theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
   let s := C.slot - 1
   let y := r.2.key C.proposer
   let _ : Nonempty V := ⟨y⟩
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   have mono : Monotone (slotStart r) := fun _ _ h =>
@@ -68,7 +70,7 @@ theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
   have hsh : slotStart r s ≤ r.2.horizon := by linarith only [hsz, hb, hΔ]
   have hs : s₀ + ep.k ≤ s := by dsimp [s]; omega
   obtain ⟨k, hk, hkh⟩ := exists_honest_seat hv hCH hs hsh Fintype.card_pos
-  obtain ⟨c, jc, hc, -, hcs⟩ := honest_seat_casts hv hb hh.2.2.2.1.2 s
+  obtain ⟨c, jc, hc, -, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake s
     (hσ.trans hs) (hgσ'.trans (mono (by dsimp [s]; omega))) hsz k hk hkh
   have hcz : r.2.cutTime (jc + 1) ≤ z := by
     have ht := (emittedAt_time hv hc).2
@@ -84,14 +86,14 @@ theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
       fastWriter_iff.mpr fun _ hf => absurd hf (by simp [hslow])⟩,
       by omega, hn, hnt.le.trans hCz⟩
   obtain ⟨⟨P, hP, hPr⟩, a, ja, hja, ha, has, -, habove, -⟩ :=
-    writtenAny_counted hv hh.1.2 hnet hb hh.2.2 hCH hσ hgσ hWritten
+    writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hCH hσ hgσ hWritten
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp habove
-  have hcoh := honestBlocks_coherent hh.1
+  have hcoh := honestBlocks_coherent hh.clean
   have hRP : R = P := hcoh.1 hR hP (hRr.trans hPr.symm)
   subst R
   have hPr' : P.root = (effTarget r l).root := hPr.trans effTarget_root.symm
   have hAge : P.slot + 1 < C.slot := by
-    have ht := (honestTargetSlot_iff.mp (honestTargetSlot_of_run hv hh.1.2) a ja ha T hT hTr).1
+    have ht := (honestTargetSlot_iff.mp (honestTargetSlot_of_run hv hh.clean.2) a ja ha T hT hTr).1
     have slotLe {X Y : Beacon (Fintype.card V)} (h : Anc (HonestBlocks r) X Y) :
         X.slot ≤ Y.slot := by
       induction h with
@@ -109,10 +111,10 @@ theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
       have hay := (head_cast_sends hv hq hqa).2.1 ▸ hhon
       have hAl := (mono (show s₀ ≤ a.slot by have := hWritten.2.1; omega)).trans
         (emittedAt_time hv ha).1
-      have hm := horizon_faults_below_intersection hh.2.2.2.1.1
+      have hm := hh.healthy.certsAgree
       obtain ⟨p', hp', W, hW', hWV, hTW⟩ :=
-        emitted_target_viable_descendant hW hh.1 ha hay hAl hAz hm hT hTr
-      have hLine := lineHeight_of_viable hW hh.1 hp' hay hAl hAz hW' hWV
+        emitted_target_viable_descendant hW hh.clean ha hay hAl hAz hm hT hTr
+      have hLine := lineHeight_of_viable hW hh.clean hp' hay hAl hAz hW' hWV
       exact ⟨W, proposal_holds_cast_witness hh hnet hW hg hC hCN ha (by omega)
         (by have := hWritten.2.1; omega) hLine hp' hW', hRT.trans hTW, fun h => (h hst).elim⟩
     obtain ⟨W, hLine, -, ⟨k', hkj, hHeld, -⟩, href⟩ :=
@@ -137,7 +139,7 @@ theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
   exact proposal_above_of_prevSlot_votes_warm hh hnet hb hW hg hC hwarm hCN
     (fun a j ha hs hj => hCarry l n ⟨hWritten, fun _ => heldLock_iff.mpr ⟨v, hn, hvn, hl⟩⟩
       a j ha (hj.trans hCz) (by omega))
-    (proposal_frame_or_floor_of_viable_witness hh.1 hpos hcut hP hPr' hAge hPW hRef hV)
+    (proposal_frame_or_floor_of_viable_witness hh.clean hpos hcut hP hPr' hAge hPW hRef hV)
 
 end Consensus.EpbsGoldilocks
 

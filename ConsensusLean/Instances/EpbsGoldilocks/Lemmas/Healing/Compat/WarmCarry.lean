@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarryLater
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastFinalized
@@ -30,6 +31,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -39,11 +42,11 @@ reset's committee bound and carry step, let `L` be an honest block of slot at le
 held by an honest node by `ts(L.slot) + Δ`, all of whose own slot's honest HEADs target
 `⟨L, PENDING⟩`, one of them cast by `z`, with the GST by `ts(L.slot − 1)`. Then every honest
 HEAD of a later slot cast by `z` is above `L`. -/
-theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {L : Beacon (Fintype.card V)} (hL : L ∈ HonestBlocks r) (hHT : HeadsTargetProposal r L)
     (hs : 1 ≤ L.slot) (huL : u ≤ L.slot) (hg : g ≤ 4 * r.1.ΔAC * (L.slot - 1 : Nat))
     (hEarly : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
@@ -63,7 +66,7 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     exact ⟨L, hL, .refl⟩
   -- `L` is above the reset height
   obtain ⟨a₀, k₀, ha₀, ha₀s, hk₀z⟩ := hSeat
-  have hHigh : HighAt r (resetHeight r g) L.root := by
+  have hHigh : HighAt r rh L.root := by
     obtain ⟨x, i, hi, hx, hLx, -⟩ := hEarly
     have h := hHigh_of_drained hv hnc hD hF hK ha₀ hk₀z (by omega) hL
       (by rw [headsTargetProposal_iff.mp hHT a₀ k₀ ha₀ ha₀s]) hLx
@@ -93,7 +96,7 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     · exact hOwnExt a k ha (by omega)
   -- the high locks held by the cast are on `L`'s line
   have hLines : ∀ K m, m ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) K m →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m →
       RootsComparable r K.target.root L.root := by
     intro K m hm hKl
     rcases lt_trichotomy K.slot L.slot with hKL | hKL | hKL
@@ -106,9 +109,10 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     · obtain ⟨a, k, hk, ha, has, hKa, -⟩ := countedBallot_joint hv hF (highLock_iff.mp hKl).1
       exact rootsComparable_of_common_ballot hcoh hKa
         (hPrior a k (hk.trans_le hm) ha (has ▸ hKL))
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
-  rcases slowCarry_castFinalized_of_sources hv hnc hD.2.2.1.2.1.1 hA hL hHigh hQ hQb hHon
+  rcases slowCarry_castFinalized_of_sources hv hnc hD.healthy.certsAgree hD.bound hA hL hHigh hQ
+    hQb hHon
     hLines with h | hFP
   · exact h
   have hT := honestTargetsOnLineBefore_of_lines hcoh hA hLines
@@ -121,12 +125,12 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   · exact ballotAbove_of_le_castF hv hQ hQb hHon hFrame hhi hL hnPF
   have hFpre := cast_pre_finalized_anc hv hQ hQb hr hFrame hhi
   have hFpreP := (Goldilocks.Anc.mono hSub hFpre).trans hFpost
-  obtain ⟨k, hkj, hPk, _⟩ := line_stored_before_cast_freeze hv hD.2.2.2.1.1
+  obtain ⟨k, hkj, hPk, _⟩ := line_stored_before_cast_freeze hv hD.reset.net
     (ht ▸ hHon) hjz hQ hQb hgb hlt hEarly hFpreP
   have hPj := fg_blocks_mono hv _ hkj hPk
   have hReady : CastLineReady r L b (r.2.key b.signer) j :=
     castLineReady_iff.mpr ⟨hlt, hPj, fun q hq hqb A hEnv hObs =>
-      cast_full_line_ready_of_relay hv hD.2.2.2.1.1 (ht ▸ hHon) hjz hq hqb hgb hlt
+      cast_full_line_ready_of_relay hv hD.reset.net (ht ▸ hHon) hjz hq hqb hgb hlt
         hEarly hFpreP hEnv hObs⟩
   have hPst := hlo hPj
   have hFPst := storeAnc_of_held_anc hcoh hr
@@ -140,7 +144,7 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     aR u hD b j hb hjz hgb Q hQ hQb hHon A hState st hr hFrame hlo hhi L hL hPst hFPst hnPF
     ⟨L.slot, hlt, hEarly⟩ hHigh ⟨_, countedBefore_high hv hF, hRows, hLines⟩ hT
   have hFL : CommitteeHonestHalf r (L.slot - 1) :=
-    committeeHonestHalf_of_healthy_gst hv hD.2.2.1 hg
+    committeeHonestHalf_of_healthy_gst hv hD.healthy hg
   let L'' : Lock := ⟨⟨L.root, .pending⟩, L.slot - 1, false, 0⟩
   refine slowCarry_laterCast (L := L'') hv hnc hD hg hFL hL hQ hQb hHon hjz
     (show L.slot - 1 + 1 < b.slot by omega) (by omega) hPB hPriorAllExt hReady ?_ hDomain
@@ -149,7 +153,7 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     refine relayedHeads_iff.mpr ?_
     intro c i hc hcs
     obtain ⟨q, hq, hqc, hqh⟩ := emittedAt_iff.mp hc
-    exact heads_relayed_at_cast hv hD.2.2.2.1.1 hQ hQb hHon (by omega) hgb hjz _ c i q
+    exact heads_relayed_at_cast hv hD.reset.net hQ hQb hHon (by omega) hgb hjz _ c i q
       hq hqc hqh hcs
   have hRR : RelayedResolved r (b.slot - 1) (r.2.key b.signer) j := by
     refine relayedResolved_iff.mpr ?_
@@ -158,7 +162,7 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     obtain ⟨B, hB, hBr⟩ := emitted_target_held hv hq hqc
     have hEq := hcoh.1 (honestBlocks_subset_held hT)
       (mem_heldBlocks.mpr ⟨_, _, hB⟩) (hTr.trans hBr.symm)
-    exact resolved_relayed hv hD.2.2.2.1.1 hQ hQb hHon (by omega) hgb hjz hq hqc hqh hcs
+    exact resolved_relayed hv hD.reset.net hQ hQb hHon (by omega) hgb hjz hq hqc hqh hcs
       hB hBr (hEq ▸ hAnc)
   exact laterSlot_voterCover hv hnc hD hFL hg le_rfl hL hb hjz (by omega)
     (b := eraseBlock L) hPriorAll hRH hRR hQ hQb hHon hState hPB rfl

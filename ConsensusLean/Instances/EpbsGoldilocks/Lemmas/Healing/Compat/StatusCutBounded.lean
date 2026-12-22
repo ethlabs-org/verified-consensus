@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -21,6 +22,8 @@ the cutoff and the live-lock bound available, without dropping any lock from the
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
@@ -151,26 +154,26 @@ theorem statusCutSourceBy_resetHigh (hv : (epbsSystem ep V).Valid r)
 
 /-- High attestation provenance restricted to releases by the carry horizon. Later
 releases are not used in the induction. -/
-def AttSourcedByLockBy (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (H : Nat)
-    (z : Time) : Prop :=
+def AttSourcedByLockBy (r : (epbsSystem ep V).Run) (cut : Time) (Q : Lock → Nat → Prop)
+    (H : Nat) (z : Time) : Prop :=
   ∀ j w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-    r.2.cutTime (j + 1) ≤ z → r.2.point.HonestAt w r.2.horizon →
+    r.2.cutTime (j + 1) ≤ z → r.2.point.HonestAt w (max cut t) →
     ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
       ∃ l, Q l (j + 1) ∧ ∃ T ∈ FGProjection.RunCuts.HeldBlocks r, T.root = a.T ∧
         ∃ L ∈ FGProjection.RunCuts.HeldBlocks r, L.root = l.target.root ∧
           Goldilocks.Anc (FGProjection.RunCuts.HeldBlocks r) T L
 
-theorem attSourcedByLockBy_iff {Q : Lock → Nat → Prop} {H : Nat} {z : Time} :
-    AttSourcedByLockBy r Q H z ↔
+theorem attSourcedByLockBy_iff {cut : Time} {Q : Lock → Nat → Prop} {H : Nat} {z : Time} :
+    AttSourcedByLockBy r cut Q H z ↔
       ∀ j w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-        r.2.cutTime (j + 1) ≤ z → r.2.point.HonestAt w r.2.horizon →
+        r.2.cutTime (j + 1) ≤ z → r.2.point.HonestAt w (max cut t) →
         ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
           ∃ l, Q l (j + 1) ∧ ∃ T ∈ FGProjection.RunCuts.HeldBlocks r, T.root = a.T ∧
             ∃ L ∈ FGProjection.RunCuts.HeldBlocks r, L.root = l.target.root ∧
               Goldilocks.Anc (FGProjection.RunCuts.HeldBlocks r) T L := Iff.rfl
 
-theorem AttSourcedByLock.byTime {Q : Lock → Nat → Prop} {H : Nat} {z : Time}
-    (h : AttSourcedByLock r Q H) : AttSourcedByLockBy r Q H z :=
+theorem AttSourcedByLock.byTime {cut : Time} {Q : Lock → Nat → Prop} {H : Nat} {z : Time}
+    (h : AttSourcedByLock r cut Q H) : AttSourcedByLockBy r cut Q H z :=
   fun i w t o hs ho _ => attSourcedByLock_iff.mp h i w t o hs ho
 
 /-- High attestation releases by `z` have a fast joint source at or above the reset
@@ -178,17 +181,17 @@ label. In particular its label is at least the reset slot minus two; this bound 
 from attest-time provenance, not from the later cast that reads the attestation. -/
 theorem attSourcedByLockBy_resetFast (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    AttSourcedByLockBy r
-      (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g)) (resetHeight r g) z :=
-  (attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)).byTime
+    AttSourcedByLockBy r (resetCut r g)
+      (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh) rh z :=
+  (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)).byTime
 
 /-- The fast attest-time witnesses also belong to the bounded mixed family. -/
 theorem boundedHighSource_of_resetFast {g z : Time} {l : Lock} {n : Nat}
-    (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n)
+    (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
     (hn : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z) :
-    HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) l n ∧
+    HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) rh l n ∧
       n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z := by
   have hσ : (g / (4 * r.1.ΔAC)).toNat + 2 ≤ (g / (4 * r.1.ΔAC)).toNat + 3 := by omega
   obtain ⟨hl, hh⟩ := highLock_iff.mp hl
@@ -204,11 +207,11 @@ theorem boundedHighSource_of_resetFast {g z : Time} {l : Lock} {n : Nat}
 mixed family. Attestation provenance uses the attest-time state, not the post-tick store. -/
 theorem attSourcedByLockBy_resetHigh (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    AttSourcedByLockBy r (fun L n =>
-      HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) L n ∧
-        n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) (resetHeight r g) z := by
+    AttSourcedByLockBy r (resetCut r g) (fun L n =>
+      HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) rh L n ∧
+        n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) rh z := by
   intro j w t o hs ho hjz hh a hm hH
   obtain ⟨l, hl, hLine⟩ := attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetFast hv hnc hD hF)
     j w t o hs ho hjz hh a hm hH

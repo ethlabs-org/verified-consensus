@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.AfterReset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
@@ -11,17 +11,13 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 private theorem drained_predecessor_after_gst {g a z : Time} {u s : Nat}
-    (hd : DrainedAt ep r g a u z) (hu : u ≤ s) : g ≤ slotStart r (s - 1) := by
-  obtain ⟨y, i, att, hy, hsign, hh, ha⟩ := hd.2.2.2.1.2.1.1
-  have hr : resetCut r g < a := by
-    by_contra! hle
-    have hlt : evtTime r i ≤ resetCut r g := ha.trans_le hle
-    have hy' : r.2.point.HonestAt y (resetCut r g) := max_eq_left hlt ▸ hy
-    have := signed_height_le_at_resetCut hy' hsign hlt
-    omega
+    (hd : DrainedFrom r g rh a u z) (hu : u ≤ s) : g ≤ slotStart r (s - 1) := by
+  have hr := hd.bound.cut_lt_reset hd.reset.isReset
   let d := 4 * r.1.ΔAC
   have hdpos : 0 < d := Int.mul_pos (by decide) r.1.ΔAC_pos
   let q := ((max g 0) / d).toNat
@@ -29,7 +25,7 @@ private theorem drained_predecessor_after_gst {g a z : Time} {u s : Nat}
   change d * ((q + 3 : Nat) : Int) / d ≤ a / d at hdiv
   rw [Int.mul_ediv_cancel_left _ hdpos.ne'] at hdiv
   have hq : q + 3 ≤ (a / d).toNat := Int.toNat_le_toNat hdiv
-  have hbound := hd.2.2.2.2.1.trans hu
+  have hbound := hd.drain.trans hu
   change (a / d).toNat + 2 * ep.k + 5 ≤ s at hbound
   have hgq : (g / d).toNat ≤ q := Int.toNat_le_toNat (Int.ediv_le_ediv hdpos (le_max_left _ _))
   exact (g_le_floor g d hdpos).trans (mul_le_mul_of_nonneg_left
@@ -39,7 +35,7 @@ private theorem drained_predecessor_after_gst {g a z : Time} {u s : Nat}
 Only the live branch needs FG viability and the anchor comparison in the
 actual proposal frame. The finality branch uses the accepting store instead. -/
 theorem adjacent_parent_of_heads_target (hclean : CleanRun r)
-    {g a z : Time} {u j p : Nat} (hd : DrainedAt ep r g a u z)
+    {g a z : Time} {u j p : Nat} (hd : DrainedFrom r g rh a u z)
     {B C : Beacon (Fintype.card V)}
     (hC : HonestProposal r j C) (hslot : C.slot = B.slot + 1)
     (hu : u ≤ B.slot) (hz : slotStart r C.slot ≤ z)
@@ -66,7 +62,7 @@ theorem adjacent_parent_of_heads_target (hclean : CleanRun r)
   have hΔ := r.1.ΔAC_pos
   have hgst := drained_predecessor_after_gst hd hu
   have hBpos : 1 ≤ B.slot := by
-    have hb := hd.2.2.2.2.1.trans hu
+    have hb := hd.drain.trans hu
     unfold drainTime at hb
     omega
   have hgz : g ≤ slotStart r B.slot := hgst.trans (mul_le_mul_of_nonneg_left

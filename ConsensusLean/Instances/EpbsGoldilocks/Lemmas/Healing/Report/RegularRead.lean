@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
@@ -44,6 +45,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family Model
 
@@ -381,7 +384,7 @@ record at the end of the timestamp. Headers agree across the pre-tick and read
 frames, and pre-tick children of retained parents remain in the read frame.
 The tick records the exact regular declaration before any delivery. -/
 theorem regularClose_read (hv : (epbsSystem ep V).Valid r) {g : Time} {s jT : Nat} {v : V}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hgs : max g 0 ≤ slotStart r s)
     (hjT : r.2.events[jT]? = some (.tick v (slotStart r (s + 1) + 2 * r.1.ΔAC)))
     (hvT : r.2.point.HonestAt v (slotStart r (s + 1) + 2 * r.1.ΔAC)) :
@@ -407,7 +410,7 @@ theorem regularClose_read (hv : (epbsSystem ep V).Valid r) {g : Time} {s jT : Na
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hgT : max g 0 < T := by dsimp only [T]; linarith
   have hz : T ≤ r.2.horizon := (hv'.in_horizon _ (List.mem_of_getElem? hjT)).2
-  have hw : r.1.awake v T := hH.2.1.2 v T hgT.le hz hvT
+  have hw : r.1.awake v T := hH.awake v T hgT.le hz hvT
   have hslot : sp.slot T = s + 1 := by
     apply ProtocolBlocks.slot_of_mem
     · change slotStart r (s + 1) ≤ T
@@ -532,7 +535,7 @@ theorem regularClose_read (hv : (epbsSystem ep V).Valid r) {g : Time} {s jT : Na
 floor of any earlier voter tally of this reader. The actual deadline unlock then
 makes every stored close lock comparable with the pending anchor. -/
 theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
-    (hh : HealthyRun r g) (hD : DrainedAt ep r g a B.slot z) (hB : B ∈ HonestBlocks r)
+    (hh : RunHealthy r g) (hD : DrainedFrom r g rh a B.slot z) (hB : B ∈ HonestBlocks r)
     (hs : 0 < B.slot) (hg : g ≤ slotStart r (B.slot - 1)) (hg₀ : max g 0 ≤ slotStart r B.slot)
     (hf : slotStart r B.slot + 3 * r.1.ΔAC ≤ z) (hF : CommitteeHonestHalf r B.slot)
     (hcasts : ∀ c k, EmittedAt r c k → c.slot = B.slot → c.target = ⟨B.root, .pending⟩)
@@ -544,7 +547,7 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
     (hy : r.2.point.HonestAt y (evtTime r j))
     (hpost : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F B) :
     ∀ l ∈ (Reads.atCut r y j).node.ac.locks, NodesComparable r ⟨B.root, .pending⟩ l.target := by
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
   have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := Family.evtTime_of hj
@@ -557,13 +560,13 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
   have hgt : max g 0 ≤ t := by dsimp only [t]; linarith only [hstep, hg₀, hΔ]
   have hyt : r.2.point.HonestAt y t := fun h => hy (r.2.point.faultyAt_mono htj.le h)
   obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
-    (hv.tick_total y t ((le_max_right g 0).trans hgt) hth hyt (hh.2.2.2.1.2 y t hgt hth hyt))
+    (hv.tick_total y t ((le_max_right g 0).trans hgt) hth hyt (hh.healthy.awake y t hgt hth hyt))
   have hdl := (List.getElem?_eq_some_iff.mp hd).1
   have hdt : evtTime r d = t := Family.evtTime_of hd
   have hdj : d < j := by
     by_contra! h
     exact htj.not_ge (hdt ▸ Family.evtTime_le_evtTime hv h hdl)
-  refine readerLocks_at_tick_node hv hh.1.2 hh.2.2 hB rfl hF hg₀ hd hj (hjt ▸ hy) hNext ?_
+  refine readerLocks_at_tick_node hv hh.clean.2 hh.healthy hB rfl hF hg₀ hd hj (hjt ▸ hy) hNext ?_
   intro q k hk hq hkind hslot st _ _ hframe hsub
   have hky : r.2.point.HonestAt y (r.2.cutTime (k + 1)) :=
     fun h => hy (r.2.point.faultyAt_mono (cutTime_le hv (by omega : k + 1 ≤ j + 1) hjl) h)
@@ -572,7 +575,7 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
   have hyd : r.2.point.HonestAt y (r.2.cutTime (d + 1)) := by
     change r.2.point.HonestAt y (evtTime r d)
     exact hdt.symm ▸ hyt
-  obtain ⟨hb, hFb, H, hH, hvote⟩ := unlock_of_view hv hh.1.2 hD hB hs hg hf
+  obtain ⟨hb, hFb, H, hH, hvote⟩ := unlock_of_view hv hh.clean.2 hD hB hs hg hf
     (fun c m hc _ _ hcs => congrArg Node.root (hcasts c m hc hcs))
     (fun c m hc hcs _ => congrArg Node.status (hcasts c m hc hcs))
     (by omega) hky hq hkind hslot (hpostB.trans hpost) (by omega) hyd hframe hsub
@@ -582,8 +585,8 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
 
 /-- At the logged final-anchor close, either report on the fixed pending line
 or exhibit an earlier signed report strictly above the anchor's height. -/
-theorem finalAnchorReportCover_of_drained [ep.Stock] (g a z : Time) :
-    FinalAnchorReportCover r g a z := by
+theorem finalAnchorReportCover_of_drained (g a z : Time) :
+    FinalAnchorReportCover r g rh a z := by
   refine (finalAnchorReportCover_iff r g a z).mpr ?_
   intro i B hh hP hs hgen hB hD hw hlogged y j q e ℓ _ htime hjz hy he _ hc hcall
   have hv := hh.1.1
@@ -607,11 +610,11 @@ theorem finalAnchorReportCover_of_drained [ep.Stock] (g a z : Time) :
     fun _ _ hc hs => final_anchor_casts_of_logged_casts hv
       (by linarith only [hf, hΔ] : slotStart r B.slot + r.1.ΔAC ≤ z) hlogged hc hs
   let _ : Nonempty V := ⟨y⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
     (g_le_floor g _ (by linarith only [hΔ]))
-  have hFs := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := B.slot)
+  have hFs := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hg₀)
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hnc hdr)
   obtain ⟨c, k, hk, hcs, hct, hkt, hvoted⟩ := final_anchor_seed_cast hh hD hB hs hg hg₀ hf hcasts
   have hkz : evtTime r k ≤ z := by linarith only [hkt, hf, hΔ]
@@ -649,8 +652,8 @@ theorem finalAnchorReportCover_of_drained [ep.Stock] (g a z : Time) :
 /-- In the frame window the floor after a next-slot cast stays below the
 proposal, and the cast's actual call frame has the proposal as a viable head
 already held by the voter before its freeze. -/
-private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
+private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs : s₀ ≤ B.slot)
@@ -662,7 +665,7 @@ private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {
         r.2.cutTime k < Goldilocks.AC.freeze (Family.params (Reads.atCut r v j))
           ((Family.params (Reads.atCut r v j)).slot q.time)) ∧
       eraseBlock B ∈ q.frame.tree ∧ eraseBlock B ∈ q.frame.viableHeads := by
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
@@ -690,8 +693,10 @@ private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {
   have hihi : evtTime r i ≤ slotStart r N + 2 * r.1.ΔAC :=
     by rw [hit]; linarith only [hmono hBN, hstep, hΔ]
   obtain ⟨hmax, htop, -⟩ := hW _ i p (by omega) hx hilo hihi
-  have hpost := closePostFloor_of_frameWindow hh hW hp hx hB' (by omega)
-    (fun ht => by have := htop.mpr ht; omega) (by omega) hjl hy hjlo' hjhi'
+  have hpost := closePostFloor_of_frameWindow hh hnet hW hp hx hB' (by omega)
+    (fun ht => by have := htop.mpr ht; omega) (by omega)
+    ⟨hjl, List.ne_nil_of_mem hsend.2.2.choose_spec.1⟩ hy
+    (by linarith only [hmono hs, hstep, hjlo, hΔ]) hjhi' (hjhi'.trans hNb)
     (by linarith only [hg, hΔ])
   have hpre := ((Family.F_anc_le hv v (Nat.le_succ j)).mono
     (store_subset_honestBlocks hv (show j + 1 ≤ r.2.events.length by omega) hy)).trans hpost
@@ -717,8 +722,8 @@ private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {
 /-- Slot unanimity propagates through the next slot's honest casts in the frame window.
 The recorded cast frame supplies the viable witness, and the earlier casts supply the
 comparable pre-walk locks. No drained reset is assumed. -/
-theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
+theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Prop}
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -728,8 +733,8 @@ theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat}
       a.signer ∈ r.2.sel (.c1 (B.slot + 1)) → a.slot = B.slot + 1 →
       RunExtends r ⟨B.root, .pending⟩ a.target := by
   classical
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
@@ -751,14 +756,14 @@ theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat}
     linarith only [hmono hBN, hNb, hstep, hΔ]
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := B.slot)
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hGST)
   let K := r.2.sel (.c1 B.slot)
   let H := K.filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
   have hcard : K.card = min ep.headSeats (Fintype.card V) :=
     (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
   have hne : K.Nonempty := Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.2.2 (s := B.slot)
+  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
     (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
     (show slotStart r B.slot + r.1.ΔAC ≤ r.2.horizon by linarith only [hservice, hb, hΔ])) hne
   have hsplit := Finset.card_filter_add_card_filter_not (s := K)
@@ -823,7 +828,7 @@ theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat}
       c.target = ⟨B.root, .pending⟩ ∧ ∀ d ∈ q.heads.held, d.signer = n → d = c := by
     intro n hn
     obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, jc, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.2.2.2.1.2
+    obtain ⟨c, jc, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
       B.slot hpos hg' hservice n hns hnH
     have hct := headsTargetProposal_iff.mp hcasts c jc hc hcs
     have hroot := congrArg Node.root hct
@@ -876,16 +881,16 @@ theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat}
 /-- In a warm frame window, slot unanimity gives the deadline unlock quorum without a drained
 reset: the close's floor bound applies to each earlier tally, and service puts the honest
 seats' actual casts in that tally's view. The same window propagates the line to the next slot. -/
-theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
+theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Prop}
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs : s₀ ≤ B.slot)
     (hBN : B.slot + 1 ≤ N) (hcasts : HeadsTargetProposal r B) : CloseStoredLocks r B := by
   classical
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
@@ -907,7 +912,7 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
     linarith only [hmono hBN, hNb, hstep, hΔ]
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := B.slot)
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hGST)
   have hph : ProposalAcceptHeight r B :=
     proposalAcceptHeight_iff.mpr ⟨i, own_proposal_height_index_of_healthy hh hB⟩
@@ -928,7 +933,7 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
   have hmem : B ∈ (Reads.atCut r y j).node.fg.toFrame.tree := by
     simpa only [fgBeforeCall, List.take_zero, List.foldl_nil] using
       (show B ∈ (fgBeforeCall r y j 0).toFrame.tree from ⟨hV.1, hV.2.1⟩)
-  have hpost := closePostFloor_of_proposalHeight hh hW hg hB hs hBN hph hj hy
+  have hpost := closePostFloor_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph hj hy
   let t := slotStart r (B.slot + 1) + r.1.ΔAC
   have htj : t < evtTime r j := by rw [hjt]; dsimp only [t, Model.Event.time]; linarith only [hΔ]
   have htz : t ≤ r.2.horizon := htj.le.trans
@@ -937,14 +942,14 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
   have hyj : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   have hyt : r.2.point.HonestAt y t := fun h => hyj (r.2.point.faultyAt_mono htj.le h)
   obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
-    (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.2.2.2.1.2 y t hgt htz hyt))
+    (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.healthy.awake y t hgt htz hyt))
   have hdl := (List.getElem?_eq_some_iff.mp hd).1
   have hdt : evtTime r d = t := Family.evtTime_of hd
   have hdj : d < j := by
     by_contra! h
     exact htj.not_ge (hdt ▸ Family.evtTime_le_evtTime hv h hdl)
-  refine close_stored_locks_of_nodesComparable hh.1 hjl hyj hmem fun l hl _ _ => ?_
-  refine readerLocks_at_tick_node hv hnc hh.2.2 hBH rfl hF hGST hd hj hy hline ?_ l hl
+  refine close_stored_locks_of_nodesComparable hh.clean hjl hyj hmem fun l hl _ _ => ?_
+  refine readerLocks_at_tick_node hv hnc hh.healthy hBH rfl hF hGST hd hj hy hline ?_ l hl
   intro q k hk hq hkind hslot st _ _ hframe hsub
   have hky : r.2.point.HonestAt y (r.2.cutTime (k + 1)) :=
     fun h => hyj (r.2.point.faultyAt_mono (cutTime_le hv (by omega : k + 1 ≤ j + 1) hjl) h)
@@ -956,7 +961,7 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
     Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
   let H := (r.2.sel (.c1 B.slot)).filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
   have htime : slotStart r B.slot + r.1.ΔAC ≤ b := by linarith only [hservice, hΔ]
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.2.2 (s := B.slot)
+  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
     (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
     (htime.trans hb)) hne
   have hsplit := Finset.card_filter_add_card_filter_not (s := r.2.sel (.c1 B.slot))
@@ -967,7 +972,7 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
       c.target = ⟨B.root, .pending⟩ ∧ ∃ X ∈ q.frame.tree, X.root = B.root := by
     intro n hn
     obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, m, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.2.2.2.1.2
+    obtain ⟨c, m, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
       B.slot hpos hg' hservice n hns hnH
     have hct := headsTargetProposal_iff.mp hcasts c m hc hcs
     have hroot := congrArg Node.root hct
@@ -996,8 +1001,8 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
 
 /-- Main's healing report input, from warm slot unanimity and the later fast-lock carry.
 The next-slot ancestry needed at the close is derived here, not a supplier premise. -/
-theorem acHealing_report_follow [ep.Stock]
-    (heads : ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
+theorem acHealing_report_follow
+    (heads : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
@@ -1005,7 +1010,7 @@ theorem acHealing_report_follow [ep.Stock]
         HeadsTargetProposal r B)
     (carry : ∀ (r : (epbsSystem ep V).Run) g b s₀ N M top J,
       WindowFastCarry r g b s₀ N M top J) :
-    ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
+    ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →

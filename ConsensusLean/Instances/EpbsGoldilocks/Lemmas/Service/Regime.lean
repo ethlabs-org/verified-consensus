@@ -1,4 +1,7 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SignedRow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyService
@@ -23,22 +26,24 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The network service premise holds of every valid run.** -/
-theorem regimeService_of_valid : RegimeService ep V :=
+theorem regimeService_of_valid : AnyRule.RegimeService ep V :=
   ⟨regimeService_healthy, regimeService_sleepy, regimeService_outage, admissionService⟩
 
 /-- Full participation gives each honest receiver a call at GST + Δ, strictly before
 the first event at or after GST + 2Δ. The floor at that call is no later than the
 cutoff floor, so Healthy block service applies using the cutoff ancestry. -/
-theorem healthyService_of_regime (service : RegimeService ep V)
-    (r : (epbsSystem ep V).Run) (g z : Time) (healthy : HealthyRun r g) (hz : z ≤ r.2.horizon) :
+theorem healthyService_of_regime (service : AnyRule.RegimeService ep V)
+    (r : (epbsSystem ep V).Run) (g z : Time) (healthy : RunHealthy r g) (hz : z ≤ r.2.horizon) :
     NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
       ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
         evtTime r i ≤ max g 0 := by
-  obtain ⟨⟨hv, hnc⟩, hadm, hh⟩ := healthy
-  have net := service.healthy r g hv hnc hadm hh
+  obtain ⟨⟨hv, hnc⟩, hh⟩ := healthy
+  have net := service.healthy r g hv hnc hh
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · intro x i m hx hm y j hy hc hj hd
     exact net.message x i m hx hm y j hy hc (hj.trans hz) hd
@@ -58,7 +63,7 @@ theorem healthyService_of_regime (service : RegimeService ep V)
     have htz := htt.le.trans (hj.2.1.trans hjz)
     have hyt := honestAt_of_le htt.le hy
     obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp
-      (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.2.1.2 y t hgt htz hyt))
+      (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.awake y t hgt htz hyt))
     have hpt : evtTime r p = t := evtTime_of_getElem hp
     have hpj := lt_of_evtTime_lt hv (List.getElem?_eq_some_iff.mp hp).1
       (hpt ▸ htt.trans_le hj.2.1)
@@ -83,13 +88,14 @@ theorem healthyService_of_regime (service : RegimeService ep V)
     exact restart_event_le_gst_of_healthy hv hh (List.mem_of_getElem? ht)
 
 /-- Healthy service, catch-up at two delays and the restart bound all follow from the regime. -/
-theorem drainedAt_of_window {r : (epbsSystem ep V).Run} {g a z : Time} {u : Nat}
+theorem drainedFrom_of_window [ep.Stock] {r : (epbsSystem ep V).Run} {g a z : Time} {u : Nat}
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    (h : DrainWindow ep r g a u z) : DrainedAt ep r g a u z := by
+    (h : DrainWindow ep r g a u z) : DrainedFrom r g (resetHeight r g) a u z := by
   obtain ⟨ht, hg, hh, hr, ha, he, hd, hz⟩ := h
   obtain ⟨net, catchUp, restarts⟩ := healthyService_of_regime regimeService_of_valid r g z
-    ⟨⟨hv, hnc⟩, ⟨_, relayed_of_valid hv⟩, hh⟩ hz
-  exact ⟨ht, hg, hh, ⟨net, hr, ha, he, catchUp, restarts⟩, hd, hz⟩
+    (runHealthy_of_healthy ⟨hv, hnc⟩ hh) hz
+  exact drainedFrom_of_drainedAt ⟨hv, hnc⟩
+    ⟨ht, hg, hh, ⟨net, hr, ha, he, catchUp, restarts⟩, hd, hz⟩
 
 end Consensus.EpbsGoldilocks
 

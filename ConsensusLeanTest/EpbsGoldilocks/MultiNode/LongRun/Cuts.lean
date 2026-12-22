@@ -58,17 +58,17 @@ theorem Inv.tick_late {R : Req} {nd : Model.Node P1} {T : Time}
 
 /-- The facts the witness uses: the proposal, the envelope and the sample at time `4`, and the
 invariant after the ticks of time `4` and `5`. -/
-theorem run_facts : ∃ u ≤ (4 : Time), ∃ (P : Envelope pub1.n) (cs cs' : List (Wire.Object pub1.n)),
+theorem run_facts : ∃ u ≤ (4 : Time), ∃ P : Envelope pub1.n,
     (P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input ∧ P.signer = k0) ∧
     Inv it1 true 4 (Rs (R4 u) (run1.stateBefore 5 0).seen) (run1.stateBefore 5 0).st ∧
     Inv it1 true 5 (Rs (R4 u) (run1.stateBefore 6 0).seen) (run1.stateBefore 6 0).st ∧
-    (show P1.Object from o4 k0 cs) ∈ run1.releasesAt 4 ∧
-    (show P1.Object from oEnv P cs') ∈ run1.releasesAt 4 ∧
+    (show P1.Object from o4) ∈ run1.releasesAt 4 ∧
+    (show P1.Object from oEnv P) ∈ run1.releasesAt 4 ∧
     (∀ o ∈ run1.releasesAt 4, ObjGood it1 true o) ∧
     ∀ o ∈ run1.releasesAt 5, ObjGood it1 true o := by
-  obtain ⟨u, hu, P, cs, cs', hP, h4, hr1, hr2, hg⟩ := inv_event4
+  obtain ⟨u, hu, P, hP, h4, hr1, hr2, hg⟩ := inv_event4
   have h5 := h4.tick_late (t := 5) (by decide) le_rfl (by decide)
-  refine ⟨u, hu, P, cs, cs', hP, h4, ?_, hr1, hr2, hg, ?_⟩
+  refine ⟨u, hu, P, hP, h4, ?_, hr1, hr2, hg, ?_⟩
   · rw [node_succ 5 (by decide)]; exact h5.1
   · rw [releasesAt_eq 5 (by decide)]; exact h5.2
 
@@ -77,7 +77,7 @@ theorem inv_late : ∃ u ≤ (4 : Time), ∀ j, j ≤ 9 →
     Inv it1 true ((j + 5 : Nat) : Int) (Rs (R4 u) (run1.stateBefore (j + 6) 0).seen)
       (run1.stateBefore (j + 6) 0).st ∧
     ∀ o ∈ run1.releasesAt (j + 5), ObjGood it1 true o := by
-  obtain ⟨u, hu, -, -, -, -, -, h6, -, -, -, g5⟩ := run_facts
+  obtain ⟨u, hu, -, -, -, h6, -, -, -, g5⟩ := run_facts
   refine ⟨u, hu, fun j => ?_⟩
   induction j with
   | zero => intro _; exact ⟨h6, g5⟩
@@ -92,7 +92,7 @@ theorem inv_late : ∃ u ≤ (4 : Time), ∀ j, j ≤ 9 →
       exact this.2
 
 theorem inv_cut : ∀ i ≤ 15, ∃ ph T R, Inv it1 ph T R (run1.stateBefore i 0).st := by
-  obtain ⟨u, -, P, cs, cs', -, h4, -⟩ := run_facts
+  obtain ⟨u, -, P, -, h4, -⟩ := run_facts
   obtain ⟨u', -, hl⟩ := inv_late
   intro i hi
   rcases (show i ≤ 4 ∨ i = 5 ∨ 6 ≤ i by omega) with hi | rfl | hi
@@ -102,7 +102,7 @@ theorem inv_cut : ∀ i ≤ 15, ∃ ph T R, Inv it1 ph T R (run1.stateBefore i 0
     exact ⟨_, _, _, (hl j (by omega)).1⟩
 
 theorem released_good : ∀ i < 15, ∀ o ∈ run1.releasesAt i, ObjGood it1 (decide (4 ≤ i)) o := by
-  obtain ⟨u, -, P, cs, cs', -, -, -, -, -, hg4, -⟩ := run_facts
+  obtain ⟨u, -, P, -, -, -, -, -, hg4, -⟩ := run_facts
   obtain ⟨u', -, hl⟩ := inv_late
   intro i hi o ho
   rcases (show i < 4 ∨ i = 4 ∨ 5 ≤ i by omega) with hi4 | rfl | hi5
@@ -134,7 +134,7 @@ theorem run1_envelopeReceipts :
     (P4, (4 : Time)) ∈ (Reads.atCut R1 0 5).node.ac.envelopes ∧
     (P4, (4 : Time)) ∈ (Reads.atCut R1 0 R1.2.events.length).node.ac.envelopes ∧
     ∀ P τ, (P, τ) ∈ (Reads.atCut R1 0 R1.2.events.length).node.ac.envelopes → P = P4 ∧ 4 ≤ τ := by
-  obtain ⟨u, -, P, cs, cs', -, h5, -⟩ := run_facts
+  obtain ⟨u, -, P, -, h5, -⟩ := run_facts
   obtain ⟨u', -, h15⟩ := inv_final
   have hit := h15.item rfl
   have key : ∀ P τ, (P, τ) ∈ (run1.stateBefore 15 0).st.node.ac.envelopes → P = P4 ∧ 4 ≤ τ := by

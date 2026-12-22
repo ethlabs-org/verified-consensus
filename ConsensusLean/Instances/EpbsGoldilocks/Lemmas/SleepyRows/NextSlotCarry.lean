@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
@@ -43,7 +44,7 @@ open Classical in
 of `B`'s slot extends `B` and the cast frame's root is below `B`, the honest predecessor HEADs
 are a strict majority of the slot-`(B.slot + 1)` cast view, each held once, supported and above
 `B` in the cast frame. -/
-theorem nextSlot_proposal_view_majority {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
+theorem nextSlot_proposal_view_majority {r : (epbsSystem ep V).Run} (sleepy : RunSleepy r)
     (svc : ACServiceBefore r r.2.horizon) {B : Beacon (Fintype.card V)}
     (hpivot : ∀ a j, EmittedAt r a j → a.slot = B.slot → RunExtends r ⟨B.root, .pending⟩ a.target)
     {a : HeadVote (Fintype.card V)} {j : Nat} (has : a.slot = B.slot + 1)
@@ -53,10 +54,10 @@ theorem nextSlot_proposal_view_majority {r : (epbsSystem ep V).Run} (sleepy : Sl
     ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
       ∀ k ∈ H, ∃ c ∈ q.heads.held, c.signer = k ∧ c ∈ q.heads.support ∧
         Extends q.frame ⟨B.root, .pending⟩ c.target ∧ ∀ b ∈ q.heads.held, b.signer = k → b = c := by
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   obtain ⟨hsend, htime, _, _⟩ := head_cast_sends hv hq hqa
   have ha := emittedAt_iff.mpr ⟨q, hq, hqa, htime.symm ▸ hy⟩
-  have hFj := castFrame_root_above_cut sleepy.1 hsend.2.1 hy hq hqa
+  have hFj := castFrame_root_above_cut sleepy.clean hsend.2.1 hy hq hqa
   have hsel := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
   change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at hsel
   have hne : (r.2.sel (.c1 (a.slot - 1))).Nonempty := Finset.card_pos.mp (by
@@ -69,7 +70,7 @@ theorem nextSlot_proposal_view_majority {r : (epbsSystem ep V).Run} (sleepy : Sl
     ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon
       (j + 1) hsend.2.1
   have target {c i} (hc : EmittedAt r c i) (hcs : c.slot = a.slot - 1) :=
-    cast_predecessor_target_stamp sleepy.1 svc hq hqa hy hjh hc (by omega)
+    cast_predecessor_target_stamp sleepy.clean svc hq hqa hy hjh hc (by omega)
       (runExtends_trans hF (onLine hc hcs)) hFj
   have hslot : a.slot = (a.slot - 1) + 1 := by omega
   obtain ⟨_, _, hlo, _⟩ := head_cast_sends hv hq hqa
@@ -82,13 +83,14 @@ theorem nextSlot_proposal_view_majority {r : (epbsSystem ep V).Run} (sleepy : Sl
   · intro c i hc hcs _
     obtain ⟨B', hB', hBr, _⟩ := target hc hcs
     have hb : ∃ B ∈ q.frame.tree, B.root = c.target.root := ⟨B', hB', hBr⟩
-    have hxΦ := castFrame_mem_between sleepy.1 hq hqa hy hF (onLine hc hcs) hb
-    exact castFrame_extends_of_run sleepy.1 hsend.2.1 hy hq hqa hxΦ hb (onLine hc hcs)
+    have hxΦ := castFrame_mem_between sleepy.clean hq hqa hy hF (onLine hc hcs) hb
+    exact castFrame_extends_of_run sleepy.clean hsend.2.1 hy hq hqa hxΦ hb (onLine hc hcs)
   · intro _ _ W hblocks p e ℓ he hℓ hfr hjoin hrow henv c i hc hcs _
     obtain ⟨B', hB', hBr, hBs, hpending, u, hu, hb⟩ := target hc hcs
     have hbW := hblocks hb
     refine ⟨⟨B', hB', hBr, hBs, hpending⟩, ⟨B', u, hbW, hBr, hu⟩, fun hfull => ?_⟩
-    obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp sleepy.1 svc hq hqa ha hjh hc
+    obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp sleepy.clean svc hq hqa ha hjh
+      hc
       (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB' hBr
     exact ⟨P, v, B', u, henv hP, hv, hbW, hBr, hbind⟩
 
@@ -96,7 +98,7 @@ open Classical in
 /-- **The Sleepy next-slot carry of a held proposal** (`SleepyReadInputs.nextSlotCarry`): when
 every honest HEAD of a ready, held proposal's slot extends it, and there is one, every honest
 HEAD of the next slot extends it. -/
-theorem nextSlotCarry_of_sleepy [ep.Stock] : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+theorem nextSlotCarry_of_sleepy : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

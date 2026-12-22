@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -32,7 +34,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # A frozen viable witness at a cast
 
@@ -45,6 +46,8 @@ descendant to bind the candidate's status. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks
 
@@ -104,17 +107,17 @@ theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header s
     · exact pack P hP hPS hGood .refl (viable P hjp)
     · exact pack W hw hws hg hpw (viable W hjw)
 
-/-- A high self-entry of a chain that advanced past its height has a row on its exact root,
-signed by a validator outside the faulty set. -/
-theorem cast_left_entry_row [sp.toParams.fg.StockRule] {st : Store sp.toParams (Header sp.n)}
+/-- When every certificate has a row in `G`, a high self-entry of a chain that advanced past its
+height has a row in `G` on its exact root. -/
+theorem cast_left_entry_row {st : Store sp.toParams (Header sp.n)}
     {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q)
+    (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop} (hG : st.CertRows G)
     {E C : Beacon sp.n} (hC : C ∈ st.tree) (hET : (st.σ E.root).Th = E.root)
     (hEh : 1 ≤ (st.σ E.root).h) (hEC : st.Anc E C)
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :
-    ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.h = (st.σ E.root).h ∧ a.T = E.root := by
+    ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, G a ∧ a.h = (st.σ E.root).h ∧ a.T = E.root := by
   obtain ⟨Z, -, hZC, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hC _ hEh hlt
+    ProtocolBlocks.entry_att_of_lt hr hG hC _ hEh hlt
   have hZT : (st.σ Z.root).Th = E.root := by
     rcases Anc.total (Store.accepted_tree _ _ _ _ hr).2.1 hZC hEC with h | h
     · exact (Healing.Th_eq_of_anc hr h hZh.symm).symm.trans hET
@@ -147,12 +150,12 @@ theorem cast_frozen_line {st : Store sp.toParams (Header sp.n)} {acp₀ : Header
   exact ⟨hS B₀ hB₀.1 hB₀.2 (hBP₀.mono (fun _ h => h.1)), hFB,
     eraseBlock W, hWS, hWv, anc_erase (onLine W hPW)⟩
 
-/-- **The frozen line supplies the recorded walk domain.** Only high honest rows matter for
+/-- **The frozen line supplies the recorded walk domain.** Only high rows in `G` matter for
 the FG witness. A row whose entry is not below `P` must supply a frozen common descendant.
 The FULL checks on the already frozen line are independent of this FG argument. -/
-theorem walkDomain_of_frozen_rows [sp.toParams.fg.StockRule] {st : Store sp.toParams (Header sp.n)}
+theorem walkDomain_of_frozen_rows {st : Store sp.toParams (Header sp.n)}
     {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q)
+    (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop} (hG : st.CertRows G)
     {P : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
     {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {A : State sp.n} {t : Time} :
     let Φ := eraseFrame st.toFrame
@@ -161,7 +164,7 @@ theorem walkDomain_of_frozen_rows [sp.toParams.fg.StockRule] {st : Store sp.toPa
     let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root, .pending⟩ < f ∨
       ∃ C ∈ Φ.tree, C.slot = s ∧ Φ.Anc B C}
     (∀ B ∈ st.tree, st.Anc st.F B → st.Anc B P → eraseBlock B ∈ S) →
-    (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, att.val ∈ Hs → H < att.h →
+    (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
       ∀ E ∈ st.tree, E.root = att.T → ¬ st.Anc E P →
         ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ st.Anc P W ∧ st.Anc E W) →
     (∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ ⟨(eraseBlock P).root, .pending⟩ →
@@ -176,7 +179,7 @@ theorem walkDomain_of_frozen_rows [sp.toParams.fg.StockRule] {st : Store sp.toPa
       intro E hE C hC hET hEh hEC hlt
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
-      · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := cast_left_entry_row hr hq hC hET (by omega) hEC hlt
+      · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := cast_left_entry_row hr hG hC hET (by omega) hEC hlt
         obtain ⟨W, hW, hWS, hPW, hEW⟩ := hRow Y hY a ha haH (by omega) E hE haT.symm hEP
         exact Or.inr ⟨W, hW, hWS, trivial, hPW, hEW⟩)
   have hsub : st.toFrame.tree ⊆ st.tree := fun _ h => h.1
@@ -264,7 +267,7 @@ theorem cast_frozen_witness_of_counted (hv : (epbsSystem ep V).Valid r)
 
 /-- **The recorded domain at an honest HEAD cast.** Earlier row sources relay before freeze;
 same-slot rows can instead use a current-slot carrier in the actual cast store. -/
-theorem cast_walk_domain_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem cast_walk_domain_of_rows (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -280,10 +283,10 @@ theorem cast_walk_domain_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     {l : Nat} (hl : l < a.slot)
     (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
       P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC)
-    {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {Hs : Set (Fin (Fintype.card V))}
-    (hquorum : Hsᶜ.ncard < (params (Reads.atCut r v j)).toParams.fg.q)
+    {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {G : FG.Att (Fintype.card V) → Prop}
+    (hG : st.CertRows G)
     {Q : Lock → Nat → Prop} (hC : CountedBefore r Q)
-    (hrows : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, att.val ∈ Hs → H < att.h →
+    (hrows : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
       ∃ L n, n ≤ j ∧ Q L n ∧ L.slot ≤ a.slot ∧
         (L.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧
           (st.Anc T P ∨ ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
@@ -325,7 +328,7 @@ theorem cast_walk_domain_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hfull := cast_full_checks_of_early_cut hv hq ha (by omega) hkj hPk hPs
     hKeep hEnv hObs hkf hroot
   rw [hf] at hfull ⊢
-  refine walkDomain_of_frozen_rows hr hquorum hP hFP hPh ?_ ?_ hfull
+  refine walkDomain_of_frozen_rows hr hG hP hFP hPh ?_ ?_ hfull
   · intro B hB hFB hBP
     have hBk := anc_stored hv v (show k ≤ j + 1 by omega) hPk (hBP.mono hhi)
     exact ⟨⟨B, ⟨hB, hFB⟩, rfl⟩, Or.inl (cast_pending_stamp_of_early_cut hv hjl hkj hBk hkf hKeep)⟩
@@ -381,13 +384,6 @@ theorem cast_high_of_highAt (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyst
   have hreach := (AC.nodeChain_iff.mp (nodeChain_atCut r x i)).1
   rw [← ProtocolBlocks.σ_eq_of_mem hreach hr hinj hxi hsub hX hP]
   exact hh
-
-/-- A drained run has fewer horizon-faulty validators than the FG quorum threshold. -/
-theorem cast_fg_honest_quorum {g aR z : Time} {u : Nat} (hD : DrainedAt ep r g aR u z)
-    (v : V) (j : Nat) :
-    {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ.ncard <
-      (params (Reads.atCut r v j)).toParams.fg.q :=
-  (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
 
 /-- A released FG row in the half-open first delta of a slot was signed at its start. -/
 theorem fg_release_time_eq_slot_start {v : V} {i s : Nat} {t : Time}
@@ -513,6 +509,24 @@ theorem held_row_released_before_deadline_tick (hv : (epbsSystem ep V).Valid r)
     simpa [T] using dvd_sub hdvd (dvd_mul_right (4 * r.1.ΔAC) (s : Time))
   exact hΔ.ne' (Int.eq_zero_of_dvd_of_nonneg_of_lt hΔ.le (by linarith) hdiv)
 
+/-- A row of a store at a voter's deadline tick, released before the tick, was released at a
+strictly earlier time: its signer was honest at the deadline if it released the row then. -/
+theorem releasedBefore_deadline_tick (hv : (epbsSystem ep V).Valid r) {g : Time} {v : V}
+    {j s : Nat} (he : r.2.events[j]? = some (.tick v (4 * r.1.ΔAC * s + r.1.ΔAC)))
+    {Y : Beacon (Fintype.card V)} (hY : Y ∈ (Reads.atCut r v (j + 1)).node.fg.tree)
+    {att : Goldilocks.FG.Att (Fintype.card V)} (ha : att ∈ Y.fgPayload)
+    (h : ReleasedBefore r g j att) :
+    ∃ i < j, ∃ t o, t < 4 * r.1.ΔAC * s + r.1.ΔAC ∧ r.2.SendsAt (r.2.key att.val) i t ∧
+      o ∈ r.2.releasesAt i ∧ o.msg = .data (.fg att) ∧
+        r.2.point.HonestAt (r.2.key att.val) (max (resetCut r g) t) := by
+  obtain ⟨i, hij, t, o, hs, ho, hm, hw⟩ := h
+  rcases lt_or_ge t (4 * r.1.ΔAC * s + r.1.ΔAC) with ht | ht
+  · exact ⟨i, hij, t, o, ht, hs, ho, hm, hw⟩
+  obtain ⟨i', hi', t', o', ht', hs', ho', hm'⟩ := held_row_released_before_deadline_tick hv he
+    le_rfl hY ha fun hf => hw (r.2.point.faultyAt_mono (ht.trans (le_max_right _ _)) hf)
+  exact ⟨i', hi', t', o', ht', hs', ho', hm', fun hf => hw (r.2.point.faultyAt_mono
+    (max_le_max le_rfl (ht'.le.trans ht)) hf)⟩
+
 /-- Before its deadline a HEAD names a beacon of the current slot. The status of the
 anchor is immaterial here: the early gate requires readiness, so no retreat occurs. -/
 theorem early_cast_target_slot (hv : (epbsSystem ep V).Valid r)
@@ -555,16 +569,14 @@ theorem early_cast_target_slot (hv : (epbsSystem ep V).Valid r)
 /-- At an early HEAD cast, a held honest row comes from an earlier slot or from a
 slot-start attest tick. In the latter case its counted HEAD precedes or is in that tick. -/
 theorem early_cast_row_source_by (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j s : Nat} (hj : j < r.2.events.length)
+    {j s : Nat} (hj : j < r.2.events.length)
     (ht : evtTime r j < 4 * r.1.ΔAC * s + r.1.ΔAC)
-    {Y : Beacon (Fintype.card V)} (hY : Y ∈ (Reads.atCut r v (j + 1)).node.fg.tree)
-    {att : Goldilocks.FG.Att (Fintype.card V)} (hatt : att ∈ Y.fgPayload)
-    (hh : r.2.point.HonestAt (r.2.key att.val) r.2.horizon)
+    {g : Time} {att : Goldilocks.FG.Att (Fintype.card V)} (hh : ReleasedBefore r g j att)
     {Q : Lock → Nat → Prop}
     (hC : ∀ L n, Q L n → ∃ c k, k < n ∧ EmittedAt r c k ∧ c.slot = L.slot ∧
       BallotAbove r L.target.root c ∧ r.2.point.HonestAt (r.2.key c.signer) r.2.horizon)
     {H : Nat} (hA : ∀ i w t o, i < j → r.2.SendsAt w i t → o ∈ r.2.releasesAt i →
-      r.2.point.HonestAt w r.2.horizon →
+      r.2.point.HonestAt w (max (resetCut r g) t) →
       ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
         ∃ l, Q l (i + 1) ∧ ∃ T ∈ HeldBlocks r, T.root = a.T ∧
           ∃ L ∈ HeldBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L)
@@ -577,9 +589,8 @@ theorem early_cast_row_source_by (hv : (epbsSystem ep V).Valid r)
           r.2.point.HonestAt (r.2.key c.signer) r.2.horizon) ∧
       ∃ T ∈ HeldBlocks r, T.root = att.T ∧
         ∃ O ∈ HeldBlocks r, O.root = L.target.root ∧ Goldilocks.Anc (HeldBlocks r) T O := by
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-  obtain ⟨i, hij, t, o, hs, ho, hm⟩ := held_att_released_before hv hn hY hatt hh
-  obtain ⟨L, hL, hline⟩ := hA i _ t o hij hs ho hh att hm hH
+  obtain ⟨i, hij, t, o, hs, ho, hm, hw⟩ := hh
+  obtain ⟨L, hL, hline⟩ := hA i _ t o hij hs ho hw att hm hH
   refine ⟨L, i, hij, hL, ?_, hline⟩
   rcases lt_or_ge L.slot s with hlt | hge
   · exact Or.inl hlt
@@ -749,23 +760,22 @@ theorem deadline_tick_row_carrier_by (hv : (epbsSystem ep V).Valid r)
     (hhi : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
     {P Y : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hY : Y ∈ st.tree)
     (hFP : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F P)
-    {Q : Lock → Nat → Prop} (hC : CountedBefore r Q) {H : Nat} (hA : AttSourcedByLockBy r Q H z)
+    {Q : Lock → Nat → Prop} (hC : CountedBefore r Q) {H : Nat}
+    (hA : AttSourcedByLockBy r (resetCut r g) Q H z)
     (hLines : ∀ L n, n ≤ j → Q L n → RootsComparable r L.target.root P.root)
     {att : Goldilocks.FG.Att (Fintype.card V)} (hatt : att ∈ Y.fgPayload)
-    (hh : r.2.point.HonestAt (r.2.key att.val) r.2.horizon) (hH : H < att.h) :
+    (hh : ReleasedBefore r g j att) (hH : H < att.h) :
     ∃ L n, n ≤ j ∧ Q L n ∧ L.slot ≤ a.slot ∧
       ∃ E ∈ HeldBlocks r, E.root = att.T ∧
         (L.slot < a.slot ∨ st.Anc E P ∨ ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc E W ∧ st.Anc P W) ∧
         ∃ O ∈ HeldBlocks r, O.root = L.target.root ∧ Goldilocks.Anc (HeldBlocks r) E O := by
-  have hhor := (show r.2.ExecutionValid from hv).in_horizon _ (List.mem_of_getElem? he)
-  obtain ⟨i, hij, t, o, ht, hs, ho, hm⟩ :=
-    held_row_released_before_deadline_tick hv he hhor.2 (hhi hY) hatt hh
+  obtain ⟨i, hij, t, o, ht, hs, ho, hm, hw⟩ := releasedBefore_deadline_tick hv he (hhi hY) hatt hh
   have hj : evtTime r j = 4 * r.1.ΔAC * a.slot + r.1.ΔAC := by
     simp only [evtTime, Model.Run.cutTime, he]; rfl
   have hiz : r.2.cutTime (i + 1) ≤ z :=
     (cutTime_le hv (by omega : i + 1 ≤ j + 1) (List.getElem?_eq_some_iff.mp he).1).trans hjz
   obtain ⟨L, hL, T, hT, hTr, O, hO, hOr, hTO⟩ :=
-    attSourcedByLockBy_iff.mp hA i _ t o hs ho hiz hh att hm hH
+    attSourcedByLockBy_iff.mp hA i _ t o hs ho hiz hw att hm hH
   rcases lt_or_ge L.slot a.slot with hlt | hge
   · exact ⟨L, i + 1, hij, hL, hlt.le, T, hT, hTr, Or.inl hlt, O, hO, hOr, hTO⟩
   have hΔ := r.1.ΔAC_pos
@@ -813,8 +823,7 @@ private theorem guard_step (T : Time) (s : Nat)
 
 /-- At its deadline an honest, joined HEAD cast is on the tick, not on a later delivery. -/
 theorem deadline_cast_is_tick (hv : (epbsSystem ep V).Valid r)
-    {g : Time} (hHealthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal
-      (epbsContract ep) g r) {v : V} {j : Nat} {q : Tally (Fintype.card V)}
+    {g : Time} (hHealthy : HealthyFor r g) {v : V} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r v j) {a : HeadVote (Fintype.card V)}
     (ha : q.emittedHead = some a)
     (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
@@ -923,7 +932,7 @@ counted head's target relays in time; at an early cast the receiver already has 
 targeted by the slot-start counted ballot, using honest-proposal uniqueness. -/
 theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hOwn : ∀ {k s : Nat} {w : V}, 0 < s →
       r.2.events[k]? = some (.tick w (4 * r.1.ΔAC * s)) →
       ∀ {D : Beacon (Fintype.card V)}, D ∈ (Reads.atCut r w (k + 1)).node.fg.tree →
@@ -931,7 +940,7 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     {Q : Lock → Nat → Prop}
     (hCH : ∀ L n, Q L n → ∃ c k, k < n ∧ EmittedAt r c k ∧ c.slot = L.slot ∧
       BallotAbove r L.target.root c ∧ r.2.point.HonestAt (r.2.key c.signer) r.2.horizon)
-    {H : Nat} (hA : AttSourcedByLockBy r Q H z)
+    {H : Nat} (hA : AttSourcedByLockBy r (resetCut r g) Q H z)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
     (hvh : r.2.point.HonestAt v q.time) (hjz : evtTime r j ≤ z) (hs : 0 < a.slot)
@@ -944,7 +953,7 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     {P : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
     (hLines : ∀ L n, n ≤ j → Q L n → RootsComparable r L.target.root P.root) :
     ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key att.val) r.2.horizon → H < att.h →
+      ReleasedBefore r g j att → H < att.h →
       ∃ L n, n ≤ j ∧ Q L n ∧ L.slot ≤ a.slot ∧
         (L.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧ (st.Anc T P ∨
           ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
@@ -972,9 +981,9 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     exact ⟨E, hE, hEr, h⟩
   rcases hdl.lt_or_eq with hEarly | hdl
   · obtain ⟨L, i, hij, hL, hcase, T, hT, hTr, O, hO, hOr, hTO⟩ :=
-      early_cast_row_source_by hv hj hEarly (hhi hY) hatt hh hCH
-        (fun i w t o hij hs ho => attSourcedByLockBy_iff.mp hA i w t o hs ho
-          ((cutTime_le hv (by omega : i + 1 ≤ j + 1) hj).trans hjz)) hhH
+      early_cast_row_source_by hv hj hEarly hh hCH
+        (fun i w t o hij hs ho hw => attSourcedByLockBy_iff.mp hA i w t o hs ho
+          ((cutTime_le hv (by omega : i + 1 ≤ j + 1) hj).trans hjz) hw) hhH
     refine ⟨L, i + 1, by omega, hL, ?_, ?_, T, hT, hTr, O, hO, hOr, hTO⟩
     · exact hcase.elim Nat.le_of_lt (fun h => h.1.le)
     rcases hcase with hlt | ⟨-, htick, c, k, hk, hc, hcs, hcO, hct, hcH⟩
@@ -998,11 +1007,11 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     have hWH : r.2.point.HonestAt (r.2.key W.proposer) q.time := by
       rw [hWp, show r.2.key (r.2.ownKey (r.2.key c.signer)) = r.2.key c.signer from
         r.2.key.apply_symm_apply _]
-      exact fun h => hcH (r.2.point.faultyAt_mono (htime ▸ hjz.trans hD.2.2.2.2.2) h)
+      exact fun h => hcH (r.2.point.faultyAt_mono (htime ▸ hjz.trans hD.le_horizon) h)
     exact early_cast_carrier_of_proposed hv hnc hq ha (htime.symm ▸ hEarly) hs hr hf hhi hP hTO hO
       (hOr.symm ▸ hLines L (i + 1) (by omega) hL)
       (hRO ▸ hWW ▸ Goldilocks.Anc.mono honestBlocks_subset_held hRW) hHeld (hBs.trans hcs) hPr hWH
-  · have he := deadline_cast_is_tick hv hD.2.2.1 hq ha hg hs hdl
+  · have he := deadline_cast_is_tick hv hD.healthy hq ha hg hs hdl
     have hC : CountedBefore r Q := countedBefore_iff.mpr fun L n hL => by
       obtain ⟨c, k, hk, hc, hcs, hAbove, -⟩ := hCH L n hL
       exact ⟨c, k, hk, hc, hcs, hAbove⟩
@@ -1010,14 +1019,14 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     have hg' : g ≤ 4 * r.1.ΔAC * a.slot := hg.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le a.slot 1) (by positivity))
     obtain ⟨L, n, hn, hL, hLs, T, hT, hTr, hcase, O, hO, hOr, hTO⟩ :=
-      deadline_tick_row_carrier_by hv hnc hD.2.2.2.1.1 hq ha hvj hjz he hg' hr hlo hhi hP hY hAnc
+      deadline_tick_row_carrier_by hv hnc hD.reset.net hq ha hvj hjz he hg' hr hlo hhi hP hY hAnc
         hC hA hLines hatt hh hhH
     exact ⟨L, n, hn, hL, hLs, hcase.imp id (local_row hTr), T, hT, hTr, O, hO, hOr, hTO⟩
 
 /-- Cast row sources from run-wide attestation sourcing. -/
 theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hOwn : ∀ {k s : Nat} {w : V}, 0 < s →
       r.2.events[k]? = some (.tick w (4 * r.1.ΔAC * s)) →
       ∀ {D : Beacon (Fintype.card V)}, D ∈ (Reads.atCut r w (k + 1)).node.fg.tree →
@@ -1025,7 +1034,7 @@ theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
     {Q : Lock → Nat → Prop}
     (hCH : ∀ L n, Q L n → ∃ c k, k < n ∧ EmittedAt r c k ∧ c.slot = L.slot ∧
       BallotAbove r L.target.root c ∧ r.2.point.HonestAt (r.2.key c.signer) r.2.horizon)
-    {H : Nat} (hA : AttSourcedByLock r Q H)
+    {H : Nat} (hA : AttSourcedByLock r (resetCut r g) Q H)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
     (hvh : r.2.point.HonestAt v q.time) (hjz : evtTime r j ≤ z) (hs : 0 < a.slot)
@@ -1038,7 +1047,7 @@ theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
     {P : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
     (hLines : ∀ L n, n ≤ j → Q L n → RootsComparable r L.target.root P.root) :
     ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key att.val) r.2.horizon → H < att.h →
+      ReleasedBefore r g j att → H < att.h →
       ∃ L n, n ≤ j ∧ Q L n ∧ L.slot ≤ a.slot ∧
         (L.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧ (st.Anc T P ∨
           ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
@@ -1049,8 +1058,8 @@ theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
 
 /-- **The frozen line input to the joint carry.** The row family supplies the same-slot
 carriers; rows from earlier slots instead get their carriers by relay. -/
-theorem castWalkDomain_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} : CastWalkDomain r g z := by
+theorem castWalkDomain_of_drained (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} : CastWalkDomain r g rh z := by
   apply castWalkDomain_iff.mpr
   intro aR u hD a j ha hjz hg q hq hqa hqh A hA st hr hf hlo hhi
     P _ hP hFP _ hEarly hHigh hRows _
@@ -1064,10 +1073,11 @@ theorem castWalkDomain_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hAnc : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key a.signer) j).node.fg.F P :=
     Goldilocks.Anc.mono hStore (hFpre.trans hFP')
   obtain ⟨-, hKeep, hEnv, hObs⟩ := castState_keeps hA
-  exact cast_walk_domain_of_rows hv hnc hD.2.2.2.1.1 hq hqa hHon hjz hg hr hf hlo hhi
+  exact cast_walk_domain_of_rows hv hnc hD.reset.net hq hqa hHon hjz hg hr hf hlo hhi
     hP hFP hAnc hl hEarly
     (cast_high_of_highAt hv hnc (j := j) hr hhi hP hHigh)
-    (cast_fg_honest_quorum hD _ _) hC hRows hLines hKeep hEnv hObs
+    (hD.bound.certRows_before hv (emittedAt_lt_length hv ha) hHon hr hhi) hC
+    (fun Y hY att hatt h hH => hRows Y hY att hatt (h hH) hH) hLines hKeep hEnv hObs
 
 end Consensus.EpbsGoldilocks
 

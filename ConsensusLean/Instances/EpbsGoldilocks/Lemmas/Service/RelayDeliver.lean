@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockRelay
@@ -70,8 +71,7 @@ theorem envelope_stored_of_call (hv : (epbsSystem ep V).Valid r) {x : V} {i : Na
 binding envelope, sent or admitted by the acceptance; the reader stores it by `a + Δ − 1`, and
 the receipt deadline (`SampleDeadline`) at `t = w = a` (the reader awake on `[a, a + Δ]`) gives a
 cut before `a + Δ` with the envelope and a sample of `C`'s payload. -/
-theorem reader_sample_before_from (hv : (epbsSystem ep V).Valid r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {y : V} {a : Time}
+theorem reader_sample_before_from (hv : (epbsSystem ep V).Valid r) {y : V} {a : Time}
     (henv : ∀ x' i' P, r.2.point.HonestAt x' (evtTime r i') →
       SendOrAdmitAt r x' i' (.envelope P) → evtTime r i' ≤ a →
       ∃ k', MsgCallAt r y k' (.envelope P) ∧ evtTime r k' ≤ a + r.1.ΔAC - 1)
@@ -100,10 +100,11 @@ theorem reader_sample_before_from (hv : (epbsSystem ep V).Valid r)
   have hsamp : (payloadId C, ts) ∈ Reads.samples (Reads.atCut r x (i + 1)).node.ac := by
     rw [payloadId_of_binds hb, envelopePayload_eq]
     exact hts
-  have hav := hadm.2 x (i + 1) hil hx _ _ hsamp
+  have hav := (relayed_of_valid hv).2 x (i + 1) hil hx _ _ hsamp
   have hts_le : ts ≤ evtTime r i := sample_time_le_cut r.2 hv x hil hsamp
   have hah : a ≤ r.2.horizon := by linarith [r.1.ΔAC_pos]
-  have hava : avail (payloadId C) a := hadm.1.1 _ _ _ hav (hts_le.trans hia) hah
+  have hava : availFromSamples r (payloadId C) a := (relayed_of_valid hv).1.1 _ _ _ hav
+    (hts_le.trans hia) hah
   -- the first receipt of `P` in the final-cut envelope list
   let S : Finset Time :=
     (((Reads.atCut r y r.2.events.length).node.ac.envelopes.filter (·.1 = P)).map Prod.snd).toFinset
@@ -128,7 +129,7 @@ theorem reader_sample_before_from (hv : (epbsSystem ep V).Valid r)
   have hpt : max a a = a := max_self a
   have ha0 : 0 ≤ a := hτ0.trans hia
   obtain ⟨i'', hi'', -, hlt, henv', receipt, hrec, hs'⟩ :=
-    sample_before_of_service hadm.1 hb hava ha0 hheld hfirst
+    sample_before_of_service (relayed_of_valid hv).1 hb hava ha0 hheld hfirst
       (by rw [hpt]; linarith) (by rw [hpt]; exact hH) (by rw [hpt]; exact hhon)
       (by rw [hpt]; exact hawake)
   rw [hpt] at hlt
@@ -140,7 +141,6 @@ ancestor `C` of `B` in the acceptor's tree, as `served_ancestor`; a restart betw
 `m` would be a wake before `a + Δ`, after the receipt. -/
 theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail)
     (hnw : NewWrapperReleased r) (hop : OwnPartsNow r) (hsn : SeenNotFuture r)
     {y : V} {a : Time}
     (hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
@@ -258,7 +258,7 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
         id := by
     intro hf
     obtain ⟨Q, hb, i', hi'l, hlt, ⟨u, hu⟩, receipt, -, hsm⟩ :=
-      reader_sample_before_from hv hadm henv hawake hyD (hd.trans hjh) hxC hAC
+      reader_sample_before_from hv henv hawake hyD (hd.trans hjh) hxC hAC
         (hτC.trans hia) hpar (hPr ▸ hPb) (hpp.trans hf)
     have hi'm : i' ≤ m := by
       by_contra hn
@@ -389,7 +389,7 @@ finalized block is in the tree at an event `m ≤ k` after every event before `D
 been awake since `max eff w` (`awake_since_of_sends`), so the delivery facts of
 `served_ancestor_from` hold at the start `D − Δ`. -/
 theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g cut : Time}
+    {g cut : Time}
     {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
@@ -449,7 +449,7 @@ theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
   have hop : OwnPartsNow r := (ownPartsNow_iff r).mpr (Family.released_signed_parts_now hv)
   have hsn : SeenNotFuture r := (seenNotFuture_iff r).mpr (Family.seen_not_future hv)
   refine ⟨m, hmk, ?_, hfirst⟩
-  exact served_ancestor_from hv hnc hadm hnw hop hsn hheld henv' hawake hx hil
+  exact served_ancestor_from hv hnc hnw hop hsn hheld henv' hawake hx hil
     (hie.trans hea) hy hkl hdk hFB hmk hm hfirst B.slot B rfl (accept_tree hv hA) .refl
 
 /-- **Relay row from a `Delivers` deadline `a + Δ − 1` for starts `a ≥ g`.** An honest
@@ -459,8 +459,7 @@ that entry's deadline. The first acceptance `k₀` is before `j` (`tree_by_deadl
 it at or after its own deadline, `tree_by_deadline` at `k₀` would put `B` in the tree before
 `k₀`. -/
 theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g cut : Time}
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g cut : Time}
     {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
@@ -487,7 +486,7 @@ theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
   have hbd := fgBeforeCall_tree_bounds (r := r) y j q
   have hFBj : Anc (FGProjection.RunCuts.HeldBlocks r) (Reads.atCut r y j).node.fg.F B :=
     (Anc.mono (fun _ h => held (hbd.2 h)) hmono.2).trans hFBq
-  obtain ⟨m, hmj, hBm, -⟩ := tree_by_deadline hv hnc hadm hdel hdl henv hx hA hie hge hy hne
+  obtain ⟨m, hmj, hBm, -⟩ := tree_by_deadline hv hnc hdel hdl henv hx hA hie hge hy hne
     hdj hcut hFBj
   rcases tree_first y hBm with hB0 | ⟨k₀, hk₀m, h1, h2⟩
   · exfalso
@@ -507,7 +506,7 @@ theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
       have h0' : fgBeforeCall r y k₀ 0 = (Reads.atCut r y k₀).node.fg := by simp [fgBeforeCall]
       rw [h0'] at hF
       exact (Anc.mono (fun _ h => held h) hF.2).trans hFBj
-    obtain ⟨m', hm'k, hBm', -⟩ := tree_by_deadline hv hnc hadm hdel hdl henv hx hA hie hge
+    obtain ⟨m', hm'k, hBm', -⟩ := tree_by_deadline hv hnc hdel hdl henv hx hA hie hge
       (honestAt_of_le (evtTime_mono hv hk₀j.le hjl) hy) (List.ne_nil_of_mem he₀)
       (not_lt.mp hlate) ((sub_le_sub_right (deadline_mono hv hk₀j.le _ _) 1).trans hcut) hFk
     exact h1 (held_atCut_mono y hm'k hBm')

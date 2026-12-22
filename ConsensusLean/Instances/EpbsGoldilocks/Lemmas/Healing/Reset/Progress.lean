@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -15,6 +17,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Blocks
 open Model
 
@@ -24,7 +28,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 /-- Full participation rules out an honest wake event strictly after GST. -/
 theorem restart_event_le_gst_of_healthy {g t : Time} {y : V}
     (hv : (epbsSystem ep V).Valid r)
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     (he : Event.restart y t ∈ r.2.events) : t ≤ max g 0 := by
   by_contra! hgt
   have ht : t ≤ r.2.horizon := (hv.in_horizon _ he).2
@@ -33,7 +37,7 @@ theorem restart_event_le_gst_of_healthy {g t : Time} {y : V}
   have hy' : r.2.point.HonestAt y (t - 1) := fun hf =>
     hy (r.2.faultyAt_mono hprev hf)
   have hg : max g 0 ≤ t - 1 := Int.le_sub_one_of_lt hgt
-  have ha := hh.2.1.2 y (t - 1) hg (hprev.trans ht) hy'
+  have ha := hh.awake y (t - 1) hg (hprev.trans ht) hy'
   have hw := (hv.restart_at_wake y t he).2
   exact Bool.noConfusion (ha.symm.trans hw.2)
 
@@ -486,7 +490,7 @@ theorem exists_proposed_of_ready {s : Nat} {k : Fin (Fintype.card V)}
 
 /-- A reset signature strictly after the snapshot is itself the real post-snapshot event
 required by the drain premise. -/
-theorem post_snapshot_event_of_reset {g a : Time} (hr : IsReset r g a)
+theorem post_snapshot_event_of_reset {g a : Time} (hr : IsResetAt r g rh a)
     (ha : resetCut r g < a) :
     ∃ i < r.2.events.length, resetCut r g < evtTime r i ∧ evtTime r i ≤ a := by
   obtain ⟨⟨_, i, _, _, ⟨_, hi, _⟩, _, hia⟩, _⟩ := hr
@@ -606,16 +610,16 @@ theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .available ∨ 
 
 /-- Assemble the drained premise from an observed reset, its bounded service, and the
 existence of a post-snapshot event by the reset. -/
-theorem drainedAt_of_reset_service {g a z : Time} {u : Nat}
+theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
     (hparam : ep.fgSlots ≤ ep.timeout)
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    (ha : max g 0 + r.1.ΔAC ≤ a) (hr : IsReset r g a)
+    (hh : HealthyFor r g) (hbd : ResetBound r g rh r.2.horizon)
+    (ha : max g 0 + r.1.ΔAC ≤ a) (hr : IsResetAt r g rh a)
     (hsnap : ∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ a)
     (hs : NetService r g z) (hc : CatchRun r g (2 * r.1.ΔAC))
     (hn : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
       evtTime r k ≤ max g 0)
     (hu : drainTime ep r a ≤ u) (hz : slotStart r u ≤ z) (hzh : z ≤ r.2.horizon) :
-    DrainedAt ep r g a u z := by
+    DrainedFrom r g rh a u z := by
   have hΔ := r.1.ΔAC_pos
   have ha₀ : 0 ≤ a := by linarith only [ha, le_max_right g 0, hΔ]
   have hslot : slotStart r (drainTime ep r a) ≤ slotStart r u :=
@@ -625,25 +629,26 @@ theorem drainedAt_of_reset_service {g a z : Time} {u : Nat}
   obtain ⟨k, hk, hkt, hka⟩ := hsnap
   have hg : g ≤ slotStart r u - r.1.ΔAC := by linarith only [ha, le_max_left g 0, hau]
   exact ⟨hparam, hg, hh,
-    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh⟩
+    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh, hbd⟩
 
 /-- The drain budget once supplied with an observed bounded reset and network service.
 The service input is through the run horizon, since callers may query any later cut. -/
 theorem resetHealBudgetSupply_of_observed_reset
-    (hreset : ∀ (r : (epbsSystem ep V).Run) g cap (X : ℕ+),
-      (cap = .available ∨ cap = .stable) → 3 * ep.fgSlots ≤ ep.timeout → HealthyRun r g →
+    (hreset : ∀ (r : (epbsSystem ep V).Run) g rh cap (X : ℕ+),
+      (cap = .available ∨ cap = .stable) → 3 * ep.fgSlots ≤ ep.timeout → RunHealthy r g →
+      ResetBound r g rh r.2.horizon →
       let S := epbsSystem ep V
       let K := epbsContract ep
       let heal := S.heal K cap X g r
       S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r → heal ≤ r.2.horizon →
-      ∃ a, IsReset r g a ∧ resetCut r g < a ∧
+      ∃ a, IsResetAt r g rh a ∧ resetCut r g < a ∧
         a ≤ S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC)
-    (hservice : ∀ (r : (epbsSystem ep V).Run) g z, HealthyRun r g → z ≤ r.2.horizon →
+    (hservice : ∀ (r : (epbsSystem ep V).Run) g z, RunHealthy r g → z ≤ r.2.horizon →
       NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
         ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
-          evtTime r i ≤ max g 0) : ResetHealBudgetSupply ep V := by
-  intro r g cap X hc hparam hh S K heal hp hzh
-  obtain ⟨a, hr, hafter, hab⟩ := hreset r g cap X hc hparam hh hp hzh
+          evtTime r i ≤ max g 0) : AnyRule.ResetHealBudgetSupply ep V := by
+  intro r g cap X hc hparam hh rh hbd S K heal hp hzh
+  obtain ⟨a, hr, hafter, hab⟩ := hreset r g rh cap X hc hparam hh hbd hp hzh
   have ha := (gst_delay_le_resetCut (r := r) g).trans hafter.le
   have hsnap := post_snapshot_event_of_reset hr hafter
   have hΔ := r.1.ΔAC_pos
@@ -666,12 +671,12 @@ theorem resetHealBudgetSupply_of_observed_reset
     rw [hzero, slotStart] at hlt
     exact ha₀.not_gt (by simpa using hlt)
   obtain ⟨i, B, hpB, hBk, hBs⟩ := exists_proposed_of_ready
-    hspos hk hh.1.1 ⟨hlo, hhi, hkready⟩
+    hspos hk hh.clean.1 ⟨hlo, hhi, hkready⟩
   have hB : HonestProposal r i B := ⟨hpB, by rwa [hBk, hBs]⟩
   refine ⟨a, hr, hab, ⟨j, hj, hjc, hja.trans har⟩, ?_, ?_, i, B, hB, ?_⟩
   · intro u z hu hz hbound
     obtain ⟨hnet, hcatch, hrestart⟩ := hservice r g z hh hbound
-    exact drainedAt_of_reset_service (by omega) hh.2.2 ha hr ⟨j, hj, hjc, hja⟩
+    exact drainedFrom_of_reset_service (by omega) hh.healthy hbd ha hr ⟨j, hj, hjc, hja⟩
       hnet hcatch hrestart hu hz hbound
   · linarith only [hread, hslot]
   · rw [hBs]

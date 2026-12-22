@@ -1,12 +1,13 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalizedCases
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -22,72 +23,71 @@ with the voter's finalized block `F` at cut `j`:
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **The voter's finalized block is on a high lock's line** (stock's `hdomain`,
-Goldilocks/Lemmas/Growing/Healing/Kernel/VoteDomain.lean:33-185, at a cut). Let `P` be held by a
-node honest at cut `i` at a state height above the reset height `H`, every honest attestation
-above `H` be sourced by a lock of `Q`, and every lock of `Q` at a cut up to `j` be comparable with
-`P`. Then the finalized block `F` of every node honest at cut `j` is comparable with `P`:
-* if `F`'s store justified above `H`, its justification carries an honest attestation above `H`
-  naming `J` (`ProtocolBlocks.J_honest_att`), sourced by a lock on `P`'s line, so `J`, and with it
-  `F ⪯ J`, is comparable with `P` (stock's high case, VoteDomain.lean:138-176);
-* otherwise `F` is finalized at most at `H`, below `P` by G1.2
-  (`ProtocolBlocks.F_anc_of_hj_lt_of_safe`). -/
-theorem voterFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {P : Beacon (Fintype.card V)} {x : V}
+/-- **A finalized block is on a high lock's line** (stock's `hdomain`,
+Goldilocks/Lemmas/Growing/Healing/Kernel/VoteDomain.lean:33-185). Let `P` be held by a node honest
+at cut `i` at a state height above the reset height `H`, every attestation above `H` of a signer
+honest at its release be sourced by a lock of `Q`, and every lock of `Q` at a cut up to `n` be
+comparable with `P`. Let `st` be a part of the store of an honest node whose certificates above `H`
+have rows released before `n`. Then its finalized block `F` is comparable with `P`
+(`finalized_cases`):
+* if a row above `H` names the justified block `J`, it is sourced by a lock on `P`'s line, so `J`,
+  and with it `F ⪯ J`, is comparable with `P` (stock's high case, VoteDomain.lean:138-176);
+* otherwise `F` is below `P`, as below every block above `H`. -/
+theorem finalized_comparable_of_sources (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) (hag : HeldCertsAgree r) {g : Time} {H : Nat}
+    {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q H) {P : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hPx : P ∈ (Reads.atCut r x i).node.fg.tree)
-    (hPh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ P.root).h) {y : V} {j : Nat}
-    (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
-    (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root P.root) :
-    Goldilocks.Anc (HonestBlocks r) P (Reads.atCut r y j).node.fg.F ∨
-      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F P := by
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
+    (hPh : H < ((Reads.atCut r x i).node.fg.σ P.root).h) {y : V} {k : Nat}
+    (hy : HonestCut r y k)
+    {st : Goldilocks.Store (Family.params (Reads.atCut r y k)).toParams (Header (Fintype.card V))}
+    (hst : st.Reachable (epbsAC (Family.params (Reads.atCut r y k))).genesisPayload)
+    (hsub : st.tree ⊆ (Reads.atCut r y k).node.fg.tree) {n : Nat}
+    (hG : st.CertRows fun a => H < a.h → ReleasedBefore r g n a)
+    (hlines : ∀ l m, m ≤ n → Q l m → RootsComparable r l.target.root P.root) :
+    Goldilocks.Anc (HonestBlocks r) P st.F ∨ Goldilocks.Anc (HonestBlocks r) st.F P := by
   have hcoh := heldBlocks_coherent hv hnc
-  have hR₁ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)).1
-  have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i)).1
-  have hheld : ∀ (w : V) (k : Nat), (Reads.atCut r w k).node.fg.tree ⊆ HeldBlocks r :=
-    fun w k _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, k, h⟩
-  have hH₁ := store_subset_honestBlocks hv hj hy
+  have hH₁ : st.tree ⊆ HonestBlocks r := hsub.trans (store_subset_honestBlocks hv hy.1 hy.2)
   have hH₂ := store_subset_honestBlocks hv hi hx
-  have hFm : (Reads.atCut r y j).node.fg.F ∈ (Reads.atCut r y j).node.fg.tree :=
-    (Goldilocks.Store.cache_invariants _ _ _ _ hR₁).1
-  -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y j)).toParams.fg.q -
-      (Family.params (Reads.atCut r y j)).toParams.n :=
-    (healthy_fgShareBudget hD.2.2.1).honestKeys
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
-  by_cases hhigh : resetHeight r g + 1 ≤ (Reads.atCut r y j).node.fg.hj
-  · -- the justification is honestly attested above `H`, by a lock on `P`'s line
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR₁
-        (ProtocolBlocks.certRows_of_card hR₁ hq) hhigh
-    obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
-    obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
-    have hJm : (Reads.atCut r y j).node.fg.J ∈ (Reads.atCut r y j).node.fg.tree :=
-      (Goldilocks.Store.cache_invariants _ _ _ _ hR₁).2.1
-    obtain rfl : T = (Reads.atCut r y j).node.fg.J := hcoh.1 hT (hheld y j hJm) (hTr.trans haT)
+  have hheld : st.tree ⊆ HeldBlocks r := fun _ h => honestBlocks_subset_held (hH₁ h)
+  obtain ⟨hFm, hJm, hFJ, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hst
+  rcases finalized_cases hv hnc hag hy hst hsub hG with
+    ⟨a, hah, haT, j', hj', t, o, hs, ho, hom, hw⟩ | hlow
+  · obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
+      attSourcedByLock_iff.mp hA j' _ t o hs ho hw a hom hah
+    obtain rfl : T = st.J := hcoh.1 hT (hheld hJm) (hTr.trans haT)
     have hJP := comparable_of_anc_comparable hcoh.1 hTL
       (rootsComparable_iff.mp (hlines l (j' + 1) hj' hl) L hL hLr P
         (honestBlocks_subset_held (hH₂ hPx)) rfl)
-    have hFJ : Goldilocks.Anc (HeldBlocks r) (Reads.atCut r y j).node.fg.F
-        (Reads.atCut r y j).node.fg.J :=
-      Goldilocks.Anc.mono (hheld y j) (Goldilocks.Store.cache_invariants _ _ _ _ hR₁).2.2.1
-    rcases comparable_of_anc_comparable hcoh.1 hFJ hJP with h | h
-    · exact Or.inr (Goldilocks.Anc.mono hH₂ (store_anc_of_held_anc hcoh h hPx))
-    · exact Or.inl (Goldilocks.Anc.mono hH₁ (store_anc_of_held_anc hcoh h hFm))
-  · -- a low justification: `F` is finalized at most at `H`, below `P` (G1.2)
-    refine Or.inr (Goldilocks.Anc.mono hH₂ ?_)
-    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₁ hR₂ hcoh (hheld y j) (hheld x i)
-        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR₁ hR₂ (hheld y j) (hheld x i) hV)
-        hPx (by omega)
+    rcases comparable_of_anc_comparable hcoh.1 (hFJ.mono hheld) hJP with h | h
+    · exact Or.inr ((store_anc_of_held_anc hcoh h hPx).mono hH₂)
+    · exact Or.inl ((store_anc_of_held_anc hcoh h (hsub hFm)).mono
+        (store_subset_honestBlocks hv hy.1 hy.2))
+  · exact Or.inr ((hlow x i ⟨hi, hx⟩ P hPx hPh).mono hH₂)
+
+/-- **The voter's finalized block is on a high lock's line**: `finalized_comparable_of_sources` at a
+cut. -/
+theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {P : Beacon (Fintype.card V)} {x : V}
+    {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
+    (hPx : P ∈ (Reads.atCut r x i).node.fg.tree)
+    (hPh : rh < ((Reads.atCut r x i).node.fg.σ P.root).h) {y : V} {j : Nat}
+    (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
+    (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root P.root) :
+    Goldilocks.Anc (HonestBlocks r) P (Reads.atCut r y j).node.fg.F ∨
+      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F P :=
+  finalized_comparable_of_sources hv hnc hD.healthy.certsAgree hA hi hx hPx hPh ⟨hj, hy⟩
+    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)).1 (fun _ h => h)
+    (hD.bound.certRows_atCut hv ⟨hj, hy⟩) hlines
 
 /-- **An honest regular read of slot `s` counts an honest strict majority of its participants**
 (stock's honest-participation count, Goldilocks/Lemmas/Growing/Healing/Clean/ResetSuppliers.lean,

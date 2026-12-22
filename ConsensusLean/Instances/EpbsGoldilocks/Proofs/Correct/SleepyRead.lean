@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 
@@ -16,8 +17,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 /-- **The read facts of inclusion**, given the next-slot carry and the deadline replay inputs of
 a held proposal; every later-slot honest HEAD extends a confirmation by the cast carry
 (`headExtends`). -/
-theorem sleepyReadInputs_of_sleepy [ep.Stock]
-    (nextSlotCarry : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+theorem sleepyReadInputs_of_sleepy
+    (nextSlotCarry : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -26,7 +27,7 @@ theorem sleepyReadInputs_of_sleepy [ep.Stock]
       (∃ a j, EmittedAt r a j ∧ a.slot = B.slot) →
       ∀ b k, EmittedAt r b k → b.slot = B.slot + 1 →
         RunExtends r ⟨B.root, .pending⟩ b.target)
-    (deadlineCast : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    (deadlineCast : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

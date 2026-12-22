@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.RefinedSubset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineHeadTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
@@ -43,6 +43,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Model
 
 private theorem proposalRead_correspondence {V : Type} [Fintype V] [DecidableEq V]
@@ -59,16 +61,16 @@ private theorem proposalRead_correspondence {V : Type} [Fintype V] [DecidableEq 
 
 /-- In the healthy regime the proposer stays awake over the previous slot. -/
 theorem deadline_proposer_awake {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g : Time} (hHealthy : HealthyRun r g)
+    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g : Time} (hHealthy : RunHealthy r g)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
     (hg : g ≤ slotStart r k) :
     r.2.point.AwakeOnClosed (r.2.key Q.proposer) (slotStart r k) (slotStart r (k + 1)) := by
   intro t hlo hhi
-  have hHor := (hHealthy.1.1.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
+  have hHor := (hHealthy.clean.1.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
   rw [← hk] at hhi
   have h0 : 0 ≤ slotStart r k :=
     mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (by positivity)
-  exact hHealthy.2.2.2.1.2 _ t ((max_le hg h0).trans hlo) (hhi.trans hHor)
+  exact hHealthy.healthy.awake _ t ((max_le hg h0).trans hlo) (hhi.trans hHor)
     (fun hf => hQ.2 (r.2.point.faultyAt_mono
       (hhi.trans (Int.le_add_of_nonneg_right r.1.ΔAC_pos.le)) hf))
 
@@ -76,7 +78,7 @@ theorem deadline_proposer_awake {V : Type} [Fintype V] [DecidableEq V]
 score equality only at nodes above the effective floor. Both use the recorded cast input. -/
 theorem deadline_heads_agree_of_net {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time}
-    (hHealthy : HealthyRun r g) (hnet : NetService r g z)
+    (hHealthy : RunHealthy r g) (hnet : NetService r g z)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
     (hg : g ≤ slotStart r k) (hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot)
     (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
@@ -95,7 +97,7 @@ theorem deadline_heads_agree_of_net {V : Type} [Fintype V] [DecidableEq V]
         p.heads.score (Extends p.frame ⟨Y.root, st⟩) true =
           q.heads.score (Extends q.frame ⟨Y.root, st⟩) true := by
   classical
-  have hv := hHealthy.1.1
+  have hv := hHealthy.clean.1
   have hΔ := r.1.ΔAC_pos
   have hi : evtTime r i = slotStart r Q.slot := Family.evtTime_of hQ.1.1
   have hiz : evtTime r i ≤ z := by linarith
@@ -108,7 +110,7 @@ theorem deadline_heads_agree_of_net {V : Type} [Fintype V] [DecidableEq V]
   have hEnvQ := envelopeRelayAt_of_net hv hnet (hjt ▸ hy) hjc (hjt ▸ hz)
   have hg' : max g 0 ≤ slotStart r Q.slot := by linarith
   have hsync := admissionSync_of_headRelayAt hv hQ.1 hk hHeadP hg
-    (restarts_le_of_healthy hv hHealthy.2.2 hg _ _) hp hpk
+    (restarts_le_of_healthy hv hHealthy.healthy hg _ _) hp hpk
   obtain ⟨-, -, hMerge, hSlots, -, hHeld⟩ :=
     cast_heads_carrier_of_honestProposal hv hQ hk hp hpk hq hh hs hy hMem hsync hCS
   have hBack := deadline_proposer_heads_backed_of_relayAt hv hQ hk hp hpk hq hh hs ht hHeadQ hg hCS
@@ -132,7 +134,7 @@ theorem deadline_heads_agree_of_net {V : Type} [Fintype V] [DecidableEq V]
   have hReflect := resolvedAtProposal_of_floor_relayAt hHealthy hQ hk hgQ hready hEnvP hg
     hp hpk hq hh ht hy hW hKeep hAEnvUp hARoot hPBlocks
   have hSub := deadline_sub_cast_of_served hHealthy hnet hQ hk hg' hp hpk hq hh hs ht hy hz hMem
-  have hRoot := deadline_frames_root_inj hHealthy.1 hQ hk hp hpk hq hh hy
+  have hRoot := deadline_frames_root_inj hHealthy.clean hQ hk hp hpk hq hh hy
   have hpSlot : (Family.params (Reads.atCut r (r.2.key Q.proposer) i)).slot p.time = k + 1 :=
     hpTime ▸ slot_at_start r _ (k + 1)
   have hTargets := tally_proposer_support _ _ (proposed_read_walkInput r hk hQ.1 hp hpk) hpSlot
@@ -156,7 +158,7 @@ The recorded cast retains its PTC pool in the next cut; the separate lower pool 
 comes from the same witness construction. -/
 theorem deadline_ptc_of_castState {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time}
-    (hHealthy : HealthyRun r g) (hnet : NetService r g z)
+    (hHealthy : RunHealthy r g) (hnet : NetService r g z)
     {i j k : Nat} {y : V} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hQs : Q.slot = k + 1)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
@@ -169,7 +171,7 @@ theorem deadline_ptc_of_castState {V : Type} [Fintype V] [DecidableEq V]
     (∀ w t, (w, t) ∈ A.ptc → w.slot = k →
       t < Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1) → P.ptc.counts w) ∧
     (∀ w t, (w, t) ∈ P.ptc → w.slot = k → A.ptc.counts w) := by
-  have hRestart := restarts_le_of_healthy hHealthy.1.1 hHealthy.2.2 hg
+  have hRestart := restarts_le_of_healthy hHealthy.clean.1 hHealthy.healthy hg
   obtain ⟨-, -, -, -, -, -, -, -, hpost, -⟩ := castState_iff.mp hCS
   exact deadline_ptc_of_relay hHealthy hnet hQ hQs hq hh hs ht hy hz hg
     (hRestart _ _) (hRestart _ _) hpre hpost
@@ -180,12 +182,12 @@ open Goldilocks FGProjection.RunCuts in
 set_option backward.isDefEq.respectTransparency false in
 /-- The proposer's finalized floor is covered by an older high joint lock, or by a high joint
 lock with a writer before the proposal. The reset seed supplies the low-justification case. -/
-private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+private theorem deadline_finalized_source [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i k : Nat}
-    {Q : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR Q.slot z)
+    {Q : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR Q.slot z)
     (hQ : Proposed ep r i Q) (hQk : Q.slot = k + 1)
     (hcut : HonestCut r (r.2.key Q.proposer) i) (hz : slotStart r Q.slot ≤ z) :
-    ∃ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
+    ∃ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
       n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z ∧
       RunExtends r ⟨(Reads.atCut r (r.2.key Q.proposer) i).node.fg.F.root, .pending⟩ l.target ∧
       (l.slot < k ∨ (l.slot = k ∧ r.2.cutTime n < slotStart r Q.slot)) := by
@@ -197,7 +199,7 @@ private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSys
   have hF := store_subset_honestBlocks hv hcut.1 hcut.2 hcache.1
   have hcoh := heldBlocks_coherent hv hnc
   have hΔ := r.1.ΔAC_pos
-  have hCH := committeeHonestHalf_of_healthy_gst hv hD.2.2.1
+  have hCH := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (by positivity))
   have held (y : V) (j : Nat) : (Reads.atCut r y j).node.fg.tree ⊆ HeldBlocks r :=
     fun _ h => mem_heldBlocks.mpr ⟨y, j, h⟩
@@ -206,16 +208,13 @@ private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSys
       RunExtends r ⟨S.F.root, .pending⟩ l.target := by
     have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hF hFX l.target.status
     rwa [hr] at h
-  by_cases hJ : resetHeight r g + 1 ≤ S.hj
-  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-      ProtocolBlocks.J_honest_att hR
-        (ProtocolBlocks.certRows_of_card hR (drained_faulty_lt_q hD (Reads.atCut r w i))) hJ
-    have hn0 : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨w⟩
-    have ht : (4 * r.1.ΔAC * Q.slot : Time) = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQk]
-    obtain ⟨e, hei, t, o, hsend, ho, hm, het⟩ :=
-      held_att_released_before_tick hv hn0 ht hQ.1 hY ha haH
-    obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) e _ t o hsend ho haH a hm hah
+  have ht : (4 * r.1.ΔAC * Q.slot : Time) = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQk]
+  rcases finalized_cases hv hnc hD.healthy.certsAgree hcut hR (fun _ h => h)
+    ((hD.bound.certRows_atCut hv hcut).mono fun Z hZ a ha h hah =>
+      releasedBefore_tick hv ht hQ.1 hZ ha (h hah)) with
+    ⟨a, hah, haT, e, hei, t, o, hsend, ho, hm, het, hw⟩ | hlow
+  · obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
+      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) e _ t o hsend ho hw a hm hah
     have hTJ : T = S.J := hcoh.1 hT (held w i hcache.2.1) (hTr.trans haT)
     have hFL : Goldilocks.Anc (HeldBlocks r) S.F L :=
       (Goldilocks.Anc.mono (held w i) hcache.2.2.1).trans (hTJ ▸ hTL)
@@ -233,11 +232,7 @@ private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSys
       (Nat.lt_or_eq_of_le hslot).imp_right fun h => ⟨h, htime⟩⟩
   · obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD hCH
     obtain ⟨x, e, he, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
-    have hR' := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x e)).1
-    change ¬ resetHeight r g + 1 ≤ (Reads.atCut r w i).node.fg.hj at hJ
-    have hFault := horizon_faults_below_intersection hD.2.2.1.2.1.1
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR' hcoh (held w i) (held x e)
-        (certsAgreeWith_of_held r hv hR hR' (held w i) (held x e) hFault) hX (by omega)
+    have hFX := hlow x e ⟨he, hx⟩ X hX hXh
     have hfloor := drained_source_floor hD (s := Q.slot) le_rfl
     exact ⟨l, n, hl, hn, hnz, finish hXr (hFX.mono (store_subset_honestBlocks hv he hx)),
       Or.inl (by omega)⟩
@@ -247,9 +242,9 @@ set_option backward.isDefEq.respectTransparency false in
 /-- The status, child and end callbacks for the actual recorded HEAD cast after drain.
 An older anchor source is carried by honest previous-slot HEADs. A source from the immediately
 previous slot instead supplies its optimistic quorum. -/
-theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
     (hu : u ≤ Q.slot) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
@@ -318,8 +313,8 @@ theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
     (mul_le_mul_of_nonneg_left (by exact_mod_cast hPrev) (by positivity))
   have hg : g ≤ slotStart r k := hGST.trans
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le k 1) (by positivity))
-  have hnet := hD.2.2.2.1.1
-  have hHealthy : HealthyRun r g := ⟨⟨hv, hnc⟩, ⟨avail, hAdm⟩, hD.2.2.1⟩
+  have hnet := hD.reset.net
+  have hHealthy : RunHealthy r g := (hD.run ⟨hv, hnc⟩)
   have hCH := committeeHonestHalf_of_drained hv hDQ
   have hP := proposed_read_walkInput r hQk hQ.1 hp hpk
   obtain ⟨-, hfrp, htp, -, -, -⟩ := proposed_read_walk r hQk hQ.1 hp hpk
@@ -414,10 +409,10 @@ theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
       (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
       q.heads.participants.card + E.card < 2 * S.card := by
     have highCarry {l : Lock} {n : Nat}
-        (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n)
+        (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
         (hn : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z) (hls : l.slot < k)
         (ha : RunExtends r ap l.target) := coverOfCarry fun c e hc hcs _ =>
-      runExtends_trans ha (lockCarry_of_highLock hv hnc hDQ hAdm hl hn hnz (C := Q)
+      runExtends_trans ha (lockCarry_of_highLock hv hnc hDQ hl hn hnz (C := Q)
         (by omega) hQz c e hc (by omega) (hEmitTime c e hc hcs).le)
     rcases hsources with hF | ⟨l, hl, hexp, hls, hapl⟩
     · obtain ⟨l, n, hl, hn, hnz, hFl, htime⟩ :=
@@ -427,7 +422,7 @@ theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
       · exact highCarry hl hn hnz hls hapl
       obtain ⟨w₀, e, p₀, x, hW, -⟩ := jointLock_writer hv (highLock_iff.mp hl).1
       have het := cutTime_le hv (Nat.succ_le_of_lt (writtenBy_iff.mp hW).1) hn
-      refine deadline_prefix_early_writer_cover hHealthy hnet hD.2.2.2.2.2 hCH
+      refine deadline_prefix_early_writer_cover hHealthy hnet hD.le_horizon hCH
         (by omega) (hls ▸ hg) hW ?_ hapl hq hh (by omega) hy hz hCS hapq
       rw [hls]
       rw [hQk] at hnt
@@ -441,13 +436,13 @@ theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
       by_cases hf : l.fast = true
       · have hJ : JointLock r (Q.slot - ep.k) l i := jointLock_iff.mpr (Or.inl
           (honestFastLock_iff.mpr ⟨hcut.1, w, hcut.2, hl, hf, hrecent⟩))
-        by_cases hH : HighAt r (resetHeight r g) l.target.root
+        by_cases hH : HighAt r rh l.target.root
         · have hJ' := jointLock_iff.mpr (Or.inl
             (honestFastLock_iff.mpr ⟨hcut.1, w, hcut.2, hl, hf,
               show (g / (4 * r.1.ΔAC)).toNat + 3 ≤ l.slot by omega⟩))
           exact highCarry (highLock_iff.mpr ⟨hJ', hH⟩) hcut.1 hiz hlt hapl
         obtain ⟨S, hSH, -, hSa⟩ := seedCarry_iff.mp
-          (seedCarry_at_proposal hv hnc hDQ hAdm hQ.1 hQk hi₀ hQH hcut hpy hzi)
+          (seedCarry_at_proposal hv hnc hDQ hQ.1 hQk hi₀ hQH hcut hpy hzi)
         obtain ⟨-, c, e, -, hc, hcs, hlc, hch, hseat⟩ :=
           refinedCountedBefore_of_run_horizon hv hCH l i hJ
         have hct := (emittedAt_time hv hc).2
@@ -465,10 +460,10 @@ theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
       · have hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ Q.slot - ep.k := by omega
         have hSrc : SourceLock r (Q.slot - ep.k) l i := sourceLock_iff.mpr
           (Or.inr ⟨hcut.1, w, hcut.2, hl, hrecent⟩)
-        have hCarry := honestCarry_of_slow_drained_resetHigh hv hnc hDQ hAdm hσ hSrc hiz
+        have hCarry := honestCarry_of_slow_drained_resetHigh hv hnc hDQ hσ hSrc hiz
           (Bool.eq_false_of_not_eq_true hf) hlt hjz
         exact coverOfCarry fun c e hc hs hh => runExtends_trans hapl (hCarry c e hc hs hh)
-    · apply deadline_prefix_same_slot_cover hHealthy hnet hD.2.2.2.2.2 hCH (by omega) hg hQ hQk hls
+    · apply deadline_prefix_same_slot_cover hHealthy hnet hD.le_horizon hCH (by omega) hg hQ hQk hls
         _ hapl hq hh hs hy hz hCS hapq
       rw [hQk]
       change l ∈ Aₚ.locks

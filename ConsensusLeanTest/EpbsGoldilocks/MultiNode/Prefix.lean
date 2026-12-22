@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Propose
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 
 @[expose] public section
 
@@ -146,10 +147,90 @@ theorem inv1_6 :
   rw [stateBefore_tick (e5 ys), itp rfl, releasesAt_tick (e5 ys), stateBefore_A ys (by decide)]
   exact ⟨h1, h2, h3⟩
 
+/-! ## What the proposal carries was seen
+
+The library's fact about proposals needs a valid run. `evP` is the run without the delivery of
+`oItem`, so its validity needs nothing about the proposal, and it agrees with `evC0` up to it. -/
+
+/-- The ticks of times `0`–`5` with the delivery of the bid only. -/
+noncomputable def evP : List (Event V2 P2.Object) := evB ++ (ticks 4 ++ ticks 5)
+
+theorem evP_eq : evP = [tk 0 0, tk 1 0, tk 0 1, tk 1 1, tk 0 2, tk 1 2,
+    .deliver 0 oBid ((2 : Nat) : Int), tk 0 3, tk 1 3, tk 0 4, tk 1 4, tk 0 5, tk 1 5] := rfl
+
+theorem evP_deliveries : DelivOk evP := by
+  intro i w o t hd
+  have hi : i < 13 := (List.getElem?_eq_some_iff.1 hd).1
+  change evP[i]? = _ at hd
+  rw [evP_eq] at hd
+  obtain rfl : i = 6 := by
+    by_contra h6
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨
+      i = 10 ∨ i = 11 ∨ i = 12) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hd
+  cases hd
+  refine Or.inr ⟨5, by decide, ?_⟩
+  have h := inv1_5 []
+  rw [stateBefore_A [] (by decide)] at h
+  have he : (runE evP).events[5]? = some (tk 1 2) := by
+    change evP[5]? = _; rw [evP_eq]; rfl
+  rw [releasesAt_tick he, show (runE evP).stateBefore 5 = runA.stateBefore 5 from
+    stateBefore_E evA _ (by decide)]
+  exact (tick_offer h).2.2
+
+theorem evP_valid : (runE evP).ExecutionValid where
+  horizon_nonneg := by decide
+  sorted := by
+    change evP.Pairwise _
+    rw [evP_eq]
+    simp [Event.keyLe, Event.time, Event.phase, tk]
+  nodup := by
+    change evP.Nodup
+    rw [evP_eq]
+    simp [tk]
+  in_horizon e he := by
+    change e ∈ evP at he
+    rw [evP_eq] at he
+    simp only [tk, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      decide
+  honest_only _ _ := Finset.notMem_empty _
+  tick_total v t h0 h5 _ _ := by
+    have h5' : (t : Int) ≤ 5 := h5
+    have ht : ((t.toNat : Nat) : Int) = t := Int.toNat_of_nonneg h0
+    have hn : t.toNat ≤ 5 := Int.toNat_le_toNat h5'
+    change _ ∈ evP
+    rw [← ht, evP_eq]
+    generalize t.toNat = n at hn
+    rcases fin2_cases v with rfl | rfl <;>
+    rcases (by omega : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5) with
+      rfl | rfl | rfl | rfl | rfl | rfl <;> simp [tk]
+  tick_awake _ _ _ := rfl
+  deliver_awake _ _ _ _ := rfl
+  restart_at_wake v t h := by
+    change _ ∈ evP at h
+    rw [evP_eq] at h
+    simp [tk] at h
+  wake_restart _ _ _ _ _ h := by cases h.2
+  unforgeable := unforgeable_of evP_deliveries
+  selValid := sel_valid
+  credentials := credentials_of evP_deliveries
+
+/-- At its proposal at time `4`, `k0` has seen everything the proposal carries. -/
+theorem propose_seen : ∀ c ∈ (Family.act L0t (.propose 1)).2, ∀ x ∈ c.2, x ∈ L0t.seen := by
+  have he : (runE evP).events[9]? = some (.tick 0 ((4 : Nat) : Int)) := by
+    change evP[9]? = _; rw [evP_eq]; rfl
+  have h := propose_carried_seen (r := ⟨env2, runE evP⟩) evP_valid he
+    (ds₁ := [.tick ((4 : Nat) : Int)]) duties4
+  dsimp only at h
+  rw [show (runE evP).stateBefore 9 = runB.stateBefore 9 from
+    stateBefore_E evB _ (by decide)] at h
+  exact h
+
 /-! ## Node `k0` -/
 
 /-- The requirements of `k0` after the delivery of the bid, and after its proposal. -/
-noncomputable def R0b : Req := {R0 with offers := [bid1], seen := [oBid]}
+noncomputable def R0b : Req := {R0 with offers := [bid1]}
 
 noncomputable def R0c : Req := {R0b with blocks := [(B2, 4)]}
 
@@ -170,7 +251,7 @@ theorem chain0 :
       (ph = true → 10 ≤ i)) ∧
     (∀ i ∈ [0, 2, 4, 6, 7], ∀ o ∈ (runE (evC0 ++ ys)).releasesAt i, ObjGood bid1 it2 false o) ∧
     (∀ o ∈ (runE (evC0 ++ ys)).releasesAt 9, ObjGood bid1 it2 true o) ∧
-    ItemOK bid1 it2 ∧ oBid ∈ cs2 ∧ (∀ c ∈ cs2, ObjGood bid1 it2 false c) ∧
+    ItemOK bid1 it2 ∧
     oItemE ∈ (runE (evC0 ++ ys)).releasesAt 9 ∧
     Inv bid1 it2 k0 true 4 (Rs R0c ((runE (evC0 ++ ys)).stateBefore 12 0).seen)
       ((runE (evC0 ++ ys)).stateBefore 12 0).st := by
@@ -203,8 +284,7 @@ theorem chain0 :
     rw [step_other ys (e8 ys) (by decide)]; exact c8
   have c9' := c9
   rw [stateBefore_B ys (by decide)] at c9'
-  obtain ⟨hit, hbo, hcs, h10, g9, r9⟩ := tick_propose c9' List.mem_cons_self List.mem_cons_self
-    bid1_builder
+  obtain ⟨hit, h10, g9, r9⟩ := tick_propose c9' List.mem_cons_self bid1_builder propose_seen
   have c10 : Inv bid1 it2 k0 true 4 (Rs R0c ((runE (evC0 ++ ys)).stateBefore 10 0).seen)
       ((runE (evC0 ++ ys)).stateBefore 10 0).st := by
     rw [stateBefore_tick (e9 ys), itp rfl, stateBefore_B ys (by decide)]; exact h10
@@ -217,7 +297,7 @@ theorem chain0 :
   have c12 : Inv bid1 it2 k0 true 4 (Rs R0c ((runE (evC0 ++ ys)).stateBefore 12 0).seen)
       ((runE (evC0 ++ ys)).stateBefore 12 0).st := by
     rw [step_other ys (e11 ys) (by decide)]; exact c11
-  refine ⟨fun i hi => ?_, fun i hi => ?_, hrel9 ▸ g9, hit, hbo, hcs, hrel9 ▸ r9, c12⟩
+  refine ⟨fun i hi => ?_, fun i hi => ?_, hrel9 ▸ g9, hit, hrel9 ▸ r9, c12⟩
   · rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨
       i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12) with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -237,7 +317,7 @@ theorem chain1 :
     (∀ i ∈ [1, 3, 5, 8, 10], ∀ o ∈ (runE (evC0 ++ ys)).releasesAt i, ObjGood bid1 it2 false o) ∧
     (∀ o ∈ (runE (evC0 ++ ys)).releasesAt 11, ObjGood bid1 it2 true o) ∧
     oBidE ∈ (runE (evC0 ++ ys)).releasesAt 5 ∧
-    ∃ u ≤ (4 : Time), ∃ cs, oEnvE cs ∈ (runE (evC0 ++ ys)).releasesAt 11 ∧
+    ∃ u ≤ (4 : Time), oEnvE ∈ (runE (evC0 ++ ys)).releasesAt 11 ∧
       Inv bid1 it2 k1 true 4
         (Rs (R1c u)
           ((runE (evC0 ++ ys)).stateBefore 12 1).seen)
@@ -269,15 +349,14 @@ theorem chain1 :
   obtain ⟨c11, g10⟩ := step_tick (e10 ys) c10 (by decide) (by decide) (fun _ => rfl) (by decide)
     fls (fun _ => Or.inr rfl)
   rw [show (10 + 1 : Nat) = 11 from rfl] at c11
-  obtain ⟨-, -, -, hit, hbo, hcs, -, -⟩ := chain0 ys
-  obtain ⟨u, hu, cs, h12, g11, r11⟩ := deliver_item c11 hit bid1_builder hbo hcs
-    List.mem_cons_self
+  obtain ⟨-, -, -, hit, -, -⟩ := chain0 ys
+  obtain ⟨u, hu, h12, g11, r11⟩ := deliver_item c11 hit bid1_builder List.mem_cons_self
   have c12 : Inv bid1 it2 k1 true 4
       (Rs (R1c u)
         ((runE (evC0 ++ ys)).stateBefore 12 1).seen)
       ((runE (evC0 ++ ys)).stateBefore 12 1).st := by
     rw [stateBefore_deliver (e11 ys), itp rfl]; exact h12
-  refine ⟨fun i hi => ?_, fun i hi => ?_, ?_, r5, u, hu, cs, ?_, c12⟩
+  refine ⟨fun i hi => ?_, fun i hi => ?_, ?_, r5, u, hu, ?_, c12⟩
   · rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨
       i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12) with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

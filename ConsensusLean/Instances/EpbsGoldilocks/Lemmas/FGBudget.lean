@@ -1,8 +1,8 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The FG fault budget of an ePBS run
@@ -15,10 +15,9 @@ their weight `∑ v ∈ F, w v` against the FG quorum `⌈2W/3⌉` of the total 
   so any two quorums share a signer outside `F`.
 
 Stock FG is the unit weight `w = fun _ => 1`, where the budgets are the counts
-`|F| < q` and `|F| < 2q − n` (`fgMeetBudget_unit`, `fgShareBudget_unit`). The regimes supply the
-budgets: Healthy at most a third of the weight (`healthy_fgShareBudget`), Sleepy less than half
-(`sleepy_fgMeetBudget`), Outage less than a quorum (`outage_fgMeetBudget`). A read turns a unit
-budget into the count of keys not honest at the read time (`FGMeetBudget.honestKeys`,
+`|F| < q` and `|F| < 2q − n` (`fgMeetBudget_unit`, `fgShareBudget_unit`). Healthy supplies the
+budget: at most a third of the weight (`fgShareBudget_of_faultCount`). A read turns a unit budget
+into the count of keys not honest at the read time (`FGMeetBudget.honestKeys`,
 `FGShareBudget.honestKeys`), the form the stock FG store lemmas take. -/
 
 public section
@@ -72,10 +71,6 @@ theorem FGShareBudget.meet (h : FGShareBudget w F) : FGMeetBudget w F := by
 theorem fgShareBudget_of_third (h : 3 * ∑ v ∈ F, w v < ∑ v, w v) : FGShareBudget w F :=
   fgShareBudget_iff.mpr (by omega)
 
-/-- Less than half of the weight is within the meet budget. -/
-theorem fgMeetBudget_of_half (h : 2 * ∑ v ∈ F, w v < ∑ v, w v) : FGMeetBudget w F :=
-  fgMeetBudget_iff.mpr (by omega)
-
 end Budget
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
@@ -119,26 +114,6 @@ theorem fgShareBudget_of_faultCount {p : EnvPoint V} {t : Time}
     exact_mod_cast (show (3 : ℚ) * p.faultCount t < Fintype.card V by linarith only [h])
   rw [sum_one, sum_one, Finset.card_univ]
   exact h3
-
-/-- **Healthy:** the faulty validators at the horizon are within the unit share budget. -/
-theorem healthy_fgShareBudget {g : Time}
-    (h : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r) :
-    FGShareBudget (fun _ => 1) (r.2.point.faultyAt r.2.horizon) :=
-  fgShareBudget_of_faultCount h.2.1.1
-
-/-- **Sleepy:** the faulty validators at the horizon are within the unit meet budget. -/
-theorem sleepy_fgMeetBudget (h : SleepyRun r) (h0 : 0 ≤ r.2.horizon) :
-    FGMeetBudget (fun _ => 1) (r.2.point.faultyAt r.2.horizon) := by
-  refine fgMeetBudget_of_half ?_
-  rw [sum_one, sum_one, Finset.card_univ]
-  exact FGBudget.sleepy_faultCount_half h h0
-
-/-- **Outage:** the faulty validators at any time up to the horizon are within the unit meet
-budget. -/
-theorem outage_fgMeetBudget {T b₀ b₁ : Time} (h : OutagePolicy r T b₀ b₁) {t : Time}
-    (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) :
-    FGMeetBudget (fun _ => 1) (r.2.point.faultyAt t) :=
-  (fgMeetBudget_unit _).mpr (FGBudget.outage_faultCount_lt h ht horizon)
 
 end Consensus.EpbsGoldilocks
 

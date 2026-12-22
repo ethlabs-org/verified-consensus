@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastStatus
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Lemmas.Model.Laws
@@ -81,7 +82,7 @@ open Family in
 set_option linter.unusedVariables false in
 set_option backward.isDefEq.respectTransparency false in
 /-- **The proposer's walk covers a node its slot-`s` view covers**, in a Sleepy run. -/
-theorem proposerStatusCover_of_sleepy (hrun : SleepyRun r)
+theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
     (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -120,7 +121,7 @@ theorem proposerStatusCover_of_sleepy (hrun : SleepyRun r)
     ProposerStatusCover r i C x := by
   classical
   rw [proposerStatusCover_iff]
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv

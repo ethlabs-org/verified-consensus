@@ -399,9 +399,10 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained",
 reason = "The finalized output uses retained headers and transfers a covering FG entry from an honest source to a reader via growing replay safety."
 
 [[exception]]
-from = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main"]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows",
+        "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main"]
-reason = "Main assembles the proved local read point."
+reason = "The healthy rows and Main assemble the proved local read point."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReadinessRun",
@@ -2555,7 +2556,11 @@ name = "Instances.EpbsGoldilocks.Lemmas"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine",
@@ -2564,10 +2569,13 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalizedCases",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Rise",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.EventRows",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried",
@@ -2719,6 +2727,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledForward",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapRun",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.RestartBound",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalWindow",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness",
@@ -3906,7 +3915,8 @@ about = "comparator solution: the review statements, the Goldilocks obligations 
 name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
-allow = ["Instances.Goldilocks.DynastyReplay",
+allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty",
+         "Instances.Goldilocks.DynastyReplay",
          "Instances.EpbsGoldilocks.DynastyHost",
          "Instances.EpbsGoldilocks.Lemmas.Dynasty",
          "Instances.Goldilocks.TableRule",
@@ -4026,7 +4036,8 @@ name = "Witness"
 prefixes = ["ConsensusLeanWitness"]
 expose = true
 sorry = false
-allow = ["Instances.Goldilocks.DynastyReplay",
+allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty",
+         "Instances.Goldilocks.DynastyReplay",
          "Instances.EpbsGoldilocks.DynastyHost",
          "Instances.EpbsGoldilocks.Lemmas.Dynasty",
          "Instances.Goldilocks.TableRule",
@@ -4530,6 +4541,49 @@ allow = ["Instances.Goldilocks.DynastyReplay",
          "Instances.EpbsGoldilocks.DynastyHost"]
 about = "proofs about the ePBS node that counts with dynasties"
 
+[[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.Dynasty"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty"]
+allow = ["Instances.EpbsGoldilocks.Proofs.LocalReadPoint",
+         "Instances.Goldilocks.DynastyReplay", "Proofs.RegimesRealizable",
+         "Instances.Goldilocks.Milestones.Statements.Generic", "Instances.Goldilocks.Lemmas.Generic", "Init",
+         "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node", "Instances.Goldilocks.Spec.Run", "Instances.Goldilocks.AsChainShape",
+         "Instances.Goldilocks.Statements.Obligations", "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.FG", "Instances.Goldilocks.Milestones.Spec.Frame",
+         "Instances.Goldilocks.Milestones.Spec.Trace", "Instances.Goldilocks.Milestones.Spec.FGStore",
+         "Instances.Goldilocks.Milestones.Spec.AC", "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Milestones.Spec.WriteModes", "Instances.Goldilocks.Milestones.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.Run", "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
+         "Instances.Goldilocks.Milestones.Statements.AC", "Instances.Goldilocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Milestones.Statements.Compose",
+         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun", "ProtocolBlocks.Lemmas.AC",
+         "ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Lemmas.Compose", "ProtocolBlocks.Lemmas.ComposeRun",
+         "ProtocolBlocks.Lemmas.FGChain", "ProtocolBlocks.Lemmas.Schedule", "ProtocolBlocks.Lemmas.HealingFG",
+         "ProtocolBlocks.Lemmas.Arithmetic", "ProtocolBlocks.Lemmas.FinalWindow.Store",
+         "ProtocolBlocks.Lemmas.RunArithmetic", "ProtocolBlocks.Lemmas.FGStore", "ProtocolBlocks.Lemmas.Frame",
+         "ProtocolBlocks.Lemmas.Growing", "ProtocolBlocks.Lemmas.GrowingCompose",
+         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC", "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Milestones.Statements.FGStore", "ProtocolBlocks.Proofs.ComposeAnyAC",
+         "Instances.Goldilocks.Lemmas.Common", "Instances.Goldilocks.Lemmas.FGChain",
+         "Instances.Goldilocks.Lemmas.FGStore", "Instances.Goldilocks.Lemmas.AC",
+         "Instances.Goldilocks.Lemmas.Compose", "Instances.Goldilocks.Lemmas.Healing",
+         "Instances.Goldilocks.Lemmas.Simulation", "Instances.Goldilocks.Lemmas.Obligations",
+         "Instances.Goldilocks.Lemmas.Growing", "Instances.EpbsGoldilocks.Spec",
+         "Instances.EpbsGoldilocks.Statements", "Instances.EpbsGoldilocks.Milestones.Statements",
+         "ProtocolBlocks.Lemmas.Model.InjectGST", "Instances.EpbsGoldilocks.Lemmas.Projection",
+         "Instances.EpbsGoldilocks.Lemmas.Unrestricted", "Instances.EpbsGoldilocks.Lemmas",
+         "Instances.EpbsGoldilocks.Lemmas.FG", "Instances.EpbsGoldilocks.Lemmas.Adequate",
+         "Instances.EpbsGoldilocks.Proofs.HeadViability", "Instances.EpbsGoldilocks.Proofs.FGProjection",
+         "ProtocolBlocks.Lemmas.Quorum", "ProtocolBlocks.Lemmas.FGAccountable",
+         "Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
+         "Instances.Goldilocks.Lemmas.TableRule", "Instances.Goldilocks.Lemmas.DynastyRule",
+         "Instances.EpbsGoldilocks.DynastyHost", "Instances.EpbsGoldilocks.Lemmas.Dynasty",
+         "Instances.EpbsGoldilocks.Proofs.Correct"]
+about = "ePBS with dynasties is correct"
+
 # The static reuse API (check-boundaries.py, docstring "Reuse"): the exact static modules that the dynasty proofs
 # may import, by area, and who may import them. `consumers` are module prefixes: a directory of Lemmas.Dynasty when
 # at least a third of its modules use the entry (Rows in every entry, Healing and Weighted in most), otherwise the
@@ -4556,6 +4610,7 @@ modules = ["Solution"]
 exclude = ["ConsensusLean.Instances.Goldilocks.DynastyReplay",
            "ConsensusLean.Instances.EpbsGoldilocks.DynastyHost",
            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty",
+           "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty",
            "ConsensusLean.Instances.Goldilocks.TableRule",
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
@@ -4584,6 +4639,7 @@ statements_module = "ConsensusLean.Statements.Review"
 milestone_statements_modules = ["ConsensusLean.Instances.Goldilocks.Statements.Obligations",
                                 "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
 proved_milestone_modules = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main",
+                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main",
                              "ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
                              "ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main",
                              "ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main",
@@ -4684,12 +4740,18 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head"]
 reason = "The node-floor supplier states ProposerNodeFloorPrev (Compat.NextSlotWindow); Adequate.Head is reached only through NextSlotWindow -> ProposerSeats -> OlderFastStatus -> StatusReadinessRun (their exceptions)."
 
 [[exception]]
-from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight"]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
       "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
-reason = "The rows above the internal reset height come from the quorum facts of the FG projection, whose signed rows are proved once for Goldilocks. The last two come with Lemmas.StockFacts, whose storesFG_runTrace it uses."
+reason = "Every finality proof of ePBS rests on the facts about the quorum rule of the FG projection of its run (Lemmas.SignedRows, Lemmas.StockFacts): the projection is an FG local run, a held certificate has a row signed while its signer was honest, and what the stock rule gives. They are proved once, for the run trace of any node. The import walk is transitive, so the entry names the directory."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
+reason = "The facts about the quorum rule, reached through EpbsGoldilocks.Lemmas (the entry above)."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts"]
@@ -4732,3 +4794,9 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes
 to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
 reason = "healthyFacts_of_healthy reads healthy_quorumFacts of Lemmas.StockFacts; both modules are reached only through it."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes",
+      "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components"]
+reason = "HonestPass speaks about the proposals of the run trace: the module turns it into a fact about the honest proposals of the ePBS run, which Proposes identifies with them. The import walk is transitive, so the entry names the directory."

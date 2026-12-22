@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -22,6 +23,8 @@ claim for the earlier events. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Goldilocks.AC
 
@@ -58,15 +61,15 @@ theorem emittedAt_slot_le (hv : (epbsSystem ep V).Valid r) {a : HeadVote (Fintyp
 slot at least `b.slot`, so at most `b.slot + 1` and covered by `NextLineBefore`; it is seated
 (`hSeat`), and `b`'s line is voted by `z` (`hVoted`). -/
 theorem linesStep_of_line (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) (hVoted : LineVotedBy r b z)
     (hSeat : ∀ c jc, EmittedAt r c jc → c.signer ∈ r.2.sel (.c1 c.slot))
     {j : Nat} (hjl : j < r.2.events.length)
     (hjt : evtTime r j < 4 * r.1.ΔAC * (b.slot + 2 : Nat)) (hjz : r.2.cutTime j ≤ z)
     (hL : NextLineBefore r b j) :
-    ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+    ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := by
   intro l n hn hl
   have hcoh := heldBlocks_coherent hv hnc
@@ -121,11 +124,11 @@ theorem castLocks_comparable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSys
 /-- **Seated, horizon-honest ballots of the candidate's slot and the next are above it, from the
 slot's casts.** `nextSlotBallot_above` with the Healthy batch premise replaced by what it is used
 for: every horizon-honest seated ballot of slot `b.slot` names `⟨b, PENDING⟩` (`hCast`). -/
-theorem nextSlotBallot_above_of_pending_casts [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)}
     (hCast : ∀ c jc, EmittedAt r c jc → r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
       c.signer ∈ r.2.sel (.c1 b.slot) → c.slot = b.slot → c.target = ⟨b.root, .pending⟩)
@@ -190,7 +193,7 @@ theorem nextSlotBallot_above_of_pending_casts [ep.Stock] (hv : (epbsSystem ep V)
   have hbh := hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z ha₀u hbH ha₀b hT
   have hslotj : ∀ B ∈ (Reads.atCut r (r.2.key a.signer) j).node.fg.tree, B.slot ≤ b.slot + 1 :=
     fun B hB => has ▸ castCut_slot_le hv hq hem B (Family.fg_blocks_mono hv _ (Nat.le_succ j) hB)
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
   have hFb := finalized_anc_candidate_run hv hnc hD hA (emittedAt_lt_length hv ha₀) hx hT hbh
     hjl.le hvj hlines hslotj
@@ -198,7 +201,7 @@ theorem nextSlotBallot_above_of_pending_casts [ep.Stock] (hv : (epbsSystem ep V)
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le b.slot 1) (by linarith))
   have hbj := nextCast_holds_candidate hv hnc hD hbH hg4 ha₀ ha₀s ha₀b hvE hjz hq hem has hFb
   -- the pre-cast locks (`castLocks_comparable`, with the own-ballot freshness)
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hRun : ∃ A : State (Fintype.card V),
       WalkInput (Family.params (Reads.atCut r (r.2.key a.signer) j)) q false A ∧
       ∀ l ∈ A.locks, (Family.params (Reads.atCut r (r.2.key a.signer) j)).slot q.time - 1 ≤

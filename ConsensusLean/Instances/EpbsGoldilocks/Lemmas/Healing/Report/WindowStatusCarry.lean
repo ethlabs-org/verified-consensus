@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Close
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
@@ -64,12 +65,10 @@ theorem olderFast_statusThroughFloor (hh : CleanRun r) {x : Node}
 
 /-- A source on the window-height line can itself be the frozen viable head for its status.
 Only a FULL source needs the separate pre-freeze payload evidence. -/
-theorem windowStatus_domain_at_viableHead [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem windowStatus_domain_at_viableHead {lo hi : Time} {M : Nat} {top : Prop}
     {J P : Beacon (Fintype.card V)} (hh : CleanRun r) (hW : FrameWindow r lo hi M top J)
     (hL : LineHeight r lo hi M top J P)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {v : V} {j k : Nat} {q : Tally (Fintype.card V)} {c : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r v j) (hqe : q.emittedHead = some c)
     (hHon : r.2.point.HonestAt v (evtTime r j)) (hlo : lo ≤ evtTime r j) (hhi : evtTime r j ≤ hi)
@@ -86,7 +85,7 @@ theorem windowStatus_domain_at_viableHead [ep.Stock] {lo hi : Time} {M : Nat} {t
     ∀ a d, (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
       some (a, d) → d ⟨P.root, status⟩ := by
   intro sp f hk hFull a d hd
-  obtain ⟨p, -, hframe, hV⟩ := fgAtCast_of_frameWindow hh.1 hW hh hL hmargin hq hqe hHon hlo hhi
+  obtain ⟨p, -, hframe, hV⟩ := fgAtCast_of_frameWindow hh.1 hW hh hL hagree hq hqe hHon hlo hhi
   have hP := (fgBeforeCall_tree_bounds (r := r) v j p).1 (fg_blocks_mono hh.1 v hkj hPk)
   obtain ⟨hViable, -, hFP, -⟩ := hV hP
   have hPt : eraseBlock P ∈ q.frame.tree := hframe ▸ ⟨P, ⟨hP, hFP⟩, rfl⟩
@@ -121,12 +120,10 @@ theorem windowStatus_domain_at_viableHead [ep.Stock] {lo hi : Time} {M : Nat} {t
 
 /-- Below a frozen seed, the source already has a viable status-binding continuation. The
 line's acceptance supplies the FULL checks, so no separate FULL relay is needed here. -/
-theorem windowStatus_domain_below_seed [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem windowStatus_domain_below_seed {lo hi : Time} {M : Nat} {top : Prop}
     {J B : Beacon (Fintype.card V)} (hh : CleanRun r) (hW : FrameWindow r lo hi M top J)
     (hL : LineHeight r lo hi M top J B)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {v : V} {j k : Nat} {q : Tally (Fintype.card V)} {c : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r v j) (hqe : q.emittedHead = some c)
     (hHon : r.2.point.HonestAt v (evtTime r j)) (hlo : lo ≤ evtTime r j) (hhi : evtTime r j ≤ hi)
@@ -135,7 +132,7 @@ theorem windowStatus_domain_below_seed [ep.Stock] {lo hi : Time} {M : Nat} {top 
     (hBx : RunExtends r x ⟨B.root, .pending⟩)
     (hk : r.2.cutTime k < 4 * r.1.ΔAC * (c.slot - 1 : Nat) + 3 * r.1.ΔAC) :
     ∀ a d, q.walkDomain = some (a, d) → d x := by
-  obtain ⟨p, -, hframe, hV⟩ := fgAtCast_of_frameWindow hh.1 hW hh hL hmargin hq hqe hHon hlo hhi
+  obtain ⟨p, -, hframe, hV⟩ := fgAtCast_of_frameWindow hh.1 hW hh hL hagree hq hqe hHon hlo hhi
   have hB := (fgBeforeCall_tree_bounds (r := r) v j p).1 (fg_blocks_mono hh.1 v hkj hBk)
   obtain ⟨-, -, hFB, -⟩ := hV hB
   have hr := reachable_fgBeforeCall (r := r) v j p
@@ -149,7 +146,7 @@ theorem windowStatus_domain_below_seed [ep.Stock] {lo hi : Time} {M : Nat} {top 
   obtain ⟨A, hA⟩ := castState_of_tally hh.1 hq hqe
   obtain ⟨⟨-, hBlocks, hEnv, hObs⟩, -, -, -, -, -, hWalk, -⟩ := castState_iff.mp hA
   intro a d hd
-  refine slowCarry_domain_of_frameWindow hh hW hL hmargin hq hqe hHon hlo hhi hkj hBk hs
+  refine slowCarry_domain_of_frameWindow hh hW hL hagree hq hqe hHon hlo hhi hkj hBk hs
     hBs hBlocks hEnv hObs ?_ a d ?_ x (hAnch x hx) hxf
   · rw [(cast_times hh.1 hq hqe hs).2.1]; exact hk
   · unfold WalkInput at hWalk

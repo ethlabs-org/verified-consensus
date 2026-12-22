@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionStableProof
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
@@ -42,14 +42,15 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- **The recent optimistic writer's slot-`m` lock above `x` survives to every pre-cutoff cut.** -/
 theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u : Nat}
-    (drained : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
-    (_hAdm : Relayed r avail) {y : V} {e k p : Nat}
+    (drained : DrainedFrom r g rh aR u z) {y : V} {e k p : Nat}
     {en : LogEntry (params (Reads.atCut r y e))}
     {ℓ : ACLabel (epbsAC (params (Reads.atCut r y e)))}
     {U : State (Fintype.card V)} {x q : Node}
@@ -62,7 +63,7 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
       (AC.veto (params (Reads.atCut r y e)) U (eraseFrame ℓ.frame) (evtTime r e))
       (U.headView (eraseFrame ℓ.frame)
         ((params (Reads.atCut r y e)).slot (evtTime r e)) ⊤) = some q)
-    (hxq : RunExtends r x q) (_hHigh : HighAt r (resetHeight r g) x.root)
+    (hxq : RunExtends r x q) (_hHigh : HighAt r rh x.root)
     {X : Beacon (Fintype.card V)} (hX : X ∈ (fgBeforeCall r y e p).tree) (hXr : X.root = x.root)
     (hFX : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y k).node.fg.F X)
     (hXk : X ∈ (Reads.atCut r y k).node.fg.tree)
@@ -94,7 +95,7 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
   have hnc := clean.2
   have hΔ := r.1.ΔAC_pos
   have : Nonempty V := ⟨y⟩
-  have hH := drained.2.2.1
+  have hH := drained.healthy
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
   have hcoh := honestBlocks_coherent clean

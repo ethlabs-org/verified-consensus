@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -34,6 +35,8 @@ Neither case asserts that its inputs persist or that the cut has collected a quo
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
@@ -86,7 +89,7 @@ theorem headReadAtCut_extends_of_majority {y : V} {k : Nat} {x : Node}
   · exact hxa.trans (outputHead_extends_anchor hF)
   have ha := AC.anchor_root (sp := sp) (A := L.node.ac) (t := L.time) hF
   obtain ⟨b, hb, hbx⟩ := root_of_extends ha hax
-  obtain ⟨hA, hAr⟩ := AC.beacon_spec (sp := sp) Φ (x := a) ha
+  obtain ⟨hA, hAr⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (x := a) ha
   have hAn : (⟨(AC.beacon sp Φ a).root, a.status⟩ : Node) = a := by rw [hAr]
   have hCover : ∀ v ∈ S, v ∈ W.participants ∧
       (1 < (W.held.filter fun c => c.signer = v).card ∨
@@ -317,7 +320,7 @@ open Family Classical in
 majority of unique resolved casts above `x`. The explicit floor premise keeps `x` and
 the casts above the reader's current FG root; network delivery alone does not ensure this. -/
 theorem headView_top_majority_of_tick (hclean : CleanRun r) {g b z : Time} {u : Nat}
-    (hD : DrainedAt ep r g b u z) {y : V} {i k s : Nat} {x : Node}
+    (hD : DrainedFrom r g rh b u z) {y : V} {i k s : Nat} {x : Node}
     (hs : 1 ≤ s) (hg : g ≤ 4 * r.1.ΔAC * (s - 1 : Nat))
     {τ : Time} (htick : r.2.events[i]? = some (.tick y τ))
     (hτ : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ τ) (hik : i < k)
@@ -340,23 +343,23 @@ theorem headView_top_majority_of_tick (hclean : CleanRun r) {g b z : Time} {u : 
   have hi : evtTime r i = τ := evtTime_of htick
   have hiz := (cutTime_le hv hik hk.1).trans hkz
   have hsH : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon := by
-    have := hD.2.2.2.2.2
+    have := hD.le_horizon
     have hτz : τ ≤ z := hi ▸ hiz
     linarith
-  have hkH := hkz.trans hD.2.2.2.2.2
+  have hkH := hkz.trans hD.le_horizon
   let S := (r.2.sel (.c1 s)).filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon
   have seat : ∀ v ∈ S, ∃ a ∈ W.held, a.signer = v ∧ a ∈ W.support ∧ Extends Φ x a.target ∧
       ∀ c ∈ W.held, c.signer = v → c = a := by
     intro v hmem
     obtain ⟨hsel, hHon⟩ := Finset.mem_filter.mp hmem
-    obtain ⟨a, j, he, hav, has, -⟩ := honest_seat_casts_by hv hD.2.2.1.2.1.2 hs hg hsH hsel hHon
+    obtain ⟨a, j, he, hav, has, -⟩ := honest_seat_casts_by hv hD.healthy.awake hs hg hsH hsel hHon
     have haH := hav ▸ hHon
     have hxv := hcasts a j he has haH
-    obtain ⟨hh, hsup, hroot⟩ := headView_top_of_drained_cast hclean hD.2.2.2.1.1
+    obtain ⟨hh, hsup, hroot⟩ := headView_top_of_drained_cast hclean hD.reset.net
       (tick_isCall hv htick) hik hk hkH hiz he haH (by rwa [has]) (by rw [has, hi]; exact hτ)
       (fun l hl hr => by
         have hlk : evtTime r l ≤ r.2.cutTime k := cutTime_le hv hl hk.1
-        have hRestart := hD.2.2.2.1.2.2.2.2.2 y l
+        have hRestart := hD.reset.restart y l
           (fun hf => hk.2 (r.2.point.faultyAt_mono hlk hf)) hr (hlk.trans hkz)
         rw [has]
         exact hRestart.trans (max_le hstart (by positivity))) (runExtends_trans hFx hxv)
@@ -383,8 +386,8 @@ theorem headView_top_majority_of_tick (hclean : CleanRun r) {g b z : Time} {u : 
     (show r.2.ExecutionValid from hv).selValid (.c1 s)
   have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
     rw [hcard]; exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩))
-  have hzH := hD.2.2.2.2.2
-  have hSM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hD.2.2.1 (s := s)
+  have hzH := hD.le_horizon
+  have hSM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hD.healthy (s := s)
     (max_le (by linarith) (by positivity)) (by linarith)) hne
   let bad := ((r.2.sel (.c1 s)).filter fun v => ¬ r.2.point.HonestAt (r.2.key v) r.2.horizon).card
   have hsplit : S.card + bad = (r.2.sel (.c1 s)).card := Finset.card_filter_add_card_filter_not
@@ -424,7 +427,7 @@ and the stored
 clock selects the score slot (including the early part of the next slot). Neither premise
 is inferred from the end-cut clock alone. -/
 theorem headReadAtCut_extends_of_drained_tick (hclean : CleanRun r) {g b z : Time} {u : Nat}
-    (hD : DrainedAt ep r g b u z) {y : V} {i k m : Nat} {x : Node}
+    (hD : DrainedFrom r g rh b u z) {y : V} {i k m : Nat} {x : Node}
     (hg : g ≤ 4 * r.1.ΔAC * m)
     {τ : Time} (htick : r.2.events[i]? = some (.tick y τ))
     (hτ : 4 * r.1.ΔAC * (m + 1 : Nat) + 2 * r.1.ΔAC ≤ τ)

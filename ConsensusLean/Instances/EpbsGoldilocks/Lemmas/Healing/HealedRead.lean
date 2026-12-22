@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.OpeningRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedOpening
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
@@ -22,19 +22,20 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- **The opening's HEAD unanimity in a drained run** (`finalOpeningHeads_of_drained`). -/
-theorem openingHeadUnanimous_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem openingHeadUnanimous_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) : OpeningHeadUnanimous r B z := by
+    (hD : DrainedFrom r g rh aR B.slot z) : OpeningHeadUnanimous r B z := by
   have htime := proposed_evtTime hB.1
   have hΔ := r.1.ΔAC_pos
   refine (openingHeadUnanimous_iff r B z).mpr ?_
-  exact (finalOpeningHeads_of_drained g aR z).supply i B ⟨hclean, ⟨avail, hAdm⟩, hD.2.2.1⟩ hD hB
+  exact (finalOpeningHeads_of_drained g aR z).supply i B (hD.run hclean) hD hB
     (htime ▸ margin) (by rw [htime] at deadline; linarith)
 
 /-- **Named input: an earlier confirmed read is covered at a later ready cut.** For a drained
@@ -59,13 +60,13 @@ theorem healedReadCovers_iff {B : Beacon (Fintype.card V)} {z : Time} :
 /-- **The `healed` conclusions of the healed read point**, in the shape of
 `HealthyReadPoint.healed`, given the raw-head coverage family `HealedReadCovers` for every
 drained honest opening (the opening's own coverage is `healedOpeningCovers_of_drained`). -/
-theorem healthyReadPoint_healed [ep.Stock]
-    (covers : ∀ (r : (epbsSystem ep V).Run) g a i B z, CleanRun r →
-      (∃ avail, Relayed r avail) → HonestProposal r i B → DrainedAt ep r g a B.slot z →
+theorem healthyReadPoint_healed
+    (covers : ∀ (r : (epbsSystem ep V).Run) g rh a i B z, CleanRun r →
+      HonestProposal r i B → DrainedFrom r g rh a B.slot z →
       max g 0 + 4 * r.1.ΔAC ≤ evtTime r i → evtTime r i + 6 * r.1.ΔAC ≤ z →
       HealedReadCovers r B z) :
-    ∀ (r : (epbsSystem ep V).Run) g a i B z, CleanRun r → (∃ avail, Relayed r avail) →
-      HonestProposal r i B → DrainedAt ep r g a B.slot z → HealedFrom r B.slot z →
+    ∀ (r : (epbsSystem ep V).Run) g rh a i B z, CleanRun r → HonestProposal r i B →
+      DrainedFrom r g rh a B.slot z → HealedFrom r B.slot z →
       max g 0 + 4 * r.1.ΔAC ≤ evtTime r i → evtTime r i + 6 * r.1.ΔAC ≤ z →
       (∀ y w j k, evtTime r i + 6 * r.1.ΔAC < r.2.cutTime j →
         evtTime r i + 6 * r.1.ΔAC < r.2.cutTime k → r.2.cutTime j ≤ z → r.2.cutTime k ≤ z →
@@ -76,21 +77,20 @@ theorem healthyReadPoint_healed [ep.Stock]
         RunExtends r (confirmedReadAtCut r y j) (confirmedReadAtCut r y k)) ∧
       ∀ y t, evtTime r i + 6 * r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
         RunExtends r ⟨B.root, .pending⟩ (confirmedRead r y t) := by
-  intro r g a i B z hclean hadm hB hD _ margin deadline
-  obtain ⟨avail, hAdm⟩ := hadm
+  intro r g rh a i B z hclean hB hD _ margin deadline
   have : Nonempty V := ⟨r.2.key B.proposer⟩
   have htime := proposed_evtTime hB.1
-  have unanimous := openingHeadUnanimous_of_drained hclean hB margin deadline hD hAdm
+  have unanimous := openingHeadUnanimous_of_drained hclean hB margin deadline hD
   have hBH := honestProposal_mem_honestBlocks hclean.1 hclean.2 hB (proposed_slot_pos hB.1)
   have batch := healed_opening_batch_heads hclean hB margin deadline hD unanimous fun _ ready =>
-    openingBatchInputHeads_of_drained hclean hB margin deadline hD hAdm unanimous ready
-      (liveLockOrigins_of_drained hclean hB margin deadline hD hAdm unanimous ready)
+    openingBatchInputHeads_of_drained hclean hB margin deadline hD unanimous ready
+      (liveLockOrigins_of_drained hclean hB margin deadline hD unanimous ready)
   have pre := preBaseTipCovered_of_drained hclean hD hBH batch (readyAtOpening_of_drained hD)
-  have hRead := covers r g a i B z hclean ⟨avail, hAdm⟩ hB hD margin deadline
-  have hOpen := healedOpeningCovers_of_drained hclean hB margin deadline hD hAdm unanimous
-  exact healed_read_of_healedQ hclean hB margin deadline hD hAdm pre
+  have hRead := covers r g rh a i B z hclean hB hD margin deadline
+  have hOpen := healedOpeningCovers_of_drained hclean hB margin deadline hD unanimous
+  exact healed_read_of_healedQ hclean hB margin deadline hD pre
     ⟨healedReadCovers_iff.mp hRead, healedOpeningCovers_iff.mp hOpen⟩
-    fun y t hdt htz hy _ => healed_opening_read_heads hclean hB margin deadline hD hAdm unanimous
+    fun y t hdt htz hy _ => healed_opening_read_heads hclean hB margin deadline hD unanimous
       (healedOpeningCovers_iff.mp hOpen) y t (htime ▸ hdt) htz hy
 
 end Consensus.EpbsGoldilocks

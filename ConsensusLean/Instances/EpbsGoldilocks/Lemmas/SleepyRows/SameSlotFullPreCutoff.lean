@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.RecordLockSeedProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
@@ -197,7 +198,7 @@ selection on in which `c` is ready holds a fast lock of slot `s`, expiring no ea
 HEAD's optimistic step); a later call first making `c` ready is a message call
 (`AC.step_payload`) whose selection `hre` re-pushes it; every other call keeps it
 (`armed_lock_call`, the domain from `readDomainAlong_of_sleepy_ready`). -/
-theorem preCutoff_lock_of_reselect [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem preCutoff_lock_of_reselect (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)
@@ -234,7 +235,7 @@ theorem preCutoff_lock_of_reselect [ep.Stock] (hrun : SleepyRun r) (hfr : Anchor
     ∃ l ∈ (Reads.atCut r y k).node.ac.locks, l.fast = true ∧ l.slot = s ∧ s + 2 ≤ l.expiry ∧
       RunExtends r (confirmedReadAtCut r y i) l.target := by
   classical
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hnc := hclean.2
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
@@ -513,7 +514,7 @@ support cutoff, the same-slot FULL record is covered by its lock (`preCutoff_loc
 The record was selected optimistically (a regular selection is in the next slot), every call of
 the reader from the selection to the read cut is in slot `s`, and the record's payload, ready at
 `i` (the read's head walk passes `⟨X, FULL⟩`), stays ready. -/
-theorem sameSlotFull_cover_before_cutoff_of_reselect [ep.Stock] (hrun : SleepyRun r)
+theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -543,7 +544,7 @@ theorem sameSlotFull_cover_before_cutoff_of_reselect [ep.Stock] (hrun : SleepyRu
     ∃ l₀ : Lock, l₀ ∈ L.node.ac.locks ∧ (Family.params L).slot L.time ≤ l₀.expiry ∧
       (∃ C ∈ Φ.tree, C.root = l₀.target.root) ∧ Extends Φ (confirmedReadAtCut r y i) l₀.target := by
   intro L Φ
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hnc := hclean.2
   have hΔ := r.1.ΔAC_pos
@@ -654,7 +655,7 @@ read cut by its lock. The re-selection at the first call making the record ready
 restart after `ts(s)` would leave the reader's clock past `ts(s) + 2Δ` at the ready cut), the
 call is in slot `s` before its cutoff, the record's beacon is in the call frame, and fewer than
 half of the committee is compromised (`committee_half_at`). -/
-theorem sameSlotFull_cover_before_cutoff [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem sameSlotFull_cover_before_cutoff (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)
@@ -677,7 +678,7 @@ theorem sameSlotFull_cover_before_cutoff [ep.Stock] (hrun : SleepyRun r) (hfr : 
   refine Or.inl (sameSlotFull_cover_before_cutoff_of_reselect hrun hfr hsafe hik hi hk hj₀ hS
     hopt hx hfull hF hpre ?_)
   intro X j p e ℓ m h1 h2 h3 he hc hcall hXH hXr _ _ hnR hRU
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hnc := hclean.2
   have hΔ := r.1.ΔAC_pos

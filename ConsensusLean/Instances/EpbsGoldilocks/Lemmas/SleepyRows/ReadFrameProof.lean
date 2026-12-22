@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
@@ -112,12 +113,12 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
   exact hBs
 
 /-- **`ReadFrameAt` on the Sleepy path.** -/
-theorem readFrameAt_of_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readFrameAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) : ReadFrameAt r := by
   rw [readFrameAt_iff]
   intro y i k hik hi hk j₀ q s hj₀ hS x Φ hF
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hnc := hclean.2
   have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
