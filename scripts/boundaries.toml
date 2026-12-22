@@ -245,11 +245,15 @@ instance-owned and lives in the milestone Compose tier; the generic contracts al
 Compose layer cannot allow the generic contract layer without a layer cycle. Leaf paths only"""
 
 [[exception]]
-from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness"]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun",
       "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
-reason = "Confirmed read agreement and liveness use FG parent closure and retained header identity."
+reason = "Confirmed read agreement uses FG parent closure and retained header identity."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
+reason = "Confirmed liveness uses retained header identity."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming",
@@ -2562,8 +2566,6 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Rise",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.RestartBound",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight",
@@ -2580,19 +2582,15 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLogFG",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.AttsSeen",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgPublish",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgRelease",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalWindow",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Roles",
@@ -2721,6 +2719,12 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledForward",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapRun",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.RestartBound",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalWindow",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalizedBefore",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame",

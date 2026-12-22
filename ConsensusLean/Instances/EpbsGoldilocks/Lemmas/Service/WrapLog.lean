@@ -22,16 +22,23 @@ open Family Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- `o` is a proposer-signed item object passing its own checks and naming the block `A` with its
-digest by `hash`. -/
-def ItemOf (hash : Item p.n → Nat) (o : Object p.n) (A : Beacon p.n) : Prop :=
-  ∃ i key s, o.msg = .item i ∧ o.auth = .signed key (.proposer s) ∧ ItemCheck o i key s ∧
-    i.beacon ep.genesisRoot (hash i) key = A
+/-- The wrapper's item names `A` and its carried envelope binds the stored parent. -/
+def ItemOf (hash : Item p.n → Nat) (L : Local ep p) (o : Object p.n) (A : Beacon p.n) : Prop :=
+  ∃ i key s env, o.msg = .item i ∧ o.auth = .signed key (.proposer s) ∧
+    ItemCheck ep.genesisRoot o i key s env ∧ i.beacon ep.genesisRoot (hash i) key = A ∧
+    ∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧ ∀ e ∈ env, e.Binds P id
 
-theorem itemOf_iff (hash : Item p.n → Nat) (o : Object p.n) (A : Beacon p.n) :
-    ItemOf (ep := ep) hash o A ↔
-      ∃ i key s, o.msg = .item i ∧ o.auth = .signed key (.proposer s) ∧ ItemCheck o i key s ∧
-        i.beacon ep.genesisRoot (hash i) key = A := Iff.rfl
+theorem itemOf_iff (hash : Item p.n → Nat) (L : Local ep p) (o : Object p.n) (A : Beacon p.n) :
+    ItemOf hash L o A ↔ ∃ i key s env, o.msg = .item i ∧ o.auth = .signed key (.proposer s) ∧
+      ItemCheck ep.genesisRoot o i key s env ∧ i.beacon ep.genesisRoot (hash i) key = A ∧
+      ∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
+        ∀ e ∈ env, e.Binds P id := Iff.rfl
+
+theorem ItemOf.mono {hash : Item p.n → Nat} {L U : Local ep p} {o A} (h : ItemOf hash L o A)
+    (hb : ∀ ρ X, L.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X) :
+    ItemOf hash U o A := by
+  obtain ⟨i, k, s, env, hm, ha, hc, he, P, hp, hb'⟩ := h
+  exact ⟨i, k, s, env, hm, ha, hc, he, P, hb _ _ hp, hb'⟩
 
 variable {hash : Item p.n → Nat}
 
@@ -41,7 +48,7 @@ def WrapEntry (hash : Item p.n → Nat) (L U : Local ep p) (log : List (LogEntry
     (e : Nat × Object p.n) : Prop :=
   ∃ A : Beacon p.n, A.root = e.1 ∧ (∃ le ∈ log, le.cut = .fg (.block A true)) ∧
     ∃ t parts, e.2 = .mk (.signed U.key .localDuty) (.data (.forward t)) parts ∧
-      (∃ o ∈ parts, ItemOf (ep := ep) hash o A) ∧
+      (∃ o ∈ parts, ItemOf hash U o A) ∧
       ∀ ρ, A.parent = some ρ → ρ ≠ ep.genesisRoot → ∃ W ∈ parts, (ρ, W) ∈ U.wrappers
 
 theorem wrapEntry_iff (hash : Item p.n → Nat) (L U : Local ep p)
@@ -49,7 +56,7 @@ theorem wrapEntry_iff (hash : Item p.n → Nat) (L U : Local ep p)
     WrapEntry hash L U log e ↔ ∃ A : Beacon p.n, A.root = e.1 ∧
       (∃ le ∈ log, le.cut = .fg (.block A true)) ∧
       ∃ t parts, e.2 = .mk (.signed U.key .localDuty) (.data (.forward t)) parts ∧
-        (∃ o ∈ parts, ItemOf (ep := ep) hash o A) ∧
+        (∃ o ∈ parts, ItemOf hash U o A) ∧
         ∀ ρ, A.parent = some ρ → ρ ≠ ep.genesisRoot → ∃ W ∈ parts, (ρ, W) ∈ U.wrappers :=
   Iff.rfl
 
@@ -66,9 +73,11 @@ theorem wrapNew_iff (hash : Item p.n → Nat) (L U : Local ep p)
 
 theorem WrapEntry.mono {L U U' : Local ep p} {log log' : List (LogEntry (params L))} {e}
     (h : WrapEntry hash L U log e) (hw : U.wrappers ⊆ U'.wrappers) (hk : U'.key = U.key)
+    (hb : ∀ ρ X, U.node.fg.blocks ρ = some X → U'.node.fg.blocks ρ = some X)
     (hl : log ⊆ log') : WrapEntry hash L U' log' e := by
   obtain ⟨A, hr, ⟨le, hle, hc⟩, t, parts, he, ho, hp⟩ := h
-  exact ⟨A, hr, ⟨le, hl hle, hc⟩, t, parts, hk ▸ he, ho,
+  exact ⟨A, hr, ⟨le, hl hle, hc⟩, t, parts, hk ▸ he,
+    ho.imp fun _ h => ⟨h.1, h.2.mono hb⟩,
     fun ρ h1 h2 => (hp ρ h1 h2).imp fun W hW => ⟨hW.1, hw hW.2⟩⟩
 
 theorem WrapNew.of_eq {L U : Local ep p} (hw : U.wrappers = L.wrappers) (hk : U.key = L.key)
@@ -79,16 +88,18 @@ theorem WrapNew.refl (L : Local ep p) (log : List (LogEntry (params L))) : WrapN
   .of_eq rfl rfl log
 
 theorem WrapNew.trans {L M U : Local ep p} {l₁ l₂ : List (LogEntry (params L))}
-    (h₁ : WrapNew hash L M l₁) (h₂ : WrapNew hash M U l₂) : WrapNew hash L U (l₁ ++ l₂) := by
+    (h₁ : WrapNew hash L M l₁) (h₂ : WrapNew hash M U l₂)
+    (hb : ∀ ρ X, M.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X) :
+    WrapNew hash L U (l₁ ++ l₂) := by
   refine ⟨fun x hx => h₂.1 (h₁.1 hx), h₂.2.1.trans h₁.2.1, fun e he hn => ?_⟩
   by_cases hM : e ∈ M.wrappers
-  · exact (h₁.2.2 e hM hn).mono h₂.1 h₂.2.1 (List.subset_append_left _ _)
+  · exact (h₁.2.2 e hM hn).mono h₂.1 h₂.2.1 hb (List.subset_append_left _ _)
   · obtain ⟨A, hr, ⟨le, hle, hc⟩, t, parts, he', ho, hp⟩ := h₂.2.2 e he hM
     exact ⟨A, hr, ⟨le, List.mem_append_right _ hle, hc⟩, t, parts, he', ho, hp⟩
 
 theorem WrapNew.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
     (h : WrapNew hash L U l) (hl : l ⊆ l') : WrapNew hash L U l' :=
-  ⟨h.1, h.2.1, fun e he hn => (h.2.2 e he hn).mono (List.Subset.refl _) rfl hl⟩
+  ⟨h.1, h.2.1, fun e he hn => (h.2.2 e he hn).mono (List.Subset.refl _) rfl (fun _ _ h => h) hl⟩
 
 theorem WrapNew.pre {L L' U : Local ep p} (hw : L'.wrappers = L.wrappers) (hk : L'.key = L.key)
     {log : List (LogEntry (params L))} (h : WrapNew hash L' U log) : WrapNew hash L U log :=
@@ -97,10 +108,12 @@ theorem WrapNew.pre {L L' U : Local ep p} (hw : L'.wrappers = L.wrappers) (hk : 
     exact ⟨A, hr, hl, t, parts, he', ho, hp⟩⟩
 
 theorem WrapNew.post {L U U' : Local ep p} {log : List (LogEntry (params L))}
-    (h : WrapNew hash L U log) (hw : U'.wrappers = U.wrappers) (hk : U'.key = U.key) :
+    (h : WrapNew hash L U log) (hw : U'.wrappers = U.wrappers) (hk : U'.key = U.key)
+    (hb : U'.node.fg.blocks = U.node.fg.blocks) :
     WrapNew hash L U' log :=
   ⟨hw ▸ h.1, hk.trans h.2.1, fun e he hn =>
-    (h.2.2 e (hw ▸ he) hn).mono (hw ▸ List.Subset.refl _) hk (List.Subset.refl _)⟩
+    (h.2.2 e (hw ▸ he) hn).mono (hw ▸ List.Subset.refl _) hk (fun _ _ h => hb ▸ h)
+      (List.Subset.refl _)⟩
 
 theorem WrapNew.ite {L : Local ep p} {c : Prop} [Decidable c]
     {a b : Local ep p × List (LogEntry (params L))} (ha : WrapNew hash L a.1 a.2)
@@ -166,11 +179,12 @@ by the processed object. -/
 theorem publish_wrapNew (L : Local ep p) (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L))))
     (o' : Origin p.n)
-    (hB : ∀ o B, origin = some o → .fg (.block B true) ∈ r.2 → ItemOf (ep := ep) hash o B) :
+    (hB : ∀ o B, origin = some o → .fg (.block B true) ∈ r.2 →
+      ItemOf hash (publish L origin r) o B) :
     WrapNew hash L (publish L origin r) (entries L o' r) := by
   classical
   cases origin with
-  | none => exact WrapNew.of_eq rfl rfl _
+  | none => refine WrapNew.of_eq ?_ ?_ _ <;> rfl
   | some o =>
     let acc : List (Beacon p.n) := r.2.filterMap fun c => match c with
       | .fg (.block B true) => some B
@@ -222,8 +236,57 @@ open Classical in
 theorem ingestLog_wrapNew_of (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : ∀ i dg, o.msg = .item i → ds.lookup i = some dg → dg = hash i) :
     WrapNew hash L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  -- STUB M2
-  sorry
+  classical
+  unfold ingestLog
+  by_cases fwd : Forwarding o
+  · simp only [fwd, ite_true]; exact WrapNew.refl L _
+  by_cases seen : o ∈ L.seen
+  · simp only [fwd, seen, ite_true, ite_false]; exact WrapNew.refl L _
+  by_cases fut : futureSlot L o
+  · simp only [fwd, seen, fut, ite_true, ite_false]; exact WrapNew.refl L _
+  by_cases dep : missingDependency L o
+  · simp only [fwd, seen, fut, dep, ite_true, ite_false]; exact WrapNew.of_eq rfl rfl _
+  simp only [fwd, seen, fut, dep, ite_false]
+  split
+  · rename_i m _
+    split
+    · refine WrapNew.pre ?_ ?_ (publish_wrapNew _ _ _ _
+        fun o' B _ hB => absurd hB (onMessage_noBlock _ _ _ _ _))
+      · rfl
+      · rfl
+    · exact WrapNew.of_eq rfl rfl _
+  · split
+    · refine WrapNew.of_eq ?_ ?_ _ <;> rfl
+    · exact WrapNew.of_eq rfl rfl _
+  · exact WrapNew.of_eq rfl rfl _
+  · rename_i i hm
+    split
+    · rename_i k s dg hauth hlook
+      have hdg : dg = hash i := hds i dg hm hlook
+      subst hdg
+      split
+      · rename_i hcond
+        obtain ⟨P, env, hp, -, he, hw, hb⟩ := hcond.2.2.2.1
+        have hchk := (itemCheck_iff ep.genesisRoot o i k s env).mpr
+          ⟨hcond.2.1, hcond.2.2.1, he, hw, hcond.2.2.2.2⟩
+        refine WrapNew.ite ?_ ?_
+        · refine WrapNew.post
+            (WrapNew.pre ?_ ?_ (publish_wrapNew _ (some o) _ origin ?_)) rfl rfl rfl
+          · rfl
+          · rfl
+          intro o' C ho hC
+          cases ho
+          obtain rfl := onBlock_accepted _ _ _ _ _ hC
+          exact ⟨i, k, s, env, hm, hauth, hchk, rfl, P, nodeOnBlock_mono _ _ _ _ _ _ hp, hb⟩
+        · refine WrapNew.pre ?_ ?_ (publish_wrapNew _ (some o) _ origin ?_)
+          · rfl
+          · rfl
+          intro o' C ho hC
+          cases ho
+          obtain rfl := onBlock_accepted _ _ _ _ _ hC
+          exact ⟨i, k, s, env, hm, hauth, hchk, rfl, P, nodeOnBlock_mono _ _ _ _ _ _ hp, hb⟩
+      · exact WrapNew.of_eq rfl rfl _
+    · exact WrapNew.refl L _
 
 theorem ingestLog_wrapNew (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : DsFor hash o ds) :
@@ -240,28 +303,31 @@ theorem release_wrappers_key (L : Local ep p) :
 theorem WrapNew.release {L U : Local ep p} {log : List (LogEntry (params L))}
     (h : WrapNew hash L U log) : WrapNew hash L (Family.release U) log :=
   h.post (release_wrappers_key U).1 (release_wrappers_key U).2
+    (by unfold Family.release; dsimp only; split <;> rfl)
 
 theorem wrapSteps (hash : Item p.n → Nat) (L₀ : Local ep p) :
     Steps L₀ (DsFor hash) (WrapNew hash L₀) where
-  note _ _ _ _ h := h.post rfl rfl
+  note _ _ _ _ h := h.post rfl rfl rfl
   ingest L _ o ds g ho h := h.trans (ingestLog_wrapNew L o ds g ho)
+    ((itemLogged_iff _ _ _ _).mp (ingestLog_itemLogged L o ds g ho)).1
   release _ _ h := h.release
-  pop _ _ _ h := h.post rfl rfl
-  take _ _ _ h := h.post rfl rfl
-  drain _ _ h := h.post rfl rfl
-  own L _ d h₁ h₂ h := h.trans <| by
-    classical
-    cases d with
-    | retry => exact absurd rfl h₂
-    | receive t => exact absurd rfl (h₁ t)
-    | tick t => exact (publish_wrapNew L none _ _ (fun _ _ h => by cases h)).post rfl rfl
-    | release => exact (WrapNew.refl L _).release.post rfl rfl
-    | propose s => simp only [actLog]; split <;> exact WrapNew.of_eq rfl rfl _
-    | offer s => simp only [actLog, act]; split <;> exact WrapNew.of_eq rfl rfl _
-    | attest =>
-      simp only [actLog]
-      repeat' split
-      all_goals exact WrapNew.of_eq rfl rfl _
+  pop _ _ _ h := h.post rfl rfl rfl
+  take _ _ _ h := h.post rfl rfl rfl
+  drain _ _ h := h.post rfl rfl rfl
+  own L _ d h₁ h₂ h :=
+    h.trans (hb := fun ρ _ h => ((actLog_own_fields L d h₁ h₂).1 ρ).trans h) <| by
+      classical
+      cases d with
+      | retry => exact absurd rfl h₂
+      | receive t => exact absurd rfl (h₁ t)
+      | tick t => exact (publish_wrapNew L none _ _ (fun _ _ h => by cases h)).post rfl rfl rfl
+      | release => exact (WrapNew.refl L _).release.post rfl rfl rfl
+      | propose s => simp only [actLog]; split <;> exact WrapNew.of_eq rfl rfl _
+      | offer s => simp only [actLog, act]; split <;> exact WrapNew.of_eq rfl rfl _
+      | attest =>
+        simp only [actLog]
+        repeat' split
+        all_goals exact WrapNew.of_eq rfl rfl _
 
 end Consensus.EpbsGoldilocks.CallLog
 

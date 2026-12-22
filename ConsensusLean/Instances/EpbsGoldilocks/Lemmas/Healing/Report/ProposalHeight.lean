@@ -599,8 +599,6 @@ private theorem proposed_own_accept_at_cut {ep : EpbsParams} {V : Type} [Fintype
     ((atCut_key r y i).trans hown)
   have hatt : AttsSeen L := hQ AttsSeen (fun _ d h => h.act d) (fun _ o ds h => h.recordOwn o ds)
     (fun U _ _ h => (attsSeen_iff _).mpr ((attsSeen_iff U).mp h)) (attsSeen_atCut r y i)
-  have hoff : OffersOk L := hQ OffersOk (fun _ d h => h.act d) (fun _ o ds h => h.recordOwn o ds)
-    (fun U _ _ h => (offersOk_iff _).mpr ((offersOk_iff U).mp h)) (offersOk_atCut r y i)
   have hs' : B.slot - 1 + 1 = B.slot := by omega
   have ht : t = 4 * r.1.ΔAC * ((B.slot - 1 + 1 : Nat) : Int) := by rw [hs']
   obtain ⟨hLS, hNC⟩ := lockSlot_proposalRead r hclean.1 ht htick
@@ -626,7 +624,8 @@ private theorem proposed_own_accept_at_cut {ep : EpbsParams} {V : Type} [Fintype
     rw [← hs', proposalRead_fg_eq_atCut]
   set O : Object (Fintype.card V) := .mk (.signed L.key (.proposer B.slot)) (.item it) args with hO
   subst hko
-  have hslog := CallLog.ingestLog_own_proposal L B.slot hslot hF hatt hoff hmem
+  have hslog := CallLog.ingestLog_own_proposal L B.slot hslot hF hatt hmem
+    (proposal_read_guards hclean.1 hs htick hsl args)
     (Model.digests r.2.hash O) hds (.own (some (.propose B.slot)) O true)
   rcases hslog with hstored | ⟨e, he, acc, hc⟩
   · exfalso

@@ -12,9 +12,9 @@ public section
 The relay list and the carried lists of queued outbox candidates are drawn from the node's
 `seen` list; the carried lists of queued signed forwards are in `seen` or signed by the node
 itself (its own AC emissions and its parent block wrappers, which are never marked seen); the
-wrapper map holds only the node's own wrappers (`CarriedSeen`). Every handler keeps this, so every
-object a node releases carries only objects in its `seen` list after the event or signed by it
-(`carried_seen_of_release`). -/
+wrapper map holds only the node's own wrappers (`CarriedSeen`). Every handler and every event keeps
+this, if a proposal carries only seen objects; `Lemmas/AC/OwnCarriedRun` proves that and concludes
+for a valid run. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -35,6 +35,11 @@ it signed; its wrapper map holds only its own wrappers. -/
 def CarriedSeen (L : Local ep p) : Prop :=
   L.relay ⊆ L.seen ∧ (∀ c ∈ L.outbox, c.2 ⊆ L.seen) ∧
     (∀ f ∈ L.forwards, ∀ x ∈ f.2.2, Owned L x) ∧ ∀ w ∈ L.wrappers, w.2.signer? = some L.key
+
+theorem carriedSeen_iff (L : Local ep p) : CarriedSeen L ↔
+    L.relay ⊆ L.seen ∧ (∀ c ∈ L.outbox, c.2 ⊆ L.seen) ∧
+      (∀ f ∈ L.forwards, ∀ x ∈ f.2.2, Owned L x) ∧
+      ∀ w ∈ L.wrappers, w.2.signer? = some L.key := Iff.rfl
 
 theorem Owned.mono {L U : Local ep p} {x : Object p.n} (h : Owned L x) (hs : L.seen ⊆ U.seen)
     (hk : U.key = L.key) : Owned U x := by
@@ -57,8 +62,15 @@ theorem CarriedSeen.of_eq {L U : Local ep p} (h : CarriedSeen L) (hs : U.seen = 
 
 theorem carriedSeen_transition {L : Local ep p} (h : CarriedSeen L) (r) :
     CarriedSeen (transition L r) := by
-  -- STUB M2
-  sorry
+  refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
+  rcases List.mem_append.mp hc with hc | hc
+  · exact h.2.1 c hc
+  · obtain ⟨cut, -, hc⟩ := List.mem_flatMap.mp hc
+    cases cut with
+    | fg => cases hc
+    | ac l =>
+      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
+      exact List.nil_subset _
 
 private theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] :
     ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → (a, b) ∈ l
@@ -207,8 +219,15 @@ theorem carriedSeen_ingest {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     · exact hU
 
 theorem carriedSeen_release {L : Local ep p} (h : CarriedSeen L) : CarriedSeen (release L) := by
-  -- STUB M2
-  sorry
+  unfold Family.release
+  dsimp only
+  split
+  · exact h
+  · refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
+    rcases List.mem_append.mp hc with hc | hc
+    · exact h.2.1 c hc
+    · obtain rfl := List.mem_singleton.mp hc
+      exact List.nil_subset _
 
 theorem carriedSeen_retry (k : Nat) {L : Local ep p} (h : CarriedSeen L) :
     CarriedSeen (retry k L) := by
@@ -317,6 +336,10 @@ objects of its final `seen` or signed by it. -/
 def CarriedStep (nd : CallLog.EngineNode ep E)
     (rel : List (Model.protoOf (epbsFamily ep) E).Object) : Prop :=
   CarriedSeen nd.st ∧ ∀ O ∈ rel, ∀ x ∈ O.carried, Owned nd.st x
+
+theorem carriedStep_iff (nd : CallLog.EngineNode ep E)
+    (rel : List (Model.protoOf (epbsFamily ep) E).Object) : CarriedStep nd rel ↔
+    CarriedSeen nd.st ∧ ∀ O ∈ rel, ∀ x ∈ O.carried, Owned nd.st x := Iff.rfl
 
 theorem releaseAll_key (k) (nd : CallLog.EngineNode ep E) (cs) :
     (Model.releaseAll _ ρ.hash k nd cs).1.st.key = nd.st.key := by
@@ -456,80 +479,6 @@ theorem deliver_carried (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time)
   · exact h₄ O hO x hx
 
 end Engine
-
-section Run
-
-variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-
-/-- **What a proposal carries, its proposer has seen**, in the state in which a tick of a valid run
-proposes. The reason: a node's AC messages, and the attestations of its pool that did not come in a
-block, were put in `seen` when their call was made; an accepted block carries the bare object of
-each of its attestations, which `process` ingests before the block; and a node processes its own
-released objects too (`recordOwn`). Validity is needed for the node's own ballots: every key holds
-the local-duty role, so each duty releases what it queued, and clocks never go back, so a released
-ballot is not of a future slot. -/
-theorem propose_carried_seen {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {k : Nat} {y : V} {t : Time} (he : r.2.events[k]? = some (.tick y t))
-    {ds₁ ds₂ : List Duty} {s : Nat}
-    (hd : (Model.protoOf (epbsFamily ep) r.1).duties t = ds₁ ++ .propose s :: ds₂) :
-    let nd := r.2.stateBefore k y
-    let U := (r.2.runDuties y ⟨(Model.protoOf (epbsFamily ep) r.1).clock nd.st t
-      (Model.mempool r.2.inbox y t), nd.seen⟩ ds₁).1.st
-    ∀ c ∈ (act U (.propose s)).2, ∀ x ∈ c.2, x ∈ U.seen := by
-  -- STUB M2
-  sorry
-
-theorem carriedSeen_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) (y : V)
-    (k : Nat) :
-    CarriedSeen (Reads.atCut r y k) := by
-  induction k generalizing y with
-  | zero =>
-    exact ⟨fun _ hx => (by cases hx), fun _ hc => (by cases hc), fun _ hc => (by cases hc),
-      fun _ hc => (by cases hc)⟩
-  | succ k ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih y
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact (tick_carried r.2 _ y t (ih y) fun _ _ _ => propose_carried_seen hv he).1
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact (deliver_carried r.2 _ y o t (ih y)).1
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact ⟨(ih y).1, fun _ hc => (by cases hc), (ih y).2.2.1, (ih y).2.2.2⟩
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
-
-/-- **What a node releases, it has seen or signed.** Signed forwards carry the node's own
-emissions and its parent block wrappers, which are not in `seen`. -/
-theorem carried_seen_of_release {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {y : V} {k : Nat} {t : Time}
-    (hs : r.2.SendsAt y k t) {O : (Model.protoOf (epbsFamily ep) r.1).Object}
-    (hO : O ∈ r.2.releasesAt k) : ∀ o ∈ O.carried, Owned (Reads.atCut r y (k+1)) o := by
-  have h := carriedSeen_atCut hv y k
-  unfold Reads.atCut at h ⊢
-  rcases hs with he | ⟨o', he⟩ <;> simp only [Model.Run.releasesAt, he] at hO <;>
-    rw [r.2.stateBefore_succ he] <;> simp only [Model.Run.step, Function.update_self]
-  · exact (tick_carried r.2 _ y t h fun _ _ _ => propose_carried_seen hv he).2 O hO
-  · exact (deliver_carried r.2 _ y o' t h).2 O hO
-
-end Run
 
 end Consensus.EpbsGoldilocks
 
