@@ -1220,7 +1220,7 @@ theorem duties_mempool (rho : Model.Run (compiled F) E)
 
 end Encoding.OpLaws
 
-/-- Both release guards for the actual selected proposal, proved by the instance. -/
+/-- The release guard for the actual selected proposal, proved by the instance. -/
 def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :=
   ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →

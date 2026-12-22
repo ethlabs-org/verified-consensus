@@ -70,7 +70,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
-/-- The seen-or-pending invariant discharges both native proposal guards as
+/-- The seen-or-pending invariant discharges the native proposal's release guard as
 soon as its actual duty prefix has drained the pending queue. -/
 theorem proposal_duty_released_of_inventory (v : V)
     (nd : Model.Node (dynastyProto S epochOf E))

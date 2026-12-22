@@ -130,7 +130,7 @@ theorem stateAt_voteIO (v : V) (i : Nat) :
   exact fold (rho.events.take i) rho.initWorld init v
 
 /-- A canonical own vote at a scheduled poll head is published in that tick.
-The role and dependency guards are discharged at the actual duty, not assumed
+The role and release guards are discharged at the actual duty, not assumed
 as an engine-level publication contract. -/
 private theorem tick_own_vote_released (hv : rho.ExecutionValid)
     {v : V} {i : Nat} {t : Time}

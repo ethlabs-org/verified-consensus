@@ -313,7 +313,7 @@ theorem mem_admitsAt_rel [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalR
   exact mem_growth (N := A) _ _ ha
 
 open Classical in
-/-- Derive the frozen replay equations from local observations and the instance's two guards
+/-- Derive the frozen replay equations from local observations and the instance's release guard
 for its actual proposal candidate. -/
 theorem toLawful [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
     (own : e.AdmitsOwn) : e.Lawful due where

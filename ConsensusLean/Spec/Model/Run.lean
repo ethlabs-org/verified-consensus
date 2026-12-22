@@ -256,7 +256,7 @@ def tick (nd : Node (protoOf F E)) (v : V) (t : Time) :
 /-- A raw arrival of `o` to node `v` at `t`: `process` and the `seen` entry, then
 the delivery duties in order, then gossip from the final state. No awake test:
 the conditions deliver only to awake nodes (`ExecutionValid.deliver_awake`).
-No dependency test: the protocol owns buffering and admission. -/
+No test of what the node holds: the protocol owns buffering and admission. -/
 def deliver (nd : Node (protoOf F E)) (v : V) (o : (protoOf F E).Object) (t : Time) :
     Node (protoOf F E) × List (protoOf F E).Object :=
   let nd₁ : Node (protoOf F E) :=

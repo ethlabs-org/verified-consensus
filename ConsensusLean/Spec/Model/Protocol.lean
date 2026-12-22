@@ -142,7 +142,7 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   membership. A later duty (also within the tick)
   learns of a successful release only through `recordOwn`. A purely local
   step returns `[]`. Candidates are released in list order through `releaseAll`;
-  each successful release updates holdings before the next candidate's guards. -/
+  each successful release updates holdings before the next candidate's release check. -/
   act : State → Duty → State × List (Msg Item Body × List (Obj pub.n Role Item Body))
   /-- Unsigned objects (items allowed). Relay of received objects is done here,
   by carrying them. -/
