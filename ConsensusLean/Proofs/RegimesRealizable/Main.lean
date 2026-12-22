@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Proofs.RegimesRealizable.Growth
 public import ConsensusLean.Proofs.RegimesRealizable.Placement
+public import ConsensusLean.Proofs.RegimesRealizable.Awake
 public import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 

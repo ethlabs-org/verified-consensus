@@ -81,6 +81,22 @@ section Run
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} {K : Advert} {M : Mechanism} {N : Host F (pubOf E)} {rho : Run F E}
 
+omit [DecidableEq V] in
+/-- A table of a chain holds only requests of the chain. -/
+theorem mem_requests_of_table {c : List (FGBlock N.P.n)} {H : List Tx} (hH : H ∈ tablesOf M N c)
+    {x : Tx} (hx : x ∈ H) : x ∈ requests c := by
+  unfold tablesOf Mechanism.tables at hH
+  split at hH
+  · obtain ⟨k, -, rfl⟩ := List.mem_map.1 hH
+    exact (List.take_sublist _ _).subset hx
+  · cases hH
+
+theorem requests_append {n : Nat} {c d : List (FGBlock n)} {x : Tx} (h : x ∈ requests c) :
+    x ∈ requests (c ++ d) := by
+  unfold requests txs at h ⊢
+  rw [List.flatMap_append, List.filter_append]
+  exact List.mem_append_left _ h
+
 /-- **What everybody has finalized with all requests `P` applied stays applied**: if at cut `j₀`
 every table of every honest node's finalized chain starts with `P`, then so does every table of a
 block that an honest node is the first to accept from then on. The node may be behind all others. -/
@@ -126,16 +142,8 @@ theorem faultsBelow_of_exits (hβ : 0 < K.params.β)
     (h₀ : ∀ v, HonestCut rho v j₀ → ∀ H ∈ tablesOf M N (finalChain (nodeAt N rho v j₀)),
       P <+: H) : FaultsBelow K M N rho := by
   intro v i c b hf H hH
-  have hH' : ∀ x ∈ H, ∃ u ∈ X, x = exitTx (rho.ownKey u) := fun x hx => by
-    refine only v (i + 1) _ hf.1 hf.2.1 x ?_
-    unfold tablesOf Mechanism.tables at hH
-    split at hH
-    · obtain ⟨k, -, rfl⟩ := List.mem_map.1 hH
-      have := (List.take_sublist _ _).subset hx
-      unfold requests txs at this ⊢
-      rw [List.flatMap_append, List.filter_append]
-      exact List.mem_append_left _ this
-    · cases hH
+  have hH' : ∀ x ∈ H, ∃ u ∈ X, x = exitTx (rho.ownKey u) := fun x hx =>
+    only v (i + 1) _ hf.1 hf.2.1 x (requests_append (mem_requests_of_table hH hx))
   have hw := weightIn_exits (rho := rho) H fun x hx =>
     let ⟨u, _, e⟩ := hH' x hx; ⟨_, e⟩
   obtain ⟨w, hw'⟩ : ∃ w, w ∉ X := by

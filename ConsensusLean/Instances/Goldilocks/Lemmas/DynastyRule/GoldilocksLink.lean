@@ -389,32 +389,48 @@ theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
             ∃ s, 0 ≤ s ∧ s ≤ (N (pubOf E) hn).P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s)
     (fun rho hv => compiled_included rho hn hv) rho hv
 
-private theorem compiled_headFacts (rho : Model.Run (compiled (goldilocks (withDynasties S))) E)
+/-- The head of a node is a block that it holds, above its finalized block. -/
+theorem compiled_head (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {v : V} {j : Nat} (h : HonestCut rho v j) :
+    let N := compiledHost S (pubOf E) hn
+    ∃ B ∈ (nodeAt N rho v j).fg.tree,
+      B.root = (N.A.head (nodeAt N rho v j).ac (nodeAt N rho v j).fg.toFrame
+        (N.now (rho.stateBefore j v).st)).root ∧
+      (nodeAt N rho v j).fg.Anc (nodeAt N rho v j).fg.F B := by
+  let st := ((rho.stateBefore j v).st.1 hn).node
+  have hr : st.fg.Reachable _ := ((compiled_link rho hn hv hc).holds hv h).1
+  have hm : AC.acHead _ st.ac st.fg.toFrame ((rho.stateBefore j v).st.1 hn).now ∈
+      st.fg.toFrame.tree :=
+    AC.getHead_mem (Store.frame_realization _ _ _ _ hr) (T := st.fg.toFrame.viableTree
+      st.fg.toFrame.tree) (fun _ hx => hx.1) _ _ _ _
+  exact ⟨_, hm.1, rfl, hm.2⟩
+
+/-- A node holds no block before the block's slot starts. -/
+theorem compiled_starts (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) {v : V} {j : Nat} (h : HonestCut rho v j) :
+    let N := compiledHost S (pubOf E) hn
+    ∀ B ∈ (nodeAt N rho v j).fg.tree, N.P.slotTime B.slot ≤ rho.cutTime j := by
+  intro N B hB
+  have hs := simTraceAt_state_all _ rho hn hv v j h.1
+  rw [stateAt_eq] at hs
+  change B ∈ ((rho.stateBefore j v).st.1 hn).node.fg.tree at hB
+  rw [hs] at hB
+  obtain ⟨hrun, hy, he⟩ := prefix_reader_at _ rho hn hv h.1 h.2
+  rw [← he] at hB
+  rcases Compose.tree_cases hrun.toLocalRun hy hB with rfl | ⟨k, hk, hacc⟩
+  · exact (Params.slotTime_zero _).trans_le (cutTime_bounds _ rho hv h.1).1
+  · have hl := (hrun.cutLaw _ hy k _ hacc).1
+    have ht := cutMap_time_le _ rho hn hv h.1 k hk
+    refine ((Params.slotTime_strictMono _).monotone hl).trans (le_trans ?_ ht)
+    exact Nat.findGreatest_spec (P := fun s => Params.slotTime _ s ≤ _) (Nat.zero_le _)
+      ((Params.slotTime_zero _).trans_le
+        ((simTraceAt_goldilocksRun _ rho hn hv).time_nonneg k))
+
+theorem compiled_headFacts (rho : Model.Run (compiled (goldilocks (withDynasties S))) E)
     (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    HeadFacts (compiledHost (withDynasties S) (pubOf E) hn) rho := by
-  have L := compiled_link rho hn hv hc
-  refine L.headFacts hv (dynasty.quorum_rule _ _).symm (fun v j h => ?_) fun v j h B hB => ?_
-  · let st := ((rho.stateBefore j v).st.1 hn).node
-    have hr : st.fg.Reachable _ := (L.holds hv h).1
-    have hm : AC.acHead _ st.ac st.fg.toFrame ((rho.stateBefore j v).st.1 hn).now ∈
-        st.fg.toFrame.tree :=
-      AC.getHead_mem (Store.frame_realization _ _ _ _ hr) (T := st.fg.toFrame.viableTree
-        st.fg.toFrame.tree) (fun _ hx => hx.1) _ _ _ _
-    exact ⟨_, hm.1, rfl, hm.2⟩
-  · have hs := simTraceAt_state_all _ rho hn hv v j h.1
-    rw [stateAt_eq] at hs
-    change B ∈ ((rho.stateBefore j v).st.1 hn).node.fg.tree at hB
-    rw [hs] at hB
-    obtain ⟨hrun, hy, he⟩ := prefix_reader_at _ rho hn hv h.1 h.2
-    rw [← he] at hB
-    rcases Compose.tree_cases hrun.toLocalRun hy hB with rfl | ⟨k, hk, hacc⟩
-    · exact (Params.slotTime_zero _).trans_le (cutTime_bounds _ rho hv h.1).1
-    · have hl := (hrun.cutLaw _ hy k _ hacc).1
-      have ht := cutMap_time_le _ rho hn hv h.1 k hk
-      refine ((Params.slotTime_strictMono _).monotone hl).trans (le_trans ?_ ht)
-      exact Nat.findGreatest_spec (P := fun s => Params.slotTime _ s ≤ _) (Nat.zero_le _)
-        ((Params.slotTime_zero _).trans_le
-          ((simTraceAt_goldilocksRun _ rho hn hv).time_nonneg k))
+    HeadFacts (compiledHost (withDynasties S) (pubOf E) hn) rho :=
+  (compiled_link rho hn hv hc).headFacts hv (dynasty.quorum_rule _ _).symm
+    (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h
 
 /-- **Goldilocks with dynasties: heads extend the finalized block, and no block is held before its
 slot**, on every valid run without a hash collision. -/

@@ -6,14 +6,14 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 import ConsensusLean.Lemmas.Problem.Facts.Network
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 public section
 
 /-! # A run on which many validators exit and then turn faulty
 
-`exits_applied`: on a healthy run on which nobody is faulty yet and everybody is awake, the exits
-submitted at time zero are applied, some time later, by every table of what each node has
-finalized. The healthy rows are used on the run up to that time only, so the argument is not
+`applied`: on a healthy run on which everybody is awake, the requests submitted at time zero are
+applied, some time later, by every table of what each node has finalized. The healthy rows are used on the run up to that time only, so the argument is not
 circular: the bound on the tables in use after it (`faultsBelow_of_massExit`) follows from what the
 nodes hold by then. -/
 
@@ -42,71 +42,92 @@ structure NodeFacts (K : Advert) (N : Host F (pubOf E)) (rho : Run F E) : Prop w
   head : HeadFacts N rho
   grows : ∀ v i j, i ≤ j → HonestCut rho v j →
     finalChain (nodeAt N rho v i) <+: finalChain (nodeAt N rho v j)
+  /-- A node has accepted the chain of its head, unless that is genesis. -/
+  heads : ∀ v j, HonestCut rho v j →
+    headAt N rho v j = [] ∨ Accepted (nodeAt N rho v j) (headAt N rho v j)
+  /-- A node has accepted each beginning of what it has finalized. -/
+  prefixes : ∀ v j c b, HonestCut rho v j → c ++ [b] <+: finalChain (nodeAt N rho v j) →
+    Accepted (nodeAt N rho v j) (c ++ [b])
+  /-- A node accepts no block before the block's slot starts. -/
+  starts : ∀ v j c b, HonestCut rho v j → Accepted (nodeAt N rho v j) (c ++ [b]) →
+    N.P.slotTime b.slot ≤ rho.cutTime j
 
 /-- When everything submitted at time zero is applied: the final latency, then the deadline of
 dynasties and catch-up, all counted from the heal point after GST zero. -/
-def appliedBy (K : Advert) (rho : Run F E) (i : K.Idx) : Time :=
-  healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) +
-    delays rho (deadline K i 0) + delays rho K.params.catchUp
+def appliedBy (K : Advert) (E : Env V) (i : K.Idx) : Time :=
+  ((K.params.heal .final i + 1 + K.params.latency .final i + deadline K i 0 +
+    K.params.catchUp : Nat) : Time) * E.ΔAC
 
 variable {L : Leaders F} {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
 
-/-- On a run with everybody awake whose last event is at the horizon, the last cut is there. -/
-private theorem last_cut (hv : rho.ExecutionValid) (h0 : 0 ≤ rho.horizon) {v : V}
-    (hh : v ∉ rho.faultyAt rho.horizon) (ha : E.awake v rho.horizon = true) :
-    rho.cutTime rho.events.length = rho.horizon := by
-  have laws := (sysOf_laws O F V).trace ⟨E, rho⟩ hv
-  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (hv.tick_total v _ h0 le_rfl hh ha)
-  have hkl : k < rho.events.length := (List.getElem?_eq_some_iff.1 hk).1
-  refine le_antisymm (laws.cutTime_le_horizon _ le_rfl) ?_
-  have : rho.cutTime (k + 1) = rho.horizon := by simp only [Model.Run.cutTime, hk]; rfl
-  exact this.ge.trans (laws.cutTime_mono (k + 1) _ hkl le_rfl)
+omit [Fintype V] [DecidableEq V] in
+theorem appliedBy_nonneg (i : K.Idx) : 0 ≤ appliedBy K E i :=
+  mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
 
-/-- **Everything submitted at time zero is applied by `appliedBy`**: every table of what each
-honest node has finalized at the end of the run starts with one list `P` of requests, which
-contains every request submitted at time zero to somebody honest and awake. -/
-theorem applied_at_end (hc : 1 ≤ K.params.catchUp)
-    (hv : rho.ExecutionValid) (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
+omit [DecidableEq V] in
+theorem appliedBy_eq (rho : Run F E) (i : K.Idx) : appliedBy K E i =
+    healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) +
+      delays rho (deadline K i 0) + delays rho K.params.catchUp := by
+  unfold appliedBy healFrom delays
+  rw [max_self]
+  push_cast
+  ring
+
+/-- Every time of the run at which somebody is honest and awake is the time of a cut. -/
+theorem cut_at (hv : rho.ExecutionValid) {t : Time} (h0 : 0 ≤ t) (ht : t ≤ rho.horizon) {v : V}
+    (hh : v ∉ rho.faultyAt t) (ha : E.awake v t = true) :
+    ∃ j ≤ rho.events.length, rho.cutTime j = t := by
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (hv.tick_total v _ h0 ht hh ha)
+  refine ⟨k + 1, (List.getElem?_eq_some_iff.1 hk).1, ?_⟩
+  simp only [Model.Run.cutTime, hk]
+  rfl
+
+/-- **Everything submitted at time zero is applied by `appliedBy`.** There is a cut `k` at which `w`
+has finalized every request submitted at time zero to somebody honest and awake, and whose requests
+have their deadline by `appliedBy`. From then on, every table of an accepted chain that extends what
+an honest node has finalized starts with those requests. -/
+theorem applied (hc : 1 ≤ K.params.catchUp) (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : HealthyRows L K N rho i 0) (facts : NodeFacts K N rho)
     (service : HealthyService L K rho 0) (bound : FaultsBelow K dynasty N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
-    (late : appliedBy K rho i ≤ rho.horizon) {w : V} (hw : w ∉ rho.faultyAt rho.horizon) :
-    ∃ P, (∀ x, rho.point.SubmittedToSome x 0 →
-        (Valset.Request.decode (Fintype.card V) x).isSome → x ∈ P) ∧
-      ∀ v, HonestCut rho v rho.events.length →
-        ∀ H ∈ tablesOf dynasty N (finalChain (nodeAt N rho v rho.events.length)), P <+: H := by
+    (late : appliedBy K E i ≤ rho.horizon) {w : V} (hw : w ∉ rho.faultyAt (appliedBy K E i)) :
+    ∃ k, HonestCut rho w k ∧
+      takesEffect K dynasty (deadline K) N rho i 0 w k ≤ appliedBy K E i ∧
+      (∀ x, rho.point.SubmittedToSome x 0 →
+        (Valset.Request.decode (Fintype.card V) x).isSome →
+          x ∈ requests (finalChain (nodeAt N rho w k))) ∧
+      ∀ v j, HonestCut rho v j → appliedBy K E i ≤ rho.cutTime j → ∀ h,
+        finalChain (nodeAt N rho v j) <+: h → (∃ q, run N.P.fg h = some q) →
+        tablesOf dynasty N h ≠ [] ∧ ∀ H ∈ tablesOf dynasty N h,
+          requests (finalChain (nodeAt N rho w k)) <+: H := by
   have hΔ := E.ΔAC_pos
   have pos : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
   have hh0 : 0 ≤ healFrom K rho .final i 0 := add_nonneg (le_max_right _ _) (pos _)
   set t := healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) with ht
-  have hsum : appliedBy K rho i = t + delays rho (deadline K i 0) + delays rho K.params.catchUp :=
-    rfl
+  have hsum : appliedBy K E i = t + delays rho (deadline K i 0) + delays rho K.params.catchUp :=
+    appliedBy_eq rho i
   have h1 := pos (K.params.latency .final i)
   have h2 := pos (deadline K i 0)
   have h3 := pos K.params.catchUp
   have ht0 : 0 ≤ t := by linarith
-  have hth : t ≤ rho.horizon := by linarith
-  have honest : ∀ {s}, s ≤ rho.horizon → rho.point.HonestAt w s := fun hs hf =>
-    hw (rho.faultyAt_mono hs hf)
-  have hwt : HonestCut rho w ((reads rho).endCut t) := honestCut_endCut ht0 (honest hth)
+  have hta : t ≤ appliedBy K E i := by linarith
+  have honest : rho.point.HonestAt w t := fun hf => hw (rho.faultyAt_mono hta hf)
   have hct : rho.cutTime ((reads rho).endCut t) ≤ t :=
     Nat.findGreatest_spec (P := fun j => rho.cutTime j ≤ t) (Nat.zero_le _) ht0
-  have hend := last_cut hv (ht0.trans hth) hw (awake _ _)
-  obtain ⟨D, R, hD, hR, row⟩ := rows.fresh service bound led
-  refine ⟨requests (finalChain (nodeAt N rho w ((reads rho).endCut t))), fun x hx hd => ?_,
-    fun v hvc H hH => ?_⟩
-  · exact requested_iff.1 (rows.requested service bound led) x 0 t hx hd
-      (by rw [max_eq_right hh0]) hth w
-      ⟨honest hth, fun _ _ _ => awake _ _⟩
-  · obtain ⟨q, hq⟩ := run_of_dynasty (facts.final.accepted v _ hvc)
-    refine (effective_of_final hc hD hR row facts.final bound facts.head hwt le_rfl
-      ⟨hvc.2, fun _ _ _ => awake _ _⟩ ?_ List.prefix_rfl hq).2 H hH
+  have hwt : HonestCut rho w ((reads rho).endCut t) := honestCut_endCut ht0 honest
+  have hle : takesEffect K dynasty (deadline K) N rho i 0 w ((reads rho).endCut t) ≤
+      appliedBy K E i := by
     change max (rho.cutTime _) (healFrom K rho .final i 0) + delays rho (deadline K i 0) +
       delays rho K.params.catchUp ≤ _
-    rw [hend]
     have : max (rho.cutTime ((reads rho).endCut t)) (healFrom K rho .final i 0) ≤ t :=
       max_le hct (by linarith)
     linarith
+  obtain ⟨D, R, hD, hR, row⟩ := rows.fresh service bound led
+  refine ⟨_, hwt, hle, fun x hx hd => ?_, fun v j hvj hj h hh ⟨q, hq⟩ => ?_⟩
+  · exact requested_iff.1 (rows.requested service bound led) x 0 t hx hd
+      (by rw [max_eq_right hh0]) (hta.trans late) w ⟨honest, fun _ _ _ => awake _ _⟩
+  · exact effective_of_final hc hD hR row facts.final bound facts.head hwt hvj.1
+      ⟨hvj.2, fun _ _ _ => awake _ _⟩ (hle.trans hj) hh hq
 
 omit [DecidableEq V] in
 private theorem truncate_nodeAt [DecidableEq V] {b : Time} (hv : rho.ExecutionValid) {i : Nat}
@@ -128,7 +149,7 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
     (facts : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → NodeFacts K N rho)
     (eager : rho.log.EagerFrom rho.point 0) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG)
     (hfg : E.ΔFG ≤ delays rho K.params.fgDelay) {X : Finset V} (hX : X ≠ Finset.univ) {κ : Time}
-    (faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅) (hκ : appliedBy K rho i < κ)
+    (faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅) (hκ : appliedBy K E i < κ)
     (hκh : κ ≤ rho.horizon)
     (led : LedOn L K (rho.truncate (κ - 1)) .final i (readyFrom K (rho.truncate (κ - 1)) 0)
       (rho.truncate (κ - 1)).horizon)
@@ -142,14 +163,7 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
     congrArg (fun k : Fin (Fintype.card V) ≃ V => k.symm v) (rho.truncate_key _)
   have pos : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) E.ΔAC_pos.le
   have hκ0 : 0 ≤ κ - 1 := by
-    have h0 : 0 ≤ appliedBy K rho i := by
-      unfold appliedBy healFrom
-      have := pos (K.params.heal .final i)
-      have := pos (K.params.latency .final i)
-      have := pos (deadline K i 0)
-      have := pos K.params.catchUp
-      have := le_max_right (0 : Time) 0
-      linarith
+    have h0 := appliedBy_nonneg (K := K) (E := E) i
     linarith [Int.add_one_le_iff.2 (h0.trans_lt hκ)]
   have hb : κ - 1 ≤ rho.horizon := by linarith
   obtain ⟨ys, hs, hys⟩ := rho.truncate_split hv.sorted (κ - 1)
@@ -195,9 +209,15 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
       (fun k _ hk => by rw [efaulty]; exact none' _ (cut' _ hk))
       only' (fun u hu => List.mem_map.2 ⟨u, Finset.mem_toList.2 hu, rfl⟩)
       (fun v h => absurd h.1 (by omega))
-  obtain ⟨P, hP, h₀⟩ := applied_at_end hc hv' awake (rows rho' hv' hnc') facts' service' bound'
-    led ((Int.le_sub_one_of_lt hκ).trans ehor.ge) (w := w) (by
-      rw [efaulty, ehor, none' _ le_rfl]; exact Finset.notMem_empty _)
+  have hw' : ∀ t ≤ κ - 1, w ∉ rho'.faultyAt t := fun t ht => by
+    rw [efaulty, none' _ ht]; exact Finset.notMem_empty _
+  have hκ1 : appliedBy K E i ≤ κ - 1 := Int.le_sub_one_of_lt hκ
+  obtain ⟨k, -, -, hP, h₀⟩ := applied hc awake (rows rho' hv' hnc') facts' service' bound'
+    led (hκ1.trans ehor.ge) (hw' _ hκ1)
+  -- the last cut of the truncated run is at its horizon
+  have hend : κ - 1 ≤ rho'.cutTime rho'.events.length := by
+    obtain ⟨j, hj, e⟩ := cut_at hv' (hκ0.trans ehor.ge) le_rfl (hw' _ ehor.le) (awake w _)
+    exact (ehor.ge.trans e.ge).trans (laws'.cutTime_mono j _ hj le_rfl)
   refine faultsBelow_of_exits (j₀ := rho'.events.length) hβ hv dynasty_forward
     (facts rho hv hnc).final (facts rho hv hnc).grows hX (fun t => ?_) (fun k hk _ => ?_) only
     (fun u hu => hP _ ((rho.truncate_submittedToSome).2 (submitted u hu))
@@ -209,10 +229,12 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
   · rw [← Model.Run.truncate_cutTime hs (Nat.succ_le_of_lt hk)]
     exact none' _ (cut' _ hk)
   · rw [← truncate_nodeAt hv le_rfl v]
-    refine h₀ v ⟨le_rfl, ?_⟩
-    change v ∉ rho'.faultyAt _
-    rw [efaulty, none' _ (cut' _ le_rfl)]
-    exact Finset.notMem_empty _
+    have hvc : HonestCut rho' v rho'.events.length := ⟨le_rfl, by
+      change v ∉ rho'.faultyAt _
+      rw [efaulty, none' _ (cut' _ le_rfl)]
+      exact Finset.notMem_empty _⟩
+    exact (h₀ v _ hvc (hκ1.trans hend) _ List.prefix_rfl
+      (run_of_dynasty (facts'.final.accepted v _ hvc))).2
 
 end Run
 end Consensus.Goldilocks.DynastyRule
