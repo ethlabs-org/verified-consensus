@@ -10,7 +10,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 Kinds (a) and (r) (CONTRIBUTING "Statements") for three engine queries of the growing endpoint,
 at the population binding `Ss S = { S with vote := AsChainShape.stock }`:
-`Growing.ConfirmedQueryAt` (Healthy branch; the Sleepy branch's fields are
+`Growing.ConfirmedQueryAt` (on a Healthy run; its fields on a Sleepy run are
 `GoldilocksSleepyWitness.sleepyQuery_fields`), `Growing.HealthyPreparationQueryAt` (at bound
 `horizon`) and `Growing.OutageQueryAt`. Unlike the field witnesses of `Goldilocks/Refinement/Sleepy`
 and `Goldilocks/Refinement/Final`, these inhabit the structures at `K (Ss S) (As S A)` itself: the
@@ -60,18 +60,18 @@ theorem confirmedQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     (hcap : cap = .available ∨ cap = .stable) (idx : (K (Ss S) (As S A)).Idx) (gst t : Time)
     (hv : (Sys (goldilocks (Ss S)) V).Valid r)
     (hc : ¬ r.2.HashCollision)
-    (hh : (Sys (goldilocks (Ss S)) V).Healthy
+    (_hh : (Sys (goldilocks (Ss S)) V).Healthy
       (shapeProgress (goldilocks (Ss S)) V).toExternal (K (Ss S) (As S A)) gst r)
-    (hp : (Sys (goldilocks (Ss S)) V).prog
+    (_hp : (Sys (goldilocks (Ss S)) V).prog
       (shapeProgress (goldilocks (Ss S)) V) (K (Ss S) (As S A)) cap idx
       ((Sys (goldilocks (Ss S)) V).ready (K (Ss S) (As S A)) gst r) r.2.horizon r)
-    (ht : (Sys (goldilocks (Ss S)) V).heal (K (Ss S) (As S A)) cap idx gst r ≤ t)
+    (_ht : (Sys (goldilocks (Ss S)) V).heal (K (Ss S) (As S A)) cap idx gst r ≤ t)
     (hb : t + ((K (Ss S) (As S A)).params.latency cap idx : Time) * r.1.ΔAC ≤ r.2.horizon)
     (hr : ∃ v, r.2.point.Ready ((Sys (goldilocks (Ss S)) V).cDur (K (Ss S) (As S A)) r) v
       (t + ((K (Ss S) (As S A)).params.latency cap idx : Time) * r.1.ΔAC)) :
     ∃ Q : ConfirmedQueryAt (Ss S) (As S A) V, Q.run = r ∧ Q.cap = cap ∧ Q.index = idx ∧
       Q.gst = gst ∧ Q.query = t :=
-  ⟨⟨r, hn, cap, hcap, idx, gst, t, hv, hc, Or.inr (Or.inl ⟨hh, hp, ht⟩), hb, hr⟩,
+  ⟨⟨r, hn, cap, hcap, idx, gst, t, hv, hc, hb, hr⟩,
     rfl, rfl, rfl, rfl, rfl⟩
 
 theorem healthyPreparationQuery_applies {V : Type} [Fintype V] [DecidableEq V]
@@ -159,7 +159,7 @@ theorem healthyPreparation_fit (H : Time) (hH : 0 ≤ H) :
   have hr : (0 : Time) ≤ healthyResetSlack (Ss S) Q.index := Nat.cast_nonneg _
   nlinarith
 
-/-- (a) A `ConfirmedQueryAt` at `K (Ss S) (As S A)` on the Healthy branch: the two-validator run
+/-- (a) A `ConfirmedQueryAt` at `K (Ss S) (As S A)` on a Healthy run: the two-validator run
 with horizon `healT + latency·Δ`, `.available`, index 1, GST 0, query time `healT` (the heal
 point). -/
 theorem confirmedQuery_healthy :
@@ -176,8 +176,6 @@ theorem confirmedQuery_healthy :
   have hhor : rho.horizon = horizonT S A := congrArg EnvPoint.horizon hp
   let Q : ConfirmedQueryAt (Ss S) (As S A) (Fin 2) := ⟨⟨_, rho⟩, one_le_card, .available,
     Or.inl rfl, ⟨1, (As S A).deepAdmits_one⟩, 0, healT S A, hv, hc,
-    Or.inr (Or.inl ⟨hh, healthy_run_prog S A hp hs _ _,
-      by change max (0 : Time) 0 + _ * 2 ≤ healT S A; simp⟩),
     by rw [hhor]; change healT S A + _ * 2 ≤ horizonT S A; exact le_rfl,
     ⟨0, by change rho.point.Ready _ _ _; rw [hp]; exact point_ready _ _ _ _⟩⟩
   exact ⟨Q, rfl, hp, hs, rfl, rfl, rfl, rfl, hh⟩
