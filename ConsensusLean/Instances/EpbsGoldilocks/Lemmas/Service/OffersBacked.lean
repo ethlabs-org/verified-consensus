@@ -1,5 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledCut
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
@@ -342,8 +345,7 @@ section Run
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **At every cut every pooled attestation is well formed and signed in a part of a seen signed
-object.** -/
+/-- Every offer at a cut has a seen bid object and the proposer key is local. -/
 theorem offersOk_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     OffersOk (Reads.atCut r y k) := by
   induction k with
@@ -377,6 +379,99 @@ theorem offersOk_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
           simp only [Model.Run.step, Function.update_self]
           exact ih
         · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
+
+open Model in
+/-- The first duty at a slot boundary emits nothing. With an empty outbox it can only
+record forwarding wrappers, which change neither the inputs to proposal nor the seen list. -/
+theorem proposal_read_fields {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    {k : Nat} {y : V} {t : Time} (_he : r.2.events[k]? = some (.tick y t))
+    {ds₁ ds₂ : List Duty} {s : Nat}
+    (hd : (protoOf (epbsFamily ep) r.1).duties t = ds₁ ++ .propose s :: ds₂) :
+    let nd := r.2.stateBefore k y
+    let U := (r.2.runDuties y ⟨(protoOf (epbsFamily ep) r.1).clock nd.st t
+      (mempool r.2.inbox y t), nd.seen⟩ ds₁).1.st
+    let L := Reads.atCut r y k
+    U.seen = L.seen ∧ U.node.ac.envelopes = L.node.ac.envelopes ∧ U.key = L.key ∧
+      U.node.fg = L.node.fg ∧ U.node.ac.heads = L.node.ac.heads ∧
+      U.node.ac.offers = L.node.ac.offers ∧ U.node.ac.proposerKey = L.node.ac.proposerKey ∧
+      (params U).slot U.time = s ∧ U.time = t := by
+  classical
+  let nd := r.2.stateBefore k y
+  let P := (protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox y t)
+  have hpre : ds₁ = [.tick t] ∧ (params P).slot t = s ∧ t = (params P).ts s := by
+    change [Duty.tick t] ++
+      (if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then [.propose (t / (4 * r.1.ΔAC)).toNat] else []) ++
+      (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then [.offer ((t / (4 * r.1.ΔAC)).toNat + 1)] else []) ++
+      [.receive t, .release, .attest, .retry] = _ at hd
+    have hm : Duty.propose s ∈ ds₁ ++ .propose s :: ds₂ := List.mem_append_right _ List.mem_cons_self
+    rw [← hd] at hm
+    by_cases hb : t > 0 ∧ t % (4 * r.1.ΔAC) = 0 <;> simp only [hb, ↓reduceIte] at hd hm
+    swap
+    · split at hm <;> simp at hm
+    have h := hb
+    have ht := ProtocolBlocks.slot_eq (params P) h.1.le
+    change ((params P).slot t : Int) = t / (4 * r.1.ΔAC) at ht
+    have hs : s = (t / (4 * r.1.ΔAC)).toNat := by split at hm <;> simp at hm; exact hm
+    refine ⟨?_, by omega, ?_⟩
+    · cases ds₁ with
+      | nil => cases hd
+      | cons d ds =>
+        obtain ⟨rfl, htail⟩ := List.cons.inj hd
+        cases ds with
+        | nil => rfl
+        | cons d ds =>
+          have hmem : Duty.propose s ∈ ds.append (.propose s :: ds₂) :=
+            List.mem_append_right _ List.mem_cons_self
+          have htail' := (List.cons.inj htail).2
+          rw (config := {transparency := .default}) [← htail'] at hmem
+          split at hmem <;> simp at hmem
+    · change t = 4 * r.1.ΔAC * (s : Int)
+      rw [show (s : Int) = t / (4 * r.1.ΔAC) by omega, Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero h.2)]
+  obtain ⟨rfl, hs, ht⟩ := hpre
+  let Q := fun U : Local ep (pubOf r.1) => U.seen = nd.st.seen ∧
+    U.node.ac.envelopes = nd.st.node.ac.envelopes ∧ U.key = nd.st.key ∧
+    U.node.fg = nd.st.node.fg ∧ U.node.ac.heads = nd.st.node.ac.heads ∧
+    U.node.ac.offers = nd.st.node.ac.offers ∧ U.node.ac.proposerKey = nd.st.node.ac.proposerKey ∧
+    U.time = t ∧ U.atTick = true
+  suffices H : Q (r.2.dutyStep y ⟨P, nd.seen⟩ (.tick t)).1.st by
+    obtain ⟨h1,h2,h3,h4,h5,h6,h7,h8,-⟩ := H
+    exact ⟨h1,h2,h3,h4,h5,h6,h7,(congrArg (params P).slot h8).trans hs, h8⟩
+  have hem := AC.tick_slotStart (sp := params P) (eraseState P.node.ac)
+    (eraseFrame (Goldilocks.Node.frame P.node)) P.key (t := t) (by rw [hs]; exact ht)
+  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  split
+  swap
+  · exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  refine releaseAll_invariant (P := protoOf (epbsFamily ep) r.1) Q _ _ _ _ ?_ ?_
+  · intro L o ds ho hL
+    obtain ⟨m, parts, hc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp
+      (releaseAll_subset (P := protoOf (epbsFamily ep) r.1) _ _ _ _ _ ho)
+    rcases List.mem_append.mp hc with hc | hc
+    · change (m, parts) ∈ P.outbox ++ _ at hc
+      rcases List.mem_append.mp hc with hc | hc
+      · exact absurd hc (by rw [show P.outbox = [] from outbox_nil_atCut r hv y k]; intro h; cases h)
+      · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hc
+        change (m, parts) ∈ List.map _ (AC.tick (params P) (eraseState P.node.ac)
+          (eraseFrame (Goldilocks.Node.frame P.node)) t P.key).2 at hc
+        rw [hem] at hc; cases hc
+    obtain ⟨f, -, hf⟩ := List.mem_map.mp hc
+    obtain ⟨tm, hf'⟩ := forwardCandidate_msg f
+    have hfw : ∀ a, Forwarding (Obj.mk a m parts) := fun _ =>
+      ⟨tm, hf'.imp ((congrArg Prod.fst hf).symm.trans) fun ⟨a, ha⟩ =>
+        ⟨a, (congrArg Prod.fst hf).symm.trans ha⟩⟩
+    have hat : L.atTick = true := hL.2.2.2.2.2.2.2.2
+    change Q (Family.recordOwn L _ ds)
+    simp only [Family.recordOwn, Family.ingest, hat, ↓reduceIte, Family.retry]
+    rw (config := {transparency := .default}) [ite_eq_left (hfw _)]
+    unfold Family.release
+    dsimp only
+    split <;> exact hL
+  · change Q (Family.act P (.tick t)).1
+    simp only [Family.act, publish, transition, Goldilocks.Node.acCall]
+    have heq : ((epbsAC (params P)).step P.key P.node.ac (Goldilocks.Node.frame P.node) t
+        .tick).1 = eraseState P.node.ac := congrArg Prod.fst hem
+    rw (config := {transparency := .default}) [heq]
+    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end Run
 
