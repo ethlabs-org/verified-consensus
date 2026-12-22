@@ -50,7 +50,7 @@ abbrev handoverQuery [S.Stock] (hn : 1 ≤ Fintype.card V)
         S A V := by
   exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, .of_healthyOn
     (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hTh hh.1 hh.2.1
-      hh.2.2.1 hh.2.2.2.2.2.1, hh.2.1⟩
+      hh.2.2.1 hh.2.2.2.2.2.1⟩
 
 variable {S A V}
 
@@ -87,7 +87,7 @@ of the run's committees `voteK` from `r` through `b` (their committee facts are 
 `voteK_facts`). `t₁` is the later of the record cover's start and
 the drain `t_{r+k}`; both are at least `8Δ + 1` before the heal point (`handover_seed_cover_at`),
 and `t₁` does not depend on `b`. -/
-theorem handover_invariant_at
+theorem handover_invariant_at [S.Stock]
     (Q : HealthyPreparationQueryAt S A V) (h0 : 0 ≤ Q.heal)
     (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog

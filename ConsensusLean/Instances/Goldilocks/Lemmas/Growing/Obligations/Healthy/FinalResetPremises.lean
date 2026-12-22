@@ -66,7 +66,7 @@ theorem final_query_gap_at
 
 /-- **The reset premises and the placement of a final query, at a forwarding delay `ΔF` and a
 gap `c`**, under growing faults. -/
-theorem final_reset_premises_of_shared_within_at [S.Stock]
+theorem final_reset_premises_of_shared_within_at
     (Q : FinalQueryAt S A V)
     {c : Nat} (hc2 : 2 ≤ c)
     (h3c : 3 * c ≤ S.δt) (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c]) {ΔF : Time}
@@ -122,8 +122,6 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
           have := Q.run.1.ΔAC_pos
           push_cast; nlinarith) Q.bounded hc2 h3c
   have hb0 : (0 : Time) ≤ Q.run.2.horizon := by linarith only [hr0, h4B, hBh, hD]
-  have hf := healthy_preparation_faults_at Q.run Q.hn
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) le_rfl Q.count
   have hstart := simIni_eq_runStart S Q.run.2 Q.hn Q.valid ▸ hrun
   have hfacts := runCommittee_facts S Q.run.2 Q.hn Q.valid hs.noColl
   have hβ : (K S A).params.βK ≤ 1 / 2 := by
@@ -156,7 +154,7 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl
     ⟨hs.sync.deltaF, hs.sync.message, hs.sync.block, hs.sync.relay, hs.sync.signedRow,
-      hs.sync.hold_le⟩ hs.awake hf
+      hs.sync.hold_le⟩ hs.awake
     ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
     hrun.time_mono hcatch
     (fun y k hy hr hk => hs.noRestart y k hy hr hk)
