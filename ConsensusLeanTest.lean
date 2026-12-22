@@ -109,6 +109,7 @@ public import ConsensusLeanTest.Goldilocks.FG.FaultyFinalization
 public import ConsensusLeanTest.Goldilocks.FG.FinalityGate
 public import ConsensusLeanTest.Goldilocks.FG.Retention
 public import ConsensusLeanTest.Goldilocks.FG.Statements
+public import ConsensusLeanTest.Goldilocks.FGStore.BareForwarding
 public import ConsensusLeanTest.Goldilocks.FGStore.Coverage
 public import ConsensusLeanTest.Goldilocks.FGStore.Crossing
 public import ConsensusLeanTest.Goldilocks.FGStore.CrossingRejection
@@ -152,6 +153,7 @@ public import ConsensusLeanTest.Goldilocks.Run.LateRelease
 public import ConsensusLeanTest.Goldilocks.Run.Statements
 public import ConsensusLeanTest.Goldilocks.Run.TickOnce
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Chain
+public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Finalizes
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Premises
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Run
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.TickRun

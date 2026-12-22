@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.State
 public import ConsensusLean.Dynamic.Spec.Binding
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 
 public section
 
@@ -23,35 +24,23 @@ private theorem below_mono {n : Nat} {w : Weight (Fin n)} {F' F : Finset (Fin n)
   refine ⟨hf.1, lt_of_le_of_lt ?_ hf.2⟩
   exact_mod_cast mass_mono w h
 
+private theorem below_third {n : Nat} {w : Weight (Fin n)} {F : Finset (Fin n)}
+    (hf : Valset.Below w F (1 / 3)) : 3 * mass w F < total w := by
+  have hq : (3 : ℚ) * mass w F < total w := by linarith [hf.2]
+  exact_mod_cast hq
+
 private theorem weighted_honest {n : Nat} (p : Snapshot (Fin n)) (F : Finset (Fin n))
     (hf : Valset.Below p.weights F (1 / 3)) : Dynasty.quorum p (Finset.univ \ F) := by
-  have he : mass p.weights (Finset.univ \ F) + mass p.weights F = total p.weights := by
-    exact Finset.sum_sdiff (Finset.subset_univ F)
-  refine ⟨hf.1, ?_⟩
-  have hb : 3 * mass p.weights F < total p.weights := by
-    have hq : (3 : ℚ) * mass p.weights F < total p.weights := by linarith [hf.2]
-    exact_mod_cast hq
-  omega
+  have h : (2 * total p.weights + 2) / 3 ≤ mass p.weights (Finset.univ \ F) :=
+    FG.weighted_honest_quorum p.weights F (below_third hf)
+  exact ⟨hf.1, by omega⟩
 
 private theorem weighted_share {n : Nat} (p : Snapshot (Fin n)) (F S T : Finset (Fin n))
     (hf : Valset.Below p.weights F (1 / 3)) (hs : Dynasty.quorum p S)
     (ht : Dynasty.quorum p T) : ∃ v ∈ S ∩ T, v ∉ F := by
-  by_contra h
-  have hsub : S ∩ T ⊆ F := by
-    intro v hv
-    by_contra hvf
-    exact h ⟨v, hv, hvf⟩
-  have hi := mass_mono p.weights hsub
-  have hu : mass p.weights (S ∪ T) ≤ total p.weights :=
-    mass_mono p.weights (Finset.subset_univ _)
-  have he : mass p.weights (S ∪ T) + mass p.weights (S ∩ T) =
-      mass p.weights S + mass p.weights T := Finset.sum_union_inter
-  have hb : 3 * mass p.weights F < total p.weights := by
-    have hq : (3 : ℚ) * mass p.weights F < total p.weights := by linarith [hf.2]
-    exact_mod_cast hq
-  have := hs.2
-  have := ht.2
-  omega
+  have hS : (2 * total p.weights + 2) / 3 ≤ mass p.weights S := by have := hs.2; omega
+  have hT : (2 * total p.weights + 2) / 3 ≤ mass p.weights T := by have := ht.2; omega
+  exact FG.weighted_quorum_share p.weights F S T (below_third hf) hS hT
 
 /-- Dual-quorum configurations are compatible exactly when they share one frozen
 snapshot. -/
