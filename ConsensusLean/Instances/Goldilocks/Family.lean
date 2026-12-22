@@ -38,8 +38,8 @@ noncomputable def atNode (S : Setup) (pub : Public) {α : Type} (st : PubState S
     PubState S pub × α :=
   if hn : 1 ≤ pub.n then (fun _ => (f hn (st hn)).1, (f hn (st hn)).2) else (st, none')
 
-/-- The role that a queued body is signed in: a decodable head vote in the vote role of its own slot,
-whenever it is released; everything else in `.poll`. -/
+/-- The role that a queued body is signed in: a decodable head vote in the vote role of its own
+slot, whenever it is released; everything else in `.poll`. -/
 def pollRole (B : VoteBinding) (n : Nat) : Body → ShapeRole B.Kind
   | .vote w _ => match decodeVote n w with
     | some v => B.voteRole v.slot

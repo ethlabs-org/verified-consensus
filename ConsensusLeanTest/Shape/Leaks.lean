@@ -298,7 +298,7 @@ omit [DecidableEq V] in
 /-- `familyC`'s duties leave the state unchanged. -/
 theorem familyC_act (conf : Bool) (st : (protoOf (compiled (familyC conf)) E).State)
     (d : (protoOf (compiled (familyC conf)) E).Duty) :
-    (Shape.send ((familyC conf) (pubOf E)) st d).1 = st := by
+    ((protoOf (compiled (familyC conf)) E).act st d).1 = st := by
   cases d <;> rfl
 
 omit [DecidableEq V] in

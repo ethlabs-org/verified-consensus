@@ -457,6 +457,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmStatusSt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WrapLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Settlement
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.AnchoredFrames
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastLocks

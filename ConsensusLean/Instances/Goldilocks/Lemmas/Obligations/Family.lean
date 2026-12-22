@@ -58,7 +58,8 @@ private theorem act_eq :
     | none => rfl
     | some x =>
       exact congrArg (fun r => [(r, _)])
-        (congrArg (Option.getD · _) (Simulation.candidateRole_item S.vote pub.n (.propose s hs) _)).symm
+        (congrArg (Option.getD · _)
+          (Simulation.candidateRole_item S.vote pub.n (.propose s hs) _)).symm
   | act s k => rfl
   | poll t =>
     refine Eq.trans ?_ (compile_act (goldilocks S pub) st _).symm

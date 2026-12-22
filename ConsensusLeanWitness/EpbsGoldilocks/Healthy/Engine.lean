@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Duty
 
 @[expose] public section
@@ -19,21 +20,21 @@ variable {es : List (Event VH PH.Object)}
 theorem dutyStep_eq {v : VH} {S S' : Sym} {rc rc' : List (Family.ReleaseCheck N)}
     {E : List PH.Object} {d : PH.Duty} {cands : List (Family.Candidate N)}
     (hsel : baseH.ownKey v ∈ baseH.sel (PH.role d))
-    (hact : PH.act (S.loc rc) d = (S'.loc rc', cands)) :
+    (hact : Family.act (S.loc rc) d = (S'.loc rc', cands)) :
     (runH es hz).dutyStep v (S.nd rc E) d =
       releaseAll PH hashH (baseH.ownKey v) (S'.nd rc' E)
-        ((runH es hz).signedCandidate v d cands) := by
-  unfold Run.dutyStep
+        ((runH es hz).signedMsgs v d cands) := by
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   rw [ite_eq_left (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role d) from hsel)]
-  change releaseAll PH hashH (baseH.ownKey v) ⟨(PH.act (S.loc rc) d).1, E⟩
-    ((runH es hz).signedCandidate v d (PH.act (S.loc rc) d).2) = _
+  change releaseAll PH hashH (baseH.ownKey v) ⟨(Family.act (S.loc rc) d).1, E⟩
+    ((runH es hz).signedMsgs v d (Family.act (S.loc rc) d).2) = _
   rw [hact]
   rfl
 
 theorem dutyStep_skip {v : VH} {S : Sym} {rc : List (Family.ReleaseCheck N)}
     {E : List PH.Object} {d : PH.Duty} (hsel : baseH.ownKey v ∉ baseH.sel (PH.role d)) :
     (runH es hz).dutyStep v (S.nd rc E) d = (S.nd rc E, []) := by
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   exact ite_eq_right (show (runH es hz).ownKey v ∉ (runH es hz).sel (PH.role d) from hsel)
 
 theorem releaseAll_nil (k : Key pubH) (nd : Model.Node PH) : 
@@ -62,15 +63,15 @@ theorem releaseAll_cons {k : Key pubH} {S S' : Sym} {rc rc' : List (Family.Relea
 /-- A signed candidate list. -/
 theorem signedCandidate_eq {v : VH} {d : PH.Duty} (hsel : baseH.ownKey v ∈ baseH.sel (PH.role d))
     (cands : List (Model.Msg PH.Item PH.Body × List PH.Object))
-    (hc : ∀ c ∈ cands, baseH.ownKey v ∈ baseH.sel (PH.candidateRole d c.1)) :
-    (runH es hz).signedCandidate v d cands =
-      cands.map fun c => .mk (.signed (baseH.ownKey v) (PH.candidateRole d c.1)) c.1 c.2 := by
-  unfold Run.signedCandidate
+    (hc : ∀ c ∈ cands, baseH.ownKey v ∈ baseH.sel (Wire.signRole c.1)) :
+    (runH es hz).signedMsgs v d cands =
+      cands.map fun c => .mk (.signed (baseH.ownKey v) (Wire.signRole c.1)) c.1 c.2 := by
+  unfold Run.signedMsgs
   rw [ite_eq_left (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role d) from hsel)]
   induction cands with
   | nil => rfl
   | cons c cs ih =>
-    rw [List.filterMap_cons_some (b := (Obj.mk (.signed (baseH.ownKey v) (PH.candidateRole d c.1))
+    rw [List.filterMap_cons_some (b := (Obj.mk (.signed (baseH.ownKey v) (Wire.signRole c.1))
       c.1 c.2 : PH.Object)) (by exact ite_eq_left (hc c List.mem_cons_self)),
       ih (fun c' h => hc c' (List.mem_cons_of_mem _ h))]
     rfl

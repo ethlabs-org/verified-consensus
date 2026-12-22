@@ -588,7 +588,8 @@ theorem fgDue_eq_false (v : V) : ∀ i, (stateAt S rho hn v i).fgDue = false
                       exact hh
                     | pollPropose t =>
                       erw [Model.Run.dutyStep_send]
-                      simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) =
+                      simp only [
+                        show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) =
                           .poll from rfl,
                         hsel, ↓reduceIte]
                       exact hh

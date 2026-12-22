@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Events
 import ConsensusLean.Lemmas.Model.Candidates
 
@@ -114,8 +115,8 @@ theorem process_item {k : Fin pub2.n} {L : Loc} (h : Inv bid1 it2 k false 4 R L)
   rfl
 
 theorem signed_item (hs : it2.slot = 1) :
-    base2.signedCandidate 0 (.propose 1) [(Msg.item it2, cs2)] = [oItemE] := by
-  have : base2.signedCandidate 0 (.propose 1) [(Msg.item it2, cs2)] =
+    base2.signedMsgs 0 (.propose 1) [(Msg.item it2, cs2)] = [oItemE] := by
+  have : base2.signedMsgs 0 (.propose 1) [(Msg.item it2, cs2)] =
       [.mk (.signed k0 (.proposer it2.slot)) (.item it2) cs2] := rfl
   rw [this, hs]
   rfl
@@ -133,7 +134,7 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
       Inv bid1 it2 k0 true 4 (Rs {R with blocks := (B2, 4) :: R.blocks}
         (base2.dutyStep 0 nd (.propose 1)).1.seen) (base2.dutyStep 0 nd (.propose 1)).1.st := by
   have hsel : base2.ownKey 0 ∈ base2.sel (P2.role (.propose 1)) := Finset.mem_singleton_self _
-  have hact2 : (P2.act nd.st (.propose 1)).2 = [(.item it2, cs2)] := by
+  have hact2 : (Family.act nd.st (.propose 1)).2 = [(.item it2, cs2)] := by
     obtain ⟨st, seen⟩ := nd
     have hrt := h.rt
     change st = L0t at hst
@@ -143,10 +144,11 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
     rw [hst]; exact (List.mem_filter.1 hc).1
   have hrel : releasable nd.seen oItemE = true :=
     List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs x hx))
-  have hA : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE])) (P2.act nd.st (.propose 1)).1 :=
+  have hA : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE]))
+      (Family.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
   let ds := digests (P := P2) hash2 oItemE
-  let K := Family.noteProposals (P2.act nd.st (.propose 1)).1 [oItem] ds
+  let K := Family.noteProposals (Family.act nd.st (.propose 1)).1 [oItem] ds
   have hK : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE])) K := hA.noteProposals _ _
   have hn : oItem ∉ K.seen := fun hm => by
     have := (hK.seen _ hm).self
@@ -156,11 +158,11 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
     (parts_mem_closure nd.seen oItemE _ (Obj.Contains.refl _)) (digests_ok oItemE)
     (fun h => by cases h)
   obtain ⟨hb, -⟩ := ingest_item hK hit hbk hbo hn
-  erw [Run.dutyStep_eq, ite_eq_left_of_eq_true _ _ (eq_true hsel), hact2, signed_item hit.slot]
+  erw [Run.dutyStep_msgs, ite_eq_left_of_eq_true _ _ (eq_true hsel), hact2, signed_item hit.slot]
   simp only [Model.releaseAll]
   erw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
   refine ⟨rfl, ?_⟩
-  have e : P2.recordOwn (P2.act nd.st (.propose 1)).1 oItemE (digests base2.hash oItemE) =
+  have e : P2.recordOwn (Family.act nd.st (.propose 1)).1 oItemE (digests base2.hash oItemE) =
       Family.release (Family.ingest K oItem ds) := by
     refine (recordOwn_item _ _).trans ?_
     dsimp only
@@ -229,6 +231,9 @@ theorem not_mem_carried {n : Nat} {Role Item Body : Type} (o : Obj n Role Item B
   have h2 := Obj.carried_size_lt o
   omega
 
+-- The proofs below use duty steps and deliveries only through their lemmas.
+attribute [local irreducible] Run.dutyStep Run.deliver
+
 set_option maxHeartbeats 800000 in
 -- The receive step releases the outbox, then the forwarding queue: matching the node after both
 -- batches and the release duty takes between 400k and 800k heartbeats.
@@ -268,47 +273,47 @@ theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.
         (digests (P := P2) hash2 oItemE)).outbox := by
     rw [heq]; exact hcsm
   have hrecv : Inv bid1 it2 k1 true 4 (Rs R' (nd.seen ++ [oItemE]))
-        (P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1 ∧
+        (Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1 ∧
       OutGood bid1 it2 true (Rs R' (nd.seen ++ [oItemE]))
-        (P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).2 := by
+        (Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).2 := by
     erw [act_receive_deliver _ h.inbox]; exact ⟨hV.flush, hV.outbox_good⟩
   let X := Family.process (deliveryState nd.st ((4 : Nat) : Int)) oItem
     (digests (P := P2) hash2 oItemE)
-  have hout : (P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).2 =
+  have hout : (Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).2 =
       X.outbox ++ X.forwards.map Family.forwardCandidate := by
     erw [act_receive_deliver _ h.inbox]
     rfl
   have hsel : base2.ownKey 1 ∈ base2.sel (P2.role (.receive ((4 : Nat) : Int))) :=
     Finset.mem_univ _
-  have hsplit : base2.signedCandidate 1 (.receive ((4 : Nat) : Int))
-      (P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).2 =
-      base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox ++
-        base2.signedCandidate 1 (.receive ((4 : Nat) : Int))
+  have hsplit : base2.signedMsgs 1 (.receive ((4 : Nat) : Int))
+      (Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).2 =
+      base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox ++
+        base2.signedMsgs 1 (.receive ((4 : Nat) : Int))
           (X.forwards.map Family.forwardCandidate) := by
     rw [hout]
-    unfold Run.signedCandidate
+    unfold Run.signedMsgs
     rw [ite_eq_left_of_eq_true _ _ (eq_true hsel), ite_eq_left_of_eq_true _ _ (eq_true hsel),
       ite_eq_left_of_eq_true _ _ (eq_true hsel)]
     exact List.filterMap_append
   have hcands := signed_good (v := 1) (d := .receive ((4 : Nat) : Int)) hrecv.1.item hrecv.2
-  have hgood : ∀ c ∈ base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox ++
-      base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) (X.forwards.map Family.forwardCandidate),
+  have hgood : ∀ c ∈ base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox ++
+      base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) (X.forwards.map Family.forwardCandidate),
       ObjGood bid1 it2 true c := fun c hc => hcands c (hsplit ▸ hc)
-  have hrel : ∀ c ∈ base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox,
+  have hrel : ∀ c ∈ base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox,
       releasable (nd.seen ++ [oItemE]) c = true := by
     intro c hc
-    obtain ⟨m, cs', hm, -, -, rfl⟩ := base2.mem_signedCandidate.1 hc
+    obtain ⟨m, cs', hm, -, -, rfl⟩ := base2.mem_signedMsgs.1 hc
     exact List.all_eq_true.2 fun x hx => decide_eq_true (hV.syncO _ hm x hx)
-  have hin : oEnvE cs ∈ base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox :=
-    (base2.mem_signedCandidate).2 ⟨Msg.data (Wire.Body.ac (Message.envelope P2env)), cs, hVo,
+  have hin : oEnvE cs ∈ base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox :=
+    (base2.mem_signedMsgs).2 ⟨Msg.data (Wire.Body.ac (Message.envelope P2env)), cs, hVo,
       Finset.mem_univ _, Finset.mem_univ _, rfl⟩
   obtain ⟨u, hu, h1, r1⟩ := releaseAll_env (R := R') _
-    ⟨(P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
+    ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
       nd.seen ++ [oItemE]⟩ (fun c hc => hgood c (List.mem_append_left _ hc)) hrel
     hrecv.1 hin (fun hm => by
       exfalso
       have hseen :
-          (P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1.seen =
+          (Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1.seen =
           (Family.process (deliveryState nd.st ((4 : Nat) : Int)) oItem
             (digests (P := P2) hash2 oItemE)).seen := by
         erw [act_receive_deliver _ h.inbox]; rfl
@@ -325,28 +330,28 @@ theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.
   have hd1 : base2.dutyStep 1 ⟨P2.process nd.st oItemE (digests base2.hash oItemE),
       nd.seen ++ [oItemE]⟩ (.receive ((4 : Nat) : Int)) =
       ((releaseAll P2 hash2 (base2.ownKey 1) (releaseAll P2 hash2 (base2.ownKey 1)
-        ⟨(P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
-          nd.seen ++ [oItemE]⟩ (base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox)).1
-        (base2.signedCandidate 1 (.receive ((4 : Nat) : Int))
+        ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
+          nd.seen ++ [oItemE]⟩ (base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox)).1
+        (base2.signedMsgs 1 (.receive ((4 : Nat) : Int))
           (X.forwards.map Family.forwardCandidate))).1,
       (releaseAll P2 hash2 (base2.ownKey 1)
-        ⟨(P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
-          nd.seen ++ [oItemE]⟩ (base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox)).2 ++
+        ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
+          nd.seen ++ [oItemE]⟩ (base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox)).2 ++
       (releaseAll P2 hash2 (base2.ownKey 1) (releaseAll P2 hash2 (base2.ownKey 1)
-        ⟨(P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
-          nd.seen ++ [oItemE]⟩ (base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox)).1
-        (base2.signedCandidate 1 (.receive ((4 : Nat) : Int))
+        ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
+          nd.seen ++ [oItemE]⟩ (base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox)).1
+        (base2.signedMsgs 1 (.receive ((4 : Nat) : Int))
           (X.forwards.map Family.forwardCandidate))).2) := by
-    erw [Run.dutyStep_eq, ite_eq_left_of_eq_true _ _ (eq_true hsel), hsplit]
+    erw [Run.dutyStep_msgs, ite_eq_left_of_eq_true _ _ (eq_true hsel), hsplit]
     exact Consensus.Model.releaseAll_append ..
   rw [hd1]
   have g1 : ∀ o ∈ (releaseAll P2 hash2 (base2.ownKey 1)
-        ⟨(P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
-          nd.seen ++ [oItemE]⟩ (base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox)).2 ++
+        ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
+          nd.seen ++ [oItemE]⟩ (base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox)).2 ++
       (releaseAll P2 hash2 (base2.ownKey 1) (releaseAll P2 hash2 (base2.ownKey 1)
-        ⟨(P2.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
-          nd.seen ++ [oItemE]⟩ (base2.signedCandidate 1 (.receive ((4 : Nat) : Int)) X.outbox)).1
-        (base2.signedCandidate 1 (.receive ((4 : Nat) : Int))
+        ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
+          nd.seen ++ [oItemE]⟩ (base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox)).1
+        (base2.signedMsgs 1 (.receive ((4 : Nat) : Int))
           (X.forwards.map Family.forwardCandidate))).2, ObjGood bid1 it2 true o := by
     intro o ho
     rcases List.mem_append.mp ho with ho | ho

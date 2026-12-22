@@ -72,7 +72,8 @@ theorem signedCandidate_act (v : V) (st : (protoOf (compiled F) E).State)
   change rho.signedCandidate v d ((send (F (pubOf E)) st d).2.map _) = _
   exact ite_congr rfl (fun _ => List.filterMap_map) fun _ => rfl
 
-theorem signedSends_nil (v : V) (d : (protoOf (compiled F) E).Duty) : rho.signedSends v d [] = [] := by
+theorem signedSends_nil (v : V) (d : (protoOf (compiled F) E).Duty) :
+    rho.signedSends v d [] = [] := by
   unfold signedSends
   exact ite_self _
 

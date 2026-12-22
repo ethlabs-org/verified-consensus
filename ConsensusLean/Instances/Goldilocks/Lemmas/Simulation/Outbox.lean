@@ -537,7 +537,8 @@ theorem dutyStep_act (v : V) (nd : Model.Node (Model.protoOf (compiled (goldiloc
     rho.dutyStep v nd (.act s k) = (nd, []) := by
   erw [Model.Run.dutyStep_send]
   split
-  · have h0 : rho.signedSends v (.act s k) (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.act s k)).2 = [] := by
+  · have h0 : rho.signedSends v (.act s k)
+        (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.act s k)).2 = [] := by
       unfold Model.Run.signedSends
       split <;> rfl
     dsimp only
