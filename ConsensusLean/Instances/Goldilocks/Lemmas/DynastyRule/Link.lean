@@ -213,6 +213,26 @@ theorem firstAccepts (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionVali
     · exact hfirst l (hl.trans_le ((L.mono hm).trans h1)) _
         (L.local_.antitone (L.before m hu.1 l hl) hyu) hacc'
 
+/-- **A block accepted in the trace is held by an honest node of the run**, at the end of the
+event. -/
+theorem accepted_held (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {y : Fin N.P.n}
+    {k : Nat} {X : N.A.Blk} (hy : y ∈ H (tr.time k)) (hX : tr.AcceptAt y k X) :
+    ∃ u i, HonestCut rho u i ∧ X ∈ (nodeAt N rho u i).fg.tree := by
+  obtain ⟨i, hi, -, h2, ht⟩ := L.event k (by rw [hX.2]; exact Option.some_ne_none _)
+  have laws := (Model.sysOf_laws O F V).trace ⟨E, rho⟩ hv
+  have h0 := L.local_.time_nonneg k
+  have hb := L.before (i + 1) hi
+  rw [← ht] at hb
+  obtain ⟨-, -, -, -, -, -, hbl, -⟩ := Store.onBlock_fields (L.step hy hX)
+  have hX1 : X ∈ (tr.state y (k + 1)).fg.tree := by
+    change _ = _
+    rw [hbl, Function.update_self]
+  have hs := L.state (i + 1) hi (rho.key (Fin.cast hn y))
+  rw [own_key] at hs
+  refine ⟨rho.key (Fin.cast hn y), i + 1, ⟨hi, ?_⟩, hs ▸ (L.advances h0 hb hy h2).1 hX1⟩
+  rw [ht] at hy
+  exact (L.honest _ (laws.cutTime_le_horizon (i + 1) hi) _).1 ((own_key rho hn y).symm ▸ hy)
+
 /-! ## The bounds, in the terms of the proofs -/
 
 section Bounds

@@ -1261,8 +1261,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Examples
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Exits
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.FinalWindows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Fresh
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Healthy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.HealthyFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
@@ -2081,6 +2083,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.G
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
 public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main
+public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Endpoint

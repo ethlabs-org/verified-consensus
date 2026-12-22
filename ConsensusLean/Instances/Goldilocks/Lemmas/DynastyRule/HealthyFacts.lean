@@ -1,12 +1,16 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealthyFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -16,7 +20,8 @@ public section
 `compiled_quorumFacts`: on a valid run without a hash collision, the bound on the tables in use
 (`FaultsBelow`) gives all four facts that the healthy proofs use about the quorum rule and the
 faulty validators (`QuorumFacts`). It needs nothing else of the healthy regime, and it does not
-bound the number of faulty validators. -/
+bound the number of faulty validators. `compiled_healthyFacts` adds the healthy service and gives
+`HealthyFacts`, the premise of the healthy and healed rows. -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open FG TableRule ProtocolBlocks Consensus.Goldilocks.Store
@@ -93,6 +98,25 @@ theorem compiled_quorumFacts {K : Advert} (hβ : K.params.β ≤ 1 / 3)
       (noCollRun_simTraceAt (withDynasties S) rho hn hv hc) hrun.genesis_root_ok
       (fun y => Compose.requirements_from _ (hrun.vstart y)) hy hX)
     (L.tablesBelow hv hβ bound b)
+
+/-- **The healthy regime of Goldilocks with dynasties gives `HealthyFacts`**: the healthy service
+from GST `gst` and the bound on the tables in use, on a valid run without a hash collision. -/
+theorem compiled_healthyFacts (A : ContractAssumptions (withDynasties S))
+    (rho : Model.Run (compiled (goldilocks (withDynasties S))) E) (hn : 1 ≤ Fintype.card V)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {gst : Time}
+    (service : HealthyService (shapeLeaders (withDynasties S)) (goldilocksAdvert A) rho gst)
+    (bound : FaultsBelow (goldilocksAdvert A) dynasty
+      (compiledHost (withDynasties S) (pubOf E) hn) rho) :
+    Generic.HealthyFacts (goldilocksRunMap (withDynasties S) rho hn hv)
+      (Obligations.K (withDynasties S) A) gst := by
+  obtain ⟨sync, awake, fg, com⟩ := service
+  have hβ : (goldilocksAdvert A).params.β ≤ 1 / 3 :=
+    (Obligations.meetsObligations_optimalFaultTolerance (withDynasties S) A).β_eq.le
+  have q := compiled_quorumFacts hβ rho hn hv hc bound rho.horizon
+  refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _ _).2 sync, awake, fg, ?_,
+    q.faulty, q.pass, q.agree, q.entry⟩
+  rw [← selected_eq (shapeLeaders_observes (withDynasties S)) rho] at com
+  exact com
 
 end Run
 end Consensus.Goldilocks.DynastyRule
