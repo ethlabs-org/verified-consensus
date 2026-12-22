@@ -20,7 +20,12 @@ Libraries: every lakefile target is a configured lib, a fixture lib or a tool (`
   `[checks].extra_build_targets`; no module of another lib may import it (FAIL[separate]); its modules get
   every source-level check here but are left out of `--inventory-out` and `--graph-out`, the lists of what
   check.sh builds and checks against build output.
-Layers: every module except a generated root is in exactly one `[[layer]]`: prefixes never overlap.
+Layers: every module except a generated root is in exactly one `[[layer]]`: that of the longest prefix covering it.
+  So a prefix may name a folder and another layer may list a few of its modules (a listed prefix). Fails as config:
+  two equal prefixes; a prefix inside one of its own layer (redundant); an overlap with a trusted or protected
+  layer; a folder prefix of a layer with `sorry`, `expose`, `may_import_roots` or `may_import_all` (a new file would
+  get the permission unasked); and a listed prefix that decides the layer of no module (a renamed or deleted file,
+  which would otherwise fall into the folder's layer unnoticed).
   `allow` lists the layers directly below a layer; the lists are acyclic. A module may import the listed layers and
   every layer they allow, transitively (the closure is computed here), so the direct rule bounds the whole import
   closure. `--closure-base REV` prints the layer pairs gained and lost against REV's configuration (a report).
@@ -403,10 +408,25 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         for p in l["prefixes"]:
             for q, o in owner_of.items():
                 if under(p, q) or under(q, p):
-                    fails.append(f"FAIL[config] prefix {p} (layer {l['name']}) overlaps {q} (layer {o}): a module would map to two layers")
+                    what = f"FAIL[config] prefix {p} (layer {l['name']}) overlaps {q} (layer {o})"
+                    outer = layers[o if under(p, q) else l["name"]]
+                    if p == q:
+                        fails.append(f"{what}: a module would map to two layers")
+                    elif any(x.get(k) is True for x in (l, layers[o]) for k in ("trusted", "protected")):
+                        fails.append(f"{what}: a trusted or protected layer shares no folder")
+                    elif flags := [k for k in ("sorry", "expose", "may_import_roots", "may_import_all") if outer.get(k) is True]:
+                        fails.append(f"{what}: layer {outer['name']} has {flags[0]}, which a new file in the folder would get")
             owner_of[p] = l["name"]
+    def prefix_of(m):  # the longest prefix covering m decides its layer
+        while m not in owner_of and "." in m:
+            m = m.rpartition(".")[0]
+        return m if m in owner_of else None
     def layer_of(m):
-        return next((o for p, o in owner_of.items() if under(m, p)), None)
+        return owner_of.get(prefix_of(m))
+    listed = {p: q for p in owner_of if "." in p and (q := prefix_of(p.rpartition(".")[0]))}  # -> its folder prefix
+    for p, q in listed.items():
+        if owner_of[p] == owner_of[q]:
+            fails.append(f"FAIL[config] prefix {p} (layer {owner_of[p]}) is redundant: {q} already puts it there")
     allow = {n: set(l["allow"]) for n, l in layers.items()}
     for n, a in allow.items():
         for x in sorted(a):
@@ -548,6 +568,11 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                 fails.append(f"FAIL[layer] {m}: in no layer (boundaries.toml [[layer]] prefixes)")
             elif "Proofs" in comps and layer[m] in trusted_reach:
                 fails.append(f"FAIL[config] {m}: a component named Proofs (exempt in check-decls) in layer {layer[m]}, reachable from a trusted layer")
+    deciding = {prefix_of(m) for m in layer}
+    for p, q in listed.items():
+        if p not in deciding:
+            fails.append(f"FAIL[config] prefix {p} (layer {owner_of[p]}) decides the layer of no module: a file moved from it "
+                         f"would fall into layer {owner_of[q]} of {q}")
     for n, e in sorted(entry.items()):
         if any(layer.get(m) == n for m in owner) and e not in owner:
             fails.append(f"FAIL[milestone] layer {n} has modules but no entry module {e}")

@@ -261,6 +261,167 @@ edit."boundaries.toml" = [['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas",
 expect = "FAIL[config] prefix Fx.Spec.B (layer Lemmas) overlaps Fx.Spec (layer Spec)"
 edit."boundaries.toml" = [['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas", "Fx.Spec.B"]']]
 
+# Folder prefixes: Fx.Lemmas is the layer Lemmas, and the layer Low lists modules inside it.
+# Passes: the listed module L is in Low, and the new file K needs no entry: it is in the folder's layer.
+[FolderNewFile]
+files."Fx/Lemmas/K.lean" = "module\n\npublic import Fx.Lemmas.M\n\ntheorem k : S := m\n"
+edit."Fx.lean" = [['public import Fx.Lemmas.L', "public import Fx.Lemmas.K\npublic import Fx.Lemmas.L"]]
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+# The longest prefix decides, not the first: N is in Low, below Lemmas.
+[FolderListedImportsUp]
+expect = "FAIL[import] Fx.Lemmas.L (layer Lemmas) imported by Fx.Lemmas.N (layer Low)"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.N"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+# The new file K is in the folder's layer, so a listed module may not import it.
+[FolderListedImportsNewFile]
+expect = "FAIL[import] Fx.Lemmas.K (layer Lemmas) imported by Fx.Lemmas.L (layer Low)"
+files."Fx/Lemmas/K.lean" = "module\n\npublic import Fx.Statements.S\n\ntheorem k : S := rfl\n"
+files."Fx/Lemmas/L.lean" = "module\n\npublic import Fx.Lemmas.K\n\ntheorem l : S := x\n"
+edit."Fx.lean" = [['public import Fx.Lemmas.L', "public import Fx.Lemmas.K\npublic import Fx.Lemmas.L"]]
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+# Passes: a listed folder may hold a module of the outer layer again (E imports M of Lemmas).
+[FolderInsideListed]
+files."Fx/Lemmas/D/E.lean" = "module\n\npublic import Fx.Lemmas.M\n\ntheorem e : S := m\n"
+files."Fx/Lemmas/D/F.lean" = "module\n\npublic import Fx.Statements.S\n\ntheorem f : S := rfl\n"
+edit."Fx.lean" = [['public import Fx.Lemmas.L', "public import Fx.Lemmas.D.E\npublic import Fx.Lemmas.D.F\npublic import Fx.Lemmas.L"]]
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas", "Fx.Lemmas.D.E"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.D", "Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderListedTwice]
+expect = "FAIL[config] prefix Fx.Lemmas.L (layer Low) overlaps Fx.Lemmas.L (layer Lemmas): a module would map to two layers"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderRedundant]
+expect = "FAIL[config] prefix Fx.Lemmas.M (layer Lemmas) is redundant: Fx.Lemmas already puts it there"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas", "Fx.Lemmas.M"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+# A renamed file must not fall into the folder's layer unnoticed.
+[FolderStaleListed]
+expect = "FAIL[config] prefix Fx.Lemmas.Old (layer Low) decides the layer of no module"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.Old"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderSorry]
+expect = "FAIL[config] prefix Fx.Lemmas.L (layer Low) overlaps Fx.Lemmas (layer Lemmas): layer Lemmas has sorry"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderImportAll]
+expect = "FAIL[config] prefix Fx.Lemmas.L (layer Low) overlaps Fx.Lemmas (layer Lemmas): layer Lemmas has may_import_all"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+may_import_all = true
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderImportRoots]
+expect = "FAIL[config] prefix Fx.Lemmas.L (layer Low) overlaps Fx.Lemmas (layer Lemmas): layer Lemmas has may_import_roots"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+may_import_roots = true
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderTrustedInside]
+expect = "FAIL[config] prefix Fx.Lemmas.L (layer Low) overlaps Fx.Lemmas (layer Lemmas): a trusted or protected layer shares no folder"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+trusted = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
+[FolderProtectedInside]
+expect = "FAIL[config] prefix Fx.Lemmas.L (layer Low) overlaps Fx.Lemmas (layer Lemmas): a trusted or protected layer shares no folder"
+edit."boundaries.toml" = [['''prefixes = ["Fx.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''', '''prefixes = ["Fx.Lemmas"]
+allow = ["Low"]
+
+[[layer]]
+name = "Low"
+prefixes = ["Fx.Lemmas.L"]
+protected = true
+allow = ["Init", "ToMathlib", "Spec", "Statements"]''']]
+
 [UnknownLayer]
 expect = "FAIL[config] layer Test: allow entry Nope is not another layer"
 edit."boundaries.toml" = [['"Main", "Sol"]', '"Main", "Sol", "Nope"]']]

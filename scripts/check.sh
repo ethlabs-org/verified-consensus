@@ -308,7 +308,7 @@ protected = {r.split("\t")[1] for r in open(inv).read().splitlines() if r.split(
     if os.path.exists(inv) else None
 trusted_paths = cfg["checks"]["trusted_paths"]
 def under(m, p): return m == p or m.startswith(p + ".")
-def in_spec(m):  # the layer prefixes never overlap (check-boundaries.py)
+def in_spec(m):  # a trusted layer's prefixes overlap no other (check-boundaries.py)
     owner = [l for l in cfg.get("layer", []) if any(under(m, p) for p in l.get("prefixes", []))]
     if owner:
         return owner[0].get("trusted") is True

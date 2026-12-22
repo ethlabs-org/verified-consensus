@@ -99,11 +99,15 @@ node of Goldilocks. Its `Lemmas/` folders are named by subject in the same way.
 | A test, a counterexample or a witness run | `ConsensusLeanTest/<P>/<part>`; `ConsensusLeanWitness/` if it needs more memory than the 16 GB CI runners have ([`checks.md`](checks.md#witness-library)) |
 
 Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for a witness, the command in
-[`checks.md`](checks.md#witness-library)), and `python3 -I scripts/check-boundaries.py`. `FAIL[layer]` means that no
-layer covers the file: add its prefix to the layer it belongs to. Many layers list single files, in ePBS and in
-`ProtocolBlocks` above all, so expect this there. `FAIL[import]` means that the import goes the wrong way: move the
-lemma down before you ask for an exception. `FAIL[entry]` means that you imported a part of a finished result: import
-its `Main`.
+[`checks.md`](checks.md#witness-library)), and `python3 -I scripts/check-boundaries.py`:
+
+- `FAIL[layer]`: no layer covers the file. Add its prefix to the layer it belongs to. Expect this in `ProtocolBlocks`,
+  where many layers list single files. A new ePBS lemma needs no entry: every file under
+  `Instances/EpbsGoldilocks/Lemmas` that no other layer lists is in `Lemmas.FG`, the layer above the basic lemmas.
+- `FAIL[import]`: the import goes the wrong way. In the ePBS lemmas, if a listed module imports your new file, list the
+  file in the same layer, provided its own imports allow it. Otherwise move the lemma down before you ask for an
+  exception.
+- `FAIL[entry]`: you imported a part of a finished result. Import its `Main`.
 
 ## Outside `ConsensusLean/`
 

@@ -88,7 +88,7 @@ def load_graph(tree, lake):
     return mods, local, kinds
 
 def assign_layers(mods, cfg):
-    """module -> layer of scripts/boundaries.toml (prefixes never overlap; check-boundaries.py validates the
+    """module -> layer of scripts/boundaries.toml (the longest prefix decides; check-boundaries.py validates the
     file). A generated library root is `Aggregate`; a module of a target outside the checked libraries
     (fixtures, the challenge, the check-decls tool) is `(<target>)`."""
     fails, layer = [], {}
@@ -96,11 +96,11 @@ def assign_layers(mods, cfg):
     checked = {l["name"] for l in cfg.get("lib", [])}
     owner = {p: l["name"] for l in cfg.get("layer", []) for p in l.get("prefixes", [])}
     for m in mods:
-        hit = [o for p, o in owner.items() if under(m, p)]
+        hit = max((p for p in owner if under(m, p)), key=len, default=None)
         if m in roots:
             layer[m] = "Aggregate"
         elif hit:
-            layer[m] = hit[0]
+            layer[m] = owner[hit]
         elif mods[m][0] in checked:
             fails.append(f"FAIL[unmapped] {m} ({mods[m][1]}) maps to no layer")
         else:
