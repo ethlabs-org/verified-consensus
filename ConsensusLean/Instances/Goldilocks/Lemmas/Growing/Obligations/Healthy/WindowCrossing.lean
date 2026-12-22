@@ -167,7 +167,7 @@ theorem report_slot_le_time_at
 `C` of a node honest at its report, after the drain, at height above `h`, and an honest proposal
 `P` of a slot `s` with `t_r + Δ ≤ t_s ≤ b`: the parent `Pr` of `P` is an honest block above `C`,
 of height above `h` at every holder honest at an observation time after the holder's cuts. -/
-theorem crossed_parents_above_upTo_at [sp.toParams.fg.StockRule] {g ΔF a b : Time}
+theorem crossed_parents_above_upTo_at {g ΔF a b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {r : Nat} (hz : z ∈ H (tr.time r)) {ell : ACLabel (goldilocksNode sp)}
