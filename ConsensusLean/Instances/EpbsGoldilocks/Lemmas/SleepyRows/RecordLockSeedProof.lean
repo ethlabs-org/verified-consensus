@@ -160,7 +160,7 @@ theorem committee_half_at (hrun : RunSleepy r) (y : V) {m : Nat} {t : Time} (ht0
   omega
 
 /-- **`RecordLockSeed` on the Sleepy path.** -/
-theorem recordLockSeed_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem recordLockSeed_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
  : RecordLockSeed r := by

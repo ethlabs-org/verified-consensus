@@ -33,9 +33,9 @@ private theorem honest_endCut'' {r : (epbsSystem ep V).Run} {v : V} {t : Time}
 /-- **The outage reader's finalized floors.** The proposition `OutageReaderFloors`, stated
 out: at every cut up to the read cut `k`, the reader's finalized PENDING node is comparable with
 the source read `a`, given the live-fast compatibility of `a` through `k`. -/
-theorem outage_reader_floors [ep.Stock] (r : (epbsSystem ep V).Run)
+theorem outage_reader_floors (r : (epbsSystem ep V).Run)
     {T b₀ b₁ : Time} {x y : V} {t : Time}
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hfail : FaultyShort r)
     (_pre : ACServiceBefore r b₀) (_post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (_ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
@@ -51,7 +51,7 @@ theorem outage_reader_floors [ep.Stock] (r : (epbsSystem ep V).Run)
     by_cases hg : (Reads.atCut r y k).node.fg.F.root = ep.genesisRoot
     · rw [hg]
       exact Or.inr genesis
-    · exact outage_cache_pending_compatible clean hout hk.1 locks (Or.inr rfl) hg
+    · exact outage_cache_pending_compatible clean hfail hk locks (Or.inr rfl) hg
   rcases floor with hak | hka
   · exact run_extends_total clean hak hik'
   · exact Or.inr (runExtends_trans hik' hka)

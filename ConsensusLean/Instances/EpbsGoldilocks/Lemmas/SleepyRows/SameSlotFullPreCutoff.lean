@@ -198,7 +198,7 @@ selection on in which `c` is ready holds a fast lock of slot `s`, expiring no ea
 HEAD's optimistic step); a later call first making `c` ready is a message call
 (`AC.step_payload`) whose selection `hre` re-pushes it; every other call keeps it
 (`armed_lock_call`, the domain from `readDomainAlong_of_sleepy_ready`). -/
-theorem preCutoff_lock_of_reselect [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem preCutoff_lock_of_reselect (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)
@@ -514,7 +514,7 @@ support cutoff, the same-slot FULL record is covered by its lock (`preCutoff_loc
 The record was selected optimistically (a regular selection is in the next slot), every call of
 the reader from the selection to the read cut is in slot `s`, and the record's payload, ready at
 `i` (the read's head walk passes `⟨X, FULL⟩`), stays ready. -/
-theorem sameSlotFull_cover_before_cutoff_of_reselect [ep.Stock] (hrun : RunSleepy r)
+theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -655,7 +655,7 @@ read cut by its lock. The re-selection at the first call making the record ready
 restart after `ts(s)` would leave the reader's clock past `ts(s) + 2Δ` at the ready cut), the
 call is in slot `s` before its cutoff, the record's beacon is in the call frame, and fewer than
 half of the committee is compromised (`committee_half_at`). -/
-theorem sameSlotFull_cover_before_cutoff [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem sameSlotFull_cover_before_cutoff (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)

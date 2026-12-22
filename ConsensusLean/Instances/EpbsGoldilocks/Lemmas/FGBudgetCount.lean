@@ -4,11 +4,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # Regime fault counts behind the ePBS FG budget
+/-! # The fault counts of the Sleepy and Outage regimes
 
 The two readiness counts that the Sleepy and Outage regimes give for faulty validators.
-`Lemmas.FGBudget` turns them into FG budgets; the regime lemmas that state these counts
-(`sleepy_faults_half`, `outage_fg_faults_lt`) forward here. -/
+`Lemmas.StockFacts` turns them into the facts about the quorum rule. -/
 
 public section
 

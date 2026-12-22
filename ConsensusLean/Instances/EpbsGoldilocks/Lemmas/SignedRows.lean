@@ -132,8 +132,8 @@ theorem certRows_atCut (hc : CleanRun r)
     (hfail : FaultyShort r) {y : V} {n : Nat}
     (hy : HonestCut r y n) : (Reads.atCut r y n).node.fg.CertRows (HonestRow r n) := by
   have laws := (sysOf_laws epbsSchema (epbsFamily ep) V).trace r hc.1
-  exact certRows_atCut_of_time hc.1 hc.2
-    (faultyShort_iff.1 hfail (Fintype.card_pos_iff.mpr ⟨y⟩)) hy.1
+  exact certRows_atCut_of_time hc.1 hc.2 (faultyShort_iff.1 hfail (Fintype.card_pos_iff.mpr ⟨y⟩))
+    hy.1
     (laws.cutTime_zero ▸ laws.cutTime_mono 0 n (Nat.zero_le _) hy.1)
     (laws.cutTime_le_horizon n hy.1) (fun k hk => laws.cutTime_mono (k + 1) n hk hy.1) hy.2
 
@@ -168,15 +168,6 @@ theorem certRows_beforeCall (hc : CleanRun r)
     (hfail : FaultyShort r) {y : V} {j : Nat}
     (hy : HonestCut r y (j + 1)) (p : Nat) : (fgBeforeCall r y j p).CertRows (HonestRow r j) :=
   certRows_inEvent hc hfail hy (reachable_fgBeforeCall y j p) (fgBeforeCall_tree_bounds y j p).2
-
-/-- A sleepy run at the stock rule: fewer than half of the validators are faulty. -/
-theorem sleepy_faultyShort [ep.Stock] (h : SleepyRun r) : FaultyShort r :=
-  faultyShort_iff.2 (sleepy_faultyFail h.1 h.2.2)
-
-/-- An outage run at the stock rule: the faulty validators are fewer than a quorum. -/
-theorem outage_faultyShort [ep.Stock] {T b₀ b₁ : Time} (hc : CleanRun r)
-    (h : OutagePolicy r T b₀ b₁) : FaultyShort r :=
-  faultyShort_iff.2 (outage_faultyFail hc h)
 
 end Consensus.EpbsGoldilocks
 

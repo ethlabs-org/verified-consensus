@@ -332,8 +332,7 @@ theorem slowWithin_mono {V M : Type} {p : EnvPoint V} {L : CommLog V M} {D D' g 
   refine CommLog.Arrives.reindex h (f := fun a => max a g + (D' - D))
     (fun a => ?_) (fun a => ?_) le_rfl
   · exact (le_max_left a g).trans (le_add_of_nonneg_right (sub_nonneg.mpr hD))
-  · change max a g + D' - 1 = max (max a g + (D' - D)) g + D - 1
-    rw [max_eq_left ((le_max_right a g).trans (le_add_of_nonneg_right (sub_nonneg.mpr hD)))]
+  · rw [max_eq_left ((le_max_right a g).trans (le_add_of_nonneg_right (sub_nonneg.mpr hD)))]
     generalize max a g = m
     dsimp only [Time] at *
     omega

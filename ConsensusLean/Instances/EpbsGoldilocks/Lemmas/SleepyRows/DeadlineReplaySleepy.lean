@@ -541,7 +541,7 @@ anchoring it (`proposer_anchor_anchored`): below a label-`< k` event or genesis,
 slot-`k` HEAD carries the anchor (`headExtends`), and the honest cast view covers it
 (`deadline_cover_of_carry`); below a slot-`k` optimistic confirmation, the relayed optimistic
 quorum covers it (`optimistic_cast_cover_sleepy_of_event`). -/
-theorem deadline_anchorCover_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem deadline_anchorCover_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r) {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hQk : Q.slot = k + 1)
