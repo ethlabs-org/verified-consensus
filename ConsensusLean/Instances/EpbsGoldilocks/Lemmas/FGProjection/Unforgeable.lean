@@ -101,7 +101,8 @@ theorem runInv (hv : rho.ExecutionValid) (e : Nat) : RunInv rho hn e := by
   induction e with
   | zero =>
     refine ⟨fun v => attInv_iff.mpr ⟨fun z hz => ?_, fun z hz => ?_, fun x hx => ?_,
-      fun c hc => ?_, fun w hw => ?_, fun f hf => ?_⟩, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      fun c hc => ?_, fun w hw => ?_, fun f hf => ?_, fun a ha => ?_⟩,
+      fun j hj => absurd hj (Nat.not_lt_zero _)⟩
     · change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz
     · change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz
     · change x ∈ ([] : List (Wire.Object (pubOf E).n × List (Wire.Item (pubOf E).n × Nat))) ++ []
@@ -110,6 +111,7 @@ theorem runInv (hv : rho.ExecutionValid) (e : Nat) : RunInv rho hn e := by
     · change c ∈ ([] : List (Candidate (pubOf E).n)) at hc; cases hc
     · change w ∈ ([] : List (Nat × Wire.Object (pubOf E).n)) at hw; cases hw
     · change f ∈ ([] : List (Forward (pubOf E).n)) at hf; cases hf
+    · change a ∈ ([] : List (FG.Att (pubOf E).n)) at ha; cases ha
   | succ e ih =>
     have hA : ∀ a, SignedBefore rho hn e a ∨ signedIn (calls rho hn e) a →
         SignedBefore rho hn (e + 1) a := fun a ha => signedBefore_succ rho hn ha
