@@ -41,14 +41,14 @@ theorem healthy_query_cover_at [S.Stock] (Q : HealthyPreparationQueryAt S A V)
     Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.bound := by
   have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
   have hsvc := acResetService_of_psync_at S Q.run.2 Q.hn Q.valid hnc
-    ((Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1)
+    ((Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync)
     (Obligations.releaseGapAt_of_assumptions A _ Q.hn) hpT.sync.deltaF
   exact Healing.Growing.healthy_high_source_cover_at hpT hT hdrain hTb hsvc
-    (healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.2.1)
+    (healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake)
     (healthy_preparation_faults_at Q.run Q.hn
       (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.bound_le
-      Q.healthy.2.1)
-    (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.committeeHealthy)
+      Q.count)
+    (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee)
 
 /-- **The high-source cover supplier of a final query**, with the query's shared HS premises
 through the horizon: for every reset record up to `T` within the horizon inside the deep
@@ -64,7 +64,7 @@ theorem final_query_cover_at [S.Stock] (Q : FinalQueryAt S A V) {ΔF hold : Time
     (hdrain : Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T) (hTb : T ≤ Q.run.2.horizon) :
     Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.run.2.horizon := by
   exact Healing.Growing.healthy_high_source_cover_at hpT hT hdrain hTb hs.sync.toAC hs.awake
-    hs.faults (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.2.2.2)
+    hs.faults (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee)
 
 end Consensus.Goldilocks.Obligations.Growing
 

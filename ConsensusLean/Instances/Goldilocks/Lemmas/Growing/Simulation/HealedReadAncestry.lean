@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationInitialize
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 
 public section
 
@@ -26,8 +27,9 @@ theorem goldilocks_healedReadAncestry (S : Setup) [S.Stock] (A : ContractAssumpt
   let Q : Obligations.Growing.HealthyPreparationQueryAt S A V :=
     { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
       gst := gst, bound := rho.horizon, valid := hv', noCollision := hc, bound_le := le_rfl,
-      healthy := ⟨hhealthy.1, hhealthy.2.1, hhealthy.2.2.1⟩,
-      committeeHealthy := hhealthy.2.2.2 }
+      healthy := .of_healthy (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
+        hn hv' hhealthy,
+      count := hhealthy.2.1 }
   simp only [goldilocksRunMap_trace, goldilocksRunMap_honest, goldilocksStoredReadContext_tip]
   rw [goldilocksStoredReadContext_now] at hjb
   exact Obligations.Growing.healthy_cut_tips_ancestor_at S A V Q h0 hb hp

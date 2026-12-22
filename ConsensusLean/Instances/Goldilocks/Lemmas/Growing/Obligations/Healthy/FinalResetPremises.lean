@@ -129,13 +129,13 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
   have hfacts := runCommittee_facts S Q.run.2 Q.hn Q.valid hs.noColl
   have hβ : (K S A).params.βK ≤ 1 / 2 := by
     rw [goldilocksContract_params_eq]; exact le_rfl
-  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.2.2.2
+  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee
   -- Catch with `κ = 2Δ`
   have hcatch : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
     have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1
+      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
     exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid hs.noColl hnet
-      (fun v t ht hb _ hv => Q.healthy.2.1.2 v t ht hb hv)
+      (fun v t ht hb _ hv => Q.healthy.awake v t ht hb hv)
   obtain ⟨j, hj, hjt⟩ := Healing.snapshot_of_awake (hrun.upTo hb0).toLocalRun
     (fun y hy t ht htb => ⟨hs.awake y t (hrun.antitone htb hy) ht htb, htb⟩) hH
     (b := Q.run.2.horizon) (by linarith only [hcz, h4B, hBh])

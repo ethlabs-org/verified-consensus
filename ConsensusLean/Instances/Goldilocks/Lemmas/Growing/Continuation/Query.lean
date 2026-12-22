@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Binding
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.QueryCover
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 
 public section
 
@@ -37,7 +38,7 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [Decidab
 /-- **The healed-safety query of a hand-over run**, bounded at the hand-over time `T`: the healthy
 fields are the hand-over's partial synchrony, its health up to `T`, its FG delay bound and the
 health of its selected committees. -/
-abbrev handoverQuery (hn : 1 ≤ Fintype.card V)
+abbrev handoverQuery [S.Stock] (hn : 1 ≤ Fintype.card V)
     {r : (Sys (goldilocks S) V).Run}
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
@@ -47,13 +48,15 @@ abbrev handoverQuery (hn : 1 ≤ Fintype.card V)
     (hTh : T ≤ ((Sys (goldilocks S) V).pt r).horizon) :
     HealthyPreparationQueryAt
         S A V := by
-  exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, ⟨hh.1, hh.2.1, hh.2.2.1⟩, hh.2.2.2.2.2.1⟩
+  exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, .of_healthyOn
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hTh hh.1 hh.2.1
+      hh.2.2.1 hh.2.2.2.2.2.1, hh.2.1⟩
 
 variable {S A V}
 
 /-- **The hand-over query meets the seed's premises**: its heal point is `≥ 0` (it is
 `max g 0 + m·ΔAC`), at most its bound `T`, and progress holds on its `[ready, heal]`. -/
-theorem handover_query_at (hn : 1 ≤ Fintype.card V)
+theorem handover_query_at [S.Stock] (hn : 1 ≤ Fintype.card V)
     {r : (Sys (goldilocks S) V).Run}
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)

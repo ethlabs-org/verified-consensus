@@ -62,8 +62,8 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
     (valid : (Sys (goldilocks S) V).Valid run)
     (noCollision : ¬ run.2.HashCollision)
     {g : Time} (K : Contract ProgressReq) (hβ : K.params.β ≤ 1 / 3)
-    (healthy : (Sys (goldilocks S) V).Healthy
-        (shapeProgress (goldilocks S) V).toExternal K g run)
+    (healthy : HealthyRun K run hn g run.2.horizon)
+    (count : ((Sys (goldilocks S) V).pt run).HealthyOn K.params.β g run.2.horizon)
     {ΔF hold : Time}
     (hrow : PSyncFGAttTransportAt S run.2
         (simTraceAt S run.2 hn)
@@ -77,7 +77,7 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
       (honestKeysAt S run.2)
       (digestOf S run.2) g ΔF run.2.horizon hold := by
   have hnc := noCollRun_simTraceAt S run.2 hn valid noCollision
-  have hnet : run.2.log.PSync run.2.point g := (Model.sysOf_delivers_iff _ _ _ _).mp healthy.1
+  have hnet : run.2.log.PSync run.2.point g := (Model.sysOf_delivers_iff _ _ _ _).mp healthy.sync
   have hawake : ∀ y t, y ∈ honestKeysAt S run.2 t →
       AC.gbar g ≤ t → t ≤ run.2.horizon →
       (simTraceAt S run.2 hn).awake y t := by
@@ -85,12 +85,12 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
     rw [simTraceAt_awake_iff S run.2 hn,
       awakeAt_iff S run.2 hn]
     rw [mem_honestKeysAt_iff S run.2, min_eq_left hb] at hy
-    exact ⟨healthy.2.1.2 (run.2.key y) t hg hb hy, le_trans (le_max_right _ _) hg, hb⟩
+    exact ⟨healthy.awake (run.2.key y) t hg hb hy, le_trans (le_max_right _ _) hg, hb⟩
   refine ⟨hnc, simTrace_genesis_root_ok S run.2 hn,
     resetService_of_psync_at S run.2 hn valid hnc hnet hrow
-      (fun _ => healthy.2.1.2) hΔF hhold, hawake,
+      (fun _ => healthy.awake) hΔF hhold, hawake,
     ?_, ?_, htd⟩
-  · exact healthy_preparation_faults_at run hn hβ le_rfl healthy.2.1
+  · exact healthy_preparation_faults_at run hn hβ le_rfl count
   · intro y k hy hk hkb
     by_contra hlt
     rw [not_le] at hlt
@@ -121,13 +121,13 @@ theorem hsSharedUpTo_at
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have hd : 6 * Q.run.1.ΔAC + protoFGDelay (Model.pubOf Q.run.1) ≤
       4 * Q.run.1.ΔAC * (A.fgSlots : Time) :=
-    protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.2.2.1
+    protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
   have hc : 4 * (A.fgSlots : Time) + (A.releaseGap : Time) ≤ 4 * (S.δt : Time) := by
     have := A.fgSlots_releaseGap_signGap_le
     exact_mod_cast (show 4 * A.fgSlots + A.releaseGap ≤ 4 * S.δt by omega)
   have hcΔ := mul_le_mul_of_nonneg_left hc hΔ.le
   exact hsSharedUpTo_of_rows_at S V Q.run Q.hn Q.valid Q.noCollision (K S A)
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.healthy
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.healthy Q.count
     (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
       (releaseGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn))
     (by linarith) (by linarith)
@@ -137,7 +137,7 @@ theorem hsSharedUpTo_at
 theorem protoFGDelay_delivery_at
     (Q : FinalQueryAt S A V) :
     6 * Q.params.Δ + protoFGDelay (Model.pubOf Q.run.1) ≤ 4 * Q.params.Δ * (A.fgSlots : Time) :=
-  protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.2.2.1
+  protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
 
 end FinalQueryAt
 

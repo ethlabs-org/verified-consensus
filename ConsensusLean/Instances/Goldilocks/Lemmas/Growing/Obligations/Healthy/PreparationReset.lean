@@ -92,7 +92,7 @@ theorem healthy_preparation_reset_at [S.Stock]
   have htimeoutG : 6 * Q.params.Δ + (Gs : Time) * Q.params.Δ +
       (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.params.Δ) ≤
       4 * Q.params.Δ * (Q.params.toParams.fg.δt : Time) := by
-    have hd := protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.2.2
+    have hd := protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
     have hc : (4 : Time) * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt := by exact_mod_cast hGsT
     have hG : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := mul_nonneg (Nat.cast_nonneg _) hΔ.le
     change 6 * Q.params.Δ + _ ≤ 4 * Q.params.Δ * (A.fgSlots : Time) at hd
@@ -105,17 +105,17 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
   have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
   have hstart := simIni_eq_runStart S Q.run.2 Q.hn Q.valid ▸ hrun
-  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.committeeHealthy
+  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee
   have hβ : (K S A).params.βK ≤ 1 / 2 := by rw [goldilocksContract_params_eq]; exact le_rfl
   have hs := healthy_preparation_service_at Q.run Q.hn Q.valid Q.noCollision Q.bound_le
-    Q.healthy.1 (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
-      (Obligations.releaseGapAt_of_assumptions A _ Q.hn)) (fun _ => Q.healthy.2.1.2)
+    Q.healthy.sync (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
+      (Obligations.releaseGapAt_of_assumptions A _ Q.hn)) (fun _ => Q.healthy.awake)
     (add_pos_of_pos_of_nonneg (protoFGDelay_pos _) hRΔ)
     (le_add_of_nonneg_left (protoFGDelay_pos _).le)
-  have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.2.1
+  have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake
   have hf : ∀ t, 0 ≤ t → t ≤ Q.bound → 3 * (Q.keys t)ᶜ.ncard ≤ Q.params.n - 1 :=
     healthy_preparation_faults_at Q.run Q.hn
-      (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.bound_le Q.healthy.2.1
+      (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.bound_le Q.count
   have hfit := healthy_preparation_reset_fit_at S A V Q
   have hready : Q.ready =
       max Q.gst 0 + (Sys (goldilocks S) V).cDur (K S A) Q.run + 1 := rfl
@@ -165,7 +165,7 @@ theorem healthy_preparation_reset_at [S.Stock]
     linarith only [this, hfit, hr, hΔ]
   have hcatch := healthy_repair_catch_at S A V Q
       (by linarith only [hgr, h4B, hb, hΔ])
-  have hnr := healthy_preparation_noRestart_at Q.run Q.hn Q.valid Q.bound_le Q.healthy.2.1
+  have hnr := healthy_preparation_noRestart_at Q.run Q.hn Q.valid Q.bound_le Q.healthy.awake
   have haw' : ∀ y ∈ Q.keys Q.bound, ∀ t, AC.gbar Q.gst ≤ t →
       t ≤ Q.bound → (Q.trace.upTo Q.bound).awake y t := by
     intro y hy t ht htb

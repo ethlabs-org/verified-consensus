@@ -3,6 +3,7 @@ public import ConsensusLeanTest.Goldilocks.Refinement.Final
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationReset
 public import ConsensusLean.Proofs.RegimesRealizable.Main
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 import ConsensusLean.Lemmas.Tactic.Linarith
 @[expose] public section
 
@@ -84,8 +85,8 @@ theorem healthyPreparationQuery_applies {V : Type} [Fintype V] [DecidableEq V]
         (shapeProgress (goldilocks (Ss S)) V).toExternal (K (Ss S) (As S A)) gst r) :
     ∃ Q : HealthyPreparationQueryAt (Ss S) (As S A) V, Q.run = r ∧ Q.cap = cap ∧
       Q.index = idx ∧ Q.gst = gst ∧ Q.bound = r.2.horizon :=
-  ⟨⟨r, hn, cap, hcap, idx, gst, r.2.horizon, hv, hc, le_rfl, ⟨hh.1, hh.2.1, hh.2.2.1⟩,
-    hh.2.2.2⟩, rfl, rfl, rfl, rfl, rfl⟩
+  ⟨⟨r, hn, cap, hcap, idx, gst, r.2.horizon, hv, hc, le_rfl, .of_healthy
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hh, hh.2.1⟩, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem outageQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     (r : (Sys (goldilocks (Ss S)) V).Run)
