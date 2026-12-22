@@ -290,7 +290,12 @@ python3() {
         cases = [({"docs/probe.md": "modified"}, True, "changed", "no Lean module changed", "no library affected"),
                  ({"ConsensusLean/Spec/Probe.lean": "untracked"}, True, "changed", "downstream cone (built): 4 modules", "PLAN  4 Spec surface"),
                  ({"ConsensusLean/Spec/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "PLAN  4 Spec surface"),
+                 # Under trusted_paths but in no layer, like the two above; in a trusted layer; a proof alone.
+                 ({"ConsensusLean/Instances/Goldilocks/Spec/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "PLAN  4 Spec surface"),
+                 ({"ConsensusLean/Spec/Model/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "PLAN  4 Spec surface"),
                  ({"ConsensusLean/Lemmas/Probe.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "PLAN  3b axiom audit"),
+                 ({"ConsensusLean/Lemmas/Probe.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "SKIP  4 Spec surface: extensions"),
+                 ({"ConsensusLean/Lemmas/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "SKIP  4 Spec surface: extensions"),
                  ({"docs/probe.md": "modified"}, False, "fast", "no import graph", "PLAN  1 build"),
                  ({"scripts/probe.py": "untracked"}, True, "fast", "with the self-tests", "PLAN  0 pins self-test")]
         for paths, graph, mode, first, second in cases:

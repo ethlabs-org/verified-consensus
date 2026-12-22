@@ -1783,8 +1783,8 @@ public import ConsensusLean.ProtocolBlocks.Proofs.ComposeAnyAC.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.Growing.FGStore.Main
-public import ConsensusLean.Spec.Blocks.Chains
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
+public import ConsensusLean.ProtocolBlocks.Spec.Roles
 public import ConsensusLean.Spec.Blocks.Progress
 public import ConsensusLean.Spec.Blocks.TimeGrid
 public import ConsensusLean.Spec.Correct
@@ -1803,6 +1803,7 @@ public import ConsensusLean.Spec.Problem.Profile
 public import ConsensusLean.Spec.Problem.Properties
 public import ConsensusLean.Spec.Problem.Regimes
 public import ConsensusLean.Spec.Shape.Active
+public import ConsensusLean.Spec.Shape.Chains
 public import ConsensusLean.Spec.Shape.Claims
 public import ConsensusLean.Spec.Shape.Compile
 public import ConsensusLean.Spec.Shape.Obligations

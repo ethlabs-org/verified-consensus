@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.O
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.CorrectLocal
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Persist
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC.Family.Service
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 
 @[expose] public section
 

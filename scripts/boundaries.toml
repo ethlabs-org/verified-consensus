@@ -89,7 +89,8 @@ expose = true
 sorry = false
 trusted = false
 protected = false
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
@@ -115,7 +116,7 @@ protected = false
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
@@ -596,17 +597,34 @@ about = "generic definitions below Spec; none split out yet"
 
 [[layer]]
 name = "Spec"
-prefixes = ["ConsensusLean.Spec"]
+prefixes = ["ConsensusLean.Spec.Problem", "ConsensusLean.Spec.Model", "ConsensusLean.Spec.Blocks",
+            "ConsensusLean.Spec.Correct"]
 expose = true
 allow = ["Init", "ToMathlib", "Core"]
 trusted = true
-about = "generic definitions and contract"
+about = "generic definitions and contract; no block format"
+
+[[layer]]
+name = "ProtocolBlocks.Spec"
+prefixes = ["ConsensusLean.ProtocolBlocks.Spec"]
+expose = true
+allow = ["Init", "ToMathlib", "Core", "Spec"]
+trusted = true
+about = "the block format, signing roles and duties that slot-based protocols share"
+
+[[layer]]
+name = "Spec.Shape"
+prefixes = ["ConsensusLean.Spec.Shape"]
+expose = true
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec"]
+trusted = true
+about = "chain shapes, a generic way to write a protocol over the shared block format"
 
 [[layer]]
 name = "Statements"
 prefixes = ["ConsensusLean.Statements"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape"]
 trusted = true
 about = "generic milestone and review statements as Props"
 
@@ -614,34 +632,35 @@ about = "generic milestone and review statements as Props"
 name = "Lemmas"
 prefixes = ["ConsensusLean.Lemmas"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Statements"]
 about = "generic proof support, including derived definitions outside the trusted surface"
 
 [[layer]]
 name = "Proofs.Behaviour"
 prefixes = ["ConsensusLean.Proofs.Behaviour"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Statements", "Lemmas"]
 about = "milestone: shape claims give the L0 Behaviour (refinement)"
 
 [[layer]]
 name = "Proofs.RegimesRealizable"
 prefixes = ["ConsensusLean.Proofs.RegimesRealizable"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Statements", "Lemmas"]
 about = "milestone: RegimesRealizable"
 
 [[layer]]
 name = "Proofs.Faithful"
 prefixes = ["ConsensusLean.Proofs.Faithful"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Statements", "Lemmas"]
 about = "milestone: LogFaithful and HeldIffServed"
 
 [[layer]]
 name = "Main"
 prefixes = ["ConsensusLean.Main"]
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Proofs.Behaviour",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Lemmas", "Proofs.Behaviour",
          "Proofs.RegimesRealizable", "Proofs.Faithful"]
 about = "generic composition of the milestones (ShapeObligations.correct) and its corollaries"
 
@@ -663,7 +682,7 @@ about = "generic composition of the milestones (ShapeObligations.correct) and it
 name = "Instances.Goldilocks.Spec.Common"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.Common"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec"]
 protected = true
 surface = "goldilocks"
 about = "blocks (parametric in the FG and AC payloads), tree, params, validators"
@@ -673,7 +692,7 @@ name = "Instances.Goldilocks.Spec.FG"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.FG.State", "ConsensusLean.Instances.Goldilocks.Spec.FG.Client",
          "ConsensusLean.Instances.Goldilocks.Spec.FG.Slashing"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Instances.Goldilocks.Spec.Common"]
 protected = true
 surface = "goldilocks"
 about = "FG chain level, pure: state transition, client, slashing (one prefix per file, so Spec.FG.Store is its own layer)"
@@ -682,7 +701,7 @@ about = "FG chain level, pure: state transition, client, slashing (one prefix pe
 name = "Instances.Goldilocks.Spec.Frame"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.Frame"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Instances.Goldilocks.Spec.Common"]
 protected = true
 surface = "goldilocks"
 about = "the FG frame the AC reads: viable tree, viable_ancestor, FrameOK, frame steps"
@@ -691,7 +710,8 @@ about = "the FG frame the AC reads: viable tree, viable_ancestor, FrameOK, frame
 name = "Instances.Goldilocks.Spec.FGStore"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.FG.Store"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame"]
 protected = true
 surface = "goldilocks"
@@ -702,7 +722,8 @@ name = "Instances.Goldilocks.Spec.AC"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.AC.Interface",
             "ConsensusLean.Instances.Goldilocks.Spec.AC.Trace"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame"]
 protected = true
 surface = "goldilocks"
 about = "the generic AC interface (any AC), A.Reachable, Requirements, AC traces; shares Spec/AC with the separate Goldilocks AC layer (GoldilocksAC), hence explicit prefixes"
@@ -717,7 +738,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.AC.Actions",
             "ConsensusLean.Instances.Goldilocks.Spec.AC.Schedule",
             "ConsensusLean.Instances.Goldilocks.Spec.AC.State", "ConsensusLean.Instances.Goldilocks.Spec.AC.Views"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.AC"]
 protected = true
 surface = "goldilocks"
@@ -727,7 +749,8 @@ about = "the Goldilocks AC (polymorphic in the FG payload), a layer separate fro
 name = "Instances.Goldilocks.Spec.Node"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.Node"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC"]
 protected = true
 surface = "goldilocks"
@@ -737,7 +760,8 @@ about = "the node, parametric in the AC: tick steps, handlers, Node.Reachable"
 name = "Instances.Goldilocks.Spec.Run"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.Run"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node"]
 protected = true
@@ -753,7 +777,7 @@ expose = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -770,7 +794,8 @@ about = "the node as a chain Shape; compile"
 name = "Instances.Goldilocks.Statements.Obligations"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Statements.Obligations"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Instances.Goldilocks.Spec.Run", "Instances.Goldilocks.AsChainShape"]
@@ -782,7 +807,7 @@ about = "the concrete Goldilocks obligations endpoint (simulation vocabulary is 
 name = "Instances.Goldilocks.Milestones.Spec.Common"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common"]
 about = "untrusted milestone layer: blocks (parametric in the FG and AC payloads), tree, params, validators"
 
 [[layer]]
@@ -792,7 +817,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Slashing"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Milestones.Spec.Common"]
 about = "untrusted milestone layer: FG chain level, pure: state transition, client, slashing (one prefix per file, so Spec.FG.Store is its own layer)"
 
@@ -800,7 +826,8 @@ about = "untrusted milestone layer: FG chain level, pure: state transition, clie
 name = "Instances.Goldilocks.Milestones.Spec.Frame"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Frame"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Milestones.Spec.Common"]
 about = "untrusted milestone layer: the FG frame the AC reads: viable tree, viable_ancestor, FrameOK, frame steps"
 
@@ -808,7 +835,7 @@ about = "untrusted milestone layer: the FG frame the AC reads: viable tree, viab
 name = "Instances.Goldilocks.Milestones.Spec.Trace"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Trace"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Common"]
 about = "untrusted milestone layer: generic component traces: cuts, per-cut states, observations; no premises"
 
@@ -816,7 +843,8 @@ about = "untrusted milestone layer: generic component traces: cuts, per-cut stat
 name = "Instances.Goldilocks.Milestones.Spec.FGStore"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.FG",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Milestones.Spec.Trace"]
@@ -828,7 +856,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Growing",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Interface",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Trace"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Milestones.Spec.Trace"]
 about = "untrusted milestone layer: the generic AC interface (any AC), A.Reachable, Requirements, AC traces; shares Spec/AC with the separate Goldilocks AC layer (GoldilocksAC), hence explicit prefixes"
@@ -842,7 +871,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremises",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Premises"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.Frame",
          "Instances.Goldilocks.Milestones.Spec.Trace", "Instances.Goldilocks.Milestones.Spec.AC"]
@@ -852,7 +882,8 @@ about = "untrusted milestone layer: the Goldilocks AC (polymorphic in the FG pay
 name = "Instances.Goldilocks.Milestones.Spec.Node"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.Node", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.FG", "Instances.Goldilocks.Milestones.Spec.Frame",
@@ -871,7 +902,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.GenericPremi
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node", "Instances.Goldilocks.Spec.Run",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.FG",
@@ -885,7 +917,7 @@ about = "untrusted milestone layer: runs (Trace NodeState, Node.LocalRun), premi
 name = "Instances.Goldilocks.Milestones.Spec.TraceUpTo"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.UpTo"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.Trace"]
 about = "untrusted milestone layer: generic trace truncation, independent of the concrete run"
 
@@ -893,7 +925,8 @@ about = "untrusted milestone layer: generic trace truncation, independent of the
 name = "Instances.Goldilocks.Milestones.Statements.AC"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.Frame",
          "Instances.Goldilocks.Milestones.Spec.Trace", "Instances.Goldilocks.Milestones.Spec.AC",
@@ -904,7 +937,8 @@ about = "untrusted milestone layer: AC statements over AC traces and frames; no 
 name = "Instances.Goldilocks.Milestones.Statements.FGStore"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.FGStore"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.FG",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Milestones.Spec.Trace",
@@ -923,7 +957,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Ru
             "ConsensusLean.Instances.Goldilocks.Results.Spec",
             "ConsensusLean.Instances.Goldilocks.Results.Statements"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
@@ -952,21 +987,22 @@ allow = ["Instances.Goldilocks.Milestones.Spec.Run", "ProtocolBlocks.Milestones.
          "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.Run", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "ToMathlib"]
 about = "AC-parametric run vocabulary and contracts, with no concrete run or proof imports"
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Spec.Continuation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape"]
 about = "untrusted milestone layer: the generic continuation side property (Handover, ConvictedBelow, Continues)"
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.Continuation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Continuation"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Instances.Goldilocks.Spec.Run", "Instances.Goldilocks.AsChainShape",
@@ -981,7 +1017,8 @@ sorry = false
 allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.AC",
          "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Milestones.Spec.Frame",
          "Instances.Goldilocks.Milestones.Spec.Trace", "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Common"
@@ -989,7 +1026,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Common.Order",
             "ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree"]
 sorry = false
 allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.Common", "Instances.Goldilocks.Spec.Common",
-         "Spec", "ToMathlib"]
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Compose"
@@ -1022,7 +1059,7 @@ allow = ["Core",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1061,7 +1098,7 @@ allow = ["ProtocolBlocks.Lemmas.Compose",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1089,7 +1126,7 @@ allow = ["Core",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "ProtocolBlocks.Milestones.Statements.FG",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib"]
 
 [[layer]]
@@ -1105,7 +1142,8 @@ allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.AC", "Instances.G
          "Instances.Goldilocks.Milestones.Spec.Trace",
          "Instances.Goldilocks.Milestones.Statements.AC", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.GoldilocksAC", "Lemmas", "Spec", "Statements", "ToMathlib"]
+         "Instances.Goldilocks.Spec.GoldilocksAC", "Lemmas", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.HealingFG"
@@ -1142,7 +1180,7 @@ allow = ["Core",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
@@ -1158,7 +1196,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters"
             "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinalHealHorizon",
             "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowPlacement"]
 sorry = false
-allow = ["Core", "Init", "Lemmas", "Spec", "Statements", "ToMathlib"]
+allow = ["Core", "Init", "Lemmas", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Statements", "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.FinalWindow.Store"
@@ -1184,7 +1222,7 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.FGStore",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "Instances.Goldilocks.Milestones.Spec.AC",
          "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
@@ -1214,7 +1252,8 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CommitteeFaults",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.PopulationCounts"]
 sorry = false
-allow = ["Core", "Init", "Lemmas", "Spec", "Statements", "ToMathlib", "Instances.Goldilocks.Spec.Common",
+allow = ["Core", "Init", "Lemmas", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "ToMathlib", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Instances.Goldilocks.Spec.Run", "Instances.Goldilocks.Milestones.Spec.Common",
@@ -1262,7 +1301,7 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.FGChain",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1274,7 +1313,8 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry",
 sorry = false
 allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.Frame", "ProtocolBlocks.Lemmas.Common", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.Frame", "ProtocolBlocks.Lemmas.Common", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Growing"
@@ -1306,7 +1346,7 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.FGStore",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1347,7 +1387,7 @@ allow = ["ProtocolBlocks.Lemmas.ComposeRun",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1364,7 +1404,7 @@ allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.AC",
          "Instances.Goldilocks.Milestones.Spec.Node", "Instances.Goldilocks.Milestones.Spec.Trace",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.Node", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.Node", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Milestones.Statements.FG"
@@ -1372,7 +1412,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety"]
 expose = true
 allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.FG", "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.FG", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Milestones.Statements.FGStore"
@@ -1385,7 +1425,8 @@ allow = ["Core", "Init", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.FG", "Instances.Goldilocks.Milestones.Spec.FGStore",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Milestones.Spec.Trace",
          "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.Frame", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.Frame", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "ToMathlib"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.ComposeAnyAC"
@@ -1415,7 +1456,7 @@ allow = ["Core",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1432,7 +1473,7 @@ allow = ["Core",
          "Instances.Goldilocks.Spec.FG",
          "ProtocolBlocks.Lemmas.FGChain",
          "ProtocolBlocks.Milestones.Statements.FG",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1457,7 +1498,7 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.FGStore",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1484,7 +1525,7 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.Growing",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "ProtocolBlocks.Lemmas.FGAccountable",
          "ProtocolBlocks.Lemmas.Quorum"]
@@ -1493,14 +1534,16 @@ allow = ["Core",
 name = "Instances.Goldilocks.Lemmas.Common"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Common"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Common", "ProtocolBlocks.Lemmas.Common"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.FGChain"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.FGChain"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.FG", "Instances.Goldilocks.Lemmas.Common",
          "ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FG",
@@ -1514,7 +1557,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1540,7 +1583,8 @@ allow = ["Init",
 name = "Instances.Goldilocks.Lemmas.AC"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.AC"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Milestones.Spec.Trace",
@@ -1556,7 +1600,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1604,7 +1648,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1655,7 +1699,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1708,7 +1752,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1771,7 +1815,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC",
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1833,7 +1877,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation"]
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1895,7 +1939,8 @@ import it, so no correctness proof depends on the side property"""
 name = "Instances.Goldilocks.Proofs.ACBase"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.ACBase"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.Frame", "Instances.Goldilocks.Milestones.Spec.Trace",
@@ -1912,7 +1957,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -1963,7 +2008,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations"]
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Proofs.Behaviour",
@@ -2029,7 +2074,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Proofs.Behaviour",
@@ -2093,7 +2138,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose"]
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -2153,7 +2198,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth"]
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -2213,7 +2258,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusi
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -2273,7 +2318,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation"]
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Proofs.Behaviour",
@@ -2342,7 +2387,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Main"]
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Proofs.Behaviour",
@@ -2403,7 +2448,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Spec"]
 expose = true
 protected = true
 surface = "epbs"
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node"]
 about = "ePBS objects, refined status walk, confirmation, settlement, the epbsAC NodeAC, the L1 family and its readers"
@@ -2414,7 +2459,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Statements"]
 expose = true
 protected = true
 surface = "epbs"
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Statements", "Instances.EpbsGoldilocks.Spec"]
@@ -2425,7 +2470,7 @@ name = "Instances.EpbsGoldilocks.Milestones.Statements"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements"]
 expose = true
 sorry = false
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Statements", "Instances.EpbsGoldilocks.Spec", "Instances.EpbsGoldilocks.Statements"]
@@ -2455,7 +2500,7 @@ sorry = false
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -2599,7 +2644,7 @@ allow = ["Instances.EpbsGoldilocks.Lemmas.Projection",
           "Init",
           "ToMathlib",
           "Core",
-          "Spec",
+          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
           "Instances.Goldilocks.Spec.Common",
           "Instances.Goldilocks.Spec.FG",
           "Instances.Goldilocks.Spec.Frame",
@@ -2983,7 +3028,7 @@ sorry = true
 allow = ["Init",
           "ToMathlib",
           "Core",
-          "Spec",
+          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
           "Instances.Goldilocks.Spec.Common",
           "Instances.Goldilocks.Spec.FG",
           "Instances.Goldilocks.Spec.Frame",
@@ -3041,7 +3086,7 @@ may_import_all = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -3096,7 +3141,7 @@ sorry = true
 allow = ["Init",
           "ToMathlib",
           "Core",
-          "Spec",
+          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
           "Instances.Goldilocks.Spec.Common",
           "Instances.Goldilocks.Spec.FG",
           "Instances.Goldilocks.Spec.Frame",
@@ -3155,7 +3200,7 @@ about = "milestone: ePBS Goldilocks correctness rows"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.LocalReadPoint"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint"]
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Statements", "Lemmas",
          "Instances.EpbsGoldilocks.Spec", "Instances.EpbsGoldilocks.Statements",
          "Instances.EpbsGoldilocks.Milestones.Statements", "Instances.EpbsGoldilocks.Lemmas",
          "Instances.EpbsGoldilocks.Lemmas.Projection", "ProtocolBlocks.Lemmas.Compose", "ProtocolBlocks.Lemmas.Frame",
@@ -3182,7 +3227,7 @@ about = "ePBS confirmed read geometry and retained-store membership"
 name = "Instances.EpbsGoldilocks.Proofs.Batch"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch"]
 sorry = true
-allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Instances.Goldilocks.Milestones.Spec.AC", "Instances.Goldilocks.Milestones.Spec.Common",
@@ -3222,7 +3267,8 @@ allow = ["Core", "Init", "Instances.EpbsGoldilocks.Spec", "Instances.Goldilocks.
          "Instances.Goldilocks.Milestones.Spec.Trace", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node", "Spec", "ToMathlib"]
+         "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node", "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "ToMathlib"]
 about = "ePBS status-aware head contract with unconditional finalized beacon ancestry"
 
 [[layer]]
@@ -3256,7 +3302,7 @@ allow = ["Core",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
          "ProtocolBlocks.Proofs.ComposeAnyAC",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
          "Instances.Goldilocks.Milestones.Spec.Run",
@@ -3318,7 +3364,7 @@ allow = ["Instances.EpbsGoldilocks.Lemmas.Projection",
          "ProtocolBlocks.Milestones.Statements.FG",
          "ProtocolBlocks.Milestones.Statements.FGStore",
          "ProtocolBlocks.Proofs.ComposeAnyAC",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
          "Instances.Goldilocks.Milestones.Spec.Run",
@@ -3372,7 +3418,7 @@ allow = ["Core",
          "ProtocolBlocks.Milestones.Statements.FGStore",
          "ProtocolBlocks.Proofs.FGSafety",
          "ProtocolBlocks.Proofs.FGStore",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "ToMathlib",
          "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
          "Instances.Goldilocks.Milestones.Spec.Run",
@@ -3399,7 +3445,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestor
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -3453,7 +3499,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsU
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -3507,7 +3553,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvail
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -3562,7 +3608,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -3617,7 +3663,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -3669,7 +3715,7 @@ about = "ePBS Goldilocks milestone"
 name = "Examples"
 prefixes = ["ConsensusLean.Examples"]
 expose = true
-allow = ["Init", "ToMathlib", "Core", "Spec"]
+allow = ["Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape"]
 about = """Shape examples (Bft, Streamlet, Tendermint as contract values): not protocol instances and not on the
 trusted surface, since no Challenge statement reaches them"""
 
@@ -3680,7 +3726,7 @@ expose = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Proofs.Behaviour",
@@ -3769,7 +3815,7 @@ allow = ["Instances.Goldilocks.TableRule",
           "Init",
           "ToMathlib",
           "Core",
-          "Spec",
+          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
           "Statements",
           "Lemmas",
           "Proofs.Behaviour",
@@ -3883,7 +3929,7 @@ allow = ["Instances.Goldilocks.TableRule",
           "Init",
           "ToMathlib",
           "Core",
-          "Spec",
+          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
           "Statements",
           "Lemmas",
           "Proofs.Behaviour",
@@ -3993,7 +4039,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "ProtocolBlocks.Lemmas.FGChain",
@@ -4008,7 +4054,7 @@ sorry = false
 allow = ["Core",
          "Init",
          "ToMathlib",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Milestones.Spec.Common",
@@ -4027,7 +4073,7 @@ surface = "dynasties"
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame",
@@ -4048,7 +4094,7 @@ surface = "dynasties"
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG",
@@ -4070,7 +4116,7 @@ sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -4099,7 +4145,7 @@ allow = ["Proofs.RegimesRealizable",
          "Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -4169,7 +4215,7 @@ allow = ["Instances.Goldilocks.Lemmas.DynastyRule",
          "Init",
          "ToMathlib",
          "Core",
-         "Spec",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
          "Statements",
          "Lemmas",
          "Instances.Goldilocks.Spec.Common",
@@ -4316,6 +4362,7 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Core",
                   "ConsensusLean/Spec.lean",
                   "ConsensusLean/Spec",
+                  "ConsensusLean/ProtocolBlocks/Spec",
                   "ConsensusLean/Statements.lean",
                   "ConsensusLean/Statements",
                   "ConsensusLean/ToMathlib.lean",
@@ -4346,6 +4393,7 @@ trusted_paths = ["ConsensusLean/Init.lean",
 # directory of the tree, or the root file X.lean of a directory X (as trusted_paths lists them).
 readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLean/Spec",
+                  "ConsensusLean/ProtocolBlocks/Spec",
                   "ConsensusLean/Statements.lean",
                   "ConsensusLean/Statements",
                   "Challenge.lean",
