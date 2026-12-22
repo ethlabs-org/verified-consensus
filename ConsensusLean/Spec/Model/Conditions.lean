@@ -8,7 +8,7 @@ public import ConsensusLean.Spec.Problem.Network
 
 Conditions on runs speak about the environment, the run data, and what the engine did
 (ticks, releases, raw arrivals, restarts). Arrivals enter the protocol's total
-`process` handler regardless of dependency readiness; buffering and admission belong
+`process` handler whatever the recipient holds; buffering and admission belong
 to the protocol, not to execution validity. Participation (readiness, majorities,
 fault bounds) is environment vocabulary, defined once in L0
 (`Consensus.EnvPoint`) and applied to `Run.point`. -/

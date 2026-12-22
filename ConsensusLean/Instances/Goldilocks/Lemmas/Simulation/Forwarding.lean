@@ -409,7 +409,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (tr : GoldilocksTrace (S.params (pubOf E) hn)) (cutMap : Nat → Nat)
   (pubExec : PublisherExecution S rho)
 
-/-- Concrete publication relation: all executed candidates passing the three guards at
+/-- Concrete publication relation: all executed candidates passing the release guard at
 their actual prefix, with the event's own time. No provenance or acceptance claim is used
 to select publications. The batch lemmas above establish the actual release field. -/
 noncomputable def publisherExecution : PublisherExecution S rho where

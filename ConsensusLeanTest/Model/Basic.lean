@@ -75,6 +75,31 @@ theorem release_carried_order :
     (releaseAll P (fun _ => 0) 0 ⟨(), []⟩ [parent, child]).2 = [parent, child] := by
   decide
 
+/-- One selected duty emits a batch, in an order that depends on its time; the data object carries
+the item object of key `0`. -/
+def batchProto (pub : Public) : Protocol pub Unit :=
+  let child : Msg Unit Unit × List (Obj pub.n Bool Unit Unit) :=
+    (.data (), if h : 0 < pub.n then [.mk (.signed ⟨0, h⟩ false) (.item ()) []] else [])
+  { proto pub with
+    Duty := Time
+    act := fun _ (t : Time) => ((),
+      if t = 0 then [(.item (), []), child] else [child, (.item (), [])]) }
+
+/-- Batch order is observable through the duty interface: carried-first releases both;
+carrier-first refuses the carrier without retry. An unselected duty releases neither. -/
+theorem signed_batch_carried_order :
+    let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
+      Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
+        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+    let parent := Obj.mk (.signed (0 : Fin 1) false) (.item ()) []
+    let child := Obj.mk (.signed (0 : Fin 1) false) (.data ()) [parent]
+    (rho.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [parent, child] ∧
+    (rho.dutyStep 0 ⟨(), []⟩ (1 : Time)).2 = [parent] ∧
+    ({ rho with sel := fun _ => ∅ }.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [] := by
+  simp [Run.dutyStep, Run.signedCandidate, Run.ownKey, batchProto, proto, protoOf,
+    releaseAll, releasable, Obj.carried, Model.closure, Obj.parts, Obj.parts.partsList, pkiFin]
+  exact ⟨rfl, rfl⟩
+
 /-- Two validators, always awake, `Δ = 3`, `GST = 4`. -/
 def env : Env (Fin 2) := ⟨3, by decide, 3, by decide, fun _ _ => true⟩
 

@@ -45,7 +45,7 @@ theorem deliveryPost_eq (v : V) (t : Time) (i : Nat)
 
 omit [DecidableEq V] in
 /-- A selected duty with one signed, ready candidate releases and records precisely that object.
-For a proposal, the instance proves the singleton signing equation and both readiness guards. -/
+For a proposal, the instance proves the singleton signing equation and the release guard. -/
 theorem dutyStep_release_singleton (rho : Model.Run (compiled F) E) (v : V)
     (nd : Model.Node (Model.protoOf (compiled F) E)) (d : (Model.protoOf (compiled F) E).Duty)
     (o : (Model.protoOf (compiled F) E).Object)

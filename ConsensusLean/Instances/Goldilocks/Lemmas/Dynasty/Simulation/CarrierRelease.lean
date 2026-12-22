@@ -15,7 +15,7 @@ variable {V : Type} [Fintype V] {E : Env V}
   (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
-/-- Dynasty uses the stock wire release guards; only its handler state differs. -/
+/-- Dynasty uses the stock wire release guard; only its handler state differs. -/
 theorem forward_release_guards
     (seen : List (Wire (Fintype.card V) S.vote))
     (x : Fin (Fintype.card V)) (t : Time)

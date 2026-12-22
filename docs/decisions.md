@@ -162,12 +162,15 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   replay of `seen`. So valid runs only increase, and Behaviour and the shape claims only strengthen. Do not infer
   monotonicity of `CorrectProtocol` for an
   arbitrary system from that inclusion alone: its witnesses are existential. The canonical runs still prove
-  `Adequate`, `Realizable` and `RealizableActive` (including `regimes_realizable`), prefix closure still uses
-  truncation. Goldilocks's carried parent-chain processing needs no admission premise.
+  `Adequate`, `Realizable` and `RealizableActive` (including `regimes_realizable`), and prefix closure still
+  uses truncation. Goldilocks's carried parent-chain processing needs no admission premise.
 - **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
   already in the closure of what the node has seen. There is no second release policy: a
   protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
-  This narrows the generic interface; Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
+  This narrows the class of protocols and chain shapes, and so the five review statements that quantify
+  over it (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
+  A chain shape applies such a rule in its own steps, and cannot make it depend on the engine-written `input`.
+  Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
   does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations. No
   FIFO channel, retry queue or separate full-ancestry envelope is assumed.

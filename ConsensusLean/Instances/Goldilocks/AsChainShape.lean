@@ -521,7 +521,7 @@ noncomputable def decodeBlock
 variable (sp) in
 /-- A signed forwarding wrapper. The optional exact parent wrapper precedes the canonical
 child block, so recursive delivery processing replays the parent first. Construction alone
-does not certify acceptance, freshness, or dependency readiness. -/
+does not certify acceptance or freshness, or that the carried objects have been seen. -/
 def forwardObj (origin : Fin sp.n) (acceptedAt : Time)
     (parent : Option (Wire sp.n (binding := binding)))
     (B : Blk sp) : Wire sp.n (binding := binding) :=

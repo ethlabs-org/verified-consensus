@@ -68,7 +68,7 @@ theorem proposalPrefix_published (hv : rho.ExecutionValid) (v : V) (i s : Nat) :
     exact False.elim (List.not_mem_nil hb)
 
 /-- A successful selected proposal at its actual scheduled prefix is released;
-no queue, carried-publication or dependency-readiness supplier is required. -/
+no queue or carried-publication supplier is required. -/
 theorem proposalPrefix_duty_released (hv : rho.ExecutionValid) (v : V) (i s : Nat)
     (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (par : ParentRef) (info : Info) (cs : List (Wire (Fintype.card V) S.vote))

@@ -1232,8 +1232,8 @@ theorem poll_own_vote_head (v : V)
     [S.vote.candidateRole_poll_vote t m z, ite_eq_left hmem]
   exact ⟨_, by rw [← hm]; rfl⟩
 
-/-- A canonical own vote at the selected poll's head passes both release
-guards, independently of any later forwarding candidates. -/
+/-- A canonical own vote at the selected poll's head passes the release
+guard, independently of any later forwarding candidates. -/
 theorem poll_own_vote_released (v : V)
     (nd : Model.Node (dynastyProto S epochOf E))
         (t : Nat)
