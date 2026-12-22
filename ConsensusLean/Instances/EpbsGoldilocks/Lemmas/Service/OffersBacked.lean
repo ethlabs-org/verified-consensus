@@ -120,21 +120,19 @@ variable {ep : EpbsParams} {p : Model.Public}
 
 /-- The AC proposer key is the node's key, and every AC offer is said by a seen authentic bid. -/
 def OffersOk (L : Local ep p) : Prop :=
-  L.node.ac.proposerKey = L.key ∧ ∀ b ∈ L.node.ac.offers, ∃ z ∈ L.seen,
-    z.msg = .data (.ac (.bid b)) ∧ authentic z (.bid b)
+  L.node.ac.proposerKey = L.key ∧ ∀ b ∈ L.node.ac.offers, acObj b.builder (.bid b) ∈ L.seen
 
 theorem offersOk_iff (L : Local ep p) : OffersOk L ↔
-    L.node.ac.proposerKey = L.key ∧ ∀ b ∈ L.node.ac.offers, ∃ z ∈ L.seen,
-      z.msg = .data (.ac (.bid b)) ∧ authentic z (.bid b) := Iff.rfl
+    L.node.ac.proposerKey = L.key ∧ ∀ b ∈ L.node.ac.offers, acObj b.builder (.bid b) ∈ L.seen :=
+  Iff.rfl
 
 theorem OffersOk.of_sub {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
     (hs : L.seen ⊆ U.seen) (hp : U.node.ac.proposerKey = L.node.ac.proposerKey)
-    (ho : ∀ b ∈ U.node.ac.offers, b ∈ L.node.ac.offers ∨ ∃ z ∈ U.seen,
-      z.msg = .data (.ac (.bid b)) ∧ authentic z (.bid b)) : OffersOk U := by
+    (ho : ∀ b ∈ U.node.ac.offers, b ∈ L.node.ac.offers ∨ acObj b.builder (.bid b) ∈ U.seen) :
+    OffersOk U := by
   refine ⟨hp.trans (h.1.trans hk.symm), fun b hb => ?_⟩
   rcases ho b hb with hb | hz
-  · obtain ⟨z, hz, h1, h2⟩ := h.2 b hb
-    exact ⟨z, hs hz, h1, h2⟩
+  · exact hs (h.2 b hb)
   · exact hz
 
 theorem OffersOk.of_eq {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
@@ -145,8 +143,64 @@ theorem OffersOk.of_eq {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
 /-- **Ingesting keeps `OffersOk`**: a new offer comes from the seen bid object itself. -/
 theorem OffersOk.ingest {L : Local ep p} (h : OffersOk L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : OffersOk (Family.ingest L o ds) := by
-  -- STUB M2
-  sorry
+  classical
+  have hc : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hx => List.mem_cons_of_mem _ hx
+  by_cases fwd : Forwarding o
+  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
+  by_cases seen : o ∈ L.seen
+  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
+  by_cases fut : futureSlot L o
+  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
+  by_cases dep : missingDependency L o
+  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
+    exact h.of_eq rfl (fun _ hx => hx) rfl rfl
+  unfold Family.ingest
+  simp only [fwd, seen, fut, dep, ite_false]
+  split
+  · rename_i m hm
+    split
+    · rename_i ha
+      let U : Local ep p := { L with
+        seen := o :: L.seen
+        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay }
+      obtain ⟨h1, h2⟩ := offers_onMessage U m
+      refine h.of_sub rfl hc h2 fun b hb => ?_
+      rcases h1 b hb with hb | hbm
+      · exact Or.inl hb
+      · have heq : ∀ (x : Object p.n), x.msg = .data (.ac (.bid b)) →
+            authentic x (.bid b) → x.carried = [] → x = acObj b.builder (.bid b) := by
+          rintro ⟨k, m, cs⟩ hmsg hs hcs
+          change k = .signed b.builder .builder at hs
+          change m = _ at hmsg
+          change cs = [] at hcs
+          rw [hs, hmsg, hcs]; rfl
+        have he := heq o (hbm ▸ hm) (hbm ▸ ha.1) ha.2
+        exact Or.inr (List.mem_cons.mpr (Or.inl he.symm))
+    · exact h.of_eq rfl hc rfl rfl
+  · split
+    · exact h.of_eq rfl hc rfl rfl
+    · exact h.of_eq rfl hc rfl rfl
+  · exact h.of_eq rfl hc rfl rfl
+  · rename_i i hm
+    split
+    · rename_i k s dg hauth hlook
+      split
+      · rename_i hcond
+        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
+        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
+          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
+        let U : Local ep p := { L with
+          seen := o :: L.seen
+          node := {L.node with ac := {L.node.ac with declarations := decl}} }
+        obtain ⟨h1, h2⟩ := offers_onBlock U (i.beacon ep.genesisRoot dg k)
+        have hpub : OffersOk (publish U (some o)
+            (Goldilocks.Node.onBlock U.key U.node U.time (i.beacon ep.genesisRoot dg k))) :=
+          h.of_eq rfl hc h2 h1
+        split
+        · exact hpub.of_eq rfl (fun _ hx => hx) rfl rfl
+        · exact hpub
+      · exact h.of_eq rfl hc rfl rfl
+    · exact h.of_eq rfl hc rfl rfl
 
 theorem OffersOk.release {L : Local ep p} (h : OffersOk L) :
     OffersOk (Family.release L) := by

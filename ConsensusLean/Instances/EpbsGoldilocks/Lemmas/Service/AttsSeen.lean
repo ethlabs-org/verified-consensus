@@ -14,12 +14,9 @@ public section
 
 /-! # Every pooled FG attestation is well formed and signed in a seen object
 
-A node pools an attestation only from a seen signed attestation object (`ingest` of an FG
-message) or from the payload of an accepted item, whose ingest checked that every attestation is
-well formed and signed among the item object's parts; the item object is seen and signed. Seen
-objects are never dropped. So at every cut every pooled attestation is well formed and signed in a
-part of a seen signed object (`AttsSeen`, `attsSeen_atCut`): an own proposal, which carries the
-seen signed objects, passes the attestation check of its own ingest. -/
+A lone attestation enters the pool only in its canonical form. A block supplies the same
+object in its carried list. Both paths give membership in the parts of a seen object, as
+required by the release check. -/
 
 namespace Consensus.EpbsGoldilocks.Family
 
@@ -27,21 +24,19 @@ open Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- `a` is well formed and signed in a part of a signed object of `S`. -/
+/-- The canonical object of `a` occurs among the parts of a seen object. -/
 def AttOk (S : List (Object p.n)) (a : Goldilocks.FG.Att p.n) : Prop :=
-  a.WellFormed ∧ ∃ z ∈ S, z.auth ≠ .none ∧ ∃ x ∈ z.parts, x.auth = .signed a.val .fg ∧
-    x.msg = .data (.fg a)
+  a.WellFormed ∧ ∃ z ∈ S, attObj a ∈ z.parts
 
 theorem attOk_iff (S : List (Object p.n)) (a : Goldilocks.FG.Att p.n) : AttOk S a ↔
-    a.WellFormed ∧ ∃ z ∈ S, z.auth ≠ .none ∧ ∃ x ∈ z.parts, x.auth = .signed a.val .fg ∧
-      x.msg = .data (.fg a) := Iff.rfl
+    a.WellFormed ∧ ∃ z ∈ S, attObj a ∈ z.parts := Iff.rfl
 
 theorem AttOk.mono {S S' : List (Object p.n)} {a : Goldilocks.FG.Att p.n} (h : AttOk S a)
     (hs : S ⊆ S') : AttOk S' a := by
   obtain ⟨hw, z, hz, rest⟩ := h
   exact ⟨hw, z, hs hz, rest⟩
 
-/-- Every pooled attestation is well formed and signed in a part of a seen signed object. -/
+/-- Every pooled attestation is well formed and backed by a seen object. -/
 def AttsSeen (L : Local ep p) : Prop := ∀ a ∈ L.node.fg.atts, AttOk L.seen a
 
 theorem attsSeen_iff (L : Local ep p) : AttsSeen L ↔ ∀ a ∈ L.node.fg.atts, AttOk L.seen a :=
@@ -80,8 +75,65 @@ theorem AttsSeen.publish_onBlock {L : Local ep p} (h : AttsSeen L)
 from an accepted item's checked payload. -/
 theorem AttsSeen.ingest {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : AttsSeen (Family.ingest L o ds) := by
-  -- STUB M2
-  sorry
+  classical
+  have hc : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hx => List.mem_cons_of_mem _ hx
+  by_cases fwd : Forwarding o
+  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
+  by_cases seen : o ∈ L.seen
+  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
+  by_cases fut : futureSlot L o
+  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
+  by_cases dep : missingDependency L o
+  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
+    exact h.of_eq (fun _ hx => hx) rfl
+  unfold Family.ingest
+  simp only [fwd, seen, fut, dep, ite_false]
+  split
+  · split
+    · exact h.of_eq hc rfl
+    · exact h.of_eq hc rfl
+  · rename_i a hm
+    split
+    · rename_i ha
+      refine h.of_sub hc fun b hb => ?_
+      rcases (Goldilocks.Store.onAttestation_fields L.node.fg a).2.2 b hb with hb | hba
+      · exact Or.inl hb
+      · rw [hba]
+        refine Or.inr ⟨ha.2.1, o, List.mem_cons_self, ?_⟩
+        have he : o = attObj a := by
+          obtain ⟨hs, -, hc⟩ := ha
+          cases o
+          simp only [Model.Obj.auth, Model.Obj.msg, Model.Obj.carried] at hs hm hc
+          rw [hs, hm, hc]; rfl
+        rw [he]
+        exact CallLog.mem_parts_self _
+    · exact h.of_eq hc rfl
+  · exact h.of_eq hc rfl
+  · rename_i i hm
+    split
+    · rename_i k s dg hauth hlook
+      split
+      · rename_i hcond
+        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
+        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
+          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
+        let U : Local ep p := { L with
+          seen := o :: L.seen
+          node := {L.node with ac := {L.node.ac with declarations := decl}} }
+        have hU : AttsSeen U := h.of_eq hc rfl
+        have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
+          (fun a ha => by
+            refine ⟨hcond.2.2.2.2 a ha, o, List.mem_cons_self, ?_⟩
+            obtain ⟨_, env, _, _, _, hcar, _⟩ := hcond.2.2.2.1
+            apply Model.Obj.Contains.step _ (Model.Obj.Contains.refl _)
+            rw [hcar]
+            exact List.mem_append_left _ (List.mem_append_left _
+              (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩))))
+        split
+        · exact hpub.of_eq (fun _ hx => hx) rfl
+        · exact hpub
+      · exact h.of_eq hc rfl
+    · exact h.of_eq hc rfl
 
 theorem AttsSeen.release {L : Local ep p} (h : AttsSeen L) :
     AttsSeen (Family.release L) := by
