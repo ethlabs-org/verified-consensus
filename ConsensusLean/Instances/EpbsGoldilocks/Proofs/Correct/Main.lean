@@ -15,7 +15,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPo
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
@@ -28,59 +27,30 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowHeldCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.CastLockLines
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineViableSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastMemSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplayCompareSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealedReadCovers
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealDrained
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedRead
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OpeningHeads
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.OpeningBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderLocks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalParentLineRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticReads
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastRows
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotRoots
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OpeningLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerStatusLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowProposalCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CrossedParent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeight
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalOpening
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Round
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ParentHighRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 
 public section
 
@@ -115,9 +85,10 @@ theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := fun h
     (persists_of_outageReadPoint regimeService_of_valid
       (outageReadPoint_of_joint outage_post_window_carry_and_lines)) ht
 
+open Model Blocks in
 /-- **The regime proofs of ePBS, for any quorum rule**, on every valid run without a hash collision
 when the FG timeout is at least three FG gaps. -/
-theorem regimeProofs (ht : 3 * ep.fgSlots ≤ ep.timeout) {E : Model.Env V}
+theorem regimeProofs (ht : 3 * ep.fgSlots ≤ ep.timeout) {E : Env V}
     {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (Model.pubOf E).n) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) : RegimeProofs ep V E hn rho where
   healthyLive _ h _ _ hout _ hled := healthyLive_of_facts ht hv hc h hout hled

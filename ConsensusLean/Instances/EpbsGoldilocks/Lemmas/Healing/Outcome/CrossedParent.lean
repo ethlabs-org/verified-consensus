@@ -135,9 +135,9 @@ theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
     exact (not_lt.mpr h) (hu.trans_lt hjB)
   have hDB : DrainedFrom r g rh aR B.slot z := by
     have hmono : slotStart r u ≤ slotStart r B.slot := hu.trans hjB.le
-    obtain ⟨hfg, hg, hhealthy, hp, hdr, hhorizon, hbd, hfew⟩ := hd
+    obtain ⟨hfg, hg, hhealthy, hp, hdr, hhorizon, hbd⟩ := hd
     change g ≤ slotStart r u - r.1.ΔAC at hg
-    refine ⟨hfg, ?_, hhealthy, hp, hdr.trans hus.le, hhorizon, hbd, hfew⟩
+    refine ⟨hfg, ?_, hhealthy, hp, hdr.trans hus.le, hhorizon, hbd⟩
     change g ≤ slotStart r B.slot - r.1.ΔAC
     linarith
   have hBpos := proposed_slot_pos hB.1

@@ -137,10 +137,10 @@ theorem healed_opening_batch_heads (hclean : CleanRun r) {g aR z : Time} {i : Na
 /-- A drain to `z` is a drain to any earlier `T` past the reset signature. -/
 private theorem drainedFrom_le {g aR z T : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z)
     (haT : aR ≤ T) (hTz : T ≤ z) : DrainedFrom r g rh aR u T := by
-  obtain ⟨h1, h2, h3, ⟨hnet, hR, -, -, hcatch, hrs⟩, h5, h6, hbd, hfew⟩ := hD
+  obtain ⟨h1, h2, h3, ⟨hnet, hR, -, -, hcatch, hrs⟩, h5, h6, hbd⟩ := hD
   obtain ⟨q, hq, hqc, hqa⟩ := post_snapshot_event_of_reset hR (hbd.cut_lt_reset hR)
   refine ⟨h1, h2, h3, ⟨?_, hR, haT, ⟨q, hq, hqc, hqa.trans haT⟩, hcatch,
-    fun y k hy hk hkT => hrs y k hy hk (hkT.trans hTz)⟩, h5, hTz.trans h6, hbd, hfew⟩
+    fun y k hy hk hkT => hrs y k hy hk (hkT.trans hTz)⟩, h5, hTz.trans h6, hbd⟩
   exact ⟨fun x i m hx hs y j hy hc hjT hd => hnet.message x i m hx hs y j hy hc (hjT.trans hTz) hd,
     fun x i B hx hs y j hy hc hjT hd => hnet.block x i B hx hs y j hy hc (hjT.trans hTz) hd,
     fun x i a hx hs y j hy hc hjT hd => hnet.signedRow x i a hx hs y j hy hc (hjT.trans hTz) hd⟩
@@ -175,7 +175,7 @@ theorem gst_margin_of_drained {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh
 /-- A drain at any slot is a drain at the reset's drain time. -/
 theorem drainedFrom_drainTime {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) :
     DrainedFrom r g rh aR (drainTime ep r aR) z := by
-  obtain ⟨h1, -, h3, h4, -, h6, hbd, hfew⟩ := hD
+  obtain ⟨h1, -, h3, h4, -, h6, hbd⟩ := hD
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
   have hlt := hbd.cut_lt_reset h4.isReset
@@ -197,7 +197,7 @@ theorem drainedFrom_drainTime {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh
     push_cast at this
     have hk : (0 : Time) ≤ ep.k := by positivity
     linarith
-  refine ⟨h1, ?_, h3, h4, le_rfl, h6, hbd, hfew⟩
+  refine ⟨h1, ?_, h3, h4, le_rfl, h6, hbd⟩
   have hmod0 := Int.emod_nonneg (max g 0) (show (4 * r.1.ΔAC : Time) ≠ 0 by linarith)
   nlinarith [le_max_left g 0]
 

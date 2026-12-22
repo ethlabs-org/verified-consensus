@@ -629,7 +629,7 @@ theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
   obtain ⟨k, hk, hkt, hka⟩ := hsnap
   have hg : g ≤ slotStart r u - r.1.ΔAC := by linarith only [ha, le_max_left g 0, hau]
   exact ⟨hparam, hg, hh,
-    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh, hbd, hfew⟩
+    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh, hbd⟩
 
 /-- The drain budget once supplied with an observed bounded reset and network service.
 The service input is through the run horizon, since callers may query any later cut. -/

@@ -27,6 +27,10 @@ def HealthyFacts {E : Env V} (_hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFam
     (g : Time) : Prop :=
   HealthyFor (ep := ep) ⟨E, rho⟩ g
 
+theorem healthyFacts_iff_healthyFor {E : Env V} {hn : 1 ≤ (pubOf E).n}
+    {rho : Model.Run (epbsFamily ep) E} {g : Time} :
+    HealthyFacts hn rho g ↔ HealthyFor (ep := ep) ⟨E, rho⟩ g := Iff.rfl
+
 theorem healthyFacts_iff {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Model.Run (epbsFamily ep) E}
     {g : Time} : HealthyFacts hn rho g ↔ rho.log.PSync rho.point g ∧
       (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧

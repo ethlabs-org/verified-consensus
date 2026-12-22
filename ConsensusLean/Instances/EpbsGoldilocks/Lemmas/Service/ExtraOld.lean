@@ -171,7 +171,7 @@ theorem extraOld_entry_late {g : Time} (hH : RunHealthy r g) {i k : Nat}
   intro e he hroot
   by_contra hlt
   replace hlt := lt_of_not_ge hlt
-  obtain ⟨hclean, hHl, hfew⟩ := hH
+  obtain ⟨hclean, hHl⟩ := hH
   have hv := hclean.1
   have hnc := hclean.2
   have hinj := honest_root_inj hclean.1 hclean.2

@@ -1,20 +1,14 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedRead
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CrossedParent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealedReadCovers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.RegularRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalOpening
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Round
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowHeldCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalParent
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OpeningHeads
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
@@ -22,6 +16,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OpeningLine
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalParentLineRun
 
 public section
 
@@ -77,7 +73,7 @@ theorem healthyReadPoint : AnyRule.HealthyReadPoint ep V where
 
 private theorem runHealthy_of_facts {hn : 1 ≤ (pubOf E).n} (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g) :
-    RunHealthy (⟨E, rho⟩ : (epbsSystem ep V).Run) g := ⟨⟨hv, hc⟩, h⟩
+    RunHealthy (⟨E, rho⟩ : (epbsSystem ep V).Run) g := ⟨⟨hv, hc⟩, healthyFacts_iff_healthyFor.1 h⟩
 
 private theorem prog_of_ledOn {cap : Capability} {X : ℕ+} {a b : Time}
     (h : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X a b) :
