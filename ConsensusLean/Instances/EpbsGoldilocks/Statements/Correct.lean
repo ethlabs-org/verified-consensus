@@ -36,8 +36,8 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   progress := fun cap X => { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
-/-- **ePBS Goldilocks is correct.** For every parameter set that counts FG quorums with the stock
-rule:
+/-- **ePBS Goldilocks is correct.** It serves all three ledgers, and for every parameter set that
+counts FG quorums with the stock rule:
 
 * it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
   the validators, or honest nodes saw a hash collision;
@@ -48,17 +48,17 @@ rule:
 Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.
 It promises nothing about payloads: it holds even if every payload is withheld. -/
 def EpbsCorrect : Prop :=
+  (∀ c, (epbsSchema.output c).isSome) ∧
   ∀ ep : EpbsParams, (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (epbsFamily ep) (1 / 3) ∧
     (epbsAdvert ep).params.OptimalFaultTolerance ∧
     SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
     (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))
 
-/-- **The regimes of `EpbsCorrect` occur.** -/
+/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout. -/
 def EpbsRegimesOccur : Prop :=
   ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
-    (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → 3 * ep.fgSlots ≤ ep.timeout →
-    (epbsAdvert ep).params.Room (Fintype.card V) →
+    (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →
       Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsLeaders ep) (epbsAdvert ep)) V
 
 end Consensus.EpbsGoldilocks

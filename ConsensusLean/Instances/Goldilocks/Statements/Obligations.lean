@@ -256,7 +256,8 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
         gap := X.1
         hold := 1 } }
 
-/-- **Goldilocks is correct.** For every setup `S` that counts FG quorums with the stock rule:
+/-- **Goldilocks is correct.** It serves all three ledgers, and for every setup `S` that counts FG
+quorums with the stock rule:
 
 * it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
   the validators, or honest nodes saw a hash collision;
@@ -267,6 +268,7 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
 
 The finite set of validators and the environment are any. -/
 def GoldilocksCorrect : Prop :=
+  (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (goldilocksFamily S) (1 / 3) ∧
     ∀ A : ContractAssumptions S,

@@ -195,8 +195,8 @@ def takesEffect (i : K.Idx) (gst : Time) (u : V) (k : Nat) : Time :=
   max (rho.cutTime k) (healFrom K rho .final i gst) + delays rho (D i (waiting M N rho u k)) +
     delays rho K.params.catchUp
 
-/-- What is true of a changing validator set on one run. -/
-structure SetCorrect : Prop where
+/-- What is true of the requests on every run. -/
+structure RequestsKept : Prop where
   /-- An honest proposer makes up no request: its block carries only what its own inbox gave it from
   time zero to the block's slot.
   The proposer is excused only if its key was already compromised when the block was held; from
@@ -205,29 +205,32 @@ structure SetCorrect : Prop where
     B.parent.isSome → ∀ k, k.val = B.proposer.val → rho.point.HonestAt (rho.key k) (rho.cutTime i) →
       ∀ x ∈ Blocks.decodeTxs B.input, ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧
         x ∈ rho.inbox (rho.key k) s) ∨
-    rho.HashCollision
+    rho.Forgery ∨ rho.HashCollision
   /-- The final read contains every transaction of the finalized chain's inputs. -/
   read : ∀ g, O.output .final = some g → (∀ v i, HonestCut rho v i →
     ∀ x ∈ txs (finalChain (nodeAt N rho v i)), x ∈ rho.readIdx g v i) ∨ rho.HashCollision
+
+/-- What is true of a changing validator set on a healthy run. -/
+structure SetCorrect : Prop where
   /-- Every request submitted to an honest awake node is on the finalized chain of every ready node
   by the final deadline. -/
   requested : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
-    (∀ x t t', rho.point.SubmittedToSome x t →
+    ∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
       max t (healFrom K rho .final i gst) + E.ΔAC + delays rho (K.params.latency .final i) ≤ t' →
       t' ≤ rho.horizon → ∀ v, rho.point.Ready (delays rho K.params.catchUp) v t' →
-        x ∈ requests (finalChain (nodeAt N rho v ((reads rho).endCut t')))) ∨ rho.HashCollision
+        x ∈ requests (finalChain (nodeAt N rho v ((reads rho).endCut t')))
   /-- **Every request takes effect by its deadline.** Once an honest node has a chain finalized,
   every table of every ready node's head applies all its requests, in the chain's order and before
   any other, from the deadline on. -/
   effective : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
-    (∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
+    ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
       takesEffect K M D N rho i gst u k ≤ rho.cutTime j →
       tablesOf M N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf M N (headAt N rho v j),
-        requests (finalChain (nodeAt N rho u k)) <+: H) ∨ rho.HashCollision
+        requests (finalChain (nodeAt N rho u k)) <+: H
 
 /-- A request of the kind `P` takes effect on this run: the run is healthy and within the weight
 bound, `x` has a fresh number and is finalized after the requests `pre`, and at some cut past its
@@ -255,7 +258,7 @@ def TablesUsed (t : Time) : Prop :=
     ∀ H ∈ tablesOf M N c, Valset.weightsOf (Fintype.card V) H ≠ Valset.genesis (Fintype.card V)
 
 /-- The final read is exactly the finalized chain's transactions, each once. This is the Goldilocks
-form of `SetCorrect.read`; an ePBS read also holds the transactions of released payloads. -/
+form of `RequestsKept.read`; an ePBS read also holds the transactions of released payloads. -/
 def ExactRead (g : O.Id) : Prop :=
   ∀ v i, HonestCut rho v i →
     rho.readIdx g v i = (txs (finalChain (nodeAt N rho v i))).eraseDups
@@ -290,8 +293,8 @@ structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F)
     TakesEffect L K M D (N (pubOf E) hn) rho (· = .exit)
   sleepy : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
     (weighted L K M N).sleepy rho ∧ TablesUsed M (N (pubOf E) hn) rho rho.horizon
-  outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), Clean rho ∧ (weighted L K M N).outage rho T b₀ b₁ ∧
-      TablesUsed M (N (pubOf E) hn) rho T
+  outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), Clean rho ∧
+      (weighted L K M N).outage rho T b₀ b₁ ∧ TablesUsed M (N (pubOf E) hn) rho T
   beyond : ∃ (E : Env V) (rho : Run F E) (i : K.Idx) (g : Time) (v : V) (j : Nat),
     Clean rho ∧ (weighted L K M N).healthy rho g ∧
       LedOn L K rho .final i (readyFrom K rho g) rho.horizon ∧
@@ -311,6 +314,7 @@ def Correct {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Adver
   ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V),
     (∀ (E : Env V) (rho : Run F E), rho.StructuralValid →
       AlwaysRun rho (WeightAccountable K M (N (pubOf E) hn) rho) ∧
+      RequestsKept (N (pubOf E) hn) rho ∧
       (SleepyRun L K rho ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho) ∧
         HealthyRun L K rho ((weighted L K M N).healthy rho) ∧
         SetCorrect L K M D (N (pubOf E) hn) rho ∨ rho.Forgery ∨ rho.HashCollision)) ∧

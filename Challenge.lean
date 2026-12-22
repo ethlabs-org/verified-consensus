@@ -23,7 +23,8 @@ theorem Consensus.cutShort : Consensus.CutShort := sorry
 
 theorem Consensus.Goldilocks.dynastyCorrect :
     Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect := sorry
-theorem Consensus.EpbsGoldilocks.dynastyCorrect : Consensus.EpbsGoldilocks.EpbsDynastyCorrect := sorry
+theorem Consensus.EpbsGoldilocks.dynastyCorrect :
+    Consensus.EpbsGoldilocks.EpbsDynastyCorrect := sorry
 
 /-! ## Supplement: the blocks of Goldilocks -/
 

@@ -18,7 +18,9 @@ Users read ledgers of transactions. A protocol serves up to three: *final*, *sta
 
 Each is stated on one run of the execution model, for every finite set of validators and every
 environment. The rules of a run (`Run.StructuralValid`) assume nothing about signatures, hashes,
-the network or faults. The two ways in which cryptography can fail, a forged signature
+the network or faults. One assumption has no failure case: a node can tell whether a signer was
+selected for the role it signs in, and it discards what others sign in that role (`Run.accepts`).
+The two ways in which cryptography can fail, a forged signature
 (`Run.Forgery`) and two items with one hash (`Run.HashCollision`), are named in the guarantees that
 depend on them. `Occurs` (`Spec/Occurs`) says that the assumptions of the last two groups can be
 met. -/
@@ -204,7 +206,7 @@ def Model.Run.upTo {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (rho : Run
   { rho with horizon := b, schedule := rho.schedule.filter fun e => decide (e.time ≤ b) }
 
 /-- **A run cut short is a run**, and until then every node reads the same in it. So a signature
-forged later, or a collision seen later, does not lift what the guarantees say of the time before. -/
+forged later, or a collision seen later, lifts nothing that the guarantees say of earlier times. -/
 def CutShort : Prop :=
   ∀ {O : OutputSchema} (F : ProtocolFamily O) (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
     (rho : Run F E), rho.StructuralValid → ∀ b, 0 ≤ b → b ≤ rho.horizon →
