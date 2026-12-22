@@ -40,13 +40,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Viability at a Sleepy deadline cast
 
 At an honest HEAD cast whose earlier events are all compatible with a block `X` of the cast
-frame, `X` has a viable head of the cast frame above it (`castFrame_viable_above`): fewer than an
-FG quorum are faulty at the horizon of a Sleepy run, and every honest FG row names a block
+frame, `X` has a viable head of the cast frame above it (`castFrame_viable_above`): every
+certificate has a row signed while its signer was honest, and each such row names a block
 comparable with `X` (`released_row_comparable`), so `ProtocolBlocks.mem_viableTree_of_line` applies
 at height `0`. This is `cast_proposal_viable` for a block of the cast store itself rather than of
 an earlier cut. For a proposal `B` of the cast's slot in the cast frame, a frame block above `B` is
@@ -61,21 +60,21 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 open Goldilocks in
 /-- **The cast store at a Sleepy cast is on the line of a block compatible with every earlier
-event**: fewer than an FG quorum are faulty at the horizon, and every honest FG row of the cast
-store above height `0` names a block comparable with the block (`released_row_comparable`). -/
-private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
+event**: each certificate has a row signed before the cast by a signer honest then, and every
+such row of the cast store above height `0` names a block comparable with the block
+(`released_row_comparable`). -/
+private theorem castStore_line [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams
       (Header (Fintype.card V))}
+    (hr : st.Reachable (epbsAC (Family.params (Reads.atCut r v (j + 1)))).genesisPayload)
     (hhi : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
     (hanc : ∀ X ∈ st.tree, ∀ Y ∈ st.tree,
       (Reads.atCut r v (j + 1)).node.fg.Anc X Y → st.Anc X Y)
     {X : Beacon (Fintype.card V)} (hX : X ∈ st.tree)
     (hP : ∀ x, EventWithin r j x → CompatibleNodes r x ⟨X.root, .pending⟩)
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨X.root, .pending⟩) :
-    ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q ∧
-      ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, r.2.point.HonestAt (r.2.key a.val) r.2.horizon →
+    st.CertRows (HonestRow r j) ∧ ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, HonestRow r j a →
         0 < a.h → ∀ E ∈ st.tree, E.root = a.T → st.Anc E X ∨ st.Anc X E := by
   have hv := hrun.1.1
   have hcut1 : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
@@ -89,21 +88,14 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
     obtain ⟨C, hC, hCr, hYC⟩ := anc_of_extends hinj1 (hhi hY) he
     obtain rfl : C = Z := hinj1 hC (hhi hZ) hCr
     exact hanc Y hY C hZ hYC
-  refine ⟨?_, fun Y hY a ha haH _ E hE hEr => ?_⟩
-  · have h0 : 0 ≤ r.2.horizon := by
-      have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-      have h1 : r.2.cutTime 0 ≤ r.2.cutTime (j + 1) := hlaws.cutTime_mono 0 (j + 1) (by omega) hjl
-      have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
-      exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-    exact (sleepy_fgMeetBudget hrun h0).honestKeys
-  · obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
-      (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH
-    rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hP hgb
-      hs ho hom hj'
-      (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-          hv).cutTime_le_horizon (j' + 1) (hj'.trans hjl)) hf)) hEr) with h | h
-    · exact Or.inl (conv hE hX h)
-    · exact Or.inr (conv hX hE h)
+  refine ⟨certRows_inEvent hrun.1 (sleepy_faultyShort hrun) hcut1 hr hhi,
+    fun Y hY a ha haH _ E hE hEr => ?_⟩
+  obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+  obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
+  rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hP hgb
+    hs ho hom hj' hon hEr) with h | h
+  · exact Or.inl (conv hE hX h)
+  · exact Or.inr (conv hX hE h)
 
 /-- **A cast-frame block compatible with every earlier event has a viable head above it.** -/
 theorem castFrame_viable_above [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
@@ -117,9 +109,9 @@ theorem castFrame_viable_above [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
   obtain ⟨st, hr, -, hf, -, hhi, -, hanc, -⟩ := Family.castStore_in_cut hq ha
   rw [hf] at hX ⊢
   obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
-  obtain ⟨hq', hT⟩ := castStore_line hrun hjl hvh hhi hanc hX₀ hP hgb
+  obtain ⟨hG, hT⟩ := castStore_line hrun hjl hvh hr hhi hanc hX₀ hP hgb
   obtain ⟨-, -, W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := X₀)
+      hG 0 (Pb := X₀)
     hT hX₀ hFX₀ .refl (by have := ProtocolBlocks.hj_lt_h hr hX₀; omega)
   exact ⟨eraseBlock W, ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩, ⟨W, hWv, rfl⟩,
     anc_erase (Φ := st.toFrame) hXW⟩
@@ -141,8 +133,8 @@ theorem castFrame_parent_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat
   intro R hR hpar
   obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
   obtain ⟨R₀, ⟨hR₀, hFR₀⟩, rfl⟩ := hR
-  obtain ⟨hq', hT⟩ := castStore_line hrun hjl hvh hhi hanc hX₀ hP hgb
-  refine ⟨R₀, parent_mem_viableHeads_of_line hr hq' 0 hT hR₀ hX₀ hpar hFR₀
+  obtain ⟨hG, hT⟩ := castStore_line hrun hjl hvh hr hhi hanc hX₀ hP hgb
+  refine ⟨R₀, parent_mem_viableHeads_of_line hr hG 0 hT hR₀ hX₀ hpar hFR₀
     (by have := ProtocolBlocks.hj_lt_h hr hR₀; omega) fun Y hY hXY => ?_, rfl⟩
   exact (hslot _ ⟨Y, ⟨hY, hFX₀.trans hXY⟩, rfl⟩).trans hXs
 
