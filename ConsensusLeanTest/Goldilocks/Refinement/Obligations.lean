@@ -397,7 +397,7 @@ theorem goldilocksCorrect_occurs_small :
   have h := Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
   h.2.2 (Fin 5) ((h.2.1.room_iff _).mpr (by decide))
 
-/-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delays
+/-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delay
 two, no binding failed and no collision was seen, so the whole property table holds. -/
 theorem goldilocksCorrectWithExcuses_nonvacuous :
     ∃ (E : Env (Fin 5))
@@ -405,8 +405,8 @@ theorem goldilocksCorrectWithExcuses_nonvacuous :
       rho.StructuralValid ∧ ¬ rho.BindingFailure ∧ ¬ rho.HashCollision ∧
       RunCorrect (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
         (goldilocksAdvert assumptionsSmall) rho := by
-  obtain ⟨E, rho, ⟨-, -, hv, hx⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
-    .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 2 (by decide) (by decide)
+  obtain ⟨E, rho, ⟨-, hv, hx⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
+    .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
   have h := rho.executionValid_iff_structuralValid.mp hv
   have hf : ¬ rho.BindingFailure := by
     rintro (hf | hf | hf)

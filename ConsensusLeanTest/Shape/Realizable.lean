@@ -317,7 +317,7 @@ at least the population size, for both full and proper committees. -/
 theorem stress_above_half (proper : Bool) (k : Nat) (hk : 3 ≤ k) :
     let F := smallFamily proper
     let K := smallContract (2/3) (1/2)
-    ∃ i r, (Sys F (Fin 7)).WitnessAt 2 2 r ∧
+    ∃ i r, (Sys F (Fin 7)).WitnessAt 2 r ∧
       (Sys F (Fin 7)).SleepyLive (shapeProgress F (Fin 7)) K .available i r ∧
       ((Sys F (Fin 7)).pt r).AwakeAtMost k ∧ ProgressActive F K .available i 0 r.2 := by
   have h : RealizableActive (smallFamily proper) (smallContract (2/3) (1/2)) (Fin 7) := by
@@ -330,7 +330,7 @@ theorem stress_above_half (proper : Bool) (k : Nat) (hk : 3 ≤ k) :
   have hkq : (3 : ℚ) ≤ k := by exact_mod_cast hk
   obtain ⟨i, hi⟩ := h.sleepyStress .available (Or.inl rfl) rfl k (by omega)
     (by change (2/3 : ℚ) * ((k : ℚ) + 1) < k; linarith)
-  obtain ⟨r, hr⟩ := hi 2 2 (by norm_num) (by norm_num)
+  obtain ⟨r, hr⟩ := hi 2 (by norm_num)
   exact ⟨i, r, hr⟩
 
 end SmallPopulations
