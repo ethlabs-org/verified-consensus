@@ -228,8 +228,8 @@ abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
 /-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with
 the stock FG quorum rule and every assumption set (the FG delay, signing-gap and release-gap
 bounds and timeout), the Goldilocks family at the setup's vote binding meets the obligations as an
-Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema provides exactly
-the final, stable and available capabilities; available and stable are both the `confirmed`
+Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema
+provides exactly the final, stable and available capabilities; available and stable are both the `confirmed`
 output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
 is fixed above. -/
 def MeetsObligations : Prop :=
