@@ -69,8 +69,8 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
   omega
 
 /-- **The label bound of a high origin** (`c_z ≤ t_j`). A counted head was accepted by the
-writer before `t_j + 2Δ`; it is above the origin, so not genesis, and its acceptance is after
-`c_z`, the writer being honest at `c_z`. -/
+writer before `t_j + 2Δ`; it is above the origin, so not genesis, and its acceptance, by a
+writer honest at that time, is after `c_z` (`cutZ_lt_of_anc_at`). -/
 theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
@@ -80,7 +80,6 @@ theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin_at
   have hrun := hp.run
   have hac := Compose.Growing.goldilocks_ac_projection_from hrun hp.noColl
   have hx := hrun.antitone (le_max_right _ _) ho.1
-  have hxZ := hrun.antitone (le_max_left _ _) ho.1
   obtain ⟨CV, ell, D, hci, hfl, rfl⟩ := ho.2.2.1
   obtain ⟨ell', hc', -⟩ := Healing.fastLock_mem hfl
   obtain rfl : ell = ell' := Option.some.inj (hci.2.symm.trans hc'.2)

@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.He
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
@@ -258,7 +259,7 @@ theorem held_target_high_pred_report_before_covered_at [sp.toParams.fg.StockRule
             (hrun.time_mono (hrd.trans hdi).le))
         omega) hseedcomp hSf with
     ⟨x, r, l, B, E, hri, ho, -, hE, hEB, -, hEf, d, att, -, hdi, hxd, hs, hT⟩ |
-      ⟨E, hE, hcov, hEf, x, d, att, hdi, hxz, hs, hT⟩
+      ⟨E, hE, hcov, hEf, x, d, att, hdi, hxd, hs, hT⟩
   · have hxdz : x ∈ H (max (cutZ sp.toParams g) (tr.time d)) := by
       rcases le_total (cutZ sp.toParams g) (tr.time d) with h | h
       · rwa [max_eq_right h]
@@ -268,7 +269,10 @@ theorem held_target_high_pred_report_before_covered_at [sp.toParams.fg.StockRule
   · -- The member above `E` is compatible with `P` under the cover.
     obtain ⟨hc, C, s, hC, hsl, hEC⟩ := coveredBefore_iff.1 hcov
     exact ⟨x, finish hE hEf hEC ((compatibleWithOrigins_iff.1 hcompare).2 hc C s hC hsl) hdi
-      (hrun.antitone (max_le_max le_rfl (hle d hdi)) hxz) hs hT⟩
+      (Outcome.honest_at_cutZ_of_signAt hrun (hp.snapshot.imp fun _ h => h.1) hxd hs (by
+        have := Outcome.signed_row_height_at hrun hp.noColl hxd hs hd hle hy hE hT
+        have := hseed.2.2.2
+        omega)) hs hT⟩
 
 end ResetPremisesUpTo
 

@@ -18,7 +18,7 @@ variable {sp : ACParams}
   {g ΔF a b : Time} {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {hold : Time}
 
 /-- A high report is a stored high origin, or on the healed chain under the cover. -/
-theorem ResetPremisesUpTo.high_source_cover_at [sp.toParams.fg.StockRule]
+theorem ResetPremisesUpTo.high_source_cover_at
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -59,7 +59,7 @@ theorem ResetPremisesUpTo.high_source_cover_at [sp.toParams.fg.StockRule]
       (Compose.Growing.onHealedChain_iff.2 ⟨O, j, hO, hFO⟩) hrep⟩
 
 /-- A high report is below a stored high origin, or on the healed chain under the cover. -/
-theorem ResetPremisesUpTo.high_or_covered_at [sp.toParams.fg.StockRule]
+theorem ResetPremisesUpTo.high_or_covered_at
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}

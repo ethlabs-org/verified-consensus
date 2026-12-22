@@ -32,7 +32,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Every earlier high origin is below the bounded post-drain proposal head. -/
-theorem ResetPremisesUpTo.reset_proposal_passes_at [sp.toParams.fg.StockRule] {b : Time}
+theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))

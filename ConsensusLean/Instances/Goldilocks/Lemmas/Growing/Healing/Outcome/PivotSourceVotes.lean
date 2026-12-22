@@ -47,7 +47,7 @@ variable {hold : Time}
 
 /-- The proposal root is genesis, below a bounded pre-slot historical origin, or, under the
 high-source cover, below a healed member of a label strictly below the proposal slot. -/
-theorem reset_proposal_root_source_or_healed_at [sp.toParams.fg.StockRule]
+theorem reset_proposal_root_source_or_healed_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {u i : Nat} (hpH : p ∈ H (tr.time i))
@@ -87,7 +87,7 @@ theorem reset_proposal_root_source_or_healed_at [sp.toParams.fg.StockRule]
     · exact Or.inr (Or.inr ⟨hc, O, s, hM, hsu, hfO⟩)
 
 /-- Actual bounded casts extend the start of a drained operational proposal. -/
-theorem proposal_start_supported_at [sp.toParams.fg.StockRule]
+theorem proposal_start_supported_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {u i : Nat} (hpH : p ∈ H (tr.time i)) (hR : drainTime sp a ≤ sp.ts u)

@@ -38,7 +38,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Earlier high origins are held at an actual proposal, or below its finalized cache. -/
-theorem proposal_holds_old_at [sp.toParams.fg.StockRule]
+theorem proposal_holds_old_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))

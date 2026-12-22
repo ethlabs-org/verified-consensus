@@ -23,7 +23,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Every older live stored lock compares with a clean raw-result prefix. -/
-theorem result_prefix_stored_locks_at [sp.toParams.fg.StockRule]
+theorem result_prefix_stored_locks_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s i : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
