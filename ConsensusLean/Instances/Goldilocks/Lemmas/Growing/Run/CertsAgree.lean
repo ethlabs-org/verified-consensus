@@ -21,16 +21,15 @@ variable {P : Params} {A : NodeAC P} {tr : RunTrace A} {H : Time → Set (Fin P.
   {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload} {sg : A.Msg → Fin P.n}
   {ini : Fin P.n → A.State}
 
-/-- **`Σ.F` is below every held block above `Σ.h_j`**, for any rule whose certificates agree.
-Each reader is honest at its own time, with all its cuts before that time. -/
-theorem CertsAgree.F_anc_of_hj_lt (h : CertsAgree tr H b)
+/-- `CertsAgree.F_anc_of_hj_lt` in the store of the second reader. -/
+theorem CertsAgree.F_storeAnc_of_hj_lt (h : CertsAgree tr H b)
     (hrun : Growing.LocalRun proposer dg H sg tr ini) (hU : Coherent (tr.HonestBlocksAt H))
     {y z : Fin P.n} {i k : Nat} {t u : Time} (ht : 0 ≤ t) (htb : t ≤ b)
     (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) (hu : 0 ≤ u) (hub : u ≤ b)
     (hk : ∀ q < k, tr.time q ≤ u) (hz : z ∈ H u) {W : A.Blk}
     (hW : W ∈ (tr.state z k).fg.tree)
     (hlt : (tr.state y i).fg.hj < ((tr.state z k).fg.σ W.root).h) :
-    Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F W := by
+    (tr.state z k).fg.Anc (tr.state y i).fg.F W := by
   have hR := hrun.reachable_at ht hi hy
   have hR' := hrun.reachable_at hu hk hz
   have hsub : (tr.state y i).fg.tree ⊆ tr.HonestBlocksAt H :=
@@ -41,9 +40,9 @@ theorem CertsAgree.F_anc_of_hj_lt (h : CertsAgree tr H b)
   obtain ⟨-, -, hg, hgen⟩ := Store.accepted_tree _ _ _ _ hR
   obtain ⟨hFm, -, hFJ, -, -, -, X, hX, hXF⟩ := Store.cache_invariants _ _ _ _ hR
   have hgen' : (tr.state y i).fg.F.root = P.genesisRoot →
-      Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F W := fun he => by
+      (tr.state z k).fg.Anc (tr.state y i).fg.F W := fun he => by
     rw [hcoh.1 hFm hg he]
-    exact ((Store.accepted_tree _ _ _ _ hR').2.2.2 W hW).mono hsub'
+    exact (Store.accepted_tree _ _ _ _ hR').2.2.2 W hW
   rcases ProtocolBlocks.fin_pair_self_entry hR hX with ⟨he, -⟩ | ⟨E, hE, hEr, hEh, -⟩
   · exact hgen' (hXF.symm.trans he)
   obtain rfl : E = (tr.state y i).fg.F := hcoh.1 hE hFm (hEr.trans hXF)
@@ -51,8 +50,21 @@ theorem CertsAgree.F_anc_of_hj_lt (h : CertsAgree tr H b)
   · rw [hJg] at hFJ
     exact hgen' (congrArg Block.root (Anc.antisymm hcoh hFJ (hgen _ hFm)))
   have := Healing.h_le_of_store_anc hR hFJ
-  exact (h.finalized_anc ⟨t, ht, htb, hi, hy, hX⟩ ⟨u, hu, hub, hk, hz, hW⟩ hR hR' hU hsub hsub'
-    hFm hXF.symm (by omega)).mono hsub'
+  exact h.finalized_anc ⟨t, ht, htb, hi, hy, hX⟩ ⟨u, hu, hub, hk, hz, hW⟩ hR hR' hU hsub hsub'
+    hFm hXF.symm (by omega)
+
+/-- **`Σ.F` is below every held block above `Σ.h_j`**, for any rule whose certificates agree.
+Each reader is honest at its own time, with all its cuts before that time. -/
+theorem CertsAgree.F_anc_of_hj_lt (h : CertsAgree tr H b)
+    (hrun : Growing.LocalRun proposer dg H sg tr ini) (hU : Coherent (tr.HonestBlocksAt H))
+    {y z : Fin P.n} {i k : Nat} {t u : Time} (ht : 0 ≤ t) (htb : t ≤ b)
+    (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) (hu : 0 ≤ u) (hub : u ≤ b)
+    (hk : ∀ q < k, tr.time q ≤ u) (hz : z ∈ H u) {W : A.Blk}
+    (hW : W ∈ (tr.state z k).fg.tree)
+    (hlt : (tr.state y i).fg.hj < ((tr.state z k).fg.σ W.root).h) :
+    Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F W :=
+  (h.F_storeAnc_of_hj_lt hrun hU ht htb hi hy hu hub hk hz hW hlt).mono
+    fun _ hB => ⟨z, k, u, hu, hk, hz, hB⟩
 
 /-- **Stock**: two quorums share more validators than the faulty ones, so an honest signer of both
 certificates would have signed a slashable pair. -/

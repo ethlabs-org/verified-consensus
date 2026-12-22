@@ -9,7 +9,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularT
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.DrainProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -25,7 +24,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- A warm live lock is below the root, followed by votes, or from a current optimistic write. -/
-private theorem proposal_lock_prefix_cases_window_at [sp.toParams.fg.StockRule]
+private theorem proposal_lock_prefix_cases_window_at
     {g ΔF b : Time} {s₀ s M : Nat} {isTop : Prop}
     {J X B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
@@ -34,7 +33,7 @@ private theorem proposal_lock_prefix_cases_window_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
     (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
@@ -112,7 +111,7 @@ private theorem proposal_lock_prefix_cases_window_at [sp.toParams.fg.StockRule]
   exact ⟨R, hR, hRr, hXA.trans hAR⟩
 
 /-- Primed finality and the actual proposal's live lock put its start below the cast head. -/
-theorem proposal_start_prefix_at [sp.toParams.fg.StockRule] {s₀ s M : Nat}
+theorem proposal_start_prefix_at {s₀ s M : Nat}
     {isTop : Prop} {J P : AC.Blk sp.n (List (FG.Att sp.n))} {g ΔF b : Time}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -120,7 +119,7 @@ theorem proposal_start_prefix_at [sp.toParams.fg.StockRule] {s₀ s M : Nat}
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hk : 0 < sp.k)
     (hmargin : s₀ + 2 * sp.k ≤ s + 1)
@@ -178,13 +177,10 @@ theorem proposal_start_prefix_at [sp.toParams.fg.StockRule] {s₀ s M : Nat}
     rw [hti]; exact (AC.ts_le_iff sp).2 (by omega)
   have hphi : tr.time ip ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
     rw [hti]; linarith [sp.toParams.hΔ]
-  have hfmax : (H (max (tr.time ip) (tr.time i)))ᶜ.ncard <
-      2 * sp.toParams.fg.q - sp.n :=
-    sp.toParams.fg.faults_lt_quorum_margin (hf _
-      (le_max_of_le_left (hrun.time_nonneg ip)) ((max_le hphi hhi).trans hmb))
   have hroot (hSr : Anc (tr.HonestBlocksAt H) d.start ellp.frame.F) := by
-    have hrootE := fcRoot_anc_head_at_cast_at hframe hrun hnc hz' hy hfmax
-      hplo hphi hlo hhi hcp hc (hes ▸ hPv.1) hvP ((Anc.mono hPhi.2 haS).trans hSr)
+    have hrootE := fcRoot_anc_head_at_cast_at hframe hrun hnc hz' hy hf
+      (hphi.trans hmb) (hhi.trans hmb) hplo hphi hlo hhi hcp hc (hes ▸ hPv.1) hvP
+      ((Anc.mono hPhi.2 haS).trans hSr)
     have hSE := hSr.trans hrootE
     rw [hes, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] at hSE
     exact ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hSv.1.1 hSE
@@ -212,7 +208,7 @@ theorem proposal_start_prefix_at [sp.toParams.fg.StockRule] {s₀ s M : Nat}
     hnr hm hmb hz' hcp hti (hdes.symm ▸ hl) (by omega) (by omega) (by omega) hold hB hBr hSB
     hK with hbelow | hheads | ⟨a, _, D, CV, hza, hop, hSD⟩
   · exact hroot hbelow
-  · exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hf hcatch hnr
+  · exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
       (by
         have ht : sp.ts s₀ ≤ sp.ts s := (AC.ts_le_iff sp).2 (by omega)
         linarith) hmb hheads hy hc hes hSv haS hK

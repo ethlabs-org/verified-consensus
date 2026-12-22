@@ -18,7 +18,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- The root comparison, given the high-height case. -/
-private theorem held_target_proposal_root_of_high [sp.toParams.fg.StockRule]
+private theorem held_target_proposal_root_of_high
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
@@ -69,11 +69,11 @@ private theorem held_target_proposal_root_of_high [sp.toParams.fg.StockRule]
 
 /-- The held-target proposal root for a target compatible with the earlier high origins
 and, under the high-source cover, the healed members up to the slot of the call. -/
-theorem held_target_proposal_root_before_covered_at [sp.toParams.fg.StockRule]
+theorem held_target_proposal_root_before_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x p : Fin sp.n} {r i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
-    {B : AC.Blk sp.n (List (FG.Att sp.n))} (hBx : B ∈ (tr.state x r).fg.tree)
+    {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
+    {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)
@@ -85,7 +85,7 @@ theorem held_target_proposal_root_before_covered_at [sp.toParams.fg.StockRule]
     (hcompare : ResetPremisesUpTo.CompatibleWithOrigins tr H g a b i (sp.slot (tr.time i)) B) :
     Compatible (tr.HonestBlocksAt H) ell.frame.F B :=
   held_target_proposal_root_of_high hp hpH hci hcall hd hti hib hheld hseed
-    fun hlow => hp.high_J_root_of_held_at_call_before_covered_at hx hBx hpH hib hci
+    fun hlow => hp.high_J_root_at_call_before_covered_at hpH hib hci
       (by omega) hcompare
 
 end Consensus.Goldilocks.Healing.Growing.ProposalImpl

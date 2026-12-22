@@ -29,7 +29,7 @@ variable {sp : ACParams}
 
 /-- No honest optimistic check of slot `s + 1` precedes the signing, by a validator then honest, of
 a row that an honest slot-`(s+1)` voter accepted before its vote. -/
-private theorem no_optimistic_before_signed_row_at {ini}
+theorem no_optimistic_before_signed_row_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K) {s : Nat} {y : Fin sp.n} {i : Nat}
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -103,7 +103,8 @@ private theorem vote_origin_label_le_at {ini}
     · subst he
       have hf := hBK.twoK (s + 1) (tr.time c) (Nat.zero_le _) ht0 (hci.trans hib) (by linarith)
       rw [hKB.hsize] at hf
-      exact no_optimistic_before_signed_row_at hrun hnc hKB hy hc hs hm hmi hkm hsg hav hz hck hO hf
+      exact no_optimistic_before_signed_row_at hrun hnc hKB hy hc hs hm hmi hkm hsg hav hz hck
+        hO hf
     · have hle2 : (s : Int) + 2 ≤ (l : Int) := by omega
       have hmul := mul_le_mul_of_nonneg_left hle2 hΔ.le
       simp only [ACParams.ts] at ht0 hti
@@ -111,7 +112,8 @@ private theorem vote_origin_label_le_at {ini}
       linarith
 
 /-- **Sources at a vote have labels at most `s`.** At an honest slot-`(s+1)` vote, the named block
-of a held row signed while honest has a source at genesis or below an origin of label at most `s`. -/
+of a held row signed while honest has a source at genesis or below an origin of label at most
+`s`. -/
 theorem vote_row_sources_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hF : FaultyFail tr H b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)

@@ -53,7 +53,7 @@ theorem genesis_root_anc_at
 variable {ΔF a b : Time}
 
 /-- The finalized cache compares with a high origin at independently honest cuts. -/
-theorem finalized_compatible_high_origin_at [sp.toParams.fg.StockRule]
+theorem finalized_compatible_high_origin_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {c : Nat} (hz : z ∈ H (tr.time c)) (hcb : tr.time c ≤ b)
@@ -78,7 +78,7 @@ theorem finalized_compatible_high_origin_at [sp.toParams.fg.StockRule]
     · obtain ⟨_, _, _, _, v, d, _, hdc, _, _, hor⟩ :=
         hp.left_entry_origin_or_covered_at ht hle hz hcb hJm hJT (by omega) hEC
           (by have := Store.hj_lt_h hr hC; omega)
-      rcases hor with ⟨r, hrd, m, B, hB, hJB⟩ | ⟨-, hcov⟩
+      rcases hor with ⟨r, hrd, m, B, hB, hJB⟩ | hcov
       · have hFB := (hFJ.mono hsub).trans hJB
         rcases hp.origins_compatible_at hB
             ((hp.run.time_mono (show r ≤ c by omega)).trans hcb) ho hib with h | h
@@ -88,7 +88,7 @@ theorem finalized_compatible_high_origin_at [sp.toParams.fg.StockRule]
   · exact Or.inl (hp.low_finalized_below_origin_at ht hle hz hcb (by omega) ho hib)
 
 /-- After the reset, finality is below an earlier high origin or a label-bounded healed member. -/
-theorem finalized_below_high_origin_or_covered_before_at [sp.toParams.fg.StockRule]
+theorem finalized_below_high_origin_or_covered_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
@@ -119,7 +119,7 @@ theorem finalized_below_high_origin_or_covered_before_at [sp.toParams.fg.StockRu
   · obtain ⟨_, _, _, _, v, d, _, hdk, _, _, hor⟩ :=
       hp.left_entry_origin_or_covered_before_at ht hle hy hkb hJm hJT (by omega) hEC
         (by have := Store.hj_lt_h hr hC; omega)
-    rcases hor with ⟨r, hrd, l, B, ho, hJB⟩ | ⟨_, hcov⟩
+    rcases hor with ⟨r, hrd, l, B, ho, hJB⟩ | hcov
     · have hrk := hp.run.time_mono (show r ≤ k by omega)
       exact Or.inl ⟨v, r, l, B, ho, hrk, hrk.trans hkb, (hFJ.mono hsub).trans hJB⟩
     · exact Or.inr (hcov.of_anc (hFJ.mono hsub))
@@ -128,7 +128,7 @@ theorem finalized_below_high_origin_or_covered_before_at [sp.toParams.fg.StockRu
     hp.low_finalized_below_origin_at ht hle hy hkb (by omega) ho (hra.trans hp.reset_le)⟩
 
 /-- The pre-cut finality source, forgetting the writer cut. -/
-theorem finalized_below_high_origin_or_covered_at [sp.toParams.fg.StockRule]
+theorem finalized_below_high_origin_or_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))

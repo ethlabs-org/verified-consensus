@@ -13,7 +13,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.WitnessFamily
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.EarlyWitness
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 
 public section
 
@@ -40,7 +39,6 @@ theorem proposal_views_agree_before_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g + 2 * sp.Δ ≤ sp.ts s)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
@@ -63,7 +61,7 @@ theorem proposal_views_agree_before_at
         AC.supporters ellp.frame (AC.View.ofLists pay) s X =
           AC.supporters elly.frame (AC.mergedVoteView sp e.readPoint elly.frame (s + 1)) s X := by
   have hd := hrun.time_nonneg j
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hd hjb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hd hjb
   have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j elly e :=
     ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩, hc.2⟩
   have hSr := hS.run.localRun
@@ -143,13 +141,13 @@ variable {sp : ACParams}
 
 /-- A viable head transfers between warm frames whenever the receiving tree holds it.
 (`FrameWindow.viableHead_transfer_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem viableHead_transfer_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
+theorem viableHead_transfer_at {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} {i c : Nat}
     (hy : y ∈ H (tr.time i)) (hz : z ∈ H (tr.time c))
-    (hf : (H (tr.time i))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b)
     (hilo : lo ≤ tr.time i) (hihi : tr.time i ≤ hi)
     (hclo : lo ≤ tr.time c) (hchi : tr.time c ≤ hi)
     {Q : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -162,28 +160,28 @@ theorem viableHead_transfer_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Na
   obtain ⟨hQz, -, hvz⟩ := hv
   have hwz := (tr.state z c).fg.viable_witness (hframe.M_eq z c hz hclo hchi)
     (hframe.top_iff z c hz hclo hchi) (hframe.root_eq z c hz hclo hchi) hvz
-  have hW := Healing.windowWitness_of_frameWindow hrun hnc hframe hz hQz
+  have hW := Healing.windowWitness_of_frameWindow hrun hnc (hframe.mono le_rfl hihi) hf hib hz hQz
     ⟨hwz.1, fun ht he => (hwz.2 ht he).mono (Compose.Growing.tree_held_at hct hz hbc)⟩
   rw [Node.frame_eq, Store.toFrame_tree] at hQ
   rw [Node.frame_eq, Store.toFrame_viableHeads]
-  exact ⟨hQ.1, hQ.2, (hW.held y i hy hilo hihi hf hQ.1).2⟩
+  exact ⟨hQ.1, hQ.2, (hW.held y i hy hilo le_rfl hQ.1).2⟩
 
 /-- `viableHead_transfer_at` between the frames of two calls inside the window. -/
-theorem viableHead_transfer_call_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
+theorem viableHead_transfer_call_at {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {x w : Fin sp.n} {j q : Nat}
     {ellx ellw : ACLabel (goldilocksNode sp)} {W : AC.Blk sp.n (List (FG.Att sp.n))}
     (hx : x ∈ H (tr.time j)) (hw : w ∈ H (tr.time q))
-    (hm : (H (tr.time j))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    {b : Time} (hf : CertsAgree tr H b) (hjb : tr.time j ≤ b)
     (hjl : lo ≤ tr.time j) (hjh : tr.time j ≤ hi) (hql : lo ≤ tr.time q) (hqh : tr.time q ≤ hi)
     (hcx : tr.projAC.CallAt x j ellx) (hcw : tr.projAC.CallAt w q ellw)
     (hv : W ∈ ellw.frame.viableHeads) (hW : W ∈ ellx.frame.tree) :
     W ∈ ellx.frame.viableHeads := by
   rw [Compose.Growing.frame_of_projAC_at hrun hx hcx] at hW ⊢
   rw [Compose.Growing.frame_of_projAC_at hrun hw hcw] at hv
-  exact viableHead_transfer_at hframe hrun hnc hx hw hm hjl hjh hql hqh hv hW
+  exact viableHead_transfer_at hframe hrun hnc hx hw hf hjb hjl hjh hql hqh hv hW
 
 end Consensus.Goldilocks.Healing.Growing.Shadow
 

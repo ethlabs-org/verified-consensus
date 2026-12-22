@@ -20,7 +20,7 @@ with every earlier high origin, is an ancestor candidate of the frame.
 
 The store argument is `Store.guarded_seed_ancestor_candidate`. The fork-choice root compares
 with the target by the state-level forms of the call-level root lemmas
-`high_J_root_of_held_at_call_before_covered_at` and `low_root_of_held_seed_at_call_at` (the same
+`high_J_root_at_call_before_covered_at` and `low_root_of_held_seed_at_call_at` (the same
 arguments, with the reader's honesty read at `t`); a seed below the head-height floor leaves an
 entry at or past it below an earlier high origin, from a high floor's signed source
 (`high_pred_signed_source_or_covered_before_at`). -/
@@ -140,7 +140,7 @@ theorem guarded_seed_ancestor_candidate_at_state_covered_at [sp.toParams.fg.Stoc
     (fun B hB => hB.elim (fun ⟨x, r, l, hri, ho⟩ => hcomp1 x r l B hri ho)
       (fun ⟨hc, s, hs, hsm⟩ => hcomp2 hc B s hs hsm))
     (fun hSf => ?_)
-    fun _ hlow => hp.high_J_root_J_compatible_covered_at ht hle hy htb hPt.1 (by omega) hcompare
+    fun _ hlow => hp.high_J_root_J_compatible_covered_at ht hle hy htb (by omega) hcompare
   rcases high_pred_signed_source_or_covered_before_at
       hp hseed ht hle hy htb
       (u := sp.slot t + 1)

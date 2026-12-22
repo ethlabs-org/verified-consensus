@@ -68,7 +68,7 @@ theorem ResetPremisesUpTo.late_result_prefix_votes_of_healed_at
 /-- R2: every later-label honest cast extends each high origin within the finite horizon.
 The origin write need not precede the cast; its writer's honesty is carried by HighOrigin. Inside
 the deep quarantine by the domain induction; under the high-source cover by S2. -/
-theorem ResetPremisesUpTo.high_origin_votes_before_at [sp.toParams.fg.StockRule]
+theorem ResetPremisesUpTo.high_origin_votes_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) :
     ∀ k, tr.time k ≤ b → ∀ x i j B, HighOrigin tr H g x i j B → tr.time i ≤ b →
@@ -94,7 +94,7 @@ theorem ResetPremisesUpTo.high_origin_votes_before_at [sp.toParams.fg.StockRule]
       (Compose.Growing.hVoteAt_iff.2 ⟨hy, ell, hc'⟩) hkb hj
 
 /-- R1: high origins within the horizon are comparable, with each writer honest at its write. -/
-theorem ResetPremisesUpTo.origins_compatible_at [sp.toParams.fg.StockRule]
+theorem ResetPremisesUpTo.origins_compatible_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x z : Fin sp.n} {i j r l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -109,7 +109,7 @@ theorem ResetPremisesUpTo.origins_compatible_at [sp.toParams.fg.StockRule]
 
 /-- Finite domain reduction with independently honest source and cast observations,
 inside the deep quarantine (`hpre`). -/
-theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at [sp.toParams.fg.StockRule]
+theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -135,7 +135,7 @@ theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at [sp.to
     hheld hS hqb hm hBS hcompare hseedCompare hpair hpre
 
 /-- An actual bounded supporter compares its target with an older bounded high origin. -/
-theorem ResetPremisesUpTo.target_compatible_older_origin_at [sp.toParams.fg.StockRule]
+theorem ResetPremisesUpTo.target_compatible_older_origin_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x z : Fin sp.n} {r m q l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}

@@ -84,7 +84,6 @@ theorem unanimous_next_cast_supporters_at
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPs : P.slot = u)
@@ -104,7 +103,7 @@ theorem unanimous_next_cast_supporters_at
       x ∈ AC.supporters ell.frame (AC.mergedVoteView sp R ell.frame (u + 1)) u P := by
   have hΔ := sp.toParams.hΔ
   have hgu : gbar g ≤ sp.ts u := by linarith
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch (hrun.time_nonneg j) hjb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch (hrun.time_nonneg j) hjb
   have hr := hS.run.localRun
   have hb' : AC.VoteBranchAt (tr.projAC.upTo (tr.time j)) y j ell R :=
     (voteBranchAt_upTo_iff hrun.time_mono).2 ⟨le_rfl, hb⟩
@@ -161,7 +160,6 @@ theorem older_locks_compatible_at_update_at
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
@@ -185,7 +183,7 @@ theorem older_locks_compatible_at_update_at
   have hnext : sp.ts (u + 1 : Nat) + sp.Δ ≤ tr.time k := by
     rw [hkt]; simp only [ACParams.ts]; push_cast; linarith
   have hkb : tr.time k ≤ b := by rw [hkt, ← hT]; exact hTb
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (show 0 ≤ sp.ts (u + 1 : Nat) + sp.Δ by
       have ht : sp.ts u ≤ sp.ts (u + 1 : Nat) := (AC.ts_le_iff sp).2 (by omega)
       linarith [AC.gbar_nonneg g]) (hnext.trans hkb)
@@ -217,7 +215,7 @@ theorem older_locks_compatible_at_update_at
   have hjfinite : tr.time j ≤ sp.ts (u + 1 : Nat) + 2 * sp.Δ := by linarith
   have hyj := hrun.antitone (hrun.time_mono hjk.le) hy
   have hshort : sp.ts u + sp.Δ ≤ tr.time j := by linarith
-  have hS0 := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS0 := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (show 0 ≤ sp.ts u + sp.Δ by linarith [AC.gbar_nonneg g])
     (hshort.trans (hrun.time_mono hjk.le |>.trans hkb))
   have hvotes := honest_votes_of_joined_before_at hS0 hgu hjoin
@@ -238,7 +236,7 @@ theorem older_locks_compatible_at_update_at
   have hta : tr.time (kP + 1) = sp.ts u := hta'.trans htime
   have hza : z ∈ H (tr.time (kP + 1)) := hta' ▸ hzk
   have hjb := (hrun.time_mono hjk.le).trans hkb
-  have hsupp := unanimous_next_cast_supporters_at hrun hnc hsvc hawake hf hcatch hnr
+  have hsupp := unanimous_next_cast_supporters_at hrun hnc hsvc hawake hcatch hnr
     hmargin hPs hun hza ha hta hyj hb hjs hjlate hjb hvi.1
     (fun x hx hxK => by
       obtain ⟨i, ev, hv, hes, hit⟩ := hvotes x (hrun.antitone hshort hx) hxK
@@ -565,7 +563,6 @@ theorem unanimous_next_votes_at {K : AC.CommitteeDict sp.n}
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
@@ -592,7 +589,7 @@ theorem unanimous_next_votes_at {K : AC.CommitteeDict sp.n}
     simp only [ACParams.ts]; push_cast; linarith
   have hdeadline : sp.ts u + sp.Δ ≤ b := by linarith
   have hnextb : sp.ts (u + 1 : Nat) ≤ b := by linarith
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (show 0 ≤ sp.ts u + sp.Δ by linarith [AC.gbar_nonneg g]) hdeadline
   have hvotes := honest_votes_of_joined_before_at hS hgu hjoin
   have hPh : P ∈ tr.HonestBlocksAt H := by
@@ -664,7 +661,6 @@ theorem Core.unanimous_update_no_veto_at
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ))
     (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     (hTb : sp.ts (u + 1 : Nat) + 2 * sp.Δ ≤ b)
@@ -689,7 +685,7 @@ theorem Core.unanimous_update_no_veto_at
   have hT : sp.ts (u + 1 : Nat) + 2 * sp.Δ = sp.ts u + 6 * sp.Δ := by
     simp only [ACParams.ts]; push_cast; ring
   have hkb : tr.time k ≤ b := by rw [hkt, ← hT]; exact hTb
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (hrun.time_nonneg k) hkb
   have hr := hS.run.localRun
   have hsub := RunTrace.honestBlocks_upTo_subset (H := H) hrun.time_mono (hrun.time_nonneg k)
@@ -743,7 +739,7 @@ variable {sp : ACParams}
     (AC.committeeStart sp.genesisRoot K))
   (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
   (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-  (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+  (hf : CertsAgree tr H b)
   (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
   (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
   (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
@@ -756,7 +752,7 @@ variable {sp : ACParams}
 
 include hframe hrun hnc hsvc hf hnr hmargin hTb hz hdes hP hPs in
 /-- Late honest calls retain the primed proposal's full-frame geometry. -/
-theorem proposal_viable_after_votes_primed_at' [sp.toParams.fg.StockRule]
+theorem proposal_viable_after_votes_primed_at'
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y k ell)
     (hlo : sp.ts u + 2 * sp.Δ ≤ tr.time k)
@@ -772,7 +768,7 @@ theorem proposal_viable_after_votes_primed_at' [sp.toParams.fg.StockRule]
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- Primed geometry supplies the window-free unanimous selection proof. -/
-theorem unanimous_update_selection_primed_at' [sp.toParams.fg.StockRule]
+theorem unanimous_update_selection_primed_at'
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y k u ell) :
     P ∈ ell.frame.viableTree ell.frame.tree ∧
@@ -783,15 +779,15 @@ theorem unanimous_update_selection_primed_at' [sp.toParams.fg.StockRule]
   obtain ⟨hvi, hva, _⟩ := proposal_viable_after_votes_primed_at' hframe hrun hnc hsvc hf hnr
     hmargin hTb hz hdes hP hPs hy hu.1
     (by rw [ht]; linarith [sp.toParams.hΔ]) (by rw [ht, AC.ts_succ u]; linarith)
-  exact Healing.Growing.unanimous_update_selection_at hrun hnc hsvc hawake hf hcatch hnr
+  exact Healing.Growing.unanimous_update_selection_at hrun hnc hsvc hawake hcatch hnr
     hmargin hjoin hTb hz hdes hP hPs hun hy hu hK hvi hva
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- The next honest votes extend the unanimous proposal under the primed window. -/
-theorem unanimous_next_votes_primed_at' [sp.toParams.fg.StockRule] :
+theorem unanimous_next_votes_primed_at' :
     ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
       e.msg.slot = u + 1 → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P := by
-  refine unanimous_next_votes_at hrun hnc hsvc hawake hf hcatch hnr
+  refine unanimous_next_votes_at hrun hnc hsvc hawake hcatch hnr
     hmargin hjoin hTb hz hdes hP hPs hun hK ?_
   intro y j ell e hy hc hs hjb
   have hΔ := sp.toParams.hΔ
@@ -805,11 +801,11 @@ theorem unanimous_next_votes_primed_at' [sp.toParams.fg.StockRule] :
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- Primed selection and geometry discharge the shared lock-veto proof. -/
-theorem unanimous_update_no_veto_primed_at' [sp.toParams.fg.StockRule]
+theorem unanimous_update_no_veto_primed_at'
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y k u ell) :
     ¬ AC.conflictsWithLock sp (tr.projAC.state y k).locks ell.frame (tr.time k) P := by
-  apply Core.unanimous_update_no_veto_at hrun hnc hsvc hawake hf hcatch
+  apply Core.unanimous_update_no_veto_at hrun hnc hsvc hawake hcatch
     hmargin hTb hun hy hu hK
   · intro x i hx elli hui
     obtain ⟨hv, hc, _⟩ := unanimous_update_selection_primed_at' hframe hrun hnc hsvc hawake hf
@@ -820,11 +816,11 @@ theorem unanimous_update_no_veto_primed_at' [sp.toParams.fg.StockRule]
   · exact Healing.Growing.older_locks_compatible_at_update_at
       (fun hy' hc' hlo hhi => (proposal_viable_after_votes_primed_at' hframe hrun hnc hsvc hf hnr
         hmargin hTb hz hdes hP hPs hy' hc' hlo hhi).1)
-      hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hy hu hK
+      hrun hnc hsvc hawake hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hy hu hK
 
 include hframe hrun hnc hsvc hawake hf hcatch hnr hmargin hjoin hTb hz hdes hP hPs hun hK in
 /-- An awake honest update installs the fresh unanimous lock over the primed window. -/
-theorem fresh_fast_lock_update_at [sp.toParams.fg.StockRule]
+theorem fresh_fast_lock_update_at
     {y : Fin sp.n} (hy : y ∈ H (sp.ts (u + 1 : Nat) + 2 * sp.Δ)) :
     ∃ k ell, AC.UpdateAt tr.projAC y k u ell ∧
       AC.getConfirmation sp (tr.projAC.state y k) ell.frame u = some P ∧

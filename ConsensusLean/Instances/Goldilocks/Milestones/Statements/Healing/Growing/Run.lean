@@ -42,7 +42,8 @@ variable {P : Params} {A : NodeAC P} (tr : RunTrace A) (H : Time → Set (Fin P.
 /-- `H_z` under growing faults: the greatest `Σ.h_max` that a node had by `c_z` while it was honest
 (`t` is a time at which it was honest). A node compromised by `c_z` counts with what it held before:
 otherwise a row that it signed before `c_z` could be above `H_z`, with no signer honest at `c_z`.
-For a fixed honest set this is the greatest `Σ.h_max` after all events at `c_z`. -/
+For a fixed honest set, in a run with a cut after `c_z`, this is the greatest `Σ.h_max` after all
+events at `c_z`. -/
 noncomputable def HZ (g : Time) : Nat :=
   sSup {h | ∃ y j t, 0 ≤ t ∧ t ≤ cutZ P g ∧ (∀ k < j, tr.time k ≤ t) ∧ y ∈ H t ∧
     (tr.state y j).fg.hmax = h}

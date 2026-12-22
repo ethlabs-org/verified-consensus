@@ -28,7 +28,8 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-private theorem signer_eq
+/-- The signer of an honest signing is the row's validator. -/
+theorem signer_eq
     {ini} (rc : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {v : Fin sp.n} {d : Nat} {att : FG.Att sp.n}
     (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att) : att.val = v := by
@@ -39,7 +40,7 @@ private theorem signer_eq
   exact (FG.Record.createAtt_some he).1
 
 /-- A historically honest signing carried by a held row precedes that row's acceptance. -/
-private theorem sign_before_accept
+theorem sign_before_accept
     {ini}
     (rc : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {y v : Fin sp.n} {i d : Nat} {att : FG.Att sp.n}

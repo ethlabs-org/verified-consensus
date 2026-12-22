@@ -39,11 +39,11 @@ variable {hold : Time}
 /-- The held-target proposal domain, with the high floor source of the proposal call as an
 explicit input, with the high-source cover: the floor source may be a covered entry, and the
 target is compared with the healed members too (`CompatibleWithOrigins`). -/
-theorem held_target_proposal_domain_before_of_sources_covered_at [sp.toParams.fg.StockRule]
+theorem held_target_proposal_domain_before_of_sources_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x p : Fin sp.n} {r i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
-    {B : AC.Blk sp.n (List (FG.Att sp.n))} (hBx : B ∈ (tr.state x r).fg.tree)
+    {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
+    {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)
@@ -62,7 +62,7 @@ theorem held_target_proposal_domain_before_of_sources_covered_at [sp.toParams.fg
       (∃ E ∈ (tr.state p i).fg.tree, CoveredBefore tr H g a b (sp.slot (tr.time i)) i E ∧
         (tr.state p i).fg.hmax - 1 ≤ ((tr.state p i).fg.σ E.root).h)) :
     Anc (tr.HonestBlocksAt H) B ell.frame.F ∨ B ∈ ell.frame.viableTree ell.frame.tree := by
-  have hroot := held_target_proposal_root_before_covered_at hp hx hpH hBx hci hcall hd hti hib
+  have hroot := held_target_proposal_root_before_covered_at hp hpH hci hcall hd hti hib
     hheld hseed hcompare
   by_cases hcovered : Anc (tr.HonestBlocksAt H) B ell.frame.F
   · exact Or.inl hcovered
@@ -90,7 +90,7 @@ theorem held_target_proposal_domain_before_of_sources_covered_at [sp.toParams.fg
     rwa [Trace.upTo_state tr p hle] at h
   have hJB (hhigh : HZ tr H g < (tr.state p i).fg.hj) :
       Compatible (tr.HonestBlocksAt H) (tr.state p i).fg.J B :=
-    hp.high_J_root_J_compatible_covered_at ht hle hpH hib hBy hhigh hcompare
+    hp.high_J_root_J_compatible_covered_at ht hle hpH hib hhigh hcompare
   have viab : ((tr.state p i).fg.hmax = (tr.state p i).fg.hj + 1 →
       HZ tr H g < (tr.state p i).fg.hj → Anc (tr.HonestBlocksAt H) (tr.state p i).fg.J B) →
       ∀ {C : AC.Blk sp.n (List (FG.Att sp.n))}, C ∈ (tr.state p i).fg.tree →
@@ -230,11 +230,11 @@ theorem held_target_proposal_domain_before_of_sources_covered_at [sp.toParams.fg
 
 /-- The held-target proposal domain, with the high-source cover (`CompatibleWithOrigins`
 for the target). -/
-theorem held_target_proposal_domain_before_covered_at [sp.toParams.fg.StockRule]
+theorem held_target_proposal_domain_before_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x p : Fin sp.n} {r i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
-    {B : AC.Blk sp.n (List (FG.Att sp.n))} (hBx : B ∈ (tr.state x r).fg.tree)
+    {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
+    {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)
@@ -245,7 +245,7 @@ theorem held_target_proposal_domain_before_covered_at [sp.toParams.fg.StockRule]
       Compatible (tr.HonestBlocksAt H) B S)
     (hcompare : ResetPremisesUpTo.CompatibleWithOrigins tr H g a b i (sp.slot (tr.time i)) B) :
     Anc (tr.HonestBlocksAt H) B ell.frame.F ∨ B ∈ ell.frame.viableTree ell.frame.tree :=
-  held_target_proposal_domain_before_of_sources_covered_at hp hx hpH hBx hci hcall hd hti hib
+  held_target_proposal_domain_before_of_sources_covered_at hp hpH hci hcall hd hti hib
     hheld hseed hcompare fun _ _ _ _ ho hrb hfloor =>
       high_floor_source_at_proposal_or_covered_at hp ho hpH hci hcall hti hrb hib hfloor
 

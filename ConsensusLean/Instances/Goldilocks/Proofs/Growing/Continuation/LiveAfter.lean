@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Live
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Query
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
@@ -48,8 +49,8 @@ open Blocks Shape
 `heal ≤ T` and progress on `[ready, horizon]`, a transaction submitted at `t` is read by every
 ready reader of the available and the stable output at every deadline
 `t' ∈ [max t heal + ΔAC + lat, horizon]` with `T < t'`, or the run has a hash collision. -/
-theorem continued_live_after_handover (S : Setup) (A : ContractAssumptions S) (V : Type)
-    [Fintype V] [DecidableEq V] :
+theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V] :
     let Sy := Model.sysOf schema (compiled (goldilocks S)) V
     let K := goldilocksContract A (contract_coefficients S A)
     ∀ cap g, (cap = .available ∨ cap = .stable) → Sy.schema.output cap = some g →

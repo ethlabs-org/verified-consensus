@@ -20,7 +20,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Two clean raw sources, each of a writer honest at its write, compare. -/
-theorem clean_sources_compatible_at [sp.toParams.fg.StockRule]
+theorem clean_sources_compatible_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r q s t : Nat} {C D : AC.Blk sp.n (List (FG.Att sp.n))}
