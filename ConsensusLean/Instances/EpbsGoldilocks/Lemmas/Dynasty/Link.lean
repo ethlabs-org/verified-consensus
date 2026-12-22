@@ -1,8 +1,13 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
@@ -13,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Blocks.Facts
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
@@ -101,6 +107,44 @@ theorem epbs_shared_accountable (rho : Model.Run (epbsFamily (withDynasties ep))
     · simp only [protoOf, epbsFamily]
       erw [ma, mb]
       exact @decide_eq_true _ (FG.instDecidableSlashable x y) hxy
+
+/-- **ePBS with dynasties: heads extend the finalized block, and no block is held before its slot**,
+on every valid run without a hash collision. -/
+theorem epbs_headFacts (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
+    HeadFacts (epbsHost (withDynasties ep) (pubOf E) hn) rho := by
+  have L := epbs_link rho hn hv hc
+  refine L.headFacts hv (dynasty.quorum_rule _ _).symm (fun v j h => ?_) fun v j h B hB => ?_
+  · have hr := (L.holds hv h).1
+    have hΦ := Store.frame_realization _ _ _ _ hr
+    let Φ := (nodeAt (epbsHost (withDynasties ep) (pubOf E) hn) rho v j).fg.toFrame
+    let sp := clock (withDynasties ep) (pubOf E) hn
+    have key : ∀ x, ∃ B ∈ Φ.tree, B.root = (AC.beacon sp (eraseFrame Φ) x).root := by
+      intro x
+      rcases AC.beacon_mem sp (eraseFrame Φ) x with ⟨B, hB, he⟩ | he
+      · exact ⟨B, hB, by rw [← he]; rfl⟩
+      · exact ⟨_, hΦ.rooted.1, by rw [he]; rfl⟩
+    obtain ⟨B, hB, he⟩ := key _
+    exact ⟨B, hB.1, he, hB.2⟩
+  · let r : (epbsSystem (withDynasties ep) V).Run := ⟨E, rho⟩
+    have laws := (sysOf_laws epbsSchema (epbsFamily (withDynasties ep)) V).trace r hv
+    have h0 : (0 : Time) ≤ rho.cutTime j := laws.cutTime_mono 0 j (Nat.zero_le _) h.1
+    obtain ⟨u, hu⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v j)).1 B hB
+    have hs := blockSlots_iff.mp (blockSlots_atCut r v j) _ hu
+    change B.slot ≤ Params.slotOf _ u at hs
+    refine ((Params.slotTime_strictMono _).monotone hs).trans ?_
+    rcases Nat.eq_zero_or_pos (Params.slotOf (Family.params (Reads.atCut r v j)).toParams u) with
+      hz | hz
+    · exact (congrArg _ hz).le.trans ((Params.slotTime_zero _).le.trans h0)
+    · cases j with
+      | zero =>
+        change (eraseBlock B, u) ∈ [((Family.params (Reads.atCut r v 0)).toParams.genesisBlock
+          (epbsAC (Family.params (Reads.atCut r v 0))).genesisPayload, (0 : Time))] at hu
+        obtain rfl := (Prod.mk.inj (List.mem_singleton.mp hu)).2
+        exact (Nat.findGreatest_of_ne_zero rfl hz.ne').trans h0
+      | succ k =>
+        exact (Nat.findGreatest_of_ne_zero rfl hz.ne').trans
+          (Family.blocks_stamp_le (r := r) hv v (k + 1) _ hu k le_rfl h.1)
 
 /-! ## Requests -/
 
