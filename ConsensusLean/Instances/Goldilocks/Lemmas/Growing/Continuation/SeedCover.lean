@@ -49,7 +49,7 @@ is `r = cleanLabel a + k + 2` and the split slot is `σ = slot T − 2`, so
 before the query, so `t_{r+k+2} < T`, `r + k ≤ σ` and `t_{r+k} ≤ t₀`. The canonical preparation
 query is at most `ready + (R + 8k + 20)Δ`, and the heal margin leaves `8Δ + 1` after the cover
 start: `t₀ + 8Δ + 1 ≤ heal`. -/
-theorem handover_seed_cover_at
+theorem handover_seed_cover_at [S.Stock]
     (Q : HealthyPreparationQueryAt
     S A V) (h0 : 0 ≤ Q.heal)
     (hb : Q.heal ≤ Q.bound)

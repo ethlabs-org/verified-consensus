@@ -284,7 +284,7 @@ with progress from the healthy readiness `ready ≤ query`: some proposal releas
 by a key ready then is in every ready read at the deadline. The proposal of the progress window's
 slot (`sleepy_query_producer_at`) is after the query, so of a slot `≥ r + k + 1`, and included
 at the deadline (`continued_include_at`); its payload projection is the engine obligation. -/
-theorem continued_proposal_live_at
+theorem continued_proposal_live_at [S.Stock]
     (Q : ConfirmedQueryAt S A V)
     {ΔF T : Time}
     {r σ : Nat}
