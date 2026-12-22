@@ -1269,6 +1269,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Examples
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Exits
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Fresh
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Healthy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.HealthyFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
