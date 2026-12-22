@@ -147,6 +147,12 @@ noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :
     fun pub => (compiled (goldilocks S) pub).participationRole⟩
 
 /-- They name the committee the protocol declares. -/
+theorem shapeLeaders_role (S : Setup) :
+    (shapeLeaders S).role = fun _ s => ShapeRole.proposer s := by rfl
+
+theorem shapeLeaders_grid (S : Setup) :
+    (shapeLeaders S).grid = fun pub => (goldilocks S pub).skel.grid := by rfl
+
 theorem shapeLeaders_observes (S : Setup) : (shapeLeaders S).Observes := by
   intro _ _; rfl
 
