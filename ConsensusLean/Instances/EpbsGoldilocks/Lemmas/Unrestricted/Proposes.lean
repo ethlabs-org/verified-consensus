@@ -78,8 +78,9 @@ include hc
 
 /-- A node holds every block that it accepted in an earlier event. -/
 private theorem held_of_accept {y : Fin (Fintype.card V)} {i m : Nat} {u : Time}
-    (hi : i ≤ rho.events.length) (h0 : 0 ≤ u) (hq : ∀ q < offs rho hn i, (runTrace rho hn).time q ≤ u)
-    (hy : y ∈ honestAt rho u) (hm : m < offs rho hn i) {X : Beacon (Fintype.card V)}
+    (hi : i ≤ rho.events.length) (h0 : 0 ≤ u)
+    (hq : ∀ q < offs rho hn i, (runTrace rho hn).time q ≤ u) (hy : y ∈ honestAt rho u)
+    (hm : m < offs rho hn i) {X : Beacon (Fintype.card V)}
     (hX : (runTrace rho hn).AcceptAt y m X) :
     X ∈ (rho.stateBefore i (rho.key y)).st.node.fg.tree := by
   have hs := (fgLocalRun ⟨E, rho⟩ hn hv hc).upTo h0

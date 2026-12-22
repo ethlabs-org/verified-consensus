@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Proposes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun

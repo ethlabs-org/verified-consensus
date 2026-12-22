@@ -118,6 +118,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Assembly
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.FinalWindows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal
@@ -139,7 +140,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAn
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.HeldSteps
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Trace
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
@@ -575,6 +575,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch

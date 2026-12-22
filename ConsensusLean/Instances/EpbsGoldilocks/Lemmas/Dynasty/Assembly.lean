@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Occurs
@@ -20,7 +21,7 @@ public section
 
 `RegimeProofs ep` is what the proofs of the healthy, sleepy and outage regimes owe for the quorum
 rule of `ep`, whatever it is. They may use the rule only through `QuorumFacts` or `FaultyFail`.
-`epbsDynastyCorrect_of` derives `EpbsDynastyCorrect` from it and from `ChangesOccur`. -/
+`epbsDynastyCorrect_of` derives `EpbsDynastyCorrect` from it. -/
 
 namespace Consensus.EpbsGoldilocks
 open Model Blocks Goldilocks Goldilocks.TableRule Goldilocks.DynastyRule FGProjection.RunCuts
@@ -106,7 +107,8 @@ private theorem led_available (rho : Model.Run (epbsFamily ep) E) {g : Time} {X 
 /-- The rows about requests on a healthy run (`HealthyRows`), from the regime proofs. -/
 theorem epbs_healthyRows (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf E).n)
     (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (p : RegimeProofs (withDynasties ep) V E hn rho) (X : ℕ+) (g : Time) :
+    (hc : ¬ rho.HashCollision) (p : RegimeProofs (withDynasties ep) V E hn rho)
+    (X : ℕ+) (g : Time) :
     HealthyRows (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep))
       (epbsHost (withDynasties ep) (pubOf E) hn) rho X g where
   requested service bound led := epbs_requested rho hn service led
@@ -119,20 +121,12 @@ theorem epbs_healthyRows (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf
         p.healedFrom g service q X (led_available rho led hb)
           ((le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)).trans hb)⟩
 
-/-- **`EpbsDynastyCorrect`, from the regime proofs and from runs on which changes happen.** -/
+/-- **`EpbsDynastyCorrect`, from the regime proofs.** -/
 theorem epbsDynastyCorrect_of
     (p : ∀ ep : EpbsParams, 3 * ep.fgSlots ≤ ep.timeout → ∀ (V : Type) [Fintype V] [DecidableEq V]
       (E : Env V) (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E),
-      rho.ExecutionValid → ¬ rho.HashCollision → RegimeProofs ep V E hn rho)
-    (changes : ∀ ep : EpbsParams, 3 * ep.fgSlots ≤ ep.timeout →
-      ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V),
-      (epbsAdvert (withDynasties ep)).params.Room (Fintype.card V) →
-      (∀ (E : Env V) (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.ExecutionValid →
-        ¬ rho.HashCollision → ∀ X, HealthyRows (epbsLeaders (withDynasties ep))
-          (epbsAdvert (withDynasties ep)) (epbsHost (withDynasties ep) (pubOf E) hn) rho X 0) →
-      ChangesOccur (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep)) dynasty
-        (Goldilocks.DynastyRule.deadline (epbsAdvert (withDynasties ep)))
-        (epbsHost (withDynasties ep)) V hn) : EpbsDynastyCorrect := by
+      rho.ExecutionValid → ¬ rho.HashCollision → RegimeProofs ep V E hn rho) :
+    EpbsDynastyCorrect := by
   intro ep ht L K N
   have hα : K.params.α ≤ 1 / 3 := le_rfl
   have ha := Params.standard_admissible (catchUp := 19) (lag := 4 * ep.k + 6)
@@ -149,7 +143,7 @@ theorem epbsDynastyCorrect_of
   refine ⟨⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩, ⟨rfl, rfl, rfl⟩,
     rfl, dynasty_forward, fun pub hn => ⟨rfl, (dynasty.quorum_rule _ _).symm⟩,
     fun V _ _ hn => ⟨fun E rho hv => ?_, fun hr =>
-      ⟨epbs_weighted_occurs (withDynasties ep) dynasty V hr, changes ep ht V hn hr
+      ⟨epbs_weighted_occurs (withDynasties ep) dynasty V hr, epbs_changesOccur ep V hn hr
         fun E rho hv hc X => epbs_healthyRows ht hn rho hv hc
           (p (withDynasties ep) ht V E hn rho hv hc) X 0⟩⟩⟩, acc⟩
   have orCollision : ∀ {P : Prop}, (¬ rho.HashCollision → P) → P ∨ rho.HashCollision := fun h =>
