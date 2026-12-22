@@ -25,8 +25,9 @@ structure RegimeTransport (M : RunMap rho payload) (K : Contract ProgressReq)
     ReadyRead M c (M.validator.symm v) (M.cut i) (rho.cutTime i)
 
 /-- **Healthy from GST `gst`, for any quorum rule**: synchrony, every honest validator awake, the FG
-delay within its bound, healthy committees, and the facts about the quorum rule. It counts no
-validators; a protocol instance derives the last field from its own bound on the faults. -/
+delay within its bound, healthy committees, and the facts about the quorum rule. Outside the
+committee clause it counts no validators. The quorum facts hold from the start of the run, not only
+from `gst`; a protocol instance derives them from its own bound on the faults. -/
 structure HealthyFacts (M : RunMap rho payload) (K : Contract ProgressReq) (gst : Time) :
     Prop where
   sync : ((Sys F V).log ⟨E, rho⟩).PSync ((Sys F V).pt ⟨E, rho⟩) gst

@@ -33,8 +33,8 @@ def CommitteeWindow {fgHold : Time} (C : ACCorrectLocal A sg fgHold) (p : EnvPoi
 
 /-- Safety of ready reads on the mapped run up to `b ≤` its horizon: two ready reads are
 compatible, and a later read of the same reader extends the earlier one. The validators faulty when
-an honest node first accepts a block are not a quorum for it (`FaultyFail`); no count of the whole
-population is assumed, so the row holds for any quorum rule. -/
+an honest node first accepts a block are not a quorum for it (`FaultyFail`); apart from the
+committee's participation, no count is assumed, so the row holds for any quorum rule. -/
 def ReadSafety (M : RunMap rho payload) {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) :
     Prop :=
   ∀ ΔF b p, b ≤ rho.horizon →
