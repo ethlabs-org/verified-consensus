@@ -63,7 +63,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 -- Keep the final-window assembly beside the native reader relay it invokes.
 

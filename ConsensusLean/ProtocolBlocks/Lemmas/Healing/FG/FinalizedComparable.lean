@@ -12,11 +12,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 
 public section
 
-/-! # A finalized block and a high block of another store
+/-! # Certificate facts of a smaller store
 
-`finalized_comparable_of_rows`: the finalized block of one store is on the line of a block above
-the height `H` in another, if every attestation above `H` that names the justified block is on that
-line.
 The rows and the agreement of certificates pass to a smaller store
 (`CertRows.of_subset`, `CertsAgreeWith.of_subset`). -/
 
@@ -24,22 +21,6 @@ namespace Consensus.ProtocolBlocks
 open Consensus.Goldilocks
 
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {st st' st₁ st₂ : Store P ACP}
-  {U : Set (NodeBlock P ACP)}
-
-/-- **The finalized block of `st` is comparable with a block `B` of `st'` above the height `H`.**
-The certificates of `st` have rows in `G`; those of the two stores agree; and a row in `G` above `H`
-that names the justified block of `st` puts that block on the line of `B`. -/
-theorem finalized_comparable_of_rows (hU : Coherent U) (hR : st.Reachable acp₀)
-    (hR' : st'.Reachable acp₀) (hsub : st.tree ⊆ U) (hsub' : st'.tree ⊆ U) {G : FG.Att P.n → Prop}
-    (hG : st.CertRows G) (hA : st.CertsAgreeWith st') {B : NodeBlock P ACP} (hB : B ∈ st'.tree)
-    {H : Nat} (hH : H < (st'.σ B.root).h)
-    (line : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → H < a.h → a.T = st.J.root →
-      Anc U st.J B ∨ Anc U B st.J) : Anc U st.F B ∨ Anc U B st.F := by
-  by_cases h : H + 1 ≤ st.hj
-  · obtain ⟨Y, hY, a, ha, hGa, hah, haT⟩ := J_honest_att hR hG h
-    have hFJ := (Store.cache_invariants _ _ _ _ hR).2.2.1.mono hsub
-    exact (line Y hY a ha hGa hah haT).elim (fun h => Or.inl (hFJ.trans h)) (Anc.total hU hFJ)
-  · exact Or.inl ((F_anc_of_hj_lt_of_safe hR hR' hU hsub hsub' hA hB (by omega)).mono hsub')
 
 /-- A block of the smaller store has the same state in both. -/
 private theorem σ_sub (hR : st.Reachable acp₀) (hR' : st'.Reachable acp₀) (h : st.tree ⊆ st'.tree)

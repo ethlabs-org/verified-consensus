@@ -45,7 +45,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Next-slot fast locks are comparable with an honest proposal, in a drained run
 

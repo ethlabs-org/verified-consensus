@@ -17,7 +17,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The healed readers' sources: R's bounded reset family and the finalized floors
 

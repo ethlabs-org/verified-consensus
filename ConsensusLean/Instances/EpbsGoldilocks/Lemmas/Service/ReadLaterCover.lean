@@ -35,7 +35,7 @@ open Family Goldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **The cover of the next batch at a later ready read.** -/
-theorem read_cover_later_batch 
+theorem read_cover_later_batch
     (clean : CleanRun r) {g aR z : Time} {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : HonestProposal r i B) (drained : DrainedFrom r g rh aR B.slot z)
     {y : V} {e p j k : Nat} (hjk : j ≤ k) (hej : e < j)

@@ -161,7 +161,8 @@ theorem castStore_viableWitnessFull (hv : (epbsSystem ep V).Valid r)
     · exact hp.1
   have hheldK : (Reads.atCut r v (j + 1)).node.fg.tree ⊆ HeldBlocks r := fun B hB =>
     FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hB⟩
-  have hcases := viable_or_child hr (hD.bound.certRows_before hv hvj.1 hvj.2 hr hsub) rh (st₀ := .full)
+  have hcases := viable_or_child hr (hD.bound.certRows_before hv hvj.1 hvj.2 hr hsub) rh
+    (st₀ := .full)
     (by
       intro Y hY a ha hGa hah E hE hEr
       obtain ⟨j', hj', t, o, hs, ho, hom, hw⟩ := hGa hah

@@ -1,6 +1,5 @@
 module
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalizedCases
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
@@ -27,7 +26,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.EventRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
@@ -35,7 +34,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeig
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Viability of a shared block passes from a later store to an earlier one
 
@@ -379,31 +377,26 @@ theorem parentViable_of_cast (hclean : CleanRun r)
       exact ⟨Y, ⟨hY, hB0.2.trans hBY⟩, erase_of_tree (hSU hY)⟩
     exact (cast_frame_slot_le hv hq hh Y hYq).trans_eq hs
 
-/-- **The high rows of a store name blocks comparable with `B`, given the source locks' lines.** A
-row above `H` of a store at cut `j + 1`, released at an event `k < j` by a signer honest then, is
-sourced by a lock of `Q` held at `k + 1`
-(`AttSourcedByLock`; in a drained run `attSourcedByLock_of_drained` with the high joint locks and
-`H = rh`); when every such lock's target is root-comparable with `B`, its target is
-comparable with `B` (`close_signed_target_comparable`). -/
+/-- A high row released before the cast targets a block on the proposal's line if its
+source lock does. The signer need only be honest at the reset cut and at release. -/
 theorem attTargets_comparable_of_lockLines (hclean : CleanRun r)
-    {Q : Lock → Nat → Prop} {g : Time} {H : Nat}
-    (hA : AttSourcedByLock r (resetCut r g) Q H)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r) {y : V} {j : Nat}
-    (hU : (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r)
-    (hlines : ∀ k < j, ∀ l, Q l (k + 1) → RootsComparable r l.target.root B.root) :
-    ∀ Y ∈ (Reads.atCut r y (j + 1)).node.fg.tree, ∀ a ∈ Y.fgPayload,
-      (H < a.h → ReleasedBefore r g j a) → H < a.h →
-      ∀ E ∈ (Reads.atCut r y (j + 1)).node.fg.tree, E.root = a.T →
-        Goldilocks.Anc (HonestBlocks r) E B ∨ Goldilocks.Anc (HonestBlocks r) B E := by
-  intro Y _ a _ hk hah E hE hEr
-  obtain ⟨k, hkj, t, o, hs, ho, hm, hw⟩ := hk hah
-  rcases close_signed_target_comparable hclean hA hB hs ho hw hm hah (hlines k hkj) E (hU hE) hEr with h | h
+    {Q : Lock → Nat → Prop} {H : Nat} {cut : Time} (hA : AttSourcedByLock r cut Q H)
+    {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r) {j : Nat}
+    (hlines : ∀ k < j, ∀ l, Q l (k + 1) → RootsComparable r l.target.root B.root)
+    {a : FG.Att (Fintype.card V)} (hah : H < a.h)
+    (hrow : ∃ k < j, ∃ t o, r.2.SendsAt (r.2.key a.val) k t ∧ o ∈ r.2.releasesAt k ∧
+      o.msg = .data (.fg a) ∧ r.2.point.HonestAt (r.2.key a.val) (max cut t)) :
+    ∀ E ∈ HonestBlocks r, E.root = a.T →
+      Goldilocks.Anc (HonestBlocks r) E B ∨ Goldilocks.Anc (HonestBlocks r) B E := by
+  obtain ⟨k, hkj, t, o, hs, ho, hm, hk⟩ := hrow
+  intro E hE hEr
+  rcases close_signed_target_comparable hclean hA hB hs ho hk hm hah
+    (hlines k hkj) E hE hEr with h | h
   · exact Or.inr h
   · exact Or.inl h
 
-/-- **Item 5b from the source locks' lines**: `parentViable_of_cast` with its attestation premise
-from `attTargets_comparable_of_lockLines`. In a drained run take `Q` the high joint locks and
-`H = rh` (`attSourcedByLock_of_drained`). -/
+/-- **Item 5b from the source locks' lines.** The reset bound supplies a signed row
+for each high certificate in the cast store, even if its signer later turns faulty. -/
 theorem parentViable_of_cast_lockLines (hclean : CleanRun r) {g : Time} {H : Nat}
     (hb : ResetBound r g H r.2.horizon) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r (resetCut r g) Q H)
@@ -418,13 +411,16 @@ theorem parentViable_of_cast_lockLines (hclean : CleanRun r) {g : Time} {H : Nat
   obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hh
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hevj).1
   have hyj : r.2.point.HonestAt y (evtTime r j) := (evtTime_of_getElem hevj).trans hevt ▸ hy
+  have hjh : evtTime r j ≤ r.2.horizon := by
+    rw [evtTime_of_getElem hevj]; exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
   have hU : (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r := fun _ hX =>
     ⟨y, j + 1, evtTime r j, hjl, evtTime_nonneg hv j,
       fun k' hk' => evtTime_mono hv (Nat.lt_succ_iff.mp hk') hjl, hyj, hX⟩
   exact parentViable_of_cast hclean hq hh hs hy hBq H
-    (fun p => hb.certRows_before hv hjl hyj (reachable_fgBeforeCall (r := r) y j p)
+    (fun p => hb.certRows_inEvent hv hjl hjh hyj (reachable_fgBeforeCall (r := r) y j p)
       (fgBeforeCall_tree_bounds (r := r) y j p).2)
-    (attTargets_comparable_of_lockLines hclean hA hBH hU hlines)
+    (fun _ _ _ _ hrow hah E hE => attTargets_comparable_of_lockLines hclean hA hBH hlines
+      hah (hrow hah) E (hU hE))
 
 /-- **Item 5b in a frame window**: the proposal's parent is a viable head of an honest deadline
 cast's frame when both the proposal and the cast are in a `FrameWindow`. The parent is the

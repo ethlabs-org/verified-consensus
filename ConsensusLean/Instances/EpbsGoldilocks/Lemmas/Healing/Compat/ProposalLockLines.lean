@@ -269,7 +269,7 @@ theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : RunHealt
     store_subset_honestBlocks hv hjl (hcutj ▸ hy) hR0
   obtain ⟨X, hXH, hXh, hXR⟩ :=
     parent_highAnchor_of_drained hv hnc hD hB hu (by linarith [r.1.ΔAC_pos]) hR0H hpar
-  refine parentViable_of_cast_lockLines ⟨hv, hnc⟩ hDB.bound
+  refine parentViable_of_cast_lockLines ⟨hv, hnc⟩ hD.bound
     (attSourcedByLock_of_drained hv hnc hDB) hBH hq hh hhs
     hy hBq (fun k hk l hl => hlines l (k + 1) hl (by omega) (by omega) ?_) R0 hRq hpar
     (height_lt_of_highAnchor hv hnc hXH hXh hXR hR0)

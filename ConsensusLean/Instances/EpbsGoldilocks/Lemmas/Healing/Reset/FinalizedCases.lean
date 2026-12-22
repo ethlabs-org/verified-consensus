@@ -41,7 +41,8 @@ theorem HonestStore.finalized_cases (hv : (epbsSystem ep V).Valid r)
     obtain ⟨-, y, n, -, -, -, -, -, -, hsub⟩ := honestStore_iff.1 hS
     exact fun _ hX => mem_heldBlocks.2 ⟨y, n, hsub hX⟩
   exact ProtocolBlocks.F_anc_of_hj_lt_of_safe (honestStore_iff.1 hs).1 (honestStore_iff.1 hs').1
-    (held_coherent r hv hnc subset_rfl) (held hs) (held hs') (hs.agree (heldCertsAgree_iff.1 hA hn) hs') hB (by omega)
+    (held_coherent r hv hnc subset_rfl) (held hs) (held hs')
+    (hs.agree (heldCertsAgree_iff.1 hA hn) hs') hB (by omega)
 
 /-- A reachable part of the store of a node honest at the cut. -/
 theorem HonestCut.honestStore_of_subset (hv : (epbsSystem ep V).Valid r) {hn : 0 < (pubOf r.1).n}
@@ -90,8 +91,8 @@ theorem ResetBound.certRows_before (hv : (epbsSystem ep V).Valid r) {g : Time} {
     hv).cutTime_le_horizon (j + 1) hj) hy hst hsub
 
 /-- **The two cases of a finalized block**, for a part `st` of the store of a node honest at a cut
-whose certificates above `h` have rows in `G`: such a row names the justified block; or the finalized
-block is below every block above `h` that an honest node holds. -/
+whose certificates above `h` have rows in `G`: such a row names the justified block; or the
+finalized block is below every block above `h` that an honest node holds. -/
 theorem finalized_cases (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) (hA : HeldCertsAgree r) {y : V}
     {k : Nat} (hy : HonestCut r y k)

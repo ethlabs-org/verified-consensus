@@ -586,9 +586,9 @@ theorem fgAtCast_iff {z : Time} {Q : Lock → Nat → Prop} : FGAtCast r z Q ↔
             (Goldilocks.Anc (HonestBlocks r) P X ∨ Goldilocks.Anc (HonestBlocks r) X P) :=
   Iff.rfl
 
-/-- **The cast frame's finalized block is comparable with a high honest block** `P`, given the lines up to the cast of a family `Q` sourcing the honest
-attestations above `H`: it names the cast store's finalized block, which is comparable with `P`
-(`castFinalized_comparable`). No slot bound on the store is needed; when the frame's finalized
+/-- **The cast frame's finalized block is comparable with a high honest block** `P`, given the
+lines up to the cast of a family `Q` sourcing the attestations above `H`: it names the cast store's
+finalized block, which is comparable with `P` (`castFinalized_comparable`). No slot bound on the store is needed; when the frame's finalized
 block is above `P`, every HEAD of the cast is above `P` (`castF_anc_or_ballotAbove`). -/
 theorem castFrameFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)

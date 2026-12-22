@@ -297,7 +297,7 @@ open Goldilocks in
 /-- A same-height report yields a signature for the carrier's entry. A refusal
 due to an earlier higher signature cannot name a different entry at that height:
 its writer is comparable with the carrier and its finality entry is below it. -/
-theorem final_report_row [ep.Stock] (hv : (epbsSystem ep V).Valid r) {H K : Nat}
+theorem final_report_row (hv : (epbsSystem ep V).Valid r) {H K : Nat}
     {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c}
     {cut : Time} (hcut : cut ≤ r.2.horizon)
@@ -333,7 +333,7 @@ theorem final_report_row [ep.Stock] (hv : (epbsSystem ep V).Valid r) {H K : Nat}
 open Goldilocks in
 /-- The first seed gives height at least `H+2`. If the previous height was
 justified, it is therefore above `H` and the real signature includes its pair. -/
-theorem final_report_normal [ep.Stock] (hv : (epbsSystem ep V).Valid r) {H K : Nat}
+theorem final_report_normal (hv : (epbsSystem ep V).Valid r) {H K : Nat}
     {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c} {cut : Time} (hcut : cut ≤ r.2.horizon)
     (cover : HonestTargetsOnLineBefore r cut H Q K)
@@ -549,7 +549,7 @@ open Goldilocks FGProjection.RunCuts in
 /-- When the actual parent and the reported descendant are both still at the
 anchor's height, they share its entry and justified pair. The report's own
 store already holds the anchor, so its post-event cut suffices for normalization. -/
-theorem final_rows_of_same_height_reports [ep.Stock] {g : Time} {K : Nat}
+theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
     {Q Pr : Beacon (Fintype.card V)} {y i p}
     (run : RunHealthy r g) (hcut : resetCut r g ≤ r.2.horizon)
     (cover : HonestTargetsOnLineBefore r (resetCut r g) rh Q K)

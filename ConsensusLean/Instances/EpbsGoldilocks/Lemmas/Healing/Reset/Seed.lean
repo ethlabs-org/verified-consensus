@@ -557,13 +557,13 @@ theorem signAt_fin_entry {x : V} {k : Nat} {a : FG.Att (Fintype.card V)}
   exact ⟨q, fin_pair_entry_of_attest (reachable_fgBeforeCall (r := r) x k q) hatt hfin⟩
 
 open Goldilocks in
-/-- A horizon-honest signature above `H` whose finality pair is at height `h` names, in that
-pair, the entry `E` of height `h` on the carrier's line, read in a later cut of the signer
-that holds `E ⪯ Q`. -/
+/-- A signature above `H` whose finality pair is at height `h` names, in that pair, the entry `E` of
+height `h` on the carrier's line, read in a later cut of the signer that holds `E ⪯ Q`. The signer
+was honest when it signed and at `cut`. -/
 theorem fin_pair_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
-    (hv : (epbsSystem ep V).Valid r) {cut : Time} (hcut : cut ≤ r.2.horizon)
-    (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
-    {k c' : Nat} (hkK : k < K) (hkc : k < c') (hc' : c' ≤ r.2.events.length)
+    {cut : Time} (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} {k c' : Nat}
+    (hx : r.2.point.HonestAt x (max cut (evtTime r k))) (hkK : k < K) (hkc : k < c')
+    (hc' : c' ≤ r.2.events.length)
     {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hah : H < a.h) {h T : Nat}
     (hfin : a.fin = some (h, T)) {E : Beacon (Fintype.card V)}
     (hQ : Q ∈ (Reads.atCut r x c').node.fg.tree) (hE : E ∈ (Reads.atCut r x c').node.fg.tree)
@@ -578,8 +578,9 @@ theorem fin_pair_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     ((congrArg FG.ChainState.h (hσ J hJ)).trans hJh).trans hEh.symm
   have hJs' : (st.σ J.root).Th = J.root := (congrArg FG.ChainState.Th (hσ J hJ)).trans hJs
   obtain ⟨t, o, hsend, hrel, hmsg⟩ := signAt_released hs
-  have hc := honestTargetsOnLineBefore_iff.mp hT k hkK x t o hsend hrel
-      (honestAt_max_of_horizon hv hcut hsend hx) a hmsg hah
+  have ht : evtTime r k = t := by
+    rcases hsend with he | ⟨_, he⟩ <;> simp only [evtTime, Model.Run.cutTime, he] <;> rfl
+  have hc := honestTargetsOnLineBefore_iff.mp hT k hkK x t o hsend hrel (ht ▸ hx) a hmsg hah
     x c' hc' X (hsub hX) hXr Q hQ rfl
   have heq := entry_eq_of_below_comparable hr hE (hsub hJ) hQ hEQ (hJX.mono hsub) hEs hJs'
     hJh' hc

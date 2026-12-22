@@ -100,7 +100,7 @@ theorem slowLock_runExtends_proposal_of_seed
 /-- A slow source is below the honest proposal through the seed when non-high. For a high
 source, split by the proposer's finality, obtaining a held ballot target from the proposal-slot
 drain and deriving the status line of earlier high attestations at the proposal read. -/
-theorem slowLock_runExtends_proposal_of_ballotCarry 
+theorem slowLock_runExtends_proposal_of_ballotCarry
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {i : Nat} {C : Beacon (Fintype.card V)} (hHonestProposal : HonestProposal r i C)
     {g aR z : Time} {σ m : Nat} {l : Lock}

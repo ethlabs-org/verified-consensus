@@ -41,7 +41,6 @@ import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The proposer walk's domain on a source's line, from the honest attestations
 
@@ -74,8 +73,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **The attestations above `H` released before cut `k`, whose signer was honest at the release and
 at `cut`, are on `b`'s status line**: each names a held block `T` at or below `b`, at or above `b`
-when `st` is PENDING, or at or above a
-held child of `b` binding `st`. The held-block form of the `hCst` input of `Healthy/FullDomain`. -/
+when `st` is PENDING, or at or above a held child of `b` binding `st`. The held-block form of the
+`hCst` input of `Healthy/FullDomain`. -/
 def HeldStatusLine (r : (epbsSystem ep V).Run) (cut : Time) (H : Nat) (b : Beacon (Fintype.card V))
     (st : Status) (k : Nat) : Prop :=
   ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
@@ -86,7 +85,8 @@ def HeldStatusLine (r : (epbsSystem ep V).Run) (cut : Time) (H : Nat) (b : Beaco
           (st = .pending ∧ Goldilocks.Anc (HeldBlocks r) b T) ∨
           ∃ C ∈ HeldBlocks r, ChildBinds b C st ∧ Goldilocks.Anc (HeldBlocks r) C T)
 
-theorem heldStatusLine_iff {cut : Time} {H : Nat} {b : Beacon (Fintype.card V)} {st : Status} {k : Nat} :
+theorem heldStatusLine_iff {cut : Time} {H : Nat} {b : Beacon (Fintype.card V)} {st : Status}
+    {k : Nat} :
     HeldStatusLine r cut H b st k ↔
       ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
         r.2.point.HonestAt w (max cut t) →
