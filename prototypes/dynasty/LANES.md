@@ -32,6 +32,8 @@ stronger G4(b) statement, so that the specification is rebuilt once, over the fi
    - the quorum rule field of `EpbsParams`, and in the certified ePBS headline a premise that names the
      stock rule, so that no claim rests on a default value;
    - `DeclarationOK`, if it is adopted;
+   - the reset height, `resetHeight` in `Statements/NetService`: what every node held by the reset cut while
+     it was honest, not only what the nodes honest at the cut hold (section "Reset height");
    - three rejection tests: a node that wakes late, a missing parent in a chain B, C, D, and block-first
      processing with a carried envelope.
 
@@ -117,6 +119,23 @@ By hand: `rise_signs`, `round_of_warm`, `proposal_crosses`, `resetHeight_le_hmax
 `final_height_of_served_targets`, `finalAnchorSeed_of_suppliers`, the lane 0 store lemmas, and in lanes 3
 and 4 each lemma that starts from a cache or an entry (`sleepy_cache_anchored`, `outage_cache_honest_row`,
 `late_parent_viable`, `restored_early_timing_mid`).
+
+## Reset height
+
+After the quorum lanes, the honest signer of a certificate is known to be honest only when it signed. If it was
+compromised shortly before the reset cut, today's `resetHeight` does not count what it held, so a row above the
+reset height may be older than the cut. The new height counts every node by the cut while it was honest, as in
+Goldilocks. `prototypes/dynasty/ResetHeight.lean` has the definition, the bound that the lanes use
+(`hmax_le`) and `old_le`: on a valid run the new height is at least the old one. The two are equal when no node
+is compromised by the cut.
+
+- The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
+  The stronger inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and
+  `RecoveredDrained`, and so do `DrainedAt` and `ResetHealBudgetSupply`. These need the read-back.
+- By hand: `hmax_at_resetCut_le_resetHeight`, `resetHeight_le_hmax_after_service` (`Reset/Shares`) and
+  `height_le_resetHeight` (`Compat/Joint`), which lose the premise "honest at the reset cut", and the proof of
+  `ResetHealBudgetSupply`. Most other files that name the height only pass it on. Lane 0 does this, before
+  lane 1. Goldilocks has the same proof in `Growing/Healing/SnapshotHeight.lean`.
 
 ## Files
 
