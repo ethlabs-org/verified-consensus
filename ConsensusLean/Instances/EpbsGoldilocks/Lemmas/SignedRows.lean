@@ -46,6 +46,11 @@ theorem honestRow_iff {n : Nat} {a : FG.Att (Fintype.card V)} : HonestRow r n a 
     ∃ k < n, SignAt r (r.2.key a.val) k a ∧ r.2.point.HonestAt (r.2.key a.val) (evtTime r k) :=
   Iff.rfl
 
+theorem HonestRow.mono {m n : Nat} {a : FG.Att (Fintype.card V)} (h : HonestRow r m a)
+    (hmn : m ≤ n) : HonestRow r n a :=
+  let ⟨k, hk, hs⟩ := h
+  ⟨k, hk.trans_le hmn, hs⟩
+
 /-- A signing in the FG projection of the run is one in the run's log, at the same event. -/
 private theorem signAt_of_trace (hn : 0 < (pubOf r.1).n) {v : Fin (Fintype.card V)} {i : Nat}
     {a : FG.Att (Fintype.card V)} (hs : (runTrace r.2 hn).SignAt v i a) :

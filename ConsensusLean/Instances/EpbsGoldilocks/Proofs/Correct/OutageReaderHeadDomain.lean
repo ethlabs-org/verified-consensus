@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHeadWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAnchor
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.DomainLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
@@ -35,7 +36,6 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -212,22 +212,17 @@ theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V}
   let st := L.node.fg
   have hi := honestCut_endCut clean.1 hy.1 hy.2.2.1
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
-  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  let H : Set (Fin (Fintype.card V)) := {i | r.2.point.HonestAt (r.2.key i) (r.2.cutTime k)}
-  have hq : Hᶜ.ncard < (Family.params L).toParams.fg.q :=
-    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 k (Nat.zero_le _) hi.1)
-      (htrace.cutTime_le_horizon k hi.1)).honestKeys
   have hcoh := heldBlocks_coherent clean.1 clean.2
   have hsub {Z} (hZ : Z ∈ st.tree) := honestBlocks_of_cut clean.1 hi hZ
   have ha : a = ⟨B.root, a.status⟩ := congrArg (fun root => Node.mk root a.status) hBr.symm
-  have hrows : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
+  have hrows : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, HonestRow r k row → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E B ∨
         ∃ C ∈ st.tree, ChildBinds B C a.status ∧ st.Anc C E := by
-    intro Y hY row hrow hon _ E hE he
+    intro _ _ row _ hrow _ E hE he
     by_cases eq : E.root = B.root
     · have hEq := honestBlocks_root_inj clean (hsub hE) (hsub hB.1) eq
       exact Or.inl (hEq ▸ .refl)
-    have hc := outage_held_row_pending_compatible clean hi.1 live hY hrow hon
+    have hc := outage_honest_row_compatible clean live hrow
     rw [← he] at hc
     rcases hc with h | h
     · exact Or.inr (outage_status_binding_child_of_runExtends clean hi hs
@@ -238,7 +233,8 @@ theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V}
       have hEq := honestBlocks_root_inj clean hD (hsub hB.1) (hDr.trans hBr.symm)
       exact Or.inl (storeAnc_of_held_anc hcoh hr (fun _ hZ => honestBlocks_subset_held (hsub hZ))
         ((hEq ▸ hED).mono honestBlocks_subset_held) hB.1)
-  rcases viable_or_child hr hq 0 hrows hB.1 (Goldilocks.Store.entry_input hr B.root).1 with
+  rcases viable_or_child hr (certRows_atCut clean (outage_faultyShort clean hout) hi) 0 hrows hB.1
+      (Goldilocks.Store.entry_input hr B.root).1 with
     hv | ⟨C, hC, hb, E, hE, hCE, _, hv, _⟩
   · exact Or.inl ⟨hB.1, hB.2, hv⟩
   · have hFC := hB.2.tail ⟨hB.1, hC, hb.1⟩

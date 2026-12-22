@@ -729,29 +729,6 @@ theorem sleepy_deadline_cast_is_tick (hv : (epbsSystem ep V).Valid r)
   rw [← hsl] at hhi hne
   exact (hne (le_antisymm hhi ((hpres j (by omega) le_rfl).trans hlo))).elim
 
-/-- A row in the emitting frame was released strictly before the HEAD deadline,
-including when the emitting event itself is at that deadline. -/
-theorem cast_row_released_before_deadline (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {d : Time} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
-    {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) (hs : 0 < a.slot)
-    (hjd : evtTime r j ≤ d)
-    {Y : Beacon (Fintype.card V)} (hY : Y ∈ (Reads.atCut r v (j + 1)).node.fg.tree)
-    {att : Goldilocks.FG.Att (Fintype.card V)} (hatt : att ∈ Y.fgPayload)
-    (hh : r.2.point.HonestAt (r.2.key att.val) d) :
-    ∃ i < j, ∃ t o, t < 4 * r.1.ΔAC * a.slot + r.1.ΔAC ∧
-      r.2.SendsAt (r.2.key att.val) i t ∧ o ∈ r.2.releasesAt i ∧ o.msg = .data (.fg att) := by
-  obtain ⟨⟨-, hj, -⟩, -, -, hd⟩ := head_cast_sends hv hq ha
-  rcases hd.lt_or_eq with he | he
-  · obtain ⟨i, hij, t, o, hsend, ho, hm⟩ := held_att_released_before_of_cut hv
-      (Fintype.card_pos_iff.mpr ⟨v⟩) (Nat.succ_le_of_lt hj) hY hatt
-      (fun hf => hh (r.2.point.faultyAt_mono hjd hf))
-    obtain ⟨hi, -, -, -, _⟩ := FGProjection.RunCuts.released_fg_attest r.2 hsend ho hm
-    have ht : evtTime r i = t := by simp only [evtTime, Model.Run.cutTime, hi, Model.Event.time]
-    exact ⟨i, hij, t, o, (ht.symm.trans_le (Family.evtTime_le_evtTime hv hij.le hj)).trans_lt he,
-      hsend, ho, hm⟩
-  · exact held_row_released_before_deadline_tick hv (sleepy_deadline_cast_is_tick hv hq ha hs he)
-      (he.symm.trans_le hjd) hY hatt hh
-
 /-- A row in the emitting frame that its signer signed while honest, before the emitting event, was
 released strictly before the HEAD deadline by a signer honest then. A signing at the deadline itself
 leaves the signer honest there, so the row was released before that tick. -/

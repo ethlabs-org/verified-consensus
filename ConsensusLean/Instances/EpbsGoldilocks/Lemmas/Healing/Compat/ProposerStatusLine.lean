@@ -167,7 +167,8 @@ theorem viable_line_local [ep.Stock] (hv : (epbsSystem ep V).Valid r)
         · rw [hp] at hCB; exact hCB.2.2.elim) hbk hFb .refl hh
     obtain ⟨-, hFB, W, hW, hWv, hBW⟩ := hvt
     exact ⟨erase_vt ⟨⟨hbk, hFb⟩, hFB, W, ⟨hW, hWv.2.1⟩, hWv, hBW⟩, fun h => (h hp).elim⟩
-  · rcases viable_or_child hrK (drained_faulty_lt_q hD (Reads.atCut r v k)) (resetHeight r g)
+  · rcases viable_or_child hrK (ProtocolBlocks.certRows_of_card hrK
+        (drained_faulty_lt_q hD (Reads.atCut r v k))) (resetHeight r g)
         (st₀ := st₀) (fun Y hY a ha haH hH E hE hEr => by
           rcases hT Y hY a ha haH hH E hE hEr with h | ⟨h, -⟩ | h
           · exact Or.inl h

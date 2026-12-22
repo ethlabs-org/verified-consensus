@@ -53,7 +53,7 @@ theorem outage_reader_floors [ep.Stock] (r : (epbsSystem ep V).Run)
     by_cases hg : (Reads.atCut r y k).node.fg.F.root = ep.genesisRoot
     · rw [hg]
       exact Or.inr genesis
-    · exact outage_cache_pending_compatible clean hout hk.1 locks (Or.inr rfl) hg
+    · exact outage_cache_pending_compatible clean hout hk locks (Or.inr rfl) hg
   rcases floor with hak | hka
   · exact run_extends_total clean hak hik'
   · exact Or.inr (runExtends_trans hik' hka)

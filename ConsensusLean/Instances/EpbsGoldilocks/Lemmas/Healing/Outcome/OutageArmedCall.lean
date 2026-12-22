@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
@@ -104,20 +105,19 @@ open Classical in
 /-- **The armed node at a logged AC call of the outage.** For a logged AC call of `y` at event
 `j` holding the retargeted seed lock at `x`, with `a ⪯ x`: the call's finalized root covers
 `a`, or `a` is above the call frame's finalized root (in the run and in the frame), in the
-call's AC domain, and `x` is rooted in the frame. Inputs beyond the run: the honest FG rows of
-the replayed store are comparable with `a` (`hrows`, supplied by the outer lock induction), the
-call frame's finalized root is comparable with `a` (`hF`), the readiness of a FULL `a` that is
-itself the lock target (`hReady`; below a strictly higher target the replayed store supplies it,
-`armed_call_ready_below`), and the stopping witness of a non-PENDING `a` (`hTop`). -/
+call's AC domain, and `x` is rooted in the frame. Inputs beyond the run: the FG rows signed
+before the event while their signers were honest are comparable with `a` (`hrows`, supplied by the
+outer lock induction), the call frame's finalized root is comparable with `a` (`hF`), the readiness
+of a FULL `a` that is itself the lock target (`hReady`; below a strictly higher target the replayed
+store supplies it, `armed_call_ready_below`), and the stopping witness of a non-PENDING `a`
+(`hTop`). -/
 theorem outage_armed_call_replay [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {y : V} {j : Nat} (hj : HonestCut r y (j + 1))
     {a : Node} {seed : Lock} (p : Nat) (e : LogEntry (params (Reads.atCut r y j)))
     (he : (eventLog r y j)[p]? = some e)
     (ℓ : ACLabel (epbsAC (params (Reads.atCut r y j)))) (hc : e.cut = .ac ℓ)
     (x : Node) (hax : RunExtends r a x) (hx : { seed with target := x } ∈ e.acPre.locks)
-    (hrows : ∀ Y ∈ (fgBeforeCall r y j p).tree, ∀ row ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (j + 1)) →
-      CompatibleNodes r a ⟨row.T, .pending⟩)
+    (hrows : ∀ row, HonestRow r j row → CompatibleNodes r a ⟨row.T, .pending⟩)
     (hF : CompatibleNodes r a ⟨ℓ.frame.F.root, .pending⟩)
     (hReady : let Φ := eraseFrame ℓ.frame
       a = x → a.status = .full → ∀ B ∈ Φ.tree, B.root = a.root →

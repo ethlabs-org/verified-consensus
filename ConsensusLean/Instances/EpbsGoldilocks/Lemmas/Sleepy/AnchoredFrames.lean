@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
@@ -16,7 +17,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # Anchored frames in a sleepy run
@@ -39,20 +39,19 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-/-- **The cache blocks of an honest cut are anchored** in a sleepy run: the finalized or
-justified block `X` is genesis, or below a confirmation of an honest node before the cut. -/
-theorem sleepy_cache_anchored [ep.Stock] (sleepy : SleepyRun r) {v : V} {i : Nat}
+/-- **The cache blocks of an honest cut are anchored** when the faulty validators are never a
+quorum: the finalized or justified block `X` is genesis, or below a confirmation of an honest node
+before the cut. -/
+theorem cache_anchored (clean : CleanRun r) (hfail : FaultyShort r) {v : V} {i : Nat}
     (hi : HonestCut r v i)
     {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F) :
     Anchored r i ⟨X.root, .pending⟩ := by
-  have clean := sleepy.1
-  have hv := clean.1
   by_cases hg : X.root = ep.genesisRoot
   · exact Or.inl (congrArg (fun x => (⟨x, .pending⟩ : Node)) hg)
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   obtain ⟨_, _, _, _, _, a, _, ⟨hT, _⟩, hrow⟩ :=
-    ((certRows_atCut clean (sleepy_faultyShort sleepy) hi).cache_row hr X hX).resolve_left hg
+    ((certRows_atCut clean hfail hi).cache_row hr X hX).resolve_left hg
   obtain ⟨j, hj, hsign, hon⟩ := honestRow_iff.1 hrow
   obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
   rcases attestation_source_at_honest_release clean hs ho hm hon with hEl | ⟨c, hc, hEl⟩ <;>
@@ -107,7 +106,9 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
 /-- **Anchored frames in a sleepy run** (the `frames` field of `SleepyLayer1`). -/
 theorem anchoredFrames_of_sleepy [ep.Stock] (sleepy : SleepyRun r) : AnchoredFrames r := by
   intro y i hi
-  exact ⟨sleepy_cache_anchored sleepy hi (Or.inr rfl), sleepy_cache_anchored sleepy hi (Or.inl rfl),
+  have hfail := sleepy_faultyShort sleepy
+  exact ⟨cache_anchored sleepy.1 hfail hi (Or.inr rfl),
+    cache_anchored sleepy.1 hfail hi (Or.inl rfl),
     fun _ B hB hP => Or.inr (sleepy_cut_viable sleepy hi B hB hP)⟩
 
 end Consensus.EpbsGoldilocks
