@@ -559,25 +559,6 @@ private theorem regular_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
   dsimp only
   split <;> (try split_ifs) <;> rfl
 
-private theorem tick_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tick sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
-  unfold AC.tick
-  dsimp only
-  split; · rfl
-  split; · exact tryHead_receipts ..
-  split
-  · generalize he : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U
-    have hU : U.proposalReceipts = A.proposalReceipts := by
-      rw [← he]
-      split
-      · rfl
-      · exact regular_receipts ..
-    split
-    · rw [receive_receipts]
-      exact hU
-    · exact hU
-  · rfl
-
 private theorem CastAppend.trans {M : HeadVote sp.n → Prop} {A U W : State sp.n} {t : Time}
     (h₁ : CastAppend sp M A U t) (h₂ : CastAppend sp M U W t) : CastAppend sp M A W t := by
   obtain ⟨hAK,hAH,hAP,hAR,hAS,hAM,hAL,hAG,xs,hx,hxs⟩ := h₁
@@ -1171,14 +1152,14 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
     cases b with
     | ac m =>
       dsimp only
-      by_cases ha : Wire.authentic o m
+      by_cases ha : Wire.authentic o m ∧ o.carried = []
       · rw [ite_eq_left ha]
-        exact CastAppend.onMessage L m hb (fun a ham => hsrc a (by rw [hm, ham]) (ham ▸ ha))
+        exact CastAppend.onMessage L m hb (fun a ham => hsrc a (by rw [hm, ham]) (ham ▸ ha.1))
       · rw [ite_eq_right ha]
         exact .of_eq _ rfl
     | fg a =>
       dsimp only
-      by_cases ha : o.auth = .signed a.val .fg ∧ a.WellFormed
+      by_cases ha : o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = []
       · rw [ite_eq_left ha]
         exact .of_eq _ rfl
       · rw [ite_eq_right ha]
@@ -1197,12 +1178,12 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
           let B := i.beacon ep.genesisRoot digest k
           by_cases h : (L.node.fg.blocks B.root).isNone ∧ i.slot = slot ∧
               i.header.bid.slot = slot ∧
-              (∃ P, L.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) = some P ∧
+              (∃ P env, L.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) = some P ∧
                 (i.header.parentPayload = none ∨
-                  i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-              (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts,
-                x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-              (i.header.bid.builder = k ∨ Wire.backed o.parts (.bid i.header.bid))
+                  i.header.parentPayload = some P.acPayload.bid.digest) ∧
+                Wire.EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+                ∀ e ∈ env, e.Binds P id) ∧
+              (∀ a ∈ i.atts, a.WellFormed)
           · have go (U : Local ep p) (hU : CastAppend sp M L.node.ac U.node.ac L.time)
                 (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
                 (certs : List (Nat × PaymentEvidence p.n))
@@ -1224,7 +1205,7 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
               (deferredItems_iff _).mpr ((deferredItems_iff L).mp hb.2.2.2)⟩ ?_ ?_
             rotate_left
             · intro Q hQ hpar
-              obtain ⟨P, hP, hpp⟩ := h.2.2.2.1
+              obtain ⟨P, -, hP, hpp, -⟩ := h.2.2.2.1
               have hQr : Q.root = Wire.parentRoot ep.genesisRoot i.parent :=
                 (Option.some.inj hpar).symm
               have hQb : U.node.fg.blocks Q.root = some Q := hQ
@@ -1934,8 +1915,9 @@ private theorem head_cast_fresh_ptc (hv : (epbsSystem ep V).Valid r)
     obtain ⟨D, hD', hDe⟩ := hΨ e.1 e.2 he
     exact ⟨D, hD', hDe.trans hee⟩
 
-/-- **One cast witness with its PTC lower bound, cast-state facts, kept blocks, voting guard, pool
-sources and pre-cast locks**, with the rest of `walkInput_of_head_cast_fresh`'s tuple. -/
+/-- **One cast witness with its PTC lower bound, cast-state facts, kept blocks, voting guard,
+pool sources and pre-cast locks**: the tuple of `walkInput_of_head_cast_fresh`, with the PTC lower
+bound and the kept blocks. -/
 theorem walkInput_of_head_cast_ptc_locks (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
     (hh : q.emittedHead = some h) : let sp := Family.params (Reads.atCut r v j)

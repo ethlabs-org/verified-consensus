@@ -91,9 +91,9 @@ premise). A read of the cast event is optimistic (a regular read's clock is off 
 cast's slot; an honest supporter other than the caster's own ballot is an earlier ballot above the
 lock's root. -/
 
-/-- **Named input: the status anchor, under the joint induction at earlier events** (with the
-hypotheses of `ConfAnchorPendingNode` at the cast's cut and the status carry before the cast,
-`StatusPrior`). -/
+/-- **Named input: the status anchor, under the joint induction at earlier events**
+(`StatusAnchorInput` with the hypotheses of `ConfAnchorPendingNode` at the cast's cut and the
+status carry before the cast, `StatusPrior`). -/
 def StatusAnchorInputIH (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
   ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
     r.2.cutTime (j + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c →
@@ -127,11 +127,12 @@ theorem statusAnchorInputIH_iff {Q : Lock → Nat → Prop} {z : Time} :
 At an honest proposal `C` of the warm window (`B.slot + k ≤ C.slot ≤ N`), a slow lock held at an
 honest cut before `ts(C)`, of slot in `[C.slot − k, C.slot − 2]`, is a written lock of floor
 `B.slot` (`slowLock_regular_writer`). Its counted ballot `c` is of slot at least the seed's, so the
-proposer's finalized block `F` is below `c`'s target, and the lock's target and `⟨F, PENDING⟩` are
-comparable. Above `⟨F, PENDING⟩`, the target's block is below `c`'s target block, which reached the
-proposer before `ts(c.slot) + 2Δ` (`cast_target_relayed_early`); so it is in the proposer's store
-above `F`, in its read frame, of slot at most `c.slot`. Below `⟨F, PENDING⟩`, the target is below
-the proposal, whose floor is `F` (`proposal_floor_of_window`). -/
+proposer's finalized block `F` is below `c`'s target (`callFloor_below_votes_of_seed`), and the
+lock's target and `⟨F, PENDING⟩` are comparable. Above `⟨F, PENDING⟩`, the target's block is
+below `c`'s target block, which reached the proposer before `ts(c.slot) + 2Δ`
+(`cast_target_relayed_early`); so it is in the proposer's store above `F`, in its read frame, of
+slot at most `c.slot`. Below `⟨F, PENDING⟩`, the target is below the proposal, whose floor is `F`
+(`proposal_floor_of_window`). -/
 
 end Consensus.EpbsGoldilocks
 

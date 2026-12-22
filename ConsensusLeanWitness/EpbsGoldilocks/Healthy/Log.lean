@@ -26,7 +26,7 @@ theorem AdmitC.notMissing (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) (hm : 
     (h : AdmitC S o i k s σ) : ¬ Family.missingDependency (S.loc rc) o := by
   have hpar : Wire.parentRoot 0 i.parent = S.tip.root := Option.some.inj h.2.2.2.2.1
   have htip : S.fg.blocks S.tip.root = some S.tip := (hS.store _ _).2 ⟨h.tip_mem, rfl⟩
-  rintro ⟨i', hi', hmis⟩
+  rintro ⟨i', _, _, _, hi', -, -, -, hmis⟩
   rw [hm] at hi'; cases hi'
   split at hmis
   · rename_i heq
@@ -35,24 +35,22 @@ theorem AdmitC.notMissing (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) (hm : 
   · rename_i P heq
     change S.fg.blocks (Wire.parentRoot 0 i.parent) = some P at heq
     rw [hpar, htip] at heq; cases heq
-    exact h.2.2.2.2.2.2.2.2.2.2.2.1 ⟨hmis.1, fun hr => hmis.2 ((ready_iff _ _).2 hr)⟩
+    exact h.2.2.2.2.2.2.2.2.2.2.2.1 ⟨hmis.2.1, fun hr => hmis.2.2 ((ready_iff _ _).2 hr)⟩
 
 /-- The spec's admission condition of an item, under `AdmitC`. -/
 theorem AdmitC.cond (hS : S.Ok) (h : AdmitC S o i k s σ) :
     (S.fg.blocks (i.beacon 0 i.slot k).root).isNone ∧ i.slot = s ∧
       i.header.bid.slot = s ∧
-      (∃ P, S.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
+      (∃ P env, S.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
         (i.header.parentPayload = Option.none ∨
-          i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧
-        x.msg = .data (.fg a)) ∧
-      (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid)) := by
+          i.header.parentPayload = some P.acPayload.bid.digest) ∧
+        Wire.EnvelopeFor 0 i env ∧ o.carried = Wire.carried k i env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      (∀ a ∈ i.atts, a.WellFormed) := by
   have hpar : Wire.parentRoot 0 i.parent = S.tip.root := Option.some.inj h.2.2.2.2.1
   have htip : S.fg.blocks S.tip.root = some S.tip := (hS.store _ _).2 ⟨h.tip_mem, rfl⟩
-  exact ⟨h.1, h.2.1, h.2.2.1, ⟨S.tip, hpar ▸ htip, h.2.2.2.2.2.2.1⟩,
-    fun a ha => ⟨(h.2.2.2.2.2.2.2.2.1 a ha).1, by
-      simpa only [decide_eq_true_eq] using (anyPart_iff _ o).1 (h.2.2.2.2.2.2.2.2.1 a ha).2⟩,
-    h.2.2.2.2.2.2.2.2.2.1.imp_right fun hb => (backed_iff _ _).2 ((backedO_iff _ _).1 hb)⟩
+  exact ⟨h.1, h.2.1, h.2.2.1, ⟨S.tip, parentEnvOf o i, hpar ▸ htip, h.2.2.2.2.2.2.1,
+    h.2.2.2.2.2.2.2.2.2.1.spec⟩, h.2.2.2.2.2.2.2.2.1⟩
 
 /-- The admitted block is not in a future slot, under `AdmitC`. -/
 theorem AdmitC.slot (h : AdmitC S o i k s σ) :
@@ -193,10 +191,10 @@ noncomputable def ingestNL (own : Bool) (S : Sym) (o : Obj) : List PE :=
   if o ∈ S.seen then [] else
   if futC S o then [] else
   match o.msg with
-  | .data (.ac m) => if Wire.authentic o m then
+  | .data (.ac m) => if Wire.authentic o m ∧ o.carried = [] then
       [⟨own, .ac (.message m) (outMsgs S (ingestN S o)), newHeldC S.ac (ingestN S o).ac⟩]
     else []
-  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed then
+  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
       [⟨own, .fg (.attestation a), []⟩] else []
   | .data _ => []
   | .item _ => match itemData o with
@@ -237,7 +235,7 @@ noncomputable def seenUpd (L : Loc) (o : Obj) (m : Message N) : Loc :=
 theorem ingestLog_ac {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig : Origin N}
     (hw : ¬ Wire.Forwarding o) (hs : o ∉ L.seen) (hf : ¬ Family.futureSlot L o)
     (hd : ¬ Family.missingDependency L o)
-    {m : Message N} (hm : o.msg = .data (.ac m)) (ha : Wire.authentic o m) :
+    {m : Message N} (hm : o.msg = .data (.ac m)) (ha : Wire.authentic o m ∧ o.carried = []) :
     CallLog.ingestLog L o ds orig =
       (Family.publish (seenUpd L o m) (some o) (Goldilocks.Node.onMessage L.key L.node L.time m),
         CallLog.entries (seenUpd L o m) orig
@@ -246,7 +244,7 @@ theorem ingestLog_ac {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig 
   unfold CallLog.ingestLog
   simp only [hw, hs, hf, hd, ↓reduceIte]
   split
-  · rename_i m' hm'; rw [hm] at hm'; cases hm'; simp only [ha, ↓reduceIte]; rfl
+  · rename_i m' hm'; rw [hm] at hm'; cases hm'; simp only [ha]; rfl
   all_goals first
     | (rename_i h1 h2 hm'; rw [hm] at hm'; cases hm'; exact absurd rfl (h1 _))
     | (rename_i a hm'; rw [hm] at hm'; cases hm')
@@ -256,7 +254,8 @@ theorem ingestLog_fg {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig 
     (hd : ¬ Family.missingDependency L o)
     {a : FG.Att N} (hm : o.msg = .data (.fg a)) :
     (CallLog.ingestLog L o ds orig).2.map proj =
-      if o.auth = .signed a.val .fg ∧ a.WellFormed then [⟨ownProp orig, .fg (.attestation a), []⟩]
+      if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
+        [⟨ownProp orig, .fg (.attestation a), []⟩]
       else [] := by
   classical
   unfold CallLog.ingestLog
@@ -264,7 +263,7 @@ theorem ingestLog_fg {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig 
   split
   · rename_i m' hm'; rw [hm] at hm'; cases hm'
   · rename_i a' hm'; rw [hm] at hm'; cases hm'
-    by_cases ha : o.auth = .signed a.val .fg ∧ a.WellFormed
+    by_cases ha : o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = []
     · simp only [ha, and_self, ↓reduceIte]; rfl
     · simp only [ha, ↓reduceIte]; rfl
   all_goals first
@@ -290,7 +289,7 @@ theorem ingestLog_none {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {ori
 theorem ingestLog_other {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig : Origin N}
     (hw : ¬ Wire.Forwarding o) (hs : o ∉ L.seen) (hf : ¬ Family.futureSlot L o)
     (hd : ¬ Family.missingDependency L o)
-    (h : (∃ m, o.msg = .data (.ac m) ∧ ¬ Wire.authentic o m) ∨
+    (h : (∃ m, o.msg = .data (.ac m) ∧ ¬ (Wire.authentic o m ∧ o.carried = [])) ∨
       ∃ b, o.msg = .data b ∧ (∀ m, b ≠ .ac m) ∧ ∀ a, b ≠ .fg a) :
     (CallLog.ingestLog L o ds orig).2 = [] := by
   classical
@@ -346,11 +345,11 @@ theorem ingestLog_item {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {ori
     (hl : ∀ [BEq (Wire.Item N)] [LawfulBEq (Wire.Item N)], ds.lookup i = some d)
     (hcond : (L.node.fg.blocks (i.beacon 0 d k).root).isNone ∧ i.slot = s ∧
       i.header.bid.slot = s ∧
-      (∃ P, L.node.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
-        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧
-        x.msg = .data (.fg a)) ∧
-      (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid)))
+      (∃ P env, L.node.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
+        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest) ∧
+        Wire.EnvelopeFor 0 i env ∧ o.carried = Wire.carried k i env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      (∀ a ∈ i.atts, a.WellFormed))
     (hslot : ¬ spH.toParams.slotOf L.time < (i.beacon 0 d k).slot) {fg' : StoreH}
     (hfg : L.node.fg.onBlock (i.beacon 0 d k) = some fg') :
     (CallLog.ingestLog L o ds orig).2.map proj =
@@ -424,8 +423,8 @@ theorem ingestLog_kit {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) 
   split
   · rename_i m hm
     have hmd : ¬ Family.missingDependency (S.loc rc) o := by
-      rintro ⟨i, hi', -⟩; rw [hm] at hi'; cases hi'
-    by_cases ha : Wire.authentic o m
+      rintro ⟨i, _, _, _, hi', -⟩; rw [hm] at hi'; cases hi'
+    by_cases ha : Wire.authentic o m ∧ o.carried = []
     · rw [ite_eq_left ha]
       rw [← CallLog.ingestLog_state _ _ _ orig] at hstate
       rw [ingestLog_ac hw' hs' hf' hmd hm ha] at hstate ⊢
@@ -439,9 +438,9 @@ theorem ingestLog_kit {S : Sym} (hS : S.Ok) (rc : List (Family.ReleaseCheck N)) 
       rfl
     · rw [ite_eq_right ha, ingestLog_other hw' hs' hf' hmd (Or.inl ⟨m, hm, ha⟩)]; rfl
   · rename_i a hm
-    exact ingestLog_fg hw' hs' hf' (by rintro ⟨i, hi', -⟩; rw [hm] at hi'; cases hi') hm
+    exact ingestLog_fg hw' hs' hf' (by rintro ⟨i, _, _, _, hi', -⟩; rw [hm] at hi'; cases hi') hm
   · rename_i b hac hfg hm
-    rw [ingestLog_other hw' hs' hf' (by rintro ⟨i, hi', -⟩; rw [hm] at hi'; cases hi')
+    rw [ingestLog_other hw' hs' hf' (by rintro ⟨i, _, _, _, hi', -⟩; rw [hm] at hi'; cases hi')
       (Or.inr ⟨b, hm, hac, hfg⟩)]
     rfl
   · rename_i i hm

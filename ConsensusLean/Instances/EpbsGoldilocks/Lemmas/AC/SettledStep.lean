@@ -515,7 +515,7 @@ theorem ingest_step {L : Local ep p} (hn : AC.NodeChain L.node) (hh : Headers L)
             B.acPayload.parentPayload = none ∨
               B.acPayload.parentPayload = some Q.acPayload.bid.digest := by
           intro Q hQ hpar
-          obtain ⟨P, hP, hpp⟩ := hguard.2.2.2.1
+          obtain ⟨P, -, hP, hpp, -⟩ := hguard.2.2.2.1
           have hQr : Q.root = parentRoot ep.genesisRoot i.parent :=
             (Option.some.inj hpar).symm
           have hQb : U₀.node.fg.blocks Q.root = some Q := hQ

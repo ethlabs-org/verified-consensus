@@ -1,7 +1,10 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainInput
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe
@@ -29,15 +32,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The earlier read in the reader's walk domain
 
-`tipChild_viable`: in a reachable store with fewer than an FG quorum of faulty row signers, a
-block `X` above the finalized tip whose honest rows of positive height all name a block below `X`
+`tipChild_viable`: in a reachable store whose certificates each have a good row (`CertRows`),
+a block `X` above the finalized tip whose good rows of positive height all name a block below `X`
 or above a status-`s` child of `X` is itself viable, or has a status-`s` child with a viable
-descendant. Each left entry of positive height has an honest row on its root
-(`cast_left_entry_row`), so the cast-domain witness (`castWalkDomain`) applies with the witness
+descendant. Each left entry of positive height has a good row on its root
+(`CertRows.left_row`), so the cast-domain witness (`castWalkDomain`) applies with the witness
 predicate "`X` itself, or above a status-`s` child of `X`". -/
 
 public section
@@ -49,11 +51,11 @@ open Goldilocks
 variable {sp : Goldilocks.AC.ACParams}
 
 /-- **A non-viable tip has a viable child of the honest rows' status.** -/
-theorem tipChild_viable [sp.toParams.fg.StockRule] {st : Store sp.toParams (Header sp.n)}
+theorem tipChild_viable {st : Store sp.toParams (Header sp.n)}
     {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q)
+    (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop} (hG : st.CertRows G)
     {X : Beacon sp.n} (hX : X ∈ st.tree) (hFX : st.Anc st.F X) {s : Status}
-    (hRow : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → 0 < a.h →
+    (hRow : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → 0 < a.h →
       ∀ E ∈ st.tree, E.root = a.T →
         st.Anc E X ∨ ∃ C ∈ st.tree, ChildBinds X C s ∧ st.Anc C E) :
     st.IsViable X ∨
@@ -64,9 +66,8 @@ theorem tipChild_viable [sp.toParams.fg.StockRule] {st : Store sp.toParams (Head
   obtain ⟨W, hW, -, hg, -, hWv⟩ := castWalkDomain hr (S := Set.univ) hX hFX trivial hXh
     (good := fun W => W = X ∨ ∃ C ∈ st.tree, ChildBinds X C s ∧ st.Anc C W) (Or.inl rfl)
     (fun E hE C' hC' hET hEh hEC hlt => by
-      obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-        cast_left_entry_row hr hq hC' hET (by omega) hEC hlt
-      rcases hRow Y hY a ha haH (by omega) E hE haT.symm with h | ⟨C, hC, hb, hCE⟩
+      obtain ⟨Y, hY, -, a, ha, ⟨hah, haT⟩, haG⟩ := hG.left_row hr hE hC' hEC hlt
+      rcases hRow Y hY a ha haG (by omega) E hE (haT.trans hET).symm with h | ⟨C, hC, hb, hCE⟩
       · exact Or.inl h
       · exact Or.inr ⟨E, hE, trivial, Or.inr ⟨C, hC, hb, hCE⟩,
           (Relation.ReflTransGen.single ⟨hX, hC, hb.1⟩).trans hCE, .refl⟩)
@@ -172,31 +173,19 @@ private theorem runExtends_of_cutFrame (hv : (epbsSystem ep V).Valid r) {y : V} 
     (fun X (hX : X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree) =>
       honestBlocks_of_cut hv hk hX.1) h⟩
 
-/-- Fewer than an FG quorum of validators are faulty at the horizon of a Sleepy run. -/
-private theorem sleepy_quorum (hrun : SleepyRun r) {y : V} {k : Nat} (hk : k ≤ r.2.events.length) :
-    {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon}ᶜ.ncard <
-      (Family.params (Reads.atCut r y k)).toParams.fg.q := by
-  have hv := hrun.1.1
-  have h0 : 0 ≤ r.2.horizon := by
-    have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have h1 : r.2.cutTime 0 ≤ r.2.cutTime k := hlaws.cutTime_mono 0 k (by omega) hk
-    have h2 : r.2.cutTime k ≤ r.2.horizon := hlaws.cutTime_le_horizon k hk
-    exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-  exact (sleepy_fgMeetBudget hrun h0).honestKeys
-
 /-- **`ReadDomainAt` in a sleepy run.** The earlier read `x ⪯ c` (the record at `i`, an honest
 event) has its beacon `X` above the finalized tip at `k` (the tip is anchored, and comparable with
 `x` since `x` is not below it). Every honest row of the store at `k` names a block comparable with
-`c` (`released_row_comparable`), and fewer than a quorum are faulty, so blocks on `c`'s line are in
+`c` (`released_row_comparable`), and every certificate has one, so blocks on `c`'s line are in
 the viable tree (`mem_viableTree_of_line`). A PENDING read needs only that; a refined read strictly
 below `c` leaves by a child on `c`'s line, ready when FULL (`regular_full_line_ready`); a refined
 read equal to `c` has `X` viable or a viable child of its status (`tipChild_viable`), and when FULL
 its payload was ready at `i` (the head walk) and stays ready. -/
-theorem readDomainAt_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readDomainAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) : ReadDomainAt r := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   refine readDomainAt_iff.mpr ?_
   intro y i k hik hiR hkR x L Φ hnf
   have hi : HonestCut r y i := ⟨hiR.1, hiR.2.1⟩
@@ -256,20 +245,19 @@ theorem readDomainAt_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
         · exact absurd h hnf
     exact cutAnc_of_run hv hnc hk hFk hXk (by rw [← hx]; exact hFx)
   -- honest rows name blocks comparable with `c`
-  have hq := sleepy_quorum hrun (y := y) hk.1
+  have hG := certRows_atCut hrun.1 hrun.fail hk
   have hrow : ∀ Y ∈ S.tree, ∀ a ∈ Y.fgPayload,
-      a.val ∈ {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon} →
+      HonestRow r (m + 1) a →
       ∀ E ∈ S.tree, E.root = a.T → NodesComparable r ⟨E.root, .pending⟩ c := by
     intro Y hY a ha haH E _ hEr
-    obtain ⟨j', hj', t, o, hs, ho, hom⟩ :=
-      held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨y⟩) hY ha haH
-    exact released_row_comparable hrun hP hgc (attest_locks_anchored hv) hs ho hom
-      (by omega) haH hEr
+    obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+    obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
+    exact released_row_comparable hrun.1 hP hgc hs ho hom (by omega) hon hEr
   have hline : ∀ Pb ∈ S.tree, S.Anc S.F Pb → S.Anc Pb Xc →
       Pb ∈ Φ.viableTree Φ.tree := by
     intro Pb hPb hFPb hPXc
     obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRk
-        (ProtocolBlocks.certRows_of_card hRk hq) 0 (Pb := Pb)
+        hG 0 (Pb := Pb)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Anc.total hcohk (cutAnc_of_run hv hnc hk hE hXck (by rw [← hcx]; exact h))
@@ -287,7 +275,7 @@ theorem readDomainAt_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
     have hXXc' : X = Xc :=
       hinjΦ hXi hXci (hXr.trans ((congrArg Node.root hxeq).trans hXcr.symm))
     subst hXXc'
-    have tip := tipChild_viable hRk hq hXk hFX (s := x.status)
+    have tip := tipChild_viable hRk hG hXk hFX (s := x.status)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Or.inl (cutAnc_of_run hv hnc hk hE hXk (by rw [← hcx]; exact h))
@@ -434,14 +422,15 @@ private theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {
 /-- **The read stays in the walk domain, for reads below their record, given readiness of a FULL
 record at the call.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to
 `k`, the call store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s;
-its finalized tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name
-blocks comparable with `c`, so blocks on `c`'s line are viable; FULL payloads strictly below `c` are
-ready in the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the record is
-ready by the premise `hready` (its sample can arrive after the selection). The domain is stated for
-any state `A'` whose payload pools contain the call's pre-state's, such as the call's state after
-receiving its message. The read must lie below the record (`hxc`; a read at the finalized floor
-above an older record can be absent from earlier stores). -/
-theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+its finalized tip is below `x` (the post-event tip is anchored and not above `x`); honest rows
+name blocks comparable with `c`, so blocks on `c`'s line are viable; FULL payloads strictly below
+`c` are ready in the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the
+record is ready by the premise `hready` (its sample can arrive after the selection). The
+domain is stated for any state `A'` whose payload pools contain the call's pre-state's, such as
+the call's state after receiving its message. The read
+must lie below the record (`hxc`; a read at the finalized floor above an older record can be
+absent from earlier stores). -/
+theorem readDomainAlong_of_sleepy_ready (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
@@ -461,8 +450,8 @@ theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFram
           let Φ := eraseFrame ℓ.frame
           Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
             AC.domain (Family.params (Reads.atCut r y j)) A' Φ Φ.tree x := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   intro y i k hik hiR hkR j₀ q s hj₀ hsel x c hxc j hj₀j hjk hnf p e he hqp ℓ hℓ A' hA' hready Φ
   have hi : HonestCut r y i := ⟨hiR.1, hiR.2.1⟩
   have hk : HonestCut r y k := ⟨hkR.1, hkR.2.1⟩
@@ -549,22 +538,22 @@ theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFram
       ⟨eraseBlock st.F, memΦ hFst .refl, eraseBlock_root' st.F⟩
       ⟨eraseBlock X, memΦ hX hFX, (eraseBlock_root' X).trans hXr⟩ hFxR
   -- viability of blocks on `c`'s line in the call store
-  have hq := sleepy_quorum hrun (y := y) (k := j) (by have := hk.1; omega)
+  have hG := certRows_beforeCall hrun.1 hrun.fail hj1 p
   have hrow : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload,
-      a.val ∈ {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon} →
+      HonestRow r j a →
       ∀ E ∈ st.tree, E.root = a.T → NodesComparable r ⟨E.root, .pending⟩ c := by
     intro Y hY a ha haH E _ hEr
-    obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
-      (Fintype.card_pos_iff.mpr ⟨y⟩) ((fgBeforeCall_tree_bounds y j p).2 hY) ha haH
-    exact released_row_comparable hrun hP (hcx ▸ (genesis_le_store hv hj1
+    obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+    obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
+    exact released_row_comparable hrun.1 hP (hcx ▸ (genesis_le_store hv hj1
       ((fgBeforeCall_tree_bounds y j p).2 hXc)).trans
         (runExtends_pending_of_anc (honestChildBinds hv hnc) (hsub hXc) .refl c.status))
-      (attest_locks_anchored hv) hs ho hom (by omega) haH hEr
+      hs ho hom (by omega) hon hEr
   have hline : ∀ Pb ∈ st.tree, st.Anc st.F Pb → st.Anc Pb Xc →
       ∃ W ∈ st.tree, st.Anc Pb W ∧ st.IsViable W := by
     intro Pb hPb hFPb hPXc
     obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-        (ProtocolBlocks.certRows_of_card hr hq) 0 (Pb := Pb)
+        hG 0 (Pb := Pb)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Anc.total hcoh (callAnc_of_run hv hnc hsub hE hXc (by rw [← hcx]; exact h))
@@ -591,7 +580,7 @@ theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFram
   · -- the record itself (EMPTY): a viable tip or a viable child of its status
     have hXXc' : X = Xc := hinj hX hXc (hXr.trans ((congrArg Node.root hxeq).trans hXcr.symm))
     subst hXXc'
-    rcases tipChild_viable hr hq hX hFX (s := x.status)
+    rcases tipChild_viable hr hG hX hFX (s := x.status)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Or.inl (callAnc_of_run hv hnc hsub hE hX (by rw [← hcx]; exact h))
@@ -620,15 +609,15 @@ theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFram
     obtain ⟨W', hW', hCW, hvW'⟩ := hline C hC hFC hCD
     exact Or.inr ⟨eraseBlock C, erasedViable hC hFC hW' hCW hvW', hbind⟩
 
-/-- **The read stays in the walk domain, for reads below their record that are not a FULL record.**
-At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the call store holds
-`c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its finalized tip is below
-`x` (the post-event tip is anchored and not above `x`); honest rows name blocks comparable with `c`,
-so blocks on `c`'s line are viable; and FULL payloads strictly below `c` are ready in the call's
-pre-state (`armed_call_ready_below`). The read must lie below the record (`hxc`; a read at the
-finalized floor above an older record can be absent from earlier stores), and must not be a FULL
-record (its sample can arrive after the selection). -/
-theorem readDomainAlong_of_sleepy_le (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+/-- **`ReadDomainAlong` in a sleepy run, for reads below their record that are not a FULL
+record.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the call
+store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its finalized
+tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name blocks
+comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads strictly below `c` are
+ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
+(`hxc`; a read at the finalized floor above an older record can be absent from earlier stores),
+and must not be a FULL record (its sample can arrive after the selection). -/
+theorem readDomainAlong_of_sleepy_le (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
@@ -653,7 +642,7 @@ theorem readDomainAlong_of_sleepy_le (hrun : SleepyRun r) (hfr : AnchoredFrames 
       · exact absurd hfull h
 
 /-- `readDomainAlong_of_sleepy_le` for calls strictly after the selection entry. -/
-theorem readDomainAlong_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →

@@ -50,16 +50,6 @@ stock trace. Use exactly the L0 lag, budget, participation and two network inter
 def OutagePolicy (r : (epbsSystem ep V).Run) (T b₀ b₁ : Time) : Prop :=
   (epbsSystem ep V).Outage (epbsProgress ep V).toExternal (epbsContract ep) T b₀ b₁ r
 
-/-- At any post-recovery read the source's actual confirmed node, including its
-status, is an ancestor. No Healthy reset or all-awake suffix is assumed. Witness
-with a non-genesis source at `T` and a distinct ready reader after `b₁ + 9Δ`. -/
-structure OutageReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
-  protection : ∀ (r : (epbsSystem ep V).Run) avail T b₀ b₁,
-    (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → Relayed r avail →
-    OutagePolicy r T b₀ b₁ → ACServiceBefore r b₀ → PostStopService r b₁ →
-    ∀ x, ReadyRead ep r x T → ∀ t, b₁ + 9*r.1.ΔAC ≤ t →
-    ∀ y, ReadyRead ep r y t → RunExtends r (confirmedRead r x T) (confirmedRead r y t)
-
 end Consensus.EpbsGoldilocks
 
 end

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
@@ -100,9 +101,7 @@ below a block of the cast's slot. -/
 theorem fgAtCall_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
     {J P : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
     (hL : LineHeight r lo hi M top J P)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {y : V} {i p : Nat} (hp : p < (eventLog r y i).length)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hl : lo ≤ evtTime r i) (hh : evtTime r i ≤ hi)
     (hP : P ∈ (fgBeforeCall r y i p).tree) :
@@ -114,7 +113,7 @@ theorem fgAtCall_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
   obtain ⟨hM, hJ⟩ := hL y i p hp hy hl hh hP
   have hV : st.IsViable P := isViable_of_frameWindow hW hclean hp hy hl hh hP hM hJ
   have hFP : Anc (HonestBlocks r) st.F P :=
-    floor_anc_of_frameWindow hW hclean hp hp hy hy hl hh hl hh hP hV hmargin
+    floor_anc_of_frameWindow hW hclean hp hp hy hy hl hh hl hh hP hV hagree
   have hr := reachable_fgBeforeCall (r := r) y i p
   have hcoh := held_coherent r hclean.1 hclean.2
     (S := HonestBlocks r) fun _ ⟨z, l, _, _, _, _, _, hz⟩ => mem_heldBlocks.mpr ⟨z, l, hz⟩
@@ -131,9 +130,7 @@ with its line from that block in the viable tree. -/
 theorem fgAtCast_of_frameWindow (hv : (epbsSystem ep V).Valid r) {lo hi : Time} {M : Nat}
     {top : Prop} {J P : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) (hL : LineHeight r lo hi M top J P)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
     (hvj : r.2.point.HonestAt v (evtTime r j)) (hl : lo ≤ evtTime r j) (hhi : evtTime r j ≤ hi) :
@@ -146,7 +143,7 @@ theorem fgAtCast_of_frameWindow (hv : (epbsSystem ep V).Valid r) {lo hi : Time} 
   obtain ⟨p, e, ℓ, he, -, -, hf⟩ := cast_call_store hv hq hh
   have hp : p < (eventLog r v j).length := (List.getElem?_eq_some_iff.mp he).1
   exact ⟨p, hp, hf, fun hP =>
-    fgAtCall_of_frameWindow hW hclean hL hmargin hp hvj hl hhi hP⟩
+    fgAtCall_of_frameWindow hW hclean hL hagree hp hvj hl hhi hP⟩
 
 end Consensus.EpbsGoldilocks
 

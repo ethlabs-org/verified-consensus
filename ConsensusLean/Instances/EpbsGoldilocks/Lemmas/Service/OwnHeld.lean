@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -25,10 +27,10 @@ public section
 
 /-! # An honest proposer holds its own block after the proposal tick
 
-The propose duty's item carries every seen signed object, so its own ingest finds it unseen, of
-the current slot, with its parent held and its payload ready (`own_item_ready`), with every
-payload attestation signed among its parts (`AttsSeen`) and its bid self-built or backed by a
-carried bid (`OffersOk`). So the ingest either finds the block's root already stored or makes a
+The slot-start read has not seen an item of the new slot. Its held envelopes exclude
+genesis, so a FULL proposal carries a binding envelope for a non-genesis parent. The
+parent is ready (`own_item_ready`) and pooled attestations are well formed (`AttsSeen`).
+The ingest therefore either finds the proposed root already stored or makes a
 block call on it (`ingestLog_own_proposal`). A stored root is impossible: the proposal read holds
 only blocks of earlier slots (`lockSlot_proposalRead`), and roots determine wire proposals
 without an observed hash collision. The block call is the own call, never refused
@@ -39,46 +41,9 @@ namespace Consensus.EpbsGoldilocks
 
 open Family Wire
 
-namespace AC
-
-variable (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time)
-
-/-- The proposal header's bid is of the current slot, and self-built or an offer. -/
-theorem proposal_bid {A' : State sp.n}
-    {d : Goldilocks.DutyHead sp.n (List (Goldilocks.FG.Att sp.n)) (Header sp.n)}
-    {h : Header sp.n} (hp : proposal sp A Φ t = (A', some (d, h))) :
-    h.bid.slot = sp.slot t ∧ (h.bid.builder = A.proposerKey ∨ h.bid ∈ A.offers) := by
-  classical
-  unfold proposal at hp
-  split at hp
-  · cases hp
-  rcases hW : walk sp A Φ t true false with ⟨U, H, d₀⟩
-  rw [hW] at hp
-  dsimp only at hp
-  simp only [Prod.mk.injEq, Option.some.injEq] at hp
-  obtain ⟨-, -, rfl⟩ := hp
-  dsimp only
-  cases ho : (A.offers.filter fun b =>
-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
-  | none => exact ⟨rfl, Or.inl rfl⟩
-  | some b =>
-    have hb := List.mem_of_mem_head? ho
-    obtain ⟨hb, hc⟩ := List.mem_filter.mp hb
-    simp only [decide_eq_true_eq] at hc
-    exact ⟨hc.1, Or.inr hb⟩
-
-end AC
-
 namespace CallLog
 
 variable {ep : EpbsParams} {p : Model.Public}
-
-private theorem not_mem_carried_self {a : Model.Auth p.n Role} {m : Model.Msg (Item p.n) (Body p.n)}
-    {cs : List (Object p.n)} : (Model.Obj.mk a m cs) ∉ cs := by
-  intro h
-  have := List.sizeOf_lt_of_mem h
-  simp only [Model.Obj.mk.sizeOf_spec] at this
-  omega
 
 private theorem nodeOnBlock_logs' {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
@@ -93,12 +58,14 @@ private theorem nodeOnBlock_logs' {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
 open Classical in
 /-- **The own ingest of a proposal makes a block call**, unless the block's root is already
 stored. `L` is the state the propose duty of slot `s` reads, at a time of slot `s`, with its
-finalized block held, its pooled attestations signed in seen objects and its offers backed by seen
-bids; the duty's item `it`, carrying `args`, is signed by `L`'s key as proposer of `s`. -/
+finalized block held and its pooled attestations well formed. The proposal is fresh and
+no held envelope names genesis, as proved by `proposal_read_guards`. -/
 theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot L.time = s)
-    (hF : L.node.fg.F ∈ L.node.fg.tree) (hatt : AttsSeen L) (hoff : OffersOk L)
+    (hF : L.node.fg.F ∈ L.node.fg.tree) (hatt : AttsSeen L)
     {it : Item p.n} {args : List (Object p.n)}
     (hmem : (Model.Msg.item it, args) ∈ (act L (.propose s)).2)
+    (hguards : Model.Obj.mk (.signed L.key (.proposer s)) (.item it) args ∉ L.seen ∧
+      ∀ e, L.node.ac.holds e → e.root ≠ ep.genesisRoot)
     (ds : List (Item p.n × Nat)) {dg : Nat} (hds : ds.lookup it = some dg) (origin : Origin p.n) :
     (L.node.fg.blocks (it.beacon ep.genesisRoot dg L.key).root).isSome ∨
       ∃ e ∈ (ingestLog (noteProposals (act L (.propose s)).1
@@ -115,15 +82,13 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
   rename_i d h hr
   subst hX
   simp only [List.mem_singleton, Prod.mk.injEq, Model.Msg.item.injEq] at hmem
-  obtain ⟨hit, rfl⟩ := hmem
+  obtain ⟨hit, hargs⟩ := hmem
   dsimp only at hready ⊢
   have hpar : it.parent = parentRef ep.genesisRoot d.head.root := by rw [hit]
   have hsl : it.slot = s := by rw [hit]
   have hatts : it.atts = L.node.fg.proposalAttestations d.head := by rw [hit]
   have hpp : it.header.parentPayload = h.parentPayload := by rw [hit]
   have hbid : it.header.bid = h.bid := by rw [hit]
-  clear hit
-  set args := L.seen.filter fun o => o.auth ≠ .none with hargs
   set o : Object p.n := .mk (.signed L.key (.proposer s)) (.item it) args with ho
   -- the AC proposal on the erased frame
   let sp := params L
@@ -139,21 +104,43 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
     rw [he, hC'] at hB'
     rw [Option.some.inj hB']
   obtain ⟨-, -, hmemh, hreadyh⟩ := AC.proposal_parent_ready sp _ _ L.time hinj hp
-  obtain ⟨hbs, hbb⟩ := AC.proposal_bid sp _ _ L.time hp
+  obtain ⟨hbs, -⟩ := AC.proposal_bid sp _ _ L.time hp
   obtain ⟨P, hP, hdP⟩ : ∃ P, L.node.fg.blocks P.root = some P ∧ d.head = eraseBlock P := by
     rcases hmemh with ⟨P, hP, he⟩ | he
     · exact ⟨P, hP.1, he.symm⟩
     · exact ⟨L.node.fg.F, hF, he⟩
-  -- the object's parts include every carried signed object's parts
-  have hpart : ∀ z ∈ L.seen, z.auth ≠ .none → ∀ x ∈ z.parts, x ∈ o.parts := by
-    intro z hz hza x hx
-    rw [Model.Obj.parts_eq]
-    refine List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨z, ?_, hx⟩)
-    exact List.mem_filter.mpr ⟨hz, by simpa using hza⟩
+  let env := if h.parentPayload.isSome then
+    (L.node.ac.envelopes.find? fun e => decide (e.1.Binds d.head id)).map Prod.fst else none
+  have henv : args = Wire.carried L.key it env := by rw [hit]; exact hargs
+  have hcheck : EnvelopeFor ep.genesisRoot it env ∧ ∀ e ∈ env, e.Binds P id := by
+    unfold env
+    cases hpp' : h.parentPayload with
+    | none => exact ⟨hpp.trans hpp', by simp⟩
+    | some q =>
+      obtain ⟨-, ⟨w, ⟨u, hu⟩, hw, -⟩, hq⟩ := hreadyh q hpp'
+      simp only [Option.isSome_some, ↓reduceIte]
+      cases hf : L.node.ac.envelopes.find? (fun e => decide (e.1.Binds d.head id)) with
+      | none =>
+        have hn := List.find?_eq_none.mp hf (w, u) hu
+        simp [hw] at hn
+      | some z =>
+        have hz := List.find?_some hf
+        change decide (z.1.Binds d.head id) = true at hz
+        replace hz := of_decide_eq_true hz
+        have hne : d.head.root ≠ ep.genesisRoot := hz.2.2.1 ▸
+          hguards.2 z.1 ⟨z.2, List.mem_of_find?_eq_some hf⟩
+        refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+        · simp [hpar, parentRef, hne]
+        · rw [hpp, hpp', hq, ← hz.2.2.2]; rfl
+        · rw [hpar, FGProjection.Calls.parentRoot_parentRef]; exact hz.2.2.1
+        · intro e he
+          have he' : z.1 = e := Option.some.inj he
+          subst e
+          rw [hdP] at hz
+          exact hz
   -- the ingest's guards pass
   have hfwd : ¬ Forwarding o := by rintro ⟨_, h | ⟨_, h⟩⟩ <;> cases h
-  have hseen : o ∉ L.seen := fun h =>
-    not_mem_carried_self (List.mem_filter.mpr ⟨h, by simp [Model.Obj.auth]⟩)
+  have hseen : o ∉ L.seen := hguards.1
   have hfut : ¬ futureSlot (noteProposals {L with node := (Goldilocks.Node.acProposal L.node
       L.time).1} [o] ds) o := by
     rintro (⟨_, h, _⟩ | ⟨_, h, _⟩ | ⟨i', h, hlt⟩)
@@ -181,7 +168,8 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
     · exact ⟨_, List.mem_map_of_mem hacc, acc, rfl⟩
     · exact ⟨_, List.mem_map_of_mem hacc, acc, rfl⟩
   · rename_i hc
-    refine absurd ⟨hnone, hsl, hbid ▸ hbs.trans hs, ⟨P, ?_, ?_⟩, fun a ha => ?_, ?_⟩ hc
+    refine absurd ⟨hnone, hsl, hbid ▸ hbs.trans hs, ⟨P, env, ?_, ?_, hcheck.1, henv, hcheck.2⟩,
+      fun a ha => ?_⟩ hc
     · change L.node.fg.blocks (parentRoot ep.genesisRoot it.parent) = some P
       rw [hpar, FGProjection.Calls.parentRoot_parentRef, hdP]
       exact hP
@@ -195,15 +183,7 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
         rfl
     · rw [hatts] at ha
       have ha' : a ∈ L.node.fg.atts := (List.mem_filter.mp ha).1
-      obtain ⟨hw, z, hz, hza, x, hx, h1, h2⟩ := (attOk_iff _ _).mp ((attsSeen_iff L).mp hatt a ha')
-      exact ⟨hw, x, hpart z hz hza x hx, h1, h2⟩
-    · rw [hbid]
-      rcases hbb with hb | hb
-      · exact Or.inl (hb.trans ((offersOk_iff L).mp hoff).1)
-      · obtain ⟨z, hz, hzm, hza⟩ := ((offersOk_iff L).mp hoff).2 _ hb
-        refine Or.inr ⟨z, hpart z hz ?_ z (mem_parts_self z), hzm, hza⟩
-        change z.auth = _ at hza
-        rw [hza]; simp
+      exact ((attOk_iff _ _).mp ((attsSeen_iff L).mp hatt a ha')).1
 
 section Engine
 
@@ -274,6 +254,62 @@ theorem duties_slotStart (E : Env V) (s : Nat) (hs : 0 < s) :
     rw [Int.mul_ediv_cancel_left _ h4.ne']; simp
   rw [hq] at hd
   exact ⟨rest, hd, hn⟩
+
+/-- A proposal reads only earlier items and non-genesis envelopes. A restart at the
+same time leaves the seen list alone. -/
+theorem proposal_read_guards (hv : (epbsSystem ep V).Valid r) {i s : Nat} {v : V}
+    (hs : 0 < s) (htick : r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s)))
+    {it : Item (Fintype.card V)} (hsl : it.slot = s) (args : List (Object (Fintype.card V))) :
+    let t := 4 * r.1.ΔAC * (s : Int)
+    let nd := r.2.stateBefore i v
+    let L := (r.2.dutyStep v ⟨(Model.protoOf (epbsFamily ep) r.1).clock nd.st t
+      (Model.mempool r.2.inbox v t), nd.seen⟩ (.tick t)).1.st
+    Model.Obj.mk (.signed L.key (.proposer s)) (.item it) args ∉ L.seen ∧
+      ∀ e, L.node.ac.holds e → e.root ≠ ep.genesisRoot := by
+  intro t nd L
+  obtain ⟨rest, hd, -⟩ := duties_slotStart (ep := ep) r.1 s hs
+  obtain ⟨hseen, henv, -⟩ := proposal_read_fields hv htick (ds₁ := [.tick t])
+    (s := s) (ds₂ := rest) hd
+  change L.seen = _ at hseen
+  change L.node.ac.envelopes = _ at henv
+  constructor
+  · rw [hseen]
+    let o : Object (Fintype.card V) := .mk (.signed L.key (.proposer s)) (.item it) args
+    have ht : t = 4 * r.1.ΔAC * ((s - 1 + 1 : Nat) : Int) := by
+      rw [show s - 1 + 1 = s by omega]
+    have hbefore := events_before_slotStart r hv (s := s - 1) ht htick
+    suffices ∀ m ≤ i, o ∉ (Reads.atCut r v m).seen from this i le_rfl
+    intro m
+    induction m with
+    | zero => intro _ h; cases h
+    | succ j ih =>
+      intro hj h
+      by_cases hn : ∀ ev, r.2.events[j]? = some ev → ev.node ≠ v
+      · rw [(atCut_succ_other (r := r) v hn).1] at h
+        exact ih (by omega) h
+      push Not at hn
+      obtain ⟨ev, he, hv'⟩ := hn
+      by_cases hp : ev.phase = 0
+      · cases ev with
+        | restart y u =>
+          change y = v at hv'
+          subst y
+          unfold Reads.atCut at h
+          rw [r.2.stateBefore_succ he] at h
+          simp only [Model.Run.step, Function.update_self] at h
+          exact ih (by omega) h
+        | _ => contradiction
+      have hlt := hbefore j hj ev he hv' hp
+      have hjl := (List.getElem?_eq_some_iff.mp he).1
+      have htime := (key_time_queuedHeads r hv v (Nat.succ_le_of_lt hjl)).2.2.1
+      rw [show r.2.cutTime (j + 1) = ev.time by simp only [Model.Run.cutTime, he]] at htime
+      have hb := slot_le_of_lt (Reads.atCut r v (j + 1)) (c := s - 1) (htime.trans_lt hlt)
+      exact seen_not_future hv v (j + 1) o h (.inr (.inr ⟨it, rfl,
+        hb.trans_lt (by omega)⟩))
+  · rintro e ⟨u, hu⟩
+    rw [henv] at hu
+    obtain ⟨j, -, ha⟩ := envelope_admitted hv v (m := i) (P := e) ⟨u, hu⟩
+    exact envelope_root_ne_of_sendOrAdmit hv ha
 
 /-- **The log of a slot-start tick**: the tick duty's log, then the propose duty's, then the
 rest. -/
@@ -347,19 +383,19 @@ theorem released_item_dutyStep {i : Nat} {v : V} {s : Nat} (hpos : 0 < s)
           (fun d hd s' h => hn s' (h ▸ hd)) _ hO₃ o ho' it hm).elim
   · exact (FGProjection.Calls.gossip_items r.2 _ _ t o ho' it hm).elim
 
-/-- **An honest proposer accepts its own block at the proposal tick.** The block `B` proposed
+/-- **A proposer accepts its own block at the proposal tick.** The block `B` proposed
 at event `i`, of slot `s > 0`, is accepted by its proposer at event `i`, by an own block call of
 the propose duty of `s`, at index `p` of the event's log. -/
-theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
+theorem proposed_own_accept (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : HonestProposal r i B) (hs0 : 0 < B.slot) :
+    (hB : Proposed ep r i B) (hs0 : 0 < B.slot) :
     let y := r.2.key B.proposer
     AcceptAt r y i B ∧ ∃ (p : Nat) (e : LogEntry (params (r.2.stateBefore i y).st))
       (o : Object (Fintype.card V)), (eventLog r y i)[p]? = some e ∧
       e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) := by
   intro y
   classical
-  obtain ⟨⟨htick, o, ho, it, hm, ha, hBeq⟩, -⟩ := hB
+  obtain ⟨htick, o, ho, it, hm, ha, hBeq⟩ := hB
   set v := r.2.key B.proposer with hv'
   set s := B.slot with hs'
   set t : Time := 4 * r.1.ΔAC * s with ht'
@@ -375,8 +411,6 @@ theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
   have hkey : L.key = r.2.ownKey v := (dutyStep_key r.2 v start (.tick t)).trans (atCut_key r v i)
   have hatt : AttsSeen L := hQ AttsSeen (fun U d h => h.act d) (fun U o ds h => h.recordOwn o ds)
     (fun U u tx h => (attsSeen_iff _).mpr ((attsSeen_iff U).mp h)) (attsSeen_atCut r v i)
-  have hoff : OffersOk L := hQ OffersOk (fun U d h => h.act d) (fun U o ds h => h.recordOwn o ds)
-    (fun U u tx h => (offersOk_iff _).mpr ((offersOk_iff U).mp h)) (offersOk_atCut r v i)
   obtain ⟨s', hss'⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
   have hts : t = 4 * r.1.ΔAC * ((s' + 1 : Nat) : Int) := by rw [ht', hss']
   obtain ⟨hLS, hNC⟩ := Family.lockSlot_proposalRead r hv (s := s') hts htick
@@ -400,7 +434,8 @@ theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
   -- the event's log and the proposal read's store
   obtain ⟨g, hg⟩ := eventLog_slotStart (r := r) hs0 htick haw
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp htick).1
-  rcases CallLog.ingestLog_own_proposal L s hslot hF hatt hoff hmem (Model.digests r.2.hash O)
+  rcases CallLog.ingestLog_own_proposal L s hslot hF hatt hmem
+    (proposal_read_guards hv hs0 htick hsl args) (Model.digests r.2.hash O)
     hds (.own (some (.propose s)) O true) with hstored | ⟨e, he, acc, hc⟩
   · exfalso
     obtain ⟨X, hX⟩ := Option.isSome_iff_exists.mp hstored
@@ -469,6 +504,16 @@ theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
     | true =>
       obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he₂
       exact ⟨⟨hil, e, he₂, hc⟩, p, e, _, hp, horig, hc⟩
+
+/-- **An honest proposer accepts its own block at the proposal tick** (`proposed_own_accept`). -/
+theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {B : Beacon (Fintype.card V)}
+    (hB : HonestProposal r i B) (hs0 : 0 < B.slot) :
+    let y := r.2.key B.proposer
+    AcceptAt r y i B ∧ ∃ (p : Nat) (e : LogEntry (params (r.2.stateBefore i y).st))
+      (o : Object (Fintype.card V)), (eventLog r y i)[p]? = some e ∧
+      e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) :=
+  proposed_own_accept hv hnc hB.1 hs0
 
 /-- **An honest proposer holds its own block after the proposal tick.** The block `B` proposed
 at event `i`, of slot `s > 0`, is in its proposer's tree at the cut after the event. -/

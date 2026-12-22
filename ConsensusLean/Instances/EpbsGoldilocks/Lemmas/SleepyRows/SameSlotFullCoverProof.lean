@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullPreCutoff
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyInvariantAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardQuorum
@@ -58,7 +59,7 @@ theorem sameSlotFullAfterCutoff_iff {r : (epbsSystem ep V).Run} : SameSlotFullAf
 variable {r : (epbsSystem ep V).Run}
 
 /-- **`SameSlotFullCover` on the Sleepy path**, from the after-cutoff case. -/
-theorem sameSlotFullCover_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem sameSlotFullCover_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     (hpost : SameSlotFullAfterCutoff r) : SameSlotFullCover r := by
@@ -74,7 +75,7 @@ theorem sameSlotFullCover_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r
       (not_lt.mp hpre) (not_lt.mp hmid)
 
 /-- **The Sleepy invariant** from the after-cutoff case of the same-slot FULL record cover. -/
-theorem sleepyInvariant_of_afterCutoff (hrun : SleepyRun r)
+theorem sleepyInvariant_of_afterCutoff (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hpost : SameSlotFullAfterCutoff r) : SleepyInvariant r :=
   sleepyInvariant_of_fullCover hrun hsvc hfr
@@ -82,7 +83,7 @@ theorem sleepyInvariant_of_afterCutoff (hrun : SleepyRun r)
 
 /-- **`SameSlotFullAfterCutoff` on the Sleepy path** (C-inv's `sameSlotFull_cover_after_cutoff`):
 every honest HEAD of slot `s + 1` extends the record (`headExtends`). -/
-theorem sameSlotFullAfterCutoff_of_sleepy (hrun : SleepyRun r)
+theorem sameSlotFullAfterCutoff_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r) :
     SameSlotFullAfterCutoff r := by
   refine sameSlotFullAfterCutoff_iff.mpr ?_
@@ -90,7 +91,7 @@ theorem sameSlotFullAfterCutoff_of_sleepy (hrun : SleepyRun r)
   refine sameSlotFull_cover_after_cutoff hrun hsvc hfr (sleepy_eventSafety hrun hsvc hfr)
     hik hi hk hj₀ hS hopt hx ?_ hsl hF hlo hpost
   intro a j ha has
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   change confirmedReadAtCut r y i = (Reads.atCut r y i).node.ac.latestConfirmed at hx
   have hy₀ : r.2.point.HonestAt y (evtTime r j₀) :=
     (honestCut_of_le hv (Nat.succ_le_of_lt hj₀) (show HonestCut r y i from ⟨hi.1, hi.2.1⟩)).2
@@ -103,7 +104,7 @@ theorem sameSlotFullAfterCutoff_of_sleepy (hrun : SleepyRun r)
 
 /-- **The Sleepy invariant on a Sleepy run** with AC service through the horizon and anchored
 frames: no named input remains. -/
-theorem sleepyInvariant_of_sleepy (hrun : SleepyRun r)
+theorem sleepyInvariant_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r) : SleepyInvariant r :=
   sleepyInvariant_of_afterCutoff hrun hsvc hfr (sameSlotFullAfterCutoff_of_sleepy hrun hsvc hfr)
 

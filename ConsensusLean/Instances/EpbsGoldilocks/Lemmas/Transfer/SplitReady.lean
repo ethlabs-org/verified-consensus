@@ -47,12 +47,6 @@ theorem payloadSample_iff {avail : PayloadId → Time → Prop} {b : Beacon (Fin
         SendOrAdmitAt r x j (.envelope P) ∧ r.2.point.HonestAt x (evtTime r j) ∧
         evtTime r j ≤ T₀ ∧ avail (payloadId b) u ∧ u ≤ T₀ := Iff.rfl
 
-section Count
-
-variable {n : Nat}
-
-end Count
-
 section Fresh
 
 /-- **A cast-domain node passes the voter's fresh-FULL gate, or the EMPTY-not-viable exception.**

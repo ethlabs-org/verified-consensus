@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Lemmas.Model.Objects
 
 public section
 
@@ -7,7 +8,23 @@ public section
 
 `Family.publish` is `Family.transition` with the forwarding state updated: every other field
 agrees (`publish_node`, …). A queued forwarding wrapper becomes a `forward` or `messageForward`
-candidate (`Family.forwardCandidate`): never an item, an AC message or an FG attestation. -/
+candidate (`Family.forwardCandidate`): never an item or an AC message.
+`Wire.attObj_mem_parts`: a block's object has the bare object of each of its attestations as a
+part. -/
+
+namespace Consensus.EpbsGoldilocks.Wire
+
+/-- A block object that carries exactly its contents has the bare object of each attestation of the
+block as a part. -/
+theorem attObj_mem_parts {n : Nat} {o : Object n} {k : Fin n} {i : Item n}
+    {env : Option (Envelope n)} (hc : o.carried = Wire.carried k i env)
+    {a : Goldilocks.FG.Att n} (ha : a ∈ i.atts) : attObj a ∈ o.parts :=
+  Model.Obj.Contains.step (by
+    rw [hc]
+    exact List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_map_of_mem ha)))) (Model.Obj.Contains.refl _)
+
+end Consensus.EpbsGoldilocks.Wire
 
 namespace Consensus.EpbsGoldilocks.Family
 
@@ -40,8 +57,7 @@ theorem publish_closed (P : Wire.Object p.n → Prop)
     (hw : ∀ w ∈ L.wrappers, P w.2) (hf : ∀ f ∈ L.forwards, ∀ x ∈ f.2.2, P x)
     (ho : ∀ x, o = some x → P x)
     (hown : ∀ l, Goldilocks.Cut.ac l ∈ r.2 → ∀ e ∈ l.emits,
-      P (.mk (.signed L.key (Wire.msgRole e.msg)) (.data (.ac e.msg))
-        (L.seen.filter fun o => o.auth ≠ .none))) :
+      P (Wire.acObj L.key e.msg)) :
     (∀ w ∈ (publish L o r).wrappers, P w.2) ∧
       ∀ f ∈ (publish L o r).forwards, ∀ x ∈ f.2.2, P x := by
   classical
@@ -131,11 +147,6 @@ theorem forwardCandidate_ne_item (f : Forward n) (i : Wire.Item n) :
 /-- No forwarding candidate is an AC message. -/
 theorem forwardCandidate_ne_ac (f : Forward n) (m : Message n) :
     (forwardCandidate f).1 ≠ .data (.ac m) := by
-  obtain ⟨t, h | ⟨x, h⟩⟩ := forwardCandidate_msg f <;> rw [h] <;> exact nofun
-
-/-- No forwarding candidate is an FG attestation. -/
-theorem forwardCandidate_ne_fg (f : Forward n) (a : Goldilocks.FG.Att n) :
-    (forwardCandidate f).1 ≠ .data (.fg a) := by
   obtain ⟨t, h | ⟨x, h⟩⟩ := forwardCandidate_msg f <;> rw [h] <;> exact nofun
 
 /-- A candidate of a drained forwarding queue is no item. -/

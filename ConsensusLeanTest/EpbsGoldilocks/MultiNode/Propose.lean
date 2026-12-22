@@ -39,9 +39,9 @@ theorem Inv.act_propose0 {b : Bid pub2.n} {k : Fin pub2.n} {L : Loc} {s : Nat}
   simp only [Family.act]
   split <;> exact hN
 
-theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥) :
-    (Family.act L (.propose s)).2 =
-      [(.item (itemOf L s), L.seen.filter fun o => o.auth ≠ .none)] := by
+theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥) (hk : L.key = k0)
+    (hpp : (itemOf L s).header.parentPayload = none) : (Family.act L (.propose s)).2 =
+      [(.item (itemOf L s), Wire.carried k0 (itemOf L s) none)] := by
   obtain ⟨⟨d, hd⟩, heq⟩ := propRes_some h
   simp only [Family.act]
   split
@@ -49,8 +49,12 @@ theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥) :
     have h' : (propRes L).2 = none := hn
     rw [heq] at h'; cases h'
   · rename_i d' hd' heq'
-    unfold itemOf
-    rw [show (propRes L).2 = some (d', hd') from heq']
+    have hi := itemOf_some (s := s) heq'
+    rw [hi] at hpp
+    have he : hd'.parentPayload.isSome = false := by
+      rw [show hd'.parentPayload = none from hpp]; rfl
+    simp only [he, Bool.false_eq_true, ↓reduceIte, hk, hi]
+    rfl
 
 /-- Folding ingest-and-release over good objects of the sync set keeps the invariant. -/
 theorem Inv.foldIR {b : Bid pub2.n} {k : Fin pub2.n} {ph : Bool}
@@ -69,15 +73,13 @@ theorem Inv.foldIR {b : Bid pub2.n} {k : Fin pub2.n} {ph : Bool}
     apply ih _ (fun y hy => hl y (List.mem_cons_of_mem _ hy))
     simpa only [hv.pending, List.length_nil, Family.retry] using hv
 
-theorem oItem_good (hcs : ∀ c ∈ cs2, ObjGood bid1 it2 false c) :
-    ObjGood bid1 it2 true oItem :=
-  objGood_mk ⟨rfl, rfl⟩ (fun _ _ => rfl) (fun c hc => (hcs c hc).mono)
+theorem oItem_good (hit : ItemOK bid1 it2) : ObjGood bid1 it2 true oItem :=
+  objGood_mk ⟨rfl, rfl⟩ (fun _ _ => rfl) (carried_good hit)
 
 /-- A node in phase `false` at time `4` processes `oItem`: the carried objects, then the item
 itself in phase `true`. It admits `B2` at time `4`; `k1` reserves `bid1` for it. -/
 theorem process_item {k : Fin pub2.n} {L : Loc} (h : Inv bid1 it2 k false 4 R L)
-    (hit : ItemOK bid1 it2) (hbk : bid1.builder = k1) (hbo : oBid ∈ cs2)
-    (hcs : ∀ c ∈ cs2, ObjGood bid1 it2 false c) (hoS : ∀ x ∈ oItem.parts, x ∈ R.objs) :
+    (hit : ItemOK bid1 it2) (hbk : bid1.builder = k1) (hoS : ∀ x ∈ oItem.parts, x ∈ R.objs) :
     ∃ U : Loc, Inv bid1 it2 k false 4 R U ∧
       Family.process L oItem (digests (P := P2) hash2 oItemE) =
         Family.release (Family.ingest U oItem (digests (P := P2) hash2 oItemE)) ∧
@@ -100,16 +102,16 @@ theorem process_item {k : Fin pub2.n} {L : Loc} (h : Inv bid1 it2 k false 4 R L)
     refine Inv.foldIR (fun _ => Or.inr rfl) (digests_ok oItemE) _ _ (fun x hx => ?_) hK
     have hx := List.mem_reverse.1 hx
     obtain ⟨c, hc, hxc⟩ := List.mem_flatMap.1 hx
-    refine ⟨(hcs c hc).part hxc, hoS x ?_⟩
+    refine ⟨(carried_good hit c hc).part hxc, hoS x ?_⟩
     rw [show oItem.parts = oItem :: cs2.flatMap Obj.parts from Obj.parts_eq _]
     exact List.mem_cons_of_mem _ hx
   have hn : oItem ∉ U.seen := fun hm => by
     have := (hU'.seen _ hm).self
     exact absurd this.1 (by decide)
   have hL : Inv bid1 it2 k true 4 R U := hU'.lift (by rw [hU'.now]; decide) hit
-  have hI := hL.ingest (oItem_good hcs) (hoS _ (Obj.Contains.refl _)) (digests_ok oItemE)
+  have hI := hL.ingest (oItem_good hit) (hoS _ (Obj.Contains.refl _)) (digests_ok oItemE)
     (fun h => by cases h)
-  obtain ⟨hb, hres⟩ := ingest_item hU' hit hbk hbo hn
+  obtain ⟨hb, hres⟩ := ingest_item hU' hit hbk hn
   refine ⟨U, hU', ?_, hI.release, hb, hres⟩
   rw [hI.release.pending]
   rfl
@@ -131,7 +133,8 @@ theorem recordOwn_item (L : Loc) (ds : List (Wire.Item pub2.n × Nat)) :
 
 /-- The proposal duty of `k0` at time `4`: it releases `oItem` and admits `B2` at `4`. -/
 theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R nd.seen) nd.st)
-    (hst : nd.st = L0t) (hit : ItemOK bid1 it2) (hbk : bid1.builder = k1) (hbo : oBid ∈ cs2) :
+    (hst : nd.st = L0t) (hit : ItemOK bid1 it2) (hbk : bid1.builder = k1)
+    (hcar : ∀ o ∈ cs2, o ∈ closure nd.seen) :
     (base2.dutyStep 0 nd (.propose 1)).2 = [oItemE] ∧
       Inv bid1 it2 k0 true 4 (Rs {R with blocks := (B2, 4) :: R.blocks}
         (base2.dutyStep 0 nd (.propose 1)).1.seen) (base2.dutyStep 0 nd (.propose 1)).1.st := by
@@ -139,13 +142,12 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
   have hact2 : (Family.act nd.st (.propose 1)).2 = [(.item it2, cs2)] := by
     obtain ⟨st, seen⟩ := nd
     have hrt := h.rt
+    have hk := h.key
     change st = L0t at hst
     subst hst
-    exact act_propose_eq hrt
-  have hcs : ∀ c ∈ cs2, c ∈ nd.st.seen := fun c hc => by
-    rw [hst]; exact (List.mem_filter.1 hc).1
+    exact act_propose_eq hrt hk hit.pp
   have hrel : releasable nd.seen oItemE = true :=
-    List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs x hx))
+    List.all_eq_true.2 fun x hx => decide_eq_true (hcar x hx)
   have hA : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE]))
       (Family.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
@@ -156,10 +158,10 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
     have := (hK.seen _ hm).self
     exact absurd this.1 (by decide)
   have hI := (hK.lift (by rw [hK.now]; decide) hit).ingest
-    (oItem_good fun c hc => h.seen c (hcs c hc))
+    (oItem_good hit)
     (parts_mem_closure nd.seen oItemE _ (Obj.Contains.refl _)) (digests_ok oItemE)
     (fun h => by cases h)
-  obtain ⟨hb, -⟩ := ingest_item hK hit hbk hbo hn
+  obtain ⟨hb, -⟩ := ingest_item hK hit hbk hn
   erw [Run.dutyStep_msgs, ite_eq_left_of_eq_true _ _ (eq_true hsel), hact2, signed_item hit.slot]
   simp only [Model.releaseAll]
   erw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
@@ -179,8 +181,9 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
 /-- `k0`'s tick of time `4`: it proposes `it2` (`oItem`), which is good, and admits `B2`. -/
 theorem tick_propose (h : Inv bid1 it2 k0 false 3 (Rs R (runB.stateBefore 9 0).seen)
       (runB.stateBefore 9 0).st)
-    (hbm : bid1 ∈ R.offers) (hbo : oBid ∈ R.seen) (hbk : bid1.builder = k1) :
-    ItemOK bid1 it2 ∧ oBid ∈ cs2 ∧ (∀ c ∈ cs2, ObjGood bid1 it2 false c) ∧
+    (hbm : bid1 ∈ R.offers) (hbk : bid1.builder = k1)
+    (hseen : ∀ c ∈ (Family.act L0t (.propose 1)).2, ∀ x ∈ c.2, x ∈ L0t.seen) :
+    ItemOK bid1 it2 ∧
     Inv bid1 it2 k0 true 4 (Rs {R with blocks := (B2, 4) :: R.blocks}
         (base2.tick (runB.stateBefore 9 0) 0 (4 : Nat)).1.seen)
       (base2.tick (runB.stateBefore 9 0) 0 (4 : Nat)).1.st ∧
@@ -196,10 +199,13 @@ theorem tick_propose (h : Inv bid1 it2 k0 false 3 (Rs R (runB.stateBefore 9 0).s
   have hL0t : (base2.dutyStep 0 nd0c (.tick ((4 : Nat) : Int))).1.st = L0t := rfl
   have hit : ItemOK bid1 it2 := itemOf_ok h1 (by rw [← hL0t, h1.now]; decide)
     (h1.reqOffers _ hbm) rfl hbk
-  have hbo' : oBid ∈ cs2 := List.mem_filter.2 ⟨h1.reqSeen _ hbo, by decide⟩
-  have hcs : ∀ c ∈ cs2, ObjGood bid1 it2 false c := fun c hc => h1.seen c (List.mem_filter.1 hc).1
-  obtain ⟨r2, h2⟩ := dutyStep_propose h1 hL0t hit hbk hbo'
-  refine ⟨hit, hbo', hcs, ?_⟩
+  have hcar : ∀ o ∈ cs2, o ∈ closure (base2.dutyStep 0 nd0c (.tick ((4 : Nat) : Int))).1.seen := by
+    intro o ho
+    refine h1.syncS o (hseen (.item it2, cs2) ?_ o ho)
+    erw [act_propose_eq h1.rt h1.key hit.pp]
+    exact List.mem_singleton_self _
+  obtain ⟨r2, h2⟩ := dutyStep_propose h1 hL0t hit hbk hcar
+  refine ⟨hit, ?_⟩
   rw [Run.tick_of_awake _ _ _ _ rfl, duties4]
   erw [Run.runDuties_cons, Run.runDuties_cons, Run.runDuties_cons, Run.runDuties_cons,
     Run.runDuties_cons, Run.runDuties_cons, Run.runDuties_nil]
@@ -218,7 +224,7 @@ theorem tick_propose (h : Inv bid1 it2 k0 false 3 (Rs R (runB.stateBefore 9 0).s
     · exact (g1 o ho).mono
     · erw [r2] at ho
       obtain rfl := List.mem_singleton.1 ho
-      exact oItem_good hcs
+      exact oItem_good hit
     · exact g3 o ho
     · exact g4 o ho
     · exact g5 o ho
@@ -226,12 +232,6 @@ theorem tick_propose (h : Inv bid1 it2 k0 false 3 (Rs R (runB.stateBefore 9 0).s
     · exact h6.gossip o (g7 o ho)
   · simp only [List.append_nil, List.mem_append]
     exact Or.inl (Or.inr (Or.inl (by erw [r2]; exact List.mem_singleton_self _)))
-
-theorem not_mem_carried {n : Nat} {Role Item Body : Type} (o : Obj n Role Item Body) :
-    o ∉ o.carried := fun h => by
-  have h1 := List.sizeOf_lt_of_mem h
-  have h2 := Obj.carried_size_lt o
-  omega
 
 -- The proofs below use duty steps and deliveries only through their lemmas.
 attribute [local irreducible] Run.dutyStep Run.deliver
@@ -242,9 +242,8 @@ set_option maxHeartbeats 800000 in
 /-- The delivery of `oItem` to `k1` at time `4`: `k1` admits `B2`, releases an envelope binding it
 and samples its payload by time `4`. -/
 theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.seen) nd.st)
-    (hit : ItemOK bid1 it2) (hbk : bid1.builder = k1) (hbo : oBid ∈ cs2)
-    (hcs : ∀ c ∈ cs2, ObjGood bid1 it2 false c) (hoff : (bid1, bid1.digest) ∈ R.offered) :
-    ∃ u ≤ (4 : Time), ∃ cs : List (Wire.Object pub2.n),
+    (hit : ItemOK bid1 it2) (hbk : bid1.builder = k1) (hoff : (bid1, bid1.digest) ∈ R.offered) :
+    ∃ u ≤ (4 : Time),
       Inv bid1 it2 k1 true 4
         (Rs {R with
             blocks := (B2, 4) :: R.blocks
@@ -253,24 +252,24 @@ theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.
           (base2.deliver nd 1 oItemE ((4 : Nat) : Int)).1.seen)
         (base2.deliver nd 1 oItemE ((4 : Nat) : Int)).1.st ∧
       (∀ o ∈ (base2.deliver nd 1 oItemE ((4 : Nat) : Int)).2, ObjGood bid1 it2 true o) ∧
-      oEnvE cs ∈ (base2.deliver nd 1 oItemE ((4 : Nat) : Int)).2 := by
+      oEnvE ∈ (base2.deliver nd 1 oItemE ((4 : Nat) : Int)).2 := by
   have hs4' : true = false → sp2.slot ((4 : Nat) : Int) = 0 ∨ ((4 : Nat) : Int) = 4 :=
     fun h => by cases h
   have hL0 := h.atDelivery (o := oItemE) (t := ((4 : Nat) : Int)) le_rfl (fun h => by cases h)
-  obtain ⟨U, hU, heq, hI, hb, hres⟩ := process_item hL0 hit hbk hbo hcs
+  obtain ⟨U, hU, heq, hI, hb, hres⟩ := process_item hL0 hit hbk
     (parts_mem_closure nd.seen oItemE)
-  have hW := (hU.lift (by rw [hU.now]; decide) hit).ingest (oItem_good hcs)
+  have hW := (hU.lift (by rw [hU.now]; decide) hit).ingest (oItem_good hit)
     (parts_mem_closure nd.seen oItemE _ (Obj.Contains.refl _)) (digests_ok oItemE)
     (fun h => by cases h)
   have hrel : (Family.ingest U oItem (digests (P := P2) hash2 oItemE)).released = [] :=
     (released_ingest _ _ _).trans (hU.released0 rfl)
-  obtain ⟨cs, hcs, hcsm⟩ := release_env hW hb hrel (hres rfl) (hW.reqOffered _ hoff) hbk
+  have hcsm := release_env hW hb hrel (hres rfl) (hW.reqOffered _ hoff) hbk
   let R' : Req := {R with blocks := (B2, 4) :: R.blocks}
   have hV : Inv bid1 it2 k1 true 4 (Rs R' (nd.seen ++ [oItemE]))
       (Family.process (deliveryState nd.st ((4 : Nat) : Int)) oItem
         (digests (P := P2) hash2 oItemE)) := by
     rw [heq]; exact hI.addBlock (by rw [release_node]; exact hb) rfl
-  have hVo : (Model.Msg.data (.ac (.envelope P2env)), cs) ∈
+  have hVo : (Model.Msg.data (.ac (.envelope P2env)), []) ∈
       (Family.process (deliveryState nd.st ((4 : Nat) : Int)) oItem
         (digests (P := P2) hash2 oItemE)).outbox := by
     rw [heq]; exact hcsm
@@ -307,8 +306,8 @@ theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.
     intro c hc
     obtain ⟨m, cs', hm, -, -, rfl⟩ := base2.mem_signedMsgs.1 hc
     exact List.all_eq_true.2 fun x hx => decide_eq_true (hV.syncO _ hm x hx)
-  have hin : oEnvE cs ∈ base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox :=
-    (base2.mem_signedMsgs).2 ⟨Msg.data (Wire.Body.ac (Message.envelope P2env)), cs, hVo,
+  have hin : oEnvE ∈ base2.signedMsgs 1 (.receive ((4 : Nat) : Int)) X.outbox :=
+    (base2.mem_signedMsgs).2 ⟨Msg.data (Wire.Body.ac (Message.envelope P2env)), [], hVo,
       Finset.mem_univ _, Finset.mem_univ _, rfl⟩
   obtain ⟨u, hu, h1, r1⟩ := releaseAll_env (R := R') _
     ⟨(Family.act (P2.process nd.st oItemE (digests base2.hash oItemE)) (.receive 4)).1,
@@ -321,13 +320,18 @@ theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.
             (digests (P := P2) hash2 oItemE)).seen := by
         erw [act_receive_deliver _ h.inbox]; rfl
       erw [hseen, heq, release_seen] at hm
-      have hc : oEnv cs ∈ (Family.ingest U oItem (digests (P := P2) hash2 oItemE)).seen.filter
-          (fun o => o.auth ≠ .none) := List.mem_filter.2 ⟨hm, decide_eq_true (fun h => by cases h)⟩
-      rw [← hcs] at hc
-      exact not_mem_carried (oEnv cs) hc)
+      have hU0 : oEnv ∉ U.seen := fun hm => by
+        have := ((hU.seen _ hm).self.2.1 _ rfl).1
+        exact absurd this (by decide)
+      rcases seen_ingest U oItem (digests (P := P2) hash2 oItemE) with he | he <;>
+        erw [he] at hm
+      · exact hU0 hm
+      · rcases List.mem_cons.1 hm with hm | hm
+        · exact absurd (congrArg Obj.msg hm) (by simp [oEnv, oItem])
+        · exact hU0 hm)
   obtain ⟨h1', r1'⟩ := Inv.releaseAll hs4' _ _ _
     (fun c hc => hgood c (List.mem_append_right _ hc)) h1
-  refine ⟨u, hu, cs, ?_⟩
+  refine ⟨u, hu, ?_⟩
   rw [Run.deliver_eq, deliverDuties_eq]
   erw [Run.runDuties_cons, Run.runDuties_cons, Run.runDuties_nil]
   have hd1 : base2.dutyStep 1 ⟨P2.process nd.st oItemE (digests base2.hash oItemE),
@@ -390,23 +394,22 @@ theorem deliver_obs {nd : Model.Node P2} (h : Inv bid1 it2 k0 true 4 (Rs R nd.se
   have hU := hL0.process hgood (parts_mem_closure nd.seen _) (digests_ok oObsE) hs4'
   exact Inv.deliver_of h.inbox hs4' hU
 
-/-- The delivery of an envelope `oEnv cs` that `k0` has not seen, at time `4`: `k0` holds `P2env`
+/-- The delivery of the envelope `oEnv` that `k0` has not seen, at time `4`: `k0` holds `P2env`
 stamped `4`, and its receipt stamps `B2`'s payload by time `4`. -/
 theorem deliver_env {nd : Model.Node P2} (h : Inv bid1 it2 k0 true 4 (Rs R nd.seen) nd.st)
-    {cs : List (Wire.Object pub2.n)} (hg : ObjGood bid1 it2 true (oEnv cs))
-    (hn : oEnvE cs ∉ closure nd.seen) :
+    (hg : ObjGood bid1 it2 true oEnv) (hn : oEnvE ∉ closure nd.seen) :
     ∃ u ≤ (4 : Time), Inv bid1 it2 k0 true 4
         (Rs {R with obs := (payloadId B2, u) :: R.obs, envReq := (P2env, 4) :: R.envReq}
-          (base2.deliver nd 0 (oEnvE cs) ((4 : Nat) : Int)).1.seen)
-        (base2.deliver nd 0 (oEnvE cs) ((4 : Nat) : Int)).1.st ∧
-      ∀ o ∈ (base2.deliver nd 0 (oEnvE cs) ((4 : Nat) : Int)).2, ObjGood bid1 it2 true o := by
+          (base2.deliver nd 0 oEnvE ((4 : Nat) : Int)).1.seen)
+        (base2.deliver nd 0 oEnvE ((4 : Nat) : Int)).1.st ∧
+      ∀ o ∈ (base2.deliver nd 0 oEnvE ((4 : Nat) : Int)).2, ObjGood bid1 it2 true o := by
   have hs4' : true = false → sp2.slot ((4 : Nat) : Int) = 0 ∨ ((4 : Nat) : Int) = 4 :=
     fun h => by cases h
-  have hL0 := h.atDelivery (o := oEnvE cs) (t := ((4 : Nat) : Int)) le_rfl
+  have hL0 := h.atDelivery (o := oEnvE) (t := ((4 : Nat) : Int)) le_rfl
     (fun _ => ⟨by decide, by decide⟩)
-  have hU := hL0.process hg (parts_mem_closure nd.seen _) (digests_ok (oEnvE cs)) hs4'
-  obtain ⟨τ, hτ⟩ := hL0.processHeld hg (parts_mem_closure nd.seen _) (digests_ok (oEnvE cs)) hs4'
-    (P := P2env) rfl rfl (blk_root_ne _) (fun hm => absurd (h.syncS _ hm) hn)
+  have hU := hL0.process hg (parts_mem_closure nd.seen _) (digests_ok oEnvE) hs4'
+  obtain ⟨τ, hτ⟩ := hL0.processHeld hg (parts_mem_closure nd.seen _) (digests_ok oEnvE) hs4'
+    (P := P2env) rfl rfl rfl (blk_root_ne _) (fun hm => absurd (h.syncS _ hm) hn)
   have h1 := (hU.envLe _ hτ).trans (le_of_eq hU.now)
   have h2 := (hU.env _ hτ).2.2
   obtain rfl : τ = 4 := le_antisymm h1 h2

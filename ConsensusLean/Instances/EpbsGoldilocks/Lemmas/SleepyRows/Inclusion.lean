@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
@@ -62,18 +63,18 @@ private theorem read_extends_of_frame (hv : (epbsSystem ep V).Valid r) {y : V} {
 
 /-- **Sleepy inclusion under hold.** -/
 theorem heldProposalCoverage
-    (hsafe : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    (hsafe : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y) (hr : SleepyReadInputs ep V)
     (r : (epbsSystem ep V).Run)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     {y : V} {u : Time} (hu : evtTime r i + 6 * r.1.ΔAC ≤ u) (hy : ReadyRead ep r y u) :
     RunExtends r ⟨B.root, .pending⟩ (confirmedRead r y u) := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   obtain ⟨k, hk, hcov⟩ :=
     adoptCover_iff.mp (slot_update_adopts hsafe hr r hrun hsvc hfr hB hready hhold hu hy)
   have hj := honestCut_endCut hv hy.1 hy.2.2.1

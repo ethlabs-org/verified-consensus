@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FollowSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
@@ -27,7 +28,7 @@ open Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-private theorem proposerCover_of_votes {g b : Time} (hh : HealthyRun r g) (hn : NetService r g b)
+private theorem proposerCover_of_votes {g b : Time} (hh : RunHealthy r g) (hn : NetService r g b)
     (hb : b ≤ r.2.horizon) {w : V} {k q s : Nat}
     {e : LogEntry (Family.params (Reads.atCut r w k))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r w k)))}
@@ -46,7 +47,7 @@ private theorem proposerCover_of_votes {g b : Time} (hh : HealthyRun r g) (hn : 
     ∃ seats honest, WindowProposerCover (sp := Family.params (Reads.atCut r w k))
       (eraseState e.acPre) (eraseFrame ℓ.frame) (evtTime r k) (eraseBlock P) seats honest := by
   let _ : Nonempty V := ⟨w⟩
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have hbefore {a i} (ha : EmittedAt r a i) (has : a.slot = s) :
       r.2.cutTime (i + 1) ≤ evtTime r k := by
@@ -60,21 +61,21 @@ private theorem proposerCover_of_votes {g b : Time} (hh : HealthyRun r g) (hn : 
     have hts : slotStart r (s + 1) = slotStart r s + 4 * r.1.ΔAC := by
       simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
     linarith only [ht, hts, hz, hb, hΔ]
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := s) hg'
-  have hrs := restarts_le_of_healthy hv hh.2.2 hg' w k
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := s) hg'
+  have hrs := restarts_le_of_healthy hv hh.healthy hg' w k
   have hPΦ : ∃ B ∈ (eraseFrame ℓ.frame).tree, B.root = P.root :=
     ⟨eraseBlock P, ⟨P, hP, rfl⟩, rfl⟩
-  obtain ⟨hsub, hmaj, hsize, hpart, hvotes⟩ := proposerCover_committee_of_votes hv hh.1.2 hn
+  obtain ⟨hsub, hmaj, hsize, hpart, hvotes⟩ := proposerCover_committee_of_votes hv hh.clean.2 hn
     he hcut hcall hw hz hslot hrs hg' hF
     (fun m hm hmh => by
-      obtain ⟨a, i, ha, ham, has, -⟩ := honest_seat_casts_by hv hh.2.2.2.1.2 hs hgs
+      obtain ⟨a, i, ha, ham, has, -⟩ := honest_seat_casts_by hv hh.healthy.awake hs hgs
         hdeadline hm hmh
       exact ⟨a, i, ha, ham, has⟩)
-    hFB (fun _ _ ha _ _ _ => emitted_target_shape hv hh.1.2 ha) hPΦ
+    hFB (fun _ _ ha _ _ _ => emitted_target_shape hv hh.clean.2 ha) hPΦ
     (fun a i ha has _ => habove a i ha has (hbefore ha has))
   have hprefix := proposal_prefix_slot_lt hv he hcut hcall hslot hP
   exact ⟨_, _, windowProposerCover_iff.mpr ⟨hprefix, hsub, hmaj, hsize, hpart, hvotes,
-    proposerCover_liveLocks_of_votes hv hh.1.2 he hcut hcall hw hslot hF hPΦ habove⟩⟩
+    proposerCover_liveLocks_of_votes hv hh.clean.2 he hcut hcall hw hslot hF hPΦ habove⟩⟩
 
 /-- Supply the logged proposer cover from the previous-slot ballot ancestry: each such ballot
 by the proposal extends the warm fast lock's PENDING prefix, and every horizon-honest such
@@ -82,7 +83,7 @@ ballot targets a descendant of the proposer's at-cut floor. The votes, committee
 strict slot bound, and recent live-lock comparisons are derived from those inputs. -/
 theorem windowProposerCoverSupply_of_ballotAncestry {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)}
-    (ancestry : HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
+    (ancestry : RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
       ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),

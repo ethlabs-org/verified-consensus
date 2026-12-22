@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
@@ -42,6 +43,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -61,13 +64,14 @@ honest and promptly released, and the horizon-honest seated ballots of slots `σ
 above `⟨b, FULL⟩`, a reader ready at `T` has: its finalized block below `b` at its cuts up to
 `T`; `b` above its finalized block before its tick at `T`; and at the read, `⟨b, FULL⟩` in the
 domain of its frame. -/
-theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {b : Beacon (Fintype.card V)}
-    (hD : DrainedAt ep r g aR (b.slot + 1) (4 * r.1.ΔAC * b.slot + 10 * r.1.ΔAC))
+    (hD : DrainedFrom r g rh aR (b.slot + 1) (4 * r.1.ΔAC * b.slot + 10 * r.1.ΔAC))
     (hfb : HeadFaultBound ep r (b.slot + 1) 3 r.2.horizon)
-    {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ full)
-    (hbH : b ∈ HonestBlocks r) (hPR : PromptRelease ep r b) (hgb : b.root ≠ ep.genesisRoot)
+    {requireArrival : Bool}
+    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ requireArrival)
+    (hbH : b ∈ HonestBlocks r) (hPR : PromptEnvelope ep r b)
     (hNextF : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
       a.signer ∈ r.2.sel (.c1 a.slot) → b.slot + 1 ≤ a.slot → a.slot ≤ b.slot + 2 →
       RunExtends r ⟨b.root, .full⟩ a.target)
@@ -90,10 +94,10 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g _ h4)
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by simpa using gst_le_prevSlot_of_drained hD
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot := by positivity
@@ -128,7 +132,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
     · exact h ▸ hT₀
     · exact hp.1
   have hbh : ∀ {y : V} {k : Nat}, b ∈ (Reads.atCut r y k).node.fg.tree →
-      resetHeight r g + 1 ≤ ((Reads.atCut r y k).node.fg.σ b.root).h := fun hbk =>
+      rh + 1 ≤ ((Reads.atCut r y k).node.fg.σ b.root).h := fun hbk =>
     hHigh_of_drained_ext hv hnc hD hF hK hc₀ hc₀z' hc₀s.ge hbH hc₀x le_rfl hbk
   -- the stores up to `T` hold blocks of slot at most `b.slot + 2`
   have slotK : ∀ k ≤ r.2.events.length, r.2.cutTime k ≤ T →
@@ -158,7 +162,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
       RunExtends r ⟨b.root, .full⟩ d.target := fun N hN hNT d jd hjd hd hdH hds =>
     hNextF d jd hd hdH (emittedAt_seated hv hd) hds (balSlot d jd N hd hjd hN hNT)
   have hlinesN : ∀ N ≤ r.2.events.length, r.2.cutTime N ≤ T → ∀ l n, n ≤ N →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := by
     intro N hN hNT l n hn hl
     refine rootsComparable_high_next hv hnc hD hbH hF hK
@@ -176,7 +180,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
   -- restarts are by the GST
   have hrs : ∀ i, RestartAt r v i → evtTime r i ≤ T → evtTime r i ≤ 4 * r.1.ΔAC * b.slot := by
     intro i hrst hiT
-    have hre := hD.2.2.2.1.2.2.2.2.2 v i (honest_le _ hiT) hrst hiT
+    have hre := hD.reset.restart v i (honest_le _ hiT) hrst hiT
     have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0
     linarith
   -- (b) `b` held above the finalized block before the tick at `T`
@@ -189,7 +193,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
     have hjT1 : r.2.cutTime jT ≤ T :=
       (cutTime_le hv (Nat.le_succ jT) hjTl).trans (le_of_eq hev)
     have hFj := hfin jT hjTl.le (honest_le _ hjT1) hjT1
-    obtain ⟨k, hkj, hbk, -⟩ := line_stored_before_freeze_call hv hD.2.2.2.1.1
+    obtain ⟨k, hkj, hbk, -⟩ := line_stored_before_freeze_call hv hD.reset.net
       (hev ▸ hvT) hev.le (Family.tick_isCall hv hjT) (s := b.slot + 1) (by push_cast; linarith)
       (by rw [hev]; push_cast; linarith)
       (fun i hi hrst => by
@@ -227,7 +231,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
       4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
   have hR : ReadyPayload b (Reads.atCut r v K).node.ac.holds (Reads.atCut r v K).node.ac.sampled
       id :=
-    payload_ready_at_read hv hD.2.2.2.1.1 hPR hgb (by linarith) (y := v) (k := kc)
+    payload_ready_at_read hv hD.reset.net hPR (by linarith) (y := v) (k := kc)
       (hkct ▸ hvT) hkc hkct.le
       (fun j hj hrst => by
         have hjk : evtTime r j ≤ evtTime r kc := Family.evtTime_le_evtTime hv hj hkc.1
@@ -240,7 +244,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
         intro d hd₀ hd₁
         exact hRR.2.2.2 d (max_le (by linarith) (by rw [hc]; linarith)) (by linarith))
       (by rw [hmax]; linarith)
-  have hdom := status_domain_at_store hv hD (st₀ := .full)
+  have hdom := status_domain_at_store hv hD ⟨hKl, honest_le _ hKT⟩ (st₀ := .full)
     (fun j hj w t o hs ho hw a hm hH X hX hXr =>
       releasedTarget_fullSide hv hnc hD hF hbH (hBalN K hKl hKT) (hlinesN K hKl hKT) hj hs ho hw
         hm hH hX hXr hbK) hbK hFbK (hbh hbK) (fun _ => hR)

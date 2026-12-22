@@ -66,8 +66,8 @@ theorem recentLock_comparable (hv : (epbsSystem ep V).Valid r)
 emission per honest seat and slot), which is released, so it names `b`'s root
 (`disclosed_ballot_ok`). -/
 theorem healthyBallot_root (hValid : (epbsSystem ep V).Valid r) {b : Beacon (Fintype.card V)}
-    {full : Option (Beacon (Fintype.card V))} {den : Nat}
-    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ full)
+    {requireArrival : Bool} {den : Nat}
+    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ requireArrival)
     (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
       (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
@@ -81,7 +81,7 @@ theorem healthyBallot_root (hValid : (epbsSystem ep V).Valid r) {b : Beacon (Fin
     a.target.root = b.root := by
   have honT : r.2.point.HonestAt (r.2.key a.signer) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) :=
     fun hf => hah (r.2.point.faultyAt_mono hH hf)
-  have hP := h.2.2
+  have hP := h.2
   obtain ⟨i, u, o, a', -, hu, hsend, ho, hm, hauth, hka, has', q, hq, -, hem, hqu, -, -⟩ :=
     hP a.signer hseat honT
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos

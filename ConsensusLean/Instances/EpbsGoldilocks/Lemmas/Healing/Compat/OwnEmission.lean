@@ -408,7 +408,7 @@ private theorem eOut_ingest (L : Local ep p) (o : Wire.Object p.n)
       refine (eOut_see L o _ : EOut L L' []).trans
         (eOut_onMessage L' m fun a hma => ⟨o, List.mem_cons_self, ?_, ?_⟩)
       · rw [hm, hma]
-      · subst hma; exact ha
+      · subst hma; exact ha.1
     · exact hS
   · split
     · rename_i a _ _

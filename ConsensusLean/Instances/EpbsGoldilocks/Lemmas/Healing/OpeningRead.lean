@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.OpeningBatch
 
 /-! # The opening in every later confirmed read
@@ -13,6 +13,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **The opening is in every later confirmed read**, from the opening's unanimity and the shared
@@ -21,16 +23,15 @@ theorem healed_opening_read_heads (hclean : CleanRun r) {g aR z : Time} {i : Nat
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z)
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     (head : ∀ y t, slotStart r B.slot + 6 * r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
       HealedHeadCovers r y (((epbsSystem ep V).trace r).endCut t) ⟨B.root, .pending⟩) :
     ∀ y t, evtTime r i + 6 * r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
       RunExtends r ⟨B.root, .pending⟩ (confirmedRead r y t) :=
-  healed_opening_read hclean hB margin deadline hD hAdm unanimous
+  healed_opening_read hclean hB margin deadline hD unanimous
     (healed_opening_batch_heads hclean hB margin deadline hD unanimous fun _ ready =>
-      openingBatchInputHeads_of_drained hclean hB margin deadline hD hAdm unanimous ready
-        (liveLockOrigins_of_drained hclean hB margin deadline hD hAdm unanimous ready))
+      openingBatchInputHeads_of_drained hclean hB margin deadline hD unanimous ready
+        (liveLockOrigins_of_drained hclean hB margin deadline hD unanimous ready))
     head
 
 end Consensus.EpbsGoldilocks

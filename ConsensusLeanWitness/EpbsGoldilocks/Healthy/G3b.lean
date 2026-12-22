@@ -161,7 +161,7 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
   obtain ⟨x, hxo, hb⟩ := opt_any hx
   obtain ⟨hbp, hg⟩ := of_decide_eq_true hb
   obtain ⟨hs, hs1, hk, hbld, -, -, -, -, hv0, hv1, -⟩ := hbp
-  obtain ⟨-, -, -, -, -, -, hlate⟩ := hg
+  obtain ⟨-, -, -, -, -, hlate⟩ := hg
   obtain ⟨hprop, hkey, hslot, hsl⟩ := proposed_B1 hkOk ho hxo hs hs1 hk
   obtain ⟨hlateOk, hall⟩ := g3Facts
   have hG3 : decide (x.2.2 = 1 → G3B x) = true := by
@@ -191,7 +191,7 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
   -- ReadyRead of B1's proposer
   · rw [hkey, hslot]; exact readyRead_H (by decide) (by decide)
   -- AlignedStart
-  · rw [hsl]; exact (healthyBatch1 hkOk endOk 3 hv0 hv1).1
+  · rw [hsl]; exact alignedStart_B1
   -- B1 is the only wire proposal of slot 1
   · intro C hC hCs
     rw [hsl] at hCs

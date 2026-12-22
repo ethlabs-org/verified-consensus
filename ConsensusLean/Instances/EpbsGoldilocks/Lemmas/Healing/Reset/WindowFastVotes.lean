@@ -1,5 +1,7 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -148,7 +150,7 @@ relayed quorum at the first successor, the previous slot's honest seats at later
 private theorem majorityCastCover_of_writtenLock (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hgσ : g ≤ 4 * r.1.ΔAC * σ)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenLock r σ z l n) :
     MajorityCastCover r z Q := by
@@ -222,7 +224,7 @@ slow locks have a regular writer, and its majority meets an honest relayed suppo
 theorem writtenAny_counted (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) {l : Lock} {n : Nat}
     (hl : WrittenAny r σ z l n) :
@@ -284,7 +286,7 @@ theorem writtenAny_sameSlot_nodes (hv : (epbsSystem ep V).Valid r)
 theorem writtenAny_sameSlot (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) : SameSlotComparable r (WrittenAny r σ z) z := by
   refine sameSlotComparable_iff.mpr ?_
@@ -304,7 +306,7 @@ carried down to the lock's target below the confirmation. -/
 theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hgσ : g ≤ 4 * r.1.ΔAC * σ)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) :
     MajorityCastCover r z Q := by
@@ -368,24 +370,6 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
       omega
 
 /-! ### The combined beacon and status induction -/
-
-/-- The node-level carry of a lock from its beacon carry: a PENDING target by the binding of honest
-children (`runExtends_pending_of_anc`), a FULL or EMPTY target by the status carry
-(`statusCarry_all`). -/
-private theorem runExtends_of_ballotAbove (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {Q : Lock → Nat → Prop}
-    (hSt : StatusCarryStep r Q z) {l : Lock} {n : Nat} (hl : Q l n)
-    {b : HeadVote (Fintype.card V)} {j : Nat} (hb : EmittedAt r b j)
-    (hjz : r.2.cutTime (j + 1) ≤ z) (hlt : l.slot < b.slot) (hab : BallotAbove r l.target.root b) :
-    RunExtends r l.target b.target := by
-  by_cases hst : l.target.status = .pending
-  · obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hab
-    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT b.target.status
-    have hl' : l.target = ⟨R.root, .pending⟩ := by rw [hRr, ← hst]
-    have hb' : (⟨T.root, b.target.status⟩ : Node) = b.target := by rw [hTr]
-    rw [hl', ← hb']
-    exact h
-  · exact statusCarry_all hSt l n hl hst b j hb hjz hlt hab
 
 /-- **Named input: the status carry step under the joint induction's earlier-event facts**
 (`StatusCarryStep` with, after the current ballot's beacon carry, the lock's beacon block `P`, the
@@ -521,11 +505,9 @@ induction fact. -/
 theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {σ : Nat} {g z : Time} (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
     (hlo : lo ≤ 4 * r.1.ΔAC * σ) (hzhi : z ≤ hi)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) : FGAtCast r z Q := by
@@ -552,7 +534,7 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hcab
   obtain rfl : R = P := hinj hR hP (hRr.trans hPr.symm)
   obtain ⟨p, hp, Wb, hWb, hWV, hTW⟩ := emitted_target_viable_descendant hW hclean hc hcih hcl
-    (hci.trans hzhi) hmargin hT hTr
+    (hci.trans hzhi) hagree hT hTr
   -- the cast's store and its finalized block
   have hjz' : evtTime r j ≤ z := hjz
   have hcut : r.2.cutTime (j + 1) = q.time := by
@@ -563,10 +545,10 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   have hjl : lo ≤ evtTime r j :=
     (hσts a.slot (by omega)).trans (emittedAt_time hv ha).1
   obtain ⟨p', hp', hframe, -⟩ := fgAtCast_of_frameWindow hv hW hclean
-    (lineHeight_of_viable hW hclean hp hcih hcl (hci.trans hzhi) hWb hWV) hmargin hq hqa hvj
+    (lineHeight_of_viable hW hclean hp hcih hcl (hci.trans hzhi) hWb hWV) hagree hq hqa hvj
     hjl (hjz'.trans hzhi)
   have hFW := floor_anc_of_frameWindow hW hclean hp hp' hcih hvj hcl (hci.trans hzhi) hjl
-    (hjz'.trans hzhi) hWb hWV hmargin
+    (hjz'.trans hzhi) hWb hWV hagree
   have hjlen := emittedAt_lt_length hv ha
   have hr := reachable_fgBeforeCall (r := r) (r.2.key a.signer) j p'
   have hXH : (fgBeforeCall r (r.2.key a.signer) j p').F ∈ HonestBlocks r :=
@@ -579,7 +561,7 @@ only for that subfamily. The earlier-event induction also ranges only over that 
 theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n)

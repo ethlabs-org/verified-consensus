@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHistoricalSlow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarry
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel
@@ -37,7 +36,7 @@ rows are the certificates required by `AC.slow_regular_saved`, in that same
 call's frame. The floor input is from before the writer, not its output. -/
 theorem outage_interior_slow_writer_compatible
     {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+    (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) (kernel : PrefixKernel r b₀) {σ : Nat} {a P : Node}
     (origin : OriginBy r b₀ σ P) (below : RunExtends r a P)
@@ -121,7 +120,7 @@ theorem outage_interior_slow_writer_compatible
       · rw [regular] at ho; cases ho
     have hRead : RegularRead r y i q q.slot x :=
       regularRead_iff.mpr ⟨hil, hHi, hq, regular, rfl, hget⟩
-    have hax := outage_pre_stop_row_above clean adm hout hn pre kernel origin below hRead hσq
+    have hax := outage_pre_stop_row_above clean hout hn pre kernel origin below hRead hσq
       hmcut (hiz i le_rfl) floor
     exact run_extends_total clean hax hlx
   · -- an older row: the cover label's saved result before the call
@@ -148,7 +147,7 @@ theorem outage_interior_slow_writer_compatible
       · exact run_extends_total clean h hFji
       · exact Or.inr (runExtends_trans hFji h)
     have hσM' : σ < M := by omega
-    have hau := outage_pre_stop_row_above clean adm hout hn pre kernel origin below hRead hσM'
+    have hau := outage_pre_stop_row_above clean hout hn pre kernel origin below hRead hσM'
       hMlo (hiz j hji.le) hcmpj
     have hlu' : RunExtends r l.target u := runExtends_of_tally hv hil hHi hq hlu
     exact run_extends_total clean hau hlu'

@@ -183,14 +183,16 @@ theorem ingestLog_block (L : Local ep p) (o : Object p.n) (ds) (origin : Origin 
         injection hc' with h; injection h with h h'
         subst h; subst h'
         refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
-          fun a ha => (hcond.2.2.2.2.1 a ha).1, hcond.2.2.2.1, fun _ => hnone, ?_, rfl, rfl⟩
+          hcond.2.2.2.2, (by obtain ⟨P, _, hp, hc, _⟩ := hcond.2.2.2.1; exact ⟨P, hp, hc⟩),
+          fun _ => hnone, ?_, rfl, rfl⟩
         intro h; exact absurd h Bool.false_ne_true
       · rename_i fg' hsome
         rcases List.mem_cons.mp hcm with h | h
         · injection h with h; injection h with h h'
           subst h; subst h'
           refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
-            fun a ha => (hcond.2.2.2.2.1 a ha).1, hcond.2.2.2.1, ?_, ?_, rfl, rfl⟩
+            hcond.2.2.2.2, (by obtain ⟨P, _, hp, hc, _⟩ := hcond.2.2.2.1; exact ⟨P, hp, hc⟩),
+            ?_, ?_, rfl, rfl⟩
           · intro h; exact absurd h (by decide)
           · intro _; rw [hsome]; rfl
         · simp [Goldilocks.Node.acCall] at h

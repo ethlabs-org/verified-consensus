@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReadMajority
@@ -24,17 +25,20 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open FGProjection.RunCuts in
 /-- **The unlocking views of the slot after a FULL candidate.** -/
-theorem unlock_of_view_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+theorem unlock_of_view_full (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
-    {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ full)
+    {requireArrival : Bool}
+    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ requireArrival)
     (hH : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : g ≤ 4 * r.1.ΔAC * b.slot)
     (hbz : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 3 * r.1.ΔAC ≤ z)

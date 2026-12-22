@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastStatus
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
@@ -528,7 +529,7 @@ open Family in
 /-- **The proposer's restarts are by the GST** in a healthy run (`restart_event_le_gst_of_healthy`):
 with the GST `g` by `ts(s)`, every restart of any node, the proposer's included, is by `ts(s)`. -/
 theorem restarts_le_of_healthy (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {s : Nat} (hg : g ≤ 4 * r.1.ΔAC * s) (y : V) (i : Nat) :
     ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
   intro k _ hR

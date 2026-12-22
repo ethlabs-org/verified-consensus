@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposerCoverSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.OlderEventCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposerLocks
@@ -40,7 +41,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 the earlier honest casts of the slot target `⟨C, PENDING⟩`: by induction on the first violation,
 labels below `C`'s slot through `proposerStatusCover_of_sleepy`, labels of `C`'s slot through
 their supporters. -/
-theorem deadline_events_compatible (hrun : SleepyRun r)
+theorem deadline_events_compatible (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -49,8 +50,8 @@ theorem deadline_events_compatible (hrun : SleepyRun r)
     (hc : ∀ a ja, EmittedAt r a ja → a.slot = C.slot → ja < j →
       a.target = ⟨C.root, .pending⟩) :
     ∀ x, EventWithin r j x → CompatibleNodes r x ⟨C.root, .pending⟩ := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hpos := Proposed.slot_pos hC

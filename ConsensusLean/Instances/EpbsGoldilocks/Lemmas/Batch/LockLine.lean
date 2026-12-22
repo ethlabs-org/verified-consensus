@@ -95,14 +95,6 @@ theorem optimistic_pool : (optimistic sp A Φ t).heads = A.heads := by
   dsimp only
   split <;> split_ifs <;> rfl
 
-section Node
-
-variable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) (eraseFrame Φ).tree) {b : Node}
-  (hFb : Extends (eraseFrame Φ) ⟨(eraseFrame Φ).F.root, .pending⟩ b)
-include hRoot hFb
-
-end Node
-
 end Consensus.EpbsGoldilocks.AC
 
 end

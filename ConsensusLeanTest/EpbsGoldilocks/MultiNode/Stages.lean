@@ -62,7 +62,7 @@ noncomputable def L0t : Loc := (base2.dutyStep 0 nd0c (.tick ((4 : Nat) : Int)))
 /-- The proposed item, the objects it carries, and its object. -/
 noncomputable def it2 : Wire.Item pub2.n := itemOf L0t 1
 
-noncomputable def cs2 : List (Wire.Object pub2.n) := L0t.seen.filter fun o => o.auth ≠ .none
+noncomputable def cs2 : List (Wire.Object pub2.n) := Wire.carried k0 it2 none
 
 noncomputable def oItem : Wire.Object pub2.n := .mk (.signed k0 (.proposer 1)) (.item it2) cs2
 
@@ -236,5 +236,78 @@ theorem not_mem_view {c : Nat} {v : V2} {o : P2.Object}
   · obtain ⟨e, he, hn, -⟩ := hs.exists_event
     exact hcl k ⟨hk, e, he, hn⟩ root hrel o hc rfl
   · exact hdel k hk root t hd o hc rfl
+
+/-! ## Where deliveries come from -/
+
+/-- Every delivery is an earlier release, or an object without a signed part. -/
+def DelivOk (es : List (Event V2 P2.Object)) : Prop :=
+  ∀ (i : Nat) (w : V2) (o : P2.Object) (t : Time), (runE es).events[i]? = some (.deliver w o t) →
+    (∀ d, Obj.Contains o d → d.auth = .none) ∨ ∃ j < i, o ∈ (runE es).releasesAt j
+
+theorem unforgeable_of (hD : DelivOk es) : (runE es).Unforgeable := by
+  intro i w o t hi o' hc u hu _
+  let P : Nat → P2.Object → Prop := fun k d => ∀ u, (runE es).signerOf d = some u →
+    ∃ j t', j < k ∧ (runE es).SendsAt u j t' ∧ d ∈ (runE es).releasesAt j
+  have hcl := (runE es).closed_of_sources P (fun _ => True)
+    (fun hle h u hs => let ⟨j, t', hj, h1, h2⟩ := h u hs; ⟨j, t', by omega, h1, h2⟩)
+    (fun _ _ _ _ _ => trivial)
+    (by
+      rintro k - o ho u hsg
+      cases he : (runE es).events[k]? with
+      | none => simp [Run.releasesAt, he] at ho
+      | some e =>
+        cases e with
+        | tick v τ =>
+          simp only [Run.releasesAt, he] at ho
+          rcases (runE es).tick_signerOf _ v τ ho with hn | hv
+          · rw [hn] at hsg; cases hsg
+          · obtain rfl := Option.some.inj (hsg.symm.trans hv)
+            exact ⟨k, τ, Nat.lt_succ_self k, Or.inl he, by simpa only [Run.releasesAt, he] using ho⟩
+        | deliver v p τ =>
+          simp only [Run.releasesAt, he] at ho
+          rcases (runE es).deliver_signerOf _ v p τ ho with hn | hv
+          · rw [hn] at hsg; cases hsg
+          · obtain rfl := Option.some.inj (hsg.symm.trans hv)
+            exact ⟨k, τ, Nat.lt_succ_self k, Or.inr ⟨p, he⟩,
+              by simpa only [Run.releasesAt, he] using ho⟩
+        | restart v τ => simp [Run.releasesAt, he] at ho)
+    (by
+      rintro k w' p τ - hk
+      rcases hD _ _ _ _ hk with h | ⟨j, hj, hr⟩
+      · left
+        intro d hd u hsg
+        simp [Run.signerOf, Obj.signer?, h d hd] at hsg
+      · exact Or.inr ⟨j, hj, trivial, hr⟩)
+  rcases hD _ _ _ _ hi with h | ⟨j, hj, hr⟩
+  · simp [Run.signerOf, Obj.signer?, h o' hc] at hu
+  · obtain ⟨k, t', hk, hks, hko⟩ := hcl j trivial o hr o' hc u hu
+    exact ⟨k, t', by omega, hks, hko⟩
+
+theorem credentials_of (hD : DelivOk es) : (runE es).Credentials := by
+  intro i w o t hi o' hc k ρ ha _
+  have hcl := (runE es).closed_of_sources
+    (fun _ d => ∀ k ρ, d.auth = .signed k ρ → k ∈ (runE es).sel ρ)
+    (fun _ => True) (fun _ h => h) (fun _ _ _ _ _ => trivial)
+    (by
+      rintro k - o ho k' ρ' ha'
+      cases he : (runE es).events[k]? with
+      | none => simp [Run.releasesAt, he] at ho
+      | some e =>
+        cases e with
+        | tick v τ =>
+          simp only [Run.releasesAt, he] at ho
+          exact (runE es).tick_selected _ v τ ho ha'
+        | deliver v p τ =>
+          simp only [Run.releasesAt, he] at ho
+          exact (runE es).deliver_selected _ v p τ ho ha'
+        | restart v τ => simp [Run.releasesAt, he] at ho)
+    (by
+      rintro k w' p τ - hk
+      rcases hD _ _ _ _ hk with h | ⟨j, hj, hr⟩
+      · exact Or.inl fun d hd k' ρ' ha' => by rw [h d hd] at ha'; cases ha'
+      · exact Or.inr ⟨j, hj, trivial, hr⟩)
+  rcases hD _ _ _ _ hi with h | ⟨j, -, hr⟩
+  · rw [h o' hc] at ha; cases ha
+  · exact hcl j trivial o hr o' hc k ρ ha
 
 end Consensus.EpbsGoldilocks.MultiNode

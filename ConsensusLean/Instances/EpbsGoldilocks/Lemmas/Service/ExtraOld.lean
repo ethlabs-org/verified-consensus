@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
@@ -154,7 +155,7 @@ private theorem cast_frame_anc (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat
 /-- **The caster stamped an extra old block above the proposer's floor no earlier than the
 freeze.** Every entry of the caster's AC block list after the cast with `X`'s root is at the
 freeze of slot `k + 1` or later. -/
-theorem extraOld_entry_late {g : Time} (hH : HealthyRun r g) {i k : Nat}
+theorem extraOld_entry_late {g : Time} (hH : RunHealthy r g) {i k : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hgB : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)
@@ -170,7 +171,7 @@ theorem extraOld_entry_late {g : Time} (hH : HealthyRun r g) {i k : Nat}
   intro e he hroot
   by_contra hlt
   replace hlt := lt_of_not_ge hlt
-  obtain ⟨hclean, ⟨avail, hadm⟩, hHl⟩ := hH
+  obtain ⟨hclean, hHl⟩ := hH
   have hv := hclean.1
   have hnc := hclean.2
   have hinj := honest_root_inj hclean.1 hclean.2
@@ -259,7 +260,7 @@ theorem extraOld_entry_late {g : Time} (hH : HealthyRun r g) {i k : Nat}
       cases he'⟩
     have hzh : evtTime r i ≤ r.2.horizon := by
       rw [evtTime_of_getElem hev]; exact (hv.in_horizon _ (List.mem_of_getElem? hev)).2
-    obtain ⟨k'', hk''i, hacc', hlt'⟩ := netService_block_of_valid hv hnc hadm hHl hzh
+    obtain ⟨k'', hk''i, hacc', hlt'⟩ := netService_block_of_valid hv hnc hHl hzh
       y k' D (honestAt_of_le (htq ▸ evtTime_mono hv (by omega) hjl) hy) (Or.inl hacc) v i hvh
       hcall le_rfl hdl hAncH
     have hdl' := (deadline_eq_of_healthy hv hHl v k'' (max_le (le_max_right _ _)
@@ -275,7 +276,7 @@ theorem extraOld_entry_late {g : Time} (hH : HealthyRun r g) {i k : Nat}
 the slot `k + 1` of an honest proposal: each was stamped no earlier than the freeze of slot
 `k + 1` in every walk input whose block entries are entries of the caster's AC block list after
 the cast (or their erasures), and has no slot-`(k + 1)` descendant in the caster's frame. -/
-theorem extraOld_late {g : Time} (hH : HealthyRun r g) {i k : Nat}
+theorem extraOld_late {g : Time} (hH : RunHealthy r g) {i k : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hgB : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)

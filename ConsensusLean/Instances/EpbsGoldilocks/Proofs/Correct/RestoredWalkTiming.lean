@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -47,7 +48,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 /-! # Named entries at a restored cast: stamped or below a current-slot block
 
 The `timing` input of `restored_cast_walk_domain_ready_of`, in the voter-set form of the
@@ -535,7 +535,7 @@ theorem restored_line_stamped_of_early_held {r : (epbsSystem ep V).Run} (clean :
 open Classical in
 /-- **At a deadline cast, a named entry is stamped or below a current-slot block.** For a cast
 at its slot's deadline `ts (s + 1) + Δ` (the caster's tick), the honest row naming `E` in the
-call store was released strictly before the deadline (`cast_row_released_before_deadline`), so its
+call store was released strictly before the deadline (`signed_row_released_before_deadline`), so its
 supporter is older (stamped, `restored_named_line_of_older_supporter`) or cast at `ts (s + 1)`
 (`row_cast_before_deadline`). That early cast targets a current-slot block `D ⪰ E`
 (`early_cast_target_slot`), held by its caster by `ts (s + 1)`, which post-stop service relays into
@@ -553,7 +553,7 @@ theorem restored_named_line_at_deadline_cast {r : (epbsSystem ep V).Run} (clean 
     (hFE : Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r (r.2.key v.signer) i p).F E)
     {Y : Beacon (Fintype.card V)} (hY : Y ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree)
     {row : Goldilocks.FG.Att (Fintype.card V)} (hrow : row ∈ Y.fgPayload)
-    (hon : r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (i + 1))) (hEr : E.root = row.T)
+    (hon : HonestRow r i row) (hEr : E.root = row.T)
     {A : State (Fintype.card V)}
     (hKeep : ∀ e ∈ (Reads.atCut r (r.2.key v.signer) i).node.ac.blocks,
       e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks) :
@@ -571,10 +571,9 @@ theorem restored_named_line_at_deadline_cast {r : (epbsSystem ep V).Run} (clean 
   obtain ⟨len, hy, e₀, he₀, -⟩ := honestHeadAt_iff.mp cast
   have hs0 : 0 < v.slot := by omega
   -- the row was released strictly before the deadline
-  obtain ⟨i', hi', t', o, ht', hsend, ho, hm⟩ := cast_row_released_before_deadline hv hq hqv hs0
-    le_rfl ((fgBeforeCall_tree_bounds y i p).2 hY) hrow hon
-  have hwi' : r.2.point.HonestAt (r.2.key row.val) (evtTime r i') :=
-    fun hf => hon (r.2.faultyAt_mono (hl.cutTime_mono (i' + 1) (i + 1) (by omega) len) hf)
+  obtain ⟨i', hi', t', o, ht', hsend, ho, hm, hwi'⟩ :=
+    signed_row_released_before_deadline hv hq hqv hs0 ((fgBeforeCall_tree_bounds y i p).2 hY) hrow
+      hon
   obtain ⟨b, k, hb, hki', hEb⟩ := released_row_supporter clean hout hsend ho hm hwi'
   rw [← hEr] at hEb
   rcases row_cast_before_deadline hv hb hki' hsend ho hm ht' with hlt | ⟨hbs, hkt⟩
@@ -652,7 +651,8 @@ current-slot block. For a deadline cast, `W` is the honestly named height entry 
 (`viable_or_named_above`, the rows being comparable with `P` through the live fast locks), whose
 line is delivered by `restored_named_line_at_deadline_cast`. Early casts are the input
 `earlyCast`. -/
-theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run}
+    (clean : CleanRun r) (hfail : FaultyShort r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -697,25 +697,18 @@ theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run} (clea
   have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1
   have hinj := honestBlocks_root_inj clean
   -- rows of the call store are comparable with `P`
-  have rows : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (i + 1)) →
-      CompatibleNodes r P ⟨row.T, .pending⟩ :=
-    fun Y hY row hrow hon => outage_replayed_row_pending_compatible clean hi.1 fast hY hrow hon
-  let tc := r.2.cutTime (i + 1)
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) tc}
-  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  have hqF : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
-    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
-  have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
+  have rows : ∀ row, HonestRow r i row → CompatibleNodes r P ⟨row.T, .pending⟩ :=
+    fun _ => outage_honest_row_compatible clean fast
+  have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, HonestRow r i row → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E Bx ∨ st.Anc Bx E := by
-    intro Y hY row hrow hrowH _ E hE hEr
+    intro _ _ row _ hrow _ E hE hEr
     have hcmp := rootsComparable_of_nodesComparable clean.1 clean.2 ⟨Bx, hst hBx, hBxr⟩
-      ⟨E, hst hE, hEr⟩ (nodesComparable_iff.mpr (rows Y hY row hrow hrowH))
+      ⟨E, hst hE, hEr⟩ (nodesComparable_iff.mpr (rows row hrow))
     rcases rootsComparable_iff.mp hcmp Bx (hHeld hBx) hBxr E (hHeld hE) hEr with h | h
     · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
     · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hBx)
-  rcases ProtocolBlocks.viable_or_named_above hr hqF hBx hTargets with
+  rcases ProtocolBlocks.viable_or_named_above hr
+      (certRows_beforeCall clean hfail hi p) hBx hTargets with
     hBv | ⟨E, hE, hBxE, hEv, -, -, Y, hY, row, hrow, hon, hrT⟩
   · exact (hBxv hBv).elim
   -- the finalized block is below `P`'s block, hence below `E`
@@ -732,7 +725,7 @@ theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run} (clea
     restored_named_line_at_deadline_cast clean hout post hq hqv cast slot awake restore
       atDeadline hE hFE hY hrow hon hrT.symm hKeep⟩
   -- `P`'s binding: the row naming `E` is comparable with `P`, and `E` is strictly above `Bx`
-  rcases rows Y hY row hrow hon with hPE | hEP
+  rcases rows row hon with hPE | hEP
   · exact hrT ▸ hPE
   exfalso
   obtain ⟨B2, -, hext2⟩ := hEP

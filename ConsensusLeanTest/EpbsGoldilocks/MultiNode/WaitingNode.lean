@@ -185,11 +185,10 @@ theorem Q.ingest_bid {L : Loc} (h : Q L) (ds : List (Wire.Item NW × Nat)) :
   split
   · exact h
   split
-  · rename_i hm; obtain ⟨i, hi, -⟩ := hm; cases hi
+  · rename_i hm; obtain ⟨i, _, _, _, hi, -⟩ := hm; cases hi
   dsimp only [oBid, Obj.msg]
-  have ha : Wire.authentic oBid (.bid bidW) := rfl
-  simp only [show Obj.mk (.signed k1 .builder) (.data (.ac (.bid bidW))) [] = oBid from rfl, ha,
-    ↓reduceIte]
+  have ha : Wire.authentic oBid (.bid bidW) ∧ oBid.carried = [] := ⟨rfl, rfl⟩
+  simp only [show Obj.mk (.signed k1 .builder) (.data (.ac (.bid bidW))) [] = oBid from rfl, ha]
   refine (h.pre (o := oBid) _ fun x hx => ?_).message _ (fun x hx => by
     cases hx; exact Relayable.noHead (Or.inl rfl))
   split at hx
@@ -207,10 +206,14 @@ theorem Q.ingest_fwd {L : Loc} (h : Q L) {o : Obj} (hm : o.msg = .data .forwarde
   split
   · exact h
   split
-  · rename_i hm'; obtain ⟨i, hi, -⟩ := hm'; rw [hm] at hi; cases hi
+  · rename_i hm'; obtain ⟨i, _, _, _, hi, -⟩ := hm'; rw [hm] at hi; cases hi
   dsimp only
   simp only [hm]
   exact h.pre (o := o) _ fun x hx => Or.inl hx
+
+/-- The item uses `k1`'s bid, so the block must carry it. -/
+theorem oItem_not_carried (env : Option (Envelope NW)) : [] ≠ Wire.carried k0 itW env := by
+  simp [Wire.carried, itW, bidW, show k1 ≠ k0 by decide]
 
 theorem Q.ingest_item {L : Loc} (h : Q L) (ds : List (Wire.Item NW × Nat)) :
     Q (Family.ingest L oItem ds) := by
@@ -224,22 +227,19 @@ theorem Q.ingest_item {L : Loc} (h : Q L) (ds : List (Wire.Item NW × Nat)) :
   · exact h
   split
   · rename_i hm
-    obtain ⟨i, hi, hm⟩ := hm
+    obtain ⟨i, _, _, _, hi, -, -, -, hm⟩ := hm
     cases hi
     rw [h.fg, show (Store.init acW.genesisPayload).blocks (Wire.parentRoot epW.genesisRoot
       itW.parent) = some GW from rfl] at hm
-    exact absurd hm.1 (by simp [itW])
+    exact absurd hm.2.1 (by simp [itW])
   have hp := h.pre (o := oItem) _ fun x hx => Or.inl hx
   dsimp only [oItem, Obj.msg, Obj.auth]
   split
   · rename_i k s digest hk hd
     obtain ⟨rfl, rfl⟩ : k0 = k ∧ (1 : Nat) = s := by cases hk; exact ⟨rfl, rfl⟩
     refine ite_of_not (P := Q) (fun hc => ?_) ?_
-    · obtain ⟨-, -, -, -, -, hb⟩ := hc
-      rcases hb with hb | ⟨x, hx, hxm, -⟩
-      · exact absurd hb (by decide)
-      · rcases List.mem_singleton.1 hx with rfl
-        cases hxm
+    · obtain ⟨-, -, -, ⟨_, env, -, -, -, hcar, -⟩, -⟩ := hc
+      exact oItem_not_carried env hcar
     · exact hp
   · exact hp
 

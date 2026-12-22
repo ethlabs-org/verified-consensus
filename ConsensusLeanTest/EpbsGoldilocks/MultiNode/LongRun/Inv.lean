@@ -114,6 +114,7 @@ structure ItemOK (it : Wire.Item pub1.n) : Prop where
   pp : it.header.parentPayload = none
   heads : ∀ v ∈ it.header.heads.held, GoodHead 0 v
   bid : it.header.bid = ⟨1, k0, it.input, 0⟩
+  evid : ∀ e ∈ it.header.paymentEvidence, ∀ w ∈ e.votes, GoodHead 0 w
 
 /-- What a node state must still contain (blocks, observations and envelopes recorded so far),
 and the objects its seen log, relay and queue may reference (at the engine: the closure of its

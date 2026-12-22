@@ -3,7 +3,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Kit
 
 @[expose] public section
 
-/-! # G4(b) conjunct 3 (`OptimisticFullRead`): a pre-GST fast lock vetoes `(b, FULL)`
+/-! # G4(b) optimistic FULL (`OptimisticFullRead`): a pre-GST fast lock vetoes `(b, FULL)`
 
 AC-level obstruction; full-run counterexample open. The AC-level regression of the M3 plan's
 §2.1 FULL variant, with an older conflicting target instead of a second slot-`s` proposal. Slots
@@ -25,7 +25,7 @@ candidate (C3 admits a status child of an older beacon).
   slot-12 proposer holds it and its declaration merges it back, so every successor view holds
   both of `f`'s votes.
 * `successor_walk_full`: with `f` a wildcard on both sides and a strict PTC YES majority for `b`
-  (which `PromptHeads` with `full = some b` supplies), the slot-12 walk from `(P, PENDING)` takes
+  (which the strengthened rows no longer assume), the slot-12 walk from `(P, PENDING)` takes
   `P` FULL, enters `b` and takes `b` FULL: the honest successors build and vote on `(b, FULL)`
   while `L` vetoes it. -/
 

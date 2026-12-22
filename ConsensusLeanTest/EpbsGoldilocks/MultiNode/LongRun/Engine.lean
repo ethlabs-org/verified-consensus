@@ -57,6 +57,15 @@ noncomputable def itemOf (L : Loc) (s : Nat) : Wire.Item pub1.n :=
       L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
   | none => ⟨none, 1, 0, [], ⟨none, ⟨1, k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
+/-- The item of a proposal result. -/
+theorem itemOf_some {L : Loc} {s : Nat} {d} {hd : Header pub1.n}
+    (h : (propRes L).2 = some (d, hd)) : itemOf L s =
+      let evidence := AC.proposalEvidence sp1 (eraseState L.node.ac)
+        (eraseFrame (Node.frame L.node)) L.time
+      ⟨Wire.parentRef ep1.genesisRoot d.head.root, s, L.node.ac.input,
+        L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩ := by
+  unfold itemOf; rw [h]
+
 /-- From a phase-0 state, the slot-1 item binds genesis EMPTY. -/
 theorem itemOf_ok {it' : Wire.Item pub1.n} {L : Loc} (h : Inv it' false T R L)
     (hs : sp1.slot L.time = 1) : ItemOK (itemOf L 1) := by
@@ -74,11 +83,38 @@ theorem itemOf_ok {it' : Wire.Item pub1.n} {L : Loc} (h : Inv it' false T R L)
       · exact htree _ hm
       · rw [hm, Node.frame, hfg]; rfl
     have hbid := proposal_bid (sp := sp1) heq (fun b hb => (h.offk.2 b hb).trans h.offk.1.symm)
-    refine ⟨?_, rfl, ?_, hpp, hgood, ?_⟩
+    refine ⟨?_, rfl, ?_, hpp, hgood, ?_, fun e he w hw => ?_⟩
     · simp [hroot, Wire.parentRef, ep1]
     · rw [hfg]; rfl
     · rw [hbid, hs, show (eraseState L.node.ac).proposerKey = k0 from h.offk.1]; rfl
-  · exact ⟨rfl, rfl, rfl, rfl, by simp, rfl⟩
+    · obtain ⟨τ, hτ⟩ := proposalEvidence_pooled (sp := sp1) e he w hw
+      exact h.clean.heads _ hτ
+  · exact ⟨rfl, rfl, rfl, rfl, by simp, rfl, by simp⟩
+
+theorem objGood_mk {ph : Bool} {a : Auth pub1.n Role}
+    {m : Model.Msg (Wire.Item pub1.n) (Wire.Body pub1.n)}
+    {cs : List (Wire.Object pub1.n)} (hm : MsgGood it ph m) (hcs : ∀ o ∈ cs, ObjGood it ph o)
+    (ha : ∀ i, m = .item i → a = .signed k0 (.proposer 1)) :
+    ObjGood it ph (Obj.mk a m cs) := by
+  intro x hx
+  rw [Obj.parts_eq] at hx
+  rcases List.mem_cons.1 hx with rfl | hx
+  · exact ⟨hm, ha⟩
+  · obtain ⟨c, hc, hx⟩ := List.mem_flatMap.1 hx
+    exact hcs c hc x hx
+
+/-- What the proposed item carries is good: only the votes of its payment evidence. -/
+theorem carried_good {it : Wire.Item pub1.n} (hit : ItemOK it) :
+    ∀ o ∈ Wire.carried k0 it none, ObjGood it true o := by
+  intro o ho
+  unfold Wire.carried at ho
+  rw [hit.atts, hit.bid] at ho
+  simp only [Option.toList_none, List.map_nil, List.nil_append, ↓reduceIte, List.mem_flatMap,
+    List.mem_map, Wire.evidenceVotes, Finset.mem_sort] at ho
+  obtain ⟨e, he, w, hw, rfl⟩ := ho
+  exact objGood_mk (m := .data (.ac (.head w))) (cs := [])
+    ⟨hit.evid e he w hw, by simp, by simp, by simp, by simp, by simp⟩ (by simp)
+    (fun _ h => by cases h)
 
 theorem Inv.act_propose {L : Loc} {s : Nat} (h : Inv (itemOf L s) true T R L) :
     Inv (itemOf L s) true T R (Family.act L (.propose s)).1 ∧
@@ -99,9 +135,14 @@ theorem Inv.act_propose {L : Loc} {s : Nat} (h : Inv (itemOf L s) true T R L) :
   · rename_i d hd heq
     refine ⟨hN, fun c hc => ?_⟩
     rw [List.mem_singleton] at hc; subst hc
-    refine ⟨⟨rfl, ?_⟩, fun o ho => h.seen o (List.mem_filter.1 ho).1⟩
-    unfold itemOf
-    rw [show (propRes L).2 = some (d, hd) from heq]
+    have hi := itemOf_some (s := s) heq
+    have hit := h.item rfl
+    refine ⟨⟨rfl, hi.symm⟩, fun o ho => carried_good hit o ?_⟩
+    have hpp : hd.parentPayload = none := by have := hit.pp; rwa [hi] at this
+    dsimp only at ho
+    rw [hpp, h.key] at ho
+    rw [hi]
+    exact ho
 
 /-! ## Engine steps -/
 
@@ -109,19 +150,6 @@ theorem digests_ok (o : P1.Object) : ∀ i d, (i, d) ∈ digests (P := P1) hash1
   intro i d h
   obtain ⟨_, -, hx⟩ := List.mem_map.1 h
   cases hx; rfl
-
-theorem objGood_mk {ph : Bool} {a : Auth pub1.n Role}
-    {m : Model.Msg (Wire.Item pub1.n) (Wire.Body pub1.n)}
-    {cs : List (Wire.Object pub1.n)} (hm : MsgGood it ph m) (hcs : ∀ o ∈ cs, ObjGood it ph o)
-    (ha : ∀ i, m = .item i → a = .signed k0 (.proposer 1)) :
-    ObjGood it ph (Obj.mk a m cs) := by
-  intro x hx
-  rw [Obj.parts_eq] at hx
-  rcases List.mem_cons.1 hx with rfl | hx
-  · exact ⟨hm, ha⟩
-  · obtain ⟨c, hc, hx⟩ := List.mem_flatMap.1 hx
-    exact hcs c hc x hx
-
 
 /-- The objects the engine node has seen, as the sync set. -/
 def Rs (R : Req) (seen : List P1.Object) : Req := {R with objs := {x | x ∈ closure seen}}

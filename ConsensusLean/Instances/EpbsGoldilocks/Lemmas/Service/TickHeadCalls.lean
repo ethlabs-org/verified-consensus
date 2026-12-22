@@ -48,7 +48,7 @@ theorem PendItems.ingest {L : Local ep p} (h : PendItems L) (o : Object p.n)
     · rcases List.mem_append.mp he with he | he
       · exact h e he
       · obtain rfl := List.mem_singleton.mp he
-        obtain ⟨i, hi, -⟩ := hm
+        obtain ⟨i, _, _, _, hi, -⟩ := hm
         exact ⟨i, hi⟩
   · exact h.of_sub (by rw [ingest_pending_of_not_missing L ds hm])
 
@@ -133,7 +133,7 @@ theorem ingestLog_head (L : Local ep p) (o : Object p.n) (ds : List (Item p.n ×
         subst hcm
         cases hc
         cases hm
-        exact ⟨rfl, ha⟩
+        exact ⟨rfl, ha.1⟩
       · cases he
     | fg a =>
       dsimp only at he
@@ -371,7 +371,7 @@ theorem eventLog_tick_head_own {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
     b.signer = r.2.ownKey y := by
   have hP : PendItems (Reads.atCut r y j) := by
     intro q hq
-    rcases (pendingOK_iff _).mp (pendingOK_atCut hv y j).1 q hq with ⟨i, hi, -⟩ | hs
+    rcases (pendingOK_iff _).mp (pendingOK_atCut hv y j).1 q hq with ⟨i, _, _, _, hi, -⟩ | hs
     · exact ⟨i, hi⟩
     · obtain ⟨i, -, hi, -, -⟩ := (stale_iff _ _).mp hs
       exact ⟨i, hi⟩

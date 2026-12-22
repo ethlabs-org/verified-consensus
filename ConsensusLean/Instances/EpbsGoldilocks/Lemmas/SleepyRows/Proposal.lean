@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeenKnown
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 import ConsensusLean.Lemmas.Model.Candidates
@@ -277,15 +278,14 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
       rw [ite_eq_right (not_not.mpr hjoin)] at hp
       cases hp
   obtain ⟨d, h⟩ := dh
-  let cs := mid.st.seen.filter fun o => o.auth ≠ .none
   let ev := AC.proposalEvidence (Family.params mid.st) (eraseState mid.st.node.ac)
     (eraseFrame (Goldilocks.Node.frame mid.st.node)) mid.st.time
   let it : Wire.Item (Fintype.card V) := ⟨Wire.parentRef ep.genesisRoot d.head.root, s,
     mid.st.node.ac.input, mid.st.node.fg.proposalAttestations d.head,
     {h with paymentEvidence := ev}⟩
-  have hact : (Family.act mid.st (.propose s)).2 = [(.item it, cs)] := by
+  obtain ⟨cs, hact⟩ : ∃ cs, (Family.act mid.st (.propose s)).2 = [(.item it, cs)] := by
     simp only [Family.act, hdh]
-    rfl
+    exact ⟨_, rfl⟩
   let obj : Wire.Object (Fintype.card V) := .mk (.signed k (.proposer s)) (.item it) cs
   have hsel : r.2.ownKey v ∈ r.2.sel (P.role (.propose s)) := by rw [hkv]; exact hk
   have hcand : r.2.signedMsgs v (.propose s) (Family.act mid.st (.propose s)).2 = [obj] := by
@@ -311,7 +311,9 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
     (SeenKnown.clock r (seenKnown_atCut r v i) t _)
   have hrel : releasable mid.seen obj = true := by
     refine List.all_eq_true.mpr fun z hz => decide_eq_true ?_
-    have hz' : z ∈ mid.st.seen := (List.mem_filter.mp hz).1
+    have hz' : z ∈ mid.st.seen :=
+      propose_carried_seen hv hi (ds₁ := [.tick t]) (duties_at_slot r.1 s hs) _
+        (hact ▸ List.mem_singleton_self _) z hz
     exact SeenKnown.seen_closure r hknown hz'
   have hstep : obj ∈ (r.2.dutyStep v mid (.propose s)).2 := by
     rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hsel, hcand]

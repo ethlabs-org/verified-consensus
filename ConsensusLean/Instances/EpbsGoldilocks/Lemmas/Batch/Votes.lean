@@ -14,30 +14,7 @@ namespace Consensus.EpbsGoldilocks
 
 open Model
 
-private theorem signer_of_participants {n : Nat} {D : Declaration n Node} {k : Fin n}
-    (hk : k ∈ D.participants) : ∃ a ∈ D.held, a.signer = k := by
-  classical
-  exact Finset.mem_image.mp hk
-
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-
-/-- Authentic HEAD objects in the observed log have an assigned signer. This is the
-wire-to-tally boundary: the adapter supplies a signed witness for each held ballot. -/
-theorem participants_subset_seats {r : (epbsSystem ep V).Run} (hv : r.2.ExecutionValid)
-    {s : Nat} {D : Declaration (Fintype.card V) Node}
-    (backed : ∀ a ∈ D.held, a.slot = s ∧ ∃ o ∈ r.2.Observed,
-      o.msg = .data (.ac (.head a)) ∧ Wire.authentic o (.head a)) :
-    D.participants ⊆ r.2.sel (.c1 s) := by
-  intro k hk
-  obtain ⟨a, ha, rfl⟩ := signer_of_participants hk
-  obtain ⟨hs, o, ho, hm, hab⟩ := backed a ha
-  have hauth : o.auth = .signed a.signer (.c1 a.slot) := hab
-  rw [← hs]
-  apply r.2.selected_of_observed hv ho (Obj.Contains.refl _) hauth
-  intro b hb
-  rw [hm] at hb
-  cases hb
-  rfl
 
 private theorem stamp_le_of_entry {α : Type} {entries : List (α × Time)} {ok : α → Prop}
     {a : α} {u : Time} (hm : (a, u) ∈ entries) (ha : ok a) :

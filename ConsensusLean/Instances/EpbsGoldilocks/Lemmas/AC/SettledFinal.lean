@@ -383,22 +383,25 @@ theorem Calm.pendOK {R : Nat → Prop} {L U : Local ep p} (h : Calm R L U)
   · by_cases hmU : missingDependency U e.1
     · exact Or.inl hmU
     · right
-      obtain ⟨i, hi, hmi⟩ := hm
+      obtain ⟨i, k, s, env, hi, ha, hE, hcar, hmi⟩ := hm
       have hsl := hs e heL i hi
       unfold missingDependency at hmU
       rw [g] at hmU
       revert hmi hmU
       cases hb : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-      | none => intro hmU _; exact absurd ⟨i, hi, by rw [hb]; trivial⟩ hmU
+      | none =>
+        intro hmU _
+        exact absurd ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hb]; trivial⟩ hmU
       | some P =>
         intro hmU hmi
         have hready : ReadyPayload P U.node.ac.holds U.node.ac.sampled id := by
-          by_contra hc; exact hmU ⟨i, hi, by rw [hb]; exact ⟨hmi.1, hc⟩⟩
+          by_contra hc
+          exact hmU ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hb]; exact ⟨hmi.1, hmi.2.1, hc⟩⟩
         obtain ⟨Q, hQh, hQb, hQs⟩ := hready
         have hroot : R P.root := by
           rcases ho Q hQh with hQ | hQ
           · rcases hsm Q hQs with hQ' | hQ'
-            · exact absurd ⟨Q, hQ, hQb, hQ'⟩ hmi.2
+            · exact absurd ⟨Q, hQ, hQb, hQ'⟩ hmi.2.2
             · rw [← hQb.2.2.1]; exact hQ'
           · rw [← hQb.2.2.1]; exact hQ
         have hPr : P.root = parentRoot ep.genesisRoot i.parent :=

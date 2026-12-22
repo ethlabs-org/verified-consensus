@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalizedBefore
@@ -25,17 +26,19 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **The finalized tip of an honest cut store, two slots after the candidate, is below it in the
 honest tree.** -/
 theorem finalized_anc_candidate_run_two (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
+    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
     (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 2) :
@@ -64,11 +67,11 @@ open FGProjection.RunCuts
 locks only up to the cut before the event. -/
 theorem finalized_anc_candidate_before_two (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
+    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
     (hj : j + 1 ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime (j + 1)))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hbj : b ∈ (Reads.atCut r y (j + 1)).node.fg.tree)

@@ -87,7 +87,7 @@ private theorem HeldFullParents.ingest {L : Family.Local ep p} (h : HeldFullPare
   next => exact h
   next item hitem =>
     split
-    next k slot digest _ _ =>
+    next k slot digest hauth _ =>
       split
       next hadm =>
         let B := item.beacon ep.genesisRoot digest k
@@ -127,12 +127,12 @@ private theorem HeldFullParents.ingest {L : Family.Local ep p} (h : HeldFullPare
             cases hc
             have hu : u = Wire.parentRoot ep.genesisRoot item.parent := Option.some.inj hp.symm
             subst u
-            obtain ⟨P, hP, _⟩ := hadm.2.2.2.1
+            obtain ⟨P, env, hP, -, hE, hcar, hbinds⟩ := hadm.2.2.2.1
             refine ⟨P, old hP, fun hd => ?_⟩
             have hready : ReadyPayload P L.node.ac.holds L.node.ac.sampled id := by
               by_contra hn'
               apply hdep
-              exact ⟨item, hitem, by rw [hP]; exact ⟨hd, hn'⟩⟩
+              exact ⟨item, _, _, env, hitem, hauth, hE, hcar, by rw [hP]; exact ⟨hbinds, hd, hn'⟩⟩
             obtain ⟨e, ⟨t, ht⟩, hbind, _⟩ := hready
             exact ⟨e, ⟨t, he ht⟩, hbind⟩
           · rw [hy, hb, Function.update_of_ne hroot] at hc

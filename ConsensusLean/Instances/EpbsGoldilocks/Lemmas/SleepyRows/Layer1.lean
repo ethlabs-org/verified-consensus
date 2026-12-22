@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullCoverProof
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
@@ -17,7 +19,7 @@ variable (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **`SleepyLayer1` without event safety and read extension.** -/
 structure SleepyLayer1Rest : Prop where
-  frames : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → AnchoredFrames r
+  frames : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → AnchoredFrames r
   OutputProvenance : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ y i, HonestCut r y i →
     let c := confirmedReadAtCut r y i
     let L := Reads.atCut r y i
@@ -28,7 +30,7 @@ structure SleepyLayer1Rest : Prop where
     ∃ R ∈ Φ.tree, eraseBlock R = B ∧ (R.root = ep.genesisRoot ∨ Φ.Anc R Φ.F ∨
       ∃ j q x, Earlier j q i p ∧ r.2.point.HonestAt y (evtTime r j) ∧ ConfirmedEvent r y j q x ∧
         RunExtends r ⟨R.root,.pending⟩ x)
-  ProposalCoverage : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+  ProposalCoverage : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
     AnchoredFrames r → ∀ i B, Proposed ep r i B →
     let t := evtTime r i
     ReadyRead ep r (r.2.key B.proposer) t → r.2.point.HonestAt (r.2.key B.proposer) (t + r.1.ΔAC) →
@@ -39,7 +41,8 @@ variable {ep V}
 
 /-- **`SleepyLayer1` from its remaining fields**: event safety is `sleepy_eventSafety` and read
 extension is the Sleepy invariant's (`sleepyInvariant_of_sleepy`). -/
-theorem sleepyLayer1_of_rest (h : SleepyLayer1Rest ep V) : SleepyLayer1 ep V where
+theorem sleepyLayer1_of_rest (h : SleepyLayer1Rest ep V) :
+    AnyRule.SleepyLayer1 ep V where
   frames := h.frames
   EventSafety := fun _ hrun hsvc hfr => sleepy_eventSafety hrun hsvc hfr
   OutputProvenance := h.OutputProvenance

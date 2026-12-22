@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
@@ -48,6 +50,8 @@ lock-slot bound, instead of the holder's cut (`prevSlotLock_comparable_of_writer
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family
 open FGProjection.RunCuts (HeldBlocks)
@@ -400,8 +404,7 @@ lock (`highLock_F_split`, the status-line domain), and the proposer cover runs f
 read (`writer_tickPre_fast`) with the tick state's node chain and lock-slot bound. -/
 theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j' s : Nat}
-    {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j' + 1)
     (hCH : C ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key C.proposer) i)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z)
@@ -417,7 +420,7 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hpos : 0 < C.slot := by omega
   have hcoh := heldBlocks_coherent hv hnc
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-  have hnet := hD.2.2.2.1.1
+  have hnet := hD.reset.net
   have hcall : IsCall r (r.2.key C.proposer) i := Family.tick_isCall hv hC.1
   have hil : i < r.2.events.length := hcall.1
   have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
@@ -431,7 +434,7 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by linarith))
   have hgw : g ≤ slotStart r (C.slot - 1) := by
     rw [show C.slot - 1 = s by omega]; exact hg
-  have hrs := restarts_le_of_healthy hv hD.2.2.1 hg (r.2.key C.proposer) i
+  have hrs := restarts_le_of_healthy hv hD.healthy hg (r.2.key C.proposer) i
   have hgst := gstSlot_add_le_of_drained hD
   rw [toNat_max_ediv g _ (by positivity)] at hgst
   have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
@@ -481,19 +484,19 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hnt : r.2.cutTime (j + 1) < slotStart r C.slot := by rw [hjt]; exact hts
   have hJ : ∀ σ, σ ≤ l.slot → JointLock r σ l (j + 1) := fun σ hσ =>
     jointLock_iff.mpr (Or.inr ⟨v, j, t, pre, post, rfl, he, hw, hds, hvt, hl, hlf, hσ⟩)
-  by_cases hH : HighAt r (resetHeight r g) l.target.root
+  by_cases hH : HighAt r rh l.target.root
   swap
   · exact fastLock_comparable_of_seed_joint hv hnc hFk
-      (seedCarry_at_proposal hv hnc hD hAdm hC hs hij hCH hcut hy hz) (hJ _ (by omega)) hjl hnt
+      (seedCarry_at_proposal hv hnc hD hC hs hij hCH hcut hy hz) (hJ _ (by omega)) hjl hnt
       (by omega) hH
-  have hlH : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l (j + 1) :=
+  have hlH : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l (j + 1) :=
     highLock_iff.mpr ⟨hJ _ (by omega), hH⟩
   have hsz : 4 * r.1.ΔAC * l.slot + 3 * r.1.ΔAC ≤ z := by
     have h1 : (4 * r.1.ΔAC * l.slot : Time) + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * C.slot := by
       have : ((l.slot : Int) + 1) ≤ (C.slot : Int) := by exact_mod_cast hls.le
       nlinarith
     linarith
-  have hFl := highLock_F_split hv hnc hD hAdm hC hy hz hlH hjl hnz hls.le
+  have hFl := highLock_F_split hv hnc hD hC hy hz hlH hjl hnz hls.le
   -- the domain at a target block above `F`, from its status line and the counted ballot
   have hDom : (∃ R ∈ (Reads.atCut r y i).node.fg.tree, R.root = l.target.root ∧
       (Reads.atCut r y i).node.fg.Anc (Reads.atCut r y i).node.fg.F R) →
@@ -506,21 +509,22 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
           (proposalRead ep r i y (4 * r.1.ΔAC * C.slot)).node)).tree x := by
     rintro ⟨R', hR', hR'r, hFR'⟩
     have hR'H : R' ∈ HonestBlocks r := store_subset_honestBlocks hv hil.le hyi hR'
-    have hL := heldStatusLine_of_highLock hv hnc hD hAdm hlH hjl hnz hsz hR'H hR'r hil.le hiz
+    have hL := heldStatusLine_of_highLock hv hnc hD hlH hjl hnz hsz hR'H hR'r hil.le hiz
     have hheld (w' : V) (m : Nat) : (Reads.atCut r w' m).node.fg.tree ⊆ HeldBlocks r :=
       fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w', m, h⟩
-    have hh : resetHeight r g + 1 ≤ ((Reads.atCut r y i).node.fg.σ R'.root).h := by
+    have hh : rh + 1 ≤ ((Reads.atCut r y i).node.fg.σ R'.root).h := by
       obtain ⟨x, i', -, -, X, hX, hXr, hXh⟩ := highAt_iff.mp hH
       obtain rfl : X = R' := hcoh.1 (hheld x i' hX) (hheld y i hR') (hXr.trans hR'r.symm)
       rw [ProtocolBlocks.σ_eq_of_mem (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
         (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1 hcoh.1 (hheld x i') (hheld y i)
         hX hR'] at hXh
       omega
-    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.2.2.1
+    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
       (g_le_floor g (4 * r.1.ΔAC) (by positivity))
     obtain ⟨-, c, jc, -, hc, hcs, hext, -, -⟩ :=
       refinedCountedBefore_of_run_horizon hv hF3 l (j + 1) (highLock_iff.mp hlH).1
-    exact proposerDomain_of_statusLine hv hnc hAdm.1 hAdm.2 hD hC hpos hy hz hgw hc
+    exact proposerDomain_of_statusLine hv hnc (relayed_of_valid hv).1 (relayed_of_valid hv).2 hD hC
+      hpos hy hz hgw hc
       (by omega) hext hR'r hL hR' hFR' hh
   -- the lock's writing read, at or before the tick, optimistic as it is before `ts(C.slot)`
   obtain ⟨j₁, hj₁j, q, hq, hqs, hp, -, ⟨x', hc, hx'⟩, -⟩ :=
@@ -551,8 +555,7 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
 `ts(C.slot)` is root-comparable with the honest proposal `C` (`tickPreLock_comparable`). -/
 theorem tickPre_prevSlot_roots_early (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j' s : Nat}
-    {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j' + 1)
     (hCH : C ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key C.proposer) i)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z) :
@@ -563,7 +566,7 @@ theorem tickPre_prevSlot_roots_early (hv : (epbsSystem ep V).Valid r) [Nonempty 
       ∀ l ∈ (Family.tickPre r v j t pre).1.st.node.ac.locks, l.fast = true →
         l.slot + 1 = C.slot → RootsComparable r l.target.root C.root := by
   intro v j t pre post he hw hds hvt hts l hl hlf hls
-  have hcmp := tickPreLock_comparable hv hnc hD hAdm hC hs hij hCH hcut hy hz he hw hds hvt hts
+  have hcmp := tickPreLock_comparable hv hnc hD hC hs hij hCH hcut hy hz he hw hds hvt hts
     hl hlf hls
   -- the target's block, held by the tick state, is honest
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1

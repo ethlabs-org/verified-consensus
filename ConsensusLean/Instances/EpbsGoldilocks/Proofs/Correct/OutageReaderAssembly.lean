@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderLaterCasts
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageFirstRestoredCast
@@ -26,8 +26,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 /-- Read protection for the slotted source branch, using the reader's selected awake gate.
 The source split and the joint producer run before this assembly. -/
 theorem outage_read_point_of_selected_gate {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {σ : Nat} {P : Node}
-    (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+    {T b₀ b₁ t : Time} {x y : V} {σ : Nat} {P : Node}
+    (clean : CleanRun r) (hfail : FaultyShort r) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (kernel : PrefixKernel r b₀)
     (hx : ReadyRead ep r x T) (ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t)
     (origin : OriginBy r b₀ σ P) (sourceStart : 4 * r.1.ΔAC * σ ≤ T)
@@ -62,8 +62,9 @@ theorem outage_read_point_of_selected_gate {r : (epbsSystem ep V).Run}
     exact h.trans (add_le_add_left hle _)
   obtain ⟨j, e, ℓ, hjk, hjt, hev, he0, hc, -, -, -, -, -, -, -, hpost, hpreL, hpreR,
     hframe⟩ := regular_gate_logged hv s hs₂ hy.2.1 hy.2.2.1 haw
-  have first := outage_first_restored_cast r hn clean adm hout pre post kernel hx
-  obtain ⟨cover, anchor⟩ := outage_reader_gate_of_lines clean adm hout pre post kernel origin below
+  have first := outage_first_restored_cast r hn clean hfail hout pre post kernel hx
+  obtain ⟨cover, anchor⟩ := outage_reader_gate_of_lines clean hfail hout pre post kernel origin
+      below
     sourceStart hx hy ht hrestore hs₂ hjk hev he0 hc hframe
     (fun u hu h => haw u hu (h.trans hs₂)) (outageFirstCastAt_iff.mpr first) joint
   have later := outage_reader_later_of_dispatch clean hout post hy hrestore hev hn
@@ -71,8 +72,8 @@ theorem outage_read_point_of_selected_gate {r : (epbsSystem ep V).Run}
       let cut := joint.2 i (emittedAt_lt_length hv hem).le
       first v i d hem hslot hid hdh hw hs hready cut.1 cut.2.1) joint.1
   have fin := nodesComparable_iff.mpr
-    (outage_reader_floors r clean adm hout pre post hx ht hy (joint.2 _ hk.1).2.1 _ le_rfl)
-  have head := outageReaderHead_of_lines clean adm hout pre post hx ht hy joint
+    (outage_reader_floors r clean hfail pre post hx ht hy (joint.2 _ hk.1).2.1 _ le_rfl)
+  have head := outageReaderHead_of_lines clean hfail hout pre post hx ht hy joint
   let k := ((epbsSystem ep V).trace r).endCut t
   let a := confirmedRead r x T
   change RunExtends r a (confirmedReadAtCut r y k)
@@ -115,8 +116,8 @@ theorem outage_read_point_of_selected_gate {r : (epbsSystem ep V).Run}
 /-- Discharge the source split before assembling the selected reader gate. The joint producer
 is only invoked on the slotted branch; the two genesis-pending cases do not need it. -/
 theorem outageReadPoint_of_joint
-    (produce : ∀ {r : (epbsSystem ep V).Run} {avail T b₀ b₁ x},
-      CleanRun r → Relayed r avail → OutagePolicy r T b₀ b₁ →
+    (produce : ∀ {r : (epbsSystem ep V).Run} {T b₀ b₁ x},
+      CleanRun r → FaultyShort r → OutagePolicy r T b₀ b₁ →
       ACServiceBefore r b₀ → PostStopService r b₁ → ReadyRead ep r x T →
       PrefixKernel r b₀ → ∀ {σ : Nat} {P : Node},
       OriginBy r b₀ σ P → 4 * r.1.ΔAC * σ ≤ T →
@@ -135,9 +136,9 @@ theorem outageReadPoint_of_joint
           let Φ := Goldilocks.Node.frame L.node
           ∀ l ∈ L.node.ac.locks, (Family.params L).slot L.time ≤ l.expiry →
             (∃ B ∈ Φ.tree, B.root = l.target.root) → CompatibleNodes r a l.target))) :
-    OutageReadPoint ep V := by
-  refine ⟨fun r avail T b₀ b₁ hv hnc adm hout pre post x hx t ht y hy => ?_⟩
-  have clean : CleanRun r := ⟨hv, hnc⟩
+    AnyRule.OutageReadPoint ep V := by
+  refine ⟨fun r T b₀ b₁ clean hfail hout pre post x hx t ht y hy => ?_⟩
+  have hv := clean.1
   have hk : HonestCut r y (((epbsSystem ep V).trace r).endCut t) :=
     ⟨Nat.findGreatest_le _, fun hf => hy.2.2.1 (r.2.faultyAt_mono (cutTime_endCut_le hv hy.1) hf)⟩
   have hb : b₀ ≤ r.2.horizon := by
@@ -146,12 +147,12 @@ theorem outageReadPoint_of_joint
     have := r.1.ΔAC_pos
     linarith
   obtain ⟨kernel, eq | below | ⟨σ, P, origin, sourceStart, below⟩⟩ :=
-    outage_reader_source clean adm hout hb pre hx
+    outage_reader_source clean hfail hout hb pre hx
   · rw [eq]
     exact genesis_le_confirmed hv hk
   · exact below.trans (genesis_le_confirmed hv hk)
-  · have joint := produce clean adm hout pre post hx kernel origin sourceStart below
-    exact outage_read_point_of_selected_gate clean adm hout pre post kernel hx ht hy
+  · have joint := produce clean hfail hout pre post hx kernel origin sourceStart below
+    exact outage_read_point_of_selected_gate clean hfail hout pre post kernel hx ht hy
       origin sourceStart below joint
 
 end Consensus.EpbsGoldilocks.Correct

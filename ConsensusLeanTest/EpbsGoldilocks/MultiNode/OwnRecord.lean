@@ -15,14 +15,13 @@ Byzantine:
 * `own_release_skips_carried_after_restart`. Node `k1` receives a wrapper `oW` signed by `k0`
   that carries `k0`'s slot-2 item `x` whose parent, `k0`'s slot-1 item `P`, it does not hold: `x`
   waits in `pending`, `oW` is seen. A restart clears `pending`. `P` arrives and is admitted;
-  nothing retries `x`. Its own slot-3 proposal carries `oW`, and recording it leaves `x`
-  unadmitted although `x`'s parent is now held: `x` waits until it is served again. (Replaying
-  the carried parts would accept the foreign `x` before the node's own proposal, at the time of
-  that proposal: a same-time FG call ahead of the tick's own block, claims C0.4.) The
-  run-level shape: two validators, `k0` faulty, `P` at slot 1, `x` at slot 2, `k1` asleep at
-  time 8, restarting at 9, proposing slot 3 at 12.
+  nothing retries `x`. Its own slot-3 proposal includes an attestation of `k0`, so it carries the
+  attestation's object. Recording it processes the proposal alone: the attestation's object stays
+  unseen, and `x` unadmitted although its parent is now held, until each is served. (Replaying
+  the carried parts would be a same-time FG call ahead of the tick's own block, claims C0.4.)
 * `own_sample_retries_pending`. Node `k0` has admitted its slot-1 item `P` on genesis. A pending
-  slot-2 item of `k1` that binds `P` FULL waits for `P`'s envelope. Node `k0` (`P`'s builder)
+  slot-2 item of `k1` that binds `P` FULL, queued with the envelope it carries, waits for the
+  payload. Node `k0` (`P`'s builder)
   records its own envelope; its receipt stamps the payload, and the retry after it admits the
   item.
 * `own_sample_future_child_ignored`. The same item retried at time `4`, a slot before its own:
@@ -30,11 +29,9 @@ Byzantine:
   copy delivered in its slot is processed normally.
 * `future_head_ignored_then_admitted`. A HEAD ballot of the next slot is ignored on receipt,
   without being seen, and a copy delivered in its slot is seen and handled.
-* `receive_skips_deferred_parts`. A slot-2 item `x` waiting for its parent carries a slot-3 item
-  `f`, ignored at delivery at time `8`. The receive duty of the tick of time `12`, before `.attest`,
-  does not process `x`'s parts again, so `f` stays unseen and unstored (before deferred items
-  were kept apart from fresh deliveries, it was admitted there: a same-time FG call ahead of the
-  tick's `.attest`).
+* `receive_skips_deferred_parts`. A slot-2 item `x` waiting for its parent carries a slot-3 HEAD
+  ballot `f` that its payment evidence names, ignored at delivery at time `8`. The receive duty of
+  the tick of time `12`, before `.attest`, does not process `x`'s parts again, so `f` stays unseen.
 * `deferred_item_retried_when_parent_lands`. Without a restart, the waiting `x` is taken by the
   retry after its parent `P` is delivered and admitted: it is seen and the queue is empty (no FG
   store lookup is claimed). -/
@@ -158,7 +155,7 @@ theorem ingest_missing {L : Loc} {o : Wire.Object pub2.n} (hn : o ∉ L.seen)
       if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]} := by
   classical
   have hw : ¬ Wire.Forwarding o := by
-    obtain ⟨i, hi, -⟩ := hm
+    obtain ⟨i, _, _, _, hi, -⟩ := hm
     rintro ⟨_, h | ⟨_, h⟩⟩ <;> rw [hi] at h <;> cases h
   unfold Family.ingest
   rw [ite_eq_right_of_eq_false _ _ (eq_false hw)]
@@ -175,7 +172,8 @@ theorem ingest_forwarded {L : Loc} {o : Wire.Object pub2.n} (hn : o ∉ L.seen)
     (eq_false (by rintro ⟨_, h | ⟨_, h⟩⟩ <;> rw [ho] at h <;> cases h))]
   rw [ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_right_of_eq_false _ _
     (eq_false (Family.not_futureSlot_of_msg _ (by simp [ho]) (by simp [ho]) (by simp [ho]))),
-    ite_eq_right_of_eq_false _ _ (eq_false (by rintro ⟨i, hi, -⟩; rw [ho] at hi; cases hi))]
+    ite_eq_right_of_eq_false _ _ (eq_false (by
+      rintro ⟨i, _, _, _, hi, -⟩; rw [ho] at hi; cases hi))]
   dsimp only
   rw [ho]
   exact ⟨rfl, rfl, rfl⟩
@@ -246,11 +244,11 @@ theorem ingest_admit {L : Loc} {o : Wire.Object pub2.n} {i : Wire.Item pub2.n} {
     (ha : o.auth = .signed k (.proposer s)) (hd : ds.lookup i = some d)
     (hc : (L.node.fg.blocks (i.beacon ep2.genesisRoot d k).root).isNone ∧ i.slot = s ∧
       i.header.bid.slot = s ∧
-      (∃ P, L.node.fg.blocks (Wire.parentRoot ep2.genesisRoot i.parent) = some P ∧
-        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts,
-        x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-      (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid))) :
+      (∃ P env, L.node.fg.blocks (Wire.parentRoot ep2.genesisRoot i.parent) = some P ∧
+        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest) ∧
+        Wire.EnvelopeFor ep2.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      ∀ a ∈ i.atts, a.WellFormed) :
     o ∈ (Family.ingest L o ds).seen ∧ fgOf (Family.ingest L o ds) =
       if sp2.toParams.slotOf L.time < i.slot then fgOf L else
         ((fgOf L).onBlock (i.beacon ep2.genesisRoot d k)).getD (fgOf L) := by
@@ -274,7 +272,8 @@ open Classical in
 the FG store stay. -/
 theorem ingest_data {L : Loc} {o : Wire.Object pub2.n} {m : Message pub2.n} (hn : o ∉ L.seen)
     (hf : ¬ Family.futureSlot L o)
-    (hm : o.msg = .data (.ac m)) (ha : Wire.authentic o m) (ds : List (Wire.Item pub2.n × Nat)) :
+    (hm : o.msg = .data (.ac m)) (ha : Wire.authentic o m ∧ o.carried = [])
+    (ds : List (Wire.Item pub2.n × Nat)) :
     (Family.ingest L o ds).seen = o :: L.seen ∧
       (Family.ingest L o ds).node.ac = ((epbsAC (Family.params L)).step L.key L.node.ac
         (Node.frame L.node) L.time (.message m)).1 ∧
@@ -286,7 +285,8 @@ theorem ingest_data {L : Loc} {o : Wire.Object pub2.n} {m : Message pub2.n} (hn 
     rintro ⟨_, hfw | ⟨_, hfw⟩⟩ <;>
       first | cases hfw | (simp only [hm] at hfw; cases hfw)))]
   rw [ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_right_of_eq_false _ _ (eq_false hf),
-    ite_eq_right_of_eq_false _ _ (eq_false (by rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi))]
+    ite_eq_right_of_eq_false _ _ (eq_false (by
+      rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi))]
   dsimp only
   rw [hm]
   dsimp only
@@ -315,14 +315,21 @@ def hdr (pp : Option Nat) (s : Nat) (b : Fin pub2.n) : Header pub2.n :=
 /-- `k0`'s slot-1 item on genesis, its slot-2 item `x` on it, and `k1`'s slot-3 item on it. -/
 noncomputable def itP : Wire.Item pub2.n := ⟨none, 1, 0, [], hdr none 1 k0⟩
 noncomputable def itX : Wire.Item pub2.n := ⟨some (hash2 itP), 2, 0, [], hdr none 2 k0⟩
-noncomputable def itY : Wire.Item pub2.n := ⟨some (hash2 itP), 3, 0, [], hdr none 3 k1⟩
+/-- The attestation of `k0` that `k1`'s item includes. -/
+def aY : FG.Att pub2.n := ⟨k0, 2, 0, false, none⟩
+noncomputable def itY : Wire.Item pub2.n := ⟨some (hash2 itP), 3, 0, [aY], hdr none 3 k1⟩
 
 noncomputable def oP : Wire.Object pub2.n := .mk (.signed k0 (.proposer 1)) (.item itP) []
 noncomputable def oX : Wire.Object pub2.n := .mk (.signed k0 (.proposer 2)) (.item itX) []
 /-- A wrapper signed by `k0` that carries `x`. -/
 noncomputable def oW : Wire.Object pub2.n := .mk (.signed k0 .fg) (.data .forwarded) [oX]
-/-- `k1`'s own proposal, carrying what it has seen. -/
-noncomputable def oY : Wire.Object pub2.n := .mk (.signed k1 (.proposer 3)) (.item itY) [oW, oP]
+/-- `k1`'s own proposal, carrying the object of the attestation it includes. -/
+noncomputable def oY : Wire.Object pub2.n :=
+  .mk (.signed k1 (.proposer 3)) (.item itY) [Wire.attObj aY]
+
+theorem carried_oP : oP.carried = Wire.carried k0 itP none := rfl
+theorem carried_oX : oX.carried = Wire.carried k0 itX none := rfl
+theorem carried_oY : oY.carried = Wire.carried k1 itY none := rfl
 
 noncomputable abbrev dg (o : Wire.Object pub2.n) : List (Wire.Item pub2.n × Nat) :=
   digests (P := P2) hash2 o
@@ -353,7 +360,7 @@ theorem lookup_self (it : Wire.Item pub2.n) (a : Auth pub2.n Role)
 theorem missing_oX {L : Loc} (h' : (fgOf L).blocks (blk itP).root = none) :
     Family.missingDependency L oX := by
   have h : L.node.fg.blocks (blk itP).root = none := h'
-  refine ⟨itX, rfl, ?_⟩
+  refine ⟨itX, k0, 2, none, rfl, rfl, rfl, carried_oX, ?_⟩
   rw [parentRoot_P' rfl, h]
   trivial
 
@@ -361,22 +368,22 @@ theorem missing_oX {L : Loc} (h' : (fgOf L).blocks (blk itP).root = none) :
 theorem not_missing_oX {L : Loc} (h' : (fgOf L).blocks (blk itP).root = some (blk itP)) :
     ¬ Family.missingDependency L oX := by
   have h : L.node.fg.blocks (blk itP).root = some (blk itP) := h'
-  rintro ⟨i, hi, hm⟩
+  rintro ⟨i, _, _, _, hi, -, -, -, hm⟩
   cases hi
   rw [parentRoot_P' rfl, h] at hm
-  cases hm.1
+  cases hm.2.1
 
 theorem not_missing_oY {L : Loc} (h' : (fgOf L).blocks (blk itP).root = some (blk itP)) :
     ¬ Family.missingDependency L oY := by
   have h : L.node.fg.blocks (blk itP).root = some (blk itP) := h'
-  rintro ⟨i, hi, hm⟩
+  rintro ⟨i, _, _, _, hi, -, -, -, hm⟩
   cases hi
   rw [parentRoot_P' rfl, h] at hm
-  cases hm.1
+  cases hm.2.1
 
 theorem not_missing_data {L : Loc} {o : Wire.Object pub2.n} {b : Wire.Body pub2.n}
     (h : o.msg = .data b) : ¬ Family.missingDependency L o := by
-  rintro ⟨i, hi, -⟩; rw [h] at hi; cases hi
+  rintro ⟨i, _, _, _, hi, -⟩; rw [h] at hi; cases hi
 
 /-- Node `k1` before anything happens to it, at time `8` (slot `2`). -/
 noncomputable def L0 : Loc := {Family.init ep2 pub2 k1 (fun _ => false) with time := 8}
@@ -447,12 +454,12 @@ theorem S3_eq : (fgOf S3).blocks = blocks1 (blk itP) ∧ S3.pending = [] ∧
   have hC : fgOf C = st0 ∧ C.seen = [oW] ∧ C.pending = [] ∧ C.time = 9 := S2_eq
   obtain ⟨hf, hs, hp, ht⟩ := hC
   have hnm : ¬ Family.missingDependency C oP := by
-    rintro ⟨i, hi, hm⟩
+    rintro ⟨i, _, _, _, hi, -, -, -, hm⟩
     cases hi
     have hg : C.node.fg.blocks 0 = some Gen := by
       change (fgOf C).blocks 0 = _; rw [hf]; rfl
     rw [show Wire.parentRoot ep2.genesisRoot itP.parent = 0 from rfl, hg] at hm
-    cases hm.1
+    cases hm.2.1
   have hfr := ingest_frame C oP (dg oP) hnm
   obtain ⟨st1, hon, hs1⟩ := onBlock_init (blk_root_ne itP) blkP_parent rfl rfl []
   have hadm := ingest_admit (L := C) (o := oP) (i := itP) (k := k0) (s := 1) (d := hash2 itP)
@@ -460,8 +467,8 @@ theorem S3_eq : (fgOf S3).blocks = blocks1 (blk itP) ∧ S3.pending = [] ∧
     (Family.not_futureSlot_item _ rfl (by rw [ht]; change 1 ≤ sp2.toParams.slotOf 9; decide)) hnm
     rfl rfl (lookup_self itP _ [])
     ⟨by change ((fgOf C).blocks (blk itP).root).isNone = true; rw [hf, st0_blkP]; rfl,
-      rfl, rfl, ⟨Gen, by change (fgOf C).blocks 0 = _; rw [hf]; rfl, Or.inl rfl⟩,
-      by simp [itP], Or.inl rfl⟩
+      rfl, rfl, ⟨Gen, none, by change (fgOf C).blocks 0 = _; rw [hf]; rfl, Or.inl rfl, rfl,
+        carried_oP, fun _ h => by cases h⟩, by simp [itP]⟩
   generalize hV : Family.release _ = V
   have hV' := release_eq (Family.ingest C oP (dg oP))
   rw [hV] at hV'
@@ -483,7 +490,8 @@ noncomputable def S3' : Loc := P2.clock S3 12 []
 noncomputable def S4 : Loc := Family.recordOwn S3' oY (dg oY)
 
 theorem S4_eq : (fgOf S4).blocks (blk itX).root = none ∧
-    (fgOf S4).blocks (blk itP).root = some (blk itP) ∧ oX ∉ S4.seen := by
+    (fgOf S4).blocks (blk itP).root = some (blk itP) ∧ oX ∉ S4.seen ∧
+      Wire.attObj aY ∉ S4.seen := by
   classical
   obtain ⟨hb, -, hs⟩ := S3_eq
   let C := Family.noteProposals S3' [oY] (dg oY)
@@ -520,26 +528,25 @@ theorem S4_eq : (fgOf S4).blocks (blk itX).root = none ∧
   · rw [hrec, hV'.2.1]
     have hs' : C.seen = S3.seen := rfl
     rcases hfr.2.2.2.1 with h | h <;> rw [h] <;> rcases hs with h' | h' <;>
-      rw [hs', h'] <;> simp [oX, oY, oP, oW]
+      rw [hs', h'] <;> simp [oX, oY, oP, oW, Wire.attObj]
 
 /-- **The own release replays nothing.** `x` waited for its parent, the restart dropped it, the
-parent was then admitted, and the own proposal carries the wrapper of `x`: recording the proposal
-leaves `x` unblocked but unadmitted and unseen, until it is served again. -/
+parent was then admitted, and the own proposal carries an attestation's object: recording the
+proposal leaves that object unseen, and `x` unblocked but unadmitted and unseen, until it is served
+again. -/
 theorem own_release_skips_carried_after_restart :
     oW ∈ S1.seen ∧ (oX, dg oW) ∈ S1.pending ∧ S2.pending = [] ∧
-      (fgOf S3).blocks (blk itP).root = some (blk itP) ∧ oX ∈ oY.parts ∧
-      ¬ Family.missingDependency S4 oX ∧ oX ∉ S4.seen ∧
+      (fgOf S3).blocks (blk itP).root = some (blk itP) ∧ Wire.attObj aY ∈ oY.parts ∧
+      Wire.attObj aY ∉ S4.seen ∧ ¬ Family.missingDependency S4 oX ∧ oX ∉ S4.seen ∧
       (fgOf S4).blocks (blk itX).root = none :=
   ⟨by rw [S1_eq.2.1]; exact List.mem_singleton_self _,
     by rw [S1_eq.2.2.1]; exact List.mem_singleton_self _, S2_eq.2.2.1,
     by rw [S3_eq.1]; exact blocks1_root _,
     by
       rw [Obj.parts_eq]
-      refine List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨oW, List.mem_cons_self, ?_⟩)
-      rw [Obj.parts_eq]
-      refine List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨oX, List.mem_singleton_self _, ?_⟩)
+      refine List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨_, List.mem_singleton_self _, ?_⟩)
       rw [Obj.parts_eq]; exact List.mem_cons_self,
-    not_missing_oX S4_eq.2.1, S4_eq.2.2, S4_eq.1⟩
+    S4_eq.2.2.2, not_missing_oX S4_eq.2.1, S4_eq.2.2.1, S4_eq.1⟩
 
 end Restart
 
@@ -549,15 +556,23 @@ section Sample
 
 /-- `k1`'s slot-2 item on `P`, binding `P` FULL. -/
 noncomputable def itC : Wire.Item pub2.n := ⟨some (hash2 itP), 2, 0, [], hdr (some 0) 2 k1⟩
-noncomputable def oC : Wire.Object pub2.n := .mk (.signed k1 (.proposer 2)) (.item itC) []
 /-- `P`'s envelope, signed by its builder `k0`. -/
 noncomputable def eP : Envelope pub2.n := ⟨k0, 1, (blk itP).root, 0⟩
 noncomputable def oE : Wire.Object pub2.n :=
   .mk (.signed k0 .builder) (.data (.ac (.envelope eP))) []
+/-- The object of `C`, carrying `P`'s envelope. -/
+noncomputable def oC : Wire.Object pub2.n := .mk (.signed k1 (.proposer 2)) (.item itC) [oE]
+
+theorem carried_oC : oC.carried = Wire.carried k1 itC (some eP) := rfl
+theorem envelopeFor_oC : Wire.EnvelopeFor ep2.genesisRoot itC (some eP) :=
+  ⟨rfl, rfl, parentRoot_P.symm⟩
 
 noncomputable abbrev blkC : Blk := itC.beacon ep2.genesisRoot (hash2 itC) k1
 
 theorem eP_binds : eP.Binds (blk itP) id := ⟨rfl, rfl, rfl, rfl⟩
+
+theorem eP_binds_mem : ∀ e ∈ some eP, e.Binds (blk itP) id := fun _ h =>
+  Option.mem_some_iff.mp h ▸ eP_binds
 
 theorem blkC_parent : blkC.parent = some (blk itP).root := by
   change some (Wire.parentRoot ep2.genesisRoot (some (hash2 itP))) = _
@@ -636,14 +651,14 @@ theorem missing_oC_iff {L : Loc} (h : L.node.fg.blocks (blk itP).root = some (bl
     Family.missingDependency L oC ↔
       ¬ ReadyPayload (blk itP) L.node.ac.holds L.node.ac.sampled id := by
   constructor
-  · rintro ⟨i, hi, hm⟩
+  · rintro ⟨i, _, _, _, hi, -, -, -, hm⟩
     cases hi
     rw [parentRoot_P' (show itC.parent = some (hash2 itP) from rfl), h] at hm
-    exact hm.2
+    exact hm.2.2
   · intro hr
-    refine ⟨itC, rfl, ?_⟩
+    refine ⟨itC, k1, 2, some eP, rfl, rfl, envelopeFor_oC, carried_oC, ?_⟩
     rw [parentRoot_P' (show itC.parent = some (hash2 itP) from rfl), h]
-    exact ⟨rfl, hr⟩
+    exact ⟨eP_binds_mem, rfl, hr⟩
 
 /-- Recording the own envelope at `T`: its receipt stamps the payload, which unblocks `C`, and the
 retry after it handles `C`: ignored before slot `2`, else admitted with the stock `on_block`. -/
@@ -655,7 +670,8 @@ theorem recordOwn_env (T : Time) :
   intro U
   -- the envelope
   have hd := ingest_data (L := Q T) (o := oE) (m := .envelope eP) List.not_mem_nil
-    (Family.not_futureSlot_of_msg _ (by simp [oE]) (by simp [oE]) (by simp [oE])) rfl rfl (dg oE)
+    (Family.not_futureSlot_of_msg _ (by simp [oE]) (by simp [oE]) (by simp [oE])) rfl ⟨rfl, rfl⟩
+    (dg oE)
   generalize hI : Family.ingest (Q T) oE (dg oE) = I at hd
   generalize hV : Family.release I = V
   have hV' := release_eq I
@@ -706,16 +722,16 @@ theorem recordOwn_env (T : Time) :
     Family.not_futureSlot_item _ rfl (by
       change 2 ≤ sp2.toParams.slotOf V.time; rw [htime]; exact Nat.not_lt.1 hT)
   have hadm := ingest_admit (L := {V with pending := []}) (o := oC) (i := itC) (k := k1) (s := 2)
-    (d := hash2 itC) (ds := dg oC) hnC hfC hnmC rfl rfl (lookup_self itC _ [])
+    (d := hash2 itC) (ds := dg oC) hnC hfC hnmC rfl rfl (lookup_self itC _ [oE])
     ⟨by
       change ((fgOf V).blocks blkC.root).isNone = true
       rw [hfV, stP_blocks, blocks1, Function.update_of_ne blkC_root_ne, st0_blocks,
         ite_eq_right_of_eq_false _ _ (eq_false blkC_root_ne0)]
       rfl,
-      rfl, rfl, ⟨blk itP, by
+      rfl, rfl, ⟨blk itP, some eP, by
         change (fgOf V).blocks (Wire.parentRoot ep2.genesisRoot (some (hash2 itP))) = _
-        rw [parentRoot_P, hfV, stP_blocks]; exact blocks1_root _, Or.inr rfl⟩,
-      by simp [itC], Or.inl rfl⟩
+        rw [parentRoot_P, hfV, stP_blocks]; exact blocks1_root _, Or.inr rfl, envelopeFor_oC,
+        carried_oC, eP_binds_mem⟩, by simp [itC]⟩
   have hfrC := ingest_frame ({V with pending := []} : Loc) oC (dg oC) hnmC
   generalize hX : Family.release (Family.ingest ({V with pending := []} : Loc) oC (dg oC)) = X
     at hrec
@@ -765,7 +781,7 @@ theorem future_head_ignored_then_admitted :
         (Q 4).node.ac (Node.frame (Q 4).node) (Q 4).time (.message (.head vH))).1 := by
   refine ⟨Family.ingest_of_futureSlot _ _ (Or.inl ⟨vH, rfl, by decide⟩), List.not_mem_nil, ?_⟩
   have h := ingest_data (L := Q 4) (o := oH) (m := .head vH) List.not_mem_nil
-    (Family.not_futureSlot_head _ rfl (by decide)) rfl rfl (dg oH)
+    (Family.not_futureSlot_head _ rfl (by decide)) rfl ⟨rfl, rfl⟩ (dg oH)
   exact ⟨h.1, h.2.1⟩
 
 noncomputable def forwardedHead : Wire.Object pub2.n := .mk .none (.data .forwarded) [oH]
@@ -839,7 +855,7 @@ theorem pre_delivered_wrapper_held_not_admitted :
       ite_eq_right (by simp [Family.missingDependency,oH])]
     rw [show oH.msg = .data (.ac (.head vH)) from rfl]
     dsimp only
-    rw [ite_eq_left (show Wire.authentic oH (.head vH) from rfl)]
+    rw [ite_eq_left (show Wire.authentic oH (.head vH) ∧ oH.carried = [] from ⟨rfl, rfl⟩)]
     rfl
   have hT : Family.process T oH (dg oH) = Family.release I := by
     change Family.retry (Family.release I).pending.length (Family.release I) = _
@@ -954,19 +970,24 @@ theorem inbox_process (L : Loc) (o : Wire.Object pub2.n) (ds : List (Wire.Item p
     dsimp only
     rw [inbox_retry, inbox_release, inbox_ingest]
 
-/-- `k0`'s slot-3 item on genesis. -/
-noncomputable def itF : Wire.Item pub2.n := ⟨none, 3, 0, [], hdr none 3 k0⟩
-noncomputable def oF : Wire.Object pub2.n := .mk (.signed k0 (.proposer 3)) (.item itF) []
-/-- `k0`'s slot-2 item `x`, carrying `f`. -/
-noncomputable def oXF : Wire.Object pub2.n := .mk (.signed k0 (.proposer 2)) (.item itX) [oF]
+/-- `k1`'s slot-3 HEAD ballot for genesis, PENDING. -/
+def vF : HeadVote pub2.n := ⟨k1, 3, ⟨0, .pending⟩⟩
+noncomputable def oF : Wire.Object pub2.n := Wire.acObj k1 (.head vF)
+/-- `k0`'s slot-2 item `x` on `P`, whose payment evidence names `f`, so that it carries `f`. -/
+noncomputable def itXF : Wire.Item pub2.n :=
+  ⟨some (hash2 itP), 2, 0, [], {hdr none 2 k0 with paymentEvidence := [⟨1, {vF}⟩]}⟩
+noncomputable def oXF : Wire.Object pub2.n := .mk (.signed k0 (.proposer 2)) (.item itXF) [oF]
+
+theorem carried_oXF : oXF.carried = Wire.carried k0 itXF none := by
+  simp [oXF, Obj.carried, Wire.carried, itXF, hdr, Wire.evidenceVotes, oF, vF]
 
 theorem parts_oXF : oXF.parts.reverse = [oF, oXF] := by
-  rw [Obj.parts_eq]; simp [oXF, oF, Obj.parts_eq, Obj.carried]
+  rw [Obj.parts_eq]; simp [oXF, oF, Wire.acObj, Obj.parts_eq, Obj.carried]
 
 theorem missing_oXF {L : Loc} (h' : (fgOf L).blocks (blk itP).root = none) :
     Family.missingDependency L oXF := by
   have h : L.node.fg.blocks (blk itP).root = none := h'
-  refine ⟨itX, rfl, ?_⟩
+  refine ⟨itXF, k0, 2, none, rfl, rfl, rfl, carried_oXF, ?_⟩
   rw [parentRoot_P' rfl, h]
   trivial
 
@@ -979,7 +1000,7 @@ theorem R1_eq : fgOf R1 = st0 ∧ R1.seen = [] ∧ R1.pending = [(oXF, dg oXF)] 
   refine ⟨?_, ?_, ?_, inbox_process _ _ _⟩ <;> unfold R1 Family.process <;> rw [parts_oXF] <;>
     simp only [List.foldl_cons, List.foldl_nil] <;>
     rw [Family.ingest_of_futureSlot C _
-      (Or.inr (Or.inr ⟨itF, rfl, show sp2.toParams.slotOf 8 < 3 by decide⟩))] <;>
+      (Or.inl ⟨vF, rfl, show sp2.toParams.slotOf 8 < 3 by decide⟩)] <;>
     generalize hV : Family.release C = V <;>
     have hV' := release_eq C <;> rw [hV] at hV' <;>
     have hpV : V.pending = [] := (by rw [hV'.2.2.1]; rfl) <;>
@@ -1010,21 +1031,20 @@ theorem R2_eq : R2.seen = R1.seen ∧ R2.pending = R1.pending ∧ fgOf R2 = fgOf
     rw [hin, List.foldl_nil] <;> rfl
 
 /-- **A tick's receive does not replay a deferred item's parts.** At time `8` the future-slot `f`,
-carried by the waiting `x`, is ignored: unseen and not stored, while `x` waits in `pending`. The
+carried by the waiting `x`, is ignored and unseen, while `x` waits in `pending`. The
 receive duty of the tick of time `12` (slot `3`), which runs before `.attest`, processes only fresh
-deliveries: `f` is still unseen and not stored, and `x` still waits. A copy of `f` delivered at
+deliveries: `f` is still unseen, and `x` still waits. A copy of `f` delivered at
 time `12` is not of a future slot, so it is processed normally. -/
 theorem receive_skips_deferred_parts :
     oF ∈ oXF.parts ∧ oF ∉ R2.seen ∧ R2.pending = [(oXF, dg oXF)] ∧
-      (fgOf R2).blocks (blk itF).root = none ∧ ¬ Family.futureSlot R2 oF := by
-  obtain ⟨hf, hs, hp, -⟩ := R1_eq
-  obtain ⟨hs2, hp2, hf2, ht2⟩ := R2_eq
-  refine ⟨?_, by rw [hs2, hs]; exact List.not_mem_nil, hp2.trans hp, ?_,
-    Family.not_futureSlot_item _ rfl (by rw [ht2]; change 3 ≤ sp2.toParams.slotOf 12; decide)⟩
-  · rw [Obj.parts_eq]
-    exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨oF, List.mem_singleton_self _, by
-      rw [Obj.parts_eq]; exact List.mem_cons_self⟩)
-  · rw [hf2, hf, st0_blocks, ite_eq_right_of_eq_false _ _ (eq_false (blk_root_ne itF))]
+      ¬ Family.futureSlot R2 oF := by
+  obtain ⟨-, hs, hp, -⟩ := R1_eq
+  obtain ⟨hs2, hp2, -, ht2⟩ := R2_eq
+  refine ⟨?_, by rw [hs2, hs]; exact List.not_mem_nil, hp2.trans hp,
+    Family.not_futureSlot_head _ rfl (by rw [ht2]; change 3 ≤ sp2.toParams.slotOf 12; decide)⟩
+  rw [Obj.parts_eq]
+  exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨oF, List.mem_singleton_self _, by
+    rw [Obj.parts_eq]; exact List.mem_cons_self⟩)
 
 open Classical in
 theorem lookup_oX : (dg oW).lookup itX = some (hash2 itX) := by
@@ -1056,12 +1076,12 @@ theorem deferred_item_retried_when_parent_lands :
   rw [hparts]
   simp only [List.foldl_cons, List.foldl_nil]
   have hnm : ¬ Family.missingDependency C oP := by
-    rintro ⟨i, hi, hm⟩
+    rintro ⟨i, _, _, _, hi, -, -, -, hm⟩
     cases hi
     have hg : C.node.fg.blocks 0 = some Gen := by
       change (fgOf C).blocks 0 = _; rw [hfC]; rfl
     rw [show Wire.parentRoot ep2.genesisRoot itP.parent = 0 from rfl, hg] at hm
-    cases hm.1
+    cases hm.2.1
   have hfr := ingest_frame C oP (dg oP) hnm
   obtain ⟨st1, hon, hs1⟩ := onBlock_init (blk_root_ne itP) blkP_parent rfl rfl []
   have hadm := ingest_admit (L := C) (o := oP) (i := itP) (k := k0) (s := 1) (d := hash2 itP)
@@ -1069,8 +1089,8 @@ theorem deferred_item_retried_when_parent_lands :
     (Family.not_futureSlot_item _ rfl (by rw [htC]; change 1 ≤ sp2.toParams.slotOf 9; decide))
     hnm rfl rfl (lookup_self itP _ [])
     ⟨by change ((fgOf C).blocks (blk itP).root).isNone = true; rw [hfC, st0_blkP]; rfl,
-      rfl, rfl, ⟨Gen, by change (fgOf C).blocks 0 = _; rw [hfC]; rfl, Or.inl rfl⟩,
-      by simp [itP], Or.inl rfl⟩
+      rfl, rfl, ⟨Gen, none, by change (fgOf C).blocks 0 = _; rw [hfC]; rfl, Or.inl rfl, rfl,
+        carried_oP, fun _ h => by cases h⟩, by simp [itP]⟩
   generalize hV : Family.release (Family.ingest C oP (dg oP)) = V
   have hV' := release_eq (Family.ingest C oP (dg oP))
   rw [hV] at hV'
@@ -1104,10 +1124,10 @@ theorem deferred_item_retried_when_parent_lands :
       change ((fgOf K).blocks (blk itX).root).isNone = true
       rw [hfK, hbV, blocks1, Function.update_of_ne hXP, st0_blocks,
         ite_eq_right_of_eq_false _ _ (eq_false (blk_root_ne itX))]; rfl,
-      rfl, rfl, ⟨blk itP, by
+      rfl, rfl, ⟨blk itP, none, by
         change (fgOf K).blocks (Wire.parentRoot ep2.genesisRoot itX.parent) = _
-        rw [parentRoot_P' rfl, hfK]; exact hP, Or.inl rfl⟩,
-      by simp [itX], Or.inl rfl⟩
+        rw [parentRoot_P' rfl, hfK]; exact hP, Or.inl rfl, rfl, carried_oX,
+        fun _ h => by cases h⟩, by simp [itX]⟩
   have hfrX := ingest_frame K oX (dg oW) hnmK
   have hX' := release_eq (Family.ingest K oX (dg oW))
   exact ⟨by rw [show ∀ Y : Loc, Family.retry 0 Y = Y from fun _ => rfl, hX'.2.1]; exact hadmX.1,

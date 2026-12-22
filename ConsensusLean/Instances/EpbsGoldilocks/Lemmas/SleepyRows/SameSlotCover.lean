@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadCoverProof
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
@@ -136,14 +137,14 @@ private theorem root_of_erase_root {n : Nat} {Φ : Frame n} {x : Node}
 open Classical in
 /-- **The lock half of `SameSlotCoverAt`**, from `RecordLockSeed` and the FULL tip case
 `SameSlotFullCover`. -/
-theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     (hseed : RecordLockSeed r) (hfull : SameSlotFullCover r) : SameSlotCoverAt r := by
   rw [sameSlotCoverAt_iff]
   intro y i k hik hi hk j₀ q s hj₀ hS hopt x L Φ hsl hF
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hnc := hclean.2
   by_cases hfc : x = (Reads.atCut r y i).node.ac.latestConfirmed ∧ x.status = .full

@@ -24,6 +24,12 @@ structure EpbsParams where
   eager : Nat → Bool := fun _ => false
   /-- Public ingress budget, clipped to the environment's delivery bound. -/
   builderDelay : Nat := 0
+  /-- The FG quorum rule at the FG parameters of the run (`n`, the timeout and the genesis root):
+  which signer sets of FG votes justify and finalize. It weights FG votes only; the HEAD and PTC
+  committees and the release and payment counts keep their own counts. By default it is the stock
+  rule, `⌈2n/3⌉` signers. -/
+  quorum : (gp : Goldilocks.FG.FGParams) → Goldilocks.FG.QuorumRule gp.n :=
+    fun gp => .stock gp.n gp.hn
 
 /-- The delay within which FG attestations arrive in the healthy regime, `4·fgSlots − 6` message
 delays (positive, `fgSlots ≥ 2`). With the 6 delays of a round before them, that is `fgSlots`

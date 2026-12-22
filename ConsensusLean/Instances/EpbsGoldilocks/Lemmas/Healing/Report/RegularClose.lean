@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -105,7 +106,7 @@ open Family Compat in
 retained as early support. Target geometry is supplied at the reader's cut. -/
 theorem healthy_regular_support_of_seat {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} {y : V} {i s : Nat}
-    {q : Tally (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g z)
+    {q : Tally (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g z)
     (hz : z ≤ r.2.horizon) (hs : 1 ≤ s) (hg : g ≤ slotStart r (s - 1))
     (hf : slotStart r s + 3 * r.1.ΔAC ≤ z)
     (hq : q ∈ Reads.talliesAt r y i) (hk : q.kind = .regular) (hqs : q.slot = s)
@@ -117,8 +118,8 @@ theorem healthy_regular_support_of_seat {V : Type} [Fintype V] [DecidableEq V]
         B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)) :
     ∃ a ∈ q.heads.held, a.signer = k ∧ a ∈ q.heads.support ∧
       (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧ ∃ j, EmittedAt r a j ∧ a.slot = s := by
-  have hv := hh.1.1
-  obtain ⟨a, j, ha, hak, has⟩ := honest_seat_casts hv hz hh.2.2.2.1.2 s hs hg hf k hseat hhseat
+  have hv := hh.clean.1
+  obtain ⟨a, j, ha, hak, has⟩ := honest_seat_casts hv hz hh.healthy.awake s hs hg hf k hseat hhseat
   obtain ⟨q₁, hq₁, hqa, hqh⟩ := emittedAt_iff.mp ha
   obtain ⟨hi, -, -, -, A, hR, -, hAU, -, -⟩ := regular_event hv y hq hk
   have hiH : evtTime r i ≤ r.2.horizon := by
@@ -134,7 +135,7 @@ theorem healthy_regular_support_of_seat {V : Type} [Fintype V] [DecidableEq V]
   have hgs : g ≤ slotStart r s := hg.trans
     (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.sub_le s 1))
       (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le))
-  rcases regular_read_supports_honest_cast hv hh.1.2 hnet hq₁ hqa hqh has hgs hq hk hqs hy hf
+  rcases regular_read_supports_honest_cast hv hh.clean.2 hnet hq₁ hqa hqh has hgs hq hk hqs hy hf
       (fun B hB hr => (htarget a j ha hak has B hB hr).1)
       (fun B hB hr => (htarget a j ha hak has B hB hr).2) with
       ⟨hhld, hsup⟩ | ⟨b, hb, c, hc, hne, -, -, hbk, hck, -, -⟩

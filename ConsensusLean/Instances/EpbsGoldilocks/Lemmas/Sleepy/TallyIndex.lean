@@ -464,26 +464,6 @@ theorem tallyDelta_ac {y : V} {j p : Nat}
     rw [tallyDelta_eq, h, Nat.sub_self, List.take_zero] at hq
     cases hq
 
-/-- Walk backwards to the writing call, composing the consumer's lock-target relation. -/
-private theorem LockTrace.writer {sp : Goldilocks.AC.ACParams} {R : Node → Node → Prop}
-    {a b} {es : List (LogEntry sp)} (h : LockTrace sp a es b)
-    {wrote : LogEntry sp → Node → Prop}
-    (step : ∀ e ∈ es, ∀ l ∈ e.acPost.locks,
-      (∃ k ∈ e.acPre.locks, R l.target k.target) ∨ ∃ x, wrote e x ∧ R l.target x)
-    (refl : ∀ x, R x x) (trans : ∀ {x y z}, R x y → R y z → R x z)
-    {l : Lock} (hl : l ∈ b.1) :
-    (∃ k ∈ a.1, R l.target k.target) ∨ ∃ e ∈ es, ∃ x, wrote e x ∧ R l.target x := by
-  induction h with
-  | nil => exact Or.inl ⟨l, hl, refl _⟩
-  | @cons a e es ls hae _ _ ih =>
-    rcases ih (fun f hf => step f (List.mem_cons_of_mem _ hf)) hl with hw | hw
-    · obtain ⟨k, hk, hpath⟩ := hw
-      rcases step e (List.mem_cons_self ..) k hk with ⟨old, ho, hp⟩ | ⟨x, hx, hp⟩
-      · exact Or.inl ⟨old, (congrArg Prod.fst hae).symm ▸ ho, trans hpath hp⟩
-      · exact Or.inr ⟨e, List.mem_cons_self .., x, hx, trans hpath hp⟩
-    · obtain ⟨f, hf, x, hx, hp⟩ := hw
-      exact Or.inr ⟨f, List.mem_cons_of_mem _ hf, x, hx, hp⟩
-
 /-- Fold an indexed lock invariant forward along a trace, starting at index `q`. -/
 private theorem LockTrace.forward {sp : Goldilocks.AC.ACParams} {P : Nat → List Lock → Prop}
     {a b} {es : List (LogEntry sp)} (h : LockTrace sp a es b) (q : Nat) (h0 : P q a.1)

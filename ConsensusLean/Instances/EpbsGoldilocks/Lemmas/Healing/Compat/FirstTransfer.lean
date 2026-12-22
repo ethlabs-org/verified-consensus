@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
@@ -39,6 +40,8 @@ there. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family FGProjection.RunCuts
 
@@ -105,7 +108,7 @@ honest seat holds one ballot there. That ballot's target is above `⟨P, PENDING
 `l₀`'s target. -/
 theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {l : Lock} {n : Nat} (hσl : σ ≤ l.slot)
     (hnl : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z)
     {v₀ : V} {j' : Nat} {q' : Tally (Fintype.card V)} {x : Node}
@@ -120,8 +123,8 @@ theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
     ∃ d : Node, RunExtends r ⟨P.root, .pending⟩ d ∧ RunExtends r l₀.target d := by
   classical
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hnet : NetService r g z := hD.2.2.2.1.1
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
+  have hnet : NetService r g z := hD.reset.net
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hjl1 : j + 1 ≤ r.2.events.length := emittedAt_lt_length hv ha
   obtain ⟨-, hct, hlo, hhi⟩ := head_cast_sends hv hq hqa
   have hvh : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (j + 1)) := by
@@ -294,7 +297,7 @@ old same-slot lock meets the carried lock's writer (`firstTransfer_sameSlot_comm
 are below a common node; no read of the carried lock's slot happens in the cast event. -/
 theorem firstTransferLocks_of_writers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {Q : Lock → Nat → Prop} (hσ : ∀ l n, Q l n → σ ≤ l.slot)
     (hQn : ∀ l n, Q l n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
     (hW : ∀ l n, Q l n → l.fast = true ∧
@@ -345,10 +348,10 @@ theorem firstTransferLocks_of_writers (hv : (epbsSystem ep V).Valid r)
 `jointLock_writer_fast`). -/
 theorem firstTransferLocks_high (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
     FirstTransferLocks r z (fun l n =>
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   refine firstTransferLocks_of_writers hv hnc hD hF (g_le_floor g _ (by linarith))
@@ -366,11 +369,11 @@ theorem firstTransferLocks_high (hv : (epbsSystem ep V).Valid r)
 `firstTransferLocks_high`). -/
 theorem jointCarryStep_of_rowSources (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
-    (hRows : ∀ aR u z, DrainedAt ep r g aR u z →
-      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g z
-        (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
+    (hRows : ∀ aR u z, DrainedFrom r g rh aR u z →
+      CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g rh z
+        (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
           n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)) :
-    JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g :=
+    JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh :=
   jointCarryStep_of_rows hv hnc hRows fun _ _ _ hD hF => firstTransferLocks_high hv hnc hD hF
 
 end Consensus.EpbsGoldilocks

@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
@@ -138,8 +137,8 @@ theorem outage_reader_gate_anchor_of_locks {r : (epbsSystem ep V).Run} {T t : Ti
 `a = confirmedRead x T`: `a` is at or below genesis, or it lies below a slotted origin by `T` of
 a slot starting by `T` (directly, or through the finalized floor of the read). The origin is
 moved to `b₀`, where the kernel compares it. -/
-theorem outage_reader_source {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
-    {T b₀ b₁ : Time} (clean : CleanRun r) (adm : Relayed r avail)
+theorem outage_reader_source {r : (epbsSystem ep V).Run}
+    {T b₀ b₁ : Time} (clean : CleanRun r) (hfail : FaultyShort r)
     (hout : OutagePolicy r T b₀ b₁) (hb : b₀ ≤ r.2.horizon) (pre : ACServiceBefore r b₀) {x : V}
     (hx : ReadyRead ep r x T) :
     PrefixKernel r b₀ ∧ (confirmedRead r x T = ⟨ep.genesisRoot, .pending⟩ ∨
@@ -150,7 +149,7 @@ theorem outage_reader_source {r : (epbsSystem ep V).Run} {avail : PayloadId → 
   change T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ at hlag
   have hTb : T ≤ b₀ := (le_add_of_nonneg_right (by positivity [r.1.ΔAC_pos])).trans hlag
   have kernel :=
-    outagePrefixSupply_iff.mp outagePrefixSupply r avail T b₀ b₁ clean adm hout hb pre
+    outagePrefixSupply_iff.mp outagePrefixSupply r T b₀ b₁ clean hfail hout hb pre
   refine ⟨kernel, ?_⟩
   rcases kernel.readOrigin x T hTb hx with he | ⟨σ, P, ho, hs, ha⟩ |
       ⟨hf, he | ⟨σ, P, ho, hs, ha⟩⟩
@@ -267,21 +266,22 @@ theorem outage_restored_cast_of_dispatch {r : (epbsSystem ep V).Run}
   rw [heq]; exact hd
 
 open Classical in
-/-- **The gate's stored locks are comparable with the source read, from the producer lines.** Every
-lock the reader stores at its gate cut `j` and that is unexpired at the gate has slot `σ ≥ s + 1 −
-k`. A lock of a slot before the restored label (`ts σ + Δ < b₁`) is historical: a slow one through
-the reader's joined pre-stop row (`outage_historical_slow_target_compatible_of_honest`), a fast one
-through retained casts and the holder line (`outage_historical_fast_target_compatible`); both need
-only the reader's honesty, not holder readiness (a reader that restarted after the stop is not a
-holder). A lock of a restored slot has an honest writer read `q` confirming `x'` above the lock's
-target (`lock_writer_atCut`): a regular `q` is comparable with `a` through its restored casts at its
-gate `ts q.slot + 6Δ` (`restored_regular_writer_of_casts`); an optimistic `q`, read before `ts
-q.slot + 2Δ`, has a retained ready supporter (`outage_optimistic_writer_cast`). Every such cast is
-dispatched by slot (`outage_restored_cast_of_dispatch`): the first restored slot by
-`OutageFirstRestoredCast`, a later one by the post-window carry. -/
-theorem outage_gate_locks_compatible {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {s j σ : Nat} {P : Node}
-    (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+/-- **The gate's stored locks are comparable with the source read, from the producer lines.**
+Every lock the reader stores at its gate cut `j` and that is unexpired at the gate has slot
+`σ ≥ s + 1 − k`. A lock of a slot before the restored label (`ts σ + Δ < b₁`) is historical:
+a slow one through the reader's joined pre-stop row
+(`outage_historical_slow_target_compatible_of_honest`), a fast one through retained casts and
+the holder line (`outage_historical_fast_target_compatible`); both need only the reader's
+honesty, not holder readiness (a reader that restarted after the stop is not a holder). A lock
+of a restored slot has an honest writer read `q` confirming `x'` above the lock's target
+(`lock_writer_atCut`): a regular `q` is comparable with `a` through its restored casts at its
+gate `ts q.slot + 6Δ` (`restored_regular_writer_of_casts`); an optimistic `q`, read before
+`ts q.slot + 2Δ`, has a retained ready supporter (`outage_optimistic_writer_cast`). Every such
+cast is dispatched by slot (`outage_restored_cast_of_dispatch`): the first restored slot by
+`OutageFirstRestoredCast`, a later one by `OutagePostWindowCarry`. -/
+theorem outage_gate_locks_compatible {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time} {x y : V}
+    {s j σ : Nat} {P : Node}
+    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (hn : 0 < (Model.pubOf r.1).n) (pre : ACServiceBefore r b₀)
     (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P)
     (below : RunExtends r (confirmedRead r x T) P) (hσT : 4 * r.1.ΔAC * σ ≤ T)
@@ -358,7 +358,7 @@ theorem outage_gate_locks_compatible {r : (epbsSystem ep V).Run}
     have hjz : r.2.cutTime j ≤ ProtocolBlocks.outageWinEnd sp b₁ r.2.horizon :=
       hcj.trans (hjt ▸ hzge _ hgate hhor)
     cases hf : l.fast
-    · exact outage_historical_slow_target_compatible_of_honest clean adm hout hn pre kernel origin
+    · exact outage_historical_slow_target_compatible_of_honest clean hout hn pre kernel origin
         below hσT j l ⟨hjl.le, hyj⟩ hjz hl hf hband hhist hfloor
     exact outage_historical_fast_target_compatible clean hout hn ⟨hjl.le, hyj⟩ l hjz hl hf hband
       (by
@@ -447,11 +447,11 @@ theorem outage_gate_locks_compatible {r : (epbsSystem ep V).Run}
 `hlocks` from `outage_gate_locks_compatible`; the gate's floor comparability is the anchor's own
 premise `Φ.F ⪯ a`, moved to the run). The reader `y` need not be a holder: it is only
 `ReadyRead` at `t`. -/
-theorem outage_reader_gate_anchor_of_lines {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {s j σ : Nat} {P : Node}
+theorem outage_reader_gate_anchor_of_lines {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time} {x y : V}
+    {s j σ : Nat} {P : Node}
     {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (hn : 0 < (Model.pubOf r.1).n) (pre : ACServiceBefore r b₀)
     (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P)
     (below : RunExtends r (confirmedRead r x T) P) (hσT : 4 * r.1.ΔAC * σ ≤ T)
@@ -493,17 +493,17 @@ theorem outage_reader_gate_anchor_of_lines {r : (epbsSystem ep V).Run}
       fun _ h => hsub h.1
     exact Or.inr ⟨_, hF, extends_of_erase htree hFa⟩
   exact outage_reader_gate_anchor_of_locks clean hy hjk hev he hframe
-    (outage_gate_locks_compatible clean adm hout hn pre kernel origin below hσT hy hrestore hjk
+    (outage_gate_locks_compatible clean hout hn pre kernel origin below hσT hy hrestore hjk
       hev hfloor line post live first carry) hFa
 
 open Classical in
 /-- The restored reader's actual regular result covers the source, unless the
 finalized floor already does. Count retained holders at the gate's own deadline. -/
-theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {s j : Nat}
+theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time} {x y : V}
+    {s j : Nat}
     {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) (hy : ReadyRead ep r y t)
     (hrestore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (hdt : 4 * r.1.ΔAC * s + 6 * r.1.ΔAC ≤ t)
@@ -586,7 +586,7 @@ theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run}
     subst s
     push_cast at hlag hrestore
     nlinarith [mul_nonneg (show (0 : Time) ≤ ep.k by positivity) hΔ.le]
-  refine restored_gate_cover_or_result_of_holder_casts hv clean.2 adm post hev haw hrestore he hcut
+  refine restored_gate_cover_or_result_of_holder_casts hv clean.2 post hev haw hrestore he hcut
     ⟨hj.le, fun hf => hhon (r.2.point.faultyAt_mono hc hf)⟩ hhon floor hcount
     (fun k hk hf => (Finset.mem_filter.mp (Finset.mem_filter.mp hk).2).2.1
       (by simpa only [EnvPoint.retain] using r.2.point.faultyAt_mono (hc.trans_eq hd) hf))
@@ -616,11 +616,11 @@ theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run}
 
 /-- Gate cover and anchor at the actual awake regular gate of a slotted source.
 Both proofs consume the producer lines at the pre-call cut. -/
-theorem outage_reader_gate_of_lines {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {s j σ : Nat} {P : Node}
+theorem outage_reader_gate_of_lines {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time}
+    {x y : V} {s j σ : Nat} {P : Node}
     {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hfail : FaultyShort r) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (kernel : PrefixKernel r b₀)
     (origin : OriginBy r b₀ σ P) (below : RunExtends r (confirmedRead r x T) P)
     (hσT : 4 * r.1.ΔAC * σ ≤ T) (hx : ReadyRead ep r x T) (hy : ReadyRead ep r y t)
@@ -663,11 +663,11 @@ theorem outage_reader_gate_of_lines {r : (epbsSystem ep V).Run}
       (hlt : outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ < v.slot) :=
     joint.1 v i hem (Or.inl hlt)
   obtain ⟨line, live, _⟩ := joint.2 j (List.getElem?_eq_some_iff.mp hev).1.le
-  have floor := outage_reader_floors r clean adm hout pre post hx ht hy
+  have floor := outage_reader_floors r clean hfail pre post hx ht hy
     (joint.2 _ (Nat.findGreatest_le _)).2.1 j hjk.le
-  exact ⟨outage_reader_gate_cover_of_lines clean adm hout post hy hrestore hdt
+  exact ⟨outage_reader_gate_cover_of_lines clean hout post hy hrestore hdt
     hev he hcut hframe haw hn floor line live first carry,
-   outage_reader_gate_anchor_of_lines clean adm hout hn pre kernel origin below hσT hy hrestore hjk
+   outage_reader_gate_anchor_of_lines clean hout hn pre kernel origin below hσT hy hrestore hjk
     hev he hframe line post live first carry⟩
 
 end Consensus.EpbsGoldilocks.Correct

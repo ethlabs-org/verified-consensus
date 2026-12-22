@@ -60,7 +60,8 @@ def PostResetFastOnCarrier (r : (epbsSystem ep V).Run) (g : Time) (C : Beacon (F
     ∀ X ∈ st.tree, X.root = l.target.root → ∀ Y ∈ st.tree, Y.root = C.root →
       st.Anc X Y ∨ st.Anc Y X
 
-/-- **`a` is emitted at event `j`** by a tally of its signer's node, honest at the tally's time. -/
+/-- **`a` is emitted at event `j`** by a tally of its signer's node, honest at the tally's
+time: `HonestBallot` with the event index exposed. -/
 def EmittedAt (r : (epbsSystem ep V).Run) (a : HeadVote (Fintype.card V)) (j : Nat) : Prop :=
   ∃ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a ∧
     r.2.point.HonestAt (r.2.key a.signer) q.time

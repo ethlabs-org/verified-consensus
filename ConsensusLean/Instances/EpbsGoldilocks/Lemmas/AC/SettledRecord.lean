@@ -102,7 +102,7 @@ theorem ingest_ac (L : Local ep p) {o : Object p.n} {m : Message p.n}
   have hF : ¬ Forwarding o := by
     rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hm] at h <;> cases h
   have hM : ¬ missingDependency L o := by
-    rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi
+    rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
   unfold ingest
   by_cases hS : o ∈ L.seen
   · simp only [hF, hS, ↓reduceIte]; exact Or.inl (Quietly.refl L)
@@ -315,7 +315,7 @@ theorem ingest_final {s : Nat} {L : Local ep p} (hF : FinalOK s L) (o : Object p
     have hF' : ¬ Forwarding o := by
       rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hfw] at h <;> cases h
     have hM : ¬ missingDependency L o := by
-      rintro ⟨i, hi, -⟩; rw [hfw] at hi; cases hi
+      rintro ⟨i, _, _, _, hi, -⟩; rw [hfw] at hi; cases hi
     unfold ingest
     by_cases hS : o ∈ L.seen
     · simp only [hF', hS, ↓reduceIte]; exact Quietly.refl L

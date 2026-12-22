@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.CastRoot
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite
@@ -76,7 +77,7 @@ theorem castFrame_root_above_cut (clean : CleanRun r) {v : V} {j : Nat}
 /-- **The recorded cast anchor is comparable with `b`** under the causal compatibility premises:
 events before the cast's event (`hPa`) and confirmations of tallies appended in the event before
 the cast tally (`hPb`). -/
-theorem nextSlot_cast_anchor (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem nextSlot_cast_anchor (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
@@ -90,8 +91,8 @@ theorem nextSlot_cast_anchor (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.
       (Reads.talliesAt r v j)[i]? = some q → (Reads.talliesAt r v j)[i']? = some q' → i' < i →
       Compat.Confirms (Family.params (Reads.atCut r v j)) q' x → CompatibleNodes r x b) :
     Extends q.frame aq b ∨ Extends q.frame b aq := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   obtain ⟨A, i, hi, hWI, -, hlocks⟩ := walkInput_of_head_cast_lock_order r hv hq ha
   obtain ⟨-, -, -, -, -, hinj, -⟩ := walkInput_of_head_cast r hv hq ha
   have hcut1 : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
@@ -120,8 +121,8 @@ theorem nextSlot_cast_anchor (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.
       · exact below (runExtends_trans hl0 hlx) (hPa x hx)
     · exact below (runExtends_of_local hsub hFh hext) (hPb i i' q' x hi hq' hi' hconf)
   rcases nodesComparable_iff.mp hrun_cmp with h | h
-  · exact Or.inr (castFrame_extends_of_run hrun.1 hjl hvh hq ha hroot hbΦ h)
-  · exact Or.inl (castFrame_extends_of_run hrun.1 hjl hvh hq ha hbΦ hroot h)
+  · exact Or.inr (castFrame_extends_of_run hrun.clean hjl hvh hq ha hroot hbΦ h)
+  · exact Or.inl (castFrame_extends_of_run hrun.clean hjl hvh hq ha hbΦ hroot h)
 
 /-- Run ancestry between PENDING nodes of honest blocks is honest beacon ancestry. -/
 private theorem honest_anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
@@ -142,7 +143,7 @@ be cast with tally `q` at event `j`. Given C-inv's majority interface for `⟨B,
 cast's view, and the causal compatibility premises: every event before `j` (`hPa`) and every
 confirmation of a tally appended in event `j` before the cast tally (`hPb`) is compatible with
 `⟨B, PENDING⟩`, the HEAD targets a node above `⟨B, PENDING⟩`. -/
-theorem nextSlot_cast_step (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem nextSlot_cast_step (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r) {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨B.root, .pending⟩)
@@ -160,8 +161,8 @@ theorem nextSlot_cast_step (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.ho
       Compat.Confirms (Family.params (Reads.atCut r v j)) q' x →
       CompatibleNodes r x ⟨B.root, .pending⟩) :
     RunExtends r ⟨B.root, .pending⟩ a.target := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   -- the proposal is an honest block, held by its proposer at its slot start
@@ -189,7 +190,7 @@ theorem nextSlot_cast_step (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.ho
     hFB | hBF
   · -- the proposal is above the cast frame's root
     obtain ⟨H, K, hHK, hPK, hMK, hVotes⟩ := hMaj
-    have hFj := runExtends_trans (castFrame_root_above_cut hrun.1 hjl hvh hq ha) hFB
+    have hFj := runExtends_trans (castFrame_root_above_cut hrun.clean hjl hvh hq ha) hFB
     have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)).1
     have hcut : HonestCut r v j := ⟨hjl.le, fun hf' => hvh (r.2.point.faultyAt_mono
       (hlaws.cutTime_mono j (j + 1) (Nat.le_succ j) hjl) hf')⟩

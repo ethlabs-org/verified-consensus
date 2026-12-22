@@ -14,12 +14,9 @@ public section
 
 /-! # Every pooled FG attestation is well formed and signed in a seen object
 
-A node pools an attestation only from a seen signed attestation object (`ingest` of an FG
-message) or from the payload of an accepted item, whose ingest checked that every attestation is
-well formed and signed among the item object's parts; the item object is seen and signed. Seen
-objects are never dropped. So at every cut every pooled attestation is well formed and signed in a
-part of a seen signed object (`AttsSeen`, `attsSeen_atCut`): an own proposal, which carries the
-seen signed objects, passes the attestation check of its own ingest. -/
+A lone attestation enters the pool only in its canonical form. A block supplies the same
+object in its carried list. Both paths give membership in the parts of a seen object, as
+required by the release check. -/
 
 namespace Consensus.EpbsGoldilocks.Family
 
@@ -27,21 +24,19 @@ open Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- `a` is well formed and signed in a part of a signed object of `S`. -/
+/-- The canonical object of `a` occurs among the parts of a seen object. -/
 def AttOk (S : List (Object p.n)) (a : Goldilocks.FG.Att p.n) : Prop :=
-  a.WellFormed ∧ ∃ z ∈ S, z.auth ≠ .none ∧ ∃ x ∈ z.parts, x.auth = .signed a.val .fg ∧
-    x.msg = .data (.fg a)
+  a.WellFormed ∧ ∃ z ∈ S, attObj a ∈ z.parts
 
 theorem attOk_iff (S : List (Object p.n)) (a : Goldilocks.FG.Att p.n) : AttOk S a ↔
-    a.WellFormed ∧ ∃ z ∈ S, z.auth ≠ .none ∧ ∃ x ∈ z.parts, x.auth = .signed a.val .fg ∧
-      x.msg = .data (.fg a) := Iff.rfl
+    a.WellFormed ∧ ∃ z ∈ S, attObj a ∈ z.parts := Iff.rfl
 
 theorem AttOk.mono {S S' : List (Object p.n)} {a : Goldilocks.FG.Att p.n} (h : AttOk S a)
     (hs : S ⊆ S') : AttOk S' a := by
   obtain ⟨hw, z, hz, rest⟩ := h
   exact ⟨hw, z, hs hz, rest⟩
 
-/-- Every pooled attestation is well formed and signed in a part of a seen signed object. -/
+/-- Every pooled attestation is well formed and backed by a seen object. -/
 def AttsSeen (L : Local ep p) : Prop := ∀ a ∈ L.node.fg.atts, AttOk L.seen a
 
 theorem attsSeen_iff (L : Local ep p) : AttsSeen L ↔ ∀ a ∈ L.node.fg.atts, AttOk L.seen a :=
@@ -104,8 +99,14 @@ theorem AttsSeen.ingest {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
       rcases (Goldilocks.Store.onAttestation_fields L.node.fg a).2.2 b hb with hb | hba
       · exact Or.inl hb
       · rw [hba]
-        refine Or.inr ⟨ha.2, o, List.mem_cons_self, by rw [ha.1]; simp, o, ?_, ha.1, hm⟩
-        exact CallLog.mem_parts_self o
+        refine Or.inr ⟨ha.2.1, o, List.mem_cons_self, ?_⟩
+        have he : o = attObj a := by
+          obtain ⟨hs, -, hc⟩ := ha
+          cases o
+          simp only [Model.Obj.auth, Model.Obj.msg, Model.Obj.carried] at hs hm hc
+          rw [hs, hm, hc]; rfl
+        rw [he]
+        exact CallLog.mem_parts_self _
     · exact h.of_eq hc rfl
   · exact h.of_eq hc rfl
   · rename_i i hm
@@ -122,8 +123,12 @@ theorem AttsSeen.ingest {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
         have hU : AttsSeen U := h.of_eq hc rfl
         have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
           (fun a ha => by
-            obtain ⟨hw, x, hx, hxa, hxm⟩ := hcond.2.2.2.2.1 a ha
-            exact ⟨hw, o, List.mem_cons_self, by rw [hauth]; simp, x, hx, hxa, hxm⟩)
+            refine ⟨hcond.2.2.2.2 a ha, o, List.mem_cons_self, ?_⟩
+            obtain ⟨_, env, _, _, _, hcar, _⟩ := hcond.2.2.2.1
+            apply Model.Obj.Contains.step _ (Model.Obj.Contains.refl _)
+            rw [hcar]
+            exact List.mem_append_left _ (List.mem_append_left _
+              (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩))))
         split
         · exact hpub.of_eq (fun _ hx => hx) rfl
         · exact hpub

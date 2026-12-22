@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
@@ -26,6 +26,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public section
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Goldilocks FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -51,15 +53,14 @@ cannot be above the seed, which would place it above the reset height at its hol
 private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u i j s k : Nat}
     {B L : Beacon (Fintype.card V)} {l : Lock} {x : V}
-    (hd : DrainedAt ep r g aR u z) (hDB : DrainedAt ep r g aR B.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hd : DrainedFrom r g rh aR u z) (hDB : DrainedFrom r g rh aR B.slot z)
     (hB : Proposed ep r i B) (hs : B.slot = s + 1) (hi : i = k + 1)
     (hBH : B ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key B.proposer) i)
     (hy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i)) (hz : evtTime r i ≤ z)
     (hj : j + 1 ≤ r.2.events.length) (hjz : evtTime r j ≤ z)
     (hx : r.2.point.HonestAt x (evtTime r j))
     (hl : JointLock r (u - 2) l (j + 1)) (hL : L ∈ (Reads.atCut r x (j + 1)).node.fg.tree)
-    (hLr : L.root = l.target.root) (hlow : ¬ HighAt r (resetHeight r g) l.target.root) :
+    (hLr : L.root = l.target.root) (hlow : ¬ HighAt r rh l.target.root) :
     Anc (HonestBlocks r) L B := by
   have hcoh := heldBlocks_coherent hv hnc
   have hhon := honestBlocks_subset_held (r := r)
@@ -68,18 +69,18 @@ private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid
   have hLH := store_subset_honestBlocks hv hj hx hL
   let σ := (g / (4 * r.1.ΔAC)).toNat + 3
   have hdpos : (0 : Time) < 4 * r.1.ΔAC := Int.mul_pos (by decide) r.1.ΔAC_pos
-  have hF := committeeHonestHalf_of_healthy_gst hv hd.2.2.1 (g_le_floor g _ hdpos)
+  have hF := committeeHonestHalf_of_healthy_gst hv hd.healthy (g_le_floor g _ hdpos)
   have hg := gstSlot_add_le_of_drained hd
   rw [toNat_max_ediv g _ hdpos] at hg
   have hσ : σ ≤ u - 2 := by dsimp [σ]; omega
   obtain ⟨seed, n, hseed, hn, hnz, hns, -⟩ := highSeed_of_drained_held hv hnc hd hF
   obtain ⟨v, m, hm, hvm, S, hS, hSr, hSH⟩ := highAt_iff.mp (highLock_iff.mp hseed).2
   have hSHon := store_subset_honestBlocks hv hm hvm hS
-  have hdr := hd.2.2.2.2.1
-  have hdrB := hDB.2.2.2.2.1
+  have hdr := hd.drain
+  have hdrB := hDB.drain
   unfold drainTime at hdr hdrB
   have hk2 := ep.two_le_k
-  have hseedB := runExtends_proposal_of_highLock hv hnc hDB hAdm hB hs hi hBH hcut hy hz
+  have hseedB := runExtends_proposal_of_highLock hv hnc hDB hB hs hi hBH hcut hy hz
     (seatTarget_above_F hv hnc hDB hB hs hy hz) hseed hn hnz (by omega)
   obtain ⟨c, jc, hjc, hc, hcs, hAbove, -⟩ := countedBallot_joint hv (hF.mono hσ) hl
   have hls := jointLock_slot_ge hl
@@ -109,17 +110,16 @@ private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid
 locks of its immediate predecessor slot are comparable, including the locks
 in the exact attest-duty state. Neither low nor older high locks need that input. -/
 theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
-    (next : ∀ i B, HealthyRun r g → DrainedAt ep r g aR B.slot z → HonestProposal r i B →
+    (next : ∀ i B, RunHealthy r g → DrainedFrom r g rh aR B.slot z → HonestProposal r i B →
       0 < i → slotStart r B.slot ≤ z →
-      ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+      ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
         n ≤ r.2.events.length → r.2.cutTime n < slotStart r B.slot → l.slot + 1 = B.slot →
-        NodesComparable r ⟨B.root, .pending⟩ l.target) : FinalCrossedParent r g aR z := by
+        NodesComparable r ⟨B.root, .pending⟩ l.target) : FinalCrossedParent r g rh aR z := by
   apply finalCrossedParent_of_strict_report_ancestry
   intro u x j q Φ E C _ i B run hd hx hrep hC hCE hheld hu _ hB hrelay hz
   let _ : Nonempty V := ⟨x⟩
-  have hv := run.1.1
-  have hnc := run.1.2
-  obtain ⟨avail, hAdm⟩ := run.2.1
+  have hv := run.clean.1
+  have hnc := run.clean.2
   have hj : j < r.2.events.length := by
     obtain ⟨e, he, -⟩ := hrep
     exact (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
@@ -133,11 +133,11 @@ theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
     have h := Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hle)
       (Int.mul_nonneg (by decide : (0 : Int) ≤ 4) hΔ.le)
     exact (not_lt.mpr h) (hu.trans_lt hjB)
-  have hDB : DrainedAt ep r g aR B.slot z := by
+  have hDB : DrainedFrom r g rh aR B.slot z := by
     have hmono : slotStart r u ≤ slotStart r B.slot := hu.trans hjB.le
-    obtain ⟨hfg, hg, hhealthy, hp, hdr, hhorizon⟩ := hd
+    obtain ⟨hfg, hg, hhealthy, hp, hdr, hhorizon, hbd⟩ := hd
     change g ≤ slotStart r u - r.1.ΔAC at hg
-    refine ⟨hfg, ?_, hhealthy, hp, hdr.trans hus.le, hhorizon⟩
+    refine ⟨hfg, ?_, hhealthy, hp, hdr.trans hus.le, hhorizon, hbd⟩
     change g ≤ slotStart r B.slot - r.1.ΔAC
     linarith
   have hBpos := proposed_slot_pos hB.1
@@ -174,9 +174,9 @@ theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
   have hlu : JointLock r (u - 2) l (j + 1) := hl.mono (Nat.sub_le_sub_right hslot 2)
   have hBslot : B.slot = (B.slot - 1) + 1 := by omega
   have his : i = (i - 1) + 1 := by omega
-  by_cases hhigh : HighAt r (resetHeight r g) l.target.root
+  by_cases hhigh : HighAt r rh l.target.root
   swap
-  · exact low_lock_anc_proposal hv hnc hd hDB hAdm hB.1 hBslot his hBH hcut hy (htB.trans_le hz)
+  · exact low_lock_anc_proposal hv hnc hd hDB hB.1 hBslot his hBH hcut hy (htB.trans_le hz)
       hj hjz hx hlu hLcut hLr hhigh
   have hg := gstSlot_add_le_of_drained hd
   rw [toNat_max_ediv g _ hdpos] at hg
@@ -184,7 +184,7 @@ theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
   have hhl := highLock_iff.mpr ⟨hlu.mono hσ, hhigh⟩
   have hls : l.slot ≤ B.slot - 1 := jointLock_slot_le_of_cutTime hv hlu hj (by rwa [← hBslot])
   by_cases h2 : l.slot + 2 ≤ B.slot
-  · exact lock_anc_proposal hcoh hLH hBH hLr (runExtends_proposal_of_highLock hv hnc hDB hAdm hB.1
+  · exact lock_anc_proposal hcoh hLH hBH hLr (runExtends_proposal_of_highLock hv hnc hDB hB.1
       hBslot his hBH hcut hy (htB.trans_le hz)
       (seatTarget_above_F hv hnc hDB hB.1 hBslot hy (htB.trans_le hz)) hhl hj hjz h2)
   have hcmp := next i B run hDB hB hi0 hz l (j + 1) hhl hj hjB (by omega)
@@ -200,12 +200,11 @@ theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
   · exact lock_anc_proposal hcoh hLH hBH hLr h
 
 /-- A drained report crosses the actual signed parent of the later proposal. -/
-theorem finalCrossedParent_of_run {g aR z : Time} : FinalCrossedParent r g aR z := by
+theorem finalCrossedParent_of_run {g aR z : Time} : FinalCrossedParent r g rh aR z := by
   apply finalCrossedParent_of_nextSlotJoint
   intro i B run hd hB hi0 hz l n hhl hn hbefore hls
   have hv := run.1.1
   have hnc := run.1.2
-  obtain ⟨avail, hAdm⟩ := run.2.1
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have htB := proposed_evtTime hB.1
   have hi := (List.getElem?_eq_some_iff.mp hB.1.1).1
@@ -222,10 +221,10 @@ theorem finalCrossedParent_of_run {g aR z : Time} : FinalCrossedParent r g aR z 
     ⟨v, j, t, pre, post, rfl, he, hw, hds, hvt, hl, hf, _⟩
   · obtain ⟨-, v, hvn, hl, hf, -⟩ := honestFastLock_iff.mp h
     have hnext :=
-      nextSlotFastCarry_of_drained hv hnc hd hAdm hB.1 hs his hBH hcut hy (htB.trans_le hz)
+      nextSlotFastCarry_of_drained hv hnc hd hB.1 hs his hBH hcut hy (htB.trans_le hz)
     exact nextSlotFastCarry_iff.mp hnext v n hn hvn hbefore l hl hf hls
   · have ht : r.2.cutTime (j + 1) = t := by simp only [Model.Run.cutTime, he]; rfl
-    exact tickPreLock_comparable hv hnc hd hAdm hB.1 hs his hBH hcut hy (htB.trans_le hz)
+    exact tickPreLock_comparable hv hnc hd hB.1 hs his hBH hcut hy (htB.trans_le hz)
       he hw hds hvt (ht ▸ hbefore) hl hf hls
 
 end Consensus.EpbsGoldilocks

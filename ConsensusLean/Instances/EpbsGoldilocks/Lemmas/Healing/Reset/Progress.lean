@@ -1,8 +1,11 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
@@ -15,6 +18,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Blocks
 open Model
 
@@ -24,7 +29,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 /-- Full participation rules out an honest wake event strictly after GST. -/
 theorem restart_event_le_gst_of_healthy {g t : Time} {y : V}
     (hv : (epbsSystem ep V).Valid r)
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     (he : Event.restart y t ∈ r.2.events) : t ≤ max g 0 := by
   by_contra! hgt
   have ht : t ≤ r.2.horizon := (hv.in_horizon _ he).2
@@ -33,7 +38,7 @@ theorem restart_event_le_gst_of_healthy {g t : Time} {y : V}
   have hy' : r.2.point.HonestAt y (t - 1) := fun hf =>
     hy (r.2.faultyAt_mono hprev hf)
   have hg : max g 0 ≤ t - 1 := Int.le_sub_one_of_lt hgt
-  have ha := hh.2.1.2 y (t - 1) hg (hprev.trans ht) hy'
+  have ha := hh.awake y (t - 1) hg (hprev.trans ht) hy'
   have hw := (hv.restart_at_wake y t he).2
   exact Bool.noConfusion (ha.symm.trans hw.2)
 
@@ -82,31 +87,31 @@ private theorem restartTime_le_atCut {bound : Time} (v : V) (i : Nat)
 omit [DecidableEq V] in
 private theorem proposal_candidate {p : Model.Public} (L : Family.Local ep p) (s : Nat)
     (hj : AC.joined (Family.params L) (eraseState L.node.ac) L.time) :
-    ∃ item : Wire.Item p.n, item.slot = s ∧
-      (Family.act L (.propose s)).2 = [(.item item, L.seen.filter fun o => o.auth ≠ .none)] := by
+    ∃ (item : Wire.Item p.n) (cs : List (Wire.Object p.n)), item.slot = s ∧
+      (Family.act L (.propose s)).2 = [(.item item, cs)] := by
   classical
   let a := AC.proposal (Family.params L) (eraseState L.node.ac)
     (eraseFrame (Goldilocks.Node.frame L.node)) L.time
   have hr : (Goldilocks.Node.acProposal L.node L.time).2.2 = a.2 := rfl
   simp only [Family.act, hr, a, AC.proposal, hj, not_true_eq_false, ↓reduceIte]
-  exact ⟨_, rfl, rfl⟩
+  exact ⟨_, _, rfl, rfl⟩
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Nat)
     (hk : r.2.ownKey v ∈ r.2.sel (.proposer s))
     (hj : AC.joined (Family.params nd.st) (eraseState nd.st.node.ac) nd.st.time)
-    (hseen : nd.st.seen ⊆ closure nd.seen) :
+    (hcar : ∀ c ∈ (Family.act nd.st (.propose s)).2, ∀ x ∈ c.2, x ∈ closure nd.seen) :
     ∃ item : Wire.Item (Fintype.card V), ∃ o ∈ (r.2.dutyStep v nd (.propose s)).2,
       item.slot = s ∧ o.msg = .item item ∧ o.auth = .signed (r.2.ownKey v) (.proposer s) := by
   classical
-  obtain ⟨item, hs, hc⟩ := proposal_candidate nd.st s hj
+  obtain ⟨item, cs, hs, hc⟩ := proposal_candidate nd.st s hj
   let o : (RunProto r).Object := .mk (.signed (r.2.ownKey v) (.proposer s))
-    (.item item) (nd.st.seen.filter fun x => x.auth ≠ .none)
+    (.item item) cs
   have hcan : r.2.signedMsgs v (.propose s) (Family.act nd.st (.propose s)).2 = [o] := by
     rw [hc]
     rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     change (if r.2.ownKey v ∈ r.2.sel (.proposer s) then
-      [(.item item, nd.st.seen.filter fun x => x.auth ≠ .none)].filterMap (fun (m, cs) =>
+      [(.item item, cs)].filterMap (fun (m, cs) =>
         if r.2.ownKey v ∈ r.2.sel (Wire.signRole m) then
           some (.mk (.signed (r.2.ownKey v) (Wire.signRole m)) m cs)
         else none) else []) = [o]
@@ -115,9 +120,9 @@ private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Na
     have hrole : Wire.signRole (.item item) = .proposer s :=
       congrArg Role.proposer hs
     rw [hrole, ite_eq_left hk]
-    rfl
   have hReady : releasable nd.seen o = true :=
-    List.all_eq_true.mpr (fun x hx => decide_eq_true (hseen (List.mem_filter.mp hx).1))
+    List.all_eq_true.mpr (fun x hx => decide_eq_true
+      (hcar _ (hc ▸ List.mem_singleton_self _) x hx))
   refine ⟨item, o, ?_, hs, rfl, rfl⟩
   have hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role (.propose s)) := hk
   rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hsel]
@@ -185,7 +190,7 @@ private theorem joined_after_opening_tick {s i : Nat} {v : V}
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The joined proposer duty produces an actual signed proposal, provided the pre-duty
-engine holdings cover the protocol-local objects it carries. -/
+engine holdings cover the objects it carries. -/
 private theorem proposed_of_joined_duty {s i : Nat} {k : Fin (Fintype.card V)}
     (hs : 0 < s) (hk : k ∈ r.2.sel (.proposer s))
     (he : r.2.events[i]? = some (.tick (r.2.key k) (slotStart r s)))
@@ -198,7 +203,8 @@ private theorem proposed_of_joined_duty {s i : Nat} {k : Fin (Fintype.card V)}
       let P := protoOf (epbsFamily ep) r.1
       let pre : Model.Node P := ⟨P.clock start.st t (mempool r.2.inbox v t), start.seen⟩
       let mid := (r.2.dutyStep v pre (.tick t)).1
-      mid.st.seen ⊆ closure mid.seen) : ∃ B, Proposed ep r i B ∧ B.proposer = k ∧ B.slot = s := by
+      ∀ c ∈ (Family.act mid.st (.propose s)).2, ∀ x ∈ c.2, x ∈ closure mid.seen) :
+    ∃ B, Proposed ep r i B ∧ B.proposer = k ∧ B.slot = s := by
   let v := r.2.key k
   let t := slotStart r s
   let start := r.2.stateBefore i v
@@ -476,11 +482,16 @@ theorem exists_proposed_of_ready {s : Nat} {k : Fin (Fintype.card V)}
     ⟨(RunProto r).clock start.st t (mempool r.2.inbox v t), start.seen⟩
   have hh : HeldAt {o | o ∈ closure pre.seen} pre.st := heldAt_stateBefore v i
   have hm := heldAt_dutyStep v pre (.tick t) hh
-  exact ⟨i, proposed_of_joined_duty hs hk hi ha (ready_opening_restart_bound hv hr hi) hm.1⟩
+  have hc := propose_carried_seen hv hi (ds₁ := [.tick t]) (opening_duties hs)
+  dsimp only at hc
+  rw (config := {transparency := .default}) [r.2.runDuties_cons, r.2.runDuties_nil] at hc
+  dsimp only at hc
+  exact ⟨i, proposed_of_joined_duty hs hk hi ha (ready_opening_restart_bound hv hr hi)
+    fun c h x hx => hm.1 x (hc c h x hx)⟩
 
 /-- A reset signature strictly after the snapshot is itself the real post-snapshot event
 required by the drain premise. -/
-theorem post_snapshot_event_of_reset {g a : Time} (hr : IsReset r g a)
+theorem post_snapshot_event_of_reset {g a : Time} (hr : IsResetAt r g rh a)
     (ha : resetCut r g < a) :
     ∃ i < r.2.events.length, resetCut r g < evtTime r i ∧ evtTime r i ≤ a := by
   obtain ⟨⟨_, i, _, _, ⟨_, hi, _⟩, _, hia⟩, _⟩ := hr
@@ -600,16 +611,16 @@ theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .available ∨ 
 
 /-- Assemble the drained premise from an observed reset, its bounded service, and the
 existence of a post-snapshot event by the reset. -/
-theorem drainedAt_of_reset_service {g a z : Time} {u : Nat}
+theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
     (hparam : ep.fgSlots ≤ ep.timeout)
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    (ha : max g 0 + r.1.ΔAC ≤ a) (hr : IsReset r g a)
+    (hh : HealthyFor r g) (hbd : ResetBound r g rh r.2.horizon)
+    (ha : max g 0 + r.1.ΔAC ≤ a) (hr : IsResetAt r g rh a)
     (hsnap : ∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ a)
     (hs : NetService r g z) (hc : CatchRun r g (2 * r.1.ΔAC))
     (hn : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
       evtTime r k ≤ max g 0)
     (hu : drainTime ep r a ≤ u) (hz : slotStart r u ≤ z) (hzh : z ≤ r.2.horizon) :
-    DrainedAt ep r g a u z := by
+    DrainedFrom r g rh a u z := by
   have hΔ := r.1.ΔAC_pos
   have ha₀ : 0 ≤ a := by linarith only [ha, le_max_right g 0, hΔ]
   have hslot : slotStart r (drainTime ep r a) ≤ slotStart r u :=
@@ -619,25 +630,26 @@ theorem drainedAt_of_reset_service {g a z : Time} {u : Nat}
   obtain ⟨k, hk, hkt, hka⟩ := hsnap
   have hg : g ≤ slotStart r u - r.1.ΔAC := by linarith only [ha, le_max_left g 0, hau]
   exact ⟨hparam, hg, hh,
-    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh⟩
+    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh, hbd⟩
 
 /-- The drain budget once supplied with an observed bounded reset and network service.
 The service input is through the run horizon, since callers may query any later cut. -/
 theorem resetHealBudgetSupply_of_observed_reset
-    (hreset : ∀ (r : (epbsSystem ep V).Run) g cap (X : ℕ+),
-      (cap = .available ∨ cap = .stable) → 3 * ep.fgSlots ≤ ep.timeout → HealthyRun r g →
+    (hreset : ∀ (r : (epbsSystem ep V).Run) g rh cap (X : ℕ+),
+      (cap = .available ∨ cap = .stable) → 3 * ep.fgSlots ≤ ep.timeout → RunHealthy r g →
+      ResetBound r g rh r.2.horizon →
       let S := epbsSystem ep V
       let K := epbsContract ep
       let heal := S.heal K cap X g r
       S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r → heal ≤ r.2.horizon →
-      ∃ a, IsReset r g a ∧ resetCut r g < a ∧
+      ∃ a, IsResetAt r g rh a ∧ resetCut r g < a ∧
         a ≤ S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC)
-    (hservice : ∀ (r : (epbsSystem ep V).Run) g z, HealthyRun r g → z ≤ r.2.horizon →
+    (hservice : ∀ (r : (epbsSystem ep V).Run) g z, RunHealthy r g → z ≤ r.2.horizon →
       NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
         ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
-          evtTime r i ≤ max g 0) : ResetHealBudgetSupply ep V := by
-  intro r g cap X hc hparam hh S K heal hp hzh
-  obtain ⟨a, hr, hafter, hab⟩ := hreset r g cap X hc hparam hh hp hzh
+          evtTime r i ≤ max g 0) : AnyRule.ResetHealBudgetSupply ep V := by
+  intro r g cap X hc hparam hh rh hbd S K heal hp hzh
+  obtain ⟨a, hr, hafter, hab⟩ := hreset r g rh cap X hc hparam hh hbd hp hzh
   have ha := (gst_delay_le_resetCut (r := r) g).trans hafter.le
   have hsnap := post_snapshot_event_of_reset hr hafter
   have hΔ := r.1.ΔAC_pos
@@ -660,12 +672,12 @@ theorem resetHealBudgetSupply_of_observed_reset
     rw [hzero, slotStart] at hlt
     exact ha₀.not_gt (by simpa using hlt)
   obtain ⟨i, B, hpB, hBk, hBs⟩ := exists_proposed_of_ready
-    hspos hk hh.1.1 ⟨hlo, hhi, hkready⟩
+    hspos hk hh.clean.1 ⟨hlo, hhi, hkready⟩
   have hB : HonestProposal r i B := ⟨hpB, by rwa [hBk, hBs]⟩
   refine ⟨a, hr, hab, ⟨j, hj, hjc, hja.trans har⟩, ?_, ?_, i, B, hB, ?_⟩
   · intro u z hu hz hbound
     obtain ⟨hnet, hcatch, hrestart⟩ := hservice r g z hh hbound
-    exact drainedAt_of_reset_service (by omega) hh.2.2 ha hr ⟨j, hj, hjc, hja⟩
+    exact drainedFrom_of_reset_service (by omega) hh.healthy hbd ha hr ⟨j, hj, hjc, hja⟩
       hnet hcatch hrestart hu hz hbound
   · linarith only [hread, hslot]
   · rw [hBs]

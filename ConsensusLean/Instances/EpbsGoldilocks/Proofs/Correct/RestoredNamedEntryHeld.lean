@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredEarlyTimingLow
@@ -15,7 +15,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The early restored cast's frozen line, by the height of the origin's block
 
@@ -35,9 +34,8 @@ line stamped before the freeze `ts s + 3Δ` or below a current-slot block (adver
 
 Slot-`s` input (`scored`): every honest slot-`(s + 1)` cast's scored declaration splits its
 participants into `H ⊆ participants` and fewer others; each `H`-signed held ballot is an honest
-emission by `ts s + Δ` above `P`. Row input (`rowsAll`): every honest row of every honest call
-store at a cut up to the cast's event `i` is comparable with `P` (the per-cut fast line); `rowsRun`
-covers honest rows released strictly before `i`. -/
+emission by `ts s + Δ` above `P`. Row input (`rows`): every row signed before the
+cast's event `i` while its signer was honest is comparable with `P`. -/
 
 public section
 
@@ -56,8 +54,7 @@ slot-`(s + 1)` cast, lock, toFG source or anchor above an old-slot block not hel
 in a store with `hmax ≤ hmax − 1` and justification at most `T'`, whose `hmax − 2` region is
 viable; the walk leaves it only for a current-slot child or a majority (`scored`). -/
 theorem early_named_entry_late
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) (hfail : FaultyShort r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -66,10 +63,7 @@ theorem early_named_entry_late
     (awake : r.2.point.AwakeOnClosed (r.2.key v.signer) (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (early : evtTime r i < 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) {P : Node}
-    (rowsAll : ∀ x n p', n ≤ i → HonestCut r x (n + 1) →
-      ∀ Y ∈ (fgBeforeCall r x n p').tree, ∀ row ∈ Y.fgPayload,
-        r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (n + 1)) →
-        CompatibleNodes r P ⟨row.T, .pending⟩)
+    (rows : ∀ row, HonestRow r i row → CompatibleNodes r P ⟨row.T, .pending⟩)
     (scored : ∀ (w : HeadVote (Fintype.card V)) (k : Nat) (qw : Tally (Fintype.card V)),
       k ≤ i → qw ∈ Reads.talliesAt r (r.2.key w.signer) k → qw.emittedHead = some w →
       w.slot = s + 1 → r.2.point.HonestAt (r.2.key w.signer) (evtTime r k) →
@@ -81,10 +75,6 @@ theorem early_named_entry_late
     {Bx : Beacon (Fintype.card V)}
     (hBx : Bx ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree) (hBxr : Bx.root = P.root)
     (hBxv : ¬ (fgBeforeCall r (r.2.key v.signer) i p).IsViable Bx)
-    (rowsRun : ∀ (row : Goldilocks.FG.Att (Fintype.card V)) (j : Nat) (t : Time)
-      (o : Wire.Object (Fintype.card V)), j < i → r.2.SendsAt (r.2.key row.val) j t →
-      o ∈ r.2.releasesAt j → o.msg = .data (.fg row) →
-      r.2.point.HonestAt (r.2.key row.val) (evtTime r j) → CompatibleNodes r P ⟨row.T, .pending⟩)
     (hjB : (fgBeforeCall r (r.2.key v.signer) i p).hj + 1 <
       (fgBeforeCall r (r.2.key v.signer) i p).hmax)
     (hmid : (fgBeforeCall r (r.2.key v.signer) i p).hmax <
@@ -92,9 +82,7 @@ theorem early_named_entry_late
     {E : Beacon (Fintype.card V)} (hE : E ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree)
     (hBxE : (fgBeforeCall r (r.2.key v.signer) i p).Anc Bx E)
     (hEv : (fgBeforeCall r (r.2.key v.signer) i p).IsViable E)
-    {Y : Beacon (Fintype.card V)} (hY : Y ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree)
-    {row : Goldilocks.FG.Att (Fintype.card V)} (hrow : row ∈ Y.fgPayload)
-    (hon : r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (i + 1))) (hrT : row.T = E.root)
+    {row : Goldilocks.FG.Att (Fintype.card V)} (hrow : HonestRow r i row) (hrT : row.T = E.root)
     (hEold : E.slot ≠ (Family.params (Reads.atCut r (r.2.key v.signer) i)).slot q.time)
     (hElate : ¬ ∃ x k, k ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime k) ∧
       E ∈ (Reads.atCut r x k).node.fg.tree ∧ r.2.cutTime k ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC) :
@@ -108,11 +96,11 @@ theorem early_named_entry_late
           r.2.cutTime k ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC) := by
   intro st sp
   by_contra hnone
-  obtain ⟨m, hmi, hl⟩ := late_cast_seed clean hout hq hqv cast slot early hBxv hE hBxE hEv hY
-    hrow hon hrT hEold (by rwa [earlyHeld_iff])
+  obtain ⟨m, hmi, hl⟩ := late_cast_seed clean hout hq hqv cast slot early hBxv hE hBxE hEv
+    hrow hrT hEold (by rwa [earlyHeld_iff])
   have hex : ∃ m, LateCast r s Bx m := ⟨m, hl⟩
-  exact late_cast_absurd clean adm hout pre post hq hqv cast slot awake restore early rowsAll
-    scored floor hBx hBxr hBxv rowsRun hjB hmid
+  exact late_cast_absurd clean hfail hout pre post hq hqv cast slot awake restore early rows
+    scored floor hBx hBxr hBxv hjB hmid
     (fun ⟨Z, hZ, h1, h2, h3, h4⟩ => hnone ⟨Z, hZ, h1, h2, h3, h4.imp_right earlyHeld_iff.mp⟩)
     ((Nat.find_min' hex hl).trans_lt hmi)
     (Nat.find_spec hex) (fun m' h => Nat.find_min hex h)
@@ -126,8 +114,7 @@ slot-`(s + 1)` cast, lock, toFG source or anchor above an old-slot block not hel
 in a store with `hmax ≤ hmax − 1` and justification at most `T'`, whose `hmax − 2` region is
 viable; the walk leaves it only for a current-slot child or a majority (`scored`). -/
 theorem early_named_entry
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) (hfail : FaultyShort r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -136,10 +123,7 @@ theorem early_named_entry
     (awake : r.2.point.AwakeOnClosed (r.2.key v.signer) (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (early : evtTime r i < 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) {P : Node}
-    (rowsAll : ∀ x n p', n ≤ i → HonestCut r x (n + 1) →
-      ∀ Y ∈ (fgBeforeCall r x n p').tree, ∀ row ∈ Y.fgPayload,
-        r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (n + 1)) →
-        CompatibleNodes r P ⟨row.T, .pending⟩)
+    (rows : ∀ row, HonestRow r i row → CompatibleNodes r P ⟨row.T, .pending⟩)
     (scored : ∀ (w : HeadVote (Fintype.card V)) (k : Nat) (qw : Tally (Fintype.card V)),
       k ≤ i → qw ∈ Reads.talliesAt r (r.2.key w.signer) k → qw.emittedHead = some w →
       w.slot = s + 1 → r.2.point.HonestAt (r.2.key w.signer) (evtTime r k) →
@@ -154,10 +138,6 @@ theorem early_named_entry
     {Bx : Beacon (Fintype.card V)}
     (hBx : Bx ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree) (hBxr : Bx.root = P.root)
     (hBxv : ¬ (fgBeforeCall r (r.2.key v.signer) i p).IsViable Bx)
-    (rowsRun : ∀ (row : Goldilocks.FG.Att (Fintype.card V)) (j : Nat) (t : Time)
-      (o : Wire.Object (Fintype.card V)), j < i → r.2.SendsAt (r.2.key row.val) j t →
-      o ∈ r.2.releasesAt j → o.msg = .data (.fg row) →
-      r.2.point.HonestAt (r.2.key row.val) (evtTime r j) → CompatibleNodes r P ⟨row.T, .pending⟩)
     (hjB : (fgBeforeCall r (r.2.key v.signer) i p).hj + 1 <
       (fgBeforeCall r (r.2.key v.signer) i p).hmax)
     (hmid : (fgBeforeCall r (r.2.key v.signer) i p).hmax <
@@ -169,9 +149,7 @@ theorem early_named_entry
       (fgBeforeCall r (r.2.key v.signer) i p).hmax)
     (_hETh : ((fgBeforeCall r (r.2.key v.signer) i p).σ E.root).Th = E.root)
     (hEbind : RunExtends r P ⟨E.root, .pending⟩)
-    {Y : Beacon (Fintype.card V)} (hY : Y ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree)
-    {row : Goldilocks.FG.Att (Fintype.card V)} (hrow : row ∈ Y.fgPayload)
-    (hon : r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (i + 1))) (hrT : row.T = E.root) :
+    {row : Goldilocks.FG.Att (Fintype.card V)} (hrow : HonestRow r i row) (hrT : row.T = E.root) :
     let st := fgBeforeCall r (r.2.key v.signer) i p
     let sp := Family.params (Reads.atCut r (r.2.key v.signer) i)
     ∃ Z ∈ st.tree, st.Anc Bx Z ∧ (st.σ Z.root).h + 1 = st.hmax ∧
@@ -186,15 +164,14 @@ theorem early_named_entry
   by_cases hearly : ∃ x k, k ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime k) ∧
       E ∈ (Reads.atCut r x k).node.fg.tree ∧ r.2.cutTime k ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC
   · exact ⟨E, hE, hBxE, hEh, hEbind, Or.inr hearly⟩
-  exact early_named_entry_late clean adm hout pre post hq hqv cast slot awake restore early rowsAll
-    scored floor hBx hBxr hBxv rowsRun hjB hmid hE hBxE hEv hY hrow hon hrT hcur hearly
+  exact early_named_entry_late clean hfail hout pre post hq hqv cast slot awake restore early rows
+    scored floor hBx hBxr hBxv hjB hmid hE hBxE hEv hrow hrT hcur hearly
 
 open Classical in
 /-- **Middle regime** (`h(Bx) = hmax − 2`): a named entry at `hmax − 1` held early or
 current-slot. -/
 theorem restored_early_timing_mid
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) (hfail : FaultyShort r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -203,10 +180,7 @@ theorem restored_early_timing_mid
     (awake : r.2.point.AwakeOnClosed (r.2.key v.signer) (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (early : evtTime r i < 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) {P : Node}
-    (rowsAll : ∀ x n p', n ≤ i → HonestCut r x (n + 1) →
-      ∀ Y ∈ (fgBeforeCall r x n p').tree, ∀ row ∈ Y.fgPayload,
-        r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (n + 1)) →
-        CompatibleNodes r P ⟨row.T, .pending⟩)
+    (rows : ∀ row, HonestRow r i row → CompatibleNodes r P ⟨row.T, .pending⟩)
     (scored : ∀ (w : HeadVote (Fintype.card V)) (k : Nat) (qw : Tally (Fintype.card V)),
       k ≤ i → qw ∈ Reads.talliesAt r (r.2.key w.signer) k → qw.emittedHead = some w →
       w.slot = s + 1 → r.2.point.HonestAt (r.2.key w.signer) (evtTime r k) →
@@ -221,10 +195,6 @@ theorem restored_early_timing_mid
     {Bx : Beacon (Fintype.card V)}
     (hBx : Bx ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree) (hBxr : Bx.root = P.root)
     (hBxv : ¬ (fgBeforeCall r (r.2.key v.signer) i p).IsViable Bx)
-    (rowsRun : ∀ (row : Goldilocks.FG.Att (Fintype.card V)) (j : Nat) (t : Time)
-      (o : Wire.Object (Fintype.card V)), j < i → r.2.SendsAt (r.2.key row.val) j t →
-      o ∈ r.2.releasesAt j → o.msg = .data (.fg row) →
-      r.2.point.HonestAt (r.2.key row.val) (evtTime r j) → CompatibleNodes r P ⟨row.T, .pending⟩)
     (hmid : (fgBeforeCall r (r.2.key v.signer) i p).hmax <
       ((fgBeforeCall r (r.2.key v.signer) i p).σ Bx.root).h + 3) :
     let st := fgBeforeCall r (r.2.key v.signer) i p
@@ -247,17 +217,12 @@ theorem restored_early_timing_mid
     fun _ h => honestBlocks_subset_held (hHon h)
   have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1
   have hinj := honestBlocks_root_inj clean
-  let tc := r.2.cutTime (i + 1)
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) tc}
-  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  have hqF : Hᶜ.ncard < (Family.params (Reads.atCut r (r.2.key v.signer) i)).toParams.fg.q :=
-    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
-  have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
+  have hG := certRows_beforeCall clean hfail hi p
+  have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, HonestRow r i row → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E Bx ∨ st.Anc Bx E := by
-    intro Y hY row hrow hrowH _ E hE hEr
+    intro _ _ row _ hrow _ E hE hEr
     have hcmp := rootsComparable_of_nodesComparable clean.1 clean.2 ⟨Bx, hHon hBx, hBxr⟩
-      ⟨E, hHon hE, hEr⟩ (nodesComparable_iff.mpr (rowsAll _ i p le_rfl hi Y hY row hrow hrowH))
+      ⟨E, hHon hE, hEr⟩ (nodesComparable_iff.mpr (rows row hrow))
     rcases rootsComparable_iff.mp hcmp Bx (hHeld hBx) hBxr E (hHeld hE) hEr with h | h
     · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
     · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hBx)
@@ -273,10 +238,10 @@ theorem restored_early_timing_mid
     storeAnc_of_held_anc hcoh hr hHeld (Goldilocks.Anc.mono honestBlocks_subset_held hFBxH) hBx
   -- `P`'s binding from an honest row of the call store naming a block above `Bx`'s height
   have bind : ∀ Z ∈ st.tree, (st.σ Bx.root).h < (st.σ Z.root).h →
-      (∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ a.T = Z.root) →
+      (∃ a, HonestRow r i a ∧ a.T = Z.root) →
       RunExtends r P ⟨Z.root, .pending⟩ := by
-    rintro Z hZ hlt ⟨Y, hY, a, ha, haH, haT⟩
-    rcases rowsAll _ i p le_rfl hi Y hY a ha haH with h | h
+    rintro Z hZ hlt ⟨a, haH, haT⟩
+    rcases rows a haH with h | h
     · rwa [haT] at h
     · exfalso
       rw [haT] at h
@@ -296,7 +261,7 @@ theorem restored_early_timing_mid
         ∃ C ∈ st.tree, st.Anc st.F C ∧ C.slot = sp.slot q.time ∧ st.Anc B C :=
     fun W hW hFW hWs _ _ hBW => Or.inr ⟨W, hW, hFW, hWs, hBW⟩
   -- the honestly named entry above `Bx`
-  rcases viable_or_named_above hr hqF hBx hTargets with
+  rcases viable_or_named_above hr hG hBx hTargets with
     hv' | ⟨E, hE, hBxE, hEv, hEh, hET, Y, hY, a, ha, haH, haT⟩
   · exact (hBxv hv').elim
   -- `Bx` is strictly below the entry `E`, so two heights below the top
@@ -320,13 +285,13 @@ theorem restored_early_timing_mid
     have hEB : E = Bx := Goldilocks.Anc.antisymm hstcoh (hZE ▸ hZBx) hBxE
     exact hBxv (hEB ▸ hEv)
   have hdeep : (st.σ Bx.root).h + 2 ≤ st.hmax := by omega
-  obtain ⟨W, hW, hFW, hWv, hWs⟩ := early_cast_viable_current_slot clean hout hq hqv cast slot
-    early (rowsAll _ i p le_rfl hi) floor hBx hBxr hdeep
+  obtain ⟨W, hW, hFW, hWv, hWs⟩ := early_cast_viable_current_slot clean hfail hq hqv cast slot
+    early rows floor hBx hBxr hdeep
   replace hWv : st.IsViable W := hWv
   -- the justification, when it sits at the height below the top
   obtain ⟨-, hJt, -, ⟨K, hK, hKJ, hKj⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hr
   have tight : st.hj + 1 = st.hmax → (st.σ st.J.root).h + 1 = st.hmax ∧
-      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ 0 < a.h ∧ a.T = st.J.root := by
+      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, HonestRow r i a ∧ 0 < a.h ∧ a.T = st.J.root := by
     intro hj
     obtain ⟨J', hJ', hJr, -, hcase⟩ := Goldilocks.Store.J_entry_hj _ _ hr hK
     have hJJ : J' = st.J := hstcoh.1 hJ' hJt (hJr.trans hKJ)
@@ -334,7 +299,7 @@ theorem restored_early_timing_mid
     rcases hcase with ⟨-, h0⟩ | ⟨hJh, -⟩
     · omega
     obtain ⟨Y, hY, a, ha, haH, ha0, haT⟩ := J_honest_att hr
-        (certRows_of_card hr hqF) (H := 0) (by omega)
+        hG (H := 0) (by omega)
     exact ⟨by omega, Y, hY, a, ha, haH, ha0, haT⟩
   by_cases hA : st.Anc Bx W ∧ (st.hmax ≤ (st.σ W.root).h ∨
       (st.hj + 1 = st.hmax ∧ st.Anc st.J W))
@@ -344,18 +309,18 @@ theorem restored_early_timing_mid
     have hWH := hHon hW
     rcases hcase with hWh | ⟨hj, hJW⟩
     · obtain ⟨Z, hZ, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-        entry_att_of_lt hr (certRows_of_card hr hqF) hW (st.hmax - 1) (by omega) (by omega)
+        entry_att_of_lt hr hG hW (st.hmax - 1) (by omega) (by omega)
       obtain ⟨Z', hZ', hZ'W, hZ'h, hZ'T⟩ :=
         Goldilocks.Store.entry_at_height _ _ hr hW (h := st.hmax - 1) (by omega) (by omega)
       have hTh : (st.σ Z.root).Th = Z'.root := by
         rcases Goldilocks.Anc.total hstcoh hZW hZ'W with h | h
         · exact (Healing.Th_eq_of_anc hr h (by omega)).symm.trans hZ'T
         · exact (Healing.Th_eq_of_anc hr h (by omega)).trans hZ'T
-      have hb := bind Z' hZ' (by omega) ⟨Y, hY, a, ha, haH, haT.trans hTh⟩
+      have hb := bind Z' hZ' (by omega) ⟨a, haH, haT.trans hTh⟩
       exact hb.trans (runExtends_pending_of_anc (honestChildBinds hv clean.2) (hHon hZ')
         (Goldilocks.Anc.mono hHon hZ'W) .pending)
     · obtain ⟨hJh, Y, hY, a, ha, haH, -, haT⟩ := tight hj
-      have hb := bind st.J hJt (by omega) ⟨Y, hY, a, ha, haH, haT⟩
+      have hb := bind st.J hJt (by omega) ⟨a, haH, haT⟩
       exact hb.trans (runExtends_pending_of_anc (honestChildBinds hv clean.2) (hHon hJt)
         (Goldilocks.Anc.mono hHon hJW) .pending)
   -- (B) otherwise the justification is below the height below the top
@@ -369,7 +334,7 @@ theorem restored_early_timing_mid
       · exact hA ⟨hBxW, Or.inl hWh⟩
       · obtain ⟨Z, hZ, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
           entry_att_of_lt hr
-            (certRows_of_card hr hqF) hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
+            hG hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
         obtain ⟨Z', hZ', hZ'W, hZ'h, hZ'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
           (h := (st.σ Bx.root).h + 1) (by omega) (by omega)
         have hTh : (st.σ Z.root).Th = Z'.root := by
@@ -387,9 +352,9 @@ theorem restored_early_timing_mid
       · have := Healing.h_le_of_store_anc hr h
         omega
       · exact hA ⟨h.trans hJW, Or.inr ⟨hj', hJW⟩⟩
-  obtain ⟨Z, hZ, hBxZ, hZh, hbind, hZcase⟩ := early_named_entry clean adm hout pre post hq hqv
-    cast slot awake restore early rowsAll scored floor hKeep hBx hBxr hBxv rowsRun hjB hmid hE hBxE
-    hEv hEh hET (bind E hE hBxEh ⟨Y, hY, a, ha, haH, haT⟩) hY ha haH haT
+  obtain ⟨Z, hZ, hBxZ, hZh, hbind, hZcase⟩ := early_named_entry clean hfail hout pre post hq hqv
+    cast slot awake restore early rows scored floor hKeep hBx hBxr hBxv hjB hmid hE hBxE
+    hEv hEh hET (bind E hE hBxEh ⟨a, haH, haT⟩) haH haT
   have hFZ := hFBx.trans hBxZ
   refine ⟨Z, hZ, hFZ, Or.inr ⟨hZh, Or.inl hjB⟩, hBxZ, fun _ => hbind, ?_⟩
   rcases hZcase with hcur | ⟨x, k, hk, hx, hZk, hkt⟩
@@ -401,8 +366,7 @@ theorem restored_early_timing_mid
 open Classical in
 /-- **The early restored cast's `timing` input**: both regimes. -/
 theorem restored_early_timing
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) (hfail : FaultyShort r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -411,10 +375,7 @@ theorem restored_early_timing
     (awake : r.2.point.AwakeOnClosed (r.2.key v.signer) (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (early : evtTime r i < 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) {P : Node}
-    (rowsAll : ∀ x n p', n ≤ i → HonestCut r x (n + 1) →
-      ∀ Y ∈ (fgBeforeCall r x n p').tree, ∀ row ∈ Y.fgPayload,
-        r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (n + 1)) →
-        CompatibleNodes r P ⟨row.T, .pending⟩)
+    (rows : ∀ row, HonestRow r i row → CompatibleNodes r P ⟨row.T, .pending⟩)
     (scored : ∀ (w : HeadVote (Fintype.card V)) (k : Nat) (qw : Tally (Fintype.card V)),
       k ≤ i → qw ∈ Reads.talliesAt r (r.2.key w.signer) k → qw.emittedHead = some w →
       w.slot = s + 1 → r.2.point.HonestAt (r.2.key w.signer) (evtTime r k) →
@@ -428,11 +389,7 @@ theorem restored_early_timing
       e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks)
     {Bx : Beacon (Fintype.card V)}
     (hBx : Bx ∈ (fgBeforeCall r (r.2.key v.signer) i p).tree) (hBxr : Bx.root = P.root)
-    (hBxv : ¬ (fgBeforeCall r (r.2.key v.signer) i p).IsViable Bx)
-    (rowsRun : ∀ (row : Goldilocks.FG.Att (Fintype.card V)) (j : Nat) (t : Time)
-      (o : Wire.Object (Fintype.card V)), j < i → r.2.SendsAt (r.2.key row.val) j t →
-      o ∈ r.2.releasesAt j → o.msg = .data (.fg row) →
-      r.2.point.HonestAt (r.2.key row.val) (evtTime r j) → CompatibleNodes r P ⟨row.T, .pending⟩) :
+    (hBxv : ¬ (fgBeforeCall r (r.2.key v.signer) i p).IsViable Bx) :
     let st := fgBeforeCall r (r.2.key v.signer) i p
     let sp := Family.params (Reads.atCut r (r.2.key v.signer) i)
     ∃ W ∈ st.tree, st.Anc st.F W ∧ st.IsViable W ∧ st.Anc Bx W ∧
@@ -443,10 +400,10 @@ theorem restored_early_timing
         ∃ C ∈ st.tree, st.Anc st.F C ∧ C.slot = sp.slot q.time ∧ st.Anc B C := by
   by_cases h : ((fgBeforeCall r (r.2.key v.signer) i p).σ Bx.root).h + 3 ≤
       (fgBeforeCall r (r.2.key v.signer) i p).hmax
-  · exact restored_early_timing_low clean adm hout pre post hq hqv cast slot awake restore early
-      rowsAll scored floor hKeep hBx hBxr hBxv h
-  · exact restored_early_timing_mid clean adm hout pre post hq hqv cast slot awake restore early
-      rowsAll scored floor hKeep hBx hBxr hBxv rowsRun (Nat.lt_of_not_le h)
+  · exact restored_early_timing_low clean hfail pre post hq hqv cast slot awake restore early
+      rows scored floor hKeep hBx hBxr hBxv h
+  · exact restored_early_timing_mid clean hfail hout pre post hq hqv cast slot awake restore early
+      rows scored floor hKeep hBx hBxr hBxv (Nat.lt_of_not_le h)
 
 end Consensus.EpbsGoldilocks.Correct
 

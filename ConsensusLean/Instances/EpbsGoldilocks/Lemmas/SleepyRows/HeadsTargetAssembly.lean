@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSubset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -95,9 +97,9 @@ theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
     rw [ht, hst, ← hTr, hroot]
   · exact hdl q a hq hqa has hah (by rw [heq, hsQ, hdead])
 
-/-- **The deadline prefix callbacks at a proposal's deadline casts**, asked only at casts at the
-deadline `ts(Q.slot) + Δ`, the only casts its consumer reads (an early cast targets `Q` directly).
--/
+/-- **The deadline prefix callbacks at a proposal's deadline casts**: `DeadlinePrefixCallbacks`
+asked only at casts at the deadline `ts(Q.slot) + Δ`, the only casts its consumer
+`heads_target_proposal_of_carries` reads (an early cast targets `Q` directly). -/
 def DeadlinePrefixCallbacksAt (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
     Prop :=
   ∀ (k : Nat), Q.slot = k + 1 →
@@ -170,7 +172,7 @@ open Classical in
 only at the deadline casts (`DeadlinePrefixCallbacksAt`): the proof reads the callbacks only there
 (an early cast targets the unique current-slot block, `emitted_target_of_deadline_at`). -/
 theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -196,8 +198,8 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
             dq ⟨C.root, .full⟩ → C.slot < k → OlderFullWins q.frame q.heads C →
             ReadyPayload C P.holds P.sampled id)) :
     HeadsTargetProposal r Q := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   have hpos : 0 < Q.slot := by omega
@@ -226,15 +228,15 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
     have hmax : max g 0 + 19 * r.1.ΔAC + 1 ≤ evtTime r i := by
       have hΔ1 : 1 ≤ r.1.ΔAC := by simpa using Int.add_one_le_of_lt hΔ
       rw [hti]; linarith only [hg, h4, h4', hΔ1, le_max_left g 0]
-    refine readyRead_of_healthy hh.2.2 ⟨ht0, htH, hyt, fun w hw hwt => ?_⟩
+    refine readyRead_of_healthy hh.healthy.awake ⟨ht0, htH, hyt, fun w hw hwt => ?_⟩
       (by change max g 0 + 19 * r.1.ΔAC + 1 ≤ evtTime r i; exact hmax)
     have hwt' : w = evtTime r i := le_antisymm hwt hw
     subst hwt'
-    exact hh.2.2.2.1.2 _ _ (by linarith only [hmax, hΔ]) htH hyt
+    exact hh.healthy.awake _ _ (by linarith only [hmax, hΔ]) htH hyt
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   have hHalf : 2 * ((r.2.sel (.c1 Q.slot)).filter fun k =>
       ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card < min (Fintype.card V) ep.headSeats := by
-    have hFk := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := Q.slot)
+    have hFk := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := Q.slot)
       (by change g ≤ slotStart r Q.slot; linarith only [hgQ, hΔ, le_max_left g 0])
     refine committeeHonestHalf_iff.mp hFk Q.slot le_rfl ?_
     have h2 := (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
@@ -267,7 +269,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
     have hSub := deadline_sub_cast_of_served hh hnet hQ hk hg0 hp hpk hq hh' hs ht hy hz hMem
     have hExtra := extraOld_late hh hQ hk hgQ hp hpk hq hh' ht hy
     have hRoot := fun (_ : q.frame.F ∈ p.frame.tree) =>
-      deadline_frames_root_inj hh.1 hQ hk hp hpk hq hh' hy
+      deadline_frames_root_inj hh.clean hQ hk hp hpk hq hh' hy
     have hFQ := deadline_cast_frame_ok hv hq hh'
     obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh'
     have hjc1 : j + 1 ≤ r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
@@ -278,7 +280,6 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
       have hBd := boundTree_erase
         (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).2.1
       exact boundTree_iff.mpr fun C hC D hD => boundTree_iff.mp hBd C (hKeepF hC) D (hKeepF hD)
-    obtain ⟨avail, hAdm⟩ := hh.2.1
     have hks : g ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC := by
       change g ≤ slotStart r k at hgk; change g ≤ 4 * r.1.ΔAC * k at hgk; linarith
     have hrs : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l → evtTime r l ≤ 4 * r.1.ΔAC * k := by
@@ -286,7 +287,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
       obtain ⟨w, hw⟩ := Family.restart_event hv hR
       rw [evtTime_of_getElem hw]
       have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * k := by positivity
-      exact (restart_event_le_gst_of_healthy hv hh.2.2 (List.mem_of_getElem? hw)).trans
+      exact (restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? hw)).trans
         (max_le (by change g ≤ slotStart r k; exact hgk) h0)
     have hQh : slotStart r Q.slot ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
     have hAwake : r.2.point.AwakeOnClosed (r.2.key Q.proposer) (slotStart r k)
@@ -295,7 +296,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
       have hkQ : slotStart r (k + 1) = slotStart r Q.slot := by rw [hk]
       have hkk : slotStart r (k + 1) = slotStart r k + 4 * r.1.ΔAC := by
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-      exact hh.2.2.2.1.2 _ τ (by linarith only [hgQ, hτ, hkQ, hkk])
+      exact hh.healthy.awake _ τ (by linarith only [hgQ, hτ, hkQ, hkk])
         (le_trans hτd (hkQ ▸ hQh))
         (fun hf => hQ.2 (r.2.point.faultyAt_mono (by linarith only [hτd, hkQ, hΔ]) hf))
     exact ⟨hSub, hExtra, hRoot, h5a, h5b, hCard, hScore,
@@ -312,7 +313,8 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
           hs hy ht p hp hpk A ap aq dp dq hA hCS hPd hQd hFQ hBound hQuA hBV
           (cast_fullLine_ready hwindow hh hnet hQ hpos hg0 hlo hhi hzQ y j q h hq hh' hs ht hy A
             hLower.2.2.1 hLower.2.2.2)
-        obtain ⟨hFresh, hEmpty⟩ := deadline_split_callbacks hv hAdm.1 hAdm.2 hnet hQ hk hks
+        obtain ⟨hFresh, hEmpty⟩ := deadline_split_callbacks hv (relayed_of_valid hh.clean.1).1
+          (relayed_of_valid hh.clean.1).2 hnet hQ hk hks
           (fun l hl hR => (hrs l hl hR).trans (by linarith only [hΔ])) hAwake
           hp hpk hq hh' hs ht hy hz hMem hBV hCS hPd hQd hSub hRoot h5a hScore
           (fun X hX hXs hXp hG => ⟨(hExtra X hX hXs hXp hG).1 A hA hKeep,

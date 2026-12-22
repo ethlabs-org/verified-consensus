@@ -14,8 +14,12 @@ namespace Consensus.EpbsGoldilocks.Family
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- The ePBS parameters name the stock quorum rule. -/
-instance {hn : 0 < p.n} : (clock ep p hn).toParams.fg.StockRule := ⟨rfl⟩
+/-- `ep` counts finality with the stock quorum rule, as static ePBS does. -/
+class _root_.Consensus.EpbsGoldilocks.EpbsParams.Stock (ep : EpbsParams) : Prop where
+  quorum_eq : ∀ gp, ep.quorum gp = .stock gp.n gp.hn
+
+/-- With the stock rule in `ep`, the node's FG parameters have it. -/
+instance [h : ep.Stock] {hn : 0 < p.n} : (clock ep p hn).toParams.fg.StockRule := ⟨h.quorum_eq _⟩
 
 /-- Off the public grid the FG update duty does nothing. -/
 theorem act_attest_of_not_public (L : Local ep p) (h : ¬ (params L).toParams.IsPublic L.time) :

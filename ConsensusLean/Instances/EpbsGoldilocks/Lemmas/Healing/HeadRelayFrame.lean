@@ -2421,7 +2421,7 @@ private theorem HeadFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (d
   · exact HeadFrame.empty rfl rfl rfl
   · split <;> try exact HeadFrame.empty rfl rfl rfl
     split
-    · rename_i i _ _ _ k s digest _ _ _
+    · rename_i i hi _ _ k s digest hauth _ hadm
       let B := i.beacon ep.genesisRoot digest k
       let held := i.header.heads.held.filter fun v => v.slot + 1 = s
       let decl : Nat → Declaration p.n Node := Function.update L.node.ac.declarations B.root
@@ -2437,13 +2437,10 @@ private theorem HeadFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (d
         apply hdep
         have hρ : parentRoot ep.genesisRoot i.parent = ρ := Option.some.inj hp
         subst hρ
-        refine ⟨i, by assumption, ?_⟩
-        change match L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-          | none => True
-          | some P => i.header.parentPayload = some P.acPayload.bid.digest ∧
-              ¬ ReadyPayload P L.node.ac.holds L.node.ac.sampled id
-        rw [show L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X from hX]
-        exact ⟨hf, hn⟩
+        change L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X at hX
+        obtain ⟨P, env, hP, -, hE, hcar, hb⟩ := hadm.2.2.2.1
+        obtain rfl : P = X := Option.some.inj (hP.symm.trans hX)
+        exact ⟨i, k, s, env, hi, hauth, hE, hcar, by rw [hX]; exact ⟨hb, hf, hn⟩⟩
       have h := HeadFrame.pre (t := t) (L := L) (M := M) rfl rfl
         ((HeadFrame.onBlock M origin B hready
           ⟨o, List.mem_cons_self .., i, k, s, digest, by assumption, by assumption, rfl⟩).congr

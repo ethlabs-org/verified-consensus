@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -175,13 +176,13 @@ theorem genesis_le_confirmed (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
 
 /-- Every confirmed read at an honest cut is below genesis, or below an honest confirmation
 event before the cut. -/
-private theorem confirmed_below (h : SleepyRowInputs ep V) (hrun : SleepyRun r)
+private theorem confirmed_below (h : SleepyRowInputs ep V) (hrun : RunSleepy r)
     (hfr : AnchoredFrames r) {v : V} {i : Nat} (hi : HonestCut r v i) :
     RunExtends r (confirmedReadAtCut r v i) ⟨ep.genesisRoot, .pending⟩ ∨
       ∃ x, EventWithin r i x ∧ RunExtends r (confirmedReadAtCut r v i) x := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hgen := genesis_le_confirmed hv hi
-  obtain ⟨-, hprov⟩ := h.OutputProvenance r hrun.1 v i hi
+  obtain ⟨-, hprov⟩ := h.OutputProvenance r hrun.clean v i hi
   have anch {c : Node} (ha : Anchored r i c) (hc : RunExtends r (confirmedReadAtCut r v i) c) :
       RunExtends r (confirmedReadAtCut r v i) ⟨ep.genesisRoot, .pending⟩ ∨
         ∃ x, EventWithin r i x ∧ RunExtends r (confirmedReadAtCut r v i) x := by
@@ -196,11 +197,11 @@ private theorem confirmed_below (h : SleepyRowInputs ep V) (hrun : SleepyRun r)
   · exact anch (hfr v i hi).1 hF
 
 /-- **Confirmed reads at ready cuts are comparable.** -/
-theorem ready_confirmed_compatible (h : SleepyRowInputs ep V) (hrun : SleepyRun r)
+theorem ready_confirmed_compatible (h : SleepyRowInputs ep V) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r) {v w : V} {i k : Nat}
     (hi : HonestCut r v i) (hk : HonestCut r w k) :
     CompatibleNodes r (confirmedReadAtCut r v i) (confirmedReadAtCut r w k) := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   let N := max i k
   have hN : N ≤ r.2.events.length := max_le hi.1 hk.1
   have lift {n : Nat} {x : Node} (hn : n ≤ N) (hx : EventWithin r n x) : EventWithin r N x := by
@@ -212,8 +213,8 @@ theorem ready_confirmed_compatible (h : SleepyRowInputs ep V) (hrun : SleepyRun 
   · exact Or.inr (RunExtends.trans hg (genesis_le_confirmed hv hi))
   rcases h.EventSafety r hrun hsvc hfr N x z hN (lift (le_max_left _ _) hx)
       (lift (le_max_right _ _) hz) with hxz | hzx
-  · exact run_extends_total hrun.1 (RunExtends.trans hcx hxz) hcz
-  · exact run_extends_total hrun.1 hcx (RunExtends.trans hcz hzx)
+  · exact run_extends_total hrun.clean (RunExtends.trans hcx hxz) hcz
+  · exact run_extends_total hrun.clean hcx (RunExtends.trans hcz hzx)
 
 end Consensus.EpbsGoldilocks
 

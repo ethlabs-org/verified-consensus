@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG
@@ -35,12 +35,12 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 open Goldilocks in
 /-- **An honest signature's FG object.** A logged signature of `x` at event `i` is released in
 that event, at its time, as an object saying the attestation, signed by the attestation's
-validator in the FG role; the attestation is well formed. -/
+validator in the FG role and carrying nothing; the attestation is well formed. -/
 theorem signAt_fgObject {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
     {a : FG.Att (Fintype.card V)} (hs : SignAt r x i a) :
     ∃ O, r.2.SendsAt x i (evtTime r i) ∧ O ∈ r.2.releasesAt i ∧ O.msg = .data (.fg a) ∧
-      O.auth = .signed a.val .fg ∧ a.WellFormed := by
-  obtain ⟨t, O, hsend, hO, hm, hau⟩ := signAt_released_signed hs
+      O.auth = .signed a.val .fg ∧ O.carried = [] ∧ a.WellFormed := by
+  obtain ⟨t, O, hsend, hO, hm, hau, hb⟩ := signAt_released_signed hs
   obtain ⟨q, -, B, Λ', hatt⟩ := signAt_attest hs
   unfold Store.attest at hatt
   have hval : a.val = r.2.ownKey x := by
@@ -49,20 +49,20 @@ theorem signAt_fgObject {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
     exact atCut_key r x i
   obtain ⟨h1, h2, h3⟩ := Store.entry_input (reachable_fgBeforeCall (r := r) x i q)
     ((fgBeforeCall r x i q).σ B.root).Th
-  refine ⟨O, ?_, hO, hm, hval ▸ hau, Compose.createAtt_wellFormed h1 h2 h3 hatt⟩
+  refine ⟨O, ?_, hO, hm, hval ▸ hau, hb, Compose.createAtt_wellFormed h1 h2 h3 hatt⟩
   rwa [(sendsAt_time hsend).1]
 
 /-- Under Healthy, an honest FG attestation released at `τ ≥ 0` is held by every node honest at
 `max τ g + fgDelay·Δ − 1`, if that time is within the horizon. -/
 theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
     (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
     (hfg : (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
     (hdh : max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1)) :
     CommLog.Held r.2.point r.2.log y O (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1) := by
-  obtain ⟨-, ⟨-, haw⟩, hslow, -⟩ := hh
+  obtain ⟨-, -, haw, hslow, -⟩ := hh
   have hd := (Model.sysOf_slowWithin_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hslow
   have := hd x O τ hs hx hfg y (max τ g) (le_max_left _ _)
     (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
@@ -80,7 +80,7 @@ theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
 /-- **Signed row of NetService from Healthy.** -/
 theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
     (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i a, r.2.point.HonestAt x (evtTime r i) → SignAt r x i a →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
@@ -88,7 +88,7 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
       ∃ k ≤ j, ProcessAttAt r y k a ∧
         evtTime r k < deadline r y k (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC) := by
   intro x i a hx hsa y j hy hc _ hd
-  obtain ⟨O, hsend, hO, hm, hau, hwf⟩ := signAt_fgObject hsa
+  obtain ⟨O, hsend, hO, hm, hau, hb, hwf⟩ := signAt_fgObject hsa
   have hτ := evtTime_nonneg hv i
   generalize hτdef : evtTime r i = τ at hx hsend hτ hd ⊢
   have hj : j < r.2.events.length := hc.1
@@ -121,7 +121,7 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
       rcases mem_seen_of_deliver_fg hv hek hOp hm with h | h
       · exact h
       · exact absurd h (CallLog.not_futureSlot_of_fg hm)
-  obtain ⟨k', hk', hcall⟩ := attCallAt_of_seen r y hseen hm hau hwf
+  obtain ⟨k', hk', hcall⟩ := attCallAt_of_seen r y hseen hm hau hb hwf
   have hk't : evtTime r k' ≤ max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 :=
     ((evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans htk).trans ht'
   have hk'l : k' < r.2.events.length := lt_of_le_of_lt (Nat.lt_succ_iff.mp hk') hkl
@@ -131,19 +131,17 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
 
 /-- **NetService from Healthy**, through the horizon. -/
 theorem netService_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
-    (hadm : Relayed r avail) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r) :
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
+    (hh : HealthyFor r g) :
     NetService r g r.2.horizon :=
   ⟨netService_message_of_valid hv hh le_rfl,
-    netService_block_of_valid hv hnc hadm hh le_rfl, netService_signedRow_of_valid hv hh le_rfl⟩
+    netService_block_of_valid hv hnc hh le_rfl, netService_signedRow_of_valid hv hh le_rfl⟩
 
 /-- **The `healthy` field of `RegimeService`.** -/
 theorem regimeService_healthy : ∀ (r : (epbsSystem ep V).Run) g, (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r →
+    ¬ (epbsSystem ep V).Excuse r → HealthyFor r g →
     NetService r g r.2.horizon :=
-  fun _ _ hv hnc ⟨_, hadm⟩ hh => netService_of_valid hv hnc hadm hh
+  fun _ _ hv hnc hh => netService_of_valid hv hnc hh
 
 end Consensus.EpbsGoldilocks
 

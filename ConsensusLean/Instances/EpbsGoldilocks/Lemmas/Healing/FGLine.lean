@@ -1,6 +1,8 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
@@ -8,7 +10,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalizedCases
 
 public section
 
@@ -18,36 +20,46 @@ If every honest FG attestation released before cut `k` above the reset height na
 compatible with `P`, the FG store of every node at cut `k` keeps every block `W ⪯ P` above its
 finalized tip at height at least the reset height plus one in its viable tree
 (`fg_line_viable_step`). The store-level step is `ProtocolBlocks.mem_viableTree_of_line`; the
-run supplies reachability, the fault bound of the healthy regime and, for each honest attestation
-in a held block, its release by its signer before `k`. -/
+run supplies reachability and, for every certificate above the reset height, a row that its signer
+released before `k`. -/
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Model Consensus.EpbsGoldilocks.Family FGProjection FGProjection.RunCuts
   FGProjection.Calls
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- Every FG attestation above height `H` released before cut `k` by a node honest at the horizon
-names, in every node's store at every cut, only blocks compatible with `P`. -/
-def HonestTargetsOnLineBefore (r : (epbsSystem ep V).Run) (H : Nat)
+/-- Every FG attestation above height `H` released before cut `k`, whose signer was
+honest at the release and at `cut`, names, in every node's store at every cut, only blocks
+compatible with `P`. -/
+def HonestTargetsOnLineBefore (r : (epbsSystem ep V).Run) (cut : Time) (H : Nat)
     (P : Beacon (Fintype.card V)) (k : Nat) : Prop :=
   ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-    r.2.point.HonestAt w r.2.horizon →
+    r.2.point.HonestAt w (max cut t) →
     ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
       ∀ z i, i ≤ r.2.events.length → let st := (Reads.atCut r z i).node.fg
         ∀ X ∈ st.tree, X.root = a.T → ∀ Y ∈ st.tree, Y.root = P.root → st.Anc X Y ∨ st.Anc Y X
 
-theorem honestTargetsOnLineBefore_iff {r : (epbsSystem ep V).Run} {H : Nat}
-    {P : Beacon (Fintype.card V)} {k : Nat} : HonestTargetsOnLineBefore r H P k ↔
+theorem honestTargetsOnLineBefore_iff {r : (epbsSystem ep V).Run} {cut : Time} {H : Nat}
+    {P : Beacon (Fintype.card V)} {k : Nat} : HonestTargetsOnLineBefore r cut H P k ↔
       ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-        r.2.point.HonestAt w r.2.horizon →
+        r.2.point.HonestAt w (max cut t) →
         ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
           ∀ z i, i ≤ r.2.events.length → let st := (Reads.atCut r z i).node.fg
             ∀ X ∈ st.tree, X.root = a.T → ∀ Y ∈ st.tree, Y.root = P.root →
               st.Anc X Y ∨ st.Anc Y X := Iff.rfl
 
 variable {r : (epbsSystem ep V).Run}
+
+/-- In a drained run the reset cut is before the horizon: some event after it is no later than
+`z ≤ horizon`. -/
+theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
+    resetCut r g ≤ r.2.horizon := by
+  obtain ⟨-, -, -, ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩, -, hz⟩ := hD
+  exact (hk.trans_le hkz).le.trans hz
 
 /-- An honest attestation in a block of a node's store at cut `k` was released by its signer at
 an event before `k`. -/
@@ -77,15 +89,16 @@ theorem held_att_released (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1)
 reset height names only blocks compatible with `P`, then at cut `k` the FG store of every node
 honest then keeps every `W ⪯ P` above its finalized tip, at height at least the reset height plus
 one, in its viable tree. -/
-theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
+theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+    {z : Time}
+    (hD : DrainedFrom r g rh a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
     (k : Nat) (hk : k ≤ r.2.events.length)
-    (hT : HonestTargetsOnLineBefore r (resetHeight r g) P k) :
+    (hT : HonestTargetsOnLineBefore r (resetCut r g) rh P k) :
     ∀ v, r.2.point.HonestAt v (r.2.cutTime k) →
       let st := (Reads.atCut r v k).node.fg
-      ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → resetHeight r g + 1 ≤ (st.σ W.root).h →
+      ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → rh + 1 ≤ (st.σ W.root).h →
         W ∈ st.toFrame.viableTree st.tree := by
-  intro v _ st W hW hF hWP hh
+  intro v hvh st W hW hF hWP hh
   have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   -- the store is reachable
   have hr : (Reads.atCut r v k).node.fg.Reachable (epbsAC (sp ep r.1 hn)).genesisPayload := by
@@ -94,19 +107,15 @@ theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : N
     rw [state_offs r.2 hn hk, show r.2.key (r.2.ownKey v) = v from
       r.2.key.apply_symm_apply v] at h
     exact h
-  -- fewer than `q` validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v k)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   have hPt : P ∈ (Reads.atCut r v k).node.fg.tree := by
     rcases Relation.ReflTransGen.cases_tail hWP with he | ⟨_, _, hp⟩
     · exact he ▸ hW
     · exact hp.2.1
   refine ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq) (resetHeight r g) (Pb := P)
-    (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
-  obtain ⟨j, hj, t, x, hs, hx, hxm⟩ := held_att_released hv hn hY ha haH
-  exact hT j hj _ t x hs hx haH a hxm hH v k hk E hE hEr P hPt rfl
+      (hD.bound.certRows_atCut hv ⟨hk, hvh⟩) rh (Pb := P)
+    (fun Y hY a ha hGa hH E hE hEr => ?_) hW hF hWP hh
+  obtain ⟨j, hj, t, x, hs, hx, hxm, hw⟩ := hGa hH
+  exact hT j hj _ t x hs hx hw a hxm hH v k hk E hE hEr P hPt rfl
 
 end Consensus.EpbsGoldilocks
 

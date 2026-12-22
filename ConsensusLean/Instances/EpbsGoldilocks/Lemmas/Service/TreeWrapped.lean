@@ -130,7 +130,7 @@ theorem TreeWrapped.ingest {L : Local ep p} (h : TreeWrapped L) (o : Object p.n)
     simp only [hm] at hw
     split
     · rename_i ha
-      simp only [ha, ite_true] at hw
+      simp only [ha] at hw
       exact h.of_sub (fun _ => rfl) hw
     · exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
   · split

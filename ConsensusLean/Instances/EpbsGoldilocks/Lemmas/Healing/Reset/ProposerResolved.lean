@@ -1,9 +1,9 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeight
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -14,7 +14,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- The EMPTY binding of an honest proposal attaches to a viable head in its proposer tally.
 This supplies the EMPTY-eligibility arm of deadline replay even when the proposer's tip is
 PENDING; it does not depend on the caster's frame or on network service. -/
-theorem deadline_proposer_resolved_or_empty {g : Time} (hh : HealthyRun r g) {i k : Nat}
+theorem deadline_proposer_resolved_or_empty {g : Time} (hh : RunHealthy r g) {i k : Nat}
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
     (hpk : p.kind = .proposer) {y : V} {j : Nat} :
@@ -24,13 +24,10 @@ theorem deadline_proposer_resolved_or_empty {g : Time} (hh : HealthyRun r g) {i 
       (∀ R ∈ p.frame.tree, ChildBinds R Q .empty → R ∈ p.frame.viableHeads ∨
         ∃ C ∈ p.frame.viableTree p.frame.tree, ChildBinds R C .empty) := by
   refine Or.inr fun R hR hBind => Or.inl ?_
-  have hit := (hh.1.1.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
-  have hle : evtTime r i ≤ r.2.horizon := by
-    simpa only [evtTime, Model.Run.cutTime, hQ.1.1] using hit
-  have hmargin := horizon_faults_below_intersection hh.2.2.2.1.1
-  rw [honestKeys_compl_ncard] at hmargin
-  have hV := proposal_read_walk_parent_viable hh.1 hQ.1 (by omega)
-    ((Finset.card_le_card (r.2.faultyAt_mono hle)).trans_lt hmargin)
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
+  have hstore := hQ.readStore hh.clean.1 (hn := hn)
+  have hV := proposal_read_walk_parent_viable hh.clean hQ.1 (by omega)
+    (hstore.agree (hh.healthy.quorum hn).agree hstore)
   obtain ⟨-, hframe, -, -, hparent, -⟩ := proposed_read_walk r hk hQ.1 hp hpk
   rw [← hk] at hframe hparent
   let t := slotStart r Q.slot

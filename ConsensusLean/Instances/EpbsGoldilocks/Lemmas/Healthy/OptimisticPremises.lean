@@ -78,7 +78,7 @@ theorem window_join (hv : (epbsSystem ep V).Valid r) {v : V} {s : Nat} {u : Time
 slot-`s` ballot of the pool is assigned to the committee, a seat of `Hn` (honest at `ts s + 2Δ`)
 targets a node at or above `x` in the honest tree, and a seat outside `F` is in `Hn`. -/
 theorem poolAbove_atCut (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full)
+    {requireArrival : Bool} (hPH : PromptHeads ep r s x requireArrival)
     (Hn F : Finset (Fin (Fintype.card V)))
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
     (hF : ∀ k ∈ r.2.sel (.c1 s), k ∉ F → k ∈ Hn) (v : V) {i : Nat}
@@ -120,7 +120,7 @@ theorem poolAbove_atCut (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
 
 /-- **The run-level pool facts at a read in the window** `[ts s, ts s + 2Δ)`. -/
 theorem window_poolAbove (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full)
+    {requireArrival : Bool} (hPH : PromptHeads ep r s x requireArrival)
     (Hn F : Finset (Fin (Fintype.card V)))
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
     (hF : ∀ k ∈ r.2.sel (.c1 s), k ∉ F → k ∈ Hn) (v : V) {u : Time}

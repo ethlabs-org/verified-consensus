@@ -1,5 +1,8 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.Finalized
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
@@ -12,7 +15,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The proposer's finalized block reaches every honest reader one delay later
 
@@ -64,7 +66,7 @@ block.** For an honest proposal `Q` at event `i` in a run healthy from `g` with
 `ts(Q.slot) + Δ ≤ evtTime j ≤ z` (network service through `z`): the proposer's finalized block
 `F_Q` (at the proposal's cut) is below the reader's finalized block at the cut of `j`, in the
 reader's store. -/
-theorem proposer_finalized_below_reader {g z : Time} (hh : HealthyRun r g)
+theorem proposer_finalized_below_reader {g z : Time} (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -77,8 +79,8 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : HealthyRun r g)
     (hjt : slotStart r Q.slot + r.1.ΔAC ≤ evtTime r j) (hz : evtTime r j ≤ z) :
     (Reads.atCut r y j).node.fg.Anc (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F
       (Reads.atCut r y j).node.fg.F := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   set x := r.2.key Q.proposer with hxdef
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -139,7 +141,7 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : HealthyRun r g)
       (δ := r.1.ΔAC) (S := max g 0) (fun j' _ hj' => by
         obtain ⟨t, ht'⟩ := Family.restart_event hv hj'
         rw [Family.evtTime_of ht']
-        exact restart_event_le_gst_of_healthy hv hh.2.2 (List.mem_of_getElem? ht'))
+        exact restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht'))
     have h1 : evtTime r i₀ ≤ slotStart r Q.slot := hit ▸ evtTime_mono hv hi₀.le hil
     have h2 : max (max (evtTime r i₀) g) (max g 0) ≤ slotStart r Q.slot :=
       max_le (max_le h1 ((le_max_left g 0).trans hgQ)) hgQ
@@ -151,22 +153,14 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : HealthyRun r g)
     projected_time_before' hk hil.le (fun l hl => (evtTime_mono hv hl.le hil))
   have readObs k (hk : k < offs r.2 hn j) : (runTrace r.2 hn).projFG.time k ≤ evtTime r j :=
     projected_time_before' hk hjl.le (fun l hl => (evtTime_mono hv hl.le hjl))
-  have faults : ((honestAt r.2 (max (evtTime r i) (evtTime r j)))ᶜ :
-      Set (Fin (Fintype.card V))).ncard < 2 * (sp ep r.1 hn).toParams.fg.q - Fintype.card V := by
-    rw [max_eq_right hij]
-    have heq : honestAt r.2 (evtTime r j) =
-        {k | r.2.point.HonestAt (r.2.key k) (evtTime r j)} := by
-      ext k
-      simp [mem_honestAt, EnvPoint.HonestAt]
-      rfl
-    rw [heq]
-    exact ((fgShareBudget_of_faultCount hh.2.2.2.1.1).mono
-      (r.2.point.faultyAt_mono hjH)).honestKeys
+  have agree : CertsAgree (runTrace r.2 hn) (honestAt r.2) r.2.horizon :=
+    (hh.healthy.quorum hn).agree
   have replay : stx.blocks (stx.σ B.root).F = some stx.F := by
     rw [hBF]; exact hFQ
   rw [hsty, ← hread]
-  apply final_window_reader_cache run hs ht (ownHonest x hx) (ownHonest y hy)
-    srcObs readObs faults (by rw [hsrc]; exact hB) (by rw [hsrc]; exact replay)
+  apply final_window_reader_cache run (storesFG_runTrace r hn) agree hs (hij.trans hjH) ht hjH
+    (ownHonest x hx) (ownHonest y hy) srcObs readObs (by rw [hsrc]; exact hB)
+    (by rw [hsrc]; exact replay)
     (by rw [hsrc]; exact .refl)
   intro floor
   have hrw (m : Nat) (hm : offs r.2 hn m ≤ offs r.2 hn j) :
@@ -203,7 +197,7 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : HealthyRun r g)
 /-- **The proposer's finalized block is below the finalized block of every later honest call
 store**: `proposer_finalized_below_reader` at the reader's event, and the call stores of that
 event only raise the finalized block (`fgBeforeCall_mono`). -/
-theorem proposer_finalized_below_call {g z : Time} (hh : HealthyRun r g)
+theorem proposer_finalized_below_call {g z : Time} (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -221,11 +215,11 @@ theorem proposer_finalized_below_call {g z : Time} (hh : HealthyRun r g)
   have call : IsCall r y j := ⟨hjl, List.ne_nil_of_length_pos (Nat.zero_lt_of_lt hp)⟩
   have hyc : r.2.point.HonestAt y (r.2.cutTime j) := fun hf =>
     hy (r.2.point.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-      hh.1.1).cutTime_mono j (j + 1) (Nat.le_succ j) hjl) hf)
+      hh.clean.1).cutTime_mono j (j + 1) (Nat.le_succ j) hjl) hf)
   have h0 := (proposer_finalized_below_reader hh hn run net hQ hgQ call hy hjt hz).mono
-    (store_subset_honestBlocks hh.1.1 hjl.le hyc)
+    (store_subset_honestBlocks hh.clean.1 hjl.le hyc)
   have h1 := (fgBeforeCall_mono (r := r) y j (Nat.zero_le p)).2.mono
-    (fgBeforeCall_honestBlocks hh.1.1 (p := p) hjl hy)
+    (fgBeforeCall_honestBlocks hh.clean.1 (p := p) hjl hy)
   exact h0.trans h1
 
 end Consensus.EpbsGoldilocks

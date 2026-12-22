@@ -89,7 +89,7 @@ theorem mem_ingest_seen (L : Local ep p) {o : Object p.n} (ds : List (Item p.n �
   · exact Or.inr hf
   left
   have hd : ¬ missingDependency L o := by
-    rintro ⟨i, hi, -⟩
+    rintro ⟨i, _, _, _, hi, -⟩
     rw [hm] at hi
     cases hi
   rw [CallLog.ingest_seen_of_pass L ds (CallLog.not_forwarding_of_ac hm) hs hf hd]
@@ -297,16 +297,17 @@ theorem mem_seen_of_deliver {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).
   simp only [Model.Run.step, Function.update_self]
   exact mem_deliver_seen r.2 y (localDuty_selected hv y) _ O t ho hm
 
-/-- An authentic AC message carried by a delivered object is processed by a message call at
-the delivery or earlier, unless it is of a future slot at the delivery time. -/
+/-- An authentic AC message, itself carrying nothing, that a delivered object carries is
+processed by a message call at the delivery or earlier, unless it is of a future slot at the
+delivery time. -/
 theorem msgCallAt_of_deliver {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {k : Nat} {y : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {t : Time}
     (he : r.2.events[k]? = some (.deliver y O t)) {o : Object (Fintype.card V)}
     (ho : o ∈ O.parts) {m : Message (Fintype.card V)} (hm : o.msg = .data (.ac m))
-    (ha : authentic o m) :
+    (ha : authentic o m) (hb : o.carried = []) :
     (∃ k' ≤ k, MsgCallAt r y k' m) ∨ futureSlot {Reads.atCut r y k with time := t} o := by
   rcases mem_seen_of_deliver hv he ho hm with h | h
-  · obtain ⟨k', hk', hc⟩ := msgCallAt_of_seen r y h hm ha
+  · obtain ⟨k', hk', hc⟩ := msgCallAt_of_seen r y h hm ha hb
     exact Or.inl ⟨k', Nat.lt_succ_iff.mp hk', hc⟩
   · exact Or.inr h
 

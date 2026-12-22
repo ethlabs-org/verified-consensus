@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
@@ -42,7 +44,7 @@ cast `h` of an honest proposal `Q` of slot `k + 1 ≤ N`, served through `slotSt
 ≤ k`: every cast-frame split `C` on `Q`'s line of slot below `k`, bound EMPTY towards `Q` and
 passing `OlderFullWins`, is ready at `Q`'s proposal read (`olderFull_proposalReady`). -/
 theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
-    (hh : HealthyRun r g) (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
+    (hh : RunHealthy r g) (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNz : slotStart r N + 2 * r.1.ΔAC ≤ z)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) {k : Nat}
     (hQs : Q.slot = k + 1) (hQN : Q.slot ≤ N) (hsk : s₀ ≤ k)
@@ -56,8 +58,8 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
       Extends q.frame ⟨D.root, .pending⟩ ⟨Q.root, .pending⟩ → C.slot < k →
       OlderFullWins q.frame q.heads C → ReadyPayload C P.holds P.sampled id := by
   intro P C _ hC _ _ _ _ hG
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hmono {u w : Nat} (huw : u ≤ w) : slotStart r u ≤ slotStart r w :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huw) (by linarith only [hΔ])
@@ -85,7 +87,7 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
     change g ≤ slotStart r (k - 1)
     linarith only [hg, h1, h2, le_max_left g 0]
   let _ : Nonempty V := ⟨r.2.key h.signer⟩
-  have hCH : CommitteeHonestHalf r (k - 1) := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgk
+  have hCH : CommitteeHonestHalf r (k - 1) := committeeHonestHalf_of_healthy_gst hv hh.healthy hgk
   have hgh : g ≤ 4 * r.1.ΔAC * (h.slot - 1 : Nat) := hgk.trans (by
     have := hmono (show k - 1 ≤ h.slot - 1 by omega); exact this)
   -- relays of the previous slot to the caster
@@ -113,7 +115,7 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
       evtTime r k' ≤ 4 * r.1.ΔAC * k + r.1.ΔAC := fun k' _ hR => by
     obtain ⟨t, he⟩ := Family.restart_event hv hR
     rw [Family.evtTime_of he]
-    refine (restart_event_le_gst_of_healthy hv hh.2.2 (List.mem_of_getElem? he)).trans ?_
+    refine (restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? he)).trans ?_
     have := hmono (show s₀ ≤ k by omega)
     change max g 0 ≤ 4 * r.1.ΔAC * k + r.1.ΔAC
     have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * k := by positivity
@@ -122,7 +124,7 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
       (4 * r.1.ΔAC * k + r.1.ΔAC + r.1.ΔAC) := by
     intro t hlo hhi
     have hsQ : slotStart r Q.slot + r.1.ΔAC ≤ z := hs ▸ hsN
-    refine hh.2.2.2.1.2 _ t ?_ ((show t ≤ z by linarith only [hhi, hsQ, hkQ, hΔ]).trans hzH)
+    refine hh.healthy.awake _ t ?_ ((show t ≤ z by linarith only [hhi, hsQ, hkQ, hΔ]).trans hzH)
       (fun hf => hQ.2
       (r.2.point.faultyAt_mono (by linarith only [hhi, hkQ, hΔ]) hf))
     have h1 := hmono (show s₀ ≤ k by omega)
@@ -131,8 +133,8 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
       change max g 0 ≤ slotStart r k
       linarith only [hg, h1, hΔ]
     linarith only [this, hlo]
-  obtain ⟨avail, hadm⟩ := hh.2.1
-  refine olderFull_proposalReady hv hnc hadm.1 hadm.2 hh.2.2 hzH hnet hCH hgk ha hjz
+  refine olderFull_proposalReady hv hnc (relayed_of_valid hh.clean.1).1
+    (relayed_of_valid hh.clean.1).2 hh.healthy hzH hnet hCH hgk ha hjz
     (by omega) hq hA hRH hQ.1 hQs (hs.trans hQs) hyP hzP hgP hrs hAwake hC hG
 
 /-- **The window path's older-split readiness** (item 10's older FULL readiness). In report_follow's
@@ -140,7 +142,7 @@ frame window, with a warm honest proposal `Q` (`s₀ + 2k ≤ Q.slot`, `Q.slot +
 honest deadline cast of `Q`'s slot, every older split `C` (slot below `k`) on `Q`'s line bound EMPTY
 towards `Q`, FULL in the cast domain and passing `OlderFullWins`, is ready at `Q`'s proposal read
 (`olderReady_of_warm`). -/
-theorem olderSplitReady_of_window {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+theorem olderSplitReady_of_window {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hbH : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)

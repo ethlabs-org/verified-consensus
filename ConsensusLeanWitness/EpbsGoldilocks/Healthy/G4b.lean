@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Batch
 
 @[expose] public section
@@ -69,7 +70,7 @@ theorem promptHeads1 (h : HKOk) (he : EndOk) {r : Nat}
       (fun _ => true))
     (h1 : VoteOk (simW (worldH 3) ((evs 3).take 2)) (evAt 3 2) v1 1 1 4 4
       (fun y => decide (y = ⟨r, .pending⟩)) (fun _ => true)) :
-    PromptHeads epH RH 1 ⟨r, .pending⟩ none := by
+    PromptHeads epH RH 1 ⟨r, .pending⟩ := by
   have hext : ∀ (W : Wd) (e : Ev) (v : VH) (j : Nat) (q : Tally spH.n),
       (talW W e v)[j]? = some q → ∀ y, decide (y = (⟨r, .pending⟩ : Node)) = true →
         Extends q.frame ⟨r, .pending⟩ y := fun _ _ _ _ _ _ y hy => by
@@ -78,7 +79,7 @@ theorem promptHeads1 (h : HKOk) (he : EndOk) {r : Nat}
       (talW W e v)[j]? = some q → (fun _ => true) q.ptc = true →
         ∀ b : Blk, (none : Option Blk) = some b → ∃ p, q.ptc = some p ∧ directMajority b p :=
     fun _ _ _ _ _ _ _ _ hb => by cases hb
-  apply promptHeads_of
+  apply promptHeads_of (full := none)
   intro k
   rcases fin2_cases k with rfl | rfl
   · exact seat_of h he (k := k0) (v := v0) rfl esH_B1 (simW_cutH (by decide)) h0
@@ -90,19 +91,19 @@ theorem promptHeads1 (h : HKOk) (he : EndOk) {r : Nat}
       h1 (by decide) (by decide) (by decide) (hext _ _ _ _) (hpt _ _ _ _)
 
 /-- `PromptHeads` at slot 2 for B1 FULL, with the slot-1 PTC majority for B1. -/
-theorem promptHeads2 (h : HKOk) (he : EndOk) {b : Blk}
+theorem promptHeads2 (h : HKOk) (he : EndOk) {b : Blk} {arrival : Bool}
     (h1 : VoteOk W8 (.tick v1 8) v1 2 2 8 8
       (fun y => decide (Ext (W8' v1).S.c ⟨b.root, .full⟩ y)) (ptB b.root b.acPayload.bid.digest))
     (h0 : VoteOk (simW (worldH 7) ((evs 7).take 2)) (evAt 7 2) v0 1 2 8 8
       (fun y => decide (Ext
         ((stepE (simW (worldH 7) ((evs 7).take 2)) (evAt 7 2)).1 v0).S.c ⟨b.root, .full⟩ y))
       (ptB b.root b.acPayload.bid.digest)) :
-    PromptHeads epH RH 2 ⟨b.root, .full⟩ (some b) := by
+    PromptHeads epH RH 2 ⟨b.root, .full⟩ arrival := by
   have hpt : ∀ (W : Wd) (e : Ev) (v : VH) (j : Nat) (q : Tally spH.n),
       (talW W e v)[j]? = some q → ptB b.root b.acPayload.bid.digest q.ptc = true →
         ∀ b' : Blk, some b = some b' → ∃ p, q.ptc = some p ∧ directMajority b' p :=
     fun _ _ _ _ _ _ hp b' hb => by cases hb; exact majority_of hp
-  apply promptHeads_of
+  apply promptHeads_of (V := VH) (full := some b)
   intro k
   rcases fin2_cases k with rfl | rfl
   · have hk : 2 < (evs 7).length := lens.2.1
@@ -135,19 +136,17 @@ theorem healthyBatch1 (h : HKOk) (he : EndOk) (den : Nat) {r : Nat}
     (h1 : VoteOk (simW (worldH 3) ((evs 3).take 2)) (evAt 3 2) v1 1 1 4 4
       (fun y => decide (y = ⟨r, .pending⟩)) (fun _ => true)) :
     HealthyBatch epH RH 1 den ⟨r, .pending⟩ :=
-  ⟨alignedStart_of h he (s := 1) (z := 2) rfl rfl rfl (by decide) (by decide) (by decide)
-    batchFacts.2.2.2.1, headFault_H 1 den, promptHeads1 h he h0 h1⟩
+  ⟨headFault_H 1 den, promptHeads1 h he h0 h1⟩
 
-theorem healthyBatch2 (h : HKOk) (he : EndOk) (den : Nat) {b : Blk}
+theorem healthyBatch2 (h : HKOk) (he : EndOk) (den : Nat) {b : Blk} {arrival : Bool}
     (h1 : VoteOk W8 (.tick v1 8) v1 2 2 8 8
       (fun y => decide (Ext (W8' v1).S.c ⟨b.root, .full⟩ y)) (ptB b.root b.acPayload.bid.digest))
     (h0 : VoteOk (simW (worldH 7) ((evs 7).take 2)) (evAt 7 2) v0 1 2 8 8
       (fun y => decide (Ext
         ((stepE (simW (worldH 7) ((evs 7).take 2)) (evAt 7 2)).1 v0).S.c ⟨b.root, .full⟩ y))
       (ptB b.root b.acPayload.bid.digest)) :
-    HealthyBatch epH RH 2 den ⟨b.root, .full⟩ (some b) :=
-  ⟨alignedStart_of h he (s := 2) (z := 6) rfl rfl rfl (by decide) (by decide) (by decide)
-    batchFacts.2.2.2.2.1, headFault_H 2 den, promptHeads2 h he h1 h0⟩
+    HealthyBatch epH RH 2 den ⟨b.root, .full⟩ arrival :=
+  ⟨headFault_H 2 den, promptHeads2 h he (b := b) h1 h0⟩
 
 /-! ## The bundles -/
 
@@ -207,10 +206,10 @@ premise of OptimisticFull and RegularFull except the drain holds (the drain fail
 theorem g4b_healthyBatch_full : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excuse RH ∧
     ∃ (i : Nat) (b : Blk), Proposed epH RH i b ∧
     ReadyRead epH RH (RH.2.key b.proposer) (4 * RH.1.ΔAC * b.slot) ∧
-    PromptRelease epH RH b ∧
-    HealthyBatch epH RH (b.slot + 1) 4 ⟨b.root, .full⟩ (some b) ∧
+    PromptEnvelope epH RH b ∧
+    HealthyBatch epH RH (b.slot + 1) 4 ⟨b.root, .full⟩ ∧
     RecoveredBatchStart epH RH (b.slot + 1) ∧
-    HealthyBatch epH RH (b.slot + 1) 3 ⟨b.root, .full⟩ (some b) ∧
+    HealthyBatch epH RH (b.slot + 1) 3 ⟨b.root, .full⟩ false ∧
     ∀ v, ReadyRead epH RH v (4 * RH.1.ΔAC * b.slot + 4 * RH.1.ΔAC) ∧
       ReadyRead epH RH v (4 * RH.1.ΔAC * b.slot + 6 * RH.1.ΔAC) ∧
       AwakeJoined epH RH v (4 * RH.1.ΔAC * b.slot + 4 * RH.1.ΔAC)
@@ -228,16 +227,19 @@ theorem g4b_healthyBatch_full : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem 
   refine ⟨hk_valid', hk_noExcuse', cutH 3, beaconOf x, hprop, ?_, ?_, ?_, ?_,
     ?_, fun v => ⟨?_, ?_, ?_, ⟨8, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩⟩
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
-  · have hb1 : RH.2.key (beaconOf x).acPayload.bid.builder = v1 := Fin.ext hbld
+  · refine promptEnvelope_of_release ?_ (by
+      change Wire.taggedRoot epH.genesisRoot (hashH x.1) ≠ epH.genesisRoot
+      unfold Wire.taggedRoot; split <;> omega)
+    have hb1 : RH.2.key (beaconOf x).acPayload.bid.builder = v1 := Fin.ext hbld
     refine ⟨P, oe, 4, by rw [hslot], by rw [hslot]; decide, honest_H _ _, ?_, envOf_some hP,
       ?_, hPb.2⟩
     · rw [hb1]
       exact ⟨cutH 3 + 3, sendsAt_of (esH_at (hz := 18) (by decide) hk3) hsend,
         by rw [releasesAt_at hkOk (by decide) hk3]; exact hoe⟩
     · change oe.auth = _; rw [hPb.1]; rfl
-  · rw [hsl]; exact healthyBatch2 hkOk endOk 4 hv1 hv0
+  · rw [hsl]; exact healthyBatch2 hkOk endOk 4 (b := beaconOf x) hv1 hv0
   · rw [hsl]; exact recoveredBatchStart2
-  · rw [hsl]; exact healthyBatch2 hkOk endOk 3 hv1 hv0
+  · rw [hsl]; exact healthyBatch2 hkOk endOk 3 (b := beaconOf x) hv1 hv0
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
   · rw [hslot]

@@ -31,12 +31,14 @@ comparable (`extends_total`, Batch/Refined.lean:68-71).
   ChildBinds.lean), so the beacon chain is a refined chain from the PENDING node.
 * `s < s'`, the earlier source at FULL or EMPTY: `StatusCarried`. It is required only of a counted
   ballot of a later source, already above the earlier source's beacon, not of every later honest
-  ballot and not of a raw lock: a status split before the next child counts at PENDING, so an
-  effective FULL or EMPTY source is backed by a quorum of resolved ballots of that status. It is the
-  node-level form of stock's carry (Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean: 136-138)
-  and does not follow from `DrainedAt` alone: without sample service an honest voter lacking the
-  payload sample leaves FULL out of its domain and votes EMPTY above a FULL lock. Its discharge
-  needs `Relayed` (sample service) and the FULL line staying in the voters' domain.
+  ballot and not of a raw lock: a status split before the next child counts at PENDING
+  (X4, ConsensusLeanTest/EpbsGoldilocks/G4aRejection/StatusSplitLocks.lean, `select_pending`), so
+  an effective FULL or EMPTY source is backed by a quorum of resolved ballots of that status. It is
+  the node-level form of stock's carry (Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:
+  136-138) and does not follow from `DrainedFrom` alone: without sample service an honest voter
+  lacking the payload sample leaves FULL out of its domain and votes EMPTY above a FULL lock. Its
+  discharge needs sample service (`relayed_of_valid`) and the FULL line staying in the voters'
+  domain.
 
 The consumer form takes any node below an effective source, so the read-time clipping of a source to
 an ancestor (`AC.live`, the `⟨F, PENDING⟩` fallback) needs no separate case. -/

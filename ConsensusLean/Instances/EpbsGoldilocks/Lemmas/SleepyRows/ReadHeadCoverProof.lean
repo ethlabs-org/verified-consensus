@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadExtension
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainInput
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadWindow
@@ -143,7 +144,7 @@ theorem eventLog_node {r : (epbsSystem ep V).Run} {y : V} {j p : Nat}
 open Classical in
 /-- **`ReadHeadCover` on the Sleepy path**, from event safety and `headExtends` (premises, to
 avoid an import cycle) and the named inputs. -/
-theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -157,7 +158,7 @@ theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
     (hEarly : EarlyReadCover r) : ReadHeadCover r := by
   rw [readHeadCover_iff]
   intro y i k hik hi hk
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -293,7 +294,7 @@ theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
 /-- **Directional read extension on the Sleepy path** (the `extension` field of
 `SleepyInvariant`), from event safety and `headExtends` (premises) and the named inputs of
 `readHeadCover_of_inputs`. -/
-theorem sleepy_read_extension_of_inputs {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepy_read_extension_of_inputs {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -307,13 +308,13 @@ theorem sleepy_read_extension_of_inputs {r : (epbsSystem ep V).Run} (hrun : Slee
     (hEarly : EarlyReadCover r) :
     ∀ y i j, i ≤ j → ReadyCut r y i → ReadyCut r y j →
       RunExtends r (confirmedReadAtCut r y i) (confirmedReadAtCut r y j) :=
-  read_extension_of_headCover hrun.1 hsafe
+  read_extension_of_headCover hrun.clean hsafe
     (readHeadCover_of_inputs hrun hsvc hfr hsafe hext hAt hFrame hSame hEarly)
 
 /-- **Directional read extension on the Sleepy path, with the walk domain discharged**
 (`readDomainAt_of_sleepy`). The remaining named inputs are `ReadFrameAt`, `SameSlotCoverAt`
 and `EarlyReadCover`. -/
-theorem sleepy_read_extension {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepy_read_extension {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)

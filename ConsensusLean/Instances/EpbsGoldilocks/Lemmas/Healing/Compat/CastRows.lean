@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
@@ -8,6 +9,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run}
 
@@ -15,9 +18,9 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 The slot-start ownership theorem supplies the local carrier at an early same-slot cast. -/
 theorem castRowSources_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) :
-    CastRowSources r g z (fun l n =>
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
+    (hD : DrainedFrom r g rh aR u z) :
+    CastRowSources r g rh z (fun l n =>
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) := by
   apply castRowSources_iff.mpr
   intro l n hl P _ _ a j _ hjz hlt _ hSources _ q hq hqa hqh st hst hf hlo hhi hP hFP _

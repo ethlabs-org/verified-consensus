@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedStatusFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ConfWalkDomain
@@ -37,6 +37,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- A confirmation pseudo-lock after the base is of a slot above the GST floor. -/
@@ -59,7 +61,7 @@ private theorem confLock_slot_floor_p (hv : (epbsSystem ep V).Valid r) {g z b : 
 /-- The joint-induction family inputs of the confirmation pseudo-locks in a drained run. -/
 private theorem confLock_jointInputs_p (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) :
+    (hD : DrainedFrom r g rh aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) :
     CountedBefore r (ConfLock r b z fun _ _ => True) ∧
       SameSlotComparable r (ConfLock r b z fun _ _ => True) z := by
   have hb6 : g + 6 * r.1.ΔAC ≤ b := by linarith [le_max_left g 0, r.1.ΔAC_pos]
@@ -101,16 +103,16 @@ majority-cover argument, with the walk domain on the pending line
 (`majorityCastCover_confLock`). -/
 theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
     LockCarryCore r z (ConfLock r b z fun _ _ => True) := by
   have hΔ := r.1.ΔAC_pos
   set σ := (g / (4 * r.1.ΔAC)).toNat + 1
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_ts_of_floor hΔ (le_refl σ))
-  have hC := majorityCastCover_confLock (P := fun _ _ => True) hv hnc hD.2.2.2.1.1 hD.2.2.2.2.2
-    hD.2.2.1 hF
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_ts_of_floor hΔ (le_refl σ))
+  have hC := majorityCastCover_confLock (P := fun _ _ => True) hv hnc hD.reset.net hD.le_horizon
+    hD.healthy hF
     (fun l n hl => confLock_slot_floor_p hv hb hl) (fun l n hl => confLock_gst_le hv hb hl)
-  have hFG := fgAtCast_confLock hv hnc hD hAdm hb hbu
+  have hFG := fgAtCast_confLock hv hnc hD hb hbu
   refine lockCarryCore_iff.mpr ?_
   intro l n hl P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR hLR
   by_cases hg0 : l.target.root = ep.genesisRoot
@@ -172,7 +174,7 @@ theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
     simp only [List.head?_cons, Option.bind_some] at hw
     exact ⟨_, _, hw.symm⟩
   have hAq := walkInput_anchor hWI hqd
-  have hAnchor := confAnchorPending_confLock hv hnc hD hAdm hb hbu hl ha hjz hlt hprior' hq hqa
+  have hAnchor := confAnchorPending_confLock hv hnc hD hb hbu hl ha hjz hlt hprior' hq hqa
     hqd ⟨eraseBlock P, hb', hPr⟩
   rw [hAq] at hAnchor
   have hWalk : ∀ a' d, (AC.walk (Family.params (Reads.atCut r v j)) A q.frame q.time
@@ -183,7 +185,7 @@ theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
     rw [hWI] at hd
     simp only [List.head?_cons, Option.bind_some] at hd
     change q.walkDomain = some (a', d) at hd
-    exact confLineDomain_confLock_of_prior hv hnc hD hAdm hb hbu hl ha hjz hlt hprior' hq hqa hd
+    exact confLineDomain_confLock_of_prior hv hnc hD hb hbu hl ha hjz hlt hprior' hq hqa hd
       hFx (show Extends q.frame x ⟨l.target.root, .pending⟩ from hPr ▸ hxb)
   have hbs : (eraseBlock P).slot < (Family.params (Reads.atCut r v j)).slot q.time :=
     h2 ▸ hPs
@@ -200,21 +202,21 @@ theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
 `statusAnchorGood_confLock`, with `statusFinalCase_confLock`. -/
 theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
-    CarriedOn r g z b z fun _ _ => True := by
+    CarriedOn r g rh z b z fun _ _ => True := by
   have hΔ := r.1.ΔAC_pos
   set σ := (g / (4 * r.1.ΔAC)).toNat + 1
-  have hnet : NetService r g z := hD.2.2.2.1.1
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
-  have hH := hD.2.2.1
+  have hnet : NetService r g z := hD.reset.net
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
+  have hH := hD.healthy
   have hF := committeeHonestHalf_of_healthy_gst hv hH (g_le_ts_of_floor hΔ (le_refl σ))
   have hσ : ∀ l n, ConfLock r b z (fun _ _ => True) l n → σ ≤ l.slot :=
     fun l n hl => confLock_slot_floor_p hv hb hl
   have hQg : ∀ l n, ConfLock r b z (fun _ _ => True) l n → g ≤ 4 * r.1.ΔAC * l.slot :=
     fun l n hl => confLock_gst_le hv hb hl
   obtain ⟨hC₀, hS⟩ := confLock_jointInputs_p hv hnc hD hb
-  have hK := lockCarryCore_confLock_drained hv hnc hD hAdm hb hbu
+  have hK := lockCarryCore_confLock_drained hv hnc hD hb hbu
   have hC := refinedCountedBefore_confLock hv hnc hD hb (P := fun _ _ => True)
   have hQz : ∀ l n, ConfLock r b z (fun _ _ => True) l n → r.2.cutTime n ≤ z := by
     intro l n hl
@@ -224,31 +226,31 @@ theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (resolvedRelay_of_drained hv hnc hD) (lockLineSampled_of_drained hv hD _) hK
   have hSt : StatusCarryStep r (ConfLock r b z fun _ _ => True) z :=
     statusCarryStep_of_cast hv hnc (castFrameStore_of_run hv) hC (honestTargetSlot_of_run hv hnc)
-      (statusFinalCase_confLock hv hnc hD hAdm hb hbu)
+      (statusFinalCase_confLock hv hnc hD hb hbu)
       (statusCast_of_parts
-        (statusWalkInput_of_good (statusAnchorGood_confLock hv hnc hD hAdm hb hbu hBA)
-          (statusDomainInput_confLock hv hnc hD hAdm hb hbu hBA))
+        (statusWalkInput_of_good (statusAnchorGood_confLock hv hnc hD hb hbu hBA)
+          (statusDomainInput_confLock hv hnc hD hb hbu hBA))
         (statusCoverInput_of_first_later
           (statusFirstCover_confLock hv hnc hnet hzH hH hF hσ hQg)
           (statusCoverLater_iff.mpr (statusCoverLater_of_drained hv hnc hD hQg hQz
             (fun l n hl _ => hBA l n hl))))
         (statusReadyInput_of_lineSampled (statusLineSampled_of_drained_cast hv hnc hD hC hQg)
-          (statusFullRetained_of_drained hv hnc hD hAdm hC hQg)))
-  exact carriedOn_of_laterCarry hv hnc hD hAdm hb (laterCarry_of_steps hv hnc hD hb hK hSt)
+          (statusFullRetained_of_drained hv hnc hD hC hQg)))
+  exact carriedOn_of_laterCarry hv hnc hD hb (laterCarry_of_steps hv hnc hD hb hK hSt)
 
 /-- **The healed readers agree in a drained run**, with the walk domain and the anchor discharged:
 for a base `b ≤ d ≤ z` after the drain slot (`4Δu ≤ b`) with `max g 0 + 10Δ ≤ b`, the only named
 input is the pre-base tip coverage. -/
 theorem healedReads_compatible_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) (hbd : b ≤ d) (hdz : d ≤ z)
-    (hPre : PreBaseTipCovered r g b z d fun _ _ => True) {y w : V} {j k : Nat}
+    (hPre : PreBaseTipCovered r g rh b z d fun _ _ => True) {y w : V} {j k : Nat}
     (hyj : ReadyCut r y j) (hwk : ReadyCut r w k) (hj : d < r.2.cutTime j)
     (hk : d < r.2.cutTime k) (hjz : r.2.cutTime j ≤ z) (hkz : r.2.cutTime k ≤ z) :
     CompatibleNodes r (confirmedReadAtCut r y j) (confirmedReadAtCut r w k) := by
-  have hCO := carriedOn_confLock_drained hv hnc hD hAdm hb hbu
-  exact confirmedReads_compatible_of_healedQ hv hnc hD (effStatusCarried_of_drained hv hnc hD hAdm)
+  have hCO := carriedOn_confLock_drained hv hnc hD hb hbu
+  exact confirmedReads_compatible_of_healedQ hv hnc hD (effStatusCarried_of_drained hv hnc hD)
     (confirmationCarried_iff.mpr (hCO.mono hbd le_rfl))
     (hCO.mono le_rfl hdz)
     (sameSlotConfirmationsComparable_of_drained hv hnc hD

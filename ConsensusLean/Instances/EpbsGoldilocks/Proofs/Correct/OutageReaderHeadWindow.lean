@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderObligations
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -45,8 +44,8 @@ floor, `a` is comparable with the read cut's anchor, every node between the anch
 the walk domain, and every non-PENDING split on that path is of an earlier slot (a fresh FULL
 split held) — the non-majority conditions of `headReadAtCut_extends_of_majority`. -/
 def OutageReaderHeadDomain (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) {avail T b₀ b₁ x y t},
-    CleanRun r → Relayed r avail → OutagePolicy r T b₀ b₁ →
+  ∀ (r : (epbsSystem ep V).Run) {T b₀ b₁ x y t},
+    CleanRun r → OutagePolicy r T b₀ b₁ →
     ACServiceBefore r b₀ → PostStopService r b₁ → ReadyRead ep r x T →
     b₁ + 9 * r.1.ΔAC ≤ t → ReadyRead ep r y t →
     let k := ((epbsSystem ep V).trace r).endCut t
@@ -267,8 +266,8 @@ Each holder of `head_cover_counts` (ready at the read time) cast a HEAD of the s
 deadline; post-stop service delivers it, its target block and, for a FULL target, the binding
 envelope to the reader strictly before the support cutoff, so it is in the support of the
 reader's scored-slot ⊤ view at the cut. -/
-theorem head_holder_cast_resolved {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
-    (clean : CleanRun r) (_adm : Relayed r avail) {T b₀ b₁ : Time}
+theorem head_holder_cast_resolved {r : (epbsSystem ep V).Run}
+    (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (_pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {y : V} {t : Time} (hy : ReadyRead ep r y t) (ht : b₁ + 9 * r.1.ΔAC ≤ t) :
     let k := ((epbsSystem ep V).trace r).endCut t
@@ -358,9 +357,9 @@ raw head follows the scored slot's majority: the ready holders' casts are held a
 (`head_holder_cast_resolved`) and above `a` (the successor carry, the scored slot being after the
 first restored one), and outnumber the opponents (`head_cover_counts`); the anchor and domain
 conditions at this read are the triple `domain`. -/
-theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
+theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run}
     {T b₀ b₁ : Time} {x y : V} {t : Time}
-    (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     (ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t) :
     let hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
@@ -388,7 +387,7 @@ theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run} {avail : PayloadId 
   obtain ⟨d1, d2, d3⟩ := domain hfloor
   obtain ⟨hgt, -, -⟩ := head_scoredSlot_gt_restored hv hout hy ht hn
   obtain ⟨hcover, hcount, honest⟩ := head_cover_counts hv hout hy ht Φ
-  have deliver := head_holder_cast_resolved clean adm hout pre post hy ht (a := a) hfloor
+  have deliver := head_holder_cast_resolved clean hout pre post hy ht (a := a) hfloor
     (fun _ _ v i hE _ hvs => hcarry v i hE (by rw [hvs]; exact hgt))
   have hk : k ≤ r.2.events.length :=
     Nat.findGreatest_le (P := fun n => r.2.cutTime n ≤ t) r.2.events.length

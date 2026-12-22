@@ -75,7 +75,6 @@ theorem Inv.lift {L : Loc} (h : Inv b it k false T R L) (ht : 4 ≤ L.time ∧ L
   reqE := h.reqE
   reqOffers := h.reqOffers
   reqOffered := h.reqOffered
-  reqSeen := h.reqSeen
   syncS := h.syncS
   syncR := h.syncR
   syncO := h.syncO
@@ -136,7 +135,7 @@ theorem Inv.transition {ph : Bool} {L : Loc} (h : Inv b it k ph T R L)
         obtain ⟨e, he, rfl⟩ := List.mem_map.1 hc
         have hg := hemit l hk e he
         refine ⟨⟨hg.msg, fun P hP => ?_, (fun hp v hv => hslot hp l hk e he v hv),
-          (fun x hx => ?_), fun p hp => ?_⟩, fun o ho => h.seen o (List.mem_filter.1 ho).1⟩
+          (fun x hx => ?_), fun p hp => ?_⟩, fun _ ho => absurd ho List.not_mem_nil⟩
         · rw [hP] at hg; exact hg.elim
         · rw [hx] at hg; exact hg.elim
         · rw [hp] at hg; exact hg.elim
@@ -170,7 +169,6 @@ theorem Inv.transition {ph : Bool} {L : Loc} (h : Inv b it k ph T R L)
   reqE e he := hek e (h.reqE e he)
   reqOffers x hx := ho.2.1 x (h.reqOffers x hx)
   reqOffered := h.reqOffered
-  reqSeen := h.reqSeen
   syncS := h.syncS
   syncR := h.syncR
   syncO c hc o ho := by
@@ -181,7 +179,7 @@ theorem Inv.transition {ph : Bool} {L : Loc} (h : Inv b it k ph T R L)
       | fg _ => cases hc
       | ac l =>
         obtain ⟨e, -, rfl⟩ := List.mem_map.1 hc
-        exact h.syncS o (List.mem_filter.1 ho).1
+        exact absurd ho List.not_mem_nil
   wrappers := h.wrappers
   forwards := h.forwards
 
@@ -207,7 +205,7 @@ theorem Inv.publish {ph : Bool} {L : Loc} {origin : Option (Wire.Object pub2.n)}
     (fun t _ hp => objGood_wrap (b' := .forward t) trivial hp) h.wrappers h.forwards ho (by
       intro l hl e he
       have hm : ((Model.Msg.data (.ac e.msg) : Model.Msg (Wire.Item pub2.n) (Wire.Body pub2.n)),
-          L.seen.filter fun o => o.auth ≠ .none) ∈ (Family.transition L r).outbox :=
+          []) ∈ (Family.transition L r).outbox :=
         List.mem_append_right _ (List.mem_flatMap.2 ⟨_, hl, List.mem_map.2 ⟨e, he, rfl⟩⟩)
       intro x hx
       rw [Obj.parts_eq] at hx
@@ -373,7 +371,6 @@ theorem Inv.of_eq' {ph : Bool} {L L' : Loc} (h : Inv b it k ph T R L) (hk : L'.k
   reqE := hac ▸ h.reqE
   reqOffers := hac ▸ h.reqOffers
   reqOffered := hoff ▸ h.reqOffered
-  reqSeen := hs ▸ h.reqSeen
   syncS := hs ▸ h.syncS
   syncR := hr ▸ h.syncR
   syncO := ho ▸ h.syncO
@@ -542,19 +539,18 @@ theorem Inv.ingest {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) {o : Wire.Obj
   split
   · exfalso
     rename_i h2
-    obtain ⟨i, hi, hn⟩ := h2
+    obtain ⟨i, _, _, _, hi, -, -, -, hn⟩ := h2
     have hm := ho.self; rw [hi] at hm
     obtain ⟨hph, rfl⟩ := hm
     rw [(h.item hph).parent] at hn
     rw [show Wire.parentRoot ep2.genesisRoot none = 0 from rfl, h.genesis_held] at hn
-    cases (h.item hph).pp.symm.trans hn.1
+    cases (h.item hph).pp.symm.trans hn.2.1
   · have hL : Inv b it k ph T R ({ L with seen := o :: L.seen } : Loc) :=
       { h with
         seen := (fun x hx => by
           rcases List.mem_cons.1 hx with rfl | hx
           · exact ho
           · exact h.seen x hx)
-        reqSeen := fun x hx => List.mem_cons_of_mem _ (h.reqSeen x hx)
         syncS := (fun x hx => by
           rcases List.mem_cons.1 hx with rfl | hx
           · exact hoS
@@ -662,7 +658,7 @@ theorem Inv.release {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) :
         subst hc
         refine ⟨⟨blk_root_ne it, fun P hP => ?_, (fun _ v hv => by cases hv),
           (fun x hx => by cases hx), fun p hp => by cases hp⟩,
-          fun o ho => h.seen o (List.mem_filter.1 ho).1⟩
+          fun _ ho => absurd ho List.not_mem_nil⟩
         cases hP
         refine ⟨hph, hbk'.symm, hsl'.symm, rfl, ?_⟩
         dsimp only
@@ -674,7 +670,7 @@ theorem Inv.release {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) :
       · exact h.syncO c hc o ho
       · rw [List.mem_singleton] at hc
         subst hc
-        exact h.syncS o (List.mem_filter.1 ho).1
+        exact absurd ho List.not_mem_nil
 
 theorem Inv.noteProposals {ph : Bool} {L : Loc} (h : Inv b it k ph T R L)
     (os : List (Wire.Object pub2.n)) (ds : List (Wire.Item pub2.n × Nat)) :

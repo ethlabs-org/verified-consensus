@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
@@ -17,7 +18,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The next slot's walk domain and finalized tip at the candidate
 
@@ -35,37 +35,9 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
-variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+variable {rh : Nat}
 
-/-- **(H1) and (H2) for the candidate at a store bounded by a cut store** (per-cast V2, `W = b`).
-The store `st` (the voter's store at an in-event cast) is a reachable, bound subtree of the
-voter's store at cut `k`, ancestry-closed in it and agreeing on `b`'s state. With the honest
-targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained`), `b`'s
-state above the reset height (H1, a named input) and the cut store's slots at most
-`b.slot + 1`, both reset obligations of `AC.tryHead_target_extends_of_reset` hold at `st`. -/
-theorem castStore_lineReset (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hT : HonestTargetsOnLineBefore r (resetHeight r g) b k)
-    (hHigh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
-    (hcut : ∀ B ∈ (Reads.atCut r v k).node.fg.tree, B.slot ≤ b.slot + 1)
-    {st : Goldilocks.Store (Family.params (Reads.atCut r v k)).toParams
-      (Header (Fintype.card V))} {acp₀ : Header (Fintype.card V)}
-    (hr : st.Reachable acp₀) (hB : BoundTree st.tree)
-    (hsub : st.tree ⊆ (Reads.atCut r v k).node.fg.tree)
-    (hanc : ∀ X ∈ st.tree, ∀ Y ∈ st.tree, (Reads.atCut r v k).node.fg.Anc X Y → st.Anc X Y)
-    (hσ : st.σ b.root = (Reads.atCut r v k).node.fg.σ b.root) (hb : b ∈ st.tree) :
-    Goldilocks.Store.Growing.LineAboveReset st (resetHeight r g) b ∧
-      Goldilocks.Store.Growing.HighEntriesBelow st (resetHeight r g) b := by
-  -- fewer than `q` validators are faulty at the horizon
-  have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      (Family.params (Reads.atCut r v k)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
-  refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
-    hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
-  obtain ⟨j, hj, t, x, hs, hx, hxm⟩ :=
-    held_att_released hv (Fintype.card_pos_iff.mpr ⟨v⟩) (hsub hY) ha haH
-  exact (honestTargetsOnLineBefore_iff.mp hT j hj _ t x hs hx haH a hxm hah v k hk E (hsub hE)
-    hEr b (hsub hb) rfl).imp (hanc E hE b hb) (hanc b hb E hE)
+variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **`castStore_lineReset` with the honest targets one cut earlier** (the store bounded by the cut
 `j + 1`, the targets before `j`: held attestations were released before event `j`).
@@ -77,29 +49,27 @@ voter's store at cut `k`, ancestry-closed in it and agreeing on `b`'s state. Wit
 targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained`), `b`'s
 state above the reset height (H1, a named input) and the cut store's slots at most
 `b.slot + 1`, both reset obligations of `AC.tryHead_target_extends_of_reset` hold at `st`. -/
-theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : Nat}
+theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time}
+    {u : Nat}
     {z : Time}
-    (hD : DrainedAt ep r g aR u z) {b : Beacon (Fintype.card V)} {v : V} {j : Nat}
-    (hk : j + 1 ≤ r.2.events.length) (hT : HonestTargetsOnLineBefore r (resetHeight r g) b j)
-    (hHigh : resetHeight r g + 1 ≤ ((Reads.atCut r v (j + 1)).node.fg.σ b.root).h)
+    (hD : DrainedFrom r g rh aR u z) {b : Beacon (Fintype.card V)} {v : V} {j : Nat}
+    (hk : HonestCut r v (j + 1)) (hT : HonestTargetsOnLineBefore r (resetCut r g) rh b j)
+    (hHigh : rh + 1 ≤ ((Reads.atCut r v (j + 1)).node.fg.σ b.root).h)
     (hcut : ∀ B ∈ (Reads.atCut r v (j + 1)).node.fg.tree, B.slot ≤ b.slot + 1)
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams
-      (Header (Fintype.card V))} {acp₀ : Header (Fintype.card V)}
-    (hr : st.Reachable acp₀) (hB : BoundTree st.tree)
+      (Header (Fintype.card V))}
+    (hr : st.Reachable (epbsAC (Family.params (Reads.atCut r v (j + 1)))).genesisPayload)
+    (hB : BoundTree st.tree)
     (hsub : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
     (hanc : ∀ X ∈ st.tree, ∀ Y ∈ st.tree, (Reads.atCut r v (j + 1)).node.fg.Anc X Y → st.Anc X Y)
     (hσ : st.σ b.root = (Reads.atCut r v (j + 1)).node.fg.σ b.root) (hb : b ∈ st.tree) :
-    Goldilocks.Store.Growing.LineAboveReset st (resetHeight r g) b ∧
-      Goldilocks.Store.Growing.HighEntriesBelow st (resetHeight r g) b := by
-  -- fewer than `q` validators are faulty at the horizon
-  have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
+    Goldilocks.Store.Growing.LineAboveReset st rh b ∧
+      Goldilocks.Store.Growing.HighEntriesBelow st rh b := by
   refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
-    hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
-  obtain ⟨j', hj', t, x, hs, hx, hxm⟩ :=
-    held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨v⟩) (hsub hY) ha haH
-  exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx haH a hxm hah v (j + 1) hk E
+    (hD.bound.certRows_before hv hk.1 hk.2 hr hsub) (fun Y hY a ha hGa hah E hE hEr => ?_)
+    (hσ ▸ hHigh)
+  obtain ⟨j', hj', t, x, hs, hx, hxm, hw⟩ := hGa hah
+  exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx hw a hxm hah v (j + 1) hk.1 E
     (hsub hE) hEr b (hsub hb) rfl).imp (hanc E hE b hb) (hanc b hb E hE)
 
 /-- **(H1) from a high seed below an honest ballot's target.** A high joint lock `l` (its target
@@ -107,17 +77,17 @@ above the reset height in some honest store) of a slot below an honest ballot `a
 is carried by `a` (`highCarry_of_drained`). When `a` names the honest block `b`, `l`'s target is
 below `b`, so `b`'s state is above the reset height in every node's store holding `b`. -/
 theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {l : Lock} {n : Nat}
-    (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n)
+    (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
     (hn : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (haz : r.2.cutTime (j + 1) ≤ z) (hlt : l.slot < a.slot) {b : Beacon (Fintype.card V)}
     (hb : b ∈ HonestBlocks r) (hab : a.target.root = b.root) {v : V} {k : Nat}
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree) :
-    resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
+    rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
   have hcoh := heldBlocks_coherent hv hnc
   have hsub := honestBlocks_subset_held (r := r)
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
@@ -137,30 +107,6 @@ theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
   rw [ProtocolBlocks.σ_eq_of_mem (hreach x i) (hreach v k) hcoh.1 (hheld x i) (hheld v k) hX
     hRk] at hXh
   exact hXh.trans_le (Goldilocks.Healing.h_le_of_store_anc (hreach v k) hRb)
-
-/-- **V1: the candidate's line is viable at an honest cut store, below the reset height too.**
-With the joint inputs, `B`'s line voted and kept by `z`, and `B`'s state above the reset height
-at an honest cut `k` no later than `z` (`hHigh_of_seed`), `B` is in the viable tree
-(`lineViable_of_drained`), and so is every block between the finalized tip and `B`: they share
-`B`'s viable witness. -/
-theorem readLine_viable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hVoted : LineVotedBy r B z) (hLine : LineKeptBy r B z) {k : Nat}
-    (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z) {v : V}
-    (hvk : r.2.point.HonestAt v (r.2.cutTime k))
-    (hBk : B ∈ (Reads.atCut r v k).node.fg.tree)
-    (hFB : (Reads.atCut r v k).node.fg.Anc (Reads.atCut r v k).node.fg.F B)
-    (hHigh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ B.root).h) :
-    let st := (Reads.atCut r v k).node.fg
-    ∀ C ∈ st.tree, st.toFrame.Anc st.toFrame.F C → st.toFrame.Anc C B →
-      C ∈ st.toFrame.viableTree st.tree := by
-  intro st C hC hFC hCB
-  obtain ⟨-, -, W, hW, hWv, hBW⟩ :=
-    lineViable_of_drained hv hnc hD hB hF hK hVoted hLine k hk hkz v hvk B hBk hFB .refl hHigh
-  exact ⟨hC, hFC, W, hW, hWv, hCB.trans hBW⟩
 
 section FinalizedTip
 
@@ -241,11 +187,11 @@ ancestor of `b`: it is comparable with `b` (`voterFinalized_comparable`), and st
 it would be finalized below a block of slot above `b.slot + 1`. -/
 theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
+    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
     (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hbj : b ∈ (Reads.atCut r y j).node.fg.tree)
@@ -270,11 +216,11 @@ theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
 `b.slot + 1` is an honest ancestor of `b`. -/
 theorem finalized_anc_candidate_run (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
+    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
     (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 1) :
@@ -301,11 +247,11 @@ open FGProjection.RunCuts
 /-- **D before the event** (`finalized_anc_candidate` at cut `j + 1` with the locks up to `j`). -/
 theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
+    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
     (hj : j + 1 ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime (j + 1)))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hbj : b ∈ (Reads.atCut r y (j + 1)).node.fg.tree)
@@ -330,14 +276,14 @@ end Before
 `z` and naming the honest block `b` puts `b`'s state above the reset height in every node's store
 holding `b`. -/
 theorem hHigh_of_drained (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (haz : r.2.cutTime (j + 1) ≤ z) (hau : u ≤ a.slot) {b : Beacon (Fintype.card V)}
     (hb : b ∈ HonestBlocks r) (hab : a.target.root = b.root) {v : V} {k : Nat}
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree) :
-    resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
+    rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
   obtain ⟨l, n, hl, hn, hnz, hlu⟩ := highSeed_of_drained_held hv hnc hD hF
   exact hHigh_of_seed hv hnc hD hF hK hl hn hnz ha haz (by omega) hb hab hbk
 
@@ -349,14 +295,14 @@ as `R` is below the target of the seed's counted ballot (`countedBallot_joint`,
 below `b` and `b`'s state is above the reset height wherever `b` is held. -/
 theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (haz : r.2.cutTime (j + 1) ≤ z) (hau : u ≤ a.slot) {b : Beacon (Fintype.card V)}
     (hb : b ∈ HonestBlocks r) {st : Status} (hab : RunExtends r ⟨b.root, st⟩ a.target)
     (hbu : u ≤ b.slot + 1) {v : V} {k : Nat} (hbk : b ∈ (Reads.atCut r v k).node.fg.tree) :
-    resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
+    rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
   have hcoh := heldBlocks_coherent hv hnc
   have hsub := honestBlocks_subset_held (r := r)
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=

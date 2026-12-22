@@ -1,5 +1,7 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFullRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
@@ -16,11 +18,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-! # G4(b) conjunct 3: the optimistic FULL read
+/-! # G4(b): the optimistic FULL read
 
 `Batch.OptimisticFull` on every valid excuse-free run. The read is the window read of the
 slot-`(s + 1)` batch (`window_read_of_batch`, `s = b.slot`) for the candidate `⟨b, FULL⟩`, with
-`b`'s payload readiness as the state fact (`payload_ready_at_read`, from `PromptRelease`). The
+`b`'s payload readiness as the state fact (`payload_ready_at_read`, from `PromptEnvelope`). The
 reader's locks before `ts(s + 1)` are comparable with `⟨b, FULL⟩`: each is carried to an honest
 ballot of slot `s + 1` (`lock_carried_of_drained`), whose target extends `⟨b, FULL⟩`
 (`exists_promptBallot`). The line facts at the window's reads (honest targets on `b`'s line,
@@ -36,7 +38,7 @@ namespace Consensus.EpbsGoldilocks.Batch
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The optimistic FULL read** (`Batch.OptimisticFull`) on every valid excuse-free run. -/
-theorem optimisticFull : OptimisticFull (V := V) ep := by
+theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
   classical
   intro r hv hnc i b hP _
   dsimp only
@@ -44,7 +46,9 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
   have : Nonempty V := ⟨v⟩
   have hΔ := r.1.ΔAC_pos
   have h4 : 0 < 4 * r.1.ΔAC := by linarith
-  obtain ⟨g, aR, hD, -⟩ := hRD
+  obtain ⟨g, aR, hWindow, -⟩ := hRD
+  have hD := drainedFrom_of_window hv hnc hWindow
+  set rh := resetHeight r g
   have hs0 := proposed_slot_pos hP
   have hb := honestBlocks_of_proposal_held hv ⟨hP, hprop⟩
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs0)
@@ -65,7 +69,7 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
   have hz : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + r.1.ΔAC ≤
       4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC := by
     rw [hT4]; linarith
-  obtain ⟨-, hfb, hPH⟩ := hB
+  obtain ⟨hfb, hPH⟩ := hB
   -- an honest ballot of slot `s + 1` above `⟨b, FULL⟩`
   obtain ⟨c₀, j₀, hc₀, hc₀s, hc₀h, hc₀x⟩ := exists_promptBallot hv (by decide : 1 ≤ 4) hfb hPH hH
   have hc₀z : r.2.cutTime (j₀ + 1) ≤ 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC :=
@@ -86,8 +90,8 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
     nodesComparable_of_common hv hnc hc₀x
       (lock_carried_of_drained hv hnc hD hz hm hvm hmC hl hk hc₀ hc₀s hc₀h)
   -- the line facts
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g _ h4)
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hA := attSourcedByLock_of_drained hv hnc hD
   have hcutU : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
@@ -105,7 +109,7 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
       hle.trans_lt (max_lt (by linarith) (by linarith))⟩
   have hlines : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
       ∀ l n, n ≤ ((epbsSystem ep V).trace r).endCut u →
-        HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+        HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
         RootsComparable r l.target.root b.root := fun u hu =>
     rootsComparable_of_ballots hv hnc hD hc₀ hc₀s hc₀z
       (ballotAbove_of_runExtends_honest hv hnc hb hc₀x)
@@ -113,10 +117,10 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
         (promptBallot_runExtends hv hPH hH hd hds hdH))
       (Nat.findGreatest_le _) (hcutU u hu).1 (hcutU u hu).2
   have hTL : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
-      HonestTargetsOnLineBefore r (resetHeight r g) b (((epbsSystem ep V).trace r).endCut u) :=
+      HonestTargetsOnLineBefore r (resetCut r g) rh b (((epbsSystem ep V).trace r).endCut u) :=
     fun u hu => honestTargetsOnLineBefore_of_lines hcoh hA (hlines u hu)
   have hh : ∀ k, b ∈ (Reads.atCut r v k).node.fg.tree →
-      resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := fun _ hbk =>
+      rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := fun _ hbk =>
     hHigh_of_drained_ext hv hnc hD hF hK hc₀ hc₀z hc₀s.ge hb hc₀x le_rfl hbk
   have hHon : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
       (localAt ep r v u).node.fg.tree ⊆ HonestBlocks r := fun u hu =>
@@ -143,12 +147,6 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
     · exact hB
     · exact hp.1
   -- the payload is ready in the window
-  have hgb : b.root ≠ ep.genesisRoot := by
-    obtain ⟨o, _, item, _, _, hp⟩ := hP.2
-    rw [hp]
-    change Wire.taggedRoot ep.genesisRoot (r.2.hash item) ≠ ep.genesisRoot
-    unfold Wire.taggedRoot
-    split <;> omega
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by
     simpa using gst_le_prevSlot_of_drained hD
   obtain ⟨kc, hkc, hkct⟩ := ReadyRead.exists_call_at hv hRR
@@ -160,13 +158,13 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
         4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
     have hhon : ∀ τ, τ ≤ 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC → r.2.point.HonestAt v τ :=
       fun τ hτ hf => hRR.2.2.1 (r.2.point.faultyAt_mono hτ hf)
-    refine payload_ready_at_read hv hD.2.2.2.1.1 hPR hgb (by linarith) (y := v) (k := kc)
+    refine payload_ready_at_read hv hD.reset.net hPR (by linarith) (y := v) (k := kc)
       (hkct ▸ hRR.2.2.1) hkc hkct.le ?_ (by rw [hkct]; linarith)
       (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith) (by rw [hmax]; linarith)
       (by rw [hmax]; exact hhon _ (by linarith)) ?_ (by rw [hmax]; rw [hT4] at hu; linarith)
     · intro j hj hrst
       have hjk : evtTime r j ≤ evtTime r kc := Family.evtTime_le_evtTime hv hj hkc.1
-      have hre := hD.2.2.2.1.2.2.2.2.2 v j (hhon _ (hjk.trans hkct.le)) hrst
+      have hre := hD.reset.restart v j (hhon _ (hjk.trans hkct.le)) hrst
         (hjk.trans hkct.le)
       have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0
       linarith
@@ -214,12 +212,14 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
     (fun u h₀ h₁ hvotes => by
       have hbk := heldAt u h₁ hvotes
       refine ⟨hHon u h₁, Or.inr fun X hX hXr => ?_, ⟨b, hbk, rfl, hFb u h₁ hbk⟩, hready u h₀,
-        fun L st hst hT hx A' hR => full_domain_of_line hv hD (Nat.findGreatest_le _) (hTL u h₁)
-          hbk (hh _ hbk) (readAt_store_slot hv h₁) L st hst hT hx A' hR⟩
+        fun L st hst hT hx A' hR => full_domain_of_line hv hD
+          ⟨Nat.findGreatest_le _, readAt_honest hRR' h₁.le⟩ (hTL u h₁) hbk (hh _ hbk)
+          (readAt_store_slot hv h₁) L st hst hT hx A' hR⟩
       obtain rfl : X = b := hinj (hHon u h₁ hX) hb hXr
       omega)
   have hbk := heldAt u hu₁ hvotes
-  have hDomU := full_domain_frame_of_line hv hD (Nat.findGreatest_le _) (hTL u hu₁) hbk
+  have hDomU := full_domain_frame_of_line hv hD
+    ⟨Nat.findGreatest_le _, readAt_honest hRR' hu₁.le⟩ (hTL u hu₁) hbk
     (hh _ hbk) (readAt_store_slot hv hu₁) (localAt ep r v u) (localAt ep r v u).node.fg
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v _)).1 subset_rfl
     ⟨b, hbk, rfl, hFb u hu₁ hbk⟩ (localAt ep r v u).node.ac (hready u hu₀)

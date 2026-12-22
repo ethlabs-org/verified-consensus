@@ -55,6 +55,13 @@ theorem act_fg (L : Local ep p) (hL : OutAc L) {d : Duty} {m cs} (hc : (m, cs) �
     · rw [act_attest_of_not_public L hp] at hc; cases hc
   · exact absurd hm ((act_candidates L hL hd _ hc).1 a)
 
+theorem outAc_act (L : Local ep p) (d : Duty) (h : OutAc L) : OutAc (act L d).1 := by
+  by_cases hr : ∃ t, d = .receive t
+  · obtain ⟨t, rfl⟩ := hr
+    exact (act_receive L t).2.2
+  · push Not at hr
+    exact (keeps_iff.mp (keeps_act L hr)).2.2 h
+
 end Calls
 
 namespace Calls

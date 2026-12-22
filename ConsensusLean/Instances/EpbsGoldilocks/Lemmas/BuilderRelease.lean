@@ -1454,13 +1454,6 @@ private theorem optimistic_heads (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   dsimp only
   split <;> split_ifs <;> rfl
 
-private theorem optimistic_voted (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).voted = A.voted := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
 private theorem receive_head_source (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (t : Time) (a : HeadVote sp.n) {e : HeadVote sp.n × Time}
     (he : e ∈ (AC.receive sp A t (.head a)).heads) : e = (a, t) ∨ e ∈ A.heads := by
@@ -1797,7 +1790,7 @@ theorem SeenFrom.ingest {hash : Item p.n → Nat} {ok : Object p.n → Prop} {L 
         · obtain ⟨t, ht⟩ := hP
           rcases List.mem_cons.mp ht with ht | ht
           · have hp' : P = e := congrArg Prod.fst ht
-            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha⟩
+            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha.1⟩
           · exact old P ⟨t, ht⟩
       | head | ptc => exact old P hP
       | bid =>

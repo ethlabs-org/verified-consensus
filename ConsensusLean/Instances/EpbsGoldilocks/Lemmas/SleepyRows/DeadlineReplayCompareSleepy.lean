@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastMemSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplaySleepy
@@ -41,7 +42,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 cast of a ready, held proposal's slot are compatible with it (the cast is at the slot start plus
 one delay). This is the early-events premise of `deadlineViable_sleepy`. -/
 theorem deadlineEventsCompatible_cast (hP : DeadlineEventsCompatible ep V) :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

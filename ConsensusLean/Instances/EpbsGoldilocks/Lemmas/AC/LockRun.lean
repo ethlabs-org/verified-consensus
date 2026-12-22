@@ -505,7 +505,7 @@ theorem invIngest0 {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
       exact invMessage H
         (L := {L' with relay := if (∀ x, m ≠ Message.observation x) then o :: L.relay else L.relay})
         (invFrame H h hs rfl rfl) hs' hG m
-        (Or.inl ⟨o, List.mem_cons_self, hm, ha⟩) (some o)
+        (Or.inl ⟨o, List.mem_cons_self, hm, ha.1⟩) (some o)
     · exact hL'
   · split
     · rename_i a _ _
@@ -532,7 +532,7 @@ theorem invIngest0 {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
             B.acPayload.parentPayload = none ∨
               B.acPayload.parentPayload = some Q.acPayload.bid.digest := by
           intro Q hQ hpar
-          obtain ⟨P, hP, hpp⟩ := hguard.2.2.2.1
+          obtain ⟨P, -, hP, hpp, -⟩ := hguard.2.2.2.1
           have hQr : Q.root = parentRoot ep.genesisRoot i.parent :=
             (Option.some.inj hpar).symm
           have hQb : U.node.fg.blocks Q.root = some Q := hQ

@@ -20,28 +20,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {n : Nat}
 
-/-- Slots grow along ancestry in a bound tree. -/
-private theorem slot_le_of_anc {T : Set (Beacon n)} (hBound : BoundTree T) {X Y : Beacon n}
-    (h : Goldilocks.Anc T X Y) : X.slot ≤ Y.slot := by
-  induction h with
-  | refl => exact le_rfl
-  | tail _ hp ih =>
-    obtain ⟨st, hs⟩ := boundTree_iff.mp hBound _ hp.2.1 _ hp.1 hp.2.2
-    exact ih.trans hs.2.1.le
-
-/-- Ancestry below slot `k` carries to a frame with the same blocks up to slot `k`. -/
-private theorem anc_transfer {Φ Ψ : Frame n} {k : Nat} (hBound : BoundTree Φ.tree)
-    (hTree : {X ∈ Ψ.tree | X.slot ≤ k} = {X ∈ Φ.tree | X.slot ≤ k}) {X W : Beacon n}
-    (h : Φ.Anc X W) (hW : W ∈ Φ.tree) (hWs : W.slot ≤ k) : Ψ.Anc X W := by
-  revert hW hWs
-  induction h with
-  | refl => exact fun _ _ => .refl
-  | @tail P W' _ hp ih =>
-    intro hW hWs
-    obtain ⟨st, hs⟩ := boundTree_iff.mp hBound _ hp.2.1 _ hp.1 hp.2.2
-    have hPs : P.slot ≤ k := hs.2.1.le.trans hWs
-    exact (ih hp.1 hPs).tail ⟨(hTree.ge ⟨hp.1, hPs⟩).1, (hTree.ge ⟨hW, hWs⟩).1, hp.2.2⟩
-
 /-- The recorded domain of a walk input lies in a walk domain over a subset of its frame. -/
 theorem domain_of_walkInput {sp : Goldilocks.AC.ACParams} {q : Tally sp.n} {A : State sp.n}
     {proposer : Bool} (hA : WalkInput sp q proposer A) {a : Node} {d : Node → Prop}

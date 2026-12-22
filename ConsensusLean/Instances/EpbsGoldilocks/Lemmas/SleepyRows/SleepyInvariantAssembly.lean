@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyReadExtension
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.RecordLockSeedProof
@@ -18,7 +19,7 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- **The Sleepy invariant** from `RecordLockSeed` and `SameSlotFullCover`. -/
-theorem sleepyInvariant_of_lockSeed {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepyInvariant_of_lockSeed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hseed : RecordLockSeed r) (hfull : SameSlotFullCover r) : SleepyInvariant r :=
   have hsafe := sleepy_eventSafety hrun hsvc hfr
@@ -26,7 +27,7 @@ theorem sleepyInvariant_of_lockSeed {r : (epbsSystem ep V).Run} (hrun : SleepyRu
     (headExtends r hrun hsvc hfr) hseed hfull⟩
 
 /-- **The Sleepy invariant** from `SameSlotFullCover`. -/
-theorem sleepyInvariant_of_fullCover {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepyInvariant_of_fullCover {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hfull : SameSlotFullCover r) : SleepyInvariant r :=
   sleepyInvariant_of_lockSeed hrun hsvc hfr

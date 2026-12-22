@@ -45,11 +45,11 @@ noncomputable def ingestLog (L : Local ep p) (o : Object p.n)
   else
   let L := {L with seen := o :: L.seen}
   match o.msg with
-  | .data (.ac m) => if authentic o m then
+  | .data (.ac m) => if authentic o m ∧ o.carried = [] then
       let L := {L with relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay}
       let r := Goldilocks.Node.onMessage L.key L.node L.time m
       (publish L (some o) r, entries L origin r) else (L, [])
-  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed then
+  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
       let r := Goldilocks.Node.onAttestation L.node a
       (transition {L with relay := o :: L.relay} r, entries L origin r) else (L, [])
   | .data _ => (L, [])
@@ -58,12 +58,12 @@ noncomputable def ingestLog (L : Local ep p) (o : Object p.n)
       let B := i.beacon ep.genesisRoot digest k
       let root := B.root
       if (L.node.fg.blocks root).isNone ∧ i.slot = s ∧ i.header.bid.slot = s ∧
-          (∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
+          (∃ P env, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
             (i.header.parentPayload = none ∨
-              i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-          (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts,
-            x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-          (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid)) then
+              i.header.parentPayload = some P.acPayload.bid.digest) ∧
+            EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+            ∀ e ∈ env, e.Binds P id) ∧
+          (∀ a ∈ i.atts, a.WellFormed) then
         let held := i.header.heads.held.filter fun v => v.slot+1 = s
         let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
@@ -187,7 +187,10 @@ noncomputable def actLog (L : Local ep p) (d : Duty) :
         (eraseFrame (Goldilocks.Node.frame L.node)) L.time
       let i : Item p.n := ⟨parentRef ep.genesisRoot choice.head.root,s,L.node.ac.input,
         L.node.fg.proposalAttestations choice.head,{h with paymentEvidence := evidence}⟩
-      (({L with node := r.1},[(.item i,L.seen.filter fun o => o.auth ≠ .none)]), log)
+      let env := if h.parentPayload.isSome then
+        (L.node.ac.envelopes.find? fun e => decide (e.1.Binds choice.head id)).map Prod.fst
+      else none
+      (({L with node := r.1},[(.item i,Wire.carried L.key i env)]), log)
   | .offer _ | .release => (act L d, [])
   | .attest =>
     if ¬ (params L).toParams.IsPublic L.time then ((L, []), []) else

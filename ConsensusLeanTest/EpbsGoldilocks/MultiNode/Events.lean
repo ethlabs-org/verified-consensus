@@ -58,7 +58,6 @@ theorem inv_init (b : Bid pub2.n) (it : Wire.Item pub2.n) (v : V2) :
   reqE _ he := absurd he List.not_mem_nil
   reqOffers _ he := absurd he List.not_mem_nil
   reqOffered _ he := absurd he List.not_mem_nil
-  reqSeen _ he := absurd he List.not_mem_nil
   syncS _ he := absurd he List.not_mem_nil
   syncR _ he := absurd he List.not_mem_nil
   syncO _ he := absurd he List.not_mem_nil
@@ -269,10 +268,10 @@ theorem process_single (L : Loc) {o : Wire.Object pub2.n} (hc : o.carried = [])
 -- The proof below uses a delivery only through `Inv.deliver_of`.
 attribute [local irreducible] Run.deliver
 
-/-- The delivery of `oBid` to `k0` at time `2`: it then holds `bid1`, and has seen `oBid`. -/
+/-- The delivery of `oBid` to `k0` at time `2`: it then holds `bid1`. -/
 theorem deliver_bid {nd : Model.Node P2} (h : Inv bid1 it k0 false 2 (Rs R nd.seen) nd.st)
     (hn : oBidE ∉ closure nd.seen) (hbk : bid1.builder = k1) :
-    Inv bid1 it k0 false 2 (Rs {R with offers := bid1 :: R.offers, seen := oBid :: R.seen}
+    Inv bid1 it k0 false 2 (Rs {R with offers := bid1 :: R.offers}
         (base2.deliver nd 0 oBidE ((2 : Nat) : Int)).1.seen)
       (base2.deliver nd 0 oBidE ((2 : Nat) : Int)).1.st ∧
     ∀ o ∈ (base2.deliver nd 0 oBidE ((2 : Nat) : Int)).2, ObjGood bid1 it false o := by
@@ -285,16 +284,15 @@ theorem deliver_bid {nd : Model.Node P2} (h : Inv bid1 it k0 false 2 (Rs R nd.se
   have hL0 := h.atDelivery (o := oBidE) le_rfl (by simp)
   have hU := hL0.process hgood (parts_mem_closure nd.seen _) (digests_ok oBidE) hs0
   have hns : oBid ∉ (deliveryState nd.st ((2 : Nat) : Int)).seen := fun hm => hn (h.syncS _ hm)
-  obtain ⟨hseen, hac⟩ := ingest_data (L := deliveryState nd.st ((2 : Nat) : Int)) hns
+  obtain ⟨-, hac⟩ := ingest_data (L := deliveryState nd.st ((2 : Nat) : Int)) hns
     (Family.not_futureSlot_of_msg _ (by simp [oBid]) (by simp [oBid]) (by simp [oBid])) rfl
-    (show Obj.auth oBid = _ by rw [hbk]; rfl) (digests (P := P2) hash2 oBidE)
+    (show Obj.auth oBid = _ by rw [hbk]; rfl) rfl (digests (P := P2) hash2 oBidE)
   have hI := (hL0.ingest hgood (parts_mem_closure nd.seen _ _ (Obj.Contains.refl _))
     (digests_ok oBidE) hs0).release
   have hpr := process_single (deliveryState nd.st ((2 : Nat) : Int)) (o := oBid) rfl
     (digests (P := P2) hash2 oBidE) rfl hI.pending
   refine Inv.deliver_of h.inbox hs0 ?_
-  refine (hU.addOffer ?_).addSeen ?_
-  · erw [hpr, release_node, hac]; exact bid_mem_step _ _ _ _ _
-  · erw [hpr, release_seen, hseen]; exact List.mem_cons_self
+  refine hU.addOffer ?_
+  erw [hpr, release_node, hac]; exact bid_mem_step _ _ _ _ _
 
 end Consensus.EpbsGoldilocks.MultiNode

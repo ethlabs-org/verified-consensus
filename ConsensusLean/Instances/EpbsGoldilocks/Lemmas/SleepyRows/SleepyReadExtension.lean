@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.EarlyReadCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
@@ -21,7 +22,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- **Directional read extension on the Sleepy path** from `ReadFrameAt` and
 `SameSlotCoverAt`. -/
-theorem sleepy_read_extension_of_frame {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepy_read_extension_of_frame {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -40,7 +41,7 @@ theorem sleepy_read_extension_of_frame {r : (epbsSystem ep V).Run} (hrun : Sleep
 
 /-- **Directional read extension on the Sleepy path** from `ReadFrameAt`, `RecordLockSeed` and
 `SameSlotFullCover`. -/
-theorem sleepy_read_extension_of_seed {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepy_read_extension_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -58,7 +59,8 @@ theorem sleepy_read_extension_of_seed {r : (epbsSystem ep V).Run} (hrun : Sleepy
 
 /-- **Directional read extension on the Sleepy path** (the `extension` field of
 `SleepyInvariant`) from `RecordLockSeed` and `SameSlotFullCover`. -/
-theorem sleepy_read_extension_of_lockSeed {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sleepy_read_extension_of_lockSeed {r : (epbsSystem ep V).Run}
+    (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)

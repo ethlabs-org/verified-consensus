@@ -11,13 +11,14 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -111,9 +112,10 @@ private theorem hj_eq_of_anc {A W : NodeBlock P ACP} (hW : W ∈ st.tree) (h : s
 a block `B` on a held `W` with `σ[W].h = h_j` and `J ⪯ W` that carries every row of the store's
 `proposal_attestations` for `W` enters a height above `h_j`: it counts `J`'s justification
 quorum and, at an entry whose previous height is justified, the predecessor's finality
-quorum, both on the chain of a held justification of `J`. -/
-theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.tree)
-    (hh : (st.σ W.root).h = st.hj) (hJW : st.Anc st.J W)
+quorum, both on the chain of a held justification of `J`. Both were counted on held blocks at `J`'s
+entry; `hsame` moves them to `W`. -/
+theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
+    (hh : (st.σ W.root).h = st.hj) (hJW : st.Anc st.J W) (hsame : st.SameEntryAs W)
     {B : FGBlock P.n} (hB : ∀ a ∈ st.proposalAttestations W, a ∈ B.atts) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ W.root) B = some σ') : st.hj < σ'.h := by
   classical
@@ -130,7 +132,7 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
     (Healing.Th_eq_of_anc hr hJW (by omega)).trans hJ.2
   have hpool := payload_mem_atts hr
   have hrowsW := hr.rows_at hW
-  obtain ⟨cW, hcW, -, -⟩ := ProtocolBlocks.held_chain hr hW
+  have hcW := (ProtocolBlocks.held_certified hr hW).1
   obtain ⟨bf, bt, brow⟩ := Store.foldl_bits { st.σ W.root with s := B.slot } B.atts
   -- every pool attestation on `W`'s entry is counted by `B`
   have hcount : ∀ a, a ∈ st.atts → a.h = st.hj → a.T = st.J.root →
@@ -153,19 +155,23 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
         exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon⟩
       exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
-  obtain ⟨cX, hcX, -, hattX⟩ := ProtocolBlocks.held_chain hr hX
-  obtain ⟨Qt, hQt, hvt⟩ := (ProtocolBlocks.justification_quorum P.fg hcX).2 (by omega)
-  have htq : P.fg.q ≤
-      (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target.card := by
-    refine hQt.trans (Finset.card_le_card fun v hv => ?_)
+  obtain ⟨d, D, Qt, hd, ⟨σA, -, hσA, -, hQt, hAh, hAT, -⟩, hvt⟩ :=
+    (ProtocolBlocks.held_certified hr hX).2.justified (by omega)
+  obtain ⟨A, hA, -, -, -, -, -, rfl⟩ := ProtocolBlocks.held_prefix hr hX hd
+  obtain rfl := Option.some.inj ((ProtocolBlocks.held_certified hr hA).1.symm.trans hσA)
+  have htq : P.fg.quorum.On (st.σ W.root).chain
+      (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target := by
+    refine P.fg.quorum.on_mono (fun v hv => ?_)
+      (sameEntryAs_iff.1 hsame A hA (by omega) (by rw [hAT, hXJ, hWT]) _ hQt)
     obtain ⟨a, ha, rfl, hah, haT, hto⟩ := hvt v hv
-    obtain ⟨Z, hZ, -, haZ⟩ := hattX a ha
+    obtain ⟨Z, hZ, -, haZ⟩ := ProtocolBlocks.held_chainAtts hr hX
+      ((hd.sublist.flatMap _).subset ha)
     exact (hcount a (hpool Z hZ a haZ) (hah.trans hXj) (haT.trans hXJ)).1 hto
   -- the finality quorum of the predecessor
   have hfq : (st.σ W.root).previousHeightJustified →
       ((st.σ W.root).hj, (st.σ W.root).J) ∈ (st.σ W.root).pending →
-      P.fg.q ≤ ((B.atts.foldl ChainState.processAtt
-        { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj).card := by
+      P.fg.quorum.On (st.σ W.root).chain ((B.atts.foldl ChainState.processAtt
+        { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj) := by
     intro hb hpend
     obtain ⟨hb0, hb1⟩ := hb
     have hXh := ProtocolBlocks.hj_lt_h hr hX
@@ -220,12 +226,28 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
     have hbYp : (st.σ Yp.root).previousHeightJustified := ⟨by omega, by omega⟩
     obtain ⟨cYp, -, -, -, hcYp⟩ := Goldilocks.Store.chain_state_of_chain _ _ _ _ hr Yp hYp
     obtain ⟨hYF, hYhF⟩ := P.fg.previousHeightJustified_justify_finalizes_block hcYp hstY hbYp hYj
-    obtain ⟨cY, hcY, -, hattY⟩ := ProtocolBlocks.held_chain hr hY
-    obtain ⟨Qf, hQf, hvf⟩ := FGParams.finalized_quorum P.fg hcY (by omega)
-    refine hQf.trans (Finset.card_le_card fun v hv => ?_)
+    obtain ⟨d, D, Qf, hd, ⟨σA, -, hσA, -, hQf, hAp, -⟩, hvf⟩ :=
+      (ProtocolBlocks.held_certified hr hY).2.final (by omega)
+    -- the finality quorum was counted on a held block at `J`'s entry
+    obtain ⟨A, hA, hAYp, hAd⟩ : ∃ A ∈ st.tree, st.Anc A Yp ∧ (st.σ A.root).chain = d := by
+      rcases List.prefix_concat_iff.1 (ProtocolBlocks.held_chain_step hr hYp hY hpr ▸ hd)
+        with h | h
+      · exact ⟨Yp, hYp, .refl, (List.append_inj' h rfl).1.symm⟩
+      · obtain ⟨A, hA, C, hC, hCA, -, hCY, h⟩ := ProtocolBlocks.held_prefix hr hYp h
+        exact ⟨A, hA, .head ⟨hA, hC, hCA⟩ hCY, h⟩
+    subst hAd
+    obtain rfl := Option.some.inj ((ProtocolBlocks.held_certified hr hA).1.symm.trans hσA)
+    have hAlt := (chain_invariants P.fg _ _ hσA).2.2.2.2.2.2.2.1 _ hAp
+    have hAle := Healing.h_le_of_store_anc hr hAYp
+    have hAj := ProtocolBlocks.hj_lt_h hr hA
+    have hAT := Healing.Th_eq_of_anc hr hAYp (by dsimp only at hAlt; omega)
+    refine P.fg.quorum.on_mono (fun v hv => ?_)
+      (sameEntryAs_iff.1 hsame A hA (by dsimp only at hAlt; omega)
+        (by rw [← hAT, hYpT, hWT]) _ hQf)
     obtain ⟨a, ha, rfl, hfa⟩ := hvf v hv
     rw [hYhF, hYF, hYpj, hYpJ, ← hWj, ← hWJ] at hfa
-    obtain ⟨Z, hZ, hZY, haZ⟩ := hattY a ha
+    obtain ⟨Z, hZ, hZY, haZ⟩ := ProtocolBlocks.held_chainAtts hr hY
+      ((hd.sublist.flatMap _).subset ha)
     have hrow : a.WellFormed ∧ (a.h < (st.σ Yp.root).h ∨
         (a.h = (st.σ Yp.root).h ∧ a.T = (st.σ Yp.root).Th)) := by
       rcases anc_parent hYp hpr hZY with rfl | h'
@@ -240,10 +262,9 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
     rcases hc with hc | ⟨hah, haT⟩
     · omega
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
-  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ (P.fg.on_iff.2 htq)
-    fun hb hp => P.fg.on_iff.2 (hfq hb hp)
-  have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
-    have e := FGParams.chainState_append P.fg (cW.map Block.fgView) B
+  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
+  have hc' : P.fg.chainState ((st.σ W.root).chain ++ [B]) = some σ' := by
+    have e := FGParams.chainState_append P.fg (st.σ W.root).chain B
     rw [hcW] at e
     exact e.trans hσ
   have := (chain_invariants P.fg _ _ hc').2.2.1
@@ -268,8 +289,8 @@ theorem hmax_pred_le_of_isViable {D : NodeBlock P ACP} (hv : st.IsViable D)
   rcases (Store.isViable_iff st D).1 hv with h | ⟨h, -⟩ <;> omega
 
 /-- A proposal on a viable parent crosses the store's justified height. -/
-theorem hj_lt_of_isViable [P.fg.StockRule] {D : NodeBlock P ACP} (hD : D ∈ st.tree)
-    (hv : st.IsViable D)
+theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree)
+    (hv : st.IsViable D) (hsame : st.SameEntryAs D)
     {B : FGBlock P.n} (hB : ∀ a ∈ st.proposalAttestations D, a ∈ B.atts) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hj < σ'.h := by
   have hj := ProtocolBlocks.hj_lt_hmax_of_reachable hr
@@ -280,7 +301,7 @@ theorem hj_lt_of_isViable [P.fg.StockRule] {D : NodeBlock P ACP} (hD : D ∈ st.
   · omega
   · by_cases hlt : st.hj < (st.σ D.root).h
     · omega
-    · exact proposal_crosses hr hD (by omega) hJD hB hσ
+    · exact proposal_crosses hr hD (by omega) hJD hsame hB hσ
 
 end Store
 
@@ -295,13 +316,14 @@ open Goldilocks
 /-- **A proposal accepted on a viable parent is at least `hmax - 1` and above `hj`** (the math
 leaf of the proposal height, stock `hj_lt_of_isViable` and `hmax_pred_le_of_isViable`). At a
 logged accepted block cut whose block `B` has a parent `D` held and viable in the store before
-the cut, and carries every row of that store's `proposalAttestations` for `D`, the store after
-the cut puts `B` at height at least `hmax - 1` and above `hj` of the store before. -/
+the cut, and carries every row of that store's `proposalAttestations` for `D`, and the store's
+blocks on `D`'s entry test like `D`, the store after the cut puts `B` at height at least
+`hmax - 1` and above `hj` of the store before. -/
 theorem accepted_proposal_height {y : V} {i p : Nat}
     {e : LogEntry (Family.params (Reads.atCut r y i))} (he : (eventLog r y i)[p]? = some e)
     {B D : Beacon (Fintype.card V)} (hc : e.cut = .fg (.block B true))
     (hp : B.parent = some D.root) (hD : D ∈ (fgBeforeCall r y i p).tree)
-    (hv : (fgBeforeCall r y i p).IsViable D)
+    (hv : (fgBeforeCall r y i p).IsViable D) (hsame : (fgBeforeCall r y i p).SameEntryAs D)
     (hatts : ∀ a ∈ (fgBeforeCall r y i p).proposalAttestations D, a ∈ B.fgPayload) :
     let pre := fgBeforeCall r y i p
     let post := fgBeforeCall r y i (p + 1)
@@ -311,7 +333,7 @@ theorem accepted_proposal_height {y : V} {i p : Nat}
   obtain ⟨pr, hpr, hσ⟩ := ProposalCross.onBlock_σ (fgBeforeCall_of_accepted_block he hc)
   obtain rfl : pr = D.root := Option.some.inj (hpr.symm.trans hp)
   exact ⟨ProposalCross.hmax_pred_le_of_isViable hv hσ,
-    ProposalCross.hj_lt_of_isViable hr hD hv hatts hσ⟩
+    ProposalCross.hj_lt_of_isViable hr hD hv hsame hatts hσ⟩
 
 end Consensus.EpbsGoldilocks
 

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -15,7 +16,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 if the descendant itself was accepted or proposed by an honest node by the emitting event.
 The counted HEAD may name an ancestor: service of the HEAD alone is not service of the witness. -/
 theorem held_lineHeight_descendant_of_window {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J P W : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
+    {J P W : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {a : HeadVote (Fintype.card V)} {i p : Nat} (ha : EmittedAt r a i) (hwarm : s₀ ≤ a.slot)
@@ -37,7 +38,7 @@ theorem held_lineHeight_descendant_of_window {g b : Time} {s₀ N M : Nat} {top 
     simp only [slotStart, Nat.cast_add, Nat.cast_ofNat, mul_add]
     linarith
   obtain ⟨t, ht, hta, hah⟩ := emittedAt_iff.mp ha
-  obtain ⟨-, hit, hlo, hhi⟩ := head_cast_sends hh.1.1 ht hta
+  obtain ⟨-, hit, hlo, hhi⟩ := head_cast_sends hh.clean.1 ht hta
   rw [← slotStart] at hlo hhi
   have hx : r.2.point.HonestAt (r.2.key a.signer) (evtTime r i) := hit ▸ hah
   have hil := (hmono hwarm).trans hlo
@@ -53,7 +54,7 @@ theorem held_lineHeight_descendant_of_window {g b : Time} {s₀ N M : Nat} {top 
     · rw [he]; linarith only [hg, hkl, hΔ]
   have hheld := rooted_viable_at_close_of_service hwindow hh hp hq hx hw hil hih hkl hkh
     hW hV hnet hu hj (hkh.trans hNb) hd
-  exact ⟨W, hheld.1, hPW, lineHeight_of_viable hwindow hh.1 hp hx hil hih hW hV⟩
+  exact ⟨W, hheld.1, hPW, lineHeight_of_viable hwindow hh.clean hp hx hil hih hW hV⟩
 
 end Consensus.EpbsGoldilocks
 

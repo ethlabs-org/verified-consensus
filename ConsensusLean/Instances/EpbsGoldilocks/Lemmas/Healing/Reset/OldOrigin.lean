@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
@@ -27,6 +28,8 @@ opening. -/
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open Goldilocks
@@ -35,12 +38,12 @@ open Goldilocks
 arbitrary signature. -/
 theorem highLock_of_signAt (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     {x : V} {k : Nat} {att : FG.Att (Fintype.card V)} (hs : SignAt r x k att)
     (hx : r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)))
-    (hH : resetHeight r g < att.h) :
-    ∃ l, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l (k + 1) ∧
+    (hH : rh < att.h) :
+    ∃ l, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l (k + 1) ∧
       l.slot ≤ (evtTime r k / (4 * r.1.ΔAC)).toNat ∧
       ∃ T ∈ FGProjection.RunCuts.HeldBlocks r, T.root = att.T ∧
         ∃ L ∈ FGProjection.RunCuts.HeldBlocks r, L.root = l.target.root ∧
@@ -157,8 +160,8 @@ theorem exists_honest_seat (hv : (epbsSystem ep V).Valid r) {σ s : Nat}
 `JointCarryStep` and the committee bound `CommitteeHonestHalf` from the reset cut's slot. -/
 theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g) :
-    ∀ i Q, HealthyRun r g → DrainedAt ep r g a Q.slot z → HonestProposal r i Q →
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh) :
+    ∀ i Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r i Q →
       Q ∈ HonestBlocks r →
       (∀ x k e ℓ em v, r.2.point.HonestAt x (evtTime r k) →
         e ∈ eventLog r x k → e.cut = .ac ℓ → em ∈ ℓ.emits → em.msg = .head v →
@@ -167,10 +170,10 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
       ∀ x k att O, r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)) →
         SignAt r x k att → evtTime r k = a → evtTime r k < slotStart r Q.slot →
         O ∈ (Reads.atCut r x (k + 1)).node.fg.tree → O.root = att.T →
-        ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = resetHeight r g + 1 →
+        ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = rh + 1 →
         Goldilocks.Anc (HonestBlocks r) O Q ∧
         ∀ y j, HonestCut r y j → r.2.cutTime j ≤ z → Q ∈ (Reads.atCut r y j).node.fg.tree →
-          resetHeight r g + 1 ≤ ((Reads.atCut r y j).node.fg.σ Q.root).h := by
+          rh + 1 ≤ ((Reads.atCut r y j).node.fg.σ Q.root).h := by
   intro i Q hrun hD hQ hQHB hun hgQ hQz x k att O hx hs hka hkQ hO hOr hOh
   have hv := hrun.1.1
   have hnc := hrun.1.2
@@ -189,20 +192,20 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
   obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := x) (q := q) (Nat.lt_succ_self k)
   have hXO : X = O := (Store.accepted_tree _ _ _ _ (reachable_atCut (r := r) x (k + 1))).2.1.1
     (hsub hX) hO (hXr.trans hOr.symm)
-  have hatt : att.h = resetHeight r g + 1 := by
+  have hatt : att.h = rh + 1 := by
     rw [← hXh, ← hσ X hX, hXO, hOh]
   obtain ⟨l, hHL, hls, T, hT, hTr, L, hL, hLr, hTL⟩ :=
     highLock_of_signAt hv hnc hD hF hs hx (by omega)
   -- slots: the reset cut's slot ≤ the lock's ≤ the signature's < the opening's
   have hσl := jointLock_slot_ge (highLock_iff.mp hHL).1
   have hlQ : l.slot < Q.slot := by
-    have hdr : drainTime ep r a ≤ Q.slot := hD.2.2.2.2.1
+    have hdr : drainTime ep r a ≤ Q.slot := hD.drain
     unfold drainTime at hdr
     rw [hka] at hls
     omega
   -- an honest seat of the opening committee casts by the vote deadline
   have hn : 0 < Fintype.card V := Fin.pos Q.proposer
-  have hQh : slotStart r Q.slot + r.1.ΔAC ≤ r.2.horizon := hQz.trans hD.2.2.2.2.2
+  have hQh : slotStart r Q.slot + r.1.ΔAC ≤ r.2.horizon := hQz.trans hD.le_horizon
   obtain ⟨k₀, hk₀, hk₀h⟩ := exists_honest_seat hv hF (s := Q.slot) (by omega)
     (by have h := hQh; unfold slotStart at h; linarith only [h, hΔ]) hn
   have hg : g ≤ 4 * r.1.ΔAC * (Q.slot - 1 : Nat) := by
@@ -210,7 +213,7 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
     rw [h1]
     change max g 0 + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * Q.slot at hgQ
     linarith only [hgQ, le_max_left g 0]
-  obtain ⟨b, j, hb, -, hbsl, hbt⟩ := honest_seat_casts_by hv hrun.2.2.2.1.2 (s := Q.slot)
+  obtain ⟨b, j, hb, -, hbsl, hbt⟩ := honest_seat_casts_by hv hrun.healthy.awake (s := Q.slot)
     (by omega) hg hQh hk₀ hk₀h
   have hbz : r.2.cutTime (j + 1) ≤ z := hbt.trans hQz
   obtain ⟨R, hR, hRr, D, hDHB, hDr, hRD⟩ :=

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
@@ -35,6 +35,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- **High joint locks held by a deadline cast are root-comparable with the proposal**
@@ -46,16 +48,15 @@ over the same cuts at the block level (`NextSlotFastCarry` widened to the cast, 
 comparability only; a lock of `C`'s own slot is not yet written there). -/
 theorem lockLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
-    {C : Beacon (Fintype.card V)} {N : Nat} (hD : DrainedAt ep r g aR C.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    {C : Beacon (Fintype.card V)} {N : Nat} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)
     (hCH : C ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key C.proposer) i)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z)
     (hcz : slotStart r C.slot + r.1.ΔAC ≤ z)
-    (hnext : ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n → n ≤ N →
+    (hnext : ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n → n ≤ N →
       n ≤ r.2.events.length → r.2.cutTime n ≤ slotStart r C.slot + r.1.ΔAC →
       C.slot ≤ l.slot + 1 → RootsComparable r l.target.root C.root) :
-    ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n → n ≤ N →
+    ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n → n ≤ N →
       n ≤ r.2.events.length → r.2.cutTime n ≤ slotStart r C.slot + r.1.ΔAC →
       RootsComparable r l.target.root C.root := by
   intro l n hl hN hn hnt
@@ -64,7 +65,7 @@ theorem lockLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     exact ⟨X, store_subset_honestBlocks hv hk hxk hX, hXr⟩
   by_cases h2 : l.slot + 2 ≤ C.slot
   · exact rootsComparable_of_runExtends hv hnc hx
-      (runExtends_proposal_of_highLock hv hnc hD hAdm hC hs hij hCH hcut hy hz
+      (runExtends_proposal_of_highLock hv hnc hD hC hs hij hCH hcut hy hz
         (seatTarget_above_F hv hnc hD hC hs hy hz) hl hn
         (hnt.trans hcz) h2)
   · exact hnext l n hl hN hn hnt (by omega)
@@ -181,10 +182,10 @@ theorem youngLockLines_of_parts (hv : (epbsSystem ep V).Valid r)
       r.2.point.HonestAt v t → t < slotStart r C.slot →
       ∀ l ∈ (Family.tickPre r v j t pre).1.st.node.ac.locks, l.fast = true →
         l.slot + 1 = C.slot → RootsComparable r l.target.root C.root)
-    (hsame : ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n → n ≤ N →
+    (hsame : ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n → n ≤ N →
       n ≤ r.2.events.length → r.2.cutTime n ≤ slotStart r C.slot + r.1.ΔAC →
       l.slot = C.slot → RootsComparable r l.target.root C.root) :
-    ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n → n ≤ N →
+    ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n → n ≤ N →
       n ≤ r.2.events.length → r.2.cutTime n ≤ slotStart r C.slot + r.1.ΔAC →
       C.slot ≤ l.slot + 1 → RootsComparable r l.target.root C.root := by
   intro l n hl hN hn hnt hyoung
@@ -205,17 +206,17 @@ theorem youngLockLines_of_parts (hv : (epbsSystem ep V).Valid r)
     · exact htick v j t pre post he hw hds hvt (lt_of_not_ge hlate) l hlk hf hls
 
 /-- **Item 5b in a run drained at the proposal's slot**: the proposal's parent is a viable head of
-every honest deadline cast of its slot, with `AttSourcedByLock` from `attSourcedByLock_of_drained`
-and the lock lines from `lockLines_of_drained` and `youngLockLines_of_parts`, with
-`NextSlotFastCarry` from `nextSlotFastCarry_of_drained` and the parent's height from
-`parent_highAnchor_of_drained`, for a run drained at the proposal's slot or before, `htick` from
-`tickPre_prevSlot_roots_early`, and `hsame` from `sameSlotJointLock_roots`. Named input: `hcasts`,
-every honest ballot of the proposal's slot emitted before this cast targets the proposal (the
-replay's conclusion at earlier casts). -/
-theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : HealthyRun r g)
-    {i₀ s u : Nat} {B : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR u z)
+every honest deadline cast of its slot, from `parentViable_of_cast_parentHigh` with
+`AttSourcedByLock` from `attSourcedByLock_of_drained` and the lock lines from
+`lockLines_of_drained` and `youngLockLines_of_parts`, with `NextSlotFastCarry` from
+`nextSlotFastCarry_of_drained` and the parent's height from `parent_highAnchor_of_drained`, for
+a run drained at the proposal's slot or before, `htick` from `tickPre_prevSlot_roots_early`, and
+`hsame` from `sameSlotJointLock_roots`. Named input: `hcasts`, every honest ballot of the
+proposal's slot emitted before this cast targets the proposal (the replay's conclusion at
+earlier casts). -/
+theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : RunHealthy r g)
+    {i₀ s u : Nat} {B : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR u z)
     (hu : u ≤ B.slot)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hB : HonestProposal r (i₀ + 1) B) (hs : B.slot = s + 1) (hBH : B ∈ HonestBlocks r)
     (hcut : HonestCut r (r.2.key B.proposer) (i₀ + 1))
     (hpy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r (i₀ + 1)))
@@ -227,33 +228,32 @@ theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : HealthyR
     (ht : q.time = slotStart r B.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
     (hBq : B ∈ q.frame.tree) :
     ∀ R ∈ q.frame.tree, B.parent = some R.root → R ∈ q.frame.viableHeads := by
-  have hv := hH.1.1
-  have hnc := hH.1.2
-  have hDB : DrainedAt ep r g aR B.slot z := by
-    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hD
-    refine ⟨h1, h2.trans ?_, h3, h4, h5.trans (by omega), h6⟩
+  have hv := hH.clean.1
+  have hnc := hH.clean.2
+  have hDB : DrainedFrom r g rh aR B.slot z := by
+    refine { hD with margin := hD.margin.trans ?_, drain := hD.drain.trans (by omega) }
     have : (u : Int) ≤ B.slot := by exact_mod_cast (by omega : u ≤ B.slot)
     nlinarith [r.1.ΔAC_pos]
   have hz : evtTime r (i₀ + 1) ≤ z := by
     rw [Proposed.evtTime_eq_slotStart hB.1]
     linarith [r.1.ΔAC_pos]
-  have hnextC := nextSlotFastCarry_of_drained hv hnc hDB hAdm hB.1 hs rfl hBH hcut hpy hz
-  have htick := tickPre_prevSlot_roots_early hv hnc hDB hAdm hB.1 hs rfl hBH hcut hpy hz
+  have hnextC := nextSlotFastCarry_of_drained hv hnc hDB hB.1 hs rfl hBH hcut hpy hz
+  have htick := tickPre_prevSlot_roots_early hv hnc hDB hB.1 hs rfl hBH hcut hpy hz
   obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hh
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hevj).1
   have hcutj : r.2.cutTime (j + 1) = q.time := by
     simpa only [Model.Run.cutTime, hevj] using hevt
   have hHalf := committeeHonestHalf_iff.mp (committeeHonestHalf_of_drained hv hDB) B.slot
     (Nat.sub_le _ _) (by
-      have := hD.2.2.2.2.2
+      have := hD.le_horizon
       change 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC ≤ z at hcz
       linarith [r.1.ΔAC_pos])
-  have hsame : ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+  have hsame : ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       n ≤ j → n ≤ r.2.events.length → r.2.cutTime n ≤ slotStart r B.slot + r.1.ΔAC →
       l.slot = B.slot → RootsComparable r l.target.root B.root :=
     fun l n hl hN hn hnt hls => sameSlotJointLock_roots hv hnc hBH hHalf (highLock_iff.mp hl).1
       hn hnt (fun a ja ha has hja => hcasts a ja ha has (by omega)) hls
-  have hlines := lockLines_of_drained hv hnc hDB hAdm hB.1 hs rfl hBH hcut hpy hz hcz
+  have hlines := lockLines_of_drained hv hnc hDB hB.1 hs rfl hBH hcut hpy hz hcz
     (youngLockLines_of_parts hv hnc hBH hnextC htick hsame)
   intro R hRq hpar
   obtain ⟨R0, hR0, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hRq
@@ -268,8 +268,9 @@ theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : HealthyR
   have hR0H : R0 ∈ HonestBlocks r :=
     store_subset_honestBlocks hv hjl (hcutj ▸ hy) hR0
   obtain ⟨X, hXH, hXh, hXR⟩ :=
-    parent_highAnchor_of_drained hv hnc hD hAdm hB hu (by linarith [r.1.ΔAC_pos]) hR0H hpar
-  refine parentViable_of_cast_lockLines hH (attSourcedByLock_of_drained hv hnc hDB) hBH hq hh hhs
+    parent_highAnchor_of_drained hv hnc hD hB hu (by linarith [r.1.ΔAC_pos]) hR0H hpar
+  refine parentViable_of_cast_lockLines ⟨hv, hnc⟩ hD.bound
+    (attSourcedByLock_of_drained hv hnc hDB) hBH hq hh hhs
     hy hBq (fun k hk l hl => hlines l (k + 1) hl (by omega) (by omega) ?_) R0 hRq hpar
     (height_lt_of_highAnchor hv hnc hXH hXh hXR hR0)
   rw [← ht, ← hcutj]

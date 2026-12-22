@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
@@ -28,6 +28,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -35,8 +37,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- **The cover of the next batch at a later ready read.** -/
 theorem read_cover_later_batch
     (clean : CleanRun r) {g aR z : Time} {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : HonestProposal r i B) (drained : DrainedAt ep r g aR B.slot z)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail)
+    (hB : HonestProposal r i B) (drained : DrainedFrom r g rh aR B.slot z)
     {y : V} {e p j k : Nat} (hjk : j ≤ k) (hej : e < j)
     (hd : slotStart r B.slot + 6 * r.1.ΔAC < r.2.cutTime j) (hkz : r.2.cutTime k ≤ z)
     (hk : ReadyCut r y k) (hes : slotStart r B.slot ≤ evtTime r e)
@@ -82,7 +83,7 @@ theorem read_cover_later_batch
   have hbase := Int.le_sub_one_of_lt (gst_margin_of_drained drained)
   have hbu : 4 * r.1.ΔAC * B.slot ≤ slotStart r B.slot - 1 + 1 := by
     rw [sub_add_cancel]; rfl
-  have hcarry := carriedOn_confLock_drained hv hnc drained adm hbase hbu
+  have hcarry := carriedOn_confLock_drained hv hnc drained hbase hbu
   have hbe : slotStart r B.slot - 1 < evtTime r e := by linarith
   have hballots := (carriedOn_iff.mp hcarry _ _ _ _ _ hwrite hbe hez hehon trivial).2.1
   have hgm : g ≤ 4 * r.1.ΔAC * m := hwrite.gst_le hv (b := slotStart r B.slot - 1)

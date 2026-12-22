@@ -1,9 +1,11 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -187,7 +189,7 @@ open Classical in
 of slot `m + 1` suffices for wildcard cover. The Sleepy fault bound applies through
 the read because the next cutoff is also the slot's committee look-ahead. -/
 theorem readWildcardCover_of_sleepy_quorum {ep : EpbsParams} {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : RunSleepy r)
     {y : V} {k m : Nat} (hk : k ≤ r.2.events.length) {x : Node}
     (hne : (r.2.sel (.c1 (m + 1))).Nonempty)
     (hlo : 4 * r.1.ΔAC * (m + 1 : Nat) + 2 * r.1.ΔAC ≤ (Reads.atCut r y k).time)
@@ -201,7 +203,7 @@ theorem readWildcardCover_of_sleepy_quorum {ep : EpbsParams} {V : Type}
       ∀ v ∈ S, ∃ c ∈ W.held, c.signer = v ∧ c ∈ W.support ∧ Extends Φ x c.target) :
     ReadWildcardCover r y k x := by
   let L := Reads.atCut r y k
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hclock : L.time ≤ r.2.cutTime k := by
     obtain ⟨-, -, ht, -, -⟩ := Family.key_time_queuedHeads r hv y hk
@@ -238,7 +240,7 @@ open Classical in
 still scores its batch, provided the reader has not restarted and the selected node
 is rooted in the later frame. -/
 theorem readWildcardCover_of_optimistic_atCut {ep : EpbsParams} {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : RunSleepy r)
     {y : V} {j k m : Nat} (hjk : j + 1 ≤ k) (hk : HonestCut r y k)
     (hno : ∀ i, j + 1 ≤ i → i < k → ∀ w, r.2.events[i]? ≠ some (.restart y w))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j) (hkind : q.kind = .optimistic)
@@ -249,7 +251,7 @@ theorem readWildcardCover_of_optimistic_atCut {ep : EpbsParams} {V : Type}
     (hclockHi : (Reads.atCut r y k).time < 4 * r.1.ΔAC * (m + 1 : Nat) + 6 * r.1.ΔAC)
     (hx : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, X.root = x.root) :
     ReadWildcardCover r y k x := by
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   have hsel := (show r.2.ExecutionValid from hv).selValid (.c1 (m + 1))
   change (r.2.sel (.c1 (m + 1))).card = min ep.headSeats (Fintype.card V) at hsel
   have hne : (r.2.sel (.c1 (m + 1))).Nonempty := Finset.card_pos.mp (by
@@ -261,7 +263,7 @@ theorem readWildcardCover_of_optimistic_atCut {ep : EpbsParams} {V : Type}
   dsimp only
   intro v hvS
   obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hvS
-  obtain ⟨hh, hs, he⟩ := optimistic_supporter_atCut hv sleepy.1.2 hjk hk hno hq hkind
+  obtain ⟨hh, hs, he⟩ := optimistic_supporter_atCut hv sleepy.clean.2 hjk hk hno hq hkind
     (hS a ha).1 (hS a ha).2 hx
   rw [hslot] at hh hs
   exact ⟨a, hh, rfl, hs, he⟩
@@ -270,7 +272,7 @@ open Classical in
 /-- From the selection's cutoff to the next cutoff, a ready reader scores the
 original optimistic tally. Its awake window excludes a restart since selection. -/
 theorem readWildcardCover_of_sameSlot_confirmation {ep : EpbsParams} {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : RunSleepy r)
     {y : V} {j p k s : Nat} (hjk : j < k) (hk : ReadyCut r y k) {x : Node}
     (hc : SlottedConfirmation r y j p s x)
     (hslot : s = (Family.params (Reads.atCut r y j)).slot (evtTime r j))
@@ -279,7 +281,7 @@ theorem readWildcardCover_of_sameSlot_confirmation {ep : EpbsParams} {V : Type}
     (hclockHi : (Reads.atCut r y k).time < 4 * r.1.ΔAC * s + 6 * r.1.ΔAC)
     (hx : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, X.root = x.root) :
     ReadWildcardCover r y k x := by
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   obtain ⟨e, he, ℓ, hℓ, hc'⟩ := slottedConfirmation_iff.mp hc
   rcases hc' with ⟨t, ht, htk, rfl, -⟩ | ⟨-, U, hU, hselect⟩
   · have htq := (mem_talliesAt_iff hv).mpr ⟨p, e, he, tallyDelta_eq e ▸ ht⟩
@@ -336,7 +338,7 @@ theorem readWildcardCover_of_sameSlot_confirmation {ep : EpbsParams} {V : Type}
 /-- The wildcard branch of the same-slot FULL case for reads whose clock and cut
 are still in the selection's scoring interval. -/
 theorem sameSlotRead_wildcard_between_cutoffs {ep : EpbsParams} {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : RunSleepy r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -351,7 +353,7 @@ theorem sameSlotRead_wildcard_between_cutoffs {ep : EpbsParams} {V : Type}
     ReadWildcardCover r y k (confirmedReadAtCut r y i) := by
   obtain ⟨B, hB, hBr, -⟩ :=
     readDomainAt_iff.mp (readDomainAt_of_sleepy sleepy hfr hsafe) y i k hik hi hk hfloor
-  obtain ⟨-, -, ht, -, -⟩ := Family.key_time_queuedHeads r sleepy.1.1 y hk.1
+  obtain ⟨-, -, ht, -, -⟩ := Family.key_time_queuedHeads r sleepy.clean.1 y hk.1
   have hclock : (Reads.atCut r y k).time ≤ r.2.cutTime k := by cases k <;> exact ht
   exact readWildcardCover_of_sameSlot_confirmation sleepy (hji.trans_le hik) hk hc hslot hlo hhi.le
     (hclock.trans_lt hhi)
@@ -362,7 +364,7 @@ open Classical in
 Before the reader's own update tick at the boundary it still scores the original quorum;
 after that tick, the next batch has a strict honest majority above the selection. -/
 theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -386,7 +388,7 @@ theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} {V : Type}
     ReadWildcardCover r y k (confirmedReadAtCut r y i) := by
   intro L Φ
   refine Or.inr ?_
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   have hΔ := r.1.ΔAC_pos
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
   have hc : SlottedConfirmation r y j₀ q s (confirmedReadAtCut r y i) := hx ▸ hS
@@ -437,7 +439,7 @@ theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} {V : Type}
       (by nlinarith) (by nlinarith) hxΦ
   · subst m
     obtain ⟨-, -, -, hanch⟩ := rawFrame_wellFormed r y k
-    have hFg := runExtends_trans (finalized_pending_runExtends hv sleepy.1.2 hgk.le hck)
+    have hFg := runExtends_trans (finalized_pending_runExtends hv sleepy.clean.2 hgk.le hck)
       (runExtends_of_honestCut hv hck (hanch _ hxΦ))
     obtain ⟨Hs, hHs, hmaj, hVotes⟩ := read_majority sleepy hsvc hg hRead hum hmu hjoin hgk
       hk.1 le_rfl hFg hxΦ hheads

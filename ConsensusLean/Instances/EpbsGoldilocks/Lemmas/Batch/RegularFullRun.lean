@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -16,8 +17,12 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The regular FULL read: run-side pieces
 
-Pieces of G4(b) conjunct 4 (`RegularFull`), whose read is the reader's regular tick at `ts(b.slot +
-2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
+Pieces of the regular FULL row of G4(b) (`RegularFull`), whose read is the reader's regular tick at
+`ts(b.slot + 2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
+* `drainedAt_mono`: a run drained at a slot is drained at every later slot (same read bound);
+* `finalized_anc_candidate_two`: the finalized-tip step of `finalized_anc_candidate` for stores of
+  blocks of slot at most `b.slot + 2` (a finalized block other than genesis is two slots below a
+  block of its store, `store_F_slot`);
 * `regularView_batch_node`: the batch votes in a reader's regular view (`regularView_batch`) for
   any candidate node `x` and batch slot, the honest votes extending `x` rather than naming it
   (`promptBallot_runExtends`). -/
@@ -25,6 +30,8 @@ Pieces of G4(b) conjunct 4 (`RegularFull`), whose read is the reader's regular t
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
@@ -39,8 +46,8 @@ holding exactly one ballot, early-supported, whose target extends `x` (`promptBa
 -/
 theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {x : Node} {σ : Nat}
-    {full : Option (Beacon (Fintype.card V))} (hB : HealthyBatch ep r σ 3 x full)
+    (hD : DrainedFrom r g rh aR u z) {x : Node} {σ : Nat}
+    {requireArrival : Bool} (hB : HealthyBatch ep r σ 3 x requireArrival)
     (hH : 4 * r.1.ΔAC * σ + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : g ≤ 4 * r.1.ΔAC * σ) (hdz : 4 * r.1.ΔAC * σ + 3 * r.1.ΔAC ≤ z)
     {v : V} {i₂ : Nat} {q₂ : Tally (Fintype.card V)} (hq₂ : q₂ ∈ Reads.talliesAt r v i₂)
@@ -74,7 +81,7 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     rw [h, min_comm]
   refine ⟨Finset.filter_subset _ _, hcard, ?_, ?_, ?_⟩
   · -- the faulty seats are fewer than a third
-    have hF := hB.2.1
+    have hF := hB.1
     change 3 * ((seats.map r.2.key.toEmbedding) ∩ r.2.point.faultyAt r.2.horizon).card <
       (seats.map r.2.key.toEmbedding).card at hF
     have hsd : seats \ H = seats.filter fun k => r.2.key k ∈ r.2.point.faultyAt r.2.horizon := by
@@ -110,13 +117,13 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     have honT : r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * σ + 2 * r.1.ΔAC) :=
       fun hf => hkh (r.2.point.faultyAt_mono hH hf)
     obtain ⟨i, u, o, a, -, hu, -, -, -, -, hka, has, q, hq, -, hem, hqu, -, -⟩ :=
-      hB.2.2 k hks honT
+      hB.2 k hks honT
     have haH : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := hka ▸ hkh
     have huH : u ≤ r.2.horizon := by linarith
     have hax : r.2.point.HonestAt (r.2.key a.signer) q.time := by
       rw [hka, hqu]; exact fun hf => hkh (r.2.point.faultyAt_mono huH hf)
     have haE : EmittedAt r a i := emittedAt_iff.mpr ⟨q, hka ▸ hq, hem, hax⟩
-    have hext := promptBallot_runExtends hv hB.2.2 hH haE has haH
+    have hext := promptBallot_runExtends hv hB.2 hH haE has haH
     -- the shape of the target's block
     obtain ⟨T, hT, hTr, hTs⟩ := emitted_target_slot_le hv haE
     have hTH : T ∈ HonestBlocks r := by
@@ -146,7 +153,7 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
       obtain ⟨j', -, hE'⟩ := pool_ballot_emitted hv hl₂ hu' hk'
       exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a' a j' i hE' haE
         (hs'.trans hka.symm) hsl'
-    rcases regular_read_supports_honest_cast hv hnc hD.2.2.2.1.1 (hka ▸ hq) hem hax has hg hq₂ hk₂
+    rcases regular_read_supports_honest_cast hv hnc hD.reset.net (hka ▸ hq) hem hax has hg hq₂ hk₂
       hs₂ hh₂ hdz (hFB a i haE has haH) hShape with
       ⟨hah, has2⟩ | ⟨a₁, h₁, a₂, h₂, h12, h1, -, hs1, -, hsl1, -⟩
     · refine ⟨a, hah, hka, has2, hext, fun a' ha' hs' => huniq a' ha' hs' ?_⟩

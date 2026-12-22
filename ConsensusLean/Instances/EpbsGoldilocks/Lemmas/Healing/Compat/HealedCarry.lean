@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSameSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarryLater
@@ -40,7 +40,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # The supplier of `CarriedOn`: honest supporters and reset sources
 
 `CarriedOn` (HealedSources) asks three things of a confirmation output `x` of slot `m` by a
-reader honest at its event in `(b, z]`. This file proves two of them under `DrainedAt`, for a base
+reader honest at its event in `(b, z]`. This file proves two of them under `DrainedFrom`, for a base
 with `max g 0 + 10Δ ≤ b`, and assembles `CarriedOn` from the third (the carry to later-slot
 honest ballots, `LaterCarry`).
 
@@ -64,13 +64,15 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **Clause 0: a confirmation after the base has an honest supporter of its slot**, cast by the
 event, with a target above the output. -/
 theorem confirmation_honestSupporter (hv : (epbsSystem ep V).Valid r) [Nonempty V]
-    {g aR z b : Time} {u : Nat} (hD : DrainedAt ep r g aR u z)
+    {g aR z b : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {v : V} {e p m : Nat} {x : Node}
     (hx : ConfirmedEventAt r v e p x m) (hbe : b < evtTime r e) (hez : evtTime r e ≤ z)
     (hon : r.2.point.HonestAt v (evtTime r e)) :
@@ -101,13 +103,13 @@ theorem confirmation_honestSupporter (hv : (epbsSystem ep V).Valid r) [Nonempty 
     exact ⟨a, j, hji, hjE, has, hcut hji, runExtends_of_tally hv hi hon hq hax⟩
   · obtain ⟨hl, ht⟩ := T.2 hk
     have hg : g ≤ 4 * r.1.ΔAC * m := by linarith
-    have hH : 4 * r.1.ΔAC * m ≤ r.2.horizon := hl.trans (hez.trans hD.2.2.2.2.2)
-    have hF := committeeHonestHalf_iff.mp (committeeHonestHalf_of_healthy_gst hv hD.2.2.1 hg) m
+    have hH : 4 * r.1.ΔAC * m ≤ r.2.horizon := hl.trans (hez.trans hD.le_horizon)
+    have hF := committeeHonestHalf_iff.mp (committeeHonestHalf_of_healthy_gst hv hD.healthy hg) m
       le_rfl hH
     rw [← hqm] at hF
     obtain ⟨hX, hXs⟩ := optimistic_quorum hk hc
     obtain ⟨a, j, hji, hjE, has, hxa, -, -⟩ := optimistic_supporter_emitted hv hi hon hq hk
-      (hez.trans hD.2.2.2.2.2) hF hX hXs
+      (hez.trans hD.le_horizon) hF hX hXs
     exact ⟨a, j, hji, hjE, has.trans hqm, hcut hji, hxa⟩
 
 set_option backward.isDefEq.respectTransparency false in
@@ -117,8 +119,8 @@ set_option backward.isDefEq.respectTransparency false in
 bind their parents (`runExtends_pending_of_anc`). -/
 theorem resetSource_below_ballot (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
-    {l : Lock} {n : Nat} (hl : ResetSources r g z l n) {c : HeadVote (Fintype.card V)} {j : Nat}
+    (hD : DrainedFrom r g rh aR u z)
+    {l : Lock} {n : Nat} (hl : ResetSources r g rh z l n) {c : HeadVote (Fintype.card V)} {j : Nat}
     (hc : EmittedAt r c j) (hjz : r.2.cutTime (j + 1) ≤ z) (hlt : l.slot < c.slot) :
     RunExtends r l.target c.target := by
   have hl' := resetSources_iff.mp hl
@@ -127,7 +129,7 @@ theorem resetSource_below_ballot (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   · obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hab
     have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
     rwa [hRr, hTr, ← hp] at h
-  · exact statusCarry_all (statusCarryStep_of_drained_resetHigh hv hnc hD hAdm) l n hl' hp c j hc
+  · exact statusCarry_all (statusCarryStep_of_drained_resetHigh hv hnc hD) l n hl' hp c j hc
       hjz hlt hab
 
 set_option backward.isDefEq.respectTransparency false in
@@ -138,15 +140,15 @@ the confirmation of its writing read (`sourceLock_writer`), comparable with the 
 (`sameSlotReads_comparable`). -/
 theorem confirmation_resetSource_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {v : V} {e p m : Nat} {x : Node}
     (hx : ConfirmedEventAt r v e p x m) (hbe : b < evtTime r e) (hez : evtTime r e ≤ z)
     (hon : r.2.point.HonestAt v (evtTime r e)) {l : Lock} {n : Nat}
-    (hl : ResetSources r g z l n) (hlm : l.slot ≤ m) : NodesComparable r l.target x := by
+    (hl : ResetSources r g rh z l n) (hlm : l.slot ≤ m) : NodesComparable r l.target x := by
   rcases hlm.lt_or_eq with hlt | heq
   · obtain ⟨c, j, -, hc, hcs, hje, hxc⟩ := confirmation_honestSupporter hv hD hb hx hbe hez hon
     exact nodesComparable_of_common hv hnc
-      (resetSource_below_ballot hv hnc hD hAdm hl hc (hje.trans hez) (hcs ▸ hlt)) hxc
+      (resetSource_below_ballot hv hnc hD hl hc (hje.trans hez) (hcs ▸ hlt)) hxc
   · have hl' := resetSources_iff.mp hl
     obtain ⟨v', j', q', x', hw, -⟩ := sourceLock_writer hv (highSourceLock_iff.mp hl'.1).1
     obtain ⟨hjn, hj', hon', hq', hqs', -, hc', hlx'⟩ := writtenBy_iff.mp hw
@@ -179,14 +181,14 @@ theorem laterCarry_iff {b z : Time} {P : Node → Nat → Prop} : LaterCarry r b
 of it). -/
 theorem carriedOn_of_laterCarry (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop} (hL : LaterCarry r b z P) :
-    CarriedOn r g z b z P :=
+    CarriedOn r g rh z b z P :=
   carriedOn_iff.mpr fun v e p x m hx hbe hez hon hP =>
     ⟨let ⟨c, j, _, h⟩ := confirmation_honestSupporter hv hD hb hx hbe hez hon; ⟨c, j, h⟩,
       hL v e p x m hx hbe hez hon hP,
       fun _ _ hl hlm => nodesComparable_effTarget hv hnc (hl.root hv)
-        (confirmation_resetSource_comparable hv hnc hD hAdm hb hx hbe hez hon hl hlm)⟩
+        (confirmation_resetSource_comparable hv hnc hD hb hx hbe hez hon hl hlm)⟩
 
 /-! ### Clause 1 through the joint induction
 
@@ -269,7 +271,7 @@ counted ballot (clause 0), the GST floor (`ConfirmedEventAt.gst_le`), same-slot 
 (`sameSlotConfirmationsComparable_of_drained`). -/
 private theorem confLock_jointInputs (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (P : Node → Nat → Prop) :
+    (hD : DrainedFrom r g rh aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (P : Node → Nat → Prop) :
     CountedBefore r (ConfLock r b z P) ∧
       (∀ l n, ConfLock r b z P l n → g ≤ 4 * r.1.ΔAC * l.slot) ∧
       SameSlotComparable r (ConfLock r b z P) z := by
@@ -297,10 +299,10 @@ private theorem confLock_jointInputs (hv : (epbsSystem ep V).Valid r) [Nonempty 
         hon₂ hP₂)
 
 /-- **Clause 1 in a drained run, from the two step inputs** (`laterCarry_of_carry`): the relays and
-line sampling from `DrainedAt`, the family inputs by `confLock_jointInputs`. -/
+line sampling from `DrainedFrom`, the family inputs by `confLock_jointInputs`. -/
 theorem laterCarry_of_steps (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop}
+    (hD : DrainedFrom r g rh aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop}
     (hK : LockCarryCore r z (ConfLock r b z P)) (hSt : StatusCarryStep r (ConfLock r b z P) z) :
     LaterCarry r b z P := by
   obtain ⟨hC, hQg, hS⟩ := confLock_jointInputs hv hnc hD hb P
@@ -778,7 +780,7 @@ successors the previous slot's honest seats (`laterSlot_voterCover_of_service`).
 theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z b : Time} {P : Node → Nat → Prop} {σ : Nat}
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hF : CommitteeHonestHalf r σ) (hσ : ∀ l n, ConfLock r b z P l n → σ ≤ l.slot)
     (hQg : ∀ l n, ConfLock r b z P l n → g ≤ 4 * r.1.ΔAC * l.slot) :
     MajorityCastCover r z (ConfLock r b z P) := by
@@ -922,7 +924,7 @@ faulty. -/
 theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z b : Time} {P : Node → Nat → Prop} {σ : Nat}
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hF : CommitteeHonestHalf r σ) (hσ : ∀ l n, ConfLock r b z P l n → σ ≤ l.slot)
     (hQg : ∀ l n, ConfLock r b z P l n → g ≤ 4 * r.1.ΔAC * l.slot) :
     StatusFirstCover r (ConfLock r b z P) z := by
@@ -1029,7 +1031,7 @@ theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
 supporter, cast by the event, above the output (`confirmation_honestSupporter`). -/
 theorem refinedCountedBefore_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop} :
+    (hD : DrainedFrom r g rh aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop} :
     RefinedCountedBefore r (ConfLock r b z P) := by
   refine refinedCountedBefore_iff.mpr fun l n hl => ?_
   obtain ⟨v, e, p, rfl, hx, hbe, hez, hon, -⟩ := hl
@@ -1038,7 +1040,8 @@ theorem refinedCountedBefore_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty
 
 /-- `CarriedOn` restricted to a smaller event window. -/
 theorem CarriedOn.mono {g z lo hi lo' hi' : Time} {P : Node → Nat → Prop}
-    (h : CarriedOn r g z lo hi P) (hlo : lo ≤ lo') (hhi : hi' ≤ hi) : CarriedOn r g z lo' hi' P :=
+    (h : CarriedOn r g rh z lo hi P) (hlo : lo ≤ lo') (hhi : hi' ≤ hi) :
+    CarriedOn r g rh z lo' hi' P :=
   carriedOn_iff.mpr fun v e p x m hx h1 h2 hon hP =>
     carriedOn_iff.mp h v e p x m hx (lt_of_le_of_lt hlo h1) (h2.trans hhi) hon hP
 

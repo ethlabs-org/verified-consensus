@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
@@ -554,10 +553,9 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
   · exact Or.inr ⟨a₁, inHeld a₁ hl1 hm1, a₂, inHeld a₂ hl2 hm2, h12, h1, h2, hs1, hs2, hl1, hl2⟩
 
 open Family in
-/-- **Two regular reads of one slot hold each other's resolved support, or an equivocation of its
-signer**, with the reader's event unbounded: the service horizon `z` need only cover the freeze
-`ts(s) + 3Δ`, at which the reader ticks before its read (it did not restart after `ts(s)`, so it was
-awake, `tick_before`). -/
+/-- `regular_supporters_relayed` with the reader's event unbounded: the service horizon `z`
+need only cover the freeze `ts(s) + 3Δ`, at which the reader ticks before its read (it did not
+restart after `ts(s)`, so it was awake, `tick_before`). -/
 theorem regular_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
@@ -583,10 +581,9 @@ theorem regular_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep :
     (Or.inr hdz)
 
 open Family in
-/-- **A regular read of the slot holds an optimistic read's supporters, or an equivocation of the
-signer**, with the reader's event unbounded: the service horizon `z` need only cover the freeze
-`ts(s) + 3Δ`, at which the reader ticks before its read (it did not restart after `ts(s)`, so it was
-awake, `tick_before`). -/
+/-- `optimistic_supporters_relayed` with the reader's event unbounded: the service horizon `z`
+need only cover the freeze `ts(s) + 3Δ`, at which the reader ticks before its read (it did not
+restart after `ts(s)`, so it was awake, `tick_before`). -/
 theorem optimistic_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}

@@ -89,8 +89,9 @@ theorem mem_headView_top_support {n : Nat} {A : State n} {Φ : Frame n} {s : Nat
   · rintro ⟨⟨u, hu, hs⟩, h⟩
     exact ⟨⟨(a, u), ⟨hu, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top u)⟩, rfl⟩, h⟩
 
-/-- **A vote of any target status stays in the reader's support**: a FULL target's stamp also reads
-a binding envelope over a stored block, and envelopes persist (`envelope_mono`). -/
+/-- **A vote of any target status stays in the reader's support** (`headSupport_persist` with a
+FULL target too): a FULL target's stamp also reads a binding envelope over a stored block, and
+envelopes persist (`envelope_mono`). -/
 theorem headSupport_persist_full (hv : (epbsSystem ep V).Valid r) (y : V) {i k : Nat}
     (hik : i ≤ k) (hk : k ≤ r.2.events.length)
     (hno : ∀ j, i ≤ j → j < k → ∀ w, r.2.events[j]? ≠ some (.restart y w)) {s : Nat}
@@ -456,15 +457,6 @@ theorem optimistic_establish (hTree : Φ.tree.Finite)
     hFault hAssigned hHonest hCast
   obtain ⟨hlat, hlock⟩ := optimistic_confirms hgate hy
   exact ⟨hxy.trans hlat, _, hlock, rfl, rfl, slot_le_fastExpiry (by omega), hxy⟩
-
-section OnLine
-
-variable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {x : Node}
-  (hFb : Extends Φ ⟨Φ.F.root, .pending⟩ x) (seats F : Finset (Fin sp.n))
-  (hseats : seats.card = sp.committeeSize) (hFault : 4 * (seats ∩ F).card < 3 * seats.card)
-include hRoot hFb hseats hFault
-
-end OnLine
 
 end AC
 

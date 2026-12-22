@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
@@ -29,7 +30,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- Every stored lock target at an honest cut is comparable in the run with a frame node below
 an event: the target is genesis (below the frame) or below an earlier event, and events agree. -/
-private theorem lock_compatible (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
+private theorem lock_compatible (r : (epbsSystem ep V).Run) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -39,7 +40,7 @@ private theorem lock_compatible (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
       X.root = b.root)
     (hcE : EventWithin r n c) (hbc : RunExtends r b c)
     (l : Lock) (hl : l ∈ (Reads.atCut r y k).node.ac.locks) : CompatibleNodes r b l.target := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   obtain ⟨-, -, hFmem, hanch, -⟩ := Family.frame_wellFormed_atCut r y k
   have hFb := hanch b hbΦ
   have hla := locksAnchored r hrun hsvc hfr y k hcut l hl
@@ -62,8 +63,8 @@ private theorem lock_compatible (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
       obtain ⟨y', j, p', hj, hy', hc'⟩ := hx
       exact ⟨y', j, p', by omega, hy', hc'⟩
     rcases hsafe n x c hn hx' hcE with hxc | hcx
-    · exact run_extends_total hrun.1 hbc (RunExtends.trans hlx hxc)
-    · exact run_extends_total hrun.1 (RunExtends.trans hbc hcx) hlx
+    · exact run_extends_total hrun.clean hbc (RunExtends.trans hlx hxc)
+    · exact run_extends_total hrun.clean (RunExtends.trans hbc hcx) hlx
 
 /-! ### The raw frame of an honest cut
 
@@ -104,9 +105,9 @@ theorem rawFrame_wellFormed :
   rw [hF] at h
   exact extends_raw_of_erase h
 
-/-- **The anchor of the raw frame and state at an honest cut is comparable with a frame node below
-an event**. -/
-theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
+/-- **The anchor of the raw frame and state at an honest cut is comparable with a frame node
+below an event** (the raw form of `anchor_comparable_atCut`). -/
+theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -136,9 +137,9 @@ theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : SleepyRu
     rcases lock_compatible r hrun hsvc hfr hsafe hcut hkn hn (erased hbΦ) hcE hbc l hl with
       h1 | h1
     · exact Or.inl (extends_raw_of_erase
-        (extends_frame_of_run hrun.1 hcut (erased hbΦ) (erased hlΦ) h1))
+        (extends_frame_of_run hrun.clean hcut (erased hbΦ) (erased hlΦ) h1))
     · exact Or.inr (extends_raw_of_erase
-        (extends_frame_of_run hrun.1 hcut (erased hlΦ) (erased hbΦ) h1))
+        (extends_frame_of_run hrun.clean hcut (erased hlΦ) (erased hbΦ) h1))
   exact AC.anchor_comparable (sp := Family.params (Reads.atCut r y k))
     (A := (Reads.atCut r y k).node.ac) (t := t) (hanch b hbΦ)
     (fun l hl => AC.live_comparable hR hlocks hl)
@@ -148,7 +149,7 @@ theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : SleepyRu
 and the output head. The anchor is comparable with the node (`anchor_comparable_atCut_raw`);
 below the anchor the node is below the output head, and above it the output walk's per-step
 conditions (`hStatus`, `hWin`, as in `outputHead_extends_of_path`) carry the walk to it. -/
-theorem headCover_of_walk (r : (epbsSystem ep V).Run) (hrun : SleepyRun r)
+theorem headCover_of_walk (r : (epbsSystem ep V).Run) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)

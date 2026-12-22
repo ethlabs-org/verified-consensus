@@ -132,7 +132,7 @@ theorem TreeConsistent.ingest {L : Local ep p} (h : TreeConsistent L) (o : Objec
           seen := o :: L.seen
           node := {L.node with ac := {L.node.ac with declarations := decl}} }
         have hU : TreeConsistent U := h.of_blocks fun _ => rfl
-        obtain ⟨P, hP, hc⟩ := hcond.2.2.2.1
+        obtain ⟨P, _, hP, hc, _⟩ := hcond.2.2.2.1
         have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
           (fun π hπ => by
             cases hπ

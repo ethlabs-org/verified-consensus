@@ -112,7 +112,7 @@ private theorem Bound.ingest {L : Local ep p} (h : Bound L) (o : Object p.n)
             (L := {U with node := (Goldilocks.Node.onBlock U.key U.node U.time B).1}) ?_ rfl
           refine Bound.onBlock (L := U) (h.keep rfl) B ?_
           intro pr hpr
-          obtain ⟨P, hP, hb⟩ := hc.2.2.2.1
+          obtain ⟨P, -, hP, hb, -⟩ := hc.2.2.2.1
           obtain rfl : parentRoot ep.genesisRoot i.parent = pr := Option.some.inj hpr
           exact ⟨P, hP, hb⟩
         let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)

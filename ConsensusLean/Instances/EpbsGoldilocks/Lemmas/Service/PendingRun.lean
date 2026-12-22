@@ -69,12 +69,12 @@ theorem PendingOK.transfer {L U : Local ep p} (h : PendingOK L) {s : Nat}
     PendingOK U := by
   intro e he
   have heL := hq he
-  rcases h e heL with ⟨i, hi, hm⟩ | ⟨i, P, hi, hP, hle⟩
+  rcases h e heL with ⟨i, k, j, env, hi, ha, he, hc, hm⟩ | ⟨i, P, hi, hP, hle⟩
   · have hsl := hs e heL i hi
     cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
     | none =>
       left
-      refine ⟨i, hi, ?_⟩
+      refine ⟨i, k, j, env, hi, ha, he, hc, ?_⟩
       rw [hU]
       trivial
     | some X =>
@@ -90,15 +90,15 @@ theorem PendingOK.transfer {L U : Local ep p} (h : PendingOK L) {s : Nat}
           exact Option.some.inj this
         subst hXX
         rw [hL] at hm
-        obtain ⟨hpp, hnr⟩ := hm
+        obtain ⟨hbind, hpp, hnr⟩ := hm
         by_cases hr : ReadyPayload X U.node.ac.holds U.node.ac.sampled id
         · rcases hready X hr with h' | h'
           · exact absurd h' hnr
           · exact Or.inr ⟨i, X, hi, hU, h' ▸ hsl⟩
         · left
-          refine ⟨i, hi, ?_⟩
+          refine ⟨i, k, j, env, hi, ha, he, hc, ?_⟩
           rw [hU]
-          exact ⟨hpp, hr⟩
+          exact ⟨hbind, hpp, hr⟩
   · exact Or.inr ⟨i, P, hi, hb _ P hP, hle⟩
 
 /-! ## Frames of a handler at a tick -/
@@ -191,19 +191,19 @@ theorem PendingOK.envFrame {L U : Local ep p} (h : PendingOK L) {en} (hf : EnvFr
     PendingOK U := by
   intro q hq
   have hqL : q ∈ L.pending := hf.2.1 ▸ hq
-  rcases h q hqL with ⟨i, hi, hm⟩ | ⟨i, P, hi, hP, hle⟩
+  rcases h q hqL with ⟨i, k, j, env, hi, ha, he, hc, hm⟩ | ⟨i, P, hi, hP, hle⟩
   · cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-    | none => exact Or.inl ⟨i, hi, by rw [hU]; trivial⟩
+    | none => exact Or.inl ⟨i, k, j, env, hi, ha, he, hc, by rw [hU]; trivial⟩
     | some X =>
       have hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X :=
         (hf.1 _).symm.trans hU
       rw [hL] at hm
-      obtain ⟨hpp, hnr⟩ := hm
+      obtain ⟨hbind, hpp, hnr⟩ := hm
       by_cases hr : ReadyPayload X U.node.ac.holds U.node.ac.sampled id
       · rcases hf.ready X hr with h' | ⟨e, he, hX⟩
         · exact absurd h' hnr
         · exact Or.inr ⟨i, X, hi, hU, hX ▸ hs e he q hqL i hi⟩
-      · exact Or.inl ⟨i, hi, by rw [hU]; exact ⟨hpp, hr⟩⟩
+      · exact Or.inl ⟨i, k, j, env, hi, ha, he, hc, by rw [hU]; exact ⟨hbind, hpp, hr⟩⟩
   · exact Or.inr ⟨i, P, hi, (hf.1 _).trans hP, hle⟩
 
 /-- **PendingOK depends only on the queue, stored blocks and payload receipts.** -/
@@ -217,15 +217,16 @@ theorem PendingOK.congr {L U : Local ep p} (h : PendingOK L) (hq : U.pending = L
     exact ⟨P', ⟨u, he ▸ hu⟩, hb', ⟨w, ho ▸ hw⟩⟩
   intro q hq'
   have hqL : q ∈ L.pending := hq ▸ hq'
-  rcases h q hqL with ⟨i, hi, hm⟩ | ⟨i, P, hi, hP, hle⟩
+  rcases h q hqL with ⟨i, k, j, env, hi, ha, he, hc, hm⟩ | ⟨i, P, hi, hP, hle⟩
   · cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-    | none => exact Or.inl ⟨i, hi, by rw [hU]; trivial⟩
+    | none => exact Or.inl ⟨i, k, j, env, hi, ha, he, hc, by rw [hU]; trivial⟩
     | some X =>
       have hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X :=
         (hb _).symm.trans hU
       rw [hL] at hm
-      obtain ⟨hpp, hnr⟩ := hm
-      exact Or.inl ⟨i, hi, by rw [hU]; exact ⟨hpp, fun h' => hnr (hr X h')⟩⟩
+      obtain ⟨hbind, hpp, hnr⟩ := hm
+      exact Or.inl ⟨i, k, j, env, hi, ha, he, hc, by
+        rw [hU]; exact ⟨hbind, hpp, fun h' => hnr (hr X h')⟩⟩
   · exact Or.inr ⟨i, P, hi, (hb _).trans hP, hle⟩
 
 private theorem receive_frame (sp : Goldilocks.AC.ACParams) (A : State sp.n) (t : Time)
@@ -265,7 +266,7 @@ theorem ingest_envFrame (L : Local ep p) {o : Object p.n} (ds : List (Item p.n �
     EnvFrame L (ingest L o ds) en := by
   classical
   have hnm : ¬ missingDependency L o := by
-    rintro ⟨i, h, -⟩
+    rintro ⟨i, _, _, _, h, -⟩
     exact hi i h
   by_cases hw : Forwarding o
   · unfold ingest; simp only [hw, ite_true]; exact .refl L en
@@ -1068,11 +1069,12 @@ theorem not_pending_of_ready {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
       ReadyPayload P (Reads.atCut r y k).node.ac.holds (Reads.atCut r y k).node.ac.sampled id) :
     (o, ds) ∉ (Reads.atCut r y k).pending := by
   intro hq
-  rcases (pendingOK_atCut hv y k).1 _ hq with ⟨i', hi', hmiss⟩ | ⟨i', P', hi', hP', hle⟩
+  rcases (pendingOK_atCut hv y k).1 _ hq with ⟨i', _, _, _, hi', _, _, _, hmiss⟩
+    | ⟨i', P', hi', hP', hle⟩
   · rw [hm] at hi'
     cases hi'
     rw [hP] at hmiss
-    exact hmiss.2 (hready hmiss.1)
+    exact hmiss.2.2 (hready hmiss.2.1)
   · rw [hm] at hi'
     cases hi'
     rw [hP] at hP'

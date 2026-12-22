@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Model.Laws
@@ -36,7 +37,8 @@ private theorem time_before_offs (hv : rho.ExecutionValid) {i : Nat} (hi : i ≤
   change rho.cutTime (c.1+1) ≤ rho.cutTime i at hmono
   simpa only [Model.Run.cutTime, hev] using hmono
 
-private theorem projected_convictions (r : (epbsSystem ep V).Run) (hpos : 0 < (pubOf r.1).n)
+private theorem projected_convictions [ep.Stock] (r : (epbsSystem ep V).Run)
+    (hpos : 0 < (pubOf r.1).n)
     (hv : (epbsSystem ep V).Valid r) (hc : ¬ (epbsSystem ep V).Excuse r)
     (u v : V) {i j : Nat} (hi : ((epbsSystem ep V).trace r).InCuts 0 i)
     (hj : ((epbsSystem ep V).trace r).InCuts 0 j)
@@ -129,28 +131,9 @@ private theorem restrict_anc {S : Set (Beacon (Fintype.card V))} (hS : Coherent 
     obtain ⟨hA, ha⟩ := ih hQ
     exact ⟨hA, ha.tail ⟨hQ, hB, he.2.2⟩⟩
 
-/-- The finalized ledger does not roll back on any valid run of the unrestricted system. -/
-theorem finalMonotone_unrestricted : ∀ g, (epbsSystem ep V).schema.output .final = some g →
-    (epbsSystem ep V).HoldsAlways (fun r => ((epbsSystem ep V).trace r).Monotone g 0) := by
-  intro g hg r _ v i j hi hij hj _ _
-  change some Output.finalized = some g at hg
-  obtain rfl := Option.some.inj hg
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-  have hj' : j ≤ r.2.events.length := hj.1
-  have hr := fg_reachable r.2 hn (r.2.ownKey v) (offs r.2 hn j)
-  rw [store_offs r.2 hn v hj'] at hr
-  have hco := (Store.accepted_tree _ _ _ _ hr).2.1
-  have sub := fg_tree_mono r.2 hn (r.2.ownKey v) (offs_mono r.2 hn hij)
-  rw [store_offs r.2 hn v hi.1, store_offs r.2 hn v hj'] at sub
-  have hF := F_mem_stateBefore r.2 hn hi.1 v
-  exact finalized_ledger_prefix r v v i j hco sub (fun _ h => h) (sub hF)
-    (final_anc r.2 hn v hij hj')
-
-theorem finalMonotone : FinalMonotone ep V :=
-  fun g hg r hv => finalMonotone_unrestricted g hg r hv
-
 /-- Accountable safety of the finalized ledger on the unrestricted system. -/
-theorem finalAccountable_unrestricted : ∀ g, (epbsSystem ep V).schema.output .final = some g →
+theorem finalAccountable_unrestricted [ep.Stock] : ∀ g,
+    (epbsSystem ep V).schema.output .final = some g →
     (epbsSystem ep V).Holds (fun _ => True)
       (fun r => (epbsSystem ep V).AccountablySafe r (epbsContract ep).params.α g 0) := by
   intro g hg r hv _
@@ -194,7 +177,7 @@ theorem finalAccountable_unrestricted : ∀ g, (epbsSystem ep V).schema.output .
       (fun h => Or.inr (ledgerPre v u hi.1 h₂ h₁ h)))
   · exact Or.inr (projected_convictions r hn hv hc u v hi hj hu hw h)
 
-theorem finalAccountable : FinalAccountable ep V :=
+theorem finalAccountable [ep.Stock] : FinalAccountable ep V :=
   fun g hg r hv ha => finalAccountable_unrestricted g hg r hv ha
 
 end Consensus.EpbsGoldilocks.Correct

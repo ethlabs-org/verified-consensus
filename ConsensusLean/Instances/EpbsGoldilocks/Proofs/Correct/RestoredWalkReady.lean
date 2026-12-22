@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
@@ -57,17 +57,17 @@ variable {Pr : Consensus.Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
   {st : Consensus.Goldilocks.Store Pr ACP}
 
 /-- **A block whose line is honestly targeted is viable, or has a viable honestly named block
-above it.** With fewer than `q` faulty validators, if every honest attestation names a block
-comparable with `Pb`, then `Pb` is viable, or some viable block above `Pb` is the block named by
-an honest attestation: the entry of the height below the top (or `Σ.J` when the justification
+above it.** If every certificate of the store has a row with `G`, and every such row names a
+block comparable with `Pb`, then `Pb` is viable, or some viable block above `Pb` is the block named
+by such a row: the entry of the height below the top (or `Σ.J` when the justification
 is at that height), itself a height entry at the height below the top. -/
-theorem viable_or_named_above [Pr.fg.StockRule] (hr : st.Reachable acp₀) {Hs : Set (Fin Pr.n)}
-    (hq : Hsᶜ.ncard < Pr.fg.q) {Pb : NodeBlock Pr ACP} (hPb : Pb ∈ st.tree)
-    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → 0 < a.h →
+theorem viable_or_named_above (hr : st.Reachable acp₀) {G : FG.Att Pr.n → Prop}
+    (hG : st.CertRows G) {Pb : NodeBlock Pr ACP} (hPb : Pb ∈ st.tree)
+    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → 0 < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E Pb ∨ st.Anc Pb E) :
     st.IsViable Pb ∨ ∃ E ∈ st.tree, st.Anc Pb E ∧ st.IsViable E ∧
       (st.σ E.root).h + 1 = st.hmax ∧ (st.σ E.root).Th = E.root ∧
-      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E.root := by
+      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, G a ∧ a.T = E.root := by
   have hcoh := (Goldilocks.Store.accepted_tree Pr ACP acp₀ _ hr).2.1
   obtain ⟨-, hJt, -, ⟨K, hK, hKJ, hKj⟩, -, ⟨X, hX, hXh⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ _ hr
@@ -79,20 +79,19 @@ theorem viable_or_named_above [Pr.fg.StockRule] (hr : st.Reachable acp₀) {Hs :
   -- the justification, when it sits at the height below the top
   have tight : st.hj + 1 = st.hmax → (st.σ st.J.root).h + 1 = st.hmax ∧
       (st.σ st.J.root).Th = st.J.root ∧
-      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ 0 < a.h ∧ a.T = st.J.root := by
+      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, G a ∧ 0 < a.h ∧ a.T = st.J.root := by
     intro hj
     obtain ⟨J', hJ', hJr, hJK, hcase⟩ := Goldilocks.Store.J_entry_hj Pr ACP hr hK
     obtain rfl : J' = st.J := hcoh.1 hJ' hJt (hJr.trans hKJ)
     rcases hcase with ⟨-, h0⟩ | ⟨hJh, hJT⟩
     · omega
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := J_honest_att hr
-        (certRows_of_card hr hq) (H := 0) (by omega)
+    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := J_honest_att hr hG (H := 0) (by omega)
     exact ⟨by omega, hJT, Y, hY, a, ha, haH, hah, haT⟩
   -- `Pb` at the height below the top is viable unless the justification is above it
   have atBelow : (st.σ Pb.root).h + 1 = st.hmax →
       st.IsViable Pb ∨ ∃ E ∈ st.tree, st.Anc Pb E ∧ st.IsViable E ∧
         (st.σ E.root).h + 1 = st.hmax ∧ (st.σ E.root).Th = E.root ∧
-        ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E.root := by
+        ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, G a ∧ a.T = E.root := by
     intro hPh
     by_cases hj : st.hj + 1 < st.hmax
     · exact Or.inl (Or.inr ⟨hPh, Or.inl hj⟩)
@@ -103,7 +102,7 @@ theorem viable_or_named_above [Pr.fg.StockRule] (hr : st.Reachable acp₀) {Hs :
         haT⟩
   -- the honest entry of the height below the top
   obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    entry_att_of_lt hr (certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
+    entry_att_of_lt hr hG hX (st.hmax - 1) (by omega) (by omega)
   obtain ⟨E, hE, hEX, hEh, hET⟩ :=
     Goldilocks.Store.entry_at_height Pr ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
   have hZT : (st.σ Z.root).Th = E.root := by
@@ -135,8 +134,7 @@ open Goldilocks ProtocolBlocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A FULL frame node below the protected node has a ready payload in the walk's input.** -/
-theorem restored_cast_walk_full_ready (clean : CleanRun r) {avail : PayloadId → Time → Prop}
-    (adm : Relayed r avail) {b₁ : Time} (post : PostStopService r b₁)
+theorem restored_cast_walk_full_ready (clean : CleanRun r) {b₁ : Time} (post : PostStopService r b₁)
     {v u : HeadVote (Fintype.card V)} {i p j : Nat} {q : Tally (Fintype.card V)} {P : Node}
     (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i) (hqv : q.emittedHead = some v)
     (cast : HonestHeadAt r (r.2.key v.signer) i p v)
@@ -171,7 +169,7 @@ theorem restored_cast_walk_full_ready (clean : CleanRun r) {avail : PayloadId �
     RunExtends.trans ⟨D, hDh, extends_of_erase (Ψ := (fgBeforeCall r y i p).toFrame)
       (Φ := ⟨HonestBlocks r, D, ∅⟩) (fun _ h => sub h.1) hCP⟩ path
   obtain ⟨E, ⟨t, ht⟩, bind, τ, hτ, hobs⟩ :=
-    restored_full_ready_at_cut clean adm post cast prior slot restore awake hDh hrun
+    restored_full_ready_at_cut clean post cast prior slot restore awake hDh hrun
   -- the cast's event is at most the cast slot's vote deadline
   obtain ⟨-, hjt, hlo, hhi⟩ := head_cast_sends hv hq hqv
   have hΔ := r.1.ΔAC_pos
@@ -445,8 +443,7 @@ block in the store before the freeze; the pre-freeze stamps below `P`'s block (`
 that block is not viable, a viable block above it (with `P`'s binding when `P` is not PENDING)
 whose line is stamped before the freeze or below a current-slot block (`timing`); and a FULL
 target's stamp. -/
-theorem restored_cast_walk_domain_ready_of (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {b₁ : Time}
+theorem restored_cast_walk_domain_ready_of (clean : CleanRun r) {b₁ : Time}
     (post : PostStopService r b₁)
     {v u : HeadVote (Fintype.card V)} {i p j : Nat} {q : Tally (Fintype.card V)} {P : Node}
     (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i) (hqv : q.emittedHead = some v)
@@ -506,7 +503,7 @@ theorem restored_cast_walk_domain_ready_of (clean : CleanRun r)
   intro sp
   have hv := clean.1
   set y := r.2.key v.signer
-  have ready := restored_cast_walk_full_ready clean adm post hq hqv cast prior slot restore path
+  have ready := restored_cast_walk_full_ready clean post hq hqv cast prior slot restore path
     he hc hqf hEnv hObs
   refine ⟨fun aq dq hqd => ?_, ready⟩
   obtain ⟨hi, hy, _⟩ := honestHeadAt_iff.mp cast

@@ -1,5 +1,7 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
@@ -7,15 +9,15 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Nested
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.NonFraming
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Realizable
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead
@@ -25,69 +27,37 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowHeldCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.CastLockLines
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineScoreSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastWitnessSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineOldTreeSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineViableSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastMemSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplayCompareSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.AnchoredFrames
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposalCoverageSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyProvenance
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealedReadCovers
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealDrained
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedRead
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OpeningHeads
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularBeacon
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderLocks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalParentLineRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticReads
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastRows
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotRoots
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OpeningLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerStatusLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowProposalCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CrossedParent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeight
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalOpening
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Round
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ParentHighRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 namespace Consensus.EpbsGoldilocks.Correct
+
+variable {rh : Nat}
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
@@ -102,172 +72,40 @@ theorem correct_of_rows (nonFraming : NonFraming ep V) (finalMonotone : FinalMon
     finalAccountable, healthyLive, sleepySafe, sleepyLive, healedSafe, persists⟩,
     adequate, realizable hfg htimeout⟩
 
-/-- Full participation gives each honest receiver a call at GST + Δ, strictly before
-the first event at or after GST + 2Δ. The floor at that call is no later than the
-cutoff floor, so Healthy block service applies using the cutoff ancestry. -/
-private theorem healthyService_of_regime (service : RegimeService ep V)
-    (r : (epbsSystem ep V).Run) (g z : Time) (healthy : HealthyRun r g) (hz : z ≤ r.2.horizon) :
-    NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
-      ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
-        evtTime r i ≤ max g 0 := by
-  obtain ⟨⟨hv, hnc⟩, hadm, hh⟩ := healthy
-  have net := service.healthy r g hv hnc hadm hh
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
-  · intro x i m hx hm y j hy hc hj hd
-    exact net.message x i m hx hm y j hy hc (hj.trans hz) hd
-  · intro x i B hx hB y j hy hc hj hd hF
-    exact net.block x i B hx hB y j hy hc (hj.trans hz) hd hF
-  · intro x i a hx ha y j hy hc hj hd
-    exact net.signedRow x i a hx ha y j hy hc (hj.trans hz) hd
-  · intro x i B hx hB hi y j hy hj hF
-    let t := max g 0 + r.1.ΔAC
-    have hΔ := r.1.ΔAC_pos
-    have hgt : max g 0 ≤ t := le_add_of_nonneg_right hΔ.le
-    have htt : t < max g 0 + 2 * r.1.ΔAC := by dsimp [t]; linarith
-    have he := List.getElem?_eq_getElem hj.1
-    have hjz : evtTime r j ≤ r.2.horizon := by
-      rw [evtTime_of_getElem he]
-      exact (hv.in_horizon _ (List.mem_of_getElem? he)).2
-    have htz := htt.le.trans (hj.2.1.trans hjz)
-    have hyt := honestAt_of_le htt.le hy
-    obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp
-      (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.2.1.2 y t hgt htz hyt))
-    have hpt : evtTime r p = t := evtTime_of_getElem hp
-    have hpj := lt_of_evtTime_lt hv (List.getElem?_eq_some_iff.mp hp).1
-      (hpt ▸ htt.trans_le hj.2.1)
-    have hjcut : r.2.point.HonestAt y (r.2.cutTime j) := by
-      apply honestAt_of_le _ hy
-      cases j with
-      | zero => simp [Model.Run.cutTime]; linarith [le_max_right g (0 : Time)]
-      | succ j => exact (hj.2.2 j (Nat.lt_succ_self j)).le
-    have hFp := ((Family.F_anc_le hv y hpj.le).mono
-      (store_subset_honestBlocks hv hj.1.le hjcut)).trans hF
-    have hmax : max (evtTime r i) g = max g 0 := by
-      apply le_antisymm (max_le hi.le (le_max_left g 0))
-      exact max_le (le_max_right _ _) ((evtTime_nonneg hv i).trans (le_max_left _ _))
-    have hdp : deadline r y p (max (evtTime r i) g) r.1.ΔAC = evtTime r p := by
-      rw [hmax, deadline_eq_of_healthy hv hh y p le_rfl, hpt]
-    obtain ⟨k, hk, ha, -⟩ := net.block x i B hx (.inl hB) y p (hpt.symm ▸ hyt)
-      (Family.tick_isCall hv hp) (hpt.symm ▸ htz) hdp.le hFp
-    exact ⟨k, hk.trans_lt hpj, ha⟩
-  · intro y i _ hR _
-    obtain ⟨t, ht⟩ := Family.restart_event hv hR
-    rw [evtTime_of_getElem ht]
-    exact restart_event_le_gst_of_healthy hv hh (List.mem_of_getElem? ht)
+/-- **ePBS Goldilocks is correct** (G4(a)). The healthy rows come from `HealthyRows`, the sleepy and
+outage rows from `OfflineRows`, on the network service of every valid run
+(`regimeService_of_valid`). -/
+theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := fun ht =>
+  correct_of_rows nonFraming finalMonotone finalAccountable
+    (healthyLive_of ht resetHealBudgetSupply healthyReadPoint localReadPoint)
+    (sleepySafe_of sleepyRowInputs)
+    (sleepyLive_of sleepyRowInputs sleepyReadInputs)
+    (healedSafe_of ht resetHealBudgetSupply
+      (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd)
+      healthyReadPoint localReadPoint)
+    (persists_of_outageReadPoint regimeService_of_valid
+      (outageReadPoint_of_joint outage_post_window_carry_and_lines)) ht
 
-/-- **The Sleepy deadline-cast inputs**, from OH's `deadlineEventsCompatible_sleepy` and the family
-suppliers. -/
-private theorem sleepyDeadlineCast :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-      r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-      DeadlineCastInputsSubset r i B :=
-  have hP := deadlineEventsCompatible_sleepy (ep := ep) (V := V)
-  have mem := deadlineCastMem_sleepy_of_compatible hP
-  deadlineCast_of_sleepy mem (deadlineCastWitness_sleepy mem) (deadlineOldTree_sleepy mem)
-    (deadlineViable_sleepy mem (deadlineEventsCompatible_cast hP))
-    (deadlineScoreAgree_sleepy mem (deadlineOldTree_sleepy mem))
-    (deadlineReplayCompare_sleepy hP)
-
-section ReadPointsWarm
-
-variable (service : RegimeService ep V)
-
-include service
-
-/-- **The five AC rows without the early seed**: report_follow from the node-floor window inputs
-`WarmFloorInputs`, whose proposer floor is `proposerNodeFloorPrev_of_window`
-(`warmFloorInputs_of_demoted`, with the demoted-lock inputs `WarmDemotedInputs` vacuous by
-`warmDemotedInputs_of_valid`) (`acHealing_report_follow_of_window_warm_nodeFloor` with the projected
-FG run `fgLocalRun`, its window fast-lock carry lane R's `windowFastCarry_of_window_warm`), the heal
-after a reset from Joint's `heal_after_reset_of_drained` (no named input), the healed read point's
-`healed` field from `healthyReadPoint_healed` (D3's `healedReadCovers_of_drained`), its `proposal`
-field from `healthyReadPoint_proposal_of_drained` (no named input), its `finalized` field from the
-anchor steps (`healthyReadPoint_finalized_of_anchor_steps`), and source HEAD unanimity for both
-parent-transfer gaps from `heads_target_proposal_of_drained` and the opening's HEAD unanimity from
-`finalOpeningHeads_of_drained` (no named inputs). The non-framing, finality and local read point
-rows are the proved `nonFraming`, `finalMonotone`, `finalAccountable` and `localReadPoint`; the
-Sleepy deadline casts are `sleepyDeadlineCast`; the Sleepy layer is `anchoredFrames_of_sleepy`,
-`outputProvenance`, `sourceProvenance` and `proposalCoverage_of_sleepy`; outage persistence goes
-through B's `outageReadPoint_of_joint` with E's post-window producer
-`outage_post_window_carry_and_lines`. -/
-theorem correct_of_readPoints_warm : EpbsGoldilocksCorrect (V := V) ep := by
-  have healAfterReset : ∀ (r : (epbsSystem ep V).Run) g a u z, CleanRun r →
-      (∃ avail, Relayed r avail) → DrainedAt ep r g a u z → HealedFrom r u z :=
-    fun r g a u z hc ha hd => heal_after_reset_of_drained r g a u z hc ha hd
-  have heads : ∀ (r : (epbsSystem ep V).Run) g a z u i (C : Beacon (Fintype.card V)),
-      HealthyRun r g → DrainedAt ep r g a u z → HonestProposal r i C → u ≤ C.slot →
-      slotStart r C.slot + 6 * r.1.ΔAC ≤ z → HeadsTargetProposal r C := by
-    intro r g a z u i C hh hD hC hu hz
-    have : Nonempty V := ⟨r.2.key C.proposer⟩
-    obtain ⟨avail, hAdm⟩ := hh.2.1
-    exact heads_target_proposal_of_drained hh.1.1 hh.1.2 hD hAdm hC hu
-      (by linarith only [hz, r.1.ΔAC_pos])
-  have unan (r : (epbsSystem ep V).Run) g a z : FinalOpeningHeads r g a z :=
-    finalOpeningHeads_of_drained (r := r) g a z
-  have hr : SleepyReadInputs ep V :=
-    sleepyReadInputs_of_sleepy nextSlotCarry_of_sleepy sleepyDeadlineCast
-  have sleepy : SleepyLayer1Rest ep V := ⟨fun _ h => anchoredFrames_of_sleepy h,
-    fun _ clean y i hi => outputProvenance clean y i hi,
-    fun _ clean y i p Φ B hy h => sourceProvenance clean y i p Φ B hy h,
-    proposalCoverage_of_sleepy hr⟩
-  intro htimeout
-  have reset := resetHealBudgetSupply_of_rise acHealing_proposal_height
-    (acHealing_report_follow_of_window_warm_nodeFloor
-      (fun r hn clean => FGProjection.RunCuts.fgLocalRun r hn clean.1 clean.2)
-      (fun _ _ _ _ _ _ _ _ => windowFastCarry_of_window_warm)
-      (fun _ _ _ hh _ _ _ _ _ _ _ _ hW _ _ =>
-        warmFloorInputs_of_demoted hh hW (warmDemotedInputs_of_valid hh.1.1)))
-    (healthyService_of_regime service)
-  have line (r : (epbsSystem ep V).Run) g a z := finalOpeningLine_of_heads (unan r g a z)
-  have anchorSeed (r : (epbsSystem ep V).Run) g a z : FinalAnchorSeed r g a z := by
-    rw [finalAnchorSeed_iff]
-    intro j Q i B run
-    have hs := finalAnchorSeed_of_suppliers
-      (finalAnchorReportCover_of_drained g a z) finalCrossedParent_of_run
-      (unan r g a z).supply (finalOpeningOrigin r g a z).supply
-      (fun u dr => healAfterReset r g a u z run.1 run.2.1 dr) (line r g a z).supply
-    exact (finalAnchorSeed_iff r g a z).mp hs j Q i B run
-  have transfer (r : (epbsSystem ep V).Run) g a z : ShortHorizonParentTransfer r g a z :=
-    finalParentTransfer_of_line r
-      (finalGapTwoInputs_of_heads (heads r g a z)) (finalParentLine_of_heads (heads r g a z))
-  have rows (r : (epbsSystem ep V).Run) g a z : FinalCloseRows r g a z :=
-    finalCloseRows_of_report_cover r (finalAnchorReportCover_of_drained g a z)
-      finalCrossedParent_of_run (unan r g a z) (line r g a z)
-  have healthy : HealthyReadPoint ep V :=
-    ⟨healthyReadPoint_healed healedReadCovers_of_drained, healthyReadPoint_proposal_of_drained,
-      healthyReadPoint_finalized_of_anchor_steps reset anchorSeed transfer finalProposalRows rows⟩
-  exact correct_of_rows nonFraming finalMonotone finalAccountable
-    (healthyLive_of_anchor_steps htimeout reset healthy localReadPoint anchorSeed transfer
-      finalProposalRows rows)
-    (sleepySafe_of (SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest sleepy) service))
-    (sleepyLive_of (SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest sleepy) service) hr)
-    (healedSafe_of_readPoint htimeout reset healAfterReset healthy localReadPoint)
-    (persists_of_outageReadPoint service (outageReadPoint_of_joint
-      outage_post_window_carry_and_lines))
-    htimeout
-
-end ReadPointsWarm
-
-/-- **ePBS Goldilocks is correct** (G4(a)): `correct_of_readPoints_warm` on the network service
-premise, which holds of every valid run (`regimeService_of_valid`). -/
-theorem correct_of_valid : EpbsGoldilocksCorrect (V := V) ep :=
-  correct_of_readPoints_warm regimeService_of_valid
+open Model Blocks in
+/-- **The regime proofs of ePBS, for any quorum rule**, on every valid run without a hash collision
+when the FG timeout is at least three FG gaps. -/
+theorem regimeProofs (ht : 3 * ep.fgSlots ≤ ep.timeout) {E : Env V}
+    {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (Model.pubOf E).n) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) : RegimeProofs ep V E hn rho where
+  healthyLive _ h _ _ hout _ hled := healthyLive_of_facts ht hv hc h hout hled
+  healedSafe _ h _ _ hcap hout _ hled := healedSafe_of_facts ht hv hc h hcap hout hled
+  anchorWindow _ h _ hled := anchorWindow_of_facts ht hv hc h hled
+  healedFrom _ h _ hled hh _ hs := healedFrom_of_facts ht hv hc h hled hh hs
+  sleepySafe hs hf _ _ hcap hout := sleepySafe_of_faultyFail hn hv hc hs hf hcap hout
+  sleepyLive hs hf _ _ hcap hout _ hled := sleepyLive_of_faultyFail hn hv hc hs hf hcap hout hled
+  persists _ _ _ ho hf _ hout := persists_of_faultyFail hn hv hc ho hf hout
 
 /-- The availability-free rows on the unrestricted system. -/
-theorem safety_unrestricted : EpbsSafetyUnrestricted (V := V) ep :=
+theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=
   ⟨laws_unrestricted, nonFraming_unrestricted, nested_unrestricted, finalMonotone_unrestricted,
     finalAccountable_unrestricted⟩
 
 /-! ### The headline, on single runs -/
-
-/-- The leaders name the committee the protocol declares. -/
-theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
-
-theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
-  Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl
 
 /-- **The one-run form of the headline is the system-level one**: the family is correct, with
 regimes that occur, exactly when it is a `CorrectProtocol` at `epbsContract ep`, at every finite
@@ -286,7 +124,8 @@ theorem optimalFaultTolerance : (epbsAdvert ep).params.OptimalFaultTolerance := 
 
 /-- **ePBS Goldilocks is correct**, on single runs: `correct_of_valid` and `safety_unrestricted`
 carried over by `Correct.of_system`, `occurs_of_realizable` and `runTable_unconditional`. -/
-theorem correct_all : EpbsGoldilocksCorrectAll := fun ep => by
+theorem correct_all : EpbsGoldilocksCorrectAll := fun ep hq => by
+  have : ep.Stock := ⟨hq⟩
   refine ⟨optimalFaultTolerance, fun V _ _ _ rho hv => ?_, fun ht => ?_⟩
   · obtain ⟨-, hn, hs, hm, ha⟩ := safety_unrestricted (V := V) (ep := ep)
     exact runTable_unconditional (O := epbsSchema) (F := epbsFamily ep) (L := epbsLeaders ep)
@@ -302,7 +141,7 @@ theorem correct_all : EpbsGoldilocksCorrectAll := fun ep => by
 open Classical in
 private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     [Nonempty V] {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ := by
   rw [committeeHonestHalf_iff]
   intro s hs ht
@@ -310,7 +149,7 @@ private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
     mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
   have h0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hK := hH.2.2.2 (4 * r.1.ΔAC * s) (max_le (hg.trans hσs) h0) ht
+  have hK := hH.committee (4 * r.1.ΔAC * s) (max_le (hg.trans hσs) h0) ht
   have hsel : (epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r)
       (4 * r.1.ΔAC * s) = (r.2.sel (.c1 s)).map r.2.key.toEmbedding := by
     change (Model.sysExternal epbsSchema (epbsFamily ep) V).selected r.1 (r.2.key, r.2.sel) _ = _
@@ -342,27 +181,6 @@ private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
       fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card <
       (min (Fintype.card V) ep.headSeats : Nat) := by linarith only [hK]
   exact_mod_cast hK'
-
-private theorem gst_le_prev_of_drained {r : (epbsSystem ep V).Run} {g a z : Time} {s : Nat}
-    (hD : DrainedAt ep r g a s z) : g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) := by
-  obtain ⟨y, i, row, hy, hs, hh, he⟩ := hD.2.2.2.1.2.1.1
-  have hca : resetCut r g < a := by
-    by_contra! hle
-    rw [he, max_eq_left hle] at hy
-    have h := signed_height_le_at_resetCut hy hs (he.symm ▸ hle)
-    omega
-  have hΔ := r.1.ΔAC_pos
-  have h4 : 0 < 4 * r.1.ΔAC := by linarith
-  have hgn := g_lt_slot_start g _ h4
-  rw [resetCut_eq] at hca
-  have hc : ((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) ≤ (a / (4 * r.1.ΔAC)).toNat := by
-    have h := Int.ediv_le_ediv h4 hca.le
-    rw [Int.mul_ediv_cancel_left _ h4.ne'] at h
-    simpa only [Int.toNat_natCast] using Int.toNat_le_toNat h
-  have hd : drainTime ep r a ≤ s := hD.2.2.2.2.1
-  unfold drainTime at hd
-  refine hgn.le.trans (mul_le_mul_of_nonneg_left ?_ h4.le)
-  exact_mod_cast (show (g / (4 * r.1.ΔAC)).toNat + 1 ≤ s - 1 by omega)
 
 private theorem healthyCastFrame {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {b : Beacon (Fintype.card V)}
@@ -420,7 +238,7 @@ private theorem healthyPromptBallots {r : (epbsSystem ep V).Run} (hv : (epbsSyst
     fun _ _ ha hs hh => healthyBallot_root hv hB hH hFrame ha hh (hs ▸ emittedAt_seated hv ha) hs
   refine ⟨hRoot, ?_⟩
   let seats := (r.2.sel (.c1 b.slot)).map r.2.key.toEmbedding
-  have hfb : den * (seats ∩ r.2.point.faultyAt r.2.horizon).card < seats.card := hB.2.1
+  have hfb : den * (seats ∩ r.2.point.faultyAt r.2.horizon).card < seats.card := hB.1
   have hne : (seats \ r.2.point.faultyAt r.2.horizon).Nonempty := by
     by_contra! h
     rw [Finset.inter_eq_left.mpr (Finset.sdiff_eq_empty_iff_subset.mp h)] at hfb
@@ -429,8 +247,8 @@ private theorem healthyPromptBallots {r : (epbsSystem ep V).Run} (hv : (epbsSyst
   obtain ⟨hk, hhon⟩ := Finset.mem_sdiff.mp hw
   change w ∈ (r.2.sel (.c1 b.slot)).map r.2.key.toEmbedding at hk
   obtain ⟨k, hks, rfl⟩ := Finset.mem_map.mp hk
-  obtain ⟨j, _, _, a, -, hu, -, -, -, -, hka, has, q, hq, -, he, hqu, -, -, -⟩ :=
-    hB.2.2 k hks (fun hf => hhon (r.2.point.faultyAt_mono hH hf))
+  obtain ⟨j, _, _, a, -, hu, -, -, -, -, hka, has, q, hq, -, he, hqu, -, -⟩ :=
+    hB.2 k hks (fun hf => hhon (r.2.point.faultyAt_mono hH hf))
   have hhonq : r.2.point.HonestAt (r.2.key k) q.time := by
     rw [hqu]
     exact fun hf => hhon (r.2.point.faultyAt_mono (by linarith) hf)
@@ -440,53 +258,36 @@ private theorem healthyPromptBallots {r : (epbsSystem ep V).Run} (hv : (epbsSyst
     has ▸ (emittedAt_time hv ha).2
   exact ⟨a, j, ha, has, hr, haj⟩
 
-/-- The Healthy six-delay beacon read. -/
-theorem healthyBeacon : Batch.HealthyBeacon (V := V) ep := by
-  dsimp only [Batch.HealthyBeacon, Batch.BeaconAtSix]
-  intro r hv hnc i b hP hready hB hDr hprop v hread
-  classical
-  obtain ⟨g, aR, hD⟩ := hDr
-  have : Nonempty V := ⟨v⟩
-  have hΔ := r.1.ΔAC_pos
-  have hg := gst_le_prev_of_drained hD
-  have hgb : g ≤ 4 * r.1.ΔAC * b.slot := hg.trans
-    (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le b.slot 1) (by linarith))
-  have hs : 1 ≤ b.slot := proposed_slot_pos hP
-  have hz : 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC ≤ r.2.horizon := hread.2.1
-  have hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon := by linarith
-  have hb := honestBlocks_of_proposal_held hv ⟨hP, hprop⟩
-    (proposal_held_after hv hnc ⟨hP, hprop⟩ hs)
-  obtain ⟨-, a, j, ha, has, hr, haj⟩ := healthyPromptBallots hv hnc hP hb (by decide) hB hH
-  have hab : BallotAbove r b.root a := ballotAbove_iff.mpr ⟨b, hb, rfl, b, hb, hr.symm, .refl⟩
-  have hVoted : LineVotedBy r b (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC) :=
-    lineVotedBy_iff.mpr ⟨a, j, ha, haj.trans (by linarith), has.ge, hab⟩
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
-    (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
-  exact onChain_regular_beacon hv hnc hD le_rfl
-    (healthyCommittee hv hD.2.2.1 (g_le_floor g _ (by linarith)))
-    hK hB (by
-      intro w j q hq _ hcast _
-      obtain ⟨a, ha, -, hext⟩ := hcast
-      exact healthyCastFrame hv hnc hP hb hq ha hext) hb hs hg ha haj has hr hVoted
-    (healthyCommittee hv hD.2.2.1 hgb) hread
+/-- The drain gives the healed proposal margin at every covered read from six delays on. -/
+theorem healthyBeacon [ep.Stock] : Batch.HealthyBeacon (V := V) ep := by
+  dsimp only [Batch.HealthyBeacon]
+  intro r hv hnc i b hP hready z hz hDr hprop v hread
+  obtain ⟨g, a, hw⟩ := hDr
+  have hd := drainedFrom_of_window hv hnc hw
+  apply onChain_of_runExtends ⟨hv, hnc⟩ hP hread
+  refine healthyReadPoint_proposal_of_drained r g _ a i b z ⟨hv, hnc⟩
+    ⟨hP, hprop⟩ ?_ hd ?_ v z ?_ le_rfl hread
+  · rw [proposed_evtTime hP]; exact hready
+  · rw [proposed_evtTime hP]; linarith only [gst_margin_of_drained hd, r.1.ΔAC_pos]
+  · rw [proposed_evtTime hP]; exact hz
 
 /-- The reset signature supplies the seed. A prompt ballot for the proposal carries it,
 so the seed's PENDING node is already on the proposal's line without a proposer walk premise. -/
 private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR z : Time} {b : Beacon (Fintype.card V)}
-    (hD : DrainedAt ep r g aR b.slot z)
+    (hD : DrainedFrom r g rh aR b.slot z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {c : HeadVote (Fintype.card V)} {k : Nat} (hc : EmittedAt r c k) (hcs : c.slot = b.slot)
     (hcr : c.target.root = b.root) (hcz : r.2.cutTime (k + 1) ≤ z) :
-    SeedCarry r (resetHeight r g) (b.slot - ep.k) b := by
-  obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.2.2.2.1.2.1.1
+    SeedCarry r rh (b.slot - ep.k) b := by
+  obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.reset.isReset.1
   obtain ⟨l, hL, hls, -⟩ := highLock_of_signAt hv hnc hD hF hs hy (by omega)
   have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
-  have hiz : evtTime r i ≤ z := hia ▸ hD.2.2.2.1.2.2.1
+  have hiz : evtTime r i ≤ z := hia ▸ hD.reset.le
   have hbz : slotStart r b.slot ≤ z := hcs ▸ (emittedAt_time hv hc).1.trans hcz
-  have hd := hD.2.2.2.2.1
+  have hd := hD.drain
   unfold drainTime at hd
   rw [hia] at hls
   have hcarry := highCarry_of_drained hv hnc hD hF hK l (i + 1) hL hi hiz
@@ -503,11 +304,11 @@ private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
     exact h
 
 /-- The early optimistic beacon read is independent of the five correctness rows. -/
-theorem optimisticBeacon : Batch.OptimisticBeacon (V := V) ep := by
+theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
   classical
   intro r hv hnc i b hP _ _ _ hB hRD hprop v hRR hAJ
-  have hadm := relayed_of_valid hv
-  obtain ⟨g, aR, hD, -⟩ := hRD
+  obtain ⟨g, aR, hWindow, -⟩ := hRD
+  have hD := drainedFrom_of_window hv hnc hWindow
   have : Nonempty V := ⟨v⟩
   have hΔ := r.1.ΔAC_pos
   have hs := proposed_slot_pos hP
@@ -515,19 +316,19 @@ theorem optimisticBeacon : Batch.OptimisticBeacon (V := V) ep := by
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs)
   obtain ⟨hRoot, c, k, hc, hcs, hcr, hck⟩ :=
     healthyPromptBallots hv hnc hP hb (by decide) hB hRR.2.1
-  have hF := healthyCommittee hv hD.2.2.1 (g_le_floor g _ (by linarith))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF := healthyCommittee hv hD.healthy (g_le_floor g _ (by linarith))
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := resetHeight r g)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hcz : r.2.cutTime (k + 1) ≤ 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := by linarith
   have hA := attSourcedByLock_of_drained hv hnc hD
   have hseed := seedCarry_of_openingBallot hv hnc hD hF hK hc hcs hcr hcz
   have hti := Proposed.evtTime_eq_slotStart hP
-  obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.2.2.2.1.2.1
-    (resetCut_lt_of_isReset hD.2.2.2.1.2.1)
+  obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.reset.isReset
+    (hD.bound.cut_lt_reset hD.reset.isReset)
   have haR := (evtTime_nonneg hv q).trans hqa
   have hbefore : aR < slotStart r b.slot :=
     (slotStart_drain_bounds (r := r) (ep := ep) haR).1.trans_le
-      (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hD.2.2.2.2.1) (by positivity))
+      (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hD.drain) (by positivity))
   have hqi : q < i := lt_of_evtTime_lt hv hq (hti.symm ▸ hqa.trans_lt hbefore)
   have hy : r.2.point.HonestAt (r.2.key b.proposer) (evtTime r i) := by
     rw [hti]
@@ -537,7 +338,7 @@ theorem optimisticBeacon : Batch.OptimisticBeacon (V := V) ep := by
     ⟨hi.le, honestAt_of_le (cutTime_le hv (Nat.le_succ i) hi) hy⟩
   have hz : slotStart r b.slot ≤ slotStart r b.slot + 2 * r.1.ΔAC :=
     le_add_of_nonneg_right (by positivity)
-  have hFLC := fastLocksComparable_of_drained_run hv hnc hD hadm hP
+  have hFLC := fastLocksComparable_of_drained_run hv hnc hD hP
     (show b.slot = b.slot - 1 + 1 by omega) (show i = i - 1 + 1 by omega) hb hcut hy (hti.symm ▸ hz)
   let m := ((epbsSystem ep V).trace r).endCut (slotStart r b.slot - 1)
   have hm : m ≤ r.2.events.length := Nat.findGreatest_le _
@@ -555,16 +356,16 @@ theorem optimisticBeacon : Batch.OptimisticBeacon (V := V) ep := by
     by_cases hgap : l.slot + 2 ≤ b.slot
     · have hExp := Family.lockExpiry_atCut r v m l hl
       change l.expiry ≤ l.slot + ep.k at hExp
-      have hDrain := hD.2.2.2.2.1
+      have hDrain := hD.drain
       unfold drainTime at hDrain
       have hRead := (sub_le_self (slotStart r b.slot) (by decide : (0 : Time) ≤ 1)).trans hz
       have hsrc : SourceLock r (b.slot - ep.k) l m := sourceLock_iff.mpr
         (Or.inr ⟨hm, v, readAt_honest hRR hRead, hl, by omega⟩)
       exact nodesComparable_iff.mpr (Or.inr (slowLock_runExtends_proposal_of_ballotCarry
-        hv hnc ⟨hP, hprop⟩ hD hsrc (hmC.le.trans hz) hf (by omega) hgap hadm
+        hv hnc ⟨hP, hprop⟩ hD hsrc (hmC.le.trans hz) hf (by omega) hgap
         (hti.symm ▸ hz) hmC hseed))
     · exact (no_prevSlot_slowLock hv hm (hmC.trans_le hz) hl hf (by omega)).elim
-  obtain ⟨-, hfb, hPH⟩ := hB
+  obtain ⟨hfb, hPH⟩ := hB
   let Hn := (r.2.sel (.c1 b.slot)).filter
     (fun k => r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC))
   have hFault := honestSeats_fault hfb hRR.2.1
@@ -575,7 +376,8 @@ theorem optimisticBeacon : Batch.OptimisticBeacon (V := V) ep := by
     rw [he, Finset.sdiff_empty] at hFault
     omega
   suffices hline : ∀ u, 4 * r.1.ΔAC * b.slot ≤ u → u < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC →
-      HonestTargetsOnLineBefore r (resetHeight r g) b (((epbsSystem ep V).trace r).endCut u) ∧
+      HonestTargetsOnLineBefore r (resetCut r g) (resetHeight r g) b
+        (((epbsSystem ep V).trace r).endCut u) ∧
       (b ∈ (localAt ep r v u).node.fg.tree →
         resetHeight r g + 1 ≤ ((localAt ep r v u).node.fg.σ b.root).h) ∧
       (b ∈ (localAt ep r v u).node.fg.tree →

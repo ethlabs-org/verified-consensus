@@ -10,19 +10,26 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Credentials
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG
 
 /-! # What a node releases carries AC messages it has seen
 
 A draining duty releases its outbox candidates before its forwards; the node's own emission
 that a forward carries is released and recorded, so marked seen, before it. Every AC message an
 object a node releases carries is in its `seen` list after the event, and no released object is
-of a later slot than its event (`release_carried_seen_own`, `released_now`). -/
+of a later slot than its event (`release_carried_seen_own`, `released_now`). A proposal carries
+only objects its proposer has seen (`propose_carried_seen`), so every carried object of a release
+is seen or signed by the node (`carried_seen_of_release`). -/
 
 public section
 
-namespace Consensus.EpbsGoldilocks.Family
+namespace Consensus.EpbsGoldilocks
 
-open Wire Model
+open Family Wire Model
+
+namespace Family
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
@@ -134,6 +141,8 @@ theorem CQ.pop {L : Local ep p} {c0 : Candidate p.n} {C : List (Candidate p.n)}
     (fun h'' => Or.inl (hp x h'')) Or.inr
   fut := h.fut
   now c hc := h.now c (List.mem_cons_of_mem _ hc)
+  held m hm o hb := (h.held m hm o hb).elim Or.inl fun h' => h'.cons.elim
+    (fun h'' => Or.inl (hp o h'')) Or.inr
 
 theorem CQ.popF {L : Local ep p} {f : Forward p.n} {F : List (Forward p.n)}
     (h : CQ k sH sP [] (f :: F) L) : CQ k sH sP [] F L where
@@ -147,6 +156,7 @@ theorem CQ.popF {L : Local ep p} {f : Forward p.n} {F : List (Forward p.n)}
   fwd := h.fwd
   fut := h.fut
   now := h.now
+  held := h.held
 
 end Pop
 
@@ -388,7 +398,8 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     (nd : Model.Node (protoOf (epbsFamily ep) r.1)) (d : Duty)
     {Rev : List (protoOf (epbsFamily ep) r.1).Object} (h : JQ r v W0 Rev nd.seen [] [] nd.st)
     (htick : ∀ t, d = .tick t → t = nd.st.time) (hrec : ∀ t, d = .receive t → nd.st.time ≤ t)
-    (hprop : ∀ s, d = .propose s → s ≤ (params nd.st).slot nd.st.time) :
+    (hprop : ∀ s, d = .propose s → s ≤ (params nd.st).slot nd.st.time)
+    (hcar : ∀ s, d = .propose s → ∀ c ∈ (act nd.st d).2, ∀ x ∈ c.2, x ∈ nd.st.seen) :
     JQ r v W0 (Rev ++ (r.2.dutyStep v nd d).2) (r.2.dutyStep v nd d).1.seen [] []
         (r.2.dutyStep v nd d).1.st ∧
       (r.2.dutyStep v nd d).1.seen = nd.seen ++ (r.2.dutyStep v nd d).2 := by
@@ -405,7 +416,7 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     have hseen := seen_act nd.st d
     have hA : JQ r v W0 Rev nd.seen (actSplit nd.st d).1 (actSplit nd.st d).2
         (Family.act nd.st d).1 :=
-      ⟨h.wq.act d, h.cq.act d htick hrec hprop, fun O hO =>
+      ⟨h.wq.act d, h.cq.act d htick hrec hprop hcar, fun O hO =>
         ⟨fun x hx ha => hseen ((h.claim O hO).1 x hx ha), not_future_mono (h.claim O hO).2 ht⟩⟩
     obtain ⟨h1, h2⟩ := releaseC (gSig r v) (fun _ => rfl) _
       ⟨(Family.act nd.st d).1, nd.seen⟩ hA
@@ -447,6 +458,9 @@ theorem runDuties_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty) (T : Time) (ds
     (hprop : ∀ s, Duty.propose s ∈ ds → s ≤ (params nd.st).slot T)
     (hT : nd.st.time ≤ T)
     (hfix : ∀ d ∈ ds, ((∃ t, d = .tick t) ∨ ∃ s, d = .propose s) → nd.st.time = T)
+    (hcar : ∀ ds₁ s ds₂, ds = ds₁ ++ .propose s :: ds₂ →
+      ∀ c ∈ (act (r.2.runDuties v nd ds₁).1.st (.propose s)).2, ∀ x ∈ c.2,
+        x ∈ (r.2.runDuties v nd ds₁).1.st.seen)
     {Rev : List (protoOf (epbsFamily ep) r.1).Object} (h : JQ r v W0 Rev nd.seen [] [] nd.st) :
     JQ r v W0 (Rev ++ (r.2.runDuties v nd ds).2) (r.2.runDuties v nd ds).1.seen [] []
         (r.2.runDuties v nd ds).1.st ∧
@@ -465,6 +479,7 @@ theorem runDuties_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty) (T : Time) (ds
       (fun s hs => by
         rw [hfix d List.mem_cons_self (Or.inr ⟨s, hs⟩)]
         exact hprop s (hs ▸ List.mem_cons_self))
+      (fun s hs => by subst hs; exact hcar [] s ds rfl)
     have hstep : (r.2.dutyStep v nd d).1.st.time = nd.st.time ∨
         (r.2.dutyStep v nd d).1.st.time = T :=
       (dutyStep_time (v := v) nd d).imp_right fun ⟨t, ht, h'⟩ => h'.trans (hd2 t ht)
@@ -472,7 +487,11 @@ theorem runDuties_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty) (T : Time) (ds
       (r.2.dutyStep v nd d).1 (fun s hs => hprop s (List.mem_cons_of_mem _ hs))
       (hstep.elim (fun h => h ▸ hT) (fun h => h.le))
       (fun d' hd' hk => hstep.elim (fun h => h.trans (hfix d' (List.mem_cons_of_mem _ hd') hk))
-        id) h1
+        id)
+      (fun ds₁ s ds₂ he => by
+        have := hcar (d :: ds₁) s ds₂ (congrArg _ he)
+        rw (config := {transparency := .default}) [r.2.runDuties_cons] at this
+        exact this) h1
     exact ⟨h3.congR (List.append_assoc _ _ _), by rw [h4, h2, List.append_assoc]⟩
 
 end RunDuties
@@ -532,7 +551,11 @@ theorem duties_ok {p : Model.Public} {t : Time} {d : Duty}
 theorem tick_jq (hv : (epbsSystem ep V).Valid r) (nd : Model.Node (protoOf (epbsFamily ep) r.1))
     (t : Time) (ht0 : 0 ≤ t)
     (h : JQ r v W0 [] nd.seen [] []
-      ((protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t))) :
+      ((protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t)))
+    (hcar : ∀ ds₁ s ds₂, (protoOf (epbsFamily ep) r.1).duties t = ds₁ ++ .propose s :: ds₂ →
+      let U := (r.2.runDuties v ⟨(protoOf (epbsFamily ep) r.1).clock nd.st t
+        (mempool r.2.inbox v t), nd.seen⟩ ds₁).1.st
+      ∀ c ∈ (act U (.propose s)).2, ∀ x ∈ c.2, x ∈ U.seen) :
     JQ r v W0 (r.2.tick nd v t).2 (r.2.tick nd v t).1.seen [] [] (r.2.tick nd v t).1.st ∧
       (r.2.tick nd v t).1.seen = nd.seen ++ (r.2.tick nd v t).2 := by
   have hsel : r.2.ownKey v ∈ r.2.sel .localDuty := by
@@ -545,7 +568,7 @@ theorem tick_jq (hv : (epbsSystem ep V).Valid r) (nd : Model.Node (protoOf (epbs
     obtain ⟨h1, h2⟩ := runDuties_jq hsel t ((protoOf (epbsFamily ep) r.1).duties t)
       (fun d hd => duties_ok hd)
       ⟨(protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t), nd.seen⟩
-      (fun s hs => duties_propose _ ht0 hs) le_rfl (fun _ _ _ => rfl) h
+      (fun s hs => duties_propose _ ht0 hs) le_rfl (fun _ _ _ => rfl) hcar h
     obtain ⟨h3, h4⟩ := gossip_jq _ t h1
     exact ⟨h3.congR (by rw [List.nil_append]), by rw [h4, h2, List.append_assoc]⟩
 
@@ -572,7 +595,13 @@ theorem deliver_jq (hv : (epbsSystem ep V).Valid r) (nd : Model.Node (protoOf (e
     (fun d hd hk => by
       change d ∈ [Duty.receive t, .release] at hd
       simp at hd
-      rcases hd with rfl | rfl <;> rcases hk with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h') h
+      rcases hd with rfl | rfl <;> rcases hk with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h')
+    (fun ds₁ s ds₂ he => by
+      have hm : Duty.propose s ∈ ds₁ ++ .propose s :: ds₂ :=
+        List.mem_append_right _ List.mem_cons_self
+      replace hm : Duty.propose s ∈ [Duty.receive t, .release] :=
+        (congrArg (Duty.propose s ∈ ·) he).mpr hm
+      simp at hm) h
   obtain ⟨h3, h4⟩ := gossip_jq _ t h1
   exact ⟨h3.congR (by rw [List.nil_append]), by rw [h4, h2, List.append_assoc]⟩
 
@@ -583,16 +612,18 @@ section Cut
 variable (r : (epbsSystem ep V).Run) (v : V)
 
 /-- What a node keeps between events: its permissions only for its seats, wrappers that are not
-AC messages, forwards carrying only seen AC messages, and no seen object of a future slot. -/
+AC messages, forwards carrying only seen AC messages, no seen object of a future slot, and the
+bare object of every networked AC message it holds seen. -/
 def OCut (L : Local ep (pubOf r.1)) : Prop :=
   (∀ s, L.node.ac.mayHead s = true → SelH r v s) ∧ (∀ s, L.node.ac.mayPtc s = true → SelP r v s) ∧
     (∀ e ∈ L.wrappers, ¬ IsAC e.2) ∧ (∀ f ∈ L.forwards, ∀ x ∈ f.2.2, IsAC x → x ∈ L.seen) ∧
-    ∀ o ∈ L.seen, ¬ futureSlot L o
+    (∀ o ∈ L.seen, ¬ futureSlot L o) ∧ ∀ m, HoldsMsg L.node.ac m → ∀ o, BareMsg o m → o ∈ L.seen
 
 theorem oCut_iff {L : Local ep (pubOf r.1)} : OCut r v L ↔
     (∀ s, L.node.ac.mayHead s = true → SelH r v s) ∧ (∀ s, L.node.ac.mayPtc s = true → SelP r v s) ∧
       (∀ e ∈ L.wrappers, ¬ IsAC e.2) ∧ (∀ f ∈ L.forwards, ∀ x ∈ f.2.2, IsAC x → x ∈ L.seen) ∧
-      ∀ o ∈ L.seen, ¬ futureSlot L o := Iff.rfl
+      (∀ o ∈ L.seen, ¬ futureSlot L o) ∧
+      ∀ m, HoldsMsg L.node.ac m → ∀ o, BareMsg o m → o ∈ L.seen := Iff.rfl
 
 variable {r v}
 
@@ -600,9 +631,10 @@ variable {r v}
 theorem cq_start {L U : Local ep (pubOf r.1)} (hO : OCut r v L) (hk : L.key = r.2.ownKey v)
     (hob : L.outbox = []) (hkU : U.key = L.key) (hm : SameMay L.node.ac U.node.ac)
     (hs : U.seen = L.seen) (ht : L.time ≤ U.time) (ho : U.outbox = L.outbox)
-    (hr : U.relay = []) (hw : U.wrappers = L.wrappers) (hf : U.forwards = L.forwards) :
+    (hr : U.relay = []) (hw : U.wrappers = L.wrappers) (hf : U.forwards = L.forwards)
+    (hh : ∀ m, HoldsMsg U.node.ac m → HoldsMsg L.node.ac m) :
     CQ (r.2.ownKey v) (SelH r v) (SelP r v) [] [] U := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := (oCut_iff r v).mp hO
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := (oCut_iff r v).mp hO
   exact {
     key := hkU.trans hk
     mayH := fun s h => h1 s (by rw [(sameMay_iff.mp hm).1] at h; exact h)
@@ -613,7 +645,8 @@ theorem cq_start {L U : Local ep (pubOf r.1)} (hO : OCut r v L) (hk : L.key = r.
     fly := fun f hf' => by cases hf'
     fwd := fun f hf' x hx ha => Or.inl (hs ▸ h4 f (hf ▸ hf') x hx ha)
     fut := fun o hoU => not_future_mono (h5 o (hs ▸ hoU)) ht
-    now := fun c hc => by rw [ho, hob] at hc; cases hc }
+    now := fun c hc => by rw [ho, hob] at hc; cases hc
+    held := fun m hm' o hb => Or.inl (hs ▸ h6 m (hh m hm') o hb) }
 
 /-- The cut state after an event, from the joint invariant at its end. -/
 theorem oCut_end {W0 : List (Nat × Object (pubOf r.1).n)}
@@ -622,7 +655,85 @@ theorem oCut_end {W0 : List (Nat × Object (pubOf r.1).n)}
   (oCut_iff r v).mpr ⟨h.cq.mayH, h.cq.mayP, h.cq.wrap, fun f hf x hx ha =>
     (h.cq.fwd f hf x hx ha).elim id (fun h' => by
       obtain ⟨m, cs, -, h2, -⟩ := pend_iff.mp h'
-      rw [hob] at h2; cases h2), h.cq.fut⟩
+      rw [hob] at h2; cases h2), h.cq.fut, fun m hm o hb =>
+    (h.cq.held m hm o hb).elim id (fun h' => by
+      obtain ⟨m, cs, -, h2, -⟩ := pend_iff.mp h'
+      rw [hob] at h2; cases h2)⟩
+
+/-- A vote in a head view's support is held. -/
+private theorem mem_heads_of_support {n : Nat} {A : State n} {Φ : Frame n} {s : Nat}
+    {T : Goldilocks.AC.ETime} {a : HeadVote n} (h : a ∈ (A.headView Φ s T).support) :
+    ∃ u, (a, u) ∈ A.heads := by
+  classical
+  unfold State.headView Pool.read at h
+  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter] at h
+  obtain ⟨⟨⟨_, u⟩, ⟨hu, -⟩, rfl⟩, -⟩ := h
+  exact ⟨u, hu⟩
+
+/-- `propose_carried_seen`, from the cut before the tick. -/
+private theorem propose_carried_of_cut (hv : (epbsSystem ep V).Valid r) {k : Nat} {t : Time}
+    (he : r.2.events[k]? = some (.tick v t)) (hO : OCut r v (Reads.atCut r v k))
+    {ds₁ ds₂ : List Duty} {s : Nat}
+    (hd : (protoOf (epbsFamily ep) r.1).duties t = ds₁ ++ .propose s :: ds₂) :
+    let nd := r.2.stateBefore k v
+    let U := (r.2.runDuties v ⟨(protoOf (epbsFamily ep) r.1).clock nd.st t
+      (mempool r.2.inbox v t), nd.seen⟩ ds₁).1.st
+    ∀ c ∈ (act U (.propose s)).2, ∀ x ∈ c.2, x ∈ U.seen := by
+  classical
+  intro nd U c hc x hx
+  obtain ⟨hs, henv, hk, hfg, hheads, hoff, hpk, -, -⟩ := proposal_read_fields hv he hd
+  change U.seen = _ at hs
+  change U.node.ac.envelopes = _ at henv
+  change U.key = _ at hk
+  change U.node.fg = _ at hfg
+  change U.node.ac.heads = _ at hheads
+  change U.node.ac.offers = _ at hoff
+  change U.node.ac.proposerKey = _ at hpk
+  have held := ((oCut_iff r v).mp hO).2.2.2.2.2
+  obtain ⟨hpkey, hoffers⟩ := (offersOk_iff _).mp (offersOk_atCut r v k)
+  rw [hs]
+  cases hp : (Goldilocks.Node.acProposal U.node U.time).2.2 with
+  | none => simp only [Family.act, hp] at hc; cases hc
+  | some q =>
+    obtain ⟨d, h⟩ := q
+    simp only [Family.act, hp] at hc
+    obtain rfl := List.mem_singleton.mp hc
+    have hbid : h.bid.builder = U.node.ac.proposerKey ∨ h.bid ∈ U.node.ac.offers :=
+      (AC.proposal_bid (params U) (eraseState U.node.ac)
+        (eraseFrame (Goldilocks.Node.frame U.node)) U.time (Prod.ext rfl hp)).2
+    rcases List.mem_append.mp hx with hx | hx
+    · rcases List.mem_append.mp hx with hx | hx
+      · rcases List.mem_append.mp hx with hx | hx
+        · obtain ⟨e, he', rfl⟩ := List.mem_map.mp hx
+          replace he' := Option.mem_toList.mp he'
+          split at he'
+          · obtain ⟨⟨e', u⟩, hf, rfl⟩ := Option.map_eq_some_iff.mp he'
+            have hm := List.mem_of_find?_eq_some hf
+            exact held (.envelope e') (holdsMsg_envelope.mpr ⟨u, henv ▸ hm⟩) _
+              (bareMsg_iff.mpr ⟨rfl, rfl, rfl⟩)
+          · cases he'
+        · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+          exact pooled_att_seen hv v k (hfg ▸ (List.mem_filter.mp ha).1)
+      · dsimp only at hx
+        split at hx
+        · cases hx
+        · rename_i hne
+          obtain rfl := List.mem_singleton.mp hx
+          exact hoffers _ (hoff ▸ hbid.resolve_left fun h' =>
+            hne (h'.trans (hpk.trans (hpkey.trans hk.symm))))
+    · obtain ⟨e, he', hx⟩ := List.mem_flatMap.mp hx
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨B, -, hB⟩ := List.mem_filterMap.mp he'
+      dsimp only at hB
+      split at hB
+      · cases hB
+        obtain ⟨u, hu⟩ : ∃ u, (w, u) ∈ U.node.ac.heads := by
+          let := ballotOrder (pubOf r.1).n
+          exact mem_heads_of_support (A := eraseState U.node.ac)
+            (Finset.mem_filter.mp ((Finset.mem_sort _).mp hw)).1
+        exact held (.head w) (holdsMsg_head.mpr ⟨u, hheads ▸ hu⟩) _
+          (bareMsg_iff.mpr ⟨rfl, rfl, rfl⟩)
+      · cases hB
 
 /-- **The joint invariant at the end of a node's tick or delivery**, from the cut before it. -/
 theorem event_jq (hv : (epbsSystem ep V).Valid r) {i : Nat}
@@ -654,10 +765,11 @@ theorem event_jq (hv : (epbsSystem ep V).Valid r) {i : Nat}
     have h0 : JQ r v nd.st.wrappers [] nd.seen [] []
         ((protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t)) :=
       ⟨hWQ.same rfl rfl rfl rfl rfl rfl,
-        cq_start hO hk hob rfl (sameMay_iff.mpr ⟨rfl, rfl⟩) rfl (hle.trans hev) rfl rfl rfl rfl,
+        cq_start hO hk hob rfl (sameMay_iff.mpr ⟨rfl, rfl⟩) rfl (hle.trans hev) rfl rfl rfl rfl
+          fun _ h => h.of_sub (fun _ h => h) (fun _ h => h) (fun _ h => h) (fun _ h => h),
         fun O hO' => by cases hO'⟩
     rw [hrel]
-    exact ⟨_, (tick_jq hv nd t ht0 h0).1⟩
+    exact ⟨_, (tick_jq hv nd t ht0 h0 fun _ _ _ => propose_carried_of_cut hv he hO).1⟩
   | deliver w o t =>
     change w = v at hw
     subst w
@@ -676,7 +788,8 @@ theorem event_jq (hv : (epbsSystem ep V).Valid r) {i : Nat}
       · rw [List.mem_singleton.mp he']; exact Or.inr ho
     have h0 : JQ r v nd.st.wrappers [] (nd.seen ++ [o]) [] []
         ((protoOf (epbsFamily ep) r.1).process nd.st o (digests r.2.hash o)) :=
-      ⟨hWQ', cq_start hO hk hob rfl (SameMay.refl _) rfl le_rfl rfl rfl rfl rfl,
+      ⟨hWQ', cq_start hO hk hob rfl (SameMay.refl _) rfl le_rfl rfl rfl rfl rfl
+        fun _ h => h,
         fun O hO' => by cases hO'⟩
     rw [hrel]
     exact ⟨_, (deliver_jq hv nd o t (hle.trans hev) h0).1⟩
@@ -694,7 +807,7 @@ theorem oCut_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (i : Nat) :
   induction i with
   | zero =>
     refine (oCut_iff r v).mpr ⟨fun s hs => ?_, fun s hs => ?_, fun e he => ?_, fun f hf => ?_,
-      fun o ho => ?_⟩
+      fun o ho => ?_, fun m hm => (not_holdsMsg rfl rfl rfl rfl m hm).elim⟩
     · replace hs := (r.2.membership_own_isSome v (.c1 s)).symm.trans hs
       exact (of_decide_eq_true hs : r.2.ownKey v ∈ r.2.sel (.c1 s))
     · replace hs := (r.2.membership_own_isSome v (.ptc s)).symm.trans hs
@@ -730,9 +843,10 @@ theorem oCut_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (i : Nat) :
             (by omega) hil
         rw [r.2.stateBefore_succ he]
         simp only [Model.Run.step, Function.update_self]
-        obtain ⟨h1, h2, h3, h4, h5⟩ := (oCut_iff r v).mp ih
+        obtain ⟨h1, h2, h3, h4, h5, h6⟩ := (oCut_iff r v).mp ih
         exact (oCut_iff r v).mpr ⟨h1, h2, h3, h4, fun o ho =>
-          not_future_mono (h5 o ho) (hle.trans hev)⟩
+          not_future_mono (h5 o ho) (hle.trans hev), fun m hm => h6 m (hm.of_sub
+            (List.nil_subset _) (List.nil_subset _) (fun _ h => h) (fun _ h => h))⟩
       · push Not at hr
         obtain ⟨S, hJ⟩ := event_jq hv he hw hr ih
         exact oCut_end hJ hob1
@@ -740,7 +854,7 @@ theorem oCut_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (i : Nat) :
 /-- **No object in a node's `seen` list is of a future slot at its clock.** -/
 theorem seen_not_future (hv : (epbsSystem ep V).Valid r) (v : V) (k : Nat) :
     ∀ o ∈ (Reads.atCut r v k).seen, ¬ futureSlot (Reads.atCut r v k) o :=
-  ((oCut_iff r v).mp (oCut_atCut hv v k)).2.2.2.2
+  ((oCut_iff r v).mp (oCut_atCut hv v k)).2.2.2.2.1
 
 /-- **Every AC message an object a node releases carries is in its `seen` list after the
 event.** -/
@@ -794,6 +908,85 @@ theorem released_signed_parts_now (hv : (epbsSystem ep V).Valid r) :
 
 end Final
 
-end Consensus.EpbsGoldilocks.Family
+end Family
+
+section Run
+
+variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+
+/-- **What a proposal carries, its proposer has seen**, in the state in which a tick of a valid run
+proposes. The reason: a node's AC messages, and the attestations of its pool that did not come in a
+block, were put in `seen` when their call was made; an accepted block carries the bare object of
+each of its attestations, which `process` ingests before the block; and a node processes its own
+released objects too (`recordOwn`). Validity is needed for the node's own ballots: every key holds
+the local-duty role, so each duty releases what it queued, and clocks never go back, so a released
+ballot is not of a future slot. -/
+theorem propose_carried_seen {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    {k : Nat} {y : V} {t : Time} (he : r.2.events[k]? = some (.tick y t))
+    {ds₁ ds₂ : List Duty} {s : Nat}
+    (hd : (Model.protoOf (epbsFamily ep) r.1).duties t = ds₁ ++ .propose s :: ds₂) :
+    let nd := r.2.stateBefore k y
+    let U := (r.2.runDuties y ⟨(Model.protoOf (epbsFamily ep) r.1).clock nd.st t
+      (Model.mempool r.2.inbox y t), nd.seen⟩ ds₁).1.st
+    ∀ c ∈ (act U (.propose s)).2, ∀ x ∈ c.2, x ∈ U.seen :=
+  propose_carried_of_cut hv he (oCut_atCut hv y k) hd
+
+theorem carriedSeen_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) (y : V)
+    (k : Nat) :
+    CarriedSeen (Reads.atCut r y k) := by
+  induction k generalizing y with
+  | zero =>
+    exact (carriedSeen_iff _).mpr ⟨fun _ hx => (by cases hx), fun _ hc => (by cases hc),
+      fun _ hc => (by cases hc), fun _ hc => (by cases hc)⟩
+  | succ k ih =>
+    unfold Reads.atCut at ih ⊢
+    cases he : r.2.events[k]? with
+    | none =>
+      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
+        simp [Model.Run.stateBefore, List.take_add_one, he]
+      rw [hw]
+      exact ih y
+    | some e =>
+      rw [r.2.stateBefore_succ he]
+      cases e with
+      | tick v t =>
+        by_cases hy : y = v
+        · subst hy
+          simp only [Model.Run.step, Function.update_self]
+          exact ((carriedStep_iff _ _).mp
+            (tick_carried r.2 _ y t (ih y) fun _ _ _ => propose_carried_seen hv he)).1
+        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
+      | deliver v o t =>
+        by_cases hy : y = v
+        · subst hy
+          simp only [Model.Run.step, Function.update_self]
+          exact ((carriedStep_iff _ _).mp (deliver_carried r.2 _ y o t (ih y))).1
+        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
+      | restart v t =>
+        by_cases hy : y = v
+        · subst hy
+          simp only [Model.Run.step, Function.update_self]
+          obtain ⟨h1, -, h3, h4⟩ := (carriedSeen_iff _).mp (ih y)
+          exact (carriedSeen_iff _).mpr ⟨h1, fun _ hc => (by cases hc),
+            fun f hf x hx => (h3 f hf x hx).mono (fun _ h => h) rfl, h4⟩
+        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
+
+/-- **What a node releases, it has seen or signed.** Signed forwards carry the node's own
+emissions and its parent block wrappers, which are not in `seen`. -/
+theorem carried_seen_of_release {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    {y : V} {k : Nat} {t : Time}
+    (hs : r.2.SendsAt y k t) {O : (Model.protoOf (epbsFamily ep) r.1).Object}
+    (hO : O ∈ r.2.releasesAt k) : ∀ o ∈ O.carried, Owned (Reads.atCut r y (k+1)) o := by
+  have h := carriedSeen_atCut hv y k
+  unfold Reads.atCut at h ⊢
+  rcases hs with he | ⟨o', he⟩ <;> simp only [Model.Run.releasesAt, he] at hO <;>
+    rw [r.2.stateBefore_succ he] <;> simp only [Model.Run.step, Function.update_self]
+  · exact ((carriedStep_iff _ _).mp
+      (tick_carried r.2 _ y t h fun _ _ _ => propose_carried_seen hv he)).2 O hO
+  · exact ((carriedStep_iff _ _).mp (deliver_carried r.2 _ y o' t h)).2 O hO
+
+end Run
+
+end Consensus.EpbsGoldilocks
 
 end

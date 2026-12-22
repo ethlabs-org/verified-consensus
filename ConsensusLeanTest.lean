@@ -3,6 +3,7 @@ module  -- shake: keep-all --deprecated_module: ignore
 public import ConsensusLeanTest.Blocks.Basic
 public import ConsensusLeanTest.EpbsGoldilocks.AgreeRejection
 public import ConsensusLeanTest.EpbsGoldilocks.CarrierSettlement
+public import ConsensusLeanTest.EpbsGoldilocks.Composition.RequestRun
 public import ConsensusLeanTest.EpbsGoldilocks.FGCadence
 public import ConsensusLeanTest.EpbsGoldilocks.FiniteModel
 public import ConsensusLeanTest.EpbsGoldilocks.G4aRejection.CampsRegression
@@ -53,6 +54,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Trace
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Valid
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.WaitingNode
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.WaitingRun
+public import ConsensusLeanTest.EpbsGoldilocks.OwnProposal
 public import ConsensusLeanTest.EpbsGoldilocks.PayloadDependency
 public import ConsensusLeanTest.EpbsGoldilocks.Projection
 public import ConsensusLeanTest.EpbsGoldilocks.ProjectionBridge

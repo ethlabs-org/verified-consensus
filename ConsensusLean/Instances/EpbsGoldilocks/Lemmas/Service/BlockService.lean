@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockRowRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeConsistent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
@@ -208,8 +208,8 @@ variable {r : (epbsSystem ep V).Run}
 after the deadline.** Strong induction on the slot of an ancestor `C` of `B` in the acceptor's
 tree; `m ≤ j` is an event at or after `D = max τ g + Δ`. -/
 theorem served_ancestor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    {g : Time}
+    (hh : HealthyFor r g)
     (hne : NoEarlyCopy r) (hnw : NewWrapperReleased r) (hop : OwnPartsNow r)
     (hsn : SeenNotFuture r) (hcs : ReleaseCarriedSeen r) {z : Time} (hz : z ≤ r.2.horizon)
     {x : V} {i : Nat} (hx : r.2.point.HonestAt x (evtTime r i)) (hil : i < r.2.events.length)
@@ -256,11 +256,14 @@ theorem served_ancestor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
   have hCt : C ∈ (Reads.atCut r x (iC + 1)).node.fg.tree := accept_tree hv hAC
   -- publication of the acceptor's wrapper
   obtain ⟨O, hO, hs, hnf, hsig, o, ho, hio⟩ := acceptance_publication hv hnw hxC hAC
-  obtain ⟨it, key, sl, hmsgo, hauth, hchk, hbeacon⟩ := (CallLog.itemOf_iff _ _ _).mp hio
+  obtain ⟨it, key, sl, env, hmsgo, hauth, hchk, hbeacon, Q, hQ, hbind⟩ :=
+    (CallLog.itemOf_iff _ _ _ _).mp hio
   -- the parent, consistent with `C`
   obtain ⟨P, hPb, hcons⟩ := (treeConsistent_iff _).mp (treeConsistent_atCut r x (iC + 1))
     C.root C hCt _ (show C.parent = some (parentRoot ep.genesisRoot it.parent) by
       rw [← hbeacon]; rfl)
+  have hQP : Q = P := Option.some.inj (hQ.symm.trans hPb)
+  subst Q
   have hPr : P.root = parentRoot ep.genesisRoot it.parent :=
     Goldilocks.Store.Reachable.blocks_root (reachable_atCut x (iC + 1)) hPb
   have hPt : P ∈ (Reads.atCut r x (iC + 1)).node.fg.tree := by
@@ -324,7 +327,7 @@ theorem served_ancestor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
         id := by
     intro hf
     obtain ⟨Q, hb, i', hi'l, hlt, ⟨u, hu⟩, receipt, -, hsm⟩ :=
-      reader_sample_before_msg hv hadm hh hmsg hxC hAC hpar (hPr ▸ hPb) (hpp.trans hf) hy hc
+      reader_sample_before_msg hv hh hmsg hxC hAC hpar (hPr ▸ hPb) (hpp.trans hf) hy hc
         hzj (by have := max_le_max hτC (le_refl g); linarith)
     have hi'm : i' ≤ m := by
       by_contra hn
@@ -348,18 +351,19 @@ theorem served_ancestor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
     hseen
   have hparent : ∀ P', (Reads.atCut r y (l + 1)).node.fg.blocks
       (parentRoot ep.genesisRoot it.parent) = some P' →
-      it.header.parentPayload = none ∨
-        it.header.parentPayload = some P'.acPayload.bid.digest := by
+      (it.header.parentPayload = none ∨
+        it.header.parentPayload = some P'.acPayload.bid.digest) ∧ ∀ e ∈ env, e.Binds P' id := by
     intro P' hP'
     have hP'r := Goldilocks.Store.Reachable.blocks_root (reachable_atCut y (l + 1)) hP'
     have hP't : P' ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
       change (Reads.atCut r y (l + 1)).node.fg.blocks P'.root = some P'
       rw [hP'r]; exact hP'
     obtain rfl : P' = P := hU.1 (held hP't) (held hPt) (hP'r.trans hPr.symm)
+    refine ⟨?_, hbind⟩
     rw [← hpp]
     exact (consistentWith_iff (p := Model.pubOf r.1) C P').mp hcons
   have hlog := ((CallLog.itemLogged_iff _ _ _ _).mp (eventLog_itemLogged r y l)).2 o hl1 hl0
-    it key sl hmsgo hauth hchk hparent
+    it key sl hmsgo hauth env hchk hparent
   rw [hbeacon] at hlog
   have hCl : C ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
     rcases hlog with ⟨X, hX⟩ | ⟨e, he, acc, hce⟩
@@ -382,9 +386,8 @@ event at or after `D`, `B` is in the reader's tree at `m` (`served_ancestor`), s
 at an event before `m`, hence before `D`. An own block is accepted at its call
 (`ownBlockAt_accepted`). -/
 theorem netService_block (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
-    (hadm : Relayed r avail) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
+    (hh : HealthyFor r g)
     (hne : NoEarlyCopy r) {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i B, r.2.point.HonestAt x (evtTime r i) → (AcceptAt r x i B ∨ OwnBlockAt r x i B) →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
@@ -414,7 +417,7 @@ theorem netService_block (hv : (epbsSystem ep V).Valid r)
   have hsn : SeenNotFuture r := (seenNotFuture_iff r).mpr (Family.seen_not_future hv)
   have hcs : ReleaseCarriedSeen r := (releaseCarriedSeen_iff r).mpr
     fun _ _ _ hs _ hO _ ho _ hm => Family.release_carried_seen_own hv hs hO ho hm
-  have hBm := served_ancestor hv hnc hadm hh hne hnw hop hsn hcs hz hx hil hy hc hzj hdl hFB
+  have hBm := served_ancestor hv hnc hh hne hnw hop hsn hcs hz hx hil hy hc hzj hdl hFB
     hmj hm B.slot B rfl (accept_tree hv hA) .refl
   rcases tree_first y hBm with hB0 | ⟨k, hkm, h1, h2⟩
   · exfalso

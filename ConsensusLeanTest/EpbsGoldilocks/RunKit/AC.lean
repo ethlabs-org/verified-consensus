@@ -150,6 +150,16 @@ theorem Clean.views {A : State sp.n} (h : Clean g FOK A) {Φ : Frame sp.n} {t : 
     · obtain ⟨B, -, rfl⟩ := List.mem_map.1 hd
       exact h.declH _ v hv
 
+/-- The HEAD votes that a proposal's payment evidence names are pooled. -/
+theorem proposalEvidence_pooled {A : State sp.n} {Φ : Frame sp.n} {t : Time} :
+    ∀ e ∈ AC.proposalEvidence sp A Φ t, ∀ w ∈ e.votes, ∃ τ, (w, τ) ∈ A.heads := by
+  intro e he w hw
+  unfold AC.proposalEvidence at he
+  obtain ⟨B, -, hB⟩ := List.mem_filterMap.1 he
+  dsimp only at hB
+  split at hB <;> cases hB
+  exact Pool.mem_read (res := A.headStamp Φ) (Finset.mem_filter.1 (Finset.mem_filter.1 hw).1).1
+
 theorem Clean.receive {A : State sp.n} (h : Clean g FOK A) {t : Time} {m : Message sp.n}
     (hm : GoodMsg g m) : Clean g FOK (AC.receive sp A t m) := by
   cases m <;> dsimp only [AC.receive]

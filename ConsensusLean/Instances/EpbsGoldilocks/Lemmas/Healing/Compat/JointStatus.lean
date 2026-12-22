@@ -4,12 +4,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCutBounded
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The finalized case of a carried status, for high sources (`StatusFinalCase`)
 
@@ -69,16 +67,17 @@ theorem extends_through_pending {n : Nat} {Φ : Frame n}
       · obtain rfl : P' = B := hRoot hp.1 hB (Option.some.inj (hp.2.2.symm.trans hbind.1))
         exact ih P' hB hBr hMP'
 
-/-- **The finalized case at one cast.** Under the horizon fault bound, for a source family whose
+/-- **The finalized case at one cast.** For a source family whose
 honest attestations above `H` are sourced inside it and whose targets are above `H`: let `L` be a
 source, `c` an honest HEAD emitted at event `j` above `L`'s beacon, and `L` refined-comparable with
 every source held by cut `j`. Then at `c`'s tally, `L`'s beacon is in the cast frame, or the
 frame's `⟨F, PENDING⟩` extends `L.target`. (Only sources held by cut `j` are read: the
-justification's attestation was released before event `j`, `held_att_released_before`.) -/
+justification's attestation was released before event `j`, `ResetBound.certRows_before`.) -/
 theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {A : Lock → Nat → Prop} {z : Time} (hA : AttSourcedByLockBy r A H z)
+    (hag : HeldCertsAgree r) {g : Time} {H : Nat} (hb : ResetBound r g H r.2.horizon)
+    {A : Lock → Nat → Prop} {z : Time}
+    (hA : AttSourcedByLockBy r (resetCut r g) A H z)
     (hAh : ∀ l n, A l n → HighAt r H l.target.root) {L : Lock}
     (hL : HighAt r H L.target.root)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
@@ -92,7 +91,6 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
   by_cases hin : ∃ B ∈ q.frame.tree, B.root = L.target.root
   · exact Or.inl hin
   right
-  have hnV : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨r.2.key c.signer⟩
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
@@ -135,40 +133,27 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
       · exact absurd ⟨eraseBlock R, hfr ▸ ⟨R, ⟨hRst, by rw [he]; exact .refl⟩, rfl⟩, hRr⟩ hin
       · exact ⟨h, hlt⟩
     · exact absurd ⟨eraseBlock R, hfr ▸ ⟨R, ⟨hRst, h⟩, rfl⟩, hRr⟩ hin
-  -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hV : Hsᶜ.ncard <
-      2 * (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q -
-        (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.n :=
-    (fgShareBudget_of_faultCount hf).honestKeys
-  have hqq : Hsᶜ.ncard <
-      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q :=
-    (fgShareBudget_of_faultCount hf).meet.honestKeys
   -- the source's beacon is high, at an honest holder's cut
   obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp hL
   have hheld : ∀ (w : V) (k : Nat), (Reads.atCut r w k).node.fg.tree ⊆ HeldBlocks r :=
     fun w k _ h => mem_heldBlocks.mpr ⟨w, k, h⟩
   obtain rfl : R = X := hcoh.1 (honestBlocks_subset_held hR) (hheld x i hX) (hRr.trans hXr.symm)
-  have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i)).1
-  by_cases hhigh : H + 1 ≤ st.hj
+  rcases finalized_cases hv hnc hag ⟨hjl, hvh⟩ hst hhi
+    (hb.certRows_before hv hjl hvh hst hhi) with
+    ⟨a, hah, haT, j', hj', t, o, hs, ho, hom, hw⟩ | hlow
   swap
-  · -- a low justification: `F` is below `R` (G1.2), against `R ≺ F`
+  · -- `F` is below `R` (G1.2), against `R ≺ F`
     exfalso
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i)
-        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hst hR₂ hheldS (hheld x i) hV)
-        hX (by omega)
+    have hFX := hlow x i ⟨hi, hx⟩ R hX (by omega)
     have hFXs : st.Anc st.F R :=
       storeAnc_of_held_anc hcoh hst hheldS (hFX.mono (hheld x i)) hRst
     rcases AC.slot_lt_of_store_anc hbd hFXs with he | hlt
     · rw [he] at hRF; omega
     · omega
-  -- a high justification: an honest attestation names `J ⪰ F`, sourced by a lock of `Q`
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst
-      (ProtocolBlocks.certRows_of_card hst hqq) hhigh
-  obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hnV (hhi hY) ha haH
+  -- a row above `H` names `J ⪰ F`, sourced by a lock of `Q`
   have hj'z := (cutTime_le hv (by omega : j' + 1 ≤ j + 1) hjl).trans hjz
   obtain ⟨l', hl', T', hT', hT'r, L', hL', hL'r, hT'L'⟩ :=
-    attSourcedByLockBy_iff.mp hA j' _ t o hs ho hj'z haH a hom hah
+    attSourcedByLockBy_iff.mp hA j' _ t o hs ho hj'z hw a hom hah
   have hJm : st.J ∈ st.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hst).2.1
   obtain rfl : T' = st.J := hcoh.1 hT' (hheldS _ hJm) (hT'r.trans haT)
   have hFJ : Goldilocks.Anc (HeldBlocks r) st.F st.J :=

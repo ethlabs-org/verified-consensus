@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
@@ -40,7 +41,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 open Classical in
 /-- **The committee clause of Sleepy at the HEAD duty of slot `m`.** The members ready then
 and honest through the update outnumber the members compromised by the update. -/
-theorem committee_bound (hrun : SleepyRun r) (y : V) (m : Nat)
+theorem committee_bound (hrun : RunSleepy r) (y : V) (m : Nat)
     (hd : updateTime r m ≤ r.2.horizon) :
     let K := (r.2.sel (.c1 m)).map r.2.key.toEmbedding
     (K.filter fun v => v ∈ r.2.point.faultyAt (updateTime r m)).card <
@@ -71,11 +72,11 @@ theorem committee_bound (hrun : SleepyRun r) (y : V) (m : Nat)
     rw [show (Model.protoOf (epbsFamily ep) ((epbsSystem ep V).pt r).env).participationRole t =
       some (.c1 m) from hrole]
   have hne : K.Nonempty := by
-    have hcard := hrun.1.1.selValid (Role.c1 m)
+    have hcard := hrun.clean.1.selValid (Role.c1 m)
     change (r.2.sel (.c1 m)).card = min ep.headSeats (Fintype.card V) at hcard
     rw [Finset.map_nonempty, ← Finset.card_pos, hcard]
     exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩)
-  have hc := hrun.2.2.2.2 t ht0 hth (hK.symm ▸ hne)
+  have hc := hrun.sleepy.2.2 t ht0 hth (hK.symm ▸ hne)
   simp only [le_refl, ↓reduceIte] at hc
   rw [hK] at hc
   have hla : ((epbsSystem ep V).pt r).lookAhead ((epbsSystem ep V).committeeAheadDur
@@ -189,7 +190,7 @@ theorem update_deadline_le (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat} 
 reader before `t_m + 2Δ`.** The caster holds the target block after its cast; it accepted it
 before (or it is genesis), and the relay brings it to the reader's update tick, where it is
 stored and stamped (stock `honest_vote_at_update_from`, `Service/Batch.lean:107`). -/
-theorem emitted_target_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem emitted_target_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -201,7 +202,7 @@ theorem emitted_target_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.
       ∃ t < 4 * r.1.ΔAC * m + 2 * r.1.ΔAC,
         (eraseBlock T, t) ∈ (Reads.atCut r y k).node.ac.blocks := by
   classical
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -288,7 +289,7 @@ theorem target_frame (hclean : CleanRun r) {y : V} {k : Nat} (hcut : HonestCut r
 /-- **The envelope of an honest FULL slot-`m` target reaches the reader before `t_m + 2Δ`.**
 The caster held an envelope binding the target block when it cast (`AC.FullReady`); some node
 admitted it, and the reader's update tick consumes envelopes binding a block of its frame. -/
-theorem emitted_envelope_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem emitted_envelope_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -301,7 +302,7 @@ theorem emitted_envelope_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r 
     ∃ P p, (P, p) ∈ (Reads.atCut r y k).node.ac.envelopes ∧
       p < 4 * r.1.ΔAC * m + 2 * r.1.ΔAC ∧ P.Binds T id := by
   classical
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -351,7 +352,7 @@ in `[t_m, t_m + Δ]`; the reader's update tick consumes slot-`m` HEADs (`tick_co
 its relay deadline is at most `t_m + 2Δ`, so the service retains the ballot; a second ballot
 of the same honest signer and slot would be the same emission (stock `honest_batch_at_update`,
 `Service/Batch.lean:64`). -/
-theorem emitted_stamped (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem emitted_stamped (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -361,7 +362,7 @@ theorem emitted_stamped (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horiz
     (hhd : r.2.point.HonestAt (r.2.key a.signer) (updateTime r m)) :
     ∃ t < 4 * r.1.ΔAC * m + 2 * r.1.ΔAC, (a, t) ∈ (Reads.atCut r y k).node.ac.heads := by
   classical
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
@@ -449,7 +450,7 @@ theorem emitted_target_slot (hclean : CleanRun r) {a : HeadVote (Fintype.card V)
 ballot, its target block and, for a FULL target, the envelope reach the reader before
 `t_m + 2Δ`, and the target is in the reader's frame (stock `honest_vote_at_update_from`,
 `Service/Batch.lean:107`). -/
-theorem emitted_early (hrun : SleepyRun r)
+theorem emitted_early (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -459,7 +460,7 @@ theorem emitted_early (hrun : SleepyRun r)
     (hhd : r.2.point.HonestAt (r.2.key a.signer) (updateTime r m))
     (hFt : RunExtends r ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ a.target) :
     a ∈ (updateEarly r y k m).support := by
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
@@ -487,7 +488,7 @@ theorem emitted_early (hrun : SleepyRun r)
   exact ⟨P, p, T, t, hP, hp, hblk, hTr, hPb⟩
 
 /-- **Every participant honest at the update holds one early vote, an honest emission.** -/
-theorem honest_participant_vote (hrun : SleepyRun r)
+theorem honest_participant_vote (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -500,7 +501,7 @@ theorem honest_participant_vote (hrun : SleepyRun r)
         a ∈ (updateEarly r y k m).support ∧
         (∀ a' ∈ (updateView r y k m).held, a'.signer = k' → a' = a) ∧ HonestHead r a := by
   classical
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
   have hck : r.2.cutTime k ≤ updateTime r m := by
     have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -531,7 +532,7 @@ theorem honest_participant_vote (hrun : SleepyRun r)
 
 /-- **Every committee member ready at the HEAD duty and honest through the update
 participates in the reader's view.** -/
-theorem ready_seat_participates (hrun : SleepyRun r)
+theorem ready_seat_participates (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -543,7 +544,7 @@ theorem ready_seat_participates (hrun : SleepyRun r)
       k' ∈ (updateView r y k m).participants := by
   classical
   intro k' hk' hrd hhd
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hTh : 4 * r.1.ΔAC * m + r.1.ΔAC ≤ r.2.horizon := by
     refine le_trans ?_ (hdu.trans hy.2.1)
@@ -559,7 +560,7 @@ theorem ready_seat_participates (hrun : SleepyRun r)
     decide_eq_true ⟨ham, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩⟩, rfl⟩
 
 /-- **The reader's participants are committee seats.** -/
-theorem participants_seats (hrun : SleepyRun r) {y : V} {k m : Nat} :
+theorem participants_seats (hrun : RunSleepy r) {y : V} {k m : Nat} :
     (updateView r y k m).participants ⊆ r.2.sel (.c1 m) := by
   classical
   intro k' hk'
@@ -568,7 +569,7 @@ theorem participants_seats (hrun : SleepyRun r) {y : V} {k m : Nat} :
   unfold Pool.read at ha
   simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq] at ha
   obtain ⟨⟨a', u⟩, ⟨he, hs, -⟩, rfl⟩ := ha
-  have := (Compat.seated_iff.mp (Compat.seated_atCut hrun.1.1 y k)).2 (a', u) he
+  have := (Compat.seated_iff.mp (Compat.seated_atCut hrun.clean.1 y k)).2 (a', u) he
   rwa [hs] at this
 
 end Leaves
@@ -578,7 +579,7 @@ extends the PENDING node `b`; the reader is ready within four delays after its u
 node `x` above `b` (`b` itself, or the reader's finalized root when `b` is below it) is a
 candidate with an early, unique vote from each signer of a set `H` that outnumbers the other
 participants. -/
-theorem reader_batch (hrun : SleepyRun r)
+theorem reader_batch (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u < updateTime r m + 4 * r.1.ΔAC)
@@ -598,7 +599,7 @@ theorem reader_batch (hrun : SleepyRun r)
       ((A.headView Φ m ⊤).participants \ H).card < H.card := by
   classical
   intro L A Φ
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   let d := updateTime r m
   have hdh : d ≤ r.2.horizon := hdu.trans hy.2.1
   let D := updateView r y k m
@@ -646,7 +647,7 @@ theorem reader_batch (hrun : SleepyRun r)
   have hrootF : ∀ B ∈ Φ.tree, Φ.Anc Φ.F B := by
     rintro _ ⟨C, ⟨hC, hFC⟩, rfl⟩
     exact anc_erase (Φ := (Reads.atCut r y k).node.fg.toFrame) (Goldilocks.Anc.restrict .refl hFC)
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hhon := frame_honest hv hcut
   have hFh : Φ.F ∈ HonestBlocks r := hhon _ hFm
   have hlift : ∀ {x z : Node}, Extends Φ x z → RunExtends r x z := fun h =>

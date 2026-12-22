@@ -822,9 +822,10 @@ faults.
   honest re-releases of adversarial objects, and for transactions (inboxes
   survive restarts).
 - **Attachments:** when the network rule owes a delivery, its one deadline covers the whole object, whatever it
-  carries; neither size nor count is bounded (`Obj.carried`, `CommLog.Delivers`). An ePBS node's votes, envelopes and
-  proposals carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
-  `Instances/EpbsGoldilocks/Spec/Family.lean`); its FG attestations carry nothing. The block-forwarding wrappers of both
+  carries; neither size nor count is bounded (`Obj.carried`, `CommLog.Delivers`). An ePBS node's votes, builder envelopes and
+  FG attestations carry nothing; its proposals carry exactly the parent's binding envelope (for a FULL binding), the
+  objects of their attestations, the external bid and the HEAD votes their payment evidence names (`Wire.carried` in
+  `Instances/EpbsGoldilocks/Spec/Family.lean`). The block-forwarding wrappers of both
   protocols nest the sender's own wrapper of the parent, back to the child of genesis (`queueAccepted` in that file and
   in `Instances/Goldilocks/Spec/Engine/Node.lean`).
 - **Raw arrivals:** each delivery enters the protocol's total `process` handler

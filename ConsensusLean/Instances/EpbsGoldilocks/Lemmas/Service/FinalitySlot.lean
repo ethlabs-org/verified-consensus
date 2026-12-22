@@ -95,7 +95,7 @@ theorem chainState_F_slot (gp : FGParams) {c : List (FGBlock gp.n)} {σ : ChainS
 
 /-- **In a reachable FG store the finalized block is genesis or two slots below a block of the
 store.** -/
-theorem store_F_slot {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem store_F_slot {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) :
     st.F.root = P.genesisRoot ∨ ∃ Y ∈ st.tree, st.F.slot + 2 ≤ Y.slot := by
   obtain ⟨hFm, -, -, -, -, -, B, hB, hBF⟩ := Store.cache_invariants _ _ _ _ hr
