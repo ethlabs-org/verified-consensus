@@ -211,7 +211,8 @@ theorem castLine_viable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
     rcases Relation.ReflTransGen.cases_tail hWP with he | ⟨_, _, hp⟩
     · exact he ▸ hW
     · exact hp.2.1
-  refine ProtocolBlocks.mem_viableTree_of_line hst hq H (Pb := P)
+  refine ProtocolBlocks.mem_viableTree_of_line hst
+      (ProtocolBlocks.certRows_of_card hst hq) H (Pb := P)
     (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
   obtain ⟨j', hj', t, x, hs, hx, hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
   have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx haH a hxm hH v (j + 1) hj
@@ -261,7 +262,8 @@ theorem castFinalized_comparable (hv : (epbsSystem ep V).Valid r)
   have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
     (fgShareBudget_of_faultCount hf).meet.honestKeys
   by_cases hhigh : H + 1 ≤ st.hj
-  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst hq hhigh
+  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst
+      (ProtocolBlocks.certRows_of_card hst hq) hhigh
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hsub hY) ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
       attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
@@ -276,10 +278,9 @@ theorem castFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     · exact Or.inr (Goldilocks.Anc.mono hH₂ (store_anc_of_held_anc hcoh h hPx))
     · exact Or.inl (Goldilocks.Anc.mono hH₁ (storeAnc_of_held_anc hcoh hst hheldS h hFm))
   · refine Or.inr (Goldilocks.Anc.mono hH₂ ?_)
-    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i) hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheldS hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i hY, h⟩) hav) hPx (by omega)
+    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i)
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hst hR₂ hheldS (hheld x i) hV)
+        hPx (by omega)
 
 /-- **Named input (C-AC): the voter cover at the cast** for the joint locks of slot at least
 `σ` (stock's three cover sources: the honest seats of the batch committee, `next_transfer_from`;

@@ -2115,7 +2115,8 @@ theorem outage_finalized_compatible {r : (epbsSystem ep V).Run} {T b₀ b₁ : T
     rw [hg] at hpath
     exact Or.inr (runExtends_trans hpath genesis)
   · obtain ⟨Y, hY, row, hrow, hH, _, hT⟩ :=
-      ProtocolBlocks.J_honest_att hr (outage_replay_faults_lt_q clean.1 hout hj) (H := 0)
+      ProtocolBlocks.J_honest_att hr
+        (ProtocolBlocks.certRows_of_card hr (outage_replay_faults_lt_q clean.1 hout hj)) (H := 0)
         (Nat.pos_of_ne_zero h0)
     rcases outage_replayed_row_pending_compatible clean hj.1 locks hY hrow hH with ha | ha
     · rw [hT] at ha

@@ -246,7 +246,7 @@ theorem highEntries_comparable_of_line [sp.toParams.fg.StockRule]
     · subst he; exact absurd hlt (lt_irrefl _)
     · exact hp.2.1
   obtain ⟨Z, -, hZC, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr hq hC _ (by omega) hlt
+    ProtocolBlocks.entry_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hC _ (by omega) hlt
   have hZT : (st.σ Z.root).Th = E.root := by
     have hcoh := (Goldilocks.Store.accepted_tree _ _ acp₀ _ hr).2.1
     rcases Goldilocks.Anc.total hcoh hZC hEC with h | h

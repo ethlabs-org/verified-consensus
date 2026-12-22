@@ -165,7 +165,8 @@ theorem cast_proposal_viable (hrun : SleepyRun r) {v : V} {j : Nat}
       have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
       exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
     exact (sleepy_fgMeetBudget hrun h0).honestKeys
-  have hV := ProtocolBlocks.mem_viableTree_of_line hr hq' 0 (Pb := B₀)
+  have hV := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := B₀)
     (fun Y hY a ha haH _ E hE hEr => by
       obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
         (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH

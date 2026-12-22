@@ -126,7 +126,9 @@ private theorem final_window_covered {P : Goldilocks.Params} [P.fg.StockRule] {A
   have restrictAnc (h : Anc U A (tr.store y j).F) : (tr.store y j).Anc A (tr.store y j).F := by
     rw [← readStore le_rfl] at h ⊢
     exact Store.anc_of_U rt hy h hreadMem
-  rcases run.replay_finalized_safety_upTo_at hs hi hx ht hj hy faults held hFt hFr with h | h
+  rcases run.replay_finalized_safety_upTo_at hs hi hx ht hj hy
+      (run.certsAgreeWith hs hi hx ht hj hy faults)
+      (run.certsAgreeWith ht hj hy hs hi hx (max_comm s t ▸ faults)) held hFt hFr with h | h
   · exact restrictAnc (hAF'.trans h)
   obtain ⟨k, hk, ha⟩ := relay (h.trans (hFB.mono hsub))
   have hk' : k + 1 ≤ j := hk
@@ -146,7 +148,8 @@ private theorem final_window_covered {P : Goldilocks.Params} [P.fg.StockRule] {A
   have hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n :=
     lt_of_le_of_lt
       (Set.ncard_le_ncard (Set.compl_subset_compl.mpr (run.antitone (le_max_right s t)))) faults
-  have hcache := ProtocolBlocks.accepted_replay_finalized_cached rt hf hy hac
+  have hcache := ProtocolBlocks.accepted_replay_finalized_cached rt hy
+    (ProtocolBlocks.certsAgreeWith_of_run rt hf hy hy _ _) hac
     ((readStore hk').symm ▸ hpostF)
     (by rw [readStore hk', ← hσ]; exact hFr)
     (by rw [readStore hk.le]; exact (grow k j hk.le le_rfl).trans h)

@@ -114,7 +114,7 @@ theorem cast_left_entry_row [sp.toParams.fg.StockRule] {st : Store sp.toParams (
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :
     ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.h = (st.σ E.root).h ∧ a.T = E.root := by
   obtain ⟨Z, -, hZC, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr hq hC _ hEh hlt
+    ProtocolBlocks.entry_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hC _ hEh hlt
   have hZT : (st.σ Z.root).Th = E.root := by
     rcases Anc.total (Store.accepted_tree _ _ _ _ hr).2.1 hZC hEC with h | h
     · exact (Healing.Th_eq_of_anc hr h hZh.symm).symm.trans hET

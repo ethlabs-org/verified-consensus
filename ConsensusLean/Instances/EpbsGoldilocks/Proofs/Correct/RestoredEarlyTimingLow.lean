@@ -161,7 +161,7 @@ theorem anc_of_height_ge {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b�
     (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
       (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   obtain ⟨Z, -, hZW, hZh, Y', hY', a', ha', haH', -, haT'⟩ :=
-    entry_att_of_lt hr hq hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
+    entry_att_of_lt hr (certRows_of_card hr hq) hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
   obtain ⟨E', hE', hE'W, hE'h, hE'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
     (h := (st.σ Bx.root).h + 1) (by omega) (by omega)
   have hZT : (st.σ Z.root).Th = E'.root := by

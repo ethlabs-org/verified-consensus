@@ -697,7 +697,8 @@ theorem late_parent_viable
   have hmaxw : stw.hmax + 1 ≤ (fgBeforeCall r (r.2.key v.signer) i p).hmax := by
     by_contra hcon
     obtain ⟨W₀, hW₀, hW₀h⟩ := (Goldilocks.Store.cache_invariants _ _ _ _ hrw).2.2.2.2.2.1
-    obtain ⟨Z, -, hZW, hZh, Y, hY, a, ha, haH, -, haT⟩ := entry_att_of_lt hrw hqw' hW₀
+    obtain ⟨Z, -, hZW, hZh, Y, hY, a, ha, haH, -, haT⟩ := entry_att_of_lt hrw
+        (certRows_of_card hrw hqw') hW₀
       ((fgBeforeCall r (r.2.key v.signer) i p).hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEW, hEh, hET⟩ := Goldilocks.Store.entry_at_height _ _ hrw hW₀
       (h := (fgBeforeCall r (r.2.key v.signer) i p).hmax - 1) (by omega) (by omega)
@@ -781,7 +782,8 @@ theorem late_parent_viable
   rcases ProtocolBlocks.J_self_entry hrw with ⟨-, h0⟩ | ⟨hJh, hJT⟩
   · omega
   have hJw := (Goldilocks.Store.cache_invariants _ _ _ _ hrw).2.1
-  obtain ⟨Yj, hYj, aj, haj, hajH, -, hajT⟩ := ProtocolBlocks.J_honest_att hrw hqw'
+  obtain ⟨Yj, hYj, aj, haj, hajH, -, hajT⟩ := ProtocolBlocks.J_honest_att hrw
+      (ProtocolBlocks.certRows_of_card hrw hqw')
     (H := stw.hj - 1) (by omega)
   obtain ⟨hcmp, -⟩ := rowsW Yj hYj aj haj hajH
   rw [hajT] at hcmp

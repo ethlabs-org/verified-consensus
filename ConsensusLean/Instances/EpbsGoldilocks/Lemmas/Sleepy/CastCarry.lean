@@ -106,7 +106,8 @@ theorem cast_root_compatible_with_origin (sleepy : SleepyRun r) {v : V} {j : Nat
         have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
         obtain ⟨i, hi, t, o, hs, ho, hm⟩ := held_att_released_before hv hn (hhi hW) hbW hon
         exact hb (hbJ ▸ compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hi hon)
-      have h := (ProtocolBlocks.entry_kept hr hquorum hrow hEB hJh).1
+      have h := (ProtocolBlocks.entry_kept hr
+          (ProtocolBlocks.certRows_of_card hr hquorum) hrow hEB hJh).1
       have hlt := ProtocolBlocks.hj_lt_h hr hB
       omega
   have hCB := honestChildBinds_iff.mpr (honestChildBinds_of_run hv sleepy.1.2)

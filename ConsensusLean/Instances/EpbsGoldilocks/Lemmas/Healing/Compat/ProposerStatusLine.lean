@@ -158,7 +158,7 @@ theorem viable_line_local (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
   by_cases hp : st₀ = .pending
   · -- PENDING: every honest target is comparable with `b`
     have hvt := ProtocolBlocks.mem_viableTree_of_line hrK
-      (drained_faulty_lt_q hD (Reads.atCut r v k))
+      (ProtocolBlocks.certRows_of_card hrK (drained_faulty_lt_q hD (Reads.atCut r v k)))
       (resetHeight r g) (Pb := b) (fun Y hY a ha haH hH E hE hEr => by
         rcases hT Y hY a ha haH hH E hE hEr with h | ⟨-, h⟩ | ⟨C, -, hCB, -⟩
         · exact Or.inl h
@@ -1029,7 +1029,8 @@ theorem seatTarget_above_F (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   by_cases hhighJ : resetHeight r g + 1 ≤ S.hj
   · -- the justification is honestly attested above `H`, by a high joint lock
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR hq hhighJ
+    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
+        (ProtocolBlocks.certRows_of_card hR hq) hhighJ
     -- released before the proposer's tick at `ts(C.slot)`, so its source lock has slot `≤ s`
     obtain ⟨j', hj', t, o, hso, ho, hom, hjt⟩ := held_att_released_before_tick hv hn
       (show 4 * r.1.ΔAC * (C.slot : Int) = 4 * r.1.ΔAC * (s + 1 : Nat) by rw [hs]) hC.1 hY ha haH
@@ -1050,10 +1051,9 @@ theorem seatTarget_above_F (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     obtain ⟨l, n, hl, hn', hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hF3
     obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld y i) (hheld x i') hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv
-        (S := HeldBlocks r) (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld y i hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i' hY, h⟩) hav) hX (by omega)
+    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld y i) (hheld x i')
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ (hheld y i) (hheld x i') hV)
+        hX (by omega)
     exact ⟨l, n, hl, hn', hnz, by omega, X, hheld x i' hX, hXr,
       Goldilocks.Anc.mono (hheld x i') hFX⟩
 

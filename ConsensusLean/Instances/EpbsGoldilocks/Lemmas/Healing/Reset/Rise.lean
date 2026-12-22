@@ -44,7 +44,8 @@ theorem hj_le_cache_of_safe [P.fg.StockRule] (hr : st.Reachable acp₀) {V : Set
     have := ProtocolBlocks.hj_lt_h hr hB
     omega
   obtain ⟨-, hcoh, -, hgen⟩ := Goldilocks.Store.accepted_tree _ _ _ _ hr
-  have hFB := ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh subset_rfl subset_rfl hV hsafe
+  have hFB := ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh subset_rfl subset_rfl
+      (ProtocolBlocks.certsAgreeWith_of_safe hr hr hV hsafe)
     hB hlt'
   obtain ⟨E, hE, hEr, hEB, -⟩ := ProtocolBlocks.J_entry_of_reachable hr hB
   have hEh := ProtocolBlocks.J_height_le hr hB hE hEr

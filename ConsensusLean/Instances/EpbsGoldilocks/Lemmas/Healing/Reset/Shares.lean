@@ -204,8 +204,9 @@ theorem resetHeight_le_hmax_after_service (hv : (epbsSystem ep V).Valid r)
     have hle : (Reads.atCut r y k).node.fg.hmax ≤ ((Reads.atCut r x i).node.fg.σ B.root).h :=
       hBh.symm ▸ hxe.symm ▸ (hmax_mono_atCut (r := r) y hk).trans hlow.le
     have ha := ProtocolBlocks.F_anc_of_hmax_le_of_safe (reachable_atCut y k) hRx hcoh
-      (hys hk) hxs (V := H) hq (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
-        hsafe ⟨C, hys hk hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hle
+      (hys hk) hxs
+      (ProtocolBlocks.certsAgreeWith_of_safe (V := H) (reachable_atCut y k) hRx hq
+        fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv => hsafe ⟨C, hys hk hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hle
     exact ha.mono hxs
   have hBy : B ∈ (Reads.atCut r y j).node.fg.tree := by
     rcases held_atCut_source x i hB with hg | ⟨k, hk, ha⟩
@@ -256,8 +257,10 @@ private theorem held_fgBeforeCall_of_relay (hv : (epbsSystem ep V).Valid r)
       ((hmax_bounds_fgBeforeCall y j q).1.trans hle)
     have hys := hsub hj.1 (show k ≤ j+1 by omega) hy
     have ha := ProtocolBlocks.F_anc_of_hmax_le_of_safe (reachable_atCut y k)
-      (reachable_fgBeforeCall x i p) hcoh hys hxs (V := H) hq
-      (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv => hsafe ⟨C, hys hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hhk
+      (reachable_fgBeforeCall x i p) hcoh hys hxs
+      (ProtocolBlocks.certsAgreeWith_of_safe (V := H) (reachable_atCut y k)
+        (reachable_fgBeforeCall x i p) hq fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
+          hsafe ⟨C, hys hC, ha⟩ ⟨D, hxs hD, hb⟩ hv) hB hhk
     exact ha.mono hxs
   apply (fgBeforeCall_tree_bounds y j q).1
   rcases held_atCut_source x (i+1) ((fgBeforeCall_tree_bounds x i p).2 hB) with hg | ⟨k, hk, ha⟩
@@ -345,8 +348,10 @@ theorem frameWindow_of_constant_key (hv : (epbsSystem ep V).Valid r)
     have hys := fgBeforeCall_honestBlocks (p := q) hv (isCall_of_log_index hq').1 hy
     have hJ : Y.hj = X.hj := by omega
     exact ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe (reachable_fgBeforeCall y j q)
-      (reachable_fgBeforeCall x i p) hcoh hys hxs hq
-      (fun a b ⟨B,hB,ha⟩ ⟨C,hC,hb⟩ h => hsafe ⟨B,hys hB,ha⟩ ⟨C,hxs hC,hb⟩ h) hJ
+      (reachable_fgBeforeCall x i p) hcoh hys hxs
+      (ProtocolBlocks.certsAgreeWith_of_safe (reachable_fgBeforeCall y j q)
+        (reachable_fgBeforeCall x i p) hq fun a b ⟨B, hB, ha⟩ ⟨C, hC, hb⟩ h =>
+          hsafe ⟨B, hys hB, ha⟩ ⟨C, hxs hC, hb⟩ h) hJ
   · by_cases hn : 0 < Fintype.card V
     · obtain ⟨y⟩ := Fintype.card_pos_iff.mp hn
       let S := Family.params (Reads.atCut r y 0)
@@ -428,7 +433,8 @@ private theorem height_one_sign_of_held (hv : (epbsSystem ep V).Valid r)
   have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y (i + 1))).toParams.fg.q :=
     (fgShareBudget_of_faultCount hfault).meet.honestKeys
   obtain ⟨C, hCB, row, hrow, hH, he⟩ := ProtocolBlocks.exists_honest_att_of_lt
-    (reachable_atCut y (i + 1)) hq hB (resetHeight r g + 1) (by omega) hh
+    (reachable_atCut y (i + 1)) (ProtocolBlocks.certRows_of_card (reachable_atCut y (i + 1)) hq)
+    hB (resetHeight r g + 1) (by omega) hh
   have hC : C ∈ (Reads.atCut r y (i + 1)).node.fg.tree := by
     by_cases h : C = B
     · exact h.symm ▸ hB
@@ -680,7 +686,8 @@ theorem high_crossing_signed_after_reset {a : Time} (hr : IsReset r g a)
   have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
     (fgShareBudget_of_faultCount hfault).meet.honestKeys
   obtain ⟨B, hBX, row, hrow, hH, rfl⟩ := ProtocolBlocks.exists_honest_att_of_lt
-    (reachable_fgBeforeCall y i p) hq hX h (by omega) hcross
+    (reachable_fgBeforeCall y i p)
+      (ProtocolBlocks.certRows_of_card (reachable_fgBeforeCall y i p) hq) hX h (by omega) hcross
   have hB : B ∈ (fgBeforeCall r y i p).tree := by
     by_cases h : B = X
     · exact h.symm ▸ hX
@@ -706,10 +713,9 @@ theorem reset_low_finality_at_call (hclean : CleanRun r)
   have hxs := fgBeforeCall_honestBlocks (p := p) hv hi hx
   have hys := fgBeforeCall_honestBlocks (p := q) hv hj hy
   have ha := ProtocolBlocks.F_anc_of_hj_lt_of_safe
-    (reachable_fgBeforeCall y j q) (reachable_fgBeforeCall x i p) hcoh hys hxs hq
-    (fun a b ⟨B, hB, ha⟩ ⟨C, hC, hb⟩ h =>
-      held_atts_not_slashable r hv honestBlocks_subset_heldBlocks
-        ⟨B, hys hB, ha⟩ ⟨C, hxs hC, hb⟩ h)
+    (reachable_fgBeforeCall y j q) (reachable_fgBeforeCall x i p) hcoh hys hxs
+    (certsAgreeWith_of_held r hv (reachable_fgBeforeCall y j q) (reachable_fgBeforeCall x i p)
+      (hys.trans honestBlocks_subset_heldBlocks) (hxs.trans honestBlocks_subset_heldBlocks) hq)
     hW (hlow.trans_lt hhigh)
   exact ha.mono hxs
 

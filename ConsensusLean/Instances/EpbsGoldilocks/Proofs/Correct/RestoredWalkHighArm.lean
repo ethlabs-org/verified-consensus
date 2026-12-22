@@ -87,7 +87,7 @@ theorem timing_of_current_slot_head (clean : CleanRun r) {T b₀ b₁ : Time}
   have hWh : st.hmax ≤ (st.σ W.root).h + 1 := by
     rcases hWv with h | ⟨h, -⟩ <;> omega
   obtain ⟨Z, -, hZW, hZh, Y', hY', a', ha', haH', hah', haT'⟩ :=
-    entry_att_of_lt hr hq hW ((st.σ W.root).h - 1) (by omega)
+    entry_att_of_lt hr (certRows_of_card hr hq) hW ((st.σ W.root).h - 1) (by omega)
       (show (st.σ W.root).h - 1 < (st.σ W.root).h by omega)
   obtain ⟨E', hE', hE'W, hE'h, hE'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
     (h := (st.σ W.root).h - 1) (by omega) (show (st.σ W.root).h - 1 ≤ (st.σ W.root).h by omega)

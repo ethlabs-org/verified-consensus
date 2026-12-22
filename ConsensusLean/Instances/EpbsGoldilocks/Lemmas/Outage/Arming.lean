@@ -1768,7 +1768,8 @@ theorem outage_fg_viable_of_live_fast (clean : CleanRun r) {T b₀ b₁ : Time}
       Set (Fin (Fintype.card V)))ᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q :=
     (outage_fgMeetBudget hout (hl.cutTime_mono 0 i (Nat.zero_le _) hi.1)
       (hl.cutTime_le_horizon i hi.1)).honestKeys
-  refine ProtocolBlocks.mem_viableTree_of_line hr hq 0 (fun Y hY a ha hon _ E hE he => ?_)
+  refine ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq) 0 (fun Y hY a ha hon _ E hE he => ?_)
     hW hF hWP (Goldilocks.Store.entry_input hr W.root).1
   rcases outage_held_row_pending_compatible clean hi.1 locks hY ha hon with h | h
   · exact Or.inr (held_anc_of_run_extends clean hi hP hE hp he h)

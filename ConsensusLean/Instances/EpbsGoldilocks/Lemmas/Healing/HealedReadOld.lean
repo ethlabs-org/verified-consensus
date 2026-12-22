@@ -391,11 +391,10 @@ theorem healedLine_floor (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u
     (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   by_cases hhigh : resetHeight r g + 1 ≤ st.hj
   swap
-  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh hheld hheld hV
-      (fun a b ha hb hav => held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld hY, h⟩) hav) hX (show st.hj < (st.σ X.root).h by omega)
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hr hq hhigh
+  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh hheld hheld
+      (certsAgreeWith_of_held r hv hr hr hheld hheld hV) hX (show st.hj < (st.σ X.root).h by omega)
+  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hr
+      (ProtocolBlocks.certRows_of_card hr hq) hhigh
   rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hJm hY ha haH hah haT with
     hJX | ⟨hXJ, href⟩
   · exact hFJ.trans hJX

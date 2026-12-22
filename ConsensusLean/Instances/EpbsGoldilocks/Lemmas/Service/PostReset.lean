@@ -112,7 +112,8 @@ theorem postReset_entry_lock (hv : (epbsSystem ep V).Valid r)
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
   -- an honest row of `X`'s height naming `X`
   obtain ⟨Z, -, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr hq hW (st.σ X.root).h (by omega)
+    ProtocolBlocks.entry_att_of_lt hr
+      (ProtocolBlocks.certRows_of_card hr hq) hW (st.σ X.root).h (by omega)
       (by change (st.σ X.root).h < (st.σ W.root).h; omega)
   have hZT : (st.σ Z.root).Th = X.root := by
     have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1

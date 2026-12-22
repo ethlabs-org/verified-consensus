@@ -333,7 +333,8 @@ theorem restored_early_timing_mid
     subst hJJ
     rcases hcase with ⟨-, h0⟩ | ⟨hJh, -⟩
     · omega
-    obtain ⟨Y, hY, a, ha, haH, ha0, haT⟩ := J_honest_att hr hqF (H := 0) (by omega)
+    obtain ⟨Y, hY, a, ha, haH, ha0, haT⟩ := J_honest_att hr
+        (certRows_of_card hr hqF) (H := 0) (by omega)
     exact ⟨by omega, Y, hY, a, ha, haH, ha0, haT⟩
   by_cases hA : st.Anc Bx W ∧ (st.hmax ≤ (st.σ W.root).h ∨
       (st.hj + 1 = st.hmax ∧ st.Anc st.J W))
@@ -343,7 +344,7 @@ theorem restored_early_timing_mid
     have hWH := hHon hW
     rcases hcase with hWh | ⟨hj, hJW⟩
     · obtain ⟨Z, hZ, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-        entry_att_of_lt hr hqF hW (st.hmax - 1) (by omega) (by omega)
+        entry_att_of_lt hr (certRows_of_card hr hqF) hW (st.hmax - 1) (by omega) (by omega)
       obtain ⟨Z', hZ', hZ'W, hZ'h, hZ'T⟩ :=
         Goldilocks.Store.entry_at_height _ _ hr hW (h := st.hmax - 1) (by omega) (by omega)
       have hTh : (st.σ Z.root).Th = Z'.root := by
@@ -367,7 +368,8 @@ theorem restored_early_timing_mid
       by_cases hBxW : st.Anc Bx W
       · exact hA ⟨hBxW, Or.inl hWh⟩
       · obtain ⟨Z, hZ, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-          entry_att_of_lt hr hqF hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
+          entry_att_of_lt hr
+            (certRows_of_card hr hqF) hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
         obtain ⟨Z', hZ', hZ'W, hZ'h, hZ'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
           (h := (st.σ Bx.root).h + 1) (by omega) (by omega)
         have hTh : (st.σ Z.root).Th = Z'.root := by

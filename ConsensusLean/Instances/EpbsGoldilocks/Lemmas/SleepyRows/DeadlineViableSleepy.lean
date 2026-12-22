@@ -113,7 +113,8 @@ theorem castFrame_viable_above (hrun : SleepyRun r) {v : V} {j : Nat}
   rw [hf] at hX ⊢
   obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
   obtain ⟨hq', hT⟩ := castStore_line hrun hjl hvh hhi hanc hX₀ hP hgb
-  obtain ⟨-, -, W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq' 0 (Pb := X₀)
+  obtain ⟨-, -, W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := X₀)
     hT hX₀ hFX₀ .refl (by have := ProtocolBlocks.hj_lt_h hr hX₀; omega)
   exact ⟨eraseBlock W, ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩, ⟨W, hWv, rfl⟩,
     anc_erase (Φ := st.toFrame) hXW⟩
@@ -426,7 +427,8 @@ theorem proposal_finalized_viableTree_sleepy (hrun : SleepyRun r) (hfr : Anchore
         (honest_anc_of_run hv hnc (hsub hE) (hsub hF) h) hF)
     · exact Or.inr (ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
         (honest_anc_of_run hv hnc (hsub hF) (hsub hE) h) hE)
-  obtain ⟨-, -, W, hW, hWv, hFW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq' 0 (Pb := st.F)
+  obtain ⟨-, -, W, hW, hWv, hFW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := st.F)
     hT hF .refl .refl (by have := ProtocolBlocks.hj_lt_h hr hF; omega)
   change (eraseFrame L.node.fg.toFrame).F ∈
     (eraseFrame L.node.fg.toFrame).viableTree (eraseFrame L.node.fg.toFrame).tree

@@ -97,7 +97,8 @@ theorem castRoot_comparable (hrun : SleepyRun r) {v : V} {j : Nat}
         rcases nodesComparable_iff.mp hcmp with h | h
         · exact hc (Or.inl (conv (hsub hJm) h hB₀))
         · exact hc (Or.inr (conv hB₀ h (hsub hJm)))
-      have h₁ := (ProtocolBlocks.entry_kept hr hq' hrow hEBj hETh).1
+      have h₁ := (ProtocolBlocks.entry_kept hr
+          (ProtocolBlocks.certRows_of_card hr hq') hrow hEBj hETh).1
       have h₂ := ProtocolBlocks.hj_lt_h hr hBj
       omega
   -- so is the finalized block below it

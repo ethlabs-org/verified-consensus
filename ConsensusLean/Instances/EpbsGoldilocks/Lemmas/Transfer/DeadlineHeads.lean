@@ -232,7 +232,8 @@ private theorem deadline_finalized_source [Nonempty V] (hv : (epbsSystem ep V).V
     rwa [hr] at h
   by_cases hJ : resetHeight r g + 1 ≤ S.hj
   · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-      ProtocolBlocks.J_honest_att hR (drained_faulty_lt_q hD (Reads.atCut r w i)) hJ
+      ProtocolBlocks.J_honest_att hR
+        (ProtocolBlocks.certRows_of_card hR (drained_faulty_lt_q hD (Reads.atCut r w i))) hJ
     have hn0 : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨w⟩
     have ht : (4 * r.1.ΔAC * Q.slot : Time) = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQk]
     obtain ⟨e, hei, t, o, hsend, ho, hm, het⟩ :=
@@ -259,10 +260,8 @@ private theorem deadline_finalized_source [Nonempty V] (hv : (epbsSystem ep V).V
     have hR' := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x e)).1
     change ¬ resetHeight r g + 1 ≤ (Reads.atCut r w i).node.fg.hj at hJ
     have hFault := horizon_faults_below_intersection hD.2.2.1.2.1.1
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR' hcoh (held w i) (held x e) hFault
-      (fun a b ha hb hab => held_atts_not_slashable r hv (S := HeldBlocks r) (fun _ h => h)
-        (let ⟨Y, hY, h⟩ := ha; ⟨Y, held w i hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, held x e hY, h⟩) hab) hX (by omega)
+    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR' hcoh (held w i) (held x e)
+        (certsAgreeWith_of_held r hv hR hR' (held w i) (held x e) hFault) hX (by omega)
     have hfloor := drained_source_floor hD (s := Q.slot) le_rfl
     exact ⟨l, n, hl, hn, hnz, finish hXr (hFX.mono (store_subset_honestBlocks hv he hx)),
       Or.inl (by omega)⟩
