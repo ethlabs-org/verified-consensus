@@ -9,8 +9,8 @@ Slashing protection (`protects`) rejects an own-signed candidate that conflicts 
 with an own-signed object the node has seen. The engine does not apply it: whether honest code
 signs a conflicting pair is the protocol's business. `guardRefusalsAt i` lists the candidates of
 event `i` that `protects` rejects at their turn in release, in the order and against the `seen`
-log the engine uses (`Run.tick`, `Run.deliver`), whether or not the release checks
-(`releasable`, dependencies) pass. `GuardIdle` says no event has such a candidate: the protocol's
+log the engine uses (`Run.tick`, `Run.deliver`), whether or not the release check
+(`releasable`) passes. `GuardIdle` says no event has such a candidate: the protocol's
 own rules keep its honest nodes from signing a conflicting pair, which is how a protocol
 establishes non-framing (`Shape.GuardIdleAlways`). -/
 
@@ -19,7 +19,7 @@ namespace Consensus.Model
 /-- The candidates `cs` that slashing protection rejects when the node with own key `k` releases
 them in order from node `nd`, as `releaseAll` does: each candidate is checked by `protects` against
 the `seen` log at its turn, which holds the candidates released before it, whether or not the
-candidate is `releasable` and its dependencies are held. -/
+candidate is `releasable`. -/
 def guardRefusals {pub : Public} {Out : Type} (P : Protocol pub Out) (hash : P.Item → Nat)
     (k : Key pub) : Node P → List P.Object → List P.Object
   | _, [] => []

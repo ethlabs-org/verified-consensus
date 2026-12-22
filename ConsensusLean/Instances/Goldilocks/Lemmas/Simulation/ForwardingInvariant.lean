@@ -503,8 +503,7 @@ private theorem releaseAll_successful_index {pub : Public} {O : Type} (P : Proto
     (o : P.Object) (ho : o ∈ (Model.releaseAll P hash x nd cs).2) :
     ∃ i, cs[i]? = some o ∧
       let pre := (Model.releaseAll P hash x nd (cs.take i)).1
-      Model.releasable pre.seen o = true ∧
-        P.dependencies.ready (Model.closure pre.seen) o = true := by
+      Model.releasable pre.seen o = true := by
   induction cs generalizing nd with
   | nil => simp [Model.releaseAll] at ho
   | cons c cs ih =>
@@ -514,8 +513,7 @@ private theorem releaseAll_successful_index {pub : Public} {O : Type} (P : Proto
       rcases List.mem_cons.mp ho with he | ho
       · subst o
         refine ⟨0, rfl, ?_⟩
-        simpa only [List.take_zero, Model.releaseAll, Bool.and_eq_true,
-          and_assoc] using hg
+        simpa only [List.take_zero, Model.releaseAll] using hg
       · obtain ⟨i, hi, hs⟩ := ih _ ho
         refine ⟨i + 1, hi, ?_⟩
         simpa only [List.take_succ_cons, Model.releaseAll, hg, ↓reduceIte] using hs

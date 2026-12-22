@@ -39,14 +39,7 @@ theorem goldilocks_ready (S : Setup) (hn : 1 ≤ Fintype.card V) :
     let h : Header Info := ⟨par, s, encodeTxs nd.st.2, info⟩
     let auth : Model.Auth (pubOf E).n (ShapeRole S.vote.Kind) :=
       .signed (rho.ownKey v) (.proposer s)
-    change Model.releasable nd.seen (.mk auth (.item h) cs) = true ∧
-      (dependencies _).ready (Model.closure nd.seen) (.mk auth (.item h) cs) = true
-    refine ⟨List.all_eq_true.2 fun o ho => decide_eq_true (hc o ho), ?_⟩
-    rw [propose_eq] at hp
-    dsimp only at hp
-    split at hp
-    · cases hp
-    · cases Option.some.inj hp
-      exact dependencies_item _ _ _ _ _
+    change Model.releasable nd.seen (.mk auth (.item h) cs) = true
+    exact List.all_eq_true.2 fun o ho => decide_eq_true (hc o ho)
 
 end Consensus.Goldilocks.Simulation

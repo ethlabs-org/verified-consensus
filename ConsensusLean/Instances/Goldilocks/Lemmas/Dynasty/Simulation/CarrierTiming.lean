@@ -39,8 +39,6 @@ theorem singleton_acceptance_pending
     (B : Blk (S.params (pubOf E) hn))
     (hcover : WrappersCover (nd.st.1 hn))
     (hr : Model.releasable nd.seen o = true)
-    (hd : (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure nd.seen) o = true)
     (hc : .fg (.block B true) ∈ recordOwnCuts (nd.st.1 hn) o (Model.digests rho.hash o)) :
     ∃ p : Option (Wire (Fintype.card V) S.vote),
       forwardObj (S.params (pubOf E) hn) (nd.st.1 hn).envelope.self
@@ -49,8 +47,8 @@ theorem singleton_acceptance_pending
   obtain ⟨p, hp⟩ := recordOwnCuts_acceptance_pending (nd.st.1 hn) o
     (Model.digests rho.hash o) B hcover hc
   refine ⟨p, ?_⟩
-  rw (config := { transparency := .default }) [Model.releaseAll, hr, hd]
-  simp only [Bool.and_self, ↓reduceIte]
+  rw (config := { transparency := .default }) [Model.releaseAll, hr]
+  simp only [↓reduceIte]
   change _ ∈ pendingWrappers (AsChainShape.recordOwn (nd.st.1 hn) o
     (Model.digests rho.hash o)).envelope
   have hk := congrArg Prod.fst (recordOwn_identity (nd.st.1 hn) o (Model.digests rho.hash o))
@@ -70,8 +68,6 @@ theorem proposal_duty_acceptance_pending (v : V)
           (.propose s hs)).2 = [o])
     (hcover : WrappersCover (nd.st.1 hn))
     (hr : Model.releasable nd.seen o = true)
-    (hd : (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure nd.seen) o = true)
     (hc : let acted := ((dynastyProto S epochOf E).act
         nd.st (.propose s hs)).1.1 hn
       .fg (.block B true) ∈ recordOwnCuts acted o (Model.digests rho.hash o)) :
@@ -95,7 +91,7 @@ theorem proposal_duty_acceptance_pending (v : V)
     rw [hact]
     exact wrappersCover_propose _ _ _ s hcover
   obtain ⟨p, hp⟩ := singleton_acceptance_pending S epochOf rho hn acted (rho.ownKey v) o B
-    hcover' hr hd hc
+    hcover' hr hc
   have hi := propose_identity (nd.st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E)) s
   have hk := congrArg Prod.fst hi
   have ht := congrArg Prod.snd hi
@@ -212,9 +208,6 @@ theorem scheduled_recording_carrier_released (hv : rho.ExecutionValid)
         (.propose s hs)).2 = [o])
     (hr : Model.releasable
       (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen o = true)
-    (hd : (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen)
-        o = true)
     (hc : let acted := ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
         (.propose s hs)).1.1 hn
@@ -223,7 +216,7 @@ theorem scheduled_recording_carrier_released (hv : rho.ExecutionValid)
       rho.releases v (forwardObj (S.params (pubOf E) hn) (rho.ownKey v)
         ((S.params (pubOf E) hn).ts s) p B) ((S.params (pubOf E) hn).ts s) := by
   obtain ⟨p, hp⟩ := proposal_duty_acceptance_pending S epochOf rho hn v _ s hs hsel o B
-    hcand (proposalPrefix_wrappersCover S epochOf rho hn v i _) hr hd hc
+    hcand (proposalPrefix_wrappersCover S epochOf rho hn v i _) hr hc
   have hk : ((proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.1
       hn).envelope.self =
       rho.ownKey v := by

@@ -2535,9 +2535,8 @@ theorem gossip_carries_relay (v : V) (nd : Model.Node (RunProto r)) (t : Time)
     rfl
   have hReady : releasable nd.seen o = true :=
     List.all_eq_true.mpr (fun z hz => decide_eq_true (h.1.1 z hz))
-  have hDep : (RunProto r).dependencies.ready (closure nd.seen) o = true := rfl
   refine ⟨o,?_,?_,x,Obj.Contains.step hx (Obj.Contains.refl x),hm,ha⟩
-  · rw [hcs,releaseAll,hReady,hDep]
+  · rw [hcs,releaseAll,hReady]
     exact List.mem_cons_self
   · rintro ⟨-,hall⟩
     obtain ⟨_,hmsg,-⟩ := hall x hx
@@ -2768,8 +2767,7 @@ private theorem releaseAll_holds_envelope (v : V) (nd : Model.Node (RunProto r))
   | nil => exact (List.not_mem_nil ho).elim
   | cons c cs ih =>
     rw [releaseAll] at ho ⊢
-    by_cases hready : (releasable nd.seen c &&
-        (RunProto r).dependencies.ready (closure nd.seen) c) = true
+    by_cases hready : releasable nd.seen c = true
     · rw [ite_eq_left hready] at ho ⊢
       let nd' : Model.Node (RunProto r) :=
         ⟨Family.recordOwn nd.st c (digests r.2.hash c), nd.seen ++ [c]⟩

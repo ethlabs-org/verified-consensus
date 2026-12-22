@@ -57,7 +57,7 @@ private theorem singleton_carried_seen
   · rename_i hguard
     rw [releaseCuts_nil, List.append_nil] at hc
     have hm := recordOwnCuts_carried_source (nd.st.1 hn) o _ hown hc ha
-    have hr := (Bool.and_eq_true_iff.mp hguard).1
+    have hr := hguard
     simp only [Model.releasable, List.all_eq_true, decide_eq_true_eq] at hr
     exact hr _ hm
   · rw [releaseCuts_nil] at hc

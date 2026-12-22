@@ -185,8 +185,7 @@ theorem releaseAllLog_kit {es : List Ev} (v : VH) (d : Option PH.Duty) :
     simp only [ReleaseOk] at hr
     obtain ⟨hw, hr⟩ := hr
     have hcar := hcs c List.mem_cons_self
-    have hrel : (releasable x.E c && PH.dependencies.ready (closure x.E) c) = true := by
-      rw [show PH.dependencies.ready (closure x.E) c = true from rfl, Bool.and_true]
+    have hrel : releasable x.E c = true := by
       unfold releasable
       refine List.all_eq_true.2 fun y hy => ?_
       have h1 : y ∈ closure x.E := by

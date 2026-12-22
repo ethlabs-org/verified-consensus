@@ -66,62 +66,15 @@ def proto (pub : Public) : Protocol pub Unit where
 /-- The test family. -/
 def family : ProtocolFamily schema := proto
 
-/-- Data depends on a previously held item; items have no dependency. -/
-def dependentProto : Protocol ⟨1, 1, by decide, 1, by decide⟩ Unit :=
-  { proto ⟨1, 1, by decide, 1, by decide⟩ with
-    dependencies := {
-      ready := fun held (o : Obj 1 Bool Unit Unit) => match o.msg with
-        | .item _ => true
-        | .data _ => held.any fun p => p.item?.isSome
-      mono := by
-        intro held held' o hsub h
-        split at h
-        · rfl
-        · simp only [List.any_eq_true] at h ⊢
-          obtain ⟨p, hp, hr⟩ := h
-          exact ⟨p, hsub hp, hr⟩ } }
-
-/-- Dependencies must precede a release; later candidates cannot retroactively enable it. -/
-theorem release_dependency_order :
-    let parent : dependentProto.Object := .mk .none (.item ()) []
-    let child : dependentProto.Object := .mk .none (.data ()) []
-    (releaseAll dependentProto (fun _ => 0) 0 ⟨(), []⟩ [child, parent]).2 = [parent] ∧
-    (releaseAll dependentProto (fun _ => 0) 0 ⟨(), []⟩ [parent, child]).2 = [parent, child] := by
+/-- An object goes out only after everything it carries: a later candidate cannot enable an earlier
+one. -/
+theorem release_carried_order :
+    let P := proto ⟨1, 1, by decide, 1, by decide⟩
+    let parent : P.Object := .mk .none (.item ()) []
+    let child : P.Object := .mk .none (.data ()) [parent]
+    (releaseAll P (fun _ => 0) 0 ⟨(), []⟩ [child, parent]).2 = [parent] ∧
+    (releaseAll P (fun _ => 0) 0 ⟨(), []⟩ [parent, child]).2 = [parent, child] := by
   decide
-
-/-- One selected duty emits a batch; data needs an earlier item release. -/
-def batchProto (pub : Public) : Protocol pub Unit :=
-  { proto pub with
-    Duty := Time
-    act := fun _ (t : Time) => ((), if t = 0 then [(.item (), []), (.data (), [])]
-      else [(.data (), []), (.item (), [])])
-    dependencies := {
-      ready := fun held o => match o.msg with
-        | .item _ => true
-        | .data _ => held.any fun p => p.item?.isSome
-      mono := by
-        intro held held' o hsub h
-        split at h
-        · rfl
-        · simp only [List.any_eq_true] at h ⊢
-          obtain ⟨p, hp, hr⟩ := h
-          exact ⟨p, hsub hp, hr⟩ } }
-
-/-- Batch order is observable through the duty interface: parent-first releases both;
-child-first refuses the child without retry. Unselected duties release neither. -/
-theorem signed_batch_dependency_order :
-    let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
-      Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
-        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
-    let parent := Obj.mk (.signed (0 : Fin 1) false) (.item ()) []
-    let child := Obj.mk (.signed (0 : Fin 1) false) (.data ()) []
-    (rho.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [parent, child] ∧
-    (rho.dutyStep 0 ⟨(), []⟩ (1 : Time)).2 = [parent] ∧
-    ({ rho with sel := fun _ => ∅ }.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [] := by
-  simp [Run.dutyStep, Run.signedCandidate, Run.ownKey, batchProto, proto, protoOf,
-    releaseAll, releasable, Obj.carried, Model.closure, Obj.parts, Obj.item?,
-    Obj.msg, pkiFin]
-  exact ⟨rfl, rfl⟩
 
 /-- Two validators, always awake, `Δ = 3`, `GST = 4`. -/
 def env : Env (Fin 2) := ⟨3, by decide, 3, by decide, fun _ _ => true⟩
@@ -259,7 +212,7 @@ theorem conflictsTrue_guard_fires :
       rho.dutyRefusals 0 ⟨(), []⟩ (0 : Time) = [c] := by
   simp [Run.dutyStep, Run.dutyRefusals, Run.signedCandidate, Run.ownKey, familyC, protoC, proto,
     protoOf, releaseAll, guardRefusals, releasable, protects, Obj.carried, Model.closure,
-    Obj.signer?, Obj.auth, pkiFin, DependencyPolicy.trivial]
+    Obj.signer?, Obj.auth, pkiFin]
   rfl
 
 /-- Protection fires on own candidates only: a candidate signed by key `1`

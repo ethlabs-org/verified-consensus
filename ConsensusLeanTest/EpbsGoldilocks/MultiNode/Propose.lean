@@ -141,10 +141,8 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
     exact act_propose_eq hrt
   have hcs : ∀ c ∈ cs2, c ∈ nd.st.seen := fun c hc => by
     rw [hst]; exact (List.mem_filter.1 hc).1
-  have hrel : (releasable nd.seen oItemE &&
-      P2.dependencies.ready (closure nd.seen) oItemE) = true := by
-    simp only [Bool.and_eq_true]
-    exact ⟨List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs x hx)), rfl⟩
+  have hrel : releasable nd.seen oItemE = true :=
+    List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs x hx))
   have hA : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE])) (P2.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
   let ds := digests (P := P2) hash2 oItemE

@@ -82,9 +82,8 @@ theorem proposalPrefix_duty_released (hv : rho.ExecutionValid) (v : V) (i s : Na
       [Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
         (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs] := by
   have hg := proposal_guards _ (S.sign (pubOf E)) (S.release (pubOf E)) s _
-    (proposalPrefix_published S epochOf rho hn hv v i s) hp (rho.ownKey v)
-    (encodeTxs (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.2)
-  exact proposal_duty_released S epochOf rho hn v _ s hs hsel par info cs hp hg.1 hg.2
+    (proposalPrefix_published S epochOf rho hn hv v i s) hp
+  exact proposal_duty_released S epochOf rho hn v _ s hs hsel par info cs hp hg
 
 /-- A successful selected slot proposal is released with the scheduled prefix's
 encoded transactions as its header input. -/
@@ -121,7 +120,7 @@ theorem scheduled_proposal_released_txs (hv : rho.ExecutionValid) {v : V} {i s :
     [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
     [.poll t.toNat, .poll t.toNat] hd hsel par info cs hp
   exact proposal_guards _ (S.sign (pubOf E)) (S.release (pubOf E)) s _
-    (proposalPrefix_published S epochOf rho hn hv v i s) hp (rho.ownKey v) _
+    (proposalPrefix_published S epochOf rho hn hv v i s) hp
 
 /-- A successful selected slot proposal belongs to the actual timed release history. -/
 theorem scheduled_proposal_released (hv : rho.ExecutionValid) {v : V} {i s : Nat}

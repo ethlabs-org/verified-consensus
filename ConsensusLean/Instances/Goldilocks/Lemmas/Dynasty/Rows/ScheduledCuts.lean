@@ -26,9 +26,7 @@ theorem own_proposal_duty_cuts (v : V)
       ((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).2 =
       [blockObj (S.params (pubOf E) hn) B])
-    (hg : Model.releasable nd.seen (blockObj (S.params (pubOf E) hn) B) = true ∧
-      (dynastyProto S epochOf E).dependencies.ready
-        (Model.closure nd.seen) (blockObj (S.params (pubOf E) hn) B) = true)
+    (hg : Model.releasable nd.seen (blockObj (S.params (pubOf E) hn) B) = true)
     (hparent : B.parent ≠ none)
     (hroot : B.root = taggedRoot S.genesisRoot
       (rho.hash (headerOf (S.params (pubOf E) hn) B))) :
@@ -48,8 +46,8 @@ theorem own_proposal_duty_cuts (v : V)
   dsimp only
   rw (config := { transparency := .default }) [hcand, releaseCuts_cons]
   dsimp only
-  rw (config := { transparency := .default }) [hg.1, hg.2]
-  simp only [Bool.and_self, ↓reduceIte]
+  rw (config := { transparency := .default }) [hg]
+  simp only [↓reduceIte]
   rw (config := { transparency := .default }) [releaseCuts_nil, List.append_nil]
   apply congrArg (proposalCuts (nd.st.1 hn) ++ ·)
   exact own_record_cuts _ B rho.hash hparent hroot
@@ -92,9 +90,7 @@ theorem own_proposal_duty_accept (v : V)
       ((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).2 =
       [blockObj (S.params (pubOf E) hn) B])
-    (hg : Model.releasable nd.seen (blockObj (S.params (pubOf E) hn) B) = true ∧
-      (dynastyProto S epochOf E).dependencies.ready
-        (Model.closure nd.seen) (blockObj (S.params (pubOf E) hn) B) = true)
+    (hg : Model.releasable nd.seen (blockObj (S.params (pubOf E) hn) B) = true)
     (hparent : B.parent ≠ none)
     (hroot : B.root = taggedRoot S.genesisRoot
       (rho.hash (headerOf (S.params (pubOf E) hn) B)))
@@ -374,11 +370,8 @@ theorem scheduled_proposal_accepted_pair_source (hv : rho.ExecutionValid)
       some (parentRef sp.genesisRoot (some d.head.root), encodeInfo atts p,
         payloadObjs atts p) := proposalPrefix_propose_eq S epochOf rho hn hp
   have hg := proposal_guards st (S.sign (pubOf E)) (S.release (pubOf E)) s pre.seen
-    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode (rho.ownKey v)
-    (encodeTxs pre.st.2)
-  have hg' : Model.releasable pre.seen (blockObj sp B) = true ∧
-      (dynastyProto S epochOf E).dependencies.ready
-        (Model.closure pre.seen) (blockObj sp B) = true := hg
+    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode
+  have hg' : Model.releasable pre.seen (blockObj sp B) = true := hg
   have hrel : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp B] :=
     proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode
   have hobs : blockObj sp B ∈ rho.Observed :=

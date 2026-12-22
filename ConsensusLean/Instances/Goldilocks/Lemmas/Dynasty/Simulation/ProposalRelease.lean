@@ -30,20 +30,16 @@ theorem proposal_carried (st : AsChainShape.State sp R binding) sign release s
     intro a ha
     exact (List.mem_filter.mp ha).1
 
-/-- Once the FG pool is seen, both actual proposal release guards hold.
+/-- Once the FG pool is seen, the actual proposal release guard holds.
 AC payload votes are encoded data, not carried objects. -/
 theorem proposal_guards (st : AsChainShape.State sp R binding) sign release s
     (seen : List (Wire sp.n binding))
     (ha : ∀ a ∈ st.fg.atts, attObj a ∈ seen.flatMap Model.Obj.parts)
     {par : ParentRef} {info : Info} {cs : List (Wire sp.n binding)}
     (hp : (NodeAsChainShape.propose (wireCodec sp binding st.envelope.voteIO)
-      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs))
-    (k : Fin sp.n) (x : Nat) :
-    cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true ∧
-      (dependencies sp.n).ready (seen.flatMap Model.Obj.parts)
-        (Model.Obj.mk (.signed k (.proposer s)) (.item ⟨par, s, x, info⟩) cs) = true := by
+      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs)) :
+    cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true := by
   obtain ⟨atts, p, rfl, rfl, hpool⟩ := proposal_carried st sign release s hp
-  refine ⟨?_, Goldilocks.Simulation.dependencies_item _ _ _ _ _⟩
   simp only [List.all_eq_true, decide_eq_true_eq]
   intro o ho
   obtain ⟨a, ha', rfl⟩ := List.mem_map.mp ho
@@ -104,11 +100,6 @@ theorem proposal_duty_released (v : V)
       (nd.st.1 hn) s).2 = some (par, info, cs))
     (hr : Model.releasable nd.seen
       (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-        (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs) = true)
-    (hd :
-        (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure nd.seen)
-      (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
         (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs) = true) :
     (rho.dutyStep v nd (.propose s hs)).2 =
       [Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
@@ -121,7 +112,7 @@ theorem proposal_duty_released (v : V)
       rho.sel ((dynastyProto S epochOf E).role
         (.propose s hs)) := hsel
   rw (config := { transparency := .default }) [ite_eq_left hk, hc]
-  simp only [Model.releaseAll, hr, hd, Bool.and_self, ite_true]
+  simp only [Model.releaseAll, hr, ite_true]
   rfl
 
 /-- A proposal at its actual duty prefix is released with the prefix's encoded
@@ -149,9 +140,7 @@ theorem proposal_released_of_guards_txs (hv : rho.ExecutionValid) {v : V} {i : N
           (rho.stateBefore i v).seen⟩ pre).1
       let o := Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
         (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs
-      Model.releasable nd.seen o = true ∧
-        (dynastyProto S epochOf E).dependencies.ready
-          (Model.closure nd.seen) o = true) :
+      Model.releasable nd.seen o = true) :
     rho.releases v (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs (rho.runDuties v
         ⟨(dynastyProto S epochOf E).clock
@@ -163,7 +152,7 @@ theorem proposal_released_of_guards_txs (hv : rho.ExecutionValid) {v : V} {i : N
       (rho.stateBefore i v).seen⟩
   let nd := (rho.runDuties v clk pre).1
   have hduty := proposal_duty_released S epochOf rho hn v nd s hs hsel par info cs hp
-    hguards.1 hguards.2
+    hguards
   refine ⟨i, Or.inl he, ?_⟩
   simp only [Model.Run.releasesAt, he]
   rw (config := { transparency := .default })
@@ -178,7 +167,7 @@ theorem proposal_released_of_guards_txs (hv : rho.ExecutionValid) {v : V} {i : N
   exact List.mem_singleton_self _
 
 /-- A proposal at its actual duty prefix is a publication of this run, not merely
-a canonical object in a local store. The two guard premises are inventory obligations. -/
+a canonical object in a local store. The guard premise is an inventory obligation. -/
 theorem proposal_released_of_guards (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (s : Slot) (hs : 0 < s)
     (pre post : List
@@ -202,9 +191,7 @@ theorem proposal_released_of_guards (hv : rho.ExecutionValid) {v : V} {i : Nat} 
           (rho.stateBefore i v).seen⟩ pre).1
       let o := Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
         (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs
-      Model.releasable nd.seen o = true ∧
-        (dynastyProto S epochOf E).dependencies.ready
-          (Model.closure nd.seen) o = true) :
+      Model.releasable nd.seen o = true) :
     ∃ x, rho.releases v (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, x, info⟩) cs) t := by
   exact ⟨_, proposal_released_of_guards_txs S epochOf rho hn hv he s hs pre post hschedule hsel

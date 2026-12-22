@@ -1231,8 +1231,7 @@ def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :
     ∀ par info cs, ((e.ops hn).propose (envelope e pre) s).2 = some (par, info, cs) →
     let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs pre.st.2, info⟩) cs)
-    Model.releasable pre.seen o = true ∧
-      (Model.protoOf (compiled F) E).dependencies.ready (Model.closure pre.seen) o = true
+    Model.releasable pre.seen o = true
 
 /-- Unpack readiness at the actual proposal duty and its signed candidate. -/
 theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
@@ -1245,8 +1244,7 @@ theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
     ∀ par info cs, ((e.ops hn).propose (envelope e pre) s).2 = some (par, info, cs) →
     let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs pre.st.2, info⟩) cs)
-    Model.releasable pre.seen o = true ∧
-      (Model.protoOf (compiled F) E).dependencies.ready (Model.closure pre.seen) o = true := by
+    Model.releasable pre.seen o = true := by
   rfl
 
 namespace Encoding.OpLaws

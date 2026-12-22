@@ -23,9 +23,7 @@ theorem forward_release_guards
     (h : ∀ c ∈ p.toList ++ [blockObj _ B], c ∈ seen.flatMap Model.Obj.parts) :
     Model.releasable (P := dynastyProto S epochOf E)
         seen
-        (forwardObj _ x t p B) = true ∧
-      (dynastyProto S epochOf E).dependencies.ready
-        (Model.closure seen) (forwardObj _ x t p B) = true := by
+        (forwardObj _ x t p B) = true := by
   exact forwardObj_release_guards S hn seen x t p B h
 
 /-- A ready canonical native forwarding batch drains completely, independently
