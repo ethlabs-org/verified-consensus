@@ -8,8 +8,9 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Batch
 
 See `Batch.lean` for the run. `g4b_healthyBatch_beacon` covers the beacon rows (HealthyBeacon,
 SleepyBeacon and OptimisticBeacon), `g4b_healthyBatch_full` the FULL
-rows (OptimisticFull and RegularFull): each states every premise of the
-rows at B1 and each row's conclusion. -/
+rows (OptimisticFull and RegularFull): each states the batch premises of the rows at B1 and each
+row's conclusion. The drain premises fail on HK (`hk_b1_not_drained`); `HL13.lean` states every
+premise, the drain included, on the longer run. -/
 
 namespace Consensus.EpbsGoldilocks.Healthy
 
@@ -156,9 +157,10 @@ theorem recoveredBatchStart2 : RecoveredBatchStart epH RH 2 :=
   ⟨0, by decide, healthy_H hkOk, le_max_left _ _⟩
 
 /-- **G4(b) beacon rows on HK.** B1 is `Proposed` by a ready proposer in a valid, excuse-free
-run, and every premise of HealthyBeacon (`HealthyBatch` at den `3`), SleepyBeacon
+run, and every premise of HealthyBeacon except the drain (`HealthyBatch` at den `3`), SleepyBeacon
 (`Sleepy` and proposer honesty at `t + Δ`) and OptimisticBeacon (recovered `HealthyBatch` at
-den `4`, readers ready at batch start and at `t + 2Δ`, awake and joined throughout) holds. So do the
+den `4`, readers ready at batch start and at `t + 2Δ`, awake and joined throughout) holds; the
+drain fails on HK (`hk_b1_not_drained`). So do the
 conclusions: every reader has B1 on its confirmed chain at `t + 6Δ` and, honestly, at `t`. -/
 theorem g4b_healthyBatch_beacon : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excuse RH ∧
     ∃ (i : Nat) (b : Blk), Proposed epH RH i b ∧
@@ -198,8 +200,9 @@ theorem g4b_healthyBatch_beacon : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSyste
 /-- **G4(b) FULL rows on HK.** B1 is `Proposed` by a ready proposer in a valid, excuse-free
 run; its builder `v1` released the binding envelope at `4` (`PromptRelease`); and the
 next batch is Healthy for `(B1, FULL)` at den `4` and `3` with the PTC majority for B1. Every
-premise of OptimisticFull and RegularFull holds, and so do their
-conclusions: every reader reads `(B1, FULL)` honestly in `[t + 4Δ, t + 6Δ)`, and at `t + 10Δ`. -/
+premise of OptimisticFull and RegularFull except the drain holds (the drain fails on HK by
+`hk_b1_not_drained`), and so do their conclusions: every reader reads `(B1, FULL)` honestly in
+`[t + 4Δ, t + 6Δ)`, and at `t + 10Δ`. -/
 theorem g4b_healthyBatch_full : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excuse RH ∧
     ∃ (i : Nat) (b : Blk), Proposed epH RH i b ∧
     ReadyRead epH RH (RH.2.key b.proposer) (4 * RH.1.ΔAC * b.slot) ∧

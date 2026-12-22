@@ -94,7 +94,8 @@ Compose/AnyAC; G0.6 is now C0.3: Compose/AnyAC; G1.5: Simulation).
 Not transcribed in `M₁`: G0.2 (f), (g) (quorum witnesses on the chain; used inside the G1.3 proof) and (c)'s
 `F ⪯ J ⪯ T_h ⪯ L` with the entry blocks (they need parent links, which `FGBlock` lists leave implicit), G0.7 (a)
 (it restates the definition), (b) (target bits persist while the height is current: not covered, `HeightStep` says nothing of the
-target bits; deferred) and (c) (no proof uses it), F.1–F.4 (schedule,
+target bits; deferred) and (c) (argued on paper only: its Lean statement and proof are removed, since no proof used
+them), F.1–F.4 (schedule,
 tree, digests, readiness: run-level or generic). Witnesses in `ConsensusLeanTest/Goldilocks/FG/Statements.lean`, labelled by kind there: (a) `conflicting_finalizations`; (b)
 `oneValidator_finalizes`, `previousHeightJustified_entry_after_justification`, `gate_keeps_target_quorum`; and the retention limit
 witness `window_drops_unfinalized` (the window drops an unfinalized pair).

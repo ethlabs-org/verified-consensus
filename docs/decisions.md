@@ -180,9 +180,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
   already in the closure of what the node has seen. There is no second release policy: a
   protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
-  This narrows the class of protocols and chain shapes, and so the five review statements that quantify
+  This narrows the class of protocols and chain shapes, and so the five certified review statements that quantify
   over it (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
-  A chain shape applies such a rule in its own steps, and cannot make it depend on the engine-written `input`.
+  `LogFaithful` and `HeldIffServed` lose the field but no behaviour, since a protocol can filter its own candidates;
+  the others lose the chain shapes whose rule reads the engine-written `input`, which a shape's own steps cannot see.
   Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
   does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations.
@@ -695,7 +696,6 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   anchor and are unchanged; `deepAnchor` is definitionally unchanged. The test
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
-
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a
@@ -803,6 +803,48 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
 ## ePBS model choices
 
+The ePBS family keeps its own rules where the payload split forces them or where a choice was made for this model.
+Each entry states the current rule and its recorded reason; a rule that differs from stock Goldilocks without a
+recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
+
+- **Liveness is met through beacon-block inputs only.** An honest proposer writes its whole current mempool into
+  the beacon block's input (`Family.act`, `.propose`), the ledger reads every non-genesis beacon input and adds
+  an envelope's transactions only for a FULL block whose binding envelope the reader holds (`Family.out`), and
+  the liveness proof uses only the beacon input (`proposed_input`, `Lemmas/Reductions/Liveness`). So the
+  certified liveness of `EpbsCorrect` promises nothing about payloads: it holds even if every
+  payload is withheld. An honest proposer takes the first external bid before building its own payload
+  (`AC.proposal`), so a transaction no honest node received as a submission, such as one a builder adds only to
+  its own payload, is outside the liveness claim, as in stock.
+- **Locks are projected at every read, onto the refined domain.** A lock stores the node it was written for until
+  the node next rewrites its locks: at its HEAD vote (`tryHead` stores `walk`'s `unlock`) and at an optimistic or
+  regular confirmation with a result (`optimistic` and `regular` store the new locks followed by `AC.live`).
+  Every rule reads the locks through `AC.live`, which projects each live lock to its deepest ancestor in
+  `AC.domain`; the anchor and veto read that projection. Stock Goldilocks uses the same rule through `liveLocks`
+  (`specs/goldilocks/tex/goldilocks-spec.tex` §"Locks"). ePBS differs in three ways (spec §"Confirmation"):
+  (a) the domain of a FULL node requires its payload to be ready (`ReadyPayload` over the held envelopes and
+  receipt stamps), so a FULL lock whose envelope the node lacks reads as an ancestor and reads as FULL again once
+  the envelope arrives, if no rewrite came in between, while stock's viable tree holds no payloads; (b)
+  `optimistic` and `regular` store a new lock unprojected, while stock projects new locks too, which keeps a new
+  FULL lock until its payload arrives; (c) a lock names a refined node, a root and a payload status, not a root.
+  Reason: payloads arrive after their beacons, so a projection fixed at the write would keep a lock below FULL
+  after the payload is held. Test: `live_full_lock_returns_after_envelope`
+  (`ConsensusLeanTest/EpbsGoldilocks/LockReadTime`).
+- **Authentic votes are relayed before any pool cap.** Ingest relays every authentic network AC original (HEAD,
+  PTC, bid, envelope) when it first sees it, before the pool decides whether to admit it, so a ballot over the
+  two-per-signer cap or expired is still relayed (`Family.ingest`, spec §"Votes and views"). Stock forwards only
+  fresh pool admissions. No recorded reason: the old one, that AC originals stay among the seen signed parts an honest
+  proposal carries, no longer applies, since a proposal carries only its contents.
+- **`seen` survives a restart.** A restart clears the pending and inbox queues and both vote pools but keeps
+  `seen` (`epbsFamily`'s `restart`), so a ballot redelivered after a restart is ignored (spec §"Restart": replaying
+  a seen packet cannot resurrect a ballot). Stock readmits it. No recorded reason; only a node that has not yet
+  rejoined is affected.
+- **Declarations merge only from a unique proposal, and an older split needs a FULL majority.** A voter merges
+  declared names only from a unique admitted proposal: two distinct contents signed by the slot's proposer
+  disable merging (spec §"Schedule", §"Votes and views"). From `s + 2` on, if both statuses of a split
+  are in the walk domain, FULL needs a score strictly above half the participants and at least EMPTY's;
+  otherwise EMPTY (spec §"Fork choice"). Both rules are kept as chosen for this model.
+- **Genesis EMPTY can be locked.** The regular slow and fast tests exclude only genesis PENDING, so they can lock
+  genesis EMPTY (spec §"Confirmation"); stock excludes genesis. Kept as chosen for this model.
 - **Messages carry only what they need.** An honest HEAD, PTC or envelope message, bid or FG attestation
   carries nothing (`Wire.acObj`, `Wire.attObj`), and only that canonical form gets an AC or FG call. A
   block carries exactly its contents (`Wire.carried`): the parent's binding envelope when it binds the
@@ -917,8 +959,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **`AsChainShape` keeps its `stock` defaults.** The trusted API of `Spec/Engine` and `AsChainShape` defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The Challenge and Solution roots state their binding
-  explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the arbitrary-binding result; the
-  explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
+  explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the
+  arbitrary-binding result; the explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
 - **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup
   with the stock quorum rule, the Goldilocks family is always correct, and for every assumption set it has the optimal

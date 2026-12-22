@@ -288,8 +288,8 @@ compute_changes() {
     return 0
   fi
   # cone: the changed modules and every module importing one, transitively; lib: a library with a module
-  # in the cone or a deleted file under its directory; spec: a module of a trusted layer in the cone, or a
-  # deleted file under a prefix of such a layer; protected: a module of the protected surface (the inventory's
+  # in the cone or a deleted file under its directory; spec: a module of a trusted layer, or one that no layer
+  # owns under trusted_paths, in the cone or deleted; protected: a module of the protected surface (the inventory's
   # 6th column) in the cone, or a deleted file under trusted_paths (conservative: its module is gone).
   DECL_LIBS=()
   local spec_changed=0 protected_changed=0
@@ -308,7 +308,13 @@ protected = {r.split("\t")[1] for r in open(inv).read().splitlines() if r.split(
 trusted_paths = cfg["checks"]["trusted_paths"]
 def under(m, p): return m == p or m.startswith(p + ".")
 def in_spec(m):  # the layer prefixes never overlap (check-boundaries.py)
-    return any(l.get("trusted") is True and under(m, p) for l in cfg.get("layer", []) for p in l.get("prefixes", []))
+    owner = [l for l in cfg.get("layer", []) if any(under(m, p) for p in l.get("prefixes", []))]
+    if owner:
+        return owner[0].get("trusted") is True
+    # a trusted file of a layered library that no layer owns: new (step 2 reports it), or deleted
+    layered = {p.split(".")[0] for l in cfg.get("layer", []) for p in l.get("prefixes", [])}
+    f = m.replace(".", "/") + ".lean"
+    return m.split(".")[0] in layered and any(f == t or f.startswith(t + "/") for t in trusted_paths)
 lib_of, rdeps = {}, {}
 for line in open(graph):
     l, m, i = line.rstrip("\n").split("\t")
