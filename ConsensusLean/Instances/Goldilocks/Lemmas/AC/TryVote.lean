@@ -34,7 +34,7 @@ variable (sp) in
 /-- The walk lets a node vote now: it is at the vote deadline `t_s + Δ` or later, or the head of
 its walk is already a block of slot `s > 0`. This is the early-vote rule. -/
 def HeadReady (R : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Prop :=
-  ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ (voterHead sp R Φ t).slot ≠ sp.slot t))
+  ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ ¬ voteReady sp R Φ (sp.slot t)))
 
 variable (sp) in
 /-- `try_vote` passes its guard: the node is joined and has not voted in the slot, it is not
@@ -113,7 +113,7 @@ end Fields
 
 theorem headReady_iff {R : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} : HeadReady sp R Φ t ↔
     ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧
-      (sp.slot t = 0 ∨ (voterHead sp R Φ t).slot ≠ sp.slot t)) := by rfl
+      (sp.slot t = 0 ∨ ¬ voteReady sp R Φ (sp.slot t))) := by rfl
 
 theorem headReady_of_le {R : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
     (h : sp.ts (sp.slot t) + sp.Δ ≤ t) : HeadReady sp R Φ t :=
