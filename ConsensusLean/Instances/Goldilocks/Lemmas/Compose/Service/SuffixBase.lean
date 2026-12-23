@@ -11,16 +11,14 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 
 public section
 
 /-! # Goldilocks under `Sleepy`: the honest proposal and its payload
 
 The run facts the suffix lemmas share with their callers: an honest node accepts its own proposal
-(`proposal_accepted`), the honest proposal is the only honest block of its slot (`eq_of_slot`), and
-the payload of a proposal is the proposer's view of the previous slot's pool (`payload_eq`). -/
+(`proposal_accepted`), and the honest proposal is the only honest block of its slot
+(`eq_of_slot`). -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -28,8 +26,6 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}
-
-section Run
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time}
@@ -55,6 +51,7 @@ theorem proposal_accepted {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc
     ⟨Or.inr ⟨p, j + 2, acc, hcall⟩, tree_subset_run h hp j⟩
   obtain rfl : acc = true := hacc.2 ⟨fg', hon⟩
   exact hcall
+
 /-- **The honest proposal is the only honest block of its slot.** -/
 theorem eq_of_slot {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     {p : Fin sp.n} (hp : p ∈ H) {k : Nat}
@@ -88,17 +85,6 @@ theorem eq_of_slot {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   have := hc'.2.symm.trans hcB.2
   simp only [Option.some.injEq, Cut.fg.injEq, FGLabel.block.injEq] at this
   exact this.1
-end Run
-
-section Proposal
-
-/-- The payload of a proposal is the proposer's view of the previous slot's pool. -/
-theorem payload_eq {A : AC.ACState sp.n} {Φ : AC.Frm sp.n (List (FG.Att sp.n))}
-    {t : Time} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (h : (AC.acProposal sp A Φ t).2 = some (d, pay)) :
-    pay = AC.voteViewList A Φ ((sp.slot t : Int) - 1) ⊤ := by
-  exact AC.acProposal_payload h
-end Proposal
 
 end Consensus.Goldilocks.Compose
 

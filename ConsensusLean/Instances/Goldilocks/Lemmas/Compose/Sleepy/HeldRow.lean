@@ -1,11 +1,8 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 
 public section
 
@@ -15,8 +12,7 @@ The three steps of "no optimistic check of slot `s + 1` before a row held at a s
 (R4). Each reads one run with one honest set, so a fault model applies each at the cut it needs:
 
 * `held_row_sign_time`: an honest signing from a time of slot `s + 1` on and by `t_{s+1} + Δ` is
-  at `t_{s+1}` or at `t_{s+1} + Δ`, the public times there (`held_row_sign_time_node`: in a run
-  of any node AC);
+  at `t_{s+1}` or at `t_{s+1} + Δ`, the public times there;
 * `held_row_late_absurd`: an honest slot-`(s+1)` voter accepted, before its vote, no block with a
   row signed at `t_{s+1} + Δ` before the acceptance;
 * `held_row_early_count`: an honest optimistic check of slot `s + 1` before an honest signing at
@@ -30,57 +26,16 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- An honest signing is at a public time (a cut of a tick), for any node AC. -/
-private theorem sign_at_public {A : NodeAC sp.toParams}
-    {dg : Digest (List (FG.Att sp.n)) A.Payload} {sg : A.Msg → Fin sp.n} {tr : RunTrace A}
-    {ini : Fin sp.n → A.State} (hl : Node.LocalRun proposer dg H sg tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {j : Nat} {C : A.Blk} {a : FG.Att sp.n}
-    (hc : tr.CallAt y j (.fg (.attest C (some a)))) : sp.toParams.IsPublic (tr.time j) := by
-  obtain ⟨j₀, e, k, hg, -, hk⟩ := call_in_group hl hy hc
-  obtain ⟨xt, rfl⟩ := @signed_only_in_ticks sp.toParams A proposer dg y
-    (tr.state y j₀) (tr.time j) e C a (List.mem_of_getElem? hk)
-  exact hl.tick_public y hy j₀ (tr.time j) ⟨xt, true, hg⟩
-
-/-- At `t = t_{slot(t)} + Δ`, `ac_on_tick` of a joined node that has not voted in the slot casts
-a vote. (As `Persist/Attest`'s `acOnTick_votes`.) -/
-private theorem tick_votes (self : Fin sp.n) (A : AC.ACState sp.n)
-    (Φ : AC.Frm sp.n (List (FG.Att sp.n))) {t : Time} (hj : AC.joined sp A t)
-    (hv : A.votedSlot ≠ sp.slot t) (ht : t = sp.ts (sp.slot t) + sp.Δ)
-    (hm : A.mayVote (sp.slot t) = true) :
-    ((AC.goldilocksAC sp (List (FG.Att sp.n))).step self A Φ t .tick).2 ≠ [] := by
-  change (AC.acOnTick sp self A Φ t).2 ≠ []
-  rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
-  obtain ⟨e, he, -⟩ := AC.tryVote_casts self Φ hj hv ht hm
-  exact List.ne_nil_of_mem he
-
-/-- The AC calls of a tick, for any node AC: `ac_on_tick`, `ac_proposal`, `ac_to_fg`, and the own
-block's `ac_on_block` when the node proposes. -/
-private theorem tick_ac_call {A : NodeAC sp.toParams}
-    {dg : Digest (List (FG.Att sp.n)) A.Payload} {y : Fin sp.n} {st : NodeState A} {t : Time}
-    {x : Nat} {fgDue : Bool} {ℓ : ACLabel A}
-    (h : Cut.ac ℓ ∈ (Node.exec proposer dg y st t (.tick x fgDue)).2) :
-    ℓ.call = .tick ∨ ℓ.call = .proposal ∨ ℓ.call = .toFG ∨ Node.Proposes proposer y t := by
-  obtain ⟨ℓt, pc, uc, hlt, hcs, hpc, hupdate⟩ :=
-    @tick_order sp.toParams A proposer dg y st t x fgDue
-  have h' : Cut.ac ℓ ∈ (Node.onTick proposer dg y st t x fgDue).2 := h
-  rw [hcs] at h'
-  rcases List.mem_cons.1 h' with h' | h'
-  · rw [Cut.ac.inj h']
-    exact Or.inl hlt
-  rcases List.mem_append.1 h' with h' | h'
-  · rcases hpc with ⟨-, rfl⟩ | ⟨hp, -⟩
-    · exact absurd h' List.not_mem_nil
-    · exact Or.inr (Or.inr (Or.inr hp))
-  · right; right; left
-    cases fgDue
-    · simp only [Bool.false_eq_true, ↓reduceIte] at hupdate
-      simp [hupdate] at h'
-    simp only [↓reduceIte] at hupdate
-    obtain ⟨ℓu, hlu, huc⟩ := hupdate
-    rcases huc with rfl | ⟨C, rfl⟩ | ⟨C, a, rfl⟩ <;> rcases List.mem_cons.1 h' with h' | h'
-    all_goals first
-      | (rw [Cut.ac.inj h']; exact hlu)
-      | (simp only [List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false] at h')
+/-- An honest signing is a cut of a tick of its node, at the tick's time. -/
+private theorem sign_in_tick {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+    {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))} {a : FG.Att sp.n}
+    (hc : tr.CallAt y k (.fg (.attest C (some a)))) :
+    ∃ g x fgDue, tr.GroupAt proposer dg y g (tr.time k) (.tick x fgDue) ∧
+      k < g + (Node.exec proposer dg y (tr.state y g) (tr.time k) (.tick x fgDue)).2.length := by
+  obtain ⟨g, e, q, hg, rfl, hq⟩ := call_in_group hrun.toLocalRun hy hc
+  obtain ⟨x, rfl⟩ := @signed_only_in_ticks sp.toParams (goldilocksNode sp) proposer dg y
+    (tr.state y g) _ e C a (List.mem_of_getElem? hq)
+  exact ⟨g, x, true, hg, Nat.add_lt_add_left (List.getElem?_eq_some_iff.1 hq).1 g⟩
 
 /-- A time of slot `s + 1` is at least `t_{s+1} = t_s + 4Δ`. -/
 private theorem slot_start_le {t : Time} (ht : 0 ≤ t) {s : Nat} (hsl : sp.slot t = s + 1) :
@@ -91,54 +46,36 @@ private theorem slot_start_le {t : Time} (ht : 0 ≤ t) {s : Nat} (hsl : sp.slot
   push_cast at h'
   linarith only [h']
 
-/-- Transport a time bound using `t_{s+1} + Δ = t_s + 5Δ`.
-Kept for a downstream consumer. -/
-theorem le_ts_add_five {t : Time} {s : Nat}
+/-- A time by `t_{s+1} + Δ` is by `t_s + 5Δ`. -/
+private theorem le_ts_add_five {t : Time} {s : Nat}
     (h : t ≤ sp.ts ((s + 1 : Nat) : Int) + sp.Δ) : t ≤ sp.ts s + 5 * sp.Δ := by
   simp only [ACParams.ts] at h ⊢
   push_cast at h
   linarith only [h]
 
-/-- **The time of an honest signing in slot `s + 1` by `t_{s+1} + Δ`**, for any node AC. An
-honest signing at cut `k`, from a time `t` of slot `s + 1` on and by `t_{s+1} + Δ`, is at
-`t_{s+1}` (then `t` is `t_{s+1}` too) or at `t_{s+1} + Δ`: it is a cut of a tick, at a public
-time. -/
-theorem held_row_sign_time_node {A : NodeAC sp.toParams}
-    {dg : Digest (List (FG.Att sp.n)) A.Payload} {sg : A.Msg → Fin sp.n} {tr : RunTrace A}
-    {ini : Fin sp.n → A.State} (hl : Node.LocalRun proposer dg H sg tr ini) {a : FG.Att sp.n}
+/-- **The time of an honest signing in slot `s + 1` by `t_{s+1} + Δ`.** An honest signing at cut
+`k`, from a time `t` of slot `s + 1` on and by `t_{s+1} + Δ`, is at `t_{s+1}` (then `t` is
+`t_{s+1}` too) or at `t_{s+1} + Δ`: it is a cut of a tick, at a public time. -/
+theorem held_row_sign_time {ini} (hrun : GoldilocksRun proposer dg H tr ini) {a : FG.Att sp.n}
     (hav : a.val ∈ H) {k : Nat} (hsg : tr.SignAt a.val k a) {s : Nat} {t : Time} (ht : 0 ≤ t)
     (hsl : sp.slot t = s + 1) (htk : t ≤ tr.time k)
     (hk : tr.time k ≤ sp.ts ((s + 1 : Nat) : Int) + sp.Δ) :
     (tr.time k = sp.ts s + 4 * sp.Δ ∧ t = tr.time k) ∨ tr.time k = sp.ts s + 5 * sp.Δ := by
   have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
   obtain ⟨src, hsgc⟩ := hsg
-  obtain ⟨q, hq⟩ := sign_at_public hl hav hsgc
+  obtain ⟨g, x, fgDue, hg, -⟩ := sign_in_tick hrun hav hsgc
+  obtain ⟨q, hq⟩ := hrun.tick_public a.val hav g (tr.time k) ⟨x, fgDue, hg⟩
   have hq' : tr.time k = sp.Δ * q := hq
   have ht4 := slot_start_le ht hsl
   have h4 := ht4.trans htk
   have h5 := le_ts_add_five hk
   simp only [ACParams.ts] at ht4 h4 h5 ⊢
-  have hq1 : 4 * (s : Int) + 4 ≤ q := by
-    by_contra h
-    have : q + 1 ≤ 4 * (s : Int) + 4 := by omega
-    linarith only [h4, hq', hΔ, mul_le_mul_of_nonneg_left this hΔ.le]
-  have hq2 : q ≤ 4 * (s : Int) + 5 := by
-    by_contra h
-    have : 4 * (s : Int) + 6 ≤ q := by omega
-    linarith only [h5, hq', hΔ, mul_le_mul_of_nonneg_left this hΔ.le]
+  have hq1 : 4 * (s : Int) + 4 ≤ q := le_of_mul_le_mul_left (by linarith only [h4, hq']) hΔ
+  have hq2 : q ≤ 4 * (s : Int) + 5 := le_of_mul_le_mul_left (by linarith only [h5, hq']) hΔ
   rcases (show q = 4 * (s : Int) + 4 ∨ q = 4 * (s : Int) + 5 by omega) with h | h
   · have h4' : tr.time k = 4 * sp.Δ * s + 4 * sp.Δ := by rw [hq', h]; ring
     exact Or.inl ⟨h4', le_antisymm htk (h4'.trans_le ht4)⟩
   · right; rw [hq', h]; ring
-
-/-- **The time of an honest signing in slot `s + 1` by `t_{s+1} + Δ`** on a Goldilocks run
-(`held_row_sign_time_node`). -/
-theorem held_row_sign_time {ini} (hrun : GoldilocksRun proposer dg H tr ini) {a : FG.Att sp.n}
-    (hav : a.val ∈ H) {k : Nat} (hsg : tr.SignAt a.val k a) {s : Nat} {t : Time} (ht : 0 ≤ t)
-    (hsl : sp.slot t = s + 1) (htk : t ≤ tr.time k)
-    (hk : tr.time k ≤ sp.ts ((s + 1 : Nat) : Int) + sp.Δ) :
-    (tr.time k = sp.ts s + 4 * sp.Δ ∧ t = tr.time k) ∨ tr.time k = sp.ts s + 5 * sp.Δ :=
-  held_row_sign_time_node hrun.toLocalRun hav hsg ht hsl htk hk
 
 /-- **No held row signed at `t_{s+1} + Δ`.** An honest slot-`(s+1)` voter accepted, before its
 vote, no block with a row signed at `t_{s+1} + Δ` before the acceptance: the voter's own tick at
@@ -149,15 +86,12 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hc : AC.CastAt tr.projAC y i ℓ e) (hs : e.msg.slot = s + 1)
     {X : AC.Blk sp.n (List (FG.Att sp.n))} {m : Nat} (hm : tr.AcceptAt y m X) (hmi : m < i)
     {k : Nat} (hkm : k < m) (hT : tr.time k = sp.ts s + 5 * sp.Δ) : False := by
-  have hr' := goldilocks_ac_projection_from hrun hnc
-  have hr := hr'.localRun
+  have hr := (goldilocks_ac_projection_from hrun hnc).localRun
   have hl := hrun.toLocalRun
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  obtain ⟨hrs, hti⟩ := honest_vote_restarts hrun hnc hy hc hs
+  obtain ⟨hrs, -⟩ := honest_vote_restarts hrun hnc hy hc hs
   have hti' : tr.time i ≤ sp.ts s + 5 * sp.Δ :=
     le_ts_add_five (by rw [← hs]; exact (cast_head_fcRoot hr hrun.vstart hy hc).2)
   have hsi : sp.slot (tr.time i) = s + 1 := ((AC.castAt_spec hr hy hc).2.1.symm.trans hs)
-  have hvi : AC.VoteAt tr.projAC y i e := ⟨ℓ, hc.1, hc.2⟩
   have hkm' := hrun.time_mono hkm.le
   have hmi' := hrun.time_mono hmi.le
   have htm : tr.time m = sp.ts s + 5 * sp.Δ := le_antisymm (hmi'.trans hti') (hT ▸ hkm')
@@ -170,7 +104,7 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     rw [h1, sp.slotTime_eq, htm] at hpt'
     simp only [ACParams.ts] at hpt'
     push_cast at hpt'
-    linarith only [hpt', hΔ]
+    linarith only [hpt', sp.toParams.hΔ]
   obtain ⟨jt, xt, fgDue, hgt⟩ := hl.tick_of_awake y hy (tr.time m) (hl.time_nonneg m)
     ⟨4 * (s : Int) + 5, by rw [htm]; simp only [ACParams.ts]; ring⟩
     (hl.awake_of_call y hy m ⟨_, hm⟩)
@@ -181,33 +115,6 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
       simp [Node.Event.phase] at this
     · have := hl.phase_order y hy y hy m jt _ _ _ hgm hgt h (.inl rfl)
       simp [Node.Event.phase] at this
-  -- the tick's first cut is `ac_on_tick`
-  obtain ⟨ℓt, pc, uc, hlt, hcs, -, -⟩ :=
-    @tick_order sp.toParams (goldilocksNode sp) proposer dg y
-      (tr.state y jt) (tr.time m) xt fgDue
-  have hlen : 0 < (Node.exec proposer dg y (tr.state y jt)
-      (tr.time m) (.tick xt fgDue)).2.length := by
-    change 0 < (Node.onTick proposer dg y (tr.state y jt) (tr.time m) xt fgDue).2.length
-    rw [hcs]; simp
-  obtain ⟨hn₀, ht₀, -, -, hl₀⟩ := hgt.2.1 0 hlen
-  have hct : tr.CallAt y jt (.ac ℓt) := by
-    refine ⟨hn₀, ?_⟩
-    simp only [Nat.add_zero] at hl₀
-    rw [hl₀]
-    change some (Node.onTick proposer dg y (tr.state y jt) (tr.time m) xt fgDue).2[0] = _
-    simp [hcs]
-  simp only [Nat.add_zero] at ht₀
-  have hpt0 : tr.projAC.CallAt y jt ℓt := projAC_callAt.2 hct
-  have hmay : (tr.projAC.state y jt).mayVote (s + 1) = true := by
-    rw [(AC.trace_mayVote hr hy jt).trans (AC.trace_mayVote hr hy i).symm, ← hs]
-    exact AC.mayVote_of_castAt hr hy hc
-  by_cases hvs : (tr.projAC.state y jt).votedSlot = ((s + 1 : Nat) : Int)
-  · rcases AC.cast_of_votedSlot hr hrun.vstart hy jt (s + 1) hvs with
-      ⟨j, hj, e', hv', hes'⟩ | hmf
-    · have := (AC.one_vote_per_slot sp _ H _ tr.projAC hr y hy j i e' e hv' hvi
-        (hes'.trans hs.symm)).1
-      omega
-    · exact absurd hmay (by rw [hmf]; decide)
   -- joined at the tick: its restarts are at or before `t_s`
   have hjr : tr.JoinedAt y (tr.time m) := by
     intro k' hk' hk'T
@@ -221,30 +128,15 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     · obtain ⟨u, -, hu, -, hbefore⟩ := hl.sleep_of_restart y hy k' hk'
       have := hbefore i hki ⟨_, projAC_callAt.1 hc.1⟩
       linarith only [this, hu, hk'T, hti5]
-  have hnr : ¬ tr.RestartAt y jt := by
-    rintro ⟨ℓk, hck, hkr⟩
-    have h₁ := hck.2
-    rw [hct.2] at h₁
-    cases h₁
-    rw [hlt] at hkr
-    cases hkr
-  have hjoined : AC.joined sp (tr.projAC.state y jt) (tr.time m) := by
-    rw [projAC_state hl hy]
-    exact ((joined_projection_from hrun hy (tr.time m)).2.1 jt ⟨_, hct⟩ hnr
-      ht₀).mp hjr
-  have hexec := hr.exec jt ℓt hpt0.2 (hpt0.1 ▸ hy)
-  rw [hpt0.1, hlt] at hexec
-  have hne := tick_votes y (tr.projAC.state y jt) ℓt.frame hjoined
-    (by rw [hslm]; exact hvs)
-    (by rw [hslm, htm]; simp only [ACParams.ts]; push_cast; ring)
-    (by rw [hslm]; exact hmay)
-  rw [show tr.projAC.time jt = tr.time m from ht₀] at hexec
-  rw [hexec] at hne
-  obtain ⟨e₀, he₀⟩ := List.exists_mem_of_ne_nil _ hne
-  have hsl₀ : e₀.msg.slot = sp.slot (tr.time m) := (AC.castAt_spec hr hy ⟨hpt0, he₀⟩).2.1.trans
-    (by rw [show tr.projAC.time jt = tr.time m from ht₀])
-  have := (AC.one_vote_per_slot sp _ H _ tr.projAC hr y hy jt i e₀ e ⟨ℓt, hpt0, he₀⟩ hvi
-    (hsl₀.trans (hslm.trans hs.symm))).1
+  have hts : tr.time m = sp.ts ((s + 1 : Nat) : Int) + sp.Δ := by
+    rw [htm]; simp only [ACParams.ts]; push_cast; ring
+  rw [hts] at hgt hjr
+  obtain ⟨k', hk', e₀, hv₀, hsl₀⟩ := vote_by_tick hrun hnc hy ⟨xt, fgDue, hgt⟩ (by
+    rw [← projAC_state hl hy, (AC.trace_mayVote hr hy jt).trans (AC.trace_mayVote hr hy i).symm,
+      ← hs]
+    exact AC.mayVote_of_castAt hr hy hc) hjr
+  have := (AC.one_vote_per_slot sp _ H _ tr.projAC hr y hy k' i e₀ e hv₀ ⟨ℓ, hc⟩
+    (hsl₀.trans hs.symm)).1
   omega
 
 /-- **An optimistic check before an honest signing at `t_{s+1}`.** An honest optimistic check of
@@ -267,67 +159,26 @@ theorem held_row_early_count
       ∃ j' ≤ c, ∃ e', AC.VoteAt tr.projAC u j' e' ∧ e'.msg.slot = s + 1 := by
   have hr' := goldilocks_ac_projection_from hrun hnc
   have hr := hr'.localRun
-  have hl := hrun.toLocalRun
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
   obtain ⟨ℓO, AO, hpt, hslc, hsel, -⟩ := hO
-  have hc0 : sp.ts s + 4 * sp.Δ ≤ tr.time c := slot_start_le (hr.time_nonneg c) hslc
-  have hck' := hrun.time_mono hck.le
   obtain ⟨src, hsgc⟩ := hsg
-  have htc : tr.time c = tr.time k := le_antisymm hck' (hT0 ▸ hc0)
-  obtain ⟨gx, ex, kx, hgx, hkeq, hkx⟩ := call_in_group hl hav hsgc
-  obtain ⟨xt, rfl⟩ := @signed_only_in_ticks sp.toParams (goldilocksNode sp) proposer dg a.val
-    (tr.state a.val gx) (tr.time k) ex src a (List.mem_of_getElem? hkx)
-  have hklen := (List.getElem?_eq_some_iff.1 hkx).1
+  have htc : tr.time c = tr.time k := le_antisymm (hrun.time_mono hck.le)
+    (hT0 ▸ slot_start_le (hr.time_nonneg c) hslc)
+  obtain ⟨gx, xt, fgDue, hgx, hkx⟩ := sign_in_tick hrun hav hsgc
   have h34 := AC.optimisticSelect_pass hsel
   rw [hslc] at h34
+  have hT : tr.time k = sp.ts ((s + 1 : Nat) : Int) := by
+    rw [hT0]; simp only [ACParams.ts]; push_cast; ring
   have hprop : ∀ u ∈ AC.optimisticVoters sp AO ℓO.frame (s + 1) C, u ∈ H →
       u = proposer (sp.toParams.slotOf (tr.time k)) ∧
         ∃ j' ≤ c, ∃ e', AC.VoteAt tr.projAC u j' e' ∧ e'.msg.slot = s + 1 := by
-    rintro u ⟨v, hv, hvu, -⟩ huH
-    subst hvu
-    obtain ⟨hvs, j', hj', e', ⟨ℓ', hc', he'⟩, rfl⟩ :=
-      AC.optimisticPoint_pool_vote hr' hz hpt hv huH
-    refine ⟨?_, j', hj', e', ⟨ℓ', hc', he'⟩, hvs⟩
-    -- the vote is cast at `t_{s+1}`
-    have hsl' : sp.slot (tr.time j') = s + 1 :=
-      (AC.castAt_spec hr huH ⟨hc', he'⟩).2.1.symm.trans hvs
-    have htj : tr.time j' = tr.time k := by
-      refine le_antisymm ((hrun.time_mono hj').trans (htc ▸ le_rfl)) ?_
-      rw [hT0]; exact slot_start_le (hr.time_nonneg j') hsl'
-    -- in a tick or a restart: before the signer's tick, or in it
-    obtain ⟨g, eu, k₁, hg, hjeq, hk₁⟩ := call_in_group hl huH (projAC_callAt.1 hc')
-    rw [htj] at hg hk₁
-    have hph : eu.phase ≤ 1 := by
-      rcases lt_trichotomy g gx with h | rfl | h
-      · have := hl.phase_order _ huH _ hav g gx (tr.time k) eu _ hg hgx h
-          (.inr (not_ownPublicationAt_of_ac_cut hg hk₁))
-        simpa [Node.Event.phase] using this
-      · obtain ⟨_, hn₁⟩ := (group_call hg).1
-        obtain ⟨_, hn₂⟩ := (group_call hgx).1
-        have hnode : (e'.msg).val = a.val := hn₁.1.symm.trans hn₂.1
-        rw [hnode] at hg
-        rw [group_phase hg hgx]
-        simp [Node.Event.phase]
-      · exact absurd (group_start hgx hg h.le (by omega)) h.ne'
-    have hmem := List.mem_of_getElem? hk₁
-    obtain ⟨htick, hnp, hnt, hnr⟩ := honest_vote_call hrun hnc huH ⟨hc', he'⟩
-    cases eu with
-    | tick xu fgDueu =>
-      rcases tick_ac_call hmem with h | h | h | hp
-      · have h5 := htick h
-        rw [hsl', htj, hT0] at h5
-        simp only [ACParams.ts] at h5
-        push_cast at h5
-        linarith only [h5, hΔ]
-      · exact absurd h hnp
-      · exact absurd h hnt
-      · exact hp.2.2.symm
-    | restart =>
-      obtain ⟨lr, hlr, hcuts⟩ := Node.restart_cuts (e'.msg).val
-        (tr.state (e'.msg).val g) (tr.time k)
-      simp only [Node.exec, hcuts, List.mem_singleton, Cut.ac.injEq] at hmem
-      exact absurd (hmem ▸ hlr) hnr
-    | _ => simp [Node.Event.phase] at hph
+    rintro u ⟨v, hv, rfl, -⟩ huH
+    obtain ⟨hvs, j', hj', e', ⟨ℓ', hcv⟩, rfl⟩ := AC.optimisticPoint_pool_vote hr' hz hpt hv huH
+    refine ⟨?_, j', hj', e', ⟨ℓ', hcv⟩, hvs⟩
+    -- the vote is cast at `t_{s+1}`, before the signer's tick or in it
+    have htj : tr.time j' = tr.time k := le_antisymm (htc ▸ hrun.time_mono hj')
+      (hT0 ▸ slot_start_le (hr.time_nonneg j') ((AC.castAt_spec hr huH hcv).2.1.symm.trans hvs))
+    rw [hT] at hgx htj hkx ⊢
+    exact (vote_at_slot_start hrun hnc hav hgx huH hcv htj (by omega)).1.2.2.symm
   -- counting: the voters are members (P), so `3·committeeSize ≤ 4(f + 1)` with
   -- `2f < committeeSize` leaves a one-member committee
   have hOK : AC.optimisticVoters sp AO ℓO.frame (s + 1) C ⊆ K.committee (s + 1) := by
