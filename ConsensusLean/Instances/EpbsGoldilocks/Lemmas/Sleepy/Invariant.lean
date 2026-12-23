@@ -47,6 +47,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The ePBS Sleepy invariant at engine cuts
 
@@ -886,52 +887,19 @@ private theorem RestartTrace.step (L : Local ep pub) (o : Origin pub.n)
 
 private theorem RestartTrace.ingest (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (origin : Origin pub.n) :
-    RestartTrace L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  unfold ingestLog
-  dsimp only
-  split
-  · exact .empty rfl
-  split
-  · exact .empty rfl
-  split
-  · exact .empty rfl
-  split
-  · exact .empty rfl
-  split
-  · split
-    · exact .step _ origin _ rfl _ (.message _) nofun [] _ rfl
-    · exact .empty rfl
-  · split
-    · exact ⟨rfl, fun e he => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp he; rfl⟩
-    · exact .empty rfl
-  · exact .empty rfl
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · simp only [apply_ite Prod.snd, ite_self]
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let view := (⟨held, i.header.heads.support ∩ held⟩ : Declaration pub.n Node)
-        let decl := Function.update L.node.ac.declarations B.root view
-        let A := {L.node.ac with declarations := decl}
-        let L' : Local ep pub := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := A}}
-        have h : RestartTrace L (publish L' (some o)
-            (Goldilocks.Node.onBlock L'.key L'.node L'.time B))
-            (entries L' origin (Goldilocks.Node.onBlock L'.key L'.node L'.time B)) := by
-          unfold Goldilocks.Node.onBlock
-          split
-          · exact .empty rfl
-          split
-          · exact ⟨rfl, fun e he => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp he; rfl⟩
-          · rename_i fg' _
-            exact .step L' origin {L'.node with fg := fg'} rfl _ (.block B) nofun [_] _ rfl
-        split <;> exact h
-      · exact .empty rfl
-    · exact .empty rfl
+    RestartTrace L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 :=
+  have fgOnly (S : Local ep pub) (hS : S.node.ac.restartTime = L.node.ac.restartTime) (fg f) :
+      RestartTrace L {S with node := {S.node with fg := fg}} (entries S origin (S.node, [.fg f])) :=
+    ⟨hS, fun e he =>
+      by obtain ⟨_, hx, rfl⟩ := List.mem_map.mp he; cases List.mem_singleton.mp hx; exact hS⟩
+  ingestLog_ind (.empty rfl) (fun _ _ _ _ _ => .empty rfl) (fun _ _ => .empty rfl)
+    (fun _ m _ _ _ _ => by exact .step L origin L.node rfl L.time (.message m) nofun [] _ rfl)
+    (fun _ _ _ _ _ _ _ => fgOnly L rfl _ _)
+    (fun _ B d _ hs _ _ _ => by
+      rcases onBlock_cases hs with ⟨_, h⟩ | ⟨fg, _, h⟩ <;> rw [h]
+      · exact fgOnly (declared L d) rfl _ _
+      · exact .step (declared L d) origin {(declared L d).node with fg := fg} rfl _ (.block B) nofun
+          [_] _ rfl)
 
 private theorem RestartTrace.release (L : Local ep pub) : RestartTrace L (release L) [] := by
   apply RestartTrace.empty
@@ -2497,67 +2465,30 @@ private theorem FrameTrace.release (L : Local ep pub) : FrameTrace L (Family.rel
 
 private theorem FrameTrace.ingest (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (origin : Origin pub.n) :
-    FrameTrace L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  let trace (u : Local ep pub × List (LogEntry (params L))) := FrameTrace L u.1 u.2
-  change trace (ingestLog L o ds origin)
-  unfold ingestLog
-  dsimp only
-  split
-  · exact .empty (fun _ h => h)
-  split
-  · exact .empty (fun _ h => h)
-  split
-  · exact .empty (fun _ h => h)
-  split
-  · exact .empty (fun _ h => h)
-  split
-  · split
-    · exact .singleton (fun _ h => h) rfl rfl
-    · exact .empty (fun _ h => h)
-  · split
-    · rename_i a _ _
+    FrameTrace L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 :=
+  ingestLog_ind (.empty (fun _ h => h)) (fun _ _ _ _ _ => .empty (fun _ h => h))
+    (fun _ _ => .empty (fun _ h => h)) (fun _ _ _ _ _ _ => .singleton (fun _ h => h) rfl rfl)
+    (fun _ a _ _ _ _ _ => by
       apply FrameTrace.prepend_fg _ rfl
       apply FrameTrace.empty
       change L.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
       obtain ⟨atts, he⟩ := L.node.fg.onAttestation_eq a
       rw [he]
-      exact fun _ h => h
-    · exact .empty (fun _ h => h)
-  · exact .empty (fun _ h => h)
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl : Declaration pub.n Node := ⟨held, i.header.heads.support ∩ held⟩
-        let A := {L.node.ac with declarations := Function.update L.node.ac.declarations B.root decl}
-        let S : Local ep pub := {L with seen := o :: L.seen, node := {L.node with ac := A}}
-        let a := Goldilocks.Node.onBlock S.key S.node S.time B
-        have h : FrameTrace L {S with node := a.1} (entries S origin a) := by
-          dsimp only [a]
-          unfold Goldilocks.Node.onBlock
-          split
-          · exact .empty (fun _ h => h)
-          · split
-            · exact (FrameTrace.empty (fun _ h => h)).prepend_fg rfl
-            · rename_i st hs
-              apply FrameTrace.prepend_fg _ rfl
-              apply FrameTrace.singleton _ rfl rfl
-              obtain ⟨hn, hu⟩ := store_onBlock_blocks hs
-              intro C hC
-              change L.node.fg.blocks C.root = some C at hC
-              change st.blocks C.root = some C
-              rw [hu, Function.update_of_ne]
-              · exact hC
-              · intro he
-                rw [he] at hC
-                rw [show L.node.fg.blocks B.root = none from hn] at hC
-                cases hC
-        split <;> exact h
-      · exact .empty (fun _ h => h)
-    · exact .empty (fun _ h => h)
+      exact fun _ h => h)
+    (fun _ B d _ hs _ _ _ => by
+      rcases onBlock_cases hs with ⟨_, h⟩ | ⟨st, hst, h⟩ <;> rw [h]
+      · exact (FrameTrace.empty (fun _ h => h)).prepend_fg rfl
+      · apply FrameTrace.prepend_fg _ rfl
+        apply FrameTrace.singleton _ rfl rfl
+        obtain ⟨hB, hu⟩ := store_onBlock_blocks hst
+        intro C hC
+        change L.node.fg.blocks C.root = some C at hC
+        change st.blocks C.root = some C
+        rw [hu, Function.update_of_ne]
+        · exact hC
+        · intro he
+          rw [he, show L.node.fg.blocks B.root = none from hB] at hC
+          cases hC)
 
 private theorem FrameTrace.retry (n : Nat) (L : Local ep pub) :
     FrameTrace L (retryLog n L).1 (retryLog n L).2 := by

@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Carried AC messages along the node's own steps
 
@@ -413,64 +414,39 @@ theorem CQ.relays {U : Local ep p} (h : CQ k sH sP C F U) (rl : List (Object p.n
 
 theorem CQ.ingest {L : Local ep p} (h : CQ k sH sP C F L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : CQ k sH sP C F (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  split; · exact h
-  split; · exact h
-  split; · exact h
-  rename_i hfut
-  split; · exact h.same rfl (SameMay.refl _) rfl rfl rfl rfl rfl rfl fun _ h => h
-  have hL' : CQ k sH sP C F {L with seen := o :: L.seen} :=
-    h.step rfl (SameMay.refl _) (fun _ h => List.mem_cons_of_mem _ h) le_rfl (fun _ h => h)
-      (fun _ hc => Or.inl hc) (fun _ hx => Or.inl hx) (fun _ he => Or.inl he)
-      (fun _ hf => Or.inl hf) (fun x hx => by
-        rcases List.mem_cons.mp hx with rfl | hx
-        · exact Or.inr hfut
-        · exact Or.inl hx) (fun _ hc => Or.inl hc) (fun _ hm => Or.inl hm)
-  have ho : o ∈ ({L with seen := o :: L.seen} : Local ep p).seen := List.mem_cons_self
-  dsimp only
-  split
-  · split
-    · refine CQ.publish ?_ (some o) (fun o' h' => Option.some.inj h' ▸ ho) _
-        (emitOK_onMessage _ _ _ _) ?_
-      · refine hL'.relays _ (fun x hx => ?_) _ _
-        split at hx
-        · rcases List.mem_cons.mp hx with rfl | hx
-          · exact Or.inr ho
-          · exact Or.inl hx
-        · exact Or.inl hx
-      · rintro _ rfl o' ho'
-        have hb : BareMsg o _ := ⟨by assumption, by assumption⟩
-        exact ho'.unique hb ▸ ho
-    · exact hL'
-  · split
-    · have hR := hL'.relays (o :: L.relay) (fun x hx => by
-        rcases List.mem_cons.mp hx with rfl | hx
+  have ho : o ∈ o :: L.seen := List.mem_cons_self
+  have hS (hp : Passed L o) (r : Relayed L o) :
+      CQ k sH sP C F {L with seen := o :: L.seen, relay := r} :=
+    (show CQ k sH sP C F {L with seen := o :: L.seen} from
+      h.step rfl (SameMay.refl _) (fun _ h => List.mem_cons_of_mem _ h) le_rfl (fun _ h => h)
+        (fun _ hc => Or.inl hc) (fun _ hx => Or.inl hx) (fun _ he => Or.inl he)
+        (fun _ hf => Or.inl hf) (fun x hx => by
+          rcases List.mem_cons.mp hx with rfl | hx
+          · exact Or.inr hp.slot
+          · exact Or.inl hx) (fun _ hc => Or.inl hc) (fun _ hm => Or.inl hm)).relays r
+      (fun x hx => by
+        rcases List.mem_cons.mp (r.2 hx) with rfl | hx
         · exact Or.inr ho
         · exact Or.inl hx) L.certificates L.reservations
-      refine hR.step rfl (SameMay.refl _) (fun _ h => h) le_rfl
-        (fun _ h => List.mem_append_left _ h) (fun c hc => Or.inl ?_) (fun _ hx => Or.inl hx)
-        (fun _ he => Or.inl he) (fun _ hf => Or.inl hf) (fun _ ho => Or.inl ho)
-        (fun c hc => Or.inl ?_) (fun _ hm => Or.inl hm)
-      all_goals
-        change c ∈ _ ++ _ at hc
-        simpa [Goldilocks.Node.onAttestation] using hc
-    · exact hL'
-  · exact hL'
-  · split
-    · split
-      · split
-        · refine CQ.relays (CQ.publish ?_ (some o) (fun o' h' => Option.some.inj h' ▸ ho) _
-            (emitOK_onBlock _ _ _ _) (fun _ h => h.elim)) _ (fun x hx => ?_) _ _
-          · exact hL'.same rfl (sameMay_iff.mpr ⟨rfl, rfl⟩) rfl rfl rfl rfl rfl rfl fun _ h => h
-          · rcases List.mem_cons.mp hx with rfl | hx
-            · exact Or.inr ho
-            · exact Or.inl hx
-        · refine CQ.publish ?_ (some o) (fun o' h' => Option.some.inj h' ▸ ho) _
-            (emitOK_onBlock _ _ _ _) (fun _ h => h.elim)
-          exact hL'.same rfl (sameMay_iff.mpr ⟨rfl, rfl⟩) rfl rfl rfl rfl rfl rfl fun _ h => h
-      · exact hL'
-    · exact hL'
+  refine ingest_ind h
+    (fun _ _ _ _ _ => h.same rfl (SameMay.refl _) rfl rfl rfl rfl rfl rfl fun _ h => h) hS
+    (fun hp m hm ha hb r => CQ.publish (hS hp r) (some o) (fun o' h' => Option.some.inj h' ▸ ho) _
+      (emitOK_onMessage _ _ _ _) ?_) (fun hp a _ _ _ _ r => ?_) (fun hp B d _ r c v => ?_)
+  · rintro _ rfl o' ho'
+    have hb : BareMsg o _ := ⟨hm, ha, hb⟩
+    exact ho'.unique hb ▸ ho
+  · exact (hS hp r).step rfl (SameMay.refl _) (fun _ h => h) le_rfl (fun _ h => h)
+      (fun _ hc => Or.inl hc) (fun _ hx => Or.inl hx) (fun _ he => Or.inl he)
+      (fun _ hf => Or.inl hf) (fun _ ho => Or.inl ho) (fun _ hc => Or.inl hc)
+      (fun _ hm => Or.inl hm)
+  · refine CQ.relays (CQ.publish (L := declared {L with seen := o :: L.seen} d) ?_ (some o)
+      (fun o' h' => Option.some.inj h' ▸ ho) _ (emitOK_onBlock _ _ _ _) (fun _ h => h.elim)) r
+      (fun x hx => ?_) c v
+    · exact (hS hp ⟨L.relay, List.subset_cons_self _ _⟩).same rfl (sameMay_iff.mpr ⟨rfl, rfl⟩)
+        rfl rfl rfl rfl rfl rfl fun _ h => h
+    · rcases List.mem_cons.mp (r.2 hx) with rfl | hx
+      · exact Or.inr ho
+      · exact Or.inl hx
 
 theorem CQ.release {L : Local ep p} (h : CQ k sH sP C F L) :
     CQ k sH sP C F (Family.release L) := by

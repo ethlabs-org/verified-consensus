@@ -362,6 +362,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTally
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ViableLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming

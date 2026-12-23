@@ -41,6 +41,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The node read after a regular close -/
 
@@ -99,40 +100,14 @@ private theorem late_block_record {sp : Goldilocks.AC.ACParams}
 
 private theorem late_ingest_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
     (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (ingest L o ds) = closeFields L := by
-  classical
-  unfold ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rename_i m _
-    split
-    · exact Prod.ext (CallLog.late_message_locks L.node L.key m ht)
-        (Prod.ext (late_message_record L.node L.key m ht) rfl)
-    · rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl : Declaration p.n Consensus.EpbsGoldilocks.Node :=
-          ⟨held, i.header.heads.support ∩ held⟩
-        let A := {L.node.ac with declarations := Function.update L.node.ac.declarations B.root decl}
-        let nd := {L.node with ac := A}
-        split <;> exact Prod.ext (CallLog.late_block_locks nd L.key B ht)
-          (Prod.ext (late_block_record nd L.key B ht) rfl)
-      · rfl
-    · rfl
+    closeFields (ingest L o ds) = closeFields L :=
+  ingest_ind (Q := fun U => closeFields U = closeFields L) rfl (fun _ _ _ _ _ => rfl)
+    (fun _ _ => rfl)
+    (fun _ m _ _ _ _ => Prod.ext (CallLog.late_message_locks L.node L.key m ht)
+      (Prod.ext (late_message_record L.node L.key m ht) rfl))
+    (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => Prod.ext (CallLog.late_block_locks (declared L d).node L.key B ht)
+      (Prod.ext (late_block_record (declared L d).node L.key B ht) rfl))
 
 private theorem release_fields (L : Local ep p) : closeFields (release L) = closeFields L := by
   unfold release

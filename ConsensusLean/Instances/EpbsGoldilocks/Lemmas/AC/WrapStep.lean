@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Block wrappers along the node's own steps
 
@@ -249,45 +250,21 @@ theorem WQ.relayCerts {U : Local ep p} (h : WQ k W0 R S F U) (a : List (Object p
 
 theorem WQ.ingest {L : Local ep p} (h : WQ k W0 R S F L) {o : Object p.n} (ho : InCl S o)
     (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.ingest L o ds) := by
-  classical
-  have hL' : WQ k W0 R S F {L with seen := o :: L.seen} :=
-    h.keep rfl (fun z hz => by
-      rcases List.mem_cons.mp hz with rfl | hz
-      · exact Or.inr ho
-      · exact Or.inl hz) (fun e he => Or.inl he) rfl rfl
-  unfold Family.ingest
-  split; · exact h
-  split; · exact h
-  split; · exact h
-  split
-  · refine h.keep rfl (fun z hz => Or.inl hz) (fun e he => ?_) rfl rfl
-    rcases List.mem_append.mp he with he | he
-    · split at he
-      · exact Or.inl (List.mem_append_left _ he)
-      · rcases List.mem_append.mp he with he | he
+  have hS (r) : WQ k W0 R S F {L with seen := o :: L.seen, relay := r} :=
+    h.keep rfl (fun z hz => (List.mem_cons.mp hz).elim (fun e => Or.inr (e ▸ ho)) Or.inl)
+      (fun e he => Or.inl he) rfl rfl
+  have hp (o') (h' : some o = some o') : InCl S o' := Option.some.inj h' ▸ ho
+  exact ingest_ind h
+    (fun _ _ _ pd hpd => h.keep rfl (fun z hz => Or.inl hz) (fun e he => by
+      rcases List.mem_append.mp he with he | he
+      · rcases (hpd e).mp he with he | rfl
         · exact Or.inl (List.mem_append_left _ he)
-        · rw [List.mem_singleton.mp he]; exact Or.inr ho
-    · exact Or.inl (List.mem_append_right _ he)
-  dsimp only
-  split
-  · split
-    · refine WQ.publish ?_ (some o) (fun o' h' => Option.some.inj h' ▸ ho) _
-      exact hL'.same rfl rfl rfl rfl rfl rfl
-    · exact hL'
-  · split
-    · exact hL'.same rfl rfl rfl rfl rfl rfl
-    · exact hL'
-  · exact hL'
-  · split
-    · split
-      · split
-        · refine WQ.relayCerts (WQ.publish ?_ (some o) (fun o' h' => Option.some.inj h' ▸ ho) _)
-            _ _ _
-          exact hL'.same rfl rfl rfl rfl rfl rfl
-        · refine WQ.publish ?_ (some o) (fun o' h' => Option.some.inj h' ▸ ho) _
-          exact hL'.same rfl rfl rfl rfl rfl rfl
-      · exact hL'
-    · exact hL'
+        · exact Or.inr ho
+      · exact Or.inl (List.mem_append_right _ he)) rfl rfl) (fun _ r => hS r)
+    (fun _ m _ _ _ r => (hS r).publish (some o) hp _)
+    (fun _ _ _ _ _ _ r => (hS r).same rfl rfl rfl rfl rfl rfl)
+    (fun _ B d _ r c v => WQ.relayCerts (WQ.publish (L := declared {L with seen := o :: L.seen} d)
+      ((hS L.relay).same rfl rfl rfl rfl rfl rfl) (some o) hp _) r c v)
 
 theorem WQ.release {L : Local ep p} (h : WQ k W0 R S F L) : WQ k W0 R S F (Family.release L) := by
   unfold Family.release

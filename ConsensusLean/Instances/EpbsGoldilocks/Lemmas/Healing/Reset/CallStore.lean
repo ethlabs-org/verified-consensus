@@ -14,6 +14,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.UpdateFinality
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -385,77 +386,43 @@ private theorem ShareFrame.block (L M : Local ep p) (hfg : M.node.fg = L.node.fg
 
 private theorem ShareFrame.ingest (L : Local ep p) (o : Wire.Object p.n) (ds) (origin) :
     ShareFrame L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  unfold CallLog.ingestLog
-  split
-  · exact ShareFrame.empty rfl
-  split
-  · exact ShareFrame.empty rfl
-  split
-  · exact ShareFrame.empty rfl
-  split
-  · exact ShareFrame.empty rfl
-  dsimp only
-  split
-  · split
-    · refine ShareFrame.congr (U := transition _ (Node.onMessage _ _ _ _)) ?_ rfl rfl
-      refine ⟨rfl, id, fun _ hX => ⟨hX, rfl⟩,
-        fun h => h.of (fun _ hx => hx) (fun _ hm => List.mem_cons_of_mem _ hm), ?_, ?_, by
-          simp [CallLog.entries, Node.onMessage, Node.acCall, checkedStep, replayStep, transition],
-        blocks_of_none (by simp [CallLog.entries, Node.onMessage, Node.acCall]),
-        (acFramed_head (fun ℓ hc => by cases hc; rfl) (by simp))⟩
-      · simp [CallLog.entries, Node.onMessage, Node.acCall]
-      · simp [CallLog.entries, Node.onMessage, Node.acCall]
-        intro B
-        rfl
-    · exact ShareFrame.empty rfl (fun _ hm => List.mem_cons_of_mem _ hm)
-  · split
-    · rename_i a _ _
-      refine ⟨rfl, fun hr => hr.tail (Or.inr ⟨a, rfl⟩),
-        ?_, ?_, ?_, ?_, rfl, blocks_of_none (by simp [CallLog.entries, Node.onAttestation]),
-        acFramed_of_none (by simp [CallLog.entries, Node.onAttestation])⟩
-      · intro X hX
-        change (L.node.fg.onAttestation a).blocks X.root = some X ∧ _
-        obtain ⟨hb, hσ, _⟩ := Store.onAttestation_fields L.node.fg a
-        exact ⟨hb.symm ▸ hX, congrFun hσ X.root⟩
-      · intro h
-        refine h.of (fun X hX => ?_) (fun _ hm => List.mem_cons_of_mem _ hm)
-        change (L.node.fg.onAttestation a).blocks X.root = some X at hX
-        rw [(Store.onAttestation_fields L.node.fg a).1] at hX
-        exact hX
-      · simp [CallLog.entries, Node.onAttestation]
-      · intro B
-        simp [CallLog.entries, Node.onAttestation]
-        change (L.node.fg.onAttestation a).blocks B.root = some B ↔ L.node.fg.blocks B.root = some B
-        rw [(Store.onAttestation_fields L.node.fg a).1]
-    · exact ShareFrame.empty rfl (fun _ hm => List.mem_cons_of_mem _ hm)
-  · exact ShareFrame.empty rfl (fun _ hm => List.mem_cons_of_mem _ hm)
-  · split <;> try exact ShareFrame.empty rfl (fun _ hm => List.mem_cons_of_mem _ hm)
-    split
-    · rename_i i hmsg _ _ k s digest ha hd hbind
-      let B := i.beacon ep.genesisRoot digest k
-      let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-      let decl := Function.update L.node.ac.declarations B.root
-        ⟨held, i.header.heads.support ∩ held⟩
-      let M : Local ep p := {L with
-        seen := o :: L.seen
-        node := {L.node with ac := {L.node.ac with declarations := decl}}}
-      let result := Node.onBlock M.key M.node M.time B
-      let U := publish M (some o) result
-      have h := (ShareFrame.block L M rfl B origin (fun _ hm => List.mem_cons_of_mem _ hm)
-        (fun a ha => by
-          obtain ⟨-, _, -, -, -, hcar, -⟩ := hbind.2.2.2.1
-          exact ⟨o, List.mem_cons_self, _, attObj_mem_parts hcar ha, rfl, rfl⟩)
-        (by
-          obtain ⟨P, _, hP, -⟩ := hbind.2.2.2.1
-          exact ⟨_, rfl, by rw [hP]; rfl⟩)).congr (W := U) rfl rfl
-      change ShareFrame L U (CallLog.entries M origin result) at h
-      by_cases hc : U.node.fg.blocks B.root = some B
-      · repeat erw [ite_eq_left hc]
-        exact ⟨h.replay, h.reach, h.held, h.backed, h.sign, h.tree, h.checked, h.blocks, h.acFrame⟩
-      · repeat erw [ite_eq_right hc]
-        exact h
-    · exact ShareFrame.empty rfl (fun _ hm => List.mem_cons_of_mem _ hm)
+  have hsub : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hm => List.mem_cons_of_mem _ hm
+  refine CallLog.ingestLog_ind (ShareFrame.empty rfl) (fun _ _ _ _ _ => ShareFrame.empty rfl)
+    (fun _ _ => ShareFrame.empty rfl hsub) (fun _ m _ _ _ r => ?_) (fun _ a _ _ _ _ _ => ?_)
+    (fun _ B d hc _ _ _ _ => ?_)
+  · refine ShareFrame.congr (U := transition {L with seen := o :: L.seen, relay := r}
+      (Node.onMessage L.key L.node L.time m)) ?_ rfl rfl
+    refine ⟨rfl, id, fun _ hX => ⟨hX, rfl⟩, fun h => h.of (fun _ hx => hx) hsub, ?_, ?_, by
+        simp [CallLog.entries, Node.onMessage, Node.acCall, checkedStep, replayStep, transition],
+      blocks_of_none (by simp [CallLog.entries, Node.onMessage, Node.acCall]),
+      (acFramed_head (fun ℓ hc => by cases hc; rfl) (by simp))⟩
+    · simp [CallLog.entries, Node.onMessage, Node.acCall]
+    · simp [CallLog.entries, Node.onMessage, Node.acCall]
+      intro B
+      rfl
+  · refine ⟨rfl, fun hr => hr.tail (Or.inr ⟨a, rfl⟩),
+      ?_, ?_, ?_, ?_, rfl, blocks_of_none (by simp [CallLog.entries, Node.onAttestation]),
+      acFramed_of_none (by simp [CallLog.entries, Node.onAttestation])⟩
+    · intro X hX
+      change (L.node.fg.onAttestation a).blocks X.root = some X ∧ _
+      obtain ⟨hb, hσ, _⟩ := Store.onAttestation_fields L.node.fg a
+      exact ⟨hb.symm ▸ hX, congrFun hσ X.root⟩
+    · intro h
+      refine h.of (fun X hX => ?_) hsub
+      change (L.node.fg.onAttestation a).blocks X.root = some X at hX
+      rw [(Store.onAttestation_fields L.node.fg a).1] at hX
+      exact hX
+    · simp [CallLog.entries, Node.onAttestation]
+    · intro B
+      simp [CallLog.entries, Node.onAttestation]
+      change (L.node.fg.onAttestation a).blocks B.root = some B ↔ L.node.fg.blocks B.root = some B
+      rw [(Store.onAttestation_fields L.node.fg a).1]
+  · obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨P, _, hP, -, -, hcar, -⟩, -⟩ := hc
+    let M : Local ep p := declared {L with seen := o :: L.seen} d
+    have h := (ShareFrame.block L M rfl (i.beacon ep.genesisRoot dg k) origin hsub
+      (fun a ha => ⟨o, List.mem_cons_self, _, attObj_mem_parts hcar ha, rfl, rfl⟩)
+      ⟨_, rfl, by rw [hP]; rfl⟩).congr (W := publish M (some o) _) rfl rfl
+    exact ⟨h.replay, h.reach, h.held, h.backed, h.sign, h.tree, h.checked, h.blocks, h.acFrame⟩
 
 private theorem ShareFrame.release (L : Local ep p) : ShareFrame L (Family.release L) [] := by
   apply ShareFrame.empty

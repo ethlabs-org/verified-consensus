@@ -4,6 +4,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Final records queue no block forward
 
@@ -52,12 +53,6 @@ theorem FwdStep.trans {L M U : Local ep p} (h1 : FwdStep L M) (h2 : FwdStep M U)
 theorem FwdStep.pre {L L' U : Local ep p} (h : FwdStep L' U)
     (hb : L'.node.fg.blocks = L.node.fg.blocks) (hf : L'.forwards = L.forwards) : FwdStep L U :=
   (FwdStep.of_eq hb hf).trans h
-
-theorem FwdStep.ite {c : Prop} {_ : Decidable c} {L A B : Local ep p} (ha : FwdStep L A)
-    (hb : FwdStep L B) : FwdStep L (if c then A else B) := by
-  split
-  · exact ha
-  · exact hb
 
 /-- With equal FG blocks, every new forward names a message. -/
 theorem FwdStep.msg {L U : Local ep p} (h : FwdStep L U)
@@ -159,29 +154,14 @@ theorem publish_onBlock_fwdStep (L : Local ep p) (origin : Option (Object p.n))
       rw [hb, Function.update_self]; rfl
 
 theorem ingest_fwdStep (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    FwdStep L (ingest L o ds) := by
-  classical
-  unfold ingest
-  split; · exact FwdStep.refl L
-  split; · exact FwdStep.refl L
-  split; · exact FwdStep.refl L
-  split; · exact FwdStep.of_eq rfl rfl
-  dsimp only
-  split
-  · split
-    · exact FwdStep.pre (publish_onMessage_fwdStep _ _ _ _ _) rfl rfl
-    · exact FwdStep.of_eq rfl rfl
-  · split
-    · refine FwdStep.of_eq ?_ rfl
-      exact onAttestation_blocks _ _
-    · exact FwdStep.of_eq rfl rfl
-  · exact FwdStep.of_eq rfl rfl
-  · split
-    · split
-      · refine FwdStep.pre (FwdStep.ite ?_ (publish_onBlock_fwdStep _ _ _ _ _)) rfl rfl
-        exact (publish_onBlock_fwdStep _ _ _ _ _).trans (FwdStep.of_eq rfl rfl)
-      · exact FwdStep.of_eq rfl rfl
-    · exact FwdStep.of_eq rfl rfl
+    FwdStep L (ingest L o ds) :=
+  ingest_ind (FwdStep.of_eq rfl rfl) (fun _ _ _ _ _ => FwdStep.of_eq rfl rfl)
+    (fun _ _ => FwdStep.of_eq rfl rfl)
+    (fun _ _ _ _ _ _ => FwdStep.pre (publish_onMessage_fwdStep _ _ _ _ _) rfl rfl)
+    (fun _ _ _ _ _ _ _ => FwdStep.of_eq (onAttestation_blocks _ _) rfl)
+    (fun _ B d _ _ _ _ => FwdStep.pre ((publish_onBlock_fwdStep
+      (declared {L with seen := o :: L.seen} d) (some o) _ _ B).trans (FwdStep.of_eq rfl rfl)) rfl
+      rfl)
 
 theorem release_fwdStep (L : Local ep p) : FwdStep L (release L) := by
   unfold Family.release

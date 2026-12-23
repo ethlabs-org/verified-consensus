@@ -14,9 +14,11 @@ import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 -- The release and held-view proofs share the private local-state invariants in this file.
-set_option linter.style.longFile 2800
+set_option linter.style.longFile 2600
 
 /-! # Waiting-builder release checks -/
 
@@ -184,91 +186,21 @@ private theorem onBlock_retains (L : Local ep p) (h : Headers L) (B : Beacon p.n
     · exact List.mem_cons_of_mem _ he'
 
 theorem Headers.ingest {L : Local ep p} (h : Headers L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Headers (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · exact h.congr ((onMessage_blocks _ m).trans h.erase) rfl
-    · exact h
-  · split
-    · refine h.congr rfl ?_
-      change (Goldilocks.Store.onAttestation L.node.fg _).blocks = _
-      unfold Goldilocks.Store.onAttestation
-      split <;> rfl
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i accepted
-        have hslot : (i.beacon ep.genesisRoot dg k).slot =
-            (i.beacon ep.genesisRoot dg k).acPayload.bid.slot :=
-          accepted.2.1.trans accepted.2.2.1.symm
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : Headers W := Headers.onBlock (L := U) h B hslot
-        change Headers (if W.node.fg.blocks B.root = some B then _ else W)
-        split <;> exact hw
-      · exact h
-    · exact h
+    (ds : List (Item p.n × Nat)) : Headers (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ _ => h.congr ((onMessage_blocks _ m).trans h.erase) rfl)
+    (fun _ a _ _ _ _ _ => h.congr rfl (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
+    (fun _ _ d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, -, -, -, rfl, -, hs, hs', -⟩ := hc
+      exact Headers.onBlock (L := declared {L with seen := o :: L.seen} d) h _ (hs.trans hs'.symm))
 
 private def Retains (L U : Local ep p) : Prop := L.node.ac.blocks ⊆ U.node.ac.blocks
 
 private theorem ingest_retains {L : Local ep p} (h : Headers L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Retains L (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact fun _ he => he
-  split
-  · exact fun _ he => he
-  split
-  · exact fun _ he => he
-  split
-  · exact fun _ he => he
-  split
-  · rename_i m hm
-    split
-    · intro e he
-      exact ((onMessage_blocks _ m).trans h.erase).symm ▸ he
-    · exact fun _ he => he
-  · split <;> exact fun _ he => he
-  · exact fun _ he => he
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        change Retains L (if W.node.fg.blocks B.root = some B then _ else W)
-        split <;> exact onBlock_retains U h B
-      · exact fun _ he => he
-    · exact fun _ he => he
+    (ds : List (Item p.n × Nat)) : Retains L (Family.ingest L o ds) :=
+  ingest_ind (fun _ he => he) (fun _ _ _ _ _ => fun _ he => he) (fun _ _ => fun _ he => he)
+    (fun _ m _ _ _ _ => fun _ he => ((onMessage_blocks _ m).trans h.erase).symm ▸ he)
+    (fun _ _ _ _ _ _ _ => fun _ he => he) (fun _ B d _ _ _ _ => onBlock_retains (declared L d) h B)
 
 theorem Headers.release {L : Local ep p} (h : Headers L) : Headers (Family.release L) := by
   unfold Family.release
@@ -624,55 +556,16 @@ private theorem ingest_checks (L : Local ep p) (o : Object p.n)
     (ds : List (Item p.n × Nat)) :
     (Family.ingest L o ds).releaseChecks = L.releaseChecks ∧
     ∀ P cs, (.data (.ac (.envelope P)), cs) ∈ (Family.ingest L o ds).outbox →
-      (.data (.ac (.envelope P)), cs) ∈ L.outbox := by
-  classical
-  unfold Family.ingest
-  split
-  · exact ⟨rfl, fun _ _ h => h⟩
-  split
-  · exact ⟨rfl, fun _ _ h => h⟩
-  split
-  · exact ⟨rfl, fun _ _ h => h⟩
-  dsimp only
-  split
-  · split <;> exact ⟨rfl, fun _ _ h => h⟩
-  split
-  · split
-    · exact ⟨rfl, fun P cs => onMessage_envelope_old _ _ _ P cs⟩
-    · exact ⟨rfl, fun _ _ h => h⟩
-  · split
-    · refine ⟨rfl, fun P cs => ?_⟩
-      apply transition_envelope_old
-      simp [Goldilocks.Node.onAttestation]
-    · exact ⟨rfl, fun _ _ h => h⟩
-  · exact ⟨rfl, fun _ _ h => h⟩
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        suffices ∀ X : Local ep p, X = (if W.node.fg.blocks B.root = some B then _ else W) →
-            X.releaseChecks = L.releaseChecks ∧
-            ∀ P cs, (.data (.ac (.envelope P)), cs) ∈ X.outbox →
-              (.data (.ac (.envelope P)), cs) ∈ L.outbox from this _ rfl
-        intro X hX
-        subst X
-        have hW : W.releaseChecks = L.releaseChecks := rfl
-        have hWo :
-            W.outbox = (transition U (Goldilocks.Node.onBlock U.key U.node U.time B)).outbox :=
-          rfl
-        split
-        · exact ⟨hW, fun P cs h => onBlock_envelope_old U B P cs (hWo ▸ h)⟩
-        · exact ⟨hW, fun P cs h => onBlock_envelope_old U B P cs (hWo ▸ h)⟩
-      · exact ⟨rfl, fun _ _ h => h⟩
-    · exact ⟨rfl, fun _ _ h => h⟩
+      (.data (.ac (.envelope P)), cs) ∈ L.outbox :=
+  ingest_ind (Q := fun U => U.releaseChecks = L.releaseChecks ∧
+      ∀ P cs, (.data (.ac (.envelope P)), cs) ∈ U.outbox →
+        (.data (.ac (.envelope P)), cs) ∈ L.outbox)
+    (⟨rfl, fun _ _ h => h⟩) (fun _ _ _ _ _ => ⟨rfl, fun _ _ h => h⟩)
+    (fun _ _ => ⟨rfl, fun _ _ h => h⟩)
+    (fun _ _ _ _ _ _ => ⟨rfl, fun P cs => onMessage_envelope_old _ _ _ P cs⟩)
+    (fun _ _ _ _ _ _ _ => ⟨rfl, fun _ _ h => h⟩)
+    (fun _ B d _ _ _ _ => ⟨rfl, fun P cs =>
+      onBlock_envelope_old (declared {L with seen := o :: L.seen} d) B P cs⟩)
 
 private theorem release_checks_suffix (L : Local ep p) :
     L.releaseChecks <:+ (Family.release L).releaseChecks := by
@@ -1485,45 +1378,11 @@ private theorem HeadBound.tick (sp : Goldilocks.AC.ACParams) (A : State sp.n)
 private def LocalHeadBound (L : Local ep p) : Prop := HeadBound L.node.ac ((params L).slot L.time)
 
 private theorem LocalHeadBound.ingest {L : Local ep p} (o : Object p.n) (ds : List (Item p.n × Nat))
-    (h : LocalHeadBound L) : LocalHeadBound (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · split <;> exact h
-  split
-  · rename_i m hm
-    split
-    · let U : Local ep p := {L with
-        seen := o :: L.seen, relay := if o.auth = .none then L.relay else o :: L.relay}
-      exact HeadBound.onMessage (L := U) m h
-    · exact h
-  · split <;> exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i accepted
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : LocalHeadBound W := HeadBound.onBlock (L := U) B h
-        change LocalHeadBound (if W.node.fg.blocks B.root = some B then _ else W)
-        split <;> exact hw
-      · exact h
-    · exact h
+    (h : LocalHeadBound L) : LocalHeadBound (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ r => HeadBound.onMessage (L := {L with seen := o :: L.seen, relay := r}) m h)
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ B d _ _ _ _ => HeadBound.onBlock (L := declared {L with seen := o :: L.seen} d) B h)
 
 open Classical in
 private theorem recordOwn_preserves_checked {Q : Local ep p → Prop}
@@ -1595,97 +1454,49 @@ theorem SeenFrom.ingest {hash : Item p.n → Nat} {ok : Object p.n → Prop} {L 
         e.1 = i.beacon ep.genesisRoot (hash i) e.1.proposer := by
     obtain ⟨x, hx, hi⟩ := h.2.2.2 e he hp'
     exact Exists.intro x (And.intro (List.mem_cons_of_mem o hx) hi)
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · split
-    · exact h
-    · refine ⟨h.1, ?_, h.2.2⟩
-      intro e he
-      rcases List.mem_append.mp he with he | he
-      · rcases List.mem_append.mp he with he | he
-        · exact h.2.1 e (List.mem_append_left _ he)
-        · obtain rfl := List.mem_singleton.mp he
-          exact ⟨hp, hds⟩
-      · exact h.2.1 e (List.mem_append_right _ he)
-  split
-  · rename_i m hm
-    split
-    · rename_i ha
-      let U : Local ep p := {L with
-        seen := o :: L.seen
-        relay := if o.auth = .none then L.relay else o :: L.relay}
-      refine ⟨seen, h.2.1, ?_, ?_⟩
-      swap
-      · intro e he hp'
-        exact header e (((onMessage_blocks U m).trans hh.erase) ▸ he) hp'
-      intro P hP
-      obtain ⟨t, ht⟩ := hP
-      have hP : ∃ t, (P, t) ∈ (AC.receive (params U) (eraseState U.node.ac) U.time m).envelopes :=
-        ⟨t, onMessage_envelopes U m ▸ ht⟩
-      cases m with
-      | envelope e =>
-        simp only [AC.receive] at hP
-        split at hP
-        · exact old P hP
-        · obtain ⟨t, ht⟩ := hP
-          rcases List.mem_cons.mp ht with ht | ht
-          · have hp' : P = e := congrArg Prod.fst ht
-            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha.1⟩
-          · exact old P ⟨t, ht⟩
-      | head | ptc => exact old P hP
-      | bid =>
-        simp only [AC.receive] at hP
-        split at hP <;> exact old P hP
-      | observation => exact old P hP
-    · exact ⟨seen, h.2.1, old, header⟩
-  · split <;> exact ⟨seen, h.2.1, old, header⟩
-  · exact ⟨seen, h.2.1, old, header⟩
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i accepted
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hs : SeenFrom hash ok W := by
-          refine ⟨seen, h.2.1, ?_, ?_⟩
-          · intro P hP
-            obtain ⟨t, ht⟩ := hP
-            exact old P ⟨t, onBlock_envelopes U B ▸ ht⟩
-          · intro e he hp'
-            rcases onBlock_blocks U B e he with he | he | he
-            · have hmem : (i, dg) ∈ ds := by
-                obtain ⟨l₁, l₂, hEq, _⟩ := List.lookup_eq_some_iff.mp hd
-                rw [hEq]
-                exact List.mem_append_right _ List.mem_cons_self
-              have hdg : dg = hash i := hds _ hmem
-              have he' : e.1 = i.beacon ep.genesisRoot (hash i) k := by
-                rw [he]
-                change i.beacon ep.genesisRoot dg k = _
-                rw [hdg]
-              refine ⟨o, List.mem_cons_self, i, hi, ?_, ?_⟩
-              · simpa only [he', Wire.Item.beacon, accepted.2.1] using ha
-              · rw [he']
-                rfl
-            · exact header e (hh.erase ▸ he) hp'
-            · exact header e he hp'
-        change SeenFrom hash ok (if W.node.fg.blocks B.root = some B then _ else W)
-        split <;> exact hs
-      · exact ⟨seen, h.2.1, old, header⟩
-    · exact ⟨seen, h.2.1, old, header⟩
+  refine ingest_ind h (fun _ _ _ pd hpd => ⟨h.1, fun e he => ?_, h.2.2⟩)
+    (fun _ _ => ⟨seen, h.2.1, old, header⟩) (fun _ m hm ha _ r => ⟨seen, h.2.1, ?_, ?_⟩)
+    (fun _ _ _ _ _ _ _ => ⟨seen, h.2.1, old, header⟩)
+    (fun _ B d hc _ _ _ => ⟨seen, h.2.1, ?_, ?_⟩)
+  · rcases List.mem_append.mp he with he | he
+    · rcases (hpd e).mp he with he | rfl
+      · exact h.2.1 e (List.mem_append_left _ he)
+      · exact ⟨hp, hds⟩
+    · exact h.2.1 e (List.mem_append_right _ he)
+  · intro P hP
+    obtain ⟨t, ht⟩ := hP
+    have hP : ∃ t, (P, t) ∈ (AC.receive (params L) (eraseState L.node.ac) L.time m).envelopes :=
+      ⟨t, onMessage_envelopes L m ▸ ht⟩
+    cases m with
+    | envelope e =>
+      simp only [AC.receive] at hP
+      split at hP
+      · exact old P hP
+      · obtain ⟨t, ht⟩ := hP
+        rcases List.mem_cons.mp ht with ht | ht
+        · have hp' : P = e := congrArg Prod.fst ht
+          exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha⟩
+        · exact old P ⟨t, ht⟩
+    | head | ptc => exact old P hP
+    | bid =>
+      simp only [AC.receive] at hP
+      split at hP <;> exact old P hP
+    | observation => exact old P hP
+  · exact fun e he hp' => header e (((onMessage_blocks L m).trans hh.erase) ▸ he) hp'
+  · exact fun P ⟨t, ht⟩ => old P ⟨t, onBlock_envelopes (declared L d) B ▸ ht⟩
+  · intro e he hp'
+    rcases onBlock_blocks (declared L d) B e he with he | he | he
+    · obtain ⟨i, k, s, dg, hi, ha, hd, rfl, -, hs, -⟩ := hc
+      have hdg : dg = hash i := by
+        obtain ⟨l₁, l₂, hEq, _⟩ := List.lookup_eq_some_iff.mp hd
+        exact hds (i, dg) (hEq ▸ List.mem_append_right _ List.mem_cons_self)
+      subst hdg
+      refine ⟨o, List.mem_cons_self, i, hi, ?_, ?_⟩
+      · have he : e.1 = i.beacon ep.genesisRoot (hash i) k := he
+        simpa only [he, Wire.Item.beacon, hs] using ha
+      · rw [show e.1 = i.beacon ep.genesisRoot (hash i) k from he]; rfl
+    · exact header e (hh.erase ▸ he) hp'
+    · exact header e he hp'
 
 section Seen
 variable {hash : Item p.n → Nat}
