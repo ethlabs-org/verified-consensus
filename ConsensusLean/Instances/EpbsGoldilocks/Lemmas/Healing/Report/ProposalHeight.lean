@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Heali
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
@@ -614,7 +615,7 @@ private theorem proposed_own_accept_at_cut {ep : EpbsParams} {V : Type} [Fintype
       rw [heq] at hXs
       omega
   · rw [hbeacon] at hc
-    obtain ⟨n, U, hrec⟩ := CallLog.recordOwnLog_item (act L (.propose B.slot)).1 O
+    obtain ⟨rest, hrec, -⟩ := CallLog.recordOwnLog_first (act L (.propose B.slot)).1 O
       (Model.digests r.2.hash O) (some (.propose B.slot))
     have hmem' : e ∈ (CallLog.recordOwnLog (act L (.propose B.slot)).1 O
         (Model.digests r.2.hash O) (some (.propose B.slot))).2 := by
@@ -646,7 +647,7 @@ private theorem proposed_own_accept_at_cut {ep : EpbsParams} {V : Type} [Fintype
       let a := (CallLog.actLog mid.st (.propose B.slot)).2
       obtain ⟨pre, post, hlog⟩ : ∃ pre post, eventLog r y i = pre ++ e :: e' :: post := by
         rw [hg]
-        refine ⟨A ++ a, (CallLog.retryLog n U).2 ++ tail ++ g, ?_⟩
+        refine ⟨A ++ a, rest ++ tail ++ g, ?_⟩
         simp only [a, List.append_assoc, List.cons_append, List.nil_append]
         rfl
       refine ⟨pre.length, e, O, ?_, horig, hc, ?_⟩

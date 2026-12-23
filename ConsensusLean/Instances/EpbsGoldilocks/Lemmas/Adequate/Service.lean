@@ -7,7 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Truncate
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 
 public section
 
@@ -17,116 +17,23 @@ open Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {E : Env V}
 
-private theorem samples_release {p : Public} (L : Family.Local ep p) :
-    (Family.release L).node.ac.observations = L.node.ac.observations := by
-  simp only [Family.release]
-  split <;> rfl
+/-- A step of the node keeps the observations. -/
+private theorem samples_inv {p : Public} {hn : 0 < p.n} (k : Fin p.n)
+    (S : List (SampleObs × Time)) :
+    NodeInv (ep := ep) (hn := hn) k fun st => S ⊆ st.ac.observations :=
+  fun _ _ hs h => List.Subset.trans h hs.payload.2
 
-private theorem samples_retry {p : Public} (k : Nat) (L : Family.Local ep p) :
-    L.node.ac.observations ⊆ (Family.retry k L).node.ac.observations := by
-  classical
-  induction k generalizing L with
-  | zero => exact List.Subset.refl _
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact List.Subset.refl _
-    · rename_i e _
-      let U := {L with pending := L.pending.erase e}
-      have h := observations_ingest U e.1 e.2
-      apply List.Subset.trans _ (ih _)
-      rw [samples_release (Family.ingest U e.1 e.2)]
-      exact h
-
-set_option backward.isDefEq.respectTransparency false in
 theorem samples_recordOwn {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
     L.node.ac.observations ⊆ (Family.recordOwn L o ds).node.ac.observations :=
-  Family.recordOwn_ind (Q := fun U => L.node.ac.observations ⊆ U.node.ac.observations)
-    (observations_ingest (Family.noteProposals L [o] ds) o ds)
-    (fun U h => List.Subset.trans h (by rw [samples_release U]))
-    (fun k U h => List.Subset.trans h (samples_retry k U))
-
-/-- Locally offered bytes agree with the digest of the bid that advertised them. -/
-def OfferedDigest {p : Public} (L : Family.Local ep p) : Prop :=
-  ∀ x ∈ L.offered, x.2 = x.1.digest
-
-theorem offered_ingest {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
-    (Family.ingest L o ds).offered = L.offered :=
-  Family.ingest_ind (Q := fun U => U.offered = L.offered) rfl (fun _ _ _ _ _ => rfl)
-  (fun _ _ => rfl)
-    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
-
-theorem offered_release {p : Public} (L : Family.Local ep p) :
-    (Family.release L).offered = L.offered := by
-  simp only [Family.release]
-  split <;> rfl
-
-private theorem offered_retry {p : Public} (L : Family.Local ep p) (k : Nat) :
-    (Family.retry k L).offered = L.offered := by
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · rfl
-    · rw [ih, offered_release, offered_ingest]
-
-theorem OfferedDigest.recordOwn {p : Public} {L : Family.Local ep p} (h : OfferedDigest L)
-    (o : Wire.Object p.n) (ds) : OfferedDigest (Family.recordOwn L o ds) := by
-  have he : (Family.recordOwn L o ds).offered = L.offered :=
-    Family.recordOwn_ind (Q := fun U => U.offered = L.offered) (offered_ingest _ o ds)
-      (fun U h => (offered_release U).trans h) (fun k U h => (offered_retry U k).trans h)
-  intro x hx
-  exact h x (he ▸ hx)
+  ((samples_inv (hn := Nat.zero_lt_of_lt L.key.isLt) L.key _).toDuty.recordAny
+    ⟨rfl, List.Subset.refl _⟩).2
 
 /-- Observations, including those recorded on own release, persist through restarts. -/
 theorem samples_mono (ρ : Run (epbsFamily ep) E) (v : V) {i j : Nat} (hij : i ≤ j) :
     Reads.samples (Reads.atCut ⟨E, ρ⟩ v i).node.ac ⊆
-      Reads.samples (Reads.atCut ⟨E, ρ⟩ v j).node.ac := by
-  induction j with
-  | zero => exact (Nat.eq_zero_of_le_zero hij) ▸ List.Subset.refl _
-  | succ j ih =>
-    by_cases h : i ≤ j
-    · refine List.Subset.trans (ih h) ?_
-      simp only [Reads.samples, Reads.atCut]
-      cases he : ρ.events[j]? with
-      | none =>
-        have hlen := List.getElem?_eq_none_iff.mp he
-        have htake : ρ.events.take j = ρ.events.take (j + 1) :=
-          (List.take_of_length_le hlen).trans
-            (List.take_of_length_le (hlen.trans (Nat.le_succ j))).symm
-        exact (congrArg (fun es => (es.foldl ρ.step ρ.initWorld v).st.node.ac.observations)
-          htake) ▸
-          List.Subset.refl _
-      | some e =>
-        let Q := fun L : Family.Local ep (pubOf E) =>
-          (ρ.stateBefore j v).st.node.ac.observations ⊆ L.node.ac.observations
-        rw [ρ.stateBefore_succ he]
-        cases e with
-        | tick w t =>
-          by_cases hw : v = w
-          · subst w
-            rw [Run.step, Function.update_self]
-            exact ρ.tick_invariant Q _ _ _
-              (fun L d _ h => List.Subset.trans h (observations_act L d))
-              (fun L o ds _ h => List.Subset.trans h (samples_recordOwn L o ds))
-              (List.Subset.refl _)
-          · rw [Run.step, Function.update_of_ne hw]
-        | deliver w o t =>
-          by_cases hw : v = w
-          · subst w
-            rw [Run.step, Function.update_self]
-            exact ρ.deliver_invariant Q _ _ _ _
-              (fun L d _ h => List.Subset.trans h (observations_act L d))
-              (fun L o ds _ h => List.Subset.trans h (samples_recordOwn L o ds))
-              (List.Subset.refl _)
-          · rw [Run.step, Function.update_of_ne hw]
-        | restart w t =>
-          by_cases hw : v = w
-          · subst w
-            rw [Run.step, Function.update_self]; exact List.Subset.refl _
-          · rw [Run.step, Function.update_of_ne hw]
-    · exact (show i = j + 1 by omega) ▸ List.Subset.refl _
+      Reads.samples (Reads.atCut ⟨E, ρ⟩ v j).node.ac :=
+  (samples_inv (hn := Nat.zero_lt_of_lt (ρ.ownKey v).isLt) _ _).later (rho := ρ) hij
+    (List.Subset.refl _)
 
 end Consensus.EpbsGoldilocks
 

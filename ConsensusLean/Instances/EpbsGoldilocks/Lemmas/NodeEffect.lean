@@ -132,36 +132,33 @@ theorem node_onBlock_blocks {P : Goldilocks.Params} {A : NodeAC P} (self : Fin P
 variable {ep : EpbsParams} {p : Model.Public} {hn : 0 < p.n} {k : Fin p.n}
   {st st' : NodeSt ep p hn}
 
-private theorem call_ready (st : NodeSt ep p hn) (t : Time)
-    (c : (epbsAC (clock ep p hn)).Call) (Q : Beacon p.n)
-    (h : ReadyPayload Q st.ac.holds st.ac.sampled id) :
-    ReadyPayload Q (Node.acCall k st t c).1.ac.holds (Node.acCall k st t c).1.ac.sampled id :=
-  have hm := step_payload_mono (sp := clock ep p hn) k st.ac (Node.frame st) t c
-  ready_mono hm.1 hm.2 h
+private theorem call_payload (st : NodeSt ep p hn) (t : Time)
+    (c : (epbsAC (clock ep p hn)).Call) :
+    st.ac.envelopes ⊆ (Node.acCall k st t c).1.ac.envelopes ∧
+      st.ac.observations ⊆ (Node.acCall k st t c).1.ac.observations :=
+  step_payload_mono (sp := clock ep p hn) k st.ac (Node.frame st) t c
 
-private theorem onBlock_ready (st : NodeSt ep p hn) (t : Time) (B Q : Beacon p.n)
-    (h : ReadyPayload Q st.ac.holds st.ac.sampled id) :
-    ReadyPayload Q (Node.onBlock k st t B).1.ac.holds (Node.onBlock k st t B).1.ac.sampled id := by
-  unfold Node.onBlock
-  split
-  · exact h
-  split
-  · exact h
-  · rename_i fg _
-    exact call_ready (k := k) {st with fg := fg} t (.block B) Q h
+/-- **No step drops an envelope or an observation.** -/
+theorem NodeStep.payload (hs : NodeStep k st st') :
+    st.ac.envelopes ⊆ st'.ac.envelopes ∧ st.ac.observations ⊆ st'.ac.observations := by
+  cases hs with
+  | call t c => exact call_payload (k := k) st t c
+  | block t B =>
+    unfold Node.onBlock
+    split
+    · exact ⟨List.Subset.refl _, List.Subset.refl _⟩
+    split
+    · exact ⟨List.Subset.refl _, List.Subset.refl _⟩
+    · rename_i fg _
+      exact call_payload (k := k) {st with fg := fg, ac := {st.ac with
+        declarations := Function.update st.ac.declarations B.root (declOf B)}} t (.block B)
+  | _ => exact ⟨List.Subset.refl _, List.Subset.refl _⟩
 
 /-- **A ready payload stays ready.** -/
 theorem NodeStep.ready (hs : NodeStep k st st') {Q : Beacon p.n}
     (h : ReadyPayload Q st.ac.holds st.ac.sampled id) :
-    ReadyPayload Q st'.ac.holds st'.ac.sampled id := by
-  cases hs with
-  | call t c => exact call_ready (k := k) st t c Q h
-  | block t B => exact onBlock_ready (k := k) {st with ac := {st.ac with
-      declarations := Function.update st.ac.declarations B.root (declOf B)}} t B Q h
-  | attestation a => exact h
-  | receipts r => exact h
-  | input x => exact h
-  | record r => exact h
+    ReadyPayload Q st'.ac.holds st'.ac.sampled id :=
+  ready_mono hs.payload.1 hs.payload.2 h
 
 /-- **A step stores no block or one admitted block.** -/
 theorem NodeStep.blocks (hs : NodeStep k st st') : st'.fg.blocks = st.fg.blocks ∨

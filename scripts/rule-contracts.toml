@@ -167,23 +167,12 @@ spec = "Spec/Family.lean"
 owners = ["Milestones/Spec/CallLog.lean", "Lemmas/AC/CallFields.lean", "Lemmas/NodeStep.lean"]
 lemmas = ["Consensus.EpbsGoldilocks.Family.recordOwn_ind", "Consensus.EpbsGoldilocks.Family.recordOwn_of_atTick"]
 laws_open = true
-users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/DeclCorrespondence.lean", "Lemmas/AC/LockRun.lean",
- "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/OutboxShape.lean", "Lemmas/AC/OwnCarried.lean",
- "Lemmas/AC/ProposalReadLocks.lean", "Lemmas/AC/RunInvariants.lean", "Lemmas/AC/SettledEvent.lean",
- "Lemmas/AC/SettledForward.lean", "Lemmas/AC/SettledRecord.lean", "Lemmas/AC/SettledStep.lean",
- "Lemmas/AC/SettledSuffix.lean", "Lemmas/AC/WrapStep.lean", "Lemmas/Adequate/Envelopes.lean",
- "Lemmas/Adequate/Ptc.lean", "Lemmas/Adequate/Retained.lean", "Lemmas/Adequate/Service.lean",
- "Lemmas/BuilderRelease.lean", "Lemmas/FGProjection/Blocked.lean", "Lemmas/FGProjection/TreeFrom.lean",
- "Lemmas/FutureSlot.lean", "Lemmas/Healing/Compat/OwnEmission.lean", "Lemmas/Healing/Report/ClosePrefix.lean",
- "Lemmas/Healing/Report/RegularRead.lean", "Lemmas/Healing/Reset/Progress.lean",
- "Lemmas/Healing/Reset/ReportPair.lean", "Lemmas/Healthy/ReadCuts.lean", "Lemmas/LedgerPrefix.lean",
- "Lemmas/Outage/Timing.lean", "Lemmas/OwnHeadProvenance.lean", "Lemmas/ProposerTally.lean",
- "Lemmas/Provenance/Held.lean", "Lemmas/Provenance/Tick.lean", "Lemmas/Service/AttsSeen.lean",
- "Lemmas/Service/BlockSlots.lean", "Lemmas/Service/Carried.lean", "Lemmas/Service/MsgPublish.lean",
- "Lemmas/Service/OffersBacked.lean", "Lemmas/Service/PendingRun.lean", "Lemmas/Service/ReceiptFG.lean",
- "Lemmas/Service/RoleRun.lean", "Lemmas/Service/Tracked.lean", "Lemmas/Service/TreeConsistent.lean",
- "Lemmas/Service/TreeWrapped.lean", "Lemmas/SleepyRows/Proposal.lean", "Lemmas/SleepyRows/SeenKnown.lean",
- "Lemmas/SleepyRows/Tick.lean", "Lemmas/Transfer/Refined.lean", "Proofs/Always/Bids.lean"]
+users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/OwnCarried.lean",
+ "Lemmas/AC/ProposalReadLocks.lean", "Lemmas/AC/RunInvariants.lean", "Lemmas/AC/SettledRecord.lean",
+ "Lemmas/AC/SettledStep.lean", "Lemmas/AC/SettledSuffix.lean", "Lemmas/Adequate/Envelopes.lean",
+ "Lemmas/BuilderRelease.lean", "Lemmas/FutureSlot.lean", "Lemmas/Healing/Compat/OwnEmission.lean",
+ "Lemmas/ProposerTally.lean", "Lemmas/Service/OffersBacked.lean", "Lemmas/Service/PendingRun.lean",
+ "Lemmas/Transfer/Refined.lean"]
 
 [rules."ePBS.recordOwnLog"]
 base = "ConsensusLean/Instances/EpbsGoldilocks"
@@ -192,13 +181,8 @@ spec = "Milestones/Spec/CallLog.lean"
 owners = ["Lemmas/CallLogFold.lean", "Lemmas/EventInd.lean"]
 lemmas = ["Consensus.EpbsGoldilocks.CallLog.recordOwnLog_ind"]
 laws_open = true
-users = ["Lemmas/Healing/Compat/RecordWriter.lean", "Lemmas/Healing/HeadRelayFrame.lean",
- "Lemmas/Healing/Outcome/CallReplay.lean", "Lemmas/Healing/PtcRelayFrame.lean", "Lemmas/Healing/Report/Frame.lean",
- "Lemmas/Healing/Reset/AcceptTime.lean", "Lemmas/Healing/Reset/CallStore.lean",
- "Lemmas/Healing/Reset/ProposalCall.lean", "Lemmas/Healing/Reset/ReportPair.lean",
- "Lemmas/Healthy/RegularTallyNative.lean", "Lemmas/LogChain.lean", "Lemmas/Service/CallSlot.lean",
- "Lemmas/Service/MsgPublish.lean", "Lemmas/Service/OwnBlock.lean", "Lemmas/Service/SlotStartOwn.lean",
- "Lemmas/Service/TickHeadCalls.lean", "Lemmas/Sleepy/Invariant.lean"]
+users = ["Lemmas/Healing/HeadRelayFrame.lean", "Lemmas/Healing/PtcRelayFrame.lean", "Lemmas/LocalStep.lean",
+ "Lemmas/LogStep.lean", "Lemmas/Sleepy/Invariant.lean"]
 
 # Known homonyms, for name resolution only; these get no report rows.
 [names]
