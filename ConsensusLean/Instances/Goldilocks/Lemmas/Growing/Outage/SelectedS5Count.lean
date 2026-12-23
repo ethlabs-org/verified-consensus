@@ -2,13 +2,9 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedCount
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedInvariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Regimes
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.HolderReady
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -41,52 +37,38 @@ theorem restored_majority_at_r_at_with
     ∀ d ≤ D.z, ExtendingMajorityAt tr H D.K D.P D.r d := by
   have hσ := D.hσ
   have hrk := D.hrk
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have ha := D.ha
-  have hslot : D.σ < D.r ∧ D.r ≤ D.j₀ + sp.k := ⟨by omega, hrk.2⟩
+  have hΔ := sp.toParams.hΔ
   have hrK := ts_le_ts (sp := sp) hrk.2
   have hjr := ts_le_ts (sp := sp) (show D.j₀ ≤ D.r by omega)
   have hrz : sp.ts D.r + sp.Δ ≤ D.z := D.hzc _ (by linarith) hcall
-  have hmaj : ExtendingMajorityAt tr H D.K D.P D.r D.z := by
-    rw [extendingMajorityAt_iff]
-    have hA : D.K.committee D.r ∩ D.A₀ ⊆ ExtendingCastersAt tr H D.P D.r D.z := by
-      intro x hx
-      obtain ⟨haw, hjn⟩ := restored_holder_ready D hx.2 hcall
-      have hxr : x ∈ H (sp.ts D.r + sp.Δ) := D.hrun.antitone hrz (D.hA₀ hx.2)
-      obtain ⟨k, e, hv, hs, -⟩ := vote_of_awake_joined_at_with D hxr hx.1 haw hjn
-      exact extendingCastersAt_iff.2 ⟨D.hA₀ hx.2, k, e, hv, hs,
-        (hinv (k + 1)).votes x k (Nat.lt_succ_self k) e hv (hs ▸ hslot.1) (hs ▸ hslot.2)
-          (Or.inr hx.2)⟩
-    have hO : D.K.committee D.r ∩ OpponentsAt tr H D.P D.r D.z ⊆
-        D.K.committee D.r ∩ ((H D.z)ᶜ ∪ D.W) := by
-      rintro x ⟨hxK, hx⟩
-      refine ⟨hxK, ?_⟩
-      rcases opponentsAt_iff.1 hx with hx | ⟨hxz, k, e, hv, hs, hne⟩
-      · exact Or.inl hx
-      obtain ⟨hxk, ℓ, hc⟩ := hVoteAt_iff.mp hv
-      have hr := D.acRun.upTo (D.hrun.time_nonneg k)
-      have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-      have hsl := (AC.castAt_spec hr.localRun hxk hc').2.1
-      change e.msg.slot = sp.slot (tr.time k) at hsl
-      have hts : sp.ts e.msg.slot ≤ tr.time k := by
-        rw [hsl]
-        exact (AC.ts_le_iff_le_slot sp (D.hrun.time_nonneg k) _).mpr le_rfl
-      have hte := (Compose.cast_head_fcRoot hr.localRun hr.vstart hxk hc').2
-      change tr.time k ≤ sp.ts e.msg.slot + sp.Δ at hte
-      rw [hs] at hts hte
-      have hcallk : tr.IsCall x k := ⟨_, projAC_callAt.mp hc.1⟩
-      have hz := D.hzc (tr.time k) (by linarith) ⟨x, k, hxk, hcallk, le_rfl⟩
-      have haw := D.hrun.awake_of_call x k hxk hcallk
-      rcases D.hawake x (tr.time k) (by linarith) hz hxz haw with hA₀ | hW
-      · exact absurd ((hinv (k + 1)).votes x k (Nat.lt_succ_self k) e hv (hs ▸ hslot.1)
-          (hs ▸ hslot.2) (Or.inr hA₀)) hne
-      · exact Or.inr hW
-    exact (Set.ncard_le_ncard hO (Set.toFinite _)).trans_lt
-      ((D.hopponentsK D.r (by omega) hrk.2
-        (by obtain ⟨x, i, hx, hc, ht⟩ := hcall
-            exact ⟨x, i, hx, hc, by linarith⟩)).trans_le
-        (Set.ncard_le_ncard hA (Set.toFinite _)))
-  exact fun d hd => hmaj.anti_time D.hrun.antitone hd
+  have hext : ∀ x ∈ D.A₀, ∀ k e, HVoteAt tr H x k e → e.msg.slot = D.r →
+      AC.VoteExtends (tr.HonestBlocksAt H) e.msg D.P := fun x hx k e hv hs =>
+    (hinv (k + 1)).votes x k (Nat.lt_succ_self k) e hv (by omega) (by omega) (Or.inr hx)
+  refine fun d hd => ExtendingMajorityAt.anti_time D.hrun.antitone hd ?_
+  rw [extendingMajorityAt_iff]
+  have hA : D.K.committee D.r ∩ D.A₀ ⊆ ExtendingCastersAt tr H D.P D.r D.z := by
+    intro x hx
+    obtain ⟨haw, hjn⟩ := restored_holder_ready D hx.2 hcall
+    obtain ⟨k, e, hv, hs, -⟩ := vote_of_awake_joined_at_with D
+      (D.hrun.antitone hrz (D.hA₀ hx.2)) hx.1 haw hjn
+    exact extendingCastersAt_iff.2 ⟨D.hA₀ hx.2, k, e, hv, hs, hext x hx.2 k e hv hs⟩
+  have hO : D.K.committee D.r ∩ OpponentsAt tr H D.P D.r D.z ⊆
+      D.K.committee D.r ∩ ((H D.z)ᶜ ∪ D.W) := by
+    rintro x ⟨hxK, hx⟩
+    refine ⟨hxK, (opponentsAt_iff.1 hx).imp_right ?_⟩
+    rintro ⟨hxz, k, e, hv, hs, hne⟩
+    obtain ⟨hxk, ℓ, hc⟩ := hVoteAt_iff.mp hv
+    have hsl := (SleepyKernel.castAt_spec_at D.hrun D.acRun hxk hc).2.1
+    have hte := (SleepyKernel.cast_head_fcRoot_at D.hrun D.acRun hxk hc).2
+    have hts := (AC.ts_le_iff_le_slot sp (D.hrun.time_nonneg k) D.r).mpr (by omega)
+    rw [hs] at hte
+    have hcallk : tr.IsCall x k := ⟨_, projAC_callAt.mp hc.1⟩
+    exact (D.hawake x (tr.time k) (by linarith [D.ha])
+      (D.hzc _ (by linarith) ⟨x, k, hxk, hcallk, le_rfl⟩) hxz
+      (D.hrun.awake_of_call x k hxk hcallk)).resolve_left fun h => hne (hext x h k e hv hs)
+  obtain ⟨x, i, hx, hc, ht⟩ := hcall
+  exact (Set.ncard_le_ncard hO).trans_lt ((D.hopponentsK D.r (by omega) hrk.2
+    ⟨x, i, hx, hc, by linarith⟩).trans_le (Set.ncard_le_ncard hA))
 
 end Consensus.Goldilocks.Compose.Growing
 
