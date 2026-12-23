@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
 
@@ -45,18 +46,6 @@ theorem OwnFor.nil {sp : Goldilocks.AC.ACParams} (d : Option Duty) :
 theorem OwnFor.append {sp : Goldilocks.AC.ACParams} {d : Option Duty} {l₁ l₂ : List (LogEntry sp)}
     (h₁ : OwnFor d l₁) (h₂ : OwnFor d l₂) : OwnFor d (l₁ ++ l₂) := fun e he =>
   (List.mem_append.mp he).elim (h₁ e) (h₂ e)
-
-theorem ingestLog_origin (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
-    ∀ e ∈ (ingestLog L o ds origin).2, e.origin = origin := by
-  classical
-  intro e he
-  unfold ingestLog at he
-  repeat' split at he
-  all_goals (try simp only [apply_ite Prod.snd] at he)
-  all_goals (try split_ifs at he)
-  all_goals first
-    | exact absurd he List.not_mem_nil
-    | (obtain ⟨c, -, rfl⟩ := List.mem_map.mp he; rfl)
 
 theorem ingestLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
     (d : Option Duty) (h : ∀ d' o' b, origin = .own d' o' b → d' = d) :
@@ -94,9 +83,9 @@ theorem processLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (origin : Origi
 
 theorem recordOwnLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) :
     OwnFor d (recordOwnLog L o ds d).2 :=
-  recordOwnLog_ind (Q := fun _ ℓ => OwnFor d ℓ)
-    (ingestLog_ownFor _ _ _ _ d fun _ _ _ h => by cases h; rfl) (fun _ _ h => h)
-    (fun k U _ h => h.append (retryLog_ownFor d k U))
+  have ⟨_, h, hr⟩ := recordOwnLog_first L o ds d
+  h ▸ (ingestLog_ownFor _ _ _ _ d fun _ _ _ h => by cases h; rfl).append
+    fun e he _ _ _ ho => (hr e he _ _ _ ho).1
 
 theorem actLog_ownFor (L : Local ep p) (d : Duty) (d₀ : Option Duty) :
     OwnFor d₀ (actLog L d).2 := by
@@ -258,33 +247,13 @@ theorem ingestLog_block_index (L : Local ep p) (o : Object p.n) (ds) (origin : O
          | (unfold Goldilocks.Node.onMessage at h; simp at h)
          | (unfold Goldilocks.Node.onAttestation at h; simp at h))
 
-theorem retryLog_origin (k : Nat) (L : Local ep p) :
-    ∀ e ∈ (retryLog k L).2, ∃ o, e.origin = .retry o := by
-  classical
-  induction k generalizing L with
-  | zero => intro e he; cases he
-  | succ k ih =>
-    unfold retryLog
-    split
-    · intro e he; cases he
-    · rename_i x _
-      intro e he
-      rcases List.mem_append.mp he with he | he
-      · exact ⟨_, ingestLog_origin {L with pending := L.pending.erase x} _ _ _ e he⟩
-      · exact ih (release (ingestLog {L with pending := L.pending.erase x} x.1 x.2
-          (.retry x.1)).1) e he
-
 /-- A direct own entry of recording `o` comes from ingesting `o`. -/
 theorem recordOwnLog_direct (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) {e}
     (he : e ∈ (recordOwnLog L o ds d).2) {d' o'} (ho : e.origin = .own d' o' true) :
     e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 := by
-  have hr : ∀ k (L' : Local ep p), e ∈ (retryLog k L').2 → False := by
-    intro k L' h
-    obtain ⟨_, h''⟩ := retryLog_origin k L' e h
-    rw [ho] at h''; cases h''
-  exact recordOwnLog_ind (Q := fun _ ℓ => e ∈ ℓ →
-      e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2) id (fun _ _ h => h)
-    (fun k U _ h he => (List.mem_append.mp he).elim h fun he => (hr k U he).elim) he
+  obtain ⟨_, h, hr⟩ := recordOwnLog_first L o ds d
+  rw [h] at he
+  exact (List.mem_append.mp he).resolve_right fun he => by cases (hr e he _ _ _ ho).2
 
 section Engine
 
@@ -407,24 +376,17 @@ theorem dutyStepLog_propose_refused (y : V) (nd : EngineNode ep E) (s : Nat) {e}
     dutyStepLog_propose_block ρ y nd s he ho hc
   exact ⟨choice, h, by rw [hR], i, digest, k, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
-/-- Recording an item object logs its ingest, then retries. -/
-theorem recordOwnLog_item (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) : ∃ k L',
-    (recordOwnLog L o ds d).2 = (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 ++
-      (retryLog k L').2 :=
-  ⟨_, _, rfl⟩
-
 theorem recordOwnLog_block_index {L : Local ep p} {o : Object p.n} {ds} {d : Option Duty}
     {q : Nat} {e} (hq : (recordOwnLog L o ds d).2[q]? = some e)
     {d' o'} (ho : e.origin = .own d' o' true) {B : Beacon p.n}
     {acc : Bool} (hc : e.cut = .fg (.block B acc)) : q = 0 := by
-  obtain ⟨k, L', h2⟩ := recordOwnLog_item L o ds d
+  obtain ⟨_, h2, hr⟩ := recordOwnLog_first L o ds d
   rw [h2] at hq
   by_cases hlt : q < (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2.length
   · rw [List.getElem?_append_left hlt] at hq
     exact ingestLog_block_index _ _ _ _ hq hc
   · rw [List.getElem?_append_right (by omega)] at hq
-    obtain ⟨_, hr⟩ := retryLog_origin k L' e (List.mem_of_getElem? hq)
-    rw [ho] at hr; cases hr
+    cases (hr e (List.mem_of_getElem? hq) _ _ _ ho).2
 
 theorem releaseAllLog_single_eq (y : V) (d : Option Duty) (nd : EngineNode ep E) (c) :
     (releaseAllLog ρ y d nd [c]).2 = (recordOwnLog nd.st c (Model.digests ρ.hash c) d).2 ∨

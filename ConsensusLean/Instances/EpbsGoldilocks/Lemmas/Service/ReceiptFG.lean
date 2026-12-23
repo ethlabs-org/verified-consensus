@@ -7,6 +7,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -107,11 +108,8 @@ theorem mem_receive_seen_fg (L : Local ep p) (t : Time)
 theorem mem_recordOwn_seen_fg (L : Local ep p) {o : Object p.n} (ds : List (Item p.n × Nat))
     {a : Goldilocks.FG.Att p.n} (hm : o.msg = .data (.fg a)) : o ∈ (recordOwn L o ds).seen := by
   classical
-  exact Family.recordOwn_ind (Q := fun U => o ∈ U.seen)
-    ((mem_ingest_seen_fg (noteProposals L [o] ds) ds hm).resolve_right
-      (CallLog.not_futureSlot_of_fg hm))
-    (fun U h => (FGProjection.Calls.seen_release U).symm ▸ h)
-    (fun k U h => (retry_seen_sub_time k U).1 h)
+  exact seen_recordOwn_of_ingest ((mem_ingest_seen_fg (noteProposals L [o] ds) ds hm).resolve_right
+    (CallLog.not_futureSlot_of_fg hm))
 
 end Local
 

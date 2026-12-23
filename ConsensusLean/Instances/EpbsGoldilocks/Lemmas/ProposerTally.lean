@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 import ConsensusLean.Lemmas.Model.DutyFold
@@ -13,7 +14,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 -- The proposal-duty facts share the private run invariants (`NoItems`, `NoProposerAppend`).
-set_option linter.style.longFile 1800
+set_option linter.style.longFile 1700
 
 /-! # The walk recorded by a proposal duty -/
 
@@ -282,53 +283,18 @@ private theorem SamplesAtTime.trans {L U W : Family.Local ep p}
     (h : SamplesAtTime L U) (h' : SamplesAtTime U W) : SamplesAtTime L W :=
   ⟨h.1.trans (h.2 ▸ h'.1), h'.2.trans h.2⟩
 
-private theorem samples_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) :
-    SamplesAtTime L (Family.ingest L o ds) :=
-  Family.ingest_ind (Q := SamplesAtTime L) (.of_eq rfl rfl) (fun _ _ _ _ _ => (.of_eq rfl rfl))
-    (fun _ _ => (.of_eq rfl rfl)) (fun _ m _ _ _ _ => ⟨samples_onMessage L m, rfl⟩)
-    (fun _ _ _ _ _ _ _ => (.of_eq rfl rfl))
-    (fun _ B d _ _ _ _ => .of_eq (samples_onBlock (Family.declared L d) B).symm rfl)
-
-private theorem samples_release (L : Family.Local ep p) :
-    SamplesAtTime L (Family.release L) := by
-  simp only [Family.release]; split <;> exact .of_eq rfl rfl
-
-private theorem samples_retry (L : Family.Local ep p) (k : Nat) :
-    SamplesAtTime L (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact .of_eq rfl rfl
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact .of_eq rfl rfl
-    · rename_i e he
-      let U := {L with pending := L.pending.erase e}
-      exact ((.of_eq rfl rfl : SamplesAtTime L U).trans
-        ((samples_ingest U e.1 e.2).trans (samples_release _))).trans (ih _)
-
-private theorem samples_foldl {α : Type} (L : Family.Local ep p) (xs : List α)
-    (f : Family.Local ep p → α → Family.Local ep p)
-    (h : ∀ L x, SamplesAtTime L (f L x)) : SamplesAtTime L (xs.foldl f L) := by
-  induction xs generalizing L with
-  | nil => exact .of_eq rfl rfl
-  | cons x xs ih => exact (h L x).trans (ih _)
-
-private theorem samples_process (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) :
-    SamplesAtTime L (Family.process L o ds) :=
-  (.of_eq rfl rfl : SamplesAtTime L (Family.noteProposals L o.parts ds)).trans
-    (samples_foldl _ _ _ fun U x =>
-      ((samples_ingest U x ds).trans (samples_release _)).trans (samples_retry _ _))
+/-- Every step of handling an object keeps the observations, and stamps a new one now. -/
+private theorem samples_inv (L : Family.Local ep p) : LocalInv AnyObj (SamplesAtTime L) where
+  pending _ _ _ := trivial
+  step {U _ _} s h := by
+    cases s with
+    | message o m => exact h.trans ⟨samples_onMessage U m, rfl⟩
+    | block o ds B d => exact h.trans (.of_eq (samples_onBlock (Family.declared U d) B).symm rfl)
+    | _ => exact h
 
 private theorem samples_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
-    SamplesAtTime L (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (Q := SamplesAtTime L)
-    ((.of_eq rfl rfl : SamplesAtTime L (Family.noteProposals L [o] ds)).trans
-      (samples_ingest _ o ds))
-    (fun U h => h.trans (samples_release U)) (fun k U h => h.trans (samples_retry U k))
+    SamplesAtTime L (Family.recordOwn L o ds) := (samples_inv L).recordAny (.of_eq rfl rfl)
 
 private theorem samples_tick (L : Family.Local ep p) (t : Time) :
     (Family.act L (.tick t)).1.node.ac.observations = L.node.ac.observations := by
@@ -363,10 +329,10 @@ private theorem samples_act (L : Family.Local ep p) (d : Duty) :
   have h : SamplesAtTime {L with time := dutyTime L d} (Family.act L d).1 := by
     cases d with
     | receive t =>
-      exact samples_foldl {L with time := t, inbox := []} L.inbox
-        (fun U (o,ds) => Family.process U o ds) (fun U (o,ds) => samples_process U o ds)
-    | release => exact samples_release L
-    | retry => exact samples_retry _ _
+      exact (samples_inv _).receive (L := {L with time := t, inbox := []}) (.of_eq rfl rfl)
+        fun _ _ _ _ => trivial
+    | release => exact (samples_inv L).release (.of_eq rfl rfl)
+    | retry => exact (samples_inv L).retry _ (.of_eq rfl rfl)
     | offer s => simp only [Family.act]; split <;> exact .of_eq rfl rfl
     | attest =>
       simp only [Family.act]
@@ -391,7 +357,7 @@ private theorem samples_act (L : Family.Local ep p) (d : Duty) :
 theorem observations_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
     L.node.ac.observations ⊆ (Family.ingest L o ds).node.ac.observations :=
-  (samples_ingest L o ds).1.1
+  ((samples_inv L).ingest (.of_eq rfl rfl) trivial).1.1
 
 /-- A duty never drops a payload observation. -/
 theorem observations_act (L : Family.Local ep p) (d : Duty) :
@@ -522,49 +488,18 @@ private theorem NoProposerAppend.onBlock (L : Family.Local ep p) (B : Beacon p.n
     exact ⟨xs ++ ys, by rw [hx,hy,hU,List.append_assoc], fun q hq =>
       (List.mem_append.mp hq).elim (hxs q) (hys q)⟩
 
-private theorem NoProposerAppend.ingest (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.ingest L o ds) :=
-  Family.ingest_ind (Q := NoProposerAppend L) (.of_eq rfl) (fun _ _ _ _ _ => (.of_eq rfl))
-    (fun _ _ => (.of_eq rfl)) (fun _ m _ _ _ _ => NoProposerAppend.onMessage L m)
-    (fun _ _ _ _ _ _ _ => (.of_eq rfl))
-    (fun _ B d _ _ _ _ => NoProposerAppend.onBlock (Family.declared L d) B)
-
-private theorem NoProposerAppend.release (L : Family.Local ep p) :
-    NoProposerAppend L (Family.release L) := by
-  simp only [Family.release]
-  split <;> exact .of_eq rfl
-
-private theorem NoProposerAppend.retry (L : Family.Local ep p) (k : Nat) :
-    NoProposerAppend L (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact .refl L
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact .refl L
-    · rename_i e he
-      let U := {L with pending := L.pending.erase e}
-      exact ((.of_eq rfl : NoProposerAppend L U).trans
-        ((ingest U e.1 e.2).trans (release _))).trans (ih _)
-
-private theorem NoProposerAppend.foldl {α : Type} (L : Family.Local ep p) (xs : List α)
-    (f : Family.Local ep p → α → Family.Local ep p) (h : ∀ L x, NoProposerAppend L (f L x)) :
-    NoProposerAppend L (xs.foldl f L) := by
-  induction xs generalizing L with
-  | nil => exact .refl L
-  | cons x xs ih => exact (h L x).trans (ih _)
-
-private theorem NoProposerAppend.process (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.process L o ds) :=
-  (.of_eq rfl : NoProposerAppend L (Family.noteProposals L o.parts ds)).trans
-    (foldl _ _ _ fun U x => ((ingest U x ds).trans (release _)).trans (retry _ _))
+private theorem noProposerAppend_inv (L : Family.Local ep p) :
+    LocalInv AnyObj (NoProposerAppend L) where
+  pending _ _ _ := trivial
+  step {U _ _} s h := by
+    cases s with
+    | message o m => exact h.trans (NoProposerAppend.onMessage U m)
+    | block o ds B d => exact h.trans (NoProposerAppend.onBlock (Family.declared U d) B)
+    | _ => exact h
 
 private theorem NoProposerAppend.recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (Q := NoProposerAppend L)
-    ((.of_eq rfl : NoProposerAppend L (Family.noteProposals L [o] ds)).trans (ingest _ o ds))
-    (fun U h => h.trans (release U)) (fun k U h => h.trans (retry U k))
+  (noProposerAppend_inv L).recordAny (.refl L)
 
 private theorem NoProposerAppend.act_tail (L : Family.Local ep p) (d : Duty)
     (hd : ∀ s, d ≠ .propose s) (ht : ∀ t, d ≠ .tick t) :
@@ -573,10 +508,10 @@ private theorem NoProposerAppend.act_tail (L : Family.Local ep p) (d : Duty)
   | propose s => exact (hd s rfl).elim
   | tick t => exact (ht t rfl).elim
   | receive t =>
-    exact ((.of_eq rfl : NoProposerAppend L {L with time := t, inbox := []}).trans
-      (foldl _ _ _ fun _ _ => process _ _ _)).trans (.of_eq rfl)
-  | release => exact (release L).trans (.of_eq rfl)
-  | retry => exact retry _ _
+    exact (noProposerAppend_inv L).receive (L := {L with time := t, inbox := []}) (.of_eq rfl)
+      fun _ _ _ _ => trivial
+  | release => exact (noProposerAppend_inv L).release (.refl L)
+  | retry => exact (noProposerAppend_inv L).retry _ (.refl L)
   | offer s => simp only [Family.act]; split <;> exact .of_eq rfl
   | attest =>
     simp only [Family.act]
@@ -602,52 +537,14 @@ private theorem noItems_transition {L : Family.Local ep p} (h : NoItems L) (r) :
     obtain ⟨_, _, he⟩ := List.mem_map.mp hi
     cases he
 
-private theorem noItems_ingest {L : Family.Local ep p} (h : NoItems L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.ingest L o ds) :=
-  Family.ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
-  (fun _ _ _ _ _ r => noItems_transition (L := {L with seen := o :: L.seen, relay := r}) h _)
-    (fun _ _ _ _ _ _ _ => h)
-    (fun _ _ d _ _ _ _ =>
-      noItems_transition (L := Family.declared {L with seen := o :: L.seen} d) h _)
-
-private theorem noItems_release {L : Family.Local ep p} (h : NoItems L) :
-    NoItems (Family.release L) := by
-  intro i cs hi
-  simp only [Family.release] at hi
-  split at hi
-  · exact h i cs hi
-  · exact h i cs (by simpa using hi)
-
-private theorem noItems_retry {L : Family.Local ep p} (h : NoItems L) (k : Nat) :
-    NoItems (Family.retry k L) := by
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · apply ih
-      apply noItems_release
-      apply noItems_ingest
-      exact h
-
-private theorem noItems_foldl {α : Type} {L : Family.Local ep p} (h : NoItems L) (xs : List α)
-    (f : Family.Local ep p → α → Family.Local ep p) (hstep : ∀ L x, NoItems L → NoItems (f L x)) :
-    NoItems (xs.foldl f L) := by
-  induction xs generalizing L with
-  | nil => exact h
-  | cons x xs ih => exact ih (hstep L x h)
-
-private theorem noItems_process {L : Family.Local ep p} (h : NoItems L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.process L o ds) := by
-  have hR : NoItems (Family.noteProposals L o.parts ds) := h
-  exact noItems_foldl hR _ _ fun _ x hU =>
-    noItems_retry (noItems_release (noItems_ingest hU x ds)) _
+private theorem noItems_inv : DutyInv (ep := ep) (p := p) AnyObj NoItems :=
+  .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h) (fun _ _ _ h => h)
+    (fun _ _ h => h) (fun _ r _ h => noItems_transition h r)
+    (fun _ h i cs hi => h i cs (by simpa using hi)) fun _ _ _ => trivial
 
 private theorem noItems_recordOwn {L : Family.Local ep p} (h : NoItems L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (noItems_ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => noItems_release h) (fun k _ h => noItems_retry h k)
+  noItems_inv.recordAny h
 
 private theorem noItems_act {L : Family.Local ep p} (h : NoItems L) (d : Duty) :
     NoItems (Family.act L d).1 ∧
@@ -664,18 +561,18 @@ private theorem noItems_act {L : Family.Local ep p} (h : NoItems L) (d : Duty) :
   | receive t =>
     refine ⟨fun _ _ => List.not_mem_nil, fun _ i cs hi => ?_⟩
     rcases List.mem_append.mp hi with hi | hi
-    · exact noItems_foldl (L := {L with time := t, inbox := []}) (fun i cs => h i cs)
-        L.inbox _ (fun _ x hU => noItems_process hU x.1 x.2) i cs hi
+    · exact noItems_inv.receive (L := {L with time := t, inbox := []}) h
+        (fun _ _ _ _ => trivial) i cs hi
     · exact Family.not_mem_forwards_item hi
   | release =>
     refine ⟨fun _ _ => List.not_mem_nil, fun _ i cs hi => ?_⟩
     rcases List.mem_append.mp hi with hi | hi
-    · exact noItems_release h i cs hi
+    · exact noItems_inv.release h i cs hi
     · exact Family.not_mem_forwards_item hi
   | retry =>
     refine ⟨fun _ _ => List.not_mem_nil, fun _ i cs hi => ?_⟩
     rcases List.mem_append.mp hi with hi | hi
-    · exact noItems_retry h _ i cs hi
+    · exact noItems_inv.retry _ h i cs hi
     · exact Family.not_mem_forwards_item hi
   | offer s => simp only [Family.act]; split <;> exact ⟨h, fun _ _ _ => by simp⟩
   | attest =>

@@ -230,7 +230,7 @@ theorem Receipts.trans {L U W : Local ep p} (h : Receipts L U) (hu : Receipts U 
     exact ⟨u, hu.2.2.2.1 hu'⟩
   · exact hu.2.2.2.2.1 x hx hU
 
-private theorem receipts_message (L : Local ep p) (origin) (m : Message p.n) :
+theorem receipts_message (L : Local ep p) (origin) (m : Message p.n) :
     Receipts L (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) := by
   classical
   have h : (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)).node.ac.envelopes =

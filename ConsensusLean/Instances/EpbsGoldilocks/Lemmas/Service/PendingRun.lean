@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 import ConsensusLean.Lemmas.Model.Canonical.Inject
@@ -438,9 +439,6 @@ theorem SlotBoundAt.of_sub {L U : Local ep p} {t : Time} (h : SlotBoundAt L t)
 theorem SlotBoundAt.receive_start {L : Local ep p} {t : Time} (h : SlotBoundAt L t) :
     SlotBound ({L with time := t, inbox := []} : Local ep p) := h
 
-theorem SlotBound.noteProposals {L : Local ep p} (h : SlotBound L) (os)
-    (ds : List (Item p.n × Nat)) : SlotBound (Family.noteProposals L os ds) := h
-
 theorem SlotBound.of_sub {L U : Local ep p} (h : SlotBound L) (hq : U.pending ⊆ L.pending)
     (ht : (params L).slot L.time ≤ (params U).slot U.time) : SlotBound U :=
   fun q hq' i hi => (h q (hq hq') i hi).trans ht
@@ -449,97 +447,28 @@ theorem SlotBound.of_eq {L U : Local ep p} (h : SlotBound L) (hq : U.pending = L
     (ht : U.time = L.time) : SlotBound U :=
   h.of_sub (hq ▸ List.Subset.refl _) (ht ▸ le_rfl)
 
-theorem SlotBound.ingest {L : Local ep p} (h : SlotBound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : SlotBound (Family.ingest L o ds) := by
+/-- Every step of the node keeps `SlotBound`: an object of a later slot is not deferred. -/
+theorem slotBound_inv : DutyInv (ep := ep) (p := p) AnyObj SlotBound := by
   classical
-  by_cases hm : missingDependency L o
-  · by_cases hw : Forwarding o
-    · unfold Family.ingest; simp only [hw, ite_true]; exact h
-    by_cases hs : o ∈ L.seen
-    · unfold Family.ingest; simp only [hw, hs, ite_true, ite_false]; exact h
-    by_cases hf : futureSlot L o
-    · unfold Family.ingest; simp only [hw, hs, hf, ite_true, ite_false]; exact h
-    unfold Family.ingest
-    simp only [hw, hs, hf, hm, ite_true, ite_false]
-    intro q hq i hi
-    change q ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) at hq
-    split at hq
-    · exact h q hq i hi
-    · rcases List.mem_append.mp hq with hq | hq
-      · exact h q hq i hi
-      · obtain rfl := List.mem_singleton.mp hq
-        exact Nat.le_of_not_lt fun hlt => hf (Or.inr (Or.inr ⟨i, hi, hlt⟩))
-  · exact h.of_eq (ingest_pending_of_not_missing L ds hm) (ingest_time L o ds)
-
-theorem SlotBound.release {L : Local ep p} (h : SlotBound L) : SlotBound (Family.release L) :=
-  h.of_eq (release_pending L) (release_time L)
-
-theorem SlotBound.retry (k : Nat) {L : Local ep p} (h : SlotBound L) :
-    SlotBound (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      have h' : SlotBound {L with pending := L.pending.erase e} :=
-        h.of_sub (List.erase_subset) le_rfl
-      exact ih (h'.ingest _ _).release
-
-theorem SlotBound.process {L : Local ep p} (h : SlotBound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : SlotBound (Family.process L o ds) := by
-  unfold Family.process
-  have h' : SlotBound (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := SlotBound) _ _ h'
-  intro U hu x _
-  exact (hu.ingest x ds).release.retry _
+  refine .of_queues (fun _ _ _ _ _ _ h => h) (fun _ hd hpd h q hq i hi => ?_)
+    (fun _ _ h => h.of_sub List.erase_subset le_rfl) (fun _ hpd _ h => h.of_sub hpd le_rfl)
+    (fun _ _ h => h) (fun _ _ _ h => h) (fun _ h => h) fun _ _ _ => trivial
+  rcases (hpd q).mp hq with hq | rfl
+  · exact h q hq i hi
+  · exact Nat.le_of_not_lt fun hlt => hd (.inr (.inr (.inr (.inr ⟨i, hi, hlt⟩))))
 
 theorem SlotBound.recordOwn {L : Local ep p} (h : SlotBound L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : SlotBound (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (SlotBound.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
+  slotBound_inv.recordAny h
 
 theorem SlotBound.act_receive {L : Local ep p} {t : Time} (hd : SlotBoundAt L t) :
-    SlotBound (Family.act L (.receive t)).1 := by
-  have h₀ : SlotBound ({L with time := t, inbox := []} : Local ep p) := hd
-  have : SlotBound (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-      ({L with time := t, inbox := []} : Local ep p)) := by
-    apply List.foldlRecOn (motive := SlotBound) _ _ h₀
-    intro U hU e _
-    exact hU.process e.1 e.2
-  exact SlotBound.of_eq this rfl rfl
+    SlotBound (Family.act L (.receive t)).1 :=
+  slotBound_inv.receive (L := {L with time := t, inbox := []}) hd fun _ _ _ _ => trivial
 
 /-- **Every duty keeps `SlotBound`**, given that queued items are not later than `.receive t`. -/
 theorem SlotBound.act {L : Local ep p} (h : SlotBound L) (d : Duty)
-    (hd : ∀ t, d = .receive t → SlotBoundAt L t) : SlotBound (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact SlotBound.of_eq (L := Family.retry L.pending.length L) (h.retry _) rfl rfl
-  | receive t =>
-    have h₀ : SlotBound ({L with time := t, inbox := []} : Local ep p) := hd t rfl
-    have : SlotBound (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)) := by
-      apply List.foldlRecOn (motive := SlotBound) _ _ h₀
-      intro U hU e _
-      exact hU.process e.1 e.2
-    exact SlotBound.of_eq this rfl rfl
-  | tick t => exact h.of_eq rfl rfl
-  | release => exact SlotBound.of_eq (L := Family.release L) h.release rfl rfl
-  | propose s => simp only [Family.act]; split <;> exact h.of_eq rfl rfl
-  | offer s => simp only [Family.act]; split <;> exact h.of_eq rfl rfl
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h.of_eq rfl rfl
-      · split
-        · exact h.of_eq rfl rfl
-        · exact h.of_eq rfl rfl
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
+    (hd : ∀ t, d = .receive t → SlotBoundAt L t) : SlotBound (Family.act L d).1 :=
+  slotBound_inv.act_state (fun _ h => h) h d fun t ht => ⟨hd t ht, fun _ _ _ _ => trivial⟩
 
 /-! ## One handler at a time -/
 

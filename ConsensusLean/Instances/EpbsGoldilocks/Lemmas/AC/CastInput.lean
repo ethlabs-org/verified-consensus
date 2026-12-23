@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
@@ -881,26 +882,33 @@ private theorem corr_congr {L U : Local ep p} (h : Corr L)
   ⟨bc_congr h.1 hf hb, h.2.1.keep (by rw [hf]) hd, AC.nodeChain_keep h.2.2.1 hf hl,
     (deferredItems_iff _).mpr fun x hx => (deferredItems_iff _).mp h.2.2.2 x (hp x hx)⟩
 
+private theorem decl_inv (L : Local ep p) :
+    DutyInv (ep := ep) (p := p) AnyObj DeclCorrespondence :=
+  declCorrespondence_inv (Nat.zero_lt_of_lt L.key.isLt)
+
 private theorem Corr.ingest {L : Local ep p} (h : Corr L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : Corr (Family.ingest L o ds) :=
-  ⟨h.1.ingest o ds, h.2.1.ingest o ds, nodeChain_ingest h.2.2.1 o ds, h.2.2.2.ingest o ds⟩
+  ⟨h.1.ingest o ds, (decl_inv L).ingest h.2.1 trivial, nodeChain_ingest h.2.2.1 o ds,
+    h.2.2.2.ingest o ds⟩
 
 private theorem Corr.release {L : Local ep p} (h : Corr L) : Corr (Family.release L) :=
-  ⟨h.1.release, h.2.1.release, nodeChain_release h.2.2.1, h.2.2.2.release⟩
+  ⟨h.1.release, (decl_inv L).release h.2.1, nodeChain_release h.2.2.1, h.2.2.2.release⟩
 
 private theorem Corr.retry {L : Local ep p} (h : Corr L) (k : Nat) : Corr (Family.retry k L) :=
-  ⟨h.1.retry k, h.2.1.retry k, nodeChain_retry h.2.2.1 k, h.2.2.2.retry k⟩
+  ⟨h.1.retry k, (decl_inv L).retry k h.2.1, nodeChain_retry h.2.2.1 k, h.2.2.2.retry k⟩
 
 private theorem Corr.process {L : Local ep p} (h : Corr L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : Corr (Family.process L o ds) :=
-  ⟨h.1.process o ds, h.2.1.process o ds, nodeChain_process h.2.2.1 o ds, h.2.2.2.process o ds⟩
+  ⟨h.1.process o ds, (decl_inv L).process h.2.1 fun _ _ => trivial,
+    nodeChain_process h.2.2.1 o ds, h.2.2.2.process o ds⟩
 
 private theorem Corr.act {L : Local ep p} (h : Corr L) (d : Duty) : Corr (Family.act L d).1 :=
-  ⟨h.1.act d, h.2.1.act d, nodeChain_act h.2.2.1 d, h.2.2.2.act d⟩
+  ⟨h.1.act d, (decl_inv L).act_state (fun _ h => h.keep rfl rfl) h.2.1 d fun _ _ =>
+    ⟨h.2.1.keep rfl rfl, fun _ _ _ _ => trivial⟩, nodeChain_act h.2.2.1 d, h.2.2.2.act d⟩
 
 private theorem Corr.recordOwn {L : Local ep p} (h : Corr L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : Corr (Family.recordOwn L o ds) :=
-  ⟨h.1.recordOwn o ds, h.2.1.recordOwn o ds, nodeChain_recordOwn h.2.2.1 o ds,
+  ⟨h.1.recordOwn o ds, (decl_inv L).recordAny h.2.1, nodeChain_recordOwn h.2.2.1 o ds,
     h.2.2.2.recordOwn o ds⟩
 
 /-- The erased frame of a node with the node chain is anchored at its root. -/

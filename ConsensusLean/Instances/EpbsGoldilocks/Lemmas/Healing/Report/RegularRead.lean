@@ -41,7 +41,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The node read after a regular close -/
 
@@ -98,65 +98,26 @@ private theorem late_block_record {sp : Goldilocks.AC.ACParams}
   unfold U
   split <;> rfl
 
-private theorem late_ingest_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (ingest L o ds) = closeFields L :=
-  ingest_ind (Q := fun U => closeFields U = closeFields L) rfl (fun _ _ _ _ _ => rfl)
-    (fun _ _ => rfl)
-    (fun _ m _ _ _ _ => Prod.ext (CallLog.late_message_locks L.node L.key m ht)
-      (Prod.ext (late_message_record L.node L.key m ht) rfl))
-    (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => Prod.ext (CallLog.late_block_locks (declared L d).node L.key B ht)
-      (Prod.ext (late_block_record (declared L d).node L.key B ht) rfl))
-
-private theorem release_fields (L : Local ep p) : closeFields (release L) = closeFields L := by
-  unfold release
-  dsimp only
-  split <;> rfl
-
-private theorem late_retry_fields (n : Nat) (L : Local ep p)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (retry n L) = closeFields L := by
-  classical
-  induction n generalizing L with
-  | zero => rfl
-  | succ n ih =>
-    unfold retry
-    split
-    · rfl
-    · rename_i e _
-      let S : Local ep p := {L with pending := L.pending.erase e}
-      let U := release (ingest S e.1 e.2)
-      have h : closeFields U = closeFields L :=
-        (release_fields _).trans (late_ingest_fields S e.1 e.2 ht)
-      exact (ih U (by rwa [show U.time = L.time from congrArg (Prod.snd ∘ Prod.snd) h])).trans h
-
-private theorem late_ingest_release_fields (L : Local ep p) (o : Wire.Object p.n) (ds) (n : Nat)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (retry n (release (ingest L o ds))) = closeFields L := by
-  let U := release (ingest L o ds)
-  have h : closeFields U = closeFields L :=
-    (release_fields _).trans (late_ingest_fields L o ds ht)
-  exact (late_retry_fields n U
-    (by rwa [show U.time = L.time from congrArg (Prod.snd ∘ Prod.snd) h])).trans h
-
-private theorem late_process_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (process L o ds) = closeFields L := by
-  unfold process
-  refine List.foldlRecOn (motive := fun U => closeFields U = closeFields L) _ _ rfl ?_
-  intro U h x _
-  exact (late_ingest_release_fields U x ds _ (by rwa [show U.time = L.time from
-    congrArg (Prod.snd ∘ Prod.snd) h])).trans h
+/-- After the support cutoff, no step of handling an object writes a lock or the record. -/
+private theorem late_fields_inv {c} : LocalInv (ep := ep) (p := p) AnyObj fun L =>
+    (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time ∧ closeFields L = c where
+  pending _ _ _ := trivial
+  step {L _ _} s h := by
+    cases s with
+    | message o m =>
+      exact ⟨h.1, .trans (b := closeFields L)
+        (Prod.ext (CallLog.late_message_locks L.node L.key m h.1)
+          (Prod.ext (late_message_record L.node L.key m h.1) rfl)) h.2⟩
+    | block o ds B d =>
+      exact ⟨h.1, .trans (b := closeFields L)
+        (Prod.ext (CallLog.late_block_locks (declared L d).node L.key B h.1)
+          (Prod.ext (late_block_record (declared L d).node L.key B h.1) rfl)) h.2⟩
+    | _ => exact h
 
 private theorem late_recordOwn_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
     (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
     closeFields (recordOwn L o ds) = closeFields L :=
-  Family.recordOwn_ind (Q := fun U => closeFields U = closeFields L)
-    (late_ingest_fields (noteProposals L [o] ds) o ds ht)
-    (fun U h => (release_fields U).trans h)
-    (fun k U h => (late_retry_fields k U (by rwa [show U.time = L.time from
-      congrArg (Prod.snd ∘ Prod.snd) h])).trans h)
+  (late_fields_inv.recordAny ⟨ht, rfl⟩).2
 
 private theorem late_act_fields (L : Local ep p) (d : Duty)
     (hd : (∀ t, d ≠ .tick t) ∧ (∀ t, d = .receive t → t = L.time))
@@ -165,8 +126,8 @@ private theorem late_act_fields (L : Local ep p) (d : Duty)
   classical
   cases d with
   | tick t => exact (hd.1 t rfl).elim
-  | retry => exact late_retry_fields _ L ht
-  | release => exact release_fields L
+  | retry => exact (late_fields_inv.retry _ ⟨ht, rfl⟩).2
+  | release => exact (late_fields_inv.release ⟨ht, rfl⟩).2
   | offer s => unfold act; dsimp only; split <;> rfl
   | propose s =>
     unfold act
@@ -189,15 +150,8 @@ private theorem late_act_fields (L : Local ep p) (d : Duty)
       · split <;> rfl
   | receive t =>
     obtain rfl := hd.2 t rfl
-    let S : Local ep p := {L with inbox := []}
-    let step := fun (U : Local ep p) (x : Wire.Object p.n × List (Wire.Item p.n × Nat)) =>
-      process U x.1 x.2
-    have h : closeFields (L.inbox.foldl step S) = closeFields L := by
-      refine List.foldlRecOn (motive := fun U => closeFields U = closeFields L) _ _ rfl ?_
-      intro U hU x _
-      exact (late_process_fields U x.1 x.2 (by rwa [show U.time = L.time from
-        congrArg (Prod.snd ∘ Prod.snd) hU])).trans hU
-    exact h
+    exact (late_fields_inv.receive (L := {L with inbox := []}) ⟨ht, rfl⟩
+      fun _ _ _ _ => trivial).2
 
 private theorem tick_regular_tally {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
     {t : Time} {s : Nat} (self : Fin sp.n) (hjoin : AC.joined sp A t)
