@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -39,51 +40,20 @@ inductive LogStep (L : Local ep p) : Local ep p → List (LogEntry (params L)) �
 
 theorem ingestLog_step (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (g : Origin p.n) : LogStep L (ingestLog L o ds g).1 (ingestLog L o ds g).2 := by
-  classical
-  have ac {x} (h : o.msg = x) (hx : ∀ m, x ≠ .data (.ac m)) (m) : o.msg ≠ .data (.ac m) :=
-    fun hm => hx m (h.symm.trans hm)
-  have fg {x} (h : o.msg = x) (hx : ∀ a, x ≠ .data (.fg a)) (a) : o.msg ≠ .data (.fg a) :=
-    fun hm => hx a (h.symm.trans hm)
-  unfold ingestLog
-  dsimp only
-  split
-  · exact .own rfl
-  split
-  · exact .own rfl
-  split
-  · exact .own rfl
-  split
-  · exact .own rfl
-  split
-  · rename_i m hm
-    split
-    · refine .take o rfl ⟨fun m' h _ _ => ?_, fun a h => (fg hm nofun a h).elim⟩
-      cases hm.symm.trans h
-      exact ⟨_, List.mem_singleton_self _, _, rfl, rfl⟩
-    · rename_i hc
-      refine .take o rfl ⟨fun m' h ha hb => ?_, fun a h => (fg hm nofun a h).elim⟩
-      cases hm.symm.trans h
-      exact (hc ⟨ha, hb⟩).elim
-  · rename_i a ha
-    split
-    · refine .take o rfl ⟨fun m h => (ac ha nofun m h).elim, fun a' h _ _ _ => ?_⟩
-      cases ha.symm.trans h
-      exact ⟨_, List.mem_singleton_self _, rfl⟩
-    · rename_i hc
-      refine .take o rfl ⟨fun m h => (ac ha nofun m h).elim, fun a' h hs hw hb => ?_⟩
-      cases ha.symm.trans h
-      exact (hc ⟨hs, hw, hb⟩).elim
-  · rename_i b h₁ h₂ hb
-    exact .take o rfl ⟨fun m h => by cases hb.symm.trans h; exact (h₁ m rfl).elim,
-      fun a h => by cases hb.symm.trans h; exact (h₂ a rfl).elim⟩
-  · rename_i i hi
-    have h : ∀ ℓ, Handled (sp := params L) o ℓ := fun _ =>
-      ⟨fun m h => (ac hi nofun m h).elim, fun a h => (fg hi nofun a h).elim⟩
-    split
-    · split
-      · split <;> exact .take o rfl (h _)
-      · exact .take o rfl (h _)
-    · exact .take o rfl (h _)
+  refine ingestLog_cases (fun _ => .own rfl) (fun _ _ _ _ => .own rfl) (fun h _ => .take o rfl
+    ⟨fun m hm ha hc => (h.message m hm ha hc).elim,
+      fun a hm hs hw hc => (h.attestation a hm hs hw hc).elim⟩) ?_ ?_ ?_
+  · intro _ m hm _ _ r
+    refine .take o rfl ⟨fun m' h _ _ => ?_, fun a h => by cases hm.symm.trans h⟩
+    cases hm.symm.trans h
+    exact ⟨_, List.mem_singleton_self _, _, rfl, rfl⟩
+  · intro _ a ha _ _ _ r
+    refine .take o rfl ⟨fun m h => (by cases ha.symm.trans h), fun a' h _ _ _ => ?_⟩
+    cases ha.symm.trans h
+    exact ⟨_, List.mem_singleton_self _, rfl⟩
+  · intro _ B d hc S _ r c v
+    obtain ⟨i, _, _, _, hi, -⟩ := hc
+    exact .take o rfl ⟨fun m h => (by cases hi.symm.trans h), fun a h => (by cases hi.symm.trans h)⟩
 
 theorem release_seen (L : Local ep p) : (release L).seen = L.seen := by
   unfold release
