@@ -513,7 +513,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     duties := fun t => [.tick t] ++
       (if t > 0 ∧ t % (4*p.ΔAC) = 0 then [.propose (slot t)] else []) ++
       (if t % (4*p.ΔAC) = 2*p.ΔAC then [.offer (slot t+1)] else []) ++
-      [.receive t,.release,.attest,.retry]
+      [.receive t,.attest,.release,.retry]
     deliverDuties := fun t => [.receive t,.release]
     init := Family.init ep p
     clock := fun L t tx => {L with
