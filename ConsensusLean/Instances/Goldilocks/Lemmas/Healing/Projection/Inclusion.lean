@@ -6,7 +6,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 
 public section
 
@@ -23,42 +25,6 @@ acceptance relay, each FG acceptance followed by its `ac_on_block` at the next c
 namespace Consensus.Goldilocks.Healing
 
 open AC (ACParams Payload gbar)
-
-/-- Every block of an honest node's frame at a call is genesis (by root), or the node accepted
-it at that call or an earlier one. -/
-private theorem frame_root_or_accepted {sp : ACParams} {FGP : Type}
-    {H : Set (Fin sp.n)} {U : Set (AC.Blk sp.n FGP)} {tr : AC.GTrace sp FGP}
-    {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H)
-    {i : Nat} {ℓ : ACLabel (AC.goldilocksAC sp FGP)} (hc : tr.CallAt y i ℓ) :
-    ∀ B ∈ ℓ.frame.tree, B.root = sp.genesisRoot ∨ ∃ k ≤ i, tr.AcceptAt y k B := by
-  induction i using Nat.strong_induction_on generalizing ℓ with
-  | _ i ih =>
-    have step : ∀ Φ : AC.Frm sp.n FGP,
-        (AC.goldilocksAC sp FGP).CallOK U Φ (tr.time i) ℓ.call ℓ.frame →
-        (∀ B ∈ Φ.tree, B.root = sp.genesisRoot ∨ ∃ k ≤ i, tr.AcceptAt y k B) →
-        ∀ B ∈ ℓ.frame.tree, B.root = sp.genesisRoot ∨ ∃ k ≤ i, tr.AcceptAt y k B := by
-      intro Φ hok hv X hX
-      obtain ⟨-, hm⟩ := hok
-      generalize hcall : ℓ.call = c at hm
-      cases c with
-      | block B =>
-        rw [hm.1.tree_eq] at hX
-        rcases hX.1 with rfl | hX
-        · exact Or.inr ⟨i, le_rfl, ℓ, hc, hcall⟩
-        · exact hv X hX
-      | message m => exact hv X (hm.1 ▸ hX)
-      | tick => exact hv X (hm ▸ hX)
-      | proposal => exact hv X (hm ▸ hX)
-      | toFG => exact hv X (hm ▸ hX)
-      | restart => exact hv X (hm ▸ hX)
-    rcases hr.frameLaw y hy i ℓ hc with
-      ⟨-, Φ₀, ⟨htree, hroot, -, -, -⟩, -, hok⟩ | ⟨j, ℓ', hj, hc', -, hok⟩
-    · refine step Φ₀ hok fun B hB => ?_
-      rw [htree, Set.mem_singleton_iff] at hB
-      subst hB
-      exact Or.inl hroot
-    · exact step _ hok fun B hB =>
-        (ih j hj hc' B hB).imp_right fun ⟨k, hk, h⟩ => ⟨k, hk.trans hj.le, h⟩
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}
@@ -94,6 +60,27 @@ private theorem honest_proposal_of_tick {ini : Fin sp.n → (goldilocksNode sp).
   rw [Compose.projAC_state h hp, hst1, ht1']
   exact hr
 
+/-- An AC call of a tick's time, not a restart, that is not after the tick's `q`-th cut is one of
+the tick's cuts up to `q`: only restarts precede a tick at its time. -/
+private theorem tick_cut_of_le (hrun : GoldilocksRun proposer dg H tr ini)
+    {y : Fin sp.n} (hy : y ∈ H) {i j q x : Nat} {t : Time} {fgDue : Bool}
+    {ℓ : ACLabel (goldilocksNode sp)} {c : Cut (goldilocksNode sp)}
+    (hg : tr.GroupAt proposer dg y j t (.tick x fgDue))
+    (hq : (Node.exec proposer dg y (tr.state y j) t (.tick x fgDue)).2[q]? = some c)
+    (hc : tr.CallAt y i (.ac ℓ)) (ht : tr.time i = t) (hnr : ℓ.call ≠ .restart)
+    (hle : i ≤ j + q) :
+    ∃ q' ≤ q, (Node.exec proposer dg y (tr.state y j) t (.tick x fgDue)).2[q']? =
+      some (.ac ℓ) := by
+  have hji : j ≤ i := by
+    by_contra hlt
+    obtain ⟨ℓ', he, hr⟩ := Compose.before_tick hrun.toLocalRun hy ⟨x, fgDue, hg⟩ hc (by omega) ht
+    cases he
+    exact hnr hr
+  have hlen := (List.getElem?_eq_some_iff.1 hq).1
+  have hl := (hg.2.1 (i - j) (by omega)).2.2.2.2
+  rw [Nat.add_sub_cancel' hji, hc.2] at hl
+  exact ⟨i - j, by omega, List.getElem?_eq_some_iff.2 ⟨_, (Option.some.inj hl).symm⟩⟩
+
 /-- The AC projection of a Goldilocks run is driven (H.2 (run): clause (a) from the FG's
 acceptance tests, clause (b) from C0.4). -/
 theorem projection_driven_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
@@ -119,11 +106,8 @@ theorem projection_driven_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
         rw [htree, Set.mem_singleton_iff] at hX
         subst hX
         exact Or.inl hroot₀
-      · have hin : (goldilocksNode sp).FrameIn (tr.HonestBlocks H) ℓ'.frame := by
-          rcases hr.frameLaw y hy j ℓ' hc' with ⟨_, _, _, _, hok'⟩ | ⟨_, _, _, _, _, hok'⟩ <;>
-            exact hok'.1
-        exact ⟨ℓ'.frame, hok, hin.2, fun X hX => (frame_root_or_accepted hr hy hc' X hX).imp_right
-          fun ⟨k, hk, h⟩ => ⟨k, by omega, h⟩⟩
+      · exact ⟨ℓ'.frame, hok, (AC.frameIn_of_callAt hr hy hc').2, fun X hX =>
+          (AC.frame_accepted hr hy j hc' X hX).imp_right fun ⟨k, hk, h⟩ => ⟨k, by omega, h⟩⟩
     obtain ⟨⟨-, hΦ'U⟩, hm⟩ := hok
     rw [hcall] at hm
     obtain ⟨hs, -, hslot⟩ := hm
@@ -172,79 +156,23 @@ theorem projection_driven_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
     exact ⟨_, this⟩
   · -- (b) no object of a public time before its tick
     rintro y hy i j ℓ ℓ' hci hcj htick htime ⟨m, hm⟩
-    obtain ⟨ji, ei, qi, hgi, rfl, hqi⟩ := Compose.call_in_group h hy (Compose.projAC_callAt.1 hci)
     obtain ⟨jj, ej, qj, hgj, rfl, hqj⟩ := Compose.call_in_group h hy (Compose.projAC_callAt.1 hcj)
-    have hei := (exec_ac_call _ _ _ _ (List.mem_of_getElem? hqi)).2 m hm
-    obtain ⟨x, fgDue, hej⟩ := (exec_ac_call _ _ _ _ (List.mem_of_getElem? hqj)).1 htick
-    subst hei hej
-    have htime' : tr.time (ji + qi) = tr.time (jj + qj) := htime
-    rw [htime'] at hgi
-    have hlt : jj < ji := by
-      rcases lt_trichotomy jj ji with h1 | rfl | h1
-      · exact h1
-      · exfalso
-        have := Compose.group_phase hgi hgj
-        simp [Node.Event.phase] at this
-      · exact absurd (h.phase_order y hy y hy ji jj _ _ _ hgi hgj h1 (.inl rfl))
-          (by simp [Node.Event.phase])
+    obtain ⟨x, fgDue, rfl⟩ := (exec_ac_call _ _ _ _ (List.mem_of_getElem? hqj)).1 htick
     by_contra hle
-    have hqjlen := (List.getElem?_eq_some_iff.1 hqj).1
-    have hev := (hgj.2.1 (ji - jj) (by omega)).2.2.1
-    rw [Nat.add_sub_cancel' hlt.le] at hev
-    have := (hgi.2.2 jj hev.symm).1
-    omega
+    obtain ⟨q, -, hq⟩ := tick_cut_of_le hrun hy hgj hqj (Compose.projAC_callAt.1 hci) htime
+      (by simp [hm]) (not_lt.1 hle)
+    cases (exec_ac_call _ _ _ _ (List.mem_of_getElem? hq)).2 m hm
   · -- (b) no object of the proposal's time before the proposal
     rintro y hy i j ℓ ℓ' hci hcj hprop htime hobj
-    obtain ⟨ji, ei, qi, hgi, rfl, hqi⟩ := Compose.call_in_group h hy (Compose.projAC_callAt.1 hci)
     obtain ⟨jj, ej, qj, hgj, rfl, hqj⟩ := Compose.call_in_group h hy (Compose.projAC_callAt.1 hcj)
-    obtain ⟨x, fgDue, rfl⟩ := exec_ac_proposal _ _ _ _ (List.mem_of_getElem? hqj) hprop
-    have hqj1 : qj = 1 := (onTick_ac_index _ _ _ _ _
-      (show (Node.onTick proposer dg y (tr.state y jj)
-        (tr.time (jj + qj)) x fgDue).2[qj]? = _ from hqj)).1 hprop
-    have htime' : tr.time (ji + qi) = tr.time (jj + qj) := htime
-    rw [htime'] at hgi hqi
-    -- a delivery's group at that time starts after the tick's
-    have later : ei.phase = 2 → jj + qj < ji + qi := by
-      intro hph
-      have hlt : jj < ji := by
-        rcases lt_trichotomy jj ji with h1 | rfl | h1
-        · exact h1
-        · have := Compose.group_phase hgi hgj
-          rw [hph] at this
-          simp [Node.Event.phase] at this
-        · have := h.phase_order y hy y hy ji jj _ _ _ hgi hgj h1 (.inl rfl)
-          rw [hph] at this
-          simp [Node.Event.phase] at this
-      by_contra hle
-      have hqjlen := (List.getElem?_eq_some_iff.1 hqj).1
-      have hev := (hgj.2.1 (ji - jj) (by omega)).2.2.1
-      rw [Nat.add_sub_cancel' hlt.le] at hev
-      have := (hgi.2.2 jj hev.symm).1
-      omega
-    cases ei with
-    | tick x' fgDue' =>
-      have hji : ji = jj := h.tick_unique y hy ji jj _ ⟨x', fgDue', hgi⟩ ⟨x, fgDue, hgj⟩
-      subst hji
-      have hidx := (onTick_ac_index _ _ _ _ _
-        (show (Node.onTick proposer dg y (tr.state y ji)
-          (tr.time (ji + qj)) x' fgDue').2[qi]? = _ from hqi)).2
-      rcases hobj with ⟨m, hm⟩ | ⟨B, hB⟩
-      · exact absurd ((exec_ac_call _ _ _ _ (List.mem_of_getElem? hqi)).2 m hm) (by simp)
-      · have : ¬ qi ≤ 1 := fun hle => hidx hle B hB
-        omega
-    | block B => exact later rfl
-    | message m => exact later rfl
-    | attestation a =>
-      have := List.mem_of_getElem? hqi
-      simp [Node.exec, Node.onAttestation] at this
-    | restart =>
-      exfalso
-      have hm := List.mem_of_getElem? hqi
-      simp only [Node.exec, Node.restart, Node.acCall, List.mem_singleton, Cut.ac.injEq] at hm
-      subst hm
-      rcases hobj with ⟨m, hm⟩ | ⟨B, hB⟩
-      · cases hm
-      · cases hB
+    obtain ⟨x, fgDue, rfl⟩ := Compose.exec_ac_proposal _ _ _ _ (List.mem_of_getElem? hqj) hprop
+    have hqj1 : qj = 1 := (Compose.onTick_ac_index _ _ _ _ _ hqj).1 hprop
+    by_contra hle
+    obtain ⟨q, hq1, hq⟩ := tick_cut_of_le hrun hy hgj hqj (Compose.projAC_callAt.1 hci) htime
+      (by rcases hobj with ⟨m, hm⟩ | ⟨B, hB⟩ <;> simp [*]) (not_lt.1 hle)
+    rcases hobj with ⟨m, hm⟩ | ⟨B, hB⟩
+    · cases (exec_ac_call _ _ _ _ (List.mem_of_getElem? hq)).2 m hm
+    · exact (Compose.onTick_ac_index _ _ _ _ _ hq).2 (by omega) B hB
 
 end Consensus.Goldilocks.Healing
 

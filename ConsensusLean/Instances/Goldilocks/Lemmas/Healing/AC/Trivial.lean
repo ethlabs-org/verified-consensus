@@ -1,9 +1,7 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ConfirmationScore
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.CarryServed
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -12,15 +10,17 @@ public section
 
 Over the healthy setting, with `r = r_AC(ḡ)` (a slot `j` is `≥ r` exactly when `ḡ + 4Δ ≤ t_j`):
 
-* **stamps of held votes** (`stamp_lt_of_held_of_run`, `heldBefore_readPoint`);
-* **the honest batch** (`honest_votes_in_slot_before`, `honest_voters_half_before`): every honest
-  committee member votes by the bounded slot deadline, at least half the committee size;
+* **stamps of held votes** (`stamp_lt_of_held_of_run`, `heldBefore_readPoint_branch`);
+* **the honest batch** (`honest_vote_branches_of_joined_before`, `honest_votes_of_joined_before`,
+  `honest_votes_in_slot_before`, `honest_voters_half_before`): every honest node joined at the vote
+  deadline takes the vote branch of the slot by then, whether or not it is a committee member, and
+  the members' branches are votes, at least half the committee size;
 * **a fast lock's honest vote** (`fastLock_honest_vote`). -/
 
 namespace Consensus.Goldilocks.AC
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
-  {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {g : Time} {proposer : Nat → Fin sp.n}
+  {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {g b : Time} {proposer : Nat → Fin sp.n}
 
 /-! ## Trivial frames: blocks, stamps, relay and held votes -/
 
@@ -28,54 +28,27 @@ theorem ts_succ (s : Nat) : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
   simp only [ACParams.ts]; push_cast; ring
 
 /-- A vote an honest node holds at cut `a` is held at every later cut `b` with no restart in
-between, with a stamp before `T` when every cut before `a`, every own vote of its slot and every
-restart are before `T`. -/
+between, with a stamp before `T` when every cut before `a` and every own vote of its slot are
+before `T`. -/
 theorem stamp_lt_of_held_of_run
     {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H)
     {a b : Nat} (hab : a ≤ b) {w : Vote sp.n} (hw : w ∈ (tr.state y a).pool w.slot) {T : Time}
     (hta : ∀ k < a, tr.time k < T) (hwT : sp.ts w.slot + sp.Δ < T)
-    (hrestart : ∀ k < b, tr.RestartAt y k → tr.time k < T)
     (hnr : ∀ k, a ≤ k → k < b → ¬ tr.RestartAt y k) :
     w ∈ (tr.state y b).pool w.slot ∧ (tr.state y b).voteStamp w < ETime.of T := by
   have hmem := pool_mono hr hy hab hnr w.slot hw
   refine ⟨hmem, ?_⟩
-  rcases pool_origin hr hini hy b w hmem with
-    ⟨k, hk, hsend, hst, -⟩ | ⟨k, hk, ℓ, hc, hcall, hst, -⟩
-  · rw [hst, etime_of_lt_of]
-    by_cases hka : k < a
-    · exact hta k hka
-    obtain ⟨ℓ, hc, ⟨e, he, rfl⟩ | ⟨-, hnh, -⟩⟩ := hsend
-    · obtain ⟨-, hsl, -, -⟩ := castAt_spec hr hy ⟨hc, he⟩
-      have := vote_time_le hr hy ⟨ℓ, hc, he⟩
-      rw [← hsl] at this
-      linarith only [hwT, this]
-    · exact absurd (pool_mono hr hy (not_lt.1 hka) (fun k' h1 h2 => hnr k' h1 (h2.trans hk))
-        _ hw) hnh
-  · rw [hst, etime_of_lt_of]
-    exact hrestart k hk ⟨ℓ, hc, hcall⟩
-
-private theorem admitVote_pool_ne {A : ACState sp.n} {t : Time} {v : Vote sp.n} {σ : Nat}
-    (h : v.slot ≠ σ) : (admitVote sp A t v).pool σ = A.pool σ := by
-  unfold admitVote
-  split_ifs
-  · rfl
-  · rfl
-  · rw [pool_append, Function.update_of_ne (Ne.symm h)]
-
-private theorem admitVote_stamp_ne {A : ACState sp.n} {t : Time} {v w : Vote sp.n}
-    (h : w ≠ v) : (admitVote sp A t v).voteStamp w = A.voteStamp w := by
-  unfold admitVote
-  split_ifs with hh
-  · rfl
-  · rfl
-  · rw [stamp_append _ _ _ (fun hv => hh (Or.inr (Or.inr hv))), Function.update_of_ne h]
-
-private theorem optimistic_pool_stamp (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (optimisticConfirmation sp A Φ t).pool = A.pool ∧
-      (optimisticConfirmation sp A Φ t).voteStamp = A.voteStamp := by
-  rw [optimisticConfirmation_state]
-  exact ⟨rfl, rfl⟩
+  obtain ⟨k, hk, ⟨ℓ, hc, hsend⟩, hst, -⟩ := pool_origin_sent hr hini hy b w hmem
+  rw [hst, etime_of_lt_of]
+  by_cases hka : k < a
+  · exact hta k hka
+  rcases hsend with ⟨e, he, rfl⟩ | ⟨-, hnh, -⟩
+  · have := vote_time_le hr hy ⟨ℓ, hc, he⟩
+    rw [← (castAt_spec hr hy ⟨hc, he⟩).2.1] at this
+    linarith only [hwT, this]
+  · exact absurd (pool_mono hr hy (not_lt.1 hka) (fun k' h1 h2 => hnr k' h1 (h2.trans hk))
+      _ hw) hnh
 
 /-- **A vote of another slot that the state after a vote branch holds, the branch's read point
 held**, with its stamp, whether or not the node may vote in the slot. -/
@@ -86,27 +59,55 @@ theorem heldBefore_readPoint_branch
     (hne : sp.slot (tr.time i) ≠ w.slot) {T : Time}
     (h : w ∈ (tr.state y (i + 1)).pool w.slot ∧ (tr.state y (i + 1)).voteStamp w < ETime.of T) :
     HeldBefore R w T := by
-  have hst : tr.state y (i + 1) = tr.post i := by
-    simp [Trace.state, hb.callAt.1, hb.callAt.2]
-  rw [hst] at h
-  rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, hsl, hpost⟩
-  · rw [hpost] at h
-    exact h
-  · rw [← hsl] at hne
-    rw [hpost, (optimistic_pool_stamp _ _ _).1, (optimistic_pool_stamp _ _ _).2,
-      admitVote_pool_ne hne, admitVote_stamp_ne fun h' => hne (by rw [h'])] at h
-    exact h
+  rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨hm, -⟩
+  · rwa [state_succ_of_call hb.callAt, hpost] at h
+  · obtain ⟨e, hc, rfl, -, hs⟩ := castAt_of_voteBranchAt hr hy hb hm
+    obtain ⟨hp, hst⟩ := Compose.readPoint_slot hr hy hc (σ := w.slot) (hs ▸ hne)
+    rwa [hp, hst w rfl] at h
 
-/-- A vote of another slot that the state after an honest cast holds, it held at the read point,
-with its stamp. -/
-theorem heldBefore_readPoint
-    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) {w : Vote sp.n} (hne : e.msg.slot ≠ w.slot) {T : Time}
-    (h : w ∈ (tr.state y (i + 1)).pool w.slot ∧ (tr.state y (i + 1)).voteStamp w < ETime.of T) :
-    HeldBefore e.readPoint w T :=
-  heldBefore_readPoint_branch hr hy (voteBranchAt_of_castAt hr hy hc)
-    ((castAt_spec hr hy hc).2.1 ▸ hne) h
+/-- Finite service and joinedness at the actual vote deadline take every honest node through the
+vote branch of the slot by its deadline, whether or not it may vote in the slot. No `4Δ`
+warm-start margin is needed when joinedness is supplied explicitly. -/
+theorem honest_vote_branches_of_joined_before {K : AC.CommitteeDict sp.n}
+    (hS : HealthyBaseUpTo K tr H U proposer g b)
+    {u : Nat} (hgu : gbar g ≤ sp.ts u) (hub : sp.ts u + sp.Δ ≤ b)
+    (hjoin : ∀ x ∈ H, JoinedAt tr x (sp.ts u + sp.Δ)) :
+    ∀ x ∈ H, ∃ j ell R, VoteBranchAt tr x j ell R ∧ sp.slot (tr.time j) = u ∧
+      tr.time j ≤ sp.ts u + sp.Δ := by
+  have hr := hS.run.localRun
+  have hDelta := sp.toParams.hΔ
+  have hg0 := AC.gbar_nonneg g
+  intro x hx
+  have hslot : sp.slot (sp.ts u + sp.Δ) = u := by
+    apply slot_of_mem sp u (by linarith)
+    simp only [ACParams.ts]; push_cast; linarith
+  obtain ⟨c, ell, hc, hcall, htc⟩ := hS.driven.tick x hx (sp.ts u + sp.Δ) (by linarith)
+    ⟨4 * u + 1, by simp only [ACParams.ts]; ring⟩ (hS.awake x hx _ (by linarith) hub)
+  have hj : joined sp (tr.state x c) (tr.time c) := by
+    unfold joined
+    rcases restartTime_state hr hS.run.vstart hx c with h | ⟨r, hrc, hrs, h⟩ <;> rw [h]
+    · exact bot_le
+    · exact htc ▸ WithBot.coe_le_coe.mpr (hjoin x hx r hrs ((hr.time_mono hrc.le).trans htc.le))
+  by_cases hv : (tr.state x c).votedSlot = (sp.slot (tr.time c) : Int)
+  · obtain ⟨j, hjc, ell', R, hb, hs⟩ := voteBranchAt_of_votedSlot hr hS.run.vstart hx c _ hv
+    exact ⟨j, ell', R, hb, by rw [hs, htc, hslot], (hr.time_mono hjc.le).trans htc.le⟩
+  · obtain ⟨R, hb⟩ := voteBranchAt_of_tick hr hx hc hcall (by rw [htc, hslot]) hj hv
+    exact ⟨c, ell, R, hb, by rw [htc, hslot], htc.le⟩
+
+/-- Finite service and joinedness at the actual vote deadline supply a vote of every honest
+member of the slot's committee: its vote branch (`honest_vote_branches_of_joined_before`) is a
+cast. -/
+theorem honest_votes_of_joined_before {K : AC.CommitteeDict sp.n}
+    (hS : HealthyBaseUpTo K tr H U proposer g b)
+    {u : Nat} (hgu : gbar g ≤ sp.ts u) (hub : sp.ts u + sp.Δ ≤ b)
+    (hjoin : ∀ x ∈ H, JoinedAt tr x (sp.ts u + sp.Δ)) :
+    ∀ x ∈ H, x ∈ K.committee u →
+      ∃ j e, VoteAt tr x j e ∧ e.msg.slot = u ∧ tr.time j ≤ sp.ts u + sp.Δ := by
+  intro x hx hxK
+  obtain ⟨j, ell, R, hb, hs, ht⟩ := honest_vote_branches_of_joined_before hS hgu hub hjoin x hx
+  obtain ⟨e, hc, -, -, hes⟩ := castAt_of_voteBranchAt hS.run.localRun hx hb
+    (by rw [hs]; exact (trace_mayVote_iff hS.run.localRun hx j u).2 hxK)
+  exact ⟨j, e, ⟨ell, hc⟩, hes.trans hs, ht⟩
 
 /-- Every honest member of the slot's committee has an actual vote by the bounded slot deadline
 (the committee start lets it vote there). Restart bounds are required only before that deadline,
@@ -118,39 +119,10 @@ theorem honest_votes_in_slot_before {K : AC.CommitteeDict sp.n} {b : Time}
       tr.time r ≤ sp.ts ((m : Int) - 1)) :
     ∀ x ∈ H, x ∈ K.committee m →
       ∃ j e, VoteAt tr x j e ∧ e.msg.slot = m ∧ tr.time j ≤ sp.ts m + sp.Δ := by
-  have hr := hS.run.localRun
-  have hDelta := sp.toParams.hΔ
-  have hg0 := AC.gbar_nonneg g
-  intro x hx hxK
-  have hslot : sp.slot (sp.ts m + sp.Δ) = m := by
-    apply slot_of_mem sp m (by linarith)
-    simp only [ACParams.ts]; push_cast; linarith
-  obtain ⟨c, ell, hc, hcall, htc⟩ := hS.driven.tick x hx (sp.ts m + sp.Δ) (by linarith)
-    ⟨4 * m + 1, by simp only [ACParams.ts]; ring⟩ (hS.awake x hx _ (by linarith) hmb)
-  have hj : joined sp (tr.state x c) (tr.time c) := by
-    unfold joined
-    rcases restartTime_state hr hS.run.vstart hx c with h | ⟨r, hrc, hrs, h⟩
-    · rw [h]; exact bot_le
-    · rw [h]
-      apply WithBot.coe_le_coe.mpr
-      rw [htc, hslot]
-      exact hrestart x hx r ((hr.time_mono hrc.le).trans htc.le) hrs
-  by_cases hv : (tr.state x c).votedSlot = (sp.slot (tr.time c) : Int)
-  · obtain ⟨j, hjc, e, he, hes⟩ :=
-      (cast_of_votedSlot hr hS.run.vstart hx c _ hv).resolve_right
-        (by rw [(trace_mayVote_iff hr hx c _).2 (by rw [htc, hslot]; exact hxK)]; decide)
-    exact ⟨j, e, he, by rw [hes, htc, hslot], (hr.time_mono hjc.le).trans htc.le⟩
-  · have hT : tr.time c = sp.ts (sp.slot (tr.time c)) + sp.Δ := by rw [htc, hslot]
-    obtain ⟨e, hem, hes⟩ := tryVote_votes x ell.frame hj hv hT
-      ((trace_mayVote_iff hr hx c _).2 (by rw [htc, hslot]; exact hxK))
-    have he := hr.exec c ell hc.2 (hc.1 ▸ hx)
-    rw [hc.1, hcall] at he
-    have h2 : (acOnTick sp x (tr.state x c) ell.frame (tr.time c)).2 = ell.emits :=
-      congrArg Prod.snd he
-    have h3 : (acOnTick sp x (tr.state x c) ell.frame (tr.time c)).2 =
-        (tryVote sp x (tr.state x c) ell.frame (tr.time c)).2 := by
-      rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, hT⟩]
-    exact ⟨c, e, ⟨ell, hc, h2 ▸ h3 ▸ hem⟩, by rw [hes, htc, hslot], htc.le⟩
+  have hΔ := sp.toParams.hΔ
+  refine honest_votes_of_joined_before hS (by linarith) hmb fun x hx r hrs hr => ?_
+  rw [slot_of_mem sp m (by linarith) (by rw [ts_succ]; linarith)]
+  exact hrestart x hx r hr hrs
 
 /-- The bounded actual honest vote batch occupies at least half the committee size: it holds the
 honest members of the slot's committee, fewer than half of which is faulty. -/
@@ -183,33 +155,21 @@ theorem fastLock_honest_vote
     (hfl : FastLockAt tr x i₀ s B CV)
     (hf : 2 * (K.committee s ∩ Hᶜ).ncard < sp.committeeSize) :
     ∃ z ∈ H, ∃ j e, VoteAt tr z j e ∧ e.msg.slot = s ∧ VoteExtends U e.msg B := by
-  have hr := hrun.localRun
-  rcases hfl with ⟨ℓ, C, ⟨hc, -⟩, -, hD, -⟩ | ⟨ℓ, A, hpt, hsl, hsel, -⟩
-  · obtain ⟨-, hΦU⟩ := frameIn_of_callAt hr hx hc
-    have hfast := (deepest_mem hD).1.2.2
-    have hlt := Nat.lt_of_mul_lt_mul_left (lt_of_lt_of_le hf hfast.half_fastCounted)
-    obtain ⟨u, ⟨v, ⟨hvp, -, -, R, hR, hRr, hBR⟩, rfl⟩, hu⟩ :=
-      Set.exists_mem_notMem_of_ncard_lt_ncard hlt
-    -- the supporter is a pool voter, so a committee member, so honest
-    have hvH : v.val ∈ H := by
-      by_contra h
-      exact hu ⟨hP.1 x hx i₀ s v hvp, h⟩
-    obtain ⟨j, -, e, hve, rfl⟩ := hrun.honest.pool_vote x hx i₀ s _ hvp hvH
-    exact ⟨_, hvH, j, e, hve, state_pool_slot sp hr hrun.vstart hx i₀ s _ hvp, R, hΦU hR, hRr,
-      Anc.mono hΦU hBR⟩
-  · obtain ⟨-, hΦU⟩ := frameIn_of_callAt hr hx hpt.1
-    have h34 := optimisticSelect_pass hsel
-    rw [hsl] at h34
-    have hOK : optimisticVoters sp A ℓ.frame s B ⊆ K.committee s :=
-      fun _ ⟨v, hv, hvu, _⟩ => hvu ▸ hP.2 x hx i₀ ℓ A hpt s v hv
-    have hlt : (K.committee s ∩ Hᶜ).ncard < (optimisticVoters sp A ℓ.frame s B).ncard := by
-      omega
-    obtain ⟨u, hu, huF⟩ := Set.exists_mem_notMem_of_ncard_lt_ncard hlt
-    have huH : u ∈ H := by_contra fun h => huF ⟨hOK hu, h⟩
-    rw [← hsl] at hu
-    obtain ⟨v, hv, rfl, R, hR, hRr, hBR⟩ := hu
-    obtain ⟨hvs, j, -, e, hve, rfl⟩ := optimisticPoint_pool_vote hrun hx hpt hv huH
-    exact ⟨_, huH, j, e, hve, hvs.trans hsl, R, hΦU hR, hRr, Anc.mono hΦU hBR⟩
+  obtain ⟨hhalf, hcounted⟩ := fastLock_counted hrun hx hfl
+  have hpool : ∀ v ∈ CV, v.val ∈ K.committee s ∧
+      (v.val ∈ H → ∃ j e, VoteAt tr v.val j e ∧ e.msg = v) := by
+    rcases hfl with ⟨ℓ, C, -, -, -, rfl⟩ | ⟨ℓ, A, hpt, -, -, rfl⟩
+    · exact fun v hv => ⟨hP.1 x hx i₀ s v hv.1, fun h =>
+        let ⟨j, _, e, he⟩ := hrun.honest.pool_vote x hx i₀ s v hv.1 h; ⟨j, e, he⟩⟩
+    · exact fun v hv => ⟨hP.2 x hx i₀ ℓ A hpt s v hv.1, fun h =>
+        let ⟨_, j, _, e, he⟩ := optimisticPoint_pool_vote hrun hx hpt hv.1 h; ⟨j, e, he⟩⟩
+  obtain ⟨_, ⟨v, hv, rfl⟩, hu⟩ :=
+    Set.exists_mem_notMem_of_ncard_lt_ncard (Nat.lt_of_mul_lt_mul_left (hf.trans_le hhalf))
+  obtain ⟨hvK, hvote⟩ := hpool v hv
+  have hvH : v.val ∈ H := by_contra fun h => hu ⟨hvK, h⟩
+  obtain ⟨j, e, hve, rfl⟩ := hvote hvH
+  obtain ⟨hs, R, hR, hRr, -, hBR⟩ := hcounted _ hv
+  exact ⟨_, hvH, j, e, hve, hs, R, hR, hRr, hBR⟩
 
 end Consensus.Goldilocks.AC
 

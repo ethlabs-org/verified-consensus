@@ -10,14 +10,14 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.CarryServed
 
 public section
 
-/-! # Goldilocks Healing, HR.4: relay after the GST and the writers of fast locks
+/-! # Goldilocks Healing, HR.4: the writers of fast locks
 
-The relay of a counted vote and its head to a next voter under `Sync` on a window `[a₀, b]` instead
-of `Sync[0, b]` (with the extra premise that the head was accepted at or after `a₀`), and what a
-writer of a fast lock did with its counted votes before `t_s + 2Δ` (`fastLock_writer`, main's Sleepy
-`result_writer` / `optimistic_writer` for both origins of a fast lock, the fast test's selected
-block instead of the result), with the counted votes nonempty (`fastLock_counted_nonempty`). The
-timing and writer-carry steps are the shared ones of `Compose/Sleepy/Timing`. -/
+What a writer of a fast lock did with its counted votes before `t_s + 2Δ` (`fastLock_writer`:
+`Compose.optimistic_writer_votes` for an optimistic lock, and the argument of
+`Compose.result_writer` for the fast test's selected block instead of the result), that a fast lock
+counts a vote (`fastLock_counted_nonempty`), and the counted head that a writer of either kind
+supplies above a target, accepted before the slot freeze (`raw_writer_relay_source`). The timing and
+writer-carry steps are the shared ones of `Compose/Sleepy/Timing`. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -31,17 +31,8 @@ section Node
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (AC.Blk sp.n FGP)} {T : AC.GTrace sp FGP}
 
-/-- At an honest vote, the pool of a slot other than the vote's, and the stamps of its votes,
-are those of the state after the vote's call (main's Sleepy `readPoint_slot`). -/
-theorem readPoint_pool_of_ne {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (AC.goldilocksAC sp FGP)}
-    {e : AC.Em sp FGP} (hc : AC.CastAt T y i ℓ e) {σ : Nat} (hσ : e.msg.slot ≠ σ) :
-    (T.state y (i + 1)).pool σ = e.readPoint.pool σ ∧
-      ∀ u : Vote sp.n, u.slot = σ → (T.state y (i + 1)).voteStamp u = e.readPoint.voteStamp u :=
-  Compose.readPoint_slot hr hy hc hσ
-
-/-- **What the writer of a fast lock did with its counted votes** (main's Sleepy
-`result_writer` and `optimistic_writer`, for the selected block): each was admitted (or sent) by
+/-- **What the writer of a fast lock did with its counted votes** (`result_writer` and
+`optimistic_writer_votes`, for the selected block): each was admitted (or sent) by
 the writer at a time in `[t_s, t_s + 2Δ)`, and its head extends the selected block and is genesis
 or was accepted by the writer before `t_s + 2Δ`. -/
 theorem fastLock_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
@@ -52,67 +43,28 @@ theorem fastLock_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T in
       (∃ k, T.SendOrAdmit x k v ∧ sp.ts s ≤ T.time k ∧ T.time k < sp.ts s + 2 * sp.Δ) ∧
       ∃ Hv ∈ U, Hv.root = v.head ∧ Anc U D Hv ∧
         (Hv.root = sp.genesisRoot ∨ ∃ k, T.AcceptAt x k Hv ∧ T.time k < sp.ts s + 2 * sp.Δ) := by
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
-    simp only [ACParams.ts]; push_cast; ring
-  rcases hfl with ⟨ℓX, C, ⟨hcX, htick, -, -⟩, -, -, -, rfl⟩ | ⟨ℓx, A, hp, hsl, hsel, rfl⟩
-  · have hΦXU : ℓX.frame.tree ⊆ U := (AC.frameIn_of_callAt hr hx hcX).2
-    rintro v ⟨hvp, -, hvres, R, hR, hRr, hCR⟩
-    have hvs : v.slot = s := AC.state_pool_slot sp hr hini hx i₀ s v hvp
-    obtain ⟨hvst, hbst⟩ : (T.state x i₀).voteStamp v < AC.ETime.of (sp.ts s + 2 * sp.Δ) ∧
-        (T.state x i₀).blockStamp v.head < AC.ETime.of (sp.ts s + 2 * sp.Δ) :=
-      (AC.resolutionTime_elim hvres).2.2
-    refine ⟨hvs, ?_, R, hΦXU hR, hRr, Anc.mono hΦXU hCR, ?_⟩
-    · rcases AC.pool_origin hr hini hx i₀ v (by rw [hvs]; exact hvp) with
-        ⟨k, -, hsend, hst, hsl⟩ | ⟨k, -, ℓk, hck, -, hst, B, hB, hvB⟩
-      · rw [hst, AC.etime_of_lt_of] at hvst
-        exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
-          (by rw [← hvs]; exact_mod_cast hsl), hvst⟩
-      · exfalso
-        rw [hst, AC.etime_of_lt_of] at hvst
-        have hBv := (AC.frame_validPayload sp hr hx hck B hB).1 v hvB
-        have hBs := AC.frame_slot_le sp hr hx hck B hB
-        have : ¬ ((s + 1 : Nat) : Int) ≤ sp.slot (T.time k) := fun h => by
-          have := (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) _).2 h
-          rw [hts] at this; linarith only [hΔ, hvst, this]
-        omega
-    · rcases frame_anc_accepted hr hx i₀ ℓX hcX R hR R Relation.ReflTransGen.refl with
-        hg | ⟨k, hk, hacc⟩
-      · exact Or.inl hg
-      · refine Or.inr ⟨k, hacc, not_le.1 fun hge => ?_⟩
-        have hki : k < i₀ := by
-          refine lt_of_le_of_ne hk ?_
-          rintro rfl
-          obtain ⟨ℓ', hc', hcall⟩ := hacc
-          rw [Option.some.inj (hc'.2.symm.trans hcX.2), htick] at hcall
-          cases hcall
-        rw [← hRr] at hbst
-        have h := (blockStamp_ge_of_accept hr hx hacc (AC.accept_ne_genesis sp hr hx hacc) i₀
-          hki).trans_lt hbst
-        rw [AC.etime_of_lt_of] at h
-        linarith only [hge, h]
-  · have hc := hp.1
-    have hti : T.time i₀ < sp.ts (sp.slot (T.time i₀)) + 2 * sp.Δ := by
-      exact AC.optimisticSelect_time_lt hsel
-    rw [hsl] at hti
-    have hΦU : ℓx.frame.tree ⊆ U := (AC.frameIn_of_callAt hr hx hc).2
-    rintro v ⟨hvA, R, hR, hRr, hCR⟩
-    have hv1 := AC.optimisticPoint_pool_post hr hx hp s hvA
-    have hvs : v.slot = s := AC.state_pool_slot sp hr hini hx (i₀ + 1) s v hv1
-    refine ⟨hvs, ?_, R, hΦU hR, hRr, Anc.mono hΦU hCR, ?_⟩
-    · rcases AC.pool_origin hr hini hx (i₀ + 1) v (by rw [hvs]; exact hv1) with
-        ⟨k, hk, hsend, -, hsl'⟩ | ⟨k, hk, ℓk, hck, -, -, B, hB, hvB⟩
-      · exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
-          (by rw [← hvs]; exact_mod_cast hsl'), lt_of_le_of_lt (hr.time_mono (by omega)) hti⟩
-      · exfalso
-        have hBv := (AC.frame_validPayload sp hr hx hck B hB).1 v hvB
-        have hBs := AC.frame_slot_le sp hr hx hck B hB
-        have := AC.slot_mono sp (hr.time_nonneg k) (hr.time_mono (show k ≤ i₀ by omega))
-        omega
-    · rcases frame_anc_accepted hr hx i₀ ℓx hc R hR R Relation.ReflTransGen.refl with
-        hg | ⟨k, hk, hacc⟩
-      · exact Or.inl hg
-      · exact Or.inr ⟨k, hacc, lt_of_le_of_lt (hr.time_mono hk) hti⟩
+  rcases hfl with ⟨ℓX, C, ⟨hcX, htick, -, -⟩, -, -, rfl⟩ | hopt
+  swap
+  · exact optimistic_writer_votes hr hini hx hopt
+  have hΦXU := (AC.frameIn_of_callAt hr hx hcX).2
+  rintro v ⟨hvp, -, hvres, R, hR, hRr, hCR⟩
+  obtain rfl := AC.state_pool_slot sp hr hini hx i₀ s v hvp
+  obtain ⟨hvst, hbst⟩ := (AC.resolutionTime_elim hvres).2.2
+  refine ⟨rfl, ?_, R, hΦXU hR, hRr, Anc.mono hΦXU hCR, ?_⟩
+  · obtain ⟨k, -, hsend, hst, hsl⟩ := AC.pool_origin_sent hr hini hx i₀ v hvp
+    rw [hst, AC.etime_of_lt_of] at hvst
+    exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) v.slot).2
+      (by exact_mod_cast hsl), hvst⟩
+  · refine (frame_anc_accepted hr hx i₀ ℓX hcX R hR R .refl).imp_right fun ⟨k, hk, hacc⟩ =>
+      ⟨k, hacc, ?_⟩
+    have hki : k < i₀ := by
+      refine lt_of_le_of_ne hk ?_
+      rintro rfl
+      obtain ⟨ℓ', hc', hcall⟩ := hacc
+      rw [Option.some.inj (hc'.2.symm.trans hcX.2), htick] at hcall
+      cases hcall
+    exact AC.etime_of_lt_of.1 ((blockStamp_ge_of_accept hr hx hacc
+      (AC.accept_ne_genesis sp hr hx hacc) i₀ hki).trans_lt (hRr ▸ hbst))
 
 /-- **A fast lock counts a vote**: the fast test passes with half of the committee (`n ≥ 1`), the
 optimistic test with three quarters, and each counted validator has a counted vote. -/

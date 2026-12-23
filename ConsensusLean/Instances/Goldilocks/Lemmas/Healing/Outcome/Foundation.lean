@@ -5,26 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Unlock
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.ExpiryFloor
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.H2Carry
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
 public import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.DrainTime
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLock
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -81,24 +62,6 @@ variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF a : Time}
 
-/-- **The drain** (HS.2 (3)): at a time `t ≥ R`, every live lock of an honest node has a
-label at least `b + k + 2`; every lock of a label before `b`, and every slow lock whose window
-straddles `b`, has expired. The locks are those of a run (`LocksWF`: every expiry is at most
-`k` slots after the label), as every honest node's are (`AC.locksWF_state`). -/
-theorem drain_live_locks {Φ : AC.Frm sp.n (List (FG.Att sp.n))} {L : Set AC.Lock} {t : Time}
-    (hwf : AC.LocksWF sp L) (ht : drainTime sp a ≤ t) :
-    ∀ l ∈ AC.liveLocks sp L Φ t, cleanLabel sp a + sp.k + 2 ≤ l.slot := by
-  intro l hl
-  have hk := hwf.slot_le_of_live hl
-  have h0 : 0 ≤ t := le_trans (by
-    rw [drainTime_eq]
-    simp only [ACParams.ts]
-    exact mul_nonneg (by linarith [sp.toParams.hΔ]) (Int.natCast_nonneg _)) ht
-  rw [drainTime_eq] at ht
-  have hs := (AC.ts_le_iff_le_slot sp h0 _).1 ht
-  rw [cleanLabel_eq]
-  omega
-
 /-- A stored lock that is live by time after the drain has a clean label. This requires
 neither normalized `liveLocks` membership nor a later `addLocks` call. -/
 theorem drain_stored_lock_label {l : AC.Lock} {t : Time}
@@ -112,6 +75,15 @@ theorem drain_stored_lock_label {l : AC.Lock} {t : Time}
   have hs := (AC.ts_le_iff_le_slot sp h0 _).1 ht
   rw [cleanLabel_eq]
   omega
+
+/-- **The drain** (HS.2 (3)): at a time `t ≥ R`, every live lock of an honest node has a
+label at least `b + k + 2`; every lock of a label before `b`, and every slow lock whose window
+straddles `b`, has expired. The locks are those of a run (`LocksWF`: every expiry is at most
+`k` slots after the label), as every honest node's are (`AC.locksWF_state`). -/
+theorem drain_live_locks {Φ : AC.Frm sp.n (List (FG.Att sp.n))} {L : Set AC.Lock} {t : Time}
+    (hwf : AC.LocksWF sp L) (ht : drainTime sp a ≤ t) :
+    ∀ l ∈ AC.liveLocks sp L Φ t, cleanLabel sp a + sp.k + 2 ≤ l.slot :=
+  fun _ hl => drain_stored_lock_label ht (hwf.slot_le_of_live hl)
 
 end Consensus.Goldilocks.Healing
 

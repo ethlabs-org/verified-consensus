@@ -3,6 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 
 public section
 
@@ -34,25 +35,13 @@ theorem parent_mem_frame_of_children {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))
     (hPQ : P.parent = some Q.root) (hBQ : B.parent = some Q.root) (hBP : B ≠ P)
     (hP : P ∈ Φ.tree) (hPr : Φ.Anc Φ.F P) (hB : B ∈ Φ.tree) (hBr : Φ.Anc Φ.F B) :
     Q ∈ Φ.tree ∧ Φ.Anc Φ.F Q := by
-  have hQP : Anc U Q P := .single ⟨hQU, hΦU hP, hPQ⟩
-  have hnBP : ¬ Anc U B P := by
-    intro h
-    rcases Relation.ReflTransGen.cases_tail h with heq | ⟨Y, hBY, hY⟩
-    · exact hBP heq.symm
-    obtain rfl : Y = Q := hU.1 hY.1 hQU
-      (Option.some_injective _ (hY.2.2.symm.trans hPQ))
-    have h1 := (Anc.slot_le hU hBY).1
-    have h2 := hU.2 Y hQU B (hΦU hB) hBQ
+  have hfQ : Anc U Φ.F Q := by
+    refine Compose.anc_parent hU (hBr.mono hΦU) (fun hFB => ?_) hBQ hQU
+    have hBQ' := Compose.anc_parent hU (hFB ▸ hPr.mono hΦU) hBP hPQ hQU
+    have h1 := (Anc.slot_le hU hBQ').1
+    have h2 := hU.2 Q hQU B (hΦU hB) hBQ
     omega
-  have below : ∀ X, Anc U X B → Anc U X P → Anc U X Q := by
-    intro X hXB hXP
-    rcases Relation.ReflTransGen.cases_tail hXB with heq | ⟨Y, hXY, hY⟩
-    · exact False.elim (hnBP (heq ▸ hXP))
-    obtain rfl : Y = Q := hU.1 hY.1 hQU
-      (Option.some_injective _ (hY.2.2.symm.trans hBQ))
-    exact hXY
-  have hfQ := below _ (hBr.mono hΦU) (hPr.mono hΦU)
-  have hQt := AC.frame_mem_of_between sp hU hΦ hΦU hP hQP (hfQ)
+  have hQt := AC.frame_mem_of_between sp hU hΦ hΦU hP (.single ⟨hQU, hΦU hP, hPQ⟩) hfQ
   exact ⟨hQt, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hΦ.rooted.1 hfQ hQt⟩
 
 /-- **An old child stays ineligible.** Let the proposal call at `t_i` (slot `s + 1`) in the
@@ -77,15 +66,12 @@ theorem old_child_ineligible_of_views {Φp Φy : AC.Frm sp.n (List (FG.Att sp.n)
   have hcast : ((s + 1 : Nat) : Int) - 1 = s := by omega
   set T := Φp.viableTree Φp.tree
   have hT : T ⊆ Φp.tree := fun _ h => h.1
-  have hhead : d.head = AC.ghost sp T
-      (AC.headScore sp Φp (AC.View.ofLists pay) s)
-      (AC.headEligible sp Φp ti (AC.View.ofLists pay) s)
-      Φp.tree.ncard d.start := by
-    simpa only [hslot, hcast] using AC.acProposal_head_eq_ghost hd
   have hstop := AC.ghost_stopped hΦ.coherent hT (hΦ.finite.subset hT)
     (sc := AC.headScore sp Φp (AC.View.ofLists pay) s)
     (el := AC.headEligible sp Φp ti (AC.View.ofLists pay) s)
     (Set.ncard_le_ncard hT hΦ.finite) d.start
+  have hhead := AC.acProposal_head_eq_ghost hd
+  rw [hslot, hcast] at hhead
   rw [← hhead] at hstop
   rintro (h | h | h)
   · exact h ⟨d.head, hQvy, hBQ⟩

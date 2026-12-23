@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 
 public section
 
@@ -25,35 +26,13 @@ private theorem toFG_not_mem (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fi
     (h : Cut.ac ℓ ∈ (tickStep proposer dg y st t x .acTick).2 ++
       (tickStep proposer dg y (tickStep proposer dg y st t x .acTick).1 t x .proposal).2) :
     False := by
-  rcases List.mem_append.1 h with h | h
-  · simp only [tickStep, acCall, List.mem_singleton, Cut.ac.injEq] at h
-    rw [h] at hc
-    cases hc
-  · revert h
-    simp only [tickStep]
-    split_ifs
-    · split
-      · simp only [Node.acProposal, List.mem_singleton, Cut.ac.injEq]
-        rintro rfl
-        cases hc
-      · simp only [proposeBlock, onBlock]
-        split_ifs
-        · intro h
-          simp only [Node.acProposal, acCall, List.mem_cons, Cut.ac.injEq, List.not_mem_nil,
-            or_false] at h
-          subst h
-          cases hc
-        · split
-          · intro h
-            simp only [Node.acProposal, acCall, List.mem_cons, Cut.ac.injEq, reduceCtorEq,
-              List.not_mem_nil, or_false] at h
-            subst h
-            cases hc
-          · intro h
-            simp only [Node.acProposal, acCall, List.mem_cons, Cut.ac.injEq, reduceCtorEq,
-              List.not_mem_nil, or_false, false_or] at h
-            rcases h with rfl | rfl <;> cases hc
-    · simp
+  obtain ⟨ℓt, pc, uc, hlt, hcs, hpc, huc⟩ := @Compose.tick_order P A proposer dg y st t x false
+  simp only [Compose.onTick_cuts, Bool.false_eq_true, ↓reduceIte, List.append_nil] at hcs huc
+  rw [hcs, huc, List.append_nil] at h
+  rcases hpc with ⟨-, rfl⟩ | ⟨-, ℓp, hlp, rfl | ⟨B, -, -, rfl | ⟨ℓb, hlb, rfl⟩⟩⟩ <;>
+    simp only [List.mem_cons, Cut.ac.injEq, List.not_mem_nil, reduceCtorEq, or_false,
+      false_or] at h <;>
+    rcases h with rfl | rfl | rfl <;> simp_all
 
 /-- **The cut after an `ac_to_fg` cut of a handler is its `fg_attest`** of the returned source:
 the `ac_to_fg` cut is the first cut of a tick's FG update, at the state `st₁` its cuts start from,
@@ -71,22 +50,14 @@ private theorem toFG_next (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P
   obtain ⟨x, fgDue, heq⟩ := he
   cases e with
   | tick x fgDue =>
-    have hsign : fgDue = true := by
-      cases fgDue with
-      | false =>
-        have hm := List.mem_of_getElem? hk
-        apply False.elim (toFG_not_mem proposer dg y st t x hc ?_)
-        simpa [exec, onTick, runSteps, tickSteps] using hm
-      | true => rfl
-    subst fgDue
-    have hcuts : (exec proposer dg y st t (.tick x true)).2 =
-        (tickStep proposer dg y st t x .acTick).2 ++
-        (tickStep proposer dg y (tickStep proposer dg y st t x .acTick).1 t x .proposal).2 ++
-        (tickStep proposer dg y
-          (tickStep proposer dg y (tickStep proposer dg y st t x .acTick).1 t x .proposal).1
-          t x .fgUpdate).2 := by
-      simp [exec, onTick, runSteps, tickSteps]
+    have hcuts : (exec proposer dg y st t (.tick x fgDue)).2 = _ :=
+      Compose.onTick_cuts proposer dg y st t x fgDue
     rw [hcuts] at hk ⊢
+    obtain rfl : fgDue = true := by
+      by_contra hd
+      rw [ite_eq_right hd, List.append_nil] at hk
+      exact toFG_not_mem proposer dg y st t x hc (List.mem_of_getElem? hk)
+    rw [ite_eq_left rfl] at hk ⊢
     set l := (tickStep proposer dg y st t x .acTick).2 ++
       (tickStep proposer dg y (tickStep proposer dg y st t x .acTick).1 t x .proposal).2 with hl
     set st₁ := (tickStep proposer dg y (tickStep proposer dg y st t x .acTick).1 t x .proposal).1
@@ -148,15 +119,10 @@ theorem toFG_attest (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (h
     rwa [List.length_take, min_eq_left hlen.le] at this
   rw [hst, hfr] at hC
   obtain ⟨s, hs⟩ := hnext C hC
-  obtain ⟨hs', hc'⟩ := List.getElem?_eq_some_iff.1 hs
-  obtain ⟨hn, ht, -, -, hl⟩ := hg.2.1 (k' + 1) hs'
-  obtain ⟨-, ht₀, -, -, -⟩ := hg.2.1 k' hlen
-  refine ⟨s, ⟨by rw [← add_assoc] at hn; exact hn, ?_⟩, by rw [← add_assoc] at ht; rw [ht, ht₀],
-    ?_⟩
-  · rw [← add_assoc] at hl
-    rw [hl, hc']
-  · rw [tr.state_succ_of_call hk]
-    exact (h.cutLaw y hy _ _ hk).2.2.1
+  obtain ⟨hc', ht⟩ := Compose.group_cut hg hs
+  refine ⟨s, hc', ht, ?_⟩
+  rw [tr.state_succ_of_call hk]
+  exact (h.cutLaw y hy _ _ hk).2.2.1
 
 end Consensus.Goldilocks.Healing
 

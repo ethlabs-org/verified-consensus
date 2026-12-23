@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -31,16 +30,13 @@ theorem toFG_call_of_signing_tick {y : Fin P.n} {j : Nat} {t : Time} {x : Nat}
     @Compose.tick_order P A proposer dg y (tr.state y j) t x true
   simp only [↓reduceIte] at huc
   obtain ⟨ell, hcall, huc⟩ := huc
-  have hmem : Cut.ac ell ∈ uc := by
-    rcases huc with h | ⟨C, h⟩ | ⟨C, att, h⟩ <;> rw [h] <;> simp
-  have hmem' : Cut.ac ell ∈ (exec proposer dg y (tr.state y j) t (.tick x true)).2 := by
+  have hmem : Cut.ac ell ∈ (exec proposer dg y (tr.state y j) t (.tick x true)).2 := by
     simp only [exec]
     rw [hcuts]
-    exact List.mem_cons_of_mem _ (List.mem_append_right _ hmem)
-  obtain ⟨k, hk, he⟩ := List.getElem_of_mem hmem'
-  obtain ⟨hn, htime, _, _, hl⟩ := hg.2.1 k hk
-  rw [he] at hl
-  exact ⟨k, ell, Compose.projAC_callAt.2 ⟨hn, hl⟩, hcall, htime⟩
+    rcases huc with h | ⟨C, h⟩ | ⟨C, att, h⟩ <;> simp [h]
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hmem
+  obtain ⟨hc, ht⟩ := Compose.group_cut hg hk
+  exact ⟨k, ell, Compose.projAC_callAt.2 hc, hcall, ht⟩
 
 /-- **The adjacent tick and `ac_to_fg` cuts.** At a time the node does not propose, the cut after a
 signing tick's AC tick is its `ac_to_fg` call, at the same time and, by the cut law at both cuts,
@@ -59,17 +55,10 @@ theorem toFG_second_cut_of_signing_tick {y : Fin P.n} {j : Nat} {t : Time} {x : 
     rw [onTick_eq]
     simp only [tickStep, hnP, ↓reduceIte]
     split <;> simp [acToFG, acCall]
-  obtain ⟨hk', hlabel⟩ := List.getElem?_eq_some_iff.1 h1
-  obtain ⟨hn, ht, -, -, hl⟩ := hg.2.1 1 hk'
-  obtain ⟨ell', hcj1, hcall', htj1⟩ : ∃ ell' : ACLabel A,
-      tr.CallAt y (j + 1) (.ac ell') ∧ ell'.call = .toFG ∧ tr.time (j + 1) = t :=
-    ⟨_, ⟨hn, hl.trans (congrArg some hlabel)⟩, rfl, ht⟩
-  obtain ⟨ell, hcjAC, hcall⟩ : ∃ ell : ACLabel A, tr.CallAt y j (.ac ell) ∧ ell.call = .tick :=
-    ⟨_, hcj, rfl⟩
-  refine ⟨ell, ell', Compose.projAC_callAt.2 hcjAC, hcall, htj, Compose.projAC_callAt.2 hcj1,
-    hcall', htj1, ?_⟩
-  have hl0 := hlaw j _ hcjAC htj
-  rw [(hlaw (j + 1) _ hcj1 htj1).1, hl0.1, tr.state_succ_of_call hcjAC]
+  obtain ⟨hcj1, htj1⟩ := Compose.group_cut hg h1
+  refine ⟨_, _, Compose.projAC_callAt.2 hcj, rfl, htj, Compose.projAC_callAt.2 hcj1, rfl, htj1, ?_⟩
+  have hl0 := hlaw j _ hcj htj
+  rw [(hlaw (j + 1) _ hcj1 htj1).1, hl0.1, tr.state_succ_of_call hcj]
   exact Node.frame_congr hl0.2.2.1
 
 /-- No node proposes at an update deadline `t_u + 6Δ`, which lies strictly inside slot `u + 1`. -/

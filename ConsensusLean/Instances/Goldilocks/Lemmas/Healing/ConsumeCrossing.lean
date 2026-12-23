@@ -12,19 +12,6 @@ consumption, is removed with HS.4 and HR.3 (retired, owner decision). -/
 
 namespace Consensus.Goldilocks.Healing
 
-open AC (ACParams Payload gbar)
-
-/-! ## One block of the chain (FG traces) -/
-
-section Chain
-
-open _root_.Consensus.Goldilocks.Store
-
-variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
-  {tr : FGTrace P ACP}
-
-end Chain
-
 /-! ## The pool of an honest node (any AC) -/
 
 section Pool
@@ -38,9 +25,8 @@ private theorem mem_onBlock {ACP : Type} {st st' : Store P ACP} {B : NodeBlock P
     (hB : st.onBlock B = some st') {a : FG.Att P.n}
     (h : a ∈ st.atts ∨ a ∈ B.fgPayload) : a ∈ st'.atts := by
   obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some hB
-  refine Goldilocks.Store.mem_addAtts (h.imp_left fun h => ?_)
-  rw [(Goldilocks.Store.updateFinality_spec _ σ').2.2.1]
-  exact h
+  exact Goldilocks.Store.mem_addAtts
+    (h.imp_left ((Goldilocks.Store.updateFinality_spec _ σ').2.2.1.symm ▸ ·))
 
 /-- **The pool of an honest node only grows.** -/
 private theorem atts_mono (h : Node.LocalRun proposer dg H sg tr ini)
@@ -50,12 +36,10 @@ private theorem atts_mono (h : Node.LocalRun proposer dg H sg tr ini)
   induction j, hij using Nat.le_induction with
   | base => exact ha
   | succ j _ ih =>
-    have ha := ih
     rcases fg_step h hy j with he | ⟨B, -, hB⟩ | ⟨b, -, he⟩
     · rwa [he]
-    · exact mem_onBlock hB (Or.inl ha)
-    · rw [he]
-      exact Goldilocks.Store.mem_onAttestation (Or.inl ha)
+    · exact mem_onBlock hB (Or.inl ih)
+    · exact he ▸ Goldilocks.Store.mem_onAttestation (Or.inl ih)
 
 /-- A processed attestation is in the pool after the cut. -/
 private theorem mem_atts_of_process (h : Node.LocalRun proposer dg H sg tr ini)
@@ -71,30 +55,17 @@ private theorem mem_atts_of_process (h : Node.LocalRun proposer dg H sg tr ini)
 /-- Processed attestations persist in the honest node's durable attestation pool. -/
 theorem processed_att_retained (h : Node.LocalRun proposer dg H sg tr ini)
     {y : Fin P.n} (hy : y ∈ H) {k j : Nat} {a : FG.Att P.n}
-    (hp : tr.ProcessAttAt y k a) (hkj : k < j) : a ∈ (tr.state y j).fg.atts := by
-  exact atts_mono h hy (by omega) (mem_atts_of_process h hy hp)
+    (hp : tr.ProcessAttAt y k a) (hkj : k < j) : a ∈ (tr.state y j).fg.atts :=
+  atts_mono h hy hkj (mem_atts_of_process h hy hp)
 
 /-- An honest validator signs its own attestations. -/
 theorem signAt_val (h : Node.LocalRun proposer dg H sg tr ini)
     {y : Fin P.n} (hy : y ∈ H) {k : Nat}
     {att : FG.Att P.n} (hs : tr.SignAt y k att) : att.val = y := by
   obtain ⟨src, hc⟩ := hs
-  have h := (h.cutLaw y hy k _ hc).1
-  exact (FG.Record.createAtt_some h).1
+  exact (FG.Record.createAtt_some (h.cutLaw y hy k _ hc).1).1
 
 end Pool
-
-/-! ## The run -/
-
-section Run
-
-variable {sp : ACParams}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
-  {proposer : Nat → Fin sp.n}
-
-end Run
 
 end Consensus.Goldilocks.Healing
 
