@@ -61,16 +61,9 @@ theorem emit_released_of (hv : rho.StructuralValid)
     obtain ⟨hb, hval⟩ := (process_outbox (runProposer S rho hn) (digestOf S rho)
       (Model.digests rho.hash o) t i _ (stateAt S rho hn v i) 0
       hnow).2 r hmem' ℓ hrl em hem
-    have hpre : OneVote t (stateAt S rho hn v i) := by
-      rcases (outbox_inv S rho hn hv v i).2 with h | h
-      · exact absurd h (not_lastRestart_deliver S rho hv he)
-      · rwa [hnow] at h
-    have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht0
-      (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
-        (stateAt S rho hn v i) hnow hpre
     have hone : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox =
         [Body.vote (encodeVote em.msg)] := by
-      have hlen := ((atMostOneVote_iff _).mp hproc.atMost).2
+      have hlen := ((atMostOneVote_iff _).mp (deliver_oneVote S rho hn hv he).atMost).2
       match hq : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox with
       | [] => change _ ∈ (process _ _ _).outbox at hb; rw [hq] at hb; cases hb
       | [b] =>
@@ -93,12 +86,7 @@ theorem emit_released_of (hv : rho.StructuralValid)
     apply dutyStep_poll_rel S rho hn v _ _ (poll_selected S rho hv v)
     · change (pollPre (process ((rho.stateBefore i v).st.1 hn) o
         (Model.digests rho.hash o)) (S.release (pubOf E))).outbox.head? = some _
-      rw [← stateAt_eq S rho hn v i]
-      rw [pollPre_eq]
-      have hf : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).fgDue = false :=
-        (process_fgDue _ _ _).trans (fgDue_eq_false S rho hn v i)
-      rw [hf]
-      simp only [Bool.false_eq_true, ite_false, hone]
+      rw [← stateAt_eq S rho hn v i, deliver_pollPre, hone]
       rfl
     · rw [pollRole_vote]
       have hbody : Body.vote (encodeVote em.msg) ∈

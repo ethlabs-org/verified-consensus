@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 
 public section
 
@@ -84,6 +83,17 @@ theorem chainTo_prefix (hr : st.Reachable acp₀) {B C : Blk sp} (h : st.Anc B C
     rw [chainTo_fuel hr e.1 hlt (Nat.lt_succ_self _)]
     exact ih.trans (List.prefix_append _ _)
 
+/-- A held block other than genesis has a held parent of an earlier slot. -/
+private theorem tree_parent (hr : st.Reachable acp₀) {B : Blk sp} (hB : B ∈ st.tree)
+    (hg : B.root ≠ sp.genesisRoot) :
+    ∃ P ∈ st.tree, P.slot < B.slot ∧ B.parent = some P.root ∧
+      B.parent.bind st.blocks = some P := by
+  obtain he | ⟨P, _, e⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1
+    ((Store.accepted_tree _ _ _ _ hr).2.2.2 B hB)
+  · exact (hg (congrArg Block.root he)).elim
+  · exact ⟨P, e.1, (Store.accepted_tree _ _ _ _ hr).2.1.2 P e.1 B hB e.2.2, e.2.2,
+      by rw [e.2.2, Option.bind_some]; exact e.1⟩
+
 /-- Growing a store preserves the chain of a block it already held. -/
 theorem chainTo_mono {st' : Store sp.toParams (Payload sp.n)} (hr : st.Reachable acp₀)
     (hsub : st.tree ⊆ st'.tree) {B : Blk sp} (hB : B ∈ st.tree) (fuel : Nat) :
@@ -94,15 +104,11 @@ theorem chainTo_mono {st' : Store sp.toParams (Payload sp.n)} (hr : st.Reachable
     simp only [chainTo_succ_eq]
     split_ifs with hg
     · rfl
-    · have hAnc := (Store.accepted_tree _ _ _ _ hr).2.2.2 B hB
-      obtain he | ⟨P, _, e⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hAnc
-      · exact False.elim (hg (congrArg Block.root he))
-      · have hp : B.parent.bind st.blocks = some P := by
-          rw [e.2.2, Option.bind_some]; exact e.1
-        have hp' : B.parent.bind st'.blocks = some P := by
-          rw [e.2.2, Option.bind_some]; exact hsub e.1
-        simp only [hp, hp']
-        rw [ih e.1]
+    · obtain ⟨P, hP, -, hpr, hp⟩ := tree_parent hr hB hg
+      have hp' : B.parent.bind st'.blocks = some P := by
+        rw [hpr, Option.bind_some]; exact hsub hP
+      simp only [hp, hp']
+      rw [ih hP]
 
 /-- Coherent stores compute the same chain for a shared held block. -/
 theorem chainTo_agree {st' : Store sp.toParams (Payload sp.n)}
@@ -116,23 +122,11 @@ theorem chainTo_agree {st' : Store sp.toParams (Payload sp.n)}
     simp only [chainTo_succ_eq]
     split_ifs with hg
     · rfl
-    · obtain he | ⟨P, _, e⟩ :=
-        (Relation.ReflTransGen.cases_tail_iff _ _ _).1
-          ((Store.accepted_tree _ _ _ _ hr).2.2.2 B hB)
-      · exact (hg (congrArg Block.root he)).elim
-      obtain he | ⟨P', _, e'⟩ :=
-        (Relation.ReflTransGen.cases_tail_iff _ _ _).1
-          ((Store.accepted_tree _ _ _ _ hr').2.2.2 B hB')
-      · exact (hg (congrArg Block.root he)).elim
-      have heq : P = P' := hc.1 (hs e.1) (hs' e'.1)
-        (Option.some.inj (e.2.2.symm.trans e'.2.2))
-      subst P'
-      have hp : B.parent.bind st.blocks = some P := by
-        rw [e.2.2, Option.bind_some]; exact e.1
-      have hp' : B.parent.bind st'.blocks = some P := by
-        rw [e'.2.2, Option.bind_some]; exact e'.1
+    · obtain ⟨P, hP, -, hpr, hp⟩ := tree_parent hr hB hg
+      obtain ⟨P', hP', -, hpr', hp'⟩ := tree_parent hr' hB' hg
+      obtain rfl : P = P' := hc.1 (hs hP) (hs' hP') (Option.some.inj (hpr.symm.trans hpr'))
       simp only [hp, hp']
-      rw [ih e.1 e'.1]
+      rw [ih hP hP']
 
 /-- Ancestry in a coherent superset restricts to a reachable store below a held tip. -/
 theorem anc_in_store (hr : st.Reachable acp₀) {U : Set (Blk sp)}
@@ -179,16 +173,10 @@ theorem chainTo_append_pos (hr : st.Reachable acp₀) {B : Blk sp} (hB : B ∈ s
       have he := (Store.accepted_tree _ _ _ _ hr).2.1.1 hB hgen hg
       have hslot : B.slot = 0 := congrArg Block.slot he
       simpa [chainTo_zero_eq, chainTo_succ_eq, hg, Blocks.Chain.PosIncreasing, hslot] using hp
-    · obtain he | ⟨P, _, e⟩ :=
-        (Relation.ReflTransGen.cases_tail_iff _ _ _).1
-          ((Store.accepted_tree _ _ _ _ hr).2.2.2 B hB)
-      · exact (hg (congrArg Block.root he)).elim
-      have hlt := (Store.accepted_tree _ _ _ _ hr).2.1.2 P e.1 B hB e.2.2
-      have hpar : B.parent.bind st.blocks = some P := by
-        rw [e.2.2, Option.bind_some]; exact e.1
+    · obtain ⟨P, hP, hlt, hpr, hpar⟩ := tree_parent hr hB hg
       have hp' : Blocks.Chain.PosFrom P.slot (headerOf sp B :: tail) := ⟨hlt, hp⟩
       simpa only [chainTo_succ_eq, ite_eq_right hg, hpar, List.append_assoc, List.singleton_append]
-        using ih e.1 (by omega) (headerOf sp B :: tail) hp'
+        using ih hP (by omega) (headerOf sp B :: tail) hp'
 
 /-- A sufficiently fueled parent walk links to genesis and preserves increasing positions
 (`chainTo_append_pos`). The hash/encoding identity is isolated in `hhash`, so root tagging can
@@ -209,21 +197,15 @@ theorem chainTo_append_valid (hr : st.Reachable acp₀) (hash : Blocks.Header In
   | succ fuel ih =>
     by_cases hg : B.root = sp.genesisRoot
     · simpa [chainTo_zero_eq, chainTo_succ_eq, hg, parentRef_eq, Blocks.Chain.Linked] using hl
-    · obtain he | ⟨P, _, e⟩ :=
-        (Relation.ReflTransGen.cases_tail_iff _ _ _).1
-          ((Store.accepted_tree _ _ _ _ hr).2.2.2 B hB)
-      · exact (hg (congrArg Block.root he)).elim
-      have hlt := (Store.accepted_tree _ _ _ _ hr).2.1.2 P e.1 B hB e.2.2
-      have hpar : B.parent.bind st.blocks = some P := by
-        rw [e.2.2, Option.bind_some]; exact e.1
+    · obtain ⟨P, hP, hlt, hpr, hpar⟩ := tree_parent hr hB hg
       have hl' : Blocks.Chain.LinkedFrom hash (parentRef sp.genesisRoot (some P.root))
           (headerOf sp B :: tail) := by
         refine ⟨?_, ?_⟩
         · change parentRef sp.genesisRoot B.parent = _
-          rw [e.2.2]
+          rw [hpr]
         · rwa [hhash B hB hg] at hl
       simpa only [chainTo_succ_eq, ite_eq_right hg, hpar, List.append_assoc, List.singleton_append]
-        using ih e.1 (by omega) (headerOf sp B :: tail) hl'
+        using ih hP (by omega) (headerOf sp B :: tail) hl'
 
 /-- The blocks from genesis (excluded) to `B`, oldest first, in a bounded parent walk. -/
 noncomputable def _root_.Consensus.Goldilocks.NodeAsChainShape.blocksTo {P : Params} {Pay : Type}

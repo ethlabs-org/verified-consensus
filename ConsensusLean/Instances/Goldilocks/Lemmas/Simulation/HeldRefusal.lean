@@ -78,6 +78,35 @@ theorem heldRefused_inv (hv : rho.StructuralValid) (v : V) :
 
 end Invariant
 
+section Trailing
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
+  (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+
+/-- Before the first trailing poll of a tick the key, the clock, the tick flag and the held queue
+are those of the tick: no duty before it flushes. -/
+theorem beforeTrailing_state (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time) :
+    let st := shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t)
+    st.self = rho.ownKey v ∧ st.now = t ∧ st.ticked = true ∧
+      st.held = (stateAt S rho hn v i).held := by
+  have hsel := poll_selected S rho hv v
+  have hf := fgDue_eq_false S rho hn v i
+  have hk := self_eq_ownKey S rho hn v i
+  rw [stateAt_eq] at hf hk ⊢
+  refine beforeTrailing_pres S rho hn (fun st => st.self = rho.ownKey v ∧ st.now = t ∧
+      st.ticked = true ∧ st.held = (shapeOf S hn (rho.stateBefore i v)).held)
+    (fun st o hs h => ⟨(recordOwn_self st o hs).trans h.1, (recordOwn_now st o hs).trans h.2.1,
+      (recordOwn_ticked st o hs).trans h.2.2.1, (recordOwn_held st o hs).trans h.2.2.2⟩)
+    (fun st s h => ⟨(propose_self st s).trans h.1, (propose_now st s).trans h.2.1,
+      (propose_ticked st s).trans h.2.2.1, (propose_held st s).trans h.2.2.2⟩) v _ t
+    ⟨(atProposal_self S rho hn v _ t hsel).trans hk, atProposal_now S rho hn v _ t hsel, ?_⟩
+  rw [atProposal_shape S rho hn v _ t hsel]
+  refine ⟨rfl, ?_⟩
+  simp only [nodeTick_held, pollBatch_held]
+  simp [hf, pollBatch_fgDue, pollBatch_ticked]
+
+end Trailing
+
 section DeliveryReleases
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
@@ -91,15 +120,6 @@ theorem deliver_not_att (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     attObj a ∉ rho.releasesAt i := by
   have hm := List.mem_of_getElem? he
   have ht := (hv.in_horizon _ hm).1
-  have hnow : (stateAt S rho hn v i).now = t :=
-    (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
-  have hpre : OneVote t (stateAt S rho hn v i) := by
-    rcases (outbox_inv S rho hn hv v i).2 with h | h
-    · exact absurd h (not_lastRestart_deliver S rho hv he)
-    · rwa [hnow] at h
-  have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
-    (stateAt S rho hn v i) hnow hpre
   intro h
   simp only [Model.Run.releasesAt, he] at h
   unfold Model.Run.deliver at h
@@ -132,14 +152,12 @@ theorem deliver_not_att (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
       change Model.Msg.data (Body.att (encodeAtt a)) =
         Model.Msg.data (Body.voteForward τ (encodeVote m)) at hmsg
       cases hmsg
-    have hf : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).fgDue = false :=
-      (process_fgDue _ _ _).trans (fgDue_eq_false S rho hn v i)
     change (pollPre (process ((rho.stateBefore i v).st.1 hn) o
       (Model.digests rho.hash o)) (S.release (pubOf E))).outbox.head? =
       some b at hb
-    rw [← stateAt_eq S rho hn v i] at hb
-    rw [pollPre_eq, hf] at hb
-    obtain ⟨w, rfl⟩ := ((oneVote_iff _ _).1 hproc).1 b (List.mem_of_mem_head? hb)
+    rw [← stateAt_eq S rho hn v i, deliver_pollPre] at hb
+    obtain ⟨w, rfl⟩ := ((oneVote_iff _ _).1 (deliver_oneVote S rho hn hv he)).1 b
+      (List.mem_of_mem_head? hb)
     have hmsg := congrArg Model.Obj.msg heq
     simp only [attObj, Model.Obj.msg] at hmsg
     cases hmsg

@@ -123,11 +123,13 @@ private theorem tick_forward_released (hv : rho.ExecutionValid)
   have hbound : (shapeOf S hn nd).outbox.length ≤ 1 := by
     dsimp only [nd, pre]
     erw [runDuties_fst_append]
-    apply outbox_after_pre S rho hn v (stateAt S rho hn v i) t ht
-      (fgDue_eq_false S rho hn v i)
-    · rw [outbox_empty S rho hn hv v i]; simp
-    · rw [stateAt_eq]
-      exact pre_shape S rho hn v (rho.stateBefore i v) t (poll_selected S rho hv v)
+    have h := beforeTrailing_outbox S rho hn v (rho.stateBefore i v) t ht
+      (by
+        have h := outbox_empty S rho hn hv v i
+        rw [stateAt_eq] at h
+        exact (congrArg List.length h).trans_le (Nat.zero_le 1)) (poll_selected S rho hv v)
+    rw [beforeTrailing, atProposal_eq] at h
+    exact h
   obtain ⟨hz, hrel⟩ := h hbound q hq
   refine ⟨hz, ?_⟩
   simp only [Model.Run.releasesAt, he]

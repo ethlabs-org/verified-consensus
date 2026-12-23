@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Payload
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.AttUnforgeable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PayloadSource
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCut
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.AdmitsAtTick
 
@@ -20,18 +19,31 @@ variable {binding : VoteBinding}
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-/-- A released attestation is a signing cut of the releasing tick, or a held attestation that the
-tick's first poll flushes. -/
-theorem att_released_inv_at (hv : rho.ExecutionValid)
+omit [DecidableEq V] in
+/-- No attestation body is an emitted vote. -/
+private theorem att_not_mem_emitted
+    {cs : List (Cut (goldilocksNode (S.params (pubOf E) hn)))} {w : WireAtt} :
+    Body.att w ∉ emitted cs := by
+  intro h
+  obtain ⟨c, -, hc⟩ := List.mem_flatMap.mp h
+  match c with
+  | .ac ℓ =>
+    obtain ⟨e, -, he⟩ := List.mem_map.mp hc
+    cases he
+  | .fg _ => exact absurd hc List.not_mem_nil
+
+/-- An attestation a tick releases is a held attestation the schedule allows to release, or a
+signing of the public tick at a time the schedule allows. -/
+theorem att_release_cases (hv : rho.ExecutionValid)
     {j : Nat} {v : V} {t : Time} (he : rho.events[j]? = some (.tick v t))
     {b : FG.Att (Fintype.card V)}
     (hb : (attObj b : (Model.protoOf (compiled (goldilocks S)) E).Object) ∈ rho.releasesAt j) :
-    ((S.params (pubOf E) hn).toParams.IsPublic t ∧ ∃ C,
-      Cut.fg (.attest C (some b)) ∈ (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-        (stateAt S rho hn v j).node t
-        (.tick (encodeTxs (Model.mempool rho.inbox v t))
-          (S.sign (pubOf E) (rho.ownKey v) t))).2) ∨
-      b ∈ (stateAt S rho hn v j).held := by
+    S.release (pubOf E) (rho.ownKey v) t = true ∧ (b ∈ (stateAt S rho hn v j).held ∨
+      (S.params (pubOf E) hn).toParams.IsPublic t ∧ ∃ C,
+        Cut.fg (.attest C (some b)) ∈ (exec (runProposer S rho hn) (digestOf S rho)
+          (rho.ownKey v) (stateAt S rho hn v j).node t
+          (.tick (encodeTxs (Model.mempool rho.inbox v t))
+            (S.sign (pubOf E) (rho.ownKey v) t))).2) := by
   have hv' : v ∉ rho.faultyAt 0 := event_honest_zero S rho hv he
   obtain ⟨hamo, -⟩ := outbox_inv S rho hn hv v j
   obtain ⟨hvote, -⟩ := (atMostOneVote_iff _).1 hamo
@@ -42,16 +54,17 @@ theorem att_released_inv_at (hv : rho.ExecutionValid)
     obtain ⟨w, rfl⟩ := hvote q (List.mem_of_mem_head? hq)
     exact absurd (attObj_eq_pollObj S rho hqo).1 (by simp)
   have hflush : (attObj b : (Model.protoOf (compiled (goldilocks S)) E).Object) ∈
-      relFlush S rho hn v (stateAt S rho hn v j) t → b ∈ (stateAt S rho hn v j).held := by
+      relFlush S rho hn v (stateAt S rho hn v j) t →
+      S.release (pubOf E) (rho.ownKey v) t = true ∧ b ∈ (stateAt S rho hn v j).held := by
     intro h
-    rw [relFlush_eq] at h
+    rw [relFlush_eq, self_eq_ownKey S rho hn v j] at h
     obtain ⟨a, ha, heq⟩ := List.mem_map.mp h
     injection heq with _ h₂
     injection h₂ with h₃
     injection h₃ with h₄
     obtain rfl := encodeAtt_inj h₄
-    split_ifs at ha
-    · exact ha
+    split_ifs at ha with hr
+    · exact ⟨hr, ha⟩
     · exact absurd ha List.not_mem_nil
   by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic t
   · obtain ⟨N4, N5, Q, R4, F, G, heq, -, -, hF, hG, -, hQ, hR4, -⟩ :=
@@ -60,11 +73,11 @@ theorem att_released_inv_at (hv : rho.ExecutionValid)
     have hQmem : ∀ ob, ob ∈ [Q.head?, Q.tail.head?] →
         (attObj b : (Model.protoOf (compiled
             (goldilocks S)) E).Object) ∈ relHead S rho v ob →
-        ∃ C, Cut.fg (.attest C (some b)) ∈ (exec (runProposer S rho hn)
-          (digestOf S rho) (rho.ownKey v)
-          (stateAt S rho hn v j).node t
-          (.tick (encodeTxs (Model.mempool rho.inbox v t))
-            (S.sign (pubOf E) (rho.ownKey v) t))).2 := by
+        S.release (pubOf E) (rho.ownKey v) t = true ∧ ∃ C, Cut.fg (.attest C (some b)) ∈
+          (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
+            (stateAt S rho hn v j).node t
+            (.tick (encodeTxs (Model.mempool rho.inbox v t))
+              (S.sign (pubOf E) (rho.ownKey v) t))).2 := by
       intro ob hob h
       obtain ⟨q, rfl, hqo⟩ := mem_relHead S rho h
       obtain ⟨hq, -⟩ := attObj_eq_pollObj S rho hqo
@@ -73,42 +86,37 @@ theorem att_released_inv_at (hv : rho.ExecutionValid)
         · exact List.mem_of_mem_head? h'.symm
         · exact List.mem_of_mem_tail (List.mem_of_mem_head? h'.symm)
       rw [hQ, hq] at hqQ
-      have hqQ' : Body.att (encodeAtt b) ∈ emitted
-          (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-            (stateAt S rho hn v j).node t
-            (.tick (encodeTxs (Model.mempool rho.inbox v t))
-              (S.sign (pubOf E) (rho.ownKey v) t))).2 ++
-          attBodies (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-            (stateAt S rho hn v j).node t
-            (.tick (encodeTxs (Model.mempool rho.inbox v t))
-              (S.sign (pubOf E) (rho.ownKey v) t))).2 := by
-        split_ifs at hqQ
-        · exact hqQ
-        · exact List.mem_append_left _ (by simpa using hqQ)
-      obtain ⟨C, a, hc, hw⟩ := att_mem_bodies S hn hqQ'
-      have hab := encodeAtt_inj hw
-      subst hab
-      exact ⟨C, hc⟩
+      split_ifs at hqQ with hr
+      · obtain ⟨C, a, hc, hw⟩ := att_mem_bodies S hn hqQ
+        obtain rfl := encodeAtt_inj hw
+        exact ⟨hr, C, hc⟩
+      · rw [List.append_nil] at hqQ
+        exact absurd hqQ (att_not_mem_emitted S hn)
     rcases List.mem_append.mp hb with hb | h
     swap
     · exact absurd (hG _ h) (by simp [attObj, Model.Obj.auth])
     rcases List.mem_append.mp hb with hb | h
     swap
-    · exact Or.inl ⟨hp, hQmem _ (by simp) h⟩
+    · obtain ⟨hr, C, hc⟩ := hQmem _ (by simp) h
+      exact ⟨hr, Or.inr ⟨hp, C, hc⟩⟩
     rcases List.mem_append.mp hb with hb | h
     swap
     · rcases List.mem_append.mp h with h | h
       · rcases List.mem_append.mp h with h | h
-        · exact Or.inl ⟨hp, hQmem _ (by simp) h⟩
+        · obtain ⟨hr, C, hc⟩ := hQmem _ (by simp) h
+          exact ⟨hr, Or.inr ⟨hp, C, hc⟩⟩
         · rcases hF _ h with ⟨τ, cs, heq⟩ | ⟨τ, m, w, heq⟩
           all_goals have hm := congrArg Model.Obj.msg heq; cases hm
-      · exact Or.inr (hflush h)
-    rcases List.mem_append.mp hb with h | h
-    · exact absurd h hnotpend
+      · obtain ⟨hr, h⟩ := hflush h
+        exact ⟨hr, Or.inl h⟩
+    rcases List.mem_append.mp hb with hb | h
+    swap
     · rw [hR4] at h; exact absurd h (attObj_not_mem_blockObjs S hn b _)
+    exact absurd hb hnotpend
   · rcases tick_other_releases S rho hn hv hv' he hp _ hb with h | h | h
     · exact absurd h hnotpend
-    · exact Or.inr (hflush h)
+    · obtain ⟨hr, h⟩ := hflush h
+      exact ⟨hr, Or.inl h⟩
     · exact absurd h (by simp [attObj, Model.Obj.auth])
 
 /-- An attestation held by a node at an engine tick is its own, signed in the group of an earlier
@@ -148,7 +156,8 @@ theorem released_att_cut_at (hv : rho.ExecutionValid)
     ∃ k < cutMap S rho hn (i + 1), (simTraceAt S rho hn).SignAt (rho.ownKey v) k a := by
   rw [simTraceAt_eq]
   rcases hs with hs | ⟨o, hs⟩
-  · rcases att_released_inv_at S rho hn hv hs hb with ⟨hp, C, hc⟩ | ha
+  · obtain ⟨-, ha | ⟨hp, C, hc⟩⟩ := att_release_cases S rho hn hv hs hb
+    swap
     · exact signAt_before_tick_end S rho hn hs hp hc
     · obtain ⟨-, k, hk, hsk⟩ := held_signAt_before S rho hn hv hs ha
       exact ⟨k, hk.trans_le (cutMap_mono S rho hn (Nat.le_succ i)), hsk⟩

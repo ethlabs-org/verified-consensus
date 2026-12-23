@@ -2,9 +2,7 @@ module
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 
 public section
@@ -598,35 +596,21 @@ theorem apply_forward_origin {sp : AC.ACParams}
     | nil => intro s h; exact Or.inl h
     | cons c cs ih =>
       intro s h
-      simp only [List.foldl_cons] at h
-      cases c with
-      | ac _ =>
-        rcases ih s h with h | ⟨B, p, hm, he⟩
-        · exact Or.inl h
-        · exact Or.inr ⟨B, p, List.mem_cons_of_mem _ hm, he⟩
-      | fg c =>
-        cases c with
-        | attest src signed =>
-          rcases ih s h with h | ⟨B, p, hm, he⟩
+      rw [List.foldl_cons] at h
+      have skip := fun h => (ih s h).imp_right fun ⟨B, p, hm, he⟩ =>
+        (⟨B, p, List.mem_cons_of_mem _ hm, he⟩ :
+          ∃ B, ∃ p : Option (Wire sp.n binding), Cut.fg (.block B true) ∈ c :: cs ∧
+            q = (s.now, p.toList ++ [blockObj sp B]))
+      match c, h, skip with
+      | .ac _, h, skip | .fg (.attest _ _), h, skip | .fg (.attestation _), h, skip
+      | .fg (.block _ false), h, skip => exact skip h
+      | .fg (.block B true), h, _ =>
+        rcases ih (queueAccepted s B) h with h | ⟨B', p, hm, he⟩
+        · rcases queueAccepted_forward_origin s B q h with h | ⟨root, p, _, _, he⟩
           · exact Or.inl h
-          · exact Or.inr ⟨B, p, List.mem_cons_of_mem _ hm, he⟩
-        | attestation a =>
-          rcases ih s h with h | ⟨B, p, hm, he⟩
-          · exact Or.inl h
-          · exact Or.inr ⟨B, p, List.mem_cons_of_mem _ hm, he⟩
-        | block B accepted =>
-          cases accepted with
-          | false =>
-            rcases ih s h with h | ⟨B, p, hm, he⟩
-            · exact Or.inl h
-            · exact Or.inr ⟨B, p, List.mem_cons_of_mem _ hm, he⟩
-          | true =>
-            rcases ih (queueAccepted s B) h with h | ⟨B', p, hm, he⟩
-            · rcases queueAccepted_forward_origin s B q h with h | ⟨root, p, _, _, he⟩
-              · exact Or.inl h
-              · exact Or.inr ⟨B, p, List.mem_cons_self, he⟩
-            · exact Or.inr ⟨B', p, List.mem_cons_of_mem _ hm,
-                by simpa only [queueAccepted_now] using he⟩
+          · exact Or.inr ⟨B, p, List.mem_cons_self, he⟩
+        · exact Or.inr ⟨B', p, List.mem_cons_of_mem _ hm,
+            by simpa only [queueAccepted_now] using he⟩
   exact hfold r.2 st hq
 
 /-- The durable wrapper-map invariant required at a block call: each held non-genesis
@@ -643,37 +627,16 @@ theorem wrappersCover_iff {sp : AC.ACParams}
     WrappersCover st ↔ ∀ root, root ≠ sp.genesisRoot →
       (st.node.fg.blocks root).isSome → (st.wrappers root).isSome := by rfl
 
-/-- An actual successful block call cannot miss its parent wrapper when the map covers
-held roots. The store's acceptance guard supplies a held parent; genesis needs no wrapper.
-The node handler emits the acceptance before its AC cut, which cannot enqueue a block. -/
-theorem onBlock_queues_acceptance {sp : AC.ACParams}
-    (st : State sp binding) (B : Blk sp)
-    (hcover : WrappersCover st)
-    (hacc : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
+/-- The parent lookup of an accepted block succeeds: the parent is held, and genesis needs no
+wrapper. -/
+private theorem parent_wrapper {sp : AC.ACParams} {st : State sp binding} {root : Nat}
+    (hcover : WrappersCover st) (hheld : (st.node.fg.blocks root).isSome) :
     ∃ p : Option (Wire sp.n binding),
-      (apply st none (Node.onBlock st.self st.node st.now B)).forwards =
-        st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
-  unfold Node.onBlock at hacc ⊢
-  split at hacc
-  · simp at hacc
-  · rename_i htime
-    simp only [htime, ↓reduceIte]
-    split at hacc
-    · simp at hacc
-    · rename_i fg' hfg
-      rw [hfg]
-      obtain ⟨root, _, hr, _, hheld, _, _, _⟩ := Store.onBlock_eq_some hfg
-      have hp : ∃ p : Option (Wire sp.n binding),
-          (if root = sp.genesisRoot then some none else (st.wrappers root).map some) =
-            some p := by
-        by_cases hg : root = sp.genesisRoot
-        · exact ⟨none, ite_eq_left hg⟩
-        · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
-          exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
-      obtain ⟨p, hp⟩ := hp
-      refine ⟨p, ?_⟩
-      change (queueAccepted st B).forwards = _
-      exact (queueAccepted_of_parent st B root p hr hp).2
+      (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p := by
+  by_cases hg : root = sp.genesisRoot
+  · exact ⟨none, ite_eq_left hg⟩
+  · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
+    exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
 
 /-- Retain the exact parent lookup together with the appended queue and updated map.
 This lets a provenance invariant follow the selected parent, rather than merely knowing
@@ -698,15 +661,21 @@ theorem onBlock_queues_acceptance_parent {sp : AC.ACParams}
     · rename_i fg' hfg
       rw [hfg]
       obtain ⟨root, _, hr, _, hheld, _, _, _⟩ := Store.onBlock_eq_some hfg
-      have hp : ∃ p : Option (Wire sp.n binding),
-          (if root = sp.genesisRoot then some none else (st.wrappers root).map some) =
-            some p := by
-        by_cases hg : root = sp.genesisRoot
-        · exact ⟨none, ite_eq_left hg⟩
-        · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
-          exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
-      obtain ⟨p, hp⟩ := hp
+      obtain ⟨p, hp⟩ := parent_wrapper hcover hheld
       exact ⟨root, p, hr, hp, queueAccepted_of_parent st B root p hr hp⟩
+
+/-- An actual successful block call cannot miss its parent wrapper when the map covers
+held roots. The store's acceptance guard supplies a held parent; genesis needs no wrapper.
+The node handler emits the acceptance before its AC cut, which cannot enqueue a block. -/
+theorem onBlock_queues_acceptance {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp)
+    (hcover : WrappersCover st)
+    (hacc : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
+    ∃ p : Option (Wire sp.n binding),
+      (apply st none (Node.onBlock st.self st.node st.now B)).forwards =
+        st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
+  obtain ⟨_, p, _, _, _, h⟩ := onBlock_queues_acceptance_parent st B hcover hacc
+  exact ⟨p, h⟩
 
 /-- A successful block call grows the held-block map and wrapper map at the same root.
 All other roots keep their existing wrappers; refusal leaves both maps unchanged. -/
@@ -721,14 +690,7 @@ private theorem wrappersCover_onBlock {sp : AC.ACParams}
     · exact hcover
     · rename_i fg' hfg
       obtain ⟨root, σ, hr, _, hheld, _, _, hstore⟩ := Store.onBlock_eq_some hfg
-      have hp : ∃ p : Option (Wire sp.n binding),
-          (if root = sp.genesisRoot then some none else (st.wrappers root).map some) =
-            some p := by
-        by_cases hg : root = sp.genesisRoot
-        · exact ⟨none, ite_eq_left hg⟩
-        · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
-          exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
-      obtain ⟨p, hp⟩ := hp
+      obtain ⟨p, hp⟩ := parent_wrapper hcover hheld
       have hw := (queueAccepted_of_parent st B root p hr hp).1
       have hb : fg'.blocks = Function.update st.node.fg.blocks B.root (some B) := by
         rw [hstore]

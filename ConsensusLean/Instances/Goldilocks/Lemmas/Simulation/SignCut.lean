@@ -120,18 +120,12 @@ theorem engineSignsAt_tick_cut (hv : rho.StructuralValid) {v : V} {j q : Nat}
       have hA : (shapeOf S hn (atProposal S rho v (rho.stateBefore j v) t)).fgDue = false := by
         rw [atProposal_shape S rho hn v _ t hsel, nodeTick_eq (sign := _),
           ite_eq_right (by rw [pollBatch_now, pollBatch_now]; exact hnp), pollBatch_fgDue]
-      have hB : (shapeOf S hn (rho.runDuties v (atProposal S rho v (rho.stateBefore j v) t)
-          ((skeleton (pubOf E) S.vote).proposeAt t)).1).fgDue = false := by
-        rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with ⟨hnil, -⟩ |
-          ⟨s, hs0, hone, -⟩
-        · rw [hnil]; exact hA
-        · rw [hone]
-          exact dutyStep_propose_pres S rho hn (fun st => st.fgDue = false)
-            (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
-            (fun st s h => (propose_fgDue st s).trans h) v _ s hs0 hA
-      exact Bool.false_ne_true (hB.symm.trans hdue)
+      exact Bool.false_ne_true ((beforeTrailing_pres S rho hn (fun st => st.fgDue = false)
+        (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
+        (fun st s h => (propose_fgDue st s).trans h) v _ t hA).symm.trans hdue)
     refine ⟨hpub, ?_⟩
-    obtain ⟨hself, hnow, hfg, hnode⟩ := updateNode_of_tick_public S rho hn hv v j t he hpub
+    obtain ⟨hself, hnow, -, -⟩ := beforeTrailing_state S rho hn hv v j t
+    obtain ⟨hfg, hnode, -, -⟩ := beforeTrailing_tick_public S rho hn hv v j t he hpub
     have hsign : S.sign (pubOf E) (rho.ownKey v) t = true := hfg.symm.trans hdue
     rw [hsign]
     rw [hnode, hnow] at hC

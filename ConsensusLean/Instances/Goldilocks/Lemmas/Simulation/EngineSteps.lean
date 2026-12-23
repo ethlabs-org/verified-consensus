@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
+import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineState
@@ -305,92 +306,6 @@ theorem blockOf_eq_mkBlock (k : Fin (Fintype.card V))
   erw [dgOf_eq]
   rw [parentRoot_parentRef]
 
-omit [DecidableEq V] in
-/-- **The proposal duty is the node's proposal step.** At the start of slot `s` of which the node is
-the selected proposer, when the proposal carries only released objects, the engine's `propose` duty
-step records the block the node's `tickStep .proposal` makes, withholding the shape's held queue;
-otherwise both do nothing. -/
-theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
-    (goldilocks S)) E))
-    (s : Slot) (hs : 0 < s)
-    (hsel : rho.sel (.proposer s) = {runProposer S rho hn s})
-    (hself : (shapeOf S hn nd).self = rho.ownKey v)
-    (hslot : (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now = s)
-    (hst : (shapeOf S hn nd).now = (S.params (pubOf E) hn).toParams.slotTime s)
-    (hrel : rho.ownKey v ∈ rho.sel (.proposer s) →
-      ∀ par info cs, (propose (shapeOf S hn nd) s).2 = some (par, info, cs) →
-      ∀ o ∈ cs, o ∈ Model.closure nd.seen) :
-    (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).node =
-      (tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-        (shapeOf S hn nd).node (shapeOf S hn nd).now
-        (encodeTxs nd.st.2) .proposal).1 := by
-  have hact2 := act_propose_snd S hn nd s hs
-  have hact1 := shapeOf_act_propose S hn nd.st s hs
-  erw [Model.Run.dutyStep_send]
-  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) =
-      a at hact1 hact2
-  have hP : Proposes (P := (S.params (pubOf E) hn).toParams) (runProposer S rho hn) (rho.ownKey v)
-        (shapeOf S hn nd).now ↔
-      runProposer S rho hn s = (shapeOf S hn nd).self := by
-    rw [hst, proposes_iff S hn (runProposer S rho hn) _ s hs, hself]
-  by_cases hp : runProposer S rho hn s = (shapeOf S hn nd).self
-  · have hmem : rho.ownKey v ∈ rho.sel (.proposer s) := by
-      rw [hsel]
-      exact Finset.mem_singleton.2 (hp.trans hself).symm
-    have hrel := hrel hmem
-    simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-      .proposer s from rfl, hmem, ↓reduceIte]
-    simp only [propose_eq] at hact1 hact2 hrel
-    simp only [tickStep, hP.2 hp, ite_true]
-    rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
-    · simp only [hr] at hact1 hact2
-      rw [hact2]
-      simp only [Option.map_none, Option.toList_none]
-      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
-      erw [List.filterMap_nil]
-      simp only [ite_self, Model.releaseAll]
-      change (a.1.1 hn).node = _
-      rw [hact1]
-    · simp only [hr] at hact1 hact2 hrel
-      rw [hact2]
-      have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-          .proposer s := rfl
-      have hcrole : ∀ h, Shape.sendRole ((goldilocks S) (Model.pubOf E))
-          (.propose s hs) (.item h) = .proposer s := fun h => by
-        change (S.vote.candidateRole _ (.propose s hs) (.item h)).getD (.proposer s) = .proposer s
-        exact congrArg (Option.getD · _) (candidateRole_item _ _ _ h)
-      simp only [Option.map, Option.toList_some]
-      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
-      simp only [hrole]
-      erw [List.filterMap_cons, List.filterMap_nil, hcrole]
-      have hmem : rho.ownKey v ∈ rho.sel (.proposer s) := by
-        rw [hsel]
-        exact Finset.mem_singleton.2 (hp.trans hself).symm
-      simp only [hmem, ↓reduceIte]
-      unfold Model.releaseAll
-      rw [ite_eq_left ?_]
-      · change (recordOwn (a.1.1 hn) _ _).node = _
-        rw [hact1]
-        refine (congrArg State.node (recordOwn_eq _ _ _)).trans ?_
-        simp only [decodeInfo_encodeInfo]
-        erw [rootOf_digests_item]
-        simp only [apply_node]
-        have hb := blockOf_eq_mkBlock S rho hn (rho.ownKey v)
-          (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg (shapeOf S hn nd).now
-          (encodeTxs nd.st.2) d.head p s hslot
-        erw [hb]
-        simp only [hself]
-        rfl
-      · unfold Model.releasable
-        exact List.all_eq_true.2 fun o ho => decide_eq_true (hrel _ _ _ rfl o ho)
-  · simp only [tickStep, hP.not.2 hp, ite_false]
-    have hmem : rho.ownKey v ∉ rho.sel (.proposer s) := by
-      rw [hsel, Finset.mem_singleton]
-      intro heq
-      exact hp (heq.symm.trans hself.symm)
-    simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-      .proposer s from rfl, hmem, ↓reduceIte]
-
 /-! ## The node state across a tick -/
 
 /-- The poll runs the FG update exactly when it is due. -/
@@ -546,33 +461,17 @@ theorem runDuties_mempool (v : V) :
     exact act_mempool S _ d
 
 omit [DecidableEq V] in
-/-- `releaseAll` of candidates whose `recordOwn` keeps the node state keeps the node state. -/
-theorem releaseAll_node_eq (k : Fin (Fintype.card V)) :
-    ∀ (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-      (cs : List (Model.protoOf (compiled (goldilocks S)) E).Object),
-      (∀ c ∈ cs, ∀ (st : State (S.params (pubOf E) hn) S.vote) hs,
-        (recordOwn st c hs).node = st.node) →
-      (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
-        cs).1).node = (shapeOf S hn nd).node
-  | _, [], _ => rfl
-  | nd, c :: cs, h => by
-    unfold Model.releaseAll
-    split
-    · rw [releaseAll_node_eq k _ cs (fun c hc => h c (List.mem_cons_of_mem _ hc))]
-      exact h c (List.mem_cons_self ..) _ _
-    · exact releaseAll_node_eq k nd cs (fun c hc => h c (List.mem_cons_of_mem _ hc))
-
-omit [DecidableEq V] in
-/-- The gossip keeps the node state: its candidates are unsigned. -/
-theorem gossip_node_eq (k : Fin (Fintype.card V))
+/-- The gossip changes at most the relay buffer: its candidates are unsigned. -/
+theorem gossip_proj {α : Type*} (f : State (S.params (pubOf E) hn) S.vote → α)
+    (hf : ∀ st, f { st with relayBuf := [] } = f st) (k : Fin (Fintype.card V))
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
-    (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
-      (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) nd.st t)).1).node =
-      (shapeOf S hn nd).node := by
-  apply releaseAll_node_eq
+    f (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
+      (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) nd.st t)).1) =
+      f (shapeOf S hn nd) := by
+  apply releaseAll_proj
   intro c hc st hs
   obtain ⟨mc, _, rfl⟩ := List.mem_map.1 hc
-  exact recordOwn_none_node st _ _ hs
+  exact recordOwn_none_proj f hf st _ _ hs
 
 omit [DecidableEq V] in
 /-- The tick of an awake node: the duties from the clocked node, then the gossip. -/
@@ -659,6 +558,18 @@ theorem atProposal_mempool (v : V) (nd : Model.Node (Model.protoOf (compiled (go
   rw [runDuties_mempool]
   rfl
 
+/-- A tick's two leading polls, with no FG update due, keep the node state, key and clock. -/
+theorem leading_polls_state {release : Fin sp.n → Time → Bool} (st : State sp binding)
+    (t k : Time) (hf : st.fgDue = false) :
+    let σ := (pollBatch (pollBatch { st with now := t, ticked := false } k release).1 k release).1
+    σ.node = st.node ∧ σ.self = st.self ∧ σ.now = t := by
+  dsimp only
+  rw [pollBatch_node_of_fgDue _ _ (pollBatch_fgDue _ _)
+      (pollFlush_of_unticked _ (by rw [pollBatch_ticked])),
+    pollBatch_node_of_fgDue { st with now := t, ticked := false } _ hf
+      (pollFlush_of_unticked _ rfl), pollBatch_self, pollBatch_self, pollBatch_now, pollBatch_now]
+  exact ⟨rfl, rfl, rfl⟩
+
 omit [DecidableEq V] in
 /-- With no FG update due before the tick, the node state at the proposal duty is `nodeTick` of the
 clocked state. -/
@@ -670,18 +581,8 @@ theorem atProposal_node (v : V) (nd : Model.Node (Model.protoOf (compiled (goldi
   rw [atProposal_shape _ _ _ _ _ _ hsel]
   change (nodeTick (pollBatch (pollBatch { nd.st.1 hn with now := t, ticked := false } t.toNat
     (S.release (pubOf E))).1 t.toNat (S.release (pubOf E))).1 (S.sign (pubOf E))).node = _
-  have h1 : (pollBatch (pollBatch { nd.st.1 hn with now := t, ticked := false } t.toNat
-      (S.release (pubOf E))).1 t.toNat (S.release (pubOf E))).1.node = (nd.st.1 hn).node := by
-    rw [pollBatch_node_of_fgDue _ _ (pollBatch_fgDue _ _)
-        (pollFlush_of_unticked _ (by rw [pollBatch_ticked])),
-      pollBatch_node_of_fgDue { nd.st.1 hn with now := t, ticked := false } _ hf
-        (pollFlush_of_unticked _ rfl)]
-  have h2 : (pollBatch (pollBatch { nd.st.1 hn with now := t, ticked := false } t.toNat
-      (S.release (pubOf E))).1 t.toNat (S.release (pubOf E))).1.self = (nd.st.1 hn).self := by
-    rw [pollBatch_self, pollBatch_self]
-  have h3 : (pollBatch (pollBatch { nd.st.1 hn with now := t, ticked := false } t.toNat
-      (S.release (pubOf E))).1 t.toNat (S.release (pubOf E))).1.now = t := by
-    rw [pollBatch_now, pollBatch_now]
+  obtain ⟨h1, h2, h3⟩ := leading_polls_state (release := S.release (pubOf E)) (nd.st.1 hn) t
+    t.toNat hf
   rw [nodeTick_eq (sign := _)]
   rw [h3]
   by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic t
@@ -718,17 +619,9 @@ theorem tick_node_eq (v : V) (nd : Model.Node (Model.protoOf (compiled (goldiloc
     (runDuties_fst_append S rho v nd' _ _).trans
       (congrArg (fun x => (rho.runDuties v x [.poll t.toNat]).1)
         (runDuties_fst_append S rho v nd' _ _))
-  rw [tick_of_awake S rho v nd t hw, gossip_node_eq, duties_eq S t ht, runDuties_fst_append, hpoll,
-    hinit, hpoll]
+  rw [tick_of_awake S rho v nd t hw, gossip_proj S rho hn State.node fun _ => rfl,
+    duties_eq S t ht, runDuties_fst_append, hpoll, hinit, hpoll]
   rfl
-
-/-- The proposal step of a key that does not propose at `t` keeps the node state. -/
-theorem tickStep_proposal_not (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (self : Fin sp.n)
-    (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat)
-    (h : ¬ Proposes (P := sp.toParams) proposer self t) :
-    (Node.tickStep proposer dg self st t x .proposal).1 = st := by
-  exact congrArg Prod.fst (Compose.tickStep_proposal_of_not_proposes proposer dg self st t x h)
 
 omit [DecidableEq V] in
 /-- A property of the shape's state preserved by `recordOwn` and `propose` is preserved by the
@@ -745,6 +638,61 @@ theorem dutyStep_propose_pres (Q : State (S.params (pubOf E) hn) S.vote → Prop
   have := hprop _ s h
   rw [← shapeOf_act_propose S hn nd.st s hs] at this
   exact this
+
+/-- The node of validator `v` before the first trailing poll of its tick at `t` from `nd`: after the
+proposal duty, when one is due. -/
+noncomputable abbrev beforeTrailing (v : V)
+    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
+    Model.Node (Model.protoOf (compiled (goldilocks S)) E) :=
+  (rho.runDuties v (atProposal S rho v nd t) ((skeleton (pubOf E) S.vote).proposeAt t)).1
+
+omit [DecidableEq V] in
+/-- A property preserved by `recordOwn` and `propose` that holds at the proposal duty of a tick
+holds before its trailing polls. -/
+theorem beforeTrailing_pres (Q : State (S.params (pubOf E) hn) S.vote → Prop)
+    (hrec : ∀ st o hs, Q st → Q (recordOwn st o hs)) (hprop : ∀ st s, Q st → Q (propose st s).1)
+    (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time)
+    (h : Q (shapeOf S hn (atProposal S rho v nd t))) :
+    Q (shapeOf S hn (beforeTrailing S rho v nd t)) := by
+  unfold beforeTrailing
+  rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with ⟨hnil, -⟩ | ⟨s, hs, hone, -⟩
+  · rw [hnil]; exact h
+  · rw [hone]; exact dutyStep_propose_pres S rho hn Q hrec hprop v _ s hs h
+
+omit [DecidableEq V] in
+private theorem tick_of_duties {O : OutputSchema} {F : Model.ProtocolFamily O} (rho : Model.Run F E)
+    (v : V) (nd : Model.Node (Model.protoOf F E)) {t : Time} (hw : E.awake v t = true)
+    {a l : List (Model.protoOf F E).Duty} {d}
+    (h : (Model.protoOf F E).duties t = ((a ++ l) ++ [d]) ++ [d]) :
+    let A := rho.runDuties v ⟨(Model.protoOf F E).clock nd.st t (Model.mempool rho.inbox v t),
+      nd.seen⟩ a
+    let N5 := (rho.dutyStep v (rho.runDuties v A.1 l).1 d).1
+    let N6 := (rho.dutyStep v N5 d).1
+    let G := Model.releaseAll (Model.protoOf F E) rho.hash (rho.ownKey v) N6
+      (Model.gossipCandidates (Model.protoOf F E) N6.st t)
+    rho.tick nd v t = (G.1, A.2 ++ (rho.runDuties v A.1 l).2 ++
+      (rho.dutyStep v (rho.runDuties v A.1 l).1 d).2 ++ (rho.dutyStep v N5 d).2 ++ G.2) := by
+  intro A N5 N6 G
+  rw [rho.tick_of_awake nd v t hw, h]
+  simp only [A, N5, N6, G, rho.runDuties_append, rho.runDuties_cons, rho.runDuties_nil,
+    List.append_nil, List.append_assoc]
+
+omit [DecidableEq V] in
+/-- An awake tick at `t ≥ 0`, duty by duty: the two leading polls and the node's tick, the proposal
+if due, the two trailing polls, the gossip. -/
+theorem tick_unroll (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
+    (t : Time) (ht : 0 ≤ t) (hw : E.awake v t = true) :
+    let P := Model.protoOf (compiled (goldilocks S)) E
+    let N := beforeTrailing S rho v nd t
+    let N5 := (rho.dutyStep v N (.poll t.toNat)).1
+    let N6 := (rho.dutyStep v N5 (.poll t.toNat)).1
+    let G := Model.releaseAll P rho.hash (rho.ownKey v) N6 (Model.gossipCandidates P N6.st t)
+    rho.tick nd v t = (G.1,
+      (rho.runDuties v ⟨P.clock nd.st t (Model.mempool rho.inbox v t), nd.seen⟩
+        ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] : List P.Duty)).2 ++
+      (rho.runDuties v (atProposal S rho v nd t) ((skeleton (pubOf E) S.vote).proposeAt t)).2 ++
+      (rho.dutyStep v N (.poll t.toNat)).2 ++ (rho.dutyStep v N5 (.poll t.toNat)).2 ++ G.2) := by
+  exact tick_of_duties rho v nd hw (duties_eq S t ht)
 
 end Engine
 

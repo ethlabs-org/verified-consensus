@@ -34,10 +34,8 @@ variable {sp : ACParams}
 
 /-- One post-state per cut. -/
 theorem length_cutPosts (t : Time) (cs : List (Cut (goldilocksNode sp)))
-    (st : NodeState (goldilocksNode sp)) : (cutPosts self t cs st).length = cs.length := by
-  induction cs generalizing st with
-  | nil => simp only [cutPosts_nil, List.length_nil]
-  | cons c cs ih => simp only [cutPosts_cons, List.length_cons, ih]
+    (st : NodeState (goldilocksNode sp)) : (cutPosts self t cs st).length = cs.length :=
+  NodeAsChainShape.CanonicalTrace.length_cutPosts self t cs st
 
 /-- A group has one cut per handler cut. -/
 theorem length_groupRecs (st : NodeState (goldilocksNode sp)) (t : Time) (id : Nat)

@@ -186,22 +186,22 @@ theorem recordOwn_data (st : State sp binding) (k : Fin sp.n) (r : ShapeRole bin
   cases r <;> rfl
 
 omit [DecidableEq V] in
-/-- `releaseAll` of candidates that `recordOwn` ignores leaves the shape's state unchanged. -/
-theorem releaseAll_shape_eq (k : Fin (Fintype.card V)) :
+/-- `releaseAll` keeps what `recordOwn` keeps for each candidate. -/
+theorem releaseAll_proj {α : Type*} (f : State (S.params (pubOf E) hn) S.vote → α)
+    (k : Fin (Fintype.card V)) :
     ∀ (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
       (cs : List (Model.protoOf (compiled (goldilocks S)) E).Object),
-      (∀ c ∈ cs, ∀ (st : State (S.params (pubOf E) hn) S.vote) hs, recordOwn st c hs = st)
-          →
-      shapeOf S hn
-          (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd cs).1 =
-        shapeOf S hn nd
+      (∀ c ∈ cs, ∀ st hs, f (recordOwn st c hs) = f st) →
+      f (shapeOf S hn
+          (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd cs).1) =
+        f (shapeOf S hn nd)
   | _, [], _ => rfl
   | nd, c :: cs, h => by
     unfold Model.releaseAll
     split
-    · rw [releaseAll_shape_eq k _ cs (fun c hc => h c (List.mem_cons_of_mem _ hc))]
-      exact h c (List.mem_cons_self ..) _ _
-    · exact releaseAll_shape_eq k nd cs (fun c hc => h c (List.mem_cons_of_mem _ hc))
+    · rw [releaseAll_proj f k _ cs fun c hc => h c (List.mem_cons_of_mem _ hc)]
+      exact h c List.mem_cons_self _ _
+    · exact releaseAll_proj f k nd cs fun c hc => h c (List.mem_cons_of_mem _ hc)
 
 omit [DecidableEq V] in
 /-- A poll step's signed candidate is a data body, which `recordOwn` ignores. -/
@@ -224,8 +224,17 @@ theorem dutyStep_poll (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilo
   erw [Model.Run.dutyStep_send]
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
     hsel, ↓reduceIte]
-  refine (releaseAll_shape_eq S rho hn _ _ _ ?_).trans (shapeOf_act_poll S hn nd.st t)
+  refine (releaseAll_proj S rho hn id _ _ _ ?_).trans (shapeOf_act_poll S hn nd.st t)
   exact signedCandidate_poll_recordOwn S rho hn v t _
+
+omit [DecidableEq V] in
+/-- The node's tick step has no candidate. -/
+theorem send_pollPropose_snd (hn : 1 ≤ Fintype.card V)
+    (st : (Model.protoOf (compiled (goldilocks S)) E).State) (t : Nat) :
+    (Shape.send ((goldilocks S) (Model.pubOf E)) st (.pollPropose t)).2 = [] := by
+  change (Option.map _ ((goldilocks S (pubOf E)).pollPropose st.1 t).2).toList = []
+  rw [goldilocks_pollPropose_eq S _ st.1 t, dite_eq_left hn]
+  rfl
 
 omit [DecidableEq V] in
 /-- The engine's `pollPropose` duty step is the shape's `nodeTick`, marking the tick step done: it
@@ -239,16 +248,11 @@ theorem dutyStep_pollPropose (v : V) (nd : Model.Node (Model.protoOf (compiled
   simp only
       [show (Model.protoOf (compiled (goldilocks S)) E).role (.pollPropose t) = .poll from rfl,
     hsel, ↓reduceIte]
-  have h2 : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).2 = []
-      := by
-    change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList = []
-    rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
-    rfl
   change shapeOf S hn (Model.releaseAll _ _ _
     ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).1, nd.seen⟩
     (rho.signedSends v (.pollPropose t)
       (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).2)).1 = _
-  rw [h2]
+  rw [send_pollPropose_snd S hn]
   erw [Model.Run.signedSends_nil]
   simp only [Model.releaseAll]
   exact shapeOf_act_pollPropose S hn nd.st t
@@ -267,12 +271,19 @@ theorem runDuties_fst_nil (v : V) (nd : Model.Node (Model.protoOf (compiled
     (goldilocks S)) E)) :
     (rho.runDuties v nd []).1 = nd := rfl
 
+/-- Recording an unsigned own object changes at most the relay buffer. -/
+theorem recordOwn_none_proj {α : Type*} (f : State sp binding → α)
+    (hf : ∀ st, f { st with relayBuf := [] } = f st) (st : State sp binding)
+    (m : Model.Msg (Header Info) Body) (cs : List (Wire sp.n binding)) hs :
+    f (recordOwn st (.mk .none m cs) hs) = f st := by
+  cases m with
+  | data b => cases b <;> first | rfl | exact hf st
+  | item h => rfl
+
 /-- Recording an unsigned own object keeps the node state. -/
 theorem recordOwn_none_node (st : State sp binding) (m : Model.Msg (Header Info) Body)
-    (cs : List (Wire sp.n binding)) hs : (recordOwn st (.mk .none m cs) hs).node = st.node := by
-  cases m with
-  | data b => cases b <;> rfl
-  | item h => rfl
+    (cs : List (Wire sp.n binding)) hs : (recordOwn st (.mk .none m cs) hs).node = st.node :=
+  recordOwn_none_proj State.node (fun _ => rfl) st m cs hs
 
 /-- A poll step with no FG update due keeps the node state. -/
 theorem poll_node_of_fgDue {release : Fin sp.n → Time → Bool} (st : State sp binding)

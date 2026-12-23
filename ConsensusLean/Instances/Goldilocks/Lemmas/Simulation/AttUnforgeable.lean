@@ -24,21 +24,6 @@ variable {hn : 1 ≤ Fintype.card V}
 variable {A : NodeAC (paramsAtCount p (Fintype.card V) hN hn)}
 variable (e : Encoding F E p hN hn A) (rho : Model.Run (compiled F) E)
 
-omit [DecidableEq I] [Countable I] in
-private theorem length_cutPosts' {Q : Params} {N : NodeAC Q} (self : Fin Q.n) (t : Time) :
-    ∀ (cs : List (Cut N)) (st : NodeState N), (cutPosts self t cs st).length = cs.length
-  | [], st => by rw [cutPosts_nil]; rfl
-  | c :: cs, st => by
-    rw [cutPosts_cons, List.length_cons, List.length_cons, length_cutPosts' self t cs]
-
-omit [DecidableEq I] [Countable I] in
-private theorem length_groupRecs' {Q : Params} {N : NodeAC Q} {pr : Nat → Fin Q.n}
-    {dg : Digest (List (FG.Att Q.n)) N.Payload} {y : Fin Q.n} {st : NodeState N} {t : Time}
-    {i : Nat} {ev : Node.Event N} :
-    (groupRecs pr dg y st t i ev).length = (exec pr dg y st t ev).2.length := by
-  rw [groupRecs_eq]
-  simp only [List.length_mapIdx, List.length_zip, length_cutPosts', Nat.min_self]
-
 /-- A processed attestation was signed earlier: locally in the tick, or by the releaser of
 the decoded attestation received by the node. -/
 theorem attCall_sign_of_released (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)}
@@ -79,7 +64,7 @@ theorem attCall_sign_of_released (hv : rho.ExecutionValid) {y : Fin (Fintype.car
           (postTick e rho e.adapter.sign v i t) 1 := by
       rw [eventCuts_tick e rho i v t he, ite_eq_left hp, hG]
     obtain ⟨m, hm, hCm⟩ := List.getElem_of_mem hC
-    have hmG : m < G.length := by rw [hG, length_groupRecs']; exact hm
+    have hmG : m < G.length := by rw [hG, length_groupRecs]; exact hm
     have hend : cutMap e rho i + G.length ≤ k := by
       refine Nat.le_of_not_lt fun hlt => ?_
       rw [hEj, List.getElem?_append_left (by omega)] at hr

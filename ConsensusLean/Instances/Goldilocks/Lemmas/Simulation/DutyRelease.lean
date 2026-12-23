@@ -1,10 +1,8 @@
 module
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
-import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.DutyFold
-import ConsensusLean.Lemmas.Model.Protection
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 
 public section
 
@@ -51,62 +49,48 @@ theorem dutyStep_att_poll {v : V} (nd : Model.Node (Model.protoOf (compiled (gol
   · rename_i hsel
     have hc := Model.releaseAll_subset _ _ _ _ _ ha
     obtain ⟨m, cs, hm, _, _, he⟩ := rho.mem_signedSends.mp hc
-    have he' := he
     change (Model.Obj.mk (.signed a.val (ShapeRole.poll : ShapeRole S.vote.Kind))
-      (.data (Body.att (encodeAtt a))) [] : Wire (Fintype.card V) S.vote) = _ at he'
-    injection he' with hauth hmsg hcs
+      (.data (Body.att (encodeAtt a))) [] : Wire (Fintype.card V) S.vote) = _ at he
+    injection he with hauth hmsg hcs
+    injection hauth with hval _
+    change (Model.Obj.mk (.signed a.val (ShapeRole.poll : ShapeRole S.vote.Kind))
+      (.data (Body.att (encodeAtt a))) [] : Wire (Fintype.card V) S.vote) ∈ _ at hc
+    rw [hval] at hc
+    obtain ⟨t, rfl⟩ := poll_of_signedSends_data S rho hn (fun _ h => by cases h) hc
     subst m cs
-    cases d with
-    | act s k => exact absurd hm List.not_mem_nil
-    | propose s hs =>
-      have hr : Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.propose s hs)
-          (.data (.att (encodeAtt a))) = .proposer s := by
-        change (S.vote.candidateRole _ (.propose s hs) (.data (.att (encodeAtt a)))).getD
-          (.proposer s) = .proposer s
-        rw [candidateRole_of_not_vote _ _ _ _ fun _ h => by cases h]
-        rfl
-      have hh : (ShapeRole.poll : ShapeRole S.vote.Kind) = .proposer s := by
-        injection hauth with _ h
-        exact h.trans hr
-      cases hh
-    | pollPropose t =>
-      change _ ∈ (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList at hm
-      rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn] at hm
-      cases hm
-    | poll t =>
-      refine ⟨t, rfl, hsel, ?_⟩
-      change _ ∈ (((goldilocks S (pubOf E)).pollBatch nd.st.1 t).2.map
-        (fun (b, cs) => (Model.Msg.data b, cs))) at hm
-      rw [goldilocks_pollBatch_eq S _ nd.st.1 t, dite_eq_left hn] at hm
-      change _ ∈ ((pollBatch (nd.st.1 hn) t (S.release (pubOf E))).2.map
-        (fun (b, cs) => (Model.Msg.data b, cs))) at hm
-      obtain ⟨⟨b, cs⟩, hb, heq⟩ := List.mem_map.mp hm
-      have hp := Prod.mk.inj heq
-      have hb' := Model.Msg.data.inj hp.1
-      have hcs' := hp.2
-      subst b cs
-      rw [pollBatch_snd] at hb
-      simp only [List.mem_append] at hb
-      rcases hb with ((hb | hb) | hb) | hb
-      · left
-        split at hb
-        · rw [poll_snd_heldDrain] at hb
-          exact Option.mem_toList.mp hb
-        · exact Option.mem_toList.mp hb
-      · obtain ⟨p, _, heq⟩ := List.mem_map.mp hb
-        cases heq
-      · obtain ⟨p, _, heq⟩ := List.mem_map.mp hb
-        cases heq
-      · right
-        split at hb
-        · rename_i hr
-          obtain ⟨b, hb, heq⟩ := List.mem_map.mp hb
-          have hab : b = a := by
-            have hh := congrArg (decodeAtt (Fintype.card V))
-              (Body.att.inj (Prod.mk.inj heq).1)
-            simpa only [decodeAtt_encodeAtt, Option.some.injEq] using hh
-          exact ⟨(Bool.and_eq_true _ _).mp hr |>.1, hab ▸ hb⟩
-        · cases hb
+    refine ⟨t, rfl, hsel, ?_⟩
+    change _ ∈ (((goldilocks S (pubOf E)).pollBatch nd.st.1 t).2.map
+      (fun (b, cs) => (Model.Msg.data b, cs))) at hm
+    rw [goldilocks_pollBatch_eq S _ nd.st.1 t, dite_eq_left hn] at hm
+    change _ ∈ ((pollBatch (nd.st.1 hn) t (S.release (pubOf E))).2.map
+      (fun (b, cs) => (Model.Msg.data b, cs))) at hm
+    obtain ⟨⟨b, cs⟩, hb, heq⟩ := List.mem_map.mp hm
+    have hp := Prod.mk.inj heq
+    have hb' := Model.Msg.data.inj hp.1
+    have hcs' := hp.2
+    subst b cs
+    rw [pollBatch_snd] at hb
+    simp only [List.mem_append] at hb
+    rcases hb with ((hb | hb) | hb) | hb
+    · left
+      split at hb
+      · rw [poll_snd_heldDrain] at hb
+        exact Option.mem_toList.mp hb
+      · exact Option.mem_toList.mp hb
+    · obtain ⟨p, _, heq⟩ := List.mem_map.mp hb
+      cases heq
+    · obtain ⟨p, _, heq⟩ := List.mem_map.mp hb
+      cases heq
+    · right
+      split at hb
+      · rename_i hr
+        obtain ⟨b, hb, heq⟩ := List.mem_map.mp hb
+        have hab : b = a := by
+          have hh := congrArg (decodeAtt (Fintype.card V))
+            (Body.att.inj (Prod.mk.inj heq).1)
+          simpa only [decodeAtt_encodeAtt, Option.some.injEq] using hh
+        exact ⟨(Bool.and_eq_true _ _).mp hr |>.1, hab ▸ hb⟩
+      · cases hb
   · cases ha
 
 omit [DecidableEq V] in

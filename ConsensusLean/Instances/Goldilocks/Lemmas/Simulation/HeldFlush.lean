@@ -2,8 +2,6 @@ module
 public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
-import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.DutyFold
 
 public section
 
@@ -233,73 +231,12 @@ private theorem tick_flush (hv : rho.StructuralValid) {j : Nat} {v : V} {t : Tim
     (hr : S.release (pubOf E) (rho.ownKey v) t = true) :
     heldObj S rho v a ∈ rho.releasesAt j := by
   have hm := List.mem_of_getElem? he
-  have hw := hv.tick_awake v t hm
-  have ht := (hv.in_horizon _ hm).1
-  have hsel := poll_selected S rho hv v
+  obtain ⟨hs, hn', hk, hh⟩ := beforeTrailing_state S rho hn hv v j t
   simp only [Model.Run.releasesAt, he]
-  unfold Model.Run.tick
-  simp only [hw, ite_true]
-  apply List.mem_append_left
-  set nd := rho.stateBefore j v
-  set nd₀ : Model.Node (Model.protoOf (compiled (goldilocks S)) E) :=
-    ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t (Model.mempool rho.inbox v t),
-      nd.seen⟩
-  set L : List (Model.protoOf (compiled (goldilocks S)) E).Duty :=
-    [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
-  set Pr : List (Model.protoOf (compiled (goldilocks S)) E).Duty :=
-    (skeleton (pubOf E) S.vote).proposeAt t
-  have hds : (Model.protoOf (compiled (goldilocks S)) E).duties t =
-      (L ++ Pr) ++ (([.poll t.toNat] : List (Model.protoOf (compiled (goldilocks S)) E).Duty) ++
-        [.poll t.toNat]) := by
-    rw [duties_eq S t ht]
-    exact List.append_assoc _ _ _
-  rw [hds, rho.runDuties_append]
-  apply List.mem_append_right
-  rw [rho.runDuties_append]
-  apply List.mem_append_left
-  refine (congrArg (fun r => heldObj S rho v a ∈ r.2)
-    (rho.runDuties_cons v _ (.poll t.toNat) [])).mpr ?_
-  apply List.mem_append_left
-  -- the node before the first trailing poll: after the proposal step
-  have hN : (rho.runDuties v nd₀ (L ++ Pr)).1 =
-      (rho.runDuties v (atProposal S rho v nd t) Pr).1 :=
-    (runDuties_fst_append S rho v nd₀ L Pr).trans (by rw [← atProposal_eq])
-  rw [hN]
-  have hk := self_eq_ownKey S rho hn v j
-  rw [stateAt_eq] at hk ha
-  have hA : (shapeOf S hn (atProposal S rho v nd t)).self = rho.ownKey v ∧
-      (shapeOf S hn (atProposal S rho v nd t)).now = t ∧
-      (shapeOf S hn (atProposal S rho v nd t)).ticked = true ∧
-      a ∈ (shapeOf S hn (atProposal S rho v nd t)).held := by
-    refine ⟨(atProposal_self S rho hn v nd t hsel).trans hk, atProposal_now S rho hn v nd t hsel,
-      by rw [atProposal_shape S rho hn v nd t hsel], ?_⟩
-    rw [atProposal_shape S rho hn v nd t hsel]
-    simp only [nodeTick_held, pollBatch_held, pollBatch_ticked, Bool.and_false,
-      Bool.false_eq_true, ↓reduceIte]
-    exact List.mem_append_left _ (List.mem_append_left _ ha)
-  have hP : ∀ (Q : State (S.params (pubOf E) hn) S.vote → Prop),
-      (∀ st o hs, Q st → Q (recordOwn st o hs)) → (∀ st s, Q st → Q (propose st s).1) →
-      Q (shapeOf S hn (atProposal S rho v nd t)) →
-      Q (shapeOf S hn (rho.runDuties v (atProposal S rho v nd t) Pr).1) := by
-    intro Q h1 h2 h
-    rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with ⟨hnil, -⟩ | ⟨s, hs, hone, -⟩
-    · rw [show Pr = [] from hnil]
-      exact h
-    · rw [show Pr = [.propose s hs] from hone]
-      refine (congrArg (fun n => Q (shapeOf S hn n))
-        (runDuties_fst_cons S rho v _ (.propose s hs) [])).mpr ?_
-      exact dutyStep_propose_pres S rho hn Q h1 h2 v _ s hs h
-  obtain ⟨hs₁, hn₁, ht₁, ha₁⟩ := hA
-  refine dutyStep_poll_flush S rho hn v hsel _ _ ?_ ?_
-  · rw [hP (fun st => st.self = rho.ownKey v) (fun st o hs h => (recordOwn_self st o hs).trans h)
-      (fun st s h => (propose_self st s).trans h) hs₁,
-      hP (fun st => st.now = t) (fun st o hs h => (recordOwn_now st o hs).trans h)
-      (fun st s h => (propose_now st s).trans h) hn₁,
-      hP (fun st => st.ticked = true) (fun st o hs h => (recordOwn_ticked st o hs).trans h)
-      (fun st s h => (propose_ticked st s).trans h) ht₁, hr]
-    rfl
-  · exact hP (fun st => a ∈ st.held) (fun st o hs h => (recordOwn_held st o hs).symm ▸ h)
-      (fun st s h => (propose_held st s).symm ▸ h) ha₁
+  rw [tick_unroll S rho v _ t (hv.in_horizon _ hm).1 (hv.tick_awake v t hm)]
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ?_))
+  exact dutyStep_poll_flush S rho hn v (poll_selected S rho hv v) _ _
+    (by rw [hs, hn', hk, hr]; rfl) (hh ▸ ha)
 
 /-- **`hflush`.** An attestation `v` holds after its tick at `s` is released at every time
 `t ≥ s` at which `v` is awake, honest and allowed to release, unless it was released at a time in

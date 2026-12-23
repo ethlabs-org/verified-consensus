@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
 public import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 
 public section
@@ -9,6 +8,83 @@ public section
 namespace Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace
 
 open Blocks Shape Node
+
+section Groups
+
+variable {Q : Params} {N : NodeAC Q}
+
+/-- One post-state per cut. -/
+theorem length_cutPosts (y : Fin Q.n) (t : Time) (cs : List (Cut N)) (st : NodeState N) :
+    (cutPosts y t cs st).length = cs.length := by
+  induction cs generalizing st with
+  | nil => simp only [cutPosts_nil, List.length_nil]
+  | cons c cs ih => simp only [cutPosts_cons, List.length_cons, ih]
+
+variable (pr : Nat → Fin Q.n) (dg : Digest (List (FG.Att Q.n)) N.Payload) (y : Fin Q.n)
+  (st : NodeState N) (t : Time) (id : Nat) (ev : Node.Event N)
+
+/-- A handler group has one record per handler cut. -/
+theorem length_groupRecs :
+    (groupRecs pr dg y st t id ev).length = (exec pr dg y st t ev).2.length := by
+  simp [groupRecs_eq, length_cutPosts]
+
+/-- A cut of a handler group carries one of the handler's labels, the group's time, node and id. -/
+theorem mem_groupRecs_fields {r : CutRec N} (hr : r ∈ groupRecs pr dg y st t id ev) :
+    r.label ∈ (exec pr dg y st t ev).2 ∧ r.time = t ∧ r.node = y ∧ r.event = id := by
+  rw [groupRecs_eq] at hr
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hr
+  rw [List.getElem_mapIdx, List.getElem_zip]
+  exact ⟨List.getElem_mem _, rfl, rfl, rfl⟩
+
+end Groups
+
+section Prefixes
+
+variable {α : Type*} {f : Nat → List α} {l : Nat → Nat}
+
+/-- When `l` counts the elements of the lists `f` before each index, the first `n` lists have `l n`
+elements. -/
+theorem length_flatMap_range (h0 : l 0 = 0) (hs : ∀ i, l (i + 1) = l i + (f i).length) (n : Nat) :
+    ((List.range n).flatMap f).length = l n := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih => simp [List.range_succ, ih, hs]
+
+/-- An element of the first `n` lists lies in one of them, at its offset from the list's start. -/
+theorem flatMap_range_origin (h0 : l 0 = 0) (hs : ∀ i, l (i + 1) = l i + (f i).length)
+    {n k : Nat} {r : α} (hr : ((List.range n).flatMap f)[k]? = some r) :
+    ∃ i < n, l i ≤ k ∧ k < l (i + 1) ∧ (f i)[k - l i]? = some r := by
+  induction n with
+  | zero => simp at hr
+  | succ n ih =>
+    have hn := length_flatMap_range h0 hs n
+    simp only [List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+      List.append_nil] at hr
+    by_cases hk : k < l n
+    · rw [List.getElem?_append_left (hn ▸ hk)] at hr
+      obtain ⟨i, hi, h⟩ := ih hr
+      exact ⟨i, by omega, h⟩
+    · rw [List.getElem?_append_right (by omega), hn] at hr
+      have hlen := (List.getElem?_eq_some_iff.mp hr).1
+      exact ⟨n, Nat.lt_succ_self _, by omega, by rw [hs]; omega, hr⟩
+
+/-- Element `j` of list `i` is element `l i + j` of the first `n > i` lists. -/
+theorem flatMap_range_getElem? (h0 : l 0 = 0) (hs : ∀ i, l (i + 1) = l i + (f i).length)
+    {n i j : Nat} (hi : i < n) (hj : j < (f i).length) :
+    ((List.range n).flatMap f)[l i + j]? = (f i)[j]? := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    have hn := length_flatMap_range h0 hs n
+    simp only [List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+      List.append_nil]
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+    · have h : l (i + 1) ≤ l n := monotone_nat_of_le_succ (fun k => by rw [hs]; omega) hi
+      rw [hs] at h
+      rw [List.getElem?_append_left (by omega), ih hi]
+    · rw [List.getElem?_append_right (by omega), hn, Nat.add_sub_cancel_left]
+
+end Prefixes
 
 section Traversal
 
@@ -132,10 +208,7 @@ theorem mem_deliverRecs_exec (pr : Nat → Fin P.n) (dg : Digest (List (FG.Att P
     (sub : Nat) {r : CutRec A} (hr : r ∈ deliverRecs C pr dg hs y t i os st sub) :
     ∃ w ev st', w ∈ os ∧ canonEvent C hs w = some ev ∧ r.label ∈ (exec pr dg y st' t ev).2 := by
   obtain ⟨w, ev, st', _, hm, he, _, hg⟩ := mem_deliverRecs_group C hs pr dg y t i os st sub hr
-  rw [groupRecs_eq] at hg
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hg
-  rw [List.getElem_mapIdx, List.getElem_zip]
-  exact ⟨w, ev, st', hm, he, List.getElem_mem _⟩
+  exact ⟨w, ev, st', hm, he, (mem_groupRecs_fields _ _ _ _ _ _ _ hg).1⟩
 
 end Traversal
 
@@ -224,22 +297,8 @@ theorem msgCall_delivered {v : V} {i : Nat} {t : Time}
   obtain ⟨w, ev, st, hw, hce, hc⟩ := delivery_origin e rho he hr
   rw [hl] at hc
   have hcanon : ev = .message m := by
-    cases ev with
-    | tick x fgDue => unfold canonEvent at hce; split at hce <;> cases hce
-    | restart => unfold canonEvent at hce; split at hce <;> cases hce
-    | attestation a => simp [exec, onAttestation] at hc
-    | message m' =>
-      simp only [exec, onMessage, acCall, List.mem_singleton, Cut.ac.injEq] at hc
-      subst l
-      cases hm
-      rfl
-    | block b =>
-      simp only [exec, onBlock] at hc
-      split at hc
-      · cases hc
-      · split at hc <;> simp [acCall] at hc
-        subst l
-        cases hm
+    have h := Compose.event_of_mem_exec _ _ _ _ _ ev hc
+    simpa only [hm] using h
   subst ev
   refine ⟨w, hw, ?_⟩
   unfold canonEvent at hce
@@ -256,33 +315,15 @@ private theorem blockLabel_delivered {v : V} {i : Nat} {t : Time}
         some b := by
   obtain ⟨w, ev, st, hw, hce, hc⟩ := delivery_origin e rho he hr
   have hcanon : ev = .block b := by
-    rcases hl with ⟨acc, hl⟩ | ⟨l, hl, hb⟩ <;> rw [hl] at hc
-    · cases ev with
-      | tick x fgDue => unfold canonEvent at hce; split at hce <;> cases hce
-      | restart => simp [exec, Node.restart, acCall] at hc
-      | attestation a => simp [exec, onAttestation] at hc
-      | message m => simp [exec, onMessage, acCall] at hc
-      | block b' =>
-        simp only [exec, onBlock] at hc
-        split at hc
-        · cases hc
-        · split at hc <;> simp [acCall] at hc <;> simp [hc.1]
-    cases ev with
-    | tick x fgDue => unfold canonEvent at hce; split at hce <;> cases hce
-    | restart => unfold canonEvent at hce; split at hce <;> cases hce
-    | attestation a => simp [exec, onAttestation] at hc
-    | message m =>
-      simp [exec, onMessage, acCall] at hc
-      subst l
-      cases hb
-    | block b' =>
-      simp only [exec, onBlock] at hc
-      split at hc
-      · cases hc
-      · split at hc <;> simp [acCall] at hc
-        subst l
-        cases hb
-        rfl
+    have h : ev = .block b ∨ ∃ x due, ev = .tick x due := by
+      rcases hl with ⟨acc, hl⟩ | ⟨l, hl, hb⟩ <;> rw [hl] at hc
+      · exact Compose.event_of_mem_exec _ _ _ _ _ ev hc
+      · have h := Compose.event_of_mem_exec _ _ _ _ _ ev hc
+        simpa only [hb] using h
+    rcases h with h | ⟨x, due, rfl⟩
+    · exact h
+    · unfold canonEvent at hce
+      split at hce <;> cases hce
   subst ev
   refine ⟨w, hw, ?_⟩
   unfold canonEvent at hce
@@ -373,48 +414,22 @@ theorem cutMap_index_le {i i' k k' : Nat} (hk : cutMap e rho i ≤ k)
 
 /-- The engine cut map counts all replay cuts in the event prefix. -/
 theorem prefix_cuts (n : Nat) :
-    ((List.range n).flatMap (eventCuts e rho)).length = cutMap e rho n := by
-  induction n with
-  | zero => simp [cutMap_zero]
-  | succ n ih => simp only [List.range_succ, List.flatMap_append, List.flatMap_cons,
-      List.flatMap_nil, List.append_nil, List.length_append, ih, cutMap_succ]
+    ((List.range n).flatMap (eventCuts e rho)).length = cutMap e rho n :=
+  length_flatMap_range (cutMap_zero e rho) (cutMap_succ e rho) n
 
 /-- A cut in a prefix lies inside the cut-map interval of its engine event. -/
 theorem cut_event_range (n k : Nat) (r : CutRec A)
     (hr : ((List.range n).flatMap (eventCuts e rho))[k]? = some r) :
     ∃ i < n, cutMap e rho i ≤ k ∧ k < cutMap e rho (i + 1) ∧
-      (eventCuts e rho i)[k - cutMap e rho i]? = some r := by
-  induction n with
-  | zero => simp at hr
-  | succ n ih =>
-    simp only [List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
-      List.append_nil] at hr
-    by_cases hk : k < ((List.range n).flatMap (eventCuts e rho)).length
-    · rw [List.getElem?_append_left hk] at hr
-      obtain ⟨i, hi, hstart, hend, hm⟩ := ih hr
-      exact ⟨i, by omega, hstart, hend, hm⟩
-    · rw [List.getElem?_append_right (Nat.le_of_not_gt hk)] at hr
-      rw [prefix_cuts e rho n] at hr hk
-      have hlen := (List.getElem?_eq_some_iff.mp hr).1
-      exact ⟨n, Nat.lt_succ_self _, by omega, by rw [cutMap_succ]; omega, hr⟩
+      (eventCuts e rho i)[k - cutMap e rho i]? = some r :=
+  flatMap_range_origin (cutMap_zero e rho) (cutMap_succ e rho) hr
 
 /-- The indexed cut of an engine event occurs at the prefix length plus its local index. -/
 theorem allCuts_getElem?_add (i j : Nat) (hi : i < rho.events.length)
     (hj : j < (eventCuts e rho i).length) :
     (allCuts e rho)[cutMap e rho i + j]? = (eventCuts e rho i)[j]? := by
   rw [allCuts_eq]
-  generalize rho.events.length = n at hi ⊢
-  induction n with
-  | zero => omega
-  | succ n ih =>
-    simp only [List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
-      List.append_nil]
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
-    · have h := cutMap_mono e rho (Nat.succ_le_of_lt hi)
-      rw [cutMap_succ] at h
-      rw [List.getElem?_append_left (by rw [prefix_cuts]; omega), ih hi]
-    · rw [List.getElem?_append_right (by rw [prefix_cuts]; omega), prefix_cuts,
-        Nat.add_sub_cancel_left]
+  exact flatMap_range_getElem? (cutMap_zero e rho) (cutMap_succ e rho) hi hj
 
 /-- A cut in a prefix belongs to an engine event in that prefix. -/
 theorem cut_event (n k : Nat) (r : CutRec A)
@@ -422,16 +437,6 @@ theorem cut_event (n k : Nat) (r : CutRec A)
     ∃ i < n, cutMap e rho i ≤ k ∧ r ∈ eventCuts e rho i := by
   obtain ⟨i, hi, hk, _, hm⟩ := cut_event_range e rho n k r hr
   exact ⟨i, hi, hk, List.mem_of_getElem? hm⟩
-
-private theorem group_label_time {Q : Params} {N : NodeAC Q}
-    (pr : Nat → Fin Q.n) (dg : Digest (List (FG.Att Q.n)) N.Payload)
-    (y : Fin Q.n) (st : NodeState N) (t : Time) (i : Nat) (ev : Node.Event N)
-    {r : CutRec N} (hr : r ∈ groupRecs pr dg y st t i ev) :
-    r.label ∈ (exec pr dg y st t ev).2 ∧ r.time = t ∧ r.node = y := by
-  rw [groupRecs_eq] at hr
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hr
-  rw [List.getElem_mapIdx, List.getElem_zip]
-  exact ⟨List.getElem_mem _, rfl, rfl⟩
 
 /-- A cut of an engine tick of `v` at `t` (event `i`) is a cut of its public tick group, or an
 own admission of that tick: an `.attestation` group of `v` under an id `Nat.pair i s`, `1 ≤ s`
@@ -453,31 +458,32 @@ theorem mem_eventCuts_tick {i : Nat} {v : V} {t : Time}
   · obtain ⟨a, ha, st, s, hs, hg⟩ := mem_admitRecs _ _ _ _ _ _ _ _ _ hr
     exact Or.inr ⟨a, ha, st, s, hs, hg⟩
 
-omit [Countable I] in
-private theorem delivery_node_time {Q : Params} {N : NodeAC Q} {K B : Type}
-    (C : WireCodec N K I B) (pr : Nat → Fin Q.n) (dg : Digest (List (FG.Att Q.n)) N.Payload)
-    (hs : List (Header I × Nat)) (y : Fin Q.n) (t : Time) (i : Nat)
-    (os : List (ShapeObj Q.n K I B)) (st : NodeState N) (sub : Nat)
-    {r : CutRec N} (hr : r ∈ deliverRecs C pr dg hs y t i os st sub) :
-    r.time = t ∧ r.node = y := by
-  obtain ⟨_, _, _, _, _, _, _, hg⟩ := mem_deliverRecs_group C hs pr dg y t i os st sub hr
-  exact (group_label_time _ _ _ _ _ _ _ hg).2
+/-- **The origin of a replay cut**: at its engine event's time and node, under an id
+`Nat.pair i s` of the event (a tick's own admissions included). -/
+theorem eventCut_origin {i : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
+    (he : rho.events[i]? = some ev) {r : CutRec A} (hr : r ∈ eventCuts e rho i) :
+    r.time = ev.time ∧ r.node = rho.ownKey ev.node ∧ ∃ s, r.event = Nat.pair i s := by
+  have key : ∀ {st s ev'}, r ∈ groupRecs (runProposer rho hn) (digestOf e rho)
+      (rho.ownKey ev.node) st ev.time (Nat.pair i s) ev' →
+      r.time = ev.time ∧ r.node = rho.ownKey ev.node ∧ ∃ s, r.event = Nat.pair i s := fun h =>
+    have ⟨_, ht, hn, hid⟩ := mem_groupRecs_fields _ _ _ _ _ _ _ h
+    ⟨ht, hn, _, hid⟩
+  cases ev with
+  | tick v t =>
+    rcases mem_eventCuts_tick e rho he hr with ⟨-, hr⟩ | ⟨_, -, _, _, -, hr⟩ <;> exact key hr
+  | restart v t => exact key (eventCuts_restart e rho i v t he ▸ hr)
+  | deliver v o t =>
+    rw [eventCuts_deliver e rho i v o t he] at hr
+    obtain ⟨_, _, _, _, _, _, _, hg⟩ := mem_deliverRecs_group _ _ _ _ _ _ _ _ _ _ hr
+    exact key hg
 
 /-- A replay cut has the time of its enclosing engine event and the event node's key (a tick's
 own admissions are cuts of the ticking node). -/
 theorem eventCut_node_time {i : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
     (he : rho.events[i]? = some ev) {r : CutRec A} (hr : r ∈ eventCuts e rho i) :
-    r.time = ev.time ∧ r.node = rho.ownKey ev.node := by
-  cases ev with
-  | tick v t =>
-    rcases mem_eventCuts_tick e rho he hr with ⟨-, hr⟩ | ⟨_, -, _, _, -, hr⟩ <;>
-    exact (group_label_time _ _ _ _ _ _ _ hr).2
-  | restart v t =>
-    rw [eventCuts_restart e rho i v t he] at hr
-    exact (group_label_time _ _ _ _ _ _ _ hr).2
-  | deliver v o t =>
-    rw [eventCuts_deliver e rho i v o t he] at hr
-    exact delivery_node_time _ _ _ _ _ _ _ _ _ _ hr
+    r.time = ev.time ∧ r.node = rho.ownKey ev.node :=
+  have ⟨ht, hn, _⟩ := eventCut_origin e rho he hr
+  ⟨ht, hn⟩
 
 /-- A labelled trace cut lies in an engine event with the same time and node. -/
 theorem labelled_cut_origin {k : Nat} {l : Cut A} (hl : (simTrace e rho).label k = some l) :
@@ -499,23 +505,6 @@ theorem labelled_cut_origin {k : Nat} {l : Cut A} (hl : (simTrace e rho).label k
     rw [simTrace_time, simTrace_node, simTrace_pos, hk]
     have hrl := Option.some.inj hl
     exact ⟨i, _, r, he, hstart, hr, hrl, ht, hn, rfl, rfl, hend⟩
-
-private theorem group_id {Q : Params} {N : NodeAC Q}
-    (pr : Nat → Fin Q.n) (dg : Digest (List (FG.Att Q.n)) N.Payload)
-    (y : Fin Q.n) (st : NodeState N) (t : Time) (id : Nat) (ev : Node.Event N)
-    {r : CutRec N} (hr : r ∈ groupRecs pr dg y st t id ev) : r.event = id := by
-  rw [groupRecs_eq] at hr
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hr
-  rw [List.getElem_mapIdx]
-
-/-- A cut of a handler group carries one of the handler's labels, the group's time, node and id. -/
-theorem mem_groupRecs_fields {Q : Params} {N : NodeAC Q}
-    (pr : Nat → Fin Q.n) (dg : Digest (List (FG.Att Q.n)) N.Payload)
-    (y : Fin Q.n) (st : NodeState N) (t : Time) (id : Nat) (ev : Node.Event N)
-    {r : CutRec N} (hr : r ∈ groupRecs pr dg y st t id ev) :
-    r.label ∈ (exec pr dg y st t ev).2 ∧ r.time = t ∧ r.node = y ∧ r.event = id :=
-  ⟨(group_label_time pr dg y st t id ev hr).1, (group_label_time pr dg y st t id ev hr).2.1,
-    (group_label_time pr dg y st t id ev hr).2.2, group_id pr dg y st t id ev hr⟩
 
 omit [DecidableEq V] [DecidableEq I] [Countable I] in
 /-- An `.attestation` handler group is one cut. -/
@@ -562,29 +551,7 @@ theorem deliverRecs_id {Q : Params} {N : NodeAC Q} {K B : Type}
     (hr : r ∈ deliverRecs C pr dg hs y t i os st sub) :
     ∃ s, sub ≤ s ∧ r.event = Nat.pair i s := by
   obtain ⟨_, _, _, s, _, _, hle, hg⟩ := mem_deliverRecs_group _ _ _ _ _ _ _ _ _ _ hr
-  exact ⟨s, hle, group_id _ _ _ _ _ _ _ hg⟩
-
-/-- **The origin of a replay cut**: at its engine event's time and node, under an id
-`Nat.pair i s` of the event (a tick's own admissions included). -/
-theorem eventCut_origin {i : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
-    (he : rho.events[i]? = some ev) {r : CutRec A} (hr : r ∈ eventCuts e rho i) :
-    r.time = ev.time ∧ r.node = rho.ownKey ev.node ∧ ∃ s, r.event = Nat.pair i s := by
-  cases ev with
-  | tick v t =>
-    rcases mem_eventCuts_tick e rho he hr with ⟨-, hr⟩ | ⟨_, -, _, s, -, hr⟩
-    · exact ⟨(group_label_time _ _ _ _ _ _ _ hr).2.1, (group_label_time _ _ _ _ _ _ _ hr).2.2,
-        0, group_id _ _ _ _ _ _ _ hr⟩
-    · exact ⟨(group_label_time _ _ _ _ _ _ _ hr).2.1, (group_label_time _ _ _ _ _ _ _ hr).2.2,
-        s, group_id _ _ _ _ _ _ _ hr⟩
-  | restart v t =>
-    rw [eventCuts_restart e rho i v t he] at hr
-    obtain ⟨-, ht, hn⟩ := group_label_time _ _ _ _ _ _ _ hr
-    exact ⟨ht, hn, 0, group_id _ _ _ _ _ _ _ hr⟩
-  | deliver v o t =>
-    rw [eventCuts_deliver e rho i v o t he] at hr
-    obtain ⟨s, _, hid⟩ := deliverRecs_id _ _ _ _ _ _ _ _ _ _ hr
-    obtain ⟨ht, hn⟩ := delivery_node_time _ _ _ _ _ _ _ _ _ _ hr
-    exact ⟨ht, hn, s, hid⟩
+  exact ⟨s, hle, (mem_groupRecs_fields _ _ _ _ _ _ _ hg).2.2.2⟩
 
 private def cutPhase {Q : Params} {N : NodeAC Q} : Cut N → Nat
   | .ac l => match l.call with
@@ -704,7 +671,7 @@ theorem restart_of_mem_eventCuts {i : Nat}
   | restart v t => exact ⟨v, t, rfl⟩
   | tick v t =>
     rcases mem_eventCuts_tick e rho he hr with ⟨-, hr⟩ | ⟨a, -, st, s, -, hr⟩ <;>
-    · have hc := (group_label_time _ _ _ _ _ _ _ hr).1
+    · have hc := (mem_groupRecs_fields _ _ _ _ _ _ _ hr).1
       rw [hlabel] at hc
       cases restart_of_mem_exec _ _ _ _ _ _ hc hl
   | deliver v o t =>
@@ -769,15 +736,16 @@ theorem simTraceAt_msgCall_delivered {y : Fin (Fintype.card V)} {k : Nat} {m : A
       have ht : rho.events[i]? = some (.tick v t) :=
         (List.getElem?_eq_getElem hi).trans (congrArg some he)
       rcases mem_eventCuts_tick e rho ht hmem with ⟨-, hmem⟩ | ⟨a, -, st, s, -, hmem⟩
-      · exact (tick_no_message _ _ _ _ _ _ (hrl ▸ (group_label_time _ _ _ _ _ _ _ hmem).1) hm).elim
-      · have hh := (group_label_time _ _ _ _ _ _ _ hmem).1
+      · exact (tick_no_message _ _ _ _ _ _
+          (hrl ▸ (mem_groupRecs_fields _ _ _ _ _ _ _ hmem).1) hm).elim
+      · have hh := (mem_groupRecs_fields _ _ _ _ _ _ _ hmem).1
         rw [hrl] at hh
         simp [exec, onAttestation] at hh
     | restart v t =>
       have ht : rho.events[i]? = some (.restart v t) :=
         (List.getElem?_eq_getElem hi).trans (congrArg some he)
       rw [eventCuts_restart e rho i v t ht] at hmem
-      have hh := (group_label_time _ _ _ _ _ _ _ hmem).1
+      have hh := (mem_groupRecs_fields _ _ _ _ _ _ _ hmem).1
       rw [hrl] at hh
       simp [exec, Node.restart, acCall] at hh
       subst l
