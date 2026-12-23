@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # A ballot message call is not of a future slot
 
@@ -60,68 +61,37 @@ private theorem CallsBelow.entries {s : Nat} (L : Local ep p) (o : Origin p.n)
 private theorem ingestLog_callsBelow (L : Local ep p) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (origin : Origin p.n) :
     CallsBelow ((params L).slot L.time) (ingestLog L o ds origin).2 := by
-  classical
+  have key : ∀ e ∈ (ingestLog L o ds origin).2, ∀ ℓ m, e.cut = .ac ℓ → ℓ.call = .message m →
+      o.msg = .data (.ac m) ∧ ¬ futureSlot L o :=
+    ingestLog_ind (Q := fun _ log => ∀ e ∈ log, ∀ ℓ m, e.cut = .ac ℓ → ℓ.call = .message m →
+        o.msg = .data (.ac m) ∧ ¬ futureSlot L o)
+      (fun _ h => nomatch h) (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+      (fun hp m hmsg _ _ _ e he ℓ m' hc hm => by
+        obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+        cases List.mem_singleton.mp hcm
+        cases hc
+        cases hm
+        exact ⟨hmsg, hp.slot⟩)
+      (fun _ _ _ _ _ _ _ e he ℓ m hc _ => by
+        obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+        cases List.mem_singleton.mp hcm
+        cases hc)
+      (fun _ B d _ hs _ _ _ e he ℓ m hc hm => by
+        obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+        rcases onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> rw [h] at hcm
+        · cases List.mem_singleton.mp hcm
+          cases hc
+        · rcases List.mem_cons.mp hcm with rfl | hcm
+          · cases hc
+          · cases List.mem_singleton.mp hcm
+            cases hc
+            cases hm)
   intro e he ℓ hc
-  have key : ∀ m, ℓ.call = .message m → o.msg = .data (.ac m) ∧ ¬ futureSlot L o := by
-    intro m hm
-    unfold ingestLog at he
-    split at he
-    · cases he
-    split at he
-    · cases he
-    split at he
-    · cases he
-    rename_i hfut
-    split at he
-    · cases he
-    cases hmsg : o.msg with
-    | item i =>
-      simp only [hmsg] at he
-      split at he
-      · split at he
-        · split at he <;>
-          · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-            simp only [Goldilocks.Node.onBlock] at hcm
-            split at hcm
-            · cases hcm
-            split at hcm
-            · simp only [List.mem_singleton] at hcm
-              subst hcm; cases hc
-            · simp only [List.mem_cons] at hcm
-              rcases hcm with rfl | rfl | h
-              · cases hc
-              · cases hc; cases hm
-              · cases h
-        · cases he
-      · cases he
-    | data d =>
-      simp only [hmsg] at he
-      cases d with
-      | ac m' =>
-        dsimp only at he
-        split at he
-        · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-          simp only [Goldilocks.Node.onMessage, Goldilocks.Node.acCall,
-            List.mem_singleton] at hcm
-          subst hcm
-          cases hc
-          cases hm
-          exact ⟨rfl, hfut⟩
-        · cases he
-      | fg a =>
-        dsimp only at he
-        split at he
-        · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-          simp only [Goldilocks.Node.onAttestation, List.mem_singleton] at hcm
-          subst hcm
-          cases hc
-        · cases he
-      | _ => cases he
   refine ⟨fun v hv => ?_, fun v hv => ?_⟩
-  · obtain ⟨hmsg, hfut⟩ := key _ hv
+  · obtain ⟨hmsg, hfut⟩ := key e he ℓ _ hc hv
     by_contra hlt
     exact hfut (Or.inl ⟨v, hmsg, Nat.lt_of_not_le hlt⟩)
-  · obtain ⟨hmsg, hfut⟩ := key _ hv
+  · obtain ⟨hmsg, hfut⟩ := key e he ℓ _ hc hv
     by_contra hlt
     exact hfut (Or.inr (Or.inl ⟨v, hmsg, Nat.lt_of_not_le hlt⟩))
 

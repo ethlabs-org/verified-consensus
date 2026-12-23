@@ -14,6 +14,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Tick
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -326,12 +327,6 @@ theorem cutsVote_onBlock {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     · cases h
     · exact cutsVote_acCall k _ t (.block B) (by intro h; cases h) l hl
 
-theorem cutsVote_onAttestation {sp : Goldilocks.AC.ACParams}
-    (st : Goldilocks.NodeState (epbsAC sp)) (a) :
-    CutsVote (Goldilocks.Node.onAttestation st a).2 := by
-  intro l hl
-  simp [Goldilocks.Node.onAttestation] at hl
-
 /-- A message that is not a sample, and is of the clock's slot if it is an envelope. -/
 def EnvSlot (L : Local ep p) (m : Message p.n) : Prop :=
   (∀ x, m ≠ .observation x) ∧ ∀ e, m = .envelope e → e.slot = (params L).slot L.time
@@ -374,48 +369,15 @@ theorem OutEnv.publish {L : Local ep p} (origin : Option (Object p.n))
   h.transition hr
 
 theorem OutEnv.ingest {L : Local ep p} (h : OutEnv L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OutEnv (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h.of_eq rfl rfl
-  split
-  · split
-    · exact OutEnv.publish (L := {L with seen := o :: L.seen, relay := _}) _ (h.of_eq rfl rfl)
-        (cutsVote_onMessage _ _ _ _)
-    · exact h.of_eq rfl rfl
-  · split
-    · exact OutEnv.transition (L := {L with seen := o :: L.seen, relay := _}) (h.of_eq rfl rfl)
-        (cutsVote_onAttestation _ _)
-    · exact h.of_eq rfl rfl
-  · exact h.of_eq rfl rfl
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        let W := Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : OutEnv W := OutEnv.publish (L := U) _ (h.of_eq rfl rfl)
-          (cutsVote_onBlock _ _ _ _)
-        change OutEnv (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact hw.of_eq rfl rfl
-        · exact hw
-      · exact h.of_eq rfl rfl
-    · exact h.of_eq rfl rfl
+    (ds : List (Item p.n × Nat)) : OutEnv (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ _ _ _ _ r =>
+      OutEnv.publish (L := {L with seen := o :: L.seen, relay := r}) _ h
+      (cutsVote_onMessage _ _ _ _))
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ _ d _ _ _ _ =>
+      OutEnv.publish (L := declared {L with seen := o :: L.seen} d) (some o) h
+      (cutsVote_onBlock _ _ _ _))
 
 theorem OutEnv.release {L : Local ep p} (h : OutEnv L) : OutEnv (Family.release L) := by
   unfold Family.release

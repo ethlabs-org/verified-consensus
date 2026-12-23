@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -100,49 +101,14 @@ theorem TreeConsistent.publish_onBlock {L : Local ep p} (h : TreeConsistent L)
 
 /-- **Ingesting keeps `TreeConsistent`**: an accepted item's parent passed the check. -/
 theorem TreeConsistent.ingest {L : Local ep p} (h : TreeConsistent L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.ingest L o ds) := by
-  classical
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_blocks fun _ => rfl
-  unfold Family.ingest
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · split
-    · exact h.of_blocks fun _ => rfl
-    · exact h.of_blocks fun _ => rfl
-  · split
-    · exact h.of_blocks fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg _).1 ρ
-    · exact h.of_blocks fun _ => rfl
-  · exact h.of_blocks fun _ => rfl
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : TreeConsistent U := h.of_blocks fun _ => rfl
-        obtain ⟨P, _, hP, hc, _⟩ := hcond.2.2.2.1
-        have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
-          (fun π hπ => by
-            cases hπ
-            exact ⟨P, hP, hc⟩)
-        split
-        · exact hpub.of_blocks fun _ => rfl
-        · exact hpub
-      · exact h.of_blocks fun _ => rfl
-    · exact h.of_blocks fun _ => rfl
+    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ _ _ _ _ _ => h)
+    (fun _ a _ _ _ _ _ => h.of_blocks fun ρ =>
+      congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
+    (fun _ _ d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, _, _, _, rfl, _, _, _, ⟨P, _, hP, hc, _⟩, _⟩ := hc
+      exact TreeConsistent.publish_onBlock (L := declared {L with seen := o :: L.seen} d) h
+        (some o) _ fun π hπ => by obtain rfl := Option.some.inj hπ; exact ⟨P, hP, hc⟩)
 
 theorem TreeConsistent.release {L : Local ep p} (h : TreeConsistent L) :
     TreeConsistent (Family.release L) := by

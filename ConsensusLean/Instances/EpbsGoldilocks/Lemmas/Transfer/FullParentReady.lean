@@ -26,6 +26,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # A FULL binding in the FG store carries its parent's ready payload
 
@@ -150,59 +152,20 @@ private def IngestBlocks (L U : Family.Local ep p) : Prop :=
       U.node.fg.blocks = Function.update L.node.fg.blocks B.root (some B)
 
 private theorem ingest_blocks (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : IngestBlocks L (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  rename_i hmiss
-  split
-  · rename_i m hm
-    split <;> exact Or.inl rfl
-  · rename_i a ha
-    split
-    · left
-      change (Store.onAttestation L.node.fg a).blocks = _
-      unfold Store.onAttestation
-      split <;> rfl
-    · exact Or.inl rfl
-  · exact Or.inl rfl
-  · rename_i i hi
-    split
-    · rename_i k s dg ha _
-      split
-      · rename_i accepted
-        obtain ⟨Q, env, hQ, -, hE, hc, hb⟩ := accepted.2.2.2.1
-        have hready : i.header.parentPayload = some Q.acPayload.bid.digest →
-            ReadyPayload Q L.node.ac.holds L.node.ac.sampled id := fun he => by
-          by_contra hn
-          exact hmiss ⟨i, k, s, env, hi, ha, hE, hc, by rw [hQ]; exact ⟨hb, he, hn⟩⟩
-        let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Family.Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := Family.publish U (some o) (Node.onBlock U.key U.node U.time B)
-        have hw : W.node.fg.blocks = L.node.fg.blocks ∨ (L.node.fg.blocks B.root = none ∧
-            W.node.fg.blocks = Function.update L.node.fg.blocks B.root (some B)) :=
-          node_onBlock_blocks U.key U.node U.time B
-        have hW : IngestBlocks L W := by
-          rcases hw with hw | ⟨hn, hw⟩
-          · exact Or.inl hw
-          · exact Or.inr ⟨i, B, ⟨Q, hQ, hready⟩, rfl, rfl, hn, hw⟩
-        change IngestBlocks L (if W.node.fg.blocks B.root = some B then _ else W)
-        split <;> exact hW
-      · exact Or.inl rfl
-    · exact Or.inl rfl
+    (ds : List (Wire.Item p.n × Nat)) : IngestBlocks L (Family.ingest L o ds) :=
+  Family.ingest_ind (Or.inl rfl) (fun _ _ _ _ _ => Or.inl rfl) (fun _ _ => Or.inl rfl)
+    (fun _ _ _ _ _ _ => Or.inl rfl)
+    (fun _ a _ _ _ _ _ => Or.inl (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
+    (fun hp _ d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, hi, ha, -, rfl, -, -, -, ⟨Q, env, hQ, -, hE, hcar, hb⟩, -⟩ := hc
+      have hready : i.header.parentPayload = some Q.acPayload.bid.digest →
+          ReadyPayload Q L.node.ac.holds L.node.ac.sampled id := fun he => by
+        by_contra hn
+        exact hp.ready ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hQ]; exact ⟨hb, he, hn⟩⟩
+      rcases node_onBlock_blocks L.key (Family.declared L d).node L.time
+          (i.beacon ep.genesisRoot dg k) with hw | ⟨hn, hw⟩
+      · exact Or.inl hw
+      · exact Or.inr ⟨i, i.beacon ep.genesisRoot dg k, ⟨Q, hQ, hready⟩, rfl, rfl, hn, hw⟩)
 
 theorem ingest {L : Family.Local ep p} (h : FullParentsReady L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : FullParentsReady (Family.ingest L o ds) := by

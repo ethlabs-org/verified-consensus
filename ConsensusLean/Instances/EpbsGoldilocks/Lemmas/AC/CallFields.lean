@@ -406,20 +406,6 @@ section Time
 open Family Wire
 variable {ep : EpbsParams} {p : Model.Public}
 
-theorem ingest_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (ingest L o ds).time = L.time := by
-  classical
-  unfold ingest
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  dsimp only
-  repeat' split
-  all_goals rfl
-
 theorem release_time (L : Local ep p) : (release L).time = L.time := (release_fields L).2.2.1
 
 end Time

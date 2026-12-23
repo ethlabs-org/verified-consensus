@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Every AC block entry is of a slot at most its stamp's
 
@@ -97,48 +98,13 @@ private theorem futureSlot_item {L : Local ep p} {o : Object p.n} (h : ¬ future
   exact h (Or.inr (Or.inr ⟨i, hi, Nat.lt_of_not_le hc⟩))
 
 theorem BlockSlots.ingest {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : BlockSlots (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  rename_i hfut
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · exact (h.onMessage m).same rfl
-    · exact h
-  · split
-    · exact h
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        have hU : BlockSlots U := h
-        have hw : BlockSlots (publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)) :=
-          hU.onBlock B (futureSlot_item hfut hi)
-        change BlockSlots (if (publish U (some o)
-          (Goldilocks.Node.onBlock U.key U.node U.time B)).node.fg.blocks B.root = some B
-          then _ else _)
-        split <;> exact hw
-      · exact h
-    · exact h
+    (ds : List (Item p.n × Nat)) : BlockSlots (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ m _ _ _ _ => (h.onMessage m).same rfl)
+    (fun _ _ _ _ _ _ _ => h)
+    (fun hp _ d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, hi, -, -, rfl, -⟩ := hc
+      exact BlockSlots.onBlock (L := declared {L with seen := o :: L.seen} d) h _
+        (futureSlot_item hp.slot hi))
 
 theorem BlockSlots.release {L : Local ep p} (h : BlockSlots L) :
     BlockSlots (Family.release L) := by
@@ -321,47 +287,10 @@ theorem release_time' (L : Local ep p) : (Family.release L).time = L.time := rel
 
 theorem NewAt.ingest (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
     (hT : L.time = T) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    NewAt S T (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · exact (h.onMessage hS m).same rfl
-    · exact h
-  · split
-    · exact h
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        have hU : NewAt S T U := h
-        have hw : NewAt S T (publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)) :=
-          hU.onBlock hS hT B
-        change NewAt S T (if (publish U (some o)
-          (Goldilocks.Node.onBlock U.key U.node U.time B)).node.fg.blocks B.root = some B
-          then _ else _)
-        split <;> exact hw
-      · exact h
-    · exact h
+    NewAt S T (Family.ingest L o ds) :=
+  ingest_ind (Q := fun U => NewAt S T U) h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ _ => (h.onMessage hS m).same rfl) (fun _ _ _ _ _ _ _ => h)
+    (fun _ B d _ _ _ _ => NewAt.onBlock (L := declared {L with seen := o :: L.seen} d) hS h hT B)
 
 theorem NewAt.release {L : Local ep p} (h : NewAt S T L) : NewAt S T (Family.release L) := by
   unfold Family.release

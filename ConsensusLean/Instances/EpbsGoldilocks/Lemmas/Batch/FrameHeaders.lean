@@ -5,6 +5,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Accepted FG headers are retained at the output boundary -/
 
@@ -107,47 +109,13 @@ theorem Covered.onBlock {L : Local ep p} (h : Covered L) (B : Beacon p.n)
       exact h.2 C
 
 theorem Covered.ingest {L : Local ep p} (h : Covered L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Covered (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · exact Covered.onMessage_publish (origin := some o) h m
-    · exact h
-  · split
-    · refine h.keep ?_ (Or.inl rfl)
-      change (Store.onAttestation L.node.fg _).blocks = _
-      unfold Store.onAttestation
-      split <;> rfl
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : Covered W := Covered.onBlock (L := U) h B rfl
-        change Covered (if W.node.fg.blocks B.root = some B then _ else W)
-        split <;> exact hw
-      · exact h
-    · exact h
+    (ds : List (Item p.n × Nat)) : Covered (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ _ => Covered.onMessage_publish (origin := some o) h m)
+    (fun _ a _ _ _ _ _ => h.keep (Goldilocks.Store.onAttestation_fields L.node.fg a).1 (Or.inl rfl))
+    (fun _ B d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, -, -, -, rfl, -⟩ := hc
+      exact Covered.onBlock (L := declared {L with seen := o :: L.seen} d) h _ rfl)
 
 theorem Covered.release {L : Local ep p} (h : Covered L) : Covered (Family.release L) := by
   unfold Family.release

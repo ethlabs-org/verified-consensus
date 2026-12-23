@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The carried outbox holds only AC data
 
@@ -47,45 +48,11 @@ private theorem publish_outboxAC {L : Local ep p} (origin : Option (Object p.n))
   outboxAC_of_eq (transition_outboxAC r h) rfl
 
 theorem OutboxAC.ingest {L : Local ep p} (h : OutboxAC L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OutboxAC (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · split
-    · exact publish_outboxAC _ _ h
-    · exact h
-  · split
-    · exact transition_outboxAC _ h
-    · exact h
-  · exact h
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : OutboxAC W := publish_outboxAC (L := U) _ _ h
-        change OutboxAC (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact hw
-        · exact hw
-      · exact h
-    · exact h
+    (ds : List (Item p.n × Nat)) : OutboxAC (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ _ _ _ _ _ => publish_outboxAC _ _ h)
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ _ d _ _ _ _ =>
+      publish_outboxAC (L := declared {L with seen := o :: L.seen} d) (some o) _ h)
 
 theorem OutboxAC.release {L : Local ep p} (h : OutboxAC L) : OutboxAC (Family.release L) := by
   unfold Family.release

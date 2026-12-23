@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Exact replay of logged AC calls -/
 
@@ -45,55 +46,21 @@ private theorem entries_replay (L : Local ep p) (o : Origin p.n)
 
 private theorem ingestLog_replay (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (origin : Origin p.n) :
-    ∀ e ∈ (ingestLog L o ds origin).2, Replays L.time e := by
-  classical
-  unfold ingestLog
-  dsimp only
-  split
-  · intro e he; cases he
-  split
-  · intro e he; cases he
-  split
-  · intro e he; cases he
-  split
-  · intro e he; cases he
-  split
-  · split
-    · rename_i m _ _
-      exact entries_replay _ origin _ rfl _ (.message m) [] (fun _ h => by cases h)
-    · intro e he; cases he
-  · split
-    · intro e he ℓ hℓ
-      obtain ⟨_, hx, rfl⟩ := List.mem_map.mp he
-      obtain rfl := List.mem_singleton.mp hx
-      cases hℓ
-    · intro e he; cases he
-  · intro e he; cases he
-  · split
-    · split
-      · have key : ∀ (L' : Local ep p) (B : Beacon p.n), L'.time = L.time →
-            ∀ e : LogEntry (params L),
-              e ∈ entries L' origin (Goldilocks.Node.onBlock L'.key L'.node L'.time B) →
-              Replays L.time e := by
-          intro L' B ht
-          rw [← ht]
-          unfold Goldilocks.Node.onBlock
-          split
-          · intro e he; cases he
-          split
-          · intro e he ℓ hℓ
-            obtain ⟨_, hx, rfl⟩ := List.mem_map.mp he
-            obtain rfl := List.mem_singleton.mp hx
-            cases hℓ
-          · rename_i fg' _
-            exact entries_replay L' origin {L'.node with fg := fg'} rfl _ (.block B) [_]
-              (fun x hx => ⟨_, List.mem_singleton.mp hx⟩)
-        intro e he
-        simp only [apply_ite Prod.snd, ite_self] at he
-        refine key _ _ ?_ e he
-        rfl
-      · intro e he; cases he
-    · intro e he; cases he
+    ∀ e ∈ (ingestLog L o ds origin).2, Replays L.time e :=
+  have fgOnly (S : Local ep p) (nd f) :
+      ∀ e ∈ entries S origin (nd, [.fg f]), Replays S.time e := fun e he ℓ hℓ => by
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp he
+    cases List.mem_singleton.mp hx
+    cases hℓ
+  ingestLog_ind (Q := fun _ ℓ => ∀ e ∈ ℓ, Replays L.time e) (fun _ h => nomatch h)
+    (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+    (fun _ m _ _ _ _ => entries_replay _ origin _ rfl _ (.message m) [] (fun _ h => by cases h))
+    (fun _ a _ _ _ _ _ => fgOnly L (Goldilocks.Node.onAttestation L.node a).1 (.attestation a))
+    (fun _ B d _ hs _ _ _ => by
+      rcases onBlock_cases hs with ⟨_, h⟩ | ⟨fg, _, h⟩ <;> rw [h]
+      · exact fgOnly (declared L d) (declared L d).node _
+      · exact entries_replay (declared L d) origin {(declared L d).node with fg := fg} rfl _
+          (.block B) [.fg (.block B true)] (fun _ h => ⟨_, List.mem_singleton.mp h⟩))
 
 private theorem retryLog_replay (k : Nat) (L : Local ep p) :
     (retryLog k L).1.time = L.time ∧ ∀ e ∈ (retryLog k L).2, Replays L.time e := by

@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -75,66 +76,31 @@ theorem AttsSeen.publish_onBlock {L : Local ep p} (h : AttsSeen L)
 /-- **Ingesting keeps `AttsSeen`**: a pooled attestation comes from the seen object itself, or
 from an accepted item's checked payload. -/
 theorem AttsSeen.ingest {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : AttsSeen (Family.ingest L o ds) := by
-  classical
-  have hc : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hx => List.mem_cons_of_mem _ hx
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_eq (fun _ hx => hx) rfl
-  unfold Family.ingest
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · split
-    · exact h.of_eq hc rfl
-    · exact h.of_eq hc rfl
-  · rename_i a hm
-    split
-    · rename_i ha
-      refine h.of_sub hc fun b hb => ?_
-      rcases (Goldilocks.Store.onAttestation_fields L.node.fg a).2.2 b hb with hb | hba
-      · exact Or.inl hb
+    (ds : List (Item p.n × Nat)) : AttsSeen (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl)
+    (fun _ _ _ _ _ _ => h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl)
+    (fun _ a hm ha hw hb _ => by
+      refine h.of_sub (fun _ hx => List.mem_cons_of_mem _ hx) fun b hb' => ?_
+      rcases (Goldilocks.Store.onAttestation_fields L.node.fg a).2.2 b hb' with hb' | hba
+      · exact Or.inl hb'
       · rw [hba]
-        refine Or.inr ⟨ha.2.1, o, List.mem_cons_self, ?_⟩
+        refine Or.inr ⟨hw, o, List.mem_cons_self, ?_⟩
         have he : o = attObj a := by
-          obtain ⟨hs, -, hc⟩ := ha
           cases o
-          simp only [Model.Obj.auth, Model.Obj.msg, Model.Obj.carried] at hs hm hc
-          rw [hs, hm, hc]; rfl
+          simp only [Model.Obj.auth, Model.Obj.msg, Model.Obj.carried] at ha hm hb
+          rw [ha, hm, hb]; rfl
         rw [he]
-        exact CallLog.mem_parts_self _
-    · exact h.of_eq hc rfl
-  · exact h.of_eq hc rfl
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : AttsSeen U := h.of_eq hc rfl
-        have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
-          (fun a ha => by
-            refine ⟨hcond.2.2.2.2 a ha, o, List.mem_cons_self, ?_⟩
-            obtain ⟨_, env, _, _, _, hcar, _⟩ := hcond.2.2.2.1
-            apply Model.Obj.Contains.step _ (Model.Obj.Contains.refl _)
-            rw [hcar]
-            exact List.mem_append_left _ (List.mem_append_left _
-              (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩))))
-        split
-        · exact hpub.of_eq (fun _ hx => hx) rfl
-        · exact hpub
-      · exact h.of_eq hc rfl
-    · exact h.of_eq hc rfl
+        exact CallLog.mem_parts_self _)
+    (fun _ _ d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨_, env, _, _, _, hcar, _⟩, hatts, _⟩ := hc
+      refine (AttsSeen.publish_onBlock (L := declared {L with seen := o :: L.seen} d)
+        (h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl) (some o) _ fun a ha => ?_).of_eq
+        (fun _ hx => hx) rfl
+      refine ⟨hatts a ha, o, List.mem_cons_self, ?_⟩
+      apply Model.Obj.Contains.step _ (Model.Obj.Contains.refl _)
+      rw [hcar]
+      exact List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩))))
 
 theorem AttsSeen.release {L : Local ep p} (h : AttsSeen L) :
     AttsSeen (Family.release L) := by

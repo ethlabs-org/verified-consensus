@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The lock chain at every cut of a run
 
@@ -481,75 +482,34 @@ theorem invMessage {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
 theorem invIngest0 {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
     (hG : G L.time) (o : Object p.n) (ho : ok o) (ds : List (Item p.n × Nat)) :
     Inv0 Q (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact invFrame H h hs rfl rfl
-  let L' : Local ep p := { L with seen := o :: L.seen }
-  have hL' : Inv0 Q L' := invFrame H h hs rfl rfl
-  have hs' : ∀ x ∈ L'.seen, ok x := by
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact ho
-    · exact hs x hx
-  split
-  · rename_i m hm
-    split
-    · rename_i ha
-      exact invMessage H
-        (L := {L' with relay := if (∀ x, m ≠ Message.observation x) then o :: L.relay else L.relay})
-        (invFrame H h hs rfl rfl) hs' hG m
-        (Or.inl ⟨o, List.mem_cons_self, hm, ha.1⟩) (some o)
-    · exact hL'
-  · split
-    · rename_i a _ _
-      have h₁ : Inv0 Q {L' with node := (Goldilocks.Node.onAttestation L'.node a).1} :=
-        ⟨H.attestation L' a hL'.2 hs' hL'.1 hG, AC.nodeChain_fgAttestation hL'.2 a⟩
-      exact invFrame (U := transition {L' with relay := o :: L.relay} _) H h₁ hs' rfl rfl
-    · exact hL'
-  · exact hL'
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i hguard
-        let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L' with
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : Inv0 Q U := invKeep H hL' hs' rfl rfl (tal := [])
-          (rcp := L.node.ac.proposalReceipts) (inp := L.node.ac.input)
-          (blk := ⟨_, Or.inl rfl⟩) rfl
-        have hbind : ∀ Q ∈ U.node.fg.tree, B.parent = some Q.root →
-            B.acPayload.parentPayload = none ∨
-              B.acPayload.parentPayload = some Q.acPayload.bid.digest := by
-          intro Q hQ hpar
-          obtain ⟨P, -, hP, hpp, -⟩ := hguard.2.2.2.1
-          have hQr : Q.root = parentRoot ep.genesisRoot i.parent :=
-            (Option.some.inj hpar).symm
-          have hQb : U.node.fg.blocks Q.root = some Q := hQ
-          rw [hQr] at hQb
-          obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
-          exact hpp
-        have hV : Inv0 Q {U with node := (Goldilocks.Node.onBlock U.key U.node U.time B).1} :=
-          ⟨H.block U B hU.2 hs' hU.1 hG hbind, AC.nodeChain_onBlock hU.2 _ _ B hbind⟩
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : Inv0 Q W := invFrame H hV hs' rfl rfl
-        change Inv0 Q (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact invFrame H hw hs' rfl rfl
-        · exact hw
-      · exact hL'
-    · exact hL'
+  have hs' : ∀ x ∈ o :: L.seen, ok x := fun x hx =>
+    (List.mem_cons.mp hx).elim (· ▸ ho) (hs x)
+  have hL (r) : Inv0 Q {L with seen := o :: L.seen, relay := r} := invFrame H h hs rfl rfl
+  refine ingest_ind h (fun _ _ _ _ _ => invFrame H h hs rfl rfl) (fun _ r => hL r)
+    (fun _ m hm ha _ r => invMessage H (hL r) hs' hG m (Or.inl ⟨o, List.mem_cons_self, hm, ha⟩)
+      (some o))
+    (fun _ a _ _ _ _ r => invFrame H (L := {L with
+        seen := o :: L.seen, node := (Goldilocks.Node.onAttestation L.node a).1})
+      ⟨H.attestation {L with seen := o :: L.seen} a h.2 hs' (hL L.relay).1 hG,
+        AC.nodeChain_fgAttestation h.2 a⟩ hs' rfl rfl) (fun _ B d hc r c v => ?_)
+  let U : Local ep p := declared {L with seen := o :: L.seen} d
+  have hU : Inv0 Q U := invKeep H (hL L.relay) hs' rfl rfl (tal := [])
+    (rcp := L.node.ac.proposalReceipts) (inp := L.node.ac.input) (blk := ⟨_, Or.inl rfl⟩) rfl
+  obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨P, -, hP, hpp, -⟩, -⟩ := hc
+  have hbind : ∀ Q ∈ U.node.fg.tree, (i.beacon ep.genesisRoot dg k).parent = some Q.root →
+      (i.beacon ep.genesisRoot dg k).acPayload.parentPayload = none ∨
+        (i.beacon ep.genesisRoot dg k).acPayload.parentPayload =
+          some Q.acPayload.bid.digest := by
+    intro Q hQ hpar
+    have hQr : Q.root = parentRoot ep.genesisRoot i.parent := (Option.some.inj hpar).symm
+    have hQb : U.node.fg.blocks Q.root = some Q := hQ
+    rw [hQr] at hQb
+    obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
+    exact hpp
+  have hV : Inv0 Q {U with node := (Goldilocks.Node.onBlock U.key U.node U.time
+      (i.beacon ep.genesisRoot dg k)).1} :=
+    ⟨H.block U _ hU.2 hs' hU.1 hG hbind, AC.nodeChain_onBlock hU.2 _ _ _ hbind⟩
+  exact invFrame H hV hs' rfl rfl
 
 theorem invIngest {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :

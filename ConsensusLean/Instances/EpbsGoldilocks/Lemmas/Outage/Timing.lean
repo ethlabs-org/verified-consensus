@@ -13,6 +13,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -692,66 +693,28 @@ private theorem onBlock_savedRow (L : Local ep p) (B : Beacon p.n) :
   exact AC.step_keeps_saved L.node.ac (Goldilocks.Node.frame {L.node with fg}) L.time L.key
     (.block B) s (by intro h; cases h)
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_savedRow (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : savedRow s (ingest L o ds) = savedRow s L := by
-  classical
-  unfold ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · split
-    · exact onMessage_savedRow s _ _
-    · rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i _
-    split
-    · rename_i k j digest _ _
-      split
-      · let B := i.beacon ep.genesisRoot digest k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = j
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        split <;> exact onBlock_savedRow s U B
-      · rfl
-    · rfl
+    (ds : List (Wire.Item p.n × Nat)) : savedRow s (ingest L o ds) = savedRow s L :=
+  ingest_ind (Q := fun U => savedRow s U = savedRow s L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ m _ _ _ _ => onMessage_savedRow s L m) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => onBlock_savedRow s (declared L d) B)
 
 private theorem release_savedRow (L : Local ep p) : savedRow s (release L) = savedRow s L := by
   unfold release
   dsimp only
   split <;> rfl
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem retry_savedRow (L : Local ep p) (k : Nat) :
-    savedRow s (retry k L) = savedRow s L := by
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    unfold retry
-    split
-    · rfl
-    · rw [ih, release_savedRow, ingest_savedRow]
-      rfl
+    savedRow s (retry k L) = savedRow s L :=
+  retry_ind (Q := fun U => savedRow s U = savedRow s L) (fun _ _ _ h => h)
+    (fun U _ _ h => (ingest_savedRow s U _ _).trans h)
+    (fun U h => (release_savedRow s U).trans h) k rfl
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem process_savedRow (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : savedRow s (process L o ds) = savedRow s L := by
-  unfold process
-  apply List.foldlRecOn (motive := fun U => savedRow s U = savedRow s L) _ _
-    (show savedRow s (noteProposals L o.parts ds) = savedRow s L from rfl)
-  intro U hu x _
-  rwa [retry_savedRow, release_savedRow, ingest_savedRow]
+    (ds : List (Wire.Item p.n × Nat)) : savedRow s (process L o ds) = savedRow s L :=
+  process_ind (Q := fun U => savedRow s U = savedRow s L) (fun _ _ _ h => h) (fun _ _ _ h => h)
+    (fun U _ _ h => (ingest_savedRow s U _ _).trans h)
+    (fun U h => (release_savedRow s U).trans h) rfl o ds
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem recordOwn_savedRow (L : Local ep p) (o : Wire.Object p.n)
