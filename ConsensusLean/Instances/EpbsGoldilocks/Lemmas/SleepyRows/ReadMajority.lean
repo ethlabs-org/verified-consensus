@@ -154,10 +154,10 @@ theorem next_deadline_le (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat} {u
   unfold updateTime; linarith
 
 /-- **The target block of an honest slot-`(m+1)` HEAD above the reader's finalized root reaches
-the reader by its slot-`m` update tick** (`emitted_target_relayed` one slot later). The caster
+the reader by its slot-`m` update tick** (`ReadyUpdate.block_in_time` one slot later). The caster
 holds the target block after its cast; it accepted it before (or it is genesis), and the relay
 brings it to the reader's update tick, where it is
-stored and stamped (stock `honest_vote_at_update_from`, `Service/Batch.lean:107`). -/
+stored and stamped (stock `honest_vote_at_update_by`). -/
 theorem next_target_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
@@ -234,7 +234,7 @@ theorem next_target_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.h
     lt_of_le_of_lt htle (hlt.trans_le (next_deadline_le hv hk hy hdu hud hk''.le hτ)), ht⟩
 
 /-- **The envelope of an honest FULL slot-`(m+1)` target reaches the reader by its slot-`m`
-update tick** (`emitted_envelope_relayed` one slot later).
+update tick** (`ReadyUpdate.message_in_time` one slot later).
 The caster held an envelope binding the target block when it cast (`AC.FullReady`); some node
 admitted it, and the reader's update tick consumes envelopes binding a block of its frame. -/
 theorem next_envelope_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
