@@ -52,7 +52,7 @@ The definition also rules out vacuous protocols: a protocol that never sends any
         ▼
  MeetsObligations: Goldilocks meets the obligations       .../Goldilocks/Statements/Obligations.lean
         │  ObligationsSufficient: every chain shape that
-        │  meets the obligations is correct               ConsensusLean/Statements/Review.lean
+        │  meets the obligations is correct               ConsensusLean/Milestones/Review.lean
         ▼
  goldilocksCorrect: Goldilocks is correct                  .../Goldilocks/Statements/Obligations.lean
 ```
@@ -74,7 +74,7 @@ The certified result is six Lean statements, listed in [`Challenge.lean`](Challe
 - `epbsCorrect`: so is ePBS Goldilocks when it counts finality votes with the stock two-thirds rule. Its guarantees on every run and in the sleepy regime hold at any timeout, the healthy ones if the timeout is at least three times the number of FG slots. Its liveness guarantee is about transactions submitted to honest, awake nodes; beacon blocks alone provide it, and it promises nothing about payloads;
 - `regimesOccur`, one for each: the conditions these guarantees assume can really occur, so the guarantees are not empty;
 - `cutShort`: a run cut short is a run with the same reads, so if a signature is forged or a hash collision seen only later, the guarantees can still be applied to the part before it;
-- `meetsObligations`: the blocks of Goldilocks meet the conditions of the generic theorem, including the outage and sleepy claims.
+- `meetsObligations`: the blocks of Goldilocks meet the conditions of the generic theorem, including the outage and sleepy claims. By itself this does not say that Goldilocks is correct. That step, in the older system-level sense of `CorrectProtocol`, is the generic theorem `ObligationsSufficient` ([`Milestones/Review.lean`](ConsensusLean/Milestones/Review.lean)), which is proved and pinned but not certified. `goldilocksCorrect` states correctness directly, so its reader needs to check neither.
 
 [`Solution.lean`](Solution.lean) proves them, and [`comparator.json`](comparator.json) tells Lean's comparator to check that it proves exactly these statements, using only Lean's three standard axioms.
 

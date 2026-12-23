@@ -1,22 +1,23 @@
 module
 public import ConsensusLean.Spec.Shape.Obligations
-public import ConsensusLean.Spec.Shape.OnRuns
-public import ConsensusLean.Spec.Shape.Active
-public import ConsensusLean.Spec.Model.Served
+public import ConsensusLean.Milestones.OnRuns
+public import ConsensusLean.Milestones.Active
+public import ConsensusLean.Milestones.Served
 
 @[expose] public section
 
 /-! # The review statements
 
-The statements a reviewer reads, as `Prop` definitions; no theorem lives here. Each body is
-exactly the type of an existing theorem (binder for binder), and
-`Solution.lean` proves each one by that theorem. `ConsensusLeanTest/ReviewAxioms.lean`
-checks that each definition's body is alpha-equal to its theorem's type, and the comparator
-(`comparator.json`, CI) checks the proofs against these statements built from Spec alone.
+Five generic statements about chain shapes and the execution model, as `Prop` definitions; no
+theorem lives here. They are proved, not certified: no statement of `Challenge.lean` reads them, and
+the comparator does not check them. Each body is exactly the type of an existing theorem (binder for
+binder), and `Solution.lean` proves each one by that theorem. `ConsensusLeanTest/ReviewAxioms.lean`
+checks that each definition's body is alpha-equal to its theorem's type, and pins the axioms.
 
-`ObligationsSufficient` is *the* review statement and `ObligationsSufficientOn` its form on a class
-of runs (at constant faults, the static adversary); `RegimesRealizable`, `LogFaithful` and
-`HeldIffServed` are the secondary statements that `CorrectProtocol` does not imply. -/
+`ObligationsSufficient` is the main one: with it, the certified endpoint `MeetsObligations` leads to
+correctness. `ObligationsSufficientOn` is its form on a class of runs (at constant faults, the
+static adversary); `RegimesRealizable`, `LogFaithful` and `HeldIffServed` are secondary statements
+that `CorrectProtocol` does not imply. -/
 
 namespace Consensus.Review
 

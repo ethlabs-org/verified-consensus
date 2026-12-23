@@ -93,8 +93,9 @@ when signed or later when held, and the node's FG record never signs two that co
 
 ## The statements
 
-`ConsensusLean/Statements/Review.lean` holds the five generic statements, copied verbatim below
-(in namespace `Consensus.Review`, opening `Consensus.Shape`, `Consensus.Model`, and `Consensus.Blocks`):
+`ConsensusLean/Milestones/Review.lean` holds the five generic statements, copied verbatim below
+(in namespace `Consensus.Review`, opening `Consensus.Shape`, `Consensus.Model`, and `Consensus.Blocks`). They are proved
+and pinned, but not certified, and `GoldilocksCorrect` does not need them:
 
 ```lean
 /-- **The review statement (L2 ⇒ L0).** Every shape instance that meets its obligations is a correct
@@ -767,24 +768,20 @@ The generated library root only collects imports.
 11. `ConsensusLean/Spec/Model/Conditions.lean`: Forged signatures (`Run.Forged`, `Run.Forgery`), valid selections, the rules of a run (`StructuralValid`: schedule, sleep and selection), and the engine communication log.
 12. `ConsensusLean/Spec/Model/Guard.lean`: The candidates slashing protection would refuse at an event (`Run.guardRefusalsAt`), in the engine's release order, and `Run.GuardIdle`, that there are none.
 13. `ConsensusLean/Spec/Model/System.lean`: Evidence-based conviction, observed hash collisions, `ExecutionValid` (the rules of a run and no forgery, on which the proofs work), `sysOf`, and external PKI/selection data with the observed participating population (`sysExternal`).
-14. `ConsensusLean/Spec/Model/Served.lean`: Engine holding at a deadline (`Run.Served`), used by the `HeldIffServed` review statement.
-15. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, in plain time units.
-16. `ConsensusLean/Spec/Blocks/Progress.lean`: Patterns, recurrence windows, `ProgressReq`, `PatternRecurrence` and `NotReadyOn`.
-17. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid, each slot's proposing role and the committee the regimes watch) and the progress reader they give.
-18. `ConsensusLean/Spec/Correct.lean`: **The definition the headlines use**, on single runs: the regimes, the guarantees in three groups (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) and `CutShort`.
-19. `ConsensusLean/Spec/Occurs.lean`: `Occurs`: the regimes hold on runs without a forgery or a collision, with static and growing faults and with a claim at stake.
-20. `ConsensusLean/ProtocolBlocks/Spec/Blocks.lean`: The block format that slot-based protocols share: headers, chains with explicit roots and digests, the encoding of transactions, and `ledgerOf`, the decoded inputs with first occurrences retained (`List.eraseDups`).
-21. `ConsensusLean/ProtocolBlocks/Spec/Roles.lean`: Signing roles and duties (`ShapeRole`, `ShapeDuty`) that Goldilocks and the chain shapes share, and their wire objects.
-22. `ConsensusLean/Spec/Shape/Chains.lean`: Rules for output chains: linkage, increasing positions and provenance.
-23. `ConsensusLean/Spec/Shape/Shape.lean`: Skeletons (with the participation kind), proposal provenance, `ChainShape` (with the candidate-role override) and `ChainShapeFamily`.
-24. `ConsensusLean/Spec/Shape/Compile.lean`: The compilation of skeleton duties and shape state machines to model protocols (`compiled`), including the candidate and participation roles.
-25. `ConsensusLean/Spec/Shape/Run.lean`: Compiled systems (`Sys`), chain traces, output validity, proposal liveness and `shapeProgress`.
-26. `ConsensusLean/Spec/Shape/Claims.lean`: The chain-level safety, liveness, accountability and resilience claims (`ShapeClaims`).
-27. `ConsensusLean/Spec/Shape/ProgressFit.lean`: `ProgressFits` and `ProgressTolerant`: one proposer per recurrence slot and bad-slot/participation tolerance.
-28. `ConsensusLean/Spec/Shape/Active.lean`: Progress activity, `BadProposerEvery`, and `RealizableActive`, including its bad-proposer witness.
-29. `ConsensusLean/Spec/Shape/Obligations.lean`: The obligations premise `ShapeObligations`: protocol claims, admissible numbers, service, progress fit and tolerance; its profile-labelled form `ShapeObligationsAs`.
-30. `ConsensusLean/Spec/Shape/OnRuns.lean`: The obligations on a class of runs (`ShapeClaimsOnAt`, `ShapeObligationsOn`, `ShapeObligationsOnAs`): each claim restricted to the runs whose point satisfies a predicate, at constant faults the static adversary.
-31. `ConsensusLean/Statements/Review.lean`: The five review statements as `Prop` definitions: `ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`.
+14. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, in plain time units.
+15. `ConsensusLean/Spec/Blocks/Progress.lean`: Patterns, recurrence windows, `ProgressReq`, `PatternRecurrence` and `NotReadyOn`.
+16. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid, each slot's proposing role and the committee the regimes watch) and the progress reader they give.
+17. `ConsensusLean/Spec/Correct.lean`: **The definition the headlines use**, on single runs: the regimes, the guarantees in three groups (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) and `CutShort`.
+18. `ConsensusLean/Spec/Occurs.lean`: `Occurs`: the regimes hold on runs without a forgery or a collision, with static and growing faults and with a claim at stake.
+19. `ConsensusLean/ProtocolBlocks/Spec/Blocks.lean`: The block format that slot-based protocols share: headers, chains with explicit roots and digests, the encoding of transactions, and `ledgerOf`, the decoded inputs with first occurrences retained (`List.eraseDups`).
+20. `ConsensusLean/ProtocolBlocks/Spec/Roles.lean`: Signing roles and duties (`ShapeRole`, `ShapeDuty`) that Goldilocks and the chain shapes share, and their wire objects.
+21. `ConsensusLean/Spec/Shape/Chains.lean`: Rules for output chains: linkage, increasing positions and provenance.
+22. `ConsensusLean/Spec/Shape/Shape.lean`: Skeletons (with the participation kind), proposal provenance, `ChainShape` (with the candidate-role override) and `ChainShapeFamily`.
+23. `ConsensusLean/Spec/Shape/Compile.lean`: The compilation of skeleton duties and shape state machines to model protocols (`compiled`), including the candidate and participation roles.
+24. `ConsensusLean/Spec/Shape/Run.lean`: Compiled systems (`Sys`), chain traces, output validity, proposal liveness and `shapeProgress`.
+25. `ConsensusLean/Spec/Shape/Claims.lean`: The chain-level safety, liveness, accountability and resilience claims (`ShapeClaims`).
+26. `ConsensusLean/Spec/Shape/ProgressFit.lean`: `ProgressFits` and `ProgressTolerant`: one proposer per recurrence slot and bad-slot/participation tolerance.
+27. `ConsensusLean/Spec/Shape/Obligations.lean`: The obligations premise `ShapeObligations`: protocol claims, admissible numbers, service, progress fit and tolerance; its profile-labelled form `ShapeObligationsAs`.
 
 <!-- /spec-files -->
 

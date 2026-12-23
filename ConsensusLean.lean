@@ -1693,6 +1693,10 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Lemmas.Shape.Trace
 public import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Main
+public import ConsensusLean.Milestones.Active
+public import ConsensusLean.Milestones.OnRuns
+public import ConsensusLean.Milestones.Review
+public import ConsensusLean.Milestones.Served
 public import ConsensusLean.Proofs.Behaviour.Main
 public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Awake
@@ -1834,7 +1838,6 @@ public import ConsensusLean.Spec.Model.Leaders
 public import ConsensusLean.Spec.Model.Objects
 public import ConsensusLean.Spec.Model.Protocol
 public import ConsensusLean.Spec.Model.Run
-public import ConsensusLean.Spec.Model.Served
 public import ConsensusLean.Spec.Model.System
 public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Spec.Problem.Basic
@@ -1843,15 +1846,12 @@ public import ConsensusLean.Spec.Problem.Network
 public import ConsensusLean.Spec.Problem.Profile
 public import ConsensusLean.Spec.Problem.Properties
 public import ConsensusLean.Spec.Problem.Regimes
-public import ConsensusLean.Spec.Shape.Active
 public import ConsensusLean.Spec.Shape.Chains
 public import ConsensusLean.Spec.Shape.Claims
 public import ConsensusLean.Spec.Shape.Compile
 public import ConsensusLean.Spec.Shape.Obligations
-public import ConsensusLean.Spec.Shape.OnRuns
 public import ConsensusLean.Spec.Shape.ProgressFit
 public import ConsensusLean.Spec.Shape.Run
 public import ConsensusLean.Spec.Shape.Shape
-public import ConsensusLean.Statements.Review
 
 set_option linter.style.longFile 0  -- generated import-only root: length grows with the library

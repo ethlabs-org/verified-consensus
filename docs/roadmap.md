@@ -11,8 +11,8 @@ named main commit, that is, a passing `full` workflow run of that commit.
 
 ## Generic contract
 
-The review statements (`ConsensusLean/Statements/Review.lean`, trusted surface) and the milestones that prove
-them. `Solution.lean` proves each statement by the milestone theorem whose type it is.
+The review statements (`ConsensusLean/Milestones/Review.lean`, pinned but not trusted surface) and the milestones that
+prove them. `Solution.lean` proves each statement by the milestone theorem whose type it is.
 
 | Milestone (`ConsensusLean/Proofs/`) | Statement | Milestone theorem | Solution | Status |
 |---|---|---|---|---|

@@ -17,13 +17,13 @@ are in `AGENTS.md` and apply to everyone. The layout and its import rules are in
 
 ## Statements
 
-A milestone statement is a `Prop` in `ConsensusLean/Statements/<M>.lean` (generic) or
+A milestone statement is a `Prop` in `ConsensusLean/Milestones/<M>.lean` (generic) or
 `ConsensusLean/Instances/<P>/Statements/<M>.lean` (instance, with one bundled parameter structure). It imports
-only Core, Spec and generic Statements (an instance's also its own Spec and, once it exists,
+only Core and Spec (an instance's also its own Spec and, once it exists,
 `AsChainShape`; `scripts/boundaries.toml` is authoritative), so nothing proof-side changes how it
-elaborates. Only what a reader must judge is there: the Challenge statements, the definitions they use, and the
-headline of a protocol that is not certified yet (`docs/decisions.md` §"Trusted surface and Challenge scope"). A Goldilocks
-milestone that is only a means to a headline is stated in the untrusted
+elaborates. Only what a reader must judge is in the instance `Statements/` folders: the Challenge statements, the
+definitions they use, and the headline of a protocol that is not certified yet (`docs/decisions.md` §"Trusted surface and
+Challenge scope"). A Goldilocks milestone that is only a means to a headline is stated in the untrusted
 `ConsensusLean/Instances/Goldilocks/Milestones/Statements/<M>.lean` under the same import rule (plus the
 Milestones copies of those layers), proved by its `Proofs/<M>/Main.lean` and pinned by
 `ConsensusLeanTest/MilestoneAxioms.lean`. Write it at full strength: never a weaker version to be strengthened later.
@@ -35,7 +35,8 @@ Each statement comes with:
    list it in `ConsensusLeanTest/Index.lean` (``` example := ``Name ```): check.sh step 12 checks every
    `Consensus.`-prefixed token of the file, prose or code, so a rename fails the build. Only declarations can be
    cited this way: name a namespace without the prefix (the `Shape` namespace).
-2. **A fidelity read-back** (before the statement lands, recorded as `Fidelity read-back: PASS` in the commit):
+2. **A fidelity read-back** (before the statement lands, recorded as `Fidelity read-back: PASS` in the commit; a
+   statement in a `Milestones` folder is not trusted and needs no recorded read-back):
    the Lean read back into prose (best by a reader who did not write the statement) and compared with the
    reference. Check quantifier order, strict versus non-strict bounds, and empty inputs
    (no validators, empty windows, zero thresholds).

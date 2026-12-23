@@ -545,15 +545,14 @@ step_boundaries() {
   # Every module named in [checks] must be in the inventory (a typo would silently check less).
   local m l bad=0
   [[ -n "$(inv_trusted)" ]] || { echo "  FAIL[config] no module in a trusted layer"; bad=1; }
-  for m in "$REVIEW_AXIOMS" "$REVIEW_ROOT" "${COMPARATOR_STATEMENTS[@]}" "$SOLUTION"; do
+  for m in "$REVIEW_AXIOMS" "$REVIEW_ROOT" "$STATEMENTS" "${COMPARATOR_STATEMENTS[@]}" "$SOLUTION"; do
     cut -f2 "$INV" | grep -xF "$m" >/dev/null || { echo "  FAIL[config] $m (boundaries.toml [checks]) is not in the inventory"; bad=1; }
   done
   for m in "${NOCONST_EXEMPT[@]}"; do
     inv_kind parent | grep -xF "$m" >/dev/null || { echo "  FAIL[config] noconst_exempt $m is not a module with descendants"; bad=1; }
   done
-  # The statements modules are frozen by the tag (step 9's challenge states what they define): the review
-  # statements module is in a trusted layer, each milestone statements module's file is under `trusted_paths`.
-  inv_trusted | grep -xF "$STATEMENTS" >/dev/null || { echo "  FAIL[config] $STATEMENTS is not in a trusted layer"; bad=1; }
+  # The statements modules are frozen by the tag (step 9's challenge states what they define): each milestone
+  # statements module's file is under `trusted_paths`. The review statements are not certified: step 6 pins them.
   for m in "${MILESTONE_STATEMENTS[@]}"; do
     l="$(mod_file "$m")"
     cfg trusted_paths | awk -v f="$l" '$0 == f || index(f, $0 "/") == 1 { ok = 1 } END { exit !ok }' ||
@@ -785,15 +784,16 @@ step_surface() {
     [[ ${PIPESTATUS[0]} -eq 0 ]] || rc=1
     echo "  NOTE  theorems in report mode: $(grep -c '^REPORT' "$WORK/theorems-report.txt") ranged theorems in Spec modules"
   fi
-  # Report (not a gate): which Spec definitions the review statements reach.
+  # Report (not a gate): which Spec definitions the review statements reach. Their module is not in a trusted
+  # layer, so it is loaded next to the Spec modules.
   local seeds=() n_unreached
   if ((!reach)); then
     echo "  NOTE  reach (report) not run: --fast without --reach (it runs with --full, or when the Spec changed)"
   elif "${SURFACE[@]}" statements --modules "$STATEMENTS" >"$WORK/statements-reach.txt" &&
       mapfile -t seeds <"$WORK/statements-reach.txt" && ((${#seeds[@]} > 0)) &&
-      "${SURFACE[@]}" reach --from "${seeds[@]}" --modules "${SPEC_MODULES[@]}" >"$WORK/reach.txt"; then
+      "${SURFACE[@]}" reach --from "${seeds[@]}" --modules "${SPEC_MODULES[@]}" "$STATEMENTS" >"$WORK/reach.txt"; then
     n_unreached="$(grep -c '^UNREACHED' "$WORK/reach.txt")"
-    echo "  NOTE  reach (report): the ${#seeds[@]} statements reach $(grep -vc '^UNREACHED' "$WORK/reach.txt") Spec constants; $n_unreached ranged Spec definitions are not reached (listed below)"
+    echo "  NOTE  reach (report): the ${#seeds[@]} statements reach $(grep -vc '^UNREACHED' "$WORK/reach.txt") constants of the Spec and their own module; $n_unreached ranged Spec definitions are not reached (listed below)"
     grep '^UNREACHED' "$WORK/reach.txt" | sed 's/^/    /'
   else
     echo "  reach failed"; rc=1

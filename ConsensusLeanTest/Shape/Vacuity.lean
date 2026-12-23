@@ -2,7 +2,7 @@ module
 public import ConsensusLeanTest.Shape.Realizable
 public import ConsensusLeanTest.Fixtures.Common
 public import ConsensusLeanTest.Problem.Regimes
-public import ConsensusLean.Spec.Shape.OnRuns
+public import ConsensusLean.Milestones.OnRuns
 import ConsensusLean.Lemmas.Tactic.Linarith
 @[expose] public section
 

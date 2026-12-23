@@ -37,13 +37,14 @@ unchanged.
 
 | Part | Paths | Rule |
 |---|---|---|
-| Trusted layers | `ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}`, each as `X.lean` and `X/**`, and `ConsensusLean/ProtocolBlocks/Spec/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
+| Trusted layers | `ConsensusLean/{Init,Core,Spec,ToMathlib}`, each as `X.lean` and `X/**`, and `ConsensusLean/ProtocolBlocks/Spec/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
 | Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Instances/Goldilocks/TableRule/**` and `ConsensusLean/Instances/Goldilocks/DynastyRule/**` and `ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a TableRule or DynastyRule layer. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
 every file of a trusted or protected layer. Outside it: the Shape examples (`ConsensusLean/Examples/Shape/`), which no
-Challenge statement reaches; the Goldilocks milestone statements other than the endpoint, and the instance Spec only
+Challenge statement reaches; the generic statements that no Challenge statement reads (`ConsensusLean/Milestones/`,
+below); the Goldilocks milestone statements other than the endpoint, and the instance Spec only
 they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved lemmas, not certified statements;
 the EpbsGoldilocks economics statements (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`), best-effort claims;
 and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
@@ -66,9 +67,15 @@ The headlines with dynasties, `GoldilocksDynastyCorrect` (`Instances/Goldilocks/
 step 3b gates their axioms. A reviewer of static Goldilocks or ePBS reads none of the dynasty files, and no static module,
 nor `Solution`, may import them.
 
-`ConsensusLean/Statements/Review.lean` holds the generic review statements: `ObligationsSufficient`, its form on a class of
-runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength), `RegimesRealizable`,
-`LogFaithful` and `HeldIffServed`. `Solution` proves them, but they are not comparator roots. The module holds statements
+**`MeetsObligations` alone does not say that Goldilocks is correct.** That a protocol meeting the obligations is correct, in
+the older system-level sense of `CorrectProtocol`, is the generic statement `ObligationsSufficient`, which is proved and
+pinned but not certified. `GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so a
+reader of it needs to check neither statement.
+
+`ConsensusLean/Milestones/Review.lean` holds `ObligationsSufficient` and four more generic review statements: its form on a
+class of runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength), `RegimesRealizable`,
+`LogFaithful` and `HeldIffServed`. They and the definitions that only they read are not trusted surface: no snapshot holds
+their text, and a change needs no read-back. `Solution` proves them, but they are not comparator roots. The module holds statements
 only: `ReviewGuard.checkComplete` requires every non-proof constant (generated matchers exempt) to have a review pair, and
 `ConsensusLeanTest/ReviewAxioms.lean` compiles alpha-equality, binder-kind and axiom pins.
 
@@ -97,7 +104,7 @@ one surface reads only its own diff; `scripts/check.sh --update-snapshot` regene
 `Trusted-surface: <what changes and why>`; `scripts/review-boundary.sh` (self-tested on throwaway repositories)
 fails a change without it, reading the lists at HEAD and at the base as literal paths, united. So
 `git log --grep='^Trusted-surface:'` lists every change. A commit that changes a statement or spec file (`[checks]
-readback_paths` in `scripts/boundaries.toml`: the trusted Spec, Statements and `Challenge.lean`, each instance's
+readback_paths` in `scripts/boundaries.toml`: the trusted Spec and `Challenge.lean`, each instance's
 Spec, Statements and AsChainShape files) must also carry a line `Fidelity read-back: PASS`, or the review boundary
 fails. In CI the review boundary also writes each such
 commit's trusted paths, the protected surfaces whose snapshots it changes, and its Trusted-surface line to the

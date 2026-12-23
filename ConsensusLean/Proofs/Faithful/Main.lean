@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.SysLog
-public import ConsensusLean.Spec.Model.Served
+public import ConsensusLean.Milestones.Served
 
 public section
 

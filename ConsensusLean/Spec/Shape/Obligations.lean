@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Spec.Shape.Claims
 public import ConsensusLean.Spec.Shape.ProgressFit
-public import ConsensusLean.Spec.Shape.Active
 public import ConsensusLean.Spec.Problem.Profile
 public import ConsensusLean.Spec.Model.Guard
 

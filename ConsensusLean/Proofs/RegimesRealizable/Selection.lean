@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Active
+public import ConsensusLean.Milestones.Active
 public import ConsensusLean.Lemmas.Shape.Payload
 public import ConsensusLean.Spec.Shape.ProgressFit
 import ConsensusLean.Lemmas.Problem.Constant

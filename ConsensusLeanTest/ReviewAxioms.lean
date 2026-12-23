@@ -1,6 +1,6 @@
 module
 public import Solution
-import all ConsensusLean.Statements.Review
+import all ConsensusLean.Milestones.Review
 public meta import ConsensusLeanTest.ReviewGuard
 @[expose] public section
 
@@ -8,11 +8,11 @@ public meta import ConsensusLeanTest.ReviewGuard
 
 Pinned by the build, pattern of verified-consensus `scripts/ReviewAxioms.lean` (compiled instead of
 parsed):
-* each review statement of `ConsensusLean/Statements/Review.lean` is *the* type of its source
+* each review statement of `ConsensusLean/Milestones/Review.lean` is *the* type of its source
   theorem: a `run_meta` (`Consensus.ReviewGuard.check`, shared with the negative fixtures) throws
   unless the statement's body is alpha-equal (`Expr` `==`) to the theorem's type with the same
   binder kinds, so a later edit of either side breaks the build here; every non-proof constant
-  declared in `ConsensusLean/Statements/Review.lean`, in any namespace, `private` (hence
+  declared in `ConsensusLean/Milestones/Review.lean`, in any namespace, `private` (hence
   `import all`) or not, must have a pair (`Consensus.ReviewGuard.checkComplete`);
 * each `#guard_msgs` pins the exact axiom list (`propext`, `Classical.choice`, `Quot.sound`) of the
   review theorems, of their source theorems and of the six theorems of `Challenge.lean` (whose
@@ -38,7 +38,7 @@ run_meta do
     (``Consensus.Review.LogFaithful, ``Consensus.Model.sysOf_log_faithful),
     (``Consensus.Review.HeldIffServed, ``Consensus.Model.Run.held_iff_served)]
   Consensus.ReviewGuard.check pairs
-  Consensus.ReviewGuard.checkComplete `ConsensusLean.Statements.Review pairs
+  Consensus.ReviewGuard.checkComplete `ConsensusLean.Milestones.Review pairs
 
 /-! ## Axiom pins: the review theorems -/
 

@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Spec.Shape.Obligations
-public import ConsensusLean.Spec.Shape.OnRuns
+public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Examples.Shape.Bft
 import ConsensusLean.Main
 import ConsensusLean.Lemmas.Tactic.Linarith

@@ -2,7 +2,7 @@ module
 @[expose] public section
 
 /-! Fixture module for `scripts/fixtures/ReviewEscapeBad.lean`: a statements module, laid out
-like `ConsensusLean/Statements/Review.lean`, in which only `Stmt` will have a review pair. The other
+like `ConsensusLean/Milestones/Review.lean`, in which only `Stmt` will have a review pair. The other
 statements try to escape `Consensus.ReviewGuard.checkComplete`: one in another namespace, one with
 a name that `Name.isInternalDetail` treats as internal (`eq_1`), one with a leading underscore and
 one `private`. -/

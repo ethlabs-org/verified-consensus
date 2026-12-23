@@ -569,17 +569,16 @@ trusted = true
 about = "chain shapes, a generic way to write a protocol over the shared block format"
 
 [[layer]]
-name = "Statements"
-prefixes = ["ConsensusLean.Statements"]
+name = "Milestones"
+prefixes = ["ConsensusLean.Milestones"]
 expose = true
 allow = ["Spec.Shape"]
-trusted = true
-about = "generic milestone and review statements as Props"
+about = "generic statements that no certified statement reads, and their vocabulary: not trusted; ReviewAxioms pins the five review statements to their theorems"
 
 [[layer]]
 name = "Lemmas"
 prefixes = ["ConsensusLean.Lemmas"]
-allow = ["Statements"]
+allow = ["Milestones"]
 about = "generic proof support, including derived definitions outside the trusted surface"
 
 [[layer]]
@@ -723,7 +722,7 @@ about = "the node as a chain Shape; compile"
 name = "Instances.Goldilocks.Statements.Obligations"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Statements.Obligations"]
 expose = true
-allow = ["Statements", "Instances.Goldilocks.AsChainShape"]
+allow = ["Spec.Shape", "Instances.Goldilocks.AsChainShape"]
 protected = true
 surface = "goldilocks"
 about = "the concrete Goldilocks obligations endpoint (simulation vocabulary is proof-side)"
@@ -823,14 +822,14 @@ about = "untrusted milestone layer: generic trace truncation, independent of the
 name = "Instances.Goldilocks.Milestones.Statements.AC"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC"]
 expose = true
-allow = ["Statements", "Instances.Goldilocks.Milestones.Spec.GoldilocksAC"]
+allow = ["Spec.Shape", "Instances.Goldilocks.Milestones.Spec.GoldilocksAC"]
 about = "untrusted milestone layer: AC statements over AC traces and frames; no FG"
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.FGStore"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.FGStore"]
 expose = true
-allow = ["Statements", "Instances.Goldilocks.Milestones.Spec.FGStore"]
+allow = ["Spec.Shape", "Instances.Goldilocks.Milestones.Spec.FGStore"]
 about = "untrusted milestone layer: Goldilocks FG source service"
 
 [[layer]]
@@ -1197,7 +1196,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Statements"]
 expose = true
 protected = true
 surface = "epbs"
-allow = ["Statements", "Instances.EpbsGoldilocks.Spec"]
+allow = ["Spec.Shape", "Instances.EpbsGoldilocks.Spec"]
 about = "ePBS Goldilocks protocol statements: G4 correctness and inclusion, G5 payload availability"
 
 [[layer]]
@@ -1604,7 +1603,7 @@ review_axioms_module = "ConsensusLeanTest.ReviewAxioms"
 review_root = "ConsensusLeanTest"
 challenge_module = "Challenge"
 solution_module = "Solution"
-statements_module = "ConsensusLean.Statements.Review"
+statements_module = "ConsensusLean.Milestones.Review"
 milestone_statements_modules = ["ConsensusLean.Spec.Correct",
                                 "ConsensusLean.Instances.Goldilocks.Statements.Obligations",
                                 "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
@@ -1633,8 +1632,6 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Spec.lean",
                   "ConsensusLean/Spec",
                   "ConsensusLean/ProtocolBlocks/Spec",
-                  "ConsensusLean/Statements.lean",
-                  "ConsensusLean/Statements",
                   "ConsensusLean/ToMathlib.lean",
                   "ConsensusLean/ToMathlib",
                   "Challenge.lean",
@@ -1665,8 +1662,6 @@ trusted_paths = ["ConsensusLean/Init.lean",
 readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLean/Spec",
                   "ConsensusLean/ProtocolBlocks/Spec",
-                  "ConsensusLean/Statements.lean",
-                  "ConsensusLean/Statements",
                   "Challenge.lean",
                   "ConsensusLean/Instances/Goldilocks/Spec.lean",
                   "ConsensusLean/Instances/Goldilocks/Spec",

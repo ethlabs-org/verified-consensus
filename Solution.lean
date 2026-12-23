@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Statements.Review
+public import ConsensusLean.Milestones.Review
 public import ConsensusLean.Main
 public import ConsensusLean.Lemmas.Model.Alone
 public import ConsensusLean.Proofs.RegimesRealizable.Main
@@ -14,7 +14,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 
 The six statements of `Challenge.lean` come from the library: the headlines of Goldilocks and of
 ePBS, their regimes, `CutShort`, and the obligations endpoint of Goldilocks. Each statement of
-`ConsensusLean/Statements/Review.lean` is proved by the existing theorem whose type it is, so the
+`ConsensusLean/Milestones/Review.lean` is proved by the existing theorem whose type it is, so the
 kernel checks the statement against that theorem's type; these are not comparator roots. This module
 is the comparator's solution module (`comparator.json`). The other Goldilocks milestones and the
 headlines with dynasties are proved lemmas, pinned by `ConsensusLeanTest/MilestoneAxioms.lean`

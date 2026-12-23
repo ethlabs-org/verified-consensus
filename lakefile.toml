@@ -34,7 +34,7 @@ scope = "leanprover-community"
 rev = "v4.35.0"
 
 # The one certified library (docs/layout.md): layers are module prefixes, not libraries: `Init` (curated imports),
-# `Core`/`Spec`/`Statements` (TRUSTED: definitions and the review statements), `Lemmas`, `Proofs/<M>/`,
+# `Core`/`Spec` (TRUSTED: definitions), `Milestones` (statements that are not certified), `Lemmas`, `Proofs/<M>/`,
 # `Main`, `ToMathlib`, `Instances/<P>/`. The root `ConsensusLean.lean` is generated
 # (`lake exe mk_all --lib ConsensusLean --module`) and imports every module; nothing in the library imports it.
 # Import rules: scripts/boundaries.toml (checked by scripts/, not by Lake).

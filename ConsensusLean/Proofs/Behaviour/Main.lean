@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Spec.Shape.Claims
-public import ConsensusLean.Spec.Shape.OnRuns
+public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Lemmas.Shape.Trace
 public import ConsensusLean.Lemmas.Shape.Payload
 public import ConsensusLean.Lemmas.Problem.Facts.Transfer

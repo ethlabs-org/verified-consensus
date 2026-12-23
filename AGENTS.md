@@ -52,7 +52,7 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   non-merge commit that touches the trusted surface (and a `Fidelity read-back: PASS` line in every one that changes a
   statement or spec file; below), and author, committer and `Co-authored-by:`
   addresses on the public allowlist `scripts/commit-emails.toml` (`scripts/check-commit-emails.py`, in `check` and push-main).
-- **Trusted surface** (`ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}` as `X.lean` and `X/**`,
+- **Trusted surface** (`ConsensusLean/{Init,Core,Spec,ToMathlib}` as `X.lean` and `X/**`,
   `ConsensusLean/ProtocolBlocks/Spec/**`, `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`,
   `ConsensusLeanTest/Review{Axioms,Guard}.lean`, and for every protocol instance `<P>` the files
   `Instances/<P>/{Spec,Statements}` and `Instances/<P>/AsChainShape.lean`): the list is `trusted_paths` in

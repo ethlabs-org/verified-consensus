@@ -25,7 +25,7 @@ window records the maximum height and the justification-root information needed
 by the report-follow proof. Each replacement supplier must be proved or explicitly
 listed as open; a changed premise is not evidence for its supplier. This restatement
 is adopted together with the P-U run and frame rules, not independently on the
-stock run. The trusted review statement is unchanged.
+stock run. The review statement is unchanged.
 
 The proposal-height obligation requires the pre-proposal maximum minus one to
 bound the returned proposal height, and the pre-proposal justification height
@@ -184,7 +184,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
   already in the closure of what the node has seen. There is no second release policy: a
   protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
-  This narrows the class of protocols and chain shapes, and so the five certified review statements that quantify
+  This narrows the class of protocols and chain shapes, and so the five review statements that quantify
   over it (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
   `LogFaithful` and `HeldIffServed` lose the field but no behaviour, since a protocol can filter its own candidates;
   the others lose the chain shapes whose rule reads the engine-written `input`, which a shape's own steps cannot see.
@@ -934,9 +934,10 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, and the obligations endpoint
   `MeetsObligations` as a supplement. Every closed
   `Prop` of a module in `milestone_statements_modules` is a root, and there is no other.
-  The review statements of `Statements/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
+  The review statements of `Milestones/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
   `LogFaithful`, `HeldIffServed`) are proved in `Solution` and pinned by `ConsensusLeanTest/ReviewAxioms`, but are not
-  roots: a reader of a headline does not need them. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
+  roots and not trusted surface: a reader of a headline does not need them. They matter for `MeetsObligations`, which
+  leads to correctness only through `ObligationsSufficient`. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
   lemmas.
   Reason: keep the trusted surface to the generic definition
   of a correct protocol, the headlines and the Goldilocks endpoint. The other Goldilocks milestones (M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
