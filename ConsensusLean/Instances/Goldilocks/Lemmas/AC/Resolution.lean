@@ -164,10 +164,10 @@ theorem merged_opponents : MergedOpponents sp := by
   have hheld : ∀ u ∈ (mergedVoteView sp A Φ (σ + 1)).votes,
       u ∈ A.pool σ ∨ u.val ∈ equivocators {x | x ∈ A.pool σ} := by
     intro u hu
-    rcases hu with hu' | ⟨P, hP, hPs, hu', hc⟩
+    rcases hu with hu' | ⟨P, ⟨hP, hPs, hP1⟩, hu', hc⟩
     · exact Or.inl ((hpool' u).mp (List.mem_filter.1 hu').1)
     · have hus : u.slot = σ := by have := (h.payload P hP).1 u hu'; omega
-      exact merged_declared_backing hus (Or.inr ⟨P, hP, hPs, hu', hc⟩)
+      exact merged_declared_backing hus (Or.inr ⟨P, ⟨hP, hPs, hP1⟩, hu', hc⟩)
   rintro i (⟨x, hx, y, hy, hxy, hxi, hyi⟩ | ⟨x, hx, hxi, hxs, H, hH, hHr, hc⟩)
   · rcases hheld x hx with hx' | hx'
     · rcases hheld y hy with hy' | hy'
@@ -179,9 +179,9 @@ theorem merged_opponents : MergedOpponents sp := by
     Or.inr ⟨x, hs, hxi, hxs, H, hH, hHr, hc⟩
   simp only [mergedVoteView, voteView, voteViewList, View.ofLists, Set.mem_union,
     Set.mem_ofPred_eq, List.mem_filter, decide_eq_true_eq] at hx
-  rcases hx with ⟨⟨hx, -⟩, hres⟩ | ⟨P, hP, hPs, hxP, hxc, H', hH', hH'r, hH's⟩
+  rcases hx with ⟨⟨hx, -⟩, hres⟩ | ⟨P, hP, hxP, hxc, H', hH', hH'r, hH's⟩
   · exact hopp (hfs x ((hpool' x).mp hx) (hres.trans (etime_lt_top _)))
-  obtain hx' | hx' := hheld x (Or.inr ⟨P, hP, hPs, hxc⟩)
+  obtain hx' | hx' := hheld x (Or.inr ⟨P, hP, hxc⟩)
   · refine hopp (hfs x hx' ?_)
     exact (resolutionTime_lt_iff h.frame.1).mpr
       ⟨⟨H', hH', hH'r, by omega⟩, lt_top_iff_ne_top.mpr (stamped x hx'),
