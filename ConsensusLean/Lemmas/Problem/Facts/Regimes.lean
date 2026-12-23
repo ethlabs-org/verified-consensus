@@ -5,6 +5,7 @@ import ConsensusLean.Lemmas.Problem.Facts.Atoms
 public import Mathlib.Tactic.NormNum
 import Mathlib.Algebra.Order.Archimedean.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.Milestones.System
 
 public section
 

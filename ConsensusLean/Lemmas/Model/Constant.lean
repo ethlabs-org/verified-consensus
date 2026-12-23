@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Spec.Model.System
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Milestones.Shape.Run
 public import ConsensusLean.Milestones.Active
 public import ConsensusLean.Milestones.Served
 public import ConsensusLean.Lemmas.Problem.Constant

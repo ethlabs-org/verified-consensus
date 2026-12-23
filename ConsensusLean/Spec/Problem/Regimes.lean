@@ -42,15 +42,10 @@ each, for a larger value:
 
 The sleepy and outage regimes owe nothing for slow messages.
 
-The three regimes (`System.Sleepy`, `System.Healthy`, `System.Outage`) and
-the run quantities they use (`System.cDur`, `heal`, `ready`) are read
-off a run's environment point and communication log. Sleepy and Healthy also read the
-external selection through `External.selected` at the observation time, and Outage also at
-every nonnegative selection time in its look-back. The GST is a parameter
-of the regimes, not of the environment; an outage run is partially
-synchronous with GST `b₁`, so the after-GST entries apply with `g = b₁` when their
-other premises hold: `Outage` supplies only the `PSync b₁` part of `Healthy`,
-not `HealthyOn` (participation and the fault bound) or the arrival of slow messages. -/
+The regimes themselves (`Sleepy`, `Healthy` and `Outage` of a run) are in `Spec/Correct`; they are
+made of the participation and fault bounds of this file and the network conditions. The GST is a
+parameter of the regimes, not of the environment; an outage run is partially synchronous with GST
+`b₁`. -/
 
 namespace Consensus
 
@@ -61,9 +56,9 @@ structure Params (Idx : Type) where
   catchUp : Nat
   /-- Sleepy threshold: `θ·(|ready| + |faulty|) < |ready|`. -/
   θ : ℚ
-  /-- Healthy fault bound: fewer than `β·n` faulty (`System.Healthy`). -/
+  /-- Healthy fault bound: fewer than `β·n` faulty (`Healthy`). -/
   β : ℚ
-  /-- Healthy committee fault fraction (`System.Healthy`). -/
+  /-- Healthy committee fault fraction (`Healthy`). -/
   βK : ℚ
   /-- Accountable fraction of the final output. -/
   α : ℚ
@@ -77,7 +72,7 @@ structure Params (Idx : Type) where
   /-- Outage recovery delay: protection holds for every ready reader from
   `b₁ + recovery·ΔAC` (`Behaviour.persists`). -/
   recovery : Nat
-  /-- Heal point per capability and index (`System.heal`). -/
+  /-- Heal point per capability and index (`healFrom`). -/
   heal : Capability → Idx → Nat
   /-- Transaction latency per capability and index. -/
   latency : Capability → Idx → Nat
@@ -169,7 +164,7 @@ def CommitteeSleepyOn (K : Time → Finset V) (θ : ℚ) (η c W a b : Time) : P
       θ * (((q.readyAt c t ∪ q.awakeIn (max 0 (t - η)) t ∪ q.faultyAt t) ∩ K t).card : ℚ) <
         ((q.readyAt c t ∩ K t).card : ℚ)
 
-/-- Healthy participation on `[max g 0, b]` (see `System.Healthy`): fewer
+/-- Healthy participation on `[max g 0, b]` (see `Healthy`): fewer
 than fraction `β` of all validators are compromised by `b` (faults only grow, so
 at every time up to `b`), and every validator honest at a time of the window is
 awake then (full participation). -/
@@ -198,102 +193,6 @@ structure Contract (Prog : Type) where
   idx_nonempty : Nonempty Idx
   params : Params Idx
   progress : Capability → Idx → Prog
-
-/-- External run data and its admissibility: what a run fixes before execution
-besides its environment point (in the model: the PKI and the selection). -/
-structure External {V : Type} (S : System V) where
-  /-- The external data of runs in environment `E`. -/
-  Ext : Env V → Type
-  /-- The external data of a run. -/
-  ext : (r : S.Run) → Ext (S.trace r).point.env
-  /-- Admissible external data (in the model: the protocol's selection spec). -/
-  Admits : (E : Env V) → Ext E → Prop
-  /-- The population selected at an observation time. A later fault charge reads
-  this same set; it does not select again at the charge time. -/
-  selected : (E : Env V) → Ext E → Time → Finset V
-
-namespace System
-
-variable {V : Type} (S : System V) {Prog : Type}
-
-/-- The environment point of a run. -/
-abbrev pt (r : S.Run) : EnvPoint V := (S.trace r).point
-
-/-- The catch-up duration `catchUp·ΔAC` of run `r`. -/
-def cDur (K : Contract Prog) (r : S.Run) : Time := (K.params.catchUp : Time) * (S.pt r).env.ΔAC
-
-/-- The heal point of `cap` at `i` after GST `g` in run `r`: `max g 0 + heal·ΔAC`
-(catch-up is inside `heal`; for final, the first finality). -/
-def heal (K : Contract Prog) (cap : Capability) (i : K.Idx) (g : Time) (r : S.Run) : Time :=
-  max g 0 + (K.params.heal cap i : Time) * (S.pt r).env.ΔAC
-
-/-- The start of progress windows after GST `g` in run `r`,
-`max g 0 + catchUp·ΔAC + 1`: for `g > 0` the first time from which a node awake
-since `g` is ready; for `g ≤ 0` a sufficient start (the clamp of
-`EnvPoint.Ready` makes a node awake since `0` ready earlier). -/
-def ready (K : Contract Prog) (g : Time) (r : S.Run) : Time := max g 0 + S.cDur K r + 1
-
-/-- The sleepy look-ahead `ahead·ΔAC` of run `r`. -/
-def aheadDur (K : Contract Prog) (r : S.Run) : Time :=
-  (K.params.ahead : Time) * (S.pt r).env.ΔAC
-
-/-- The committee participation look-ahead. -/
-def committeeAheadDur (K : Contract Prog) (r : S.Run) : Time :=
-  (K.params.committeeAhead : Time) * (S.pt r).env.ΔAC
-
-/-- The recovery point of an outage `[b₀, b₁)`: `b₁ + recovery·ΔAC`, from which
-every ready reader is protected (`Behaviour.persists`). -/
-def recoveryAt (K : Contract Prog) (b₁ : Time) (r : S.Run) : Time :=
-  b₁ + (K.params.recovery : Time) * (S.pt r).env.ΔAC
-
-variable [Fintype V] [DecidableEq V]
-
-/-- **Sleepy**: synchrony (`PSync 0`) and, at every time `t`, the validators
-ready at `t` and still honest at `t + ahead·ΔAC` (clamped to the horizon) exceed
-fraction `θ` of them and the validators compromised by then (look-ahead `aheadDur`).
-The same bound holds inside every nonempty selected committee, with look-ahead
-`committeeAheadDur`, no look-back, and the same reader catch-up. -/
-def Sleepy (X : External S) (K : Contract Prog) (r : S.Run) : Prop :=
-  (S.log r).PSync (S.pt r) 0 ∧
-    (S.pt r).SleepyOn K.params.θ (S.cDur K r) (S.aheadDur K r) 0 (S.pt r).horizon ∧
-    (S.pt r).CommitteeSleepyOn (X.selected (S.pt r).env (X.ext r)) K.params.θ 0
-      (S.cDur K r) (S.committeeAheadDur K r) 0 (S.pt r).horizon
-
-/-- **Healthy from GST `g`**: partial synchrony with GST `g`, fewer than
-`β·n` validators compromised by the horizon, and full participation: every
-validator honest at a time of `[max g 0, horizon]` is awake then (awake, not
-ready: readiness restricts readers and progress only); and slow messages arrive within
-`slowDelay·ΔAC`. Each nonempty committee selected in `[max g 0, horizon]`
-has fewer than fraction `βK` compromised members, charged at the horizon. -/
-def Healthy (X : External S) (K : Contract Prog) (g : Time) (r : S.Run) : Prop :=
-  (S.log r).PSync (S.pt r) g ∧ (S.pt r).HealthyOn K.params.β g (S.pt r).horizon ∧
-    (S.log r).SlowWithin (S.pt r) ((K.params.slowDelay : Time) * (S.pt r).env.ΔAC) g ∧
-    (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r)) K.params.βK
-      (max g 0) (S.pt r).horizon
-
-/-- **Outage `[b₀, b₁)` armed at `T`** (`OutageTimes`): synchronous before
-`b₀`, partially synchronous with GST `b₁`, η-sleepy throughout (look-back
-`η·ΔAC`; `η = 0` is plain sleepy), with the sleepy look-ahead and participation
-catch-up `max cDur (η·ΔAC − 1)`. The extra catch-up makes readiness cover the
-whole look-back without changing readers' catch-up `cDur`. At every run time
-`t`, the same participation bound holds inside each nonempty committee selected
-at `max 0 (t − δ)`, for `0 ≤ δ ≤ η·ΔAC`, with the committee look-ahead.
-Selection times are clamped at `0`, so no pre-run selection is read.
-No absolute fraction of validators needs to be awake or ready, and validators
-may fall asleep during the outage. -/
-def Outage (X : External S) (K : Contract Prog) (T b₀ b₁ : Time) (r : S.Run) : Prop :=
-  OutageTimes K.params (S.pt r).env.ΔAC T b₀ b₁ ∧ (S.log r).OutageNet (S.pt r) b₀ b₁ ∧
-    (S.pt r).EtaSleepyOn K.params.θ ((K.params.η : Time) * (S.pt r).env.ΔAC)
-      (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1))
-      (S.aheadDur K r) 0 (S.pt r).horizon ∧
-    ∀ δ : Time, 0 ≤ δ → δ ≤ (K.params.η : Time) * (S.pt r).env.ΔAC →
-      (S.pt r).CommitteeSleepyOn
-        (fun t => X.selected (S.pt r).env (X.ext r) (max 0 (t - δ)))
-        K.params.θ ((K.params.η : Time) * (S.pt r).env.ΔAC)
-        (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1))
-        (S.committeeAheadDur K r) 0 (S.pt r).horizon
-
-end System
 
 end Consensus
 

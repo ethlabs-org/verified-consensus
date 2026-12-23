@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 import ConsensusLean.Instances.Goldilocks.Proofs.Always.Invented
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Rules

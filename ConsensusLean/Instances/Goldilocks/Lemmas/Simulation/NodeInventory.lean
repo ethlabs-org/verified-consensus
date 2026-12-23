@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.Accepted
-public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule

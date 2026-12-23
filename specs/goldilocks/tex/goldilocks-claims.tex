@@ -81,7 +81,7 @@ bridge to the Lean \texttt{Ready} is node~F.4.  D5: the claims
 live here.  For D2 the good-window theorem changes the corollary: proposer recurrence
 alone does not give good windows, so the target's
 final rows need a recurrence of honest ready proposers and an AC
-service premise.  The certified endpoint takes that recurrence in the
+service premise.  The certified headline takes that recurrence in the
 four-anchor form of \S\ref{sec:obligations} and certifies finality
 liveness after GST from any state at GST under it
 (\S\ref{sec:certified-rows}); recovery under weaker proposer premises
@@ -118,25 +118,26 @@ claims; their static Lean forms are retired, and G1.9 (b) is proved in Lean
 under growing faults as \texttt{Healing.Growing.CacheAcceptance}
 (\S\ref{sec:lean-status});
 post-GST recovery under weaker proposer premises is the open target O.1.
-The regime rows of the certified endpoint, with their premises and
+The regime rows of the certified headline, with their premises and
 numbers, are in \S\ref{sec:obligations} and \S\ref{sec:certified-rows};
 the node statements R.1--R.8 (Section~\ref{sec:l2}) are listed with their
 uses.
 
 \begin{sloppypar}
-\paragraph{Lean status and the obligations target.}  The
-obligations target is the concrete endpoint
-\texttt{MeetsObligations} (consensus-lean
-\texttt{Statements/Obligations}), proved by
-\texttt{meets\_obligations}; its contract and coefficients are in
-\S\ref{sec:obligations}.  The headline \texttt{GoldilocksCorrect}
-composes it with the generic review statement
-\texttt{ObligationsSufficient}: the Goldilocks family is an L0
-\texttt{CorrectProtocol} at that contract, whose fractions are
+\paragraph{Lean status.}  The certified claim is the headline
+\texttt{GoldilocksCorrect} (consensus-lean
+\texttt{Statements/Correct}): what the Goldilocks family guarantees on
+every run, when sleepy and when healthy, at fractions
 $\theta=\tfrac12$, $\beta=\tfrac13$, $\beta_K=\tfrac12$
 (\texttt{OptimalFaultTolerance}).  The rows it certifies, among
 them healed safety, finality liveness after GST and outage persistence,
-are stated in \S\ref{sec:certified-rows}.  The endpoint is not proved
+are stated in \S\ref{sec:certified-rows}, and its numbers in
+\S\ref{sec:obligations}.  Its proof goes through the endpoint
+\texttt{MeetsObligations} (consensus-lean
+\texttt{Milestones/Statements/Obligations}, proved by
+\texttt{meets\_obligations}, not certified): the node, written as a chain
+shape, meets the obligations of a chain shape, which the generic statement
+\texttt{ObligationsSufficient} turns into correctness.  The endpoint is not proved
 through the node statements R.3--R.6 and does not depend on O.1 or OC: the
 pre-foundation baseline (\texttt{GoldilocksTarget},
 \texttt{GoldilocksExtraAt}) and the node statements of R.3--R.6, with their
@@ -267,7 +268,7 @@ vote that passed the wire check); for those, the claims that count against
 the committee or rely on
 every honest voter voting (for example A0.4 (e) through $e<n/2$, and the
 casts dichotomy of A1.9) are not claimed here, and committee-native forms
-are separate statements.  The certified endpoint (\S\ref{sec:obligations},
+are separate statements.  The certified headline (\S\ref{sec:obligations},
 \S\ref{sec:certified-rows}) is not restricted to $\mathcal K_s=V$: it holds
 at every vote binding of the Lean family (\texttt{Setup.vote}), the
 population binding $\mathcal K_s=V$, every committee binding of a public
@@ -283,7 +284,7 @@ Lock window $k\geq2$ slots (the AC).  FG
 window $K_W=1$; FG slack $k_F\geq0$ (distinct from~$k$); source delay
 $x\geq0$; timeout delay $\delta_{\mathrm t}\geq x+\cF+k_F$, default $x=0$
 (goldilocks-spec \S Schedule fixes only $\delta_{\mathrm t}\geq0$; these
-bounds are this file's).  The certified endpoint takes its own timeout
+bounds are this file's).  The certified headline takes its own timeout
 bound: $\delta_{\mathrm t}\geq3c'$ for its final anchor spacing $c'\geq2$, so
 $\delta_{\mathrm t}\geq6$ (\S\ref{sec:obligations}); it says nothing about
 a setup with $\delta_{\mathrm t}<6$, and its healthy rows say nothing when
@@ -321,7 +322,7 @@ interval of time.  Write $h_t$ for the number of honest validators that are
 awake and joined at~$t$.
 
 \emph{Growing faults.}  The node statements of this file are written for a
-faulty set fixed for the whole run.  The certified endpoint is stronger: its
+faulty set fixed for the whole run.  The certified headline is stronger: its
 adversary compromises validators during the run.  A run fixes, for every
 time~$t$, the set of validators compromised by~$t$; the set only grows, a
 compromise is immediate and permanent, with the validator's ordinary keys
@@ -355,7 +356,7 @@ consensus-lean notion that the instance must match, and the bridge obligation
 when they are not equal (``obligation''~$N$ is item~$N$ of the migration
 list of the archived baseline, \texttt{Statements/Baseline.lean} under
 \texttt{archive/consensus-lean-baseline} at consensus-lean \texttt{79cdddc8}).
-The certified endpoint's own forms of $\mathsf{Sleepy}$, $\mathsf{Healthy}$
+The certified headline's own forms of $\mathsf{Sleepy}$, $\mathsf{Healthy}$
 and $\mathsf{Outage}$, with growing faults, look-aheads and committee
 clauses, are in \S\ref{sec:certified-rows}.
 \end{sloppypar}
@@ -2237,11 +2238,12 @@ obligations of the endpoint and not gaps in the certified rows.
 
 \begin{sloppypar}
 \texttt{MeetsObligations} (consensus-lean
-\texttt{Statements/Obligations}, proved by
-\texttt{meets\_obligations}): for every setup and every assumption set the
+\texttt{Milestones/Statements/Obligations}, proved by
+\texttt{meets\_obligations}, not certified): for every setup and every assumption set the
 Goldilocks family meets \texttt{ShapeObligations} at the contract
 \texttt{goldilocksContract A (contract\_coefficients S A)}.  Every number is a
 coefficient of~$\Delta$, the node and engine delay alike ($\Delta_p=\Delta_e$);
+the certified headline uses the same numbers;
 all are fixed before the run, but heal and latency depend on the contract's
 outer gap~$X$, the index of its progress requirement.  The assumption set
 requires $c\geq2$ and a finite signing gap $G\in\mathbb{N}$: for every public
@@ -2302,15 +2304,16 @@ look-back without requiring every honest participant to remain awake.
 
 \begin{sloppypar}
 The headline \texttt{GoldilocksCorrect} (consensus-lean
-\texttt{Statements/Obligations}) states, for every setup~$S$ (genesis root,
+\texttt{Statements/Correct}) states, for every setup~$S$ (genesis root,
 $\delta_{\mathrm t}$, lock window $k\geq2$, fast increment $c_{\mathrm{fast}}\geq2$,
 optimistic switch, deep-source depth $D$, vote binding,
 signing calendar and release schedule),
 every assumption set
 of \S\ref{sec:obligations} and every finite validator
-set, that the Goldilocks family run by the general execution model is an L0
-\texttt{CorrectProtocol} (consensus-lean
-\texttt{Milestones/CorrectProtocol}) at the contract of
+set, what the Goldilocks family run by the general execution model
+guarantees on every run, when sleepy and when healthy
+(\texttt{AlwaysCorrect}, \texttt{SleepyCorrect}, \texttt{HealthyCorrect};
+consensus-lean \texttt{Spec/Correct}), at the contract of
 \S\ref{sec:obligations}, whose fractions are $\tfrac12$, $\tfrac13$,
 $\tfrac12$ (\texttt{OptimalFaultTolerance}).  With the optimistic switch off no
 honest node writes an optimistic lock or record, so the optimistic cases of
@@ -2432,7 +2435,9 @@ $t'\in[\max(\tau,a)+\Delta+\ell,\mathit{horizon}]$.
   \texttt{persists}; OC is not used).
 \end{enumerate}
 \begin{sloppypar}
-The definition also requires adequacy (every environment has a valid run
+The older definition \texttt{CorrectProtocol} (consensus-lean
+\texttt{Milestones/CorrectProtocol}), which the proof goes through, also
+requires adequacy (every environment has a valid run
 with no collision, and prefixes of valid runs are valid runs) and, with at
 least five validators, realizability: every regime has such a run, at
 every $\Delta,\Delta_F>1$ (the healthy one at $\Delta_F\leq(4c-6)\Delta$), on which its liveness or persistence row is
@@ -2456,7 +2461,7 @@ regimes occur.
 proof (\texttt{Obligations.Growing.meetsObligations\_growing} with
 \texttt{ShapeObligations.correct}); there is no paper proof in this
 repository, and the archived R.3--R.5 node statements and OC are not its
-route.  Row~1 is certified through the endpoint's slashing-protection
+route.  Row~1 is proved through the endpoint's slashing-protection
 obligation (\texttt{GuardIdleAlways}, proved by \texttt{Simulation.guardIdle}
 from G0.5) and also maps to R.7.  Rows 2--4, 7 and 8 map to R.7, R.8, R.1 and R.2
 (\S\ref{sec:lean-status}).
@@ -2600,7 +2605,7 @@ and so a recovery from the attestations signed during the outage, or only the ol
 proof's own induction around~$B$; O.1 as stated (from $\mathsf{Healthy}$) does
 not apply, since $\mathsf{Outage}$ is not $\mathsf{Healthy}$, and the prefix up
 to~$b_0$ is clean by R.1's induction from time~$0$.  No step of OC is claimed
-proved here.  Outage persistence itself is certified by the endpoint, under
+proved here.  Outage persistence itself is certified by the headline, under
 its own outage regime and numbers (\S\ref{sec:certified-rows}, row~9),
 without OC.
 
@@ -3054,7 +3059,7 @@ R.8 & \texttt{Regimes.Growing.OutputsNested},
   retired; nesting is local to one reader's tree\\
 Baseline & archived \texttt{Consensus.Shape.GoldilocksTarget},
   \texttt{Consensus.Shape.GoldilocksExtraAt} & retired, never the endpoint\\
-Obligations & \texttt{MeetsObligations} & proved
+Obligations & \texttt{MeetsObligations} & proved, not certified
   (\texttt{meets\_obligations}); \S\ref{sec:obligations}\\
 Headline & \texttt{GoldilocksCorrect}, \texttt{GoldilocksRegimesOccur}
   & proved (comparator roots); \S\ref{sec:certified-rows}\\

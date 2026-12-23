@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
-public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Spec.AC.Confirmation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.ProgressFit
+public import ConsensusLean.Milestones.Shape.ProgressFit
 
 @[expose] public section
 

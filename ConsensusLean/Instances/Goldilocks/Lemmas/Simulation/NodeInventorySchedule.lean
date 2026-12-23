@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.Accepted
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Milestones.Shape.Run
 
 public section
 

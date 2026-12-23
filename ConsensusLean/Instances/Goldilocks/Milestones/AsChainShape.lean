@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Node
 
 @[expose] public section
@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Node
 /-! # The Goldilocks node as a chain shape
 
 The node of `Spec/Engine/Node`, written as a generic `ChainShape`, so that the theorems about
-chain shapes apply to it. The certified endpoint `MeetsObligations` and the proofs read this file;
+chain shapes apply to it. The proofs and the statement `MeetsObligations` read this file;
 the headlines read `Family.lean` instead, and `Lemmas/Obligations/Family.lean` proves that both
 are the same protocol. The simulation statements (`Lemmas/Simulation/Interface`) say that every
 engine run of `compile (goldilocksShape sp)` is simulated by a `GoldilocksRun` (claims C0.4 kept)
