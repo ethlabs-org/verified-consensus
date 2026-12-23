@@ -94,7 +94,8 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     linarith
   have hD := hdr B.slot T hdB (by change slotStart r B.slot ≤ T; linarith) le_rfl
   have hstart := startsAt_of_cut hclean
-    (fun y z i j hy hz => certsAgreeWith_of_convictedBelow (r := r) h.convicted hy hz) h0 hT hB hD hm hBT
+    (fun y z i j hy hz => certsAgreeWith_of_convictedBelow (r := r) h.convicted hy hz)
+    h0 hT hB hD hm hBT
   have hready : readyFrom (epbsAdvert ep) rho g ≤ slotStart r B.slot := by
     have hcr := hbd.cut_lt_reset hreset
     have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
@@ -125,8 +126,9 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
       (by change 5 ≤ 6; decide) t (hready.trans ht')
   · exact acService_of_psync hclean.1 hclean.2 h.sync
 
-/-- **Confirmations stay compatible across the hand-over**: on a run that hands over, any two nodes confirmed by honest validators from
-the opening on are compatible, before and after the hand-over. -/
+/-- **Confirmations stay compatible across the hand-over**: on a run that hands over, any two nodes
+confirmed by honest validators from the opening on are compatible, before and after the
+hand-over. -/
 theorem exists_start_eventSafety [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
     {g T : Time} (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)

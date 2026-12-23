@@ -19,7 +19,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotWalk
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusChoice
@@ -71,7 +70,7 @@ origin line, and enough predecessor votes to carry that line through the walk. T
 cover comes from the strict-cut induction for older origins and from receipt transport for
 adjacent regular or optimistic origins. -/
 
-set_option linter.style.longFile 1900
+set_option linter.style.longFile 2000
 
 public section
 
@@ -243,7 +242,8 @@ theorem cast_predecessor_envelope_stamp (clean : CleanRun r)
     ⟨ℓ, hℓ, hjoin, Or.inl (List.ne_nil_of_mem hrow), B₀, hB₀, hbind₀⟩
   obtain ⟨m, hm, had⟩ := Family.envelope_admitted hv _ hP
   obtain ⟨u, hu, hum⟩ :=
-    nextSlot_envelope_relay_at_call hv svc (by rwa [hs, Nat.add_sub_cancel] at hg) hc ha hs (by omega) hjb had he hℓ huse
+    nextSlot_envelope_relay_at_call hv svc (by rwa [hs, Nat.add_sub_cancel] at hg) hc ha hs
+      (by omega) hjb had he hℓ huse
   obtain ⟨_, hfreeze, _⟩ := cast_times hv hq hqa (by omega)
   rw [hs, Nat.add_sub_cancel] at hfreeze
   exact ⟨P, u, hum, hfreeze.symm ▸ hu, hbind⟩
@@ -819,7 +819,8 @@ theorem older_row_carrier (clean : CleanRun r) {g stop : Time} (svc : ACService 
 /-- A released row not already below the origin names a common carrier in the
 cast frame. Older carriers are early stamped; same-slot carriers are current proposals. -/
 theorem origin_row_cast_carrier (clean : CleanRun r) {g stop : Time}
-    (svc : ACService r g stop) (start : StartsAt r s₀) (budget : OptimisticCommitteeBudget r s₀.slot)
+    (svc : ACService r g stop) (start : StartsAt r s₀)
+    (budget : OptimisticCommitteeBudget r s₀.slot)
     {a : HeadVote (Fintype.card V)} {j : Nat} {x : Node} (hs : 0 < a.slot)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
     (ha : q.emittedHead = some a) (hy : r.2.point.HonestAt (r.2.key a.signer) (evtTime r j))
@@ -863,7 +864,8 @@ theorem origin_row_cast_carrier (clean : CleanRun r) {g stop : Time}
   have hc' : SlottedConfirmation r w n p a.slot c := (hbs.symm.trans heq) ▸ hc
   have hnj := evtTime_mono hv (hni.trans hij.le) hj
   obtain ⟨d, l, hln, hde, hds, hcd, hdh⟩ :=
-    row_optimistic_supporter_through_cast hv budget (hs₀.trans_eq (hbs.symm.trans heq)) hc' hw hnj hhor hd
+    row_optimistic_supporter_through_cast hv budget (hs₀.trans_eq (hbs.symm.trans heq)) hc' hw
+      hnj hhor hd
   rcases row_cast_before_deadline hv hde (hln.trans hni) hsend ho hm htd with hlt | ⟨_, hlt⟩
   · exact (Nat.not_lt_of_ge hds.ge hlt).elim
   rcases hd.lt_or_eq with he | he
@@ -880,7 +882,8 @@ theorem origin_row_cast_carrier (clean : CleanRun r) {g stop : Time}
         (hxc.trans hcd) (hzc.trans hcd)
     exact ⟨C, hC, d.target.status, hxb, hzb, Or.inr hCs⟩
   · obtain ⟨C, hC, hCs, hxb, hzb⟩ :=
-      deadline_sameSlot_row_carrier clean svc hq ha hy he hjb (hg.trans (slotStart_le (Nat.sub_le _ _))) hde hds hlt hF
+      deadline_sameSlot_row_carrier clean svc hq ha hy he hjb
+        (hg.trans (slotStart_le (Nat.sub_le _ _))) hde hds hlt hF
         (hxc.trans hcd) (hzc.trans hcd)
     exact ⟨C, hC, d.target.status, hxb, hzb, Or.inr hCs⟩
 
@@ -1049,7 +1052,8 @@ theorem origin_domain_of_full_checks (clean : CleanRun r)
     ∀ aq dq, q.walkDomain = some (aq, dq) → ∀ z, Extends q.frame z x → dq z := by
   intro sp row hA hFull aq dq hqd
   obtain ⟨P, hP, hPr, hV, W, hWS, hWv, hgood⟩ :=
-    origin_restricted_viability clean svc hc hs hxc hq ha hy hjb hg hF hfail start hcmp hsup hKeep row
+    origin_restricted_viability clean svc hc hs hxc hq ha hy hjb hg hF hfail start hcmp hsup
+      hKeep row
   obtain ⟨st, hr, _, hf, _, _, _, _, _⟩ := Family.castStore_in_cut hq ha
   have hRoot := hf ▸ AC.erase_injOn hr
   have hWm := (voterSet_iff.mp hWS).1
@@ -1193,7 +1197,8 @@ theorem older_origin_view_certificate (sleepy : SleepyFrom r s₀)
     obtain ⟨B, hB, hBr, hBs, hpending, u, hu, hb⟩ := target hc hcs
     have hbW := hblocks hb
     refine ⟨⟨B, hB, hBr, hBs, hpending⟩, ⟨B, u, hbW, hBr, hu⟩, fun hfull => ?_⟩
-    obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp sleepy.clean svc hq hqa ha hjh hg
+    obtain ⟨P, v, hP, hv, hbind⟩ :=
+      cast_predecessor_envelope_stamp sleepy.clean svc hq hqa ha hjh hg
       hc (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
     exact ⟨P, v, B, u, henv hP, hv, hbW, hBr, hbind⟩
 
@@ -1551,7 +1556,8 @@ theorem origin_view_cover (clean : CleanRun r) {g stop : Time} (svc : ACService 
     (cases : (
       ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
         ∀ k ∈ H, ∃ c ∈ q.heads.held, c.signer = k ∧ c ∈ q.heads.support ∧
-          Extends q.frame x c.target ∧ ∀ d ∈ q.heads.held, d.signer = k → d = c) ∨ a.slot = s + 1 ∧ OriginBy r stop s x)
+          Extends q.frame x c.target ∧ ∀ d ∈ q.heads.held, d.signer = k → d = c) ∨
+      a.slot = s + 1 ∧ OriginBy r stop s x)
     (budget : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon → (r.2.sel (.c1 s)).Nonempty →
       2 * ((r.2.sel (.c1 s)).filter fun k => ¬ r.2.point.HonestAt (r.2.key k)
         (min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon)).card <
@@ -1672,7 +1678,8 @@ theorem cast_above_origin_of_domain (clean : CleanRun r)
     (hA : WalkInput (Family.params (Reads.atCut r (r.2.key a.signer) j)) q false A)
     (hem : ∃ self e, e ∈ (AC.tryHead (Family.params (Reads.atCut r (r.2.key a.signer) j))
       A q.frame q.time self).2 ∧ e.msg = .head a)
-    (hl : ∀ l ∈ A.locks, (Family.params (Reads.atCut r (r.2.key a.signer) j)).slot q.time ≤ l.expiry →
+    (hl : ∀ l ∈ A.locks,
+      (Family.params (Reads.atCut r (r.2.key a.signer) j)).slot q.time ≤ l.expiry →
       CompatibleNodes r x l.target)
     (hDom : ∀ aq dq, q.walkDomain = some (aq, dq) →
       ∀ z, Extends q.frame z x → dq z)
@@ -1827,7 +1834,8 @@ theorem sleepy_votesBefore (sleepy : SleepyFrom r s₀)
   have hCover := origin_view_cover sleepy.clean svc hgs hq ha hy hjb hF (by
       rcases Nat.lt_or_ge s (a.slot - 1) with hold | hadj
       · exact .inl (older_origin_view_certificate sleepy svc hσ (fun c i hc hcs =>
-          predecessor_extends_of_votesBefore hv hVotes hx hem' hc (by omega) (by omega)) hq ha hy hF)
+          predecessor_extends_of_votesBefore hv hVotes hx hem' hc (by omega) (by omega))
+          hq ha hy hF)
       · rcases (originFrom_iff.mp hx).2 with hx' | ⟨hs₀, rfl⟩
         · exact .inr ⟨by omega, hx'⟩
         · exact .inl (older_origin_view_certificate sleepy svc hσ (fun c i hc hcs =>
@@ -1842,7 +1850,8 @@ theorem sleepy_votesBefore (sleepy : SleepyFrom r s₀)
             intro w n p s z hnk hw hs' hz
             have hj := (head_cast_sends hv hq ha).1.2.1
             have ht := (evtTime_mono hv hnk.le hj).trans hjb
-            obtain ⟨_, i, _, b, _, hb, hin, hbs, hzb⟩ := hz.sleepy_supporter_index sleepy svc hs' hw ht
+            obtain ⟨_, i, _, b, _, hb, hin, hbs, hzb⟩ :=
+              hz.sleepy_supporter_index sleepy svc hs' hw ht
             exact ⟨b, i, hb, hin, hbs, hzb⟩) hF hY hatt hh hah hn hKeep) hA ?_) ?_
   · intro B hB hBx
     obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
@@ -1869,7 +1878,8 @@ theorem sleepy_eventSafety (sleepy : SleepyFrom r s₀)
 /-- Every later-slot honest HEAD extends the exact refined node selected by the earlier slot. -/
 theorem headExtends : ∀ (r : (epbsSystem ep V).Run) (s₀ : Start), SleepyFrom r s₀ →
     ACService r s₀.gst r.2.horizon →
-    ∀ y i p s x, r.2.point.HonestAt y (evtTime r i) → s₀.slot ≤ s → SlottedConfirmation r y i p s x →
+    ∀ y i p s x, r.2.point.HonestAt y (evtTime r i) → s₀.slot ≤ s →
+    SlottedConfirmation r y i p s x →
     ∀ w (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
       (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j))))
       (a : HeadVote (Fintype.card V)), r.2.point.HonestAt w (evtTime r j) →

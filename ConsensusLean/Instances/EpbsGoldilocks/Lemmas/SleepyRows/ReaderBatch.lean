@@ -210,7 +210,8 @@ theorem honest_vote_exists (hrun : SleepyFrom r st) (y : V) {m : Nat} (hσ : st.
 
 /-- The confirmation of slot `m` by `y` at event `k`, by a reader ready at `u`, in a run that is
 sleepy from `st` on, a start at or before `m`. -/
-structure ReadyUpdate (r : (epbsSystem ep V).Run) (st : Start) (y : V) (k m : Nat) (u : Time) : Prop where
+structure ReadyUpdate (r : (epbsSystem ep V).Run) (st : Start) (y : V) (k m : Nat) (u : Time) :
+    Prop where
   run : SleepyFrom r st
   service : ACService r st.gst r.2.horizon
   start_le : st.slot ≤ m

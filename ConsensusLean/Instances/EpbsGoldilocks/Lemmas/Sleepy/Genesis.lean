@@ -40,7 +40,8 @@ private theorem anc_genesis {sp : Goldilocks.AC.ACParams} {acp₀ : Header sp.n}
 private theorem startsAt_genesis (clean : CleanRun r) : StartsAt r (.genesis ep) := by
   have hv := clean.1
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have refl {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r) (hBr : B.root = ep.genesisRoot) :
+  have refl {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
+      (hBr : B.root = ep.genesisRoot) :
       RunExtends r ⟨B.root, .pending⟩ (Start.genesis ep).node := by
     rw [hBr]
     exact ⟨B, hB, .refl⟩

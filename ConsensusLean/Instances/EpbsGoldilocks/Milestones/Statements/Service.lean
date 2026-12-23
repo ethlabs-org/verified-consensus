@@ -62,10 +62,10 @@ def AcceptedBy (y : V) (j q : Nat) (effective : Time) (B : Beacon (Fintype.card 
   ∃ k p e, Earlier k p j q ∧ (eventLog r y k)[p]? = some e ∧ e.cut = .fg (.block B true) ∧
     evtTime r k < deadline r y k effective r.1.ΔAC
 
-/-- **Service from `g` up to `b`**: what an honest node sent, admitted or accepted at `τ` is processed
-by an honest recipient within `ΔAC` of the later of `τ`, `g` and the recipient's last restart, for
-deadlines up to `b`. The deadline, not the call's time, is bounded. Only messages require an AC
-call. Neither row imposes signed FG service. -/
+/-- **Service from `g` up to `b`**: what an honest node sent, admitted or accepted at `τ` is
+processed by an honest recipient within `ΔAC` of the later of `τ`, `g` and the recipient's last
+restart, for deadlines up to `b`. The deadline, not the call's time, is bounded. Only messages
+require an AC call. Neither row imposes signed FG service. -/
 structure ACService (g b : Time) : Prop where
   message : ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
     ∀ y j q e ℓ, r.2.point.HonestAt y (evtTime r j) →
