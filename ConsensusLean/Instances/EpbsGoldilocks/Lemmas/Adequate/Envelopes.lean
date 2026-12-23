@@ -4,6 +4,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -233,47 +234,11 @@ private theorem receipts_message (L : Local ep p) (origin) (m : Message p.n) :
       fun _ hx => Or.inl hx⟩
 
 theorem receipts_ingest (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : Receipts L (ingest L o ds) := by
-  classical
-  unfold ingest
-  dsimp only
-  split
-  · exact .of_eq rfl rfl
-  split
-  · exact .of_eq rfl rfl
-  split
-  · exact .of_eq rfl rfl
-  split
-  · exact .of_eq rfl rfl
-  split
-  next m hm =>
-    split
-    · exact receipts_message _ _ m
-    · exact .of_eq rfl rfl
-  next => split <;> exact .of_eq rfl rfl
-  next => exact .of_eq rfl rfl
-  next i hi =>
-    split
-    next k slot digest hk hd =>
-      split
-      · let B := i.beacon ep.genesisRoot digest k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : W.node.ac.envelopes = L.node.ac.envelopes := onBlock_envelopes U B
-        have ho : W.node.ac.observations = L.node.ac.observations := onBlock_observations U B
-        change Receipts L (if W.node.fg.blocks B.root = some B then _ else W)
-        by_cases hb : W.node.fg.blocks B.root = some B
-        · rw [ite_eq_left hb]
-          exact .of_eq hw rfl ho
-        · rw [ite_eq_right hb]
-          exact .of_eq hw rfl ho
-      · exact .of_eq rfl rfl
-    next => exact .of_eq rfl rfl
+    (ds : List (Wire.Item p.n × Nat)) : Receipts L (ingest L o ds) :=
+  ingest_ind (.of_eq rfl rfl) (fun _ _ _ _ _ => .of_eq rfl rfl) (fun _ _ => .of_eq rfl rfl)
+    (fun _ m _ _ _ _ => receipts_message L (some o) m) (fun _ _ _ _ _ _ _ => .of_eq rfl rfl)
+    (fun _ B d _ _ _ _ =>
+      .of_eq (onBlock_envelopes (declared L d) B) rfl (onBlock_observations (declared L d) B))
 
 theorem receipts_release (L : Local ep p) : Receipts L (Family.release L) := by
   simp only [Family.release]

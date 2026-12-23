@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -47,38 +48,11 @@ theorem Blocked.of {L U : Local ep p} (h : Blocked ok y s L) (hs : L.seen ⊆ U.
 /-! ## `seen` only grows -/
 
 theorem seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (ingest L o ds).seen := by
-  classical
-  have hU : L.seen ⊆ (o :: L.seen) := fun _ h => List.mem_cons_of_mem _ h
-  have hite : ∀ {c : Prop} [Decidable c] (rl : List (Object p.n))
-      (x : List (Nat × PaymentEvidence p.n))
-      (z : List (Bid p.n × Nat)) {W : Local ep p}, L.seen ⊆ W.seen →
-      L.seen ⊆
-        (if c then {W with relay := rl, certificates := x, reservations := z} else W).seen := by
-    intro c _ rl x z W hW; split; exacts [hW, hW]
-  unfold Family.ingest
-  split
-  · exact fun _ h => h
-  split
-  · exact fun _ h => h
-  split
-  · exact fun _ h => h
-  split
-  · exact fun _ h => h
-  dsimp only
-  split
-  · split
-    · exact hU
-    · exact hU
-  · split
-    · exact hU
-    · exact hU
-  · exact hU
-  · split
-    · split
-      · exact hite _ _ _ hU
-      · exact hU
-    · exact hU
+    L.seen ⊆ (ingest L o ds).seen :=
+  ingest_ind (Q := fun U => L.seen ⊆ U.seen) (List.Subset.refl _)
+    (fun _ _ _ _ _ => List.Subset.refl _) (fun _ _ => List.subset_cons_self _ _)
+    (fun _ _ _ _ _ _ => List.subset_cons_self _ _) (fun _ _ _ _ _ _ _ => List.subset_cons_self _ _)
+    (fun _ _ _ _ _ _ _ => List.subset_cons_self _ _)
 
 theorem seen_release (L : Local ep p) : (release L).seen = L.seen := by
   unfold Family.release

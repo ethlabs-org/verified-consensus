@@ -36,6 +36,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 set_option linter.style.longFile 1800
 
@@ -707,36 +708,11 @@ private theorem rooted_onBlock (L : Local ep pp) (o : Origin pp.n) (B) :
       exact ⟨fg, rfl⟩
 
 private theorem rooted_ingestLog (L : Local ep pp) (o : Wire.Object pp.n) (ds)
-    (origin : Origin pp.n) : RootedAC (ingestLog L o ds origin).2 := by
-  classical
-  unfold ingestLog
-  split; · exact .nil
-  split; · exact .nil
-  split; · exact .nil
-  split; · exact .nil
-  cases hm : o.msg with
-  | data b =>
-    cases b with
-    | ac m =>
-      dsimp only
-      split
-      · exact rooted_onMessage _ _ _
-      · exact .nil
-    | fg a =>
-      dsimp only
-      split
-      · apply rooted_entries
-        simp [Goldilocks.Node.onAttestation]
-      · exact .nil
-    | forwarded | forward | messageForward => exact .nil
-  | item i =>
-    dsimp only
-    split
-    · split
-      · erw [apply_ite Prod.snd, ite_self]
-        exact rooted_onBlock _ _ _
-      · exact .nil
-    · exact .nil
+    (origin : Origin pp.n) : RootedAC (ingestLog L o ds origin).2 :=
+  CallLog.ingestLog_ind (Q := fun _ ℓ => RootedAC ℓ) .nil (fun _ _ _ _ _ => .nil) (fun _ _ => .nil)
+    (fun _ _ _ _ _ _ => rooted_onMessage _ _ _)
+    (fun _ _ _ _ _ _ _ => rooted_entries _ _ _ (by simp [Goldilocks.Node.onAttestation]))
+    (fun _ _ d _ _ _ _ _ => rooted_onBlock (declared {L with seen := o :: L.seen} d) _ _)
 
 private theorem rooted_retryLog (k : Nat) (L : Local ep pp) : RootedAC (retryLog k L).2 := by
   induction k generalizing L with

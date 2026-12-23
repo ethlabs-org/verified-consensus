@@ -6,6 +6,7 @@ import ConsensusLean.Lemmas.Model.Canonical.Events
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The local log only holds objects the engine has seen
 
@@ -29,99 +30,25 @@ def KnownFrom (S : Wire.Object p.n → Prop) (L : Local ep p) : Prop :=
 
 variable {S : Wire.Object p.n → Prop}
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_seen_sub (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : (ingest L o ds).seen ⊆ o :: L.seen := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact fun _ hx => List.mem_cons_of_mem _ hx
-  split
-  · exact fun _ hx => List.mem_cons_of_mem _ hx
-  split
-  · exact fun _ hx => List.mem_cons_of_mem _ hx
-  split
-  · exact fun _ hx => List.mem_cons_of_mem _ hx
-  split
-  · split <;> exact List.Subset.refl _
-  · split <;> exact List.Subset.refl _
-  · exact List.Subset.refl _
-  · split
-    · split
-      · simp only [apply_ite (f := Local.seen), publish_seen, ite_self]
-        exact List.Subset.refl _
-      · exact List.Subset.refl _
-    · exact List.Subset.refl _
+    (ds : List (Wire.Item p.n × Nat)) : (ingest L o ds).seen ⊆ o :: L.seen :=
+  ingest_ind (Q := fun U => U.seen ⊆ o :: L.seen) (List.subset_cons_self _ _)
+    (fun _ _ _ _ _ => List.subset_cons_self _ _) (fun _ _ => List.Subset.refl _)
+    (fun _ _ _ _ _ _ => List.Subset.refl _) (fun _ _ _ _ _ _ _ => List.Subset.refl _)
+    (fun _ _ _ _ _ _ _ => List.Subset.refl _)
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_pending_known {L : Local ep p} (hU : ∀ e ∈ L.pending, S e.1)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) (ho : S o) :
-    ∀ e ∈ (ingest L o ds).pending, S e.1 := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split; · exact hU
-  split; · exact hU
-  split; · exact hU
-  split
-  · intro e he
-    split at he
-    · exact hU e he
-    · rcases List.mem_append.mp he with he | he
-      · exact hU e he
-      · obtain rfl := List.mem_singleton.mp he
-        exact ho
-  split
-  · split <;> exact hU
-  · split <;> exact hU
-  · exact hU
-  · split
-    · split
-      · suffices ∀ (T : Local ep p) (b : Prop) (db : Decidable b)
-            (rl : List (Wire.Object p.n))
-            (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)),
-            (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).pending =
-              T.pending by
-          rw [this]
-          exact hU
-        intro T b db rl cs rs
-        cases db with
-        | isTrue hb => rw [ite_eq_left hb]
-        | isFalse hb => rw [ite_eq_right hb]
-      · exact hU
-    · exact hU
+    ∀ e ∈ (ingest L o ds).pending, S e.1 :=
+  ingest_ind (Q := fun U => ∀ e ∈ U.pending, S e.1) hU
+    (fun _ _ _ _ hpd => fun e he => ((hpd e).mp he).elim (hU e) (· ▸ ho)) (fun _ _ => hU)
+    (fun _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU)
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_inbox_known {L : Local ep p} (hU : ∀ e ∈ L.inbox, S e.1)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    ∀ e ∈ (ingest L o ds).inbox, S e.1 := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split; · exact hU
-  split; · exact hU
-  split; · exact hU
-  split; · split <;> exact hU
-  split
-  · split <;> exact hU
-  · split <;> exact hU
-  · exact hU
-  · split
-    · split
-      · suffices ∀ (T : Local ep p) (b : Prop) (db : Decidable b)
-            (rl : List (Wire.Object p.n))
-            (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)),
-            (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).inbox =
-              T.inbox by
-          rw [this]
-          exact hU
-        intro T b db rl cs rs
-        cases db with
-        | isTrue hb => rw [ite_eq_left hb]
-        | isFalse hb => rw [ite_eq_right hb]
-      · exact hU
-    · exact hU
+    ∀ e ∈ (ingest L o ds).inbox, S e.1 :=
+  ingest_ind (Q := fun U => ∀ e ∈ U.inbox, S e.1) hU (fun _ _ _ _ _ => hU) (fun _ _ => hU)
+    (fun _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU)
 
 private theorem known_ingest {L : Local ep p} (h : KnownFrom S L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (ho : S o) : KnownFrom S (ingest L o ds) := by

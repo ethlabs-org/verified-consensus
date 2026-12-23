@@ -1214,6 +1214,7 @@ name = "Instances.EpbsGoldilocks.Lemmas.Projection"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold",
+         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection",

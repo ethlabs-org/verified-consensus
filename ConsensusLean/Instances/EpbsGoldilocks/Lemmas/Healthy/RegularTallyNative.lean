@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -39,37 +40,12 @@ private theorem message_noTick {ep : EpbsParams} {p : Model.Public} (L : Local e
   simp [Goldilocks.Node.onMessage, Goldilocks.Node.acCall]
 
 private theorem ingest_noTick {ep : EpbsParams} {p : Model.Public} (L : Local ep p) o ds src :
-    NoTick (ingestLog L o ds src).2 := by
-  classical
-  unfold ingestLog
-  dsimp only
-  split
-  · exact NoTick.nil
-  split
-  · exact NoTick.nil
-  split
-  · exact NoTick.nil
-  split
-  · exact NoTick.nil
-  split
-  · split
-    · exact message_noTick _ _ _
-    · exact NoTick.nil
-  · split
-    · apply entries_noTick
-      simp [Goldilocks.Node.onAttestation]
-    · exact NoTick.nil
-  · exact NoTick.nil
-  · split
-    · split
-      · simp only [apply_ite Prod.snd, ite_self]
-        apply entries_noTick
-        unfold Goldilocks.Node.onBlock
-        split
-        · simp
-        split <;> simp [Goldilocks.Node.acCall]
-      · exact NoTick.nil
-    all_goals exact NoTick.nil
+    NoTick (ingestLog L o ds src).2 :=
+  ingestLog_ind (Q := fun _ ℓ => NoTick ℓ) NoTick.nil (fun _ _ _ _ _ => NoTick.nil)
+    (fun _ _ => NoTick.nil) (fun _ m _ _ _ _ => message_noTick _ _ m)
+    (fun _ _ _ _ _ _ _ => entries_noTick _ _ _ (by simp [Goldilocks.Node.onAttestation]))
+    (fun _ _ _ _ hs _ _ _ => entries_noTick _ _ _ (by
+      rcases onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> simp [h, Goldilocks.Node.acCall]))
 
 private theorem retry_noTick {ep : EpbsParams} {p : Model.Public} (k : Nat) (L : Local ep p) :
     NoTick (retryLog k L).2 := by

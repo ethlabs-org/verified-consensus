@@ -4,6 +4,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -80,14 +81,6 @@ theorem TreeFrom.of {L L' : Local ep p} (h : TreeFrom hn hash L)
     (hq : ∀ e ∈ L'.pending ++ L'.inbox, e ∈ L.pending ++ L.inbox) : TreeFrom hn hash L' :=
   ⟨fun B hB => (h.1 B (ht hB)).mono hs, fun e he => h.2 e (hq e he)⟩
 
-theorem TreeFrom.cert_ite {U : Local ep p} (h : TreeFrom hn hash U) {c : Prop} [Decidable c]
-    (r : List (Object p.n)) (x : List (Nat × PaymentEvidence p.n)) (y : List (Bid p.n × Nat)) :
-    TreeFrom hn hash (if c then {U with relay := r, certificates := x, reservations := y}
-      else U) := by
-  split
-  · exact h
-  · exact h
-
 /-- The tree after `on_block(B)`: the tree before, and `B`. -/
 theorem node_onBlock_tree {P : Goldilocks.Params} {A : NodeAC P} (self : Fin P.n)
     (st : NodeState A) (t : Time) (B : A.Blk) :
@@ -119,66 +112,31 @@ theorem TreeFrom.ingest {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.
     TreeFrom hn hash (ingest L o ds) := by
   classical
   have hsub : L.seen ⊆ o :: L.seen := fun x hx => List.mem_cons_of_mem _ hx
-  unfold Family.ingest
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · refine ⟨h.1, fun e he => ?_⟩
-    have he' : e ∈ L.pending ++ L.inbox ∨ e = (o, ds) := by
-      change e ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) ++ L.inbox
-        at he
-      split at he <;> simp only [List.mem_append, List.mem_singleton] at he ⊢ <;> tauto
-    rcases he' with he' | rfl
-    · exact h.2 e he'
-    · exact hds
-  dsimp only
-  split
-  · split
-    · exact h.of (fun _ hX => hX) hsub (fun e he => he)
-    · exact h.of (fun _ hX => hX) hsub (fun e he => he)
-  · split
-    · refine h.of ?_ hsub (fun e he => he)
-      intro X hX
-      change X ∈ (L.node.fg.onAttestation _).tree at hX
-      erw [onAttestation_tree] at hX
-      exact hX
-    · exact h.of (fun _ hX => hX) hsub (fun e he => he)
-  · exact h.of (fun _ hX => hX) hsub (fun e he => he)
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i accepted
-        have hdg : dg = hash i := by
-          have hmem : (i, dg) ∈ ds := by
-            obtain ⟨l₁, l₂, hEq, _⟩ := List.lookup_eq_some_iff.mp hd
-            rw [hEq]
-            exact List.mem_append_right _ List.mem_cons_self
-          exact hds _ hmem
-        have hprov : Prov hn hash ep (o :: L.seen) (i.beacon ep.genesisRoot dg k) := by
-          refine Or.inr ⟨o, List.mem_cons_self, i, hi, ?_, ?_, ?_⟩
-          · simpa only [Wire.Item.beacon, accepted.2.1] using ha
-          · rw [hdg]; rfl
-          · obtain ⟨-, _, -, -, -, hc, -⟩ := accepted.2.2.2.1
-            refine ⟨fun a h => ⟨_, attObj_mem_parts hc h, rfl, rfl⟩, fun hb => ?_⟩
-            exact bidObj_mem_parts hc hb
-        have hW : ∀ U : Local ep p, U.node.fg.tree ⊆
-            insert (i.beacon ep.genesisRoot dg k) L.node.fg.tree → U.seen = o :: L.seen →
-            U.pending = L.pending → U.inbox = L.inbox → TreeFrom hn hash U := by
-          intro U hU hs hp hi'
-          refine ⟨fun B hB => ?_, fun e he => h.2 e (by rw [hp, hi'] at he; exact he)⟩
-          rw [hs]
-          rcases hU hB with rfl | hB
-          · exact hprov
-          · exact (h.1 B hB).mono hsub
-        refine TreeFrom.cert_ite ?_ _ _ _
-        exact hW _ (node_onBlock_tree _ _ _ _) rfl rfl rfl
-      · exact h.of (fun _ hX => hX) hsub (fun e he => he)
-    · exact h.of (fun _ hX => hX) hsub (fun e he => he)
+  refine ingest_ind h (fun _ _ _ pd hpd => ⟨h.1, fun e he => ?_⟩)
+    (fun _ _ => h.of (fun _ hX => hX) hsub (fun e he => he))
+    (fun _ _ _ _ _ _ => h.of (fun _ hX => hX) hsub (fun e he => he))
+    (fun _ _ _ _ _ _ _ => h.of (fun X hX => ?_) hsub (fun e he => he))
+    (fun _ B d hc _ _ _ => ⟨fun X hX => ?_, h.2⟩)
+  · rcases List.mem_append.mp he with he | he
+    · rcases (hpd e).mp he with he | rfl
+      · exact h.2 e (List.mem_append_left _ he)
+      · exact hds
+    · exact h.2 e (List.mem_append_right _ he)
+  · change X ∈ (L.node.fg.onAttestation _).tree at hX
+    erw [onAttestation_tree] at hX
+    exact hX
+  · rcases node_onBlock_tree _ _ _ _ hX with hB | hX
+    · obtain ⟨i, k, s, dg, hi, ha, hd, rfl, -, hs, -, ⟨_, _, _, _, _, hcar, _⟩, -⟩ := hc
+      have hdg : dg = hash i := by
+        obtain ⟨l₁, l₂, hEq, _⟩ := List.lookup_eq_some_iff.mp hd
+        exact hds (i, dg) (hEq ▸ List.mem_append_right _ List.mem_cons_self)
+      subst hB
+      refine Or.inr ⟨o, List.mem_cons_self, i, hi, ?_, ?_, ?_⟩
+      · simpa only [Wire.Item.beacon, hs] using ha
+      · rw [hdg]; rfl
+      · exact ⟨fun a h => ⟨_, attObj_mem_parts hcar h, rfl, rfl⟩,
+          fun hb => bidObj_mem_parts hcar hb⟩
+    · exact (h.1 X hX).mono hsub
 
 theorem TreeFrom.release {L : Local ep p} (h : TreeFrom hn hash L) :
     TreeFrom hn hash (release L) := by

@@ -30,6 +30,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -241,49 +242,13 @@ private theorem onBlock_readFields (L : Local ep p) (B : Beacon p.n)
     (Φ := Goldilocks.Node.frame {L.node with fg}) ht L.key (.block B) (Or.inr ⟨B, rfl⟩)
   exact Prod.ext hl hr
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_readFields (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat))
     (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    readFields (ingest L o ds) = readFields L := by
-  classical
-  unfold ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · split <;> rfl
-  split
-  · split
-    · exact onMessage_readFields _ _ ht
-    · rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hW : readFields W = readFields L := onBlock_readFields U B ht
-        have go (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n)) certs rs :
-            readFields (@ite _ b db
-              {W with relay := rl, certificates := certs, reservations := rs} W) =
-              readFields L := by
-          split <;> exact hW
-        exact go _ _ _ _ _
-      · rfl
-    · rfl
+    readFields (ingest L o ds) = readFields L :=
+  ingest_ind (Q := fun U => readFields U = readFields L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ m _ _ _ _ => onMessage_readFields L m ht) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => onBlock_readFields (declared L d) B ht)
 
 private theorem release_readFields (L : Local ep p) :
     (release L).time = L.time ∧ readFields (release L) = readFields L := by

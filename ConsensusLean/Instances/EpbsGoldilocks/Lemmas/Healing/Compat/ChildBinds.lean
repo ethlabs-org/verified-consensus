@@ -8,6 +8,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Every stored block binds a payload status to its stored parent
 
@@ -72,57 +74,14 @@ private theorem Bound.onBlock {L : Local ep p} (h : Bound L) (B : Beacon p.n)
     exact ⟨P, old pr P hP, hb⟩
 
 private theorem Bound.ingest {L : Local ep p} (h : Bound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Bound (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · exact h.keep rfl
-    · exact h
-  · split
-    · refine h.keep ?_
-      change (Store.onAttestation L.node.fg _).blocks = _
-      unfold Store.onAttestation
-      split <;> rfl
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i hc
-        let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        have hw : Bound (publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)) := by
-          refine Bound.keep
-            (L := {U with node := (Goldilocks.Node.onBlock U.key U.node U.time B).1}) ?_ rfl
-          refine Bound.onBlock (L := U) (h.keep rfl) B ?_
-          intro pr hpr
-          obtain ⟨P, -, hP, hb, -⟩ := hc.2.2.2.1
-          obtain rfl : parentRoot ep.genesisRoot i.parent = pr := Option.some.inj hpr
-          exact ⟨P, hP, hb⟩
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        change Bound (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact hw.keep rfl
-        · exact hw
-      · exact h
-    · exact h
+    (ds : List (Item p.n × Nat)) : Bound (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ _ _ _ _ _ => h)
+    (fun _ a _ _ _ _ _ => h.keep (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
+    (fun _ B d hc _ _ _ => by
+      refine Bound.keep (Bound.onBlock (L := declared L d) h B fun pr hpr => ?_) rfl
+      obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨P, -, hP, hb, -⟩, -⟩ := hc
+      obtain rfl : parentRoot ep.genesisRoot i.parent = pr := Option.some.inj hpr
+      exact ⟨P, hP, hb⟩)
 
 private theorem Bound.release {L : Local ep p} (h : Bound L) : Bound (Family.release L) := by
   unfold Family.release

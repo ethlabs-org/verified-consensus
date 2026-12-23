@@ -9,6 +9,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeConsistent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -98,48 +99,14 @@ theorem TreeWrapped.ingest {L : Local ep p} (h : TreeWrapped L) (o : Object p.n)
     have := ((CallLog.wrapNew_iff (fun i => (ds.lookup i).getD 0) _ _ _).mp
       (CallLog.ingestLog_wrapNew_of L o ds (.retry o) fun _ _ _ hl => by simp [hl])).1
     rwa [CallLog.ingestLog_state] at this
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
-  unfold Family.ingest at hw ⊢
-  simp only [fwd, seen, fut, dep, ite_false] at hw ⊢
-  split
-  · rename_i m hm
-    simp only [hm] at hw
-    split
-    · rename_i ha
-      simp only [ha] at hw
-      exact h.of_sub (fun _ => rfl) hw
-    · exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
-  · split
-    · refine h.of_sub (fun ρ => ?_) (List.Subset.refl _)
-      exact congrFun (Goldilocks.Store.onAttestation_fields L.node.fg _).1 ρ
-    · exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
-  · exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : TreeWrapped U := h.of_sub (fun _ => rfl) (List.Subset.refl _)
-        have hP := hU.publish_onBlock o (i.beacon ep.genesisRoot dg k)
-        split
-        · exact hP.of_sub (fun _ => rfl) (List.Subset.refl _)
-        · exact hP
-      · exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
-    · exact h.of_sub (fun _ => rfl) (List.Subset.refl _)
+  revert hw
+  exact ingest_ind (Q := fun U => L.wrappers ⊆ U.wrappers → TreeWrapped U) (fun _ => h)
+    (fun _ _ _ _ _ _ => h) (fun _ _ _ => h) (fun _ _ _ _ _ _ hw => h.of_sub (fun _ => rfl) hw)
+    (fun _ a _ _ _ _ _ _ => h.of_sub
+      (fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
+      (List.Subset.refl _))
+    (fun _ B d _ _ _ _ _ => TreeWrapped.publish_onBlock
+      (L := declared {L with seen := o :: L.seen} d) h o B)
 
 theorem TreeWrapped.release {L : Local ep p} (h : TreeWrapped L) :
     TreeWrapped (Family.release L) := by

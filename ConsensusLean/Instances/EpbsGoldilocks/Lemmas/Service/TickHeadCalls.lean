@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledSuffix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # A tick processes only the node's own HEAD ballots
 
@@ -32,27 +33,11 @@ theorem PendItems.of_sub {L U : Local ep p} (h : PendItems L) (hq : U.pending �
     PendItems U := fun e he => h e (hq he)
 
 theorem PendItems.ingest {L : Local ep p} (h : PendItems L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : PendItems (Family.ingest L o ds) := by
-  classical
-  by_cases hm : missingDependency L o
-  · by_cases hw : Forwarding o
-    · unfold Family.ingest; simp only [hw, ite_true]; exact h
-    by_cases hs : o ∈ L.seen
-    · unfold Family.ingest; simp only [hw, hs, ite_true, ite_false]; exact h
-    by_cases hf : futureSlot L o
-    · unfold Family.ingest; simp only [hw, hs, hf, ite_true, ite_false]; exact h
-    unfold Family.ingest
-    simp only [hw, hs, hf, hm, ite_true, ite_false]
-    intro e he
-    change e ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) at he
-    split at he
-    · exact h e he
-    · rcases List.mem_append.mp he with he | he
-      · exact h e he
-      · obtain rfl := List.mem_singleton.mp he
-        obtain ⟨i, _, _, _, hi, -⟩ := hm
-        exact ⟨i, hi⟩
-  · exact h.of_sub (by rw [ingest_pending_of_not_missing L ds hm])
+    (ds : List (Item p.n × Nat)) : PendItems (Family.ingest L o ds) :=
+  ingest_ind h
+    (fun _ _ hd _ hpd => fun e he => ((hpd e).mp he).elim (h e) fun he => by
+      obtain ⟨i, _, _, _, hi, _⟩ := hd; exact he ▸ ⟨i, hi⟩)
+    (fun _ _ => h) (fun _ _ _ _ _ _ => h) (fun _ _ _ _ _ _ _ => h) (fun _ _ _ _ _ _ _ => h)
 
 theorem PendItems.release {L : Local ep p} (h : PendItems L) : PendItems (Family.release L) :=
   h.of_sub (by rw [release_pending])
@@ -90,62 +75,30 @@ object authenticates. -/
 theorem ingestLog_head (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) :
     ∀ e ∈ (ingestLog L o ds origin).2, ∀ ℓ b, e.cut = .ac ℓ → ℓ.call = .message (.head b) →
-      o.msg = .data (.ac (.head b)) ∧ authentic o (.head b) := by
-  classical
-  intro e he ℓ b hc hm
-  unfold ingestLog at he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  cases hmsg : o.msg with
-  | item i =>
-    simp only [hmsg] at he
-    split at he
-    · split at he
-      · split at he <;>
-        · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-          simp only [Goldilocks.Node.onBlock] at hcm
-          split at hcm
-          · cases hcm
-          split at hcm
-          · simp only [List.mem_singleton] at hcm
-            subst hcm; cases hc
-          · simp only [List.mem_cons] at hcm
-            rcases hcm with rfl | rfl | h
-            · cases hc
-            · cases hc; cases hm
-            · cases h
-      · cases he
-    · cases he
-  | data d =>
-    simp only [hmsg] at he
-    cases d with
-    | ac m =>
-      dsimp only at he
-      split at he
-      · rename_i ha
-        obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-        simp only [Goldilocks.Node.onMessage, Goldilocks.Node.acCall,
-          List.mem_singleton] at hcm
-        subst hcm
+      o.msg = .data (.ac (.head b)) ∧ authentic o (.head b) :=
+  CallLog.ingestLog_ind (Q := fun _ log => ∀ e ∈ log, ∀ ℓ b, e.cut = .ac ℓ →
+      ℓ.call = .message (.head b) → o.msg = .data (.ac (.head b)) ∧ authentic o (.head b))
+    (fun _ h => nomatch h) (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+    (fun _ m hmsg ha _ _ e he ℓ b hc hm => by
+      obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+      cases List.mem_singleton.mp hcm
+      cases hc
+      cases hm
+      exact ⟨hmsg, ha⟩)
+    (fun _ _ _ _ _ _ _ e he ℓ b hc _ => by
+      obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+      cases List.mem_singleton.mp hcm
+      cases hc)
+    (fun _ B d _ hs _ _ _ e he ℓ b hc hm => by
+      obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
+      rcases CallLog.onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> rw [h] at hcm
+      · cases List.mem_singleton.mp hcm
         cases hc
-        cases hm
-        exact ⟨rfl, ha.1⟩
-      · cases he
-    | fg a =>
-      dsimp only at he
-      split at he
-      · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-        simp only [Goldilocks.Node.onAttestation, List.mem_singleton] at hcm
-        subst hcm
-        cases hc
-      · cases he
-    | _ => cases he
+      · rcases List.mem_cons.mp hcm with rfl | hcm
+        · cases hc
+        · cases List.mem_singleton.mp hcm
+          cases hc
+          cases hm)
 
 /-- An object signed by `k` or unsigned. -/
 def OwnSigned (k : Fin p.n) (o : Object p.n) : Prop := ∀ k' ro, o.auth = .signed k' ro → k' = k

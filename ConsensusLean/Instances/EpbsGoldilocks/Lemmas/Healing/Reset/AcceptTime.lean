@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -32,11 +33,6 @@ private theorem SlotOK.nil {sp : Goldilocks.AC.ACParams} (t : Time) :
 private theorem SlotOK.append {sp : Goldilocks.AC.ACParams} {t : Time} {a b : List (LogEntry sp)}
     (ha : SlotOK t a) (hb : SlotOK t b) : SlotOK t (a ++ b) := fun e he =>
   (List.mem_append.mp he).elim (ha e) (hb e)
-
-private theorem SlotOK.ite {sp : Goldilocks.AC.ACParams} {α : Type} {t : Time} {c : Prop}
-    [Decidable c] {a b : α × List (LogEntry sp)} (ha : SlotOK t a.2) (hb : SlotOK t b.2) :
-    SlotOK t (if c then a else b).2 := by
-  split <;> assumption
 
 section Fragments
 
@@ -76,41 +72,16 @@ private theorem SlotOK.onBlock (M : Local ep p) (o : Origin p.n) (B : Beacon p.n
 
 private theorem ingestLog_time (L : Local ep p) (o : Object p.n) (ds) (origin) :
     (CallLog.ingestLog L o ds origin).1.time = L.time ∧
-      SlotOK L.time (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  refine ⟨by rw [CallLog.ingestLog_state]; exact ingest_time L o ds, ?_⟩
-  have nb : ∀ (M : Local ep p)
-      (r' : NodeState (epbsAC (params M)) × List (Cut (epbsAC (params M)))),
-      M.time = L.time → (∀ B, .fg (.block B true) ∉ r'.2) →
-      SlotOK L.time (CallLog.entries M origin r') :=
-    fun M r' hM h => hM ▸ SlotOK.noBlock M origin r' h
-  unfold CallLog.ingestLog
-  split
-  · exact SlotOK.nil _
-  split
-  · exact SlotOK.nil _
-  split
-  · exact SlotOK.nil _
-  split
-  · exact SlotOK.nil _
-  dsimp only
-  split
-  · split
-    · dsimp only
-      exact nb _ _ rfl (by intro B hB; simp [Node.onMessage, Node.acCall] at hB)
-    · exact SlotOK.nil _
-  · split
-    · dsimp only
-      exact nb _ _ rfl (by intro B hB; simp [Node.onAttestation] at hB)
-    · exact SlotOK.nil _
-  · exact SlotOK.nil _
-  · split <;> try exact SlotOK.nil _
-    split
-    · have h : ∀ (M : Local ep p) B, M.time = L.time →
-          SlotOK L.time (CallLog.entries M origin (Node.onBlock M.key M.node M.time B)) :=
-        fun M B hM => hM ▸ SlotOK.onBlock M origin B
-      refine SlotOK.ite ?_ ?_ <;> dsimp only <;> exact h _ _ rfl
-    · exact SlotOK.nil _
+      SlotOK L.time (CallLog.ingestLog L o ds origin).2 :=
+  have nb (M : Local ep p) (r' : NodeState (epbsAC (params M)) × List (Cut (epbsAC (params M))))
+      (hM : M.time = L.time) (h : ∀ B, .fg (.block B true) ∉ r'.2) :
+      SlotOK L.time (CallLog.entries M origin r') := hM ▸ SlotOK.noBlock M origin r' h
+  CallLog.ingestLog_ind (Q := fun U ℓ => U.time = L.time ∧ SlotOK L.time ℓ)
+    ⟨rfl, SlotOK.nil _⟩ (fun _ _ _ _ _ => ⟨rfl, SlotOK.nil _⟩) (fun _ _ => ⟨rfl, SlotOK.nil _⟩)
+    (fun _ _ _ _ _ _ => ⟨rfl, nb _ _ rfl (by simp [Node.onMessage, Node.acCall])⟩)
+    (fun _ _ _ _ _ _ _ => ⟨rfl, nb L _ rfl (by simp [Node.onAttestation])⟩)
+    (fun _ B d _ _ _ _ _ =>
+      ⟨rfl, SlotOK.onBlock (declared {L with seen := o :: L.seen} d) origin B⟩)
 
 private theorem retryLog_time (k : Nat) (L : Local ep p) :
     (CallLog.retryLog k L).1.time = L.time ∧ SlotOK L.time (CallLog.retryLog k L).2 := by
