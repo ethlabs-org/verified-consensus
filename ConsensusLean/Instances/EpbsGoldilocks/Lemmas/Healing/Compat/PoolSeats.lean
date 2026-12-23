@@ -268,6 +268,12 @@ theorem seated_tickPre {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid
   (nodeStepOn_tickPre r (seated_step hv fun _ => True) v he hw trivial hds
     (seated_atCut hv v j)).1
 
+/-- The size of a slot's HEAD committee. -/
+theorem headCommittee_card {r : (epbsSystem ep V).Run}
+    (hv : (epbsSystem ep V).Valid r) (s : Nat) :
+    (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats :=
+  ((show r.2.ExecutionValid from hv).selValid (.c1 s)).trans (min_comm _ _)
+
 end Run
 
 end Consensus.EpbsGoldilocks.Compat

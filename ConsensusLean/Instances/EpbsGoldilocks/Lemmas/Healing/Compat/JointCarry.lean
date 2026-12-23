@@ -7,18 +7,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refin
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.DeclCorrespondence
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Carry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The AC carry step for the joint locks, at the cast
 
@@ -637,23 +631,30 @@ theorem fgAtCast_of_sources (hv : (epbsSystem ep V).Valid r)
   rw [hXP] at hX hXh
   exact castFrameFinalized_comparable hv hnc hag hb hA hi hx hX hXh hq hqa (hqt ▸ hqh) hlines
 
-/-- **The carry step from FG at the cast and the cast premises** (stock's transfer shape,
-FastVotes.lean:83-121). The cast frame's finalized block is comparable with `P` (`FGAtCast`):
-when `P` is below it, the cast is above `P` (`ballotAbove_of_le_castF`); otherwise the voter's
-finalized block at the cut, below the frame's, is below `P`, so `P` is held at the cut with its
-line ready (`CastLineReady`), held by the cast store, and `AC.tryHead_carry` at the erased `P`
-with `CastCover` and `CastLockLine` makes the cast above `P` (`ballotAbove_of_cast`). -/
-theorem lockCarryCore_of_castCover (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {Q : Lock → Nat → Prop}
-    (hFG : FGAtCast r z Q) (hC : CastCover r z Q) (hL : CastLockLine r z Q) :
-    LockCarryCore r z Q := by
-  refine lockCarryCore_iff.mpr ?_
-  intro l n hl P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR hLR
-  have hFGa := hFG l n hl P hP hPr a j ha hjz hlt hlinesQ hprior
-  rw [← hPr]
+/-- **The cast is above `P`, or its frame has `P` with its line ready**, when the cast frame's
+finalized block is comparable with `P`: if `P` is below it, the cast is above `P`
+(`ballotAbove_of_le_castF`); otherwise the voter's finalized block at the cut, below the frame's,
+is below `P`, so `P` is held at the cut with its line ready (`CastLineReady`) and by the cast
+store. -/
+theorem ballotAbove_or_castLine (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
+    {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j) {q : Tally (Fintype.card V)}
+    (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j) (hqa : q.emittedHead = some a)
+    (hqh : r.2.point.HonestAt (r.2.key a.signer) q.time)
+    (hFG : ∃ X ∈ HonestBlocks r, X.root = q.frame.F.root ∧
+      (Goldilocks.Anc (HonestBlocks r) P X ∨ Goldilocks.Anc (HonestBlocks r) X P))
+    (hLR : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key a.signer) j).node.fg.F P →
+      CastLineReady r P a (r.2.key a.signer) j) :
+    BallotAbove r P.root a ∨ CastLineReady r P a (r.2.key a.signer) j ∧
+      ∃ st : Goldilocks.Store (Family.params (Reads.atCut r (r.2.key a.signer) j)).toParams
+          (Header (Fintype.card V)),
+        st.Reachable (epbsAC (Family.params (Reads.atCut r (r.2.key a.signer) j))).genesisPayload ∧
+        q.frame = eraseFrame st.toFrame ∧
+        (Reads.atCut r (r.2.key a.signer) j).node.fg.tree ⊆ st.tree ∧
+        st.tree ⊆ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.fg.tree ∧
+        P ∈ st.tree ∧ st.Anc st.F P ∧ ¬ Goldilocks.Anc (HonestBlocks r) P st.F := by
   set v := r.2.key a.signer
-  obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
-  obtain ⟨X, hX, hXr, hPX⟩ := hFGa q hq hqa hqh
+  obtain ⟨X, hX, hXr, hPX⟩ := hFG
   have hcoh := heldBlocks_coherent hv hnc
   have hjl := emittedAt_lt_length hv ha
   have hcut : r.2.cutTime (j + 1) = q.time := by
@@ -669,7 +670,7 @@ theorem lockCarryCore_of_castCover (hv : (epbsSystem ep V).Valid r)
     (show st.F.root = X.root by rw [hXr, hfr]; rfl)
   subst hXs
   by_cases hnPF : Goldilocks.Anc (HonestBlocks r) P st.F
-  · exact ballotAbove_of_le_castF hv hq hqa hqh hfr hhi hP hnPF
+  · exact Or.inl (ballotAbove_of_le_castF hv hq hqa hqh hfr hhi hP hnPF)
   have hFP' := hPX.resolve_left hnPF
   -- the voter's finalized block at the cut is below the frame's
   have hRj := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)).1
@@ -687,18 +688,43 @@ theorem lockCarryCore_of_castCover (hv : (epbsSystem ep V).Valid r)
       exact h1.symm.trans h2)
   have hFP : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F P :=
     (h₀ ▸ hF₀.mono hsubH).trans hFP'
-  obtain ⟨hPs, hPj, hready⟩ := castLineReady_iff.mp (hLR hFP)
+  have hPst := hlo (castLineReady_iff.mp (hLR hFP)).2.1
+  exact Or.inr ⟨hLR hFP, st, hst, hfr, hlo, hhi, hPst, storeAnc_of_held_anc hcoh hst
+    (fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hhi h⟩)
+    (hFP'.mono honestBlocks_subset_held) hPst, hnPF⟩
+
+/-- **The carry step from FG at the cast and the cast premises** (stock's transfer shape,
+FastVotes.lean:83-121). The cast frame's finalized block is comparable with `P` (`FGAtCast`):
+when `P` is below it, the cast is above `P` (`ballotAbove_of_le_castF`); otherwise the voter's
+finalized block at the cut, below the frame's, is below `P`, so `P` is held at the cut with its
+line ready (`CastLineReady`), held by the cast store, and `AC.tryHead_carry` at the erased `P`
+with `CastCover` and `CastLockLine` makes the cast above `P` (`ballotAbove_of_cast`). -/
+theorem lockCarryCore_of_castCover (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {Q : Lock → Nat → Prop}
+    (hFG : FGAtCast r z Q) (hC : CastCover r z Q) (hL : CastLockLine r z Q) :
+    LockCarryCore r z Q := by
+  refine lockCarryCore_iff.mpr ?_
+  intro l n hl P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR hLR
+  have hFGa := hFG l n hl P hP hPr a j ha hjz hlt hlinesQ hprior
+  rw [← hPr]
+  set v := r.2.key a.signer
+  obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
+  rcases ballotAbove_or_castLine hv hnc hP ha hq hqa hqh (hFGa q hq hqa hqh) hLR with
+    h | ⟨hCL, st, hst, hfr, hlo, hhi, hPst, hFPst, hnPF⟩
+  · exact h
+  obtain ⟨hPs, hPj, hready⟩ := castLineReady_iff.mp hCL
+  have hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)) := by
+    obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
+    rwa [show r.2.cutTime (j + 1) = q.time by simp only [Model.Run.cutTime, hev]; exact het]
+  have hsubH := store_subset_honestBlocks hv (emittedAt_lt_length hv ha) hvh
+  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
+    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
   obtain ⟨A, hOwn, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, hvot,
     hlocksA, -⟩ :=
     walkInput_of_head_cast_locks_own hv hq hqa hvh
   have hA' : CastState r v j q a A :=
     ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
   obtain ⟨⟨-, -, hE, hO⟩, -, -, -, -, -, -, -, -, -, -, ⟨self, e, he, hm⟩, -⟩ := id hA'
-  have hPst := hlo hPj
-  have hheldS : ∀ B ∈ st.tree, B ∈ HeldBlocks r :=
-    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hhi h⟩
-  have hFPst : st.Anc st.F P :=
-    storeAnc_of_held_anc hcoh hst hheldS (hFP'.mono honestBlocks_subset_held) hPst
   obtain ⟨-, -, -, -, hTree, hRoot, hF, hAnch⟩ := castFrame_facts hv hq hqa
   have hb : eraseBlock P ∈ q.frame.tree := by rw [hfr]; exact ⟨P, ⟨hPst, hFPst⟩, rfl⟩
   have hFb := hAnch ⟨(eraseBlock P).root, .pending⟩ ⟨_, hb, rfl⟩

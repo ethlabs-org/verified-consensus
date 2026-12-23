@@ -332,18 +332,19 @@ theorem regular_read_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
     store_anc_of_held_anc (heldBlocks_coherent hv hnc)
       (Goldilocks.Anc.mono honestBlocks_subset_held (hFB D (hxH hD) hDr)) hDU, hent, henv⟩
 
-/-- **An honest voter walk's views hold and support an honest cast of their slot.** Let an
+/-- **A voter walk's views hold and support an honest cast whose target is in its frame.** Let an
 honest `x` cast a HEAD `a` of slot `s ≥ 1` at event `j`, its signer honest at the horizon, with
 the GST `g` at or before `ts(s)`, and let an honest `v₂` record a voter tally `q₂` of slot `s` at
 event `i₂` (a walk of slot `s + 1`, emitting or not), with the freeze `ts(s) + 3Δ` within the
-service horizon `z`, every honest block of `a`'s target root above `v₂`'s finalized block after
-the event and of at most `a`'s slot (`a` PENDING when equal). Then the walk's views hold and
-support `a`, with a frame block of its target root. The cast reaches `v₂`'s pool before the
-freeze (`head_held_before_of_max`; two other ballots of its honest signer cannot, since it emits
-once per slot), and its target before the early cut (`cast_target_relayed_early`); the views read
-the pool frozen at the freeze (`AC.views_mem_of_pool`). -/
-theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
+service horizon `z`. Let every honest block of `a`'s target root be above `v₂`'s finalized block
+before the event, be in the walk's frame once `v₂` stores it, and have at most `a`'s slot (`a`
+PENDING when equal). Then the walk's views hold and support `a`, with a frame block of its target
+root. The cast reaches `v₂`'s pool before the freeze (`head_held_before_of_max`; two other ballots
+of its honest signer cannot, since it emits once per slot), and its target before the early cut
+(`cast_target_relayed_early`); the views read the pool frozen at the freeze
+(`AC.views_mem_of_pool`). -/
+theorem voter_view_supports_cast_in_frame (hv : (epbsSystem ep V).Valid r)
+    {g z : Time} (hnet : NetService r g z)
     {a : HeadVote (Fintype.card V)} {j : Nat} (haE : EmittedAt r a j)
     (haH : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon) {s : Nat} (hs1 : 1 ≤ s)
     (has : a.slot = s) (hg : g ≤ 4 * r.1.ΔAC * s) {v₂ : V} {i₂ : Nat}
@@ -351,7 +352,9 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
     (hs₂ : q₂.slot = s) (hh₂ : r.2.point.HonestAt v₂ (r.2.cutTime (i₂ + 1)))
     (hdz : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z)
     (hFB : ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v₂ (i₂ + 1)).node.fg.F B)
+      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v₂ i₂).node.fg.F B)
+    (hFrame : ∀ B ∈ HonestBlocks r, B.root = a.target.root →
+      B ∈ (Reads.atCut r v₂ i₂).node.fg.tree → eraseBlock B ∈ q₂.frame.tree)
     (hShape : ∀ B ∈ HonestBlocks r, B.root = a.target.root →
       B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)) :
     a ∈ q₂.heads.held ∧ a ∈ q₂.heads.support ∧ ∃ X ∈ q₂.frame.tree, X.root = a.target.root := by
@@ -451,38 +454,20 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
   rw [has] at hu
   have hWa := hWL _ (hpers _ hm)
   -- the target: relayed to the tick at the freeze, in the read's frame
-  have hl₂' : i₂ + 1 ≤ r.2.events.length := hl₂
   have hjl : j < r.2.events.length := hsa.2.1
   have hcut1 : r.2.cutTime (j + 1) = q₁.time := by
     obtain ⟨ev, hev, het⟩ := cast_event r hv hq₁ ha
     simp only [Model.Run.cutTime, hev]; exact het
   have hxH := store_subset_honestBlocks hv (z := r.2.key a.signer) (k := j + 1) hjl (hcut1 ▸ hax)
-  have hyH := store_subset_honestBlocks hv (z := v₂) (k := i₂ + 1) hl₂' hh₂
-  have hFk : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v₂ k).node.fg.F
-      (Reads.atCut r v₂ (i₂ + 1)).node.fg.F :=
-    Goldilocks.Anc.mono hyH (F_anc_le hv v₂ (by omega))
+  have hFk := Goldilocks.Anc.mono (store_subset_honestBlocks hv hl₂.le
+    fun hf' => hh₂ (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ i₂) hl₂) hf'))
+    (F_anc_le hv v₂ hki.le)
   obtain ⟨D, hD, hDr, hDk, ⟨ub, hub, hbk⟩, henvk⟩ := cast_target_relayed_early hv hnet hq₁ ha
     hax has hg hyk (tick_isCall hv hk) (by rw [hkt, has]; exact hdz) (by rw [hkt, has]; linarith)
     (fun j' hj' hR => has ▸ hrs j' (hj'.trans hki.le) hR)
     (fun D hD hDr => hFk.trans (hFB D (hxH hD) hDr))
-  have hDL := fg_blocks_mono hv v₂ hki.le hDk
-  have hDU := fg_blocks_mono hv v₂ (show k ≤ i₂ + 1 by omega) hDk
-  have hFD := store_anc_of_held_anc (heldBlocks_coherent hv hnc)
-    (Goldilocks.Anc.mono honestBlocks_subset_held (hFB D (hxH hD) hDr)) hDU
-  obtain ⟨hRFe, hRFb, st, hst, hLst, hFst⟩ := regFrame_iff.mp hRF
-  have restrict : ∀ Y, Goldilocks.Anc (Reads.atCut r v₂ (i₂ + 1)).node.fg.tree st.F Y →
-      Y ∈ (Reads.atCut r v₂ i₂).node.fg.tree →
-      Goldilocks.Anc (Reads.atCut r v₂ i₂).node.fg.tree st.F Y := by
-    intro Y h
-    induction h with
-    | refl => exact fun _ => .refl
-    | tail _ hPY ih =>
-      intro hY
-      have hPm := anc_stored hv v₂ (Nat.le_succ i₂) hY (Relation.ReflTransGen.single hPY)
-      exact (ih hPm).tail ⟨hPm, hY, hPY.2.2⟩
-  have hDst : D ∈ st.toFrame.tree :=
-    ⟨hLst D hDL, Goldilocks.Anc.mono hLst (restrict D (hFst.trans hFD) hDL)⟩
-  have hXq : eraseBlock D ∈ q₂.frame.tree := by rw [hst]; exact ⟨D, hDst, rfl⟩
+  obtain ⟨hRFe, hRFb, -⟩ := regFrame_iff.mp hRF
+  have hXq := hFrame D (hxH hD) hDr (fg_blocks_mono hv v₂ hki.le hDk)
   have hE := blocks_erased hv v₂ i₂
   have hbW : (eraseBlock D, ub) ∈ W.blocks := hRFb hE _ (blocks_persist hv v₂ hki.le hbk)
   have hfz : Goldilocks.AC.freeze (params (Reads.atCut r v₂ i₂))
@@ -500,6 +485,43 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
         hbW, hDr, hb⟩)
   rw [hheads]
   exact ⟨hview.1, hview.2, eraseBlock D, hXq, hDr⟩
+
+/-- **An honest voter walk's views hold and support an honest cast of their slot**
+(`voter_view_supports_cast_in_frame`), when every honest block of the cast's target root is above
+the walker's finalized block after the event: the walk's frame then has the block. -/
+theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
+    {a : HeadVote (Fintype.card V)} {j : Nat} (haE : EmittedAt r a j)
+    (haH : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon) {s : Nat} (hs1 : 1 ≤ s)
+    (has : a.slot = s) (hg : g ≤ 4 * r.1.ΔAC * s) {v₂ : V} {i₂ : Nat}
+    {q₂ : Tally (Fintype.card V)} (hq₂ : q₂ ∈ Reads.talliesAt r v₂ i₂) (hk₂ : q₂.kind = .voter)
+    (hs₂ : q₂.slot = s) (hh₂ : r.2.point.HonestAt v₂ (r.2.cutTime (i₂ + 1)))
+    (hdz : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z)
+    (hFB : ∀ B ∈ HonestBlocks r, B.root = a.target.root →
+      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v₂ (i₂ + 1)).node.fg.F B)
+    (hShape : ∀ B ∈ HonestBlocks r, B.root = a.target.root →
+      B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)) :
+    a ∈ q₂.heads.held ∧ a ∈ q₂.heads.support ∧ ∃ X ∈ q₂.frame.tree, X.root = a.target.root := by
+  obtain ⟨hl₂, -, -, -, W, -, -, -, -, hRF⟩ := voter_event hv v₂ hq₂ hk₂
+  obtain ⟨-, -, st, hst, hLst, hFst⟩ := regFrame_iff.mp hRF
+  refine voter_view_supports_cast_in_frame hv hnet haE haH hs1 has hg hq₂ hk₂ hs₂ hh₂ hdz
+    (fun B hB hr => (Goldilocks.Anc.mono (store_subset_honestBlocks hv hl₂ hh₂)
+      (F_anc_le hv v₂ (Nat.le_succ i₂))).trans (hFB B hB hr)) (fun B hB hr hBL => ?_) hShape
+  have restrict : ∀ Y, Goldilocks.Anc (Reads.atCut r v₂ (i₂ + 1)).node.fg.tree st.F Y →
+      Y ∈ (Reads.atCut r v₂ i₂).node.fg.tree →
+      Goldilocks.Anc (Reads.atCut r v₂ i₂).node.fg.tree st.F Y := by
+    intro Y h
+    induction h with
+    | refl => exact fun _ => .refl
+    | tail _ hPY ih =>
+      intro hY
+      have hPm := anc_stored hv v₂ (Nat.le_succ i₂) hY (Relation.ReflTransGen.single hPY)
+      exact (ih hPm).tail ⟨hPm, hY, hPY.2.2⟩
+  have hFD := store_anc_of_held_anc (heldBlocks_coherent hv hnc)
+    (Goldilocks.Anc.mono honestBlocks_subset_held (hFB B hB hr))
+    (fg_blocks_mono hv v₂ (Nat.le_succ i₂) hBL)
+  rw [hst]
+  exact ⟨B, ⟨hLst B hBL, Goldilocks.Anc.mono hLst (restrict B (hFst.trans hFD) hBL)⟩, rfl⟩
 
 end Consensus.EpbsGoldilocks
 

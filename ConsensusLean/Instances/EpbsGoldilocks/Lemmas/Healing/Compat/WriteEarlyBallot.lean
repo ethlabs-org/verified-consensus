@@ -2,17 +2,10 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSupporter
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
@@ -20,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The honest early ballot behind an optimistic write
 
@@ -36,42 +30,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-open Classical in
-/-- The honest supporter of `optimistic_supporter_emitted`, kept in the supporter set. -/
-private theorem supporter_mem (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
-    (hj : j < r.2.events.length)
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .optimistic)
-    {d : Time} (hjd : r.2.cutTime (j + 1) ≤ d)
-    (hFd : 2 * ((r.2.sel (.c1 q.slot)).filter
-      (fun k => ¬ r.2.point.HonestAt (r.2.key k) d)).card < min (Fintype.card V) ep.headSeats)
-    {S : Finset (HeadVote (Fintype.card V))}
-    (hS3 : 3 * min (Fintype.card V) ep.headSeats ≤ 4 * (S.image Ballot.signer).card)
-    (hSm : ∀ b ∈ S, b ∈ q.heads.support) :
-    ∃ b ∈ S, ∃ j', j' ≤ j ∧ EmittedAt r b j' ∧ b.slot = q.slot ∧
-      r.2.point.HonestAt (r.2.key b.signer) d := by
-  classical
-  obtain ⟨-, -, hpool⟩ := AC.optTally_iff.mp (Family.optimistic_event hv _ hq hk)
-  have hseat : S.image Ballot.signer ⊆ r.2.sel (.c1 q.slot) := by
-    intro k hk'
-    obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hk'
-    obtain ⟨u, hu, hbs⟩ := hpool b (hSm b hb)
-    have := (Compat.seated_iff.mp (Compat.seated_atCut hv _ (j + 1))).2 _ hu
-    rwa [hbs] at this
-  have hF' : 2 * (r.2.sel (.c1 q.slot) ∩ (r.2.sel (.c1 q.slot)).filter
-      (fun k => ¬ r.2.point.HonestAt (r.2.key k) d)).card <
-      min (Fintype.card V) ep.headSeats := by
-    rw [Finset.inter_eq_right.mpr (Finset.filter_subset _ _)]
-    exact hFd
-  obtain ⟨k, hk', hkF⟩ := Compat.half_quorum_honest hseat (by omega) hF'
-  have hkd : r.2.point.HonestAt (r.2.key k) d := by
-    by_contra h
-    exact hkF (Finset.mem_filter.mpr ⟨hseat hk', h⟩)
-  obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hk'
-  obtain ⟨u, hu, hbs⟩ := hpool b (hSm b hb)
-  obtain ⟨j', hj', hbe⟩ := pool_ballot_emitted hv (by omega) hu
-    (fun hf => hkd (r.2.point.faultyAt_mono hjd hf))
-  exact ⟨b, hb, j', by omega, hbe, hbs, hkd⟩
 
 open Classical in
 /-- **Part (a): the honest early ballot behind an optimistic write.** An optimistic selection of
@@ -124,7 +82,7 @@ theorem write_early_ballot (hclean : CleanRun r) (hearly : EarlyCastSlot r)
   have hΔE : (Family.params (Reads.atCut r v a)).Δ = r.1.ΔAC := rfl
   have hFd := committeeHonestHalf_iff.mp hF _ hσ (by rw [htsE] at hts; linarith)
   rw [← hqs] at hFd
-  obtain ⟨b, hbS, jb, hjb, hE, hbs, hbH⟩ := supporter_mem hv hal hq hk hhor hFd hquorum
+  obtain ⟨b, hbS, jb, hjb, hE, hbs, hbH⟩ := optimistic_supporter_mem hv hal hq hk hhor hFd hquorum
     (fun b hb => (Finset.mem_filter.mp hb).1)
   obtain ⟨-, hxb, D, hD, hDr⟩ := Finset.mem_filter.mp hbS
   -- the ballot is an early cast of slot `s`

@@ -115,39 +115,10 @@ theorem RMoved.lockStep {L U : Local ep (Model.pubOf r.1)} (h : RMoved r P0 T L)
 theorem rMoved_step (r : (epbsSystem ep V).Run) (P0 : Local ep (Model.pubOf r.1)) (T : Time)
     (ok : Wire.Object (Model.pubOf r.1).n → Prop) :
     NodeStepOn ok (fun τ => 0 ≤ τ ∧ τ ≤ T) (RMoved r P0 T) := by
-  have acStep : ∀ (L : Local ep (Model.pubOf r.1)) (t : Time) (c : (epbsAC (params L)).Call),
-      c ≠ .restart → AC.NodeChain (sp := params L) L.node → RMoved r P0 T L → 0 ≤ t ∧ t ≤ T →
-      RMoved r P0 T {L with node := (Goldilocks.Node.acCall L.key L.node t c).1} := by
-    intro L t c hc hn hq ht
-    obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
-    exact hq.lockStep rfl ht (lockStep_step (AC.erase_anchored hb) rfl L.node.ac L.key c hc)
-  refine ⟨fun L U _ _ hq _ hn => hq.grow (by rw [hn]) (by rw [hn]) (by rw [hn]),
-    fun L U _ _ hq _ hf ⟨tal, dec, rcp, inp, blk, ha⟩ =>
-      hq.grow (by rw [ha]) (by rw [ha]) (by rw [hf]),
-    fun L m hn _ hq hG _ => (acStep L L.time (.message m) nofun hn hq hG).grow rfl
-      (fun _ h => h) (fun _ h => h),
-    fun L B hn _ hq hG hbind => ?_,
-    fun L a hn _ hq _ => hq.grow rfl (fun _ h => h)
-      (by
-        change L.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
-        rw [(Goldilocks.Store.tree_grows _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).2 a]),
-    fun L t hn _ hq hG => acStep L t .tick nofun hn hq hG⟩
-  unfold Goldilocks.Node.onBlock
-  split
-  · exact hq
-  split
-  · exact hq
-  rename_i fg' hfg
-  have hr := (AC.nodeChain_iff.mp hn).1
-  have hT : fg'.tree = insert B L.node.fg.tree :=
-    (Goldilocks.Store.tree_grows _ _ _ L.node.fg hr).1 B fg' hfg
-  let L' : Local ep (Model.pubOf r.1) := {L with node := {L.node with fg := fg'}}
-  have hq' : RMoved r P0 T L' :=
-    hq.grow rfl (fun _ h => h) (by
-      change L.node.fg.tree ⊆ fg'.tree
-      rw [hT]
-      exact Set.subset_insert _ _)
-  exact acStep L' L.time (.block B) nofun (AC.nodeChain_fgBlock hn hfg hbind) hq' hG
+  refine nodeStepOn_of_grow (fun L U hq _ hl hh ht => hq.grow hl (by rw [hh]) ht)
+    fun L t c hc hn ht hq => ?_
+  obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
+  exact hq.lockStep rfl ht (lockStep_step (AC.erase_anchored hb) rfl L.node.ac L.key c hc)
 
 end Compat
 

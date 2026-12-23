@@ -351,7 +351,7 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : 
         hzi hgw ha₁ (by omega) hla₁ hVT hbr.symm hTop
     obtain ⟨hx, -, hDomL⟩ := proposerLockInputs_iff.mp
       (proposerLockInputs_of_carry_at hv hnc hnet hQ.1 hQs hyi hcall hzi hrs hgs hFs hcast hFB
-        hShape hn hvn hts hl hlF habove hDomP)
+        hn hvn hts hl hlF habove hDomP)
     exact runExtends_of_proposerStatusCover hv hnc hQ.1 hpos hQH hcut
       (proposerStatusCover_of_casts hv hnc hnet hQ.1 hQs hyi hcall hzi hrs hgs hFs hcast hFB hShape
         hx (fun a j ha has hjt => habove a j ha (by omega) hjt) hDomL)

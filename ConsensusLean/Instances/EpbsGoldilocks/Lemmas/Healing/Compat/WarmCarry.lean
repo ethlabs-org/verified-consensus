@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarryLater
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastFinalized
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
@@ -73,7 +74,7 @@ theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
     exact highAt_iff.mpr ⟨x, i, hi, hx, L, hLx, rfl, by omega⟩
   have hFast := highCarry_of_drained hv hnc hD hF hK
   let L' : Lock := ⟨⟨L.root, .pending⟩, L.slot, false, 0⟩
-  refine slowCarry_of_steps (L := L') hv hnc hL rfl ?_
+  refine slowCarry_of_steps (L := L') hv hnc rfl ?_
   intro b j hb hjz hlt hPrior hPriorExt
   change L.slot < b.slot at hlt
   change ∀ a k, k < j → EmittedAt r a k → L.slot < a.slot → BallotAbove r L.root a at hPrior
@@ -149,21 +150,8 @@ theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
   refine slowCarry_laterCast (L := L'') hv hnc hD hg hFL hL hQ hQb hHon hjz
     (show L.slot - 1 + 1 < b.slot by omega) (by omega) hPB hPriorAllExt hReady ?_ hDomain
   intro A hState
-  have hRH : RelayedHeads r (b.slot - 1) (r.2.key b.signer) j := by
-    refine relayedHeads_iff.mpr ?_
-    intro c i hc hcs
-    obtain ⟨q, hq, hqc, hqh⟩ := emittedAt_iff.mp hc
-    exact heads_relayed_at_cast hv hD.reset.net hQ hQb hHon (by omega) hgb hjz _ c i q
-      hq hqc hqh hcs
-  have hRR : RelayedResolved r (b.slot - 1) (r.2.key b.signer) j := by
-    refine relayedResolved_iff.mpr ?_
-    intro c i hc hcs T hT hTr hAnc
-    obtain ⟨q, hq, hqc, hqh⟩ := emittedAt_iff.mp hc
-    obtain ⟨B, hB, hBr⟩ := emitted_target_held hv hq hqc
-    have hEq := hcoh.1 (honestBlocks_subset_held hT)
-      (mem_heldBlocks.mpr ⟨_, _, hB⟩) (hTr.trans hBr.symm)
-    exact resolved_relayed hv hD.reset.net hQ hQb hHon (by omega) hgb hjz hq hqc hqh hcs
-      hB hBr (hEq ▸ hAnc)
+  have hRH := headRelay_iff.mp (headRelay_of_drained hv hD) b j hb (by omega) hgb hjz
+  have hRR := resolvedRelay_iff.mp (resolvedRelay_of_drained hv hnc hD) b j hb (by omega) hgb hjz
   exact laterSlot_voterCover hv hnc hD hFL hg le_rfl hL hb hjz (by omega)
     (b := eraseBlock L) hPriorAll hRH hRR hQ hQb hHon hState hPB rfl
 

@@ -1,20 +1,14 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LiveStable
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The fast lock of an optimistic selection, through the rest of its event
@@ -210,6 +204,45 @@ theorem lockP_tryHead {P : Lock → Prop} (self : Fin sp.n) (h : ∃ l ∈ A.loc
     exact lockP_optimistic_of_select hy hP
 
 open Classical in
+/-- **An AC call keeps a lock with `P` through its HEAD attempt**, when the optimistic step on the
+inbound state `U` leaves a lock with `P`, every emitted HEAD selects a node whose pushed lock has
+`P`, and the off-committee clip leaves a live lock with `P` of the slot. -/
+theorem lockP_step_of_optimistic {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.n)
+    (c : (epbsAC sp).Call) (U : State sp.n)
+    (hU : (∃ m, c = .message m ∧ U = receive sp (eraseState A) t m) ∨
+      (∃ B, c = .block B ∧
+        U = (if ∃ D u, (D, u) ∈ (eraseState A).blocks ∧ D.root = (eraseBlock B).root then
+          eraseState A else
+          { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })))
+    (hO : ∃ l ∈ (optimistic sp U (eraseFrame Ψ) t).locks, P l)
+    (hsel2 : ∀ e ∈ ((epbsAC sp).step self A Ψ t c).2, ∀ b, e.msg = .head b →
+      let U := receive sp e.readPoint t e.msg
+      ∃ y, Confirmation.optimisticSelect sp (eraseFrame Ψ) t (joined sp U t)
+        (veto sp U (eraseFrame Ψ) t) (U.headView (eraseFrame Ψ) (sp.slot t) ⊤) = some y ∧
+        ∀ ex, sp.slot t + 2 ≤ ex → P ⟨y, sp.slot t, true, ex⟩)
+    (hclip : ¬ A.mayHead (sp.slot t) → joined sp (eraseState A) t →
+      t ≤ sp.ts (sp.slot t) + sp.Δ → A.voted ≠ sp.slot t →
+      ∀ A' : State sp.n, GrowsPayload (eraseState A) A' → (∃ l ∈ A'.locks, P l) →
+        ∃ l ∈ live sp A' (eraseFrame Ψ) t, P l ∧ l.slot = sp.slot t) :
+    ∃ l ∈ ((epbsAC sp).step self A Ψ t c).1.locks, P l := by
+  obtain ⟨hstep, hg, hm, hv, hr⟩ : (epbsAC sp).step self A Ψ t c =
+        tryHead sp (optimistic sp U (eraseFrame Ψ) t) (eraseFrame Ψ) t self ∧
+      GrowsPayload (eraseState A) U ∧ U.mayHead = A.mayHead ∧ U.voted = A.voted ∧
+      U.restartTime = (eraseState A).restartTime := by
+    rcases hU with ⟨m, rfl, rfl⟩ | ⟨B, rfl, rfl⟩
+    · exact ⟨rfl, receive_growsPayload m, receive_mayHead _ m, receive_voted ..,
+        receive_restartTime ..⟩
+    · refine ⟨rfl, ?_, ?_, ?_, ?_⟩ <;> split <;>
+        first | rfl | exact growsPayload_iff.mpr ⟨fun _ h => h, fun _ h => h⟩
+  rw [hstep] at hsel2 ⊢
+  refine lockP_tryHead self hO hsel2 fun hm' hjo hdl hvo => ?_
+  rw [optimistic_mayHead, hm] at hm'
+  rw [optimistic_voted, hv] at hvo
+  unfold joined at hjo
+  rw [optimistic_restartTime, hr] at hjo
+  exact hclip hm' hjo hdl hvo _ (hg.trans optimistic_growsPayload) hO
+
+open Classical in
 /-- **One AC call before the regular phase keeps a lock with `P`**: every inbound selection's
 pushed lock has `P`, every emitted HEAD selects a node whose
 pushed lock has `P`, and the off-committee clip leaves a live lock with `P` of the slot. -/
@@ -256,107 +289,12 @@ theorem lockP_step {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.n)
       rw [proposal_locks]; exact hl, hrest⟩
   | toFG => exact hE
   | message m =>
-    have hg := receive_growsPayload (sp := sp) (A := eraseState A) (t := t) m
-    have hO : ∃ l ∈ (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).locks, P l :=
-      lockP_optimistic (by rw [(receive_locks m).1]; exact hE)
-        (hsel1 _ (Or.inl ⟨m, rfl, rfl⟩))
-    have hmA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).mayHead =
-        A.mayHead := (optimistic_mayHead _).trans (receive_mayHead _ m)
-    have hvA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).voted =
-        A.voted := (optimistic_voted ..).trans (receive_voted ..)
-    have hjA : joined sp (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t) t =
-        joined sp (eraseState A) t := by
-      unfold joined; rw [optimistic_restartTime]
-      exact congrArg (· ≤ _) (receive_restartTime ..)
-    exact lockP_tryHead self hO hsel2 fun hm hjo hdl hvo =>
-      hclip (hmA ▸ hm) (hjA ▸ hjo) hdl (hvA ▸ hvo) _ (hg.trans optimistic_growsPayload) hO
+    exact lockP_step_of_optimistic self _ _ (Or.inl ⟨m, rfl, rfl⟩) (lockP_optimistic
+      (by rw [(receive_locks m).1]; exact hE) (hsel1 _ (Or.inl ⟨m, rfl, rfl⟩))) hsel2 hclip
   | block B =>
-    have hg : GrowsPayload (eraseState A) (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks }) := by
-      split <;> exact growsPayload_iff.mpr ⟨fun _ h => h, fun _ h => h⟩
-    have hO := lockP_optimistic (Φ := eraseFrame Ψ) (t := t) (P := P)
-      (A := if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧ C.root = (eraseBlock B).root then
-        eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-      (by split <;> exact hE) (hsel1 _ (Or.inr ⟨B, rfl, rfl⟩))
-    have hmA : (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-        (eraseFrame Ψ) t).mayHead = A.mayHead :=
-      (optimistic_mayHead _).trans (by split <;> rfl)
-    have hvA : (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-        (eraseFrame Ψ) t).voted = A.voted :=
-      (optimistic_voted ..).trans (by split <;> rfl)
-    have hjA : joined sp (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-        (eraseFrame Ψ) t) t = joined sp (eraseState A) t := by
-      unfold joined; rw [optimistic_restartTime]; split <;> rfl
-    exact lockP_tryHead self hO hsel2 fun hm hjo hdl hvo =>
-      hclip (hmA ▸ hm) (hjA ▸ hjo) hdl (hvA ▸ hvo) _ (hg.trans optimistic_growsPayload) hO
+    exact lockP_step_of_optimistic self _ _ (Or.inr ⟨B, rfl, rfl⟩) (lockP_optimistic
+      (by split <;> exact hE) (hsel1 _ (Or.inr ⟨B, rfl, rfl⟩))) hsel2 hclip
   | restart => exact hE
-
-open Classical in
-/-- **An AC call whose inbound optimistic step selects `y` keeps a lock with `P`** through its
-HEAD attempt, when `y`'s pushed lock has `P` (as `lockP_step`). -/
-theorem lockP_step_inbound {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.n)
-    (c : (epbsAC sp).Call) (U : State sp.n) {y : Node}
-    (hU : (∃ m, c = .message m ∧ U = receive sp (eraseState A) t m) ∨
-      (∃ B, c = .block B ∧
-        U = (if ∃ D u, (D, u) ∈ (eraseState A).blocks ∧ D.root = (eraseBlock B).root then
-          eraseState A else
-          { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })))
-    (hsel : Confirmation.optimisticSelect sp (eraseFrame Ψ) t (joined sp U t)
-      (veto sp U (eraseFrame Ψ) t) (U.headView (eraseFrame Ψ) (sp.slot t) ⊤) = some y)
-    (hP : ∀ e, sp.slot t + 2 ≤ e → P ⟨y, sp.slot t, true, e⟩)
-    (hsel2 : ∀ e ∈ ((epbsAC sp).step self A Ψ t c).2, ∀ b, e.msg = .head b →
-      let U := receive sp e.readPoint t e.msg
-      ∃ y, Confirmation.optimisticSelect sp (eraseFrame Ψ) t (joined sp U t)
-        (veto sp U (eraseFrame Ψ) t) (U.headView (eraseFrame Ψ) (sp.slot t) ⊤) = some y ∧
-        ∀ ex, sp.slot t + 2 ≤ ex → P ⟨y, sp.slot t, true, ex⟩)
-    (hclip : ¬ A.mayHead (sp.slot t) → joined sp (eraseState A) t →
-      t ≤ sp.ts (sp.slot t) + sp.Δ → A.voted ≠ sp.slot t →
-      ∀ A' : State sp.n, GrowsPayload (eraseState A) A' → (∃ l ∈ A'.locks, P l) →
-        ∃ l ∈ live sp A' (eraseFrame Ψ) t, P l ∧ l.slot = sp.slot t) :
-    ∃ l ∈ ((epbsAC sp).step self A Ψ t c).1.locks, P l := by
-  rcases hU with ⟨m, rfl, rfl⟩ | ⟨B, rfl, rfl⟩
-  · have hg := receive_growsPayload (sp := sp) (A := eraseState A) (t := t) m
-    have hmA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).mayHead =
-        A.mayHead := (optimistic_mayHead _).trans (receive_mayHead _ m)
-    have hvA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).voted =
-        A.voted := (optimistic_voted ..).trans (receive_voted ..)
-    have hjA : joined sp (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t) t =
-        joined sp (eraseState A) t := by
-      unfold joined; rw [optimistic_restartTime]
-      exact congrArg (· ≤ _) (receive_restartTime ..)
-    have hO := lockP_optimistic_of_select hsel hP
-    exact lockP_tryHead self hO hsel2 fun hm hjo hdl hvo =>
-      hclip (hmA ▸ hm) (hjA ▸ hjo) hdl (hvA ▸ hvo) _ (hg.trans optimistic_growsPayload) hO
-  · have hg : GrowsPayload (eraseState A) (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks }) := by
-      split <;> exact growsPayload_iff.mpr ⟨fun _ h => h, fun _ h => h⟩
-    have hmA : (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-        (eraseFrame Ψ) t).mayHead = A.mayHead :=
-      (optimistic_mayHead _).trans (by split <;> rfl)
-    have hvA : (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-        (eraseFrame Ψ) t).voted = A.voted :=
-      (optimistic_voted ..).trans (by split <;> rfl)
-    have hjA : joined sp (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
-        C.root = (eraseBlock B).root then eraseState A else
-        { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
-        (eraseFrame Ψ) t) t = joined sp (eraseState A) t := by
-      unfold joined; rw [optimistic_restartTime]; split <;> rfl
-    have hO := lockP_optimistic_of_select hsel hP
-    exact lockP_tryHead self hO hsel2 fun hm hjo hdl hvo =>
-      hclip (hmA ▸ hm) (hjA ▸ hjo) hdl (hvA ▸ hvo) _ (hg.trans optimistic_growsPayload) hO
 
 end Consensus.EpbsGoldilocks.AC
 
@@ -616,21 +554,18 @@ private theorem optimistic_select_held_core (hv : (epbsSystem ep V).Valid r)
     -- the lock's target is above the frame's finalized block
     have hX0H : X0 ∈ HonestBlocks r := hsub q hX0.1
     have hYH : Y ∈ HonestBlocks r := hsub q hY
-    obtain ⟨F0, -, hext⟩ := runExtends_iff.mp hxl
-    obtain ⟨C, hC, hCr, hXC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F0, ∅⟩) hinj hX0H
-      (i := x.status) (y := l.target) (by rw [show X0.root = x.root from hX0r]; exact hext)
-    obtain rfl : C = Y := hinj hC hYH (hCr.trans hYr.symm)
-    have hXY : st.Anc X0 C := storeAnc_of_held_anc hcoh hr
+    have hXC := honest_anc_of_runExtends hv hnc hxl hX0H hX0r hYH hYr
+    have hXY : st.Anc X0 Y := storeAnc_of_held_anc hcoh hr
       (fun B hB => honestBlocks_subset_held (hsub q hB))
       (Goldilocks.Anc.mono honestBlocks_subset_held hXC) hY
-    have hFY : st.Anc st.F C := hX0.2.trans hXY
+    have hFY : st.Anc st.F Y := hX0.2.trans hXY
     have hxl' : Extends (eraseFrame st.toFrame) x l.target :=
       frame_extends_of_runExtends hinj hr (hsub q) ⟨_, ⟨X0, hX0, rfl⟩, hX0r⟩
-        ⟨_, ⟨C, ⟨hY, hFY⟩, rfl⟩, hYr⟩ hxl
+        ⟨_, ⟨Y, ⟨hY, hFY⟩, rfl⟩, hYr⟩ hxl
     have hd2 := dom A' hg
     rw [hΦ] at hd2
     obtain ⟨l', hl', hls, hlf, hle, hxl''⟩ := AC.exists_live (t := t) hTree hRoot hl
-      (le_trans (Nat.le_add_right _ 2) hex) ⟨_, ⟨C, ⟨hY, hFY⟩, rfl⟩, hYr⟩ hd2 hxl'
+      (le_trans (Nat.le_add_right _ 2) hex) ⟨_, ⟨Y, ⟨hY, hFY⟩, rfl⟩, hYr⟩ hd2 hxl'
     obtain ⟨_, ⟨B0, hB0, rfl⟩, hB0r⟩ := AC.live_root hl'
     refine ⟨l', hl', ⟨hlf.trans hf, hls.trans hs, hle ▸ hex,
       runExtends_of_store (hsub q) ⟨_, hYH⟩ hxl'', B0, hB0.1, hB0r⟩, hls.trans hs⟩
@@ -705,13 +640,15 @@ private theorem optimistic_select_held_core (hv : (epbsSystem ep V).Valid r)
           rw [show e.acPost = _ from hfin]
           obtain ⟨l, hl, hI⟩ := AC.lockP_optimistic_of_select hsel (push he hc hsel hxc)
           exact ⟨l, hl, mono (Nat.le_succ p) hI⟩
-        · have hpost := AC.lockP_step_inbound (A := e.acPre) (t := t) (P := Inv p) self ℓ.call _
-            (Or.inl ⟨m, hm, rfl⟩) hsel (push he hc hsel hxc) hsel2 hclip
+        · have hpost := AC.lockP_step_of_optimistic (A := e.acPre) (t := t) (P := Inv p) self
+            ℓ.call _ (Or.inl ⟨m, hm, rfl⟩)
+            (AC.lockP_optimistic_of_select hsel (push he hc hsel hxc)) hsel2 hclip
           rw [hstep] at hpost
           obtain ⟨l, hl, hI⟩ := hpost
           exact ⟨l, hl, mono (Nat.le_succ p) hI⟩
-        · have hpost := AC.lockP_step_inbound (A := e.acPre) (t := t) (P := Inv p) self ℓ.call _
-            (Or.inr ⟨B, hB, rfl⟩) hsel (push he hc hsel hxc) hsel2 hclip
+        · have hpost := AC.lockP_step_of_optimistic (A := e.acPre) (t := t) (P := Inv p) self
+            ℓ.call _ (Or.inr ⟨B, hB, rfl⟩)
+            (AC.lockP_optimistic_of_select hsel (push he hc hsel hxc)) hsel2 hclip
           rw [hstep] at hpost
           obtain ⟨l, hl, hI⟩ := hpost
           exact ⟨l, hl, mono (Nat.le_succ p) hI⟩)

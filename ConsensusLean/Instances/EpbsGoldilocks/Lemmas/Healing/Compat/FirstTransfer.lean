@@ -195,10 +195,7 @@ theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
     · exact Or.inr ⟨c₁, c₂, h12, held_of_pooled c₁ (hs1.trans hcs) hp1,
         held_of_pooled c₂ (hs2.trans hcs) hp2, hk1, hk2⟩
   -- the committee
-  have hcard : (r.2.sel (.c1 (a.slot - 1))).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
-    change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
+  have hcard := Compat.headCommittee_card hv (a.slot - 1)
   have hta := (emittedAt_time hv ha).1
   have hhalf := committeeHonestHalf_iff.mp hCH (a.slot - 1) (by omega) (by
     have h1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega

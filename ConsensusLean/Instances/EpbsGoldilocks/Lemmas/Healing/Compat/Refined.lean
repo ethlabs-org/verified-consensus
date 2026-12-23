@@ -78,6 +78,24 @@ private theorem honest_inj (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyste
     Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
   (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
 
+/-- Refined extension in the honest tree, from an honest block at its start, reaches an honest
+block at its end. -/
+theorem anc_of_runExtends (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+    {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r) {x y : Node} (hxr : X.root = x.root)
+    (h : RunExtends r x y) :
+    ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
+  obtain ⟨B, -, h⟩ := h
+  exact anc_of_extends (Φ := ⟨HonestBlocks r, B, ∅⟩) (honest_inj hv hnc) hX (i := x.status)
+    (by rw [hxr]; exact h)
+
+/-- Refined extension between nodes of two honest blocks is ancestry of the blocks. -/
+theorem honest_anc_of_runExtends (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {y z : Node} (h : RunExtends r y z)
+    {Y Z : Beacon (Fintype.card V)} (hY : Y ∈ HonestBlocks r) (hYr : Y.root = y.root)
+    (hZ : Z ∈ HonestBlocks r) (hZr : Z.root = z.root) : Goldilocks.Anc (HonestBlocks r) Y Z := by
+  obtain ⟨C, hC, hCr, hYC⟩ := anc_of_runExtends hv hnc hY hYr h
+  exact honest_inj hv hnc hC hZ (hCr.trans hZr.symm) ▸ hYC
+
 /-- **Two refined ancestors of one node are comparable** (Batch/Refined.lean:68-71 in the honest
 tree). -/
 theorem nodesComparable_of_common (hv : (epbsSystem ep V).Valid r)
@@ -97,9 +115,7 @@ theorem rootsComparable_of_runExtends (hv : (epbsSystem ep V).Valid r)
     RootsComparable r x.root y.root := by
   have hcoh := heldBlocks_coherent hv hnc
   obtain ⟨R, hR, hRr⟩ := hx
-  obtain ⟨B, -, h⟩ := h
-  obtain ⟨C, hC, hCr, hRC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B, ∅⟩) (honest_inj hv hnc) hR
-    (i := x.status) (y := y) (by rw [hRr]; exact h)
+  obtain ⟨C, hC, hCr, hRC⟩ := anc_of_runExtends hv hnc hR hRr h
   have hsub := honestBlocks_subset_held (r := r)
   rw [rootsComparable_iff]
   intro X hX hXr Y hY hYr
@@ -184,9 +200,7 @@ theorem countedBefore_of_refined (hv : (epbsSystem ep V).Valid r)
   rw [countedBefore_iff]
   intro l n hl
   obtain ⟨⟨R, hR, hRr⟩, a, j, hj, ha, has, hext⟩ := h l n hl
-  obtain ⟨B, -, hext⟩ := hext
-  obtain ⟨T, hT, hTr, hRT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B, ∅⟩)
-    (honest_inj hv hnc) hR (i := l.target.status) (y := a.target) (by rw [hRr]; exact hext)
+  obtain ⟨T, hT, hTr, hRT⟩ := anc_of_runExtends hv hnc hR hRr hext
   exact ⟨a, j, hj, ha, has, ballotAbove_iff.mpr ⟨R, hR, hRr, T, hT, hTr, hRT⟩⟩
 
 /-! ### PENDING sources from beacon ancestry -/
@@ -222,6 +236,30 @@ theorem runExtends_pending_of_anc (hCB : HonestChildBinds r) {R T : Beacon (Fint
   | pending => exact .refl
   | full => exact .single ⟨T, hT, rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩
   | empty => exact .single ⟨T, hT, rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩
+
+/-- **The ballot carry from its beacon and status parts.** In a valid run without excuse, a lock
+target `x` is extended by a ballot `c` above `x`'s root, when `x` is PENDING or the status carry
+holds for `c`. -/
+theorem runExtends_of_ballotAbove (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {x : Node} {c : HeadVote (Fintype.card V)}
+    (hBA : BallotAbove r x.root c)
+    (hStatus : x.status ≠ .pending → RunExtends r x c.target) : RunExtends r x c.target := by
+  by_cases hx : x.status = .pending
+  · obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hBA
+    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
+    have hx' : (⟨R.root, .pending⟩ : Node) = x := by
+      obtain ⟨xr, xs⟩ := x
+      change xs = .pending at hx
+      rw [hRr, hx]
+    have hc' : (⟨T.root, c.target.status⟩ : Node) = c.target := by rw [hTr]
+    rwa [hx', hc'] at h
+  · exact hStatus hx
+
+/-- A ballot above a beacon extends the beacon's PENDING node. -/
+theorem runExtends_pending_of_ballotAbove (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {ρ : Nat} {c : HeadVote (Fintype.card V)}
+    (h : BallotAbove r ρ c) : RunExtends r ⟨ρ, .pending⟩ c.target :=
+  runExtends_of_ballotAbove hv hnc (x := ⟨ρ, .pending⟩) h fun h => (h rfl).elim
 
 /-! ### Sources are comparable -/
 

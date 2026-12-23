@@ -185,41 +185,49 @@ theorem Moved.grow {L U : Local ep (Model.pubOf r.1)} (h : Moved r P0 T L)
       exact ⟨a, u, h1, h2, hh h3, R, ht hR, hRr, T', ht hT', hT'r, Goldilocks.Anc.mono ht hRT⟩
     · exact hk.grow hh ht
 
+/-- **A relation that survives growth and AC calls lifts through node events** but restarts: growth
+may push tallies and add blocks, and keeps the locks and the HEAD pool. -/
+theorem nodeStepOn_of_grow {p : Model.Public} {Q : Local ep p → Prop} {ok : Wire.Object p.n → Prop}
+    {G : Time → Prop}
+    (hgrow : ∀ L U : Local ep p, Q L → (∃ qs, U.node.ac.tallies = qs ++ L.node.ac.tallies) →
+      U.node.ac.locks = L.node.ac.locks → U.node.ac.heads = L.node.ac.heads →
+      L.node.fg.tree ⊆ U.node.fg.tree → Q U)
+    (hac : ∀ (L : Local ep p) (t : Time) (c : (epbsAC (params L)).Call), c ≠ .restart →
+      AC.NodeChain (sp := params L) L.node → G t → Q L →
+      Q {L with node := (Goldilocks.Node.acCall L.key L.node t c).1}) : NodeStepOn ok G Q := by
+  refine ⟨fun L U _ _ hq _ hn => hgrow L U hq ⟨[], by rw [hn]; rfl⟩ (by rw [hn]) (by rw [hn])
+      (by rw [hn]),
+    fun L U _ _ hq _ hf ⟨tal, dec, rcp, inp, blk, ha⟩ =>
+      hgrow L U hq ⟨_, by rw [ha]⟩ (by rw [ha]) (by rw [ha]) (by rw [hf]),
+    fun L m hn _ hq hG _ => hgrow _ _ (hac L L.time (.message m) nofun hn hG hq) ⟨[], rfl⟩ rfl rfl
+      subset_rfl,
+    fun L B hn _ hq hG hbind => ?_,
+    fun L a hn _ hq _ => hgrow L _ hq ⟨[], rfl⟩ rfl rfl (by
+      change L.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
+      rw [(Goldilocks.Store.tree_grows _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).2 a]),
+    fun L t hn _ hq hG => hac L t .tick nofun hn hG hq⟩
+  unfold Goldilocks.Node.onBlock
+  split
+  · exact hq
+  split
+  · exact hq
+  rename_i fg' hfg
+  have hT : fg'.tree = insert B L.node.fg.tree :=
+    (Goldilocks.Store.tree_grows _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).1 B fg' hfg
+  exact hgrow _ _ (hac {L with node := {L.node with fg := fg'}} L.time (.block B) nofun
+    (AC.nodeChain_fgBlock hn hfg hbind) hG (hgrow L _ hq ⟨[], rfl⟩ rfl rfl (by
+      change L.node.fg.tree ⊆ fg'.tree
+      rw [hT]
+      exact Set.subset_insert _ _))) ⟨[], rfl⟩ rfl rfl subset_rfl
+
 /-- **The pool and the store only grow** through node events but restarts. -/
 theorem grows_step {p : Model.Public} (A : Local ep p) (ok : Wire.Object p.n → Prop)
     (G : Time → Prop) : NodeStepOn ok G (Grows A) := by
-  have acStep : ∀ (L : Local ep p) (nd : Goldilocks.NodeState (epbsAC (params L))) (t : Time)
-      (c : (epbsAC (params L)).Call), c ≠ .restart → AC.NodeChain (sp := params L) nd →
-      Grows A {L with node := nd} →
-      Grows A {L with node := (Goldilocks.Node.acCall L.key nd t c).1} := by
-    intro L nd t c hc hn hq
-    obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
-    have hs := (lockStep_iff.mp (lockStep_step (t := t) (AC.erase_anchored hb) rfl nd.ac L.key
-      c hc)).1
-    exact ⟨fun e he => hs (hq.1 he), hq.2⟩
-  refine ⟨fun L U _ _ hq _ hn => ?_, fun L U _ _ hq _ hf ⟨tal, dec, rcp, inp, blk, ha⟩ => ?_,
-    fun L m hn _ hq _ _ => acStep L L.node L.time (.message m) nofun hn hq,
-    fun L B hn _ hq _ hbind => ?_, fun L a hn _ hq _ => ⟨hq.1, ?_⟩,
-    fun L t hn _ hq _ => acStep L L.node t .tick nofun hn hq⟩
-  · rw [grows_iff, hn]; exact hq
-  · rw [grows_iff, ha, hf]; exact hq
-  · unfold Goldilocks.Node.onBlock
-    split
-    · exact hq
-    split
-    · exact hq
-    rename_i fg' hfg
-    have hr := (AC.nodeChain_iff.mp hn).1
-    have hT : fg'.tree = insert B L.node.fg.tree :=
-      (Goldilocks.Store.tree_grows _ _ _ L.node.fg hr).1 B fg' hfg
-    refine acStep L {L.node with fg := fg'} L.time (.block B) nofun
-      (AC.nodeChain_fgBlock hn hfg hbind) ⟨hq.1, ?_⟩
-    change A.node.fg.tree ⊆ fg'.tree
-    rw [hT]
-    exact hq.2.trans (Set.subset_insert _ _)
-  · change A.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
-    rw [(Goldilocks.Store.tree_grows _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).2 a]
-    exact hq.2
+  refine nodeStepOn_of_grow (fun L U hq _ _ hh ht => ⟨hh ▸ hq.1, hq.2.trans ht⟩)
+    fun L t c hc hn _ hq => ⟨fun e he => ?_, hq.2⟩
+  obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
+  exact (lockStep_iff.mp (lockStep_step (t := t) (AC.erase_anchored hb) rfl L.node.ac L.key
+    c hc)).1 (hq.1 he)
 
 set_option linter.unusedSectionVars false in
 /-- The AC clock arithmetic of the run: slot starts are multiples of `4ΔAC`. -/
@@ -298,64 +306,18 @@ theorem moved_step (r : (epbsSystem ep V).Run) (P0 : Local ep (Model.pubOf r.1))
     (hT0 : 0 ≤ T) (ok : Wire.Object (Model.pubOf r.1).n → Prop) :
     NodeStepOn ok (fun τ => τ = T)
       (fun L => Moved r P0 T L ∧ Grows P0 L ∧ Stamp P0 T L) := by
-  have HG := grows_step P0 ok (fun τ => τ = T)
-  have acStep : ∀ (L : Local ep (Model.pubOf r.1)) (nd : Goldilocks.NodeState (epbsAC (params L)))
-      (c : (epbsAC (params L)).Call), c ≠ .restart → AC.NodeChain (sp := params L) nd →
-      Moved r P0 T {L with node := nd} → Grows P0 {L with node := nd} →
-      Stamp P0 T {L with node := nd} →
-      Moved r P0 T {L with node := (Goldilocks.Node.acCall L.key nd T c).1} ∧
-        Stamp P0 T {L with node := (Goldilocks.Node.acCall L.key nd T c).1} := by
-    intro L nd c hc hn hq hg hst
-    obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
-    refine ⟨Moved.lockStep (L := {L with node := nd}) hq rfl hT0
-      (lockStep_step (AC.erase_anchored hb) rfl nd.ac L.key c hc) hg.1
-      (AC.nodeChain_acCall hn _ _ _), fun e he => ?_⟩
-    rcases step_heads_stamp (t := T) nd.ac (Goldilocks.Node.frame nd) L.key c hc e he with h | h
-    · exact hst e h
-    · exact Or.inr h
-  refine ⟨fun L U hc hs hq hk hn => ⟨hq.1.grow (by rw [hn]) (by rw [hn]) (by rw [hn]),
-      HG.frame L U hc hs hq.2.1 hk hn, by rw [stamp_iff, hn]; exact hq.2.2⟩,
-    fun L U hc hs hq hk hf hac => ?_,
-    fun L m hn hs hq hG hm => ?_,
-    fun L B hn hs hq hG hbind => ?_,
-    fun L a hn hs hq hG => ?_,
-    fun L t hn hs hq hG => ?_⟩
-  · obtain ⟨tal, dec, rcp, inp, blk, ha⟩ := hac
-    exact ⟨hq.1.grow (by rw [ha]) (by rw [ha]) (by rw [hf]),
-      HG.keep L U hc hs hq.2.1 hk hf ⟨tal, dec, rcp, inp, blk, ha⟩,
-      by rw [stamp_iff, ha]; exact hq.2.2⟩
-  · subst hG
-    obtain ⟨h1, h2⟩ := acStep L L.node (.message m) nofun hn hq.1 hq.2.1 hq.2.2
-    exact ⟨h1, HG.message L m hn hs hq.2.1 rfl hm, h2⟩
-  · subst hG
-    have hg := HG.block L B hn hs hq.2.1 rfl hbind
-    revert hg
-    unfold Goldilocks.Node.onBlock
-    split
-    · exact fun hg => ⟨hq.1, hg, hq.2.2⟩
-    split
-    · exact fun hg => ⟨hq.1, hg, hq.2.2⟩
-    rename_i fg' hfg
-    intro hg
-    have hr := (AC.nodeChain_iff.mp hn).1
-    have hT : fg'.tree = insert B L.node.fg.tree :=
-      (Goldilocks.Store.tree_grows _ _ _ L.node.fg hr).1 B fg' hfg
-    let L' : Local ep (Model.pubOf r.1) := {L with node := {L.node with fg := fg'}}
-    have hsub : L.node.fg.tree ⊆ L'.node.fg.tree := by
-      change L.node.fg.tree ⊆ fg'.tree
-      rw [hT]
-      exact Set.subset_insert _ _
-    obtain ⟨h1, h2⟩ := acStep L {L.node with fg := fg'} (.block B) nofun
-      (AC.nodeChain_fgBlock hn hfg hbind) (hq.1.grow rfl (fun _ h => h) hsub)
-      ⟨hq.2.1.1, hq.2.1.2.trans hsub⟩ hq.2.2
-    exact ⟨h1, hg, h2⟩
-  · have hsub : L.node.fg.tree ⊆ (Goldilocks.Node.onAttestation L.node a).1.fg.tree := by
-      change L.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
-      rw [(Goldilocks.Store.tree_grows _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).2 a]
-    exact ⟨hq.1.grow rfl (fun _ h => h) hsub, HG.attestation L a hn hs hq.2.1 hG, hq.2.2⟩
-  · subst hG
-    obtain ⟨h1, h2⟩ := acStep L L.node .tick nofun hn hq.1 hq.2.1 hq.2.2
-    exact ⟨h1, HG.tick L _ hn hs hq.2.1 rfl, h2⟩
+  refine nodeStepOn_of_grow (fun L U ⟨hq, hg, hst⟩ _ hl hh ht => ⟨hq.grow hl (by rw [hh]) ht,
+      ⟨hh ▸ hg.1, hg.2.trans ht⟩, by rw [stamp_iff, hh]; exact hst⟩)
+    fun L t c hc hn ht ⟨hq, hg, hst⟩ => ?_
+  subst ht
+  obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
+  have hs := lockStep_step (t := t) (AC.erase_anchored hb) rfl L.node.ac L.key c hc
+  refine ⟨Moved.lockStep (L := L) hq rfl hT0 hs hg.1 (AC.nodeChain_acCall hn _ _ _),
+    ⟨fun e he => (lockStep_iff.mp hs).1 (hg.1 he), hg.2⟩, fun e he => ?_⟩
+  rcases step_heads_stamp (t := t) L.node.ac (Goldilocks.Node.frame L.node) L.key c hc e he with
+    h | h
+  · exact hst e h
+  · exact Or.inr h
 
 end Consensus.EpbsGoldilocks.Compat
 

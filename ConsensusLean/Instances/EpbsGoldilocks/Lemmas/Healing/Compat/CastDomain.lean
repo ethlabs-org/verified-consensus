@@ -7,33 +7,18 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCutBounded
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # A frozen viable witness at a cast
 
@@ -53,14 +38,16 @@ open Goldilocks
 
 variable {sp : Goldilocks.AC.ACParams}
 
-/-- **Frozen cast-domain witness.** A high, frozen candidate has a frozen viable descendant
-if every high left entry lies below the candidate or below a frozen descendant of it. The
-descendant is either the candidate itself or one supplied by the left-entry premise. -/
-theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {S : Set (Beacon sp.n)} {P : Beacon sp.n}
+/-- **Frozen cast-domain witness from a high descendant.** A frozen candidate `P` with a frozen
+descendant `T` above height `H` has a frozen viable descendant if every high left entry lies below
+`P` or below a frozen descendant of it: the witness is `P`, `T`, or a block of the left-entry
+premise. -/
+theorem castWalkDomain_supported {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
+    (hr : st.Reachable acp₀) {S : Set (Beacon sp.n)} {P T : Beacon sp.n}
     (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hPS : eraseBlock P ∈ S)
-    {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {good : Beacon sp.n → Prop}
-    (hGood : good P)
+    (hT : T ∈ st.tree) (hPT : st.Anc P T) (hTS : eraseBlock T ∈ S)
+    {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {good : Beacon sp.n → Prop}
+    (hGood : good P) (hGoodT : good T)
     (hLeft : ∀ E ∈ st.tree, ∀ C ∈ st.tree, (st.σ E.root).Th = E.root →
       H + 1 ≤ (st.σ E.root).h → st.Anc E C → (st.σ E.root).h < (st.σ C.root).h →
       st.Anc E P ∨ ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧ st.Anc E W) :
@@ -73,6 +60,7 @@ theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header s
       ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧
         eraseBlock W ∈ (eraseFrame st.toFrame).viableHeads :=
     ⟨W, hW, hWS, hgW, hPW, W, ⟨hW, hFP.trans hPW, hvW⟩, rfl⟩
+  have hPTh := Healing.h_le_of_store_anc hr hPT
   by_cases hm : st.hmax ≤ (st.σ P.root).h
   · exact pack P hP hPS hGood .refl (Or.inl hm)
   obtain ⟨-, hJ, -, ⟨K, hK, hKJ, hKhj⟩, -, ⟨X, hX, hXh⟩, -⟩ :=
@@ -85,6 +73,8 @@ theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header s
       · exact Or.inr ⟨by omega, Or.inl hgap⟩
     by_cases hnear : st.hmax - 1 ≤ (st.σ P.root).h
     · exact pack P hP hPS hGood .refl (viable P hnear)
+    by_cases hlow : st.hmax ≤ H + 1
+    · exact pack T hT hTS hGoodT hPT (viable T (by omega))
     obtain ⟨E, hE, hEX, hEh, hET⟩ :=
       Store.entry_at_height _ _ hr hX (h := st.hmax - 1) (by omega) (by omega)
     rcases hLeft E hE X hX hET (by omega) hEX (by omega) with hep | ⟨W, hw, hws, hg, hpw, hew⟩
@@ -92,20 +82,36 @@ theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header s
       omega
     · have := Healing.h_le_of_store_anc hr hew
       exact pack W hw hws hg hpw (viable W (by omega))
-  · have hjH : H + 1 ≤ st.hj := by omega
-    obtain ⟨J, hJ', hJr, hJK, hjcase⟩ := Store.J_entry_hj _ _ hr hK
+  · obtain ⟨J, hJ', hJr, hJK, hjcase⟩ := Store.J_entry_hj _ _ hr hK
     obtain rfl : J = st.J := hinj hJ' hJ (hJr.trans hKJ)
-    rcases hjcase with ⟨-, hz⟩ | ⟨hJh, hJT⟩
-    · omega
     have viable (W : Beacon sp.n) (hJW : st.Anc st.J W) : st.IsViable W := by
       have := Healing.h_le_of_store_anc hr hJW
       by_cases hw : st.hmax ≤ (st.σ W.root).h
       · exact Or.inl hw
       · exact Or.inr ⟨by omega, Or.inr hJW⟩
+    by_cases hlow : st.hj ≤ H
+    · exact pack T hT hTS hGoodT hPT (Or.inl (by omega))
+    rcases hjcase with ⟨-, hz⟩ | ⟨hJh, hJT⟩
+    · omega
     have hKh := ProtocolBlocks.hj_lt_h hr hK
     rcases hLeft st.J hJ K hK hJT (by omega) hJK (by omega) with hjp | ⟨W, hw, hws, hg, hpw, hjw⟩
     · exact pack P hP hPS hGood .refl (viable P hjp)
     · exact pack W hw hws hg hpw (viable W hjw)
+
+/-- **Frozen cast-domain witness.** A high, frozen candidate has a frozen viable descendant
+if every high left entry lies below the candidate or below a frozen descendant of it. The
+descendant is either the candidate itself or one supplied by the left-entry premise. -/
+theorem castWalkDomain {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
+    (hr : st.Reachable acp₀) {S : Set (Beacon sp.n)} {P : Beacon sp.n}
+    (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hPS : eraseBlock P ∈ S)
+    {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {good : Beacon sp.n → Prop}
+    (hGood : good P)
+    (hLeft : ∀ E ∈ st.tree, ∀ C ∈ st.tree, (st.σ E.root).Th = E.root →
+      H + 1 ≤ (st.σ E.root).h → st.Anc E C → (st.σ E.root).h < (st.σ C.root).h →
+      st.Anc E P ∨ ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧ st.Anc E W) :
+    ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧
+      eraseBlock W ∈ (eraseFrame st.toFrame).viableHeads :=
+  castWalkDomain_supported hr hP hFP hPS hP .refl hPS hPh hGood hGood hLeft
 
 /-- When every certificate has a row in `G`, a high self-entry of a chain that advanced past its
 height has a row in `G` on its exact root. -/
@@ -150,20 +156,22 @@ theorem cast_frozen_line {st : Store sp.toParams (Header sp.n)} {acp₀ : Header
   exact ⟨hS B₀ hB₀.1 hB₀.2 (hBP₀.mono (fun _ h => h.1)), hFB,
     eraseBlock W, hWS, hWv, anc_erase (onLine W hPW)⟩
 
-/-- **The frozen line supplies the recorded walk domain.** Only high rows in `G` matter for
-the FG witness. A row whose entry is not below `P` must supply a frozen common descendant.
-The FULL checks on the already frozen line are independent of this FG argument. -/
-theorem walkDomain_of_frozen_rows {st : Store sp.toParams (Header sp.n)}
-    {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop} (hG : st.CertRows G)
-    {P : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
-    {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {A : State sp.n} {t : Time} :
+/-- **The frozen line supplies the recorded walk domain**, for a candidate `P` with a high frozen
+descendant `T`. Only high rows in `G` matter for the FG witness. A row whose entry is not below `P`
+must supply a frozen common descendant. The FULL checks on the already frozen line are independent
+of this FG argument. -/
+theorem walkDomain_of_frozen_rows_supported
+    {st : Store sp.toParams (Header sp.n)}
+    {acp₀ : Header sp.n} (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop}
+    (hG : st.CertRows G)
+    {P T : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hT : T ∈ st.tree)
+    (hPT : st.Anc P T) {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {A : State sp.n} {t : Time} :
     let Φ := eraseFrame st.toFrame
     let s := sp.slot t
     let f := Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp s)
     let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root, .pending⟩ < f ∨
       ∃ C ∈ Φ.tree, C.slot = s ∧ Φ.Anc B C}
-    (∀ B ∈ st.tree, st.Anc st.F B → st.Anc B P → eraseBlock B ∈ S) →
+    (∀ B ∈ st.tree, st.Anc st.F B → st.Anc B P → eraseBlock B ∈ S) → eraseBlock T ∈ S →
     (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
       ∀ E ∈ st.tree, E.root = att.T → ¬ st.Anc E P →
         ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ st.Anc P W ∧ st.Anc E W) →
@@ -173,9 +181,10 @@ theorem walkDomain_of_frozen_rows {st : Store sp.toParams (Header sp.n)}
     ∀ a d, (AC.walk sp A Φ t false).1.tallies.head?.bind Tally.walkDomain = some (a, d) →
       ∀ x, Extends Φ ⟨Φ.F.root, .pending⟩ x →
         Extends Φ x ⟨(eraseBlock P).root, .pending⟩ → d x := by
-  intro Φ s f S hLine hRow hFull
+  intro Φ s f S hLine hTS hRow hFull
   obtain ⟨W, -, hWS, -, hPW, hWv⟩ :=
-    castWalkDomain hr hP hFP (hLine P hP hFP .refl) hPh (good := fun _ => True) trivial (by
+    castWalkDomain_supported hr hP hFP (hLine P hP hFP .refl) hT hPT hTS hTh
+      (good := fun _ => True) trivial trivial (by
       intro E hE C hC hET hEh hEC hlt
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
@@ -224,14 +233,8 @@ theorem cast_frozen_witness_of_counted (hv : (epbsSystem ep V).Valid r)
         ((params (Reads.atCut r v j)).slot q.time)) := by
   have hcoh := heldBlocks_coherent hv hnc
   have held : st.tree ⊆ HeldBlocks r := fun _ h => mem_heldBlocks.mpr ⟨_, _, hhi h⟩
-  have localAnc {X Y : Beacon (Fintype.card V)} (h : Goldilocks.Anc (HeldBlocks r) X Y)
-      (hY : Y ∈ st.tree) : st.Anc X Y := by
-    induction h with
-    | refl => exact .refl
-    | tail _ he ih =>
-      obtain ⟨Z, hZ, hZr⟩ := Consensus.EpbsGoldilocks.Store.parent_held hr hY he.2.2
-      obtain rfl := hcoh.1 (held hZ) he.1 hZr
-      exact (ih hZ).tail ⟨hZ, hY, he.2.2⟩
+  have localAnc {X Y : Beacon (Fintype.card V)} :=
+    storeAnc_of_held_anc (X := X) (Y := Y) hcoh hr held
   have hPL' : Goldilocks.Anc (HeldBlocks r) P L := by
     rcases rootsComparable_iff.mp hPL L hL rfl P (held hP) rfl with h | h
     · exact (hEP (localAnc (hEL.trans h) hP)).elim
@@ -265,9 +268,10 @@ theorem cast_frozen_witness_of_counted (hv : (epbsSystem ep V).Valid r)
     cast_pending_stamp_of_early_cut hv (head_cast_sends hv hq ha).1.2.1 hkj hLk
       (hkt.trans_eq hfreeze.symm) hKeep⟩
 
-/-- **The recorded domain at an honest HEAD cast.** Earlier row sources relay before freeze;
-same-slot rows can instead use a current-slot carrier in the actual cast store. -/
-theorem cast_walk_domain_of_rows (hv : (epbsSystem ep V).Valid r)
+/-- **The recorded domain at an honest HEAD cast**, for a candidate `P` with a high descendant `T`
+that an honest node held early. Earlier row sources relay before freeze; same-slot rows can instead
+use a current-slot carrier in the actual cast store. -/
+theorem cast_walk_domain_of_rows_supported (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -283,7 +287,12 @@ theorem cast_walk_domain_of_rows (hv : (epbsSystem ep V).Valid r)
     {l : Nat} (hl : l < a.slot)
     (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
       P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC)
-    {H : Nat} (hPh : H + 1 ≤ (st.σ P.root).h) {G : FG.Att (Fintype.card V) → Prop}
+    {T : Beacon (Fintype.card V)} (hT : T ∈ st.tree) (hPT : st.Anc P T)
+    (hFTpre : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F T)
+    {lT : Nat} (hlT : lT < a.slot)
+    (hTx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
+      T ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * lT + r.1.ΔAC)
+    {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {G : FG.Att (Fintype.card V) → Prop}
     (hG : st.CertRows G)
     {Q : Lock → Nat → Prop} (hC : CountedBefore r Q)
     (hrows : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
@@ -307,6 +316,9 @@ theorem cast_walk_domain_of_rows (hv : (epbsSystem ep V).Valid r)
   have hjl := (head_cast_sends hv hq ha).1.2.1
   obtain ⟨k, hkj, hPk, hkt⟩ := line_stored_before_cast_freeze hv hnet hvh hjz hq ha hg hl hx hFpre
   have hkf := hkt.trans_eq hfreeze.symm
+  obtain ⟨kT, hkTj, hTk, hkTt⟩ :=
+    line_stored_before_cast_freeze hv hnet hvh hjz hq ha hg hlT hTx hFTpre
+  have hkTf := hkTt.trans_eq hfreeze.symm
   have hPs : P.slot < a.slot := by
     obtain ⟨x, i, hi, -, hPi, hti⟩ := hx
     have hb := Family.lockSlot_atCut r hv x hi l (by
@@ -328,10 +340,12 @@ theorem cast_walk_domain_of_rows (hv : (epbsSystem ep V).Valid r)
   have hfull := cast_full_checks_of_early_cut hv hq ha (by omega) hkj hPk hPs
     hKeep hEnv hObs hkf hroot
   rw [hf] at hfull ⊢
-  refine walkDomain_of_frozen_rows hr hG hP hFP hPh ?_ ?_ hfull
+  refine walkDomain_of_frozen_rows_supported hr hG hP hFP hT hPT hTh ?_ ?_ ?_ hfull
   · intro B hB hFB hBP
     have hBk := anc_stored hv v (show k ≤ j + 1 by omega) hPk (hBP.mono hhi)
     exact ⟨⟨B, ⟨hB, hFB⟩, rfl⟩, Or.inl (cast_pending_stamp_of_early_cut hv hjl hkj hBk hkf hKeep)⟩
+  · exact ⟨⟨T, ⟨hT, hFP.trans hPT⟩, rfl⟩,
+      Or.inl (cast_pending_stamp_of_early_cut hv hjl hkTj hTk hkTf hKeep)⟩
   · intro Y hY att hatt hah hH E hE hEr hEP
     obtain ⟨L, n, hnj, hLn, -, hCase, T, hT, hTr, O, hO, hOr, hTO⟩ := hrows Y hY att hatt hah hH
     rcases hCase with hLt | ⟨T', hT', hT'r, hfrozen⟩
@@ -708,14 +722,8 @@ theorem deadline_cast_carrier (hv : (epbsSystem ep V).Valid r)
     st.Anc E P ∨ ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc E W ∧ st.Anc P W := by
   have hcoh := heldBlocks_coherent hv hnc
   have hsub : st.tree ⊆ HeldBlocks r := fun _ h => mem_heldBlocks.mpr ⟨_, _, hhi h⟩
-  have localAnc {A B : Beacon (Fintype.card V)} (h : Goldilocks.Anc (HeldBlocks r) A B)
-      (hB : B ∈ st.tree) : st.Anc A B := by
-    induction h with
-    | refl => exact .refl
-    | tail _ he ih =>
-      obtain ⟨X, hX, hXr⟩ := Consensus.EpbsGoldilocks.Store.parent_held hr hB he.2.2
-      obtain rfl := hcoh.1 (hsub hX) he.1 hXr
-      exact (ih hX).tail ⟨hX, hB, he.2.2⟩
+  have localAnc {X Y : Beacon (Fintype.card V)} :=
+    storeAnc_of_held_anc (X := X) (Y := Y) hcoh hr hsub
   rcases rootsComparable_iff.mp hOP O hO rfl P (hsub hP) rfl with h | hPO
   · exact Or.inl (localAnc (hEO.trans h) hP)
   right
@@ -1073,8 +1081,8 @@ theorem castWalkDomain_of_drained (hv : (epbsSystem ep V).Valid r)
   have hAnc : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key a.signer) j).node.fg.F P :=
     Goldilocks.Anc.mono hStore (hFpre.trans hFP')
   obtain ⟨-, hKeep, hEnv, hObs⟩ := castState_keeps hA
-  exact cast_walk_domain_of_rows hv hnc hD.reset.net hq hqa hHon hjz hg hr hf hlo hhi
-    hP hFP hAnc hl hEarly
+  exact cast_walk_domain_of_rows_supported hv hnc hD.reset.net hq hqa hHon hjz hg hr hf hlo hhi
+    hP hFP hAnc hl hEarly hP .refl hAnc hl hEarly
     (cast_high_of_highAt hv hnc (j := j) hr hhi hP hHigh)
     (hD.bound.certRows_before hv (emittedAt_lt_length hv ha) hHon hr hhi) hC
     (fun Y hY att hatt h hH => hRows Y hY att hatt (h hH) hH) hLines hKeep hEnv hObs

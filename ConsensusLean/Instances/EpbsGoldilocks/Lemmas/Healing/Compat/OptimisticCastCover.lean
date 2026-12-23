@@ -1,24 +1,13 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Votes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusFirst
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
@@ -295,9 +284,7 @@ theorem views_seat_unique (hv : (epbsSystem ep V).Valid r)
     (hc' : c' ∈ (AC.views (params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
       false).held) (hk' : c'.signer = c.signer) : c' = c := by
   have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
-  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := by
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hjl]
-    exact ((show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)).2
+  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := (evtTime_bounds hv hjl).2
   have honest : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) :=
     fun hf => hck (r.2.point.faultyAt_mono hjH hf)
   have once := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)
@@ -322,9 +309,7 @@ theorem views_held_emitted (hv : (epbsSystem ep V).Valid r)
       false).held) (hck : r.2.point.HonestAt (r.2.key c.signer) r.2.horizon) :
     ∃ jc, EmittedAt r c jc := by
   have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
-  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := by
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hjl]
-    exact ((show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)).2
+  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := (evtTime_bounds hv hjl).2
   have honest : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) :=
     fun hf => hck (r.2.point.faultyAt_mono hjH hf)
   have once := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)
@@ -413,77 +398,6 @@ theorem optSupporter_relayed (hv : (epbsSystem ep V).Valid r) {g z : Time}
   · obtain ⟨c₁, c₂, h12, h1, h2, hk1, hk2, hs1', hs2', ⟨u₁, hu₁, hm1⟩, u₂, hu₂, hm2⟩ := h
     exact Or.inr ⟨c₁, c₂, h12, h1, h2, hk1, hk2, hs1', hs2', ⟨u₁, hu₁, hm1⟩, u₂, hu₂, hm2⟩
 
-open Family in
-/-- `readEnvelope_before_successor` from the cut `i` itself: the source need only be honest at
-`cutTime i`, with `i ≤` the run length, so a read's own next cut serves. -/
-private theorem readEnvelope_before_cast (hv : (epbsSystem ep V).Valid r)
-    {g z : Time} (hnet : NetService r g z) {w : V} {i j s : Nat}
-    {b : HeadVote (Fintype.card V)} (hil : i ≤ r.2.events.length)
-    (hi : r.2.point.HonestAt w (r.2.cutTime i)) (hg : g ≤ 4 * r.1.ΔAC * s)
-    (hb : EmittedAt r b j) (hbs : b.slot = s + 1) (hjz : r.2.cutTime (j + 1) ≤ z)
-    {P : Envelope (Fintype.card V)} {u : Time}
-    (hP : (P, u) ∈ (Reads.atCut r w i).node.ac.envelopes)
-    (hu : u < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC) :
-    ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
-      (P, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.envelopes := by
-  obtain ⟨m, hm, hmu, hmP⟩ := envelope_receipt_cut r.2 hv w hil hP
-  obtain ⟨e, he, heP⟩ := envelope_admitted hv w ⟨u, hmP⟩
-  have heu : evtTime r e ≤ u :=
-    (cutTime_le hv (Nat.succ_le_of_lt he) (hm.trans hil)).trans_eq hmu
-  have hHon : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (cutTime_le hv (by omega) hil) hf)
-  obtain ⟨Q, hQ, hQb, hQh⟩ := emittedAt_iff.mp hb
-  obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
-  have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩
-  have hrs := head_cast_restarts hv hQ hQb
-  rw [hbs, Nat.add_sub_cancel] at hrs
-  have hΔ := r.1.ΔAC_pos
-  have hD := deadline_le (r := r) (y := r.2.key b.signer) (k := j)
-    (τ := max (evtTime r e) g) (δ := r.1.ΔAC) hrs
-  have hEarly : max (max (evtTime r e) g) (4 * r.1.ΔAC * s) <
-      4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
-    max_lt (max_lt (heu.trans_lt hu) (by linarith)) (by linarith)
-  rw [hbs] at hlow
-  push_cast at hlow
-  exact envelope_held_before_of_max hv hnet hHon heP (ht ▸ hQh) hCall hjz
-    (by linarith) (by linarith)
-
-open Family in
-/-- `readBlock_before_successor` from the cut `i` itself (see `readEnvelope_before_cast`). -/
-private theorem readBlock_before_cast (hv : (epbsSystem ep V).Valid r)
-    {g z : Time} (hnet : NetService r g z) {w : V} {i j s : Nat}
-    {b : HeadVote (Fintype.card V)} (hil : i ≤ r.2.events.length)
-    (hi : r.2.point.HonestAt w (r.2.cutTime i)) (hg : g ≤ 4 * r.1.ΔAC * s)
-    (hb : EmittedAt r b j) (hbs : b.slot = s + 1) (hjz : r.2.cutTime (j + 1) ≤ z)
-    {B : Beacon (Fintype.card V)} {e : Nat} (he : e < i) (hB : AcceptAt r w e B)
-    (hearly : evtTime r e < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC)
-    (ha : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key b.signer) j).node.fg.F B) :
-    ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
-      (eraseBlock B, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.blocks := by
-  have hHon : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (cutTime_le hv (by omega) hil) hf)
-  obtain ⟨Q, hQ, hQb, hQh⟩ := emittedAt_iff.mp hb
-  obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
-  have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩
-  have hrs := head_cast_restarts hv hQ hQb
-  rw [hbs, Nat.add_sub_cancel] at hrs
-  have hΔ := r.1.ΔAC_pos
-  have hEarly : max (max (evtTime r e) g) (4 * r.1.ΔAC * s) + r.1.ΔAC <
-      4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
-    have := max_lt (max_lt hearly (show g < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC by linarith))
-      (show 4 * r.1.ΔAC * s < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC by linarith)
-    linarith
-  rw [hbs] at hlow
-  push_cast at hlow
-  obtain ⟨k, hkj, hkB, hkt⟩ := hnet.block w e B hHon (Or.inl hB) _ j (ht ▸ hQh) hCall hjz
-    ((deadline_le (r := r) hrs).trans (by linarith)) ha
-  have hkt' : evtTime r k < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC :=
-    hkt.trans_le ((deadline_le (r := r)
-      (fun l hl hRst => hrs l (hl.trans hkj) hRst)).trans hEarly.le)
-  have hk : k < j := lt_of_le_of_ne hkj fun h => by subst k; linarith
-  obtain ⟨t, hB, htime⟩ := stored_block_entry hv _ hkB.1 hk (accept_tree hv hkB)
-  exact ⟨t, htime.trans_lt hkt', hB⟩
-
 /-- The count of a three-quarter cover: participants outside a cover `S` of a committee `sel`,
 or in it but faulty (`Fs`, fewer than half), are fewer than `S`, and `S` is half the committee. -/
 theorem quorum_count {N C : Nat} (sel S Fs bad : Finset (Fin N)) (hsel : sel.card = C)
@@ -544,12 +458,7 @@ private theorem optSupporter_cover (hv : (epbsSystem ep V).Valid r)
   -- `T` is above `P`
   have hyc : RunExtends r y c.target :=
     runExtends_trans hyx (runExtends_of_tally hv hj'l hv₀ hq' hcx)
-  obtain ⟨C₀, -, hext⟩ := runExtends_iff.mp hyc
-  have hext' : Extends ⟨HonestBlocks r, C₀, ∅⟩ ⟨P.root, y.status⟩ c.target := by
-    rw [hPy]; exact hext
-  obtain ⟨C, hC, hCr, hPC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, C₀, ∅⟩) hinj hP hext'
-  obtain rfl : C = T := hinj hC hTH (hCr.trans hTr.symm)
-  have hPT : Goldilocks.Anc (HonestBlocks r) P C := hPC
+  have hPT := honest_anc_of_runExtends hv hnc hyc hP hPy hTH hTr
   -- the read is early
   obtain ⟨-, htime, -⟩ := AC.optTally_iff.mp (optimistic_event hv v₀ hq' hk')
   have hτ0 : evtTime r j' < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC := by
@@ -559,14 +468,14 @@ private theorem optSupporter_cover (hv : (epbsSystem ep V).Valid r)
   have hbs : a.slot = (a.slot - 1) + 1 := by omega
   obtain ⟨-, -, -, -, -, -, -, -, hFP, -⟩ := castStore_facts hv hnc hq hqa hqh hP hb hbr
   -- the block entry at the voter
-  have hent : ∃ u, (eraseBlock C, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
+  have hent : ∃ u, (eraseBlock T, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
       u < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC := by
     rcases tree_first v₀ hT with h0 | ⟨i, hi, hn, hP1⟩
-    · have h0' : C ∈ (Reads.atCut r (r.2.key a.signer) 0).node.fg.tree := h0
+    · have h0' : T ∈ (Reads.atCut r (r.2.key a.signer) 0).node.fg.tree := h0
       obtain ⟨u, hu⟩ := (blockCorrespondence_iff.mp
-        (blockCorrespondence_atCut r (r.2.key a.signer) 0)).1 C h0'
+        (blockCorrespondence_atCut r (r.2.key a.signer) 0)).1 T h0'
       have hu0 : u = 0 := by
-        change (eraseBlock C, u) ∈
+        change (eraseBlock T, u) ∈
           [((params (Reads.atCut r (r.2.key a.signer) 0)).toParams.genesisBlock
             (epbsAC (params (Reads.atCut r (r.2.key a.signer) 0))).genesisPayload,
             (0 : Time))] at hu
@@ -574,25 +483,26 @@ private theorem optSupporter_cover (hv : (epbsSystem ep V).Valid r)
       subst hu0
       exact ⟨0, blocks_persist hv _ (Nat.zero_le j) hu, by positivity⟩
     · obtain ⟨hacc, -⟩ := new_block hv v₀ hn hP1
-      obtain ⟨t, ht, hm⟩ := readBlock_before_cast hv hnet (Nat.succ_le_of_lt hj'l) hv₀ hg ha hbs
+      obtain ⟨-, t, ht, hm⟩ := readBlock_before_successor hv hnet (Nat.succ_le_of_lt hj'l) hv₀ hg ha
+        hbs
         hjz hi hacc ((cutTime_le hv (by omega) (by omega)).trans_lt hτ0) (hFP.trans hPT)
       exact ⟨t, hm, ht⟩
   obtain ⟨u, hu, huF⟩ := hent
   refine ballot_cover hv hnc ha hq hqa hqh hA hP hb hbr ha1 hcs hpool hTH hTr hPT
-    ⟨hB₁s, hB₁sh⟩ ⟨⟨eraseBlock C, u, hu, hTr, huF⟩, fun hf => ?_⟩
+    ⟨hB₁s, hB₁sh⟩ ⟨⟨eraseBlock T, u, hu, hTr, huF⟩, fun hf => ?_⟩
   obtain ⟨E, w, hE, B, w', hB, hBr, hBind⟩ := hfull hf
   -- the binding block is `C`
   have hbc := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v₀ (j' + 1))).2.1
-  have hBind' : E.Binds (eraseBlock C) id := by
+  have hBind' : E.Binds (eraseBlock T) id := by
     rcases hB with hB | hB
     · obtain ⟨D, hD, rfl⟩ := hbc B w' hB
-      obtain rfl : D = C := hinj (hsub hD) hTH (hBr.trans hTr.symm)
+      obtain rfl : D = T := hinj (hsub hD) hTH (hBr.trans hTr.symm)
       exact hBind
     · obtain ⟨D, hD, hDe⟩ := hbc _ w' hB
       have hDr : D.root = B.root := by
         have := congrArg Goldilocks.Block.root hDe
         exact this
-      obtain rfl : D = C := hinj (hsub hD) hTH (hDr.trans (hBr.trans hTr.symm))
+      obtain rfl : D = T := hinj (hsub hD) hTH (hDr.trans (hBr.trans hTr.symm))
       have h : E.Binds (eraseBlock B) id := hBind
       rwa [← hDe] at h
   -- the envelope at the voter
@@ -601,9 +511,10 @@ private theorem optSupporter_cover (hv : (epbsSystem ep V).Valid r)
   have hw : w < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC := by
     rw [← hmw']
     exact (cutTime_le hv hm (Nat.succ_le_of_lt hj'l)).trans_lt hτ0
-  obtain ⟨t, ht, hEt⟩ := readEnvelope_before_cast hv hnet (Nat.succ_le_of_lt hj'l) hv₀ hg ha hbs
+  obtain ⟨t, ht, hEt⟩ := readEnvelope_before_successor hv hnet (Nat.succ_le_of_lt hj'l) hv₀ hg ha
+    hbs
     hjz hE hw
-  exact ⟨eraseBlock C, E, u, hu, hTr, hBind', t, ht, hEt⟩
+  exact ⟨eraseBlock T, E, u, hu, hTr, hBind', t, ht, hEt⟩
 
 /-- **An optimistic read's supporters in a later cast's views** (the optimistic writer's quorum
 relayed to the voter). For an honest optimistic read `q'` of slot `a.slot − 1` selecting `x`,
@@ -738,10 +649,7 @@ theorem optimistic_cast_cover (hv : (epbsSystem ep V).Valid r)
     obtain ⟨c, hcm, rfl⟩ := Finset.mem_image.mp hk
     have h := hRP.seated hv c (Finset.mem_union_right _ (hsupp c hcm).1)
     rwa [hqs] at h
-  have hcard : (r.2.sel (.c1 (a.slot - 1))).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
-    change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
+  have hcard := Compat.headCommittee_card hv (a.slot - 1)
   have hta := (emittedAt_time hv ha).1
   have hcast : (4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC : Time) ≤ z := by
     have h1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega

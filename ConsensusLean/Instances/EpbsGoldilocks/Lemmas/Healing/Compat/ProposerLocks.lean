@@ -47,17 +47,18 @@ theorem writtenBy_optimistic_of_early (hv : (epbsSystem ep V).Valid r) {l : Lock
 
 /-- **The proposer's locks of the previous slot are comparable with an earlier fast lock of that
 slot.** Let `C` be proposed at event `i` with `0 < C.slot`, its proposer `v` honest at the cut
-before the event, and `x` a lock of slot `C.slot − 1` held, fast, by a node honest at a cut `n`
-before `ts(C.slot)`, of slot at least `σ`, under the committee bound from `σ`. At the proposal read
-`L` of `v` at `t = ts(C.slot)`, every lock of `eraseState L.node.ac` of slot at least
-`slot t − 1` rooted in the erased frame `Φ` is comparable with `x`'s target in `Φ`, when `x`'s
-target is rooted in `Φ`. No lock of the read is of slot `C.slot` or later. -/
-theorem proposerLocks_comparable_fast (hv : (epbsSystem ep V).Valid r)
+before the event, and `x` a lock of slot `C.slot − 1` that an honest optimistic read wrote, of slot
+at least `σ`, under the committee bound from `σ`. At the proposal read `L` of `v` at
+`t = ts(C.slot)`, every lock of `eraseState L.node.ac` of slot at least `slot t − 1` rooted in the
+erased frame `Φ` is comparable with `x`'s target in `Φ`, when `x`'s target is rooted in `Φ`. No lock
+of the read is of slot `C.slot` or later. -/
+theorem proposerLocks_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} (hF : CommitteeHonestHalf r σ)
     {i : Nat} {C : Beacon (Fintype.card V)} (hP : Proposed ep r i C) (hC : 0 < C.slot)
     (hvi : r.2.point.HonestAt (r.2.key C.proposer) (r.2.cutTime i))
-    {x : Lock} {n : Nat} (hx : HonestFastLock r σ x n) (hxs : x.slot = C.slot - 1)
-    (hxn : r.2.cutTime n < 4 * r.1.ΔAC * C.slot) :
+    {x : Lock} {n : Nat} {v₁ : V} {j₁ : Nat} {q₁ : Tally (Fintype.card V)} {x₁ : Node}
+    (hw₁ : WrittenBy r x n v₁ j₁ q₁ x₁) (hk₁ : q₁.kind = .optimistic) (hσ : σ ≤ x.slot)
+    (hxs : x.slot = C.slot - 1) :
     let v := r.2.key C.proposer
     let t : Time := 4 * r.1.ΔAC * C.slot
     let L := proposalRead ep r i v t
@@ -89,8 +90,6 @@ theorem proposerLocks_comparable_fast (hv : (epbsSystem ep V).Valid r)
   have hls' : l.slot = s := by omega
   -- Writers of both locks are optimistic.
   obtain ⟨v₂, j₂, q₂, x₂, hw₂, -⟩ := lock_writer_atCut hv hil.le hvi hl'
-  obtain ⟨hn, w, hwn, hxl, -, hσ⟩ := honestFastLock_iff.mp hx
-  obtain ⟨v₁, j₁, q₁, x₁, hw₁, -⟩ := lock_writer_atCut hv hn hwn hxl
   have hk₂ : q₂.kind = .optimistic := by
     refine writtenBy_optimistic_of_early hv hw₂ ?_
     have hj := (writtenBy_iff.mp hw₂).1
@@ -99,15 +98,6 @@ theorem proposerLocks_comparable_fast (hv : (epbsSystem ep V).Valid r)
     push_cast
     rw [hti, ht] at *
     push_cast at h1 ⊢
-    linarith
-  have hk₁ : q₁.kind = .optimistic := by
-    refine writtenBy_optimistic_of_early hv hw₁ ?_
-    have hj := (writtenBy_iff.mp hw₁).1
-    have h1 := cutTime_le hv (show j₁ + 1 ≤ n by omega) hn
-    rw [hxs, hs]
-    push_cast
-    rw [hs] at hxn
-    push_cast at hxn
     linarith
   have hH : 4 * r.1.ΔAC * x.slot ≤ r.2.horizon := by
     rw [hxs, hs]

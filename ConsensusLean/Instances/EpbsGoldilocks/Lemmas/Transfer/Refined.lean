@@ -493,6 +493,13 @@ theorem proposalRead_fg_eq_atCut {V : Type} [Fintype V] [DecidableEq V]
     · exact ⟨rfl, rfl⟩
   · rw [ite_eq_right hsel]; rfl
 
+/-- `proposalRead_fg_eq_atCut` at the start of a positive slot. -/
+theorem proposalRead_fg_of_pos {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
+    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) {c : Nat} (hc : 0 < c) :
+    (proposalRead ep r i v (4 * r.1.ΔAC * c)).node.fg = (Reads.atCut r v i).node.fg := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hc.ne'
+  exact proposalRead_fg_eq_atCut r v i k
+
 /-- In a Healthy run after GST, the block relay row gives acceptance strictly
 before the slot's first AC deadline. An honest recipient's restarts are at or before GST. -/
 theorem proposal_accepted_before_deadline {V : Type} [Fintype V] [DecidableEq V]
@@ -1375,50 +1382,6 @@ theorem deadline_ptc_of_relay {V : Type} [Fintype V] [DecidableEq V]
     simpa only [hhSlot, slotStart] using deadline_cast_is_tick hv hr.healthy hq hh hg' (by omega)
       hdl
   exact deadline_ptc_of_tick hv hnet hQ hQs hj (hQs ▸ ht ▸ hy) (hQs ▸ ht ▸ hz) hg hri hrj hpre hpost
-
-/-- A strict majority of singleton resolved votes above the chosen child
-supplies the comparison even if the proposer skipped the edge. -/
-theorem skipped_child_best_of_majority {sp : Goldilocks.AC.ACParams} {Φ : Frame sp.n}
-    (hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) {B C : Beacon sp.n} {st : Status}
-    (hB : B ∈ Φ.tree) (hC : C ∈ Φ.tree) (hBind : ChildBinds B C st) {V : Declaration sp.n Node}
-    (H : Finset (Fin sp.n)) (hH : H ⊆ V.participants) (hMaj : V.participants.card < 2 * H.card)
-    (hVotes : ∀ k ∈ H, ∃ a ∈ V.held, a.signer = k ∧ a ∈ V.support ∧
-      Extends Φ ⟨C.root, .pending⟩ a.target ∧ ∀ a' ∈ V.held, a'.signer = k → a' = a) :
-    let score (D : Beacon sp.n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
-    V.participants.card < 2 * score C ∧
-      ∀ D ∈ Φ.tree, ChildBinds B D st → D ≠ C → score D < score C := by
-  classical
-  dsimp only
-  have hCover k (hk : k ∈ H) : k ∈ V.participants ∧
-      (1 < (V.held.filter fun a => a.signer = k).card ∨
-        ∃ a ∈ V.held, a.signer = k ∧ a ∈ V.support ∧ Extends Φ ⟨C.root, .pending⟩ a.target) := by
-    obtain ⟨a, ha, hk', hs, hx, _⟩ := hVotes k hk
-    exact ⟨hH hk, Or.inr ⟨a, ha, hk', hs, hx⟩⟩
-  have hCscore :=
-    (AC.score_bounds_cover (sp := sp) hRoot H hCover (x := ⟨C.root, .pending⟩)).1 .refl
-  have hcards := Finset.card_sdiff_add_card_inter V.participants H
-  rw [Finset.inter_eq_right.mpr hH] at hcards
-  have hBad : (V.participants.filter fun k => k ∉ H ∨
-      1 < (V.held.filter fun a => a.signer = k).card) = V.participants \ H := by
-    ext k
-    simp only [Finset.mem_filter, Finset.mem_sdiff]
-    refine and_congr_right (fun _ => ⟨?_, Or.inl⟩)
-    rintro (hn | he)
-    · exact hn
-    · intro hk
-      obtain ⟨a, _, _, _, _, hu⟩ := hVotes k hk
-      exact (not_lt_of_ge (Finset.card_le_one.mpr fun b hb c hc =>
-        (hu b (Finset.mem_filter.mp hb).1 (Finset.mem_filter.mp hb).2).trans
-          (hu c (Finset.mem_filter.mp hc).1 (Finset.mem_filter.mp hc).2).symm)) he
-  refine ⟨by omega, fun D hD hBD hDC => ?_⟩
-  have hOff : ¬ Extends Φ ⟨D.root, .pending⟩ ⟨C.root, .pending⟩ := fun h =>
-    hDC (child_unique hRoot hB hD hC hBD hBind h .refl)
-  have hOff' : ¬ Extends Φ ⟨C.root, .pending⟩ ⟨D.root, .pending⟩ := fun h =>
-    hDC (child_unique hRoot hB hD hC hBD hBind .refl h)
-  have hDscore :=
-    (AC.score_bounds_cover (sp := sp) hRoot H hCover (x := ⟨D.root, .pending⟩)).2 hOff hOff'
-  rw [hBad] at hDscore
-  omega
 
 end Consensus.EpbsGoldilocks
 

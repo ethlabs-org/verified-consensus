@@ -20,16 +20,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Slow-lock provenance and carry -/
 
@@ -641,16 +638,9 @@ theorem slowCarry_support_stamp {V : Type} [Fintype V] [DecidableEq V]
     (ht : (eraseBlock B, t) ∈ (Reads.atCut r w i).node.ac.blocks) :
     ∃ e < i, AcceptAt r w e B ∧ evtTime r e = t := by
   obtain ⟨hi, hHon, hRead, -, -, -⟩ := regularRead_iff.mp hR
-  obtain ⟨C, -, hPath⟩ := runExtends_of_tally hv hi hHon hRead ha
-  have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
-  have hPath' : Extends ⟨HonestBlocks r, C, ∅⟩ ⟨X.root, x.status⟩ a.target := by
-    cases x
-    cases hXr
-    exact hPath
-  obtain ⟨D, hD, hDr, hXD⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, C, ∅⟩) hinj hX hPath'
   have hBH := store_subset_honestBlocks hv hi hHon (fg_blocks_mono hv w (Nat.le_succ i) hB)
-  have hDB : D = B := hinj hD hBH (hDr.trans hBr.symm)
-  subst D
+  have hXD := honest_anc_of_runExtends hv hnc (runExtends_of_tally hv hi hHon hRead ha) hX hXr hBH
+    hBr
   apply slowCarry_block_stamp hv hnc hB _ ht
   intro hBg
   obtain ⟨-, -, hG, _⟩ := Goldilocks.Store.accepted_tree _ _ _ _
@@ -1028,15 +1018,11 @@ theorem regularConfirmation_before_successor {V : Type} [Fintype V] [DecidableEq
     (emittedAt_lt_length hv hb) hHon hX hXr hBH hBr hxa hF
   obtain ⟨e, he, hAcc, heq⟩ := slowCarry_support_stamp hv hnc hR hX hXr hxg hxa hB hBr hEntry
   obtain ⟨hBefore, _⟩ :=
-    readBlock_before_successor hv hnet hi hih hg hb hbs hjz he hAcc (heq ▸ ht) hPre
-  obtain ⟨C, -, hPath⟩ := runExtends_of_tally hv hi hih hRead hxa
-  have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
-  have hPath' : Extends ⟨HonestBlocks r, C, ∅⟩ ⟨X.root, x.status⟩ a.target := by
-    cases x
-    cases hXr
-    exact hPath
-  obtain ⟨D, hD, hDr, hXD⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, C, ∅⟩) hinj hX hPath'
-  exact slowCarry_ancestor_before_freeze hv hnc (hinj hD hBH (hDr.trans hBr.symm) ▸ hXD) hBefore
+    readBlock_before_successor hv hnet hi.le
+      (fun hf => hih (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ i) hi) hf)) hg hb hbs
+      hjz he hAcc (heq ▸ ht) hPre
+  exact slowCarry_ancestor_before_freeze hv hnc (honest_anc_of_runExtends hv hnc
+    (runExtends_of_tally hv hi hih hRead hxa) hX hXr hBH hBr) hBefore
 
 open Family in
 /-- The confirmation beacon is retained at the honest read, and a resolved

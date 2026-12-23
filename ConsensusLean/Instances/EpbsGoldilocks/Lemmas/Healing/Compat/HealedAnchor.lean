@@ -67,9 +67,10 @@ private theorem anchor_lock_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hF := committeeHonestHalf_of_drained hv hD
   have hhalf := committeeHonestHalf_iff.mp hF a.slot (by omega)
     ((emittedAt_time hv ha).1.trans (hjz.trans hD.le_horizon))
-  obtain ⟨A, hA, hOrigin⟩ := walkInput_of_head_cast_lock_origins hv hq hqa hon hhalf
-  refine ⟨A, hA, fun l hl hLive => ?_⟩
-  rcases hOrigin l hl with ⟨c, i, hij, hc, hcs, hlc⟩ | ⟨hlt, i, p, x, hw, -, -, hpre⟩
+  obtain ⟨A, hA, hOrigin⟩ := castState_lock_origins hv hq hqa hon hhalf
+  refine ⟨A, (castState_iff.mp hA).2.2.2.2.2.2.1, fun l hl hLive => ?_⟩
+  rcases castLockOrigins_iff.mp hOrigin l hl with ⟨c, i, hij, hc, hcs, hlc⟩ |
+    ⟨hlt, i, p, x, hw, -, -, hpre⟩
   · exact Or.inr ⟨c, i, hij, hc, hcs ▸ hma, hlc⟩
   obtain ⟨k, hkj, -, K, hK, hKs, -, hPath, l₀, hl₀, hs₀, he₀⟩ :=
     older_cast_lock_at_early_cut hv hq hqa hlt (by
@@ -200,10 +201,7 @@ theorem confAnchorPending_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     · subst s; exact .refl
     · exact Relation.ReflTransGen.single ⟨B, hB, hBr, Or.inl ⟨rfl, hBr.symm, h⟩⟩
   · intro c i hij hc hLc
-    obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp (hprior c i hij hc hLc)
-    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
-    have heta : (⟨c.target.root, c.target.status⟩ : Node) = c.target := by cases c.target; rfl
-    rwa [hRr, hTr, heta] at h
+    exact runExtends_pending_of_ballotAbove hv hnc (hprior c i hij hc hLc)
 
 /-- No sibling status can be chosen by the anchor of a later cast. The beacon carry
 provides the line of the earlier supporting ballot, and `StatusPrior` supplies its status. -/

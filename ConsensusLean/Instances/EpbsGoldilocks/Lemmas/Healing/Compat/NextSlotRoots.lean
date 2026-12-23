@@ -63,25 +63,13 @@ private theorem roots_of_nodes (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {C : Beacon (Fintype.card V)}
     (hC : C ∈ HonestBlocks r) {x : Node} (h : NodesComparable r ⟨C.root, .pending⟩ x) :
     RootsComparable r x.root C.root := by
-  have hcoh := heldBlocks_coherent hv hnc
-  have hHsub : HonestBlocks r ⊆ HeldBlocks r := by
-    rintro E ⟨v, l, _, _, _, _, _, hE⟩
-    exact mem_heldBlocks.mpr ⟨v, l, hE⟩
-  have hinjH : Set.InjOn Goldilocks.Block.root (HonestBlocks r) :=
-    fun X hX Y hY h => hcoh.1 (hHsub hX) (hHsub hY) h
-  refine rootsComparable_iff.mpr fun X hX hXr Y hY hYr => ?_
-  obtain rfl : Y = C := hcoh.1 hY (hHsub hC) hYr
-  rcases nodesComparable_iff.mp h with ⟨B, -, hext⟩ | ⟨B, -, hext⟩
-  · obtain ⟨D, hD, hDr, hCD⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B, ∅⟩) hinjH hC hext
-    obtain rfl : X = D := hcoh.1 hX (hHsub hD) (hXr.trans hDr.symm)
-    exact Or.inr (Goldilocks.Anc.mono hHsub hCD)
-  · obtain ⟨D, hD, hDr⟩ := root_of_extends_left (Φ := ⟨HonestBlocks r, B, ∅⟩) ⟨Y, hC, rfl⟩ hext
-    have hext' : Extends ⟨HonestBlocks r, B, ∅⟩ ⟨D.root, x.status⟩ ⟨Y.root, .pending⟩ := by
-      rw [hDr]; exact hext
-    obtain ⟨E, hE, hEr, hDE⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B, ∅⟩) hinjH hD hext'
-    obtain rfl : E = Y := hinjH hE hC hEr
-    obtain rfl : X = D := hcoh.1 hX (hHsub hD) (hXr.trans hDr.symm)
-    exact Or.inl (Goldilocks.Anc.mono hHsub hDE)
+  obtain ⟨X, hX, hXr⟩ : ∃ X ∈ HonestBlocks r, X.root = x.root := by
+    rcases nodesComparable_iff.mp h with h | ⟨B, -, h⟩
+    · obtain ⟨D, hD, hDr, -⟩ := anc_of_runExtends hv hnc hC rfl h
+      exact ⟨D, hD, hDr⟩
+    · exact root_of_extends_left (Φ := ⟨HonestBlocks r, B, ∅⟩) ⟨C, hC, rfl⟩ h
+  exact rootsComparable_of_nodesComparable hv hnc ⟨X, hX, hXr⟩ ⟨C, hC, rfl⟩
+    (nodesComparable_iff.mpr (nodesComparable_iff.mp h).symm)
 
 /-- **The previous slot's fast locks are on the proposal's line up to the cast**, at root level:
 from `NextSlotFastCarry` before `ts(C.slot)`, through the events up to `ts(C.slot) + Δ`, which

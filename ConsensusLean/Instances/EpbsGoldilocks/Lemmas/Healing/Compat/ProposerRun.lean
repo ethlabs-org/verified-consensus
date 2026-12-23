@@ -61,10 +61,8 @@ theorem proposed_runExtends_of_walk (hv : (epbsSystem ep V).Valid r)
   change C.acPayload.parentPayload = (if w.2.1.status = .full then
     some (AC.beacon sp Φ w.2.1).acPayload.bid.digest else none) at hpay
   -- the store the proposal reads is the store of the cut before the event
-  have hfg : L.node.fg = (Reads.atCut r v i).node.fg := by
-    have h := proposalRead_fg_eq_atCut r v i (C.slot - 1)
-    rw [show C.slot - 1 + 1 = C.slot by omega] at h
-    exact h
+  have hfg : L.node.fg = (Reads.atCut r v i).node.fg :=
+    proposalRead_fg_of_pos r v i (by omega)
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hSeen : (Reads.atCut r v i).node.fg.tree ⊆ HonestBlocks r := fun B hB =>
     ⟨v, i, r.2.cutTime i, hcut.1, hmono 0 i (Nat.zero_le _) hcut.1,
