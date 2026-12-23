@@ -41,7 +41,7 @@ theorem honest_merged_vote_branch
       rw [show tr.state y (i + 1) = tr.post i by
         simp [Trace.state, hb.callAt.1, hb.callAt.2]]
       exact pool_post_of_voteBranchAt hrun.localRun hy hb hw
-  rcases hv with hv | ⟨B, hB, -, -, hv | ⟨x, hx, x', hx', hne, hxv, hx'v⟩⟩
+  rcases hv with hv | ⟨B, hB, -, hv | ⟨x, hx, x', hx', hne, hxv, hx'v⟩⟩
   · have hv : v ∈ R.poolAt ((σ : Int) - 1) := (List.mem_filter.1 hv).1
     simp only [ACState.poolAt] at hv
     split_ifs at hv
@@ -90,7 +90,7 @@ theorem honest_not_equivocator_branch
   have hr := hrun.localRun
   rintro ⟨x, hx, x', hx', hne, rfl, hxx⟩
   obtain _ | s := σ
-  · rcases hx with hx | ⟨B, hB, hBs, hv, -⟩
+  · rcases hx with hx | ⟨B, ⟨hB, hBs, -⟩, hv, -⟩
     · simpa [ACState.poolAt] using (List.mem_filter.1 hx).1
     · have := (frame_validPayload sp hr hy hb.callAt B hB).1 x hv
       omega
