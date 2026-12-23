@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyService
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegularGate
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarry
@@ -95,7 +96,7 @@ private theorem good_gate_holder_stamped {r : (epbsSystem ep V).Run}
       change (0 : Time) ≤ r.2.cutTime (i + 1)
       linarith
     obtain ⟨use', hu', k', _, _, hk', _, _, _, hretain⟩ :=
-      pre.message _ i (.head b) (htime ▸ hhon) hsend h0 y j 0 use ℓ honest huse hℓ
+      pre.served (htime ▸ hhon) hsend h0 honest huse hℓ
         (hdl.trans hpre) (hdl.trans (by rw [hjd]; dsimp only [d]; linarith))
     obtain rfl : use' = use := Option.some.inj (hu'.symm.trans huse)
     have hret := hretain (consumes b hbs)

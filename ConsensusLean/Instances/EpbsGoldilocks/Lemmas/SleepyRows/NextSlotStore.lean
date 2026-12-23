@@ -22,7 +22,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # A line held honestly before a voting deadline is stored before the next freeze
 
-The pre-stop service (`ACServiceBefore.relay`) analogue of `line_stored_before_freeze_call`: a block
+The service (`ACService.relay`) analogue of `line_stored_before_freeze_call`: a block
 in an honest store by the slot-`l` voting deadline `4Δl + Δ`, `l ≤ s`, reaches a node honest at an
 AC call at or after `4Δs + 3Δ`, with no restart after `4Δs`, at a cut before `4Δs + 3Δ`
 (`line_stored_before_freeze_svc`). At a next-slot HEAD cast, every FULL ancestor of such a block was
@@ -40,10 +40,10 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **A line held by an earlier voting deadline is stored before the freeze**, under the
 pre-stop service. -/
-theorem line_stored_before_freeze_svc (hv : (epbsSystem ep V).Valid r) {b₀ : Time}
-    (hsvc : ACServiceBefore r b₀) {b : Beacon (Fintype.card V)}
+theorem line_stored_before_freeze_svc (hv : (epbsSystem ep V).Valid r) {g b₀ : Time}
+    (hsvc : ACService r g b₀) {b : Beacon (Fintype.card V)}
     {v : V} {j q : Nat} (hvh : r.2.point.HonestAt v (evtTime r j))
-    (hq : q < (eventLog r v j).length) {s : Nat}
+    (hq : q < (eventLog r v j).length) {s : Nat} (hg : g ≤ 4 * r.1.ΔAC * s)
     (hjlo : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ evtTime r j)
     (hrs : ∀ i ≤ j, RestartAt r v i → evtTime r i ≤ 4 * r.1.ΔAC * s)
     (hb₀ : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ b₀) {l : Nat} (hl : l ≤ s)
@@ -64,19 +64,16 @@ theorem line_stored_before_freeze_svc (hv : (epbsSystem ep V).Valid r) {b₀ : T
   obtain ⟨hAi, -⟩ := Family.new_block hv x hn hD1
   have hiTime : evtTime r i' ≤ r.2.cutTime i :=
     hlaws.cutTime_mono (i' + 1) i (Nat.succ_le_of_lt hi) hil
-  have hi0 : 0 ≤ evtTime r i' := by
-    have : r.2.cutTime 0 ≤ evtTime r i' :=
-      hlaws.cutTime_mono 0 (i' + 1) (Nat.zero_le _) (hi.trans_le hil)
-    exact this
   have hiHon : r.2.point.HonestAt x (evtTime r i') := fun hf =>
     hxh (r.2.point.faultyAt_mono hiTime hf)
   have hlT : (4 * r.1.ΔAC * l : Time) ≤ T := by dsimp [T]; gcongr
-  have hd (k) (hk : k ≤ j) : deadline r v k (evtTime r i') r.1.ΔAC ≤ T + 2 * r.1.ΔAC := by
-    have h := Family.deadline_le (r := r) (y := v) (k := k) (τ := evtTime r i')
+  have hd (k) (hk : k ≤ j) : deadline r v k (max (evtTime r i') g) r.1.ΔAC ≤ T + 2 * r.1.ΔAC := by
+    have h := Family.deadline_le (r := r) (y := v) (k := k) (τ := max (evtTime r i') g)
       (δ := r.1.ΔAC) (fun l hl hR => hrs l (hl.trans hk) hR)
-    have hmax : max (evtTime r i') T ≤ T + r.1.ΔAC := max_le (by linarith) (by linarith)
+    have hmax : max (max (evtTime r i') g) T ≤ T + r.1.ΔAC :=
+      max_le (max_le (by linarith) (by linarith)) (by linarith)
     linarith
-  obtain ⟨k, p, e, hEarl, he, hcut, hkt⟩ := hsvc.relay x i' b hiHon hAi hi0 v j q hvh hq
+  obtain ⟨k, p, e, hEarl, he, hcut, hkt⟩ := hsvc.relay x i' b hiHon hAi v j q hvh hq
     ((hd j le_rfl).trans hb₀) ((hd j le_rfl).trans (by linarith)) hFb
   have hkj : k ≤ j := by rcases hEarl with h | ⟨h, -⟩ <;> omega
   have ht := hkt.trans_le (hd k hkj)
@@ -89,11 +86,12 @@ theorem line_stored_before_freeze_svc (hv : (epbsSystem ep V).Valid r) {b₀ : T
 
 /-- **An honestly held earlier block is stored by a later caster before the freeze**, under the
 pre-stop service (`line_stored_before_freeze_svc` at a next-slot HEAD cast). -/
-theorem cast_line_stored_svc (hv : (epbsSystem ep V).Valid r) {b₀ : Time}
-    (hsvc : ACServiceBefore r b₀) {b : Beacon (Fintype.card V)}
+theorem cast_line_stored_svc (hv : (epbsSystem ep V).Valid r) {g b₀ : Time}
+    (hsvc : ACService r g b₀) {b : Beacon (Fintype.card V)}
     {v : V} {j : Nat} (hvh : r.2.point.HonestAt v (evtTime r j))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
+    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
     (hb₀ : 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC ≤ b₀) {l : Nat} (hl : l < a.slot)
     (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
       b ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC)
@@ -108,7 +106,7 @@ theorem cast_line_stored_svc (hv : (epbsSystem ep V).Valid r) {b₀ : Time}
   have hslot : (a.slot : Time) = ((a.slot - 1 : Nat) : Time) + 1 := by exact_mod_cast hs.symm
   rw [hslot, mul_add, mul_one] at hjlo
   obtain ⟨k, hkj, hb, hkt⟩ := line_stored_before_freeze_svc hv hsvc hvh
-    (List.length_pos_of_mem he) (by linarith) (head_cast_restarts hv hq ha) hb₀ (by omega) hx hFb
+    (List.length_pos_of_mem he) hg (by linarith) (head_cast_restarts hv hq ha) hb₀ (by omega) hx hFb
   exact ⟨k, hkj, hb, hkt.trans_eq hfreeze.symm⟩
 
 /-- **The cast frame's routine facts** for `nextSlot_walkDomain`: every frame block is above the

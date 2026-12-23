@@ -32,12 +32,13 @@ namespace Consensus.EpbsGoldilocks
 open Goldilocks Model Family
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 /-- **FULL ancestors of the proposal are ready at a Sleepy deadline cast**, in every input that
 keeps the cut's envelopes and payload observations. -/
-theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) (_hfr : AnchoredFrames r)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
+theorem deadline_full_line_ready_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hslot : s₀.slot < B.slot)
     (_hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -71,7 +72,10 @@ theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
   have hΔ := r.1.ΔAC_pos
   have hiHon : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
     honestAt_of_le (le_add_of_nonneg_right hΔ.le) hhold
-  have hdl : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j := by
+  have hgi : s₀.gst ≤ evtTime r i := by
+    rw [hti]; exact hrun.start.gst.trans (slotStart_le hslot.le)
+  have hdl : deadline r y j (max (evtTime r i) s₀.gst) r.1.ΔAC ≤ evtTime r j := by
+    rw [max_eq_left hgi]
     have hrs (k) (hk : k ≤ j) (hR : RestartAt r y k) : evtTime r k ≤ evtTime r i := by
       apply (head_cast_restarts hv hq hh k hk hR).trans
       rw [hti, hsl]
@@ -84,7 +88,7 @@ theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
     exact (hv.in_horizon _ (List.mem_of_getElem? hej)).2
   have hacc := (proposal_own_accept hv hrun.clean.2 hBP (Proposed.slot_pos hB)).1
   obtain ⟨a, u, f, hear, hlog, hcut, htime⟩ :=
-    hsvc.relay _ i B hiHon hacc (evtTime_nonneg hv i) y j p hjy hpl (hdl.trans hjH) hdl hfloor
+    hsvc.relay _ i B hiHon hacc y j p hjy hpl (hdl.trans hjH) hdl hfloor
   have ha (haj : a ≤ j) : evtTime r a < evtTime r j :=
     htime.trans_le ((Family.deadline_mono hv haj _ _).trans hdl)
   have haj : a < j := by
@@ -102,8 +106,8 @@ theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
 /-- **The Sleepy supplier of `DeadlineCastWitness`**, from the membership family. -/
 theorem deadlineCastWitness_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem) :
     SleepyDeadlineFamily ep V DeadlineCastWitness := by
-  refine sleepyDeadlineFamily_iff.mpr fun r hrun hsvc hfr i B hB hready hhold => ?_
-  have hm := deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r hrun hsvc hfr hB hready
+  refine sleepyDeadlineFamily_iff.mpr fun r st hrun hsvc i B hB hslot hready hhold => ?_
+  have hm := deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r st hrun hsvc hB hslot hready
     hhold)
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
@@ -113,7 +117,7 @@ theorem deadlineCastWitness_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCast
   refine deadlineCastWitness_iff.mpr fun y j q h hq hh hsl ht hy hc => ?_
   have hMem := hm y j q h hq hh hsl ht hy hc
   exact castWitness_of_ready hrun.1.1 hHP hq hh hsl ht hy hMem
-    (deadline_full_line_ready_sleepy hrun hsvc hfr hB hready hhold hq hh hsl ht hy hc hMem)
+    (deadline_full_line_ready_sleepy hrun hsvc hB hslot hready hhold hq hh hsl ht hy hc hMem)
 
 end Consensus.EpbsGoldilocks
 

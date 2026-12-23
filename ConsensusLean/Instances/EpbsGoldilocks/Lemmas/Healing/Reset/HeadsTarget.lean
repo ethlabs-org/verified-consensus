@@ -15,8 +15,8 @@ Every HEAD of an honest proposal's slot `s`, emitted by a seat honest at its cas
 A HEAD of slot `s` is cast by `ts(s) + Δ` (`walkInput_of_head_cast`), so there are two cases.
 
 * An early cast (before `ts(s) + Δ`) targets a block of its own slot in its frame (C-rows'
-  `tryHead_early_slot`, named input `EarlyCastSlot`). That block is the proposal, the only block of
-  slot `s` in an honest cast frame while the proposer is honest (`slot_succ_tree_unique`), and a
+  `early_cast_target_slot`, named input `EarlyCastSlot`). That block is the proposal, the only block
+  of slot `s` in an honest cast frame while the proposer is honest (`slot_succ_tree_unique`), and a
   target on a block of the HEAD's own slot is PENDING (C-rows' `emitted_target_pending`, named input
   `CurrentSlotPending`).
 * A deadline cast (at `ts(s) + Δ`) targets the proposal by the deadline replay.
@@ -36,7 +36,7 @@ def HeadsTargetProposal (r : (epbsSystem ep V).Run) (Q : Beacon (Fintype.card V)
 theorem headsTargetProposal_iff {Q : Beacon (Fintype.card V)} : HeadsTargetProposal r Q ↔
     ∀ a j, EmittedAt r a j → a.slot = Q.slot → a.target = ⟨Q.root, .pending⟩ := Iff.rfl
 
-/-- **Named input (C-rows, `tryHead_early_slot`): an early cast targets a block of its slot.**
+/-- **Named input (C-rows, `early_cast_target_slot`): an early cast targets a block of its slot.**
 A HEAD recorded by a tally read before its slot's deadline targets the root of a block of the
 HEAD's slot in the tally's frame. -/
 def EarlyCastSlot (r : (epbsSystem ep V).Run) : Prop :=

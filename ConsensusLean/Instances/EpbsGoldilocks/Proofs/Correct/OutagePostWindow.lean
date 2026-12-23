@@ -804,7 +804,8 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
         prior
       hj usucc restore path fast above pre origin rows (uslot.symm ▸ carry)
       A walk keep hEnv hObs fullStamp ⟨e, ℓ, log, cut, delta, frame⟩
-    exact cast_above_origin_of_domain clean hq hqv honest.2 cover walk emits locks domain ready
+    exact cast_above_origin_of_domain clean hq hqv honest.2 cover walk emits
+      (fun l hl _ => locks l hl) domain ready
   let writers (n : Nat) : Prop :=
     ∀ {y i l q u}, b₀ < evtTime r i → WrittenBy r l n y i q u → FastWriter r l y i q →
       (q.kind = .optimistic → l.fast = true) → True →

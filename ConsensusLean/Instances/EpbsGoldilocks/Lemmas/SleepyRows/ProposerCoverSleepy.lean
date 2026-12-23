@@ -52,6 +52,7 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Classical in
 open Family in
@@ -59,9 +60,9 @@ open Family in
 set_option linter.unusedVariables false in
 set_option backward.isDefEq.respectTransparency false in
 /-- **The proposer's walk covers a node its slot-`s` view covers**, in a Sleepy run. -/
-theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
-    (hC : Proposed ep r i C) (hs : C.slot = s + 1)
+theorem proposerStatusCover_of_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
+    (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hσ : s₀.slot ≤ s)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i + r.1.ΔAC))
     {x : Node}
@@ -167,9 +168,9 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     have hcast := head_held_of_row hv (headRelayRow_of_service hv hsvc) (hjt ▸ hhon) hsend
       (hm0.trans hlo) (T := t)
       (by
-        rw [max_eq_left (hm0.trans hlo)]
-        have hmx : max (evtTime r j) (4 * r.1.ΔAC * a.slot) ≤
-            4 * r.1.ΔAC * a.slot + r.1.ΔAC := max_le hhi (by linarith)
+        have hmx : max (max (evtTime r j) s₀.gst) (4 * r.1.ΔAC * a.slot) ≤
+            4 * r.1.ΔAC * a.slot + r.1.ΔAC :=
+          max_le (max_le hhi (has ▸ hrun.gst_le_deadline hσ)) (by linarith)
         rw [has] at hmx ⊢; rw [htS]; linarith)
       (by rw [has, htS]; linarith) hyi hcall htH hti.ge (by rw [has]; exact hrs)
     rcases hcast with h | ⟨a₁, a₂, hne, -, -, h1, h2, hs1, hs2, ⟨u₁, -, hm₁⟩, u₂, -, hm₂⟩
@@ -230,11 +231,10 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     obtain ⟨hacc, -⟩ := Family.new_block hv z hn h1
     have hkj : evtTime r k ≤ evtTime r j := evtTime_mono hv (by omega) hjl
     have hzk : r.2.point.HonestAt z (evtTime r k) := fun hf => hzj (r.2.faultyAt_mono hkj hf)
-    have hk0 : 0 ≤ evtTime r k := hl.cutTime_mono 0 (k + 1) (Nat.zero_le _)
-      (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hk) hjl))
-    have hτ : evtTime r k ≤ 4 * r.1.ΔAC * s + r.1.ΔAC := hkj.trans (by rw [has] at hhi; exact hhi)
+    have hτ : max (evtTime r k) s₀.gst ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
+      max_le (hkj.trans (by rw [has] at hhi; exact hhi)) (hrun.gst_le_deadline hσ)
     have hdi := hdl i le_rfl _ hτ
-    obtain ⟨k'', p'', e'', hearl, he'', hcut'', hlt⟩ := hsvc.relay z k T hzk hacc hk0 y i 0 hyi
+    obtain ⟨k'', p'', e'', hearl, he'', hcut'', hlt⟩ := hsvc.relay z k T hzk hacc y i 0 hyi
       hlen (by linarith) (by rw [hti, htS]; linarith) hAnc
     have hk'' : k'' < i := by rcases hearl with h | ⟨-, h⟩ <;> omega
     have hAy : AcceptAt r y k'' T := ⟨by omega, e'', List.mem_of_getElem? he'', hcut''⟩
@@ -264,11 +264,10 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     obtain ⟨k, hk, hsk⟩ := Family.envelope_admitted hv z hP
     have hkj : evtTime r k ≤ evtTime r j := evtTime_mono hv (by omega) hjl
     have hzk : r.2.point.HonestAt z (evtTime r k) := fun hf => hzj (r.2.faultyAt_mono hkj hf)
-    have hk0 : 0 ≤ evtTime r k := hl.cutTime_mono 0 (k + 1) (Nat.zero_le _)
-      (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hk) hjl))
-    have hτ : evtTime r k ≤ 4 * r.1.ΔAC * s + r.1.ΔAC := hkj.trans (by rw [has] at hhi; exact hhi)
+    have hτ : max (evtTime r k) s₀.gst ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
+      max_le (hkj.trans (by rw [has] at hhi; exact hhi)) (hrun.gst_le_deadline hσ)
     have hdi := hdl i le_rfl _ hτ
-    obtain ⟨u, hu⟩ := envelope_held_of_service hv hsvc hzk hsk hk0 hyi hcall (by linarith)
+    obtain ⟨u, hu⟩ := envelope_held_of_service hv hsvc hzk hsk hyi hcall (by linarith)
       (by rw [hti, htS]; linarith)
     obtain ⟨i₁, hi₁, hcu, -⟩ := envelope_receipt_cut r.2 hv y hil.le hu
     have hle : r.2.cutTime i₁ ≤ r.2.cutTime i := hl.cutTime_mono i₁ i hi₁ hil.le

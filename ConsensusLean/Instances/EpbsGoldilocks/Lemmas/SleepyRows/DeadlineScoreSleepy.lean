@@ -57,9 +57,11 @@ private theorem proposalRead_correspondence' (r : (epbsSystem ep V).Run) (i : Na
 /-- **Score agreement at the deadline casts of a ready, held proposal of a Sleepy run served
 through its horizon**, given the proposal in every cast frame (`DeadlineCastMem`) and the
 proposer's old tree in the caster's (`DeadlineOldTree`). -/
-theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) {i : Nat} {Q : Beacon (Fintype.card V)}
-    (hQP : Proposed ep r i Q) (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
+theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} {s₀ : Start}
+    (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) {i : Nat} {Q : Beacon (Fintype.card V)}
+    (hQP : Proposed ep r i Q) (hslot : s₀.slot < Q.slot)
+    (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i + r.1.ΔAC))
     (hMemS : DeadlineCastMem r i Q) (hOldS : DeadlineOldTree r i Q) :
     DeadlineScoreAgree r i Q := by
@@ -79,6 +81,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
   obtain ⟨hSubOld, hLateOld, -⟩ := hOldF y j q h hq hh hs ht hy hcasts k p hk hp hpk
   have hk0 : (0 : Time) ≤ slotStart r k :=
     mul_nonneg (mul_nonneg (by decide) hΔ.le) (by positivity)
+  have hgk : s₀.gst ≤ slotStart r k := hrun.start.gst.trans (slotStart_le (by omega))
   have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQP
   have hstep : slotStart r Q.slot = slotStart r k + 4 * r.1.ΔAC := by
     rw [hk]; simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
@@ -94,9 +97,9 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
   have hjH : evtTime r j ≤ r.2.horizon := by
     rw [evtTime_of_getElem hev]; exact (hv.in_horizon _ (List.mem_of_getElem? hev)).2
   have hrow := headRelayRow_of_service hv hsvc
-  have hHeadP : HeadRelayAt r 0 (r.2.key Q.proposer) i :=
+  have hHeadP : HeadRelayAt r s₀.gst (r.2.key Q.proposer) i :=
     headRelayAt_of_row hrow hready.2.2.1 ⟨idx, e, ℓ, he, hℓ⟩ hiH
-  have hHeadQ : HeadRelayAt r 0 y j :=
+  have hHeadQ : HeadRelayAt r s₀.gst y j :=
     headRelayAt_of_row hrow (hjt ▸ hy) ⟨idq, eq, ℓq, hidq, hℓq⟩ hjH
   have hEnvP := envelopeRelayAt_of_service hv hsvc hready.2.2.1 ⟨idx, e, ℓ, he, hℓ⟩ hiH
   have hEnvQ := envelopeRelayAt_of_service hv hsvc (hjt ▸ hy) ⟨idq, eq, ℓq, hidq, hℓq⟩ hjH
@@ -107,7 +110,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
     have := ready_restart_le hv hready hR hli
     rw [hit, hstep] at this
     exact this.trans (max_le hk0 (by linarith))
-  have hsync := admissionSync_of_headRelayAt hv hQP hk hHeadP hk0 hrs hp hpk
+  have hsync := admissionSync_of_headRelayAt hv hQP hk hHeadP hgk hrs hp hpk
   -- the cast's actual input
   obtain ⟨A, -, ⟨hLower0, hk', hslot', htime', hjoin', hinj', hW0, hH', hPtc', hB1', hB2', hEmit',
     hRec', hEnv', hObs', hDecl'⟩, hKeep, -⟩ := walkInput_of_head_cast_ptc_locks r hv hq hh
@@ -115,7 +118,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
     hinj', hW0, hH', hPtc', hB1', hB2', hEmit', hRec', hEnv', hObs', hDecl'⟩
   obtain ⟨-, -, hMerge, hSlots, -, hHeld⟩ :=
     cast_heads_carrier_of_honestProposal hv hQ hk hp hpk hq hh hs hy hMem hsync hCS
-  have hBack := deadline_proposer_heads_backed_of_relayAt hv hQ hk hp hpk hq hh hs ht hHeadQ hk0
+  have hBack := deadline_proposer_heads_backed_of_relayAt hv hQ hk hp hpk hq hh hs ht hHeadQ hgk
     hCS
   obtain ⟨hLower, -, -, -, -, -, hW, -, -, hABlocks, hARoot, -, -, hAEnvUp, -, -⟩ :=
     castState_iff.mp hCS
@@ -141,7 +144,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
     resolvedAtCast_of_shared (proposer_heads_eq_read hQP hk hp hpk) hvS
       (fun X hX hXr hXs => hSubOld X hX hXs (hAbove X hX hXr)) hPRoot hABlocks
       fun _ _ _ E _ hE => transport_envelopes_of_relayAt hv hQP hk
-        (proposalRead_envelope_admitted hv he' hE) hq hh (hs.trans hk) hhon hdl hEnvQ hk0
+        (proposalRead_envelope_admitted hv he' hE) hq hh (hs.trans hk) hhon hdl hEnvQ hgk
         hLower.2.2.1
   have hPBlocks : ∀ B ∈ p.frame.tree, ∃ t, (B, t) ∈ (eraseState (proposalRead ep r i
       (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac).blocks := by
@@ -159,7 +162,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
       (∀ X ∈ q.frame.tree, X.root = v.target.root → q.frame.F ∉ p.frame.tree →
         q.frame.Anc p.frame.F X) → v ∈ p.heads.support := by
     intro v hv' hheld hAbove
-    refine resolvedAtProposal_of_relayAt hv hQP hk hready hEnvP hk0 hq hh hy hAEnvUp hARoot
+    refine resolvedAtProposal_of_relayAt hv hQP hk hready hEnvP hgk hq hh hy hAEnvUp hARoot
       (proposer_heads_eq_read hQP hk hp hpk) hv' hheld ?_ hPBlocks hFreeze.le
     intro X hX hXr hXs
     by_contra hXp
@@ -196,10 +199,10 @@ proposal-in-cast-frame and old-tree families (`deadlineScoreAgree_of_oldTree`). 
 theorem deadlineScoreAgree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     (oldTree : SleepyDeadlineFamily ep V DeadlineOldTree) :
     SleepyDeadlineFamily ep V DeadlineScoreAgree :=
-  sleepyDeadlineFamily_iff.mpr fun r hrun hsvc hfr _ _ hQ hready hhold =>
-    deadlineScoreAgree_of_oldTree hrun hsvc hQ hready hhold
-      (sleepyDeadlineFamily_iff.mp mem r hrun hsvc hfr hQ hready hhold)
-      (sleepyDeadlineFamily_iff.mp oldTree r hrun hsvc hfr hQ hready hhold)
+  sleepyDeadlineFamily_iff.mpr fun r st hrun hsvc _ _ hQ hslot hready hhold =>
+    deadlineScoreAgree_of_oldTree hrun hsvc hQ hslot hready hhold
+      (sleepyDeadlineFamily_iff.mp mem r st hrun hsvc hQ hslot hready hhold)
+      (sleepyDeadlineFamily_iff.mp oldTree r st hrun hsvc hQ hslot hready hhold)
 
 end Consensus.EpbsGoldilocks
 

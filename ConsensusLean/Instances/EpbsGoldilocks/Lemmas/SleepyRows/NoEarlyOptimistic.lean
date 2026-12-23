@@ -23,8 +23,9 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- No honest confirmation of the proposal's slot predates the proposal event. A regular
 confirmation is too late, and an optimistic confirmation needs an honest HEAD whose cast frame
 already contains a block from that slot. -/
-theorem no_early_optimistic (hrun : RunSleepy r) {i : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot) {v : V} {j' p : Nat} {x : Node}
+theorem no_early_optimistic {s₀ : Start} (hrun : SleepyFrom r s₀) {i : Nat}
+    {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot)
+    (hσ : s₀.slot ≤ Q.slot) {v : V} {j' p : Nat} {x : Node}
     (hx : SlottedConfirmation r v j' p Q.slot x)
     (hv : r.2.point.HonestAt v (evtTime r j')) (hj' : j' < i) : False := by
   have hvalid := hrun.clean.1
@@ -39,7 +40,7 @@ theorem no_early_optimistic (hrun : RunSleepy r) {i : Nat} {Q : Beacon (Fintype.
     linarith
   · obtain ⟨hs, U, hu, hsel⟩ := h
     obtain ⟨-, k, -, a, -, ha, hkj, has, -⟩ := optimistic_selection_supporter_emitted hvalid
-      (sleepy_optimistic_committee_budget hrun) hv he hℓ hu hs hsel
+      (sleepy_optimistic_committee_budget hrun) hσ hv he hℓ hu hs hsel
     obtain ⟨q, hq, hqa, -⟩ := emittedAt_iff.mp ha
     obtain ⟨ev, hev, heq⟩ := cast_event r hvalid hq hqa
     have hqtime : evtTime r k = q.time := (evtTime_of_getElem hev).trans heq

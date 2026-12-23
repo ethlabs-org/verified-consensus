@@ -38,6 +38,7 @@ namespace Consensus.EpbsGoldilocks
 open Family Model AC
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 /-- A restart's logged entry leaves an empty PTC pool. -/
 private theorem restart_entry_ptc {y : V} {k p : Nat} {w : Time}
@@ -91,15 +92,15 @@ private theorem silent_ptc {sp : Goldilocks.AC.ACParams} {e : LogEntry sp} (h : 
 `0`). A PTC ballot `a` sent or admitted by an honest node at event `i` counts for an honest node
 `y` at an AC entry of its event `k` at or after the relay deadline, before the slot `a.slot + 2`,
 when `y` restarts only up to the start of `a`'s slot. -/
-theorem ptc_counts_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {x : V} {i : Nat} {a : PtcVote (Fintype.card V)}
+theorem ptc_counts_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) {x : V} {i : Nat} {a : PtcVote (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hs : SendOrAdmitAt r x i (.ptc a))
-    (hi0 : 0 ≤ evtTime r i) {y : V} {k q : Nat}
+    {y : V} {k q : Nat}
     {e : LogEntry (Family.params (Reads.atCut r y k))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y k)))}
     (hy : r.2.point.HonestAt y (evtTime r k)) (he : (eventLog r y k)[q]? = some e)
-    (hℓ : e.cut = .ac ℓ) (hdb : deadline r y k (evtTime r i) r.1.ΔAC ≤ b)
-    (hd : deadline r y k (evtTime r i) r.1.ΔAC ≤ evtTime r k)
+    (hℓ : e.cut = .ac ℓ) (hdb : deadline r y k (max (evtTime r i) g) r.1.ΔAC ≤ b)
+    (hd : deadline r y k (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r k)
     (hk2 : evtTime r k < 4 * r.1.ΔAC * (a.slot + 2 : Nat))
     (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ 4 * r.1.ΔAC * a.slot) :
     (Reads.atCut r y k).node.ac.ptc.counts a := by
@@ -107,7 +108,7 @@ theorem ptc_counts_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
     by_contra! hn
     simp [eventLog, List.getElem?_eq_none hn] at he
   obtain ⟨-, -, k', p', e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.ptc a) hx hs hi0 y k q e ℓ hy he hℓ hdb hd
+    hsvc.message x i (.ptc a) hx hs y k q e ℓ hy he hℓ hdb hd
   have hk'k : k' ≤ k := by rcases hearl with h | ⟨h, -⟩ <;> omega
   have hk'lt : k' < k := by
     rcases Nat.lt_or_eq_of_le hk'k with h | rfl
@@ -187,8 +188,8 @@ that keeps the cut's PTC pool and is kept into the next cut: a slot-`k` PTC ball
 before the freeze counts in the proposer's read, and every slot-`k` PTC ballot of the proposer's
 read counts in `A` (the eighth and ninth conjuncts of `DeadlineReplayCompare`). -/
 theorem deadlinePtc_sleepy :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
-      AnchoredFrames r → ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+    ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st → ACService r st.gst r.2.horizon →
+      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
       ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
@@ -210,7 +211,7 @@ theorem deadlinePtc_sleepy :
           (∀ v t, (v, t) ∈ A.ptc → v.slot = k →
             t < Goldilocks.AC.freeze sp (k + 1) → P.ptc.counts v) ∧
           (∀ v t, (v, t) ∈ P.ptc → v.slot = k → A.ptc.counts v) := by
-  intro r hrun hsvc _ i Q hQP hready _ y j q h hq hh hs ht hy _ sp k p hk hp _ P
+  intro r st hrun hsvc i Q hQP hslot hready _ y j q h hq hh hs ht hy _ sp k p hk hp _ P
     A _ _ _ _ _ hCS hpre _ _ _ _
   have hv := hrun.1.1
   have hΔ := r.1.ΔAC_pos
@@ -218,6 +219,7 @@ theorem deadlinePtc_sleepy :
     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
   have hcast : ((k + 1 : Nat) : Time) = (k : Time) + 1 := by push_cast; ring
   have h2 : ((k + 2 : Nat) : Time) = (k : Time) + 2 := by push_cast; ring
+  have hgst := hrun.gst_le_deadline (show st.slot ≤ k by omega)
   -- the proposer's tick and AC entry
   have hil := (List.getElem?_eq_some_iff.mp hQP.1).1
   have hi : r.2.events[i]? = some (.tick (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))) := by
@@ -257,15 +259,17 @@ theorem deadlinePtc_sleepy :
     have hye : r.2.point.HonestAt y (evtTime r e) :=
       fun hf => hyj (r.2.point.faultyAt_mono hei hf)
     rw [Family.freeze_succ] at htf
-    have hdl := deadline_le (r := r) (y := r.2.key Q.proposer) (k := i) (τ := evtTime r e)
+    have hdl := deadline_le (r := r) (y := r.2.key Q.proposer) (k := i)
+      (τ := max (evtTime r e) st.gst)
       (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * k) hrsP
-    have hd : deadline r (r.2.key Q.proposer) i (evtTime r e) r.1.ΔAC ≤ evtTime r i := by
+    have hd : deadline r (r.2.key Q.proposer) i (max (evtTime r e) st.gst) r.1.ΔAC ≤ evtTime
+      r i := by
       refine hdl.trans ?_
       rw [hit, hcast]
-      have : max (evtTime r e) (4 * r.1.ΔAC * k) ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC :=
-        max_le (by rw [het]; exact htf.le) (by linarith)
+      have : max (max (evtTime r e) st.gst) (4 * r.1.ΔAC * k) ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC :=
+        max_le (max_le (by rw [het]; exact htf.le) (by linarith)) (by linarith)
       linarith
-    have hcnt := ptc_counts_of_service hv hsvc hye hse (evtTime_nonneg hv e) hyi hen hℓ
+    have hcnt := ptc_counts_of_service hv hsvc hye hse hyi hen hℓ
       (hd.trans hiH) hd (by rw [hit, hwk, h2, hcast]; nlinarith)
       (fun l hl hR => hwk ▸ hrsP l hl hR)
     have hi0 : (0 : Time) ≤ 4 * r.1.ΔAC * (k + 1 : Nat) := by positivity
@@ -275,15 +279,15 @@ theorem deadlinePtc_sleepy :
     have hle : evtTime r e ≤ evtTime r i := evtTime_mono hv (by omega) hil
     have hve : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r e) :=
       fun hf => hyi (r.2.point.faultyAt_mono hle hf)
-    have hdl := deadline_le (r := r) (y := y) (k := j) (τ := evtTime r e)
+    have hdl := deadline_le (r := r) (y := y) (k := j) (τ := max (evtTime r e) st.gst)
       (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * k) hrsY
-    have hd : deadline r y j (evtTime r e) r.1.ΔAC ≤ evtTime r j := by
+    have hd : deadline r y j (max (evtTime r e) st.gst) r.1.ΔAC ≤ evtTime r j := by
       refine hdl.trans ?_
       rw [hjt']
-      have : max (evtTime r e) (4 * r.1.ΔAC * k) ≤ 4 * r.1.ΔAC * (k + 1 : Nat) :=
-        max_le (hle.trans hit.le) (by rw [hcast]; linarith)
+      have : max (max (evtTime r e) st.gst) (4 * r.1.ΔAC * k) ≤ 4 * r.1.ΔAC * (k + 1 : Nat) :=
+        max_le (max_le (hle.trans hit.le) (by rw [hcast]; linarith)) (by rw [hcast]; linarith)
       linarith
-    have hcnt := ptc_counts_of_service hv hsvc hve hse (evtTime_nonneg hv e) hyj hqc hℓc
+    have hcnt := ptc_counts_of_service hv hsvc hve hse hyj hqc hℓc
       (hd.trans hjH) hd (by rw [hjt', hwk, h2, hcast]; nlinarith)
       (fun l hl hR => hwk ▸ hrsY l hl hR)
     exact counts_mono hcnt fun z hz => hpre hz
