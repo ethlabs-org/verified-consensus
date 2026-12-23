@@ -3,9 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedL
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedCandidate
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Count
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Inv
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordWrites
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.RecordLocks
 
 public section
 
@@ -29,87 +27,26 @@ variable {sp : ACParams}
 
 include D
 
-private theorem record_held_by {y : Fin sp.n} {m : Nat} {t : Time}
-    (ht0 : 0 ≤ t) (hth : t ≤ horizon) (hm : ∀ k < m, tr.time k ≤ t) (hy : y ∈ H t) :
-    ∃ E ∈ (tr.state y m).fg.tree, E.root = (tr.state y m).ac.latestConfirmed := by
-  have hr := D.acRun.upTo ht0
-  have state : ∀ {m}, (∀ k < m, tr.time k ≤ t) → y ∈ H t →
-      (tr.projAC.upTo t).state y m = (tr.state y m).ac :=
-    fun hm hy => selected_ac_state_by D ht0 hm hy
-  induction m with
-  | zero =>
-    obtain ⟨v, hv⟩ := AC.voteStart_iff.mp (hr.vstart y)
-    have hs : (tr.state y 0).ac = ini y := by
-      rw [← state hm hy]
-      exact hr.localRun.init y hy
-    refine ⟨sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload,
-      (D.geometry.genesis y 0 t ht0 hth hm hy).1, ?_⟩
-    rw [hs, hv]
-    rfl
-  | succ m ih =>
-    have before : ∀ k < m, tr.time k ≤ t := fun k hk => hm k (by omega)
-    obtain ⟨E, hE, hEr⟩ := ih before
-    have persist := D.geometry.tree_mono y (m + 1) t ht0 hth hm hy m (by omega)
-    by_cases hc : ∃ ℓ, (tr.projAC.upTo t).CallAt y m ℓ
-    · obtain ⟨ℓ, hc⟩ := hc
-      have hw := call_writes hr.localRun hy hc
-      rw [← (tr.projAC.upTo t).state_succ_of_call hc,
-        state before hy, state hm hy] at hw
-      obtain ⟨hmt, hc₀⟩ := (Trace.upTo_callAt tr.projAC).mp hc
-      have hfr := (D.hrun.cutLaw y m _ (projAC_callAt.mp hc₀)
-        (D.hrun.antitone hmt hy)).1
-      rw [hfr] at hw
-      have lift : ∀ {r}, Writes (Node.frame (tr.state y m))
-          (fun C => ∃ s CV, AC.ResultAt (tr.projAC.upTo t) y m s C CV ∨
-            AC.OptimisticLockAt (tr.projAC.upTo t) y m s C CV) E.root r →
-          ∃ X ∈ (tr.state y m).fg.tree, X.root = r := by
-        intro r hw
-        rw [writes_iff] at hw
-        induction hw with
-        | refl => exact ⟨E, hE, rfl⟩
-        | tail _ step ih =>
-          obtain ⟨C, hC, _, h | h⟩ := step
-          · exact h.2 ▸ ih
-          · exact ⟨C, hC.1, h.2.symm⟩
-      rw [← hEr] at hw
-      obtain ⟨X, hX, hXr⟩ := lift hw
-      exact ⟨X, persist hX, hXr⟩
-    · refine ⟨E, persist hE, ?_⟩
-      have he := (tr.projAC.upTo t).state_succ_of_not (fun ℓ h => hc ⟨ℓ, h⟩)
-      rw [state hm hy, state before hy] at he
-      exact hEr.trans (congrArg AC.ACState.latestConfirmed he).symm
-
 /-- The retained AC lock order holds in the actual bounded reader frame. -/
 theorem lockInv_state_by_with {y : Fin sp.n} {m : Nat} {t : Time}
     (ht0 : 0 ≤ t) (hth : t ≤ horizon) (hm : ∀ k < m, tr.time k ≤ t) (hy : y ∈ H t) :
     AC.LockInv (tr.HonestBlocksAt H) (tr.state y m).ac (Node.frame (tr.state y m)) := by
-  have hr := (D.acRun.upTo ht0).localRun
+  have hr := D.acRun.upTo ht0
   have hs := selected_ac_state_by D ht0 hm hy
-  obtain ⟨E, hE, hEr⟩ := record_held_by D ht0 hth hm hy
+  obtain ⟨E, hE, hEr, -⟩ := RecordLocks.recOK_iff.mp (RecordLocks.good_iff.mp
+    (SleepyKernel.held_good_state D.hrun D.coherent D.geometry ht0 hth hm hy)).1
   have hEU : E ∈ tr.HonestBlocksAt H := ⟨y, m, t, ht0, hm, hy, hE⟩
-  refine AC.lockInv_iff.mpr ⟨E, hEU, hEr, fun hFE => ?_, fun l hl X hX hXr => ?_⟩
-  · exact ⟨hE, D.geometry.lift_anc y m t ht0 hth hm hy _ _ hFE hE⟩
-  · rw [← hs] at hl
-    rcases AC.state_reachable sp hr hy m with h0 | ⟨Φ, τ, hreach, _⟩
-    · obtain ⟨v, hv⟩ := AC.voteStart_iff.mp ((D.acRun.upTo ht0).vstart y)
-      rw [h0, hv] at hl
-      exact absurd hl (Set.notMem_empty l)
-    · obtain ⟨_, _, hi⟩ := AC.lockInv_of_reachable D.coherent
-        ((D.acRun.upTo ht0).vstart y) hreach
-      obtain ⟨E', hE', hEr', _, hlocks⟩ := AC.lockInv_iff.mp hi
-      obtain rfl : E' = E := D.coherent.1 hE' hEU (hEr'.trans (hs ▸ hEr.symm))
-      exact hlocks l hl X hX hXr
-
-/-- Live lock blocks of a bounded reader lie on one chain. -/
-theorem liveBlocks_chain_by_with {y : Fin sp.n} {m : Nat} {t : Time}
-    (ht0 : 0 ≤ t) (hth : t ≤ horizon) (hm : ∀ k < m, tr.time k ≤ t) (hy : y ∈ H t)
-    (τ : Time) :
-    ∀ X ∈ AC.liveLockBlocks sp (tr.state y m).ac.locks (Node.frame (tr.state y m)) τ,
-      ∀ Y ∈ AC.liveLockBlocks sp (tr.state y m).ac.locks (Node.frame (tr.state y m)) τ,
-        Compatible (Node.frame (tr.state y m)).tree X Y :=
-  (lockInv_state_by_with D ht0 hth hm hy).liveBlocks_chain D.coherent
-    (D.geometry.frameOK y m t ht0 hth hm hy)
-    (fun _ hX => ⟨y, m, t, ht0, hm, hy, hX.1⟩)
+  refine AC.lockInv_iff.mpr ⟨E, hEU, hEr, fun hFE =>
+    ⟨hE, D.geometry.lift_anc y m t ht0 hth hm hy _ _ hFE hE⟩, fun l hl X hX hXr => ?_⟩
+  rw [← hs] at hl
+  rcases AC.state_reachable sp hr.localRun hy m with h0 | ⟨Φ, τ, hreach, _⟩
+  · obtain ⟨v, hv⟩ := AC.voteStart_iff.mp (hr.vstart y)
+    rw [h0, hv] at hl
+    exact absurd hl (Set.notMem_empty l)
+  · obtain ⟨_, _, hi⟩ := AC.lockInv_of_reachable D.coherent (hr.vstart y) hreach
+    obtain ⟨E', hE', hEr', _, hlocks⟩ := AC.lockInv_iff.mp hi
+    obtain rfl : E' = E := D.coherent.1 hE' hEU (hEr'.trans (hs ▸ hEr.symm))
+    exact hlocks l hl X hX hXr
 
 /-- Source-compatible candidates and the anchor at the bounded selected reader. -/
 theorem reader_frame_by_with (hinv : ∀ i, OutageLockInvWith D i)
@@ -130,7 +67,8 @@ theorem reader_frame_by_with (hinv : ∀ i, OutageLockInvWith D i)
   rcases held_candidate_of_rows_with D ht0 hth hm hy hsrc
     (fun _ h => compatible_of_anc_right D.coherent hBP h) hBt with h | h
   · exact Or.inl (h.trans ((AC.anc_getAnchor hΦ
-      (liveBlocks_chain_by_with D ht0 hth hm hy τ)).2 _ (Or.inr rfl)))
+      ((lockInv_state_by_with D ht0 hth hm hy).liveBlocks_chain D.coherent hΦ
+        fun _ hX => ⟨y, m, t, ht0, hm, hy, hX.1⟩)).2 _ (Or.inr rfl)))
   · exact Or.inr h
 
 end Consensus.Goldilocks.Compose.Growing

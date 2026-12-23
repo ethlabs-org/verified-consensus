@@ -1,18 +1,6 @@
 module
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Count
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LockKeepHonest
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.HeadLock
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPointLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockFloorStep
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Record
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -35,34 +23,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- A held honest vote across an AC cut was cast by its validator. -/
-private theorem held_vote_cast {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {j : Nat} {v : Vote sp.n}
-    (hv : v ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac (Node.frame (tr.state y j)))
-    (hvH : v.val ∈ H) :
-    ∃ k e, AC.VoteAt tr.projAC v.val k e ∧ e.msg = v := by
-  have hrun' := goldilocks_ac_projection_from hrun hnc
-  have hr := hrun'.localRun
-  rcases AC.mem_heldVotes.1 hv with ⟨τ, hv⟩ | ⟨τ, hv⟩ | hv
-  · rw [← projAC_state hrun.toLocalRun hy] at hv
-    obtain ⟨k, -, e, he, hm⟩ := hrun'.honest.pool_vote y hy j τ v hv hvH
-    exact ⟨k, e, he, hm⟩
-  · rw [← projAC_state hrun.toLocalRun hy] at hv
-    obtain ⟨k, -, e, he, hm⟩ := hrun'.honest.pool_vote y hy (j + 1) τ v hv hvH
-    exact ⟨k, e, he, hm⟩
-  · -- a counted declaration: two distinct pool votes of the honest validator, a contradiction
-    obtain ⟨-, x, hx, x', hx', hne, hxv, hx'v⟩ := hv
-    rw [← projAC_state hrun.toLocalRun hy] at hx hx'
-    have hxs := AC.state_pool_slot sp hr hrun.vstart hy (j + 1) _ x hx
-    have hx's := AC.state_pool_slot sp hr hrun.vstart hy (j + 1) _ x' hx'
-    obtain ⟨k, -, e, he, rfl⟩ := hrun'.honest.pool_vote y hy (j + 1) _ x hx (hxv ▸ hvH)
-    obtain ⟨k', -, e', he', rfl⟩ := hrun'.honest.pool_vote y hy (j + 1) _ x' hx' (hx'v ▸ hvH)
-    rw [hx'v, ← hxv] at he'
-    exact absurd (congrArg (fun e : AC.Em sp (List (FG.Att sp.n)) => e.msg)
-      (AC.one_vote_per_slot sp _ H _ _ hr _ (hxv ▸ hvH) k k' e e' he he'
-        (hxs.trans hx's.symm)).2) hne
-
 /-- **`unlock` keeps `B` against the honest votes outside `W`**: at an AC cut `j` of an honest
 `y`, with `B` in the frame's tree, P for the committees `K`, and
 `2·|K σ ∩ (Hᶜ ∪ W)| < committeeSize` at `σ = slot(t_j) − 1`, if every honest vote of slot `σ`
@@ -79,63 +39,63 @@ theorem unlockKeeps_of_voteCompat {ini} (hrun : GoldilocksRun proposer dg H tr i
       VoteCompat (tr.HonestBlocks H) e.msg B) :
     UnlockKeeps tr y j B := by
   intro ℓ hcall
-  have hr := (goldilocks_ac_projection_from hrun hnc).localRun
+  have hrun' := goldilocks_ac_projection_from hrun hnc
+  have hr := hrun'.localRun
   have hU := hr.coherent
   obtain ⟨hfr, hst, -, -⟩ := hrun.cutLaw y hy j _ hcall
   rw [hfr] at hst
-  have hA' : ((AC.goldilocksAC sp (List (FG.Att sp.n))).step y (tr.state y j).ac
-      (Node.frame (tr.state y j)) (tr.time j) ℓ.call).1 = (tr.state y (j + 1)).ac := by
-    rw [tr.state_succ_of_call hcall, hst]
-  have hpool : ∀ m τ, ∀ v ∈ (tr.state y m).ac.pool τ, v.slot = τ := fun m τ v hv => by
-    rw [← projAC_state hrun.toLocalRun hy] at hv
-    exact AC.state_pool_slot sp hr hrun.vstart hy m τ v hv
-  have hpay : ∀ C ∈ (Node.frame (tr.state y j)).tree, AC.validPayload C := by
-    rw [← hfr]
-    exact AC.frame_validPayload sp hr hy (projAC_callAt.2 hcall)
   have hΦ := frameOK_state hrun.toLocalRun hy j
   have hΦU : (Node.frame (tr.state y j)).tree ⊆ tr.HonestBlocks H := fun X hX => ⟨y, hy, j, hX.1⟩
-  have hmem : ∀ x ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac
-      (Node.frame (tr.state y j)), x.val ∈ K.committee x.slot := fun x hx => by
-    rcases AC.mem_heldVotes.1 hx with ⟨τ, hv⟩ | ⟨τ, hv⟩ | hv
-    · rw [hpool j τ x hv]
-      rw [← projAC_state hrun.toLocalRun hy] at hv
-      exact hP.1 y hy j τ x hv
-    · rw [hpool (j + 1) τ x hv]
-      rw [← projAC_state hrun.toLocalRun hy] at hv
-      exact hP.1 y hy (j + 1) τ x hv
-    · obtain ⟨-, w, hw, -, -, -, hwv, -⟩ := hv
-      rw [← hwv]
-      rw [← projAC_state hrun.toLocalRun hy] at hw
-      exact hP.1 y hy (j + 1) _ w hw
-  have hHnH : ∀ x ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac
+  -- pool votes are committee votes, cast by their validators if honest
+  have pool : ∀ m s, ∀ v ∈ (tr.state y m).ac.pool s, v.slot = s ∧ v.val ∈ K.committee s ∧
+      (v.val ∈ H → ∃ k e, AC.VoteAt tr.projAC v.val k e ∧ e.msg = v) := by
+    intro m s v hv
+    rw [← projAC_state hrun.toLocalRun hy] at hv
+    refine ⟨AC.state_pool_slot sp hr hrun.vstart hy m s v hv, hP.1 y hy m s v hv, fun hvH => ?_⟩
+    obtain ⟨k, -, h⟩ := hrun'.honest.pool_vote y hy m s v hv hvH
+    exact ⟨k, h⟩
+  have held : ∀ v ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac
+      (Node.frame (tr.state y j)), v.val ∈ K.committee v.slot ∧
+      (v.val ∈ H → ∃ k e, AC.VoteAt tr.projAC v.val k e ∧ e.msg = v) := by
+    intro v hv
+    rcases AC.mem_heldVotes.1 hv with ⟨s, hv⟩ | ⟨s, hv⟩ | ⟨-, w, hw, w', hw', hne, h, h'⟩
+    · obtain ⟨rfl, h⟩ := pool j s v hv
+      exact h
+    · obtain ⟨rfl, h⟩ := pool (j + 1) s v hv
+      exact h
+    · -- a counted declaration: two distinct pool votes of the validator, so it is not honest
+      obtain ⟨hs, hK, hcast⟩ := pool _ _ w hw
+      obtain ⟨hs', -, hcast'⟩ := pool _ _ w' hw'
+      refine ⟨h ▸ hK, fun hvH => ?_⟩
+      obtain ⟨k, e, he, rfl⟩ := hcast (h ▸ hvH)
+      obtain ⟨k', e', he', rfl⟩ := hcast' (h' ▸ hvH)
+      rw [h', ← h] at he'
+      exact absurd (congrArg (·.msg) (AC.one_vote_per_slot sp _ H _ _ hr _ (h ▸ hvH) k k' e e'
+        he he' (hs.trans hs'.symm)).2) hne
+  have good : ∀ v ∈ AC.heldVotes (tr.state y j).ac (tr.state y (j + 1)).ac
       (Node.frame (tr.state y j)),
-      x.val ∈ H \ W ∪ {i | i ∉ K.committee (sp.slot (tr.time j) - 1)} →
-      (x.slot : Int) = (sp.slot (tr.time j) : Int) - 1 → x.val ∈ H \ W :=
-    fun x hx hxH hs => hxH.resolve_right fun hn =>
-      hn (by rw [← show x.slot = sp.slot (tr.time j) - 1 by omega]; exact hmem x hx)
-  have hHn : (H \ W ∪ {i | i ∉ K.committee (sp.slot (tr.time j) - 1)})ᶜ =
-      K.committee (sp.slot (tr.time j) - 1) ∩ (Hᶜ ∪ W) := by
-    ext x
-    simp only [Set.mem_compl_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq,
-      Set.mem_inter_iff, not_or, not_and, not_not]
-    tauto
+      v.val ∈ H \ W ∪ (K.committee (sp.slot (tr.time j) - 1))ᶜ →
+      (v.slot : Int) = (sp.slot (tr.time j) : Int) - 1 → v.val ∈ H \ W :=
+    fun v hv hg hs => hg.resolve_right fun hn =>
+      hn (by rw [← show v.slot = sp.slot (tr.time j) - 1 by omega]; exact (held v hv).1)
   refine AC.unlockTarget_unlockView_held_of_honest_slot
-    (Hn := H \ W ∪ {i | i ∉ K.committee (sp.slot (tr.time j) - 1)}) y ℓ.call hA' hΦ _ hB
-    (hpool j) (hpool (j + 1)) hpay
+    (Hn := H \ W ∪ (K.committee (sp.slot (tr.time j) - 1))ᶜ) y ℓ.call
+    (by rw [tr.state_succ_of_call hcall, hst]) hΦ _ hB
+    (fun s v hv => (pool j s v hv).1) (fun s v hv => (pool (j + 1) s v hv).1)
+    (hfr ▸ AC.frame_validPayload sp hr hy (projAC_callAt.2 hcall))
     (fun x hx x' hx' hxH hval hs hσ =>
-      heldVotes_honest_unique hrun hnc hy hx hx' (hHnH x hx hxH hσ).1 hval hs)
+      heldVotes_honest_unique hrun hnc hy hx hx' (good x hx hxH hσ).1 hval hs)
     (fun x hx hxH hs Hd hHd hHdr => ?_)
-    (by rw [hHn]; exact hf)
-  have hxH := hHnH x hx hxH hs
-  obtain ⟨k, e, hve, rfl⟩ := held_vote_cast hrun hnc hy hx hxH.1
-  obtain ⟨ℓ', hc', he'⟩ := hve
-  have hkj : k < j := cast_lt_of_slot hrun hnc hxH.1 ⟨hc', he'⟩ hs
-  obtain ⟨Hd', hHd', hHd'r, hcomp⟩ :=
-    voteCompat_iff.1 (hcompat _ hxH.1 hxH.2 k hkj e ⟨ℓ', hc', he'⟩ hs)
+    (by rwa [Set.compl_union, compl_compl, Set.sdiff_eq, Set.compl_inter, compl_compl,
+      Set.inter_comm])
+  have hxH := good x hx hxH hs
+  obtain ⟨k, e, hve, rfl⟩ := (held x hx).2 hxH.1
+  obtain ⟨ℓ', hc'⟩ := id hve
+  obtain ⟨Hd', hHd', hHd'r, hcomp⟩ := voteCompat_iff.1
+    (hcompat _ hxH.1 hxH.2 k (cast_lt_of_slot hrun hnc hxH.1 hc' hs) e hve hs)
   obtain rfl : Hd = Hd' := hU.1 (hΦU hHd) hHd' (hHdr.trans hHd'r.symm)
-  rcases hcomp with h | h
-  · exact Or.inl (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hHd h hB)
-  · exact Or.inr (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hB h hHd)
+  exact hcomp.imp (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hHd · hB)
+    (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hB · hHd)
 
 end Consensus.Goldilocks.Compose
 

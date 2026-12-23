@@ -4,16 +4,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedS
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedGate
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSources
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyEffective
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Served
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
-import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
 
 public section
 
@@ -32,6 +25,7 @@ variable {sp : ACParams}
 include D
 
 omit D in
+/-- Compatibility of two blocks of a frame comes down from a coherent universe into it. -/
 private theorem compatible_tree {Φ : AC.Frm sp.n (List (FG.Att sp.n))}
     (hΦ : FrameOK Φ) (hU : Coherent (tr.HonestBlocksAt H))
     (hΦU : Φ.tree ⊆ tr.HonestBlocksAt H) {X Y}
@@ -52,29 +46,23 @@ theorem outage_reader_bridge_at_with
     (G : OutageReaderGate tr H D.b₁ y j t)
     (hBK : ∀ d ≤ t, CommitteeBoundsFrom tr H D.K 0 d) :
     Anc (tr.HonestBlocksAt H) B (Regimes.readAfter tr y j t) := by
-  classical
   have hU := D.coherent
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have hts1 : ∀ s : Nat, sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
-    intro s; simp only [ACParams.ts]; push_cast; ring
+  have hΔ := sp.toParams.hΔ
   set st := tr.state y j
   have hjt : ∀ k < j, tr.time k ≤ t := G.read.1.1
   have hΦ := D.geometry.frameOK y j t ht0 hth hjt hy
   have hΦU : (Node.frame st).tree ⊆ tr.HonestBlocksAt H :=
     fun X hX => ⟨y, j, t, ht0, hjt, hy, hX.1⟩
-  have hbefore : ∀ c, tr.time c ≤ t → c < j := by
-    intro c hc
-    by_contra h
-    exact absurd (G.read.2.trans_le ((D.hrun.time_mono (not_lt.mp h)).trans hc)) (lt_irrefl t)
+  have lift := D.geometry.lift_anc y j t ht0 hth hjt hy
+  have hbefore : ∀ c, tr.time c ≤ t → c < j := fun c hc => lt_of_not_ge fun h =>
+    (G.read.2.trans_le ((D.hrun.time_mono h).trans hc)).false
   have hGt : tr.time G.cut = sp.ts G.slot + 6 * sp.Δ := G.update.2.2.1
   have hGtt : tr.time G.cut ≤ t := hGt ▸ G.gate_le
   have hyG := D.hrun.antitone hGtt hy
+  have hrs := D.hr.2 G.slot G.restored
+  have hFG := SleepyKernel.frame_of_projAC_at D.hrun hyG G.update.1
   obtain ⟨hfc, hviab⟩ := reader_frame_by_with D hinv ht0 hth hjt hy t hB
-  have hlocks := (hinv j).liveLockBlocks_compatible_with le_rfl ht0 hth hjt hy t hB
-  suffices hrh : Anc (tr.HonestBlocksAt H) B
-      ((AC.lookup (Node.frame st) st.ac.latestConfirmed).getD (Node.frame st).F) ∧
-      Anc (tr.HonestBlocksAt H) B (AC.acHead sp st.ac (Node.frame st) t) from
-    (exposed_prefix_preserved_of_record_head hU hΦ hΦU).2 hrh
+  refine (exposed_prefix_preserved_of_record_head hU hΦ hΦU).2 ?_
   by_cases hA : Anc (tr.HonestBlocksAt H) B st.fg.F
   · refine ⟨?_, anc_acHead_of_current_certificate hΦ hΦU (Or.inl hA)⟩
     have hR : (AC.lookup (Node.frame st) st.ac.latestConfirmed).getD (Node.frame st).F ∈
@@ -84,102 +72,75 @@ theorem outage_reader_bridge_at_with
       | some E => exact (AC.lookup_eq_some he).1
     exact hA.trans ((hΦ.rooted.2 _ hR).mono hΦU)
   have hFt := hfc.resolve_right hA
-  have hFc : ∀ c, c ≤ j → Anc (tr.HonestBlocksAt H) (tr.state y c).fg.F st.fg.F :=
-    fun c hc => D.geometry.F_mono y j t ht0 hth hjt hy c hc
-  refine ⟨?_, ?_⟩
+  -- the gate's frame floor is below `B`
+  have hFGB : Anc (tr.HonestBlocksAt H) G.label.frame.F B := by
+    rw [hFG]
+    exact (D.geometry.F_mono y j t ht0 hth hjt hy G.cut G.cut_lt.le).trans hFt
+  constructor
   · by_cases hE : ∃ c ell, AC.UpdateAt tr.projAC y c D.r ell
     · obtain ⟨c, ell, hu⟩ := hE
-      have hrs := D.hr.2 G.slot G.restored
       have hct : tr.time c ≤ t := by
-        have h1 : tr.time c = sp.ts D.r + 6 * sp.Δ := hu.2.2.1
-        have h2 := ts_le_ts (sp := sp) hrs
-        linarith [G.gate_le]
+        linarith [G.gate_le, ts_le_ts (sp := sp) hrs,
+          show tr.time c = sp.ts D.r + 6 * sp.Δ from hu.2.2.1]
       exact hB.trans (record_above_of_update_r_by_with D hS hinv
         (D.hrun.antitone hct hy) hu (hbefore c hct) ht0 hth hjt hy)
-    have hrs : D.r < G.slot :=
-      lt_of_le_of_ne (D.hr.2 G.slot G.restored) fun h => hE ⟨G.cut, G.label, h ▸ G.update⟩
-    have hcj := hbefore G.cut hGtt
-    have hmaj := extending_majority_after_r_at_with D hall hrs
-      (d := tr.time G.cut) (by rw [hGt]; linarith) hGt.le (hBK _ hGtt)
-    have hFG := (D.hrun.cutLaw y G.cut _ (projAC_callAt.mp G.update.1) hyG).1
-    have hFB : Anc (tr.HonestBlocksAt H) G.label.frame.F D.P := by
-      rw [hFG]
-      exact ((hFc G.cut hcj.le).trans hFt).trans hB
+    have hrs := lt_of_le_of_ne hrs fun h => hE ⟨G.cut, G.label, h ▸ G.update⟩
     obtain ⟨⟨C, CV, hR⟩, hresult⟩ := gate_result_extends_at_with D hyG (hS y)
-      G.update G.restored hmaj hFB
+      G.update G.restored (extending_majority_after_r_at_with D hall hrs
+        (by rw [hGt]; linarith) hGt.le (hBK _ hGtt)) (hFGB.trans hB)
     exact hB.trans (record_above_from_at_with D hinv G.update hR hrs.le
-      (hresult C CV hR) hcj ht0 hth hjt hy)
-  · have hrq : D.r < G.slot + 1 := Nat.lt_succ_of_le (D.hr.2 G.slot G.restored)
-    have hmaj := extending_majority_after_r_at_with D hall hrq (d := t)
-      (by rw [hts1]; linarith [G.gate_le]) (by rw [hts1]; linarith [G.lt_next]) (hBK _ le_rfl)
-    have hmaj' := hmaj.anti hB
+      (hresult C CV hR) (hbefore G.cut hGtt) ht0 hth hjt hy)
+  · have hts := AC.ts_succ (sp := sp) G.slot
+    have hmaj := (extending_majority_after_r_at_with D hall (Nat.lt_succ_of_le hrs) (d := t)
+      (by linarith [G.gate_le]) (by linarith [G.lt_next]) (hBK _ le_rfl)).anti hB
     have hGj := G.cut_lt.le
-    have hFG := (D.hrun.cutLaw y G.cut _ (projAC_callAt.mp G.update.1) hyG).1
-    have hct : sp.ts (G.slot + 1 : Nat) + 2 * sp.Δ ≤ tr.time G.cut := by
-      rw [hGt, hts1]; linarith
-    have hgq : D.b₁ ≤ sp.ts (G.slot + 1 : Nat) + sp.Δ := by rw [hts1]; linarith [G.restored]
     have hres : ∀ k ≤ G.cut, tr.projAC.RestartAt y k →
-        tr.time k ≤ sp.ts (G.slot + 1 : Nat) := by
-      intro k hk hrk
-      have := G.restarts k hrk ((D.hrun.time_mono hk).trans hGtt)
-      rw [hts1]; linarith
-    have hnr : ∀ k, G.cut ≤ k → k < j → ¬ tr.projAC.RestartAt y k := by
-      intro k hk hkj hrk
-      have h1 := G.restarts k hrk (hjt k hkj)
-      have h2 := D.hrun.time_mono hk
-      linarith
+        tr.time k ≤ sp.ts (G.slot + 1 : Nat) := fun k hk hrk => by
+      linarith [G.restarts k hrk ((D.hrun.time_mono hk).trans hGtt)]
     have hr := (D.acRun.upTo ht0).localRun
     have hstp : ∀ m ≤ j, (tr.projAC.upTo t).state y m = tr.projAC.state y m :=
       fun m hm => Trace.upTo_state _ y fun k hk => hjt k (by omega)
     have hstj : tr.projAC.state y j = st.ac :=
       Generic.selected_ac_state_at D.hrun.toLocalRun ht0 hjt hy
-    have hnr' : ∀ k, G.cut ≤ k → k < j → ¬ ACTrace.RestartAt (tr.projAC.upTo t) y k :=
-      fun k h1 h2 hrk => hnr k h1 h2 (ACTrace.upTo_restartAt.mp hrk).2
+    have hnr : ∀ k, G.cut ≤ k → k < j → ¬ ACTrace.RestartAt (tr.projAC.upTo t) y k :=
+      fun k hk hkj hrk => by
+        linarith [G.restarts k (ACTrace.upTo_restartAt.mp hrk).2 (hjt k hkj),
+          D.hrun.time_mono hk]
     have hdeliv : ∀ x k e, HVoteAt tr H x k e → x ∈ H t → e.msg.slot = G.slot + 1 →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B →
         e.msg ∈ st.ac.pool (G.slot + 1) ∧ ∃ Hd ∈ (Node.frame st).tree,
           Hd.root = e.msg.head ∧ st.ac.blockStamp Hd.root < ⊤ := by
       rintro x k e hv hxt hes ⟨Hd, hHdU, hHdr, hBHd⟩
-      have hF : Anc (tr.HonestBlocksAt H) G.label.frame.F Hd := by
-        rw [hFG]; exact ((hFc G.cut hGj).trans hFt).trans hBHd
       obtain ⟨hpool, hHdt, hrt⟩ := vote_held_before_early_at_with D hyG (hS y)
-        G.update.1 hct hgq hres hv (D.hrun.antitone hGtt hxt) hes hHdU hHdr hF
+        G.update.1 (by linarith) (by linarith [G.restored]) hres hv (D.hrun.antitone hGtt hxt) hes
+        hHdU hHdr (hFGB.trans hBHd)
       have hbst : (tr.projAC.state y G.cut).blockStamp Hd.root < ⊤ := by
         rw [hHdr]
         exact (AC.resolutionTime_elim hrt).2.2.2.trans
           (WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _))
-      have hpool' : e.msg ∈ st.ac.pool (G.slot + 1) := by
-        rw [← hstj, ← hstp j le_rfl]
-        exact AC.pool_mono hr hy hGj hnr' _ (by rw [hstp G.cut hGj]; exact hpool)
-      have hfg : Hd ∈ (tr.state y G.cut).fg.tree := by rw [hFG] at hHdt; exact hHdt.1
-      have hheld := D.geometry.tree_mono y j t ht0 hth hjt hy G.cut hGj hfg
-      refine ⟨hpool', Hd, ?_, hHdr, ?_⟩
-      · exact ⟨hheld, D.geometry.lift_anc y j t ht0 hth hjt hy _ Hd (hFt.trans hBHd) hheld⟩
-      · rw [← hstj, ← hstp j le_rfl]
-        exact Compose.blockStamp_finite hr hy hGj hnr' (by rw [hstp G.cut hGj]; exact hbst)
+      rw [← hstj, ← hstp j le_rfl]
+      rw [← hstp G.cut hGj] at hpool hbst
+      rw [hFG] at hHdt
+      have hheld := D.geometry.tree_mono y j t ht0 hth hjt hy G.cut hGj hHdt.1
+      exact ⟨AC.pool_mono hr hy hGj hnr _ hpool, Hd, ⟨hheld, lift _ Hd (hFt.trans hBHd) hheld⟩,
+        hHdr, Compose.blockStamp_finite hr hy hGj hnr hbst⟩
     have hBtree : B ∈ (Node.frame st).tree := by
-      have hpos : 0 < (ExtendingCastersAt tr H B (G.slot + 1) t).ncard :=
-        lt_of_le_of_lt (Nat.zero_le _) (extendingMajorityAt_iff.mp hmaj')
-      obtain ⟨x, hxE⟩ := Set.nonempty_of_ncard_ne_zero hpos.ne'
-      obtain ⟨hx, k, e, hv, hes, Hd, hHdU, hHdr, hBHd⟩ := extendingCastersAt_iff.mp hxE
-      obtain ⟨_, Hd', hHd't, hHd'r, _⟩ := hdeliv x k e hv hx hes ⟨Hd, hHdU, hHdr, hBHd⟩
-      have heq : Hd' = Hd := hU.1 (hΦU hHd't) hHdU (hHd'r.trans hHdr.symm)
-      subst Hd'
-      have hfa := D.geometry.lift_anc y j t ht0 hth hjt hy B Hd hBHd hHd't.1
-      have htt : B ∈ st.fg.tree := by
-        by_cases he : B = Hd
-        · exact he ▸ hHd't.1
-        · exact (Anc.mem hfa he).1
-      exact ⟨htt, D.geometry.lift_anc y j t ht0 hth hjt hy _ B hFt htt⟩
-    have hL3 := read_majority_of_extending_at_with D ht0 hth hy hjt G.view hmaj' hBtree hdeliv
+      obtain ⟨x, hxE⟩ := Set.nonempty_of_ncard_ne_zero
+        (Nat.zero_lt_of_lt (extendingMajorityAt_iff.mp hmaj)).ne'
+      obtain ⟨hx, k, e, hv, hes, hext⟩ := extendingCastersAt_iff.mp hxE
+      obtain ⟨_, Hd', hHd't, hHd'r, _⟩ := hdeliv x k e hv hx hes hext
+      obtain ⟨Hd, hHdU, hHdr, hBHd⟩ := hext
+      obtain rfl : Hd' = Hd := hU.1 (hΦU hHd't) hHdU (hHd'r.trans hHdr.symm)
+      exact AC.frame_mem_of_between sp hU hΦ hΦU hHd't hBHd hFt
     have hanchor : Compatible (Node.frame st).tree (AC.getAnchor sp st.ac (Node.frame st) t) B :=
       Compose.anchor_compatible_of_live_candidates hΦ fun X hX => by
-        rcases hX with hX | hX
-        · exact compatible_tree hΦ hU hΦU hX.1 hBtree (hlocks X hX)
-        · rw [Set.mem_singleton_iff.mp hX]
-          exact compatible_tree hΦ hU hΦU hΦ.rooted.1 hBtree hfc
-    exact anc_acHead_of_current_certificate hΦ hΦU
-      (Or.inr ⟨hBtree, hanchor, (hviab hBtree).imp_right fun h => ⟨h, hL3⟩⟩)
+        rcases hX with hX | rfl
+        · exact compatible_tree hΦ hU hΦU hX.1 hBtree
+            ((hinv j).liveLockBlocks_compatible_with le_rfl ht0 hth hjt hy t hB X hX)
+        · exact compatible_tree hΦ hU hΦU hΦ.rooted.1 hBtree hfc
+    exact anc_acHead_of_current_certificate hΦ hΦU (Or.inr ⟨hBtree, hanchor,
+      (hviab hBtree).imp_right fun h =>
+        ⟨h, read_majority_of_extending_at_with D ht0 hth hy hjt G.view hmaj hBtree hdeliv⟩⟩)
 
 /-- Protection at a bounded strict read, conditional on the separate induction
 and restored-vote conclusions that the outage proof discharges. -/
