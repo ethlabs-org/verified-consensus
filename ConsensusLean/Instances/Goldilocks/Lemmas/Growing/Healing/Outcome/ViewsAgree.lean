@@ -1,16 +1,12 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.FrozenFrame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.ResetSuppliers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Restart
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Agree
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Ready
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Head
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesRelay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 
 public section
 
@@ -58,46 +54,23 @@ theorem reset_views_agree_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
       ∀ X ∈ ellp.frame.tree, X ∈ elly.frame.tree →
         AC.supporters ellp.frame (AC.View.ofLists pay) s X =
           AC.supporters elly.frame (AC.mergedVoteView sp e.readPoint elly.frame (s + 1)) s X := by
-  have hc := hp.catchUp
-  have hm := hp.run.time_mono
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  have hr := (hac.upTo (hp.run.time_nonneg j)).localRun
-  have hcy' := AC.upTo_castAt.mpr (And.intro le_rfl hcy)
-  have htj : tr.time j ≤ sp.ts (s + 1 : Nat) + hold sp := by
-    have ht := (Compose.cast_head_fcRoot hr hp.run.vstart hy hcy').2
-    change tr.time j ≤ sp.ts e.msg.slot + sp.Δ at ht
-    simpa only [hes, hold] using ht
-  have hpi : p ∈ H (tr.time i) := hp.run.antitone
-    (by rw [hti]; exact le_add_of_nonneg_right sp.toParams.hΔ.le) hpH
-  have hpmax : p ∈ H (max (tr.time i) (tr.time j)) := hp.run.antitone
-    (max_le (by rw [hti]; exact le_add_of_nonneg_right sp.toParams.hΔ.le) htj) hpH
-  have hrp := (hac.upTo (hp.run.time_nonneg i)).localRun
-  have hci' := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hci)
-  have hsync := KernelProof.reset_syncACAt hp (lo := sp.ts s) (hi := sp.ts (s + 1 : Nat))
-    ((le_max_left g 0).trans hg)
-  apply AC.Growing.view_agree hac hpmax hy hdesignated ⟨hci, hcall, d, hd⟩ hti hcy hes
-    ⟨P, hPy, hPs, hpay⟩ hdeadline hsync
+  have hstep := le_add_of_nonneg_right (a := sp.ts (s + 1 : Nat)) sp.toParams.hΔ.le
+  have hpi : p ∈ H (tr.time i) := hp.run.antitone (hti.trans_le hstep) hpH
+  apply AC.Growing.view_agree (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl)
+    (hp.run.antitone (max_le (hti.trans_le hstep) hdeadline.le) hpH) hy hdesignated
+    ⟨hci, hcall, d, hd⟩ hti hcy hes ⟨P, hPy, hPs, hpay⟩ hdeadline
+    (KernelProof.reset_syncACAt hp ((AC.le_gbar g).trans hg))
   · intro B hB _ hstamp hF
     exact hp.reset_frozen_frame_at hpi hy hci hti hcy hib hgi hjoi hB hstamp hF
   · intro v hv B hB hBr hF
-    by_cases hearly : tr.time j < sp.ts (s + 1 : Nat) + sp.Δ
-    · exact (not_lt.mpr hdeadline.ge hearly).elim
-    · have hframe := Outcome.frame_of_call hp.run hpi hci
-      have hBt : B ∈ (tr.state p i).fg.tree := by rw [hframe] at hB; exact hB.1
-      have hpre := hp.run.upTo (hp.run.time_nonneg i)
-      have hBt' : B ∈ ((tr.upTo (tr.time i)).state p i).fg.tree := by
-        rwa [Trace.upTo_state tr p (fun q hq => hm hq.le)]
-      rcases Compose.tree_cases hpre.toLocalRun hpi hBt' with hgen | ⟨q, hqi, hacc⟩
-      · have hBy := Store.genesis_mem (fg_reachable_at hp.run (hp.run.time_nonneg j)
-          (fun q hq => hm hq.le) hy)
-        rw [← hgen] at hBy
-        rw [Outcome.frame_of_call hp.run hy hcy.1]
-        exact ⟨hBy, store_anc_of_honest_anc_at hp.run hp.noColl (hp.run.time_nonneg j)
-          (fun q hq => hm hq.le) hy
-          (by rwa [Outcome.frame_of_call hp.run hy hcy.1] at hF) hBy⟩
-      · obtain ⟨hqt, hacc⟩ := (RunTrace.upTo_acceptAt tr).mp hacc
-        exact Outcome.accept_mem_frame hp (hp.run.antitone hqt hpi) hy hacc hcy.1 hjb
-          hgj hjoj (by have ht := hm hqi.le; rw [hti] at ht; linarith) hF
+    rcases frame_block_acceptance_at hp.run hpi hci hB with rfl | ⟨q, hqi, hpq, hacc⟩
+    · have hd := hp.run.time_nonneg j
+      have hle : ∀ q < j, tr.time q ≤ tr.time j := fun q hq => hp.run.time_mono hq.le
+      rw [Outcome.frame_of_call hp.run hy hcy.1] at hF ⊢
+      exact Compose.Growing.frame_mem_of_tree_at hp.run hp.noColl hd hy hle
+        (Store.genesis_mem (fg_reachable_at hp.run hd hle hy)) hF
+    · refine Outcome.accept_mem_frame hp hpq hy hacc hcy.1 hjb hgj hjoj ?_ hF
+      linarith [hp.run.time_mono hqi.le]
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

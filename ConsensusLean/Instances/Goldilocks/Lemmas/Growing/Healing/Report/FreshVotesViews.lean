@@ -1,9 +1,10 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesRelay
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Agree
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
@@ -17,16 +18,14 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.WitnessFamily
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.EarlyWitness
 
 public section
 
 /-! # Proposal and voter views on the voter's read prefix
 
-The view comparison uses a healthy AC base on that prefix. The proposer is honest through
+The view comparison uses the finite service. The proposer is honest through
 the vote deadline and the voter at its cast; no static healing invariant is reconstructed.
 -/
 
@@ -39,6 +38,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 variable {hold : Time}
 
+set_option linter.unusedVariables false in
 /-- Finite proposal/vote view agreement, with honesty at the two observation cuts. -/
 theorem proposal_views_agree_before_at
     {K : AC.CommitteeDict sp.n}
@@ -68,73 +68,39 @@ theorem proposal_views_agree_before_at
       ∀ X ∈ ellp.frame.tree, X ∈ elly.frame.tree →
         AC.supporters ellp.frame (AC.View.ofLists pay) s X =
           AC.supporters elly.frame (AC.mergedVoteView sp e.readPoint elly.frame (s + 1)) s X := by
-  have hd := hrun.time_nonneg j
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hd hjb
-  have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j elly e :=
-    ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩, hc.2⟩
-  have hSr := hS.run.localRun
-  have hslot := (AC.castAt_spec hSr hy hc').2.1.symm.trans hes
-  change sp.slot (tr.time j) = s + 1 at hslot
-  have hlo : sp.ts (s + 1 : Nat) ≤ tr.time j :=
-    (AC.ts_le_iff_le_slot sp hd _).2 (by rw [hslot])
-  have hhigh : tr.time j ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
-    have ht := AC.vote_time_le hSr hy ⟨elly, hc'⟩
-    change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
-    rwa [hslot] at ht
-  have hz' := hrun.antitone hhigh hz
-  have hp' : AC.ProposalAt (tr.projAC.upTo (tr.time j)) z ip ellp pay := by
-    obtain ⟨hcp, hcall, d, hp⟩ := hp
-    have hs := Trace.upTo_state tr.projAC z (d := tr.time j) (i := ip)
-      (fun q hq => (hrun.time_mono hq.le).trans (hti ▸ hlo))
-    refine ⟨?_, hcall, d, ?_⟩
-    · exact (Trace.upTo_callAt _).mpr ⟨hti ▸ hlo, hcp⟩
-    · simpa only [hs, Trace.upTo_time] using hp
-  have hPhiY := Compose.Growing.frameIn_at hrun hnc hy hc.1
-  have hzip : z ∈ H (tr.time ip) :=
-    hrun.antitone (by rw [hti]; linarith [sp.toParams.hΔ]) hz
-  have hPhiP := Compose.Growing.frameIn_at hrun hnc hzip hp.1
   have hΔ := sp.toParams.hΔ
-  have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := AC.ts_succ s
-  have hnrP : ∀ r ≤ ip, tr.RestartAt z r → tr.time r ≤ gbar g :=
-    fun r hr hrs => hnr z r (hrun.antitone (hrun.time_mono hr) hzip) hrs
-  have hnrY : ∀ r ≤ j, tr.RestartAt y r → tr.time r ≤ gbar g :=
-    fun r hr hrs => hnr y r (hrun.antitone (hrun.time_mono hr) hy) hrs
-  apply AC.view_agree_window_before hS.run hS.run.vstart
-    hz' hy hdesignated hp' hti hc' hes
-    ⟨P, hP, hPs, hpay⟩ (AC.serviceWindowBefore_of_sync hS.sync)
-    hdeadline
-    (by linarith only [hm, hΔ]) (hti ▸ hlo) le_rfl
+  have hac := Compose.Growing.goldilocks_ac_projection_from hrun hnc
+  have hts := AC.ts_succ (sp := sp) s
+  have hzip : z ∈ H (tr.time ip) := hrun.antitone (by linarith) hz
+  have hnrs {x : Fin sp.n} {q : Nat} (hx : x ∈ H (tr.time q)) (r) (hr : r ≤ q)
+      (hrs : tr.RestartAt x r) : tr.time r ≤ gbar g :=
+    hnr x r (hrun.antitone (hrun.time_mono hr) hx) hrs
+  refine AC.Growing.view_agree hac
+    (hrun.antitone (max_le (show tr.time ip ≤ _ by linarith) hdeadline.le) hz)
+    hy hdesignated hp hti hc hes ⟨P, hP, hPs, hpay⟩ hdeadline
+    (KernelProof.service_syncACAt hrun hsvc (by linarith [AC.le_gbar g])) ?_ ?_
   · intro B hB _ hstamp hFB
-    rw [AC.readPoint_blockStamp_eq hSr hy hc'] at hstamp
-    rcases Healing.stamp_origin hSr hy j elly hc'.1 B hB with
+    have hr := (hac.upTo (hrun.time_nonneg j)).localRun
+    rw [AC.readPoint_blockStamp_eq hr hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)] at hstamp
+    obtain ⟨hPhiP, hsubP⟩ := Compose.Growing.frameIn_at hrun hnc hzip hp.1
+    have hBU := (Compose.Growing.frameIn_at hrun hnc hy hc.1).2 hB
+    rcases Healing.stamp_origin hr hy j elly ((Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩) B hB with
         hg | ⟨q, hqj, ellq, hq, hBq, hsq⟩
-    · have hcp' : (tr.projAC.upTo (tr.time ip)).CallAt z ip ellp :=
-        (Trace.upTo_callAt _).mpr ⟨le_rfl, hp.1⟩
-      obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp
-        (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg ip)).localRun hzip ip ellp hcp'
-      obtain rfl : B = G :=
-        (Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc).1 (hPhiY.2 hB)
-        (Compose.Growing.upTo_subset hrun (hrun.time_nonneg ip) hGU) (hg.trans hGr.symm)
+    · obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp
+        (hac.upTo (hrun.time_nonneg ip)).localRun hzip ip ellp
+        ((Trace.upTo_callAt _).mpr ⟨le_rfl, hp.1⟩)
+      obtain rfl : B = G := hac.localRun.coherent.1 hBU hGU (hg.trans hGr.symm)
       rcases Relation.ReflTransGen.cases_tail hFB with he | ⟨C, _, hpar⟩
-      · exact he ▸ hPhiP.1.rooted.1
+      · exact he ▸ hPhiP.rooted.1
       · exact (Option.some_ne_none _ (hpar.2.2.symm.trans hGp)).elim
     have hqt : tr.time q < sp.ts s + 3 * sp.Δ := by
-      rw [hsq] at hstamp
-      have ht := WithTop.coe_lt_coe.1 (WithBot.coe_lt_coe.1 hstamp)
-      change tr.time q < AC.freeze sp (s + 1) at ht
+      have ht : tr.time q < AC.freeze sp (s + 1) := AC.etime_of_lt_of.1 (hsq ▸ hstamp)
       simpa only [AC.freeze, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] using ht
-    exact frame_relay_before_at hrun hnc hsvc hcatch
-      (hrun.antitone (hrun.time_mono hqj) hy) hzip hnrP
-      ((Trace.upTo_callAt _).mp hq).2 hp.1 hBq
-      (by rw [hti, hts]; linarith only [hm, hΔ])
-      (by rw [hti, hts]; linarith only [hqt])
-      (hFB.mono (Compose.Growing.upTo_subset hrun hd))
+    exact frame_relay_before_at hrun hnc hsvc hcatch (hrun.antitone (hrun.time_mono hqj) hy) hzip
+      (hnrs hzip) ((Trace.upTo_callAt _).mp hq).2 hp.1 hBq (by linarith) (by linarith) hFB
   · intro v hv B hB hBr hFB
-    by_cases hearly : tr.time j < sp.ts (s + 1 : Nat) + sp.Δ
-    · exact (not_lt.mpr hdeadline.ge hearly).elim
-    · exact frame_relay_before_at hrun hnc hsvc hcatch hzip hy hnrY hp.1 hc.1 hB
-        (by linarith only [hm, hΔ, hts, hlo]) (by rw [hti]; exact not_lt.1 hearly)
-        (hFB.mono (Compose.Growing.upTo_subset hrun hd))
+    exact frame_relay_before_at hrun hnc hsvc hcatch hzip hy (hnrs hy) hp.1 hc.1 hB
+      (by linarith) (by linarith) hFB
 
 end Consensus.Goldilocks.Healing.Growing
 
@@ -147,34 +113,8 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {ini : Fin sp.n → (goldilocksNode sp).State}
 
-/-- A viable head transfers between warm frames whenever the receiving tree holds it.
-(`FrameWindow.viableHead_transfer_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem viableHead_transfer_at {lo hi : Time} {M : Nat}
-    {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hframe : Generic.FrameWindow tr H lo hi M isTop J)
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} {i c : Nat}
-    (hy : y ∈ H (tr.time i)) (hz : z ∈ H (tr.time c))
-    {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b)
-    (hilo : lo ≤ tr.time i) (hihi : tr.time i ≤ hi)
-    (hclo : lo ≤ tr.time c) (hchi : tr.time c ≤ hi)
-    {Q : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hv : Q ∈ (Node.frame (tr.state z c)).viableHeads)
-    (hQ : Q ∈ (Node.frame (tr.state y i)).tree) :
-    Q ∈ (Node.frame (tr.state y i)).viableHeads := by
-  have hct := hrun.time_nonneg c
-  have hbc : ∀ q < c, tr.time q ≤ tr.time c := fun q hq => hrun.time_mono hq.le
-  rw [Node.frame_eq, Store.toFrame_viableHeads] at hv
-  obtain ⟨hQz, -, hvz⟩ := hv
-  have hwz := (tr.state z c).fg.viable_witness (hframe.M_eq z c hz hclo hchi)
-    (hframe.top_iff z c hz hclo hchi) (hframe.root_eq z c hz hclo hchi) hvz
-  have hW := Healing.windowWitness_of_frameWindow hrun hnc (hframe.mono le_rfl hihi) hf hib hz hQz
-    ⟨hwz.1, fun ht he => (hwz.2 ht he).mono (Compose.Growing.tree_held_at hct hz hbc)⟩
-  rw [Node.frame_eq, Store.toFrame_tree] at hQ
-  rw [Node.frame_eq, Store.toFrame_viableHeads]
-  exact ⟨hQ.1, hQ.2, (hW.held y i hy hilo le_rfl hQ.1).2⟩
-
-/-- `viableHead_transfer_at` between the frames of two calls inside the window. -/
+/-- A viable head transfers between the frames of two calls inside the window whenever the
+receiving frame holds it. -/
 theorem viableHead_transfer_call_at {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
@@ -187,9 +127,13 @@ theorem viableHead_transfer_call_at {lo hi : Time} {M : Nat}
     (hcx : tr.projAC.CallAt x j ellx) (hcw : tr.projAC.CallAt w q ellw)
     (hv : W ∈ ellw.frame.viableHeads) (hW : W ∈ ellx.frame.tree) :
     W ∈ ellx.frame.viableHeads := by
-  rw [Compose.Growing.frame_of_projAC_at hrun hx hcx] at hW ⊢
-  rw [Compose.Growing.frame_of_projAC_at hrun hw hcw] at hv
-  exact viableHead_transfer_at hframe hrun hnc hx hw hf hjb hjl hjh hql hqh hv hW
+  have hwit := early_witness_viable hrun hframe hw hql hqh hcw hv
+  rw [Compose.Growing.frame_of_projAC_at hrun hw hcw, Node.frame_eq,
+    Store.toFrame_viableHeads] at hv
+  rw [Compose.Growing.frame_of_projAC_at hrun hx hcx, Node.frame_eq] at hW ⊢
+  rw [Store.toFrame_viableHeads]
+  exact ⟨hW.1, hW.2, ((Healing.windowWitness_of_frameWindow hrun hnc (hframe.mono le_rfl hjh) hf hjb
+    hw hv.1 hwit).held x j hx hjl le_rfl hW.1).2⟩
 
 end Consensus.Goldilocks.Healing.Growing.Shadow
 
