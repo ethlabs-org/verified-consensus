@@ -2,9 +2,9 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OriginSupport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.Participants
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ServicePrefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -53,54 +53,41 @@ theorem honest_supporter_at
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg C := by
   have hΔ := sp.toParams.hΔ
   obtain ⟨X, r, CV, hX, hrb, hR | hO⟩ := originWithin_iff.1 hC
-  · obtain ⟨ell, hu, hconf, hCV⟩ := hR
+  · obtain ⟨ell, hu, -, -⟩ := id hR
     have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1
     have hsr : sp.ts s + sp.Δ ≤ tr.time r := by linarith
-    have h0 : 0 ≤ sp.ts s + sp.Δ := by simp only [ACParams.ts]; positivity
-    have hJ := hBK.slotK s (tr.time r) hs hsr hrb ht.le
-    have hsvc : AC.Growing.ServiceWindowBefore H (tr.HonestBlocksAt H) a b tr.projAC :=
-      ⟨hsync.message, hsync.acRelay⟩
-    have hr := hac.upTo (run.time_nonneg r)
-    have hu' := (AC.upTo_updateAt run.time_mono).mpr ⟨le_rfl, hu⟩
-    let W := AC.voters {v | v ∈ (tr.projAC.state X r).pool s}
-    let J := K.committee s ∩ {y | y ∈ H (tr.time r) ∧
-      tr.projAC.awake y (sp.ts s + sp.Δ) ∧ AC.JoinedAt tr.projAC y (sp.ts s + sp.Δ)}
-    change (K.committee s ∩ (H (tr.time r))ᶜ).ncard < J.ncard at hJ
-    have hJW : J ⊆ W := by
-      rintro y ⟨hyK, hy, hw, hj⟩
-      have hyd := run.antitone hsr hy
-      obtain ⟨k, e, hv, hes, hk⟩ := vote_of_awake_joined_at run calendar hac hyd
-        (fun i hi => (hKB.hGate _ h0 y hyd i hi s).mpr hyK) hw
-        ((projAC_joinedAt_iff run.time_nonneg y _).mpr hj)
-      have hkr := hk.trans hsr
-      have hp := participant_of_vote hr.localRun (hsvc.retain hac.localRun) ha hX hu' hrb hy
-        (AC.upTo_voteAt.mpr ⟨hkr, (hVoteAt_iff.mp hv).2⟩) hes hk
+    have hcount := faults_lt_voters run calendar hac hKB hBK hs hsr hrb ht.le
+    set W := AC.voters {v | v ∈ (tr.projAC.state X r).pool s} with hW
+    -- the slot's voters still honest at the update are in the writer's pool
+    have hJW : VotersAt tr H s (tr.time r) ⊆ W := fun y hyv => by
+      obtain ⟨hy, k, e, hv, hes⟩ := votersAt_iff.1 hyv
+      obtain ⟨hyk, ℓ, hc⟩ := hVoteAt_iff.1 hv
+      have hk := (cast_head_fcRoot_at run hac hyk hc).2
+      rw [hes] at hk
+      have hp := participant_of_vote (hac.upTo (run.time_nonneg r)).localRun
+        (AC.Growing.ServiceWindowBefore.retain hac.localRun ⟨hsync.message, hsync.acRelay⟩) ha hX
+        ((AC.upTo_updateAt run.time_mono).mpr ⟨le_rfl, hu⟩) hrb hy
+        (AC.upTo_voteAt.mpr ⟨hk.trans hsr, ℓ, hc⟩) hes hk
       rwa [Trace.upTo_state tr.projAC X (fun _ h => run.time_mono h.le)] at hp
-    have hWK : W ⊆ K.committee s := by
-      rintro y ⟨v, hv, rfl⟩
-      exact hKB.hP.1 _ X hX r (fun _ h => run.time_mono h.le) s v hv
-    have hFW : (H (tr.time r))ᶜ ∩ W ⊆ K.committee s ∩ (H (tr.time r))ᶜ :=
-      fun _ h => ⟨hWK h.2, h.1⟩
-    have hdisj : Disjoint J ((H (tr.time r))ᶜ ∩ W) :=
-      Set.disjoint_left.mpr fun _ hy hf => hf.1 hy.2.1
-    have hcount := Set.ncard_union_eq hdisj
+    have hFW : (H (tr.time r))ᶜ ∩ W ⊆ K.committee s ∩ (H (tr.time r))ᶜ := by
+      rintro _ ⟨hy, v, hv, rfl⟩
+      exact ⟨hKB.hP.1 _ X hX r (fun _ h => run.time_mono h.le) s v hv, hy⟩
     have hsub := Set.ncard_le_ncard (Set.union_subset hJW
-      (show (H (tr.time r))ᶜ ∩ W ⊆ W from fun _ h => h.2))
-    have hF := Set.ncard_le_ncard hFW
-    obtain ⟨z, q, e, hz, hqb, hv, hes, hext⟩ := result_supporter_at hac hX hrb
-      ⟨ell, hu, hconf, hCV⟩
-      .refl (by change 2 * ((H (tr.time r))ᶜ ∩ W).ncard ≤ W.ncard; omega)
+      (Set.inter_subset_right : (H (tr.time r))ᶜ ∩ W ⊆ W))
+    rw [Set.ncard_union_eq (Set.disjoint_left.mpr fun _ hy hf => hf.1 (votersAt_iff.1 hy).1)]
+      at hsub
+    have := Set.ncard_le_ncard hFW
+    obtain ⟨z, q, e, hz, hqb, hv, hes, hext⟩ :=
+      result_supporter_at hac hX hrb hR .refl (by rw [← hW]; omega)
     exact ⟨z, q, e, hVoteAt_iff.mpr ⟨hz, hv⟩, hqb, hes, hext⟩
-  · obtain ⟨ell, A, hpoint, hsl, hsel, hCV⟩ := hO
+  · obtain ⟨ell, A, -, hsl, hsel, -⟩ := id hO
     change sp.slot (tr.time r) = s at hsl
-    have ht0 : sp.ts s ≤ tr.time r := by
-      rw [← hsl]; exact (AC.ts_le_iff_le_slot sp (run.time_nonneg r) _).mpr le_rfl
-    have ht2 : tr.time r < sp.ts s + 2 * sp.Δ := by
-      rw [← hsl]; exact AC.optimisticSelect_time_lt hsel
-    have hf := hBK.twoK s (tr.time r) hs ht0 hrb ht2.le
+    have hf := hBK.twoK s (tr.time r) hs
+      ((AC.ts_le_iff_le_slot sp (run.time_nonneg r) _).mpr (by rw [hsl])) hrb
+      (hsl ▸ (AC.optimisticSelect_time_lt hsel).le)
     rw [hKB.hsize s] at hf
-    obtain ⟨z, q, e, hz, hqb, hv, hes, hext⟩ := optimistic_supporter_at hac hKB.hP
-      (by omega) hX hrb hf ⟨ell, A, hpoint, hsl, hsel, hCV⟩
+    obtain ⟨z, q, e, hz, hqb, hv, hes, hext⟩ :=
+      optimistic_supporter_at hac hKB.hP (by omega) hX hrb hf hO
     exact ⟨z, q, e, hVoteAt_iff.mpr ⟨hz, hv⟩, hqb, hes, hext⟩
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel

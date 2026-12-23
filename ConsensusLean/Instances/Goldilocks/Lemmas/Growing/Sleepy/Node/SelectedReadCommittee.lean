@@ -1,12 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.SelectedReadTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -27,34 +23,9 @@ theorem selected_joined_prestate {sp : ACParams} {FGP : Type}
     (i : Nat) (hi : T.time i ≤ t) : AC.joined sp (T.state y i) t := by
   have hr := hrun.localRun
   unfold AC.joined
-  induction i with
-  | zero =>
-    change (T.init y).restartTime ≤ _
-    rw [hr.init y hy]
-    obtain ⟨m, hm⟩ := hrun.vstart y
-    rw [hm]
-    exact bot_le
-  | succ i ih =>
-    have hi' : T.time i ≤ t := (hr.time_mono (Nat.le_succ i)).trans hi
-    have ih := ih hi'
-    by_cases hn : ∃ ell, T.CallAt y i ell
-    · obtain ⟨ell, hc⟩ := hn
-      rw [T.state_succ_of_call hc]
-      have he := hr.exec i ell hc.2 (hc.1 ▸ hy)
-      rw [hc.1] at he
-      by_cases hR : ell.call = .restart
-      · have hs := AC.restart_state sp FGP y (T.state y i) ell.frame (T.time i)
-          (AC.frameIn_of_callAt hr hy hc).1 (hr.time_nonneg i)
-        rw [hR] at he
-        change AC.acRestart sp y _ _ _ = _ at he
-        have hs := hs.2.2.2.2.2.1
-        rw [he] at hs
-        rw [hs]
-        exact WithBot.coe_le_coe.mpr (hj i ⟨ell, hc, hR⟩ hi')
-      · have hs := AC.step_restartTime y (T.state y i) ell.frame (T.time i) ell.call hR
-        rw [he] at hs
-        rwa [hs]
-    · rwa [T.state_succ_of_not fun ell hc => hn ⟨ell, hc⟩]
+  rcases AC.restartTime_state hr hrun.vstart hy i with h | ⟨k, hk, hR, h⟩ <;> rw [h]
+  · exact bot_le
+  · exact WithBot.coe_le_coe.mpr (hj k hR ((hr.time_mono hk.le).trans hi))
 
 private theorem tick_votes {sp : ACParams} {FGP : Type} (self : Fin sp.n)
     (A : AC.ACState sp.n) (Phi : AC.Frm sp.n FGP) {t : Time}
@@ -95,13 +66,10 @@ theorem selected_vote_of_awake_joined
   have hcp := (Trace.upTo_callAt_of_le tr.projAC ht.le).mpr hc
   have hb : ∀ q < k, tr.time q ≤ sp.ts s + sp.Δ :=
     fun q hq => (hrun.time_mono hq.le).trans ht.le
-  have hs := selected_read_ac_state hrun hd hb hy
-  have hmv : ((tr.projAC.upTo (sp.ts s + sp.Δ)).state y k).mayVote s = true := by
-    rw [hs]
-    exact hmay k hb
-  have hjp : AC.JoinedAt (tr.projAC.upTo (sp.ts s + sp.Δ)) y (sp.ts s + sp.Δ) :=
-    fun r hr hrt => hj r (ACTrace.upTo_restartAt.mp hr).2 hrt
-  have hjo := selected_joined_prestate hr hy hjp k ht.le
+  have hmv : ((tr.projAC.upTo (sp.ts s + sp.Δ)).state y k).mayVote s = true :=
+    selected_read_ac_state hrun hd hb hy ▸ hmay k hb
+  have hjo := selected_joined_prestate hr hy
+    (fun r hr hrt => hj r (ACTrace.upTo_restartAt.mp hr).2 hrt) k ht.le
   have hex := hr.localRun.exec k ell hcp.2 (hcp.1 ▸ hy)
   rw [hcp.1, he] at hex
   have hem := congrArg Prod.snd hex
@@ -114,10 +82,7 @@ theorem selected_vote_of_awake_joined
     · obtain ⟨hqt, hv⟩ := AC.upTo_voteAt.mp hv
       exact ⟨q, e, hrun.antitone hqt hy, hv, hes, hqt⟩
     · exact absurd (hmv.symm.trans hfalse) (by decide)
-  · have hv : AC.VoteAt (tr.projAC.upTo (sp.ts s + sp.Δ)) y k e :=
-      ⟨ell, hcp, hem ▸ hev⟩
-    obtain ⟨hkt, hv⟩ := AC.upTo_voteAt.mp hv
-    exact ⟨k, e, hrun.antitone hkt hy, hv, by rwa [hslot] at hes, hkt⟩
+  · exact ⟨k, e, hrun.antitone ht.le hy, ⟨ell, hc, hem ▸ hev⟩, by rwa [hslot] at hes, ht.le⟩
 
 end Consensus.Goldilocks.Generic
 

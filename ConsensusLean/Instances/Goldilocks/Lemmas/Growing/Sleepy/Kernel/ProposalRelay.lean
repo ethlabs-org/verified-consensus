@@ -7,24 +7,13 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPoint
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.ProposalCall
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Transfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Relay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Kernel.SuffixRelay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 
 public section
 
@@ -56,54 +45,11 @@ theorem proposal_call_restarts_with
     ∀ c ≤ i, tr.projAC.RestartAt p c →
       tr.projAC.time c ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) := by
   have hm := run.time_mono
-  have hr := (acRun.upTo (run.time_nonneg i)).localRun
-  have hc' : (tr.projAC.upTo (tr.time i)).CallAt p i ℓp :=
-    (Trace.upTo_callAt_of_le _ le_rfl).mpr hc
-  have hst : (tr.projAC.upTo (tr.time i)).state p i = tr.projAC.state p i :=
-    Trace.upTo_state tr.projAC p (d := tr.time i) (fun _ hk => hm hk.le)
-  have hx := hr.exec i ℓp hc'.2 (hc'.1 ▸ hp)
-  rw [hc'.1, hcall] at hx
-  have hpost : (tr.projAC.upTo (tr.time i)).post i =
-      (AC.acProposal sp ((tr.projAC.upTo (tr.time i)).state p i) ℓp.frame
-        ((tr.projAC.upTo (tr.time i)).time i)).1 :=
-    (congrArg Prod.fst hx).symm
-  have hj : AC.joined sp ((tr.projAC.upTo (tr.time i)).post i)
-      ((tr.projAC.upTo (tr.time i)).time i) := by
-    rw [hpost]
-    refine (AC.acProposal_joined_post sp _ _ _).2 (AC.acProposal_joined (Φ := ℓp.frame)
-    (pay := pay) (d := d) ?_)
-    rw [hst]
-    exact hd
   intro c hci hrc
-  exact ((AC.joined_awake sp) _ _ _ _ hr p hp i ℓp hc' hj).2 c hci
+  exact ServiceKernel.proposal_call_restarts (acRun.upTo (run.time_nonneg i)).localRun hp
+    ((Trace.upTo_callAt_of_le _ le_rfl).mpr hc) hcall
+    (by rw [Trace.upTo_state tr.projAC p fun _ hk => hm hk.le]; exact hd) c hci
     ((ACTrace.upTo_restartAt (tr := _)).mpr ⟨hm hci, hrc⟩)
-
-/-- **A message sent or admitted from `a` by a node honest then is held by a later caller**
-(forwarding, windowed): under the service from `a`, a slot-window message
-sent at `τ ≥ a` by a node honest then is in the pool of a caller honest at a cut at or after
-`τ + Δ`, whose restarts up to it are at or before `τ`, or its sender equivocates there. -/
-theorem sync_from_forward_with
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini) {a κ b : Time}
-    (hsync : SleepyServiceFrom tr H ΔF a κ b)
-    {y X : Fin sp.n} {k : Nat} {v : Vote sp.n} (ha : a ≤ tr.time k) (hy : y ∈ H (tr.time k))
-    (hsend : tr.projAC.SendOrAdmit y k v) (hb : tr.time k + sp.Δ ≤ b) {i : Nat}
-    (hX : X ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt X i ℓ)
-    (hrs : ∀ k' ≤ i, tr.projAC.RestartAt X k' → tr.time k' ≤ tr.time k)
-    (hdl : tr.time k + sp.Δ ≤ tr.time i)
-    (hslot : ∀ t, tr.time k ≤ t → t < tr.time k + sp.Δ →
-      (sp.slot t : Int) - 1 ≤ v.slot ∧ v.slot ≤ sp.slot t) :
-    v ∈ (tr.projAC.state X i).pool v.slot ∨
-      v.val ∈ AC.equivocators {w | w ∈ (tr.projAC.state X i).pool v.slot} := by
-  have hm := run.time_mono
-  have hd := run.time_nonneg i
-  have hdl' : tr.projAC.deadline X i (tr.time k) ≤ tr.time k + sp.Δ :=
-    (ac_deadline_le_of_restarts hrs _).trans (by rw [max_self])
-  have hserv := hsync.message y k v hy hsend ha X i ℓ hX hc (hdl'.trans hb) (hdl'.trans hdl)
-  have h := AC.held_of_deadline_service (acRun.upTo hd).localRun (k := k) hX
-    (fun k' hk' hrk => hrs k' hk' ((ACTrace.upTo_restartAt (tr := _)).mp hrk).2) hdl hslot
-    ((AC.upTo_messageServedBefore hm le_rfl).2 hserv)
-  rwa [Trace.upTo_state tr.projAC X (d := tr.time i) (fun _ hk => hm hk.le)] at h
 
 /-- **A block accepted by `t_{s−1} + 2Δ` by a node honest then reaches the proposer** of slot
 `s`, under the service from `a` with its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0`
@@ -111,7 +57,7 @@ theorem sync_from_forward_with
 last restart at or before `t_{s−1}`): when the proposer's `Σ.F` is below it, it is in the
 proposal's frame, accepted before `t_{s−1} + 3Δ`. An
 acceptance from `a` on is relayed; an older one is caught up before `a + κ`. -/
-theorem proposer_relay_from_with
+private theorem proposer_relay_from_with
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini) {a κ b : Time}
     (hsync : SleepyServiceFrom tr H ΔF a κ b)
@@ -129,38 +75,30 @@ theorem proposer_relay_from_with
     B ∈ ℓp.frame.tree ∧ AC.AcceptedBefore tr.projAC p B (sp.ts ((s : Int) - 1) + 3 * sp.Δ) := by
   have hU := acRun.localRun.coherent
   have hΔ := sp.toParams.hΔ
-  obtain ⟨hΦ, hΦU⟩ := frameIn_at run acRun hp hc
   rcases hacc with hg | ⟨kx, hx, hacc, hkxt⟩
-  · refine ⟨?_, Or.inl hg⟩
-    have hFt : ℓp.frame.F ∈ (tr.state p i).fg.tree := by
-      have h := hΦ.rooted.1
-      rw [frame_of_projAC_at run hp hc] at h ⊢
-      exact h.1
+  · have hF := (frameIn_at run acRun hp hc).1.rooted.1
+    have hFt := hF
+    rw [frame_of_projAC_at run hp hc] at hFt
     obtain ⟨hGU, hGF⟩ := genesis_anc_at store (run.time_nonneg i) hb
-      (fun _ hk => run.time_mono hk.le) hp hFt
-    have hBG := hU.1 hB hGU hg
-    rw [← hBG] at hGF
-    rw [← Anc.antisymm hU hFB hGF]
-    exact hΦ.rooted.1
+      (fun _ hk => run.time_mono hk.le) hp hFt.1
+    obtain rfl := hU.1 hB hGU hg
+    rw [← frame_of_projAC_at run hp hc] at hGF
+    exact ⟨Anc.antisymm hU hFB hGF ▸ hF, Or.inl hg⟩
   have hts : sp.ts (s : Int) = sp.ts ((s : Int) - 1) + 4 * sp.Δ := by
     simp only [ACParams.ts]; ring
-  obtain ⟨hdl, hdi⟩ := proposal_relay_deadline (T := tr.projAC) hti
-    (proposal_call_restarts_with run acRun hp hc hcall hd) hkxt
   by_cases hka : a ≤ tr.time kx
-  · obtain ⟨k', hk'i, hAp, hk't⟩ := hsync.acRelay x kx B hx hacc hka
+  · obtain ⟨hdl, hdi⟩ := proposal_relay_deadline (T := tr.projAC) hti
+      (proposal_call_restarts_with run acRun hp hc hcall hd) hkxt
+    obtain ⟨k', hk'i, hAp, hk't⟩ := hsync.acRelay x kx B hx hacc hka
       p i ℓp hp hc (hdi.trans hb) hdi hFB
     exact ⟨mem_tree_of_acceptAt_at run acRun hp hAp hk'i hc hFB,
-      Or.inr ⟨k', hAp, lt_of_lt_of_le hk't (hdl k' hk'i)⟩⟩
-  · have hκ' : a + κ ≤ sp.ts ((s : Int) - 1) + 3 * sp.Δ := by
-      rcases le_total 0 (sp.ts ((s : Int) - 1) + 3 * sp.Δ) with h | h
-      · rwa [max_eq_left h] at hκ
-      · rw [max_eq_right h] at hκ
-        have := run.time_nonneg kx
-        linarith only [hκ, hsync.kappa, this, lt_of_not_ge hka]
+      Or.inr ⟨k', hAp, hk't.trans_le (hdl k' hk'i)⟩⟩
+  · have hκ' : a + κ ≤ sp.ts ((s : Int) - 1) + 3 * sp.Δ := (le_max_iff.1 hκ).resolve_right
+      (by linarith only [hsync.kappa, run.time_nonneg kx, lt_of_not_ge hka])
     obtain ⟨k', hk'i, hAp, hk't⟩ := hsync.acOld x kx B hx hacc (lt_of_not_ge hka)
       p i ℓp hp hc (by linarith only [hκ', hti, hts, hΔ]) hFB
     exact ⟨mem_tree_of_acceptAt_at run acRun hp hAp hk'i.le hc hFB,
-      Or.inr ⟨k', hAp, lt_of_lt_of_le hk't hκ'⟩⟩
+      Or.inr ⟨k', hAp, hk't.trans_le hκ'⟩⟩
 
 /-- **The head of a vote of a slot before `s`, cast by a node honest then, reaches the proposer**
 of slot `s`: its voter accepted it (or it is genesis) by `t_{s−1} + Δ`, and
@@ -183,32 +121,18 @@ theorem proposer_accepts_head_from_with
     (hHdr : Hd.root = e.msg.head) (hFHd : Anc (tr.HonestBlocksAt H) ℓp.frame.F Hd) :
     Hd ∈ ℓp.frame.tree ∧ AC.AcceptedBefore tr.projAC p Hd (sp.ts ((s : Int) - 1) + 3 * sp.Δ) ∧
       Hd.slot ≤ e.msg.slot := by
-  have hU := acRun.localRun.coherent
   have hΔ := sp.toParams.hΔ
   obtain ⟨hx, ℓx, hcx, hex⟩ := hVoteAt_iff.1 hv
   obtain ⟨⟨Hd', hHd't, hHd'r, -⟩, hjt⟩ := cast_head_fcRoot_at run acRun hx ⟨hcx, hex⟩
-  have hHdeq : Hd' = Hd :=
-    hU.1 ((frameIn_at run acRun hx hcx).2 hHd't) hHd (hHd'r.trans hHdr.symm)
-  rw [hHdeq] at hHd't
-  have hj0 : tr.projAC.time j = tr.time j := rfl
-  have hjt' : tr.projAC.time j ≤ sp.ts ((s : Int) - 1) + sp.Δ := by
-    have : sp.ts (e.msg.slot : Int) ≤ sp.ts ((s : Int) - 1) := by
-      simp only [ACParams.ts]
-      exact mul_le_mul_of_nonneg_left (show (e.msg.slot : Int) ≤ (s : Int) - 1 by omega)
-        (mul_nonneg zero_le_four hΔ.le)
-    linarith only [hjt, this, hj0]
-  have hslot : Hd.slot ≤ e.msg.slot := by
-    rw [(castAt_spec_at run acRun hx ⟨hcx, hex⟩).2.1]
-    exact frame_slot_le_at run acRun hx hcx Hd hHd't
-  have hacc : Hd.root = sp.genesisRoot ∨ ∃ kx, x ∈ H (tr.time kx) ∧ tr.projAC.AcceptAt x kx Hd ∧
-      tr.projAC.time kx ≤ sp.ts ((s : Int) - 1) + 2 * sp.Δ := by
-    rcases frame_anc_accepted_at run acRun hx hcx hHd't .refl with hg | ⟨kx, hkx, hacc⟩
-    · exact Or.inl hg
-    · exact Or.inr ⟨kx, run.antitone (run.time_mono hkx) hx, hacc,
-        (run.time_mono hkx).trans (by linarith only [hjt', hΔ, hj0])⟩
+  obtain rfl : Hd' = Hd := acRun.localRun.coherent.1
+    ((frameIn_at run acRun hx hcx).2 hHd't) hHd (hHd'r.trans hHdr.symm)
+  have hts : sp.ts (e.msg.slot : Int) ≤ sp.ts ((s : Int) - 1) := (AC.ts_le_iff sp).2 (by omega)
   obtain ⟨h1, h2⟩ := proposer_relay_from_with run acRun hsync store hp hc hcall hd hti hb hκ hHd
-      hacc hFHd
-  exact ⟨h1, h2, hslot⟩
+    ((frame_anc_accepted_at run acRun hx hcx hHd't .refl).imp_right fun ⟨kx, hkx, hacc⟩ =>
+      ⟨kx, run.antitone (run.time_mono hkx) hx, hacc,
+        (run.time_mono hkx).trans (by linarith only [hjt, hts, hΔ])⟩) hFHd
+  exact ⟨h1, h2, (castAt_spec_at run acRun hx ⟨hcx, hex⟩).2.1 ▸
+    frame_slot_le_at run acRun hx hcx _ hHd't⟩
 
 /-- **The children towards a supported held block win the proposal walk**, under the service
 from `a ≤ t_{s−1}` with its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0` and the counts from
@@ -216,13 +140,13 @@ from `a ≤ t_{s−1}` with its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ
 view `pay`), a viable child `Cx` of `X` below a block `O` held by the proposer is the best eligible
 child, when every slot-`(s−1)` vote by a node honest at it extends `O`, or `O` is an optimistic
 origin of label `s − 1`. Counted at the proposer's cut, `d = t_s`, inside the slot-`(s−1)`
-committee `K (s − 1)`: a validator honest at `d` has one vote in the pool (`pool_vote_at`,
-`one_vote_per_slot_at`), the others are members of `K (s − 1)` in `(H d)ᶜ` (P). In the first
-case every such vote is relayed to the proposer (`sync_from_forward_with`) and resolved there
-(`proposer_accepts_head_from_with`), so the slot-`(s−1)` voters still honest at `d` support `O` and
-outnumber `K (s − 1) ∩ (H d)ᶜ` (`faults_lt_voters`). For an optimistic origin of label `s − 1`,
-its at least `3/4 · committeeSize` counted votes, all by members of `K (s − 1)`, are relayed
-likewise, so each of its seats supports it or equivocates, against
+committee `K (s − 1)`: a validator honest at `d` has one vote in the pool
+(`AC.honest_not_equivocator_proposal`), the others are members of `K (s − 1)` in `(H d)ᶜ` (P). In
+the first case every such vote is relayed to the proposer (`AC.Growing.sync_window_before_forward`)
+and resolved there (`proposer_accepts_head_from_with`), so the slot-`(s−1)` voters still honest at
+`d` support `O` and outnumber `K (s − 1) ∩ (H d)ᶜ` (`faults_lt_voters`). For an optimistic origin
+of label `s − 1`, its at least `3/4 · committeeSize` counted votes, all by members of `K (s − 1)`,
+are relayed likewise, so each of its seats supports it or equivocates, against
 `2 |K (s − 1) ∩ (H d)ᶜ| < committeeSize` (the slot count of `hBK`, `AC.isBest_of_cover`). -/
 theorem proposal_best_toward_from_with
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
@@ -252,72 +176,58 @@ theorem proposal_best_toward_from_with
   obtain ⟨hΦ, hΦU⟩ := frameIn_at run acRun hp hc
   obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
   have hσ : (((s' + 1 : Nat) : Int) - 1) = (s' : Int) := by push_cast; ring
-  rw [hσ] at ha hκ
-  have hsi : sp.slot (tr.time i) = s' + 1 := by
-    rw [hti]; simpa using (AC.slot_arithmetic sp (s' + 1)).1 0 (by omega)
+  have hκ' := hκ
+  rw [hσ] at ha hκ' ⊢
+  have hsi : sp.slot (tr.time i) = s' + 1 := AC.proposal_slot (tr := tr.projAC) hti
   have hts : sp.ts ((s' + 1 : Nat) : Int) = sp.ts (s' : Int) + 4 * sp.Δ := by
     simp only [ACParams.ts]; push_cast; ring
-  have hii : tr.projAC.time i = tr.time i := rfl
-  rw [hσ]
-  set A := tr.projAC.state p i with hA
-  -- the payload is the proposer's slot-`(s−1)` pool
-  obtain ⟨hvotes, hsupv⟩ := acProposal_pay_view hd hsi
-  have hsub : (AC.View.ofLists pay).support ⊆ (AC.View.ofLists pay).votes := fun v hv =>
-    (hvotes v).2 ((hsupv v).1 hv).1
-  have hvotes' : ∀ v, v ∈ (AC.View.ofLists pay).votes ↔ v ∈ A.pool s' := fun v =>
-    ⟨fun h => ((hvotes v).1 h).1, fun h => (hvotes v).2 ⟨h, pool_stamp_lt_top_at run acRun hp h⟩⟩
-  -- a validator honest at the proposal has at most one vote in the pool
-  have hnoeq : ∀ w ∈ H (tr.time i), w ∉ AC.equivocators {v | v ∈ A.pool s'} := by
-    rintro w hw ⟨v₁, hv₁, v₂, hv₂, hne, rfl, h2⟩
-    obtain ⟨j₁, -, e₁, hve₁, rfl⟩ := pool_vote_at run acRun hp hv₁ hw
-    obtain ⟨j₂, -, e₂, hve₂, rfl⟩ := pool_vote_at run acRun hp hv₂ (h2 ▸ hw)
-    have hs₁ := state_pool_slot_at run acRun hp s' _ hv₁
-    have hs₂ := state_pool_slot_at run acRun hp s' _ hv₂
-    rw [h2] at hve₂
-    obtain ⟨-, rfl⟩ := one_vote_per_slot_at run acRun hve₁ hve₂ (hs₁.trans hs₂.symm)
-    exact hne rfl
-  have hequiv : AC.equivocators (AC.View.ofLists pay).votes ⊆ (H (tr.time i))ᶜ := by
-    rintro w ⟨v₁, hv₁, v₂, hv₂, hne, h1, h2⟩ hw
-    exact hnoeq w hw ⟨v₁, (hvotes' v₁).1 hv₁, v₂, (hvotes' v₂).1 hv₂, hne, h1, h2⟩
-  have hequivK : AC.equivocators (AC.View.ofLists pay).votes ⊆
-      K.committee s' ∩ (H (tr.time i))ᶜ := by
-    intro w hw
-    have hwF := hequiv hw
-    obtain ⟨v, hv, _, _, _, hvw, _⟩ := hw
-    exact ⟨hvw ▸ hKB.hP.1 (tr.time i) p hp i (fun k hk => run.time_mono hk.le)
-      s' v ((hvotes' v).1 hv), hwF⟩
-  -- the proposer's restarts, and the relay window
   have hrs := proposal_call_restarts_with run acRun hp hc hcall hd
   rw [hsi, hσ] at hrs
-  -- a vote sent or admitted in `[t_{s−1}, t_{s−1} + 2Δ)` by a node honest then is in the pool
-  have hfwd : ∀ x kx v, x ∈ H (tr.time kx) → tr.projAC.SendOrAdmit x kx v → v.slot = s' →
-      sp.ts (s' : Int) ≤ tr.projAC.time kx → tr.projAC.time kx < sp.ts (s' : Int) + 2 * sp.Δ →
-      v ∈ A.pool s' ∨ v.val ∈ AC.equivocators {w | w ∈ A.pool s'} := by
-    intro x kx v hx hsend hvs hk1 hk2
-    have hk0 : tr.projAC.time kx = tr.time kx := rfl
-    have h := sync_from_forward_with run acRun hsync (ha.trans (hk0 ▸ hk1)) hx hsend
-      (by rw [hti, hts] at hb; linarith only [hk2, hb, hΔ, hk0]) hp hc
-      (fun k' hk' hrk' => (hrs k' hk' hrk').trans (hk0 ▸ hk1))
-      (by rw [hti, hts]; linarith only [hk2, hΔ, hk0])
-      (fun t ht1 ht2 => by
-        have := AC.slot_of_mem sp s' ((hk0 ▸ hk1).trans ht1)
-          (by rw [hts]; linarith only [ht2, hk2, hΔ, hk0])
+  -- the prefix through the proposal, where the payload is the proposer's slot-`(s−1)` view
+  have hle : ∀ k < i, tr.time k ≤ tr.time i := fun _ hk => run.time_mono hk.le
+  have hr := acRun.upTo (run.time_nonneg i)
+  have hst : (tr.projAC.upTo (tr.time i)).state p i = tr.projAC.state p i :=
+    Trace.upTo_state tr.projAC p hle
+  have hc' := (Trace.upTo_callAt_of_le tr.projAC (d := tr.time i) le_rfl).mpr hc
+  obtain ⟨-, hpay, -⟩ := AC.proposal_payload hd
+  rw [hsi, hσ, ← hst] at hpay
+  subst hpay
+  have hsub := AC.ofLists_support_subset ((tr.projAC.upTo (tr.time i)).state p i) ℓp.frame s' ⊤
+  have hvotes := AC.mem_proposalView_votes hr.localRun hr.vstart hp i s' ℓp.frame
+  have hnoeq := fun w => AC.honest_not_equivocator_proposal hr hp i s' ℓp.frame (w := w)
+  generalize hV : AC.View.ofLists (AC.voteViewList ((tr.projAC.upTo (tr.time i)).state p i)
+    ℓp.frame s' ⊤) = V at hsub hvotes hnoeq ⊢
+  have hVK : AC.voters V.votes ⊆ K.committee s' := by
+    rintro w ⟨v, hv, rfl⟩
+    exact hKB.hP.1 (tr.time i) p hp i hle s' v (hst ▸ (hvotes v).1 hv)
+  -- a vote sent or admitted in `[t_{s−1}, t_{s−1} + 2Δ)` by a node honest then, with a head above
+  -- `O` that the proposer accepted, supports `O` unless its validator equivocates
+  have hheld : ∀ x kx v Hv, x ∈ H (tr.time kx) → tr.projAC.SendOrAdmit x kx v → v.slot = s' →
+      sp.ts (s' : Int) ≤ tr.time kx → tr.time kx < sp.ts (s' : Int) + 2 * sp.Δ →
+      Hv.root = v.head → Hv.slot ≤ s' → Anc (tr.HonestBlocksAt H) O Hv → Hv ∈ ℓp.frame.tree →
+      AC.AcceptedBefore tr.projAC p Hv (sp.ts (((s' + 1 : Nat) : Int) - 1) + 3 * sp.Δ) →
+      v.val ∈ AC.supporters ℓp.frame V s' O ∪ AC.equivocators V.votes := by
+    intro x kx v Hv hx hsend hvs hk1 hk2 hHvr hHvs hOHv hHvt hacc
+    by_cases heq : v.val ∈ AC.equivocators V.votes
+    · exact Or.inr heq
+    have hpool := AC.Growing.sync_window_before_forward acRun.localRun
+      ⟨hsync.message, hsync.acRelay⟩ hx hsend (ha.trans hk1)
+      (show tr.time kx + sp.Δ ≤ b by rw [hti, hts] at hb; linarith only [hk2, hb, hΔ]) hp hc
+      (fun k' hk' hrk' => (hrs k' hk' hrk').trans hk1)
+      (show tr.time kx + sp.Δ ≤ tr.time i by rw [hti, hts]; linarith only [hk2, hΔ])
+      (fun t (ht1 : tr.time kx ≤ t) (ht2 : t < tr.time kx + sp.Δ) => by
+        have := AC.slot_of_mem sp s' (hk1.trans ht1) (by rw [hts]; linarith only [ht2, hk2, hΔ])
         omega)
-    rwa [hvs] at h
-  -- a vote of the pool whose head, of a slot at most its own, the proposer accepted is resolved
-  have hres : ∀ v ∈ A.pool s', ∀ Hv ∈ ℓp.frame.tree, Hv.root = v.head → Hv.slot ≤ v.slot →
-      AC.AcceptedBefore tr.projAC p Hv (sp.ts (s' : Int) + 3 * sp.Δ) →
-      v ∈ (AC.View.ofLists pay).support := by
-    intro v hv Hv hHv hHvr hHvs hacc
-    refine (hsupv v).2 ⟨⟨hv, pool_stamp_lt_top_at run acRun hp hv⟩, ?_⟩
-    have hbs := blockStamp_lt_of_acceptedBefore_at run acRun hp hc hHv hacc
-      (fun k hk hrk => lt_of_le_of_lt (hrs k hk hrk) (lt_add_of_pos_right _ (mul_pos three_pos hΔ)))
-      (by
-        rw [hti, hts]
-        exact add_le_add le_rfl (mul_le_mul_of_nonneg_right (by norm_num : (3 : Time) ≤ 4) hΔ.le))
-    apply (AC.resolutionTime_lt_iff hΦ).2
-    exact ⟨⟨Hv, hHv, hHvr, hHvs⟩, pool_stamp_lt_top_at run acRun hp hv,
-      hHvr ▸ (lt_trans hbs (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _)))⟩
+    rw [hvs, ← hst] at hpool
+    rw [hσ] at hacc
+    have hbs := blockStamp_lt_of_acceptedBefore_at run acRun hp hc hHvt hacc
+      (fun k hk hrk => (hrs k hk hrk).trans_lt (by linarith only [hΔ]))
+      (by rw [hti, hts]; linarith only [hΔ])
+    subst hV
+    exact Or.inl (AC.proposal_supporter hr.localRun hr.vstart hp hc' hvs
+      (hpool.resolve_right fun h => heq (AC.equivocators_mono (fun u hu => (hvotes u).2 hu) h))
+      hHvt hHvr hHvs (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hOt hOHv hHvt)
+      (by rw [hst]; exact hbs.trans (AC.etime_of_lt_top _)) heq)
   have hFO : Anc (tr.HonestBlocksAt H) ℓp.frame.F O := Anc.mono hΦU (hΦ.rooted.2 O hOt)
   rcases hO with hO | ⟨x, k, CV, hx, hOp⟩
   · -- an origin of label below `s − 1`: every honest slot-`(s−1)` vote extends it
@@ -328,39 +238,24 @@ theorem proposal_best_toward_from_with
     · rintro w hwS
       obtain ⟨hw, j, e, hv, hes⟩ := votersAt_iff.1 hwS
       obtain ⟨hwj, ℓw, hcw, hew⟩ := hVoteAt_iff.1 hv
-      have hj0 : tr.projAC.time j = tr.time j := rfl
       have hjt := (cast_head_fcRoot_at run acRun hwj ⟨hcw, hew⟩).2
-      have hjb : tr.time j ≤ b := by
-        rw [hes] at hjt
-        rw [hti, hts] at hb
-        linarith only [hjt, hb, hΔ]
-      obtain ⟨Hd, hHd, hHdr, hOHd⟩ := hO w j e hv (by omega) hjb
+      obtain ⟨hvw, hsj, -⟩ := castAt_spec_at run acRun hwj ⟨hcw, hew⟩
+      rw [hes] at hjt hsj
+      obtain ⟨Hd, hHd, hHdr, hOHd⟩ := hO w j e hv (by omega)
+        (by rw [hti, hts] at hb; linarith only [hjt, hb, hΔ])
       obtain ⟨hHdt, hacc, hHds⟩ := proposer_accepts_head_from_with run acRun hsync store hp hc
-          hcall hd hti hb
-        (by rw [hσ]; exact hκ) hv (by omega) hHd hHdr (hFO.trans hOHd)
-      have hvw : e.msg.val = w := (castAt_spec_at run acRun hwj ⟨hcw, hew⟩).1
-      have hj1 : sp.ts (s' : Int) ≤ tr.projAC.time j := by
-        rw [← hes, (castAt_spec_at run acRun hwj ⟨hcw, hew⟩).2.1]
-        exact (AC.ts_le_iff_le_slot sp (run.time_nonneg j) _).2 le_rfl
-      have hvp : e.msg ∈ A.pool s' := by
-        rcases hfwd w j e.msg hwj ⟨ℓw, hcw, Or.inl ⟨e, hew, rfl⟩⟩ hes hj1
-          (by rw [hes] at hjt; linarith only [hjt, hΔ, hj0]) with h | h
-        · exact h
-        · exact absurd (hvw ▸ h) (hnoeq w hw)
-      refine ⟨fun h => hnoeq w hw (by
-          obtain ⟨v₁, hv₁, v₂, hv₂, hne, h1, h2⟩ := h
-          exact ⟨v₁, (hvotes' v₁).1 hv₁, v₂, (hvotes' v₂).1 hv₂, hne, h1, h2⟩),
-        e.msg, hres e.msg hvp Hd hHdt hHdr hHds (by rw [← hσ]; exact hacc), hvw, by rw [hes],
-        Hd, hHdt, hHdr, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hOt hOHd hHdt⟩
+        hcall hd hti hb hκ hv (by omega) hHd hHdr (hFO.trans hOHd)
+      exact hvw ▸ (hheld w j e.msg Hd hwj ⟨ℓw, hcw, Or.inl ⟨e, hew, rfl⟩⟩ hes
+        ((AC.ts_le_iff_le_slot sp (run.time_nonneg j) _).2 (by rw [← hsj]))
+        (by linarith only [hjt, hΔ]) hHdr (hes ▸ hHds) hOHd hHdt hacc).resolve_right
+          (hnoeq _ (hvw.symm ▸ hw))
     · rintro w ⟨v, hv, rfl⟩
       by_cases hw : v.val ∈ H (tr.time i)
-      · obtain ⟨j, -, e, hve, rfl⟩ := pool_vote_at run acRun hp ((hvotes' v).1 hv) hw
-        exact Or.inl (votersAt_iff.2
-          ⟨hw, j, e, hve, state_pool_slot_at run acRun hp s' _ ((hvotes' _).1 hv)⟩)
-      · exact Or.inr ⟨hKB.hP.1 (tr.time i) p hp i
-          (fun k hk => run.time_mono hk.le) s' v ((hvotes' v).1 hv), hw⟩
-    · have hcount := faults_lt_voters run calendar acRun hKB hBK (s := s') (d := tr.time i)
-        (by omega)
+      · have hvp := hst ▸ (hvotes v).1 hv
+        obtain ⟨j, -, e, hve, rfl⟩ := pool_vote_at run acRun hp hvp hw
+        exact Or.inl (votersAt_iff.2 ⟨hw, j, e, hve, state_pool_slot_at run acRun hp s' _ hvp⟩)
+      · exact Or.inr ⟨hVK ⟨v, hv, rfl⟩, hw⟩
+    · have := faults_lt_voters run calendar acRun hKB hBK (s := s') (d := tr.time i) (by omega)
         (by rw [hti, hts]; linarith only [hΔ]) hb (by rw [hti, hts]; linarith only [hΔ])
       have := Set.ncard_union_le (VotersAt tr H s' (tr.time i))
         (K.committee s' ∩ (H (tr.time i))ᶜ)
@@ -373,44 +268,25 @@ theorem proposal_best_toward_from_with
     rw [hslx] at h34
     have hΦxU := (frameIn_at run acRun hx hpt.1).2
     refine AC.isBest_of_cover hΦ hsub (fun B hB => hB.1) (SX := AC.optimisticVoters sp Ax ℓx.frame
-      s' O) ?_ (AC.cover_sdiff_lt ?_) hCx hpar hCxO
+      s' O) ?_ (AC.cover_sdiff_lt (AC.cover_count (K.committee s') (hKB.hsize s') ?_ hVK
+        (F := (H (tr.time i))ᶜ) ?_ h34 (hBK.two_of_slotK (by omega)
+          (by rw [hti, hts]; linarith only [hΔ]) hb (by rw [hti, hts]; linarith only [hΔ]))))
+      hCx hpar hCxO
     · rintro u ⟨v, hvA, rfl, R, hR, hRr, hOR⟩
       obtain ⟨hvs, ⟨kx, hxkx, hsend, hk1, hk2⟩, Hv, hHv, hHvr, hOHv, hacc⟩ :=
         hW v ⟨hvA, R, hR, hRr, hOR⟩
-      have hRHv : R = Hv := hU.1 (hΦxU hR) hHv (hRr.trans hHvr.symm)
-      rw [← hRHv] at hHv hOHv hacc
-      by_cases heq : v.val ∈ AC.equivocators (AC.View.ofLists pay).votes
-      · exact Or.inr heq
-      left
-      rcases hfwd x kx v hxkx hsend hvs hk1 hk2 with hvp | ⟨a₁, ha₁, a₂, ha₂, hne, h1, h2⟩
-      swap
-      · exact absurd ⟨a₁, (hvotes' a₁).2 ha₁, a₂, (hvotes' a₂).2 ha₂, hne, h1, h2⟩ heq
+      obtain rfl : R = Hv := hU.1 (hΦxU hR) hHv (hRr.trans hHvr.symm)
       obtain ⟨hRt, hacc'⟩ := proposer_relay_from_with run acRun hsync store hp hc hcall hd hti hb
-        (by rw [hσ]; exact hκ) hHv (by rw [hσ]; exact hacc.imp_right fun ⟨kx, hx, h, hk⟩ =>
-          ⟨kx, hx, h, hk.le⟩) (hFO.trans hOHv)
-      have hRs : R.slot ≤ v.slot := by
-        rw [hvs, ← hslx]
-        exact frame_slot_le_at run acRun hx hpt.1 R hR
-      exact ⟨heq, v, hres v hvp R hRt hRr hRs (by rw [← hσ]; exact hacc'), rfl,
-        by rw [hvs], R, hRt, hRr, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hOt hOHv hRt⟩
-    · have hle : (AC.voters (AC.View.ofLists pay).votes \ AC.optimisticVoters sp Ax ℓx.frame s'
-          O).ncard + (AC.optimisticVoters sp Ax ℓx.frame s' O).ncard ≤ sp.committeeSize := by
-        rw [← Set.ncard_union_eq Set.disjoint_sdiff_left]
-        have hpK : AC.voters (AC.View.ofLists pay).votes ⊆ K.committee s' := by
-          rintro w ⟨v, hv, rfl⟩
-          exact hKB.hP.1 (tr.time i) p hp i (fun k hk => run.time_mono hk.le)
-            s' v ((hvotes' v).1 hv)
-        have hoK : AC.optimisticVoters sp Ax ℓx.frame s' O ⊆ K.committee s' := by
-          rintro w ⟨v, hv, rfl, _⟩
-          exact hKB.hP.2 x k ℓx Ax hx hpt s' v hv
-        exact (Set.ncard_le_ncard (Set.union_subset (Set.Subset.trans Set.sdiff_subset hpK)
-          hoK)).trans (hKB.hsize s').le
-      have hEf := Set.ncard_le_ncard hequivK (Set.toFinite _)
-      have hf := AC.cs2_of_cs (K.committee s') (fun _ h => h.1)
-        (hBK.slotK s' (tr.time i) (by omega) (by rw [hti, hts]; linarith) hb
-          (by rw [hti, hts]; linarith))
-      rw [hKB.hsize s'] at hf
-      omega
+        hκ hHv (by rw [hσ]; exact hacc.imp_right fun ⟨kx, hx, h, hk⟩ => ⟨kx, hx, h, hk.le⟩)
+        (hFO.trans hOHv)
+      exact hheld x kx v R hxkx hsend hvs hk1 hk2 hRr
+        (hslx ▸ frame_slot_le_at run acRun hx hpt.1 R hR) hOHv hRt hacc'
+    · rintro w ⟨v, hv, rfl, _⟩
+      exact hKB.hP.2 x k ℓx Ax hx hpt s' v hv
+    · rintro w hw
+      refine ⟨hVK ?_, fun hwH => hnoeq w hwH hw⟩
+      obtain ⟨v, hv, -, -, -, hvw, -⟩ := hw
+      exact ⟨v, hv, hvw⟩
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 

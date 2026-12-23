@@ -4,9 +4,12 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.B
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Adopt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.LockVeto
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.LockVeto
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 
 public section
 
@@ -45,37 +48,26 @@ theorem proposal_held_at_update_from {ini} (hrun : Growing.GoldilocksRun propose
     (hFP : Anc (tr.HonestBlocksAt H) (tr.state y k₀).fg.F P) :
     P ∈ ℓ.frame.tree ∧ ℓ.frame.Anc ℓ.frame.F P := by
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have hU := honestBlocksAt_coherent hrun hnc
   obtain ⟨hΦ, hΦU⟩ := frameIn_at hrun hnc hy hu.1
-  have hF : Anc (tr.HonestBlocksAt H) ℓ.frame.F P := by
+  replace hFP : Anc (tr.HonestBlocksAt H) ℓ.frame.F P := by
     rw [frame_of_projAC_at hrun hy hu.1]
     exact hFP
   -- `P` is accepted by its proposer at `t_s`, and the AC cut of that block follows
   have htk : tr.time k = sp.ts s := by rw [hP.2.2, sp.slotTime_eq, hPs]; rfl
   have hpk : p ∈ H (tr.time k) := hrun.antitone (by rw [htk]; linarith) hp
-  have hdk := hrun.time_nonneg k
-  have hr := hrun.upTo hdk
-  have hP' : (tr.upTo (tr.time k)).ProposesAt p k P :=
-    ⟨(RunTrace.upTo_ownBlockAt tr).2 ⟨le_rfl, hP.1⟩, hP.2.1, hP.2.2⟩
-  have hacc := Compose.proposal_accepted hr (hnc.upTo _) hpk hP'
-  obtain ⟨ℓ', hc', hcall', ht'⟩ := Compose.accept_next hr.toLocalRun hpk hacc
-  have hc'' : tr.CallAt p (k + 1) (.ac ℓ') := ((Trace.upTo_callAt _).1 hc').2
+  obtain ⟨ℓ', hc', hcall', ht'⟩ := Growing.LocalRun.accept_next hrun.toLocalRun hpk
+    (Growing.LocalRun.accept_of_proposesAt hrun.toLocalRun hnc hrun.genesis_root_ok
+      (fun y => requirements_from sp (hrun.vstart y)) hpk hP).1
   have hk1 : tr.time (k + 1) = sp.ts s := ht'.trans htk
-  have hpk1 : p ∈ H (tr.time (k + 1)) := hk1 ▸ (htk ▸ hpk)
   -- the updater's restarts are at or before `t_s`, so its deadline for `t_s` is `t_s + Δ`
-  have hrs := update_restarts_at hrun hnc hy hu
-  have htk₀ : tr.time k₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1
   have hdl : tr.projAC.deadline y k₀ (tr.time (k + 1)) ≤ tr.time k₀ := by
-    have h := ac_deadline_le_of_restarts (T := tr.projAC) hrs (tr.time (k + 1))
-    change tr.projAC.deadline y k₀ (tr.time (k + 1)) ≤ max (tr.time (k + 1)) (sp.ts s) + sp.Δ
-      at h
-    rw [hk1, max_self] at h
-    rw [htk₀, hk1]
-    linarith
-  obtain ⟨k', hk', hAz, -⟩ := hsync.acRelay p (k + 1) P hpk1 ⟨ℓ', projAC_callAt.2 hc'', hcall'⟩
-    (hk1 ▸ ha) y k₀ ℓ hy hu.1 (hdl.trans hb) hdl hF
-  have hPt := mem_tree_of_acceptAt_at hrun hnc hy hAz hk' hu.1 hF
-  exact ⟨hPt, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hΦ.rooted.1 hF hPt⟩
+    refine (ac_deadline_le_of_restarts (update_restarts_at hrun hnc hy hu) _).trans ?_
+    rw [hk1, max_self]
+    linarith [show tr.time k₀ = sp.ts s + 6 * sp.Δ from hu.2.2.1]
+  obtain ⟨k', hk', hAz, -⟩ := hsync.acRelay p (k + 1) P (ht'.symm ▸ hpk)
+    ⟨ℓ', projAC_callAt.2 hc', hcall'⟩ (hk1 ▸ ha) y k₀ ℓ hy hu.1 (hdl.trans hb) hdl hFP
+  have hPt := mem_tree_of_acceptAt_at hrun hnc hy hAz hk' hu.1 hFP
+  exact ⟨hPt, hΦ.rooted.2 P hPt⟩
 
 /-- **`P` has a strict majority at the update's test**, under the service from `a ≤ t_s` with its
 catch-up before `a + κ ≤ t_s + 2Δ` and the counts from `σ₀ ≤ s`, for `P` held at the update and
@@ -93,47 +85,28 @@ theorem proposal_majority_at_update_from {ini} (hrun : Growing.GoldilocksRun pro
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root) :
     (AC.voters {v | v ∈ (tr.state y k₀).ac.pool s}).ncard <
       2 * AC.confirmationScore sp (tr.state y k₀).ac ℓ.frame s P := by
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have ht : tr.time k₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1
+  have hle : ∀ k < k₀, tr.time k ≤ tr.time k₀ := fun k hk => hrun.time_mono hk.le
   have hbatch := honest_batch_at_update_from hrun hnc hsync hy hu hb ha hκ hPt hall
   rw [← projAC_state_at hrun hy]
   set d := tr.time k₀
   set A := tr.projAC.state y k₀
-  set Hv := VotersAt tr H s d
-  have hcount : (K.committee s ∩ (H d)ᶜ).ncard < Hv.ncard :=
-    faults_lt_voters hrun hnc hKB hBK hσ₀ (by rw [ht]; linarith) hb (by rw [ht])
-  -- a validator honest at `d` has one slot-`s` vote in the pool: its vote
-  have hone : ∀ x j e, HVoteAt tr H x j e → x ∈ H d → e.msg.slot = s →
-      ∀ v ∈ A.pool s, v.val = x → v = e.msg := by
-    intro x j e hv hxd hs v hvp hvx
-    obtain ⟨j', -, e', hv', rfl⟩ := pool_vote_at hrun hnc hy hvp (hvx ▸ hxd)
-    have hs' := state_pool_slot_at hrun hnc hy s _ hvp
-    rw [hvx] at hv'
-    exact congrArg (fun e : AC.Em sp (List (FG.Att sp.n)) => e.msg)
-      (one_vote_per_slot_at hrun hnc hv' hv (hs'.trans hs.symm)).2
-  have hsupp : Hv ⊆ AC.supporters ℓ.frame ⟨{v | v ∈ A.pool s}, {v | v ∈ A.pool s ∧
-      AC.resolutionTime A ℓ.frame v < AC.ETime.of (sp.ts s + 2 * sp.Δ)}⟩ s P := by
-    intro x hxv
-    obtain ⟨hxd, j, e, hv, hs⟩ := votersAt_iff.1 hxv
-    obtain ⟨hvp, hres⟩ := hbatch x j e hv hxd hs
-    obtain ⟨hx, ℓx, hcx, hex⟩ := hVoteAt_iff.1 hv
-    have hval := (castAt_spec_at hrun hnc hx ⟨hcx, hex⟩).1
-    refine ⟨?_, e.msg, ⟨hvp, hres⟩, hval, by exact_mod_cast hs, P, hPt,
-      (hall x j e hv hs).symm, Relation.ReflTransGen.refl⟩
-    rintro ⟨v, hv₁, v', hv', hne, hvx, hv'x⟩
-    exact hne ((hone x j e hv hxd hs v hv₁ hvx).trans (hone x j e hv hxd hs v' hv' hv'x).symm)
-  have hvot : AC.voters {v | v ∈ A.pool s} ⊆ Hv ∪ (K.committee s ∩ (H d)ᶜ) := by
-    rintro w ⟨v, hv, rfl⟩
+  refine majority_of_voter_cover (X := VotersAt tr H s d) (O := K.committee s ∩ (H d)ᶜ) ?_
+    (S := AC.supporters ℓ.frame ⟨{v | v ∈ A.pool s}, {v | v ∈ A.pool s ∧
+      AC.resolutionTime A ℓ.frame v < AC.ETime.of (sp.ts s + 2 * sp.Δ)}⟩ s P) (fun x hxv => ?_)
+    (faults_lt_voters hrun hnc hKB hBK hσ₀ (by rw [ht]; linarith [sp.toParams.hΔ]) hb ht.le)
+  · rintro w ⟨v, hv, rfl⟩
     by_cases hw : v.val ∈ H d
     · obtain ⟨j, -, e, he, rfl⟩ := pool_vote_at hrun hnc hy hv hw
       exact Or.inl (votersAt_iff.2 ⟨hw, j, e, he, state_pool_slot_at hrun hnc hy s _ hv⟩)
-    · exact Or.inr ⟨hKB.hP.1 d y hy k₀ (fun k hk => hrun.time_mono hk.le) s v hv, hw⟩
-  have h1 := Set.ncard_le_ncard hvot (Set.toFinite _)
-  have h2 := Set.ncard_union_le Hv (K.committee s ∩ (H d)ᶜ)
-  have h3 := Set.ncard_le_ncard hsupp (Set.toFinite _)
-  change _ < 2 * (AC.supporters ℓ.frame _ s P).ncard
-  omega
+    · exact Or.inr ⟨hKB.hP.1 d y hy k₀ hle s v hv, hw⟩
+  · obtain ⟨hxd, j, e, hv, hs⟩ := votersAt_iff.1 hxv
+    obtain ⟨hx, ℓx, hcx⟩ := hVoteAt_iff.1 hv
+    exact ⟨honest_pool_not_equivocator_at hrun hnc (hrun.time_nonneg k₀) hy hle s hxd, e.msg,
+      hbatch x j e hv hxd hs, (castAt_spec_at hrun hnc hx hcx).1, by exact_mod_cast hs, P, hPt,
+      (hall x j e hv hs).symm, .refl⟩
 
+set_option linter.unusedVariables false in
 /-- **No result of an update of a node honest then is vetoed**: a live lock block is an ancestor
 of a stored lock block, on the origin chain (S1); the result is an origin; blocks on the origin
 chain are compatible. -/
@@ -143,10 +116,9 @@ theorem result_not_vetoed_at {ini} (hrun : Growing.GoldilocksRun proposer dg H t
     (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b)
     {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hC : AC.getConfirmation sp (tr.state y k₀).ac ℓ.frame s = some C) :
-    ¬ AC.conflictsWithLock sp (tr.state y k₀).ac.locks ℓ.frame (tr.time k₀) C := by
-  have hCo : OriginWithin tr H C s b := originWithin_iff.2
-    ⟨y, k₀, _, hy, hb, Or.inl ⟨ℓ, hu, by rw [projAC_state_at hrun hy]; exact hC, rfl⟩⟩
-  exact origin_not_conflicts_at hrun hnc hb0 hinv hy hu.1 hb hCo (AC.deepest_mem hC).1.1 _
+    ¬ AC.conflictsWithLock sp (tr.state y k₀).ac.locks ℓ.frame (tr.time k₀) C :=
+  SleepyKernel.result_not_vetoed_at hrun (honestBlocksAt_coherent hrun hnc)
+    (SleepyKernel.stock_geometry hrun hnc b) hinv hy hu hb hC
 
 /-- **The update of slot `s` returns exactly `P`** when `P` is held above `Σ.F` with a strict
 majority at the update's test: every block with a strict majority is on one chain with it, and no
@@ -175,22 +147,16 @@ theorem update_adopts_of {ini} (hrun : Growing.GoldilocksRun proposer dg H tr in
     ∃ E ∈ ℓ.frame.tree, E.root = (tr.state y (k₀ + 1)).ac.latestConfirmed ∧
       Anc (tr.HonestBlocksAt H) P E := by
   have hHB := (frameIn_at hrun hnc hy hu.1).2
-  obtain ⟨⟨hn, hl⟩, hcall, ht, hj⟩ := hu
+  obtain ⟨hc, hcall, ht, hj⟩ := hu
   rw [projAC_state_at hrun hy] at hj
-  -- the cut `k₀` is the run's AC cut `ℓ`
-  obtain ⟨c, hc, hcl⟩ := Option.bind_eq_some_iff.1 hl
-  obtain rfl : c = .ac ℓ := by
-    cases c with
-    | ac ℓ' => cases hcl; rfl
-    | fg _ => cases hcl
-  obtain ⟨-, hstep, -, -⟩ := hrun.cutLaw y k₀ (.ac ℓ) ⟨hn, hc⟩ hy
-  have hpost : tr.state y (k₀ + 1) = tr.post k₀ := by
-    rw [Trace.state, ite_eq_left ⟨hn, by rw [hc]; exact Option.some_ne_none _⟩]
+  have hc := projAC_callAt.1 hc
+  obtain ⟨-, hstep, -, -⟩ := hrun.cutLaw y k₀ (.ac ℓ) hc hy
   classical
   have hrec : (tr.state y (k₀ + 1)).ac.latestConfirmed =
       if AC.AncR ℓ.frame P (tr.state y k₀).ac.latestConfirmed then
         (tr.state y k₀).ac.latestConfirmed else P.root := by
-    rw [hpost, show (tr.post k₀).ac = _ from (congrArg Prod.fst hstep).symm, hcall]
+    rw [Trace.state_succ_of_call _ hc,
+      show (tr.post k₀).ac = _ from (congrArg Prod.fst hstep).symm, hcall]
     exact Compose.acOnTick_update_record y ht hj hC hv
   have hPt : P ∈ ℓ.frame.tree := (AC.deepest_mem hC).1.1
   split_ifs at hrec with hA

@@ -4,9 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Gate
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Regimes
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 
 public section
 
@@ -30,20 +28,23 @@ variable {sp : ACParams}
 
 /-- The committee majority at a read cut `m` of the prefix through `t`: with every vote of the
 latest view's slot `L` of a node honest at it extending `R`, the slot-`L` committee's fault bound
-charged at `t`, and the prefix's window service from `a ≤ t_L`, the supporters of `R` are a strict
-majority of the latest view's voters (`read_majority_of_extending_at`). -/
-private theorem read_majority_at_read_cut {ini}
+charged at `t`, and the prefix's service from `0` or its window service from some `a ≤ t_L`, the
+supporters of `R` are a strict majority of the latest view's voters
+(`read_majority_of_extending_at`). -/
+theorem read_majority_at_read_cut {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {m : Nat} {t : Time} (ht0 : 0 ≤ t) (hy : y ∈ H t)
-    (hrd : ReadAtCut proposer dg (tr.upTo t) y m t) {a : Time}
-    (hsync : SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t (tr.projAC.upTo t))
-    (hcatch : CatchACWindowBefore (tr.projAC.upTo t) (H t) ((tr.upTo t).HonestBlocks (H t)) a
-      (2 * sp.Δ) t)
+    (hrd : ReadAtCut proposer dg (tr.upTo t) y m t)
+    (hsync : ReadSyncOrService (tr.upTo t) (H t) t ∨ ∃ a,
+      SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t (tr.upTo t).projAC ∧
+        CatchACWindowBefore (tr.upTo t).projAC (H t) ((tr.upTo t).HonestBlocks (H t)) a
+          (2 * sp.Δ) t ∧
+        a ≤ sp.ts (AC.latestView sp ((tr.upTo t).state y m).ac
+          (Node.frame ((tr.upTo t).state y m)) t).2)
     {L : Nat} (hL : (L : Int) =
       (AC.latestView sp (tr.state y m).ac (Node.frame (tr.state y m)) t).2)
-    (ha : a ≤ sp.ts L) {R : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hR : R ∈ (Node.frame (tr.state y m)).tree) {K : AC.CommitteeDict sp.n}
-    (hKB : CommitteeFacts tr H K)
+    {R : AC.Blk sp.n (List (FG.Att sp.n))} (hR : R ∈ (Node.frame (tr.state y m)).tree)
+    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hall : ∀ x k e, HVoteAt tr H x k e → e.msg.slot = L →
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg R)
     (hLt : sp.ts L + sp.Δ ≤ t) (hfb : AC.FaultBoundK K L tr.projAC (H t) (sp.ts L + sp.Δ)) :
@@ -54,36 +55,28 @@ private theorem read_majority_at_read_cut {ini}
   have hle : ∀ k < m, tr.time k ≤ t := hrd.before
   have hst : (tr.upTo t).state y m = tr.state y m := Trace.upTo_state tr y hle
   have hLp : (L : Int) = (AC.latestView sp ((tr.upTo t).state y m).ac
-      (Node.frame ((tr.upTo t).state y m)) t).2 := by rw [hst]; exact hL
-  have hsync' : SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t
-      (tr.upTo t).projAC := by rw [RunTrace.upTo_projAC]; exact hsync
-  have hcatch' : CatchACWindowBefore (tr.upTo t).projAC (H t) ((tr.upTo t).HonestBlocks (H t)) a
-      (2 * sp.Δ) t := by rw [RunTrace.upTo_projAC]; exact hcatch
-  have ha' : a ≤ sp.ts (AC.latestView sp ((tr.upTo t).state y m).ac
-      (Node.frame ((tr.upTo t).state y m)) t).2 := by rw [← hLp]; exact ha
-  exact read_majority_of_extending_at hrun hnc hKB.hP ht0 hy hle hL.symm
-    (extendingMajority_of_all_at hrun hnc hKB.hGate hall hLt hfb) hR (by
-      intro x k e hv hx hs hext
-      obtain ⟨hxk, ℓ, hc⟩ := hVoteAt_iff.1 hv
-      have hkt := (cast_time_at hrun hnc hxk hc).2
-      rw [hs] at hkt
-      have hvp : AC.VoteAt (tr.upTo t).projAC x k e := by
-        rw [RunTrace.upTo_projAC]
-        exact AC.upTo_voteAt.mpr ⟨hkt.trans hLt, ℓ, hc⟩
-      have hpool := latest_vote_delivered (hrun.upTo ht0) (hnc.upTo t)
-        (Or.inr ⟨a, hsync', ha'⟩) hy hrd hLp hx hvp hs
-      obtain ⟨Hd, hHd, hHdr, hRHd⟩ := voteExtends_upTo hrun hnc ht0 hx hvp hext
-      have hΦ := frameOK_at hrun ht0 hy hle
-      have hΦU : (Node.frame (tr.state y m)).tree ⊆ (tr.upTo t).HonestBlocks (H t) :=
-        fun X hX => ⟨y, hy, m, by rw [hst]; exact hX.1⟩
-      have hF : Anc ((tr.upTo t).HonestBlocks (H t)) ((tr.upTo t).state y m).fg.F Hd := by
-        rw [hst]
-        exact ((hΦ.rooted.2 R hR).mono hΦU).trans hRHd
-      obtain ⟨hHdt, hstamp⟩ := honest_head_in_frame_at_read (hrun.upTo ht0) (hnc.upTo t)
-        (Or.inr ⟨a, hsync', hcatch', ha'⟩) hy hrd hLp hx hvp hs hHd hHdr hF
-      rw [hst] at hpool hHdt
-      rw [projAC_state (hrun.upTo ht0).toLocalRun hy m, hst] at hstamp
-      exact ⟨hpool, Hd, hHdt, hHdr, hstamp⟩)
+      (Node.frame ((tr.upTo t).state y m)) t).2 := hst ▸ hL
+  refine read_majority_of_extending_at hrun hnc hKB.hP ht0 hy hle hL.symm
+    (extendingMajority_of_all_at hrun hnc hKB.hGate hall hLt hfb) hR ?_
+  intro x k e hv hx hs hext
+  obtain ⟨hxk, ℓ, hc⟩ := hVoteAt_iff.1 hv
+  have hkt := (cast_time_at hrun hnc hxk hc).2
+  rw [hs] at hkt
+  have hvp : AC.VoteAt (tr.upTo t).projAC x k e := by
+    rw [RunTrace.upTo_projAC]
+    exact AC.upTo_voteAt.mpr ⟨hkt.trans hLt, ℓ, hc⟩
+  have hpool := latest_vote_delivered (hrun.upTo ht0) (hnc.upTo t)
+    (hsync.imp_right fun ⟨a, h, _, ha⟩ => ⟨a, h, ha⟩) hy hrd hLp hx hvp hs
+  obtain ⟨Hd, hHd, hHdr, hRHd⟩ := voteExtends_upTo hrun hnc ht0 hx hvp hext
+  have hΦU : (Node.frame (tr.state y m)).tree ⊆ (tr.upTo t).HonestBlocks (H t) :=
+    fun X hX => ⟨y, hy, m, by rw [hst]; exact hX.1⟩
+  have hF : Anc ((tr.upTo t).HonestBlocks (H t)) ((tr.upTo t).state y m).fg.F Hd := by
+    rw [hst]
+    exact (((frameOK_at hrun ht0 hy hle).rooted.2 R hR).mono hΦU).trans hRHd
+  obtain ⟨hHdt, hstamp⟩ := honest_head_in_frame_at_read (hrun.upTo ht0) (hnc.upTo t)
+    hsync hy hrd hLp hx hvp hs hHd hHdr hF
+  rw [projAC_state (hrun.upTo ht0).toLocalRun hy m, hst] at hstamp
+  exact ⟨hst ▸ hpool, Hd, hst ▸ hHdt, hHdr, hstamp⟩
 
 /-- **The target's supporter majority at a read** under growing faults: at a read at `t` by a node
 honest then, with the prefix's window service from `a ≤ t_L` (`L` the latest view's slot), every
@@ -115,12 +108,16 @@ theorem read_majority_of_target_votes_at {ini}
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg R := by
     intro x k e hv hs
     obtain ⟨hx, ℓ, hc⟩ := hVoteAt_iff.1 hv
-    have hkt := (cast_time_at hrun hnc hx hc).2
-    rw [hs] at hkt
-    exact hvotes x k e hv (hkt.trans hLt) hs
+    exact hvotes x k e hv ((hs ▸ (cast_time_at hrun hnc hx hc).2).trans hLt) hs
   have hr := hrun.upTo ht0
   have hj' : (tr.upTo t).JoinedAt y t := joinedAt_upTo hj
   have hw' : (tr.upTo t).awake y t := ⟨hw, le_rfl⟩
+  rw [← RunTrace.upTo_projAC] at hsync hcatch
+  -- the majority at a read cut `m ≥ i` with the state of cut `i`
+  have key : ∀ m, tr.state y m = tr.state y i → ReadAtCut proposer dg (tr.upTo t) y m t → _ :=
+    fun m hs hrd => read_majority_at_read_cut hrun hnc ht0 hy hrd
+      (Or.inr ⟨a, hsync, hcatch, by
+        rwa [Trace.upTo_state tr y hrd.before, hs, ← hL]⟩) (hs ▸ hL) (hs ▸ hR) hKB hall hLt hfb
   by_cases hT : ∃ j₁, i ≤ j₁ ∧ (tr.upTo t).TickAt proposer dg y j₁ t
   · obtain ⟨j₁, hij, hT⟩ := hT
     obtain ⟨-, -, -, ht₁⟩ := tickAt_acCall hT
@@ -139,14 +136,10 @@ theorem read_majority_of_target_votes_at {ini}
     have hs : tr.state y j₁ = tr.state y i := by
       rw [← Trace.upTo_state tr y hle₁, ← Trace.upTo_state tr y hle]
       exact hst j₁ hij le_rfl
-    have hrd₁ : ReadAtCut proposer dg (tr.upTo t) y j₁ t :=
+    exact hs ▸ key j₁ hs
       ⟨ht0, hle₁, ht₁.ge, fun k hk => (hr.tick_unique y hy k j₁ t hk hT).le, hw', hj'⟩
-    have h := read_majority_at_read_cut hrun hnc ht0 hy hrd₁ hsync hcatch (by rw [hs]; exact hL)
-      ha (by rw [hs]; exact hR) hKB hall hLt hfb
-    rwa [hs] at h
-  · exact read_majority_at_read_cut hrun hnc ht0 hy
+  · exact key i rfl
       ⟨ht0, hle, hti, fun k hk => not_lt.1 fun hik => hT ⟨k, hik.le, hk⟩, hw', hj'⟩
-      hsync hcatch hL ha hR hKB hall hLt hfb
 
 /-- **The head certificate from target votes** under growing faults: with the record's anchor
 compatible with `R`, and `R` below the anchor or viable and extended by every vote of slot `L` of
@@ -182,12 +175,9 @@ theorem read_head_support_of_target_votes_at {ini}
           (Node.frame (tr.state y i)) t).1.votes).ncard <
           2 * (AC.supporters (Node.frame (tr.state y i))
             (AC.latestView sp (tr.state y i).ac (Node.frame (tr.state y i)) t).1
-            (AC.latestView sp (tr.state y i).ac (Node.frame (tr.state y i)) t).2 R).ncard)) := by
-  refine ⟨hanchor, ?_⟩
-  rcases hsource with h | ⟨hv, hvotes⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨hv, read_majority_of_target_votes_at hrun hnc ht0 hy hle hti hw hj
-      hsync hcatch hL ha hR hvotes hKB hLt hfb⟩
+            (AC.latestView sp (tr.state y i).ac (Node.frame (tr.state y i)) t).2 R).ncard)) :=
+  ⟨hanchor, hsource.imp_right fun ⟨hv, hvotes⟩ => ⟨hv, read_majority_of_target_votes_at hrun hnc ht0
+    hy hle hti hw hj hsync hcatch hL ha hR hvotes hKB hLt hfb⟩⟩
 
 end Consensus.Goldilocks.Compose.Growing
 

@@ -11,36 +11,15 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPoint
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.ProposalCall
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 
 public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: the proposal walk passes the old origins
 
-The σ-copies of the first half of `Compose/Service/Pivot`: the old origins of slot `s`
-(`OldOrigin`, by nodes honest at their event), the relay of honest heads to the slot's proposer,
-and the walk's children towards an old origin. The proposer is honest at its proposal cut
-(`t_s`); the voters, writers and relaying nodes are honest at their own cuts.
-
-The counts are at the proposer's cut, `d = t_s`, inside the slot-`(s−1)` committee `K (s − 1)`: the
-pool's validators honest at `d` cast their votes (Lemma G, `pool_vote_at`) and have one vote in it,
-the others are members of `K (s − 1)` in `(H d)ᶜ` (P); the honest slot-`(s−1)` batch is `VotersAt (s
-− 1) d`, which outnumbers `K (s − 1) ∩ (H d)ᶜ` (`faults_lt_voters`, `d = t_{s−1} + 4Δ`); an
-optimistic origin of label `s − 1` has `3/4 · committeeSize` counted seats of `K (s − 1)` against `2
-|K (s − 1) ∩ (H d)ᶜ| < committeeSize`. -/
+The stock instances of `Growing/Sleepy/Kernel/ProposalRelay` and `Growing/Sleepy/Kernel/OldPass`:
+the heads of honest votes reach the proposer of slot `s`, which holds the old origins of slot `s`
+(`OldOrigin`, by nodes honest at their event) or has them below its `Σ.F`. The proposer is honest at
+its proposal cut (`t_s`); the voters, writers and relaying nodes are honest at their own cuts. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -57,18 +36,6 @@ theorem honestAt_genesis_root_anc {ini} (hrun : Growing.GoldilocksRun proposer d
     Anc (tr.HonestBlocksAt H) B C := by
   rw [honestAt_eq_genesis hrun hU hB hr]
   exact (honestAt_genesis_anc hrun hC).2
-
-/-- The proposer's restarts up to its proposal are at or before `t_{s−1}` (lifted at the
-proposal's time). -/
-theorem proposal_call_restarts_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {p : Fin sp.n} {i : Nat} (hp : p ∈ H (tr.time i))
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay)) :
-    ∀ c ≤ i, tr.projAC.RestartAt p c →
-      tr.projAC.time c ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) :=
-  SleepyKernel.proposal_call_restarts_with hrun
-  (goldilocks_ac_projection_from hrun hnc) hp hc hcall hd
 
 /-- **The head of a vote of a slot before `s`, cast by a node honest then, reaches the proposer** of
 slot `s`: its voter accepted it (or it is genesis) by `t_{s−1} + Δ`, and it is relayed under the
