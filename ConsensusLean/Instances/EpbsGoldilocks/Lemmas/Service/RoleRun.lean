@@ -74,11 +74,6 @@ private theorem roles_inv (R : (Nat → Bool) × (Nat → Bool)) :
     | toFG => exact (acCall_roles L L.node L.time .toFG).trans h
     | _ => exact h
 
-theorem ingest_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    roles (ingest L o ds) = roles L := (roles_inv _).ingest rfl trivial
-
-theorem release_roles (L : Local ep p) : roles (release L) = roles L := (roles_inv _).release rfl
-
 theorem act_roles (L : Local ep p) (d : Duty) : roles (act L d).1 = roles L :=
   (roles_inv _).act_state (fun _ h => h) rfl d fun _ _ => ⟨rfl, fun _ _ _ _ => trivial⟩
 

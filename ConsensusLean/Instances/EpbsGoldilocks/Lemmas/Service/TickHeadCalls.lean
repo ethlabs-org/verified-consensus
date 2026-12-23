@@ -125,7 +125,7 @@ theorem tickLog_headOwn (nd : EngineNode ep E) (y : V) (t : Time)
         fun x hx => h.2 x (List.mem_cons_of_mem _ hx)⟩
       skip := fun _ _ _ _ _ _ h => ⟨h.1, fun x hx => h.2 x (List.mem_cons_of_mem _ hx)⟩
       act := fun _ _ _ d _ h => ⟨hI.act h.1 trivial, by
-        rw [ρ.signedCandidate_withRole]
+        erw [ρ.signedCandidate_withRole]
         exact signedMsgs_ownSigned ρ y d _⟩
       gossip := fun _ _ _ t h => ⟨h.1, fun c hc k' ro ha => by
         obtain ⟨mc, -, rfl⟩ := List.mem_map.mp hc

@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -265,73 +266,25 @@ private theorem ptc_onBlock (L : Local ep p) (B : Beacon p.n) :
         change fg.blocks C.root = some C
         rw [he, Function.update_of_ne hne, hC], rfl⟩
 
-private theorem ptc_ingest (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : LocalAppend L (Family.ingest L o ds) L.time :=
-  ingest_ind (Q := fun U => LocalAppend L U L.time) (localAppend_eq rfl rfl)
-  (fun _ _ _ _ _ => localAppend_eq rfl rfl)
-    (fun _ _ => localAppend_eq rfl rfl) (fun _ m _ _ _ _ => ptc_onMessage L m)
-    (fun _ a _ _ _ _ _ => localAppend_eq rfl (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
-    (fun _ B d _ _ _ _ => ptc_onBlock (declared L d) B)
-
-private theorem ptc_release (L : Local ep p) :
-    LocalAppend L (Family.release L) L.time := by
-  simp only [Family.release]
-  split <;> exact localAppend_eq rfl rfl
-
-private theorem ptc_retry (L : Local ep p) (k : Nat) :
-    LocalAppend L (Family.retry k L) L.time := by
-  classical
-  induction k generalizing L with
-  | zero => exact localAppend_eq rfl rfl
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact localAppend_eq rfl rfl
-    · rename_i e he
-      let I := {L with pending := L.pending.erase e}
-      let U := Family.ingest I e.1 e.2
-      let W := Family.release U
-      have hu := receipts_ingest I e.1 e.2
-      have hw := receipts_release U
-      exact localAppend_trans (localAppend_trans (ptc_ingest I e.1 e.2)
-        (localAppend_time_eq (ptc_release U) hu.1) hw.2.1)
-        (localAppend_time_eq (ih W) (hw.1.trans hu.1)) (receipts_retry W k).2.1
-
-private theorem ptc_foldl {α : Type} (L : Local ep p) (xs : List α)
-    (f : Local ep p → α → Local ep p)
-    (h : ∀ L x, Receipts L (f L x) ∧ LocalAppend L (f L x) L.time) :
-    Receipts L (xs.foldl f L) ∧ LocalAppend L (xs.foldl f L) L.time := by
-  induction xs generalizing L with
-  | nil => exact ⟨.of_eq rfl rfl, localAppend_eq rfl rfl⟩
-  | cons x xs ih =>
-    obtain ⟨ha, hp⟩ := h L x
-    obtain ⟨hb, hq⟩ := ih (f L x)
-    exact ⟨ha.trans hb, localAppend_trans hp (localAppend_time_eq hq ha.1) hb.2.1⟩
-
-private theorem ptc_process (L : Local ep p) (o : Wire.Object p.n) (ds) :
-    LocalAppend L (Family.process L o ds) L.time := by
-  let R := Family.noteProposals L o.parts ds
-  have hr : LocalAppend L R L.time := localAppend_eq rfl rfl
-  have h := ptc_foldl R o.parts.reverse _ fun U x => by
-    let I := Family.ingest U x ds
-    let W := Family.release I
-    have hi := receipts_ingest U x ds
-    have hw := receipts_release I
-    have hz := receipts_retry W W.pending.length
-    exact ⟨(hi.trans hw).trans hz,
-      localAppend_trans (localAppend_trans (ptc_ingest U x ds)
-        (localAppend_time_eq (ptc_release I) hi.1) hw.2.1)
-        (localAppend_time_eq (ptc_retry W W.pending.length) (hw.1.trans hi.1)) hz.2.1⟩
-  exact localAppend_trans hr h.2 h.1.2.1
+private theorem ptc_inv (L : Local ep p) :
+    LocalInv AnyObj fun U : Local ep p => U.time = L.time ∧ LocalAppend L U L.time where
+  pending _ _ _ := trivial
+  step {M _ _} s h := by
+    refine ⟨by cases s <;> exact h.1, ?_⟩
+    cases s with
+    | message o m =>
+      exact localAppend_trans h.2 (localAppend_time_eq (ptc_onMessage M m) h.1)
+        (receipts_message M (some o) m).2.1
+    | attestation o a => exact localAppend_trans h.2
+        (localAppend_eq rfl (Goldilocks.Store.onAttestation_fields M.node.fg a).1) fun _ h => h
+    | block o ds B d => exact localAppend_trans h.2
+        (localAppend_time_eq (ptc_onBlock (declared M d) B) h.1)
+        (onBlock_envelopes (declared M d) B).ge
+    | _ => exact localAppend_trans h.2 (localAppend_eq rfl rfl) fun _ h => h
 
 private theorem ptc_recordOwn (L : Local ep p) (o : Wire.Object p.n) (ds) :
     LocalAppend L (Family.recordOwn L o ds) L.time :=
-  (Family.recordOwn_ind (Q := fun U => LocalAppend L U L.time ∧ U.time = L.time)
-    ⟨ptc_ingest _ o ds, (receipts_ingest _ o ds).1⟩
-    (fun U h => ⟨localAppend_trans h.1 (localAppend_time_eq (ptc_release U) h.2)
-      (receipts_release U).2.1, (receipts_release U).1.trans h.2⟩)
-    (fun k U h => ⟨localAppend_trans h.1 (localAppend_time_eq (ptc_retry U k) h.2)
-      (receipts_retry U k).2.1, (receipts_retry U k).1.trans h.2⟩)).1
+  ((ptc_inv L).recordOwn ⟨rfl, localAppend_eq rfl rfl⟩ trivial).2
 
 private theorem ptc_act (L : Local ep p) (d : Duty) (t : Time) (ht : L.time = t)
     (hR : ∀ u, d = .receive u → u = t) (hT : ∀ u, d = .tick u → u = t) :
@@ -339,10 +292,10 @@ private theorem ptc_act (L : Local ep p) (d : Duty) (t : Time) (ht : L.time = t)
   cases d with
   | receive u =>
     obtain rfl := hR u rfl
-    exact (ptc_foldl {L with time := u, inbox := []} _ _
-      (fun U (o, ds) => ⟨receipts_process U o ds, ptc_process U o ds⟩)).2
-  | release => exact localAppend_time_eq (ptc_release L) ht
-  | retry => exact localAppend_time_eq (ptc_retry L _) ht
+    exact ((ptc_inv {L with time := u, inbox := []}).receive ⟨rfl, localAppend_eq rfl rfl⟩
+      fun _ _ _ _ => trivial).2
+  | release => exact localAppend_time_eq ((ptc_inv L).release ⟨rfl, localAppend_eq rfl rfl⟩).2 ht
+  | retry => exact localAppend_time_eq ((ptc_inv L).retry _ ⟨rfl, localAppend_eq rfl rfl⟩).2 ht
   | tick u =>
     have h := ptc_tick (params L) (eraseState L.node.ac)
       (eraseFrame (Goldilocks.Node.frame L.node)) u L.key (frame_unique L)

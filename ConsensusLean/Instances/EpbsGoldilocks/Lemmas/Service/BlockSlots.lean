@@ -397,7 +397,7 @@ theorem blocks_event (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r
         refine r.2.runDuties_invariant Q v [.release] _ (fun s d hd hq => ?_)
           (fun s o hs _ hq => hrec s o hs hq) ?_
         · obtain rfl := List.mem_singleton.mp hd
-          exact ⟨(release_time' s).trans hq.1, hq.2.release⟩
+          exact ((newAt_inv hS).release hq.symm).symm
         · have hsel : r.2.ownKey v ∈
               r.2.sel ((protoOf (epbsFamily ep) r.1).role (.receive t)) := by
             change r.2.ownKey v ∈ r.2.sel .localDuty
