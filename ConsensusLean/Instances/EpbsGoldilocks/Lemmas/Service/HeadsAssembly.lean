@@ -186,7 +186,7 @@ theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Va
     have hRoot := fun (_ : q.frame.F ∈ p.frame.tree) =>
       deadline_frames_root_inj hh.clean hQ hk hp hpk hq hh' hy
     have hViable := sharedViable_of_cast hh hQ hk hgQ hp hpk hq hh' ht hy
-    exact ⟨hSub, hExtra, hRoot, hViable, h5b, hCard, hScore,
+    exact ⟨hSub, hExtra, hRoot, h5b, hCard, hScore,
       deadline_proposer_resolved_or_empty hh hQ hk hp hpk (y := y) (j := j), hBV,
       fun A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd => by
         have hptc := deadline_ptc_of_castState hh hnet hQ hk hq hh' hs ht hy hz hgk hCS hPL
@@ -224,7 +224,8 @@ theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Va
           (fastLocksComparableEff_of_raw hv hnc hFast)
           (olderSlowCarryEff_of_raw hv (olderSlowCarry_iff.mpr hSlow)) hcasts
           (keptDemotedLockBelow_of_raw hv hnc hQ hpos hFast hSlow),
-          i2, i3, i4, iFresh, iOld, iEmpty, hptc.1, hptc.2⟩⟩
+          ap, .refl, proposer_anchor_extends_tip hQ hk hp hpk hPd y j,
+          fun X hX hXs _ => hViable X hX hXs, i2, i3, i4, iFresh, iOld, iEmpty, hptc.1, hptc.2⟩⟩
   -- strong induction over cast events: each cast sees the earlier ones target `Q`
   have hall : ∀ n, ∀ a ja, EmittedAt r a ja → a.slot = Q.slot → ja < n →
       a.target = ⟨Q.root, .pending⟩ := by

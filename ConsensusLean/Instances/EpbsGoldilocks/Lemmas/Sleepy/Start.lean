@@ -62,6 +62,14 @@ structure StartsAt (r : (epbsSystem ep V).Run) (s : Start) : Prop where
   high : ∀ y j, HonestCut r y j → ∀ X ∈ (Reads.atCut r y j).node.fg.tree, X.root = s.root →
     s.height < ((Reads.atCut r y j).node.fg.σ X.root).h
 
+/-- From time `t₀` through the horizon, the ready honest members of every nonempty selected committee
+outnumber the faulty ones. -/
+abbrev CommitteeSleepyFrom (r : (epbsSystem ep V).Run) (t₀ : Time) : Prop :=
+  ((epbsSystem ep V).pt r).CommitteeSleepyOn
+    ((epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r))
+    (epbsContract ep).params.θ 0 ((epbsSystem ep V).cDur (epbsContract ep) r)
+    ((epbsSystem ep V).committeeAheadDur (epbsContract ep) r) t₀ r.2.horizon
+
 /-- **A sleepy run from the start `s`**: clean, never certified by the faulty validators alone, and
 from the slot of `s` through the horizon the ready honest validators outnumber the faulty ones,
 among all validators and in every nonempty committee. -/
@@ -72,10 +80,7 @@ structure SleepyFrom (r : (epbsSystem ep V).Run) (s : Start) : Prop where
   population : ((epbsSystem ep V).pt r).SleepyOn (epbsContract ep).params.θ
     ((epbsSystem ep V).cDur (epbsContract ep) r) ((epbsSystem ep V).aheadDur (epbsContract ep) r)
     (4 * r.1.ΔAC * s.slot) r.2.horizon
-  committee : ((epbsSystem ep V).pt r).CommitteeSleepyOn
-    ((epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r))
-    (epbsContract ep).params.θ 0 ((epbsSystem ep V).cDur (epbsContract ep) r)
-    ((epbsSystem ep V).committeeAheadDur (epbsContract ep) r) (4 * r.1.ΔAC * s.slot) r.2.horizon
+  committee : CommitteeSleepyFrom r (4 * r.1.ΔAC * s.slot)
 
 /-- **A read of a ready validator from the start on**: after the update of the start's slot, it covers
 the block of the start, and if it is below the validator's record, then that record was confirmed

@@ -189,7 +189,7 @@ private theorem callStore_ok (y : V) (j p : Nat) : Compat.StoreOk (fgBeforeCall 
 
 /-- A slotted confirmation's output is named by a block of its call store above the store's
 finalized tip (the confirmation's candidate lies in the call's erased frame). -/
-private theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {j p s : Nat}
+theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {j p s : Nat}
     {c : Node} (h : SlottedConfirmation r y j p s c) :
     ∃ X ∈ (fgBeforeCall r y j p).tree, (fgBeforeCall r y j p).Anc (fgBeforeCall r y j p).F X ∧
       X.root = c.root := by

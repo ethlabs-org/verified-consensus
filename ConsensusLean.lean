@@ -107,6 +107,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestS
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Convicted
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.CutRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Opening
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Reads
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow

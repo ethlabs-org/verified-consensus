@@ -68,8 +68,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 open Classical in
 /-- Observe the selected committee at `t`, charging faults through the Sleepy lookahead. -/
-private theorem sleepy_budget_at (sleepy : SleepyFrom r st) (s : Nat) (t : Time)
-    (ht0 : 4 * r.1.ΔAC * st.slot ≤ t) (ht : t ≤ r.2.horizon)
+private theorem sleepy_budget_at {t₀ : Time} (committee : CommitteeSleepyFrom r t₀) (s : Nat)
+    (t : Time) (ht0 : t₀ ≤ t) (ht : t ≤ r.2.horizon)
     (hp : (Model.protoOf (epbsFamily ep) r.1).participationRole t = some (Role.c1 s))
     (hne : (r.2.sel (.c1 s)).Nonempty) :
     let d := r.2.point.lookAhead (5 * r.1.ΔAC) t
@@ -85,7 +85,7 @@ private theorem sleepy_budget_at (sleepy : SleepyFrom r st) (s : Nat) (t : Time)
     change (Model.sysExternal epbsSchema (epbsFamily ep) V).selected r.1 (r.2.key, r.2.sel) t = K
     simp only [Model.sysExternal]
     rw [hp]
-  have hb := sleepy.committee t ht0 ht
+  have hb := committee t ht0 ht
   rw [hsel] at hb
   specialize hb hne.map
   rw [ite_eq_left (le_refl (0 : Time))] at hb
@@ -109,7 +109,8 @@ private theorem sleepy_budget_at (sleepy : SleepyFrom r st) (s : Nat) (t : Time)
 open Classical in
 /-- The slot committee is observed at the HEAD deadline and charged through the
 regular tally time, clamped to the run horizon. -/
-theorem sleepy_committee_budget (sleepy : SleepyFrom r st) (s : Nat) (hs : st.slot ≤ s)
+theorem committee_budget_from {t₀ : Time} (committee : CommitteeSleepyFrom r t₀) (s : Nat)
+    (ht0 : t₀ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (ht : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon)
     (hne : (r.2.sel (.c1 s)).Nonempty) :
     let t := 4 * r.1.ΔAC * s + r.1.ΔAC
@@ -121,8 +122,6 @@ theorem sleepy_committee_budget (sleepy : SleepyFrom r st) (s : Nat) (hs : st.sl
   let t := 4 * r.1.ΔAC * s + r.1.ΔAC
   let d := min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon
   have hΔ := r.1.ΔAC_pos
-  have ht0 : 4 * r.1.ΔAC * st.slot ≤ t := (mul_le_mul_of_nonneg_left
-    (by exact_mod_cast hs) (by linarith)).trans (le_add_of_nonneg_right hΔ.le)
   have hd : (t / (4 * r.1.ΔAC)).toNat = s := by
     dsimp only [t]
     rw [add_comm, Int.add_mul_ediv_left _ _ (by linarith),
@@ -136,7 +135,22 @@ theorem sleepy_committee_budget (sleepy : SleepyFrom r st) (s : Nat) (hs : st.sl
     dsimp only [t, d]
     congr 1
     ring
-  simpa only [hlook] using sleepy_budget_at sleepy s t ht0 ht hp hne
+  simpa only [hlook] using sleepy_budget_at committee s t ht0 ht hp hne
+
+open Classical in
+/-- `committee_budget_from` for every slot from the start on. -/
+theorem sleepy_committee_budget (sleepy : SleepyFrom r st) (s : Nat) (hs : st.slot ≤ s)
+    (ht : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon)
+    (hne : (r.2.sel (.c1 s)).Nonempty) :
+    let t := 4 * r.1.ΔAC * s + r.1.ΔAC
+    let d := min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon
+    let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
+    let J := (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K
+    let F := r.2.point.faultyAt d ∩ K
+    F.card < J.card ∧ 2 * F.card < K.card := by
+  have hΔ := r.1.ΔAC_pos
+  exact committee_budget_from sleepy.committee s ((mul_le_mul_of_nonneg_left
+    (by exact_mod_cast hs) (by linarith)).trans (le_add_of_nonneg_right hΔ.le)) ht hne
 
 open Classical in
 private theorem committee_faults_keys (hv : (epbsSystem ep V).Valid r) (s : Nat) (d : Time)
@@ -237,7 +251,7 @@ theorem sleepy_optimistic_committee_budget (sleepy : SleepyFrom r st) :
     exact congrArg (fun n => some (Role.c1 n)) hs
   let e := r.2.point.lookAhead (5 * r.1.ΔAC) d
   have hde : d ≤ e := le_min (by linarith) hh
-  have hF := (sleepy_budget_at sleepy s d hd0 hh hp hne).2
+  have hF := (sleepy_budget_at sleepy.committee s d hd0 hh hp hne).2
   apply committee_faults_keys sleepy.clean.1 s d
   have hcard := Finset.card_le_card (Finset.inter_subset_inter (r.2.point.faultyAt_mono hde)
     (Finset.Subset.refl ((r.2.sel (.c1 s)).map r.2.key.toEmbedding)))

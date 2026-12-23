@@ -43,7 +43,7 @@ theorem runHealthy_cut [ep.Stock] (hv : rho.ExecutionValid) (hc : ¬ rho.HashCol
   exact ⟨hclean, hh.1, healthy_quorumFacts hclean hh, hh.2.1.2, hh.2.2.1, hh.2.2.2⟩
 
 /-- **A run that hands over at or after its heal point is sleepy from an honest proposal**, whose
-slot closes before the heal point. -/
+slot closes before the heal point. The slot before the proposal's already has a sleepy committee. -/
 theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
     {g T : Time} (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
@@ -53,7 +53,8 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
       (healFrom (epbsAdvert ep) rho cap X g)) :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
     ∃ i B s, HonestProposal r i B ∧ s.slot = B.slot ∧ s.node = ⟨B.root, .pending⟩ ∧
-      readyFrom (epbsAdvert ep) rho g ≤ slotStart r B.slot ∧
+      s.gst + 4 * r.1.ΔAC ≤ slotStart r B.slot ∧
+      CommitteeSleepyFrom r (slotStart r B.slot - 4 * r.1.ΔAC) ∧
       slotStart r B.slot + 6 * r.1.ΔAC + 2 ≤ healFrom (epbsAdvert ep) rho cap X g ∧
       SleepyFrom r s ∧ ACService r s.gst r.2.horizon := by
   intro r
@@ -96,7 +97,7 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
   have hstart := startsAt_of_cut hclean
     (fun y z i j hy hz => certsAgreeWith_of_convictedBelow (r := r) h.convicted hy hz)
     h0 hT hB hD hm hBT
-  have hready : readyFrom (epbsAdvert ep) rho g ≤ slotStart r B.slot := by
+  have hready : readyFrom (epbsAdvert ep) rho g + 4 * r.1.ΔAC ≤ slotStart r B.slot := by
     have hcr := hbd.cut_lt_reset hreset
     have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
     have hmod := Int.emod_lt_of_pos a hL
@@ -113,17 +114,19 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     have hk := mul_nonneg (Int.natCast_nonneg ep.k) hΔ.le
     have h2 : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
     have hk2 := mul_le_mul_of_nonneg_right h2 hΔ.le
-    change max g 0 + 19 * r.1.ΔAC + 1 ≤ _
+    change max g 0 + 19 * r.1.ΔAC + 1 + 4 * r.1.ΔAC ≤ _
     have h1 : (1 : Time) ≤ r.1.ΔAC := hΔ
     change max g 0 ≤ resetCut r' g at hgr
     nlinarith
-  refine ⟨i, B, _, honestProposal_of_cut hclean.1 hB, rfl, rfl, hready, hBheal,
-    ⟨hclean, ?_, hstart, ?_, ?_⟩, ?_⟩
+  have hcom := h.committeeSleepyOn_from_ready (by change (1 / 2 : ℚ) ≤ 1 / 2; norm_num)
+    (by change 5 ≤ 6; decide)
+  refine ⟨i, B, _, honestProposal_of_cut hclean.1 hB, rfl, rfl, hm,
+    fun t ht' => hcom t (by linarith), hBheal, ⟨hclean, ?_, hstart, ?_, fun t ht' => hcom t ?_⟩, ?_⟩
   · exact faultyShort_iff.2 fun hn => sleepy_faultyFail hclean h.sleepy hT hn
   · exact fun t ht' => h.sleepyOn_from_ready hT (by change (1 / 2 : ℚ) ≤ 1; norm_num) t
-      (hready.trans ht')
-  · exact fun t ht' => h.committeeSleepyOn_from_ready (by change (1 / 2 : ℚ) ≤ 1 / 2; norm_num)
-      (by change 5 ≤ 6; decide) t (hready.trans ht')
+      (by change slotStart r B.slot ≤ t at ht'; linarith)
+  · change slotStart r B.slot ≤ t at ht'
+    linarith
   · exact acService_of_psync hclean.1 hclean.2 h.sync
 
 /-- **Confirmations stay compatible across the hand-over**: on a run that hands over, any two nodes
@@ -141,7 +144,7 @@ theorem exists_start_eventSafety [ep.Stock] (reset : AnyRule.ResetHealBudgetSupp
       ∀ i x y, EventFrom r s i x → EventFrom r s i y → CompatibleNodes r x y := by
   intro r
   have hclean : CleanRun r := ⟨hv, hc⟩
-  obtain ⟨i, B, s, hB, hs, -, -, hheal', hsl, hsvc⟩ :=
+  obtain ⟨i, B, s, hB, hs, -, -, -, hheal', hsl, hsvc⟩ :=
     exists_start reset ht hv hc h hT hcap hheal hled
   have hne : (HonestBlocks r).Nonempty :=
     ⟨B, honestProposal_mem_honestBlocks (r := r) hclean.1 hclean.2 hB (proposed_slot_pos hB.1)⟩

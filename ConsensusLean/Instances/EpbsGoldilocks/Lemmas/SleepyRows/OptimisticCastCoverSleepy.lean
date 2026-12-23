@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticCastCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
@@ -47,6 +47,7 @@ namespace Consensus.EpbsGoldilocks
 open Family FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 /-- The cast of an honest HEAD is a logged AC call of its signer. -/
 private theorem cast_call (hv : (epbsSystem ep V).Valid r) {a : HeadVote (Fintype.card V)}
@@ -116,7 +117,8 @@ was admitted by the reader before `ts(a.slot - 1) + 2Δ`, so it is pooled at the
 before the cast stamped before `ts(a.slot - 1) + 3Δ`, or two other ballots of its seat and slot
 are (`head_held_of_row`). -/
 private theorem optSupporter_relayed_sleepy (hv : (epbsSystem ep V).Valid r)
-    (hsvc : ACServiceBefore r r.2.horizon) {a : HeadVote (Fintype.card V)} {j : Nat}
+    {g : Time} (hsvc : ACService r g r.2.horizon) {a : HeadVote (Fintype.card V)} {j : Nat}
+    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
     (ha : EmittedAt r a j) {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j) (hqa : q.emittedHead = some a)
     (hqh : r.2.point.HonestAt (r.2.key a.signer) q.time)
@@ -156,10 +158,9 @@ private theorem optSupporter_relayed_sleepy (hv : (epbsSystem ep V).Valid r)
   have h := head_held_of_row hv (headRelayRow_of_service hv hsvc) hve hsend he0
     (T := 4 * r.1.ΔAC * (c.slot : Nat) + 3 * r.1.ΔAC)
     (by
-      rw [max_eq_left he0]
-      have : max (evtTime r e) (4 * r.1.ΔAC * (c.slot : Nat)) ≤
+      have : max (max (evtTime r e) g) (4 * r.1.ΔAC * (c.slot : Nat)) ≤
           4 * r.1.ΔAC * (c.slot : Nat) + 2 * r.1.ΔAC :=
-        max_le (by rw [hcs']; linarith) (by linarith)
+        max_le (max_le (by rw [hcs']; linarith) (by rw [hcs']; linarith)) (by linarith)
       linarith)
     (by linarith) hvj (cast_call hv ha)
     (by
@@ -179,8 +180,10 @@ target block and, when FULL, its envelope reach the voter before the freeze
 (`block_entry_of_service`, `envelope_entry_of_service`; the target is above the voter's
 finalized block because `b` is in the cast frame and below `x`, below the target). -/
 private theorem optSupporter_cover_sleepy (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) (hsvc : ACServiceBefore r r.2.horizon)
-    {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} (hsvc : ACService r g r.2.horizon)
+    {a : HeadVote (Fintype.card V)} {j : Nat}
+    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
+    (ha : EmittedAt r a j)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
     (hqa : q.emittedHead = some a) (hqh : r.2.point.HonestAt (r.2.key a.signer) q.time)
     {A : State (Fintype.card V)} (hA : CastState r (r.2.key a.signer) j q a A)
@@ -245,7 +248,7 @@ private theorem optSupporter_cover_sleepy (hv : (epbsSystem ep V).Valid r)
       rw [h1]; linarith
     exact hD.le.trans h2
   have hent := block_entry_of_service hv hsvc (Nat.succ_le_of_lt hj'l) hv₀ hT hvj hlen hrs
-    (hDj.trans hjH) hDj (hFP.trans hPT)
+    (hg.trans (le_max_right _ _)) (hDj.trans hjH) hDj (hFP.trans hPT)
   obtain ⟨-, u, hu', hu⟩ := hent
   have huF : u < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC := hu'.trans hD
   refine ballot_cover hv hnc ha hq hqa hqh hA hP hb hbr ha1 hcs hpool hTH hTr hPT
@@ -267,11 +270,13 @@ private theorem optSupporter_cover_sleepy (hv : (epbsSystem ep V).Valid r)
       rwa [← hDe] at h
   -- the envelope at the voter
   obtain ⟨t, ht, hEt⟩ := envelope_entry_of_service hv hsvc (Nat.succ_le_of_lt hj'l) hv₀ ⟨w, hE⟩
-    hvj hcall hrs (hDj.trans hjH) hDj
+    hvj hcall hrs (hg.trans (le_max_right _ _)) (hDj.trans hjH) hDj
   exact ⟨eraseBlock C, E, u, hu, hTr, hBind', t, ht.trans hD, hEt⟩
 private theorem optSupporters_in_cast_views_sleepy (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) (hsvc : ACServiceBefore r r.2.horizon)
-    {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} (hsvc : ACService r g r.2.horizon)
+    {a : HeadVote (Fintype.card V)} {j : Nat}
+    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
+    (ha : EmittedAt r a j)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
     (hqa : q.emittedHead = some a) (hqh : r.2.point.HonestAt (r.2.key a.signer) q.time)
     {A : State (Fintype.card V)} (hA : CastState r (r.2.key a.signer) j q a A)
@@ -306,10 +311,10 @@ private theorem optSupporters_in_cast_views_sleepy (hv : (epbsSystem ep V).Valid
         (d, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.heads) → d ∈ M.held := by
     intro d hds ⟨u, hu, hm⟩
     exact views_held_of_frozen hs0 (by rw [hds, has]) ⟨u, hF ▸ hu, hLH hm⟩
-  obtain ⟨hcs, hrel⟩ := optSupporter_relayed_sleepy hv hsvc ha hq hqa hqh hj'l hv₀ hq' hk' hqs ha1
+  obtain ⟨hcs, hrel⟩ := optSupporter_relayed_sleepy hv hsvc hg ha hq hqa hqh hj'l hv₀ hq' hk' hqs ha1
     hcsup
   rcases hrel with hpool | ⟨c₁, c₂, h12, -, -, hk1, hk2, hs1, hs2, hp1, hp2⟩
-  · obtain ⟨hh, hsu, hext⟩ := optSupporter_cover_sleepy hv hnc hsvc ha hq hqa hqh hA hP hb hbr
+  · obtain ⟨hh, hsu, hext⟩ := optSupporter_cover_sleepy hv hnc hsvc hg ha hq hqa hqh hA hP hb hbr
       ha1 hj'l hv₀ hq' hk' hqs hPy hyx hcsup hcx hcs hpool
     exact ⟨Finset.mem_image.mpr ⟨c, hh, rfl⟩, Or.inl ⟨hh, hsu, hext⟩⟩
   · have h1 := held_of_pooled c₁ (hs1.trans hcs) hp1
@@ -322,12 +327,12 @@ open Classical in
 horizon: the members compromised by `d = min (t_m + 6Δ) horizon` are outnumbered by those ready
 at the slot's HEAD duty and honest through `d` (`committee_bound_capped`), and the two are
 disjoint. -/
-private theorem committee_half_update (hrun : RunSleepy r) (y : V) (m : Nat)
+private theorem committee_half_update (hrun : SleepyFrom r s₀) (y : V) (m : Nat) (hσ : s₀.slot ≤ m)
     (hth : 4 * r.1.ΔAC * m + r.1.ΔAC ≤ r.2.horizon) :
     2 * ((r.2.sel (.c1 m)).filter fun k =>
       r.2.key k ∈ r.2.point.faultyAt (min (updateTime r m) r.2.horizon)).card <
       min (Fintype.card V) ep.headSeats := by
-  have hb := committee_bound_capped hrun y m hth
+  have hb := committee_bound_capped hrun y m hσ hth
   set d := min (updateTime r m) r.2.horizon
   set K := (r.2.sel (.c1 m)).map r.2.key.toEmbedding with hK
   have h1 : (K.filter fun v => v ∈ r.2.point.faultyAt d).card =
@@ -354,7 +359,7 @@ cut) select `x`, with `y ⪯ x`, `P` an honest block at `y`'s root and its erasu
 frame of an honest HEAD `a`. Then a cover of the cast's views outnumbers the participants outside
 it or equivocating, each member equivocating or holding a supported ballot above `y`, and is at
 least half the committee. -/
-theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem optimistic_cast_cover_sleepy (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
     {v₀ : V} {j' : Nat} {q' : Tally (Fintype.card V)} {x : Node}
     (hj'l : j' < r.2.events.length) (hv₀ : r.2.point.HonestAt v₀ (r.2.cutTime (j' + 1)))
     (hq' : q' ∈ Reads.talliesAt r v₀ j') (hkopt : q'.kind = .optimistic)
@@ -362,6 +367,7 @@ theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefor
     {y : Node} (hyx : RunExtends r y x)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = y.root)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j) (hqs : q'.slot + 1 = a.slot)
+    (hσ : s₀.slot + 1 ≤ a.slot)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
     (hqa : q.emittedHead = some a) (hqh : r.2.point.HonestAt (r.2.key a.signer) q.time)
     {A : State (Fintype.card V)} (hA : CastState r (r.2.key a.signer) j q a A)
@@ -400,8 +406,8 @@ theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefor
           Extends Φ y c.target) := by
     intro k hk
     obtain ⟨c, hcm, hck⟩ := Finset.mem_image.mp hk
-    obtain ⟨hp, hgood | heq⟩ := optSupporters_in_cast_views_sleepy hv hnc hsvc ha hq hqa hqh hA
-      hP hb hbr ha1 hj'l hv₀ hq' hkopt hqs' hPr hyx hconf c hcm
+    obtain ⟨hp, hgood | heq⟩ := optSupporters_in_cast_views_sleepy hv hnc hsvc
+      (hrun.start.gst.trans (slotStart_le (by omega))) ha hq hqa hqh hA hP hb hbr ha1 hj'l hv₀ hq' hkopt hqs' hPr hyx hconf c hcm
     · obtain ⟨hh, hsu, hext⟩ := hgood
       have hyc : RunExtends r y c.target :=
         runExtends_trans hyx (runExtends_of_tally hv hj'l hv₀ hq' (hsupp c hcm).2)
@@ -421,7 +427,7 @@ theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefor
   have hs1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega
   have hhi := (emittedAt_time hv ha).2
   have hjt : r.2.cutTime (j + 1) = evtTime r j := rfl
-  have hhalf := committee_half_update hrun (r.2.key a.signer) (a.slot - 1)
+  have hhalf := committee_half_update hrun (r.2.key a.signer) (a.slot - 1) (by omega)
     (by rw [hs1]; linarith)
   have hcd : r.2.cutTime (j + 1) ≤ min (updateTime r (a.slot - 1)) r.2.horizon :=
     le_min (by unfold updateTime; rw [hs1]; linarith) (hjt ▸ hjH)
@@ -457,11 +463,11 @@ theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefor
 `optimistic_cast_cover_sleepy`, with the confirmation given as an event of label `a.slot - 1`
 before `ts(a.slot)`: a regular confirmation of that label is only at `ts(a.slot) + 2Δ`, so the
 event is an optimistic selection, recorded as an optimistic tally (`optimistic_quorum_at_call`). -/
-theorem optimistic_cast_cover_sleepy_of_event (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) {v₀ : V} {j' p : Nat} {x : Node}
+theorem optimistic_cast_cover_sleepy_of_event (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) {v₀ : V} {j' p : Nat} {x : Node}
     {a : HeadVote (Fintype.card V)} (hx : SlottedConfirmation r v₀ j' p (a.slot - 1) x)
     (hv₀ : r.2.point.HonestAt v₀ (evtTime r j')) (hj't : evtTime r j' < slotStart r a.slot)
-    (ha1 : 1 ≤ a.slot) {y : Node} (hyx : RunExtends r y x)
+    (hσ : s₀.slot + 1 ≤ a.slot) {y : Node} (hyx : RunExtends r y x)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = y.root)
     {j : Nat} (ha : EmittedAt r a j)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
@@ -508,8 +514,8 @@ theorem optimistic_cast_cover_sleepy_of_event (hrun : RunSleepy r)
   have hqs : q'.slot + 1 = a.slot := by
     have : q'.slot = a.slot - 1 := by rw [hsl]; exact hs.symm
     omega
-  exact optimistic_cast_cover_sleepy hrun hsvc hj'l hv₀ hq' hk' hconf hyx hP hPr ha hqs hq hqa hqh
-    hA hb hbr
+  exact optimistic_cast_cover_sleepy hrun hsvc hj'l hv₀ hq' hk' hconf hyx hP hPr ha hqs hσ hq hqa
+    hqh hA hb hbr
 
 end Consensus.EpbsGoldilocks
 

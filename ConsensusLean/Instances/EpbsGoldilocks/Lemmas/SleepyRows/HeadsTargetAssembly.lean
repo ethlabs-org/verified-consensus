@@ -256,7 +256,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
       exact hh.healthy.awake _ τ (by linarith only [hgQ, hτ, hkQ, hkk])
         (le_trans hτd (hkQ ▸ hQh))
         (fun hf => hQ.2 (r.2.point.faultyAt_mono (by linarith only [hτd, hkQ, hΔ]) hf))
-    exact ⟨hSub, hExtra, hRoot, h5a, h5b, hCard, hScore,
+    exact ⟨hSub, hExtra, hRoot, h5b, hCard, hScore,
       deadline_proposer_resolved_or_empty hh hQ hk hp hpk (y := y) (j := j), hBV,
       fun A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd => by
         have hOld := hImp A ap aq dp dq hA hCS hPL hCL hPd hQd
@@ -280,8 +280,8 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
             hOld B C (hFQ.viableHeads_subset hB) hC hBC hp' hCQ hd hBs hW)
         obtain ⟨hP1, hP2⟩ := deadline_ptc_of_castState hh hnet hQ hk hq hh' hs ht hy hz hgk hCS hPL
         exact ⟨castLockLines hv hnc hQ hpos hHalf hq hh' hs ht hy hMem hA hCL
-          hFast hSlow hcasts hKept,
-          hSt', hCh, hEnd, hFresh, hOld, hEmpty, hP1, hP2⟩⟩
+          hFast hSlow hcasts hKept, ap, .refl, proposer_anchor_extends_tip hQ hk hp hpk hPd y j,
+          fun X hX hXs _ => h5a X hX hXs, hSt', hCh, hEnd, hFresh, hOld, hEmpty, hP1, hP2⟩⟩
   -- strong induction over cast events: each cast sees the earlier ones target `Q`
   have hall : ∀ n, ∀ a ja, EmittedAt r a ja → a.slot = Q.slot → ja < n →
       a.target = ⟨Q.root, .pending⟩ := by
