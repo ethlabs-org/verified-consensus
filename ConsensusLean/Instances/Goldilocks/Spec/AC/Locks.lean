@@ -59,7 +59,9 @@ def conflictsWithLock (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (C : Blk sp.
 
 /-- `get_anchor(𝒜, Φ, t)`: the highest live lock, or `Φ.F` if none. -/
 noncomputable def getAnchor (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Blk sp.n FGP :=
-  (highestLiveLock sp A.locks Φ t).getD Φ.F
+  match highestLiveLock sp A.locks Φ t with
+  | some H => if depth Φ Φ.F < depth Φ H then H else Φ.F
+  | none => Φ.F
 
 /-- `add_locks(locks, Φ, t, s, N)`: the live locks of the stored set with the new locks
 `(B, s, f, e)` for `(B, f, e) ∈ N` (blocks by root). -/
