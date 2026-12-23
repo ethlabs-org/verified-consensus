@@ -365,6 +365,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeStep
