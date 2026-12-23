@@ -561,6 +561,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realiza
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -1669,6 +1670,7 @@ public import ConsensusLean.Lemmas.Shape.Trace
 public import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Main
 public import ConsensusLean.Milestones.Active
+public import ConsensusLean.Milestones.Continuation
 public import ConsensusLean.Milestones.CorrectProtocol
 public import ConsensusLean.Milestones.Leaders
 public import ConsensusLean.Milestones.OnRuns

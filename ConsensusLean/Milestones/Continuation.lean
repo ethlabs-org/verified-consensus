@@ -1,0 +1,110 @@
+module
+public import ConsensusLean.Spec.Occurs
+
+@[expose] public section
+
+/-! # Continuation after healing
+
+The certified text (`Spec/Correct`) promises nothing for the available and the stable ledger of a
+run that heals from a bad network and whose honest validators then fall asleep: `Sleepy` needs
+synchrony from the start, and `Healthy` needs every honest validator awake through the end.
+`Continues L K` covers that run. It is an untrusted side property, shared by every protocol and
+reached by no certified statement.
+
+**The hand-over at `T`** (`Handover`). After GST `g` the run is healthy up to `T`: fewer than `β·n`
+validators compromised by `T`, every honest one awake on `[max g 0, T]`, and every nonempty
+committee selected in that time with fewer than fraction `βK` of its members compromised by `T`.
+From `T` to the horizon it is only sleepy, among all validators and inside the selected committees.
+Synchrony and the bound for slow messages hold from `g` to the end. Two more premises cross `T`:
+
+* a nonempty committee selected up to `T` has fewer than half of its members compromised within six
+  delays of its selection, so it keeps an honest majority through the votes read after `T`;
+* what any two honest nodes have seen convicts fewer than `α·n` validators (`ConvictedBelow`). Up to
+  half of the validators may be compromised by the end, and that many could otherwise finalize a
+  conflicting chain with late signatures; the available ledger follows finality.
+
+**The guarantees** (`ContinuedRun`) are the healthy guarantees for the available and the stable
+output, with the same heal point, latency and leader patterns, for every hand-over at or after the
+heal point. As there, readers are ready at their own reads, and a transaction submitted to a
+validator that is compromised later stays owed. Nothing is claimed for the final output: after `T`
+too few validators may be awake or honest to finalize.
+
+`HandoverOccurs` says that the premises can be met with a transaction and a read at stake after at
+least `β·n` validators are compromised, which the healthy regime excludes. -/
+
+namespace Consensus
+
+open Model Blocks
+
+variable {O : OutputSchema} {F : ProtocolFamily O}
+
+section Run
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+
+/-- What any two nodes saw while honest convicts fewer than `α·n` validators. -/
+def ConvictedBelow (α : ℚ) (rho : Run F E) : Prop :=
+  ∀ u v i j, i ≤ rho.events.length → j ≤ rho.events.length →
+    rho.point.HonestAt u (rho.cutTime i) → rho.point.HonestAt v (rho.cutTime j) →
+      ((convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j)).card : ℚ) <
+        α * Fintype.card V
+
+variable (L : Leaders F) (K : Advert) (rho : Run F E)
+
+/-- **Healthy from GST `g` up to the hand-over time `T`, sleepy from `T` on.** -/
+structure Handover (g T : Time) : Prop where
+  sync : rho.log.PSync rho.point g
+  slow : rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g
+  /-- Few compromised by `T`, and every honest validator awake on `[max g 0, T]`. -/
+  healthy : rho.point.HealthyOn K.params.β g T
+  healthyCommittee : rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) T
+  sleepy : rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead) T
+    rho.horizon
+  sleepyCommittee : rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0
+    (delays rho K.params.catchUp) (delays rho K.params.committeeAhead) T rho.horizon
+  /-- A committee selected up to `T` keeps an honest majority for six delays. -/
+  crossing : ∀ t, max g 0 ≤ t → t ≤ min T rho.horizon → (committee L rho t).Nonempty →
+    2 * (rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee L rho t).card <
+      (committee L rho t).card
+  convicted : ConvictedBelow K.params.α rho
+
+/-- **Continued guarantees**, at a given hand-over regime, for the available and the stable
+output. -/
+structure ContinuedRun (handover : Time → Time → Prop) : Prop where
+  /-- Ready readers agree and never roll back from the heal point through the horizon, if the
+  leaders are honest often enough up to the heal point. -/
+  continuedSafe : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i gst T, handover gst T →
+    healFrom K rho cap i gst ≤ T →
+    LedOn L K rho cap i (readyFrom K rho gst) (healFrom K rho cap i gst) →
+      (reads rho).ReadySafe (delays rho K.params.catchUp) g (healFrom K rho cap i gst)
+  /-- Transactions get in from the heal point through the horizon, if the leaders are honest often
+  enough throughout. -/
+  continuedLive : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i gst T, handover gst T →
+    healFrom K rho cap i gst ≤ T →
+    LedOn L K rho cap i (readyFrom K rho gst) rho.horizon →
+      (reads rho).TxLive (delays rho K.params.catchUp) g (healFrom K rho cap i gst)
+        (delays rho (K.params.latency cap i))
+
+end Run
+
+/-- **Continues after healing**: the continued guarantees, or cryptography failed. -/
+def Continues (L : Leaders F) (K : Advert) : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
+    ContinuedRun L K rho (Handover L K rho) ∨ rho.Forgery ∨ rho.HashCollision
+
+/-- **The hand-over regime occurs** among the validators `V`: at every message delay above 1 and
+every GST `g ≥ 0`, for the available and the stable output at every index, some clean run hands over
+at a `T` at or after the heal point, with the leader pattern recurring throughout, at least `β·n`
+validators compromised by a time `κ`, and both claims at stake after `κ`: a transaction is owed, and
+two readers are ready together, one of them again later. -/
+def HandoverOccurs (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
+  ∀ cap i (Δ g : Time), cap ≠ .final → 1 < Δ → 0 ≤ g →
+    ∃ (E : Env V) (rho : Run F E) (T κ : Time), CleanAt Δ rho ∧ Handover L K rho g T ∧
+      healFrom K rho cap i g ≤ T ∧ LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
+      K.params.β * Fintype.card V ≤ (rho.point.faultCount κ : ℚ) ∧
+      rho.point.TxLiveActive (delays rho K.params.catchUp) κ (delays rho (K.params.latency cap i)) ∧
+      SafeActive (delays rho K.params.catchUp) κ rho.point
+
+end Consensus
+
+end
