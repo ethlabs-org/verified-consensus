@@ -4,24 +4,15 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Optim
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Votes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusFirst
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
@@ -101,9 +92,7 @@ private theorem seat_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyste
   have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
   have hjH : r.2.cutTime j ≤ r.2.horizon := by
     have h1 := cutTime_le hv (Nat.le_succ j) (by omega : j + 1 ≤ r.2.events.length)
-    have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := by
-      simp only [Model.Run.cutTime, List.getElem?_eq_getElem hjl]
-      exact ((show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)).2
+    have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := (evtTime_bounds hv hjl).2
     exact h1.trans h2
   have hcj : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime j) :=
     fun hf => hck (r.2.point.faultyAt_mono hjH hf)
@@ -145,77 +134,6 @@ private theorem regular_early (hv : (epbsSystem ep V).Valid r) {w : V} {i : Nat}
   subst hRe
   exact ⟨rfl, fun a ha => ha⟩
 
-/-- Refined extension in the honest tree, from an honest block at its start, reaches an honest
-block at its end. -/
-private theorem honest_anc_of_runExtends (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {y z : Node} (h : RunExtends r y z)
-    {Y Z : Beacon (Fintype.card V)} (hY : Y ∈ HonestBlocks r) (hYr : Y.root = y.root)
-    (hZ : Z ∈ HonestBlocks r) (hZr : Z.root = z.root) : Goldilocks.Anc (HonestBlocks r) Y Z := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨C₀, -, hext⟩ := runExtends_iff.mp h
-  have hext' : Extends ⟨HonestBlocks r, C₀, ∅⟩ ⟨Y.root, y.status⟩ z := by rw [hYr]; exact hext
-  obtain ⟨C, hC, hCr, hYC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, C₀, ∅⟩) hinj hY hext'
-  obtain rfl : C = Z := hinj hC hZ (hCr.trans hZr.symm)
-  exact hYC
-
-/-- `regularMajority_successor_cover` (SuccessorCover.lean) keeping the cover's size: the cover
-is the read's score set at `p`. -/
-private theorem regular_score_cover {n : Nat} (R M : Declaration n Node)
-    (p q : Node → Prop) (hRM : ∀ a ∈ R.support, HoldsOrEquivocates M a)
-    (hMR : ∀ a ∈ M.held, HoldsOrEquivocates R a)
-    (hSupport : ∀ a ∈ R.support, p a.target → (∀ b ∈ M.held, b.signer = a.signer → b = a) →
-      a ∈ M.support ∧ q a.target)
-    (hR : R.participants.card < 2 * R.score p) :
-    ∃ S : Finset (Fin n), M.participants.card < 2 * S.card ∧ R.score p ≤ S.card ∧
-      ∀ k ∈ S, ∃ a ∈ M.held, a.signer = k ∧ a ∈ M.support ∧ q a.target ∧
-        ∀ b ∈ M.held, b.signer = k → b = a := by
-  classical
-  have relay {D : Declaration n Node} {a : HeadVote n} (ha : HoldsOrEquivocates D a) :
-      a.signer ∈ D.participants ∧
-      ((D.held.filter fun b => b.signer = a.signer).card ≤ 1 → a ∈ D.held) := by
-    rcases holdsOrEquivocates_iff.mp ha with h | ⟨b, hb, c, hc, hbc, -, -, hba, hca, -⟩
-    · exact ⟨Finset.mem_image.mpr ⟨a, h, rfl⟩, fun _ => h⟩
-    · refine ⟨Finset.mem_image.mpr ⟨b, hb, hba⟩, fun h => ?_⟩
-      exact (hbc (Finset.card_le_one.mp h b (Finset.mem_filter.mpr ⟨hb, hba⟩)
-        c (Finset.mem_filter.mpr ⟨hc, hca⟩))).elim
-  have hpart : M.participants ⊆ R.participants := by
-    intro k hk
-    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
-    exact (relay (hMR a ha)).1
-  let S := R.participants.filter fun k =>
-    let own := R.held.filter fun a => a.signer = k
-    if 1 < own.card then false = true else ∃ a ∈ own, a ∈ R.support ∧ p a.target
-  have hscore : R.score p ≤ S.card := by
-    unfold Declaration.score
-    apply Finset.card_le_card
-    intro k hk
-    simp only [S, Finset.mem_filter] at hk ⊢
-    exact hk
-  refine ⟨S, (Finset.card_le_card hpart).trans_lt (hR.trans_le (by omega)), hscore,
-    fun k hk => ?_⟩
-  have hs := (Finset.mem_filter.mp hk).2
-  dsimp only at hs
-  split at hs
-  · cases hs
-  rename_i hsize
-  obtain ⟨a, haOwn, hSa, hpa⟩ := hs
-  obtain ⟨ha, rfl⟩ := Finset.mem_filter.mp haOwn
-  have huniq : ∀ b ∈ M.held, b.signer = a.signer → b = a := by
-    intro b hb hba
-    have hc : (R.held.filter fun c => c.signer = b.signer).card ≤ 1 := by
-      rw [hba]; omega
-    exact Finset.card_le_one.mp (Nat.le_of_not_gt hsize)
-      b (Finset.mem_filter.mpr ⟨(relay (hMR b hb)).2 hc, hba⟩) a
-      (Finset.mem_filter.mpr ⟨ha, rfl⟩)
-  have haM : a ∈ M.held := by
-    apply (relay (hRM a hSa)).2
-    exact Finset.card_le_one.mpr fun b hb c hc =>
-      (huniq b (Finset.mem_filter.mp hb).1 (Finset.mem_filter.mp hb).2).trans
-        (huniq c (Finset.mem_filter.mp hc).1 (Finset.mem_filter.mp hc).2).symm
-  obtain ⟨hMa, hqa⟩ := hSupport a hSa hpa huniq
-  exact ⟨a, haM, rfl, hMa, hqa, huniq⟩
-
 /-- The score grows with its positive predicate. -/
 private theorem score_mono {n : Nat} (d : Declaration n Node) {p p' : Node → Prop}
     (h : ∀ y, p y → p' y) : d.score p ≤ d.score p' := by
@@ -240,7 +158,7 @@ theorem extends_pending_target {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b �
 
 /-- The regular read's majority above `f` transfers to the next cast, preserving any
 refined prefix `y` below `f`. No half-committee lower bound on the score is needed, and `f` may
-be of the genesis root (`regularSupport_in_successor_any`). -/
+be of the genesis root (`regularSupport_in_successor`). -/
 theorem regular_score_cover_at_any (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     {v₀ : V} {j' s : Nat} {q' : Tally (Fintype.card V)} {x' : Node}
@@ -305,7 +223,7 @@ theorem regular_score_cover_at_any (hv : (epbsSystem ep V).Valid r)
     obtain rfl : F = st.F := hinj hFH hstF hFr'
     exact store_anc_of_held_anc hcoh
       (Goldilocks.Anc.mono honestBlocks_subset_held ((hFP.mono hstH).trans hPB)) hBpost
-  obtain ⟨hsu, hy⟩ := regularSupport_in_successor_any hv hnc hnet hRR hg ha hbs hjz hq hqa
+  obtain ⟨hsu, hy⟩ := regularSupport_in_successor hv hnc hnet hRR hg ha hbs hjz hq hqa
     hLH hLB hLE hKeyed has hc hearly huniq
     (fun B hB _ hBg u hu => stamp_of_block_entry hv hnc hB hBg hu) hline
   exact ⟨hsu, runExtends_in_cast hv hnc hq hqa hjl1 hvh hyc ⟨b, hb, hbr.trans hPr⟩ hy⟩
@@ -555,10 +473,7 @@ theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
     obtain ⟨hy, hyk⟩ := Finset.mem_filter.mp hy
     exact (huniq x hx hxk).trans (huniq y hy hyk).symm
   have hsub := views_participants_seated hv hA
-  have hcard : (r.2.sel (.c1 (a.slot - 1))).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
-    change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
+  have hcard := Compat.headCommittee_card hv (a.slot - 1)
   have hhalf := committeeHonestHalf_iff.mp hCH (a.slot - 1) (by omega) (by
     have h1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega
     rw [h1]; linarith)

@@ -1,11 +1,11 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotPending
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -86,10 +86,7 @@ private theorem honest_optimistic_supporter (hv : (epbsSystem ep V).Valid r) {s 
     exact hkF (Finset.mem_filter.mpr ⟨hSseats hkS, h⟩)
   obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hkS
   obtain ⟨hasl, u, hu⟩ := readPooled_iff.mp hp a (Finset.mem_union_right _ (hQs a ha).1)
-  have hτ : r.2.cutTime (j₁ + 1) ≤ r.2.horizon := by
-    have hv' : r.2.ExecutionValid := hv
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hj₁]
-    exact (hv'.in_horizon _ (List.getElem_mem hj₁)).2
+  have hτ : r.2.cutTime (j₁ + 1) ≤ r.2.horizon := (evtTime_bounds hv hj₁).2
   obtain ⟨ja, -, he⟩ := pool_ballot_emitted hv (Nat.succ_le_of_lt hj₁) hu
     (fun hf => hkh (r.2.point.faultyAt_mono hτ hf))
   exact ⟨a, ha, ja, he, hasl.trans hqs, hkh, hSseats hkS⟩
@@ -273,26 +270,23 @@ theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat
   obtain ⟨a, ja, hae, has, -, -, hla⟩ :=
     prevSlotLock_supporter hv hHalf hn hwn (hs ▸ hnt) hl (by omega)
   have hLn := windowLockLineEff_iff.mp hLine w n l hn hwn hnt hl hlf hls
-  rcases effTarget_cases (r := r) (l := l) with he | ⟨he, -⟩
-  · rw [he]
-    refine prevSlotLock_comparable hv hnc hnet hQ.1 hs hyi (proposal_isCall hQ.1 hpos) hz hrs hgs
-      (honestEmitsOnce_of_run hv) hHalf hQH hn hwn hnt hl hlf hσF le_rfl (by omega) hFl ?_
-    rintro ⟨R, hR, hRr, hFR⟩
-    obtain ⟨hbV, hTop⟩ := hLn R hR hRr hFR
-    rw [he] at hTop
+  -- the lock with its effective target, which is below the raw one
+  have htl := effTarget_runExtends_of_held hv hn hwn hl
+  have hroot := effTarget_root (r := r) (l := l)
+  obtain ⟨⟨v₁, j₁, q, x', hW⟩, hR₀, hRef⟩ := heldLock_written hv (s := s) hn hwn (hs ▸ hnt) hl
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := writtenBy_iff.mp hW
+  refine prevSlotLock_comparable (l := { l with target := effTarget r l }) hv hnc hnet hQ.1 hs hyi
+    (proposal_isCall hQ.1 hpos) hz hrs hgs (honestEmitsOnce_of_run hv) hHalf hQH hn hnt
+    (writtenBy_iff.mpr ⟨h1, h2, h3, h4, h5, h6, h7, runExtends_trans htl h8⟩) (by rwa [hroot])
+    (fun hp => ?_) hσF le_rfl (by simpa using by omega) (by
+      rw [hroot]; exact hFl.imp_right (runExtends_trans htl)) ?_
+  · have h := effTarget_eq_of_status_ne_pending hp
+    exact hroot ▸ hRef (h ▸ hp)
+  · rintro ⟨R, hR, hRr, hFR⟩
+    obtain ⟨hbV, hTop⟩ := hLn R hR (hRr.trans hroot) hFR
     exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
       (relayed_of_valid hh.clean.1).2 hnet hHl hQ.1 hpos hyi
-      (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) hla hbV hRr.symm hTop
-  · have htl := effTarget_runExtends_of_held hv hn hwn hl
-    rw [he] at htl ⊢
-    refine prevSlotLock_comparable_pending hv hnc hnet hQ.1 hs hyi (proposal_isCall hQ.1 hpos) hz
-      hrs hgs (honestEmitsOnce_of_run hv) hHalf hQH hn hwn hnt hl hlf hσF le_rfl (by omega) hFl ?_
-    rintro ⟨R, hR, hRr, hFR⟩
-    obtain ⟨hbV, -⟩ := hLn R hR hRr hFR
-    exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
-      (relayed_of_valid hh.clean.1).2 hnet hHl hQ.1 hpos hyi
-      (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) (runExtends_trans htl hla) hbV hRr.symm
-      (fun h => (h rfl).elim)
+      (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) (runExtends_trans htl hla) hbV hRr.symm hTop
 
 end Consensus.EpbsGoldilocks
 

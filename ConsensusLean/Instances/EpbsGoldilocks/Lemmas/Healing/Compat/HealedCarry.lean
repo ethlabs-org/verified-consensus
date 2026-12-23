@@ -1,40 +1,14 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSameSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarryLater
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSupporter
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Carry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusFirst
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusParts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusAnchor
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCoverLater
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusChoice
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FastCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastViewCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReadinessRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The supplier of `CarriedOn`: honest supporters and reset sources
@@ -125,12 +99,8 @@ theorem resetSource_below_ballot (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     RunExtends r l.target c.target := by
   have hl' := resetSources_iff.mp hl
   have hab := ballotAbove_of_boundedHighSource hv hnc hD l n hl' hl'.2.2 c j hc hjz hlt
-  by_cases hp : l.target.status = .pending
-  · obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hab
-    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
-    rwa [hRr, hTr, ← hp] at h
-  · exact statusCarry_all (statusCarryStep_of_drained_resetHigh hv hnc hD) l n hl' hp c j hc
-      hjz hlt hab
+  exact runExtends_of_ballotAbove hv hnc hab fun hp =>
+    statusCarry_all (statusCarryStep_of_drained_resetHigh hv hnc hD) l n hl' hp c j hc hjz hlt hab
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **Clause 2: a confirmation after the base is comparable with every reset source of slot at
@@ -229,15 +199,10 @@ theorem ballotAbove_of_runExtends (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {c : HeadVote (Fintype.card V)} {j : Nat}
     (hc : EmittedAt r c j) {x : Node} (h : RunExtends r x c.target) :
     (∃ X ∈ HonestBlocks r, X.root = x.root) ∧ BallotAbove r x.root c := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
   obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
   obtain ⟨X, hX, hXr⟩ := root_of_extends_left (Φ := ⟨HonestBlocks r, B0, ∅⟩)
     (emitted_target_honest hv hc) hE
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hXr.symm
-  rw [hxe] at hE
-  obtain ⟨Y, hY, hYr, hXY⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
+  obtain ⟨Y, hY, hYr, hXY⟩ := anc_of_runExtends hv hnc hX hXr h
   exact ⟨⟨X, hX, hXr⟩, ballotAbove_iff.mpr ⟨X, hX, hXr, Y, hY, hYr, hXY⟩⟩
 
 /-- **Clause 1 from the joint induction, without a drain.** For the confirmation pseudo-locks,
@@ -258,18 +223,13 @@ theorem laterCarry_of_carry (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyst
   let l : Lock := ⟨x, m, true, 0⟩
   have hl : ConfLock r b z P l (e + 1) := ⟨v, e, p, rfl, hx, hbe, hez, hon, hP⟩
   have hab := hBA l (e + 1) hl c j hc hjz hm
-  by_cases hp : x.status = .pending
-  · obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hab
-    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
-    have hx' : x = ⟨x.root, .pending⟩ := by cases x; simp_all
-    rw [hx']
-    rwa [hRr, hTr] at h
-  · exact statusCarry_all hSt l (e + 1) hl hp c j hc hjz hm hab
+  exact runExtends_of_ballotAbove hv hnc hab fun hp =>
+    statusCarry_all hSt l (e + 1) hl hp c j hc hjz hm hab
 
 /-- The joint induction's family inputs for the confirmation pseudo-locks in a drained run: the
 counted ballot (clause 0), the GST floor (`ConfirmedEventAt.gst_le`), same-slot comparability
 (`sameSlotConfirmationsComparable_of_drained`). -/
-private theorem confLock_jointInputs (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem confLock_jointInputs (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (P : Node → Nat → Prop) :
     CountedBefore r (ConfLock r b z P) ∧
@@ -490,7 +450,7 @@ private theorem anchor_pending_of_target (hv : (epbsSystem ep V).Valid r) {v : V
 open Family FGProjection.RunCuts in
 /-- The carry step from a majority cover, for an anchor input under an extra cut condition `E`
 (the node-level carry at earlier events for `ConfAnchorBeforeNode`). -/
-private theorem lockCarry_of_cover_gen (hv : (epbsSystem ep V).Valid r)
+theorem lockCarry_of_cover_gen (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {Q : Lock → Nat → Prop} (E : Nat → Prop)
     (hFG : FGAtCast r z Q) (hDom : ConfWalkDomainPending r z Q)
     (hAnc : ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
@@ -521,48 +481,13 @@ private theorem lockCarry_of_cover_gen (hv : (epbsSystem ep V).Valid r)
   rw [← hPr]
   set v := r.2.key a.signer
   obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
-  obtain ⟨X, hX, hXr, hPX⟩ := hFGa q hq hqa hqh
-  have hcoh := heldBlocks_coherent hv hnc
-  have hjl := emittedAt_lt_length hv ha
-  have hcut : r.2.cutTime (j + 1) = q.time := by
-    obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
-    simp only [Model.Run.cutTime, hev]; exact het
-  have hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)) := hcut ▸ hqh
-  have hsubH : (Reads.atCut r v (j + 1)).node.fg.tree ⊆ HonestBlocks r :=
-    store_subset_honestBlocks hv hjl hvh
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
-  obtain ⟨st, hst, -, hfr, hlo, hhi, -⟩ := Family.castStore_of_cast hq hqa
-  have hXs : st.F = X := hinj (hsubH (hhi (Goldilocks.Store.cache_invariants _ _ _ st hst).1)) hX
-    (show st.F.root = X.root by rw [hXr, hfr]; rfl)
-  subst hXs
-  by_cases hnPF : Goldilocks.Anc (HonestBlocks r) P st.F
-  · exact ballotAbove_of_le_castF hv hq hqa hqh hfr hhi hP hnPF
-  have hFP' := hPX.resolve_left hnPF
-  have hRj := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)).1
-  obtain ⟨st₀, hfr₀, -, hF₀, -, -, -, -⟩ := castFrame_facts hv hq hqa
-  have hFj := store_tree_mono_atCut r v hjl (Goldilocks.Store.cache_invariants _ _ _ _ hRj).1
-  have hst₀F : st₀.F ∈ (Reads.atCut r v (j + 1)).node.fg.tree := by
-    by_cases he : (Reads.atCut r v j).node.fg.F = st₀.F
-    · exact he ▸ hFj
-    · exact (Goldilocks.Anc.mem hF₀ he).2
-  have h₀ : st₀.F = st.F := hinj (hsubH hst₀F)
-    (hsubH (hhi (Goldilocks.Store.cache_invariants _ _ _ st hst).1))
-    (show st₀.F.root = st.F.root by
-      have h1 : q.frame.F.root = st₀.F.root := by rw [hfr₀]; rfl
-      have h2 : q.frame.F.root = st.F.root := by rw [hfr]; rfl
-      exact h1.symm.trans h2)
-  have hFP : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F P :=
-    (h₀ ▸ hF₀.mono hsubH).trans hFP'
-  obtain ⟨hPs, hPj, hready⟩ := castLineReady_iff.mp (hLR hFP)
+  rcases ballotAbove_or_castLine hv hnc hP ha hq hqa hqh (hFGa q hq hqa hqh) hLR with
+    h | ⟨hCL, st, hst, hfr, hlo, hhi, hPst, hFPst, hnPF⟩
+  · exact h
+  obtain ⟨hPs, hPj, hready⟩ := castLineReady_iff.mp hCL
   obtain ⟨A, hA'⟩ := castState_of_tally hv hq hqa
   obtain ⟨⟨-, -, hE, hO⟩, -, h2, -, -, -, hWI, -, -, -, -, ⟨self, e, he, hm⟩, -⟩ :=
     castState_iff.mp hA'
-  have hPst := hlo hPj
-  have hheldS : ∀ B ∈ st.tree, B ∈ HeldBlocks r :=
-    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hhi h⟩
-  have hFPst : st.Anc st.F P :=
-    storeAnc_of_held_anc hcoh hst hheldS (hFP'.mono honestBlocks_subset_held) hPst
   obtain ⟨-, -, -, -, hTree, hRoot, hF, hAnch⟩ := castFrame_facts hv hq hqa
   have hb : eraseBlock P ∈ q.frame.tree := by rw [hfr]; exact ⟨P, ⟨hPst, hFPst⟩, rfl⟩
   have hFb := hAnch ⟨(eraseBlock P).root, .pending⟩ ⟨_, hb, rfl⟩
@@ -753,10 +678,7 @@ theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
     classical
     -- the views' participants are seats of slot `a.slot - 1`
     have hseat : M.participants ⊆ r.2.sel (.c1 (a.slot - 1)) := views_participants_seated hv hA
-    have hcard : (r.2.sel (.c1 (a.slot - 1))).card = min (Fintype.card V) ep.headSeats := by
-      have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
-      change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at h
-      rw [h, min_comm]
+    have hcard := Compat.headCommittee_card hv (a.slot - 1)
     have hP' : M.participants.card ≤ min (Fintype.card V) ep.headSeats :=
       hcard ▸ Finset.card_le_card hseat
     -- equivocating participants are seats faulty at the horizon
@@ -908,10 +830,8 @@ theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
       nlinarith [hjz.trans hzH]
     have hFc : 2 * F.card < min (Fintype.card V) ep.headSeats :=
       committeeHonestHalf_iff.mp hFl (c.slot - 1) (by omega) hH'
-    have hKc : K.card = min (Fintype.card V) ep.headSeats := by
-      have h := (show r.2.ExecutionValid from hv).selValid (.c1 (c.slot - 1))
-      change K.card = min ep.headSeats (Fintype.card V) at h
-      rw [h, min_comm]
+    have hKc : K.card = min (Fintype.card V) ep.headSeats :=
+      Compat.headCommittee_card hv (c.slot - 1)
     have hE := Finset.card_le_card hEF
     change 3 * min (Fintype.card V) ep.headSeats ≤ 4 * S.card at hX
     omega

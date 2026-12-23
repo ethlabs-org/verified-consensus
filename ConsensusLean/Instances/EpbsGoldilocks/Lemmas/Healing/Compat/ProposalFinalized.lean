@@ -27,10 +27,8 @@ theorem finalized_runExtends_proposal (hv : (epbsSystem ep V).Valid r)
   let t := slotStart r C.slot
   let L := proposalRead ep r i (r.2.key C.proposer) t
   let st := (Reads.atCut r (r.2.key C.proposer) i).node.fg
-  have hfg : L.node.fg = st := by
-    have h := proposalRead_fg_eq_atCut r (r.2.key C.proposer) i (C.slot - 1)
-    rw [show C.slot - 1 + 1 = C.slot by omega] at h
-    exact h
+  have hfg : L.node.fg = st :=
+    proposalRead_fg_of_pos r (r.2.key C.proposer) i (by omega)
   let Φ := eraseFrame (Goldilocks.Node.frame L.node)
   have hΦ : Φ = eraseFrame st.toFrame := by
     change eraseFrame L.node.fg.toFrame = _

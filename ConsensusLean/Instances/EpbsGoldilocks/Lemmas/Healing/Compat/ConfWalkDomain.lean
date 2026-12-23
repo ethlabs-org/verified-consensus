@@ -4,29 +4,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastD
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReadinessRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastRows
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDrained
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDomain
 
 /-! # The recorded walk domain on a confirmation's line
@@ -46,207 +29,9 @@ open Goldilocks
 
 variable {sp : Goldilocks.AC.ACParams}
 
-/-- **Frozen cast-domain witness from a high descendant.** As `castWalkDomain`, without a
-height bound on the candidate `P`: a frozen descendant `T` above height `H` replaces it. Every
-high left entry must lie below `P` or below a frozen descendant of it. -/
-theorem castWalkDomain_supported {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {S : Set (Beacon sp.n)} {P T : Beacon sp.n}
-    (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hPS : eraseBlock P ∈ S)
-    (hT : T ∈ st.tree) (hPT : st.Anc P T) (hTS : eraseBlock T ∈ S)
-    {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {good : Beacon sp.n → Prop}
-    (hGood : good P) (hGoodT : good T)
-    (hLeft : ∀ E ∈ st.tree, ∀ C ∈ st.tree, (st.σ E.root).Th = E.root →
-      H + 1 ≤ (st.σ E.root).h → st.Anc E C → (st.σ E.root).h < (st.σ C.root).h →
-      st.Anc E P ∨ ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧ st.Anc E W) :
-    ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧
-      eraseBlock W ∈ (eraseFrame st.toFrame).viableHeads := by
-  have hjm := ProtocolBlocks.hj_lt_hmax_of_reachable hr
-  have hinj := (Store.accepted_tree _ _ _ _ hr).2.1.1
-  have pack (W) (hW : W ∈ st.tree) (hWS : eraseBlock W ∈ S) (hgW : good W)
-      (hPW : st.Anc P W) (hvW : st.IsViable W) :
-      ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧
-        eraseBlock W ∈ (eraseFrame st.toFrame).viableHeads :=
-    ⟨W, hW, hWS, hgW, hPW, W, ⟨hW, hFP.trans hPW, hvW⟩, rfl⟩
-  have hPTh := Healing.h_le_of_store_anc hr hPT
-  by_cases hm : st.hmax ≤ (st.σ P.root).h
-  · exact pack P hP hPS hGood .refl (Or.inl hm)
-  obtain ⟨-, hJ, -, ⟨K, hK, hKJ, hKhj⟩, -, ⟨X, hX, hXh⟩, -⟩ :=
-    Store.cache_invariants _ _ _ _ hr
-  by_cases hgap : st.hj + 1 < st.hmax
-  · have viable (W : Beacon sp.n) (hW : st.hmax - 1 ≤ (st.σ W.root).h) :
-        st.IsViable W := by
-      by_cases hw : st.hmax ≤ (st.σ W.root).h
-      · exact Or.inl hw
-      · exact Or.inr ⟨by omega, Or.inl hgap⟩
-    by_cases hnear : st.hmax - 1 ≤ (st.σ P.root).h
-    · exact pack P hP hPS hGood .refl (viable P hnear)
-    by_cases hlow : st.hmax ≤ H + 1
-    · exact pack T hT hTS hGoodT hPT (viable T (by omega))
-    obtain ⟨E, hE, hEX, hEh, hET⟩ :=
-      Store.entry_at_height _ _ hr hX (h := st.hmax - 1) (by omega) (by omega)
-    rcases hLeft E hE X hX hET (by omega) hEX (by omega) with hep | ⟨W, hw, hws, hg, hpw, hew⟩
-    · have := Healing.h_le_of_store_anc hr hep
-      omega
-    · have := Healing.h_le_of_store_anc hr hew
-      exact pack W hw hws hg hpw (viable W (by omega))
-  · obtain ⟨J, hJ', hJr, hJK, hjcase⟩ := Store.J_entry_hj _ _ hr hK
-    obtain rfl : J = st.J := hinj hJ' hJ (hJr.trans hKJ)
-    have viable (W : Beacon sp.n) (hJW : st.Anc st.J W) : st.IsViable W := by
-      have := Healing.h_le_of_store_anc hr hJW
-      by_cases hw : st.hmax ≤ (st.σ W.root).h
-      · exact Or.inl hw
-      · exact Or.inr ⟨by omega, Or.inr hJW⟩
-    by_cases hlow : st.hj ≤ H
-    · exact pack T hT hTS hGoodT hPT (Or.inl (by omega))
-    rcases hjcase with ⟨-, hz⟩ | ⟨hJh, hJT⟩
-    · omega
-    have hKh := ProtocolBlocks.hj_lt_h hr hK
-    rcases hLeft st.J hJ K hK hJT (by omega) hJK (by omega) with hjp | ⟨W, hw, hws, hg, hpw, hjw⟩
-    · exact pack P hP hPS hGood .refl (viable P hjp)
-    · exact pack W hw hws hg hpw (viable W hjw)
-
-/-- **The frozen line supplies the recorded walk domain, for a candidate of any height** (as
-`walkDomain_of_frozen_rows`, with a high frozen descendant `T` of the candidate in place of the
-candidate's height bound). -/
-theorem walkDomain_of_frozen_rows_supported
-    {st : Store sp.toParams (Header sp.n)}
-    {acp₀ : Header sp.n} (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop}
-    (hG : st.CertRows G)
-    {P T : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hT : T ∈ st.tree)
-    (hPT : st.Anc P T) {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {A : State sp.n} {t : Time} :
-    let Φ := eraseFrame st.toFrame
-    let s := sp.slot t
-    let f := Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp s)
-    let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root, .pending⟩ < f ∨
-      ∃ C ∈ Φ.tree, C.slot = s ∧ Φ.Anc B C}
-    (∀ B ∈ st.tree, st.Anc st.F B → st.Anc B P → eraseBlock B ∈ S) → eraseBlock T ∈ S →
-    (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
-      ∀ E ∈ st.tree, E.root = att.T → ¬ st.Anc E P →
-        ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ st.Anc P W ∧ st.Anc E W) →
-    (∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ ⟨(eraseBlock P).root, .pending⟩ →
-      ReadyPayload B A.holds A.sampled id ∧ A.targetStamp ⟨B.root, .full⟩ < f ∧
-      AC.freshFullReady sp A Φ s ⟨B.root, .full⟩) →
-    ∀ a d, (AC.walk sp A Φ t false).1.tallies.head?.bind Tally.walkDomain = some (a, d) →
-      ∀ x, Extends Φ ⟨Φ.F.root, .pending⟩ x →
-        Extends Φ x ⟨(eraseBlock P).root, .pending⟩ → d x := by
-  intro Φ s f S hLine hTS hRow hFull
-  obtain ⟨W, -, hWS, -, hPW, hWv⟩ :=
-    castWalkDomain_supported hr hP hFP (hLine P hP hFP .refl) hT hPT hTS hTh
-      (good := fun _ => True) trivial trivial (by
-      intro E hE C hC hET hEh hEC hlt
-      by_cases hEP : st.Anc E P
-      · exact Or.inl hEP
-      · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := cast_left_entry_row hr hG hC hET (by omega) hEC hlt
-        obtain ⟨W, hW, hWS, hPW, hEW⟩ := hRow Y hY a ha haH (by omega) E hE haT.symm hEP
-        exact Or.inr ⟨W, hW, hWS, trivial, hPW, hEW⟩)
-  have hsub : st.toFrame.tree ⊆ st.tree := fun _ h => h.1
-  have hTree : Φ.tree.Finite := ((Store.accepted_tree _ _ _ _ hr).1.subset hsub).image _
-  have hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree := by
-    rintro _ ⟨U, hU, rfl⟩ _ ⟨V, hV, rfl⟩ he
-    rw [(Store.accepted_tree _ _ _ _ hr).2.1.1 hU.1 hV.1 he]
-  have hF : Φ.F ∈ Φ.tree := ⟨_, ⟨(Store.cache_invariants _ _ _ _ hr).1, .refl⟩, rfl⟩
-  refine AC.walkDomain_of_line hTree hRoot hF ⟨P, ⟨hP, hFP⟩, rfl⟩
-    (cast_frozen_line hr hP hFP hPW hWS hWv hLine) (fun B hB hp => ?_)
-  obtain ⟨hSample, hStamp, hFresh⟩ := hFull B hB hp
-  exact ⟨hSample, Or.inl hStamp, hFresh⟩
-
 open Family Goldilocks.AC FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- **The recorded domain at an honest HEAD cast, for a candidate of any height**
-(`cast_walk_domain_of_rows` with a high descendant `T` of the candidate, held early by an honest
-node, in place of the candidate's height bound). -/
-theorem cast_walk_domain_of_rows_supported (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
-    {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
-    {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
-    (hvh : r.2.point.HonestAt v (evtTime r j)) (hjz : evtTime r j ≤ z)
-    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
-    {st : Store (params (Reads.atCut r v j)).toParams (Header (Fintype.card V))}
-    (hr : st.Reachable (epbsAC (params (Reads.atCut r v j))).genesisPayload)
-    (hf : q.frame = eraseFrame st.toFrame)
-    (hlo : (Reads.atCut r v j).node.fg.tree ⊆ st.tree)
-    (hhi : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
-    {P : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
-    (hFpre : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F P)
-    {l : Nat} (hl : l < a.slot)
-    (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-      P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC)
-    {T : Beacon (Fintype.card V)} (hT : T ∈ st.tree) (hPT : st.Anc P T)
-    (hFTpre : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F T)
-    {lT : Nat} (hlT : lT < a.slot)
-    (hTx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-      T ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * lT + r.1.ΔAC)
-    {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {G : FG.Att (Fintype.card V) → Prop}
-    (hG : st.CertRows G)
-    {Q : Lock → Nat → Prop} (hC : CountedBefore r Q)
-    (hrows : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
-      ∃ L n, n ≤ j ∧ Q L n ∧ L.slot ≤ a.slot ∧
-        (L.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧
-          (st.Anc T P ∨ ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
-        ∃ T ∈ HeldBlocks r, T.root = att.T ∧
-          ∃ O ∈ HeldBlocks r, O.root = L.target.root ∧ Goldilocks.Anc (HeldBlocks r) T O)
-    (hlines : ∀ L n, n ≤ j → Q L n → RootsComparable r L.target.root P.root)
-    {A : State (Fintype.card V)}
-    (hKeep : ∀ e ∈ (Reads.atCut r v j).node.ac.blocks,
-      e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks)
-    (hEnv : ∀ e ∈ (Reads.atCut r v j).node.ac.envelopes, e ∈ A.envelopes)
-    (hObs : ∀ e ∈ (Reads.atCut r v j).node.ac.observations, e ∈ A.observations) :
-    let sp := params (Reads.atCut r v j)
-    ∀ a' d, (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
-      some (a', d) → ∀ x, Extends q.frame ⟨q.frame.F.root, .pending⟩ x →
-        Extends q.frame x ⟨(eraseBlock P).root, .pending⟩ → d x := by
-  intro sp
-  obtain ⟨hs, hfreeze, -⟩ := cast_times hv hq ha (by omega)
-  have hjl := (head_cast_sends hv hq ha).1.2.1
-  obtain ⟨k, hkj, hPk, hkt⟩ := line_stored_before_cast_freeze hv hnet hvh hjz hq ha hg hl hx hFpre
-  have hkf := hkt.trans_eq hfreeze.symm
-  obtain ⟨kT, hkTj, hTk, hkTt⟩ :=
-    line_stored_before_cast_freeze hv hnet hvh hjz hq ha hg hlT hTx hFTpre
-  have hkTf := hkTt.trans_eq hfreeze.symm
-  have hPs : P.slot < a.slot := by
-    obtain ⟨x, i, hi, -, hPi, hti⟩ := hx
-    have hb := Family.lockSlot_atCut r hv x hi l (by
-      intro m hm e he _ _
-      have hcut : r.2.cutTime (m + 1) = e.time := by simp only [Model.Run.cutTime, he]
-      have ht := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-        (m + 1) i (by omega) hi
-      change r.2.cutTime (m + 1) ≤ r.2.cutTime i at ht
-      rw [hcut] at ht
-      have hΔ := r.1.ΔAC_pos
-      push_cast
-      linarith)
-    exact ((AC.lockSlot_iff.mp hb).1 P hPi).trans_lt hl
-  have hinj := (Store.accepted_tree _ _ _ _ hr).2.1.1
-  have hroot : Set.InjOn (fun B : Beacon _ => B.root) q.frame.tree := by
-    rw [hf]
-    rintro _ ⟨U, hU, rfl⟩ _ ⟨W, hW, rfl⟩ h
-    rw [hinj hU.1 hW.1 h]
-  have hfull := cast_full_checks_of_early_cut hv hq ha (by omega) hkj hPk hPs
-    hKeep hEnv hObs hkf hroot
-  rw [hf] at hfull ⊢
-  refine walkDomain_of_frozen_rows_supported hr hG hP hFP hT hPT hTh ?_ ?_ ?_ hfull
-  · intro B hB hFB hBP
-    have hBk := anc_stored hv v (show k ≤ j + 1 by omega) hPk (hBP.mono hhi)
-    exact ⟨⟨B, ⟨hB, hFB⟩, rfl⟩, Or.inl (cast_pending_stamp_of_early_cut hv hjl hkj hBk hkf hKeep)⟩
-  · exact ⟨⟨T, ⟨hT, hFP.trans hPT⟩, rfl⟩,
-      Or.inl (cast_pending_stamp_of_early_cut hv hjl hkTj hTk hkTf hKeep)⟩
-  · intro Y hY att hatt hah hH E hE hEr hEP
-    obtain ⟨L, n, hnj, hLn, -, hCase, T, hT, hTr, O, hO, hOr, hTO⟩ := hrows Y hY att hatt hah hH
-    rcases hCase with hLt | ⟨T', hT', hT'r, hfrozen⟩
-    · have hET : E = T := (heldBlocks_coherent hv hnc).1
-        (mem_heldBlocks.mpr ⟨_, _, hhi hE⟩) hT (hEr.trans hTr.symm)
-      subst T
-      obtain ⟨hOs, hPO, hEO, hstamp⟩ := cast_frozen_witness_of_counted hv hnc hnet hq ha hvh hjz hg
-        hr hlo hhi hP hEP hTO hO (hOr.symm ▸ hlines L n hnj hLn) hFpre hC hLn hOr.symm hLt hKeep
-      exact ⟨O, hOs, ⟨⟨O, ⟨hOs, hFP.trans hPO⟩, rfl⟩, Or.inl hstamp⟩, hPO, hEO⟩
-    · have hET : E = T' := hinj hE hT' (hEr.trans hT'r.symm)
-      subst T'
-      rcases hfrozen with h | ⟨W, hW, hWs, hEW, hPW⟩
-      · exact (hEP h).elim
-      have hWΦ : eraseBlock W ∈ (eraseFrame st.toFrame).tree := ⟨W, ⟨hW, hFP.trans hPW⟩, rfl⟩
-      exact ⟨W, hW, ⟨hWΦ, Or.inr ⟨eraseBlock W, hWΦ, hWs.trans hs.symm, .refl⟩⟩, hPW, hEW⟩
 
 /-- A confirmation pseudo-lock's event, after the base `b`, is by `ts(l.slot) + 6Δ`. -/
 theorem confLock_base_lt (hv : (epbsSystem ep V).Valid r) {z b : Time} {P : Node → Nat → Prop}
@@ -278,6 +63,54 @@ theorem confLock_gst_le (hv : (epbsSystem ep V).Valid r) {g z b : Time}
     (hl : ConfLock r b z P l n) : g ≤ 4 * r.1.ΔAC * l.slot := by
   have := confLock_base_lt hv hl
   linarith [le_max_left g 0, r.1.ΔAC_pos]
+
+/-- **A confirmation has a high descendant held early.** The target of the honest supporter of a
+confirmation's slot is above the confirmation, held by the supporter at its cast, and above the
+reset height by the drain's seed. -/
+private theorem confLock_high_descendant (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
+    (hD : DrainedFrom r g rh aR u z)
+    (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)
+    {L : Lock} {n : Nat} (hL : ConfLock r b z (fun _ _ => True) L n) :
+    ∃ (Y : Beacon (Fintype.card V)) (w : V) (i : Nat) (st : Status),
+      i ≤ r.2.events.length ∧ r.2.point.HonestAt w (r.2.cutTime i) ∧
+      Y ∈ (Reads.atCut r w i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * L.slot + r.1.ΔAC ∧
+      HighAt r rh Y.root ∧ RunExtends r L.target ⟨Y.root, st⟩ := by
+  have hΔ := r.1.ΔAC_pos
+  obtain ⟨v₀, e, p, rfl, hxe, hbe, hez, hon, -⟩ := confLock_iff.mp hL
+  obtain ⟨c, j, -, hc, hcs, hje, hxc⟩ := confirmation_honestSupporter hv hD hb hxe hbe hez hon
+  obtain ⟨q, hq, hqc, hqh⟩ := emittedAt_iff.mp hc
+  have hjl := emittedAt_lt_length hv hc
+  have hwh : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := by
+    change r.2.point.HonestAt _ (evtTime r j)
+    rwa [(head_cast_sends hv hq hqc).2.1]
+  obtain ⟨Y, hY, hYr⟩ := emitted_target_held hv hq hqc
+  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
+  obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD hF3
+  have hsu := confLock_slot_ge_drain hv hbu hL
+  have hdr := hD.drain
+  unfold drainTime at hdr
+  have hH := hHigh_of_seed hv hnc hD hF3 (jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
+    (fun _ _ _ hD' _ => castRowSources_of_drained hv hnc hD')) hls hns hnsz hc (hje.trans hez)
+    (by omega) (store_subset_honestBlocks hv hjl hwh hY) hYr.symm hY
+  exact ⟨Y, _, j + 1, c.target.status, hjl, hwh, hY, hcs ▸ (emittedAt_time hv hc).2,
+    highAt_iff.mpr ⟨_, j + 1, hjl, hwh, Y, hY, rfl, by omega⟩, hYr ▸ hxc⟩
+
+/-- A reset-family lock source has an honest block and a counted honest ballot of its slot. -/
+private theorem highLock_counted [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
+    (hD : DrainedFrom r g rh aR u z) {K : Lock} {m : Nat} (hm : m ≤ r.2.events.length)
+    (hmz : r.2.cutTime m ≤ z) (hK : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m) :
+    ResetSources r g rh z K m ∧ (∃ P ∈ HonestBlocks r, P.root = K.target.root) ∧
+      ∃ a j, j < m ∧ EmittedAt r a j ∧ a.slot = K.slot ∧ RunExtends r K.target a.target := by
+  have hΔ := r.1.ΔAC_pos
+  have hRS := HighLock.resetSource hK hm hmz
+  obtain ⟨h₁, h₂, h₃⟩ := resetSources_iff.mp hRS
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy
+    ((g_lt_slot_start g _ (by positivity)).le.trans
+      (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity)))
+  obtain ⟨hP, a, j, hj, ha, hs, hx, -⟩ := boundedHighSource_counted hv hnc hD hF h₁ h₂ h₃
+  exact ⟨hRS, hP, a, j, hj, ha, hs, hx⟩
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The walk domain on a confirmation's pending line, from earlier ballots** (P2 for the lock
@@ -330,32 +163,21 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
   have hFpre : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F P :=
     Goldilocks.Anc.mono hStore ((cast_pre_finalized_anc hv hq hqa (st := st) hr hf hhi).trans
       (hFP.mono hhi))
-  -- the output's honest supporter and its target `T`
-  obtain ⟨v₀, e, p, rfl, hxe, hbe, hez, hon, -⟩ := confLock_iff.mp hl
-  obtain ⟨c, jc, -, hc, hcs, hjce, hxc⟩ := confirmation_honestSupporter hv hD hb hxe hbe hez hon
-  obtain ⟨pc, hpc, hpce, hpch⟩ := emittedAt_iff.mp hc
-  set w := r.2.key c.signer
-  have hwh : r.2.point.HonestAt w (r.2.cutTime (jc + 1)) := by
-    change r.2.point.HonestAt _ (evtTime r jc)
-    rw [(head_cast_sends hv hpc hpce).2.1]
-    exact hpch
-  have hjcl := emittedAt_lt_length hv hc
-  obtain ⟨T, hTw, hTr⟩ := emitted_target_held hv hpc hpce
-  have hTH : T ∈ HonestBlocks r := store_subset_honestBlocks hv hjcl hwh hTw
-  obtain ⟨Y, hY, hYr, hPY⟩ := anc_of_runExtends hv hnc (hHon hP) hPr hxc
-  obtain rfl : Y = T := hinjH hY hTH (hYr.trans hTr.symm)
-  have hPw : P ∈ (Reads.atCut r w (jc + 1)).node.fg.tree := by
-    by_cases h : P = Y
+  obtain ⟨Y, w, i, _, hi, hwh, hTw, hcut, hYhigh, hxc⟩ :=
+    confLock_high_descendant hv hnc hD hb hbu hl
+  have hTH : Y ∈ HonestBlocks r := store_subset_honestBlocks hv hi hwh hTw
+  obtain ⟨Y', hY, hYr, hPY⟩ := anc_of_runExtends hv hnc (hHon hP) hPr hxc
+  obtain rfl : Y' = Y := hinjH hY hTH hYr
+  have hPw : P ∈ (Reads.atCut r w i).node.fg.tree := by
+    by_cases h : P = Y'
     · exact h ▸ hTw
     · exact ((store_anc_of_held_anc hcoh (hPY.mono honestBlocks_subset_held) hTw).mem h).1
-  have hcut := (emittedAt_time hv hc).2
-  rw [hcs] at hcut
   have hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
       P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l.slot + r.1.ΔAC :=
-    ⟨w, jc + 1, hjcl, hwh, hPw, hcut⟩
+    ⟨w, i, hi, hwh, hPw, hcut⟩
   have hTx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-      Y ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l.slot + r.1.ΔAC :=
-    ⟨w, jc + 1, hjcl, hwh, hTw, hcut⟩
+      Y' ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l.slot + r.1.ΔAC :=
+    ⟨w, i, hi, hwh, hTw, hcut⟩
   -- the family facts
   have hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat) := (confLock_gst_le hv hb hl).trans
     (mul_le_mul_of_nonneg_left (by exact_mod_cast (show l.slot ≤ a.slot - 1 by omega))
@@ -363,37 +185,22 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
   have hnet := hD.reset.net
   have hFY := hFpre.trans hPY
   obtain ⟨kT, hkTj, hTk, -⟩ := line_stored_before_cast_freeze hv hnet hvh hjz' hq hqa hg hlt hTx hFY
-  have hTst : Y ∈ st.tree := hlo (fg_blocks_mono hv v hkTj hTk)
-  have hPTst : st.Anc P Y := storeAnc_of_held_anc hcoh hr hheldS (hPY.mono honestBlocks_subset_held)
-    hTst
+  have hTst : Y' ∈ st.tree := hlo (fg_blocks_mono hv v hkTj hTk)
+  have hPTst : st.Anc P Y' := storeAnc_of_held_anc hcoh hr hheldS
+    (hPY.mono honestBlocks_subset_held) hTst
   have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
-    (fun _ _ _ hD' _ => castRowSources_of_drained hv hnc hD')
-  obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD hF3
-  have hsu := confLock_slot_ge_drain hv hbu hl
-  have hdr := hD.drain
-  unfold drainTime at hdr
-  have hH := hHigh_of_seed hv hnc hD hF3 hK hls hns hnsz hc (hjce.trans hez) (by omega) hTH
-    hTr.symm hTw
-  have hTh := cast_high_of_highAt hv hnc (j := j) (H := rh) hr hhi hTst
-    (highAt_iff.mpr ⟨w, jc + 1, hjcl, hwh, Y, hTw, rfl, by omega⟩)
+  have hTh := cast_high_of_highAt hv hnc (j := j) hr hhi hTst hYhigh
   -- the rows' lock sources are comparable with the output
-  have hgσ : g ≤ 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 2 : Nat) :=
-    (g_lt_slot_start g _ (by positivity)).le.trans
-      (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity))
-  have hF2 := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
   have hlines : ∀ L m, m ≤ j →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh L m →
       RootsComparable r L.target.root P.root := by
     intro l' n' hn' hl'
-    have hRS := HighLock.resetSource hl' (by omega)
-      ((cutTime_le hv (show n' ≤ j + 1 by omega) hjl).trans hjz)
-    have hRS' := resetSources_iff.mp hRS
-    obtain ⟨⟨R', hR', hR'r⟩, c', jc', hjc', hc', hcs', hlc', -⟩ :=
-      boundedHighSource_counted hv hnc hD hF2 hRS'.1 hRS'.2.1 hRS'.2.2
+    obtain ⟨hRS, ⟨R', hR', hR'r⟩, c', jc', hjc', hc', hcs', hlc'⟩ := highLock_counted hv hnc hD
+      (by omega) ((cutTime_le hv (show n' ≤ j + 1 by omega) hjl).trans hjz) hl'
     rw [hPr]
     by_cases hsl : l'.slot ≤ l.slot
-    · exact rootsComparable_of_nodesComparable hv hnc ⟨R', hR', hR'r⟩ ⟨P, hHon hP, hPr⟩
+    · obtain ⟨v₀, e, p, rfl, hxe, hbe, hez, hon, -⟩ := confLock_iff.mp hl
+      exact rootsComparable_of_nodesComparable hv hnc ⟨R', hR', hR'r⟩ ⟨P, hHon hP, hPr⟩
         (confirmation_resetSource_comparable hv hnc hD hb hxe hbe hez hon hRS hsl)
     · obtain ⟨Z, hZ, hZr, hRZ⟩ := anc_of_runExtends hv hnc hR' hR'r hlc'
       exact rootsComparable_of_common_ballot hcoh
@@ -430,257 +237,24 @@ theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hBA : ∀ L n, ConfLock r b z (fun _ _ => True) L n → ∀ c j', EmittedAt r c j' →
       r.2.cutTime (j' + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c) :
     StatusDomainInput r (ConfLock r b z fun _ _ => True) z := by
-  classical
-  apply statusDomainInput_iff.mpr
-  intro L n hL hst c j hc hjz hlt hab hprior q hq hqe hBf a d hd
-  let v := r.2.key c.signer
-  let sp := params (Reads.atCut r v j)
   have hΔ := r.1.ΔAC_pos
-  have hjl := emittedAt_lt_length hv hc
-  have ht := (head_cast_sends hv hq hqe).2.1
-  obtain ⟨p0, hp0, hpe, hph⟩ := emittedAt_iff.mp hc
-  have hvh : r.2.point.HonestAt v (evtTime r j) := by rwa [(head_cast_sends hv hp0 hpe).2.1]
-  have hqh := ht ▸ hvh
-  have hjz' : evtTime r j ≤ z := hjz
-  obtain ⟨st, hr, _, hfr, hlo, hhi, -⟩ := Family.castStore_of_cast hq hqe
-  obtain ⟨A, ⟨-, hKeep, hEnv, hObs⟩, -, -, -, -, -, hWI, -, -, -, -, -, -⟩ :=
-    walkInput_of_head_cast_lower r hv hq hqe
-  obtain ⟨B, hB, hBr⟩ := hBf
-  obtain ⟨P, ⟨hP, hFP⟩, hPB⟩ := hfr ▸ hB
-  have hPr : P.root = L.target.root := (congrArg (fun X : Beacon _ => X.root) hPB).trans hBr
-  have htarget : L.target = ⟨B.root, L.target.status⟩ := by
-    cases h : L.target
-    rw [h] at hBr
-    exact (Node.mk.injEq ..).mpr ⟨hBr.symm, rfl⟩
-  have hcoh := heldBlocks_coherent hv hnc
-  have hinjH : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
-  have hHon : st.tree ⊆ HonestBlocks r := fun _ h => store_subset_honestBlocks hv hjl hvh (hhi h)
-  have hHeld : ∀ B ∈ st.tree, B ∈ HeldBlocks r := fun _ h => honestBlocks_subset_held (hHon h)
-  have hFpre := (cast_pre_finalized_anc hv hq hqe (st := st) hr hfr hhi).trans (hFP.mono hhi)
-  have hFpreH := Goldilocks.Anc.mono (store_subset_honestBlocks hv hjl hvh) hFpre
-  have hg : g ≤ 4 * r.1.ΔAC * (c.slot - 1 : Nat) := (confLock_gst_le hv hb hL).trans (by
-    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-    exact_mod_cast (show L.slot ≤ c.slot - 1 by omega))
-  have hlocal (X : Beacon (Fintype.card V)) (hX : X ∈ st.tree) :
-      ∀ {D}, Goldilocks.Anc (HonestBlocks r) D X → st.Anc D X :=
-    fun h => storeAnc_of_held_anc hcoh hr hHeld (h.mono honestBlocks_subset_held) hX
-  obtain ⟨hs, hf, -⟩ := cast_times hv hq hqe (by omega)
-  let freezeTime := freeze sp (sp.slot q.time)
-  let Φ := eraseFrame st.toFrame
-  let S := {X ∈ Φ.tree | A.targetStamp ⟨X.root, .pending⟩ < ETime.of freezeTime ∨
-    ∃ Y ∈ Φ.tree, Y.slot = sp.slot q.time ∧ Φ.Anc X Y}
-  have frozen_old {W : Beacon (Fintype.card V)} {i : Nat}
-      (hWi : W ∈ (Reads.atCut r v i).node.fg.tree) (hi : i ≤ j) (hit : r.2.cutTime i < freezeTime)
-      (hFW : st.Anc st.F W) (hW : W ∈ st.tree) : eraseBlock W ∈ S :=
-    ⟨⟨W, ⟨hW, hFW⟩, rfl⟩, Or.inl (cast_pending_stamp_of_early_cut hv hjl hi hWi hit hKeep)⟩
-  have frozen_new {W X : Beacon (Fintype.card V)} (hW : W ∈ st.tree) (hWs : W.slot = c.slot)
-      (hX : X ∈ st.tree) (hFX : st.Anc st.F X) (hXW : st.Anc X W) : eraseBlock X ∈ S :=
-    ⟨⟨X, ⟨hX, hFX⟩, rfl⟩, Or.inr ⟨eraseBlock W, ⟨W, ⟨hW, hFX.trans hXW⟩, rfl⟩,
-      hWs.trans hs.symm, anc_erase (Goldilocks.Anc.restrict hFX hXW)⟩⟩
-  have relay {W : Beacon (Fintype.card V)} {m : Nat} (hm : m < c.slot)
-      (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-        W ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * m + r.1.ΔAC)
-      (hFW : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F W) :
-      ∃ i ≤ j, W ∈ (Reads.atCut r v i).node.fg.tree ∧ r.2.cutTime i < freezeTime := by
-    rw [show freezeTime = _ from hf]
-    exact line_stored_before_cast_freeze hv hD.reset.net hvh hjz' hq hqe hg hm hx hFW
-  -- the output's honest supporter and its target `Y`
-  obtain ⟨v₀, e, p, rfl, hxe, hbe, hez, hon, -⟩ := confLock_iff.mp hL
-  obtain ⟨c₀, jc, -, hc₀, hcs, hjce, hxc⟩ := confirmation_honestSupporter hv hD hb hxe hbe hez hon
-  obtain ⟨pc, hpc, hpce, hpch⟩ := emittedAt_iff.mp hc₀
-  set w := r.2.key c₀.signer
-  have hwh : r.2.point.HonestAt w (r.2.cutTime (jc + 1)) := by
-    change r.2.point.HonestAt _ (evtTime r jc)
-    rw [(head_cast_sends hv hpc hpce).2.1]
-    exact hpch
-  have hjcl := emittedAt_lt_length hv hc₀
-  obtain ⟨Y, hYw, hYr⟩ := emitted_target_held hv hpc hpce
-  have hYH : Y ∈ HonestBlocks r := store_subset_honestBlocks hv hjcl hwh hYw
-  have hxc' : RunExtends r ⟨P.root, L.target.status⟩ ⟨Y.root, c₀.target.status⟩ := by
-    rw [hPr, hYr]
-    have h1 : (⟨L.target.root, L.target.status⟩ : Node) = L.target := rfl
-    have h2 : (⟨c₀.target.root, c₀.target.status⟩ : Node) = c₀.target := rfl
-    rw [h1, h2]; exact hxc
-  obtain ⟨Y', hY', hY'r, hPY⟩ := anc_of_runExtends hv hnc (hHon hP) rfl hxc'
-  obtain rfl : Y' = Y := hinjH hY' hYH hY'r
-  have hcut := (emittedAt_time hv hc₀).2
-  rw [hcs] at hcut
-  have hYx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-      Y' ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * L.slot + r.1.ΔAC :=
-    ⟨w, jc + 1, hjcl, hwh, hYw, hcut⟩
-  have hPw : P ∈ (Reads.atCut r w (jc + 1)).node.fg.tree := by
-    by_cases h : P = Y'
-    · exact h ▸ hYw
-    · exact ((store_anc_of_held_anc hcoh (hPY.mono honestBlocks_subset_held) hYw).mem h).1
-  obtain ⟨kY, hkYj, hYk, hkYt⟩ := relay hlt hYx (hFpreH.trans hPY)
-  obtain ⟨k, hkj, hPk, hkt⟩ := relay hlt ⟨w, jc + 1, hjcl, hwh, hPw, hcut⟩ hFpreH
-  have hYst : Y' ∈ st.tree := hlo (fg_blocks_mono hv v hkYj hYk)
-  have hPYst := hlocal Y' hYst hPY
-  have hPS := frozen_old hPk hkj hkt hFP hP
-  have hYS := frozen_old hYk hkYj hkYt (hFP.trans hPYst) hYst
-  let good := fun W => W = P ∨ ∃ C ∈ st.tree,
-    st.Anc st.F C ∧ ChildBinds P C L.target.status ∧ st.Anc C W ∧ eraseBlock C ∈ S
-  -- the supporter's target is good
-  have hgoodY : good Y' := by
-    by_cases hPYe : P = Y'
-    · exact Or.inl hPYe.symm
-    obtain ⟨F0, -, hext⟩ := runExtends_iff.mp hxc'
-    obtain ⟨C, hCH, hBind, hCY⟩ := binding_child_on_entry (Φ := ⟨HonestBlocks r, F0, ∅⟩)
-      hinjH (hcoh.mono honestBlocks_subset_held) (hHon hP) hYH hPY hPYe .refl hst rfl hext
-    have hCYs := hlocal Y' hYst hCY
-    have hC : C ∈ st.tree :=
-      if he : C = Y' then he ▸ hYst else (Goldilocks.Anc.mem hCYs he).1
-    have hFC := hFP.tail ⟨hP, hC, hBind.1⟩
-    have hCk := anc_stored hv v (show kY ≤ j + 1 by omega) hYk (hCYs.mono hhi)
-    exact Or.inr ⟨C, hC, hFC, hBind, hCYs, frozen_old hCk hkYj hkYt hFC hC⟩
-  -- the drain seed makes the supporter's target high
   have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
-    (fun _ _ _ hD' _ => castRowSources_of_drained hv hnc hD')
-  obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD hF3
-  have hsu := confLock_slot_ge_drain hv hbu hL
-  have hdr := hD.drain
-  unfold drainTime at hdr
-  have hH := hHigh_of_seed hv hnc hD hF3 hK hls hns hnsz hc₀ (hjce.trans hez) (by omega) hYH
-    hYr.symm hYw
-  have hYh := cast_high_of_highAt hv hnc (j := j) (H := rh) hr hhi hYst
-    (highAt_iff.mpr ⟨w, jc + 1, hjcl, hwh, Y', hYw, rfl, by omega⟩)
-  -- the reset-family lock sources are comparable with the output
-  have hgσ : g ≤ 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 2 : Nat) :=
-    (g_lt_slot_start g _ (by positivity)).le.trans
-      (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity))
-  have hF2 := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
-  have hcmp : ∀ K m, m ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m →
-      NodesComparable r K.target L.target := by
-    intro l' n' hn' hl'
-    have hRS := HighLock.resetSource hl' (by omega)
-      ((cutTime_le hv (show n' ≤ j + 1 by omega) hjl).trans hjz)
-    have hRS' := resetSources_iff.mp hRS
-    obtain ⟨-, c', jc', hjc', hc', hcs', hlc', -⟩ :=
-      boundedHighSource_counted hv hnc hD hF2 hRS'.1 hRS'.2.1 hRS'.2.2
-    by_cases hsl : l'.slot ≤ L.slot
-    · exact confirmation_resetSource_comparable hv hnc hD hb hxe hbe hez hon hRS hsl
-    · have hjc'z : r.2.cutTime (jc' + 1) ≤ z :=
-        (cutTime_le hv (show jc' + 1 ≤ j + 1 by omega) hjl).trans hjz
-      exact nodesComparable_of_common hv hnc hlc'
-        (statusPrior_iff.mp hprior L _ hL hst c' jc' (by omega) hc' hjc'z (by omega)
-          (hBA L _ hL c' jc' hc' hjc'z (by omega)))
-  have hroot : ∀ K m, m ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m →
-      RootsComparable r K.target.root P.root := by
-    intro K m hm hK
-    obtain ⟨R', hR', hR'r⟩ := (boundedHighSource_counted hv hnc hD hF2
-      (resetSources_iff.mp (HighLock.resetSource hK (by omega)
-        ((cutTime_le hv (show m ≤ j + 1 by omega) hjl).trans hjz))).1
-      (by omega) ((cutTime_le hv (show m ≤ j + 1 by omega) hjl).trans hjz)).1
-    rw [hPr]
-    exact rootsComparable_of_nodesComparable hv hnc ⟨R', hR', hR'r⟩ ⟨P, hHon hP, hPr⟩
-      (hcmp K m hm hK)
-  have hA := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc hD hF3)
-  have hRows := cast_rows_of_slot_start_proposal hv hnc hD (slotStart_block_own hv)
-    (countedHonest_iff.mp (countedHonest_high hv hF3)) hA hq hqe hqh hjz' (by omega) hg hr hfr
-    hlo hhi hP hFP hroot
-  obtain ⟨W, _, hWS, hgW, hPW, hWv⟩ := castWalkDomain_supported hr hP hFP hPS hYst hPYst hYS
-    hYh (good := good) (Or.inl rfl) hgoodY (by
-      intro E hE Z hZ hET hEh hEZ hh
-      by_cases hEP : st.Anc E P
-      · exact Or.inl hEP
-      right
-      obtain ⟨U, hU, att, hatt, hHonest, hHeight, hEntry⟩ :=
-        cast_left_entry_row hr (hD.bound.certRows_before hv hjl hvh hr hhi) hZ hET (by omega) hEZ hh
-      obtain ⟨K, m, hmj, hK, -, hcase, E', hE', hEr', O, hO, hOr, hEO⟩ :=
-        hRows U hU att hatt (hHonest (show rh < att.h by omega)) (by omega)
-      have hEE' : E' = E := hcoh.1 hE' (hHeld E hE) (hEr'.trans hEntry)
-      subst E'
-      obtain ⟨O', hO', hOr'⟩ := (boundedHighSource_counted hv hnc hD hF2
-        (resetSources_iff.mp (HighLock.resetSource hK (by omega)
-          ((cutTime_le hv (show m ≤ j + 1 by omega) hjl).trans hjz))).1
-        (by omega) ((cutTime_le hv (show m ≤ j + 1 by omega) hjl).trans hjz)).1
-      have hOO' : O' = O := hcoh.1 (honestBlocks_subset_held hO') hO (hOr'.trans hOr.symm)
-      subst O'
-      have hEO' : Goldilocks.Anc (HonestBlocks r) E O := by
-        obtain ⟨w', i, t, hi, ht0, htime, hwh', hOi⟩ := hO'
-        exact (store_anc_of_held_anc hcoh hEO hOi).mono
-          (fun X hX => ⟨w', i, t, hi, ht0, htime, hwh', hX⟩)
-      have hExt : RunExtends r L.target K.target := by
-        rcases nodesComparable_iff.mp (hcmp K m hmj hK) with he | he
-        · exfalso
-          obtain ⟨F, -, he⟩ := runExtends_iff.mp he
-          obtain ⟨P', hP', hPr', hOP⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩)
-            (hcoh.1.mono honestBlocks_subset_held) hO'
-            (show Extends _ ⟨O.root, K.target.status⟩ L.target by
-              cases h : K.target
-              rw [h] at hOr
-              simpa only [h, hOr] using he)
-          have hPP' : P' = P :=
-            hcoh.1 (honestBlocks_subset_held hP') (hHeld P hP) (hPr'.trans hPr.symm)
-          exact hEP (hlocal P hP (hEO'.trans (hPP' ▸ hOP)))
-        · exact he
-      obtain ⟨F, -, hExt⟩ := runExtends_iff.mp hExt
-      obtain ⟨O', hO'', hOr', hPO⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩)
-        (hcoh.1.mono honestBlocks_subset_held) (hHon hP)
-        (show Extends _ ⟨P.root, L.target.status⟩ K.target by
-          rw [hPr, ← hBr, ← htarget]; exact hExt)
-      have hOO' : O' = O := hcoh.1 (honestBlocks_subset_held hO'') hO (hOr'.trans hOr.symm)
-      subst O'
-      have hPE : Goldilocks.Anc (HonestBlocks r) P E := by
-        rcases Goldilocks.Anc.total (hcoh.mono honestBlocks_subset_held) hPO hEO' with he | he
-        · exact he
-        · exact (hEP (hlocal P hP he)).elim
-      have hPne : P ≠ E := fun he => hEP (he ▸ .refl)
-      obtain ⟨C, hCH, hBind, hCE⟩ := binding_child_on_entry (Φ := ⟨HonestBlocks r, F, ∅⟩)
-        (hcoh.1.mono honestBlocks_subset_held) (hcoh.mono honestBlocks_subset_held)
-        (hHon hP) hO' hPE hPne hEO' hst hOr.symm (by rw [hPr, ← hBr, ← htarget]; exact hExt)
-      have hCEs := hlocal E hE hCE
-      have hC : C ∈ st.tree := if he : C = E then he ▸ hE else (Goldilocks.Anc.mem hCEs he).1
-      have hFC := hFP.tail ⟨hP, hC, hBind.1⟩
-      rcases hcase with hKs | ⟨T, hT, hTr, hcase⟩
-      · obtain ⟨i, hij, hOi, hit⟩ := relay hKs
-          (counted_held_early hv hnc (countedBefore_high hv hF3) hK hO hOr)
-          (hFpreH.trans hPO)
-        have hOs := hlo (fg_blocks_mono hv v hij hOi)
-        have hPOs := hlocal O hOs hPO
-        have hCOs := hlocal O hOs (hCE.trans hEO')
-        have hCi := anc_stored hv v (show i ≤ j + 1 by omega) hOi (hCOs.mono hhi)
-        exact ⟨O, hOs, frozen_old hOi hij hit (hFP.trans hPOs) hOs,
-          Or.inr ⟨C, hC, hFC, hBind, hCOs, frozen_old hCi hij hit hFC hC⟩, hPOs, hlocal O hOs hEO'⟩
-      · have hTE : T = E := hcoh.1 (hHeld T hT) (hHeld E hE) (hTr.trans hEntry)
-        subst T
-        rcases hcase with he | ⟨W, hW, hWs, hEW, hPW⟩
-        · exact (hEP he).elim
-        · have hCW := hCEs.trans hEW
-          exact ⟨W, hW, frozen_new hW hWs hW (hFP.trans hPW) .refl,
-            Or.inr ⟨C, hC, hFC, hBind, hCW, frozen_new hW hWs hC hFC hCW⟩, hPW, hEW⟩)
-  have viable {X : Beacon (Fintype.card V)} (hXS : eraseBlock X ∈ S)
-      (hFX : st.Anc st.F X) (hXW : st.Anc X W) : eraseBlock X ∈ Φ.viableTree S :=
-    ⟨hXS, anc_erase (Goldilocks.Anc.restrict (show st.Anc st.F st.F from .refl) hFX),
-      eraseBlock W, hWS, hWv, anc_erase (Goldilocks.Anc.restrict hFX hXW)⟩
-  have hPV := viable hPS hFP hPW
-  have hBind : eraseBlock P ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree S,
-      ChildBinds (eraseBlock P) C L.target.status := by
-    rcases hgW with he | ⟨C, _, hFC, hBind, hCW, hCS⟩
-    · exact Or.inl (he ▸ hWv)
-    · exact Or.inr ⟨eraseBlock C, viable hCS hFC hCW, hBind⟩
-  obtain ⟨b', hb', hbt⟩ := block_entry_of_early_cut hv hjl hkj hPk
-  have hbA : (B, b') ∈ A.blocks := by
-    rw [← hPB]
-    rcases hKeep _ hbt with h | h
-    · exact h
-    · rwa [blocks_erased hv v j _ hbt] at h
-  obtain ⟨hFull, hFresh⟩ := status_checks_at_cast hv hnc hD
-    (refinedCountedBefore_confLock hv hnc hD hb) (fun l n hl => confLock_gst_le hv hb hl) hL hst
-    hc hjz hlt hq hqe hB hBr A hEnv hObs ⟨b', hb'.trans_lt hkt, hbA⟩
-  have hPV' : B ∈ q.frame.viableTree {X ∈ q.frame.tree |
-      A.targetStamp ⟨X.root, .pending⟩ < ETime.of freezeTime ∨
-        ∃ Y ∈ q.frame.tree, Y.slot = sp.slot q.time ∧ q.frame.Anc X Y} := by
-    rw [hfr, ← hPB]; exact hPV
-  rw [htarget]
-  refine AC.walkDomain_of_status hPV' ?_ hFull hFresh a d ?_
-  · rw [hfr, ← hPB]; exact hBind
-  · rw [hWI]; exact hd
+  refine statusDomainInput_iff.mpr fun L n hL hst c j hc hjz hlt _ hprior q hq hqe hBf _ _ hd =>
+    statusDomain_of_high_descendant hv hnc hD (refinedCountedBefore_confLock hv hnc hD hb)
+      (fun _ _ hl => confLock_gst_le hv hb hl) (countedHonest_high hv hF3)
+      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF3)).byTime hL hst hc hjz hlt
+      (fun K m hm hK => ?_) (confLock_high_descendant hv hnc hD hb hbu hL) hq hqe hBf hd
+  have hjl := emittedAt_lt_length hv hc
+  obtain ⟨hRS, hO, c', j', hj', hc', hcs', hKc⟩ := highLock_counted hv hnc hD (by omega)
+    ((cutTime_le hv (show m ≤ j + 1 by omega) hjl).trans hjz) hK
+  refine ⟨hO, ?_⟩
+  by_cases hsl : K.slot ≤ L.slot
+  · obtain ⟨v, e, p, rfl, hxe, hbe, hez, hon, -⟩ := confLock_iff.mp hL
+    exact nodesComparable_iff.mpr (nodesComparable_iff.mp
+      (confirmation_resetSource_comparable hv hnc hD hb hxe hbe hez hon hRS hsl)).symm
+  · have hz' : r.2.cutTime (j' + 1) ≤ z := (cutTime_le hv (by omega) hjl).trans hjz
+    exact nodesComparable_of_common hv hnc (statusPrior_iff.mp hprior L _ hL hst c' j' (by omega)
+      hc' hz' (by omega) (hBA L _ hL c' j' hc' hz' (by omega))) hKc
 
 end Consensus.EpbsGoldilocks
 

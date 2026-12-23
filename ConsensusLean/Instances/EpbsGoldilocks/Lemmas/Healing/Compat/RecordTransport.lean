@@ -48,31 +48,33 @@ theorem finalized_pending_runExtends (hv : (epbsSystem ep V).Valid r)
     (store_subset_honestBlocks hv hk.1 hk.2 hFk)
     ((Family.F_anc_le hv y hkm).mono fun _ h => store_subset_honestBlocks hv hm.1 hm.2 h) .pending
 
-/-- **Run ancestry into an honest cut's store**: a run path ending at a node whose block the store
-holds is a path in the store's whole tree (the store holds every parent, and honest blocks of one
-root are equal). -/
-theorem extends_store_of_run_valid (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {y : V} {j : Nat} (hy : HonestCut r y j) {x b : Node}
-    (h : RunExtends r x b) (hb : ∃ B ∈ (Reads.atCut r y j).node.fg.tree, B.root = b.root) :
-    Extends ⟨(Reads.atCut r y j).node.fg.tree, (Reads.atCut r y j).node.fg.F, ∅⟩ x b := by
-  let st := (Reads.atCut r y j).node.fg
-  let Ψ : Frame (Fintype.card V) := ⟨st.tree, st.F, ∅⟩
+/-- An honest cut's store is keyed by root and holds every block's parent. -/
+theorem storeOk_atCut (y : V) (i : Nat) : StoreOk (Reads.atCut r y i).node.fg := by
+  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
+  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hR
+  refine storeOk_iff.mpr ⟨fun ρ X hX => Goldilocks.Store.Reachable.blocks_root hR hX,
+    fun C hC pr hp => ?_⟩
+  rcases (hacc.2.2.2 C hC).cases_tail with hg | ⟨P, _, hP⟩
+  · subst hg
+    simp [Goldilocks.Params.genesisBlock] at hp
+  · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
+
+/-- **Run ancestry into a store**: a run path ending at a node whose block a root-keyed,
+parent-closed store of honest blocks holds is a path in the store's tree. -/
+theorem extends_of_run_in_store (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
+    {y : V} {k : Nat} {st : Goldilocks.Store (Family.params (Reads.atCut r y k)).toParams
+      (epbsAC (Family.params (Reads.atCut r y k))).Payload} (hok : StoreOk st)
+    (hsub : st.tree ⊆ HonestBlocks r) {x b : Node}
+    (h : RunExtends r x b) (hb : ∃ B ∈ st.tree, B.root = b.root) :
+    Extends ⟨st.tree, st.F, ∅⟩ x b := by
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  have hsub : st.tree ⊆ HonestBlocks r := fun _ h => store_subset_honestBlocks hv hy.1 hy.2 h
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _
-    ((AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)).1)
-  have parent {C : Beacon (Fintype.card V)} (hC : C ∈ st.tree) {pr : Nat}
-      (hp : C.parent = some pr) : ∃ P ∈ st.tree, P.root = pr := by
-    rcases (hacc.2.2.2 C hC).cases_tail with hg | ⟨P, _, hP⟩
-    · subst hg
-      simp [Goldilocks.Params.genesisBlock] at hp
-    · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
   obtain ⟨G, _, h⟩ := h
-  change Extends Ψ x b
   suffices ∀ {x'}, Extends ⟨HonestBlocks r, G, ∅⟩ x' b →
-      Extends Ψ x' b ∧ ∃ B ∈ st.tree, B.root = x'.root from (this h).1
+      Extends ⟨st.tree, st.F, ∅⟩ x' b ∧
+        ∃ B ∈ st.tree, B.root = x'.root from (this h).1
   intro x' h'
   induction h' using Relation.ReflTransGen.head_induction_on with
   | refl => exact ⟨.refl, hb⟩
@@ -82,10 +84,20 @@ theorem extends_store_of_run_valid (hv : (epbsSystem ep V).Valid r)
     · obtain rfl : D = B := hinj (hsub hD) hB (hDr.trans hs.2.1)
       exact ⟨Relation.ReflTransGen.head ⟨D, hD, hBr, Or.inl hs⟩ htail, D, hD, hBr⟩
     · obtain rfl : D = C := hinj (hsub hD) hC (hDr.trans hCr.symm)
-      obtain ⟨P, hP, hPr⟩ := parent hD hbind.1
-      obtain rfl : P = B := hinj (hsub hP) hB hPr
-      exact ⟨Relation.ReflTransGen.head ⟨P, hP, hBr, Or.inr ⟨hp, D, hD, hCr, hbind⟩⟩ htail,
-        P, hP, hBr⟩
+      obtain ⟨Q, hQ, hQr⟩ := (storeOk_iff.mp hok).2 D hD _ hbind.1
+      obtain rfl : Q = B := hinj (hsub hQ) hB hQr
+      exact ⟨Relation.ReflTransGen.head ⟨Q, hQ, hBr, Or.inr ⟨hp, D, hD, hCr, hbind⟩⟩ htail,
+        Q, hQ, hBr⟩
+
+/-- **Run ancestry into an honest cut's store**: a run path ending at a node whose block the store
+holds is a path in the store's whole tree (the store holds every parent, and honest blocks of one
+root are equal). -/
+theorem extends_store_of_run_valid (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {y : V} {j : Nat} (hy : HonestCut r y j) {x b : Node}
+    (h : RunExtends r x b) (hb : ∃ B ∈ (Reads.atCut r y j).node.fg.tree, B.root = b.root) :
+    Extends ⟨(Reads.atCut r y j).node.fg.tree, (Reads.atCut r y j).node.fg.F, ∅⟩ x b :=
+  extends_of_run_in_store (y := y) (k := j) hv hnc (storeOk_atCut y j)
+    (fun _ h => store_subset_honestBlocks hv hy.1 hy.2 h) h hb
 
 /-- **The run-level cover read back into the cut's frame.** At an honest cut `j` of `y`, if `a` is
 below the record, the record's block is held in the store, and `a` is comparable with the
@@ -134,47 +146,6 @@ With the record's properties kept by every write that does not extend it (`recPr
 directional premise on writes weakens to comparability: a write comparable with `a` and strictly
 below it would extend the record above `a`, whose block the write's store holds with all its
 ancestors, so it is not written. -/
-
-/-- An honest cut's store is keyed by root and holds every block's parent. -/
-theorem storeOk_atCut (y : V) (i : Nat) : StoreOk (Reads.atCut r y i).node.fg := by
-  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hR
-  refine storeOk_iff.mpr ⟨fun ρ X hX => Goldilocks.Store.Reachable.blocks_root hR hX,
-    fun C hC pr hp => ?_⟩
-  rcases (hacc.2.2.2 C hC).cases_tail with hg | ⟨P, _, hP⟩
-  · subst hg
-    simp [Goldilocks.Params.genesisBlock] at hp
-  · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
-
-/-- **Run ancestry into a store**: a run path ending at a node whose block a root-keyed,
-parent-closed store of honest blocks holds is a path in the store's tree. -/
-theorem extends_of_run_in_store (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {y : V} {k : Nat} {st : Goldilocks.Store (Family.params (Reads.atCut r y k)).toParams
-      (epbsAC (Family.params (Reads.atCut r y k))).Payload} (hok : StoreOk st)
-    (hsub : st.tree ⊆ HonestBlocks r) {x b : Node}
-    (h : RunExtends r x b) (hb : ∃ B ∈ st.tree, B.root = b.root) :
-    Extends ⟨st.tree, st.F, ∅⟩ x b := by
-  have hcoh := heldBlocks_coherent hv hnc
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
-  obtain ⟨G, _, h⟩ := h
-  suffices ∀ {x'}, Extends ⟨HonestBlocks r, G, ∅⟩ x' b →
-      Extends ⟨st.tree, st.F, ∅⟩ x' b ∧
-        ∃ B ∈ st.tree, B.root = x'.root from (this h).1
-  intro x' h'
-  induction h' using Relation.ReflTransGen.head_induction_on with
-  | refl => exact ⟨.refl, hb⟩
-  | @head u v he _ ih =>
-    obtain ⟨htail, D, hD, hDr⟩ := ih
-    obtain ⟨B, hB, hBr, hs | ⟨hp, C, hC, hCr, hbind⟩⟩ := he
-    · obtain rfl : D = B := hinj (hsub hD) hB (hDr.trans hs.2.1)
-      exact ⟨Relation.ReflTransGen.head ⟨D, hD, hBr, Or.inl hs⟩ htail, D, hD, hBr⟩
-    · obtain rfl : D = C := hinj (hsub hD) hC (hDr.trans hCr.symm)
-      obtain ⟨Q, hQ, hQr⟩ := (storeOk_iff.mp hok).2 D hD _ hbind.1
-      obtain rfl : Q = B := hinj (hsub hQ) hB hQr
-      exact ⟨Relation.ReflTransGen.head ⟨Q, hQ, hBr, Or.inr ⟨hp, D, hD, hCr, hbind⟩⟩ htail,
-        Q, hQ, hBr⟩
 
 /-- A selection of an AC call is a candidate of the call's erased frame. -/
 theorem acSelect_candidate {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Ψ : Frame sp.n}

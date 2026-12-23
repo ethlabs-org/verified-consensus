@@ -155,9 +155,7 @@ theorem sameSlotJointLock_roots (hv : (epbsSystem ep V).Valid r)
       linarith
     · exact hk
   obtain ⟨hS, hm⟩ := optimistic_quorum (r := r) hk hc
-  have hhor : r.2.cutTime (j + 1) ≤ r.2.horizon := by
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hjl]
-    exact (hv.in_horizon _ (List.getElem_mem _)).2
+  have hhor : r.2.cutTime (j + 1) ≤ r.2.horizon := (evtTime_bounds hv hjl).2
   obtain ⟨a, j', hj', ha, has, hxa, -, -⟩ := optimistic_supporter_emitted hv hjl hvj hq hk hhor
     (by rw [hqs, hs]; exact hHalf) hS hm
   have hat := hcasts a j' ha (has.trans (hqs.trans hs)) (by omega)

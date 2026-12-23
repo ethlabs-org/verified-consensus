@@ -2,17 +2,15 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Regular confirmation and the first successor
 
@@ -404,20 +402,20 @@ the signer of the ballot it resolves. The actual successor cast is after the fre
 theorem readEnvelope_before_successor {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g z : Time} (hnet : NetService r g z) {w : V} {i j s : Nat}
-    {b : HeadVote (Fintype.card V)} (hil : i < r.2.events.length)
-    (hi : r.2.point.HonestAt w (r.2.cutTime (i + 1))) (hg : g ≤ 4 * r.1.ΔAC * s)
+    {b : HeadVote (Fintype.card V)} (hil : i ≤ r.2.events.length)
+    (hi : r.2.point.HonestAt w (r.2.cutTime i)) (hg : g ≤ 4 * r.1.ΔAC * s)
     (hb : EmittedAt r b j) (hbs : b.slot = s + 1) (hjz : r.2.cutTime (j + 1) ≤ z)
     {P : Envelope (Fintype.card V)} {u : Time}
     (hP : (P, u) ∈ (Reads.atCut r w i).node.ac.envelopes)
     (hu : u < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC) :
     ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
       (P, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.envelopes := by
-  obtain ⟨m, hm, hmu, hmP⟩ := envelope_receipt_cut r.2 hv w hil.le hP
+  obtain ⟨m, hm, hmu, hmP⟩ := envelope_receipt_cut r.2 hv w hil hP
   obtain ⟨e, he, heP⟩ := envelope_admitted hv w ⟨u, hmP⟩
   have heu : evtTime r e ≤ u :=
-    (cutTime_le hv (Nat.succ_le_of_lt he) (hm.trans hil.le)).trans_eq hmu
+    (cutTime_le hv (Nat.succ_le_of_lt he) (hm.trans hil)).trans_eq hmu
   have hHon : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (evtTime_mono hv (by omega) hil) hf)
+    fun hf => hi (r.2.point.faultyAt_mono (cutTime_le hv (by omega) hil) hf)
   obtain ⟨Q, hQ, hQb, hQh⟩ := emittedAt_iff.mp hb
   obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
   have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩
@@ -440,8 +438,8 @@ acceptance can precede GST: network service then starts at GST, still before fre
 theorem readBlock_before_successor {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {g z : Time} (hnet : NetService r g z) {w : V} {i j s : Nat}
-    {b : HeadVote (Fintype.card V)} (hil : i < r.2.events.length)
-    (hi : r.2.point.HonestAt w (r.2.cutTime (i + 1))) (hg : g ≤ 4 * r.1.ΔAC * s)
+    {b : HeadVote (Fintype.card V)} (hil : i ≤ r.2.events.length)
+    (hi : r.2.point.HonestAt w (r.2.cutTime i)) (hg : g ≤ 4 * r.1.ΔAC * s)
     (hb : EmittedAt r b j) (hbs : b.slot = s + 1) (hjz : r.2.cutTime (j + 1) ≤ z)
     {B : Beacon (Fintype.card V)} {e : Nat} (he : e < i) (hB : AcceptAt r w e B)
     (hearly : evtTime r e < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC)
@@ -451,7 +449,7 @@ theorem readBlock_before_successor {V : Type} [Fintype V] [DecidableEq V]
     ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
       (eraseBlock B, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.blocks := by
   have hHon : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (evtTime_mono hv he.le hil) hf)
+    fun hf => hi (r.2.point.faultyAt_mono (cutTime_le hv (by omega) hil) hf)
   obtain ⟨Q, hQ, hQb, hQh⟩ := emittedAt_iff.mp hb
   obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
   have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩
@@ -618,15 +616,10 @@ theorem regularSupport_above_castFinalized {V : Type} [Fintype V] [DecidableEq V
         ∀ F ∈ (Reads.atCut r v (j + 1)).node.fg.tree, F.root = Q.frame.F.root →
           (Reads.atCut r v (j + 1)).node.fg.Anc F B) := by
   obtain ⟨hi, hHon, hRead, -, -, -⟩ := regularRead_iff.mp hR
-  obtain ⟨C, -, hPath⟩ := runExtends_of_tally hv hi hHon hRead hXB
   have hcoh := heldBlocks_coherent hv hnc
   have hinj := hcoh.1.mono (honestBlocks_subset_held (r := r))
-  have hX' : Extends ⟨HonestBlocks r, C, ∅⟩ ⟨X.root, x.status⟩ a.target := by
-    cases x
-    cases hXr
-    exact hPath
-  obtain ⟨D, hD, hDr, hXD⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, C, ∅⟩) hinj hX hX'
-  obtain rfl : D = B := hinj hD hB (hDr.trans hBr.symm)
+  have hXD := honest_anc_of_runExtends hv hnc (runExtends_of_tally hv hi hHon hRead hXB) hX hXr hB
+    hBr
   obtain ⟨_, _, _, hAbove⟩ := mem_talliesAt hv hQ hQb
   obtain ⟨st, hf, hsub, hpre, -⟩ := frameAbove_iff.mp hAbove
   have hFmem := cast_frame_F_mem r hv hQ hQb
@@ -669,7 +662,9 @@ theorem regularRead_relayed_block_in_cast {V : Type} [Fintype V] [DecidableEq V]
   obtain ⟨e, he, hAcc, ht⟩ := hStamp hEntry
   obtain ⟨hil, hi, -⟩ := regularRead_iff.mp hR
   obtain ⟨⟨k, hkj, hBk, hkt⟩, hPool⟩ :=
-    readBlock_before_successor hv hnet hil hi hg hb hbs hjz he hAcc (ht ▸ hu) ha
+    readBlock_before_successor hv hnet hil.le
+      (fun hf => hi (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ i) hil) hf)) hg hb hbs hjz
+      he hAcc (ht ▸ hu) ha
   have hBj := fg_blocks_mono hv _ hkj hBk
   have hBpost := fg_blocks_mono hv _ (Nat.le_succ j) hBj
   exact ⟨relayedBlock_mem_castFrame hQ hQb hBj (hAbove hBpost), ⟨k, hkj, hBk, hkt⟩, hPool⟩
@@ -711,69 +706,6 @@ theorem regularSupport_early_receipts {V : Type} [Fintype V] [DecidableEq V]
   exact ⟨P, v, hP, hvEarly, hsame Z vz hZ hZr ▸ hBind⟩
 
 open Family in
-/-- A unique successor-held supporter keeps its support whenever its reader target has
-acceptance provenance and descends from both finalized roots. The capped relay case
-would put two distinct ballots into the successor view and contradict uniqueness. -/
-theorem regularSupport_in_successor {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
-    {w : V} {i j s : Nat} {R Q : Tally (Fintype.card V)}
-    {a b : HeadVote (Fintype.card V)} {x : Node} {A : State (Fintype.card V)}
-    (hR : RegularRead r w i R s x) (hg : g ≤ 4 * r.1.ΔAC * s)
-    (hb : EmittedAt r b j) (hbs : b.slot = s + 1) (hjz : r.2.cutTime (j + 1) ≤ z)
-    (hQ : Q ∈ Reads.talliesAt r (r.2.key b.signer) j) (hQb : Q.emittedHead = some b)
-    (hHeads : (Reads.atCut r (r.2.key b.signer) j).node.ac.heads ⊆ A.heads)
-    (hBlocks : ∀ e ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.blocks,
-      e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks)
-    (hEnv : (Reads.atCut r (r.2.key b.signer) j).node.ac.envelopes ⊆ A.envelopes)
-    (hKeyed : ∀ B t, (B, t) ∈ A.blocks → ∀ D ∈ Q.frame.tree, D.root = B.root → D = B)
-    (hSlot : b.slot = (params (Reads.atCut r (r.2.key b.signer) j)).slot Q.time)
-    (haR : a ∈ R.heads.support)
-    (haEarly : let L := Reads.atCut r w i
-      a ∈ ((eraseState L.node.ac).headView (eraseFrame (Goldilocks.Node.frame L.node)) s
-        (.of (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))).support)
-    (hUnique : let sp := params (Reads.atCut r (r.2.key b.signer) j)
-      ∀ c ∈ (AC.views sp A Q.frame Q.time false).held, c.signer = a.signer → c = a)
-    (hStamp : ∀ B ∈ (Reads.atCut r w i).node.fg.tree, B.root = a.target.root →
-      ∀ u, (eraseBlock B, u) ∈ (Reads.atCut r w i).node.ac.blocks →
-        ∃ e < i, AcceptAt r w e B ∧ evtTime r e = u)
-    (hLine : ∀ B ∈ (Reads.atCut r w i).node.fg.tree, B.root = a.target.root →
-      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key b.signer) j).node.fg.F B ∧
-      (B ∈ (Reads.atCut r (r.2.key b.signer) (j + 1)).node.fg.tree →
-        ∀ F ∈ (Reads.atCut r (r.2.key b.signer) (j + 1)).node.fg.tree,
-          F.root = Q.frame.F.root → (Reads.atCut r (r.2.key b.signer) (j + 1)).node.fg.Anc F B)) :
-    let sp := params (Reads.atCut r (r.2.key b.signer) j)
-    a ∈ (AC.views sp A Q.frame Q.time false).support ∧
-      ∃ B ∈ Q.frame.tree, B.root = a.target.root := by
-  intro sp
-  obtain ⟨has, hVote | ⟨c, d, hcd, hca, -, hck, -, hcs, -, hc, -⟩⟩ :=
-    regularRead_pool_before_successor hv hnet hR hg hb hbs hjz haR
-  · obtain ⟨B, hB, hBr, hBs, hStatus, ⟨u, hu, hEntry⟩, hFull⟩ :=
-      regularSupport_early_receipts hv hnc haEarly
-    obtain ⟨hPre, hCast⟩ := hLine B hB hBr
-    obtain ⟨hFrame, -, hBlock⟩ := regularRead_relayed_block_in_cast hv hnet hR hg hb hbs hjz
-      hQ hQb hEntry hu (hStamp B hB hBr u) hPre hCast
-    refine ⟨?_, eraseBlock B, hFrame, hBr⟩
-    apply regularRead_support_of_cast_receipts hHeads hBlocks hEnv hKeyed hSlot hbs has
-      hVote hFrame hBr hBs hStatus hBlock
-    intro hf
-    obtain ⟨P, t, hP, ht, hBind⟩ := hFull hf
-    obtain ⟨hil, hi, -⟩ := regularRead_iff.mp hR
-    obtain ⟨t', ht', hP'⟩ := readEnvelope_before_successor hv hnet hil hi hg hb hbs hjz hP ht
-    exact ⟨P, t', hP', ht', hBind⟩
-  · have hs : sp.slot Q.time = s + 1 := hSlot.symm.trans hbs
-    have hF : Goldilocks.AC.freeze sp (sp.slot Q.time) = 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
-      rw [hs]
-      unfold Goldilocks.AC.freeze
-      rw [show ((s + 1 : Nat) : Int) - 1 = s by omega]
-      rfl
-    obtain ⟨t, ht, hc⟩ := hc
-    have hHeld : c ∈ (AC.views sp A Q.frame Q.time false).held :=
-      AC.views_held_of_frozen (hs ▸ Nat.succ_ne_zero s) (by rwa [hs, Nat.add_sub_cancel])
-        (hF.symm ▸ ht) (hHeads hc)
-    exact (hca (hUnique c hHeld hck)).elim
-
-open Family in
 /-- **The genesis case of `regularRead_relayed_block_in_cast`**: a block of the genesis root is the
 genesis block, in every store from cut `0` with AC entry time `0`, so it is in the cast store
 before the freeze, and in the cast frame when the frame's finalized block is below it. -/
@@ -812,10 +744,11 @@ theorem regularRead_genesis_block_in_cast {V : Type} [Fintype V] [DecidableEq V]
   exact List.mem_singleton.mpr rfl
 
 open Family in
-/-- **`regularSupport_in_successor` for any target root**: acceptance provenance is needed only
-for a target off genesis; a genesis-root target is the genesis block, stored from cut `0`
-(`regularRead_genesis_block_in_cast`). -/
-theorem regularSupport_in_successor_any {V : Type} [Fintype V] [DecidableEq V]
+/-- A unique successor-held supporter keeps its support whenever its reader target descends from
+both finalized roots and, off genesis, has acceptance provenance; a genesis-root target is the
+genesis block, stored from cut `0` (`regularRead_genesis_block_in_cast`). The capped relay case
+would put two distinct ballots into the successor view and contradict uniqueness. -/
+theorem regularSupport_in_successor {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     {w : V} {i j s : Nat} {R Q : Tally (Fintype.card V)}
@@ -866,7 +799,9 @@ theorem regularSupport_in_successor_any {V : Type} [Fintype V] [DecidableEq V]
     intro hf
     obtain ⟨P, t, hP, ht, hBind⟩ := hFull hf
     obtain ⟨hil, hi, -⟩ := regularRead_iff.mp hR
-    obtain ⟨t', ht', hP'⟩ := readEnvelope_before_successor hv hnet hil hi hg hb hbs hjz hP ht
+    obtain ⟨t', ht', hP'⟩ := readEnvelope_before_successor hv hnet hil.le
+      (fun hf => hi (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ i) hil) hf)) hg hb hbs hjz
+      hP ht
     exact ⟨P, t', hP', ht', hBind⟩
   · have hs : sp.slot Q.time = s + 1 := hSlot.symm.trans hbs
     have hF : Goldilocks.AC.freeze sp (sp.slot Q.time) = 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
@@ -882,15 +817,15 @@ theorem regularSupport_in_successor_any {V : Type} [Fintype V] [DecidableEq V]
 
 open Classical in
 /-- The supporters of a regular majority give a strict majority of unique supporters in
-the successor view. The backward relay accounts for all held names, including merged ones.
-`p` is evaluated in the reader's frame and `q` in the voter's. -/
-theorem regularMajority_successor_cover {n : Nat} {α : Type} (R M : Declaration n α)
+the successor view, no smaller than the read's score at `p`. The backward relay accounts for all
+held names, including merged ones. `p` is evaluated in the reader's frame and `q` in the voter's. -/
+theorem regular_score_cover {n : Nat} {α : Type} (R M : Declaration n α)
     (p q : α → Prop) (hRM : ∀ a ∈ R.support, HoldsOrEquivocates M a)
     (hMR : ∀ a ∈ M.held, HoldsOrEquivocates R a)
     (hSupport : ∀ a ∈ R.support, p a.target → (∀ b ∈ M.held, b.signer = a.signer → b = a) →
       a ∈ M.support ∧ q a.target)
     (hR : R.participants.card < 2 * R.score p) :
-    ∃ S : Finset (Fin n), M.participants.card < 2 * S.card ∧
+    ∃ S : Finset (Fin n), M.participants.card < 2 * S.card ∧ R.score p ≤ S.card ∧
       ∀ k ∈ S, ∃ a ∈ M.held, a.signer = k ∧ a ∈ M.support ∧ q a.target ∧
         ∀ b ∈ M.held, b.signer = k → b = a := by
   classical
@@ -909,7 +844,14 @@ theorem regularMajority_successor_cover {n : Nat} {α : Type} (R M : Declaration
   let S := R.participants.filter fun k =>
     let own := R.held.filter fun a => a.signer = k
     if 1 < own.card then false = true else ∃ a ∈ own, a ∈ R.support ∧ p a.target
-  refine ⟨S, (Finset.card_le_card hpart).trans_lt hR, fun k hk => ?_⟩
+  have hscore : R.score p ≤ S.card := by
+    unfold Declaration.score
+    apply Finset.card_le_card
+    intro k hk
+    simp only [S, Finset.mem_filter] at hk ⊢
+    exact hk
+  refine ⟨S, (Finset.card_le_card hpart).trans_lt (hR.trans_le (by omega)), hscore,
+    fun k hk => ?_⟩
   have hs := (Finset.mem_filter.mp hk).2
   dsimp only at hs
   split at hs
@@ -931,6 +873,20 @@ theorem regularMajority_successor_cover {n : Nat} {α : Type} (R M : Declaration
         (huniq c (Finset.mem_filter.mp hc).1 (Finset.mem_filter.mp hc).2).symm
   obtain ⟨hMa, hqa⟩ := hSupport a hSa hpa huniq
   exact ⟨a, haM, rfl, hMa, hqa, huniq⟩
+
+open Classical in
+/-- `regular_score_cover` without the size of the cover. -/
+theorem regularMajority_successor_cover {n : Nat} {α : Type} (R M : Declaration n α)
+    (p q : α → Prop) (hRM : ∀ a ∈ R.support, HoldsOrEquivocates M a)
+    (hMR : ∀ a ∈ M.held, HoldsOrEquivocates R a)
+    (hSupport : ∀ a ∈ R.support, p a.target → (∀ b ∈ M.held, b.signer = a.signer → b = a) →
+      a ∈ M.support ∧ q a.target)
+    (hR : R.participants.card < 2 * R.score p) :
+    ∃ S : Finset (Fin n), M.participants.card < 2 * S.card ∧
+      ∀ k ∈ S, ∃ a ∈ M.held, a.signer = k ∧ a ∈ M.support ∧ q a.target ∧
+        ∀ b ∈ M.held, b.signer = k → b = a := by
+  obtain ⟨S, h, -, hS⟩ := regular_score_cover R M p q hRM hMR hSupport hR
+  exact ⟨S, h, hS⟩
 
 open Family in
 /-- The first successor inherits a strict majority above the confirmation. The line
@@ -985,7 +941,7 @@ theorem regularMajority_in_successor {V : Type} [Fintype V] [DecidableEq V]
     ?_ (Confirmation.deepest_spec hConfirm).1.2
   intro a ha hx hu
   obtain ⟨hSupport, hA⟩ := regularSupport_in_successor hv hnc hnet hR hg hb hbs hjz hQ hQb
-    hHeads hBlocks hEnv hKeyed hSlot ha (hEarly ha) hu (hStamp a ha hx)
+    hHeads hBlocks hEnv hKeyed hSlot ha (hEarly ha) hu (fun B hB hBr _ => hStamp a ha hx B hB hBr)
     (fun B hB hBr => regularSupport_above_castFinalized hv hnc hR hQ hQb
       (emittedAt_lt_length hv hb) hHon' hXH hXr
       (store_subset_honestBlocks hv hi hHon (fg_blocks_mono hv w (Nat.le_succ i) hB)) hBr hx hLine)

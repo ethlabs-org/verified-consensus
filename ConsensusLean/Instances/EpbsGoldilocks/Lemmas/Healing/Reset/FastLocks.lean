@@ -184,19 +184,16 @@ theorem seedCarry_iff {H σ : Nat} {b : Beacon (Fintype.card V)} : SeedCarry r H
         a.signer ∈ r.2.sel (.c1 a.slot) → σ ≤ a.slot →
         r.2.cutTime (j + 1) < slotStart r b.slot → RunExtends r S a.target := Iff.rfl
 
-/-- **A recent fast lock that is not high is comparable with the proposal** (through the reset
+/-- **A recent joint lock that is not high is comparable with the proposal** (through the reset
 seed). -/
 theorem fastLock_comparable_of_seed (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {H : Nat} {b : Beacon (Fintype.card V)}
     (hF : CommitteeHonestHalf r (b.slot - ep.k)) (hseed : SeedCarry r H (b.slot - ep.k) b)
-    {v : V} {n : Nat} (hn : n ≤ r.2.events.length) (hvn : r.2.point.HonestAt v (r.2.cutTime n))
-    (hts : r.2.cutTime n < slotStart r b.slot)
-    {l : Lock} (hl : l ∈ (Reads.atCut r v n).node.ac.locks) (hf : l.fast = true)
-    (hk : b.slot - ep.k ≤ l.slot) (hlow : ¬ HighAt r H l.target.root) :
+    {l : Lock} {n : Nat} (hJ : JointLock r (b.slot - ep.k) l n) (hn : n ≤ r.2.events.length)
+    (hts : r.2.cutTime n < slotStart r b.slot) (hk : b.slot - ep.k ≤ l.slot)
+    (hlow : ¬ HighAt r H l.target.root) :
     NodesComparable r ⟨b.root, .pending⟩ l.target := by
   obtain ⟨S, hSH, hSb, hSa⟩ := hseed
-  have hJ : JointLock r (b.slot - ep.k) l n :=
-    jointLock_iff.mpr (Or.inl (honestFastLock_iff.mpr ⟨hn, v, hvn, hl, hf, hk⟩))
   obtain ⟨⟨R, hR, hRr⟩, a, j, hj, ha, has, hext, hah, hseat⟩ :=
     refinedCountedBefore_of_run_horizon hv hF l n hJ
   have hjn : r.2.cutTime (j + 1) ≤ r.2.cutTime n :=
@@ -229,7 +226,8 @@ theorem fastLocksComparable_of_high (hv : (epbsSystem ep V).Valid r)
   intro v n hn hvn hts l hl hf hk
   by_cases hH : HighAt r H l.target.root
   · exact hhigh v n hn hvn hts l hl hf hk hH
-  · exact fastLock_comparable_of_seed hv hnc hF hseed hn hvn hts hl hf hk hH
+  · exact fastLock_comparable_of_seed hv hnc hF hseed (jointLock_iff.mpr
+      (Or.inl (honestFastLock_iff.mpr ⟨hn, v, hvn, hl, hf, hk⟩))) hn hts hk hH
 
 /-- **Honest proposals extend recent fast locks, from high-only older carries.** Non-high locks go
 through the reset seed (`fastLocksComparable_of_high`); high locks two or more slots old through

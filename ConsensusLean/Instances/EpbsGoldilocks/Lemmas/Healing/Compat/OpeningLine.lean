@@ -95,11 +95,8 @@ theorem highTargetsOnLine_of_heads {g a z : Time} {j : Nat} {Q : Beacon (Fintype
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]; ring]
       linarith only [h1, hKt, hΔ]
     have hsl := emittedAt_slot_le hv hc hbefore
-    obtain ⟨F, -, hext⟩ := runExtends_iff.mp
-      (hNext c' jc hc hcH (emittedAt_seated hv hc) hcs' hsl)
-    obtain ⟨C, hC, hCr, hQC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hinj hQH hext
-    obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
-    exact Or.inr hQC
+    exact Or.inr (honest_anc_of_runExtends hv hnc
+      (hNext c' jc hc hcH (emittedAt_seated hv hc) hcs' hsl) hQH rfl hT hTr)
   exact hTL
 
 /-- **`FinalOpeningLine` from `FinalOpeningHeads`** (`highTargetsOnLine_of_heads`, with the

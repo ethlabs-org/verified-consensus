@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
@@ -136,25 +137,6 @@ theorem honest_seat_casts_by (hv : (epbsSystem ep V).Valid r) {g : Time}
   rw [← hcut]
   exact ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
     (j + 1) (i + 1) (by omega) hil
-
-open Classical in
-/-- An honest-majority committee has a horizon-honest seat. -/
-theorem exists_honest_seat (hv : (epbsSystem ep V).Valid r) {σ s : Nat}
-    (hF : CommitteeHonestHalf r σ) (hs : σ ≤ s) (hsh : 4 * r.1.ΔAC * s ≤ r.2.horizon)
-    (hn : 0 < Fintype.card V) :
-    ∃ k ∈ r.2.sel (.c1 s), r.2.point.HonestAt (r.2.key k) r.2.horizon := by
-  have hM := committeeHonestHalf_iff.mp hF s hs hsh
-  have hcard : (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-    change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
-  have hpos : 0 < min (Fintype.card V) ep.headSeats := lt_min hn ep.headSeats_pos
-  by_contra! hall
-  have hf : ((r.2.sel (.c1 s)).filter fun k =>
-      ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon) = r.2.sel (.c1 s) :=
-    Finset.filter_true_of_mem hall
-  rw [hf, hcard] at hM
-  omega
 
 /-- **The old reset origin is below the unanimous opening**. Inputs: Joint's named carry step
 `JointCarryStep` and the committee bound `CommitteeHonestHalf` from the reset cut's slot. -/

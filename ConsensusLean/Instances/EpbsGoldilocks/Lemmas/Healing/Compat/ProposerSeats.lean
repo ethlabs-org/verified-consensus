@@ -2,27 +2,14 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastStatus
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Votes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Settlement
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.Positivity
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalLocks
@@ -177,10 +164,7 @@ theorem proposerStatusCover_of_seatSupport (hv : (epbsSystem ep V).Valid r) {i :
     have h := (Compat.seated_iff.mp (Compat.seated_atCut hv v (i + 1))).2 _ hu
     rw [has] at h
     exact h
-  have hcard : seats.card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-    change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
+  have hcard : seats.card = min (Fintype.card V) ep.headSeats := Compat.headCommittee_card hv s
   have hstart : 4 * r.1.ΔAC * s ≤ r.2.horizon := by
     have hΔ : 0 ≤ 4 * r.1.ΔAC := Int.mul_nonneg (by decide) r.1.ΔAC_pos.le
     have h1 : (4 * r.1.ΔAC * s : Time) ≤ t := by
@@ -266,10 +250,7 @@ theorem proposer_view_supports_honest_cast_of_tick (hv : (epbsSystem ep V).Valid
   have hCs : (4 * r.1.ΔAC * c : Time) = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
     rw [hs]; push_cast; ring
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * c := by positivity
-  have hcutH : r.2.cutTime (i + 1) ≤ r.2.horizon := by
-    change evtTime r i ≤ _
-    rw [evtTime_of_getElem (List.getElem?_eq_getElem hil)]
-    exact (hv.in_horizon _ (List.getElem_mem hil)).2
+  have hcutH : r.2.cutTime (i + 1) ≤ r.2.horizon := (evtTime_bounds hv hil).2
   -- the cast in the proposal's read pool
   have emitted : ∀ c : HeadVote (Fintype.card V), c.signer = a.signer → c.slot = a.slot →
       ∀ u, (c, u) ∈ L.node.ac.heads → c = a := by
@@ -302,10 +283,8 @@ theorem proposer_view_supports_honest_cast_of_tick (hv : (epbsSystem ep V).Valid
       (r.2.stateBefore i y).seen⟩ (blocks_erased hv y i)
   have hrecB : ∀ e ∈ (Reads.atCut r y i).node.ac.blocks, e ∈ L.node.ac.blocks := hrec.1
   have hrecE : ∀ e ∈ (Reads.atCut r y i).node.ac.envelopes, e ∈ L.node.ac.envelopes := hrec.2
-  have hfg : L.node.fg = (Reads.atCut r y i).node.fg := by
-    have h := proposalRead_fg_eq_atCut r y i s
-    rw [show slotStart r (s + 1) = 4 * r.1.ΔAC * c by rw [hs]; rfl] at h
-    exact h
+  have hfg : L.node.fg = (Reads.atCut r y i).node.fg :=
+    proposalRead_fg_of_pos r y i (by omega)
   have hFD : (Reads.atCut r y i).node.fg.Anc (Reads.atCut r y i).node.fg.F D :=
     store_anc_of_held_anc (heldBlocks_coherent hv hnc)
       ((hFB D (hxH hD) hDr).mono honestBlocks_subset_held) hDk
@@ -418,10 +397,8 @@ theorem proposerSeatSupport_of_casts (hv : (epbsSystem ep V).Valid r)
   -- the run ancestry moves into the proposer's frame, the store at the cut before the event
   set y := r.2.key C.proposer
   have hil : i < r.2.events.length := hcall.1
-  have hfg : L.node.fg = (Reads.atCut r y i).node.fg := by
-    have h := proposalRead_fg_eq_atCut r y i s
-    rw [show slotStart r (s + 1) = 4 * r.1.ΔAC * C.slot by rw [hs]; rfl] at h
-    exact h
+  have hfg : L.node.fg = (Reads.atCut r y i).node.fg :=
+    proposalRead_fg_of_pos r y i (by omega)
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hyi : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hy (r.2.point.faultyAt_mono
     (hmono i (i + 1) (Nat.le_succ i) hil) hf)
@@ -502,10 +479,8 @@ theorem proposerStatusCover_of_casts (hv : (epbsSystem ep V).Valid r)
   obtain ⟨-, qp, hqp, -, hpk, -⟩ := proposed_walk_read hC hpos
   have hlocks := (walkInput_of_proposal_locks hv hs hC hqp hpk hF (hti ▸ hy)).2
   have hfg : (proposalRead ep r i y (4 * r.1.ΔAC * C.slot)).node.fg =
-      (Reads.atCut r y i).node.fg := by
-    have h := proposalRead_fg_eq_atCut r y i s
-    rw [show slotStart r (s + 1) = 4 * r.1.ΔAC * C.slot by rw [hs]; rfl] at h
-    exact h
+      (Reads.atCut r y i).node.fg :=
+    proposalRead_fg_of_pos r y i (by omega)
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hyi : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hy (r.2.point.faultyAt_mono
     (hmono i (i + 1) (Nat.le_succ i) hil) hf)

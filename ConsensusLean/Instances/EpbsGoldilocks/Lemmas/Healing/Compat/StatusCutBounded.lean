@@ -283,12 +283,8 @@ theorem statusLockNoSplit_of_sources_by_comp (hv : (epbsSystem ep V).Valid r)
       · exact key l₀.target h ⟨B, hB, .refl⟩
       · exact key L.target ⟨B, hB, .refl⟩ h
     have hjLz := (cutTime_le hv (by omega : jL + 1 ≤ j + 1) hi).trans hjz
-    have hl₀a : RunExtends r l₀.target aL.target := by
-      by_cases hp : l₀.target.status = .pending
-      · obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hab₀
-        have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT aL.target.status
-        rwa [hRr, hTr, ← hp] at h
-      · exact statusPrior_iff.mp hprior l₀ j hQ₀ hp aL jL hjL haL hjLz (by omega) hab₀
+    have hl₀a : RunExtends r l₀.target aL.target := runExtends_of_ballotAbove hv hnc hab₀ fun hp =>
+      statusPrior_iff.mp hprior l₀ j hQ₀ hp aL jL hjL haL hjLz (by omega) hab₀
     exact key aL.target hLaL hl₀a
 
 end Consensus.EpbsGoldilocks

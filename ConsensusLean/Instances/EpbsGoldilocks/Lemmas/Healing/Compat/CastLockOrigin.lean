@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -112,27 +113,45 @@ theorem castSlot_confirmation_earlier_support (hv : (epbsSystem ep V).Valid r)
   exact ⟨b, k, hkj, hbE, hbslot,
     runExtends_of_tally hv hi (fun hf => hy (r.2.point.faultyAt_mono ht hf)) hp (hsupp b hb).2⟩
 
+/-- **The lock origins of a cast state**: each lock is below an earlier ballot of the cast slot,
+or below a recorded confirmation of a strictly older slot by an honest writer, whose lock was
+held at the cast's cut (same slot, kind and expiry) or written in the cast's own event. -/
+def CastLockOrigins (r : (epbsSystem ep V).Run) (v : V) (j : Nat) (a : HeadVote (Fintype.card V))
+    (A : State (Fintype.card V)) : Prop :=
+  ∀ l ∈ A.locks,
+    (∃ b k, k < j ∧ EmittedAt r b k ∧ b.slot = a.slot ∧ RunExtends r l.target b.target) ∨
+    (l.slot < a.slot ∧ ∃ i p x, WrittenBy r l (j + 1) v i p x ∧
+      (p.kind = .regular → l.slot + 2 ≤ a.slot) ∧ (p.kind = .optimistic → l.fast = true) ∧
+      ((∃ l₀ ∈ (Reads.atCut r v j).node.ac.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧
+        l₀.expiry = l.expiry ∧ LocalExtends (Reads.atCut r v (j + 1)) l.target l₀.target) ∨
+        i = j))
+
+theorem castLockOrigins_iff {v : V} {j : Nat} {a : HeadVote (Fintype.card V)}
+    {A : State (Fintype.card V)} : CastLockOrigins r v j a A ↔
+    ∀ l ∈ A.locks,
+      (∃ b k, k < j ∧ EmittedAt r b k ∧ b.slot = a.slot ∧ RunExtends r l.target b.target) ∨
+      (l.slot < a.slot ∧ ∃ i p x, WrittenBy r l (j + 1) v i p x ∧
+        (p.kind = .regular → l.slot + 2 ≤ a.slot) ∧ (p.kind = .optimistic → l.fast = true) ∧
+        ((∃ l₀ ∈ (Reads.atCut r v j).node.ac.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧
+          l₀.expiry = l.expiry ∧ LocalExtends (Reads.atCut r v (j + 1)) l.target l₀.target) ∨
+          i = j)) := Iff.rfl
+
 open Classical in
-/-- **Cast lock origin split.** On the actual walk input, each lock is below an earlier
-ballot of the cast slot or below a recorded confirmation of a strictly older slot. -/
-theorem walkInput_of_head_cast_lock_origins (hv : (epbsSystem ep V).Valid r)
+/-- **Cast state with lock origins.** The state an emitted HEAD reads has each lock below an
+earlier ballot of the cast slot or below a recorded confirmation of a strictly older slot. -/
+theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
     (hy : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     (hF : 2 * ((r.2.sel (.c1 a.slot)).filter
       (fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon)).card <
       min (Fintype.card V) ep.headSeats) :
-    let sp := Family.params (Reads.atCut r v j)
-    ∃ A, WalkInput sp q false A ∧ ∀ l ∈ A.locks,
-      (∃ b k, k < j ∧ EmittedAt r b k ∧ b.slot = a.slot ∧ RunExtends r l.target b.target) ∨
-      (l.slot < a.slot ∧ ∃ i p x, WrittenBy r l (j + 1) v i p x ∧
-        (p.kind = .regular → l.slot + 2 ≤ a.slot) ∧ (p.kind = .optimistic → l.fast = true) ∧
-        ((∃ l₀ ∈ (Reads.atCut r v j).node.ac.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧
-          l₀.expiry = l.expiry ∧ LocalExtends (Reads.atCut r v (j + 1)) l.target l₀.target) ∨
-          i = j)) := by
-  intro sp
-  obtain ⟨A, hOwn, -, -, -, -, -, -, hA, hPool, -, -, -, -, -, -, -, -, -, hOrigin, -⟩ :=
-    walkInput_of_head_cast_locks_own hv hq ha hy
+    ∃ A, CastState r v j q a A ∧ CastLockOrigins r v j a A := by
+  let sp := Family.params (Reads.atCut r v j)
+  obtain ⟨A, hOwn, hK, h1, h2, h3, h4, h5, hA, hPool, h7, h8, h9, h10, h11, h12, h13, h14,
+    -, hOrigin, -⟩ := walkInput_of_head_cast_locks_own hv hq ha hy
+  have hCS : CastState r v j q a A := castState_iff.mpr
+    ⟨hK, h1, h2, h3, h4, h5, hA, hPool, h7, h8, h9, h10, h11, h12, h13, h14⟩
   obtain ⟨e, he, -⟩ := cast_event r hv hq ha
   have hj := (List.getElem?_eq_some_iff.mp he).1
   obtain ⟨-, -, -, hhi⟩ := head_cast_sends hv hq ha
@@ -179,7 +198,7 @@ theorem walkInput_of_head_cast_lock_origins (hv : (epbsSystem ep V).Valid r)
     ⟨writtenBy_iff.mpr ⟨by omega, hij.trans_lt hj,
       fun hf => hy (r.2.point.faultyAt_mono (evtTime_mono hv hij hj) hf),
       hp, hs, hpool, hc, hpath⟩, fun hr => hs ▸ (bound hij hp hc).2 hr⟩
-  refine ⟨A, hA, fun l hl => ?_⟩
+  refine ⟨A, hCS, fun l hl => ?_⟩
   rcases hOrigin l hl with ⟨l₀, hl₀, hs₀, hf₀, hexp, hpath⟩ |
     ⟨p, hp, hps, hfast, ⟨x, hc, hpath⟩, -, hpool⟩
   · obtain ⟨i, hij, p, hp, hps, hpool, hfast, x, hc, hx⟩ := writer_atCut v j l₀ hl₀

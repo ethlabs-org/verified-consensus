@@ -174,12 +174,9 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
       hinj hgeo hext hR hRr hRF.2 L' hL'H hX'r hFL'⟩
   · -- `l'.target ⪯ L.target` puts `L'` below `R`, against `R ≺ F ⪯ L'`
     exfalso
-    obtain ⟨B₀, -, hext⟩ := runExtends_iff.mp h
-    obtain ⟨C, hC, hCr, hLC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hinj hL'H
-      (i := l'.target.status) (y := L.target) (by rw [hX'r]; exact hext)
-    obtain rfl : C = R := hinj hC hR (hCr.trans hRr.symm)
-    have h1 := slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hgeo hLC
-    have h2 := slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hgeo hFL'
+    have h1 := slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, st.F, ∅⟩) hgeo
+      (honest_anc_of_runExtends hv hnc h hL'H hX'r hR hRr)
+    have h2 := slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, st.F, ∅⟩) hgeo hFL'
     omega
 
 end Consensus.EpbsGoldilocks

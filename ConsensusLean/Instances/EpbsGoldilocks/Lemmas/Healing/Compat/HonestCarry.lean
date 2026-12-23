@@ -17,24 +17,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **The ballot carry from its beacon and status parts.** In a valid run without excuse, a lock
-target `x` is extended by a ballot `c` above `x`'s root, when `x` is PENDING or the status carry
-holds for `c`. -/
-theorem runExtends_of_ballotAbove (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {x : Node} {c : HeadVote (Fintype.card V)}
-    (hBA : BallotAbove r x.root c)
-    (hStatus : x.status ≠ .pending → RunExtends r x c.target) : RunExtends r x c.target := by
-  by_cases hx : x.status = .pending
-  · obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hBA
-    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
-    have hx' : (⟨R.root, .pending⟩ : Node) = x := by
-      obtain ⟨xr, xs⟩ := x
-      change xs = .pending at hx
-      rw [hRr, hx]
-    have hc' : (⟨T.root, c.target.status⟩ : Node) = c.target := by rw [hTr]
-    rwa [hx', hc'] at h
-  · exact hStatus hx
-
 /-- **The honest ballot carry of a lock**: every horizon-honest slot-`s` ballot emitted by `z` is
 above `L`'s root (`hBA`), and, for a FULL or EMPTY target, the status carry of a family `Q` holding
 `L` (`statusCarry_all`'s conclusion, `hCarryAll`) applies. Then every such ballot extends

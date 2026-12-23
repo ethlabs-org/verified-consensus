@@ -1,27 +1,10 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastLockOrigin
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowWarmCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastLockOrigin
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
@@ -42,118 +25,6 @@ namespace Consensus.EpbsGoldilocks
 open Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- **The lock origins of a cast state**: each lock is below an earlier ballot of the cast slot,
-or below a recorded confirmation of a strictly older slot by an honest writer, whose lock was
-held at the cast's cut (same slot, kind and expiry) or written in the cast's own event. -/
-def CastLockOrigins (r : (epbsSystem ep V).Run) (v : V) (j : Nat) (a : HeadVote (Fintype.card V))
-    (A : State (Fintype.card V)) : Prop :=
-  ∀ l ∈ A.locks,
-    (∃ b k, k < j ∧ EmittedAt r b k ∧ b.slot = a.slot ∧ RunExtends r l.target b.target) ∨
-    (l.slot < a.slot ∧ ∃ i p x, WrittenBy r l (j + 1) v i p x ∧
-      (p.kind = .regular → l.slot + 2 ≤ a.slot) ∧ (p.kind = .optimistic → l.fast = true) ∧
-      ((∃ l₀ ∈ (Reads.atCut r v j).node.ac.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧
-        l₀.expiry = l.expiry ∧ LocalExtends (Reads.atCut r v (j + 1)) l.target l₀.target) ∨
-        i = j))
-
-theorem castLockOrigins_iff {v : V} {j : Nat} {a : HeadVote (Fintype.card V)}
-    {A : State (Fintype.card V)} : CastLockOrigins r v j a A ↔
-    ∀ l ∈ A.locks,
-      (∃ b k, k < j ∧ EmittedAt r b k ∧ b.slot = a.slot ∧ RunExtends r l.target b.target) ∨
-      (l.slot < a.slot ∧ ∃ i p x, WrittenBy r l (j + 1) v i p x ∧
-        (p.kind = .regular → l.slot + 2 ≤ a.slot) ∧ (p.kind = .optimistic → l.fast = true) ∧
-        ((∃ l₀ ∈ (Reads.atCut r v j).node.ac.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧
-          l₀.expiry = l.expiry ∧ LocalExtends (Reads.atCut r v (j + 1)) l.target l₀.target) ∨
-          i = j)) := Iff.rfl
-
-open Classical in
-/-- **Cast state with lock origins.** One state is both the cast state of an emitted HEAD and a
-walk input whose locks are each below an earlier ballot of the cast slot or below a recorded
-confirmation of a strictly older slot (`walkInput_of_head_cast_lock_origins` on the same
-witness). -/
-theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
-    {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
-    (hy : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
-    (hF : 2 * ((r.2.sel (.c1 a.slot)).filter
-      (fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon)).card <
-      min (Fintype.card V) ep.headSeats) :
-    ∃ A, CastState r v j q a A ∧ CastLockOrigins r v j a A := by
-  let sp := Family.params (Reads.atCut r v j)
-  obtain ⟨A, hOwn, hK, h1, h2, h3, h4, h5, hA, hPool, h7, h8, h9, h10, h11, h12, h13, h14,
-    -, hOrigin, -⟩ := walkInput_of_head_cast_locks_own hv hq ha hy
-  have hCS : CastState r v j q a A := castState_iff.mpr
-    ⟨hK, h1, h2, h3, h4, h5, hA, hPool, h7, h8, h9, h10, h11, h12, h13, h14⟩
-  obtain ⟨e, he, -⟩ := cast_event r hv hq ha
-  have hj := (List.getElem?_eq_some_iff.mp he).1
-  obtain ⟨-, -, -, hhi⟩ := head_cast_sends hv hq ha
-  have hsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hj) hy
-  have toRun {x y : Node} (h : LocalExtends (Reads.atCut r v (j + 1)) x y) : RunExtends r x y :=
-    runExtends_of_local hsub (hsub (Goldilocks.Store.cache_invariants _ _ _ _
-      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (j + 1))).1).1) h
-  have bound {i : Nat} (hij : i ≤ j) {p : Tally (Fintype.card V)}
-      (hp : p ∈ Reads.talliesAt r v i) {x : Node} (hc : Compat.Confirms sp p x) :
-      p.slot ≤ a.slot ∧ (p.kind = .regular → p.slot + 2 ≤ a.slot) := by
-    have hi := hij.trans_lt hj
-    have hΔ : (0 : Time) < r.1.ΔAC := r.1.ΔAC_pos
-    have ht := evtTime_mono hv hij hj
-    rcases Compat.confirms_iff.mp hc with ⟨hr, -⟩ | ⟨ho, -⟩
-    · obtain ⟨-, -, -, hpt, B, hB, -⟩ := Family.regular_event hv v hp hr
-      have hpr := (AC.regTally_iff.mp hB).1
-      change p.time = 4 * r.1.ΔAC * (p.slot + 1 : Nat) + 2 * r.1.ΔAC at hpr
-      have hgap : p.slot + 2 ≤ a.slot := by
-        by_contra hn
-        have hle : (a.slot : Int) ≤ (p.slot : Int) + 1 := by omega
-        have hm := Int.mul_le_mul_of_nonneg_left hle (show 0 ≤ 4 * r.1.ΔAC by positivity)
-        push_cast at hpr
-        linarith only [hpr, hpt, ht, hhi, hm, hΔ]
-      exact ⟨by omega, fun _ => hgap⟩
-    · refine ⟨?_, fun hr => by rw [ho] at hr; cases hr⟩
-      by_contra hn
-      have hle : (a.slot : Int) + 1 ≤ p.slot := by omega
-      have hm := Int.mul_le_mul_of_nonneg_left hle (show 0 ≤ 4 * r.1.ΔAC by positivity)
-      rw [Int.mul_add, Int.mul_one] at hm
-      have hps := (AC.optTally_iff.mp (Family.optimistic_event hv v hp ho)).1
-      have hpt := (tally_frame_retained r.2 hv v i hi p hp).1
-      have h0 := (hv.in_horizon _ (List.mem_of_getElem? (List.getElem?_eq_getElem hi))).1
-      rw [← evtTime_of_getElem (List.getElem?_eq_getElem hi)] at h0
-      rw [hpt] at hps
-      let spi := Family.params (Reads.atCut r v i)
-      have hts := (ProtocolBlocks.ts_le_iff_le_slot spi h0 p.slot).mpr
-        (Int.ofNat_le.mpr hps.le)
-      change 4 * r.1.ΔAC * p.slot ≤ evtTime r i at hts
-      linarith only [hts, ht, hhi, hm, hΔ]
-  have older {l : Lock} {i : Nat} (hij : i ≤ j) {p : Tally (Fintype.card V)}
-      (hp : p ∈ Reads.talliesAt r v i) (hs : p.slot = l.slot) (hpool : ReadPooled r v i p)
-      {x : Node} (hc : Compat.Confirms sp p x) (hpath : RunExtends r l.target x) :
-      WrittenBy r l (j + 1) v i p x ∧ (p.kind = .regular → l.slot + 2 ≤ a.slot) :=
-    ⟨writtenBy_iff.mpr ⟨by omega, hij.trans_lt hj,
-      fun hf => hy (r.2.point.faultyAt_mono (evtTime_mono hv hij hj) hf),
-      hp, hs, hpool, hc, hpath⟩, fun hr => hs ▸ (bound hij hp hc).2 hr⟩
-  refine ⟨A, hCS, fun l hl => ?_⟩
-  rcases hOrigin l hl with ⟨l₀, hl₀, hs₀, hf₀, hexp, hpath⟩ |
-    ⟨p, hp, hps, hfast, ⟨x, hc, hpath⟩, -, hpool⟩
-  · obtain ⟨i, hij, p, hp, hps, hpool, hfast, x, hc, hx⟩ := writer_atCut v j l₀ hl₀
-    have hps' := hps.trans hs₀
-    have hpath' := toRun (hpath.trans (hx.mono (store_grows_atCut_succ v)))
-    rcases (bound hij.le hp hc).1.lt_or_eq with hlt | hEq
-    · obtain ⟨hw, hg⟩ := older hij.le hp hps' hpool hc hpath'
-      exact Or.inr ⟨hps' ▸ hlt, i, p, x, hw, hg, hf₀ ▸ hfast,
-        Or.inl ⟨l₀, hl₀, hs₀, hf₀, hexp, hpath⟩⟩
-    · obtain ⟨b, k, hk, hb, hbs, hbx⟩ := castSlot_confirmation_earlier_support hv hq ha hy
-        hij.le hp hEq hc hF (fun _ h => h) (fun heq => (hij.ne heq).elim)
-        (fun b hb => (readPooled_iff.mp hpool) b (Finset.mem_union_right _ hb))
-      exact Or.inl ⟨b, k, hk, hb, hbs, runExtends_trans hpath' hbx⟩
-  · rcases (bound le_rfl hp hc).1.lt_or_eq with hlt | hEq
-    · have hpool' : ReadPooled r v j p := readPooled_iff.mpr fun b hb => by
-        obtain ⟨hbs, u, hu⟩ := hpool b hb
-        exact ⟨hbs, u, hPool hu⟩
-      obtain ⟨hw, hg⟩ := older le_rfl hp hps hpool' hc (toRun hpath)
-      exact Or.inr ⟨hps ▸ hlt, j, p, x, hw, hg, hfast, Or.inr rfl⟩
-    · obtain ⟨b, k, hk, hb, hbs, hbx⟩ := castSlot_confirmation_earlier_support hv hq ha hy
-        le_rfl hp hEq hc hF hPool (fun _ => hOwn)
-        (fun b hb => hpool b (Finset.mem_union_right _ hb))
-      exact Or.inl ⟨b, k, hk, hb, hbs, runExtends_trans (toRun hpath) hbx⟩
 
 /-- A retained label with a writer in the preceding slot is comparable with the
 PENDING source: the writer's earlier counted ballot, or same-slot writer comparison,
@@ -282,7 +153,7 @@ theorem firstClipFor_heldSlow {g z : Time} {s₀ : Nat} (hh : RunHealthy r g)
     runExtends_of_local hsub (hsub (Goldilocks.Store.cache_invariants _ _ _ _
       (AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key a.signer) (j + 1))).1).1) h
   have hc1 : NodesComparable r ⟨l.target.root, .pending⟩ l₁.target := by
-    rcases hOrigins l₁ hl₁ with ⟨b, i, hi, hb, hbs, hExt⟩ |
+    rcases castLockOrigins_iff.mp hOrigins l₁ hl₁ with ⟨b, i, hi, hb, hbs, hExt⟩ |
       ⟨-, i, p, x, hw, -, -, ⟨L0, hL0, hsL, -, hexpL, hloc⟩ | hij⟩
     · exact nodesComparable_of_common hv hnc (ballotAbove_pending hv hnc
         (hprior b i hi hb (by omega))) hExt
@@ -420,7 +291,7 @@ theorem anchor_of_firstClip {g z : Time} {s₀ : Nat}
     intro old hold hkeep _ hOldRoot
     rw [← hslot] at hkeep
     have hc : NodesComparable r ⟨l.target.root, .pending⟩ old.target := by
-      rcases hOrigins old hold with ⟨b, i, hi, hb, hbs, hExt⟩ |
+      rcases castLockOrigins_iff.mp hOrigins old hold with ⟨b, i, hi, hb, hbs, hExt⟩ |
         ⟨hs, i, p, x, hw, hgap, hfast, -⟩
       · exact nodesComparable_of_common hv hnc (ballotAbove_pending hv hnc
           (hprior b i hi hb (by omega))) hExt

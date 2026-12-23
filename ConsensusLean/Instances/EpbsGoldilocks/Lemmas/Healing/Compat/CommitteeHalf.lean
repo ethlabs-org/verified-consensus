@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 
@@ -22,50 +23,9 @@ variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-open Classical in
-/-- **Healthy bounds each HEAD committee at its slot start**: Healthy's committee clause at
-`ts s` (where the participation committee is slot `s`'s HEAD committee) counts fewer than half
-of its seats faulty by the horizon. -/
-theorem seatHonestMajority_at_slotStart {g : Time}
-    (hH : HealthyFor r g)
-    {s : Nat} (hg : max g 0 ≤ 4 * r.1.ΔAC * s)
-    (hz : 4 * r.1.ΔAC * s ≤ r.2.horizon) : SeatHonestMajority r s := by
-  rw [seatHonestMajority_iff]
-  intro hne
-  have hK := hH.committee (4 * r.1.ΔAC * s) hg hz
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hd : ((4 * r.1.ΔAC * s) / (4 * r.1.ΔAC)).toNat = s := by
-    rw [Int.mul_ediv_cancel_left _ (by linarith)]
-    simp
-  have hsel : (epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r)
-      (4 * r.1.ΔAC * s) = (r.2.sel (.c1 s)).map r.2.key.toEmbedding := by
-    change (Model.sysExternal epbsSchema (epbsFamily ep) V).selected r.1 (r.2.key, r.2.sel) _ = _
-    simp only [Model.sysExternal]
-    have hp : (Model.protoOf (epbsFamily ep) r.1).participationRole
-        (4 * r.1.ΔAC * s) = some (Role.c1 s) := by
-      change some (Role.c1 ((4 * r.1.ΔAC * s) / (4 * (Model.pubOf r.1).ΔAC)).toNat) = _
-      rw [show (Model.pubOf r.1).ΔAC = r.1.ΔAC from rfl, hd]
-    rw [hp]
-  have hβ : (epbsContract ep).params.βK = 1 / 2 := rfl
-  rw [hsel, hβ] at hK
-  change (_ → ((r.2.point.faultyAt r.2.horizon ∩ _).card : ℚ) < _) at hK
-  have hK := hK hne.map
-  have hcard : (r.2.point.faultyAt r.2.horizon ∩ (r.2.sel (.c1 s)).map r.2.key.toEmbedding).card =
-      ((r.2.sel (.c1 s)).filter fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card := by
-    rw [Finset.inter_comm, ← Finset.filter_mem_eq_inter, Finset.filter_map, Finset.card_map]
-    congr 1
-    apply Finset.filter_congr
-    intro k _
-    simp [EnvPoint.HonestAt]
-  rw [hcard, Finset.card_map] at hK
-  have hK' : (2 : ℚ) * ((r.2.sel (.c1 s)).filter
-      fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card < (r.2.sel (.c1 s)).card := by
-    linarith
-  exact_mod_cast hK'
-
 /-- **Fewer than half of each HEAD committee from the GST's slot on is faulty** (Healthy alone):
 for `σ` with `g ≤ ts σ`, every slot `s ≥ σ` starting within the horizon has fewer than half of
-its HEAD committee faulty by the horizon (`seatHonestMajority_at_slotStart`). -/
+its HEAD committee faulty by the horizon (`seatHonestMajority_at` at the slot start). -/
 theorem committeeHonestHalf_of_healthy_gst (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     {g : Time}
     (hH : HealthyFor r g)
@@ -73,17 +33,14 @@ theorem committeeHonestHalf_of_healthy_gst (hv : (epbsSystem ep V).Valid r) [Non
   rw [committeeHonestHalf_iff]
   intro s hs hsh
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hcard : (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-    change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
+  have hcard := Compat.headCommittee_card hv s
   have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
     rw [hcard]; exact lt_min Fintype.card_pos ep.headSeats_pos)
   have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
     mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
   have hs0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hM := seatHonestMajority_iff.mp (seatHonestMajority_at_slotStart hH (s := s)
-    (max_le (by linarith) hs0) hsh) hne
+  have hM := seatHonestMajority_iff.mp (seatHonestMajority_at hH (s := s) le_rfl
+    (by linarith) (max_le (by linarith) hs0) hsh) hne
   rw [hcard] at hM
   exact hM
 
@@ -138,6 +95,22 @@ theorem committeeHonestHalf_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
 theorem CommitteeHonestHalf.mono {σ σ' : Nat} (h : CommitteeHonestHalf r σ) (hσ : σ ≤ σ') :
     CommitteeHonestHalf r σ' :=
   committeeHonestHalf_iff.mpr fun s hs hsh => committeeHonestHalf_iff.mp h s (hσ.trans hs) hsh
+
+open Classical in
+/-- An honest-majority committee has a horizon-honest seat. -/
+theorem exists_honest_seat (hv : (epbsSystem ep V).Valid r) {σ s : Nat}
+    (hF : CommitteeHonestHalf r σ) (hs : σ ≤ s) (hsh : 4 * r.1.ΔAC * s ≤ r.2.horizon)
+    (hn : 0 < Fintype.card V) :
+    ∃ k ∈ r.2.sel (.c1 s), r.2.point.HonestAt (r.2.key k) r.2.horizon := by
+  have hM := committeeHonestHalf_iff.mp hF s hs hsh
+  have hcard := Compat.headCommittee_card hv s
+  have hpos : 0 < min (Fintype.card V) ep.headSeats := lt_min hn ep.headSeats_pos
+  by_contra! hall
+  have hf : ((r.2.sel (.c1 s)).filter fun k =>
+      ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon) = r.2.sel (.c1 s) :=
+    Finset.filter_true_of_mem hall
+  rw [hf, hcard] at hM
+  omega
 
 end Consensus.EpbsGoldilocks
 

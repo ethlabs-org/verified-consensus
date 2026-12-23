@@ -159,10 +159,8 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     obtain ⟨hP, a, j, hj, ha, hs, hx, -⟩ := hCount L n hL
     exact ⟨hP, a, j, hj, ha, hs, hx⟩
   have hCH : CountedHonest r Q := countedHonest_iff.mpr fun L n hL => by
-    obtain ⟨⟨P, hP, hPr⟩, a, j, hj, ha, hs, ⟨F, -, hx⟩, hh⟩ := hCount L n hL
-    have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
-    obtain ⟨T, hT, hTr, hPT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hinj hP
-      (i := L.target.status) (y := a.target) (by rw [hPr]; exact hx)
+    obtain ⟨⟨P, hP, hPr⟩, a, j, hj, ha, hs, hx, hh⟩ := hCount L n hL
+    obtain ⟨T, hT, hTr, hPT⟩ := anc_of_runExtends hv hnc hP hPr hx
     exact ⟨a, j, hj, ha, hs, ballotAbove_iff.mpr ⟨P, hP, hPr, T, hT, hTr, hPT⟩, hh⟩
   have hBA := ballotAbove_of_boundedHighSource hv hnc hD
   have hDom := statusDomainInput_of_drained_by hv hnc hD hC hCH hS

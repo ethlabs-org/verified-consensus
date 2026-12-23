@@ -8,40 +8,16 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameS
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDrained
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastLockOrigin
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastRows
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerStatusLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RegularSource
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarryLater
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusAnchor
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusChoice
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusHonestCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -167,16 +143,10 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
     have hs : l.slot < b.slot := by omega
     have hj := hjt.trans (htime ▸ hz)
     have hAbove := ballotAbove_of_slow hv hnc hd hσ hl hm hf b j he hj hs
-    by_cases hp : l.target.status = .pending
-    · obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hAbove
-      have hx : l.target = ⟨R.root, .pending⟩ := by rw [hRr, ← hp]
-      have ht : b.target = ⟨T.root, b.target.status⟩ := by rw [hTr]
-      rw [hx, ht]
-      exact runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT b.target.status
-    · by_cases hHigh : HighAt r rh l.target.root
-      · exact slowHighCarry_of_drained_resetHigh hv hnc hd hσreset hl hm hf hp hHigh
-          b j he hj hs
-      · exact slowStatus_of_not_high hv hnc hd hσ hl hm hf hHigh b j he hj hs
+    refine runExtends_of_ballotAbove hv hnc hAbove fun hp => ?_
+    by_cases hHigh : HighAt r rh l.target.root
+    · exact slowHighCarry_of_drained_resetHigh hv hnc hd hσreset hl hm hf hp hHigh b j he hj hs
+    · exact slowStatus_of_not_high hv hnc hd hσ hl hm hf hHigh b j he hj hs
   have hfg : L.node.fg = (Reads.atCut r (r.2.key C.proposer) i).node.fg := by
     dsimp only [L, t]
     have h := proposalRead_fg_eq_atCut r (r.2.key C.proposer) i (C.slot - 1)
@@ -266,12 +236,8 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
               ∃ D ∈ Φ.viableTree Φ.tree, ChildBinds B D l.target.status) := by
         let st := (Reads.atCut r (r.2.key C.proposer) i).node.fg
         have hcoh := heldBlocks_coherent hv hnc
-        have hPT : Goldilocks.Anc (HonestBlocks r) P T := by
-          obtain ⟨F, -, hE⟩ := runExtends_iff.mp (hAboveRun a k ha has hat)
-          rw [show l.target = ⟨P.root, l.target.status⟩ by rw [hPr]] at hE
-          obtain ⟨T', hT', hT'r, hPT'⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hinj hPH hE
-          obtain rfl : T' = T := hinj hT' (hsub hT) (hT'r.trans hTr.symm)
-          exact hPT'
+        have hPT : Goldilocks.Anc (HonestBlocks r) P T :=
+          honest_anc_of_runExtends hv hnc (hAboveRun a k ha has hat) hPH hPr (hsub hT) hTr
         have hPT' := store_anc_of_held_anc hcoh (hPT.mono honestBlocks_subset_held) hT
         have hPi : P ∈ st.tree := anc_mem_left hPT' hT
         have hFP' := store_anc_of_held_anc hcoh (hFP.mono honestBlocks_subset_held) hPi
@@ -323,11 +289,8 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
     have hkt := (emittedAt_time hv ha).2
     rw [hs] at hkt
     change r.2.cutTime (k + 1) ≤ slotStart r (C.slot - 1) + r.1.ΔAC at hkt
-    obtain ⟨G, -, hDT⟩ := runExtends_iff.mp (hAboveRun a k ha hs.ge (by linarith))
-    rw [show l.target = ⟨D.root, l.target.status⟩ by rw [hDr]] at hDT
-    obtain ⟨T', hT', hT'r, hDT'⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩) hinj hDH hDT
-    obtain rfl : T' = T := hinj hT' hT (hT'r.trans hTr.symm)
-    exact hFD.trans hDT'
+    exact hFD.trans
+      (honest_anc_of_runExtends hv hnc (hAboveRun a k ha hs.ge (by linarith)) hDH hDr hT hTr)
   have hShape := honestTargetSlot_iff.mp (honestTargetSlot_of_run hv hnc) b jb he
   have hAge : D.slot ≤ C.slot - 1 ∧ (l.target.status ≠ .pending → D.slot < C.slot - 1) := by
     rcases root_or_slot_lt hinj hPath (Φ := ⟨HonestBlocks r, F, ∅⟩) hDH hDr with

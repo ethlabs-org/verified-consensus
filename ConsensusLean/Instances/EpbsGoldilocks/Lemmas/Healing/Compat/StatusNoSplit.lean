@@ -234,10 +234,7 @@ theorem statusEventSupport_of_quorum (hv : (epbsSystem ep V).Valid r)
   obtain ⟨hk, hqs⟩ := castEvent_read hv hc hq' hx
   obtain ⟨S, hS3, hSm⟩ := optimisticQuorum_iff.mp hOQ _ q' x hk hx
   have hi : j < r.2.events.length := emittedAt_lt_length hv hc
-  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := by
-    have hv' : r.2.ExecutionValid := hv
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hi]
-    exact (hv'.in_horizon _ (List.getElem_mem hi)).2
+  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := (evtTime_bounds hv hi).2
   obtain ⟨hlo, -⟩ := emittedAt_time hv hc
   have hvh : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := by
     obtain ⟨q₀, hq₀, -, hhon⟩ := emittedAt_iff.mp hc

@@ -76,34 +76,42 @@ theorem counted_held_early (hv : (epbsSystem ep V).Valid r)
     · exact h ▸ hU
     · exact ((store_anc_of_held_anc hcoh (hRT.mono honestBlocks_subset_held) hU).mem h).1
 
-/-- **The recorded domain carries a refined source.** A high left entry beyond the source
-has a comparable refined row source. The first child binding the carried status is on the
-line to that entry, so it is frozen together with the row's carrier. -/
-theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
+/-- **The recorded domain carries a refined source.** At a later honest cast `c` that holds the
+beacon of a counted FULL or EMPTY source `L` (of the family `Q₀`), the source's target is in the
+recorded walk domain, if the high honest attestation rows come from the lock sources `Q`, those
+recorded by the cast are comparable with `L`, and an honest node held a high descendant `Y` of `L`
+by `L`'s HEAD deadline. The frozen witness is `Y`, unless a high left entry needs its row's source.
+The first child binding `L`'s status is on the line to either one, so it is frozen with it. -/
+theorem statusDomain_of_high_descendant (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedFrom r g rh aR u z)
-    {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q) (hCH : CountedHonest r Q)
-    (hS : RefinedSameSlot r Q) (hA : AttSourcedByLockBy r (resetCut r g) Q rh z)
-    (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
-    (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
-    (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)
-    (hBA : ∀ L n, Q L n → r.2.cutTime n ≤ z → ∀ b j', EmittedAt r b j' →
-      r.2.cutTime (j' + 1) ≤ z → L.slot < b.slot → BallotAbove r L.target.root b) :
-    StatusDomainInput r Q z := by
+    (hD : DrainedFrom r g rh aR u z) {Q₀ Q : Lock → Nat → Prop}
+    (hC : RefinedCountedBefore r Q₀) (hQg : ∀ L n, Q₀ L n → g ≤ 4 * r.1.ΔAC * L.slot)
+    (hCH : CountedHonest r Q) (hA : AttSourcedByLockBy r (resetCut r g) Q rh z)
+    {L : Lock} {n : Nat} (hL : Q₀ L n) (hst : L.target.status ≠ .pending)
+    {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
+    (hjz : r.2.cutTime (j + 1) ≤ z) (hlt : L.slot < c.slot)
+    (hcmp : ∀ K m, m ≤ j → Q K m → (∃ O ∈ HonestBlocks r, O.root = K.target.root) ∧
+      NodesComparable r L.target K.target)
+    (hY : ∃ (Y : Beacon (Fintype.card V)) (w : V) (i : Nat) (st : Status),
+      i ≤ r.2.events.length ∧ r.2.point.HonestAt w (r.2.cutTime i) ∧
+      Y ∈ (Reads.atCut r w i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * L.slot + r.1.ΔAC ∧
+      HighAt r rh Y.root ∧ RunExtends r L.target ⟨Y.root, st⟩)
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key c.signer) j)
+    (hqe : q.emittedHead = some c) (hBf : ∃ B ∈ q.frame.tree, B.root = L.target.root)
+    {a : Node} {d : Node → Prop} (hd : q.walkDomain = some (a, d)) : d L.target := by
   classical
-  apply statusDomainInput_iff.mpr
-  intro L n hL hst c j hc hjz hlt hab hprior q hq hqe hBf a d hd
+  obtain ⟨B, hB, hBr⟩ := hBf
   let v := r.2.key c.signer
   let sp := params (Reads.atCut r v j)
+  have hΔ := r.1.ΔAC_pos
   have hjl := emittedAt_lt_length hv hc
   have ht := (head_cast_sends hv hq hqe).2.1
-  obtain ⟨p, hp, hpe, hph⟩ := emittedAt_iff.mp hc
-  have hvh : r.2.point.HonestAt v (evtTime r j) := by rwa [(head_cast_sends hv hp hpe).2.1]
+  obtain ⟨p0, hp0, hpe, hph⟩ := emittedAt_iff.mp hc
+  have hvh : r.2.point.HonestAt v (evtTime r j) := by rwa [(head_cast_sends hv hp0 hpe).2.1]
   have hqh := ht ▸ hvh
   obtain ⟨st, hr, _, hfr, hlo, hhi, -⟩ := Family.castStore_of_cast hq hqe
   obtain ⟨A, ⟨-, hKeep, hEnv, hObs⟩, -, -, -, -, -, hWI, -, -, -, -, -, -⟩ :=
     walkInput_of_head_cast_lower r hv hq hqe
-  obtain ⟨B, hB, hBr⟩ := hBf
   obtain ⟨P, ⟨hP, hFP⟩, hPB⟩ := hfr ▸ hB
   have hPr : P.root = L.target.root := (congrArg (fun X : Beacon _ => X.root) hPB).trans hBr
   have htarget : L.target = ⟨B.root, L.target.status⟩ := by
@@ -111,20 +119,18 @@ theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
     rw [h] at hBr
     exact (Node.mk.injEq ..).mpr ⟨hBr.symm, rfl⟩
   have hcoh := heldBlocks_coherent hv hnc
+  have hinjH : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
+    hcoh.1.mono honestBlocks_subset_held
   have hHon : st.tree ⊆ HonestBlocks r := fun _ h => store_subset_honestBlocks hv hjl hvh (hhi h)
   have hHeld : ∀ B ∈ st.tree, B ∈ HeldBlocks r := fun _ h => honestBlocks_subset_held (hHon h)
   have hFpre := (cast_pre_finalized_anc hv hq hqe (st := st) hr hfr hhi).trans (hFP.mono hhi)
   have hFpreH := Goldilocks.Anc.mono (store_subset_honestBlocks hv hjl hvh) hFpre
-  have hΔ := r.1.ΔAC_pos
   have hg : g ≤ 4 * r.1.ΔAC * (c.slot - 1 : Nat) := (hQg L n hL).trans (by
     refine mul_le_mul_of_nonneg_left ?_ (by positivity)
     exact_mod_cast (show L.slot ≤ c.slot - 1 by omega))
-  have hcmp (L' n') (hL' : Q L' n') (hn' : n' ≤ j) :=
-    sourcesComparable_before hv hnc hC hS hQz hBA hL hst hc hjz hlt hprior hL' hn'
-  have hroot (L' n') (hL' : Q L' n') (hn' : n' ≤ j) : RootsComparable r L'.target.root P.root := by
-    rw [hPr]
-    exact rootsComparable_of_nodesComparable hv hnc (refinedCountedBefore_iff.mp hC L' n' hL').1
-      ⟨P, hHon hP, hPr⟩ (nodesComparable_iff.mpr (nodesComparable_iff.mp (hcmp L' n' hL' hn')).symm)
+  have hlocal (X : Beacon (Fintype.card V)) (hX : X ∈ st.tree) :
+      ∀ {D}, Goldilocks.Anc (HonestBlocks r) D X → st.Anc D X :=
+    fun h => storeAnc_of_held_anc hcoh hr hHeld (h.mono honestBlocks_subset_held) hX
   obtain ⟨hs, hf, -⟩ := cast_times hv hq hqe (by omega)
   let freezeTime := freeze sp (sp.slot q.time)
   let Φ := eraseFrame st.toFrame
@@ -138,77 +144,95 @@ theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
       (hX : X ∈ st.tree) (hFX : st.Anc st.F X) (hXW : st.Anc X W) : eraseBlock X ∈ S :=
     ⟨⟨X, ⟨hX, hFX⟩, rfl⟩, Or.inr ⟨eraseBlock W, ⟨W, ⟨hW, hFX.trans hXW⟩, rfl⟩,
       hWs.trans hs.symm, anc_erase (Goldilocks.Anc.restrict hFX hXW)⟩⟩
-  have relay {W : Beacon (Fintype.card V)} {K : Lock} {m : Nat} (hK : Q K m)
-      (hWK : W.root = K.target.root) (hWH : W ∈ HeldBlocks r) (hKs : K.slot < c.slot)
+  have relay {W : Beacon (Fintype.card V)} {m : Nat} (hm : m < c.slot)
+      (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
+        W ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * m + r.1.ΔAC)
       (hFW : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F W) :
       ∃ i ≤ j, W ∈ (Reads.atCut r v i).node.fg.tree ∧ r.2.cutTime i < freezeTime := by
     rw [show freezeTime = _ from hf]
-    exact line_stored_before_cast_freeze hv hD.reset.net hvh hjz hq hqe hg hKs
-      (counted_held_early hv hnc hCH.countedBefore hK hWH hWK) hFW
-  obtain ⟨k, hkj, hPk, hkt⟩ := relay hL hPr (hHeld P hP) hlt hFpreH
+    exact line_stored_before_cast_freeze hv hD.reset.net hvh hjz hq hqe hg hm hx hFW
+  obtain ⟨Y, w, i, stY, hi, hwh, hYw, hcut, hYhigh, hxc⟩ := hY
+  have hYH := store_subset_honestBlocks hv hi hwh hYw
+  obtain ⟨Y', hY', hY'r, hPY⟩ := anc_of_runExtends hv hnc (hHon hP) hPr hxc
+  obtain rfl : Y' = Y := hinjH hY' hYH hY'r
+  have hPw : P ∈ (Reads.atCut r w i).node.fg.tree := by
+    by_cases h : P = Y'
+    · exact h ▸ hYw
+    · exact ((store_anc_of_held_anc hcoh (hPY.mono honestBlocks_subset_held) hYw).mem h).1
+  obtain ⟨kY, hkYj, hYk, hkYt⟩ := relay hlt ⟨w, i, hi, hwh, hYw, hcut⟩ (hFpreH.trans hPY)
+  obtain ⟨k, hkj, hPk, hkt⟩ := relay hlt ⟨w, i, hi, hwh, hPw, hcut⟩ hFpreH
+  have hYst : Y' ∈ st.tree := hlo (fg_blocks_mono hv v hkYj hYk)
+  have hPYst := hlocal Y' hYst hPY
   have hPS := frozen_old hPk hkj hkt hFP hP
+  have hYS := frozen_old hYk hkYj hkYt (hFP.trans hPYst) hYst
   let good := fun W => W = P ∨ ∃ C ∈ st.tree,
     st.Anc st.F C ∧ ChildBinds P C L.target.status ∧ st.Anc C W ∧ eraseBlock C ∈ S
+  -- the high descendant is good
+  have hgoodY : good Y' := by
+    by_cases hPYe : P = Y'
+    · exact Or.inl hPYe.symm
+    obtain ⟨F0, -, hext⟩ := runExtends_iff.mp hxc
+    obtain ⟨C, -, hBind, hCY⟩ := binding_child_on_entry
+      (target := ⟨Y'.root, stY⟩) (Φ := ⟨HonestBlocks r, F0, ∅⟩)
+      hinjH (hcoh.mono honestBlocks_subset_held) (hHon hP) hYH hPY hPYe .refl hst rfl
+      (by rw [hPr, ← hBr, ← htarget]; exact hext)
+    have hCYs := hlocal Y' hYst hCY
+    have hC : C ∈ st.tree :=
+      if he : C = Y' then he ▸ hYst else (Goldilocks.Anc.mem hCYs he).1
+    have hFC := hFP.tail ⟨hP, hC, hBind.1⟩
+    have hCk := anc_stored hv v (show kY ≤ j + 1 by omega) hYk (hCYs.mono hhi)
+    exact Or.inr ⟨C, hC, hFC, hBind, hCYs, frozen_old hCk hkYj hkYt hFC hC⟩
+  have hYh := cast_high_of_highAt hv hnc (j := j) hr hhi hYst hYhigh
+  have hroot (K m) (hm : m ≤ j) (hK : Q K m) : RootsComparable r K.target.root P.root := by
+    obtain ⟨hO, h⟩ := hcmp K m hm hK
+    rw [hPr]
+    exact rootsComparable_of_nodesComparable hv hnc hO ⟨P, hHon hP, hPr⟩
+      (nodesComparable_iff.mpr (nodesComparable_iff.mp h).symm)
   have hRows := cast_rows_of_slot_start_proposal_by hv hnc hD (slotStart_block_own hv)
-    (countedHonest_iff.mp hCH) hA hq hqe hqh hjz (by omega) hg hr hfr hlo hhi hP hFP
-    (fun K m hm hK => hroot K m hK hm)
-  have hPh := cast_high_of_highAt hv hnc (j := j) hr hhi hP (hPr.symm ▸ hQh L n hL)
-  obtain ⟨W, _, hWS, hgW, hPW, hWv⟩ := castWalkDomain (H := rh) hr hP hFP hPS hPh
-    (good := good) (Or.inl rfl) (by
-      intro E hE Y hY hET hEh hEY hh
+    (countedHonest_iff.mp hCH) hA hq hqe hqh hjz (by omega) hg hr hfr
+    hlo hhi hP hFP hroot
+  obtain ⟨W, _, hWS, hgW, hPW, hWv⟩ := castWalkDomain_supported hr hP hFP hPS hYst hPYst hYS
+    hYh (good := good) (Or.inl rfl) hgoodY (by
+      intro E hE Z hZ hET hEh hEZ hh
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
       right
       obtain ⟨U, hU, att, hatt, hHonest, hHeight, hEntry⟩ :=
-        cast_left_entry_row hr (hD.bound.certRows_before hv hjl hvh hr hhi) hY hET (by omega) hEY hh
+        cast_left_entry_row hr (hD.bound.certRows_before hv hjl hvh hr hhi) hZ hET (by omega) hEZ hh
       obtain ⟨K, m, hmj, hK, -, hcase, E', hE', hEr', O, hO, hOr, hEO⟩ :=
         hRows U hU att hatt (hHonest (show rh < att.h by omega)) (by omega)
       have hEE' : E' = E := hcoh.1 hE' (hHeld E hE) (hEr'.trans hEntry)
       subst E'
-      obtain ⟨O', hO', hOr'⟩ := (refinedCountedBefore_iff.mp hC K m hK).1
+      obtain ⟨⟨O', hO', hOr'⟩, hKL⟩ := hcmp K m hmj hK
       have hOO' : O' = O := hcoh.1 (honestBlocks_subset_held hO') hO (hOr'.trans hOr.symm)
       subst O'
       have hEO' : Goldilocks.Anc (HonestBlocks r) E O := by
-        obtain ⟨w, i, t, hi, ht0, htime, hwh, hOi⟩ := hO'
+        obtain ⟨w', i, t, hi, ht0, htime, hwh', hOi⟩ := hO'
         exact (store_anc_of_held_anc hcoh hEO hOi).mono
-          (fun X hX => ⟨w, i, t, hi, ht0, htime, hwh, hX⟩)
-      have hlocal (X : Beacon (Fintype.card V)) (hX : X ∈ st.tree) :
-          ∀ {D}, Goldilocks.Anc (HonestBlocks r) D X → st.Anc D X :=
-        fun h => storeAnc_of_held_anc hcoh hr hHeld (h.mono honestBlocks_subset_held) hX
+          (fun X hX => ⟨w', i, t, hi, ht0, htime, hwh', hX⟩)
       have hExt : RunExtends r L.target K.target := by
-        rcases nodesComparable_iff.mp (hcmp K m hK hmj) with he | he
+        rcases nodesComparable_iff.mp hKL with he | he
         · exact he
         · exfalso
-          obtain ⟨F, -, he⟩ := runExtends_iff.mp he
-          obtain ⟨P', hP', hPr', hOP⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩)
-            (hcoh.1.mono honestBlocks_subset_held) hO'
-            (show Extends _ ⟨O.root, K.target.status⟩ L.target by
-              cases h : K.target
-              rw [h] at hOr
-              simpa only [h, hOr] using he)
-          have hPP' : P' = P :=
-            hcoh.1 (honestBlocks_subset_held hP') (hHeld P hP) (hPr'.trans hPr.symm)
-          exact hEP (hlocal P hP (hEO'.trans (hPP' ▸ hOP)))
+          exact hEP (hlocal P hP (hEO'.trans
+            (honest_anc_of_runExtends hv hnc he hO' hOr (hHon hP) hPr)))
+      have hPO := honest_anc_of_runExtends hv hnc hExt (hHon hP) hPr hO' hOr
       obtain ⟨F, -, hExt⟩ := runExtends_iff.mp hExt
-      obtain ⟨O', hO'', hOr', hPO⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩)
-        (hcoh.1.mono honestBlocks_subset_held) (hHon hP)
-        (show Extends _ ⟨P.root, L.target.status⟩ K.target by
-          rw [hPr, ← hBr, ← htarget]; exact hExt)
-      have hOO' : O' = O := hcoh.1 (honestBlocks_subset_held hO'') hO (hOr'.trans hOr.symm)
-      subst O'
       have hPE : Goldilocks.Anc (HonestBlocks r) P E := by
         rcases Goldilocks.Anc.total (hcoh.mono honestBlocks_subset_held) hPO hEO' with he | he
         · exact he
         · exact (hEP (hlocal P hP he)).elim
       have hPne : P ≠ E := fun he => hEP (he ▸ .refl)
-      obtain ⟨C, hCH, hBind, hCE⟩ := binding_child_on_entry (Φ := ⟨HonestBlocks r, F, ∅⟩)
+      obtain ⟨C, -, hBind, hCE⟩ := binding_child_on_entry (Φ := ⟨HonestBlocks r, F, ∅⟩)
         (hcoh.1.mono honestBlocks_subset_held) (hcoh.mono honestBlocks_subset_held)
         (hHon hP) hO' hPE hPne hEO' hst hOr.symm (by rw [hPr, ← hBr, ← htarget]; exact hExt)
       have hCEs := hlocal E hE hCE
       have hC : C ∈ st.tree := if he : C = E then he ▸ hE else (Goldilocks.Anc.mem hCEs he).1
       have hFC := hFP.tail ⟨hP, hC, hBind.1⟩
       rcases hcase with hKs | ⟨T, hT, hTr, hcase⟩
-      · obtain ⟨i, hij, hOi, hit⟩ := relay hK hOr hO hKs (hFpreH.trans hPO)
+      · obtain ⟨i, hij, hOi, hit⟩ := relay hKs
+          (counted_held_early hv hnc hCH.countedBefore hK hO hOr)
+          (hFpreH.trans hPO)
         have hOs := hlo (fg_blocks_mono hv v hij hOi)
         have hPOs := hlocal O hOs hPO
         have hCOs := hlocal O hOs (hCE.trans hEO')
@@ -232,14 +256,14 @@ theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
     rcases hgW with he | ⟨C, _, hFC, hBind, hCW, hCS⟩
     · exact Or.inl (he ▸ hWv)
     · exact Or.inr ⟨eraseBlock C, viable hCS hFC hCW, hBind⟩
-  obtain ⟨b, hb, hbt⟩ := block_entry_of_early_cut hv hjl hkj hPk
-  have hbA : (B, b) ∈ A.blocks := by
+  obtain ⟨b', hb', hbt⟩ := block_entry_of_early_cut hv hjl hkj hPk
+  have hbA : (B, b') ∈ A.blocks := by
     rw [← hPB]
     rcases hKeep _ hbt with h | h
     · exact h
     · rwa [blocks_erased hv v j _ hbt] at h
   obtain ⟨hFull, hFresh⟩ := status_checks_at_cast hv hnc hD hC hQg hL hst hc hjz hlt hq hqe
-    hB hBr A hEnv hObs ⟨b, hb.trans_lt hkt, hbA⟩
+    hB hBr A hEnv hObs ⟨b', hb'.trans_lt hkt, hbA⟩
   have hPV' : B ∈ q.frame.viableTree {X ∈ q.frame.tree |
       A.targetStamp ⟨X.root, .pending⟩ < ETime.of freezeTime ∨
         ∃ Y ∈ q.frame.tree, Y.slot = sp.slot q.time ∧ q.frame.Anc X Y} := by
@@ -248,6 +272,31 @@ theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
   refine AC.walkDomain_of_status hPV' ?_ hFull hFresh a d ?_
   · rw [hfr, ← hPB]; exact hBind
   · rw [hWI]; exact hd
+
+
+/-- **The recorded domain carries the family's own refined sources**
+(`statusDomain_of_high_descendant`): each source is high, and is its own high descendant. -/
+theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
+    (hD : DrainedFrom r g rh aR u z)
+    {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q) (hCH : CountedHonest r Q)
+    (hS : RefinedSameSlot r Q) (hA : AttSourcedByLockBy r (resetCut r g) Q rh z)
+    (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
+    (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
+    (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)
+    (hBA : ∀ L n, Q L n → r.2.cutTime n ≤ z → ∀ b j', EmittedAt r b j' →
+      r.2.cutTime (j' + 1) ≤ z → L.slot < b.slot → BallotAbove r L.target.root b) :
+    StatusDomainInput r Q z := by
+  refine statusDomainInput_iff.mpr fun L n hL hst c j hc hjz hlt _ hprior q hq hqe hBf _ _ hd =>
+    statusDomain_of_high_descendant hv hnc hD hC hQg hCH hA hL hst hc hjz hlt
+      (fun K m hm hK => ⟨(refinedCountedBefore_iff.mp hC K m hK).1,
+        sourcesComparable_before hv hnc hC hS hQz hBA hL hst hc hjz hlt hprior hK hm⟩)
+      ?_ hq hqe hBf hd
+  obtain ⟨P, hP, hPr⟩ := (refinedCountedBefore_iff.mp hC L n hL).1
+  obtain ⟨x, i, hi, hx, hPi, ht⟩ := counted_held_early hv hnc hCH.countedBefore hL
+    (honestBlocks_subset_held hP) hPr
+  exact ⟨P, x, i, L.target.status, hi, hx, hPi, ht, hPr ▸ hQh L n hL,
+    hPr ▸ runExtends_iff.mpr ⟨P, hP, .refl⟩⟩
 
 end Consensus.EpbsGoldilocks
 
