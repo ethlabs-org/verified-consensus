@@ -279,8 +279,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     `min (t + 5Δ) horizon`. The committee may have been selected earlier in the look-back; its charge is still
     relative to `t`, so population and committee counts use the same retained view;
   - proposer hold `1`: a proposer compromised before the slot's votes are cast can split them with a smaller-root
-    second proposal (fork choice breaks score ties by the smaller root), and all votes are cast by the tick at
-    `t_s + Δ`.
+    second proposal (fork choice breaks score ties by the smaller root), and that proposal also cancels the merge of
+    declared votes at the voters that accept it. All votes are cast by the tick at `t_s + Δ`.
   The healthy budget needs no window: it is the bound at the horizon, and claims through a time `b` need only the
   faults by `b` (prefix closure). Increasing a window, or adding a premise, after the
   statements land is a statement correction, raised with a counterexample.
@@ -615,6 +615,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
 ### Protocol rules
 
+- **Declared votes merge only from the only proposal of the tree** (`AC.OnlyProposal`). With two slot-`s` blocks in the
+  frame's tree, a voter counts the declarations of neither: an equivocating proposer gets no help. A block that the
+  node dropped or the FG refused does not count. It declares nothing to the voter and nobody can vote for it, and the
+  view is the one of a run in which the voter never received it. If finality removes one of two accepted proposals
+  from the tree before the vote, the other is the only one again; that too equals a run without the removed block.
+  Rejected: counting every signed block received, as ePBS does. No guarantee needs it, the AC would need a record of
+  refused blocks that nothing prunes, and a faulty proposer could cancel the merge at one node unseen by the others.
 - **Proposal construction is read-only.** `acProposal` unlocks a working copy for the parent
   walk and anchor, then returns the original state. The proposer processes its block through the
   ordinary `onBlock` handler from that unchanged prestate; that handler's vote uses its own
@@ -845,7 +852,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   rejoined is affected.
 - **Declarations merge only from a unique proposal, and an older split needs a FULL majority.** A voter merges
   declared names only from a unique admitted proposal: two distinct contents signed by the slot's proposer
-  disable merging (spec §"Schedule", §"Votes and views"). From `s + 2` on, if both statuses of a split
+  disable merging, also when the second is still waiting for its parent (spec §"Schedule", §"Votes and views");
+  Goldilocks tests only the blocks of the tree. From `s + 2` on, if both statuses of a split
   are in the walk domain, FULL needs a score strictly above half the participants and at least EMPTY's;
   otherwise EMPTY (spec §"Fork choice"). Both rules are kept as chosen for this model.
 - **Genesis EMPTY can be locked.** The regular slow and fast tests exclude only genesis PENDING, so they can lock
