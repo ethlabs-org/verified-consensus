@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Released
+public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Solo
 
 @[expose] public section
 
@@ -30,7 +30,7 @@ open Goldilocks Kit Model
 noncomputable abbrev avail1 : PayloadId → Time → Prop := releasedAvail R1
 
 theorem itemOK_it1 : ItemOK it1 := by
-  obtain ⟨_, -, _, -, h4, -⟩ := run_facts
+  obtain ⟨_, -, _, -, h4, -⟩ := solo.run_facts
   exact h4.item rfl
 
 theorem B1_slot : B1.slot = 1 := itemOK_it1.slot
@@ -48,14 +48,14 @@ theorem honest1 (v : V1) (t : Time) : R1.2.point.HonestAt v t := by
 
 /-- The envelope binding `B1`, released at the tick of time `4`. -/
 theorem avail1_B1 : ∀ t, 4 ≤ t → avail1 (payloadId B1) t := by
-  obtain ⟨_, -, P, hP, h4, -, -, hr, -⟩ := run_facts
+  obtain ⟨_, -, P, hP, h4, -, -, hr, -⟩ := solo.run_facts
   have hit := h4.item rfl
   intro t ht
   refine ⟨0, B1, P, oEnv P, 4, ht, honest1 0 4, Subsingleton.elim _ _, ?_, ⟨4, ?_, hr⟩, rfl, ?_,
     rfl⟩
   · refine ⟨(fin1_eq _).trans (fin1_eq _).symm, hP.1.trans hit.slot.symm, hP.2.1, ?_⟩
     change P.payload = it1.header.bid.digest
-    rw [hit.bid, hP.2.2]; rfl
+    rw [hit.bid, hP.2.2.1]; rfl
   · left; rw [evs_get 4 (by decide)]; rfl
   · change (oEnv P).auth = _
     rw [fin1_eq P.signer]; rfl
@@ -69,7 +69,7 @@ theorem avail1_before (b : PayloadId) (t : Time) (ht : t < 4) : ¬ avail1 b t :=
 theorem run1_sampleSound : SampleSound R1 avail1 := by
   intro v i hi _ b τ hs
   obtain rfl := v1_eq v
-  obtain ⟨_, _, _, h⟩ := inv_cut i (evs_length ▸ hi)
+  obtain ⟨_, _, _, h⟩ := solo.inv_cut i (show i ≤ 6 from evs_length ▸ hi)
   obtain ⟨hb, ht⟩ := h.obs (b, τ) hs
   change b = payloadId B1 at hb
   rw [hb]; exact avail1_B1 τ ht
@@ -95,7 +95,7 @@ this run's horizon `5`. -/
 theorem run1_proposalReads_premises :
     Proposed ep1 R1 4 B1 ∧ ReadyRead ep1 R1 (R1.2.key B1.proposer) (4 * R1.1.ΔAC * B1.slot) ∧
       PromptRelease ep1 R1 B1 := by
-  obtain ⟨_, -, P, hP, h4, -, hr, henv, -⟩ := run_facts
+  obtain ⟨_, -, P, hP, h4, -, hr, henv, -⟩ := solo.run_facts
   have ht : (4 * R1.1.ΔAC * B1.slot : Time) = 4 := by rw [B1_slot]; rfl
   refine ⟨⟨?_, _, hr, it1, rfl, ?_, ?_⟩, ?_, ?_⟩
   · rw [ht, evs_get 4 (by decide)]; rfl
@@ -111,6 +111,6 @@ theorem run1_proposalReads_premises :
     · change (oEnv P).auth = _
       rw [fin1_eq P.signer]; rfl
     · change P.payload = it1.header.bid.digest
-      rw [(h4.item rfl).bid, hP.2.2]; rfl
+      rw [(h4.item rfl).bid, hP.2.2.1]; rfl
 
 end Consensus.EpbsGoldilocks.Singleton
