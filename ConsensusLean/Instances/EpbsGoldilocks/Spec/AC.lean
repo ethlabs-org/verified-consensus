@@ -350,7 +350,7 @@ noncomputable def proposal :=
   let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey).head?
   let bid := offer.getD self
   let h : Header sp.n := ⟨if x.status = .full then some d.head.acPayload.bid.digest else none,
-    bid,v,[]⟩
+    bid,v,[],0⟩
   ({A with tallies := scratch.tallies},some (d,h))
 
 /-- Raw output, used by confirmation. Both beacon and status scores switch to the
@@ -384,7 +384,7 @@ open Classical in
 /-- The node calls the refined AC through its ordinary beacon-only interface. -/
 noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.toParams :=
   let key : Fin sp.n := ⟨0,sp.toParams.hn⟩
-  let h : Header sp.n := ⟨none,⟨0,key,0,0⟩,⟨∅,∅⟩,[]⟩
+  let h : Header sp.n := ⟨none,⟨0,key,0,0⟩,⟨∅,∅⟩,[],0⟩
   { State := State sp.n, Msg := Message sp.n, Payload := Header sp.n
     validPayload := fun B => B.slot = B.acPayload.bid.slot ∧ B.acPayload.paymentEvidence = []
     validMsg := fun _ => True

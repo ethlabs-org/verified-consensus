@@ -152,6 +152,7 @@ structure Header (n : Nat) where
   bid : Bid n
   heads : Declaration n Node
   paymentEvidence : List (PaymentEvidence n) := []
+  extra : Nat := 0
 
 abbrev Beacon (n : Nat) := Goldilocks.Block n (List (Goldilocks.FG.Att n)) (Header n)
 abbrev Frame (n : Nat) := Goldilocks.Frame n (List (Goldilocks.FG.Att n)) (Header n)
