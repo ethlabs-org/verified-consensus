@@ -4,9 +4,10 @@ public import ConsensusLean.Lemmas.Model.Canonical.Inject
 public import ConsensusLean.Lemmas.Model.Adequate
 public import ConsensusLean.Lemmas.Model.SysLog
 public import ConsensusLean.Lemmas.Shape.Payload
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import all ConsensusLean.Lemmas.Model.Canonical.Events
 import all ConsensusLean.Lemmas.Model.Retain
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 @[expose] public section
 
 /-! # The proposer-hold counterexample: the run and its premises

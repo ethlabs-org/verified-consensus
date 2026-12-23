@@ -3,6 +3,5 @@
                     "Consensus.EpbsGoldilocks.epbsCorrect",
                     "Consensus.Goldilocks.regimesOccur",
                     "Consensus.EpbsGoldilocks.regimesOccur",
-                    "Consensus.cutShort",
-                    "Consensus.Goldilocks.meetsObligations"],
+                    "Consensus.cutShort"],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"] }

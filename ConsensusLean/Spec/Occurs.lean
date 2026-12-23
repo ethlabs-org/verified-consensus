@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Spec.Correct
+public import ConsensusLean.Spec.Problem.Activity
 
 @[expose] public section
 

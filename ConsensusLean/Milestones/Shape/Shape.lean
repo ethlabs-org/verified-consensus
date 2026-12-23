@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Spec.Blocks.TimeGrid
 public import ConsensusLean.Spec.Blocks.Progress
-public import ConsensusLean.Spec.Shape.Chains
+public import ConsensusLean.Milestones.Shape.Chains
 public import ConsensusLean.ProtocolBlocks.Spec.Roles
 public import ConsensusLean.Spec.Model.System
 

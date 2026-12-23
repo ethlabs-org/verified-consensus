@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
-public import ConsensusLean.Spec.Model.Guard
+public import ConsensusLean.Milestones.Guard
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Candidates

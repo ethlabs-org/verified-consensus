@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service

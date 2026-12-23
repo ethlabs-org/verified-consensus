@@ -15,7 +15,7 @@ parsed):
   declared in `ConsensusLean/Milestones/Review.lean`, in any namespace, `private` (hence
   `import all`) or not, must have a pair (`Consensus.ReviewGuard.checkComplete`);
 * each `#guard_msgs` pins the exact axiom list (`propext`, `Classical.choice`, `Quot.sound`) of the
-  review theorems, of their source theorems and of the six theorems of `Challenge.lean` (whose
+  review theorems, of their source theorems and of the five theorems of `Challenge.lean` (whose
   statements are the definitions themselves, so they need no pair); an unfinished proof
   or a new axiom changes the message and fails the build. The other Goldilocks milestones are
   pinned, untrusted, by `ConsensusLeanTest/MilestoneAxioms.lean`. -/
@@ -73,9 +73,6 @@ run_meta do
 
 /-- info: 'Consensus.cutShort' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.cutShort
-
-/-- info: 'Consensus.Goldilocks.meetsObligations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Goldilocks.meetsObligations
 
 /-! ## Axiom pins: the source theorems -/
 

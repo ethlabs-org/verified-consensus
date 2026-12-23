@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 public import Mathlib.Order.Lattice.Nat
 
 @[expose] public section

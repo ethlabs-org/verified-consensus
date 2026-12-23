@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog
 import ConsensusLean.Lemmas.Model.Objects
 

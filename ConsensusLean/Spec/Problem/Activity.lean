@@ -4,67 +4,14 @@ public import ConsensusLean.Spec.Problem.Properties
 
 @[expose] public section
 
-/-! # Claims on valid runs, progress readers and active claims (L0)
+/-! # Active claims (L0)
 
-What the endpoint `MeetsObligations` and the regimes of `Spec/Occurs` read besides the regimes and
-properties: what it means that a claim holds on the valid runs of a system, how a progress
-requirement is read from a run, and when a sample run really puts a claim to the test
-(`EnvPoint.TxLiveActive`, `SafeActive`, `OutageActive`, `GrowthActive`). The older definition of a
-correct protocol over them, `CorrectProtocol`, is in `Milestones/CorrectProtocol`. -/
+When a sample run really puts a claim to the test (`EnvPoint.TxLiveActive`, `SafeActive`,
+`OutageActive`, `GrowthActive`). `Spec/Occurs` asks for such runs in every regime. -/
 
 namespace Consensus
 
-namespace System
-
-variable {V : Type}
-
-/-- On valid runs satisfying `A`, `P` holds or the excuse holds. -/
-def Holds (S : System V) (A P : S.Run → Prop) : Prop :=
-  ∀ r, S.Valid r → A r → P r ∨ S.Excuse r
-
-/-- On valid runs, `P` holds. -/
-def HoldsAlways (S : System V) (P : S.Run → Prop) : Prop :=
-  ∀ r, S.Valid r → P r
-
-end System
-
-/-- The output resilience is measured against: the available output if
-provided, else the same output. -/
-def resilienceTarget (O : OutputSchema) (g : O.Id) : O.Id := (O.output .available).getD g
-
-/-- The schema serves a ledger: it provides a final output or an available
-one (possibly with others). A schema that provides neither (no output at all,
-or only a stable one) is not a consensus service; `Behaviour` requires this. -/
-def OutputSchema.Serves (O : OutputSchema) : Prop :=
-  (O.output .final).isSome ∨ (O.output .available).isSome
-
-/-- Progress requirements (leader-based progress), read **only** from the
-participation of the environment point — awake profile, fault profile, horizon —
-and the external data; not from the submissions. `holds π c start stop p x`:
-requirement `π` with catch-up `c` holds on the window `[start, stop]`. A smaller
-window or a smaller horizon is weaker. -/
-structure Progress {V : Type} (S : System V) (Prog : Type) extends External S where
-  holds : Prog → Time → Time → Time → (p : EnvPoint V) → Ext p.env → Prop
-  mono : ∀ {π : Prog} {c s s' e e' : Time} {p : EnvPoint V} {x : Ext p.env},
-    s ≤ s' → e' ≤ e → holds π c s e p x → holds π c s' e' p x
-  shrink : ∀ {π : Prog} {c s e : Time} {p : EnvPoint V} {x : Ext p.env} {b : Time},
-    b ≤ p.horizon → holds π c s e p x → holds π c s e { p with horizon := b } x
-  /-- Progress does not read the transaction submissions. -/
-  submit_irrel : ∀ {π : Prog} {c s e : Time} {p : EnvPoint V} {x : Ext p.env}
-    (σ : V → Time → List Tx), holds π c s e p x → holds π c s e { p with submit := σ } x
-
-namespace System
-
-variable {V : Type} (S : System V) {Prog : Type}
-
-/-- The progress requirement of `cap` at `i` holds on `[start, stop]` in run `r`. -/
-def prog (X : Progress S Prog) (K : Contract Prog) (cap : Capability) (i : K.Idx)
-    (start stop : Time) (r : S.Run) : Prop :=
-  X.holds (K.progress cap i) (S.cDur K r) start stop (S.pt r) (X.ext r)
-
-end System
-
-variable {V : Type} [Fintype V] [DecidableEq V] {Prog : Type}
+variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- Non-vacuity of `TxLive` (used by realizability witnesses): a transaction
 submitted at `t ≥ 0` to a `u` honest and awake at `t`, and a *different* `w`

@@ -38,9 +38,6 @@ structure Pattern where
 /-- One honest proposer: the pattern `[0]`. -/
 def Pattern.single : Pattern := ⟨[0], by simp⟩
 
-/-- `n` consecutive honest proposers: the pattern `[0, …, n − 1]`. -/
-def Pattern.range (n : ℕ+) : Pattern := ⟨List.range n, by simp⟩
-
 /-- The largest offset of a pattern. -/
 def Pattern.span (P : Pattern) : Nat := P.offsets.foldr max 0
 
@@ -59,18 +56,6 @@ structure Recurrence where
 
 /-- The slots a recurrence window reads: the window plus the pattern's span. -/
 def Recurrence.len (ρ : Recurrence) : Nat := (ρ.gap : Nat) + ρ.pattern.span
-
-/-- A recurrence leaves room for a bad proposer slot in every window:
-`span + 2 ≤ gap`. With a bad slot every `span + 2` slots, every window of
-`gap` slots holds a bad slot and a start slot whose whole pattern avoids the
-bad slots (`patternRecurrence_of_periodic`; the run-level witness is
-`RealizableActive.badProposer`). A gap of one slot (an honest ready proposer
-in *every* slot) or a pattern without slack is rejected
-(`ProgressReq.Tolerates`; test `recur_single_one_not_tolerant`). -/
-def Recurrence.BadSlotSlack (ρ : Recurrence) : Prop := ρ.pattern.span + 2 ≤ (ρ.gap : Nat)
-
-instance (ρ : Recurrence) : Decidable ρ.BadSlotSlack := by
-  unfold Recurrence.BadSlotSlack; infer_instance
 
 /-- A progress requirement: pattern recurrence (slot proposers), or a bound on
 the validators that are not ready (round-robin leaders). -/
@@ -102,21 +87,6 @@ def PatternRecurrence (p : EnvPoint V) (key : Fin (Fintype.card V) ≃ V)
       G.slotTime s ≤ t + ((ρ.gap : Nat) : Time) * G.slotLen ∧
       ∀ j ∈ ρ.pattern.offsets, HonestReadyIn p key sel (s + j) c (G.slotTime (s + j))
         ((ρ.hold : Time) * p.env.ΔAC)
-
-/-- At most `m` validators are not ready (faulty, or honest and not ready) at
-`t`. -/
-def _root_.Consensus.EnvPoint.NotReadyAtMost [DecidableEq V] (p : EnvPoint V) (m : Nat)
-    (c t : Time) : Prop :=
-  Fintype.card V ≤ (p.readyAt c t).card + m
-
-/-- At most `m` validators are not ready at every time of `[max start 0, stop]`
-within the horizon. No bound on `m` against the validator count: `m ≥ card V`
-holds trivially (`NotReadyOn.of_card_le`), which is what lets a contract index
-by every `m` for a fixed population (L0 `Realizable` fixes `V` before the
-index); the liveness it feeds (`ProposalLiveReady`) is reader-conditional, so a
-trivial bound owes nothing where nobody is ready. -/
-def NotReadyOn [DecidableEq V] (p : EnvPoint V) (m : Nat) (c start stop : Time) : Prop :=
-  ∀ t, max start 0 ≤ t → t ≤ stop → t ≤ p.horizon → p.NotReadyAtMost m c t
 
 end Consensus.Blocks
 end

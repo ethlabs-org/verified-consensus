@@ -1,13 +1,14 @@
 module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import ConsensusLean.Lemmas.Model.Causal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Problem.Facts.Network
 import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.Milestones.Shape.Obligations
 
 public section
 

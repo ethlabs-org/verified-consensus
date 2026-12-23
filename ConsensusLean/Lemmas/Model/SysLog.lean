@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Spec.Model.System
 public import ConsensusLean.Lemmas.Problem.DerivedFacts
+public import ConsensusLean.Milestones.SysOf
 
 public section
 

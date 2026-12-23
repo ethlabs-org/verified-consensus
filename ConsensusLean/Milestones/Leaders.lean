@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Spec.Model.Leaders
+public import ConsensusLean.Milestones.Progress
+public import ConsensusLean.Milestones.SysOf
 
 @[expose] public section
 

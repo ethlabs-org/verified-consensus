@@ -1,7 +1,7 @@
 module
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
-public import ConsensusLean.Spec.Shape.Obligations
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
+public import ConsensusLean.Milestones.Shape.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Problem.Facts.Regimes
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
@@ -17,7 +17,7 @@ The characterising lemmas of the fixed assumptions (`ContractAssumptions`: the F
 `fgSlots`, the delay `fgDelay = 4·fgSlots − 6` in message delays, and the timeout), the final
 pattern (`finalWindow`, gap `finalSlots`, including the signing wait), the coefficients
 (`contract_catchUp`, `contract_heal`, `contract_latency`) and the contract `goldilocksContract`,
-all defined in the statement module `Statements/Obligations`, and the abbreviation `K`. The
+all defined in the statement module `Statements/Correct`, and the abbreviation `K`. The
 attestation delay of a healthy run is `slowDur` (HSSharedRun). -/
 
 namespace Consensus.Goldilocks.Obligations

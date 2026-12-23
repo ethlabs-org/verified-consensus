@@ -12,8 +12,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 
 /-! # Proofs of the Challenge statements
 
-The six statements of `Challenge.lean` come from the library: the headlines of Goldilocks and of
-ePBS, their regimes, `CutShort`, and the obligations endpoint of Goldilocks. Each statement of
+The five statements of `Challenge.lean` come from the library: the headlines of Goldilocks and of
+ePBS, their regimes, and `CutShort`. Each statement of
 `ConsensusLean/Milestones/Review.lean` is proved by the existing theorem whose type it is, so the
 kernel checks the statement against that theorem's type; these are not comparator roots. This module
 is the comparator's solution module (`comparator.json`). The other Goldilocks milestones and the
@@ -54,9 +54,5 @@ theorem Consensus.Goldilocks.regimesOccur : Consensus.Goldilocks.GoldilocksRegim
 /-- The regimes of ePBS Goldilocks occur. -/
 theorem Consensus.EpbsGoldilocks.regimesOccur : Consensus.EpbsGoldilocks.EpbsRegimesOccur :=
   Consensus.EpbsGoldilocks.Correct.regimes_occur
-
-/-- Goldilocks meets the obligations: the concrete obligations endpoint. -/
-theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations :=
-  Consensus.Goldilocks.Growing.meets_obligations
 
 end

@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.SleepyGrowth
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
+public import ConsensusLean.Milestones.Shape.Run
 public import ConsensusLean.Spec.Problem.Regimes
 public import ConsensusLean.Spec.Problem.Network
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Growing

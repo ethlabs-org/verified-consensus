@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Lemmas.Shape.Roles
-public import ConsensusLean.Spec.Shape.Claims
+public import ConsensusLean.Milestones.Shape.Claims
 public import ConsensusLean.Milestones.OnRuns
-public import ConsensusLean.Spec.Shape.ProgressFit
+public import ConsensusLean.Milestones.Shape.ProgressFit
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.SysLog

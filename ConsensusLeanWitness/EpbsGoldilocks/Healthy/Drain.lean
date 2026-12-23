@@ -1,12 +1,12 @@
 module
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Regime
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 
 @[expose] public section
 
 /-! # Healthy kit: the FG drain of a kit run
 
-`DrainedAt` (`Statements/Protocol.lean`) reads the run's component calls through `eventLog`.
+`DrainedAt` (`Milestones/Statements/Inclusion.lean`) reads the run's component calls through `eventLog`.
 `LogFacts hz` collects what the drain reads of that log for the run to `hz`, each fact local to
 the time of its event: every networked message an honest node sends or admits is called or held
 by every node by that time, every block it accepts or proposes is accepted by every node by then,

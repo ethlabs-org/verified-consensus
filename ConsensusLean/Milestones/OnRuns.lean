@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Obligations
+public import ConsensusLean.Milestones.Shape.Obligations
 
 @[expose] public section
 
