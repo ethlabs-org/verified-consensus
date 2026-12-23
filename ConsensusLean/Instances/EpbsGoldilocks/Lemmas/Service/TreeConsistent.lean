@@ -1,13 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
-import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -65,138 +59,32 @@ theorem onBlock_blocks_apply {P : Goldilocks.Params} {ACP : Type}
   · subst hρ; simp
   · simp [hρ]
 
-/-- Publishing a block call keeps `TreeConsistent` when the block's parent is stored and its
+/-- Every step of the node keeps `TreeConsistent`: an admitted block's parent is stored, and its
 payload is consistent with it. -/
-theorem TreeConsistent.publish_onBlock {L : Local ep p} (h : TreeConsistent L)
-    (o : Option (Object p.n)) (B : Beacon p.n)
-    (hB : ∀ π, B.parent = some π → ∃ P, L.node.fg.blocks π = some P ∧ ConsistentWith B P) :
-    TreeConsistent (publish L o (Goldilocks.Node.onBlock L.key L.node L.time B)) := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · exact h.of_blocks fun _ => rfl
-  split
-  · exact h.of_blocks fun _ => rfl
-  · rename_i fg' hfg
-    obtain ⟨-, -, -, hnew, -⟩ := Goldilocks.Store.onBlock_eq_some hfg
-    have hb : ∀ ρ, fg'.blocks ρ = if ρ = B.root then some B else L.node.fg.blocks ρ :=
-      onBlock_blocks_apply hfg
-    have keep : ∀ π P, L.node.fg.blocks π = some P → fg'.blocks π = some P := by
-      intro π P hP
-      rw [hb π]
-      by_cases hπ : π = B.root
-      · subst hπ; rw [hnew] at hP; cases hP
-      · simpa [hπ] using hP
-    intro ρ X hX π hπ
-    change fg'.blocks ρ = some X at hX
-    change ∃ P, fg'.blocks π = some P ∧ ConsistentWith X P
-    rw [hb ρ] at hX
-    by_cases hρ : ρ = B.root
-    · obtain rfl : B = X := by simp [hρ] at hX; exact Option.some.inj hX
-      obtain ⟨P, hP, hc⟩ := hB π hπ
-      exact ⟨P, keep π P hP, hc⟩
-    · have hX : L.node.fg.blocks ρ = some X := by simpa [hρ] using hX
-      obtain ⟨P, hP, hc⟩ := h ρ X hX π hπ
-      exact ⟨P, keep π P hP, hc⟩
-
-/-- **Ingesting keeps `TreeConsistent`**: an accepted item's parent passed the check. -/
-theorem TreeConsistent.ingest {L : Local ep p} (h : TreeConsistent L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ _ _ _ _ _ => h)
-    (fun _ a _ _ _ _ _ => h.of_blocks fun ρ =>
-      congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
-    (fun _ _ d hc _ _ _ => by
-      obtain ⟨i, k, s, dg, _, _, _, rfl, _, _, _, ⟨P, _, hP, hc, _⟩, _⟩ := hc
-      exact TreeConsistent.publish_onBlock (L := declared {L with seen := o :: L.seen} d) h
-        (some o) _ fun π hπ => by obtain rfl := Option.some.inj hπ; exact ⟨P, hP, hc⟩)
-
-theorem TreeConsistent.release {L : Local ep p} (h : TreeConsistent L) :
-    TreeConsistent (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · exact h
-
-theorem TreeConsistent.retry (k : Nat) {L : Local ep p} (h : TreeConsistent L) :
-    TreeConsistent (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih ((TreeConsistent.ingest (L := {L with pending := L.pending.erase e}) h _ _).release)
-
-theorem TreeConsistent.process {L : Local ep p} (h : TreeConsistent L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.process L o ds) := by
-  unfold Family.process
-  have h' : TreeConsistent (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := TreeConsistent) _ _ h'
-  intro U hu x _
-  exact (hu.ingest x ds).release.retry _
-
-theorem TreeConsistent.recordOwn {L : Local ep p} (h : TreeConsistent L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (TreeConsistent.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem TreeConsistent.act {L : Local ep p} (h : TreeConsistent L) (d : Duty) :
-    TreeConsistent (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact TreeConsistent.retry (L := L) _ h
-  | receive t =>
-    have h₀ : TreeConsistent ({L with time := t, inbox := []} : Local ep p) := h
-    have : TreeConsistent (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)) := by
-      apply List.foldlRecOn (motive := TreeConsistent) _ _ h₀
-      intro U hU e _
-      exact hU.process e.1 e.2
-    exact this
-  | tick t => exact h
-  | release => exact h.release
-  | propose s => simp only [Family.act]; split <;> exact h
-  | offer s => simp only [Family.act]; split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h
-      · split
-        · exact h
-        · exact h
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem tick_treeConsistent (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
-    (h : TreeConsistent nd.st) : TreeConsistent (ρ.tick nd y t).1.st := by
-  have hc : TreeConsistent ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-      (Model.mempool ρ.inbox y t)) := by exact h
-  cases hw : E.awake y t
-  · rw [ρ.tick_of_asleep nd y t hw]; exact hc
-  rw [ρ.tick_of_awake nd y t hw]
-  refine releaseAll_pres ρ TreeConsistent _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ TreeConsistent y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ TreeConsistent y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-theorem deliver_treeConsistent (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time)
-    (h : TreeConsistent nd.st) : TreeConsistent (ρ.deliver nd y o t).1.st := by
-  have hc : TreeConsistent ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := by exact h
-  rw [ρ.deliver_eq nd y o t]
-  refine releaseAll_pres ρ TreeConsistent _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ TreeConsistent y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ TreeConsistent y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-end Engine
+private theorem treeConsistent_inv {hn : 0 < p.n} (k : Fin p.n) : NodeInv (ep := ep) (hn := hn) k
+    fun st => ∀ ρ X, st.fg.blocks ρ = some X → ∀ π, X.parent = some π →
+      ∃ P, st.fg.blocks π = some P ∧ ConsistentWith X P := by
+  intro st st' hs h
+  rcases hs.blocks with hb | ⟨B, hB, hb⟩
+  · rwa [hb]
+  have keep {π P} (hP : st.fg.blocks π = some P) : st'.fg.blocks π = some P := by
+    rw [hb, Function.update_of_ne]
+    · exact hP
+    · rintro rfl
+      rw [hB.fresh] at hP
+      cases hP
+  intro ρ X hX π hπ
+  rw [hb] at hX
+  by_cases hρ : ρ = B.root
+  · subst hρ
+    rw [Function.update_self] at hX
+    cases hX
+    obtain ⟨ρ, P, hp, hP, hc, -⟩ := hB.parent
+    cases hp.symm.trans hπ
+    exact ⟨P, keep hP, hc⟩
+  · rw [Function.update_of_ne hρ] at hX
+    obtain ⟨P, hP, hc⟩ := h ρ X hX π hπ
+    exact ⟨P, keep hP, hc⟩
 
 section Run
 
@@ -206,42 +94,12 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 none.** -/
 theorem treeConsistent_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     TreeConsistent (Reads.atCut r y k) := by
-  induction k with
-  | zero =>
-    intro ρ' X hX π hπ
-    change (if ρ' = ep.genesisRoot then some _ else none) = some X at hX
-    split_ifs at hX
-    cases hX
-    cases hπ
-  | succ k ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact tick_treeConsistent r.2 _ y t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact deliver_treeConsistent r.2 _ y o t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
+  refine (treeConsistent_inv _).stateBefore (rho := r.2) (hn := (r.2.ownKey y).pos)
+    (fun own ρ' X hX π hπ => ?_) k
+  change (if ρ' = ep.genesisRoot then some _ else none) = some X at hX
+  split_ifs at hX
+  cases hX
+  cases hπ
 
 end Run
 

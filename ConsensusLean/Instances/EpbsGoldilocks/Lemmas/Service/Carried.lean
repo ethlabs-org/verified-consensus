@@ -7,7 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -71,40 +71,22 @@ theorem carriedSeen_publish {L : Local ep p} (h : CarriedSeen L) (origin : Optio
       · exact hW
       · exact List.forall_mem_cons.mpr ⟨rfl, hW⟩
 
-theorem carriedSeen_ingest {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : CarriedSeen (ingest L o ds) := by
-  have hoS : o ∈ o :: L.seen := List.mem_cons_self
-  have hs : L.seen ⊆ o :: L.seen := List.subset_cons_self _ _
-  have hS (r : Relayed L o) : CarriedSeen {L with seen := o :: L.seen, relay := r} :=
-    ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (· ▸ hoS) (hs <| h.1 ·),
-      fun c hc _ hx => hs (h.2.1 c hc hx),
-      fun f hf x hx => (h.2.2.1 f hf x hx).mono hs rfl, h.2.2.2⟩
-  have hp : ∀ x ∈ some o, x ∈ o :: L.seen := fun x hx => Option.mem_some_iff.mp hx ▸ hoS
-  exact ingest_ind h (fun _ _ _ _ _ => h) (fun _ => hS)
-    (fun _ m _ _ _ r => carriedSeen_publish (hS r) (some o) hp _) (fun _ _ _ _ _ _ r => hS r)
-    (fun _ B d _ r c v =>
-      have hW := carriedSeen_publish (L := declared {L with seen := o :: L.seen} d)
-        (hS ⟨L.relay, List.subset_cons_self _ _⟩) (some o) hp
-        (Goldilocks.Node.onBlock L.key (declared L d).node L.time B)
-      ⟨(hS r).1, hW.2⟩)
-
-theorem carriedSeen_release {L : Local ep p} (h : CarriedSeen L) : CarriedSeen (release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · exact ⟨h.1, List.forall_mem_append.mpr
-      ⟨h.2.1, List.forall_mem_singleton.mpr (List.nil_subset _)⟩, h.2.2⟩
-
-theorem carriedSeen_retry (k : Nat) {L : Local ep p} (h : CarriedSeen L) :
-    CarriedSeen (retry k L) :=
-  retry_ind (Q := CarriedSeen) (fun _ _ _ h => h) (fun _ o ds h => carriedSeen_ingest h o ds)
-    (fun _ => carriedSeen_release) k h
+/-- Every step of the node keeps `CarriedSeen`. -/
+private theorem carriedSeen_inv : DutyInv (ep := ep) (p := p) AnyObj CarriedSeen :=
+  .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h)
+    (fun {L o _ _} _ _ _ h =>
+      have hs : L.seen ⊆ o :: L.seen := List.subset_cons_self _ _
+      ⟨fun _ hx => hs (h.1 hx), fun c hc _ hx => hs (h.2.1 c hc hx),
+        fun f hf x hx => (h.2.2.1 f hf x hx).mono hs rfl, h.2.2.2⟩)
+    (fun r ho h => ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (· ▸ ho) (h.1 ·), h.2⟩)
+    (fun origin r ho h => carriedSeen_publish h origin ho r)
+    (fun _ h => ⟨h.1, List.forall_mem_append.mpr
+      ⟨h.2.1, List.forall_mem_singleton.mpr (List.nil_subset _)⟩, h.2.2⟩)
+    fun _ _ _ => trivial
 
 theorem carriedSeen_recordOwn {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : CarriedSeen (recordOwn L o ds) :=
-  Family.recordOwn_ind (carriedSeen_ingest (L := noteProposals L [o] ds) h o ds)
-    (fun _ => carriedSeen_release) (fun k _ => carriedSeen_retry k)
+  carriedSeen_inv.recordAny h
 
 /-- A duty keeps `CarriedSeen`, and its candidates carry only objects of the resulting `seen` or
 signed by the node, if a proposal carries only seen objects. -/
@@ -112,31 +94,18 @@ theorem carriedSeen_act {L : Local ep p} (h : CarriedSeen L) (d : Duty)
     (hc : ∀ s, d = .propose s → ∀ c ∈ (act L d).2, ∀ x ∈ c.2, x ∈ L.seen) :
     CarriedSeen (act L d).1 ∧ ∀ c ∈ (act L d).2, ∀ x ∈ c.2, Owned (act L d).1 x := by
   classical
-  have flush {U : Local ep p} (hU : CarriedSeen U) :
-      CarriedSeen {U with outbox := [], forwards := []} ∧
-        ∀ c ∈ U.outbox ++ U.forwards.map forwardCandidate, ∀ x ∈ c.2, Owned U x := by
+  rcases carriedSeen_inv.act h d fun _ _ => ⟨h, fun _ _ _ _ => trivial⟩ with
+    ⟨U, hU, he⟩ | ⟨hd, hU⟩
+  · rw [he]
     refine ⟨⟨hU.1, List.forall_mem_nil _, List.forall_mem_nil _, hU.2.2.2⟩,
       List.forall_mem_append.mpr ⟨fun c hc x hx => Or.inl (hU.2.1 c hc hx),
         List.forall_mem_map.mpr fun f hf x hx => hU.2.2.1 f hf x ?_⟩⟩
     rwa [Family.forwardCandidate_carried] at hx
-  cases d with
-  | retry => exact flush (carriedSeen_retry _ h)
-  | receive t =>
-    exact flush (List.foldlRecOn (motive := CarriedSeen) L.inbox _ h fun _ hU e _ =>
-      process_ind (Q := CarriedSeen) (fun _ _ _ h => h) (fun _ _ _ h => h)
-        (fun _ o ds h => carriedSeen_ingest h o ds) (fun _ => carriedSeen_release) hU e.1 e.2)
-  | tick t => exact flush (carriedSeen_publish h none (fun _ h => by cases h) _)
-  | release => exact flush (carriedSeen_release h)
-  | propose s =>
-    refine ⟨?_, fun c hc' x hx => Or.inl (FGProjection.Calls.seen_act L _ (hc s rfl c hc' x hx))⟩
-    unfold act
-    dsimp only
-    split <;> exact h
-  | offer | attest =>
-    unfold act
-    dsimp only
-    repeat' split
-    all_goals exact ⟨h, by simp⟩
+  · refine ⟨hU, fun c hc' x hx => ?_⟩
+    rcases hd with ⟨s, rfl⟩ | hd
+    · exact Or.inl (FGProjection.Calls.seen_act L _ (hc s rfl c hc' x hx))
+    · rw [own_carried hd c hc'] at hx
+      cases hx
 
 end Local
 

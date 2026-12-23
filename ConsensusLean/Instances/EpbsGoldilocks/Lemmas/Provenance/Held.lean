@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -90,102 +90,51 @@ theorem held_publish {L : Local ep p} (h : Held ok L) (origin : Option (Object p
   have hT := held_transition h r
   ⟨hT.1, hT.2.1, hT.2.2.1, hT.2.2.2⟩
 
-theorem held_ingest {L : Local ep p} (h : Held ok L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (ingest L o ds) := by
-  have hS (r : Relayed L o) : Held ok {L with seen := o :: L.seen, relay := r} :=
-    ⟨fun z hz => (List.mem_cons.mp hz).elim (fun e => e ▸ ho) (h.1 z),
-      fun z hz => (List.mem_cons.mp (r.2 hz)).elim (fun e => e ▸ ho) (h.2.1 z), h.2.2⟩
-  refine ingest_ind h (fun _ _ _ pd hpd => ⟨h.1, h.2.1, fun e he => ?_, h.2.2.2⟩) (fun _ => hS)
-    (fun _ m _ _ _ r => held_publish (hS r) _ _) (fun _ _ _ _ _ _ r => hS r)
-    (fun _ B d _ r c v => ?_)
-  · rcases List.mem_append.mp he with he | he
-    · rcases (hpd e).mp he with he | rfl
-      · exact h.2.2.1 e (List.mem_append_left _ he)
-      · exact ho
-    · exact h.2.2.1 e (List.mem_append_right _ he)
-  · have hW := held_publish (L := declared {L with seen := o :: L.seen} d)
-      (hS ⟨L.relay, List.subset_cons_self _ _⟩) (some o)
-      (Goldilocks.Node.onBlock L.key (declared L d).node L.time B)
-    exact ⟨hW.1, (hS r).2.1, hW.2.2⟩
-
-theorem held_release {L : Local ep p} (h : Held ok L) : Held ok (release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · refine ⟨h.1, h.2.1, h.2.2.1, fun c hc => ?_⟩
-    rcases List.mem_append.mp hc with hc | hc
-    · exact h.2.2.2 c hc
-    · obtain rfl := List.mem_singleton.mp hc
-      exact fun _ hz => absurd hz List.not_mem_nil
-
-theorem held_retry (k : Nat) {L : Local ep p} (h : Held ok L) : Held ok (retry k L) := by
+/-- Every step of the node keeps `Held` if the objects it handles have `ok` parts. -/
+private theorem held_inv : DutyInv (ep := ep) (fun o _ => AllParts ok o) (Held ok) := by
   classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    rw [retry]
-    split
-    · exact h
-    · rename_i e he
-      have hU : Held ok {L with pending := L.pending.erase e} :=
-        h.of (fun _ h => h) (fun _ h => h) (fun f hf => by
-          rcases List.mem_append.mp hf with hf | hf
-          · exact List.mem_append_left _ (List.mem_of_mem_erase hf)
-          · exact List.mem_append_right _ hf) (fun _ h => h)
-      exact ih (held_release (held_ingest hU e.1 e.2
-        (h.2.2.1 e (List.mem_append_left _ (List.mem_of_find?_eq_some he)))))
+  have sub {L : Local ep p} {pd} (hs : pd ⊆ L.pending) : ∀ e ∈ pd ++ L.inbox,
+      e ∈ L.pending ++ L.inbox := fun e he =>
+    (List.mem_append.mp he).elim (List.mem_append_left _ <| hs ·) (List.mem_append_right _)
+  refine .of_queues (fun _ _ _ _ _ _ h => h)
+    (fun ho _ hpd h => ⟨h.1, h.2.1, fun e he => ?_, h.2.2.2⟩)
+    (fun _ _ h => h.of (fun _ h => h) (fun _ h => h) (sub List.erase_subset) fun _ h => h)
+    (fun ho hpd _ h => ⟨List.forall_mem_cons.mpr ⟨ho, h.1⟩, h.2.1,
+      fun e he => h.2.2.1 e (sub hpd e he), h.2.2.2⟩)
+    (fun r ho h => ⟨h.1, fun z hz => (List.mem_cons.mp (r.2 hz)).elim (· ▸ h.1 _ ho) (h.2.1 z),
+      h.2.2⟩)
+    (fun origin r _ h => held_publish h origin r)
+    (fun _ h => ⟨h.1, h.2.1, h.2.2.1, List.forall_mem_append.mpr
+      ⟨h.2.2.2, List.forall_mem_singleton.mpr (List.forall_mem_nil _)⟩⟩)
+    fun h e he => h.2.2.1 e (List.mem_append_left _ he)
+  rcases List.mem_append.mp he with he | he
+  · rcases (hpd e).mp he with he | rfl
+    · exact h.2.2.1 e (List.mem_append_left _ he)
+    · exact ho
+  · exact h.2.2.1 e (List.mem_append_right _ he)
+
+theorem held_ingest {L : Local ep p} (h : Held ok L) (o : Object p.n)
+    (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (ingest L o ds) :=
+  held_inv.ingest h ho
+
+theorem held_release {L : Local ep p} (h : Held ok L) : Held ok (release L) := held_inv.release h
+
+theorem held_retry (k : Nat) {L : Local ep p} (h : Held ok L) : Held ok (retry k L) :=
+  held_inv.retry k h
 
 theorem held_process {L : Local ep p} (h : Held ok L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (process L o ds) := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := Held ok) _ _ (h : Held ok (noteProposals L o.parts ds)) ?_
-  intro U hU x hx
-  exact held_retry _ (held_release (held_ingest hU x ds (ho.part (List.mem_reverse.mp hx))))
+    (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (process L o ds) :=
+  held_inv.process h fun _ hx => ho.part hx
 
 theorem held_recordOwn {L : Local ep p} (h : Held ok L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (recordOwn L o ds) :=
-  Family.recordOwn_ind (held_ingest (L := noteProposals L [o] ds) h o ds ho)
-    (fun _ h => held_release h) (fun k _ h => held_retry k h)
+  held_inv.recordOwn h ho
 
 /-- A duty keeps `Held`. What its candidates carry is checked at release (`held_releaseAll`). -/
-theorem held_act {L : Local ep p} (h : Held ok L) (d : Duty) : Held ok (act L d).1 := by
-  classical
-  have flush : ∀ {U : Local ep p}, Held ok U → Held ok {U with outbox := [], forwards := []} :=
-    fun hU => ⟨hU.1, hU.2.1, hU.2.2.1, fun _ hc => by cases hc⟩
-  cases d with
-  | retry => exact flush (held_retry _ h)
-  | receive t =>
-    have hS : Held ok {L with time := t, inbox := []} :=
-      h.of (fun _ h => h) (fun _ h => h) (fun e he => by
-        simp only [List.append_nil] at he
-        exact List.mem_append_left _ he) (fun _ h => h)
-    have hU : Held ok (L.inbox.foldl (fun u e => process u e.1 e.2)
-        {L with time := t, inbox := []}) := by
-      refine List.foldlRecOn (motive := Held ok) _ _ hS ?_
-      intro U hU e he
-      exact held_process hU e.1 e.2 (h.2.2.1 e (List.mem_append_right _ he))
-    exact flush hU
-  | tick t => exact flush (held_publish h _ _)
-  | release => exact flush (held_release h)
-  | propose s =>
-    generalize hX : act L (.propose s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX <;> exact h
-  | offer s =>
-    generalize hX : act L (.offer s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX <;> exact h
-  | attest =>
-    unfold act
-    dsimp only
-    split
-    · exact h
-    split
-    · exact h
-    split <;> exact h
+theorem held_act {L : Local ep p} (h : Held ok L) (d : Duty) : Held ok (act L d).1 :=
+  held_inv.act_state (fun _ hU => ⟨hU.1, hU.2.1, hU.2.2.1, List.forall_mem_nil _⟩) h d fun _ _ =>
+    ⟨h.of (fun _ h => h) (fun _ h => h) (fun e he => List.mem_append_left _ (by simpa using he))
+      fun _ h => h, fun e he _ hx => (h.2.2.1 e (List.mem_append_right _ he)).part hx⟩
 
 /-! ## Engine steps -/
 

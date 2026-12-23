@@ -31,6 +31,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -242,76 +243,25 @@ private theorem onBlock_readFields (L : Local ep p) (B : Beacon p.n)
     (Φ := Goldilocks.Node.frame {L.node with fg}) ht L.key (.block B) (Or.inr ⟨B, rfl⟩)
   exact Prod.ext hl hr
 
-private theorem ingest_readFields (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat))
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    readFields (ingest L o ds) = readFields L :=
-  ingest_ind (Q := fun U => readFields U = readFields L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
-    (fun _ m _ _ _ _ => onMessage_readFields L m ht) (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => onBlock_readFields (declared L d) B ht)
-
 private theorem release_readFields (L : Local ep p) :
     (release L).time = L.time ∧ readFields (release L) = readFields L := by
   unfold release
   dsimp only
   split <;> exact ⟨rfl, rfl⟩
 
-private theorem retry_readFields (L : Local ep p) (n : Nat)
+/-- Handling at the cutoff keeps the clock and the read fields. -/
+private theorem readFields_inv (L : Local ep p)
     (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    (retry n L).time = L.time ∧ readFields (retry n L) = readFields L := by
-  classical
-  induction n generalizing L with
-  | zero => exact ⟨rfl, rfl⟩
-  | succ n ih =>
-    rw [retry]
-    split
-    · exact ⟨rfl, rfl⟩
-    · rename_i e _
-      let U := {L with pending := L.pending.erase e}
-      let W := ingest U e.1 e.2
-      have hW : W.time = L.time := congrArg Prod.snd (ingest_key_time U e.1 e.2)
-      have hfields : readFields W = readFields L := ingest_readFields U e.1 e.2 ht
-      have hZ := release_readFields W
-      have htime := hZ.1.trans hW
-      obtain ⟨h₁, h₂⟩ := ih (release W) (by rw [htime]; exact ht)
-      exact ⟨h₁.trans htime, h₂.trans (hZ.2.trans hfields)⟩
-
-private theorem ingest_release_retry_readFields (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) (count : Local ep p → Nat)
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    let W := release (ingest L o ds)
-    (retry (count W) W).time = L.time ∧ readFields (retry (count W) W) = readFields L := by
-  let U := ingest L o ds
-  let W := release U
-  have hU : U.time = L.time := congrArg Prod.snd (ingest_key_time L o ds)
-  have hW := release_readFields U
-  have htime : W.time = L.time := hW.1.trans hU
-  obtain ⟨h₁, h₂⟩ := retry_readFields W (count W) (by rw [htime]; exact ht)
-  exact ⟨h₁.trans htime, h₂.trans (hW.2.trans (ingest_readFields L o ds ht))⟩
-
-set_option backward.isDefEq.respectTransparency false in
-private theorem recordOwn_readFields (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat))
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    readFields (recordOwn L o ds) = readFields L :=
-  (Family.recordOwn_ind (Q := fun U => U.time = L.time ∧ readFields U = readFields L)
-    ⟨congrArg Prod.snd (ingest_key_time _ o ds), ingest_readFields (noteProposals L [o] ds) o ds ht⟩
-    (fun U h => ⟨(release_readFields U).1.trans h.1, (release_readFields U).2.trans h.2⟩)
-    (fun k U h =>
-      have hU := retry_readFields U k (by rw [h.1]; exact ht)
-      ⟨hU.1.trans h.1, hU.2.trans h.2⟩)).2
-
-private theorem process_readFields (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat))
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    (process L o ds).time = L.time ∧ readFields (process L o ds) = readFields L := by
-  unfold process
-  refine List.foldlRecOn (b := noteProposals L o.parts ds)
-    (motive := fun U => U.time = L.time ∧ readFields U = readFields L) _ _ ⟨rfl, rfl⟩ ?_
-  intro U hU x _
-  obtain ⟨ht', hf'⟩ := ingest_release_retry_readFields U x ds (·.pending.length)
-    (by rw [hU.1]; exact ht)
-  exact ⟨ht'.trans hU.1, hf'.trans hU.2⟩
+    LocalInv AnyObj fun U : Local ep p => U.time = L.time ∧ readFields U = readFields L where
+  pending _ _ _ := trivial
+  step {M _ _} s h := by
+    refine ⟨by cases s <;> exact h.1, ?_⟩
+    have hM : M.time = (params M).ts ((params M).slot M.time) + 2 * (params M).Δ := by
+      rw [h.1]; exact ht
+    cases s with
+    | message o m => exact (onMessage_readFields M m hM).trans h.2
+    | block o ds B d => exact (onBlock_readFields (declared M d) B hM).trans h.2
+    | _ => exact h.2
 
 /-- Own recording at the cutoff does not rewrite either AC read field, including
 when recording an envelope triggers an observation and retries deferred blocks. -/
@@ -320,7 +270,7 @@ theorem recordOwn_regularPhase_read_fields (L : Local ep p) (o : Wire.Object p.n
     (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
     let U := recordOwn L o ds
     U.node.ac.locks = L.node.ac.locks ∧ U.node.ac.latestConfirmed = L.node.ac.latestConfirmed := by
-  have h := recordOwn_readFields L o ds ht
+  have h := ((readFields_inv L ht).recordAny ⟨rfl, rfl⟩ (o := o) (ds := ds)).2
   exact ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
 
 /-- The duties after the regular tick preserve its read fields. The schedule must
@@ -334,16 +284,9 @@ theorem act_regularPhase_read_fields (L : Local ep p) (d : Duty)
   suffices h : readFields (act L d).1 = readFields L from
     ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
   rcases hd with rfl | rfl | rfl | rfl | ⟨s,rfl⟩
-  · exact (retry_readFields L _ ht).2
-  · let S : Local ep p := {L with inbox := []}
-    change readFields (L.inbox.foldl (fun u e => process u e.1 e.2) S) = readFields L
-    suffices h : (L.inbox.foldl (fun u e => process u e.1 e.2) S).time = L.time ∧
-        readFields (L.inbox.foldl (fun u e => process u e.1 e.2) S) = readFields L from h.2
-    refine List.foldlRecOn (b := S)
-      (motive := fun U => U.time = L.time ∧ readFields U = readFields L) _ _ ⟨rfl, rfl⟩ ?_
-    intro U hU e _
-    obtain ⟨ht', hf'⟩ := process_readFields U e.1 e.2 (by rw [hU.1]; exact ht)
-    exact ⟨ht'.trans hU.1, hf'.trans hU.2⟩
+  · exact ((readFields_inv L ht).retry _ ⟨rfl, rfl⟩).2
+  · exact ((readFields_inv L ht).receive (L := {L with inbox := []}) ⟨rfl, rfl⟩
+      fun _ _ _ _ => trivial).2
   · exact (release_readFields L).2
   · unfold act
     dsimp only

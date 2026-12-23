@@ -6,6 +6,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # Carried AC messages along the node's own steps
 
@@ -656,11 +657,8 @@ misses a dependency. -/
 theorem mem_seen_recordOwn (L : Local ep p) (c : Object p.n) (ds : List (Item p.n × Nat))
     (hF : ¬ Forwarding c) (hfut : ¬ futureSlot L c) (hm : ∀ i, c.msg ≠ .item i) :
     c ∈ (Family.recordOwn L c ds).seen :=
-  Family.recordOwn_ind (Q := fun U => c ∈ U.seen)
-    (FGProjection.Calls.mem_seen_ingest _ c ds hF hfut
+  seen_recordOwn_of_ingest (FGProjection.Calls.mem_seen_ingest _ c ds hF hfut
     fun h => let ⟨i, _, _, _, hi, _⟩ := h; hm i hi)
-    (fun U h => (FGProjection.Calls.seen_release U).symm ▸ h)
-    (fun k U h => FGProjection.Calls.seen_retry k U h)
 
 end Consensus.EpbsGoldilocks.Family
 

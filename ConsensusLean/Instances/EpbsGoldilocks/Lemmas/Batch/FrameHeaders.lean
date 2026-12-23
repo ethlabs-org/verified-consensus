@@ -99,6 +99,12 @@ theorem store_header_retained {V : Type} [Fintype V] [DecidableEq V]
       B ∈ (Reads.atCut r v i).node.ac.blocks.map Prod.fst :=
   (covered_atCut r v i).2 B
 
+/-- A header of the AC path log carries no payment evidence. -/
+theorem header_erased {V : Type} [Fintype V] [DecidableEq V]
+    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
+    ∀ B ∈ (Reads.atCut r v i).node.ac.blocks.map Prod.fst, eraseBlock B = B :=
+  (covered_atCut r v i).1
+
 end Consensus.EpbsGoldilocks.Family
 
 end

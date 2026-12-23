@@ -4,7 +4,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -107,121 +107,46 @@ theorem onAttestation_tree {P : Goldilocks.Params} {ACP : Type} (st : Store P AC
   rw [he]
   rfl
 
-theorem TreeFrom.ingest {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.n)
-    {ds : List (Item p.n × Nat)} (hds : DigestsOk hash ds) :
-    TreeFrom hn hash (ingest L o ds) := by
-  classical
-  have hsub : L.seen ⊆ o :: L.seen := fun x hx => List.mem_cons_of_mem _ hx
-  refine ingest_ind h (fun _ _ _ pd hpd => ⟨h.1, fun e he => ?_⟩)
-    (fun _ _ => h.of (fun _ hX => hX) hsub (fun e he => he))
-    (fun _ _ _ _ _ _ => h.of (fun _ hX => hX) hsub (fun e he => he))
-    (fun _ _ _ _ _ _ _ => h.of (fun X hX => ?_) hsub (fun e he => he))
-    (fun _ B d hc _ _ _ => ⟨fun X hX => ?_, h.2⟩)
-  · rcases List.mem_append.mp he with he | he
-    · rcases (hpd e).mp he with he | rfl
-      · exact h.2 e (List.mem_append_left _ he)
-      · exact hds
-    · exact h.2 e (List.mem_append_right _ he)
-  · change X ∈ (L.node.fg.onAttestation _).tree at hX
-    erw [onAttestation_tree] at hX
-    exact hX
-  · rcases node_onBlock_tree _ _ _ _ hX with hB | hX
-    · obtain ⟨i, k, s, dg, hi, ha, hd, rfl, -, hs, -, ⟨_, _, _, _, _, hcar, _⟩, -⟩ := hc
-      have hdg : dg = hash i := by
-        obtain ⟨l₁, l₂, hEq, _⟩ := List.lookup_eq_some_iff.mp hd
-        exact hds (i, dg) (hEq ▸ List.mem_append_right _ List.mem_cons_self)
-      subst hB
-      refine Or.inr ⟨o, List.mem_cons_self, i, hi, ?_, ?_, ?_⟩
-      · simpa only [Wire.Item.beacon, hs] using ha
-      · rw [hdg]; rfl
-      · exact ⟨fun a h => ⟨_, attObj_mem_parts hcar h, rfl, rfl⟩,
-          fun hb => bidObj_mem_parts hcar hb⟩
-    · exact (h.1 X hX).mono hsub
-
-theorem TreeFrom.release {L : Local ep p} (h : TreeFrom hn hash L) :
-    TreeFrom hn hash (release L) := by
-  classical
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-theorem TreeFrom.retry (k : Nat) {L : Local ep p} (h : TreeFrom hn hash L) :
-    TreeFrom hn hash (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    unfold Family.retry
-    split
-    · exact h
-    · rename_i e he
-      have he' : e ∈ L.pending := List.mem_of_find?_eq_some he
-      have h' : TreeFrom hn hash {L with pending := L.pending.erase e} :=
-        h.of (fun _ hX => hX) (fun _ hx => hx) (fun f hf => by
-          rcases List.mem_append.mp hf with hf | hf
-          · exact List.mem_append_left _ (List.mem_of_mem_erase hf)
-          · exact List.mem_append_right _ hf)
-      exact ih ((h'.ingest e.1 (h.2 e (List.mem_append_left _ he'))).release)
-
-theorem TreeFrom.noteProposals {L : Local ep p} (h : TreeFrom hn hash L)
-    (xs : List (Object p.n)) (ds : List (Item p.n × Nat)) :
-    TreeFrom hn hash (noteProposals L xs ds) := h
-
-theorem TreeFrom.process {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.n)
-    {ds : List (Item p.n × Nat)} (hds : DigestsOk hash ds) :
-    TreeFrom hn hash (process L o ds) := by
-  unfold Family.process
-  apply List.foldlRecOn (motive := TreeFrom hn hash) _ _ (h.noteProposals _ _)
-  intro U hU x _
-  exact ((hU.ingest x hds).release).retry _
-
-theorem TreeFrom.transition {L : Local ep p} (h : TreeFrom hn hash L)
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L))))
-    (hr : r.1.fg.tree ⊆ L.node.fg.tree) : TreeFrom hn hash (transition L r) :=
-  h.of hr (fun _ hx => hx) (fun _ he => he)
-
-theorem TreeFrom.publish {L : Local ep p} (h : TreeFrom hn hash L) (origin : Option (Object p.n))
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L))))
-    (hr : r.1.fg.tree ⊆ L.node.fg.tree) : TreeFrom hn hash (publish L origin r) :=
-  h.of hr (fun _ hx => hx) (fun _ he => he)
-
-theorem TreeFrom.recordOwn {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.n)
-    {ds : List (Item p.n × Nat)} (hds : DigestsOk hash ds) :
-    TreeFrom hn hash (recordOwn L o ds) :=
-  Family.recordOwn_ind ((h.noteProposals [o] ds).ingest o hds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem TreeFrom.act {L : Local ep p} (h : TreeFrom hn hash L) (d : Duty) :
-    TreeFrom hn hash (act L d).1 := by
-  classical
-  cases d with
-  | retry => exact h.retry _
-  | receive t =>
-    have h' : TreeFrom hn hash {L with time := t, inbox := []} :=
-      h.of (fun _ hX => hX) (fun _ hx => hx) (fun e he => by
-        simp only [List.append_nil] at he
-        exact List.mem_append_left _ he)
-    have hf := List.foldlRecOn (motive := TreeFrom hn hash) L.inbox
-      (fun W (o, ds) => Family.process W o ds) h' (fun W hw e he =>
-        hw.process e.1 (h.2 e (List.mem_append_right _ he)))
-    exact hf
-  | tick t => exact h.of (fun _ hX => hX) (fun _ hx => hx) (fun _ he => he)
-  | propose s =>
-    simp only [Family.act]
-    split <;> exact h
-  | offer s =>
-    simp only [Family.act]
-    split <;> exact h
-  | release => exact h.release
-  | attest =>
-    simp only [Family.act]
-    split
-    · exact h
-    split
-    · exact h
-    split
-    · exact h
-    · exact h
+/-- Every step of the node keeps the provenance of its tree. -/
+private theorem treeFrom_inv : DutyInv (ep := ep) (fun _ ds => DigestsOk hash ds)
+    (TreeFrom hn hash) where
+  pending h e he := h.2 e (List.mem_append_left _ he)
+  own s h := by cases s <;> exact h
+  step {L _ _} s h := by
+    classical
+    have sub {pd} (hs : pd ⊆ L.pending) : pd ++ L.inbox ⊆ L.pending ++ L.inbox := fun e he =>
+      (List.mem_append.mp he).elim (List.mem_append_left _ <| hs ·) (List.mem_append_right _)
+    cases s with
+    | defer o ds pd ho _ hpd =>
+      refine ⟨h.1, fun e he => ?_⟩
+      rcases List.mem_append.mp he with he | he
+      · rcases (hpd e).mp he with he | rfl
+        · exact h.2 e (List.mem_append_left _ he)
+        · exact ho
+      · exact h.2 e (List.mem_append_right _ he)
+    | drop e => exact h.of (fun _ hX => hX) (fun _ hx => hx) (sub List.erase_subset)
+    | take o ds pd _ _ hpd =>
+      exact h.of (fun _ hX => hX) (fun x hx => List.mem_cons_of_mem _ hx) (sub hpd)
+    | attestation o a =>
+      refine h.of (fun X hX => ?_) (fun _ hx => hx) fun _ he => he
+      change X ∈ (L.node.fg.onAttestation _).tree at hX
+      erw [onAttestation_tree] at hX
+      exact hX
+    | block o ds B d ho hds hc =>
+      refine ⟨fun X hX => ?_, h.2⟩
+      rcases node_onBlock_tree _ _ _ _ hX with hB | hX
+      · obtain ⟨i, k, s, dg, hi, ha, hd, rfl, -, hs, -, ⟨_, _, _, _, _, hcar, _⟩, -⟩ := hc
+        have hdg : dg = hash i := by
+          obtain ⟨l₁, l₂, hEq, _⟩ := List.lookup_eq_some_iff.mp hd
+          exact hds (i, dg) (hEq ▸ List.mem_append_right _ List.mem_cons_self)
+        subst hB
+        refine Or.inr ⟨o, ho, i, hi, ?_, ?_, ?_⟩
+        · simpa only [Wire.Item.beacon, hs] using ha
+        · rw [hdg]; rfl
+        · exact ⟨fun a h => ⟨_, attObj_mem_parts hcar h, rfl, rfl⟩,
+            fun hb => bidObj_mem_parts hcar hb⟩
+      · exact h.1 X hX
+    | _ => exact h
 
 /-! ## Engine steps -/
 
@@ -235,95 +160,33 @@ theorem digests_ok (o : Object (pubOf E).n) : DigestsOk rho.hash (digests rho.ha
   obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
   rfl
 
-theorem TreeFrom.releaseAll {nd : Model.Node (Pr ep E)} (h : TreeFrom hn' rho.hash nd.st)
-    (k : Key (pubOf E)) (cs : List (Pr ep E).Object) :
-    TreeFrom hn' rho.hash (releaseAll (Pr ep E) rho.hash k nd cs).1.st := by
-  induction cs generalizing nd with
-  | nil => exact h
-  | cons c cs ih =>
-    unfold Model.releaseAll
-    split
-    · exact ih (h.recordOwn c (digests_ok rho c))
-    · exact ih h
-
-theorem TreeFrom.dutyStep {nd : Model.Node (Pr ep E)} (h : TreeFrom hn' rho.hash nd.st) (v : V)
-    (d : (Pr ep E).Duty) : TreeFrom hn' rho.hash (rho.dutyStep v nd d).1.st := by
-  rw [Run.dutyStep_eq]
-  split
-  · exact TreeFrom.releaseAll rho (nd := ⟨((Pr ep E).act nd.st d).1, nd.seen⟩) (h.act d) _ _
-  · exact h
-
-theorem TreeFrom.runDuties {nd : Model.Node (Pr ep E)} (h : TreeFrom hn' rho.hash nd.st) (v : V)
-    (ds : List (Pr ep E).Duty) : TreeFrom hn' rho.hash (rho.runDuties v nd ds).1.st := by
-  induction ds generalizing nd with
-  | nil => exact h
-  | cons d ds ih =>
-    rw [Run.runDuties_cons]
-    exact ih (h.dutyStep rho v d)
-
-theorem TreeFrom.tick {nd : Model.Node (Pr ep E)} (h : TreeFrom hn' rho.hash nd.st) (v : V)
-    (t : Time) : TreeFrom hn' rho.hash (rho.tick nd v t).1.st := by
-  have h₁ : TreeFrom hn' rho.hash ((Pr ep E).clock nd.st t (mempool rho.inbox v t)) :=
-    h.of (fun _ hX => hX) (fun _ hx => hx) (fun _ he => he)
-  cases hw : E.awake v t
-  · rw [Run.tick_of_asleep rho nd v t hw]
-    exact h₁
-  · rw [Run.tick_of_awake rho nd v t hw]
-    exact TreeFrom.releaseAll rho (TreeFrom.runDuties rho (nd := ⟨_, nd.seen⟩) h₁ v _) _ _
-
-theorem TreeFrom.deliver {nd : Model.Node (Pr ep E)} (h : TreeFrom hn' rho.hash nd.st) (v : V)
-    (o : (Pr ep E).Object) (t : Time) : TreeFrom hn' rho.hash (rho.deliver nd v o t).1.st := by
-  have h₁ : TreeFrom hn' rho.hash ((Pr ep E).process nd.st o (digests rho.hash o)) := by
-    refine ⟨h.1, fun e he => ?_⟩
-    rcases List.mem_append.mp he with he | he
+variable [DecidableEq V] in
+/-- Every node of the run keeps the provenance invariant. -/
+theorem treeFrom_stateBefore (e : Nat) (v : V) :
+    TreeFrom hn' rho.hash (rho.stateBefore e v).st := by
+  have none {L : Local ep (pubOf E)} (h : TreeFrom hn' rho.hash L) :
+      TreeFrom hn' rho.hash {L with pending := [], inbox := []} := ⟨h.1, List.forall_mem_nil _⟩
+  refine RunInv.stateBefore (I := TreeFrom hn' rho.hash)
+    { treeFrom_inv with
+      digests := fun o _ _ => digests_ok rho o
+      inbox := fun h e he _ _ => h.2 e (List.mem_append_right _ he)
+      drain := fun h => h
+      receive_start := fun _ h => h.of (fun _ hX => hX) (fun _ hx => hx)
+        fun e he => List.mem_append_left _ (by simpa using he)
+      clock := fun _ _ h => h
+      deliver := fun o h => ⟨h.1, fun e he => ?_⟩
+      restart := fun _ h => none h } ⟨fun B hB => Or.inl ?_, List.forall_mem_nil _⟩ e
+  · rcases List.mem_append.mp he with he | he
     · exact h.2 e (List.mem_append_left _ he)
     · rcases List.mem_append.mp he with he | he
       · exact h.2 e (List.mem_append_right _ he)
       · obtain rfl := List.mem_singleton.mp he
         exact digests_ok rho o
-  rw [Run.deliver_eq]
-  exact TreeFrom.releaseAll rho (TreeFrom.runDuties rho (nd := ⟨_, nd.seen ++ [o]⟩) h₁ v _) _ _
-
-variable [DecidableEq V] in
-/-- Every node of the run keeps the provenance invariant. -/
-theorem treeFrom_stateBefore (e : Nat) (v : V) :
-    TreeFrom hn' rho.hash (rho.stateBefore e v).st := by
-  induction e generalizing v with
-  | zero =>
-    refine ⟨fun B hB => Or.inl ?_, fun e he => ?_⟩
-    swap
-    · change e ∈ ([] : List (Object (pubOf E).n × List (Item (pubOf E).n × Nat))) ++ [] at he
-      simp at he
-    change (Store.init _).blocks B.root = some B at hB
+  · change (Store.init _).blocks B.root = some B at hB
     simp only [Store.init] at hB
     split at hB
     · exact (Option.some.inj hB).symm
     · cases hB
-  | succ e ih =>
-    cases he : rho.events[e]? with
-    | none =>
-      have h : rho.events.length ≤ e := List.getElem?_eq_none_iff.mp he
-      simp only [Run.stateBefore, List.take_of_length_le h,
-        List.take_of_length_le (by omega : rho.events.length ≤ e + 1)] at ih ⊢
-      exact ih v
-    | some ev =>
-      rw [Run.stateBefore_succ rho he]
-      by_cases hv : v = ev.node
-      · subst hv
-        cases ev with
-        | tick w t =>
-          simp only [Event.node, Run.step, Function.update_self]
-          exact (ih w).tick rho w t
-        | deliver w o t =>
-          simp only [Event.node, Run.step, Function.update_self]
-          exact (ih w).deliver rho w o t
-        | restart w t =>
-          simp only [Event.node, Run.step, Function.update_self]
-          refine (ih w).of (fun _ hX => hX) (fun _ hx => hx) (fun e he => ?_)
-          change e ∈ ([] : List (Object (pubOf E).n × List (Item (pubOf E).n × Nat))) ++ [] at he
-          simp at he
-      · rw [step_other rho (rho.stateBefore e) ev hv]
-        exact ih v
 
 end Engine
 
