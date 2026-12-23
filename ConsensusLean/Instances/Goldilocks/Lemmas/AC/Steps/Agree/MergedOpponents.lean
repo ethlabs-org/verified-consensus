@@ -69,7 +69,7 @@ theorem merged_votes_of_early {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s :
     ∀ v ∈ (mergedVoteView sp R Φy (s + 1)).votes,
       v ∈ A.pool s ∨ v.val ∈ equivocators {w | w ∈ A.pool s} := by
   have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rintro v (hv | ⟨X, hX, hXs, hv⟩)
+  rintro v (hv | ⟨X, ⟨hX, hXs, -⟩, hv⟩)
   · change v ∈ (voteViewList _ _ _ _).1 at hv
     rw [hcast, mem_voteViewList_fst] at hv
     exact hstar v hv.1 (by simpa [freeze, hcast] using hv.2)
@@ -108,7 +108,7 @@ theorem opponents_subset_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP}
   rintro w (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
   · exact Or.inl (equivocators_subset_of_backed (Q := {w | w ∈ A.pool s}) hvotes
       ⟨a, ha, b, hb, hab, rfl, hbv⟩)
-  · rcases hx with hx | ⟨X, hX, hXs, hx, -, Hd', hHd', hHd'r, hHd's⟩
+  · rcases hx with hx | ⟨X, ⟨hX, hXs, -⟩, hx, -, Hd', hHd', hHd'r, hHd's⟩
     · change x ∈ (voteViewList _ _ _ _).2 at hx
       rw [hcast, mem_voteViewList_snd] at hx
       obtain ⟨⟨hxp, hxt⟩, hrt⟩ := hx
@@ -168,7 +168,7 @@ theorem opponents_eq_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s 
   constructor
   · rintro (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
     · have hm : ∀ v ∈ A.pool s, v ∈ (mergedVoteView sp R Φy (s + 1)).votes := fun v hv =>
-        Or.inr ⟨P, hP, hPs, hPv ▸ mem_voteViewList_fst.2 ⟨hv, hpool v hv⟩,
+        Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPv ▸ mem_voteViewList_fst.2 ⟨hv, hpool v hv⟩,
           hcount v hv⟩
       exact Or.inl ⟨a, hm a ha, b, hm b hb, hab, rfl, hbv⟩
     · obtain ⟨-, hrt⟩ := mem_voteViewList_snd.1 hx
@@ -176,7 +176,7 @@ theorem opponents_eq_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s 
       have hh : Hd' = Hd := hΦp.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
       subst hh
       have hHds : Hd'.slot ≤ s := by omega
-      exact Or.inr ⟨x, Or.inr ⟨P, hP, hPs, hPsup ▸ hx,
+      exact Or.inr ⟨x, Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPsup ▸ hx,
         ⟨hPv ▸ List.mem_of_mem_filter hx, hcount x (mem_voteViewList_snd.1 hx).1.1⟩,
         Hd', (hmem _ hHds).1 hHd,
         hHdr, by omega⟩, rfl, hxs, Hd', (hmem _ hHds).1 hHd, hHdr,
@@ -184,7 +184,7 @@ theorem opponents_eq_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s 
   · rintro (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
     · exact Or.inl (equivocators_subset_of_backed (Q := {w | w ∈ A.pool s}) hvotes
         ⟨a, ha, b, hb, hab, rfl, hbv⟩)
-    · rcases hx with hx | ⟨X, hX, hXs, hx, -, Hd', hHd', hHd'r, hHd's⟩
+    · rcases hx with hx | ⟨X, ⟨hX, hXs, -⟩, hx, -, Hd', hHd', hHd'r, hHd's⟩
       · -- an early support vote of the voter
         change x ∈ (voteViewList _ _ _ _).2 at hx
         rw [hcast, mem_voteViewList_snd] at hx

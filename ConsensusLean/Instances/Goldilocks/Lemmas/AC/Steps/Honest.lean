@@ -90,7 +90,7 @@ theorem honest_not_equivocator_branch
   have hr := hrun.localRun
   rintro ⟨x, hx, x', hx', hne, rfl, hxx⟩
   obtain _ | s := σ
-  · rcases hx with hx | ⟨B, hB, hBs, hv, -⟩
+  · rcases hx with hx | ⟨B, ⟨hB, hBs, -⟩, hv, -⟩
     · simpa [ACState.poolAt] using (List.mem_filter.1 hx).1
     · have := (frame_validPayload sp hr hy hb.callAt B hB).1 x hv
       omega
