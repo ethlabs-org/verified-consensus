@@ -58,6 +58,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHone
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.CastRoot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineViableSleepy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The Sleepy deadline replay comparisons
@@ -187,22 +190,21 @@ theorem deadline_castLiveBelow_sleepy (hrun : SleepyFrom r s₀) {i : Nat}
     (le_min (by linarith) (hjt ▸ hjH)) hMem hCL hFast hSlow hcasts
 
 open Family Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix, given a cover of its anchor**: when the
-proposer's anchor `ap` is rooted in the cast frame, it is below `⟨Q, PENDING⟩` there
+/-- **The deadline walk follows the proposer's prefix, given a cover of its checkpoint**: when a node
+`ap` below the proposal is rooted in the cast frame, it is below `⟨Q, PENDING⟩` there
 (`runExtends_in_cast`), the splits below it are eligible (`deadline_prefix_domain`), and a cover of
 `ap` in the cast's views gives the status, child and end callbacks (`deadline_prefix_of_cover`);
 otherwise the callbacks are vacuous. -/
-theorem deadline_prefix_of_anchorCover (hv : (epbsSystem ep V).Valid r)
+theorem deadline_prefix_of_nodeCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
+    {Q : Beacon (Fintype.card V)}
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hqh : q.emittedHead = some h) (hhs : h.slot = Q.slot)
+    (hq : q ∈ Reads.talliesAt r y j) (hqh : q.emittedHead = some h) 
     (hy : r.2.point.HonestAt y q.time)
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer)
-    {A : State (Fintype.card V)} {ap aq : Node} {dp dq : Node → Prop}
+    {A : State (Fintype.card V)} {ap aq : Node} {dq : Node → Prop}
+    (hRun : RunExtends r ap ⟨Q.root, .pending⟩)
     (hA : WalkInput (Family.params (Reads.atCut r y j)) q false A)
-    (hpd : p.walkDomain = some (ap, dp)) (hqd : q.walkDomain = some (aq, dq))
+    (hqd : q.walkDomain = some (aq, dq))
     (hFrame : Goldilocks.FrameOK q.frame) (hBound : BoundTree q.frame.tree)
     (hQu : AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
       ((Family.params (Reads.atCut r y j)).slot q.time) Q)
@@ -235,115 +237,10 @@ theorem deadline_prefix_of_anchorCover (hv : (epbsSystem ep V).Valid r)
   intro sp
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
   swap
-  · -- the anchor is not rooted in the cast frame: every callback is vacuous
+  · -- the node is not rooted in the cast frame: every callback is vacuous
     refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
       fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
       fun C hC hr _ => (hapq ⟨C, hC, hr.symm⟩).elim⟩
-  set w := r.2.key Q.proposer with hwdef
-  have hΔ := r.1.ΔAC_pos
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
-  have hwi1 : r.2.point.HonestAt w (r.2.cutTime (i + 1)) := fun hf =>
-    hQ.2 (r.2.point.faultyAt_mono (show evtTime r i ≤ _ by rw [hit]; linarith only [hΔ]) hf)
-  have hev : r.2.events[i]? = some (.tick w (4 * r.1.ΔAC * (k + 1 : Nat))) := by
-    have h := hQ.1.1
-    rw [hQk] at h
-    exact h
-  have hP := proposed_read_walkInput r hQk hQ.1 hp hpk
-  obtain ⟨-, hfrp, htp, -, hpar, hpay⟩ := proposed_read_walk r hQk hQ.1 hp hpk
-  obtain ⟨-, hap, -, hwalk⟩ := proposer_walk_head_eq hP hpd
-  have hTreeP := (AC.lockSlot_iff.mp (Family.lockSlot_proposalRead (ep := ep) r hv rfl hev).1).1
-  -- the anchor is rooted in the proposer frame
-  have hFmemP : p.frame.F ∈ p.frame.tree := by
-    rw [hfrp]
-    exact ⟨_, ⟨(Store.cache_invariants _ _ _ _
-      (AC.nodeChain_iff.mp (Family.lockSlot_proposalRead (ep := ep) r hv rfl hev).2).1).1, .refl⟩,
-      rfl⟩
-  have hapR : ∃ X ∈ p.frame.tree, X.root = ap.root := by
-    rw [hap]
-    rcases AC.anchor_cases (sp := Family.params (Reads.atCut r w i))
-        (A := AC.unlock _ (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac)
-          p.frame p.time (AC.views _ (eraseState (proposalRead ep r i w
-            (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true)
-          ((Family.params (Reads.atCut r w i)).slot p.time - 1))
-        (Φ := p.frame) (t := p.time) with hF | ⟨l', hl', hl'e⟩
-    · rw [hF]; exact ⟨p.frame.F, hFmemP, rfl⟩
-    · rw [← hl'e]
-      obtain ⟨-, -, -, -, -, -, -, ⟨X, hX, hXr, -⟩, -⟩ := AC.mem_live hl'
-      exact ⟨X, hX.1, hXr⟩
-  -- the anchor is below the proposer's walk head
-  obtain ⟨H, hHdef⟩ : ∃ H, H = (AC.walk (Family.params (Reads.atCut r w i))
-      (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time
-      true).2.1 := ⟨_, rfl⟩
-  obtain ⟨hbA, hbAr⟩ := AC.beacon_spec (sp := Family.params (Reads.atCut r w i)) (Φ := p.frame) hapR
-  have hapH : Extends p.frame ap H := by
-    rw [hHdef, hwalk]
-    have h := headWalk_extends (Φ := p.frame) ap ((Family.params (Reads.atCut r w i)).slot p.time)
-      p.heads p.heads (AC.splitCount (Family.params (Reads.atCut r w i))
-        (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame
-        ((Family.params (Reads.atCut r w i)).slot p.time) true) dp
-      (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac).holds
-      p.frame.tree.ncard _ ap.status hbA
-    have he : (⟨(AC.beacon (Family.params (Reads.atCut r w i)) p.frame ap).root, ap.status⟩ :
-        Node) = ap := by rw [hbAr]
-    rw [he] at h
-    exact h
-  have hHR := root_of_extends hapR hapH
-  obtain ⟨hbH, hbHr⟩ := AC.beacon_spec (sp := Family.params (Reads.atCut r w i)) (Φ := p.frame) hHR
-  set Hb := AC.beacon (Family.params (Reads.atCut r w i)) p.frame H with hHbdef
-  -- the proposal binds the walk head's beacon
-  have hpar' : Q.parent = some Hb.root := by
-    rw [hHbdef, hHdef, hfrp, htp]; exact hpar
-  have hpay' : Q.acPayload.parentPayload =
-      (if H.status = .full then some Hb.acPayload.bid.digest else none) := by
-    rw [hHbdef, hHdef, hfrp, htp]; exact hpay
-  -- the walk head's beacon, unerased: an honest block below the proposal
-  obtain ⟨-, htr⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) w i hil p hp
-  obtain ⟨X₀, hX₀, hX₀e⟩ := htr hbH
-  have hX₀H : X₀ ∈ HonestBlocks r := store_subset_honestBlocks hv hil hwi1 hX₀
-  have hCpos : 0 < Q.slot := by omega
-  have hQH : Q ∈ HonestBlocks r := honestProposal_mem_honestBlocks hv hnc hQ hCpos
-  have hX₀r : X₀.root = Hb.root := by rw [← hX₀e]; rfl
-  have hX₀s : X₀.slot ≤ k := by
-    have h1 : Hb ∈ p.frame.tree := hbH
-    rw [hfrp] at h1
-    obtain ⟨Y, ⟨hY, -⟩, hYe⟩ := h1
-    have h2 := hTreeP Y hY
-    have : Y.slot = Hb.slot := by rw [← hYe]; rfl
-    have : X₀.slot = Hb.slot := by rw [← hX₀e]; rfl
-    omega
-  have hbind : ∀ st : Status, st = (if H.status = .full then .full else .empty) →
-      ChildBinds X₀ Q st := by
-    intro st hst
-    refine ⟨by rw [hpar', hX₀r], by omega, ?_⟩
-    have hd : X₀.acPayload.bid.digest = Hb.acPayload.bid.digest := by rw [← hX₀e]; rfl
-    by_cases hf : H.status = .full
-    · simp only [hf, ↓reduceIte] at hst hpay'; subst hst; rw [hpay', hd]
-    · simp only [hf, ↓reduceIte] at hst hpay'; subst hst; exact hpay'
-  have hHQ : RunExtends r H ⟨Q.root, .pending⟩ := by
-    have hHr : H.root = X₀.root := by rw [hX₀r, hHbdef]; exact hbHr.symm
-    have hHe : H = ⟨X₀.root, H.status⟩ := by
-      cases H; simp only [Node.mk.injEq, and_true]; exact hHr
-    refine runExtends_iff.mpr ⟨Q, hQH, ?_⟩
-    rw [hHe]
-    by_cases hf : H.status = .full
-    · rw [hf]
-      exact .single ⟨X₀, hX₀H, rfl, Or.inr ⟨rfl, Q, hQH, rfl, hbind .full (by simp [hf])⟩⟩
-    · have hE := hbind .empty (by simp [hf])
-      have hstep : Extends ⟨HonestBlocks r, Q, ∅⟩ ⟨X₀.root, .empty⟩ ⟨Q.root, .pending⟩ :=
-        .single ⟨X₀, hX₀H, rfl, Or.inr ⟨rfl, Q, hQH, rfl, hE⟩⟩
-      by_cases he : H.status = .empty
-      · rw [he]; exact hstep
-      · have hp' : H.status = .pending := by
-          cases hs : H.status with
-          | pending => rfl
-          | full => exact absurd hs hf
-          | empty => exact absurd hs he
-        rw [hp']
-        exact (Relation.ReflTransGen.single ⟨X₀, hX₀H, rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩).trans
-          hstep
-  have hRun : RunExtends r ap ⟨Q.root, .pending⟩ :=
-    runExtends_trans (runExtends_of_tally hv hil hwi1 hp hapH) hHQ
   obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hqh
   have hj1 : j + 1 ≤ r.2.events.length := (List.getElem?_eq_some_iff.mp hevj).1
   have hcut : r.2.cutTime (j + 1) = q.time := by simpa only [Model.Run.cutTime, hevj] using hevt
@@ -623,6 +520,103 @@ theorem deadline_anchorCover_sleepy (hrun : SleepyFrom r s₀)
   refine ⟨S, S.filter fun x => 1 < (q.heads.held.filter fun a => a.signer = x).card, hS,
     fun x hx hlt => Finset.mem_filter.mpr ⟨hx, hlt⟩, ?_⟩
   exact cover_count _ S _ (fun x hx => (hS x hx).1) hbad
+
+open Goldilocks in
+/-- **The checkpoint of a Sleepy deadline replay**: the higher of the proposer's anchor and the start,
+which are comparable since both are at or below the proposal. It is on the proposer's walk, at or
+below the proposal, and every block of the proposer's frame at or above it is at or above the
+start. -/
+theorem deadline_checkpoint_sleepy (hrun : SleepyFrom r s₀) {i k : Nat}
+    {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
+    (hslot : s₀.slot < Q.slot) (hsQ : RunExtends r s₀.node ⟨Q.root, .pending⟩)
+    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
+    (hpk : p.kind = .proposer) {ap : Node} {dp : Node → Prop} (hpd : p.walkDomain = some (ap, dp))
+    (y : V) (j : Nat)
+    (hTip : (AC.walk (Family.params (Reads.atCut r y j)) (eraseState (proposalRead ep r i
+        (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1.status ≠
+          .pending ∨
+      (∀ R ∈ p.frame.tree, ChildBinds R Q .empty → R ∈ p.frame.viableHeads ∨
+        ∃ C ∈ p.frame.viableTree p.frame.tree, ChildBinds R C .empty)) :
+    ∃ c, (c = ap ∨ c = s₀.node) ∧ Extends p.frame ap c ∧
+      Extends p.frame c (AC.walk (Family.params (Reads.atCut r y j)) (eraseState (proposalRead ep r i
+        (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1 ∧
+      RunExtends r c ⟨Q.root, .pending⟩ ∧
+      ∀ X ∈ p.frame.tree, (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →
+        RunExtends r s₀.node ⟨X.root, .pending⟩ := by
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
+  have hΔ := r.1.ΔAC_pos
+  have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+  set w := r.2.key Q.proposer with hwdef
+  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
+  have hwi : r.2.point.HonestAt w (evtTime r i) := fun hf =>
+    hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
+  have hcut : HonestCut r w i := ⟨hil.le, fun hf => hwi (r.2.point.faultyAt_mono
+    (hlaws.cutTime_mono i (i + 1) (Nat.le_succ i) hil) hf)⟩
+  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
+    honestBlocks_root_inj hrun.clean
+  have hQH := honestProposal_mem_honestBlocks hv hnc hQ (by omega)
+  have hFP := deadline_proposer_frame_ok hQk hQ hp hpk
+  have hpf : p.frame = eraseFrame (Goldilocks.Node.frame (Reads.atCut r w i).node) := by
+    obtain ⟨-, hfr, -, -, -, -⟩ := proposed_read_walk r hQk hQ.1 hp hpk
+    rw [hfr]
+    change eraseFrame (proposalRead ep r i w (slotStart r (k + 1))).node.fg.toFrame = _
+    rw [proposalRead_fg_eq_atCut r w i k]
+    rfl
+  have hpH : p.frame.tree ⊆ HonestBlocks r := deadline_proposer_frame_honest hv hQ hQk hp hpk
+  -- the proposal's parent is the tip of the proposer's walk
+  obtain ⟨S, hS, hpar, hSp⟩ := proposal_parent_in_store hQ hQk hp hpk
+  have hiH : evtTime r i ≤ r.2.horizon := hlaws.cutTime_le_horizon (i + 1) hil
+  obtain ⟨u, hb, hsS⟩ := hrun.start_le_parent hQH (honestBlocks_of_cut hv hcut hS) hslot (by
+    have h : 4 * r.1.ΔAC * ((s₀.slot + 1 : Nat) : Int) ≤ 4 * r.1.ΔAC * Q.slot :=
+      slotStart_le (E := r.1) (Nat.succ_le_of_lt hslot)
+    rw [proposed_time hQ.1] at hiH
+    push_cast at h
+    linarith) w hsQ hpar
+  have htip := recorded_proposer_tip_of_binding hQk hQ.1 hp hpk hFP hSp (u := u) hb
+    (hTip.imp_right fun h he => h _ hSp (he ▸ hb))
+  have hap := proposer_anchor_extends_tip hQ hQk hp hpk hpd y j
+  have htip' : (AC.walk (Family.params (Reads.atCut r y j)) (eraseState (proposalRead ep r i
+      (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1 =
+      ⟨S.root, u⟩ := htip
+  rw [htip'] at hap ⊢
+  have hSQ : RunExtends r ⟨S.root, u⟩ ⟨Q.root, .pending⟩ :=
+    ⟨Q, hQH, .single ⟨S, honestBlocks_of_cut hv hcut hS, rfl, Or.inr ⟨rfl, Q, hQH, rfl, hb⟩⟩⟩
+  have hapS : RunExtends r ap ⟨S.root, u⟩ := runExtends_of_tally hv hil hwi hp hap
+  -- above a checkpoint at or above the start
+  have above {c : Node} (hsc : RunExtends r s₀.node c) : ∀ X ∈ p.frame.tree,
+      (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →
+        RunExtends r s₀.node ⟨X.root, .pending⟩ := by
+    rintro X - ⟨C, hC, hCr, hCX⟩
+    obtain ⟨G, -, hext⟩ := hsc
+    obtain ⟨B, hB, hBr⟩ := root_of_extends_left ⟨C, hpH hC, hCr⟩ hext
+    obtain ⟨C', hC', hC'r, hBC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩) hinj (i := .pending)
+      (y := c) hB (by rw [hBr]; exact hext)
+    obtain rfl := hinj hC' (hpH hC) (hC'r.trans hCr.symm)
+    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hB
+      (Relation.ReflTransGen.trans hBC (Goldilocks.Anc.mono hpH hCX)) .pending
+    rwa [hBr] at h
+  rcases run_extends_total hrun.clean hsS hapS with h | h
+  · exact ⟨ap, .inl rfl, .refl, hap, hapS.trans hSQ, above h⟩
+  -- the start is in the proposer's frame, between its anchor and its tip
+  have hself : RunExtends r s₀.node s₀.node := let ⟨G, hG, _⟩ := hsS; ⟨G, hG, .refl⟩
+  have hSr : ∃ X ∈ p.frame.tree, X.root = (⟨S.root, u⟩ : Node).root := ⟨_, hSp, rfl⟩
+  have hapr := root_of_extends_left hSr hap
+  obtain ⟨X, hX, hXr⟩ := root_of_extends_left (b := ⟨S.root, u⟩) ⟨S, hS, rfl⟩
+    (extends_store_of_run_valid hv hnc hcut hsS ⟨S, hS, rfl⟩)
+  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w i)).1
+  have hsr : ∃ X ∈ p.frame.tree, X.root = s₀.node.root := by
+    rw [hpf] at hapr ⊢
+    obtain ⟨_, ⟨A, ⟨hA, hFA⟩, rfl⟩, hAr⟩ := hapr
+    have hAX : (Reads.atCut r w i).node.fg.Anc A X := store_anc_of_run hrun.clean hcut hR
+      (fun _ h => h) hA hX (a := ap.status) (b := .pending) (by
+        rw [show A.root = ap.root from hAr, hXr]; exact h)
+    exact ⟨eraseBlock X, ⟨X, ⟨hX, hFA.trans hAX⟩, rfl⟩, hXr⟩
+  rw [hpf] at hapr hsr hSr
+  refine ⟨s₀.node, .inr rfl, ?_, ?_, hsQ, above hself⟩ <;> rw [hpf]
+  · exact extends_frame_of_run hrun.clean hcut hapr hsr h
+  · exact extends_frame_of_run hrun.clean hcut hsr hSr hsS
 
 end Consensus.EpbsGoldilocks
 

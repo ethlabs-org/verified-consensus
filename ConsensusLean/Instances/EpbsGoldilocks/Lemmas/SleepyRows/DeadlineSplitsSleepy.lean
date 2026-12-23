@@ -194,7 +194,8 @@ run served through its horizon with anchored frames, and every honest deadline c
 a fresh slot-`k` FULL split of the cast domain with a direct PTC majority, and an EMPTY split of
 the cast domain, are in the proposer's walk domain (the fifth and seventh conjuncts of
 `DeadlineReplayCompare`). From the proposal-in-frame, old-tree, viability and score-agreement
-families. -/
+families, for splits at or after a checkpoint of the proposer's walk, above which viability passes
+back to the proposer. -/
 theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     (oldTree : SleepyDeadlineFamily ep V DeadlineOldTree)
     (viable : SleepyDeadlineFamily ep V DeadlineViable)
@@ -217,18 +218,21 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
           (∀ e ∈ A.blocks, e ∈ (Reads.atCut r y (j + 1)).node.ac.blocks ∨
             (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks) →
           p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
+          ∀ c : Node, Extends p.frame ap c →
+          (∀ X ∈ p.frame.tree, X.slot ≤ k → (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →
+            X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) →
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
-            Extends p.frame ap ⟨C.root, .empty⟩ →
+            Extends p.frame c ⟨C.root, .empty⟩ →
             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
             dq ⟨C.root, .full⟩ → C.slot = k →
             directMajority C (AC.splitCount sp A q.frame (k + 1) false C) →
               dp ⟨C.root, .full⟩) ∧
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .full →
-            Extends p.frame ap ⟨C.root, .full⟩ →
+            Extends p.frame c ⟨C.root, .full⟩ →
             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
             dq ⟨C.root, .empty⟩ → dp ⟨C.root, .empty⟩) := by
   intro r st hrun hsvc i Q hQP hslot hready hhold y j q h hq hh hs ht hy hcasts sp k p hk hp hpk
-    A ap aq dp dq hA hCS _ _ hKeep hPd hQd
+    A ap aq dp dq hA hCS _ _ hKeep hPd hQd c hapc hViable
   have hv := hrun.1.1
   obtain ⟨hS, hSS⟩ := relayed_of_valid hrun.clean.1
   have hΔ := r.1.ΔAC_pos
@@ -244,7 +248,7 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
   obtain ⟨hSub, hExtra, hRoot⟩ :=
     deadlineOldTree_iff.mp (sleepyDeadlineFamily_iff.mp oldTree r st hrun hsvc hQP hslot hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
-  obtain ⟨hViable, -, -, hQV⟩ :=
+  obtain ⟨-, -, hQV⟩ :=
     deadlineViable_iff.mp (sleepyDeadlineFamily_iff.mp viable r st hrun hsvc hQP hslot hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
   obtain ⟨-, hScore⟩ :=
@@ -301,9 +305,14 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     obtain ⟨D, hD, hr, hCD⟩ := anc_of_extends hFQ.coherent.1 hC hCQ
     obtain rfl : D = Q := hFQ.coherent.1 hD hMem hr
     exact hCD
-  have hViableBack : ViableBack p q k
-      (if q.frame.F ∈ p.frame.tree then q.frame.F else p.frame.F) :=
-    fun X hX hXs _ => hViable X hX hXs
+  -- the split's block is at or after the checkpoint
+  have above {C : Beacon (Fintype.card V)} (hC : C ∈ q.frame.tree) {u : Status}
+      (hPath : Extends p.frame c ⟨C.root, u⟩) :
+      (SharedAbove p q k C ∧ ViableBack p q k C) ∧
+        ∀ X ∈ castWalkSet (sp := sp) A q, X.slot ≤ k → q.frame.Anc C X → X ∈ p.frame.tree := by
+    have hG := deadline_split_floor hFP hFQ hSlotsP hSub hAp hC (hapc.trans hPath)
+    exact ⟨shared_viableBack_above hFP.coherent.1 hShare hViable hC hG hPath,
+      fun X hX hXs h => hRawS X hX hXs (hG.trans h)⟩
   have lineV C D (hC : C ∈ q.frame.tree) (hD : D ∈ q.frame.tree) {st : Status}
       (hCD : ChildBinds C D st)
       (hDQ : Extends q.frame ⟨D.root, .pending⟩ ⟨Q.root, .pending⟩) :
@@ -312,8 +321,9 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
       ((Relation.ReflTransGen.single ⟨hC, hD, hCD.1⟩).trans (anc D hD hDQ)) hQV
       ⟨hMem, Or.inr ⟨Q, hMem, (hTime.trans hk.symm).symm, .refl⟩⟩ .refl
   refine ⟨fun C D hC hD hCD hPath hDQ hd hCs _ => ?_, fun C D hC hD hCD hPath hDQ hd => ?_⟩
-  · refine split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS
-      hNe hSlots hUnique hC hD (deadline_split_floor hFP hFQ hSlotsP hSub hAp hC hPath) hCD
+  · obtain ⟨⟨hShareC, hViableC⟩, hRawC⟩ := above hC hPath
+    refine split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShareC hViableC hRawC
+      hNe hSlots hUnique hC hD .refl hCD
       (anc D hD hDQ) (by decide) (by decide) hd (lineV C D hC hD hCD hDQ) fun _ _ _ => ?_
     -- the fresh FULL rival is ready at the proposal's read
     obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
@@ -351,8 +361,9 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
       hsvc (by linarith [hrun.gst_le_deadline (show st.slot ≤ k by omega)]) hQP hk hyi
       ⟨idx, e, ℓ, he, hℓ⟩ hrs hAwake hjl (htime.symm ▸ hy) hAE hAO (hTime) hA hQd hSlots hUnique
       hC hCs hD hCD hd hQV (hFQ.rooted.2 C hC)
-  · exact split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS
-      hNe hSlots hUnique hC hD (deadline_split_floor hFP hFQ hSlotsP hSub hAp hC hPath) hCD
+  · obtain ⟨⟨hShareC, hViableC⟩, hRawC⟩ := above hC hPath
+    exact split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShareC hViableC hRawC
+      hNe hSlots hUnique hC hD .refl hCD
       (anc D hD hDQ) (by decide) (by decide) hd (lineV C D hC hD hCD hDQ)
       (fun _ _ h => by cases h)
 

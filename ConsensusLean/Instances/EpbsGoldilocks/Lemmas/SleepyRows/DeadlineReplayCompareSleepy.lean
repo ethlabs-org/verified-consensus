@@ -22,13 +22,16 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NoEarlyOptimistic
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineOlderEvents
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The Sleepy supplier of the deadline replay comparisons
 
 `DeadlineReplayCompare` for the Sleepy read path, conjunct by conjunct: the live locks below the
-proposal (`deadline_castLiveBelow_sleepy`), the prefix callbacks from the cover of the proposer's
-anchor (`deadline_prefix_of_anchorCover` with `deadline_anchorCover_sleepy`), the FULL and EMPTY
+proposal (`deadline_castLiveBelow_sleepy`), the prefix callbacks from the cover of the checkpoint
+(`deadline_prefix_of_nodeCover`), which is the proposer's anchor (`deadline_anchorCover_sleepy`) or
+the start (`deadline_cover_of_carry`), whichever is higher, the FULL and EMPTY
 split comparisons (`deadlineSplits_sleepy`), the older split readiness
 (`deadlineOlderReady_sleepy`) and the PTC comparisons (`deadlinePtc_sleepy`). The inputs are the
 compatibility of the events before a deadline cast with the proposal (`DeadlineEventsCompatible`);
@@ -40,28 +43,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **`DeadlineEventsCompatible` at a deadline cast**: the events before an honest deadline
-cast of a ready, held proposal's slot are compatible with it (the cast is at the slot start plus
-one delay). This is the early-events premise of `deadlineViable_sleepy`. -/
-theorem deadlineEventsCompatible_cast (hP : DeadlineEventsCompatible ep V) :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-    ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-    r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-    ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
-      q ∈ Reads.talliesAt r y j → q.emittedHead = some h → h.slot = B.slot →
-      q.time = slotStart r B.slot + r.1.ΔAC → r.2.point.HonestAt y q.time →
-      (∀ a ja, EmittedAt r a ja → a.slot = B.slot → ja < j →
-        a.target = ⟨B.root, .pending⟩) →
-      ∀ x, EventWithin r j x → CompatibleNodes r x ⟨B.root, .pending⟩ := by
-  intro r hrun hsvc hfr i B hB hready hhold y j q h hq hh _ ht _ hc
-  obtain ⟨ev, hev, het⟩ := cast_event r hrun.1.1 hq hh
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hjB : evtTime r j ≤ 4 * r.1.ΔAC * B.slot + r.1.ΔAC := by
-    rw [(evtTime_of_getElem hev).trans het, ht]; rfl
-  exact deadlineEventsCompatible_iff.mp hP r hrun hsvc hfr hB hready hhold hjl hjB hc
-
 open Goldilocks in
 /-- **The Sleepy supplier of `DeadlineReplayCompare`.** -/
 theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
@@ -69,9 +50,8 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
   have mem := deadlineCastMem_sleepy_of_compatible hP
   have oldTree := deadlineOldTree_sleepy mem
   have score := deadlineScoreAgree_sleepy mem oldTree
-  have hPcast := deadlineEventsCompatible_cast hP
-  have viable := deadlineViable_sleepy mem hPcast
-  refine sleepyDeadlineFamily_iff.mpr fun r hrun hsvc hfr i Q hB hready hhold => ?_
+  have viable := deadlineViable_sleepy mem hP
+  refine sleepyDeadlineFamily_iff.mpr fun r st hrun hsvc i Q hB hslot hready hhold => ?_
   refine deadlineReplayCompare_iff.mpr fun y j q h hq hh hs ht hy hcasts k p hk hp hpk
     A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd => ?_
   have hv := hrun.1.1
@@ -82,15 +62,18 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * Q.slot + r.1.ΔAC)
     rw [← proposed_time hB]
     exact hhold
-  have hMem := (deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r hrun hsvc hfr hB hready
-    hhold)) y j q h hq hh hs ht hy hcasts
-  have hPj := hPcast r hrun hsvc hfr hB hready hhold y j q h hq hh hs ht hy hcasts
-  -- the live locks
-  have hR1 := deadline_castLiveBelow_sleepy hrun hB hhold hq hh hs ht hy hcasts hMem hPj hCL
-  -- the prefix callbacks
-  obtain ⟨hLower, -, hslA, -, -, -, -, -, -, -, -, -, hRecA, -⟩ := castState_iff.mp hCS
+  have hMem := (deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r st hrun hsvc hB hslot
+    hready hhold)) y j q h hq hh hs ht hy hcasts
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
   have hjc1 : j + 1 ≤ r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
+  have hPj := deadlineEventsCompatible_iff.mp hP r st hrun hsvc hB hslot hready hhold hjc1
+    (((evtTime_of_getElem hev).trans het).trans ht).le hcasts
+  have hsQ := start_le_heldProposal hrun hsvc hB hslot hready hhold
+  have hσ : st.slot ≤ k := by omega
+  -- the live locks
+  have hR1 := deadline_castLiveBelow_sleepy hrun hB hslot hsQ hhold hq hh hs ht hy hcasts hMem hPj hCL
+  -- the prefix callbacks
+  obtain ⟨hLower, -, hslA, -, -, -, -, -, -, -, -, -, hRecA, -⟩ := castState_iff.mp hCS
   have hcut1 : r.2.cutTime (j + 1) = q.time := by
     simpa only [Model.Run.cutTime, hev] using het
   have hQu : AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
@@ -104,22 +87,34 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
     have hBd := boundTree_erase
       (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).2.1
     exact boundTree_iff.mpr fun C hC D hD => boundTree_iff.mp hBd C (hKeepF hC) D (hKeepF hD)
-  have hQV := ((deadlineViable_iff.mp (sleepyDeadlineFamily_iff.mp viable r hrun hsvc hfr hB
-    hready hhold)) y j q h hq hh hs ht hy hcasts k p hk hp hpk).2.2.2
-  have hReady := deadline_full_line_ready_sleepy hrun hsvc hfr hB hready hhold hq hh hs ht hy
+  obtain ⟨-, hTip, hQV⟩ := (deadlineViable_iff.mp (sleepyDeadlineFamily_iff.mp viable r st hrun hsvc
+    hB hslot hready hhold)) y j q h hq hh hs ht hy hcasts k p hk hp hpk
+  have hReady := deadline_full_line_ready_sleepy hrun hsvc hB hslot hready hhold hq hh hs ht hy
     hcasts hMem A hLower.2.2.1 hLower.2.2.2
-  obtain ⟨hR2, hR3, hR4⟩ := deadline_prefix_of_anchorCover hv hnc hQ hk hq hh hs hy hp hpk hA
-    hPd hQd hFrame hBound hQu hQV hReady
-    (deadline_anchorCover_sleepy hrun hsvc hfr hQ hk hp hpk hPd hq hh hs hy hA hCS
-      fun hx hv' hj' => no_early_optimistic hrun hQ hpos (hk ▸ hx) hv' hj')
+  -- the replay starts at the higher of the proposer's anchor and the start
+  obtain ⟨c, hc, hapc, hcT, hcQ, hcs⟩ :=
+    deadline_checkpoint_sleepy hrun hQ hk hslot hsQ hp hpk hPd y j hTip
+  have hViable : ∀ X ∈ p.frame.tree, X.slot ≤ k →
+      (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) → X ∈ q.frame.viableHeads →
+      X ∈ p.frame.viableHeads := fun X hX _ hC =>
+    deadline_sharedViable_sleepy hrun hsvc hB hk hslot hhold hp hpk hq hh hs ht hy X hX _ (hcs X hX hC)
+  obtain ⟨hR2, hR3, hR4⟩ := deadline_prefix_of_nodeCover hv hnc hq hh hy hcQ hA hQd hFrame hBound hQu
+    hQV hReady (by
+      rcases hc with rfl | rfl
+      · exact deadline_anchorCover_sleepy hrun hsvc hQ hk hslot hp hpk hPd hq hh hs hy hA hCS
+          fun hx hv' hj' => no_early_optimistic hrun hQ hpos hslot.le (hk ▸ hx) hv' hj'
+      · exact fun hsq => deadline_cover_of_carry hrun hsvc hσ hq hh (hs.trans hk) hy hsq
+          fun a e ha has => hrun.start_le_vote hsvc ha (has ▸ hσ))
   -- the splits, the older split and the PTC
-  obtain ⟨hR5, hR7⟩ := deadlineSplits_sleepy mem oldTree viable score r hrun hsvc hfr hB hready
-    hhold y j q h hq hh hs ht hy hcasts k p hk hp hpk A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd
-  have hR6 := deadlineOlderReady_sleepy r hrun hsvc hfr hB hready hhold y j q h hq hh hs ht hy
+  obtain ⟨hR5, hR7⟩ := deadlineSplits_sleepy mem oldTree viable score r st hrun hsvc hB hslot
+    hready hhold y j q h hq hh hs ht hy hcasts k p hk hp hpk A ap aq dp dq hA hCS hPL hCL hKeep hPd
+    hQd c hapc hViable
+  have hR6 := deadlineOlderReady_sleepy r st hrun hsvc hB hslot hready hhold y j q h hq hh hs ht hy
     hcasts k p hk hp hpk A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd
-  obtain ⟨hR8, hR9⟩ := deadlinePtc_sleepy r hrun hsvc hfr hB hready hhold y j q h hq hh hs ht hy
+  obtain ⟨hR8, hR9⟩ := deadlinePtc_sleepy r st hrun hsvc hB hslot hready hhold y j q h hq hh hs ht hy
     hcasts k p hk hp hpk A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd
-  exact ⟨hR1, hR2, hR3, hR4, hR5, hR6, hR7, hR8, hR9⟩
+  exact ⟨hR1, c, hapc, hcT, hViable, hR2, hR3, hR4, hR5,
+    fun C D hC hD hCD h => hR6 C D hC hD hCD (hapc.trans h), hR7, hR8, hR9⟩
 
 end Consensus.EpbsGoldilocks
 

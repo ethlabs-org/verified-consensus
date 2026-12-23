@@ -368,6 +368,24 @@ abbrev ViableBack {n : Nat} (p q : Tally n) (k : Nat) (G : Beacon n) : Prop :=
   ∀ X ∈ p.frame.tree, X.slot ≤ k → q.frame.Anc G X → X ∈ q.frame.viableHeads →
     X ∈ p.frame.viableHeads
 
+/-- Sharing and viability above a block at or after a checkpoint `c` of the proposer's walk, above
+which viability passes back. -/
+theorem shared_viableBack_above {n k : Nat} {p q : Tally n} {G : Beacon n}
+    (hRoot : Set.InjOn (fun B : Beacon n => B.root) p.frame.tree) (hShare : SharedAbove p q k G)
+    {c : Node} (hViable : ∀ X ∈ p.frame.tree, X.slot ≤ k →
+      (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) → X ∈ q.frame.viableHeads →
+      X ∈ p.frame.viableHeads)
+    {C : Beacon n} (hC : C ∈ q.frame.tree) (hGC : q.frame.Anc G C) {i : Status}
+    (hcC : Extends p.frame c ⟨C.root, i⟩) : SharedAbove p q k C ∧ ViableBack p q k C := by
+  refine ⟨⟨fun X hX Y hY hYs h => hShare.reflect X hX Y hY hYs (hGC.trans h),
+    fun Y hY hYs h => hShare.score Y hY hYs (hGC.trans h)⟩, fun X hX hXs hCX hXv => ?_⟩
+  obtain ⟨hCp, hCXp⟩ := hShare.reflect C hC X hX hXs hGC hCX
+  obtain ⟨A, hA, hAr⟩ := root_of_extends_left ⟨C, hCp, rfl⟩ hcC
+  obtain ⟨C', hC', hC'r, hAC⟩ := anc_of_extends hRoot (i := c.status)
+    (y := ⟨C.root, i⟩) hA (by rw [hAr]; exact hcC)
+  obtain rfl := hRoot hC' hCp hC'r
+  exact hViable X hX hXs ⟨A, hA, hAr, hAC.trans hCXp⟩ hXv
+
 open Classical in
 /-- Frame inclusion and root agreement give shared ancestry and scores at the replay floor. -/
 theorem deadline_shared_above {n k : Nat} {p q : Tally n}
@@ -1110,8 +1128,12 @@ abbrev DeadlineReplaySubsetFor {sp : Goldilocks.AC.ACParams} (P A : State sp.n) 
 blocks.** Tree inclusion and the freeze condition on the caster's extra old blocks replace tree
 equality. When the caster finalized a block newer than the proposer's (it is in the proposer's
 tree), inclusion and the freeze condition are needed only above it, the two frames must agree on
-roots, and the replay starts there. Viability is needed only from the caster to the proposer, and
-for the proposal's parent at the caster; an older split whose parent is viable at the proposer alone
+roots, and the replay starts there. Viability is needed only from the caster to the proposer, for
+blocks at or above a checkpoint of the proposer's walk that the caster's walk reaches, and for the
+proposal's parent at the caster. The checkpoint is the proposer's anchor where the certificates of
+both stores agree. In a run that starts above a finality height it is the start, if that is higher: at
+exactly the start's height two stores may justify different blocks, so viability is compared only
+above it. And an older split whose parent is viable at the proposer alone
 needs the caster's FULL majority or a larger EMPTY score. -/
 theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
@@ -1288,16 +1310,8 @@ theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [Decid
     -- share from the checkpoint's block on, where viability passes back to the proposer
     obtain ⟨C, hC, hCr⟩ := root_of_extends_left ⟨Q, hMem, rfl⟩ hcQ
     have hGC := hcG C hC c.status (by rw [hCr])
-    have hShareC : SharedAbove p q k C :=
-      ⟨fun X hX Y hY hYs h => hShare.reflect X hX Y hY hYs (hGC.trans h),
-        fun Y hY hYs h => hShare.score Y hY hYs (hGC.trans h)⟩
-    have hViableC : ViableBack p q k C := fun X hX hXs hCX hXv => by
-      obtain ⟨hCp, hCXp⟩ := hShare.reflect C hC X hX hXs hGC hCX
-      have h : Extends p.frame ⟨A₀.root, c₀.status⟩ ⟨C.root, c.status⟩ := by
-        rw [hA₀r, hCr]; exact hcP
-      obtain ⟨C', hC', hC'r, hAC⟩ := anc_of_extends hΨ.1 hA₀ h
-      obtain rfl := hΨ.1 hC' hCp hC'r
-      exact hViable X hX hXs ⟨A₀, hA₀, hA₀r, hAC.trans hCXp⟩ hXv
+    obtain ⟨hShareC, hViableC⟩ := shared_viableBack_above hΨ.1 hShare hViable hC hGC (i := c.status)
+      (by rw [hCr]; exact hcP)
     refine walk_eq_pending_of_proposer_checkpoint hP hA hPd hQd hMem hQs hpSlot
       (hTime.trans hQs) hΦ hFrameQ.finite hFrameQ.rooted.1 hFrameP.rooted.1 hΨ
       hFrameP.finite hFrameP.rooted.2 hShareC
