@@ -182,13 +182,6 @@ noncomputable def payloadBallot (i : Fin n) (slot : Nat) (head : Beacon n)
   ⟨i, slot, ⟨head.root, head.acPayload.bid.digest,
     decide (ReadyPayload head signed sampled digest)⟩⟩
 
-/-- Both roles use the same strict freeze on the existing four-delay clock. -/
-noncomputable def mergedRead (sp : Goldilocks.AC.ACParams) (origin : Nat) (pool : Pool n α)
-    (decls : List (Declaration n α)) (stamp : Ballot n α → Goldilocks.AC.ETime)
-    (verifiedAssigned resolved : Ballot n α → Prop) : Declaration n α :=
-  let cut := Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (origin + 1))
-  (Pool.read pool origin cut stamp).merge origin decls verifiedAssigned resolved
-
 end Consensus.EpbsGoldilocks
 
 end

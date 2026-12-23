@@ -6,7 +6,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.ViewRejection
 /-! # Rejections of the waiting builder's release count
 
 Kind (r), rejection tests (CONTRIBUTING "Statements"), of the release and payment counts
-`releaseCount N = ⌈3N/5⌉` and `paymentCount N = ⌈4N/5⌉` (`Settlement`; `spec.tex` §Builder and
+`releaseCount N = ⌈3N/5⌉` and `paymentCount N = ⌈4N/5⌉` (`RefinedPath`; `spec.tex` §Builder and
 payment), on the Spec's pure functions with concrete counts. A C1 committee of `N = 100` has
 `R = 60` and `Q = 80` (`counts_at_100`).
 
