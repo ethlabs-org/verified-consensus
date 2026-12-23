@@ -19,13 +19,13 @@ validators may sleep and more may be compromised, while the ready ones outnumber
 ones at the standard `θ = ½`. Synchrony holds from `g` to the horizon. Two more premises reach
 beyond `T`:
 
-* `crossing`: a nonempty committee selected from `max g 0` to `T` has fewer than half of its members
-  compromised six delays later, or by the horizon if that is earlier. The sleepy regime bounds only
-  the committees selected from `T` on;
-* `convicted`: what any two honest nodes have seen convicts fewer than `α·n` validators. Almost half
-  of the validators may be compromised by the end. With late signatures these could complete old
-  honest votes into a finalized chain that conflicts with the healed one, and the available ledger
-  follows finality.
+* `crossing`: a nonempty committee selected from `max g 0` to `T`, and not after the horizon, has
+  fewer than half of its members compromised six delays later, or by the horizon if that is earlier.
+  The sleepy regime bounds only the committees selected from `T` on;
+* `convicted`: what any two honest nodes have seen convicts fewer than `α·n` validators. At the
+  standard fractions almost half of the validators may be compromised by the end. In Goldilocks and
+  ePBS Goldilocks the available ledger follows finality, and without this premise late signatures
+  could complete old honest votes into a conflicting finalization.
 
 **The guarantees** (`ContinuedRun`) are those of `HealthyRun` for the available and the stable
 output, with the same heal point, latency and leader patterns, for every hand-over at or after the
@@ -70,8 +70,8 @@ structure Handover (g T : Time) : Prop where
     rho.horizon
   sleepyCommittee : rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0
     (delays rho K.params.catchUp) (delays rho K.params.committeeAhead) T rho.horizon
-  /-- A committee selected from `max g 0` to `T` keeps an honest majority for six delays, or to the
-  horizon if that is earlier. -/
+  /-- A committee selected from `max g 0` to `T`, and not after the horizon, keeps an honest majority
+  for six delays, or to the horizon if that is earlier. -/
   crossing : ∀ t, max g 0 ≤ t → t ≤ min T rho.horizon → (committee L rho t).Nonempty →
     2 * (rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee L rho t).card <
       (committee L rho t).card
