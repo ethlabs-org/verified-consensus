@@ -8,39 +8,23 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockW
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
-/-! # FG viability of a healed line
+/-! # The opening's HEADs, and the signed parent a drained report crosses
 
-A held descendant above the reset snapshot supplies viability to the line below
-it. The crossed-entry and low-finality bounds belong to the same pre-call store
-as the held witness. No increase of the justified height is needed. -/
+The honest HEADs of the opening's slot are a majority of its committee above the opening
+(`opening_directional_majority`). A report below a later honest proposal crosses that proposal's
+signed parent, which every honest holder sees above the report's height
+(`finalCrossedParent_of_strict_report_ancestry`). -/
 
 public section
 
@@ -69,30 +53,6 @@ theorem openingHeadUnanimous_iff (Q : Beacon (Fintype.card V)) (z : Time) :
         v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩ := Iff.rfl
 
 end Seed
-
-/-- Restrict a global refined comparison to the reader's actual erased FG frame.
-Only the path between the two held endpoints is imported; an earlier suffix or
-an unrelated branch of the global tree need not be held. -/
-theorem extends_in_held_frame {P : Goldilocks.Params} {genesis : Header P.n}
-    {fg : Store P (Header P.n)} {U : Frame P.n} (hfg : fg.Reachable genesis)
-    (hU : Goldilocks.Coherent U.tree) (hsub : fg.tree ⊆ U.tree)
-    {x y : Node} {B C : Beacon P.n} (hB : B ∈ fg.toFrame.tree) (hC : C ∈ fg.toFrame.tree)
-    (hBx : B.root = x.root) (hCy : C.root = y.root) (h : Extends (eraseFrame U) x y) :
-    Extends (eraseFrame fg.toFrame) x y := by
-  have hB' := hsub hB.1
-  have hC' := hsub hC.1
-  apply extends_transport_between (h := h)
-  intro Z hZ s hx hz
-  obtain ⟨D, hD, rfl⟩ := hZ
-  have hBD := anc_of_erased_extends hU.1 hB' hD hBx rfl hx
-  have hDC := anc_of_erased_extends hU.1 hD hC' rfl hCy hz
-  have hDC' := ProtocolBlocks.anc_of_anc_universe hfg hU hsub hDC hC.1
-  have hDt : D ∈ fg.tree := by
-    by_cases h : D = C
-    · exact h ▸ hC.1
-    · exact (hDC'.mem h).1
-  have hBD' := ProtocolBlocks.anc_of_anc_universe hfg hU hsub hBD hDt
-  exact ⟨D, ⟨hDt, hB.2.trans hBD'⟩, rfl⟩
 
 /-- A signed HEAD delivered during the cast event was already emitted at a
 strictly earlier event if its signer is still honest. Equal event times do not
@@ -159,73 +119,26 @@ theorem opening_directional_majority {V : Type} [Fintype V] [DecidableEq V]
         ∃ b i, b.signer = k ∧ b.slot = Q.slot ∧ EmittedAt r b i ∧
           RunExtends r ⟨Q.root, .pending⟩ b.target := by
   classical
-  let seats := r.2.sel (.c1 Q.slot)
-  let honest := fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hsize := hclean.1.selValid (.c1 Q.slot)
-  change seats.card = min ep.headSeats (Fintype.card V) at hsize
-  have hne : seats.Nonempty := Finset.card_pos.mp
-    (hsize.symm ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  have hH := hd.healthy
   have hΔ := r.1.ΔAC_pos
-  have hZ := hd.le_horizon
-  have hT : slotStart r Q.slot + r.1.ΔAC ≤ r.2.horizon := hz.trans hZ
-  have hG : max g 0 ≤ slotStart r Q.slot + r.1.ΔAC := by
-    have hle : (Q.slot - 1 : Nat) ≤ Q.slot := Nat.sub_le _ _
-    have hle' : ((Q.slot - 1 : Nat) : Int) ≤ (Q.slot : Int) := by exact_mod_cast hle
-    unfold slotStart at hg ⊢
-    exact max_le (by nlinarith) (by positivity)
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hH hG hT) hne
-  change 2 * (seats.filter fun k => ¬ honest k).card < seats.card at hbad
-  have hcard := Finset.card_filter_add_card_filter_not (s := seats) honest
-  refine ⟨seats.filter honest, Finset.filter_subset _ _, ?_, ?_⟩
-  · change seats.card < 2 * (seats.filter honest).card
-    omega
-  · intro k hk
-    obtain ⟨hks, hHon⟩ := Finset.mem_filter.mp hk
-    obtain ⟨b, i, hem, hkey, hb, _⟩ := honest_seat_casts_by hclean.1 hH.awake hs hg hT hks hHon
-    refine ⟨hHon, b, i, hkey, hb, hem, ?_⟩
-    rw [headsTargetProposal b i hem hb (hkey ▸ hHon)]
-    exact ⟨Q, hQ, .refl⟩
-
-/-- If a consumer holds a descendant of the designated carrier, the carrier and
-the protected source are in its own tree. The carrier keeps its height even if
-the consumer has a different finalized block, justification or frame key. -/
-theorem heldDescendantAboveReset_of_served_carrier {P : Goldilocks.Params} {ACP : Type}
-    {genesis : ACP} {writer reader : Store P ACP} {U : Set (Goldilocks.NodeBlock P ACP)}
-    (hw : writer.Reachable genesis) (hr : reader.Reachable genesis)
-    (hU : Goldilocks.Coherent U) (hwriter : writer.tree ⊆ U) (hreader : reader.tree ⊆ U)
-    {H : Nat} {B W D : Goldilocks.NodeBlock P ACP}
-    (hBW : Goldilocks.Anc U B W) (hWD : Goldilocks.Anc U W D)
-    (hW : W ∈ writer.tree) (hhigh : H < (writer.σ W.root).h) (hD : D ∈ reader.tree) :
-    B ∈ reader.tree ∧ D ∈ reader.tree ∧ reader.Anc B D ∧ H < (reader.σ D.root).h := by
-  have hWD' := ProtocolBlocks.anc_of_anc_universe hr hU hreader hWD hD
-  have hW' : W ∈ reader.tree := by
-    by_cases h : W = D
-    · exact h ▸ hD
-    · exact (hWD'.mem h).1
-  have hBD := ProtocolBlocks.anc_of_anc_universe hr hU hreader (hBW.trans hWD) hD
-  have hB : B ∈ reader.tree := by
-    by_cases h : B = D
-    · exact h ▸ hD
-    · exact (hBD.mem h).1
-  have hstate := ProtocolBlocks.σ_eq_of_mem hw hr hU.1 hwriter hreader hW hW'
-  have hhigh' : H < (reader.σ W.root).h := hstate ▸ hhigh
-  exact ⟨hB, hD, hBD, hhigh'.trans_le (Goldilocks.Healing.h_le_of_store_anc hr hWD')⟩
+  have hT := hz.trans hd.le_horizon
+  have hg' : g ≤ slotStart r Q.slot := hg.trans (mul_le_mul_of_nonneg_left
+    (Int.ofNat_le.mpr (Nat.sub_le _ _)) (by linarith))
+  have hbad := committeeHonestHalf_iff.mp
+    (committeeHonestHalf_of_healthy_gst hclean.1 hd.healthy hg') Q.slot le_rfl
+    ((le_add_of_nonneg_right hΔ.le).trans hT)
+  rw [← Compat.headCommittee_card hclean.1 Q.slot] at hbad
+  have hcard := Finset.card_filter_add_card_filter_not (s := r.2.sel (.c1 Q.slot))
+    fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
+  refine ⟨_, Finset.filter_subset (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon) _,
+    by omega, fun k hk => ?_⟩
+  obtain ⟨hks, hHon⟩ := Finset.mem_filter.mp hk
+  obtain ⟨b, i, hem, rfl, hb, _⟩ :=
+    honest_seat_casts_by hclean.1 hd.healthy.awake hs hg hT hks hHon
+  exact ⟨hHon, b, i, rfl, hb, hem, headsTargetProposal b i hem hb hHon ▸ ⟨Q, hQ, .refl⟩⟩
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-  {r : (epbsSystem ep V).Run} {g : Time} {y : V} {i p : Nat}
-
-open FGProjection.RunCuts in
-private theorem reachable_at_held_cut (w : V) {k : Nat} (hk : k ≤ r.2.events.length) :
-    (Reads.atCut r w k).node.fg.Reachable
-      (epbsAC (Family.params (Reads.atCut r w k))).genesisPayload := by
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨w⟩
-  have hs := congrArg Prod.fst (state_offs r.2 hn hk (r.2.ownKey w))
-  rw [show r.2.key (r.2.ownKey w) = w from r.2.key.apply_symm_apply w] at hs
-  have hr := fg_reachable r.2 hn (r.2.ownKey w) (offs r.2 hn k)
-  change ((runTrace r.2 hn).projFG.state (r.2.ownKey w) (offs r.2 hn k)).1.Reachable _ at hr
-  rwa [hs] at hr
+  {r : (epbsSystem ep V).Run}
 
 open Goldilocks FGProjection.RunCuts in
 /-- A seed below the proposer cut's finalized block is also below the floor at
@@ -244,66 +157,10 @@ theorem seed_below_accepting_floor (hv : (epbsSystem ep V).Valid r)
     (fun q _ => (fgBeforeCall_tree_bounds (r := r) (r.2.key D.proposer) j q).2.trans
       (store_subset_honestBlocks hv hj hy)))
 
-open FGProjection.RunCuts in
-/-- The report's strict height bound passes to an honest holder of its descendant.
-Only the report store needs an internal-call replay; the holder is at an engine cut. -/
-theorem height_lt_at_cut_of_report_anc (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {C P : Beacon (Fintype.card V)} {H : Nat}
-    (hi : i < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r i))
-    (reportReachable : (fgBeforeCall r y i p).Reachable
-      (epbsAC (Family.params (Reads.atCut r y i))).genesisPayload)
-    (reportTreeBound : (fgBeforeCall r y i p).tree ⊆ (Reads.atCut r y (i + 1)).node.fg.tree)
-    (hC : C ∈ (fgBeforeCall r y i p).tree) (hH : H < ((fgBeforeCall r y i p).σ C.root).h)
-    (hCP : Goldilocks.Anc (HonestBlocks r) C P)
-    {w : V} {k : Nat} {t : Time} (hk : k ≤ r.2.events.length) (ht : 0 ≤ t)
-    (hbefore : ∀ n < k, evtTime r n ≤ t) (hw : r.2.point.HonestAt w t)
-    (hP : P ∈ (Reads.atCut r w k).node.fg.tree) : H < ((Reads.atCut r w k).node.fg.σ P.root).h := by
-  have hrsub : (fgBeforeCall r y i p).tree ⊆ HonestBlocks r := by
-    intro B hB
-    have htime : 0 ≤ evtTime r i := by
-      simp only [evtTime, Model.Run.cutTime, List.getElem?_eq_getElem hi]
-      exact (hv.in_horizon _ (List.getElem_mem hi)).1
-    exact ⟨y, i + 1, evtTime r i, hi, htime, fun n hn =>
-      ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-        (n + 1) (i + 1) (by omega) hi, hy, reportTreeBound hB⟩
-  have hwsub : (Reads.atCut r w k).node.fg.tree ⊆ HonestBlocks r :=
-    fun B hB => ⟨w, k, t, hk, ht, hbefore, hw, hB⟩
-  have hcoh := held_coherent r hv hnc (S := HonestBlocks r)
-    (fun B ⟨x, j, _, _, _, _, _, hB⟩ => mem_heldBlocks.mpr ⟨x, j, hB⟩)
-  exact (heldDescendantAboveReset_of_served_carrier reportReachable (reachable_at_held_cut w hk)
-    hcoh hrsub hwsub
-    .refl hCP hC hH hP).2.2.2
-
-/-- Separate replay of the report store and the actual report-to-signed-parent
-transfer from the height conclusion at every holder. -/
-theorem finalCrossedParent_of_transfer {g a z : Time}
-    (reportReachable : ∀ x j q, (fgBeforeCall r x j q).Reachable
-      (epbsAC (Family.params (Reads.atCut r x j))).genesisPayload)
-    (reportTreeBound : ∀ x j q,
-      (fgBeforeCall r x j q).tree ⊆ (Reads.atCut r x (j + 1)).node.fg.tree)
-    (reportParent : ∀ u x j q Φ E C h i B, RunHealthy r g → DrainedFrom r g rh a u z →
-      r.2.point.HonestAt x (evtTime r j) → ReportEntry r x j q Φ E →
-      C ∈ Φ.tree → eraseBlock C = E → C ∈ (fgBeforeCall r x j q).tree →
-      slotStart r u ≤ evtTime r j → h < ((fgBeforeCall r x j q).σ C.root).h →
-      HonestProposal r i B → evtTime r j + r.1.ΔAC ≤ slotStart r B.slot →
-      slotStart r B.slot ≤ z →
-      ∃ P ∈ HonestBlocks r, B.parent = some P.root ∧ Goldilocks.Anc (HonestBlocks r) C P) :
-    FinalCrossedParent r g rh a z := by
-  apply (finalCrossedParent_iff r g a z).mpr
-  intro u x j q Φ E C h i B hrun hdr hx hreport hCΦ hE hC hu hh hB hdelay hz
-  obtain ⟨P, hP, hparent, hCP⟩ :=
-    reportParent u x j q Φ E C h i B hrun hdr hx hreport hCΦ hE hC hu hh hB hdelay hz
-  have hj : j < r.2.events.length := by
-    by_contra! hlen
-    obtain ⟨e, he, _⟩ := hreport
-    simp only [eventLog, List.getElem?_eq_none hlen] at he
-    cases he
-  exact ⟨P, hP, hparent, hCP, fun y k t hk ht hbefore hy hheld =>
-    height_lt_at_cut_of_report_anc hrun.1.1 hrun.1.2 hj hx (reportReachable x j q)
-      (reportTreeBound x j q) hC hh hCP hk ht hbefore hy hheld⟩
-
 /-- Strict report-to-proposal ancestry identifies the actual signed parent as the last
-edge, so the carry proof need not replay the proposer call a second time. -/
+edge, so the carry proof need not replay the proposer call a second time. An honest holder of
+that parent also holds the report's block `C` below it, at the same height, so the report's strict
+height bound passes to the parent. -/
 theorem finalCrossedParent_of_strict_report_ancestry {g a z : Time}
     (carry : ∀ u x j q Φ E C h i B, RunHealthy r g → DrainedFrom r g rh a u z →
       r.2.point.HonestAt x (evtTime r j) → ReportEntry r x j q Φ E →
@@ -313,14 +170,25 @@ theorem finalCrossedParent_of_strict_report_ancestry {g a z : Time}
       slotStart r B.slot ≤ z →
       C.slot < B.slot ∧ Goldilocks.Anc (HonestBlocks r) C B) :
     FinalCrossedParent r g rh a z := by
-  refine finalCrossedParent_of_transfer (reachable_fgBeforeCall (r := r))
-    (fun x j q => (fgBeforeCall_tree_bounds (r := r) x j q).2) ?_
+  apply (finalCrossedParent_iff r g a z).mpr
   intro u x j q Φ E C h i B hrun hdr hx hreport hCΦ hE hC hu hh hB hdelay hz
   obtain ⟨hslot, hCB⟩ := carry u x j q Φ E C h i B hrun hdr hx hreport hCΦ hE hC hu hh hB hdelay hz
-  rcases hCB.cases_tail with heq | ⟨P, hCP, hp⟩
-  · subst B
-    exact (Nat.lt_irrefl _ hslot).elim
-  · exact ⟨P, hp.1, hp.2.2, hCP⟩
+  rcases hCB.cases_tail with rfl | ⟨P, hCP, hP, _, hparent⟩
+  · exact (Nat.lt_irrefl _ hslot).elim
+  refine ⟨P, hP, hparent, hCP, fun y k t hk ht hbefore hy hheld => ?_⟩
+  have hj : j < r.2.events.length := by
+    obtain ⟨e, he, _⟩ := hreport
+    exact (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
+  have hcoh := FGProjection.RunCuts.held_coherent r hrun.1.1 hrun.1.2 (S := HonestBlocks r)
+    (fun _ ⟨x, j, _, _, _, _, _, hB⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨x, j, hB⟩)
+  have hsub : (Reads.atCut r y k).node.fg.tree ⊆ HonestBlocks r :=
+    fun _ hB => ⟨y, k, t, hk, ht, hbefore, hy, hB⟩
+  have hr := reachable_atCut (r := r) y k
+  have hCP' := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hCP hheld
+  rw [ProtocolBlocks.σ_eq_of_mem (reachable_fgBeforeCall (r := r) x j q) hr hcoh.1
+    ((fgBeforeCall_tree_bounds x j q).2.trans (store_subset_honestBlocks hrun.1.1 hj hx)) hsub hC
+    (anc_mem_left hCP' hheld)] at hh
+  exact hh.trans_le (Goldilocks.Healing.h_le_of_store_anc hr hCP')
 
 end Consensus.EpbsGoldilocks
 

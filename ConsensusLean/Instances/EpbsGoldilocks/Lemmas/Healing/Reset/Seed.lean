@@ -12,9 +12,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
@@ -31,6 +29,15 @@ namespace Consensus.EpbsGoldilocks
 open Family Goldilocks Model
 
 variable {ep : EpbsParams} {p : Model.Public}
+
+/-- Roots are injective on a store's tree. -/
+private theorem root_injOn {P : Goldilocks.Params} {ACP : Type} (st : Store P ACP) :
+    Set.InjOn Block.root st.tree := by
+  intro X hX Y hY h
+  change st.blocks X.root = some X at hX
+  change st.blocks Y.root = some Y at hY
+  rw [h, hY] at hX
+  exact (Option.some.inj hX).symm
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem act_proposal_parent_payload (L : Local ep p) (s : Nat)
@@ -54,11 +61,7 @@ private theorem act_proposal_parent_payload (L : Local ep p) (s : Nat)
       some (choice, h) := hc
   have hinj : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, B.root = C.root → B = C := by
     rintro _ ⟨B, hB, rfl⟩ _ ⟨C, hC, rfl⟩ he
-    have hB' : L.node.fg.blocks B.root = some B := hB.1
-    have hC' : L.node.fg.blocks C.root = some C := hC.1
-    change B.root = C.root at he
-    rw [he, hC'] at hB'
-    rw [Option.some.inj hB']
+    rw [root_injOn _ hB.1 hC.1 he]
   obtain ⟨_, _, hp, _⟩ := AC.proposal_parent_ready (params L) _ _ _ hinj (Prod.ext rfl hproposal)
   obtain ⟨Pr, hPr, hp⟩ : ∃ Pr ∈ L.node.fg.tree, eraseBlock Pr = choice.head := by
     rcases hp with ⟨Pr, hPr, h⟩ | he
@@ -93,91 +96,6 @@ private theorem proposed_parent_payload_at_read {i : Nat} {B : Beacon (Fintype.c
   · exact (congrArg Block.parent hbeacon).trans (congrArg some hparent)
   · exact (congrArg Block.fgPayload hbeacon).trans hpay
 
-private theorem runDutiesLog_cons {W : Type} [Fintype W] {E : Env W}
-    (ρ : Model.Run (epbsFamily ep) E) (y : W) (nd : CallLog.EngineNode ep E) (d : Duty)
-    (ds : List Duty) :
-    CallLog.runDutiesLog ρ y nd (d :: ds) =
-      let a := CallLog.dutyStepLog ρ y nd d
-      let b := CallLog.runDutiesLog ρ y a.1.1 ds
-      ((b.1.1, a.1.2 ++ b.1.2), a.2 ++ b.2) := by
-  unfold CallLog.runDutiesLog
-  rw [CallLog.foldLog_cons]
-  dsimp only
-  let f (n : CallLog.EngineNode ep E × List (protoOf (epbsFamily ep) E).Object) (d : Duty) :
-      (CallLog.EngineNode ep E × List (protoOf (epbsFamily ep) E).Object) ×
-        List (LogEntry (params nd.st)) :=
-    let a := CallLog.dutyStepLog ρ y n.1 d
-    ((a.1.1, n.2 ++ a.1.2), a.2)
-  have h (u : CallLog.EngineNode ep E) (pre post : List (protoOf (epbsFamily ep) E).Object) :
-      CallLog.foldLog f (u, pre ++ post) ds =
-      let z := CallLog.foldLog f (u, post) ds
-      ((z.1.1, pre ++ z.1.2), z.2) := by
-    induction ds generalizing u pre post with
-    | nil => rfl
-    | cons d ds ih => simp only [CallLog.foldLog_cons, f, List.append_assoc, ih]
-  simpa only [List.nil_append, List.append_nil] using
-    congrArg (fun z => (z.1, (CallLog.dutyStepLog ρ y nd d).2 ++ z.2))
-      (h (CallLog.dutyStepLog ρ y nd d).1.1 (CallLog.dutyStepLog ρ y nd d).1.2 [])
-
-open Goldilocks in
-/-- The tick that releases a proposal logs its tick duty first; the FG store after that
-duty, read by the proposal duty, is the store before the matching log index. -/
-private theorem proposal_store_index {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) :
-    let t : Time := 4 * r.1.ΔAC * B.slot
-    let y := r.2.key B.proposer
-    let P := protoOf (epbsFamily ep) r.1
-    let nd := r.2.stateBefore i y
-    let L := (r.2.dutyStep y ⟨P.clock nd.st t (mempool r.2.inbox y t), nd.seen⟩ (.tick t)).1.st
-    ∃ pp, fgBeforeCall r y i pp = L.node.fg := by
-  intro t y P nd L
-  obtain ⟨htick, o, ho, -⟩ := hB
-  let start : CallLog.EngineNode ep r.1 := ⟨P.clock nd.st t (mempool r.2.inbox y t), nd.seen⟩
-  by_cases hw : r.1.awake y t = true
-  · let a := CallLog.dutyStepLog r.2 y start (.tick t)
-    obtain ⟨rest, hlog⟩ : ∃ rest, eventLog r y i = a.2 ++ rest := by
-      unfold eventLog
-      rw [htick]
-      dsimp only
-      rw [ite_eq_left rfl]
-      unfold CallLog.tickLog
-      dsimp only
-      rw [ite_eq_left hw]
-      obtain ⟨post, hds⟩ : ∃ post, P.duties t = .tick t :: post := ⟨_, rfl⟩
-      have key : (CallLog.runDutiesLog r.2 y start (P.duties t)).2 =
-          a.2 ++ (CallLog.runDutiesLog r.2 y a.1.1 post).2 := by
-        rw [hds]
-        exact congrArg Prod.snd (runDutiesLog_cons r.2 y start (.tick t) post)
-      exact ⟨(CallLog.runDutiesLog r.2 y a.1.1 post).2 ++ (CallLog.releaseAllLog r.2 y none
-        (CallLog.runDutiesLog r.2 y start (P.duties t)).1.1
-        (gossipCandidates P (CallLog.runDutiesLog r.2 y start (P.duties t)).1.1.st t)).2, by
-          change (CallLog.runDutiesLog r.2 y start (P.duties t)).2 ++ _ = _
-          rw [key, List.append_assoc]⟩
-    refine ⟨a.2.length, ?_⟩
-    unfold fgBeforeCall Reads.atCut
-    rw [hlog, List.take_left]
-    have h := dutyStepLog_replay r.2 y start (.tick t)
-    rw [CallLog.dutyStepLog_state] at h
-    have hs : start.st.node.fg = (r.2.stateBefore i y).st.node.fg := rfl
-    rw [hs] at h
-    convert h using 2
-    funext st e
-    rcases e with ⟨o, c, pre, post⟩
-    cases c with
-    | ac ℓ => rfl
-    | fg l =>
-      cases l with
-      | block B accepted => cases accepted <;> rfl
-      | attest B a => rfl
-      | attestation a => rfl
-  · exfalso
-    unfold Model.Run.releasesAt at ho
-    rw [htick] at ho
-    change o ∈ (r.2.tick nd y t).2 at ho
-    rw [← CallLog.tickLog_state] at ho
-    unfold CallLog.tickLog at ho
-    simp [hw] at ho
-
 set_option backward.isDefEq.respectTransparency false in
 private theorem tick_proposal_log {i s : Nat} {y : V}
     (he : r.2.events[i]? = some (.tick y (slotStart r s)))
@@ -198,9 +116,9 @@ private theorem tick_proposal_log {i s : Nat} {y : V}
   simp only [↓reduceIte]
   unfold CallLog.tickLog
   dsimp only
-  rw [ite_eq_left hwake, hds, runDutiesLog_cons r.2 y start]
+  rw [ite_eq_left hwake, hds, CallLog.runDutiesLog_cons r.2 y start]
   dsimp only
-  rw [runDutiesLog_cons r.2 y a.1.1]
+  rw [CallLog.runDutiesLog_cons r.2 y a.1.1]
   dsimp only
   have hb : ∃ log, (CallLog.dutyStepLog r.2 y a.1.1 (.propose s)).2 =
       (CallLog.actLog a.1.1.st (.propose s)).2 ++ log := by
@@ -285,8 +203,7 @@ theorem proposal_parent_logged {i : Nat} {B : Beacon (Fintype.card V)} (hB : Pro
   rw [hfg] at hF
   obtain ⟨choice, h, Pr, hch, hPr, hd, hparent, hpay⟩ :=
     proposed_parent_payload_at_read hB hpos hF
-  have hti : evtTime r i = slotStart r B.slot := by
-    simp [evtTime, Model.Run.cutTime, hB.1, Model.Event.time, slotStart]
+  have hti : evtTime r i = slotStart r B.slot := evtTime_of_getElem hB.1
   refine ⟨pp, e, _, choice, h, Pr, he, hc, rfl, ?_, hfg ▸ hPr, hd, hparent, ?_⟩
   · rw [hpre, hti]
     exact hch
@@ -322,14 +239,6 @@ theorem not_onChain_erase_of_ne {sp : Goldilocks.AC.ACParams}
   rw [hPr] at hmem
   exact hne (Option.some.inj hmem).symm
 
-private theorem root_injOn {P : Goldilocks.Params} {ACP : Type} (st : Store P ACP) :
-    Set.InjOn Block.root st.tree := by
-  intro X hX Y hY h
-  change st.blocks X.root = some X at hX
-  change st.blocks Y.root = some Y at hY
-  rw [h, hY] at hX
-  exact (Option.some.inj hX).symm
-
 open Goldilocks in
 /-- **The anchor's height at its own acceptance.** At the proposal's own acceptance event,
 the actual parent `Pr` read by the proposal call carries the bound: the anchor reaches
@@ -350,40 +259,28 @@ theorem anchor_height_of_parent_rows {i : Nat} {B : Beacon (Fintype.card V)} (H 
               ProcessAttAt r y k a)) →
       H + 2 ≤ ((Reads.atCut r y (i + 1)).node.fg.σ B.root).h := by
   intro y
-  obtain ⟨pp, hpp⟩ := proposal_store_index hB
-  have hreach := reachable_fgBeforeCall (r := r) y i pp
-  have hF := (Store.cache_invariants _ _ _ _ hreach).1
-  rw [hpp] at hF
-  obtain ⟨choice, h, Pr, -, hPr, hd, hparent, hpay⟩ := proposed_parent_payload_at_read hB hpos hF
-  rw [← hpp] at hPr hpay
+  obtain ⟨pp, _, _, _, _, Pr, -, -, -, -, hPr, -, hparent, hpay⟩ := proposal_parent_logged hB hpos
   refine ⟨pp, Pr, hparent, hPr, ?_⟩
   intro st hcase
   let st' := (Reads.atCut r y (i + 1)).node.fg
   have hsub := (fgBeforeCall_tree_bounds (r := r) y i pp).2
-  have hreach' := reachable_atCut (r := r) y (i + 1)
-  have hPr' : Pr ∈ st'.tree := hsub hPr
-  have hσ : st'.σ Pr.root = st.σ Pr.root :=
-    (ProtocolBlocks.σ_eq_of_mem hreach hreach' (root_injOn st') hsub (fun _ h => h) hPr hPr').symm
-  have hroot : choice.head.root = Pr.root := by rw [← hd]; rfl
-  apply accepted_height_of_parent_or_rows ha hparent hPr'
-  rw [hσ]
+  apply accepted_height_of_parent_or_rows ha hparent (hsub hPr)
+  rw [ProtocolBlocks.σ_eq_of_mem (reachable_atCut (r := r) y (i + 1))
+    (reachable_fgBeforeCall (r := r) y i pp) (root_injOn st') (fun _ h => h) hsub (hsub hPr) hPr]
   rcases hcase with hhigh | ⟨hlow, hage, S, hS, hrows⟩
   · exact Or.inl hhigh
   refine Or.inr ⟨hlow, hage, S, hS, fun v hv => ?_⟩
   obtain ⟨a, k, hav, hah, haT, hk, hproc⟩ := hrows v hv
   refine ⟨a, hav, hah, haT, ?_⟩
   have hpool := mem_atts_of_processed (p := pp) hk hproc
-  by_cases hon : st.OnChain choice.head a
+  by_cases hon : st.OnChain (eraseBlock Pr) a
   · right
-    obtain ⟨X, hX, hanc, hX'⟩ := onChain_erase_store hPr (by rw [hd]; exact hon)
+    obtain ⟨X, hX, hanc, hX'⟩ := onChain_erase_store hPr hon
     exact ⟨X, hsub hX, hanc.mono hsub, hX'⟩
   · left
     rw [hpay]
-    refine List.mem_filter.mpr ⟨hpool, ?_⟩
-    simp only [decide_eq_true_eq]
-    refine ⟨?_, hon⟩
-    rw [hroot]
-    exact Or.inl ⟨hah, haT⟩
+    exact List.mem_filter.mpr ⟨hpool, by
+      simp only [decide_eq_true_eq]; exact ⟨Or.inl ⟨hah, haT⟩, hon⟩⟩
 
 /-- Signed-row service delivers a row to a later call strictly before it, as an
 earlier processing event of the receiver. -/
@@ -440,24 +337,7 @@ theorem self_entry_eq_of_anc (hr : st.Reachable acp₀) {E J : NodeBlock P ACP}
   · have hT := Healing.Th_eq_of_anc hr h hh
     exact hinj hE hJ (by rw [← hEs, ← hJs, hT])
 
-/-- **The entry of one height on a block's line.** A self-entry comparable with `W` at the
-height of a self-entry `E ⪯ W` is `E`. -/
-theorem entry_eq_of_comparable (hr : st.Reachable acp₀) {E X W : NodeBlock P ACP}
-    (hE : E ∈ st.tree) (hX : X ∈ st.tree) (_hW : W ∈ st.tree) (hEW : st.Anc E W)
-    (hEs : (st.σ E.root).Th = E.root) (hXs : (st.σ X.root).Th = X.root)
-    (hh : (st.σ X.root).h = (st.σ E.root).h) (hc : st.Anc X W ∨ st.Anc W X) : X = E := by
-  have hcoh := (Store.accepted_tree P ACP acp₀ st hr).2.1
-  rcases hc with h | h
-  · exact self_entry_eq_of_anc hr hX hE hXs hEs hh (Anc.total hcoh h hEW)
-  · have h1 := Healing.h_le_of_store_anc hr hEW
-    have h2 := Healing.h_le_of_store_anc hr h
-    have hWX : (st.σ X.root).h = (st.σ W.root).h := by omega
-    have hEW' : (st.σ W.root).h = (st.σ E.root).h := by omega
-    have hinj := (Store.accepted_tree P ACP acp₀ st hr).2.1.1
-    refine hinj hX hE ?_
-    rw [← hXs, ← hEs, Healing.Th_eq_of_anc hr h hWX,
-      Healing.Th_eq_of_anc hr hEW hEW']
-
+set_option linter.unusedVariables false in
 /-- A self-entry below a block comparable with `W` is the entry of its height on `W`'s line,
 when that height is at most `W`'s and `W`'s line has a self-entry `E` there. -/
 theorem entry_eq_of_below_comparable (hr : st.Reachable acp₀) {E J X W : NodeBlock P ACP}
@@ -466,10 +346,8 @@ theorem entry_eq_of_below_comparable (hr : st.Reachable acp₀) {E J X W : NodeB
     (hEs : (st.σ E.root).Th = E.root) (hJs : (st.σ J.root).Th = J.root)
     (hh : (st.σ J.root).h = (st.σ E.root).h) (hc : st.Anc X W ∨ st.Anc W X) : J = E := by
   have hcoh := (Store.accepted_tree P ACP acp₀ st hr).2.1
-  refine entry_eq_of_comparable hr hE hJ hW hEW hEs hJs hh ?_
-  rcases hc with h | h
-  · exact Or.inl (hJX.trans h)
-  · exact Anc.total hcoh hJX h
+  exact self_entry_eq_of_anc hr hJ hE hJs hEs hh (hc.elim
+    (fun h => Anc.total hcoh (hJX.trans h) hEW) fun h => Anc.total hcoh hJX (hEW.trans h))
 
 end Entries
 
@@ -527,20 +405,25 @@ theorem signAt_fin_entry {x : V} {k : Nat} {a : FG.Att (Fintype.card V)}
       X.root = a.T ∧ ((fgBeforeCall r x k q).σ X.root).h = a.h ∧
       (fgBeforeCall r x k q).Anc J X ∧ J.root = T ∧
       ((fgBeforeCall r x k q).σ J.root).h = h ∧ ((fgBeforeCall r x k q).σ J.root).Th = J.root := by
-  obtain ⟨q, Φ, E, -, ⟨e, he, hc⟩, hfg, -⟩ := signAt_report hs
-  have hans := attest_entry_answer he hc
-  rw [hfg] at hans
-  obtain ⟨Λ', hatt⟩ : ∃ Λ', (fgBeforeCall r x k q).attest (Reads.atCut r x k).node.record
-      (Reads.atCut r x k).key E = some (a, Λ') := by
-    cases hx : (fgBeforeCall r x k q).attest (Reads.atCut r x k).node.record
-      (Reads.atCut r x k).key E with
-    | none => rw [hx] at hans; cases hans
-    | some z =>
-      rw [hx] at hans
-      obtain ⟨a', Λ'⟩ := z
-      cases Option.some.inj hans
-      exact ⟨Λ', rfl⟩
+  obtain ⟨q, -, B, Λ', hatt⟩ := signAt_attest hs
   exact ⟨q, fin_pair_entry_of_attest (reachable_fgBeforeCall (r := r) x k q) hatt hfin⟩
+
+open Goldilocks in
+/-- Under the high-target cover, the target of an honest signature above `H` is comparable with `Q`
+in every later cut of the signer that holds both. -/
+private theorem signAt_target_comparable {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+    {cut : Time} (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} {k c' : Nat}
+    (hx : r.2.point.HonestAt x (max cut (evtTime r k))) (hkK : k < K)
+    {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hah : H < a.h)
+    (hc' : c' ≤ r.2.events.length) {X : Beacon (Fintype.card V)}
+    (hX : X ∈ (Reads.atCut r x c').node.fg.tree) (hXr : X.root = a.T)
+    (hQ : Q ∈ (Reads.atCut r x c').node.fg.tree) :
+    (Reads.atCut r x c').node.fg.Anc X Q ∨ (Reads.atCut r x c').node.fg.Anc Q X := by
+  obtain ⟨t, o, hsend, hrel, hmsg⟩ := signAt_released hs
+  have ht : evtTime r k = t := by
+    rcases hsend with he | ⟨_, he⟩ <;> exact evtTime_of_getElem he
+  exact honestTargetsOnLineBefore_iff.mp hT k hkK x t o hsend hrel (ht ▸ hx) a hmsg hah
+    x c' hc' X hX hXr Q hQ rfl
 
 open Goldilocks in
 /-- A signature above `H` whose finality pair is at height `h` names, in that pair, the entry `E` of
@@ -563,11 +446,7 @@ theorem fin_pair_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
   have hJh' : (st.σ J.root).h = (st.σ E.root).h :=
     ((congrArg FG.ChainState.h (hσ J hJ)).trans hJh).trans hEh.symm
   have hJs' : (st.σ J.root).Th = J.root := (congrArg FG.ChainState.Th (hσ J hJ)).trans hJs
-  obtain ⟨t, o, hsend, hrel, hmsg⟩ := signAt_released hs
-  have ht : evtTime r k = t := by
-    rcases hsend with he | ⟨_, he⟩ <;> simp only [evtTime, Model.Run.cutTime, he] <;> rfl
-  have hc := honestTargetsOnLineBefore_iff.mp hT k hkK x t o hsend hrel (ht ▸ hx) a hmsg hah
-    x c' hc' X (hsub hX) hXr Q hQ rfl
+  have hc := signAt_target_comparable hT hx hkK hs hah hc' (hsub hX) hXr hQ
   have heq := entry_eq_of_below_comparable hr hE (hsub hJ) hQ hEQ (hJX.mono hsub) hEs hJs'
     hJh' hc
   rw [← hJr, heq]
@@ -594,12 +473,8 @@ theorem record_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat} {cut : 
   let st := (Reads.atCut r x c').node.fg
   have hr := reachable_atCut (r := r) x c'
   have cover {k a} (hk : k < c) (hs : SignAt r x k a) (hah : H < a.h) {X}
-      (hX : X ∈ st.tree) (hXr : X.root = a.T) : st.Anc X Q ∨ st.Anc Q X := by
-    obtain ⟨t, o, hsend, hrel, hmsg⟩ := signAt_released hs
-    have ht : evtTime r k = t := by
-      rcases hsend with he | ⟨_, he⟩ <;> simp only [evtTime, Model.Run.cutTime, he] <;> rfl
-    exact honestTargetsOnLineBefore_iff.mp hT k (by omega) x t o hsend hrel (ht ▸ hx k hk)
-      a hmsg hah      x c' hc' X hX hXr Q hQ rfl
+      (hX : X ∈ st.tree) (hXr : X.root = a.T) : st.Anc X Q ∨ st.Anc Q X :=
+    signAt_target_comparable hT (hx k hk) (by omega) hs hah hc' hX hXr hQ
   obtain ⟨hent, hlock⟩ := record_provenance (r := r) x c
   refine ⟨fun T hTr => ?_, fun T hTr => ?_⟩
   · obtain ⟨k, hk, a, hs, hah, haT⟩ := hent h T hTr
@@ -608,17 +483,12 @@ theorem record_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat} {cut : 
     have hXst := hsub hX
     have hXh' : (st.σ X.root).h = a.h := (congrArg FG.ChainState.h (hσ X hX)).trans hXh
     have hXs' : (st.σ X.root).Th = X.root := (congrArg FG.ChainState.Th (hσ X hX)).trans hXs
-    have heq := entry_eq_of_comparable hr hE hXst hQ hEQ hEs hXs' (hXh'.trans hah)
+    have heq := entry_eq_of_below_comparable hr hE hXst hQ hEQ .refl hEs hXs' (hXh'.trans hah)
       (cover hk hs (hah ▸ hH) hXst hXr)
     rw [← haT, ← hXr, heq]
   · obtain ⟨k, hk, a, hs, hfin, hlt⟩ := hlock h T hTr
-    obtain ⟨q, J, hJ, X, hX, hXr, hXh, hJX, hJr, hJh, hJs⟩ := signAt_fin_entry hs hfin
-    obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := x) (q := q) (lt_of_lt_of_le hk hcc)
-    have hJh' : (st.σ J.root).h = h := (congrArg FG.ChainState.h (hσ J hJ)).trans hJh
-    have hJs' : (st.σ J.root).Th = J.root := (congrArg FG.ChainState.Th (hσ J hJ)).trans hJs
-    have heq := entry_eq_of_below_comparable hr hE (hsub hJ) hQ hEQ (hJX.mono hsub) hEs hJs'
-      hJh' (cover hk hs (by omega) (hsub hX) hXr)
-    rw [← hJr, heq]
+    exact fin_pair_on_line hT (hx k hk) (by omega) (hk.trans_le hcc) hc' hs (hH.trans hlt) hfin
+      hQ hE hEQ hEs rfl
 
 open Goldilocks in
 /-- **Normalization of a high signature on the carrier's line.** A signature above `H` by a
