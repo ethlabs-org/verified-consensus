@@ -30,6 +30,8 @@ variable {xs : List Tx}
 def ep3 : EpbsParams where
   k := 2
   two_le_k := le_rfl
+  c := 2
+  two_le_c := le_rfl
   fgSlots := 2
   two_le_fgSlots := le_rfl
   timeout := 6

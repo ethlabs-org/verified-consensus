@@ -44,8 +44,8 @@ def clock (ep : EpbsParams) (p : Model.Public) (hn : 0 < p.n) : Goldilocks.AC.AC
   slotTime_eq := fun _ => rfl
   k := ep.k
   two_le_k := ep.two_le_k
-  c := ep.fgSlots
-  two_le_c := ep.two_le_fgSlots
+  c := ep.c
+  two_le_c := ep.two_le_c
   committeeSize := min p.n ep.headSeats
 
 namespace Wire
