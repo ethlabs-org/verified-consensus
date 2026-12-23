@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Regular
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The regular update tick
 
@@ -149,46 +149,21 @@ private theorem latest_block (L : Local ep p) (hL : LateAt L) (B : Beacon p.n) :
     AC.optimistic_late hL]
   split <;> rfl
 
-private theorem stamp_ingest (L : Local ep p) (hL : LateAt L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : stamp (ingest L o ds) = stamp L :=
-  ingest_ind (Q := fun U => stamp U = stamp L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
-    (fun _ m _ _ _ _ => Prod.ext (latest_message L hL m) rfl) (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => Prod.ext (latest_block (declared L d) hL B) rfl)
+/-- After the support cutoff, no step of handling an object writes the record. -/
+private theorem stamp_inv {c : Node × Time} :
+    LocalInv (ep := ep) (p := p) AnyObj fun L => LateAt L ∧ stamp L = c where
+  pending _ _ _ := trivial
+  step {L U _} s h := by
+    have hs : stamp U = stamp L := by
+      cases s with
+      | message o m => exact Prod.ext (latest_message L h.1 m) rfl
+      | block o ds B d => exact Prod.ext (latest_block (declared L d) h.1 B) rfl
+      | _ => rfl
+    exact ⟨h.1.of_stamp hs, hs.trans h.2⟩
 
-private theorem stamp_release (L : Local ep p) : stamp (release L) = stamp L := by
-  simp only [release]
-  split <;> rfl
-
-private theorem stamp_retry (L : Local ep p) (hL : LateAt L) (k : Nat) :
-    stamp (retry k L) = stamp L := by
-  classical
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    simp only [retry]
-    split
-    · rfl
-    · rename_i e _
-      have h1 := stamp_ingest {L with pending := L.pending.erase e} hL e.1 e.2
-      have h2 := (stamp_release _).trans h1
-      exact (ih _ (hL.of_stamp h2)).trans h2
-
-private theorem stamp_process (L : Local ep p) (hL : LateAt L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : stamp (process L o ds) = stamp L := by
-  unfold process
-  refine List.foldlRecOn (motive := fun U => stamp U = stamp L) _ _ rfl ?_
-  intro U hU x _
-  have hUL := hL.of_stamp hU
-  have h1 := stamp_ingest U hUL x ds
-  have h2 := (stamp_release _).trans h1
-  exact ((stamp_retry _ (hUL.of_stamp h2) _).trans h2).trans hU
-
-set_option backward.isDefEq.respectTransparency false in
 theorem stamp_recordOwn (L : Local ep p) (hL : LateAt L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : stamp (recordOwn L o ds) = stamp L :=
-  Family.recordOwn_ind (Q := fun U => stamp U = stamp L)
-    (stamp_ingest (noteProposals L [o] ds) hL o ds)
-    (fun U h => (stamp_release U).trans h) (fun k U h => (stamp_retry U (hL.of_stamp h) k).trans h)
+  (stamp_inv.recordAny ⟨hL, rfl⟩).2
 
 /-- **No duty but the tick writes the record after the support cutoff.** -/
 theorem stamp_act (L : Local ep p) (hL : LateAt L) (d : Duty) (hd : ∀ t, d ≠ .tick t)
@@ -198,19 +173,9 @@ theorem stamp_act (L : Local ep p) (hL : LateAt L) (d : Duty) (hd : ∀ t, d ≠
   | tick t => exact absurd rfl (hd t)
   | receive t =>
     obtain rfl := hr t rfl
-    let S : Local ep p := {L with time := L.time, inbox := []}
-    change stamp ({L.inbox.foldl (fun u (o, ds) => process u o ds) S with
-      outbox := [], forwards := []}) = stamp S
-    change stamp (L.inbox.foldl (fun u (o, ds) => process u o ds) S) = stamp S
-    apply List.foldlRecOn (motive := fun U => stamp U = stamp S) _ _ rfl
-    intro U hU e _
-    exact (stamp_process U ((show LateAt S from hL).of_stamp hU) e.1 e.2).trans hU
-  | retry =>
-    change stamp ({retry L.pending.length L with outbox := [], forwards := []}) = stamp L
-    exact stamp_retry L hL _
-  | release =>
-    change stamp ({release L with outbox := [], forwards := []}) = stamp L
-    exact stamp_release L
+    exact (stamp_inv.receive (L := {L with inbox := []}) ⟨hL, rfl⟩ fun _ _ _ _ => trivial).2
+  | retry => exact (stamp_inv.retry _ ⟨hL, rfl⟩).2
+  | release => exact (stamp_inv.release ⟨hL, rfl⟩).2
   | offer s => simp only [act]; split <;> rfl
   | propose s =>
     have hp : (Goldilocks.Node.acProposal L.node L.time).1.ac.latestConfirmed =

@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 /-! # What links the entries of a node's call log
 
@@ -53,240 +54,43 @@ theorem LogChain.append {α : Type} {sp : Goldilocks.AC.ACParams} {f : State sp.
 
 variable {pub : Model.Public}
 
-private theorem LogChain.call (L : Local ep pub) (o : Origin pub.n)
-    (nd : Goldilocks.NodeState (epbsAC (params L)))
-    (t : Time) (c : (epbsAC (params L)).Call) :
-    let a := Goldilocks.Node.acCall L.key nd t c
-    LogChain (params L) bare (bare L.node.ac) (entries L o (a.1, [a.2])) (bare a.1.ac) := by
-  dsimp only [Goldilocks.Node.acCall, entries, List.map]
-  exact .cons rfl (fun _ h => nomatch h) (.nil _)
-
-private theorem LogChain.release (L : Local ep pub) :
-    LogChain (params L) bare (bare L.node.ac) [] (bare (Family.release L).node.ac) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact .nil _
-
-private theorem LogChain.fold {α β : Type} (state : β → Local ep pub) (start : β)
-    (f : β → α → β × List (LogEntry (params (state start)))) (xs : List α)
-    (hf : ∀ b a, LogChain (params (state start)) bare (bare (state b).node.ac) (f b a).2
-      (bare (state (f b a).1).node.ac)) :
-    LogChain (params (state start)) bare (bare (state start).node.ac) (foldLog f start xs).2
-      (bare (state (foldLog f start xs).1).node.ac) := by
-  unfold foldLog
-  suffices ∀ (u : β × List (LogEntry (params (state start)))),
-      LogChain (params (state start)) bare (bare (state start).node.ac) u.2
-        (bare (state u.1).node.ac) →
-      let out := xs.foldl (fun u a => let v := f u.1 a; (v.1, u.2 ++ v.2)) u
-      LogChain (params (state start)) bare (bare (state start).node.ac) out.2
-        (bare (state out.1).node.ac)
-    from this _ (.nil _)
-  induction xs with
-  | nil => exact fun _ h => h
-  | cons a xs ih =>
-    intro u hu
-    rw [List.foldl_cons]
-    exact ih _ (hu.append (hf u.1 a))
-
-private theorem LogChain.ingest (L : Local ep pub) (o : Wire.Object pub.n)
-    (ds : List (Wire.Item pub.n × Nat)) (origin : Origin pub.n) :
-    LogChain (params L) bare (bare L.node.ac) (ingestLog L o ds origin).2
-      (bare (ingestLog L o ds origin).1.node.ac) :=
-  ingestLog_ind (Q := fun U ℓ => LogChain (params L) bare (bare L.node.ac) ℓ (bare U.node.ac))
-    (.nil _) (fun _ _ _ _ _ => .nil _) (fun _ _ => .nil _)
-    (fun _ _ _ _ _ _ => .cons rfl (fun _ h => nomatch h) (.nil _))
-    (fun _ _ _ _ _ _ _ => .cons rfl (fun _ _ => rfl) (.nil _))
-    (fun _ _ _ _ hs _ _ _ => by
-      rcases onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> rw [h]
+private theorem logChain_inv (L₀ : Local ep pub) (D : Duty → Prop) : LogDutyInv L₀ D AnyObj
+    fun L ℓ => LogChain (params L₀) bare (bare L₀.node.ac) ℓ (bare L.node.ac) where
+  pending _ _ _ := trivial
+  inbox _ _ _ _ _ := trivial
+  drain h := h
+  start _ _ h := h
+  step {L _ _ _} s h := by
+    refine h.append ?_
+    cases s with
+    | message => exact .cons rfl (fun _ h => nomatch h) (.nil _)
+    | attestation => exact .cons rfl (fun _ _ => rfl) (.nil _)
+    | block o ds B d _ _ _ _ hs =>
+      rcases onBlock_cases (S := declared L d) hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> rw [h]
       · exact .cons rfl (fun _ _ => rfl) (.nil _)
-      · dsimp only [entries, Goldilocks.Node.acCall, List.map]
-        exact .cons rfl (fun _ _ => rfl) (.cons rfl (fun _ h => nomatch h) (.nil _)))
-
-private theorem LogChain.retry (n : Nat) (L : Local ep pub) :
-    LogChain (params L) bare (bare L.node.ac) (retryLog n L).2
-      (bare (retryLog n L).1.node.ac) := by
-  classical
-  induction n generalizing L with
-  | zero => exact .nil _
-  | succ n ih =>
-    rw [retryLog]
-    split
-    · exact .nil _
-    · rename_i x _
-      let S := {L with pending := L.pending.erase x}
-      let A := ingestLog S x.1 x.2 (.retry x.1)
-      exact (LogChain.ingest S x.1 x.2 _).append
-        ((LogChain.release A.1).append (ih (Family.release A.1)))
-
-private theorem LogChain.process (L : Local ep pub) (o : Wire.Object pub.n)
-    (ds : List (Wire.Item pub.n × Nat)) (origin : Origin pub.n) :
-    LogChain (params L) bare (bare L.node.ac) (processLog L o ds origin).2
-      (bare (processLog L o ds origin).1.node.ac) := by
-  unfold processLog
-  exact LogChain.fold id (noteProposals L o.parts ds) _ o.parts.reverse fun U x =>
-    let A := ingestLog U x ds origin
-    let R := Family.release A.1
-    (LogChain.ingest U x ds origin).append
-      ((LogChain.release A.1).append (LogChain.retry R.pending.length R))
-
-private theorem LogChain.own (L : Local ep pub) (o : Wire.Object pub.n)
-    (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
-    LogChain (params L) bare (bare L.node.ac) (recordOwnLog L o ds d).2
-      (bare (recordOwnLog L o ds d).1.node.ac) :=
-  recordOwnLog_ind
-    (Q := fun U ℓ => LogChain (params L) bare (bare L.node.ac) ℓ (bare U.node.ac))
-    (LogChain.ingest (noteProposals L [o] ds) o ds _)
-    (fun U _ h => by simpa only [List.append_nil] using h.append (LogChain.release U))
-    (fun k U _ h => h.append (LogChain.retry k U))
-
-private theorem LogChain.act (L : Local ep pub) (d : Duty) :
-    LogChain (params L) bare (bare L.node.ac) (actLog L d).2
-      (bare (actLog L d).1.1.node.ac) := by
-  classical
-  cases d with
-  | retry => exact LogChain.retry _ L
-  | receive t =>
-    exact LogChain.fold id {L with time := t, inbox := []} _ L.inbox
-      (fun U x => LogChain.process U x.1 x.2 (.duty (.receive t)))
-  | tick t => exact LogChain.call L (.duty (.tick t)) _ t .tick
-  | release => exact LogChain.release L
-  | offer s =>
-    let trace (u : Local ep pub × List (Family.Candidate pub.n)) :=
-      LogChain (params L) bare (bare L.node.ac) [] (bare u.1.node.ac)
-    change trace (Family.act L (.offer s))
-    unfold Family.act
-    dsimp only
-    split <;> exact .nil _
-  | propose s =>
-    simp only [actLog]
-    split <;> dsimp [entries, Goldilocks.Node.acProposal, List.map] <;>
-      exact .cons rfl (fun _ h => nomatch h) (.nil _)
-  | attest =>
-    let trace (u : (Local ep pub × List (Family.Candidate pub.n)) × List (LogEntry (params L))) :=
-      LogChain (params L) bare (bare L.node.ac) u.2 (bare u.1.1.node.ac)
-    change trace (actLog L .attest)
-    unfold actLog
-    dsimp only
-    split
-    · exact .nil _
-    · split
-      · dsimp [trace, entries, Goldilocks.Node.acToFG, List.map]
-        exact .cons rfl (fun _ h => nomatch h) (.nil _)
-      · split <;> dsimp [trace, entries, Goldilocks.Node.acToFG, List.map] <;>
-          exact .cons rfl (fun _ h => nomatch h) (.cons rfl (fun _ _ => rfl) (.nil _))
+      · exact .cons rfl (fun _ _ => rfl) (.cons rfl (fun _ h => nomatch h) (.nil _))
+    | _ => exact .nil _
+  own s _ h := by
+    refine h.append ?_
+    cases s with
+    | offer => exact .nil _
+    | record => exact .cons rfl (fun _ _ => rfl) (.nil _)
+    | _ => exact .cons rfl (fun _ h => nomatch h) (.nil _)
 
 set_option linter.unusedSectionVars false in
-private theorem LogChain.releaseAll (y : V) (d : Option Duty)
-    (nd : EngineNode ep r.1) (cs : List (Model.protoOf (epbsFamily ep) r.1).Object) :
-    LogChain (params nd.st) bare (bare nd.st.node.ac) (releaseAllLog r.2 y d nd cs).2
-      (bare (releaseAllLog r.2 y d nd cs).1.1.st.node.ac) := by
-  induction cs generalizing nd with
-  | nil => exact .nil _
-  | cons c cs ih =>
-    let trace (u : (EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object) ×
-        List (LogEntry (params nd.st))) :=
-      LogChain (params nd.st) bare (bare nd.st.node.ac) u.2 (bare u.1.1.st.node.ac)
-    change trace (releaseAllLog r.2 y d nd (c :: cs))
-    rw [releaseAllLog]
-    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c
-    · simp only [h, ite_true]
-      exact (LogChain.own nd.st c _ d).append
-        (ih ⟨(recordOwnLog nd.st c (Model.digests r.2.hash c) d).1, nd.seen ++ [c]⟩)
-    · simp only [h, Bool.false_eq_true, ite_false]
-      exact ih nd
-
-private theorem LogChain.duty (y : V) (nd : EngineNode ep r.1) (d : Duty) :
-    LogChain (params nd.st) bare (bare nd.st.node.ac) (dutyStepLog r.2 y nd d).2
-      (bare (dutyStepLog r.2 y nd d).1.1.st.node.ac) := by
-  let trace (u : (EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object) ×
-      List (LogEntry (params nd.st))) :=
-    LogChain (params nd.st) bare (bare nd.st.node.ac) u.2 (bare u.1.1.st.node.ac)
-  change trace (dutyStepLog r.2 y nd d)
-  unfold dutyStepLog
-  dsimp only
-  split
-  · exact (LogChain.act nd.st d).append (LogChain.releaseAll (r := r) y (some d)
-      ⟨(actLog nd.st d).1.1, nd.seen⟩ _)
-  · exact .nil _
-
-/-- The same for a list of duties. -/
+/-- The calls of a list of duties link the AC states before and after them. -/
 theorem LogChain.duties (y : V) (nd : EngineNode ep r.1) (ds : List Duty) :
     LogChain (params nd.st) bare (bare nd.st.node.ac) (runDutiesLog r.2 y nd ds).2
       (bare (runDutiesLog r.2 y nd ds).1.1.st.node.ac) :=
-  LogChain.fold (fun b : EngineNode ep r.1 × List _ => b.1.st) (nd, []) _ ds
-    (fun b d => LogChain.duty y b.1 d)
-
-private theorem LogChain.tick (y : V) (nd : EngineNode ep r.1) (t : Time) :
-    LogChain (params nd.st) bare (bare nd.st.node.ac) (tickLog r.2 nd y t).2
-      (bare (tickLog r.2 nd y t).1.1.st.node.ac) := by
-  let trace (u : (EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object) ×
-      List (LogEntry (params nd.st))) :=
-    LogChain (params nd.st) bare (bare nd.st.node.ac) u.2 (bare u.1.1.st.node.ac)
-  change trace (tickLog r.2 nd y t)
-  unfold tickLog
-  dsimp only
-  split
-  · let P := Model.protoOf (epbsFamily ep) r.1
-    let start : EngineNode ep r.1 := ⟨P.clock nd.st t (Model.mempool r.2.inbox y t), nd.seen⟩
-    let out := (runDutiesLog r.2 y start (P.duties t)).1.1
-    exact (LogChain.duties (r := r) y start (P.duties t)).append
-      (LogChain.releaseAll (r := r) y none out (Model.gossipCandidates P out.st t))
-  · exact .nil _
-
-private theorem LogChain.deliver (y : V) (nd : EngineNode ep r.1)
-    (o : (Model.protoOf (epbsFamily ep) r.1).Object) (t : Time) :
-    LogChain (params nd.st) bare (bare nd.st.node.ac) (deliverLog r.2 nd y o t).2
-      (bare (deliverLog r.2 nd y o t).1.1.st.node.ac) := by
-  let P := Model.protoOf (epbsFamily ep) r.1
-  let start : EngineNode ep r.1 := ⟨P.process nd.st o (Model.digests r.2.hash o), nd.seen ++ [o]⟩
-  let out := (runDutiesLog r.2 y start (P.deliverDuties t)).1.1
-  exact (LogChain.duties (r := r) y start (P.deliverDuties t)).append
-    (LogChain.releaseAll (r := r) y none out (Model.gossipCandidates P out.st t))
+  ((logChain_inv nd.st fun _ => True).eventInd ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
+    (y := y)).duties ds (fun _ _ => trivial) ((nd, []), []) (.nil _)
 
 /-- **An event's call log links the AC state at its cut to the one at the next.** -/
 theorem logChain_atCut (y : V) (j : Nat) :
     LogChain (params (Reads.atCut r y j)) bare (bare (Reads.atCut r y j).node.ac)
-      (eventLog r y j) (bare (Reads.atCut r y (j + 1)).node.ac) := by
-  unfold Reads.atCut eventLog
-  cases hev : r.2.events[j]? with
-  | none =>
-    have hlen := List.getElem?_eq_none_iff.mp hev
-    have hst : r.2.stateBefore (j + 1) = r.2.stateBefore j := by
-      unfold Model.Run.stateBefore
-      rw [List.take_of_length_le hlen, List.take_of_length_le (hlen.trans (Nat.le_succ j))]
-    rw [hst]
-    exact .nil _
-  | some ev =>
-    rw [r.2.stateBefore_succ hev]
-    cases ev with
-    | tick v t =>
-      by_cases hw : y = v
-      · subst v
-        simp only [Model.Run.step, ↓reduceIte]
-        rw [Function.update_self, ← tickLog_state]
-        exact LogChain.tick (r := r) y _ t
-      · simp only [Model.Run.step, hw, ↓reduceIte]
-        rw [Function.update_of_ne hw]
-        exact .nil _
-    | deliver v o t =>
-      by_cases hw : y = v
-      · subst v
-        simp only [Model.Run.step, ↓reduceIte]
-        rw [Function.update_self, ← deliverLog_state]
-        exact LogChain.deliver (r := r) y _ o t
-      · simp only [Model.Run.step, hw, ↓reduceIte]
-        rw [Function.update_of_ne hw]
-        exact .nil _
-    | restart v t =>
-      by_cases hw : y = v
-      · subst v
-        simp only [Model.Run.step, ↓reduceIte]
-        rw [Function.update_self, ← restartLog_state]
-        dsimp [restartLog, entries, Goldilocks.Node.restart, List.map]
-        exact .cons rfl (fun _ h => nomatch h) (.nil _)
-      · simp only [Model.Run.step, hw, ↓reduceIte]
-        rw [Function.update_of_ne hw]
-        exact .nil _
+      (eventLog r y j) (bare (Reads.atCut r y (j + 1)).node.ac) :=
+  (logChain_inv (Reads.atCut r y j) _).next_cut ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
+    (.nil _) (fun _ => .nil _) (fun _ => .nil _) (.cons rfl (fun _ h => nomatch h) (.nil _))
 
 /-- An FG entry changes nothing. -/
 theorem LogChain.fg_eq {α : Type} {sp : Goldilocks.AC.ACParams} {f : State sp.n → α}
