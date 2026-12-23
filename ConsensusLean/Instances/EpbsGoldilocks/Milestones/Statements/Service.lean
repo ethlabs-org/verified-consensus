@@ -62,19 +62,26 @@ def AcceptedBy (y : V) (j q : Nat) (effective : Time) (B : Beacon (Fintype.card 
   ∃ k p e, Earlier k p j q ∧ (eventLog r y k)[p]? = some e ∧ e.cut = .fg (.block B true) ∧
     evtTime r k < deadline r y k effective r.1.ΔAC
 
-/-- Pre-stop service cuts off at the recipient deadline, not at the call's time.
-Only messages require an AC call. Neither row imposes signed FG service. -/
-structure ACServiceBefore (b : Time) : Prop where
+/-- **Service from `g` up to `b`**: what an honest node sent, admitted or accepted at `τ` is processed
+by an honest recipient within `ΔAC` of the later of `τ`, `g` and the recipient's last restart, for
+deadlines up to `b`. The deadline, not the call's time, is bounded. Only messages require an AC
+call. Neither row imposes signed FG service. -/
+structure ACService (g b : Time) : Prop where
   message : ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
-    0 ≤ evtTime r i → ∀ y j q e ℓ, r.2.point.HonestAt y (evtTime r j) →
+    ∀ y j q e ℓ, r.2.point.HonestAt y (evtTime r j) →
     (eventLog r y j)[q]? = some e → e.cut = .ac ℓ →
-    deadline r y j (evtTime r i) r.1.ΔAC ≤ b → deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j →
-    ServedBy r y j q (evtTime r i) (evtTime r i) m
+    deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ b →
+    deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
+    ServedBy r y j q (evtTime r i) (max (evtTime r i) g) m
   relay : ∀ x i B, r.2.point.HonestAt x (evtTime r i) → AcceptAt r x i B →
-    0 ≤ evtTime r i → ∀ y j q, r.2.point.HonestAt y (evtTime r j) → q < (eventLog r y j).length →
-    deadline r y j (evtTime r i) r.1.ΔAC ≤ b → deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j →
+    ∀ y j q, r.2.point.HonestAt y (evtTime r j) → q < (eventLog r y j).length →
+    deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ b →
+    deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
     Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j q).F B →
-    AcceptedBy r y j q (evtTime r i) B
+    AcceptedBy r y j q (max (evtTime r i) g) B
+
+/-- Service from the start of the run, for deadlines up to `b`. -/
+abbrev ACServiceBefore (b : Time) : Prop := ACService r 0 b
 
 /-- Post-stop service includes pre-stop sends and acceptances. The receiver's last
 restart shifts the deadline at the actual call; no awake-through-deadline premise. -/

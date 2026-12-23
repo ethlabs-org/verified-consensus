@@ -21,53 +21,73 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransp
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 
 /-! # Rows and viability at a next-slot cast of a Sleepy run
 
 Every certificate that an honest node holds has a row that its signer signed while honest
-(`certRows_inEvent`). Every FG row that its signer released while honest, before an honest cut whose
-events are all compatible with a node `b` above genesis, names a block comparable with `b`
-(`released_row_comparable`): the row's entry is genesis or below an earlier event
-(`attestation_source_at_honest_release`). Then a block stored early by a next-slot
-caster and above its cast frame's root has a viable head of the whole cast frame above it
-(`cast_proposal_viable`, `ProtocolBlocks.mem_viableTree_of_line` at height `0`). -/
+(`certRows_inEvent`). Every FG row above the start's height that its signer released while honest,
+before an honest cut at which every node confirmed from the start on is compatible with a node `b`,
+names a block comparable with `b` (`released_row_comparable`, `attestation_source_from`). Then a
+block stored early by a next-slot caster, above the start and above its cast frame's root, has a
+viable head of the whole cast frame above it (`cast_proposal_viable`,
+`ProtocolBlocks.mem_viableTree_of_line` at the start's height). -/
 
 public section
 
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Goldilocks in
-/-- **An FG row that its signer released while honest, at an event before `N`, names a block
-comparable with `b`**, when every event before `N` is compatible with `b`. The signer may be faulty
-later. -/
-theorem released_row_comparable (clean : CleanRun r) {b : Node} {N : Nat}
-    (hP : ∀ x, EventWithin r N x → CompatibleNodes r x b)
-    (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ b)
+/-- **A block at or above the start is above its height** in every honest store. -/
+theorem StartsAt.height_lt (start : StartsAt r s₀) (clean : CleanRun r) {v : V} {j : Nat}
+    (hcut : HonestCut r v j)
+    {st : Goldilocks.Store (Family.params (Reads.atCut r v j)).toParams (Header (Fintype.card V))}
+    (hr : st.Reachable (epbsAC (Family.params (Reads.atCut r v j))).genesisPayload)
+    (hsub : st.tree ⊆ (Reads.atCut r v j).node.fg.tree) {P : Beacon (Fintype.card V)}
+    (hP : P ∈ st.tree) {x : Node} (hPx : P.root = x.root) (hbx : RunExtends r s₀.node x) :
+    s₀.height < (st.σ P.root).h := by
+  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)).1
+  have hinj := (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1.1
+  have he := extends_store_of_run_valid clean.1 clean.2 hcut hbx ⟨P, hsub hP, hPx⟩
+  obtain ⟨X, hX, hXr⟩ := root_of_extends_left ⟨P, hsub hP, hPx⟩ he
+  have hb : s₀.node = ⟨X.root, .pending⟩ := by rw [hXr]
+  rw [hb] at he
+  obtain ⟨D, hD, hDr, hXD⟩ := anc_of_extends hinj hX he
+  obtain rfl : D = P := hinj hD (hsub hP) (hDr.trans hPx.symm)
+  rw [Store.σ_of_sub hr hR hsub hP]
+  exact (start.high _ _ hcut X hX hXr).trans_le (Healing.h_le_of_store_anc hR hXD)
+
+open Goldilocks in
+/-- **An FG row above the start's height that its signer released while honest, at an event before
+`N`, names a block comparable with `b`**, when every node confirmed from the start on before `N` is
+compatible with `b`. The signer may be faulty later. -/
+theorem released_row_comparable (clean : CleanRun r) (start : StartsAt r s₀) {b : Node} {N : Nat}
+    (hP : ∀ x, EventFrom r s₀ N x → CompatibleNodes r x b)
     {w : V} {j : Nat} {t : Time} {o : (Model.protoOf (epbsFamily ep) r.1).Object}
     (hs : r.2.SendsAt w j t) (ho : o ∈ r.2.releasesAt j) {a : FG.Att (Fintype.card V)}
-    (hom : o.msg = .data (.fg a)) (hjN : j < N) (hh : r.2.point.HonestAt w (evtTime r j))
+    (hom : o.msg = .data (.fg a)) (hah : s₀.height < a.h) (hjN : j < N) (hh : r.2.point.HonestAt w (evtTime r j))
     {E : Beacon (Fintype.card V)} (hEr : E.root = a.T) :
     NodesComparable r ⟨E.root, .pending⟩ b := by
   rw [hEr, nodesComparable_iff]
-  exact (compatible_of_attestation_before_cast clean (fun x hx => (hP x hx).symm) hgb
-    hs ho hom hjN hh).symm
+  exact (compatible_of_attestation_before_cast clean start (fun x hx => (hP x hx).symm)
+    hs ho hom hah hjN hh).symm
 
 open Goldilocks in
 /-- **The viable-head witness at a next-slot cast** (premise (i) of `nextSlot_walkDomain`). Let
-`B₀` be stored by the caster at a cut `k ≤ j`, above the cast frame's root, every event before
-the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
+`B₀` be stored by the caster at a cut `k ≤ j`, above the start and the cast frame's root, and every
+node confirmed from the start on before the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
 and a viable head of the whole frame above it. -/
-theorem cast_proposal_viable (hrun : RunSleepy r) {v : V} {j : Nat}
+theorem cast_proposal_viable (hrun : SleepyFrom r s₀) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
     {B₀ : Beacon (Fintype.card V)}
-    (hP : ∀ x, EventWithin r j x → CompatibleNodes r x ⟨B₀.root, .pending⟩)
-    (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨B₀.root, .pending⟩)
+    (hP : ∀ x, EventFrom r s₀ j x → CompatibleNodes r x ⟨B₀.root, .pending⟩)
+    (hbB : RunExtends r s₀.node ⟨B₀.root, .pending⟩)
     {k : Nat} (hkj : k ≤ j) (hB₀k : B₀ ∈ (Reads.atCut r v k).node.fg.tree)
     (hFB₀ : RunExtends r ⟨q.frame.F.root, .pending⟩ ⟨B₀.root, .pending⟩) :
     eraseBlock B₀ ∈ q.frame.tree ∧ ∃ W ∈ q.frame.tree, W ∈ q.frame.viableHeads ∧
@@ -93,15 +113,15 @@ theorem cast_proposal_viable (hrun : RunSleepy r) {v : V} {j : Nat}
     rw [hf] at hFB₀
     exact conv hFm hB₀st hFB₀
   have hV := ProtocolBlocks.mem_viableTree_of_line hr
-      (certRows_inEvent hrun.1 hrun.fail hcut1 hr hhi) 0 (Pb := B₀)
-    (fun Y hY a ha haH _ E hE hEr => by
+      (certRows_inEvent hrun.1 hrun.fail hcut1 hr hhi) s₀.height (Pb := B₀)
+    (fun Y hY a ha haH hah E hE hEr => by
       obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
       obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
-      rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hP hgb
-        hs ho hom hj' hon hEr) with h | h
+      rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hrun.start hP
+        hs ho hom hah hj' hon hEr) with h | h
       · exact Or.inl (conv hE hB₀st h)
       · exact Or.inr (conv hB₀st hE h))
-    hB₀st hFst .refl (by have := ProtocolBlocks.hj_lt_h hr hB₀st; omega)
+    hB₀st hFst .refl (hrun.start.height_lt hrun.1 hcut1 hr hhi hB₀st rfl hbB)
   obtain ⟨-, -, W, hW, hWv, hBW⟩ := hV
   rw [hf]
   exact ⟨⟨B₀, ⟨hB₀st, hFst⟩, rfl⟩, eraseBlock W, ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩,

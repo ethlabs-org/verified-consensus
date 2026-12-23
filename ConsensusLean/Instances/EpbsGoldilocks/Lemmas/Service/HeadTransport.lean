@@ -124,12 +124,11 @@ theorem envelopeRelayAt_of_net (hv : (epbsSystem ep V).Valid r) {g z : Time}
 /-- **The AC service supplies the HEAD relay row**: its message row serves the ballot at an
 earlier entry before the deadline, by an AC call of it or held after that entry, hence held
 after its event (`entry_heads_cut`). -/
-theorem headRelayRow_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) : HeadRelayRow r b 0 := by
-  intro x i a hx hs hi0 y j hy ⟨q, e, ℓ, he, hℓ⟩ hdb hdj
-  rw [max_eq_left hi0] at hdb hdj ⊢
+theorem headRelayRow_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) : HeadRelayRow r b g := by
+  intro x i a hx hs _ y j hy ⟨q, e, ℓ, he, hℓ⟩ hdb hdj
   obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.head a) hx hs hi0 y j q e ℓ hy he hℓ hdb hdj
+    hsvc.message x i (.head a) hx hs y j q e ℓ hy he hℓ hdb hdj
   have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
   have hkl : k < r.2.events.length := by
     by_contra! hi
@@ -381,24 +380,24 @@ theorem envelopes_persist (hv : (epbsSystem ep V).Valid r) (y : V) {i j : Nat} (
     exact (envelope_step r.2 hv y j (by omega)).1 (ih (by omega) x hx)
 
 /-- **An envelope sent or admitted by an honest node is held at a later honest AC call** whose
-relay deadline for it is not after the call nor after `b` (`ACServiceBefore`'s message row;
+relay deadline for it is not after the call nor after `b` (`ACService`'s message row;
 envelopes survive restarts). -/
-theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {x : V} {i : Nat} {P : Envelope (Fintype.card V)}
+theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) {x : V} {i : Nat} {P : Envelope (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hs : SendOrAdmitAt r x i (.envelope P))
-    (hi0 : 0 ≤ evtTime r i) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
+    {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
         (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    (hdb : deadline r y j (evtTime r i) r.1.ΔAC ≤ b)
-    (hdj : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j) :
+    (hdb : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ b)
+    (hdj : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j) :
     (Reads.atCut r y j).node.ac.holds P := by
   obtain ⟨q, e, ℓ, he, hℓ⟩ := hc
   have hjl : j < r.2.events.length := by
     by_contra! hi
     simp [eventLog, List.getElem?_eq_none hi] at he
   obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.envelope P) hx hs hi0 y j q e ℓ hy he hℓ hdb hdj
+    hsvc.message x i (.envelope P) hx hs y j q e ℓ hy he hℓ hdb hdj
   have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
   have hkl : k < r.2.events.length := by
     by_contra! hi
@@ -427,15 +426,14 @@ theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
   exact ⟨u, envelopes_persist hv y (Nat.succ_le_of_lt hkj') hjl.le _
     (entry_envelopes_cut hv y hmem _ hu)⟩
 
-theorem envelopeRelayAt_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
+theorem envelopeRelayAt_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
         (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    (hb : evtTime r j ≤ b) : EnvelopeRelayAt r 0 y j := by
-  intro x i P hx hs h0 hd
-  rw [max_eq_left h0] at hd
-  exact envelope_held_of_service hv hsvc hx hs h0 hy hc (hd.trans hb) hd
+    (hb : evtTime r j ≤ b) : EnvelopeRelayAt r g y j := by
+  intro x i P hx hs _ hd
+  exact envelope_held_of_service hv hsvc hx hs hy hc (hd.trans hb) hd
 
 /-- **The proposer's envelopes reach a deadline cast.** Let the proposer of slot `s + 1`, honest
 through a voter's deadline cast, have admitted each of a list of envelopes at an event up to its

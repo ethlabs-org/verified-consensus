@@ -30,7 +30,7 @@ sample stamped strictly before freeze.
 
 The voter of `c` sampled `B`'s payload by `ts(a.slot − 1) + Δ`
 (`payloadSample_of_emittedFull_honestCut`). The sampled envelope reaches `v` before `ts(a.slot − 1)
-+ 2Δ` (`ACServiceBefore`'s message row at the cast; `v` restarted at most at `ts(a.slot − 1)`,
++ 2Δ` (`ACService`'s message row at the cast; `v` restarted at most at `ts(a.slot − 1)`,
 `head_cast_restarts`), and `v` is awake from `ts(a.slot − 1)` through the cast, so the receipt
 deadline (`SampleDeadline`) samples the payload in time. No honesty at the horizon is assumed. -/
 
@@ -154,17 +154,17 @@ theorem cast_awakeOnClosed {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
 /-- **An envelope is held by a time `T` under pre-stop service.** Let an honest `x` send or admit
 the envelope `P`. At an honest AC call of `y` whose relay deadline for it is at most `T`, itself
 not after the call nor after the service bound `b`, `y` holds `P` stamped before `T`
-(`ACServiceBefore`'s message row; the serving event is before `T`, and a receipt is stamped at
+(`ACService`'s message row; the serving event is before `T`, and a receipt is stamped at
 its cut). -/
 theorem envelope_held_before_of_service {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) {b : Time} (hsvc : ACServiceBefore r b) {x : V} {i : Nat}
+    (hv : (epbsSystem ep V).Valid r) {g b : Time} (hsvc : ACService r g b) {x : V} {i : Nat}
     {P : Envelope (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hs : SendOrAdmitAt r x i (.envelope P)) {y : V} {j : Nat}
     (hy : r.2.point.HonestAt y (evtTime r j))
     (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
         (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    {T : Time} (hdT : deadline r y j (evtTime r i) r.1.ΔAC ≤ T) (hTb : T ≤ b)
+    {T : Time} (hdT : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ T) (hTb : T ≤ b)
     (hTj : T ≤ evtTime r j) :
     ∃ u < T, (P, u) ∈ (Reads.atCut r y j).node.ac.envelopes := by
   obtain ⟨q, e, ℓ, he, hℓ⟩ := hc
@@ -172,7 +172,7 @@ theorem envelope_held_before_of_service {r : (epbsSystem ep V).Run}
     by_contra! hi
     simp [eventLog, List.getElem?_eq_none hi] at he
   obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.envelope P) hx hs (evtTime_nonneg hv i) y j q e ℓ hy he hℓ
+    hsvc.message x i (.envelope P) hx hs y j q e ℓ hy he hℓ
       (hdT.trans hTb) (hdT.trans hTj)
   have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
   have hkT : evtTime r k < T := lt_of_lt_of_le hlt ((deadline_mono hv hkj _ _).trans hdT)
@@ -215,11 +215,11 @@ open Classical in
 the destination cast's freeze. The source needs to be honest at emission, not at the destination. -/
 theorem earlier_full_receipts_before_freeze {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) (hSS : SampleSound r avail)
-    {stop : Time} (svc : ACServiceBefore r stop) {v : V} {j i : Nat} {q : Tally (Fintype.card V)}
+    {g stop : Time} (svc : ACService r g stop) {v : V} {j i : Nat} {q : Tally (Fintype.card V)}
     {a c : HeadVote (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     (ha : q.emittedHead = some a) (hvHon : r.2.point.HonestAt v (evtTime r j))
     (hjb : evtTime r j ≤ stop)
-    (hc : EmittedAt r c i) (hcs : c.slot < a.slot)
+    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat)) (hc : EmittedAt r c i) (hcs : c.slot < a.slot)
     {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
     (hBc : RunExtends r ⟨B.root, .full⟩ c.target) {A : State (Fintype.card V)}
     (hEnv : ∀ e ∈ (Reads.atCut r v j).node.ac.envelopes, e ∈ A.envelopes)
@@ -259,9 +259,12 @@ theorem earlier_full_receipts_before_freeze {r : (epbsSystem ep V).Run} (clean :
     (payloadSample_of_emittedFull_honestCut hv hnc hSS hc hxc hB hBc
       (T₀ := w + r.1.ΔAC) (by linarith))
   -- the envelope reaches `v` before `w + 2Δ`
-  have hdl : deadline r v j (evtTime r i') r.1.ΔAC ≤ w + r.1.ΔAC + r.1.ΔAC :=
+  have hdl : deadline r v j (max (evtTime r i') g) r.1.ΔAC ≤ w + r.1.ΔAC + r.1.ΔAC :=
     (deadline_le (head_cast_restarts hv hq ha)).trans
-      (by have := max_le hi'T (show w ≤ w + r.1.ΔAC by linarith); linarith)
+      (by
+        have := max_le (max_le hi'T (hg.trans (show w ≤ w + r.1.ΔAC by linarith)))
+          (show w ≤ w + r.1.ΔAC by linarith)
+        linarith)
   obtain ⟨e₀, he₀, ℓ₀, hℓ₀, -⟩ := (mem_talliesAt hv hq ha).1
   obtain ⟨p₀, hp₀⟩ := List.mem_iff_getElem?.mp he₀
   obtain ⟨u, hu, hheld⟩ := envelope_held_before_of_service hv svc hxH hsnd hvHon
