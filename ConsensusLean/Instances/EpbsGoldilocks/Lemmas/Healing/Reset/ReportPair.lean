@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Engine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
@@ -506,54 +507,25 @@ private theorem onBlock_record (k : Fin p.n) {L : Local ep p} (st : NodeState (e
 
 private def recOf (L : Local ep p) := L.node.record
 
-private theorem ingest_record (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    recOf (Family.ingest L o ds) = recOf L :=
-  ingest_ind (Q := fun U => recOf U = recOf L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
-    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => onBlock_record L.key (declared L d).node L.time B)
-
-private theorem release_record (L : Local ep p) : recOf (Family.release L) = recOf L := by
-  unfold Family.release
-  dsimp only
-  split <;> rfl
-
-private theorem retry_record (k : Nat) (L : Local ep p) :
-    recOf (Family.retry k L) = recOf L := by
-  classical
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    unfold Family.retry
-    split
-    · rfl
-    · rw [ih, release_record, ingest_record]
-      rfl
-
-private theorem process_record (L : Local ep p) (o : Object p.n) (ds) :
-    recOf (Family.process L o ds) = recOf L := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := fun (U : Local ep p) => recOf U = recOf L) _ _ rfl ?_
-  intro U hU _ _
-  rw [retry_record, release_record, ingest_record, ← hU]
+/-- No step of handling an object writes the signing record. -/
+private theorem record_inv {R : FG.Record} :
+    LocalInv (ep := ep) (p := p) AnyObj fun L => recOf L = R where
+  pending _ _ _ := trivial
+  step {L _} s h := by
+    cases s with
+    | block o ds B d => exact (onBlock_record L.key (declared L d).node L.time B).trans h
+    | _ => exact h
 
 private theorem recordOwn_record (L : Local ep p) (o : Object p.n) (ds) :
-    recOf (Family.recordOwn L o ds) = recOf L :=
-  Family.recordOwn_ind (Q := fun U => recOf U = recOf L)
-    (ingest_record (noteProposals L [o] ds) o ds)
-    (fun U h => (release_record U).trans h) (fun k U h => (retry_record k U).trans h)
+    recOf (Family.recordOwn L o ds) = recOf L := record_inv.recordOwn rfl trivial
 
 private theorem act_record (L : Local ep p) {d : Duty} (hd : d ≠ .attest) :
     (Family.act L d).1.node.record = L.node.record := by
   classical
   cases d with
-  | retry => exact retry_record L.pending.length L
+  | retry => exact record_inv.retry _ rfl
   | receive t =>
-    change (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-      {L with time := t, inbox := []}).node.record = _
-    refine List.foldlRecOn (motive := fun (U : Local ep p) => recOf U = recOf L)
-      _ _ rfl ?_
-    intro U hU e _
-    exact (process_record U e.1 e.2).trans hU
+    exact record_inv.receive (L := {L with time := t, inbox := []}) rfl fun _ _ _ _ => trivial
   | tick t => rfl
   | propose s =>
     unfold Family.act
@@ -564,7 +536,7 @@ private theorem act_record (L : Local ep p) {d : Duty} (hd : d ≠ .attest) :
     dsimp only
     rw [apply_ite (fun x : Local ep p × List (Candidate p.n) => x.1.node.record)]
     split <;> rfl
-  | release => exact release_record L
+  | release => exact record_inv.release rfl
   | attest => exact (hd rfl).elim
 
 private theorem act_attest_record (L : Local ep p) :

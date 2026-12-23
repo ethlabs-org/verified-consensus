@@ -107,6 +107,12 @@ theorem toDuty (h : NodeInv k I) : DutyInv (ep := ep) AnyObj fun L => L.key = k 
     | record r => exact ⟨rfl, h _ _ (.record L.node r) hI⟩
     | offer => exact ⟨rfl, hI⟩
 
+/-- An invariant of every node's steps is kept by the handlers and the duties. -/
+theorem duty (h : ∀ k, NodeInv (ep := ep) (hn := hn) k I) : DutyInv AnyObj fun L => I L.node where
+  pending _ _ _ := trivial
+  step s hL := ((h _).toDuty.step s ⟨rfl, hL⟩).2
+  own s hL := ((h _).toDuty.own s ⟨rfl, hL⟩).2
+
 /-- **An invariant holds inside an event**: at any state reached from `L₀` by duties, records of
 own objects and clock updates. -/
 theorem reach {L₀ L : Local ep p} (h : NodeInv (hn := hn) L₀.key I)

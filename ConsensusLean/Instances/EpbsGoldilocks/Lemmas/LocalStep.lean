@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 
 public section
 
@@ -149,7 +148,7 @@ theorem retry (h : LocalInv Ok I) (n : Nat) {L : Local ep p} (hL : I L) :
       have hm : ¬ missingDependency L e.1 := by simpa using List.find?_some he
       refine ih (h.release (h.handle hL (h.pending hL e (List.mem_of_find?_eq_some he)) _
         List.erase_subset (fun x hx => ?_) (fun hd => h.step (.drop L e hd) hL)
-        fun _ hm' => (hm ((missingDependency_pending L _ e.1).mp hm')).elim))
+        fun _ hm' => (hm ((missingDependency_queues L _ _ _ e.1).mp hm')).elim))
       by_cases hxe : x = e
       · exact .inr (hxe ▸ rfl)
       · exact .inl ((List.mem_erase_of_ne hxe).mpr hx)

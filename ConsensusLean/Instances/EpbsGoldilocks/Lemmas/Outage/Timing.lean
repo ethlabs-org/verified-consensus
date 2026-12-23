@@ -13,7 +13,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -693,35 +693,19 @@ private theorem onBlock_savedRow (L : Local ep p) (B : Beacon p.n) :
   exact AC.step_keeps_saved L.node.ac (Goldilocks.Node.frame {L.node with fg}) L.time L.key
     (.block B) s (by intro h; cases h)
 
-private theorem ingest_savedRow (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : savedRow s (ingest L o ds) = savedRow s L :=
-  ingest_ind (Q := fun U => savedRow s U = savedRow s L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
-    (fun _ m _ _ _ _ => onMessage_savedRow s L m) (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => onBlock_savedRow s (declared L d) B)
+/-- No step of handling an object writes the saved row. -/
+private theorem savedRow_inv {R} :
+    LocalInv (ep := ep) (p := p) AnyObj fun L => savedRow s L = R where
+  pending _ _ _ := trivial
+  step {L _} t h := by
+    cases t with
+    | message o m => exact (onMessage_savedRow s L m).trans h
+    | block o ds B d => exact (onBlock_savedRow s (declared L d) B).trans h
+    | _ => exact h
 
-private theorem release_savedRow (L : Local ep p) : savedRow s (release L) = savedRow s L := by
-  unfold release
-  dsimp only
-  split <;> rfl
-
-private theorem retry_savedRow (L : Local ep p) (k : Nat) :
-    savedRow s (retry k L) = savedRow s L :=
-  retry_ind (Q := fun U => savedRow s U = savedRow s L) (fun _ _ _ h => h)
-    (fun U _ _ h => (ingest_savedRow s U _ _).trans h)
-    (fun U h => (release_savedRow s U).trans h) k rfl
-
-private theorem process_savedRow (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : savedRow s (process L o ds) = savedRow s L :=
-  process_ind (Q := fun U => savedRow s U = savedRow s L) (fun _ _ _ h => h) (fun _ _ _ h => h)
-    (fun U _ _ h => (ingest_savedRow s U _ _).trans h)
-    (fun U h => (release_savedRow s U).trans h) rfl o ds
-
-set_option backward.isDefEq.respectTransparency false in
 private theorem recordOwn_savedRow (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : savedRow s (recordOwn L o ds) = savedRow s L :=
-  Family.recordOwn_ind (Q := fun U => savedRow s U = savedRow s L)
-    (ingest_savedRow s (noteProposals L [o] ds) o ds)
-    (fun U h => (release_savedRow s U).trans h) (fun k U h => (retry_savedRow s U k).trans h)
+  (savedRow_inv s).recordOwn rfl trivial
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem act_savedRow (L : Local ep p) (d : Duty)
@@ -732,11 +716,10 @@ private theorem act_savedRow (L : Local ep p) (d : Duty)
     exact AC.step_keeps_saved L.node.ac (Goldilocks.Node.frame L.node) t L.key .tick s
       (fun _ _ => other t rfl)
   | receive t =>
-    exact List.foldlRecOn (motive := fun U : Local ep p => savedRow s U = savedRow s L) L.inbox
-      (fun U (o, ds) => process U o ds) (Eq.refl (savedRow s L))
-      (fun U h (o, ds) _ => (process_savedRow s U o ds).trans h)
-  | retry => exact retry_savedRow s L _
-  | release => exact release_savedRow s L
+    exact (savedRow_inv s).receive (L := {L with time := t, inbox := []}) rfl
+      fun _ _ _ _ => trivial
+  | retry => exact (savedRow_inv s).retry _ rfl
+  | release => exact (savedRow_inv s).release rfl
   | propose j =>
     have h := AC.step_keeps_saved L.node.ac (Goldilocks.Node.frame L.node) L.time L.key
       .proposal s (by intro h; cases h)

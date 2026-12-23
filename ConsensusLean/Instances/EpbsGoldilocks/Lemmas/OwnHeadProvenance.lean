@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
@@ -235,39 +236,17 @@ private def anchor (L : Local ep p) := (L.key, L.time)
 theorem ingest_key_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     ((ingest L o ds).key, (ingest L o ds).time) = (L.key, L.time) :=
   ingest_ind (Q := fun U => (U.key, U.time) = (L.key, L.time)) rfl (fun _ _ _ _ _ => rfl)
-    (fun _ _ => rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ _ => rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) fun _ _ _ _ _ _ _ => rfl
 
-private theorem release_anchor (L : Local ep p) : anchor (release L) = anchor L := by
-  unfold release
-  dsimp only
-  split <;> rfl
-
-private theorem retry_anchor (k : Nat) (L : Local ep p) : anchor (retry k L) = anchor L := by
-  classical
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    rw [retry]
-    split
-    · rfl
-    · rw [ih, release_anchor]
-      exact ingest_key_time _ _ _
-
-private theorem process_anchor (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    anchor (process L o ds) = anchor L := by
-  unfold process
-  have hR : anchor (noteProposals L o.parts ds) = anchor L := rfl
-  refine List.foldlRecOn (motive := fun U => anchor U = anchor L) _ _ hR ?_
-  intro U hU _ _
-  rw [retry_anchor, release_anchor, ← hU]
-  exact ingest_key_time _ _ _
+/-- No step of handling an object changes the key or the clock. -/
+private theorem anchor_inv {c} : LocalInv (ep := ep) (p := p) AnyObj fun L => anchor L = c where
+  pending _ _ _ := trivial
+  step s h := by cases s <;> exact h
 
 /-- Own-object recording, including the sample retry, uses the current key and clock. -/
 theorem recordOwn_key_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     ((recordOwn L o ds).key, (recordOwn L o ds).time) = (L.key, L.time) :=
-  Family.recordOwn_ind (Q := fun U => anchor U = anchor L)
-    (ingest_key_time (noteProposals L [o] ds) o ds)
-    (fun U h => (release_anchor U).trans h) (fun k U h => (retry_anchor k U).trans h)
+  anchor_inv.recordOwn rfl trivial
 
 /-- Only the receive duty updates the clock; no duty changes the key. -/
 theorem act_key_time (L : Local ep p) (d : Duty) :
@@ -277,68 +256,45 @@ theorem act_key_time (L : Local ep p) (d : Duty) :
   classical
   cases d with
   | receive t =>
-    let S : Local ep p := {L with time := t, inbox := []}
-    change anchor (L.inbox.foldl (fun u e => process u e.1 e.2) S) = anchor S
-    apply List.foldlRecOn (motive := fun U => anchor U = anchor S) _ _ rfl
-    intro U hU e _
-    exact (process_anchor U e.1 e.2).trans hU
+    exact anchor_inv.receive (L := {L with time := t, inbox := []}) rfl fun _ _ _ _ => trivial
   | tick => rfl
-  | release => exact release_anchor L
-  | retry => exact retry_anchor _ _
+  | release => exact anchor_inv.release rfl
+  | retry => exact anchor_inv.retry _ rfl
   | propose | offer => unfold act; dsimp only; split <;> rfl
   | attest => unfold act; dsimp only; split; · rfl
               split; · rfl
               split <;> rfl
 
-/-- Admission may prepare a vote, but cannot undo preparation. -/
+/-- Handling an object may prepare a vote, but cannot undo preparation; a builder release queues no
+HEAD. -/
+private theorem votedAt_inv {lo : Int} :
+    LocalInv (ep := ep) (p := p) AnyObj fun L => VotedAt L lo where
+  pending _ _ _ := trivial
+  step {L _} s h := by
+    cases s with
+    | message o m =>
+      have hu := onMessage_queue (L := L) m h.2.2 h.2.1
+      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩
+    | block o ds B d =>
+      have hu := onBlock_queue (L := declared L d) B h.2.2 h.2.1
+      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩
+    | envelope e =>
+      exact ⟨h.1, h.2.1, queuedHeads_append h.2.2 rfl le_rfl rfl (by
+        intro c hc a ha
+        obtain rfl := List.mem_singleton.mp hc
+        cases ha)⟩
+    | _ => exact h
+
 theorem VotedAt.ingest {L : Local ep p} {lo : Int} (h : VotedAt L lo)
     (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (ingest L o ds) lo :=
-  ingest_ind (Q := fun U => VotedAt U lo) h (fun _ _ _ _ _ => h) (fun _ _ => h)
-    (fun _ m _ _ _ r => by
-      have hu := onMessage_queue (L := {L with seen := o :: L.seen, relay := r}) m h.2.2 h.2.1
-      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩)
-    (fun _ _ _ _ _ _ _ => h)
-    (fun _ B d _ _ _ _ => by
-      have hu := onBlock_queue (L := declared {L with seen := o :: L.seen} d) B h.2.2 h.2.1
-      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩)
+  votedAt_inv.ingest h trivial
 
-/-- Builder release queues no HEAD and preserves the preparation guard. -/
 theorem VotedAt.release {L : Local ep p} {lo : Int} (h : VotedAt L lo) :
-    VotedAt (release L) lo := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · exact ⟨h.1, h.2.1, queuedHeads_append h.2.2 rfl le_rfl rfl (by
-      intro c hc a ha
-      obtain rfl := List.mem_singleton.mp hc
-      cases ha)⟩
-
-private theorem VotedAt.retry (k : Nat) {L : Local ep p} {lo : Int} (h : VotedAt L lo) :
-    VotedAt (retry k L) lo := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    rw [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have hu : VotedAt {L with pending := L.pending.erase e} lo := h
-      exact ih ((hu.ingest _ _).release)
-
-private theorem VotedAt.process {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (process L o ds) lo := by
-  unfold Family.process
-  have hR := h.noteProposals o.parts ds
-  apply List.foldlRecOn (motive := fun U => VotedAt U lo) _ _ hR
-  intro U hu x hx
-  exact ((hu.ingest x ds).release).retry _
+    VotedAt (release L) lo := votedAt_inv.release h
 
 private theorem VotedAt.recordOwn {L : Local ep p} {lo : Int} (h : VotedAt L lo)
     (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (recordOwn L o ds) lo :=
-  Family.recordOwn_ind (Q := fun U => VotedAt U lo) ((h.noteProposals [o] ds).ingest o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
+  votedAt_inv.recordOwn h trivial
 
 /-- Recording an actual wire object preserves the queue invariant and can only
 advance the vote guard within the current slot, including on an own sample's retry. -/
@@ -374,8 +330,7 @@ theorem VotedAt.act {L : Local ep p} {lo : Int} (h : VotedAt L lo) (d : Duty)
     let S : Local ep p := {L with time := t, inbox := []}
     have hs : VotedAt S lo := ⟨h.1, h.2.1.trans (Int.ofNat_le.mpr (ht t rfl)), h.2.2⟩
     let U := L.inbox.foldl (fun u (o, ds) => Family.process u o ds) S
-    have hu : VotedAt U lo := List.foldlRecOn (motive := fun U => VotedAt U lo) _ _ hs
-      (fun _ hw e _ => hw.process e.1 e.2)
+    have hu : VotedAt U lo := votedAt_inv.receive hs fun _ _ _ _ => trivial
     exact emitted_from_queue hu
   | tick t =>
     obtain rfl := htick t rfl
@@ -410,8 +365,8 @@ theorem VotedAt.act {L : Local ep p} {lo : Int} (h : VotedAt L lo) (d : Duty)
     split
     · exact ⟨h, by intro c hc a ha; obtain rfl := List.mem_singleton.mp hc; cases ha⟩
     · exact ⟨h, by intro c hc; cases hc⟩
-  | release => exact emitted_from_queue h.release
-  | retry => exact emitted_from_queue (h.retry _)
+  | release => exact emitted_from_queue (votedAt_inv.release h)
+  | retry => exact emitted_from_queue (votedAt_inv.retry _ h)
   | attest =>
     unfold Family.act
     dsimp only
@@ -549,56 +504,24 @@ private theorem onBlock_fresh {L : Local ep p} (B : Beacon p.n)
         subst l
         rfl)
 
-private theorem fresh_ingest {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (ingest L o ds) :=
-  ingest_ind (.of_eq rfl fun _ h => h) (fun _ _ _ _ _ => (.of_eq rfl fun _ h => h))
-    (fun _ _ => (.of_eq rfl fun _ h => h))
-    (fun _ m _ _ _ r => onMessage_fresh (L := {L with seen := o :: L.seen, relay := r}) m h.2.1)
-    (fun _ _ _ _ _ _ _ => (.of_eq rfl fun _ h => h))
-    (fun _ B d _ _ _ _ =>
-      (onBlock_fresh (L := declared {L with seen := o :: L.seen} d) B h.2.1).trans
-      (.of_eq rfl fun _ h => h))
-
-private theorem fresh_release (L : Local ep p) : Fresh L (release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact .of_eq rfl fun _ h => h
-  · exact Fresh.append_noHead rfl rfl (fun a ⟨c, hc, hca⟩ => by
-      obtain rfl := List.mem_singleton.mp hc
-      cases hca)
-
-private theorem fresh_retry (k : Nat) {L : Local ep p} {lo : Int} (h : VotedAt L lo) :
-    Fresh L (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact .refl _
-  | succ k ih =>
-    rw [Family.retry]
-    split
-    · exact .refl _
-    · rename_i e he
-      have hu : VotedAt {L with pending := L.pending.erase e} lo := h
-      exact ((Fresh.of_eq (U := {L with pending := L.pending.erase e}) rfl fun _ h => h).trans
-        (fresh_ingest hu _ _)).trans ((fresh_release _).trans (ih ((hu.ingest _ _).release)))
-
-private theorem fresh_process {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (process L o ds) := by
-  unfold Family.process
-  have hR := h.noteProposals o.parts ds
-  refine (List.foldlRecOn (motive := fun U => VotedAt U lo ∧ Fresh L U) _ _
-    ⟨hR, .of_eq rfl fun _ h => h⟩ ?_).2
-  intro U hu x _
-  exact ⟨((hu.1.ingest x ds).release).retry _, hu.2.trans ((fresh_ingest hu.1 x ds).trans
-    ((fresh_release _).trans (fresh_retry _ ((hu.1.ingest x ds).release))))⟩
+/-- While an object is handled, every HEAD that is queued was queued before or is fresh. -/
+private theorem fresh_inv (L : Local ep p) {lo : Int} :
+    LocalInv AnyObj fun U => VotedAt U lo ∧ Fresh L U where
+  pending _ _ _ := trivial
+  step {U _} s h := by
+    refine ⟨votedAt_inv.step s h.1, ?_⟩
+    cases s with
+    | message o m => exact h.2.trans (onMessage_fresh (L := U) m h.1.2.1)
+    | block o ds B d => exact h.2.trans (onBlock_fresh (L := declared U d) B h.1.2.1)
+    | envelope e =>
+      exact h.2.trans (Fresh.append_noHead rfl rfl fun a ⟨c, hc, hca⟩ => by
+        obtain rfl := List.mem_singleton.mp hc
+        cases hca)
+    | _ => exact h.2
 
 private theorem fresh_recordOwn {L : Local ep p} {lo : Int} (h : VotedAt L lo)
     (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (recordOwn L o ds) :=
-  (Family.recordOwn_ind (Q := fun U => VotedAt U lo ∧ Fresh L U)
-    ⟨(h.noteProposals [o] ds).ingest o ds,
-      (Fresh.of_eq rfl fun _ h => h).trans (fresh_ingest (h.noteProposals [o] ds) o ds)⟩
-    (fun U h => ⟨h.1.release, h.2.trans (fresh_release U)⟩)
-    (fun k _ h => ⟨h.1.retry k, h.2.trans (fresh_retry k h.1)⟩)).2
+  ((fresh_inv L).recordOwn ⟨h, .refl _⟩ trivial).2
 
 /-- A duty: the HEADs it leaves queued or hands to the engine are earlier queued ones or fresh. -/
 private theorem fresh_act {L : Local ep p} {lo : Int} (h : VotedAt L lo) (d : Duty)
@@ -612,9 +535,8 @@ private theorem fresh_act {L : Local ep p} {lo : Int} (h : VotedAt L lo) (d : Du
     let S : Local ep p := {L with time := t, inbox := []}
     have hs : VotedAt S lo := ⟨h.1, h.2.1.trans (Int.ofNat_le.mpr (ht t rfl)), h.2.2⟩
     let U := L.inbox.foldl (fun u (o, ds) => Family.process u o ds) S
-    have hu : VotedAt U lo ∧ Fresh S U := List.foldlRecOn
-      (motive := fun U => VotedAt U lo ∧ Fresh S U) _ _ ⟨hs, .refl _⟩
-      (fun _ hw e _ => ⟨hw.1.process e.1 e.2, hw.2.trans (fresh_process hw.1 e.1 e.2)⟩)
+    have hu : VotedAt U lo ∧ Fresh S U :=
+      (fresh_inv S).receive ⟨hs, .refl _⟩ fun _ _ _ _ => trivial
     exact ((Fresh.of_eq (U := S) rfl fun _ h => h).trans hu.2).trans (Fresh.flush U)
   | tick t =>
     obtain rfl := htick t rfl
@@ -651,8 +573,8 @@ private theorem fresh_act {L : Local ep p} {lo : Int} (h : VotedAt L lo) (d : Du
         obtain rfl := List.mem_singleton.mp hc
         cases hca)
     · exact Fresh.append_noHead rfl rfl (fun _ ⟨_, hc, _⟩ => by cases hc)
-  | release => exact (fresh_release L).trans (Fresh.flush _)
-  | retry => exact (fresh_retry _ h).trans (Fresh.flush _)
+  | release => exact ((fresh_inv L).release ⟨h, .refl _⟩).2.trans (Fresh.flush _)
+  | retry => exact ((fresh_inv L).retry _ ⟨h, .refl _⟩).2.trans (Fresh.flush _)
   | attest =>
     generalize hX : Family.act L .attest = X
     unfold Family.act at hX

@@ -16,7 +16,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The regular update at the first call of an awake tick event -/
 
@@ -81,68 +81,21 @@ variable {ep : EpbsParams} {p : Model.Public}
 
 private def lockClock (L : Local ep p) : List Lock × Time := (L.node.ac.locks, L.time)
 
-private theorem late_ingest_locks (L : Local ep p) (o : Wire.Object p.n) (ds)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    lockClock (ingest L o ds) = lockClock L :=
-  ingest_ind (Q := fun U => lockClock U = lockClock L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
-    (fun _ m _ _ _ _ => Prod.ext (late_message_locks L.node L.key m ht) rfl)
-    (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => Prod.ext (late_block_locks (declared L d).node L.key B ht) rfl)
-
-private theorem release_node_time (L : Local ep p) :
-    (release L).node = L.node ∧ (release L).time = L.time := by
-  unfold release
-  dsimp only
-  split <;> exact ⟨rfl, rfl⟩
-
-private theorem late_retry_locks (k : Nat) (L : Local ep p)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    lockClock (retry k L) = lockClock L := by
-  classical
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    unfold retry
-    split
-    · rfl
-    · rename_i e _
-      let U := ingest {L with pending := L.pending.erase e} e.1 e.2
-      have h := late_ingest_locks {L with pending := L.pending.erase e} e.1 e.2 ht
-      change lockClock U = lockClock L at h
-      obtain ⟨hn, hu⟩ := release_node_time U
-      have htime := hu.trans (congrArg Prod.snd h)
-      have h' := ih (release U) (by rwa [htime])
-      exact h'.trans ((Prod.ext (congrArg (fun nd => nd.ac.locks) hn) hu).trans h)
-
-private theorem late_ingest_release_locks (L : Local ep p) (o : Wire.Object p.n) (ds) (k : Nat)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    lockClock (retry k (release (ingest L o ds))) = lockClock L := by
-  let U := ingest L o ds
-  have hi := late_ingest_locks L o ds ht
-  obtain ⟨hn, hu⟩ := release_node_time U
-  have h : lockClock (release U) = lockClock L :=
-    (Prod.ext (congrArg (fun nd => nd.ac.locks) hn) hu).trans hi
-  exact (late_retry_locks k (release U) (by rwa [show (release U).time = L.time from
-    congrArg Prod.snd h])).trans h
-
-private theorem late_process_locks (L : Local ep p) (o : Wire.Object p.n) (ds)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    lockClock (process L o ds) = lockClock L := by
-  unfold process
-  refine List.foldlRecOn (motive := fun U => lockClock U = lockClock L) _ _ rfl ?_
-  intro U h x _
-  exact (late_ingest_release_locks U x ds _ (by rwa [show U.time = L.time from
-    congrArg Prod.snd h])).trans h
+/-- After the support cutoff, no step of handling an object writes a lock. -/
+private theorem late_locks_inv {c : List Lock × Time} : LocalInv (ep := ep) (p := p) AnyObj fun L =>
+    (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time ∧ lockClock L = c where
+  pending _ _ _ := trivial
+  step {L _} s h := by
+    cases s with
+    | message o m => exact ⟨h.1, (Prod.ext (late_message_locks L.node L.key m h.1) rfl).trans h.2⟩
+    | block o ds B d =>
+      exact ⟨h.1, (Prod.ext (late_block_locks (declared L d).node L.key B h.1) rfl).trans h.2⟩
+    | _ => exact h
 
 private theorem late_recordOwn_locks (L : Local ep p) (o : Wire.Object p.n) (ds)
     (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
     lockClock (recordOwn L o ds) = lockClock L :=
-  Family.recordOwn_ind (Q := fun U => lockClock U = lockClock L)
-    (late_ingest_locks (noteProposals L [o] ds) o ds ht)
-    (fun U h => (Prod.ext (congrArg (fun nd => nd.ac.locks) (release_node_time U).1)
-      (release_node_time U).2).trans h)
-    (fun k U h => (late_retry_locks k U (by rwa [show U.time = L.time from
-      congrArg Prod.snd h])).trans h)
+  (late_locks_inv.recordOwn ⟨ht, rfl⟩ trivial).2
 
 private theorem late_act_prefix_locks (L : Local ep p) (d : Duty)
     (hd : d = .receive L.time ∨ d = .release ∨ ∃ s, d = .offer s)
@@ -150,17 +103,9 @@ private theorem late_act_prefix_locks (L : Local ep p) (d : Duty)
     lockClock (actLog L d).1.1 = lockClock L := by
   rw [actLog_state]
   rcases hd with rfl | rfl | ⟨s, rfl⟩
-  · let S : Local ep p := {L with inbox := []}
-    let step := fun (U : Local ep p) (x : Wire.Object p.n × List (Wire.Item p.n × Nat)) =>
-      process U x.1 x.2
-    have h : lockClock (L.inbox.foldl step S) = lockClock L := by
-      refine List.foldlRecOn (motive := fun U => lockClock U = lockClock L) _ _ rfl ?_
-      intro U hU x _
-      exact (late_process_locks U x.1 x.2 (by rwa [show U.time = L.time from
-        congrArg Prod.snd hU])).trans hU
-    exact h
-  · obtain ⟨hn, hu⟩ := release_node_time L
-    exact Prod.ext (congrArg (fun nd => nd.ac.locks) hn) hu
+  · exact (late_locks_inv.receive (L := {L with inbox := []}) ⟨ht, rfl⟩
+      fun _ _ _ _ => trivial).2
+  · exact (late_locks_inv.release ⟨ht, rfl⟩).2
   · unfold act
     dsimp only
     split <;> rfl
