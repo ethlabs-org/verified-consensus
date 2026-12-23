@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Frames
+public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Solo
 
 @[expose] public section
 
