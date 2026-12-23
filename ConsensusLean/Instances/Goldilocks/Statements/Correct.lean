@@ -9,11 +9,13 @@ public import ConsensusLean.Instances.Goldilocks.Family
 `GoldilocksCorrect` and `GoldilocksRegimesOccur` are the two Goldilocks statements that the
 comparator certifies (`Challenge.lean`). `GoldilocksCorrect` gives guarantees on each run that
 follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` requires witness runs for each regime
-(`Spec/Occurs`). Both are about the protocol `goldilocksFamily S` (`Family.lean`), for every setup
-`S` with the stock FG quorum rule and every assumption set `A`, at the numbers that
-`goldilocksAdvert A` advertises. Each number is a closed formula in the protocol parameters `k`,
-`δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the release gap `R`, and the outer gap
-`X`.
+(`Spec/Occurs`). Both concern `goldilocksFamily S` (`Family.lean`) for every setup `S` with the stock
+FG quorum rule. `GoldilocksCorrect` gives its always guarantees without `A`; its sleepy and healthy
+guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
+`GoldilocksRegimesOccur` requires witnesses for each such `A` when the validator population
+satisfies `Params.Room`. Each number of `goldilocksAdvert A` is a closed formula in the protocol
+parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the release gap `R`,
+and the outer gap `X`.
 
 * **Assumptions** (`ContractAssumptions`): the FG delay in slots `fgSlots ≥ 2` and the timeout
   `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉`. Each validator has a
@@ -29,8 +31,7 @@ follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` requires witness ru
   With deep sources on (`deepDepth = some D`), `D` admits the gap `3·finalSlots + 2`,
   the largest a progress pattern needs to tolerate a bad slot
   (`11 + healMargin (3·finalSlots + 2) ≤ 4D`, `deep_final`), and so every smaller gap.
-  Both statements hold at every vote binding, with the stock quorum rule, for calendars
-  and schedules satisfying the gap bounds.
+  Neither statement restricts the vote binding.
 * **Contract** (`goldilocksContract`): the standard thresholds, the slow delay, the outage
   numbers, and the progress patterns (`finalWindow A` for the final output, one honest ready
   proposer for the others, in every window of the outer gap). One shared outer gap `X` indexes

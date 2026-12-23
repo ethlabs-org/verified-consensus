@@ -43,9 +43,9 @@ def HashCollision : Prop :=
 end Run
 
 /-- The runs that the proofs work on: the rules of a run, and no forged signature. No certified
-statement uses it: they name the forgery instead. The statements about chain shapes use it, through
-the system view (`Milestones/SysOf`), and so does the older form of the statements with a changing
-validator set. -/
+statement requires `ExecutionValid`. The statements about chain shapes use it, through the system
+view (`Milestones/SysOf`), and so does the older form of the statements with a changing validator
+set. -/
 structure Run.ExecutionValid {O : OutputSchema} {F : ProtocolFamily O} {E : Env V} (rho : Run F E) :
     Prop extends rho.StructuralValid where
   unforged : ¬ rho.Forgery
