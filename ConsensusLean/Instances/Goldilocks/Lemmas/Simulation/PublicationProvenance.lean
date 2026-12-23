@@ -54,56 +54,41 @@ private theorem tick_forward_queue (hv : rho.StructuralValid) {i : Nat} {v : V}
       (shapeOf S hn (rho.dutyStep v nd (.poll u.toNat)).1).forwards = [] := by
     rw [dutyStep_poll S rho hn v nd u.toNat hsel, pollBatch_fst, poll_forwards]
   simp only [Model.Run.releasesAt, he] at ho
-  rcases Skeleton.proposeAt_cases (skeleton (Model.pubOf E) S.vote) u with
-    ⟨hnil, _⟩ | ⟨s, hs, hone, _⟩
-  · obtain ⟨N1, N3, N5, N6, rfl, rfl, rfl, rfl, hrel⟩ :=
-      tick_unroll_nil S rho v (rho.stateBefore i v) u hu hw hnil
-    rw [hrel] at ho
-    rcases List.mem_append.mp ho with h | h
-    · rcases List.mem_append.mp h with h | h
-      · rcases List.mem_append.mp h with h | h
-        · rcases List.mem_append.mp h with h | h
-          · rcases List.mem_append.mp h with h | h
-            · exact False.elim (noPoll _ hclock h)
-            · exact False.elim (noPoll _ (hpoll _) h)
-          · rw [dutyStep_pollPropose_snd S rho hn] at h
-            exact False.elim (List.not_mem_nil h)
-        · have hz := atProposal_forwards_nil S rho hn hv v (rho.stateBefore i v) u
-          rw [atProposal_eq] at hz
-          exact False.elim (noPoll _ hz h)
-      · exact False.elim (noPoll _ (hpoll _) h)
-    · exact False.elim (noGossip _ h)
-  · obtain ⟨N1, N3, N4, N5, N6, rfl, rfl, rfl, rfl, rfl, hrel⟩ :=
-      tick_unroll_propose S rho v (rho.stateBefore i v) u hu hw s hs hone
-    rw [hrel] at ho
-    rcases List.mem_append.mp ho with h | h
-    · rcases List.mem_append.mp h with h | h
-      · rcases List.mem_append.mp h with h | h
-        · rcases List.mem_append.mp h with h | h
-          · rcases List.mem_append.mp h with h | h
-            · rcases List.mem_append.mp h with h | h
-              · exact False.elim (noPoll _ hclock h)
-              · exact False.elim (noPoll _ (hpoll _) h)
-            · rw [dutyStep_pollPropose_snd S rho hn] at h
-              exact False.elim (List.not_mem_nil h)
-          · erw [Model.Run.dutyStep_send] at h
-            split at h
-            · obtain ⟨m, cs, _, _, _, ho⟩ := rho.mem_signedSends.mp
-                (Model.releaseAll_subset _ _ _ _ o h)
-              have he := ho.symm.trans (forwardObj_of_decodeForward _ _ _ _ _ _ hd)
-              injection he with hauth hmsg _
-              subst hmsg
-              have hh : (ShapeRole.proposer s : ShapeRole S.vote.Kind) = .poll := by
-                injection hauth with _ h
-                exact (propose_candidateRole_of_not_vote S s hs
-                  fun _ h => by cases h).symm.trans h
-              cases hh
-            · exact False.elim (List.not_mem_nil h)
-        · refine ⟨s, hs, hone, ?_⟩
-          rw [atProposal_eq]
-          exact poll_release_forward_queue S rho hn v _ u.toNat h hd
-      · exact False.elim (noPoll _ (hpoll _) h)
-    · exact False.elim (noGossip _ h)
+  rw [tick_unroll S rho v _ u hu hw] at ho
+  rcases List.mem_append.mp ho with ho | h
+  swap
+  · exact (noGossip _ h).elim
+  rcases List.mem_append.mp ho with ho | h
+  swap
+  · exact (noPoll _ (hpoll _) h).elim
+  rcases List.mem_append.mp ho with ho | h
+  swap
+  · rcases Skeleton.proposeAt_cases (skeleton (Model.pubOf E) S.vote) u with
+      ⟨hnil, _⟩ | ⟨s, hs, hone, _⟩
+    · rw [beforeTrailing, hnil] at h
+      exact (noPoll _ (atProposal_forwards_nil S rho hn hv v _ u) h).elim
+    · rw [beforeTrailing, hone] at h
+      exact ⟨s, hs, hone, poll_release_forward_queue S rho hn v _ u.toNat h hd⟩
+  rcases List.mem_append.mp ho with ho | h
+  swap
+  · rcases Skeleton.proposeAt_cases (skeleton (Model.pubOf E) S.vote) u with
+      ⟨hnil, _⟩ | ⟨s, hs, hone, _⟩ <;> [rw [hnil] at h; rw [hone] at h]
+    · exact absurd h List.not_mem_nil
+    change o ∈ (rho.dutyStep v _ (.propose s hs)).2 at h
+    erw [Model.Run.dutyStep_send] at h
+    split at h
+    · have h := Model.releaseAll_subset (P := Model.protoOf (compiled (goldilocks S)) E)
+        _ _ _ _ o h
+      rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd] at h
+      obtain ⟨n, h⟩ := poll_of_signedSends_data S rho hn (fun _ h => by cases h) h
+      cases h
+    · exact absurd h List.not_mem_nil
+  rcases List.mem_append.mp (show o ∈ (_ ++ _) ++ _ from ho) with ho | h
+  · rcases List.mem_append.mp ho with h | h
+    · exact (noPoll _ hclock h).elim
+    · exact (noPoll _ (hpoll _) h).elim
+  · exact absurd h (List.eq_nil_iff_forall_not_mem.mp
+      (dutyStep_pollPropose_snd S rho hn v _ u.toNat) o)
 
 private theorem tick_forward_acceptance_wire (hv : rho.StructuralValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}

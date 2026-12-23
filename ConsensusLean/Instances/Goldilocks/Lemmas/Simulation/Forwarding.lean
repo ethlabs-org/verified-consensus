@@ -70,12 +70,6 @@ noncomputable def dutyBatches {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
       ⟨⟨a.1, nd.seen⟩, rho.signedCandidate v d a.2⟩ else ⟨nd, []⟩
     batch :: dutyBatches rho v (rho.dutyStep v nd d).1 ds
 
-/-- No duties produce no release batches. -/
-theorem dutyBatches_nil {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    {O : OutputSchema} {F : ProtocolFamily O} (rho : Model.Run F E) (v : V)
-    (nd : Model.Node (protoOf F E)) : dutyBatches rho v nd [] = [] := by
-  rfl
-
 /-- The batches of a nonempty duty list, for a compiled shape, over `Shape.send`. -/
 theorem dutyBatches_cons_send {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I] {F : ChainShapeFamily O I}

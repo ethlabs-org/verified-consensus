@@ -1,13 +1,11 @@
 module
 public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Release
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteMember
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignBridge
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLawsInstance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldFlush
-import ConsensusLean.Lemmas.Model.Constant
 
 public section
 
@@ -150,63 +148,6 @@ private theorem dutyStep_poll_batch (v : V) (nd : Model.Node (Model.protoOf (com
   simp only [List.append_assoc]
   exact congrArg Prod.snd (Model.releaseAll_append _ _ _ _ _)
 
-omit [DecidableEq V] in
-/-- An awake tick at `t ≥ 0`, duty by duty, when no slot proposal is due. -/
-theorem tick_unroll_nil (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (t : Time) (ht : 0 ≤ t) (hw : E.awake v t = true)
-    (hnil : (skeleton (pubOf E) S.vote).proposeAt t = []) :
-    ∃ N1 N3 N5 N6 : Model.Node (Model.protoOf (compiled (goldilocks S)) E),
-      N1 = (rho.dutyStep v ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-          (Model.mempool rho.inbox v t), nd.seen⟩ (.poll t.toNat)).1 ∧
-      N3 = (rho.dutyStep v (rho.dutyStep v N1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1 ∧
-      N5 = (rho.dutyStep v N3 (.poll t.toNat)).1 ∧
-      N6 = (rho.dutyStep v N5 (.poll t.toNat)).1 ∧
-      (rho.tick nd v t).2 =
-        (rho.dutyStep v ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-          (Model.mempool rho.inbox v t), nd.seen⟩ (.poll t.toNat)).2 ++
-        (rho.dutyStep v N1 (.poll t.toNat)).2 ++
-        (rho.dutyStep v (rho.dutyStep v N1 (.poll t.toNat)).1 (.pollPropose t.toNat)).2 ++
-        (rho.dutyStep v N3 (.poll t.toNat)).2 ++ (rho.dutyStep v N5 (.poll t.toNat)).2 ++
-        (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash (rho.ownKey v) N6
-          (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) N6.st t)).2 := by
-  refine ⟨_, _, _, _, rfl, rfl, rfl, rfl, ?_⟩
-  rw [rho.tick_of_awake nd v t hw]
-  dsimp only
-  rw [duties_eq S t ht]
-  unfold dutiesInit
-  rw [hnil]
-  rfl
-
-omit [DecidableEq V] in
-/-- An awake tick at the start of slot `s > 0`, duty by duty. -/
-theorem tick_unroll_propose (v : V) (nd : Model.Node (Model.protoOf (compiled
-    (goldilocks S)) E))
-    (t : Time) (ht : 0 ≤ t) (hw : E.awake v t = true) (s : Slot) (hs : 0 < s)
-    (hone : (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs]) :
-    ∃ N1 N3 N4 N5 N6 : Model.Node (Model.protoOf (compiled (goldilocks S)) E),
-      N1 = (rho.dutyStep v ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-          (Model.mempool rho.inbox v t), nd.seen⟩ (.poll t.toNat)).1 ∧
-      N3 = (rho.dutyStep v (rho.dutyStep v N1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1 ∧
-      N4 = (rho.dutyStep v N3 (.propose s hs)).1 ∧
-      N5 = (rho.dutyStep v N4 (.poll t.toNat)).1 ∧
-      N6 = (rho.dutyStep v N5 (.poll t.toNat)).1 ∧
-      (rho.tick nd v t).2 =
-        (rho.dutyStep v ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-          (Model.mempool rho.inbox v t), nd.seen⟩ (.poll t.toNat)).2 ++
-        (rho.dutyStep v N1 (.poll t.toNat)).2 ++
-        (rho.dutyStep v (rho.dutyStep v N1 (.poll t.toNat)).1 (.pollPropose t.toNat)).2 ++
-        (rho.dutyStep v N3 (.propose s hs)).2 ++
-        (rho.dutyStep v N4 (.poll t.toNat)).2 ++ (rho.dutyStep v N5 (.poll t.toNat)).2 ++
-        (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash (rho.ownKey v) N6
-          (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) N6.st t)).2 := by
-  refine ⟨_, _, _, _, _, rfl, rfl, rfl, rfl, rfl, ?_⟩
-  rw [rho.tick_of_awake nd v t hw]
-  dsimp only
-  rw [duties_eq S t ht]
-  unfold dutiesInit
-  rw [hone]
-  rfl
-
 end Unroll
 
 /-! ## The releases of a public tick -/
@@ -216,96 +157,46 @@ section TickPublic
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-omit [DecidableEq V] in
-/-- The tick's first three duties from a node with no FG update due and at most one body queued:
-the clock clears the tick flag, so the first poll releases only the queued body and the second
-and the node's tick nothing; after them nothing is queued, the node state, the own index and the
-held queue are the node's, the clock is the tick's, and the node's tick sets the tick flag. -/
-theorem leading_polls (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (t : Time) (hsel : rho.ownKey v ∈ rho.sel .poll) (hf : (shapeOf S hn nd).fgDue = false)
-    (hb : (shapeOf S hn nd).outbox.length ≤ 1)
-    (hempty : (shapeOf S hn nd).forwards = [])
-    (hvote : (shapeOf S hn nd).voteForwards = []) :
-    let N0 : Model.Node (Model.protoOf (compiled (goldilocks S)) E) :=
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t (Model.mempool rho.inbox v t),
-        nd.seen⟩
-    let N1 := (rho.dutyStep v N0 (.poll t.toNat)).1
-    let N2 := (rho.dutyStep v N1 (.poll t.toNat)).1
-    (rho.dutyStep v N0 (.poll t.toNat)).2 = relHead S rho v (shapeOf S hn nd).outbox.head? ∧
-      (rho.dutyStep v N1 (.poll t.toNat)).2 = [] ∧
-      (rho.dutyStep v N2 (.pollPropose t.toNat)).2 = [] ∧
-      (rho.dutyStep v N2 (.pollPropose t.toNat)).1.seen =
-        nd.seen ++ relHead S rho v (shapeOf S hn nd).outbox.head? ∧
-      shapeOf S hn (rho.dutyStep v N2 (.pollPropose t.toNat)).1 =
-        { nodeTick (shapeOf S hn N2) (S.sign (pubOf E)) with ticked := true } ∧
-      (shapeOf S hn N2).outbox = [] ∧ (shapeOf S hn N2).node = (shapeOf S hn nd).node ∧
-      (shapeOf S hn N2).self = (shapeOf S hn nd).self ∧ (shapeOf S hn N2).now = t ∧
-      (shapeOf S hn N2).fgDue = false ∧ (shapeOf S hn N2).held = (shapeOf S hn nd).held ∧
-      (shapeOf S hn N2).forwards = [] ∧ (shapeOf S hn N2).voteForwards = [] := by
-  intro N0 N1 N2
+/-- A tick's three leading duties release the head of the node's outbox: the clock clears the tick
+flag, so the first poll releases only the queued body; the second and the node's tick nothing. -/
+theorem leading_releases (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time) :
+    (rho.runDuties v ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
+      (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
+      ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] :
+        List (Model.protoOf (compiled (goldilocks S)) E).Duty)).2 =
+      relHead S rho v (stateAt S rho hn v i).outbox.head? := by
+  have hsel := poll_selected S rho hv v
+  have hf := fgDue_eq_false S rho hn v i
+  have hb := ((atMostOneVote_iff _).1 (outbox_inv S rho hn hv v i).1).2
+  have hw := forwards_empty S rho hn hv v i
+  have hvw := voteForwards_empty S rho hn hv v i
+  rw [stateAt_eq] at hf hb hw hvw ⊢
+  set nd := rho.stateBefore i v
+  set N0 : Model.Node (Model.protoOf (compiled (goldilocks S)) E) :=
+    ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t (Model.mempool rho.inbox v t),
+      nd.seen⟩
+  set N1 := (rho.dutyStep v N0 (.poll t.toNat)).1
   have hS0 : shapeOf S hn N0 = { shapeOf S hn nd with now := t, ticked := false } := rfl
-  have hk0 : (shapeOf S hn N0).ticked = false := by rw [hS0]
-  have hpre0 : pollPre (shapeOf S hn N0) (S.release (pubOf E)) = shapeOf S hn N0 := by
-    rw [pollPre_eq]; rw [hS0]; simp [hf]
   have hS1 : shapeOf S hn N1 = (pollBatch (shapeOf S hn N0) t.toNat (S.release (pubOf E))).1 :=
     dutyStep_poll S rho hn v N0 _ hsel
-  have hk1 : (shapeOf S hn N1).ticked = false := by rw [hS1, pollBatch_ticked, hk0]
-  have hpre1 : pollPre (shapeOf S hn N1) (S.release (pubOf E)) = shapeOf S hn N1 := by
-    rw [pollPre_eq]; rw [hS1, pollBatch_fgDue]; rfl
-  have hout1 : (shapeOf S hn N1).outbox = [] := by
-    rw [hS1, pollBatch_outbox, hpre0, hS0]
-    change (shapeOf S hn nd).outbox.tail = []
-    match hq : (shapeOf S hn nd).outbox with
-    | [] => rfl
-    | [_] => rfl
-    | _ :: _ :: _ => rw [hq] at hb; simp at hb
-  have hS2 : shapeOf S hn N2 = (pollBatch (shapeOf S hn N1) t.toNat (S.release (pubOf E))).1 :=
-    dutyStep_poll S rho hn v N1 _ hsel
-  have hR1 := dutyStep_poll_eq S rho hn v N0 t.toNat hsel hempty hvote
-    (pollFlush_of_unticked _ hk0)
-  rw [hpre0, hS0] at hR1
+  have hR1 := dutyStep_poll_eq S rho hn v N0 t.toNat hsel hw hvw (pollFlush_of_unticked _ rfl)
   have hR2 := dutyStep_poll_eq S rho hn v N1 t.toNat hsel
     (by rw [hS1]; exact pollBatch_forwards _ _) (by rw [hS1]; exact pollBatch_voteForwards _ _)
-    (pollFlush_of_unticked _ hk1)
+    (pollFlush_of_unticked _ (by rw [hS1, pollBatch_ticked]; rfl))
+  have hpre0 : pollPre (shapeOf S hn N0) (S.release (pubOf E)) = shapeOf S hn N0 := by
+    rw [pollPre_eq, hS0]; simp [hf]
+  have hpre1 : pollPre (shapeOf S hn N1) (S.release (pubOf E)) = shapeOf S hn N1 := by
+    rw [pollPre_eq, hS1, pollBatch_fgDue]; rfl
+  have hout1 : (shapeOf S hn N1).outbox = [] := by
+    rw [hS1, pollBatch_outbox, hpre0]
+    exact List.eq_nil_of_length_eq_zero (by rw [List.length_tail]; exact Nat.sub_eq_zero_of_le hb)
+  rw [hpre0] at hR1
   rw [hpre1, hout1] at hR2
-  have hR3 := dutyStep_pollPropose_snd S rho hn v N2 t.toNat
-  refine ⟨hR1, hR2, hR3, ?_, dutyStep_pollPropose S rho hn v N2 _ hsel, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_⟩
-  · have e3 := dutyStep_seen S rho v N2 (.pollPropose t.toNat)
-    have e2 := dutyStep_seen S rho v N1 (.poll t.toNat)
-    have e1 := dutyStep_seen S rho v N0 (.poll t.toNat)
-    rw [hR3] at e3
-    rw [hR2] at e2
-    rw [hR1] at e1
-    rw [e3, e2, e1]
-    simp only [List.append_nil, relHead, List.head?_nil, Option.elim_none]
-    rfl
-  · rw [hS2, pollBatch_outbox, hpre1, hout1]; rfl
-  · rw [hS2, pollBatch_node_of_fgDue _ _ (by rw [hS1]; exact pollBatch_fgDue _ _)
-      (pollFlush_of_unticked _ hk1), hS1,
-      pollBatch_node_of_fgDue _ _ (by rw [hS0]; exact hf) (pollFlush_of_unticked _ hk0), hS0]
-  · rw [hS2, pollBatch_self, hS1, pollBatch_self, hS0]
-  · rw [hS2, pollBatch_now, hS1, pollBatch_now, hS0]
-  · rw [hS2]; exact pollBatch_fgDue _ _
-  · rw [hS2, pollBatch_held, hS1, pollBatch_held, hS0]
-    simp [hf, pollBatch_fgDue, pollBatch_ticked]
-  · rw [hS2]; exact pollBatch_forwards _ _
-  · rw [hS2]; exact pollBatch_voteForwards _ _
-
-omit [DecidableEq V] in
-/-- The node's tick at a public time from a state with nothing queued: the AC's tick, its
-emissions queued, the FG update due. -/
-theorem nodeTick_public (st : State (S.params (pubOf E) hn) S.vote)
-    (hp : (S.params (pubOf E) hn).toParams.IsPublic st.now) (h0 : st.outbox = []) :
-    (nodeTick st (S.sign (pubOf E))).node = (Node.acCall st.self st.node st.now .tick).1 ∧
-      (nodeTick st (S.sign (pubOf E))).outbox =
-        emitted [(Node.acCall st.self st.node st.now .tick).2] ∧
-      (nodeTick st (S.sign (pubOf E))).fgDue = S.sign (pubOf E) st.self st.now ∧
-      (nodeTick st (S.sign (pubOf E))).self = st.self ∧
-      (nodeTick st (S.sign (pubOf E))).now = st.now := by
-  rw [nodeTick_eq (sign := _)]
-  rw [ite_eq_left hp]
-  simp [apply, h0]
+  change (rho.dutyStep v N0 (.poll t.toNat)).2 ++ (rho.dutyStep v N1 (.poll t.toNat)).2 ++
+    (rho.dutyStep v (rho.dutyStep v N1 (.poll t.toNat)).1 (.pollPropose t.toNat)).2 = _
+  rw [hR1, hR2, dutyStep_pollPropose_snd S rho hn]
+  simp only [relHead, List.head?_nil, Option.elim_none, List.append_nil]
+  rfl
 
 omit [DecidableEq V] in
 /-- The tick's two trailing polls, after the tick step (the tick flag set): the first releases
@@ -375,14 +266,6 @@ private theorem trailing_polls (v : V) (N4 : Model.Node (Model.protoOf (compiled
     · obtain ⟨⟨τ, m, w⟩, _, rfl⟩ := List.mem_map.mp ho
       exact Or.inr ⟨τ, m, w, rfl⟩
 
-/-- The proposal step of a key that does not propose at `t` makes no cut. -/
-theorem tickStep_proposal_not' {sp : ACParams}
-    (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (self : Fin sp.n)
-    (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat)
-    (h : ¬ Proposes (P := sp.toParams) proposer self t) :
-    Node.tickStep proposer dg self st t x .proposal = (st, []) := by
-  exact Compose.tickStep_proposal_of_not_proposes proposer dg self st t x h
-
 /-- The node of `v` after the first three duties of its tick at `t` from `nd`. -/
 noncomputable def preNode (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
     (t : Time) : Model.Node (Model.protoOf (compiled (goldilocks S)) E) :=
@@ -401,7 +284,7 @@ forwards: only `pollPropose` sets the tick flag, so the leading polls flush noth
 theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t)
-    (hrel : ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
+    (_hrel : ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
       rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
       (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
         some (par, info, cs) →
@@ -438,237 +321,80 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
       N5 = (rho.dutyStep v N4 (.poll t.toNat)).1 := by
   have hm := List.mem_of_getElem? he
   have ht : 0 ≤ t := (hv.in_horizon _ hm).1
-  have hw := hv.tick_awake v t hm
-  have hsel : rho.ownKey v ∈ rho.sel .poll := by
-    rw [selValid_poll S rho hv.selValid]; exact Finset.mem_univ _
-  obtain ⟨hamo, -⟩ := outbox_inv S rho hn hv v i
-  obtain ⟨-, hlen⟩ := (atMostOneVote_iff _).1 hamo
-  have hf := fgDue_eq_false S rho hn v i
-  have hself0 := self_eq_ownKey S rho hn v i
-  set nd := rho.stateBefore i v with hnd
-  have hσ : stateAt S rho hn v i = shapeOf S hn nd := stateAt_eq S rho hn v i
-  rw [hσ] at hlen hf hself0 ⊢
-  obtain ⟨hR1, hR2, hR3, hseen3, hS3, hout2, hnode2, hself2, hnow2, hfg2, hheld2, -, -⟩ :=
-    leading_polls S rho hn v nd t hsel hf hlen
-      (by simpa only [hσ] using forwards_empty S rho hn hv v i)
-      (by simpa only [hσ] using voteForwards_empty S rho hn hv v i)
-  set X := encodeTxs (Model.mempool rho.inbox v t)
-  set H := relFlush S rho hn v (shapeOf S hn nd) t
-  set dg := digestOf S rho
-  set n1 := (Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).1
-  have hp2 : (S.params (pubOf E) hn).toParams.IsPublic
-      (shapeOf S hn (rho.dutyStep v (rho.dutyStep v
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-            (Model.mempool rho.inbox v t),
-          nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1).now :=
-    by rw [hnow2]; exact hp
-  obtain ⟨hn3, ho3, hf3, hs3, hw3⟩ := nodeTick_public S hn _ hp2 hout2
-  rw [hnode2, hself2, hnow2, hself0] at hn3 ho3
-  rw [hself2, hself0] at hs3
-  rw [hnow2] at hw3
-  rw [hself2, hself0, hnow2] at hf3
-  set sg := S.sign (pubOf E) (rho.ownKey v) t with hsg
-  -- the cuts of the node's tick
-  have hcuts : (exec (runProposer S rho hn) dg (rho.ownKey v)
-      (shapeOf S hn nd).node t (.tick X sg)).2 =
-      [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] ++
-        (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v) n1 t X .proposal).2 ++
-        (if sg then (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v)
-          (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v) n1 t X .proposal).1 t X
-          .fgUpdate).2 else []) :=
-    onTick_cuts (sp := S.params (pubOf E) hn)
-      (runProposer S rho hn) dg (rho.ownKey v) _ t X sg
-  -- the third and fourth duties
-  have hpre : preNode S rho v nd t = (rho.dutyStep v (rho.dutyStep v (rho.dutyStep v
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t (Model.mempool rho.inbox v t),
-        nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1 := rfl
-  have hpre_shape := pre_shape S rho hn v nd t hsel
-  -- the final step, common to both cases
-  have finish : ∀ (N4 : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-      (R4 : List (Model.protoOf (compiled (goldilocks S)) E).Object) (c2 : List (Cut _)),
-      (shapeOf S hn N4).fgDue = sg → (shapeOf S hn N4).self = rho.ownKey v →
-      (shapeOf S hn N4).now = t →
-      (shapeOf S hn N4).node =
-        (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v) n1 t X .proposal).1 →
-      (shapeOf S hn N4).outbox = emitted
-        [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] ++
-          emitted c2 →
-      c2 = (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v) n1 t X .proposal).2 →
-      R4 = blockObjs c2 →
-      N4.seen = nd.seen ++ relHead S rho v (shapeOf S hn nd).outbox.head? ++ R4 →
-      (shapeOf S hn N4).outbox.length ≤ 1 →
-      (∀ c ∈ R4, ∀ x ∈ c.carried, x ∈ Model.closure (nd.seen ++
-        relHead S rho v (shapeOf S hn nd).outbox.head?)) →
-      (shapeOf S hn N4).ticked = true → (shapeOf S hn N4).held = (shapeOf S hn nd).held →
-      (rho.tick nd v t).2 = relHead S rho v (shapeOf S hn nd).outbox.head? ++ R4 ++
-        (rho.dutyStep v N4 (.poll t.toNat)).2 ++
-        (rho.dutyStep v (rho.dutyStep v N4 (.poll t.toNat)).1 (.poll t.toNat)).2 ++
-        (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash (rho.ownKey v)
-          (rho.dutyStep v (rho.dutyStep v N4 (.poll t.toNat)).1 (.poll t.toNat)).1
-          (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E)
-            (rho.dutyStep v (rho.dutyStep v N4 (.poll t.toNat)).1 (.poll t.toNat)).1.st t)).2 →
-      ∃ (N4 N5 : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (Q : List Body)
-        (R4 F G : List (Model.protoOf (compiled (goldilocks S)) E).Object),
-        (rho.tick nd v t).2 =
-          relHead S rho v (shapeOf S hn nd).outbox.head? ++ R4 ++
-            (relHead S rho v Q.head? ++ F ++ H) ++ relHead S rho v Q.tail.head? ++ G ∧
-        N4.seen = nd.seen ++ relHead S rho v (shapeOf S hn nd).outbox.head? ++ R4 ∧
-        N5.seen = N4.seen ++ (relHead S rho v Q.head? ++ F ++ H) ∧
-        (∀ o ∈ F, (∃ τ cs, o = .mk (.signed (rho.ownKey v) .poll) (.data (.forward τ)) cs) ∨
-          ∃ τ, ∃ m : AC.Vote (Fintype.card V), ∃ w, o = .mk (.signed (rho.ownKey v) .poll)
-            (.data (.voteForward τ (encodeVote m))) [w]) ∧
-        (∀ o ∈ G, o.auth = .none) ∧ Q.length ≤ 2 ∧
-        Q = emitted (exec (runProposer S rho hn) dg (rho.ownKey v)
-            (shapeOf S hn nd).node t (.tick X sg)).2 ++
-          (if S.release (pubOf E) (rho.ownKey v) t then
-            attBodies (exec (runProposer S rho hn) dg (rho.ownKey v)
-              (shapeOf S hn nd).node t (.tick X sg)).2 else []) ∧
-        R4 = blockObjs (exec (runProposer S rho hn) dg (rho.ownKey v)
-            (shapeOf S hn nd).node t (.tick X sg)).2 ∧
-        (∀ c ∈ R4, ∀ x ∈ c.carried, x ∈ Model.closure (nd.seen ++
-          relHead S rho v (shapeOf S hn nd).outbox.head?)) ∧
-        N5 = (rho.dutyStep v N4 (.poll t.toNat)).1 := by
-    intro N4 R4 c2 hf4 hs4 hw4 hn4 ho4 hc2 hR4 hseen4 hb4 hcar hk4 hh4 htick
-    subst hc2
-    obtain ⟨F, hR5, hseen5, hR6, -, hF⟩ := trailing_polls S rho hn v N4 t.toNat hsel hk4
-    have hH : (pollFlush (shapeOf S hn N4) (S.release (pubOf E))).map (heldObj S rho v) = H := by
-      rw [show H = relFlush S rho hn v (shapeOf S hn nd) t from rfl, relFlush_eq, hself0,
-        pollFlush_eq, hs4, hw4, hk4, hh4, Bool.and_true]
-    rw [hH] at hR5 hseen5
-    obtain ⟨hQ, hem3, hbl3, -⟩ := fgUpdate_outbox_eq (release := S.release (pubOf E))
-      (runProposer S rho hn) dg X (shapeOf S hn N4)
-    rw [hs4, hn4, hw4] at hQ hem3 hbl3
-    have hpre4 := pollPre_eq (shapeOf S hn N4) (S.release (pubOf E))
-    rw [hf4] at hpre4
-    refine ⟨N4, (rho.dutyStep v N4 (.poll t.toNat)).1,
-      (pollPre (shapeOf S hn N4) (S.release (pubOf E))).outbox, R4, F,
-      (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash (rho.ownKey v)
-        (rho.dutyStep v (rho.dutyStep v N4 (.poll t.toNat)).1 (.poll t.toNat)).1
-        (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E)
-          (rho.dutyStep v (rho.dutyStep v N4 (.poll t.toNat)).1 (.poll t.toNat)).1.st t)).2,
-      ?_, hseen4, hseen5, hF, gossip_unsigned S rho _ _ _, ?_, ?_, ?_, hcar, rfl⟩
-    · rw [htick, hR5, hR6]
-    · rw [hpre4]
-      cases sg
-      · simp only [Bool.false_eq_true, ↓reduceIte]; omega
-      · simp only [↓reduceIte]
-        rcases fgUpdate_outbox_cases (release := S.release (pubOf E)) (shapeOf S hn N4) with
-          h | ⟨a, h⟩
-        · rw [h]; omega
-        · rw [h, List.length_append, List.length_singleton]; omega
-    · have hab : attBodies [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] = [] :=
-        attBodies_ac _
-      have hpb := tickStep_proposal_attBodies (sp := S.params (pubOf E) hn)
-        (runProposer S rho hn) dg (rho.ownKey v) n1 t X
-      rw [hpre4, hcuts]
-      cases sg
-      · simp only [Bool.false_eq_true, ite_false, List.append_nil, emitted_append,
-          attBodies_append, hab, hpb, ho4, ite_self]
-      · simp only [ite_true]
-        rw [hQ, ho4, emitted_append, emitted_append, attBodies_append, attBodies_append, hem3, hpb,
-          hab]
-        simp only [List.append_nil, List.nil_append, List.append_assoc]
-    · have hbb : blockObjs (binding := S.vote)
-          [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] = [] :=
-        blockObjs_ac _
-      rw [hR4, hcuts]
-      cases sg
-      · simp only [Bool.false_eq_true, ite_false, List.append_nil, blockObjs_append, hbb,
-          List.nil_append]
-        rfl
-      · simp only [ite_true, blockObjs_append, hbb, hbl3, List.append_nil, List.nil_append]
-        rfl
-  simp only [Model.Run.releasesAt, he]
-  rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with
-    ⟨hnil, hno⟩ | ⟨s, hs, hone, hts⟩
-  · -- no slot proposal at `t`
-    obtain ⟨N1, N3, N5, N6, rfl, rfl, rfl, rfl, heq⟩ := tick_unroll_nil S rho v nd t ht hw hnil
-    have hnp : ¬ Proposes (P := (S.params (pubOf E) hn).toParams)
-        (runProposer S rho hn) (rho.ownKey v) t :=
-      not_proposes S hn (runProposer S rho hn) _ t
-        (fun s hs h => hno s hs (h.trans (slotTime_eq S hn s)))
-    have hc2 := tickStep_proposal_not' (runProposer S rho hn) dg (rho.ownKey v) n1 t X hnp
-    have hb3 := outbox_after_pre S rho hn v (shapeOf S hn nd) t ht hf hlen
-      (preNode S rho v nd t) hpre_shape
-    rw [hnil] at hb3
-    have hb3' : (shapeOf S hn (rho.dutyStep v (rho.dutyStep v (rho.dutyStep v
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-            (Model.mempool rho.inbox v t),
-          nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1).outbox.length
-        ≤ 1 := hb3
-    refine finish _ [] [] (by rw [hS3]; exact hf3) (by rw [hS3]; exact hs3)
-      (by rw [hS3]; exact hw3)
-      (by rw [hS3, hn3, hc2])
-      (by rw [hS3, ho3]; simp [emitted])
-      (by rw [hc2]) (by rw [blockObjs_nil]; rfl) (by rw [hseen3]; simp) hb3'
-      (fun c hc => absurd hc List.not_mem_nil) (by rw [hS3])
-      (by rw [hS3]; exact (nodeTick_held _).trans hheld2) ?_
-    rw [heq, hR1, hR2, hR3]
-    simp
-  · -- the slot proposal of `s`
-    obtain ⟨N1, N3, N4, N5, N6, rfl, rfl, rfl, rfl, rfl, heq⟩ :=
-      tick_unroll_propose S rho v nd t ht hw s hs hone
-    have hts' : t = (S.params (pubOf E) hn).toParams.slotTime s :=
-      hts.trans (slotTime_eq S hn s).symm
-    set N3 := (rho.dutyStep v (rho.dutyStep v (rho.dutyStep v
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-            (Model.mempool rho.inbox v t),
-          nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1 with hN3
-    have hselfN3 : (shapeOf S hn N3).self = rho.ownKey v := by rw [hS3]; exact hs3
-    have hnowN3 : (shapeOf S hn N3).now = t := by rw [hS3]; exact hw3
-    have hnodeN3 : (shapeOf S hn N3).node = n1 := by rw [hS3]; exact hn3
-    have hfgN3 : (shapeOf S hn N3).fgDue = sg := by rw [hS3]; exact hf3
-    have houtN3 : (shapeOf S hn N3).outbox =
-        emitted
-          [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] := by
-      rw [hS3]; exact ho3
-    have hmem : N3.st.2 = Model.mempool rho.inbox v t :=
-      runDuties_mempool S rho v [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-            (Model.mempool rho.inbox v t),
-          nd.seen⟩
-    have hsp := selValid_proposer S rho hn hv.selValid s
-    have hslot : (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn N3).now = s := by
-      rw [hnowN3, hts']; exact slotOf_slotTime _ s
-    have hst : (shapeOf S hn N3).now = (S.params (pubOf E) hn).toParams.slotTime s :=
-      hnowN3.trans hts'
-    have hrel' : rho.ownKey v ∈ rho.sel (.proposer s) →
-        ∀ par info cs, (propose (shapeOf S hn N3) s).2 = some (par, info, cs) →
-        ∀ o ∈ cs, o ∈ Model.closure N3.seen := hrel s hs hone
-    obtain ⟨hR4, ho4⟩ := dutyStep_propose_full S rho hn v N3 s hs hsp hselfN3 hslot hst hrel'
-    have hn4 := dutyStep_propose_node S rho hn v N3 s hs hsp hselfN3 hslot hst hrel'
-    rw [hnodeN3, hnowN3, hmem] at hR4 ho4 hn4
-    rw [houtN3] at ho4
-    have hf4 := dutyStep_propose_pres S rho hn (fun st => st.fgDue = sg)
-      (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
-      (fun st s h => (propose_fgDue st s).trans h) v N3 s hs hfgN3
-    have hs4 := dutyStep_propose_pres S rho hn (fun st => st.self = rho.ownKey v)
-      (fun st o hs h => (recordOwn_self st o hs).trans h)
-      (fun st s h => (propose_self st s).trans h) v N3 s hs hselfN3
-    have hw4 := dutyStep_propose_pres S rho hn (fun st => st.now = t)
-      (fun st o hs h => (recordOwn_now st o hs).trans h)
-      (fun st s h => (propose_now st s).trans h) v N3 s hs hnowN3
-    have hb3 := outbox_after_pre S rho hn v (shapeOf S hn nd) t ht hf hlen
-      (preNode S rho v nd t) hpre_shape
-    rw [hone] at hb3
-    have hb4 : (shapeOf S hn (rho.dutyStep v N3 (.propose s hs)).1).outbox.length ≤ 1 := hb3
-    have hseen4 := dutyStep_seen S rho v N3 (.propose s hs)
-    rw [hseen3] at hseen4
-    have hcar : ∀ c ∈ (rho.dutyStep v N3 (.propose s hs)).2, ∀ x ∈ c.carried,
-        x ∈ Model.closure (nd.seen ++ relHead S rho v (shapeOf S hn nd).outbox.head?) := by
-      intro c hc x hx
-      have := dutyStep_carried S rho v N3 (.propose s hs) (fun _ h => by cases h) c hc x hx
-      rwa [hseen3] at this
-    have hk4 := dutyStep_propose_pres S rho hn (fun st => st.ticked = true)
-      (fun st o hs h => (recordOwn_ticked st o hs).trans h)
-      (fun st s h => (propose_ticked st s).trans h) v N3 s hs (by rw [hS3])
-    have hh4 := dutyStep_propose_pres S rho hn (fun st => st.held = (shapeOf S hn nd).held)
-      (fun st o hs h => (recordOwn_held st o hs).trans h)
-      (fun st s h => (propose_held st s).trans h) v N3 s hs
-      (by rw [hS3]; exact (nodeTick_held _).trans hheld2)
-    refine finish _ _ _ hf4 hs4 hw4 hn4 ho4 rfl hR4 hseen4 hb4 hcar hk4 hh4 ?_
-    rw [heq, hR1, hR2, hR3]
-    simp
+  have hsel := poll_selected S rho hv v
+  have hb := ((atMostOneVote_iff _).1 (outbox_inv S rho hn hv v i).1).2
+  rw [stateAt_eq] at hb
+  have hlen := beforeTrailing_outbox S rho hn v _ t ht hb hsel
+  have hlead := leading_releases S rho hn hv v i t
+  have hseen : (atProposal S rho v (rho.stateBefore i v) t).seen =
+      (rho.stateBefore i v).seen ++ relHead S rho v (stateAt S rho hn v i).outbox.head? := by
+    rw [atProposal_eq, runDuties_seen, hlead]
+  obtain ⟨hs, hw, hk, hh⟩ := beforeTrailing_state S rho hn hv v i t
+  obtain ⟨hf, hn', ho, hR4⟩ := beforeTrailing_tick_public S rho hn hv v i t he hp
+  have hcuts := onTick_cuts (sp := S.params (pubOf E) hn) (runProposer S rho hn) (digestOf S rho)
+    (rho.ownKey v) (stateAt S rho hn v i).node t (encodeTxs (Model.mempool rho.inbox v t))
+    (S.sign (pubOf E) (rho.ownKey v) t)
+  obtain ⟨hQ, hem, hbl, -⟩ := fgUpdate_outbox_eq (release := S.release (pubOf E))
+    (runProposer S rho hn) (digestOf S rho) (encodeTxs (Model.mempool rho.inbox v t))
+    (shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t))
+  have hpre := pollPre_eq (shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t))
+    (S.release (pubOf E))
+  have hcar : ∀ c ∈ (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
+      ((skeleton (pubOf E) S.vote).proposeAt t)).2, ∀ x ∈ c.carried,
+      x ∈ Model.closure (atProposal S rho v (rho.stateBefore i v) t).seen := by
+    intro c hc
+    rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with ⟨h, -⟩ | ⟨s, hs, h, -⟩
+    · rw [h] at hc; exact absurd hc List.not_mem_nil
+    · rw [h] at hc
+      exact dutyStep_carried S rho v _ (.propose s hs) (fun _ h => by cases h) c hc
+  have hseen4 := runDuties_seen S rho v ((skeleton (pubOf E) S.vote).proposeAt t)
+    (atProposal S rho v (rho.stateBefore i v) t)
+  rw [hseen] at hcar hseen4
+  obtain ⟨F, hR5, hseen5, hR6, -, hF⟩ := trailing_polls S rho hn v
+    (beforeTrailing S rho v (rho.stateBefore i v) t) t.toNat hsel hk
+  have hH : (pollFlush (shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t))
+      (S.release (pubOf E))).map (heldObj S rho v) =
+        relFlush S rho hn v (stateAt S rho hn v i) t := by
+    rw [relFlush_eq, pollFlush_eq, hs, hw, hk, hh, self_eq_ownKey S rho hn v i, Bool.and_true]
+  rw [hH] at hR5 hseen5
+  refine ⟨_, _, (pollPre (shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t))
+      (S.release (pubOf E))).outbox, _, F, _, ?_, hseen4, hseen5, hF,
+    gossip_unsigned S rho (rho.ownKey v) (rho.dutyStep v (rho.dutyStep v
+      (beforeTrailing S rho v (rho.stateBefore i v) t) (.poll t.toNat)).1 (.poll t.toNat)).1 t,
+    ?_, ?_, ?_, hcar, rfl⟩
+  · simp only [Model.Run.releasesAt, he]
+    rw [tick_unroll S rho v _ t ht (hv.tick_awake v t hm), hR5, hR6]
+    exact congrArg (· ++ _ ++ _ ++ _ ++ _) hlead
+  · rw [hpre]
+    split_ifs
+    · rcases fgUpdate_outbox_cases (release := S.release (pubOf E))
+        (shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t)) with h | ⟨a, h⟩
+      · rw [h]; omega
+      · rw [h, List.length_append, List.length_singleton]; omega
+    · omega
+  · have hpb := tickStep_proposal_attBodies (sp := S.params (pubOf E) hn) (runProposer S rho hn)
+      (digestOf S rho) (rho.ownKey v) (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+        (rho.ownKey v) (stateAt S rho hn v i).node t (encodeTxs (Model.mempool rho.inbox v t))
+          .acTick).1 t (encodeTxs (Model.mempool rho.inbox v t))
+    have hab : attBodies (Node.tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
+        (stateAt S rho hn v i).node t (encodeTxs (Model.mempool rho.inbox v t)) .acTick).2 = [] :=
+      attBodies_ac _
+    rw [hs, hn', hw] at hQ hem
+    refine Eq.trans ?_ (congrArg (fun cs => emitted cs ++
+      if S.release (pubOf E) (rho.ownKey v) t then attBodies cs else []) hcuts).symm
+    rw [hpre, hf]
+    cases S.sign (pubOf E) (rho.ownKey v) t
+    · simp only [Bool.false_eq_true, ite_false, List.append_nil, emitted_append,
+        attBodies_append, hpb, ho, hab, ite_self]
+    · simp only [ite_true, hQ, ho, emitted_append, attBodies_append, hem, hpb, hab,
+        List.append_nil, List.nil_append]
+  · rw [hs, hn', hw] at hbl
+    refine hR4.trans (Eq.trans ?_ (congrArg blockObjs hcuts).symm)
+    cases S.sign (pubOf E) (rho.ownKey v) t
+    · simp only [Bool.false_eq_true, ite_false, List.append_nil, blockObjs_append]
+      exact (congrArg (· ++ _) (blockObjs_ac _)).symm
+    · simp only [ite_true, blockObjs_append, hbl, List.append_nil]
+      exact (congrArg (· ++ _) (blockObjs_ac _)).symm
 
 end TickPublic
 
@@ -780,6 +506,34 @@ theorem preNode_releasable (_hf : rho.point.ConstantFaults) (hv : rho.Structural
   exact fun s hs hone hsel par info cs h =>
     proposal_releasable S rho hn hv v i t he s par info cs hs hone hsel h
 
+/-- **What a public tick queues it releases.** A body among the votes the tick's cuts emit and, at a
+time the schedule allows, the attestation they sign is released at that tick when its poll role
+selects the node. -/
+theorem tick_body_released (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
+    (hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
+    (hp : (S.params (pubOf E) hn).toParams.IsPublic t) {q : Body}
+    (hq : let cs := (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
+        (stateAt S rho hn v i).node t
+        (.tick (encodeTxs (Model.mempool rho.inbox v t)) (S.sign (pubOf E) (rho.ownKey v) t))).2
+      q ∈ emitted cs ++ if S.release (pubOf E) (rho.ownKey v) t then attBodies cs else [])
+    (hk : rho.ownKey v ∈ rho.sel (pollRole S.vote (pubOf E).n q)) :
+    pollObj S rho v q ∈ rho.releasesAt i := by
+  obtain ⟨_, _, Q, _, _, _, heq, -, -, -, -, hlen, hQ, -⟩ :=
+    tick_public_analysis S rho hn hv hv' he hp (by
+      rw [preNode_eq_atProposal]
+      exact fun s hs hone hsel par info cs h =>
+        proposal_releasable S rho hn hv v i t he s par info cs hs hone hsel h)
+  dsimp only at hq
+  rw [← hQ] at hq
+  have h : Q.head? = some q ∨ Q.tail.head? = some q := by
+    match Q, hlen, hq with
+    | [_], _, hq => exact Or.inl (congrArg some (List.mem_singleton.mp hq).symm)
+    | [_, _], _, hq =>
+      exact (List.mem_pair.mp hq).imp (fun h => congrArg some h.symm) fun h => congrArg some h.symm
+    | _ :: _ :: _ :: _, h, _ => simp at h
+  rw [heq]
+  rcases h with h | h <;> simp [h, relHead_eq, hk]
+
 /-- At a tick at a non-public time an honest node releases only its queued body, the held
 attestations the release schedule lets its first trailing poll flush, and unsigned gossip. -/
 theorem tick_other_releases (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
@@ -789,68 +543,45 @@ theorem tick_other_releases (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Ti
       (stateAt S rho hn v i).outbox.head? ∨ o ∈ relFlush S rho hn v (stateAt S rho hn v i) t ∨
         o.auth = .none := by
   have hm := List.mem_of_getElem? he
-  have ht : 0 ≤ t := (hv.in_horizon _ hm).1
-  have hw := hv.tick_awake v t hm
-  have hsel : rho.ownKey v ∈ rho.sel .poll := by
-    rw [selValid_poll S rho hv.selValid]; exact Finset.mem_univ _
-  obtain ⟨hamo, -⟩ := outbox_inv S rho hn hv v i
-  obtain ⟨-, hlen⟩ := (atMostOneVote_iff _).1 hamo
-  have hf := fgDue_eq_false S rho hn v i
-  set nd := rho.stateBefore i v
-  have hσ : stateAt S rho hn v i = shapeOf S hn nd := stateAt_eq S rho hn v i
-  rw [hσ] at hlen hf ⊢
-  obtain ⟨hR1, hR2, hR3, -, hS3, hout2, -, hself2, hnow2, hfg2, hheld2, hfw2, hvf2⟩ :=
-    leading_polls S rho hn v nd t hsel hf hlen
-      (by simpa only [hσ] using forwards_empty S rho hn hv v i)
-      (by simpa only [hσ] using voteForwards_empty S rho hn hv v i)
+  have hsel := poll_selected S rho hv v
+  have hb := ((atMostOneVote_iff _).1 (outbox_inv S rho hn hv v i).1).2
+  rw [stateAt_eq] at hb
   have hnil : (skeleton (pubOf E) S.vote).proposeAt t = [] := by
-    rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with
-      ⟨h, -⟩ | ⟨s, hs, -, hts⟩
+    rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with ⟨h, -⟩ | ⟨s, hs, -, hts⟩
     · exact h
-    · exfalso; apply hnp
-      rw [hts, ← slotTime_eq S hn s]
-      exact (S.params (pubOf E) hn).toParams.slotTime_public s
-  obtain ⟨N1, N3, N5, N6, h1, rfl, rfl, rfl, heq⟩ := tick_unroll_nil S rho v nd t ht hw hnil
-  rw [← h1] at hR2 hR3 hS3 hout2 hself2 hnow2 hfg2 hheld2 hfw2 hvf2
-  set N2 := (rho.dutyStep v N1 (.poll t.toNat)).1
-  set N3 := (rho.dutyStep v N2 (.pollPropose t.toNat)).1
+    · exact absurd (hts ▸ slotTime_eq S hn s ▸
+        (S.params (pubOf E) hn).toParams.slotTime_public s) hnp
+  obtain ⟨hs, hw, hk, hh⟩ := beforeTrailing_state S rho hn hv v i t
   -- at a non-public time the node's tick only sets the tick flag
-  have hS3' : shapeOf S hn N3 = { shapeOf S hn N2 with ticked := true } := by
-    rw [hS3, nodeTick_eq (sign := _), ite_eq_right (by rw [hnow2]; exact hnp)]
-  have hpre3 : pollPre (shapeOf S hn N3) (S.release (pubOf E)) = shapeOf S hn N3 := by
-    rw [pollPre_eq, hS3']; simp [hfg2]
-  have hR5 := dutyStep_poll_first S rho hn v N3 t.toNat hsel (by rw [hS3']; exact hfw2)
-    (by rw [hS3']; exact hvf2)
-  have hfl : (pollFlush (shapeOf S hn N3) (S.release (pubOf E))).map (heldObj S rho v) =
-      relFlush S rho hn v (shapeOf S hn nd) t := by
-    rw [relFlush_eq, pollFlush_eq, hS3']
-    simp only [Bool.and_true, hself2, hnow2, hheld2]
-  rw [hpre3, hfl, hS3'] at hR5
-  have hS5 := dutyStep_poll S rho hn v N3 t.toNat hsel
-  have hk3 : (shapeOf S hn N3).ticked = true := by rw [hS3']
-  have hout5 : (shapeOf S hn (rho.dutyStep v N3 (.poll t.toNat)).1).outbox = [] := by
-    rw [hS5, pollBatch_outbox, hpre3, hS3']; change (shapeOf S hn N2).outbox.tail = []
-    rw [hout2]; rfl
-  have hpre5 : pollPre (shapeOf S hn (rho.dutyStep v N3 (.poll t.toNat)).1)
-      (S.release (pubOf E)) = shapeOf S hn (rho.dutyStep v N3 (.poll t.toNat)).1 := by
-    rw [pollPre_eq]; rw [hS5, pollBatch_fgDue]; rfl
-  have hR6 := dutyStep_poll_eq S rho hn v (rho.dutyStep v N3 (.poll t.toNat)).1
-    t.toNat hsel (by rw [hS5]; exact pollBatch_forwards _ _)
-      (by rw [hS5]; exact pollBatch_voteForwards _ _)
-      (by rw [hS5]; exact pollFlush_eq_nil (heldRefused_pollBatch _ _ hk3))
-  rw [hpre5, hout5] at hR6
+  have hS := atProposal_shape S rho hn v (rho.stateBefore i v) t hsel
+  rw [nodeTick_eq (sign := _), ite_eq_right (by rw [pollBatch_now, pollBatch_now]; exact hnp)] at hS
+  have hN : beforeTrailing S rho v (rho.stateBefore i v) t =
+      atProposal S rho v (rho.stateBefore i v) t := by
+    rw [beforeTrailing, hnil]; rfl
+  have hpre : (pollPre (shapeOf S hn (beforeTrailing S rho v (rho.stateBefore i v) t))
+      (S.release (pubOf E))).outbox = [] := by
+    rw [pollPre_eq, hN, hS]
+    simp only [pollBatch_fgDue, Bool.false_eq_true, ite_false]
+    exact poll_poll_nil _ _ _ hb
+  have hR5 := dutyStep_poll_first S rho hn v (beforeTrailing S rho v (rho.stateBefore i v) t)
+    t.toNat hsel (by rw [hN, hS]; exact pollBatch_forwards _ _)
+    (by rw [hN, hS]; exact pollBatch_voteForwards _ _)
+  obtain ⟨-, -, -, hR6, -⟩ := trailing_polls S rho hn v
+    (beforeTrailing S rho v (rho.stateBefore i v) t) t.toNat hsel hk
+  rw [hpre] at hR5 hR6
+  rw [pollFlush_eq, hs, hw, hk, hh, Bool.and_true] at hR5
   intro o ho
   simp only [Model.Run.releasesAt, he] at ho
-  rw [heq, hR1, hR2, hR3, hR5, hR6] at ho
-  change o ∈ relHead S rho v (shapeOf S hn nd).outbox.head? ++ [] ++ [] ++
-    (relHead S rho v (shapeOf S hn N2).outbox.head? ++ relFlush S rho hn v (shapeOf S hn nd) t) ++
-    relHead S rho v none ++ _ at ho
-  rw [hout2] at ho
-  simp only [relHead, List.head?_nil, Option.elim_none, List.append_nil, List.nil_append] at ho
+  rw [tick_unroll S rho v _ t (hv.in_horizon _ hm).1 (hv.tick_awake v t hm), hR5, hR6, hnil] at ho
+  rw [relFlush_eq, self_eq_ownKey S rho hn v i]
   rcases List.mem_append.mp ho with ho | ho
   · rcases List.mem_append.mp ho with ho | ho
-    · exact Or.inl ho
-    · exact Or.inr (Or.inl ho)
+    · rcases List.mem_append.mp ho with ho | ho
+      · rcases List.mem_append.mp ho with ho | ho
+        · exact Or.inl (leading_releases S rho hn hv v i t ▸ ho)
+        · exact absurd ho List.not_mem_nil
+      · exact Or.inr (Or.inl ho)
+    · exact absurd ho List.not_mem_nil
   · exact Or.inr (Or.inr (gossip_unsigned S rho _ _ _ o ho))
 
 end Inventory2

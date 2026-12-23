@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Release
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksStateAgreement
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLawsInstance
 
 public section
 
@@ -41,22 +40,6 @@ theorem tick_block_vote_releases_at (hv : rho.StructuralValid)
       rw [hl]; exact Or.inl (List.getElem_mem _)
     · exact Or.inr hr
   have hv' : v ∉ rho.faultyAt 0 := event_honest_zero S rho hv he
-  obtain ⟨N4, N5, Q, R4, F, G, heq, -, -, -, -, hQlen, hQ, -, -⟩ :=
-    tick_public_analysis S rho hn hv hv' he hp (preNode_releasable_at S rho hn hv he)
-  have hpos : ∀ q ∈ Q, Q.head? = some q ∨ Q.tail.head? = some q := by
-    intro q hq
-    match Q, hQlen, hq with
-    | [a], _, hq => rw [List.mem_singleton] at hq; subst hq; exact Or.inl rfl
-    | [a, b], _, hq =>
-      rcases List.mem_pair.mp hq with rfl | rfl
-      · exact Or.inl rfl
-      · exact Or.inr rfl
-    | _ :: _ :: _ :: _, h, _ => simp at h
-  have hrelQ : ∀ q ∈ Q, rho.ownKey v ∈ rho.sel (pollRole S.vote (pubOf E).n q) →
-      pollObj S rho v q ∈ rho.releasesAt i := by
-    intro q hq hk
-    rw [heq]
-    rcases hpos q hq with h | h <;> simp [h, relHead_eq, hk]
   refine ⟨fun B acc hB hpos => ?_, fun ℓ hℓ m hm => ?_⟩
   · obtain ⟨q, hq, hqp, hql, _⟩ := eventCuts_source S rho hn i hr
     have h := NodeAsChainShape.CanonicalTrace.tick_block_released (traceEncoding S hn) rho
@@ -78,10 +61,9 @@ theorem tick_block_vote_releases_at (hv : rho.StructuralValid)
       rw [ha] at hℓ; cases hℓ
     have hval := emits_val_of_mem_exec _ _ _ _ _ _ hcut m hm
     have hk := exec_emit_selected S rho hn hv hcut m hm
-    have hq : Body.vote (encodeVote m.msg) ∈ Q := by
-      rw [hQ]
-      exact List.mem_append_left _ (mem_emitted.mpr ⟨ℓ, hcut, m, hm, rfl⟩)
     rw [voteObj_eq_pollObj S rho (show m.msg.val = rho.ownKey v from hval)]
-    exact hrelQ _ hq (by rw [pollRole_vote]; exact hk)
+    exact tick_body_released S rho hn hv hv' he hp
+      (List.mem_append_left _ (mem_emitted.mpr ⟨ℓ, hcut, m, hm, rfl⟩))
+      (by rw [pollRole_vote]; exact hk)
 
 end Consensus.Goldilocks.Simulation

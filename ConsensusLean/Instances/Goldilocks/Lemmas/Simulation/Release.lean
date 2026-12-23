@@ -210,7 +210,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 omit [DecidableEq V] in
 /-- **The proposal duty is the node's proposal step, release by release.** At the start of slot
 `s` with the proposal carrying only seen objects, the engine's `propose` duty releases the canonical
-objects of the blocks of the node's proposal step and queues that step's emissions. -/
+objects of the blocks of the node's proposal step, queues that step's emissions and leaves that
+step's node state. -/
 theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
     (goldilocks S)) E))
     (s : Slot) (hs : 0 < s)
@@ -229,7 +230,10 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
         (shapeOf S hn nd).outbox ++ emitted
           (Node.tickStep (runProposer S rho hn)
           (digestOf S rho) (rho.ownKey v)
-          (shapeOf S hn nd).node (shapeOf S hn nd).now (encodeTxs nd.st.2) .proposal).2 := by
+          (shapeOf S hn nd).node (shapeOf S hn nd).now (encodeTxs nd.st.2) .proposal).2 ∧
+      (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).node =
+        (Node.tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
+          (shapeOf S hn nd).node (shapeOf S hn nd).now (encodeTxs nd.st.2) .proposal).1 := by
   have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
   erw [Model.Run.dutyStep_send]
@@ -257,12 +261,13 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
       simp only [ite_self, Model.releaseAll]
       refine ⟨by
         simp only [blockObjs_cons, blockObjs_nil, Node.acProposal, List.append_nil]
-        rfl, ?_⟩
-      change (a.1.1 hn).outbox = _
-      rw [hact1]
-      simp only [emitted, Node.acProposal, List.flatMap_cons, List.map_nil,
-        List.flatMap_nil,
-        List.append_nil]
+        rfl, ?_, ?_⟩
+      · change (a.1.1 hn).outbox = _
+        rw [hact1]
+        simp only [emitted, Node.acProposal, List.flatMap_cons, List.map_nil, List.flatMap_nil,
+          List.append_nil]
+      · change (a.1.1 hn).node = _
+        rw [hact1]
     · simp only [hr] at hact1 hact2 hrel
       rw [hact2]
       have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
@@ -320,7 +325,7 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
           Node.acCall, List.nil_append] <;> exact congrArg (fun x => [x]) hobj
       unfold Model.releaseAll
       split
-      · refine ⟨?_, ?_⟩
+      · refine ⟨?_, ?_, ?_⟩
         · rw [hb]; rfl
         · change (recordOwn (a.1.1 hn) _ _).outbox = _
           rw [hact1]
@@ -330,6 +335,15 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
           simp only [apply]
           erw [hB]
           simp only [Node.proposeBlock, hself, emitted, List.flatMap_cons, Node.acProposal]
+          rfl
+        · change (recordOwn (a.1.1 hn) _ _).node = _
+          rw [hact1]
+          refine (congrArg State.node (AsChainShape.recordOwn_eq _ _ _)).trans ?_
+          simp only [decodeInfo_encodeInfo]
+          erw [rootOf_digests_item]
+          simp only [apply_node]
+          erw [hB]
+          simp only [hself]
           rfl
       · rename_i h
         exact False.elim (h hc)

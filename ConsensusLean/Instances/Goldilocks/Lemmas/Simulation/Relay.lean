@@ -804,7 +804,7 @@ private theorem runDuties_signed (v : V) :
 
 omit [DecidableEq V] in
 /-- The duties of a tick append what they release to `seen`. -/
-private theorem runDuties_seen (v : V) :
+theorem runDuties_seen (v : V) :
     ∀ (ds : List (Model.protoOf (compiled (goldilocks S)) E).Duty)
       (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)),
       (rho.runDuties v nd ds).1.seen = nd.seen ++ (rho.runDuties v nd ds).2

@@ -315,40 +315,6 @@ theorem poll_release_forward_queue (v : V)
   · exact False.elim (List.not_mem_nil ho)
 
 omit [DecidableEq V] in
-private theorem duty_forward_stamp (v : V)
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (u : Time)
-    (hs : QueueStamped u (shapeOf S hn nd))
-    {o : Wire (Fintype.card V) S.vote} {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
-    {B : Blk (S.params (Model.pubOf E) hn)}
-    (ho : o ∈ rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
-      some (rho.ownKey v, t, p, B)) : t = u := by
-  cases d with
-  | poll n => exact hs.2 _ (poll_candidate_forward_queue S rho hn v nd n ho hd)
-  | act s k =>
-    obtain ⟨_, _, hm, _⟩ := rho.mem_signedSends.mp ho
-    exact absurd hm List.not_mem_nil
-  | propose s hpos =>
-    obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedSends.mp ho
-    have he := forwardObj_of_decodeForward _ _ _ _ _ _ hd
-    injection he with hauth hmsg _
-    subst hmsg
-    have hh : (ShapeRole.proposer s : ShapeRole S.vote.Kind) = .poll := by
-      injection hauth with _ h
-      exact (propose_candidateRole_of_not_vote S s hpos fun _ h => by cases h).symm.trans h
-    cases hh
-  | pollPropose n =>
-    have hempty : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose n)).2 =
-        [] := by
-      change (Option.map _ ((goldilocks S (Model.pubOf E)).pollPropose nd.st.1 n).2).toList = []
-      rw [goldilocks_pollPropose_eq S _ nd.st.1 n, dite_eq_left hn]
-      rfl
-    obtain ⟨m, cs, hm, _, _⟩ := rho.mem_signedSends.mp ho
-    rw [hempty] at hm
-    exact False.elim (List.not_mem_nil hm)
-
-omit [DecidableEq V] in
 theorem gossip_not_forward
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (u : Time)
     {o : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)} {t : Time}
@@ -361,123 +327,22 @@ theorem gossip_not_forward
   change none = some x at hsign
   cases hsign
 
-private theorem dutyBatches_forward_stamp (v : V) (u : Time) :
-    ∀ (ds : List (Model.protoOf (compiled (goldilocks S)) E).Duty)
-      (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)),
-    QueueStamped u (shapeOf S hn nd) →
-    ∀ b ∈ dutyBatches rho v nd ds, ∀ o ∈ b.candidates,
-    ∀ t p B, decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
-      some (rho.ownKey v, t, p, B) → t = u := by
-  intro ds
-  induction ds with
-  | nil => intro nd hs b hb; rw [dutyBatches_nil] at hb; exact False.elim (List.not_mem_nil hb)
-  | cons d ds ih =>
-    intro nd hs b hb o ho t p B hd
-    erw [dutyBatches_cons_send] at hb
-    rcases List.mem_cons.mp hb with rfl | hb
-    · split at ho
-      · exact duty_forward_stamp S rho hn v nd d u hs ho hd
-      · exact False.elim (List.not_mem_nil ho)
-    · exact ih _ (dutyStep_pres S rho hn (QueueStamped u)
-        (stamped_recordOwn u) (stamped_propose u) (stamped_nodeTick u) (stamped_pollBatch u)
-        v nd d hs) b hb o ho t p B hd
-
-private theorem runDuties_candidate_batch (v : V) :
-    ∀ ds (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) o,
-    o ∈ (rho.runDuties v nd ds).2 →
-    ∃ b ∈ dutyBatches rho v nd ds, o ∈ b.candidates := by
-  intro ds
-  induction ds with
-  | nil => intro nd o ho; rw [rho.runDuties_nil] at ho; exact False.elim (List.not_mem_nil ho)
-  | cons d ds ih =>
-    intro nd o ho
-    rw [rho.runDuties_cons] at ho
-    rcases List.mem_append.mp ho with ho | ho
-    · erw [dutyBatches_cons_send]
-      erw [Model.Run.dutyStep_send] at ho
-      split at ho
-      · rename_i hsel
-        refine ⟨_, List.mem_cons_self, ?_⟩
-        simp only [hsel, ↓reduceIte]
-        exact Model.releaseAll_subset _ _ _ _ o ho
-      · exact False.elim (List.not_mem_nil ho)
-    · obtain ⟨b, hb, ho⟩ := ih _ o ho
-      erw [dutyBatches_cons_send]
-      exact ⟨b, List.mem_cons_of_mem _ hb, ho⟩
-
-/-- Every engine release belongs to a concrete event batch. This inverse needs no
-acceptance or provenance premise. -/
-theorem released_candidate_batch {i : Nat} {v : V} {u : Time}
-    (he : rho.SendsAt v i u) {o : Wire (Fintype.card V) S.vote} (ho : o ∈ rho.releasesAt i) :
-    ∃ b ∈ eventBatches rho i, o ∈ b.candidates := by
-  rcases he with he | ⟨receipt, he⟩
-  · rw [eventBatches_eq, he]
-    simp only [Model.Run.releasesAt, he, Model.Run.tick] at ho
-    split at ho
-    · rename_i hw
-      simp only [hw, ↓reduceIte]
-      rcases List.mem_append.mp ho with ho | ho
-      · obtain ⟨b, hb, ho⟩ := runDuties_candidate_batch S rho v _ _ o ho
-        exact ⟨b, List.mem_append_left _ hb, ho⟩
-      · exact ⟨_, List.mem_append_right _ List.mem_cons_self,
-          Model.releaseAll_subset (P := Model.protoOf (compiled (goldilocks S)) E) _ _ _ _ o ho⟩
-    · exact False.elim (List.not_mem_nil ho)
-  · rw [eventBatches_eq, he]
-    simp only [Model.Run.releasesAt, he, Model.Run.deliver] at ho
-    rcases List.mem_append.mp ho with ho | ho
-    · obtain ⟨b, hb, ho⟩ := runDuties_candidate_batch S rho v _ _ o ho
-      exact ⟨b, List.mem_append_left _ hb, ho⟩
-    · exact ⟨_, List.mem_append_right _ List.mem_cons_self,
-        Model.releaseAll_subset (P := Model.protoOf (compiled (goldilocks S)) E) _ _ _ _ o ho⟩
-
-/-- A forwarding candidate in an actual event batch has that event's timestamp. -/
-private theorem eventBatches_forward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V}
-    {u : Time} (he : rho.SendsAt v i u)
-    (b : ReleaseBatch (Model.protoOf (compiled (goldilocks S)) E))
-    (hb : b ∈ eventBatches rho i) {o : Wire (Fintype.card V) S.vote} (ho : o ∈ b.candidates)
-    {t : Time} {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
-      some (rho.ownKey v, t, p, B)) : t = u := by
-  rcases he with he | ⟨receipt, he⟩
-  · rw [eventBatches_eq, he] at hb
-    simp only at hb
-    split at hb
-    · rcases List.mem_append.mp hb with hb | hb
-      · apply dutyBatches_forward_stamp S rho hn v u _ _ ?_ b hb o ho t p B hd
-        change QueueStamped u { (rho.stateBefore i v).st.1 hn with now := u }
-        rw [← stateAt_eq S rho hn v i]
-        refine ⟨rfl, ?_⟩
-        intro q hq
-        change q ∈ (stateAt S rho hn v i).forwards at hq
-        rw [forwards_empty S rho hn hv v i] at hq
-        exact False.elim (List.not_mem_nil hq)
-      · have heq := List.mem_singleton.mp hb
-        subst b
-        exact False.elim (gossip_not_forward S rho hn _ u ho hd)
-    · exact False.elim (List.not_mem_nil hb)
-  · rw [eventBatches_eq, he] at hb
-    rcases List.mem_append.mp hb with hb | hb
-    · apply dutyBatches_forward_stamp S rho hn v u _ _ ?_ b hb o ho t p B hd
-      change QueueStamped u
-        (process ((rho.stateBefore i v).st.1 hn) receipt (Model.digests rho.hash receipt))
-      rw [← stateAt_eq S rho hn v i]
-      apply stamped_process
-      refine ⟨(now_eq_lastClock S rho hn hv v i).trans (lastClock_deliver S rho hv he), ?_⟩
-      intro q hq
-      rw [forwards_empty S rho hn hv v i] at hq
-      exact False.elim (List.not_mem_nil hq)
-    · have heq := List.mem_singleton.mp hb
-      subst b
-      exact False.elim (gossip_not_forward S rho hn _ u ho hd)
-
 /-- An actually released forwarding envelope has the sending event's timestamp. -/
 theorem released_forward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V} {u : Time}
     (he : rho.SendsAt v i u) {o : Wire (Fintype.card V) S.vote} (ho : o ∈ rho.releasesAt i)
     {t : Time} {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) : t = u := by
-  obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho he ho
-  exact eventBatches_forward_stamp S rho hn hv he b hb ho hd
+  have hf : ∀ q ∈ (stateAt S rho hn v i).forwards, q.1 = u := by
+    simp [forwards_empty S rho hn hv v i]
+  have ho' := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+  obtain ⟨nd, d, _, hQ, hs, -⟩ := released_from_duty S rho hn he ho (by rw [ho']; exact nofun)
+    (QueueStamped u) (dutyStep_pres S rho hn (QueueStamped u) (stamped_recordOwn u)
+      (stamped_propose u) (stamped_nodeTick u) (stamped_pollBatch u) v) ⟨rfl, hf⟩
+    fun r h => stamped_process _ _ _ _
+      ⟨(now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v h), hf⟩
+  obtain ⟨n, rfl⟩ := poll_of_signedSends_data S rho hn (fun _ h => by cases h) (ho' ▸ hs)
+  exact hQ.2 _ (poll_candidate_forward_queue S rho hn v nd n hs hd)
 
 /-- An indexed successful canonical cut supplies acceptance at its actual recorded time.
 In particular this bridge never turns a refused block call into acceptance. -/
@@ -583,23 +448,14 @@ theorem delivery_released_forward_acceptance (hv : rho.StructuralValid)
     ∃ k < cutMap S rho hn (i + 1),
       (simTrace S rho hn).AcceptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t := by
-  obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho (Or.inr ⟨receipt, he⟩) ho
-  rw [eventBatches_eq, he] at hb
-  rcases List.mem_append.mp hb with hb | hb
-  · have hu := (hv.in_horizon _ (List.mem_of_getElem? he)).1
-    rw [deliverDuties_eq S u hu] at hb
-    erw [dutyBatches_cons_send, dutyBatches_nil] at hb
-    have hb' := List.mem_singleton.mp hb
-    subst b
-    split at ho
-    · have hq := poll_candidate_forward_queue S rho hn v _ u.toNat ho hd
-      apply delivery_decoded_forward_acceptance S rho hn hv he _ hd
-      rw [stateAt_eq]
-      exact hq
-    · exact False.elim (List.not_mem_nil ho)
-  · have hb' := List.mem_singleton.mp hb
-    subst b
-    exact False.elim (gossip_not_forward S rho hn _ u ho hd)
+  simp only [Model.Run.releasesAt, he] at ho
+  unfold Model.Run.deliver at ho
+  rw [deliverDuties_eq S u (hv.in_horizon _ (List.mem_of_getElem? he)).1] at ho
+  rcases List.mem_append.mp ho with ho | ho
+  · refine delivery_decoded_forward_acceptance S rho hn hv he ?_ hd
+    rw [stateAt_eq]
+    exact poll_release_forward_queue S rho hn v _ u.toNat ho hd
+  · exact (gossip_not_forward S rho hn _ u (Model.releaseAll_subset _ _ _ _ o ho) hd).elim
 
 /-- Receipt witnesses require only a block call, including a refused call. -/
 private theorem blockCallAt_of_allCuts {k : Nat}
@@ -661,23 +517,6 @@ theorem received_forward_blockCall {i : Nat} {v : V}
   rw [cutMap_succ]
   omega
 
-private theorem dutyBatches_signer (v : V) :
-    ∀ ds (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) b,
-    b ∈ dutyBatches rho v nd ds → ∀ o ∈ b.candidates,
-      o.signer? = some (rho.ownKey v) := by
-  intro ds
-  induction ds with
-  | nil => intro nd b hb; rw [dutyBatches_nil] at hb; exact False.elim (List.not_mem_nil hb)
-  | cons d ds ih =>
-    intro nd b hb o ho
-    erw [dutyBatches_cons_send] at hb
-    rcases List.mem_cons.mp hb with rfl | hb
-    · split at ho
-      · obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedSends.mp ho
-        rfl
-      · exact False.elim (List.not_mem_nil ho)
-    · exact ih _ b hb o ho
-
 /-- A signed forwarding object released locally is signed by that node. Carried
 forwarding objects are deliberately not claimed to have the local signer. -/
 theorem released_forward_signer {i : Nat} {v : V} {u : Time}
@@ -686,31 +525,11 @@ theorem released_forward_signer {i : Nat} {v : V} {u : Time}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B)) : x = rho.ownKey v := by
-  obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho he ho
-  have hsign : o.signer? = some (rho.ownKey v) := by
-    rcases he with he | ⟨receipt, he⟩
-    all_goals
-      rw [eventBatches_eq, he] at hb
-      simp only at hb
-    · split at hb
-      · rcases List.mem_append.mp hb with hb | hb
-        · exact dutyBatches_signer S rho v _ _ b hb o ho
-        · have heq := List.mem_singleton.mp hb
-          subst b
-          obtain ⟨mc, _, rfl⟩ := Model.mem_gossipCandidates.mp ho
-          have hsign := decodeForward_signer hd
-          change none = some x at hsign
-          cases hsign
-      · exact False.elim (List.not_mem_nil hb)
-    · rcases List.mem_append.mp hb with hb | hb
-      · exact dutyBatches_signer S rho v _ _ b hb o ho
-      · have heq := List.mem_singleton.mp hb
-        subst b
-        obtain ⟨mc, _, rfl⟩ := Model.mem_gossipCandidates.mp ho
-        have hsign := decodeForward_signer hd
-        change none = some x at hsign
-        cases hsign
-  exact Option.some.inj ((decodeForward_signer hd).symm.trans hsign)
+  obtain ⟨nd, d, _, -, hs, -⟩ := released_from_duty S rho hn he ho
+    (by rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd]; exact nofun) (fun _ => True)
+    (fun _ _ _ => trivial) trivial fun _ _ => trivial
+  obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedSends.mp hs
+  exact (Option.some.inj (decodeForward_signer hd)).symm
 
 end Trace
 

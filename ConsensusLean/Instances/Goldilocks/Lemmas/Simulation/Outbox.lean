@@ -32,6 +32,9 @@ The bookkeeping of the bodies (votes and attestations) an honest node queues for
 * **At most one vote queued at every cut** (`outbox_inv`), and the queued bodies go out at the
   next tick (`pending_released`). Delivery polls also drain votes; the outbox is empty between
   engine events (`outbox_empty`), discharging `releasedFrom_of_pending`.
+* **Where a signed release comes from** (`released_from_duty`): it is a candidate of one of the
+  event's duties, at a state that has every property the duties keep from the event's start. A
+  body other than a vote is a candidate of a poll step only (`poll_of_signedSends_data`).
 * **Poll roles** (`pollObj`, `pollOrdinary`, `signedCandidate_poll`): a poll signs each body in
   its effective role (`pollRole`), keeping it only when that role selects the node. -/
 
@@ -311,13 +314,6 @@ theorem pollPre_eq (st : State sp binding) (release : Fin sp.n → Time → Bool
     pollPre st release = if st.fgDue then fgUpdate st release else st := by
   rfl
 
-/-- A recorded unsigned object keeps the outbox. -/
-theorem recordOwn_none_outbox (st : State sp binding) (m : Model.Msg (Header Info) Body)
-    (cs : List (Wire sp.n binding)) hs : (recordOwn st (.mk .none m cs) hs).outbox = st.outbox := by
-  cases m with
-  | data b => cases b <;> rfl
-  | item h => rfl
-
 /-- The FG update queues at most the attestation it signs. -/
 theorem fgUpdate_outbox_cases {release : Fin sp.n → Time → Bool} (st : State sp binding) :
     (fgUpdate st release).outbox = st.outbox ∨
@@ -542,6 +538,31 @@ theorem propose_candidateRole_of_not_vote (s : Nat) (hs : 0 < s) {b : Body}
         = .proposer s :=
   congrArg (Option.getD · _) (candidateRole_of_not_vote _ _ (.propose s hs) b hb)
 
+omit [DecidableEq V] in
+include hn in
+/-- A body other than a vote is signed in the poll role only by a poll step. -/
+theorem poll_of_signedSends_data {v : V}
+    {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)}
+    {d : (Model.protoOf (compiled (goldilocks S)) E).Duty} {b : Body}
+    {cs : List (Model.protoOf (compiled (goldilocks S)) E).Object} (hb : ∀ w, b ≠ .vote w)
+    (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll) (.data b) cs ∈
+      rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2) :
+    ∃ n, d = .poll n := by
+  obtain ⟨m, cs', hm, _, _, he⟩ := rho.mem_signedSends.mp ho
+  cases d with
+  | poll n => exact ⟨n, rfl⟩
+  | act s k => exact absurd hm List.not_mem_nil
+  | propose s hs =>
+    injection he with hauth hmsg _
+    subst hmsg
+    have hh : (ShapeRole.poll : ShapeRole S.vote.Kind) = .proposer s := by
+      injection hauth with _ h
+      exact h.trans (propose_candidateRole_of_not_vote S s hs hb)
+    cases hh
+  | pollPropose n =>
+    rw [send_pollPropose_snd S hn] at hm
+    cases hm
+
 private theorem filterMap_eq_map_of {α β : Type} (l : List α) (f : α → Option β) (g : α → β)
     (h : ∀ a ∈ l, f a = some (g a)) : l.filterMap f = l.map g := by
   induction l with
@@ -751,13 +772,8 @@ theorem dutyStep_pollPropose_snd (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Nat) :
     (rho.dutyStep v nd (.pollPropose t)).2 = [] := by
   erw [Model.Run.dutyStep_send]
-  have h2 : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.pollPropose t)).2 = []
-      := by
-    change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList = []
-    rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
-    rfl
   dsimp only
-  rw [h2]
+  rw [send_pollPropose_snd S hn]
   erw [Model.Run.signedSends_nil]
   simp [Model.releaseAll]
   split <;> rfl
@@ -772,35 +788,6 @@ theorem gossip_unsigned (k : Fin (Fintype.card V))
   intro o ho
   obtain ⟨mc, -, rfl⟩ := Model.mem_gossipCandidates.mp (Model.releaseAll_subset _ _ _ _ o ho)
   rfl
-
-omit [DecidableEq V] in
-/-- The gossip keeps the outbox: its candidates are unsigned. -/
-private theorem gossip_outbox (k : Fin (Fintype.card V))
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
-    (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
-      (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) nd.st t)).1).outbox =
-      (shapeOf S hn nd).outbox := by
-  suffices h : ∀ (nd' : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-      (cs : List (Model.protoOf (compiled (goldilocks S)) E).Object), (∀ c ∈ cs, c.auth = .none)
-          →
-      (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd'
-        cs).1).outbox = (shapeOf S hn nd').outbox from
-    h _ _ fun c hc => by
-      obtain ⟨mc, -, rfl⟩ := Model.mem_gossipCandidates.mp hc
-      rfl
-  intro nd' cs
-  induction cs generalizing nd' with
-  | nil => intro _; rfl
-  | cons c cs ih =>
-    intro hc
-    unfold Model.releaseAll
-    split
-    · rw [ih _ fun c' h => hc c' (List.mem_cons_of_mem _ h)]
-      obtain ⟨a, m, cs'⟩ := c
-      have : a = .none := hc _ List.mem_cons_self
-      subst this
-      exact recordOwn_none_outbox _ _ _ _
-    · exact ih _ fun c' h => hc c' (List.mem_cons_of_mem _ h)
 
 omit [DecidableEq V] in
 /-- The shape after the proposal duty: the proposal's, possibly with the own block recorded. -/
@@ -886,35 +873,16 @@ private theorem slotStart_ne_tickVote (t : Time) (s : Nat)
     omega
 
 omit [DecidableEq V] in
-/-- The shape after the tick's first three duties: the node's tick after two poll steps of the
-clocked state. -/
-theorem pre_shape (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (t : Time)
-    (hsel : rho.ownKey v ∈ rho.sel .poll) :
-    shapeOf S hn (rho.runDuties v ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t
-      (Model.mempool rho.inbox v t), nd.seen⟩
-      ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] :
-        List (Model.protoOf (compiled (goldilocks S)) E).Duty)).1 =
-      { nodeTick (pollBatch (pollBatch { nd.st.1 hn with now := t, ticked := false } t.toNat
-        (S.release (pubOf E))).1 t.toNat (S.release (pubOf E))).1 (S.sign (pubOf E)) with
-        ticked := true } := by
-  erw [runDuties_fst_cons, runDuties_fst_cons, runDuties_fst_cons, runDuties_fst_nil]
-  rw [dutyStep_pollPropose _ _ _ _ _ _ hsel, dutyStep_poll _ _ _ _ _ _ hsel,
-    dutyStep_poll _ _ _ _ _ _ hsel]
-  rfl
-
-omit [DecidableEq V] in
-/-- After the proposal duty of a tick at `t ≥ 0` (from the node `N3` after the first three duties,
-with at most one body queued before the tick and no FG update due) at most one body is queued. -/
-theorem outbox_after_pre (v : V) (σ : State (S.params (pubOf E) hn) S.vote) (t : Time)
-    (ht : 0 ≤ t) (_hf : σ.fgDue = false) (hb : σ.outbox.length ≤ 1)
-    (N3 : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (hN3 : shapeOf S hn N3 = { nodeTick (pollBatch (pollBatch { σ with now := t, ticked := false }
-      t.toNat (S.release (pubOf E))).1 t.toNat (S.release (pubOf E))).1 (S.sign (pubOf E)) with
-      ticked := true }) :
-    (shapeOf S hn (rho.runDuties v N3
-      ((skeleton (pubOf E) S.vote).proposeAt t)).1).outbox.length ≤ 1 := by
-  set σc : State (S.params (pubOf E) hn) S.vote := { σ with now := t, ticked := false }
+/-- Before the trailing polls of a tick at `t ≥ 0` from a node with at most one body queued, at most
+one body is queued. -/
+theorem beforeTrailing_outbox (v : V)
+    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) (ht : 0 ≤ t)
+    (hb : (shapeOf S hn nd).outbox.length ≤ 1) (hpoll : rho.ownKey v ∈ rho.sel .poll) :
+    (shapeOf S hn (beforeTrailing S rho v nd t)).outbox.length ≤ 1 := by
+  have hN3 := atProposal_shape S rho hn v nd t hpoll
+  unfold beforeTrailing
+  set N3 := atProposal S rho v nd t
+  set σc : State (S.params (pubOf E) hn) S.vote := { nd.st.1 hn with now := t, ticked := false }
   have h2 : (pollBatch (pollBatch σc t.toNat (S.release (pubOf E))).1 t.toNat
       (S.release (pubOf E))).1.outbox = [] := poll_poll_nil σc _ _ hb
   have h2s : (pollBatch (pollBatch σc t.toNat (S.release (pubOf E))).1 t.toNat
@@ -971,20 +939,21 @@ theorem outbox_after_pre (v : V) (σ : State (S.params (pubOf E) hn) S.vote) (t 
         exact hvs.2.2.1
 
 omit [DecidableEq V] in
-/-- The outbox after an awake tick at `t ≥ 0` from a state with no FG update due and at most one
-body queued is empty. -/
+/-- The outbox after an awake tick at `t ≥ 0` from a state with at most one body queued is empty. -/
 private theorem outbox_after_tick (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (t : Time) (ht : 0 ≤ t) (hw : E.awake v t = true) (hf : (shapeOf S hn nd).fgDue = false)
+    (t : Time) (ht : 0 ≤ t) (hw : E.awake v t = true)
     (hb : (shapeOf S hn nd).outbox.length ≤ 1) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     (shapeOf S hn (rho.tick nd v t).1).outbox = [] := by
-  rw [tick_of_awake S rho v nd t hw, gossip_outbox, duties_eq S t ht, runDuties_fst_append]
+  rw [tick_of_awake S rho v nd t hw, gossip_proj S rho hn State.outbox fun _ => rfl,
+    duties_eq S t ht, runDuties_fst_append]
   erw [runDuties_fst_cons, runDuties_fst_nil, dutyStep_poll _ _ _ _ _ _ hsel]
   unfold dutiesInit
   erw [runDuties_fst_append, runDuties_fst_append, runDuties_fst_cons, runDuties_fst_nil,
     dutyStep_poll _ _ _ _ _ _ hsel]
-  exact poll_poll_nil _ _ _
-    (outbox_after_pre S rho hn v (shapeOf S hn nd) t ht hf hb _ (pre_shape S rho hn v nd t hsel))
+  have h := beforeTrailing_outbox S rho hn v nd t ht hb hsel
+  rw [beforeTrailing, atProposal_eq] at h
+  exact poll_poll_nil _ _ _ h
 
 end TickOutbox
 
@@ -1043,7 +1012,6 @@ theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
   · have hm := List.mem_of_getElem? he
     have h0 := outbox_after_tick S rho hn v (rho.stateBefore i v) t
       (hv.in_horizon _ hm).1 (hv.tick_awake v t hm)
-      (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i)
       (by simpa only [stateAt_eq] using ih.1.2)
       (poll_selected S rho hv v)
     refine ⟨⟨fun b hb => ?_, by rw [h0]; exact Nat.zero_le _⟩,
@@ -1096,6 +1064,27 @@ theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
     exact ⟨by unfold AtMostOneVote; rw [hout]; exact ih.1,
       Or.inl (lastRestart_restart S rho he)⟩
 
+/-- A delivery's processing leaves at most one vote queued, at the delivery's time. -/
+theorem deliver_oneVote (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
+    {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
+    (he : rho.events[i]? = some (.deliver v o t)) :
+    OneVote t (process (stateAt S rho hn v i) o (Model.digests rho.hash o)) := by
+  have hnow : (stateAt S rho hn v i).now = t :=
+    (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
+  exact process_oneVote (digestOf S rho) (Model.digests rho.hash o)
+    (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o) (stateAt S rho hn v i) hnow
+    (hnow ▸ (outbox_inv S rho hn hv v i).2.resolve_left (not_lastRestart_deliver S rho hv he))
+
+/-- No FG update is due when a delivery's poll runs. -/
+theorem deliver_pollPre (v : V) (i : Nat) (o : (Model.protoOf (compiled (goldilocks S)) E).Object) :
+    pollPre (process (stateAt S rho hn v i) o (Model.digests rho.hash o)) (S.release (pubOf E)) =
+      process (stateAt S rho hn v i) o (Model.digests rho.hash o) := by
+  have hf : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).fgDue = false :=
+    (process_fgDue _ _ _).trans (fgDue_eq_false S rho hn v i)
+  rw [pollPre_eq, hf]
+  rfl
+
 end Invariant
 
 /-! ## Pending bodies go out at the next tick -/
@@ -1115,30 +1104,15 @@ private theorem outbox_after_deliver (hv : rho.StructuralValid) {i : Nat} {v : V
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[i]? = some (.deliver v o t)) :
     (stateAt S rho hn v (i + 1)).outbox = [] := by
-  have hm := List.mem_of_getElem? he
-  have ht := (hv.in_horizon _ hm).1
-  have hnow : (stateAt S rho hn v i).now = t :=
-    (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
-  have hpre : OneVote t (stateAt S rho hn v i) := by
-    rcases (outbox_inv S rho hn hv v i).2 with h | h
-    · exact absurd h (not_lastRestart_deliver S rho hv he)
-    · rwa [hnow] at h
-  have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
-    (stateAt S rho hn v i) hnow hpre
-  have hf : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).fgDue = false :=
-    (process_fgDue _ _ _).trans (fgDue_eq_false S rho hn v i)
   rw [stateAt_deliver S rho hn v he]
   unfold Model.Run.deliver
-  rw [gossip_outbox, deliverDuties_eq S t ht]
+  rw [gossip_proj S rho hn State.outbox fun _ => rfl,
+    deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1]
   erw [runDuties_fst_cons, runDuties_fst_nil, dutyStep_poll _ _ _ _ _ _ (poll_selected S rho hv v)]
   change (pollBatch (process ((rho.stateBefore i v).st.1 hn) o
     (Model.digests rho.hash o)) t.toNat (S.release (pubOf E))).1.outbox = []
-  rw [← stateAt_eq S rho hn v i]
-  rw [pollBatch_outbox, pollPre_eq, hf]
-  simp only [Bool.false_eq_true, ite_false]
-  change OneVote t (process (stateAt S rho hn v i) o (Model.digests rho.hash o)) at hproc
-  rcases hproc.2 with h | ⟨b, h, -⟩ <;> rw [h] <;> rfl
+  rw [← stateAt_eq S rho hn v i, pollBatch_outbox, deliver_pollPre]
+  rcases (deliver_oneVote S rho hn hv he).2 with h | ⟨b, h, -⟩ <;> rw [h] <;> rfl
 
 /-- Honest nodes have no pending bodies between engine events: ticks and deliveries drain
 their queues, and restarts emit nothing. -/
@@ -1151,7 +1125,6 @@ theorem outbox_empty (hv : rho.StructuralValid) (v : V) :
   · exact outbox_after_tick S rho hn v _ t
       (hv.in_horizon _ (List.mem_of_getElem? he)).1
       (hv.tick_awake v t (List.mem_of_getElem? he))
-      (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i)
       (by dsimp only [shapeOf]; rw [← stateAt_eq S rho hn v i, h]; simp)
       (poll_selected S rho hv v)
   · have hnil := restart_emits_nil (rho.ownKey v)
@@ -1207,116 +1180,96 @@ section ForwardingQueue
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-omit [DecidableEq V] in
-/-- Unsigned gossip does not alter pending signed publications. -/
-private theorem gossip_forwards (k : Fin (Fintype.card V))
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
-    (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
-      (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) nd.st t)).1).forwards
-          =
-      (shapeOf S hn nd).forwards := by
-  suffices h : ∀ (nd' : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-      (cs : List (Model.protoOf (compiled (goldilocks S)) E).Object), (∀ c ∈ cs, c.auth = .none)
-          →
-      (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd'
-        cs).1).forwards = (shapeOf S hn nd').forwards from
-    h _ _ fun c hc => by
-      obtain ⟨mc, -, rfl⟩ := Model.mem_gossipCandidates.mp hc
-      rfl
-  intro nd' cs
-  induction cs generalizing nd' with
-  | nil => intro _; rfl
-  | cons c cs ih =>
-    intro hc
-    unfold Model.releaseAll
-    split
-    · rw [ih _ fun c' h => hc c' (List.mem_cons_of_mem _ h)]
-      obtain ⟨a, m, cs'⟩ := c
-      have : a = .none := hc _ List.mem_cons_self
-      subst this
-      change (recordOwn (shapeOf S hn nd') (.mk .none m cs') _).forwards = _
-      cases m with
-      | item h => rfl
-      | data b => cases b <;> rfl
-    · exact ih _ fun c' h => hc c' (List.mem_cons_of_mem _ h)
-
-/-- Every honest event drains the forwarding queue; restarts retain an already empty queue.
-This is a queue fact, not a claim that every candidate passed its release guard. -/
-theorem forwards_empty (hv : rho.StructuralValid) (v : V) :
-    ∀ i, (stateAt S rho hn v i).forwards = [] := by
-  refine stateAt_induction S rho hn v (Q := fun _ st => st.forwards = [])
-    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he _ => ?_) (fun i o t he _ => ?_)
-    fun _ _ _ h => h
+/-- Every event drains both forwarding queues; a restart queues no vote at its clock. This is a
+queue fact, not a claim that every candidate passed its release guard. -/
+private theorem queues_empty (hv : rho.StructuralValid) (v : V) :
+    ∀ i, (stateAt S rho hn v i).forwards = [] ∧ (stateAt S rho hn v i).voteForwards = [] := by
+  have hsel := poll_selected S rho hv v
+  refine stateAt_induction S rho hn v (Q := fun _ st => st.forwards = [] ∧ st.voteForwards = [])
+    (by rw [stateAt_zero]; exact ⟨rfl, rfl⟩) (fun _ _ _ h => h) (fun i t he _ => ?_)
+    (fun i o t he _ => ?_) fun i t he h => ?_
   · rw [tick_of_awake S rho v _ t (hv.tick_awake v t (List.mem_of_getElem? he)),
-      gossip_forwards, duties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1,
-      runDuties_fst_append]
-    change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).forwards = []
-    rw [dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-    exact poll_forwards _ _
+      gossip_proj S rho hn State.forwards fun _ => rfl,
+      gossip_proj S rho hn State.voteForwards fun _ => rfl,
+      duties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1, runDuties_fst_append]
+    change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).forwards = [] ∧
+      (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).voteForwards = []
+    rw [dutyStep_poll S rho hn _ _ _ hsel]
+    exact ⟨pollBatch_forwards _ _, pollBatch_voteForwards _ _⟩
   · unfold Model.Run.deliver
-    rw [gossip_forwards, deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1]
-    erw [runDuties_fst_cons, runDuties_fst_nil,
-      dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-    exact poll_forwards _ _
-
-omit [DecidableEq V] in
-/-- Unsigned gossip preserves the vote publication queue. -/
-private theorem gossip_voteForwards (k : Fin (Fintype.card V))
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) :
-    (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
-      (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) nd.st
-          t)).1).voteForwards =
-      (shapeOf S hn nd).voteForwards := by
-  suffices h : ∀ (nd' : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-      (cs : List (Model.protoOf (compiled (goldilocks S)) E).Object), (∀ c ∈ cs, c.auth = .none)
-          →
-      (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd'
-        cs).1).voteForwards = (shapeOf S hn nd').voteForwards from
-    h _ _ fun c hc => by
-      obtain ⟨mc, -, rfl⟩ := Model.mem_gossipCandidates.mp hc
-      rfl
-  intro nd' cs
-  induction cs generalizing nd' with
-  | nil => intro _; rfl
-  | cons c cs ih =>
-    intro hc
-    unfold Model.releaseAll
-    split
-    · rw [ih _ fun c' h => hc c' (List.mem_cons_of_mem _ h)]
-      obtain ⟨a, m, cs'⟩ := c
-      have : a = .none := hc _ List.mem_cons_self
-      subst this
-      change (recordOwn (shapeOf S hn nd') (.mk .none m cs') _).voteForwards = _
-      cases m with
-      | item h => rfl
-      | data b => cases b <;> rfl
-    · exact ih _ fun c' h => hc c' (List.mem_cons_of_mem _ h)
-
-/-- Every event drains pending vote publications; a restart produces no vote at its clock.
-Queue emptiness does not assert successful release. -/
-theorem voteForwards_empty (hv : rho.StructuralValid) (v : V) :
-    ∀ i, (stateAt S rho hn v i).voteForwards = [] := by
-  refine stateAt_induction S rho hn v (Q := fun _ st => st.voteForwards = [])
-    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he _ => ?_) (fun i o t he _ => ?_)
-    fun i t he h => ?_
-  · rw [tick_of_awake S rho v _ t (hv.tick_awake v t (List.mem_of_getElem? he)),
-      gossip_voteForwards, duties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1,
-      runDuties_fst_append]
-    change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).voteForwards = []
-    rw [dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-    exact poll_voteForwards _ _
-  · unfold Model.Run.deliver
-    rw [gossip_voteForwards, deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1]
-    erw [runDuties_fst_cons, runDuties_fst_nil,
-      dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-    exact poll_voteForwards _ _
-  · have hnil := restart_emits_nil (rho.ownKey v)
+    rw [gossip_proj S rho hn State.forwards fun _ => rfl,
+      gossip_proj S rho hn State.voteForwards fun _ => rfl,
+      deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1]
+    erw [runDuties_fst_cons, runDuties_fst_nil, dutyStep_poll S rho hn _ _ _ hsel]
+    exact ⟨pollBatch_forwards _ _, pollBatch_voteForwards _ _⟩
+  · refine ⟨h.1, ?_⟩
+    have hnil := restart_emits_nil (rho.ownKey v)
       (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t
       (hv.in_horizon _ (List.mem_of_getElem? he)).1
     rw [restore_eq]
     simp only [apply, Node.restart, acCall, hnil, List.map_nil,
       List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      List.dedup_nil, List.filter_nil, h, List.filterMap_nil]
+      List.dedup_nil, List.filter_nil, h.2, List.filterMap_nil]
+
+/-- No block forward is pending between events. -/
+theorem forwards_empty (hv : rho.StructuralValid) (v : V) (i : Nat) :
+    (stateAt S rho hn v i).forwards = [] := (queues_empty S rho hn hv v i).1
+
+/-- No vote forward is pending between events. -/
+theorem voteForwards_empty (hv : rho.StructuralValid) (v : V) (i : Nat) :
+    (stateAt S rho hn v i).voteForwards = [] := (queues_empty S rho hn hv v i).2
+
+/-- **A signed release is a candidate of one of its event's duties.** A property of the state that
+holds when the event's duties start and that every duty step keeps holds before that duty; the
+duties `ds` from there leave the event's final node state. -/
+theorem released_from_duty {i : Nat} {v : V} {u : Time} (he : rho.SendsAt v i u)
+    {o : (Model.protoOf (compiled (goldilocks S)) E).Object} (ho : o ∈ rho.releasesAt i)
+    (hs : o.auth ≠ .none) (Q : State (S.params (pubOf E) hn) S.vote → Prop)
+    (hQ : ∀ nd d, Q (shapeOf S hn nd) → Q (shapeOf S hn (rho.dutyStep v nd d).1))
+    (h0 : Q { stateAt S rho hn v i with now := u, ticked := false })
+    (h1 : ∀ r, rho.events[i]? = some (.deliver v r u) →
+      Q (process (stateAt S rho hn v i) r (Model.digests rho.hash r))) :
+    ∃ nd d ds, Q (shapeOf S hn nd) ∧
+      o ∈ rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st d).2 ∧
+      (stateAt S rho hn v (i + 1)).node = (shapeOf S hn (rho.runDuties v nd ds).1).node := by
+  have key : ∀ ds nd, Q (shapeOf S hn nd) → o ∈ (rho.runDuties v nd ds).2 →
+      ∃ nd' d ds', Q (shapeOf S hn nd') ∧
+        o ∈ rho.signedSends v d (Shape.send ((goldilocks S) (Model.pubOf E)) nd'.st d).2 ∧
+        (rho.runDuties v nd ds).1 = (rho.runDuties v nd' ds').1 := by
+    intro ds
+    induction ds with
+    | nil => exact fun nd _ ho => absurd ho List.not_mem_nil
+    | cons d ds ih =>
+      intro nd hnd ho
+      rw [rho.runDuties_cons] at ho
+      rcases List.mem_append.mp ho with ho | ho
+      · refine ⟨nd, d, d :: ds, hnd, ?_, rfl⟩
+        erw [Model.Run.dutyStep_send] at ho
+        split at ho
+        · exact Model.releaseAll_subset _ _ _ _ o ho
+        · exact absurd ho List.not_mem_nil
+      · rw [rho.runDuties_cons]
+        exact ih _ (hQ nd d hnd) ho
+  have hg : ∀ nd, o ∉ (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash
+      (rho.ownKey v) nd
+      (Model.gossipCandidates (Model.protoOf (compiled (goldilocks S)) E) nd.st u)).2 :=
+    fun nd h => hs (gossip_unsigned S rho _ nd u o h)
+  rw [stateAt_eq] at h0 h1
+  rcases he with he | ⟨r, he⟩ <;> simp only [Model.Run.releasesAt, he] at ho
+  · rw [stateAt_tick S rho hn v he]
+    by_cases hw : E.awake v u = true
+    · rw [rho.tick_of_awake _ _ _ hw] at ho ⊢
+      obtain ⟨nd, d, ds, hnd, ho, h⟩ := key _ _ h0 ((List.mem_append.mp ho).resolve_right (hg _))
+      exact ⟨nd, d, ds, hnd, ho,
+        (gossip_proj S rho hn State.node (fun _ => rfl) _ _ _).trans (by rw [h])⟩
+    · rw [rho.tick_of_asleep _ _ _ (Bool.eq_false_iff.mpr hw)] at ho
+      exact absurd ho List.not_mem_nil
+  · rw [stateAt_deliver S rho hn v he]
+    unfold Model.Run.deliver at ho ⊢
+    obtain ⟨nd, d, ds, hnd, ho, h⟩ :=
+      key _ _ (h1 r he) ((List.mem_append.mp ho).resolve_right (hg _))
+    exact ⟨nd, d, ds, hnd, ho,
+      (gossip_proj S rho hn State.node (fun _ => rfl) _ _ _).trans (by rw [h])⟩
 
 end ForwardingQueue
 

@@ -307,17 +307,7 @@ theorem delivery_voteForward_canonical_held (hv : rho.StructuralValid) {v : V}
           (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox.head? =
             some (.vote (encodeVote tv.2.1))) := by
   intro tv htv
-  have hnow : (stateAt S rho hn v i).now = t :=
-    (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
-  have hpre : OneVote t (stateAt S rho hn v i) := by
-    rcases (outbox_inv S rho hn hv v i).2 with h | h
-    · exact absurd h (not_lastRestart_deliver S rho hv he)
-    · rwa [hnow] at h
-  have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o)
-    (hv.in_horizon _ (List.mem_of_getElem? he)).1
-    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
-    (stateAt S rho hn v i) hnow hpre
-  have hlen := ((atMostOneVote_iff _).mp hproc.atMost).2
+  have hlen := ((atMostOneVote_iff _).mp (deliver_oneVote S rho hn hv he).atMost).2
   change (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox.length ≤ 1 at hlen
   change tv ∈ ((delivered (Model.digests rho.hash o)
     (stateAt S rho hn v i) o).foldl (processOne

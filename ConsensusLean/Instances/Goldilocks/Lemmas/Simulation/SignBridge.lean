@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Release
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 
 public section
 
@@ -9,7 +10,7 @@ public section
 
 The two halves of the bridge between an engine signing (`EngineSignsAt`, the FG update of a
 trailing poll of a public tick) and a trace signing cut of that tick:
-`updateNode_of_tick_public` identifies the engine's node state at that poll with the trace
+`beforeTrailing_tick_public` identifies the engine's node state at that poll with the trace
 handler's state after its AC tick and proposal steps (same key, time and signing calendar), and
 `attest_mem_exec_tick` puts the attestation the FG update creates there among the tick's cuts. -/
 
@@ -39,83 +40,108 @@ theorem attest_mem_exec_tick {P : Params} {A : NodeAC P} (proposer : Nat → Fin
   exact (Compose.fgUpdate_attest_mem_iff proposer dg self st₂ t x C (some a)).mpr
     ⟨hC, by rw [ha]; rfl⟩
 
+/-- **A signing cut of a tick is a cut of its FG update**, which the signing calendar runs. -/
+theorem attest_of_mem_exec_tick {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
+    {dg : Digest (List (FG.Att P.n)) A.Payload} {self : Fin P.n} {st : NodeState A} {t : Time}
+    {x : Nat} {sg : Bool} {C : A.Blk} {a : FG.Att P.n}
+    (h : Cut.fg (.attest C (some a)) ∈ (exec proposer dg self st t (.tick x sg)).2) :
+    sg = true ∧ Cut.fg (.attest C (some a)) ∈ (tickStep proposer dg self
+      (tickStep proposer dg self (tickStep proposer dg self st t x .acTick).1 t x .proposal).1 t x
+        .fgUpdate).2 := by
+  obtain ⟨_, hx⟩ := Compose.signed_only_in_ticks proposer dg self st t _ C a h
+  cases hx
+  refine ⟨rfl, (List.mem_append.mp (show _ ∈ (exec proposer dg self st t (.tick x false)).2 ++ _
+    from h)).resolve_left fun h' => ?_⟩
+  obtain ⟨_, hx⟩ := Compose.signed_only_in_ticks proposer dg self st t _ C a h'
+  cases hx
+
+/-- The node's tick at a public time queues the votes of its AC tick. -/
+private theorem nodeTick_outbox_public {binding : VoteBinding} {sp : AC.ACParams}
+    {sign : Fin sp.n → Time → Bool} (st : State sp binding) (h : sp.toParams.IsPublic st.now)
+    (h0 : st.outbox = []) :
+    (nodeTick st sign).outbox = emitted [(Node.acCall st.self st.node st.now .tick).2] := by
+  rw [nodeTick_eq (sign := _), ite_eq_left h]
+  simp [apply, h0]
+
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-/-- **The node at the FG update of a public tick.** After the leading polls and the tick's
-proposal duty, the engine's node state is the trace handler's state after its AC tick and
-proposal steps, at the tick's time and key, with the FG update due exactly when the signing
-calendar says so. -/
-theorem updateNode_of_tick_public (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time)
+/-- At the proposal duty of a public tick the node state is the trace handler's after its AC tick,
+whose votes are queued. -/
+private theorem atProposal_tick_public (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time)
+    (hp : (S.params (pubOf E) hn).toParams.IsPublic t) :
+    let st := shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)
+    let a := Node.acCall (rho.ownKey v) (stateAt S rho hn v i).node t .tick
+    st.node = a.1 ∧ st.outbox = emitted [a.2] := by
+  have hsel := poll_selected S rho hv v
+  have hf := fgDue_eq_false S rho hn v i
+  have hb := ((atMostOneVote_iff _).1 (outbox_inv S rho hn hv v i).1).2
+  rw [← self_eq_ownKey S rho hn v i]
+  rw [stateAt_eq] at hf hb ⊢
+  obtain ⟨h1, h2, h3⟩ := leading_polls_state (release := S.release (pubOf E))
+    ((rho.stateBefore i v).st.1 hn) t t.toNat hf
+  constructor
+  · rw [atProposal_node S rho hn v _ t hf hsel]
+    exact nodeTick_node_public _ hp
+  · rw [atProposal_shape S rho hn v _ t hsel]
+    change (nodeTick (pollBatch (pollBatch { (rho.stateBefore i v).st.1 hn with
+      now := t, ticked := false } t.toNat (S.release (pubOf E))).1 t.toNat
+        (S.release (pubOf E))).1 (S.sign (pubOf E))).outbox = _
+    rw [nodeTick_outbox_public _ (by rw [h3]; exact hp) (poll_poll_nil
+      { (rho.stateBefore i v).st.1 hn with now := t, ticked := false } _ _ hb), h1, h2, h3]
+
+/-- **What the engine has done before the trailing polls of a public tick.** The node state is the
+trace handler's after its AC tick and proposal step, the votes those steps emit are queued, the FG
+update is due exactly when the signing calendar says so, and the proposal duty has released the
+canonical objects of the proposal step's blocks. -/
+theorem beforeTrailing_tick_public (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time)
     (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t) :
-    (shapeOf S hn (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
-        ((skeleton (pubOf E) S.vote).proposeAt t)).1).self = rho.ownKey v ∧
-      (shapeOf S hn (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
-        ((skeleton (pubOf E) S.vote).proposeAt t)).1).now = t ∧
-      (shapeOf S hn (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
-        ((skeleton (pubOf E) S.vote).proposeAt t)).1).fgDue =
-          S.sign (pubOf E) (rho.ownKey v) t ∧
-      (shapeOf S hn (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
-        ((skeleton (pubOf E) S.vote).proposeAt t)).1).node =
-        (tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-          (tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-            (stateAt S rho hn v i).node t (encodeTxs (Model.mempool rho.inbox v t)) .acTick).1 t
-          (encodeTxs (Model.mempool rho.inbox v t)) .proposal).1 := by
-  have ht := (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    let nd := rho.stateBefore i v
+    let st := shapeOf S hn (beforeTrailing S rho v nd t)
+    let x := encodeTxs (Model.mempool rho.inbox v t)
+    let a := tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
+      (stateAt S rho hn v i).node t x .acTick
+    let c := tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) a.1 t x .proposal
+    st.fgDue = S.sign (pubOf E) (rho.ownKey v) t ∧ st.node = c.1 ∧
+      st.outbox = emitted a.2 ++ emitted c.2 ∧
+      (rho.runDuties v (atProposal S rho v nd t) ((skeleton (pubOf E) S.vote).proposeAt t)).2 =
+        blockObjs c.2 := by
+  intro nd st x a c
   have hsel := poll_selected S rho hv v
-  have hPself : (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).self =
-      rho.ownKey v := by
-    rw [atProposal_self _ _ _ _ _ _ hsel, ← stateAt_eq S rho hn v i]
-    exact self_eq_ownKey S rho hn v i
-  have hPnow : (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).now = t :=
-    atProposal_now S rho hn v _ t hsel
-  have hPfg : (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).fgDue =
-      S.sign (pubOf E) (rho.ownKey v) t := by
-    rw [atProposal_fgDue S rho hn v _ t hp hsel, ← stateAt_eq S rho hn v i,
-      self_eq_ownKey S rho hn v i]
-  have hPnode : (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node =
-      (Node.acCall (rho.ownKey v) (stateAt S rho hn v i).node t .tick).1 := by
-    rw [atProposal_node S rho hn v _ t
-      (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i) hsel,
-      nodeTick_node_public _ (by exact hp), ← stateAt_eq S rho hn v i]
-    exact congrArg (fun k => (Node.acCall k _ t _).1) (self_eq_ownKey S rho hn v i)
+  have hk := self_eq_ownKey S rho hn v i
+  rw [stateAt_eq] at hk
+  have hPself : (shapeOf S hn (atProposal S rho v nd t)).self = rho.ownKey v :=
+    (atProposal_self S rho hn v _ t hsel).trans hk
+  have hPnow := atProposal_now S rho hn v nd t hsel
+  obtain ⟨hPnode, hPout⟩ := atProposal_tick_public S rho hn hv v i t hp
+  have hdue : st.fgDue = S.sign (pubOf E) (rho.ownKey v) t :=
+    beforeTrailing_pres S rho hn (fun st => st.fgDue = S.sign (pubOf E) (rho.ownKey v) t)
+      (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
+      (fun st s h => (propose_fgDue st s).trans h) v _ t
+      ((atProposal_fgDue S rho hn v _ t hp hsel).trans (congrArg (S.sign (pubOf E) · t) hk))
+  refine ⟨hdue, ?_⟩
   rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with
     ⟨hnil, hno⟩ | ⟨s, hs, hone, hts⟩
-  · have hnd : (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
-        ((skeleton (pubOf E) S.vote).proposeAt t)).1 =
-          atProposal S rho v (rho.stateBefore i v) t := by
-      rw [hnil]; rfl
-    have hnp : ¬ Proposes (P := (S.params (pubOf E) hn).toParams)
-        (runProposer S rho hn) (rho.ownKey v) t :=
-      not_proposes S hn _ _ t (fun s hs h => hno s hs (h.trans (slotTime_eq S hn s)))
-    rw [hnd, tickStep_proposal_not (sp := S.params (pubOf E) hn)
-      (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) _ t
-      (encodeTxs (Model.mempool rho.inbox v t)) hnp]
-    exact ⟨hPself, hPnow, hPfg, hPnode⟩
-  · have hnd : (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
-        ((skeleton (pubOf E) S.vote).proposeAt t)).1 =
-          (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1 := by
-      rw [hone]; rfl
-    have hts' : t = (S.params (pubOf E) hn).toParams.slotTime s :=
+  · have hc : c = (a.1, []) := Compose.tickStep_proposal_of_not_proposes _ _ _ _ t x
+      (not_proposes S hn _ _ t (fun s hs h => hno s hs (h.trans (slotTime_eq S hn s))))
+    have hN : rho.runDuties v (atProposal S rho v nd t) ((skeleton (pubOf E) S.vote).proposeAt t) =
+        (atProposal S rho v nd t, []) := by rw [hnil]; rfl
+    simp only [st, beforeTrailing, hN, hc]
+    exact ⟨hPnode, hPout.trans (List.append_nil _).symm, by rw [blockObjs_nil]; rfl⟩
+  · have hts' : t = (S.params (pubOf E) hn).toParams.slotTime s :=
       hts.trans (slotTime_eq S hn s).symm
-    rw [hnd]
-    refine ⟨dutyStep_propose_pres S rho hn (fun st => st.self = rho.ownKey v)
-        (fun st o hs h => (recordOwn_self st o hs).trans h)
-        (fun st s h => (propose_self st s).trans h) v _ s hs hPself,
-      dutyStep_propose_pres S rho hn (fun st => st.now = t)
-        (fun st o hs h => (recordOwn_now st o hs).trans h)
-        (fun st s h => (propose_now st s).trans h) v _ s hs hPnow,
-      dutyStep_propose_pres S rho hn (fun st => st.fgDue = S.sign (pubOf E) (rho.ownKey v) t)
-        (fun st o hs h => (recordOwn_fgDue st o hs).trans h)
-        (fun st s h => (propose_fgDue st s).trans h) v _ s hs hPfg, ?_⟩
-    rw [dutyStep_propose_node S rho hn v _ s hs
+    obtain ⟨hR, ho, hn'⟩ := dutyStep_propose_full S rho hn v (atProposal S rho v nd t) s hs
       (selValid_proposer S rho hn hv.selValid s) hPself
       (by rw [hPnow, hts']; exact slotOf_slotTime _ s) (hPnow.trans hts')
       (fun hselected par info cs hprop =>
-        proposal_releasable S rho hn hv v i t he s par info cs hs hone hselected hprop),
-      hPnode, hPnow, atProposal_mempool]
-    rfl
+        proposal_releasable S rho hn hv v i t he s par info cs hs hone hselected hprop)
+    rw [hPnode, hPnow, atProposal_mempool] at hR ho hn'
+    rw [hPout] at ho
+    have hN : rho.runDuties v (atProposal S rho v nd t) ((skeleton (pubOf E) S.vote).proposeAt t) =
+        rho.dutyStep v (atProposal S rho v nd t) (.propose s hs) := by rw [hone]; rfl
+    simp only [st, beforeTrailing, hN]
+    exact ⟨hn', ho, hR⟩
 
 end Consensus.Goldilocks.Simulation
 
