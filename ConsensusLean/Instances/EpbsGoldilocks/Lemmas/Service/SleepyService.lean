@@ -56,6 +56,34 @@ theorem acServiceBefore_of_syncUntil (hv : (epbsSystem ep V).Valid r)
     ACServiceBefore r b :=
   acService_of_delivers hv hnc hsync (fun a ha => by rw [max_eq_left ha]; rfl) fun _ _ => rfl
 
+/-- The message row of service from the start of the run, with the plain deadline of the send. -/
+theorem ACServiceBefore.served {b : Time} (svc : ACServiceBefore r b) {x : V} {i : Nat}
+    {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
+    (hs : SendOrAdmitAt r x i m) (h0 : 0 ≤ evtTime r i) {y : V} {j q : Nat}
+    {e : LogEntry (Family.params (Reads.atCut r y j))}
+    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
+    (hy : r.2.point.HonestAt y (evtTime r j)) (he : (eventLog r y j)[q]? = some e)
+    (hℓ : e.cut = .ac ℓ) (hb : deadline r y j (evtTime r i) r.1.ΔAC ≤ b)
+    (hd : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j) :
+    ServedBy r y j q (evtTime r i) (evtTime r i) m := by
+  have h := svc.message x i m hx hs y j q e ℓ hy he hℓ
+  rw [max_eq_left h0] at h
+  exact h hb hd
+
+/-- The block row of service from the start of the run, with the plain deadline of the
+acceptance. -/
+theorem ACServiceBefore.accepted {b : Time} (svc : ACServiceBefore r b) {x : V} {i : Nat}
+    {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
+    (hA : AcceptAt r x i B) (h0 : 0 ≤ evtTime r i) {y : V} {j q : Nat}
+    (hy : r.2.point.HonestAt y (evtTime r j)) (hq : q < (eventLog r y j).length)
+    (hb : deadline r y j (evtTime r i) r.1.ΔAC ≤ b)
+    (hd : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j)
+    (hF : Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j q).F B) :
+    AcceptedBy r y j q (evtTime r i) B := by
+  have h := svc.relay x i B hx hA y j q hy hq
+  rw [max_eq_left h0] at h
+  exact h hb hd hF
+
 /-- **The Sleepy field of `RegimeService`**: Sleepy's synchrony `PSync 0` gives pre-stop service
 up to the horizon. -/
 theorem regimeService_sleepy : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r →

@@ -21,6 +21,7 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 /-- The walk domain only grows with the payload. -/
 theorem domain_of_growsPayload {sp : Goldilocks.AC.ACParams} {A A' : State sp.n}
@@ -31,10 +32,9 @@ theorem domain_of_growsPayload {sp : Goldilocks.AC.ACParams} {A A' : State sp.n}
   exact readyPayload_mono (hr hf) (AC.growsPayload_iff.mp hA).1 (AC.growsPayload_iff.mp hA).2
 
 /-- **The Sleepy write domain of the earlier read.** -/
-theorem writeDomain_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {i j₀ q s : Nat} (hi : ReadyCut r y i) (hj₀ : j₀ < i)
+theorem writeDomain_of_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    {y : V} {i j₀ q s : Nat} (hi : ReadFrom r s₀ y i) (hj₀ : j₀ < i)
     (hS : SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed)
     (hxc : RunExtends r (confirmedReadAtCut r y i) (Reads.atCut r y i).node.ac.latestConfirmed)
     (hres : confirmedReadAtCut r y i ≠ (Reads.atCut r y i).node.ac.latestConfirmed ∨
@@ -44,7 +44,7 @@ theorem writeDomain_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     WriteDomain r y j₀ q (confirmedReadAtCut r y i) := by
   rw [writeDomain_iff]
   intro p' e' ℓ' hpp he hc _ _ _ _ _ A' hA'
-  exact domain_of_growsPayload (readDomainAlong_of_sleepy_le hrun hfr hsafe y i i le_rfl hi hi
+  exact domain_of_growsPayload (readDomainAlong_of_sleepy_le hrun hsvc y i i le_rfl hi hi.ready
     j₀ q s hj₀ hS hxc hres j₀ le_rfl hj₀ hnf p' e' he (fun _ => hpp) ℓ' hc).2 hA'
 
 end Consensus.EpbsGoldilocks

@@ -41,6 +41,7 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 /-- A block of the read frame has slot at most the reader's clock slot. -/
 theorem frame_block_slot_le_clock (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat}
@@ -116,19 +117,18 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
   exact hBs
 
 /-- **`ReadFrameAt` on the Sleepy path.** -/
-theorem readFrameAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y) : ReadFrameAt r := by
+theorem readFrameAt_of_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) : ReadFrameAt r s₀ := by
   rw [readFrameAt_iff]
   intro y i k hik hi hk j₀ q s hj₀ hS x Φ hF
   have hclean := hrun.clean
   have hv := hclean.1
   have hnc := hclean.2
-  have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
+  have hci : HonestCut r y i := hi.honest
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
   have hFk : ¬ RunExtends r x ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ := hF
   -- the read is rooted in the read frame
-  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hfr hsafe)
+  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hsvc)
     y i k hik hi hk hF
   have hxΦ : ∃ X ∈ Φ.tree, X.root = x.root := ⟨B, Goldilocks.Frame.viableTree_subset hB, hBr⟩
   refine ⟨hxΦ, fun C hC st hst hcx => ?_⟩

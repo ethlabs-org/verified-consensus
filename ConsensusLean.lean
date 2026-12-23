@@ -502,8 +502,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCarry
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotWalk
@@ -537,8 +535,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotL
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeenKnown
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ServiceStamps
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyInvariantAssembly
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyReadExtension
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Tick
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain

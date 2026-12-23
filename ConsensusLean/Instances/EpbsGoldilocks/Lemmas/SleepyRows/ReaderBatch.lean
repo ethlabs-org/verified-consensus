@@ -218,7 +218,7 @@ structure ReadyUpdate (r : (epbsSystem ep V).Run) (st : Start) (y : V) (k m : Na
   tick : r.2.events[k]? = some (.tick y (updateTime r m))
   ready : ReadyRead ep r y u
   le : updateTime r m ≤ u
-  lt : u < updateTime r m + 4 * r.1.ΔAC
+  upper : u ≤ updateTime r m + 4 * r.1.ΔAC
   joined : AC.joined (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
     (updateTime r m)
 
@@ -261,7 +261,7 @@ theorem deadline_le {τ : Time} (hτ : τ ≤ 4 * r.1.ΔAC * m + r.1.ΔAC) {i : 
     fun i' hi' hR => (ready_restart_le U.run.clean.1 U.ready hR
       ((evtTime_mono U.run.clean.1 (hi'.trans hi) U.lt_length).trans
         (U.time_eq.le.trans U.le))).trans
-      (max_le (by positivity) (by have := U.lt; unfold updateTime at this; linarith))
+      (max_le (by positivity) (by have := U.upper; unfold updateTime at this; linarith))
   have := max_le hτ (show 4 * r.1.ΔAC * m ≤ 4 * r.1.ΔAC * m + r.1.ΔAC by linarith)
   unfold cutoff; linarith
 

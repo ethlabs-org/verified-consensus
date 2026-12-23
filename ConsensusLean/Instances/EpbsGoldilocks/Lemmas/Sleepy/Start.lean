@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Where a sleepy proof starts
@@ -31,6 +33,13 @@ abbrev Start.node (s : Start) : Node := ⟨s.root, .pending⟩
 abbrev Start.genesis (ep : EpbsParams) : Start := ⟨0, ep.genesisRoot, 0, 0⟩
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+
+/-- Time `t` is after the slot of the start. At the start of the chain every time is. -/
+def Start.Past (s : Start) (r : (epbsSystem ep V).Run) (t : Time) : Prop :=
+  s.slot = 0 ∨ 4 * r.1.ΔAC * (s.slot + 1 : Nat) ≤ t
+
+theorem Start.past_iff {s : Start} {r : (epbsSystem ep V).Run} {t : Time} :
+    s.Past r t ↔ s.slot = 0 ∨ 4 * r.1.ΔAC * (s.slot + 1 : Nat) ≤ t := Iff.rfl
 
 /-- **What a proof from `s` uses about the time before it.** -/
 structure StartsAt (r : (epbsSystem ep V).Run) (s : Start) : Prop where
@@ -67,6 +76,20 @@ structure SleepyFrom (r : (epbsSystem ep V).Run) (s : Start) : Prop where
     ((epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r))
     (epbsContract ep).params.θ 0 ((epbsSystem ep V).cDur (epbsContract ep) r)
     ((epbsSystem ep V).committeeAheadDur (epbsContract ep) r) (4 * r.1.ΔAC * s.slot) r.2.horizon
+
+/-- **A read of a ready validator from the start on**: after the update of the start's slot, it covers
+the block of the start, and if it is below the validator's record, then that record was confirmed
+from the start on. -/
+structure ReadFrom (r : (epbsSystem ep V).Run) (s : Start) (y : V) (i : Nat) : Prop where
+  ready : ReadyCut r y i
+  past : s.slot = 0 ∨ 4 * r.1.ΔAC * s.slot + 6 * r.1.ΔAC < r.2.cutTime i
+  above : RunExtends r s.node (confirmedReadAtCut r y i)
+  record : ∀ j p m, j < i →
+    SlottedConfirmation r y j p m (Reads.atCut r y i).node.ac.latestConfirmed →
+    RunExtends r (confirmedReadAtCut r y i) (Reads.atCut r y i).node.ac.latestConfirmed → s.slot ≤ m
+
+theorem ReadFrom.honest {r : (epbsSystem ep V).Run} {s : Start} {y : V} {i : Nat}
+    (h : ReadFrom r s y i) : HonestCut r y i := ⟨h.ready.1, h.ready.2.1⟩
 
 /-- The network is synchronous by the HEAD deadline of every slot from the start on. -/
 theorem SleepyFrom.gst_le_deadline {r : (epbsSystem ep V).Run} {s : Start} (h : SleepyFrom r s)

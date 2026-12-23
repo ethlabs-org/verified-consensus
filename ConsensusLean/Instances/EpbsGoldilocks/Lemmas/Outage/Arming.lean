@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
@@ -879,7 +880,7 @@ theorem regular_head_retained {b₀ : Time} (hv : (epbsSystem ep V).Valid r)
     (hj : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j) :
     ∃ d ≤ deadline r y j (evtTime r i) r.1.ΔAC, RetainedBefore e.acPre (.head v) d := by
   obtain ⟨use, hu, k, _, _, hkj, _, _, _, hr⟩ :=
-    pre.message x i (.head v) hx hs hi y j 0 e ℓ hy he hcut hb hj
+    pre.served hx hs hi hy he hcut hb hj
   obtain rfl := Option.some.inj (hu.symm.trans he)
   have hle : k ≤ j := hkj.elim Nat.le_of_lt (fun h => h.1.le)
   exact ⟨_, Family.deadline_mono hv hle _ _, hr hc⟩
@@ -957,8 +958,8 @@ theorem oldEnvelope_retained_before_deadline {x y : V} {i j q : Nat} {b₀ T w :
     cases h : lastRestart r y j with
     | none => exact add_le_add_left (hiT.trans (le_max_left ..)) _
     | some u => exact add_le_add_left (max_le_max hiT (restart u h)) _
-  obtain ⟨use', hu', k, _, _, hk, _, _, _, hretain⟩ := pre.message x i (.envelope P) hx hsrc hi
-    y j q use consumes.choose honest huse consumes.choose_spec.1 (hd.trans hstop) (hd.trans hcall)
+  obtain ⟨use', hu', k, _, _, hk, _, _, _, hretain⟩ := pre.served hx hsrc hi
+    honest huse consumes.choose_spec.1 (hd.trans hstop) (hd.trans hcall)
   obtain rfl : use' = use := Option.some.inj (hu'.symm.trans huse)
   obtain ⟨u, hu, hmem⟩ := hretain consumes
   have hkj : k ≤ j := hk.elim Nat.le_of_lt (fun h => h.1.le)
@@ -988,7 +989,7 @@ theorem oldBlock_accepted_before_first_call (hv : (epbsSystem ep V).Valid r)
   have hq := (List.getElem?_eq_some_iff.mp huse).1
   have hF : (fgBeforeCall r y j 0).F = (Reads.atCut r y j).node.fg.F := by
     simp only [fgBeforeCall, List.take_zero, List.foldl_nil]
-  obtain ⟨k, p, a, hk, hlog, hcut, htime⟩ := pre.relay x i B hx hA hi y j 0 honest hq
+  obtain ⟨k, p, a, hk, hlog, hcut, htime⟩ := pre.accepted hx hA hi honest hq
     (hd.trans hstop) (hd.trans hcall) (hF ▸ ha)
   have hkj : k < j := hk.elim id fun h => (Nat.not_lt_zero _ h.2).elim
   have hke : k < r.2.events.length := by

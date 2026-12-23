@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Start
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Lemmas.Model.Laws
@@ -152,6 +153,42 @@ theorem readWindow_of_readyCut (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
     rw [evtTime_of_getElem he, evtTime_of_getElem hg'] at this
     change e.time ≤ updateTime r (m - 1) at this
     linarith
+
+/-- **The reader's clock at a ready cut after a read from the start on is past the start's slot.** -/
+theorem ReadFrom.clock_past (hv : (epbsSystem ep V).Valid r) {s₀ : Start} {y : V} {i k : Nat}
+    (hi : ReadFrom r s₀ y i) (hik : i ≤ k) (hk : ReadyCut r y k) :
+    s₀.Past r (Reads.atCut r y k).time := by
+  refine Start.past_iff.mpr ?_
+  rcases Nat.eq_zero_or_pos s₀.slot with h0 | h0
+  · exact .inl h0
+  have hΔ := r.1.ΔAC_pos
+  have hT : 4 * r.1.ΔAC * s₀.slot + 6 * r.1.ΔAC < r.2.cutTime k :=
+    (hi.past.resolve_left h0.ne').trans_le
+    (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono i k hik hk.1)
+  have h1 : (1 : Int) ≤ s₀.slot := by exact_mod_cast h0
+  obtain ⟨m, g, -, -, -, -, hmu, -, ht, -⟩ := readWindow_of_readyCut hv hk (by nlinarith)
+  have hm : s₀.slot ≤ m := by
+    by_contra! h
+    have h2 := slotStart_le (E := r.1) (Nat.succ_le_of_lt h)
+    unfold updateTime at hmu
+    push_cast at h2
+    linarith
+  refine .inr (le_trans ?_ ht)
+  have h2 := slotStart_le (E := r.1) (Nat.succ_le_succ hm)
+  unfold updateTime
+  push_cast at h2 ⊢
+  linarith
+
+/-- An event at or after a read from the start on is past the start's slot. -/
+theorem ReadFrom.event_past (hv : (epbsSystem ep V).Valid r) {s₀ : Start} {y : V} {i j : Nat}
+    (hi : ReadFrom r s₀ y i) (hij : i ≤ j) (hj : j < r.2.events.length) :
+    s₀.Past r (evtTime r j) := by
+  have h : r.2.cutTime i ≤ evtTime r j :=
+    ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono i (j + 1)
+      (hij.trans (Nat.le_succ j)) hj
+  refine Start.past_iff.mpr (hi.past.imp id fun ht => ?_)
+  push_cast
+  linarith [r.1.ΔAC_pos]
 
 end Consensus.EpbsGoldilocks
 

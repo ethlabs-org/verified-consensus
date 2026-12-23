@@ -289,11 +289,14 @@ private theorem regular_honest_supporter {n : Nat} {Φ : Frame n} {D : Declarati
     ⟨Finset.mem_image.mpr ⟨a, hh, rfl⟩, hf⟩), hx, hRoot⟩
 
 theorem RunExtends.trans {a b c : Node} (hab : RunExtends r a b) (hbc : RunExtends r b c) :
-    RunExtends r a c := by
-  obtain ⟨B, hB, hab⟩ := hab
-  obtain ⟨_, _, hbc⟩ := hbc
-  -- Refined edges depend on the honest tree, not the frame's final or viable heads.
-  exact ⟨B, hB, hab.trans hbc⟩
+    RunExtends r a c :=
+  -- refined edges depend on the honest tree, not the frame's final or viable heads
+  let ⟨B, hB, hab⟩ := hab; let ⟨_, _, hbc⟩ := hbc; ⟨B, hB, hab.trans hbc⟩
+
+/-- Compatibility with `x` passes down a refined extension. -/
+theorem CompatibleNodes.below (clean : CleanRun r) {x c d : Node} (h : CompatibleNodes r x c)
+    (hdc : RunExtends r d c) : CompatibleNodes r x d :=
+  h.elim (fun h => run_extends_total clean h hdc) fun h => Or.inr (hdc.trans h)
 
 /-- A slotted confirmation on the original run, through time `b` inclusive. -/
 def OriginBy (r : (epbsSystem ep V).Run) (b : Time) (s : Nat) (x : Node) : Prop :=
@@ -3082,13 +3085,6 @@ theorem read_extends_of_cover (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
     apply runExtends_of_frame hsub hF
     exact Confirmation.extends_deepest hTree hRoot hm hx
       (extends_total hRoot hx.2.1 (Confirmation.deepest_spec hm).1.2.1)
-
-/-- The two consequences of the Sleepy invariant used by the row reductions. -/
-structure SleepyInvariant (r : (epbsSystem ep V).Run) : Prop where
-  eventSafety : ∀ i x y, i ≤ r.2.events.length →
-    EventWithin r i x → EventWithin r i y → CompatibleNodes r x y
-  extension : ∀ y i j, i ≤ j → ReadyCut r y i → ReadyCut r y j →
-    RunExtends r (confirmedReadAtCut r y i) (confirmedReadAtCut r y j)
 
 end Consensus.EpbsGoldilocks
 

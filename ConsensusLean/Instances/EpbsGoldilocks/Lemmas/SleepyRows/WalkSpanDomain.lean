@@ -2,11 +2,11 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain
 
-/-! # The reader's domain on the whole span from the anchor to a node below an event
+/-! # The reader's domain on the whole span from the anchor to a node
 
 `headReadAtCut_extends_of_majority` asks for the walk's domain at every node `u` between the
-anchor and the target `x` (its `hDom` premise). At an honest cut of a Sleepy run, with `x` below
-an honest event, every such `u` other than `x` has an outgoing frame edge towards `x`: a bound
+anchor and the target `x` (its `hDom` premise). At an honest cut of a sleepy run, with `x` above the
+start and compatible with every node confirmed from it on, every such `u` other than `x` has an outgoing frame edge towards `x`: a bound
 child edge puts `u` in the domain (`walkPath_domain`); a status edge from a PENDING `u` leads to
 a resolved node of the same beacon, which is either `x` itself (whose beacon the terminal domain
 places in the viable tree) or the parent of a bound child edge towards `x` (`walkPath_viable`).
@@ -17,14 +17,13 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
-/-- **The walk's domain on the span to a node below an honest event**, given the terminal
+/-- **The walk's domain on the span to a node compatible with every confirmation**, given the terminal
 node's domain (the `hDom` premise of `headReadAtCut_extends_of_majority`). -/
-theorem walkSpan_domain (hrun : RunSleepy r) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {j : Nat} (hj : HonestCut r y j) {x z : Node} (hzE : EventWithin r j z)
-    (hxz : RunExtends r x z) (a : Node)
+theorem walkSpan_domain (sleepy : SleepyFrom r s₀) {y : V} {j : Nat} (hj : HonestCut r y j)
+    {x : Node} (hP : ∀ c, EventFrom r s₀ j c → CompatibleNodes r c x)
+    (hx : RunExtends r s₀.node x) (a : Node)
     (hterm : let L := Reads.atCut r y j
       let Φ := Goldilocks.Node.frame L.node
       AC.domain (Family.params L) L.node.ac Φ Φ.tree x) :
@@ -46,7 +45,7 @@ theorem walkSpan_domain (hrun : RunSleepy r) (hfr : AnchoredFrames r)
           simp only at hw'p hCr
           subst hw'p hCr
           obtain ⟨hB₁v, -⟩ :=
-            walkPath_viable hrun hfr hsafe hj hzE hxz B₁ hB₁ C hC _ hbind hw'x
+            walkPath_viable sleepy hj hP hx B₁ hB₁ C hC _ hbind hw'x
           exact ⟨B₁, hB₁v, hB₁r.trans hwr⟩
     obtain ⟨B', hB', hr⟩ := hv
     exact ⟨B', hB', hr.trans hBr, Or.inl hup⟩
@@ -57,7 +56,7 @@ theorem walkSpan_domain (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     obtain ⟨ur, us⟩ := u
     simp only at hBr hbind
     subst hBr
-    exact (walkPath_domain hrun hfr hsafe hj hzE hxz a B hB C hC us hbind hwx hau).1
+    exact (walkPath_domain sleepy hj hP hx a B hB C hC us hbind hwx hau).1
 
 end Consensus.EpbsGoldilocks
 

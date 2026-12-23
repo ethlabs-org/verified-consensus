@@ -40,6 +40,7 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 variable {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 private theorem toFrame_anc {sp : Goldilocks.AC.ACParams}
     {st : Goldilocks.Store sp.toParams (Header sp.n)} {B : Beacon sp.n} (hFB : st.Anc st.F B) :
@@ -84,8 +85,8 @@ open Classical in
 /-- **Sleepy's committee clause at any time of a slot**: fewer than half of the slot's committee
 is compromised by the clause's look-ahead `min (t + 5Δ) horizon`, for `t` in the slot and within
 the horizon (`committee_bound_capped` at an arbitrary time of the slot). -/
-theorem committee_half_at (hrun : RunSleepy r) (y : V) {m : Nat} {t : Time} (ht0 : 0 ≤ t)
-    (hlo : 4 * r.1.ΔAC * m ≤ t) (hhi : t < 4 * r.1.ΔAC * (m + 1 : Nat)) (hth : t ≤ r.2.horizon) :
+theorem committee_half_at (hrun : SleepyFrom r s₀) (y : V) {m : Nat} (hσ : s₀.slot ≤ m)
+    {t : Time} (hlo : 4 * r.1.ΔAC * m ≤ t) (hhi : t < 4 * r.1.ΔAC * (m + 1 : Nat)) (hth : t ≤ r.2.horizon) :
     2 * ((r.2.sel (.c1 m)).filter fun k =>
       ¬ r.2.point.HonestAt (r.2.key k) (min (t + 5 * r.1.ΔAC) r.2.horizon)).card <
       min (Fintype.card V) ep.headSeats := by
@@ -115,7 +116,7 @@ theorem committee_half_at (hrun : RunSleepy r) (y : V) {m : Nat} {t : Time} (ht0
   have hne : K.Nonempty := by
     rw [Finset.map_nonempty, ← Finset.card_pos, hcard]
     exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩)
-  have hc := hrun.sleepy.2.2 t ht0 hth (hK.symm ▸ hne)
+  have hc := hrun.committee t ((slotStart_le hσ).trans hlo) hth (hK.symm ▸ hne)
   simp only [le_refl, ↓reduceIte] at hc
   rw [hK] at hc
   have hla : ((epbsSystem ep V).pt r).lookAhead ((epbsSystem ep V).committeeAheadDur
@@ -160,18 +161,17 @@ theorem committee_half_at (hrun : RunSleepy r) (y : V) {m : Nat} {t : Time} (ht0
   omega
 
 /-- **`RecordLockSeed` on the Sleepy path.** -/
-theorem recordLockSeed_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
- : RecordLockSeed r := by
+theorem recordLockSeed_of_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+ : RecordLockSeed r s₀ := by
   rw [recordLockSeed_iff]
   intro y i hi j₀ q s hj₀ hS hopt x c hxc hres hnf
   have hv := hrun.clean.1
   have hnc := hrun.clean.2
-  have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
+  have hci : HonestCut r y i := hi.honest
   have hj1 : HonestCut r y (j₀ + 1) := honestCut_of_le hv (by omega) hci
   have hva : r.2.point.HonestAt y (evtTime r j₀) := hj1.2
-  have hdom := readDomainAlong_of_sleepy_le hrun hfr hsafe y i i le_rfl hi hi j₀ q s hj₀ hS
+  have hdom := readDomainAlong_of_sleepy_le hrun hsvc y i i le_rfl hi hi.ready j₀ q s hj₀ hS
     hxc hres j₀ le_rfl hj₀ hnf
   obtain ⟨e, he, ℓ, hℓ, hreg | ⟨hs, U, hU, hsel⟩⟩ := slottedConfirmation_iff.mp hS
   · -- a regular selection of slot `s` happens at `ts(s + 1) + 2Δ`, in slot `s + 1`
@@ -213,9 +213,9 @@ theorem recordLockSeed_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     rw [acCall_frame_eq_replay he hℓ] at hcΦ ⊢
     exact frame_extends_of_runExtends hinj hr hsub ⟨X, by
       rw [acCall_frame_eq_replay he hℓ] at hX; exact hX, hXr⟩ hcΦ hxc
-  have hD := writeDomain_of_sleepy hrun hfr hsafe hi hj₀ hS hxc hres hnf
+  have hD := writeDomain_of_sleepy hrun hsvc hi hj₀ hS hxc hres hnf
   -- the selection is stable: fewer than half of the committee is compromised by the look-ahead
-  have hjl : j₀ < r.2.events.length := lt_of_lt_of_le hj₀ hi.1
+  have hjl : j₀ < r.2.events.length := lt_of_lt_of_le hj₀ hi.ready.1
   have hth : evtTime r j₀ ≤ r.2.horizon :=
     ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon (j₀ + 1) hjl
   have h0 : (0 : Time) ≤ evtTime r j₀ := evtTime_nonneg hv j₀
@@ -227,7 +227,7 @@ theorem recordLockSeed_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     have := (ProtocolBlocks.ts_le_iff_le_slot sp h0 ((sp.slot (evtTime r j₀) + 1 : Nat) : Int)).mp
       (by change 4 * r.1.ΔAC * _ ≤ _; exact not_lt.mp hn)
     omega
-  have hHalf := committee_half_at hrun y h0 hlo hhi hth
+  have hHalf := committee_half_at hrun y (hs ▸ hi.record j₀ q s hj₀ hS hxc) hlo hhi hth
   have hd : evtTime r j₀ ≤ min (evtTime r j₀ + 5 * r.1.ΔAC) r.2.horizon :=
     le_min (by linarith [r.1.ΔAC_pos]) hth
   obtain ⟨l, hl, hf, hls, hle, hxl, -⟩ := optimistic_select_held_prefix_of_frames hv hnc he hℓ hva

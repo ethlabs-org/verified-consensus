@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 
@@ -28,19 +29,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- Compatibility with `x` passes down a refined extension. -/
-theorem CompatibleNodes.below (clean : CleanRun r) {x c d : Node} (h : CompatibleNodes r x c)
-    (hdc : RunExtends r d c) : CompatibleNodes r x d := by
-  rcases h with h | h
-  · exact run_extends_total clean h hdc
-  · exact Or.inr (RunExtends.trans' hdc h)
-where
-  RunExtends.trans' {a b c : Node} (hab : RunExtends r a b) (hbc : RunExtends r b c) :
-      RunExtends r a c := by
-    obtain ⟨B, hB, hab⟩ := hab
-    obtain ⟨_, _, hbc⟩ := hbc
-    exact ⟨B, hB, hab.trans hbc⟩
 
 /-- **The walk-input locks of an honest cast are compatible with an origin `x`.** -/
 theorem castLocks_compatible (clean : CleanRun r) {v : V} {j : Nat}

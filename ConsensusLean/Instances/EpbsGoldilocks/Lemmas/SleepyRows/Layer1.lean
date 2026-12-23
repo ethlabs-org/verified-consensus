@@ -3,12 +3,15 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullCoverProof
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 
 /-! # Sleepy layer 1 from its remaining fields
 
-`SleepyLayer1`'s event safety and directional read extension are the Sleepy invariant
-(`sleepyInvariant_of_sleepy`); the fields left as inputs are the anchored frames, output and
+`SleepyLayer1`'s event safety and directional read extension are the case of a sleepy run that
+starts at genesis (`sleepy_eventSafety`, `read_extension_of_sleepy`); the fields left as inputs are the anchored frames, output and
 source provenance and proposal coverage (`SleepyLayer1Rest`). -/
 
 public section
@@ -39,14 +42,24 @@ structure SleepyLayer1Rest : Prop where
 
 variable {ep V}
 
-/-- **`SleepyLayer1` from its remaining fields**: event safety is `sleepy_eventSafety` and read
-extension is the Sleepy invariant's (`sleepyInvariant_of_sleepy`). -/
+/-- **`SleepyLayer1` from its remaining fields**: a sleepy run starts at genesis
+(`RunSleepy.fromGenesis`). -/
 theorem sleepyLayer1_of_rest (h : SleepyLayer1Rest ep V) :
     AnyRule.SleepyLayer1 ep V where
   frames := h.frames
-  EventSafety := fun _ hrun hsvc hfr => sleepy_eventSafety hrun hsvc hfr
+  EventSafety := by
+    intro r hrun hsvc _ i x y _ hx hy
+    have from_genesis {z : Node} (hz : EventWithin r i z) : EventFrom r (.genesis ep) i z :=
+      have ⟨_, _, _, hj, hh, hz⟩ := hz
+      .of_past hrun.clean.1 hj hh hz (Start.past_iff.mpr (.inl rfl))
+    have ⟨v, j, p, _, hh, e, he, _⟩ := hx
+    exact hrun.fromGenesis.compatible hsvc (y := v) (k := j + 1) ⟨by
+      by_contra! h
+      simp [eventLog, List.getElem?_eq_none (Nat.le_of_lt_succ h)] at he, hh⟩
+      (from_genesis hx) (from_genesis hy)
   OutputProvenance := h.OutputProvenance
-  Extension := fun _ hrun hsvc hfr => (sleepyInvariant_of_sleepy hrun hsvc hfr).extension
+  Extension := fun _ hrun hsvc _ y i j hij hi =>
+    read_extension_of_sleepy hrun.fromGenesis hsvc y i j hij (.genesis hrun.clean.1 hi)
   SourceProvenance := h.SourceProvenance
   ProposalCoverage := h.ProposalCoverage
 

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadCoverProof
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -25,6 +26,7 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Classical in
 /-- A regular selection before the slot-1 update selects the pending genesis node. -/
@@ -132,16 +134,14 @@ private theorem early_record_genesis_or_optimistic (hv : (epbsSystem ep V).Valid
 open Classical in
 /-- Before the slot-1 update, either the finalized floor covers the earlier read or its
 slot-1/2 optimistic origin is covered by the same-slot lock or wildcard replay. -/
-theorem earlyReadCover_of_sameSlot (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    (hAt : ReadDomainAt r) (hFrame : ReadFrameAt r) (hSame : SameSlotCoverAt r) :
-    EarlyReadCover r := by
+theorem earlyReadCover_of_sameSlot (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    (hAt : ReadDomainAt r s₀) (hFrame : ReadFrameAt r s₀) (hSame : SameSlotCoverAt r s₀) :
+    EarlyReadCover r s₀ := by
   rw [earlyReadCover_iff]
   intro y i k hik hi hk hE
   have hv := hrun.clean.1
-  have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
+  have hci : HonestCut r y i := hi.honest
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
   let x := confirmedReadAtCut r y i
   let L := Reads.atCut r y k
@@ -157,7 +157,7 @@ theorem earlyReadCover_of_sameSlot (hrun : RunSleepy r)
     exact (noFloor (htip ▸ hself)).elim
   have hxcR := runExtends_of_honestCut hv hci hxc
   have hEi := (cutTime_le hv hik hk.1).trans_lt hE
-  rcases early_record_genesis_or_optimistic hv (y := y) hi.1 hEi with
+  rcases early_record_genesis_or_optimistic hv (y := y) hi.ready.1 hEi with
     hgen | ⟨j, hj, q, s, hs₁, -, hopt, hS⟩
   · exfalso
     have hFmem := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y i)).2.2.2
@@ -178,9 +178,10 @@ theorem earlyReadCover_of_sameSlot (hrun : RunSleepy r)
         (Reads.atCut r y i).node.ac.latestConfirmed := by rw [hFeq, hGr, hgen]
     exact noFloor (hgf ▸ hxcR)
   refine Or.inr ?_
-  have hcE : EventWithin r k (Reads.atCut r y i).node.ac.latestConfirmed :=
-    ⟨y, j, q, by omega, (honestCut_of_le hv (Nat.succ_le_of_lt hj) hci).2,
-      confirmedEvent_iff_exists_slot.mpr ⟨s, hS⟩⟩
+  have hP : ∀ z, EventFrom r s₀ k z → CompatibleNodes r z x :=
+    fun z hz => hrun.compatible_of_le hsvc hck (eventFrom_iff.mpr (.inr ⟨y, j, q, s, hj.trans_le hik,
+      (honestCut_of_le hv (Nat.succ_le_of_lt hj) hci).2, hi.record j q s hj hS hxcR, hS⟩)) hxcR hz
+  have hpast := hi.clock_past hv hik hk
   obtain ⟨hxΦ, hsplit⟩ := readFrameAt_iff.mp hFrame y i k hik hi hk j q s hj hS hF
   have hterm := readDomainAt_iff.mp hAt y i k hik hi hk hF
   have hsl : (Family.params L).slot L.time ≤ s + 1 := by
@@ -193,13 +194,13 @@ theorem earlyReadCover_of_sameSlot (hrun : RunSleepy r)
     linarith [r.1.ΔAC_pos]
   rcases sameSlotCoverAt_iff.mp hSame y i k hik hi hk j q s hj hS hopt hsl hF with
     ⟨l₀, hl₀, hexp, hroot, hxl⟩ | hwild
-  · exact headRead_extends_of_lock hrun hsvc hfr hsafe hck hcE hxcR hxΦ
+  · exact headRead_extends_of_lock hrun hck hP hpast hxΦ
       ⟨hl₀, hexp, hroot, hxl⟩ hterm
   obtain ⟨-, hR, -, -⟩ := rawFrame_wellFormed r y k
-  have hdom := walkSpan_domain hrun hfr hsafe hck hcE hxcR
+  have hdom := walkSpan_domain hrun hck hP hi.above
     (AC.anchor (Family.params L) L.node.ac Φ L.time) hterm
-  refine headReadAtCut_extends_of_wildcardCover ⟨anchor_comparable_atCut_raw r hrun hsvc hfr
-    hsafe hck le_rfl hk.1 hxΦ hcE hxcR L.time, hdom, fun C hC st hst hac hcx => ?_, hwild⟩
+  refine headReadAtCut_extends_of_wildcardCover ⟨anchor_comparable_atCut_raw hrun hck hxΦ hP hpast,
+    hdom, fun C hC st hst hac hcx => ?_, hwild⟩
   refine ⟨hsplit C hC st hst hcx, fun _ hfull => ?_⟩
   subst hfull
   obtain ⟨B, hB, hBr, hp | ⟨hready, -⟩⟩ := hdom _ hac hcx

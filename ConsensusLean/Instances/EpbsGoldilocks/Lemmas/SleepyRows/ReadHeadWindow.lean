@@ -27,20 +27,21 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Classical in
 /-- **The raw head at a read in the slot-`m` update window covers a node below an event.** -/
-theorem headRead_extends_of_update_window (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
+theorem headRead_extends_of_update_window (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
     {y : V} {g m k : Nat} {u : Time}
     (hk : r.2.events[g]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
       (updateTime r m))
     (hgk : g < k) (hkl : k ≤ r.2.events.length) (hku : r.2.cutTime k ≤ u)
-    {x c : Node} (hcE : EventWithin r k c) (hxc : RunExtends r x c)
+    {x : Node} (hP : ∀ c, EventFrom r s₀ k c → CompatibleNodes r c x)
+    (hsx : RunExtends r s₀.node x) (hσ : s₀.slot ≤ m + 1)
+    (hpast : s₀.Past r (Reads.atCut r y k).time)
     (hFg : RunExtends r ⟨(Reads.atCut r y g).node.fg.F.root, .pending⟩ x)
     (hxΦ : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, X.root = x.root)
     (hsplit : ∀ C ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, ∀ st, st ≠ .pending →
@@ -59,7 +60,7 @@ theorem headRead_extends_of_update_window (hrun : RunSleepy r)
   let Φ := Goldilocks.Node.frame L.node
   have hcut : HonestCut r y k := ⟨hkl, fun hf => hy.2.2.1 (r.2.faultyAt_mono hku hf)⟩
   obtain ⟨-, hR, -, -⟩ := rawFrame_wellFormed r y k
-  have hdom := walkSpan_domain hrun hfr hsafe hcut hcE hxc (AC.anchor sp L.node.ac Φ L.time) hterm
+  have hdom := walkSpan_domain hrun hcut hP hsx (AC.anchor sp L.node.ac Φ L.time) hterm
   obtain ⟨hW, hs⟩ := scoreView_eq (sp := sp) L.node.ac Φ (t := L.time) (m := m)
     (by
       have : sp.ts ((m + 1 : Nat) : Int) + 2 * sp.Δ = updateTime r m := by
@@ -71,8 +72,8 @@ theorem headRead_extends_of_update_window (hrun : RunSleepy r)
         change 4 * r.1.ΔAC * ((m + 2 : Nat) : Int) + 2 * r.1.ΔAC = _
         unfold updateTime; push_cast; linarith
       rw [this]; exact htime.2)
-  refine headReadAtCut_extends_of_majority ⟨anchor_comparable_atCut_raw r hrun hsvc hfr hsafe
-    hcut le_rfl hkl hxΦ hcE hxc L.time, hdom, fun C hC st hst hac hcx => ?_, ?_⟩
+  refine headReadAtCut_extends_of_majority ⟨anchor_comparable_atCut_raw hrun hcut hxΦ hP hpast, hdom,
+    fun C hC st hst hac hcx => ?_, ?_⟩
   · -- the split is older than the walk's slot, and a FULL split's payload is held
     refine ⟨hsplit C hC st hst hcx, fun _ hfull => ?_⟩
     subst hfull
@@ -84,7 +85,7 @@ theorem headRead_extends_of_update_window (hrun : RunSleepy r)
     exact ⟨P, hP, hPB⟩
   · -- an honest majority above `x` in the score view
     obtain ⟨Hs, hHs, hmaj, hvote⟩ :=
-      read_majority hrun hsvc hk hy hdu hud hjoin hgk hkl hku hFg hxΦ hheads
+      read_majority hrun hsvc hσ hk hy hdu hud hjoin hgk hkl hku hFg hxΦ hheads
     rw [hW]
     refine ⟨Hs, hHs, ?_, fun v hv => ?_⟩
     · change (State.headView (Reads.atCut r y k).node.ac
@@ -102,12 +103,9 @@ frame, whose target is above a frame node `x` below an honest event, with `x` in
 domain. The deepest domain clip of `l₀` is live and above `x` (`AC.exists_live`); the anchor is
 comparable with `x` (`anchor_comparable_atCut_raw`), so it is above `x`
 (`AC.extends_anchor_of_comparable`), and the output head is above the anchor. -/
-theorem headRead_extends_of_lock (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
-    (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {k : Nat} (hcut : HonestCut r y k) {x c : Node} (hcE : EventWithin r k c)
-    (hxc : RunExtends r x c)
+theorem headRead_extends_of_lock (hrun : SleepyFrom r s₀) {y : V} {k : Nat} (hcut : HonestCut r y k) {x : Node}
+    (hP : ∀ c, EventFrom r s₀ k c → CompatibleNodes r c x)
+    (hpast : s₀.Past r (Reads.atCut r y k).time)
     (hxΦ : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, X.root = x.root)
     {l₀ : Lock}
     (hlock : let L := Reads.atCut r y k
@@ -121,8 +119,8 @@ theorem headRead_extends_of_lock (hrun : RunSleepy r) (hsvc : ACServiceBefore r 
   obtain ⟨hTree, hR, hF, -⟩ := rawFrame_wellFormed r y k
   obtain ⟨hl₀, hexp, hroot, hxl⟩ := hlock
   obtain ⟨l, hl, -, -, -, hxl'⟩ := AC.exists_live hTree hR hl₀ hexp hroot hterm hxl
-  exact (AC.extends_anchor_of_comparable hTree hR (anchor_comparable_atCut_raw r hrun hsvc hfr
-    hsafe hcut le_rfl hcut.1 hxΦ hcE hxc (Reads.atCut r y k).time) hl hxl').trans
+  exact (AC.extends_anchor_of_comparable hTree hR (anchor_comparable_atCut_raw hrun hcut hxΦ
+    hP hpast) hl hxl').trans
     (outputHead_extends_anchor hF)
 
 end Consensus.EpbsGoldilocks

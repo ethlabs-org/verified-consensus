@@ -1897,6 +1897,50 @@ theorem headExtends : ∀ (r : (epbsSystem ep V).Run) (s₀ : Start), SleepyFrom
     (Nat.lt_succ_self j)
     (honestHeadAt_iff.mpr ⟨hj, hw, e, he, ℓ, hcut, hem⟩) hslot
 
+section Start
+
+variable (sleepy : SleepyFrom r s₀) (svc : ACService r s₀.gst r.2.horizon)
+include sleepy svc
+
+/-- **Nodes confirmed from the start on are compatible**, in a run with an honest cut. -/
+theorem SleepyFrom.compatible {y : V} {k : Nat} (hk : HonestCut r y k) {i j : Nat} {x z : Node}
+    (hx : EventFrom r s₀ i x) (hz : EventFrom r s₀ j z) : CompatibleNodes r x z :=
+  sleepy_eventSafety sleepy svc ⟨_, honestBlocks_of_cut sleepy.clean.1 hk
+    (Goldilocks.Store.cache_invariants _ _ _ _
+      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1).1⟩ (max i j) x z
+    (hx.mono (le_max_left _ _)) (hz.mono (le_max_right _ _))
+
+/-- A node below one confirmed from the start on is compatible with all of these. -/
+theorem SleepyFrom.compatible_of_le {y : V} {k : Nat} (hk : HonestCut r y k) {i j : Nat}
+    {b x z : Node} (hz : EventFrom r s₀ j z) (hbz : RunExtends r b z) (hx : EventFrom r s₀ i x) :
+    CompatibleNodes r x b :=
+  (sleepy.compatible svc hk hx hz).below sleepy.clean hbz
+
+/-- Every honest HEAD of a slot after an origin's extends it. -/
+theorem SleepyFrom.origin_le_vote {s : Nat} {x : Node} (hx : OriginFrom r s₀ s x)
+    {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j) (hs : s < a.slot) :
+    RunExtends r x a.target := by
+  obtain ⟨q, hq, hqa, hw⟩ := emittedAt_iff.mp ha
+  obtain ⟨p, hp⟩ := honestHeadAt_of_recorded sleepy.clean.1 hq hqa hw
+  exact (sleepy_votesBefore sleepy svc (j + 1)).extends hx (Nat.lt_succ_self j) hp hs
+
+/-- Every honest HEAD of a slot after a confirmation's extends the confirmed node (`headExtends`). -/
+theorem SleepyFrom.confirmed_le_vote {y : V} {i p s : Nat} {x : Node}
+    (hy : r.2.point.HonestAt y (evtTime r i)) (hs₀ : s₀.slot ≤ s)
+    (hx : SlottedConfirmation r y i p s x) {a : HeadVote (Fintype.card V)} {j : Nat}
+    (ha : EmittedAt r a j) (hs : s < a.slot) : RunExtends r x a.target :=
+  have hi := hx.event_lt_length
+  sleepy.origin_le_vote svc (originFrom_iff.mpr ⟨hs₀, .inl (originBy_iff.mpr ⟨y, i, p, hi,
+    ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r sleepy.1.1).cutTime_le_horizon (i + 1)
+      hi, hy, hx⟩)⟩) ha hs
+
+/-- Every honest HEAD from the slot of the start on extends its block. -/
+theorem SleepyFrom.start_le_vote {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
+    (hs : s₀.slot ≤ a.slot) : RunExtends r s₀.node a.target :=
+  hs.lt_or_eq.elim (sleepy.origin_le_vote svc .start ha) fun h => sleepy.start.votes a j ha h.symm
+
+end Start
+
 end Consensus.EpbsGoldilocks
 
 end

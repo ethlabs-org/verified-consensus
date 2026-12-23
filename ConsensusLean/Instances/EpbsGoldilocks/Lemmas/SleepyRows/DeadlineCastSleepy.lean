@@ -360,21 +360,21 @@ theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
 
 variable (ep V) in
 /-- **A Sleepy supplier of a deadline family**: the family holds for every ready, held proposal
-of a Sleepy run served through its horizon with anchored frames. -/
+after the start of a sleepy run served through its horizon. -/
 def SleepyDeadlineFamily
     (F : (r : (epbsSystem ep V).Run) → Nat → Beacon (Fintype.card V) → Prop) : Prop :=
-  ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+  ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+    ACService r st.gst r.2.horizon →
+    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
     r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) → F r i B
 
 theorem sleepyDeadlineFamily_iff
     {F : (r : (epbsSystem ep V).Run) → Nat → Beacon (Fintype.card V) → Prop} :
     SleepyDeadlineFamily ep V F ↔
-  ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+  ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+    ACService r st.gst r.2.horizon →
+    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
     r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) → F r i B := Iff.rfl
 
@@ -386,24 +386,24 @@ theorem deadlineCast_of_sleepy
     (viable : SleepyDeadlineFamily ep V DeadlineViable)
     (score : SleepyDeadlineFamily ep V DeadlineScoreAgree)
     (replay : SleepyDeadlineFamily ep V DeadlineReplayCompare) :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+    ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+      ACService r st.gst r.2.horizon →
+      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
       DeadlineCastInputsSubset r i B := by
-  intro r hrun hsvc hfr i B hB hready hhold
+  intro r st hrun hsvc i B hB hslot hready hhold
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
     rw [← proposed_time hB]
     exact hhold
-  have hm := mem r hrun hsvc hfr hB hready hhold
-  have hw := witness r hrun hsvc hfr hB hready hhold
-  have ho := oldTree r hrun hsvc hfr hB hready hhold
-  have hvi := viable r hrun hsvc hfr hB hready hhold
-  have hs := score r hrun hsvc hfr hB hready hhold
-  have hrp := replay r hrun hsvc hfr hB hready hhold
+  have hm := mem r st hrun hsvc hB hslot hready hhold
+  have hw := witness r st hrun hsvc hB hslot hready hhold
+  have ho := oldTree r st hrun hsvc hB hslot hready hhold
+  have hvi := viable r st hrun hsvc hB hslot hready hhold
+  have hs := score r st hrun hsvc hB hslot hready hhold
+  have hrp := replay r st hrun hsvc hB hslot hready hhold
   have hv := hrun.1.1
   have hpos := proposed_slot_pos hB
   have parts : ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V))

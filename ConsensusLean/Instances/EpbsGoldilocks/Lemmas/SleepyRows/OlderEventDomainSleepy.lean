@@ -167,13 +167,6 @@ theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
     exact hsam
   exact proposalRead_readyPayload hC hpos (readyPayload_persist hv hji hil.le hR)
 
-/-- Viability survives erasure. -/
-private theorem viableTree_erase' {n : Nat} {Φ : Frame n} {B : Beacon n}
-    (h : B ∈ Φ.viableTree Φ.tree) :
-    eraseBlock B ∈ (eraseFrame Φ).viableTree (eraseFrame Φ).tree := by
-  obtain ⟨hB, hFB, W, hW, hWv, hBW⟩ := h
-  exact ⟨⟨B, hB, rfl⟩, anc_erase hFB, eraseBlock W, ⟨W, hW, rfl⟩, ⟨W, hWv, rfl⟩, anc_erase hBW⟩
-
 /-- Run ancestry between blocks of an honest cut store is store ancestry. -/
 private theorem cutAnc_of_run' (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {y : V} {k : Nat} (hk : HonestCut r y k)

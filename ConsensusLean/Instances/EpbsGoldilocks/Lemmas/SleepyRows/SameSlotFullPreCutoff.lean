@@ -115,6 +115,7 @@ theorem inbound_select_lock (self : Fin sp.n) {A : State sp.n} {Ψ : Frame sp.n}
 end AC
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 /-- **The payload pools along an event's log**: the first entry starts from the cut's pools, each
 entry starts from the previous entry's result, and the next cut ends with the last result. -/
@@ -153,10 +154,9 @@ selection on in which `c` is ready holds a fast lock of slot `s`, expiring no ea
 HEAD's optimistic step); a later call first making `c` ready is a message call
 (`AC.step_payload`) whose selection `hre` re-pushes it; every other call keeps it
 (`armed_lock_call`, the domain from `readDomainAlong_of_sleepy_ready`). -/
-theorem preCutoff_lock_of_reselect (hrun : RunSleepy r) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)
+theorem preCutoff_lock_of_reselect (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadFrom r s₀ y i) (hk : ReadyCut r y k)
     {j₀ q s : Nat} (hj₀ : j₀ < i)
     (hS : SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed)
     (hx : confirmedReadAtCut r y i = (Reads.atCut r y i).node.ac.latestConfirmed)
@@ -224,7 +224,7 @@ theorem preCutoff_lock_of_reselect (hrun : RunSleepy r) (hfr : AnchoredFrames r)
       AC.domain (Family.params (Reads.atCut r y j)) A' (eraseFrame ℓ.frame)
         (eraseFrame ℓ.frame).tree (confirmedReadAtCut r y i) :=
     fun j p e ℓ h1 h2 h3 he hc A' hA' hR =>
-      readDomainAlong_of_sleepy_ready hrun hfr hsafe y i k hik hi hk j₀ q s hj₀ hS hxcR j h1 h2
+      readDomainAlong_of_sleepy_ready hrun hsvc y i k hik hi hk j₀ q s hj₀ hS hxcR j h1 h2
         (hnf (j + 1) (by omega)) p e he h3 ℓ hc A' hA'
         (fun _ _ => rdyB j p e ℓ h2 he hc A' hR)
   -- a call frame's ancestry, in the run
@@ -469,11 +469,9 @@ support cutoff, the same-slot FULL record is covered by its lock (`preCutoff_loc
 The record was selected optimistically (a regular selection is in the next slot), every call of
 the reader from the selection to the read cut is in slot `s`, and the record's payload, ready at
 `i` (the read's head walk passes `⟨X, FULL⟩`), stays ready. -/
-theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
-    (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)
+theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadFrom r s₀ y i) (hk : ReadyCut r y k)
     {j₀ q s : Nat} (hj₀ : j₀ < i)
     (hS : SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed)
     (hopt : s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀))
@@ -503,7 +501,7 @@ theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
   have hv := hclean.1
   have hnc := hclean.2
   have hΔ := r.1.ΔAC_pos
-  have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
+  have hci : HonestCut r y i := hi.honest
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
   have hFk : ¬ RunExtends r (confirmedReadAtCut r y i)
       ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ := hF
@@ -512,7 +510,7 @@ theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
     fun h => hFk (floor_mono hclean hik hck h)
   -- the record's payload is ready at `i`, hence at `k`
   obtain ⟨X, hXv, hXr, hcase⟩ :=
-    readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hfr hsafe) y i i le_rfl hi hi hFi
+    readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hsvc) y i i le_rfl hi hi.ready hFi
   have hXi : ReadyPayload X (Reads.atCut r y i).node.ac.holds
       (Reads.atCut r y i).node.ac.sampled id := by
     rcases hcase with hp | ⟨hr, -⟩
@@ -586,7 +584,7 @@ theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
       ((s : Int) + 1)).mpr (by omega)
     change 4 * r.1.ΔAC * ((s : Int) + 1) ≤ _ at this
     linarith
-  obtain ⟨l, hl, -, hls, hle, hxl⟩ := preCutoff_lock_of_reselect hrun hfr hsafe hik hi hk hj₀ hS
+  obtain ⟨l, hl, -, hls, hle, hxl⟩ := preCutoff_lock_of_reselect hrun hsvc hik hi hk hj₀ hS
     hx hsl hcall_s hFk hXH hXr hXk hsel₀
     fun j p e ℓ m h1 h2 h3 he hc hcall => hre j p e ℓ m h1 h2 h3 he hc hcall hXH hXr
   -- the lock at the read cut, in the read frame
@@ -594,7 +592,7 @@ theorem sameSlotFull_cover_before_cutoff_of_reselect (hrun : RunSleepy r)
   have hsubk : (Reads.atCut r y k).node.fg.tree ⊆ HonestBlocks r :=
     fun _ h => store_subset_honestBlocks hv hck.1 hck.2 h
   have hzS := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).2.2.1 _ hl
-  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hfr hsafe)
+  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hsvc)
     y i k hik hi hk hF
   have hxΦ : ∃ X ∈ Φ.tree, X.root = (confirmedReadAtCut r y i).root :=
     ⟨B, Goldilocks.Frame.viableTree_subset hB, hBr⟩
@@ -610,10 +608,9 @@ read cut by its lock. The re-selection at the first call making the record ready
 restart after `ts(s)` would leave the reader's clock past `ts(s) + 2Δ` at the ready cut), the
 call is in slot `s` before its cutoff, the record's beacon is in the call frame, and fewer than
 half of the committee is compromised (`committee_half_at`). -/
-theorem sameSlotFull_cover_before_cutoff (hrun : RunSleepy r) (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadyCut r y i) (hk : ReadyCut r y k)
+theorem sameSlotFull_cover_before_cutoff (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadFrom r s₀ y i) (hk : ReadyCut r y k)
     {j₀ q s : Nat} (hj₀ : j₀ < i)
     (hS : SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed)
     (hopt : s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀))
@@ -630,7 +627,7 @@ theorem sameSlotFull_cover_before_cutoff (hrun : RunSleepy r) (hfr : AnchoredFra
       Extends Φ (confirmedReadAtCut r y i) l₀.target) ∨
     ReadWildcardCover r y k (confirmedReadAtCut r y i) := by
   intro L Φ
-  refine Or.inl (sameSlotFull_cover_before_cutoff_of_reselect hrun hfr hsafe hik hi hk hj₀ hS
+  refine Or.inl (sameSlotFull_cover_before_cutoff_of_reselect hrun hsvc hik hi hk hj₀ hS
     hopt hx hfull hF hpre ?_)
   intro X j p e ℓ m h1 h2 h3 he hc hcall hXH hXr _ _ hnR hRU
   have hclean := hrun.clean
@@ -729,7 +726,7 @@ theorem sameSlotFull_cover_before_cutoff (hrun : RunSleepy r) (hfr : AnchoredFra
   have hinjH : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
   have hG : ∃ B ∈ (eraseFrame ℓ.frame).tree, B.root = (confirmedReadAtCut r y i).root := by
-    have hd := readDomainAlong_of_sleepy_ready hrun hfr hsafe y i k hik hi hk j₀ q s hj₀ hS hxcR
+    have hd := readDomainAlong_of_sleepy_ready hrun hsvc y i k hik hi hk j₀ q s hj₀ hS hxcR
       j h1 h2 hnf p e he (fun h => (h3 h).le) ℓ hc _ (AC.receive_growsPayload m)
       (fun _ _ B hB hBr => by
         rw [acCall_frame_eq_replay he hc] at hB
@@ -765,7 +762,8 @@ theorem sameSlotFull_cover_before_cutoff (hrun : RunSleepy r) (hfr : AnchoredFra
       ((sp₀.slot (evtTime r j₀) + 1 : Nat) : Int)).mp
       (by change 4 * r.1.ΔAC * _ ≤ _; exact not_lt.mp hn)
     omega
-  have hHalf := committee_half_at hrun y hs0 hlo hhi hth₀
+  have hHalf := committee_half_at hrun y
+    (hopt ▸ hi.record j₀ q s hj₀ hS hxcR) hlo hhi hth₀
   have hthj : evtTime r j ≤ r.2.horizon :=
     ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon (j + 1) hjl
   have hd : evtTime r j ≤ min (evtTime r j₀ + 5 * r.1.ΔAC) r.2.horizon :=
