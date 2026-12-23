@@ -17,7 +17,7 @@ validator sets](#changing-validator-sets).
 | What does a correct protocol guarantee? | `Spec/Correct.lean`, then `Spec/Occurs.lean`; in prose: [`definition.md`](definition.md) |
 | What is an execution? | `Spec/Model/Run.lean`; `Spec/Model/Conditions.lean` for the rules a run follows |
 | What is Goldilocks? | `Instances/Goldilocks/Family.lean`, then the rules in `Instances/Goldilocks/Spec/` |
-| What is claimed about Goldilocks? | `Instances/Goldilocks/Statements/Obligations.lean` |
+| What is claimed about Goldilocks? | `Instances/Goldilocks/Statements/Correct.lean` |
 | What is ePBS, and what is claimed about it? | `Instances/EpbsGoldilocks/Spec/Family.lean`, `Instances/EpbsGoldilocks/Statements/Correct.lean` |
 | Where is that proved? | `Proofs/Growing/Obligations/Main.lean` for Goldilocks and `Proofs/Correct/Main.lean` for ePBS, each in its instance's folder |
 
@@ -33,10 +33,9 @@ decides: a few neighbouring rows interleave, for example the Goldilocks and the 
 |---|---|
 | `Spec/{Problem,Model,Blocks}`, `Spec/{Correct,Occurs}.lean` | **Trusted.** What a run is, and what a correct protocol guarantees. Names no block format. |
 | `ProtocolBlocks/Spec` | **Trusted.** The block format and signing roles that slot-based protocols share. |
-| `Spec/Shape` | **Trusted.** Chain shapes, a generic way to describe a slot-based protocol. |
-| `Milestones` | Generic statements that no certified statement reads, with their vocabulary. Not trusted. `CorrectProtocol.lean` is the older, system-level definition of a correct protocol, and `Review.lean` states that a chain shape meeting its obligations meets it. |
+| `Milestones` | Generic statements that no certified statement reads, with their vocabulary. Not trusted. `System.lean` has abstract systems of runs and their regimes, `CorrectProtocol.lean` the older definition of a correct protocol over them, `Shape/` the chain shapes, a generic way to describe a slot-based protocol, and `Review.lean` states that a chain shape meeting its obligations is correct in that sense. |
 | `Lemmas`, `Proofs`, `Main.lean` | Proofs about any protocol or any chain shape. |
-| `Instances/<P>/Spec`, `Instances/<P>/Statements`; for Goldilocks also `Family`, `AsChainShape` and `NodeAsChainShape` | **Protected:** a reader of the claims relies on them. The rules of protocol `<P>`, and what is claimed about it. |
+| `Instances/<P>/Spec`, `Instances/<P>/Statements`; for Goldilocks also `Family` | **Protected:** a reader of the claims relies on them. The rules of protocol `<P>`, and what is claimed about it. |
 | `Instances/<P>/Milestones`, `Instances/Goldilocks/Results` | Statements used inside the proofs, and their vocabulary. Not trusted. |
 | `ProtocolBlocks/{Lemmas,Milestones,Proofs}` | Proofs about the finality gadget, the frame and the node that Goldilocks and ePBS share. |
 | `Instances/<P>/Lemmas` | The proofs about protocol `<P>`. |
@@ -63,8 +62,8 @@ of an instance of a non-`Prop` class anyway, and the checker does not flag those
 `Spec/` has one folder per part of the protocol: `Common` (blocks, parameters), `FG` (finality gadget), `Frame.lean`
 (the block tree that the finality gadget hands to the available chain), `AC` (available chain), `Node` (both
 together), `Run` (a run of the node), and `Engine` (messages, signing roles, and the steps the execution model runs).
-`Family.lean` states the protocol directly, and the headline is about that. `AsChainShape.lean` states it again as a
-chain shape, which the endpoint `MeetsObligations` and the proofs use.
+`Family.lean` states the protocol directly, and the headline is about that. `Milestones/AsChainShape.lean` states it again
+as a chain shape. The proofs use that form, and so does `MeetsObligations`, the milestone statement they go through.
 
 The folders of `Lemmas/` build on each other in this order:
 
@@ -74,7 +73,7 @@ The folders of `Lemmas/` build on each other in this order:
 | `Compose` | The node: both parts together, over a run of the node |
 | `Healing` | What holds some time after the network becomes synchronous |
 | `Simulation` | Every engine run is a run of the node |
-| `Obligations` | Coefficients and services that the endpoint needs |
+| `Obligations` | Coefficients and services that the proof of `MeetsObligations` needs |
 | `Generic` | Results about healing and sleepy participation for any available chain on this node |
 | `Growing/<subject>` | Runs in which the set of faulty validators grows. The certified statements use these. |
 

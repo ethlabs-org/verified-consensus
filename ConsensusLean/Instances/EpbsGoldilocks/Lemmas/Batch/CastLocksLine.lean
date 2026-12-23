@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSupporter

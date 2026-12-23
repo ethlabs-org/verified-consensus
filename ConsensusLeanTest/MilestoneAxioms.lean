@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Inductio
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.BlockAgreement
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
+public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
@@ -25,9 +26,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCh
 
 /-! # Proved Goldilocks milestones (not certified)
 
-The finished Goldilocks milestones other than the obligations endpoint, each a theorem whose
-statement is the milestone definition itself (`Instances/Goldilocks/Milestones/Statements`),
-proved by its milestone proof. None is a Challenge statement (`docs/decisions.md` §"Trusted surface
+The finished Goldilocks milestones, each a theorem whose statement is the milestone definition
+itself (`Instances/Goldilocks/Milestones/Statements`), proved by its milestone proof. None is a Challenge statement (`docs/decisions.md` §"Trusted surface
 and Challenge scope"). These named theorems keep each one proved: check.sh step 3b gates their
 closure (no unfinished proof, no other axiom), and the pins below fail on a new axiom. -/
 
@@ -35,6 +35,10 @@ closure (no unfinished proof, no other axiom), and the pins below fail on a new 
 -- than 100 columns.
 set_option linter.style.whitespace false
 set_option linter.style.longLine false
+
+/-- Goldilocks meets the obligations of a chain shape. -/
+theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations :=
+  Consensus.Goldilocks.Growing.meets_obligations
 
 /-- Goldilocks M₁, FG safety. -/
 theorem Consensus.Goldilocks.FG.fGSafety : Consensus.Goldilocks.FG.FGSafety :=
@@ -143,6 +147,9 @@ theorem Consensus.EpbsGoldilocks.epbsDynastyCorrect_statement :
   Consensus.EpbsGoldilocks.epbsDynastyCorrect
 
 /-! ## Axiom pins -/
+
+/-- info: 'Consensus.Goldilocks.meetsObligations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Goldilocks.meetsObligations
 
 /-- info: 'Consensus.Goldilocks.FG.fGSafety' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.FG.fGSafety

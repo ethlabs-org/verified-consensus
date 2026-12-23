@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 import ConsensusLean.Lemmas.Model.Canonical.Inject
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes

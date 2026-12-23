@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Goldilocks.Regimes.Sleepy
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CacheAcceptance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 @[expose] public section

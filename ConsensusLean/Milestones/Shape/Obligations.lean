@@ -1,8 +1,8 @@
 module
-public import ConsensusLean.Spec.Shape.Claims
-public import ConsensusLean.Spec.Shape.ProgressFit
-public import ConsensusLean.Spec.Problem.Profile
-public import ConsensusLean.Spec.Model.Guard
+public import ConsensusLean.Milestones.Shape.Claims
+public import ConsensusLean.Milestones.Shape.ProgressFit
+public import ConsensusLean.Milestones.Profile
+public import ConsensusLean.Milestones.Guard
 
 @[expose] public section
 
@@ -29,7 +29,7 @@ of the claims), non-framing from `GuardIdleAlways`, and the generic `regimes_rea
 `ConsensusLean/Main.lean`.
 
 `ShapeObligationsAs p F K` is the same obligations under a profile label: the schema provides
-exactly the capabilities of `p` (`Profile.Matches`, `Spec/Problem/Profile`) and `F` meets
+exactly the capabilities of `p` (`Profile.Matches`, `Milestones/Profile`) and `F` meets
 `ShapeObligations F K`. Beyond fixing the capability set, the label adds no obligation and drops
 none: `ShapeObligations` and `CorrectProtocol` already read the provided capabilities from the
 schema. -/

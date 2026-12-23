@@ -14,7 +14,7 @@ Everything outside the trusted files is checked by Lean; `scripts/check.sh` chec
 3. **Declarations:** EthLib check-decls runs once per library scope (`ConsensusLean`, `ConsensusLeanTest`, `Solution`), checking every module for extra axioms, unfinished proofs, opaque/unsafe/partial declarations, extern/implemented_by/csimp and opaque reachability; empty scopes fail. A `sorry` fails, wherever it is (no layer of `scripts/boundaries.toml` sets `sorry = true`).
 3b. **Axiom audit:** leanprover-community/axiom-audit over every declaration of `ConsensusLean`, `Solution` and `ConsensusLeanTest`: each uses only `propext`, `Classical.choice` and `Quot.sound`, so a `sorry` (also through an import), `native_decide` or a declared axiom fails, whether or not `Solution` imports it. An unfinished proof therefore stays on its work branch. Step 7 refuses proof `example`s, which never enter the environment, so every test is a named declaration. "Certified" still means a passed full tier on a named commit (`docs/roadmap.md`), not a passed audit.
 3c. **Sorry inventory (report only):** see "Step 3c" below.
-4. **Spec surface:** check persisted extensions, diff the complete readable/structural snapshot (including pins/options), enforce theorem hygiene and constant-free parents; the `reach` report (which Spec definitions the review statements reach; not a gate) runs in `--full`, in `--changed` when step 4 runs, and in `--fast` with `--reach`. The protected-surface snapshot diffs the same snapshot of every default-library module that `trusted_paths` covers outside the trusted layers (the instance `Spec`, `Statements` and `AsChainShape.lean`) against one file per protected surface, `scripts/instance-spec-snapshot/<surface>.txt` (`[checks] protected_surfaces`: `goldilocks`, `epbs`, `dynasties`, `epbs-dynasties`; a module's surface is its layer's `surface`); like the Spec snapshot it fails until regenerated with `--update-snapshot` and committed. The extension and theorem policies apply to the trusted layers only.
+4. **Spec surface:** check persisted extensions, diff the complete readable/structural snapshot (including pins/options), enforce theorem hygiene and constant-free parents; the `reach` report (which Spec definitions the review statements reach; not a gate) runs in `--full`, in `--changed` when step 4 runs, and in `--fast` with `--reach`. The protected-surface snapshot diffs the same snapshot of every default-library module that `trusted_paths` covers outside the trusted layers (the instance `Spec` and `Statements`) against one file per protected surface, `scripts/instance-spec-snapshot/<surface>.txt` (`[checks] protected_surfaces`: `goldilocks`, `epbs`, `dynasties`, `epbs-dynasties`; a module's surface is its layer's `surface`); like the Spec snapshot it fails until regenerated with `--update-snapshot` and committed. The extension and theorem policies apply to the trusted layers only.
 5. **Kernel replay:** run leanchecker on every leaf module of the checked libraries, one module per process after checking it has no descendants, two processes at a time (`REPLAY_JOBS`); parent modules own no constants.
 6. **Review pins:** require the tests root to import the compiled alpha-equality guards and exact axiom pins.
 7. **Backstop:** scan every library file for `sorry`/`admit` as a term or tactic (comments and strings ignored), proof `example`s (only a bare `example := @Name` or ``` example := ``Name ``` reference is allowed), native proofs, kernel bypasses and `debug.` options, Spec metacommands and unsafe lakefile options.
@@ -169,13 +169,11 @@ with the `job` command, the script starts a job of its own (`WITNESS_MEM`, by de
 
 ## The statement pins and the comparator
 
-`Solution.lean` proves the eight statements of `Challenge.lean`: the closed `Prop` definitions of the
+`Solution.lean` proves the seven statements of `Challenge.lean`: the closed `Prop` definitions of the
 `milestone_statements_modules` in `scripts/boundaries.toml`. They are the headlines of Goldilocks and of ePBS with a fixed
-validator set, their regimes, `CutShort`, the Goldilocks obligations endpoint
-`MeetsObligations` at every vote binding, whose shape claims include outage resilience and sleepy safety and liveness,
-and the headlines of both protocols while the validator set changes.
+validator set, their regimes, `CutShort`, and the headlines of both protocols while the validator set changes.
 `Solution.lean` also proves each review statement by its source theorem; those are pinned by the tests and are not
-comparator roots. The older headlines with dynasties and the other Goldilocks milestones are ordinary proved lemmas:
+comparator roots. The older headlines with dynasties and the Goldilocks milestones, `MeetsObligations` among them, are ordinary proved lemmas:
 the statements of the milestones are in the untrusted `Instances/Goldilocks/Milestones/` layers,
 `ConsensusLeanTest/MilestoneAxioms.lean` states and pins each one, and check.sh step 3b audits them with the whole library. Which claims node each statement states, and where its mapping rows are:
 `docs/goldilocks-mapping.md` §"Review path".
@@ -212,10 +210,10 @@ Spec drift is checked by the snapshot diff, committed with each change.
   fails on a committed file of no listed surface. Its modules are the inventory's 6th column (`scripts/check-boundaries.py`,
   from `scripts/boundaries.toml` alone): every module of the default library whose file `[checks] trusted_paths`
   covers and whose layer is not trusted, that is, every module of the `protected` layers
-  (Goldilocks `Spec`, `Statements/Obligations` and `AsChainShape.lean`; `python3 -I scripts/check-boundaries.py
+  (for Goldilocks `Spec`, `Family.lean` and `Statements/Correct`; `python3 -I scripts/check-boundaries.py
   --inventory-out <file>` lists them), which may import only trusted and protected layers (check-boundaries.py), so
-  the closure of the endpoint statement stays inside the surface.
-  The Goldilocks milestone statements other than the endpoint, and the instance Spec that only they reach, are in
+  the closure of the certified statements stays inside the surface.
+  The Goldilocks milestone statements, the chain shape of its node, and the instance Spec that only they reach, are in
   the untrusted `Instances/Goldilocks/Milestones/` layers, outside it.
   Common/Frame claim aliases and frame-sequence vocabulary live in non-exposed Lemmas leaves,
   outside that surface; their names and propositions are preserved and audited through the test root.
@@ -241,7 +239,7 @@ Spec drift is checked by the snapshot diff, committed with each change.
   fail a direct `sorry`. An unfinished proof stays on its work branch. **Proved in Solution = the import closure of
   `Solution`**. Step 9 and the comparator check the
   closed statements of the `milestone_statements_modules` (statements modules under `trusted_paths`). The review pins and the comparator check the axioms
-  of the review and endpoint theorems too; `MilestoneAxioms` those of the other milestones (untrusted). axiom-audit's
+  of the review and certified theorems too; `MilestoneAxioms` those of the milestones (untrusted). axiom-audit's
   shared memo can under-count inside an inductive/constructor cycle when the declaration that uses the axiom directly
   is not audited (the tests gate, whose roots exclude the library): check-decls still fails a direct `sorry`. `lake build --wfail` runs with `warn.sorry = false`, so every other warning fails the build.
   "Certified" is reserved for a full-tier certification: `check.sh --full` passed on a named main commit,

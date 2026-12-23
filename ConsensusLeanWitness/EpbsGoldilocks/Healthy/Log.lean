@@ -1,13 +1,13 @@
 module
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Machine
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 
 @[expose] public section
 
 /-! # Healthy kit: the projected call log
 
-`eventLog` (`Spec/CallLog.lean`) records each component call with the AC states around it. What
-the drain reads of a call (`Statements/NetService.lean`) is small: its cut label without the frame,
+`eventLog` (`Milestones/Spec/CallLog.lean`) records each component call with the AC states around it. What
+the drain reads of a call (`Milestones/Statements/NetService.lean`) is small: its cut label without the frame,
 the messages it emits, the networked messages it makes held, and whether it is the direct
 admission of an own proposal. `proj` keeps exactly that (`PE`), and `newHeldC` computes the newly
 held messages (`mem_newHeldC`). The kit computes the projected log of each handler on symbolic

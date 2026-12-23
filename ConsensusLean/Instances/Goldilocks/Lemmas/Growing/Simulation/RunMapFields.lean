@@ -8,7 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Sleepy
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
-import ConsensusLean.Spec.Shape.Claims
+import ConsensusLean.Milestones.Shape.Claims
 
 public section
 

@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
+public import ConsensusLean.Milestones.Shape.Run
 
 @[expose] public section
 

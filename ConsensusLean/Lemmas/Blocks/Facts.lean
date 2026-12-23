@@ -4,6 +4,7 @@ public import ConsensusLean.Spec.Blocks.Progress
 public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import Mathlib.Tactic.Ring
+public import ConsensusLean.Milestones.Progress
 
 public section
 
