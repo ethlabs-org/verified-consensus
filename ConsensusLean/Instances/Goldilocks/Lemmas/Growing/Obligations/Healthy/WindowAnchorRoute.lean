@@ -4,11 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retentio
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalWindowDefs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowAnchorRoute
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 
 public section
 
@@ -47,21 +43,16 @@ private theorem anchor_window_advance_at
     (hmem : ∀ i, P i ∈ (tr.state y k).fg.tree)
     (hstep : ∀ i : Fin 3, AnchorStepAt tr H (P i.castSucc) (P i.succ)) :
     ((tr.state y k).fg.σ (P 0).root).h + 3 ≤ ((tr.state y k).fg.σ (P 3).root).h := by
-  have key : ∀ i : Fin 3, ((tr.state y k).fg.σ (P i.castSucc).root).h + 1 ≤
-      ((tr.state y k).fg.σ (P i.succ).root).h := by
-    intro i
-    obtain ⟨z, j, j', hz, hz', hA, hX, hl⟩ := anchorStepAt_iff.mp (hstep i)
-    rw [Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg j)
-        (fun _ hq => hrun.time_mono hq.le) hz (hmem _) hA,
-      Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg j')
-        (fun _ hq => hrun.time_mono hq.le) hz' (hmem _) hX]
-    exact hl
-  have h0 : ((tr.state y k).fg.σ (P 0).root).h + 1 ≤ ((tr.state y k).fg.σ (P 1).root).h :=
-    key 0
-  have h1 : ((tr.state y k).fg.σ (P 1).root).h + 1 ≤ ((tr.state y k).fg.σ (P 2).root).h :=
-    key 1
-  have h2 : ((tr.state y k).fg.σ (P 2).root).h + 1 ≤ ((tr.state y k).fg.σ (P 3).root).h :=
-    key 2
+  have key (i j : Fin 4) (h : AnchorStepAt tr H (P i) (P j)) :
+      ((tr.state y k).fg.σ (P i).root).h + 1 ≤ ((tr.state y k).fg.σ (P j).root).h := by
+    obtain ⟨z, m, m', hz, hz', hA, hX, hl⟩ := anchorStepAt_iff.mp h
+    rwa [Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg m)
+        (fun _ hq => hrun.time_mono hq.le) hz (hmem i) hA,
+      Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg m')
+        (fun _ hq => hrun.time_mono hq.le) hz' (hmem j) hX]
+  have h0 := key 0 1 (hstep 0)
+  have h1 := key 1 2 (hstep 1)
+  have h2 := key 2 3 (hstep 2)
   omega
 
 /-- **Window coverage from an anchor window** under growing faults. Four anchors `P i` below
@@ -106,98 +97,56 @@ theorem reader_cache_covers_at
     (hf : CertsAgree tr H t)
     (hacc : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F B → ∃ k < j, tr.AcceptAt y k B) :
     Anc (tr.HonestBlocksAt H) A (tr.state y j).fg.F := by
-  have fg := Compose.Growing.fg_projection sp.toParams (goldilocksNode sp)
-    dg H (fun v => v.val) tr proposer
-    (fun z => Compose.requirements_from _ (hrun.vstart z)) hrun.genesis_root_ok
-    hrun.toLocalRun hnc
-  have hstore : ∀ {z : Fin sp.n} {i : Nat} {u : Time}, 0 ≤ u → (∀ q < i, tr.time q ≤ u) →
-      z ∈ H u → tr.projFG.store z i = (tr.state z i).fg := fun {_ i _} hu hl hz => by
-    have h := Compose.projFG_state
-      (Consensus.Goldilocks.Growing.LocalRun.upTo hrun.toLocalRun hu) hz i
-    rw [RunTrace.upTo_projFG, Trace.upTo_state tr.projFG _ hl, Trace.upTo_state tr _ hl] at h
-    exact congrArg Prod.fst h
-  have hmono := hrun.time_mono
   have hc0 := hrun.time_nonneg c
-  have hlc : ∀ q < c + 1, tr.time q ≤ tr.time c := fun q hq => hmono (by omega)
+  have hlc : ∀ q < c + 1, tr.time q ≤ tr.time c := fun q hq => hrun.time_mono (by omega)
   have ht0 : 0 ≤ t := hc0.trans hct
-  -- the holder's covering block, below `B` in its store
+  -- the holder's covering block, below `B`
   have hRx := Healing.Growing.fg_reachable_at hrun hc0 hlc hx
   have hXR := hRx.blocks_root hX
   have hXt : X ∈ (tr.state x (c + 1)).fg.tree := by
     change (tr.state x (c + 1)).fg.blocks X.root = some X
     rwa [hXR]
-  have hancx : (tr.state x (c + 1)).fg.Anc X B := by
+  have hXB : Anc (tr.HonestBlocksAt H) X B := by
     obtain ⟨_, ⟨X', hX', hX'r, hanc⟩, _⟩ := Store.entry_state_of_source _ _ _ _ hRx _ hBx
-    have he : X' = X := (Store.accepted_tree _ _ _ _ hRx).2.1.1 hX' hXt (hX'r.trans hXR.symm)
-    subst X'
-    exact hanc
-  have hXB : Anc (tr.HonestBlocksAt H) X B :=
-    Healing.Growing.honest_anc_of_store_anc_at hc0 hlc hx hancx
-  have hsx := hstore hc0 hlc hx
+    obtain rfl : X' = X := (Store.accepted_tree _ _ _ _ hRx).2.1.1 hX' hXt (hX'r.trans hXR.symm)
+    exact Healing.Growing.honest_anc_of_store_anc_at hc0 hlc hx hanc
   -- finalized safety between the holder and the reader
-  have hgy := Healing.Store.genesis_mem (Healing.Growing.fg_reachable_at hrun ht0 hle hy)
+  have hRy := Healing.Growing.fg_reachable_at hrun ht0 hle hy
   have hBxt : tr.HoldsBy H t x (c + 1) B := ⟨_, hc0, hct, hlc, hx, hBx⟩
-  have hyt' : tr.HoldsBy H t y j _ := ⟨t, ht0, le_rfl, hle, hy, hgy⟩
-  have hsafe := fg.replay_finalized_safety_upTo_at hc0 hlc hx ht0 hle hy
-    (by rw [hsx, hstore ht0 hle hy]; exact hf.agreeWith hBxt hyt')
-    (by rw [hsx, hstore ht0 hle hy]; exact hf.agreeWith hyt' hBxt)
-    (B := B) (X := X) (by rw [hsx]; exact hBx) (by rw [hsx]; exact hXt)
-    (by rw [hsx]; exact hXR)
-  rw [hstore ht0 hle hy] at hsafe
-  rcases hsafe with hXF | hFX
+  have hyt' : tr.HoldsBy H t y j _ := ⟨t, ht0, le_rfl, hle, hy, Healing.Store.genesis_mem hRy⟩
+  rcases ProtocolBlocks.finalized_compatible hRx hRy
+    (Compose.Growing.honest_blocks_coherent hrun hnc) (fun _ h => ⟨x, c + 1, _, hc0, hlc, hx, h⟩)
+    (fun _ h => ⟨y, j, t, ht0, hle, hy, h⟩) (hf.agreeWith hBxt hyt') (hf.agreeWith hyt' hBxt)
+    hBx hXt hXR with hXF | hFX
   · exact hAX.trans hXF
-  -- the reader's cache is below `X`: it accepts `B` before its read
-  obtain ⟨k, hkj, hacc'⟩ := hacc (hFX.trans hXB)
+  -- the reader's cache is below `X`: it accepts `B` before its read, on the prefix through it
+  obtain ⟨k, hkj, ha⟩ := hacc (hFX.trans hXB)
   have hlk : ∀ q < k + 1, tr.time q ≤ t := fun q hq => hle q (by omega)
-  have hlk' : ∀ q < k, tr.time q ≤ t := fun q hq => hle q (by omega)
-  have hsk1 := hstore ht0 hlk hy
-  have hsk := hstore ht0 hlk' hy
-  -- the reader's acceptance, on the prefix through its read
-  have fgt := fg.upTo ht0
-  have hpre1 := Trace.upTo_state tr.projFG y hlk
-  have hpre := Trace.upTo_state tr.projFG y hlk'
-  have hac : FGTrace.AcceptAt (tr.projFG.upTo t) y k B :=
-    (Trace.upTo_callAt tr.projFG).mpr ⟨hle k hkj, Compose.projFG_callAt.mpr hacc'⟩
-  have hpostB : B ∈ (FGTrace.store (tr.projFG.upTo t) y (k + 1)).tree := by
-    have h := Store.accept_onBlock fgt hy hac
-    rw [(Store.tree_grows _ _ _ _ (Store.store_reachable fgt hy k)).1 _ _ h]
-    exact Set.mem_insert _ _
-  have hpostB' : B ∈ (tr.projFG.store y (k + 1)).tree := by
-    simpa only [FGTrace.store, hpre1] using hpostB
-  have hBx' : B ∈ (tr.projFG.store x (c + 1)).tree := by rw [hsx]; exact hBx
-  have hσ := Store.Growing.σ_eq_of_held fg hc0 ht0 hx hy hlc hlk hBx' hpostB'
-  have hancy := Store.Growing.anc_transfer fg hc0 ht0 hx hy hlc hlk
-    (show (tr.projFG.store x (c + 1)).Anc X B by rw [hsx]; exact hancx) hpostB'
-  have hpostX : X ∈ (tr.projFG.store y (k + 1)).tree := by
-    by_cases he : X = B
-    · exact he ▸ hpostB'
-    · exact (Anc.mem hancy he).1
-  have hXr' : X.root = ((tr.projFG.store y (k + 1)).σ B.root).F := by
-    rw [← hσ, hsx]; exact hXR
-  -- the reader's cache before the acceptance is below `X`
-  have hrt := hrun.upTo ht0
-  have hgrow : ∀ {k₁ k₂}, k₁ ≤ k₂ → k₂ ≤ j →
-      Anc (tr.HonestBlocksAt H) (tr.state y k₁).fg.F (tr.state y k₂).fg.F := by
-    intro k₁ k₂ h12 h2
-    have h := (Compose.fg_grows hrt hy h12).2
-    have hl₂ : ∀ q < k₂, tr.time q ≤ t := fun q hq => hle q (by omega)
-    have hl₁ : ∀ q < k₁, tr.time q ≤ t := fun q hq => hle q (by omega)
-    rw [Trace.upTo_state tr y hl₁, Trace.upTo_state tr y hl₂] at h
-    exact h.mono (RunTrace.honestBlocks_upTo_subset hmono ht0)
-  have hFX' : Anc (tr.HonestBlocksAt H) (FGTrace.store (tr.projFG.upTo t) y k).F X := by
-    rw [show FGTrace.store (tr.projFG.upTo t) y k = tr.projFG.store y k by
-      simp only [FGTrace.store, hpre], hsk]
-    exact (hgrow hkj.le le_rfl).trans hFX
-  have hcache := Healing.accepted_replay_finalized_cached fgt hy
-    (by
-      rw [show FGTrace.store (tr.projFG.upTo t) y (k + 1) = (tr.state y (k + 1)).fg by
-        rw [← hsk1]; simp only [FGTrace.store, hpre1]]
-      have hky : tr.HoldsBy H t y (k + 1) B := ⟨t, ht0, le_rfl, hlk, hy, hsk1 ▸ hpostB'⟩
-      exact hf.agreeWith hky hky) hac
-    (by simpa only [FGTrace.store, hpre1] using hpostX)
-    (by simpa only [FGTrace.store, hpre1] using hXr') hFX'
-  rw [show FGTrace.store (tr.projFG.upTo t) y (k + 1) = tr.projFG.store y (k + 1) by
-    simp only [FGTrace.store, hpre1], hsk1] at hcache
+  have hstore {i : Nat} (hi : ∀ q < i, tr.time q ≤ t) :
+      FGTrace.store (tr.projFG.upTo t) y i = (tr.state y i).fg := by
+    have h := congrArg Prod.fst (Compose.projFG_state (hrun.upTo ht0).toLocalRun hy i)
+    rwa [RunTrace.upTo_projFG, Trace.upTo_state tr y hi] at h
+  have hBk : B ∈ (tr.state y (k + 1)).fg.tree := by
+    have h := Healing.accept_mem_from (hrun.upTo ht0).toLocalRun hy
+      ((RunTrace.upTo_acceptAt tr).2 ⟨hle k hkj, ha⟩)
+    rwa [Trace.upTo_state tr y hlk] at h
+  have hBy : tr.HoldsBy H t y (k + 1) B := ⟨t, ht0, le_rfl, hlk, hy, hBk⟩
+  have hgrow {i i' : Nat} (hi : i ≤ i') (hj : i' ≤ j) :
+      Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F (tr.state y i').fg.F :=
+    Consensus.Goldilocks.Growing.LocalRun.finalized_mono_on_prefix hrun.toLocalRun ht0 hy hi
+      fun q hq => hle q (hq.trans_le hj)
+  have hcache := Healing.accepted_replay_finalized_cached (B := B) (X := X)
+    ((Compose.Growing.fg_projection sp.toParams (goldilocksNode sp) dg H (fun v => v.val) tr
+      proposer (fun z => Compose.requirements_from _ (hrun.vstart z)) hrun.genesis_root_ok
+      hrun.toLocalRun hnc).upTo ht0) hy
+    (by rw [hstore hlk]; exact hf.agreeWith hBy hBy)
+    ((Trace.upTo_callAt tr.projFG).mpr ⟨hle k hkj, Compose.projFG_callAt.mpr ha⟩)
+    (by rw [hstore hlk]; exact Healing.Growing.mem_of_honest_anc_at hrun hnc ht0 hlk hy hXB hBk)
+    (by rw [hstore hlk, ← Healing.Growing.σ_eq_honest_at hrun hnc hc0 hlc hx ht0 hlk hy hBx hBk]
+        exact hXR)
+    (by rw [hstore fun q hq => hlk q (hq.trans k.lt_succ_self)]
+        exact (hgrow hkj.le le_rfl).trans hFX)
+  rw [hstore hlk] at hcache
   exact hAX.trans (hcache.trans (hgrow hkj le_rfl))
 
 end Consensus.Goldilocks.Obligations.Growing

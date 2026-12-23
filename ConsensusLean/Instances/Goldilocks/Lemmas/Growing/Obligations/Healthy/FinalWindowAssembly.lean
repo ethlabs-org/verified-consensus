@@ -5,7 +5,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalDutyProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalQueryTiming
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -22,9 +21,8 @@ The route-A final window on the canonical growing trace:
   two-query placement (`hplace`) and the carrier of the last anchor (`hcarrier`): a final window
   at gap `c` with its slack `t(cut 3) + Δ ≤ deadline`, its anchor run and its three anchor steps.
 
-The slots of the window and their time glue are the static `final_window_slots`. The catch-up
-`CatchRun 2Δ` is `catchRun_of_psync_at`; readiness of the anchor proposers is
-`ready_transport_at`. -/
+The slots of the window and their time glue are the static `final_window_slots`; readiness of the
+anchor proposers is that of their duties (`final_duty_proposal_run_at`). -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
@@ -34,12 +32,6 @@ open AC (gbar)
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 variable {hold : Time}
-
-/-- The grid's slot time is the protocol slot time. -/
-theorem finalGridAt_slotTime (Q : FinalQueryAt S A V) (s : Nat) :
-    (finalGridAt S A V Q).slotTime s = Q.params.ts s := by
-  change (s : Time) * (4 * Q.run.1.ΔAC) = 4 * Q.run.1.ΔAC * s
-  ring
 
 /-- **The final latency budget at the final gap `c = finalSlots`**: `contract_latency .final =
 4(X + 3c) + 1` engine delays cover the window of span `3c` and one node delay. -/
@@ -96,51 +88,29 @@ theorem final_window_extract_of_gap_delayed_at
     ∃ W : FinalWindowDataAt S A V Q, W.gap = c ∧
       Q.trace.time (W.cut 3) + Q.params.Δ ≤ Q.deadline ∧ W.AnchorRun ∧ W.AnchorSteps := by
   classical
-  let H := Q.keys
   have hΔ : (0 : Time) < Q.params.Δ := Q.params.toParams.hΔ
   obtain ⟨u, s₀, hu0, hus', hdu, hanc, huh, hb₀, hb3, hRu, hR, hgu, hgSu, hgS₀, hs₀q, hlast,
     h3D⟩ := final_window_slots S A V Q.run Q.hn Q.index Q.gst Q.query Q.progress Q.bounded hpat
       hlat hplace
-  have hc : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
-    have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-      (Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync
-    exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid
-      (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision) hnet
-      (fun v t ht hb _ hv => Q.healthy.awake v t ht hb hv)
   obtain ⟨Ps, hPs⟩ := hpropose u hu0 huh hdu
   choose P hP using fun i : Fin 4 => hpropose _ (hanc i).1 (hanc i).2.1 (hanc i).2.2
-  have hδ2 : 2 ≤ Q.params.toParams.fg.δt :=
-    hc2.trans ((Nat.le_mul_of_pos_left c (by decide)).trans h3c)
-  have hcδ : (c : Time) ≤ Q.params.toParams.fg.δt := by
-    have : c ≤ S.δt := by omega
-    exact_mod_cast this
+  have hcδ : c ≤ Q.params.toParams.fg.δt := (Nat.le_mul_of_pos_left c (by decide)).trans h3c
   have hbudget : 4 * Q.params.Δ * c ≤ 4 * Q.params.Δ * Q.params.toParams.fg.δt :=
-    mul_le_mul_of_nonneg_left hcδ (by linarith)
-  have hh₀ := seed_height_held_delayed_at hreset Q.healthy.pass hcal hs hhold hδ2 (hgap u hRu huh)
+    mul_le_mul_of_nonneg_left (by exact_mod_cast hcδ) (by linarith)
+  have hh₀ := seed_height_held_delayed_at hreset Q.healthy.pass hcal hs hhold
+    (hc2.trans hcδ) (hgap u hRu huh)
     (hdel.trans hbudget) (hrelay.trans hbudget) hPs hu0 hRu hgu (hP 0) hus' hb₀ hgSu
-  have hmono : ∀ m n : Nat, m ≤ n → Q.params.ts m ≤ Q.params.ts n := fun m n h =>
+  have hmono {m n : Nat} (h : m ≤ n) : Q.params.ts m ≤ Q.params.ts n :=
     (AC.ts_le_iff Q.params).2 (by exact_mod_cast h)
   have hsteps := anchorSteps_gap_delayed_at hreset Q.healthy.pass hcal hs hhold hc2 hdel hrelay
-    (s₀ := s₀) (fun s hlo hhi => hgap s (hR.trans (hmono _ _ hlo))
-      ((hmono _ _ (by omega)).trans hb3)) (P := P) hP hR hb3 hgS₀ hh₀
-  have hready : ∀ i, Regimes.Growing.ReadyAt Q.trace H
+    (s₀ := s₀) (fun s hlo hhi => hgap s (hR.trans (hmono hlo))
+      ((hmono (by omega)).trans hb3)) (P := P) hP hR hb3 hgS₀ hh₀
+  have hready : ∀ i, Regimes.Growing.ReadyAt Q.trace Q.keys
       ((Sys (goldilocks S) V).cDur (K S A) Q.run)
       (P i).proposer (Q.params.toParams.slotTime (s₀ + ![0, c, 2 * c, 3 * c] i)) := by
     intro i
-    obtain ⟨-, hti, hr⟩ := hanc i
-    have hmem : runProposer S Q.run.2 Q.hn (s₀ + ![0, c, 2 * c, 3 * c] i) ∈
-        Q.run.2.sel (.proposer (s₀ + ![0, c, 2 * c, 3 * c] i)) := by
-      rw [runProposer_eq S Q.run.2 Q.hn]
-      split
-      · exact Finset.min'_mem _ _
-      · exact absurd hr.1 ‹_›
-    have hR' := (hr.2 _ hmem).1
-    rw [finalGridAt_slotTime S A V Q] at hR'
-    have h0 : (0 : Time) ≤ Q.params.ts (s₀ + ![0, c, 2 * c, 3 * c] i : Nat) :=
-      mul_nonneg (mul_nonneg zero_le_four hΔ.le) (Int.natCast_nonneg _)
-    have hnode := ready_transport_at S Q.run.2 Q.hn Q.valid h0 hti hR'
-    rw [show Q.run.2.ownKey (Q.run.2.key (runProposer S Q.run.2 Q.hn _)) =
-      runProposer S Q.run.2 Q.hn _ from Q.run.2.key.symm_apply_apply _] at hnode
+    obtain ⟨-, -, -, -, -, -, -, hnode⟩ :=
+      final_duty_proposal_run_at S A V Q (hanc i).1 (hanc i).2.1 (hanc i).2.2
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hpr, -⟩ := hP i
     rw [hpr, Q.params.slotTime_eq]
     exact hnode
@@ -154,11 +124,8 @@ theorem final_window_extract_of_gap_delayed_at
   subst hWs hWb hWg
   refine ⟨W, rfl, ?_, W.anchorRun_iff.mpr
     ⟨runProposer S Q.run.2 Q.hn, digestOf S Q.run.2, Q.gst, ΔR, a, Q.run.2.horizon,
-      _, hreset, hc, hP, hR, hb3⟩, W.anchorSteps_iff.mpr hsteps⟩
-  have ht3 : Q.trace.time (W.cut 3) = Q.params.ts (W.start + 3 * W.gap : Nat) := by
-    rw [(W.proposals 3).2.2, W.slots 3, Q.params.slotTime_eq]
-    rfl
-  rw [ht3]
+      _, hreset, hreset.catchUp, hP, hR, hb3⟩, W.anchorSteps_iff.mpr hsteps⟩
+  rw [(W.proposals 3).2.2, W.slots 3, Q.params.slotTime_eq]
   exact h3D
 
 end Consensus.Goldilocks.Obligations.Growing

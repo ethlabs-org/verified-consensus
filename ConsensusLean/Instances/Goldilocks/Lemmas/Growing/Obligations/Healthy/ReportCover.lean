@@ -49,9 +49,8 @@ already reports a strictly higher descendant. Each node is honest at its own cut
 
 The update of the node honest at `t_u + 6Δ` holds `P` (`unanimous_head_held_at_call_at`), with
 finality below `P` (`finality_alternative_before_update_at`), in its full viable tree
-(`unanimous_viable_or_higher_report_at`, `held_target_viable_or_higher_report_covered_at`). Its pool
-counts every validator honest at the update, so it confirms `P` and reports it at the adjacent
-`ac_to_fg` call (`report_of_viable_unanimous_pool_at`).
+(`unanimous_viable_or_higher_report_at`). Its pool counts every validator honest at the update, so
+it confirms `P` and reports it at the adjacent `ac_to_fg` call (`report_of_signTick_unanimous_at`).
 
 The unanimous-slot selection helpers are imported from their growing proof homes. -/
 
@@ -63,13 +62,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {hold : Time}
-
-/-! ### Calls of a node honest at them -/
-
-/-- The cuts before `k` are at or before `tr.time k`. -/
-private theorem before_cut {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (k : Nat) : ∀ q < k, tr.time q ≤ tr.time k := fun _ hq => hrun.time_mono hq.le
 
 /-! ### The held target at the update -/
 
@@ -88,11 +80,11 @@ theorem unanimous_head_held_at_call_at {cm : Time → Finset (Fin sp.n)} {βK : 
     P ∈ ell.frame.tree := by
   have hrun := hp.run
   have hΔ := sp.toParams.hΔ
-  have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
   have hub : sp.ts u + sp.Δ ≤ b := by linarith
   obtain ⟨w, q, e, hwq, ⟨ellv, hv⟩, hs, hq⟩ := exists_honest_slot_vote_at hp hgu hR hub
   obtain ⟨⟨Hd, hHd, he, _⟩, _⟩ := Compose.Growing.cast_head_fcRoot_at hrun hp.noColl hwq hv
-  obtain rfl : Hd = P := hU.1 ((Compose.Growing.frameIn_at hrun hp.noColl hwq hv.1).2 hHd) hP
+  obtain rfl : Hd = P := (Compose.Growing.honest_blocks_coherent hrun hp.noColl).1
+    ((Compose.Growing.frameIn_at hrun hp.noColl hwq hv.1).2 hHd) hP
     (he.trans (hun w q e hwq ⟨ellv, hv⟩ (hq.trans hub) hs))
   -- the voter's frame relays `P` to the caller
   have hF : Anc (tr.HonestBlocksAt H) ell.frame.F Hd := by
@@ -101,23 +93,6 @@ theorem unanimous_head_held_at_call_at {cm : Time → Finset (Fin sp.n)} {βK : 
   exact frame_relay_before_at hrun hp.noColl hp.sync hp.catchUp hwq hy
     (fun r hrj hrs => hp.noRestart y r (hrun.antitone (hrun.time_mono hrj) hy) hrs
       ((hrun.time_mono hrj).trans hjb)) hv.1 hcall hHd (by linarith) (by linarith) hF
-
-/-- Only a target at the exact predecessor in a tight frame needs comparison with `J`. -/
-private theorem isViable_or_lt_hmax_pred_or_strict_below_J
-    {st : Store sp.toParams (Payload sp.n)} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hcomp : (st.σ P.root).h + 1 = st.hmax → st.hmax ≤ st.hj + 1 →
-      Compatible st.tree st.J P) :
-    st.IsViable P ∨ (st.σ P.root).h + 1 < st.hmax ∨ (st.Anc P st.J ∧ P ≠ st.J) := by
-  by_cases htop : st.hmax ≤ (st.σ P.root).h
-  · exact Or.inl (Or.inl htop)
-  by_cases hlow : (st.σ P.root).h + 1 < st.hmax
-  · exact Or.inr (Or.inl hlow)
-  have hpred : (st.σ P.root).h + 1 = st.hmax := by omega
-  by_cases hgap : st.hj + 1 < st.hmax
-  · exact Or.inl (Or.inr ⟨hpred, Or.inl hgap⟩)
-  by_cases hJP : st.Anc st.J P
-  · exact Or.inl (Or.inr ⟨hpred, Or.inr hJP⟩)
-  exact Or.inr (Or.inr ⟨(hcomp hpred (by omega)).resolve_left hJP, fun he => hJP (he ▸ .refl)⟩)
 
 /-- **A held target above a high seed is fully viable, or an earlier strictly higher report
 extends it**, for a target compatible with the earlier high origins and, under the high-source
@@ -136,48 +111,25 @@ theorem held_target_viableHeads_or_higher_report_covered_at
       ∃ x r ell' C, x ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ r < i ∧
         AC.ToFGAt tr.projAC x r ell' C ∧ Anc (tr.HonestBlocksAt H) P C ∧
         ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h := by
-  have hrun := hp.run
-  have hd := hrun.time_nonneg i
-  have hle := before_cut hrun i
-  have hPy := hPt.1
-  have hJ (hpred : ((tr.state y i).fg.σ P.root).h + 1 = (tr.state y i).fg.hmax)
-      (htight : (tr.state y i).fg.hmax ≤ (tr.state y i).fg.hj + 1) :
-      Compatible (tr.state y i).fg.tree (tr.state y i).fg.J P := by
-    have hPh := Outcome.high_of_anc_at hrun hp.noColl hseed hd hle hy hPy hSP
-    have hJt := (Store.cache_invariants _ _ _ _ (fg_reachable_at hrun hd hle hy)).2.1
-    exact (hp.high_J_root_J_compatible_covered_at hd hle hy hib (by omega) hcompare).imp
-      (fun h => store_anc_of_honest_anc_at hrun hp.noColl hd hle hy h hPy)
-      (fun h => store_anc_of_honest_anc_at hrun hp.noColl hd hle hy h hJt)
-  rcases isViable_or_lt_hmax_pred_or_strict_below_J hJ with hv | hbelow | ⟨hPJ, he⟩
-  · exact Or.inl ⟨hPt, Anc.restrict .refl hPt.2, hPy, hPt.2, hv⟩
-  · exact Or.inr (hp.held_target_high_pred_report_before_covered_at hy hib hPy hseed hSP
+  have hd := hp.run.time_nonneg i
+  have hle : ∀ q < i, tr.time q ≤ tr.time i := fun _ hq => hp.run.time_mono hq.le
+  have hPh := hp.high_of_anc_at hseed hd hle hy hPt.1 hSP
+  by_cases hlow : ((tr.state y i).fg.σ P.root).h + 1 < (tr.state y i).fg.hmax
+  · exact Or.inr (hp.held_target_high_pred_report_before_covered_at hy hib hPt.1 hseed hSP
       (fun x r l B hri ho => hp.origins_compatible_at hseed hqb ho
-        ((hrun.time_mono hri.le).trans hib)) hcompare (by omega))
-  · have hPR := honest_anc_of_store_anc_at hd hle hy hPJ
-    exact Or.inr (hp.cache_descendant_report_at hy hib hseed hSP (Or.inl rfl) hPR he)
-
-/-- The any-cut viability alternative read through the frame of an AC call, for a target
-compatible with the earlier high origins and, under the high-source cover, the healed members up
-to the slot of the cut. -/
-theorem held_target_viable_or_higher_report_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y v : Fin sp.n} {i q m : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} (hcall : tr.projAC.CallAt y i ell)
-    (hib : tr.time i ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hPt : P ∈ ell.frame.tree) (hseed : HighOrigin tr H g v q m S)
-    (hqb : tr.time q ≤ b) (hSP : Anc (tr.HonestBlocksAt H) S P)
-    (hcompare : ResetPremisesUpTo.CompatibleWithOrigins tr H g a b i (sp.slot (tr.time i)) P) :
-    P ∈ ell.frame.viableTree ell.frame.tree ∨
-      ∃ x r ell' C, x ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ r < i ∧
-        AC.ToFGAt tr.projAC x r ell' C ∧ Anc (tr.HonestBlocksAt H) P C ∧
-        ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h := by
-  rw [Compose.Growing.frame_of_projAC_at hp.run hy hcall]
-    at hPt ⊢
-  rcases held_target_viableHeads_or_higher_report_covered_at hp hy hib hPt hseed hqb hSP
-      hcompare with ⟨hPt, hroot, hhead⟩ | hreport
-  · exact Or.inl ⟨hPt, hroot, P, hPt, hhead, .refl⟩
-  · exact Or.inr hreport
+        ((hle r hri).trans hib)) hcompare (by omega))
+  by_cases hv : (tr.state y i).fg.IsViable P
+  · exact Or.inl ⟨hPt, Anc.restrict .refl hPt.2, hPt.1, hPt.2, hv⟩
+  -- only a target at the exact predecessor in a tight frame needs comparison with `J`
+  obtain ⟨htop, hrest⟩ := not_or.mp hv
+  have hpred : ((tr.state y i).fg.σ P.root).h + 1 = (tr.state y i).fg.hmax := by omega
+  have htight : (tr.state y i).fg.hmax ≤ (tr.state y i).fg.hj + 1 :=
+    not_lt.mp fun h => hrest ⟨hpred, Or.inl h⟩
+  have hJP : ¬ (tr.state y i).fg.Anc (tr.state y i).fg.J P := fun h => hrest ⟨hpred, Or.inr h⟩
+  rcases hp.high_J_root_J_compatible_covered_at hd hle hy hib (by omega) hcompare with h | hPJ
+  · exact absurd (store_anc_of_honest_anc_at hp.run hp.noColl hd hle hy h hPt.1) hJP
+  · exact Or.inr (hp.cache_descendant_report_at hy hib hseed hSP (Or.inl rfl) hPJ
+      fun he => hJP (he ▸ .refl))
 
 /-- **At the update deadline, finality below the unanimous head gives full viability or an
 earlier higher report**: the update of a node honest at `t_u + 6Δ` holds `P`, above a reset seed
@@ -214,10 +166,10 @@ theorem unanimous_viable_or_higher_report_at
       fun hc D l hD hl =>
         (healed_member_compatible_before_update_at hp hc hP hslot hu hun hgu hR hTb D l
           hD.healedOrigin (by omega)).symm⟩
-  rcases held_target_viable_or_higher_report_covered_at hp hy hcall
-      hjb hPt ho hqb hSP hcompare with
-    hv | ⟨x, r, e, C, hx, hrj, hto, hPC, hh⟩
-  · exact Or.inl hv
+  rw [Compose.Growing.frame_of_projAC_at hp.run hy hcall] at hPt ⊢
+  rcases held_target_viableHeads_or_higher_report_covered_at hp hy hjb hPt ho hqb hSP hcompare with
+    ⟨hPt, hroot, hhead⟩ | ⟨x, r, e, C, hx, hrj, hto, hPC, hh⟩
+  · exact Or.inl ⟨hPt, hroot, P, hPt, hhead, .refl⟩
   · exact Or.inr ⟨x, r, e, C, hx, hrj, hto, (hp.run.time_mono hrj.le).trans ht.le, hPC, hh⟩
 
 /-- **Finite deadline alternative**: finality at a cut after the reset, by the update deadline, is
@@ -248,119 +200,6 @@ theorem finality_alternative_before_update_at
 
 /-! ### The report -/
 
-/-- **A full viable unanimous pool at an update gives a report** at or before the adjacent
-`ac_to_fg` call, for a node honest at the update. -/
-theorem report_of_viable_unanimous_pool_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j)) (hjb : tr.time j ≤ b)
-    {ell ell' : ACLabel (goldilocksNode sp)} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hu : AC.UpdateAt tr.projAC y j u ell)
-    (hc : tr.projAC.CallAt y (j + 1) ell') (hto : ell'.call = .toFG)
-    (hframe : ell'.frame = ell.frame) (htime : tr.time (j + 1) = tr.time j)
-    (hjoin : AC.joined sp (tr.projAC.state y (j + 1)) (tr.time (j + 1)))
-    (hPg : P.root ≠ sp.genesisRoot) (hPv : P ∈ ell.frame.viableTree ell.frame.tree)
-    (hgu : AC.gbar g ≤ sp.ts u)
-    (hpool : ∀ v, v ∈ H (tr.time j) → v ∈ (Generic.dictOfTime sp cm).committee u →
-      ∃ vote ∈ (tr.projAC.state y j).pool u,
-      vote.val = v ∧ vote.head = P.root ∧
-      AC.resolutionTime (tr.projAC.state y j) ell.frame vote < AC.ETime.of (sp.ts u + 2 * sp.Δ) ∧
-      ∀ vote' ∈ (tr.projAC.state y j).pool u, vote'.val = v → vote' = vote)
-    (hlocks : ∀ L ∈ AC.liveLockBlocks sp (tr.projAC.state y j).locks ell.frame (tr.time j),
-      Compatible (tr.HonestBlocksAt H) L P)
-    (hnext : ∀ C ∈ AC.toFGCandidates sp (tr.projAC.state y (j + 1)) ell'.frame (tr.time (j + 1)),
-      Compatible (tr.HonestBlocksAt H) C P)
-    (hlive : sp.slot (tr.time j) ≤ u + sp.k) (hage : sp.slot (tr.time j) ≤ u + 2) :
-    ∃ r e R, AC.ToFGAt tr.projAC y r e R ∧ tr.time r ≤ tr.time (j + 1) ∧
-      Anc (tr.HonestBlocksAt H) P R := by
-  obtain ⟨hconf, hnv, hfast, hpost, _⟩ :=
-    hp.ready_update_selection_of_pool_at hy hjb hgu hu hPv.1 hPg hpool hlocks
-  have hr := (Compose.goldilocks_ac_projection_from
-    (hp.run.upTo (hp.run.time_nonneg j)) (hp.noColl.upTo (tr.time j))).localRun
-  rw [RunTrace.upTo_projAC] at hr
-  have hwf := AC.locksWF_state hr hp.run.vstart hy j
-  rw [Trace.upTo_state tr.projAC y (fun _ hq => hp.run.time_mono hq.le)] at hwf
-  have hPc := Obligations.UpTo.candidate_at_adjacent_call hu.1
-    (frame_tree_subset_at hp.run hp.noColl hy hu.1).1 hframe htime hPv hconf hnv hfast hpost
-    hlive hage (fun l hl => hwf.cap hl)
-  exact report_of_compatible_candidate_of_run_at hp.run hp.noColl (htime ▸ hy) hc hto hjoin hPg
-    hPc hnext
-
-/-- **The report at the update deadline**, for a node honest there with adjacent joined update
-and `ac_to_fg` calls: it reports a descendant of `P` by `t_u + 6Δ`, or a node honest at its
-report and at `c_z` reports a strictly higher descendant of `P` by then. -/
-theorem report_at_update_of_unanimous_at {cm : Time → Finset (Fin sp.n)}
-    {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)
-    (hPg : P.root ≠ sp.genesisRoot)
-    (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
-      e.msg.slot = u → e.msg.head = P.root)
-    (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u) (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
-    (hTb : sp.ts u + 6 * sp.Δ ≤ b) {y : Fin sp.n} (hy : y ∈ H (sp.ts u + 6 * sp.Δ))
-    {j : Nat} {ell ell' : ACLabel (goldilocksNode sp)} (hup : AC.UpdateAt tr.projAC y j u ell)
-    (hto : tr.projAC.CallAt y (j + 1) ell') (htoeq : ell'.call = .toFG)
-    (hnexttime : tr.time (j + 1) = sp.ts u + 6 * sp.Δ) (hframe : ell'.frame = ell.frame)
-    (hjoined : AC.joined sp (tr.projAC.state y (j + 1)) (tr.time (j + 1))) :
-    (∃ r e R, AC.ToFGAt tr.projAC y r e R ∧
-      tr.time r ≤ sp.ts u + 6 * sp.Δ ∧ Anc (tr.HonestBlocksAt H) P R) ∨
-    (∃ x r e C, x ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ AC.ToFGAt tr.projAC x r e C ∧
-      tr.time r ≤ sp.ts u + 6 * sp.Δ ∧ Anc (tr.HonestBlocksAt H) P C ∧
-      ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h) := by
-  have hrun := hp.run
-  have hd := sp.toParams.hΔ
-  have hub : sp.ts u + sp.Δ ≤ b := by linarith only [hTb, hd]
-  have hjtime : tr.time j = sp.ts u + 6 * sp.Δ := hup.2.2.1
-  have hyj : y ∈ H (tr.time j) := hjtime ▸ hy
-  have hjb : tr.time j ≤ b := hjtime ▸ hTb
-  have hRT : drainTime sp a ≤ sp.ts u + 6 * sp.Δ := by
-    simp only [AC.ACParams.ts] at hR ⊢
-    push_cast at hR ⊢
-    linarith only [hR, hd]
-  have hca := hp.cutZ_lt_reset_at
-  have ha0 : 0 ≤ a := by
-    linarith only [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hca, hd]
-  have haT := (Healing.lt_drainTime (sp := sp) ha0).le.trans hRT
-  rcases finality_alternative_before_update_at hp hP hslot hu hun hgu hR hTb hyj
-      (hjtime ▸ haT) hjtime.le with hFP | ⟨x, r, e, C, hx, _, hto, ht, hPC, hh⟩
-  case inr => exact Or.inr ⟨x, r, e, C, hx, hto, ht, hPC, hh⟩
-  rcases unanimous_viable_or_higher_report_at hp hP hslot hu hun hgu hR hTb hyj
-      hup.1 hjtime hFP with hPv | ⟨x, r, e, C, hx, _, hto, ht, hPC, hh⟩
-  case inr => exact Or.inr ⟨x, r, e, C, hx, hto, ht, hPC, hh⟩
-  have hpool := unanimous_pool_at hp hun hgu hR hyj hup.1
-    (by rw [hjtime]; linarith only [hd]) hjb hPv.1
-  have hts : cutZ sp.toParams g ≤ sp.ts u := by
-    have hk := sp.two_le_k
-    apply hp.clean_window_timing_at (s := u) ?_ u (by omega)
-    rw [Healing.cleanLabel_eq]
-    rw [Healing.drainTime_eq] at hR
-    have := (AC.ts_le_iff sp).1 hR
-    push_cast at this
-    omega
-  obtain ⟨w, hwK, hw⟩ := hp.committee_honest_nonempty_at (s := u)
-    (by linarith [sp.toParams.hΔ]) (by linarith [sp.toParams.hΔ])
-    (by linarith [AC.gbar_nonneg g, sp.toParams.hΔ]) hub
-  obtain ⟨q, e, ⟨ellv, hv⟩, hs, hq⟩ := honest_votes_in_slot_at hp hgu hR hub w hw hwK
-  have hvote : ∃ z q ell e, z ∈ H (tr.time q) ∧ AC.CastAt tr.projAC z q ell e ∧
-      tr.time q ≤ b ∧ e.msg.slot = u :=
-    ⟨w, q, ellv, e, hrun.antitone hq hw, hv, hq.trans hub, hs⟩
-  have locks_at_deadline {k : Nat} {e : ACLabel (goldilocksNode sp)}
-      (hc : tr.projAC.CallAt y k e) (ht : tr.time k = sp.ts u + 6 * sp.Δ) :=
-    hp.call_locks_compatible_of_unanimous_at hP hts hun hvote (ht ▸ hy) hc (ht ▸ hTb)
-      (ht ▸ hRT) ht.le (fun r hr B CV ho =>
-      unanimous_next_optimistic_compatible_at hp hP hslot hu hun hgu hR hub
-        (hrun.antitone ((hrun.time_mono hr.le).trans ht.le) hy) ho
-        ((hrun.time_mono hr.le).trans (ht ▸ hTb)))
-  have hsl : sp.slot (tr.time j) = u + 1 := hjtime ▸ AC.update_slot sp
-  obtain ⟨r, e, R, hr, ht, hPR⟩ := report_of_viable_unanimous_pool_at hp hyj hjb hup hto htoeq
-    hframe (hnexttime.trans hjtime.symm) hjoined hPg hPv (by linarith [sp.toParams.hΔ]) hpool
-    (locks_at_deadline hup.1 hjtime)
-    (fun C hC => by
-      obtain ⟨hCv, l, hl, he, _⟩ := hC
-      exact locks_at_deadline hto hnexttime C ⟨hCv.1, l, hl, he⟩)
-    (by rw [hsl]; have := sp.two_le_k; omega) (by rw [hsl]; omega)
-  exact Or.inl ⟨r, e, R, hr, ht.trans hnexttime.le, hPR⟩
-
 /-- **The report of a signing tick at the update deadline.** A node honest at `t_u + 6Δ` whose
 tick there signs reports a descendant of a unanimous post-drain proposal `P` by then, or a node
 honest at its report and at `c_z` reports a strict height increase above `P` by then. The tick's
@@ -382,17 +221,64 @@ theorem report_of_signTick_unanimous_at {cm : Time → Finset (Fin sp.n)}
     (∃ x r e C, x ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ AC.ToFGAt tr.projAC x r e C ∧
       tr.time r ≤ sp.ts u + 6 * sp.Δ ∧ Anc (tr.HonestBlocksAt H) P C ∧
       ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h) := by
+  have hrun := hp.run
+  have hd := sp.toParams.hΔ
+  have hR' := hR
+  rw [AC.ts_succ] at hR'
   have hjoin : sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u := by
-    have hbase := (AC.ts_le_iff_le_slot sp (AC.gbar_nonneg g) (sp.slot (AC.gbar g))).2 le_rfl
-    simp only [AC.ACParams.ts] at hbase ⊢
-    simp only [AC.ACParams.ts] at hgu
-    push_cast at hbase hgu ⊢
-    linarith only [hbase, hgu]
+    rw [AC.ts_succ]
+    linarith [(AC.ts_le_iff_le_slot sp (AC.gbar_nonneg g) (sp.slot (AC.gbar g))).2 le_rfl]
   obtain ⟨ell, ell', hup, hto, htoeq, hnexttime, hframe, hjoined⟩ :=
-    update_toFG_of_signTick_at hp.run hy hsj fun i hi =>
+    update_toFG_of_signTick_at hrun hy hsj fun i hi =>
       hp.joined_at_of_ready hy hjoin le_rfl hTb hi
-  exact report_at_update_of_unanimous_at hp hP hslot hu hPg hun hgu hR hTb hy hup hto htoeq
-    hnexttime hframe hjoined
+  have hub : sp.ts u + sp.Δ ≤ b := by linarith
+  have hjtime : tr.time j = sp.ts u + 6 * sp.Δ := hup.2.2.1
+  have hyj : y ∈ H (tr.time j) := hjtime ▸ hy
+  have hjb : tr.time j ≤ b := hjtime ▸ hTb
+  have hRT : drainTime sp a ≤ sp.ts u + 6 * sp.Δ := by linarith
+  have ha0 : 0 ≤ a := by
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
+  rcases finality_alternative_before_update_at hp hP hslot hu hun hgu hR hTb hyj
+      (hjtime ▸ (Healing.lt_drainTime ha0).le.trans hRT) hjtime.le with
+    hFP | ⟨x, r, e, C, hx, _, hto, ht, hPC, hh⟩
+  case inr => exact Or.inr ⟨x, r, e, C, hx, hto, ht, hPC, hh⟩
+  rcases unanimous_viable_or_higher_report_at hp hP hslot hu hun hgu hR hTb hyj
+      hup.1 hjtime hFP with hPv | ⟨x, r, e, C, hx, _, hto, ht, hPC, hh⟩
+  case inr => exact Or.inr ⟨x, r, e, C, hx, hto, ht, hPC, hh⟩
+  left
+  have hts : cutZ sp.toParams g ≤ sp.ts u := by
+    have hk := sp.two_le_k
+    apply hp.clean_window_timing_at (s := u) ?_ u (by omega)
+    rw [Healing.drainTime_eq] at hR
+    have := (AC.ts_le_iff sp).1 hR
+    rw [Healing.cleanLabel_eq]
+    omega
+  obtain ⟨w, q, e, hw, ⟨ellv, hv⟩, hs, hq⟩ := exists_honest_slot_vote_at hp hgu hR hub
+  have locks_at_deadline {k : Nat} {e : ACLabel (goldilocksNode sp)}
+      (hc : tr.projAC.CallAt y k e) (ht : tr.time k = sp.ts u + 6 * sp.Δ) :=
+    hp.call_locks_compatible_of_unanimous_at hP hts hun ⟨w, q, ellv, _, hw, hv, hq.trans hub, hs⟩
+      (ht ▸ hy) hc (ht ▸ hTb) (ht ▸ hRT) ht.le fun r hr B CV ho =>
+        unanimous_next_optimistic_compatible_at hp hP hslot hu hun hgu hR hub
+          (hrun.antitone ((hrun.time_mono hr.le).trans ht.le) hy) ho
+          ((hrun.time_mono hr.le).trans (ht ▸ hTb))
+  have hsl : sp.slot (tr.time j) = u + 1 := hjtime ▸ AC.update_slot sp
+  have hk := sp.two_le_k
+  obtain ⟨hconf, hnv, hfast, hpost, _⟩ := hp.ready_update_selection_of_pool_at hyj hjb
+    (by linarith) hup hPv.1 hPg
+    (unanimous_pool_at hp hun hgu hR hyj hup.1 (by linarith) hjb hPv.1)
+    (locks_at_deadline hup.1 hjtime)
+  have hwf := AC.locksWF_state (Compose.Growing.acRun_upTo hrun hp.noColl
+    (hrun.time_nonneg j)).localRun hrun.vstart hyj j
+  rw [Compose.Growing.projAC_upTo_state hrun le_rfl] at hwf
+  have htime := hnexttime.trans hjtime.symm
+  have hPc := Obligations.UpTo.candidate_at_adjacent_call hup.1
+    (frame_tree_subset_at hrun hp.noColl hyj hup.1).1 hframe htime hPv hconf hnv hfast hpost
+    (by omega) (by omega) (fun l hl => hwf.cap hl)
+  obtain ⟨r, e, R, hr, ht, hPR⟩ := report_of_compatible_candidate_of_run_at hrun hp.noColl
+    (hnexttime ▸ hy) hto htoeq hjoined hPg hPc fun C hC => by
+      obtain ⟨hCv, l, hl, he, _⟩ := hC
+      exact locks_at_deadline hto hnexttime C ⟨hCv.1, l, hl, he⟩
+  exact ⟨r, e, R, hr, ht.trans hnexttime.le, hPR⟩
 
 end Consensus.Goldilocks.Healing.Growing
 

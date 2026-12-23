@@ -679,7 +679,7 @@ Modelling choices:
   still break R.1 when relay waits for an awake tick or is one unit late, so buffering across sleep or adding
   relay slack is not the chosen repair. `SyncAC` stays unchanged, and `SyncOn` except for its attestation clause and `delta_le` (below). At `Δ_p = Δ_e` the engine
   `PSync` supplies the node services the obligations proof uses (`message_service_psync_at`,
-  `block_service_psync_at`, `signed_row_service_psync_at`, `catchRun_of_psync_at`, `resetService_of_psync_at`); the full
+  `block_service_psync_at`, `signed_row_service_psync_at`, `catchRun_of_psync_at`, `resetService_of_psync_upTo`); the full
   transports `PSync ⇒ GSTRun`, `SyncUntil ⇒ SyncBefore` and `PSync 0 ⇒ SyncRun` (each under `Δ ≤ Δ_F`) are not
   stated; they are goals for the concrete adapter, not premises of `MeetsObligations`.
   **Attestations** (`docs/decisions.md` §"Network and delivery"): `SyncOn.attestation` keeps "signs or

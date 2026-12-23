@@ -7,25 +7,18 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # The static healthy AC base on a read prefix under growing faults
 
-The finite reset service, read on the prefix through a read time `d`, gives the static AC service
-of the validators honest at `d` (`ResetService.upTo_ac_at`: every sender and recipient of the
-prefix is honest at its own cut). From it, the static AC synchrony window on that prefix
-(`sync_window_at_reset_at`), the catch-up window from `ḡ` (`catch_window_at_gbar_at`), and the
+The finite reset service, read on the prefix through a read time `d`, gives the static AC synchrony
+window of the validators honest at `d` (`sync_window_at_reset_at`; every sender and recipient of the
+prefix is honest at its own cut), the catch-up window from `ḡ` (`catch_window_at_gbar_at`), and the
 static healthy AC base of the validators honest at `d` at the slot committees of a committee
 half bound (`CommitteeHalfUpTo`, `CommitteeHalfUpTo.healthy_base_before_at`) and from finite
 reset premises (`healthy_base_of_reset_catch_before_at`). No reset is used. -/
@@ -90,58 +83,6 @@ theorem catch_window_at_gbar_at
     (fun _ _ _ hx ha hi _ _ _ hy hj ht hF =>
       Consensus.Goldilocks.Growing.LocalRun.acCatchAt core.toLocalRun hc hx ha hi hy hj ht hF)
     hd0
-
-/-- **The AC service on a prefix**: the finite reset service, at any release hold, read on the
-prefix through `d`, gives the static AC service (message, block and relay delivery) of the
-validators honest at `d`. The signed-row clause is not carried: a signing shortly before `d`
-may need its signer honest after `d`. -/
-theorem ACResetService.upTo_ac_at {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hs : ACResetService tr H g ΔF) {d : Time} :
-    Healing.ACService (tr.upTo d) (H d) g := by
-  have hm := hrun.time_mono
-  refine ⟨?_, ?_, ?_⟩
-  · intro x hx i m hsa y hy j hj hdl
-    obtain ⟨hid, hsa⟩ := (RunTrace.upTo_sendOrAdmitAt hm).mp hsa
-    obtain ⟨hjd, hj⟩ := (RunTrace.upTo_isCall (tr := tr)).mp hj
-    rw [RunTrace.upTo_deadline hm hjd] at hdl
-    obtain ⟨k, hkj, hτ, hpk, hkd⟩ :=
-      hs.message x i m (hrun.antitone hid hx) hsa y j (hrun.antitone hjd hy) hj hdl
-    have hk : tr.time k ≤ d := (hm hkj).trans hjd
-    exact ⟨k, hkj, hτ, (RunTrace.upTo_processMsgAt (tr := tr)).mpr ⟨hk, hpk⟩,
-      by rw [RunTrace.upTo_deadline hm hk]; exact hkd⟩
-  · intro x hx i B hB y hy j hj hdl
-    have hB' : (tr.time i ≤ d) ∧ (tr.AcceptAt x i B ∨ tr.OwnBlockAt x i B) := by
-      rcases hB with hB | hB
-      · obtain ⟨h, hB⟩ := (RunTrace.upTo_acceptAt (tr := tr)).mp hB
-        exact ⟨h, Or.inl hB⟩
-      · obtain ⟨h, hB⟩ := (RunTrace.upTo_ownBlockAt (tr := tr)).mp hB
-        exact ⟨h, Or.inr hB⟩
-    obtain ⟨hid, hB⟩ := hB'
-    obtain ⟨hjd, hj⟩ := (RunTrace.upTo_isCall (tr := tr)).mp hj
-    rw [RunTrace.upTo_deadline hm hjd] at hdl
-    obtain ⟨k, hkj, hτ, hpk, hkd⟩ :=
-      hs.block x i B (hrun.antitone hid hx) hB y j (hrun.antitone hjd hy) hj hdl
-    have hk : tr.time k ≤ d := (hm hkj).trans hjd
-    exact ⟨k, hkj, hτ, (RunTrace.upTo_blockCallAt (tr := tr)).mpr ⟨hk, hpk⟩,
-      by rw [RunTrace.upTo_deadline hm hk]; exact hkd⟩
-  · intro x hx i B hB hgi y hy j hj hdl hF
-    obtain ⟨hid, hB⟩ := (RunTrace.upTo_acceptAt (tr := tr)).mp hB
-    obtain ⟨hjd, hj⟩ := (RunTrace.upTo_isCall (tr := tr)).mp hj
-    rw [RunTrace.upTo_deadline hm hjd] at hdl
-    have hd0 : 0 ≤ d := (hrun.time_nonneg j).trans hjd
-    rw [RunTrace.upTo_state_of_le hm hjd] at hF
-    obtain ⟨k, hkj, hak, hkd⟩ := hs.relay x i B (hrun.antitone hid hx) hB hgi y j
-      (hrun.antitone hjd hy) hj hdl (hF.mono (RunTrace.honestBlocks_upTo_subset hm hd0))
-    have hk : tr.time k ≤ d := (hm hkj).trans hjd
-    exact ⟨k, hkj, (RunTrace.upTo_acceptAt (tr := tr)).mpr ⟨hk, hak⟩,
-      by rw [RunTrace.upTo_deadline hm hk]; exact hkd⟩
-/-- `ACResetService.upTo_ac_at` for the finite reset service, at any release hold. -/
-theorem ResetService.upTo_ac_at {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {b hold : Time} (hs : ResetService tr H g ΔF b hold) {d : Time} :
-    Healing.ACService (tr.upTo d) (H d) g :=
-  hs.toAC.upTo_ac_at hrun
 
 /-- **The committee half bound through `b`** for the slot dictionary `K`: the run's committee
 facts at `K`, and fewer than half of each slot committee from `ḡ` by `b` faulty at every read time

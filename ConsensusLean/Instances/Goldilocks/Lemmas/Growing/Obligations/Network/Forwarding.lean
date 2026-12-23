@@ -19,7 +19,7 @@ public section
 
 `forwardAtAcceptance_at`: every acceptance of the canonical growing trace by a node honest at its
 cut has an actual, exactly decoded same-event forwarding publication. The decoder invariant of a
-node's engine state (`stateAt_decoded_held_of_own` with `scheduled_proposal_child_decodes_at`) needs
+node's engine state (`stateAt_decoded_held_of_own` with `ownProposalsDecode_at`) needs
 no honesty premise: every engine event's node is honest at the event (`ExecutionValid.honest_only`),
 and the node-local run facts of an event are read on the prefix through its time. -/
 
@@ -41,9 +41,7 @@ private theorem cutTime_le_of_event {V : Type} [Fintype V] [DecidableEq V] {E : 
       Nat.lt_of_succ_lt (List.getElem?_eq_some_iff.mp he).1
     have hf : rho.events[k]? = some rho.events[k] := List.getElem?_eq_getElem hk
     simp only [Model.Run.cutTime, hf]
-    rcases keyLe_of_lt S rho hv hf he (Nat.lt_succ_self k) with h | ⟨h, _⟩
-    · exact h.le
-    · exact h.le
+    exact (keyLe_of_lt S rho hv hf he (Nat.lt_succ_self k)).elim (·.le) (·.1.le)
 
 /-- Every acceptance of the canonical growing trace by a node honest at its cut has a valid
 canonical child wire. Receipt validity and own-proposal validity are the run laws on the prefix
@@ -72,21 +70,10 @@ theorem accepted_child_decodes_at {V : Type} [Fintype V] [DecidableEq V] {E : En
     simpa only [hst, Node.acProposal, Node.tickStep, Node.acCall, hB] using hd
 
 /-- A scheduled honest proposal's actual pre-record state supplies canonical child validity. -/
-private theorem scheduled_proposal_child_decodes_at {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V}
+private theorem ownProposalsDecode_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid)
-    (v : V) (i : Nat) (t : Time)
-    (he : rho.events[i]? = some (.tick v t))
-    (hp : Node.Proposes (P := (S.params (pubOf E) hn).toParams)
-      (runProposer S rho hn) (rho.ownKey v) t) :
-    let nd := atProposal S rho v (rho.stateBefore i v) t
-    let r := Node.acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now
-    ∀ d p, r.2.2 = some (d, p) →
-      let B := Node.mkBlock (digestOf S rho) (rho.ownKey v) r.1.fg
-        (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p
-      decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
-        (blockObj _ B) = some B := by
+    (hv : rho.ExecutionValid) (v : V) : OwnProposalsDecode S rho hn v := by
+  refine ⟨fun i t he hp => ?_⟩
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hsim := simTraceAt_simulates S rho hn hv
   have ht0 : 0 ≤ t := (hv.in_horizon _ (List.mem_of_getElem? he)).1
@@ -108,47 +95,6 @@ private theorem scheduled_proposal_child_decodes_at {V : Type} [Fintype V] [Deci
   exact scheduled_proposal_child_decodes_of_step S rho hn hv v i t hp hr
     (simIni_voteStart S rho hn _) (hst.trans hstate.symm) hs run.genesis_root_ok
 
-/-- Receipt acceptances publish a wrapper that decodes, not merely a candidate with the
-right syntactic shape. The queue and decoder witnesses use the same processed state. -/
-private theorem delivery_acceptance_decoded_publication_at {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V} (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
-    (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
-    {v : V}
-    {i : Nat} {o : (protoOf (compiled (goldilocks S)) E).Object} {t : Time}
-    (he : rho.events[i]? = some (.deliver v o t))
-    (r : CutRec (S.params (pubOf E) hn)) (B : Blk (S.params (pubOf E) hn))
-    (hr : r ∈ eventCuts S rho hn i) (hb : r.label = .fg (.block B true))
-    (hchild : decodeBlock (S.params (pubOf E) hn) (binding := S.vote)
-      (digests rho.hash (blockObj _ B))
-      (blockObj _ B) = some B) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
-      q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
-      decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
-        some (rho.ownKey v, t, p, B) := by
-  exact delivery_acceptance_decoded_publication_of_held S rho hn hv he r B hr hb hchild
-    ⟨scheduled_proposal_child_decodes_at S rho hn hv v⟩
-
-/-- Every accepting cut of an honest tick has a successfully decoded publication. -/
-private theorem tick_acceptance_decoded_publication_at {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V} (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
-    (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
-    (v : V)
-    (i : Nat) (t : Time) (he : rho.events[i]? = some (.tick v t))
-    (r : CutRec (S.params (pubOf E) hn)) (B : Blk (S.params (pubOf E) hn))
-    (hr : r ∈ eventCuts S rho hn i) (hb : r.label = .fg (.block B true))
-    (hchild : decodeBlock (S.params (pubOf E) hn) (binding := S.vote)
-      (digests rho.hash (blockObj _ B))
-      (blockObj _ B) = some B) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
-      q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
-      decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
-        some (rho.ownKey v, t, p, B) := by
-  exact tick_acceptance_decoded_publication_of_queued S rho hn hv v i t he r B hr hb hchild
-    ⟨scheduled_proposal_child_decodes_at S rho hn hv v⟩
-    (fun s hs hone ht => tick_proposal_acceptance_queued_at S rho hn hv v i t he s hs hone ht B)
-
 /-- Every acceptance by a node honest at its cut has an actual, exactly decoded same-event
 publication. All decoding premises follow from execution validity and reachable state invariants. -/
 theorem forwardAtAcceptance_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
@@ -162,9 +108,12 @@ theorem forwardAtAcceptance_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V
   rw [simTraceAt_eq] at ha ⊢
   exact forward_publication_of_events S rho hn ha
     (fun v i t r he _ hr hb =>
-      tick_acceptance_decoded_publication_at S rho hn hv v i t he r B hr hb hchild)
+      tick_acceptance_decoded_publication_of_queued S rho hn hv v i t he r B hr hb hchild
+        (ownProposalsDecode_at S rho hn hv v) fun s hs hone ht =>
+          tick_proposal_acceptance_queued_at S rho hn hv v i t he s hs hone ht B)
     (fun v i o t r he _ hr hb =>
-      delivery_acceptance_decoded_publication_at S rho hn hv he r B hr hb hchild)
+      delivery_acceptance_decoded_publication_of_held S rho hn hv he r B hr hb hchild
+        (ownProposalsDecode_at S rho hn hv v))
 
 end Consensus.Goldilocks.Obligations.Growing
 

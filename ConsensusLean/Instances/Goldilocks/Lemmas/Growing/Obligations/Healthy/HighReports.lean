@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
@@ -60,21 +61,14 @@ theorem joinedAt_upTo_iff {d t : Time} (htd : t ≤ d) {y : Fin sp.n} :
   simp only [RunTrace.upTo_restartAt, Trace.upTo_time]
   exact ⟨fun h k hk hkt => h k ⟨hkt.trans htd, hk⟩ hkt, fun h k hk hkt => h k hk.2 hkt⟩
 
-/-- The frame of an AC call of a node honest at it is well formed and lies in its held tree (the
-static `frameIn_of_callAt` and `frame_tree_subset` on the prefix through the call). -/
+/-- The frame of an AC call of a node honest at it is well formed and lies in its held tree. -/
 theorem frame_tree_subset_at
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     {ℓ : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y k ℓ) :
     FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ (tr.state y k).fg.tree := by
-  have hd := hrun.time_nonneg k
-  have hr := (Compose.goldilocks_ac_projection_from (hrun.upTo hd) (hnc.upTo _)).localRun
-  have hc' : (tr.upTo (tr.time k)).projAC.CallAt y k ℓ := by
-    rw [RunTrace.upTo_projAC]
-    exact (Trace.upTo_callAt_of_le _ le_rfl).mpr hc
-  refine ⟨(AC.frameIn_of_callAt hr hy hc').1, ?_⟩
-  rw [Compose.frame_of_projAC (hrun.upTo hd) hy hc',
-    RunTrace.upTo_state_of_le hrun.time_mono le_rfl]
+  refine ⟨(Compose.Growing.frameIn_at hrun hnc hy hc).1, ?_⟩
+  rw [Compose.Growing.frame_of_projAC_at hrun hy hc]
   exact fun B hB => hB.1
 
 /-- A high origin's block is held by its writer at the write. -/
@@ -144,60 +138,41 @@ theorem high_report_origin_of_quarantine_at {cm : Time → Finset (Fin sp.n)} {�
   have hnc := hp.noColl
   have hz := hrun.antitone (le_max_right _ _) hzz
   have hd := hrun.time_nonneg r
-  have hrun' := hrun.upTo hd
-  have hU' := RunTrace.honestBlocks_upTo_subset hrun.time_mono (H := H) hd
-  have hr := (Compose.goldilocks_ac_projection_from hrun' (hnc.upTo _)).localRun
-  have hrep' := (toFGAt_upTo_iff hrun.time_mono le_rfl).mpr hrep
-  obtain ⟨hpc, _, hC'⟩ := hrep'
+  have hsub := RunTrace.honestBlocks_upTo_subset hrun.time_mono (H := H) hd
+  have hle : ∀ q < r, tr.time q ≤ tr.time r := fun _ hq => hrun.time_mono hq.le
+  have hU := (Compose.Growing.honest_blocks_coherent hrun hnc).1
+  obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hrun hnc hz hrep.1
   -- before the deep quarantine ends (`b ≤ c_z + 4DΔ`) the high source is a fast-lock candidate
   have hcand := Healing.Growing.KernelProof.high_toFG_fast_at hrun hnc
     (hp.snapshot.imp fun _ h => h.1) hzz hrep hhC hq
   rw [← Compose.Growing.projAC_state_at hrun hz,
-    ← Compose.Growing.projAC_upTo_state hrun (d := tr.time r) le_rfl,
-    ← RunTrace.upTo_projAC] at hcand
-  obtain ⟨hCv, l, hl, hlb, hlf, _⟩ := hcand
-  obtain ⟨l₀, hl₀, B₀, hB₀, hB₀r, _, rfl⟩ := hl
-  obtain ⟨io, hio, CV, ellw, D, hcw, hfl, L, hL, hLr, hLO⟩ :=
-    Healing.stored_fast_lock_provenance hr hrun.vstart hz r l₀ hl₀ hlf
-  obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hz hpc
-  obtain ⟨hPhiw, hPhiwU⟩ := AC.frameIn_of_callAt hr hz hcw
+    ← Compose.Growing.projAC_upTo_state hrun (d := tr.time r) le_rfl] at hcand
+  obtain ⟨hCv, l, ⟨l₀, hl₀, B₀, hB₀, hB₀r, _, rfl⟩, hlb, hlf, _⟩ := hcand
   obtain ⟨hvat, hva⟩ := AC.viableAncestor_anc hPhi hB₀
-  obtain rfl : C = ell.frame.viableAncestor B₀ :=
-    hr.coherent.1 (hPhiU hCv.1) (hPhiU hvat) hlb.symm
-  obtain rfl : L = B₀ := hr.coherent.1 hL (hPhiU hB₀) (hLr.trans hB₀r.symm)
+  obtain rfl : C = ell.frame.viableAncestor B₀ := hU (hPhiU hCv.1) (hPhiU hvat) hlb.symm
+  obtain ⟨io, hio, CV, ellw, D, hcw, hfl, L, hL, hLr, hLO⟩ := Healing.stored_fast_lock_provenance
+    (Compose.Growing.acRun_upTo hrun hnc hd).localRun hrun.vstart hz r l₀ hl₀ hlf
+  obtain rfl : L = B₀ := hU (hsub hL) (hPhiU hB₀) (hLr.trans hB₀r.symm)
   have hior : tr.time io ≤ tr.time r := hrun.time_mono hio.le
-  have hcwt : tr.projAC.CallAt z io ellw := by
-    rw [RunTrace.upTo_projAC] at hcw
-    exact ((Trace.upTo_callAt _).mp hcw).2
-  have hflt : AC.FastLockAt tr.projAC z io l₀.slot D CV :=
-    (fastLockAt_upTo_iff hrun.time_mono hior).mp hfl
-  let O := ellw.frame.viableAncestor D
-  have hCO : Anc (tr.HonestBlocksAt H) (ell.frame.viableAncestor L) O :=
-    Anc.mono hU' ((hva.mono hPhiU).trans hLO)
   have hzi : z ∈ H (tr.time io) := hrun.antitone hior hz
-  have hDw : D ∈ ellw.frame.tree := by
-    obtain ⟨ℓ', hc', hD⟩ := Healing.fastLock_mem hflt
-    obtain rfl : ellw = ℓ' := Option.some.inj (hcwt.2.symm.trans hc'.2)
-    exact hD
+  have hcwt := ((Trace.upTo_callAt _).mp hcw).2
+  rw [← RunTrace.upTo_projAC] at hfl
+  have hflt := (fastLockAt_upTo_iff hrun.time_mono hior).mp hfl
+  obtain ⟨ℓ', hc', hDw⟩ := Healing.fastLock_mem hflt
+  obtain rfl : ellw = ℓ' := Option.some.inj (hcwt.2.symm.trans hc'.2)
+  obtain ⟨hPhiw, hPhiwU⟩ := Compose.Growing.frameIn_at hrun hnc hzi hcwt
   have hOD := AC.viableAncestor_anc hPhiw hDw
-  have hOt : O ∈ (tr.state z io).fg.tree :=
-    (frame_tree_subset_at hrun hnc hzi hcwt).2 hOD.1
-  have hle : ∀ q < r, tr.time q ≤ tr.time r := fun _ hq => hrun.time_mono hq.le
-  have hlei : ∀ q < io, tr.time q ≤ tr.time io := fun _ hq => hrun.time_mono hq.le
-  have hOr : O ∈ (tr.state z r).fg.tree := by
-    have h := Compose.tree_mono hrun'.toLocalRun hz hio.le
-      (show O ∈ ((tr.upTo (tr.time r)).state z io).fg.tree by
-        rwa [RunTrace.upTo_state_of_le hrun.time_mono hior])
-    rwa [RunTrace.upTo_state_of_le hrun.time_mono le_rfl] at h
-  have hOh : HZ tr H g + 1 ≤ ((tr.state z io).fg.σ O.root).h := by
-    rw [← σ_eq_honest_at hrun hnc hd hle hz (hrun.time_nonneg io) hlei hzi hOr hOt]
-    exact hhC.trans (Healing.h_le_of_store_anc (fg_reachable_at hrun hd hle hz)
-      (store_anc_of_honest_anc_at hrun hnc hd hle hz hCO hOr))
-  have hj : tr.JoinedAt z (tr.time io) := by
-    exact (joinedAt_upTo_iff hior).mp (Healing.joinedAt_of_fastLockAt hrun' (hnc.upTo _) hz hfl)
-  refine ⟨io, hio, l₀.slot, O, D, CV, ?_, hior.trans hrb, hflt, hCO,
-    Anc.mono hU' (hOD.2.mono hPhiwU)⟩
-  exact ⟨hrun.antitone (max_le_max le_rfl hior) hzz, hj, ⟨CV, ellw, D, hcwt, hflt, rfl⟩, hOh⟩
+  have hCO := (hva.mono hPhiU).trans (hLO.mono hsub)
+  have hOt := (frame_tree_subset_at hrun hnc hzi hcwt).2 hOD.1
+  have hOr := Consensus.Goldilocks.Growing.LocalRun.tree_mono_at hrun.toLocalRun hd hle hz
+    hio.le hOt
+  refine ⟨io, hio, l₀.slot, _, D, CV, ⟨hrun.antitone (max_le_max le_rfl hior) hzz,
+    (joinedAt_upTo_iff hior).mp (Healing.joinedAt_of_fastLockAt (hrun.upTo hd) (hnc.upTo _) hz hfl),
+    ⟨CV, ellw, D, hcwt, hflt, rfl⟩, ?_⟩, hior.trans hrb, hflt, hCO, hOD.2.mono hPhiwU⟩
+  rw [← σ_eq_honest_at hrun hnc hd hle hz (hrun.time_nonneg io)
+    (fun _ hq => hrun.time_mono hq.le) hzi hOr hOt]
+  exact hhC.trans (Healing.h_le_of_store_anc (fg_reachable_at hrun hd hle hz)
+    (store_anc_of_honest_anc_at hrun hnc hd hle hz hCO hOr))
 
 end ResetPremisesUpTo
 

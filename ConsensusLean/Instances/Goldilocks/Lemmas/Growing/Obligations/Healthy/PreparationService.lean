@@ -2,9 +2,6 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Preparation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Boundaries
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMapFields
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Restart
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -16,33 +13,16 @@ open AsChainShape Simulation Blocks Shape
 
 variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V]
 
-omit [DecidableEq V] in
-private theorem healthy_awake_of_bindings {P : Params} {A : NodeAC P} {tr : RunTrace A}
-    {H : Time → Set (Fin P.n)} {O : OutputSchema} {F : Model.ProtocolFamily O}
-    {E : Env V} {rho : Model.Run F E} (key : Fin P.n ≃ V)
-    (hH : ∀ y t, t ≤ rho.horizon → y ∈ H t → rho.point.HonestAt (key y) t)
-    (hw : ∀ y t, E.awake (key y) t = true → 0 ≤ t → t ≤ rho.horizon → tr.awake y t)
-    {g b : Time} (hb : b ≤ rho.horizon)
-    (h : ∀ v t, max g 0 ≤ t → t ≤ b → rho.point.HonestAt v t → E.awake v t = true) :
-    ∀ y t, y ∈ H t → max g 0 ≤ t → t ≤ b → tr.awake y t := by
-  intro y t hy hg ht
-  exact hw y t (h _ t hg ht (hH y t (ht.trans hb) hy)) ((le_max_right _ _).trans hg)
-    (ht.trans hb)
-
 /-- Every validator honest at the current time is awake after GST, up to a healthy bound. -/
 theorem healthy_preparation_awake_at (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V) {g b : Time} (hb : b ≤ run.2.horizon)
     (hw : ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t → run.1.awake v t = true) :
     ∀ y t, y ∈ honestKeysAt S run.2 t → AC.gbar g ≤ t → t ≤ b →
       (simTraceAt S run.2 hn).awake y t := by
-  refine healthy_awake_of_bindings (tr := simTraceAt S run.2 hn)
-    (H := honestKeysAt S run.2) run.2.key ?_ ?_ hb hw
-  · intro y t ht hy
-    rw [mem_honestKeysAt_iff S run.2, min_eq_left ht] at hy
-    exact hy
-  · intro y t hw h0 ht
-    rw [simTraceAt_awake_iff S run.2 hn, awakeAt_iff S run.2 hn]
-    exact ⟨hw, h0, ht⟩
+  intro y t hy hg ht
+  rw [mem_honestKeysAt_iff S run.2, min_eq_left (ht.trans hb)] at hy
+  rw [simTraceAt_awake_iff S run.2 hn, awakeAt_iff S run.2 hn]
+  exact ⟨hw _ t hg ht hy, (le_max_right _ _).trans hg, ht.trans hb⟩
 
 /-- A healthy fault bound at fraction `β ≤ 1/3`, charged at `b`, bounds every earlier cut. -/
 theorem healthy_preparation_faults_at (run : (Sys (goldilocks S) V).Run)

@@ -58,15 +58,8 @@ theorem operational_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   have hib : tr.time i ≤ b := hti ▸ hub
   obtain ⟨D, hsD, hDQ, hviab, hvot⟩ :=
     hp.reset_pivot_at hpH hactual hPs hR hci hcall hd hti hib hPQ
-  have hi0 := hp.run.time_nonneg i
   have hpi : p ∈ H (tr.time i) := hp.run.antitone (by rw [hti, hold]; linarith) hpH
-  have hrp := (Compose.goldilocks_ac_projection_from (hp.run.upTo hi0) (hp.noColl.upTo _)).localRun
-  have hci' : (tr.upTo (tr.time i)).projAC.CallAt p i ellp := by
-    rw [RunTrace.upTo_projAC]
-    exact (Trace.upTo_callAt_of_le _ le_rfl).mpr hci
-  obtain ⟨hPhi, hPhiU₀⟩ := AC.frameIn_of_callAt hrp hpi hci'
-  have hPhiU : ellp.frame.tree ⊆ tr.HonestBlocksAt H :=
-    hPhiU₀.trans (RunTrace.honestBlocks_upTo_subset hp.run.time_mono hi0)
+  obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hpi hci
   obtain ⟨hst, hsQ⟩ := Compose.acProposal_start_anc_head hPhi hd
   have hQt : d.head ∈ ellp.frame.tree := by
     rcases eq_or_ne d.start d.head with he | he
@@ -84,30 +77,14 @@ theorem operational_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
         e'.msg.slot = s + 1 → e'.msg.head = P.root :=
       fun x j' e' hx hj' hv' hs' => ih j' hj' x e' hx hv' hs'
         ((hp.run.time_mono hj'.le).trans hjb)
-    have hj0 := hp.run.time_nonneg j
-    have hry :=
-      (Compose.goldilocks_ac_projection_from (hp.run.upTo hj0) (hp.noColl.upTo _)).localRun
-    have hcy' : AC.CastAt (tr.upTo (tr.time j)).projAC y j elly e := by
-      rw [RunTrace.upTo_projAC]
-      exact AC.upTo_castAt.mpr ⟨le_rfl, hcy⟩
-    obtain ⟨hPsi, hPsiU₀⟩ := AC.frameIn_of_callAt hry hy hcy'.1
-    have hPsiU : elly.frame.tree ⊆ tr.HonestBlocksAt H :=
-      hPsiU₀.trans (RunTrace.honestBlocks_upTo_subset hp.run.time_mono hj0)
+    obtain ⟨hPsi, hPsiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hy hcy.1
     by_cases hearly : tr.time j < sp.ts (s + 1 : Nat) + sp.Δ
     · exact Outcome.early_cast_head_eq_proposal hp.run hp.noColl hpH hdesignated hactual hPs
         (by omega) hy hcy hes hearly
-    have hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ := by
-      have ht := AC.vote_time_le hry hy ⟨elly, hcy'⟩
-      change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
-      have hs := (AC.castAt_spec hry hy hcy').2.1.symm.trans hes
-      change sp.slot (tr.time j) = s + 1 at hs
-      rw [hs] at ht
-      exact le_antisymm ht (not_lt.mp hearly)
-    have hjt : sp.ts (s + 1 : Nat) ≤ tr.time j := by
-      apply (AC.ts_le_iff_le_slot sp hj0 _).2
-      have := (AC.castAt_spec hry hy hcy').2.1
-      rw [hes] at this
-      exact_mod_cast this.le
+    have hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ :=
+      le_antisymm (hes ▸ (Compose.Growing.cast_head_fcRoot_at hp.run hp.noColl hy hcy).2)
+        (not_lt.mp hearly)
+    have hjt : sp.ts (s + 1 : Nat) ≤ tr.time j := by linarith
     have hgj := hgu.trans hjt
     have hroot := hp.reset_vote_root_below_proposal_at hpH hactual hPs hR hci hcall hd hti hib
       hPQ hy hcy hes hjb
@@ -119,7 +96,9 @@ theorem operational_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
       hci hcall hd hti hpay hPQ hy hcy hes hdeadline hib hjb hPv hg (hti ▸ hgu) hgj
       (hti ▸ hjoin) (hjoin.trans hjt) hQt (hviab _ hDQ .refl)
     obtain ⟨X, hXc, haX, hXend⟩ := hvot y j elly e hy hcy hes hjb hE
-    have hspec := AC.castAt_head_of_viable hry hy hcy' (hes ▸ ⟨P, hPv⟩)
+    have hspec := AC.castAt_head_of_viable
+      (Compose.Growing.acRun_upTo hp.run hp.noColl (hp.run.time_nonneg j)).localRun hy
+      (AC.upTo_castAt.mpr ⟨le_rfl, hcy⟩) (hes ▸ ⟨P, hPv⟩)
     rw [hes] at hspec
     exact hspec.trans (congrArg (·.root) (voter_head_eq_proposal hPhi hPsi hd hslot hsD hXc haX
       hXend hPv hstep hP₀ fun B C hXB hDB hBQ hne hCQ hC => hp.reset_suffix_best_at hpH

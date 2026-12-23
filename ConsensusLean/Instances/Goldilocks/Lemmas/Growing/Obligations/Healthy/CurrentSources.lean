@@ -62,19 +62,6 @@ private theorem finalized_safe_read
     (fun _ h => ⟨y, n, t, ht, hrp.1, hy, h⟩) (fun _ h => ⟨z, n', t', ht', hrp'.1, hz, h⟩)
     (D.reset.agree.agreeWith hY hZ) (D.reset.agree.agreeWith hZ hY) hB hF hBF.symm
 
-/-- A finalized block of a reader honest at its read point compares with a clean source of a
-writer honest at its write. -/
-private theorem finalized_compatible_source
-    (D : RepairSchedule tr H proposer dg g b cm βK)
-    {y : Fin sp.n} {n : Nat} {t : Time} (ht : 0 ≤ t) (hrp : Regimes.ReadPoint tr n t)
-    (htb : t ≤ b) (hy : y ∈ H t) {x : Fin sp.n} {r s : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))}
-    {CV : Set (AC.Vote sp.n)} (hx : x ∈ H (tr.time r))
-    (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)
-    (hs : D.cleanLabel + 2 * sp.k + 1 ≤ s) (hrb : tr.time r ≤ b) :
-    Goldilocks.Compatible (tr.HonestBlocksAt H) (tr.state y n).fg.F C := by
-  exact D.reset.finalized_compatible_clean_source_at hx hC
-    (by simpa only [D.cleanLabel_eq] using hs) hrb ht hrp.1 hy htb
-
 /-- **Two record covers compare**: the records of two readers, each honest at its read point,
 covered by their finalized blocks or by clean sources of writers honest at their writes, are
 compatible in the blocks held while honest. -/
@@ -88,19 +75,17 @@ theorem healthy_current_sources_compatible_at
     (hR' : RecordCover tr H D.cleanLabel z n' t' R') :
     Goldilocks.Compatible (tr.HonestBlocksAt H) R R' := by
   have hU := Compose.Growing.honest_blocks_coherent D.reset.run D.reset.noColl
-  rw [recordCover_iff] at hR hR'
-  rcases hR with rfl | ⟨x, r, s, B, CV, hx, -, hrt, hs, hB, hRB⟩
-  · rcases hR' with rfl | ⟨x', q, s', E, DV, hx', -, hqt, hs', hE, hRE⟩
-    · exact finalized_safe_read D ht hrp htb hy ht' hrp' ht'b hz
-    · exact tips_comparable_of_origin_witnesses_at hU .refl hRE
-        (finalized_compatible_source D ht hrp htb hy hx' hE hs' (hqt.trans ht'b))
-  · rcases hR' with rfl | ⟨x', q, s', E, DV, hx', -, hqt, hs', hE, hRE⟩
-    · exact (tips_comparable_of_origin_witnesses_at hU .refl hRB
-        (finalized_compatible_source D ht' hrp' ht'b hz hx hB hs (hrt.trans htb))).symm
-    · exact tips_comparable_of_origin_witnesses_at hU hRB hRE
-        (D.reset.clean_sources_compatible_at hx hx' hB hE
-          (by simpa only [D.cleanLabel_eq] using hs)
-          (by simpa only [D.cleanLabel_eq] using hs') (hrt.trans htb) (hqt.trans ht'b))
+  rw [recordCover_iff, D.cleanLabel_eq] at hR hR'
+  rcases hR with rfl | ⟨x, r, s, B, CV, hx, -, hrt, hs, hB, hRB⟩ <;>
+    rcases hR' with rfl | ⟨x', q, s', E, DV, hx', -, hqt, hs', hE, hRE⟩
+  · exact finalized_safe_read D ht hrp htb hy ht' hrp' ht'b hz
+  · exact tips_comparable_of_origin_witnesses_at hU .refl hRE
+      (D.reset.finalized_compatible_clean_source_at hx' hE hs' (hqt.trans ht'b) ht hrp.1 hy htb)
+  · exact tips_comparable_of_origin_witnesses_at hU hRB .refl
+      (D.reset.finalized_compatible_clean_source_at hx hB hs (hrt.trans htb) ht' hrp'.1 hz
+        ht'b).symm
+  · exact tips_comparable_of_origin_witnesses_at hU hRB hRE
+      (D.reset.clean_sources_compatible_at hx hx' hB hE hs hs' (hrt.trans htb) (hqt.trans ht'b))
 
 /-- **The current-record interval.** After the repair window, for a reader honest at the later
 of two read points, its results and optimistic selections between the two cuts, and its floors
@@ -123,39 +108,31 @@ theorem healthy_current_record_interval_at
   have hyt : y ∈ H t := hrun.antitone htt hy
   have hlo : sp.ts D.oldLabel ≤ sp.ts O.slot :=
     (AC.ts_le_iff sp).mpr (by exact_mod_cast O.old_lt.le)
-  have h6 : (0 : Time) ≤ 6 * sp.Δ := mul_nonneg (by norm_num) hΔ.le
   have ht0 : 0 ≤ t := by
-    linarith only [Compose.Growing.ts_natCast_nonneg (sp := sp) O.slot, h6, hrep]
+    linarith only [Compose.Growing.ts_natCast_nonneg (sp := sp) O.slot, hΔ, hrep]
   have ht'0 : 0 ≤ t' := ht0.trans htt
   have hcover := record_sources_before_now_at D O hrp hyt hrep hcut
-  rw [recordCover_iff] at hcover
+  rw [recordCover_iff, D.cleanLabel_eq] at hcover
   apply effectiveRecordInterval_of_candidates_before_at hrun hnc ht'0 hrp'.1 hy
   · intro q hnq hqn' B s CV hB
     have hqt' : tr.time q ≤ t' := hrp'.1 q hqn'
     have hqb : tr.time q ≤ b := hqt'.trans ht'b
     have hyq : y ∈ H (tr.time q) := hrun.antitone hqt' hy
-    have htq : t ≤ tr.time q := hrp.2.trans (hrun.time_mono hnq)
-    have hbudget : sp.ts D.oldLabel + 6 * sp.Δ < tr.time q := by
-      linarith only [hlo, hcut, hrun.time_mono hnq]
-    have hs : D.cleanLabel + 2 * sp.k + 1 ≤ s := by
-      apply D.old_bound.trans
+    have hnq' := hrun.time_mono hnq
+    have hold : D.oldLabel ≤ s := by
       rcases hB with ⟨ell, hu, _⟩ | ⟨ell, A, ho, hslot, _⟩
       · have htime : tr.time q = sp.ts s + 6 * sp.Δ := hu.2.2.1
-        have hlt := (AC.ts_lt_iff sp).mp (show sp.ts D.oldLabel < sp.ts s by
-          linarith only [htime, hbudget])
-        exact_mod_cast hlt.le
-      · have hh := (AC.ts_le_iff_le_slot sp (hrun.time_nonneg q) D.oldLabel).mp
-          (show sp.ts D.oldLabel ≤ tr.time q by linarith only [hbudget, hΔ])
-        change sp.slot (tr.time q) = s at hslot
-        rw [← hslot]
-        exact_mod_cast hh
+        exact_mod_cast (AC.ts_le_iff sp).mp (show sp.ts D.oldLabel ≤ sp.ts s by linarith)
+      · have hslot : sp.slot (tr.time q) = s := hslot
+        have := (AC.ts_le_iff_le_slot sp (hrun.time_nonneg q) D.oldLabel).mp (by linarith)
+        omega
+    have hs := D.old_bound.trans hold
+    rw [D.cleanLabel_eq] at hs
     rcases hcover with hF | ⟨x, r, s', E, DV, hx, -, hrt, hs', hE, hRE⟩
     · rw [hF]
-      exact (finalized_compatible_source D ht0 hrp htb hyt hyq hB hs hqb)
+      exact D.reset.finalized_compatible_clean_source_at hyq hB hs hqb ht0 hrp.1 hyt htb
     · exact tips_comparable_of_origin_witnesses_at hU hRE .refl
-        (D.reset.clean_sources_compatible_at hx hyq hE hB
-          (by simpa only [D.cleanLabel_eq] using hs')
-          (by simpa only [D.cleanLabel_eq] using hs) (hrt.trans htb) hqb)
+        (D.reset.clean_sources_compatible_at hx hyq hE hB hs' hs (hrt.trans htb) hqb)
   · intro q hnq hqn'
     have hle1 : ∀ k < q + 1, tr.time k ≤ t' := fun k hk => hrp'.1 k (by omega)
     rcases hcover with hF | ⟨x, r, s', E, DV, hx, -, hrt, hs', hE, hRE⟩
@@ -164,8 +141,7 @@ theorem healthy_current_record_interval_at
       exact Or.inr (Consensus.Goldilocks.Growing.LocalRun.finalized_mono_on_prefix
         hrun.toLocalRun ht'0 hy (by omega) hle1)
     · exact tips_comparable_of_origin_witnesses_at hU .refl hRE
-        (D.reset.finalized_compatible_clean_source_at hx hE
-          (by simpa only [D.cleanLabel_eq] using hs') (hrt.trans htb) ht'0 hle1 hy ht'b)
+        (D.reset.finalized_compatible_clean_source_at hx hE hs' (hrt.trans htb) ht'0 hle1 hy ht'b)
 
 end Consensus.Goldilocks.Obligations.Growing
 
