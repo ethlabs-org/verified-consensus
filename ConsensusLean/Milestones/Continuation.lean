@@ -29,8 +29,9 @@ heal point. As there, readers are ready at their own reads, and a transaction su
 validator that is compromised later stays owed. Nothing is claimed for the final output: after `T`
 too few validators may be awake or honest to finalize.
 
-`HandoverOccurs` says that the premises can be met with a transaction and a read at stake after at
-least `β·n` validators are compromised, which the healthy regime excludes. -/
+`HandoverOccurs` says that the premises can be met with a transaction and a read at stake after `T`,
+in the two ways that the healthy regime excludes: while an honest validator sleeps, and after at
+least `β·n` validators are compromised. -/
 
 namespace Consensus
 
@@ -93,12 +94,22 @@ def Continues (L : Leaders F) (K : Advert) : Prop :=
     ContinuedRun L K rho (Handover L K rho) ∨ rho.Forgery ∨ rho.HashCollision
 
 /-- **The hand-over regime occurs** among the validators `V`: at every message delay above 1 and
-every GST `g ≥ 0`, for the available and the stable output at every index, some clean run hands over
-at a `T` at or after the heal point, with the leader pattern recurring throughout, at least `β·n`
-validators compromised by a time `κ`, and both claims at stake after `κ`: a transaction is owed, and
-two readers are ready together, one of them again later. -/
-def HandoverOccurs (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ cap i (Δ g : Time), cap ≠ .final → 1 < Δ → 0 ≤ g →
+every GST `g ≥ 0`, for the available and the stable output at every index, clean runs hand over at a
+`T` at or after the heal point, with the leader pattern recurring throughout and both claims at
+stake afterwards: a transaction is owed, and two readers are ready together, one of them again
+later. -/
+structure HandoverOccurs (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [DecidableEq V] :
+    Prop where
+  /-- Some honest validator is asleep at every time after `T`, while the claims are at stake. -/
+  asleep : ∀ cap i (Δ g : Time), cap ≠ .final → 1 < Δ → 0 ≤ g →
+    ∃ (E : Env V) (rho : Run F E) (T : Time) (s : V), CleanAt Δ rho ∧ Handover L K rho g T ∧
+      healFrom K rho cap i g ≤ T ∧ LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
+      (∀ t, T < t → t ≤ rho.horizon → rho.point.HonestAt s t ∧ E.awake s t = false) ∧
+      rho.point.TxLiveActive (delays rho K.params.catchUp) T (delays rho (K.params.latency cap i)) ∧
+      SafeActive (delays rho K.params.catchUp) T rho.point
+  /-- At least `β·n` validators are compromised by a time `κ`, and the claims are at stake after
+  `κ`. -/
+  compromised : ∀ cap i (Δ g : Time), cap ≠ .final → 1 < Δ → 0 ≤ g →
     ∃ (E : Env V) (rho : Run F E) (T κ : Time), CleanAt Δ rho ∧ Handover L K rho g T ∧
       healFrom K rho cap i g ≤ T ∧ LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
       K.params.β * Fintype.card V ≤ (rho.point.faultCount κ : ℚ) ∧
