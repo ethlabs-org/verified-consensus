@@ -2,13 +2,8 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Growing.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.SideCount
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Optimistic origin support from the native AC projection -/
 
@@ -31,24 +26,17 @@ theorem optimistic_supporter_le_at
     ∃ z q e, q ≤ r ∧ z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧
       e.msg.slot = s ∧ AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   have hr := hac.upTo (hac.localRun.time_nonneg r)
-  have hop' := (AC.upTo_optimisticLockAt hac.localRun.time_mono).mpr ⟨le_rfl, hop⟩
-  obtain ⟨ell, A, hpt, hsl, hsel, _⟩ := hop'
-  have h34 := AC.optimisticSelect_pass hsel
-  rw [hsl] at h34
-  have hOK : AC.optimisticVoters sp A ell.frame s B ⊆ K.committee s :=
-    fun _ ⟨v, hv, hvu, _⟩ => hvu ▸
-      (AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hP (tr.time r)).2
-        x hx r ell A hpt s v hv
-  obtain ⟨z, hzO, hz⟩ := Set.exists_mem_notMem_of_ncard_lt_ncard
-    (s := K.committee s ∩ (H (tr.time r))ᶜ)
-    (t := AC.optimisticVoters sp A ell.frame s B) (by omega)
-  have hzH : z ∈ H (tr.time r) := by_contra fun h => hz ⟨hOK hzO, h⟩
-  rw [← hsl] at hzO
-  obtain ⟨v, hv, rfl, R, hR, hRr, hBR⟩ := hzO
-  obtain ⟨hvs, q, hqr, e, he, rfl⟩ := AC.optimisticPoint_pool_vote hr hx hpt hv hzH
+  obtain ⟨-, h34, ell, A, hpt, -, hCV, hcast, hK⟩ := AC.optimisticLockAt_spec hr hx
+    ((AC.upTo_optimisticLockAt hac.localRun.time_mono).mpr ⟨le_rfl, hop⟩) K
+    ((AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hP _).1 x hx _)
+  obtain ⟨_, ⟨v, hv, rfl⟩, hz⟩ := Set.exists_mem_notMem_of_ncard_lt_ncard
+    (s := K.committee s ∩ (H (tr.time r))ᶜ) (t := AC.voters CV) (by omega)
+  have hvH : v.val ∈ H (tr.time r) := by_contra fun h => hz ⟨hK ⟨v, hv, rfl⟩, h⟩
+  obtain ⟨-, hvs, R, hR, hRr, hBR⟩ := hCV v hv
+  obtain ⟨q, hqr, e, he, rfl⟩ := hcast v hv hvH
   have hframe := (AC.frameIn_of_callAt hr.localRun hx hpt.1).2
-  exact ⟨_, q, e, hqr, hac.localRun.antitone (hac.localRun.time_mono hqr) hzH,
-    (AC.upTo_voteAt.mp he).2, hvs.trans hsl, R, hframe hR, hRr, hBR.mono hframe⟩
+  exact ⟨_, q, e, hqr, hac.localRun.antitone (hac.localRun.time_mono hqr) hvH,
+    (AC.upTo_voteAt.mp he).2, hvs, R, hframe hR, hRr, hBR.mono hframe⟩
 
 theorem optimistic_supporter_at
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
@@ -73,42 +61,31 @@ theorem optimistic_sources_compatible_at
     (hC : AC.OptimisticLockAt tr.projAC x r s C CV)
     (hD : AC.OptimisticLockAt tr.projAC y q s D DV) :
     Compatible (tr.HonestBlocksAt H) C D := by
+  have hm := hac.localRun.time_mono
+  have hanti := hac.localRun.antitone
   have hr := hac.upTo (hac.localRun.time_nonneg r)
   have hq := hac.upTo (hac.localRun.time_nonneg q)
-  have hd := hac.upTo ((hac.localRun.time_nonneg r).trans (le_max_left _ (tr.time q)))
-  have hC' := (AC.upTo_optimisticLockAt hac.localRun.time_mono).mpr ⟨le_rfl, hC⟩
-  have hD' := (AC.upTo_optimisticLockAt hac.localRun.time_mono).mpr ⟨le_rfl, hD⟩
-  obtain ⟨ell, A, hpt, hsl, hsel, _⟩ := hC'
-  obtain ⟨ell', A', hpt', hsl', hsel', _⟩ := hD'
+  have hPK := fun t => (AC.CommitteePAt.upTo hm hanti hP t).1
+  obtain ⟨-, h34, ell, A, hpt, -, hCV, hcast, hK⟩ := AC.optimisticLockAt_spec hr hx
+    ((AC.upTo_optimisticLockAt hm).mpr ⟨le_rfl, hC⟩) K (hPK _ x hx _)
+  obtain ⟨-, h34', ell', A', hpt', -, hDV, hcast', hK'⟩ := AC.optimisticLockAt_spec hq hy
+    ((AC.upTo_optimisticLockAt hm).mpr ⟨le_rfl, hD⟩) K (hPK _ y hy _)
+  rw [← hsize s] at hf
+  -- a counted voter of both, honest at the later write, cast one vote in slot `s`
+  obtain ⟨_, ⟨⟨v, hv, rfl⟩, v', hv', hvz⟩, hz⟩ := AC.quorums_meet _ (hsize s) hK hK' h34 h34' hf
+  have hz := not_not.mp hz
+  obtain ⟨-, hvs, R, hR, hRr, hCR⟩ := hCV v hv
+  obtain ⟨-, hvs', R', hR', hRr', hDR⟩ := hDV v' hv'
+  obtain ⟨i, _, e, he, rfl⟩ := hcast v hv (hanti (le_max_left _ _) hz)
+  obtain ⟨i', _, e', he', rfl⟩ := hcast' v' hv' (hanti (le_max_right _ _) (hvz ▸ hz))
+  obtain ⟨hit, he⟩ := AC.upTo_voteAt.mp he
+  obtain ⟨hit', he'⟩ := AC.upTo_voteAt.mp he'
+  obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp _ _ _ _
+    (hac.upTo ((hac.localRun.time_nonneg r).trans (le_max_left _ (tr.time q)))).localRun
+    _ hz i i' e e' (AC.upTo_voteAt.mpr ⟨hit.trans (le_max_left _ _), he⟩)
+    (AC.upTo_voteAt.mpr ⟨hit'.trans (le_max_right _ _), hvz ▸ he'⟩) (hvs.trans hvs'.symm)
   have hU := (AC.frameIn_of_callAt hr.localRun hx hpt.1).2
   have hU' := (AC.frameIn_of_callAt hq.localRun hy hpt'.1).2
-  have h34 := AC.optimisticSelect_pass hsel
-  have h34' := AC.optimisticSelect_pass hsel'
-  rw [hsl] at h34
-  rw [hsl'] at h34'
-  have hPK := fun t => AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hP t
-  have hOK : AC.optimisticVoters sp A ell.frame s C ⊆ K.committee s :=
-    fun _ ⟨v, hv, hvu, _⟩ => hvu ▸ (hPK (tr.time r)).2 x hx r ell A hpt s v hv
-  have hOK' : AC.optimisticVoters sp A' ell'.frame s D ⊆ K.committee s :=
-    fun _ ⟨v, hv, hvu, _⟩ => hvu ▸ (hPK (tr.time q)).2 y hy q ell' A' hpt' s v hv
-  rw [← hsize s] at hf
-  obtain ⟨z, ⟨⟨v, hv, rfl, R, hR, hRr, hCR⟩,
-      ⟨v', hv', hvz, R', hR', hRr', hDR⟩⟩, hz⟩ :=
-    AC.quorums_meet _ (hsize s) hOK hOK' h34 h34' hf
-  have hz := not_not.mp hz
-  have hzr := hac.localRun.antitone (le_max_left _ _) hz
-  have hzq := hac.localRun.antitone (le_max_right _ _) (hvz ▸ hz)
-  obtain ⟨hvs, i, _, e, he, rfl⟩ := AC.optimisticPoint_pool_vote hr hx hpt hv hzr
-  obtain ⟨hvs', i', _, e', he', rfl⟩ := AC.optimisticPoint_pool_vote hq hy hpt' hv' hzq
-  rw [hvz] at he'
-  obtain ⟨hit, he₀⟩ := AC.upTo_voteAt.mp he
-  obtain ⟨hit', he₀'⟩ := AC.upTo_voteAt.mp he'
-  have heD := (AC.upTo_voteAt (d := max (tr.time r) (tr.time q))).mpr
-    ⟨hit.trans (le_max_left _ _), he₀⟩
-  have heD' := (AC.upTo_voteAt (d := max (tr.time r) (tr.time q))).mpr
-    ⟨hit'.trans (le_max_right _ _), he₀'⟩
-  obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp _ _ _ _ hd.localRun _ hz i i' e e' heD
-    heD' (hvs.trans hvs'.symm)
   obtain rfl : R = R' := hac.localRun.coherent.1 (hU hR) (hU' hR') (hRr.trans hRr'.symm)
   exact AC.anc_total hac.localRun.coherent (hCR.mono hU) (hDR.mono hU')
 

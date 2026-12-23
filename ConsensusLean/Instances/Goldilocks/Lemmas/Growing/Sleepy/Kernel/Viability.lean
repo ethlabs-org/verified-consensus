@@ -4,9 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Facts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordLocks
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.FrameWitness
 
 public section
 
@@ -53,45 +51,24 @@ theorem held_viable_of_left_entries
       obtain rfl : J = (tr.state y i).fg.J :=
         coherent.1 (sub hJ) (sub cache.2.1) (hJr.trans hr)
       exact hleft _ hJ W hW hJW he (by have := (chain W hW).2.1; omega)
-  have below {E : (goldilocksNode sp).Blk} (hE : E ∈ (tr.state y i).fg.tree)
-      (hc : Compatible (tr.HonestBlocksAt H) E B)
-      (hlt : ((tr.state y i).fg.σ B.root).h < ((tr.state y i).fg.σ E.root).h) :
-      (tr.state y i).fg.Anc B E := by
-    rcases hc with h | h
-    · have := (height E B (lift E B h hBt.1)).1
-      omega
-    · exact lift B E h hE
-  have hW : ∃ W ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc B W ∧
-      (tr.state y i).fg.IsViable W := by
-    by_cases hpred : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h
-    · by_cases hv : (tr.state y i).fg.IsViable B
-      · exact ⟨B, hBt.1, .refl, hv⟩
-      have hlt : ¬ (tr.state y i).fg.hmax ≤ ((tr.state y i).fg.σ B.root).h :=
-        fun h => hv (Or.inl h)
-      have htop : (tr.state y i).fg.hmax = (tr.state y i).fg.hj + 1 := by
-        have := store.hj_lt_hmax y i t ht htb hi hy
-        by_contra hn
-        exact hv (Or.inr ⟨by omega, Or.inl (by omega)⟩)
-      have hJv : (tr.state y i).fg.IsViable (tr.state y i).fg.J := by
-        rcases store.J_self_entry y i t ht htb hi hy with ⟨_, hz⟩ | ⟨hh, _⟩
-        · exact Or.inl (by have := (chain _ cache.2.1).1; omega)
-        · exact Or.inr ⟨by omega, Or.inr .refl⟩
-      rcases hJ with h | h
-      · exact (hv (Or.inr ⟨by omega, Or.inr (lift _ _ h hBt.1)⟩)).elim
-      · exact ⟨_, cache.2.1, lift _ _ h cache.2.1, hJv⟩
-    · obtain ⟨W, hW, hWh⟩ := cache.2.2.2.2.2.1
-      obtain ⟨E, hE, hEW, hEh, hET⟩ := store.entry_at_height y i t ht htb hi hy W hW
-        ((tr.state y i).fg.hmax - 1) (by have := (chain B hBt.1).1; omega) (by omega)
-      have hBE := below hE (hleft E hE W hW hEW hET (by omega)) (by omega)
-      exact ⟨W, hW, hBE.trans hEW, Or.inl hWh.ge⟩
-  obtain ⟨W, hWs, hBW, hWv⟩ := hW
-  have hΦU : (Node.frame (tr.state y i)).tree ⊆ tr.HonestBlocksAt H :=
-    fun _ h => sub h.1
-  have hΦfB : (Node.frame (tr.state y i)).Anc (Node.frame (tr.state y i)).F B :=
-    ProtocolBlocks.Frame.anc_tree_of_anc_U coherent hΦ hΦU hΦ.rooted.1 (hBt.2.mono sub) hBt
-  have hWΦ : W ∈ (Node.frame (tr.state y i)).tree := ⟨hWs, hBt.2.trans hBW⟩
-  exact Or.inr ⟨hBt, hΦfB, W, hWΦ, ⟨hWs, hWΦ.2, hWv⟩,
-    ProtocolBlocks.Frame.anc_tree_of_anc_U coherent hΦ hΦU hBt (hBW.mono sub) hWΦ⟩
+  -- every held block above `Σ.F` is in the frame, so it is its own witness
+  refine (viable_of_frozen_witnesses coherent _ hΦ sub (fun _ _ h => (height _ _ h).1) lift
+    cache.2.1 cache.2.2.1 (store.hj_lt_hmax y i t ht htb hi hy)
+    (G := (· ∈ (tr.state y i).fg.tree)) hJ (fun _ _ => ⟨_, cache.2.1, .refl⟩) (fun htop => ?_)
+    (fun _ => or_iff_not_imp_left.2 fun hle => ?_) subset_rfl
+    (fun W hW X hXW => AC.mem_of_anc hXW hW) (fun D hD hFD => ⟨D, ⟨hD, lift _ _ hFD hD⟩, .refl⟩)
+    fun _ => ⟨B, hBt, .refl⟩).symm.imp_left fun h =>
+      ProtocolBlocks.Frame.anc_tree_of_anc_U coherent hΦ (fun _ h => sub h.1) hBt h hΦ.rooted.1
+  · rcases store.J_self_entry y i t ht htb hi hy with ⟨_, hz⟩ | ⟨hh, _⟩
+    · exact Or.inl (by have := (chain _ cache.2.1).1; omega)
+    · exact Or.inr ⟨by omega, Or.inr .refl⟩
+  · obtain ⟨W, hW, hWh⟩ := cache.2.2.2.2.2.1
+    obtain ⟨E, hE, hEW, hEh, hET⟩ := store.entry_at_height y i t ht htb hi hy W hW
+      ((tr.state y i).fg.hmax - 1) (by have := (chain B hBt.1).1; omega) (by omega)
+    refine ⟨E, E, hE, hE, lift _ _
+      ((hleft E hE W hW hEW hET (by omega)).resolve_left fun h => ?_) hE, hEh, .refl⟩
+    have := (height E B (lift E B h hBt.1)).1
+    omega
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 end

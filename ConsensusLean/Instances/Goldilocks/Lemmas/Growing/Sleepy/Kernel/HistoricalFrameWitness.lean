@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Hi
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoteFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.FrameWitness
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -58,55 +57,38 @@ theorem held_frozen_witnesses_of_rows
   have chain := facts.store.chain y i t ht htb hi hy
   have height := facts.store.height y i t ht htb hi hy
   have lift := facts.store.lift_anc y i t ht htb hi hy
-  have jsource : (tr.state y i).fg.J.root ≠ sp.genesisRoot →
+  have total : ∀ {E D}, G D → Anc (tr.HonestBlocksAt H) E D →
+      Compatible (tr.HonestBlocksAt H) E B := fun hD hED =>
+    (hGB _ hD).elim (fun h => Or.inl (hED.trans h)) (Anc.total facts.coherent hED)
+  have jsource : ¬ Anc (tr.HonestBlocksAt H) (tr.state y i).fg.J B →
       ∃ D, G D ∧ Anc (tr.HonestBlocksAt H) (tr.state y i).fg.J D := by
     intro hn
-    rcases cacheRows (tr.state y i).fg.J (by simp) with hg |
-        ⟨Z, hZ, a, ha, hs, haT⟩
-    · exact (hn hg).elim
+    rcases cacheRows (tr.state y i).fg.J (by simp) with hg | ⟨Z, hZ, a, ha, hs, haT⟩
+    · exact absurd (facts.coherent.1 (sub cache.2.1)
+        (sub (facts.store.genesis y i t ht htb hi hy).1) hg ▸ gen) hn
     · exact sources Z hZ a ha hs _ cache.2.1 haT.symm
-  have hJ : Compatible (tr.HonestBlocksAt H) (tr.state y i).fg.J B := by
-    by_cases hg : (tr.state y i).fg.J.root = sp.genesisRoot
-    · have heq := facts.coherent.1 (sub cache.2.1)
-        (sub (facts.store.genesis y i t ht htb hi hy).1) hg
-      exact Or.inl (heq ▸ gen)
-    · obtain ⟨D, hD, hJD⟩ := jsource hg
-      rcases hGB D hD with h | h
-      · exact Or.inl (hJD.trans h)
-      · exact Anc.total facts.coherent hJD h
   refine viable_of_frozen_witnesses facts.coherent _
     (facts.store.frameOK y i t ht htb hi hy) sub (fun _ _ h => (height _ _ h).1)
-    lift cache.2.1 cache.2.2.1 (facts.store.hj_lt_hmax y i t ht htb hi hy) hJ ?_ ?_ ?_
-    hT hTa hGW hw
-  · intro _ hn
-    apply jsource
-    intro hg
-    have heq := facts.coherent.1 (sub cache.2.1)
-      (sub (facts.store.genesis y i t ht htb hi hy).1) hg
-    exact hn (heq ▸ gen)
+    lift cache.2.1 cache.2.2.1 (facts.store.hj_lt_hmax y i t ht htb hi hy) ?_
+    (fun _ => jsource) ?_ ?_ hT hTa hGW hw
+  · by_cases hJ : Anc (tr.HonestBlocksAt H) (tr.state y i).fg.J B
+    · exact Or.inl hJ
+    · obtain ⟨D, hD, hJD⟩ := jsource hJ
+      exact total hD hJD
   · intro htop
     rcases facts.store.J_self_entry y i t ht htb hi hy with ⟨_, hz⟩ | ⟨hh, _⟩
     · exact Or.inl (by have := (chain _ cache.2.1).1; omega)
     · exact Or.inr ⟨by omega, Or.inr .refl⟩
   · intro hBt
-    by_cases hle : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h
-    · exact Or.inl hle
-    right
+    refine or_iff_not_imp_left.2 fun hle => ?_
     obtain ⟨W, hW, hWh⟩ := cache.2.2.2.2.2.1
     obtain ⟨E, hE, hEW, hEh, hET⟩ := facts.store.entry_at_height y i t ht htb hi hy W hW
       ((tr.state y i).fg.hmax - 1) (by have := (chain B hBt).1; omega) (by omega)
     obtain ⟨Z, hZ, a, ha, hav, haT⟩ := rows E hE W hW hEW (by omega)
     obtain ⟨D, hD, hED⟩ := sources Z hZ a ha hav E hE (haT.trans hET).symm
-    have hBE : (tr.state y i).fg.Anc B E := by
-      have no : ¬ Anc (tr.HonestBlocksAt H) E B := fun h => by
-        have := (height E B (lift E B h hBt)).1
-        omega
-      rcases hGB D hD with h | h
-      · exact (no (hED.trans h)).elim
-      · rcases Anc.total facts.coherent h hED with h | h
-        · exact lift _ _ h hE
-        · exact (no h).elim
-    exact ⟨D, E, hD, hE, hBE, hEh, hED⟩
+    refine ⟨D, E, hD, hE, lift _ _ ((total hD hED).resolve_left fun h => ?_) hE, hEh, hED⟩
+    have := (height E B (lift E B h hBt)).1
+    omega
 
 theorem vote_frame_of_rows
     {sp : ACParams} {law : OnBlockLaw sp.toParams (Payload sp.n)}
@@ -143,76 +125,56 @@ theorem vote_frame_of_rows
   have ht := facts.run.time_nonneg i
   have hi : ∀ k < i, tr.time k ≤ tr.time i := fun _ h => facts.run.time_mono h.le
   have hfr := frame_of_projAC_at facts.run hy hc.1
+  have hG := genesis_anc_at facts.store ht hib hi hy (facts.store.cache y i _ ht hib hi hy).1
+  -- the witness of a block that an honest vote of a slot at most `s` extends
+  have frozen : ∀ {x k e' Z}, HVoteAt tr H x k e' → e'.msg.slot ≤ s →
+      AC.VoteExtends (tr.HonestBlocksAt H) e'.msg Z →
+      Anc (tr.HonestBlocksAt H) (Node.frame (tr.state y i)).F Z →
+      ∃ W ∈ AC.voterBlockTree sp e.readPoint (Node.frame (tr.state y i)) (s + 1),
+        Anc (tr.HonestBlocksAt H) Z W := fun hv hs' hZ hF => hfr ▸
+    honest_head_frozen_at facts.run facts.pairing facts.acRun facts.coherent hsync hy hc hs hib hv
+      hs' hZ (hfr.symm ▸ hF)
   obtain ⟨x, k, e', hv, hes, hext⟩ := hw
-  obtain ⟨hx, ℓ', hc'⟩ := hVoteAt_iff.1 hv
-  obtain ⟨⟨Hd, hHd, hHdr, _⟩, hkt⟩ := cast_head_fcRoot_at facts.run facts.acRun hx hc'
-  obtain ⟨Hd', hHd', hHdr', hBHd'⟩ := hext
-  have hHdU := (frameIn_at facts.run facts.acRun hx hc'.1).2 hHd
-  have heq : Hd' = Hd := facts.coherent.1 hHd' hHdU (hHdr'.trans hHdr.symm)
-  rw [heq] at hBHd'
-  have hkb : tr.time k ≤ b := by
-    rw [hes] at hkt
-    have hti := (honest_vote_restarts_at facts.acRun hy hc hs).2
-    have hΔ := sp.toParams.hΔ
-    linarith
-  have hHdstore : Hd ∈ (tr.state x k).fg.tree := by
+  have hTa := AC.voterBlockTree_anc (facts.acRun.upTo ht).localRun
+    facts.acRun.vstart hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)
+  rw [hs, hfr] at hTa
+  rw [hfr]
+  have gen : Anc (tr.HonestBlocksAt H)
+      (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload) B := by
+    obtain ⟨hx, ℓ', hc'⟩ := hVoteAt_iff.1 hv
+    obtain ⟨⟨Hd, hHd, hHdr, _⟩, hkt⟩ := cast_head_fcRoot_at facts.run facts.acRun hx hc'
+    obtain ⟨Hd', hHd', hHdr', hBHd⟩ := hext
+    obtain rfl : Hd' = Hd := facts.coherent.1 hHd'
+      ((frameIn_at facts.run facts.acRun hx hc'.1).2 hHd) (hHdr'.trans hHdr.symm)
+    have hkb : tr.time k ≤ b := by
+      rw [hes] at hkt
+      linarith [(honest_vote_restarts_at facts.acRun hy hc hs).2, sp.toParams.hΔ]
+    have hk := facts.run.time_nonneg k
+    have hk' : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => facts.run.time_mono hq.le
     rw [frame_of_projAC_at facts.run hx hc'.1] at hHd
-    exact hHd.1
-  have hBstore : B ∈ (tr.state x k).fg.tree := by
-    have hanc := facts.store.lift_anc x k (tr.time k) (facts.run.time_nonneg k) hkb
-      (fun q hq => facts.run.time_mono hq.le) hx B Hd hBHd' hHdstore
-    by_cases he : B = Hd
-    · exact he ▸ hHdstore
+    have hanc := facts.store.lift_anc x k _ hk hkb hk' hx B Hd' hBHd hHd.1
+    refine (genesis_anc_at facts.store hk hkb hk' hx ?_).2
+    by_cases he : B = Hd'
+    · exact he ▸ hHd.1
     · exact (Anc.mem hanc he).1
-  have gen := (genesis_anc_at facts.store (facts.run.time_nonneg k) hkb
-    (fun q hq => facts.run.time_mono hq.le) hx hBstore).2
-  let G : (goldilocksNode sp).Blk → Prop := fun D =>
-    D = sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload ∨
-      ∃ C j, OriginWithin tr H C j b ∧ j ≤ s ∧ Anc (tr.HonestBlocksAt H) D C
-  have gw : Anc (tr.HonestBlocksAt H) ℓ.frame.F B →
-      ∃ W ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1),
-        Anc (tr.HonestBlocksAt H) B W :=
-    honest_head_frozen_at facts.run facts.pairing facts.acRun facts.coherent
-      hsync hy hc hs hib hv hes.le ⟨Hd, hHdU, hHdr, hBHd'⟩
-  rw [hfr] at gw ⊢
-  refine held_frozen_witnesses_of_rows facts ht hib hi hy GoodRow cacheRows rows (G := G) ?_ gen ?_
-    (fun _ h => h.1) ?_ ?_ gw
+  refine held_frozen_witnesses_of_rows facts ht hib hi hy GoodRow cacheRows rows
+    (G := fun D => D = sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload ∨
+      ∃ C j, OriginWithin tr H C j b ∧ j ≤ s ∧ Anc (tr.HonestBlocksAt H) D C) ?_ gen ?_
+    (fun _ h => h.1) hTa ?_ (frozen hv hes.le hext)
   · intro Z hZ a ha hav E hE hr
-    obtain ⟨D, hDU, hED, hg | ⟨C, j, hC, hj, hDC⟩⟩ := sources Z hZ a ha hav E hE hr
-    · have heq := facts.coherent.1 hDU
-        (genesis_anc_at facts.store ht hib hi hy
-          (facts.store.cache y i (tr.time i) ht hib hi hy).1).1 hg
-      exact ⟨D, Or.inl heq, hED⟩
-    · exact ⟨D, Or.inr ⟨C, j, hC.within (fun q hq => (hi q hq).trans hib), hj, hDC⟩, hED⟩
-  · intro D hD
-    rcases hD with rfl | ⟨C, j, hC, hj, hDC⟩
+    obtain ⟨D, hDU, hED, hD⟩ := sources Z hZ a ha hav E hE hr
+    exact ⟨D, hD.imp (facts.coherent.1 hDU hG.1) fun ⟨C, j, hC, hj, hDC⟩ =>
+      ⟨C, j, hC.within (fun q hq => (hi q hq).trans hib), hj, hDC⟩, hED⟩
+  · rintro D (rfl | ⟨C, j, hC, hj, hDC⟩)
     · exact Or.inl gen
-    · rcases hBc C j hC hj with h | h
-      · exact Anc.total facts.coherent hDC h
-      · exact Or.inl (hDC.trans h)
-  · have hTa := AC.voterBlockTree_anc (facts.acRun.upTo ht).localRun
-      facts.acRun.vstart hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)
-    rw [hs, hfr] at hTa
-    exact hTa
-  · intro D hD hFD
-    rcases hD with rfl | ⟨C, j, hC, hj, hDC⟩
-    · obtain ⟨W, hW, hBW⟩ := gw (hFD.trans gen)
+    · exact (hBc C j hC hj).elim (Anc.total facts.coherent hDC) fun h => Or.inl (hDC.trans h)
+  · rintro D (rfl | ⟨C, j, hC, hj, hDC⟩) hFD
+    · obtain ⟨W, hW, hBW⟩ := frozen hv hes.le hext (hFD.trans gen)
       exact ⟨W, hW, gen.trans hBW⟩
-    · have svc : SleepyServiceFrom tr H ΔF 0 0 b :=
-        ⟨hsync.deltaF, le_rfl,
-          fun x i v hx hv _ => hsync.message x i v hx hv (facts.run.time_nonneg i),
-          fun x i B hx hB _ => hsync.acRelay x i B hx hB (facts.run.time_nonneg i),
-          fun x i B hx hB _ => hsync.relay x i B hx hB (facts.run.time_nonneg i),
-          fun _ i _ _ _ hi => absurd hi (not_lt.2 (facts.run.time_nonneg i)),
-          fun _ i _ _ _ hi => absurd hi (not_lt.2 (facts.run.time_nonneg i))⟩
-      obtain ⟨z, q, ev, hv', _, hs', hext'⟩ := honest_supporter_at facts.run facts.calendar
-        facts.acRun hKB svc hBK (Nat.zero_le _)
+    · obtain ⟨z, q, ev, hv', _, hs', W, hW, hr, hCW⟩ := honest_supporter_at facts.run
+        facts.calendar facts.acRun hKB (hsync.toFrom_with facts.run) hBK (Nat.zero_le _)
         (by have := sp.toParams.hΔ; simp only [ACParams.ts]; positivity) hC
-      have h := honest_head_frozen_at facts.run facts.pairing facts.acRun facts.coherent
-        hsync hy hc hs hib hv' (hs'.trans_le hj)
-        (by obtain ⟨W, hW, hr, hCW⟩ := hext'; exact ⟨W, hW, hr, hDC.trans hCW⟩)
-        (by rw [hfr]; exact hFD)
-      rwa [hfr] at h
+      exact frozen hv' (hs'.trans_le hj) ⟨W, hW, hr, hDC.trans hCW⟩ hFD
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel.Historical
 end

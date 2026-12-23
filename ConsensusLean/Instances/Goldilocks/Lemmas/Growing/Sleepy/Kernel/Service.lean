@@ -3,13 +3,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Prefix
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Healed
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 
 public section
 
@@ -86,32 +81,6 @@ theorem sleepyServiceBefore_of_message_relay_at (hp : EventPairing labels)
 
 variable {d : Time}
 
-theorem service_upTo
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    {ΔF b : Time} (h : SleepyServiceBefore tr H ΔF b) (hd : 0 ≤ d) :
-    Compose.SleepyServiceBefore (tr.upTo d) (H d) ΔF (min b d) := by
-  have hm := run.time_mono
-  have anti : ∀ {t}, t ≤ d → H d ⊆ H t := fun ht => run.antitone ht
-  have hsub := upTo_subset run hd
-  refine ⟨h.deltaF, ?_⟩
-  rw [RunTrace.upTo_projAC]
-  refine ⟨fun x hx i v hv h0 y hy j ℓ hc hdb hdj => ?_,
-    fun x hx i B hB h0 y hy j ℓ hc hdb hdj ha => ?_⟩
-  · obtain ⟨hid, hv⟩ := (ACTrace.upTo_sendOrAdmit hm).mp hv
-    obtain ⟨hjd, hc⟩ := (Trace.upTo_callAt _).mp hc
-    rw [ACTrace.upTo_deadline hm hjd] at hdb hdj
-    exact (AC.upTo_messageServedBefore hm hjd).2
-      (h.message x i v (anti hid hx) hv h0 y j ℓ (anti hjd hy) hc (hdb.trans (min_le_left _ _))
-        hdj)
-  · obtain ⟨hid, hB⟩ := (ACTrace.upTo_acceptAt (tr := _)).mp hB
-    obtain ⟨hjd, hc⟩ := (Trace.upTo_callAt _).mp hc
-    rw [ACTrace.upTo_deadline hm hjd] at hdb hdj
-    obtain ⟨k, hkj, hk, hkt⟩ := h.acRelay x i B (anti hid hx) hB h0 y j ℓ (anti hjd hy) hc
-      (hdb.trans (min_le_left _ _)) hdj (ha.mono hsub)
-    have hkd : tr.time k ≤ d := (hm hkj).trans hjd
-    exact ⟨k, hkj, (ACTrace.upTo_acceptAt (tr := _)).mpr ⟨hkd, hk⟩,
-      by rw [ACTrace.upTo_deadline hm hkd]; exact hkt⟩
-
 theorem serviceFrom_acWindow_upTo
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     {ΔF a κ b : Time} (h : SleepyServiceFrom tr H ΔF a κ b) (hd : 0 ≤ d) :
@@ -137,6 +106,12 @@ theorem serviceFrom_acWindow_upTo
     have hkd : tr.time k ≤ d := (hm hkj).trans hjd
     exact ⟨k, hkj, (ACTrace.upTo_acceptAt (tr := _)).mpr ⟨hkd, hk⟩,
       by rw [ACTrace.upTo_deadline hm hkd]; exact hkt⟩
+
+theorem service_upTo
+    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
+    {ΔF b : Time} (h : SleepyServiceBefore tr H ΔF b) (hd : 0 ≤ d) :
+    Compose.SleepyServiceBefore (tr.upTo d) (H d) ΔF (min b d) :=
+  ⟨h.deltaF, serviceFrom_acWindow_upTo run (h.toFrom_with run) hd⟩
 
 theorem originBefore_of_upTo
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)

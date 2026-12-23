@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.LockVeto
 
 public section
 
@@ -30,20 +30,8 @@ theorem not_conflicts_of_compatible {ini}
     (hHB : Φ.tree ⊆ tr.HonestBlocksAt H) {L : Set AC.Lock} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hCt : C ∈ Φ.tree)
     (h : ∀ l ∈ L, ∀ B ∈ Φ.tree, B.root = l.block → Compatible (tr.HonestBlocksAt H) C B)
-    (t : Time) : ¬ AC.conflictsWithLock sp L Φ t C := by
-  have hcoh := honestBlocksAt_coherent hrun hnc
-  apply AC.not_conflictsWithLock_of_forall
-  intro V hV
-  obtain ⟨l, hl, B₀, hB₀, hB₀r, -, rfl⟩ := AC.mem_liveLockBlocks hΦ hV
-  obtain ⟨hVt, hVB⟩ := AC.viableAncestor_anc hΦ hB₀
-  have hVB' := hVB.mono hHB
-  have hCV : Compatible (tr.HonestBlocksAt H) C (Φ.viableAncestor B₀) := by
-    rcases h l hl B₀ hB₀ hB₀r with h | h
-    · exact AC.anc_total hcoh h hVB'
-    · exact Or.inr (hVB'.trans h)
-  rcases hCV with h | h
-  · exact Or.inl (ProtocolBlocks.Frame.anc_tree_of_anc_U hcoh hΦ hHB hCt h hVt)
-  · exact Or.inr (ProtocolBlocks.Frame.anc_tree_of_anc_U hcoh hΦ hHB hVt h hCt)
+    (t : Time) : ¬ AC.conflictsWithLock sp L Φ t C :=
+  SleepyKernel.not_conflicts_of_compatible (honestBlocksAt_coherent hrun hnc) hΦ hHB hCt h t
 
 /-- A block held while honest that is compatible with every origin within `b` is compatible with
 every block on their chain. -/
@@ -57,9 +45,7 @@ theorem OnOriginChainWithin.compatible_of_origins {ini}
   rcases onOriginChainWithin_iff.1 hB with hg | ⟨O, s, hO, hBO⟩
   · rw [honestAt_eq_genesis hrun hU hBU hg]
     exact Or.inr (honestAt_genesis_anc hrun hCU).2
-  · rcases hC O s hO with h | h
-    · exact Anc.total hU h hBO
-    · exact Or.inr (hBO.trans h)
+  · exact (hC O s hO).elim (fun h => Anc.total hU h hBO) fun h => Or.inr (hBO.trans h)
 
 /-- The block of a call's frame at the root of a lock stored by a node honest at the call, through
 `b`, is compatible with every block of the frame that is compatible with the origins within `b`
