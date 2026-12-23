@@ -225,8 +225,7 @@ noncomputable def walk (proposer : Bool) (atPtc := false) :=
     ∃ C ∈ Φ.tree, C.slot = s ∧ Extends Φ x ⟨C.root, .pending⟩)
   let start := fun (x : Node) => x.root = a.root ∧ x.status ≠ .pending ∧
     beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x
-  let inDomain := fun x => (frozen x ∨ start x) ∧ (proposer ∨ atPtc ∨
-    freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩))
+  let inDomain := fun x => (frozen x ∨ start x) ∧ True
   let H := headWalk Φ a s V (splitCount sp A Φ s proposer) latest inDomain A.holds id Φ.tree.ncard
     (beacon sp Φ a) a.status
   let q : Tally sp.n := ⟨if proposer then .proposer else .voter,Φ,t,s-1,V,
