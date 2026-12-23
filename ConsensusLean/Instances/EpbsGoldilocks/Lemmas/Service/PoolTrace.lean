@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The HEAD, PTC and offer pools along a node's call log
 
@@ -175,20 +176,12 @@ private theorem PoolTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 private theorem PoolTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
     PoolTrace (params L) (poolList L.node.ac) (recordOwnLog L o ds d).2
-      (poolList (recordOwnLog L o ds d).1.node.ac) := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : PoolTrace (params L) (poolList L.node.ac) (A.2 ++ B.2) (poolList B.1.node.ac) :=
-    (PoolTrace.ingest (noteProposals L [o] ds) o ds _).append
-      ((PoolTrace.release A.1).append (PoolTrace.retry _ R))
-  let trace (u : Local ep pub × List (LogEntry (params L))) :=
-    PoolTrace (params L) (poolList L.node.ac) u.2 (poolList u.1.node.ac)
-  change trace (recordOwnLog L o ds d)
-  unfold recordOwnLog
-  dsimp only
-  exact h
+      (poolList (recordOwnLog L o ds d).1.node.ac) :=
+  recordOwnLog_ind
+    (Q := fun U ℓ => PoolTrace (params L) (poolList L.node.ac) ℓ (poolList U.node.ac))
+    (PoolTrace.ingest (noteProposals L [o] ds) o ds _)
+    (fun U _ h => by simpa only [List.append_nil] using h.append (PoolTrace.release U))
+    (fun k U _ h => h.append (PoolTrace.retry k U))
 
 private theorem PoolTrace.act (L : Local ep pub) (d : Duty) :
     PoolTrace (params L) (poolList L.node.ac) (actLog L d).2
@@ -336,7 +329,6 @@ private theorem poolTrace_atCut (y : V) (j : Nat) :
       · simp only [Model.Run.step, hw, ↓reduceIte]
         rw [Function.update_of_ne hw]
         exact .nil _
-
 
 end PoolTrace
 

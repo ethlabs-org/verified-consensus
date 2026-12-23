@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeConsistent
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -169,13 +170,9 @@ theorem TreeWrapped.process {L : Local ep p} (h : TreeWrapped L) (o : Object p.n
   exact (hu.ingest x ds).release.retry _
 
 theorem TreeWrapped.recordOwn {L : Local ep p} (h : TreeWrapped L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeWrapped (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := ((TreeWrapped.ingest (L := Family.noteProposals L [o] ds) h o ds).release).retry
-    (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : TreeWrapped (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (TreeWrapped.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem TreeWrapped.act {L : Local ep p} (h : TreeWrapped L) (d : Duty) :
     TreeWrapped (Family.act L d).1 := by

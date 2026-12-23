@@ -765,15 +765,9 @@ private theorem rooted_processLog (L : Local ep pp) (o : Wire.Object pp.n) (ds)
   exact (rooted_ingestLog u x ds origin).append (rooted_retryLog _ _)
 
 private theorem rooted_recordOwnLog (L : Local ep pp) (o : Wire.Object pp.n) (ds d) :
-    RootedAC (recordOwnLog L o ds d).2 := by
-  classical
-  unfold recordOwnLog
-  dsimp only
-  generalize ha : ingestLog (noteProposals L [o] ds) o ds (.own d o true) = a
-  have h : RootedAC a.2 := ha ▸ rooted_ingestLog _ _ _ _
-  generalize hb : retryLog (if L.atTick then 0 else (release a.1).pending.length) (release a.1) = b
-  have hr : RootedAC b.2 := hb ▸ rooted_retryLog _ _
-  exact h.append hr
+    RootedAC (recordOwnLog L o ds d).2 :=
+  CallLog.recordOwnLog_ind (Q := fun _ ℓ => RootedAC ℓ) (rooted_ingestLog _ _ _ _)
+    (fun _ _ h => h) (fun k U _ h => h.append (rooted_retryLog k U))
 
 private theorem rooted_actLog (L : Local ep pp) (d : Duty) : RootedAC (actLog L d).2 := by
   classical

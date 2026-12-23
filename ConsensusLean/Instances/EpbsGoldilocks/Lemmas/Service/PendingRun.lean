@@ -244,16 +244,9 @@ theorem recordOwn_envFrame (L : Local ep p) {o : Object p.n} (ds : List (Item p.
     (hen : ∀ e, o.msg = .data (.ac (.envelope e)) → en = some e) :
     EnvFrame L (recordOwn L o ds) en := by
   classical
-  have h₀ : EnvFrame L (release (ingest (noteProposals L [o] ds) o ds)) en :=
-    ((noteProposals_envFrame L [o] ds en).trans
-      (ingest_envFrame _ ds hi hobs en hen)).trans (release_envFrame _ en)
-  have hk : ∀ n : Nat, (if L.atTick = true then 0 else n) = 0 := fun n => by
-    simp [hat]
-  unfold recordOwn
-  simp only [hk]
-  generalize release (ingest (noteProposals L [o] ds) o ds) = U at h₀ ⊢
-  dsimp only [retry]
-  exact h₀
+  rw [Family.recordOwn_of_atTick hat]
+  exact ((noteProposals_envFrame L [o] ds en).trans
+    (ingest_envFrame _ ds hi hobs en hen)).trans (release_envFrame _ en)
 
 /-! ## The outbox at a tick holds votes and current-slot envelopes -/
 
@@ -451,13 +444,9 @@ theorem OutEnv.retry (k : Nat) {L : Local ep p} (h : OutEnv L) :
         (h.of_eq rfl rfl) _ _).release)
 
 theorem OutEnv.recordOwn {L : Local ep p} (h : OutEnv L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OutEnv (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := ((OutEnv.ingest (L := Family.noteProposals L [o] ds) (h.of_eq rfl rfl)
-    o ds).release).retry (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : OutEnv (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (OutEnv.ingest (L := Family.noteProposals L [o] ds) (h.of_eq rfl rfl) o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem OutEnv.attest {L : Local ep p} (h : OutEnv L) : OutEnv (Family.act L .attest).1 := by
   classical
@@ -546,13 +535,9 @@ theorem SlotBound.process {L : Local ep p} (h : SlotBound L) (o : Object p.n)
   exact (hu.ingest x ds).release.retry _
 
 theorem SlotBound.recordOwn {L : Local ep p} (h : SlotBound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : SlotBound (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := ((SlotBound.ingest (L := Family.noteProposals L [o] ds) h o ds).release).retry
-    (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : SlotBound (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (SlotBound.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem SlotBound.act_receive {L : Local ep p} {t : Time} (hd : SlotBoundAt L t) :
     SlotBound (Family.act L (.receive t)).1 := by

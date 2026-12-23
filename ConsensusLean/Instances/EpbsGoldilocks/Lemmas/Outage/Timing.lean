@@ -755,16 +755,10 @@ private theorem process_savedRow (L : Local ep p) (o : Wire.Object p.n)
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem recordOwn_savedRow (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : savedRow s (recordOwn L o ds) = savedRow s L := by
-  let W := release (ingest (noteProposals L [o] ds) o ds)
-  have hw : savedRow s (retry (if L.atTick then 0 else W.pending.length) W) = savedRow s L := by
-    rw [retry_savedRow, show savedRow s W = _ from
-      (release_savedRow s _).trans (ingest_savedRow s (noteProposals L [o] ds) o ds)]
-    rfl
-  unfold recordOwn
-  dsimp only
-  generalize retry (if L.atTick then 0 else W.pending.length) W = U at hw ⊢
-  exact hw
+    (ds : List (Wire.Item p.n × Nat)) : savedRow s (recordOwn L o ds) = savedRow s L :=
+  Family.recordOwn_ind (Q := fun U => savedRow s U = savedRow s L)
+    (ingest_savedRow s (noteProposals L [o] ds) o ds)
+    (fun U h => (release_savedRow s U).trans h) (fun k U h => (retry_savedRow s U k).trans h)
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem act_savedRow (L : Local ep p) (d : Duty)

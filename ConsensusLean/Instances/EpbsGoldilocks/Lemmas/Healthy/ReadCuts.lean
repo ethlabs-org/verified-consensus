@@ -29,6 +29,7 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -327,17 +328,13 @@ set_option backward.isDefEq.respectTransparency false in
 private theorem recordOwn_readFields (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat))
     (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    readFields (recordOwn L o ds) = readFields L := by
-  classical
-  have hu := ingest_release_retry_readFields (noteProposals L [o] ds) o ds
-    (fun W => if L.atTick then 0 else W.pending.length) ht
-  let W₀ := release (ingest (noteProposals L [o] ds) o ds)
-  change (retry (if L.atTick then 0 else W₀.pending.length) W₀).time = L.time ∧
-    readFields (retry (if L.atTick then 0 else W₀.pending.length) W₀) = readFields L at hu
-  unfold recordOwn
-  dsimp only
-  generalize retry (if L.atTick then 0 else W₀.pending.length) W₀ = U at hu ⊢
-  exact hu.2
+    readFields (recordOwn L o ds) = readFields L :=
+  (Family.recordOwn_ind (Q := fun U => U.time = L.time ∧ readFields U = readFields L)
+    ⟨congrArg Prod.snd (ingest_key_time _ o ds), ingest_readFields (noteProposals L [o] ds) o ds ht⟩
+    (fun U h => ⟨(release_readFields U).1.trans h.1, (release_readFields U).2.trans h.2⟩)
+    (fun k U h =>
+      have hU := retry_readFields U k (by rw [h.1]; exact ht)
+      ⟨hU.1.trans h.1, hU.2.trans h.2⟩)).2
 
 private theorem process_readFields (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat))

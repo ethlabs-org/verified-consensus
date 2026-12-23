@@ -140,13 +140,7 @@ private theorem ReadLk.recordOwn {s : Nat} {t : Time} {L : Local ep p} (h : Read
     obtain ⟨k, n, tm, a⟩ := release_fields (Family.ingest (Family.noteProposals L [o] ds) o ds)
     exact hI.frame k n tm a
   have h0 : L.atTick = true := h.2.2.2.2.1
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hU : Family.retry (if L.atTick then 0 else S.pending.length) S = S := by
-    simp only [h0, ↓reduceIte]
-    rfl
-  unfold Family.recordOwn
-  dsimp only
-  rw [hU]
+  rw [Family.recordOwn_of_atTick h0]
   exact hR
 
 /-- Recording an own forwarding wrapper keeps the read facts: admission skips the wrapper. -/
@@ -165,13 +159,7 @@ private theorem ReadLk.recordOwn_fwd {s : Nat} {t : Time} {L : Local ep p} (h : 
     rw [hI] at k n tm a ⊢
     exact hN.frame k n tm a
   have h0 : L.atTick = true := h.2.2.2.2.1
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hU : Family.retry (if L.atTick then 0 else S.pending.length) S = S := by
-    simp only [h0, ↓reduceIte]
-    rfl
-  unfold Family.recordOwn
-  dsimp only
-  rw [hU]
+  rw [Family.recordOwn_of_atTick h0]
   exact hR
 
 section Run

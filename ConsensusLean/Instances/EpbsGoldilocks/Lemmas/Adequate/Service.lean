@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Truncate
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -36,22 +37,13 @@ private theorem samples_retry {p : Public} (k : Nat) (L : Family.Local ep p) :
       rw [samples_release (Family.ingest U e.1 e.2)]
       exact h
 
-private theorem samples_ingest_release {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds) : L.node.ac.observations ⊆
-      (Family.release (Family.ingest L o ds)).node.ac.observations := by
-  rw [samples_release]
-  exact observations_ingest L o ds
-
 set_option backward.isDefEq.respectTransparency false in
 theorem samples_recordOwn {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
-    L.node.ac.observations ⊆ (Family.recordOwn L o ds).node.ac.observations := by
-  classical
-  let L' := Family.noteProposals L [o] ds
-  let U := Family.release (Family.ingest L' o ds)
-  let R := Family.retry (if L.atTick then 0 else U.pending.length) U
-  have h : L.node.ac.observations ⊆ R.node.ac.observations :=
-    List.Subset.trans (samples_ingest_release L' o ds) (samples_retry _ U)
-  exact h
+    L.node.ac.observations ⊆ (Family.recordOwn L o ds).node.ac.observations :=
+  Family.recordOwn_ind (Q := fun U => L.node.ac.observations ⊆ U.node.ac.observations)
+    (observations_ingest (Family.noteProposals L [o] ds) o ds)
+    (fun U h => List.Subset.trans h (by rw [samples_release U]))
+    (fun k U h => List.Subset.trans h (samples_retry k U))
 
 /-- Locally offered bytes agree with the digest of the bid that advertised them. -/
 def OfferedDigest {p : Public} (L : Family.Local ep p) : Prop :=
@@ -96,14 +88,9 @@ private theorem offered_retry {p : Public} (L : Family.Local ep p) (k : Nat) :
 
 theorem OfferedDigest.recordOwn {p : Public} {L : Family.Local ep p} (h : OfferedDigest L)
     (o : Wire.Object p.n) (ds) : OfferedDigest (Family.recordOwn L o ds) := by
-  let R := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hr : (Family.retry (if L.atTick then 0 else R.pending.length) R).offered = L.offered := by
-    rw [offered_retry, offered_release, offered_ingest]
-    rfl
-  have he : (Family.recordOwn L o ds).offered = L.offered := by
-    unfold Family.recordOwn
-    dsimp only
-    exact hr
+  have he : (Family.recordOwn L o ds).offered = L.offered :=
+    Family.recordOwn_ind (Q := fun U => U.offered = L.offered) (offered_ingest _ o ds)
+      (fun U h => (offered_release U).trans h) (fun k U h => (offered_retry U k).trans h)
   intro x hx
   exact h x (he ▸ hx)
 

@@ -293,17 +293,10 @@ private theorem process_anchor (L : Local ep p) (o : Object p.n) (ds : List (Ite
 
 /-- Own-object recording, including the sample retry, uses the current key and clock. -/
 theorem recordOwn_key_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    ((recordOwn L o ds).key, (recordOwn L o ds).time) = (L.key, L.time) := by
-  change anchor (recordOwn L o ds) = anchor L
-  unfold recordOwn
-  dsimp only
-  let R := noteProposals L [o] ds
-  let U := release (ingest R o ds)
-  have hp : anchor (retry (if L.atTick then 0 else U.pending.length) U) = anchor L := by
-    dsimp only [U]
-    rw [retry_anchor, release_anchor]
-    exact ingest_key_time _ _ _
-  exact hp
+    ((recordOwn L o ds).key, (recordOwn L o ds).time) = (L.key, L.time) :=
+  Family.recordOwn_ind (Q := fun U => anchor U = anchor L)
+    (ingest_key_time (noteProposals L [o] ds) o ds)
+    (fun U h => (release_anchor U).trans h) (fun k U h => (retry_anchor k U).trans h)
 
 /-- Only the receive duty updates the clock; no duty changes the key. -/
 theorem act_key_time (L : Local ep p) (d : Duty) :
@@ -408,15 +401,9 @@ private theorem VotedAt.process {L : Local ep p} {lo : Int} (h : VotedAt L lo)
   exact ((hu.ingest x ds).release).retry _
 
 private theorem VotedAt.recordOwn {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (recordOwn L o ds) lo := by
-  let R := Family.noteProposals L [o] ds
-  let W := Family.release (Family.ingest R o ds)
-  have hR := h.noteProposals [o] ds
-  have hu : VotedAt (Family.retry (if L.atTick then 0 else W.pending.length) W) lo :=
-    ((hR.ingest o ds).release).retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (recordOwn L o ds) lo :=
+  Family.recordOwn_ind (Q := fun U => VotedAt U lo) ((h.noteProposals [o] ds).ingest o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 /-- Recording an actual wire object preserves the queue invariant and can only
 advance the vote guard within the current slot, including on an own sample's retry. -/
@@ -707,18 +694,12 @@ private theorem fresh_process {L : Local ep p} {lo : Int} (h : VotedAt L lo)
     ((fresh_release _).trans (fresh_retry _ ((hu.1.ingest x ds).release))))⟩
 
 private theorem fresh_recordOwn {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let W := Family.release (Family.ingest R o ds)
-  have hR := h.noteProposals [o] ds
-  have hW : VotedAt W lo := (hR.ingest o ds).release
-  have hu : VotedAt (Family.retry (if L.atTick then 0 else W.pending.length) W) lo := hW.retry _
-  have hf : Fresh L (Family.retry (if L.atTick then 0 else W.pending.length) W) :=
-    ((Fresh.of_eq (U := R) rfl fun _ h => h).trans (fresh_ingest hR o ds)).trans
-      ((fresh_release _).trans (fresh_retry _ hW))
-  unfold Family.recordOwn
-  dsimp only
-  exact hf
+    (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (recordOwn L o ds) :=
+  (Family.recordOwn_ind (Q := fun U => VotedAt U lo ∧ Fresh L U)
+    ⟨(h.noteProposals [o] ds).ingest o ds,
+      (Fresh.of_eq rfl fun _ h => h).trans (fresh_ingest (h.noteProposals [o] ds) o ds)⟩
+    (fun U h => ⟨h.1.release, h.2.trans (fresh_release U)⟩)
+    (fun k _ h => ⟨h.1.retry k, h.2.trans (fresh_retry k h.1)⟩)).2
 
 /-- A duty: the HEADs it leaves queued or hands to the engine are earlier queued ones or fresh. -/
 private theorem fresh_act {L : Local ep p} {lo : Int} (h : VotedAt L lo) (d : Duty)

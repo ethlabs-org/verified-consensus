@@ -122,17 +122,9 @@ private theorem NoProposal.process (L : Local ep p) (o : Object p.n) (ds) (origi
     exact (NoProposal.ingest u x ds origin).append (NoProposal.retry _ _)) _ _
 
 private theorem NoProposal.recordOwn (L : Local ep p) (o : Object p.n) (ds) (d) :
-    NoProposal (CallLog.recordOwnLog L o ds d).2 := by
-  classical
-  let M := noteProposals L [o] ds
-  let a := CallLog.ingestLog M o ds (.own d o true)
-  let b := release a.1
-  have h : NoProposal
-      (a.2 ++ (CallLog.retryLog (if L.atTick then 0 else b.pending.length) b).2) :=
-    (NoProposal.ingest M o ds _).append (NoProposal.retry _ _)
-  unfold CallLog.recordOwnLog
-  dsimp only
-  exact h
+    NoProposal (CallLog.recordOwnLog L o ds d).2 :=
+  CallLog.recordOwnLog_ind (Q := fun _ ℓ => NoProposal ℓ) (NoProposal.ingest _ o ds _)
+    (fun _ _ h => h) (fun k U _ h => h.append (NoProposal.retry k U))
 
 private theorem act_noProposal (L : Local ep p) {d : Duty} (hd : ∀ s, d ≠ .propose s) :
     NoProposal (CallLog.actLog L d).2 := by

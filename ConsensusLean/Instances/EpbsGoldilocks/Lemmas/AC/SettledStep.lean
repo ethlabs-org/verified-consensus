@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Settled nodes through the steps of an event
 
@@ -666,18 +667,14 @@ theorem recordOwn_step {L : Local ep p} (hI : InvG (fun _ => True) G Q L) (hh : 
   have hI₁ := invIngest H hIR o ds (fun _ _ => trivial)
   have hh₁ := hhR.ingest o ds
   obtain ⟨hm₁, hg₁⟩ := ingest_step (invG_iff.mp hIR).1.1.2 hhR o ds
-  obtain ⟨hm₂, -, hg₂⟩ := release_step hh₁
-  let S := release (ingest R o ds)
-  obtain ⟨hm₃, hg₃⟩ := retry_step H (if L.atTick then 0 else S.pending.length)
-    (invRelease H hI₁) hh₁.release
-  have hIU := invRetry H (if L.atTick then 0 else S.pending.length) (invRelease H hI₁)
-  have hhU := hh₁.release.retry (if L.atTick then 0 else S.pending.length)
-  have hmU := hR.1.trans (hm₁.trans (hm₂.trans hm₃))
-  have hgU := fun hg => hg₃ (hg₂ (hg₁ (hR.2 hg)))
-  unfold recordOwn
-  dsimp only
-  generalize retry (if L.atTick then 0 else S.pending.length) S = U at hIU hhU hmU hgU ⊢
-  exact ⟨hmU, hgU⟩
+  refine (Family.recordOwn_ind (Q := fun U => InvG (fun _ => True) G Q U ∧ Headers U ∧
+    Mono L U ∧ (Good L → Good U)) ⟨hI₁, hh₁, hR.1.trans hm₁, fun hg => hg₁ (hR.2 hg)⟩ ?_ ?_).2.2
+  · intro U h
+    obtain ⟨hm, -, hg⟩ := release_step h.2.1
+    exact ⟨invRelease H h.1, h.2.1.release, h.2.2.1.trans hm, fun hG => hg (h.2.2.2 hG)⟩
+  · intro k U h
+    obtain ⟨hm, hg⟩ := retry_step H k h.1 h.2.1
+    exact ⟨invRetry H k h.1, h.2.1.retry k, h.2.2.1.trans hm, fun hG => hg (h.2.2.2 hG)⟩
 
 end Composite2
 

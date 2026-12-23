@@ -176,15 +176,9 @@ theorem Covered.process {L : Local ep p} (h : Covered L) (o : Object p.n)
   exact ((hu.ingest x ds).release).retry _
 
 theorem Covered.recordOwn {L : Local ep p} (h : Covered L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Covered (Family.recordOwn L o ds) := by
-  have hn : Covered (Family.noteProposals L [o] ds) := h
-  let v := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu : Covered (Family.retry (if L.atTick then 0 else v.pending.length) v) :=
-    ((hn.ingest o ds).release).retry _
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else v.pending.length) v = U at hu ⊢
-  exact hu
+    (ds : List (Item p.n × Nat)) : Covered (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (Covered.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem Covered.act {L : Local ep p} (h : Covered L) (d : Duty) :
     Covered (Family.act L d).1 := by

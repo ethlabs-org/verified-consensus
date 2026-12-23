@@ -168,15 +168,9 @@ theorem BlockSlots.process {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
   exact ((hu.ingest x ds).release).retry _
 
 theorem BlockSlots.recordOwn {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : BlockSlots (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let S := Family.release (Family.ingest R o ds)
-  have hr : BlockSlots R := h
-  have hu : BlockSlots (Family.retry (if L.atTick then 0 else S.pending.length) S) :=
-    ((hr.ingest o ds).release).retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : BlockSlots (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (BlockSlots.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem BlockSlots.act {L : Local ep p} (h : BlockSlots L) (d : Duty) :
     BlockSlots (Family.act L d).1 := by
@@ -400,19 +394,12 @@ theorem NewAt.process (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} 
 
 theorem NewAt.recordOwn (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
     (hT : L.time = T) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    NewAt S T (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let S' := Family.release (Family.ingest R o ds)
-  have hr : NewAt S T R := h
-  have hRt : R.time = T := hT
-  have hSt : S'.time = T := by simp only [S', release_time, ingest_time, hRt]
-  have hu : NewAt S T (Family.retry (if L.atTick then 0 else S'.pending.length) S') :=
-    ((hr.ingest hS hRt o ds).release).retry hS _ hSt
-  have hut : (Family.retry (if L.atTick then 0 else S'.pending.length) S').time = T := by
-    rw [retry_time, hSt]
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    NewAt S T (Family.recordOwn L o ds) :=
+  (Family.recordOwn_ind (Q := fun U => NewAt S T U ∧ U.time = T)
+    ⟨NewAt.ingest hS (L := Family.noteProposals L [o] ds) h hT o ds,
+      (ingest_time _ o ds).trans hT⟩
+    (fun U h => ⟨h.1.release, (release_time U).trans h.2⟩)
+    (fun k U h => ⟨h.1.retry hS k h.2, (retry_time k U).trans h.2⟩)).1
 
 theorem NewAt.act (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
     (d : Duty) (hrecv : ∀ t, d = .receive t → t = T) (hret : d = .retry → L.time = T) :

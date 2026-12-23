@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The HEAD deadline clip is unreachable
 
@@ -173,20 +174,11 @@ private theorem VTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 private theorem VTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
     VTrace (params L) (vLists L.node.ac) (recordOwnLog L o ds d).2
-      (vLists (recordOwnLog L o ds d).1.node.ac) := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : VTrace (params L) (vLists L.node.ac) (A.2 ++ B.2) (vLists B.1.node.ac) :=
-    (VTrace.ingest (noteProposals L [o] ds) o ds _).append
-      ((VTrace.release A.1).append (VTrace.retry _ R))
-  let trace (u : Local ep pub × List (LogEntry (params L))) :=
-    VTrace (params L) (vLists L.node.ac) u.2 (vLists u.1.node.ac)
-  change trace (recordOwnLog L o ds d)
-  unfold recordOwnLog
-  dsimp only
-  exact h
+      (vLists (recordOwnLog L o ds d).1.node.ac) :=
+  recordOwnLog_ind (Q := fun U ℓ => VTrace (params L) (vLists L.node.ac) ℓ (vLists U.node.ac))
+    (VTrace.ingest (noteProposals L [o] ds) o ds _)
+    (fun U _ h => by simpa only [List.append_nil] using h.append (VTrace.release U))
+    (fun k U _ h => h.append (VTrace.retry k U))
 
 private theorem VTrace.act (L : Local ep pub) (d : Duty) :
     VTrace (params L) (vLists L.node.ac) (actLog L d).2

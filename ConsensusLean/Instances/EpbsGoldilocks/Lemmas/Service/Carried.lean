@@ -6,6 +6,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -253,15 +254,10 @@ theorem carriedSeen_process {L : Local ep p} (h : CarriedSeen L) (o : Object p.n
   exact carriedSeen_retry _ (carriedSeen_release (carriedSeen_ingest hU x ds))
 
 theorem carriedSeen_recordOwn {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : CarriedSeen (recordOwn L o ds) := by
-  classical
-  have hU := carriedSeen_retry (if L.atTick then 0 else
-      (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-    (carriedSeen_release (carriedSeen_ingest (L := noteProposals L [o] ds)
-      (h.of_eq rfl rfl rfl rfl rfl rfl) o ds))
-  unfold Family.recordOwn
-  dsimp only
-  exact hU
+    (ds : List (Item p.n × Nat)) : CarriedSeen (recordOwn L o ds) :=
+  Family.recordOwn_ind
+    (carriedSeen_ingest (L := noteProposals L [o] ds) (h.of_eq rfl rfl rfl rfl rfl rfl) o ds)
+    (fun _ h => carriedSeen_release h) (fun k _ h => carriedSeen_retry k h)
 
 /-- What a duty hands to the engine carries only objects owned by the resulting node. -/
 def CandOwned (U : Local ep p) (cs : List (Candidate p.n)) : Prop :=

@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -671,18 +672,15 @@ private theorem PtcFrame.process {t : Time} (L : Local ep p) (o : Object p.n) (d
   exact PtcFrame.pre (L := L) (M := M) rfl rfl h
 
 private theorem PtcFrame.recordOwn {t : Time} (L : Local ep p) (o : Object p.n) (ds) (d) :
-    PtcFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 := by
-  classical
-  let M := Family.noteProposals L [o] ds
-  let a := CallLog.ingestLog M o ds (.own d o true)
-  let b := Family.release a.1
-  let c := CallLog.retryLog (if L.atTick then 0 else b.pending.length) b
-  have h : PtcFrame t L c.1 (a.2 ++ c.2) :=
-    PtcFrame.pre (L := L) (M := M) rfl rfl ((PtcFrame.ingest M o ds (.own d o true)).append
-      (PtcFrame.pre (L := a.1) (M := b) (by rw [(FGProjection.Calls.release_node a.1).1])
-            (FGProjection.Calls.release_node a.1).2.2
-        (PtcFrame.retry _ b)))
-  exact h
+    PtcFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 :=
+  CallLog.recordOwnLog_ind (Q := PtcFrame t L)
+    (PtcFrame.pre (L := L) (M := Family.noteProposals L [o] ds) rfl rfl
+      (PtcFrame.ingest _ o ds (.own d o true)))
+    (fun U _ h => by
+      simpa only [List.append_nil] using h.append
+        (PtcFrame.of_eq (U := Family.release U) (log := [])
+          (by rw [(FGProjection.Calls.release_node U).1]) (FGProjection.Calls.release_node U).2.2))
+    (fun k U _ h => h.append (PtcFrame.retry k U))
 
 private theorem proposal_ptc {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
     (t : Time) : (AC.proposal sp (eraseState A) Φ t).1.ptc = A.ptc := by

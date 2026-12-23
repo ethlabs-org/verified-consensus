@@ -334,6 +334,23 @@ theorem release_pending (L : Local ep p) : (release L).pending = L.pending := by
   dsimp only
   split <;> rfl
 
+/-- **A property that every step of recording an own object keeps.** To prove `Q` of `recordOwn`,
+prove it after the object is ingested and show that a release check and the retries keep it. A proof
+that uses this lemma instead of unfolding `recordOwn` does not depend on how many retries it
+makes. -/
+theorem recordOwn_ind {Q : Local ep p → Prop} {L : Local ep p} {o : Wire.Object p.n}
+    {ds : List (Wire.Item p.n × Nat)} (ingest : Q (ingest (noteProposals L [o] ds) o ds))
+    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U)) :
+    Q (recordOwn L o ds) := retry _ _ (release _ ingest)
+
+/-- At a tick, recording an own object retries nothing. -/
+theorem recordOwn_of_atTick {L : Local ep p} (h : L.atTick = true) (o : Wire.Object p.n)
+    (ds : List (Wire.Item p.n × Nat)) :
+    recordOwn L o ds = release (ingest (noteProposals L [o] ds) o ds) := by
+  unfold recordOwn
+  simp only [h, ↓reduceIte]
+  rfl
+
 /-- Released objects are among the candidates. -/
 theorem mem_releaseAll {pub : Public} {Out : Type} {P : Protocol pub Out} {hash : P.Item → Nat}
     {k : Key pub} {nd : Model.Node P} {cs : List P.Object} {o : P.Object}

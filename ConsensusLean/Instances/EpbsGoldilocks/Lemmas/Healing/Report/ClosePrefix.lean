@@ -15,6 +15,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The regular update at the first call of an awake tick event -/
 
@@ -160,15 +161,13 @@ private theorem late_process_locks (L : Local ep p) (o : Wire.Object p.n) (ds)
 
 private theorem late_recordOwn_locks (L : Local ep p) (o : Wire.Object p.n) (ds)
     (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    lockClock (recordOwn L o ds) = lockClock L := by
-  classical
-  unfold recordOwn
-  let S := noteProposals L [o] ds
-  let U := retry (if L.atTick then 0 else (release (ingest S o ds)).pending.length)
-    (release (ingest S o ds))
-  have h : lockClock U = lockClock L := late_ingest_release_locks S o ds _ ht
-  have hu : U.time = L.time := congrArg Prod.snd h
-  exact h
+    lockClock (recordOwn L o ds) = lockClock L :=
+  Family.recordOwn_ind (Q := fun U => lockClock U = lockClock L)
+    (late_ingest_locks (noteProposals L [o] ds) o ds ht)
+    (fun U h => (Prod.ext (congrArg (fun nd => nd.ac.locks) (release_node_time U).1)
+      (release_node_time U).2).trans h)
+    (fun k U h => (late_retry_locks k U (by rwa [show U.time = L.time from
+      congrArg Prod.snd h])).trans h)
 
 private theorem late_act_prefix_locks (L : Local ep p) (d : Duty)
     (hd : d = .receive L.time ∨ d = .release ∨ ∃ s, d = .offer s)

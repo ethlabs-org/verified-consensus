@@ -105,18 +105,11 @@ theorem mem_receive_seen_fg (L : Local ep p) (t : Time)
 theorem mem_recordOwn_seen_fg (L : Local ep p) {o : Object p.n} (ds : List (Item p.n × Nat))
     {a : Goldilocks.FG.Att p.n} (hm : o.msg = .data (.fg a)) : o ∈ (recordOwn L o ds).seen := by
   classical
-  have h₀ : o ∈ (release (ingest (noteProposals L [o] ds) o ds)).seen := by
-    rw [FGProjection.Calls.seen_release]
-    rcases mem_ingest_seen_fg (noteProposals L [o] ds) ds hm with h | h
-    · exact h
-    · exact absurd h (CallLog.not_futureSlot_of_fg hm)
-  unfold recordOwn
-  dsimp only
-  generalize release (ingest (noteProposals L [o] ds) o ds) = A at h₀ ⊢
-  generalize (if L.atTick = true then 0 else A.pending.length) = k
-  have h₁ : o ∈ (retry k A).seen := (retry_seen_sub_time k A).1 h₀
-  generalize retry k A = R at h₁ ⊢
-  exact h₁
+  exact Family.recordOwn_ind (Q := fun U => o ∈ U.seen)
+    ((mem_ingest_seen_fg (noteProposals L [o] ds) ds hm).resolve_right
+      (CallLog.not_futureSlot_of_fg hm))
+    (fun U h => (FGProjection.Calls.seen_release U).symm ▸ h)
+    (fun k U h => (retry_seen_sub_time k U).1 h)
 
 end Local
 

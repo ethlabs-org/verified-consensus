@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledSuffix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A tick processes only the node's own HEAD ballots
 
@@ -181,20 +182,12 @@ theorem retryLog_headOwn (k : Fin p.n) (n : Nat) (L : Local ep p) (h : PendItems
 
 theorem recordOwnLog_headOwn (k : Fin p.n) (L : Local ep p) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (d : Option Duty) (ho : OwnSigned k o) (h : PendItems L) :
-    HeadOwn k (recordOwnLog L o ds d).2 ∧ PendItems (recordOwnLog L o ds d).1 := by
-  classical
-  unfold recordOwnLog
-  dsimp only
-  have h0 : PendItems (noteProposals L [o] ds) := h
-  have hA := ingestLog_headOwn k (noteProposals L [o] ds) o ds (.own d o true) (Or.inr ho)
-  have hAp : PendItems (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1) := by
-    rw [ingestLog_state]; exact (h0.ingest _ _).release
-  generalize ingestLog (noteProposals L [o] ds) o ds (.own d o true) = A at hA hAp ⊢
-  generalize (if L.atTick = true then 0 else (release A.1).pending.length) = n
-  obtain ⟨hR, hRp⟩ := retryLog_headOwn k n (release A.1) hAp
-  have h₀ : HeadOwn k (A.2 ++ (retryLog n (release A.1)).2) := hA.append hR
-  generalize retryLog n (release A.1) = R at h₀ hRp ⊢
-  exact ⟨h₀, hRp⟩
+    HeadOwn k (recordOwnLog L o ds d).2 ∧ PendItems (recordOwnLog L o ds d).1 :=
+  recordOwnLog_ind (Q := fun U ℓ => HeadOwn (sp := params L) k ℓ ∧ PendItems U)
+    ⟨ingestLog_headOwn k _ o ds (.own d o true) (Or.inr ho), by
+      rw [ingestLog_state]; exact PendItems.ingest (L := noteProposals L [o] ds) h o ds⟩
+    (fun _ _ h => ⟨h.1, h.2.release⟩)
+    (fun n U _ h => ⟨h.1.append (retryLog_headOwn k n U h.2).1, (retryLog_headOwn k n U h.2).2⟩)
 
 theorem actLog_headOwn (k : Fin p.n) (L : Local ep p) (d : Duty) (h : PendItems L)
     (hin : L.inbox = []) : HeadOwn k (actLog L d).2 ∧ PendItems (actLog L d).1.1 := by

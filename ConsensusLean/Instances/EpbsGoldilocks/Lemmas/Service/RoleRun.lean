@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -116,17 +117,10 @@ theorem process_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × 
   rw [retry_roles, release_roles, ingest_roles, hU]
 
 theorem recordOwn_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    roles (recordOwn L o ds) = roles L := by
-  classical
-  have h₀ : roles (release (ingest (noteProposals L [o] ds) o ds)) = roles L := by
-    rw [release_roles, ingest_roles]; rfl
-  unfold recordOwn
-  dsimp only
-  generalize release (ingest (noteProposals L [o] ds) o ds) = A at h₀ ⊢
-  generalize (if L.atTick = true then 0 else A.pending.length) = k
-  have h₁ : roles (retry k A) = roles L := by rw [retry_roles, h₀]
-  generalize retry k A = R at h₁ ⊢
-  exact h₁
+    roles (recordOwn L o ds) = roles L :=
+  Family.recordOwn_ind (Q := fun U => roles U = roles L)
+    (ingest_roles (noteProposals L [o] ds) o ds)
+    (fun U h => (release_roles U).trans h) (fun k U h => (retry_roles k U).trans h)
 
 theorem act_roles (L : Local ep p) (d : Duty) : roles (act L d).1 = roles L := by
   classical

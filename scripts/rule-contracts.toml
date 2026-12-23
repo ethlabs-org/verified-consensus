@@ -1,4 +1,4 @@
-# Paths are relative to ConsensusLean/Instances/Goldilocks/. Each rule lists its
+# Paths are relative to ConsensusLean/Instances/Goldilocks/, or to the rule's own `base`. Each rule lists its
 # contract laws explicitly: importing a module alone is not a direct law use.
 base = "ConsensusLean/Instances/Goldilocks"
 
@@ -146,7 +146,22 @@ spec = "Spec/AC/Confirmation.lean"
 contract = "Lemmas/AC/Contract/Confirmation"
 owners = ["Lemmas/AC/HandlerFields.lean", "Lemmas/AC/LockStore/Inv.lean"]
 
+# ePBS: how a node records an object it released itself. `recordOwn_ind` and `recordOwnLog_ind` are its step principles.
+[rules."ePBS.recordOwn"]
+base = "ConsensusLean/Instances/EpbsGoldilocks"
+name = "Consensus.EpbsGoldilocks.Family.recordOwn"
+spec = "Spec/Family.lean"
+owners = ["Spec/CallLog.lean", "Lemmas/AC/CallFields.lean"]
+lemmas = ["Consensus.EpbsGoldilocks.Family.recordOwn_ind", "Consensus.EpbsGoldilocks.Family.recordOwn_of_atTick"]
+
+[rules."ePBS.recordOwnLog"]
+base = "ConsensusLean/Instances/EpbsGoldilocks"
+name = "Consensus.EpbsGoldilocks.CallLog.recordOwnLog"
+spec = "Spec/CallLog.lean"
+owners = ["Lemmas/CallLogFold.lean"]
+lemmas = ["Consensus.EpbsGoldilocks.CallLog.recordOwnLog_ind"]
+
 # Known homonyms, for name resolution only; these get no report rows.
 [names]
 other = ["Consensus.Goldilocks.Node.onAttestation", "Consensus.Goldilocks.Node.acToFG",
-         "Consensus.Goldilocks.Store.onBlock"]
+         "Consensus.Goldilocks.Store.onBlock", "Consensus.Goldilocks.AsChainShape.recordOwn"]

@@ -518,16 +518,9 @@ theorem CQ.process {L : Local ep p} (h : CQ k sH sP C F L) (o : Object p.n)
   exact ((hU.ingest x ds).release).retry _
 
 theorem CQ.recordOwn {L : Local ep p} (h : CQ k sH sP C F L) (c : Object p.n)
-    (ds : List (Item p.n × Nat)) : CQ k sH sP C F (Family.recordOwn L c ds) := by
-  have hu := (((h.noteProposals [c] ds).ingest c ds).release).retry
-    (if L.atTick then 0 else
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)) = U at hu ⊢
-  exact hu
+    (ds : List (Item p.n × Nat)) : CQ k sH sP C F (Family.recordOwn L c ds) :=
+  Family.recordOwn_ind ((h.noteProposals [c] ds).ingest c ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 /-- The output of a draining act: its candidates and forwards move in flight. -/
 theorem CQ.drain {U : Local ep p} (h : CQ k sH sP [] [] U) :
@@ -686,19 +679,12 @@ theorem ingest_seen (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Na
 misses a dependency. -/
 theorem mem_seen_recordOwn (L : Local ep p) (c : Object p.n) (ds : List (Item p.n × Nat))
     (hF : ¬ Forwarding c) (hfut : ¬ futureSlot L c) (hm : ∀ i, c.msg ≠ .item i) :
-    c ∈ (Family.recordOwn L c ds).seen := by
-  have h1 : c ∈ (Family.ingest (Family.noteProposals L [c] ds) c ds).seen :=
-    FGProjection.Calls.mem_seen_ingest _ c ds hF hfut fun h => let ⟨i, _, _, _, hi, _⟩ := h; hm i hi
-  have hu : c ∈ (Family.retry (if L.atTick then 0 else
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds))).seen :=
-    FGProjection.Calls.seen_retry _ _ (by rw [FGProjection.Calls.seen_release]; exact h1)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)) = U at hu ⊢
-  exact hu
+    c ∈ (Family.recordOwn L c ds).seen :=
+  Family.recordOwn_ind (Q := fun U => c ∈ U.seen)
+    (FGProjection.Calls.mem_seen_ingest _ c ds hF hfut
+    fun h => let ⟨i, _, _, _, hi, _⟩ := h; hm i hi)
+    (fun U h => (FGProjection.Calls.seen_release U).symm ▸ h)
+    (fun k U h => FGProjection.Calls.seen_retry k U h)
 
 end Consensus.EpbsGoldilocks.Family
 

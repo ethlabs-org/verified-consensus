@@ -324,16 +324,9 @@ theorem WQ.process {L : Local ep p} (h : WQ k W0 R S F L) {o : Object p.n} (ho :
   exact ((hU.ingest (ho.part (List.mem_reverse.mp hx)) ds).release).retry _
 
 theorem WQ.recordOwn {L : Local ep p} (h : WQ k W0 R S F L) {c : Object p.n} (hc : InCl S c)
-    (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.recordOwn L c ds) := by
-  have hu := (((h.noteProposals [c] ds).ingest hc ds).release).retry
-    (if L.atTick then 0 else
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)) = U at hu ⊢
-  exact hu
+    (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.recordOwn L c ds) :=
+  Family.recordOwn_ind ((h.noteProposals [c] ds).ingest hc ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 /-- The output of a draining act: the forwards move in flight. -/
 theorem WQ.drain {U : Local ep p} (h : WQ k W0 R S [] U) :

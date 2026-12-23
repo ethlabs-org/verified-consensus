@@ -5,6 +5,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Canonical.Events
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The local log only holds objects the engine has seen
 
@@ -159,16 +160,9 @@ private theorem known_process {L : Local ep p} (h : KnownFrom S L) (o : Wire.Obj
     known_retry (known_release (known_ingest hU x ds (ho x (List.mem_reverse.mp hx)))) _
 
 theorem known_recordOwn {L : Local ep p} (h : KnownFrom S L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) (ho : S o) : KnownFrom S (recordOwn L o ds) := by
-  classical
-  let R := noteProposals L [o] ds
-  have hR : KnownFrom S R := h
-  let W := release (ingest R o ds)
-  have hU (k : Nat) : KnownFrom S (retry k W) :=
-    known_retry (known_release (known_ingest hR o ds ho)) _
-  unfold Family.recordOwn
-  dsimp only
-  exact hU _
+    (ds : List (Wire.Item p.n × Nat)) (ho : S o) : KnownFrom S (recordOwn L o ds) :=
+  Family.recordOwn_ind (known_ingest (L := noteProposals L [o] ds) h o ds ho)
+    (fun _ h => known_release h) (fun k _ h => known_retry h k)
 
 /-- Every duty keeps the log known, once the inbox objects' parts are known. -/
 theorem known_act {L : Local ep p} (h : KnownFrom S L) (d : Duty)

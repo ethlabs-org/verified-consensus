@@ -139,20 +139,14 @@ private theorem processLog_replay (L : Local ep p) (o : Wire.Object p.n)
 
 private theorem recordOwnLog_replay (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (d : Option Duty) :
-    ∀ e ∈ (recordOwnLog L o ds d).2, Replays L.time e := by
-  classical
-  let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := release a.1
-  let b := retryLog (if L.atTick then 0 else R.pending.length) R
-  have ht : R.time = L.time := by
-    dsimp only [R, a]
-    rw [release_time, ingestLog_state]
-    exact congrArg Prod.snd (ingest_key_time _ _ _)
-  obtain ⟨-, hb⟩ := retryLog_replay (if L.atTick then 0 else R.pending.length) R
-  have hbase : ∀ e ∈ a.2 ++ b.2, Replays L.time e := by
-    intro e he
-    exact (List.mem_append.mp he).elim (ingestLog_replay _ o ds _ e) (fun h => ht ▸ hb e h)
-  exact hbase
+    ∀ e ∈ (recordOwnLog L o ds d).2, Replays L.time e :=
+  (recordOwnLog_ind (Q := fun U ℓ => U.time = L.time ∧ ∀ e ∈ ℓ, Replays L.time e)
+    ⟨by rw [ingestLog_state]; exact congrArg Prod.snd (ingest_key_time _ _ _),
+      ingestLog_replay (noteProposals L [o] ds) o ds _⟩
+    (fun U _ h => ⟨(release_time U).trans h.1, h.2⟩)
+    (fun k U _ h => ⟨(retryLog_replay k U).1.trans h.1,
+      fun e he => (List.mem_append.mp he).elim (h.2 e) fun he =>
+        h.1 ▸ (retryLog_replay k U).2 e he⟩)).2
 
 private theorem actLog_replay (L : Local ep p) (d : Duty) {t : Time}
     (hd : ∀ u, d = .tick u ∨ d = .receive u → u = t)

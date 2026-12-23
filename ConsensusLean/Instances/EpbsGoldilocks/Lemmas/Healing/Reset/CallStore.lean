@@ -13,6 +13,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.UpdateFinality
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -519,19 +520,12 @@ private theorem ShareFrame.process (L : Local ep p) (o : Wire.Object p.n) (ds) (
   exact ⟨h.replay, h.reach, h.held, h.backed, h.sign, h.tree, h.checked, h.blocks, h.acFrame⟩
 
 private theorem ShareFrame.recordOwn (L : Local ep p) (o : Wire.Object p.n) (ds) (d) :
-    ShareFrame L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 := by
-  classical
-  let M := Family.noteProposals L [o] ds
-  let a := CallLog.ingestLog M o ds (.own d o true)
-  let b := Family.release a.1
-  let c := CallLog.retryLog (if L.atTick then 0 else b.pending.length) b
-  have h : ShareFrame L c.1 (a.2 ++ c.2) := by
-    have retry := ShareFrame.retry (if L.atTick then 0 else b.pending.length) b
-    simpa only [List.nil_append] using ((ShareFrame.empty (L := L) (U := M) rfl).append
-      (ShareFrame.ingest M o ds (.own d o true))).append ((ShareFrame.release a.1).append retry)
-  unfold CallLog.recordOwnLog
-  dsimp only
-  exact h
+    ShareFrame L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 :=
+  CallLog.recordOwnLog_ind (Q := ShareFrame L)
+    ((ShareFrame.empty (L := L) (U := Family.noteProposals L [o] ds) rfl).append
+      (ShareFrame.ingest _ o ds (.own d o true)))
+    (fun U _ h => by simpa only [List.append_nil] using h.append (ShareFrame.release U))
+    (fun k U _ h => h.append (ShareFrame.retry k U))
 
 private theorem ShareFrame.act (L : Local ep p) (d : Duty) :
     ShareFrame L (CallLog.actLog L d).1.1 (CallLog.actLog L d).2 := by

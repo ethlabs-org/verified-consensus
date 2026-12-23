@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The HEAD pool along a node's call log
 
@@ -168,20 +169,12 @@ private theorem HeadTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 private theorem HeadTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
     HeadTrace (params L) (headList L.node.ac) (recordOwnLog L o ds d).2
-      (headList (recordOwnLog L o ds d).1.node.ac) := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : HeadTrace (params L) (headList L.node.ac) (A.2 ++ B.2) (headList B.1.node.ac) :=
-    (HeadTrace.ingest (noteProposals L [o] ds) o ds _).append
-      ((HeadTrace.release A.1).append (HeadTrace.retry _ R))
-  let trace (u : Local ep pub × List (LogEntry (params L))) :=
-    HeadTrace (params L) (headList L.node.ac) u.2 (headList u.1.node.ac)
-  change trace (recordOwnLog L o ds d)
-  unfold recordOwnLog
-  dsimp only
-  exact h
+      (headList (recordOwnLog L o ds d).1.node.ac) :=
+  recordOwnLog_ind
+    (Q := fun U ℓ => HeadTrace (params L) (headList L.node.ac) ℓ (headList U.node.ac))
+    (HeadTrace.ingest (noteProposals L [o] ds) o ds _)
+    (fun U _ h => by simpa only [List.append_nil] using h.append (HeadTrace.release U))
+    (fun k U _ h => h.append (HeadTrace.retry k U))
 
 private theorem HeadTrace.act (L : Local ep pub) (d : Duty) :
     HeadTrace (params L) (headList L.node.ac) (actLog L d).2
@@ -566,20 +559,11 @@ private theorem EnvTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 private theorem EnvTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
     EnvTrace (params L) (envList L.node.ac) (recordOwnLog L o ds d).2
-      (envList (recordOwnLog L o ds d).1.node.ac) := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : EnvTrace (params L) (envList L.node.ac) (A.2 ++ B.2) (envList B.1.node.ac) :=
-    (EnvTrace.ingest (noteProposals L [o] ds) o ds _).append
-      ((EnvTrace.release A.1).append (EnvTrace.retry _ R))
-  let trace (u : Local ep pub × List (LogEntry (params L))) :=
-    EnvTrace (params L) (envList L.node.ac) u.2 (envList u.1.node.ac)
-  change trace (recordOwnLog L o ds d)
-  unfold recordOwnLog
-  dsimp only
-  exact h
+      (envList (recordOwnLog L o ds d).1.node.ac) :=
+  recordOwnLog_ind (Q := fun U ℓ => EnvTrace (params L) (envList L.node.ac) ℓ (envList U.node.ac))
+    (EnvTrace.ingest (noteProposals L [o] ds) o ds _)
+    (fun U _ h => by simpa only [List.append_nil] using h.append (EnvTrace.release U))
+    (fun k U _ h => h.append (EnvTrace.retry k U))
 
 private theorem EnvTrace.act (L : Local ep pub) (d : Duty) :
     EnvTrace (params L) (envList L.node.ac) (actLog L d).2

@@ -62,6 +62,17 @@ theorem mem_foldLog_middle {α β γ : Type} (f : β → α → β × List γ) (
     rw [List.cons_append, foldLog_cons]
     exact List.mem_append_right _ (ih _ he)
 
+/-- **A property of the state and the log that every step of recording an own object keeps**: the
+logging form of `Family.recordOwn_ind`. A release check logs nothing. -/
+theorem recordOwnLog_ind {ep : EpbsParams} {p : Model.Public} {L : Family.Local ep p}
+    {o : Wire.Object p.n} {ds : List (Wire.Item p.n × Nat)} {d : Option Duty}
+    {Q : Family.Local ep p → List (LogEntry (Family.params L)) → Prop}
+    (ingest : Q (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).1
+      (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).2)
+    (release : ∀ U ℓ, Q U ℓ → Q (Family.release U) ℓ)
+    (retry : ∀ k U ℓ, Q U ℓ → Q (retryLog k U).1 (ℓ ++ (retryLog k U).2)) :
+    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := retry _ _ _ (release _ _ ingest)
+
 theorem nodeOnBlock_logs {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
     (hs : ¬ sp.toParams.slotOf t < B.slot) :

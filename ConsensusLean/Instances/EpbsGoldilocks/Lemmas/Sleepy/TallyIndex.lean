@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Indexed AC tallies
 
@@ -165,20 +166,12 @@ private theorem LockTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 private theorem LockTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
     LockTrace (params L) (logLists L.node.ac) (recordOwnLog L o ds d).2
-      (logLists (recordOwnLog L o ds d).1.node.ac) := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : LockTrace (params L) (logLists L.node.ac) (A.2 ++ B.2) (logLists B.1.node.ac) :=
-    (LockTrace.ingest (noteProposals L [o] ds) o ds _).append
-      ((LockTrace.release A.1).append (LockTrace.retry _ R))
-  let trace (u : Local ep pub × List (LogEntry (params L))) :=
-    LockTrace (params L) (logLists L.node.ac) u.2 (logLists u.1.node.ac)
-  change trace (recordOwnLog L o ds d)
-  unfold recordOwnLog
-  dsimp only
-  exact h
+      (logLists (recordOwnLog L o ds d).1.node.ac) :=
+  recordOwnLog_ind
+    (Q := fun U ℓ => LockTrace (params L) (logLists L.node.ac) ℓ (logLists U.node.ac))
+    (LockTrace.ingest (noteProposals L [o] ds) o ds _)
+    (fun U _ h => by simpa only [List.append_nil] using h.append (LockTrace.release U))
+    (fun k U _ h => h.append (LockTrace.retry k U))
 
 private theorem LockTrace.act (L : Local ep pub) (d : Duty) :
     LockTrace (params L) (logLists L.node.ac) (actLog L d).2

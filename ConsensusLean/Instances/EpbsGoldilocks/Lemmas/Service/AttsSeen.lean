@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -164,13 +165,9 @@ theorem AttsSeen.process {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
   exact (hu.ingest x ds).release.retry _
 
 theorem AttsSeen.recordOwn {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : AttsSeen (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := ((AttsSeen.ingest (L := Family.noteProposals L [o] ds) h o ds).release).retry
-    (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : AttsSeen (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (AttsSeen.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem AttsSeen.act {L : Local ep p} (h : AttsSeen L) (d : Duty) :
     AttsSeen (Family.act L d).1 := by

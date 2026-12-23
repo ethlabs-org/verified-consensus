@@ -16,7 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 /-! # ePBS state invariants through local actions and run cuts -/
 
-set_option linter.style.longFile 2700
+set_option linter.style.longFile 2600
 
 public section
 
@@ -466,17 +466,9 @@ theorem BlockCorrespondence.process {L : Local ep p} (h : BlockCorrespondence L)
 
 theorem BlockCorrespondence.recordOwn {L : Local ep p} (h : BlockCorrespondence L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    BlockCorrespondence (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  have hR : BlockCorrespondence R := h
-  have hr := ((hR.ingest o ds).release).retry
-    (if L.atTick then 0 else (Family.release (Family.ingest R o ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry
-    (if L.atTick then 0 else (Family.release (Family.ingest R o ds)).pending.length)
-    (Family.release (Family.ingest R o ds)) = U at hr ⊢
-  exact hr
+    BlockCorrespondence (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (BlockCorrespondence.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem BlockCorrespondence.act {L : Local ep p} (h : BlockCorrespondence L)
     (d : Duty) : BlockCorrespondence (Family.act L d).1 := by
@@ -684,19 +676,10 @@ private theorem process_restartTime (L : Local ep p) (o : Wire.Object p.n)
 set_option backward.isDefEq.respectTransparency false in
 theorem recordOwn_restartTime (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
-    (Family.recordOwn L o ds).node.ac.restartTime = L.node.ac.restartTime := by
-  change restartStamp (Family.recordOwn L o ds) = restartStamp L
-  let R := Family.noteProposals L [o] ds
-  let W := Family.release (Family.ingest R o ds)
-  have hw : restartStamp (Family.retry (if L.atTick then 0 else W.pending.length) W) =
-      restartStamp L := by
-    rw [retry_restartTime, show restartStamp W = _ from
-      (release_restartTime _).trans (ingest_restartTime R o ds)]
-    rfl
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else W.pending.length) W = U at hw ⊢
-  exact hw
+    (Family.recordOwn L o ds).node.ac.restartTime = L.node.ac.restartTime :=
+  Family.recordOwn_ind (Q := fun U => restartStamp U = restartStamp L)
+    (ingest_restartTime (Family.noteProposals L [o] ds) o ds)
+    (fun U h => (release_restartTime U).trans h) (fun k U h => (retry_restartTime U k).trans h)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem act_restartTime (L : Local ep p) (d : Duty) :
@@ -1087,16 +1070,9 @@ private theorem RelayFrom.process {S : Wire.Object p.n → Prop} {L : Local ep p
 
 private theorem RelayFrom.recordOwn {S : Wire.Object p.n → Prop} {L : Local ep p}
     (h : RelayFrom S L) (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) (ho : S o) :
-    RelayFrom S (Family.recordOwn L o ds) := by
-  classical
-  let R := Family.noteProposals L [o] ds
-  have hR : RelayFrom S R := h
-  let W := Family.release (Family.ingest R o ds)
-  have hU (k : Nat) : RelayFrom S (Family.retry k W) := (hR.ingest o ds ho).release.retry _
-  unfold Family.recordOwn
-  dsimp only
-  generalize hgU : Family.retry (if L.atTick then 0 else W.pending.length) W = U
-  subst hgU; exact hU _
+    RelayFrom S (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (RelayFrom.ingest (L := Family.noteProposals L [o] ds) h o ds ho)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem RelayFrom.act {S : Wire.Object p.n → Prop} {L : Local ep p}
     (h : RelayFrom S L) (d : Duty)
@@ -1166,16 +1142,10 @@ private theorem process_inbox (L : Local ep p) (o : Wire.Object p.n)
   rw [retry_inbox,release_inbox,ingest_inbox,h]
 
 private theorem recordOwn_inbox (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : (Family.recordOwn L o ds).inbox = L.inbox := by
-  classical
-  let W := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hU (k : Nat) : (Family.retry k W).inbox = L.inbox := by
-    rw [retry_inbox,release_inbox,ingest_inbox]
-    rfl
-  unfold Family.recordOwn
-  dsimp only
-  generalize hgU : Family.retry (if L.atTick then 0 else W.pending.length) W = U
-  subst hgU; exact hU _
+    (ds : List (Wire.Item p.n × Nat)) : (Family.recordOwn L o ds).inbox = L.inbox :=
+  Family.recordOwn_ind (Q := fun U => U.inbox = L.inbox)
+    (ingest_inbox (Family.noteProposals L [o] ds) o ds)
+    (fun U h => (release_inbox U).trans h) (fun k U h => (retry_inbox U k).trans h)
 
 /-- Every deferred input of a node is a block item: only an item can miss a dependency. -/
 def DeferredItems (L : Local ep p) : Prop :=
@@ -1220,17 +1190,9 @@ theorem DeferredItems.publish {L : Local ep p} (h : DeferredItems L)
     DeferredItems (Family.publish L origin r) := fun x hx => h x (by rwa [publish_pending] at hx)
 
 theorem DeferredItems.recordOwn {L : Local ep p} (h : DeferredItems L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : DeferredItems (Family.recordOwn L o ds) := by
-  classical
-  let W := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hW : DeferredItems W := ((show DeferredItems (Family.noteProposals L [o] ds) from h).ingest
-    o ds).release
-  have hU (k : Nat) : DeferredItems (Family.retry k W) := hW.retry k
-  unfold Family.recordOwn
-  dsimp only
-  generalize hgU : Family.retry (if L.atTick then 0 else W.pending.length) W = U
-  have hU' : DeferredItems U := hgU ▸ hU _
-  exact hU'
+    (ds : List (Wire.Item p.n × Nat)) : DeferredItems (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (DeferredItems.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem DeferredItems.act {L : Local ep p} (h : DeferredItems L) (d : Duty) :
     DeferredItems (Family.act L d).1 := by
@@ -1488,17 +1450,9 @@ private theorem SeenEnvelopes.process {L : Local ep p} (h : SeenEnvelopes L)
 
 private theorem SeenEnvelopes.recordOwn {L : Local ep p} (h : SeenEnvelopes L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    SeenEnvelopes (Family.recordOwn L o ds) := by
-  classical
-  let R := Family.noteProposals L [o] ds
-  have hR : SeenEnvelopes R := h
-  let W := Family.release (Family.ingest R o ds)
-  have hU : SeenEnvelopes (Family.retry (if L.atTick then 0 else W.pending.length) W) :=
-    (hR.ingest o ds).release.retry _
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else W.pending.length) W = U at hU ⊢
-  exact hU
+    SeenEnvelopes (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (SeenEnvelopes.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem recordOwn_holds_envelope {L : Local ep p} (h : SeenEnvelopes L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) {E : Envelope p.n}
@@ -1508,8 +1462,6 @@ private theorem recordOwn_holds_envelope {L : Local ep p} (h : SeenEnvelopes L)
   classical
   let R := Family.noteProposals L [o] ds
   let W := Family.ingest R o ds
-  let Z := Family.release W
-  let U := Family.retry (if L.atTick then 0 else Z.pending.length) Z
   have hw : W.node.ac.holds E := by
     by_cases hn : o ∈ R.seen
     · have hw : ¬ Wire.Forwarding o := by rintro ⟨_, h | ⟨_, h⟩⟩ <;> rw [hm] at h <;> cases h
@@ -1520,9 +1472,9 @@ private theorem recordOwn_holds_envelope {L : Local ep p} (h : SeenEnvelopes L)
         cases hm; cases ha; cases hc; rfl
       exact hW.symm ▸ h.1 E hg (ho ▸ hn)
     · exact ingest_envelope_of_fresh R o ds hm ha hc hn hg
-  have hu : U.node.ac.holds E :=
-    ⟨hw.choose, retry_envelopes_subset _ _ ((release_envelopes _).symm ▸ hw.choose_spec)⟩
-  exact hu
+  exact Family.recordOwn_ind (Q := fun U => U.node.ac.holds E) hw
+    (fun U h => ⟨h.choose, (release_envelopes U).symm ▸ h.choose_spec⟩)
+    (fun _ _ h => ⟨h.choose, retry_envelopes_subset _ _ h.choose_spec⟩)
 
 private theorem SeenEnvelopes.act {L : Local ep p} (h : SeenEnvelopes L) (d : Duty) :
     SeenEnvelopes (Family.act L d).1 := by
@@ -1743,17 +1695,9 @@ private theorem LocallyBacked.process {L : Local ep p} (h : LocallyBacked L)
 
 private theorem LocallyBacked.recordOwn {L : Local ep p} (h : LocallyBacked L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    LocallyBacked (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  have hR : LocallyBacked R := h
-  have hr := ((hR.ingest o ds).release).retry
-    (if L.atTick then 0 else (Family.release (Family.ingest R o ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry
-    (if L.atTick then 0 else (Family.release (Family.ingest R o ds)).pending.length)
-    (Family.release (Family.ingest R o ds)) = U at hr ⊢
-  exact hr
+    LocallyBacked (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (LocallyBacked.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem LocallyBacked.tick {L : Local ep p} (h : LocallyBacked L) (t : Time) :
     let rr := Goldilocks.Node.acCall L.key L.node t .tick
@@ -1853,16 +1797,11 @@ private theorem process_receipts (L : Local ep p) (o : Wire.Object p.n)
 set_option backward.isDefEq.respectTransparency false in
 private theorem recordOwn_receipts (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : (Family.recordOwn L o ds).node.ac.proposalReceipts =
-      (Family.noteProposals L [o] ds).node.ac.proposalReceipts := by
-  let R := Family.noteProposals L [o] ds
-  let W := Family.release (Family.ingest R o ds)
-  let U := Family.retry (if L.atTick then 0 else W.pending.length) W
-  have hU : U.node.ac.proposalReceipts = R.node.ac.proposalReceipts := by
-    dsimp only [U, W]
-    rw [retry_receipts, release_receipts, ingest_receipts]
-  unfold Family.recordOwn
-  dsimp only
-  exact hU
+      (Family.noteProposals L [o] ds).node.ac.proposalReceipts :=
+  Family.recordOwn_ind (Q := fun U => U.node.ac.proposalReceipts =
+      (Family.noteProposals L [o] ds).node.ac.proposalReceipts)
+    (ingest_receipts _ o ds)
+    (fun U h => (release_receipts U).trans h) (fun k U h => (retry_receipts U k).trans h)
 
 end Family
 

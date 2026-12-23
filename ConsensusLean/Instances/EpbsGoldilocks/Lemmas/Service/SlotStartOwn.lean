@@ -18,6 +18,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -160,34 +161,12 @@ theorem recordOwnLog_le {c : Nat} (L : Local ep p) (o : Object p.n) (ds) (d : Op
     (hp : PendLe c (ingest (noteProposals L [o] ds) o ds)) (P : LogEntry (params L) → Prop)
     (hi : ∀ e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2, P e)
     (hl : ∀ e, (∀ D acc, e.cut = .fg (.block D acc) → D.slot ≤ c) → P e) :
-    PendLe c (recordOwnLog L o ds d).1 ∧ ∀ e ∈ (recordOwnLog L o ds d).2, P e := by
-  classical
-  have ha : PendLe c (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1 := by
-    rw [ingestLog_state]; exact hp
-  have hv : PendLe c (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1) :=
-    ha.of_sub (by rw [release_pending])
-  have hb := retryLog_le (if L.atTick then 0 else
-    (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1).pending.length) _ hv
-  have ofLe : ∀ {l : List (LogEntry (params L))}, LogLe c l → ∀ e ∈ l, P e :=
-    fun hl' e he => hl e (hl' e he)
-  have key : ∀ (q : Prop) [Decidable q] (A B : Local ep p × List (LogEntry (params L))),
-      (PendLe c A.1 ∧ ∀ e ∈ A.2, P e) → (PendLe c B.1 ∧ ∀ e ∈ B.2, P e) →
-      PendLe c (if q then A else B).1 ∧ ∀ e ∈ (if q then A else B).2, P e := by
-    intro q _ A B hA hB; split <;> assumption
-  have base : PendLe c (retryLog (if L.atTick then 0 else
-      (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1).pending.length)
-      (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1)).1 ∧
-      ∀ e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 ++ (retryLog
-        (if L.atTick then 0 else
-          (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1).pending.length)
-        (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1)).2, P e := by
-    refine ⟨hb.1, fun e he => ?_⟩
-    rcases List.mem_append.mp he with he | he
-    · exact hi e he
-    · exact ofLe hb.2 e he
-  unfold recordOwnLog
-  dsimp only
-  exact base
+    PendLe c (recordOwnLog L o ds d).1 ∧ ∀ e ∈ (recordOwnLog L o ds d).2, P e :=
+  recordOwnLog_ind (Q := fun U ℓ => PendLe c U ∧ ∀ e ∈ ℓ, P e)
+    ⟨by rw [ingestLog_state]; exact hp, hi⟩
+    (fun _ _ h => ⟨h.1.of_sub (by rw [release_pending]), h.2⟩)
+    (fun k U _ h => ⟨(retryLog_le k U h.1).1, fun e he => (List.mem_append.mp he).elim (h.2 e)
+      fun he => hl e ((retryLog_le k U h.1).2 e he)⟩)
 
 /-- Recording an object of slot at most `c` makes block calls of slot at most `c`. -/
 theorem recordOwnLog_objLe {c : Nat} (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty)

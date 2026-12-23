@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -305,14 +306,10 @@ theorem receipts_process (L : Local ep p) (o : Wire.Object p.n)
       ((receipts_ingest U x ds).trans (receipts_release _)).trans (receipts_retry _ _))
 
 theorem receipts_recordOwn (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : Receipts L (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let U := Family.release (Family.ingest R o ds)
-  have hp : Receipts L (Family.retry (if L.atTick then 0 else U.pending.length) U) :=
-    (.of_eq rfl rfl : Receipts L R).trans
-      (((receipts_ingest R o ds).trans (receipts_release _)).trans (receipts_retry _ _))
-  simp only [Family.recordOwn]
-  exact hp
+    (ds : List (Wire.Item p.n × Nat)) : Receipts L (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (Q := Receipts L)
+    ((.of_eq rfl rfl : Receipts L (Family.noteProposals L [o] ds)).trans (receipts_ingest _ o ds))
+    (fun U h => h.trans (receipts_release U)) (fun k U h => h.trans (receipts_retry U k))
 
 theorem receipts_act (L : Local ep p) (d : Duty) :
     Receipts (match d with | .receive t => {L with time := t} | _ => L) (Family.act L d).1 := by

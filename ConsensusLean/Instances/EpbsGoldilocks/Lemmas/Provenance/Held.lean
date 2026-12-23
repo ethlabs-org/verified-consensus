@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -183,7 +184,8 @@ theorem held_process {L : Local ep p} (h : Held ok L) (o : Object p.n)
 
 theorem held_recordOwn {L : Local ep p} (h : Held ok L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (recordOwn L o ds) :=
-  held_retry _ (held_release (held_ingest (L := noteProposals L [o] ds) h o ds ho))
+  Family.recordOwn_ind (held_ingest (L := noteProposals L [o] ds) h o ds ho)
+    (fun _ h => held_release h) (fun k _ h => held_retry k h)
 
 /-- A duty keeps `Held`. What its candidates carry is checked at release (`held_releaseAll`). -/
 theorem held_act {L : Local ep p} (h : Held ok L) (d : Duty) : Held ok (act L d).1 := by

@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Every stored block binds a payload status to its stored parent
 
@@ -150,15 +151,9 @@ private theorem Bound.process {L : Local ep p} (h : Bound L) (o : Object p.n)
   exact ((hu.ingest x ds).release).retry _
 
 private theorem Bound.recordOwn {L : Local ep p} (h : Bound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Bound (Family.recordOwn L o ds) := by
-  have hn : Bound (Family.noteProposals L [o] ds) := h
-  let v := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu : Bound (Family.retry (if L.atTick then 0 else v.pending.length) v) :=
-    ((hn.ingest o ds).release).retry _
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else v.pending.length) v = U at hu ⊢
-  exact hu
+    (ds : List (Item p.n × Nat)) : Bound (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (Bound.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem Bound.act {L : Local ep p} (h : Bound L) (d : Duty) :
     Bound (Family.act L d).1 := by

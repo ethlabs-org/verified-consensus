@@ -78,10 +78,7 @@ theorem final_record_att {s : Nat} {L : Local ep p} (hF : FinalOK s L) (ht : L.a
     (by rw [uac, hfr, ut])
   obtain ⟨cs, hcs⟩ := release_of_quiet hqU
   have hrec : recordOwn L o ds = {U with releaseChecks := cs} := by
-    unfold recordOwn
-    rw [hnote, hU, hcs]
-    simp only [ht, ↓reduceIte]
-    rfl
+    rw [Family.recordOwn_of_atTick ht, hnote, hU, hcs]
   rw [hrec]
   have hnU : AC.NodeChain (sp := params L) U.node := by
     rcases un with h | h

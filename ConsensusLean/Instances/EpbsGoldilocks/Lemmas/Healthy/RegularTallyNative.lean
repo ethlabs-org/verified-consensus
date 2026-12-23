@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -99,13 +100,9 @@ private theorem process_noTick {ep : EpbsParams} {p : Model.Public} (L : Local e
   exact fun _ _ _ => (ingest_noTick _ _ _ _).append (retry_noTick _ _)
 
 private theorem own_noTick {ep : EpbsParams} {p : Model.Public} (L : Local ep p) o ds d :
-    NoTick (recordOwnLog L o ds d).2 := by
-  classical
-  let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := release a.1
-  let b := retryLog (if L.atTick then 0 else R.pending.length) R
-  have hbase : NoTick (a.2 ++ b.2) := (ingest_noTick _ _ _ _).append (retry_noTick _ _)
-  exact hbase
+    NoTick (recordOwnLog L o ds d).2 :=
+  recordOwnLog_ind (Q := fun _ ℓ => NoTick ℓ) (ingest_noTick _ _ _ _) (fun _ _ h => h)
+    (fun _ _ _ h => h.append (retry_noTick _ _))
 
 set_option maxHeartbeats 800000 in
 -- Elaborating the duty cases reduces the dependent log projections for receive and attest.

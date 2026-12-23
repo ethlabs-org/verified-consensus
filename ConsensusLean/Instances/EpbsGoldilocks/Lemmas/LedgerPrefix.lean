@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Retained ledger prefix comparison -/
 
@@ -175,13 +176,9 @@ private theorem HeldFullParents.process {L : Family.Local ep p} (h : HeldFullPar
 
 private theorem HeldFullParents.recordOwn {L : Family.Local ep p} (h : HeldFullParents L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    HeldFullParents (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let U := Family.release (Family.ingest R o ds)
-  have hr : HeldFullParents R := h
-  have hp := ((ingest hr o ds).release).retry (if L.atTick then 0 else U.pending.length)
-  simp only [Family.recordOwn]
-  exact hp
+    HeldFullParents (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem HeldFullParents.act {L : Family.Local ep p} (h : HeldFullParents L) (d : Duty) :
     HeldFullParents (Family.act L d).1 := by

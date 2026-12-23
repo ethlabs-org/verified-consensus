@@ -151,16 +151,10 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Recording an own release keeps the input. -/
 theorem input_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
-    (Family.recordOwn L o ds).node.ac.input = L.node.ac.input := by
-  change localInput _ = localInput L
-  let R := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  let U := Family.retry (if L.atTick then 0 else R.pending.length) R
-  have hR : localInput U = localInput L := by
-    unfold U
-    rw [input_retry, input_release, input_ingest]
-    rfl
-  simp only [Family.recordOwn]
-  exact hR
+    (Family.recordOwn L o ds).node.ac.input = L.node.ac.input :=
+  Family.recordOwn_ind (Q := fun U => localInput U = localInput L)
+    (input_ingest (Family.noteProposals L [o] ds) o ds)
+    (fun U h => (input_release U).trans h) (fun k U h => (input_retry U k).trans h)
 
 /-- The AC tick keeps the input. -/
 theorem input_act_tick (L : Family.Local ep p) (t : Time) :

@@ -109,15 +109,10 @@ theorem process_pendSlot {L : Local ep p} (h : PendSlot L) (o : Object p.n)
     fun U hU x _ => retry_pendSlot _ (release_pendSlot (ingest_pendSlot hU x ds))
 
 theorem recordOwn_pendSlot {L : Local ep p} (h : PendSlot L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : PendSlot (recordOwn L o ds) := by
-  have hU := retry_pendSlot (if L.atTick then 0 else
-    (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-    (release_pendSlot (ingest_pendSlot (h.of_sub (fun _ h => h) rfl : PendSlot
-      (noteProposals L [o] ds)) o ds))
-  unfold recordOwn
-  dsimp only
-  generalize retry _ _ = U at hU ⊢
-  exact hU
+    (ds : List (Item p.n × Nat)) : PendSlot (recordOwn L o ds) :=
+  Family.recordOwn_ind
+    (ingest_pendSlot (L := noteProposals L [o] ds) (h.of_sub (fun _ h => h) rfl) o ds)
+    (fun _ h => release_pendSlot h) (fun k _ h => retry_pendSlot k h)
 
 /-- A candidate from a draining duty: safe, or a forwarding body. -/
 def DrainCand (L : Local ep p) (m : Model.Msg (Item p.n) (Body p.n)) : Prop :=
@@ -341,20 +336,11 @@ theorem retry_inbox_atTick (k : Nat) (L : Local ep p) :
 
 /-- Recording keeps the inbox and the tick flag. -/
 theorem recordOwn_inbox_atTick (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (recordOwn L o ds).inbox = L.inbox ∧ (recordOwn L o ds).atTick = L.atTick := by
-  have key : ∀ U : Local ep p, U.inbox = L.inbox ∧ U.atTick = L.atTick → ∀ k,
-      (retry k U).inbox = L.inbox ∧ (retry k U).atTick = L.atTick := fun U hU k =>
-    ⟨(retry_inbox_atTick k U).1.trans hU.1, (retry_inbox_atTick k U).2.trans hU.2⟩
-  have hU : (release (ingest (noteProposals L [o] ds) o ds)).inbox = L.inbox ∧
-      (release (ingest (noteProposals L [o] ds) o ds)).atTick = L.atTick :=
-    ⟨(release_inbox_atTick _).1.trans (ingest_inbox_atTick _ o ds).1,
-      (release_inbox_atTick _).2.trans (ingest_inbox_atTick _ o ds).2⟩
-  have hW := key _ hU (if L.atTick then 0 else
-    (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-  unfold recordOwn
-  dsimp only
-  generalize retry _ _ = W at hW ⊢
-  exact hW
+    (recordOwn L o ds).inbox = L.inbox ∧ (recordOwn L o ds).atTick = L.atTick :=
+  Family.recordOwn_ind (Q := fun U => U.inbox = L.inbox ∧ U.atTick = L.atTick)
+    (ingest_inbox_atTick (noteProposals L [o] ds) o ds)
+    (fun U h => ⟨(release_inbox_atTick U).1.trans h.1, (release_inbox_atTick U).2.trans h.2⟩)
+    (fun k U h => ⟨(retry_inbox_atTick k U).1.trans h.1, (retry_inbox_atTick k U).2.trans h.2⟩)
 
 section Drains
 

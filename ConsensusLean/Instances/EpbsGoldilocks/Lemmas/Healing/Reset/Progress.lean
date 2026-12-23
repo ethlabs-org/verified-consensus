@@ -11,6 +11,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -325,15 +326,9 @@ private theorem HeldAt.process {p : Model.Public} {held : Set (Wire.Object p.n)}
 private theorem HeldAt.recordOwn {p : Model.Public} {held : Set (Wire.Object p.n)}
     {L : Family.Local ep p} (h : HeldAt held L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (ho : ∀ x ∈ o.parts, x ∈ held) :
-    HeldAt held (Family.recordOwn L o ds) := by
-  classical
-  let R := Family.noteProposals L [o] ds
-  have hR : HeldAt held R := h
-  let W := Family.release (Family.ingest R o ds)
-  have hU (n : Nat) : HeldAt held (Family.retry n W) := (hR.ingest o ds ho).release.retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hU _
+    HeldAt held (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (HeldAt.ingest (L := Family.noteProposals L [o] ds) h o ds ho)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem HeldAt.act {p : Model.Public} {held : Set (Wire.Object p.n)}
     {L : Family.Local ep p} (h : HeldAt held L) (d : Duty) :

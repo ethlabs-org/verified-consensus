@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -127,18 +128,10 @@ theorem keeps_process (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × 
   exact hU.trans (((keeps_ingest _ _ _).trans (keeps_release _)).trans (keeps_retry _ _))
 
 theorem keeps_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Keeps L (recordOwn L o ds) := by
-  classical
-  have hR : Keeps L (noteProposals L [o] ds) := Keeps.refl L
-  have hU := (hR.trans ((keeps_ingest _ o ds).trans (keeps_release _))).trans
-    (keeps_retry (if L.atTick then 0 else
-      (release (ingest (noteProposals L [o] ds) o ds)).pending.length) _)
-  unfold Family.recordOwn
-  dsimp only
-  have hite : ∀ {c : Prop} [Decidable c] {X Y : Local ep p}, Keeps L X → Keeps L Y →
-      Keeps L (if c then X else Y) := by
-    intro c _ X Y hX hY; split; exacts [hX, hY]
-  exact hU
+    Keeps L (recordOwn L o ds) :=
+  Family.recordOwn_ind (Q := Keeps L)
+    ((Keeps.refl L : Keeps L (noteProposals L [o] ds)).trans (keeps_ingest _ o ds))
+    (fun U h => h.trans (keeps_release U)) (fun k U h => h.trans (keeps_retry k U))
 
 /-- Every duty but `.receive` keeps the tick flag, the delivery queue and `OutAc`; `.receive`
 keeps the tick flag and `OutAc` and empties the queue. Every duty outputs, besides the flushed

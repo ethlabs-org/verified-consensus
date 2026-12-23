@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -265,13 +266,9 @@ theorem OffersOk.process {L : Local ep p} (h : OffersOk L) (o : Object p.n)
   exact (hu.ingest x ds).release.retry _
 
 theorem OffersOk.recordOwn {L : Local ep p} (h : OffersOk L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OffersOk (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := ((OffersOk.ingest (L := Family.noteProposals L [o] ds) h o ds).release).retry
-    (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : OffersOk (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (OffersOk.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem OffersOk.act {L : Local ep p} (h : OffersOk L) (d : Duty) :
     OffersOk (Family.act L d).1 := by
@@ -466,7 +463,8 @@ theorem proposal_read_fields {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
         ⟨a, (congrArg Prod.fst hf).symm.trans ha⟩⟩
     have hat : L.atTick = true := hL.2.2.2.2.2.2.2.2
     change Q (Family.recordOwn L _ ds)
-    simp only [Family.recordOwn, Family.ingest, hat, ↓reduceIte, Family.retry]
+    rw (config := {transparency := .default}) [Family.recordOwn_of_atTick hat]
+    unfold Family.ingest
     rw (config := {transparency := .default}) [ite_eq_left (hfw _)]
     unfold Family.release
     dsimp only

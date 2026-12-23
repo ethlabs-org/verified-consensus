@@ -142,16 +142,11 @@ theorem Tracked.process {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) {
 
 theorem Tracked.recordOwn {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i)
     {L : Local ep p} (h : Tracked x L) (hb : SlotBound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Tracked x (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hS : Tracked x S := (Tracked.ingest (L := Family.noteProposals L [o] ds) h o ds).release
-  have hSb : SlotBound S :=
-    (SlotBound.ingest (L := Family.noteProposals L [o] ds) (hb.noteProposals _ _) o ds).release
-  have hu := hS.retry hx (if L.atTick then 0 else S.pending.length) hSb
-  have hub := hSb.retry (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : Tracked x (Family.recordOwn L o ds) :=
+  (Family.recordOwn_ind (Q := fun U => Tracked x U ∧ SlotBound U)
+    ⟨Tracked.ingest (L := Family.noteProposals L [o] ds) h o ds,
+      SlotBound.ingest (hb.noteProposals [o] ds) o ds⟩
+    (fun _ h => ⟨h.1.release, h.2.release⟩) (fun k _ h => ⟨h.1.retry hx k h.2, h.2.retry k⟩)).1
 
 theorem Tracked.act {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) {L : Local ep p}
     (h : Tracked x L) (hb : SlotBound L) (d : Duty)

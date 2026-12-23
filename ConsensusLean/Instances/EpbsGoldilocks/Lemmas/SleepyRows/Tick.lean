@@ -217,13 +217,10 @@ private theorem stamp_process (L : Local ep p) (hL : LateAt L) (o : Object p.n)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem stamp_recordOwn (L : Local ep p) (hL : LateAt L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : stamp (recordOwn L o ds) = stamp L := by
-  let R := release (ingest (noteProposals L [o] ds) o ds)
-  have hR0 : stamp R = stamp L :=
-    (stamp_release _).trans (stamp_ingest (noteProposals L [o] ds) hL o ds)
-  let U := retry (if L.atTick then 0 else R.pending.length) R
-  have hR : stamp U = stamp L := (stamp_retry R (hL.of_stamp hR0) _).trans hR0
-  exact hR
+    (ds : List (Item p.n × Nat)) : stamp (recordOwn L o ds) = stamp L :=
+  Family.recordOwn_ind (Q := fun U => stamp U = stamp L)
+    (stamp_ingest (noteProposals L [o] ds) hL o ds)
+    (fun U h => (stamp_release U).trans h) (fun k U h => (stamp_retry U (hL.of_stamp h) k).trans h)
 
 /-- **No duty but the tick writes the record after the support cutoff.** -/
 theorem stamp_act (L : Local ep p) (hL : LateAt L) (d : Duty) (hd : ∀ t, d ≠ .tick t)

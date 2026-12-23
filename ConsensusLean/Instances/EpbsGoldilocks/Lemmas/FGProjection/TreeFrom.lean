@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Engine
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -179,7 +180,6 @@ theorem TreeFrom.ingest {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.
       · exact h.of (fun _ hX => hX) hsub (fun e he => he)
     · exact h.of (fun _ hX => hX) hsub (fun e he => he)
 
-
 theorem TreeFrom.release {L : Local ep p} (h : TreeFrom hn hash L) :
     TreeFrom hn hash (release L) := by
   classical
@@ -229,17 +229,9 @@ theorem TreeFrom.publish {L : Local ep p} (h : TreeFrom hn hash L) (origin : Opt
 
 theorem TreeFrom.recordOwn {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.n)
     {ds : List (Item p.n × Nat)} (hds : DigestsOk hash ds) :
-    TreeFrom hn hash (recordOwn L o ds) := by
-  classical
-  have hU := (((h.noteProposals [o] ds).ingest o hds).release).retry
-    (if L.atTick then 0 else
-      (Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  have hite : ∀ {c : Prop} [Decidable c] {A B : Local ep p}, TreeFrom hn hash A →
-      TreeFrom hn hash B → TreeFrom hn hash (if c then A else B) := by
-    intro c _ A B hA hB; split; exacts [hA, hB]
-  exact hU
+    TreeFrom hn hash (recordOwn L o ds) :=
+  Family.recordOwn_ind ((h.noteProposals [o] ds).ingest o hds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem TreeFrom.act {L : Local ep p} (h : TreeFrom hn hash L) (d : Duty) :
     TreeFrom hn hash (act L d).1 := by
@@ -272,7 +264,6 @@ theorem TreeFrom.act {L : Local ep p} (h : TreeFrom hn hash L) (d : Duty) :
     split
     · exact h
     · exact h
-
 
 /-! ## Engine steps -/
 

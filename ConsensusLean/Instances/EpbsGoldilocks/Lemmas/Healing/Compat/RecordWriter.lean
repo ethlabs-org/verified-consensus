@@ -700,22 +700,13 @@ private theorem processLog_ok (L : Local ep p) (o : Wire.Object p.n)
 
 private theorem recordOwnLog_ok (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (d : Option Duty) {t : Time} (ht : L.time = t) :
-    ∀ e ∈ (recordOwnLog L o ds d).2, EntryOk t e := by
-  classical
-  have h1 : ∀ e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2, EntryOk t e :=
-    ingestLog_ok _ o ds _ ht
-  have hti : (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1).time = t := by
-    rw [release_time, ingestLog_state]
-    exact (congrArg Prod.snd (ingest_key_time _ _ _)).trans ht
-  have h2 : ∀ k, ∀ e ∈ (retryLog k
-      (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1)).2, EntryOk t e :=
-    fun k => retryLog_ok k _ hti
-  let R := release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1
-  have hbase : ∀ k (e : LogEntry (params L)), e ∈ (ingestLog (noteProposals L [o] ds) o ds
-      (.own d o true)).2 ++ (retryLog k R).2 → EntryOk t e :=
-    fun k e he => (List.mem_append.mp he).elim (h1 e) (h2 k e)
-  intro e he
-  exact hbase _ e he
+    ∀ e ∈ (recordOwnLog L o ds d).2, EntryOk t e :=
+  (recordOwnLog_ind (Q := fun U ℓ => U.time = t ∧ ∀ e ∈ ℓ, EntryOk t e)
+    ⟨by rw [ingestLog_state]; exact (congrArg Prod.snd (ingest_key_time _ _ _)).trans ht,
+      ingestLog_ok (noteProposals L [o] ds) o ds _ ht⟩
+    (fun U _ h => ⟨(release_time U).trans h.1, h.2⟩)
+    (fun k U _ h => ⟨by rw [retryLog_state, retry_time, h.1],
+      fun e he => (List.mem_append.mp he).elim (h.2 e) (retryLog_ok k U h.1 e)⟩)).2
 
 private theorem actLog_ok (L : Local ep p) (d : Duty) {t : Time}
     (hd : ∀ u, d = .tick u ∨ d = .receive u → u = t)
@@ -1074,16 +1065,13 @@ private theorem LastWrite.release {t : Time} {L0 L : Local ep p} {es : List (Log
 
 private theorem lastWrite_recordOwn (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (d : Option Duty) {t : Time} (ht : L.time = t) :
-    LastWrite t L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  have h1 : LastWrite t L A.1 A.2 := lastWrite_ingest (noteProposals L [o] ds) o ds _ ht
-  have hti : (release A.1).time = t := by
-    rw [release_time, ingestLog_state]
-    exact (congrArg Prod.snd (ingest_key_time _ _ _)).trans ht
-  have h2 : ∀ k, LastWrite t L (retryLog k (release A.1)).1 (A.2 ++ (retryLog k (release A.1)).2) :=
-    fun k => h1.release.trans (lastWrite_retry k _ hti)
-  exact h2 _
+    LastWrite t L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 :=
+  (recordOwnLog_ind (Q := fun U ℓ => U.time = t ∧ LastWrite t L U ℓ)
+    ⟨by rw [ingestLog_state]; exact (congrArg Prod.snd (ingest_key_time _ _ _)).trans ht,
+      lastWrite_ingest (noteProposals L [o] ds) o ds _ ht⟩
+    (fun U _ h => ⟨(release_time U).trans h.1, h.2.release⟩)
+    (fun k U _ h => ⟨by rw [retryLog_state, retry_time, h.1],
+      h.2.trans (lastWrite_retry k U h.1)⟩)).2
 
 private theorem lastWrite_act (L : Local ep p) (d : Duty) {t : Time}
     (hd : ∀ u, d = .tick u ∨ d = .receive u → u = t)

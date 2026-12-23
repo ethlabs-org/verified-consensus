@@ -12,6 +12,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 -- The log-fragment invariants share the private duty decomposition of one tick.
 set_option linter.style.longFile 1900
@@ -286,16 +287,9 @@ private theorem NoReport.process (L : Local ep p) (o : Object p.n) (ds) (origin)
     exact (NoReport.ingest u x ds origin).append (NoReport.retry _ _)) _ _
 
 private theorem NoReport.recordOwn (L : Local ep p) (o : Object p.n) (ds) (d) :
-    NoReport (CallLog.recordOwnLog L o ds d).2 := by
-  classical
-  let M := noteProposals L [o] ds
-  let a := CallLog.ingestLog M o ds (.own d o true)
-  let b := release a.1
-  have h : NoReport (a.2 ++ (CallLog.retryLog (if L.atTick then 0 else b.pending.length) b).2) :=
-    (NoReport.ingest M o ds _).append (NoReport.retry _ _)
-  unfold CallLog.recordOwnLog
-  dsimp only
-  exact h
+    NoReport (CallLog.recordOwnLog L o ds d).2 :=
+  CallLog.recordOwnLog_ind (Q := fun _ ℓ => NoReport ℓ) (NoReport.ingest _ o ds _)
+    (fun _ _ h => h) (fun k U _ h => h.append (NoReport.retry k U))
 
 private theorem act_noReport (L : Local ep p) {d : Duty} (hd : d ≠ .attest) :
     NoReport (CallLog.actLog L d).2 := by
@@ -603,14 +597,10 @@ private theorem process_record (L : Local ep p) (o : Object p.n) (ds) :
   rw [retry_record, release_record, ingest_record, ← hU]
 
 private theorem recordOwn_record (L : Local ep p) (o : Object p.n) (ds) :
-    recOf (Family.recordOwn L o ds) = recOf L := by
-  unfold Family.recordOwn
-  dsimp only
-  let U := Family.release (Family.ingest (noteProposals L [o] ds) o ds)
-  have hp : recOf (Family.retry (if L.atTick then 0 else U.pending.length) U) = recOf L := by
-    rw [retry_record, release_record, ingest_record]
-    rfl
-  exact hp
+    recOf (Family.recordOwn L o ds) = recOf L :=
+  Family.recordOwn_ind (Q := fun U => recOf U = recOf L)
+    (ingest_record (noteProposals L [o] ds) o ds)
+    (fun U h => (release_record U).trans h) (fun k U h => (retry_record k U).trans h)
 
 private theorem act_record (L : Local ep p) {d : Duty} (hd : d ≠ .attest) :
     (Family.act L d).1.node.record = L.node.record := by

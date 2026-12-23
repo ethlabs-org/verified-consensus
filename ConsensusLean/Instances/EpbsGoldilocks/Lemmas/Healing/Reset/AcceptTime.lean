@@ -168,21 +168,12 @@ private theorem processLog_time (L : Local ep p) (o : Object p.n) (ds) (origin) 
   exact ⟨k₁, h₂.append k₂⟩
 
 private theorem recordOwnLog_time (L : Local ep p) (o : Object p.n) (ds) (d) :
-    SlotOK L.time (CallLog.recordOwnLog L o ds d).2 := by
-  classical
-  let M := noteProposals L [o] ds
-  have hM : M.time = L.time := rfl
-  obtain ⟨h₁, h₂⟩ := ingestLog_time M o ds (.own d o true)
-  let b := Family.release (CallLog.ingestLog M o ds (.own d o true)).1
-  have hb : b.time = L.time := by rw [release_time, h₁, hM]
-  obtain ⟨k₁, k₂⟩ := retryLog_time (if L.atTick then 0 else b.pending.length) b
-  rw [hb] at k₁ k₂
-  rw [hM] at h₂
-  have h : SlotOK L.time ((CallLog.ingestLog M o ds (.own d o true)).2 ++
-      (CallLog.retryLog (if L.atTick then 0 else b.pending.length) b).2) := h₂.append k₂
-  unfold CallLog.recordOwnLog
-  dsimp only
-  exact h
+    SlotOK L.time (CallLog.recordOwnLog L o ds d).2 :=
+  (CallLog.recordOwnLog_ind (Q := fun U ℓ => U.time = L.time ∧ SlotOK L.time ℓ)
+    (ingestLog_time (noteProposals L [o] ds) o ds (.own d o true))
+    (fun U _ h => ⟨(release_time U).trans h.1, h.2⟩)
+    (fun k U _ h => ⟨(retryLog_time k U).1.trans h.1,
+      h.2.append (h.1 ▸ (retryLog_time k U).2)⟩)).2
 
 private theorem actLog_time (L : Local ep p) (d : Duty) :
     SlotOK (CallLog.actLog L d).1.1.time (CallLog.actLog L d).2 := by

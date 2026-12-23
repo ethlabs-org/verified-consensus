@@ -986,17 +986,10 @@ private theorem RestartTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 
 private theorem RestartTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
-    RestartTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : RestartTrace L B.1 (A.2 ++ B.2) :=
-    (RestartTrace.ingest (noteProposals L [o] ds) o ds _).trans
-      ((RestartTrace.release A.1).trans (RestartTrace.retry _ R))
-  unfold recordOwnLog
-  dsimp only
-  exact h
+    RestartTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 :=
+  recordOwnLog_ind (Q := RestartTrace L) (RestartTrace.ingest (noteProposals L [o] ds) o ds _)
+    (fun U _ h => by simpa only [List.append_nil] using h.trans (RestartTrace.release U))
+    (fun k U _ h => h.trans (RestartTrace.retry k U))
 
 private theorem RestartTrace.act (L : Local ep pub) (d : Duty) :
     RestartTrace L (actLog L d).1.1 (actLog L d).2 := by
@@ -2593,20 +2586,11 @@ private theorem FrameTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
 
 private theorem FrameTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
     (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
-    FrameTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
-  classical
-  let A := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let R := Family.release A.1
-  let B := retryLog (if L.atTick then 0 else R.pending.length) R
-  have h : FrameTrace L B.1 (A.2 ++ B.2) := by
-    exact (FrameTrace.ingest (noteProposals L [o] ds) o ds (.own d o true)).append
-      ((FrameTrace.release A.1).skip
-        (FrameTrace.retry (if L.atTick then 0 else R.pending.length) R))
-  let trace (u : Local ep pub × List (LogEntry (params L))) := FrameTrace L u.1 u.2
-  change trace (recordOwnLog L o ds d)
-  unfold recordOwnLog
-  dsimp only
-  exact h
+    FrameTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 :=
+  recordOwnLog_ind (Q := FrameTrace L)
+    (FrameTrace.ingest (noteProposals L [o] ds) o ds (.own d o true))
+    (fun U _ h => by simpa only [List.append_nil] using h.append (FrameTrace.release U))
+    (fun k U _ h => h.append (FrameTrace.retry k U))
 
 private theorem FrameTrace.act (L : Local ep pub) (d : Duty) :
     FrameTrace L (actLog L d).1.1 (actLog L d).2 := by

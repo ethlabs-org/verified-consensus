@@ -52,6 +52,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Accepted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Refined ancestry transport and pre-retreat walk replay -/
 
@@ -434,12 +435,7 @@ private theorem recordOwn_tick_fg {ep : EpbsParams} {p : Model.Public}
     unfold Family.release
     constructor <;> dsimp only <;> split
     all_goals first | exact hi.1 | exact hi.2
-  let S := Family.release U
-  have hretry : Family.retry (if L.atTick then 0 else S.pending.length) S = S := by
-    rw [hTick]; rfl
-  unfold Family.recordOwn
-  dsimp only
-  rw [hretry]
+  rw [Family.recordOwn_of_atTick hTick]
   exact hU
 
 set_option backward.isDefEq.respectTransparency false in

@@ -602,13 +602,9 @@ theorem invProcess {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
 
 theorem invRecordOwn {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :
-    InvG ok G Q (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := invRetry H (if L.atTick then 0 else S.pending.length)
-    (invRelease H (invIngest H (invNote H h [o] ds) o ds hp))
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    InvG ok G Q (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (invIngest H (invNote H h [o] ds) o ds hp)
+    (fun _ h => invRelease H h) (fun k _ h => invRetry H k h)
 
 theorem invAct {L : Local ep p} (h : InvG ok G Q L) (d : Duty)
     (hd : ∀ t, d = .receive t ∨ d = .tick t → G t) : InvG ok G Q (Family.act L d).1 := by

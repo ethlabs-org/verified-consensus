@@ -332,28 +332,17 @@ private theorem process_retains {L : Local ep p} (h : Headers L) (o : Object p.n
     ((release_retains _).trans (retry_retains _ hw)))⟩
 
 theorem Headers.recordOwn {L : Local ep p} (h : Headers L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Headers (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let S := Family.release (Family.ingest R o ds)
-  have hr : Headers R := h
-  have hu : Headers (Family.retry (if L.atTick then 0 else S.pending.length) S) :=
-    ((hr.ingest o ds).release).retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : Headers (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (Headers.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem recordOwn_retains {L : Local ep p} (h : Headers L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Retains L (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let S := Family.release (Family.ingest R o ds)
-  have hR : Headers R := h
-  have hw := (hR.ingest o ds).release
-  have hu : Headers (Family.retry (if L.atTick then 0 else S.pending.length) S) := hw.retry _
-  have hr : Retains L (Family.retry (if L.atTick then 0 else S.pending.length) S) :=
-    (ingest_retains hR o ds).trans ((release_retains _).trans (retry_retains _ hw))
-  unfold Family.recordOwn
-  dsimp only
-  exact hr
+    (ds : List (Item p.n × Nat)) : Retains L (Family.recordOwn L o ds) :=
+  (Family.recordOwn_ind (Q := fun U => Headers U ∧ Retains L U)
+    ⟨Headers.ingest (L := Family.noteProposals L [o] ds) h o ds,
+      ingest_retains (L := Family.noteProposals L [o] ds) h o ds⟩
+    (fun U h => ⟨h.1.release, h.2.trans (release_retains U)⟩)
+    (fun k _ h => ⟨h.1.retry k, h.2.trans (retry_retains k h.1)⟩)).2
 
 theorem Headers.act {L : Local ep p} (h : Headers L) (d : Duty) :
     Headers (Family.act L d).1 := by
@@ -722,18 +711,10 @@ private theorem process_checks_suffix (L : Local ep p) (o : Object p.n)
       (retry_checks_suffix (release W).pending.length (release W)))
 
 private theorem recordOwn_checks_suffix (L : Local ep p) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : L.releaseChecks <:+ (Family.recordOwn L o ds).releaseChecks := by
-  let R := Family.noteProposals L [o] ds
-  let S := Family.release (Family.ingest R o ds)
-  have hs : L.releaseChecks <:+
-      (Family.retry (if L.atTick then 0 else S.pending.length) S).releaseChecks := by
-    have h : (Family.ingest R o ds).releaseChecks = L.releaseChecks := (ingest_checks R o ds).1
-    have hw : L.releaseChecks <:+ (Family.ingest R o ds).releaseChecks :=
-      h.symm ▸ List.suffix_refl _
-    exact hw.trans ((release_checks_suffix _).trans (retry_checks_suffix _ _))
-  unfold Family.recordOwn
-  dsimp only
-  exact hs
+    (ds : List (Item p.n × Nat)) : L.releaseChecks <:+ (Family.recordOwn L o ds).releaseChecks :=
+  Family.recordOwn_ind (Q := fun U => L.releaseChecks <:+ U.releaseChecks)
+    ((ingest_checks _ o ds).1.symm ▸ List.suffix_refl _)
+    (fun U h => h.trans (release_checks_suffix U)) (fun k U h => h.trans (retry_checks_suffix k U))
 
 private theorem act_checks_suffix (L : Local ep p) (d : Duty) :
     L.releaseChecks <:+ (Family.act L d).1.releaseChecks := by
@@ -879,18 +860,11 @@ private theorem QueueChecked.process {L : Local ep p} (h : QueueChecked L)
 
 private theorem QueueChecked.recordOwn {L : Local ep p} (h : QueueChecked L)
     (hh : Headers L) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    QueueChecked (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let S := Family.release (Family.ingest R o ds)
-  have hR : Headers R := hh
-  have hqR : QueueChecked R := h
-  have hw := (hR.ingest o ds).release
-  have hq : QueueChecked (Family.retry (if L.atTick then 0 else S.pending.length) S) :=
-    (hqR.ingest hR o ds).release.retry _ hw
-  have hU : Headers (Family.retry (if L.atTick then 0 else S.pending.length) S) := hw.retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hq
+    QueueChecked (Family.recordOwn L o ds) :=
+  (Family.recordOwn_ind (Q := fun U => Headers U ∧ QueueChecked U)
+    ⟨Headers.ingest (L := Family.noteProposals L [o] ds) hh o ds,
+      QueueChecked.ingest (L := Family.noteProposals L [o] ds) h hh o ds⟩
+    (fun _ h => ⟨h.1.release, h.2.release⟩) (fun k _ h => ⟨h.1.retry k, h.2.retry k h.1⟩)).2
 
 private theorem QueueChecked.act {L : Local ep p} (h : QueueChecked L) (hh : Headers L) (d : Duty) :
     QueueChecked (Family.act L d).1 := by
@@ -1760,18 +1734,12 @@ theorem SeenFrom.process {ok : Object p.n → Prop} {L : Local ep p}
 theorem SeenFrom.recordOwn {ok : Object p.n → Prop} {L : Local ep p}
     (h : SeenFrom hash ok L) (hh : Headers L) (o : Object p.n) (ds : List (Item p.n × Nat))
     (ho : ∀ x ∈ o.parts, ok x) (hds : ∀ x ∈ ds, x.2 = hash x.1) :
-    SeenFrom hash ok (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let S := Family.release (Family.ingest R o ds)
-  have hR : SeenFrom hash ok R := h
-  have hhR : Headers R := hh
-  have hh' := (hhR.ingest o ds).release
-  have hu : SeenFrom hash ok (Family.retry (if L.atTick then 0 else S.pending.length) S) :=
-    ((hR.ingest hhR o ds (ho o (Obj.Contains.refl o)) ho hds).release).retry _ hh'
-  have hhu : Headers (Family.retry (if L.atTick then 0 else S.pending.length) S) := hh'.retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    SeenFrom hash ok (Family.recordOwn L o ds) :=
+  (Family.recordOwn_ind (Q := fun U => Headers U ∧ SeenFrom hash ok U)
+    ⟨Headers.ingest (L := Family.noteProposals L [o] ds) hh o ds,
+      SeenFrom.ingest (L := Family.noteProposals L [o] ds) h hh o ds
+        (ho o (Obj.Contains.refl o)) ho hds⟩
+    (fun _ h => ⟨h.1.release, h.2.release⟩) (fun k _ h => ⟨h.1.retry k, h.2.retry k h.1⟩)).2
 
 theorem SeenFrom.act {ok : Object p.n → Prop} {L : Local ep p}
     (h : SeenFrom hash ok L) (hh : Headers L) (d : Duty) : SeenFrom hash ok (Family.act L d).1 := by

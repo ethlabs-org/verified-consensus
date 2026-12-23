@@ -6,6 +6,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RoleRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -180,16 +182,9 @@ theorem MI.process {S : List (Object p.n)} {L : Local ep p} (h : MI S L) {o : Ob
   exact ((hU.ingest (ho.part (List.mem_reverse.mp hx)) ds).release).retry _
 
 theorem MI.recordOwn {S : List (Object p.n)} {L : Local ep p} (h : MI S L) {c : Object p.n}
-    (hc : InCl S c) (ds : List (Item p.n × Nat)) : MI S (Family.recordOwn L c ds) := by
-  have hu := (((h.noteProposals [c] ds).ingest hc ds).release).retry
-    (if L.atTick then 0 else
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)) = U at hu ⊢
-  exact hu
+    (hc : InCl S c) (ds : List (Item p.n × Nat)) : MI S (Family.recordOwn L c ds) :=
+  Family.recordOwn_ind ((h.noteProposals [c] ds).ingest hc ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 /-! ## Publications -/
 
@@ -306,16 +301,9 @@ theorem retry_grows (k : Nat) (L : Local ep p) : Grows L (retry k L) := by
       exact h0.trans (((ingest_grows _ _ _).trans (release_grows _)).trans (ih _))
 
 theorem recordOwn_grows (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Grows L (recordOwn L o ds) := by
-  have hU := (((noteProposals_grows L [o] ds).trans (ingest_grows _ o ds)).trans
-    (release_grows _)).trans (retry_grows (if L.atTick then 0 else
-      (release (ingest (noteProposals L [o] ds) o ds)).pending.length) _)
-  unfold recordOwn
-  dsimp only
-  generalize retry (if L.atTick then 0 else
-    (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-    (release (ingest (noteProposals L [o] ds) o ds)) = U at hU ⊢
-  exact hU
+    Grows L (recordOwn L o ds) :=
+  Family.recordOwn_ind (Q := Grows L) ((noteProposals_grows L [o] ds).trans (ingest_grows _ o ds))
+    (fun U h => h.trans (release_grows U)) (fun k U h => h.trans (retry_grows k U))
 
 /-! ## A call's publication -/
 
@@ -799,28 +787,20 @@ theorem recordOwnLog_pub {S : List (Object p.n)} (L : Local ep p) (c : Object p.
         OutOK m (recordOwnLog L c ds d).1 ∨
           (c.msg = .data (.ac m) ∧ authentic c m ∧ c.carried = []) := by
   classical
-  refine ⟨by rw [recordOwnLog_state]; exact h.recordOwn hc ds,
-    by rw [recordOwnLog_state]; exact recordOwn_grows L c ds, ?_⟩
-  intro e he m hn hea
   have hN : MI S (noteProposals L [c] ds) := h.noteProposals _ ds
-  unfold recordOwnLog at he ⊢
-  dsimp only at he ⊢
-  set a := ingestLog (noteProposals L [c] ds) c ds (.own d c true) with ha
-  have hv : MI S (release a.1) := by rw [ha, ingestLog_state]; exact (hN.ingest hc ds).release
-  set k := if L.atTick then 0 else (release a.1).pending.length
-  set b := retryLog k (release a.1) with hbdef
-  have hb : MI S b.1 := by rw [hbdef, retryLog_state]; exact hv.retry _
-  have gab : Grows a.1 b.1 := by
-    rw [hbdef, retryLog_state]; exact (release_grows _).trans (retry_grows _ _)
-  have hlog : ∀ U, Grows b.1 U → ∀ e ∈ a.2 ++ b.2, EmitAdmit e m →
-      OutOK m U ∨ (c.msg = .data (.ac m) ∧ authentic c m ∧ c.carried = []) := by
-    intro U hU e he hea
-    rcases List.mem_append.mp he with he | he
-    · rcases ingestLog_pub _ c ds _ he hn hea with hO | ⟨hm, ha', hb', -⟩
-      · exact Or.inl (hO.grows (gab.trans hU))
-      · exact Or.inr ⟨hm, ha', hb'⟩
-    · exact Or.inl ((retryLog_pub k _ hv e he m hn hea).grows hU)
-  exact hlog _ (Grows.refl _) e he hea
+  have H := recordOwnLog_ind (L := L) (o := c) (ds := ds) (d := d) (Q := fun U ℓ => MI S U ∧
+      ∀ e ∈ ℓ, ∀ m, Networked m → EmitAdmit e m →
+        OutOK m U ∨ (c.msg = .data (.ac m) ∧ authentic c m ∧ c.carried = []))
+    ⟨by rw [ingestLog_state]; exact hN.ingest hc ds, fun e he m hn hea =>
+      (ingestLog_pub _ c ds _ he hn hea).imp id fun h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
+    (fun U _ hU => ⟨hU.1.release, fun e he m hn hea =>
+      (hU.2 e he m hn hea).imp (·.grows (release_grows U)) id⟩)
+    (fun k U _ hU => ⟨by rw [retryLog_state]; exact hU.1.retry k, fun e he m hn hea => by
+      rcases List.mem_append.mp he with he | he
+      · rw [retryLog_state]
+        exact (hU.2 e he m hn hea).imp (·.grows (retry_grows k U)) id
+      · exact Or.inl (retryLog_pub k U hU.1 e he m hn hea)⟩)
+  exact ⟨H.1, by rw [recordOwnLog_state]; exact recordOwn_grows L c ds, H.2⟩
 
 end Consensus.EpbsGoldilocks.CallLog
 

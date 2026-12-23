@@ -372,14 +372,11 @@ private theorem samples_process (L : Family.Local ep p) (o : Wire.Object p.n)
 
 private theorem samples_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
-    SamplesAtTime L (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let U := Family.release (Family.ingest R o ds)
-  have hp : SamplesAtTime L (Family.retry (if L.atTick then 0 else U.pending.length) U) :=
-    (.of_eq rfl rfl : SamplesAtTime L R).trans
-      (((samples_ingest R o ds).trans (samples_release _)).trans (samples_retry _ _))
-  simp only [Family.recordOwn]
-  exact hp
+    SamplesAtTime L (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (Q := SamplesAtTime L)
+    ((.of_eq rfl rfl : SamplesAtTime L (Family.noteProposals L [o] ds)).trans
+      (samples_ingest _ o ds))
+    (fun U h => h.trans (samples_release U)) (fun k U h => h.trans (samples_retry U k))
 
 private theorem samples_tick (L : Family.Local ep p) (t : Time) :
     (Family.act L (.tick t)).1.node.ac.observations = L.node.ac.observations := by
@@ -636,14 +633,10 @@ private theorem NoProposerAppend.process (L : Family.Local ep p) (o : Wire.Objec
     (foldl _ _ _ fun U x => ((ingest U x ds).trans (release _)).trans (retry _ _))
 
 private theorem NoProposerAppend.recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let U := Family.release (Family.ingest R o ds)
-  have hp : NoProposerAppend L (Family.retry (if L.atTick then 0 else U.pending.length) U) :=
-    (.of_eq rfl : NoProposerAppend L R).trans
-      (((ingest R o ds).trans (release _)).trans (retry _ _))
-  simp only [Family.recordOwn]
-  exact hp
+    (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (Q := NoProposerAppend L)
+    ((.of_eq rfl : NoProposerAppend L (Family.noteProposals L [o] ds)).trans (ingest _ o ds))
+    (fun U h => h.trans (release U)) (fun k U h => h.trans (retry U k))
 
 private theorem NoProposerAppend.act_tail (L : Family.Local ep p) (d : Duty)
     (hd : ∀ s, d ≠ .propose s) (ht : ∀ t, d ≠ .tick t) :
@@ -749,14 +742,9 @@ private theorem noItems_process {L : Family.Local ep p} (h : NoItems L) (o : Wir
     noItems_retry (noItems_release (noItems_ingest hU x ds)) _
 
 private theorem noItems_recordOwn {L : Family.Local ep p} (h : NoItems L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  let U := Family.release (Family.ingest R o ds)
-  have hR : NoItems R := h
-  have hp : NoItems (Family.retry (if L.atTick then 0 else U.pending.length) U) :=
-    noItems_retry (noItems_release (noItems_ingest hR o ds)) _
-  simp only [Family.recordOwn]
-  exact hp
+    (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (noItems_ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => noItems_release h) (fun k _ h => noItems_retry h k)
 
 private theorem noItems_act {L : Family.Local ep p} (h : NoItems L) (d : Duty) :
     NoItems (Family.act L d).1 ∧
@@ -1226,18 +1214,9 @@ private theorem recordOwn_input (L : Family.Local ep (pubOf E)) (o : Wire.Object
           · exact publish _ _ _ ht ((block (Family.noteProposals L [o] ds) _ _).trans rfl)
         · exact h
       next => exact h
-  let U := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have h : Stable U := release _ ingest
   change Stable (Family.recordOwn L o ds)
-  unfold Family.recordOwn
-  dsimp only
-  generalize he : Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds) = W
-  have hW : Stable W := he ▸ h
-  have retry (Y : Family.Local ep (pubOf E)) (d : Decidable (L.atTick = true)) :
-      Family.retry (@ite Nat (L.atTick = true) d 0 Y.pending.length) Y = Y := by
-    rw [ite_eq_left ht, Family.retry]
-  simp only [retry]
-  exact hW
+  rw [Family.recordOwn_of_atTick ht]
+  exact release _ ingest
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A released proposal carries the mempool encoded by the clock of its own tick. -/

@@ -477,15 +477,11 @@ private theorem eOut_append_noHead {L U : Local ep p} (hk : U.key = L.key)
     exact (qHead_append.mp ha).resolve_right (hc a)
 
 private theorem eOut_recordOwn (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : EOut L (recordOwn L o ds) [] := by
-  let R := Family.noteProposals L [o] ds
-  let W := Family.release (Family.ingest R o ds)
-  have hf : EOut L (Family.retry (if L.atTick then 0 else W.pending.length) W) [] :=
-    ((EOut.of_eq (U := R) rfl (fun _ h => h) rfl rfl fun _ h => h).trans
-      (eOut_ingest R o ds)).trans ((eOut_release _).trans (eOut_retry _ _))
-  unfold Family.recordOwn
-  dsimp only
-  exact hf
+    (ds : List (Wire.Item p.n × Nat)) : EOut L (recordOwn L o ds) [] :=
+  Family.recordOwn_ind (Q := fun U => EOut L U [])
+    ((EOut.of_eq (U := noteProposals L [o] ds) rfl (fun _ h => h) rfl rfl fun _ h => h).trans
+      (eOut_ingest _ o ds))
+    (fun U h => h.trans (eOut_release U)) (fun k U h => h.trans (eOut_retry k U))
 
 private theorem eOut_act (L : Local ep p) (d : Duty) :
     EOut L {(Family.act L d).1 with

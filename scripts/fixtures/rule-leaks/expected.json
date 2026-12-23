@@ -40,5 +40,13 @@
       "ambiguous": [],
       "constructions": ["ConsensusLeanTest/ExplicitFrame.lean"]
     }
+  },
+  "Other.record": {
+    "ConsensusLean": {
+      "unfolds": ["ConsensusLean/Other/Client.lean"],
+      "lemma_uses": ["ConsensusLean/Other/LawClient.lean"],
+      "ambiguous": []
+    },
+    "ConsensusLeanTest": {"unfolds": [], "lemma_uses": [], "ambiguous": []}
   }
 }

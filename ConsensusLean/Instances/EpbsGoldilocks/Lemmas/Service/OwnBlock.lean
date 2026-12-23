@@ -94,7 +94,9 @@ theorem processLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (origin : Origi
 
 theorem recordOwnLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) :
     OwnFor d (recordOwnLog L o ds d).2 :=
-  OwnFor.append (ingestLog_ownFor _ _ _ _ d fun _ _ _ h => by cases h; rfl) (retryLog_ownFor d _ _)
+  recordOwnLog_ind (Q := fun _ ℓ => OwnFor d ℓ)
+    (ingestLog_ownFor _ _ _ _ d fun _ _ _ h => by cases h; rfl) (fun _ _ h => h)
+    (fun k U _ h => h.append (retryLog_ownFor d k U))
 
 theorem actLog_ownFor (L : Local ep p) (d : Duty) (d₀ : Option Duty) :
     OwnFor d₀ (actLog L d).2 := by
@@ -276,15 +278,13 @@ theorem retryLog_origin (k : Nat) (L : Local ep p) :
 theorem recordOwnLog_direct (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) {e}
     (he : e ∈ (recordOwnLog L o ds d).2) {d' o'} (ho : e.origin = .own d' o' true) :
     e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 := by
-  classical
   have hr : ∀ k (L' : Local ep p), e ∈ (retryLog k L').2 → False := by
     intro k L' h
     obtain ⟨_, h''⟩ := retryLog_origin k L' e h
     rw [ho] at h''; cases h''
-  unfold recordOwnLog at he
-  rcases List.mem_append.mp he with he | he
-  · exact he
-  · exact (hr _ _ he).elim
+  exact recordOwnLog_ind (Q := fun _ ℓ => e ∈ ℓ →
+      e ∈ (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2) id (fun _ _ h => h)
+    (fun k U _ h he => (List.mem_append.mp he).elim h fun he => (hr k U he).elim) he
 
 section Engine
 

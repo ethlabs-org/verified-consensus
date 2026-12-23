@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Stored blocks carry their proposal's declaration
 
@@ -289,17 +290,9 @@ theorem DeclCorrespondence.process {L : Local ep p} (h : DeclCorrespondence L)
 
 theorem DeclCorrespondence.recordOwn {L : Local ep p} (h : DeclCorrespondence L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    DeclCorrespondence (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  have hR : DeclCorrespondence R := h.noteProposals [o] ds
-  have hr := ((hR.ingest o ds).release).retry
-    (if L.atTick then 0 else (Family.release (Family.ingest R o ds)).pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry
-    (if L.atTick then 0 else (Family.release (Family.ingest R o ds)).pending.length)
-    (Family.release (Family.ingest R o ds)) = U at hr ⊢
-  exact hr
+    DeclCorrespondence (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind ((h.noteProposals [o] ds).ingest o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem DeclCorrespondence.act {L : Local ep p} (h : DeclCorrespondence L)
     (d : Duty) : DeclCorrespondence (Family.act L d).1 := by

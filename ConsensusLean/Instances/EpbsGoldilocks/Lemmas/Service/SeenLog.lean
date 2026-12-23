@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -159,20 +160,14 @@ theorem processLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (origin : O
     (retryLog_seenLogged _ _)).mono (by simp)
 
 theorem recordOwnLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) :
-    SeenLogged L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
-  classical
-  unfold recordOwnLog
-  dsimp only
-  have hA := SeenLogged.trans (SeenLogged.of_seen (noteProposals_seen L [o] ds) [])
-    (ingestLog_seenLogged (noteProposals L [o] ds) o ds (.own d o true))
-  generalize ingestLog (noteProposals L [o] ds) o ds (.own d o true) = A at hA ⊢
-  generalize (if L.atTick = true then 0 else (release A.1).pending.length) = k
-  have h₀ := (SeenLogged.trans (SeenLogged.trans hA
-    (SeenLogged.of_seen (FGProjection.Calls.seen_release _) []))
-    (retryLog_seenLogged k (release A.1))).mono (l' := A.2 ++ (retryLog k (release A.1)).2)
-    (by simp)
-  generalize retryLog k (release A.1) = R at h₀ ⊢
-  exact h₀
+    SeenLogged L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 :=
+  recordOwnLog_ind (Q := SeenLogged L)
+    (SeenLogged.trans (SeenLogged.of_seen (noteProposals_seen L [o] ds) [])
+      (ingestLog_seenLogged (noteProposals L [o] ds) o ds (.own d o true)))
+    (fun U _ h => by
+      simpa only [List.append_nil] using
+        SeenLogged.trans h (SeenLogged.of_seen (FGProjection.Calls.seen_release U) []))
+    (fun k U _ h => SeenLogged.trans h (retryLog_seenLogged k U))
 
 theorem actLog_seenLogged (L : Local ep p) (d : Duty) :
     SeenLogged L (actLog L d).1.1 (actLog L d).2 := by

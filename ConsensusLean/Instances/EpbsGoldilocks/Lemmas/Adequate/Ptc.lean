@@ -363,22 +363,13 @@ private theorem ptc_process (L : Local ep p) (o : Wire.Object p.n) (ds) :
   exact localAppend_trans hr h.2 h.1.2.1
 
 private theorem ptc_recordOwn (L : Local ep p) (o : Wire.Object p.n) (ds) :
-    LocalAppend L (Family.recordOwn L o ds) L.time := by
-  let R := Family.noteProposals L [o] ds
-  let I := Family.ingest R o ds
-  let W := Family.release I
-  let k := if L.atTick then 0 else W.pending.length
-  have hI := receipts_ingest R o ds
-  have hW := receipts_release I
-  have hU := receipts_retry W k
-  have hUL : (Family.retry (if L.atTick then 0 else W.pending.length) W).time = L.time :=
-    hU.1.trans (hW.1.trans hI.1)
-  have h : LocalAppend L (Family.retry (if L.atTick then 0 else W.pending.length) W) L.time :=
-    localAppend_trans (localAppend_trans (ptc_ingest R o ds)
-      (localAppend_time_eq (ptc_release I) hI.1) hW.2.1)
-      (localAppend_time_eq (ptc_retry W k) (hW.1.trans hI.1)) hU.2.1
-  simp only [Family.recordOwn]
-  exact h
+    LocalAppend L (Family.recordOwn L o ds) L.time :=
+  (Family.recordOwn_ind (Q := fun U => LocalAppend L U L.time ∧ U.time = L.time)
+    ⟨ptc_ingest _ o ds, (receipts_ingest _ o ds).1⟩
+    (fun U h => ⟨localAppend_trans h.1 (localAppend_time_eq (ptc_release U) h.2)
+      (receipts_release U).2.1, (receipts_release U).1.trans h.2⟩)
+    (fun k U h => ⟨localAppend_trans h.1 (localAppend_time_eq (ptc_retry U k) h.2)
+      (receipts_retry U k).2.1, (receipts_retry U k).1.trans h.2⟩)).1
 
 private theorem ptc_act (L : Local ep p) (d : Duty) (t : Time) (ht : L.time = t)
     (hR : ∀ u, d = .receive u → u = t) (hT : ∀ u, d = .tick u → u = t) :

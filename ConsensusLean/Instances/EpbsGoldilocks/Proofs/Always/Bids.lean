@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 import ConsensusLean.Lemmas.Model.NodeInduction
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -163,10 +164,12 @@ private theorem Quiet.process {d : Nat} {L : Local ep p} (h : Quiet d L) (o : Ob
 
 private theorem Quiet.recordOwn {d : Nat} {L : Local ep p} (h : Quiet d L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : Quiet d (Family.recordOwn L o ds) := by
-  have h' : Quiet d (Family.noteProposals L [o] ds) := h
-  have hU := h'.step o ds fun W => if L.atTick then 0 else W.pending.length
-  unfold Family.recordOwn
-  exact hU
+  have H := Family.recordOwn_ind (Q := fun U => localInput U = d ∧ NoBid U)
+    ⟨(input_ingest (Family.noteProposals L [o] ds) o ds).trans ((localInput_iff _).trans h.1),
+      NoBid.ingest (L := Family.noteProposals L [o] ds) h.2 o ds⟩
+    (fun U h => ⟨(input_release U).trans h.1, h.2.release⟩)
+    (fun k U h => ⟨(input_retry U k).trans h.1, h.2.retry k⟩)
+  exact ⟨(localInput_iff _).symm.trans H.1, H.2⟩
 
 /-- A duty keeps the input and queues no bid. Only the offer duty signs one, and it is the input. -/
 private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) :

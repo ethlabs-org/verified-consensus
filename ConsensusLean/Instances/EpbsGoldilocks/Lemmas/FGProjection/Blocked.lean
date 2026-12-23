@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -109,21 +110,9 @@ theorem seen_process (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × N
   exact seen_ingest U x ds (hU hw)
 
 theorem seen_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (recordOwn L o ds).seen := by
-  classical
-  have hU : L.seen ⊆ (retry (if L.atTick then 0 else
-      (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-      (release (ingest (noteProposals L [o] ds) o ds))).seen := by
-    intro w hw
-    refine seen_retry _ _ ?_
-    rw [seen_release]
-    exact seen_ingest (noteProposals L [o] ds) o ds hw
-  have hite : ∀ {c : Prop} [Decidable c] {X Y : Local ep p}, L.seen ⊆ X.seen →
-      L.seen ⊆ Y.seen → L.seen ⊆ (if c then X else Y).seen := by
-    intro c _ X Y hX hY; split; exacts [hX, hY]
-  unfold Family.recordOwn
-  dsimp only
-  exact hU
+    L.seen ⊆ (recordOwn L o ds).seen :=
+  Family.recordOwn_ind (Q := fun U => L.seen ⊆ U.seen) (seen_ingest (noteProposals L [o] ds) o ds)
+    (fun U h => (seen_release U).symm ▸ h) (fun k U h => List.Subset.trans h (seen_retry k U))
 
 theorem seen_act (L : Local ep p) (d : Duty) : L.seen ⊆ (act L d).1.seen := by
   classical
@@ -182,20 +171,9 @@ theorem mem_seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n �
 
 theorem mem_seen_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (hw : ¬ Forwarding o) (hf : ¬ futureSlot (noteProposals L [o] ds) o)
-    (hm : ¬ missingDependency (noteProposals L [o] ds) o) : o ∈ (recordOwn L o ds).seen := by
-  classical
-  have hU : o ∈ (retry (if L.atTick then 0 else
-      (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-      (release (ingest (noteProposals L [o] ds) o ds))).seen := by
-    refine seen_retry _ _ ?_
-    rw [seen_release]
-    exact mem_seen_ingest _ o ds hw hf hm
-  have hite : ∀ {c : Prop} [Decidable c] {X Y : Local ep p}, o ∈ X.seen → o ∈ Y.seen →
-      o ∈ (if c then X else Y).seen := by
-    intro c _ X Y hX hY; split; exacts [hX, hY]
-  unfold Family.recordOwn
-  dsimp only
-  exact hU
+    (hm : ¬ missingDependency (noteProposals L [o] ds) o) : o ∈ (recordOwn L o ds).seen :=
+  Family.recordOwn_ind (Q := fun U => o ∈ U.seen) (mem_seen_ingest _ o ds hw hf hm)
+    (fun U h => (seen_release U).symm ▸ h) (fun k U h => seen_retry k U h)
 
 /-! ## Family steps -/
 

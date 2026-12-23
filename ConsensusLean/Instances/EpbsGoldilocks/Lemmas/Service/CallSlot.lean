@@ -145,24 +145,13 @@ private theorem retryLog_callsBelow (n : Nat) (L : Local ep p) :
 
 private theorem recordOwnLog_callsBelow (L : Local ep p) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (d : Option Duty) :
-    CallsBelow ((params L).slot L.time) (recordOwnLog L o ds d).2 := by
-  classical
-  unfold recordOwnLog
-  dsimp only
-  have hA := ingestLog_callsBelow (noteProposals L [o] ds) o ds (.own d o true)
-  have hAt : (release (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).1).time =
-      L.time := by
-    rw [ingestLog_state, release_time, ingest_time]; rfl
-  change CallsBelow ((params L).slot L.time) _ at hA
-  generalize ingestLog (noteProposals L [o] ds) o ds (.own d o true) = A at hA hAt ⊢
-  generalize (if L.atTick = true then 0 else (release A.1).pending.length) = n
-  have hR := retryLog_callsBelow n (release A.1)
-  have hRt : (retryLog n (release A.1)).1.time = L.time := by
-    rw [retryLog_state, (retry_seen_sub_time n _).2, hAt]
-  rw [hAt] at hR
-  have h₀ := hA.append hR
-  generalize retryLog n (release A.1) = R at h₀ hRt ⊢
-  exact h₀
+    CallsBelow ((params L).slot L.time) (recordOwnLog L o ds d).2 :=
+  (recordOwnLog_ind (Q := fun U ℓ => U.time = L.time ∧ CallsBelow ((params L).slot L.time) ℓ)
+    ⟨by rw [ingestLog_state, ingest_time]; rfl,
+      ingestLog_callsBelow (noteProposals L [o] ds) o ds (.own d o true)⟩
+    (fun U _ h => ⟨(release_time U).trans h.1, h.2⟩)
+    (fun k U _ h => ⟨by rw [retryLog_state, (retry_seen_sub_time k _).2, h.1], h.2.append <| by
+      rw [← h.1]; exact retryLog_callsBelow k U⟩)).2
 
 private theorem processLog_callsBelow (L : Local ep p) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (origin : Origin p.n) :

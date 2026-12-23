@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -172,13 +173,9 @@ theorem TreeConsistent.process {L : Local ep p} (h : TreeConsistent L) (o : Obje
   exact (hu.ingest x ds).release.retry _
 
 theorem TreeConsistent.recordOwn {L : Local ep p} (h : TreeConsistent L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.recordOwn L o ds) := by
-  let S := Family.release (Family.ingest (Family.noteProposals L [o] ds) o ds)
-  have hu := ((TreeConsistent.ingest (L := Family.noteProposals L [o] ds) h o ds).release).retry
-    (if L.atTick then 0 else S.pending.length)
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    (ds : List (Item p.n × Nat)) : TreeConsistent (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (TreeConsistent.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 theorem TreeConsistent.act {L : Local ep p} (h : TreeConsistent L) (d : Duty) :
     TreeConsistent (Family.act L d).1 := by

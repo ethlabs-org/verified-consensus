@@ -40,6 +40,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The node read after a regular close -/
 
@@ -175,15 +176,12 @@ private theorem late_process_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
 
 private theorem late_recordOwn_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
     (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (recordOwn L o ds) = closeFields L := by
-  classical
-  unfold recordOwn
-  let S := noteProposals L [o] ds
-  let U := retry (if L.atTick then 0 else (release (ingest S o ds)).pending.length)
-    (release (ingest S o ds))
-  have h : closeFields U = closeFields L := late_ingest_release_fields S o ds _ ht
-  have hu : U.time = L.time := congrArg (Prod.snd ∘ Prod.snd) h
-  exact h
+    closeFields (recordOwn L o ds) = closeFields L :=
+  Family.recordOwn_ind (Q := fun U => closeFields U = closeFields L)
+    (late_ingest_fields (noteProposals L [o] ds) o ds ht)
+    (fun U h => (release_fields U).trans h)
+    (fun k U h => (late_retry_fields k U (by rwa [show U.time = L.time from
+      congrArg (Prod.snd ∘ Prod.snd) h])).trans h)
 
 private theorem late_act_fields (L : Local ep p) (d : Duty)
     (hd : (∀ t, d ≠ .tick t) ∧ (∀ t, d = .receive t → t = L.time))

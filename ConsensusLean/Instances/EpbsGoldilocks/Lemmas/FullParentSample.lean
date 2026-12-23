@@ -306,13 +306,9 @@ theorem process {L : Family.Local ep p} (h : FullParentsSampled L) (o : Wire.Obj
   exact retry (release (ingest hu x ds)) _
 
 theorem recordOwn {L : Family.Local ep p} (h : FullParentsSampled L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : FullParentsSampled (Family.recordOwn L o ds) := by
-  let R := Family.noteProposals L [o] ds
-  have hr : FullParentsSampled R := h
-  let U := Family.release (Family.ingest R o ds)
-  have hp := retry (release (ingest hr o ds)) (if L.atTick then 0 else U.pending.length)
-  simp only [Family.recordOwn]
-  exact hp
+    (ds : List (Wire.Item p.n × Nat)) : FullParentsSampled (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => release h) (fun k _ h => retry h k)
 
 theorem act {L : Family.Local ep p} (h : FullParentsSampled L) (d : Duty) :
     FullParentsSampled (Family.act L d).1 := by

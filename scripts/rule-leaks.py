@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report direct dependencies on Goldilocks rule bodies and laws without running Lean."""
+"""Report direct dependencies on rule bodies and laws without running Lean."""
 
 import argparse
 from collections import defaultdict
@@ -194,7 +194,6 @@ def name_uses(code, known, direct=False):
 
 
 def report(root, config):
-    base = Path(config["base"])
     rules = config["rules"]
     by_name = {rule["name"]: label for label, rule in rules.items() if not rule.get("construction")}
     constructors = {label: re.compile(rf"(?<![\w.']){re.escape(rule['name'])}(?![\w'])|"
@@ -222,6 +221,7 @@ def report(root, config):
 
     owners = {}
     for label, rule in rules.items():
+        base = Path(rule.get("base", config["base"]))
         files = {(base / p).as_posix() for p in [rule["spec"], *rule.get("owners", [])]}
         if contract := rule.get("contract"):
             stem = (base / contract).as_posix()

@@ -24,6 +24,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 set_option linter.style.longFile 2900
 
@@ -2477,23 +2478,16 @@ private theorem HeadFrame.process {t : Time} (L : Local ep p) (o : Object p.n) (
   exact HeadFrame.pre (L := L) (M := M) rfl rfl h
 
 private theorem HeadFrame.recordOwn {t : Time} (L : Local ep p) (o : Object p.n) (ds) (d) :
-    HeadFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 := by
-  classical
-  let M := Family.noteProposals L [o] ds
-  let a := CallLog.ingestLog M o ds (.own d o true)
-  let b := Family.release a.1
-  let c := CallLog.retryLog (if L.atTick then 0 else b.pending.length) b
-  have h : HeadFrame t L c.1 (a.2 ++ c.2) :=
-    HeadFrame.pre (L := L) (M := M) rfl rfl ((HeadFrame.ingest M o ds (.own d o true)).append
-      (HeadFrame.pre (L := a.1) (M := b) (by rw [(FGProjection.Calls.release_node a.1).1])
-        (FGProjection.Calls.release_node a.1).2.2 (HeadFrame.retry _ b)
-        (he := by rw [(FGProjection.Calls.release_node a.1).1])
-        (htl := .of_eq (by rw [(FGProjection.Calls.release_node a.1).1]))
-        (hrt := by rw [(FGProjection.Calls.release_node a.1).1])
-            (hfg := fun _ => by rw [(FGProjection.Calls.release_node a.1).1])
-            (hob := by rw [(FGProjection.Calls.release_node a.1).1])
-            (hbl := fun _ => by rw [(FGProjection.Calls.release_node a.1).1])))
-  exact h
+    HeadFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 :=
+  CallLog.recordOwnLog_ind (Q := HeadFrame t L)
+    (HeadFrame.pre (L := L) (M := Family.noteProposals L [o] ds) rfl rfl
+      (HeadFrame.ingest _ o ds (.own d o true)))
+    (fun U _ h => by
+      have hn := (FGProjection.Calls.release_node U).1
+      simpa only [List.append_nil] using h.append (HeadFrame.empty (U := Family.release U)
+        (by rw [hn]) (FGProjection.Calls.release_node U).2.2 (by rw [hn]) (.of_eq (by rw [hn]))
+        (by rw [hn]) (fun _ => by rw [hn]) (by rw [hn]) (fun _ => by rw [hn])))
+    (fun k U _ h => h.append (HeadFrame.retry k U))
 
 private theorem proposal_heads {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
     (t : Time) : (AC.proposal sp (eraseState A) Φ t).1.heads = A.heads := by

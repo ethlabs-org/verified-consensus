@@ -162,15 +162,9 @@ private theorem FGHeaders.retry {p : Public} {L : Local ep p} (h : FGHeaders L) 
 
 private theorem FGHeaders.recordOwn {p : Public} {L : Local ep p} (h : FGHeaders L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    FGHeaders (Family.recordOwn L o ds) := by
-  let L' := Family.noteProposals L [o] ds
-  let R := Family.release (Family.ingest L' o ds)
-  have hr : FGHeaders L' := h
-  have hu : FGHeaders (Family.retry (if L.atTick then 0 else R.pending.length) R) :=
-    (hr.ingest o ds).release.retry _
-  unfold Family.recordOwn
-  dsimp only
-  exact hu
+    FGHeaders (Family.recordOwn L o ds) :=
+  Family.recordOwn_ind (FGHeaders.ingest (L := Family.noteProposals L [o] ds) h o ds)
+    (fun _ h => h.release) (fun k _ h => h.retry k)
 
 private theorem FGHeaders.act {p : Public} {L : Local ep p} (h : FGHeaders L) (d : Duty) :
     FGHeaders (Family.act L d).1 := by

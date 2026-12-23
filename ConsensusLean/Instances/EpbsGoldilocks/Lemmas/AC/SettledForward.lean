@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledSuffix
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Final records queue no block forward
 
@@ -201,17 +202,10 @@ theorem retry_fwdStep (k : Nat) (L : Local ep p) : FwdStep L (retry k L) := by
         ((release_fwdStep _).trans (ih _)))
 
 theorem recordOwn_fwdStep (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    FwdStep L (recordOwn L o ds) := by
-  have hn : FwdStep L (noteProposals L [o] ds) := FwdStep.of_eq rfl rfl
-  have hu := hn.trans ((ingest_fwdStep _ o ds).trans ((release_fwdStep _).trans
-    (retry_fwdStep (if L.atTick then 0 else
-      (release (ingest (noteProposals L [o] ds) o ds)).pending.length) _)))
-  unfold recordOwn
-  dsimp only
-  generalize retry (if L.atTick then 0 else
-    (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
-    (release (ingest (noteProposals L [o] ds) o ds)) = U at hu ⊢
-  exact hu
+    FwdStep L (recordOwn L o ds) :=
+  Family.recordOwn_ind (Q := FwdStep L)
+    ((FwdStep.of_eq rfl rfl : FwdStep L (noteProposals L [o] ds)).trans (ingest_fwdStep _ o ds))
+    (fun U h => h.trans (release_fwdStep U)) (fun k U h => h.trans (retry_fwdStep k U))
 
 /-! ## Final records -/
 

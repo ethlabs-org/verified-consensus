@@ -1214,23 +1214,16 @@ private theorem CastAppend.recordOwn (L : Local ep p) (o : Wire.Object p.n)
     (hown : ∀ a, o.msg = .data (.ac (.head a)) → Wire.authentic o (.head a) →
       (a.slot : Int) ≤ L.node.ac.voted) :
     CastAppend (params L) M L.node.ac (Family.recordOwn L o ds).node.ac L.time := by
-  let R := Family.noteProposals L [o] ds
-  have hr : Corr R := corr_congr hb
-  have hbase : CastAppend (params L) M L.node.ac R.node.ac L.time :=
+  have hr : Corr (Family.noteProposals L [o] ds) := corr_congr hb
+  have hbase : CastAppend (params L) M L.node.ac (Family.noteProposals L [o] ds).node.ac L.time :=
     .of_eq _ rfl (hr := noteProposals_receipts L [o] ds)
-  let W := Family.ingest R o ds
-  let Z := Family.release W
-  have hW : W.time = L.time := ingest_time R _ _
-  have hZ : Z.time = L.time := (release_time W).trans hW
-  have hZb : Corr Z := (hr.ingest o ds).release
-  have hp : CastAppend (params L) M L.node.ac
-      (Family.retry (if L.atTick then 0 else Z.pending.length) Z).node.ac L.time :=
-    ((hbase.trans _ (ingest R o ds hr fun a h1 h2 => Or.inr (hown a h1 h2))).trans _
-      (hW ▸ release W)).trans _
-      (hZ ▸ (retry (M := M) Z (if L.atTick then 0 else Z.pending.length) hZb).1)
-  unfold Family.recordOwn
-  dsimp only
-  exact hp
+  exact (Family.recordOwn_ind
+    (Q := fun U => CastAppend (params L) M L.node.ac U.node.ac L.time ∧ U.time = L.time ∧ Corr U)
+    ⟨hbase.trans _ (ingest _ o ds hr fun a h1 h2 => Or.inr (hown a h1 h2)),
+      ingest_time _ o ds, hr.ingest o ds⟩
+    (fun U h => ⟨h.1.trans _ (h.2.1 ▸ release U), (release_time U).trans h.2.1, h.2.2.release⟩)
+    (fun k U h => ⟨h.1.trans _ (h.2.1 ▸ (retry (M := M) U k h.2.2).1),
+      (retry (M := M) U k h.2.2).2.trans h.2.1, h.2.2.retry k⟩)).1
 
 set_option maxHeartbeats 800000 in
 -- The duty cases reduce both the AC adapter and the dependent node projections.

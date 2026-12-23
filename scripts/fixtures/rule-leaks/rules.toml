@@ -15,3 +15,11 @@ spec = "Node.lean"
 name = "Example.Frame.mk"
 spec = "Frame.lean"
 construction = true
+
+# A rule with its own base: its spec and owners are under ConsensusLean/Other.
+[rules."Other.record"]
+base = "ConsensusLean/Other"
+name = "Other.record"
+spec = "Spec.lean"
+owners = ["Owner.lean"]
+lemmas = ["Other.record_step"]
