@@ -85,6 +85,7 @@ structure State (n : Nat) where
   offers : List (Bid n) := []
   proposerKey : Fin n
   input : Nat := 0
+  extra : Nat := 0
 
 inductive Message (n : Nat) where
   | head (v : HeadVote n)
