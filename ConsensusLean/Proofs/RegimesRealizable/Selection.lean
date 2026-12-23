@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Milestones.Active
 public import ConsensusLean.Lemmas.Shape.Payload
-public import ConsensusLean.Spec.Shape.ProgressFit
+public import ConsensusLean.Milestones.Shape.ProgressFit
 import ConsensusLean.Lemmas.Problem.Constant
 import ConsensusLean.Lemmas.Tactic.Linarith
 

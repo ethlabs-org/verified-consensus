@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Spec.Model.Leaders
 public import ConsensusLean.Spec.Model.Conditions
+public import ConsensusLean.Spec.Problem.Properties
+public import ConsensusLean.Spec.Problem.Regimes
 
 @[expose] public section
 

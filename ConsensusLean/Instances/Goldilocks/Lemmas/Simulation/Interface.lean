@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Spec.Shape.Run
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Milestones.Shape.Run
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Params
@@ -54,7 +54,7 @@ simulation, the `NoColl` transport and G1.5 (b) and (c) are proved in `Lemmas/Gr
 (`simTraceAt_simulates`, `noCollRun_simTraceAt`, `held_att_in_view_at`, `final_accountable_at`).
 
 These proof-side claims and their characterisers are outside the trusted surface; the
-certified endpoint statement remains in `Statements/Obligations`. -/
+endpoint statement is in `Milestones/Statements/Obligations`. -/
 
 namespace Consensus.Goldilocks.Simulation
 open AsChainShape

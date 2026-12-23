@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLawsInstance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksReady

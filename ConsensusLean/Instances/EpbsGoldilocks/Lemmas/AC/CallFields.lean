@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.System
 
 /-!
 # What the ePBS calls leave unchanged

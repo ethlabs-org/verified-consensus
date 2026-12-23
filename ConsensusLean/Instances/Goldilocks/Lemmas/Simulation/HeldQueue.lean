@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 public section

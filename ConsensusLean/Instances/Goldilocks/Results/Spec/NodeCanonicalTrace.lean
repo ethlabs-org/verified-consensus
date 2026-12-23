@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Spec.Shape.Run
-public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
+public import ConsensusLean.Milestones.Shape.Run
+public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model
 public import Mathlib.Data.Finset.Max
 

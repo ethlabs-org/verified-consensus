@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Milestones.CorrectProtocol
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 
 @[expose] public section
 

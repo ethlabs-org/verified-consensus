@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold

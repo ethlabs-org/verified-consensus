@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Spec.Shape.Shape
+public import ConsensusLean.Milestones.Shape.Shape
+public import ConsensusLean.Milestones.Progress
 
 @[expose] public section
 

@@ -19,8 +19,8 @@
 #                       and the tests: only the three standard axioms
 #   3c sorry inventory  MeetsObligations proof closure and ledger (REPORT ONLY; JSON in WORK)
 #   4  Spec surface     persisted extensions, snapshot, theorems, noconst,      (SpecSurface.lean)
-#                       reach (report); the protected-surface snapshots (the instance Spec, Statements and
-#                       AsChainShape and every other default-library module under trusted_paths outside
+#                       reach (report); the protected-surface snapshots (the instance Spec and Statements
+#                       and every other default-library module under trusted_paths outside
 #                       the trusted layers: scripts/instance-spec-snapshot/<surface>.txt, one per surface)
 #   5  kernel replay    every leaf module of every checked library              (leanchecker)
 #   6  review pins      ReviewAxioms compiled into the tests root               (#guard_msgs)

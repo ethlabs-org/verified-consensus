@@ -1,8 +1,10 @@
 module
-public import ConsensusLean.Spec.Shape.Compile
+public import ConsensusLean.Milestones.Shape.Compile
 public import Mathlib.Algebra.Group.End
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.Milestones.SysOf
+public import ConsensusLean.Spec.Problem.Activity
 @[expose] public section
 
 /-! # Test support (moved from the library; no library proof uses them)

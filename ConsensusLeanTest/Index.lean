@@ -758,7 +758,6 @@ example := ``Consensus.Goldilocks.ContractAssumptions
 example := ``Consensus.Goldilocks.ContractCoefficients
 example := ``Consensus.Goldilocks.MeetsObligations
 example := ``Consensus.Goldilocks.goldilocksContract
-example := ``Consensus.Goldilocks.meetsObligations
 example := ``Consensus.Goldilocks.GoldilocksCorrect
 example := ``Consensus.Goldilocks.goldilocksCorrect
 example := ``Consensus.Goldilocks.contract_coefficients

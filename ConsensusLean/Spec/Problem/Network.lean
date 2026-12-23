@@ -30,7 +30,7 @@ over `[t, max(t, GST) + ΔAC − 1]` has it by `max(t, GST) + ΔAC − 1`, and a
 that wakes at `u` (and stays awake) has it by `max(u, GST) + ΔAC − 1`. So a
 tick at `max(t, GST) + ΔAC`, which runs before the deliveries of its time, reads
 it. At `ΔAC = 1` this is same-time delivery (a receipt at the send's time
-counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). Transactions
+counts, `Held`); realizability starts at `ΔAC = 2` (`Occurs`). Transactions
 (`txs`) follow the rule of `dl`. Partial synchrony (`PSync g`), synchrony up to a cut
 (`SyncUntil b`) and the outage network (`OutageNet b₀ b₁`) are instances; `EagerFrom g` is
 the shape of the model's canonical logs. In the model, receipt is the arrival of an object that the

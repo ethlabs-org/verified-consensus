@@ -270,13 +270,13 @@ self_test() {
   commit 'restore Spec without label' >/dev/null
   expect fail "a labeled edit followed by an unlabeled restoration, zero net diff" HEAD "$m0"
   # The repository's own list (docs/decisions.md §"Trusted surface and Challenge scope"): a Shape example and a Goldilocks milestone statement
-  # (the Milestones layers) are not on the trusted surface; the Goldilocks instance Spec and the endpoint statement are.
+  # (the Milestones layers) are not on the trusted surface; the Goldilocks instance Spec and the headline statement are.
   local real ex gold ms acc
   local G=ConsensusLean/Instances/Goldilocks
   git checkout -q --detach "$m0"; cp "$(dirname "$script")/boundaries.toml" scripts/boundaries.toml
   mkdir -p ConsensusLean/Examples/Shape $G/Spec $G/Milestones/Statements $G/Statements
   echo e >ConsensusLean/Examples/Shape/Streamlet.lean; echo g >$G/Spec/Frame.lean
-  echo m >$G/Milestones/Statements/FGSafety.lean; echo a >$G/Statements/Obligations.lean
+  echo m >$G/Milestones/Statements/FGSafety.lean; echo a >$G/Statements/Correct.lean
   real="$(commit "the repository's trusted_paths$L")"
   echo e2 >ConsensusLean/Examples/Shape/Streamlet.lean; ex="$(commit 'Shape example, unlabeled')"
   expect pass "repository list: an unlabeled change of a Shape example (Examples/Shape/Streamlet.lean)" "$ex" "$real"
@@ -287,9 +287,9 @@ self_test() {
   git checkout -q --detach "$real"; echo g2 >$G/Spec/Frame.lean
   gold="$(commit 'Goldilocks Spec, unlabeled')"
   expect fail "repository list: an unlabeled change of the Goldilocks instance Spec" "$gold" "$real"
-  git checkout -q --detach "$real"; echo a2 >$G/Statements/Obligations.lean
-  acc="$(commit 'Goldilocks endpoint statement, unlabeled')"
-  expect fail "repository list: an unlabeled change of the endpoint statement (Statements/Obligations)" \
+  git checkout -q --detach "$real"; echo a2 >$G/Statements/Correct.lean
+  acc="$(commit 'Goldilocks headline statement, unlabeled')"
+  expect fail "repository list: an unlabeled change of the headline statement (Statements/Correct)" \
     "$acc" "$real"
   git checkout -q --detach "$real"; echo g3 >$G/Spec/Frame.lean; commit "Goldilocks Spec, labeled$L" >/dev/null
   expect fail "repository list: a labeled Goldilocks Spec change without a read-back line" HEAD "$real"
