@@ -10,7 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -73,122 +73,35 @@ theorem AttsSeen.publish_onBlock {L : Local ep p} (h : AttsSeen L)
     · exact Or.inl ha
     · exact Or.inr (hB a ha)
 
-/-- **Ingesting keeps `AttsSeen`**: a pooled attestation comes from the seen object itself, or
-from an accepted item's checked payload. -/
-theorem AttsSeen.ingest {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : AttsSeen (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl)
-    (fun _ _ _ _ _ _ => h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl)
-    (fun _ a hm ha hw hb _ => by
-      refine h.of_sub (fun _ hx => List.mem_cons_of_mem _ hx) fun b hb' => ?_
+/-- **Every step of the node keeps `AttsSeen`**: a pooled attestation comes from the seen object
+itself, or from an accepted item's checked payload. -/
+private theorem attsSeen_inv : DutyInv (ep := ep) (p := p) AnyObj AttsSeen where
+  pending _ _ _ := trivial
+  own s h := by cases s <;> exact h
+  step {L _} s h := by
+    cases s with
+    | take o => exact h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl
+    | attestation o a ho hm ha hw hb =>
+      refine h.of_sub (fun _ hx => hx) fun b hb' => ?_
       rcases (Goldilocks.Store.onAttestation_fields L.node.fg a).2.2 b hb' with hb' | hba
       · exact Or.inl hb'
       · rw [hba]
-        refine Or.inr ⟨hw, o, List.mem_cons_self, ?_⟩
+        refine Or.inr ⟨hw, o, ho, ?_⟩
         have he : o = attObj a := by
           cases o
           simp only [Model.Obj.auth, Model.Obj.msg, Model.Obj.carried] at ha hm hb
           rw [ha, hm, hb]; rfl
         rw [he]
-        exact CallLog.mem_parts_self _)
-    (fun _ _ d hc _ _ _ => by
+        exact CallLog.mem_parts_self _
+    | block o ds B d ho _ hc =>
       obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨_, env, _, _, _, hcar, _⟩, hatts, _⟩ := hc
-      refine (AttsSeen.publish_onBlock (L := declared {L with seen := o :: L.seen} d)
-        (h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl) (some o) _ fun a ha => ?_).of_eq
-        (fun _ hx => hx) rfl
-      refine ⟨hatts a ha, o, List.mem_cons_self, ?_⟩
+      refine AttsSeen.publish_onBlock (L := declared L d) h (some o) _ fun a ha => ?_
+      refine ⟨hatts a ha, o, ho, ?_⟩
       apply Model.Obj.Contains.step _ (Model.Obj.Contains.refl _)
       rw [hcar]
       exact List.mem_append_left _ (List.mem_append_left _
-        (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩))))
-
-theorem AttsSeen.release {L : Local ep p} (h : AttsSeen L) :
-    AttsSeen (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · exact h
-
-theorem AttsSeen.retry (k : Nat) {L : Local ep p} (h : AttsSeen L) :
-    AttsSeen (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih ((AttsSeen.ingest (L := {L with pending := L.pending.erase e}) h _ _).release)
-
-theorem AttsSeen.process {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : AttsSeen (Family.process L o ds) := by
-  unfold Family.process
-  have h' : AttsSeen (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := AttsSeen) _ _ h'
-  intro U hu x _
-  exact (hu.ingest x ds).release.retry _
-
-theorem AttsSeen.recordOwn {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : AttsSeen (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (AttsSeen.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem AttsSeen.act {L : Local ep p} (h : AttsSeen L) (d : Duty) :
-    AttsSeen (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact AttsSeen.retry (L := L) _ h
-  | receive t =>
-    have h₀ : AttsSeen ({L with time := t, inbox := []} : Local ep p) := h
-    have : AttsSeen (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)) := by
-      apply List.foldlRecOn (motive := AttsSeen) _ _ h₀
-      intro U hU e _
-      exact hU.process e.1 e.2
-    exact this
-  | tick t => exact h
-  | release => exact h.release
-  | propose s => simp only [Family.act]; split <;> exact h
-  | offer s => simp only [Family.act]; split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h
-      · split
-        · exact h
-        · exact h
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem tick_attsSeen (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
-    (h : AttsSeen nd.st) : AttsSeen (ρ.tick nd y t).1.st := by
-  have hc : AttsSeen ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-      (Model.mempool ρ.inbox y t)) := by exact h
-  cases hw : E.awake y t
-  · rw [ρ.tick_of_asleep nd y t hw]; exact hc
-  rw [ρ.tick_of_awake nd y t hw]
-  refine releaseAll_pres ρ AttsSeen _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ AttsSeen y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ AttsSeen y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-theorem deliver_attsSeen (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time)
-    (h : AttsSeen nd.st) : AttsSeen (ρ.deliver nd y o t).1.st := by
-  have hc : AttsSeen ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := by exact h
-  rw [ρ.deliver_eq nd y o t]
-  refine releaseAll_pres ρ AttsSeen _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ AttsSeen y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ AttsSeen y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-end Engine
+        (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩)))
+    | _ => exact h
 
 section Run
 
@@ -197,40 +110,16 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- **At every cut every pooled attestation is well formed and signed in a part of a seen signed
 object.** -/
 theorem attsSeen_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
-    AttsSeen (Reads.atCut r y k) := by
-  induction k with
-  | zero =>
-    intro a ha
-    cases ha
-  | succ k ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact tick_attsSeen r.2 _ y t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact deliver_attsSeen r.2 _ y o t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
+    AttsSeen (Reads.atCut r y k) :=
+  RunInv.stateBefore (rho := r.2) (I := AttsSeen)
+    { attsSeen_inv with
+      digests := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun h => h
+      receive_start := fun _ h => h
+      clock := fun _ _ h => h
+      deliver := fun _ h => h
+      restart := fun _ _ h => h } (List.forall_mem_nil _) k
 
 end Run
 

@@ -9,7 +9,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeConsistent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -91,110 +91,21 @@ theorem TreeWrapped.publish_onBlock {L : Local ep p} (h : TreeWrapped L) (o : Ob
         exact ⟨_, List.mem_cons_self⟩
     · exact (h ρ X hX hg).imp fun _ hw => queueAccepted_sub L o _ B hw
 
-/-- **Ingesting keeps `TreeWrapped`**: an accepted block gets a wrapper. -/
-theorem TreeWrapped.ingest {L : Local ep p} (h : TreeWrapped L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeWrapped (Family.ingest L o ds) := by
-  classical
-  have hw : L.wrappers ⊆ (Family.ingest L o ds).wrappers := by
-    have := ((CallLog.wrapNew_iff (fun i => (ds.lookup i).getD 0) _ _ _).mp
-      (CallLog.ingestLog_wrapNew_of L o ds (.retry o) fun _ _ _ hl => by simp [hl])).1
-    rwa [CallLog.ingestLog_state] at this
-  revert hw
-  exact ingest_ind (Q := fun U => L.wrappers ⊆ U.wrappers → TreeWrapped U) (fun _ => h)
-    (fun _ _ _ _ _ _ => h) (fun _ _ _ => h) (fun _ _ _ _ _ _ hw => h.of_sub (fun _ => rfl) hw)
-    (fun _ a _ _ _ _ _ _ => h.of_sub
-      (fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
-      (List.Subset.refl _))
-    (fun _ B d _ _ _ _ _ => TreeWrapped.publish_onBlock
-      (L := declared {L with seen := o :: L.seen} d) h o B)
-
-theorem TreeWrapped.release {L : Local ep p} (h : TreeWrapped L) :
-    TreeWrapped (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · exact h
-
-theorem TreeWrapped.retry (k : Nat) {L : Local ep p} (h : TreeWrapped L) :
-    TreeWrapped (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih ((TreeWrapped.ingest (L := {L with pending := L.pending.erase e}) h _ _).release)
-
-theorem TreeWrapped.process {L : Local ep p} (h : TreeWrapped L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeWrapped (Family.process L o ds) := by
-  unfold Family.process
-  have h' : TreeWrapped (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := TreeWrapped) _ _ h'
-  intro U hu x _
-  exact (hu.ingest x ds).release.retry _
-
-theorem TreeWrapped.recordOwn {L : Local ep p} (h : TreeWrapped L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : TreeWrapped (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (TreeWrapped.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem TreeWrapped.act {L : Local ep p} (h : TreeWrapped L) (d : Duty) :
-    TreeWrapped (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact TreeWrapped.retry (L := L) _ h
-  | receive t =>
-    have h₀ : TreeWrapped ({L with time := t, inbox := []} : Local ep p) := h
-    have : TreeWrapped (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)) := by
-      apply List.foldlRecOn (motive := TreeWrapped) _ _ h₀
-      intro U hU e _
-      exact hU.process e.1 e.2
-    exact this
-  | tick t => exact h
-  | release => exact h.release
-  | propose s => simp only [Family.act]; split <;> exact h
-  | offer s => simp only [Family.act]; split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h
-      · split
-        · exact h
-        · exact h
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem tick_treeWrapped (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
-    (h : TreeWrapped nd.st) : TreeWrapped (ρ.tick nd y t).1.st := by
-  have hc : TreeWrapped ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-      (Model.mempool ρ.inbox y t)) := by exact h
-  cases hw : E.awake y t
-  · rw [ρ.tick_of_asleep nd y t hw]; exact hc
-  rw [ρ.tick_of_awake nd y t hw]
-  refine releaseAll_pres ρ TreeWrapped _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ TreeWrapped y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ TreeWrapped y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-theorem deliver_treeWrapped (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time)
-    (h : TreeWrapped nd.st) : TreeWrapped (ρ.deliver nd y o t).1.st := by
-  have hc : TreeWrapped ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := by exact h
-  rw [ρ.deliver_eq nd y o t]
-  refine releaseAll_pres ρ TreeWrapped _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ TreeWrapped y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ TreeWrapped y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-end Engine
+/-- **Every step of the node keeps `TreeWrapped`**: an accepted block gets a wrapper, and no step
+drops one. -/
+private theorem treeWrapped_inv : DutyInv (ep := ep) (p := p) AnyObj TreeWrapped where
+  pending _ _ _ := trivial
+  own s h := by cases s <;> exact h
+  step {L _} s h := by
+    cases s with
+    | attestation o a =>
+      exact h.of_sub (fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
+        (List.Subset.refl _)
+    | message origin m =>
+      refine h.of_sub (fun _ => rfl) ?_
+      cases origin <;> exact List.Subset.refl _
+    | block o ds B d => exact TreeWrapped.publish_onBlock (L := declared L d) h o B
+    | _ => exact h
 
 section Run
 
@@ -203,40 +114,17 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- **At every cut every stored non-genesis block has a wrapper.** -/
 theorem treeWrapped_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     TreeWrapped (Reads.atCut r y k) := by
-  induction k with
-  | zero =>
-    intro ρ' X hX hg
-    change (if ρ' = ep.genesisRoot then some _ else none) = some X at hX
-    simp [hg] at hX
-  | succ k ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact tick_treeWrapped r.2 _ y t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact deliver_treeWrapped r.2 _ y o t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
+  refine RunInv.stateBefore (rho := r.2) (I := TreeWrapped)
+    { treeWrapped_inv with
+      digests := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun h => h
+      receive_start := fun _ h => h
+      clock := fun _ _ h => h
+      deliver := fun _ h => h
+      restart := fun _ _ h => h } (fun ρ' X hX hg => ?_) k
+  change (if ρ' = ep.genesisRoot then some _ else none) = some X at hX
+  simp [hg] at hX
 
 end Run
 
