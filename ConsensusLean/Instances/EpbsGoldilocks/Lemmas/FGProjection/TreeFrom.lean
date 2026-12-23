@@ -175,7 +175,7 @@ theorem treeFrom_stateBefore (e : Nat) (v : V) :
         fun e he => List.mem_append_left _ (by simpa using he)
       clock := fun _ _ h => h
       deliver := fun o h => ⟨h.1, fun e he => ?_⟩
-      restart := fun _ _ h => none h } ⟨fun B hB => Or.inl ?_, List.forall_mem_nil _⟩ e
+      restart := fun _ h => none h } ⟨fun B hB => Or.inl ?_, List.forall_mem_nil _⟩ e
   · rcases List.mem_append.mp he with he | he
     · exact h.2 e (List.mem_append_left _ he)
     · rcases List.mem_append.mp he with he | he

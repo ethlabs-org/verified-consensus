@@ -57,7 +57,7 @@ private theorem outboxAC_inv : DutyInv (ep := ep) (p := p) AnyObj OutboxAC :=
 /-- **The outbox holds only AC data at every cut.** -/
 theorem outboxAC_atCut {V : Type} [Fintype V] [DecidableEq V]
     (r : (epbsSystem ep V).Run) (v : V) (i : Nat) : OutboxAC (Reads.atCut r v i) :=
-  RunInv.stateBefore (rho := r.2) (I := OutboxAC)
+  RunInv.stateBefore (rho := r.2) (v := v) (I := OutboxAC)
     { outboxAC_inv with
       digests := fun _ _ _ => trivial
       inbox := fun _ _ _ _ _ => trivial
@@ -65,7 +65,7 @@ theorem outboxAC_atCut {V : Type} [Fintype V] [DecidableEq V]
       receive_start := fun _ h => h
       clock := fun _ _ h => h
       deliver := fun _ h => h
-      restart := fun _ _ _ => List.forall_mem_nil _ } (List.forall_mem_nil _) i
+      restart := fun _ _ => List.forall_mem_nil _ } (List.forall_mem_nil _) i
 
 end Consensus.EpbsGoldilocks.Family
 

@@ -111,7 +111,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 object.** -/
 theorem attsSeen_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     AttsSeen (Reads.atCut r y k) :=
-  RunInv.stateBefore (rho := r.2) (I := AttsSeen)
+  RunInv.stateBefore (rho := r.2) (v := y) (I := AttsSeen)
     { attsSeen_inv with
       digests := fun _ _ _ => trivial
       inbox := fun _ _ _ _ _ => trivial
@@ -119,7 +119,7 @@ theorem attsSeen_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       receive_start := fun _ h => h
       clock := fun _ _ h => h
       deliver := fun _ h => h
-      restart := fun _ _ h => h } (List.forall_mem_nil _) k
+      restart := fun _ h => h } (List.forall_mem_nil _) k
 
 end Run
 

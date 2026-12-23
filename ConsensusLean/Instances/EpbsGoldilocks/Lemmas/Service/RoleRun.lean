@@ -104,7 +104,7 @@ theorem roles_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       receive_start := fun _ h => h
       clock := fun _ _ h => h
       deliver := fun _ h => h
-      restart := fun {L} k t h => (Family.acCall_roles' k L.node t .restart).trans h } ?_ k
+      restart := fun {L} t h => (Family.acCall_roles' _ L.node t .restart).trans h } ?_ k
   exact Prod.ext (funext fun s => r.2.holds_eq y (.c1 s))
     (funext fun s => r.2.holds_eq y (.ptc s))
 

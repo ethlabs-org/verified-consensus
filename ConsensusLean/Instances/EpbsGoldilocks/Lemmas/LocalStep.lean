@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.NodeInduction
+import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 
@@ -276,7 +276,7 @@ theorem DutyInv.of_queues {Ok : Object p.n → List (Item p.n × Nat) → Prop} 
 
 /-- An invariant that the engine's updates keep too: draining the queues, starting a receive duty, a
 tick or a delivery, and a restart. `Ok` holds of the parts of an object with its own digests. -/
-structure RunInv {V : Type} [Fintype V] {E : Env V} (rho : Model.Run (epbsFamily ep) E)
+structure RunInv {V : Type} [Fintype V] {E : Env V} (rho : Model.Run (epbsFamily ep) E) (v : V)
     (Ok : Object (Model.pubOf E).n → List (Item (Model.pubOf E).n × Nat) → Prop)
     (I : Local ep (Model.pubOf E) → Prop) : Prop extends DutyInv Ok I where
   digests : ∀ o : (Model.protoOf (epbsFamily ep) E).Object, ∀ x ∈ o.parts,
@@ -287,15 +287,15 @@ structure RunInv {V : Type} [Fintype V] {E : Env V} (rho : Model.Run (epbsFamily
   clock : ∀ {L} t tx, I L → I ((Model.protoOf (epbsFamily ep) E).clock L t tx)
   deliver : ∀ {L} o, I L →
     I ((Model.protoOf (epbsFamily ep) E).process L o (Model.digests rho.hash o))
-  restart : ∀ {L} k t, I L → I ((Model.protoOf (epbsFamily ep) E).restart k L t)
+  restart : ∀ {L} t, I L → I ((Model.protoOf (epbsFamily ep) E).restart (rho.ownKey v) L t)
 
 namespace RunInv
 
-variable {V : Type} [Fintype V] {E : Env V} {rho : Model.Run (epbsFamily ep) E}
+variable {V : Type} [Fintype V] {E : Env V} {rho : Model.Run (epbsFamily ep) E} {v : V}
   {Ok : Object (Model.pubOf E).n → List (Item (Model.pubOf E).n × Nat) → Prop}
   {I : Local ep (Model.pubOf E) → Prop}
 
-theorem releaseAll (h : RunInv rho Ok I) (k) (cs : List (Model.protoOf (epbsFamily ep) E).Object)
+theorem releaseAll (h : RunInv rho v Ok I) (k) (cs : List (Model.protoOf (epbsFamily ep) E).Object)
     {nd : Model.Node (Model.protoOf (epbsFamily ep) E)} (hI : I nd.st) :
     I (Model.releaseAll _ rho.hash k nd cs).1.st := by
   induction cs generalizing nd with
@@ -306,7 +306,7 @@ theorem releaseAll (h : RunInv rho Ok I) (k) (cs : List (Model.protoOf (epbsFami
     · exact ih (h.recordOwn hI (h.digests c c (by cases c; exact List.mem_cons_self)))
     · exact ih hI
 
-theorem runDuties (h : RunInv rho Ok I) (v : V) (ds : List (Model.protoOf (epbsFamily ep) E).Duty)
+theorem runDuties (h : RunInv rho v Ok I) (ds : List (Model.protoOf (epbsFamily ep) E).Duty)
     {nd : Model.Node (Model.protoOf (epbsFamily ep) E)} (hI : I nd.st) :
     I (rho.runDuties v nd ds).1.st := by
   induction ds generalizing nd with
@@ -320,7 +320,7 @@ theorem runDuties (h : RunInv rho Ok I) (v : V) (ds : List (Model.protoOf (epbsF
         fun t _ => ⟨h.receive_start t hI, h.inbox hI⟩)
     · exact hI
 
-theorem tick (h : RunInv rho Ok I) (v : V) (t : Time)
+theorem tick (h : RunInv rho v Ok I) (t : Time)
     {nd : Model.Node (Model.protoOf (epbsFamily ep) E)} (hI : I nd.st) :
     I (rho.tick nd v t).1.st := by
   have hc := h.clock t (Model.mempool rho.inbox v t) hI
@@ -328,20 +328,39 @@ theorem tick (h : RunInv rho Ok I) (v : V) (t : Time)
   · rw [rho.tick_of_asleep nd v t hw]
     exact hc
   · rw [rho.tick_of_awake nd v t hw]
-    exact h.releaseAll _ _ (h.runDuties v _ (nd := ⟨_, nd.seen⟩) hc)
+    exact h.releaseAll _ _ (h.runDuties _ (nd := ⟨_, nd.seen⟩) hc)
 
-theorem delivery (h : RunInv rho Ok I) (v : V) (o) (t : Time)
+theorem delivery (h : RunInv rho v Ok I) (o) (t : Time)
     {nd : Model.Node (Model.protoOf (epbsFamily ep) E)} (hI : I nd.st) :
     I (rho.deliver nd v o t).1.st := by
   rw [rho.deliver_eq nd v o t]
-  exact h.releaseAll _ _ (h.runDuties v _ (nd := ⟨_, nd.seen ++ [o]⟩) (h.deliver o hI))
+  exact h.releaseAll _ _ (h.runDuties _ (nd := ⟨_, nd.seen ++ [o]⟩) (h.deliver o hI))
+
+/-- **From one cut to the next.** -/
+theorem next [DecidableEq V] (h : RunInv rho v Ok I) {i : Nat}
+    (hI : I (rho.stateBefore i v).st) : I (rho.stateBefore (i + 1) v).st := by
+  cases he : rho.events[i]? with
+  | none =>
+    rwa [show rho.stateBefore (i + 1) = rho.stateBefore i by
+      simp [Model.Run.stateBefore, List.take_add_one, he]]
+  | some e =>
+    rw [rho.stateBefore_succ he]
+    by_cases hv : e.node = v
+    · cases e <;> obtain rfl := hv <;>
+        simp only [Model.Event.node, Model.Run.step, Function.update_self]
+      exacts [h.tick _ hI, h.delivery _ _ hI, h.restart _ hI]
+    · have ho : rho.step (rho.stateBefore i) e v = rho.stateBefore i v := by
+        cases e <;> exact Function.update_of_ne (Ne.symm hv) _ _
+      rwa [ho]
+
+/-- **From a cut to every later cut.** -/
+theorem later [DecidableEq V] (h : RunInv rho v Ok I) {i j : Nat} (hij : i ≤ j)
+    (hI : I (rho.stateBefore i v).st) : I (rho.stateBefore j v).st :=
+  Nat.le_induction (P := fun j _ => I (rho.stateBefore j v).st) hI (fun _ _ => h.next) j hij
 
 /-- **An invariant that holds at the start of a node holds at every cut of a run.** -/
-theorem stateBefore [DecidableEq V] (h : RunInv rho Ok I) {v : V} (init : I (rho.initWorld v).st)
-    (i : Nat) : I (rho.stateBefore i v).st :=
-  rho.node_induction v (Q := fun _ nd => I nd.st) init (fun _ _ _ hI => hI)
-    (fun _ t _ hI => h.tick v t hI) (fun _ o t _ hI => h.delivery v o t hI)
-    (fun _ t _ hI => h.restart _ t hI) i
+theorem stateBefore [DecidableEq V] (h : RunInv rho v Ok I) (init : I (rho.initWorld v).st)
+    (i : Nat) : I (rho.stateBefore i v).st := h.later (Nat.zero_le i) init
 
 end RunInv
 

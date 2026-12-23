@@ -114,7 +114,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- **At every cut every stored non-genesis block has a wrapper.** -/
 theorem treeWrapped_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     TreeWrapped (Reads.atCut r y k) := by
-  refine RunInv.stateBefore (rho := r.2) (I := TreeWrapped)
+  refine RunInv.stateBefore (rho := r.2) (v := y) (I := TreeWrapped)
     { treeWrapped_inv with
       digests := fun _ _ _ => trivial
       inbox := fun _ _ _ _ _ => trivial
@@ -122,7 +122,7 @@ theorem treeWrapped_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       receive_start := fun _ h => h
       clock := fun _ _ h => h
       deliver := fun _ h => h
-      restart := fun _ _ h => h } (fun ρ' X hX hg => ?_) k
+      restart := fun _ h => h } (fun ρ' X hX hg => ?_) k
   change (if ρ' = ep.genesisRoot then some _ else none) = some X at hX
   simp [hg] at hX
 
