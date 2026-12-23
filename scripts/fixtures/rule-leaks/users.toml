@@ -1,0 +1,35 @@
+# Cases of `rule-leaks.py --gate`: `set` is added to the rule, `findings` are the files it must report.
+[correct]
+rule = "Other.record"
+set = { users = ["Client.lean"] }
+findings = []
+
+[new-user]
+rule = "Other.record"
+set = { users = [] }
+findings = ["ConsensusLean/Other/Client.lean"]
+
+[former-user]
+rule = "Other.record"
+set = { users = ["Client.lean", "Spec.lean"] }
+findings = ["ConsensusLean/Other/Spec.lean"]
+
+[law-is-opening]
+rule = "Other.record"
+set = { users = ["Client.lean"], laws_open = true }
+findings = ["ConsensusLean/Other/LawClient.lean"]
+
+[construction]
+rule = "Frame.construction"
+set = { users = [] }
+findings = ["ConsensusLean/NamedFrame.lean"]
+
+[ambiguous]
+rule = "Node.acProposal"
+set = { users = ["Wrapper.lean"] }
+findings = ["ConsensusLean/Ambiguous.lean"]
+
+[no-users-list]
+rule = "Other.record"
+set = {}
+findings = []

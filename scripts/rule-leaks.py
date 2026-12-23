@@ -280,6 +280,27 @@ def over_budget(results, maximum):
             or part["ConsensusLean"]["ambiguous"]]
 
 
+def gate(results, config):
+    """Findings for the rules with a `users` list: the library files that may open the rule's body, or use
+    its laws if `laws_open`. A new file and a listed file that no longer does both fail, so the list only
+    shrinks."""
+    findings = []
+    for label, rule in config["rules"].items():
+        if "users" not in rule:
+            continue
+        base = Path(rule.get("base", config["base"]))
+        listed = {user if user.startswith("ConsensusLean/") else (base / user).as_posix() for user in rule["users"]}
+        part = results[label]["ConsensusLean"]
+        actual = dependencies(part) if rule.get("laws_open") else set(part.get("constructions", part["unfolds"]))
+        findings += [f"{label}: {path} opens the rule; use the lemmas about it instead"
+                     for path in sorted(actual - listed)]
+        findings += [f"{label}: {path} no longer opens the rule; remove it from the users"
+                     for path in sorted(listed - actual)]
+        findings += [f"{label}: {hit['file']}:{hit['line']}: ambiguous name {hit['name']}"
+                     for hit in part["ambiguous"] if hit["file"] not in listed]
+    return findings
+
+
 def counts(part):
     return (len(dependencies(part)), len(part.get("constructions", part["unfolds"])), len(part["lemma_uses"]),
             len({hit["file"] for hit in part["ambiguous"]}))
@@ -326,7 +347,17 @@ def selftest():
             or "acProposal" not in over_budget(actual, 100):
         print("rule-leaks self-test: wrong union or budget verdict", file=sys.stderr)
         return 1
-    print("rule-leaks self-test: PASS (exact file, union, budget and table verdicts)")
+    # Each case of the fixture gives one rule a users list and names the files that the gate must report.
+    users = tomllib.loads((fixture / "users.toml").read_text())
+    for name, case in users.items():
+        cased = {**config, "rules": {**config["rules"], case["rule"]: {
+            **config["rules"][case["rule"]], **case["set"]}}}
+        findings = [finding.split(": ", 1)[1].split(" ")[0].split(":")[0] for finding in gate(actual, cased)]
+        if findings != case["findings"]:
+            print(f"rule-leaks self-test: users case {name}: expected {case['findings']}, got {findings}",
+                  file=sys.stderr)
+            return 1
+    print("rule-leaks self-test: PASS (exact file, union, budget, users and table verdicts)")
     return 0
 
 
@@ -337,6 +368,8 @@ def main():
     mode.add_argument("--json", action="store_true", help="emit structured file verdicts")
     mode.add_argument("--list", metavar="RULE", help="list files for one rule")
     mode.add_argument("--selftest", action="store_true", help="check the fixture verdicts")
+    mode.add_argument("--gate", action="store_true",
+                      help="fail if a rule with a users list has a user that is not listed, or lists a former one")
     parser.add_argument("--max-dependencies", type=int, metavar="N",
                         help="fail if any rule has more than N direct library dependencies")
     args = parser.parse_args()
@@ -348,6 +381,12 @@ def main():
     if args.list is not None and args.list not in config["rules"]:
         parser.error(f"unknown rule {args.list}; choose from {', '.join(config['rules'])}")
     results = report(args.root, config)
+    if args.gate:
+        findings = gate(results, config)
+        for finding in findings:
+            print(f"FAIL[rule-user] {finding}")
+        print(f"rule-leaks gate: {'FAILED' if findings else 'passed'} ({len(findings)} findings)")
+        return int(bool(findings))
     if args.json:
         print(json.dumps(results, indent=2))
     elif args.list:
