@@ -6,7 +6,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.ViewRejection
 /-! # Rejections of the best-effort settlement
 
 Kind (r), rejection tests (CONTRIBUTING "Statements"), of the ledger fold `ledgerFold` and the
-counts `R = releaseCount 100 = 60`, `Q = paymentCount 100 = 80` (`Settlement`; `spec.tex`
+counts `R = releaseCount 100 = 60`, `Q = paymentCount 100 = 80` (`RefinedPath`; `spec.tex`
 §Builder and payment), on the Spec's pure functions with concrete counts. External `B` has root 1,
 slot 1, proposer 0, builder 1 and bid value 5; the carrier `C` has root 2 and slot 2. Each EMPTY
 claim is evaluated on the canonical chain `(B, EMPTY), (C, PENDING)`.

@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Settlement
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Settlement
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
 
 @[expose] public section
 

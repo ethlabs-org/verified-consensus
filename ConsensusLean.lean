@@ -568,7 +568,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realiza
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Settlement
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.System
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
@@ -652,7 +654,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Ballots
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Confirmation
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Settlement
+public import ConsensusLean.Instances.EpbsGoldilocks.Spec.RefinedPath
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
