@@ -7,6 +7,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
 
@@ -30,60 +31,87 @@ private theorem optimistic_ptc' (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
   dsimp only
   split <;> split_ifs <;> rfl
 
-private theorem regular_ptc' (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
-    (regular sp A Φ t s).ptc = A.ptc := by
-  classical
-  unfold regular record
-  dsimp only
-  split <;> (try split_ifs) <;> rfl
-
-/-- A receipt adds to the PTC pool only the received ballot, stamped at the call, when no entry
-of it was held. -/
-private theorem receive_ptc (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (∀ x ∈ A.ptc, x ∈ (receive sp A t m).ptc) ∧
-      ∀ x ∈ (receive sp A t m).ptc, x ∉ A.ptc →
-        m = .ptc x.1 ∧ x.2 = t ∧ ¬ ∃ u, (x.1, u) ∈ A.ptc := by
-  classical
-  cases m with
-  | ptc v =>
-    change (∀ x ∈ A.ptc, x ∈ A.ptc.receive sp t (fun _ => True) v) ∧
-      ∀ x ∈ A.ptc.receive sp t (fun _ => True) v, x ∉ A.ptc → _
-    unfold Pool.receive
-    dsimp only
-    split_ifs with hc
-    · refine ⟨fun x hx => List.mem_cons_of_mem _ hx, fun x hx hn => ?_⟩
-      rcases List.mem_cons.mp hx with rfl | hx
-      · refine ⟨rfl, rfl, fun ⟨u, hu⟩ => hc.2.2.2.1 ?_⟩
-        exact List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hu, rfl⟩, by simp⟩
-      · exact absurd hx hn
-    · exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | head _ => exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | bid _ =>
-    dsimp only [receive]
-    split <;> exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | envelope _ =>
-    dsimp only [receive]
-    split <;> exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | observation _ =>
-    exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-
 private theorem tryHead_ptc (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
     (tryHead sp A Φ t i).1.ptc = A.ptc := by
-  classical
   unfold tryHead
   dsimp only
-  generalize hw : walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.ptc = A.ptc := by
-    rw [← show (walk sp A Φ t false).1.ptc = A.ptc from rfl, hw]
+  split <;> try rfl
+  split <;> try rfl
   split
   · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_ptc']
-  exact hU
+  · rw [optimistic_ptc']
+    rfl
+
+/-- The call receives the PTC ballot `v`, or emits it in its own slot. -/
+private def PtcInput (t : Time) (call : (epbsAC sp).Call) (es : List (Em sp))
+    (v : PtcVote sp.n) : Prop :=
+  call = .message (.ptc v) ∨ v.slot = sp.slot t ∧ ∃ em ∈ es, em.msg = .ptc v
+
+/-- **What a non-restart AC call does to the PTC pool**: it keeps the pool and neither receives nor
+emits a PTC ballot, or it receives the one ballot that is its input. -/
+private theorem ptc_step_cases (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
+    (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
+    let R := (epbsAC sp).step i A Φ t call
+    (R.1.ptc = A.ptc ∧ ∀ a, ¬ (call = .message (.ptc a) ∨ ∃ em ∈ R.2, em.msg = .ptc a)) ∨
+      ∃ v, R.1.ptc = A.ptc.receive sp t (fun _ => True) v ∧ PtcInput t call R.2 v ∧
+        ∀ a, call = .message (.ptc a) ∨ (∃ em ∈ R.2, em.msg = .ptc a) → a = v := by
+  classical
+  have head {B : State sp.n} {Ψ : Frame sp.n} {a} :
+      ¬ ∃ em ∈ (tryHead sp B Ψ t i).2, em.msg = .ptc a := by
+    rintro ⟨em, he, hm⟩
+    obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ _ em he
+    cases hv.symm.trans hm
+  cases call with
+  | tick =>
+    change ((tick sp (eraseState A) (eraseFrame Φ) t i).1.ptc = _ ∧ ∀ a, ¬ (_ ∨ ∃ em ∈
+      (tick sp (eraseState A) (eraseFrame Φ) t i).2, _)) ∨ ∃ v,
+      (tick sp (eraseState A) (eraseFrame Φ) t i).1.ptc = _ ∧
+        PtcInput t _ (tick sp (eraseState A) (eraseFrame Φ) t i).2 v ∧ ∀ a, (_ ∨ ∃ em ∈
+          (tick sp (eraseState A) (eraseFrame Φ) t i).2, _) → _
+    unfold tick
+    dsimp only
+    split
+    · exact .inl ⟨rfl, by simp⟩
+    split
+    · exact .inl ⟨tryHead_ptc .., fun a h => h.elim nofun head⟩
+    split
+    · have hU : (if sp.slot t = 0 then eraseState A else
+          regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)).ptc = A.ptc := by
+        unfold regular record
+        dsimp only
+        split_ifs <;> (try split) <;> (try split_ifs) <;> rfl
+      generalize (if sp.slot t = 0 then eraseState A else
+        regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)) = U at hU ⊢
+      split
+      · refine .inr ⟨_, ?pool, .inr ⟨rfl, _, List.mem_singleton_self _, rfl⟩, fun a h => ?_⟩
+        case pool => rw [← hU]; rfl
+        obtain ⟨em, he, hm⟩ := h.resolve_left nofun
+        rw [List.mem_singleton.mp he] at hm
+        exact (Message.ptc.inj hm).symm
+      · exact .inl ⟨hU, by simp⟩
+    · exact .inl ⟨rfl, by simp⟩
+  | proposal =>
+    refine .inl ⟨?_, fun a h => h.elim nofun fun ⟨_, he, _⟩ => nomatch he⟩
+    change (proposal sp (eraseState A) (eraseFrame Φ) t).1.ptc = A.ptc
+    unfold proposal
+    dsimp only
+    split <;> rfl
+  | toFG => exact .inl ⟨rfl, fun a h => h.elim nofun fun ⟨_, he, _⟩ => nomatch he⟩
+  | message m =>
+    have hm : ((epbsAC sp).step i A Φ t (.message m)).1.ptc =
+      (receive sp (eraseState A) t m).ptc := (tryHead_ptc ..).trans (optimistic_ptc' ..)
+    cases m with
+    | ptc v => exact .inr ⟨v, hm, .inl rfl, fun a h => h.elim (by rintro ⟨⟩; rfl) (head · |>.elim)⟩
+    | _ =>
+      refine .inl ⟨hm.trans ?_, fun a h => h.elim nofun head⟩
+      dsimp only [receive]
+      try split
+      all_goals rfl
+  | block B =>
+    refine .inl ⟨(tryHead_ptc ..).trans ((optimistic_ptc' ..).trans ?_),
+      fun a h => h.elim nofun head⟩
+    split <;> rfl
+  | restart => exact absurd rfl hc
 
 /-- **A non-restart AC call grows the PTC pool and adds only its received or emitted ballot**,
 stamped at the call and not held before. -/
@@ -94,63 +122,12 @@ theorem ptc_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
         (¬ ∃ u, (x.1, u) ∈ A.ptc) ∧
         (call = .message (.ptc x.1) ∨
           ∃ em ∈ ((epbsAC sp).step i A Φ t call).2, em.msg = .ptc x.1) := by
-  classical
-  have hE : (eraseState A).ptc = A.ptc := rfl
-  cases call with
-  | tick =>
-    change (∀ x ∈ A.ptc, x ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).1.ptc) ∧
-      ∀ x ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).1.ptc, x ∉ A.ptc → x.2 = t ∧ _ ∧
-        (_ ∨ ∃ em ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).2, _)
-    unfold tick
-    dsimp only
-    split
-    · exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-    split
-    · rw [tryHead_ptc]; exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-    split
-    · have hU : (if sp.slot t = 0 then eraseState A else
-          regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)).ptc = A.ptc := by
-        split
-        · rfl
-        · exact regular_ptc' _ _ _ _
-      generalize (if sp.slot t = 0 then eraseState A else
-        regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)) = U at hU ⊢
-      split
-      · obtain ⟨hg, hn⟩ := receive_ptc {U with tallies :=
-          (walk sp U (eraseFrame Φ) t false true).1.tallies} t
-          (.ptc (payloadBallot i (sp.slot t) (walk sp U (eraseFrame Φ) t false true).2.2.head
-            U.holds U.sampled id))
-        refine ⟨fun x hx => hg x (by change x ∈ U.ptc; rw [hU]; exact hx), fun x hx hxn => ?_⟩
-        obtain ⟨hm, ht, hnu⟩ := hn x hx (by change x ∉ U.ptc; rw [hU]; exact hxn)
-        refine ⟨ht, fun ⟨u, hu⟩ => hnu ⟨u, by change _ ∈ U.ptc; rw [hU]; exact hu⟩,
-          Or.inr ⟨_, List.mem_singleton_self _, ?_⟩⟩
-        exact hm
-      · rw [hU]; exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-    · exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | proposal =>
-    have : ((epbsAC sp).step i A Φ t .proposal).1.ptc = A.ptc := by
-      change (proposal sp (eraseState A) (eraseFrame Φ) t).1.ptc = A.ptc
-      unfold proposal
-      dsimp only
-      split <;> rfl
-    rw [this]; exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | toFG => exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | message m =>
-    change (∀ x ∈ A.ptc, x ∈ (tryHead sp (optimistic sp (receive sp (eraseState A) t m)
-      (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc) ∧ ∀ x ∈ (tryHead sp (optimistic sp
-        (receive sp (eraseState A) t m) (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc, _
-    rw [tryHead_ptc, optimistic_ptc']
-    obtain ⟨hg, hn⟩ := receive_ptc (eraseState A) t m
-    refine ⟨fun x hx => hg x (hE ▸ hx), fun x hx hxn => ?_⟩
-    obtain ⟨hm, ht, hnu⟩ := hn x hx (hE ▸ hxn)
-    exact ⟨ht, hnu, Or.inl (by rw [hm])⟩
-  | block B =>
-    have : ((epbsAC sp).step i A Φ t (.block B)).1.ptc = A.ptc := by
-      change (tryHead sp (optimistic sp _ (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc = A.ptc
-      rw [tryHead_ptc, optimistic_ptc']
-      split <;> rfl
-    rw [this]; exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
-  | restart => exact absurd rfl hc
+  rcases ptc_step_cases A Φ t i call hc with ⟨h, -⟩ | ⟨v, h, hv, -⟩ <;> rw [h]
+  · exact ⟨fun _ => id, fun _ hx hn => absurd hx hn⟩
+  · obtain ⟨hg, hn, -⟩ := receive_pool A.ptc t v
+    refine ⟨hg, fun x hx hxn => ?_⟩
+    obtain ⟨rfl, -, hv'⟩ := hn x hx hxn
+    exact ⟨rfl, fun ⟨u, hu⟩ => hv' (List.mem_map_of_mem hu), hv.imp_right And.right⟩
 
 /-- The PTC pool's ballots are distinct. -/
 def PtcNodup {n : Nat} (A : State n) : Prop := (A.ptc.map Prod.fst).Nodup
@@ -167,79 +144,6 @@ theorem counts_mono {n : Nat} {α : Type} {P Q : Pool n α} {v : Ballot n α} (h
   · exact Or.inl (hm _ h)
   · exact Or.inr ⟨a, hm _ ha, b, hm _ hb, hr⟩
 
-/-- A receipt keeps the PTC ballots distinct, adds only ballots of slot at most the call's, and
-leaves a PTC ballot received in its window counted. -/
-private theorem receive_more (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (PtcNodup A → PtcNodup (receive sp A t m)) ∧
-      (∀ x ∈ (receive sp A t m).ptc, x ∉ A.ptc → x.1.slot ≤ sp.slot t) ∧
-      (PtcNodup A → ∀ a, m = .ptc a → a.slot ≤ sp.slot t → sp.slot t ≤ a.slot + 1 →
-        (receive sp A t m).ptc.counts a) := by
-  classical
-  cases m with
-  | ptc v =>
-    change (PtcNodup A → (List.map Prod.fst (A.ptc.receive sp t (fun _ => True) v)).Nodup) ∧
-      (∀ x ∈ A.ptc.receive sp t (fun _ => True) v, x ∉ A.ptc → x.1.slot ≤ sp.slot t) ∧
-      (PtcNodup A → ∀ a, Message.ptc v = .ptc a → a.slot ≤ sp.slot t →
-        sp.slot t ≤ a.slot + 1 → (A.ptc.receive sp t (fun _ => True) v).counts a)
-    unfold Pool.receive
-    dsimp only
-    split_ifs with hc
-    · refine ⟨fun hn => ?_, fun x hx hn => ?_, fun _ a ha _ _ => ?_⟩
-      · rw [List.map_cons]
-        refine List.nodup_cons.mpr ⟨fun hv => hc.2.2.2.1 ?_, hn⟩
-        exact List.mem_filter.mpr ⟨hv, by simp⟩
-      · rcases List.mem_cons.mp hx with rfl | hx
-        · exact hc.2.1
-        · exact absurd hx hn
-      · cases ha
-        exact Or.inl (List.mem_cons_self ..)
-    · refine ⟨id, fun x hx hn => absurd hx hn, fun hn a ha h1 h2 => ?_⟩
-      cases ha
-      simp only [true_and, h1, h2, not_and, not_lt] at hc
-      by_cases hv : v ∈ (A.ptc.map Prod.fst).filter fun w => w.slot = v.slot ∧ w.signer = v.signer
-      · exact Or.inl (List.mem_filter.mp hv).1
-      · have hl := hc hv
-        set prior := (A.ptc.map Prod.fst).filter fun w => w.slot = v.slot ∧ w.signer = v.signer
-        have hnd : prior.Nodup := hn.filter _
-        obtain ⟨v₁, v₂, rest, hpre⟩ : ∃ v₁ v₂ rest, prior = v₁ :: v₂ :: rest := by
-          rcases hp : prior with _ | ⟨v₁, _ | ⟨v₂, rest⟩⟩
-          · rw [hp] at hl; simp at hl
-          · rw [hp] at hl; simp at hl
-          · exact ⟨v₁, v₂, rest, rfl⟩
-        have hm₁ : v₁ ∈ prior := hpre ▸ List.mem_cons_self
-        have hm₂ : v₂ ∈ prior := hpre ▸ List.mem_cons_of_mem _ List.mem_cons_self
-        have hne : v₁ ≠ v₂ := by
-          rw [hpre] at hnd
-          exact fun he => (List.nodup_cons.mp hnd).1 (he ▸ List.mem_cons_self)
-        obtain ⟨hm₁, hp₁⟩ := List.mem_filter.mp hm₁
-        obtain ⟨hm₂, hp₂⟩ := List.mem_filter.mp hm₂
-        simp only [decide_eq_true_eq] at hp₁ hp₂
-        exact Or.inr ⟨v₁, hm₁, v₂, hm₂, hne, hp₁.1, hp₂.1, hp₁.2, hp₂.2⟩
-  | head _ => exact ⟨id, fun x hx hn => absurd hx hn, fun _ _ h => by cases h⟩
-  | bid _ =>
-    dsimp only [receive]
-    split <;> exact ⟨id, fun x hx hn => absurd hx hn, fun _ _ h => by cases h⟩
-  | envelope _ =>
-    dsimp only [receive]
-    split <;> exact ⟨id, fun x hx hn => absurd hx hn, fun _ _ h => by cases h⟩
-  | observation _ =>
-    exact ⟨id, fun x hx hn => absurd hx hn, fun _ _ h => by cases h⟩
-
-/-- The three facts of `ptc_step_inv` for a call that keeps the pool and emits no PTC ballot. -/
-private theorem keep_inv {A R : State sp.n} {E : List (Em sp)} {call : (epbsAC sp).Call}
-    {t : Time} (hR : R.ptc = A.ptc) (hE : ∀ em ∈ E, ∃ v, em.msg = .head v)
-    (hcall : ∀ a, call ≠ .message (.ptc a)) :
-    (PtcNodup A → PtcNodup R) ∧ (∀ x ∈ R.ptc, x ∉ A.ptc → x.1.slot ≤ sp.slot t) ∧
-      (PtcNodup A → ∀ a, sp.slot t ≤ a.slot + 1 →
-        (call = .message (.ptc a) ∧ a.slot ≤ sp.slot t ∨ ∃ em ∈ E, em.msg = .ptc a) →
-        R.ptc.counts a) := by
-  refine ⟨fun h => by unfold PtcNodup; rw [hR]; exact h, fun x hx hn => absurd (hR ▸ hx) hn,
-    fun _ a _ h => ?_⟩
-  rcases h with ⟨h, -⟩ | ⟨em, hem, hm⟩
-  · exact absurd h (hcall a)
-  · obtain ⟨v, hv⟩ := hE em hem
-    rw [hv] at hm; cases hm
-
 /-- **A non-restart AC call keeps the PTC ballots distinct, adds only ballots of slot at most its
 own, and leaves a PTC ballot it receives in its window, or emits, counted.** -/
 theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
@@ -250,80 +154,19 @@ theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
         (call = .message (.ptc a) ∧ a.slot ≤ sp.slot t ∨
           ∃ em ∈ ((epbsAC sp).step i A Φ t call).2, em.msg = .ptc a) →
         ((epbsAC sp).step i A Φ t call).1.ptc.counts a) := by
-  classical
-  have hE : (eraseState A).ptc = A.ptc := rfl
-  cases call with
-  | tick =>
-    change (PtcNodup A → PtcNodup (tick sp (eraseState A) (eraseFrame Φ) t i).1) ∧
-      (∀ x ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).1.ptc, x ∉ A.ptc → _) ∧
-      (PtcNodup A → ∀ a, sp.slot t ≤ a.slot + 1 →
-        (_ ∨ ∃ em ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).2, em.msg = .ptc a) →
-        (tick sp (eraseState A) (eraseFrame Φ) t i).1.ptc.counts a)
-    unfold tick
-    dsimp only
-    split
-    · exact keep_inv rfl (fun _ h => by cases h) (fun _ h => by cases h)
-    split
-    · exact keep_inv (tryHead_ptc _ _ _ _) (tryHead_emits _ _ _ _ _) (fun _ h => by cases h)
-    split
-    · have hU : (if sp.slot t = 0 then eraseState A else
-          regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)).ptc = A.ptc := by
-        split
-        · rfl
-        · exact regular_ptc' _ _ _ _
-      generalize (if sp.slot t = 0 then eraseState A else
-        regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)) = U at hU ⊢
-      split
-      · let U' : State sp.n := {U with tallies :=
-          (walk sp U (eraseFrame Φ) t false true).1.tallies}
-        let b := payloadBallot i (sp.slot t) (walk sp U (eraseFrame Φ) t false true).2.2.head
-          U'.holds U'.sampled id
-        obtain ⟨h1, h2, h3⟩ := receive_more U' t (.ptc b)
-        have hU' : U'.ptc = A.ptc := hU
-        refine ⟨fun hn => h1 (by unfold PtcNodup; rw [hU']; exact hn),
-          fun x hx hxn => h2 x hx (by rw [hU']; exact hxn), fun hn a ha h => ?_⟩
-        rcases h with ⟨h, -⟩ | ⟨em, hem, hm⟩
-        · cases h
-        · obtain rfl := List.mem_singleton.mp hem
-          cases hm
-          exact h3 (by unfold PtcNodup; rw [hU']; exact hn) _ rfl le_rfl ha
-      · exact keep_inv hU (fun _ h => by cases h) (fun _ h => by cases h)
-    · exact keep_inv rfl (fun _ h => by cases h) (fun _ h => by cases h)
-  | proposal =>
-    have : ((epbsAC sp).step i A Φ t .proposal).1.ptc = A.ptc := by
-      change (proposal sp (eraseState A) (eraseFrame Φ) t).1.ptc = A.ptc
-      unfold proposal
-      dsimp only
-      split <;> rfl
-    exact keep_inv this (fun _ h => by cases h) (fun _ h => by cases h)
-  | toFG => exact keep_inv rfl (fun _ h => by cases h) (fun _ h => by cases h)
-  | message m =>
-    change (PtcNodup A → PtcNodup (tryHead sp (optimistic sp
-      (receive sp (eraseState A) t m) (eraseFrame Φ) t) (eraseFrame Φ) t i).1) ∧
-      (∀ x ∈ (tryHead sp (optimistic sp (receive sp (eraseState A) t m)
-        (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc, x ∉ A.ptc → _) ∧
-      (PtcNodup A → ∀ a, sp.slot t ≤ a.slot + 1 → (_ ∨ ∃ em ∈ (tryHead sp (optimistic sp
-        (receive sp (eraseState A) t m) (eraseFrame Φ) t) (eraseFrame Φ) t i).2,
-          em.msg = .ptc a) → (tryHead sp (optimistic sp (receive sp (eraseState A) t m)
-            (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc.counts a)
-    have hem := tryHead_emits _ (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Φ) t)
-      (eraseFrame Φ) t i
-    unfold PtcNodup
-    rw [tryHead_ptc, optimistic_ptc']
-    obtain ⟨h1, h2, h3⟩ := receive_more (eraseState A) t m
-    refine ⟨h1, fun x hx hxn => h2 x hx (hE ▸ hxn), fun hn a ha h => ?_⟩
-    rcases h with ⟨h, hs⟩ | ⟨em, he, hm⟩
-    · cases h
-      exact h3 hn a rfl hs ha
-    · obtain ⟨v, hv⟩ := hem em he
-      rw [hv] at hm; cases hm
-  | block B =>
-    have : ((epbsAC sp).step i A Φ t (.block B)).1.ptc = A.ptc := by
-      change (tryHead sp (optimistic sp _ (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc = A.ptc
-      rw [tryHead_ptc, optimistic_ptc']
-      split <;> rfl
-    exact keep_inv this (tryHead_emits _ _ _ _ _) (fun _ h => by cases h)
-  | restart => exact absurd rfl hc
+  unfold PtcNodup
+  rcases ptc_step_cases A Φ t i call hc with ⟨hp, hno⟩ | ⟨v, hp, hv, hall⟩ <;> rw [hp]
+  · exact ⟨id, fun _ hx hn => absurd hx hn, fun _ a _ h => (hno a (h.imp_left And.left)).elim⟩
+  · obtain ⟨-, hn, hd⟩ := receive_pool A.ptc t v
+    refine ⟨fun h => (hd h).1, fun x hx hxn => ?_, fun hA a ha h => ?_⟩
+    · obtain ⟨rfl, hs, -⟩ := hn x hx hxn
+      exact hs
+    · obtain rfl := hall a (h.imp_left And.left)
+      refine (hd hA).2 (h.elim And.right fun ⟨em, he, hm⟩ => ?_) ha
+      rcases hv with rfl | ⟨hs, -⟩
+      · obtain ⟨_, hw⟩ := tryHead_emits _ _ _ _ _ em he
+        cases hw.symm.trans hm
+      · exact hs.le
 
 end AC
 
@@ -379,57 +222,22 @@ structure PtcFrame (t : Time) (L U : Local ep p) (log : List (LogEntry (params L
   phit : TimeOk t L → PtcNodup L.node.ac → ∀ a : PtcVote p.n, (params L).slot t ≤ a.slot + 1 →
     ∀ e ∈ log, PtcEntry a e → U.node.ac.ptc.counts a
 
-/-- The entries of a handler result whose AC state keeps the PTC pool post no new PTC entry. -/
-theorem entries_post {L : Local ep p} {origin : Origin p.n}
-    {r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))}
-    (hU : r.1.ac.ptc = L.node.ac.ptc) :
-    ∀ e ∈ CallLog.entries L origin r, ∀ x ∈ e.acPost.ptc, x ∈ L.node.ac.ptc := by
-  intro e he x hx
-  obtain ⟨c, -, rfl⟩ := List.mem_map.mp he
-  cases c with
-  | fg _ => exact hx
-  | ac _ => exact hU ▸ hx
+/-- A change that keeps the PTC pool and the clock, with a log of FG calls. -/
+private theorem PtcFrame.of_eq {t : Time} {L U : Local ep p} {log : List (LogEntry (params L))}
+    (h : U.node.ac.ptc = L.node.ac.ptc) (ht : U.time = L.time := by rfl)
+    (hlog : ∀ e ∈ log, e.acPost.ptc = L.node.ac.ptc ∧ ∃ f, e.cut = .fg f := by
+      exact List.forall_mem_nil _) : PtcFrame t L U log := by
+  refine ⟨fun _ hx => h ▸ hx, fun _ hx hn => absurd (h ▸ hx) hn,
+    fun e he x hx => h ▸ (hlog e he).1 ▸ hx, fun hb => ?_, fun _ hs x hx => hs x (h ▸ hx),
+    fun hn => ?_, fun _ _ a _ e he ⟨ℓ, hℓ, _⟩ => ?_⟩
+  · unfold TimeOk
+    rwa [ht]
+  · unfold PtcNodup
+    rwa [h]
+  · obtain ⟨f, hf⟩ := (hlog e he).2
+    cases hf.symm.trans hℓ
 
-/-- The entries of a handler result whose AC cuts neither receive a message nor emit log no PTC
-receipt or emission. -/
-theorem entries_noEntry {L : Local ep p} {origin : Origin p.n}
-    {r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))}
-    (h : ∀ ℓ, Goldilocks.Cut.ac ℓ ∈ r.2 → (∀ m, ℓ.call ≠ .message m) ∧ ℓ.emits = []) :
-    ∀ e ∈ CallLog.entries L origin r, ∀ a, ¬ PtcEntry a e := by
-  intro e he a ⟨ℓ, hℓ, hc⟩
-  obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-  change c = _ at hℓ
-  subst hℓ
-  obtain ⟨h1, h2⟩ := h ℓ hcm
-  rcases hc with hc | ⟨em, hem, -⟩
-  · exact h1 _ hc
-  · rw [h2] at hem; cases hem
-
-/-- A change that keeps the PTC pool, with a clock bound, is a frame with any log posting no new
-PTC entry and logging no PTC receipt or emission. -/
-theorem PtcFrame.keep {t : Time} {L U : Local ep p} {log : List (LogEntry (params L))}
-    (h : U.node.ac.ptc = L.node.ac.ptc) (hb : TimeOk t L → TimeOk t U)
-    (hlog : ∀ e ∈ log, ∀ x ∈ e.acPost.ptc, x ∈ L.node.ac.ptc)
-    (hno : ∀ e ∈ log, ∀ a, ¬ PtcEntry a e) : PtcFrame t L U log :=
-  ⟨fun _ hx => h ▸ hx, fun _ hx hn => absurd (h ▸ hx) hn, fun e he x hx => h ▸ hlog e he x hx,
-    hb, fun _ hs x hx => hs x (h ▸ hx), fun hn => by unfold PtcNodup; rw [h]; exact hn,
-    fun _ _ a _ e he hE => absurd hE (hno e he a)⟩
-
-/-- A change that keeps the PTC pool and the clock. -/
-theorem PtcFrame.of_eq {t : Time} {L U : Local ep p} {log : List (LogEntry (params L))}
-    (h : U.node.ac.ptc = L.node.ac.ptc) (htime : U.time = L.time := by rfl)
-    (hlog : ∀ e ∈ log, ∀ x ∈ e.acPost.ptc, x ∈ L.node.ac.ptc := by
-      first
-      | exact entries_post rfl
-      | exact entries_post ‹_›
-      | (intro e he; cases he; done))
-    (hno : ∀ e ∈ log, ∀ a, ¬ PtcEntry a e := by
-      first
-      | (intro e he; cases he; done)
-      | exact entries_noEntry (by simp)) : PtcFrame t L U log :=
-  PtcFrame.keep h (fun hb => by unfold TimeOk; rw [htime]; exact hb) hlog hno
-
-theorem PtcFrame.append {t : Time} {L U W : Local ep p} {pre : List (LogEntry (params L))}
+private theorem PtcFrame.append {t : Time} {L U W : Local ep p} {pre : List (LogEntry (params L))}
     {post : List (LogEntry (params U))} (h : PtcFrame t L U pre) (k : PtcFrame t U W post) :
     PtcFrame t L W (pre ++ post) := by
   refine ⟨fun x hx => k.pgrow x (h.pgrow x hx), fun x hx hn => ?_, fun e he x hx => ?_,
@@ -447,349 +255,108 @@ theorem PtcFrame.append {t : Time} {L U W : Local ep p} {pre : List (LogEntry (p
     · exact counts_mono (h.phit hb hn a ha e he hE) k.pgrow
     · exact k.phit (h.pbound hb) (h.pnodup hn) a ha e he hE
 
-theorem PtcFrame.congr {t : Time} {L U U' : Local ep p} {log : List (LogEntry (params L))}
-    (h : PtcFrame t L U log) (hn : U'.node = U.node) (ht : U'.time = U.time := by rfl) :
-    PtcFrame t L U' log :=
-  ⟨fun x hx => hn ▸ h.pgrow x hx, fun x hx hxn => h.padmit x (hn ▸ hx) hxn,
-    fun e he x hx => hn ▸ h.ppost e he x hx,
-    fun hb => by unfold TimeOk; rw [ht]; exact h.pbound hb,
-    fun hb hs x hx => h.pslot hb hs x (hn ▸ hx),
-    fun hnd => by unfold PtcNodup; rw [hn]; exact h.pnodup hnd,
-    fun hb hnd a ha e he hE => by rw [hn]; exact h.phit hb hnd a ha e he hE⟩
-
-theorem PtcFrame.pre {t : Time} {L M U : Local ep p} (hh : M.node.ac.ptc = L.node.ac.ptc)
-    (ht : M.time = L.time) {log : List (LogEntry (params M))} (k : PtcFrame t M U log) :
-    PtcFrame t L U log := by
-  have hb : TimeOk t L → TimeOk t M := fun hb => by unfold TimeOk; rw [ht]; exact hb
-  have hn : PtcNodup L.node.ac → PtcNodup M.node.ac := fun hn => by
-    unfold PtcNodup; rw [hh]; exact hn
-  exact ⟨fun x hx => k.pgrow x (hh ▸ hx), fun x hx hn => k.padmit x hx (hh ▸ hn), k.ppost,
-    fun h => k.pbound (hb h), fun h hs => k.pslot (hb h) (fun x hx => hs x (hh ▸ hx)),
-    fun h => k.pnodup (hn h), fun h h' a ha e he hE => k.phit (hb h) (hn h') a ha e he hE⟩
-
-/-- An AC call other than a restart, at a clock in `[0, t]`, after FG cuts `cs`. -/
-theorem PtcFrame.acCall {t : Time} (L : Local ep p) (origin : Origin p.n)
-    (nd : Goldilocks.NodeState (epbsAC (params L))) (hnd : nd.ac = L.node.ac) (τ : Time)
-    (hτ : 0 ≤ L.time → L.time ≤ t → 0 ≤ τ ∧ τ ≤ t)
-    (c : (epbsAC (params L)).Call) (hc : c ≠ .restart)
+/-- An AC call other than a restart, at a time `τ` in `[0, t]`. -/
+private theorem PtcFrame.acCall {t τ : Time} {L U : Local ep p} (g : Origin p.n)
+    (c : (epbsAC (params L)).Call) (hc : c ≠ .restart) (hτ : TimeOk t L → 0 ≤ τ ∧ τ ≤ t)
     (hwin : ∀ a, c = .message (.ptc a) → a.slot ≤ (params L).slot τ)
-    (cs : List (Goldilocks.Cut (epbsAC (params L)))) (hcs : ∀ x ∈ cs, ∀ ℓ, x ≠ .ac ℓ) :
-    PtcFrame t L (transition L ((Goldilocks.Node.acCall L.key nd τ c).1,
-      cs ++ [(Goldilocks.Node.acCall L.key nd τ c).2]))
-      (CallLog.entries L origin ((Goldilocks.Node.acCall L.key nd τ c).1,
-        cs ++ [(Goldilocks.Node.acCall L.key nd τ c).2])) := by
-  obtain ⟨hg, hn⟩ := ptc_step (sp := params L) nd.ac (Goldilocks.Node.frame nd) τ L.key c hc
-  obtain ⟨hi1, hi2, hi3⟩ :=
-    ptc_step_inv (sp := params L) nd.ac (Goldilocks.Node.frame nd) τ L.key c hc
-  rw [hnd] at hg hn hi1 hi2 hi3
-  have hac : (transition L ((Goldilocks.Node.acCall L.key nd τ c).1,
-      cs ++ [(Goldilocks.Node.acCall L.key nd τ c).2])).node.ac =
-      ((epbsAC (params L)).step L.key nd.ac (Goldilocks.Node.frame nd) τ c).1 := rfl
-  rw [hnd] at hac
-  have hmem : (⟨origin, (Goldilocks.Node.acCall L.key nd τ c).2, L.node.ac,
-      ((Goldilocks.Node.acCall L.key nd τ c).1).ac⟩ : LogEntry (params L)) ∈
-      CallLog.entries L origin ((Goldilocks.Node.acCall L.key nd τ c).1,
-        cs ++ [(Goldilocks.Node.acCall L.key nd τ c).2]) := by
-    simp only [CallLog.entries, List.map_append, List.map_cons, List.map_nil]
-    exact List.mem_append_right _ (List.mem_singleton_self _)
-  refine ⟨fun x hx => hac ▸ hg x hx, fun x hx hxL => ?_, fun e he x hx => ?_, fun hb => hb,
-    fun hb hs x hx => ?_, fun hnd' => ?_, fun hb hnd' a ha e he hE => ?_⟩
-  · have hx0 := hx
-    rw [hac] at hx
-    obtain ⟨-, hnu, hcase⟩ := hn x hx hxL
-    refine ⟨_, hmem, _, rfl, ?_⟩
-    rcases hcase with hcall | ⟨em, hem, hm⟩
-    · exact Or.inr ⟨hc, hnu, x.2, hx0⟩
-    · refine Or.inl ⟨em, ?_, hm⟩
-      change em ∈ ((epbsAC (params L)).step L.key nd.ac (Goldilocks.Node.frame nd) τ c).2
-      rw [hnd]; exact hem
-  · simp only [CallLog.entries, List.map_append, List.map_cons, List.map_nil, List.mem_append,
-      List.mem_singleton] at he
-    rcases he with he | rfl
-    · obtain ⟨y, -, rfl⟩ := List.mem_map.mp he
-      cases y with
-      | fg _ => exact hac ▸ hg x hx
-      | ac _ => exact hx
-    · exact hx
-  · rw [hac] at hx
-    by_cases hxL : x ∈ L.node.ac.ptc
-    · exact hs x hxL
-    · obtain ⟨hx2, -, -⟩ := hn x hx hxL
-      rw [hx2]
-      exact ⟨(hτ hb.1 hb.2).1, hx2 ▸ hi2 x hx hxL⟩
-  · unfold PtcNodup; rw [hac]; exact hi1 hnd'
-  · simp only [CallLog.entries, List.map_append, List.map_cons, List.map_nil, List.mem_append,
-      List.mem_singleton] at he
-    obtain ⟨ℓ, hℓ, hcall⟩ := hE
-    rcases he with he | he
-    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp he
-      exact absurd hℓ (hcs x hx ℓ)
-    subst he
-    simp only [Goldilocks.Node.acCall, Goldilocks.Cut.ac.injEq] at hℓ
-    subst hℓ
-    obtain ⟨hτ0, hτt⟩ := hτ hb.1 hb.2
-    have hslot : (params L).slot τ ≤ (params L).slot t :=
-      ProtocolBlocks.slot_mono (params L) hτ0 hτt
-    rw [hac]
-    refine hi3 hnd' a (hslot.trans ha) ?_
-    rcases hcall with hcall | ⟨em, hem, hm⟩
-    · change c = _ at hcall
-      exact Or.inl ⟨hcall, hwin a hcall⟩
-    · change em ∈ ((epbsAC (params L)).step L.key nd.ac (Goldilocks.Node.frame nd) τ c).2 at hem
-      rw [hnd] at hem
-      exact Or.inr ⟨em, hem, hm⟩
+    (hU : U.node = (Goldilocks.Node.acCall L.key L.node τ c).1 := by rfl)
+    (ht : U.time = L.time := by rfl) :
+    PtcFrame t L U [CallLog.acEntry g L.key L.node τ c] := by
+  obtain ⟨hg, hn⟩ := ptc_step (sp := params L) L.node.ac (Goldilocks.Node.frame L.node) τ L.key c hc
+  obtain ⟨hd, hs, hi⟩ :=
+    ptc_step_inv (sp := params L) L.node.ac (Goldilocks.Node.frame L.node) τ L.key c hc
+  have e : U.node.ac = ((epbsAC (params L)).step L.key L.node.ac (Goldilocks.Node.frame L.node)
+    τ c).1 := congrArg (·.ac) hU
+  rw [← e] at hg hn hd hs hi
+  refine ⟨hg, fun x hx hxn => ⟨_, List.mem_singleton_self _, _, rfl, ?_⟩, ?_, fun hb => ?_, ?_, hd,
+    ?_⟩
+  · obtain ⟨-, hnu, h | h⟩ := hn x hx hxn
+    · rw [e] at hx
+      exact .inr ⟨hc, hnu, x.2, hx⟩
+    · exact .inl h
+  · exact List.forall_mem_singleton.mpr fun x hx => e ▸ hx
+  · unfold TimeOk
+    rwa [ht]
+  · intro hb hL x hx
+    by_cases hxn : x ∈ L.node.ac.ptc
+    · exact hL x hxn
+    · obtain ⟨hx2, -⟩ := hn x hx hxn
+      exact hx2 ▸ ⟨(hτ hb).1, hs x hx hxn⟩
+  · intro hb hL a ha
+    refine List.forall_mem_singleton.mpr fun ⟨ℓ, hℓ, hcall⟩ => ?_
+    cases hℓ
+    exact hi hL a ((ProtocolBlocks.slot_mono (params L) (hτ hb).1 (hτ hb).2).trans ha)
+      (hcall.imp_left fun h => ⟨h, hwin a h⟩)
 
-private theorem PtcFrame.onBlock {t : Time} (L : Local ep p) (origin : Origin p.n)
-    (B : Beacon p.n) :
-    PtcFrame t L (transition L (Goldilocks.Node.onBlock L.key L.node L.time B))
-      (CallLog.entries L origin (Goldilocks.Node.onBlock L.key L.node L.time B)) := by
-  unfold Goldilocks.Node.onBlock
-  split
-  · exact PtcFrame.of_eq rfl
-  split
-  · exact PtcFrame.of_eq rfl
-  · rename_i fg' _
-    exact PtcFrame.acCall L origin {L.node with fg := fg'} rfl L.time (fun h0 ht => ⟨h0, ht⟩)
-      (.block B) (by intro h; cases h) (fun a h => by cases h) [.fg (.block B true)] (by simp)
-
-private theorem PtcFrame.onMessage {t : Time} (L : Local ep p) (origin : Origin p.n)
-    (m : Message p.n) (hwin : ∀ a, m = .ptc a → a.slot ≤ (params L).slot L.time) :
-    PtcFrame t L (transition L (Goldilocks.Node.onMessage L.key L.node L.time m))
-      (CallLog.entries L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
-  PtcFrame.acCall L origin L.node rfl L.time (fun h0 ht => ⟨h0, ht⟩) (.message m)
-    (by intro h; cases h) (fun a h => hwin a (by cases h; rfl)) [] (by simp)
-
-private theorem PtcFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (ds)
-    (origin : Origin p.n) :
-    PtcFrame t L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 :=
-  CallLog.ingestLog_ind (PtcFrame.of_eq rfl) (fun _ _ _ _ _ => PtcFrame.of_eq rfl)
-    (fun _ _ => PtcFrame.of_eq rfl)
-    (fun hp m hm ha _ r =>
-      PtcFrame.pre (L := L) (M := {L with seen := o :: L.seen, relay := r}) rfl rfl
-      ((PtcFrame.onMessage _ origin m fun a ha => by
-        subst ha
-        exact Nat.le_of_not_lt fun hlt => hp.slot (Or.inr (Or.inl ⟨a, hm, hlt⟩))).congr rfl))
-    (fun _ _ _ _ _ _ _ => by
-      refine PtcFrame.of_eq rfl (hlog := fun e he x hx => ?_) (hno := fun e he => ?_)
-      · obtain ⟨c, -, rfl⟩ := List.mem_map.mp he
-        cases c with
-        | fg _ => exact hx
-        | ac _ => exact hx
-      · exact entries_noEntry (L := L) (fun ℓ hℓ => by
-          simp [Goldilocks.Node.onAttestation] at hℓ) e he)
-    (fun _ B d _ _ _ _ _ => by
-      let M : Local ep p := declared {L with seen := o :: L.seen} d
-      have h := PtcFrame.pre (t := t) (L := L) (M := M) rfl rfl
-        ((PtcFrame.onBlock M origin B).congr (U' := Family.publish M (some o) _) rfl)
-      exact ⟨h.pgrow, h.padmit, h.ppost, h.pbound, h.pslot, h.pnodup, h.phit⟩)
-
-private theorem PtcFrame.retry {t : Time} (k : Nat) (L : Local ep p) :
-    PtcFrame t L (CallLog.retryLog k L).1 (CallLog.retryLog k L).2 := by
-  classical
-  induction k generalizing L with
-  | zero => exact PtcFrame.of_eq rfl
-  | succ k ih =>
-    unfold CallLog.retryLog
-    split
-    · exact PtcFrame.of_eq rfl
-    · rename_i e he
-      let M := {L with pending := L.pending.erase e}
-      let a := CallLog.ingestLog M e.1 e.2 (.retry e.1)
-      exact PtcFrame.pre (L := L) (M := M) rfl rfl
-        ((PtcFrame.ingest M e.1 e.2 (.retry e.1)).append
-          (PtcFrame.pre (L := a.1) (M := Family.release a.1)
-            (by rw [(FGProjection.Calls.release_node a.1).1])
-            (FGProjection.Calls.release_node a.1).2.2 (ih (Family.release a.1))))
-
-private theorem PtcFrame.fold {t : Time} {α β : Type} (state : β → Local ep p) (b : β)
-    (f : β → α → β × List (LogEntry (params (state b))))
-    (xs : List α) (hf : ∀ b, ∀ a ∈ xs, PtcFrame t (state b) (state (f b a).1) (f b a).2) :
-    PtcFrame t (state b) (state (CallLog.foldLog f b xs).1) (CallLog.foldLog f b xs).2 := by
-  let step := fun (u : β × _) a => let v := f u.1 a; (v.1, u.2 ++ v.2)
-  suffices ∀ u, PtcFrame t (state b) (state u.1) u.2 →
-      PtcFrame t (state b) (state (xs.foldl step u).1) (xs.foldl step u).2 from
-    this (b, []) (PtcFrame.of_eq rfl)
-  induction xs with
-  | nil => intro u hu; exact hu
-  | cons a xs ih =>
-    intro u hu
-    rw [List.foldl_cons]
-    exact ih (fun b a ha => hf b a (List.mem_cons_of_mem _ ha)) (step u a)
-      (hu.append (hf u.1 a List.mem_cons_self))
-
-private theorem PtcFrame.process {t : Time} (L : Local ep p) (o : Object p.n) (ds)
-    (origin : Origin p.n) :
-    PtcFrame t L (CallLog.processLog L o ds origin).1 (CallLog.processLog L o ds origin).2 := by
-  unfold CallLog.processLog
-  let M := Family.noteProposals L o.parts ds
-  let f := fun (U : Local ep p) (x : Object p.n) =>
-    let a := CallLog.ingestLog U x ds origin
-    let b := Family.release a.1
-    let c := CallLog.retryLog b.pending.length b
-    (c.1, a.2 ++ c.2)
-  have hf U x : PtcFrame t U (f U x).1 (f U x).2 := by
-    let a := CallLog.ingestLog U x ds origin
-    let b := Family.release a.1
-    exact (PtcFrame.ingest U x ds origin).append (PtcFrame.pre (L := a.1) (M := b)
-      (by rw [(FGProjection.Calls.release_node a.1).1])
-            (FGProjection.Calls.release_node a.1).2.2
-      (PtcFrame.retry b.pending.length b))
-  have h := PtcFrame.fold id M f o.parts.reverse fun U x _ => hf U x
-  exact PtcFrame.pre (L := L) (M := M) rfl rfl h
-
-private theorem PtcFrame.recordOwn {t : Time} (L : Local ep p) (o : Object p.n) (ds) (d) :
-    PtcFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2 :=
-  CallLog.recordOwnLog_ind (Q := PtcFrame t L)
-    (PtcFrame.pre (L := L) (M := Family.noteProposals L [o] ds) rfl rfl
-      (PtcFrame.ingest _ o ds (.own d o true)))
-    (fun U _ h => by
-      simpa only [List.append_nil] using h.append
-        (PtcFrame.of_eq (U := Family.release U) (log := [])
-          (by rw [(FGProjection.Calls.release_node U).1]) (FGProjection.Calls.release_node U).2.2))
-    (fun k U _ h => h.append (PtcFrame.retry k U))
-
-private theorem proposal_ptc {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) : (AC.proposal sp (eraseState A) Φ t).1.ptc = A.ptc := by
-  unfold AC.proposal
-  dsimp only
-  split <;> rfl
-
-private theorem PtcFrame.act {t : Time} (L : Local ep p) (d : Duty)
-    (hd : ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) :
-    PtcFrame t L (CallLog.actLog L d).1.1 (CallLog.actLog L d).2 := by
-  classical
-  cases d with
-  | retry =>
-    have h := PtcFrame.retry (t := t) L.pending.length L
-    exact ⟨h.pgrow, h.padmit, h.ppost, h.pbound, h.pslot, h.pnodup, h.phit⟩
-  | receive u =>
-    obtain ⟨hu0, hut⟩ := hd u (Or.inl rfl)
-    let M := {L with time := u, inbox := []}
-    let f := fun (U : Local ep p) (x : Object p.n × List (Item p.n × Nat)) =>
-      CallLog.processLog U x.1 x.2 (.duty (.receive u))
-    have h := PtcFrame.fold (t := t) id M f L.inbox fun U x _ => PtcFrame.process U x.1 x.2 _
-    have h0 : PtcFrame t L M [] :=
-      PtcFrame.keep rfl (fun _ => ⟨hu0, hut⟩) (fun e he => by cases he) (fun e he => by cases he)
-    have h1 := h0.append h
-    exact ⟨h1.pgrow, h1.padmit, h1.ppost, h1.pbound, h1.pslot, h1.pnodup, h1.phit⟩
-  | tick u =>
-    obtain ⟨hu0, hut⟩ := hd u (Or.inr rfl)
-    have h := PtcFrame.acCall (t := t) L (.duty (.tick u)) L.node rfl u (fun _ _ => ⟨hu0, hut⟩)
-      .tick (by intro h; cases h) (fun a h => by cases h) [] (by simp)
-    exact ⟨h.pgrow, h.padmit, h.ppost, h.pbound, h.pslot, h.pnodup, h.phit⟩
-  | propose s =>
-    unfold CallLog.actLog
-    dsimp only
-    have hno : ∀ e ∈ CallLog.entries L (.duty (.propose s))
-        ((Goldilocks.Node.acProposal L.node L.time).1,
-          [(Goldilocks.Node.acProposal L.node L.time).2.1]), ∀ a, ¬ PtcEntry a e :=
-      entries_noEntry fun ℓ hℓ => by
-        simp only [Goldilocks.Node.acProposal, List.mem_singleton,
-          Goldilocks.Cut.ac.injEq] at hℓ
-        subst hℓ
-        exact ⟨fun m h => by simp at h, rfl⟩
-    split <;> exact PtcFrame.of_eq (proposal_ptc _ _ _)
-      (hlog := entries_post (proposal_ptc _ _ _)) (hno := hno)
-  | offer s =>
-    simp only [CallLog.actLog, Family.act]
-    split <;> exact PtcFrame.of_eq rfl
-  | release =>
-    refine PtcFrame.of_eq ?_ (htime := (FGProjection.Calls.release_node L).2.2)
-    change (Family.release L).node.ac.ptc = L.node.ac.ptc
-    rw [(FGProjection.Calls.release_node L).1]
-  | attest =>
-    unfold CallLog.actLog
-    by_cases hp : ¬ (params L).toParams.IsPublic L.time
-    · repeat erw [ite_eq_left_of_eq_true _ _ (eq_true hp)]
-      exact PtcFrame.of_eq rfl
-    · repeat erw [ite_eq_right_of_eq_false _ _ (eq_false hp)]
-      dsimp only
-      have hno : ∀ e ∈ CallLog.entries L (.duty .attest)
-          ((Goldilocks.Node.acToFG L.node L.time).1,
-            [(Goldilocks.Node.acToFG L.node L.time).2.1]), ∀ a, ¬ PtcEntry a e :=
-        entries_noEntry fun ℓ hℓ => by
-          simp only [Goldilocks.Node.acToFG, List.mem_singleton,
-            Goldilocks.Cut.ac.injEq] at hℓ
-          subst hℓ
-          exact ⟨fun m h => by simp at h, rfl⟩
-      split
-      · exact PtcFrame.of_eq rfl (hno := hno)
-      · split <;> refine PtcFrame.of_eq rfl (hlog := fun e he => ?_) (hno := fun e he => ?_) <;>
-          rcases List.mem_append.mp he with he | he
-        all_goals first
-          | exact entries_post rfl e he
-          | exact hno e he
-          | (obtain rfl := List.mem_singleton.mp he; exact fun x hx => hx)
-          | (obtain rfl := List.mem_singleton.mp he; exact fun a ⟨ℓ, hℓ, _⟩ => by cases hℓ)
+/-- **The frame up to `t` is an invariant of a node's steps**, for the duties at times in
+`[0, t]`. -/
+private theorem ptcFrame_inv (t : Time) (L₀ : Local ep p) :
+    LogDutyInv L₀ (fun d => ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) AnyObj
+      (PtcFrame t L₀) where
+  pending _ _ _ := trivial
+  inbox _ _ _ _ _ := trivial
+  drain h := {h with}
+  start u hu h := {h with pbound := fun _ => hu u (.inl rfl)}
+  step {L _ _ _} s h := by
+    refine h.append ?_
+    cases s with
+    | message o m hm g =>
+      refine .acCall g (.message m) nofun id fun a ha => ?_
+      cases ha
+      obtain ⟨o, -, -, hm, -, -, hf, -⟩ := hm.object
+      exact Nat.le_of_not_lt fun hlt => hf (.inr (.inl ⟨a, hm, hlt⟩))
+    | attestation => exact .of_eq rfl rfl (List.forall_mem_singleton.mpr ⟨rfl, _, rfl⟩)
+    | block o ds B d _ _ _ _ hs g =>
+      have fgCall (acc) (M : Local ep p) (hM : M.node.ac.ptc = L.node.ac.ptc)
+          (ht : M.time = L.time) : PtcFrame t L M [⟨g, .fg (.block B acc), (declared L d).node.ac,
+            (declared L d).node.ac⟩] := .of_eq hM ht (List.forall_mem_singleton.mpr
+        ⟨rfl, _, rfl⟩)
+      rcases CallLog.onBlock_cases (S := declared L d) hs with ⟨_, h⟩ | ⟨fg, _, h⟩ <;> rw [h]
+      · exact fgCall false _ rfl rfl
+      · exact (fgCall true {L with node := {(declared L d).node with fg := fg}} rfl rfl).append
+          (.acCall g (.block B) nofun id nofun)
+    | _ => exact .of_eq rfl
+  own {L _ _ _ _} s hd h := by
+    refine h.append ?_
+    cases s with
+    | tick u => exact .acCall (.duty (.tick u)) .tick nofun (fun _ => hd u (.inr rfl)) nofun
+    | proposal s => exact .acCall (.duty (.propose s)) .proposal nofun id nofun
+    | toFG => exact .acCall (.duty .attest) .toFG nofun id nofun
+    | record => exact .of_eq rfl rfl (List.forall_mem_singleton.mpr ⟨rfl, _, rfl⟩)
+    | offer => exact .of_eq rfl
 
 section Engine
 
 variable {W : Type} [Fintype W] {E : Env W} (ρ : Model.Run (epbsFamily ep) E)
 
-private theorem PtcFrame.releaseAll {t : Time} (y : W) (d) (nd : CallLog.EngineNode ep E) (cs) :
-    PtcFrame t nd.st (CallLog.releaseAllLog ρ y d nd cs).1.1.st
-      (CallLog.releaseAllLog ρ y d nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact PtcFrame.of_eq rfl
-  | cons c cs ih =>
-    unfold CallLog.releaseAllLog
-    dsimp only
-    split
-    · let a := CallLog.recordOwnLog nd.st c (digests (P := protoOf (epbsFamily ep) E) ρ.hash c) d
-      exact (PtcFrame.recordOwn nd.st c _ d).append (ih ⟨a.1, nd.seen ++ [c]⟩)
-    · exact ih nd
+private theorem ptcFrame_eventInd (t : Time) (y : W) (nd : CallLog.EngineNode ep E) :
+    CallLog.EventInd ρ y (fun d => ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) nd
+      fun U _ ℓ _ => PtcFrame t nd.st U.st ℓ :=
+  (ptcFrame_inv t nd.st).eventInd ((CallLog.digestsOk_iff _ _).mpr fun _ _ _ => trivial)
 
 /-- A duty step's PTC frame, its tick or receipt time in `[0, t]`. -/
 theorem PtcFrame.dutyStep {t : Time} (y : W) (nd : CallLog.EngineNode ep E) (d : Duty)
     (hd : ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) :
-    PtcFrame t nd.st (CallLog.dutyStepLog ρ y nd d).1.1.st (CallLog.dutyStepLog ρ y nd d).2 := by
-  unfold CallLog.dutyStepLog
-  dsimp only
-  split
-  · let a := CallLog.actLog nd.st d
-    exact (PtcFrame.act nd.st d hd).append
-      (PtcFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ _)
-  · exact PtcFrame.of_eq rfl
-
-private theorem PtcFrame.runDuties {t : Time} (y : W) (nd : CallLog.EngineNode ep E)
-    (ds : List Duty) (hds : ∀ d ∈ ds, ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) :
-    PtcFrame t nd.st (CallLog.runDutiesLog ρ y nd ds).1.1.st
-      (CallLog.runDutiesLog ρ y nd ds).2 := by
-  unfold CallLog.runDutiesLog
-  let f (u : CallLog.EngineNode ep E × List (protoOf (epbsFamily ep) E).Object) d :=
-    let a := CallLog.dutyStepLog ρ y u.1 d
-    ((a.1.1, u.2 ++ a.1.2), a.2)
-  exact PtcFrame.fold (fun u => u.1.st) (nd, []) f ds
-    (fun u d hd => PtcFrame.dutyStep ρ y u.1 d (hds d hd))
+    PtcFrame t nd.st (CallLog.dutyStepLog ρ y nd d).1.1.st (CallLog.dutyStepLog ρ y nd d).2 :=
+  (ptcFrame_eventInd ρ t y nd).duty hd (R := []) (ℓ := []) (.of_eq rfl)
 
 /-- **A tick event's PTC frame.** -/
 theorem PtcFrame.tick {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E) :
     PtcFrame t nd.st (CallLog.tickLog ρ nd y t).1.1.st (CallLog.tickLog ρ nd y t).2 := by
-  unfold CallLog.tickLog
-  dsimp only
-  let P := protoOf (epbsFamily ep) E
-  let start : CallLog.EngineNode ep E := ⟨P.clock nd.st t (mempool ρ.inbox y t), nd.seen⟩
-  have h0 : PtcFrame t nd.st start.st [] :=
-    PtcFrame.keep rfl (fun _ => ⟨ht, le_rfl⟩) (fun e he => by cases he) (fun e he => by cases he)
-  split
-  · let a := CallLog.runDutiesLog ρ y start (P.duties t)
-    have hrun := PtcFrame.runDuties ρ y start (P.duties t) fun d hd u hu => by
-      obtain rfl := duty_time (Or.inl hd) hu; exact ⟨ht, le_rfl⟩
-    exact (h0.append hrun).append
-      (PtcFrame.releaseAll ρ y none a.1.1 (gossipCandidates P a.1.1.st t))
-  · exact h0
+  have h₀ : PtcFrame t nd.st ((protoOf (epbsFamily ep) E).clock nd.st t (mempool ρ.inbox y t)) [] :=
+    {PtcFrame.of_eq (L := nd.st) (U := nd.st) rfl with pbound := fun _ => ⟨ht, le_rfl⟩}
+  by_cases hw : E.awake y t = true
+  · exact (ptcFrame_eventInd ρ t y nd).tick hw
+      (fun d hd u hu => by rw [duty_time (.inl hd) hu]; exact ⟨ht, le_rfl⟩) h₀
+  · rw [CallLog.tickLog_of_asleep hw]
+    exact h₀
 
 /-- **A delivery event's PTC frame.** -/
 theorem PtcFrame.deliver {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E)
     (o : (protoOf (epbsFamily ep) E).Object) :
-    PtcFrame t nd.st (CallLog.deliverLog ρ nd y o t).1.1.st (CallLog.deliverLog ρ nd y o t).2 := by
-  let P := protoOf (epbsFamily ep) E
-  let start : CallLog.EngineNode ep E := ⟨P.process nd.st o (digests ρ.hash o), nd.seen ++ [o]⟩
-  let a := CallLog.runDutiesLog ρ y start (P.deliverDuties t)
-  have hrun := PtcFrame.runDuties ρ y start (P.deliverDuties t) fun d hd u hu => by
-    obtain rfl := duty_time (Or.inr hd) hu; exact ⟨ht, le_rfl⟩
-  exact PtcFrame.pre (L := nd.st) (M := start.st) rfl rfl (hrun.append
-    (PtcFrame.releaseAll ρ y none a.1.1 (gossipCandidates P a.1.1.st t)))
+    PtcFrame t nd.st (CallLog.deliverLog ρ nd y o t).1.1.st (CallLog.deliverLog ρ nd y o t).2 :=
+  (ptcFrame_eventInd ρ t y nd).deliver (fun d hd u hu => by
+    rw [duty_time (.inr hd) hu]; exact ⟨ht, le_rfl⟩) (.of_eq rfl)
 
 end Engine
 

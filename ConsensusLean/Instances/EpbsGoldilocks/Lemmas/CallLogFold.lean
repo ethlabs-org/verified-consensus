@@ -15,6 +15,8 @@ namespace Consensus.EpbsGoldilocks
 
 namespace CallLog
 
+open Family
+
 /-- A starting log is a prefix of the result. -/
 theorem foldl_log_acc {α β γ : Type} (f : β → α → β × List γ) (xs : List α) (b : β)
     (acc : List γ) :
@@ -61,6 +63,39 @@ theorem mem_foldLog_middle {α β γ : Type} (f : β → α → β × List γ) (
     rw [foldLog_cons] at he
     rw [List.cons_append, foldLog_cons]
     exact List.mem_append_right _ (ih _ he)
+
+section Duties
+
+variable {ep : EpbsParams} {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
+  (y : V)
+
+/-- The duties `d :: ds` run `d`, then `ds` from its end: what they release and log is `d`'s, then
+the rest's. -/
+theorem runDutiesLog_cons (nd : EngineNode ep E) (d : Duty) (ds : List Duty) :
+    runDutiesLog ρ y nd (d :: ds) =
+      let a := dutyStepLog ρ y nd d
+      let b := runDutiesLog ρ y a.1.1 ds
+      ((b.1.1, a.1.2 ++ b.1.2), a.2 ++ b.2) := by
+  unfold runDutiesLog
+  rw [foldLog_cons]
+  dsimp only
+  let f (n : EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) (d : Duty) :
+      (EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) ×
+        List (LogEntry (params nd.st)) :=
+    let a := dutyStepLog ρ y n.1 d
+    ((a.1.1, n.2 ++ a.1.2), a.2)
+  have h (u : EngineNode ep E) (pre post : List (Model.protoOf (epbsFamily ep) E).Object) :
+      foldLog f (u, pre ++ post) ds =
+      let z := foldLog f (u, post) ds
+      ((z.1.1, pre ++ z.1.2), z.2) := by
+    induction ds generalizing u pre post with
+    | nil => rfl
+    | cons d ds ih => simp only [foldLog_cons, f, List.append_assoc, ih]
+  simpa only [List.nil_append, List.append_nil] using
+    congrArg (fun z => (z.1, (dutyStepLog ρ y nd d).2 ++ z.2))
+      (h (dutyStepLog ρ y nd d).1.1 (dutyStepLog ρ y nd d).1.2 [])
+
+end Duties
 
 /-- **A property of the state and the log that every step of recording an own object keeps**: the
 logging form of `Family.recordOwn_ind`. A release check logs nothing. -/

@@ -6,7 +6,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Heali
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
@@ -14,26 +13,17 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalCross
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PayloadReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
@@ -46,8 +36,8 @@ open Goldilocks
 the raw parent: any row already on the erased parent's chain was already on the
 raw parent's chain. The converse need not follow from the common root, because
 ancestry inside the raw store has a reflexive case. -/
-theorem proposalAttestations_subset_erase {P : Goldilocks.Params} {st : Store P (Header P.n)}
-    {D : NodeBlock P (Header P.n)} (hD : D ∈ st.tree)
+private theorem proposalAttestations_subset_erase {P : Goldilocks.Params}
+    {st : Store P (Header P.n)} {D : NodeBlock P (Header P.n)} (hD : D ∈ st.tree)
     (hinj : ∀ X ∈ st.tree, ∀ Y ∈ st.tree, X.root = Y.root → X = Y) :
     ∀ a ∈ st.proposalAttestations D, a ∈ st.proposalAttestations (eraseBlock D) := by
   classical
@@ -62,165 +52,6 @@ theorem proposalAttestations_subset_erase {P : Goldilocks.Params} {st : Store P 
     · exact (Goldilocks.Anc.mem hXD h).2
   obtain hED : eraseBlock D = D := hinj _ hE _ hD rfl
   exact ha.2.2 ⟨X, hX, hED ▸ hXD, hrow⟩
-
-/-- A successful proposal that binds FULL has the exact signed envelope and sample
-for its raw parent, in both the read and the proposal's returned state. -/
-theorem proposal_full_raw_parent_ready {sp : Goldilocks.AC.ACParams} {A A' : State sp.n}
-    {Φ : Frame sp.n} {t : Time} {d h} {D : Beacon sp.n}
-    (hinj : Set.InjOn Goldilocks.Block.root Φ.tree) (hd : eraseBlock D = d.head)
-    (hp : ((epbsAC sp).proposal A Φ t) = (A', some (d, h)))
-    {pay : Nat} (hpay : h.parentPayload = some pay) :
-    ReadyPayload D A.holds A.sampled id ∧ ReadyPayload D A'.holds A'.sampled id ∧
-      pay = D.acPayload.bid.digest := by
-  have hroot : ∀ X ∈ (eraseFrame Φ).tree, ∀ Y ∈ (eraseFrame Φ).tree, X.root = Y.root → X = Y := by
-    rintro _ ⟨X, hX, rfl⟩ _ ⟨Y, hY, rfl⟩ hXY
-    exact congrArg eraseBlock (hinj hX hY hXY)
-  change AC.proposal sp (eraseState A) (eraseFrame Φ) t = (A', some (d, h)) at hp
-  obtain ⟨he, ho, _, hr⟩ := AC.proposal_parent_ready sp (eraseState A) (eraseFrame Φ) t hroot hp
-  obtain ⟨_, hr, hq⟩ := hr pay hpay
-  rw [← hd] at hr hq
-  change ReadyPayload D A.holds A.sampled id at hr
-  change A'.envelopes = A.envelopes at he
-  change A'.observations = A.observations at ho
-  have hr' : ReadyPayload D A'.holds A'.sampled id := by
-    unfold ReadyPayload State.holds State.sampled
-    rw [he, ho]
-    exact hr
-  exact ⟨hr, hr', hq⟩
-
-open Family Wire in
-/-- The own acceptance and proposal read use the same parent and FG rows. If the
-signed header binds FULL, the accepting call already holds the sample and envelope. -/
-theorem own_accept_parent_inputs {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-    {r : (epbsSystem ep V).Run} {y : V} {i p s : Nat} {B : Beacon (Fintype.card V)}
-    {e : LogEntry (params (Reads.atCut r y i))} {o : Object (Fintype.card V)}
-    (he : (eventLog r y i)[p]? = some e) (ho : e.origin = .own (some (.propose s)) o true)
-    (hc : e.cut = .fg (.block B true)) :
-    let pre := fgBeforeCall r y i p
-    ∃ D ∈ pre.toFrame.tree, B.parent = some D.root ∧
-      (∀ a ∈ pre.proposalAttestations D, a ∈ B.fgPayload) ∧
-      ∀ pay, B.acPayload.parentPayload = some pay →
-        ReadyPayload D e.acPre.holds e.acPre.sampled id ∧ pay = D.acPayload.bid.digest := by
-  intro pre
-  obtain ⟨hstore, _⟩ := own_propose_index he ho hc
-  obtain ⟨t, ht, _, _, _, n₁, c₁, d, h, hprop, it, digest, key, hpar, _, hatts,
-    hpay, hB, _, _, _, _, henv, hobs⟩ := own_propose_block_entry (List.mem_of_getElem? he) ho hc
-  let L := proposalRead ep r i y t
-  have ht' : evtTime r i = t := by simp [evtTime, Model.Run.cutTime, ht, Model.Event.time]
-  rw [ht'] at hstore
-  change pre = L.node.fg at hstore
-  have hP : (epbsAC (params L)).proposal L.node.ac L.node.fg.toFrame L.time =
-      (n₁.ac, some (d, h)) := by
-    exact congrArg (fun x => (x.1.ac, x.2.2)) hprop
-  have hF := (Store.cache_invariants _ _ _ _ (reachable_fgBeforeCall (r := r) y i p)).1
-  change pre.F ∈ pre.tree at hF
-  rw [hstore] at hF
-  have hinj : Set.InjOn Goldilocks.Block.root L.node.fg.tree := by
-    intro X hX Y hY hr
-    change L.node.fg.blocks X.root = some X at hX
-    change L.node.fg.blocks Y.root = some Y at hY
-    rw [hr, hY] at hX
-    exact Option.some.inj hX.symm
-  have hm : d.head ∈ (eraseFrame L.node.fg.toFrame).tree := by
-    have hs := congrArg Prod.snd hP
-    change (AC.proposal _ _ _ _).2 = _ at hs
-    unfold AC.proposal at hs
-    split at hs
-    · cases hs
-    have hd := congrArg (fun u => u.1.head) (Option.some.inj hs)
-    rw [← hd, AC.walk_head]
-    rcases AC.beacon_mem (params L) (eraseFrame L.node.fg.toFrame) _ with hm | hf
-    · exact hm
-    · rw [hf]
-      exact ⟨_, ⟨hF, .refl⟩, rfl⟩
-  obtain ⟨D, hD, hd⟩ := hm
-  refine ⟨D, hstore.symm ▸ hD, ?_, ?_, ?_⟩
-  · rw [hB]
-    change some (parentRoot ep.genesisRoot it.parent) = some D.root
-    rw [hpar, FGProjection.Calls.parentRoot_parentRef, ← hd]
-    rfl
-  · intro a ha
-    change a ∈ pre.proposalAttestations D at ha
-    rw [hstore] at ha
-    rw [hB]
-    change a ∈ it.atts
-    rw [hatts, ← hd]
-    exact proposalAttestations_subset_erase hD.1 (fun _ hx _ hy hr => hinj hx hy hr) _ ha
-  · intro pay hp
-    have hph : h.parentPayload = some pay := by
-      rw [hB] at hp
-      exact hpay.symm.trans hp
-    have hfi : Set.InjOn Goldilocks.Block.root L.node.fg.toFrame.tree :=
-      fun _ hX _ hY hr => hinj hX.1 hY.1 hr
-    obtain ⟨_, hr, hdigest⟩ := proposal_full_raw_parent_ready hfi hd hP hph
-    refine ⟨?_, hdigest⟩
-    unfold ReadyPayload State.holds State.sampled
-    rw [henv, hobs]
-    exact hr
-
-open Family in
-/-- A binding FULL child already in the proposal frame witnesses local parent
-readiness. Its original admission required the exact sample, and readiness
-persists to the proposal read; no pre-freeze availability is needed. -/
-theorem proposal_read_ready_of_bound_child {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {i : Nat} {B D C : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hs : 0 < B.slot)
-    (hi : i ≤ r.2.events.length) :
-    let L := proposalRead ep r i (r.2.key B.proposer) (slotStart r B.slot)
-    D ∈ L.node.fg.tree → C ∈ L.node.fg.tree → ChildBinds D C .full →
-    ReadyPayload D L.node.ac.holds L.node.ac.sampled id := by
-  intro L hD hC hbind
-  let y := r.2.key B.proposer
-  have hfg : L.node.fg = (Reads.atCut r y i).node.fg := by
-    have hslot : B.slot - 1 + 1 = B.slot := by omega
-    change (proposalRead ep r i y (slotStart r B.slot)).node.fg = _
-    rw [← hslot, proposalRead_fg_eq_atCut]
-  rw [hfg] at hD hC
-  rcases tree_first y hC with hinit | ⟨j, hji, hbefore, hafter⟩
-  · have hnone : (none : Option Nat) = some D.root := (tree_zero_parent hinit).symm.trans hbind.1
-    cases hnone
-  obtain ⟨-, ρ, X, hρ, hX, hr⟩ := new_block hv y hbefore hafter
-  obtain rfl : ρ = D.root := Option.some.inj (hρ.symm.trans hbind.1)
-  have hroot : X.root = D.root :=
-    Store.Reachable.blocks_root (AC.nodeChain_iff.mp (nodeChain_atCut r y (j + 1))).1 hX
-  have hXi := fg_blocks_mono hv y (show j + 1 ≤ i by omega)
-    (show (Reads.atCut r y (j + 1)).node.fg.blocks X.root = some X from hroot.symm ▸ hX)
-  change (Reads.atCut r y i).node.fg.blocks X.root = some X at hXi
-  change (Reads.atCut r y i).node.fg.blocks D.root = some D at hD
-  rw [hroot, hD] at hXi
-  obtain rfl := Option.some.inj hXi
-  exact proposalRead_readyPayload hB hs (readyPayload_persist hv (by omega) hi (hr hbind.2.2))
-
-open Family FGProjection.RunCuts in
-/-- The default proposer anchor is in the viable tree: a maximum-height block
-is above finality by FG attestation safety, not just by store reachability. -/
-private theorem proposal_read_finalized_viable_tree {ep : EpbsParams} {V : Type}
-    [Fintype V]
-    [DecidableEq V] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
-    {i : Nat} {B : Beacon (Fintype.card V)} (_hB : Proposed ep r i B) (hs : 0 < B.slot)
-    (hagree : let st := (Reads.atCut r (r.2.key B.proposer) i).node.fg
-      st.CertsAgreeWith st) :
-    let L := proposalRead ep r i (r.2.key B.proposer) (slotStart r B.slot)
-    let Φ := eraseFrame L.node.fg.toFrame
-    Φ.F ∈ Φ.viableTree Φ.tree := by
-  intro L Φ
-  let y := r.2.key B.proposer
-  let st := (Reads.atCut r y i).node.fg
-  have hfg : L.node.fg = st := by
-    have hslot : B.slot - 1 + 1 = B.slot := by omega
-    change (proposalRead ep r i y (slotStart r B.slot)).node.fg = _
-    rw [← hslot, proposalRead_fg_eq_atCut]
-  have hr := (AC.nodeChain_iff.mp (nodeChain_atCut r y i)).1
-  obtain ⟨hF, _, _, _, _, ⟨W, hW, hWh⟩, _⟩ := Store.cache_invariants _ _ _ st hr
-  have hco := held_coherent r hc.1 hc.2 (S := HeldBlocks r) subset_rfl
-  have hsub : st.tree ⊆ HeldBlocks r := fun _ h => mem_heldBlocks.mpr ⟨y, i, h⟩
-  have hFW := ProtocolBlocks.F_anc_of_hmax_le_of_safe hr hr hco hsub hsub hagree hW hWh.ge
-  change (eraseFrame L.node.fg.toFrame).F ∈
-    (eraseFrame L.node.fg.toFrame).viableTree (eraseFrame L.node.fg.toFrame).tree
-  rw [hfg]
-  have hv : st.IsViable W := Store.isViable_of_hmax_le hWh.ge
-  exact ⟨⟨st.F, ⟨hF, .refl⟩, rfl⟩, .refl, eraseBlock W, ⟨W, ⟨hW, hFW⟩, rfl⟩,
-    ⟨W, ⟨hW, hFW, hv⟩, rfl⟩, anc_erase (Φ := st.toFrame) (Goldilocks.Anc.restrict .refl hFW)⟩
 
 /-- At an older split, a usable status cannot lose the split to PENDING: the sole usable
 child wins without votes. The winning status can differ from the one witnessed by the caller. -/
@@ -244,7 +75,7 @@ private theorem olderStatus_available {n : Nat} {Φ : Frame n} {B : Beacon n}
 
 /-- A PENDING arrival at a nonviable beacon cannot stop in the proposer's full
 domain, provided admitted FULL edges still have their ready payloads. -/
-theorem pending_has_binding_child {sp : Goldilocks.AC.ACParams} {A : State sp.n}
+private theorem pending_has_binding_child {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {B : Beacon sp.n} {slot : Nat} {anchor : Node}
     {heads votes : Declaration sp.n Node} {ptc : PtcCount sp.n}
     (hB : B ∈ Φ.viableTree Φ.tree) (hn : B ∉ Φ.viableHeads)
@@ -423,8 +254,9 @@ theorem proposal_read_walk_parent_viable_of_F {ep : EpbsParams} {V : Type} [Fint
       · exact Or.inl h.2.2)
     (by
       rintro X ⟨X₀, hX, rfl⟩ C ⟨C₀, hC, rfl⟩ hp
-      have hi := (List.getElem?_eq_some_iff.mp hB.1).1
-      exact proposal_read_ready_of_bound_child (D := X₀) (C := C₀) hc.1 hB hs hi.le hX.1 hC.1 hp)
+      have hfg : L.node.fg = _ := proposalRead_fg_of_pos r _ i hs
+      exact proposalRead_readyPayload hB hs ((run_fullParentsReady r.2 i _).ready_of_binding
+        (B := X₀) (C := C₀) (hfg ▸ hX.1) (hfg ▸ hC.1) hp))
     (ptc := AC.splitCount sp A Φ (sp.slot t) true) (anchor := a) hin.1 hinit
     (Set.ncard_le_ncard Set.inter_subset_left hf)
   have he : (AC.walk sp A Φ t true).2.1.root = W.root := by
@@ -439,7 +271,7 @@ theorem proposal_read_walk_parent_viable_of_F {ep : EpbsParams} {V : Type} [Fint
     exact ⟨X, ⟨hX.1, hX.2.1⟩, rfl⟩) he.symm]
   exact hW
 
-open Family in
+open Family FGProjection.RunCuts in
 /-- The successful proposal's erased head denotes a viable raw parent in the
 proposer's own store. Both live and default anchors start in the viable tree. -/
 theorem proposal_read_walk_parent_viable {ep : EpbsParams} {V : Type} [Fintype V]
@@ -451,208 +283,54 @@ theorem proposal_read_walk_parent_viable {ep : EpbsParams} {V : Type} [Fintype V
     let L := proposalRead ep r i (r.2.key B.proposer) (slotStart r B.slot)
     let Φ := eraseFrame L.node.fg.toFrame
     (AC.walk (params L) (eraseState L.node.ac) Φ (slotStart r B.slot) true).2.2.head ∈
-      Φ.viableHeads :=
-  proposal_read_walk_parent_viable_of_F hc hB hs
-    (proposal_read_finalized_viable_tree hc hB hs hagree)
+      Φ.viableHeads := by
+  refine proposal_read_walk_parent_viable_of_F hc hB hs ?_
+  let y := r.2.key B.proposer
+  let st := (Reads.atCut r y i).node.fg
+  intro L Φ
+  have hfg : L.node.fg = st := proposalRead_fg_of_pos r _ i hs
+  have hr := (AC.nodeChain_iff.mp (nodeChain_atCut r y i)).1
+  obtain ⟨hF, _, _, _, _, ⟨W, hW, hWh⟩, _⟩ := Store.cache_invariants _ _ _ st hr
+  -- a block of maximum height is above the finalized tip by FG attestation safety
+  have hsub : st.tree ⊆ HeldBlocks r :=
+    fun _ h => mem_heldBlocks.mpr ⟨y, i, h⟩
+  have hFW := ProtocolBlocks.F_anc_of_hmax_le_of_safe hr hr
+    (held_coherent r hc.1 hc.2 subset_rfl) hsub hsub hagree hW hWh.ge
+  dsimp only [Φ]
+  rw [hfg]
+  exact ⟨⟨st.F, ⟨hF, .refl⟩, rfl⟩, .refl, eraseBlock W, ⟨W, ⟨hW, hFW⟩, rfl⟩,
+    ⟨W, ⟨hW, hFW, Store.isViable_of_hmax_le hWh.ge⟩, rfl⟩,
+    anc_erase (Φ := st.toFrame) (Goldilocks.Anc.restrict .refl hFW)⟩
 
-open Family Wire in
-/-- A successful item ingest writes the FG block and then makes its AC block call. -/
-private theorem accepted_ingest_pair {ep : EpbsParams} {p : Model.Public}
-    (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
-    {it : Item p.n} (hm : o.msg = .item it) {e}
-    (he : e ∈ (CallLog.ingestLog L o ds origin).2)
-    {B : Beacon p.n} (hc : e.cut = .fg (.block B true)) :
-    ∃ e', (CallLog.ingestLog L o ds origin).2 = [e, e'] := by
-  classical
-  obtain ⟨dg, k, s, hlook, hauth, rfl, -, -, -, -, -, hacc, -, -⟩ :=
-    CallLog.ingestLog_block L o ds origin hm he hc
-  obtain ⟨f, hf⟩ := Option.isSome_iff_exists.mp (hacc rfl)
-  generalize hl : (CallLog.ingestLog L o ds origin).2 = l at he ⊢
-  unfold CallLog.ingestLog at hl
-  by_cases fwd : Forwarding o
-  · simp [fwd, ← hl] at he
-  by_cases seen : o ∈ L.seen
-  · simp [fwd, seen, ← hl] at he
-  by_cases fut : futureSlot L o
-  · simp [fwd, seen, fut, ← hl] at he
-  by_cases dep : missingDependency L o
-  · simp [fwd, seen, fut, dep, ← hl] at he
-  simp only [fwd, seen, fut, dep, ite_false, hm, hauth, hlook] at hl
-  split at hl
-  swap
-  · rw [← hl] at he; cases he
-  split at hl <;>
-    (rw [← hl] at he ⊢
-     unfold CallLog.entries Goldilocks.Node.onBlock at he ⊢
-     split at he
-     · cases he
-     rename_i hslot
-     simp only [hslot, ite_false] at *
-     simp only [hf, List.map_cons, List.map_nil] at he ⊢
-     rcases List.mem_cons.mp he with h | h
-     · subst e; exact ⟨_, rfl⟩
-     · rw [List.mem_singleton] at h
-       subst e
-       simp [Goldilocks.Node.acCall] at hc)
+/-- The log does not end with an accepted block: such a call is followed by the block's AC call. -/
+private def EndsPaired {sp : Goldilocks.AC.ACParams} (ℓ : List (LogEntry sp)) : Prop :=
+  ∀ e ∈ ℓ.getLast?, ∀ B, e.cut ≠ .fg (.block B true)
 
-open Family Wire in
-/-- The own ingest is a prefix of the propose duty's release log. -/
-private theorem propose_release_log_prefix {ep : EpbsParams} {V : Type} [Fintype V]
-    {E : Env V} (ρ : Model.Run (epbsFamily ep) E) (y : V) (nd : CallLog.EngineNode ep E)
-    (s : Nat) {o} (ho : o ∈ (ρ.dutyStep y nd (.propose s)).2) :
-    ∃ rest, (CallLog.dutyStepLog ρ y nd (.propose s)).2 = (CallLog.actLog nd.st (.propose s)).2 ++
-      ((CallLog.recordOwnLog (act nd.st (.propose s)).1 o (Model.digests ρ.hash o)
-        (some (.propose s))).2 ++ rest) := by
-  classical
-  rw (config := {transparency := .default}) [ρ.dutyStep_msgs] at ho
-  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
-  dsimp only at ho ⊢
-  split at ho
-  swap
-  · cases ho
-  rename_i hsel
-  rw [ite_eq_left_of_eq_true _ _ (eq_true hsel)]
-  dsimp only
-  erw [CallLog.actLog_state]
-  change o ∈ (Model.releaseAll _ ρ.hash (ρ.ownKey y) ⟨(act nd.st (.propose s)).1, nd.seen⟩
-    (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2)).2 at ho
-  have hlen : (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2).length ≤ 1 := by
-    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
-    split <;> exact (List.length_filterMap_le _ _).trans
-      (FGProjection.Calls.act_propose_length nd.st s)
-  generalize hC : ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2 = C at ho hlen ⊢
-  match C, hlen with
-  | [], _ => cases ho
-  | [c], _ =>
-    unfold Model.releaseAll at ho
-    unfold CallLog.releaseAllLog
-    split at ho
-    · rename_i hseen
-      rw [ite_eq_left_of_eq_true _ _ (eq_true hseen)]
-      have hoc : o = c := by simpa [Model.releaseAll] using ho
-      subst o
-      exact ⟨_, rfl⟩
-    · cases ho
+private theorem EndsPaired.append {sp : Goldilocks.AC.ACParams} {a b : List (LogEntry sp)}
+    (ha : EndsPaired a) (hb : EndsPaired b) : EndsPaired (a ++ b) := by
+  intro e he
+  rw [List.getLast?_append, Option.mem_def, Option.or_eq_some_iff] at he
+  exact he.elim (hb e) fun h => ha e h.2
 
-open Family Wire in
-/-- The protocol records its own release independent of how long the proposer stays honest. -/
-private theorem proposed_own_accept_at_cut {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-    {r : (epbsSystem ep V).Run} (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) (hs : 0 < B.slot) :
-    let y := r.2.key B.proposer
-    ∃ (p : Nat) (e : LogEntry (params (Reads.atCut r y i))) (o : Object (Fintype.card V)),
-      (eventLog r y i)[p]? = some e ∧
-      e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) ∧
-      p + 1 < (eventLog r y i).length := by
-  classical
-  intro y
-  obtain ⟨htick, o, ho, it, hm, ha, hBeq⟩ := hB
-  let t := 4 * r.1.ΔAC * (B.slot : Int)
-  obtain ⟨htime, ⟨args, hmem, hobj⟩, -, -, hQ⟩ := released_item_propose_read hs htick ho hm
-  obtain ⟨haw, hrel⟩ := released_item_dutyStep hs htick ho hm
-  let start : CallLog.EngineNode ep r.1 :=
-    ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i y).st t
-      (Model.mempool r.2.inbox y t), (r.2.stateBefore i y).seen⟩
-  let mid := (r.2.dutyStep y start (.tick t)).1
-  let L := mid.st
-  have hown : r.2.ownKey y = B.proposer := r.2.key.symm_apply_apply _
-  have hkey : L.key = B.proposer := (dutyStep_key r.2 y start (.tick t)).trans
-    ((atCut_key r y i).trans hown)
-  have hatt : AttsSeen L := hQ AttsSeen (fun _ d h => h.act d) (fun _ o ds h => h.recordOwn o ds)
-    (fun U _ _ h => (attsSeen_iff _).mpr ((attsSeen_iff U).mp h)) (attsSeen_atCut r y i)
-  have hs' : B.slot - 1 + 1 = B.slot := by omega
-  have ht : t = 4 * r.1.ΔAC * ((B.slot - 1 + 1 : Nat) : Int) := by rw [hs']
-  obtain ⟨hLS, hNC⟩ := lockSlot_proposalRead r hclean.1 ht htick
-  change AC.LockSlot (sp := params L) (B.slot - 1) L.node at hLS
-  change AC.NodeChain (sp := params L) L.node at hNC
-  have hr := (AC.nodeChain_iff.mp hNC).1
-  have hF := (Store.cache_invariants _ _ _ _ hr).1
-  have hslot : (params L).slot L.time = B.slot := by
-    change L.time = t at htime
-    rw [htime, ht]
-    exact (slot_slotStart L (B.slot - 1)).trans hs'
-  have hsl : it.slot = B.slot := (congrArg Goldilocks.Block.slot hBeq).symm
-  have hko : o = .mk (.signed L.key (.proposer B.slot)) (.item it) args := by
-    rw [hobj, hkey]
-    change Model.Obj.mk (.signed (r.2.ownKey y) (Role.proposer it.slot)) _ _ = _
-    rw [hsl, hown]
-    rfl
-  have hds : (Model.digests r.2.hash o).lookup it = some (r.2.hash it) :=
-    (CallLog.dsFor_iff _ _ _).mp (CallLog.dsFor_digests o o (CallLog.mem_parts_self o)) it hm
-  have hbeacon : it.beacon ep.genesisRoot (r.2.hash it) L.key = B := by rw [hkey, ← hBeq]
-  have hfg : L.node.fg = (Reads.atCut r y i).node.fg := by
-    change (proposalRead ep r i y (slotStart r B.slot)).node.fg = _
-    rw [← hs', proposalRead_fg_eq_atCut]
-  set O : Object (Fintype.card V) := .mk (.signed L.key (.proposer B.slot)) (.item it) args with hO
-  subst hko
-  have hslog := CallLog.ingestLog_own_proposal L B.slot hslot hF hatt hmem
-    (proposal_read_guards hclean.1 hs htick hsl args)
-    (Model.digests r.2.hash O) hds (.own (some (.propose B.slot)) O true)
-  rcases hslog with hstored | ⟨e, he, acc, hc⟩
-  · exfalso
-    rw [hbeacon] at hstored
-    obtain ⟨X, hX⟩ := Option.isSome_iff_exists.mp hstored
-    have hXr := Store.Reachable.blocks_root hr hX
-    have hXt : X ∈ L.node.fg.tree := by
-      change L.node.fg.blocks X.root = some X
-      rwa [hXr]
-    have hXs := (AC.lockSlot_iff.mp hLS).1 X hXt
-    rw [hfg] at hXt
-    have hi := (List.getElem?_eq_some_iff.mp htick).1
-    have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
-    have hXf := fg_blocks_mono hclean.1 y hi.le hXt
-    rcases FGProjection.RunCuts.final_block_prov r hn hXf with hgen | hwX
-    · have hnot : B.root ≠ ep.genesisRoot := by
-        rw [hBeq]
-        change Wire.taggedRoot ep.genesisRoot (r.2.hash it) ≠ ep.genesisRoot
-        unfold Wire.taggedRoot
-        split <;> omega
-      exact hnot (hXr.symm.trans (congrArg Goldilocks.Block.root hgen))
-    · have hwB : WireProposal ep r B :=
-        ⟨y, t, O, Or.inl ⟨i, Or.inl htick, ho⟩, O,
-          (by rw [hO]; exact List.mem_cons_self), it, hm, ha, hBeq⟩
-      have heq := wire_proposal_unique r hclean.1 hclean.2 hwX hwB hXr
-      rw [heq] at hXs
-      omega
-  · rw [hbeacon] at hc
-    obtain ⟨rest, hrec, -⟩ := CallLog.recordOwnLog_first (act L (.propose B.slot)).1 O
-      (Model.digests r.2.hash O) (some (.propose B.slot))
-    have hmem' : e ∈ (CallLog.recordOwnLog (act L (.propose B.slot)).1 O
-        (Model.digests r.2.hash O) (some (.propose B.slot))).2 := by
-      rw [hrec]; exact List.mem_append_left _ he
-    have he₁ := CallLog.dutyStepLog_propose_recordOwn r.2 y mid B.slot hrel e hmem'
-    obtain ⟨g, hg⟩ := eventLog_slotStart (r := r) hs htick haw
-    have he₂ : e ∈ eventLog r y i := by
-      rw [hg]
-      refine List.mem_append_right _ (List.mem_append_left g ?_)
-      rw [CallLog.dutyStepLog_state]
-      exact he₁
-    have horig := CallLog.ingestLog_origin _ _ _ _ e he
-    cases acc with
-    | false => exact (own_call_not_refused hclean.1 he₂ horig hc).elim
-    | true =>
-      obtain ⟨e', hpair⟩ := accepted_ingest_pair _ _ _ _ hm he hc
-      change (CallLog.ingestLog (noteProposals (act L (.propose B.slot)).1 [O]
-        (Model.digests r.2.hash O)) O (Model.digests r.2.hash O)
-        (.own (some (.propose B.slot)) O true)).2 = [e, e'] at hpair
-      obtain ⟨tail, hP⟩ := propose_release_log_prefix r.2 y mid B.slot hrel
-      change (CallLog.dutyStepLog r.2 y mid (.propose B.slot)).2 =
-        (CallLog.actLog mid.st (.propose B.slot)).2 ++
-          ((CallLog.recordOwnLog (act L (.propose B.slot)).1 O (Model.digests r.2.hash O)
-            (some (.propose B.slot))).2 ++ tail) at hP
-      rw [hrec, hpair] at hP
-      rw [CallLog.dutyStepLog_state] at hg
-      rw [hP] at hg
-      let A := (CallLog.dutyStepLog r.2 y start (.tick t)).2
-      let a := (CallLog.actLog mid.st (.propose B.slot)).2
-      obtain ⟨pre, post, hlog⟩ : ∃ pre post, eventLog r y i = pre ++ e :: e' :: post := by
-        rw [hg]
-        refine ⟨A ++ a, rest ++ tail ++ g, ?_⟩
-        simp only [a, List.append_assoc, List.cons_append, List.nil_append]
-        rfl
-      refine ⟨pre.length, e, O, ?_, horig, hc, ?_⟩
-      · rw [hlog, List.getElem?_append_right le_rfl, Nat.sub_self]; rfl
-      · rw [hlog, List.length_append, List.length_cons, List.length_cons]; omega
+open Family CallLog in
+private theorem endsPaired_inv {ep : EpbsParams} {p : Model.Public} (L₀ : Local ep p) :
+    LogDutyInv L₀ (fun _ => True) AnyObj fun _ ℓ => EndsPaired ℓ where
+  pending _ _ _ := trivial
+  inbox _ _ _ _ _ := trivial
+  drain h := h
+  start _ _ h := h
+  step {L _ _ _} s h := by
+    refine h.append ?_
+    cases s with
+    | message o m _ g => rintro e ⟨⟩ B ⟨⟩
+    | attestation o a => rintro e ⟨⟩ B ⟨⟩
+    | block o ds B d _ _ _ _ hs g =>
+      rcases onBlock_cases (S := declared L d) hs with ⟨-, h⟩ | ⟨fg, -, h⟩ <;>
+        change _ = _ at h <;> rw [h] <;> rintro e ⟨⟩ B ⟨⟩
+    | _ => rintro e ⟨⟩
+  own s _ h := by
+    refine h.append ?_
+    cases s <;> rintro e ⟨⟩ B ⟨⟩
 
 open Family in
 /-- The accepted cut of a positive-slot proposal in a clean run has
@@ -676,37 +354,57 @@ theorem own_proposal_height {ep : EpbsParams} {V : Type} [Fintype V] [DecidableE
   have hs : 0 < B.slot := by
     obtain ⟨htick, o, ho, it, hm, ha, _⟩ := hB
     exact (released_proposer_item_tick ⟨i, Or.inl htick, ho⟩ hm ha).1
-  obtain ⟨p, e, o, he, ho, hc, hnext⟩ := proposed_own_accept_at_cut hclean hB hs
-  obtain ⟨D, hD, hpar, hrows, -⟩ := own_accept_parent_inputs he ho hc
+  obtain ⟨-, p, e, o, he, ho, hc⟩ := proposed_own_accept hclean.1 hclean.2 hB hs
   have hstore := (own_propose_index he ho hc).1
-  have htime : evtTime r i = slotStart r B.slot := by
-    simp only [evtTime, Model.Run.cutTime, hB.1, Model.Event.time, slotStart]
-  rw [htime] at hstore
+  rw [evtTime_of_getElem hB.1] at hstore
+  obtain ⟨t, ht, -, -, -, n₁, c₁, d, h, hprop, it, _, _, hpar, -, hatts, -, hBe, -⟩ :=
+    own_propose_block_entry (List.mem_of_getElem? he) ho hc
+  obtain ⟨-, rfl⟩ := Model.Event.tick.inj (Option.some.inj (ht.symm.trans hB.1))
   let L := proposalRead ep r i y (slotStart r B.slot)
-  let W := (AC.walk (params L) (eraseState L.node.ac) (eraseFrame L.node.fg.toFrame)
-    (slotStart r B.slot) true).2.2.head
-  have hV : W ∈ (eraseFrame L.node.fg.toFrame).viableHeads :=
-    proposal_read_walk_parent_viable hclean hB hs hagree
-  obtain ⟨X, ⟨hX, -, hXV⟩, hXW⟩ := hV
-  obtain ⟨-, _, _, _, _, _, hWp, -, -, -⟩ := proposed_walk_read hB hs
-  change B.parent = some W.root at hWp
-  have hXD : X.root = D.root := by
-    rw [← show (eraseBlock X).root = X.root from rfl, hXW]
-    exact Option.some.inj (hWp.symm.trans hpar)
-  have hD' := hD
-  rw [hstore, Store.toFrame_tree] at hD'
-  have hDb := hD'.1
-  change L.node.fg.blocks X.root = some X at hX
-  change L.node.fg.blocks D.root = some D at hDb
-  rw [hXD, hDb] at hX
-  obtain rfl : D = X := Option.some.inj hX
-  have heq : fgBeforeCall r y i p = (Reads.atCut r y i).node.fg := by
-    rw [hstore]
-    have he : B.slot - 1 + 1 = B.slot := by omega
-    rw [← he, proposalRead_fg_eq_atCut]
-  exact ⟨p, e, o, he, ho, hc, hnext,
-    accepted_proposal_height he hc hpar (hstore.symm ▸ hD'.1) (hstore.symm ▸ hXV)
-      (by rw [heq]; apply hsame; rw [← heq, hstore]; exact hD'.1) hrows⟩
+  change fgBeforeCall r y i p = L.node.fg at hstore
+  have hnext : p + 1 < (eventLog r y i).length := by
+    have hend : EndsPaired (eventLog r y i) := by
+      obtain ⟨htick, o, ho, it, hm, -⟩ := hB
+      simp only [eventLog, htick]
+      rw [ite_eq_left rfl]
+      exact ((endsPaired_inv _).eventInd ((CallLog.digestsOk_iff _ _).mpr
+        fun _ _ _ => trivial)).tick (released_item_dutyStep hs htick ho hm).1
+        (fun _ _ => trivial) (fun _ h => nomatch h)
+    by_contra hlast
+    have hp : p < (eventLog r y i).length := (List.getElem?_eq_some_iff.mp he).1
+    refine hend e ?_ B hc
+    rw [List.getLast?_eq_getElem?, show (eventLog r y i).length - 1 = p by omega]
+    exact he
+  -- the proposal's parent is the viable head of the proposer's walk
+  have hr := reachable_fgBeforeCall (r := r) y i p
+  rw [hstore] at hr
+  have hinj := AC.erase_injOn hr
+  obtain ⟨-, _, _, _, _, _, hWp, -⟩ := proposed_walk_read hB hs
+  obtain ⟨D, ⟨hD, hFD, hDv⟩, hDW⟩ := proposal_read_walk_parent_viable hclean hB hs hagree
+  have hd : d.head = eraseBlock D := by
+    have hm := (AC.proposal_parent_ready (params L) (eraseState L.node.ac) _ L.time
+      (fun _ hX _ hY h => hinj hX hY h) (congrArg (fun x => (x.1.ac, x.2.2)) hprop)).2.2.1
+    refine hinj (hm.elim id fun h => h ▸ AC.erase_F_mem hr) ⟨D, ⟨hD, hFD⟩, rfl⟩ ?_
+    rw [hDW]
+    refine Option.some.inj (Eq.trans ?_ hWp)
+    rw [hBe]
+    change _ = some (Wire.parentRoot ep.genesisRoot it.parent)
+    rw [hpar, FGProjection.Calls.parentRoot_parentRef]
+  have hfg : fgBeforeCall r y i p = (Reads.atCut r y i).node.fg :=
+    hstore.trans (proposalRead_fg_of_pos r y i hs)
+  have hDp : D ∈ (fgBeforeCall r y i p).tree := hstore ▸ hD
+  refine ⟨p, e, o, he, ho, hc, hnext, accepted_proposal_height he hc ?_ hDp (hstore ▸ hDv)
+    (by rw [hfg]; exact hsame D (hfg ▸ hDp)) fun a ha => ?_⟩
+  · rw [hBe]
+    change some (Wire.parentRoot ep.genesisRoot it.parent) = _
+    rw [hpar, FGProjection.Calls.parentRoot_parentRef, hd]
+    rfl
+  · rw [hstore] at ha
+    rw [hBe]
+    change a ∈ it.atts
+    rw [hatts, hd]
+    exact proposalAttestations_subset_erase hD (fun _ hX _ hY h =>
+      (Store.accepted_tree _ _ _ _ hr).2.1.1 hX hY h) a ha
 
 /-- The proposer reads its store while honest, before the horizon. -/
 theorem HonestProposal.readStore {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
@@ -735,18 +433,13 @@ theorem own_proposal_height_index_of_healthy {ep : EpbsParams} {V : Type}
       (fgBeforeCall r y i q).hj < ((fgBeforeCall r y i (q + 1)).σ B.root).h := by
   intro y
   have ht : evtTime r i = slotStart r B.slot := by
-    simp only [evtTime, Model.Run.cutTime, hB.1.1, Model.Event.time, slotStart]
+    exact evtTime_of_getElem hB.1.1
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   have hs := hB.readStore hh.clean.1 (hn := hn)
   have hqf := hh.healthy.quorum hn
   obtain ⟨q, e, -, hq, -, hc, hn, hheight⟩ := own_proposal_height hh.clean hB.1
     (hs.agree hqf.agree hs) (fun _ hw => hs.sameEntryAs hqf.entry hw)
   exact ⟨q, e, ht, hq, hc, hn, hheight⟩
-
-variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-  {r : (epbsSystem ep V).Run} {y : V} {i p : Nat}
-  {e : LogEntry (Family.params (Reads.atCut r y i))} {B : Beacon (Fintype.card V)}
-  {acp₀ : Header (Fintype.card V)}
 
 end Consensus.EpbsGoldilocks
 

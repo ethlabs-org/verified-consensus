@@ -7,24 +7,18 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.OutageCallDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.DomainLine
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.LockComparable
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
@@ -52,52 +46,6 @@ namespace Consensus.EpbsGoldilocks
 open Family Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- Run ancestry restricted to a replayed call frame (the argument of the outage lock carry's
-call extension): a path to a node rooted in the frame, from a node rooted there or from the
-frame's finalized root, is a path of the frame. -/
-private theorem call_extends (clean : CleanRun r)
-    {y : V} {j p : Nat} {e : LogEntry (params (Reads.atCut r y j))}
-    {ℓ : ACLabel (epbsAC (params (Reads.atCut r y j)))}
-    (he : (eventLog r y j)[p]? = some e) (hℓ : e.cut = .ac ℓ) (hj : HonestCut r y (j + 1))
-    {a b : Node} (hb : ∃ B ∈ (eraseFrame ℓ.frame).tree, B.root = b.root)
-    (hab : RunExtends r a b) (source : (∃ B ∈ (eraseFrame ℓ.frame).tree, B.root = a.root) ∨
-      RunExtends r ⟨ℓ.frame.F.root, .pending⟩ a) :
-    Extends (eraseFrame ℓ.frame) a b := by
-  let st := fgBeforeCall r y j p
-  have hr := reachable_fgBeforeCall (r := r) y j p
-  have hf : ℓ.frame = st.toFrame := acCall_frame_eq_replay he hℓ
-  rw [hf] at hb source ⊢
-  have honest {B : Beacon (Fintype.card V)} (hB : B ∈ st.tree) :=
-    store_honest_erased clean.1 hj ((fgBeforeCall_tree_bounds y j p).2 hB)
-  obtain ⟨G, _, hpath⟩ := hab
-  have h := extends_pullback (Φ := ⟨HonestBlocks r, G, ∅⟩)
-    (Ψ := ⟨eraseBlock '' st.tree, eraseBlock st.F, ∅⟩) ?_ ?_ ?_ hpath
-  · have ha : ∃ B ∈ (eraseFrame st.toFrame).tree, B.root = a.root := by
-      rcases source with ha | ⟨F, _, hFa⟩
-      · exact ha
-      obtain ⟨_, ⟨E, hE, rfl⟩, hDr⟩ := h.2
-      have hsub : st.tree ⊆ HonestBlocks r := fun E hE => (honest hE).2 ▸ (honest hE).1
-      obtain ⟨W, hW, hWr, hFW⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩)
-        (honestBlocks_root_inj clean) (hsub (Goldilocks.Store.cache_invariants _ _ _ _ hr).1) hFa
-      have hWE := honestBlocks_root_inj clean hW (hsub hE) (hWr.trans hDr.symm)
-      subst W
-      have hFE := ProtocolBlocks.anc_of_anc_universe hr (honestBlocks_coherent clean) hsub hFW hE
-      exact ⟨eraseBlock E, ⟨E, ⟨hE, hFE⟩, rfl⟩, hDr⟩
-    refine (extends_transport ?_ ?_ ha h.1).1
-    · intro X hX Y hY hXY
-      obtain ⟨X, hX, rfl⟩ := hX
-      obtain ⟨Y, hY, rfl⟩ := hY
-      exact honestBlocks_root_inj clean (honest hX).1 (honest hY.1).1 hXY
-    · rintro _ ⟨X, hX, rfl⟩ _ ⟨Y, hY, rfl⟩ hp
-      exact ⟨Y, ⟨hY, hX.2.tail ⟨hX.1, hY, hp⟩⟩, rfl⟩
-  · rintro X hX _ ⟨Y, hY, rfl⟩ hXY
-    exact honestBlocks_root_inj clean hX (honest hY).1 hXY
-  · rintro _ ⟨Y, hY, rfl⟩ X hX hp
-    obtain ⟨D, hD, hDr⟩ := Store.parent_held hr hY hp
-    exact ⟨D, hD, honestBlocks_root_inj clean (honest hD).1 hX hDr⟩
-  · obtain ⟨_, ⟨B, hB, rfl⟩, hBr⟩ := hb
-    exact ⟨eraseBlock B, ⟨B, hB.1, rfl⟩, hBr⟩
 
 open Classical in
 /-- **The armed node at a logged AC call of the outage.** For a logged AC call of `y` at event
@@ -133,77 +81,43 @@ theorem outage_armed_call_replay (clean : CleanRun r) (hfail : FaultyShort r)
   let st := fgBeforeCall r y j p
   have hr := reachable_fgBeforeCall (r := r) y j p
   have hf : ℓ.frame = st.toFrame := acCall_frame_eq_replay he hc
+  have hΦ : Φ = eraseFrame st.toFrame := congrArg eraseFrame hf
   have hsub : st.tree ⊆ HonestBlocks r := fun _ h =>
     store_subset_honestBlocks clean.1 hj.1 hj.2 ((fgBeforeCall_tree_bounds y j p).2 h)
-  have hFst : st.F ∈ st.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
-  have hFroot : ℓ.frame.F.root = st.F.root := by rw [hf]; rfl
+  have hcoh := honestBlocks_coherent clean
   rcases hF with haF | hFa
   · exact Or.inl haF
-  right
-  rw [hFroot] at hFa
-  -- the lock target's block is held and above the root
+  -- `a`'s block lies between the root and the lock target's block, held by the store
   obtain ⟨X, hX, hXr⟩ := entry_lock_held clean.1 y j p e he _ hx
-  have hinj := honestBlocks_root_inj clean
-  have hcoh := honestBlocks_coherent clean
-  obtain ⟨G, hG, hFx⟩ := runExtends_trans hFa hax
-  obtain ⟨X', hX', hX'r, hFX'⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩) hinj
-    (hsub hFst) hFx
-  obtain rfl : X = X' := (hinj hX' (hsub hX) (hX'r.trans hXr.symm)).symm
-  have hFX := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hFX' hX
-  -- `a`'s block lies between them
-  obtain ⟨G', hG', hFa'⟩ := hFa
-  obtain ⟨Ta, hTa, hTar, hFTa⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G', ∅⟩) hinj
-    (hsub hFst) hFa'
-  obtain ⟨G'', hG'', hax'⟩ := hax
-  have hax'' : Extends ⟨HonestBlocks r, G'', ∅⟩ ⟨Ta.root, a.status⟩ x := by
-    rw [hTar]; exact hax'
-  obtain ⟨X'', hX'', hX''r, hTaX⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G'', ∅⟩) hinj hTa
-    hax''
-  obtain rfl : X = X'' := (hinj hX'' (hsub hX) (hX''r.trans hXr.symm)).symm
-  have hTaX' := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hTaX hX
-  have hTast : Ta ∈ st.tree := anc_mem_left hTaX' hX
-  have hFTa' := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hFTa hTast
-  have haΦ : ∃ B ∈ Φ.tree, B.root = a.root := by
-    rw [show Φ = eraseFrame st.toFrame from congrArg eraseFrame hf]
-    exact ⟨eraseBlock Ta, ⟨Ta, ⟨hTast, hFTa'⟩, rfl⟩, (eraseBlock_root Ta).trans hTar⟩
-  have hxΦ : ∃ B ∈ Φ.tree, B.root = x.root := by
-    rw [show Φ = eraseFrame st.toFrame from congrArg eraseFrame hf]
-    exact ⟨eraseBlock X, ⟨X, ⟨hX, hFX⟩, rfl⟩, (eraseBlock_root X).trans hXr⟩
-  have hFa_run : RunExtends r ⟨ℓ.frame.F.root, .pending⟩ a := by
-    rw [hFroot]; exact ⟨G', hG', hFa'⟩
-  have hFΦ : ∃ B ∈ Φ.tree, B.root = (⟨Φ.F.root, .pending⟩ : Node).root := by
-    refine ⟨Φ.F, ?_, rfl⟩
-    rw [show Φ = eraseFrame st.toFrame from congrArg eraseFrame hf]
-    exact AC.erase_F_mem hr
-  have hΦF : Φ.F.root = ℓ.frame.F.root := eraseBlock_root _
-  have hLocal : Extends Φ ⟨Φ.F.root, .pending⟩ a := by
-    rw [hΦF]
-    exact call_extends clean he hc hj haΦ hFa_run (Or.inr ⟨G', hG', .refl⟩)
+  obtain ⟨T, hT, hTr, hFT⟩ := anc_of_runExtends clean.1 clean.2
+    (hsub (Goldilocks.Store.cache_invariants _ _ _ _ hr).1) (by rw [hf]; rfl) hFa
+  have hTX := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
+    (honest_anc_of_runExtends clean.1 clean.2 hax hT hTr (hsub hX) hXr) hX
+  have hTst : T ∈ st.tree := anc_mem_left hTX hX
+  have hFT' := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hFT hTst
+  have haΦ : ∃ B ∈ Φ.tree, B.root = a.root :=
+    hΦ ▸ ⟨eraseBlock T, ⟨T, ⟨hTst, hFT'⟩, rfl⟩, hTr⟩
+  have hxΦ : ∃ B ∈ Φ.tree, B.root = x.root :=
+    hΦ ▸ ⟨eraseBlock X, ⟨X, ⟨hX, hFT'.trans hTX⟩, rfl⟩, hXr⟩
+  have path {b c : Node} (hb : ∃ B ∈ Φ.tree, B.root = b.root) (hc : ∃ B ∈ Φ.tree, B.root = c.root)
+      (h : RunExtends r b c) : Extends Φ b c := by
+    rw [hΦ] at hb hc ⊢
+    exact frame_extends_of_runExtends (honestBlocks_root_inj clean) hr hsub hb hc h
   -- the domain: viability on the line from the root to `a`'s block
-  have hFrame : Φ = eraseFrame st.toFrame := congrArg eraseFrame hf
-  have hRoot : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) Φ.tree :=
-    hFrame.symm ▸ AC.erase_injOn hr
   have hRooted : ∀ B ∈ Φ.tree, Φ.Anc Φ.F B := by
-    rw [hFrame]
+    rw [hΦ]
     rintro _ ⟨B, hB, rfl⟩
-    have hFB := hB.2
-    clear hB
-    apply anc_erase (Φ := st.toFrame)
-    induction hFB with
-    | refl => exact .refl
-    | tail hFY hYC ih => exact ih.tail ⟨⟨hYC.1, hFY⟩, ⟨hYC.2.1, hFY.tail hYC⟩, hYC.2.2⟩
-  have hbx : eraseBlock Ta ∈ Φ.viableTree Φ.tree :=
-    outage_fg_viable_at_call clean hfail he hc hj hTast hTar hTast hFTa' .refl hrows
-  have hxb : a.root = (eraseBlock Ta).root := ((eraseBlock_root Ta).trans hTar).symm
+    exact anc_erase (Φ := st.toFrame) (Goldilocks.Anc.restrict .refl hB.2)
+  have hT' : eraseBlock T ∈ Φ.viableTree Φ.tree :=
+    outage_fg_viable_at_call clean hfail he hc hj hTst hTr hTst hFT' .refl hrows
   have hReady' : ∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ a →
       ReadyPayload B (eraseState e.acPre).holds (eraseState e.acPre).sampled id := by
     by_cases hxa : a = x
     · exact armed_call_ready clean.1 he hc (hReady hxa)
-    · exact armed_call_ready_below clean.1 he hc
-        (call_extends clean he hc hj hxΦ ⟨G'', hG'', hax'⟩ (Or.inl haΦ)) hxa
-  have hDom := AC.domain_on_line_tree (sp := sp) (A := eraseState e.acPre) hRoot hRooted hbx hxb
-    hReady' (fun hs => hTop hs _ hbx.1 hxb.symm) a .refl
-  exact ⟨hFa_run, hLocal, hDom, hxΦ⟩
+    · exact armed_call_ready_below clean.1 he hc (path haΦ hxΦ hax) hxa
+  exact Or.inr ⟨hFa, path ⟨Φ.F, hΦ ▸ AC.erase_F_mem hr, rfl⟩ haΦ hFa,
+    AC.domain_on_line_tree (hΦ ▸ AC.erase_injOn hr) hRooted hT' hTr.symm hReady'
+      (fun hs => hTop hs _ hT'.1 hTr) a .refl, hxΦ⟩
 
 /-! ### A retargeted lock keeps a FULL target's payload ready
 
@@ -244,19 +158,20 @@ private theorem fullReady_of_domain {Φ : Frame sp.n} {A : State sp.n}
   · obtain rfl : B = C := hR hB.1 hC (hBr.trans hr.symm)
     exact hf hs
 
-private theorem fullReady_of_strict {Φ : Frame sp.n} {A : State sp.n}
+/-- Below a node with a ready payload every node has one: a strict FULL ancestor leaves by a
+FULL edge of the frame. -/
+private theorem fullReady_of_below {Φ : Frame sp.n} {A : State sp.n}
     (hR : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
     (hFP : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ChildBinds B C .full →
       ReadyPayload B A.holds A.sampled id)
-    {x y : Node} (h : Extends Φ x y) (hne : x ≠ y) : FullReadyIn Φ A x := by
+    {x y : Node} (hy : FullReadyIn Φ A y) (h : Extends Φ x y) : FullReadyIn Φ A x := by
+  rcases Relation.ReflTransGen.cases_head h with rfl | ⟨w, ⟨B, hB, hBr, he⟩, -⟩
+  · exact hy
   intro hs C hC hr
-  rcases Relation.ReflTransGen.cases_head h with heq | ⟨w, edge, -⟩
-  · exact absurd heq hne
-  obtain ⟨B', hB', hB'r, e1 | ⟨-, D, hD, -, hbind⟩⟩ := edge
-  · exact absurd e1.1 (by rw [hs]; simp)
-  obtain rfl : B' = C := hR hB' hC (hB'r.trans hr.symm)
-  rw [hs] at hbind
-  exact hFP B' hB' D hD hbind
+  obtain rfl := hR hB hC (hBr.trans hr.symm)
+  rcases he with he | ⟨-, D, hD, -, hbind⟩
+  · exact absurd he.1 (by rw [hs]; simp)
+  · exact hFP B hB D hD (hs ▸ hbind)
 
 private theorem fullReady_of_unlock {Φ : Frame sp.n} {A : State sp.n} {t : Time}
     (hR : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
@@ -267,36 +182,11 @@ private theorem fullReady_of_unlock {Φ : Frame sp.n} {A : State sp.n} {t : Time
   obtain ⟨l₀, hl₀, -, -, -, hk, hd⟩ := AC.unlock_locks hl
   obtain ⟨-, -, -, -, -, -, -, hdom, -⟩ := AC.mem_live hl₀
   have h0 := fullReady_of_domain hR hdom
-  by_cases hs : l₀.slot < batch
+  rcases Nat.lt_or_ge l₀.slot batch with hs | hs
   · rcases hd hs with h | ⟨x, hx, -, hxl, -⟩
     · intro hf; rw [h] at hf; cases hf
-    · rw [hx]
-      by_cases he : x = l₀.target
-      · rw [he]; exact h0
-      · exact fullReady_of_strict hR hFP hxl he
-  · rw [hk (Nat.le_of_not_lt hs)]; exact h0
-
-/-- The HEAD attempt keeps the payload pools. -/
-private theorem tryHead_pools (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
-    (AC.tryHead sp A Φ t self).1.envelopes = A.envelopes ∧
-      (AC.tryHead sp A Φ t self).1.observations = A.observations := by
-  classical
-  unfold AC.tryHead
-  dsimp only
-  have hwe : (AC.walk sp A Φ t false).1.envelopes = A.envelopes := rfl
-  have hwo : (AC.walk sp A Φ t false).1.observations = A.observations := rfl
-  generalize AC.walk sp A Φ t false = w at hwe hwo
-  obtain ⟨U, H, d⟩ := w
-  dsimp only at hwe hwo
-  split
-  · exact ⟨rfl, rfl⟩
-  split
-  · exact ⟨rfl, rfl⟩
-  split
-  · exact ⟨hwe, hwo⟩
-  unfold AC.optimistic AC.record AC.receive
-  dsimp only
-  split <;> split_ifs <;> exact ⟨hwe, hwo⟩
+    · exact fullReady_of_below hR hFP h0 (hx ▸ hxl)
+  · rw [hk hs]; exact h0
 
 /-- **A lock after a HEAD attempt, of another slot than the attempt's, is an old lock or has a
 FULL target ready in the attempt's input pools.** -/
@@ -306,50 +196,11 @@ private theorem tryHead_ready {Φ : Frame sp.n} {A : State sp.n} {t : Time}
       ReadyPayload B A.holds A.sampled id)
     (self : Fin sp.n) {l : Lock} (hl : l ∈ (AC.tryHead sp A Φ t self).1.locks)
     (hs : l.slot ≠ sp.slot t) : l ∈ A.locks ∨ FullReadyIn Φ A l.target := by
-  classical
-  unfold AC.tryHead at hl
-  dsimp only at hl
-  split at hl
-  · exact Or.inl hl
-  have hw := AC.walk_locks (sp := sp) (A := A) (Φ := Φ) (t := t) false false
-  have hwe : (AC.walk sp A Φ t false).1.envelopes = A.envelopes := rfl
-  have hwo : (AC.walk sp A Φ t false).1.observations = A.observations := rfl
-  generalize AC.walk sp A Φ t false = w at hl hw hwe hwo
-  obtain ⟨U, H, d⟩ := w
-  simp only [Bool.false_eq_true, ↓reduceIte] at hw
-  dsimp only at hl hwe hwo
-  split at hl
-  · exact Or.inl hl
-  split at hl
-  · exact Or.inr (fullReady_of_unlock (t := t) hR hFP (hw ▸ hl))
-  rcases AC.optimistic_locks hl with h | h | h
-  · refine Or.inr (fullReady_of_unlock (t := t) (V := AC.views sp A Φ t false)
-      (batch := sp.slot t - 1) hR hFP ?_)
-    rw [(AC.receive_locks _).1] at h
-    rw [← hw]; exact h
-  · obtain ⟨-, -, -, -, -, -, -, hdom, -⟩ := AC.mem_live h
-    exact Or.inr ((fullReady_of_domain hR hdom).of_pools (by
-      unfold AC.receive; exact hwe.symm) (by unfold AC.receive; exact hwo.symm))
-  · exact absurd h.1 hs
-
-private theorem optimistic_pools (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).envelopes = A.envelopes ∧
-      (AC.optimistic sp A Φ t).observations = A.observations := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> exact ⟨rfl, rfl⟩
-
-/-- A lock of the optimistic step's output, of another slot than the step's, is an old lock or
-has a FULL target ready in the step's input pools. -/
-private theorem optimistic_ready {Φ : Frame sp.n} {A : State sp.n} {t : Time}
-    (hR : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {l : Lock}
-    (hl : l ∈ (AC.optimistic sp A Φ t).locks) (hs : l.slot ≠ sp.slot t) :
-    l ∈ A.locks ∨ FullReadyIn Φ A l.target := by
-  rcases AC.optimistic_locks hl with h | h | h
+  rcases AC.tryHead_locks self hl with h | ⟨U, hU, h | h | h⟩
   · exact Or.inl h
-  · obtain ⟨-, -, -, -, -, -, -, hdom, -⟩ := AC.mem_live h
-    exact Or.inr (fullReady_of_domain hR hdom)
+  · exact Or.inr (fullReady_of_unlock hR hFP (hU ▸ h))
+  · obtain ⟨l₀, h₀, -, -, -, -, -, -, hx⟩ := AC.mem_live h
+    exact Or.inr (fullReady_of_below hR hFP (fullReady_of_unlock hR hFP (hU ▸ h₀)) hx)
   · exact absurd h.1 hs
 
 /-- **An AC step keeps a FULL lock target's payload ready** for the locks of a slot `σ` other
@@ -374,13 +225,29 @@ theorem step_keeps_ready_target_of_tick (self : Fin sp.n) (c : (epbsAC sp).Call)
   by_cases hres : c = .restart
   · subst hres
     exact (hpre l hl hls).of_pools rfl rfl
-  have grow : ∀ {A : State sp.n}, (∀ y ∈ A.envelopes, y ∈ pre.envelopes) →
-      (∀ y ∈ A.observations, y ∈ pre.observations) →
-      FullReadyIn Φ A l.target → FullReadyIn Φ out.1 l.target := fun he ho h =>
-    h.mono (fun y hy => (AC.envelopes_step pre Ψ t self c hres).1 y (he y hy))
-      (fun y hy => AC.obs_step pre Ψ t self c hres y (ho y hy))
-  have old : l ∈ pre.locks → FullReadyIn Φ out.1 l.target := fun h =>
-    grow (fun _ h => h) (fun _ h => h) (hpre l h hls)
+  have keepE := (AC.envelopes_step pre Ψ t self c hres).1
+  have keepO := AC.obs_step pre Ψ t self c hres
+  have old (h : l ∈ pre.locks) : FullReadyIn Φ out.1 l.target := (hpre l h hls).mono keepE keepO
+  -- a message or block call: an optimistic step and a HEAD attempt on the updated state
+  have update (R : State sp.n) (hRl : R.locks = pre.locks)
+      (hout : out.1 = (AC.tryHead sp (AC.optimistic sp R Φ t) Φ t self).1) :
+      FullReadyIn Φ out.1 l.target := by
+    let A' := AC.optimistic sp R Φ t
+    have he : out.1.envelopes = A'.envelopes := by rw [hout, tryHead_envelopes]
+    have ho : out.1.observations = A'.observations := by rw [hout, tryHead_observations]
+    have hFP' : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ChildBinds B C .full →
+        ReadyPayload B A'.holds A'.sampled id := fun B hB C hC hb =>
+      readyPayload_mono (hFP B hB C hC hb) (fun y hy => he ▸ keepE y hy)
+        fun y hy => ho ▸ keepO y hy
+    rw [hout] at hl
+    rcases tryHead_ready hR hFP' self hl hs with h | h
+    · rcases AC.optimistic_locks h with h | h | h
+      · exact old (hRl ▸ h)
+      · obtain ⟨-, -, -, -, -, -, -, hdom, -⟩ := AC.mem_live h
+        exact (fullReady_of_domain hR hdom).of_pools (he.trans (optimistic_envelopes ..))
+          (ho.trans (optimistic_observations ..))
+      · exact absurd h.1 hs
+    · exact h.of_pools he ho
   cases c with
   | tick =>
     change l ∈ (AC.tick sp (eraseState pre) Φ t self).1.locks at hl
@@ -388,11 +255,11 @@ theorem step_keeps_ready_target_of_tick (self : Fin sp.n) (c : (epbsAC sp).Call)
     · exact old h
     · rcases tryHead_ready (A := eraseState pre) hR hFP self h hs with h | h
       · exact old h
-      · exact grow (fun _ h => h) (fun _ h => h) h
+      · exact h.mono keepE keepO
     · rcases AC.regular_locks_mem h with h | h | h
       · exact old h
       · obtain ⟨-, -, -, -, -, -, -, hdom, -⟩ := AC.mem_live h
-        exact grow (fun _ h => h) (fun _ h => h) (fullReady_of_domain hR hdom)
+        exact (fullReady_of_domain hR hdom).mono keepE keepO
       · exact absurd ht (hreg (by omega) rfl)
   | proposal =>
     change l ∈ (AC.proposal sp (eraseState pre) Φ t).1.locks at hl
@@ -400,56 +267,8 @@ theorem step_keeps_ready_target_of_tick (self : Fin sp.n) (c : (epbsAC sp).Call)
     exact old hl
   | toFG => exact old hl
   | restart => exact absurd rfl hres
-  | message m =>
-    let R := AC.receive sp (eraseState pre) t m
-    let A' := AC.optimistic sp R Φ t
-    change l ∈ (AC.tryHead sp A' Φ t self).1.locks at hl
-    have hout : out.1 = (AC.tryHead sp A' Φ t self).1 := rfl
-    have hpA : A'.envelopes = R.envelopes ∧ A'.observations = R.observations :=
-      optimistic_pools R Φ t
-    have hpO := tryHead_pools A' Φ t self
-    have toOut : ∀ {A : State sp.n}, A.envelopes = R.envelopes → A.observations = R.observations →
-        FullReadyIn Φ A l.target → FullReadyIn Φ out.1 l.target := fun he ho h =>
-      h.of_pools (by rw [hout, hpO.1, hpA.1, he]) (by rw [hout, hpO.2, hpA.2, ho])
-    have hFP' : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ChildBinds B C .full →
-        ReadyPayload B A'.holds A'.sampled id := fun B hB C hC hb =>
-      readyPayload_mono (hFP B hB C hC hb)
-        (fun y hy => by
-          have := (AC.envelopes_step pre Ψ t self (.message m) hres).1 y hy
-          rw [show out.1.envelopes = A'.envelopes from hout ▸ hpO.1] at this; exact this)
-        (fun y hy => by
-          have := AC.obs_step pre Ψ t self (.message m) hres y hy
-          rw [show out.1.observations = A'.observations from hout ▸ hpO.2] at this; exact this)
-    rcases tryHead_ready (A := A') hR hFP' self hl hs with h | h
-    · rcases optimistic_ready (A := R) hR h hs with h | h
-      · rw [(AC.receive_locks m).1] at h; exact old h
-      · exact toOut rfl rfl h
-    · exact toOut hpA.1 hpA.2 h
-  | block B =>
-    let U : State sp.n := if ∃ C u, (C, u) ∈ (eraseState pre).blocks ∧
-        C.root = (eraseBlock B).root then eraseState pre
-      else {eraseState pre with blocks := (eraseBlock B, t) :: (eraseState pre).blocks}
-    let A' := AC.optimistic sp U Φ t
-    change l ∈ (AC.tryHead sp A' Φ t self).1.locks at hl
-    have hout : out.1 = (AC.tryHead sp A' Φ t self).1 := rfl
-    have hU : U.envelopes = pre.envelopes ∧ U.observations = pre.observations := by
-      dsimp only [U]; split <;> exact ⟨rfl, rfl⟩
-    have hUl : U.locks = pre.locks := by dsimp only [U]; split <;> rfl
-    have hpA := optimistic_pools U Φ t
-    have hpO := tryHead_pools A' Φ t self
-    have toOut : ∀ {A : State sp.n}, A.envelopes = pre.envelopes →
-        A.observations = pre.observations →
-        FullReadyIn Φ A l.target → FullReadyIn Φ out.1 l.target := fun he ho h =>
-      h.of_pools (by rw [hout, hpO.1, hpA.1, hU.1, he]) (by rw [hout, hpO.2, hpA.2, hU.2, ho])
-    have hFP' : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ChildBinds B C .full →
-        ReadyPayload B A'.holds A'.sampled id := fun B' hB C hC hb =>
-      (hFP B' hB C hC hb).elim fun P ⟨⟨u, hu⟩, hbd, ⟨w, hw⟩⟩ =>
-        ⟨P, ⟨u, by rw [hpA.1, hU.1]; exact hu⟩, hbd, ⟨w, by rw [hpA.2, hU.2]; exact hw⟩⟩
-    rcases tryHead_ready (A := A') hR hFP' self hl hs with h | h
-    · rcases optimistic_ready (A := U) hR h hs with h | h
-      · rw [hUl] at h; exact old h
-      · exact toOut hU.1 hU.2 h
-    · exact toOut (hpA.1.trans hU.1) (hpA.2.trans hU.2) h
+  | message m => exact update (AC.receive sp (eraseState pre) t m) (AC.receive_locks m).1 rfl
+  | block B => exact update _ (by split <;> rfl) rfl
 
 end ReadyTarget
 
@@ -468,22 +287,15 @@ theorem entry_keeps_ready_target_of_tick (hv : (epbsSystem ep V).Valid r) {y : V
     ∀ l ∈ e.acPost.locks, l.slot = σ → FullReadyIn (eraseFrame ℓ.frame) e.acPost l.target := by
   obtain ⟨self, hstep⟩ := eventLog_ac_step r hv (List.mem_of_getElem? he) hc
   have hr := reachable_fgBeforeCall (r := r) y j p
-  have hf : ℓ.frame = (fgBeforeCall r y j p).toFrame := acCall_frame_eq_replay he hc
   have hΦ : eraseFrame ℓ.frame = eraseFrame (fgBeforeCall r y j p).toFrame :=
-    congrArg eraseFrame hf
-  have hR : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (eraseFrame ℓ.frame).tree := by
-    rw [hΦ]; exact AC.erase_injOn hr
+    congrArg eraseFrame (acCall_frame_eq_replay he hc)
   have hFP : ∀ B ∈ (eraseFrame ℓ.frame).tree, ∀ C ∈ (eraseFrame ℓ.frame).tree,
       ChildBinds B C .full → ReadyPayload B e.acPre.holds e.acPre.sampled id := by
-    intro B hB C hC hbind
-    obtain ⟨Bs, hBs, rfl⟩ : ∃ Bs ∈ (fgBeforeCall r y j p).toFrame.tree, eraseBlock Bs = B := by
-      rw [hΦ] at hB; exact hB
-    obtain ⟨Cs, hCs, rfl⟩ : ∃ Cs ∈ (fgBeforeCall r y j p).toFrame.tree, eraseBlock Cs = C := by
-      rw [hΦ] at hC; exact hC
-    have hbind' : ChildBinds Bs Cs .full := hbind
-    exact readyPayload_erase (precall_full_ready hv he hBs.1 hCs.1 hbind'.1 hbind'.2.2)
+    rw [hΦ]
+    rintro _ ⟨B, hB, rfl⟩ _ ⟨C, hC, rfl⟩ hbind
+    exact readyPayload_erase (precall_full_ready hv he hB.1 hC.1 hbind.1 hbind.2.2)
   have h := step_keeps_ready_target_of_tick (pre := e.acPre) (Ψ := ℓ.frame) (t := evtTime r j)
-    self ℓ.call hR hFP hσ hreg hpre
+    self ℓ.call (hΦ ▸ AC.erase_injOn hr) hFP hσ hreg hpre
   rw [hstep] at h
   exact h
 

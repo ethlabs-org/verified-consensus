@@ -457,27 +457,11 @@ theorem dutyStepLog_propose_index (y : V) (nd : EngineNode ep E) (s : Nat) {q : 
   have := recordOwnLog_block_index hq' ho hc
   omega
 
-/-- The log of running duties `d :: ds` is `d`'s log, then the rest's (as `Healing/Reset/Seed`). -/
+/-- The log of running duties `d :: ds` is `d`'s log, then the rest's (`runDutiesLog_cons`). -/
 theorem runDutiesLog_cons' (y : V) (nd : EngineNode ep E) (d : Duty) (ds : List Duty) :
     (runDutiesLog ρ y nd (d :: ds)).2 =
-      (dutyStepLog ρ y nd d).2 ++ (runDutiesLog ρ y (dutyStepLog ρ y nd d).1.1 ds).2 := by
-  unfold runDutiesLog
-  rw [foldLog_cons]
-  dsimp only
-  let f (n : EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) (d : Duty) :
-      (EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) ×
-        List (LogEntry (params nd.st)) :=
-    let a := dutyStepLog ρ y n.1 d
-    ((a.1.1, n.2 ++ a.1.2), a.2)
-  have h (u : EngineNode ep E) (pre post : List (Model.protoOf (epbsFamily ep) E).Object) :
-      (foldLog f (u, pre ++ post) ds).2 = (foldLog f (u, post) ds).2 := by
-    induction ds generalizing u pre post with
-    | nil => rfl
-    | cons d ds ih => simp only [foldLog_cons, f, List.append_assoc, ih]
-  have h2 := h (dutyStepLog ρ y nd d).1.1 (dutyStepLog ρ y nd d).1.2 []
-  rw [List.append_nil] at h2
-  rw [List.nil_append]
-  exact congrArg _ h2
+      (dutyStepLog ρ y nd d).2 ++ (runDutiesLog ρ y (dutyStepLog ρ y nd d).1.1 ds).2 :=
+  congrArg Prod.snd (runDutiesLog_cons ρ y nd d ds)
 
 theorem runDutiesLog_cons_mem {y : V} {nd : EngineNode ep E} {d : Duty} {ds : List Duty} {e}
     (he : e ∈ (runDutiesLog ρ y nd (d :: ds)).2) :

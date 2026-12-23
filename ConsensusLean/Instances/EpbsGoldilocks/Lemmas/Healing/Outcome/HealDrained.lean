@@ -6,13 +6,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalParent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ParentHighRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalParentLineRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.AfterReset
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedOpening
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.OpeningRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Healing after the reset in a drained run
@@ -56,25 +56,6 @@ def AdjacentViews (r : (epbsSystem ep V).Run) (u : Nat) (z : Time) : Prop :=
             Tally.walkDomain = some (x, d) →
             Extends Φ ⟨B.root, .pending⟩ x ∨ Extends Φ x ⟨B.root, .pending⟩)
 
-/-- **`heal_after_reset_of_proposal_views` with the HEAD targets given directly**: the honest
-HEADs of a post-drain proposal's slot target it, in place of the deadline casts. -/
-theorem heal_after_reset_of_heads_views {g a z : Time} {u : Nat}
-    (hd : DrainedFrom r g rh a u z) (hclean : CleanRun r)
-    (transfer : ShortHorizonParentTransfer r g rh a z)
-    (heads : ∀ i B, HonestProposal r i B → u ≤ B.slot →
-      slotStart r B.slot + 6 * r.1.ΔAC ≤ z → HeadsTargetProposal r B)
-    (adjacentViews : AdjacentViews r u z) : HealedFrom r u z := by
-  apply heal_after_reset_of_short_horizon hd hclean transfer
-  intro i j B C hB hC hu hslot hz p e he hc
-  have hΔ := r.1.ΔAC_pos
-  have hmono : slotStart r B.slot ≤ slotStart r C.slot :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega)) (by linarith)
-  have hheads := headsTargetProposal_iff.mp (heads i B hB hu (by linarith))
-  obtain ⟨P, hP, hpar, hBP, _⟩ := adjacent_parent_of_heads_target hclean hd hC hslot hu
-    (by linarith) (fun b k hb hs _ => hheads b k hb hs) he hc
-    (adjacentViews i j B C hB hC hu hslot hz p e he hc)
-  exact ⟨P, hP, hpar, hBP⟩
-
 open Goldilocks Family in
 /-- **The adjacent proposal views in a drained run.** The gap-one analogue of
 `finalGapTwoInputs_of_heads`, with the earlier proposal `B` as its own carrier and the
@@ -104,78 +85,44 @@ theorem adjacentViews_of_drained {g a z : Time} {u : Nat} (hclean : CleanRun r)
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
   have hsb := slotBallotsAbove_of_heads hv hnc hB hpos hHT
   have high := highAt_proposal_of_drained hv hnc hd hB hu (by linarith)
-  have hj := (List.getElem?_eq_some_iff.mp hC.1.1).1
-  have htime := proposed_evtTime hC.1
+  have hcall := isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1
   have hclose : slotStart r (B.slot + 1) + 2 * r.1.ΔAC ≤ z := by rw [← hslot]; linarith
   have lines : ∀ l n, n ≤ j →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root B.root := fun l n hn hl =>
     highLock_rootsComparable_of_drained_heads hv hnc hd hB hu hHT hclose hl
-      (by omega) ((cutTime_le hv (by omega) (Nat.succ_le_of_lt hj)).trans
-        (by change evtTime r j ≤ z; rw [htime]; exact hzC))
-  have hg : g ≤ slotStart r B.slot := (gst_le_of_drained hd).trans
-    (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega))
-      (Int.mul_nonneg (by decide) hΔ.le))
+      (by have := hcall.1; omega) ((cutTime_le hv (by omega) (Nat.succ_le_of_lt hcall.1)).trans
+        ((proposed_evtTime hC.1).trans_le hzC))
   have hg1 : g ≤ 4 * r.1.ΔAC * (B.slot - 1 : Nat) := (gst_le_of_drained hd).trans
     (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega))
       (Int.mul_nonneg (by decide) hΔ.le))
-  have hfg : L.node.fg = (Reads.atCut r y j).node.fg := by
-    change (proposalRead ep r j y (slotStart r C.slot)).node.fg = _
-    rw [hslot]
-    exact proposalRead_fg_eq_atCut r y j B.slot
+  have hg : g ≤ slotStart r B.slot := hg1.trans
+    (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.sub_le ..)) (by linarith))
+  have hfg : L.node.fg = (Reads.atCut r y j).node.fg := proposalRead_fg_of_pos r y j (by omega)
   have half := committeeHonestHalf_of_healthy_gst hv hd.healthy hg
-  have emits := honest_seat_casts hv hd.le_horizon hd.healthy.awake B.slot hpos hg1
-    (by simp only [slotStart] at hstep hz; linarith)
-  -- an honest seat's HEAD of slot `B.slot`
-  have hsy : slotStart r B.slot ≤ r.2.horizon := by
-    have := hd.le_horizon; linarith
-  have bad := committeeHonestHalf_iff.mp half B.slot le_rfl hsy
-  let seats := r.2.sel (.c1 B.slot)
-  let honest := fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
-  let H := seats.filter honest
-  have size := hv.selValid (.c1 B.slot)
-  change seats.card = min ep.headSeats (Fintype.card V) at size
-  have hcard := Finset.card_filter_add_card_filter_not (s := seats) honest
-  have majority : seats.card < 2 * H.card := by
-    change 2 * (seats.filter fun k => ¬ honest k).card < min (Fintype.card V) ep.headSeats at bad
-    rw [Nat.min_comm, ← size] at bad
-    change seats.card < 2 * (seats.filter honest).card
-    omega
-  have casts : ∀ k ∈ H, honest k ∧ ∃ b i, b.signer = k ∧ b.slot = B.slot ∧ EmittedAt r b i ∧
-      RunExtends r ⟨B.root, .pending⟩ b.target := by
-    intro k hk
-    obtain ⟨hseat, hh⟩ := Finset.mem_filter.mp hk
-    obtain ⟨b, i, hb, hkey, bs⟩ := emits k hseat hh
-    exact ⟨hh, b, i, hkey, bs, hb, nextBallotsAbove_iff.mp hsb b i hb
-      (hkey.symm ▸ hh) (hkey.symm ▸ hseat) bs⟩
+  obtain ⟨H, hH, majority, casts⟩ := opening_directional_majority ⟨hv, hnc⟩ hd hBH hpos hg1
+    (by linarith) (fun b i he hs _ => headsTargetProposal_iff.mp hHT b i he hs)
   obtain ⟨k, hk⟩ := Finset.card_pos.mp (show 0 < H.card by omega)
   obtain ⟨-, b, ib, -, hbs, hb, hdir⟩ := casts k hk
   rcases final_seed_viable_or_below_floor_of_lines (hd.run ⟨hv, hnc⟩)
       hd hBH high hC hslot hg hzC hb hbs hdir lines he with hfloor | viable
   · exact Or.inl hfloor
-  have hcall := isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1
   have votes := proposal_votes_of_emitted_casts ⟨hv, hnc⟩ hd hC hslot hg hzC hcall H
     hfg viable casts
-  have hΦ : Φ = eraseFrame (Node.frame (Reads.atCut r y j).node) := by
-    change eraseFrame L.node.fg.toFrame = _
-    rw [hfg]
-    rfl
   obtain ⟨_, hR, _, hF, _⟩ := frame_wellFormed_atCut r y j
-  have hroots : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) Φ.tree := by
-    rw [hΦ]; exact hR
-  have floor : Extends Φ ⟨Φ.F.root, .pending⟩ ⟨B.root, .pending⟩ := by
-    rw [hΦ]
-    exact hF _ ⟨eraseBlock B, hΦ ▸ ⟨B, viable.1, rfl⟩, rfl⟩
+  rw [show eraseFrame (Node.frame (Reads.atCut r y j).node) = Φ from
+    congrArg (fun st => eraseFrame (Store.toFrame st)) hfg.symm] at hR hF
   have hmajority : (params L).committeeSize ≤ 2 * H.card := by
     change min (Fintype.card V) ep.headSeats ≤ 2 * H.card
-    rw [Nat.min_comm, ← size]
+    rw [← Compat.headCommittee_card hv B.slot]
     exact majority.le
   have hslotL : (params L).slot (slotStart r C.slot) = B.slot + 1 :=
     congrArg (slotStart r) hslot ▸ Consensus.EpbsGoldilocks.Family.slot_slotStart L B.slot
   have recent := final_recent_lock_comparable_of_next_ballots ⟨hv, hnc⟩ hC hslot half
     (fun b i hb hh hseat hbs => nextBallotsAbove_iff.mp hsb b i hb hh hseat hbs) viable.1
   refine Or.inr ⟨viable, ?_⟩
-  refine proposer_anchor_of_directional_votes hroots floor H hmajority (fun k hk => ?_) ?_
+  refine proposer_anchor_of_directional_votes hR (hF _ ⟨eraseBlock B, ⟨B, viable.1, rfl⟩, rfl⟩) H
+    hmajority (fun k hk => ?_) ?_
   · obtain ⟨b, held, key, support, path, _⟩ := votes k hk
     exact ⟨b, support, held, key, path⟩
   · intro l hl hls
@@ -191,20 +138,23 @@ theorem heal_after_reset_of_drained (r : (epbsSystem ep V).Run) (g : Time) (rh :
     (a : Time) (u : Nat) (z : Time)
     (hclean : CleanRun r) (hd : DrainedFrom r g rh a u z) :
     HealedFrom r u z := by
-  have hΔ := r.1.ΔAC_pos
   have heads : ∀ u i (C : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
       HonestProposal r i C → u ≤ C.slot → slotStart r C.slot + 6 * r.1.ΔAC ≤ z →
-      HeadsTargetProposal r C := by
-    intro u i C run hd' hC hu hz
+      HeadsTargetProposal r C := fun u i C run hd' hC hu hz =>
     have : Nonempty V := ⟨r.2.key C.proposer⟩
-    obtain ⟨⟨hv, hnc⟩, -⟩ := run
-    exact heads_target_proposal_of_drained hv hnc hd' hC hu (by linarith)
-  have run : RunHealthy r g := (hd.run hclean)
-  exact heal_after_reset_of_heads_views hd hclean
+    heads_target_proposal_of_drained run.clean.1 run.clean.2 hd' hC hu
+      (by linarith [r.1.ΔAC_pos])
+  refine heal_after_reset_of_short_horizon hd hclean
     (finalParentTransfer_of_line r (finalGapTwoInputs_of_heads heads)
-      (finalParentLine_of_heads heads))
-    (fun i B hB hu hz => heads u i B run hd hB hu hz)
-    (adjacentViews_of_drained hclean hd)
+      (finalParentLine_of_heads heads)) fun i j B C hB hC hu hslot hz p e he hc => ?_
+  have hΔ := r.1.ΔAC_pos
+  have hmono : slotStart r B.slot ≤ slotStart r C.slot :=
+    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega)) (by linarith)
+  obtain ⟨P, hP, hpar, hBP, _⟩ := adjacent_parent_of_heads_target hclean hd hC hslot hu
+    (by linarith) (fun b k hb hs _ =>
+      headsTargetProposal_iff.mp (heads u i B (hd.run hclean) hd hB hu (by linarith)) b k hb hs)
+    he hc (adjacentViews_of_drained hclean hd i j B C hB hC hu hslot hz p e he hc)
+  exact ⟨P, hP, hpar, hBP⟩
 
 /-- **`HealthyReadPoint.proposal` in a clean, admissible run**, with no named input and without
 the healed field. The opening's honest HEADs are unanimous (`openingHeadUnanimous_of_drained`),

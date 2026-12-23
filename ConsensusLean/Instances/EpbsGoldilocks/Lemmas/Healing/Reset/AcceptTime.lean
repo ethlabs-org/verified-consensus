@@ -2,15 +2,9 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Engine
-import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
@@ -23,14 +17,6 @@ the node's clock, and the clock of an engine event is the event's time. -/
 namespace Consensus.EpbsGoldilocks
 
 open Goldilocks Family Wire Model
-
-theorem foldLog_cons {α β γ : Type} (f : β → α → β × List γ) (b : β) (x : α)
-    (xs : List α) :
-    CallLog.foldLog f b (x :: xs) =
-      ((CallLog.foldLog f (f b x).1 xs).1, (f b x).2 ++ (CallLog.foldLog f (f b x).1 xs).2) := by
-  conv_lhs => unfold CallLog.foldLog
-  rw [List.foldl_cons]
-  exact CallLog.foldl_log_acc f xs _ _
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 

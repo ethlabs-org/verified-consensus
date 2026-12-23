@@ -4,18 +4,14 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Close
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastAnchorNode
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderOld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderWindowNode
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.RestartBound
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
@@ -23,8 +19,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticCastCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReadMajority
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeight
@@ -33,14 +32,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
-import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The node read after a regular close -/
@@ -53,137 +49,7 @@ variable {rh : Nat}
 
 open Family Model
 
-variable {ep : EpbsParams} {p : Public}
-
-private abbrev closeFields (L : Local ep p) : List Lock × Consensus.EpbsGoldilocks.Node × Time :=
-  (L.node.ac.locks, L.node.ac.latestConfirmed, L.time)
-
-private theorem late_head_record {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (Φ : Frame sp.n) (k : Fin sp.n) {t : Time}
-    (ht : sp.ts (sp.slot t) + 2 * sp.Δ ≤ t) :
-    (AC.tryHead sp (AC.optimistic sp A Φ t) Φ t k).1.latestConfirmed = A.latestConfirmed := by
-  have hΔ := sp.toParams.hΔ
-  have hhead : sp.ts (sp.slot t) + sp.Δ < t := by linarith
-  have hopt : ¬ t < sp.ts (sp.slot t) + 2 * sp.Δ := not_lt.mpr ht
-  simp [AC.tryHead, AC.optimistic, Confirmation.optimisticSelect, hhead, hopt]
-
-private theorem late_message_record {sp : Goldilocks.AC.ACParams}
-    (nd : Goldilocks.NodeState (epbsAC sp)) (k : Fin sp.n) (m : Message sp.n)
-    {t : Time} (ht : sp.ts (sp.slot t) + 2 * sp.Δ ≤ t) :
-    (Goldilocks.Node.onMessage k nd t m).1.ac.latestConfirmed = nd.ac.latestConfirmed := by
-  let Φ := eraseFrame (Goldilocks.Node.frame nd)
-  change (AC.tryHead sp (AC.optimistic sp (AC.receive sp (eraseState nd.ac) t m) Φ t)
-    Φ t k).1.latestConfirmed = _
-  rw [late_head_record _ _ _ ht]
-  exact (AC.receive_locks m).2
-
-private theorem late_block_record {sp : Goldilocks.AC.ACParams}
-    (nd : Goldilocks.NodeState (epbsAC sp)) (k : Fin sp.n) (B : Beacon sp.n)
-    {t : Time} (ht : sp.ts (sp.slot t) + 2 * sp.Δ ≤ t) :
-    (Goldilocks.Node.onBlock k nd t B).1.ac.latestConfirmed = nd.ac.latestConfirmed := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · rfl
-  split
-  · rfl
-  rename_i fg hfg
-  let Φ := eraseFrame (Goldilocks.Node.frame {nd with fg := fg})
-  let A := eraseState nd.ac
-  let C := eraseBlock B
-  let U := if ∃ D u, (D,u) ∈ A.blocks ∧ D.root = C.root then A else
-    {A with blocks := (C,t) :: A.blocks}
-  change (AC.tryHead sp (AC.optimistic sp U Φ t) Φ t k).1.latestConfirmed = _
-  rw [late_head_record _ _ _ ht]
-  unfold U
-  split <;> rfl
-
-/-- After the support cutoff, no step of handling an object writes a lock or the record. -/
-private theorem late_fields_inv {c} : LocalInv (ep := ep) (p := p) AnyObj fun L =>
-    (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time ∧ closeFields L = c where
-  pending _ _ _ := trivial
-  step {L _ _} s h := by
-    cases s with
-    | message o m =>
-      exact ⟨h.1, .trans (b := closeFields L)
-        (Prod.ext (CallLog.late_message_locks L.node L.key m h.1)
-          (Prod.ext (late_message_record L.node L.key m h.1) rfl)) h.2⟩
-    | block o ds B d =>
-      exact ⟨h.1, .trans (b := closeFields L)
-        (Prod.ext (CallLog.late_block_locks (declared L d).node L.key B h.1)
-          (Prod.ext (late_block_record (declared L d).node L.key B h.1) rfl)) h.2⟩
-    | _ => exact h
-
-private theorem late_recordOwn_fields (L : Local ep p) (o : Wire.Object p.n) (ds)
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (recordOwn L o ds) = closeFields L :=
-  (late_fields_inv.recordAny ⟨ht, rfl⟩).2
-
-private theorem late_act_fields (L : Local ep p) (d : Duty)
-    (hd : (∀ t, d ≠ .tick t) ∧ (∀ t, d = .receive t → t = L.time))
-    (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    closeFields (act L d).1 = closeFields L := by
-  classical
-  cases d with
-  | tick t => exact (hd.1 t rfl).elim
-  | retry => exact (late_fields_inv.retry _ ⟨ht, rfl⟩).2
-  | release => exact (late_fields_inv.release ⟨ht, rfl⟩).2
-  | offer s => unfold act; dsimp only; split <;> rfl
-  | propose s =>
-    unfold act
-    dsimp only
-    split <;> (
-      change ((AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.locks,
-        (AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.latestConfirmed, L.time) = _
-      unfold AC.proposal
-      dsimp only
-      split <;> rfl)
-  | attest =>
-    unfold act
-    dsimp only
-    split
-    · rfl
-    · split
-      · rfl
-      · split <;> rfl
-  | receive t =>
-    obtain rfl := hd.2 t rfl
-    exact (late_fields_inv.receive (L := {L with inbox := []}) ⟨ht, rfl⟩
-      fun _ _ _ _ => trivial).2
-
-private theorem tick_regular_tally {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
-    {t : Time} {s : Nat} (self : Fin sp.n) (hjoin : AC.joined sp A t)
-    (hslot : sp.slot t = s + 1) (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ) :
-    let D := {A.headView Φ s ⊤ with support := (A.headView Φ s
-      (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support}
-    let q : Tally sp.n := ⟨.regular, Φ, t, s, D, none, none, none⟩
-    ∃ qs, (AC.tick sp A Φ t self).1.tallies = qs ++ A.tallies ∧ q ∈ qs := by
-  classical
-  intro D q
-  have hr : (AC.regular sp A Φ t s).tallies = q :: A.tallies := by
-    unfold AC.regular
-    dsimp only
-    split
-    · rfl
-    · split
-      · rfl
-      · unfold AC.record
-        dsimp only
-        split <;> rfl
-  have hΔ := sp.toParams.hΔ
-  have hhead : t ≠ sp.ts (sp.slot t) + sp.Δ := by intro e; linarith
-  unfold AC.tick
-  rw [ite_eq_right (not_not_intro hjoin), ite_eq_right hhead, ite_eq_left ht, hslot]
-  simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
-  split
-  · obtain ⟨q', hq'⟩ : ∃ q', (AC.walk sp (AC.regular sp A Φ t s) Φ t false true).1.tallies =
-        q' :: (AC.regular sp A Φ t s).tallies := ⟨_, rfl⟩
-    refine ⟨[q', q], ?_, by simp⟩
-    change (AC.walk sp (AC.regular sp A Φ t s) Φ t false true).1.tallies = _
-    rw [hq', hr]; rfl
-  · exact ⟨[q], hr, by simp⟩
+variable {ep : EpbsParams}
 
 private theorem headView_input {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
     (u : Goldilocks.AC.ETime) (input : _) :
@@ -215,98 +81,7 @@ private theorem regular_input_fields {sp : Goldilocks.AC.ACParams} (A : State sp
 
 variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-set_option linter.unusedSectionVars false in
-private theorem close_releaseAll (v : V) (nd : CallLog.EngineNode ep r.1) cs
-    {t : Time} {fs : List Lock × Consensus.EpbsGoldilocks.Node × Time}
-    (h : closeFields nd.st = fs) (hf : fs.2.2 = t)
-    (ht : (params nd.st).ts ((params nd.st).slot t) + 2 * (params nd.st).Δ ≤ t) :
-    closeFields (releaseAll (protoOf (epbsFamily ep) r.1) r.2.hash (r.2.ownKey v) nd cs).1.st =
-      fs := by
-  refine releaseAll_invariant (P := protoOf (epbsFamily ep) r.1)
-    (fun L => closeFields L = fs) _ _ _ _ ?_ h
-  intro L o ds _ hL
-  have htime : L.time = t := (congrArg (Prod.snd ∘ Prod.snd) hL).trans hf
-  exact (late_recordOwn_fields L o ds (by rwa [htime])).trans hL
-
-set_option linter.unusedSectionVars false in
-private theorem close_duties (v : V) (nd : CallLog.EngineNode ep r.1) (ds : List Duty)
-    {t : Time} {fs : List Lock × Consensus.EpbsGoldilocks.Node × Time}
-    (h : closeFields nd.st = fs) (hf : fs.2.2 = t)
-    (ht : (params nd.st).ts ((params nd.st).slot t) + 2 * (params nd.st).Δ ≤ t)
-    (hd : ∀ d ∈ ds, (∀ u, d ≠ .tick u) ∧ (∀ u, d = .receive u → u = t)) :
-    closeFields (r.2.runDuties v nd ds).1.st = fs := by
-  refine r.2.runDuties_invariant (fun L => closeFields L = fs) v ds nd ?_ ?_ h
-  · intro L d hm hL
-    have htime : L.time = t := (congrArg (Prod.snd ∘ Prod.snd) hL).trans hf
-    obtain ⟨hn, hu⟩ := hd d hm
-    exact (late_act_fields L d ⟨hn, by simpa only [htime] using hu⟩ (by rwa [htime])).trans hL
-  · intro L o deps _ hL
-    have htime : L.time = t := (congrArg (Prod.snd ∘ Prod.snd) hL).trans hf
-    exact (late_recordOwn_fields L o deps (by rwa [htime])).trans hL
-
-private theorem close_deliver (hv : r.2.ExecutionValid) (v : V)
-    (nd : CallLog.EngineNode ep r.1) (o : (protoOf (epbsFamily ep) r.1).Object) {t : Time}
-    (ht : (params nd.st).ts ((params nd.st).slot t) + 2 * (params nd.st).Δ ≤ t) :
-    closeFields (r.2.deliver nd v o t).1.st =
-      (nd.st.node.ac.locks, nd.st.node.ac.latestConfirmed, t) := by
-  let P := protoOf (epbsFamily ep) r.1
-  let start : CallLog.EngineNode ep r.1 := ⟨P.process nd.st o (digests r.2.hash o), nd.seen ++ [o]⟩
-  let fs := (nd.st.node.ac.locks, nd.st.node.ac.latestConfirmed, t)
-  have hsel : r.2.ownKey v ∈ r.2.sel (P.role (.receive t)) := by
-    change r.2.ownKey v ∈ r.2.sel .localDuty
-    rw [show r.2.sel .localDuty = Finset.univ from hv.selValid .localDuty]
-    exact Finset.mem_univ _
-  have hact : closeFields (P.act start.st (.receive t)).1 = fs := by
-    let L : Local ep (pubOf r.1) := {start.st with time := t}
-    change closeFields (act L (.receive t)).1 = closeFields L
-    exact late_act_fields L _ ⟨by simp, by simp [L]⟩ ht
-  have hstart : closeFields (r.2.dutyStep v start (.receive t)).1.st = fs := by
-    rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hsel]
-    exact close_releaseAll (r := r) v _ _ hact rfl ht
-  have hrest := close_duties (r := r) v _ [.release] hstart rfl ht (by simp)
-  rw (config := {transparency := .default}) [r.2.deliver_eq]
-  change closeFields (releaseAll P r.2.hash (r.2.ownKey v)
-    (r.2.runDuties v start [.receive t, .release]).1 _).1.st = fs
-  rw (config := {transparency := .default}) [r.2.runDuties_cons]
-  exact close_releaseAll (r := r) v _ _ hrest rfl ht
-
-private theorem close_tick (hv : r.2.ExecutionValid) (v : V) {j : Nat} {t : Time}
-    (he : r.2.events[j]? = some (.tick v t)) (hw : r.1.awake v t = true)
-    (ht : (params (Reads.atCut r v j)).ts ((params (Reads.atCut r v j)).slot t) +
-      2 * (params (Reads.atCut r v j)).Δ ≤ t) :
-    let L := (protoOf (epbsFamily ep) r.1).clock (Reads.atCut r v j) t (mempool r.2.inbox v t)
-    closeFields (Reads.atCut r v (j + 1)) = closeFields (act L (.tick t)).1 := by
-  intro L
-  let P := protoOf (epbsFamily ep) r.1
-  let nd := r.2.stateBefore j v
-  let start : CallLog.EngineNode ep r.1 := ⟨P.clock nd.st t (mempool r.2.inbox v t), nd.seen⟩
-  let rest := (P.duties t).tail
-  have hd : P.duties t = .tick t :: rest := rfl
-  have hL : start.st = L := rfl
-  let fs := closeFields (act L (.tick t)).1
-  have hf : fs.2.2 = t := rfl
-  have hsel : r.2.ownKey v ∈ r.2.sel (P.role (.tick t)) := by
-    change r.2.ownKey v ∈ r.2.sel .localDuty
-    rw [show r.2.sel .localDuty = Finset.univ from hv.selValid .localDuty]
-    exact Finset.mem_univ _
-  have hfirst : closeFields (r.2.dutyStep v start (.tick t)).1.st = fs := by
-    rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hsel]
-    have hact : closeFields (act start.st (.tick t)).1 = fs := by rw [hL]
-    exact close_releaseAll (r := r) v _ _ hact hf ht
-  have hrest := close_duties (r := r) v _ rest hfirst hf ht (by
-    intro d hm
-    change d ∈ (if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then [_] else []) ++
-      (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then [_] else []) ++
-      [Duty.receive t, .release, .attest, .retry] at hm
-    split at hm <;> split at hm <;> simp_all <;> aesop)
-  unfold Reads.atCut
-  rw [r.2.stateBefore_succ he]
-  simp only [Run.step, Function.update_self]
-  rw (config := {transparency := .default}) [r.2.tick_of_awake _ v t hw, hd, r.2.runDuties_cons]
-  exact close_releaseAll (r := r) v _ _ hrest hf ht
-
-set_option maxHeartbeats 800000 in
--- The event induction elaborates dependent protocol objects at each event kind.
+set_option linter.unusedVariables false in
 /-- At the next-slot midpoint, the reader still has the regular tick's locks and
 record at the end of the timestamp. Headers agree across the pre-tick and read
 frames, and pre-tick children of retained parents remain in the read frame.
@@ -333,131 +108,87 @@ theorem regularClose_read (hv : (epbsSystem ep V).Valid r) {g : Time} {s jT : Na
           (Goldilocks.AC.ETime.of ((params P).ts s + 2 * (params P).Δ))).support} := by
   intro T P L A Φ Ψ sp
   have hv' : r.2.ExecutionValid := hv
-  have hΔ := r.1.ΔAC_pos
-  have hstep : slotStart r (s + 1) = slotStart r s + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hgT : max g 0 < T := by dsimp only [T]; linarith
-  have hz : T ≤ r.2.horizon := (hv'.in_horizon _ (List.mem_of_getElem? hjT)).2
-  have hw : r.1.awake v T := hH.awake v T hgT.le hz hvT
-  have hslot : sp.slot T = s + 1 := by
-    apply ProtocolBlocks.slot_of_mem
-    · change slotStart r (s + 1) ≤ T
-      dsimp only [T]
-      linarith
-    · change T < slotStart r (s + 1 + 1)
-      dsimp only [T, slotStart]
-      simp only [Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-      linarith
-  have hmid : T = sp.ts (sp.slot T) + 2 * sp.Δ := by rw [hslot]; rfl
+  have hT : T = slotStart r s + 6 * r.1.ΔAC := by
+    simp only [T, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
+    linarith only []
+  have phase (j : Nat) : (params (Reads.atCut r v j)).slot T = s + 1 ∧
+      T = (params (Reads.atCut r v j)).ts ((params (Reads.atCut r v j)).slot T) +
+        2 * (params (Reads.atCut r v j)).Δ := hT ▸ batch_regularPhase v j s
+  obtain ⟨hslot, hmid⟩ := phase jT
+  have hw := hv'.tick_awake v T (List.mem_of_getElem? hjT)
   have hjoin : AC.joined sp A T := by
     unfold AC.joined
     rw [hslot]
     simp only [Nat.cast_add, Nat.cast_one, add_sub_cancel_right]
     exact (restartTime_le_gst hv hH v jT).trans (WithBot.coe_le_coe.mpr hgs)
-  let k := ((epbsSystem ep V).trace r).endCut T
-  have hk : k ≤ r.2.events.length := Nat.findGreatest_le _
-  have hj : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
-  have hstamp : r.2.cutTime (jT + 1) = T := by simp [Run.cutTime, hjT, Event.time, T]
-  have hjk : jT + 1 ≤ k := Nat.le_findGreatest (Nat.succ_le_of_lt hj) hstamp.le
-  have hktop : r.2.cutTime k ≤ T := Nat.findGreatest_spec (P := fun i => r.2.cutTime i ≤ T)
-    (Nat.succ_le_of_lt hj) hstamp.le
-  have hmono : ∀ i j, i ≤ j → j ≤ r.2.events.length → r.2.cutTime i ≤ r.2.cutTime j :=
-    ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-  let fs := ((AC.regular sp A Φ T s).locks, (AC.regular sp A Φ T s).latestConfirmed, T)
-  have h₀ : closeFields (Reads.atCut r v (jT + 1)) = fs := by
-    rw [close_tick hv' v hjT hw hmid.ge]
-    let U := (protoOf (epbsFamily ep) r.1).clock P T (mempool r.2.inbox v T)
-    let AU := eraseState U.node.ac
-    let ticked := (AC.tick sp AU Φ T U.key).1
-    let regular := AC.regular sp AU Φ T s
-    have hjoin' : AC.joined sp AU T := hjoin
-    have h : ticked.locks = regular.locks ∧ ticked.latestConfirmed = regular.latestConfirmed :=
-      AC.tick_regular_read_fields (Φ := Φ) U.key hjoin' hslot hmid
-    change (ticked.locks, ticked.latestConfirmed, T) = fs
-    rw [h.1, h.2]
-    exact congrArg (fun z : List Lock × Consensus.EpbsGoldilocks.Node => (z.1, z.2, T))
-      (regular_input_fields A Φ T s U.node.ac.input)
-  have hend : closeFields L = fs := by
-    change closeFields (Reads.atCut r v k) = fs
-    suffices h : ∀ i, jT + 1 ≤ i → i ≤ k → closeFields (Reads.atCut r v i) = fs by
-      exact h k hjk le_rfl
-    intro i hlo hhi
-    induction i, hlo using Nat.le_induction with
-    | base => exact h₀
-    | succ i hlow ih =>
-      have hi : i < r.2.events.length := by omega
-      obtain ⟨e, he⟩ : ∃ e, r.2.events[i]? = some e :=
-        ⟨r.2.events[i], List.getElem?_eq_getElem hi⟩
-      have ht : r.2.cutTime (i + 1) = e.time := by simp only [Run.cutTime, he]
-      have ht' : e.time = T := le_antisymm (ht ▸ (hmono _ _ hhi hk).trans hktop) (by
-        rw [← ht, ← hstamp]
-        exact hmono _ _ (by omega) (by omega))
-      have ih := ih (by omega)
-      change closeFields (r.2.stateBefore i v).st = fs at ih
-      unfold Reads.atCut
-      rw [r.2.stateBefore_succ he]
-      by_cases hwv : e.node = v
-      · cases e with
-        | tick w t =>
-          change w = v at hwv
-          change t = T at ht'
-          subst w t
-          have hsame : r.2.events[jT] = r.2.events[i] := Option.some.inj
-            ((List.getElem?_eq_getElem hj).symm.trans
-              (hjT.trans (he.symm.trans (List.getElem?_eq_getElem hi))))
-          exact (Nat.ne_of_lt hlow ((hv'.nodup.getElem_inj_iff).mp hsame)).elim
-        | restart w t =>
-          change w = v at hwv
-          change t = T at ht'
-          subst w t
-          have hr := restart_event_le_gst_of_healthy hv hH (List.mem_of_getElem? he)
-          exact (not_le_of_gt hgT hr).elim
-        | deliver w o t =>
-          change w = v at hwv
-          change t = T at ht'
-          subst w t
-          simp only [Run.step, Function.update_self]
-          rw [close_deliver hv' v (r.2.stateBefore i v) o hmid.ge]
-          exact congrArg (fun z : List Lock × Consensus.EpbsGoldilocks.Node × Time =>
-            (z.1, z.2.1, T)) ih
-      · cases e <;> simp only [Event.node] at hwv <;>
-          simpa only [Run.step, Function.update_of_ne (Ne.symm hwv)] using ih
+  have hsel : r.2.ownKey v ∈ r.2.sel .localDuty := by
+    rw [show r.2.sel .localDuty = Finset.univ from hv'.selValid .localDuty]
+    exact Finset.mem_univ _
+  -- the tick writes the regular update, and nothing after it changes the locks or the record
+  let U := (protoOf (epbsFamily ep) r.1).clock P T (mempool r.2.inbox v T)
+  have hcut : Reads.atCut r v (jT + 1) = (r.2.tick (r.2.stateBefore jT v) v T).1.st := by
+    unfold Reads.atCut
+    rw [r.2.stateBefore_succ hjT]
+    simp only [Run.step, Function.update_self]
+    rfl
+  have htick := tick_regularPhase_read_fields v (r.2.stateBefore jT v) T hw hsel hmid
+  rw [← hcut] at htick
+  obtain ⟨ht₁, hl₁, hr₁⟩ := htick
+  obtain ⟨ht₂, hl₂, hr₂⟩ := regularPhase_read_fields_to_endCut hv hjT ht₁ (phase (jT + 1)).2
+  have hreg := AC.tick_regular_read_fields (A := eraseState U.node.ac) (Φ := Φ) U.key hjoin hslot
+    hmid
+  have hin := Prod.ext_iff.mp (regular_input_fields A Φ T s U.node.ac.input)
   have hsub : Φ.tree ⊆ L.node.fg.tree := by
     rintro C ⟨B, hB, rfl⟩
     obtain ⟨⟨D,u⟩, hdu, hDB⟩ := List.mem_map.mp (Family.frame_header_retained r v jT B hB)
     change D = B at hDB
     have hErase : eraseBlock B = B := hDB ▸ blocks_erased hv v jT (D,u) hdu
     rw [hErase]
-    have hheld : B ∈ P.node.fg.tree := hB.1
-    exact store_tree_mono_le (r := r) (v := v) (i := jT) (m := k) (by omega) hk hheld
+    exact held_atCut_mono v (event_lt_endCut (List.getElem?_eq_some_iff.mp hjT).1
+      (evtTime_of_getElem hjT).le).le hB.1
   have hroot := (Goldilocks.Store.accepted_tree _ _ _ L.node.fg
-    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v k)).1).2.1.1
-  refine ⟨congrArg (Prod.snd ∘ Prod.snd) hend, hslot, congrArg Prod.fst hend,
-    congrArg (Prod.fst ∘ Prod.snd) hend,
-    fun _ hC _ hD h => hroot (hsub hC) hD.1 h,
-    fun _ hC _ hD hp => ⟨hsub hD, hC.2.tail ⟨hC.1, hsub hD, hp⟩⟩, ?_⟩
-  let q : Tally sp.n := ⟨.regular, Φ, T, s, {A.headView Φ s ⊤ with support :=
-    (A.headView Φ s (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support}, none, none, none⟩
-  let U := (protoOf (epbsFamily ep) r.1).clock P T (mempool r.2.inbox v T)
-  let U' : Local ep (pubOf r.1) :=
-    {U with node := (Goldilocks.Node.acCall U.key U.node T .tick).1}
-  have hjoin' : AC.joined sp (eraseState U.node.ac) T := hjoin
-  obtain ⟨qs, hqs, hq⟩ := tick_regular_tally (eraseState U.node.ac) Φ U.key hjoin' hslot hmid
-  have hmove : Compat.WMoved r U' (Reads.atCut r v (jT + 1)) :=
-    Family.nodeStepOn_tickCall r hv (Compat.wMoved_step r U' _ (fun _ => True)) v hjT hw
-      trivial (by rw [Family.tickPre_eq]; exact Compat.wMoved_refl)
-  obtain ⟨pre, hpre, -⟩ := Compat.wMoved_iff.mp hmove
-  have happ : (Reads.atCut r v (jT + 1)).node.ac.tallies = (pre ++ qs) ++ P.node.ac.tallies := by
-    rw [hpre, List.append_assoc]
-    exact congrArg (pre ++ ·) hqs
-  refine ⟨_, (mem_talliesAt_of_append happ).mpr (List.mem_append_right _ hq), rfl, rfl, rfl, ?_⟩
-  let AU : State sp.n := {A with input := U.node.ac.input}
-  change {AU.headView Φ s ⊤ with
-    support := (AU.headView Φ s
-      (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support } = q.heads
-  dsimp only [AU]
-  rw [headView_input, headView_input]
-  rfl
+    (reachable_atCut v (((epbsSystem ep V).trace r).endCut T))).2.1.1
+  exact ⟨ht₂, hslot, hl₂.trans (hl₁.trans (hreg.1.trans hin.1)),
+    hr₂.trans (hr₁.trans (hreg.2.trans hin.2)), fun _ hC _ hD h => hroot (hsub hC) hD.1 h,
+    fun _ hC _ hD hp => ⟨hsub hD, hC.2.tail ⟨hC.1, hsub hD, hp⟩⟩, _,
+    regularTally_mem_talliesAt hv hjT hjoin hslot hmid, rfl, rfl, rfl, rfl⟩
+
+/-- Before the closing tick `j` of slot `s + 1`, a healthy reader ticks at the slot's HEAD
+deadline. -/
+private theorem deadline_tick {g : Time} (hh : RunHealthy r g) {s : Nat}
+    (hg : max g 0 ≤ slotStart r s) {y : V} {j : Nat}
+    (hj : r.2.events[j]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC)))
+    (hy : r.2.point.HonestAt y (evtTime r j)) :
+    ∃ d < j, r.2.events[d]? = some (.tick y (slotStart r (s + 1) + r.1.ΔAC)) ∧
+      r.2.point.HonestAt y (r.2.cutTime (d + 1)) := by
+  have hv := hh.clean.1
+  have hΔ := r.1.ΔAC_pos
+  have hjt : evtTime r j = slotStart r (s + 1) + 2 * r.1.ΔAC := evtTime_of_getElem hj
+  let t := slotStart r (s + 1) + r.1.ΔAC
+  have htj : t < evtTime r j := by rw [hjt]; dsimp only [t]; linarith only [hΔ]
+  have hth := htj.le.trans (evtTime_bounds hv (List.getElem?_eq_some_iff.mp hj).1).2
+  have hgt : max g 0 ≤ t := by
+    simp only [t, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hg ⊢
+    linarith only [hg, hΔ]
+  have hyt : r.2.point.HonestAt y t := fun h => hy (r.2.point.faultyAt_mono htj.le h)
+  obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
+    (hv.tick_total y t ((le_max_right g 0).trans hgt) hth hyt (hh.healthy.awake y t hgt hth hyt))
+  have hdt : r.2.cutTime (d + 1) = t := evtTime_of_getElem hd
+  refine ⟨d, ?_, hd, hdt.symm ▸ hyt⟩
+  by_contra! h
+  exact htj.not_ge (hdt ▸ evtTime_mono hv h (List.getElem?_eq_some_iff.mp hd).1)
+
+/-- A reader honest at event `j` is honest at an earlier event `k`, and its floor after `k` is
+below its floor after `j`. -/
+private theorem floor_before (hv : (epbsSystem ep V).Valid r) {y : V} {j k : Nat} (hk : k ≤ j)
+    (hjl : j < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r j))
+    {B : Beacon (Fintype.card V)}
+    (hpost : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F B) :
+    r.2.point.HonestAt y (r.2.cutTime (k + 1)) ∧
+      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (k + 1)).node.fg.F B :=
+  ⟨fun h => hy (r.2.point.faultyAt_mono (cutTime_le hv (Nat.succ_le_succ hk) hjl) h),
+    ((Family.F_anc_le hv y (Nat.succ_le_succ hk)).mono (store_subset_honestBlocks hv hjl hy)).trans
+      hpost⟩
 
 /-- If the close's post-event floor has not crossed the anchor, neither has the
 floor of any earlier voter tally of this reader. The actual deadline unlock then
@@ -476,40 +207,19 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
     (hpost : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F B) :
     ∀ l ∈ (Reads.atCut r y j).node.ac.locks, NodesComparable r ⟨B.root, .pending⟩ l.target := by
   have hv := hh.clean.1
-  have hΔ := r.1.ΔAC_pos
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := evtTime_of_getElem hj
-  let t := slotStart r (B.slot + 1) + r.1.ΔAC
-  have htj : t < evtTime r j := by rw [hjt]; dsimp only [t]; linarith only [hΔ]
-  have hth : t ≤ r.2.horizon :=
-    htj.le.trans (hjt.symm ▸ (hv.in_horizon _ (List.mem_of_getElem? hj)).2)
-  have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hgt : max g 0 ≤ t := by dsimp only [t]; linarith only [hstep, hg₀, hΔ]
-  have hyt : r.2.point.HonestAt y t := fun h => hy (r.2.point.faultyAt_mono htj.le h)
-  obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
-    (hv.tick_total y t ((le_max_right g 0).trans hgt) hth hyt (hh.healthy.awake y t hgt hth hyt))
-  have hdl := (List.getElem?_eq_some_iff.mp hd).1
-  have hdt : evtTime r d = t := evtTime_of_getElem hd
-  have hdj : d < j := by
-    by_contra! h
-    exact htj.not_ge (hdt ▸ evtTime_mono hv h hdl)
-  refine readerLocks_at_tick_node hv hh.clean.2 hh.healthy hB rfl hF hg₀ hd hj (hjt ▸ hy) hNext ?_
+  obtain ⟨d, hdj, hd, hyd⟩ := deadline_tick hh hg₀ hj hy
+  refine readerLocks_at_tick_node hv hh.clean.2 hh.healthy hB rfl hF hg₀ hd hj
+    ((show evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC from evtTime_of_getElem hj) ▸ hy)
+    hNext ?_
   intro q k hk hq hkind hslot st _ _ hframe hsub
-  have hky : r.2.point.HonestAt y (r.2.cutTime (k + 1)) :=
-    fun h => hy (r.2.point.faultyAt_mono (cutTime_le hv (by omega : k + 1 ≤ j + 1) hjl) h)
-  have hpostB := (Family.F_anc_le hv y (show k + 1 ≤ j + 1 by omega)).mono
-    (store_subset_honestBlocks hv (show j + 1 ≤ r.2.events.length by omega) hy)
-  have hyd : r.2.point.HonestAt y (r.2.cutTime (d + 1)) := by
-    change r.2.point.HonestAt y (evtTime r d)
-    exact hdt.symm ▸ hyt
+  obtain ⟨hky, hfloor⟩ := floor_before hv (by omega : k ≤ j) hjl hy hpost
   obtain ⟨hb, hFb, H, hH, hvote⟩ := unlock_of_view hv hh.clean.2 hD hB hs hg hf
     (fun c m hc _ _ hcs => congrArg Node.root (hcasts c m hc hcs))
     (fun c m hc hcs _ => congrArg Node.status (hcasts c m hc hcs))
-    (by omega) hky hq hkind hslot (hpostB.trans hpost) (by omega) hyd hframe hsub
-  exact ⟨hb, hFb, H, hH, fun k hk => by
-    obtain ⟨c, h1, h2, h3, he⟩ := hvote k hk
-    exact ⟨c, h1, h2, h3, he.symm ▸ Relation.ReflTransGen.refl⟩⟩
+    (by omega) hky hq hkind hslot hfloor (by omega) hyd hframe hsub
+  exact ⟨hb, hFb, H, hH, fun k hk => (hvote k hk).imp fun c ⟨h1, h2, h3, he⟩ =>
+    ⟨h1, h2, h3, he.symm ▸ .refl⟩⟩
 
 /-- At the logged final-anchor close, either report on the fixed pending line
 or exhibit an earlier signed report strictly above the anchor's height. -/
@@ -558,12 +268,8 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) :
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]; ring]
       linarith only [hkt', hjt, hΔ]
     have hsl := emittedAt_slot_le hv hc hbefore
-    obtain ⟨F, -, hext⟩ := runExtends_iff.mp
-      (hNext c k hc hcH (emittedAt_seated hv hc) hcs' hsl)
-    have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
-    obtain ⟨C, hC, hCr, hBC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hinj hB hext
-    obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
-    exact Or.inr hBC
+    exact Or.inr (honest_anc_of_runExtends hv hnc
+      (hNext c k hc hcH (emittedAt_seated hv hc) hcs' hsl) hB rfl hT hTr)
   obtain ⟨ha, p, hp, hheld, hseed⟩ := final_anchor_seed_at_proposal hh hD hB hF hK hP hk hcs hcr hkz
   have hi : evtTime r i = slotStart r B.slot := evtTime_of_getElem hP.1.1
   have hpi : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
@@ -576,6 +282,30 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) :
       htick hy hpost l hl) with hreport | ⟨x, k, p, Φ, E, C, hk, h⟩
   · exact Or.inl hreport
   · exact Or.inr ⟨x, k, p, Φ, E, C, Or.inl hk, h⟩
+
+/-- The times around a slot `s` of the window: it is served after GST, a slot lasts `4Δ`, and the
+next slot starts by the last one. -/
+private theorem window_slot_times {g b : Time} {s₀ s N : Nat}
+    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
+    (hs : s₀ ≤ s) (hsN : s + 1 ≤ N) :
+    0 < s ∧ max g 0 ≤ slotStart r s ∧ g ≤ slotStart r (s - 1) ∧
+      slotStart r s + 3 * r.1.ΔAC ≤ b ∧ slotStart r s₀ ≤ slotStart r s ∧
+      slotStart r (s + 1) = slotStart r s + 4 * r.1.ΔAC ∧
+      slotStart r (s + 1) ≤ slotStart r N := by
+  have hΔ := r.1.ΔAC_pos
+  have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
+    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
+  have hstep (u : Nat) : slotStart r (u + 1) = slotStart r u + 4 * r.1.ΔAC := by
+    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
+  have hpos : 0 < s := by
+    by_contra! h
+    have h0 : slotStart r s = 0 := by simp [Nat.le_zero.mp h, slotStart]
+    linarith only [hg, hmono hs, h0, le_max_right g 0, hΔ]
+  have hprev := hstep (s - 1)
+  rw [Nat.sub_add_cancel hpos] at hprev
+  exact ⟨hpos, by linarith only [hg, hmono hs, hΔ],
+    by linarith only [hg, hmono hs, hprev, le_max_left g 0],
+    by linarith only [hmono hsN, hNb, hstep s, hΔ], hmono hs, hstep s, hmono hsN⟩
 
 /-- In the frame window the floor after a next-slot cast stays below the
 proposal, and the cast's actual call frame has the proposal as a viable head
@@ -595,16 +325,13 @@ private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
       eraseBlock B ∈ q.frame.tree ∧ eraseBlock B ∈ q.frame.viableHeads := by
   have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
-  have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
-  have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
+  obtain ⟨-, hGST, -, -, hmono, hstep, hN⟩ := window_slot_times hg hNb hs hBN
   obtain ⟨hsend, -, hjlo, hjhi⟩ := head_cast_sends hv hq ha
   have hjl := hsend.2.1
   rw [has, ← slotStart] at hjlo hjhi
-  have hjlo' : slotStart r s₀ ≤ evtTime r j := by linarith only [hmono hs, hstep, hjlo, hΔ]
+  have hjlo' : slotStart r s₀ ≤ evtTime r j := by linarith only [hmono, hstep, hjlo, hΔ]
   have hjhi' : evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC :=
-    by linarith only [hmono hBN, hjhi, hΔ]
+    by linarith only [hN, hjhi, hΔ]
   obtain ⟨p, e, hit, he, hc, hp, hpred, hstrict⟩ := own_proposal_height_index_of_healthy hh hB
   have hx : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) := by
     refine fun hf => hB.2 (r.2.point.faultyAt_mono ?_ hf)
@@ -617,24 +344,23 @@ private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
     change (fgBeforeCall r (r.2.key B.proposer) i (p + 1)).blocks B.root = some B
     rw [hblocks, Function.update_self]
     rfl
-  have hilo : slotStart r s₀ ≤ evtTime r i := hit ▸ hmono hs
+  have hilo : slotStart r s₀ ≤ evtTime r i := hit ▸ hmono
   have hihi : evtTime r i ≤ slotStart r N + 2 * r.1.ΔAC :=
-    by rw [hit]; linarith only [hmono hBN, hstep, hΔ]
+    by rw [hit]; linarith only [hN, hstep, hΔ]
   obtain ⟨hmax, htop, -⟩ := hW _ i p (by omega) hx hilo hihi
   have hpost := closePostFloor_of_frameWindow hh hnet hW hp hx hB' (by omega)
     (fun ht => by have := htop.mpr ht; omega) (by omega)
     ⟨hjl, List.ne_nil_of_mem hsend.2.2.choose_spec.1⟩ hy
-    (by linarith only [hmono hs, hstep, hjlo, hΔ]) hjhi' (hjhi'.trans hNb)
+    (by linarith only [hmono, hstep, hjlo, hΔ]) hjhi' (hjhi'.trans hNb)
     (by linarith only [hg, hΔ])
   have hpre := ((Family.F_anc_le hv v (Nat.le_succ j)).mono
-    (store_subset_honestBlocks hv (show j + 1 ≤ r.2.events.length by omega) hy)).trans hpost
+    (store_subset_honestBlocks hv hjl hy)).trans hpost
   have hseed : ∃ x k, k ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime k) ∧
       B ∈ (Reads.atCut r x k).node.fg.tree ∧ r.2.cutTime k ≤ 4 * r.1.ΔAC * B.slot + r.1.ΔAC := by
     refine ⟨_, i + 1, by omega, hx, (fgBeforeCall_tree_bounds (r := r) _ i (p + 1)).2 hB', ?_⟩
     change evtTime r i ≤ _
     rw [hit]; exact le_add_of_nonneg_right hΔ.le
   have hprev : a.slot - 1 = B.slot := by omega
-  have hGST : max g 0 ≤ slotStart r B.slot := by linarith only [hg, hmono hs, hΔ]
   obtain ⟨k, hkj, hkB, hkt⟩ := line_stored_before_cast_freeze hv hnet hy (hjhi'.trans hNb)
     hq ha (hprev.symm ▸ (le_max_left g 0).trans hGST) (show B.slot < a.slot by omega) hseed hpre
   obtain ⟨-, hfreeze, -⟩ := cast_times hv hq ha (by omega)
@@ -646,6 +372,36 @@ private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
     (hjhi'.trans hNb) hd
   exact ⟨hpost, ⟨k, hkj, hkB, hfreeze.symm ▸ hkt⟩,
     hf.symm ▸ ⟨⟨B, ⟨hV.1, hV.2.1⟩, rfl⟩, ⟨B, hV, rfl⟩⟩⟩
+
+/-- **The proposal's majority.** A voter view of `B`'s slot whose floor is below `B` counts, for
+`B`'s PENDING node, a strict majority of the slot's HEAD committee, each seat with one ballot. -/
+private theorem voter_majority_of_unanimity {g b : Time} (hh : RunHealthy r g)
+    (hnet : NetService r g b) (hb : b ≤ r.2.horizon) {B : Beacon (Fintype.card V)}
+    (hB : B ∈ HonestBlocks r) (hpos : 0 < B.slot) (hg : g ≤ slotStart r (B.slot - 1))
+    (hGST : max g 0 ≤ slotStart r B.slot) (hservice : slotStart r B.slot + 3 * r.1.ΔAC ≤ b)
+    (hcasts : HeadsTargetProposal r B) {v : V} {k : Nat} (hk : k < r.2.events.length)
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v k) (hkind : q.kind = .voter)
+    (hslot : q.slot = B.slot) (hy : r.2.point.HonestAt v (r.2.cutTime (k + 1)))
+    (hfloor : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v (k + 1)).node.fg.F B) :
+    ∃ H ⊆ r.2.sel (.c1 B.slot), (r.2.sel (.c1 B.slot)).card < 2 * H.card ∧
+      ∀ n ∈ H, ∃ c ∈ q.heads.held, c.signer = n ∧ c ∈ q.heads.support ∧
+        c.target = ⟨B.root, .pending⟩ ∧ (∀ d ∈ q.heads.held, d.signer = n → d = c) ∧
+        ∃ X ∈ q.frame.tree, X.root = B.root := by
+  have hv := hh.clean.1
+  have hg₀ := (le_max_left g 0).trans hGST
+  have target {c m} (hc : EmittedAt r c m) (hcs : c.slot = B.slot) :=
+    headsTargetProposal_iff.mp hcasts c m hc hcs
+  obtain ⟨H, -, -, hcard, hH⟩ := voterView_majority_of_supports hv hh.healthy hk hq hkind hslot hpos
+    hg₀ (honest_seat_casts hv hb hh.healthy.awake B.slot hpos hg hservice) fun c m hc hcs hcH => by
+      have heq : ∀ C ∈ HonestBlocks r, C.root = c.target.root → C = B := fun C hC hCr =>
+        (honestBlocks_coherent hh.clean).1 hC hB (hCr.trans (congrArg Node.root (target hc hcs)))
+      exact voter_view_supports_honest_cast hv hh.clean.2 hnet hc hcH hpos hcs hg₀ hq hkind hslot hy
+        hservice (fun C hC hCr => heq C hC hCr ▸ hfloor) fun C hC hCr => (heq C hC hCr).symm ▸
+          ⟨hcs.ge, fun _ => congrArg Node.status (target hc hcs)⟩
+  refine ⟨H, fun n hn => (hH n hn).1, hcard, fun n hn => ?_⟩
+  obtain ⟨-, -, c, hheld, hcn, hcs, hsup, huniq, ⟨X, hX, hXr⟩, m, -, hc⟩ := hH n hn
+  exact ⟨c, hheld, hcn, hsup, target hc hcs, huniq, X, hX,
+    hXr.trans (congrArg Node.root (target hc hcs))⟩
 
 /-- Slot unanimity propagates through the next slot's honest casts in the frame window.
 The recorded cast frame supplies the viable witness, and the earlier casts supply the
@@ -660,48 +416,14 @@ theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Pro
     ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
       a.signer ∈ r.2.sel (.c1 (B.slot + 1)) → a.slot = B.slot + 1 →
       RunExtends r ⟨B.root, .pending⟩ a.target := by
-  classical
   have hv := hh.clean.1
   have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
-  have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
-  have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hs₀ : 0 < s₀ := by
-    by_contra! h
-    have hzero : s₀ = 0 := by omega
-    have hts : slotStart r s₀ = 0 := by simp [hzero, slotStart]
-    linarith only [hg, hts, le_max_right g 0, hΔ]
-  have hpos : 0 < B.slot := by omega
-  have hprev : slotStart r B.slot = slotStart r (B.slot - 1) + 4 * r.1.ΔAC := by
-    conv_lhs => rw [show B.slot = (B.slot - 1) + 1 by omega]
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hGST : max g 0 ≤ slotStart r B.slot := by linarith only [hg, hmono hs, hΔ]
-  have hg' : g ≤ slotStart r (B.slot - 1) := by
-    linarith only [hg, hmono hs, hprev, le_max_left g 0]
-  have hservice : slotStart r B.slot + 3 * r.1.ΔAC ≤ b := by
-    linarith only [hmono hBN, hNb, hstep, hΔ]
-  let _ : Nonempty V := ⟨r.2.key B.proposer⟩
+  obtain ⟨hpos, hGST, hg', hservice, -, hstep, hN⟩ := window_slot_times hg hNb hs hBN
+  have : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
   have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hGST)
-  let K := r.2.sel (.c1 B.slot)
-  let H := K.filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have hcard : K.card = min ep.headSeats (Fintype.card V) :=
-    (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
-  have hne : K.Nonempty := Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
-    (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
-    (show slotStart r B.slot + r.1.ΔAC ≤ r.2.horizon by linarith only [hservice, hb, hΔ])) hne
-  have hsplit := Finset.card_filter_add_card_filter_not (s := K)
-    (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have hlarge : K.card < 2 * H.card := by
-    change 2 * (K.filter _).card < K.card at hbad
-    dsimp only [H]; omega
-  have hcomm : min (Fintype.card V) ep.headSeats ≤ 2 * H.card := by
-    rw [min_comm, ← hcard]; exact hlarge.le
-  have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
   intro a j
   induction j using Nat.strong_induction_on generalizing a with
   | _ j ih =>
@@ -732,44 +454,11 @@ theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Pro
   have hqslot : q.slot = B.slot := by
     obtain ⟨-, -, -, -, W, hVT, -⟩ := Family.voter_event hv _ hq hkind
     rw [(AC.voterTally_iff.mp hVT).2.1, ← hslot, has, Nat.add_sub_cancel]
-  have hK : q.heads.participants ⊆ K := by
-    intro n hn
-    obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hn
-    rw [← hview] at hc
-    obtain ⟨hcs, hc⟩ := AC.views_held_counts hc
-    have hcs' : c.slot = B.slot := by rwa [← hslot, has, Nat.add_sub_cancel] at hcs
-    have seated {d : HeadVote (Fintype.card V)} {u : Time} (hd : (d, u) ∈ A.heads) :=
-      (Compat.seated_iff.mp (Compat.seated_atCut hv (r.2.key a.signer) (j + 1))).2 _ (hHeads hd)
-    rcases hc with h | ⟨_, hd, _, _, _, hds, _, hdk, _⟩
-    · obtain ⟨⟨d, u⟩, hu, rfl⟩ := List.mem_map.mp h
-      change d.slot = B.slot at hcs'
-      have hd := seated hu
-      rw [hcs'] at hd
-      exact hd
-    · obtain ⟨⟨d, u⟩, hu, rfl⟩ := List.mem_map.mp hd
-      change d.slot = c.slot at hds
-      change d.signer = c.signer at hdk
-      have hd := seated hu
-      rw [hdk, hds, hcs'] at hd
-      exact hd
-  have hVotes : ∀ n ∈ H, ∃ c ∈ q.heads.held, c.signer = n ∧ c ∈ q.heads.support ∧
-      c.target = ⟨B.root, .pending⟩ ∧ ∀ d ∈ q.heads.held, d.signer = n → d = c := by
-    intro n hn
-    obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, jc, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
-      B.slot hpos hg' hservice n hns hnH
-    have hct := headsTargetProposal_iff.mp hcasts c jc hc hcs
-    have hroot := congrArg Node.root hct
-    have heq : ∀ C ∈ HonestBlocks r, C.root = c.target.root → C = B := fun C hC hCr =>
-      hinj hC hBH (hCr.trans hroot)
-    obtain ⟨hheld, hsup, -⟩ := voter_view_supports_honest_cast hv hnc hnet hc
-      (hcn ▸ hnH) hpos hcs ((le_max_left g 0).trans hGST) hq hkind hqslot hy hservice
-      (fun C hC hCr => heq C hC hCr ▸ hpost)
-      (fun C hC hCr => (heq C hC hCr).symm ▸ ⟨hcs.ge, fun _ => congrArg Node.status hct⟩)
-    refine ⟨c, hheld, hcn, hsup, hct, ?_⟩
-    intro d hd hdn
-    exact views_honest_unique hv ha hA (hview.symm ▸ hheld) (hview.symm ▸ hd)
-      (hdn.trans hcn.symm) (hcn ▸ hnH)
+  have hK : q.heads.participants ⊆ r.2.sel (.c1 B.slot) := by
+    have := views_participants_seated hv hA
+    rwa [hview, has, Nat.add_sub_cancel] at this
+  obtain ⟨H, hHK, hlarge, hVotes⟩ := voter_majority_of_unanimity hh hnet hb hBH hpos hg' hGST
+    hservice hcasts hjl hq hkind hqslot hy hpost
   have hEarlier : NextLineBefore r B j := nextLineBefore_iff.mpr <| by
     intro c jc hjc hc hcH hcs hlo hhi
     rcases (by omega : c.slot = B.slot ∨ c.slot = B.slot + 1) with h | h
@@ -788,9 +477,12 @@ theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Pro
       omega
     exact (committeeHonestHalf_iff.mp hF) q'.slot hlo (by
       change slotStart r q'.slot ≤ r.2.horizon
-      linarith only [hmono hle, hmono hBN, hNb, hb, hΔ])
+      have : slotStart r q'.slot ≤ slotStart r (B.slot + 1) :=
+        mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hle) (by linarith only [hΔ])
+      linarith only [this, hN, hNb, hb, hΔ])
   have hAnchor := castAnchor_comparable_node hv hnc hjl hy hq hqa (P := ⟨B.root, .pending⟩)
-    rfl hBj hFpost hWI H hcomm (fun n hn => by
+    rfl hBj hFpost hWI H ((Compat.headCommittee_card hv B.slot).symm.trans_le hlarge.le)
+    (fun n hn => by
       obtain ⟨c, hhc, hcn, hsup, hct, -⟩ := hVotes n hn
       exact ⟨c, hsup, hhc, hcn, hct ▸ .refl⟩) hRun
   obtain ⟨aq, dq, hqd⟩ : ∃ aq dq, q.walkDomain = some (aq, dq) := by
@@ -800,9 +492,9 @@ theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Pro
     exact ⟨_, _, hw.symm⟩
   have hext := nextSlot_cast_above hv hq hqa hqd hkj hkB hkf hBt rfl
     (show B.slot + 1 = a.slot from has.symm) (by omega) (Or.symm (hAnchor aq dq hqd))
-    H K (Finset.filter_subset _ _) hK hlarge
+    H (r.2.sel (.c1 B.slot)) hHK hK hlarge
     (fun n hn => by
-      obtain ⟨c, hc, hcn, hsup, hct, huniq⟩ := hVotes n hn
+      obtain ⟨c, hc, hcn, hsup, hct, huniq, -⟩ := hVotes n hn
       exact ⟨c, hc, hcn, hsup, hct ▸ .refl, huniq⟩) hBt hV .refl
   exact nextSlot_cast_above_run hv hjl hy hq hqa ⟨eraseBlock B, hBt, rfl⟩ hext
 
@@ -816,29 +508,10 @@ theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Pr
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs : s₀ ≤ B.slot)
     (hBN : B.slot + 1 ≤ N) (hcasts : HeadsTargetProposal r B) : CloseStoredLocks r B := by
-  classical
   have hv := hh.clean.1
   have hnc := hh.clean.2
-  have hΔ := r.1.ΔAC_pos
-  have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
-  have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hs₀ : 0 < s₀ := by
-    by_contra! h
-    have hzero : s₀ = 0 := by omega
-    have hts : slotStart r s₀ = 0 := by simp [hzero, slotStart]
-    linarith only [hg, hts, le_max_right g 0, hΔ]
-  have hpos : 0 < B.slot := by omega
-  have hprev : slotStart r B.slot = slotStart r (B.slot - 1) + 4 * r.1.ΔAC := by
-    conv_lhs => rw [show B.slot = (B.slot - 1) + 1 by omega]
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hGST : max g 0 ≤ slotStart r B.slot := by linarith only [hg, hmono hs, hΔ]
-  have hg' : g ≤ slotStart r (B.slot - 1) := by
-    linarith only [hg, hmono hs, hprev, le_max_left g 0]
-  have hservice : slotStart r B.slot + 3 * r.1.ΔAC ≤ b := by
-    linarith only [hmono hBN, hNb, hstep, hΔ]
-  let _ : Nonempty V := ⟨r.2.key B.proposer⟩
+  obtain ⟨hpos, hGST, hg', hservice, -⟩ := window_slot_times hg hNb hs hBN
+  have : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
   have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hGST)
@@ -862,70 +535,23 @@ theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Pr
     simpa only [fgBeforeCall, List.take_zero, List.foldl_nil] using
       (show B ∈ (fgBeforeCall r y j 0).toFrame.tree from ⟨hV.1, hV.2.1⟩)
   have hpost := closePostFloor_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph hj hy
-  let t := slotStart r (B.slot + 1) + r.1.ΔAC
-  have htj : t < evtTime r j := by rw [hjt]; dsimp only [t, Model.Event.time]; linarith only [hΔ]
-  have htz : t ≤ r.2.horizon := htj.le.trans
-    (hjt.symm ▸ (hv.in_horizon _ (List.mem_of_getElem? hj)).2)
-  have hgt : max g 0 ≤ t := by dsimp only [t]; linarith only [hstep, hGST, hΔ]
   have hyj : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
-  have hyt : r.2.point.HonestAt y t := fun h => hyj (r.2.point.faultyAt_mono htj.le h)
-  obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
-    (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.healthy.awake y t hgt htz hyt))
-  have hdl := (List.getElem?_eq_some_iff.mp hd).1
-  have hdt : evtTime r d = t := evtTime_of_getElem hd
-  have hdj : d < j := by
-    by_contra! h
-    exact htj.not_ge (hdt ▸ evtTime_mono hv h hdl)
+  obtain ⟨d, hdj, hd, hyd⟩ := deadline_tick hh hGST hj hyj
   refine close_stored_locks_of_nodesComparable hh.clean hjl hyj hmem fun l hl _ _ => ?_
   refine readerLocks_at_tick_node hv hnc hh.healthy hBH rfl hF hGST hd hj hy hline ?_ l hl
   intro q k hk hq hkind hslot st _ _ hframe hsub
-  have hky : r.2.point.HonestAt y (r.2.cutTime (k + 1)) :=
-    fun h => hyj (r.2.point.faultyAt_mono (cutTime_le hv (by omega : k + 1 ≤ j + 1) hjl) h)
-  have hfloor := ((Family.F_anc_le hv y (show k + 1 ≤ j + 1 by omega)).mono
-    (store_subset_honestBlocks hv (show j + 1 ≤ r.2.events.length by omega) hyj)).trans hpost
-  have hcard : (r.2.sel (.c1 B.slot)).card = min ep.headSeats (Fintype.card V) :=
-    (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
-  have hne : (r.2.sel (.c1 B.slot)).Nonempty :=
-    Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  let H := (r.2.sel (.c1 B.slot)).filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have htime : slotStart r B.slot + r.1.ΔAC ≤ b := by linarith only [hservice, hΔ]
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
-    (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
-    (htime.trans hb)) hne
-  have hsplit := Finset.card_filter_add_card_filter_not (s := r.2.sel (.c1 B.slot))
-    (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have hlarge : (r.2.sel (.c1 B.slot)).card < 2 * H.card := by dsimp only [H]; omega
-  have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
-  have hvotes : ∀ n ∈ H, ∃ c ∈ q.heads.support, c ∈ q.heads.held ∧ c.signer = n ∧
-      c.target = ⟨B.root, .pending⟩ ∧ ∃ X ∈ q.frame.tree, X.root = B.root := by
-    intro n hn
-    obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, m, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
-      B.slot hpos hg' hservice n hns hnH
-    have hct := headsTargetProposal_iff.mp hcasts c m hc hcs
-    have hroot := congrArg Node.root hct
-    have heq : ∀ C ∈ HonestBlocks r, C.root = c.target.root → C = B := fun C hC hCr =>
-      hinj hC hBH (hCr.trans hroot)
-    obtain ⟨hheld, hsup, X, hX, hXr⟩ := voter_view_supports_honest_cast hv hnc hnet hc
-      (hcn ▸ hnH) hpos hcs ((le_max_left g 0).trans hGST) hq hkind hslot hky hservice
-      (fun C hC hCr => heq C hC hCr ▸ hfloor)
-      (fun C hC hCr => (heq C hC hCr).symm ▸ ⟨hcs.ge, fun _ => congrArg Node.status hct⟩)
-    exact ⟨c, hsup, hheld, hcn, hct, X, hX, hXr.trans hroot⟩
+  obtain ⟨hky, hfloor⟩ := floor_before hv (by omega : k ≤ j) hjl hyj hpost
+  obtain ⟨H, -, hlarge, hvotes⟩ := voter_majority_of_unanimity hh hnet hb hBH hpos hg' hGST hservice
+    hcasts (by omega) hq hkind hslot hky hfloor
   obtain ⟨n, hn⟩ := Finset.card_pos.mp (show 0 < H.card by omega)
-  obtain ⟨_, _, _, _, _, X, hX, hXr⟩ := hvotes n hn
+  obtain ⟨_, _, _, _, _, _, X, hX, hXr⟩ := hvotes n hn
   rw [hframe] at hX
   obtain ⟨C, ⟨hC, hFC⟩, hCe⟩ := hX
   have hCr : C.root = B.root := (congrArg Goldilocks.Block.root hCe).trans hXr
-  have hyd : r.2.point.HonestAt y (r.2.cutTime (d + 1)) := by
-    change r.2.point.HonestAt y (evtTime r d)
-    exact hdt.symm ▸ hyt
-  obtain rfl : C = B := hinj (store_subset_honestBlocks hv (by omega) hyd (hsub hC)) hBH hCr
-  refine ⟨hC, hFC, H, ?_, fun n hn => ?_⟩
-  · change min (Fintype.card V) ep.headSeats ≤ 2 * H.card
-    rw [min_comm, ← hcard]
-    exact hlarge.le
-  · obtain ⟨c, hsup, hheld, hcn, hct, -⟩ := hvotes n hn
-    exact ⟨c, hsup, hheld, hcn, hct ▸ .refl⟩
+  obtain rfl : C = B := (honestBlocks_coherent hh.clean).1
+    (store_subset_honestBlocks hv (by omega) hyd (hsub hC)) hBH hCr
+  exact ⟨hC, hFC, H, (Compat.headCommittee_card hv C.slot).symm.trans_le hlarge.le, fun n hn =>
+    (hvotes n hn).imp fun c ⟨hheld, hcn, hsup, hct, _⟩ => ⟨hsup, hheld, hcn, hct ▸ .refl⟩⟩
 
 /-- Main's healing report input, from warm slot unanimity and the later fast-lock carry.
 The next-slot ancestry needed at the close is derived here, not a supplier premise. -/

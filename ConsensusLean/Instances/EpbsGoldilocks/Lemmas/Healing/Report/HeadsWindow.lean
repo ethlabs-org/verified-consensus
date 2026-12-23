@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsSupply
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowProposerSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.RegularRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallFloorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SlowLocks
@@ -16,15 +15,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.FinalitySlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WalkHeadCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # HEAD targets of a warm proposal in report_follow's window
@@ -51,44 +41,9 @@ private theorem netService_mono {g z z' : Time} (h : NetService r g z) (hz : z' 
 
 /-! ## The seedless route -/
 
-/-- **The seedless window inputs of the node-floor route**
-(`heads_target_proposal_of_frameWindow_warm_nodeFloor`): the proposer's node-form floor of every
-warm proposal (`ProposerNodeFloorPrev`), and for locks whose effective target is not their target,
-the support at a deadline cast and the kept locks below the proposal. -/
-structure WarmFloorInputs (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop where
-  proposerNodeFloor : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot →
-    Q.slot + 1 ≤ N → ProposerNodeFloorPrev r i Q
-  deadlineDemotedSupport : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot → Q.slot ≤ N →
-    ∀ (k : Nat), Q.slot = k + 1 →
-    ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
-    q ∈ Reads.talliesAt r y j → q.emittedHead = some h → h.slot = Q.slot →
-    r.2.point.HonestAt y q.time →
-    ∀ p : Tally (Fintype.card V), p ∈ Reads.talliesAt r (r.2.key Q.proposer) i →
-    p.kind = .proposer →
-    ∀ (A : State (Fintype.card V)) (ap aq : Node) (dp dq : Node → Prop),
-    WalkInput (Family.params (Reads.atCut r y j)) q false A → CastState r y j q h A →
-    p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
-    Goldilocks.FrameOK q.frame → BoundTree q.frame.tree →
-    AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
-      ((Family.params (Reads.atCut r y j)).slot q.time) Q →
-    Q ∈ q.frame.viableHeads →
-    (∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
-      ReadyPayload C A.holds (fun E => ∃ τ < q.time,
-        (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id) →
-    ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card
-  keptDemotedLockBelow : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot →
-    Q.slot + 1 ≤ N → KeptDemotedLockBelow r Q
-
-/-- **The two demoted-lock inputs of the node-floor route**: `WarmFloorInputs` without its
-proposer floor, which `proposerNodeFloorPrev_of_window` supplies in the window. -/
+/-- **The two demoted-lock inputs of the node-floor route**, for locks whose effective target is not
+their target: the support at a deadline cast and the kept locks below the proposal. They hold
+vacuously in a valid run (`warmDemotedInputs_of_valid`). -/
 structure WarmDemotedInputs (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop where
   deadlineDemotedSupport : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot → Q.slot ≤ N →
     ∀ (k : Nat), Q.slot = k + 1 →
@@ -119,6 +74,14 @@ structure WarmDemotedInputs (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop wh
   keptDemotedLockBelow : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot →
     Q.slot + 1 ≤ N → KeptDemotedLockBelow r Q
 
+/-- **The seedless window inputs of the node-floor route**
+(`heads_target_proposal_of_frameWindow_warm_nodeFloor`): the demoted-lock inputs and the proposer's
+node-form floor of every warm proposal (`ProposerNodeFloorPrev`). -/
+structure WarmFloorInputs (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop extends
+    WarmDemotedInputs r s₀ N where
+  proposerNodeFloor : ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot →
+    Q.slot + 1 ≤ N → ProposerNodeFloorPrev r i Q
+
 /-- **No written lock is demoted in a valid run**: every honest exact-target ballot of an EMPTY
 target has it in its walk domain or as its walk anchor (`emitted_empty_emptyOk`). -/
 theorem supportersChoseTarget_of_valid (hv : (epbsSystem ep V).Valid r) (l : Lock) :
@@ -136,6 +99,12 @@ theorem effTarget_eq_of_valid (hv : (epbsSystem ep V).Valid r) (l : Lock) :
     effTarget r l = l.target :=
   effTarget_eq_of_chosen (supportersChoseTarget_of_valid hv l)
 
+/-- No kept lock is demoted, so the bound on kept demoted locks holds vacuously. -/
+private theorem keptDemotedLockBelow_of_valid (hv : (epbsSystem ep V).Valid r)
+    (Q : Beacon (Fintype.card V)) : KeptDemotedLockBelow r Q :=
+  keptDemotedLockBelow_iff.mpr fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hne =>
+    (hne (effTarget_eq_of_valid hv _)).elim
+
 /-- **The demoted-lock inputs hold vacuously in a valid run**: both are about locks whose
 effective target differs from the raw target, and there are none (`effTarget_eq_of_valid`). -/
 theorem warmDemotedInputs_of_valid (hv : (epbsSystem ep V).Valid r) {s₀ N : Nat} :
@@ -144,12 +113,7 @@ theorem warmDemotedInputs_of_valid (hv : (epbsSystem ep V).Valid r) {s₀ N : Na
     intros
     rename_i hne _
     exact (hne (effTarget_eq_of_valid hv _)).elim
-  keptDemotedLockBelow := by
-    intro i Q _ _ _
-    rw [keptDemotedLockBelow_iff]
-    intros
-    rename_i hne
-    exact (hne (effTarget_eq_of_valid hv _)).elim
+  keptDemotedLockBelow _ Q _ _ _ := keptDemotedLockBelow_of_valid hv Q
 
 /-- **The node-floor window inputs from the demoted-lock inputs**: the proposer floor of every
 warm proposal is `proposerNodeFloorPrev_of_window` in the window `[ts s₀, ts N + 2Δ]`. -/
@@ -160,7 +124,7 @@ theorem warmFloorInputs_of_demoted {g : Time} {s₀ N M : Nat} {top : Prop}
   have hΔ := r.1.ΔAC_pos
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
-  refine ⟨fun i Q hQ hwarm hQN => ?_, hin.deadlineDemotedSupport, hin.keptDemotedLockBelow⟩
+  refine { hin with proposerNodeFloor := fun i Q hQ hwarm hQN => ?_ }
   have hk2 := ep.two_le_k
   exact proposerNodeFloorPrev_of_window hh hW hQ (by omega) (hmono (by omega))
     (by linarith only [hmono (show Q.slot ≤ N by omega), hΔ])
@@ -168,8 +132,8 @@ theorem warmFloorInputs_of_demoted {g : Time} {s₀ N M : Nat} {top : Prop}
 /-- **Honest HEADs of a warm proposal's slot target it, from the node floor**: the proposer's
 floor is a node-form input (`ProposerNodeFloorPrev`), the prefix callbacks are asked only at
 deadline casts (`heads_target_proposal_of_carries_at`) and supplied with no floor
-(`deadline_prefix_of_frameWindow_warm_at`), and the demoted-lock support `hDem` and kept
-demoted locks `hKept` of the proposal are inputs. The growing FG run of the projected trace (`run`,
+(`deadline_prefix_of_frameWindow_warm_at`). No lock is demoted (`effTarget_eq_of_valid`), so the
+demoted-lock premises of both hold vacuously. The growing FG run of the projected trace (`run`,
 supplied by `fgLocalRun`) is a premise. -/
 theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M : Nat}
     {top : Prop}
@@ -186,42 +150,11 @@ theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {i : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hwarm : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
-    (hFB : ProposerNodeFloorPrev r i Q)
-    (hDem : ∀ (k : Nat), Q.slot = k + 1 →
-      ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
-      q ∈ Reads.talliesAt r y j → q.emittedHead = some h → h.slot = Q.slot →
-      r.2.point.HonestAt y q.time →
-      ∀ p : Tally (Fintype.card V), p ∈ Reads.talliesAt r (r.2.key Q.proposer) i →
-      p.kind = .proposer →
-      ∀ (A : State (Fintype.card V)) (ap aq : Node) (dp dq : Node → Prop),
-      WalkInput (Family.params (Reads.atCut r y j)) q false A → CastState r y j q h A →
-      p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
-      Goldilocks.FrameOK q.frame → BoundTree q.frame.tree →
-      AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
-        ((Family.params (Reads.atCut r y j)).slot q.time) Q →
-      Q ∈ q.frame.viableHeads →
-      (∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
-        ReadyPayload C A.holds (fun E => ∃ τ < q.time,
-          (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id) →
-      ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-        effTarget r L ≠ L.target → RunExtends r ap L.target →
-        ∃ S E : Finset (Fin (Fintype.card V)),
-          (∀ x ∈ S, x ∈ q.heads.participants ∧
-            (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-              ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-                Extends q.frame ap a.target)) ∧
-          (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-          q.heads.participants.card + E.card < 2 * S.card)
-    (hKept : KeptDemotedLockBelow r Q) :
-    HeadsTargetProposal r Q := by
+    (hFB : ProposerNodeFloorPrev r i Q) : HeadsTargetProposal r Q := by
   have hQN' : Q.slot ≤ N := by omega
   have hX1E := x1Eff_of_window_warm hh hnet hbH hW hg
-  have hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
-      (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
-        l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
-      EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target :=
-    fun l n hw hheld => hX1E l n ⟨hw, fun hf => heldLock_iff.mpr (hheld hf)⟩
+  have hX1 l n hw (hheld : l.fast = false → _) :=
+    hX1E l n ⟨hw, fun hf => heldLock_iff.mpr (hheld hf)⟩
   exact heads_target_proposal_of_carries_at hh hnet hW hg hQ hwarm hQN
     (olderSlowCarryEff_of_window_warm hh hnet hbH hW hg hQ hwarm hQN' hX1E)
     (fastLocksComparableEff_of_carry hh.clean.1 hh.clean.2
@@ -234,9 +167,9 @@ theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M
       hCS hpd hqd hFrame hBound hQu hQV hReady =>
       deadline_prefix_of_frameWindow_warm_at hh hn run hnet hbH hg hX1 hQ hk hQN' hwarm hq hqh hhs
         hy ht hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hReady
-        (hDem k hk y j q h hq hqh hhs hy p hp hpk A ap aq dp dq hA hCS hpd hqd hFrame hBound hQu
-          hQV hReady))
-    hKept (olderSplitReady_of_window hh hnet hbH hg hQ hwarm hQN)
+        fun _ _ _ hne => (hne (effTarget_eq_of_valid hh.clean.1 _)).elim)
+    (keptDemotedLockBelow_of_valid hh.clean.1 Q)
+    (olderSplitReady_of_window hh hnet hbH hg hQ hwarm hQN)
 
 /-- **Main's healing report input on the node-floor route**:
 `acHealing_report_follow` with the HEAD targets from
@@ -275,12 +208,9 @@ theorem acHealing_report_follow_of_window_warm_nodeFloor
           Goldilocks.Anc (HonestBlocks r) R D :=
   acHealing_report_follow (fun r g b hh hnet hcatch hb s₀ N M top J hW hg hNb i Q hQ hwarm hQN =>
     have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨r.2.key Q.proposer⟩
-    have hin := warm r g b hh hnet hcatch hb s₀ N M top J hW hg hNb
     heads_target_proposal_of_frameWindow_warm_nodeFloor hh hn (run r hn hh.1)
       (netService_mono hnet hNb) (hNb.trans hb) hW hg hQ hwarm hQN
-      (hin.proposerNodeFloor i Q hQ hwarm hQN)
-      (hin.deadlineDemotedSupport i Q hQ hwarm (by omega))
-      (hin.keptDemotedLockBelow i Q hQ hwarm hQN))
+      ((warm r g b hh hnet hcatch hb s₀ N M top J hW hg hNb).proposerNodeFloor i Q hQ hwarm hQN))
     windowFastCarry_of_window_warm
 
 end Consensus.EpbsGoldilocks
