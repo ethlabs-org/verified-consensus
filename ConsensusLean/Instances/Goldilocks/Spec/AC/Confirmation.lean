@@ -97,7 +97,7 @@ noncomputable def optimisticSelect (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : T
     Option (Blk sp.n FGP) :=
   let s := sp.slot t
   if ¬ joined sp A t ∨ s = 0 ∨ sp.ts s + 2 * sp.Δ ≤ t ∨ sp.optimistic = false then none
-  else deepest Φ {B | B ∈ Φ.tree ∧ 3 * sp.committeeSize ≤ 4 * (optimisticVoters sp A Φ s B).ncard ∧
+  else deepest Φ {B | B ∈ Φ.tree ∧ 4 * sp.committeeSize ≤ 5 * (optimisticVoters sp A Φ s B).ncard ∧
     ¬ conflictsWithLock sp A.locks Φ t B}
 
 /-- `optimistic_confirmation(𝒜, Φ, t)`, after each receipt: a fast lock of slot `slot(t)` on the
