@@ -47,8 +47,8 @@ Challenge statement reaches; the generic statements that no Challenge statement 
 below); the Goldilocks milestone statements, the chain shape of its node, and the instance Spec only
 they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved lemmas, not certified statements;
 the EpbsGoldilocks statements that are not certified (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`): the economics
-claims, which are best effort, and the proved statements about inclusion and payloads; and
-`Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
+claims, which are best effort, the proved statements about inclusion and payloads, and the older headline with dynasties;
+and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
 
 Challenge certifies seven statements, the closed statements of the `milestone_statements_modules`:
 
@@ -67,9 +67,9 @@ Challenge certifies seven statements, the closed statements of the `milestone_st
   Of the ePBS statement, only the healthy guarantees and the examples of changes need `3 * ep.fgSlots ≤ ep.timeout`.
 
 A reviewer of a fixed validator set reads none of the files for changing sets, and no static module may import them. Only
-`Solution`, which collects the proofs of all certified statements, imports both kinds. The text of the two statements
-about a changing set has been reviewed by Claude models only; the fixed-set statements also by a model of another
-vendor.
+`Challenge`, which states all certified theorems, `Solution`, which proves them, and the tests import both kinds. The text
+of the two statements about a changing set has been reviewed by Claude models only; the fixed-set statements also by a
+model of another vendor.
 
 An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, is written around a Goldilocks
 node and says a few things more about blocks. It lies in the untrusted `Milestones` folders of the two instances and is

@@ -37,6 +37,8 @@ has one, defined by naming fields of its state, and its headline is stated at it
 * A set is the genesis set with a list of requests applied in order, and a quorum is two thirds of
   the weight. A protocol that splits a request over time, or uses another threshold, does not fit.
 * A third of the weight can be a single validator.
+* Accountability names one set that helped to decide a step on each side of a conflict. A protocol
+  in which the two sides can have no such set in common does not fit.
 * The deadline does not depend on how many requests wait, so a queue with a limited rate does not
   fit. -/
 
