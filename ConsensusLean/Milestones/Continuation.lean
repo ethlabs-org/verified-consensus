@@ -70,8 +70,8 @@ structure Handover (g T : Time) : Prop where
     rho.horizon
   sleepyCommittee : rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0
     (delays rho K.params.catchUp) (delays rho K.params.committeeAhead) T rho.horizon
-  /-- A committee selected from `max g 0` to `T`, and not after the horizon, keeps an honest majority
-  for six delays, or to the horizon if that is earlier. -/
+  /-- A committee selected from `max g 0` to `T`, and not after the horizon, keeps an honest
+  majority for six delays, or to the horizon if that is earlier. -/
   crossing : ∀ t, max g 0 ≤ t → t ≤ min T rho.horizon → (committee L rho t).Nonempty →
     2 * (rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee L rho t).card <
       (committee L rho t).card
