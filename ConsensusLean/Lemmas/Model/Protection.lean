@@ -473,21 +473,6 @@ theorem honestNeverSlashed (hv : rho.ExecutionValid) (hg : rho.GuardIdle) :
 
 end Run
 
-/-- The honest evidence of a system run is what the honest nodes of the run
-saw. -/
-theorem mem_honestEvidence_iff (rho : Run F E) (hv : rho.ExecutionValid)
-    (p : (protoOf F E).Object) :
-    (⟨E, p⟩ : (sysOf O F V).Obs) ∈
-      (sysOf O F V).honestEvidenceBy ⟨E, rho⟩ rho.horizon ↔
-      p ∈ rho.Observed := by
-  constructor
-  · rintro ⟨w, i, hi, _, hw, q, hq, heq⟩
-    obtain rfl : p = q := eq_of_heq (Sigma.mk.inj heq).2
-    exact ⟨w, i, hi, hw, hq⟩
-  · rintro ⟨w, i, hi, hw, hp⟩
-    exact ⟨w, i, hi, ((sysOf_laws O F V).trace ⟨E, rho⟩ hv).cutTime_le_horizon i hi,
-      hw, p, hp, rfl⟩
-
 /-- L0 non-framing holds for every model system whose valid runs have an idle slashing guard. -/
 theorem sysOf_nonFraming (O : OutputSchema) (F : ProtocolFamily O) (V : Type) [Fintype V]
     [DecidableEq V] (hg : (sysOf O F V).HoldsAlways fun r => r.2.GuardIdle) :

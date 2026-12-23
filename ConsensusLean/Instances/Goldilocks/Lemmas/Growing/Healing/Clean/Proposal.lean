@@ -125,7 +125,7 @@ theorem clean_source_proposal_parent_before_at
     obtain rfl : W' = W := hU.1 hW' hW (hWr'.trans hWr.symm)
     exact AC.anc_total hU hDW (hDO'.trans hOW)
   have hdom := hp.clean_source_proposal_domain_before_at hx hpH hsource hs (by omega) hrb hR
-    hci hcall hd hti hib
+    hci hti hib
   have hbounds : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) v b := by
     refine ⟨fun m c hm h1 hcb _ => ?_, fun m c hm h0 hcb _ => ?_⟩
     all_goals have hvm := hcut (show cleanLabel sp a + sp.k + 2 ≤ m by omega)

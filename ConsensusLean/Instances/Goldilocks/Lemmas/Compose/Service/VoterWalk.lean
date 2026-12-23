@@ -22,10 +22,9 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams} {FGP : Type}
 
-set_option linter.unusedVariables false in
 /-- **A voter's walk that passes the proposal path ends at the proposal.** Let the proposal call
-in the well-formed frame `Φp` at `t` (slot `s`) return `(d, pay)`, and let `D` be on the proposal
-walk's path from `d.start` to `d.head`. Let a walk over `T ⊆ Φy.tree` (`Φy` well formed, both
+in the well-formed frame `Φp` at `t` (slot `s`) return `(d, pay)`, and let `D` be a descendant
+of `d.start` in `Φp`. Let a walk over `T ⊆ Φy.tree` (`Φy` well formed, both
 frames inside `U`) from `a` reach a block `X` that is `P` or between `D` and `d.head` in `Φp`,
 with `X` on its path (`hXend`). If its best child agrees with the proposal walk's at every block
 between `D` and `d.head` (other than `d.head`) above `a` in `U` (`hsuf`), its only eligible child
@@ -36,7 +35,7 @@ theorem voter_walk_eq_proposal {U : Set (AC.Blk sp.n FGP)} {A : AC.ACState sp.n}
     {pay : Payload sp.n} (hd : (AC.acProposal sp A Φp t).2 = some (d, pay))
     (hts : sp.slot t = s) (hΦp : FrameOK Φp) (hΦpU : Φp.tree ⊆ U) (hΦy : FrameOK Φy)
     (hΦyU : Φy.tree ⊆ U) {D : AC.Blk sp.n FGP} (hsD : Φp.Anc d.start D)
-    (hDQ : Φp.Anc D d.head) {T : Set (AC.Blk sp.n FGP)} (hT : T ⊆ Φy.tree)
+    {T : Set (AC.Blk sp.n FGP)} (hT : T ⊆ Φy.tree)
     {sc : AC.Blk sp.n FGP → Nat} {el : AC.Blk sp.n FGP → Prop} {P a X : AC.Blk sp.n FGP}
     (hXc : X = P ∨ (Φp.Anc D X ∧ Φp.Anc X d.head)) (haX : Φy.Anc a X)
     (hXend : Φy.Anc X (AC.ghost sp T sc el Φy.tree.ncard a))
@@ -65,10 +64,10 @@ theorem voter_walk_eq_proposal {U : Set (AC.Blk sp.n FGP)} {A : AC.ACState sp.n}
   rcases hXc with rfl | ⟨hDX, hXQ⟩
   · exact AC.walkEnd_iff.2 ⟨0, rfl, hstop⟩
   -- the proposal walk from `X` ends at `Q`; the voter's walk follows it, then steps to `P`
-  obtain ⟨f, hf, hstopQ⟩ :=
+  obtain ⟨f, hf, -⟩ :=
     AC.walkEnd_iff.1 (hwP.of_anc hΦp.coherent hTp (hsD.trans hDX) hXQ)
   refine AC.walkEnd_iff.2
-    ⟨f + 1, AC.ghost_follow f X hf hstopQ (fun k hk hne => ?_) hstep hstop, hstop⟩
+    ⟨f + 1, AC.ghost_follow f X hf (fun k hk hne => ?_) hstep hstop, hstop⟩
   have hXt := AC.mem_of_anc hXQ hQt
   have hXk := AC.anc_ghost hTp (sp := sp) (score := sc₁) (eligible := el₁) k hXt
   have hkQ := AC.anc_ghost hTp (sp := sp) (score := sc₁) (eligible := el₁) (f - k)

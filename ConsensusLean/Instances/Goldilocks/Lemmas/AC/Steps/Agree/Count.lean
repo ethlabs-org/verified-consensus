@@ -81,17 +81,14 @@ private theorem count_declared_core {ini}
       le_rfl (by linarith only [htk, hts, sp.toParams.hΔ])))
   simpa using state_pool_sub_readPoint hr hy hc _ hw
 
-set_option linter.unusedVariables false in
-/-- **Every vote an honest proposal declares is counted at an honest slot-`(s+1)` vote** under
-`Sync[t_s, t_{s+1}]`. -/
+/-- **Every slot-`s` vote in the pool of an honest node at `t_{s+1}`, so every vote that its
+proposal declares, is counted at an honest slot-`(s+1)` vote** under `Sync[t_s, t_{s+1}]`. -/
 theorem count_declared_of_sync {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
     {s : Nat} {p y : Fin sp.n} {i j : Nat}
-    {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
-    (hp : p ∈ H) (hy : y ∈ H)
-    (hprop : ProposalAt tr p i ℓp pay) (hti : tr.time i = sp.ts (s + 1 : Nat))
+    {ℓy : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
+    (hp : p ∈ H) (hy : y ∈ H) (hti : tr.time i = sp.ts (s + 1 : Nat))
     (hc : CastAt tr y j ℓy e) (hes : e.msg.slot = s + 1)
-    (hP : ∃ P ∈ ℓy.frame.tree, P.slot = s + 1 ∧ P.acPayload = pay)
     (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
     (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat)) tr) :
     ∀ v ∈ (tr.state p i).pool s, ShouldCountDeclaredVote sp e.readPoint v := by
@@ -99,18 +96,16 @@ theorem count_declared_of_sync {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U 
     fun k v hsend hsk hkb hrs hdl hslot =>
       sync_forward hr hsync hp hsend hsk hkb hy hc.1 hrs hdl hslot
 
-set_option linter.unusedVariables false in
-/-- **Every vote an honest proposal declares is counted at an honest slot-`(s+1)` vote** under
+/-- **Every slot-`s` vote in the pool of an honest node at `t_{s+1}`, so every vote that its
+proposal declares, is counted at an honest slot-`(s+1)` vote** under
 the source service window `[a, b]` with `a ≤ t_s` and the vote at or before `b` (with the unlock
 given). -/
 theorem count_declared_of_window_before {ini}
     (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {s : Nat} {p y : Fin sp.n} {i j : Nat}
-    {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
-    (hp : p ∈ H) (hy : y ∈ H)
-    (hprop : ProposalAt tr p i ℓp pay) (hti : tr.time i = sp.ts (s + 1 : Nat))
+    {ℓy : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
+    (hp : p ∈ H) (hy : y ∈ H) (hti : tr.time i = sp.ts (s + 1 : Nat))
     (hc : CastAt tr y j ℓy e) (hes : e.msg.slot = s + 1)
-    (hP : ∃ P ∈ ℓy.frame.tree, P.slot = s + 1 ∧ P.acPayload = pay)
     (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
     {a b : Time} (hsync : ServiceWindowBefore H U a b tr) (ha : a ≤ sp.ts s)
     (hjb : tr.time j ≤ b) :

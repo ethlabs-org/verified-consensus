@@ -5,7 +5,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.PrefixSteps
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Prefix
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith

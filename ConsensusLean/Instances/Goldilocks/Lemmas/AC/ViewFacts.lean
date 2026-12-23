@@ -100,18 +100,6 @@ theorem headScore_congr {Φ Ψ : Frm sp.n FGP} {V W : View sp.n} {s s' : Int}
     headScore sp Φ V s B = headScore sp Ψ W s' C := by
   simp only [headScore, he, hs]
 
-/-- Every supporter contributes to the head score. -/
-theorem supporters_ncard_le_headScore {Φ : Frm sp.n FGP} {V : View sp.n} {s : Int}
-    {B : Blk sp.n FGP} : (supporters Φ V s B).ncard ≤ headScore sp Φ V s B := by
-  simp only [headScore]
-  omega
-
-/-- Comparing blocks in one view cancels the common equivocator contribution. -/
-theorem headScore_lt_headScore_iff {Φ : Frm sp.n FGP} {V : View sp.n} {s : Int}
-    {B C : Blk sp.n FGP} : headScore sp Φ V s B < headScore sp Φ V s C ↔
-      (supporters Φ V s B).ncard < (supporters Φ V s C).ncard := by
-  simp only [headScore, Nat.add_lt_add_iff_left]
-
 end Consensus.Goldilocks.AC
 
 end

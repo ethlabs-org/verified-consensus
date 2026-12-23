@@ -82,16 +82,13 @@ private theorem honest_head_accepted_at
     (run.time_nonneg q) y i ℓ hy hc.1 (by linarith) (by linarith) hFHd
   exact ⟨m, hAy, hmt.trans_le ((hdl m hmi).trans (by linarith))⟩
 
-set_option linter.unusedVariables false in
 theorem honest_head_frozen_at
     {law : OnBlockLaw sp.toParams (Payload sp.n)}
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    (pairing : EventPairing labels)
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
-    (coherent : Coherent (tr.HonestBlocksAt H))
     {ΔF b : Time} (hsync : SleepyServiceBefore tr H ΔF b) {s : Nat}
     {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))

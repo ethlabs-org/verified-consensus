@@ -16,7 +16,7 @@ public section
 
 `LocksWF`: every lock `l` of a set has `l.slot + 2 ≤ l.expiry ≤ l.slot + k`. It holds at every
 state an honest node reaches (`locksWF_state`), at a cast's read point
-(`castAt_readPoint_locksWF`) and after each call (`locksWF_post`). The lock functions keep
+(`castAt_readPoint_locksWF`) and after each call (`LocksWF.step`). The lock functions keep
 each lock's slot and expiry (`live_locks`, `unlock` and the move-back; a restart keeps the set),
 and `add_locks` writes only expiries in `[s + 2, s + k]`: `fastExpiry` (`le_fastExpiry`,
 `fastExpiry_le`), or `s + k` for a slow lock and a slow-qualified update's fast lock (B′). So

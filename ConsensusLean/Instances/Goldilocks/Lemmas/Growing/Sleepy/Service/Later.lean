@@ -76,7 +76,7 @@ theorem update_adopts_extended_from {ini}
 /-- **An update of any slot `s' ≥ s` adopts the proposal** of slot `s`, through `b`. -/
 theorem later_update_adopts_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
+    (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {y : Fin sp.n} {k₀ s' : Nat}
@@ -109,7 +109,7 @@ theorem later_update_adopts_at {ini}
           have h := (cast_head_fcRoot_at hrun hnc hx hc).2
           rw [hes] at h
           linarith))
-      (fun C hC => result_not_vetoed_at hrun hnc hb0 hinv hy hu hb hC) with
+      (fun C hC => result_not_vetoed_at hrun hnc hinv hy hu hb hC) with
     hPF | ⟨E, hE, hEr, hPE⟩
   · obtain ⟨E, hE, hEr, -⟩ := hinv.record y (k₀ + 1) _ h0 hle hb hy
     exact ⟨E, ⟨y, k₀ + 1, _, h0, hle, hy, hE⟩, hEr, Or.inr hPF⟩

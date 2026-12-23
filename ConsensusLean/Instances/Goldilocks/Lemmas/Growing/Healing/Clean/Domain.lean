@@ -37,7 +37,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- A clean protected source, written by a node honest at its write, is below the frame root of
-every later proposal call of a node honest at it, or viable in its frame. -/
+every later call at a slot start of a node honest at it, or viable in its frame. -/
 theorem clean_source_proposal_domain_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
@@ -47,9 +47,7 @@ theorem clean_source_proposal_domain_before_at
     (hsource : (∃ CV, AC.FastLockAt tr.projAC x r s B CV) ∨ AC.SlowLockAt tr.projAC x r s B)
     (hs : cleanLabel sp a + sp.k + 2 ≤ s) (hsu : s < u) (hrb : tr.time r ≤ b)
     (hR : drainTime sp a ≤ sp.ts u) {ell : ACLabel (goldilocksNode sp)}
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ell.frame (tr.time i)).2 = some (d, pay))
+    (hci : tr.projAC.CallAt p i ell)
     (hti : tr.time i = sp.ts u) (hib : tr.time i ≤ b) :
     Anc (tr.HonestBlocksAt H) B ell.frame.F ∨ B ∈ ell.frame.viableTree ell.frame.tree := by
   have hm := hp.run.time_mono
@@ -82,8 +80,7 @@ theorem clean_source_proposal_domain_before_at
     have ha0 : 0 ≤ a := (hp.run.time_nonneg q).trans hqa
     have := (AC.ts_le_iff_le_slot sp ha0 u).mp ((not_lt.mp h).trans hqa)
     clear * - this hau; omega
-  refine ProposalImpl.held_target_proposal_domain_before_covered_at hp hpH hci hcall hd hti
-    hib ?_ ?_ ?_
+  refine ProposalImpl.held_target_proposal_domain_before_covered_at hp hpH hci hti hib ?_ ?_ ?_
   · exact ProposalImpl.raw_writer_held_at_slot_start_at hp hx hpH hw hBC htiming hsu hci hti hib
   · exact ⟨v, q, m, S, hS, hqt,
       ProposalImpl.protected_source_compatible_high_origin_at hp hx hsource hs hrb hS

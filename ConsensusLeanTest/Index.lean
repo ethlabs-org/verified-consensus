@@ -148,7 +148,6 @@ example := ``Consensus.Model.SelSpec.admits_exists
 example := ``Consensus.Model.canonical_run_from
 example := ``Consensus.Model.canonical_run_from_causal
 example := ``Consensus.Model.holds_of_injective
-example := ``Consensus.Model.mem_honestEvidence_iff
 example := ``Consensus.Model.protects
 example := ``Consensus.Model.protects_iff
 example := ``Consensus.Model.releaseAll_noConflict

@@ -93,7 +93,7 @@ theorem clean_optimistic_proposal_parent_at
     exact (AC.ts_lt_iff sp).mpr (by clear * - this; omega)
   obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hpH hci
   rcases hp.clean_source_proposal_domain_before_at hx hpH (Or.inl ⟨CV, Or.inr hop⟩) hs
-      (by clear * -; omega) hrb hR hci hcall hd hti hib with hBF | hV
+      (by clear * -; omega) hrb hR hci hti hib with hBF | hV
   · obtain ⟨hstart, hhead⟩ := Compose.acProposal_start_anc_head hPhi hd
     exact hBF.trans (Anc.mono hPhiU ((hPhi.rooted.2 _ hstart).trans hhead))
   have hFB := (hPhi.rooted.2 B hV.1).mono hPhiU

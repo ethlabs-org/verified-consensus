@@ -67,7 +67,6 @@ theorem report_cover_delayed_of_unanimous_at
   intro y hy
   have hΔ := sp.toParams.hΔ
   have hm := hp.run.time_mono
-  have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
   have hG : (0 : Time) ≤ G * sp.Δ := mul_nonneg (by positivity) hΔ.le
   have hd0 : 0 ≤ sp.ts u + 6 * sp.Δ := by simp only [ACParams.ts]; positivity
   have hstep {m : Nat} : sp.ts (m + 1 : Nat) = sp.ts m + 4 * sp.Δ := by
@@ -108,13 +107,8 @@ theorem report_cover_delayed_of_unanimous_at
       hesc | ⟨B, hB, hPB⟩
     · obtain ⟨x, q, e, C, hx, hto', hq, hPC, hh⟩ := higherReportBy_iff.mp hesc
       exact absurd ⟨x, q, e, C, hx, hto', by linarith, hPC, hh⟩ hescape
-    have hBU : B ∈ tr.HonestBlocksAt H :=
-      (Compose.Growing.frameIn_at hp.run hp.noColl hyi hc).2 hB.1.1
-    have hBg : B.root ≠ sp.genesisRoot := fun hg => hPg (by
-      have hBP := ProposalImpl.genesis_root_anc_at hp.run hp.noColl hBU hg hP
-      rw [← Anc.antisymm hU hBP hPB]; exact hg)
     obtain ⟨r, e, R, hto', hrt, hBR⟩ := report_of_compatible_candidate_of_run_at hp.run
-      hp.noColl hyi hc hcall hji hBg hB
+      hp.noColl hyi hc hcall hji hB
       (toFG_candidates_compatible_at_call_at hp.run hp.noColl hyi hc hB)
     exact ⟨r, e, R, hto', hrt.trans (by rw [hti]; linarith), hPB.trans hBR⟩
 

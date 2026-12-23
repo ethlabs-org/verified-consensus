@@ -57,10 +57,6 @@ theorem upTo_msgCallAt {y : Fin P.n} {k : Nat} {m : A.Msg} :
   simp only [MsgCallAt, Trace.upTo_callAt]
   exact ⟨fun ⟨ℓ, ⟨h, hc⟩, he⟩ => ⟨h, ℓ, hc, he⟩, fun ⟨h, ℓ, hc, he⟩ => ⟨ℓ, ⟨h, hc⟩, he⟩⟩
 
-theorem upTo_processMsgAt {y : Fin P.n} {k : Nat} {m : A.Msg} :
-    (tr.upTo d).ProcessMsgAt y k m ↔ tr.time k ≤ d ∧ tr.ProcessMsgAt y k m := by
-  simp only [ProcessMsgAt, upTo_msgCallAt, upTo_emitAt, ← and_or_left]
-
 theorem upTo_processAttAt {y : Fin P.n} {k : Nat} {a : FG.Att P.n} :
     (tr.upTo d).ProcessAttAt y k a ↔ tr.time k ≤ d ∧ tr.ProcessAttAt y k a := by
   simp only [ProcessAttAt, upTo_attCallAt, upTo_acceptAt]

@@ -39,6 +39,7 @@ theorem pre_reachable {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {
     rw [tr.state_of_lastCall hc' hj hnb]
     exact localRun_reachable hr y hy j ℓ' hc'
 
+-- Test files pass the unused start premise `hini` by position.
 set_option linter.unusedVariables false in
 /-- **An honest vote's head extends `F`** (requirement 1, A0.6), and the vote is cast no
 later than `Δ` after the start of its slot. -/

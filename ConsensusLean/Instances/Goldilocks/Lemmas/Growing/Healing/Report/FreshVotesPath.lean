@@ -34,7 +34,6 @@ variable
   (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
     (AC.committeeStart sp.genesisRoot K))
   (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-  (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
   (hf : CertsAgree tr H b)
   (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
   (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
@@ -53,7 +52,6 @@ variable
   (hc : AC.CastAt tr.projAC y i ell e) (hes : e.msg.slot = s + 1)
   (hhigh : tr.time i ≤ sp.ts (s + 1 : Nat) + sp.Δ) (hib : tr.time i ≤ b)
   (hPv : P ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)))
-  (hK : CommitteeHalfUpTo tr H K g b)
 
 include hrun hti hz in
 /-- The proposer is honest at its proposal call. -/
@@ -75,8 +73,8 @@ private theorem viableHead_iff {X : AC.Blk sp.n (List (FG.Att sp.n))}
     fun h => viableHead_transfer_call_at hframe hrun hnc hy hz' hf hib (hts.trans hlo) hhigh hiplo
       hiphi hc.1 hcp h hXy⟩
 
-include hframe hrun hnc hsvc hawake hf hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti
-  hpay hpayload hparent hy hc hes hhigh hib hPv hK in
+include hframe hrun hnc hsvc hf hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti
+  hpay hpayload hparent hy hc hes hhigh hib hPv in
 /-- Above both anchors, the proposer's actual winner remains the voter's winner. -/
 private theorem proposal_suffix_before
     (hdeadline : tr.time i = sp.ts (s + 1 : Nat) + sp.Δ)
@@ -98,16 +96,16 @@ private theorem proposal_suffix_before
   exact suffix_best_of_proposal_walk (Compose.Growing.honestBlocksAt_coherent hrun hnc)
     hPhip hsubp hPhi hsub (AC.proposal_slot (tr := tr.projAC) hti)
     (proposal_walk_end_at hrun hnc hz' hcp hpay) hPs hparent hPv
-    (proposal_views_agree_before_at hrun hnc hsvc hawake hcatch hnr hm hz
-      hdesignated hactual hPs ⟨hcp, hcall, d, hpay⟩ hti hpayload hy hc hes hdeadline hPv.1.1 hib hK)
+    (proposal_views_agree_before_at hrun hnc hsvc hcatch hnr hm hz
+      hdesignated hPs ⟨hcp, hcall, d, hpay⟩ hti hpayload hy hc hes hdeadline hPv.1.1)
     (fun X B hXt hrootX hBX hne hB => frozen_competitor_reflect_at hframe hrun hnc hsvc hcatch
       hnr hf hm hs₀ hz hdesignated hactual hPs hcp hcall hti hpay hparent hy hc hes hhigh
       (hlo.trans hib) hXt hrootX hBX hne hB)
     (fun X hXt hXv => (viableHead_iff hframe hrun hnc hf hs₀ hz hcp hti hy hc hes hhigh hib hXt
       (hPhi.viableHeads_subset hXv)).1 hXv) hstartX hXQ hne hanchorX hC
 
-include hframe hrun hnc hsvc hawake hf hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti
-  hpay hpayload hparent hy hc hes hhigh hib hPv hK in
+include hframe hrun hnc hsvc hf hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti
+  hpay hpayload hparent hy hc hes hhigh hib hPv in
 /-- The voter takes the proposal at its parent and has no eligible child beyond it. -/
 private theorem proposal_stop_before
     (hdeadline : tr.time i = sp.ts (s + 1 : Nat) + sp.Δ)
@@ -143,8 +141,8 @@ private theorem proposal_stop_before
     intro B hB hpar hg
     obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_call sp hri.localRun hy i ell hc'.1
     exact hpar (hU.1 (hsub hB) hG (hg.trans hGr.symm) ▸ hGp)
-  have hv := proposal_views_agree_before_at hrun hnc hsvc hawake hcatch hnr hm hz
-    hdesignated hactual hPs ⟨hcp, hcall, d, hpay⟩ hti hpayload hy hc hes hdeadline hPv.1.1 hib hK
+  have hv := proposal_views_agree_before_at hrun hnc hsvc hcatch hnr hm hz
+    hdesignated hPs ⟨hcp, hcall, d, hpay⟩ hti hpayload hy hc hes hdeadline hPv.1.1
   have hcore := AC.stop_core hri hy hc' hes hPs hparent
     (hactual.2.1 ▸ hrun.antitone hhigh hz) hng hPv
   change _ at hcore
@@ -155,8 +153,8 @@ private theorem proposal_stop_before
       hdesignated hactual hPs hcp hcall hti hpay hparent hy hc hes hhigh (hlo.trans hib)
       hQt (hPhip.rooted.2 _ hQt) hBQ (fun he => by rw [he, hPs] at hBs; omega) hB) hB.1.1 hBQ hBs
 
-include hframe hrun hnc hsvc hawake hf hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti
-  hpay hpayload hparent hy hc hes hhigh hib hPv hK in
+include hframe hrun hnc hsvc hf hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti
+  hpay hpayload hparent hy hc hes hhigh hib hPv in
 /-- Reaching the actual proposal-parent path determines the cast's head. -/
 private theorem vote_head_eq_of_path
     {X : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -176,13 +174,13 @@ private theorem vote_head_eq_of_path
   have hrootQ : Anc (tr.HonestBlocksAt H) ell.frame.F d.head :=
     (Anc.mono hsub ((AC.fcRoot_anc_getAnchor hPhi e.readPoint (tr.time i)).trans haX)).trans
       (hXQ.mono hsubp)
-  obtain ⟨hstepP, hstopP⟩ := proposal_stop_before hframe hrun hnc hsvc hawake hf hcatch hnr hm
-      hs₀ hz hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc hes hhigh hib hPv hK
+  obtain ⟨hstepP, hstopP⟩ := proposal_stop_before hframe hrun hnc hsvc hf hcatch hnr hm
+      hs₀ hz hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc hes hhigh hib hPv
       hdeadline hrootQ
   have heq := getHead_eq_of_proposal_path hPhip hsubp hPhi hsub
     (AC.proposal_slot (tr := tr.projAC) hti) (proposal_walk_end_at hrun hnc hz' hcp hpay)
-    (fun _ _ => proposal_suffix_before hframe hrun hnc hsvc hawake hf hcatch hnr hm hs₀ hz
-      hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc hes hhigh hib hPv hK
+    (fun _ _ => proposal_suffix_before hframe hrun hnc hsvc hf hcatch hnr hm hs₀ hz
+      hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc hes hhigh hib hPv
       hdeadline)
     hstepP hstopP hstartX hXQ haX hXE
   have hspec := AC.castAt_head_of_viable
@@ -202,7 +200,6 @@ theorem vote_head_eq_of_start_prefix_at {g ΔF b : Time} {s₀ s M : Nat}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
@@ -225,8 +222,7 @@ theorem vote_head_eq_of_start_prefix_at {g ΔF b : Time} {s₀ s M : Nat}
     (hprefix : ell.frame.Anc (AC.getAnchor sp e.readPoint ell.frame (tr.time i)) d.start →
       ell.frame.Anc d.start (AC.getHead sp e.readPoint ell.frame (tr.time i)
         (ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)))
-        (AC.mergedVoteView sp e.readPoint ell.frame (s + 1)) s))
-    (hK : CommitteeHalfUpTo tr H K g b) : e.msg.head = P.root := by
+        (AC.mergedVoteView sp e.readPoint ell.frame (s + 1)) s)) : e.msg.head = P.root := by
   have hz' := proposer_honest hrun hz hti
   obtain ⟨hPhi, hsub⟩ := Compose.Growing.frameIn_at hrun hnc hy hc.1
   obtain ⟨hPhip, hsubp⟩ := Compose.Growing.frameIn_at hrun hnc hz' hcp
@@ -234,8 +230,8 @@ theorem vote_head_eq_of_start_prefix_at {g ΔF b : Time} {s₀ s M : Nat}
       hPhi hsub (proposal_walk_end_at hrun hnc hz' hcp hpay) hPv.1.1 hparent haP hprefix with
     he | ⟨X, hSX, hXQ, haX, hXE⟩
   · exact vote_head_eq_of_anchor_eq_at hrun hnc hy hc (hPs.trans hes.symm) hPv.1.1 he
-  · exact vote_head_eq_of_path hframe hrun hnc hsvc hawake hf hcatch hnr hm hs₀ hz
-      hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc hes hhigh hib hPv hK
+  · exact vote_head_eq_of_path hframe hrun hnc hsvc hf hcatch hnr hm hs₀ hz
+      hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc hes hhigh hib hPv
       hSX hXQ haX hXE
 
 end Consensus.Goldilocks.Healing.Growing.Shadow

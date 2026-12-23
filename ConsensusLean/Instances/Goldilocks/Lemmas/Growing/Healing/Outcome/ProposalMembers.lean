@@ -117,7 +117,7 @@ theorem reset_proposal_passes_member_before_at
       have := Compose.ts_le_ts (sp := sp) (show s + 1 ≤ v + 1 by omega)
       have := AC.ts_succ s (sp := sp)
       exact ⟨by linarith, fun _ => ⟨CV, hop⟩⟩
-  have hdom := ProposalImpl.held_target_proposal_domain_before_covered_at hp hpH hci hcall hd hti
+  have hdom := ProposalImpl.held_target_proposal_domain_before_covered_at hp hpH hci hti
     hib (frame_relay_before_at hp.run hp.noColl hp.sync hp.catchUp hx hpH
       (fun q hq hrs => hp.noRestart p q (hp.run.antitone (hm hq) hpH) hrs ((hm hq).trans hib))
       hcx hci hCx (by linarith) hr)

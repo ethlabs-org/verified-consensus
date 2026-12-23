@@ -8,7 +8,9 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.S
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.DeadlineWake
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OwnReleaseProcessing
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Attest
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
 public import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Constant
 

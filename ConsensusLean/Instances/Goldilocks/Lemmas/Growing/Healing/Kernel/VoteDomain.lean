@@ -32,16 +32,13 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-set_option linter.unusedVariables false in
 /-- Finite domain reduction with exactly the frozen earlier-comparison inputs, inside the deep
 quarantine (`hpre`). -/
 theorem held_target_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
-    (hBx : B ∈ (tr.state x r).fg.tree) (hrb : tr.time r ≤ b)
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
+    {y v : Fin sp.n} {i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
+    (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hcast : AC.CastAt tr.projAC y i ell e) (hib : tr.time i ≤ b)
     (hheld : Anc (tr.HonestBlocksAt H) ell.frame.F B →
       B ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot)
@@ -49,11 +46,6 @@ theorem held_target_vote_domain_before_of_quarantine_at
     (hBS : Compatible (tr.HonestBlocksAt H) B S)
     (hcompare : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
       Compatible (tr.HonestBlocksAt H) B O)
-    (hseedCompare : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
-      Compatible (tr.HonestBlocksAt H) S O)
-    (hpair : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
-      ∀ z' d' n' O', d' < i → HighOrigin tr H g z' d' n' O' →
-      Compatible (tr.HonestBlocksAt H) O O')
     (hpre : ResetPremisesUpTo.InQuarantine sp g b) :
     Anc (tr.HonestBlocksAt H) B ell.frame.F ∨
       B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot) := by
@@ -70,9 +62,9 @@ theorem held_target_vote_domain_before_of_quarantine_at
     rfl
   have hdom : AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot ⊆ (tr.state y i).fg.tree :=
     fun _ hW => (frame_tree_subset_at hp.run hp.noColl hy hcast.1).2 hW.1
-  have frozen {z d l O} (ho : HighOrigin tr H g z d l O) (hd : tr.time d ≤ b)
-      (hl : l < e.msg.slot) (hFO : Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F O) :=
-    high_origin_frozen_head_at hp ho hd hy hcast hl (hFe ▸ hFO)
+  have frozen {z d l O} (ho : HighOrigin tr H g z d l O) (hl : l < e.msg.slot)
+      (hFO : Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F O) :=
+    high_origin_frozen_head_at hp ho hy hcast hl (hFe ▸ hFO)
   -- the origins of the held rows are written before the vote and have earlier labels
   let Q : AC.Blk sp.n (List (FG.Att sp.n)) → Nat → Prop := fun O l =>
     ∃ z d, HighOrigin tr H g z d l O ∧ d < i ∧ l < e.msg.slot
@@ -91,8 +83,8 @@ theorem held_target_vote_domain_before_of_quarantine_at
     (tr.state y i).fg hsub (fun _ _ h => h_le_of_store_anc hr h) (fun _ _ h hW => hanc h hW)
     hJ hFJ (Healing.Store.hj_lt_hmax_of_reachable hr) hmax (h₀ := HZ tr H g) (B := B) (Q := Q)
     ?_ ?_ hdom (fun _ _ => hQB) ?_
-    (fun _ _ _ _ ⟨_, _, ho, hd, hl⟩ hEO hFE _ _ =>
-      let ⟨W, hW, hOW⟩ := frozen ho ((hle _ hd).trans hib) hl (hFE.trans hEO)
+    (fun _ _ _ _ ⟨_, _, ho, _, hl⟩ hEO hFE _ _ =>
+      let ⟨W, hW, hOW⟩ := frozen ho hl (hFE.trans hEO)
       ⟨W, hW, hEO.trans hOW⟩)
     fun hFB => ⟨B, hheld (hFe ▸ hFB), .refl⟩
   · rcases key with h | ⟨hFB, D, hD, hBD, hvD⟩
@@ -120,7 +112,7 @@ theorem held_target_vote_domain_before_of_quarantine_at
     obtain ⟨W, hW, hSW, hWB⟩ : ∃ W ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot,
         Anc (tr.HonestBlocksAt H) S W ∧ Compatible (tr.HonestBlocksAt H) W B := by
       rcases hBS with hBS | hSB
-      · obtain ⟨W, hW, hSW⟩ := frozen hS hqb hm hFS
+      · obtain ⟨W, hW, hSW⟩ := frozen hS hm hFS
         exact ⟨W, hW, hSW, Or.inr (hBS.trans hSW)⟩
       · exact ⟨B, hheld (hFe ▸ hFS.trans hSB), hSB, Or.inl .refl⟩
     exact ⟨W, hW, Outcome.high_of_anc_at hp.run hp.noColl hS ht hle hy (hdom hW) hSW,

@@ -75,7 +75,6 @@ theorem honest_votes_eq_proposal_kernel
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
     (hti : tr.time i = sp.ts s) (hPQ : P.parent = some d.head.root)
     {D : AC.Blk sp.n (List (FG.Att sp.n))} (hsD : ℓp.frame.Anc d.start D)
-    (hDQ : ℓp.frame.Anc D d.head)
     (hearly : ∀ y j e, HVoteAt tr H y j e → e.msg.slot = s → tr.time j ≤ b →
       tr.time j < sp.ts s + sp.Δ → e.msg.head = P.root)
     (hvot : ∀ y j ℓy e, y ∈ H (tr.time j) → AC.CastAt tr.projAC y j ℓy e → tr.time j ≤ b →
@@ -145,7 +144,7 @@ theorem honest_votes_eq_proposal_kernel
   rw [hes] at hspec
   rw [hspec]
   congr 1
-  exact voter_walk_eq_proposal hd hsl_i hΦp hΦpU hΦy hΦyU hsD hDQ (fun B hB => hB.1.1) hXc haX
+  exact voter_walk_eq_proposal hd hsl_i hΦp hΦpU hΦy hΦyU hsD (fun B hB => hB.1.1) hXc haX
     hXend hstep₀ hP₀ (hsuf y j ℓy e hy hcast hes hjb hdeadline)
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel

@@ -19,9 +19,8 @@ and (ii) `∀ s, (K.committee s).ncard = sp.committeeSize`. Thresholds are in
 * Reductions at `K = CommitteeDict.full n` with `committeeSize = n`: `committee_full`,
   `mem_full`, `ncard_full`, `size_binding_full`, `ncard_inter_full`,
   `mul_ncard_inter_full_lt_iff`, `ncard_inter_full_lt_iff`; P, T and CS at the full committee
-  (`CommitteeP.full`, `CommitteeT.full`, `CommitteePAt.full`, `CommitteeTAt.full`,
-  `faultBoundK_full_iff`); the half fault bound at the full committee from the population one
-  (`cs2_full`). -/
+  (`CommitteeP.full`, `CommitteeT.full`, `CommitteePAt.full`, `faultBoundK_full_iff`);
+  the half fault bound at the full committee from the population one (`cs2_full`). -/
 
 namespace Consensus.Goldilocks.AC
 

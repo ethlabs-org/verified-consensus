@@ -53,7 +53,7 @@ private theorem update_side
     have hvs := state_pool_slot sp hr.localRun hrun.vstart hY c s v hvp
     rw [relayed_iff]
     refine ⟨v, rfl, hvs, ⟨R, hΦU hR, hRr, Anc.mono hΦU hDR⟩, ?_⟩
-    obtain ⟨k, hsend, h1, h2⟩ := admitted_of_held hr.localRun hrun.vstart hY hvs hvp le_rfl
+    obtain ⟨k, hsend, h1, h2⟩ := admitted_of_held hr.localRun hrun.vstart hY hvs hvp
       fun k _ hst => by
         have hlt := (resolutionTime_elim hres).2.2.1
         rw [hst] at hlt

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLock
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Update
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -38,7 +39,6 @@ theorem update_call_of_awake {ini}
   obtain ⟨hc, ht⟩ := tick_first_cut hg
   exact ⟨j, _, Compose.projAC_callAt.2 hc, rfl, ht, hjoin j ht⟩
 
-set_option linter.unusedVariables false in
 /-- A live report candidate compatible with every other candidate supplies an actual report
 extending it. -/
 theorem report_of_compatible_candidate_of_run
@@ -47,7 +47,7 @@ theorem report_of_compatible_candidate_of_run
     {y : Fin sp.n} (hy : y ∈ H) {j : Nat} {ell : ACLabel (goldilocksNode sp)}
     (hc : tr.projAC.CallAt y j ell) (hcall : ell.call = .toFG)
     (hjoin : AC.joined sp (tr.projAC.state y j) (tr.time j))
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPg : P.root ≠ sp.genesisRoot)
+    {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPc : P ∈ AC.toFGCandidates sp (tr.projAC.state y j) ell.frame (tr.time j))
     (hcompat : ∀ C ∈ AC.toFGCandidates sp (tr.projAC.state y j) ell.frame (tr.time j),
       Compatible (tr.HonestBlocks H) C P) :

@@ -147,22 +147,6 @@ theorem mem_tree_of_acceptAt_at
     ((ACTrace.upTo_acceptAt (tr := _)).mpr ⟨run.time_mono hki, hk⟩) hki
     ((Trace.upTo_callAt_of_le _ le_rfl).mpr hc) hFB
 
-theorem pool_stamp_lt_top_at
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
-    {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i)) {σ : Nat} {v : Vote sp.n}
-    (hv : v ∈ (tr.projAC.state y i).pool σ) :
-    (tr.projAC.state y i).voteStamp v < ⊤ := by
-  have hs : (tr.projAC.upTo (tr.time i)).state y i = tr.projAC.state y i :=
-    Trace.upTo_state tr.projAC y (fun _ hk => run.time_mono hk.le)
-  have hvs := state_pool_slot_at run acRun hy σ v hv
-  obtain ⟨k, -, -, hst, -⟩ := AC.pool_origin_sent
-    (acRun.upTo (run.time_nonneg i)).localRun run.vstart hy i v
-    (by rw [hs, hvs]; exact hv)
-  rw [hs] at hst
-  rw [hst]
-  exact WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _)
-
 theorem blockStamp_lt_of_acceptedBefore_at
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)

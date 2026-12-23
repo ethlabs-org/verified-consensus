@@ -58,7 +58,7 @@ theorem readPoint_liveLockBlocks_compatible_at_with {i : Nat} (hinv : OutageLock
     · obtain ⟨j, hj, e', hve, he'⟩ := hcut v hv hvH
       obtain ⟨hjd, hve⟩ := AC.upTo_voteAt.mp hve
       exact ⟨j, hj, e', hVoteAt_iff.mpr ⟨D.hrun.antitone hjd hvH, hve⟩, he'⟩
-    · linarith [fastLockAt_time_le_with D hfl, ts_le_ts (sp := sp) hsK]
+    · linarith [fastLockAt_time_le_with hfl, ts_le_ts (sp := sp) hsK]
 
 end Consensus.Goldilocks.Compose.Growing
 
