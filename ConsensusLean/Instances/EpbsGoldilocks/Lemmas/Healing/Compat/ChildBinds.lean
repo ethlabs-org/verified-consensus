@@ -1,23 +1,17 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Every stored block binds a payload status to its stored parent
 
-Item admission (`Family.ingest`, Spec/Family.lean:193-196) accepts a block only if its parent is
-stored and its header's `parentPayload` is `none` or the stored parent's bid digest. The FG store
-adds a block only at a fresh root and never overwrites one, so the check stays true of the stored
-parent (`Bound`, an invariant of each node's state, by the steps of `covered_atCut`,
-Batch/FrameHeaders.lean). With the store's increasing slots along parents
+A node admits a block only if its parent is stored and its header's `parentPayload` is `none` or
+the stored parent's bid digest (`Admits`). The FG store adds a block only at a fresh root and never
+overwrites one, so this stays true of the stored parent (`Bound`, kept by every node step).
+With the store's increasing slots along parents
 (`Store.accepted_tree`) and root injectivity of the honest blocks, every honest block with an
 honest parent binds FULL or EMPTY to it (`honestChildBinds_of_run`). -/
 
@@ -29,122 +23,42 @@ namespace Family
 
 open Goldilocks Model Wire
 
-variable {ep : EpbsParams} {p : Public}
+variable {ep : EpbsParams} {p : Public} {hn : 0 < p.n}
 
 /-- Each stored block with a parent root has a stored parent there, and its header binds that
 parent's payload or none. -/
-def Bound (L : Local ep p) : Prop :=
-  ∀ C : Beacon p.n, L.node.fg.blocks C.root = some C → ∀ pr, C.parent = some pr →
-    ∃ P, L.node.fg.blocks pr = some P ∧
+def Bound (st : NodeSt ep p hn) : Prop :=
+  ∀ C : Beacon p.n, st.fg.blocks C.root = some C → ∀ pr, C.parent = some pr →
+    ∃ P, st.fg.blocks pr = some P ∧
       (C.acPayload.parentPayload = none ∨ C.acPayload.parentPayload = some P.acPayload.bid.digest)
 
-private theorem Bound.keep {L U : Local ep p} (h : Bound L)
-    (hf : U.node.fg.blocks = L.node.fg.blocks) : Bound U := by
+private theorem Bound.keep {st st' : NodeSt ep p hn} (h : Bound st)
+    (hf : st'.fg.blocks = st.fg.blocks) : Bound st' := by
   unfold Bound; rw [hf]; exact h
 
-private theorem Bound.onBlock {L : Local ep p} (h : Bound L) (B : Beacon p.n)
-    (hpar : ∀ pr, B.parent = some pr → ∃ P, L.node.fg.blocks pr = some P ∧
-      (B.acPayload.parentPayload = none ∨
-        B.acPayload.parentPayload = some P.acPayload.bid.digest)) :
-    Bound {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · exact h
-  split
-  · exact h
-  rename_i fg hf
-  obtain ⟨hnew, hstore⟩ := store_onBlock_blocks hf
-  change ∀ C : Beacon p.n, fg.blocks C.root = some C → ∀ pr, C.parent = some pr →
-    ∃ P, fg.blocks pr = some P ∧ _
-  rw [hstore]
-  have old : ∀ pr P, L.node.fg.blocks pr = some P →
-      Function.update L.node.fg.blocks B.root (some B) pr = some P := by
+private theorem Bound.add {st st' : NodeSt ep p hn} (h : Bound st) {B : Beacon p.n}
+    (hB : Admits st B) (hf : st'.fg.blocks = Function.update st.fg.blocks B.root (some B)) :
+    Bound st' := by
+  have old : ∀ pr P, st.fg.blocks pr = some P → st'.fg.blocks pr = some P := by
     intro pr P hP
-    have hne : pr ≠ B.root := fun he => by rw [he, hnew] at hP; cases hP
-    rw [Function.update_of_ne hne]; exact hP
+    have hne : pr ≠ B.root := fun he => by rw [he, hB.fresh] at hP; cases hP
+    rw [hf, Function.update_of_ne hne]; exact hP
   intro C hC pr hpr
   by_cases hr : C.root = B.root
-  · rw [hr, Function.update_self] at hC
+  · rw [hf, hr, Function.update_self] at hC
     obtain rfl := (Option.some.inj hC).symm
-    obtain ⟨P, hP, hb⟩ := hpar pr hpr
-    exact ⟨P, old pr P hP, hb⟩
-  · rw [Function.update_of_ne hr] at hC
+    obtain ⟨ρ, P, hρ, hP, hb, -⟩ := hB.parent
+    obtain rfl := Option.some.inj (hρ.symm.trans hpr)
+    exact ⟨P, old _ P hP, hb⟩
+  · rw [hf, Function.update_of_ne hr] at hC
     obtain ⟨P, hP, hb⟩ := h C hC pr hpr
     exact ⟨P, old pr P hP, hb⟩
 
-private theorem Bound.ingest {L : Local ep p} (h : Bound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Bound (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ _ _ _ _ _ => h)
-    (fun _ a _ _ _ _ _ => h.keep (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
-    (fun _ B d hc _ _ _ => by
-      refine Bound.keep (Bound.onBlock (L := declared L d) h B fun pr hpr => ?_) rfl
-      obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨P, -, hP, hb, -⟩, -⟩ := hc
-      obtain rfl : parentRoot ep.genesisRoot i.parent = pr := Option.some.inj hpr
-      exact ⟨P, hP, hb⟩)
-
-private theorem Bound.release {L : Local ep p} (h : Bound L) : Bound (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-private theorem Bound.retry (k : Nat) {L : Local ep p} (h : Bound L) :
-    Bound (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have h' : Bound {L with pending := L.pending.erase e} := h
-      exact ih ((h'.ingest e.1 e.2).release)
-
-private theorem Bound.process {L : Local ep p} (h : Bound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Bound (Family.process L o ds) := by
-  unfold Family.process
-  have hn : Bound (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := Bound) _ _ hn
-  intro U hu x _
-  exact ((hu.ingest x ds).release).retry _
-
-private theorem Bound.recordOwn {L : Local ep p} (h : Bound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Bound (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (Bound.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-private theorem Bound.act {L : Local ep p} (h : Bound L) (d : Duty) :
-    Bound (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact h.retry _
-  | receive t =>
-    apply (show ∀ U, Bound U → Bound {U with outbox := []} from fun _ hu => hu)
-    have h' : Bound {L with time := t, inbox := []} := h
-    apply List.foldlRecOn (motive := Bound) _ _ h'
-    intro U hu e _
-    exact hu.process e.1 e.2
-  | release => exact h.release
-  | tick t => exact h.keep rfl
-  | propose s =>
-    simp only [Family.act]
-    split <;> exact h.keep rfl
-  | offer s =>
-    simp only [Family.act]
-    split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h.keep rfl
-      · split <;> exact h.keep rfl
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
+private theorem Bound.inv (k : Fin p.n) : NodeInv (hn := hn) (ep := ep) k Bound := fun _ _ hs h =>
+  hs.blocks.elim h.keep fun ⟨_, hB, hb⟩ => h.add hB hb
 
 private theorem Bound.init (k : Fin p.n) (own : Role → Bool) :
-    Bound (Family.init ep p k own) := by
+    Bound (hn := hn) (Family.init ep p k own).node := by
   let a := epbsAC (clock ep p (Nat.zero_lt_of_lt k.isLt))
   let G := (clock ep p (Nat.zero_lt_of_lt k.isLt)).toParams.genesisBlock a.genesisPayload
   change ∀ C : Beacon p.n, (if C.root = ep.genesisRoot then some G else none) = some C → _
@@ -155,38 +69,9 @@ private theorem Bound.init (k : Fin p.n) (own : Role → Bool) :
   · cases hC
 
 theorem bound_atCut {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) : Bound (Reads.atCut r v i) := by
-  induction i with
-  | zero => exact Bound.init _ _
-  | succ i ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[i]? with
-    | none =>
-      simpa only [Run.stateBefore, List.take_add_one, he, Option.toList_none, List.append_nil]
-        using ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      by_cases hw : e.node = v
-      · cases e with
-        | tick w t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact r.2.tick_invariant Bound _ v t (fun s d _ hs => hs.act d)
-            (fun s o ds _ hs => hs.recordOwn o ds) ih
-        | deliver w o t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact r.2.deliver_invariant Bound _ v o t (fun s d _ hs => hs.act d)
-            (fun s x ds _ hs => hs.recordOwn x ds) ih
-        | restart w t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact ih.keep rfl
-      · cases e <;> simp only [Event.node] at hw <;>
-          simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using ih
+    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
+    Bound (hn := Nat.zero_lt_of_lt (r.2.ownKey v).isLt) (Reads.atCut r v i).node :=
+  (Bound.inv _).stateBefore (fun own => .init _ own) i
 
 end Family
 

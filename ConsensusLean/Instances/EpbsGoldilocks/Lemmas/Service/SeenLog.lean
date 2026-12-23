@@ -1,52 +1,16 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
-/-! # Newly seen AC messages are logged as message calls
-
-Every object that a handler adds to the protocol's `seen` list and that carries an authentic AC
-message is processed by an AC `message` call recorded in the same handler's call log
-(`SeenLogged`). The relation composes along the call-log folds. -/
+/-! # Which objects ingestion marks as seen -/
 
 namespace Consensus.EpbsGoldilocks.CallLog
 
 open Family Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
-
-/-- Every authentic AC message that carries nothing and is newly in `U.seen` has a `message` call in
-`log`. -/
-def SeenLogged (L U : Local ep p) (log : List (LogEntry (params L))) : Prop :=
-  ∀ o ∈ U.seen, o ∉ L.seen → ∀ m, o.msg = .data (.ac m) → authentic o m → o.carried = [] →
-    ∃ e ∈ log, ∃ ℓ, e.cut = .ac ℓ ∧ ℓ.call = .message m
-
-theorem seenLogged_iff (L U : Local ep p) (log : List (LogEntry (params L))) :
-    SeenLogged L U log ↔ ∀ o ∈ U.seen, o ∉ L.seen → ∀ m, o.msg = .data (.ac m) → authentic o m →
-      o.carried = [] → ∃ e ∈ log, ∃ ℓ, e.cut = .ac ℓ ∧ ℓ.call = .message m := Iff.rfl
-
-theorem SeenLogged.of_seen {L U : Local ep p} (h : U.seen = L.seen)
-    (log : List (LogEntry (params L))) : SeenLogged L U log := by
-  intro o ho hn
-  exact absurd (h ▸ ho) hn
-
-theorem SeenLogged.trans {L M U : Local ep p} {l₁ l₂ : List (LogEntry (params L))}
-    (h₁ : SeenLogged L M l₁) (h₂ : SeenLogged M U l₂) : SeenLogged L U (l₁ ++ l₂) := by
-  intro o ho hn m hm ha hb
-  by_cases hM : o ∈ M.seen
-  · obtain ⟨e, he, ℓ, hc, hl⟩ := h₁ o hM hn m hm ha hb
-    exact ⟨e, List.mem_append_left _ he, ℓ, hc, hl⟩
-  · obtain ⟨e, he, ℓ, hc, hl⟩ := h₂ o ho hM m hm ha hb
-    exact ⟨e, List.mem_append_right _ he, ℓ, hc, hl⟩
-
-theorem SeenLogged.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
-    (h : SeenLogged L U l) (hl : l ⊆ l') : SeenLogged L U l' := by
-  intro o ho hn m hm ha hb
-  obtain ⟨e, he, ℓ, hc, hl'⟩ := h o ho hn m hm ha hb
-  exact ⟨e, hl he, ℓ, hc, hl'⟩
 
 theorem noteProposals_seen (L : Local ep p) (os) (ds : List (Item p.n × Nat)) :
     (noteProposals L os ds).seen = L.seen := rfl
@@ -59,196 +23,15 @@ theorem not_forwarding_of_ac {o : Object p.n} {m : Message p.n} (hm : o.msg = .d
 /-- An object that passes the seen, future-slot and dependency checks joins `seen`. -/
 theorem ingest_seen_of_pass (L : Local ep p) {o : Object p.n} (ds : List (Item p.n × Nat))
     (hw : ¬ Wire.Forwarding o) (hs : o ∉ L.seen) (hf : ¬ futureSlot L o)
-    (hd : ¬ missingDependency L o) : (ingest L o ds).seen = o :: L.seen := by
-  classical
-  unfold ingest
-  simp only [hw, hs, hf, hd, ite_false]
-  repeat' split
-  all_goals rfl
+    (hd : ¬ missingDependency L o) : (ingest L o ds).seen = o :: L.seen :=
+  ingest_seen_of_passed ⟨hw, hs, hf, hd⟩ ds
 
 /-- Ingestion adds at most the ingested object to `seen`. -/
 theorem ingest_seen (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (ingest L o ds).seen = L.seen ∨ (ingest L o ds).seen = o :: L.seen := by
-  classical
-  by_cases hw : Wire.Forwarding o
-  · left; unfold ingest; simp only [hw, ite_true]
-  by_cases hs : o ∈ L.seen
-  · left; unfold ingest; simp only [hw, hs, ite_true, ite_false]
-  by_cases hf : futureSlot L o
-  · left; unfold ingest; simp only [hw, hs, hf, ite_true, ite_false]
-  by_cases hd : missingDependency L o
-  · left; unfold ingest; simp only [hw, hs, hf, hd, ite_true, ite_false]
-  exact Or.inr (ingest_seen_of_pass L ds hw hs hf hd)
-
-theorem ingestLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
-    SeenLogged L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  intro x hx hn m hm ha hb
-  rw [ingestLog_state] at hx
-  have hxo : x = o := by
-    rcases ingest_seen L o ds with h | h <;> rw [h] at hx
-    · exact absurd hx hn
-    · exact (List.mem_cons.mp hx).resolve_right hn
-  subst hxo
-  have hw : ¬ Wire.Forwarding x := not_forwarding_of_ac hm
-  have hs : x ∉ L.seen := hn
-  have hf : ¬ futureSlot L x := by
-    intro h
-    unfold ingest at hx
-    simp only [hw, hs, h, ite_true, ite_false] at hx
-  have hd : ¬ missingDependency L x := by
-    intro h
-    unfold ingest at hx
-    simp only [hw, hs, hf, h, ite_true, ite_false] at hx
-  unfold ingestLog
-  simp only [hw, hs, hf, hd, ite_false]
-  rw [hm]
-  simp only [ha, hb, and_self, ite_true, entries]
-  exact ⟨_, List.mem_singleton_self _, _, rfl, rfl⟩
-
-theorem SeenLogged.refl (L : Local ep p) (log : List (LogEntry (params L))) :
-    SeenLogged L L log := SeenLogged.of_seen rfl log
-
-theorem retryLog_seenLogged (k : Nat) (L : Local ep p) :
-    SeenLogged L (retryLog k L).1 (retryLog k L).2 := by
-  classical
-  induction k generalizing L with
-  | zero => exact SeenLogged.refl L _
-  | succ k ih =>
-    unfold retryLog
-    split
-    · exact SeenLogged.refl L _
-    · rename_i e _
-      let L₁ : Local ep p := {L with pending := L.pending.erase e}
-      have h₁ : SeenLogged L L₁ [] := SeenLogged.of_seen rfl _
-      have h₂ := ingestLog_seenLogged L₁ e.1 e.2 (.retry e.1)
-      have h₃ := ih (release (ingestLog L₁ e.1 e.2 (.retry e.1)).1)
-      have h₂' := SeenLogged.trans h₂ (SeenLogged.of_seen (FGProjection.Calls.seen_release _) [])
-      have := SeenLogged.trans (SeenLogged.trans h₁ h₂') h₃
-      simpa only [List.nil_append, List.append_nil] using this
-
-theorem foldLog_seenLogged' {α β : Type} (st : β → Local ep p) (start : β)
-    (f : β → α → β × List (LogEntry (params (st start))))
-    (hf : ∀ u x, SeenLogged (st u) (st (f u x).1) (f u x).2)
-    (xs : List α) : SeenLogged (st start) (st (foldLog f start xs).1) (foldLog f start xs).2 := by
-  unfold foldLog
-  suffices ∀ acc : β × List (LogEntry (params (st start))),
-      SeenLogged (st start) (st acc.1) acc.2 →
-      SeenLogged (st start) (st (xs.foldl (fun r x => let u := f r.1 x; (u.1, r.2 ++ u.2)) acc).1)
-        (xs.foldl (fun r x => let u := f r.1 x; (u.1, r.2 ++ u.2)) acc).2 from
-    this (start, []) (SeenLogged.refl _ [])
-  induction xs with
-  | nil => intro acc h; exact h
-  | cons x xs ih =>
-    intro acc h
-    exact ih _ (SeenLogged.trans h (hf acc.1 x))
-
-theorem foldLog_seenLogged {α : Type} (start : Local ep p)
-    (f : Local ep p → α → Local ep p × List (LogEntry (params start)))
-    (hf : ∀ u x, SeenLogged u (f u x).1 (f u x).2)
-    (xs : List α) : SeenLogged start (foldLog f start xs).1 (foldLog f start xs).2 :=
-  foldLog_seenLogged' id start f hf xs
-
-theorem processLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
-    SeenLogged L (processLog L o ds origin).1 (processLog L o ds origin).2 := by
-  unfold processLog
-  refine (SeenLogged.trans (SeenLogged.of_seen (noteProposals_seen L o.parts ds) [])
-    (foldLog_seenLogged _ _ ?_ _)).mono (by simp)
-  intro u x
-  exact (SeenLogged.trans (SeenLogged.trans (ingestLog_seenLogged u x ds origin)
-    (SeenLogged.of_seen (FGProjection.Calls.seen_release _) []))
-    (retryLog_seenLogged _ _)).mono (by simp)
-
-theorem recordOwnLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) :
-    SeenLogged L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 :=
-  recordOwnLog_ind (Q := SeenLogged L)
-    (SeenLogged.trans (SeenLogged.of_seen (noteProposals_seen L [o] ds) [])
-      (ingestLog_seenLogged (noteProposals L [o] ds) o ds (.own d o true)))
-    (fun U _ h => by
-      simpa only [List.append_nil] using
-        SeenLogged.trans h (SeenLogged.of_seen (FGProjection.Calls.seen_release U) []))
-    (fun k U _ h => SeenLogged.trans h (retryLog_seenLogged k U))
-
-theorem actLog_seenLogged (L : Local ep p) (d : Duty) :
-    SeenLogged L (actLog L d).1.1 (actLog L d).2 := by
-  classical
-  cases d with
-  | retry => exact retryLog_seenLogged _ _
-  | receive t =>
-    have h := foldLog_seenLogged {L with time := t, inbox := []}
-      (fun (u : Local ep p) (x : Object p.n × List (Item p.n × Nat)) =>
-        processLog u x.1 x.2 (.duty (.receive t))) (fun u x => processLog_seenLogged _ _ _ _)
-      L.inbox
-    exact SeenLogged.trans (SeenLogged.of_seen rfl []) h
-  | tick t => exact SeenLogged.of_seen rfl _
-  | propose s =>
-    simp only [actLog]
-    split <;> exact SeenLogged.of_seen rfl _
-  | offer s =>
-    simp only [actLog, act]
-    split <;> exact SeenLogged.of_seen rfl _
-  | release => exact SeenLogged.of_seen (FGProjection.Calls.seen_release L) _
-  | attest =>
-    simp only [actLog]
-    split
-    · exact SeenLogged.of_seen rfl _
-    · split
-      · exact SeenLogged.of_seen rfl _
-      · split <;> exact SeenLogged.of_seen rfl _
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem releaseAllLog_seenLogged (y : V) (d : Option Duty) (nd : EngineNode ep E) (cs) :
-    SeenLogged nd.st (releaseAllLog ρ y d nd cs).1.1.st (releaseAllLog ρ y d nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact SeenLogged.refl _ _
-  | cons c cs ih =>
-    unfold releaseAllLog
-    dsimp only
-    split
-    · exact SeenLogged.trans (recordOwnLog_seenLogged nd.st c _ d) (ih _)
-    · exact ih nd
-
-theorem dutyStepLog_seenLogged (y : V) (nd : EngineNode ep E) (d : Duty) :
-    SeenLogged nd.st (dutyStepLog ρ y nd d).1.1.st (dutyStepLog ρ y nd d).2 := by
-  unfold dutyStepLog
-  dsimp only
-  split
-  · exact SeenLogged.trans (actLog_seenLogged nd.st d) (releaseAllLog_seenLogged ρ y _ _ _)
-  · exact SeenLogged.refl _ _
-
-theorem runDutiesLog_seenLogged (y : V) (nd : EngineNode ep E) (ds : List Duty) :
-    SeenLogged nd.st (runDutiesLog ρ y nd ds).1.1.st (runDutiesLog ρ y nd ds).2 := by
-  unfold runDutiesLog
-  exact foldLog_seenLogged'
-    (fun r : EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object => r.1.st) (nd, [])
-    (fun r d => let u := dutyStepLog ρ y r.1 d; ((u.1.1, r.2 ++ u.1.2), u.2))
-    (fun u x => dutyStepLog_seenLogged ρ y u.1 x) ds
-
-theorem tickLog_seenLogged (nd : EngineNode ep E) (y : V) (t : Time) :
-    SeenLogged nd.st (tickLog ρ nd y t).1.1.st (tickLog ρ nd y t).2 := by
-  unfold tickLog
-  dsimp only
-  split
-  · exact SeenLogged.trans (SeenLogged.trans (SeenLogged.of_seen rfl [])
-      (runDutiesLog_seenLogged ρ y _ _)) (releaseAllLog_seenLogged ρ y _ _ _)
-  · exact SeenLogged.of_seen rfl _
-
-theorem deliverLog_seenLogged (nd : EngineNode ep E) (y : V) (o) (t : Time) :
-    SeenLogged nd.st (deliverLog ρ nd y o t).1.1.st (deliverLog ρ nd y o t).2 := by
-  unfold deliverLog
-  dsimp only
-  generalize (Model.protoOf (epbsFamily ep) E).deliverDuties t = ds
-  exact SeenLogged.trans (SeenLogged.trans (SeenLogged.of_seen rfl [])
-    (runDutiesLog_seenLogged ρ y _ _)) (releaseAllLog_seenLogged ρ y _ _ _)
-
-theorem restartLog_seenLogged (nd : EngineNode ep E) (y : V) (t : Time) :
-    SeenLogged nd.st (restartLog ρ nd y t).1.st (restartLog ρ nd y t).2 :=
-  SeenLogged.of_seen rfl _
-
-end Engine
+    (ingest L o ds).seen = L.seen ∨ (ingest L o ds).seen = o :: L.seen :=
+  ingest_ind (Q := fun U => U.seen = L.seen ∨ U.seen = o :: L.seen) (.inl rfl)
+    (fun _ _ _ _ _ => .inl rfl) (fun _ _ => .inr rfl) (fun _ _ _ _ _ _ => .inr rfl)
+    (fun _ _ _ _ _ _ _ => .inr rfl) (fun _ _ _ _ _ _ _ => .inr rfl)
 
 end Consensus.EpbsGoldilocks.CallLog
 

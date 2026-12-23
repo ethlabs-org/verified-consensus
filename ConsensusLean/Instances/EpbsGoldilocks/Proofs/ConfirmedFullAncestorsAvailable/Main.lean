@@ -58,7 +58,8 @@ private theorem full_on_path {n : Nat} {blocks : List (Beacon n)} {tip : Node} {
       · exact last h
 
 private theorem ready_of_full_tip {ep : EpbsParams} {p : Model.Public}
-    {L : Family.Local ep p} (h : FullParentsSampled L) {B : Beacon p.n}
+    {L : Family.Local ep p} (h : FullParentsReady (hn := Nat.zero_lt_of_lt L.key.isLt) L.node)
+    {B : Beacon p.n}
     (hB : L.node.fg.blocks B.root = some B)
     (htip : AC.refinedTip (Family.params L) L.node.ac (Goldilocks.Node.frame L.node) L.time =
       ⟨B.root, .full⟩) : ReadyPayload B L.node.ac.holds L.node.ac.sampled id := by
@@ -83,7 +84,7 @@ private theorem ready_of_full_tip {ep : EpbsParams} {p : Model.Public}
   · have hDs : L.node.fg.blocks D.root = some D := hD.1
     rw [show D.root = B.root from hr] at hDs
     obtain rfl := Option.some.inj (hDs.symm.trans hB)
-    exact h.sampled_of_binding (B := D) (C := C) hB hC.1 hbind
+    exact h.ready_of_binding (B := D) (C := C) hB hC.1 hbind
 
 /-- Every FULL entry on the confirmed prefix has its payload ready at that reader: a binding
 envelope held, received either before admitting a FULL-binding child or before selecting the
@@ -96,12 +97,12 @@ theorem confirmedFullAncestorsAvailable {V : Type} [Fintype V] [DecidableEq V] (
   let tip := AC.refinedTip (Family.params L) L.node.ac (Goldilocks.Node.frame L.node) L.time
   change (B, .full) ∈ refinedPath (L.node.ac.blocks.map Prod.fst) tip at hB
   change ReadyPayload B L.node.ac.holds L.node.ac.sampled id
-  have hInv : FullParentsSampled L := run_fullParentsSampled r.2 i v
+  have hInv := run_fullParentsReady r.2 i v
   obtain ⟨hmem, htip | ⟨C, hC, hbind⟩⟩ := full_on_path (Family.retained_headers r v i).2 hB <;>
     obtain ⟨D, hD, rfl⟩ := Family.retained_header_in_store r v i hmem
   · exact ready_of_full_tip hInv (B := D) hD htip
   · obtain ⟨E, hE, rfl⟩ := Family.retained_header_in_store r v i hC
-    exact hInv.sampled_of_binding (B := D) (C := E) hD hE hbind
+    exact hInv.ready_of_binding (B := D) (C := E) hD hE hbind
 
 end Consensus.EpbsGoldilocks
 
