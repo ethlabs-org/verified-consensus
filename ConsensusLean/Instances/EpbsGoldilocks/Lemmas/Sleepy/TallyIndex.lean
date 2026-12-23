@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
 
 /-! # Indexed AC tallies
 
@@ -23,315 +24,16 @@ private def logLists {n : Nat} (a : State n) := (a.locks, a.tallies, a.blocks)
 
 /-- A chronological log fragment tracks locks, tallies, and erased blocks: unlogged changes to other
 AC fields, such as installing a block's declaration, do not break a link. -/
-private inductive LockTrace (sp : Goldilocks.AC.ACParams) :
-    (List Lock × List (Tally sp.n) × List (Beacon sp.n × Time)) → List (LogEntry sp) →
-    (List Lock × List (Tally sp.n) × List (Beacon sp.n × Time)) → Prop
-  | nil (ls) : LockTrace sp ls [] ls
-  | cons {a e es ls} : a = logLists e.acPre →
-      (∀ f, e.cut = .fg f → logLists e.acPost = logLists e.acPre) →
-      LockTrace sp (logLists e.acPost) es ls →
-      LockTrace sp a (e :: es) ls
+private abbrev LockTrace (sp : Goldilocks.AC.ACParams) :=
+  LogChain sp (logLists (n := sp.n))
 
-private theorem LockTrace.append {sp : Goldilocks.AC.ACParams}
-    {a b c} {es fs : List (LogEntry sp)}
-    (left : LockTrace sp a es b) (right : LockTrace sp b fs c) :
-    LockTrace sp a (es ++ fs) c := by
-  induction left with
-  | nil => exact right
-  | cons he hfg _ ih => exact .cons he hfg (ih right)
-
-section LockTrace
-
-open Family CallLog
-
-variable {pub : Model.Public}
-
-private theorem LockTrace.call (L : Local ep pub) (o : Origin pub.n)
-    (nd : Goldilocks.NodeState (epbsAC (params L)))
-    (t : Time) (c : (epbsAC (params L)).Call) :
-    let a := Goldilocks.Node.acCall L.key nd t c
-    LockTrace (params L) (logLists L.node.ac) (entries L o (a.1, [a.2])) (logLists a.1.ac) := by
-  dsimp only [Goldilocks.Node.acCall, entries, List.map]
-  exact .cons rfl (fun _ h => nomatch h) (.nil _)
-
-private theorem LockTrace.release (L : Local ep pub) :
-    LockTrace (params L) (logLists L.node.ac) [] (logLists (Family.release L).node.ac) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact .nil _
-
-private theorem LockTrace.fold {α β : Type} (state : β → Local ep pub) (start : β)
-    (f : β → α → β × List (LogEntry (params (state start)))) (xs : List α)
-    (hf : ∀ b a, LockTrace (params (state start)) (logLists (state b).node.ac) (f b a).2
-      (logLists (state (f b a).1).node.ac)) :
-    LockTrace (params (state start)) (logLists (state start).node.ac) (foldLog f start xs).2
-      (logLists (state (foldLog f start xs).1).node.ac) := by
-  unfold foldLog
-  suffices ∀ (u : β × List (LogEntry (params (state start)))),
-      LockTrace (params (state start)) (logLists (state start).node.ac) u.2
-        (logLists (state u.1).node.ac) →
-      let out := xs.foldl (fun u a => let v := f u.1 a; (v.1, u.2 ++ v.2)) u
-      LockTrace (params (state start)) (logLists (state start).node.ac) out.2
-        (logLists (state out.1).node.ac)
-    from this _ (.nil _)
-  induction xs with
-  | nil => exact fun _ h => h
-  | cons a xs ih =>
-    intro u hu
-    rw [List.foldl_cons]
-    exact ih _ (hu.append (hf u.1 a))
-
-private theorem LockTrace.ingest (L : Local ep pub) (o : Wire.Object pub.n)
-    (ds : List (Wire.Item pub.n × Nat)) (origin : Origin pub.n) :
-    LockTrace (params L) (logLists L.node.ac) (ingestLog L o ds origin).2
-      (logLists (ingestLog L o ds origin).1.node.ac) := by
-  classical
-  let trace (u : Local ep pub × List (LogEntry (params L))) :=
-    LockTrace (params L) (logLists L.node.ac) u.2 (logLists u.1.node.ac)
-  change trace (ingestLog L o ds origin)
-  unfold ingestLog
-  dsimp only
-  split
-  · exact .nil _
-  split
-  · exact .nil _
-  split
-  · exact .nil _
-  split
-  · exact .nil _
-  split
-  · split
-    · dsimp [trace, Goldilocks.Node.onMessage, entries]
-      exact .cons rfl (fun _ h => nomatch h) (.nil _)
-    · exact .nil _
-  · split
-    · dsimp [trace, Goldilocks.Node.onAttestation, entries]
-      exact .cons rfl (fun _ _ => rfl) (.nil _)
-    · exact .nil _
-  · exact .nil _
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl : Declaration pub.n Node := ⟨held, i.header.heads.support ∩ held⟩
-        let A := {L.node.ac with declarations := Function.update L.node.ac.declarations B.root decl}
-        let S : Local ep pub := {L with seen := o :: L.seen, node := {L.node with ac := A}}
-        let a := Goldilocks.Node.onBlock S.key S.node S.time B
-        have h : LockTrace (params S) (logLists S.node.ac) (entries S origin a)
-            (logLists a.1.ac) := by
-          dsimp only [a]
-          unfold Goldilocks.Node.onBlock
-          split
-          · exact .nil _
-          · split
-            · exact .cons rfl (fun _ _ => rfl) (.nil _)
-            · dsimp only [entries, Goldilocks.Node.acCall, List.map]
-              apply LockTrace.cons
-              · rfl
-              · intro; exact fun _ => rfl
-              · exact .cons rfl (fun _ h => nomatch h) (.nil _)
-        split <;> exact h
-      · exact .nil _
-    · exact .nil _
-
-private theorem LockTrace.retry (n : Nat) (L : Local ep pub) :
-    LockTrace (params L) (logLists L.node.ac) (retryLog n L).2
-      (logLists (retryLog n L).1.node.ac) := by
-  classical
-  induction n generalizing L with
-  | zero => exact .nil _
-  | succ n ih =>
-    rw [retryLog]
-    split
-    · exact .nil _
-    · rename_i x _
-      let S := {L with pending := L.pending.erase x}
-      let A := ingestLog S x.1 x.2 (.retry x.1)
-      exact (LockTrace.ingest S x.1 x.2 _).append
-        ((LockTrace.release A.1).append (ih (Family.release A.1)))
-
-private theorem LockTrace.process (L : Local ep pub) (o : Wire.Object pub.n)
-    (ds : List (Wire.Item pub.n × Nat)) (origin : Origin pub.n) :
-    LockTrace (params L) (logLists L.node.ac) (processLog L o ds origin).2
-      (logLists (processLog L o ds origin).1.node.ac) := by
-  unfold processLog
-  exact LockTrace.fold id (noteProposals L o.parts ds) _ o.parts.reverse fun U x =>
-    let A := ingestLog U x ds origin
-    let R := Family.release A.1
-    (LockTrace.ingest U x ds origin).append
-      ((LockTrace.release A.1).append (LockTrace.retry R.pending.length R))
-
-private theorem LockTrace.own (L : Local ep pub) (o : Wire.Object pub.n)
-    (ds : List (Wire.Item pub.n × Nat)) (d : Option Duty) :
-    LockTrace (params L) (logLists L.node.ac) (recordOwnLog L o ds d).2
-      (logLists (recordOwnLog L o ds d).1.node.ac) :=
-  recordOwnLog_ind
-    (Q := fun U ℓ => LockTrace (params L) (logLists L.node.ac) ℓ (logLists U.node.ac))
-    (LockTrace.ingest (noteProposals L [o] ds) o ds _)
-    (fun U _ h => by simpa only [List.append_nil] using h.append (LockTrace.release U))
-    (fun k U _ h => h.append (LockTrace.retry k U))
-
-private theorem LockTrace.act (L : Local ep pub) (d : Duty) :
-    LockTrace (params L) (logLists L.node.ac) (actLog L d).2
-      (logLists (actLog L d).1.1.node.ac) := by
-  classical
-  cases d with
-  | retry => exact LockTrace.retry _ L
-  | receive t =>
-    exact LockTrace.fold id {L with time := t, inbox := []} _ L.inbox
-      (fun U x => LockTrace.process U x.1 x.2 (.duty (.receive t)))
-  | tick t => exact LockTrace.call L (.duty (.tick t)) _ t .tick
-  | release => exact LockTrace.release L
-  | offer s =>
-    let trace (u : Local ep pub × List (Family.Candidate pub.n)) :=
-      LockTrace (params L) (logLists L.node.ac) [] (logLists u.1.node.ac)
-    change trace (Family.act L (.offer s))
-    unfold Family.act
-    dsimp only
-    split <;> exact .nil _
-  | propose s =>
-    simp only [actLog]
-    split <;> dsimp [entries, Goldilocks.Node.acProposal, List.map] <;>
-      exact .cons rfl (fun _ h => nomatch h) (.nil _)
-  | attest =>
-    let trace (u : (Local ep pub × List (Family.Candidate pub.n)) × List (LogEntry (params L))) :=
-      LockTrace (params L) (logLists L.node.ac) u.2 (logLists u.1.1.node.ac)
-    change trace (actLog L .attest)
-    unfold actLog
-    dsimp only
-    split
-    · exact .nil _
-    · split
-      · dsimp [trace, entries, Goldilocks.Node.acToFG, List.map]
-        exact .cons rfl (fun _ h => nomatch h) (.nil _)
-      · split <;> dsimp [trace, entries, Goldilocks.Node.acToFG, List.map] <;>
-          exact .cons rfl (fun _ h => nomatch h) (.cons rfl (fun _ _ => rfl) (.nil _))
-
-set_option linter.unusedSectionVars false in
-private theorem LockTrace.releaseAll (y : V) (d : Option Duty)
-    (nd : EngineNode ep r.1) (cs : List (Model.protoOf (epbsFamily ep) r.1).Object) :
-    LockTrace (params nd.st) (logLists nd.st.node.ac) (releaseAllLog r.2 y d nd cs).2
-      (logLists (releaseAllLog r.2 y d nd cs).1.1.st.node.ac) := by
-  induction cs generalizing nd with
-  | nil => exact .nil _
-  | cons c cs ih =>
-    let trace (u : (EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object) ×
-        List (LogEntry (params nd.st))) :=
-      LockTrace (params nd.st) (logLists nd.st.node.ac) u.2 (logLists u.1.1.st.node.ac)
-    change trace (releaseAllLog r.2 y d nd (c :: cs))
-    rw [releaseAllLog]
-    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c
-    · simp only [h, ite_true]
-      exact (LockTrace.own nd.st c _ d).append
-        (ih ⟨(recordOwnLog nd.st c (Model.digests r.2.hash c) d).1, nd.seen ++ [c]⟩)
-    · simp only [h, Bool.false_eq_true, ite_false]
-      exact ih nd
-
-private theorem LockTrace.duty (y : V) (nd : EngineNode ep r.1) (d : Duty) :
-    LockTrace (params nd.st) (logLists nd.st.node.ac) (dutyStepLog r.2 y nd d).2
-      (logLists (dutyStepLog r.2 y nd d).1.1.st.node.ac) := by
-  let trace (u : (EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object) ×
-      List (LogEntry (params nd.st))) :=
-    LockTrace (params nd.st) (logLists nd.st.node.ac) u.2 (logLists u.1.1.st.node.ac)
-  change trace (dutyStepLog r.2 y nd d)
-  unfold dutyStepLog
-  dsimp only
-  split
-  · exact (LockTrace.act nd.st d).append (LockTrace.releaseAll (r := r) y (some d)
-      ⟨(actLog nd.st d).1.1, nd.seen⟩ _)
-  · exact .nil _
-
-private theorem LockTrace.duties (y : V) (nd : EngineNode ep r.1) (ds : List Duty) :
-    LockTrace (params nd.st) (logLists nd.st.node.ac) (runDutiesLog r.2 y nd ds).2
-      (logLists (runDutiesLog r.2 y nd ds).1.1.st.node.ac) :=
-  LockTrace.fold (fun b : EngineNode ep r.1 × List _ => b.1.st) (nd, []) _ ds
-    (fun b d => LockTrace.duty y b.1 d)
-
-private theorem LockTrace.tick (y : V) (nd : EngineNode ep r.1) (t : Time) :
-    LockTrace (params nd.st) (logLists nd.st.node.ac) (tickLog r.2 nd y t).2
-      (logLists (tickLog r.2 nd y t).1.1.st.node.ac) := by
-  let trace (u : (EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object) ×
-      List (LogEntry (params nd.st))) :=
-    LockTrace (params nd.st) (logLists nd.st.node.ac) u.2 (logLists u.1.1.st.node.ac)
-  change trace (tickLog r.2 nd y t)
-  unfold tickLog
-  dsimp only
-  split
-  · let P := Model.protoOf (epbsFamily ep) r.1
-    let start : EngineNode ep r.1 := ⟨P.clock nd.st t (Model.mempool r.2.inbox y t), nd.seen⟩
-    let out := (runDutiesLog r.2 y start (P.duties t)).1.1
-    exact (LockTrace.duties (r := r) y start (P.duties t)).append
-      (LockTrace.releaseAll (r := r) y none out (Model.gossipCandidates P out.st t))
-  · exact .nil _
-
-private theorem LockTrace.deliver (y : V) (nd : EngineNode ep r.1)
-    (o : (Model.protoOf (epbsFamily ep) r.1).Object) (t : Time) :
-    LockTrace (params nd.st) (logLists nd.st.node.ac) (deliverLog r.2 nd y o t).2
-      (logLists (deliverLog r.2 nd y o t).1.1.st.node.ac) := by
-  let P := Model.protoOf (epbsFamily ep) r.1
-  let start : EngineNode ep r.1 := ⟨P.process nd.st o (Model.digests r.2.hash o), nd.seen ++ [o]⟩
-  let out := (runDutiesLog r.2 y start (P.deliverDuties t)).1.1
-  exact (LockTrace.duties (r := r) y start (P.deliverDuties t)).append
-    (LockTrace.releaseAll (r := r) y none out (Model.gossipCandidates P out.st t))
-
+open Family CallLog in
 private theorem lockTrace_atCut (y : V) (j : Nat) :
     LockTrace (params (Reads.atCut r y j)) (logLists (Reads.atCut r y j).node.ac)
-      (eventLog r y j) (logLists (Reads.atCut r y (j + 1)).node.ac) := by
-  unfold Reads.atCut eventLog
-  cases hev : r.2.events[j]? with
-  | none =>
-    have hlen := List.getElem?_eq_none_iff.mp hev
-    have hst : r.2.stateBefore (j + 1) = r.2.stateBefore j := by
-      unfold Model.Run.stateBefore
-      rw [List.take_of_length_le hlen, List.take_of_length_le (hlen.trans (Nat.le_succ j))]
-    rw [hst]
-    exact .nil _
-  | some ev =>
-    rw [r.2.stateBefore_succ hev]
-    cases ev with
-    | tick v t =>
-      by_cases hw : y = v
-      · subst v
-        simp only [Model.Run.step, ↓reduceIte]
-        rw [Function.update_self, ← tickLog_state]
-        exact LockTrace.tick (r := r) y _ t
-      · simp only [Model.Run.step, hw, ↓reduceIte]
-        rw [Function.update_of_ne hw]
-        exact .nil _
-    | deliver v o t =>
-      by_cases hw : y = v
-      · subst v
-        simp only [Model.Run.step, ↓reduceIte]
-        rw [Function.update_self, ← deliverLog_state]
-        exact LockTrace.deliver (r := r) y _ o t
-      · simp only [Model.Run.step, hw, ↓reduceIte]
-        rw [Function.update_of_ne hw]
-        exact .nil _
-    | restart v t =>
-      by_cases hw : y = v
-      · subst v
-        simp only [Model.Run.step, ↓reduceIte]
-        rw [Function.update_self, ← restartLog_state]
-        dsimp [restartLog, entries, Goldilocks.Node.restart, List.map]
-        exact .cons rfl (fun _ h => nomatch h) (.nil _)
-      · simp only [Model.Run.step, hw, ↓reduceIte]
-        rw [Function.update_of_ne hw]
-        exact .nil _
-
-end LockTrace
-
-private theorem LockTrace.fg_lists {sp : Goldilocks.AC.ACParams}
-    {a b} {es : List (LogEntry sp)} (h : LockTrace sp a es b)
-    {e : LogEntry sp} (he : e ∈ es) {f} (hf : e.cut = .fg f) :
-    logLists e.acPost = logLists e.acPre := by
-  induction h with
-  | nil => cases he
-  | cons _ hfg _ ih =>
-    rcases List.mem_cons.mp he with rfl | he
-    · exact hfg _ hf
-    · exact ih he
+      (eventLog r y j) (logLists (Reads.atCut r y (j + 1)).node.ac) :=
+  (logChain_atCut (r := r) y j).read fun _ _ h => by
+    simp only [bare, Prod.mk.injEq] at h
+    simp only [logLists, h]
 
 private theorem LockTrace.blocks_before {sp : Goldilocks.AC.ACParams}
     {a b} {es : List (LogEntry sp)} (h : LockTrace sp a es b)
@@ -359,7 +61,7 @@ theorem blocks_before_entry (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
     cases hc : f.cut with
     | fg g =>
       have hb : f.acPost.blocks = f.acPre.blocks :=
-        congrArg (fun z => z.2.2) (tr.fg_lists hf hc)
+        congrArg (fun z => z.2.2) (tr.fg_eq hf hc)
       rw [hb]
       exact ⟨List.Subset.refl _, hpre⟩
     | ac ℓ =>
@@ -410,7 +112,7 @@ theorem talliesAt_eq_eventLog (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat)
       unfold tallyDelta
       rw [h, List.length_append, Nat.add_sub_cancel, List.take_left]
     cases hc : e.cut with
-    | fg f => exact ⟨[], congrArg (fun z => z.2.1) (tr.fg_lists he hc)⟩
+    | fg f => exact ⟨[], congrArg (fun z => z.2.1) (tr.fg_eq he hc)⟩
     | ac ℓ =>
       obtain ⟨self, hr⟩ := eventLog_ac_step r hv he hc
       by_cases hn : ℓ.call = .restart
@@ -453,32 +155,14 @@ theorem tallyDelta_ac {y : V} {j p : Nat}
   | ac ℓ => exact ⟨ℓ, rfl⟩
   | fg f =>
     have h : e.acPost.tallies = e.acPre.tallies :=
-      congrArg (fun z => z.2.1) ((lockTrace_atCut y j).fg_lists (List.mem_of_getElem? he) hc)
+      congrArg (fun z => z.2.1) ((lockTrace_atCut y j).fg_eq (List.mem_of_getElem? he) hc)
     rw [tallyDelta_eq, h, Nat.sub_self, List.take_zero] at hq
     cases hq
-
-/-- Fold an indexed lock invariant forward along a trace, starting at index `q`. -/
-private theorem LockTrace.forward {sp : Goldilocks.AC.ACParams} {P : Nat → List Lock → Prop}
-    {a b} {es : List (LogEntry sp)} (h : LockTrace sp a es b) (q : Nat) (h0 : P q a.1)
-    (step : ∀ p e, es[p]? = some e → P (q + p) e.acPre.locks → P (q + p + 1) e.acPost.locks) :
-    P (q + es.length) b.1 ∧ ∀ p e, es[p]? = some e → P (q + p) e.acPre.locks := by
-  induction h generalizing q with
-  | nil => exact ⟨h0, fun _ _ he => nomatch he⟩
-  | @cons a e es ls hae _ _ ih =>
-    have hpre : P q e.acPre.locks := by subst hae; exact h0
-    have hq : ∀ p, q + 1 + p = q + (p + 1) := fun p => by omega
-    obtain ⟨hend, hall⟩ := ih (q + 1) (step 0 e rfl hpre) fun p e' he' hp => by
-      rw [hq p] at hp ⊢
-      exact step (p + 1) e' he' hp
-    refine ⟨by rw [List.length_cons, ← hq]; exact hend, fun p e' he' => ?_⟩
-    cases p with
-    | zero => cases he'; exact hpre
-    | succ p => rw [← hq]; exact hall p e' he'
 
 /-- FG entries preserve the AC lock list. -/
 theorem eventLog_fg_locks {y : V} {j : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
     (he : e ∈ eventLog r y j) {f} (hf : e.cut = .fg f) : e.acPost.locks = e.acPre.locks :=
-  congrArg Prod.fst ((lockTrace_atCut y j).fg_lists he hf)
+  congrArg Prod.fst ((lockTrace_atCut y j).fg_eq he hf)
 
 /-- Fold an indexed lock invariant forward through an event's call log: it holds at the
 start of the event, before every entry, and at the end of the event. -/
@@ -488,7 +172,7 @@ theorem eventLog_locks_forward {y : V} {j : Nat} {P : Nat → List Lock → Prop
       P (p + 1) e.acPost.locks) :
     P (eventLog r y j).length (Reads.atCut r y (j + 1)).node.ac.locks ∧
       ∀ p e, (eventLog r y j)[p]? = some e → P p e.acPre.locks := by
-  obtain ⟨hend, hall⟩ := (lockTrace_atCut y j).forward (P := P) 0 h0
+  obtain ⟨hend, hall⟩ := (lockTrace_atCut y j).forward (P := fun p x => P p x.1) 0 h0
     fun p e he hp => by rw [Nat.zero_add] at hp ⊢; exact step p e he hp
   exact ⟨by rw [Nat.zero_add] at hend; exact hend,
     fun p e he => by have := hall p e he; rwa [Nat.zero_add] at this⟩
@@ -527,7 +211,10 @@ theorem tickPre_locks_forward {y : V} {j : Nat} {t : Time} {pre post : List Duty
     suffices ∀ tail, ∃ rest, _ ++ tail = acc.2 ++ rest from this _
     intro tail
     exact ⟨res ++ tail, (congrArg (· ++ tail) hres).trans (List.append_assoc ..)⟩
-  have hend := ((LockTrace.duties (r := r) y start pre).forward (P := P) 0 h0
+  have hchain : LockTrace _ _ _ _ := (LogChain.duties (r := r) y start pre).read fun _ _ h => by
+    simp only [bare, Prod.mk.injEq] at h
+    simp only [logLists, h]
+  have hend := (hchain.forward (P := fun p x => P p x.1) 0 h0
     fun p e hp hpre => by
       simp only [Nat.zero_add] at hpre ⊢
       apply step p e _ hpre
