@@ -41,8 +41,9 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
 
-private theorem slot_nonneg (s : Nat) : (0 : Time) ≤ 4 * r.1.ΔAC * s := by
-  have := r.1.ΔAC_pos
+omit [Fintype V] [DecidableEq V] in
+private theorem slot_nonneg {E : Env V} (s : Nat) : (0 : Time) ≤ 4 * E.ΔAC * s := by
+  have := E.ΔAC_pos
   positivity
 
 open Classical in

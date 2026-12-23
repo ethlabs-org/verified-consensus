@@ -90,7 +90,7 @@ theorem goldilocks_premises_at (hv : rho.ExecutionValid)
       noColl := hncr
       sync := by
         have hs := Obligations.Growing.healthy_preparation_service_at (S := S) ⟨E, rho⟩ hn hv hnc
-          hb hps (Obligations.Growing.signed_row_service_psync_at S rho hn hv hgap
+          hps (Obligations.Growing.signed_row_service_psync_at S rho hn hv hgap
             (Obligations.slowDur_pos K E) hb
             (hslow'.reindex (f := id) (fun _ => le_rfl) (fun _ => rfl) hb))
           (fun _ v t h₁ h₂ h₃ => hon v t h₁ (h₂.trans hb) h₃)
