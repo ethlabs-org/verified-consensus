@@ -96,7 +96,7 @@ files, read each surface on its own, in this order:
    then `Family.lean`, the protocol the headline is about,
    then `Statements/Correct.lean`.
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
-   `Instances/EpbsGoldilocks/Spec/{Ballots,ForkChoice,Confirmation,Settlement,AC,Family}`, then
+   `Instances/EpbsGoldilocks/Spec/{Ballots,ForkChoice,Confirmation,RefinedPath,AC,Family}`, then
    `Statements/Correct`.
 3. Changing validator sets (certified; skip this step if you need only a fixed set): `Spec/Dynamic/{Set,Correct}`,
    then `Instances/Goldilocks/TableRule/{Spec,Node,View,Host}` and `Instances/Goldilocks/DynastyRule/{Spec,Dynamic}`, and

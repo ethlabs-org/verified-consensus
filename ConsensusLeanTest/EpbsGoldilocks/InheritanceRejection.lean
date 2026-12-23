@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.ViewRejection
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
 
 @[expose] public section
 
