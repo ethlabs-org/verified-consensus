@@ -42,10 +42,10 @@ def HashCollision : Prop :=
 
 end Run
 
-/-- The runs that the proofs work on: the rules of a run, and no forged signature. The guarantees
-of `Spec/Correct` and `Spec/Occurs` do not use it. The system view (`Milestones/SysOf`) does, and
-with it the statements about chain shapes; so do the statements with a changing validator set, which are proved
-but not certified. -/
+/-- The runs that the proofs work on: the rules of a run, and no forged signature. No certified
+statement uses it: they name the forgery instead. The statements about chain shapes use it, through
+the system view (`Milestones/SysOf`), and so does the older form of the statements with a changing
+validator set. -/
 structure Run.ExecutionValid {O : OutputSchema} {F : ProtocolFamily O} {E : Env V} (rho : Run F E) :
     Prop extends rho.StructuralValid where
   unforged : ¬ rho.Forgery

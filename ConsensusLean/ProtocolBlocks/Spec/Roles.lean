@@ -7,8 +7,8 @@ public import ConsensusLean.Spec.Model.Objects
 
 /-! # Signing roles and duties of a protocol with slots, committees and polls
 
-Goldilocks signs in these roles and runs these duties. The chain shapes of `Milestones/Shape` use them
-too. -/
+Goldilocks signs in these roles and runs these duties. The chain shapes of
+`Milestones/Shape` use them too. -/
 
 namespace Consensus.Shape
 
