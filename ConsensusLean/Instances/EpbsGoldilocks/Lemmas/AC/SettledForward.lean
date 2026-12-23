@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # Final records queue no block forward
 
@@ -153,39 +154,15 @@ theorem publish_onBlock_fwdStep (L : Local ep p) (origin : Option (Object p.n))
       change (fg'.blocks B.root).isSome
       rw [hb, Function.update_self]; rfl
 
-theorem ingest_fwdStep (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    FwdStep L (ingest L o ds) :=
-  ingest_ind (FwdStep.of_eq rfl rfl) (fun _ _ _ _ _ => FwdStep.of_eq rfl rfl)
-    (fun _ _ => FwdStep.of_eq rfl rfl)
-    (fun _ _ _ _ _ _ => FwdStep.pre (publish_onMessage_fwdStep _ _ _ _ _) rfl rfl)
-    (fun _ _ _ _ _ _ _ => FwdStep.of_eq (onAttestation_blocks _ _) rfl)
-    (fun _ B d _ _ _ _ => FwdStep.pre ((publish_onBlock_fwdStep
-      (declared {L with seen := o :: L.seen} d) (some o) _ _ B).trans (FwdStep.of_eq rfl rfl)) rfl
-      rfl)
-
-theorem release_fwdStep (L : Local ep p) : FwdStep L (release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact FwdStep.of_eq rfl rfl
-
-theorem retry_fwdStep (k : Nat) (L : Local ep p) : FwdStep L (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact FwdStep.refl L
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact FwdStep.refl L
-    · rename_i e _
-      exact (FwdStep.of_eq rfl rfl).trans
-        ((ingest_fwdStep { L with pending := L.pending.erase e } e.1 e.2).trans
-        ((release_fwdStep _).trans (ih _)))
-
 theorem recordOwn_fwdStep (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    FwdStep L (recordOwn L o ds) :=
-  Family.recordOwn_ind (Q := FwdStep L)
-    ((FwdStep.of_eq rfl rfl : FwdStep L (noteProposals L [o] ds)).trans (ingest_fwdStep _ o ds))
-    (fun U h => h.trans (release_fwdStep U)) (fun k U h => h.trans (retry_fwdStep k U))
+    FwdStep L (recordOwn L o ds) := by
+  refine LocalInv.recordOwn (Ok := AnyObj) (I := FwdStep L) ⟨fun {M _ _} s h => h.trans ?_,
+    fun _ _ _ => trivial⟩ (FwdStep.refl L) trivial
+  cases s with
+  | message => exact publish_onMessage_fwdStep _ _ _ _ _
+  | attestation => exact FwdStep.of_eq (onAttestation_blocks _ _) rfl
+  | block o ds B d => exact (publish_onBlock_fwdStep (declared M d) (some o) _ _ B).pre rfl rfl
+  | _ => exact FwdStep.of_eq rfl rfl
 
 /-! ## Final records -/
 

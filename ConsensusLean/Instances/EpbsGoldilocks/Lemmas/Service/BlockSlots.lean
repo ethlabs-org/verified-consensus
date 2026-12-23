@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # Every AC block entry is of a slot at most its stamp's
 
@@ -92,51 +93,18 @@ private theorem BlockSlots.onBlock {L : Local ep p} (h : BlockSlots L) (B : Beac
       · exact hslot
       · exact old e he
 
-private theorem futureSlot_item {L : Local ep p} {o : Object p.n} (h : ¬ futureSlot L o)
-    {i : Item p.n} (hi : o.msg = .item i) : i.slot ≤ (params L).slot L.time := by
-  by_contra hc
-  exact h (Or.inr (Or.inr ⟨i, hi, Nat.lt_of_not_le hc⟩))
-
-theorem BlockSlots.ingest {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : BlockSlots (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ m _ _ _ _ => (h.onMessage m).same rfl)
-    (fun _ _ _ _ _ _ _ => h)
-    (fun hp _ d hc _ _ _ => by
-      obtain ⟨i, k, s, dg, hi, -, -, rfl, -⟩ := hc
-      exact BlockSlots.onBlock (L := declared {L with seen := o :: L.seen} d) h _
-        (futureSlot_item hp.slot hi))
-
-theorem BlockSlots.release {L : Local ep p} (h : BlockSlots L) :
-    BlockSlots (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-theorem BlockSlots.retry (k : Nat) {L : Local ep p} (h : BlockSlots L) :
-    BlockSlots (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have h' : BlockSlots {L with pending := L.pending.erase e} := h
-      exact ih ((h'.ingest e.1 e.2).release)
-
-theorem BlockSlots.process {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : BlockSlots (Family.process L o ds) := by
-  unfold Family.process
-  have hr : BlockSlots (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := BlockSlots) _ _ hr
-  intro U hu x _
-  exact ((hu.ingest x ds).release).retry _
+private theorem blockSlots_inv : LocalInv (ep := ep) (p := p) AnyObj BlockSlots where
+  pending _ _ _ := trivial
+  step {L _ _} s h := by
+    cases s with
+    | message o m => exact (h.onMessage m).same rfl
+    | block o ds B d _ _ _ _ hs =>
+      exact (BlockSlots.onBlock (L := declared L d) h B (Nat.le_of_not_lt hs)).same rfl
+    | _ => exact h
 
 theorem BlockSlots.recordOwn {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : BlockSlots (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (BlockSlots.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
+  blockSlots_inv.recordOwn h trivial
 
 theorem BlockSlots.act {L : Local ep p} (h : BlockSlots L) (d : Duty) :
     BlockSlots (Family.act L d).1 := by
@@ -144,12 +112,10 @@ theorem BlockSlots.act {L : Local ep p} (h : BlockSlots L) (d : Duty) :
   cases d with
   | receive t =>
     apply (show ∀ U, BlockSlots U → BlockSlots {U with outbox := []} from fun _ hu => hu)
-    have h' : BlockSlots {L with time := t, inbox := []} := h
-    apply List.foldlRecOn (motive := BlockSlots) _ _ h'
-    intro U hu e _
-    exact hu.process e.1 e.2
-  | release => exact h.release
-  | retry => exact h.retry _
+    exact blockSlots_inv.receive (L := {L with time := t, inbox := []}) h
+      fun _ _ _ _ => trivial
+  | release => exact blockSlots_inv.release h
+  | retry => exact blockSlots_inv.retry _ h
   | tick t => exact h.erase (AC.tick_blocks ..)
   | propose s =>
     simp only [Family.act]
@@ -266,69 +232,19 @@ private theorem NewAt.onBlock (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Loca
       rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at he
       exact key.2 e he
 
-private theorem retry_time (k : Nat) (L : Local ep p) : (Family.retry k L).time = L.time := by
-  classical
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · rfl
-    · rw [ih, release_time, ingest_time]
-
-private theorem process_time (L : Local ep p) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : (Family.process L o ds).time = L.time := by
-  unfold Family.process
-  have h0 : (Family.noteProposals L o.parts ds).time = L.time := rfl
-  exact List.foldlRecOn (motive := fun W : Local ep p => W.time = L.time) _ _ h0
-    fun W hW x _ => by simp only [retry_time, release_time, ingest_time, hW]
-
-theorem release_time' (L : Local ep p) : (Family.release L).time = L.time := release_time L
-
-theorem NewAt.ingest (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
-    (hT : L.time = T) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    NewAt S T (Family.ingest L o ds) :=
-  ingest_ind (Q := fun U => NewAt S T U) h (fun _ _ _ _ _ => h) (fun _ _ => h)
-    (fun _ m _ _ _ _ => (h.onMessage hS m).same rfl) (fun _ _ _ _ _ _ _ => h)
-    (fun _ B d _ _ _ _ => NewAt.onBlock (L := declared {L with seen := o :: L.seen} d) hS h hT B)
-
-theorem NewAt.release {L : Local ep p} (h : NewAt S T L) : NewAt S T (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-theorem NewAt.retry (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) (k : Nat) {L : Local ep p}
-    (h : NewAt S T L) (hT : L.time = T) : NewAt S T (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have h' : NewAt S T {L with pending := L.pending.erase e} := h
-      exact ih ((h'.ingest hS hT e.1 e.2).release) (by rw [release_time, ingest_time]; exact hT)
-
-theorem NewAt.process (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
-    (hT : L.time = T) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    NewAt S T (Family.process L o ds) := by
-  unfold Family.process
-  have hr : NewAt S T (Family.noteProposals L o.parts ds) ∧
-      (Family.noteProposals L o.parts ds).time = T := ⟨h, hT⟩
-  refine (List.foldlRecOn (motive := fun U => NewAt S T U ∧ U.time = T) _ _ hr ?_).1
-  intro U ⟨hu, ht⟩ x _
-  refine ⟨((hu.ingest hS ht x ds).release).retry hS _ ?_, ?_⟩ <;>
-    simp only [retry_time, release_time, ingest_time, ht]
+private theorem newAt_inv (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) :
+    LocalInv (ep := ep) (p := p) AnyObj fun U => NewAt S T U ∧ U.time = T where
+  pending _ _ _ := trivial
+  step {L _ _} s h := by
+    refine ⟨?_, by cases s <;> exact h.2⟩
+    cases s with
+    | message o m => exact (h.1.onMessage hS m).same rfl
+    | block o ds B d => exact (NewAt.onBlock (L := declared L d) hS h.1 h.2 B).same rfl
+    | _ => exact h.1
 
 theorem NewAt.recordOwn (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
     (hT : L.time = T) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    NewAt S T (Family.recordOwn L o ds) :=
-  (Family.recordOwn_ind (Q := fun U => NewAt S T U ∧ U.time = T)
-    ⟨NewAt.ingest hS (L := Family.noteProposals L [o] ds) h hT o ds,
-      (ingest_time _ o ds).trans hT⟩
-    (fun U h => ⟨h.1.release, (release_time U).trans h.2⟩)
-    (fun k U h => ⟨h.1.retry hS k h.2, (retry_time k U).trans h.2⟩)).1
+    NewAt S T (Family.recordOwn L o ds) := ((newAt_inv hS).recordOwn ⟨h, hT⟩ trivial).1
 
 theorem NewAt.act (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
     (d : Duty) (hrecv : ∀ t, d = .receive t → t = T) (hret : d = .retry → L.time = T) :
@@ -337,13 +253,10 @@ theorem NewAt.act (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h :
   cases d with
   | receive t =>
     apply (show ∀ U, NewAt S T U → NewAt S T {U with outbox := []} from fun _ hu => hu)
-    have h' : NewAt S T {L with time := t, inbox := []} ∧
-        ({L with time := t, inbox := []} : Local ep p).time = T := ⟨h, hrecv t rfl⟩
-    refine (List.foldlRecOn (motive := fun U => NewAt S T U ∧ U.time = T) _ _ h' ?_).1
-    intro U ⟨hu, ht⟩ e _
-    exact ⟨hu.process hS ht e.1 e.2, (process_time U e.1 e.2).trans ht⟩
-  | release => exact h.release
-  | retry => exact h.retry hS _ (hret rfl)
+    exact ((newAt_inv hS).receive (L := {L with time := t, inbox := []}) ⟨h, hrecv t rfl⟩
+      fun _ _ _ _ => trivial).1
+  | release => unfold Family.act Family.release; dsimp only; split <;> exact h
+  | retry => exact ((newAt_inv hS).retry _ ⟨h, hret rfl⟩).1
   | tick t => exact h.erase hS (AC.tick_blocks ..)
   | propose s =>
     simp only [Family.act]

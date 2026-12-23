@@ -112,8 +112,7 @@ theorem mem_seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n �
 theorem mem_seen_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (hw : ¬ Forwarding o) (hf : ¬ futureSlot (noteProposals L [o] ds) o)
     (hm : ¬ missingDependency (noteProposals L [o] ds) o) : o ∈ (recordOwn L o ds).seen :=
-  Family.recordOwn_ind (Q := fun U => o ∈ U.seen) (mem_seen_ingest _ o ds hw hf hm)
-    (fun U h => (seen_release U).symm ▸ h) (fun k U h => seen_retry k U h)
+  seen_recordOwn_of_ingest (mem_seen_ingest _ o ds hw hf hm)
 
 /-! ## Family steps -/
 

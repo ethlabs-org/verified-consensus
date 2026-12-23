@@ -12,6 +12,7 @@ import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 import ConsensusLean.Lemmas.Model.NodeInduction
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -83,63 +84,23 @@ private theorem NoBid.publish {L : Local ep p} (h : NoBid L) (o : Option (Object
       injection he with he
       exact hr l hcr em hem b he
 
-private theorem NoBid.ingest {L : Local ep p} (h : NoBid L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : NoBid (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
-    (fun _ _ _ _ _ r =>
-      NoBid.publish (L := {L with seen := o :: L.seen, relay := r}) h _ (bidFree_message _ _ _ _))
-    (fun _ _ _ _ _ _ _ => h)
-    (fun _ _ d _ _ _ _ =>
-      NoBid.publish (L := declared {L with seen := o :: L.seen} d) h (some o)
-      (bidFree_block _ _ _ _))
-
-private theorem NoBid.release {L : Local ep p} (h : NoBid L) : NoBid (Family.release L) := by
-  intro b cs hc
-  simp only [Family.release] at hc
-  split at hc
-  · exact h b cs hc
-  · exact h b cs (by simpa using hc)
-
-private theorem NoBid.retry {L : Local ep p} (h : NoBid L) (k : Nat) :
-    NoBid (Family.retry k L) := by
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · apply ih
-      apply NoBid.release
-      apply NoBid.ingest
-      exact h
-
 /-- The encoded transactions and the absence of queued bids. -/
 private def Quiet (d : Nat) (L : Local ep p) : Prop := L.node.ac.input = d ∧ NoBid L
 
-private theorem Quiet.step {d : Nat} {L : Local ep p} (h : Quiet d L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (k : Local ep p → Nat) :
-    Quiet d (Family.retry (k (Family.release (Family.ingest L o ds)))
-      (Family.release (Family.ingest L o ds))) := by
-  refine ⟨?_, (h.2.ingest o ds).release.retry _⟩
-  rw [← localInput_iff, input_retry, input_release, input_ingest, localInput_iff]
-  exact h.1
-
-private theorem Quiet.process {d : Nat} {L : Local ep p} (h : Quiet d L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Quiet d (Family.process L o ds) := by
-  have h' : Quiet d (Family.noteProposals L o.parts ds) := h
-  unfold Family.process
-  apply List.foldlRecOn (motive := Quiet d) _ _ h'
-  intro U hU x _
-  exact hU.step x ds fun W => W.pending.length
+private theorem quiet_inv (d : Nat) : LocalInv (ep := ep) (p := p) AnyObj (Quiet d) where
+  pending _ _ _ := trivial
+  step {L _ _} s h := by
+    refine ⟨(localInput_iff _).symm.trans ((input_inv d).step s ((localInput_iff _).trans h.1)), ?_⟩
+    cases s with
+    | message => exact h.2.publish _ (bidFree_message _ _ _ _)
+    | block o ds B d => exact NoBid.publish (L := declared L d) h.2 _ (bidFree_block _ _ _ _)
+    | envelope e =>
+      exact fun b cs hc => (List.mem_append.mp hc).elim (h.2 b cs) fun hc => by simp at hc
+    | _ => exact h.2
 
 private theorem Quiet.recordOwn {d : Nat} {L : Local ep p} (h : Quiet d L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Quiet d (Family.recordOwn L o ds) := by
-  have H := Family.recordOwn_ind (Q := fun U => localInput U = d ∧ NoBid U)
-    ⟨(input_ingest (Family.noteProposals L [o] ds) o ds).trans ((localInput_iff _).trans h.1),
-      NoBid.ingest (L := Family.noteProposals L [o] ds) h.2 o ds⟩
-    (fun U h => ⟨(input_release U).trans h.1, h.2.release⟩)
-    (fun k U h => ⟨(input_retry U k).trans h.1, h.2.retry k⟩)
-  exact ⟨(localInput_iff _).symm.trans H.1, H.2⟩
+    (ds : List (Item p.n × Nat)) : Quiet d (Family.recordOwn L o ds) :=
+  (quiet_inv d).recordOwn h trivial
 
 /-- A duty keeps the input and queues no bid. Only the offer duty signs one, and it is the input. -/
 private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) :
@@ -156,22 +117,15 @@ private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) 
     · exact absurd hc not_mem_forwards_ac
   cases u with
   | retry =>
-    refine drain ⟨?_, h.2.retry _⟩
-    rw [← localInput_iff, input_retry, localInput_iff]
-    exact h.1
+    exact drain ((quiet_inv d).retry _ h)
   | receive t =>
     refine drain ?_
-    have h' : Quiet d ({ L with time := t, inbox := [] } : Local ep p) := h
-    apply List.foldlRecOn (motive := Quiet d) _ _ h'
-    intro U hU e _
-    exact hU.process e.1 e.2
+    exact (quiet_inv d).receive (L := { L with time := t, inbox := [] }) h fun _ _ _ _ => trivial
   | tick t =>
     have hi : (Family.act L (.tick t)).1.node.ac.input = d := (input_act_tick L t).trans h.1
     exact drain ⟨hi, h.2.publish none (bidFree_call _ _ _ _)⟩
   | release =>
-    refine drain ⟨?_, h.2.release⟩
-    rw [← localInput_iff, input_release, localInput_iff]
-    exact h.1
+    exact drain ((quiet_inv d).release h)
   | propose s =>
     have hin : (Node.acProposal L.node L.time).1.ac.input = L.node.ac.input := by
       change (AC.proposal (params L) (eraseState L.node.ac)

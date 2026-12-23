@@ -244,6 +244,12 @@ theorem process (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
     {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.process L o ds) :=
   processLog_state L o ds .restart ▸ (h.toLog L).process (ℓ := []) hL .restart ho
 
+/-- Recording an own object, from the state in which it is ingested. -/
+theorem recordOwn_of_ingest (h : LocalInv Ok I) {o : Object p.n} {ds : List (Item p.n × Nat)}
+    (hi : I (Family.ingest (noteProposals L [o] ds) o ds)) : I (Family.recordOwn L o ds) :=
+  recordOwnLog_state L o ds none ▸ (h.toLog L).recordOwn_of_ingest (ℓ := [])
+    (by dsimp only; rw [ingestLog_state]; exact hi)
+
 /-- **Recording an own object keeps the invariant.** -/
 theorem recordOwn (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
     {ds : List (Item p.n × Nat)} (ho : Ok o ds) : I (Family.recordOwn L o ds) :=
@@ -256,6 +262,18 @@ theorem receive (h : LocalInv Ok I) {inbox : List (Object p.n × List (Item p.n 
   List.foldlRecOn (motive := I) _ _ hL fun _ hU e he => h.process hU (ho e he)
 
 end LocalInv
+
+/-- What an ingest marks seen stays seen while the object is recorded. -/
+theorem seen_recordOwn_of_ingest {L : Local ep p} {o x : Object p.n} {ds : List (Item p.n × Nat)}
+    (h : x ∈ (Family.ingest (noteProposals L [o] ds) o ds).seen) :
+    x ∈ (Family.recordOwn L o ds).seen :=
+  LocalInv.recordOwn_of_ingest (Ok := AnyObj) (I := fun U => x ∈ U.seen)
+    ⟨fun s h => by cases s <;> first | exact h | exact List.mem_cons_of_mem _ h,
+      fun _ _ _ => trivial⟩ h
+
+/-- Handling moves no clock. -/
+theorem time_inv (t : Time) : LocalInv (ep := ep) (p := p) AnyObj fun U => U.time = t :=
+  ⟨fun s h => by cases s <;> exact h, fun _ _ _ => trivial⟩
 
 /-- The duties that handle no object and drain no queue. -/
 abbrev OwnDuty (d : Duty) : Prop := (∃ s, d = .propose s) ∨ (∃ s, d = .offer s) ∨ d = .attest

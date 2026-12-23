@@ -75,6 +75,49 @@ private theorem callEntry_step {Ok} {T : Time → Prop} {D : Duty → Prop} {L U
   | block o ds B d _ _ _ _ hs g => exact callEntry_block (declared L d) g B hs ht
   | _ => exact List.forall_mem_nil _
 
+/-- Every entry of an ingest has its origin. -/
+theorem ingestLog_origin (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
+    ∀ e ∈ (ingestLog L o ds origin).2, e.origin = origin := by
+  classical
+  intro e he
+  unfold ingestLog at he
+  repeat' split at he
+  all_goals (try simp only [apply_ite Prod.snd] at he)
+  all_goals (try split_ifs at he)
+  all_goals first
+    | exact absurd he List.not_mem_nil
+    | (obtain ⟨c, -, rfl⟩ := List.mem_map.mp he; rfl)
+
+theorem retryLog_origin (k : Nat) (L : Local ep p) :
+    ∀ e ∈ (retryLog k L).2, ∃ o, e.origin = .retry o := by
+  classical
+  induction k generalizing L with
+  | zero => intro e he; cases he
+  | succ k ih =>
+    unfold retryLog
+    split
+    · intro e he; cases he
+    · rename_i x _
+      intro e he
+      rcases List.mem_append.mp he with he | he
+      · exact ⟨_, ingestLog_origin {L with pending := L.pending.erase x} _ _ _ e he⟩
+      · exact ih (release (ingestLog {L with pending := L.pending.erase x} x.1 x.2
+          (.retry x.1)).1) e he
+
+/-- **Recording an own object** logs its ingest first. No later entry is a direct own call. -/
+theorem recordOwnLog_first (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) : ∃ rest,
+    (recordOwnLog L o ds d).2 =
+        (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 ++ rest ∧
+      ∀ e ∈ rest, ∀ d' (o' : Object p.n) b, (e : LogEntry (params L)).origin = .own d' o' b → d' = d ∧ b = false :=
+  recordOwnLog_ind (Q := fun _ ℓ => ∃ rest,
+      ℓ = (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 ++ rest ∧
+        ∀ e ∈ rest, ∀ d' (o' : Object p.n) b, (e : LogEntry (params L)).origin = .own d' o' b → d' = d ∧ b = false)
+    ⟨[], (List.append_nil _).symm, List.forall_mem_nil _⟩ (fun _ _ h => h)
+    fun k U _ ⟨rest, h, hr⟩ => ⟨rest ++ (retryLog k U).2, by rw [h, List.append_assoc],
+      List.forall_mem_append.mpr ⟨hr, fun e he _ _ _ ho => by
+        obtain ⟨_, h⟩ := retryLog_origin k U e he
+        cases h.symm.trans ho⟩⟩
+
 /-- One AC call logs one entry. -/
 theorem entries_acCall (L : Local ep p) (g) (t : Time) (c : (epbsAC (params L)).Call) :
     entries L g ((Goldilocks.Node.acCall L.key L.node t c).1,

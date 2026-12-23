@@ -5,6 +5,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # Draining duties leave a final node
 
@@ -61,58 +62,34 @@ theorem PendSlot.of_sub {L U : Local ep p} (h : PendSlot L) (hs : U.pending ⊆ 
   rw [ht]
   exact h e (hs he) i hi
 
-theorem ingest_pendSlot {L : Local ep p} (h : PendSlot L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : PendSlot (ingest L o ds) := by
-  classical
-  have ht : (ingest L o ds).time = L.time := (Prod.mk.inj (ingest_key_time L o ds)).2
-  by_cases hm : missingDependency L o
-  · rw [pendSlot_iff] at h ⊢
-    rw [ht]
-    unfold ingest
-    by_cases hF : Forwarding o
-    · simp only [hF, ↓reduceIte]; exact h
-    by_cases hS : o ∈ L.seen
-    · simp only [hF, hS, ↓reduceIte]; exact h
-    by_cases hU : futureSlot L o
-    · simp only [hF, hS, hU, ↓reduceIte]; exact h
-    simp only [hF, hS, hU, hm, ↓reduceIte]
-    intro e he i hi
-    split at he
-    · exact h e he i hi
-    · rcases List.mem_append.mp he with he | he
+/-- An object of a future slot is not queued. -/
+private theorem pendSlot_inv : LocalInv (ep := ep) (p := p) AnyObj PendSlot where
+  pending _ _ _ := trivial
+  step s h := by
+    classical
+    cases s with
+    | defer o ds pd _ hd hpd =>
+      rw [pendSlot_iff] at h ⊢
+      intro e he i hi
+      rcases (hpd e).mp he with he | rfl
       · exact h e he i hi
-      · obtain rfl := List.mem_singleton.mp he
-        by_contra hc
-        exact hU (Or.inr (Or.inr ⟨i, hi, Nat.lt_of_not_le hc⟩))
-  · exact h.of_sub (by rw [ingest_pending_of_not_missing _ _ hm]) ht
+      · exact Nat.le_of_not_lt fun hc => hd (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    | drop e => exact h.of_sub List.erase_subset rfl
+    | take o ds pd _ _ hpd => exact h.of_sub hpd rfl
+    | _ => exact h.of_sub (fun _ h => h) rfl
 
 theorem release_pendSlot {L : Local ep p} (h : PendSlot L) : PendSlot (release L) :=
-  h.of_sub (by rw [release_pending]) (by
-    rcases release_cases L with ⟨cs, h⟩ | ⟨B, u, cs, c, -, -, -, h⟩ <;> rw [h])
+  pendSlot_inv.release h
 
-theorem retry_pendSlot (k : Nat) {L : Local ep p} (h : PendSlot L) : PendSlot (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih (release_pendSlot (ingest_pendSlot
-        (h.of_sub (U := {L with pending := L.pending.erase e}) List.erase_subset rfl) e.1 e.2))
+theorem retry_pendSlot (k : Nat) {L : Local ep p} (h : PendSlot L) : PendSlot (retry k L) :=
+  pendSlot_inv.retry k h
 
 theorem process_pendSlot {L : Local ep p} (h : PendSlot L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : PendSlot (process L o ds) := by
-  unfold process
-  exact List.foldlRecOn (motive := PendSlot) _ _ (h.of_sub (fun _ h => h) rfl)
-    fun U hU x _ => retry_pendSlot _ (release_pendSlot (ingest_pendSlot hU x ds))
+    (ds : List (Item p.n × Nat)) : PendSlot (process L o ds) :=
+  pendSlot_inv.process h fun _ _ => trivial
 
 theorem recordOwn_pendSlot {L : Local ep p} (h : PendSlot L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : PendSlot (recordOwn L o ds) :=
-  Family.recordOwn_ind
-    (ingest_pendSlot (L := noteProposals L [o] ds) (h.of_sub (fun _ h => h) rfl) o ds)
-    (fun _ h => release_pendSlot h) (fun k _ h => retry_pendSlot k h)
+    (ds : List (Item p.n × Nat)) : PendSlot (recordOwn L o ds) := pendSlot_inv.recordOwn h trivial
 
 /-- A candidate from a draining duty: safe, or a forwarding body. -/
 def DrainCand (L : Local ep p) (m : Model.Msg (Item p.n) (Body p.n)) : Prop :=
@@ -306,41 +283,15 @@ theorem attest_final {s : Nat} {L : Local ep p} (hF : FinalOK s L) :
   · rw [act_attest_of_not_public L hp]
     exact ⟨hF, rfl, fun _ h => by cases h⟩
 
-/-- Ingesting keeps the inbox and the tick flag. -/
-theorem ingest_inbox_atTick (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (ingest L o ds).inbox = L.inbox ∧ (ingest L o ds).atTick = L.atTick := by
-  classical
-  unfold ingest
-  dsimp only
-  repeat' split
-  all_goals exact ⟨rfl, rfl⟩
-
 theorem release_inbox_atTick (L : Local ep p) :
     (release L).inbox = L.inbox ∧ (release L).atTick = L.atTick := by
   rcases release_cases L with ⟨cs, h⟩ | ⟨B, u, cs, c, -, -, -, h⟩ <;> rw [h] <;> exact ⟨rfl, rfl⟩
 
-theorem retry_inbox_atTick (k : Nat) (L : Local ep p) :
-    (retry k L).inbox = L.inbox ∧ (retry k L).atTick = L.atTick := by
-  classical
-  induction k generalizing L with
-  | zero => exact ⟨rfl, rfl⟩
-  | succ k ih =>
-    simp only [retry]
-    split
-    · exact ⟨rfl, rfl⟩
-    · rename_i e _
-      obtain ⟨h1, h2⟩ := ih (release (ingest {L with pending := L.pending.erase e} e.1 e.2))
-      obtain ⟨h3, h4⟩ := release_inbox_atTick (ingest {L with pending := L.pending.erase e} e.1 e.2)
-      obtain ⟨h5, h6⟩ := ingest_inbox_atTick {L with pending := L.pending.erase e} e.1 e.2
-      exact ⟨h1.trans (h3.trans h5), h2.trans (h4.trans h6)⟩
-
 /-- Recording keeps the inbox and the tick flag. -/
 theorem recordOwn_inbox_atTick (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     (recordOwn L o ds).inbox = L.inbox ∧ (recordOwn L o ds).atTick = L.atTick :=
-  Family.recordOwn_ind (Q := fun U => U.inbox = L.inbox ∧ U.atTick = L.atTick)
-    (ingest_inbox_atTick (noteProposals L [o] ds) o ds)
-    (fun U h => ⟨(release_inbox_atTick U).1.trans h.1, (release_inbox_atTick U).2.trans h.2⟩)
-    (fun k U h => ⟨(retry_inbox_atTick k U).1.trans h.1, (retry_inbox_atTick k U).2.trans h.2⟩)
+  LocalInv.recordOwn (Ok := AnyObj) (I := fun U => U.inbox = L.inbox ∧ U.atTick = L.atTick)
+    ⟨fun s h => by cases s <;> exact h, fun _ _ _ => trivial⟩ ⟨rfl, rfl⟩ trivial
 
 section Drains
 
