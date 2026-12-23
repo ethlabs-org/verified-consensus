@@ -38,7 +38,6 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 variable {hold : Time}
 
-set_option linter.unusedVariables false in
 /-- Finite proposal/vote view agreement, with honesty at the two observation cuts. -/
 theorem proposal_views_agree_before_at
     {K : AC.CommitteeDict sp.n}
@@ -46,13 +45,11 @@ theorem proposal_views_agree_before_at
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : ResetService tr H g ΔF b hold)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g + 2 * sp.Δ ≤ sp.ts s)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
     (hdesignated : z = proposer (s + 1))
-    {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (_hactual : tr.ProposesAt z k P) (hPs : P.slot = s + 1)
+    {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPs : P.slot = s + 1)
     {ip : Nat} {ellp : ACLabel (goldilocksNode sp)} {pay : Payload sp.n}
     (hp : AC.ProposalAt tr.projAC z ip ellp pay) (hti : tr.time ip = sp.ts (s + 1 : Nat))
     (hpay : P.acPayload = pay)
@@ -60,7 +57,7 @@ theorem proposal_views_agree_before_at
     {elly : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y j elly e) (hes : e.msg.slot = s + 1)
     (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
-    (hP : P ∈ elly.frame.tree) (hjb : tr.time j ≤ b) (hK : CommitteeHalfUpTo tr H K g b) :
+    (hP : P ∈ elly.frame.tree) :
     AC.equivocators (AC.View.ofLists pay).votes =
         AC.equivocators (AC.mergedVoteView sp e.readPoint elly.frame (s + 1)).votes ∧
       AC.voters (AC.View.ofLists pay).votes =

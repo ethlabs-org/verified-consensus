@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.OldSources
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Frames
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
@@ -25,16 +24,12 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-set_option linter.unusedVariables false in
-/-- Earlier high origins are held at an actual proposal, or below its finalized cache. -/
+/-- Earlier high origins are held at a call at a slot start, or below its finalized cache. -/
 theorem proposal_holds_old_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)}
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ell.frame (tr.time i)).2 = some (d, pay))
+    {ell : ACLabel (goldilocksNode sp)} (hci : tr.projAC.CallAt p i ell)
     (hti : tr.time i = sp.ts u) (hib : tr.time i ≤ b)
     {x : Fin sp.n} {r l : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x r l O) (hrt : tr.time r < sp.ts u) :

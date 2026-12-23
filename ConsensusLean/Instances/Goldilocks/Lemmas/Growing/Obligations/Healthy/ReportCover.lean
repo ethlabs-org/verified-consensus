@@ -10,7 +10,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HigherReports
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.RootProposal
@@ -275,7 +274,7 @@ theorem report_of_signTick_unanimous_at {cm : Time → Finset (Fin sp.n)}
     (frame_tree_subset_at hrun hp.noColl hyj hup.1).1 hframe htime hPv hconf hnv hfast hpost
     (by omega) (by omega) (fun l hl => hwf.cap hl)
   obtain ⟨r, e, R, hr, ht, hPR⟩ := report_of_compatible_candidate_of_run_at hrun hp.noColl
-    (hnexttime ▸ hy) hto htoeq hjoined hPg hPc fun C hC => by
+    (hnexttime ▸ hy) hto htoeq hjoined hPc fun C hC => by
       obtain ⟨hCv, l, hl, he, _⟩ := hC
       exact locks_at_deadline hto hnexttime C ⟨hCv.1, l, hl, he⟩
   exact ⟨r, e, R, hr, ht.trans hnexttime.le, hPR⟩

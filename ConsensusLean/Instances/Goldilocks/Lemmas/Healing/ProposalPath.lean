@@ -165,8 +165,8 @@ theorem getHead_eq_of_proposal_path {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))}
   have hTy : Φy.viableTree (AC.voterBlockTree sp R Φy (s + 1)) ⊆ Φy.tree := fun _ h => h.1.1
   have hQt : d.head ∈ Φp.tree := Compose.mem_of_anc_left (hw.anc hTp hst) hst
   have hXt := AC.mem_of_anc hXQ hQt
-  obtain ⟨f, hgh, hstopQ⟩ := AC.walkEnd_iff.1 (hw.of_anc hΦp.coherent hTp hstartX hXQ)
-  have hfollow := AC.ghost_follow f X hgh hstopQ (fun m hm hne C hC => by
+  obtain ⟨f, hgh, -⟩ := AC.walkEnd_iff.1 (hw.of_anc hΦp.coherent hTp hstartX hXQ)
+  have hfollow := AC.ghost_follow f X hgh (fun m hm hne C hC => by
     have hXm := AC.anc_ghost (score := AC.headScore sp Φp (AC.View.ofLists pay) s)
       (eligible := AC.headEligible sp Φp ti (AC.View.ofLists pay) s) hTp m hXt
     refine hsuffix _ C (hstartX.trans hXm) ?_ hne ((haX.mono hΦyU).trans (hXm.mono hΦpU)) hC

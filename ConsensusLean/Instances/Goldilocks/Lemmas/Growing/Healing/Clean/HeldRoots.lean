@@ -21,20 +21,16 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The finalized-chain root at a call compares with held blocks, under growing faults
+/-! # A high justified block compares with held blocks, under growing faults
 
-The caller is honest at its call `≤ b`.
+The holder is honest at the reading time `t ≤ b`.
 
 * `high_J_source_at`: with a high justified height, `Σ.J` is below a high origin or a healed member
-  written before the call. The block that justified it left its height, so a held row names it that
+  written before the cut. The block that justified it left its height, so a held row names it that
   its signer signed while honest (`Outcome.high_J_row_at`); the signer's source is that origin or
   member.
-* `high_J_root_J_compatible_covered_at`, `high_J_root_at_call_before_covered_at`: so `Σ.J`, and with
-  it `Σ.F` and `fc_root`, is compatible with every block that is compatible with those origins.
-* `low_root_of_held_seed_at_call_at`: with a low justified height, `Σ.F` is below the held high
-  seed `S` (`low_finalized_below_origin_at`), so `fc_root` compares with every block compatible
-  with `S`; in the active case a block above `S` held by the caller is a high block above `Σ.F`,
-  hence above `Σ.J`. -/
+* `high_J_root_J_compatible_covered_at`: so `Σ.J` is compatible with every block that is compatible
+  with those origins (`CompatibleWithOrigins`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
@@ -109,50 +105,6 @@ theorem high_J_root_J_compatible_covered_at
   · exact Compose.Growing.compatible_of_anc_left hU hJO (hO v r l O hr ho).symm
   · obtain ⟨hc, C, s, hm, hs, hJC⟩ := coveredBefore_iff.1 hcov
     exact Compose.Growing.compatible_of_anc_left hU hJC (hC hc C s hm hs).symm
-
-/-- An AC call of a node honest at it, with a high justified height, has its finalized-chain
-root compatible with every block compatible with the earlier origins: the high origins, and
-under the high-source cover the healed members up to the slot of the call. -/
-theorem high_J_root_at_call_before_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y : Fin sp.n} {k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hy : y ∈ H (tr.time k))
-    (hkb : tr.time k ≤ b) {ell : ACLabel (goldilocksNode sp)}
-    (hc : tr.projAC.CallAt y k ell)
-    (hhigh : HZ tr H g + 1 ≤ (tr.state y k).fg.hj)
-    (hcompare : CompatibleWithOrigins tr H g a b k (sp.slot (tr.time k)) B) :
-    Compatible (tr.HonestBlocksAt H) ell.frame.F B := by
-  have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hp.run.time_mono hq.le
-  have hk0 := hp.run.time_nonneg k
-  have hFJ := (Store.cache_invariants _ _ _ _ (fg_reachable_at hp.run hk0 hle hy)).2.2.1.mono
-    fun X hX => (⟨y, k, tr.time k, hk0, hle, hy, hX⟩ : X ∈ tr.HonestBlocksAt H)
-  rw [Outcome.frame_of_call hp.run hy hc]
-  exact Compose.Growing.compatible_of_anc_left
-    (Compose.Growing.honest_blocks_coherent hp.run hp.noColl) hFJ
-    (hp.high_J_root_J_compatible_covered_at hk0 hle hy hkb hhigh hcompare)
-
-set_option linter.unusedVariables false in
-/-- An AC call of a node honest at it, with a low justified height and a held high seed, has its
-finalized-chain root compatible with every block compatible with the seed. -/
-theorem low_root_of_held_seed_at_call_at {cm : Time → Finset (Fin sp.n)}
-    {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
-    (_hx : x ∈ H (tr.time r)) (_hBx : B ∈ (tr.state x r).fg.tree) (_hrb : tr.time r ≤ b)
-    (hy : y ∈ H (tr.time i)) (hib : tr.time i ≤ b)
-    (hS : HighOrigin tr H g v q m S) (hqb : tr.time q ≤ b)
-    {ell : ACLabel (goldilocksNode sp)}
-    (hc : tr.projAC.CallAt y i ell) (hSy : S ∈ (tr.state y i).fg.tree)
-    (hlow : (tr.state y i).fg.hj ≤ HZ tr H g)
-    (hBS : Compatible (tr.HonestBlocksAt H) B S)
-    (hheld : Anc (tr.HonestBlocksAt H) ell.frame.F B → B ∈ ell.frame.tree) :
-    Compatible (tr.HonestBlocksAt H) ell.frame.F B := by
-  rw [Outcome.frame_of_call hp.run hy hc]
-  exact Compose.Growing.compatible_of_anc_left
-    (Compose.Growing.honest_blocks_coherent hp.run hp.noColl)
-    (hp.low_finalized_below_origin_at (hp.run.time_nonneg i)
-      (fun q hq => hp.run.time_mono hq.le) hy hib hlow hS hqb) hBS.symm
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

@@ -63,11 +63,7 @@ theorem result_prefix_vote_domain_before_of_quarantine_at
   obtain ⟨z, hz, q, hqr, ev, hv, _, hvs, hVB⟩ := result_supporter_at hp hx hres hBC hrb hts
   have hzq := hp.run.antitone (hm hqr.le) hz
   have hqb := (hm hqr.le).trans hrb
-  have hBx : B ∈ (tr.state x r).fg.tree := by
-    obtain ⟨ellX, hupd, hconf, _⟩ := hres
-    exact mem_of_honest_anc_at hp.run hp.noColl (hp.run.time_nonneg r) (fun _ hq => hm hq.le) hx
-      hBC ((frame_tree_subset_at hp.run hp.noColl hx hupd.1).2 (AC.deepest_mem hconf).1.1)
-  apply KernelProof.held_target_vote_domain_before_of_quarantine_at hp hx hy hBx hrb hcast hib
+  apply KernelProof.held_target_vote_domain_before_of_quarantine_at hp hy hcast hib
     (raw_writer_voterBlockTree_before_at hp hx hy (Or.inl hres) hBC htiming hcast hsi)
     hseed hdb (by omega)
     (hp.target_compatible_older_origin_at hseed hdb hzq hv hqb hvs hms hVB)
@@ -101,10 +97,6 @@ theorem result_prefix_vote_domain_before_of_quarantine_at
         fun z q e' hqi hv hslot =>
           let ⟨hz, hv⟩ := Compose.Growing.hVoteAt_iff.mp hv
           hprior z q hz hqi e' hv hslot
-  · intro w c n O hci ho
-    exact hp.origins_compatible_at hseed hdb ho ((hm hci.le).trans hib)
-  · intro w c n O hci ho w' c' n' O' hci' ho'
-    exact hp.origins_compatible_at ho ((hm hci.le).trans hib) ho' ((hm hci'.le).trans hib)
 
 end Consensus.Goldilocks.Healing.Growing.ProposalImpl
 

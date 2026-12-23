@@ -30,7 +30,7 @@ theorem report_of_compatible_candidate_of_run_at
     (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y j ell)
     (hcall : ell.call = .toFG) (hjoin : AC.joined sp (tr.projAC.state y j) (tr.time j))
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPg : P.root ≠ sp.genesisRoot)
+    {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPc : P ∈ AC.toFGCandidates sp (tr.projAC.state y j) ell.frame (tr.time j))
     (hcompat : ∀ C ∈ AC.toFGCandidates sp (tr.projAC.state y j) ell.frame (tr.time j),
       Compatible (tr.HonestBlocksAt H) C P) :
@@ -48,7 +48,7 @@ theorem report_of_compatible_candidate_of_run_at
       rw [RunTrace.upTo_state_of_le hrun.time_mono le_rfl]
       exact (frame_tree_subset_at hrun hnc hy hc).2 hX⟩
   obtain ⟨r, ell', R, hto, hrt, hPR⟩ := Healing.report_of_compatible_candidate_of_run
-    (hrun.upTo hd) (hnc.upTo _) hy hc' hcall (by rw [hst]; exact hjoin) hPg
+    (hrun.upTo hd) (hnc.upTo _) hy hc' hcall (by rw [hst]; exact hjoin)
     (by rw [hst]; exact hPc)
     (fun C hC => by
       rw [hst] at hC

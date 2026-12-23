@@ -8,42 +8,18 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Goldilocks: the view and the relay window of a proposal call
+/-! # Goldilocks: the relay window of a proposal call
 
-Two facts of an `ac_proposal` call at `t_s`, read off one AC state and one AC trace:
-
-* `acProposal_pay_view`: the call's payload view of slot `s − 1` has the caller's slot-`(s−1)`
-  pool votes with a finite stamp as its votes, and those also resolved in the frame as its
-  support;
-* `proposal_relay_deadline`: with the caller's restarts up to the call at or before `t_{s−1}`,
-  the relay deadline of an acceptance by `t_{s−1} + 2Δ` is at most `t_{s−1} + 3Δ` at every cut up
-  to the call, and the call is after it.
-
-The proposal walk (`Growing/Sleepy/Service/PivotWalk`) uses
-both; the restarts are their users' (`proposal_call_restarts`). -/
+`proposal_relay_deadline`: with the caller's restarts up to an `ac_proposal` call at `t_s` at or
+before `t_{s−1}`, the relay deadline of an acceptance by `t_{s−1} + 2Δ` is at most `t_{s−1} + 3Δ`
+at every cut up to the call, and the call is after it. The restart premise is supplied by the user
+(`proposal_call_restarts`). -/
 
 namespace Consensus.Goldilocks.Compose
 
 open AC (ACParams Payload)
 
 variable {sp : ACParams} {FGP : Type}
-
-/-- **The payload view of a proposal call**: when `ac_proposal` at a time of slot `s + 1` returns
-`(d, pay)`, the votes of `pay`'s view are the slot-`s` pool votes of `A` with a finite stamp, and
-its support those of them resolved in `Φ`. -/
-theorem acProposal_pay_view {A : AC.ACState sp.n} {Φ : AC.Frm sp.n FGP} {t : Time} {s : Nat}
-    {d : DutyHead sp.n FGP (Payload sp.n)} {pay : Payload sp.n}
-    (hd : (AC.acProposal sp A Φ t).2 = some (d, pay)) (hsl : sp.slot t = s + 1) :
-    (∀ v, v ∈ (AC.View.ofLists pay).votes ↔ v ∈ A.pool s ∧ A.voteStamp v < ⊤) ∧
-      ∀ v, v ∈ (AC.View.ofLists pay).support ↔
-        (v ∈ A.pool s ∧ A.voteStamp v < ⊤) ∧ AC.resolutionTime A Φ v < ⊤ := by
-  obtain ⟨-, hpay, -⟩ := AC.proposal_payload hd
-  rw [hsl, show (((s + 1 : Nat) : Int) - 1) = (s : Int) by push_cast; ring] at hpay
-  subst hpay
-  refine ⟨fun v => ?_, fun v => ?_⟩
-  · simp [AC.View.ofLists, AC.voteViewList]
-  · simp [AC.View.ofLists, AC.voteViewList]
-    tauto
 
 /-- **The relay window before a proposal call**: let `p`'s call at cut `i` be at `t_s`, with
 every restart of `p` up to `i` at or before `t_{slot(i)−1}`. Then the deadline of an acceptance

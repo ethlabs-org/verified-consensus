@@ -208,7 +208,6 @@ theorem writer_merged_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl) hx hupd hy hcast hs
     (reset_syncACAt hp ((AC.le_gbar g).trans (ProtocolBlocks.gbar_le_of_cutZ_le sp hts)))
 
-set_option linter.unusedVariables false in
 /-- **The live locks at a first-successor vote are compatible with `B`**, from the stored-lock
 comparisons at the cut, the fault bound at the voter's cut and the earlier votes of nodes honest
 at them: the static argument on the prefix through the vote (the growing form of
@@ -221,7 +220,7 @@ theorem live_locks_of_stored_at {ini}
     {e : AC.Em sp (List (FG.Att sp.n))}
     (hf : 2 * (K.committee (s + 1) ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize)
     (hy : y ∈ H (tr.time i)) (hcast : AC.CastAt tr.projAC y i ℓ e)
-    (hes : e.msg.slot = s + 1) (hB : B ∈ ℓ.frame.tree)
+    (hes : e.msg.slot = s + 1)
     (hstored : ∀ l ∈ (tr.projAC.state y i).locks, sp.slot (tr.time i) ≤ l.slot + sp.k →
       l.slot ≤ s → ∀ Y ∈ tr.HonestBlocksAt H, Y.root = l.block →
         Compatible (tr.HonestBlocksAt H) Y B)

@@ -46,7 +46,7 @@ theorem record_interval_at_with (hinv : ∀ i, OutageLockInvWith D i)
     · have hfl : AC.FastLockAt tr.projAC y q s C CV := Or.inr hO
       refine (fastLock_compatible_at_with D (hinv (q + 1)).toOutageVoteInvWith hyq hfl
         (fun v hv hvH => ?_) fun hs => D.hzc _ (by
-          linarith [fastLockAt_time_le_with D hfl, ts_le_ts (sp := sp) hs])
+          linarith [fastLockAt_time_le_with hfl, ts_le_ts (sp := sp) hs])
           ⟨y, q, hyq, fastLockAt_isCall_with hfl, le_rfl⟩).symm
       obtain ⟨k, hk, h⟩ := fastLock_honest_vote_at_with D hyq hfl hv hvH
       exact ⟨k, by omega, h⟩

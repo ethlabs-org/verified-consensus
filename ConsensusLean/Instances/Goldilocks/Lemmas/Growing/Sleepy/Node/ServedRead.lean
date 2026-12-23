@@ -169,7 +169,6 @@ theorem record_step_at {b : Time} (hinv : SleepyInvariantUpTo tr H b)
         hXc hYc))
     ⟨E, by rw [hst]; exact hC, by rw [hst]; exact hCr,
       onOriginChainWithin_iff.2 (hgo.imp_right fun ⟨s, hs⟩ => ⟨E, s, hs, .refl⟩)⟩
-    (by rw [hst]; exact (hinv.caches_at_cut hrun hb hy hi').1)
     (fun C s CV hO => by
       rw [RunTrace.upTo_projAC] at hO
       exact onOriginChainWithin_iff.2 (Or.inr ⟨C, s, originWithin_iff.2 ⟨y, i, CV, hy, hi i le_rfl,

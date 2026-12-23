@@ -46,7 +46,6 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {hold : Time}
 
-set_option linter.unusedVariables false in
 /-- A clean optimistic source above the next update's finalized block is extended by that
 update's result. -/
 theorem optimistic_next_result_of_floor_at
@@ -58,7 +57,6 @@ theorem optimistic_next_result_of_floor_at
     (hs : cleanLabel sp a + 2 * sp.k + 1 ≤ s) (hrb : tr.time r ≤ b)
     {ell : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y j (s + 1) ell)
     (hjb : tr.time j ≤ b) (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat))
-    (hR : drainTime sp a ≤ sp.ts (s + 1 + 1 : Nat))
     (hFB : Anc (tr.HonestBlocksAt H) ell.frame.F B) :
     ∃ D DV, AC.ResultAt tr.projAC y j (s + 1) D DV ∧ Anc (tr.HonestBlocksAt H) B D := by
   have hΔ := sp.toParams.hΔ

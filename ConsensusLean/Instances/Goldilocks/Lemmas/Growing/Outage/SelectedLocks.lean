@@ -39,7 +39,7 @@ theorem fastLockAt_isCall_with {y : Fin sp.n} {c s : Nat}
   · exact ⟨_, projAC_callAt.mp hu.1⟩
   · exact ⟨_, projAC_callAt.mp hpt.1⟩
 
-set_option linter.unusedSectionVars false in
+omit D in
 /-- A fast lock is written no later than its label's update deadline. -/
 theorem fastLockAt_time_le_with {y : Fin sp.n} {c s : Nat}
     {B : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
@@ -153,7 +153,7 @@ theorem fastLock_compatible_at_with {n : Nat} (hvi : OutageVoteInvWith D n)
     Compatible (tr.HonestBlocksAt H) B D.P := by
   have hU := D.coherent
   have hΔ := sp.toParams.hΔ
-  have hle := fastLockAt_time_le_with D hfl
+  have hle := fastLockAt_time_le_with hfl
   by_cases hs : s < D.j₀
   · obtain ⟨O, OV, ho, hBO⟩ :=
       SleepyKernel.lock_below_origin_at D.hrun D.acRun hyc (Or.inl ⟨CV, hfl⟩)
@@ -207,7 +207,7 @@ theorem OutageVoteInvWith.stored_fastLock_compatible_at_with {n : Nat}
     (fastLock_compatible_at_with D hvi hyc hfl (fun v hv hvH => ?_) fun hsK => ?_)⟩
   · obtain ⟨j, hj, h⟩ := fastLock_honest_vote_at_with D hyc hfl hv hvH
     exact ⟨j, by omega, h⟩
-  · exact D.hzc _ (by linarith [fastLockAt_time_le_with D hfl, ts_le_ts (sp := sp) hsK])
+  · exact D.hzc _ (by linarith [fastLockAt_time_le_with hfl, ts_le_ts (sp := sp) hsK])
       ⟨y, c, hyc, fastLockAt_isCall_with hfl, le_rfl⟩
 
 /-- With earlier unpolluted results compatible, every bounded stored lock is compatible. -/

@@ -36,22 +36,5 @@ theorem not_slashable_of_causal (hc : rho.Causal) (hg : rho.GuardIdle) (x : V) :
 
 end Run
 
-/-- Horizon-bounded honest evidence convicts nobody in a causal run. -/
-theorem convicted_honestEvidence_eq_empty (rho : Run F E) (hv : rho.ExecutionValid)
-    (h : ∀ x, ¬ rho.Slashable rho.Observed x) :
-    Consensus.convicted ((sysOf O F V).convicts ⟨E, rho⟩)
-      ((sysOf O F V).honestEvidenceBy ⟨E, rho⟩ rho.horizon) = ∅ := by
-  classical
-  apply Finset.eq_empty_of_forall_notMem
-  intro x hx
-  have hconv : (sysOf O F V).convicts ⟨E, rho⟩
-      ((sysOf O F V).honestEvidenceBy ⟨E, rho⟩ rho.horizon) x := by
-    unfold Consensus.convicted at hx
-    simpa using hx
-  apply h x
-  obtain ⟨o, ho, o', ho', h1, h2, h3⟩ := hconv
-  exact ⟨o, (mem_honestEvidence_iff rho hv o).mp ho,
-    o', (mem_honestEvidence_iff rho hv o').mp ho', h1, h2, h3⟩
-
 end Consensus.Model
 end

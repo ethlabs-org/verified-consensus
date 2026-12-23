@@ -9,7 +9,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Goldilocks Healing, HR.4: the run's event order at a slot start and at its late tick
+/-! # Goldilocks Healing, HR.4: the run's event order at a slot start
 
 The local run facts behind the report-time bound (`Retention/Prefix`), on a run with no
 collisions, with no reset, retention or service premise; the static prefix argument and its
@@ -22,9 +22,7 @@ growing-fault siblings read them on the honest prefix they need:
   sign a height pair it sent already;
 * **the slot-start write** (`slot_start_optimistic`): an optimistic write of slot `m` before a
   signing at `t_m` counts only the signer's slot-`m` votes, so the committee size is at most one
-  and the signer's own vote is at or before the write;
-* **the late tick** (`vote_before_late_delivery`): a block accepted at `t_m + Δ` does not precede
-  the recipient's slot-`m` vote. -/
+  and the signer's own vote is at or before the write. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -203,65 +201,6 @@ theorem slot_start_optimistic {ini}
   obtain ⟨hws, j', hj', e', hve', rfl⟩ :=
     AC.optimisticPoint_pool_vote hrun' hv hpt hw (hwv ▸ hv)
   exact ⟨j', hj', e', hwv ▸ hve', hws⟩
-
-/-- **A delivery at `t_m + Δ` comes after the slot-`m` vote** (the
-signing at `t_m + Δ`). At a public time a node's deliveries follow its tick, and its tick at
-`t_m + Δ` casts its slot-`m` vote unless it voted in slot `m` already; so an honest voter of slot
-`m` accepts no block at `t_m + Δ` before its vote. -/
-theorem vote_before_late_delivery
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y k ell e) {i : Nat} {W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hA : tr.AcceptAt y i W) (hik : i < k) (ht : tr.time i = sp.ts e.msg.slot + sp.Δ) :
-    False := by
-  have hr := (Compose.goldilocks_ac_projection_from hrun hnc).localRun
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  obtain ⟨-, hsk, hj, -⟩ := AC.castAt_spec hr hy hc
-  have htk : tr.time k = tr.time i := le_antisymm
-    (ht ▸ (Compose.cast_head_fcRoot hr hrun.vstart hy hc).2) (hrun.time_mono hik.le)
-  have hslot : sp.slot (tr.time i) = e.msg.slot := htk ▸ hsk.symm
-  obtain ⟨jt, x, fgDue, hgt⟩ := hrun.tick_of_awake y hy (tr.time i) (hr.time_nonneg i)
-    ⟨4 * (e.msg.slot : Int) + 1, by rw [ht]; simp only [ACParams.ts]; ring⟩
-    (hrun.awake_of_call y hy i ⟨_, hA⟩)
-  obtain ⟨hct, htt⟩ := tick_first_cut hgt
-  -- the tick precedes the acceptance: only restarts precede a tick at its time
-  have hjti : jt < i := by
-    rcases lt_trichotomy jt i with h | rfl | h
-    · exact h
-    · cases hct.2.symm.trans hA.2
-    · obtain ⟨_, he, -⟩ :=
-        Compose.before_tick hrun.toLocalRun hy ⟨x, fgDue, hgt⟩ hA h rfl
-      cases he
-  have hve : AC.VoteAt tr.projAC y k e := ⟨ell, hc⟩
-  have huniq : ∀ q < k, ∀ e', AC.VoteAt tr.projAC y q e' → e'.msg.slot ≠ e.msg.slot :=
-    fun q hq e' hv hs =>
-      hq.ne (AC.one_vote_per_slot sp _ H _ tr.projAC hr y hy q k e' e hv hve hs).1
-  have hmay : (tr.projAC.state y jt).mayVote e.msg.slot = true := by
-    rw [(AC.trace_mayVote hr hy jt).trans (AC.trace_mayVote hr hy k).symm]
-    exact AC.mayVote_of_castAt hr hy hc
-  -- the node is joined at its vote, so at its tick
-  have hjt : AC.joined sp (tr.projAC.state y jt) (tr.projAC.time jt) := by
-    have hpost : AC.joined sp (tr.projAC.post k) (tr.projAC.time k) := by
-      unfold AC.joined at hj ⊢
-      rwa [AC.restartTime_of_castAt hr hy hc]
-    have hrs := (AC.joined_awake sp _ H _ tr.projAC hr y hy k ell hc.1 hpost).2
-    unfold AC.joined
-    rcases AC.restartTime_state hr hrun.vstart hy jt with h | ⟨r, hrj, hR, h⟩ <;> rw [h]
-    · exact bot_le
-    · have := hrs r (by omega) hR
-      rw [show tr.projAC.time k = tr.projAC.time jt from htk.trans htt.symm] at this
-      exact WithBot.coe_le_coe.2 this
-  have hslt : sp.slot (tr.projAC.time jt) = e.msg.slot := htt ▸ hslot
-  by_cases hvs : (tr.projAC.state y jt).votedSlot = (e.msg.slot : Int)
-  · obtain ⟨j', hj', e', hv', hes⟩ :=
-      (AC.cast_of_votedSlot hr hrun.vstart hy jt e.msg.slot hvs).resolve_right (by simp [hmay])
-    exact huniq j' (by omega) e' hv' hes
-  · obtain ⟨R, hb⟩ := AC.voteBranchAt_of_tick hr hy (Compose.projAC_callAt.2 hct) rfl
-      (by rw [hslt]; exact htt.trans ht) hjt (by rw [hslt]; exact hvs)
-    obtain ⟨e', hc', -, -, hes⟩ := AC.castAt_of_voteBranchAt hr hy hb (by rw [hslt]; exact hmay)
-    exact huniq jt (by omega) e' ⟨_, hc'⟩ (hes.trans hslt)
 
 end Consensus.Goldilocks.Healing
 

@@ -106,12 +106,11 @@ theorem proposal_majority_at_update_from {ini} (hrun : Growing.GoldilocksRun pro
       hbatch x j e hv hxd hs, (castAt_spec_at hrun hnc hx hcx).1, by exact_mod_cast hs, P, hPt,
       (hall x j e hv hs).symm, .refl⟩
 
-set_option linter.unusedVariables false in
 /-- **No result of an update of a node honest then is vetoed**: a live lock block is an ancestor
 of a stored lock block, on the origin chain (S1); the result is an origin; blocks on the origin
 chain are compatible. -/
 theorem result_not_vetoed_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hinv : SleepyInvariantUpTo tr H b)
+    (hnc : NoCollRun dg tr) {b : Time} (hinv : SleepyInvariantUpTo tr H b)
     {y : Fin sp.n} {k₀ s : Nat} (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
     (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b)
     {C : AC.Blk sp.n (List (FG.Att sp.n))}

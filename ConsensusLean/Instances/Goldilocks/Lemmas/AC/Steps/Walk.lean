@@ -96,9 +96,8 @@ theorem ghost_fuel_stable {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hf
   rw [ghost_add, ghost_of_no_best h]
 
-set_option linter.unusedVariables false in
-/-- **The voter's walk follows the proposer's to `P`.** Two walks from `D`: the first ends at `Q`
-and stops there; at every block it visits before `Q`, the first walk's best child is also the
+/-- **The voter's walk follows the proposer's to `P`.** Two walks from `D`: the first reaches
+`Q` after `f` steps; at every block it visits before `Q`, the first walk's best child is also the
 second walk's best child (the eligible sets and scores may differ between the two views: competitor
 scores and the frames' viability can change between the proposal and the vote). At `Q` the second
 walk's only eligible child is `P`, where it stops. Then the second walk ends at `P` (with one more
@@ -106,7 +105,6 @@ step). -/
 theorem ghost_follow {T₁ T₂ : Set (Blk sp.n FGP)} {sc₁ sc₂ : Blk sp.n FGP → Nat}
     {el₁ el₂ : Blk sp.n FGP → Prop} {Q P : Blk sp.n FGP} (f : Nat) (D : Blk sp.n FGP)
     (h₁ : ghost sp T₁ sc₁ el₁ f D = Q)
-    (hstop : ¬ ∃ C, IsBest sp sc₁ {B | B ∈ T₁ ∧ B.parent = some Q.root ∧ el₁ B} C)
     (hstep : ∀ k < f, ghost sp T₁ sc₁ el₁ k D ≠ Q →
       ∀ C, IsBest sp sc₁ {B | B ∈ T₁ ∧ B.parent = some (ghost sp T₁ sc₁ el₁ k D).root ∧ el₁ B} C →
         IsBest sp sc₂ {B | B ∈ T₂ ∧ B.parent = some (ghost sp T₁ sc₁ el₁ k D).root ∧ el₂ B} C)

@@ -288,7 +288,7 @@ theorem seeded_votes_eq_proposal
   have hjb : tr.time j ≤ b := by
     obtain ⟨hx, ℓx, hcx⟩ := hVoteAt_iff.1 hv
     exact (hes ▸ (cast_time_at hrun hnc hx hcx).2).trans hsb
-  exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hDQ hvot
+  exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hvot
     (fun y j ℓy e hy hcy hes hjb hdl => suffix_agree_from hrun hnc hS.sync hp hP hPs hc hcall hd
       hti hPQ hsD hDQ hviab hy hcy hes hdl hib hjb hga (hfacts hy hcy hes hjb).1
       (hfacts hy hcy hes hjb).2)

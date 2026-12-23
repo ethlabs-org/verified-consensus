@@ -205,15 +205,13 @@ private theorem update_slot_lt (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini
   simp only [ACParams.ts] at ht hts hupdate
   linarith [hr.time_mono hai, sp.toParams.hΔ]
 
-set_option linter.unusedVariables false in
 /-- A read-point lock not older than the vote is current-slot optimistic. Its
 write may be the receipt before the vote in the very same call. From starts up to the vote
 permission. -/
 theorem current_lock_write_readPoint (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {ell : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ell e) (hpos : 0 < e.msg.slot)
-    {l : Lock} (hl : l ∈ e.readPoint.locks) (hs : e.msg.slot ≤ l.slot) :
+    (hc : CastAt tr y i ell e) {l : Lock} (hl : l ∈ e.readPoint.locks) (hs : e.msg.slot ≤ l.slot) :
     l.slot = e.msg.slot ∧ ∃ a ≤ i, ∃ D CV,
       OptimisticLockAt tr y a e.msg.slot D CV ∧
       sp.ts e.msg.slot ≤ tr.time a ∧

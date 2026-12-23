@@ -75,8 +75,7 @@ private theorem update_side
     have hvs := state_pool_slot sp hr hrun.vstart hY c s v hvp
     rw [fwd_iff]
     refine ⟨v, rfl, hvs, ⟨R, hΦU hR, hRr, Anc.mono hΦU hDR⟩,
-      admitted_of_held hr hrun.vstart hY hvs hvp le_rfl
-        fun k _ hst => ?_⟩
+      admitted_of_held hr hrun.vstart hY hvs hvp fun k _ hst => ?_⟩
     have hst' : (tr.state Y c).voteStamp v < ETime.of (sp.ts s + 2 * sp.Δ) :=
       (resolutionTime_elim hres).2.2.1
     rw [hst] at hst'

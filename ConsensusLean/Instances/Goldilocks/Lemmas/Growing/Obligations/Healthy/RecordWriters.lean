@@ -279,7 +279,7 @@ theorem optimistic_result_or_finalized_at_update_at
     (hop : AC.OptimisticLockAt tr.projAC x r s B CV)
     (hs : Healing.cleanLabel sp a + 2 * sp.k + 1 ≤ s) (hrb : tr.time r ≤ b)
     (hu : AC.UpdateAt tr.projAC y j (s + 1) ell)
-    (hjb : tr.time j ≤ b) (hR : Healing.drainTime sp a ≤ sp.ts (s + 1 + 1 : Nat)) :
+    (hjb : tr.time j ≤ b) :
     Anc (tr.HonestBlocksAt H) B (tr.state y j).fg.F ∨
       ∃ D DV, AC.ResultAt tr.projAC y j (s + 1) D DV ∧ Anc (tr.HonestBlocksAt H) B D := by
   have hrun := hp.run
@@ -292,7 +292,7 @@ theorem optimistic_result_or_finalized_at_update_at
     have hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat) := by
       have := ProtocolBlocks.lt_cutZ sp g
       linarith [sp.toParams.hΔ]
-    exact optimistic_next_result_of_floor_at hp hx hy hop hs hrb hu hjb hgu hR
+    exact optimistic_next_result_of_floor_at hp hx hy hop hs hrb hu hjb hgu
       (Compose.Growing.frame_of_projAC_at hrun hy hu.1 ▸ hFB)
   · exact Or.inl hBF
 

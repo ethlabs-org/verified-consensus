@@ -137,35 +137,6 @@ theorem honestCut_endCut (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} (hu
     (hy : r.2.point.HonestAt y u) : HonestCut r y (((epbsSystem ep V).trace r).endCut u) :=
   ⟨Nat.findGreatest_le _, fun hf => hy (r.2.faultyAt_mono (cutTime_endCut_le hv hu) hf)⟩
 
-/-- The FG store of a reader honest at its read holds only honest blocks. -/
-theorem store_honest (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} (hu : 0 ≤ u)
-    (hy : r.2.point.HonestAt y u) {X : Beacon (Fintype.card V)}
-    (hX : X ∈ (localAt ep r y u).node.fg.tree) : X ∈ HonestBlocks r :=
-  ⟨y, _, u, Nat.findGreatest_le _, hu, fun _ hk => cutTime_le_of_lt_endCut hv hu hk, hy, hX⟩
-
-/-- **The confirmed read of an honest reader extends its finalized root**, in the run. -/
-theorem F_le_confirmedRead (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} (hu : 0 ≤ u)
-    (hy : r.2.point.HonestAt y u) :
-    RunExtends r ⟨(localAt ep r y u).node.fg.F.root, .pending⟩ (confirmedRead r y u) := by
-  classical
-  let j := ((epbsSystem ep V).trace r).endCut u
-  let L := Reads.atCut r y j
-  let Φ := Goldilocks.Node.frame L.node
-  obtain ⟨-, -, ⟨Z, hZ, -⟩, -, -⟩ := Family.frame_wellFormed_atCut r y j
-  have hloc : Extends Φ ⟨Φ.F.root, .pending⟩ (confirmedRead r y u) := by
-    change Extends Φ _ (AC.refinedTip (Family.params L) L.node.ac Φ L.time)
-    unfold AC.refinedTip
-    dsimp only
-    have getD : ∀ (o : Option Node) (d : Node), Extends Φ ⟨Φ.F.root, .pending⟩ d →
-        (∀ x, o = some x → Extends Φ ⟨Φ.F.root, .pending⟩ x) →
-        Extends Φ ⟨Φ.F.root, .pending⟩ (o.getD d)
-    | none, _, hd, _ => hd
-    | some x, _, _, hx => hx x rfl
-    exact getD _ _ .refl fun x hd => (Confirmation.deepest_spec hd).1.1
-  exact ⟨Z, store_honest hv hu hy hZ.1,
-    extends_mono (Ψ := ⟨HonestBlocks r, Z, ∅⟩)
-      (fun X (hX : X ∈ Φ.tree) => store_honest hv hu hy hX.1) hloc⟩
-
 /-- Genesis is below every block an honest node holds, in the run. -/
 theorem genesis_le_store (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
     (hj : HonestCut r v j) {B : Beacon (Fintype.card V)}

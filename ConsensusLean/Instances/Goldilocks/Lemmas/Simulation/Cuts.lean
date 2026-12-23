@@ -162,32 +162,6 @@ theorem restart_of_mem_eventCuts {i : Nat}
   exact NodeAsChainShape.CanonicalTrace.restart_of_mem_eventCuts (traceEncoding S hn) rho he hq
     (hlabel ▸ hl) hℓ
 
-/-- An engine restart has exactly one cut, the restart's `ac_restart`. -/
-private theorem eventCuts_restart_length {i : Nat} {v : V} {t : Time}
-    (he : rho.events[i]? = some (.restart v t)) : (eventCuts S rho hn i).length = 1 := by
-  rw [eventCuts_restart S rho hn i v t he]
-  exact (length_groupRecs _ _ _ _ _ _ _).trans rfl
-
-/-- An engine restart's one cut, at `cutMap i`: at the restart's node and time, an `ac_restart`. -/
-theorem restart_getElem? {i : Nat} {v : V} {t : Time}
-    (he : rho.events[i]? = some (.restart v t)) :
-    cutMap S rho hn (i + 1) = cutMap S rho hn i + 1 ∧
-      ∃ r, (allCuts S rho hn)[cutMap S rho hn i]? = some r ∧ r.node = rho.ownKey v ∧
-        r.time = t ∧ ∃ ℓ, r.label = .ac ℓ ∧ ℓ.call = .restart := by
-  have hlen := eventCuts_restart_length S rho hn he
-  have hi : i < rho.events.length := (List.getElem?_eq_some_iff.mp he).1
-  refine ⟨by rw [cutMap_succ, hlen], (eventCuts S rho hn i)[0], ?_⟩
-  have h0 := allCuts_getElem?_add S rho hn i 0 hi (by rw [hlen]; exact Nat.one_pos)
-  rw [Nat.add_zero] at h0
-  refine ⟨by rw [h0]; exact List.getElem?_eq_getElem _, ?_⟩
-  have hm : 0 < (groupRecs (runProposer S rho hn) (digestOf S rho)
-      (rho.ownKey v) (stateAt S rho hn v i).node t
-      (Nat.pair i 0) .restart).length := by
-    rw [← eventCuts_restart S rho hn i v t he, hlen]; exact Nat.one_pos
-  obtain ⟨h1, h2, -, -, h5⟩ := getElem_groupRecs _ _ _ _ _ _ _ 0 hm
-  simp only [eventCuts_restart S rho hn i v t he]
-  refine ⟨h1, h2, _, h5.trans rfl, rfl⟩
-
 /-- **A labelled cut of the trace is a cut of an engine event**: the event `i` at whose cuts
 `[cutMap i, cutMap (i + 1))` it lies, with the cut's time and node (the event's), position and
 label. -/

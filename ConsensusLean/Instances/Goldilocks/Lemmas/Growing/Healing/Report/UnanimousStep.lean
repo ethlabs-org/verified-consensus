@@ -221,58 +221,6 @@ theorem next_votes_extend_of_viable_atWith {acini : Fin sp.n → AC.ACState sp.n
       exact ⟨D, hΦU hD, hDr, hPF.trans (Anc.mono hΦU hroot)⟩
     · exact htransfer y i ell e hy hc hs hib hFP hV hearlier
 
-/-- The stock projection instantiates native cast induction. -/
-theorem next_votes_extend_of_viable
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hviable : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
-      e.msg.slot = m + 1 → tr.time i ≤ b →
-      AC.EarlierVotesExtendAt tr.projAC H (tr.HonestBlocksAt H) i (m + 1) P →
-      Anc (tr.HonestBlocksAt H) P ell.frame.F ∨
-        (Anc (tr.HonestBlocksAt H) ell.frame.F P ∧ AC.ViableAtVote ell e (m + 1) P))
-    (htransfer : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
-      e.msg.slot = m + 1 → tr.time i ≤ b → Anc (tr.HonestBlocksAt H) ell.frame.F P →
-      AC.ViableAtVote ell e (m + 1) P →
-      AC.EarlierVotesExtendAt tr.projAC H (tr.HonestBlocksAt H) i (m + 1) P →
-      AC.VoteExtends (tr.HonestBlocksAt H) e.msg P) :
-    ∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e → tr.time i ≤ b →
-      e.msg.slot = m + 1 → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P :=
-  next_votes_extend_of_viable_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    hviable htransfer
-
-/-- A base vote batch propagates through later slots; a proposal in the base slot itself is not
-needed. The successor callbacks can use the previous slot's votes to establish viability. -/
-theorem later_heads_of_step {s N : Nat}
-    (hbase : ∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e → tr.time i ≤ b →
-      e.msg.slot = s → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P)
-    (hstep : ∀ m, s ≤ m → m + 1 ≤ N →
-      (∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e → tr.time i ≤ b →
-        e.msg.slot = m → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P) →
-      (∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e → tr.time i ≤ b →
-        e.msg.slot = m + 1 → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P) ∧
-      (∀ y i ell, y ∈ H (tr.time i) → tr.projAC.CallAt y i ell → ell.call = .proposal →
-        tr.time i = sp.ts (m + 1 : Nat) → tr.time i ≤ b → ∀ d pay,
-        (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay) →
-          Anc (tr.HonestBlocksAt H) P d.head)) :
-    ∀ r, s ≤ r → r ≤ N →
-      (∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e → tr.time i ≤ b →
-        e.msg.slot = r → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P) ∧
-      (s < r → ∀ y i ell, y ∈ H (tr.time i) → tr.projAC.CallAt y i ell → ell.call = .proposal →
-        tr.time i = sp.ts r → tr.time i ≤ b → ∀ d pay,
-        (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay) →
-          Anc (tr.HonestBlocksAt H) P d.head) := by
-  intro r
-  induction r using Nat.strong_induction_on with
-  | h r ih =>
-    intro hsr hrN
-    by_cases h : r = s
-    · subst r
-      exact ⟨hbase, fun h => (lt_irrefl _ h).elim⟩
-    · cases r with
-      | zero => omega
-      | succ m =>
-        obtain ⟨hv, hp⟩ := hstep m (by omega) hrN (ih m (by omega) (by omega) (by omega)).1
-        exact ⟨hv, fun _ => hp⟩
-
 end Consensus.Goldilocks.Healing.Growing.UnanimousStep
 
 end

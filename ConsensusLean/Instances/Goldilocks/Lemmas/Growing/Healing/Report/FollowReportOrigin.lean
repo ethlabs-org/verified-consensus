@@ -18,28 +18,6 @@ namespace Consensus.Goldilocks.Healing.Growing
 
 open AC (ACParams Payload)
 
-/-- A historical fast selection cannot select a block newer than its label.
-The counted honest head is taken at the writer's own cut. -/
-theorem fast_selection_slot_le_atWith
-    {sp : ACParams} {proposer : Nat → Fin sp.n}
-    {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-    {acini : Fin sp.n → AC.ACState sp.n} {K : AC.CommitteeDict sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
-    (hPK : AC.CommitteePAt K tr.projAC H)
-    {x : Fin sp.n} {a j : Nat} (hx : x ∈ H (tr.time a))
-    {D : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (AC.Vote sp.n)}
-    (ho : AC.FastLockAt tr.projAC x a j D CV)
-    (hf : 2 * (K.committee j ∩ (H (tr.time a))ᶜ).ncard < sp.committeeSize) :
-    D.slot ≤ j := by
-  have hr := hac.upTo (hac.localRun.time_nonneg a)
-  have ho' := (AC.upTo_fastLockAt hac.localRun.time_mono).mpr ⟨le_rfl, ho⟩
-  obtain ⟨y, hy, i, e, hv, hs, W, hW, hWr, hDW⟩ :=
-    AC.fastLock_honest_vote hr K
-      (AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hPK _) hx ho' hf
-  obtain ⟨W', hW', hW'r, hWs⟩ := AC.honest_head hr hy hv
-  obtain rfl : W' = W := hac.localRun.coherent.1 hW' hW (hW'r.trans hWr.symm)
-  exact (Anc.slot_le hac.localRun.coherent hDW).1.trans (hWs.trans_eq hs)
-
 /-- An actual report is below finality or has an honest historical fast or slow
 write. The slow origin keeps its raw block and slot, without a later-head premise. -/
 theorem toFG_write_or_finalized_origin_atWith

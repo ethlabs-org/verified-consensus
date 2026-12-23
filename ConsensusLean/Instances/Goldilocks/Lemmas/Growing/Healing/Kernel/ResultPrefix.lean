@@ -104,7 +104,7 @@ theorem late_result_prefix_votes_before_at
       (live_locks_of_stored_at hrun hnc _ hPK
         (hp.committee_cs2_at (hgsl (by omega))
           (((AC.ts_le_iff_le_slot sp hd _).mpr (by rw [← hsl, hfirst])).trans hib) hd hib)
-        hy hcast hfirst hv.1.1 (hstored y i ell e hy hcast hib hfirst)
+        hy hcast hfirst (hstored y i ell e hy hcast hib hfirst)
         (fun z q hq hz e' he hslot => hprior z q e' hq hz he (by omega)))
       (writer_merged_reset_at hp hx hres hts hy hcast hfirst)
   · intro y i ell e m hy hcast hib hm hsm hFB hv hprior hall

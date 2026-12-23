@@ -113,9 +113,9 @@ theorem voter_head_eq_proposal {Φ Ψ : AC.Frm sp.n (List (FG.Att sp.n))} (hΦ :
   have hQ := AC.acProposal_head_eq_ghost hd
   rw [hslot, hcast] at hQ
   rw [← hQ] at hw
-  obtain ⟨f, hgh, hstopQ⟩ :=
+  obtain ⟨f, hgh, -⟩ :=
     AC.walkEnd_iff.1 (hw.of_anc hΦ.coherent hTp (hsD.trans hDX) hXQ)
-  refine ⟨f + 1, AC.ghost_follow f X hgh hstopQ (fun m hm hne C hC => ?_) hstep hP, hP⟩
+  refine ⟨f + 1, AC.ghost_follow f X hgh (fun m hm hne C hC => ?_) hstep hP, hP⟩
   have hst := (Compose.acProposal_start_anc_head hΦ hd).1
   have hXt := Compose.mem_of_anc_left (hsD.trans hDX) hst
   have hXm := AC.anc_ghost (score := AC.headScore sp Φ (AC.View.ofLists pay) s)

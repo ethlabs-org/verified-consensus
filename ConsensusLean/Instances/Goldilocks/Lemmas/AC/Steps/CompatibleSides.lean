@@ -43,16 +43,14 @@ theorem CompatibleSides.slot_of_lt {s : Nat} {t : Time}
     sp.slot t = s :=
   slot_of_mem sp s h₁ (by rw [← add_zero (sp.ts (s + 1 : Nat)), ts_add]; linarith)
 
-set_option linter.unusedVariables false in
-/-- A vote that an honest node holds before cut `c`, of slot `s`, admitted before a time of slot
-`s`, was admitted by the node at a time in `[t_s, T)` (a restart empties the pools). From starts
-up to the vote permission. -/
+/-- A vote that an honest node holds before cut `c`, of slot `s`, with an admission
+stamp before `T`, was admitted by the node at a time in `[t_s, T)` (a restart empties the pools).
+From starts up to the vote permission. -/
 theorem admitted_of_held
     (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {X : Fin sp.n}
     (hX : X ∈ H) {c s : Nat} {v : Vote sp.n} (hvs : v.slot = s) (hv : v ∈ (tr.state X c).pool s)
-    {T : Time} (hT : T ≤ sp.ts s + 2 * sp.Δ)
-    (hlt : ∀ k < c, (tr.state X c).voteStamp v = ETime.of (tr.time k) → tr.time k < T) :
+    {T : Time} (hlt : ∀ k < c, (tr.state X c).voteStamp v = ETime.of (tr.time k) → tr.time k < T) :
     ∃ k, tr.SendOrAdmit X k v ∧ sp.ts s ≤ tr.time k ∧ tr.time k < T := by
   subst hvs
   obtain ⟨k, hk, hsend, hst, hsl⟩ := pool_origin_sent hr hini hX c v hv
@@ -77,7 +75,7 @@ theorem optimistic_side
   have hvs := optimisticPoint_pool_slot hr hrun.vstart hX hpt hv
   have htk : tr.time k < sp.ts s + 2 * sp.Δ := hsl ▸ optimisticSelect_time_lt hsel
   refine ⟨v, rfl, hvs, ⟨R, hΦU hR, hRr, Anc.mono hΦU hDR⟩, ?_⟩
-  exact admitted_of_held hr hrun.vstart hX hvs (optimisticPoint_pool_post hr hX hpt s hv) le_rfl
+  exact admitted_of_held hr hrun.vstart hX hvs (optimisticPoint_pool_post hr hX hpt s hv)
     fun k' hk' _ => lt_of_le_of_lt (hr.time_mono (Nat.lt_succ_iff.1 hk')) htk
 
 /-- **Against an update**. At an honest update of slot `s` on `DY` (its restarts at or before

@@ -117,7 +117,7 @@ theorem seed_height_held_delayed_at {g ΔR a b gS ΔF hold : Time}
     have ho' := hp.high_or_covered_at hzrz hrep hrb (hEhT.trans_eq hRh.symm)
     have hB : R ∈ tr.HonestBlocksAt H := Compose.Growing.mem_honestBlocksAt hrun hzr hRm
     obtain ⟨j, att, hsg, hjt, hah⟩ :=
-      hp.sign_of_report_at hzrz hrep hrb h0 hle0 hpH hE rfl hETe hEhT hER hRh ho' hB hER
+      hp.sign_of_report_at hzrz hrep hrb h0 hle0 hpH hE rfl hETe hEhT hER hRh ho' hER
     obtain ⟨_, haT, _⟩ :=
       hp.row_target_of_sign_at (hrun.antitone (max_le_max le_rfl hjt) hzrz) hsg (hjt.trans hrb)
         h0 hle0 hpH hE rfl hETe hEhT ho' hB hER hah

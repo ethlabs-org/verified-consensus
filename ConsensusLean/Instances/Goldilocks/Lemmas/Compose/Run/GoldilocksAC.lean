@@ -210,20 +210,16 @@ private theorem emit_voteAt {x : Fin sp.n} {j : Nat} {v : Vote sp.n} (h : tr.Emi
   obtain ⟨ℓ, hc, e, he, rfl⟩ := h
   exact ⟨e, ⟨ℓ, projAC_callAt.2 hc, he⟩, rfl⟩
 
-/-- Honest emissions at different cuts have different slots without assuming `NoCollRun`.
-Individual FG stores supply well-formed frames; no global block-root injection is needed. -/
+/-- Honest emissions at different cuts have different slots without assuming `NoCollRun`. -/
 theorem emitted_vote_slots_ne (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i j : Nat} (hij : i < j) {v w : Vote sp.n}
     (hv : tr.EmitAt y i v) (hw : tr.EmitAt y j w) : v.slot ≠ w.slot := by
   obtain ⟨e, he, rfl⟩ := emit_voteAt hv
   obtain ⟨e', he', rfl⟩ := emit_voteAt hw
-  apply AC.vote_slot_ne_of_exec hrun.time_nonneg hrun.time_mono ?_ ?_ hy hij he he'
-  · intro x hx k ℓ hc
-    rw [projAC_state hrun.toLocalRun hx]
-    exact (hrun.cutLaw x hx k _ (projAC_callAt.mp hc)).2.1
-  · intro x hx k ℓ hc
-    have hf := (hrun.cutLaw x hx k _ (projAC_callAt.mp hc)).1
-    exact hf ▸ Store.frame_realization _ _ _ _ (fg_reachable hrun.toLocalRun hx k)
+  refine AC.vote_slot_ne_of_exec hrun.time_nonneg hrun.time_mono (fun x hx k ℓ hc => ?_)
+    hy hij he he'
+  rw [projAC_state hrun.toLocalRun hx]
+  exact (hrun.cutLaw x hx k _ (projAC_callAt.mp hc)).2.1
 
 /-- Before an honest emission, no wire message processed by an honest node is a vote of that
 signer and slot. This includes the emitting cut. -/

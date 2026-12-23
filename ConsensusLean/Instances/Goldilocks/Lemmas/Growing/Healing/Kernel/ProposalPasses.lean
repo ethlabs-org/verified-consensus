@@ -67,7 +67,7 @@ theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
       Anc (tr.HonestBlocksAt H) O d.head := fun hOF =>
     let ⟨hstart, hsQ⟩ := Compose.acProposal_start_anc_head hPhi hd
     hOF.trans (Anc.mono hPhiU ((hPhi.rooted.2 _ hstart).trans hsQ))
-  rcases ProposalImpl.proposal_holds_old_at hp hpH hci hcall hd hti hib ho hrt with hOt | hOF
+  rcases ProposalImpl.proposal_holds_old_at hp hpH hci hti hib ho hrt with hOt | hOF
   swap
   · exact below hOF
   rcases ProposalImpl.held_high_origin_viable_at hp hpH hci hib ho hrb

@@ -70,10 +70,6 @@ namespace FinalWindowDataAt
 
 variable {S A V} {Q : FinalQueryAt S A V} (W : FinalWindowDataAt S A V Q)
 
-abbrev Extends (_W : FinalWindowDataAt S A V Q)
-    (B C : AC.Blk Q.params.n (List (FG.Att Q.params.n))) : Prop :=
-  Anc (Q.trace.HonestBlocksAt Q.keys) B C
-
 /-- Per-cut reset premises, catch-up, and honest anchors of the same window. -/
 def AnchorRun : Prop :=
   ∃ (proposer : Nat → Fin Q.params.n)

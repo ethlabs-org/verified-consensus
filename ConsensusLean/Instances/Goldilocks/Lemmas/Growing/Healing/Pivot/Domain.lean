@@ -2,8 +2,8 @@ module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.RootSources
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.HighFloor
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.ProposalReceipt
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LowFinalized
@@ -49,10 +49,7 @@ theorem held_target_proposal_domain_before_covered_at
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    {ell : ACLabel (goldilocksNode sp)}
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ell.frame (tr.time i)).2 = some (d, pay))
+    {ell : ACLabel (goldilocksNode sp)} (hci : tr.projAC.CallAt p i ell)
     (hti : tr.time i = sp.ts u) (hib : tr.time i ≤ b)
     (hheld : Anc (tr.HonestBlocksAt H) ell.frame.F B → B ∈ ell.frame.tree)
     (hseed : ∃ v q m S, HighOrigin tr H g v q m S ∧ tr.time q < sp.ts u ∧
@@ -112,7 +109,7 @@ theorem held_target_proposal_domain_before_covered_at
     obtain ⟨v, q, m, S, hS, hqt, hBS⟩ := hseed
     have hFS := hp.low_finalized_below_origin_at ht hle hpH hib hlow hS (hqt.le.trans (hti ▸ hib))
     have hSt : S ∈ ell.frame.tree := by
-      rcases proposal_holds_old_at hp hpH hci hcall hd hti hib hS hqt with h | h
+      rcases proposal_holds_old_at hp hpH hci hti hib hS hqt with h | h
       · exact h
       · rw [(hFe ▸ h : Anc _ S (tr.state p i).fg.F).antisymm hU hFS]
         exact hmem.2 ⟨(Store.cache_invariants _ _ _ _ hreach).1, .refl⟩
