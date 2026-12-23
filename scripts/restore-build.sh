@@ -45,8 +45,8 @@ found=""
 while read -r id sha; do
   [[ -n "$id" ]] || continue
   is_ancestor "$sha" || continue
-  if gh api "repos/$repo/actions/runs/$id/artifacts" \
-       -q '.artifacts[] | select(.name == "lake-build" and (.expired | not)) | .name' | grep -qx lake-build; then
+  if names="$(gh api "repos/$repo/actions/runs/$id/artifacts" \
+       -q '.artifacts[] | select(.name == "lake-build" and (.expired | not)) | .name')" && grep -qx lake-build <<<"$names"; then
     found="$id $sha"; break
   fi
 done < <(gh api --paginate "repos/$repo/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100" \
