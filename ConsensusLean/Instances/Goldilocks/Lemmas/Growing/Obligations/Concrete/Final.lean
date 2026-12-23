@@ -27,7 +27,8 @@ public section
 
 A final query has a window of four honest anchors with its run premises and anchor steps
 (`final_window_extract_at`), from the final reset premises and the duty → proposal adapter
-(`final_duty_proposal_at`). `Simulation.goldilocks_finalWindowSupply` reads it at the run map. -/
+(`final_duty_proposal_run_at`). `Simulation.goldilocks_finalWindowSupply` reads it at the run
+map. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 
@@ -36,22 +37,6 @@ open Blocks Shape
 open Consensus.Model (pubOf)
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
-
-/-- (H2) of the final window, route A: the duty → proposal adapter under growing faults. -/
-theorem final_duty_proposal_at
-    (Q : FinalQueryAt S A V) :
-    ∀ s : Nat, 0 < s → Q.params.ts s ≤ Q.run.2.horizon →
-      HonestReadyIn Q.run.2.point Q.run.2.key
-      (fun s => Q.run.2.sel (.proposer s)) s
-          ((Sys (goldilocks S) V).cDur (K S A) Q.run)
-      ((finalGridAt S A V Q).slotTime
-        s) Q.run.2.point.env.ΔAC →
-      ∃ P, Healing.Growing.HonestProposalRun Q.trace Q.keys
-        (runProposer S Q.run.2 Q.hn) s
-          P := by
-  intro s hs hth hduty
-  obtain ⟨_, P, hP, -⟩ := final_duty_proposal_run_at S A V Q hs hth hduty
-  exact ⟨P, hP⟩
 
 /-- The setup's calendar has signing gap `A.signGap` from every time `t₀ ≥ 0` of a final query. -/
 theorem final_signGap_at (Q : FinalQueryAt S A V) {t₀ : Time} (ht₀ : 0 ≤ t₀) :
@@ -74,9 +59,8 @@ theorem final_window_extract_at
   have hfd := FinalQueryAt.slowDur_delivery_at Q
   have hc2 : 2 ≤ A.finalSlots := by rw [A.finalSlots_eq]; exact two_le_releaseFinalSlots _ _ _
   have h3c : 3 * A.finalSlots ≤ S.δt := by rw [A.finalSlots_eq]; exact A.timeout_releaseFinalSlots
-  have h4 : ((4 * A.fgSlots - 6 : Nat) : Time) + 6 = 4 * (A.fgSlots : Time) := by
-    have : (4 * A.fgSlots - 6 + 6 : Nat) = 4 * A.fgSlots := by have := A.two_le_fgSlots; omega
-    exact_mod_cast this
+  have h4 : ((4 * A.fgSlots - 6 : Nat) : Time) = 4 * (A.fgSlots : Time) - 6 := by
+    exact_mod_cast Nat.cast_sub (R := Time) (show 6 ≤ 4 * A.fgSlots by linarith [A.two_le_fgSlots])
   have hT : 4 * (A.fgSlots : Time) + (A.releaseGap : Time) + (A.signGap : Time) ≤
       4 * (S.δt : Time) := by
     exact_mod_cast A.fgSlots_releaseGap_signGap_le
@@ -84,7 +68,7 @@ theorem final_window_extract_at
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have hp : slowDur (K S A) Q.run.1 ≤
       ((4 * A.fgSlots - 6 : Nat) : Time) * Q.params.Δ := by
-    rw [show ((4 * A.fgSlots - 6 : Nat) : Time) = 4 * (A.fgSlots : Time) - 6 by linarith]
+    rw [h4]
     linarith
   -- the final gap pays the FG delay, the release wait and the signing wait
   have hfin := release_final_delivery (f := A.fgSlots) (R := A.releaseGap) (G := A.signGap) hΔ hp
@@ -99,9 +83,7 @@ theorem final_window_extract_at
     (Generic.voteLatency_zero_from (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun)
     (by linarith [mul_le_mul_of_nonneg_left hT hΔ.le])
     hcal (final_signGap_at S A V Q le_rfl) (signGap_δt A)
-    (hd5 := by
-      have h1 : (1 : Time) ≤ Q.params.Δ := Int.add_one_le_iff.2 Q.params.toParams.hΔ
-      linarith)
+    (hd5 := by linarith [Int.add_one_le_iff.2 Q.params.toParams.hΔ])
     (hcover := fun _ _ hpT hT hd hTb =>
       final_query_cover_at Q (FinalQueryAt.hsSharedUpTo_at Q) hpT hT hd hTb)
   have hdel : 6 * Q.params.Δ + (A.signGap : Time) * Q.params.Δ +
@@ -117,7 +99,9 @@ theorem final_window_extract_at
       hreset hcal
       (fun s _ _ => final_signGap_at S A V Q (by
         change (0 : Time) ≤ 4 * Q.params.Δ * (s : Nat) + 6 * Q.params.Δ; positivity))
-      (final_duty_proposal_at S A V Q) hplace (carrier_processed_of_honest_at S A V Q)
+      (fun _ hs hth hduty =>
+        let ⟨_, P, hP, _⟩ := final_duty_proposal_run_at S A V Q hs hth hduty
+        ⟨P, hP⟩) hplace (carrier_processed_of_honest_at S A V Q)
   exact ⟨W, hslack, hrun, hsteps⟩
 
 end Consensus.Goldilocks.Obligations.Growing

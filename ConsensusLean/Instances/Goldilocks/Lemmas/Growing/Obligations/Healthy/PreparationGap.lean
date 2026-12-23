@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ProposerGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -16,8 +15,9 @@ open AsChainShape Simulation Blocks Shape
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
-/-- A ready designated duty produces a proposal, with honesty at its actual production cut. -/
-private theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
+/-- A ready designated duty produces a proposal at its slot start, by a proposer ready there and
+honest through the duty's hold. -/
+theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : (Sys (goldilocks S) V).Valid run) (hnc : ¬ run.2.HashCollision)
     {s : Nat} {hold : Time} (hs : 0 < s)
@@ -29,7 +29,10 @@ private theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
         honestKeysAt S run.2 ((S.params (Model.pubOf run.1) hn).ts s + hold) ∧
       (simTraceAt S run.2 hn).ProposesAt (runProposer S run.2 hn s) k P ∧
       (simTraceAt S run.2 hn).time k = (S.params (Model.pubOf run.1) hn).ts s ∧
-      P.slot = s := by
+      P.slot = s ∧
+      Regimes.Growing.ReadyAt (simTraceAt S run.2 hn) (honestKeysAt S run.2)
+        ((Sys (goldilocks S) V).cDur (K S A) run) (runProposer S run.2 hn s)
+        ((S.params (Model.pubOf run.1) hn).ts s) := by
   have htime : (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime s =
       (S.params (Model.pubOf run.1) hn).ts s := by
     change (s : Time) * (4 * run.1.ΔAC) = 4 * run.1.ΔAC * s
@@ -39,37 +42,21 @@ private theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
     split
     · exact Finset.min'_mem _ _
     · exact absurd hduty.1 ‹_›
-  have hR := (hduty.2 _ hmem).1
-  rw [htime] at hR
-  have h0 : (0 : Time) ≤ (S.params (Model.pubOf run.1) hn).ts s := by
-    have := (S.params (Model.pubOf run.1) hn).toParams.hΔ
-    simp only [AC.ACParams.ts]
-    positivity
-  have hnode := ready_transport_at S run.2 hn hv h0 hth hR
+  obtain ⟨hR, hH⟩ := hduty.2 _ hmem
+  rw [htime] at hR hH
+  have hnode := ready_transport_at S run.2 hn hv (Compose.Growing.ts_natCast_nonneg s) hth hR
   rw [show run.2.ownKey (run.2.key (runProposer S run.2 hn s)) =
     runProposer S run.2 hn s from run.2.key.symm_apply_apply _] at hnode
-  have hshort : Regimes.Growing.ReadyAt (simTraceAt S run.2 hn)
-      (honestKeysAt S run.2) (Regimes.catchUp (S.params (Model.pubOf run.1) hn))
-      (runProposer S run.2 hn s) ((S.params (Model.pubOf run.1) hn).ts s) := by
-    refine ⟨hnode.1, fun t ht hts => hnode.2 t ?_ hts⟩
-    apply le_trans _ ht
-    apply max_le_max_left
-    have := catchUp_le_cDur S A V run hn
-    linarith
   obtain ⟨k, P, hP, ht⟩ := Regimes.Growing.ready_proposer_proposes_at
-    (simTraceAt_goldilocksRun S run.2 hn hv)
-    (noCollRun_simTraceAt S run.2 hn hv hnc) hs hshort
-  refine ⟨k, P, ?_, hP, ht, ?_⟩
-  · have hh := (hduty.2 _ hmem).2
-    rw [htime] at hh
-    simp only [EnvPoint.HonestAt, EnvPoint.lookAhead, Model.Run.point] at hh
-    rw [mem_honestKeysAt_iff S run.2]
-    exact hh
-  · have h := hP.2.2
-    rw [ht, (S.params (Model.pubOf run.1) hn).slotTime_eq] at h
-    simp only [AC.ACParams.ts] at h
-    exact_mod_cast (mul_left_cancel₀
-      (mul_pos four_pos (S.params (Model.pubOf run.1) hn).toParams.hΔ).ne' h).symm
+    (simTraceAt_goldilocksRun S run.2 hn hv) (noCollRun_simTraceAt S run.2 hn hv hnc) hs
+    ⟨hnode.1, fun t ht hts => hnode.2 t (le_trans (max_le_max_left _
+      (by linarith [catchUp_le_cDur S A V run hn])) ht) hts⟩
+  refine ⟨k, P, (mem_honestKeysAt_iff S run.2 _ _).2 hH, hP, ht, ?_, hnode⟩
+  have h := ht.symm.trans hP.2.2
+  rw [(S.params (Model.pubOf run.1) hn).slotTime_eq] at h
+  have := (AC.ts_le_iff _).1 h.le
+  have := (AC.ts_le_iff _).1 h.ge
+  omega
 
 /-- The advertised nonfinal recurrence supplies actual proposals at any vote binding.
 The pattern is `[0]`, with span zero and hold one; the end budget is exactly `ts N ≤ heal`.
@@ -115,27 +102,19 @@ theorem healthy_preparation_gap_at (run : (Sys (goldilocks S) V).Run)
   have hgap := recurrence_gap hrec (by simp [Pattern.single]) (s₀ := s₀) (N := N)
     (by rw [hL, htime]; exact hs) (by rw [hspan]; exact hN)
     (by rw [hspan]; exact hN.trans hb)
-  have hΔ := sp.toParams.hΔ
   intro a ha haN
   obtain ⟨x, hxl, hxr, hx⟩ := hgap a ha haN
   have hxr : x < a + (idx.1 : Nat) := hxr
   have haN : a + (idx.1 : Nat) ≤ N + 1 := haN
-  have hx0 : 0 < x := by
-    rcases Nat.eq_zero_or_pos x with h | h
-    · exfalso
-      have hs0 : s₀ = 0 := by omega
-      subst hs0
-      have := le_max_right ready 0
-      simp only [AC.ACParams.ts] at hs
-      push_cast at hs
-      linarith
-    · exact h
-  have hxN : sp.ts x ≤ sp.ts N := by
-    have : (x : Time) ≤ (N : Time) := by exact_mod_cast (show x ≤ N by omega)
-    simp only [AC.ACParams.ts]
-    exact mul_le_mul_of_nonneg_left this (mul_nonneg zero_le_four hΔ.le)
-  exact ⟨x, hxl, hxr, duty_proposal_run_at S A V run hn hv hnc
-    hx0 ((hxN.trans hN).trans hb) (by simpa [Model.Run.point] using hx)⟩
+  have hs0 : 0 < s₀ := by
+    have := (AC.ts_lt_iff sp).1 (show sp.ts (0 : Nat) < sp.ts s₀ by
+      have : sp.ts (0 : Nat) = 0 := by simp [AC.ACParams.ts]
+      linarith [le_max_right ready 0, sp.toParams.hΔ])
+    omega
+  have hxN : sp.ts x ≤ sp.ts N := (AC.ts_le_iff sp).2 (by omega)
+  obtain ⟨k, P, h⟩ := duty_proposal_run_at S A V run hn hv hnc (hs0.trans_le (ha.trans hxl))
+    ((hxN.trans hN).trans hb) (by simpa [Model.Run.point] using hx)
+  exact ⟨x, hxl, hxr, k, P, h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
 end Consensus.Goldilocks.Obligations.Growing
 

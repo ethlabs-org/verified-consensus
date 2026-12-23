@@ -5,13 +5,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -19,9 +14,9 @@ public section
 
 The AC catch-up window at the reset on the prefix through a read time
 (`catch_window_at_reset_at`) and the reset's windows (`ResetPremisesUpTo.windows_at_reset_at`).
-The finite reset service on the prefix (`ResetService.upTo_ac_at`), the synchrony and catch windows
-it gives (`sync_window_at_reset_at`, `catch_window_at_gbar_at`) and the healthy AC base
-(`healthy_base_of_reset_catch_before_at`) are proved in `Healthy/PrefixBase`, re-exported here.
+The synchrony and catch windows on the prefix (`sync_window_at_reset_at`,
+`catch_window_at_gbar_at`) and the healthy AC base (`healthy_base_of_reset_catch_before_at`) are
+proved in `Healthy/PrefixBase`, re-exported here.
 The restart bound reads each node's honesty at its own time (`restart_le_before_at`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing
@@ -47,52 +42,29 @@ private theorem catch_window_at_reset_at
       tr.time k ≤ sp.ts (sp.slot (gbar g) + 1 : Nat)) :
     CatchACWindowBefore (tr.projAC.upTo t) (H t) ((tr.upTo t).HonestBlocks (H t)) a
       (2 * sp.Δ) t := by
-  have hm := hrun.time_mono
-  have hpre := hrun.upTo ht0
-  have hss := hs.upTo_ac_at hrun (d := t)
   have hΔ := sp.toParams.hΔ
   have hga : gbar g < a := by linarith [ProtocolBlocks.lt_cutZ sp g]
   have hra : sp.ts (sp.slot (gbar g) + 1 : Nat) ≤ a := by
     apply le_trans _ hca.le
     rw [ProtocolBlocks.cutZ_eq]
     exact (AC.ts_le_iff sp).mpr (by omega)
-  rw [← RunTrace.upTo_projAC]
-  constructor
-  intro x hx i B ha hi y hy j ell hj ht hjt hF
-  change a + 2 * sp.Δ ≤ tr.time j at ht
-  change tr.time j ≤ t at hjt
-  have hF' : Anc ((tr.upTo t).HonestBlocks (H t)) ((tr.upTo t).state y j).fg.F B := by
-    rw [Compose.frame_of_projAC hpre hy hj] at hF
-    exact hF
-  obtain ⟨i', rfl, ha', hti⟩ := fg_accept_before hpre.toLocalRun hx ha
-  change tr.time (i' + 1) < a at hi
-  change tr.time i' = tr.time (i' + 1) at hti
-  by_cases hgi : tr.time (i' + 1) < gbar g
-  · have hcatch := catch_window_at_gbar_at hrun hc ht0
-    rw [← RunTrace.upTo_projAC] at hcatch
-    obtain ⟨k, hkj, hak, hkt⟩ := hcatch.relay x hx (i' + 1) B ha hgi y hy j ell hj
-      (by change gbar g + 2 * sp.Δ ≤ tr.time j; linarith) hjt hF
-    exact ⟨k, hkj, hak, by change tr.time k < _; change tr.time k < _ at hkt; linarith⟩
-  · have hia : tr.time i' < a := by simpa only [hti] using hi
-    have hgg : g ≤ tr.time i' :=
-      (AC.le_gbar g).trans (by simpa only [hti] using le_of_not_gt hgi)
-    have hmax : max ((tr.upTo t).time i') g = (tr.upTo t).time i' := max_eq_left hgg
-    have hdeadline : ∀ k ≤ j, (tr.upTo t).deadline y k (tr.time i') sp.Δ ≤ a + sp.Δ := by
-      intro k hkj
-      apply le_trans (Compose.deadline_le_of_restarts (a := a) (fun r hr hrest => by
-        obtain ⟨hrt, hrest⟩ := (RunTrace.upTo_restartAt (tr := tr)).mp hrest
-        have hrj : tr.time r ≤ t := (hm (hr.trans hkj)).trans hjt
-        exact (hrestart y r (hrun.antitone hrj hy) hrest hrj).trans hra) _ _)
-      rw [max_eq_right hia.le]
-    have hrelay := hss.relay x hx i' B ha' hgg y hy j
-      ⟨_, Compose.projAC_callAt.mp hj⟩ (by
-        rw [hmax]
-        exact (hdeadline j le_rfl).trans (by change a + sp.Δ ≤ tr.time j; linarith)) hF'
-    rw [hmax] at hrelay
-    obtain ⟨k, hk, hak, hkt⟩ := Compose.acRelay_of_acceptNext hj hrelay
-      (fun _ _ => Compose.accept_next hpre.toLocalRun hy)
-    rw [Compose.projAC_deadline] at hkt
-    exact ⟨k, hk, hak, hkt.trans_le ((hdeadline k hk).trans (by linarith))⟩
+  refine ⟨fun x hx i B ha hi y hy j ell hj ht hjt hF => ?_⟩
+  rcases lt_or_ge (tr.time i) (gbar g) with hgi | hgi
+  · obtain ⟨k, hkj, hak, hkt⟩ := (catch_window_at_gbar_at hrun hc ht0).relay x hx i B ha hgi y hy j
+      ell hj (le_trans (by linarith) ht) hjt hF
+    exact ⟨k, hkj, hak, hkt.trans (by linarith)⟩
+  · have hdeadline : ∀ k ≤ j, ACTrace.deadline (tr.projAC.upTo t) y k (tr.time i) ≤ a + sp.Δ := by
+      intro k _
+      have h := Compose.ac_deadline_le_of_restarts (y := y) (c := k) (T := tr.projAC.upTo t)
+        (a := a) (fun r _ hr => by
+          obtain ⟨hrt, hr⟩ := ACTrace.upTo_restartAt.mp hr
+          exact (hrestart y r (hrun.antitone hrt hy) (Compose.projAC_restartAt.mp hr) hrt).trans
+            hra) (tr.time i)
+      rwa [max_eq_right (show tr.time i ≤ a from hi.le)] at h
+    have hdj := ((hdeadline j le_rfl).trans (by linarith)).trans ht
+    obtain ⟨k, hkj, hak, hkt⟩ := (sync_window_at_reset_at (a := gbar g) hrun hs.toAC
+      (AC.le_gbar g) ht0).relay x hx i B ha hgi y hy j ell hj (hdj.trans hjt) hdj hF
+    exact ⟨k, hkj, hak, hkt.trans_le ((hdeadline k hkj).trans (by linarith))⟩
 
 /-- The reset's service windows on the prefix through a read time `t ≤ b`, from the finite reset
 premises. -/
