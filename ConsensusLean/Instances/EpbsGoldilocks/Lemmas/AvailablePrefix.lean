@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Actual extending signatures at a confirming tally

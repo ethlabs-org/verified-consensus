@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 
 /-! # Local samples from the availability service
 

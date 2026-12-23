@@ -38,29 +38,26 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,ToMathlib}`, each as `X.lean` and `X/**`, and `ConsensusLean/ProtocolBlocks/Spec/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Spec/Dynamic/**`, `ConsensusLean/Instances/Goldilocks/{TableRule,DynastyRule}/**` and `ConsensusLean/Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static module imports one of the files for changing validator sets. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), and `ConsensusLean/Instances/Goldilocks/Family.lean`; for changing validator sets, `ConsensusLean/Spec/Dynamic/**`, `ConsensusLean/Instances/Goldilocks/{TableRule,DynastyRule}/**` and `ConsensusLean/Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the certified statements stays inside the surface. No static module imports one of the files for changing validator sets. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
 every file of a trusted or protected layer. Outside it: the Shape examples (`ConsensusLean/Examples/Shape/`), which no
 Challenge statement reaches; the generic statements that no Challenge statement reads (`ConsensusLean/Milestones/`,
-below); the Goldilocks milestone statements other than the endpoint, and the instance Spec only
+below); the Goldilocks milestone statements, the chain shape of its node, and the instance Spec only
 they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved lemmas, not certified statements;
 the EpbsGoldilocks statements that are not certified (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`): the economics
-claims, which are best effort, and proved statements that use the system-level definition; and
+claims, which are best effort, and the proved statements about inclusion and payloads; and
 `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
 
-Challenge certifies eight statements, the closed statements of the `milestone_statements_modules`:
+Challenge certifies seven statements, the closed statements of the `milestone_statements_modules`:
 
-- Goldilocks with a fixed validator set (`Instances/Goldilocks/Statements/Obligations.lean`): the headline
-  `GoldilocksCorrect`, its regimes `GoldilocksRegimesOccur`, and the obligations endpoint `MeetsObligations`, all at every
-  vote binding with the stock FG quorum rule. The endpoint includes outage resilience and sleepy safety and liveness as
-  shape-claim fields.
+- Goldilocks with a fixed validator set (`Instances/Goldilocks/Statements/Correct.lean`): the headline
+  `GoldilocksCorrect` and its regimes `GoldilocksRegimesOccur`, at every vote binding with the stock FG quorum rule.
 - ePBS Goldilocks with a fixed validator set (`Instances/EpbsGoldilocks/Statements/Correct.lean`): `EpbsCorrect` and
   `EpbsRegimesOccur`, for every parameter set with the stock rule. Only the healthy guarantees need
   `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Liveness is met through
-  beacon blocks alone and promises nothing about payloads: it holds even if every payload is withheld. Its import closure is
-  `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the ePBS Spec, all protected.
+  beacon blocks alone and promises nothing about payloads: it holds even if every payload is withheld.
 - `CutShort` (`Spec/Correct.lean`), for every protocol.
 - Both protocols while the validator set changes by dynasties: `GoldilocksDynamicCorrect`
   (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
@@ -78,10 +75,11 @@ An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynas
 node and says a few things more about blocks. It lies in the untrusted `Milestones` folders of the two instances and is
 proved but not certified: check.sh step 3b gates its axioms.
 
-**`MeetsObligations` alone does not say that Goldilocks is correct.** That a protocol meeting the obligations is correct, in
-the older system-level sense of `CorrectProtocol`, is the generic statement `ObligationsSufficient`, which is proved and
-pinned but not certified. `GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so a
-reader of it needs to check neither statement.
+**Chain shapes are part of the proofs, not of the claim.** The proof of the sleepy and healthy guarantees of
+`GoldilocksCorrect` goes through two statements that are proved and pinned but not certified: `MeetsObligations` (`Instances/Goldilocks/Milestones/Statements/Obligations.lean`),
+which says that the node, written as a chain shape, meets a list of obligations, and the generic `ObligationsSufficient`,
+which says that every such shape is correct in the older system-level sense of `CorrectProtocol`. `GoldilocksCorrect` states
+correctness directly, and the comparator checks its whole proof, so a reader of it needs to check neither.
 
 `ConsensusLean/Milestones/Review.lean` holds `ObligationsSufficient` and four more generic review statements: its form on a
 class of runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength), `RegimesRealizable`,
@@ -96,12 +94,10 @@ files, read each surface on its own, in this order:
 1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then
    `Spec/Engine/{VoteBinding,Wire,Adapter,Node}` for who signs votes, the messages and the steps that the engine runs,
    then `Family.lean`, the protocol the headline is about,
-   then `Statements/Obligations.lean`.
-   The certified endpoint `MeetsObligations` also reads the compiled shape: `NodeAsChainShape.lean`, then
-   `AsChainShape.lean`.
+   then `Statements/Correct.lean`.
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
-   `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
-   `Statements/{Protocol,NetService,Correct}`.
+   `Instances/EpbsGoldilocks/Spec/{Ballots,ForkChoice,Confirmation,Settlement,AC,Family}`, then
+   `Statements/Correct`.
 3. Changing validator sets (certified; skip this step if you need only a fixed set): `Spec/Dynamic/{Set,Correct}`,
    then `Instances/Goldilocks/TableRule/{Spec,Node,View,Host}` and `Instances/Goldilocks/DynastyRule/{Spec,Dynamic}`, and
    for ePBS `Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}`. The Goldilocks files read, besides each other, only
@@ -116,7 +112,7 @@ one surface reads only its own diff; `scripts/check.sh --update-snapshot` regene
 fails a change without it, reading the lists at HEAD and at the base as literal paths, united. So
 `git log --grep='^Trusted-surface:'` lists every change. A commit that changes a statement or spec file (`[checks]
 readback_paths` in `scripts/boundaries.toml`: the trusted Spec and `Challenge.lean`, each instance's
-Spec, Statements and AsChainShape files) must also carry a line `Fidelity read-back: PASS`, or the review boundary
+Spec and Statements files) must also carry a line `Fidelity read-back: PASS`, or the review boundary
 fails. In CI the review boundary also writes each such
 commit's trusted paths, the protected surfaces whose snapshots it changes, and its Trusted-surface line to the
 summary of the `check` run, so the check run of every
@@ -177,8 +173,8 @@ restart/tick/delivery event order and restarts at wakes.
 A node discards an arriving object if any signature in it is by a key not selected for its role (`Run.accepts`). No
 statement covers a deployment in which this check can fail.
 Unforgeable signatures and collision resistance are not assumed by the certified statements about single runs, those about a changing validator set included: each guarantee
-names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it. The endpoint `MeetsObligations`
-is about runs without a forged signature.
+names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it. `MeetsObligations`, which is proved but
+not certified, is about runs without a forged signature.
 
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
 honest equals one that signer released earlier, with the same attachments in the same order, or it is a forgery
@@ -199,7 +195,7 @@ immediate and permanent, with the ordinary signing key (no forward-secure keys, 
 effect before every event of its time; an honest release keeps its provenance after its signer is compromised.
 Every lawful trace is quantified, so adaptive scheduling and corruption are covered; no probabilistic or
 computational adversary is modelled. The Goldilocks claims are certified under this growing adversary; the
-constant-fault endpoint and headline are corollaries. Per instance the reviewer binds outputs to user reads,
+constant-fault claims are corollaries. Per instance the reviewer binds outputs to user reads,
 `conflicts` to the enforced slashing rule, and numbers to the intended values, the committee size
 included: each regime assumes its fault or participation bound inside every nonempty participation committee it covers,
 however small, so a one-member committee is a trusted party

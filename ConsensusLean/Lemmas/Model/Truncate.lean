@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Accepted
+public import ConsensusLean.Milestones.SysOf
 
 public section
 

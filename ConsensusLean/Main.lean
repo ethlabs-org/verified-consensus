@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Obligations
+public import ConsensusLean.Milestones.Shape.Obligations
 public import ConsensusLean.Proofs.Behaviour.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 
@@ -8,7 +8,7 @@ public section
 /-! # Shape obligations: the theorems (L2)
 
 `ShapeObligations.behaviour` and `ShapeObligations.correct` for the structure `ShapeObligations` of
-`ConsensusLean/Spec/Shape/Obligations.lean` (moved from it). -/
+`ConsensusLean/Milestones/Shape/Obligations.lean` (moved from it). -/
 
 namespace Consensus.Shape
 

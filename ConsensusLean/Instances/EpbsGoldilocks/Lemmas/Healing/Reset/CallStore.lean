@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding

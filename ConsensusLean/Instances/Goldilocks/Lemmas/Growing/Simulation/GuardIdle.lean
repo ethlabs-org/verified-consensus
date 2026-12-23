@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Shape.Roles
-public import ConsensusLean.Spec.Model.Guard
+public import ConsensusLean.Milestones.Guard
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Signing
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Protection

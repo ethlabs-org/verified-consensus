@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Obligations
+public import ConsensusLean.Milestones.Shape.Obligations
 public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Milestones.Active
 public import ConsensusLean.Milestones.Served
@@ -14,7 +14,7 @@ the comparator does not check them. Each body is exactly the type of an existing
 binder), and `Solution.lean` proves each one by that theorem. `ConsensusLeanTest/ReviewAxioms.lean`
 checks that each definition's body is alpha-equal to its theorem's type, and pins the axioms.
 
-`ObligationsSufficient` is the main one: with it, the certified endpoint `MeetsObligations` leads to
+`ObligationsSufficient` is the main one: with it, `MeetsObligations` leads to
 correctness. `ObligationsSufficientOn` is its form on a class of runs (at constant faults, the
 static adversary); `RegimesRealizable`, `LogFaithful` and `HeldIffServed` are secondary statements
 that `CorrectProtocol` does not imply. -/

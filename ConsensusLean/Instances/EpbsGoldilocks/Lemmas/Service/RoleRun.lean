@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Roles
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects

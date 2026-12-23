@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 
 public section
 
@@ -8,7 +8,7 @@ public section
 Characterising lemmas of parameter-only coefficients, functions of the setup `S` and the index `X`
 alone, shared by the reset envelope (`Growing/Obligations/Healthy/PreparationReset`) and the heal
 coefficient, all fixed before any run, GST or reset is chosen. `healthyDrainLen` and `healMargin`
-are defined in the statement module `Statements/Obligations` (the heal coefficient reads them);
+are defined in the statement module `Statements/Correct` (the heal coefficient reads them);
 the envelope's `healthyResetCoeff` and `healthyResetSlack`, which no statement reads, are defined
 here.
 

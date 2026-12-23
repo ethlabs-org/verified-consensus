@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Spec.Shape.Run
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Milestones.Shape.Run
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
 

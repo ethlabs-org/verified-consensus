@@ -47,7 +47,7 @@ the protocol's responsibility. The durable `seen` log is evidence, not a retry q
 At a restart it runs
 `restart` (with the own key), keeping `seen`. The engine has no slashing protection: whether a
 node signs conflicting objects is up to the protocol. `protects` states what
-slashing protection would refuse, and `Run.GuardIdle` (`Spec/Model/Guard`)
+slashing protection would refuse, and `Run.GuardIdle` (`Milestones/Guard`)
 that a run never has such a candidate, which is how a protocol establishes
 non-framing. A node starts in `init` of its own key. Only the
 engine evaluates the hash: with every object processed or recorded it passes
@@ -163,18 +163,6 @@ of `seen`. -/
 def releasable {pub : Public} {Out : Type} {P : Protocol pub Out} (seen : List P.Object)
     (c : P.Object) : Bool :=
   c.carried.all (fun x => decide (x ∈ closure seen))
-
-/-- Slashing protection, generic over the protocol's `conflicts`: a candidate
-signed by the own key `k` fails it if it conflicts with itself or, in either
-order, with an object signed by `k` in the closure of `seen`. Other candidates
-pass (engine candidates are own-signed or unsigned). The engine does not apply
-it; `Run.GuardIdle` (`Spec/Model/Guard`) states that every candidate passes. -/
-def protects {pub : Public} {Out : Type} (P : Protocol pub Out) (k : Key pub)
-    (seen : List P.Object) (c : P.Object) : Bool :=
-  if c.signer? = some k then
-    !(P.conflicts c c) &&
-      (closure seen).all fun o => o.signer? != some k || !(P.conflicts c o || P.conflicts o c)
-  else true
 
 /-- Release candidates in order, for the node with own key `k`: a candidate is
 released if it is `releasable`; released objects join `seen` at once, so later

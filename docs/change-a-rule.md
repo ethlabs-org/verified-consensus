@@ -26,7 +26,7 @@ Change the protocol text first, then the Lean definition so that it says the sam
 | Slots, windows and protocol switches | `Spec/AC/Schedule.lean` (`ACParams`) | "Schedule" |
 | Joining and restart | `Spec/AC/Restart.lean` | "Joining and restart" |
 | How the node combines both parts | `Spec/Node/` | `shared/composition.tex`, "Node" |
-| Messages, signing roles, what runs at a tick | `Spec/Engine/`, `Family.lean`, `AsChainShape.lean` | `shared/composition.tex` |
+| Messages, signing roles, what runs at a tick | `Spec/Engine/`, `Family.lean`; the proofs also use `Milestones/AsChainShape.lean` | `shared/composition.tex` |
 
 The text often states a rule more than once. Search all TeX files, the claims and the notes on the Lean model
 included, and the Lean docstrings for the old rule.

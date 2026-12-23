@@ -1,26 +1,21 @@
 module
 public import ConsensusLean.Spec.Occurs
-public import ConsensusLean.Spec.Shape.Obligations
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Family
 
 @[expose] public section
 
-/-! # Goldilocks: the certified statements
+/-! # Goldilocks is correct: the certified statements
 
-Three statements: `MeetsObligations`, `GoldilocksCorrect` and `GoldilocksRegimesOccur`. This
-introduction describes the first and the numbers that all three share.
-
-The concrete obligations endpoint of the Goldilocks family at the setup's vote binding
-(`goldilocks S`, the node of `AsChainShape` as a chain shape): for every setup `S` with the stock
-FG quorum rule and every assumption set `A`, the family meets the shape obligations (shape claims,
-admissible numbers, a served ledger, progress that fits the skeleton and tolerates validators not
-ready and bad proposer slots) on every run, faults growing over it, as an Ebb-and-Flow protocol
-(`ShapeObligationsAs .ebbAndFlow`: the schema provides all three capabilities, available and
-stable aliased to `confirmed`, final served by `finalized`), at the contract
-`goldilocksContract A (contract_coefficients S A)`, whose every number is a closed formula in the
-protocol parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the
-release gap `R`, and the outer gap `X`.
+`GoldilocksCorrect` and `GoldilocksRegimesOccur` are the two Goldilocks statements with a fixed
+validator set that the comparator certifies (`Challenge.lean`). `GoldilocksCorrect` gives guarantees
+on each run that follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` requires witness runs
+for each regime (`Spec/Occurs`). Both concern `goldilocksFamily S` (`Family.lean`) for every setup
+`S` with the stock FG quorum rule. `GoldilocksCorrect` gives its always guarantees without `A`; its
+sleepy and healthy guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
+`GoldilocksRegimesOccur` requires witnesses for each such `A` when the validator population
+satisfies `Params.Room`. Each number of `goldilocksAdvert A` is a closed formula in the protocol
+parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the release gap `R`,
+and the outer gap `X`.
 
 * **Assumptions** (`ContractAssumptions`): the FG delay in slots `fgSlots ≥ 2` and the timeout
   `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉`. Each validator has a
@@ -31,13 +26,12 @@ release gap `R`, and the outer gap `X`.
   `c_F = ⌈(6Δ + Δ_F)/(4Δ)⌉ ≤ fgSlots`. `Setup` fixes the genesis root,
   `δ_t`, the lock window `k ≥ 2`, the fast increment `c ≥ 2` (read by no coefficient), the
   optimistic switch (on by default; read by no coefficient), the deep-source depth `D` (off by
-  default), the FG quorum rule (stock in all three statements), vote binding, signing calendar and
+  default), the FG quorum rule (stock in both statements), vote binding, signing calendar and
   release schedule.
   With deep sources on (`deepDepth = some D`), `D` admits the gap `3·finalSlots + 2`,
   the largest a progress pattern needs to tolerate a bad slot
   (`11 + healMargin (3·finalSlots + 2) ≤ 4D`, `deep_final`), and so every smaller gap.
-  The endpoint and headlines hold at every vote binding, with the stock quorum rule, for calendars
-  and schedules satisfying the gap bounds.
+  Neither statement restricts the vote binding.
 * **Contract** (`goldilocksContract`): the standard thresholds, the slow delay, the outage
   numbers, and the progress patterns (`finalWindow A` for the final output, one honest ready
   proposer for the others, in every window of the outer gap). One shared outer gap `X` indexes
@@ -51,13 +45,14 @@ The time numbers (catch-up, heal, latency, arming lag, outage budget, outage loo
 delay) are coefficients of `ΔAC`, the node and the engine delay alike (`Δp = Δe`: L0 delivers
 strictly before the bound).
 
-The shape claims of `MeetsObligations` include outage resilience and sleepy safety and liveness.
+The older statement that the node meets the obligations of a chain shape is proved, not certified
+(`Milestones/Statements/Obligations`).
 
 Statements only: no proofs here. -/
 
 namespace Consensus.Goldilocks
 open AsChainShape
-open Blocks Shape
+open Blocks
 open Consensus.Model (Public)
 
 /-- The drain length `L_drain = 2k + X` of the nonfinal reset envelope. -/
@@ -170,7 +165,7 @@ def contract_latency (S : Setup) (A : ContractAssumptions S) :
   | .stable, X => 4 * (X : Nat) + 6
   | .final, X => 4 * ((X : Nat) + 3 * A.finalSlots) + 1
 
-/-- The guarantee coefficients of the endpoint: catch-up `contract_catchUp`, heal
+/-- The guarantee coefficients: catch-up `contract_catchUp`, heal
 `contract_heal` and latency `contract_latency`. -/
 noncomputable def contract_coefficients (S : Setup) (A : ContractAssumptions S) :
     ContractCoefficients where
@@ -227,18 +222,6 @@ abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
       { pattern := if cap = .final then finalWindow A else Pattern.single
         gap := X.1
         hold := 1 }
-
-/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with the stock FG
-quorum rule and every assumption set (the FG delay, signing-gap and release-gap bounds and
-timeout), the Goldilocks family at the setup's vote binding meets the obligations as an
-Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema
-provides exactly the final, stable and available capabilities; available and stable are both the
-`confirmed` output) at the contract `goldilocksContract A (contract_coefficients S A)`, every
-number of which is fixed above. -/
-def MeetsObligations : Prop :=
-  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
-    ShapeObligationsAs .ebbAndFlow (goldilocks S)
-      (goldilocksContract A (contract_coefficients S A))
 
 /-- What Goldilocks advertises: the numbers of `goldilocksContract A (contract_coefficients S A)`
 and its leader patterns, at every outer gap of `X` slots that the deep-source depth admits. The

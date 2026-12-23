@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
@@ -20,10 +20,6 @@ theorem Consensus.EpbsGoldilocks.epbsCorrect : Consensus.EpbsGoldilocks.EpbsCorr
 theorem Consensus.Goldilocks.regimesOccur : Consensus.Goldilocks.GoldilocksRegimesOccur := sorry
 theorem Consensus.EpbsGoldilocks.regimesOccur : Consensus.EpbsGoldilocks.EpbsRegimesOccur := sorry
 theorem Consensus.cutShort : Consensus.CutShort := sorry
-
-/-! ## Supplement: the blocks of Goldilocks -/
-
-theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations := sorry
 
 /-! ## Both stay correct while the validator set changes
 

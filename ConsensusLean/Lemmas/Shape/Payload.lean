@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Shape.Roles
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Milestones.Shape.Run
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
 public import ConsensusLean.Lemmas.Model.Causal

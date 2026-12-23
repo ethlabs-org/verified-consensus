@@ -13,7 +13,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFroz
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Milestones.Shape.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Constant
 

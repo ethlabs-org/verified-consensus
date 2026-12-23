@@ -16,6 +16,18 @@ establishes non-framing (`Shape.GuardIdleAlways`). -/
 
 namespace Consensus.Model
 
+/-- Slashing protection, generic over the protocol's `conflicts`: a candidate
+signed by the own key `k` fails it if it conflicts with itself or, in either
+order, with an object signed by `k` in the closure of `seen`. Other candidates
+pass (engine candidates are own-signed or unsigned). The engine does not apply
+it; `Run.GuardIdle` states that every candidate passes. -/
+def protects {pub : Public} {Out : Type} (P : Protocol pub Out) (k : Key pub)
+    (seen : List P.Object) (c : P.Object) : Bool :=
+  if c.signer? = some k then
+    !(P.conflicts c c) &&
+      (closure seen).all fun o => o.signer? != some k || !(P.conflicts c o || P.conflicts o c)
+  else true
+
 /-- The candidates `cs` that slashing protection rejects when the node with own key `k` releases
 them in order from node `nd`, as `releaseAll` does: each candidate is checked by `protects` against
 the `seen` log at its turn, which holds the candidates released before it, whether or not the

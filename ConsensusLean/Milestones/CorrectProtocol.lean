@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Spec.Problem.Activity
+public import ConsensusLean.Milestones.System
 
 @[expose] public section
 

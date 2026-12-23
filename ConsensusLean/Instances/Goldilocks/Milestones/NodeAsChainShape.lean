@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Compile
+public import ConsensusLean.Milestones.Shape.Compile
 public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Adapter
 
 @[expose] public section

@@ -8,16 +8,15 @@ public import ConsensusLean.Init
 
 @[expose] public section
 
-/-! # The consensus problem: objects, environment, systems (L0)
+/-! # The consensus problem: objects and environment (L0)
 
 What the consensus problem is, independently of any protocol or execution
 model: what users read (ledgers of transactions, one per output of the
 protocol's output schema, each serving some of three capabilities), what
 the world is (an environment: the delay bound `ΔAC` and an awake profile; and per run the
-honest nodes, a horizon and transaction submissions), and what an
-abstract system of runs exposes, including its communication log with opaque
-messages (`CommLog`; the network conditions on it are in `Network.lean`). No
-signatures or schedule: the model layer (L1) instantiates `System`.
+honest nodes, a horizon and transaction submissions), and a run's communication log
+with opaque messages (`CommLog`; the network conditions on it are in `Network.lean`). No
+signatures or schedule: those belong to the model layer (L1).
 
 Transactions are natural numbers: an infinite type, so that "output every
 transaction" is not a way to satisfy liveness. Ledgers may contain transactions
@@ -222,31 +221,13 @@ end Trace
 received at each time, the transactions handed to it at each time (own
 submissions and network relay; the inbox is cumulative across restarts), and
 the message class: `slow m` marks the messages that the network may deliver late. In the model the
-class is the protocol's (`Model.Run.log`, `Model.tagLog`), never chosen per run. The network
+class is the protocol's (`Model.Run.log`), never chosen per run. The network
 conditions on it are in `Network.lean`. -/
 structure CommLog (V M : Type) where
   sent : V → M → Time → Prop
   recv : V → M → Time → Prop
   inbox : V → Time → List Tx
   slow : M → Prop
-
-/-- A system: an output schema and a space of runs; for each run its trace
-of ledgers (one per output identifier), its communication log, its evidence
-(what each node has seen by each cut, and how evidence convicts validators),
-whether it is a valid execution, and the excuse under which claims may fail
-(in the model: an observed hash collision). The model layer instantiates
-every field. -/
-structure System (V : Type) where
-  schema : OutputSchema
-  Run : Type
-  trace : Run → Trace V Tx schema.Id
-  Valid : Run → Prop
-  Obs : Type
-  /-- The run's communication; messages are the opaque observations `Obs`. -/
-  log : Run → CommLog V Obs
-  view : Run → V → Nat → Set Obs
-  convicts : Run → Set Obs → V → Prop
-  Excuse : Run → Prop
 
 end Consensus
 
