@@ -4,8 +4,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Actual extending signatures at a confirming tally
 
-Both confirmation thresholds convert to actual extending HEAD signatures for each FULL
-ancestor, including a status bound implicitly by a beacon header. -/
+The optimistic threshold counts actual extending HEAD signatures for each FULL ancestor,
+including a status bound implicitly by a beacon header. -/
 
 public section
 
@@ -23,37 +23,6 @@ theorem actual_subset_of_extends {Φ : Frame n} (V : Declaration n Node) {a x : 
   obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hi
   obtain ⟨hv, hx, hRoot⟩ := Finset.mem_filter.mp hv
   exact Finset.mem_image.mpr ⟨v, Finset.mem_filter.mpr ⟨hv, h.trans hx, hRoot⟩, rfl⟩
-
-/-- The regular score does not count wildcards. The support stamp supplies frame membership
-for each resolved target; hence every counted signer also has an actual signature. -/
-theorem score_le_actual {Φ : Frame n} (V : Declaration n Node) (x : Node)
-    (hResolved : ∀ v ∈ V.support, ∃ B ∈ Φ.tree, B.root = v.target.root) :
-    V.score (Extends Φ x) ≤ (actual Φ V x).card := by
-  classical
-  let _ : DecidableEq Node := Classical.decEq _
-  unfold Declaration.score
-  apply Finset.card_le_card
-  intro i hi
-  rw [@Finset.mem_filter _ _ _ _ _] at hi
-  obtain ⟨-, hs⟩ := hi
-  let own := V.held.filter fun v => v.signer = i
-  change (if 1 < own.card then false = true
-    else ∃ v ∈ own, v ∈ V.support ∧ Extends Φ x v.target) at hs
-  split at hs
-  · contradiction
-  · obtain ⟨v, hv, hSup, hExt⟩ := hs
-    obtain ⟨hHeld, hSigner⟩ := Finset.mem_filter.mp hv
-    exact Finset.mem_image.mpr ⟨v, Finset.mem_filter.mpr ⟨hHeld, hExt, hResolved v hSup⟩, hSigner⟩
-
-/-- Regular confirmation provides a strict actual majority for every refined ancestor. -/
-theorem actual_majority_of_getConfirmation {Φ : Frame n} {s : Nat} {V : Declaration n Node}
-    {a x : Node} (hConfirmed : getConfirmation Φ s V = some x)
-    (hResolved : ∀ v ∈ V.support, ∃ B ∈ Φ.tree, B.root = v.target.root)
-    (hAncestor : Extends Φ a x) : V.participants.card < 2 * (actual Φ V a).card := by
-  have h := (deepest_mem hConfirmed).2
-  have hCount := (score_le_actual V x hResolved).trans
-    (Finset.card_le_card (actual_subset_of_extends V hAncestor))
-  omega
 
 /-- Optimistic confirmation counts three quarters of assigned signatures for every refined
 ancestor, whether explicitly voted or reached through a binding header. -/

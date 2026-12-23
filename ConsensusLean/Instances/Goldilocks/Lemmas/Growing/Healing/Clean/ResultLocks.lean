@@ -60,7 +60,7 @@ theorem result_prefix_stored_locks_at
     obtain rfl : Hd' = Hd := hU.1 hHd' hHd (he'.trans he.symm)
     exact AC.anc_total hU hCH hDH
   · intro q O CV' hyq hqb hO
-    exact hp.result_source_compatible_at hx hyq hres hO hrb hqb hts
+    exact hp.sources_same_label_compatible_at hx hyq (.inl hres) hO hrb hqb hts
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

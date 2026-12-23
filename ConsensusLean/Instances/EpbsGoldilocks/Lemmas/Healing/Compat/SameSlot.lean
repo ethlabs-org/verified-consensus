@@ -1,45 +1,37 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Confirmations
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
-/-! # Two regular majorities share a counted ballot
+/-! # Reads of one slot
 
-The counting core of the comparison of two regular majorities: two views `P` and `Q`, each of which
-holds the other's resolved support (relay of the supporters before the other's read), whose scores
-for `p` and `q` are strict majorities of their participants, have a counted ballot in common. A
-signer counted on both sides has a single held ballot in each view, and its counted ballot on one
-side is held on the other, so both count the same ballot. Two disjoint counted sets would both lie
-among the participants of each view, so each would exceed the other. -/
+An honest read of slot `s` confirms a node `x` (`SlotRead`): regularly at `t_s + 6Δ`, or
+optimistically before `t_s + 2Δ`. Its votes are HEAD ballots, whose targets are nodes: a beacon
+block with a payload status. The counting is `ProtocolBlocks.AC.Confirms` (`SlotRead.counted`),
+where a vote's signer is its seat and the committee is the slot's seats:
+
+* `SlotRead.comparable`: two reads of one slot confirm comparable nodes, since a ballot that both
+  count has its target above both;
+* `SlotRead.supporter`: a read counts a ballot that an honest seat cast.
+
+The first needs that a regular read holds each ballot that the other read supports, or two others of
+its signer. The proofs for a sleepy run, the healing proofs and the lock writers get this from
+different network services, so it is a premise. -/
 
 public section
 
 namespace Consensus.EpbsGoldilocks
 
-open Classical in
-private theorem mem_score_set {n : Nat} {α : Type} {d : Declaration n α} {p : α → Prop}
-    {i : Fin n} :
-    i ∈ (d.participants.filter fun i =>
-      let own := d.held.filter fun v => v.signer = i
-      if 1 < own.card then false = true else ∃ v ∈ own, v ∈ d.support ∧ p v.target) ↔
-    i ∈ d.participants ∧ (d.held.filter fun v => v.signer = i).card ≤ 1 ∧
-      ∃ v ∈ d.held, v.signer = i ∧ v ∈ d.support ∧ p v.target := by
-  rw [Finset.mem_filter]
-  constructor
-  · rintro ⟨hi, h⟩
-    dsimp only at h
-    split at h
-    · cases h
-    · obtain ⟨v, hv, hs, hp⟩ := h
-      obtain ⟨hv, hvi⟩ := Finset.mem_filter.mp hv
-      exact ⟨hi, by omega, v, hv, hvi, hs, hp⟩
-  · rintro ⟨hi, hc, v, hv, hvi, hs, hp⟩
-    refine ⟨hi, ?_⟩
-    dsimp only
-    rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
-    exact ⟨v, Finset.mem_filter.mpr ⟨hv, hvi⟩, hs, hp⟩
+open ProtocolBlocks.AC (Held Confirms)
 
 /-- **`Q` holds `v` or an equivocation of its signer**: the form in which the head relay
 (`head_held_before_freeze`) delivers a ballot, `v` itself or two other ballots of its signer and
@@ -53,129 +45,34 @@ theorem holdsOrEquivocates_iff {n : Nat} {α : Type} {Q : Declaration n α} {v :
       a₂ ≠ v ∧ a₁.signer = v.signer ∧ a₂.signer = v.signer ∧ a₁.slot = v.slot ∧
       a₂.slot = v.slot := Iff.rfl
 
-/-- A relayed ballot's signer participates, and holds it unless it holds two ballots. -/
-private theorem relayed_facts {n : Nat} {α : Type} {Q : Declaration n α} {v : Ballot n α}
-    (h : HoldsOrEquivocates Q v) : v.signer ∈ Q.participants ∧
-      ((Q.held.filter fun w => w.signer = v.signer).card ≤ 1 → v ∈ Q.held) := by
-  classical
-  rcases h with h | ⟨a₁, h₁, a₂, h₂, hne, -, -, hs₁, hs₂, -⟩
-  · exact ⟨Finset.mem_image.mpr ⟨v, h, rfl⟩, fun _ => h⟩
-  · refine ⟨Finset.mem_image.mpr ⟨a₁, h₁, hs₁⟩, fun hc => ?_⟩
-    exact absurd (Finset.card_le_one.mp hc a₁ (Finset.mem_filter.mpr ⟨h₁, hs₁⟩) a₂
-      (Finset.mem_filter.mpr ⟨h₂, hs₂⟩)) hne
+private theorem HoldsOrEquivocates.held {n : Nat} {α : Type} {Q : Declaration n α}
+    {v : Ballot n α} (h : HoldsOrEquivocates Q v) :
+    Held Ballot.signer (↑Q.held : Set (Ballot n α)) v :=
+  h.imp id fun ⟨a, ha, b, hb, hne, _, _, h1, h2, _⟩ => ⟨a, ha, b, hb, hne, h1, h2⟩
 
-/-- **Two relayed regular majorities share a counted ballot.** Each view holds every resolved
-supporter of the other, or an equivocation of its signer. -/
-theorem majorities_share_ballot {n : Nat} {α : Type} (P Q : Declaration n α) (p q : α → Prop)
-    (hPQ : ∀ v ∈ P.support, HoldsOrEquivocates Q v)
-    (hQP : ∀ v ∈ Q.support, HoldsOrEquivocates P v)
-    (hP : P.participants.card < 2 * P.score p) (hQ : Q.participants.card < 2 * Q.score q) :
-    ∃ v ∈ P.held, p v.target ∧ q v.target := by
+/-- A score for `q` that is a majority of the participants confirms. It counts the supporting
+ballots for `q` that are their signer's only one. -/
+private theorem confirms_of_score {n c : Nat} {α : Type} {Q : Declaration n α} {q : α → Prop}
+    (h : Q.participants.card < 2 * Q.score q) (hc : Q.participants.card ≤ c) :
+    Confirms Ballot.signer c {a | a ∈ Q.held ∧ a ∈ Q.support ∧ q a.target ∧
+      ∀ b ∈ Q.held, b.signer = a.signer → b = a} (some ↑Q.held) := by
   classical
-  unfold Declaration.score at hP hQ
-  set A := P.participants.filter fun i =>
-    let own := P.held.filter fun v => v.signer = i
-    if 1 < own.card then false = true else ∃ v ∈ own, v ∈ P.support ∧ p v.target with hA
-  set B := Q.participants.filter fun i =>
-    let own := Q.held.filter fun v => v.signer = i
-    if 1 < own.card then false = true else ∃ v ∈ own, v ∈ Q.support ∧ q v.target with hB
-  by_cases hAB : ∃ i, i ∈ A ∧ i ∈ B
-  · obtain ⟨i, hiA, hiB⟩ := hAB
-    obtain ⟨-, -, v, hv, rfl, hvs, hvp⟩ := mem_score_set.mp hiA
-    obtain ⟨-, hc, w, hw, hwi, -, hwq⟩ := mem_score_set.mp hiB
-    have hvQ : v ∈ Q.held := (relayed_facts (hPQ v hvs)).2 hc
-    obtain rfl : v = w := Finset.card_le_one.mp hc v (Finset.mem_filter.mpr ⟨hvQ, rfl⟩) w
-      (Finset.mem_filter.mpr ⟨hw, hwi⟩)
-    exact ⟨v, hv, hvp, hwq⟩
-  · exfalso
-    have hdisj : Disjoint A B := Finset.disjoint_left.mpr fun i hi hj => hAB ⟨i, hi, hj⟩
-    have subQ : A ∪ B ⊆ Q.participants := by
-      intro i hi
-      rcases Finset.mem_union.mp hi with hi | hi
-      · obtain ⟨-, -, v, -, rfl, hvs, -⟩ := mem_score_set.mp hi
-        exact (relayed_facts (hPQ v hvs)).1
-      · exact (Finset.mem_filter.mp hi).1
-    have subP : A ∪ B ⊆ P.participants := by
-      intro i hi
-      rcases Finset.mem_union.mp hi with hi | hi
-      · exact (Finset.mem_filter.mp hi).1
-      · obtain ⟨-, -, v, -, rfl, hvs, -⟩ := mem_score_set.mp hi
-        exact (relayed_facts (hQP v hvs)).1
-    have h1 := Finset.card_le_card subQ
-    have h2 := Finset.card_le_card subP
-    rw [Finset.card_union_of_disjoint hdisj] at h1 h2
-    have hA' : P.participants.card < 2 * A.card := hP
-    have hB' : Q.participants.card < 2 * B.card := hQ
-    omega
-
-/-- **A relayed optimistic quorum meets a regular majority in a counted ballot.** Let `X` be
-ballots satisfying `p` whose signers are at least three quarters of `c`, each held or equivocated
-by the view `Q`, and let `Q`'s score for `q` be a strict majority of its participants, at most
-`c`. Then `Q` holds a ballot satisfying both. -/
-theorem quorum_meets_majority {n : Nat} {α : Type} (Q : Declaration n α) (X : Finset (Ballot n α))
-    (p q : α → Prop) (c : Nat) (hXp : ∀ v ∈ X, p v.target)
-    (hX : ∀ v ∈ X, HoldsOrEquivocates Q v) (hXc : 3 * c ≤ 4 * (X.image Ballot.signer).card)
-    (hPc : Q.participants.card ≤ c) (hQ : Q.participants.card < 2 * Q.score q) :
-    ∃ v ∈ Q.held, p v.target ∧ q v.target := by
-  classical
-  unfold Declaration.score at hQ
-  set B := Q.participants.filter fun i =>
-    let own := Q.held.filter fun v => v.signer = i
-    if 1 < own.card then false = true else ∃ v ∈ own, v ∈ Q.support ∧ q v.target with hB
-  set A := X.image Ballot.signer with hA
-  by_cases hAB : ∃ i, i ∈ A ∧ i ∈ B
-  · obtain ⟨i, hiA, hiB⟩ := hAB
-    obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hiA
-    obtain ⟨-, hc, w, hw, hwi, -, hwq⟩ := mem_score_set.mp hiB
-    have hbQ : b ∈ Q.held := (relayed_facts (hX b hb)).2 hc
-    obtain rfl : b = w := Finset.card_le_one.mp hc b (Finset.mem_filter.mpr ⟨hbQ, rfl⟩) w
-      (Finset.mem_filter.mpr ⟨hw, hwi⟩)
-    exact ⟨b, hbQ, hXp b hb, hwq⟩
-  · exfalso
-    have hdisj : Disjoint A B := Finset.disjoint_left.mpr fun i hi hj => hAB ⟨i, hi, hj⟩
-    have sub : A ∪ B ⊆ Q.participants := by
-      intro i hi
-      rcases Finset.mem_union.mp hi with hi | hi
-      · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hi
-        exact (relayed_facts (hX b hb)).1
-      · exact (Finset.mem_filter.mp hi).1
-    have h1 := Finset.card_le_card sub
-    rw [Finset.card_union_of_disjoint hdisj] at h1
-    have hB' : Q.participants.card < 2 * B.card := hQ
-    omega
-
-/-- **Two optimistic quorums share a ballot**. Let `X` and `Y` be ballots satisfying `p` and `q`,
-each with signers at least three quarters of `c`, all signers in a seat set `C` of at most `c` seats
-of which fewer than half are faulty (`F`), and let a signer outside `F` have one ballot among `X ∪
-Y`. Then one ballot satisfies both. -/
-theorem quorums_share_ballot {n : Nat} {α : Type} (X Y : Finset (Ballot n α)) (p q : α → Prop)
-    (C F : Finset (Fin n)) (c : Nat) (hXp : ∀ v ∈ X, p v.target) (hYq : ∀ v ∈ Y, q v.target)
-    (hXC : X.image Ballot.signer ⊆ C) (hYC : Y.image Ballot.signer ⊆ C) (hC : C.card ≤ c)
-    (hF : 2 * (C ∩ F).card < c)
-    (hX : 3 * c ≤ 4 * (X.image Ballot.signer).card) (hY : 3 * c ≤ 4 * (Y.image Ballot.signer).card)
-    (hone : ∀ a ∈ X, ∀ b ∈ Y, a.signer = b.signer → a.signer ∉ F → a = b) :
-    ∃ v : Ballot n α, p v.target ∧ q v.target := by
-  classical
-  set A := X.image Ballot.signer
-  set B := Y.image Ballot.signer
-  have hAB : (A ∩ B).card + C.card ≥ A.card + B.card := by
-    have := Finset.card_union_add_card_inter A B
-    have := Finset.card_le_card (Finset.union_subset hXC hYC)
-    omega
-  obtain ⟨i, hi, hiF⟩ : ∃ i ∈ A ∩ B, i ∉ F := by
-    by_contra h
-    push Not at h
-    have hsub : A ∩ B ⊆ C ∩ F := fun i hi =>
-      Finset.mem_inter.mpr ⟨hXC (Finset.mem_inter.mp hi).1, h i hi⟩
-    have := Finset.card_le_card hsub
-    omega
-  obtain ⟨hiA, hiB⟩ := Finset.mem_inter.mp hi
-  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hiA
-  obtain ⟨b, hb, hbs⟩ := Finset.mem_image.mp hiB
-  obtain rfl := hone a ha b hb hbs.symm hiF
-  exact ⟨a, hXp a ha, hYq a hb⟩
-
-/-! ### Regular confirmations of one slot are comparable -/
+  have hp : (Ballot.signer '' (↑Q.held : Set (Ballot n α))).ncard = Q.participants.card := by
+    rw [← Finset.coe_image, Set.ncard_coe_finset]; rfl
+  refine .regular (hp.trans_le hc) (fun a ha => ⟨ha.1, ha.2.2.2⟩)
+    (hp.trans_lt (h.trans_le (Nat.mul_le_mul_left 2 ?_)))
+  unfold Declaration.score
+  rw [← Set.ncard_coe_finset]
+  refine Set.ncard_le_ncard fun k hk => ?_
+  have hk := (Finset.mem_filter.mp hk).2
+  dsimp only at hk
+  split at hk
+  · cases hk
+  · rename_i hc
+    obtain ⟨a, ha, hs, hq⟩ := hk
+    obtain ⟨hh, rfl⟩ := Finset.mem_filter.mp ha
+    exact ⟨a, ⟨hh, hs, hq, fun b hb hbe =>
+      Finset.card_le_one.mp (not_lt.mp hc) b (Finset.mem_filter.mpr ⟨hb, hbe⟩) a ha⟩, rfl⟩
 
 /-- Refined paths of a frame whose blocks are erased blocks of `T` are paths of `T`: erasure keeps
 roots, parents, slots and the payload binding. -/
@@ -244,33 +141,218 @@ theorem regularRelayed_iff {g z : Time} : RegularRelayed r g z ↔
       g ≤ 4 * r.1.ΔAC * s → 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z →
       ∀ v ∈ q₁.heads.support, HoldsOrEquivocates q₂.heads v := Iff.rfl
 
-/-- **Two honest regular confirmations of one slot are comparable**, when each read holds the
-other's resolved support or an equivocation of its signer. -/
-theorem regularReads_comparable (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {v₁ v₂ : V} {i₁ i₂ : Nat}
-    {q₁ q₂ : Tally (Fintype.card V)} {s : Nat} {x₁ x₂ : Node}
-    (h₁ : RegularRead r v₁ i₁ q₁ s x₁) (h₂ : RegularRead r v₂ i₂ q₂ s x₂)
-    (h12 : ∀ v ∈ q₁.heads.support, HoldsOrEquivocates q₂.heads v)
-    (h21 : ∀ v ∈ q₂.heads.support, HoldsOrEquivocates q₁.heads v) :
-    NodesComparable r x₁ x₂ := by
-  obtain ⟨hi₁, hv₁, hq₁, -, -, hc₁⟩ := h₁
-  obtain ⟨hi₂, hv₂, hq₂, -, -, hc₂⟩ := h₂
-  have hm₁ := (Confirmation.deepest_spec hc₁).1.2
-  have hm₂ := (Confirmation.deepest_spec hc₂).1.2
-  obtain ⟨b, -, hb₁, hb₂⟩ := majorities_share_ballot q₁.heads q₂.heads _ _ h12 h21 hm₁ hm₂
-  exact nodesComparable_of_common hv hnc (runExtends_of_tally hv hi₁ hv₁ hq₁ hb₁)
-    (runExtends_of_tally hv hi₂ hv₂ hq₂ hb₂)
+/-- **An honest read of slot `s` confirming `x`**: a tally recorded at event `i` by a node honest
+then, regular or optimistic. -/
+structure SlotRead (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (q : Tally (Fintype.card V))
+    (s : Nat) (x : Node) : Prop where
+  lt : i < r.2.events.length
+  honest : r.2.point.HonestAt v (evtTime r i)
+  tally : q ∈ Reads.talliesAt r v i
+  slot : q.slot = s
+  confirms : Compat.Confirms (Family.params (Reads.atCut r v i)) q x
 
-/-- `regularReads_comparable` from the named relay input, for a slot after the GST whose relay
-deadline is within the service horizon. -/
+theorem SlotRead.kind {v : V} {i s : Nat} {q : Tally (Fintype.card V)} {x : Node}
+    (h : SlotRead r v i q s x) : q.kind = .regular ∨ q.kind = .optimistic :=
+  (Compat.confirms_iff.mp h.confirms).imp And.left And.left
+
+theorem SlotRead.regular {v : V} {i s : Nat} {q : Tally (Fintype.card V)} {x : Node}
+    (h : SlotRead r v i q s x) (hk : q.kind = .regular) : RegularRead r v i q s x := by
+  obtain ⟨hi, hv, hq, rfl, hx⟩ := h
+  rcases Compat.confirms_iff.mp hx with ⟨-, hx⟩ | ⟨hk', -⟩
+  · exact ⟨hi, hv, hq, hk, rfl, hx⟩
+  · rw [hk] at hk'; cases hk'
+
+theorem RegularRead.slotRead {v : V} {i s : Nat} {q : Tally (Fintype.card V)} {x : Node}
+    (h : RegularRead r v i q s x) : SlotRead r v i q s x :=
+  let ⟨hi, hv, hq, hk, hs, hx⟩ := h
+  ⟨hi, hv, hq, hs, Compat.confirms_iff.mpr (.inl ⟨hk, hs ▸ hx⟩)⟩
+
+theorem headSeats_card (hv : (epbsSystem ep V).Valid r) (s : Nat) :
+    (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats :=
+  ((show r.2.ExecutionValid from hv).selValid (.c1 s)).trans (min_comm _ _)
+
+/-- The resolved supporters of an optimistic read extending its selection. -/
+noncomputable def optimisticSupporters (q : Tally (Fintype.card V)) (x : Node) :
+    Finset (HeadVote (Fintype.card V)) := by
+  classical
+  exact q.heads.support.filter fun v => Extends q.frame x v.target ∧
+    ∃ B ∈ q.frame.tree, B.root = v.target.root
+
+omit [DecidableEq V] in
+theorem mem_optimisticSupporters {q : Tally (Fintype.card V)} {x : Node}
+    {b : HeadVote (Fintype.card V)} : b ∈ optimisticSupporters q x ↔
+      b ∈ q.heads.support ∧ Extends q.frame x b.target ∧
+        ∃ B ∈ q.frame.tree, B.root = b.target.root := by
+  classical
+  unfold optimisticSupporters
+  exact Finset.mem_filter
+
+set_option linter.unusedSectionVars false in
+/-- An optimistic writer's supporters: a three-quarter quorum of the committee, of resolved
+ballots of the read extending its selection (fix (a′)). -/
+theorem optimistic_quorum {L : Family.Local ep (Model.pubOf r.1)}
+    {q : Tally (Fintype.card V)} {x : Node} (hk : q.kind = .optimistic)
+    (hc : Compat.Confirms (Family.params L) q x) :
+    3 * min (Fintype.card V) ep.headSeats ≤
+      4 * ((optimisticSupporters q x).image Ballot.signer).card ∧
+      ∀ b ∈ optimisticSupporters q x, b ∈ q.heads.support ∧ Extends q.frame x b.target := by
+  classical
+  rcases Compat.confirms_iff.mp hc with ⟨hk', -⟩ | ⟨-, jn, ve, hsel⟩
+  · rw [hk] at hk'; cases hk'
+  have hq := Confirmation.actual_quorum_of_optimisticSelect hsel .refl
+  refine ⟨?_, fun b hb => ?_⟩
+  · have he : Confirmation.actual q.frame ⟨q.heads.support, q.heads.support⟩ x =
+        (optimisticSupporters q x).image Ballot.signer := by
+      unfold Confirmation.actual optimisticSupporters
+      rfl
+    exact hq.trans_eq (congrArg (fun S : Finset (Fin (Fintype.card V)) => 4 * S.card) he)
+  · obtain ⟨hbs, hx, -⟩ := Finset.mem_filter.mp hb
+    exact ⟨hbs, hx⟩
+
+/-- **The timing of a recorded read**: a regular read of slot `s` is at `ts(s+1) + 2Δ`, with its
+ballots pooled after the event; an optimistic one is in `[ts(s), ts(s) + 2Δ)`. -/
+theorem tallyRead_timing (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat}
+    (hi : i < r.2.events.length) {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v i) :
+    (q.kind = .regular →
+      evtTime r i = 4 * r.1.ΔAC * q.slot + 6 * r.1.ΔAC ∧ ReadPooled r v i q) ∧
+    (q.kind = .optimistic →
+      4 * r.1.ΔAC * q.slot ≤ evtTime r i ∧ evtTime r i < 4 * r.1.ΔAC * q.slot + 2 * r.1.ΔAC) := by
+  have hqt : q.time = evtTime r i := (tally_frame_retained r.2 hv v i hi q hq).1
+  refine ⟨fun hk => ?_, fun hk => ?_⟩
+  · obtain ⟨-, -, -, -, A, hReg, -, hPool, -, -⟩ := Family.regular_event hv v hq hk
+    obtain ⟨htime, -, -, hSupport, hHeld, -⟩ := AC.regTally_iff.mp hReg
+    refine ⟨?_, readPooled_iff.mpr fun a ha => ?_⟩
+    · change q.time = 4 * r.1.ΔAC * ((q.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC at htime
+      push_cast at htime
+      linarith
+    · rcases Finset.mem_union.mp ha with ha | ha
+      · obtain ⟨t, ht, hs⟩ := hHeld a ha
+        exact ⟨hs, t, hPool _ ht⟩
+      · obtain ⟨t, -, ht, hs⟩ := hSupport a ha
+        exact ⟨hs, t, hPool _ ht⟩
+  · obtain ⟨hslot, hlt, -⟩ := AC.optTally_iff.mp (Family.optimistic_event hv v hq hk)
+    have ht0 : 0 ≤ evtTime r i := by
+      rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
+      exact (hv.in_horizon _ (List.getElem_mem hi)).1
+    rw [hqt] at hslot hlt
+    have hle := (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r v i)) ht0
+      (q.slot : Int)).mpr (by exact_mod_cast hslot.le)
+    exact ⟨hle, hlt⟩
+
+theorem headSeats_nonempty (hv : (epbsSystem ep V).Valid r) (v : V) (s : Nat) :
+    (r.2.sel (.c1 s)).Nonempty :=
+  Finset.card_pos.mp (by
+    rw [headSeats_card hv]; exact lt_min (Fintype.card_pos_iff.mpr ⟨v⟩) ep.headSeats_pos)
+
+/-- **What a read counts**: ballots `T` that confirm. Each is of the slot and of one of its seats,
+supports `x` in the read, and was cast by the read if its signer is honest then. -/
+private theorem SlotRead.counted (hv : (epbsSystem ep V).Valid r) {v : V} {i s : Nat}
+    {q : Tally (Fintype.card V)} {x : Node} (h : SlotRead r v i q s x) :
+    ∃ T p, Confirms Ballot.signer (min (Fintype.card V) ep.headSeats) T p ∧
+      (∀ P ∈ p, q.kind = .regular ∧ P = ↑q.heads.held) ∧ (p = none → q.kind = .optimistic) ∧
+      Ballot.signer '' T ⊆ ↑(r.2.sel (.c1 s)) ∧ ∀ a ∈ T, a ∈ q.heads.support ∧ a.slot = s ∧
+        RunExtends r x a.target ∧
+        (r.2.point.HonestAt (r.2.key a.signer) (evtTime r i) → ∃ j ≤ i, EmittedAt r a j) := by
+  classical
+  obtain ⟨hi, hy, hq, rfl, hx⟩ := h
+  have seated {a u} (ha : (a, u) ∈ (Reads.atCut r v (i + 1)).node.ac.heads) :=
+    (Compat.seated_iff.mp (Compat.seated_atCut hv v (i + 1))).2 _ ha
+  have fin {T : Set (HeadVote (Fintype.card V))} (h : ∀ a ∈ T, a ∈ q.heads.support ∧
+      Extends q.frame x a.target ∧ a.slot = q.slot ∧
+        ∃ u, (a, u) ∈ (Reads.atCut r v (i + 1)).node.ac.heads) :
+      Ballot.signer '' T ⊆ ↑(r.2.sel (.c1 q.slot)) ∧ ∀ a ∈ T, a ∈ q.heads.support ∧
+        a.slot = q.slot ∧ RunExtends r x a.target ∧
+        (r.2.point.HonestAt (r.2.key a.signer) (evtTime r i) → ∃ j ≤ i, EmittedAt r a j) := by
+    refine ⟨?_, fun a ha => ?_⟩
+    · rintro _ ⟨a, ha, rfl⟩
+      obtain ⟨-, -, hs, u, hu⟩ := h a ha
+      exact hs ▸ seated hu
+    · obtain ⟨hs, he, has, u, hu⟩ := h a ha
+      refine ⟨hs, has, runExtends_of_tally hv hi hy hq he, fun hh => ?_⟩
+      obtain ⟨j, hj, hem⟩ := pool_ballot_emitted hv hi hu hh
+      exact ⟨j, Nat.lt_succ_iff.mp hj, hem⟩
+  rcases Compat.confirms_iff.mp hx with ⟨hk, hc⟩ | ⟨hk, -⟩
+  · have hp := ((tallyRead_timing hv hi hq).1 hk).2
+    refine ⟨_, _, confirms_of_score (Confirmation.deepest_spec hc).1.2 ?_,
+      fun _ e => ⟨hk, (Option.some.inj e).symm⟩, nofun, fin fun a ha =>
+        ⟨ha.2.1, ha.2.2.1, readPooled_iff.mp hp a (Finset.mem_union_left _ ha.1)⟩⟩
+    rw [← headSeats_card hv q.slot]
+    refine Finset.card_le_card fun k hk => ?_
+    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
+    exact hp.seated hv a (Finset.mem_union_left _ ha)
+  · obtain ⟨hS, hm⟩ := optimistic_quorum hk hx
+    obtain ⟨-, -, hpool⟩ := AC.optTally_iff.mp (Family.optimistic_event hv v hq hk)
+    refine ⟨↑(optimisticSupporters q x), none, .optimistic ?_, nofun, fun _ => hk,
+      fin fun a ha => ?_⟩
+    · rwa [← Finset.coe_image, Set.ncard_coe_finset]
+    · obtain ⟨u, hu, hs⟩ := hpool a (hm a ha).1
+      exact ⟨(hm a ha).1, (hm a ha).2, hs, u, hu⟩
+
+open Classical in
+/-- **Two honest reads of one slot confirm comparable nodes**, when a regular one holds the other's
+resolved support or an equivocation of its signer. For two optimistic ones, fewer than half of the
+seats are faulty at some time `d` no earlier than both. -/
+theorem SlotRead.comparable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+    {v w : V} {i j s : Nat} {q Q : Tally (Fintype.card V)} {x z : Node}
+    (h : SlotRead r v i q s x) (h' : SlotRead r w j Q s z)
+    (forth : Q.kind = .regular → ∀ a ∈ q.heads.support, HoldsOrEquivocates Q.heads a)
+    (back : q.kind = .regular → ∀ a ∈ Q.heads.support, HoldsOrEquivocates q.heads a)
+    (half : q.kind = .optimistic → Q.kind = .optimistic → ∃ d, evtTime r i ≤ d ∧ evtTime r j ≤ d ∧
+      2 * ((r.2.sel (.c1 s)).filter fun k => ¬ r.2.point.HonestAt (r.2.key k) d).card <
+        min (Fintype.card V) ep.headSeats) : NodesComparable r x z := by
+  obtain ⟨T, p, hT, hp, ho, hC, h⟩ := h.counted hv
+  obtain ⟨T', p', hT', hp', ho', hC', h'⟩ := h'.counted hv
+  obtain ⟨a, ha, ha'⟩ := hT.meet hT'
+    (fun P hP a ha => (hp' P hP).2 ▸ (forth (hp' P hP).1 a (h a ha).1).held)
+    (fun P hP a ha => (hp P hP).2 ▸ (back (hp P hP).1 a (h' a ha).1).held) fun e e' => by
+      obtain ⟨d, hi, hj, hd⟩ := half (ho e) (ho' e')
+      refine ⟨hC, hC', (Set.ncard_coe_finset _).trans (headSeats_card hv s),
+        ↑(Finset.univ.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) d), ?_,
+        fun a ha b hb hab hh => ?_⟩
+      · rwa [← Finset.coe_inter, Set.ncard_coe_finset, Finset.inter_filter, Finset.inter_univ]
+      have hh : r.2.point.HonestAt (r.2.key a.signer) d := by simpa using hh
+      obtain ⟨_, _, he⟩ := (h a ha).2.2.2 fun hf => hh (r.2.faultyAt_mono hi hf)
+      obtain ⟨_, _, he'⟩ := (h' b hb).2.2.2 fun hf => hh (hab ▸ r.2.faultyAt_mono hj hf)
+      exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a b _ _ he he' hab
+        ((h a ha).2.1.trans (h' b hb).2.1.symm)
+  exact nodesComparable_of_common hv hnc (h a ha).2.2.1 (h' a ha').2.2.1
+
+open Classical in
+/-- **An honest read counts a ballot that an honest seat cast**, if fewer than half of the seats are
+faulty at an optimistic read, and if the honest participants of a regular one outnumber the faulty
+seats. -/
+theorem SlotRead.supporter (hv : (epbsSystem ep V).Valid r) {v : V} {i s : Nat}
+    {q : Tally (Fintype.card V)} {x : Node} (h : SlotRead r v i q s x)
+    (half : q.kind = .optimistic → 2 * ((r.2.sel (.c1 s)).filter fun k =>
+      ¬ r.2.point.HonestAt (r.2.key k) (evtTime r i)).card < min (Fintype.card V) ep.headSeats)
+    (margin : q.kind = .regular →
+      let F := Finset.univ.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) (evtTime r i)
+      (r.2.sel (.c1 s) ∩ F).card < (q.heads.participants \ F).card) :
+    ∃ a, ∃ j ≤ i, EmittedAt r a j ∧ a.slot = s ∧ RunExtends r x a.target := by
+  obtain ⟨T, p, hT, hp, ho, hC, h⟩ := h.counted hv
+  let F := Finset.univ.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) (evtTime r i)
+  obtain ⟨a, ha, hF⟩ := hT.honest (F := ↑F) hC (fun P hP => by
+      obtain ⟨hk, rfl⟩ := hp P hP
+      rw [← Finset.coe_image, ← Finset.coe_inter, ← Finset.coe_sdiff, Set.ncard_coe_finset,
+        Set.ncard_coe_finset]
+      exact margin hk) fun e => by
+    rw [← Finset.coe_inter, Set.ncard_coe_finset, Finset.inter_filter, Finset.inter_univ]
+    exact half (ho e)
+  obtain ⟨_, hs, hx, he⟩ := h a ha
+  obtain ⟨j, hj, he⟩ := he (by simpa [F] using hF)
+  exact ⟨a, j, hj, he, hs, hx⟩
+
+/-- Regular reads of one slot after the GST confirm comparable nodes, from the named relay input, if
+the relay deadline is within the service horizon. -/
 theorem regularReads_comparable_of_relayed (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hR : RegularRelayed r g z) {v₁ v₂ : V}
     {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)} {s : Nat} {x₁ x₂ : Node}
     (h₁ : RegularRead r v₁ i₁ q₁ s x₁) (h₂ : RegularRead r v₂ i₂ q₂ s x₂)
     (hg : g ≤ 4 * r.1.ΔAC * s) (hsz : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z) :
     NodesComparable r x₁ x₂ :=
-  regularReads_comparable hv hnc h₁ h₂ (regularRelayed_iff.mp hR _ _ _ _ _ _ _ _ _ h₁ h₂ hg hsz)
-    (regularRelayed_iff.mp hR _ _ _ _ _ _ _ _ _ h₂ h₁ hg hsz)
+  h₁.slotRead.comparable hv hnc h₂.slotRead (fun _ => hR _ _ _ _ _ _ _ _ _ h₁ h₂ hg hsz)
+    (fun _ => hR _ _ _ _ _ _ _ _ _ h₂ h₁ hg hsz) fun h => by
+      rw [(regularRead_iff.mp h₁).2.2.2.1] at h; cases h
 
 end Consensus.EpbsGoldilocks
 

@@ -13,9 +13,8 @@ and (ii) `∀ s, (K.committee s).ncard = sp.committeeSize`. Thresholds are in
 `N = sp.committeeSize`; fault premises are over `ncard` of `K.committee s`.
 
 * Count steps over `C = K.committee s` with `hN : C.ncard = N` (binding (ii)), each the
-  protocol-generic count of `ProtocolBlocks.AC`: `cs2_of_cs`, `not_update_update`,
-  `not_update_optimistic`, `quorums_meet`, `cover_count`, `next_transfer_counts`,
-  `inter_nonempty_of_half_quorum`.
+  protocol-generic count of `ProtocolBlocks.AC`: `cs2_of_cs`, `quorums_meet`, `cover_count`,
+  `next_transfer_counts`, `inter_nonempty_of_half_quorum`.
 * Reductions at `K = CommitteeDict.full n` with `committeeSize = n`: `committee_full`,
   `mem_full`, `ncard_full`, `size_binding_full`, `ncard_inter_full`,
   `mul_ncard_inter_full_lt_iff`, `ncard_inter_full_lt_iff`; P, T and CS at the full committee
@@ -34,22 +33,6 @@ variable {V : Type*}
 theorem cs2_of_cs [Finite V] (C : Set V) {H J : Set V} (hJ : J ⊆ H)
     (hCS : (C ∩ Hᶜ).ncard < (C ∩ J).ncard) : 2 * (C ∩ Hᶜ).ncard < C.ncard :=
   ProtocolBlocks.AC.cs2_of_cs C hJ hCS
-
-/-! ## `fastLock_same_slot` -/
-
-/-- **Two updates.** The voters `W` of the slot-`s` pool are committee members. -/
-theorem not_update_update [Finite V] (C : Set V) {N : Nat} {S S' W : Set V}
-    (hN : C.ncard = N) (hW : W ⊆ C) (hn' : N ≤ 2 * S'.ncard) (hmaj : W.ncard < 2 * S.ncard)
-    (hsum : S'.ncard + S.ncard ≤ W.ncard) : False :=
-  ProtocolBlocks.AC.not_update_update C hN hW hn' hmaj hsum
-
-/-- **An update and an optimistic confirmation.** Half and three quarters of the committee do not
-fit disjointly among committee voters; CS2 excludes the empty committee. -/
-theorem not_update_optimistic [Finite V] (C : Set V) {N : Nat} {F S T W : Set V}
-    (hN : C.ncard = N) (hW : W ⊆ C) (h2 : 2 * (C ∩ F).ncard < C.ncard)
-    (hn : N ≤ 2 * S.ncard) (h34 : 3 * N ≤ 4 * T.ncard) (hsum : T.ncard + S.ncard ≤ W.ncard) :
-    False :=
-  ProtocolBlocks.AC.not_update_optimistic C hN hW h2 hn h34 hsum
 
 /-- **Two optimistic quorums** of committee members share a non-faulty member. -/
 theorem quorums_meet [Finite V] (C : Set V) {N : Nat} {F O₁ O₂ : Set V} (hN : C.ncard = N)

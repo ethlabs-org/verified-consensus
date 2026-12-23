@@ -4,7 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Same
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.CompatibleSides
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Unlocked
 

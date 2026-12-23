@@ -3,19 +3,15 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
 /-! # Fast locks of one slot, compared through their writing reads
 
 Every lock of the joint family lies below the confirmation of a read of its slot, recorded by its
-holder at an earlier event (`jointLock_writer`, from `writer_atCut` and `writer_tickPre`). Two
-locks of one slot written by regular reads are then comparable: the two regular confirmations are
-(`regularReads_comparable_of_relayed`), and both locks lie below the larger one
-(`regular_written_comparable`). -/
+holder at an earlier event (`jointLock_writer`, from `writer_atCut` and `writer_tickPre`). The reads
+of two locks of one slot confirm comparable nodes (`SlotRead.comparable`), so both locks lie below
+the larger one (`written_comparable`). The other theorems supply its premises: the relay of the
+counted ballots, from the network service, and the committee bound for two optimistic reads. -/
 
 public section
 
@@ -148,6 +144,31 @@ theorem sourceLock_writer (hv : (epbsSystem ep V).Valid r) {σ : Nat} {l : Lock}
   · exact jointLock_writer hv h
   · exact lock_writer_atCut hv hn hvn hl
 
+private theorem WrittenBy.read {l : Lock} {n : Nat} {v : V} {j : Nat} {q : Tally (Fintype.card V)}
+    {x : Node} (h : WrittenBy r l n v j q x) : SlotRead r v j q l.slot x :=
+  let ⟨_, hj, hv, hq, hs, _, hc, _⟩ := h
+  ⟨hj, hv, hq, hs, hc⟩
+
+open Classical in
+/-- **Two locks of one slot are comparable** when their writing reads are (`SlotRead.comparable`):
+each lock is below its read's confirmation. -/
+private theorem written_comparable (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
+    {l₁ l₂ : Lock} {n₁ n₂ : Nat} {v₁ v₂ : V} {j₁ j₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
+    {x₁ x₂ : Node} (h₁ : WrittenBy r l₁ n₁ v₁ j₁ q₁ x₁) (h₂ : WrittenBy r l₂ n₂ v₂ j₂ q₂ x₂)
+    (hs : l₁.slot = l₂.slot)
+    (forth : q₂.kind = .regular → ∀ a ∈ q₁.heads.support, HoldsOrEquivocates q₂.heads a)
+    (back : q₁.kind = .regular → ∀ a ∈ q₂.heads.support, HoldsOrEquivocates q₁.heads a)
+    (half : q₁.kind = .optimistic → q₂.kind = .optimistic → 2 * ((r.2.sel (.c1 l₁.slot)).filter
+      fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card <
+        min (Fintype.card V) ep.headSeats) : NodesComparable r l₁.target l₂.target := by
+  have hx₁ := (writtenBy_iff.mp h₁).2.2.2.2.2.2.2
+  have hx₂ := (writtenBy_iff.mp h₂).2.2.2.2.2.2.2
+  rcases nodesComparable_iff.mp (h₁.read.comparable hv hnc (hs ▸ h₂.read) forth back fun k k' =>
+    ⟨_, (evtTime_bounds hv h₁.read.lt).2, (evtTime_bounds hv h₂.read.lt).2, half k k'⟩) with h | h
+  · exact nodesComparable_of_common hv hnc (runExtends_trans hx₁ h) hx₂
+  · exact nodesComparable_of_common hv hnc hx₁ (runExtends_trans hx₂ h)
+
 /-- **Two locks of one slot written by regular reads are comparable**, given the relay of regular
 reads (`RegularRelayed`), a slot after the GST and reads by the service horizon. -/
 theorem regular_written_comparable (hv : (epbsSystem ep V).Valid r)
@@ -156,26 +177,15 @@ theorem regular_written_comparable (hv : (epbsSystem ep V).Valid r)
     {x₁ x₂ : Node} (h₁ : WrittenBy r l₁ n₁ v₁ j₁ q₁ x₁) (h₂ : WrittenBy r l₂ n₂ v₂ j₂ q₂ x₂)
     (hk₁ : q₁.kind = .regular) (hk₂ : q₂.kind = .regular) (hs : l₁.slot = l₂.slot)
     (hg : g ≤ 4 * r.1.ΔAC * l₁.slot) (hsz : 4 * r.1.ΔAC * l₁.slot + 3 * r.1.ΔAC ≤ z) :
-    NodesComparable r l₁.target l₂.target := by
-  obtain ⟨-, hj₁, hv₁, hq₁, hqs₁, -, hc₁, hx₁⟩ := h₁
-  obtain ⟨-, hj₂, hv₂, hq₂, hqs₂, -, hc₂, hx₂⟩ := h₂
-  have reg : ∀ {q : Tally (Fintype.card V)} {x : Node} {L : Family.Local ep (Model.pubOf r.1)},
-      q.kind = .regular → Compat.Confirms (Family.params L) q x →
-      Confirmation.getConfirmation q.frame q.slot q.heads = some x := by
-    intro q x L hk hc
-    rcases Compat.confirms_iff.mp hc with ⟨-, h⟩ | ⟨hk', -⟩
-    · exact h
-    · rw [hk] at hk'; cases hk'
-  have hr₁ : RegularRead r v₁ j₁ q₁ l₁.slot x₁ :=
-    regularRead_iff.mpr ⟨hj₁, hv₁, hq₁, hk₁, hqs₁, hqs₁ ▸ reg hk₁ hc₁⟩
-  have hr₂ : RegularRead r v₂ j₂ q₂ l₁.slot x₂ :=
-    regularRead_iff.mpr ⟨hj₂, hv₂, hq₂, hk₂, hqs₂.trans hs.symm, (hqs₂.trans hs.symm) ▸ reg hk₂ hc₂⟩
-  rcases nodesComparable_iff.mp
-    (regularReads_comparable_of_relayed hv hnc hR hr₁ hr₂ hg hsz) with h | h
-  · exact nodesComparable_of_common hv hnc (runExtends_trans hx₁ h) hx₂
-  · exact nodesComparable_of_common hv hnc hx₁ (runExtends_trans hx₂ h)
+    NodesComparable r l₁.target l₂.target :=
+  have r₁ := h₁.read.regular hk₁
+  have r₂ : RegularRead r v₂ j₂ q₂ l₁.slot x₂ := hs ▸ h₂.read.regular hk₂
+  written_comparable hv hnc h₁ h₂ hs
+    (fun _ => regularRelayed_iff.mp hR _ _ _ _ _ _ _ _ _ r₁ r₂ hg hsz)
+    (fun _ => regularRelayed_iff.mp hR _ _ _ _ _ _ _ _ _ r₂ r₁ hg hsz)
+    fun h => nomatch hk₁.symm.trans h
 
-/-! ### Optimistic writers (fix (a′): the quorum counts resolved support) -/
+/-! ### Optimistic writers -/
 
 /-- **Named input: optimistic reads are relayed to regular reads.** Every resolved supporter of an
 honest optimistic read of slot `s` is held, or equivocated, by every honest regular read of slot
@@ -196,67 +206,6 @@ theorem optimisticRelayed_iff {g z : Time} : OptimisticRelayed r g z ↔
       g ≤ 4 * r.1.ΔAC * s → 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z →
       ∀ v ∈ q₁.heads.support, HoldsOrEquivocates q₂.heads v := Iff.rfl
 
-/-- The resolved supporters of an optimistic read extending its selection. -/
-noncomputable def optimisticSupporters (q : Tally (Fintype.card V)) (x : Node) :
-    Finset (HeadVote (Fintype.card V)) := by
-  classical
-  exact q.heads.support.filter fun v => Extends q.frame x v.target ∧
-    ∃ B ∈ q.frame.tree, B.root = v.target.root
-
-omit [DecidableEq V] in
-theorem mem_optimisticSupporters {q : Tally (Fintype.card V)} {x : Node}
-    {b : HeadVote (Fintype.card V)} : b ∈ optimisticSupporters q x ↔
-      b ∈ q.heads.support ∧ Extends q.frame x b.target ∧
-        ∃ B ∈ q.frame.tree, B.root = b.target.root := by
-  classical
-  unfold optimisticSupporters
-  exact Finset.mem_filter
-
-set_option linter.unusedSectionVars false in
-/-- An optimistic writer's supporters: a three-quarter quorum of the committee, of resolved
-ballots of the read extending its selection (fix (a′)). -/
-theorem optimistic_quorum {L : Family.Local ep (Model.pubOf r.1)}
-    {q : Tally (Fintype.card V)} {x : Node} (hk : q.kind = .optimistic)
-    (hc : Compat.Confirms (Family.params L) q x) :
-    3 * min (Fintype.card V) ep.headSeats ≤
-      4 * ((optimisticSupporters q x).image Ballot.signer).card ∧
-      ∀ b ∈ optimisticSupporters q x, b ∈ q.heads.support ∧ Extends q.frame x b.target := by
-  classical
-  rcases Compat.confirms_iff.mp hc with ⟨hk', -⟩ | ⟨-, jn, ve, hsel⟩
-  · rw [hk] at hk'; cases hk'
-  have hq := Confirmation.actual_quorum_of_optimisticSelect hsel .refl
-  refine ⟨?_, fun b hb => ?_⟩
-  · have he : Confirmation.actual q.frame ⟨q.heads.support, q.heads.support⟩ x =
-        (optimisticSupporters q x).image Ballot.signer := by
-      unfold Confirmation.actual optimisticSupporters
-      rfl
-    exact hq.trans_eq (congrArg (fun S : Finset (Fin (Fintype.card V)) => 4 * S.card) he)
-  · obtain ⟨hbs, hx, -⟩ := Finset.mem_filter.mp hb
-    exact ⟨hbs, hx⟩
-
-/-- The participants of a pooled read are at most the committee. -/
-private theorem participants_le (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
-    {q : Tally (Fintype.card V)} (h : ReadPooled r v j q) :
-    q.heads.participants.card ≤ min (Fintype.card V) ep.headSeats := by
-  classical
-  have hsub : q.heads.participants ⊆ r.2.sel (.c1 q.slot) := by
-    intro i hi
-    obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hi
-    exact h.seated hv b (Finset.mem_union_left _ hb)
-  have hcard := hv.selValid (.c1 q.slot)
-  change (r.2.sel (.c1 q.slot)).card = min ep.headSeats (Fintype.card V) at hcard
-  rw [min_comm, ← hcard]
-  exact Finset.card_le_card hsub
-
-set_option linter.unusedSectionVars false in
-private theorem regular_majority {L : Family.Local ep (Model.pubOf r.1)}
-    {q : Tally (Fintype.card V)} {x : Node} (hk : q.kind = .regular)
-    (hc : Compat.Confirms (Family.params L) q x) :
-    q.heads.participants.card < 2 * q.heads.score (Extends q.frame x) := by
-  rcases Compat.confirms_iff.mp hc with ⟨-, h⟩ | ⟨hk', -⟩
-  · exact (Confirmation.deepest_spec h).1.2
-  · rw [hk] at hk'; cases hk'
-
 /-- **An optimistic and a regular writer of one slot are comparable**: the optimistic quorum,
 relayed to the regular read, meets the regular majority in a counted ballot above both
 confirmations. -/
@@ -266,87 +215,23 @@ theorem optimistic_regular_comparable (hv : (epbsSystem ep V).Valid r)
     {x₁ x₂ : Node} (h₁ : WrittenBy r l₁ n₁ v₁ j₁ q₁ x₁) (h₂ : WrittenBy r l₂ n₂ v₂ j₂ q₂ x₂)
     (hk₁ : q₁.kind = .optimistic) (hk₂ : q₂.kind = .regular) (hs : l₁.slot = l₂.slot)
     (hg : g ≤ 4 * r.1.ΔAC * l₁.slot) (hsz : 4 * r.1.ΔAC * l₁.slot + 3 * r.1.ΔAC ≤ z) :
-    NodesComparable r l₁.target l₂.target := by
-  obtain ⟨-, hj₁, hv₁, hq₁, hqs₁, hp₁, hc₁, hx₁⟩ := h₁
-  obtain ⟨-, hj₂, hv₂, hq₂, hqs₂, hp₂, hc₂, hx₂⟩ := h₂
-  obtain ⟨hX, hXs⟩ := optimistic_quorum hk₁ hc₁
-  have hr₂ : RegularRead r v₂ j₂ q₂ l₁.slot x₂ := by
-    refine regularRead_iff.mpr ⟨hj₂, hv₂, hq₂, hk₂, hqs₂.trans hs.symm, ?_⟩
-    rcases Compat.confirms_iff.mp hc₂ with ⟨-, h⟩ | ⟨hk', -⟩
-    · exact (hqs₂.trans hs.symm) ▸ h
-    · rw [hk₂] at hk'; cases hk'
-  obtain ⟨b, -, hb₁, hb₂⟩ := quorum_meets_majority q₂.heads (optimisticSupporters q₁ x₁)
-    (Extends q₁.frame x₁ ·) (Extends q₂.frame x₂ ·) _ (fun b hb => (hXs b hb).2)
-    (fun b hb => optimisticRelayed_iff.mp hO _ _ _ _ _ _ _ _ hj₁ hv₁ hq₁ hk₁ hqs₁ hr₂ hg hsz b
-      (hXs b hb).1) hX (participants_le hv hp₂) (regular_majority hk₂ hc₂)
-  exact nodesComparable_of_common hv hnc
-    (runExtends_trans hx₁ (runExtends_of_tally hv hj₁ hv₁ hq₁ hb₁))
-    (runExtends_trans hx₂ (runExtends_of_tally hv hj₂ hv₂ hq₂ hb₂))
+    NodesComparable r l₁.target l₂.target :=
+  written_comparable hv hnc h₁ h₂ hs (fun _ => optimisticRelayed_iff.mp hO _ _ _ _ _ _ _ _
+      h₁.read.lt h₁.read.honest h₁.read.tally hk₁ h₁.read.slot (hs ▸ h₂.read.regular hk₂) hg hsz)
+    (fun h => nomatch hk₁.symm.trans h) fun _ h => nomatch hk₂.symm.trans h
 
 /-- **Two optimistic writers of one slot are comparable**: their three-quarter quorums meet in a
 seat honest at the horizon, whose single ballot is above both selections. -/
 theorem optimistic_optimistic_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} (hF : CommitteeHonestHalf r σ)
-    (hE : HonestEmitsOnce r)
+    (_hE : HonestEmitsOnce r)
     {l₁ l₂ : Lock} {n₁ n₂ : Nat} {v₁ v₂ : V} {j₁ j₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
     {x₁ x₂ : Node} (h₁ : WrittenBy r l₁ n₁ v₁ j₁ q₁ x₁) (h₂ : WrittenBy r l₂ n₂ v₂ j₂ q₂ x₂)
     (hk₁ : q₁.kind = .optimistic) (hk₂ : q₂.kind = .optimistic) (hs : l₁.slot = l₂.slot)
     (hσ : σ ≤ l₁.slot) (hH : 4 * r.1.ΔAC * l₁.slot ≤ r.2.horizon) :
-    NodesComparable r l₁.target l₂.target := by
-  classical
-  obtain ⟨-, hj₁, hv₁, hq₁, hqs₁, hp₁, hc₁, hx₁⟩ := h₁
-  obtain ⟨-, hj₂, hv₂, hq₂, hqs₂, hp₂, hc₂, hx₂⟩ := h₂
-  obtain ⟨hX, hXs⟩ := optimistic_quorum hk₁ hc₁
-  obtain ⟨hY, hYs⟩ := optimistic_quorum hk₂ hc₂
-  set C := r.2.sel (.c1 l₁.slot)
-  set F := C.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon
-  have seat : ∀ {v j} {q : Tally (Fintype.card V)}, ReadPooled r v j q → q.slot = l₁.slot →
-      ∀ b ∈ q.heads.support, b.signer ∈ C := fun hp hqs b hb => by
-    have h := hp.seated hv b (Finset.mem_union_right _ hb)
-    rw [hqs] at h
-    exact h
-  have hcard := hv.selValid (.c1 l₁.slot)
-  change C.card = min ep.headSeats (Fintype.card V) at hcard
-  have hHon : ∀ {v j} {q : Tally (Fintype.card V)}, j < r.2.events.length →
-      ReadPooled r v j q → ∀ b ∈ q.heads.support,
-      r.2.point.HonestAt (r.2.key b.signer) r.2.horizon → ∃ j', EmittedAt r b j' := by
-    intro v j q hj hp b hb hbh
-    obtain ⟨-, u, hu⟩ := readPooled_iff.mp hp b (Finset.mem_union_right _ hb)
-    have hτ : r.2.cutTime (j + 1) ≤ r.2.horizon := (evtTime_bounds hv hj).2
-    obtain ⟨j', -, he⟩ := pool_ballot_emitted hv (Nat.succ_le_of_lt hj) hu
-      fun hf => hbh (r.2.faultyAt_mono hτ hf)
-    exact ⟨j', he⟩
-  obtain ⟨b, hb₁, hb₂⟩ := quorums_share_ballot (optimisticSupporters q₁ x₁)
-    (optimisticSupporters q₂ x₂)
-    (Extends q₁.frame x₁ ·) (Extends q₂.frame x₂ ·) C F _ (fun b hb => (hXs b hb).2)
-    (fun b hb => (hYs b hb).2)
-    (fun i hi => by
-      obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hi
-      exact seat hp₁ hqs₁ b (hXs b hb).1)
-    (fun i hi => by
-      obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hi
-      exact seat hp₂ (hqs₂.trans hs.symm) b (hYs b hb).1)
-    (by rw [hcard, min_comm])
-    (by
-      rw [Finset.inter_eq_right.mpr (Finset.filter_subset _ _)]
-      exact committeeHonestHalf_iff.mp hF l₁.slot hσ hH)
-    hX hY
-    (fun a ha b hb hab haF => by
-      have haC : a.signer ∈ C := seat hp₁ hqs₁ a (hXs a ha).1
-      have hah : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := by
-        by_contra h
-        exact haF (Finset.mem_filter.mpr ⟨haC, h⟩)
-      obtain ⟨ja, hea⟩ := hHon hj₁ hp₁ a (hXs a ha).1 hah
-      obtain ⟨jb, heb⟩ := hHon hj₂ hp₂ b (hYs b hb).1 (hab ▸ hah)
-      have has : a.slot = l₁.slot :=
-        ((readPooled_iff.mp hp₁ a (Finset.mem_union_right _ (hXs a ha).1)).1).trans hqs₁
-      have hbs : b.slot = l₁.slot :=
-        ((readPooled_iff.mp hp₂ b (Finset.mem_union_right _ (hYs b hb).1)).1).trans
-          (hqs₂.trans hs.symm)
-      exact honestEmitsOnce_iff.mp hE a b ja jb hea heb hab (has.trans hbs.symm))
-  exact nodesComparable_of_common hv hnc
-    (runExtends_trans hx₁ (runExtends_of_tally hv hj₁ hv₁ hq₁ hb₁))
-    (runExtends_trans hx₂ (runExtends_of_tally hv hj₂ hv₂ hq₂ hb₂))
+    NodesComparable r l₁.target l₂.target :=
+  written_comparable hv hnc h₁ h₂ hs (fun h => nomatch hk₂.symm.trans h)
+    (fun h => nomatch hk₁.symm.trans h) fun _ _ => committeeHonestHalf_iff.mp hF _ hσ hH
 
 /-! ### The relay of regular reads, from the network service -/
 
@@ -371,17 +256,25 @@ theorem optimisticRelayed_of_netService (hv : (epbsSystem ep V).Valid r) {g z : 
   exact fun a ha => holdsOrEquivocates_iff.mpr
     (optimistic_supporters_relayed' hv hnet hl₁ hh₁ hq₁ hk₁ hs₁ hq₂ hk₂ hs₂ hh₂ hg hsz a ha)
 
+/-- The two named relays together: a regular read holds what any read of its slot supports. -/
+theorem SlotRead.relayed {g z : Time} (hR : RegularRelayed r g z) (hO : OptimisticRelayed r g z)
+    {v w : V} {i j s : Nat} {q Q : Tally (Fintype.card V)} {x y : Node}
+    (h : SlotRead r v i q s x) (h' : SlotRead r w j Q s y) (hg : g ≤ 4 * r.1.ΔAC * s)
+    (hsz : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z) (hk : Q.kind = .regular) :
+    ∀ a ∈ q.heads.support, HoldsOrEquivocates Q.heads a :=
+  h.kind.elim (fun k => regularRelayed_iff.mp hR _ _ _ _ _ _ _ _ _ (h.regular k) (h'.regular hk)
+    hg hsz) fun k => optimisticRelayed_iff.mp hO _ _ _ _ _ _ _ _ h.lt h.honest h.tally k h.slot
+      (h'.regular hk) hg hsz
+
 /-! ### Same-slot comparability of the joint locks -/
 
 /-- **Source locks of one slot are comparable** when the slot's relay deadline is within the
-service horizon. Each lock lies below the confirmation of its writing read; each pair of reads,
-regular or optimistic, gives comparable locks (`regular_written_comparable`,
-`optimistic_regular_comparable`, `optimistic_optimistic_comparable`; two optimistic writers write
-fast locks, which are joint locks). The floor `σ` starts after the GST. The locks may be held,
-and their regular reads made, after `z`. -/
+service horizon, by `written_comparable` on their writing reads. Two optimistic writers write fast
+locks, which are joint locks. The floor `σ` starts after the GST. The locks may be held, and their
+regular reads made, after `z`. -/
 theorem sourceLocks_sameSlot (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} {σ : Nat} (hR : RegularRelayed r g z)
-    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (hE : HonestEmitsOnce r)
+    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (_hE : HonestEmitsOnce r)
     (hg : g ≤ 4 * r.1.ΔAC * σ) :
     ∀ l₁ n₁ l₂ n₂, SourceLock r σ l₁ n₁ → SourceLock r σ l₂ n₂ → l₁.slot = l₂.slot →
       4 * r.1.ΔAC * l₁.slot + 3 * r.1.ΔAC ≤ z → NodesComparable r l₁.target l₂.target := by
@@ -391,21 +284,11 @@ theorem sourceLocks_sameSlot (hv : (epbsSystem ep V).Valid r)
     have hΔ : (0 : Time) ≤ 4 * r.1.ΔAC := Int.mul_nonneg (by decide) r.1.ΔAC_pos.le
     exact hg.trans (mul_le_mul_of_nonneg_left hσ hΔ)
   obtain ⟨v₁, j₁, q₁, x₁, hw₁, hko₁⟩ := sourceLock_writer hv h₁
-  obtain ⟨v₂, j₂, q₂, x₂, hw₂, hko₂⟩ := sourceLock_writer hv h₂
-  have kind : ∀ {l n v j q x}, WrittenBy r l n v j q x →
-      q.kind = .regular ∨ q.kind = .optimistic := by
-    intro l n v j q x hw
-    rcases Compat.confirms_iff.mp (writtenBy_iff.mp hw).2.2.2.2.2.2.1 with ⟨h, -⟩ | ⟨h, -⟩
-    · exact Or.inl h
-    · exact Or.inr h
-  rcases kind hw₁ with hk₁ | hk₁ <;> rcases kind hw₂ with hk₂ | hk₂
-  · exact regular_written_comparable hv hnc hR hw₁ hw₂ hk₁ hk₂ hs hgl hsz
-  · exact nodesComparable_iff.mpr (nodesComparable_iff.mp
-      (optimistic_regular_comparable hv hnc hO hw₂ hw₁ hk₂ hk₁ hs.symm (hs ▸ hgl)
-        (hs ▸ hsz))).symm
-  · exact optimistic_regular_comparable hv hnc hO hw₁ hw₂ hk₁ hk₂ hs hgl hsz
-  · exact optimistic_optimistic_comparable hv hnc hF hE hw₁ hw₂ hk₁ hk₂ hs h₁.slot_ge
-      (jointLock_slot_le_horizon hv (h₁.joint_of_fast (hko₁ hk₁)))
+  obtain ⟨v₂, j₂, q₂, x₂, hw₂, -⟩ := sourceLock_writer hv h₂
+  have r₂ : SlotRead r v₂ j₂ q₂ l₁.slot x₂ := hs ▸ hw₂.read
+  exact written_comparable hv hnc hw₁ hw₂ hs (hw₁.read.relayed hR hO r₂ hgl hsz)
+    (r₂.relayed hR hO hw₁.read hgl hsz) fun h _ => committeeHonestHalf_iff.mp hF _ h₁.slot_ge
+      (jointLock_slot_le_horizon hv (h₁.joint_of_fast (hko₁ h)))
 
 /-- **Joint locks of one slot are comparable** (`sourceLocks_sameSlot` on joint locks). -/
 theorem jointLocks_sameSlot (hv : (epbsSystem ep V).Valid r)

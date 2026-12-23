@@ -5,30 +5,16 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Co
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ProposalService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.WriterCompatible
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Restart
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.SlowStoredLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
-/-! # Clean slow sources and their votes, under growing faults
+/-! # A clean slow source and the later votes, under growing faults
 
-Comparisons of slow sources. Each writer is honest at its own write; its frame, pool and locks are
-read on the prefix through the write, and the comparisons of two writers of one label use the
-release service owed at each release.
+The writer is honest at its own write; its frame, pool and locks are read on the prefix through the
+write.
 
-* `ResetPremisesUpTo.result_source_compatible_at`: a result and a result or optimistic source of
-  one label are compatible;
-* `ResetPremisesUpTo.sources_same_label_compatible_at`: any two such sources of one label are;
 * `ResetPremisesUpTo.slow_source_votes_before_at`: a clean slow source is extended by every later
   vote through the horizon (the latest-result induction on its result); a later voter's live
   stored locks of labels up to the source's are compatible with it. -/
@@ -41,56 +27,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {hold : Time}
-
-/-- **A result and a result or optimistic source of one label are compatible**, for writers
-honest at their writes by `b`, past `c_z`. -/
-theorem result_source_compatible_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y : Fin sp.n} {r q s : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time q))
-    {C D : AC.Blk sp.n (List (FG.Att sp.n))} {CV DV : Set (Vote sp.n)}
-    (hR : AC.ResultAt tr.projAC x r s C CV)
-    (hD : AC.ResultAt tr.projAC y q s D DV ∨ AC.OptimisticLockAt tr.projAC y q s D DV)
-    (hrb : tr.time r ≤ b) (hqb : tr.time q ≤ b) (hts : cutZ sp.toParams g ≤ sp.ts s) :
-    Compatible (tr.HonestBlocksAt H) C D := by
-  have hm := hp.run.time_mono
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  have hsvc := hp.sync.ac_service_at hp.run (lo := g) (hi := b) le_rfl
-  have hgs : g ≤ sp.ts s := by
-    have := ProtocolBlocks.lt_cutZ sp g
-    have := AC.le_gbar g
-    have := sp.toParams.hΔ
-    linarith
-  have hreset : ∀ {z q}, z ∈ H (tr.time q) → tr.time q ≤ b → ∀ c ≤ q,
-      tr.projAC.RestartAt z c → tr.time c ≤ sp.ts s := by
-    intro z q hz hqb c hcq hrest
-    apply (hp.restart_le_before_at (hp.run.antitone (hm hcq) hz)
-      (Compose.projAC_restartAt.mp hrest) ((hm hcq).trans hqb)).trans
-    have hh := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hts)
-    exact (AC.ts_le_iff sp).mpr (by clear * - hh; omega)
-  rcases hD with hD | hD
-  · exact AC.Growing.result_result_compatible_window_before_at hac hsvc hgs hx hy hR hD hrb hqb
-      (hreset hx hrb) (hreset hy hqb)
-  · exact AC.Growing.result_optimistic_compatible_window_before_at hac hsvc hgs hx hy hR hD
-      hrb hqb (hreset hx hrb)
-      (fun v hv => hp.committeeFacts.hP.1 _ x hx r (fun _ hk => hm hk.le) s v hv)
-      (hp.committeeFacts.hsize s)
-
-/-- **Two result or optimistic sources of one label are compatible**, for writers honest at their
-writes by `b`, past `c_z`. -/
-theorem sources_same_label_compatible_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y : Fin sp.n} {r q s : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time q))
-    {C D : AC.Blk sp.n (List (FG.Att sp.n))} {CV DV : Set (Vote sp.n)}
-    (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)
-    (hD : AC.ResultAt tr.projAC y q s D DV ∨ AC.OptimisticLockAt tr.projAC y q s D DV)
-    (hrb : tr.time r ≤ b) (hqb : tr.time q ≤ b) (hts : cutZ sp.toParams g ≤ sp.ts s) :
-    Compatible (tr.HonestBlocksAt H) C D := by
-  rcases hC with hC | hC
-  · exact hp.result_source_compatible_at hx hy hC hD hrb hqb hts
-  rcases hD with hD | hD
-  · exact (hp.result_source_compatible_at hy hx hD (Or.inr hC) hqb hrb hts).symm
-  · exact hp.optimistic_sources_compatible_at hx hy hrb hqb
-      (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hC hD
 
 /-- **A clean slow source is extended by every later vote** of a node honest at it, through the
 horizon: the latest-result induction on the source's result. -/
@@ -130,7 +66,7 @@ theorem slow_source_votes_before_at {cm : Time → Finset (Fin sp.n)}
     exact AC.Growing.slow_stored_locks_of_same_label
       (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl) hx hy hslow hrb hib
       (hfirst.symm.trans hsl).le fun n hn hns q R RV hxq hqb hR k O CV hyk hkb hO =>
-        hp.result_source_compatible_at hxq hyk hR hO hqb hkb
+        hp.sources_same_label_compatible_at hxq hyk (.inl hR) hO hqb hkb
           (hp.clean_window_timing_at hs n (by omega))
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
