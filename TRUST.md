@@ -75,8 +75,8 @@ An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynas
 node and says a few things more about blocks. It lies in the untrusted `Milestones` folders of the two instances and is
 proved but not certified: check.sh step 3b gates its axioms.
 
-**Chain shapes are part of the proofs, not of the claim.** The proof of `GoldilocksCorrect` goes through two statements that
-are proved and pinned but not certified: `MeetsObligations` (`Instances/Goldilocks/Milestones/Statements/Obligations.lean`),
+**Chain shapes are part of the proofs, not of the claim.** The proof of the sleepy and healthy guarantees of
+`GoldilocksCorrect` goes through two statements that are proved and pinned but not certified: `MeetsObligations` (`Instances/Goldilocks/Milestones/Statements/Obligations.lean`),
 which says that the node, written as a chain shape, meets a list of obligations, and the generic `ObligationsSufficient`,
 which says that every such shape is correct in the older system-level sense of `CorrectProtocol`. `GoldilocksCorrect` states
 correctness directly, and the comparator checks its whole proof, so a reader of it needs to check neither.

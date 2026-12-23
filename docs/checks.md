@@ -219,7 +219,7 @@ Spec drift is checked by the snapshot diff, committed with each change.
   outside that surface; their names and propositions are preserved and audited through the test root.
   The simulation interface and canonical trace construction (`Lemmas/Simulation/{Interface,TraceDefs}`)
   likewise live in non-exposed Lemmas leaves; they remain dependencies of Solution's proof and its axiom audit, not
-  of the certified endpoint statement. The shape in AsChainShape and the obligations statement stay protected.
+  of the certified statements.
   `check-boundaries.py` fails if a `protected` layer's module is not in it or a trusted
   layer's module is. Like the Spec snapshot, it fails step 4 on any drift (a changed definition body or type, an
   added or removed constant, the pins/options header) until `--update-snapshot` regenerates it and the diff is

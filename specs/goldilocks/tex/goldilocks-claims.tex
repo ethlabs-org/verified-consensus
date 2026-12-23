@@ -132,7 +132,8 @@ $\theta=\tfrac12$, $\beta=\tfrac13$, $\beta_K=\tfrac12$
 (\texttt{OptimalFaultTolerance}).  The rows it certifies, among
 them healed safety, finality liveness after GST and outage persistence,
 are stated in \S\ref{sec:certified-rows}, and its numbers in
-\S\ref{sec:obligations}.  Its proof goes through the endpoint
+\S\ref{sec:obligations}.  The proof of its sleepy and healthy
+guarantees goes through the endpoint
 \texttt{MeetsObligations} (consensus-lean
 \texttt{Milestones/Statements/Obligations}, proved by
 \texttt{meets\_obligations}, not certified): the node, written as a chain
@@ -2211,7 +2212,7 @@ separate recovery obligation; the settled-phase restriction is unchanged.
 
 \begin{sloppypar}
 The obligations target is the endpoint of \S\ref{sec:obligations}, proved in
-Lean.  The rows it certifies are stated in \S\ref{sec:certified-rows}.
+Lean.  The rows certified by the headline are stated in \S\ref{sec:certified-rows}.
 The table below lists one node per row of the archived
 \texttt{GoldilocksTarget}.  R.2, R.7 and R.8 are live node statements,
 proved in Lean; R.1 is retired as a node statement, and its finite form is a
@@ -2461,8 +2462,8 @@ regimes occur.
 proof (\texttt{Obligations.Growing.meetsObligations\_growing} with
 \texttt{ShapeObligations.correct}); there is no paper proof in this
 repository, and the archived R.3--R.5 node statements and OC are not its
-route.  Row~1 is proved through the endpoint's slashing-protection
-obligation (\texttt{GuardIdleAlways}, proved by \texttt{Simulation.guardIdle}
+route.  Row~1 is proved from slashing protection
+(\texttt{GuardIdleAlways}, proved by \texttt{Simulation.guardIdle}
 from G0.5) and also maps to R.7.  Rows 2--4, 7 and 8 map to R.7, R.8, R.1 and R.2
 (\S\ref{sec:lean-status}).
 \end{sloppypar}
@@ -2612,7 +2613,7 @@ without OC.
 \subsection*{O.1: recovery after GST}
 
 O.1 was the premise that the archived R.4 node statement needed; it is not
-a premise of the proved endpoint (\S\ref{sec:obligations}), which certifies
+a premise of the proved endpoint (\S\ref{sec:obligations}); the headline certifies
 finality liveness after GST under the contract's four-anchor pattern without
 it (\S\ref{sec:certified-rows}, row~5).  Its target (below) has no fixed
 statement for the contract's regime.  What is fixed is the

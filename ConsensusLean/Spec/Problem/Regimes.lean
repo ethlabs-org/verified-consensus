@@ -70,7 +70,7 @@ structure Params (Idx : Type) where
   Outage participation uses catch-up `max cDur (η·ΔAC − 1)`, independently of readers. -/
   η : Nat
   /-- Outage recovery delay: protection holds for every ready reader from
-  `b₁ + recovery·ΔAC` (`Behaviour.persists`). -/
+  `b₁ + recovery·ΔAC` (`SleepyRun.persists`). -/
   recovery : Nat
   /-- Heal point per capability and index (`healFrom`). -/
   heal : Capability → Idx → Nat

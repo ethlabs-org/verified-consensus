@@ -194,13 +194,12 @@ that a claim or regime evaluates.
   needs a fixed fraction of the validators awake is not dynamically
   available.
 
-For shape protocols, `ShapeObligations.correct` (L2) proves all three parts. The correct
-protocols we accept are
+For shape protocols, `ShapeObligations.correct` (L2) proves all three parts. For them it gives
 `CorrectProtocol (sysOf O (compiled F) V) (shapeProgress F V) K`, for every finite `V`.
 
 ### The property table (`Behaviour`)
 
-Notation (the `System` accessors of `Regimes.lean`, and `lat` of `Milestones/CorrectProtocol.lean`): `c = cDur = catchUp·ΔAC`;
+Notation (the `System` accessors of `Milestones/System.lean`, and `lat` of `Milestones/CorrectProtocol.lean`): `c = cDur = catchUp·ΔAC`;
 `heal(cap,i,g) = max g 0 + heal cap i·ΔAC`; `ready(g) = max g 0 + c + 1`;
 `lat = latency cap i·ΔAC`;
 `prog[a,b]` = the progress requirement of `cap` at index `i` on `[a, b]`;
@@ -476,6 +475,8 @@ selections are nonempty when there is a validator (`VoteBinding.committeeSize_po
 
 ### The progress slot
 
+This section is about the older system-level definition.
+
 Leader-based progress ("an honest ready proposer in every `k` slots") cannot
 be stated over the environment alone, so L0 keeps it abstract:
 
@@ -553,6 +554,12 @@ liveness claim still hold. Gaps without slack at every index are rejected
 
 ### What an instance supplies
 
+A certified protocol supplies a `ProtocolFamily`, its `Leaders`, its `Advert` (the numbers and leader patterns) and the
+function `txs`, which lists the transactions of an object. `AlwaysCorrect`, `SleepyCorrect` and `HealthyCorrect` are
+stated over these.
+
+The rest of this section is about the older system-level definition. For it, an instance supplies:
+
 1. A **schema** `OutputSchema`: which outputs serve the `available`,
    `stable` and `final` capabilities (aliasing allowed; see Scope). It must
    satisfy `Serves`: a final output, or an available one.
@@ -567,7 +574,9 @@ author, schedule or evidence collector.
 
 ### What L0 checks and what L1 proves
 
-`CorrectProtocol S X K` is **the** definition for the systems of the model,
+This section is about the older system-level definition.
+
+`CorrectProtocol S X K` is the older, system-level definition, for the systems of the model,
 `S = sysOf O (compiled F) V`. For an arbitrary L0 system it is a property of
 an abstraction that L0 trusts. L0 alone checks the property table, the
 regimes, the network rule, the numbers' range, adequacy (coverage of every

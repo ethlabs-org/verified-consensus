@@ -6,12 +6,12 @@ public import ConsensusLean.Instances.Goldilocks.Family
 
 /-! # Goldilocks is correct: the certified statements
 
-`GoldilocksCorrect` and `GoldilocksRegimesOccur` are the two Goldilocks statements that the
-comparator certifies (`Challenge.lean`). `GoldilocksCorrect` gives guarantees on each run that
-follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` requires witness runs for each regime
-(`Spec/Occurs`). Both concern `goldilocksFamily S` (`Family.lean`) for every setup `S` with the
-stock FG quorum rule. `GoldilocksCorrect` gives its always guarantees without `A`; its sleepy and
-healthy guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
+`GoldilocksCorrect` and `GoldilocksRegimesOccur` are the two Goldilocks statements with a fixed
+validator set that the comparator certifies (`Challenge.lean`). `GoldilocksCorrect` gives guarantees
+on each run that follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` requires witness runs
+for each regime (`Spec/Occurs`). Both concern `goldilocksFamily S` (`Family.lean`) for every setup
+`S` with the stock FG quorum rule. `GoldilocksCorrect` gives its always guarantees without `A`; its
+sleepy and healthy guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
 `GoldilocksRegimesOccur` requires witnesses for each such `A` when the validator population
 satisfies `Params.Room`. Each number of `goldilocksAdvert A` is a closed formula in the protocol
 parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the release gap `R`,

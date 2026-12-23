@@ -36,8 +36,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
 ## Correctness and the review statements
 
-- **A correct protocol is a fixed property table.** The generic layers define a correct protocol
-  (`CorrectProtocol`) as a fixed table of properties, each with a fixed regime; an instance supplies only numbers.
+- **A correct protocol is a fixed property table.** `Spec/Correct` defines a correct protocol
+  as a fixed set of guarantees, each with a fixed regime; an instance supplies only numbers.
   The precise protocol properties live in the instance's statements. Reason: a reviewer reads one definition for
   every protocol, and an instance cannot tailor what "correct" means to what it can prove.
 - **The headlines are stated on single runs**, in three groups by what each guarantee assumes: always, sleepy and
@@ -1027,7 +1027,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   form one unprotected `Examples` layer. Reason: they are demonstrations of `Shape` (contract values with fit and
   tolerance proofs), not protocol instances, and no Challenge or comparator statement reaches them (a compiled
   inventory finds all their declarations outside the statement and proof closures of the roots).
-  `Blocks.Pattern.range` and the `Recurrence.BadSlotSlack` decidability instance stay in `Spec/Blocks/Progress`,
+  `Blocks.Pattern.range` and the `Recurrence.BadSlotSlack` decidability instance are in `Milestones/Progress`,
   since `Lemmas/Blocks/Facts` and the tests use them too.
 - **As much as possible stays off the trusted surface**: a definition that no Challenge statement needs moves to an
   untrusted layer, keeping its name and body.

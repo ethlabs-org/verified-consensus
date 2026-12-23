@@ -19,8 +19,8 @@ are in `AGENTS.md` and apply to everyone. The layout and its import rules are in
 
 A milestone statement is a `Prop` in `ConsensusLean/Milestones/<M>.lean` (generic) or
 `ConsensusLean/Instances/<P>/Statements/<M>.lean` (instance, with one bundled parameter structure). It imports
-only Core and Spec (an instance's also its own Spec and, once it exists,
-`AsChainShape`; `scripts/boundaries.toml` is authoritative), so nothing proof-side changes how it
+only Core and Spec (an instance's also its own Spec;
+`scripts/boundaries.toml` is authoritative), so nothing proof-side changes how it
 elaborates. Only what a reader must judge is in the instance `Statements/` folders: the Challenge statements, the
 definitions they use, and the headline of a protocol that is not certified yet (`docs/decisions.md` §"Trusted surface and
 Challenge scope"). A Goldilocks milestone that is only a means to a headline is stated in the untrusted
