@@ -1,5 +1,8 @@
 # Paths are relative to ConsensusLean/Instances/Goldilocks/, or to the rule's own `base`. Each rule lists its
 # contract laws explicitly: importing a module alone is not a direct law use.
+# `users` lists the library files outside the owners that may open the rule. `rule-leaks.py --gate` fails on any other
+# file, and on a listed file that no longer opens it. With `laws_open`, a use of the rule's laws counts too: for a
+# step principle such as `recordOwn_ind`, each use depends on what the handler does.
 base = "ConsensusLean/Instances/Goldilocks"
 
 [rules.acProposal]
@@ -14,6 +17,7 @@ lemmas = ["Consensus.Goldilocks.AC.acProposal_state", "Consensus.Goldilocks.AC.a
  "Consensus.Goldilocks.AC.acProposal_mayVote", "Consensus.Goldilocks.AC.acProposal_pool",
  "Consensus.Goldilocks.AC.acProposal_voteStamp", "Consensus.Goldilocks.AC.acProposal_vote_fields",
  "Consensus.Goldilocks.AC.acProposal_latestConfirmed", "Consensus.Goldilocks.AC.acProposal_joined_post"]
+users = ["Lemmas/Healing/AC/ProposalCore.lean"]
 
 [rules.acOnBlock]
 name = "Consensus.Goldilocks.AC.acOnBlock"
@@ -39,6 +43,7 @@ spec = "Spec/AC/Actions.lean"
 contract = "Lemmas/AC/Contract/Actions"
 owners = ["Lemmas/AC/HandlerFields.lean"]
 lemmas = ["Consensus.Goldilocks.AC.acToFG_state", "Consensus.Goldilocks.AC.acToFG_result"]
+users = ["Lemmas/Healing/Outcome/Supplier.lean"]
 
 [rules."Node.acProposal"]
 name = "Consensus.Goldilocks.Node.acProposal"
@@ -59,6 +64,7 @@ contract = "Lemmas/AC/Contract/Frame"
 owners = ["Lemmas/FGStore/Frame.lean"]
 lemmas = ["Consensus.Goldilocks.Frame.mem_viableTree_iff", "Consensus.Goldilocks.Frame.viableTree_subset",
  "Consensus.Goldilocks.Frame.viableTree_witness"]
+users = []
 
 [rules.viableAncestor]
 name = "Consensus.Goldilocks.Frame.viableAncestor"
@@ -67,12 +73,14 @@ contract = "Lemmas/AC/Contract/Frame"
 owners = ["Lemmas/AC/Basic.lean"]
 lemmas = ["Consensus.Goldilocks.AC.viableAncestor_spec", "Consensus.Goldilocks.AC.viableAncestor_self",
  "Consensus.Goldilocks.Frame.viableAncestor_self_of_candidate"]
+users = ["ConsensusLean/ProtocolBlocks/Lemmas/Frame/Viability.lean"]
 
 [rules.isViableAncestor]
 name = "Consensus.Goldilocks.Frame.IsViableAncestor"
 spec = "Spec/Frame.lean"
 contract = "Lemmas/AC/Contract/Frame"
 lemmas = ["Consensus.Goldilocks.Frame.isViableAncestor_iff"]
+users = []
 
 [rules.getAnchor]
 name = "Consensus.Goldilocks.AC.getAnchor"
@@ -88,6 +96,7 @@ name = "Consensus.Goldilocks.AC.getHead"
 spec = "Spec/AC/ForkChoice.lean"
 contract = "Lemmas/AC/Contract/Locks"
 lemmas = ["Consensus.Goldilocks.AC.getHead_eq_ghost", "Consensus.Goldilocks.AC.getHead_mem_of_finalized_mem"]
+users = []
 
 [rules.unlock]
 name = "Consensus.Goldilocks.AC.unlock"
@@ -102,6 +111,7 @@ spec = "Spec/Frame.lean"
 contract = "Lemmas/AC/Contract/Frame"
 owners = ["Lemmas/FGStore/Frame.lean"]
 construction = true
+users = ["Spec/FG/Store/View.lean"]
 
 [rules.tryVote]
 name = "Consensus.Goldilocks.AC.tryVote"
@@ -109,6 +119,7 @@ spec = "Spec/AC/Actions.lean"
 contract = "Lemmas/AC/Contract/Actions"
 owners = ["Lemmas/AC/HandlerFields.lean"]
 lemmas = ["Consensus.Goldilocks.AC.tryVote_state"]
+users = ["Lemmas/AC/TryVote.lean"]
 
 [rules.admitVote]
 name = "Consensus.Goldilocks.AC.admitVote"
@@ -139,27 +150,55 @@ contract = "Lemmas/AC/Contract/Restart"
 owners = ["Lemmas/AC/Restart.lean", "Lemmas/AC/RestartStamp.lean"]
 lemmas = ["Consensus.Goldilocks.AC.acRestart_state", "Consensus.Goldilocks.AC.acRestart_emissions_eq",
  "Consensus.Goldilocks.AC.acRestart_keeps"]
+users = []
 
 [rules.optimisticConfirmation]
 name = "Consensus.Goldilocks.AC.optimisticConfirmation"
 spec = "Spec/AC/Confirmation.lean"
 contract = "Lemmas/AC/Contract/Confirmation"
 owners = ["Lemmas/AC/HandlerFields.lean", "Lemmas/AC/LockStore/Inv.lean"]
+users = ["Lemmas/AC/Contract/Actions.lean"]
 
 # ePBS: how a node records an object it released itself. `recordOwn_ind` and `recordOwnLog_ind` are its step principles.
 [rules."ePBS.recordOwn"]
 base = "ConsensusLean/Instances/EpbsGoldilocks"
 name = "Consensus.EpbsGoldilocks.Family.recordOwn"
 spec = "Spec/Family.lean"
-owners = ["Milestones/Spec/CallLog.lean", "Lemmas/AC/CallFields.lean"]
+owners = ["Milestones/Spec/CallLog.lean", "Lemmas/AC/CallFields.lean", "Lemmas/NodeStep.lean"]
 lemmas = ["Consensus.EpbsGoldilocks.Family.recordOwn_ind", "Consensus.EpbsGoldilocks.Family.recordOwn_of_atTick"]
+laws_open = true
+users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/DeclCorrespondence.lean", "Lemmas/AC/LockRun.lean",
+ "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/OutboxShape.lean", "Lemmas/AC/OwnCarried.lean",
+ "Lemmas/AC/ProposalReadLocks.lean", "Lemmas/AC/RunInvariants.lean", "Lemmas/AC/SettledEvent.lean",
+ "Lemmas/AC/SettledForward.lean", "Lemmas/AC/SettledRecord.lean", "Lemmas/AC/SettledStep.lean",
+ "Lemmas/AC/SettledSuffix.lean", "Lemmas/AC/WrapStep.lean", "Lemmas/Adequate/Envelopes.lean",
+ "Lemmas/Adequate/Ptc.lean", "Lemmas/Adequate/Retained.lean", "Lemmas/Adequate/Service.lean",
+ "Lemmas/BuilderRelease.lean", "Lemmas/FGProjection/Blocked.lean", "Lemmas/FGProjection/TreeFrom.lean",
+ "Lemmas/FutureSlot.lean", "Lemmas/Healing/Compat/OwnEmission.lean", "Lemmas/Healing/Report/ClosePrefix.lean",
+ "Lemmas/Healing/Report/RegularRead.lean", "Lemmas/Healing/Reset/Progress.lean",
+ "Lemmas/Healing/Reset/ReportPair.lean", "Lemmas/Healthy/ReadCuts.lean", "Lemmas/LedgerPrefix.lean",
+ "Lemmas/Outage/Timing.lean", "Lemmas/OwnHeadProvenance.lean", "Lemmas/ProposerTally.lean",
+ "Lemmas/Provenance/Held.lean", "Lemmas/Provenance/Tick.lean", "Lemmas/Service/AttsSeen.lean",
+ "Lemmas/Service/BlockSlots.lean", "Lemmas/Service/Carried.lean", "Lemmas/Service/MsgPublish.lean",
+ "Lemmas/Service/OffersBacked.lean", "Lemmas/Service/PendingRun.lean", "Lemmas/Service/ReceiptFG.lean",
+ "Lemmas/Service/RoleRun.lean", "Lemmas/Service/Tracked.lean", "Lemmas/Service/TreeConsistent.lean",
+ "Lemmas/Service/TreeWrapped.lean", "Lemmas/SleepyRows/Proposal.lean", "Lemmas/SleepyRows/SeenKnown.lean",
+ "Lemmas/SleepyRows/Tick.lean", "Lemmas/Transfer/Refined.lean", "Proofs/Always/Bids.lean"]
 
 [rules."ePBS.recordOwnLog"]
 base = "ConsensusLean/Instances/EpbsGoldilocks"
 name = "Consensus.EpbsGoldilocks.CallLog.recordOwnLog"
 spec = "Milestones/Spec/CallLog.lean"
-owners = ["Lemmas/CallLogFold.lean"]
+owners = ["Lemmas/CallLogFold.lean", "Lemmas/EventInd.lean"]
 lemmas = ["Consensus.EpbsGoldilocks.CallLog.recordOwnLog_ind"]
+laws_open = true
+users = ["Lemmas/Healing/Compat/RecordWriter.lean", "Lemmas/Healing/HeadRelayFrame.lean",
+ "Lemmas/Healing/Outcome/CallReplay.lean", "Lemmas/Healing/PtcRelayFrame.lean", "Lemmas/Healing/Report/Frame.lean",
+ "Lemmas/Healing/Reset/AcceptTime.lean", "Lemmas/Healing/Reset/CallStore.lean",
+ "Lemmas/Healing/Reset/ProposalCall.lean", "Lemmas/Healing/Reset/ReportPair.lean",
+ "Lemmas/Healthy/RegularTallyNative.lean", "Lemmas/LogChain.lean", "Lemmas/Service/CallSlot.lean",
+ "Lemmas/Service/MsgPublish.lean", "Lemmas/Service/OwnBlock.lean", "Lemmas/Service/SlotStartOwn.lean",
+ "Lemmas/Service/TickHeadCalls.lean", "Lemmas/Sleepy/Invariant.lean"]
 
 # Known homonyms, for name resolution only; these get no report rows.
 [names]

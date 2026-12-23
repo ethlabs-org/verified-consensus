@@ -313,9 +313,13 @@ Run `python3 -I scripts/rule-leaks.py` (stdlib only, no build). Use `--json` for
 `--list <rule>` for one rule's paths and ambiguous sites, or `--root <checkout>` to scan another revision
 with the same `scripts/rule-contracts.toml`. Normal report runs do not gate findings;
 `--max-dependencies N` fails when any rule exceeds N direct library dependencies or has an
-ambiguous library reference. Step 0 with `--selftests`
-or `--full` runs `rule-leaks.py --selftest` against exact file verdicts in `scripts/fixtures/rule-leaks/`;
-only a fixture mismatch fails CI, not leaks in the project.
+ambiguous library reference.
+
+Step 0 runs `rule-leaks.py --gate`. For a rule with a `users` list in `rule-contracts.toml`, it fails when a
+library file outside the owners and the list opens the rule, and when a listed file no longer does. A new proof
+should use the lemmas about the rule instead: for `recordOwn`, `NodeStep` or `LogStep` (`docs/change-a-rule.md`).
+Step 0 with `--selftests` or `--full` also runs `rule-leaks.py --selftest` against exact file and gate verdicts in
+`scripts/fixtures/rule-leaks/`.
 
 The report counts modules once per column, separating `ConsensusLean` from `ConsensusLeanTest`. It
 excludes the rule's defining file, contract files and configured owner files. Body use is a lexical
