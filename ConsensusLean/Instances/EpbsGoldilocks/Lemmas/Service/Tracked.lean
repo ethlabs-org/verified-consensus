@@ -42,14 +42,14 @@ theorem Tracked.mono {x : Object p.n} {L U : Local ep p} (h : Tracked x L)
 /-- Every step of the node keeps a tracked item tracked, since a queued item is not of a later slot
 than the clock. -/
 theorem tracked_inv {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) :
-    LocalInv (ep := ep) (p := p) (fun _ => True) fun L => SlotBound L ∧ Tracked x L where
+    DutyInv (ep := ep) (p := p) AnyObj fun L => SlotBound L ∧ Tracked x L where
+  own s h := ⟨slotBound_inv.own s h.1, by cases s <;> exact h.2⟩
   step {L U} s h := by
     classical
     refine ⟨slotBound_inv.step s h.1, ?_⟩
     cases s with
-    | quiet | relay | publish | envelope => exact h.2
     | defer o ds pd _ _ hpd => exact h.2.mono (fun _ h => h) fun q hq => (hpd q).mpr (.inl hq)
-    | take o pd _ _ _ keep =>
+    | take o _ pd _ _ _ keep =>
       rcases h.2 with h | ⟨ds, h⟩
       · exact .inl (List.mem_cons_of_mem _ h)
       · exact (keep _ h).elim (fun h => .inr ⟨ds, h⟩) fun h => .inl (h ▸ List.mem_cons_self)
@@ -66,6 +66,7 @@ theorem tracked_inv {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) :
         · cases hx.symm.trans hv
         · exact absurd ((slotBound_iff L).mp h.1 _ h' j hj) (not_le.mpr hlt)
       · exact .inr ⟨ds, (List.mem_erase_of_ne he).mpr h'⟩
+    | _ => exact h.2
   pending _ _ _ := trivial
 
 /-- **Ingesting an item that is not of a future slot tracks it.** -/
@@ -99,14 +100,14 @@ theorem tracked_process_part {L : Local ep p} (hb : SlotBound L) {o x : Object p
     | nil => exact fun _ _ _ h => h.resolve_left List.not_mem_nil
     | cons y l ih =>
       intro U hU ht hm
-      have step {I : Local ep p → Prop} (hI : LocalInv (fun _ => True) I)
+      have step {I : Local ep p → Prop} (hI : LocalInv AnyObj I)
           (h : I (Family.ingest U y ds)) :=
         hI.retry (Family.release (Family.ingest U y ds)).pending.length (hI.release h)
-      refine ih _ (step slotBound_inv (slotBound_inv.ingest hU trivial ds))
+      refine ih _ (step slotBound_inv.toLocalInv (slotBound_inv.ingest hU trivial))
         (((retry_seen_sub_time _ _).2.trans
           ((release_time _).trans (ingest_time _ _ _))).trans ht) ?_
       have track (h : Tracked x (Family.ingest U y ds)) :=
-        (step (tracked_inv hx) ⟨slotBound_inv.ingest hU trivial ds, h⟩).2
+        (step (tracked_inv hx).toLocalInv ⟨slotBound_inv.ingest hU trivial, h⟩).2
       rcases hm with hm | hm
       · rcases List.mem_cons.mp hm with rfl | hm
         · refine .inr (track (tracked_ingest_self U hx ?_ ds))
@@ -117,7 +118,7 @@ theorem tracked_process_part {L : Local ep p} (hb : SlotBound L) {o x : Object p
             rw [ht] at hlt
             exact absurd hslot (not_le.mpr hlt)
         · exact .inl hm
-      · exact .inr (track ((tracked_inv hx).ingest ⟨hU, hm⟩ trivial ds).2)
+      · exact .inr (track ((tracked_inv hx).ingest ⟨hU, hm⟩ trivial).2)
   exact main _ _ (slotBound_inv.note hb _ _) rfl (.inl (List.mem_reverse.mpr hxo))
 
 /-! ## Engine steps -/
@@ -133,7 +134,7 @@ def TrackQ (x : Object (Model.pubOf E).n) (t : Time) (L : Local ep (Model.pubOf 
 theorem TrackQ.recordOwn {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     (hx : x.msg = .item i) {t : Time} {L : Local ep (Model.pubOf E)} (h : TrackQ x t L) (o ds) :
     TrackQ x t (Family.recordOwn L o ds) :=
-  ⟨(recordOwn_time L o ds).trans h.1, (tracked_inv hx).recordOwn h.2 trivial ds⟩
+  ⟨(recordOwn_time L o ds).trans h.1, (tracked_inv hx).recordOwn h.2 trivial⟩
 
 theorem TrackQ.act {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     (hx : x.msg = .item i) {t : Time} {L : Local ep (Model.pubOf E)} (h : TrackQ x t L)

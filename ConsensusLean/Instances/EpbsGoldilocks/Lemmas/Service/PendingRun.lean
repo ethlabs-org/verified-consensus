@@ -448,23 +448,18 @@ theorem SlotBound.of_eq {L U : Local ep p} (h : SlotBound L) (hq : U.pending = L
   h.of_sub (hq ▸ List.Subset.refl _) (ht ▸ le_rfl)
 
 /-- Every step of the node keeps `SlotBound`: an object of a later slot is not deferred. -/
-theorem slotBound_inv : LocalInv (ep := ep) (p := p) (fun _ => True) SlotBound where
-  step s h := by
-    classical
-    cases s with
-    | quiet | relay | publish | envelope => exact h
-    | defer o ds pd _ hd hpd =>
-      intro q hq i hi
-      rcases (hpd q).mp hq with hq | rfl
-      · exact h q hq i hi
-      · exact Nat.le_of_not_lt fun hlt => hd (.inr (.inr (.inr (.inr ⟨i, hi, hlt⟩))))
-    | drop e => exact h.of_sub List.erase_subset le_rfl
-    | take o pd _ _ hpd => exact h.of_sub hpd le_rfl
-  pending _ _ _ := trivial
+theorem slotBound_inv : DutyInv (ep := ep) (p := p) AnyObj SlotBound := by
+  classical
+  refine .of_queues (fun _ _ _ _ _ _ h => h) (fun _ hd hpd h q hq i hi => ?_)
+    (fun _ _ h => h.of_sub List.erase_subset le_rfl) (fun _ hpd _ h => h.of_sub hpd le_rfl)
+    (fun _ _ h => h) (fun _ _ _ h => h) (fun _ h => h) fun _ _ _ => trivial
+  rcases (hpd q).mp hq with hq | rfl
+  · exact h q hq i hi
+  · exact Nat.le_of_not_lt fun hlt => hd (.inr (.inr (.inr (.inr ⟨i, hi, hlt⟩))))
 
 theorem SlotBound.recordOwn {L : Local ep p} (h : SlotBound L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : SlotBound (Family.recordOwn L o ds) :=
-  slotBound_inv.recordOwn h trivial ds
+  slotBound_inv.recordOwn h trivial
 
 theorem SlotBound.act_receive {L : Local ep p} {t : Time} (hd : SlotBoundAt L t) :
     SlotBound (Family.act L (.receive t)).1 :=

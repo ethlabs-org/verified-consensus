@@ -72,24 +72,21 @@ theorem carriedSeen_publish {L : Local ep p} (h : CarriedSeen L) (origin : Optio
       · exact List.forall_mem_cons.mpr ⟨rfl, hW⟩
 
 /-- Every step of the node keeps `CarriedSeen`. -/
-private theorem carriedSeen_inv : LocalInv (ep := ep) (p := p) (fun _ => True) CarriedSeen where
-  step {L _} s h := by
-    cases s with
-    | quiet | defer | drop => exact h
-    | take o =>
+private theorem carriedSeen_inv : DutyInv (ep := ep) (p := p) AnyObj CarriedSeen :=
+  .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h)
+    (fun {L o _ _} _ _ _ h =>
       have hs : L.seen ⊆ o :: L.seen := List.subset_cons_self _ _
-      exact ⟨fun _ hx => hs (h.1 hx), fun c hc _ hx => hs (h.2.1 c hc hx),
-        fun f hf x hx => (h.2.2.1 f hf x hx).mono hs rfl, h.2.2.2⟩
-    | relay o r ho =>
-      exact ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (· ▸ ho) (h.1 ·), h.2⟩
-    | publish origin r ho => exact carriedSeen_publish h origin ho r
-    | envelope => exact ⟨h.1, List.forall_mem_append.mpr
-        ⟨h.2.1, List.forall_mem_singleton.mpr (List.nil_subset _)⟩, h.2.2⟩
-  pending _ _ _ := trivial
+      ⟨fun _ hx => hs (h.1 hx), fun c hc _ hx => hs (h.2.1 c hc hx),
+        fun f hf x hx => (h.2.2.1 f hf x hx).mono hs rfl, h.2.2.2⟩)
+    (fun r ho h => ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (· ▸ ho) (h.1 ·), h.2⟩)
+    (fun origin r ho h => carriedSeen_publish h origin ho r)
+    (fun _ h => ⟨h.1, List.forall_mem_append.mpr
+      ⟨h.2.1, List.forall_mem_singleton.mpr (List.nil_subset _)⟩, h.2.2⟩)
+    fun _ _ _ => trivial
 
 theorem carriedSeen_recordOwn {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : CarriedSeen (recordOwn L o ds) :=
-  carriedSeen_inv.recordOwn h trivial ds
+  carriedSeen_inv.recordOwn h trivial
 
 /-- A duty keeps `CarriedSeen`, and its candidates carry only objects of the resulting `seen` or
 signed by the node, if a proposal carries only seen objects. -/
@@ -107,7 +104,7 @@ theorem carriedSeen_act {L : Local ep p} (h : CarriedSeen L) (d : Duty)
   · refine ⟨hU, fun c hc' x hx => ?_⟩
     rcases hd with ⟨s, rfl⟩ | hd
     · exact Or.inl (FGProjection.Calls.seen_act L _ (hc s rfl c hc' x hx))
-    · rw [LocalInv.own_carried hd c hc'] at hx
+    · rw [own_carried hd c hc'] at hx
       cases hx
 
 end Local

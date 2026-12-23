@@ -113,8 +113,10 @@ private theorem handle (h : LocalInv Ok I) {L : Local ep p} (hL : I L) {o : Obje
   have ho' : o ∈ S.seen := List.mem_cons_self
   rw [← CallLog.ingestLog_state _ o ds .restart]
   refine CallLog.ingestLog_cases (Q := fun U _ => I U) drop defer (fun hp => hR hp.toPassed)
-    (fun hp m hm ha hc r => h.step (.message {S with relay := r} (some o) m fun _ he => ?_) (hR hp r))
-    (fun hp a hm ha hw hc r => h.step (.attestation {S with relay := r} o a ho' hm ha hw hc) (hR hp r))
+    (fun hp m hm ha hc r =>
+      h.step (.message {S with relay := r} (some o) m fun _ he => ?_) (hR hp r))
+    (fun hp a hm ha hw hc r =>
+      h.step (.attestation {S with relay := r} o a ho' hm ha hw hc) (hR hp r))
     (fun hp B d hB hs r c v => ?_)
   · cases he; exact ⟨ho', hm, ha, hc⟩
   · let U := Family.publish (declared S d) (some o)
@@ -234,6 +236,43 @@ theorem act_state (h : DutyInv Ok I) (drain : ∀ U, I U → I {U with outbox :=
   · exact hU
 
 end DutyInv
+
+/-- **An invariant of the queues**, which ignores the stores and the payment and release records.
+Only a publication couples them: it queues what the calls `r` emit, whatever they are. -/
+theorem DutyInv.of_queues {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
+    (records : ∀ {L} node certificates reservations released offered releaseChecks, I L →
+      I {L with node, certificates, reservations, released, offered, releaseChecks})
+    (defer : ∀ {L o ds pd}, Ok o ds → ¬ Dropped L o →
+      (∀ e, e ∈ pd ↔ e ∈ L.pending ∨ e = (o, ds)) → I L → I {L with pending := pd})
+    (drop : ∀ {L} e, Dropped L e.1 → I L →
+      I (open Classical in {L with pending := L.pending.erase e}))
+    (take : ∀ {L o ds pd}, Ok o ds → pd ⊆ L.pending → (∀ e ∈ L.pending, e ∈ pd ∨ e.1 = o) → I L →
+      I {L with seen := o :: L.seen, pending := pd})
+    (relay : ∀ {L o} (r : Relayed L o), o ∈ L.seen → I L → I {L with relay := r})
+    (publish : ∀ {L} origin r, (∀ o, origin = some o → o ∈ L.seen) → I L → I (publish L origin r))
+    (envelope : ∀ {L} (e : Envelope p.n), I L →
+      I {L with outbox := L.outbox ++ [(.data (.ac (.envelope e)), [])]})
+    (pending : ∀ {L}, I L → ∀ e ∈ L.pending, Ok e.1 e.2) : DutyInv Ok I where
+  step {L _} s hL := by
+    have node (st) : I {L with node := st} := records st _ _ _ _ _ hL
+    cases s with
+    | quiet => exact records _ _ _ _ _ _ hL
+    | receipts | attestation => exact node _
+    | defer o ds pd ho h hpd => exact defer ho h hpd hL
+    | drop e h => exact drop e h hL
+    | take o ds pd ho h hpd keep => exact take ho hpd keep hL
+    | relay o r ho => exact relay r ho hL
+    | message origin m h => exact publish origin _ (fun o ho => (h o ho).1) hL
+    | block o ds B d ho =>
+      exact publish (L := declared L d) (some o) _ (fun _ he => by cases he; exact ho) (node _)
+    | envelope e => exact envelope e hL
+  pending := pending
+  own {L _} s hL := by
+    have node (st) : I {L with node := st} := records st _ _ _ _ _ hL
+    cases s with
+    | tick t => exact publish none _ nofun hL
+    | proposal | toFG | record => exact node _
+    | offer => exact records _ _ _ _ _ _ hL
 
 /-- An invariant that the engine's updates keep too: draining the queues, starting a receive duty, a
 tick or a delivery, and a restart. `Ok` holds of the parts of an object with its own digests. -/

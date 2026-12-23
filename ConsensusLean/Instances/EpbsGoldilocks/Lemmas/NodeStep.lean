@@ -13,8 +13,8 @@ public section
 Whatever a node processes, and in whatever order, its finality store, available-chain state and
 signing record change only by the steps of `NodeStep`: an AC call, a block that it admits, an
 attestation, or a write to one of three AC fields that no call makes. An invariant of these three
-that every step keeps (`NodeInv`) holds at every cut of a run (`NodeInv.atCut`) and at every state
-inside an event (`NodeInv.reach`).
+that every step keeps (`NodeInv`) holds at every cut of a run (`NodeInv.stateBefore`) and at every
+state inside an event (`NodeInv.reach`).
 
 A proof that uses `NodeInv` does not mention the handlers (`ingest`, `retry`, `recordOwn`, `act`),
 so it does not depend on how a node queues, relays, retries or records objects. -/

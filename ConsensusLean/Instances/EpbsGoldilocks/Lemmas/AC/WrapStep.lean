@@ -244,30 +244,27 @@ theorem WQ.publish {L : Local ep p} (h : WQ k W0 R S F L) (origin : Option (Obje
     simp
 
 /-- Every step of the node keeps the invariant if the objects it handles are parts of `S`. -/
-private theorem wq_inv : LocalInv (ep := ep) (InCl S) (WQ k W0 R S F) where
-  step {L _} s h := by
-    classical
-    have sub {pd} (hs : pd ⊆ L.pending) :
-        ∀ e ∈ pd ++ L.inbox, e ∈ L.pending ++ L.inbox ∨ InCl S e.1 :=
-      fun e he => .inl ((List.mem_append.mp he).elim (List.mem_append_left _ <| hs ·)
-        (List.mem_append_right _))
-    cases s with
-    | quiet | relay | envelope => exact h.same rfl rfl rfl rfl rfl rfl
-    | defer o ds pd ho _ hpd =>
-      refine h.keep rfl (fun _ => .inl) (fun e he => ?_) rfl rfl
-      rcases List.mem_append.mp he with he | he
-      · exact ((hpd e).mp he).imp (List.mem_append_left _) fun he => by cases he; exact ho
-      · exact .inl (List.mem_append_right _ he)
-    | drop e => exact h.keep rfl (fun _ => .inl) (sub List.erase_subset) rfl rfl
-    | take o pd ho _ hpd =>
-      exact h.keep rfl (fun _ hz => (List.mem_cons.mp hz).elim (fun e => .inr (e ▸ ho)) .inl)
-        (sub hpd) rfl rfl
-    | publish origin r ho => exact h.publish origin (fun o hs => h.seen o (ho o hs)) r
-  pending h e he := h.queue e (List.mem_append_left _ he)
+private theorem wq_inv : DutyInv (ep := ep) (fun o _ => InCl S o) (WQ k W0 R S F) := by
+  classical
+  have sub {L : Local ep p} {pd} (hs : pd ⊆ L.pending) :
+      ∀ e ∈ pd ++ L.inbox, e ∈ L.pending ++ L.inbox ∨ InCl S e.1 :=
+    fun e he => .inl ((List.mem_append.mp he).elim (List.mem_append_left _ <| hs ·)
+      (List.mem_append_right _))
+  refine .of_queues (fun _ _ _ _ _ _ h => h.same rfl rfl rfl rfl rfl rfl)
+    (fun ho _ hpd h => h.keep rfl (fun _ => .inl) (fun e he => ?_) rfl rfl)
+    (fun _ _ h => h.keep rfl (fun _ => .inl) (sub List.erase_subset) rfl rfl)
+    (fun ho hpd _ h => h.keep rfl (fun _ hz => (List.mem_cons.mp hz).elim (fun e => .inr (e ▸ ho))
+      .inl) (sub hpd) rfl rfl) (fun _ _ h => h.same rfl rfl rfl rfl rfl rfl)
+    (fun origin r ho h => h.publish origin (fun o hs => h.seen o (ho o hs)) r)
+    (fun _ h => h.same rfl rfl rfl rfl rfl rfl)
+    (fun h e he => h.queue e (List.mem_append_left _ he))
+  rcases List.mem_append.mp he with he | he
+  · exact ((hpd e).mp he).imp (List.mem_append_left _) fun he => by cases he; exact ho
+  · exact .inl (List.mem_append_right _ he)
 
 theorem WQ.recordOwn {L : Local ep p} (h : WQ k W0 R S F L) {c : Object p.n} (hc : InCl S c)
     (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.recordOwn L c ds) :=
-  wq_inv.recordOwn h hc ds
+  wq_inv.recordOwn h hc
 
 /-- The output of a draining act: the forwards move in flight. -/
 theorem WQ.drain {U : Local ep p} (h : WQ k W0 R S [] U) :
@@ -330,7 +327,7 @@ theorem act_split (L : Local ep p) (d : Duty) :
 forwards, in flight. -/
 theorem WQ.act {L : Local ep p} (h : WQ k W0 R S [] L) (d : Duty) :
     WQ k W0 R S (actSplit L d).2 (act L d).1 := by
-  have own (hd : LocalInv.OwnDuty d) : WQ k W0 R S [] (Family.act L d).1 := wq_inv.own h hd
+  have own (hd : OwnDuty d) : WQ k W0 R S [] (Family.act L d).1 := wq_inv.ownDuty h hd
   cases d with
   | receive t =>
     have h₀ : WQ k W0 R S [] {L with time := t, inbox := []} := h.keep rfl (fun _ => .inl)
