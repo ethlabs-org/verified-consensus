@@ -46,133 +46,41 @@ theorem carriedSeen_iff (L : Local ep p) : CarriedSeen L ↔
       ∀ w ∈ L.wrappers, w.2.signer? = some L.key := Iff.rfl
 
 theorem Owned.mono {L U : Local ep p} {x : Object p.n} (h : Owned L x) (hs : L.seen ⊆ U.seen)
-    (hk : U.key = L.key) : Owned U x := by
-  rcases h with h | h
-  · exact Or.inl (hs h)
-  · exact Or.inr (hk ▸ h)
-
-theorem CarriedSeen.mono {L U : Local ep p} (h : CarriedSeen L) (hs : L.seen ⊆ U.seen)
-    (hk : U.key = L.key) (hr : U.relay = L.relay) (ho : U.outbox = L.outbox)
-    (hf : U.forwards = L.forwards) (hw : U.wrappers = L.wrappers) : CarriedSeen U := by
-  refine ⟨fun x hx => hs (h.1 (hr ▸ hx)), fun c hc x hx => hs (h.2.1 c (ho ▸ hc) hx),
-    fun f hf' x hx => (h.2.2.1 f (hf ▸ hf') x hx).mono hs hk, fun w hw' => ?_⟩
-  rw [hk]
-  exact h.2.2.2 w (hw ▸ hw')
-
-theorem CarriedSeen.of_eq {L U : Local ep p} (h : CarriedSeen L) (hs : U.seen = L.seen)
-    (hk : U.key = L.key) (hr : U.relay = L.relay) (ho : U.outbox = L.outbox)
-    (hf : U.forwards = L.forwards) (hw : U.wrappers = L.wrappers) : CarriedSeen U :=
-  h.mono (hs ▸ fun _ hx => hx) hk hr ho hf hw
-
-theorem carriedSeen_transition {L : Local ep p} (h : CarriedSeen L) (r) :
-    CarriedSeen (transition L r) := by
-  refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
-  rcases List.mem_append.mp hc with hc | hc
-  · exact h.2.1 c hc
-  · obtain ⟨cut, -, hc⟩ := List.mem_flatMap.mp hc
-    cases cut with
-    | fg => cases hc
-    | ac l =>
-      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
-      exact List.nil_subset _
-
-private theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] :
-    ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → (a, b) ∈ l
-  | [], _, _, h => by cases h
-  | (k, v) :: l, a, b, h => by
-    by_cases hk : a = k
-    · subst hk
-      simp only [List.lookup, beq_self_eq_true] at h
-      cases h
-      exact List.mem_cons_self
-    · have : (a == k) = false := beq_false_of_ne hk
-      simp only [List.lookup, this] at h
-      exact List.mem_cons_of_mem _ (mem_of_lookup l a b h)
-
-private theorem queueAccepted_owned (L : Local ep p) {o : Object p.n} (ho : o ∈ L.seen)
-    (W : List (Nat × Object p.n) × List (Forward p.n))
-    (hW : (∀ f ∈ W.2, ∀ x ∈ f.2.2, Owned L x) ∧ ∀ w ∈ W.1, w.2.signer? = some L.key)
-    (B : Beacon p.n) :
-    (∀ f ∈ (queueAccepted L o W B).2, ∀ x ∈ f.2.2, Owned L x) ∧
-      ∀ w ∈ (queueAccepted L o W B).1, w.2.signer? = some L.key := by
-  classical
-  unfold queueAccepted
-  dsimp only
-  split
-  · exact hW
-  · rename_i q hq
-    have hq' : ∀ x ∈ q.toList, x.signer? = some L.key := by
-      intro x hx
-      cases q with
-      | none => cases hx
-      | some x' =>
-        have hx' : x = x' := by simpa using hx
-        subst hx'
-        split at hq
-        · cases hq
-        · split at hq
-          · cases hq
-          · obtain ⟨v, hv, hvx⟩ := Option.map_eq_some_iff.mp hq
-            cases hvx
-            exact hW.2 _ (mem_of_lookup _ _ _ hv)
-    refine ⟨fun f hf x hx => ?_, fun w hw => ?_⟩
-    · rcases List.mem_append.mp hf with hf | hf
-      · exact hW.1 f hf x hx
-      · obtain rfl := List.mem_singleton.mp hf
-        rcases List.mem_append.mp hx with hx | hx
-        · exact Or.inr (hq' x hx)
-        · obtain rfl := List.mem_singleton.mp hx
-          exact Or.inl ho
-    · rcases List.mem_cons.mp hw with rfl | hw
-      · rfl
-      · exact hW.2 w hw
+    (hk : U.key = L.key) : Owned U x := h.imp (hs ·) (hk ▸ ·)
 
 /-- `publish` keeps `CarriedSeen` when its origin object is in `seen`. -/
 theorem carriedSeen_publish {L : Local ep p} (h : CarriedSeen L) (origin : Option (Object p.n))
     (ho : ∀ o ∈ origin, o ∈ L.seen) (r) : CarriedSeen (publish L origin r) := by
   classical
-  have ht := carriedSeen_transition h r
-  have hq : (∀ f ∈ (origin.elim (L.wrappers, L.forwards) fun o =>
-        (r.2.filterMap fun c => match c with
-          | .fg (.block B true) => some B
-          | _ => none).foldl (queueAccepted L o) (L.wrappers, L.forwards)).2,
-        ∀ x ∈ f.2.2, Owned L x) ∧
-      ∀ w ∈ (origin.elim (L.wrappers, L.forwards) fun o =>
-        (r.2.filterMap fun c => match c with
-          | .fg (.block B true) => some B
-          | _ => none).foldl (queueAccepted L o) (L.wrappers, L.forwards)).1,
-        w.2.signer? = some L.key := by
-    cases origin with
-    | none => exact ⟨h.2.2.1, h.2.2.2⟩
+  refine ⟨h.1, List.forall_mem_append.mpr ⟨h.2.1, fun c hc => ?_⟩,
+    (publish_closed L origin r (Owned L) (fun _ _ _ => Or.inr rfl)
+      (fun w hw => Or.inr (h.2.2.2 w hw)) h.2.2.1 (fun x hx => Or.inl (ho x hx))
+      (fun _ _ _ _ => Or.inr rfl)).2, ?_⟩
+  · obtain ⟨_ | l, -, hc⟩ := List.mem_flatMap.mp hc
+    · cases hc
+    · obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
+      exact List.nil_subset _
+  · cases origin with
+    | none => exact h.2.2.2
     | some o =>
-      have hos : o ∈ L.seen := ho o rfl
-      refine List.foldlRecOn (motive := fun (W : List (Nat × Object p.n) × List (Forward p.n)) =>
-        (∀ f ∈ W.2, ∀ x ∈ f.2.2, Owned L x) ∧
-        ∀ w ∈ W.1, w.2.signer? = some L.key) _ _ ⟨h.2.2.1, h.2.2.2⟩ ?_
-      intro W hW B _
-      exact queueAccepted_owned L hos W hW B
-  unfold publish
-  dsimp only
-  refine ⟨ht.1, ht.2.1, fun f hf x hx => ?_, hq.2⟩
-  rcases List.mem_append.mp hf with hf | hf
-  · exact hq.1 f hf x hx
-  · obtain ⟨m, -, hm⟩ := List.mem_filterMap.mp hf
-    obtain ⟨o', ho', rfl⟩ := Option.map_eq_some_iff.mp hm
-    obtain rfl := List.mem_singleton.mp hx
-    split at ho'
-    · cases ho'
-      exact Or.inr rfl
-    · exact Or.inl (ho _ ho')
+      refine List.foldlRecOn (motive := fun W : List (Nat × Object p.n) × List (Forward p.n) =>
+        ∀ w ∈ W.1, w.2.signer? = some L.key) _ _ h.2.2.2 fun W hW B _ => ?_
+      unfold queueAccepted
+      dsimp only
+      split
+      · exact hW
+      · exact List.forall_mem_cons.mpr ⟨rfl, hW⟩
 
 theorem carriedSeen_ingest {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : CarriedSeen (ingest L o ds) := by
   have hoS : o ∈ o :: L.seen := List.mem_cons_self
+  have hs : L.seen ⊆ o :: L.seen := List.subset_cons_self _ _
   have hS (r : Relayed L o) : CarriedSeen {L with seen := o :: L.seen, relay := r} :=
-    have hU : CarriedSeen {L with seen := o :: L.seen} :=
-      h.mono (fun _ h => List.mem_cons_of_mem _ h) rfl rfl rfl rfl rfl
-    ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (fun e => e ▸ hoS) (hU.1 ·), hU.2⟩
+    ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (· ▸ hoS) (hs <| h.1 ·),
+      fun c hc _ hx => hs (h.2.1 c hc hx),
+      fun f hf x hx => (h.2.2.1 f hf x hx).mono hs rfl, h.2.2.2⟩
   have hp : ∀ x ∈ some o, x ∈ o :: L.seen := fun x hx => Option.mem_some_iff.mp hx ▸ hoS
-  exact ingest_ind h (fun _ _ _ _ _ => h.of_eq rfl rfl rfl rfl rfl rfl) (fun _ => hS)
+  exact ingest_ind h (fun _ _ _ _ _ => h) (fun _ => hS)
     (fun _ m _ _ _ r => carriedSeen_publish (hS r) (some o) hp _) (fun _ _ _ _ _ _ r => hS r)
     (fun _ B d _ r c v =>
       have hW := carriedSeen_publish (L := declared {L with seen := o :: L.seen} d)
@@ -185,102 +93,50 @@ theorem carriedSeen_release {L : Local ep p} (h : CarriedSeen L) : CarriedSeen (
   dsimp only
   split
   · exact h
-  · refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
-    rcases List.mem_append.mp hc with hc | hc
-    · exact h.2.1 c hc
-    · obtain rfl := List.mem_singleton.mp hc
-      exact List.nil_subset _
+  · exact ⟨h.1, List.forall_mem_append.mpr
+      ⟨h.2.1, List.forall_mem_singleton.mpr (List.nil_subset _)⟩, h.2.2⟩
 
 theorem carriedSeen_retry (k : Nat) {L : Local ep p} (h : CarriedSeen L) :
-    CarriedSeen (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    rw [retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih (carriedSeen_release (carriedSeen_ingest
-        (L := {L with pending := L.pending.erase e}) (h.of_eq rfl rfl rfl rfl rfl rfl) _ _))
-
-theorem carriedSeen_process {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : CarriedSeen (process L o ds) := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := CarriedSeen) _ _
-    (h.of_eq rfl rfl rfl rfl rfl rfl : CarriedSeen (noteProposals L o.parts ds)) ?_
-  intro U hU x _
-  exact carriedSeen_retry _ (carriedSeen_release (carriedSeen_ingest hU x ds))
+    CarriedSeen (retry k L) :=
+  retry_ind (Q := CarriedSeen) (fun _ _ _ h => h) (fun _ o ds h => carriedSeen_ingest h o ds)
+    (fun _ => carriedSeen_release) k h
 
 theorem carriedSeen_recordOwn {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : CarriedSeen (recordOwn L o ds) :=
-  Family.recordOwn_ind
-    (carriedSeen_ingest (L := noteProposals L [o] ds) (h.of_eq rfl rfl rfl rfl rfl rfl) o ds)
-    (fun _ h => carriedSeen_release h) (fun k _ h => carriedSeen_retry k h)
-
-/-- What a duty hands to the engine carries only objects owned by the resulting node. -/
-def CandOwned (U : Local ep p) (cs : List (Candidate p.n)) : Prop :=
-  ∀ c ∈ cs, ∀ x ∈ c.2, Owned U x
+  Family.recordOwn_ind (carriedSeen_ingest (L := noteProposals L [o] ds) h o ds)
+    (fun _ => carriedSeen_release) (fun k _ => carriedSeen_retry k)
 
 /-- A duty keeps `CarriedSeen`, and its candidates carry only objects of the resulting `seen` or
 signed by the node, if a proposal carries only seen objects. -/
 theorem carriedSeen_act {L : Local ep p} (h : CarriedSeen L) (d : Duty)
     (hc : ∀ s, d = .propose s → ∀ c ∈ (act L d).2, ∀ x ∈ c.2, x ∈ L.seen) :
-    CarriedSeen (act L d).1 ∧ CandOwned (act L d).1 (act L d).2 := by
+    CarriedSeen (act L d).1 ∧ ∀ c ∈ (act L d).2, ∀ x ∈ c.2, Owned (act L d).1 x := by
   classical
-  have flush : ∀ {U : Local ep p}, CarriedSeen U →
+  have flush {U : Local ep p} (hU : CarriedSeen U) :
       CarriedSeen {U with outbox := [], forwards := []} ∧
-        CandOwned {U with outbox := [], forwards := []}
-          (U.outbox ++ U.forwards.map forwardCandidate) := by
-    intro U hU
-    refine ⟨⟨hU.1, fun _ hc => (by cases hc), fun _ hc => (by cases hc), hU.2.2.2⟩, ?_⟩
-    intro c hc x hx
-    rcases List.mem_append.mp hc with hc | hc
-    · exact Or.inl (hU.2.1 c hc hx)
-    · obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hc
-      rw [Family.forwardCandidate_carried] at hx
-      exact hU.2.2.1 _ hf x hx
-  have none_ok : ∀ {U : Local ep p}, CandOwned U [] := fun _ hc => (by cases hc)
+        ∀ c ∈ U.outbox ++ U.forwards.map forwardCandidate, ∀ x ∈ c.2, Owned U x := by
+    refine ⟨⟨hU.1, List.forall_mem_nil _, List.forall_mem_nil _, hU.2.2.2⟩,
+      List.forall_mem_append.mpr ⟨fun c hc x hx => Or.inl (hU.2.1 c hc hx),
+        List.forall_mem_map.mpr fun f hf x hx => hU.2.2.1 f hf x ?_⟩⟩
+    rwa [Family.forwardCandidate_carried] at hx
   cases d with
   | retry => exact flush (carriedSeen_retry _ h)
   | receive t =>
-    have hU : CarriedSeen (L.inbox.foldl (fun u e => process u e.1 e.2)
-        {L with time := t, inbox := []}) := by
-      refine List.foldlRecOn (motive := CarriedSeen) _ _
-        (h.of_eq rfl rfl rfl rfl rfl rfl) ?_
-      intro U hU e _
-      exact carriedSeen_process hU e.1 e.2
-    exact flush hU
+    exact flush (List.foldlRecOn (motive := CarriedSeen) L.inbox _ h fun _ hU e _ =>
+      process_ind (Q := CarriedSeen) (fun _ _ _ h => h) (fun _ _ _ h => h)
+        (fun _ o ds h => carriedSeen_ingest h o ds) (fun _ => carriedSeen_release) hU e.1 e.2)
   | tick t => exact flush (carriedSeen_publish h none (fun _ h => by cases h) _)
   | release => exact flush (carriedSeen_release h)
   | propose s =>
-    have hcs := hc s rfl
-    generalize hX : act L (.propose s) = X at hcs ⊢
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX
-    all_goals exact ⟨h.of_eq rfl rfl rfl rfl rfl rfl, fun c hc x hx => Or.inl (hcs c hc x hx)⟩
-  | offer s =>
-    generalize hX : act L (.offer s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX
-    · refine ⟨h.of_eq rfl rfl rfl rfl rfl rfl, fun c hc x hx => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      cases hx
-    · exact ⟨h, none_ok⟩
-  | attest =>
+    refine ⟨?_, fun c hc' x hx => Or.inl (FGProjection.Calls.seen_act L _ (hc s rfl c hc' x hx))⟩
     unfold act
     dsimp only
-    split
-    · exact ⟨h, none_ok⟩
-    split
-    · exact ⟨h.of_eq rfl rfl rfl rfl rfl rfl, none_ok⟩
-    split
-    · exact ⟨h.of_eq rfl rfl rfl rfl rfl rfl, none_ok⟩
-    · refine ⟨h.of_eq rfl rfl rfl rfl rfl rfl, fun c hc x hx => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      cases hx
+    split <;> exact h
+  | offer | attest =>
+    unfold act
+    dsimp only
+    repeat' split
+    all_goals exact ⟨h, by simp⟩
 
 end Local
 
@@ -299,103 +155,68 @@ theorem carriedStep_iff (nd : CallLog.EngineNode ep E)
     CarriedSeen nd.st ∧ ∀ O ∈ rel, ∀ x ∈ O.carried, Owned nd.st x := Iff.rfl
 
 theorem releaseAll_key (k) (nd : CallLog.EngineNode ep E) (cs) :
-    (Model.releaseAll _ ρ.hash k nd cs).1.st.key = nd.st.key := by
-  induction cs generalizing nd with
-  | nil => rfl
-  | cons c cs ih =>
-    unfold Model.releaseAll
-    dsimp only
-    split
-    · exact (ih _).trans (congrArg Prod.fst (recordOwn_key_time nd.st c _))
-    · exact ih nd
-
-theorem dutyStep_key (y : V) (nd : CallLog.EngineNode ep E) (d : Duty) :
-    (ρ.dutyStep y nd d).1.st.key = nd.st.key := by
-  unfold Model.Run.dutyStep
-  dsimp only
-  split
-  · exact (releaseAll_key ρ _ ⟨(act nd.st d).1, nd.seen⟩ _).trans
-      (congrArg Prod.fst (act_key_time nd.st d))
-  · rfl
+    (Model.releaseAll _ ρ.hash k nd cs).1.st.key = nd.st.key :=
+  Model.releaseAll_invariant (P := Model.protoOf (epbsFamily ep) E)
+    (fun L : Local ep (Model.pubOf E) => L.key = nd.st.key) _ _ _ _
+    (fun L o ds _ h => (congrArg Prod.fst (recordOwn_key_time L o ds)).trans h) rfl
 
 theorem runDuties_key (y : V) (nd : CallLog.EngineNode ep E)
     (ds : List (Model.protoOf (epbsFamily ep) E).Duty) :
-    (ρ.runDuties y nd ds).1.st.key = nd.st.key := by
-  induction ds generalizing nd with
-  | nil => rfl
-  | cons d ds ih =>
-    rw [Model.Run.runDuties_cons]
-    exact (ih _).trans (dutyStep_key ρ y nd d)
+    (ρ.runDuties y nd ds).1.st.key = nd.st.key :=
+  ρ.runDuties_invariant (fun L : Local ep (Model.pubOf E) => L.key = nd.st.key) y ds nd
+    (fun L d _ h => (congrArg Prod.fst (act_key_time L d)).trans h)
+    (fun L o ds _ h => (congrArg Prod.fst (recordOwn_key_time L o ds)).trans h) rfl
 
-theorem releaseAll_carried (k) (nd : CallLog.EngineNode ep E) (cs)
-    (h : CarriedSeen nd.st) (hcs : ∀ c ∈ cs, ∀ x ∈ c.carried, Owned nd.st x) :
-    CarriedStep (Model.releaseAll _ ρ.hash k nd cs).1 (Model.releaseAll _ ρ.hash k nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact ⟨h, fun _ hO => by cases hO⟩
-  | cons c cs ih =>
-    unfold Model.releaseAll
-    dsimp only
-    split
-    · have hs := FGProjection.Calls.seen_recordOwn nd.st c (Model.digests ρ.hash c)
-      have hk := congrArg Prod.fst (recordOwn_key_time nd.st c (Model.digests ρ.hash c))
-      obtain ⟨h₁, h₂⟩ := ih ⟨Family.recordOwn nd.st c (Model.digests ρ.hash c), nd.seen ++ [c]⟩
-        (carriedSeen_recordOwn h c _)
-        (fun c' hc' x hx => (hcs c' (List.mem_cons_of_mem _ hc') x hx).mono hs hk)
-      refine ⟨h₁, fun O hO x hx => ?_⟩
-      rcases List.mem_cons.mp hO with rfl | hO
-      · exact ((hcs O List.mem_cons_self x hx).mono hs hk).mono
-          (releaseAll_seen_sub ρ k ⟨Family.recordOwn nd.st O (Model.digests ρ.hash O),
-            nd.seen ++ [O]⟩ cs)
-          (releaseAll_key ρ k ⟨Family.recordOwn nd.st O (Model.digests ρ.hash O),
-            nd.seen ++ [O]⟩ cs)
-      · exact h₂ O hO x hx
-    · exact ih nd h (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc'))
+theorem dutyStep_key (y : V) (nd : CallLog.EngineNode ep E) (d : Duty) :
+    (ρ.dutyStep y nd d).1.st.key = nd.st.key := runDuties_key ρ y nd [d]
 
-theorem dutyStep_carried (y : V) (nd : CallLog.EngineNode ep E) (d : Duty)
-    (h : CarriedSeen nd.st)
-    (hp : ∀ s, d = .propose s → ∀ c ∈ (act nd.st d).2, ∀ x ∈ c.2, x ∈ nd.st.seen) :
-    CarriedStep (ρ.dutyStep y nd d).1 (ρ.dutyStep y nd d).2 := by
-  unfold Model.Run.dutyStep
-  dsimp only
-  split
-  · obtain ⟨ha, hc⟩ := carriedSeen_act h d hp
-    refine releaseAll_carried ρ _ ⟨(act nd.st d).1, nd.seen⟩ _ ha ?_
-    intro c hc'
-    obtain ⟨m, cs, hm, -, -, rfl⟩ := (ρ.mem_signedCandidate_msgs).mp hc'
-    exact hc (m, cs) hm
-  · exact ⟨h, fun _ hO => by cases hO⟩
+/-- Releasing the candidates `cs` after `R`. -/
+theorem releaseAll_carried (k) {nd : CallLog.EngineNode ep E} {R} (cs)
+    (h : CarriedStep nd (R ++ cs)) : CarriedStep (Model.releaseAll _ ρ.hash k nd cs).1
+      (R ++ (Model.releaseAll _ ρ.hash k nd cs).2) := by
+  have h' := Model.releaseAll_invariant (P := Model.protoOf (epbsFamily ep) E)
+    (fun L => CarriedSeen L ∧ ∀ O ∈ R ++ cs, ∀ x ∈ O.carried, Owned L x) ρ.hash k nd cs
+    (fun L c ds _ h => ⟨carriedSeen_recordOwn h.1 c ds, fun O hO x hx => (h.2 O hO x hx).mono
+      (FGProjection.Calls.seen_recordOwn L c ds) (congrArg Prod.fst (recordOwn_key_time L c ds))⟩) h
+  exact ⟨h'.1, fun O hO => h'.2 O (List.mem_append.mpr ((List.mem_append.mp hO).imp_right
+    (Model.releaseAll_subset _ _ _ _ O)))⟩
 
-theorem runDuties_carried (y : V) (nd : CallLog.EngineNode ep E)
-    (ds : List (Model.protoOf (epbsFamily ep) E).Duty) (h : CarriedSeen nd.st)
+/-- Running the duties `ds` after releasing `R`. -/
+theorem runDuties_carried (y : V) {nd : CallLog.EngineNode ep E} {R}
+    (ds : List (Model.protoOf (epbsFamily ep) E).Duty) (h : CarriedStep nd R)
     (hp : ∀ ds₁ s ds₂, ds = ds₁ ++ .propose s :: ds₂ →
       ∀ c ∈ (act (ρ.runDuties y nd ds₁).1.st (.propose s)).2, ∀ x ∈ c.2,
         x ∈ (ρ.runDuties y nd ds₁).1.st.seen) :
-    CarriedStep (ρ.runDuties y nd ds).1 (ρ.runDuties y nd ds).2 := by
-  induction ds generalizing nd with
-  | nil => exact ⟨h, fun _ hO => by cases hO⟩
+    CarriedStep (ρ.runDuties y nd ds).1 (R ++ (ρ.runDuties y nd ds).2) := by
+  induction ds generalizing nd R with
+  | nil => exact (List.append_nil R).symm ▸ h
   | cons d ds ih =>
-    rw [Model.Run.runDuties_cons]
-    obtain ⟨h₁, h₂⟩ := dutyStep_carried ρ y nd d h fun s hs => by
-      subst hs; exact hp [] s ds rfl
-    obtain ⟨h₃, h₄⟩ := ih (ρ.dutyStep y nd d).1 h₁ fun ds₁ s ds₂ he => by
-      have := hp (d :: ds₁) s ds₂ (congrArg _ he)
-      rwa [Model.Run.runDuties_cons] at this
-    refine ⟨h₃, fun O hO x hx => ?_⟩
-    rcases List.mem_append.mp hO with hO | hO
-    · exact (h₂ O hO x hx).mono (runDuties_seen_sub ρ y _ ds) (runDuties_key ρ y _ ds)
-    · exact h₄ O hO x hx
+    simp only [Model.Run.runDuties_cons, ← List.append_assoc]
+    refine ih ?_ fun ds₁ s ds₂ he => by
+      simpa only [Model.Run.runDuties_cons] using hp (d :: ds₁) s ds₂ (congrArg _ he)
+    rw [Model.Run.dutyStep_eq]
+    split
+    · obtain ⟨ha, hc⟩ := carriedSeen_act h.1 d fun s hs => by
+        subst hs
+        exact hp [] s ds rfl
+      refine releaseAll_carried ρ _ _ ⟨ha, List.forall_mem_append.mpr
+        ⟨fun O hO x hx => (h.2 O hO x hx).mono (FGProjection.Calls.seen_act nd.st d)
+          (congrArg Prod.fst (act_key_time nd.st d)), fun c hc' => ?_⟩⟩
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := ρ.mem_signedCandidate_msgs.mp hc'
+      exact hc (m, cs) hm
+    · exact (List.append_nil R).symm ▸ h
 
-theorem gossip_carried (k) (nd : CallLog.EngineNode ep E) (t : Time) (h : CarriedSeen nd.st) :
+/-- The gossip after releasing `R`. -/
+theorem gossip_carried (k) {nd : CallLog.EngineNode ep E} {R} (t : Time) (h : CarriedStep nd R) :
     CarriedStep (Model.releaseAll _ ρ.hash k nd (Model.gossipCandidates _ nd.st t)).1
-      (Model.releaseAll _ ρ.hash k nd (Model.gossipCandidates _ nd.st t)).2 := by
-  refine releaseAll_carried ρ k nd _ h ?_
-  intro c hc x hx
+      (R ++ (Model.releaseAll _ ρ.hash k nd (Model.gossipCandidates _ nd.st t)).2) := by
+  refine releaseAll_carried ρ k _ ⟨h.1, List.forall_mem_append.mpr ⟨h.2, fun c hc x hx => ?_⟩⟩
   obtain ⟨mc, hmc, rfl⟩ := Model.mem_gossipCandidates.mp hc
   change mc ∈ (if nd.st.relay.isEmpty then [] else [(.data .forwarded, nd.st.relay)]) at hmc
   split at hmc
   · cases hmc
   · obtain rfl := List.mem_singleton.mp hmc
-    exact Or.inl (h.1 hx)
+    exact Or.inl (h.1.1 hx)
 
 theorem tick_carried (nd : CallLog.EngineNode ep E) (y : V) (t : Time) (h : CarriedSeen nd.st)
     (hp : ∀ ds₁ s ds₂, (Model.protoOf (epbsFamily ep) E).duties t = ds₁ ++ .propose s :: ds₂ →
@@ -403,37 +224,23 @@ theorem tick_carried (nd : CallLog.EngineNode ep E) (y : V) (t : Time) (h : Carr
         (Model.mempool ρ.inbox y t), nd.seen⟩ ds₁).1.st
       ∀ c ∈ (act U (.propose s)).2, ∀ x ∈ c.2, x ∈ U.seen) :
     CarriedStep (ρ.tick nd y t).1 (ρ.tick nd y t).2 := by
-  have hc : CarriedSeen ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-      (Model.mempool ρ.inbox y t)) := ⟨fun _ hx => (by cases hx), h.2⟩
+  have hc : CarriedStep ⟨(Model.protoOf (epbsFamily ep) E).clock nd.st t
+      (Model.mempool ρ.inbox y t), nd.seen⟩ [] := ⟨⟨List.nil_subset _, h.2⟩, List.forall_mem_nil _⟩
   cases hw : E.awake y t
-  · rw [ρ.tick_of_asleep nd y t hw]
-    exact ⟨hc, fun _ hO => by cases hO⟩
+  · rwa [ρ.tick_of_asleep nd y t hw]
   · rw [ρ.tick_of_awake nd y t hw]
-    obtain ⟨h₁, h₂⟩ := runDuties_carried ρ y ⟨_, nd.seen⟩
-      ((Model.protoOf (epbsFamily ep) E).duties t) hc hp
-    obtain ⟨h₃, h₄⟩ := gossip_carried ρ (ρ.ownKey y) _ t h₁
-    refine ⟨h₃, fun O hO x hx => ?_⟩
-    rcases List.mem_append.mp hO with hO | hO
-    · exact (h₂ O hO x hx).mono (releaseAll_seen_sub ρ _ _ _) (releaseAll_key ρ _ _ _)
-    · exact h₄ O hO x hx
+    exact gossip_carried ρ _ t (runDuties_carried ρ y _ hc hp)
 
 theorem deliver_carried (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time)
     (h : CarriedSeen nd.st) : CarriedStep (ρ.deliver nd y o t).1 (ρ.deliver nd y o t).2 := by
-  have hc : CarriedSeen ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := ⟨fun _ hx => (by cases hx), h.2⟩
-  rw [ρ.deliver_eq nd y o t]
-  obtain ⟨h₁, h₂⟩ := runDuties_carried ρ y ⟨_, nd.seen ++ [o]⟩
-    ((Model.protoOf (epbsFamily ep) E).deliverDuties t) hc fun ds₁ s ds₂ he => by
-      have hm : Duty.propose s ∈ ds₁ ++ .propose s :: ds₂ :=
-        List.mem_append_right _ List.mem_cons_self
-      rw [← he] at hm
-      change _ ∈ [Duty.receive t, .release] at hm
-      simp at hm
-  obtain ⟨h₃, h₄⟩ := gossip_carried ρ (ρ.ownKey y) _ t h₁
-  refine ⟨h₃, fun O hO x hx => ?_⟩
-  rcases List.mem_append.mp hO with hO | hO
-  · exact (h₂ O hO x hx).mono (releaseAll_seen_sub ρ _ _ _) (releaseAll_key ρ _ _ _)
-  · exact h₄ O hO x hx
+  have hc : CarriedStep ⟨(Model.protoOf (epbsFamily ep) E).process nd.st o
+      (Model.digests ρ.hash o), nd.seen ++ [o]⟩ [] :=
+    ⟨⟨List.nil_subset _, h.2⟩, List.forall_mem_nil _⟩
+  refine gossip_carried ρ _ t (runDuties_carried ρ y _ hc fun ds₁ s ds₂ he => ?_)
+  have hm : .propose s ∈ (Model.protoOf (epbsFamily ep) E).deliverDuties t :=
+    he ▸ List.mem_append_right _ List.mem_cons_self
+  change _ ∈ [Duty.receive t, .release] at hm
+  simp at hm
 
 end Engine
 
