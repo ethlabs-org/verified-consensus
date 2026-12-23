@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Liv
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
@@ -51,8 +52,8 @@ theorem old_cover (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoC
   obtain ⟨x, k, CV, hx, hkτ, hR | hOp⟩ := originWithin_iff.1 hO
   · obtain ⟨ℓ, hu, _⟩ := hR
     have ht : tr.time k = sp.ts (s - 1 : Nat) + 6 * sp.Δ := hu.2.2.1
-    have : sp.ts (s - 1 : Nat) + 4 * sp.Δ = sp.ts s := by
-      simp only [ACParams.ts]; push_cast [Nat.cast_sub (show 1 ≤ s by omega)]; ring
+    have hts := AC.ts_succ (sp := sp) (s - 1)
+    rw [show s - 1 + 1 = s by omega] at hts
     linarith
   · exact ⟨O, seededOld_iff.2 (Or.inr ⟨x, k, CV, hx, hOp⟩), hCO⟩
 
@@ -92,72 +93,47 @@ theorem seeded_reader_old
       have hkt : tr.time k ≤ t := hi k (hkm.trans hm)
       exact old_cover hrun hnc hC (hlab m hm X hX a ha k hkm hsg hav c hck C l O OV hC z hz hO)
         (by linarith) (hkt.trans htb)
-  -- the reset seed of a low reader is a member of the old family
-  have hseedOld : ∀ {x q l} {S : AC.Blk sp.n (List (FG.Att sp.n))},
-      Healing.Growing.HighOrigin tr H g x q l S → tr.time q ≤ T → l < r →
-      SeededOld tr H g r b s S := fun hS' hqT hl =>
-    seededOld_iff.2 (Or.inl ⟨_, .of_high (hqT.trans hS.horizon) hS', by omega⟩)
-  refine ⟨?_, fun B hB hOB => ?_⟩
-  · -- Finalized ancestry, through the held seed or the high justified entry.
-    by_cases hlow : (tr.state y i).fg.hj ≤ Healing.Growing.HZ tr H g
-    · obtain ⟨x, q, l, S, hS', hqT, hl, hFS, -⟩ :=
+  have hF := Goldilocks.Store.cache_invariants _ _ _ _ hreach
+  have hanc {A W} (h : Anc (tr.HonestBlocksAt H) A W) (hW : W ∈ (tr.state y i).fg.tree) :=
+    held_anc_at hrun hnc ht0 hy hi h hW
+  -- a member `O` above `F`: the reset seed of a low reader, else the source of the high `J`
+  obtain ⟨O, hO, hFO, hOB⟩ : ∃ O, SeededOld tr H g r b s O ∧
+      Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F O ∧
+      ∀ B ∈ (tr.state y i).fg.tree, Anc (tr.HonestBlocksAt H) O B →
+        ((tr.state y i).fg.hj ≤ Healing.Growing.HZ tr H g ∧
+          Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y i).fg.σ B.root).h) ∨
+        (Healing.Growing.HZ tr H g + 1 ≤ (tr.state y i).fg.hj ∧
+          (tr.state y i).fg.Anc (tr.state y i).fg.J B) := by
+    rcases Nat.lt_or_ge (Healing.Growing.HZ tr H g) (tr.state y i).fg.hj with hhigh | hlow
+    · obtain ⟨-, C, l, ⟨O, hO, hCO⟩, hJC⟩ :=
+        high_justification_member hrun hnc hS.faulty ht0 hi htb hy hsrc hhigh
+      exact ⟨O, hO, (Healing.Growing.honest_anc_of_store_anc_at ht0 hi hy hF.2.2.1).trans
+        (hJC.trans hCO), fun B hB hOB => Or.inr ⟨hhigh, hanc (hJC.trans (hCO.trans hOB)) hB⟩⟩
+    · obtain ⟨x, q, l, S, hS', hqT, hl, hFS, hSy, -⟩ :=
         low_seed_held_upTo hrun hnc hS.seed.toHandoverCore hS.agree hS.horizon ht0 hi hy htb hcall
           hlow
-      exact ⟨S, hseedOld hS' hqT hl, hFS⟩
-    obtain ⟨-, hJm, hFJ, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hreach
-    have hFJ' := Healing.Growing.honest_anc_of_store_anc_at ht0 hi hy hFJ
-    obtain ⟨-, C, l, ⟨O, hO, hCO⟩, hJC⟩ :=
-      high_justification_member hrun hnc hS.faulty ht0 hi htb hy hsrc (by omega)
-    exact ⟨O, hO, hFJ'.trans (hJC.trans hCO)⟩
-  · -- Viability at the maximum or its predecessor.
-    have finish : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h →
-        (tr.state y i).fg.IsViable B := by
-      intro hpred
-      change _ ∨ (_ ∧ _)
-      by_cases hh : (tr.state y i).fg.hmax ≤ ((tr.state y i).fg.σ B.root).h
-      · exact Or.inl hh
-      refine Or.inr ⟨by omega, ?_⟩
-      by_cases hlow : (tr.state y i).fg.hj ≤ Healing.Growing.HZ tr H g
-      · left
-        obtain ⟨x, q, l, S, hS', hqT, hl, _, hSy, _⟩ :=
-          low_seed_held_upTo hrun hnc hS.seed.toHandoverCore hS.agree hS.horizon ht0 hi hy htb hcall
-          hlow
-        have hSB := hOB S (hseedOld hS' hqT hl)
-        have hSh : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y i).fg.σ S.root).h := by
-          rw [Healing.Growing.σ_eq_honest_at hrun hnc ht0 hi hy (hrun.time_nonneg q)
-            (fun _ h => hrun.time_mono h.le) (hrun.antitone (le_max_right _ _) hS'.1) hSy
-            (HighOrigin.mem_tree hrun hnc hS')]
-          exact hS'.2.2.2
-        have := Healing.h_le_of_store_anc hreach (held_anc_at hrun hnc ht0 hy hi hSB hB)
-        omega
-      · right
-        obtain ⟨-, C, l, ⟨O, hO, hCO⟩, hJC⟩ :=
-          high_justification_member hrun hnc hS.faulty ht0 hi htb hy hsrc (by omega)
-        exact held_anc_at hrun hnc ht0 hy hi (hJC.trans (hCO.trans (hOB O hO))) hB
-    apply finish
+      refine ⟨S, seededOld_iff.2 (Or.inl ⟨_, .of_high (hqT.trans hS.horizon) hS', by omega⟩), hFS,
+        fun B hB hSB => Or.inl ⟨hlow, ?_⟩⟩
+      refine le_trans ?_ (Healing.h_le_of_store_anc hreach (hanc hSB hB))
+      rw [Healing.Growing.σ_eq_honest_at hrun hnc ht0 hi hy (hrun.time_nonneg q)
+        (fun _ h => hrun.time_mono h.le) (hrun.antitone (le_max_right _ _) hS'.1) hSy
+        (HighOrigin.mem_tree hrun hnc hS')]
+      exact hS'.2.2.2
+  refine ⟨⟨O, hO, hFO⟩, fun B hB hold => ?_⟩
+  have hB' := hOB B hB (hold O hO)
+  -- the crossing at `hmax − 1` bounds the height of `B`
+  have hpred : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h := by
     by_contra hlt
-    have hh : ((tr.state y i).fg.σ B.root).h < (tr.state y i).fg.hmax - 1 := by omega
-    have hhigh : Healing.Growing.HZ tr H g + 1 ≤ (tr.state y i).fg.hmax - 1 := by
-      by_cases hlow : (tr.state y i).fg.hj ≤ Healing.Growing.HZ tr H g
-      · obtain ⟨x, q, l, S, hS', hqT, hl, _, hSy, -⟩ :=
-          low_seed_held_upTo hrun hnc hS.seed.toHandoverCore hS.agree hS.horizon ht0 hi hy htb hcall
-          hlow
-        have hSh : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y i).fg.σ S.root).h := by
-          rw [Healing.Growing.σ_eq_honest_at hrun hnc ht0 hi hy (hrun.time_nonneg q)
-            (fun _ h => hrun.time_mono h.le) (hrun.antitone (le_max_right _ _) hS'.1) hSy
-            (HighOrigin.mem_tree hrun hnc hS')]
-          exact hS'.2.2.2
-        have hSB := hOB S (hseedOld hS' hqT hl)
-        exact (hSh.trans (Healing.h_le_of_store_anc hreach
-          (held_anc_at hrun hnc ht0 hy hi hSB hB))).trans hh.le
-      · have := Healing.Store.hj_lt_hmax_of_reachable hreach
-        omega
-    obtain ⟨-, -, -, -, -, ⟨X, hX, hXh⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hreach
-    obtain ⟨E, hE, -, hEh, C, l, ⟨O, hO, hCO⟩, hEC⟩ :=
-      high_crossing_member hrun hnc hS.faulty ht0 hi htb hy hsrc hX hhigh (by omega)
-    have hle := Healing.h_le_of_store_anc hreach
-      (held_anc_at hrun hnc ht0 hy hi (hEC.trans (hCO.trans (hOB O hO))) hB)
+    have := Healing.Store.hj_lt_hmax_of_reachable hreach
+    obtain ⟨-, -, -, -, -, ⟨X, hX, hXh⟩, -⟩ := hF
+    obtain ⟨E, hE, -, hEh, C, l, ⟨O, hO, hCO⟩, hEC⟩ := high_crossing_member hrun hnc hS.faulty ht0
+      hi htb hy hsrc hX (j := (tr.state y i).fg.hmax - 1) (by omega) (by omega)
+    have := Healing.h_le_of_store_anc hreach (hanc (hEC.trans (hCO.trans (hold O hO))) hB)
     omega
+  change _ ∨ (_ ∧ _)
+  by_cases hh : (tr.state y i).fg.hmax ≤ ((tr.state y i).fg.σ B.root).h
+  · exact Or.inl hh
+  · exact Or.inr ⟨by omega, hB'.imp (fun _ => by omega) (·.2)⟩
 
 end Consensus.Goldilocks.Compose.Growing
 

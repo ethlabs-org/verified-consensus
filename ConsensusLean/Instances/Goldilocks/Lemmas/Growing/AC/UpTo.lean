@@ -18,52 +18,31 @@ variable {P : Params} {FGP : Type} {A : ACInterface P FGP} {tr : ACTrace A} {d :
 
 theorem upTo_restartAt {y : Fin P.n} {i : Nat} :
     RestartAt (A := A) (tr.upTo d) y i ↔ tr.time i ≤ d ∧ tr.RestartAt y i := by
-  simp only [RestartAt, Trace.upTo_callAt]
-  constructor
-  · rintro ⟨ℓ, ⟨hi, hc⟩, hr⟩
-    exact ⟨hi, ℓ, hc, hr⟩
-  · rintro ⟨hi, ℓ, hc, hr⟩
-    exact ⟨ℓ, ⟨hi, hc⟩, hr⟩
+  simp only [RestartAt, Trace.upTo_callAt, and_assoc, exists_and_left]
 
 theorem upTo_acceptAt {y : Fin P.n} {i : Nat} {B : A.Blk} :
     AcceptAt (A := A) (tr.upTo d) y i B ↔ tr.time i ≤ d ∧ tr.AcceptAt y i B := by
-  simp only [AcceptAt, Trace.upTo_callAt]
-  constructor
-  · rintro ⟨ℓ, ⟨hi, hc⟩, hr⟩
-    exact ⟨hi, ℓ, hc, hr⟩
-  · rintro ⟨hi, ℓ, hc, hr⟩
-    exact ⟨ℓ, ⟨hi, hc⟩, hr⟩
+  simp only [AcceptAt, Trace.upTo_callAt, and_assoc, exists_and_left]
 
 theorem upTo_processAt {y : Fin P.n} {i : Nat} {m : A.Msg} :
     ProcessAt (A := A) (tr.upTo d) y i m ↔ tr.time i ≤ d ∧ tr.ProcessAt y i m := by
-  simp only [ProcessAt, Trace.upTo_callAt]
-  constructor
-  · rintro ⟨ℓ, ⟨hi, hc⟩, hr⟩
-    exact ⟨hi, ℓ, hc, hr⟩
-  · rintro ⟨hi, ℓ, hc, hr⟩
-    exact ⟨ℓ, ⟨hi, hc⟩, hr⟩
+  simp only [ProcessAt, Trace.upTo_callAt, and_assoc, exists_and_left]
 
 theorem upTo_sendOrAdmit (hm : Monotone tr.time) {x : Fin P.n} {i : Nat} {m : A.Msg} :
     SendOrAdmit (A := A) (tr.upTo d) x i m ↔ tr.time i ≤ d ∧ tr.SendOrAdmit x i m := by
-  simp only [SendOrAdmit, Trace.upTo_callAt, Trace.upTo_post]
-  constructor
-  · rintro ⟨ℓ, ⟨hi, hc⟩, he⟩
-    rw [Trace.upTo_state tr x (fun _ hk => (hm hk.le).trans hi)] at he
-    exact ⟨hi, ℓ, hc, he⟩
-  · rintro ⟨hi, ℓ, hc, he⟩
-    rw [Trace.upTo_state tr x (fun _ hk => (hm hk.le).trans hi)]
-    exact ⟨ℓ, ⟨hi, hc⟩, he⟩
+  by_cases hi : tr.time i ≤ d
+  · simp only [SendOrAdmit, Trace.upTo_callAt, Trace.upTo_post, hi, true_and,
+      Trace.upTo_state tr x fun _ hk => (hm hk.le).trans hi]
+  · simp only [SendOrAdmit, Trace.upTo_callAt, hi, false_and, exists_false]
 
 theorem upTo_lastWake (hm : Monotone tr.time) (y : Fin P.n) :
     ∀ {i : Nat}, tr.time i ≤ d → lastWake (A := A) (tr.upTo d) y i = tr.lastWake y i
   | 0, hi => by
-    rw [lastWake, lastWake, upTo_restartAt (A := A) (tr := tr) (i := 0)]
-    rw [and_iff_right hi]
+    rw [lastWake, lastWake, upTo_restartAt (A := A), and_iff_right hi]
     rfl
   | i + 1, hi => by
-    have ih := upTo_lastWake hm y ((hm (Nat.le_succ i)).trans hi)
-    rw [lastWake, lastWake, upTo_restartAt (A := A) (tr := tr) (i := i + 1)]
-    rw [and_iff_right hi, ih]
+    rw [lastWake, lastWake, upTo_restartAt (A := A), and_iff_right hi,
+      upTo_lastWake hm y ((hm (Nat.le_succ i)).trans hi)]
     rfl
 
 theorem upTo_deadline (hm : Monotone tr.time) {y : Fin P.n} {i : Nat}
@@ -80,12 +59,7 @@ variable {FGP : Type} {sp : ACParams}
 
 theorem upTo_voteAt {y : Fin sp.n} {i : Nat} {e : Em sp FGP} :
     VoteAt (tr.upTo d) y i e ↔ tr.time i ≤ d ∧ VoteAt tr y i e := by
-  simp only [VoteAt, Trace.upTo_callAt]
-  constructor
-  · rintro ⟨ℓ, ⟨hi, hc⟩, he⟩
-    exact ⟨hi, ℓ, hc, he⟩
-  · rintro ⟨hi, ℓ, hc, he⟩
-    exact ⟨ℓ, ⟨hi, hc⟩, he⟩
+  simp only [VoteAt, Trace.upTo_callAt, and_assoc, exists_and_left]
 
 theorem upTo_castAt {y : Fin sp.n} {i : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} :
@@ -99,38 +73,23 @@ private theorem state_eq (hm : Monotone tr.time) {y : Fin sp.n} {i : Nat}
 theorem upTo_updateAt (hm : Monotone tr.time) {y : Fin sp.n} {i s : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} :
     UpdateAt (tr.upTo d) y i s ℓ ↔ tr.time i ≤ d ∧ UpdateAt tr y i s ℓ := by
-  simp only [UpdateAt, Trace.upTo_callAt, Trace.upTo_time]
-  constructor
-  · rintro ⟨⟨hi, hc⟩, ht, hs, hj⟩
-    rw [state_eq hm hi] at hj
-    exact ⟨hi, hc, ht, hs, hj⟩
-  · rintro ⟨hi, hc, ht, hs, hj⟩
-    rw [← state_eq hm hi] at hj
-    exact ⟨⟨hi, hc⟩, ht, hs, hj⟩
+  by_cases hi : tr.time i ≤ d
+  · simp only [UpdateAt, Trace.upTo_callAt, Trace.upTo_time, hi, true_and, state_eq hm hi]
+  · simp only [UpdateAt, Trace.upTo_callAt, Trace.upTo_time, hi, false_and]
 
 theorem upTo_resultAt (hm : Monotone tr.time) {y : Fin sp.n} {i s : Nat}
     {B : Blk sp.n FGP} {CV : Set (Vote sp.n)} :
     ResultAt (tr.upTo d) y i s B CV ↔ tr.time i ≤ d ∧ ResultAt tr y i s B CV := by
-  simp only [ResultAt, upTo_updateAt hm]
-  constructor
-  · rintro ⟨ℓ, ⟨hi, hu⟩, hB, hCV⟩
-    rw [state_eq hm hi] at hB hCV
-    exact ⟨hi, ℓ, hu, hB, hCV⟩
-  · rintro ⟨hi, ℓ, hu, hB, hCV⟩
-    rw [← state_eq hm hi] at hB hCV
-    exact ⟨ℓ, ⟨hi, hu⟩, hB, hCV⟩
+  by_cases hi : tr.time i ≤ d
+  · simp only [ResultAt, upTo_updateAt hm, hi, true_and, state_eq hm hi]
+  · simp only [ResultAt, upTo_updateAt hm, hi, false_and, exists_false]
 
 theorem upTo_fastUpdateAt (hm : Monotone tr.time) {y : Fin sp.n} {i s : Nat}
     {B : Blk sp.n FGP} {CV : Set (Vote sp.n)} :
     FastUpdateAt (tr.upTo d) y i s B CV ↔ tr.time i ≤ d ∧ FastUpdateAt tr y i s B CV := by
-  simp only [FastUpdateAt, upTo_updateAt hm, Trace.upTo_time]
-  constructor
-  · rintro ⟨ℓ, C, ⟨hi, hu⟩, hC, hB, hCV⟩
-    rw [state_eq hm hi] at hC hB hCV
-    exact ⟨hi, ℓ, C, hu, hC, hB, hCV⟩
-  · rintro ⟨hi, ℓ, C, hu, hC, hB, hCV⟩
-    rw [← state_eq hm hi] at hC hB hCV
-    exact ⟨ℓ, C, ⟨hi, hu⟩, hC, hB, hCV⟩
+  by_cases hi : tr.time i ≤ d
+  · simp only [FastUpdateAt, upTo_updateAt hm, Trace.upTo_time, hi, true_and, state_eq hm hi]
+  · simp only [FastUpdateAt, upTo_updateAt hm, Trace.upTo_time, hi, false_and, exists_false]
 
 theorem upTo_optimisticPoint (hm : Monotone tr.time) {y : Fin sp.n} {i : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {A : ACState sp.n} :
@@ -144,12 +103,7 @@ theorem upTo_optimisticLockAt (hm : Monotone tr.time) {y : Fin sp.n} {i s : Nat}
     {B : Blk sp.n FGP} {CV : Set (Vote sp.n)} :
     OptimisticLockAt (tr.upTo d) y i s B CV ↔
       tr.time i ≤ d ∧ OptimisticLockAt tr y i s B CV := by
-  simp only [OptimisticLockAt, upTo_optimisticPoint hm, Trace.upTo_time]
-  constructor
-  · rintro ⟨ℓ, A, ⟨hi, hp⟩, hs, hb, hv⟩
-    exact ⟨hi, ℓ, A, hp, hs, hb, hv⟩
-  · rintro ⟨hi, ℓ, A, hp, hs, hb, hv⟩
-    exact ⟨ℓ, A, ⟨hi, hp⟩, hs, hb, hv⟩
+  simp only [OptimisticLockAt, upTo_optimisticPoint hm, Trace.upTo_time, and_assoc, exists_and_left]
 
 theorem upTo_fastLockAt (hm : Monotone tr.time) {y : Fin sp.n} {i s : Nat}
     {B : Blk sp.n FGP} {CV : Set (Vote sp.n)} :
@@ -168,28 +122,18 @@ theorem upTo_joinedAt {y : Fin sp.n} {t : Time} (ht : t ≤ d) :
     JoinedAt (tr.upTo d) y t ↔ JoinedAt tr y t := by
   simp only [JoinedAt, ACTrace.upTo_restartAt (A := goldilocksAC sp FGP) (tr := tr),
     Trace.upTo_time]
-  constructor
-  · intro h k hk hkt
-    exact h k ⟨hkt.trans ht, hk⟩ hkt
-  · intro h k hk hkt
-    exact h k hk.2 hkt
+  exact ⟨fun h k hk hkt => h k ⟨hkt.trans ht, hk⟩ hkt, fun h k hk hkt => h k hk.2 hkt⟩
 
 theorem upTo_retainedBefore (hm : Monotone tr.time) {y : Fin sp.n} {i : Nat}
     (hi : tr.time i ≤ d) {v : Vote sp.n} {T : Time} :
     RetainedBefore (tr.upTo d) y i v T ↔ RetainedBefore tr y i v T := by
   rw [retainedBefore_iff, retainedBefore_iff]
-  constructor
-  · rintro ⟨q, hq, hv, hnr⟩
-    have hqd := (hm hq).trans hi
-    rw [state_eq hm hqd] at hv
-    exact ⟨q, hq, hv, fun r hqr hri hr => hnr r hqr hri
-      ((ACTrace.upTo_restartAt (A := goldilocksAC sp FGP)).mpr
-        ⟨(hm hri.le).trans hi, hr⟩)⟩
-  · rintro ⟨q, hq, hv, hnr⟩
-    have hqd := (hm hq).trans hi
-    rw [← state_eq hm hqd] at hv
-    exact ⟨q, hq, hv, fun r hqr hri hr => hnr r hqr hri
-      ((ACTrace.upTo_restartAt (A := goldilocksAC sp FGP)).mp hr).2⟩
+  refine exists_congr fun q => and_congr_right fun hq => ?_
+  rw [state_eq hm ((hm hq).trans hi)]
+  refine and_congr_right fun _ => forall_congr' fun r => forall_congr' fun _ =>
+    forall_congr' fun hri => not_congr ?_
+  exact (ACTrace.upTo_restartAt (A := goldilocksAC sp FGP)).trans
+    (and_iff_right ((hm hri.le).trans hi))
 
 /-- Carry only reads acceptances through the voting cut; its retained witnesses survive. -/
 theorem carryAt_upTo {y : Fin sp.n} {i s : Nat}
@@ -200,26 +144,19 @@ theorem carryAt_upTo {y : Fin sp.n} {i s : Nat}
   intro v hv
   obtain ⟨Hv, hHv, hr, ha⟩ := h.heads v hv
   refine ⟨Hv, hHv, hr, fun X hX => ?_⟩
-  rcases ha X hX with hg | ⟨k, hk, ht⟩
-  · exact Or.inl hg
-  · exact Or.inr ⟨k, (ACTrace.upTo_acceptAt (A := goldilocksAC sp FGP)).mpr
-      ⟨ht.le.trans hbefore, hk⟩, ht⟩
+  exact (ha X hX).imp_right fun ⟨k, hk, ht⟩ =>
+    ⟨k, (ACTrace.upTo_acceptAt (A := goldilocksAC sp FGP)).mpr ⟨ht.le.trans hbefore, hk⟩, ht⟩
 
 theorem upTo_messageServedBefore (hm : Monotone tr.time) {y : Fin sp.n} {i : Nat}
     (hi : tr.time i ≤ d) {v : Vote sp.n} {τ : Time} :
     MessageServedBefore (tr.upTo d) y i τ v ↔ MessageServedBefore tr y i τ v := by
   rw [messageServedBefore_iff, messageServedBefore_iff,
     ACTrace.upTo_deadline hm hi, upTo_retainedBefore hm hi]
-  apply or_congr_left
-  constructor
-  · rintro ⟨k, hk, hτ, hp, hd⟩
-    obtain ⟨hkd, hp⟩ := (ACTrace.upTo_processAt (A := goldilocksAC sp FGP)).mp hp
-    rw [ACTrace.upTo_deadline hm hkd] at hd
-    exact ⟨k, hk, hτ, hp, hd⟩
-  · rintro ⟨k, hk, hτ, hp, hd⟩
-    have hkd := (hm hk).trans hi
-    exact ⟨k, hk, hτ, (ACTrace.upTo_processAt (A := goldilocksAC sp FGP)).mpr ⟨hkd, hp⟩,
-      by rwa [ACTrace.upTo_deadline hm hkd]⟩
+  refine or_congr_left (exists_congr fun k => and_congr_right fun hk => ?_)
+  have hkd := (hm hk).trans hi
+  rw [ACTrace.upTo_deadline hm hkd]
+  exact and_congr_right fun _ => and_congr_left fun _ =>
+    (ACTrace.upTo_processAt (A := goldilocksAC sp FGP)).trans (and_iff_right hkd)
 
 end AC
 

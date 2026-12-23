@@ -1,14 +1,13 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Seed
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetSource
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HandoverStock
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.SeedCalls
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -18,10 +17,10 @@ The hand-over seed holds its reset seed `S` (a high origin written by `T`) in th
 honest call at a time in `[t_{r−k−3}, T]` whose finalized block it extends. Past `T` no healthy
 relay is needed: a node honest at a later call `c` was honest at `t_{r−k−3} ≤ T`, and awake then
 (the reset premises keep every honest node awake on `[ḡ, T]`), so it ticks at `t_{r−k−3}`, an
-earlier call `c₀`. Its finalized block only grows, so `Σ.F` at `c₀` is below `Σ.F` at `c`, hence
-below `S`, and the bounded field puts `S` in the frame at `c₀`. The FG tree only grows along the
-node's run, so `S` is in the tree at `c`, and the frame there holds every tree block above its
-`Σ.F`.
+earlier call `c₀` (`SleepyKernel.seeded_reader_called_at`). Its finalized block only grows, so `Σ.F`
+at `c₀` is below `Σ.F` at `c`, hence below `S`, and the bounded field puts `S` in the frame at `c₀`.
+The FG tree only grows along the node's run, so `S` is in the tree at `c`
+(`SleepyKernel.held_seed_at_read`), and the frame there holds every tree block above its `Σ.F`.
 
 * `Compose.Growing.seed_held_through_at`: the held seed through any `b ≥ T`. -/
 
@@ -52,52 +51,19 @@ theorem seed_held_through_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   refine ⟨x, i, j, B, hB, hiT.trans hTb, fun y c ell hy hcall hc0 _ hF => ?_⟩
   rcases le_or_gt (tr.time c) T with hcT | hTc
   · exact hheld y c ell hy hcall hc0 hcT hF
-  obtain ⟨a, _, hp, hr⟩ := hseed.reset
-  obtain ⟨hσT, hrσ, -⟩ := hseed.timing
-  have hΔ := sp.toParams.hΔ
-  -- the tick time `u = t_{r−k−3} = t_{slot a + 2}` is after `ḡ` and at most `T`
-  set u := sp.ts (r - sp.k - 3 : Nat) with hu_def
-  have hca := hp.cutZ_lt_reset_at
-  have hgz := ProtocolBlocks.lt_cutZ sp g
-  have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
-  have hsa : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
-    have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
-    omega
-  have hgu : AC.gbar g ≤ u := by
-    have hu : u = sp.ts ((sp.slot a : Int) + 1) + 4 * sp.Δ := by
-      rw [hu_def, show r - sp.k - 3 = sp.slot a + 1 + 1 by rw [hr, Healing.cleanLabel_eq]; omega]
-      simp only [ACParams.ts]; push_cast; ring
-    linarith
-  have huT : u ≤ T := by
-    have h := ts_le_ts (sp := sp) (show r - sp.k - 3 ≤ σ by omega)
-    linarith
-  have hu0 : 0 ≤ u := ts_natCast_nonneg _
-  have hpub : sp.toParams.IsPublic u :=
-    ⟨4 * ((r - sp.k - 3 : Nat) : Int), by simp only [hu_def, ACParams.ts]; ring⟩
-  -- the caller ticks at `u`, an earlier call
-  have hyu : y ∈ H u := hrun.antitone (huT.trans hTc.le) hy
-  obtain ⟨c₀, z, fgDue, hg⟩ := hrun.tick_of_awake y u hyu hu0 hpub (hp.awake y u hyu hgu huT)
-  obtain ⟨hc₀, htc₀⟩ := Healing.tick_first_cut hg
-  have hcall₀ := Compose.projAC_callAt.2 hc₀
-  have hy₀ : y ∈ H (tr.time c₀) := by rw [htc₀]; exact hyu
-  have hc₀c : c₀ ≤ c := by
-    by_contra h
-    have := hrun.time_mono (Nat.le_of_not_le h)
-    linarith
-  have hd := hrun.time_nonneg c
+  -- after `T` the caller has ticked at `t_{r−k−3}`
+  have hseed' := SleepyKernel.handoverCore_stock hseed
+  have hdt : sp.ts (r + sp.k : Nat) ≤ tr.time c := by
+    have h := ts_le_ts (sp := sp) hseed.timing.2.1
+    rw [AC.ts_succ] at h
+    linarith [hseed.timing.1, sp.toParams.hΔ]
   have hi : ∀ k < c, tr.time k ≤ tr.time c := fun _ hk => hrun.time_mono hk.le
-  have hfr := frame_of_projAC_at hrun hy hcall
-  have hfr₀ := frame_of_projAC_at hrun hy₀ hcall₀
-  -- `Σ.F` at `c₀` is below `Σ.F` at `c`, hence below the seed
-  have hFc : Anc (tr.HonestBlocksAt H) (tr.state y c).fg.F B := by
-    rw [hfr] at hF
-    exact hF
-  have hF₀ : Anc (tr.HonestBlocksAt H) _ B := (F_mono_at hrun hd hy hi hc₀c).trans hFc
-  have hB₀ := hheld y c₀ _ hy₀ hcall₀ htc₀.ge (htc₀.le.trans huT) (by rw [hfr₀]; exact hF₀)
-  have hBc := tree_mono_at hrun hd hy hi hc₀c
-    ((Healing.Growing.frame_tree_subset_at hrun hnc hy₀ hcall₀).2 hB₀)
-  rw [hfr]
-  exact frame_mem_of_tree_at hrun hnc hd hy hi hBc hFc
+  rw [frame_of_projAC_at hrun hy hcall] at hF ⊢
+  exact frame_mem_of_tree_at hrun hnc (hrun.time_nonneg c) hy hi
+    (SleepyKernel.held_seed_at_read hrun stock_tickCalendar hseed'
+      (SleepyKernel.stock_geometry hrun hnc (tr.time c))
+      (fun _ _ _ hy _ hc => frame_of_projAC_at hrun hy hc) hheld (hrun.time_nonneg c) le_rfl hi hy
+      (SleepyKernel.seeded_reader_called_at hrun stock_tickCalendar hseed' hy hdt le_rfl) hF).1 hF
 
 end Consensus.Goldilocks.Compose.Growing
 

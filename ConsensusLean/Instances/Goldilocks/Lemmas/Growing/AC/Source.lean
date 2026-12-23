@@ -38,29 +38,18 @@ private theorem source_age_const (sp : ACParams)
     fast_lock_provenance hrun (fun _ => voteStart_initial _) hx i l₀ hl₀ hlf
   have hU := hrun.coherent
   refine ⟨j, hj.le, l₀.slot, B', CV', hfl, ?_, hls, ?_⟩
-  · have h1 : sp.slot τ + 1 ≤ l₀.slot := by simp only at hls; omega
-    have hτ : τ < sp.ts (l₀.slot : Int) := by
-      rcases le_or_gt 0 τ with h0 | h0
-      · refine lt_of_lt_of_le (not_le.1 fun h => ?_)
-          ((ts_le_iff sp (a := (sp.slot τ : Int) + 1) (b := l₀.slot)).2 (by omega))
-        have := ((ts_le_iff_le_slot sp h0) _).1 h
-        omega
-      · refine lt_of_lt_of_le h0 ?_
-        simp only [ACParams.ts]
-        have := sp.toParams.hΔ
-        positivity
-    rcases hfl with ⟨ℓ', C', ⟨-, -, ht, -⟩, -⟩ | ⟨ℓ', A', -, hs, -⟩
-    · rw [ht]
-      have := sp.toParams.hΔ
-      linarith
-    · refine lt_of_lt_of_le hτ ?_
-      rw [← hs]
-      exact ((ts_le_iff_le_slot sp (hrun.time_nonneg j)) _).2 le_rfl
-  · have hCt : C ∈ ℓ.frame.tree := hCv.1
-    obtain ⟨hvat, hva⟩ := viableAncestor_anc hΦ hB₀
-    have hCe : C = ℓ.frame.viableAncestor B₀ := hU.1 (hΦU hCt) (hΦU hvat) hlb.symm
-    have hLe : L = B₀ := hU.1 hL (hΦU hB₀) (hLr.trans hB₀r.symm)
-    subst hCe hLe
+  · by_contra hle
+    have hmono := slot_mono sp (hrun.time_nonneg j) (not_lt.1 hle)
+    have hjs : l₀.slot ≤ sp.slot (tr.time j) := by
+      rcases hfl with ⟨ℓ', C', ⟨-, -, ht, -⟩, -⟩ | ⟨ℓ', A', -, hs, -⟩
+      · exact_mod_cast (ts_le_iff_le_slot sp (hrun.time_nonneg j) l₀.slot).1
+          (by rw [ht]; linarith [sp.toParams.hΔ])
+      · exact hs.ge
+    simp only at hls
+    omega
+  · obtain ⟨hvat, hva⟩ := viableAncestor_anc hΦ hB₀
+    obtain rfl : C = ℓ.frame.viableAncestor B₀ := hΦ.coherent.1 hCv.1 hvat hlb.symm
+    obtain rfl : L = B₀ := hU.1 hL (hΦU hB₀) (hLr.trans hB₀r.symm)
     exact (Anc.mono hΦU hva).trans hLB'
 
 theorem source_age (sp : ACParams) : SourceAge sp := by
@@ -70,9 +59,7 @@ theorem source_age (sp : ACParams) : SourceAge sp := by
       ((upTo_toFGAt hr.time_mono).mpr ⟨le_rfl, hto⟩) hslot with
     ⟨j, hji, s, B, CV, hfl, ht, hs, hanc⟩ | ⟨D, hD, hnf, hdeep⟩
   · exact Or.inl ⟨j, hji, s, B, CV, (upTo_fastLockAt hr.time_mono).mp hfl |>.2, ht, hs, hanc⟩
-  · have hst : (tr.upTo (tr.time i)).state x i = tr.state x i :=
-      Trace.upTo_state tr x fun k hk => hr.time_mono hk.le
-    rw [hst, Trace.upTo_time] at hnf hdeep
+  · rw [Trace.upTo_state tr x fun k hk => hr.time_mono hk.le, Trace.upTo_time] at hnf hdeep
     exact Or.inr ⟨D, hD, hnf, hdeep⟩
 
 end Consensus.Goldilocks.AC.Growing

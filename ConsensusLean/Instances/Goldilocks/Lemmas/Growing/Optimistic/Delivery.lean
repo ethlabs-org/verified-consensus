@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.CompatibleSides
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Locks
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.SuffixBase
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
@@ -39,34 +40,28 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-/-- A node awake on `[a, z]` has no restart at a cut after a call of it at a time `≥ a` and at a
-time `≤ z`, when it is honest at `z`. -/
-private theorem no_restart_after_call {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} {a z : Time} (hy : y ∈ H z) (haw : ∀ u, a ≤ u → u ≤ z → tr.awake y u)
-    {c : Nat} (hc : tr.IsCall y c) (hca : a ≤ tr.time c) {r : Nat} (hcr : c < r)
-    (hrz : tr.time r ≤ z) : ¬ tr.RestartAt y r := by
-  intro hr
-  obtain ⟨u, -, hur, hnaw, hcalls⟩ := hrun.sleep_of_restart y r (hrun.antitone hrz hy) hr
-  have hcu := hcalls c hcr hc
-  exact hnaw (haw u (by linarith) (by linarith))
-
-/-- **An honest validator's vote is the only pool vote of its validator and slot**, in the pool of
-a node honest at `d` in the prefix through `d`, when the validator is honest
-at `d`. -/
-private theorem pool_vote_unique {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {d : Time} (hd : 0 ≤ d) {y : Fin sp.n} (hy : y ∈ H d) {c : Nat}
-    {σ : Nat} {w : Vote sp.n}
-    (hw : w ∈ ((tr.projAC.upTo d).state y c).pool σ) {x : Fin sp.n} (hxd : x ∈ H d)
-    (hwx : w.val = x) {j : Nat} {e : AC.Em sp (List (FG.Att sp.n))} (he : HVoteAt tr H x j e)
-    (hes : e.msg.slot = σ) : w = e.msg := by
-  have hac := acRun_upTo hrun hnc hd
-  obtain ⟨j', -, e', hv', rfl⟩ := hac.honest.pool_vote y hy c σ w hw (hwx ▸ hxd)
-  have hs := AC.state_pool_slot sp hac.localRun hrun.vstart hy c σ _ hw
-  obtain ⟨hjd, hv'⟩ := AC.upTo_voteAt.mp hv'
-  rw [hwx] at hv'
-  obtain ⟨-, rfl⟩ := one_vote_per_slot_at hrun hnc (hVoteAt_iff.2 ⟨hrun.antitone hjd hxd, hv'⟩) he
-    (hs.trans hes.symm)
-  rfl
+/-- A node honest at `z = t_s + 2Δ` and awake on `[t_s, z]` has an AC call at `z`, and its deadline
+at a cut by `z` for a message sent at `τ ≥ t_s` is at most `τ + Δ` (its restarts by then are at or
+before `t_s`). -/
+private theorem call_and_deadline {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+    {s : Nat} {y : Fin sp.n} (hy : y ∈ H (sp.ts s + 2 * sp.Δ))
+    (haw : ∀ u, sp.ts s ≤ u → u ≤ sp.ts s + 2 * sp.Δ → tr.awake y u) :
+    (∃ c ℓ, tr.projAC.CallAt y c ℓ ∧ tr.time c = sp.ts s + 2 * sp.Δ) ∧
+      ∀ c τ, tr.time c ≤ sp.ts s + 2 * sp.Δ → sp.ts s ≤ τ →
+        tr.projAC.deadline y c τ ≤ τ + sp.Δ := by
+  have hΔ := sp.toParams.hΔ
+  have h0 := ts_natCast_nonneg (sp := sp) s
+  constructor
+  · obtain ⟨c, hT⟩ := hrun.tick_of_awake y _ hy (by linarith)
+      ⟨4 * (s : Int) + 2, by simp only [ACParams.ts]; ring⟩ (haw _ (by linarith) le_rfl)
+    obtain ⟨ℓ, hc, -, ht⟩ := tickAt_acCall hT
+    exact ⟨c, ℓ, hc, ht⟩
+  · intro c τ hc hτ
+    have h := Compose.ac_deadline_le_of_restarts (T := tr.projAC) (c := c) (a := sp.ts s)
+      (fun r hr hrr => restart_le_of_awakeOn_at hrun hy haw le_rfl (by linarith) h0
+        ⟨4 * (s : Int), by simp only [ACParams.ts]; ring⟩ (projAC_restartAt.1 hrr)
+        ((hrun.time_mono hr).trans hc)) τ
+    rwa [max_eq_left hτ] at h
 
 /-- **B2v: a vote reaches the optimistic check before `t_p + 2Δ`.** For `y` honest at
 `t_p + 2Δ ≤ b` and awake on `[t_p, t_p + 2Δ]`, a slot-`p` vote of a validator honest at
@@ -90,29 +85,26 @@ theorem vote_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   have hr := hac.localRun
   have haw : ∀ u, sp.ts p ≤ u → u ≤ d → tr.awake y u := fun u h1 h2 => (hw u h1 h2).1
   -- the vote's cast
-  obtain ⟨hxj, ℓx, hcx, hex⟩ := hVoteAt_iff.1 he
-  obtain ⟨htj0, htj1⟩ := cast_time_at hrun hnc hxj ⟨hcx, hex⟩
+  obtain ⟨hxj, ℓx, hcx⟩ := hVoteAt_iff.1 he
+  obtain ⟨htj0, htj1⟩ := cast_time_at hrun hnc hxj hcx
   rw [hes] at htj0 htj1
-  have hsend : tr.projAC.SendOrAdmit x j e.msg := ⟨ℓx, hcx, Or.inl ⟨e, hex, rfl⟩⟩
-  -- `y`'s tick at `d`
-  have hpub : sp.toParams.IsPublic d :=
-    ⟨4 * (p : Int) + 2, by simp only [hd, ACParams.ts]; ring⟩
-  obtain ⟨jc, hT⟩ := hrun.tick_of_awake y d hy hd0 hpub (haw d (by linarith) le_rfl)
-  obtain ⟨ℓc, hcc, -, hjc⟩ := tickAt_acCall hT
-  have hpubp : sp.toParams.IsPublic (sp.ts p) := ⟨4 * (p : Int), by simp only [ACParams.ts]; ring⟩
-  have hdl : ∀ k ≤ jc, tr.projAC.deadline y k (tr.time j) ≤ d := fun k hk => by
-    have h := Compose.ac_deadline_le_of_restarts (T := tr.projAC) (c := k) (a := sp.ts p)
-      (fun r hr hrr => restart_le_of_awakeOn_at hrun hy haw le_rfl (by linarith) hp0 hpubp
-        (projAC_restartAt.1 hrr) (by rw [← hjc]; exact hm (hr.trans hk))) (tr.time j)
-    have := max_eq_left htj0
-    linarith
-  have hyc : y ∈ H (tr.time jc) := hjc ▸ hy
-  have hserv := hsync.message x j e.msg (hrun.antitone (by linarith) hx) hsend
-    (hrun.time_nonneg j) y jc ℓc hyc hcc ((hdl jc le_rfl).trans hpb) (hjc ▸ hdl jc le_rfl)
-  -- the uniqueness of `x`'s slot-`p` pool vote
-  have huniq : ∀ c, ∀ w ∈ ((tr.projAC.upTo d).state y c).pool p, w.val = x → w = e.msg :=
-    fun c w hw hwx => pool_vote_unique hrun hnc hd0 hy hw hx hwx he hes
-  have hx' : e.msg.val = x := (castAt_spec_at hrun hnc hxj ⟨hcx, hex⟩).1
+  -- `y`'s call at `d`
+  obtain ⟨⟨jc, ℓc, hcc, hjc⟩, hdl'⟩ := call_and_deadline hrun hy haw
+  have hdl : ∀ k ≤ jc, tr.projAC.deadline y k (tr.time j) ≤ d := fun k hk =>
+    (hdl' k _ ((hm hk).trans hjc.le) htj0).trans (by linarith)
+  have hserv := hsync.message x j e.msg (hrun.antitone (by linarith) hx)
+    ⟨ℓx, hcx.1, Or.inl ⟨e, hcx.2, rfl⟩⟩ (hrun.time_nonneg j) y jc ℓc (hjc ▸ hy) hcc
+    ((hdl jc le_rfl).trans hpb) (hjc ▸ hdl jc le_rfl)
+  -- the uniqueness of the validator's slot-`p` pool vote
+  obtain rfl : e.msg.val = x := (castAt_spec_at hrun hnc hxj hcx).1
+  have huniq : ∀ c, ∀ w ∈ ((tr.projAC.upTo d).state y c).pool p, w.val = e.msg.val → w = e.msg := by
+    intro c w hw hwx
+    obtain ⟨j', -, e', hv', rfl⟩ := hac.honest.pool_vote y hy c p w hw (hwx ▸ hx)
+    have hs := AC.state_pool_slot sp hr hrun.vstart hy c p _ hw
+    obtain ⟨hjd, hv'⟩ := AC.upTo_voteAt.mp hv'
+    rw [hwx] at hv'
+    rw [(one_vote_per_slot_at hrun hnc (hVoteAt_iff.2 ⟨hrun.antitone hjd hx, hv'⟩) he
+      (hs.trans hes.symm)).2]
   -- a processing of the vote by `y` in `[t_p, d)`
   obtain ⟨k, hkp, hk0, hk1⟩ : ∃ k, ACTrace.ProcessAt (tr.projAC.upTo d) y k e.msg ∧
       sp.ts p ≤ tr.time k ∧ tr.time k < d := by
@@ -120,8 +112,8 @@ theorem vote_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     · have hkd' := lt_of_lt_of_le hkd (hdl k hkj)
       exact ⟨k, ⟨ℓ, (Trace.upTo_callAt _).2 ⟨hkd'.le, hc⟩, hl⟩, htj0.trans hτk, hkd'⟩
     obtain ⟨q, hq, hev, -⟩ := (AC.retainedBefore_iff _ _ _ _).1 hret
-    have hqd : ∀ k < q, tr.time k ≤ d := fun k hk => by rw [← hjc]; exact hm (hk.le.trans hq)
-    have hst := Trace.upTo_state tr.projAC y hqd
+    have hst := Trace.upTo_state tr.projAC y (d := d)
+      fun k hk => (hm (Nat.le_of_lt (hk.trans_le hq))).trans hjc.le
     rcases (AC.poolEvidenceBefore_iff _ _ _).1 hev with ⟨hv, hstamp⟩ |
         ⟨a, c, hac', hav, hcv, has, hcs, ⟨ha, -⟩, ⟨hc, -⟩⟩
     · rw [← hst] at hv hstamp
@@ -140,40 +132,38 @@ theorem vote_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
         exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg k) p).2 (by exact_mod_cast hsl)
     · rw [← hst] at ha hc
       rw [has, hes] at ha; rw [hcs, hes] at hc
-      exact absurd ((huniq q a ha (hav.trans hx')).trans
-        (huniq q c hc (hcv.trans hx')).symm) hac'
+      exact absurd ((huniq q a ha hav).trans (huniq q c hc hcv).symm) hac'
   -- its optimistic check point holds the vote
-  have hks : sp.slot ((tr.projAC.upTo d).time k) = p :=
-    AC.CompatibleSides.slot_of_lt (t := tr.time k) hk0 (by linarith)
-  have h1 : ((sp.slot ((tr.projAC.upTo d).time k) : Nat) : Int) - 1 ≤ e.msg.slot := by
-    rw [hks, hes]; omega
-  have h2 : e.msg.slot ≤ sp.slot ((tr.projAC.upTo d).time k) := by rw [hks, hes]
+  have hks : sp.slot ((tr.projAC.upTo d).time k) = e.msg.slot :=
+    (AC.CompatibleSides.slot_of_lt (t := tr.time k) hk0 (by linarith)).trans hes.symm
+  have h1 : ((sp.slot ((tr.projAC.upTo d).time k) : Nat) : Int) - 1 ≤ e.msg.slot := by omega
   obtain ⟨ℓ, hcT, hl⟩ := hkp
   obtain ⟨A, hpt, hA⟩ : ∃ A, AC.OptimisticPoint (tr.projAC.upTo d) y k ℓ A ∧
       (e.msg ∈ A.pool e.msg.slot ∨
         e.msg.val ∈ AC.equivocators {w | w ∈ A.pool e.msg.slot}) := by
     rcases hl with hm' | ⟨e', he', hem⟩
-    · exact ⟨_, ⟨hcT, Or.inl ⟨e.msg, hm', rfl⟩⟩, AC.admitVote_held _ _ _ h1 h2⟩
-    · rw [← hem] at h1 h2 ⊢
-      exact ⟨_, ⟨hcT, Or.inr (Or.inr ⟨e', he', rfl⟩)⟩, AC.admitVote_held _ _ _ h1 h2⟩
+    · exact ⟨_, ⟨hcT, Or.inl ⟨e.msg, hm', rfl⟩⟩, AC.admitVote_held _ _ _ h1 hks.ge⟩
+    · rw [← hem] at h1 hks ⊢
+      exact ⟨_, ⟨hcT, Or.inr (Or.inr ⟨e', he', rfl⟩)⟩, AC.admitVote_held _ _ _ h1 hks.ge⟩
   have hpost := AC.optimisticPoint_pool_post hr hy hpt p
   have hvA : e.msg ∈ A.pool p := by
     rw [hes] at hA
     rcases hA with h | ⟨a, ha, c, hc, hac', hav, hcv⟩
     · exact h
-    · exact absurd ((huniq _ a (hpost ha) (hav.trans hx')).trans
-        (huniq _ c (hpost hc) (hcv.trans hx')).symm) hac'
+    · exact absurd ((huniq _ a (hpost ha) hav).trans (huniq _ c (hpost hc) hcv).symm) hac'
   obtain ⟨-, hpt'⟩ := (AC.upTo_optimisticPoint (tr := tr.projAC) (d := d) hm).1 hpt
   refine ⟨k, ℓ, A, hpt', hk0, hk1, hvA, fun m hkm hmd => ?_⟩
   -- no restart of `y` before `d`, so its pool keeps the vote
-  have hcall : tr.IsCall y k := ⟨_, projAC_callAt.1 ((Trace.upTo_callAt _).1 hcT).2⟩
   have hnr : ∀ r, k + 1 ≤ r → r < m → ¬ ACTrace.RestartAt (tr.projAC.upTo d) y r := by
-    intro r hr1 hr2 hrr
+    intro r hr1 _ hrr
     obtain ⟨hrd, hrr⟩ := (ACTrace.upTo_restartAt (tr := tr.projAC)).1 hrr
-    exact no_restart_after_call hrun hy haw hcall hk0 (by omega) hrd (projAC_restartAt.1 hrr)
+    obtain ⟨u, -, hur, hnaw, hcalls⟩ :=
+      hrun.sleep_of_restart y r (hrun.antitone hrd hy) (projAC_restartAt.1 hrr)
+    have hku := hcalls k hr1 ⟨_, projAC_callAt.1 hpt'.1⟩
+    exact hnaw (haw u (hk0.trans hku.le) (hur.le.trans hrd))
   have hv := AC.pool_mono hr hy (Nat.succ_le_of_lt hkm) hnr p (hpost hvA)
-  have hmt : ∀ k' < m, tr.time k' ≤ d := fun k' hk' => (hm hk'.le).trans hmd.le
-  rwa [Trace.upTo_state tr.projAC y hmt, projAC_state_at hrun (hrun.antitone hmd.le hy)] at hv
+  rwa [Trace.upTo_state tr.projAC y fun _ hk' => (hm hk'.le).trans hmd.le,
+    projAC_state_at hrun (hrun.antitone hmd.le hy)] at hv
 
 /-- **B2P: the proposal reaches the optimistic check before `t_s + 2Δ`.** For the proposal `P` of
 slot `s` by a proposer honest at `t_s + Δ` and `y` honest at `t_s + 2Δ`
@@ -205,13 +195,8 @@ theorem proposal_point_at {ini}
   have hF : ∀ i ℓ, tr.time i ≤ d → tr.projAC.CallAt y i ℓ →
       Anc (tr.HonestBlocksAt H) ℓ.frame.F P := by
     intro i ℓ hi hc
-    have hsl : sp.slot (tr.time i) ≤ s := by
-      by_contra h
-      have h' := (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) ((s + 1 : Nat) : Int)).2
-        (by push_cast; omega)
-      have hs1 : sp.ts ((s + 1 : Nat) : Int) = sp.ts s + 4 * sp.Δ := by
-        simp only [ACParams.ts]; push_cast; ring
-      linarith
+    have hsl : sp.slot (tr.time i) ≤ s := (AC.slot_mono sp (hrun.time_nonneg i) hi).trans_eq
+      (AC.CompatibleSides.slot_of_lt (by linarith) (by linarith))
     have hyi := hrun.antitone hi hy
     have hFU : (tr.state y i).fg.F ∈ tr.HonestBlocksAt H :=
       mem_honestBlocksAt hrun hyi ((SleepyKernel.stock_geometry hrun hnc b).cache y i _
@@ -221,35 +206,18 @@ theorem proposal_point_at {ini}
       ((hinv.caches_at_cut hrun hb0 hyi fun q hq => (hm hq.le).trans (hi.trans hsb)
         ).1.compatible_of_origins hrun hnc hPU (proposal_compatible_origins_at hrun hnc hsync hF
           hinv hp hP hPs (by linarith) hKB hBK) hFU).symm
-  -- `y`'s tick at `d`
-  have hpub : sp.toParams.IsPublic d :=
-    ⟨4 * (s : Int) + 2, by simp only [hd, ACParams.ts]; ring⟩
-  obtain ⟨jc, hT⟩ := hrun.tick_of_awake y d hy hd0 hpub (haw d (by linarith) le_rfl)
-  obtain ⟨ℓc, hcc, -, hjc⟩ := tickAt_acCall hT
-  have hyc : y ∈ H (tr.time jc) := hjc ▸ hy
+  obtain ⟨⟨jc, ℓc, hcc, hjc⟩, hdl'⟩ := call_and_deadline hrun hy haw
   -- `P` is accepted by its proposer at `t_s`, at the AC cut after the block
-  have hr := hrun.upTo (hrun.time_nonneg k)
-  have hP' : (tr.upTo (tr.time k)).ProposesAt p k P :=
-    ⟨(RunTrace.upTo_ownBlockAt tr).2 ⟨le_rfl, hP.1⟩, hP.2.1, hP.2.2⟩
-  have hacc := Compose.proposal_accepted hr (hnc.upTo _) hpk hP'
-  obtain ⟨ℓ', hc', hcall', ht'⟩ := Compose.accept_next hr.toLocalRun hpk hacc
-  have hc'' : tr.CallAt p (k + 1) (.ac ℓ') := ((Trace.upTo_callAt _).1 hc').2
+  obtain ⟨ℓ', hc', hcall', ht'⟩ := Growing.LocalRun.accept_next hrun.toLocalRun hpk
+    (Growing.LocalRun.accept_of_proposesAt hrun.toLocalRun hnc hrun.genesis_root_ok
+      (fun y => requirements_from sp (hrun.vstart y)) hpk hP).1
   have hk1 : tr.time (k + 1) = sp.ts s := ht'.trans htk
-  have hpk1 : p ∈ H (tr.time (k + 1)) := hk1 ▸ (htk ▸ hpk)
-  -- `y`'s restarts through `d` are at or before `t_s`
-  have hpubs : sp.toParams.IsPublic (sp.ts s) :=
-    ⟨4 * (s : Int), by simp only [ACParams.ts]; ring⟩
-  have hdl : ∀ c ≤ jc, tr.projAC.deadline y c (tr.time (k + 1)) ≤ sp.ts s + sp.Δ := by
-    intro c hc
-    have h := Compose.ac_deadline_le_of_restarts (T := tr.projAC) (c := c) (a := sp.ts s)
-      (fun r hr hrr => restart_le_of_awakeOn_at hrun hy haw le_rfl (by linarith) hp0 hpubs
-        (projAC_restartAt.1 hrr) (by rw [← hjc]; exact hm (hr.trans hc))) (tr.time (k + 1))
-    rw [hk1, max_self] at h
-    rwa [hk1]
-  obtain ⟨k', hk', hAz, hlt⟩ := hsync.acRelay p (k + 1) P hpk1
-    ⟨ℓ', projAC_callAt.2 hc'', hcall'⟩ (hrun.time_nonneg _) y jc ℓc hyc hcc
-    (by have := hdl jc le_rfl; linarith) (by have := hdl jc le_rfl; linarith)
-    (hF jc ℓc hjc.le hcc)
+  have hdl : ∀ c ≤ jc, tr.projAC.deadline y c (tr.time (k + 1)) ≤ sp.ts s + sp.Δ := fun c hc =>
+    hk1 ▸ hdl' c _ ((hm hc).trans hjc.le) hk1.ge
+  have hdjc := hdl jc le_rfl
+  obtain ⟨k', hk', hAz, hlt⟩ := hsync.acRelay p (k + 1) P (ht'.symm ▸ hpk)
+    ⟨ℓ', projAC_callAt.2 hc', hcall'⟩ (hrun.time_nonneg _) y jc ℓc (hjc ▸ hy) hcc
+    (by linarith) (by linarith) (hF jc ℓc hjc.le hcc)
   have hk'd : tr.time k' < d := by have := hdl k' hk'; linarith
   obtain ⟨ℓk, hck, hcallk⟩ := id hAz
   have hPk : P ∈ ℓk.frame.tree := mem_tree_of_acceptAt_at hrun hnc (hrun.antitone hk'd.le hy)
@@ -258,9 +226,8 @@ theorem proposal_point_at {ini}
     have h := frame_slot_le_at hrun hnc (hrun.antitone hk'd.le hy) hck P hPk
     rw [hPs] at h
     exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg k') s).2 (by exact_mod_cast h)
-  refine ⟨k', ℓk, _, ⟨hck, Or.inr (Or.inl ⟨P, hcallk, rfl⟩)⟩, hk0, hk'd, hPk,
-    fun m ℓm hkm hmd hcm => ?_⟩
-  exact mem_tree_of_acceptAt_at hrun hnc (hrun.antitone hmd.le hy) hAz hkm.le hcm
-    (hF m ℓm hmd.le hcm)
+  exact ⟨k', ℓk, _, ⟨hck, Or.inr (Or.inl ⟨P, hcallk, rfl⟩)⟩, hk0, hk'd, hPk,
+    fun m ℓm hkm hmd hcm => mem_tree_of_acceptAt_at hrun hnc (hrun.antitone hmd.le hy) hAz hkm.le
+      hcm (hF m ℓm hmd.le hcm)⟩
 
 end Consensus.Goldilocks.Compose.Growing

@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Optimistic
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Writer
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CountedSupporters
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
@@ -22,50 +23,33 @@ variable {FGP : Type} {sp : ACParams}
   {tr : GTrace sp FGP} {H : Time → Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {proposer : Nat → Fin sp.n}
 
-/-- Result transfer needs no cross-time honesty or fault count: each node obeys its own cut. -/
-theorem result_transfer {ini} (hrun : ACRun proposer tr H U ini)
-    {s : Nat} {X y : Fin sp.n} {i₀ i : Nat} {C : Blk sp.n FGP} {CV : Set (Vote sp.n)}
+/-- A viable block compatible with the live locks of an honest slot-`(s+1)` vote is extended by the
+vote when a majority of the merged voters support it. -/
+private theorem voteExtends_of_majority {J : Set (Fin sp.n)} {T : GTrace sp FGP} {ini}
+    (hrun : AC.ACRun proposer T J U ini) {s : Nat} {y : Fin sp.n} {i : Nat} {B : Blk sp.n FGP}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hX : X ∈ H (tr.time i₀)) (hres : ResultAt tr X i₀ s C CV)
-    (hy : y ∈ H (tr.time i)) (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1)
-    (hcarry : CarryAt tr U y i e s CV) (hviab : ViableAtVote ℓ e (s + 1) C)
-    (hlocks : ∀ L ∈ liveLockBlocks sp e.readPoint.locks ℓ.frame (tr.time i), Compatible U L C)
-    (hd : ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s}) :
-    VoteExtends U e.msg C := by
-  have hry := hrun.upTo (hrun.localRun.time_nonneg i)
-  have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hr := hry.localRun
-  obtain ⟨_, _, _, hhead⟩ := castAt_spec hr hy hc'
-  have hU := hrun.localRun.coherent
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hr hy hc'.1
-  have hσ : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rw [hs, hσ] at hhead
-  have hdomA := voteDomain_anc hr hry.vstart hy hc'
+    (hy : y ∈ J) (hc : CastAt T y i ℓ e) (hs : e.msg.slot = s + 1)
+    (hviab : ViableAtVote ℓ e (s + 1) B)
+    (hlocks : ∀ L ∈ liveLockBlocks sp e.readPoint.locks ℓ.frame (T.time i), Compatible U L B)
+    {S W : Set (Fin sp.n)}
+    (hS : S ⊆ supporters ℓ.frame (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) s B)
+    (hW : voters (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes ⊆ W)
+    (hWS : W.ncard < 2 * S.ncard) : VoteExtends U e.msg B := by
+  have hr := hrun.localRun
+  obtain ⟨_, _, _, hhead⟩ := castAt_spec hr hy hc
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hr hy hc.1
+  have hdomA := voteDomain_anc hr hrun.vstart hy hc
+  rw [hs, show ((s + 1 : Nat) : Int) - 1 = s by push_cast; ring] at hhead
   rw [hs] at hdomA
-  have hCt : C ∈ ℓ.frame.tree := by
-    rcases hviab with h | h
-    · exact h.1.1
-    · exact mem_of_anc h hΦ.rooted.1
-  have hcore := anc_getHead hU hΦ hΦU e.readPoint (tr.time i)
-    (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int)
-    (fun B hB => voteDomain_subset_tree hB) hdomA hviab.voteDomain
-    (fun L hL => hlocks L hL) fun X' Cx hCx hp hCxC =>
-      isBest_of_majority hΦ merged_support_subset
-        (fun B hB => voteDomain_subset_tree hB.1)
-        (by
-          obtain ⟨ℓX, hupd, _, rfl⟩ := hres
-          exact carried_counted_supporters hrun hX hy hupd.1 hc hs .refl hcarry hviab hd)
-        (merged_voters_subset hr hry.vstart hy hc' hd)
-        (result_majority hres) hCx hp hCxC
-  refine ⟨_, hΦU ?_, hhead.symm, Anc.mono hΦU hcore⟩
-  by_cases he : C = getHead sp e.readPoint ℓ.frame (tr.time i)
-      (ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1)))
-      (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int)
-  · exact he ▸ hCt
-  · exact (Anc.mem hcore he).2
+  have hdom := voteDomain_subset_tree (sp := sp) (A := e.readPoint) (Φ := ℓ.frame) (s := s + 1)
+  have hcore := anc_getHead hr.coherent hΦ hΦU e.readPoint (T.time i)
+    (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int) hdom hdomA hviab.voteDomain hlocks
+    fun _ _ hCx hp hCxB => isBest_of_majority hΦ merged_support_subset (fun _ hB => hdom hB.1) hS hW
+      hWS hCx hp hCxB
+  exact ⟨_, hΦU (getHead_mem hΦ (fun _ hB => hdom hB.1) _ _ _ _), hhead.symm, hcore.mono hΦU⟩
 
-/-- A result also transfers any viable ancestor compatible with the reader's live locks. -/
+/-- A result transfers any viable ancestor compatible with the reader's live locks. It needs no
+cross-time honesty or fault count: each node obeys its own cut. -/
 theorem result_transfer_anc {ini} (hrun : ACRun proposer tr H U ini)
     {s : Nat} {X y : Fin sp.n} {i₀ i : Nat} {C D : Blk sp.n FGP} {CV : Set (Vote sp.n)}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
@@ -78,35 +62,24 @@ theorem result_transfer_anc {ini} (hrun : ACRun proposer tr H U ini)
     VoteExtends U e.msg D := by
   have hry := hrun.upTo (hrun.localRun.time_nonneg i)
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hr := hry.localRun
-  obtain ⟨_, _, _, hhead⟩ := castAt_spec hr hy hc'
-  have hU := hrun.localRun.coherent
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hr hy hc'.1
-  have hσ : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rw [hs, hσ] at hhead
-  have hdomA := voteDomain_anc hr hrun.vstart hy hc'
-  rw [hs] at hdomA
-  have hDt : D ∈ ℓ.frame.tree := by
-    rcases hviab with h | h
-    · exact h.1.1
-    · exact mem_of_anc h hΦ.rooted.1
-  have hcore := anc_getHead hU hΦ hΦU e.readPoint (tr.time i)
-    (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int)
-    (fun B hB => voteDomain_subset_tree hB) hdomA hviab.voteDomain
-    (fun L hL => hlocks L hL) fun X' Cx hCx hp hCxD =>
-      isBest_of_majority hΦ merged_support_subset
-        (fun B hB => voteDomain_subset_tree hB.1)
-        (by
-          obtain ⟨ℓX, hupd, _, rfl⟩ := hres
-          exact carried_counted_supporters hrun hX hy hupd.1 hc hs hDC hcarry hviab hd)
-        (merged_voters_subset hr hrun.vstart hy hc' hd)
-        (result_majority hres) hCx hp hCxD
-  refine ⟨_, hΦU ?_, hhead.symm, Anc.mono hΦU hcore⟩
-  by_cases he : D = getHead sp e.readPoint ℓ.frame (tr.time i)
-      (ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1)))
-      (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int)
-  · exact he ▸ hDt
-  · exact (Anc.mem hcore he).2
+  have hmaj := result_majority hres
+  obtain ⟨ℓX, hupd, _, rfl⟩ := hres
+  exact voteExtends_of_majority hry hy hc' hs hviab hlocks
+    (carried_counted_supporters hrun hX hy hupd.1 hc hs hDC hcarry hviab hd)
+    (merged_voters_subset hry.localRun hrun.vstart hy hc' hd) hmaj
+
+/-- Result transfer: `result_transfer_anc` for the result itself. -/
+theorem result_transfer {ini} (hrun : ACRun proposer tr H U ini)
+    {s : Nat} {X y : Fin sp.n} {i₀ i : Nat} {C : Blk sp.n FGP} {CV : Set (Vote sp.n)}
+    {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
+    (hX : X ∈ H (tr.time i₀)) (hres : ResultAt tr X i₀ s C CV)
+    (hy : y ∈ H (tr.time i)) (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1)
+    (hcarry : CarryAt tr U y i e s CV) (hviab : ViableAtVote ℓ e (s + 1) C)
+    (hlocks : ∀ L ∈ liveLockBlocks sp e.readPoint.locks ℓ.frame (tr.time i), Compatible U L C)
+    (hd : ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
+      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s}) :
+    VoteExtends U e.msg C :=
+  result_transfer_anc hrun hX hres .refl hy hc hs hcarry hviab hlocks hd
 
 /-- Transfer also holds for an ancestor of the block stored by the fast lock. -/
 theorem first_transfer_stored
@@ -138,82 +111,50 @@ theorem first_transfer_stored
   · exact optimistic_transfer_stored hrun K hP hT hsize hx hopt hBD hf hf1 hy hc hs hcarry hviab
       hearlier
   have hupd' := (upTo_updateAt hr.time_mono).mpr ⟨le_rfl, hupd⟩
-  obtain ⟨_, _, _, hhead⟩ := castAt_spec hry.localRun hy hc'
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hry.localRun hy hc'.1
+  have hΦ := (frameIn_of_call hry.localRun hy hc'.1).1
   have hΦxU := (frameIn_of_call hrx.localRun hx hupd'.1).2
-  have hσ : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rw [hs, hσ] at hhead
-  have hdomA := voteDomain_anc hry.localRun hrun.vstart hy hc'
-  rw [hs] at hdomA
-  have hBt : B ∈ ℓ.frame.tree := by
-    rcases hviab with h | h
-    · exact h.1.1
-    · exact mem_of_anc h hΦ.rooted.1
+  have hBt : B ∈ ℓ.frame.tree := hviab.elim (·.1.1) (mem_of_anc · hΦ.rooted.1)
   obtain ⟨⟨_, _, hBC⟩, _, hfast⟩ := (deepest_mem hfs).1
   set P := tr.state x i₀
   set SX := {w | ∃ v ∈ fastCounted sp P ℓX.frame s D, v.val = w}
   have hd := writer_merged hrun hx hupd hy hc hs hsync
   have hsupp := carried_counted_supporters hrun hx hy hupd.1 hc hs hBD hcarry hviab hd
-  have hhalf : sp.committeeSize ≤ 2 * SX.ncard := by
-    exact hfast.half_fastCounted
+  have hhalf : sp.committeeSize ≤ 2 * SX.ncard := hfast.half_fastCounted
   have hSX : SX ⊆ K.committee s := by
     rintro w ⟨v, ⟨hv, -⟩, rfl⟩
-    have hst : (tr.upTo (tr.time i₀)).state x i₀ = tr.state x i₀ :=
-      Trace.upTo_state tr x fun _ hk => hr.time_mono hk.le
-    exact (hP (tr.time i₀)).1 x hx i₀ s v (by rw [hst]; exact hv)
+    refine (hP (tr.time i₀)).1 x hx i₀ s v ?_
+    rw [Trace.upTo_state tr x fun _ hk => hr.time_mono hk.le]
+    exact hv
   have hmaj : (voters {v | v ∈ P.pool s}).ncard < 2 * SX.ncard := by
     refine lt_of_lt_of_le (result_majority (C := C) ⟨ℓX, hupd, hconf, rfl⟩)
       (Nat.mul_le_mul_left 2 (Set.ncard_le_ncard ?_))
     rintro w ⟨v, ⟨hv, hneq, hres, R, hR, hRr, hCR⟩, hval⟩
     exact ⟨v, ⟨hv, hneq, hres, R, hR, hRr, hBC.trans hCR⟩, hval⟩
-  have hm : ∀ (Φ' : Frm sp.n FGP) (A' : ACState sp.n) (D' : Blk sp.n FGP), FrameOK Φ' →
-      Φ'.tree ⊆ U → D' ∈ Φ'.tree →
-      3 * sp.committeeSize ≤ 4 * (optimisticVoters sp A' Φ' s D').ncard →
-      (∀ v ∈ A'.pool s, v.val ∈ H (tr.time i) → v.slot = s ∧
-        ∃ j < i, ∃ e', VoteAt (tr.upTo (tr.time i)) v.val j e' ∧ e'.msg = v) →
-      (∃ k ≤ i, A'.pool s ⊆ ((tr.upTo (tr.time i)).state y (k + 1)).pool s) →
-      Compatible U D' B := by
-    rintro Φ' A' D' _ hΦ'U _ h34' _ ⟨k, hk, hsub⟩
-    have hO' : optimisticVoters sp A' Φ' s D' ⊆ K.committee s := by
-      rintro u ⟨v, hv, rfl, -⟩
-      exact (hP (tr.time i)).1 y hy (k + 1) s v (hsub hv)
-    obtain ⟨w, ⟨v₁, ⟨hv₁, hneq, _, R₁, hR₁, hR₁r, hBR₁⟩, rfl⟩,
-      v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩ :=
-      inter_nonempty_of_half_quorum (K.committee s) (hsize s) hSX hO' hf2 hhalf h34'
-    have hstate : (tr.upTo (tr.time i)).state y (k + 1) = tr.state y (k + 1) :=
-      Trace.upTo_state tr y fun j hj => hr.time_mono ((Nat.le_of_lt_succ hj).trans hk)
-    have hv₂p := hsub hv₂
-    rw [hstate] at hv₂p
-    obtain rfl : v₂ = v₁ := by
-      rcases writer_pool hrun hx hupd hy hc hs hsync hk v₂ hv₂p with h | h
-      · by_contra hne
-        exact hneq ⟨v₂, h, v₁, hv₁, hne, hv₂w, rfl⟩
-      · exact absurd (hv₂w ▸ h) hneq
-    obtain rfl : R₂ = R₁ := hU.1 (hΦ'U hR₂) (hΦxU hR₁) (hR₂r.trans hR₁r.symm)
-    exact anc_total hU (Anc.mono hΦ'U hDR₂) (hBD.trans (Anc.mono hΦxU hBR₁))
-  have hearlier' : EarlierVotesExtend (tr.upTo (tr.time i)) (H (tr.time i)) U i (s + 1) B := by
-    intro x hx j hji e' hv hvs
-    obtain ⟨hjt, hv⟩ := upTo_voteAt.mp hv
+  refine voteExtends_of_majority hry hy hc' hs hviab
+    (locks_compatible hry K (hP (tr.time i)) hy hc' hs hBt (S := SX) (fun w hw => ?_) hhalf hf1
+      (fun x hx j hji e' hv hvs => ?_) ?_)
+    hsupp (merged_voters_subset hry.localRun hrun.vstart hy hc' hd) hmaj
+  · obtain ⟨_, x, hx, hxv, hxs, hxa⟩ := hsupp hw
+    exact Or.inr ⟨x, hx, hxv, by exact_mod_cast hxs, hxa⟩
+  · obtain ⟨hjt, hv⟩ := upTo_voteAt.mp hv
     exact hearlier x j hji (hr.antitone hjt hx) e' hv hvs
-  have hcore := anc_getHead hU hΦ hΦU e.readPoint (tr.time i)
-    (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int)
-    (fun B hB => voteDomain_subset_tree hB) hdomA hviab.voteDomain
-    (locks_compatible hry K (hP (tr.time i)) hy hc' hs hBt
-      (S := SX) (fun w hw => by
-        obtain ⟨_, x, hx, hxv, hxs, hxa⟩ := hsupp hw
-        exact Or.inr ⟨x, hx, hxv, by exact_mod_cast hxs, hxa⟩)
-      hhalf hf1 hearlier' hm)
-    fun X' Cx hCx hp hCxC =>
-      isBest_of_majority hΦ merged_support_subset
-        (fun B hB => voteDomain_subset_tree hB.1) hsupp
-        (merged_voters_subset hry.localRun hrun.vstart hy hc' hd) hmaj hCx hp
-        hCxC
-  refine ⟨_, hΦU ?_, hhead.symm, Anc.mono hΦU hcore⟩
-  by_cases he : B = getHead sp e.readPoint ℓ.frame (tr.time i)
-      (ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1)))
-      (mergedVoteView sp e.readPoint ℓ.frame (s + 1)) (s : Int)
-  · exact he ▸ hBt
-  · exact (Anc.mem hcore he).2
+  -- a quorum for `D'` at the reader's pool meets the counted votes of `D`
+  rintro Φ' A' D' _ hΦ'U _ h34' _ ⟨k, hk, hsub⟩
+  have hO' : optimisticVoters sp A' Φ' s D' ⊆ K.committee s := by
+    rintro u ⟨v, hv, rfl, -⟩
+    exact (hP (tr.time i)).1 y hy (k + 1) s v (hsub hv)
+  obtain ⟨w, ⟨v₁, ⟨hv₁, hneq, _, R₁, hR₁, hR₁r, hBR₁⟩, rfl⟩,
+    v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩ :=
+    inter_nonempty_of_half_quorum (K.committee s) (hsize s) hSX hO' hf2 hhalf h34'
+  have hv₂p := hsub hv₂
+  rw [Trace.upTo_state tr y fun j hj => hr.time_mono ((Nat.le_of_lt_succ hj).trans hk)] at hv₂p
+  obtain rfl : v₂ = v₁ := by
+    rcases writer_pool hrun hx hupd hy hc hs hsync hk v₂ hv₂p with h | h
+    · by_contra hne
+      exact hneq ⟨v₂, h, v₁, hv₁, hne, hv₂w, rfl⟩
+    · exact absurd (hv₂w ▸ h) hneq
+  obtain rfl : R₂ = R₁ := hU.1 (hΦ'U hR₂) (hΦxU hR₁) (hR₂r.trans hR₁r.symm)
+  exact anc_total hU (hDR₂.mono hΦ'U) (hBD.trans (hBR₁.mono hΦxU))
 
 theorem first_transfer (sp : ACParams) : FirstTransfer sp := by
   intro FGP H U tr proposer hrun K hP hT hsize s x y i₀ i B CV ℓ e hx hfl hy hc hs hsync

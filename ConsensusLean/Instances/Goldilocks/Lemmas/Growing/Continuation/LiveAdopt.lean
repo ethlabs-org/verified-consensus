@@ -2,6 +2,9 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.LiveVotes
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Later
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.FrontierCompare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.TransferLater
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
@@ -57,10 +60,8 @@ theorem seeded_member_anc_proposal
       (d := sp.ts s + sp.Δ) hrs le_rfl hsb (by linarith)
     obtain ⟨x, hx⟩ := Set.nonempty_of_ncard_ne_zero (Nat.zero_lt_of_lt hcount).ne'
     obtain ⟨-, k, e, hv, hes⟩ := votersAt_iff.1 hx
-    have hkt : tr.time k ≤ sp.ts s + sp.Δ := by
-      obtain ⟨hx', ℓ', hc', he'⟩ := hVoteAt_iff.1 hv
-      have h := (cast_head_fcRoot_at hS.run hS.noColl hx' ⟨hc', he'⟩).2
-      rwa [hes] at h
+    obtain ⟨hx', ℓ, hc⟩ := hVoteAt_iff.1 hv
+    have hkt : tr.time k ≤ sp.ts s + sp.Δ := hes ▸ (cast_time_at hS.run hS.noColl hx' hc).2
     obtain ⟨Hd, hHd, hHdr, hCH⟩ :=
       hS.inv.vote_extends C l hC x k e hv (hkt.trans hsb) (by omega)
     rwa [hU.1 hHd hPU (hHdr.trans (hall x k e hv hes))] at hCH
@@ -87,24 +88,17 @@ theorem seeded_votes_succ_extend
   have hBc : ∀ C j, HealedOrigin tr H g r (r + sp.k - 1) C j b → j ≤ s →
       Compatible (tr.HonestBlocksAt H) P C := fun C j hC hj =>
     Or.inr (seeded_member_anc_proposal hS hrs' hPU hsb hall hC hj)
-  have hPb : HealedOriginsBelow tr H g r (r + sp.k - 1) (s + 1) b :=
-    healedOriginsBelow_iff.2 fun C j C' j' _ _ hC hC' => hS.inv.origins_compatible C j C' j' hC hC'
-  have hsa : AC.gbar g + 2 * sp.Δ ≤ sp.ts s := by
-    have := hS.gbar_le hrs'
-    linarith
   intro x j
   induction j using Nat.strong_induction_on generalizing x with
   | _ j ih =>
     intro e hv hes hjb
-    obtain ⟨hx, ℓ, hc, he⟩ := hVoteAt_iff.1 hv
-    exact later_transfer_step_at hS.run hS.noColl
-        hS.facts hS.sync hS.committee (g := g) (rL := r)
-      (rO := r + sp.k - 1) hrs' hsa hx ⟨hc, he⟩ hes hjb
-      (fun l hl _ => handover_live_lock_label_at hS.seed.toHandoverCore hx ⟨hc, he⟩ (by omega) l
-        hl) hBc
+    obtain ⟨hx, ℓ, hc⟩ := hVoteAt_iff.1 hv
+    exact later_transfer_step_at hS.run hS.noColl hS.facts hS.sync hS.committee (g := g) (rL := r)
+      (rO := r + sp.k - 1) hrs' (by linarith [hS.gbar_le hrs']) hx hc hes hjb
+      (fun l hl _ => handover_live_lock_label_at hS.seed.toHandoverCore hx hc (by omega) l hl) hBc
       (fun hw => seeded_vote_frame_of hS.run hS.noColl hS.seed.toHandoverCore hS.horizon hS.service
-        hS.faulty hS.agree hs hPb hx ⟨hc, he⟩ hes hjb (fun C l hC hl => hBc C l hC hl)
-        hw hS.facts hS.committee)
+        hS.faulty hS.agree hs (healedOriginsBelow_iff.2 fun C j C' j' _ _ =>
+          hS.inv.origins_compatible C j C' j') hx hc hes hjb hBc hw hS.facts hS.committee)
       (fun x k e' hv hs => ⟨P, hPU, (hall x k e' hv hs).symm, .refl⟩)
       (fun z j' hj' hz e' hv' hs' => ih j' hj' z e' (hVoteAt_iff.2 ⟨hz, hv'⟩) hs'
         ((hS.run.time_mono hj'.le).trans hjb))
@@ -138,14 +132,9 @@ theorem seeded_updater_F_anc
   have hi : ∀ q < k₀, tr.time q ≤ tr.time k₀ := fun _ h => hrun.time_mono h.le
   have hdt : sp.ts (r + sp.k : Nat) ≤ tr.time k₀ := hS.drain.trans ht₁
   have hcall := hS.called hy hdt le_rfl
-  set R : AC.Blk sp.n (List (FG.Att sp.n)) → Prop := fun D => Compatible (tr.HonestBlocksAt H) D P
-  have hRc : ∀ A B, Anc (tr.HonestBlocksAt H) A B → R B → R A := by
-    rintro A B hAB (hBP | hPB)
-    · exact Or.inl (hAB.trans hBP)
-    · exact Anc.total hU hAB hPB
   refine updater_F_anc_of_compatible hrun hnc hPU hPs hy hu ?_
   have hreach := Healing.Growing.fg_reachable_at hrun hd hi hy
-  obtain ⟨-, hJm, hFJ, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hreach
+  obtain ⟨-, -, hFJ, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hreach
   have hFJ' := Healing.Growing.honest_anc_of_store_anc_at hd hi hy hFJ
   by_cases hlow : (tr.state y k₀).fg.hj ≤ Healing.Growing.HZ tr H g
   · obtain ⟨x, q, l, S, hS', hqT, hl, hFS, -, -⟩ :=
@@ -153,43 +142,30 @@ theorem seeded_updater_F_anc
         hlow
     exact Or.inl (hFS.trans (hmem (.of_high (hqT.trans hS.horizon) hS') (by omega)))
   -- the high rows, sourced below members compatible with `P`
-  have hsl₀ : sp.slot (tr.time k₀) = s + 1 := by
-    have h6 : sp.ts s + 6 * sp.Δ = sp.ts ((s + 1 : Nat) : Int) + 2 * sp.Δ :=
-      (AC.slot_arithmetic sp s).2.2
-    rw [ht, h6]
-    simpa using (AC.slot_arithmetic sp (s + 1)).1 2 (by omega)
   have hsrc := rowsCovered_of hrun hnc hS.seed.toHandoverCore hS.faulty hd hi hb hy
-    (Q := fun C _ => R C)
+    (Q := fun C _ => Compatible (tr.HonestBlocksAt H) C P)
     fun m hm X hX a ha k hkm hsg hav c hck C l O OV hC z hz hO => by
       have hck₀ : tr.time c ≤ tr.time k₀ := hrun.time_mono (by omega)
-      have hkk₀ : tr.time k ≤ tr.time k₀ := hrun.time_mono (by omega)
-      have hCb := hC.mono (hkk₀.trans hb)
-      rcases hO with hR | hOp
-      · obtain ⟨ℓ', hu', _⟩ := hR
-        have ht' : tr.time c = sp.ts l + 6 * sp.Δ := hu'.2.2.1
-        have hl : l ≤ s := by
-          have : sp.ts (l : Int) ≤ sp.ts (s : Int) := by linarith
-          exact_mod_cast (AC.ts_le_iff sp).1 this
-        exact Or.inl (hmem hCb hl)
-      obtain ⟨ℓ', A, -, hslc, -⟩ := id hOp
-      change sp.slot (tr.time c) = l at hslc
-      have hl : l ≤ s + 1 := by
-        rw [← hslc, ← hsl₀]
-        exact AC.slot_mono sp (hrun.time_nonneg c) hck₀
+      have hCb := hC.mono ((hrun.time_mono (by omega) : tr.time k ≤ tr.time k₀).trans hb)
+      have hlc : sp.ts l ≤ tr.time c := by
+        rcases hO with ⟨_, hu', _⟩ | hOp
+        · have ht' : tr.time c = sp.ts l + 6 * sp.Δ := hu'.2.2.1
+          linarith
+        · exact (optimistic_time_at hrun hOp).1
+      have hl := (AC.ts_lt_iff sp).1 (show sp.ts l < sp.ts (s + 1 + 1 : Nat) by
+        rw [AC.ts_succ, AC.ts_succ]
+        linarith)
       rcases Nat.lt_or_ge l (s + 1) with hls | hls
       · exact Or.inl (hmem hCb (by omega))
-      obtain rfl : l = s + 1 := le_antisymm hl hls
-      obtain ⟨O', hO', hCO'⟩ := hC.below_origin hrun hnc
-      obtain ⟨z, j, e, hv, hjb, hes, Hd, hHd, hHdr, hOH⟩ := honest_supporter_at hrun hnc
-          hS.facts hS.sync hS.committee (by omega)
-        (by linarith [hS.gbar_le (show r ≤ s + 1 by omega)])
-        (hO'.mono (hkk₀.trans hb))
-      obtain ⟨Hd', hHd', hHd'r, hPH⟩ := hsucc z j e hv hes (hjb.trans le_rfl)
-      obtain rfl : Hd' = Hd := hU.1 hHd' hHd (hHd'r.trans hHdr.symm)
-      exact Anc.total hU (hCO'.trans hOH) hPH
+      obtain rfl : l = s + 1 := by omega
+      obtain ⟨O', hO', hCO'⟩ := hCb.below_origin hrun hnc
+      obtain ⟨z, j, e, hv, hjb, hes, hOH⟩ := honest_supporter_at hrun hnc hS.facts hS.sync
+        hS.committee (by omega) (by linarith [hS.gbar_le (show r ≤ s + 1 by omega)]) hO'
+      exact compatible_of_anc_left hU hCO'
+        (SleepyKernel.compatible_of_voteExtends hU hOH (hsucc z j e hv hes hjb))
   obtain ⟨-, C, l, hCR, hJC⟩ := high_justification_member hrun hnc hS.faulty hd hi hb hy hsrc
     (by omega)
-  exact hRc _ _ (hFJ'.trans hJC) hCR
+  exact compatible_of_anc_left hU (hFJ'.trans hJC) hCR
 
 /-- **A result of an update at a time in `[t₁, b]` that is a member of the healed family is not
 vetoed**: every live lock block of the updater is on the healed chain (`seeded_locks_at`), so
@@ -210,11 +186,9 @@ theorem seeded_result_not_vetoed
   obtain ⟨V, hV, hconf⟩ := AC.exists_of_conflictsWithLock hc
   have hVc := seeded_locks_at hrun hnc hS.seed (hS.drain.trans ht₁)
     (fun q hq => hrun.time_mono hq.le) hb hy V (by rw [← hfr]; exact hV)
-  have hcomp := OnHealedChain.compatible hrun hnc hS.inv.origins_compatible hVc hC
-  apply hconf
-  rcases hcomp with h | h
-  · exact Or.inr (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hHB hV.1 h hCt)
-  · exact Or.inl (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hHB hCt h hV.1)
+  exact hconf ((OnHealedChain.compatible hrun hnc hS.inv.origins_compatible hVc hC).symm.imp
+    (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hHB hCt · hV.1)
+    (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hHB hV.1 · hCt))
 
 /-- **Every honest update of a slot `s ≥ σ + 1` returns the proposal `P`, not vetoed**, for the
 proposal of slot `s` at `t_s ≥ t₁` by a proposer honest at `t_s + Δ`, through `b ≥ t_s + 6Δ`: every

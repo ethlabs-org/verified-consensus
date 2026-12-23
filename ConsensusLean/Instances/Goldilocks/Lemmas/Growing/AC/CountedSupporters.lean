@@ -4,6 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -42,65 +43,49 @@ theorem carried_counted_supporters {ini} (hrun : ACRun proposer tr H U ini)
   have hU := hrun.localRun.coherent
   obtain ⟨hΦX, hΦXU⟩ := frameIn_of_call hrX hX hcX'
   obtain ⟨hΦ, _⟩ := frameIn_of_call hry.localRun hy hc'.1
-  have hCt : B ∈ ℓ.frame.tree := by
-    rcases hviab with h | h
-    · exact h.1.1
-    · exact mem_of_anc h hΦ.rooted.1
-  have hone : ∀ w ∉ equivocators {x | x ∈ (tr.state X i₀).pool s}, ∀ v₁ v₂,
-      v₁ ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes →
-      v₂ ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes →
-      v₁.val = w → v₂.val = w → v₁ = v₂ := by
-    intro w hw v₁ v₂ h₁ h₂ hv₁ hv₂
+  have hCt : B ∈ ℓ.frame.tree := hviab.elim (·.1.1) (mem_of_anc · hΦ.rooted.1)
+  rintro w ⟨v, hv, rfl⟩
+  obtain ⟨hvp, hvw, hvres, R, hR, hRr, hCR⟩ := id hv
+  rw [← Trace.upTo_state tr X (d := tr.time i₀) fun _ hk => hrun.localRun.time_mono hk.le] at hvp
+  have hvs := state_pool_slot sp hrX hrun.vstart hX i₀ s v hvp
+  -- the validator has one vote in the merged view
+  have hone : ∀ v₁ ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes,
+      ∀ v₂ ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes,
+      v₁.val = v.val → v₂.val = v.val → v₁ = v₂ := by
+    intro v₁ h₁ v₂ h₂ hv₁ hv₂
+    have hd v h := hd v h (merged_vote_slot hry.localRun hry.vstart hy hc' v h)
     by_contra hne
-    rcases hd v₁ h₁ (merged_vote_slot hry.localRun hry.vstart hy hc' v₁ h₁)
-      with h₁' | h₁'
-    · rcases hd v₂ h₂ (merged_vote_slot hry.localRun hry.vstart hy hc' v₂ h₂)
-      with h₂' | h₂'
-      · exact hw ⟨v₁, h₁', v₂, h₂', hne, hv₁, hv₂⟩
-      · exact hw (hv₂ ▸ h₂')
-    · exact hw (hv₁ ▸ h₁')
-  rintro w ⟨v, ⟨hvp, hvw, hvres, hvanc⟩, rfl⟩
-  have hst := Trace.upTo_state tr X (d := tr.time i₀) (i := i₀)
-    (fun _ hk => hrun.localRun.time_mono hk.le)
-  have hvp' : v ∈ ((tr.upTo (tr.time i₀)).state X i₀).pool s := hst.symm ▸ hvp
-  have hvs := state_pool_slot sp hrX hrun.vstart hX i₀ s v hvp'
-  obtain ⟨Hd, hHd, hHdr, hHds⟩ : ∃ Hd ∈ ℓX.frame.tree, Hd.root = v.head ∧ Hd.slot ≤ v.slot := by
-    exact (resolutionTime_elim hvres).1
-  have hCHd : Anc U C Hd := by
-    obtain ⟨R, hR, hRr, hCR⟩ := hvanc
-    obtain rfl : R = Hd := hU.1 (hΦXU hR) (hΦXU hHd) (hRr.trans hHdr.symm)
-    exact Anc.mono hΦXU hCR
+    rcases hd v₁ h₁ with h₁' | h₁'
+    · rcases hd v₂ h₂ with h₂' | h₂'
+      · exact hvw ⟨v₁, h₁', v₂, h₂', hne, hv₁, hv₂⟩
+      · exact hvw (hv₂ ▸ h₂')
+    · exact hvw (hv₁ ▸ h₁')
+  obtain ⟨⟨Hd, hHd, hHdr, hHds⟩, -⟩ := resolutionTime_elim hvres
+  obtain rfl : R = Hd := hΦX.coherent.1 hR hHd (hRr.trans hHdr.symm)
+  obtain ⟨Hv, hHv, hHvr, hacc⟩ := hcarry.heads v hv
+  obtain rfl : R = Hv := hU.1 (hΦXU hR) hHv (hRr.trans hHvr.symm)
   have hheld : HeldBefore e.readPoint v (sp.ts s + 3 * sp.Δ) := by
-    rcases hcarry.holds v ⟨hvp, hvw, hvres, hvanc⟩ with h |
+    rcases hcarry.holds v hv with h |
       ⟨v₁, v₂, h12, _, _, hv₁, hv₂, hs₁, hs₂, hh₁, hh₂⟩
     · exact h
-    · exfalso
-      have hm : ∀ u, u.slot = s → HeldBefore e.readPoint u (sp.ts s + 3 * sp.Δ) →
+    · have hm : ∀ u, u.slot = s → HeldBefore e.readPoint u (sp.ts s + 3 * sp.Δ) →
           u ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes := by
         intro u hus hu
         refine Or.inl (List.mem_filter.mpr ⟨?_, ?_⟩)
         · simpa [hus] using hu.1
         · simpa [freeze] using hu.2
-      exact h12 (hone _ hvw v₁ v₂ (hm v₁ hs₁ hh₁) (hm v₂ hs₂ hh₂) hv₁ hv₂)
-  obtain ⟨Hv, hHv, hHvr, hacc⟩ := hcarry.heads v ⟨hvp, hvw, hvres, hvanc⟩
-  have hEq : Hd = Hv := hU.1 (hΦXU hHd) hHv (hHdr.trans hHvr.symm)
-  subst Hd
-  have hacc' : AcceptedBefore (tr.upTo (tr.time i)) y Hv (sp.ts s + 3 * sp.Δ) := by
-    have hT : sp.ts s + 3 * sp.Δ < tr.time i := by
-      have hslot : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
-      have h := (ts_le_iff_le_slot sp (hrun.localRun.time_nonneg i) ((s : Int) + 1)).mpr
-        (by rw [← hslot, hs]; push_cast; rfl)
-      have hΔ := sp.toParams.hΔ
-      simp only [ACParams.ts] at h ⊢
-      linarith
-    rcases hacc Hv Relation.ReflTransGen.refl with hg | ⟨k, hk, ht⟩
-    · exact Or.inl hg
-    · exact Or.inr ⟨k, (ACTrace.upTo_acceptAt (A := goldilocksAC sp FGP)).mpr
-        ⟨ht.le.trans hT.le, hk⟩, ht⟩
+      exact absurd (hone v₁ (hm v₁ hs₁ hh₁) v₂ (hm v₂ hs₂ hh₂) hv₁ hv₂) h12
+  have hT : sp.ts s + 3 * sp.Δ ≤ tr.time i := by
+    have hslot : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
+    have h := (ts_le_iff_le_slot sp (hrun.localRun.time_nonneg i) (s + 1 : Nat)).mpr
+      (by exact_mod_cast (hs ▸ hslot).le)
+    rw [ts_succ] at h
+    linarith [sp.toParams.hΔ]
   refine carried_supporter hry hy hc' hs hCt hvs hheld
-    ⟨Hv, hHv, hHvr, hvs ▸ hHds, hBC.trans hCHd, hacc'⟩ fun hq => ?_
-  obtain ⟨x, hx, x', hx', hne, hxv, hx'v⟩ := hq
-  exact hne (hone _ hvw x x' hx hx' hxv hx'v)
+    ⟨R, hHv, hRr, hvs ▸ hHds, hBC.trans (hCR.mono hΦXU), (hacc R .refl).imp_right
+      fun ⟨k, hk, ht⟩ => ⟨k, (ACTrace.upTo_acceptAt (A := goldilocksAC sp FGP)).mpr
+        ⟨ht.le.trans hT, hk⟩, ht⟩⟩
+    fun ⟨x, hx, x', hx', hne, hxv, hx'v⟩ => hne (hone x hx x' hx' hxv hx'v)
 
 end Consensus.Goldilocks.AC.Growing
 

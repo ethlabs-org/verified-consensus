@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Delivery
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -28,46 +29,20 @@ namespace Consensus.Goldilocks.Compose.Growing
 
 open AC (ACParams Vote Payload)
 
-section Deepest
-
-variable {n : Nat} {FGP : Type}
-
-/-- A block of `S` above every block of `S` is its deepest block. -/
-private theorem deepest_eq_of_anc {Φ : AC.Frm n FGP} (hΦ : FrameOK Φ) {S : Set (AC.Blk n FGP)}
-    {P : AC.Blk n FGP} (hP : P ∈ S) (hPt : P ∈ Φ.tree) (hS : ∀ C ∈ S, Φ.Anc C P) :
-    AC.deepest Φ S = some P := by
-  have h : AC.IsDeepest Φ S P :=
-    ⟨hP, fun C hC hne => Or.inl (AC.depth_lt_of_anc hΦ (hS C hC) hne hPt)⟩
-  cases hd : AC.deepest Φ S with
-  | none =>
-    unfold AC.deepest at hd
-    simp only [show ∃ B, AC.IsDeepest Φ S B from ⟨P, h⟩, ↓reduceDIte, reduceCtorEq] at hd
-  | some D =>
-    have h' := AC.deepest_mem hd
-    by_contra hne
-    have hne' : D ≠ P := fun h => hne (congrArg some h)
-    rcases h.2 D h'.1 hne' with h₁ | ⟨h₁, h₂⟩ <;>
-      rcases h'.2 P h.1 (Ne.symm hne') with h₃ | ⟨h₃, h₄⟩ <;> omega
-
-end Deepest
-
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- **A genuine pool vote at an optimistic point**: a vote of the pool of an optimistic point of a
-node honest at its call, whose validator is honest then, was cast by it no later. -/
-private theorem optimisticPoint_pool_vote_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) {y : Fin sp.n}
-    {i : Nat} (hy : y ∈ H (tr.time i))
-    {ℓ : ACLabel (goldilocksNode sp)} {A : AC.ACState sp.n}
-    (hpt : AC.OptimisticPoint tr.projAC y i ℓ A) {σ : Nat} {v : Vote sp.n} (hv : v ∈ A.pool σ)
-    (hvH : v.val ∈ H (tr.time i)) :
-    v.slot = σ ∧ ∃ j ≤ i, ∃ e, AC.VoteAt tr.projAC v.val j e ∧ e.msg = v := by
-  obtain ⟨hs, j, hj, e, hve, hev⟩ := AC.optimisticPoint_pool_vote
-    (acRun_upTo hrun hnc (hrun.time_nonneg i)) hy
-    ((AC.upTo_optimisticPoint hrun.time_mono).mpr ⟨le_rfl, hpt⟩) hv hvH
-  exact ⟨hs, j, hj, e, (AC.upTo_voteAt.mp hve).2, hev⟩
+/-- A block of `S` above every block of `S` is its deepest block. -/
+private theorem deepest_eq_of_anc {FGP : Type} {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ)
+    {S : Set (AC.Blk sp.n FGP)} {P : AC.Blk sp.n FGP} (hP : P ∈ S) (hPt : P ∈ Φ.tree)
+    (hS : ∀ C ∈ S, Φ.Anc C P) : AC.deepest Φ S = some P := by
+  obtain ⟨D, hD⟩ := AC.exists_deepest hΦ (fun C hC => AC.mem_of_anc (hS C hC) hPt) ⟨P, hP⟩
+  have hd := AC.deepest_mem hD
+  rcases eq_or_ne D P with rfl | hne
+  · exact hD
+  have := AC.depth_lt_of_anc hΦ (hS D hd.1) hne hPt
+  rcases hd.2 P hP hne.symm with h | h <;> omega
 
 /-- **A0: every optimistic quorum of the window lies below the proposal.** At an optimistic point
 of a node honest at its call, by `t_p + 2Δ`, with `P` in the frame, a block of the frame with
@@ -90,9 +65,12 @@ theorem optimistic_pass_anc {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
       (by rintro u ⟨v, hv, rfl, -⟩; exact hKB.hP.2 y i ℓ A hy hpt p v hv) hQK h3 hQ
       (by rw [Set.inter_empty, Set.ncard_empty, hsz]; omega)
   have hw2 := hQH hwQ
-  obtain ⟨hvs, j, -, e, hve, rfl⟩ :=
-    optimisticPoint_pool_vote_at hrun hnc hy hpt hv (hrun.antitone hti hw2)
-  have hhead := hU _ (hrun.antitone (by linarith [sp.toParams.hΔ]) hw2) j e hve hvs
+  -- the pool vote was cast by its validator, honest at the check
+  obtain ⟨hvs, j, -, e, hve, rfl⟩ := AC.optimisticPoint_pool_vote
+    (acRun_upTo hrun hnc (hrun.time_nonneg i)) hy
+    ((AC.upTo_optimisticPoint hrun.time_mono).mpr ⟨le_rfl, hpt⟩) hv (hrun.antitone hti hw2)
+  have hhead := hU _ (hrun.antitone (by linarith [sp.toParams.hΔ]) hw2) j e
+    (AC.upTo_voteAt.mp hve).2 hvs
   obtain ⟨hΦ, -⟩ := frameIn_at hrun hnc hy hpt.1
   obtain rfl : R = P := hΦ.coherent.1 hR hP (hRr.trans hhead)
   exact hBR

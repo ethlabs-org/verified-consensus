@@ -6,6 +6,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Ready
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -43,39 +45,27 @@ private theorem syncAC_upTo
     exact ⟨r, hrc, (ACTrace.upTo_acceptAt (A := goldilocksAC sp FGP)).mpr ⟨hrd, hacc⟩,
       by rwa [ACTrace.upTo_deadline hr.time_mono hrd]⟩
 
-/-- **Every vote an honest proposal declares is counted at an honest slot-`(s+1)` vote**, with
-time-indexed honesty: `count_declared_of_sync` on the prefix up to the vote, for a proposer
-honest at the vote and a voter honest at it. -/
-theorem count_declared_of_syncAt
-    {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    {proposer : Nat → Fin sp.n} {ini} (hrun : ACRun proposer tr H U ini)
+/-- The proposal of slot `s + 1` at `t_{s+1}`, in the frame of an honest node's slot-`(s+1)` vote,
+is at or before the vote, so a proposal of the prefix up to it. -/
+private theorem proposal_upTo
+    {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {ini}
+    (hr : Goldilocks.Growing.ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {s : Nat} {p y : Fin sp.n} {i j : Nat} {ℓp ℓy : ACLabel (goldilocksAC sp FGP)}
-    {pay : Payload sp.n} {e : Em sp FGP}
-    (hp : p ∈ H (tr.time j)) (hy : y ∈ H (tr.time j))
-    (hprop : ProposalAt tr p i ℓp pay) (hti : tr.time i = sp.ts (s + 1 : Nat))
-    (hc : CastAt tr y j ℓy e) (hs : e.msg.slot = s + 1)
-    (hP : ∃ P ∈ ℓy.frame.tree, P.slot = s + 1 ∧ P.acPayload = pay)
-    (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
-    (hsync : SyncACAt (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat)) tr) :
-    ∀ v ∈ (tr.state p i).pool s, ShouldCountDeclaredVote sp e.readPoint v := by
-  have hr := hrun.localRun
+    {pay : Payload sp.n} (hy : y ∈ H (tr.time j)) (hprop : ProposalAt tr p i ℓp pay)
+    (hti : tr.time i = sp.ts (s + 1 : Nat)) (hc : tr.CallAt y j ℓy)
+    (hP : ∃ P ∈ ℓy.frame.tree, P.slot = s + 1 ∧ P.acPayload = pay) :
+    ProposalAt (tr.upTo (tr.time j)) p i ℓp pay := by
   have hd := hr.time_nonneg j
-  have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
   have hjt : tr.time i ≤ tr.time j := by
     obtain ⟨P, hP, hPs, _⟩ := hP
-    have hslot := frame_slot_le sp (hr.upTo hd) hy hc'.1 P hP
+    have hslot := frame_slot_le sp (hr.upTo hd) hy ((Trace.upTo_callAt tr).mpr ⟨le_rfl, hc⟩) P hP
     rw [hPs] at hslot
     rw [hti]
     exact (ts_le_iff_le_slot sp hd (s + 1 : Nat)).mpr (by exact_mod_cast hslot)
-  have hstate : (tr.upTo (tr.time j)).state p i = tr.state p i :=
-    Trace.upTo_state tr p fun _ hk => (hr.time_mono hk.le).trans hjt
-  have hprop' : ProposalAt (tr.upTo (tr.time j)) p i ℓp pay := by
-    obtain ⟨hc, hcall, d, hp⟩ := hprop
-    refine ⟨(Trace.upTo_callAt tr).mpr ⟨hjt, hc⟩, hcall, d, ?_⟩
-    simpa only [hstate, Trace.upTo_time] using hp
-  have h := count_declared_of_sync (hrun.upTo hd).localRun hrun.vstart hp hy
-    hprop' hti hc' hs hP hdeadline (syncAC_upTo hr hsync)
-  rwa [hstate] at h
+  obtain ⟨hcp, hcall, d, hpay⟩ := hprop
+  refine ⟨(Trace.upTo_callAt tr).mpr ⟨hjt, hcp⟩, hcall, d, ?_⟩
+  rw [Trace.upTo_state tr p fun _ hk => (hr.time_mono hk.le).trans hjt]
+  exact hpay
 
 /-- Proposer honesty covers both frame-reading cuts. -/
 theorem proposer_voters_agree_of_honest_max
@@ -100,140 +90,78 @@ theorem proposer_voters_agree_of_honest_max
         opponents sp ℓp.frame (View.ofLists pay) s B =
           opponents sp ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s B) := by
   have hr := hrun.localRun
-  have hm := hr.time_mono
-  have hp := hr.antitone (le_max_left _ _) hpmax
-  have hpr := hrun.upTo (hr.time_nonneg i)
-  have hyr := hrun.upTo (hr.time_nonneg j)
-  have statep : (tr.upTo (tr.time i)).state p i = tr.state p i :=
-    Trace.upTo_state tr p fun _ hk => hm hk.le
-  have statey : (tr.upTo (tr.time j)).state y (j + 1) = tr.state y (j + 1) :=
-    Trace.upTo_state tr y fun _ hk => hm (Nat.le_of_lt_succ hk)
-  obtain ⟨hcp, hcall, d, hpay⟩ := hprop
-  have hcp' := (Trace.upTo_callAt tr).mpr ⟨le_rfl, hcp⟩
+  have hp := hr.antitone (le_max_right _ _) hpmax
+  -- everything below is on the prefix up to the vote
+  have hrunj := hrun.upTo (hr.time_nonneg j)
+  have hrj := hrunj.localRun
+  have hprop' := proposal_upTo hr hy hprop hti hc.1 hPy
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
-  obtain ⟨hΦp, hΦpU⟩ := frameIn_of_call hpr.localRun hp hcp'
-  obtain ⟨hΦy, hΦyU⟩ := frameIn_of_call hyr.localRun hy hc'.1
+  have hsync' := syncAC_upTo (d := tr.time j) hr hsync
+  set T : GTrace sp FGP := tr.upTo (tr.time j)
+  have hti' : T.time i = sp.ts (s + 1 : Nat) := hti
+  obtain ⟨hcp, hcall, d, hpay⟩ := id hprop'
+  obtain ⟨hΦp, hΦpU⟩ := frameIn_of_call hrj hp hcp
+  obtain ⟨hΦy, hΦyU⟩ := frameIn_of_call hrj hy hc'.1
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
-    simp only [ACParams.ts]; push_cast; ring
+  have hts := ts_succ (sp := sp) s
   have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  have hsi : sp.slot (tr.time i) = s + 1 := by
-    rw [hti]; exact slot_of_mem sp (s + 1) le_rfl ((ts_lt_iff sp).2 (by push_cast; omega))
-  obtain ⟨hjp, hpay', hrt⟩ := proposal_payload hpay
+  have hsi : sp.slot (T.time i) = s + 1 := by
+    rw [hti']; exact slot_of_mem sp (s + 1) le_rfl ((ts_lt_iff sp).2 (by push_cast; omega))
+  obtain ⟨hjp, hpay', -⟩ := proposal_payload hpay
   rw [hsi, hcast] at hpay'
   subst hpay'
-  have hrsp : ∀ k ≤ i, tr.RestartAt p k → tr.time k ≤ sp.ts s := by
-    have he := hpr.localRun.exec i ℓp hcp'.2 (hcp'.1 ▸ hp)
-    rw [hcp'.1, hcall] at he
-    have hj' : joined sp ((tr.upTo (tr.time i)).post i) (tr.time i) := by
-      have hpost : (tr.upTo (tr.time i)).post i =
-          (acProposal sp ((tr.upTo (tr.time i)).state p i) ℓp.frame (tr.time i)).1 :=
-        (congrArg Prod.fst he).symm
-      unfold joined; rw [hpost, statep, hrt]; exact hjp
+  have hrsp : ∀ k ≤ i, T.RestartAt p k → T.time k ≤ sp.ts s := by
+    have he := hrj.exec i ℓp hcp.2 (hcp.1 ▸ hp)
+    rw [hcp.1, hcall] at he
+    have hpost : T.post i = T.state p i :=
+      (congrArg Prod.fst he).symm.trans (acProposal_state sp _ _ _)
     intro k hk hrk
-    have hh := (AC.joined_awake sp FGP _ U _ hpr.localRun p hp i ℓp hcp' hj').2 k hk
-      ((ACTrace.upTo_restartAt (A := goldilocksAC sp FGP)).mpr ⟨hm hk, hrk⟩)
-    simpa only [Trace.upTo_time, hsi, hcast] using hh
-  obtain ⟨_, hys, hyj, _⟩ := castAt_spec hyr.localRun hy hc'
-  have hsj : sp.slot (tr.time j) = s + 1 := by change e.msg.slot = sp.slot (tr.time j) at hys; omega
-  have hrsy : ∀ k ≤ j, tr.RestartAt y k → tr.time k ≤ sp.ts s := by
-    have hj' : joined sp ((tr.upTo (tr.time j)).post j) (tr.time j) := by
-      unfold joined; rw [restartTime_of_castAt hyr.localRun hy hc']; exact hyj
-    intro k hk hrk
-    have hh := (AC.joined_awake sp FGP _ U _ hyr.localRun y hy j ℓy hc'.1 hj').2 k hk
-      ((ACTrace.upTo_restartAt (A := goldilocksAC sp FGP)).mpr ⟨hm hk, hrk⟩)
-    simpa only [Trace.upTo_time, hsj, hcast] using hh
-  obtain ⟨P, hP, hPs, hPpay⟩ := hPy
-  have hPv : declaredHeadVotes P = (voteViewList (tr.state p i) ℓp.frame (s : Int) ⊤).1 := by
+    have h := (AC.joined_awake sp FGP _ U _ hrj p hp i ℓp hcp (hpost ▸ hjp)).2 k hk hrk
+    rwa [hsi, hcast] at h
+  obtain ⟨P, hP, hPs, hPpay⟩ := id hPy
+  have hPv : declaredHeadVotes P = (voteViewList (T.state p i) ℓp.frame (s : Int) ⊤).1 := by
     simp only [declaredHeadVotes, hPpay]
-  have hPsup : declaredSupportVotes P = (voteViewList (tr.state p i) ℓp.frame (s : Int) ⊤).2 := by
+  have hPsup : declaredSupportVotes P = (voteViewList (T.state p i) ℓp.frame (s : Int) ⊤).2 := by
     simp only [declaredSupportVotes, hPpay]
-  have huniq : ∀ k ℓk, k ≤ j → tr.CallAt y k ℓk → ∀ X ∈ ℓk.frame.tree,
-      X.slot = s + 1 → X = P := by
-    intro k ℓk hkj hck X hX hXs
-    have hkt := hm hkj
-    have hyk := hr.antitone hkt hy
-    have hpj := hr.antitone (le_max_right _ _) hpmax
-    have hpk := hr.antitone hkt hpj
-    have hck' := (Trace.upTo_callAt tr).mpr ⟨hkt, hck⟩
-    have hXp := hrun.honest.proposer X ⟨y, k, ℓk, hyk, hck, hX⟩ (by
-      intro hroot
-      obtain ⟨G, hG, hGr, hGs⟩ := AC.genesis_mem hyr.localRun hy k hck'
-      have he := hr.coherent.1 ((frameIn_of_call hyr.localRun hy hck').2 hX) hG
-        (hroot.trans hGr.symm)
-      rw [he, hGs] at hXs
-      omega)
-    have hPp := hrun.honest.proposer P ⟨y, j, ℓy, hy, hc.1, hP⟩ (by
-      intro hroot
-      obtain ⟨G, hG, hGr, hGs⟩ := AC.genesis_mem hyr.localRun hy j hc'.1
-      have he := hr.coherent.1 (hΦyU hP) hG (hroot.trans hGr.symm)
-      rw [he, hGs] at hPs
-      omega)
-    rw [hXs, ← hpp] at hXp
-    rw [hPs, ← hpp] at hPp
-    exact hrun.honest.one_block y k ℓk X y j ℓy P hyk hck hX hy hc.1 hP
-      (hXp ▸ hr.antitone (max_le hkt le_rfl) hpj) (hXp.trans hPp.symm) (hXs.trans hPs.symm)
-  have hpool : ∀ w ∈ (tr.state p i).pool s, (tr.state p i).voteStamp w < ⊤ := by
+  have huniq : ∀ X ∈ ℓy.frame.tree, X.slot = s + 1 → X = P := fun X hX hXs =>
+    frameBlock_unique hrunj (by omega) (hpp ▸ hp) ⟨y, hy, j, ℓy, hc'.1, hX⟩
+      ⟨y, hy, j, ℓy, hc'.1, hP⟩ hXs hPs
+  have hpool : ∀ w ∈ (T.state p i).pool s, (T.state p i).voteStamp w < ⊤ := by
     intro w hw
-    have hw' : w ∈ ((tr.upTo (tr.time i)).state p i).pool s := statep.symm ▸ hw
-    have hws := state_pool_slot sp hpr.localRun (fun _ => voteStart_initial _) hp i s w hw'
-    rcases pool_origin hpr.localRun (fun _ => voteStart_initial _) hp i w (hws ▸ hw') with
-      ⟨k, _, _, h, _⟩ | ⟨k, _, ℓ, _, _, h, _⟩ <;>
-      rw [statep] at h <;> exact h ▸ etime_of_lt_top _
+    have hws := state_pool_slot sp hrj hrunj.vstart hp i s w hw
+    obtain ⟨k, -, -, h, -⟩ := pool_origin_sent hrj hrunj.vstart hp i w (hws ▸ hw)
+    exact h ▸ etime_of_lt_top _
   have hstar : ∀ x ∈ e.readPoint.pool s, e.readPoint.voteStamp x < ETime.of (sp.ts s + 3 * sp.Δ) →
-      x ∈ (tr.state p i).pool s ∨ x.val ∈ equivocators {w | w ∈ (tr.state p i).pool s} := by
+      x ∈ (T.state p i).pool s ∨ x.val ∈ equivocators {w | w ∈ (T.state p i).pool s} := by
     intro x hx hxt
-    obtain ⟨hx1, hx2⟩ := readPoint_pool hyr.localRun hy hc' hx
-    have hxs := state_pool_slot sp hyr.localRun (fun _ => voteStart_initial _) hy (j + 1) s x
-        hx1
-    rcases pool_origin hyr.localRun (fun _ => voteStart_initial _) hy (j + 1) x (hxs ▸ hx1) with
-      ⟨k, hk, hsend, hst, hsl⟩ | ⟨k, hk, ℓk, hck, _, _, X, hX, hxX⟩
-    · rw [hx2 hxs] at hst
-      have htk : tr.time k < sp.ts s + 3 * sp.Δ := etime_of_lt_of.1 (hst ▸ hxt)
-      have hsk : sp.ts s ≤ tr.time k :=
-        (ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by rw [← hxs]; exact_mod_cast hsl)
-      obtain ⟨hkt, hsend⟩ := (ACTrace.upTo_sendOrAdmit hm).mp hsend
-      have hh := sync_forward hr hsync (hr.antitone hkt hy) hsend hsk
-        (by rw [hts]; linarith) hp hcp
-        (fun k' hk' hr' => (hrsp k' hk' hr').trans hsk) (by rw [hti, hts]; linarith)
-        fun t h₁ h₂ => by
-          rw [slot_of_mem sp s (hsk.trans h₁) (by rw [hts]; linarith), hxs]; omega
-      rwa [hxs] at hh
-    · have hvp := (frame_validPayload sp hyr.localRun hy hck X hX).1 x hxX
-      obtain ⟨_, hck⟩ := (Trace.upTo_callAt tr).mp hck
-      rw [huniq k ℓk (Nat.le_of_lt_succ hk) hck X hX (by omega)] at hxX
-      exact Or.inl (mem_voteViewList_fst.1 (hPv ▸ hxX)).1
+    obtain ⟨hx1, hx2⟩ := readPoint_pool hrj hy hc' hx
+    have hxs := state_pool_slot sp hrj hrunj.vstart hy (j + 1) s x hx1
+    obtain ⟨k, -, hsend, hst, hsl⟩ := pool_origin_sent hrj hrunj.vstart hy (j + 1) x (hxs ▸ hx1)
+    rw [hx2 hxs] at hst
+    have htk : T.time k < sp.ts s + 3 * sp.Δ := etime_of_lt_of.1 (hst ▸ hxt)
+    have hsk : sp.ts s ≤ T.time k :=
+      (ts_le_iff_le_slot sp (hrj.time_nonneg k) s).2 (by rw [← hxs]; exact_mod_cast hsl)
+    have h := AC.sync_forward hrj hsync' hy hsend hsk (by linarith) hp hcp
+      (fun k' hk' hr' => (hrsp k' hk' hr').trans hsk) (by linarith) fun t h₁ h₂ => by
+        rw [slot_of_mem sp s (hsk.trans h₁) (by linarith), hxs]
+        omega
+    rwa [hxs] at h
   -- the proposer has stamped the blocks of its tree
-  have hbs : ∀ Hd ∈ ℓp.frame.tree, (tr.state p i).blockStamp Hd.root ≠ ⊤ := by
+  have hbs : ∀ Hd ∈ ℓp.frame.tree, (T.state p i).blockStamp Hd.root ≠ ⊤ := by
     intro Hd hHd
-    have hh := blockStamp_lt_of_acceptedBefore sp hpr.localRun
-      (fun _ => voteStart_initial _) hp hcp' hHd
-      (T := tr.time i + 1) (by
-        rcases frame_accepted hpr.localRun hp i hcp' Hd hHd with h | ⟨k, hk, h⟩
-        · exact Or.inl h
-        · exact Or.inr ⟨k, h, by change tr.time k < tr.time i + 1; linarith [hm hk]⟩)
-      (fun k hk hrk => by
-        have ht := hrsp k hk ((ACTrace.upTo_restartAt
-          (A := goldilocksAC sp FGP)).mp hrk).2
-        change tr.time k < tr.time i + 1
-        rw [hti, hts]; linarith only [ht, hΔ])
-      (Or.inr (by rw [hcall]; simp))
-    rw [statep] at hh
-    exact (hh.trans (etime_of_lt_top _)).ne
+    refine ((blockStamp_lt_of_acceptedBefore sp hrj hrunj.vstart hp hcp hHd (T := T.time i + 1)
+      ?_ (fun k hk hrk => by linarith [hrsp k hk hrk]) (Or.inr (by rw [hcall]; simp))).trans
+        (etime_of_lt_top _)).ne
+    exact (frame_accepted hrj hp i hcp Hd hHd).imp_right fun ⟨k, hk, h⟩ =>
+      ⟨k, h, (hrj.time_mono hk).trans_lt (lt_add_one _)⟩
   have hres := fun x hx Hd hHd hHdr hHds =>
     resolutionTime_ne_top hΦp hHd hHdr hHds (hpool x hx).ne (hHdr ▸ hbs Hd hHd)
-  refine ⟨fun B _ hBs => opponents_subset_of_merged hΦp hΦy heq hPv hPsup
-    (huniq j ℓy le_rfl hc.1) hpool hres hstar hBs, ?_, ?_⟩
-  · intro hearly
-    obtain ⟨Q, hQ, hQs, hQroot⟩ := cast_proposal hyr.localRun hy hc' (by rwa [hs])
-    have hQP : Q = P := huniq j ℓy le_rfl hc.1 Q hQ (hQs.trans hs)
-    subst Q
-    exact ⟨P, hP, hPs, hPpay, hQroot⟩
-  · intro hdeadline B _ hBs
-    have hcount := count_declared_of_syncAt hrun (hr.antitone (le_max_right _ _) hpmax) hy
-      ⟨hcp, hcall, d, hpay⟩ hti hc hs ⟨P, hP, hPs, hPpay⟩ hdeadline hsync
-    exact opponents_eq_of_merged hΦp hΦy heq hP hPs hPv hPsup
-      (huniq j ℓy le_rfl hc.1) hpool hres hstar hcount hBs
+  refine ⟨fun B _ hBs => opponents_subset_of_merged hΦp hΦy heq hPv hPsup huniq hpool hres hstar
+    hBs, fun hearly => ?_, fun hdeadline B _ hBs => ?_⟩
+  · obtain ⟨Q, hQ, hQs, hQroot⟩ := cast_proposal hrj hy hc' (by rwa [hs])
+    exact ⟨P, hP, hPs, hPpay, huniq Q hQ (hQs.trans hs) ▸ hQroot⟩
+  · exact opponents_eq_of_merged hΦp hΦy heq hP hPs hPv hPsup huniq hpool hres hstar
+      (count_declared_of_sync hrj hrunj.vstart hp hy hprop' hti hc' hs hPy hdeadline hsync') hBs
 
 theorem view_agree
     {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
@@ -259,23 +187,9 @@ theorem view_agree
         supporters ℓp.frame (View.ofLists pay) s X =
           supporters ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s X := by
   have hr := hrun.localRun
-  have hd := hr.time_nonneg j
-  have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hjt : tr.time i ≤ tr.time j := by
-    obtain ⟨P, hP, hPs, _⟩ := hP
-    have hslot := frame_slot_le sp (hr.upTo hd) hy hc'.1 P hP
-    rw [hPs] at hslot
-    rw [hti]
-    exact (ts_le_iff_le_slot sp hd (s + 1 : Nat)).mpr (by exact_mod_cast hslot)
-  have hprop' : ProposalAt (tr.upTo (tr.time j)) p i ℓp pay := by
-    obtain ⟨hc, hcall, d, hp⟩ := hprop
-    refine ⟨(Trace.upTo_callAt tr).mpr ⟨hjt, hc⟩, hcall, d, ?_⟩
-    have hstate : (tr.upTo (tr.time j)).state p i = tr.state p i :=
-      Trace.upTo_state tr p fun _ hk => (hr.time_mono hk.le).trans hjt
-    simpa only [hstate, Trace.upTo_time] using hp
-  have hsync' := syncAC_upTo (d := tr.time j) hr hsync
-  exact AC.view_agree (hrun.upTo hd) (hr.antitone (le_max_right _ _) hp) hy
-    hpp hprop' hti hc' hes hP hdeadline hsync' hyp hpy
+  exact AC.view_agree (hrun.upTo (hr.time_nonneg j)) (hr.antitone (le_max_right _ _) hp) hy hpp
+    (proposal_upTo hr hy hprop hti hc.1 hP) hti (upTo_castAt.mpr ⟨le_rfl, hc⟩) hes hP hdeadline
+    (syncAC_upTo hr hsync) hyp hpy
 
 end Consensus.Goldilocks.AC.Growing
 

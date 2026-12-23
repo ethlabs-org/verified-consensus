@@ -2,13 +2,15 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
 
 public section
 
 /-! # Retention of the AC run contract
 
 The retained run keeps `U`. Its honest-object laws use the original laws at retained calls;
-pool provenance is reconstructed through those calls, including the final frozen state.
+pool provenance, including at the final frozen state, goes through the call that put the vote in
+the pool (`pool_origin_sent`).
 -/
 
 namespace Consensus.Goldilocks.AC.Growing
@@ -23,68 +25,30 @@ theorem ACRun.upTo {ini} (h : ACRun proposer tr H U ini) {d : Time} (hd : 0 ≤ 
   have hr := h.localRun.upTo hd
   have hm := h.localRun.time_mono
   have anti : ∀ {t}, t ≤ d → H d ⊆ H t := fun ht => h.localRun.antitone ht
-  have pool : ∀ y ∈ H d, ∀ i σ, ∀ v ∈ ((tr.upTo d).state y i).pool σ,
-      v.val ∈ H d → ∃ j < i, ∃ e, VoteAt (tr.upTo d) v.val j e ∧ e.msg = v := by
-    intro y hy i
-    induction i with
-    | zero =>
-      intro σ v hv _
-      change v ∈ ((tr.upTo d).init y).pool σ at hv
-      rw [hr.init y hy, (h.vstart y).pool σ] at hv
-      simp at hv
-    | succ i ih =>
-      intro σ v hv hvH
-      by_cases hn : (tr.upTo d).node i = y ∧ (tr.upTo d).label i ≠ none
-      · obtain ⟨ℓ, hl⟩ := Option.ne_none_iff_exists'.mp hn.2
-        have hc : (tr.upTo d).CallAt y i ℓ := ⟨hn.1, hl⟩
-        obtain ⟨hid, hc₀⟩ := (Trace.upTo_callAt tr).mp hc
-        have hy₀ := anti hid hy
-        have he := hr.exec i ℓ hl (hn.1 ▸ hy)
-        rw [hn.1] at he
-        rw [state_succ_of_call hc] at hv
-        have hΦ : FrameOK ℓ.frame := by
-          rcases hr.frameLaw y hy i ℓ hc with ⟨_, _, _, _, hok⟩ | ⟨_, _, _, _, _, hok⟩ <;>
-            exact hok.1.1
-        have hslot : v.slot = σ := by
-          have hv' := hv
-          rw [← state_succ_of_call hc] at hv'
-          exact state_pool_slot sp hr h.vstart hy (i + 1) σ v hv'
-        by_cases hrs : ℓ.call = .restart
-        · have hR := restart_state sp FGP y ((tr.upTo d).state y i) ℓ.frame
-            ((tr.upTo d).time i) hΦ (hr.time_nonneg i)
-          rw [hrs] at he
-          change acRestart sp y ((tr.upTo d).state y i) ℓ.frame ((tr.upTo d).time i) = _ at he
-          rw [he] at hR
-          rw [hR.2.2.2.2.2.2.2.1 σ] at hv
-          simp at hv
-        · by_cases hold : v ∈ ((tr.upTo d).state y i).pool v.slot
-          · obtain ⟨j, hj, e, hvote, hev⟩ := ih v.slot v hold hvH
-            exact ⟨j, hj.trans (Nat.lt_succ_self i), e, hvote, hev⟩
-          · have hnew : v ∈ ((goldilocksAC sp FGP).step y ((tr.upTo d).state y i)
-                ℓ.frame ((tr.upTo d).time i) ℓ.call).1.pool v.slot := by
-              rw [he, hslot]
-              exact hv
-            rcases Compose.step_pool_insertion_source y _ _ _ _ hrs v hold hnew with
-              hm | ⟨e, hem, hev⟩
-            · obtain ⟨j, hj, e, hvote, hev⟩ := h.honest.message_vote y i ℓ v hy₀ hc₀ hm
-                (anti hid hvH)
-              exact ⟨j, hj.trans (Nat.lt_succ_self i), e,
-                upTo_voteAt.mpr ⟨(h.localRun.time_mono hj.le).trans hid, hvote⟩, hev⟩
-            · rw [he] at hem
-              have hvote : VoteAt (tr.upTo d) y i e := ⟨ℓ, hc, hem⟩
-              have hval := (castAt_spec hr hy ⟨hc, hem⟩).1
-              exact ⟨i, Nat.lt_succ_self i, e, (hev ▸ hval) ▸ hvote, hev⟩
-      · have hs : (tr.upTo d).state y (i + 1) = (tr.upTo d).state y i := by
-          simp only [Trace.state, ite_eq_right hn]
-        rw [hs] at hv
-        obtain ⟨j, hj, e, hvote, hev⟩ := ih σ v hv hvH
-        exact ⟨j, hj.trans (Nat.lt_succ_self i), e, hvote, hev⟩
-  refine ⟨hr, ⟨pool, ?_, ?_, ?_⟩, h.vstart⟩
-  · intro y hy i ℓ v hc hl hvH
+  have msg : ∀ y ∈ H d, ∀ i ℓ v, (tr.upTo d).CallAt y i ℓ → ℓ.call = .message v → v.val ∈ H d →
+      ∃ j < i, ∃ e, VoteAt (tr.upTo d) v.val j e ∧ e.msg = v := by
+    intro y hy i ℓ v hc hl hvH
     obtain ⟨hid, hc⟩ := (Trace.upTo_callAt tr).mp hc
     obtain ⟨j, hj, e, hvote, hev⟩ := h.honest.message_vote y i ℓ v (anti hid hy) hc hl
       (anti hid hvH)
     exact ⟨j, hj, e, upTo_voteAt.mpr ⟨(hm hj.le).trans hid, hvote⟩, hev⟩
+  refine ⟨hr, ⟨fun y hy i σ v hv hvH => ?_, msg, ?_, ?_⟩, h.vstart⟩
+  · -- the call that put the vote in the pool emitted it or received it
+    have hvs := state_pool_slot sp hr h.vstart hy i σ v hv
+    obtain ⟨k, hki, ⟨ℓ, hc, hsend⟩, -⟩ := pool_origin_sent hr h.vstart hy i v (hvs ▸ hv)
+    have own {e} (hem : e ∈ ℓ.emits) (hev : e.msg = v) :
+        ∃ j < i, ∃ e, VoteAt (tr.upTo d) v.val j e ∧ e.msg = v :=
+      ⟨k, hki, e, (hev ▸ (castAt_spec hr hy ⟨hc, hem⟩).1) ▸ ⟨ℓ, hc, hem⟩, hev⟩
+    rcases hsend with ⟨e, hem, hev⟩ | ⟨hrs, hold, hnew⟩
+    · exact own hem hev
+    have he := hr.exec k ℓ hc.2 (hc.1 ▸ hy)
+    rw [hc.1] at he
+    rcases Compose.step_pool_insertion_source y _ _ _ _ hrs v hold (by rw [he]; exact hnew) with
+      hmsg | ⟨e, hem, hev⟩
+    · obtain ⟨j, hj, h⟩ := msg y hy k ℓ v hc hmsg hvH
+      exact ⟨j, hj.trans hki, h⟩
+    · rw [he] at hem
+      exact own hem hev
   · rintro B ⟨y, hy, i, ℓ, hc, hB⟩ hg
     obtain ⟨hid, hc⟩ := (Trace.upTo_callAt tr).mp hc
     exact h.honest.proposer B ⟨y, i, ℓ, anti hid hy, hc, hB⟩ hg
