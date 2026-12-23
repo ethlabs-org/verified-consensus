@@ -1,21 +1,14 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
-import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # A FULL binding in the FG store carries its parent's payload
 
-Blocks enter a node's FG store only through `Store.onBlock`, which the family reaches only from
-the item branch of `Family.ingest`, and that branch requires `¬ missingDependency`: a header
-binding its parent FULL is admitted only when the node is ready for the parent's payload, so it
-holds a binding envelope of the parent and its payload stamp. Every other writer keeps the
-blocks, and envelopes and stamps only grow. So every block of every node binds its parent FULL
-only when that node has the parent's payload ready (`run_fullParentsSampled`). -/
+A node admits a block that binds its parent FULL only when it is ready for the parent's payload
+(`Admits`), its store keeps the blocks, and envelopes and payload stamps only grow. So every block
+of every node binds its parent FULL only when that node has the parent's payload ready
+(`run_fullParentsReady`). -/
 
 public section
 
@@ -23,122 +16,27 @@ namespace Consensus.EpbsGoldilocks
 
 open Goldilocks
 
-section Store
-
-variable {P : Goldilocks.Params} {ACP : Type}
-
-private theorem addAtts_blocks (st : Store P ACP) (l : List (FG.Att P.n)) :
-    (st.addAtts l).blocks = st.blocks := by
-  induction l generalizing st with
-  | nil => rfl
-  | cons a l ih =>
-    refine (ih (st.onAttestation a)).trans ?_
-    unfold Store.onAttestation
-    split <;> rfl
-
-private theorem updateFinality_blocks (st : Store P ACP) (σ : FG.ChainState P.n) :
-    (st.updateFinality σ).blocks = st.blocks := by
-  unfold Store.updateFinality
-  dsimp only
-  split <;> (try split_ifs) <;> split <;> (try split_ifs) <;> rfl
-
-/-- An accepted block is new, has a held parent, and is the only block the store adds. -/
-theorem store_onBlock_blocks {st st' : Store P ACP} {B : NodeBlock P ACP}
-    (h : st.onBlock B = some st') : st.blocks B.root = none ∧
-      st'.blocks = Function.update st.blocks B.root (some B) := by
-  unfold Store.onBlock at h
-  split at h
-  · cases h
-  split_ifs at h with hc
-  split at h
-  · cases h
-  cases h
-  refine ⟨?_, (addAtts_blocks ..).trans (updateFinality_blocks ..)⟩
-  cases hb : st.blocks B.root with
-  | none => rfl
-  | some _ => exact (hc (Or.inl (by simp [hb]))).elim
-
-/-- Processing attestations keeps the finalized block and the blocks. -/
-theorem addAtts_F_blocks (st : Store P ACP) (l : List (FG.Att P.n)) :
-    (st.addAtts l).F = st.F ∧ (st.addAtts l).blocks = st.blocks := by
-  induction l generalizing st with
-  | nil => exact ⟨rfl, rfl⟩
-  | cons a l ih =>
-    obtain ⟨h1, h2⟩ := ih (st.onAttestation a)
-    refine ⟨h1.trans ?_, h2.trans ?_⟩ <;> (unfold Store.onAttestation; split <;> rfl)
-
-/-- `update_finality` keeps the blocks and moves `F` only to a block it holds at `σ.F`. -/
-theorem updateFinality_F_blocks (st : Store P ACP) (σ : FG.ChainState P.n) :
-    (st.updateFinality σ).blocks = st.blocks ∧
-      ((st.updateFinality σ).F = st.F ∨ st.blocks σ.F = some (st.updateFinality σ).F) := by
-  unfold Store.updateFinality
-  dsimp only
-  split <;> (try split_ifs) <;> split <;> (try split_ifs) <;>
-    first | exact ⟨rfl, Or.inl rfl⟩ | (refine ⟨rfl, Or.inr ?_⟩; simp_all)
-
-/-- An accepted block keeps blocks keyed by their roots and the finalized block held. -/
-theorem onBlock_keyed_F {st st' : Store P ACP} {B : NodeBlock P ACP}
-    (h : st.onBlock B = some st') (hk : ∀ ρ X, st.blocks ρ = some X → X.root = ρ)
-    (hF : st.F ∈ st.tree) :
-    (∀ ρ X, st'.blocks ρ = some X → X.root = ρ) ∧ st'.F ∈ st'.tree := by
-  have hnew : st.blocks B.root = none := (store_onBlock_blocks h).1
-  have hbl : st'.blocks = Function.update st.blocks B.root (some B) := (store_onBlock_blocks h).2
-  have hk' : ∀ ρ X, st'.blocks ρ = some X → X.root = ρ := by
-    intro ρ X hX
-    rw [hbl] at hX
-    by_cases hρ : ρ = B.root
-    · subst hρ
-      rw [Function.update_self] at hX
-      exact (Option.some.inj hX) ▸ rfl
-    · rw [Function.update_of_ne hρ] at hX
-      exact hk ρ X hX
-  refine ⟨hk', ?_⟩
-  have hF' : st'.F = st.F ∨ ∃ ρ, st'.blocks ρ = some st'.F := by
-    unfold Store.onBlock at h
-    split at h
-    · cases h
-    split_ifs at h
-    split at h
-    · cases h
-    cases h
-    rename_i σ' _
-    obtain ⟨hF₁, hb₁⟩ := addAtts_F_blocks (Store.updateFinality _ σ') B.fgPayload
-    obtain ⟨hb₂, hF₂⟩ := updateFinality_F_blocks
-      { st with blocks := Function.update st.blocks B.root (some B),
-                σ := Function.update st.σ B.root σ' } σ'
-    rcases hF₂ with e | e
-    · exact Or.inl (hF₁.trans e)
-    · exact Or.inr ⟨_, by rw [hb₁, hb₂, hF₁]; exact e⟩
-  change st'.blocks st'.F.root = some st'.F
-  rcases hF' with e | ⟨ρ, e⟩
-  · have hF0 : st.blocks st.F.root = some st.F := hF
-    have hne : st.F.root ≠ B.root := fun hr => by rw [hr, hnew] at hF0; cases hF0
-    rw [e, hbl, Function.update_of_ne hne]
-    exact hF0
-  · rw [hk' ρ _ e]
-    exact e
-
-end Store
-
 section Local
 
-variable {ep : EpbsParams} {p : Model.Public}
+variable {ep : EpbsParams} {p : Model.Public} {hn : 0 < p.n}
 
-/-- The FG store of `L` is keyed by root, and each held block binding its parent FULL has its
-parent held, with an observation of the parent's payload in the AC state. -/
-def FullParentsSampled (L : Family.Local ep p) : Prop :=
-  (∀ r D, L.node.fg.blocks r = some D → D.root = r) ∧
-  ∀ r D, L.node.fg.blocks r = some D → D.parent = none ∨ ∃ Q,
-    L.node.fg.blocks Q.root = some Q ∧ D.parent = some Q.root ∧
+/-- The FG store is keyed by root, and each held block binding its parent FULL has its parent held,
+with the parent's payload ready (a held binding envelope and its payload stamp) in the AC state. -/
+def FullParentsReady (st : NodeSt ep p hn) : Prop :=
+  (∀ r D, st.fg.blocks r = some D → D.root = r) ∧
+  ∀ r D, st.fg.blocks r = some D → D.parent = none ∨ ∃ Q,
+    st.fg.blocks Q.root = some Q ∧ D.parent = some Q.root ∧
     (D.acPayload.parentPayload = some Q.acPayload.bid.digest →
-      ReadyPayload Q L.node.ac.holds L.node.ac.sampled id)
+      ReadyPayload Q st.ac.holds st.ac.sampled id)
 
-namespace FullParentsSampled
+namespace FullParentsReady
+
+variable {st st' : NodeSt ep p hn}
 
 /-- Admission of a held FULL-binding child needs its held parent's payload ready. -/
-theorem sampled_of_binding {L : Family.Local ep p} (h : FullParentsSampled L) {B C : Beacon p.n}
-    (hB : L.node.fg.blocks B.root = some B) (hC : L.node.fg.blocks C.root = some C)
-    (hbind : ChildBinds B C .full) : ReadyPayload B L.node.ac.holds L.node.ac.sampled id := by
+theorem ready_of_binding (h : FullParentsReady st) {B C : Beacon p.n}
+    (hB : st.fg.blocks B.root = some B) (hC : st.fg.blocks C.root = some C)
+    (hbind : ChildBinds B C .full) : ReadyPayload B st.ac.holds st.ac.sampled id := by
   rcases h.2 _ _ hC with hn | ⟨D, hD, hp, hs⟩
   · exact (Option.some_ne_none _ (hbind.1.symm.trans hn)).elim
   have hr := Option.some.inj (hp.symm.trans hbind.1)
@@ -146,173 +44,48 @@ theorem sampled_of_binding {L : Family.Local ep p} (h : FullParentsSampled L) {B
   obtain rfl := Option.some.inj (hD.symm.trans hB)
   exact hs hbind.2.2
 
-theorem keep {L U : Family.Local ep p} (h : FullParentsSampled L)
-    (hb : U.node.fg.blocks = L.node.fg.blocks)
-    (ho : L.node.ac.observations ⊆ U.node.ac.observations)
-    (hen : L.node.ac.envelopes ⊆ U.node.ac.envelopes) : FullParentsSampled U := by
+private theorem keep (h : FullParentsReady st) (hb : st'.fg.blocks = st.fg.blocks)
+    (hr : ∀ Q : Beacon p.n, ReadyPayload Q st.ac.holds st.ac.sampled id →
+      ReadyPayload Q st'.ac.holds st'.ac.sampled id) : FullParentsReady st' := by
   refine ⟨fun r D hD => h.1 r D (hb ▸ hD), fun r D hD => ?_⟩
   rcases h.2 r D (hb ▸ hD) with hn | ⟨Q, hQ, hp, hs⟩
   · exact Or.inl hn
-  · exact Or.inr ⟨Q, hb ▸ hQ, hp, fun he => ready_mono hen ho (hs he)⟩
+  · exact Or.inr ⟨Q, hb ▸ hQ, hp, fun he => hr Q (hs he)⟩
 
-private theorem add {L U : Family.Local ep p} (h : FullParentsSampled L) (B : Beacon p.n)
-    (hn : L.node.fg.blocks B.root = none)
-    (hb : U.node.fg.blocks = Function.update L.node.fg.blocks B.root (some B))
-    (ho : L.node.ac.observations ⊆ U.node.ac.observations)
-    (hen : L.node.ac.envelopes ⊆ U.node.ac.envelopes)
-    (Q : Beacon p.n) (hQ : L.node.fg.blocks Q.root = some Q) (hp : B.parent = some Q.root)
-    (hs : B.acPayload.parentPayload = some Q.acPayload.bid.digest →
-      ReadyPayload Q L.node.ac.holds L.node.ac.sampled id) : FullParentsSampled U := by
-  have old {r : Nat} (hr : L.node.fg.blocks r ≠ none) :
-      U.node.fg.blocks r = L.node.fg.blocks r := by
-    rw [hb, Function.update_of_ne]
+private theorem add (h : FullParentsReady st) {B : Beacon p.n} (hB : Admits st B)
+    (hb : st'.fg.blocks = Function.update st.fg.blocks B.root (some B))
+    (hr : ∀ Q : Beacon p.n, ReadyPayload Q st.ac.holds st.ac.sampled id →
+      ReadyPayload Q st'.ac.holds st'.ac.sampled id) : FullParentsReady st' := by
+  have old {r : Nat} {D} (hD : st.fg.blocks r = some D) : st'.fg.blocks r = some D := by
+    rw [hb, Function.update_of_ne, hD]
     rintro rfl
-    exact hr hn
-  have hQ' : U.node.fg.blocks Q.root = some Q :=
-    (old (by rw [hQ]; exact Option.some_ne_none _)).trans hQ
+    rw [hB.fresh] at hD
+    cases hD
+  have new {r : Nat} {D} (hD : st'.fg.blocks r = some D) :
+      r = B.root ∧ D = B ∨ st.fg.blocks r = some D := by
+    rw [hb] at hD
+    by_cases h : r = B.root
+    · subst h
+      rw [Function.update_self] at hD
+      exact Or.inl ⟨rfl, (Option.some.inj hD).symm⟩
+    · exact Or.inr (by rwa [Function.update_of_ne h] at hD)
+  obtain ⟨ρ, P, hρ, hP, -, hs⟩ := hB.parent
+  obtain rfl := h.1 _ _ hP
   refine ⟨fun r D hD => ?_, fun r D hD => ?_⟩
-  · rw [hb] at hD
-    by_cases hr : r = B.root
-    · subst hr
-      rw [Function.update_self] at hD
-      cases hD
-      rfl
-    · rw [Function.update_of_ne hr] at hD
-      exact h.1 r D hD
-  · rw [hb] at hD
-    by_cases hr : r = B.root
-    · subst hr
-      rw [Function.update_self] at hD
-      cases hD
-      exact Or.inr ⟨Q, hQ', hp, fun he => ready_mono hen ho (hs he)⟩
-    · rw [Function.update_of_ne hr] at hD
-      rcases h.2 r D hD with hn' | ⟨X, hX, hpx, hs'⟩
-      · exact Or.inl hn'
-      · exact Or.inr ⟨X, (old (by rw [hX]; exact Option.some_ne_none _)).trans hX, hpx,
-          fun he => ready_mono hen ho (hs' he)⟩
+  · rcases new hD with ⟨rfl, rfl⟩ | hD
+    exacts [rfl, h.1 r D hD]
+  · rcases new hD with ⟨rfl, rfl⟩ | hD
+    · exact Or.inr ⟨P, old hP, hρ, fun he => hr P (hs he)⟩
+    · rcases h.2 r D hD with hn | ⟨Q, hQ, hp, hs⟩
+      · exact Or.inl hn
+      · exact Or.inr ⟨Q, old hQ, hp, fun he => hr Q (hs he)⟩
 
-/-- The FG store after a block call is the old one or the old one with exactly `B` added. -/
-private theorem node_onBlock_blocks (self : Fin p.n)
-    {A : NodeAC (clock ep p (Nat.zero_lt_of_lt self.isLt)).toParams} (st : NodeState A)
-    (t : Time) (B : A.Blk) :
-    (Node.onBlock self st t B).1.fg.blocks = st.fg.blocks ∨
-      (st.fg.blocks B.root = none ∧ (Node.onBlock self st t B).1.fg.blocks =
-        Function.update st.fg.blocks B.root (some B)) := by
-  unfold Node.onBlock
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  · rename_i fg hf
-    exact Or.inr (store_onBlock_blocks hf)
-
-/-- The blocks after an admission: unchanged, or exactly one new block, whose parent is held and,
-if the block binds the parent's payload, has it ready. -/
-private def IngestBlocks (L U : Family.Local ep p) : Prop :=
-  U.node.fg.blocks = L.node.fg.blocks ∨
-    ∃ (i : Wire.Item p.n) (B : Beacon p.n), (∃ Q,
-        L.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) = some Q ∧
-        (i.header.parentPayload = some Q.acPayload.bid.digest →
-          ReadyPayload Q L.node.ac.holds L.node.ac.sampled id)) ∧
-      B.parent = some (Wire.parentRoot ep.genesisRoot i.parent) ∧
-      B.acPayload.parentPayload = i.header.parentPayload ∧
-      L.node.fg.blocks B.root = none ∧
-      U.node.fg.blocks = Function.update L.node.fg.blocks B.root (some B)
-
-private theorem ingest_blocks (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : IngestBlocks L (Family.ingest L o ds) :=
-  Family.ingest_ind (Or.inl rfl) (fun _ _ _ _ _ => Or.inl rfl) (fun _ _ => Or.inl rfl)
-    (fun _ _ _ _ _ _ => Or.inl rfl)
-    (fun _ a _ _ _ _ _ => Or.inl (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
-    (fun hp _ d hc _ _ _ => by
-      obtain ⟨i, k, s, dg, hi, ha, -, rfl, -, -, -, ⟨Q, env, hQ, -, hE, hcar, hb⟩, -⟩ := hc
-      have hready : i.header.parentPayload = some Q.acPayload.bid.digest →
-          ReadyPayload Q L.node.ac.holds L.node.ac.sampled id := fun he => by
-        by_contra hn
-        exact hp.ready ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hQ]; exact ⟨hb, he, hn⟩⟩
-      rcases node_onBlock_blocks L.key (Family.declared L d).node L.time
-          (i.beacon ep.genesisRoot dg k) with hw | ⟨hn, hw⟩
-      · exact Or.inl hw
-      · exact Or.inr ⟨i, i.beacon ep.genesisRoot dg k, ⟨Q, hQ, hready⟩, rfl, rfl, hn, hw⟩)
-
-theorem ingest {L : Family.Local ep p} (h : FullParentsSampled L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : FullParentsSampled (Family.ingest L o ds) := by
-  have ho := observations_ingest L o ds
-  have hen := (receipts_ingest L o ds).2.1
-  rcases ingest_blocks L o ds with hb | ⟨i, B, ⟨Q, hP, hready⟩, hp, hpp, hn, hb⟩
-  · exact h.keep hb ho hen
-  · have hr : Q.root = Wire.parentRoot ep.genesisRoot i.parent := h.1 _ _ hP
-    exact h.add B hn hb ho hen Q (hr ▸ hP) (hr ▸ hp) fun he => hready (hpp ▸ he)
-
-theorem release {L : Family.Local ep p} (h : FullParentsSampled L) :
-    FullParentsSampled (Family.release L) :=
-  h.keep (by rw [Family.release_node]) (by rw [Family.release_node]) (by rw [Family.release_node])
-
-theorem retry {L : Family.Local ep p} (h : FullParentsSampled L) (k : Nat) :
-    FullParentsSampled (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih (release (ingest (L := {L with pending := L.pending.erase e}) h e.1 e.2))
-
-theorem process {L : Family.Local ep p} (h : FullParentsSampled L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : FullParentsSampled (Family.process L o ds) := by
-  unfold Family.process
-  have hr : FullParentsSampled (Family.noteProposals L o.parts ds) := h
-  refine List.foldlRecOn (motive := FullParentsSampled) _ _ hr ?_
-  intro U hu x _
-  exact retry (release (ingest hu x ds)) _
-
-theorem recordOwn {L : Family.Local ep p} (h : FullParentsSampled L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : FullParentsSampled (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => release h) (fun k _ h => retry h k)
-
-theorem act {L : Family.Local ep p} (h : FullParentsSampled L) (d : Duty) :
-    FullParentsSampled (Family.act L d).1 := by
-  have ho := observations_act L d
-  have hen := (receipts_act L d).2.1
-  cases d with
-  | receive t =>
-    have go (xs : List (Wire.Object p.n × List (Wire.Item p.n × Nat))) (U : Family.Local ep p)
-        (hU : FullParentsSampled U) :
-        FullParentsSampled (xs.foldl (fun u (o, ds) => Family.process u o ds) U) := by
-      induction xs generalizing U with
-      | nil => exact hU
-      | cons x xs ih => exact ih _ (process hU x.1 x.2)
-    exact go L.inbox {L with time := t, inbox := []} h
-  | tick t => exact h.keep rfl ho hen
-  | propose s =>
-    refine h.keep ?_ ho hen
-    simp only [Family.act]
-    split <;> rfl
-  | offer s =>
-    refine h.keep ?_ ho hen
-    simp only [Family.act]
-    split_ifs with hc
-    · rw [ite_eq_left hc]
-    · rw [ite_eq_right hc]
-  | release => exact h.keep (by simp only [Family.act, Family.release_node]) ho hen
-  | retry => exact retry h _
-  | attest =>
-    refine h.keep ?_ ho hen
-    by_cases hp : (Family.params L).toParams.IsPublic L.time
-    · have e := Family.act_attest_of_public L hp
-      rw [e]
-      dsimp only
-      split
-      · rfl
-      · dsimp only
-        split <;> rfl
-    · rw [Family.act_attest_of_not_public L hp]
+/-- Every step of a node keeps `FullParentsReady`. -/
+theorem inv (k : Fin p.n) : NodeInv (hn := hn) (ep := ep) k FullParentsReady := fun _ _ hs h =>
+  hs.blocks.elim (h.keep · fun _ => hs.ready) fun ⟨_, hB, hb⟩ => h.add hB hb fun _ => hs.ready
 
 theorem init (k : Fin p.n) (own : Role → Bool) :
-    FullParentsSampled (Family.init ep p k own) := by
+    FullParentsReady (hn := hn) (Family.init ep p k own).node := by
   refine ⟨fun r D hD => ?_, fun r D hD => ?_⟩ <;>
   · change (if r = ep.genesisRoot then some _ else none) = some D at hD
     split at hD
@@ -320,7 +93,7 @@ theorem init (k : Fin p.n) (own : Role → Bool) :
       first | exact (by assumption : r = ep.genesisRoot).symm | exact Or.inl rfl
     · cases hD
 
-end FullParentsSampled
+end FullParentsReady
 
 end Local
 
@@ -330,46 +103,10 @@ open Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {E : Env V}
 
-/-- Every node at every cut binds a held parent FULL only with an observation of its payload. -/
-theorem run_fullParentsSampled (ρ : Run (epbsFamily ep) E) (i : Nat) (v : V) :
-    FullParentsSampled (ρ.stateBefore i v).st := by
-  induction i with
-  | zero => exact FullParentsSampled.init _ _
-  | succ i ih =>
-    cases he : ρ.events[i]? with
-    | none =>
-      have h : ρ.events.length ≤ i := List.getElem?_eq_none_iff.mp he
-      simp only [Run.stateBefore, List.take_of_length_le h, List.take_of_length_le (by omega :
-        ρ.events.length ≤ i + 1)] at ih ⊢
-      exact ih
-    | some e =>
-      rw [ρ.stateBefore_succ he]
-      cases e with
-      | tick w t =>
-        simp only [Run.step]
-        by_cases h : v = w
-        · subst w
-          rw [Function.update_self]
-          exact ρ.tick_invariant (fun L => FullParentsSampled L) _ _ _
-            (fun _ d _ h => h.act d) (fun _ o ds _ h => h.recordOwn o ds) (ih.keep rfl
-              (List.Subset.refl _) (List.Subset.refl _))
-        · simpa only [Function.update_of_ne h] using ih
-      | deliver w o t =>
-        simp only [Run.step]
-        by_cases h : v = w
-        · subst w
-          rw [Function.update_self]
-          exact ρ.deliver_invariant (fun L => FullParentsSampled L) _ _ _ _
-            (fun _ d _ h => h.act d) (fun _ o' ds _ h => h.recordOwn o' ds)
-            (ih.keep rfl (List.Subset.refl _) (List.Subset.refl _))
-        · simpa only [Function.update_of_ne h] using ih
-      | restart w t =>
-        simp only [Run.step]
-        by_cases h : v = w
-        · subst w
-          rw [Function.update_self]
-          exact ih.keep rfl (List.Subset.refl _) (List.Subset.refl _)
-        · simpa only [Function.update_of_ne h] using ih
+/-- **Every node at every cut binds a held parent FULL only with the parent's payload ready.** -/
+theorem run_fullParentsReady (ρ : Run (epbsFamily ep) E) (i : Nat) (v : V) :
+    FullParentsReady (hn := Nat.zero_lt_of_lt (ρ.ownKey v).isLt) (ρ.stateBefore i v).st.node :=
+  (FullParentsReady.inv _).stateBefore (fun own => .init _ own) i
 
 variable {r : (epbsSystem ep V).Run} {i : Nat} {B C : Beacon (Fintype.card V)}
 
@@ -389,10 +126,8 @@ theorem proposed_full_ancestor_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot
   have hd := proposer_tally_domain _ _ _ _ hwalk
   rw [hd.1] at hB hext
   have unique := erased_frame_root_unique L
-  have hInv : FullParentsSampled L := htrans _ (fun _ d h => h.act d)
-    (fun _ o ds h => h.recordOwn o ds)
-    (fun _ _ _ h => h.keep rfl (List.Subset.refl _) (List.Subset.refl _))
-    (run_fullParentsSampled r.2 i _)
+  have hInv : FullParentsReady (hn := Nat.zero_lt_of_lt L.key.isLt) L.node :=
+    (FullParentsReady.inv _).reach htrans (run_fullParentsReady r.2 i _)
   suffices h : ReadyPayload B L.node.ac.holds L.node.ac.sampled id from
     ready_mono hobs.2 hobs.1 h
   rcases hext.cases_head with heq | ⟨c, hedge, -⟩
@@ -428,7 +163,7 @@ theorem proposed_full_ancestor_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot
     · cases hn
     obtain ⟨D0, ⟨hD0, -⟩, rfl⟩ := hD
     obtain ⟨B0, ⟨hB0, -⟩, rfl⟩ := hB'
-    exact hInv.sampled_of_binding (B := B0) (C := D0) hB0 hD0 hbind
+    exact hInv.ready_of_binding (B := B0) (C := D0) hB0 hD0 hbind
 
 end Run
 

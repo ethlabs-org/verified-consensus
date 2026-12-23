@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
@@ -20,17 +21,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 open Goldilocks.AC (ACParams)
-
-/-- The declaration a proposal's header carries for its beacon: the held entries of the
-previous slot, and their resolved part. -/
-def declOf {n : Nat} (B : Beacon n) : Declaration n Node :=
-  ⟨B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot,
-    B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩
-
-theorem declOf_eq {n : Nat} (B : Beacon n) : declOf B =
-    ⟨B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot,
-      B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩ := by
-  rfl
 
 section AC
 
@@ -142,7 +132,7 @@ theorem DeclCorrespondence.frame {L : Local ep p} (h : DeclCorrespondence L)
     {B : Beacon p.n} (hB : B ∈ (eraseFrame (Goldilocks.Node.frame L.node)).tree) :
     L.node.ac.declarations B.root = declOf B := by
   obtain ⟨D, hD, rfl⟩ := hB
-  exact h D hD.1
+  exact (h D hD.1).trans (declOf_erase D).symm
 
 theorem DeclCorrespondence.onBlock {L : Local ep p} (h : DeclCorrespondence L)
     (B : Beacon p.n) (hB : L.node.ac.declarations B.root = declOf B) : DeclCorrespondence
@@ -278,8 +268,7 @@ theorem DeclCorrespondence.init (k : Fin p.n) (own : Role → Bool) :
   split at hB
   · obtain rfl := Option.some.inj hB
     change (⟨∅, ∅⟩ : Declaration p.n Node) = declOf G
-    unfold declOf
-    rfl
+    exact (declOf_eq (n := p.n) G).symm
   · cases hB
 
 end Family

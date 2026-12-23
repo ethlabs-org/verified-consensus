@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLogFG
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
 
@@ -240,43 +241,6 @@ theorem mem_seen_of_release_fg (r : (epbsSystem ep V).Run) {y : V} {k : Nat} {t 
   · exact tick_released_seen_fg r.2 _ y t O hO a hm
   · exact deliver_released_seen_fg r.2 _ y o t O hO a hm
 
-open CallLog in
-theorem eventLog_seenLoggedFG (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
-    CallLog.SeenLoggedFG (Reads.atCut r y k) (Reads.atCut r y (k+1)) (eventLog r y k) := by
-  unfold Reads.atCut eventLog
-  cases he : r.2.events[k]? with
-  | none =>
-    have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-      simp [Model.Run.stateBefore, List.take_add_one, he]
-    rw [hw]
-    exact SeenLoggedFG.refl _ _
-  | some e =>
-    rw [r.2.stateBefore_succ he]
-    cases e with
-    | tick v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← tickLog_state]
-        exact tickLog_seenLoggedFG r.2 _ y t
-      · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
-        exact SeenLoggedFG.refl _ _
-    | deliver v o t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← deliverLog_state]
-        exact deliverLog_seenLoggedFG r.2 _ y o t
-      · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
-        exact SeenLoggedFG.refl _ _
-    | restart v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        exact restartLog_seenLoggedFG r.2 _ y t
-      · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
-        exact SeenLoggedFG.refl _ _
-
 /-- A signed, well-formed FG attestation that carries nothing, in `seen` at cut `k`, was
 processed by an attestation call before `k`. -/
 theorem attCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
@@ -291,7 +255,7 @@ theorem attCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
     · obtain ⟨k', hk', h⟩ := ih hk
       exact ⟨k', Nat.lt_succ_of_lt hk', h⟩
     · obtain ⟨e, he, hc⟩ :=
-        (CallLog.seenLoggedFG_iff _ _ _).mp (eventLog_seenLoggedFG r y k) o ho hk a hm ha hb hw
+        (CallLog.handled_of_seen ho hk).attestation a hm ha hw hb
       exact ⟨k, Nat.lt_succ_self k, lt_length_of_mem_eventLog he, e, he, hc⟩
 
 open FGProjection.Calls
