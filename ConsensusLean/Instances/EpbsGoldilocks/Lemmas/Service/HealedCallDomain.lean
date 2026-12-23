@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDrained
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionStableProof
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FullDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
@@ -25,13 +25,13 @@ After an honest optimistic write of slot `m ≥ slot(g) + 2` stores a lock `seed
 itself in its domain, as long as the call frame still holds `x`'s block above its finalized block.
 
 Every honest FG attestation above the reset height is sourced by a high joint lock `l`, and
-`l.target` is refined-comparable with `x` (`seed_nodesComparable`): an older or newer lock is
-carried by the other's counted ballot at the refined level (`StatusCarried`), and a lock of the
+`l.target` is refined-comparable with `x` (`resetSources_nodesComparable`): an older or newer lock
+is carried by the other's counted ballot at the refined level (`StatusCarried`), and a lock of the
 same slot is comparable with the seed (`boundedSource_sameSlot`). So every high honest target is at
-or below `x`'s block or at or above a child binding `x`'s status, which puts `x`'s block on a
-viable line of the call store (`viable_line_substore`; for PENDING `x`, the beacon line of
-`ProtocolBlocks.mem_viableTree_of_line`). A FULL `x` also needs its payload ready at the call;
-below the lock target that is the call store's FULL edge. -/
+or below `x`'s block or at or above a child binding `x`'s status, which puts `x`'s block on a viable
+line of the call store (`viable_line_substore`; for PENDING `x`, the beacon line of
+`ProtocolBlocks.mem_viableTree_of_line`). A FULL `x` also needs its payload ready at the call; below
+the lock target that is the call store's FULL edge. -/
 
 public section
 
@@ -43,74 +43,10 @@ open Family Goldilocks FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- The high source locks held by a cut no later than `z` (the family of `StatusCarried` in a
-drained run). -/
-private abbrev HighByZ (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (z : Time) (L : Lock)
-    (n : Nat) : Prop :=
-  HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) rh L n ∧
-    n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z
-
-private theorem g_le_floor_two (g d : Time) (hd : 0 < d) :
-    g ≤ d * ((g / d).toNat + 2 : Nat) :=
-  (g_lt_slot_start g d hd).le.trans
-    (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) hd.le)
-
-/-- **Every high source lock is refined-comparable with a prefix of another.** For two high
-source locks `L` and `K` held by `z` in a drained run, and
-`x ⪯ K.target`, `L.target` and `x` are comparable in the honest refined tree. -/
-private theorem seed_nodesComparable (clean : CleanRun r) [Nonempty V] {g aR z : Time}
-    {u : Nat}
-    (drained : DrainedFrom r g rh aR u z) {L K : Lock} {n n' : Nat} (hL : HighByZ r g rh z L n)
-    (hK : HighByZ r g rh z K n') {x : Node} (hx : RunExtends r x K.target) :
-    NodesComparable r L.target x := by
-  have hv := clean.1
-  have hnc := clean.2
-  have hgσ := g_le_floor_two g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos)
-  have hF₂ := committeeHonestHalf_of_healthy_gst hv drained.healthy hgσ
-  have hSC : StatusCarried r (HighByZ r g rh z) z :=
-    statusCarried_of_drained_resetHigh hv hnc drained
-  -- `A`'s target is extended by the counted ballot of the newer lock `B`
-  have carry {A B : Lock} {a b : Nat} (hA : HighByZ r g rh z A a) (hB : HighByZ r g rh z B b)
-      (hlt : A.slot < B.slot) :
-      ∃ c : HeadVote (Fintype.card V), RunExtends r A.target c.target ∧
-        RunExtends r B.target c.target := by
-    obtain ⟨-, c, jc, hjc, hc, hcs, hBc, -⟩ :=
-      boundedHighSource_counted hv hnc drained hF₂ hB.1 hB.2.1 hB.2.2
-    have hcz : r.2.cutTime (jc + 1) ≤ z := (cutTime_le hv hjc hB.2.1).trans hB.2.2
-    have hBA := ballotAbove_of_boundedHighSource hv hnc drained A a hA hA.2.2 c jc hc hcz
-      (hcs ▸ hlt)
-    exact ⟨c, runExtends_of_ballotAbove hv hnc hBA fun hst =>
-      statusCarried_iff.mp hSC A a B b hA hB hlt hst c jc hc hcz hcs hBc hBA, hBc⟩
-  rcases lt_trichotomy L.slot K.slot with hlt | heq | hgt
-  · obtain ⟨c, hLc, hKc⟩ := carry hL hK hlt
-    exact nodesComparable_of_common hv hnc hLc (runExtends_trans hx hKc)
-  · rcases nodesComparable_iff.mp <| boundedSource_sameSlot hv hnc drained.reset.net hF₂ hgσ
-        (highSourceLock_iff.mp hL.1).1 (highSourceLock_iff.mp hK.1).1 hL.2.1 hK.2.1 hL.2.2 hK.2.2
-        heq with h | h
-    · exact nodesComparable_of_common hv hnc h hx
-    · exact nodesComparable_iff.mpr (Or.inr (runExtends_trans hx h))
-  · obtain ⟨c, hKc, hLc⟩ := carry hK hL hgt
-    exact nodesComparable_of_common hv hnc hLc (runExtends_trans hx hKc)
-
-/-- A high joint lock of slot at least `slot(g) + 3` held by `z` is a high source lock of slot at
-least `slot(g) + 2` held by `z`. -/
-private theorem highByZ_of_highLock {g z : Time} {l : Lock} {n : Nat}
-    (h : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
-    (hz : r.2.cutTime n ≤ z) : HighByZ r g rh z l n := by
-  obtain ⟨hJ, hH⟩ := highLock_iff.mp h
-  rcases jointLock_iff.mp hJ with hfl |
-      ⟨v, j, t, pre, post, rfl, he, hw, hds, hvH, hl, hf, hσ⟩
-  · obtain ⟨hi, v, hvi, hl, -, hσ⟩ := honestFastLock_iff.mp hfl
-    exact ⟨highSourceLock_iff.mpr ⟨sourceLock_iff.mpr (Or.inr ⟨hi, v, hvi, hl, by omega⟩), hH⟩,
-      hi, hz⟩
-  · refine ⟨highSourceLock_iff.mpr ⟨sourceLock_iff.mpr (Or.inl (jointLock_iff.mpr
-      (Or.inr ⟨v, j, t, pre, post, rfl, he, hw, hds, hvH, hl, hf, by omega⟩))), hH⟩,
-      (List.getElem?_eq_some_iff.mp he).1, hz⟩
-
 /-- **The high honest attestations before a cut by `z` are on `x`'s refined line**: each names
 a held block below the honest block of a lock target refined-comparable with `x`. -/
 private theorem highAtt_line (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
-    (drained : DrainedFrom r g rh aR u z) {K : Lock} {n' : Nat} (hK : HighByZ r g rh z K n')
+    (drained : DrainedFrom r g rh aR u z) {K : Lock} {n' : Nat} (hK : ResetSources r g rh z K n')
     {x : Node}
     (hx : RunExtends r x K.target) {k₀ : Nat} (hk₀ : k₀ ≤ r.2.events.length)
     (hk₀z : r.2.cutTime k₀ ≤ z) :
@@ -128,13 +64,11 @@ private theorem highAtt_line (clean : CleanRun r) [Nonempty V] {g aR z : Time} {
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
     attSourcedByLock_iff.mp (attSourcedByLock_high hv hnc
       (highSourceFloor_of hv hnc drained hF₃)) j₀ w t o hs ho hw a hm hH
-  have hlz : HighByZ r g rh z l (j₀ + 1) :=
-    highByZ_of_highLock hl ((cutTime_le hv hj₀ hk₀).trans hk₀z)
-  have hgσ := g_le_floor_two g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos)
-  obtain ⟨⟨P, hP, hPr⟩, -⟩ := boundedHighSource_counted hv hnc drained
-    (committeeHonestHalf_of_healthy_gst hv drained.healthy hgσ) hlz.1 hlz.2.1 hlz.2.2
+  have hlz : ResetSources r g rh z l (j₀ + 1) :=
+    hl.resetSource (by omega) ((cutTime_le hv hj₀ hk₀).trans hk₀z)
+  obtain ⟨P, hP, hPr⟩ := hlz.root hv
   obtain rfl : L = P := hcoh.1 hL (honestBlocks_subset_held hP) (hLr.trans hPr.symm)
-  exact ⟨T, hT, hTr, l, seed_nodesComparable clean drained hlz hK hx, L, hP, hPr, hTL⟩
+  exact ⟨T, hT, hTr, l, resetSources_nodesComparable hv hnc drained hlz hK hx, L, hP, hPr, hTL⟩
 
 /-- **Beacon facts of a refined comparison.** For honest blocks `P` and `X` naming `l.target`
 and `x`: either `P ⪯ X`, or `X ⪯ P` and, when `x` is FULL or EMPTY and `P ≠ X`, an honest
@@ -202,9 +136,10 @@ theorem recentHealedCall_domain_of_rooted (clean : CleanRun r) {g aR z : Time} {
       hseed
     obtain ⟨xr, xs⟩ := x
     exact highAt_of_runExtends hv hnc hHigh hxs hye.1 hye.2 ⟨S, hS, hSr⟩
-  have hK : HighByZ r g rh z seed (e + 1) :=
-    ⟨highSourceLock_iff.mpr ⟨sourceLock_iff.mpr (Or.inr ⟨hye.1, y, hye.2, hseed, hslot ▸ hσ⟩),
-      hseedH⟩, hye.1, (cutTime_le hv (by omega) hk.1).trans hkz⟩
+  have hK : ResetSources r g rh z seed (e + 1) :=
+    resetSources_iff.mpr ⟨highSourceLock_iff.mpr ⟨sourceLock_iff.mpr
+      (Or.inr ⟨hye.1, y, hye.2, hseed, hslot ▸ hσ⟩), hseedH⟩, hye.1,
+      (cutTime_le hv (by omega) hk.1).trans hkz⟩
   have hline := highAtt_line clean drained hK hxs (k₀ := j + 1) (by omega) hj1z
   -- the call store and `x`'s block in it
   set st := fgBeforeCall r y j p with hst

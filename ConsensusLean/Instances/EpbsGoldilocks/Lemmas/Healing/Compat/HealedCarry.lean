@@ -157,8 +157,8 @@ theorem carriedOn_of_laterCarry (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   carriedOn_iff.mpr fun v e p x m hx hbe hez hon hP =>
     ⟨let ⟨c, j, _, h⟩ := confirmation_honestSupporter hv hD hb hx hbe hez hon; ⟨c, j, h⟩,
       hL v e p x m hx hbe hez hon hP,
-      fun _ _ hl hlm => nodesComparable_effTarget hv hnc (hl.root hv)
-        (confirmation_resetSource_comparable hv hnc hD hb hx hbe hez hon hl hlm)⟩
+      fun _ _ hl hlm =>
+        confirmation_resetSource_comparable hv hnc hD hb hx hbe hez hon hl hlm⟩
 
 /-! ### Clause 1 through the joint induction
 

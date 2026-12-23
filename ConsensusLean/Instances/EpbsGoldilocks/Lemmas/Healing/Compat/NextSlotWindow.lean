@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -120,8 +120,7 @@ private theorem prevSlotLock_supporter (hv : (epbsSystem ep V).Valid r) {s : Nat
 /-- **Named input (`hFB`, node form): the proposer's finalized block is comparable with the
 previous slot's honest HEAD targets.** At the proposal `Q` (event `i`), the node
 `⟨F, PENDING⟩` of the finalized block `F` of the proposer's store at the cut before the event is
-below or above every horizon-honest HEAD target of slot `Q.slot − 1`. Implied by
-`ProposerFloorPrev` (`proposerNodeFloorPrev_of_floor`). -/
+below or above every horizon-honest HEAD target of slot `Q.slot − 1`. -/
 def ProposerNodeFloorPrev (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
     Prop :=
   ∀ a j, EmittedAt r a j → a.slot + 1 = Q.slot →
@@ -185,13 +184,11 @@ theorem prevSlotLock_F_of_nodeFloor (hv : (epbsSystem ep V).Valid r)
     · exact Or.inr hlF
   · exact Or.inr (runExtends_trans hla haF)
 
-/-- **The proposer-frame line of a previous-slot fast lock, over its effective target**
-(`WindowLockLine` with the status clause asked of `effTarget r l`): every block `R` of the target's
-root held above the proposer's finalized block is in the viable tree of the proposer's erased read
-frame, and for a FULL or EMPTY effective target it is a viable head or has a viable-tree child
-binding that status. A presented EMPTY target that no honest exact-target ballot chose is
-effectively PENDING, so only the first clause is asked of it. -/
-def WindowLockLineEff (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
+/-- **The proposer-frame line of a previous-slot fast lock**: every block `R` of the target's root
+held above the proposer's finalized block is in the viable tree of the proposer's erased read frame,
+and for a FULL or EMPTY target it is a viable head or has a viable-tree child binding that
+status. -/
+def WindowLockLine (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
     Prop :=
   ∀ (w : V) (n : Nat) (l : Lock), n ≤ r.2.events.length →
     r.2.point.HonestAt w (r.2.cutTime n) → r.2.cutTime n < slotStart r Q.slot →
@@ -201,12 +198,12 @@ def WindowLockLineEff (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype
         (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F R →
       let Φ := eraseFrame (Goldilocks.Node.frame
         (proposalRead ep r i (r.2.key Q.proposer) (4 * r.1.ΔAC * Q.slot)).node)
-      eraseBlock R ∈ Φ.viableTree Φ.tree ∧ ((effTarget r l).status ≠ .pending →
+      eraseBlock R ∈ Φ.viableTree Φ.tree ∧ (l.target.status ≠ .pending →
         eraseBlock R ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree Φ.tree,
-          ChildBinds (eraseBlock R) C (effTarget r l).status)
+          ChildBinds (eraseBlock R) C l.target.status)
 
-theorem windowLockLineEff_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
-    WindowLockLineEff r i Q ↔ ∀ (w : V) (n : Nat) (l : Lock), n ≤ r.2.events.length →
+theorem windowLockLine_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
+    WindowLockLine r i Q ↔ ∀ (w : V) (n : Nat) (l : Lock), n ≤ r.2.events.length →
       r.2.point.HonestAt w (r.2.cutTime n) → r.2.cutTime n < slotStart r Q.slot →
       l ∈ (Reads.atCut r w n).node.ac.locks → l.fast = true → l.slot + 1 = Q.slot →
       ∀ R ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.fg.tree, R.root = l.target.root →
@@ -214,22 +211,22 @@ theorem windowLockLineEff_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
           (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F R →
         let Φ := eraseFrame (Goldilocks.Node.frame
           (proposalRead ep r i (r.2.key Q.proposer) (4 * r.1.ΔAC * Q.slot)).node)
-        eraseBlock R ∈ Φ.viableTree Φ.tree ∧ ((effTarget r l).status ≠ .pending →
+        eraseBlock R ∈ Φ.viableTree Φ.tree ∧ (l.target.status ≠ .pending →
           eraseBlock R ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree Φ.tree,
-            ChildBinds (eraseBlock R) C (effTarget r l).status) :=
+            ChildBinds (eraseBlock R) C l.target.status) :=
   Iff.rfl
 
 open Classical in
 set_option backward.isDefEq.respectTransparency false in
-/-- **`NextSlotFastCarryEff` at a warm proposal from the node floor**: the proposer's floor is in
+/-- **`NextSlotFastCarry` at a warm proposal from the node floor**: the proposer's floor is in
 node form (`ProposerNodeFloorPrev`, through `prevSlotLock_F_of_nodeFloor`). -/
-theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat}
+theorem nextSlotFastCarry_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat}
     (hh : RunHealthy r g) (hnet : NetService r g b)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hmargin : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
-    (hFB : ProposerNodeFloorPrev r i Q) (hLine : WindowLockLineEff r i Q) :
-    NextSlotFastCarryEff r Q := by
+    (hFB : ProposerNodeFloorPrev r i Q) (hLine : WindowLockLine r i Q) :
+    NextSlotFastCarry r Q := by
   have hv := hh.clean.1
   have hnc := hh.clean.2
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -264,29 +261,21 @@ theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat
   have hQH := honestProposal_mem_honestBlocks hv hnc hQ hpos
   have hrs := restarts_le_of_healthy hv hHl hgs (r.2.key Q.proposer) i
   have hσF := committeeHonestHalf_of_healthy_gst hv hHl hgs
-  rw [nextSlotFastCarryEff_iff]
+  rw [nextSlotFastCarry_iff]
   intro w n hn hwn hnt l hl hlf hls
   have hFl := prevSlotLock_F_of_nodeFloor hv hnc hQ hs hHalf hFB hn hwn hnt hl (by omega)
   obtain ⟨a, ja, hae, has, -, -, hla⟩ :=
     prevSlotLock_supporter hv hHalf hn hwn (hs ▸ hnt) hl (by omega)
-  have hLn := windowLockLineEff_iff.mp hLine w n l hn hwn hnt hl hlf hls
-  -- the lock with its effective target, which is below the raw one
-  have htl := effTarget_runExtends_of_held hv hn hwn hl
-  have hroot := effTarget_root (r := r) (l := l)
+  have hLn := windowLockLine_iff.mp hLine w n l hn hwn hnt hl hlf hls
   obtain ⟨⟨v₁, j₁, q, x', hW⟩, hR₀, hRef⟩ := heldLock_written hv (s := s) hn hwn (hs ▸ hnt) hl
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := writtenBy_iff.mp hW
-  refine prevSlotLock_comparable (l := { l with target := effTarget r l }) hv hnc hnet hQ.1 hs hyi
+  refine prevSlotLock_comparable hv hnc hnet hQ.1 hs hyi
     (proposal_isCall hQ.1 hpos) hz hrs hgs (honestEmitsOnce_of_run hv) hHalf hQH hn hnt
-    (writtenBy_iff.mpr ⟨h1, h2, h3, h4, h5, h6, h7, runExtends_trans htl h8⟩) (by rwa [hroot])
-    (fun hp => ?_) hσF le_rfl (by simpa using by omega) (by
-      rw [hroot]; exact hFl.imp_right (runExtends_trans htl)) ?_
-  · have h := effTarget_eq_of_status_ne_pending hp
-    exact hroot ▸ hRef (h ▸ hp)
-  · rintro ⟨R, hR, hRr, hFR⟩
-    obtain ⟨hbV, hTop⟩ := hLn R hR (hRr.trans hroot) hFR
-    exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
-      (relayed_of_valid hh.clean.1).2 hnet hHl hQ.1 hpos hyi
-      (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) (runExtends_trans htl hla) hbV hRr.symm hTop
+    hW hR₀ hRef hσF le_rfl (by omega) hFl ?_
+  rintro ⟨R, hR, hRr, hFR⟩
+  obtain ⟨hbV, hTop⟩ := hLn R hR hRr hFR
+  exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
+    (relayed_of_valid hh.clean.1).2 hnet hHl hQ.1 hpos hyi
+    (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) hla hbV hRr.symm hTop
 
 end Consensus.EpbsGoldilocks
 

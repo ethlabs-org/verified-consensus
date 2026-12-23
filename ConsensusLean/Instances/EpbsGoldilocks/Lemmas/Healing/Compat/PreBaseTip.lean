@@ -225,14 +225,14 @@ theorem preRecordCovered_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V
   rcases Compat.latestConfirmed_writer r hv v N with hg | ⟨a, haN, p, en, he, ℓ, hc, hw⟩
   · left
     have hF := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v N)).2.2.2
-    obtain ⟨l, n, hl, hFl⟩ := effSourceOf_iff.mp (floor_refinedSource hv hnc hD hN.1 hN.2 hNz)
+    obtain ⟨l, n, hl, hFl⟩ := belowSource_iff.mp (floor_refinedSource hv hnc hD hN.1 hN.2 hNz)
     have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v N)).1
     have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hr
     have hsub := store_subset_honestBlocks hv hN.1 hN.2
     have hgF := runExtends_pending_of_anc (honestChildBinds hv hnc) (hsub hacc.2.2.1)
       ((hacc.2.2.2 _ hF).mono hsub) .pending
     rw [hg]
-    exact effSourceOf_iff.mpr ⟨l, n, hl, runExtends_trans hgF hFl⟩
+    exact belowSource_iff.mpr ⟨l, n, hl, runExtends_trans hgF hFl⟩
   · right
     obtain ⟨G0, -, hext⟩ := id hBx
     obtain ⟨T, hT, hTr, hBT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G0, ∅⟩) hinj hBH hext

@@ -18,7 +18,7 @@ its cut (`lockSlot_atCut`), so only slots below `s` occur, in two cases.
 
 * Slot at most `s - 2`: stock's carry (`RegularTransfer.lean:244`, `regular_later_heads_at`, second
   clause: proposals at slot `l.slot + 2` and later extend the lock's block). At the beacon level
-  (`OlderFastBeaconCarry`) this settles a PENDING target, because honest beacon children bind a
+  (`OlderFastBeaconCarryHigh`) this settles a PENDING target, because honest beacon children bind a
   status (`runExtends_pending_of_anc`). A FULL or EMPTY target also needs the status carried to the
   proposal (`OlderFastStatusCarryHigh`): beacon ancestry does not tell FULL from EMPTY.
 * Slot `s - 1` (`NextSlotFastCarry`, named): such a lock is optimistic (a regular fast lock of
@@ -54,26 +54,10 @@ theorem fastLocksComparable_iff {b : Beacon (Fintype.card V)} :
         NodesComparable r ⟨b.root, .pending⟩ l.target := Iff.rfl
 
 /-- **Named input: stock's fast-lock carry at the beacon level** (`regular_later_heads_at`,
-second clause), from the lock's slot: the proposal `b`, at least two slots after a recent fast
-lock held at an honest cut before `ts(b.slot)`, is an honest block above an honest block at the
-lock's target root. -/
-def OlderFastBeaconCarry (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Prop :=
-  ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-    r.2.cutTime n < slotStart r b.slot →
-    ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-      b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-      ∃ L ∈ HonestBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HonestBlocks r) L b
-
-theorem olderFastBeaconCarry_iff {b : Beacon (Fintype.card V)} :
-    OlderFastBeaconCarry r b ↔ ∀ v n, n ≤ r.2.events.length →
-      r.2.point.HonestAt v (r.2.cutTime n) → r.2.cutTime n < slotStart r b.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-        b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-        ∃ L ∈ HonestBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HonestBlocks r) L b :=
-  Iff.rfl
-
-/-- **Named input: the beacon carry for high older locks** (`OlderFastBeaconCarry` for targets
-high above `H`; non-high locks go through the reset seed). -/
+second clause), from the lock's slot, for locks whose target is high above `H` (non-high locks go
+through the reset seed): the proposal `b`, at least two slots after a recent fast lock held at an
+honest cut before `ts(b.slot)`, is an honest block above an honest block at the lock's target
+root. -/
 def OlderFastBeaconCarryHigh (r : (epbsSystem ep V).Run) (H : Nat) (b : Beacon (Fintype.card V)) :
     Prop :=
   ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →

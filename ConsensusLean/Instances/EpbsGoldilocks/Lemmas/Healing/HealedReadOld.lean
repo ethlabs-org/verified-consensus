@@ -17,7 +17,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCutBounded
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTarget
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
@@ -25,7 +24,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTargetLine
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SplitCases
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDomain
 
 /-! # Older inputs of the healed read coverage
@@ -102,10 +101,10 @@ open Goldilocks FGProjection.RunCuts in
 below a healed source `x′` (`HealedQ`), with beacon `X` in an honest store at a cut by `z`. A
 block `E` of that store named by a row above the reset height of a horizon-honest signer, held in
 the store, is below `X`, or above `X` through the child of `X` binding `x`'s status: the row is
-sourced by a reset-family lock (`attSourcedByLockBy_resetHigh`), whose effective target is
+sourced by a reset-family lock (`attSourcedByLockBy_resetHigh`), whose target is
 comparable with `x′` (`healedQ_compatible`). -/
 theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
-    (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
+    (hD : DrainedFrom r g rh aR u z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
     (hx' : HealedQ r g rh b z P x') (hxx' : RunExtends r x x')
@@ -135,12 +134,12 @@ theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u :
       a hom hah
   have hTE : T = E := hcoh.1 hT (hheld hE) (hTr.trans haT)
   subst hTE
-  -- the lock's effective target is comparable with `x′`
+  -- the lock's target is comparable with `x′`
   have hXH := hsub hX
-  have hq : HealedQ r g rh b z P (effTarget r l) :=
-    healedQ_iff.mpr (Or.inl (effSourceOf_iff.mpr
+  have hq : HealedQ r g rh b z P l.target :=
+    healedQ_iff.mpr (Or.inl (belowSource_iff.mpr
       ⟨l, j + 1, resetSources_iff.mpr hl, X, hXH, .refl⟩))
-  have hcmp := healedQ_compatible hv hnc hD hSt hCC hS hq hx'
+  have hcmp := healedQ_compatible hv hnc hD hCC hS hq hx'
   let Ψ : Frame (Fintype.card V) := ⟨HeldBlocks r, X, ∅⟩
   have hinjΨ : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) Ψ.tree := hcoh.1
   have lift {p q : Node} (h : RunExtends r p q) : Extends Ψ p q := by
@@ -153,25 +152,22 @@ theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u :
       Goldilocks.Anc Ψ.tree T O ∧ ∃ target : Node, target.root = O.root ∧
         Extends Ψ ⟨X.root, x.status⟩ target := by
     rcases hcmp with h | h
-    · -- `effTarget l ⪯ x′`
+    · -- `l.target ⪯ x′`
       have hex := lift h
       obtain ⟨L', hL', hL'r, hLL'⟩ := anc_of_extends (Φ := Ψ) hinjΨ hL
-        (show Extends Ψ ⟨L.root, (effTarget r l).status⟩ x' by
-          have he : (⟨L.root, (effTarget r l).status⟩ : Node) = effTarget r l := by
-            rw [hLr, ← effTarget_root (r := r) (l := l)]
-          exact he ▸ hex)
+        (show Extends Ψ ⟨L.root, l.target.status⟩ x' by
+          rw [hLr]; exact hex)
       obtain ⟨O', hO', hO'r, hXO'⟩ := anc_of_extends (Φ := Ψ) hinjΨ (hheld hX)
         (show Extends Ψ ⟨X.root, x.status⟩ x' from hxe ▸ hxΨ)
       have hL'O : L' = O' := hinjΨ hL' hO' (hL'r.trans hO'r.symm)
       subst hL'O
       exact ⟨L', hL', hXO', hTL.trans hLL', x', hO'r.symm, hxe ▸ hxΨ⟩
-    · -- `x′ ⪯ effTarget l`
-      have hex : Extends Ψ ⟨X.root, x.status⟩ (effTarget r l) := hxe ▸ hxΨ.trans (lift h)
+    · -- `x′ ⪯ l.target`
+      have hex : Extends Ψ ⟨X.root, x.status⟩ l.target := hxe ▸ hxΨ.trans (lift h)
       obtain ⟨L', hL', hL'r, hXL'⟩ := anc_of_extends (Φ := Ψ) hinjΨ (hheld hX) hex
-      have hL'L : L' = L :=
-        hinjΨ hL' hL (hL'r.trans ((effTarget_root (r := r) (l := l)).trans hLr.symm))
+      have hL'L : L' = L := hinjΨ hL' hL (hL'r.trans hLr.symm)
       subst hL'L
-      exact ⟨L', hL', hXL', hTL, effTarget r l, hL'r.symm, hex⟩
+      exact ⟨L', hL', hXL', hTL, l.target, hL'r.symm, hex⟩
   have hlocal {A B : Beacon (Fintype.card V)} (hB : B ∈ st.tree) (h : Goldilocks.Anc Ψ.tree A B) :
       st.Anc A B := store_anc_of_held_anc hcoh h hB
   rcases Goldilocks.Anc.total hcoh hXO hEO with hXE | hEX
@@ -193,7 +189,7 @@ so it is below `X` or above it through the child binding `x`'s status, and a flo
 above `X` on that line would cover `x`; a lower justification puts the floor below `X` (G1.2,
 `F_anc_of_hj_lt_of_safe`). -/
 theorem healedLine_floor (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
-    (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
+    (hD : DrainedFrom r g rh aR u z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
     (hx' : HealedQ r g rh b z P x') (hxx' : RunExtends r x x')
@@ -218,7 +214,7 @@ theorem healedLine_floor (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u
     ⟨a, hah, haT, ha⟩ | hlow
   swap
   · exact hlow y k hk X hX hXh
-  rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hJm ha hah haT with
+  rcases healedLine_row hclean hD hCC hS hx' hxx' hk hkz hX hXr hJm ha hah haT with
     hJX | ⟨hXJ, href⟩
   · exact hFJ.trans hJX
   rcases Goldilocks.Anc.total stcoh hFJ hXJ with hFX | hXF
@@ -259,7 +255,7 @@ for a FULL or EMPTY `x` is `X` itself or lies above the child of `X` binding `x`
 height cases of `castWalkDomain`, with every high self-entry the chain left below `X` or on that
 line (`healedLine_row` on its exact honest row, `cast_left_entry_row`). -/
 theorem healedLine_viable (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
-    (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
+    (hD : DrainedFrom r g rh aR u z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
     (hx' : HealedQ r g rh b z P x') (hxx' : RunExtends r x x')
@@ -283,7 +279,7 @@ theorem healedLine_viable (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {
     obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
       cast_left_entry_row hr (hD.bound.certRows_atCut hclean.1 hk) hC hET
         (le_trans (Nat.le_add_left 1 _) hEh) hEC hlt
-    rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hE
+    rcases healedLine_row hclean hD hCC hS hx' hxx' hk hkz hX hXr hE
         (haH (by omega)) (by rw [hah]; exact hEh) haT with h | ⟨hXE, href⟩
     · exact Or.inl h
     · exact Or.inr ⟨E, hE, fun hp => Or.inr (let ⟨C, hC, hb, hCE⟩ := href hp; ⟨C, hC, hb, hCE⟩),
@@ -337,7 +333,7 @@ the anchor, and the walk from the anchor to `x` has domain and splits: the floor
 (`healedLine_floor`), and `X` has a viable descendant on `x`'s line (`healedLine_viable`). -/
 theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time}
     {u : Nat}
-    (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
+    (hD : DrainedFrom r g rh aR u z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
     (hx' : HealedQ r g rh b z P x') (hxx' : RunExtends r x x')
@@ -374,9 +370,9 @@ theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time
   have hCB := honestChildBinds hv hnc
   have hsub : (Reads.atCut r y k).node.fg.tree ⊆ HonestBlocks r :=
     store_subset_honestBlocks hv hk.1 hk.2
-  have hFX := healedLine_floor hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hXh hnf
+  have hFX := healedLine_floor hclean hD hCC hS hx' hxx' hk hkz hX hXr hXh hnf
   obtain ⟨W, hW, hXW, hWv, hgood⟩ :=
-    healedLine_viable hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hXh
+    healedLine_viable hclean hD hCC hS hx' hxx' hk hkz hX hXr hXh
   have hXΦ : X ∈ Φ.tree := ⟨hX, hFX⟩
   have hWh : W ∈ Φ.viableHeads := ⟨hW, hFX.trans hXW, hWv⟩
   have viable {C : Beacon (Fintype.card V)} (hC : C ∈ (Reads.atCut r y k).node.fg.tree)

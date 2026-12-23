@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FollowSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
@@ -272,12 +271,6 @@ theorem later_unlock_comparable {g z : Time} {σ m j : Nat}
     (hprior c i hip hci (by omega)).2 ⟨B, hB, hBr.trans hPr⟩ hroot
   exact ⟨Finset.mem_image.mpr ⟨c, hheld, hck⟩, Or.inr ⟨c, hsup, hck, hcx⟩⟩
 
-/-- Beacon ancestry supplies PENDING carry to the ballot, regardless of its target status. -/
-theorem ballotAbove_pending (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {root : Nat} {b : HeadVote (Fintype.card V)}
-    (hb : BallotAbove r root b) : RunExtends r ⟨root, .pending⟩ b.target :=
-  runExtends_pending_of_ballotAbove hv hnc hb
-
 /-- Compare the recorded anchor using clipping below the batch and provenance at
 or above it. For the latter labels the unlock retains the live target. -/
 theorem walk_anchor_comparable_of_clipping {sp : Goldilocks.AC.ACParams}
@@ -303,69 +296,6 @@ theorem walk_anchor_comparable_of_clipping {sp : Goldilocks.AC.ACParams}
     obtain rfl := hk (by omega)
     obtain ⟨l₂, hl₂, he, hr, hslot, -, -, -, hpath⟩ := AC.mem_live hl₀
     exact (comparable_of_extends hRoot (hkeep l₂ hl₂ (by omega) he hr).symm hpath).symm
-
-/-- Reuse the joint induction on sources projected to PENDING. Its earlier-event node
-hypothesis then carries only PENDING prefixes; no terminal status step is needed. -/
-theorem ballotAbove_of_writtenAny_pendingAnchor (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hn : NetService r g z)
-    (hzH : z ≤ r.2.horizon)
-    (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
-    (hgσ : g ≤ slotStart r (σ - 1))
-    {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n)
-    (hFG : FGAtCast r z Q) (hDom : ConfWalkDomainPending r z Q)
-    (hAnc : ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
-      ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-      (∀ b j', j' < j → EmittedAt r b j' → l.slot < b.slot → BallotAbove r l.target.root b) →
-      ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
-        ∀ aq dq, q.walkDomain = some (aq, dq) →
-          Extends q.frame ⟨q.frame.F.root, .pending⟩ ⟨l.target.root, .pending⟩ →
-          Extends q.frame aq ⟨l.target.root, .pending⟩ ∨
-            Extends q.frame ⟨l.target.root, .pending⟩ aq) :
-    ∀ l n, Q l n → ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z →
-      l.slot < b.slot → BallotAbove r l.target.root b := by
-  let pending (l : Lock) : Lock := { l with target := ⟨l.target.root, .pending⟩ }
-  let Qp : Lock → Nat → Prop := fun l n => ∃ L, Q L n ∧ pending L = l
-  have hgσ' : g ≤ slotStart r σ := hgσ.trans
-    (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.sub_le σ 1))
-      (by have := r.1.ΔAC_pos; positivity))
-  have hQg : ∀ l n, Qp l n → g ≤ slotStart r l.slot := by
-    rintro _ n ⟨L, hL, rfl⟩
-    exact hgσ'.trans (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (hQ L n hL).2.1)
-      (by have := r.1.ΔAC_pos; positivity))
-  have hC : CountedBefore r Qp := countedBefore_iff.mpr (by
-    rintro _ n ⟨L, hL, rfl⟩
-    obtain ⟨-, a, j, hj, ha, hs, -, hab, -⟩ :=
-      writtenAny_counted hv hnc hn hzH hH hCH hσ1 hgσ (hQ L n hL)
-    exact ⟨a, j, hj, ha, hs, hab⟩)
-  have hS : SameSlotComparable r Qp z := sameSlotComparable_iff.mpr (by
-    rintro _ n₁ _ n₂ ⟨L₁, h₁, rfl⟩ ⟨L₂, h₂, rfl⟩ hs hz
-    exact sameSlotComparable_iff.mp (writtenAny_sameSlot hv hnc hn hzH hH hCH hσ1 hgσ)
-      L₁ n₁ L₂ n₂ (hQ L₁ n₁ h₁) (hQ L₂ n₂ h₂) hs hz)
-  have fg : FGAtCast r z Qp := fgAtCast_iff.mpr (by
-    rintro _ n ⟨L, hL, rfl⟩ P hP hPr a j ha hjz hs hlines hprior
-    exact fgAtCast_iff.mp hFG L n hL P hP hPr a j ha hjz hs
-      (fun l i hi hl => hlines (pending l) i hi ⟨l, hl, rfl⟩) hprior)
-  have dom : ConfWalkDomainPending r z Qp := confWalkDomainPending_iff.mpr (by
-    rintro _ n ⟨L, hL, rfl⟩ P hP hPr a j ha hjz hs hlines hprior
-    exact confWalkDomainPending_iff.mp hDom L n hL P hP hPr a j ha hjz hs
-      (fun l i hi hl => hlines (pending l) i hi ⟨l, hl, rfl⟩) hprior)
-  have anc : ConfAnchorPendingNode r z Qp := confAnchorPendingNode_iff.mpr (by
-    rintro _ n ⟨L, hL, rfl⟩ P hP hPr a j ha hjz hs - hprior -
-    exact hAnc L n hL P hP hPr a j ha hjz hs hprior)
-  have cover : MajorityCastCover r z Qp := majorityCastCover_iff.mpr (by
-    rintro _ n ⟨L, hL, rfl⟩ hg₀ P hP hPr a j ha hjz hs hlines hprior
-    exact majorityCastCover_iff.mp (majorityCastCover_of_writtenAny hv hnc hn hzH hH hCH hgσ' hQ)
-      L n hL hg₀ P hP hPr a j ha hjz hs (fun l i hi hl => hlines (pending l) i hi ⟨l, hl, rfl⟩)
-      hprior)
-  have hSt : StatusCarryStepIH r Qp z := statusCarryStepIH_iff.mpr (by
-    rintro _ n ⟨L, hL, rfl⟩ hst
-    exact (hst rfl).elim)
-  intro l n hl b j hb hjz hs
-  exact (runExtends_of_joint_sourcesIH hv hnc (headRelay_of_netService hv hn) hC hQg hS
-    (resolvedRelay_of_netService hv hnc hn) (lockLineSampled_of_netService hv hn Qp)
-    (lockCarryCoreNode_of_majorityCover_pending hv hnc fg dom anc cover) hSt
-    (pending l) n ⟨l, hl, rfl⟩ b j hb hjz hs).1
 
 end Consensus.EpbsGoldilocks
 

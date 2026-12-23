@@ -64,7 +64,7 @@ theorem writtenLock_of_entry (hv : (epbsSystem ep V).Valid r) {σ : Nat} {z : Ti
 
 /-- **The written locks of floor `σ` held by `z`, fast or slow**: `WrittenLock` without
 `l.fast`, with the writer's optimistic reads writing fast locks only. A held slow lock has a
-regular writer (`slowLock_regular_writer`). -/
+regular writer (`lock_writer_atCut`). -/
 abbrev WrittenAny (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) : Lock → Nat → Prop :=
   fun l n => (∃ v k q x, WrittenBy r l n v k q x ∧ (q.kind = .optimistic → l.fast = true) ∧
     FastWriter r l v k q) ∧ σ ≤ l.slot ∧ n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z

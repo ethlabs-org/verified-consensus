@@ -66,7 +66,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 /-! # The Sleepy deadline replay comparisons
 
 The live locks below the proposal (the first conjunct of `DeadlineReplayCompare`) by
-`castLockLines_raw`. Its raw lock lines come from the events before a deadline cast being compatible
+`castLockLines`. Its raw lock lines come from the events before a deadline cast being compatible
 with the proposal (`rawLockLines_of_events`): every lock of an honest cut before the proposal's slot
 that can still be live is below the start or a node confirmed from the start on (`lock_from`), so it
 is comparable with the proposal, and an older slow lock's target is below it, since a stored block
@@ -89,11 +89,7 @@ theorem rawLockLines_of_events (hrun : SleepyFrom r s₀) {i : Nat} {Q : Beacon 
     {j : Nat} (hjt : slotStart r Q.slot ≤ evtTime r j)
     (hP : ∀ x, EventFrom r s₀ j x → CompatibleNodes r x ⟨Q.root, .pending⟩) :
     FastLocksComparable r Q ∧
-    ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-      r.2.cutTime n < slotStart r Q.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = false →
-        Q.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ Q.slot →
-        RunExtends r l.target ⟨Q.root, .pending⟩ := by
+    OlderSlowCarry r Q := by
   have hv := hrun.clean.1
   have hnc := hrun.clean.2
   have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -121,7 +117,7 @@ theorem rawLockLines_of_events (hrun : SleepyFrom r s₀) {i : Nat} {Q : Beacon 
         · exact Or.inr ⟨by omega, h⟩
         · exact Or.inl h
   refine ⟨fastLocksComparable_iff.mpr fun v n hn hvn hcut l hl _ hlk => ?_,
-    fun v n hn hvn hcut l hl _ hlk hls => ?_⟩
+    olderSlowCarry_iff.mpr fun v n hn hvn hcut l hl _ hlk hls => ?_⟩
   · rcases cmp v n hn hvn hcut l hl hlk with h | ⟨-, h⟩
     · exact nodesComparable_iff.mpr (Or.inr h)
     · exact nodesComparable_iff.mpr (Or.inl h)
@@ -150,7 +146,7 @@ theorem rawLockLines_of_events (hrun : SleepyFrom r s₀) {i : Nat} {Q : Beacon 
     omega
 
 /-- **The live locks below the proposal at a Sleepy deadline cast** (the first conjunct of
-`DeadlineReplayCompare`): `castLockLines_raw` with the raw lock lines from the compatibility of
+`DeadlineReplayCompare`): `castLockLines` with the raw lock lines from the compatibility of
 the events before the cast with the proposal (`rawLockLines_of_events`) and the fault charge of
 the cast's committee at the cast plus five delays (`committee_half_at`). -/
 theorem deadline_castLiveBelow_sleepy (hrun : SleepyFrom r s₀) {i : Nat}
@@ -186,7 +182,7 @@ theorem deadline_castLiveBelow_sleepy (hrun : SleepyFrom r s₀) {i : Nat}
   have hHalf := committee_half_at hrun y (m := Q.slot) hslot.le (t := q.time)
     (by rw [ht, hts]; linarith)
     (by rw [ht, hts]; push_cast; linarith) (hjt ▸ hjH)
-  exact castLockLines_raw hv hnc hQ hpos hHalf hq hh hs ht hy
+  exact castLockLines hv hnc hQ hpos hHalf hq hh hs ht hy
     (le_min (by linarith) (hjt ▸ hjH)) hMem hCL hFast hSlow hcasts
 
 open Family Goldilocks Classical in

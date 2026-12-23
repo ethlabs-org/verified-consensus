@@ -46,11 +46,9 @@ private theorem heads (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (a z : T
 /-- **A reset and an honest opening before the heal point**, on every healthy run. -/
 theorem resetHealBudgetSupply : AnyRule.ResetHealBudgetSupply ep V :=
   resetHealBudgetSupply_of_rise
-    (acHealing_report_follow_of_window_warm_nodeFloor
+    (acHealing_report_follow_of_window_warm
       (fun r hn clean => fgLocalRun r hn clean.1 clean.2)
-      (fun _ _ _ _ _ _ _ _ => windowFastCarry_of_window_warm)
-      (fun _ _ _ hh _ _ _ _ _ _ _ _ hW _ _ =>
-        warmFloorInputs_of_demoted hh hW (warmDemotedInputs_of_valid hh.clean.1)))
+      (fun _ _ _ _ _ _ _ _ => windowFastCarry_of_window_warm))
     (healthyService_of_regime regimeService_of_valid)
 
 /-- **The healed read point** of every healthy run. -/

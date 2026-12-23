@@ -234,8 +234,6 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusRead
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowPendingAnchor",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowHeldCarry",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusAnchor",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowRetainedCarry",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowEffectiveCarry",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastRun",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerStatusLine",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalLockLines",
@@ -275,7 +273,7 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusRead
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarryPrior",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ConfWalkDomain",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFirstCover",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowSlowCarryEff",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowOlderCarry",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotTick",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWindow",
@@ -302,7 +300,7 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusRead
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineOlderEvents",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastMemSleepy"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head"]
-reason = "FULL source retention uses the verified envelope and sample of a counted FULL cast (StatusDrained assembles the status carry with it); ReadCoverage reaches it only through HealedSources → StatusDrained → StatusReadinessRun; WarmLine only through the proposer-cover lemmas; WindowProposerSupply through ProposerSeats, OlderFastStatus and StatusReadinessRun, not through FollowSource; WindowWarmCarry through the written-lock transfer and StatusReadinessRun; WindowSlowCarryEff through the held-window witness in WindowStatusFamily; the Sleepy proposer cover (ProposerCoverSleepy, DeadlineOlderEvents) only through ProposerStatusCover in OlderFastStatus; the Sleepy deadline cast membership (DeadlineCastMemSleepy) through DeadlineOlderEvents and floorNotPast_of_run in ParentHighRun; the healed call domain (HealedCallDomain) only through the status carry of StatusDrained; the optimistic FULL read's lock carry (OptimisticFullRun) only through the status carry of StatusDrained, via StatusHonestCarry, and the regular FULL read's pieces (RegularFullRun, NextCastViable, UnlockFull, ReadFrameFull) only through OptimisticFullRun."
+reason = "FULL source retention uses the verified envelope and sample of a counted FULL cast (StatusDrained assembles the status carry with it); ReadCoverage reaches it only through HealedSources → StatusDrained → StatusReadinessRun; WarmLine only through the proposer-cover lemmas; WindowProposerSupply through ProposerSeats, OlderFastStatus and StatusReadinessRun, not through FollowSource; WindowWarmCarry through the written-lock transfer and StatusReadinessRun; WindowOlderCarry through the held-window witness in WindowStatusFamily; the Sleepy proposer cover (ProposerCoverSleepy, DeadlineOlderEvents) only through ProposerStatusCover in OlderFastStatus; the Sleepy deadline cast membership (DeadlineCastMemSleepy) through DeadlineOlderEvents and floorNotPast_of_run in ParentHighRun; the healed call domain (HealedCallDomain) only through the status carry of StatusDrained; the optimistic FULL read's lock carry (OptimisticFullRun) only through the status carry of StatusDrained, via StatusHonestCarry, and the regular FULL read's pieces (RegularFullRun, NextCastViable, UnlockFull, ReadFrameFull) only through OptimisticFullRun."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.OlderEventCover"]
@@ -1774,7 +1772,6 @@ reason = "Four imports, one step each. Proofs.FGProjection.Main: fgLocalRun, the
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.Finalized",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmLockLines",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow",
         "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive",
         "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main",
@@ -1786,15 +1783,13 @@ reason = "The transfer of finality between nodes takes CertsAgree of the run tra
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmLockLines",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main"]
 reason = "The same transfer reads the run trace as an FG local run."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmLockLines"]
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
 reason = "It comes with Lemmas.Healthy.Finalized, which holds final_window_reader_cache."
 
