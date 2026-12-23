@@ -2109,34 +2109,6 @@ theorem walkInput_of_head_cast_emit_order (hv : (epbsSystem ep V).Valid r)
     walkInput_of_head_cast_emit_order_retained r hv hq hh
   ⟨A, i, hi, hW, hEm, hLock, hUnique, hOpt, hLo, hHi, hHead⟩
 
-/-- **The pre-cast locks in event order.** `walkInput_of_head_cast_emit_order` without the
-emission uniqueness, the pooled optimistic supports and the guard: for a HEAD cast from tally
-`q` at position `i` of event `j`'s tallies, the state `A` that the emitting `tryHead` reads has
-`q` as walk input and emits the HEAD, and each of its locks is a cut lock moved down or lies
-below a confirmation of a tally at a position `i' < i` of the same event. -/
-theorem walkInput_of_head_cast_lock_order (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) :
-    let sp := Family.params (Reads.atCut r v j)
-    let L := (Reads.atCut r v j).node.ac
-    ∃ A, ∃ i : Nat, (Reads.talliesAt r v j)[i]? = some q ∧ WalkInput sp q false A ∧
-      (∃ self e, e ∈ (AC.tryHead sp A q.frame q.time self).2 ∧ e.msg = .head h) ∧
-      ∀ l ∈ A.locks,
-        (∃ l₀ ∈ L.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧ l₀.expiry = l.expiry ∧
-          LocalExtends (Reads.atCut r v (j+1)) l.target l₀.target) ∨
-        ∃ (i' : Nat) (q' : Tally (Fintype.card V)),
-          (Reads.talliesAt r v j)[i']? = some q' ∧ i' < i ∧
-          q'.slot = l.slot ∧
-          (q'.kind = .optimistic → l.fast = true) ∧
-          (∃ x, Compat.Confirms sp q' x ∧
-            LocalExtends (Reads.atCut r v (j+1)) l.target x) ∧
-          (∀ B ∈ q'.frame.tree, ∃ D ∈ (Reads.atCut r v (j+1)).node.fg.tree,
-            eraseBlock D = eraseBlock B) ∧
-          ∀ c ∈ q'.heads.held ∪ q'.heads.support, c.slot = q'.slot ∧ ∃ u, (c, u) ∈ A.heads :=
-  let ⟨A, i, h1, h2, h3, h4, _⟩ := walkInput_of_head_cast_emit_order r hv hq hh
-  ⟨A, i, h1, h2, h3, h4⟩
-
 /-- **A cast frame holds its root.** The frame of an emitted HEAD's tally is the erased frame
 of the voter's store at the call, which holds its finalized block. -/
 theorem cast_frame_F_mem (hv : (epbsSystem ep V).Valid r)
