@@ -48,8 +48,6 @@ variable {ep : EpbsParams} {p : Model.Public} (L : Local ep p) (o : Option (Wire
 theorem publish_node : (publish L o r).node = (transition L r).node := rfl
 theorem publish_outbox : (publish L o r).outbox = (transition L r).outbox := rfl
 theorem publish_pending : (publish L o r).pending = L.pending := rfl
-theorem publish_seen : (publish L o r).seen = L.seen := rfl
-
 /-- A property of objects closed under the node's own block wrappers survives `publish`: every
 wrapper and every carried object of the forwarding queue has it, given that the old ones, the
 processed object `o` and the node's own emitted objects have it. -/

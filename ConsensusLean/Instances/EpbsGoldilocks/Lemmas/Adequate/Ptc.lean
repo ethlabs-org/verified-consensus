@@ -8,6 +8,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -264,52 +266,12 @@ private theorem ptc_onBlock (L : Local ep p) (B : Beacon p.n) :
         rw [he, Function.update_of_ne hne, hC], rfl⟩
 
 private theorem ptc_ingest (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : LocalAppend L (Family.ingest L o ds) L.time := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact localAppend_eq rfl rfl
-  split
-  · exact localAppend_eq rfl rfl
-  split
-  · exact localAppend_eq rfl rfl
-  split
-  · exact localAppend_eq rfl rfl
-  split
-  next m hm =>
-    split
-    · exact ptc_onMessage _ m
-    · exact localAppend_eq rfl rfl
-  next a ha =>
-    split
-    · refine localAppend_eq rfl ?_
-      change (Goldilocks.Store.onAttestation L.node.fg a).blocks = _
-      unfold Goldilocks.Store.onAttestation
-      split <;> rfl
-    · exact localAppend_eq rfl rfl
-  next => exact localAppend_eq rfl rfl
-  next i hi =>
-    split
-    next k slot digest hk hd =>
-      split
-      · let B := i.beacon ep.genesisRoot digest k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : LocalAppend L W L.time := ptc_onBlock U B
-        change LocalAppend L (if W.node.fg.blocks B.root = some B then _ else W) L.time
-        by_cases hb : W.node.fg.blocks B.root = some B
-        · rw [ite_eq_left hb]
-          exact hw
-        · rw [ite_eq_right hb]
-          exact hw
-      · exact localAppend_eq rfl rfl
-    next => exact localAppend_eq rfl rfl
+    (ds : List (Wire.Item p.n × Nat)) : LocalAppend L (Family.ingest L o ds) L.time :=
+  ingest_ind (Q := fun U => LocalAppend L U L.time) (localAppend_eq rfl rfl)
+  (fun _ _ _ _ _ => localAppend_eq rfl rfl)
+    (fun _ _ => localAppend_eq rfl rfl) (fun _ m _ _ _ _ => ptc_onMessage L m)
+    (fun _ a _ _ _ _ _ => localAppend_eq rfl (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
+    (fun _ B d _ _ _ _ => ptc_onBlock (declared L d) B)
 
 private theorem ptc_release (L : Local ep p) :
     LocalAppend L (Family.release L) L.time := by

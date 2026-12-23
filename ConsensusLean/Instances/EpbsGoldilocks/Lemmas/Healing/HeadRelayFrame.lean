@@ -25,6 +25,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 set_option linter.style.longFile 2900
 
@@ -2337,34 +2338,17 @@ private theorem HeadFrame.pre {t : Time} {L M U : Local ep p}
 
 private theorem HeadFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (ds)
     (origin : Origin p.n) :
-    HeadFrame t L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  unfold CallLog.ingestLog
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  rename_i hfut
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  rename_i hdep
-  dsimp only
-  split
-  · rename_i m hm
-    split
-    · let M : Local ep p := {L with
-        seen := o :: L.seen
-        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay}
-      refine HeadFrame.pre (L := L) (M := M) rfl rfl
-        ((HeadFrame.onMessage M origin m ?_).congr rfl rfl)
-      intro a ha
-      subst ha
-      exact Nat.le_of_not_lt fun hlt => hfut (Or.inl ⟨a, hm, hlt⟩)
-    · exact HeadFrame.empty rfl rfl rfl
-  · split
-    · refine HeadFrame.quiet rfl rfl ?_
+    HeadFrame t L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 :=
+  CallLog.ingestLog_ind (HeadFrame.empty rfl rfl rfl) (fun _ _ _ _ _ => HeadFrame.empty rfl rfl rfl)
+    (fun _ _ => HeadFrame.empty rfl rfl rfl)
+    (fun hp m hm _ _ r => by
+      refine HeadFrame.pre (L := L) (M := {L with seen := o :: L.seen, relay := r}) rfl rfl
+        ((HeadFrame.onMessage _ origin m ?_).congr rfl rfl)
+      intro a h
+      subst h
+      exact Nat.le_of_not_lt fun hlt => hp.slot (Or.inl ⟨a, hm, hlt⟩))
+    (fun _ _ _ _ _ _ _ => by
+      refine HeadFrame.quiet rfl rfl ?_
         (hfg := fun ρ => congrFun (Goldilocks.Store.onAttestation_fields _ _).1 ρ)
         (hF := by
           change (Goldilocks.Store.onAttestation _ _).F = _
@@ -2373,45 +2357,29 @@ private theorem HeadFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (d
       simp only [CallLog.entries, Goldilocks.Node.onAttestation, List.map_cons, List.map_nil,
         List.mem_singleton]
       rintro e rfl
-      exact mute_fg rfl
-    · exact HeadFrame.empty rfl rfl rfl
-  · exact HeadFrame.empty rfl rfl rfl
-  · split <;> try exact HeadFrame.empty rfl rfl rfl
-    split
-    · rename_i i hi _ _ k s digest hauth _ hadm
+      exact mute_fg rfl)
+    (fun hp B d hc _ _ _ _ => by
+      let M : Local ep p := declared {L with seen := o :: L.seen} d
+      obtain ⟨i, k, s, digest, hi, ha, hl, rfl, -, -, -, ⟨P, env, hP, -, hE, hcar, hb⟩, -⟩ := hc
       let B := i.beacon ep.genesisRoot digest k
-      let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-      let decl : Nat → Declaration p.n Node := Function.update L.node.ac.declarations B.root
-        ⟨held, i.header.heads.support ∩ held⟩
-      let M : Local ep p := {L with
-        seen := o :: L.seen
-        node := {L.node with ac := {L.node.ac with declarations := decl}}}
       have hready : ∀ ρ X, B.parent = some ρ → M.node.fg.blocks ρ = some X →
           B.acPayload.parentPayload = some X.acPayload.bid.digest →
           ReadyPayload X M.node.ac.holds M.node.ac.sampled id := by
-        intro ρ X hp hX hf
+        intro ρ X hr hX hf
         by_contra hn
-        apply hdep
-        have hρ : parentRoot ep.genesisRoot i.parent = ρ := Option.some.inj hp
+        apply hp.ready
+        have hρ : parentRoot ep.genesisRoot i.parent = ρ := Option.some.inj hr
         subst hρ
         change L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X at hX
-        obtain ⟨P, env, hP, -, hE, hcar, hb⟩ := hadm.2.2.2.1
         obtain rfl : P = X := Option.some.inj (hP.symm.trans hX)
-        exact ⟨i, k, s, env, hi, hauth, hE, hcar, by rw [hX]; exact ⟨hb, hf, hn⟩⟩
+        exact ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hX]; exact ⟨hb, hf, hn⟩⟩
       have h := HeadFrame.pre (t := t) (L := L) (M := M) rfl rfl
         ((HeadFrame.onBlock M origin B hready
-          ⟨o, List.mem_cons_self .., i, k, s, digest, by assumption, by assumption, rfl⟩).congr
+          ⟨o, List.mem_cons_self .., i, k, s, digest, hi, ha, rfl⟩).congr
           (U' := Family.publish M (some o) _) rfl rfl)
-      by_cases hc : (Family.publish M (some o)
-          (Goldilocks.Node.onBlock M.key M.node M.time B)).node.fg.blocks
-          B.root = some B
-      · repeat erw [ite_eq_left_of_eq_true _ _ (eq_true hc)]
-        exact ⟨h.grow, h.bound, h.slot, h.nodup, h.hit, h.egrow, h.ehit, h.rst, h.nores, h.tal,
-          h.admit, h.reg, h.opt, h.store, h.eadm, h.sgrow, h.asrc, h.fmono, h.voter, h.reach,
-          h.accept⟩
-      · repeat erw [ite_eq_right_of_eq_false _ _ (eq_false hc)]
-        exact h
-    · exact HeadFrame.empty rfl rfl rfl
+      exact ⟨h.grow, h.bound, h.slot, h.nodup, h.hit, h.egrow, h.ehit, h.rst, h.nores, h.tal,
+        h.admit, h.reg, h.opt, h.store, h.eadm, h.sgrow, h.asrc, h.fmono, h.voter, h.reach,
+        h.accept⟩)
 
 private theorem HeadFrame.retry {t : Time} (k : Nat) (L : Local ep p) :
     HeadFrame t L (CallLog.retryLog k L).1 (CallLog.retryLog k L).2 := by

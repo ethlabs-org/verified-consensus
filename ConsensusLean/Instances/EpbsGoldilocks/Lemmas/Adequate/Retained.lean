@@ -7,6 +7,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -89,57 +91,18 @@ private theorem fgHeaders_onBlock {p : Public} {L : Local ep p} (h : FGHeaders L
       exact ⟨u, hr hu⟩
 
 private theorem FGHeaders.ingest {p : Public} {L : Local ep p} (h : FGHeaders L)
-    (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) : FGHeaders (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · have he := (onMessage_blocks L m).trans h.1.erase
-      exact h.keep (h.1.congr he rfl) rfl (fun _ hx => he.symm ▸ hx)
-    · exact h
-  · rename_i a ha
-    split
-    · have he : (Goldilocks.Store.onAttestation L.node.fg a).blocks = L.node.fg.blocks := by
-        unfold Goldilocks.Store.onAttestation
-        split <;> rfl
-      exact h.keep (h.1.congr rfl he) he (fun _ hx => hx)
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg hak hd
-      split
-      · rename_i accepted
-        have hs : (i.beacon ep.genesisRoot dg k).slot =
-            (i.beacon ep.genesisRoot dg k).acPayload.bid.slot :=
-          accepted.2.1.trans accepted.2.2.1.symm
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hW : FGHeaders W := fgHeaders_onBlock (L := U) h B hs
-        change FGHeaders (@ite _ (W.node.fg.blocks B.root = some B) (Classical.propDecidable _) _ W)
-        by_cases he : W.node.fg.blocks B.root = some B
-        · rw [ite_eq_left he]
-          exact hW
-        · rw [ite_eq_right he]
-          exact hW
-      · exact h
-    · exact h
+    (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) : FGHeaders (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ _ => by
+      have he := (onMessage_blocks L m).trans h.1.erase
+      exact h.keep (h.1.congr he rfl) rfl (fun _ hx => he.symm ▸ hx))
+    (fun _ a _ _ _ _ _ =>
+      h.keep (h.1.congr rfl (Goldilocks.Store.onAttestation_fields L.node.fg a).1)
+        (Goldilocks.Store.onAttestation_fields L.node.fg a).1 (fun _ hx => hx))
+    (fun _ _ d hc _ _ _ => by
+      obtain ⟨i, k, s, dg, -, -, -, rfl, -, hs, hs', -⟩ := hc
+      exact fgHeaders_onBlock (L := declared {L with seen := o :: L.seen} d) h _
+        (hs.trans hs'.symm))
 
 private theorem FGHeaders.release {p : Public} {L : Local ep p} (h : FGHeaders L) :
     FGHeaders (Family.release L) := by
