@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import ConsensusLean.Lemmas.Model.Causal

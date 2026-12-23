@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Spec.Model.System
 public import ConsensusLean.Spec.Blocks.Progress
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Milestones.Progress
 
 @[expose] public section
