@@ -3,12 +3,16 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
 
 @[expose] public section
 
-/-! # The refined chain below a tip, and the release and payment counts
+/-! # The refined chain through a tip, and the release and payment counts
 
-`refinedPath` gives the beacon blocks below a tip, oldest first, each with the status of its
-payload; the outputs of a node read it. A builder's node releases a waiting payload at
-`releaseCount` votes, and a proposer attaches payment evidence at `paymentCount` votes. What
-evidence does to balances is in `Milestones/Spec/Settlement`: no certified statement reads it. -/
+`refinedPath` returns the retained beacon path through the tip, oldest first, with a payload status
+for each block; both node outputs use it. On the waiting-builder path, before or at the release
+cutoff, the node queues the first eligible current-slot envelope if it has not already released in
+that slot. Eligibility requires at least `releaseCount` distinct HEAD signers supporting that root.
+A proposal includes payment evidence for each held block from either of the preceding two slots with
+at least `paymentCount` distinct HEAD signers supporting its root. Both counts take the committee
+size. What the evidence does to balances is in `Milestones/Spec/Settlement`: no certified statement
+reads it. -/
 
 namespace Consensus.EpbsGoldilocks
 
