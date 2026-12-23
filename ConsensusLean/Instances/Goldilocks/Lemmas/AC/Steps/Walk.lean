@@ -24,6 +24,23 @@ theorem IsBest.unique {score : Blk sp.n FGP → Nat} {S : Set (Blk sp.n FGP)} {C
   rcases hC.2 D hD.1 (Ne.symm hne) with h | ⟨h, h'⟩ <;>
     rcases hD.2 C hC.1 hne with h₂ | ⟨h₂, h₂'⟩ <;> omega
 
+/-- A walk whose start has a best child goes there. -/
+private theorem ghost_of_best {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
+    {el : Blk sp.n FGP → Prop} {a C : Blk sp.n FGP}
+    (hC : IsBest sp sc {B | B ∈ T ∧ B.parent = some a.root ∧ el B} C) (f : Nat) :
+    ghost sp T sc el (f + 1) a = ghost sp T sc el f C := by
+  rw [ghost, dite_eq_left_of_eq_true (eq_true ⟨C, hC⟩),
+    IsBest.unique (Exists.choose_spec ⟨C, hC⟩) hC]
+
+/-- A walk whose start has no best child stays there. -/
+private theorem ghost_of_no_best {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
+    {el : Blk sp.n FGP → Prop} {a : Blk sp.n FGP}
+    (h : ¬ ∃ C, IsBest sp sc {B | B ∈ T ∧ B.parent = some a.root ∧ el B} C) (f : Nat) :
+    ghost sp T sc el f a = a := by
+  cases f with
+  | zero => rfl
+  | succ f => simp only [ghost, h, ↓reduceDIte]
+
 /-- **The walk passes `C`.** In a coherent `S ⊇ tree` with `tree` finite, a walk from `a ⪯ C`
 with at least as many steps as there are blocks of `tree` strictly above `a` and at or below
 `C`, at each block `X` with `a ⪯ X ≺ C` of which the best eligible child of the walked tree is
@@ -35,85 +52,51 @@ theorem anc_ghost_of_best {S tree : Set (Blk sp.n FGP)} (hS : Coherent S) (hT : 
     (hbest : ∀ X, Anc S a X → Anc S X C → X ≠ C → ∃ Cx,
       IsBest sp score {B | B ∈ tree ∧ B.parent = some X.root ∧ eligible B} Cx ∧ Anc S Cx C) :
     Anc S C (ghost sp tree score eligible fuel a) := by
-  induction fuel generalizing a with
-  | zero =>
-    by_cases he : a = C
-    · subst he; exact Relation.ReflTransGen.refl
-    · exfalso
-      obtain ⟨Cx, hbx, hxC⟩ := hbest a Relation.ReflTransGen.refl haC he
-      have ha : a ∈ S := (Anc.mem haC he).1
-      have hslot : a.slot < Cx.slot := hS.2 a ha Cx (hT hbx.1.1) hbx.1.2.1
-      have hmem : Cx ∈ {X | X ∈ tree ∧ Anc S a X ∧ Anc S X C ∧ X ≠ a} :=
-        ⟨hbx.1.1, Relation.ReflTransGen.single ⟨ha, hT hbx.1.1, hbx.1.2.1⟩, hxC,
-          fun h => by rw [h] at hslot; omega⟩
-      have := Set.ncard_pos (hfin.subset fun X hX => hX.1) |>.2 ⟨Cx, hmem⟩
-      omega
-  | succ f ih =>
+  induction fuel using Nat.strong_induction_on generalizing a with
+  | _ fuel ih =>
     by_cases he : a = C
     · subst he
-      exact anc_ghost hT (f + 1) hC
+      exact anc_ghost hT fuel hC
     obtain ⟨Cx, hbx, hxC⟩ := hbest a Relation.ReflTransGen.refl haC he
     have ha : a ∈ S := (Anc.mem haC he).1
-    rw [ghost]
-    rw [dite_eq_left_of_eq_true (eq_true ⟨Cx, hbx⟩)]
-    have hch : (⟨Cx, hbx⟩ : ∃ C, IsBest sp score
-        {B | B ∈ tree ∧ B.parent = some a.root ∧ eligible B} C).choose = Cx :=
-      IsBest.unique (Exists.choose_spec _) hbx
-    rw [hch]
     have hslot : a.slot < Cx.slot := hS.2 a ha Cx (hT hbx.1.1) hbx.1.2.1
     have hax : Anc S a Cx := Relation.ReflTransGen.single ⟨ha, hT hbx.1.1, hbx.1.2.1⟩
-    refine ih hxC ?_ fun X haX hXC hne => hbest X (hax.trans haX) hXC hne
-    -- one block fewer: `Cx` itself
-    have hsub : {X | X ∈ tree ∧ Anc S Cx X ∧ Anc S X C ∧ X ≠ Cx} ⊆
-        {X | X ∈ tree ∧ Anc S a X ∧ Anc S X C ∧ X ≠ a} \ {Cx} := by
-      rintro X ⟨hX, hCxX, hXC, hne⟩
-      refine ⟨⟨hX, hax.trans hCxX, hXC, fun h => ?_⟩, hne⟩
-      subst h
-      have := (Anc.slot_le hS hCxX).1
-      omega
-    have hmem : Cx ∈ {X | X ∈ tree ∧ Anc S a X ∧ Anc S X C ∧ X ≠ a} :=
-      ⟨hbx.1.1, hax, hxC, fun h => by rw [h] at hslot; omega⟩
-    have hfin' : {X | X ∈ tree ∧ Anc S a X ∧ Anc S X C ∧ X ≠ a}.Finite :=
-      hfin.subset fun X hX => hX.1
-    have := Set.ncard_le_ncard hsub (hfin'.sdiff)
-    rw [Set.ncard_sdiff (Set.singleton_subset_iff.2 hmem), Set.ncard_singleton] at this
-    omega
+    -- one block fewer remains above `Cx`: `Cx` itself
+    have hlt : {X | X ∈ tree ∧ Anc S Cx X ∧ Anc S X C ∧ X ≠ Cx}.ncard <
+        {X | X ∈ tree ∧ Anc S a X ∧ Anc S X C ∧ X ≠ a}.ncard := by
+      refine Set.ncard_lt_ncard ⟨fun X ⟨hX, hCxX, hXC, _⟩ => ⟨hX, hax.trans hCxX, hXC, ?_⟩,
+        fun h => (h ⟨hbx.1.1, hax, hxC, ?_⟩).2.2.2 rfl⟩ (hfin.subset fun X hX => hX.1)
+      · rintro rfl
+        exact hslot.not_ge (Anc.slot_le hS hCxX).1
+      · rintro rfl
+        exact lt_irrefl _ hslot
+    cases fuel with
+    | zero => omega
+    | succ f =>
+      rw [ghost_of_best hbx]
+      exact ih f (Nat.lt_succ_self f) hxC (by omega) fun X haX => hbest X (hax.trans haX)
+
+/-- **Walks compose**: `k + m` steps from `a` are `m` steps from where `k` steps from `a` end. -/
+theorem ghost_add {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat} {el : Blk sp.n FGP → Prop}
+    (k m : Nat) (a : Blk sp.n FGP) :
+    ghost sp T sc el (k + m) a = ghost sp T sc el m (ghost sp T sc el k a) := by
+  induction k generalizing a with
+  | zero => rw [Nat.zero_add, ghost]
+  | succ k ih =>
+    by_cases h : ∃ C, IsBest sp sc {B | B ∈ T ∧ B.parent = some a.root ∧ el B} C
+    · obtain ⟨C, hC⟩ := h
+      rw [Nat.add_right_comm, ghost_of_best hC, ghost_of_best hC, ih]
+    · simp only [ghost_of_no_best h]
 
 /-- **A stopped walk stays**: once the walk has no best child, more fuel does not move it. -/
 theorem ghost_fuel_stable {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
     {el : Blk sp.n FGP → Prop} {f f' : Nat} (hf : f ≤ f') {a : Blk sp.n FGP}
     (h : ¬ ∃ C, IsBest sp sc {B | B ∈ T ∧ B.parent = some (ghost sp T sc el f a).root ∧ el B} C) :
     ghost sp T sc el f' a = ghost sp T sc el f a := by
-  induction f generalizing a f' with
-  | zero =>
-    cases f' with
-    | zero => rfl
-    | succ f' => simp only [ghost] at h ⊢; simp only [h, ↓reduceDIte]
-  | succ f ih =>
-    obtain ⟨f', rfl⟩ : ∃ g, f' = g + 1 := ⟨f' - 1, by omega⟩
-    rw [ghost, ghost]
-    split
-    · rename_i hb
-      simp only [ghost, hb, ↓reduceDIte] at h
-      exact ih (by omega) h
-    · rfl
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hf
+  rw [ghost_add, ghost_of_no_best h]
 
-/-- **Walks compose**: `k + m` steps from `a` are `m` steps from where `k` steps from `a` end. -/
-theorem ghost_add {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat} {el : Blk sp.n FGP → Prop}
-    (k m : Nat) (a : Blk sp.n FGP) :
-    ghost sp T sc el (k + m) a = ghost sp T sc el m (ghost sp T sc el k a) := by
-  classical
-  induction k generalizing a with
-  | zero => simp [ghost]
-  | succ k ih =>
-    rw [show k + 1 + m = (k + m) + 1 by omega, ghost, ghost]
-    split
-    · exact ih _
-    · rename_i h
-      cases m with
-      | zero => rfl
-      | succ m => rw [ghost, dite_eq_right_iff.2 fun h' => absurd h' h]
-
+set_option linter.unusedVariables false in
 /-- **The voter's walk follows the proposer's to `P`.** Two walks from `D`: the first ends at `Q`
 and stops there; at every block it visits before `Q`, the first walk's best child is also the
 second walk's best child (the eligible sets and scores may differ between the two views: competitor
@@ -131,53 +114,32 @@ theorem ghost_follow {T₁ T₂ : Set (Blk sp.n FGP)} {sc₁ sc₂ : Blk sp.n FG
       ∀ B ∈ {B | B ∈ T₂ ∧ B.parent = some Q.root ∧ el₂ B}, B = P)
     (hP : ¬ ∃ C, IsBest sp sc₂ {B | B ∈ T₂ ∧ B.parent = some P.root ∧ el₂ B} C) :
     ghost sp T₂ sc₂ el₂ (f + 1) D = P := by
-  classical
+  have hend (f : Nat) : ghost sp T₂ sc₂ el₂ (f + 1) Q = P := by
+    rw [ghost_of_best (C := P) ⟨hQ.1, fun B hB hne => absurd (hQ.2 B hB) hne⟩, ghost_of_no_best hP]
   induction f generalizing D with
   | zero =>
-    simp only [ghost] at h₁
-    subst h₁
-    have hb : IsBest sp sc₂ {B | B ∈ T₂ ∧ B.parent = some D.root ∧ el₂ B} P :=
-      ⟨hQ.1, fun B hB hne => absurd (hQ.2 B hB) hne⟩
-    rw [ghost, dite_eq_left_of_eq_true (eq_true ⟨P, hb⟩),
-      IsBest.unique (Exists.choose_spec ⟨P, hb⟩) hb]
-    rfl
+    rw [ghost] at h₁
+    exact h₁ ▸ hend 0
   | succ f ih =>
     by_cases hDQ : D = Q
-    · subst hDQ
-      have hb : IsBest sp sc₂ {B | B ∈ T₂ ∧ B.parent = some D.root ∧ el₂ B} P :=
-        ⟨hQ.1, fun B hB hne => absurd (hQ.2 B hB) hne⟩
-      rw [ghost, dite_eq_left_of_eq_true (eq_true ⟨P, hb⟩),
-        IsBest.unique (Exists.choose_spec ⟨P, hb⟩) hb]
-      exact ghost_fuel_stable (f := 0) (Nat.zero_le _) (by simpa [ghost] using hP)
-    · -- walk 1 moves from `D` to its best child `C`
-      have hmove : ∃ C, IsBest sp sc₁ {B | B ∈ T₁ ∧ B.parent = some D.root ∧ el₁ B} C := by
-        by_contra h
-        rw [ghost, dite_eq_right_iff.2 fun h' => absurd h' h] at h₁
-        exact hDQ h₁
-      obtain ⟨C, hC⟩ := hmove
-      have h1C : ghost sp T₁ sc₁ el₁ (f + 1) D = ghost sp T₁ sc₁ el₁ f C := by
-        rw [ghost, dite_eq_left_of_eq_true (eq_true ⟨C, hC⟩),
-          IsBest.unique (Exists.choose_spec ⟨C, hC⟩) hC]
-      have h0 := hstep 0 (Nat.succ_pos f) (by simpa [ghost] using hDQ)
-      simp only [ghost] at h0
-      have hC₂ := h0 C hC
-      rw [ghost, dite_eq_left_of_eq_true (eq_true ⟨C, hC₂⟩),
-        IsBest.unique (Exists.choose_spec ⟨C, hC₂⟩) hC₂]
-      refine ih C (h1C ▸ h₁) fun k hk hne => ?_
-      have := hstep (k + 1) (by omega)
-      rw [show k + 1 = 1 + k by omega, ghost_add, ghost, dite_eq_left_of_eq_true (eq_true ⟨C, hC⟩),
-        IsBest.unique (Exists.choose_spec ⟨C, hC⟩) hC] at this
-      simp only [ghost] at this
-      exact this hne
-
+    · exact hDQ ▸ hend _
+    -- walk 1 moves from `D` to its best child `C`
+    obtain ⟨C, hC⟩ : ∃ C, IsBest sp sc₁ {B | B ∈ T₁ ∧ B.parent = some D.root ∧ el₁ B} C := by
+      by_contra h
+      exact hDQ ((ghost_of_no_best h _).symm.trans h₁)
+    have h0 := hstep 0 (Nat.succ_pos f)
+    simp only [ghost] at h0
+    rw [ghost_of_best (h0 hDQ C hC)]
+    refine ih C ((ghost_of_best hC f).symm.trans h₁) fun k hk => ?_
+    have := hstep (k + 1) (Nat.succ_lt_succ hk)
+    rwa [ghost_of_best hC] at this
 
 /-- One step of a walk that has a best child. -/
 theorem ghost_succ_of_best {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
     {el : Blk sp.n FGP → Prop} (m : Nat) (a : Blk sp.n FGP) {C : Blk sp.n FGP}
     (hC : IsBest sp sc {B | B ∈ T ∧ B.parent = some (ghost sp T sc el m a).root ∧ el B} C) :
     ghost sp T sc el (m + 1) a = C := by
-  rw [ghost_add m 1, ghost, dite_eq_left_of_eq_true (eq_true ⟨C, hC⟩)]
-  exact IsBest.unique (Exists.choose_spec _) hC
+  rw [ghost_add m 1, ghost_of_best hC, ghost]
 
 /-- **A walk with at least as many steps as its tree has blocks has stopped**: its end has no best
 child (each step goes to a child of a larger slot in the tree). -/
@@ -185,48 +147,29 @@ theorem ghost_stopped {S T : Set (Blk sp.n FGP)} (hS : Coherent S) (hT : T ⊆ S
     {sc : Blk sp.n FGP → Nat} {el : Blk sp.n FGP → Prop} {f : Nat} (hf : T.ncard ≤ f)
     (a : Blk sp.n FGP) :
     ¬ ∃ C, IsBest sp sc {B | B ∈ T ∧ B.parent = some (ghost sp T sc el f a).root ∧ el B} C := by
-  rintro ⟨C, hC⟩
-  -- every earlier position had a best child too (a stopped walk stays stopped)
-  have hall : ∀ m ≤ f, ∃ Cm, IsBest sp sc
-      {B | B ∈ T ∧ B.parent = some (ghost sp T sc el m a).root ∧ el B} Cm := by
-    intro m hm
-    by_contra h
-    have := ghost_fuel_stable (T := T) (sc := sc) (el := el) hm (a := a) h
-    exact h (this ▸ ⟨C, hC⟩)
-  -- the positions `1, …, f + 1` are blocks of `T` with strictly increasing slots
-  set g : Nat → Blk sp.n FGP := fun m => ghost sp T sc el (m + 1) a
-  have hgT : ∀ m ≤ f, g m ∈ T := by
-    intro m hm
-    obtain ⟨Cm, hCm⟩ := hall m hm
-    simp only [g]
-    rw [ghost_succ_of_best m a hCm]
-    exact hCm.1.1
-  have hgs : ∀ m < f, (g m).slot < (g (m + 1)).slot := by
-    intro m hm
-    obtain ⟨Cm, hCm⟩ := hall (m + 1) hm
-    have h1 : g (m + 1) = Cm := ghost_succ_of_best (m + 1) a hCm
-    rw [h1]
-    exact hS.2 _ (hT (hgT m hm.le)) _ (hT hCm.1.1) hCm.1.2.1
-  have hmono : StrictMonoOn (fun m => (g m).slot) {m | m ≤ f} := by
-    intro m hm m' hm' hlt
-    induction m', hlt using Nat.le_induction with
-    | base => exact hgs m (by simp only [Set.mem_ofPred_eq] at hm'; omega)
-    | succ m' hle ih =>
-      simp only [Set.mem_ofPred_eq] at hm hm'
-      exact (ih (by simp only [Set.mem_ofPred_eq]; omega)).trans (hgs m' (by omega))
-  have hinj : Set.InjOn g {m | m ≤ f} := fun m hm m' hm' h => by
-    by_contra hne
-    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-    · have := hmono hm hm' hlt; simp only [h] at this; omega
-    · have := hmono hm' hm hlt; simp only [h] at this; omega
-  have hsub : g '' {m | m ≤ f} ⊆ T := by rintro _ ⟨m, hm, rfl⟩; exact hgT m hm
-  have hcard := Set.ncard_le_ncard hsub hfin
-  rw [hinj.ncard_image] at hcard
-  have : ({m | m ≤ f} : Set Nat).ncard = f + 1 := by
-    rw [show ({m | m ≤ f} : Set Nat) = ↑(Finset.range (f + 1)) by ext; simp]
-    rw [Set.ncard_coe_finset, Finset.card_range]
-  omega
-
+  -- `M` holds the children of `a` and the blocks of a slot above such a child's
+  have key : ∀ f a, ∀ M ⊆ T, M.ncard ≤ f → (∀ C ∈ T, C.parent = some a.root →
+      C ∈ M ∧ {X | X ∈ T ∧ C.slot < X.slot} ⊆ M) →
+      ¬ ∃ C, IsBest sp sc {B | B ∈ T ∧ B.parent = some (ghost sp T sc el f a).root ∧ el B} C := by
+    intro f
+    induction f using Nat.strong_induction_on with
+    | _ f ih =>
+      intro a M hMT hMf hM
+      by_cases h : ∃ C, IsBest sp sc {B | B ∈ T ∧ B.parent = some a.root ∧ el B} C
+      swap
+      · rwa [ghost_of_no_best h]
+      obtain ⟨C, hC⟩ := h
+      obtain ⟨hCM, hsub⟩ := hM C hC.1.1 hC.1.2.1
+      have hlt := Set.ncard_lt_ncard ⟨hsub, fun h => lt_irrefl _ (h hCM).2⟩ (hfin.subset hMT)
+      cases f with
+      | zero => omega
+      | succ f =>
+        rw [ghost_of_best hC]
+        refine ih f (Nat.lt_succ_self f) C {X | X ∈ T ∧ C.slot < X.slot} (fun X hX => hX.1)
+          (by omega) fun D hD hp => ?_
+        have hs := hS.2 C (hT hC.1.1) D (hT hD) hp
+        exact ⟨⟨hD, hs⟩, fun X hX => ⟨hX.1, hs.trans hX.2⟩⟩
+  exact key f a T subset_rfl hf fun C hC _ => ⟨hC, fun X hX => hX.1⟩
 
 /-- **A walk visits every block between its start and its end** (in a coherent `S ⊇ tree`). -/
 theorem ghost_visits {S tree : Set (Blk sp.n FGP)} (hS : Coherent S) (hT : tree ⊆ S)
@@ -239,24 +182,21 @@ theorem ghost_visits {S tree : Set (Blk sp.n FGP)} (hS : Coherent S) (hT : tree 
     by_cases hXa : X = a
     · exact ⟨0, Nat.zero_le _, hXa.symm⟩
     have ha : a ∈ S := (Anc.mem haX (Ne.symm hXa)).1
-    rw [ghost] at hX
-    split at hX
-    · rename_i hb
-      set C := hb.choose
-      have hC := hb.choose_spec
-      have hCS : C ∈ S := hT hC.1.1
-      have hCX : Anc S C X := by
-        rcases Anc.total hS hX (anc_ghost hT f hCS) with h | h
-        · obtain rfl | ⟨Z, hXZ, hZC⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 h
-          · exact Relation.ReflTransGen.refl
-          · obtain rfl : Z = a := hS.1 hZC.1 ha (Option.some.inj (hZC.2.2.symm.trans hC.1.2.1))
-            exact absurd (Anc.antisymm hS haX hXZ) (Ne.symm hXa)
-        · exact h
-      obtain ⟨k, hk, hg⟩ := ih hCX hX
-      refine ⟨k + 1, by omega, ?_⟩
-      rw [ghost, dite_eq_left_of_eq_true (eq_true hb)]
-      exact hg
-    · exact absurd (Anc.antisymm hS haX hX) (Ne.symm hXa)
+    by_cases h : ∃ C, IsBest sp sc {B | B ∈ tree ∧ B.parent = some a.root ∧ el B} C
+    swap
+    · rw [ghost_of_no_best h] at hX
+      exact absurd (Anc.antisymm hS haX hX) (Ne.symm hXa)
+    obtain ⟨C, hC⟩ := h
+    rw [ghost_of_best hC] at hX
+    have hCX : Anc S C X := by
+      rcases Anc.total hS hX (anc_ghost hT f (hT hC.1.1)) with h | h
+      · obtain rfl | ⟨Z, hXZ, hZC⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 h
+        · exact Relation.ReflTransGen.refl
+        · obtain rfl : Z = a := hS.1 hZC.1 ha (Option.some.inj (hZC.2.2.symm.trans hC.1.2.1))
+          exact absurd (Anc.antisymm hS haX hXZ) (Ne.symm hXa)
+      · exact h
+    obtain ⟨k, hk, hg⟩ := ih hCX hX
+    exact ⟨k + 1, Nat.succ_le_succ hk, (ghost_of_best hC k).trans hg⟩
 
 end Consensus.Goldilocks.AC
 

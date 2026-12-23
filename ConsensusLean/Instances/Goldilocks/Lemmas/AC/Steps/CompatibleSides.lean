@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.SideCount
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
 
 public section
 
@@ -42,9 +43,10 @@ theorem CompatibleSides.slot_of_lt {s : Nat} {t : Time}
     sp.slot t = s :=
   slot_of_mem sp s h₁ (by rw [← add_zero (sp.ts (s + 1 : Nat)), ts_add]; linarith)
 
+set_option linter.unusedVariables false in
 /-- A vote that an honest node holds before cut `c`, of slot `s`, admitted before a time of slot
-`s`, was admitted by the node at a time in `[t_s, T)` (a restart puts in the pools only votes of
-frame blocks, whose slots are at most the restart's). From starts up to the vote permission. -/
+`s`, was admitted by the node at a time in `[t_s, T)` (a restart empties the pools). From starts
+up to the vote permission. -/
 theorem admitted_of_held
     (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {X : Fin sp.n}
@@ -52,21 +54,10 @@ theorem admitted_of_held
     {T : Time} (hT : T ≤ sp.ts s + 2 * sp.Δ)
     (hlt : ∀ k < c, (tr.state X c).voteStamp v = ETime.of (tr.time k) → tr.time k < T) :
     ∃ k, tr.SendOrAdmit X k v ∧ sp.ts s ≤ tr.time k ∧ tr.time k < T := by
-  have hΔ := sp.toParams.hΔ
-  rcases pool_origin hr hini hX c v (hvs ▸ hv) with ⟨k, hk, hsend, hst, hsl⟩ |
-    ⟨k, hk, ℓ, hck, -, hst, B, hB, hvB⟩
-  · refine ⟨k, hsend, ?_, hlt k hk hst⟩
-    exact ((ts_le_iff_le_slot sp (hr.time_nonneg k)) _).2 (by rw [← hvs]; exact_mod_cast hsl)
-  · exfalso
-    have h1 := (frame_validPayload sp hr hX hck B hB).1 v hvB
-    have h2 := frame_slot_le sp hr hX hck B hB
-    have h3 := hlt k hk hst
-    have h4 : sp.slot (tr.time k) ≤ s := by
-      by_contra h
-      have := ((ts_le_iff_le_slot sp (hr.time_nonneg k)) (s + 1 : Nat)).2 (by push_cast; omega)
-      rw [← add_zero (sp.ts (s + 1 : Nat)), ts_add] at this
-      linarith
-    omega
+  subst hvs
+  obtain ⟨k, hk, hsend, hst, hsl⟩ := pool_origin_sent hr hini hX c v hv
+  exact ⟨k, hsend, ((ts_le_iff_le_slot sp (hr.time_nonneg k)) _).2 (by exact_mod_cast hsl),
+    hlt k hk hst⟩
 
 /-- `optimistic_side`. From starts up to the vote permission. -/
 theorem optimistic_side
@@ -84,37 +75,15 @@ theorem optimistic_side
   refine ⟨ℓ, A, hpt, hΦU, h34, ?_⟩
   rintro u ⟨v, hv, rfl, R, hR, hRr, hDR⟩
   have hvs := optimisticPoint_pool_slot hr hrun.vstart hX hpt hv
-  have htk : tr.time k < sp.ts s + 2 * sp.Δ := by
-    exact hsl ▸ optimisticSelect_time_lt hsel
-  rw [fwd_iff]
+  have htk : tr.time k < sp.ts s + 2 * sp.Δ := hsl ▸ optimisticSelect_time_lt hsel
   refine ⟨v, rfl, hvs, ⟨R, hΦU hR, hRr, Anc.mono hΦU hDR⟩, ?_⟩
   exact admitted_of_held hr hrun.vstart hX hvs (optimisticPoint_pool_post hr hX hpt s hv) le_rfl
     fun k' hk' _ => lt_of_le_of_lt (hr.time_mono (Nat.lt_succ_iff.1 hk')) htk
 
-/-- A vote of `Fwd` reaches an honest node's update of slot `s` (its restarts at or before
-`t_s`) under `Sync`: the node holds it, or two other votes of its validator. -/
-theorem fwd_held
-    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {s : Nat}
-    (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat) + sp.Δ) tr)
-    {X Y : Fin sp.n} (hX : X ∈ H) (hY : Y ∈ H) {c : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
-    (hc : tr.CallAt Y c ℓ) (ht : tr.time c = sp.ts s + 6 * sp.Δ)
-    (hrs : ∀ k ≤ c, tr.RestartAt Y k → tr.time k ≤ sp.ts s) {D : Blk sp.n FGP} {u : Fin sp.n}
-    (hu : u ∈ Fwd tr U X s D) :
-    ∃ v : Vote sp.n, v.val = u ∧ (∃ R ∈ U, R.root = v.head ∧ Anc U D R) ∧
-      (v ∈ (tr.state Y c).pool s ∨ u ∈ equivocators {w | w ∈ (tr.state Y c).pool s}) := by
-  have hΔ := sp.toParams.hΔ
-  rw [fwd_iff] at hu
-  obtain ⟨v, rfl, hvs, hR, k, hsend, h1, h2⟩ := hu
-  refine ⟨v, rfl, hR, ?_⟩
-  have := sync_forward hr hsync hX hsend h1 (by rw [ts_add]; linarith) hY hc
-    (fun k' hk' hr' => (hrs k' hk' hr').trans h1) (by rw [ht]; linarith)
-    fun t ht₁ ht₂ => by
-      rw [CompatibleSides.slot_of_lt (s := s) (h1.trans ht₁) (by linarith), hvs]; omega
-  rwa [hvs] at this
-
-/-- **Against an update**. At an honest update of slot `s` on `DY`, the
-validators `T` with forwardable votes for a block `D` that conflicts with `DY` are voters there
-and none is a supporter `S` of `DY`. -/
+/-- **Against an update**. At an honest update of slot `s` on `DY` (its restarts at or before
+`t_s`), the votes of `Fwd` arrived under `Sync`: the node holds each, or two other votes of its
+validator. So the validators `T` with forwardable votes for a block `D` that conflicts with `DY`
+are voters there and none is a supporter `S` of `DY`. -/
 theorem against_update
     {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {s : Nat}
     (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat) + sp.Δ) tr)
@@ -126,7 +95,12 @@ theorem against_update
       ∃ v ∈ (tr.state Y c).pool s, v.val = u ∧ ∃ R ∈ U, R.root = v.head ∧ Anc U DY R)
     (hT : T ⊆ Fwd tr U X s D) (hnc : ¬ Compatible U D DY) :
     T.ncard + S.ncard ≤ (voters {v | v ∈ (tr.state Y c).pool s}).ncard := by
-  exact side_count hr.coherent hS (fun u hu => fwd_held hr hsync hX hY hc ht hrs (hT hu)) hnc
+  refine side_count hr.coherent hS (fun u hu => ?_) hnc
+  obtain ⟨v, rfl, rfl, hR, k, hsend, h1, h2⟩ := hT hu
+  have hΔ := sp.toParams.hΔ
+  exact ⟨v, rfl, hR, sync_forward hr hsync hX hsend h1 (by rw [ts_add]; linarith) hY hc
+    (fun k' hk' hr' => (hrs k' hk' hr').trans h1) (by rw [ht]; linarith)
+    (slot_window_of_forward (hr.time_nonneg k) h1 le_rfl (by linarith))⟩
 
 end Consensus.Goldilocks.AC
 

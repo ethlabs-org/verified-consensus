@@ -12,7 +12,7 @@ The O-form of the unlock premise of `mem_step_locks_of_keep_view`.
 The view `unlockView A Φ t c` of an AC call `c` is built from votes of pools and
 from the votes and support entries of the blocks of `Φ.tree`. So, for a vote set `S` that holds
 these votes, its votes and its support lie in `S`, and its opponents lie in the opponents of the
-view `⟨S, S⟩` (`opponents` grows with the view).
+view `⟨S, S⟩`.
 `unlockView_subset_post`: `S` holds the pools of `A` and of the state after the call, and the
 counted declarations of the blocks of `Φ.tree` whose validator equivocates in one of these pools
 (a declaration counts only when its pool holds it or its validator equivocates there).
@@ -26,14 +26,6 @@ namespace Consensus.Goldilocks.AC
 
 variable {FGP : Type} {sp : ACParams} {Φ : Frm sp.n FGP} {t : Time}
 
-/-- The opponents grow with the votes and the support of the view. -/
-theorem opponents_mono_view {V W : View sp.n} (hv : V.votes ⊆ W.votes)
-    (hs : V.support ⊆ W.support) (s : Int) (B : Blk sp.n FGP) :
-    opponents sp Φ V s B ⊆ opponents sp Φ W s B := by
-  rintro i (hi | ⟨x, hx, h⟩)
-  · exact Or.inl (equivocators_mono (sp := sp) hv hi)
-  · exact Or.inr ⟨x, hs hx, h⟩
-
 /-- The votes and the support of a pool view lie in a set that holds the pools. -/
 private theorem voteViewList_subset {A : ACState sp.n} {σ : Int} {cutoff : ETime}
     {S : Set (Vote sp.n)} (hpool : ∀ τ, ∀ v ∈ A.pool τ, v ∈ S) :
@@ -45,13 +37,9 @@ private theorem voteViewList_subset {A : ACState sp.n} {σ : Int} {cutoff : ETim
     split_ifs at hv
     · exact absurd hv List.not_mem_nil
     · exact hpool _ v hv
-  refine ⟨fun v hv => ?_, fun v hv => ?_⟩
-  · simp only [voteViewList, View.ofLists, Set.mem_ofPred_eq, List.mem_filter,
-      decide_eq_true_eq] at hv
-    exact hp v hv.1
-  · simp only [voteViewList, View.ofLists, Set.mem_ofPred_eq, List.mem_filter,
-      decide_eq_true_eq] at hv
-    exact hp v hv.1.1
+  have hv : (View.ofLists (voteViewList A Φ σ cutoff)).votes ⊆ S :=
+    fun v hv => hp v (List.mem_of_mem_filter hv)
+  exact ⟨hv, fun v h => hv (List.mem_of_mem_filter h)⟩
 
 /-- The votes and the support of the merged vote view lie in a set that holds the pools of `A`
 and the counted declarations of the slot-`s` blocks of `Φ.tree` whose validator equivocates in
@@ -63,18 +51,15 @@ private theorem mergedVoteView_subset {A : ACState sp.n} {s : Nat} {S : Set (Vot
     (mergedVoteView sp A Φ s).votes ⊆ S ∧ (mergedVoteView sp A Φ s).support ⊆ S := by
   have hb := voteViewList_subset (Φ := Φ) (σ := (s : Int) - 1)
     (cutoff := ETime.of (freeze sp s)) hpool
-  have hc : ∀ v : Vote sp.n, ShouldCountDeclaredVote sp A v →
-      v ∈ S ∨ v.val ∈ equivocators {w | w ∈ A.pool v.slot} := by
-    intro v hv
-    simp only [ShouldCountDeclaredVote, ACState.poolAt_natCast] at hv
-    exact hv.imp (hpool _ v) id
-  refine ⟨fun v hv => ?_, fun v hv => ?_⟩
-  · rcases hv with hv | ⟨C, ⟨hC, hCs, -⟩, hv, hcount⟩
+  have hv : (mergedVoteView sp A Φ s).votes ⊆ S := by
+    rintro v (hv | ⟨C, ⟨hC, hCs, -⟩, hv, hcount⟩)
     · exact hb.1 hv
-    · exact (hc v hcount).elim id (htree C hC hCs v hv)
-  · rcases hv with hv | ⟨C, ⟨hC, hCs, -⟩, hv, hcount, -⟩
-    · exact hb.2 hv
-    · exact (hc v hcount.2).elim id (htree C hC hCs v hcount.1)
+    · simp only [ShouldCountDeclaredVote, ACState.poolAt_natCast] at hcount
+      exact hcount.elim (hpool _ v) (htree C hC hCs v hv)
+  refine ⟨hv, ?_⟩
+  rintro v (h | ⟨C, hC, -, hc, -⟩)
+  · exact hb.2 h
+  · exact hv (Or.inr ⟨C, hC, hc⟩)
 
 /-- **The view of a call lies in the votes held before and after it.** The votes and the support
 of `unlockView A Φ t c` lie in a set `S` that holds the pools of `A`, the pools of the state
@@ -90,23 +75,22 @@ theorem unlockView_subset_post (self : Fin sp.n) {A : ACState sp.n}
       v ∈ S) :
     (unlockView A Φ t c).votes ⊆ S ∧ (unlockView A Φ t c).support ⊆ S := by
   have hpre' := fun C hC hCs v hv he => htree C hC hCs v hv (Or.inl he)
+  -- the input `P` of a call's `try_vote` holds only votes held after the call
+  have hpost' (P : ACState sp.n) (hP : (tryVote sp self P Φ t).1 =
+      ((goldilocksAC sp FGP).step self A Φ t c).1) :
+      (mergedVoteView sp P Φ (sp.slot t)).votes ⊆ S ∧
+        (mergedVoteView sp P Φ (sp.slot t)).support ⊆ S := by
+    have hg := grows_tryVote (sp := sp) self P Φ t
+    rw [hP] at hg
+    exact mergedVoteView_subset (fun τ x hx => hpost τ x (hg.mem hx)) fun C hC hCs v hv he =>
+      htree C hC hCs v hv (Or.inr (equivocators_mono (fun w hw => hg.mem hw) he))
   cases c with
   | tick => rw [unlockView_tick]; exact mergedVoteView_subset hpre hpre'
   | proposal => rw [unlockView_proposal]; exact voteViewList_subset hpre
   | toFG => rw [unlockView_toFG]; exact mergedVoteView_subset hpre hpre'
   | restart => rw [unlockView_restart]; exact mergedVoteView_subset hpre hpre'
-  | message v =>
-    rw [unlockView_message]
-    exact mergedVoteView_subset
-      (fun τ x hx => hpost τ x ((grows_tryVote (sp := sp) self _ Φ t).mem hx))
-      (fun C hC hCs v hv he => htree C hC hCs v hv
-        (Or.inr (equivocators_mono (fun w hw => (grows_tryVote (sp := sp) self _ Φ t).mem hw) he)))
-  | block C =>
-    rw [unlockView_block]
-    exact mergedVoteView_subset
-      (fun τ x hx => hpost τ x ((grows_tryVote (sp := sp) self _ Φ t).mem hx))
-      (fun C hC hCs v hv he => htree C hC hCs v hv
-        (Or.inr (equivocators_mono (fun w hw => (grows_tryVote (sp := sp) self _ Φ t).mem hw) he)))
+  | message v => rw [unlockView_message]; exact hpost' _ rfl
+  | block C => rw [unlockView_block]; exact hpost' _ rfl
 
 /-- The votes held across a call from `A` to `A'` with frame `Φ`: the votes of the pools of `A`
 and of `A'`, and the declarations of the blocks of `Φ.tree` whose validator

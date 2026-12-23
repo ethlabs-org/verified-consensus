@@ -84,65 +84,8 @@ private theorem unlockView_votes_slot (self : Fin sp.n) {A : ACState sp.n}
     exact mergedVoteView_votes_slot _
       (fun τ x hx => hpost τ x ((grows_tryVote (sp := sp) self _ Φ t).mem hx)) hpay
 
-/-- `unlock` keeps `B` when honest held votes do not oppose it and the actual view's
-opponents lie in `O`. Only `O ∩ Hnᶜ` needs the half-committee bound; arbitrary
-nonmembers introduced by the held-vote enlargement are not counted. -/
-theorem unlockTarget_unlockView_held_of_honest_slot_within (self : Fin sp.n)
-    {A A' : ACState sp.n} (c : (goldilocksAC sp FGP).Call)
-    (hA' : ((goldilocksAC sp FGP).step self A Φ t c).1 = A') (hΦ : FrameOK Φ) (s : Int)
-    {B : Blk sp.n FGP} (hB : B ∈ Φ.tree) {Hn : Set (Fin sp.n)}
-    (hpre : ∀ τ, ∀ v ∈ A.pool τ, v.slot = τ) (hpost : ∀ τ, ∀ v ∈ A'.pool τ, v.slot = τ)
-    (hpay : ∀ C ∈ Φ.tree, validPayload C)
-    (hne : ∀ x ∈ heldVotes A A' Φ, ∀ y ∈ heldVotes A A' Φ, x.val ∈ Hn → y.val = x.val →
-      x.slot = y.slot → (x.slot : Int) = (sp.slot t : Int) - 1 → x = y)
-    (hcompat : ∀ x ∈ heldVotes A A' Φ, x.val ∈ Hn → (x.slot : Int) = s →
-      ∀ H ∈ Φ.tree, H.root = x.head → Compatible Φ.tree H B)
-    {O : Set (Fin sp.n)}
-    (hmem : ∀ v ∈ (unlockView A Φ t c).votes,
-      (v.slot : Int) = (sp.slot t : Int) - 1 → v.val ∈ O)
-    (hsupport : ∀ v ∈ (unlockView A Φ t c).support, (v.slot : Int) = s → v.val ∈ O)
-    (hf : 2 * (O ∩ Hnᶜ).ncard < sp.committeeSize) :
-    unlockTarget sp Φ (unlockView A Φ t c) s B = B := by
-  subst hA'
-  -- the view lies in the held votes, up to declarations of validators outside `Hn`: a counted
-  -- declaration of a validator of `Hn` that equivocates in the pool before the call
-  -- contradicts `hne`
-  let A' := ((goldilocksAC sp FGP).step self A Φ t c).1
-  let S : Set (Vote sp.n) := {v | v ∈ heldVotes A A' Φ ∨ v.val ∉ Hn}
-  have hheld : ∀ x ∈ S, x.val ∈ Hn → x ∈ heldVotes A A' Φ := fun x hx hxH =>
-    hx.resolve_right (not_not.2 hxH)
-  have hsub := unlockView_subset_post (S := S) self c
-    (fun τ _ hv => Or.inl (mem_heldVotes.2 (Or.inl ⟨τ, hv⟩)))
-    (fun τ _ hv => Or.inl (mem_heldVotes.2 (Or.inr (Or.inl ⟨τ, hv⟩))))
-    (fun C hC hCs v hv he => by
-      rcases he with ⟨w₁, hw₁, w₂, hw₂, hw, hw₁v, hw₂v⟩ | he
-      · by_cases hvH : v.val ∈ Hn
-        · have hvs : (v.slot : Int) = (sp.slot t : Int) - 1 := by
-            have := (hpay C hC).1 v hv
-            omega
-          have hs₁ := hpre _ w₁ hw₁
-          have hs₂ := hpre _ w₂ hw₂
-          exact absurd (hne w₁ (mem_heldVotes.2 (Or.inl ⟨_, hw₁⟩))
-            w₂ (mem_heldVotes.2 (Or.inl ⟨_, hw₂⟩)) (hw₁v ▸ hvH) (hw₂v.trans hw₁v.symm)
-            (hs₁.trans hs₂.symm) (by rw [hs₁]; exact hvs)) hw
-        · exact Or.inr hvH
-      · exact Or.inl (mem_heldVotes.2 (Or.inr (Or.inr ⟨⟨C, hC, hv⟩, he⟩))))
-  have hsl := unlockView_votes_slot self c hpre hpost hpay
-  let W : Set (Vote sp.n) := {v | v ∈ S ∧ (v.slot : Int) = (sp.slot t : Int) - 1}
-  have hW := opponents_subset_compl (Φ := Φ) (s := s) (B := B) (V := ⟨W, S⟩)
-    (fun x hx y hy hxH hyx =>
-      hne x (hheld x hx.1 hxH) y (hheld y hy.1 (hyx ▸ hxH)) hxH hyx
-        (by have := hx.2.trans hy.2.symm; omega) hx.2)
-    (fun x hx hxH => hcompat x (hheld x hx hxH) hxH)
-  exact unlockTarget_eq_self_of_subset hΦ _ s hB (O := O ∩ Hnᶜ)
-    (fun z hz => ⟨by
-      rcases hz with ⟨v, hv, w, hw, hne, hval, hwval⟩ | ⟨v, hv, hval, hs, rest⟩
-      · exact hval ▸ hmem v hv (hsl v hv)
-      · exact hval ▸ hsupport v hv hs,
-      hW ((opponents_mono_view (W := ⟨W, _⟩)
-        (fun v hv => ⟨hsub.1 hv, hsl v hv⟩) hsub.2 s B) hz)⟩) hf
-
-/-- The all-keys instance of the opponent-superset unlock criterion. -/
+/-- `unlock` keeps `B` against the view of a call when the votes that the validators of `Hn` have
+held across it do not oppose `B`, and the other validators are fewer than half of the committee. -/
 theorem unlockTarget_unlockView_held_of_honest_slot (self : Fin sp.n)
     {A A' : ACState sp.n} (c : (goldilocksAC sp FGP).Call)
     (hA' : ((goldilocksAC sp FGP).step self A Φ t c).1 = A') (hΦ : FrameOK Φ) (s : Int)
@@ -155,10 +98,31 @@ theorem unlockTarget_unlockView_held_of_honest_slot (self : Fin sp.n)
       ∀ H ∈ Φ.tree, H.root = x.head → Compatible Φ.tree H B)
     (hf : 2 * Hnᶜ.ncard < sp.committeeSize) :
     unlockTarget sp Φ (unlockView A Φ t c) s B = B := by
-  apply unlockTarget_unlockView_held_of_honest_slot_within self c hA' hΦ s hB
-    hpre hpost hpay hne hcompat (O := Set.univ)
-    (fun _ _ _ => Set.mem_univ _) (fun _ _ _ => Set.mem_univ _)
-  simpa only [Set.univ_inter] using hf
+  subst hA'
+  -- the view lies in the held votes, up to declarations of validators outside `Hn`: a counted
+  -- declaration of a validator of `Hn` that equivocates in the pool before the call
+  -- contradicts `hne`
+  have hsub := unlockView_subset_post (t := t) self c (S := {v | v.val ∈ Hn → v ∈ heldVotes A
+      ((goldilocksAC sp FGP).step self A Φ t c).1 Φ})
+    (fun τ _ hv _ => mem_heldVotes.2 (Or.inl ⟨τ, hv⟩))
+    (fun τ _ hv _ => mem_heldVotes.2 (Or.inr (Or.inl ⟨τ, hv⟩)))
+    (fun C hC hCs v hv he hvH => by
+      rcases he with ⟨w₁, hw₁, w₂, hw₂, hw, hw₁v, hw₂v⟩ | he
+      · have hs₁ := hpre _ w₁ hw₁
+        have hs₂ := hpre _ w₂ hw₂
+        have hvs : (v.slot : Int) = (sp.slot t : Int) - 1 := by
+          have := (hpay C hC).1 v hv
+          omega
+        exact absurd (hne w₁ (mem_heldVotes.2 (Or.inl ⟨_, hw₁⟩))
+          w₂ (mem_heldVotes.2 (Or.inl ⟨_, hw₂⟩)) (hw₁v ▸ hvH) (hw₂v.trans hw₁v.symm)
+          (hs₁.trans hs₂.symm) (by rw [hs₁]; exact hvs)) hw
+      · exact mem_heldVotes.2 (Or.inr (Or.inr ⟨⟨C, hC, hv⟩, he⟩)))
+  have hsl := unlockView_votes_slot self c hpre hpost hpay
+  refine unlockTarget_eq_self_of_subset hΦ _ s hB (O := Hnᶜ) (opponents_subset_compl
+    (fun x hx y hy hxH hyx => ?_) fun x hx hxH => hcompat x (hsub.2 hx hxH) hxH) hf
+  have hxs := hsl x hx
+  have hys := hsl y hy
+  exact hne x (hsub.1 hx hxH) y (hsub.1 hy (hyx ▸ hxH)) hxH hyx (by omega) hxs
 
 end Consensus.Goldilocks.AC
 

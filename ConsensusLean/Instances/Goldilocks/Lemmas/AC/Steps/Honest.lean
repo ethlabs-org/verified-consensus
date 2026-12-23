@@ -4,6 +4,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Highest
 
 public section
@@ -36,37 +37,30 @@ theorem honest_merged_vote_branch
     {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n} (hb : VoteBranchAt tr y i ℓ R)
     {σ : Nat} {v : Vote sp.n} (hv : v ∈ (mergedVoteView sp R ℓ.frame σ).votes)
     (hvH : v.val ∈ H) : ∃ j ≤ i, ∃ e', VoteAt tr v.val j e' ∧ e'.msg = v := by
-  have hpost : ∀ w : Vote sp.n, ∀ τ : Nat, w ∈ R.pool τ → w ∈ (tr.state y (i + 1)).pool τ :=
-    fun w τ hw => by
-      rw [show tr.state y (i + 1) = tr.post i by
-        simp [Trace.state, hb.callAt.1, hb.callAt.2]]
-      exact pool_post_of_voteBranchAt hrun.localRun hy hb hw
+  have hr := hrun.localRun
+  have hpost {w : Vote sp.n} {τ : Nat} (hw : w ∈ R.pool τ) : w ∈ (tr.state y (i + 1)).pool τ :=
+    state_succ_of_call hb.callAt ▸ pool_post_of_voteBranchAt hr hy hb hw
+  have hpool {w : Vote sp.n} {τ : Nat} (hw : w ∈ R.pool τ) (hwH : w.val ∈ H) :
+      ∃ j ≤ i, ∃ e', VoteAt tr w.val j e' ∧ e'.msg = w :=
+    let ⟨j, hj, h⟩ := hrun.honest.pool_vote y hy _ _ w (hpost hw) hwH
+    ⟨j, Nat.lt_succ_iff.1 hj, h⟩
   rcases hv with hv | ⟨B, hB, -, hv | ⟨x, hx, x', hx', hne, hxv, hx'v⟩⟩
   · have hv : v ∈ R.poolAt ((σ : Int) - 1) := (List.mem_filter.1 hv).1
     simp only [ACState.poolAt] at hv
     split_ifs at hv
     · simp at hv
-    have hpost : v ∈ (tr.state y (i + 1)).pool ((σ : Int) - 1).toNat := by
-      rw [show tr.state y (i + 1) = tr.post i by
-        simp [Trace.state, hb.callAt.1, hb.callAt.2]]
-      exact pool_post_of_voteBranchAt hrun.localRun hy hb hv
-    obtain ⟨j, hj, h⟩ := hrun.honest.pool_vote y hy _ _ v hpost hvH
-    exact ⟨j, Nat.lt_succ_iff.1 hj, h⟩
+    · exact hpool hv hvH
   · -- a declared vote held exactly: a pool vote of the read point
-    obtain ⟨j, hj, h⟩ := hrun.honest.pool_vote y hy _ _ v
-      (hpost v _ (by simpa only [ACState.poolAt_natCast] using hv)) hvH
-    exact ⟨j, Nat.lt_succ_iff.1 hj, h⟩
+    exact hpool (by simpa only [ACState.poolAt_natCast] using hv) hvH
   · -- a declared vote counted for a pool pair of its honest validator: impossible
-    exfalso
-    have hx₁ := hpost x _ (by simpa only [Set.mem_ofPred_eq, ACState.poolAt_natCast] using hx)
-    have hx₂ := hpost x' _ (by simpa only [Set.mem_ofPred_eq, ACState.poolAt_natCast] using hx')
-    obtain ⟨j, -, e₁, hv₁, rfl⟩ := hrun.honest.pool_vote y hy _ _ _ hx₁ (hxv ▸ hvH)
-    obtain ⟨j', -, e₂, hv₂, rfl⟩ := hrun.honest.pool_vote y hy _ _ _ hx₂ (hx'v ▸ hvH)
+    simp only [Set.mem_ofPred_eq, ACState.poolAt_natCast] at hx hx'
+    obtain ⟨j, -, e₁, hv₁, rfl⟩ := hpool hx (hxv ▸ hvH)
+    obtain ⟨j', -, e₂, hv₂, rfl⟩ := hpool hx' (hx'v ▸ hvH)
     rw [hxv] at hv₁
     rw [hx'v] at hv₂
-    exact hne (congrArg Emission.msg (one_vote_per_slot sp _ _ _ _ hrun.localRun _ hvH _ _ _ _
-      hv₁ hv₂ ((state_pool_slot sp hrun.localRun hrun.vstart hy _ _ _ hx₁).trans
-        (state_pool_slot sp hrun.localRun hrun.vstart hy _ _ _ hx₂).symm)).2)
+    exact absurd (congrArg Emission.msg (one_vote_per_slot sp _ _ _ _ hr _ hvH _ _ _ _
+      hv₁ hv₂ ((state_pool_slot sp hr hrun.vstart hy _ _ _ (hpost hx)).trans
+        (state_pool_slot sp hr hrun.vstart hy _ _ _ (hpost hx')).symm)).2) hne
 
 /-- A vote of an honest validator in an honest voter's merged view was emitted by its node at a cut
 no later than the voter's call. Via `honest_merged_vote_branch` at the
@@ -118,26 +112,22 @@ theorem honest_head_frame
     (hx : x ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr x j ℓ e) :
     ∃ Hd ∈ ℓ.frame.tree, Hd.root = e.msg.head ∧ Hd.slot ≤ e.msg.slot := by
-  obtain ⟨hΦ, -⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-    rcases hr.frameLaw x hx j ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨k, ℓ', -, -, -, h⟩ <;> exact h.1
   obtain ⟨-, hs, -, hh⟩ := castAt_spec hr hx hc
-  have hm := getHead_mem hΦ (T := ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame
-    e.msg.slot)) (fun _ hB => voteDomain_subset_tree hB.1) e.readPoint (tr.time j)
-    (mergedVoteView sp e.readPoint ℓ.frame e.msg.slot) ((e.msg.slot : Int) - 1)
+  have hm := getHead_mem (frameIn_of_callAt hr hx hc.1).1 (T := ℓ.frame.viableTree
+    (voteDomain sp e.readPoint ℓ.frame e.msg.slot)) (fun _ hB => voteDomain_subset_tree hB.1)
+    e.readPoint (tr.time j) (mergedVoteView sp e.readPoint ℓ.frame e.msg.slot)
+    ((e.msg.slot : Int) - 1)
   exact ⟨_, hm, hh.symm, (frame_slot_le sp hr hx hc.1 _ hm).trans hs.ge⟩
 
-/-- An honest vote's head is a block of its voter's frame, of a slot no later than the vote's. -/
+/-- An honest vote's head is an honest block of a slot no later than the vote's. -/
 theorem honest_head
     (hrun : ACRun proposer tr H U ini)
     {x : Fin sp.n} (hx : x ∈ H) {j : Nat}
     {e : Em sp FGP} (hv : VoteAt tr x j e) :
     ∃ Hd ∈ U, Hd.root = e.msg.head ∧ Hd.slot ≤ e.msg.slot := by
-  obtain ⟨ℓ, hc, he⟩ := hv
-  obtain ⟨hΦ, hΦU⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-    rcases hrun.localRun.frameLaw x hx j ℓ hc with ⟨-, Φ₀, -, -, h⟩ | ⟨k, ℓ', -, -, -, h⟩ <;>
-      exact h.1
-  obtain ⟨Hd, hHd, h⟩ := honest_head_frame hrun.localRun hx ⟨hc, he⟩
-  exact ⟨Hd, hΦU hHd, h⟩
+  obtain ⟨ℓ, hc⟩ := hv
+  obtain ⟨Hd, hHd, h⟩ := honest_head_frame hrun.localRun hx hc
+  exact ⟨Hd, (frameIn_of_callAt hrun.localRun hx hc.1).2 hHd, h⟩
 
 end Consensus.Goldilocks.AC
 

@@ -52,45 +52,27 @@ private theorem honest_isBest_of_carry {FGP : Type}
   have hr := hrun.localRun
   have hΦ := frameIn_of_callAt hr hy hc.1
   let V := mergedVoteView sp e.readPoint ℓ.frame (s + 1)
-  have hcover : K.committee s ∩ H ⊆ supporters ℓ.frame V s B ∪ equivocators V.votes := by
+  -- every honest member supports `B`
+  have hsupp : K.committee s ∩ H ⊆ supporters ℓ.frame V s B := by
     rintro x ⟨hxK, hx⟩
     obtain ⟨j, e', hv, hvs⟩ := hex x hx hxK
-    obtain ⟨ℓx, hcx⟩ := hv
-    have hvx := (castAt_spec hr hx hcx).1
-    obtain ⟨R, hR, hRr, hRs⟩ := honest_head hrun hx ⟨ℓx, hcx⟩
-    obtain ⟨R', hR', hR'r, hBR⟩ := hall x hx j e' ⟨ℓx, hcx⟩ hvs
-    have heq : R' = R := hr.coherent.1 hR' hR (hR'r.trans hRr.symm)
-    have hBR' : Anc U B R := heq ▸ hBR
-    have h := carried_cover hrun hy hc hs hBt hcarry
-      ⟨x, hx, j, e', ⟨ℓx, hcx⟩, rfl, hvs⟩ hvs
-      ⟨R, hR, hRr, hvs ▸ hRs, hBR'⟩
-    exact hvx ▸ h
+    obtain ⟨ℓx, hcx⟩ := id hv
+    obtain ⟨R, hR, hRr, hRs⟩ := honest_head hrun hx hv
+    obtain ⟨R', hR', hR'r, hBR⟩ := hall x hx j e' hv hvs
+    obtain rfl : R' = R := hr.coherent.1 hR' hR (hR'r.trans hRr.symm)
+    have h := carried_cover hrun hy hc hs hBt hcarry ⟨x, hx, j, e', hv, rfl, hvs⟩ hvs
+      ⟨R', hR, hRr, hvs ▸ hRs, hBR⟩
+    rw [(castAt_spec hr hx hcx).1] at h
+    exact h.resolve_right (honest_not_equivocator hrun hy hc hx)
   have hW : voters V.votes ⊆ K.committee s := by
     rintro u ⟨v, hv, rfl⟩
     have hK := hT y hy i ℓ e hc s v hv
     rwa [merged_vote_slot hr hrun.vstart hy hc v hv] at hK
-  have hE : equivocators V.votes ⊆ K.committee s ∩ Hᶜ := by
-    intro w hw
-    refine ⟨?_, fun hwH => honest_not_equivocator hrun hy hc hwH hw⟩
-    obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
-    exact hW ⟨a, ha, rfl⟩
-  -- the voters outside the honest members and the equivocators are faulty members
-  have hout : voters V.votes \ (K.committee s ∩ H ∪ equivocators V.votes) ⊆
-      K.committee s ∩ Hᶜ := fun x hx =>
-    ⟨hW hx.1, fun hxH => hx.2 (Or.inl ⟨hW hx.1, hxH⟩)⟩
-  have hhon : (K.committee s ∩ H) \ equivocators V.votes = K.committee s ∩ H :=
-    sdiff_eq_left.2 (Set.disjoint_left.2 fun x hx hxE => (hE hxE).2 hx.2)
-  have hsplit : (K.committee s ∩ H).ncard + (K.committee s ∩ Hᶜ).ncard = sp.committeeSize := by
-    rw [← hsize s]
-    exact Set.ncard_inter_add_ncard_sdiff_eq_ncard _ H (Set.toFinite _)
-  have h3 := Set.ncard_le_ncard hout (Set.toFinite _)
-  exact isBest_of_cover hΦ.1 merged_support_subset (fun _ h =>
-      voteDomain_subset_tree h.1)
-    hcover (by
-      change (voters V.votes \ (K.committee s ∩ H ∪ equivocators V.votes)).ncard <
-        ((K.committee s ∩ H) \ equivocators V.votes).ncard
-      rw [hhon]
-      omega) hC hp hCB
+  have hsplit : (K.committee s ∩ H).ncard + (K.committee s ∩ Hᶜ).ncard = (K.committee s).ncard :=
+    Set.ncard_inter_add_ncard_sdiff_eq_ncard _ H (Set.toFinite _)
+  rw [← hsize s] at hf
+  exact isBest_of_majority hΦ.1 merged_support_subset (fun _ h => voteDomain_subset_tree h.1)
+    hsupp hW (by omega) hC hp hCB
 
 /-- A shallower voter walk reaches a lock anchor supported by all actual
 prior-slot honest votes. Only the prefix is asserted. -/
@@ -115,11 +97,10 @@ theorem honest_prefix_of_carry {FGP : Type}
   have hΦ := frameIn_of_callAt hrun.localRun hy hc.1
   have hVT : ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1)) ⊆ ℓ.frame.tree :=
     Frame.viableTree_subset.trans voteDomain_subset_tree
-  have hBt := hVT hB
   have hdomA := voteDomain_anc hrun.localRun hrun.vstart hy hc
   rw [hs] at hdomA
   rw [getHead_eq_ghost]
-  refine anc_ghost_of_best hΦ.1.coherent hVT (hΦ.1.finite.subset hVT) hBt _ haB
+  refine anc_ghost_of_best hΦ.1.coherent hVT (hΦ.1.finite.subset hVT) (hVT hB) _ haB
     (Set.ncard_le_ncard (fun _ h => hVT h.1) hΦ.1.finite) ?_
   intro X haX hXB hne
   obtain rfl | ⟨C, eC, hCB⟩ := Relation.ReflTransGen.cases_head_iff.1 hXB
@@ -129,8 +110,8 @@ theorem honest_prefix_of_carry {FGP : Type}
     Frame.mem_viableTree_iff.mpr ⟨hdomA Y hY C (hCB.trans hBY),
       ((finalized_anc_getAnchor hΦ.1 _ _).trans haX).tail eC,
       Y, hY, hvY, hCB.trans hBY⟩
-  exact ⟨C, honest_isBest_of_carry sp hrun K hT hsize hf hy hc hs hBt hall hex hcarry hCv eC.2.2
-    hCB, hCB⟩
+  exact ⟨C, honest_isBest_of_carry sp hrun K hT hsize hf hy hc hs (hVT hB) hall hex hcarry hCv
+    eC.2.2 hCB, hCB⟩
 
 end Consensus.Goldilocks.AC
 

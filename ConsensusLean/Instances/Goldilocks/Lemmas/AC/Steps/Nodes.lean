@@ -51,9 +51,7 @@ theorem next_transfer_of_carry
   have hr := hrun.localRun
   have hU := hr.coherent
   obtain ⟨-, -, -, hhead⟩ := castAt_spec hr hy hc
-  obtain ⟨hΦ, hΦU⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-    rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;>
-      exact h.1
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hy hc.1
   have hσ : ((m + 1 : Nat) : Int) - 1 = (m : Int) := by push_cast; ring
   rw [hs, hσ] at hhead
   have hdomA := voteDomain_anc hr hrun.vstart hy hc
@@ -67,34 +65,13 @@ theorem next_transfer_of_carry
   have hsupp : SX ⊆ supporters ℓ.frame (mergedVoteView sp e.readPoint ℓ.frame (m + 1)) m B := by
     rintro w ⟨hw, j, e', hv, hvs⟩
     obtain ⟨ℓw, hcw⟩ := id hv
-    have hvw : e'.msg.val = w := (castAt_spec hr hw hcw).1
-    have hmem : e'.msg ∈ {v | ∃ x ∈ H, ∃ j e', VoteAt tr x j e' ∧ e'.msg = v ∧ v.slot = m} :=
-      ⟨w, hw, j, e', hv, rfl, hvs⟩
-    -- `y` holds `e'.msg` itself (an honest validator has one slot-`m` vote)
-    have hheld : HeldBefore e.readPoint e'.msg (sp.ts m + 3 * sp.Δ) := by
-      rcases hcarry.holds _ hmem with h | ⟨v₁, v₂, h12, h1, h2, hv₁, hv₂, hs₁, hs₂, hh₁, hh₂⟩
-      · exact h
-      · exfalso
-        have hm : ∀ u, u.slot = m → HeldBefore e.readPoint u (sp.ts m + 3 * sp.Δ) →
-            u ∈ (mergedVoteView sp e.readPoint ℓ.frame (m + 1)).votes := by
-          intro u hus hu
-          refine Or.inl (List.mem_filter.2 ⟨?_, ?_⟩)
-          · simpa [hus] using hu.1
-          · simpa [freeze] using hu.2
-        obtain ⟨j₁, -, e₁, hv₁', he₁⟩ :=
-          honest_merged_vote hrun hy hc (hm v₁ hs₁ hh₁) (hv₁.trans hvw ▸ hw)
-        have := (one_vote_per_slot sp) FGP H U tr hr w hw j₁ j e₁ e'
-          (hv₁.trans hvw ▸ hv₁') hv (by rw [he₁, hs₁, hvs])
-        exact h1 (he₁ ▸ this.2 ▸ rfl)
-    obtain ⟨Hv, hHv, hHvr, hacc⟩ := hcarry.heads _ hmem
     obtain ⟨Hd, hHd, hHdr, hHds⟩ := honest_head hrun hw hv
-    obtain ⟨Hd', hHd', hHd'r, hBHd'⟩ := hall w hw j e' hv hvs
-    have h1 : Hd = Hv := hU.1 hHd hHv (hHdr.trans hHvr.symm)
-    have h2 : Hd' = Hv := hU.1 hHd' hHv (hHd'r.trans hHvr.symm)
-    have := carried_supporter hrun hy hc hs hBt hvs hheld
-      ⟨Hv, hHv, hHvr, h1 ▸ hvs ▸ hHds, h2 ▸ hBHd', hacc Hv Relation.ReflTransGen.refl⟩
-      (honest_not_equivocator hrun hy hc (hvw ▸ hw))
-    exact hvw ▸ this
+    obtain ⟨Hd', hHd', hHd'r, hBHd⟩ := hall w hw j e' hv hvs
+    obtain rfl : Hd' = Hd := hU.1 hHd' hHd (hHd'r.trans hHdr.symm)
+    have h := carried_cover hrun hy hc hs hBt hcarry ⟨w, hw, j, e', hv, rfl, hvs⟩ hvs
+      ⟨Hd', hHd, hHdr, hvs ▸ hHds, hBHd⟩
+    rw [(castAt_spec hr hw hcw).1] at h
+    exact h.resolve_right (honest_not_equivocator hrun hy hc hw)
   -- counting: the voters at `y` are honest slot-`m` voters or faulty members of the slot-`m`
   -- committee, and `f < |SX|`
   obtain ⟨hf2, h3⟩ := next_transfer_counts (K.committee m) (H := H)
@@ -128,12 +105,8 @@ theorem next_transfer_of_carry
       isBest_of_majority hΦ merged_support_subset (fun B hB =>
           voteDomain_subset_tree hB.1)
         hsupp hvoters h3 hCx hp hCxC
-  refine ⟨_, hΦU ?_, hhead.symm, Anc.mono hΦU hcore⟩
-  by_cases he : B = getHead sp e.readPoint ℓ.frame (tr.time i)
-      (ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (m + 1)))
-      (mergedVoteView sp e.readPoint ℓ.frame (m + 1)) (m : Int)
-  · exact he ▸ hBt
-  · exact (Anc.mem hcore he).2
+  exact ⟨_, hΦU (getHead_mem hΦ (fun _ hB => voteDomain_subset_tree hB.1) _ _ _ _), hhead.symm,
+    Anc.mono hΦU hcore⟩
 
 end Stock
 

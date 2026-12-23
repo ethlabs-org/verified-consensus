@@ -22,66 +22,41 @@ namespace Consensus.Goldilocks.AC
 
 variable {sp : ACParams} {FGP : Type}
 
-/-- A full walk from a viable block stays in the viable tree and stops at a viable head. -/
-private theorem ghost_viableHead {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {dom : Set (Blk sp.n FGP)}
-    (hdom : dom ⊆ Φ.tree) (hdomA : ∀ B ∈ dom, ∀ X, Φ.Anc X B → X ∈ dom) (t : Time)
-    (V : View sp.n) (σ : Int) {fuel : Nat} (hf : Φ.tree.ncard ≤ fuel)
-    {A : Blk sp.n FGP} (hA : A ∈ Φ.viableTree dom) :
-    let E := ghost sp (Φ.viableTree dom) (headScore sp Φ V σ) (headEligible sp Φ t V σ) fuel A
-    E ∈ dom ∧ E ∈ Φ.viableHeads := by
-  intro E
+/-- A walk whose anchor is in the viable tree of its domain ends at a viable head of the domain. -/
+private theorem getHead_viableHead {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {dom : Set (Blk sp.n FGP)}
+    (hdom : dom ⊆ Φ.tree) (hdomA : ∀ B ∈ dom, ∀ X, Φ.Anc X B → X ∈ dom) {A : ACState sp.n}
+    {t : Time} (V : View sp.n) (σ : Int) (hA : getAnchor sp A Φ t ∈ Φ.viableTree dom) :
+    getHead sp A Φ t (Φ.viableTree dom) V σ ∈ dom ∧
+      getHead sp A Φ t (Φ.viableTree dom) V σ ∈ Φ.viableHeads := by
+  rw [getHead_eq_ghost]
+  generalize getAnchor sp A Φ t = A at hA
   have hT : Φ.viableTree dom ⊆ Φ.tree := Frame.viableTree_subset.trans hdom
-  have hE : E ∈ Φ.viableTree dom := by
-    by_cases he : A = E
+  have hE : ghost sp (Φ.viableTree dom) (headScore sp Φ V σ) (headEligible sp Φ t V σ)
+      Φ.tree.ncard A ∈ Φ.viableTree dom := by
+    by_cases he : A = ghost sp (Φ.viableTree dom) (headScore sp Φ V σ) (headEligible sp Φ t V σ)
+        Φ.tree.ncard A
     · exact he ▸ hA
-    · exact (Anc.mem (anc_ghost (Set.Subset.rfl) fuel hA) he).2
+    · exact (Anc.mem (anc_ghost Set.Subset.rfl _ hA) he).2
+  have hstop := ghost_stopped hΦ.coherent hT (hΦ.finite.subset hT)
+    (Set.ncard_le_ncard hT hΦ.finite) (sc := headScore sp Φ V σ)
+    (el := headEligible sp Φ t V σ) A
+  generalize ghost sp (Φ.viableTree dom) (headScore sp Φ V σ) (headEligible sp Φ t V σ)
+    Φ.tree.ncard A = E at hE hstop
   obtain ⟨hEd, hrE, W, hWd, hWv, hEW⟩ := Frame.mem_viableTree_iff.mp hE
   refine ⟨hEd, ?_⟩
   by_contra hnv
   rcases Relation.ReflTransGen.cases_head hEW with he | ⟨c, hEc, hcW⟩
   · exact hnv (he ▸ hWv)
-  apply ghost_stopped hΦ.coherent hT (hΦ.finite.subset hT)
-    ((Set.ncard_le_ncard hT hΦ.finite).trans hf) A
+  apply hstop
   apply exists_isBest hΦ (S := {B | B ∈ Φ.viableTree dom ∧ B.parent = some E.root ∧
     headEligible sp Φ t V σ B}) (fun _ hB => hT hB.1)
   refine ⟨c, Frame.mem_viableTree_iff.mpr ⟨hdomA W hWd c hcW, hrE.tail hEc, W, hWd, hWv, hcW⟩,
     hEc.2.2, Or.inl fun ⟨W', hW', hp⟩ => hnv ?_⟩
-  have he : W' = E := hΦ.coherent.1 (hΦ.viableHeads_subset hW') hEc.1
-    (Option.some.inj (hp.symm.trans hEc.2.2))
-  exact he ▸ hW'
+  exact hΦ.coherent.1 (hΦ.viableHeads_subset hW') hEc.1
+    (Option.some.inj (hp.symm.trans hEc.2.2)) ▸ hW'
 
-/-- The finite viable-tree walk reaches a viable head in its domain if its anchor has
+/-- The finite viable-tree walk of `getHead` reaches a viable head in its domain if its anchor has
 a viable descendant there; otherwise it stays at the anchor. -/
-private theorem ghost_viable_dichotomy {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
-    {dom : Set (Blk sp.n FGP)} (hdom : dom ⊆ Φ.tree)
-    (hdomA : ∀ B ∈ dom, ∀ X, Φ.Anc X B → X ∈ dom)
-    {A : Blk sp.n FGP} (hA : A ∈ Φ.tree) (hroot : Φ.Anc Φ.F A)
-    (t : Time) (V : View sp.n) (σ : Int) {fuel : Nat} (hf : Φ.tree.ncard ≤ fuel) :
-    let E := ghost sp (Φ.viableTree dom) (headScore sp Φ V σ)
-      (headEligible sp Φ t V σ) fuel A
-    ((∃ W ∈ dom, W ∈ Φ.viableHeads ∧ Φ.Anc A W) → E ∈ dom ∧ E ∈ Φ.viableHeads) ∧
-    ((¬ ∃ W ∈ dom, W ∈ Φ.viableHeads ∧ Φ.Anc A W) → E = A) := by
-  dsimp only
-  constructor
-  · intro hdesc
-    have hAv : A ∈ Φ.viableTree dom := by
-      obtain ⟨W, hW, hv, ha⟩ := hdesc
-      exact Frame.mem_viableTree_iff.mpr
-        ⟨hdomA W hW A ha, hroot, W, hW, hv, ha⟩
-    exact ghost_viableHead hΦ hdom hdomA t V σ hf hAv
-  · intro hnone
-    have hn : ¬ ∃ C, IsBest sp (headScore sp Φ V σ)
-        {B | B ∈ Φ.viableTree dom ∧ B.parent = some A.root ∧
-          headEligible sp Φ t V σ B} C := by
-      rintro ⟨C, ⟨hCv, hp, -⟩, -⟩
-      obtain ⟨hCd, -, W, hW, hv, hCW⟩ := Frame.mem_viableTree_iff.mp hCv
-      exact hnone ⟨W, hW, hv,
-        (Relation.ReflTransGen.single ⟨hA, hdom hCd, hp⟩).trans hCW⟩
-    cases fuel with
-    | zero => rfl
-    | succ f => simp only [ghost, dite_eq_right hn]
-
-/-- The same dichotomy for `getHead`, with its frame-cardinality fuel. -/
 theorem getHead_viable_dichotomy {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
     {dom : Set (Blk sp.n FGP)} (hdom : dom ⊆ Φ.tree)
     (hdomA : ∀ B ∈ dom, ∀ X, Φ.Anc X B → X ∈ dom)
@@ -90,25 +65,19 @@ theorem getHead_viable_dichotomy {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
     let hasDesc := ∃ W ∈ dom, W ∈ Φ.viableHeads ∧ Φ.Anc (getAnchor sp A Φ t) W
     (hasDesc → getHead sp A Φ t (Φ.viableTree dom) V σ ∈ dom ∧
       getHead sp A Φ t (Φ.viableTree dom) V σ ∈ Φ.viableHeads) ∧
-    (¬hasDesc → getHead sp A Φ t (Φ.viableTree dom) V σ = getAnchor sp A Φ t) :=
-  by
-    simpa only [getHead_eq_ghost] using
-      ghost_viable_dichotomy hΦ hdom hdomA ha hroot t V σ le_rfl
-
-/-- The head of a walk from the anchor over the viable tree of a domain closed under ancestors:
-in the tree, above the anchor, and a viable head when the anchor is in that viable tree. -/
-private theorem getHead_spec {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {A : ACState sp.n} {t : Time}
-    {dom : Set (Blk sp.n FGP)} (hdom : dom ⊆ Φ.tree)
-    (hdomA : ∀ B ∈ dom, ∀ X, Φ.Anc X B → X ∈ dom) (V : View sp.n) (σ : Int)
-    (ha : getAnchor sp A Φ t ∈ Φ.tree) :
-    getHead sp A Φ t (Φ.viableTree dom) V σ ∈ Φ.tree ∧
-      Φ.Anc (getAnchor sp A Φ t) (getHead sp A Φ t (Φ.viableTree dom) V σ) ∧
-      (getAnchor sp A Φ t ∈ Φ.viableTree dom →
-        getHead sp A Φ t (Φ.viableTree dom) V σ ∈ Φ.viableHeads) := by
-  have hT : Φ.viableTree dom ⊆ Φ.tree := Frame.viableTree_subset.trans hdom
-  refine ⟨getHead_mem_of_finalized_mem hΦ.rooted.1 hT A t V σ, ?_⟩
-  rw [getHead_eq_ghost]
-  exact ⟨anc_ghost hT _ ha, fun hav => (ghost_viableHead hΦ hdom hdomA t V σ le_rfl hav).2⟩
+    (¬hasDesc → getHead sp A Φ t (Φ.viableTree dom) V σ = getAnchor sp A Φ t) := by
+  refine ⟨fun ⟨W, hW, hv, hAW⟩ => getHead_viableHead hΦ hdom hdomA V σ
+    (Frame.mem_viableTree_iff.mpr ⟨hdomA W hW _ hAW, hroot, W, hW, hv, hAW⟩), fun hnone => ?_⟩
+  by_contra hne
+  rw [getHead_eq_ghost] at hne
+  -- a walk that moves ends in the viable tree, below a viable head
+  have h := anc_ghost (sp := sp) (Set.subset_insert (getAnchor sp A Φ t) (Φ.viableTree dom))
+    (score := headScore sp Φ V σ) (eligible := headEligible sp Φ t V σ) Φ.tree.ncard
+    (Set.mem_insert _ _)
+  obtain ⟨-, -, W, hW, hv, hEW⟩ :=
+    Frame.mem_viableTree_iff.mp ((Anc.mem h (Ne.symm hne)).2.resolve_left hne)
+  exact hnone ⟨W, hW, hv, (Goldilocks.Anc.mono
+    (Set.insert_subset ha (Frame.viableTree_subset.trans hdom)) h).trans hEW⟩
 
 /-- **A duty head is good** (requirement 1) when its walk starts at the anchor of a state with
 the lock invariant and runs over the viable tree of a domain closed under ancestors. -/
@@ -119,8 +88,10 @@ private theorem headOK_of {U : Set (Blk sp.n FGP)} (hU : Coherent U)
     (goldilocksAC sp FGP).HeadOK Φ
       ⟨getHead sp A Φ t (Φ.viableTree dom) V σ, getAnchor sp A Φ t, dom⟩ := by
   obtain ⟨ha, hanc⟩ := anc_getAnchor hΦ (h.liveBlocks_chain hU hΦ hΦU (t := t))
-  obtain ⟨-, hah, hv⟩ := getHead_spec hΦ hdom hdomA V σ ha
-  exact ⟨(hanc Φ.F (Or.inr rfl)).trans hah, hv⟩
+  refine ⟨(hanc Φ.F (Or.inr rfl)).trans ?_, fun hav =>
+    (getHead_viableHead hΦ hdom hdomA V σ hav).2⟩
+  rw [getHead_eq_ghost]
+  exact anc_ghost (Frame.viableTree_subset.trans hdom) _ ha
 
 /-- On well-formed frames the common viability guard is exactly the original candidate
 selection. The exposed sets also retain their meaning when the viable tree is empty. -/
@@ -134,30 +105,20 @@ theorem fgSource_eq_candidates {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
   by_cases hn : (Φ.viableTree Φ.tree).Nonempty
   · have hf : toFGCandidates sp A Φ t =
         {B | B ∈ Φ.tree ∧ ∃ l ∈ liveLocks sp A.locks Φ t,
-          l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2} := by
-      ext B
-      constructor
-      · rintro ⟨hv, h⟩; exact ⟨hv.1, h⟩
-      · rintro ⟨hB, l, hl, hr, hf, hs⟩
-        exact ⟨liveLockBlock_viable hΦ hn ⟨hB, l, hl, hr⟩, l, hl, hr, hf, hs⟩
-    have hd : ∀ D, toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t =
+          l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2} :=
+      Set.ext fun B => ⟨fun h => ⟨h.1.1, h.2⟩, fun ⟨hB, l, hl, hr, h⟩ =>
+        ⟨liveLockBlock_viable hΦ hn ⟨hB, l, hl, hr⟩, l, hl, hr, h⟩⟩
+    have hd (D) : toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t =
         {B | B ∈ Φ.tree ∧ Φ.Anc B (getAnchor sp A Φ t) ∧ B.root ≠ sp.genesisRoot ∧
-          A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))} := by
-      intro D
-      ext B
-      constructor
-      · rintro ⟨hv, ha, hg, hs⟩; exact ⟨hv.1, ha, hg, hs⟩
-      · rintro ⟨hB, ha, hg, hs⟩
-        exact ⟨viable_of_anc hΦ hB ha (getAnchor_viable hΦ hn A t), ha, hg, hs⟩
+          A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))} :=
+      Set.ext fun B => ⟨fun h => ⟨h.1.1, h.2⟩, fun ⟨hB, ha, h⟩ =>
+        ⟨viable_of_anc hΦ hB ha (getAnchor_viable hΦ hn A t), ha, h⟩⟩
     simp only [fgSource, hn, not_true_eq_false, ↓reduceIte, hf, hd]
     rfl
-  · have hf : toFGCandidates sp A Φ t = ∅ := by
-      ext B
-      exact ⟨fun h => (hn ⟨B, h.1⟩).elim, fun h => h.elim⟩
-    have hd : ∀ D, toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t = ∅ := by
-      intro D
-      ext B
-      exact ⟨fun h => (hn ⟨B, h.1⟩).elim, fun h => h.elim⟩
+  · have hf : toFGCandidates sp A Φ t = ∅ :=
+      Set.eq_empty_iff_forall_notMem.2 fun B h => hn ⟨B, h.1⟩
+    have hd (D) : toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t = ∅ :=
+      Set.eq_empty_iff_forall_notMem.2 fun B h => hn ⟨B, h.1⟩
     have he : deepest Φ ∅ = none := by
       unfold deepest
       simp only [IsDeepest, Set.notMem_empty, false_and, exists_false, ↓reduceDIte]
@@ -179,22 +140,6 @@ theorem toFG_mem_frame {A : ACState sp.n} {Φ : Frm sp.n FGP}
         · exact (deepest_mem hf).1.1
         · exact (deepest_mem hd).1.1
 
-/-- The block `ac_to_fg` considers is a fast-lock candidate, or, with deep sources on and no
-fast-lock candidate, a deep candidate under `getAnchor`. -/
-theorem fgSource_spec {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} {C : Blk sp.n FGP}
-    (hΦ : FrameOK Φ)
-    (h : fgSource sp A Φ t = some C) :
-    C ∈ toFGCandidates sp A Φ t ∨ ∃ D, sp.deepDepth = some D ∧
-      deepest Φ (toFGCandidates sp A Φ t) = none ∧
-      C ∈ toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t := by
-  rw [fgSource_eq_candidates hΦ] at h
-  split at h
-  · exact Or.inl (deepest_mem h).1
-  · rename_i D hD
-    rcases (Option.orElse_eq_some _ _ _).mp h with hf | ⟨hf, ha⟩
-    · exact Or.inl (deepest_mem hf).1
-    · exact Or.inr ⟨D, hD, hf, (deepest_mem ha).1⟩
-
 /-- With a fast-lock candidate, `ac_to_fg` considers the deepest one, deep sources on or off. -/
 theorem fgSource_of_fast {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} {C : Blk sp.n FGP}
     (hΦ : FrameOK Φ)
@@ -214,8 +159,13 @@ theorem toFG_source {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} {C : Blk s
   rw [acToFG_result] at h
   split at h
   · cases h
-  · have hs := fgSource_spec hΦ h
-    exact ⟨hs.elim (fun hC => hC.1) (fun ⟨_, _, _, hC⟩ => hC.1), hs⟩
+  rw [fgSource_eq_candidates hΦ] at h
+  split at h
+  · exact ⟨(deepest_mem h).1.1, Or.inl (deepest_mem h).1⟩
+  · rename_i D hD
+    rcases (Option.orElse_eq_some _ _ _).mp h with hf | ⟨hf, ha⟩
+    · exact ⟨(deepest_mem hf).1.1, Or.inl (deepest_mem hf).1⟩
+    · exact ⟨(deepest_mem ha).1.1, Or.inr ⟨D, hD, hf, (deepest_mem ha).1⟩⟩
 
 /-- A returned block is viable and below a live lock block, or is a deep candidate from
 the finalized tip when there is no highest live lock. -/

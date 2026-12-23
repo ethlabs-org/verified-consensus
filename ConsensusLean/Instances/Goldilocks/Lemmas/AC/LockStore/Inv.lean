@@ -66,6 +66,30 @@ private theorem conflictsWithLock_of_mem {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
   · exact anc_total hΦ.coherent hCD hBD
   · exact Or.inr (hBD.trans hDC)
 
+/-- A live lock block is below `E` in `U` when the blocks of the stored locks are. -/
+private theorem liveLockBlocks_anc {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
+    {L : Set Lock} {t : Time} {E B : Blk sp.n FGP}
+    (hlE : ∀ l ∈ L, ∀ X ∈ U, X.root = l.block → Anc U X E) (hB : B ∈ liveLockBlocks sp L Φ t) :
+    Anc U B E := by
+  obtain ⟨hBt, _, ⟨l, hl, B₀, hB₀, hB₀r, -, rfl⟩, hBr⟩ := hB
+  obtain ⟨hvt, hva⟩ := viableAncestor_anc hΦ hB₀
+  obtain rfl : B = Φ.viableAncestor B₀ := hΦ.coherent.1 hBt hvt hBr.symm
+  exact (Anc.mono hΦU hva).trans (hlE l hl B₀ (hΦU hB₀) hB₀r)
+
+/-- The block of a lock of `add_locks` is in the tree: a live lock block, or below the block of a
+new lock. -/
+private theorem addLocks_block (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
+    (hΦU : Φ.tree ⊆ U) {L : Set Lock} {t : Time} {s : Nat} {N : Set (Nat × Bool × Nat)} {l : Lock}
+    (hl : l ∈ AC.addLocks sp L Φ t s N) {X : Blk sp.n FGP} (hX : X ∈ U) (hXr : X.root = l.block) :
+    X ∈ Φ.tree ∧ (X ∈ liveLockBlocks sp L Φ t ∨
+      ∃ p ∈ N, ∀ Y ∈ Φ.tree, Y.root = p.1 → Φ.Anc X Y) := by
+  obtain ⟨l₀, hl₀, B, hB, hBr, hlive, rfl⟩ := hl
+  obtain ⟨hvt, hva⟩ := viableAncestor_anc hΦ hB
+  obtain rfl : X = Φ.viableAncestor B := hU.1 hX (hΦU hvt) hXr
+  refine ⟨hvt, hl₀.imp (fun hl₀ => ⟨hvt, _, ⟨l₀, hl₀, B, hB, hBr, hlive, rfl⟩, rfl⟩) ?_⟩
+  rintro ⟨p, hp, rfl⟩
+  exact ⟨p, hp, fun Y hY hYr => hΦ.coherent.1 hB hY (hBr.trans hYr.symm) ▸ hva⟩
+
 open Classical in
 /-- **New locks below a new record.** The record moves to `C` (unless `C` is below it), and the
 stored locks become the live locks of the old ones with new ones on ancestors of `C`; when `C` is
@@ -79,84 +103,51 @@ theorem LockInv.addLocks (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ
     (hrec : A'.latestConfirmed =
       if AncR Φ C A.latestConfirmed then A.latestConfirmed else C.root) :
     LockInv U A' Φ := by
-  have hchain : ∀ B ∈ liveLockBlocks sp A.locks Φ t,
-      ∀ D ∈ liveLockBlocks sp A.locks Φ t, Compatible Φ.tree B D := by
-    obtain ⟨E, hE, hEr, hEt, hlE⟩ := h
-    have below : ∀ B ∈ liveLockBlocks sp A.locks Φ t, Anc U B E := by
-      rintro B ⟨hB, l', ⟨l, hl, B₀, hB₀, hB₀r, -, rfl⟩, hBr⟩
-      obtain ⟨hvt, hva⟩ := viableAncestor_anc hΦ hB₀
-      obtain rfl : B = Φ.viableAncestor B₀ := hΦ.coherent.1 hB hvt hBr.symm
-      exact (Anc.mono hΦU hva).trans (hlE l hl B₀ (hΦU hB₀) hB₀r)
-    intro B hB D hD
-    have hEt' := hEt ((Anc.mono hΦU (hΦ.rooted.2 B hB.1)).trans (below B hB))
-    exact anc_total hΦ.coherent
-      (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hB.1 (below B hB) hEt')
-      (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hD.1 (below D hD) hEt')
   obtain ⟨E, hE, hEr, hEt, hlE⟩ := h
-  -- a lock of the new set: the live lock of an old one, or of a new one
+  -- a live lock block is below `E`, which is then in the tree
+  have hlive : ∀ B ∈ liveLockBlocks sp A.locks Φ t, E ∈ Φ.tree ∧ Φ.Anc B E := by
+    intro B hB
+    have hBE := liveLockBlocks_anc hΦ hΦU hlE hB
+    have hEt' := hEt ((Anc.mono hΦU (hΦ.rooted.2 B hB.1)).trans hBE)
+    exact ⟨hEt', ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hB.1 hBE hEt'⟩
   have key : ∀ l' ∈ A'.locks, ∀ X ∈ U, X.root = l'.block →
-      X ∈ Φ.tree ∧ ((X ∈ liveLockBlocks sp A.locks Φ t ∧ Anc U X E) ∨ Φ.Anc X C) := by
+      X ∈ liveLockBlocks sp A.locks Φ t ∨ Φ.Anc X C := by
     intro l' hl' X hX hXr
-    rw [hlocks] at hl'
-    obtain ⟨l, hl, B, hB, hBr, hlive, rfl⟩ := hl'
-    obtain ⟨hvt, hva⟩ := viableAncestor_anc hΦ hB
-    obtain rfl : X = Φ.viableAncestor B := hU.1 hX (hΦU hvt) hXr
-    refine ⟨hvt, ?_⟩
-    rcases hl with hl | ⟨p, hp, rfl⟩
-    · exact Or.inl ⟨⟨hvt, _, ⟨l, hl, B, hB, hBr, hlive, rfl⟩, rfl⟩,
-        (Anc.mono hΦU hva).trans (hlE l hl B (hΦU hB) hBr)⟩
-    · obtain ⟨Y, hY, hYr, hYC⟩ := hN p hp
-      obtain rfl : B = Y := hΦ.coherent.1 hB hY (hBr.trans hYr.symm)
-      exact Or.inr (hva.trans hYC)
+    refine (addLocks_block hU hΦ hΦU (hlocks ▸ hl') hX hXr).2.imp_right fun ⟨p, hp, h⟩ => ?_
+    obtain ⟨Y, hY, hYr, hYC⟩ := hN p hp
+    exact (h Y hY hYr).trans hYC
   by_cases hA : AncR Φ C A.latestConfirmed
-  · simp only [hA, ↓reduceIte] at hrec
+  · rw [ite_eq_left hA] at hrec
     obtain ⟨R, hR, hRr, hCR⟩ := hA
     obtain rfl : R = E := hU.1 (hΦU hR) hE (hRr.trans hEr.symm)
-    refine ⟨R, hE, hEr.trans hrec.symm, hEt, fun l' hl' X hX hXr => ?_⟩
-    obtain ⟨-, (⟨-, hYE⟩ | hYC)⟩ := key l' hl' X hX hXr
-    · exact hYE
-    · exact Anc.mono hΦU (hYC.trans hCR)
-  · simp only [hA, ↓reduceIte] at hrec
-    refine ⟨C, hΦU hC, hrec.symm, fun _ => hC, fun l' hl' X hX hXr => ?_⟩
-    obtain ⟨hY, (⟨hYl, hYE⟩ | hYC)⟩ := key l' hl' X hX hXr
-    · -- `C` is compatible with the live lock block `X`
-      have hcomp : Compatible Φ.tree C X := by
-        by_contra hnc
-        exact hconf (conflictsWithLock_of_mem hΦ hchain hYl hnc)
-      rcases hcomp with hCY | hYC
-      · -- `C ⪯ X ⪯ E`: then `E` is in the tree and the record does not move
-        exfalso
-        have hEt' : E ∈ Φ.tree := hEt ((Anc.mono hΦU (hΦ.rooted.2 X hY)).trans hYE)
-        exact hA ⟨E, hEt', hEr,
-          hCY.trans (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hY hYE hEt')⟩
-      · exact Anc.mono hΦU hYC
-    · exact Anc.mono hΦU hYC
+    exact ⟨R, hE, hEr.trans hrec.symm, hEt, fun l' hl' X hX hXr => Anc.mono hΦU
+      ((key l' hl' X hX hXr).elim (fun h => (hlive X h).2) fun h => h.trans hCR)⟩
+  · rw [ite_eq_right hA] at hrec
+    refine ⟨C, hΦU hC, hrec.symm, fun _ => hC, fun l' hl' X hX hXr => Anc.mono hΦU ?_⟩
+    refine (key l' hl' X hX hXr).elim (fun hXl => ?_) id
+    -- `C` is compatible with the live lock block `X`; `C ⪯ X ⪯ E` would keep the old record
+    have hcomp : Compatible Φ.tree C X := by
+      by_contra hnc
+      exact hconf (conflictsWithLock_of_mem hΦ (fun B hB D hD =>
+        anc_total hΦ.coherent (hlive B hB).2 (hlive D hD).2) hXl hnc)
+    exact hcomp.resolve_left fun hCX =>
+      hA ⟨E, (hlive X hXl).1, hEr, hCX.trans (hlive X hXl).2⟩
 
 /-- **New locks below a live lock, the record kept.** When every new lock is on a block below a
 live lock block, and the record does not move, the invariant holds after: the live lock blocks are
 below the record. -/
-theorem LockInv.addLocks_below (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
+private theorem LockInv.addLocks_below (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
     (hΦU : Φ.tree ⊆ U) {A A' : ACState sp.n} (h : LockInv U A Φ) {t : Time} {s : Nat}
     {N : Set (Nat × Bool × Nat)} (hlocks : A'.locks = AC.addLocks sp A.locks Φ t s N)
     (hN : ∀ p ∈ N, ∃ Y ∈ Φ.tree, Y.root = p.1 ∧
       ∃ L ∈ liveLockBlocks sp A.locks Φ t, Φ.Anc Y L)
     (hrec : A'.latestConfirmed = A.latestConfirmed) : LockInv U A' Φ := by
   obtain ⟨E, hE, hEr, hEt, hlE⟩ := h
-  have hLE : ∀ L ∈ liveLockBlocks sp A.locks Φ t, Anc U L E := by
-    rintro L ⟨hL, l', ⟨l, hl, B, hB, hBr, -, rfl⟩, hLr⟩
-    obtain ⟨hvt, hva⟩ := viableAncestor_anc hΦ hB
-    obtain rfl : L = Φ.viableAncestor B := hΦ.coherent.1 hL hvt hLr.symm
-    exact (Anc.mono hΦU hva).trans (hlE l hl B (hΦU hB) hBr)
   refine ⟨E, hE, hEr.trans hrec.symm, hEt, fun l' hl' X hX hXr => ?_⟩
-  rw [hlocks] at hl'
-  obtain ⟨l, hl, B, hB, hBr, -, rfl⟩ := hl'
-  obtain ⟨hvt, hva⟩ := viableAncestor_anc hΦ hB
-  obtain rfl : X = Φ.viableAncestor B := hU.1 hX (hΦU hvt) hXr
-  rcases hl with hl | ⟨p, hp, rfl⟩
-  · exact (Anc.mono hΦU hva).trans (hlE l hl B (hΦU hB) hBr)
+  rcases (addLocks_block hU hΦ hΦU (hlocks ▸ hl') hX hXr).2 with hX | ⟨p, hp, h⟩
+  · exact liveLockBlocks_anc hΦ hΦU hlE hX
   · obtain ⟨Y, hY, hYr, L, hL, hYL⟩ := hN p hp
-    obtain rfl : B = Y := hΦ.coherent.1 hB hY (hBr.trans hYr.symm)
-    exact (Anc.mono hΦU (hva.trans hYL)).trans (hLE L hL)
+    exact (Anc.mono hΦU ((h Y hY hYr).trans hYL)).trans (liveLockBlocks_anc hΦ hΦU hlE hL)
 
 /-! ### Each AC function keeps the invariant -/
 
@@ -164,6 +155,16 @@ theorem LockInv.of_eq {Φ : Frm sp.n FGP} {A A' : ACState sp.n} (h : LockInv U A
     (hl : A'.locks = A.locks) (hr : A'.latestConfirmed = A.latestConfirmed) : LockInv U A' Φ := by
   obtain ⟨E, hE, hEr, hEt, hlE⟩ := h
   exact ⟨E, hE, hEr.trans hr.symm, hEt, hl ▸ hlE⟩
+
+/-- The lock invariant passes to the frame of a lawful next call. -/
+theorem LockInv.callOK (hU : Coherent U) {A : ACState sp.n}
+    {Φ Φ' : Frm sp.n FGP} {t : Time} {c : (goldilocksAC sp FGP).Call}
+    (hin : (goldilocksAC sp FGP).FrameIn U Φ)
+    (hok : (goldilocksAC sp FGP).CallOK U Φ t c Φ') (h : LockInv U A Φ) :
+    LockInv U A Φ' := by
+  obtain ⟨E, hE, hEr, hEt, hlE⟩ := h
+  obtain ⟨hF, hX⟩ := callOK_retains sp hU hin hok
+  exact ⟨E, hE, hEr, fun h => hX E (hEt (hF.trans h)) h, hlE⟩
 
 variable (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
 include hU hΦ hΦU
@@ -213,8 +214,19 @@ private theorem LockInv.update {A : ACState sp.n} (h : LockInv U A Φ) (t : Time
       · rw [updateConfirmation_latestConfirmed_of_some hC hconf]
         unfold updateLatestConfirmed; split_ifs <;> rfl
 
+omit hU hΦ hΦU in
+/-- `r` is the result of a call at `t` that keeps the lock invariant: its state has it, and so has
+the read point of each emission, which has the block stamps of the state left and from which the
+emission's duty head is the walk over the viable vote domain. -/
+private def StepOK (U : Set (Blk sp.n FGP)) (Φ : Frm sp.n FGP) (t : Time)
+    (r : ACState sp.n × List (Em sp FGP)) : Prop :=
+  LockInv U r.1 Φ ∧ ∀ e ∈ r.2, LockInv U e.readPoint Φ ∧
+    e.readPoint.blockStamp = r.1.blockStamp ∧ ∀ d, e.head = some d → ∃ (V : View sp.n) (σ : Int),
+      d = ⟨getHead sp e.readPoint Φ t (Φ.viableTree (voteDomain sp e.readPoint Φ (sp.slot t))) V σ,
+        getAnchor sp e.readPoint Φ t, voteDomain sp e.readPoint Φ (sp.slot t)⟩
+
 private theorem LockInv.tryVote {A : ACState sp.n} (h : LockInv U A Φ) (x : Fin sp.n)
-    (t : Time) : LockInv U (AC.tryVote sp x A Φ t).1 Φ := by
+    (t : Time) : StepOK U Φ t (AC.tryVote sp x A Φ t) := by
   have hp {L} (hL : L = AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
       (AC.mergedVoteView sp A Φ (sp.slot t))) :
       LockInv U (AC.votePoint sp L A (sp.slot t)) Φ := by
@@ -222,30 +234,34 @@ private theorem LockInv.tryVote {A : ACState sp.n} (h : LockInv U A Φ) (x : Fin
     · exact LockInv.of_eq (h.unlock hU hΦ hΦU t ((sp.slot t : Int) - 1)
         (AC.mergedVoteView sp A Φ (sp.slot t))) (by simp [hs, hL]) (by simp)
     · exact LockInv.of_eq h (by simp [hs]) (by simp)
-  exact AC.tryVote_ind (P := fun r => LockInv U r.1 Φ) h (fun _ hL _ _ => hp hL)
-    fun _ hL _ _ => LockInv.optimistic hU hΦ hΦU (LockInv.of_eq (hp hL)
-      (admitVote_keeps_locks _ _ _).1 (admitVote_keeps_locks _ _ _).2) _
+  refine AC.tryVote_ind (P := StepOK U Φ t) ⟨h, by simp⟩ (fun _ hL _ _ => ⟨hp hL, by simp⟩)
+    fun L hL _ _ => ⟨LockInv.optimistic hU hΦ hΦU (LockInv.of_eq (hp hL)
+      (admitVote_keeps_locks _ _ _).1 (admitVote_keeps_locks _ _ _).2) _, fun e he => ?_⟩
+  obtain rfl := List.mem_singleton.1 he
+  rw [ownVote_readPoint, optimisticConfirmation_state, admitVote_state]
+  refine ⟨hp hL, rfl, fun d hd => ?_⟩
+  rw [ownVote_head, voterHead_eq] at hd
+  exact ⟨_, _, (Option.some.inj hd).symm⟩
 
 private theorem LockInv.step {A : ACState sp.n} (h : LockInv U A Φ)
     (x : Fin sp.n) (t : Time) (ht : 0 ≤ t) (c : (goldilocksAC sp FGP).Call) :
-    LockInv U ((goldilocksAC sp FGP).step x A Φ t c).1 Φ := by
+    StepOK U Φ t ((goldilocksAC sp FGP).step x A Φ t c) := by
+  have hv := h.tryVote hU hΦ hΦU x t
   cases c with
   | tick =>
-    change LockInv U (acOnTick sp x A Φ t).1 Φ
+    change StepOK U Φ t (acOnTick sp x A Φ t)
     unfold acOnTick
     dsimp only
     split_ifs
-    · exact (h.tryVote hU hΦ hΦU x t).update hU hΦ hΦU _ _
-    · exact h.update hU hΦ hΦU _ _
-    · exact h.tryVote hU hΦ hΦU x t
-    · exact h
-    · exact h
-  | proposal =>
-    change LockInv U (acProposal sp A Φ t).1 Φ
-    simpa only [acProposal_state] using h
-  | toFG =>
-    change LockInv U (acToFG sp A Φ t).1 Φ
-    simpa only [acToFG_state] using h
+    · refine ⟨hv.1.update hU hΦ hΦU _ _, fun e he => ?_⟩
+      rw [updateConfirmation_state]
+      exact hv.2 e he
+    · exact ⟨h.update hU hΦ hΦU _ _, by simp⟩
+    · exact hv
+    · exact ⟨h, by simp⟩
+    · exact ⟨h, by simp⟩
+  | proposal => exact ⟨(acProposal_state sp A Φ t).symm ▸ h, by simp [ACInterface.step]⟩
+  | toFG => exact ⟨(acToFG_state A Φ t).symm ▸ h, by simp [ACInterface.step]⟩
   | message m =>
     exact LockInv.tryVote hU hΦ hΦU (LockInv.optimistic hU hΦ hΦU
       (h.of_eq (admitVote_keeps_locks _ _ _).1 (admitVote_keeps_locks _ _ _).2) _) _ _
@@ -253,8 +269,10 @@ private theorem LockInv.step {A : ACState sp.n} (h : LockInv U A Φ)
     exact LockInv.tryVote hU hΦ hΦU (LockInv.optimistic hU hΦ hΦU
       (h.of_eq (blockReceipt_keeps_locks _ _ _).1 (blockReceipt_keeps_locks _ _ _).2) _) _ _
   | restart =>
-    obtain ⟨-, hl, hr, -⟩ := (restart_state sp) FGP x A Φ t hΦ ht
-    exact h.of_eq hl hr
+    obtain ⟨he, hl, hr, -⟩ := (restart_state sp) FGP x A Φ t hΦ ht
+    refine ⟨h.of_eq hl hr, ?_⟩
+    rw [show ((goldilocksAC sp FGP).step x A Φ t .restart).2 = [] from he]
+    simp
 
 omit hU hΦ hΦU
 
@@ -272,76 +290,11 @@ theorem lockInv_of_reachable {x : Fin sp.n} (hU : Coherent U)
     refine ⟨hin, le_rfl, Φ.F, hin.2 hF, hroot, fun _ => hF, fun l hl => ?_⟩
     exact absurd hl (Set.notMem_empty l)
   | step c _ ht hok ih =>
-    obtain ⟨hin, ht₀, E, hE, hEr, hEt, hlE⟩ := ih
-    obtain ⟨hF, hX⟩ := callOK_retains sp hU hin hok
-    refine ⟨hok.1, ht₀.trans ht, LockInv.step hU hok.1.1 hok.1.2 ?_ x _ (ht₀.trans ht) c⟩
-    exact ⟨E, hE, hEr, fun h => hX E (hEt (hF.trans h)) h, hlE⟩
-
-private theorem optimistic_blockStamp (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (optimisticConfirmation sp A Φ t).blockStamp = A.blockStamp := by
-  rw [optimisticConfirmation_state]
-
-private theorem update_blockStamp (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) (s : Nat) :
-    (updateConfirmation sp A Φ t s).blockStamp = A.blockStamp := by
-  rw [updateConfirmation_state]
-
-/-- The duty head of a vote that `try_vote` emits: the walk over the viable vote domain from
-the anchor of a state with the lock invariant, whose block stamps are those of the state
-`try_vote` leaves. -/
-private def EmitOK (U : Set (Blk sp.n FGP)) (Φ : Frm sp.n FGP) (t : Time) (post : ACState sp.n)
-    (es : List (Em sp FGP)) : Prop :=
-  ∀ e ∈ es, LockInv U e.readPoint Φ ∧ e.readPoint.blockStamp = post.blockStamp ∧
-    ∀ d, e.head = some d → ∃ (V : View sp.n) (σ : Int),
-      d = ⟨getHead sp e.readPoint Φ t (Φ.viableTree (voteDomain sp e.readPoint Φ (sp.slot t))) V σ,
-        getAnchor sp e.readPoint Φ t, voteDomain sp e.readPoint Φ (sp.slot t)⟩
+    obtain ⟨hin, ht₀, h⟩ := ih
+    exact ⟨hok.1, ht₀.trans ht,
+      ((h.callOK hU hin hok).step hU hok.1.1 hok.1.2 x _ (ht₀.trans ht) c).1⟩
 
 include hU hΦ hΦU
-
-private theorem LockInv.tryVote_emits {A : ACState sp.n} (h : LockInv U A Φ) (x : Fin sp.n)
-    (t : Time) : EmitOK U Φ t (AC.tryVote sp x A Φ t).1 (AC.tryVote sp x A Φ t).2 := by
-  refine AC.tryVote_ind (P := fun r => EmitOK U Φ t r.1 r.2) (by simp [EmitOK])
-    (by simp [EmitOK]) fun L hL _ _ => ?_
-  simp only [EmitOK, List.mem_singleton, forall_eq, AC.ownVote_readPoint, AC.ownVote_head,
-    Option.some.injEq, forall_eq']
-  refine ⟨?_, by rw [optimistic_blockStamp, admitVote_blockStamp], _, _, by rw [AC.voterHead_eq]⟩
-  by_cases hs : 0 < sp.slot t
-  · exact LockInv.of_eq (h.unlock hU hΦ hΦU t ((sp.slot t : Int) - 1)
-      (AC.mergedVoteView sp A Φ (sp.slot t))) (by simp [hs, hL]) (by simp)
-  · exact LockInv.of_eq h (by simp [hs]) (by simp)
-
-private theorem LockInv.emissions {A : ACState sp.n} (h : LockInv U A Φ)
-    (x : Fin sp.n) (t : Time) (ht : 0 ≤ t) (c : (goldilocksAC sp FGP).Call) :
-    EmitOK U Φ t ((goldilocksAC sp FGP).step x A Φ t c).1
-      ((goldilocksAC sp FGP).step x A Φ t c).2 := by
-  cases c with
-  | tick =>
-    change EmitOK U Φ t (acOnTick sp x A Φ t).1 (acOnTick sp x A Φ t).2
-    unfold acOnTick
-    dsimp only
-    split
-    · simp only [EmitOK, List.not_mem_nil, IsEmpty.forall_iff, implies_true]
-    · split
-      · split <;> dsimp only
-        · intro e he
-          obtain ⟨hi, hs, hd⟩ := h.tryVote_emits hU hΦ hΦU x t e he
-          exact ⟨hi, hs.trans (update_blockStamp _ _ _ _).symm, hd⟩
-        · simp only [EmitOK, List.not_mem_nil, IsEmpty.forall_iff, implies_true]
-      · split <;> dsimp only
-        · exact h.tryVote_emits hU hΦ hΦU x t
-        · simp only [EmitOK, List.not_mem_nil, IsEmpty.forall_iff, implies_true]
-  | proposal => simp [EmitOK, ACInterface.step]
-  | toFG => simp [EmitOK, ACInterface.step]
-  | message m =>
-    exact LockInv.tryVote_emits hU hΦ hΦU (LockInv.optimistic hU hΦ hΦU
-      (h.of_eq (admitVote_keeps_locks _ _ _).1 (admitVote_keeps_locks _ _ _).2) _) _ _
-  | block B =>
-    exact LockInv.tryVote_emits hU hΦ hΦU (LockInv.optimistic hU hΦ hΦU
-      (h.of_eq (blockReceipt_keeps_locks _ _ _).1 (blockReceipt_keeps_locks _ _ _).2) _) _ _
-  | restart =>
-    intro e he
-    change e ∈ (acRestart sp x A Φ t).2 at he
-    rw [((restart_state sp) FGP x A Φ t hΦ ht).1] at he
-    simp at he
 
 /-- **The emitted duty heads of a call** from a state with the lock invariant at the call's
 frame. -/
@@ -353,7 +306,7 @@ theorem LockInv.step_emits {A : ACState sp.n} (h : LockInv U A Φ)
         d = ⟨getHead sp A₁ Φ t (Φ.viableTree (voteDomain sp A₁ Φ (sp.slot t))) V σ,
           getAnchor sp A₁ Φ t, voteDomain sp A₁ Φ (sp.slot t)⟩ := by
   intro e he d hd
-  obtain ⟨hi, hs, hhead⟩ := h.emissions hU hΦ hΦU x t ht c e he
+  obtain ⟨hi, hs, hhead⟩ := (h.step hU hΦ hΦU x t ht c).2 e he
   obtain ⟨V, σ, hwalk⟩ := hhead d hd
   exact ⟨e.readPoint, V, σ, hi, hs, hwalk⟩
 
@@ -365,19 +318,7 @@ theorem LockInv.step_readPoint {A : ACState sp.n}
     (h : LockInv U A Φ) (x : Fin sp.n) (t : Time) (ht : 0 ≤ t)
     (c : (goldilocksAC sp FGP).Call) :
     ∀ e ∈ ((goldilocksAC sp FGP).step x A Φ t c).2, LockInv U e.readPoint Φ :=
-  fun e he => (h.emissions hU hΦ hΦU x t ht c e he).1
-
-omit hU hΦ hΦU
-
-/-- The lock invariant passes to the frame of a lawful next call. -/
-theorem LockInv.callOK (hU : Coherent U) {A : ACState sp.n}
-    {Φ Φ' : Frm sp.n FGP} {t : Time} {c : (goldilocksAC sp FGP).Call}
-    (hin : (goldilocksAC sp FGP).FrameIn U Φ)
-    (hok : (goldilocksAC sp FGP).CallOK U Φ t c Φ') (h : LockInv U A Φ) :
-    LockInv U A Φ' := by
-  obtain ⟨E, hE, hEr, hEt, hlE⟩ := h
-  obtain ⟨hF, hX⟩ := callOK_retains sp hU hin hok
-  exact ⟨E, hE, hEr, fun h => hX E (hEt (hF.trans h)) h, hlE⟩
+  fun e he => ((h.step hU hΦ hΦU x t ht c).2 e he).1
 
 end Consensus.Goldilocks.AC
 

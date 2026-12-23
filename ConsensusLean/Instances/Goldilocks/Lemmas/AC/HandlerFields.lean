@@ -14,7 +14,6 @@ public section
 
 The AC handlers below write only some fields of the state. `admitVote` and `blockReceipt` (a
 stamp only) keep `voted_slot`, `restart_time`, the locks and `latest_confirmed`;
-`updateLatestConfirmed` keeps `voted_slot`, `restart_time` and the locks;
 `optimisticConfirmation`, `updateConfirmation`, `acProposal` and `acToFG` keep `voted_slot` and
 `restart_time`. Every handler keeps `mayVote` (`step_mayVote`), and every emission is of a slot
 whose `mayVote` holds in the call's input state (`tryVote_emits_mayVote`, `emits_mayVote`: the
@@ -39,10 +38,8 @@ theorem admitVote_keeps_locks (A : ACState sp.n) (t : Time) (v : Vote sp.n) :
 theorem optimistic_keeps (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (optimisticConfirmation sp A Φ t).votedSlot = A.votedSlot ∧
       (optimisticConfirmation sp A Φ t).restartTime = A.restartTime := by
-  unfold optimisticConfirmation
-  split
-  · exact ⟨rfl, rfl⟩
-  · exact updateLatestConfirmed_keeps _ _ _
+  rw [optimisticConfirmation_state]
+  exact ⟨rfl, rfl⟩
 
 theorem blockReceipt_keeps (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
     (blockReceipt sp A t B).votedSlot = A.votedSlot ∧
@@ -65,62 +62,15 @@ theorem admitVote_mayVote (A : ACState sp.n) (t : Time) (v : Vote sp.n) :
     (admitVote sp A t v).mayVote = A.mayVote := by
   rw [admitVote_state]
 
-/-- `updateLatestConfirmed` keeps the permission `mayVote`. -/
-private theorem updateLatestConfirmed_mayVote (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (C : Blk sp.n FGP) : (updateLatestConfirmed sp A Φ C).mayVote = A.mayVote := by
-  rw [updateLatestConfirmed_state]
-
 /-- `optimistic_confirmation` keeps the permission `mayVote`. -/
 theorem optimisticConfirmation_mayVote (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (optimisticConfirmation sp A Φ t).mayVote = A.mayVote := by
-  unfold optimisticConfirmation
-  split
-  · rfl
-  · exact updateLatestConfirmed_mayVote _ _ _
-
-/-- `update_confirmation` keeps the permission `mayVote`. -/
-theorem updateConfirmation_mayVote (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
-    (s : Nat) : (updateConfirmation sp A Φ t s).mayVote = A.mayVote := by
-  rw [updateConfirmation_state]
-
-/-- Permission gates own creation, but is itself immutable under voting. -/
-theorem tryVote_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (tryVote sp self A Φ t).1.mayVote = A.mayVote := by
-  rw [tryVote_state]
+  rw [optimisticConfirmation_state]
 
 /-- Block receipt, which only stamps the block, keeps the permission `mayVote`. -/
 theorem blockReceipt_mayVote (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
     (blockReceipt sp A t B).mayVote = A.mayVote :=
   rfl
-
-/-- The vote handler `ac_on_message` keeps the permission `mayVote`. -/
-private theorem acOnMessage_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) (v : Vote sp.n) : (acOnMessage sp self A Φ t v).1.mayVote = A.mayVote := by
-  simp only [acOnMessage, tryVote_mayVote, optimisticConfirmation_mayVote, admitVote_mayVote]
-
-/-- The block handler `ac_on_block` keeps the permission `mayVote`. -/
-private theorem acOnBlock_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) (B : Blk sp.n FGP) : (acOnBlock sp self A Φ t B).1.mayVote = A.mayVote := by
-  simp only [acOnBlock, tryVote_mayVote, optimisticConfirmation_mayVote, blockReceipt_mayVote]
-
-/-- The tick handler `ac_on_tick` keeps the permission `mayVote`. -/
-private theorem acOnTick_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) :
-    (acOnTick sp self A Φ t).1.mayVote = A.mayVote := by
-  unfold acOnTick
-  dsimp only
-  split_ifs <;> simp only [tryVote_mayVote, updateConfirmation_mayVote]
-
-/-- The finality-gadget handler `ac_to_fg` keeps the permission `mayVote`. -/
-theorem acToFG_mayVote (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (acToFG sp A Φ t).1.mayVote = A.mayVote := by
-  rw [acToFG_state]
-
-/-- Restart keeps the installed permission. -/
-theorem acRestart_mayVote (self : Fin sp.n)
-    (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (acRestart sp self A Φ t).1.mayVote = A.mayVote := by
-  exact (acRestart_keeps self A Φ t).2.2
 
 /-- Every AC call preserves the permission installed before execution. -/
 theorem step_mayVote (self : Fin sp.n)
@@ -128,12 +78,18 @@ theorem step_mayVote (self : Fin sp.n)
     (c : (goldilocksAC sp FGP).Call) :
     ((goldilocksAC sp FGP).step self A Φ t c).1.mayVote = A.mayVote := by
   cases c with
-  | tick => exact acOnTick_mayVote self A Φ t
+  | tick =>
+    change (acOnTick sp self A Φ t).1.mayVote = _
+    rw [acOnTick_state]
   | proposal => exact acProposal_mayVote sp A Φ t
-  | toFG => exact acToFG_mayVote A Φ t
-  | message v => exact acOnMessage_mayVote self A Φ t v
-  | block B => exact acOnBlock_mayVote self A Φ t B
-  | restart => exact acRestart_mayVote self A Φ t
+  | toFG => exact congrArg ACState.mayVote (acToFG_state A Φ t)
+  | message v =>
+    change (tryVote sp self _ Φ t).1.mayVote = _
+    rw [tryVote_state, optimisticConfirmation_mayVote, admitVote_mayVote]
+  | block B =>
+    change (tryVote sp self _ Φ t).1.mayVote = _
+    rw [tryVote_state, optimisticConfirmation_mayVote, blockReceipt_mayVote]
+  | restart => exact (acRestart_keeps self A Φ t).2.2
 
 /-- A trace preserves each honest node's supplied initial permission at every cut. -/
 theorem trace_mayVote {H : Set (Fin sp.n)}
@@ -143,24 +99,15 @@ theorem trace_mayVote {H : Set (Fin sp.n)}
   induction i with
   | zero => change (tr.init y).mayVote = _; rw [hr.init y hy]
   | succ i ih =>
-    by_cases hc : ∃ ℓ, tr.CallAt y i ℓ
-    · obtain ⟨ℓ, hc⟩ := hc
-      have he := hr.exec i ℓ hc.2 (hc.1 ▸ hy)
-      rw [hc.1] at he
+    rw [Trace.state]
+    split_ifs with hn
+    · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp hn.2
+      have he := hr.exec i ℓ hℓ (hn.1 ▸ hy)
+      rw [hn.1] at he
       have hp := step_mayVote y (tr.state y i) ℓ.frame (tr.time i) ℓ.call
       rw [he] at hp
-      have hs : tr.state y (i + 1) = tr.post i := by
-        simp [Trace.state, hc.1, hc.2]
-      rw [hs]
       exact hp.trans ih
-    · have hs : tr.state y (i + 1) = tr.state y i := by
-        rw [Trace.state]
-        split_ifs with h
-        · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp h.2
-          exact False.elim (hc ⟨ℓ, h.1, hℓ⟩)
-        · rfl
-      rw [hs]
-      exact ih
+    · exact ih
 
 /-- **The read-time gate**: on a trace from the canonical committee start, an honest node may
 vote in slot `s` at a cut iff it is a member of the slot-`s` committee. -/
@@ -190,39 +137,29 @@ private theorem tryVote_emits_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ :
   obtain rfl := List.mem_singleton.1 he
   simpa using hm
 
-/-- Every vote emitted by `ac_on_block` is of a slot that the input state may vote in. -/
-private theorem acOnBlock_emits_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) (B : Blk sp.n FGP) :
-    ∀ e ∈ (acOnBlock sp self A Φ t B).2, A.mayVote e.msg.slot = true := fun e he => by
-  have h := tryVote_emits_mayVote self _ Φ t e he
-  rwa [optimisticConfirmation_mayVote, blockReceipt_mayVote] at h
-
 /-- **Every AC call is gated.** Every emission of an AC call passes the call's input gate: a
 vote of slot `s` only when `mayVote s`. -/
 theorem emits_mayVote (self : Fin sp.n) (A : ACState sp.n)
     (Φ : Frm sp.n FGP) (t : Time) (c : (goldilocksAC sp FGP).Call) :
     ∀ e ∈ ((goldilocksAC sp FGP).step self A Φ t c).2, A.mayVote e.msg.slot = true := by
-  intro e he
   cases c with
   | tick =>
-    change e ∈ (acOnTick sp self A Φ t).2 at he
-    unfold acOnTick at he
-    dsimp only at he
-    split_ifs at he
-    all_goals first
-      | exact absurd he List.not_mem_nil
-      | exact tryVote_emits_mayVote self A Φ t e he
-  | proposal => exact absurd he List.not_mem_nil
-  | toFG => exact absurd he List.not_mem_nil
+    change ∀ e ∈ (acOnTick sp self A Φ t).2, _
+    rw [acOnTick_emissions_eq]
+    split_ifs
+    · exact tryVote_emits_mayVote self A Φ t
+    · simp
   | message v =>
-    change e ∈ (acOnMessage sp self A Φ t v).2 at he
-    have h := tryVote_emits_mayVote self _ Φ t e he
+    have h := tryVote_emits_mayVote self (optimisticConfirmation sp (admitVote sp A t v) Φ t) Φ t
     rwa [optimisticConfirmation_mayVote, admitVote_mayVote] at h
-  | block B => exact acOnBlock_emits_mayVote self A Φ t B e he
+  | block B =>
+    have h := tryVote_emits_mayVote self (optimisticConfirmation sp (blockReceipt sp A t B) Φ t) Φ t
+    rwa [optimisticConfirmation_mayVote, blockReceipt_mayVote] at h
   | restart =>
-    change e ∈ (acRestart sp self A Φ t).2 at he
-    rw [acRestart_emissions_eq] at he
-    exact absurd he List.not_mem_nil
+    change ∀ e ∈ (acRestart sp self A Φ t).2, _
+    rw [acRestart_emissions_eq]
+    simp
+  | _ => simp [ACInterface.step]
 
 end Consensus.Goldilocks.AC
 
