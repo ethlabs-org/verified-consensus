@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 
 public section

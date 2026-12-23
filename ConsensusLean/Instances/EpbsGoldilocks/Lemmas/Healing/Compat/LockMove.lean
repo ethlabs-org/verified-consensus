@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined

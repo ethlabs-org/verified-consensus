@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.AC.Restart
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
 @[expose] public section

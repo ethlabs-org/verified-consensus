@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.CorrectLocal
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.BlockFinality
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Milestones.Shape.Run
 
 @[expose] public section
 

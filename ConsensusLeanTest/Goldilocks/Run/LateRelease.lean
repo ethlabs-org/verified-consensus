@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Goldilocks.Runs.TwoValidator.World
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 @[expose] public section
 
 /-! # Late publication of a signed FG attestation

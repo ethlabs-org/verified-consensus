@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
-import ConsensusLean.Spec.Shape.Compile
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
+import ConsensusLean.Milestones.Shape.Compile
 
 public section
 

@@ -55,7 +55,7 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
 - **Trusted surface** (`ConsensusLean/{Init,Core,Spec,ToMathlib}` as `X.lean` and `X/**`,
   `ConsensusLean/ProtocolBlocks/Spec/**`, `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`,
   `ConsensusLeanTest/Review{Axioms,Guard}.lean`, and for every protocol instance `<P>` the files
-  `Instances/<P>/{Spec,Statements}` and `Instances/<P>/AsChainShape.lean`): the list is `trusted_paths` in
+  `Instances/<P>/{Spec,Statements}` and `Instances/Goldilocks/Family.lean`): the list is `trusted_paths` in
   `scripts/boundaries.toml` (united with the list at the base). A change to it is **recorded, not gated**: every
   non-merge commit that touches a trusted path carries a line `Trusted-surface: <what changes and why>` in its
   message; `scripts/review-boundary.sh` fails without it and records each commit's trusted paths in the summary of its

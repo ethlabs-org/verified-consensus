@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Laws
-public import ConsensusLean.Spec.Model.Guard
+public import ConsensusLean.Milestones.Guard
 
 public section
 

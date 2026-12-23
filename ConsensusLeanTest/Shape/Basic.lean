@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Run
+public import ConsensusLean.Milestones.Shape.Run
 import ConsensusLean.Proofs.Behaviour.Main
 public import ConsensusLeanTest.Fixtures.Common
 public import ConsensusLeanTest.Fixtures.Support

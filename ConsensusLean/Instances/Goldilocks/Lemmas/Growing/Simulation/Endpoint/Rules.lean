@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
-public import ConsensusLean.Spec.Shape.Claims
+public import ConsensusLean.Milestones.Shape.Claims
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Groups
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Publication

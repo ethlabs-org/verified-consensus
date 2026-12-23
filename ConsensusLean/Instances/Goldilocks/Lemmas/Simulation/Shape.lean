@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Objects
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldQueue
+public import ConsensusLean.Milestones.Guard
 
 public section
 
