@@ -6,31 +6,14 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastS
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.DomainLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.OutageCallDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FullDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
@@ -74,21 +57,10 @@ theorem restored_full_ready_at_cut (clean : CleanRun r) {b₁ : Time} (post : Po
   have hpost : f.acPost.holds P := by
     rcases hcase with ⟨-, ℓ, hc, hcall⟩ | hhold | ⟨hm, -⟩
     · obtain ⟨self, hstep⟩ := eventLog_ac_step r hv hm hc
-      rw [hcall] at hstep
-      have h := congrArg Prod.fst hstep
-      change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState f.acPre) _ (.envelope P))
-        (eraseFrame ℓ.frame) _) (eraseFrame ℓ.frame) _ self).1 = f.acPost at h
-      let S := AC.receive (params (Reads.atCut r y l)) (eraseState f.acPre) (evtTime r l)
-        (.envelope P)
-      have hh : S.holds P := by
-        simp only [S, AC.receive]
-        split
-        · rename_i h; exact h.resolve_right (envelope_root_ne_of_sendOrAdmit hv hs)
-        · exact ⟨evtTime r l, List.mem_cons_self⟩
-      obtain ⟨d, hd⟩ := hh
-      refine ⟨d, ?_⟩
-      rw [← h, tryHead_envelopes, optimistic_envelopes]
-      exact hd
+      have h := (AC.envelopes_step f.acPre ℓ.frame (evtTime r l) self ℓ.call (by simp [hcall])).2.1
+        P hcall
+      rw [hstep] at h
+      exact h.resolve_right (envelope_root_ne_of_sendOrAdmit hv hs)
     · exact hhold
     · exact hm.elim
   obtain ⟨d, hP⟩ := hpost
@@ -127,16 +99,13 @@ theorem restored_full_ready_at_cut (clean : CleanRun r) {b₁ : Time} (post : Po
   have hcall : a + r.1.ΔAC ≤ evtTime r i := by dsimp [a, w]; linarith
   have hfinal := envelope_mono r.2 hv y (i := l + 1) (j := r.2.events.length)
     (by omega) le_rfl hnext
-  have ha' : max a w = a := max_eq_left (by dsimp [a]; linarith)
-  have hH := hcall.trans (htrace.cutTime_le_horizon (i + 1) (Nat.succ_le_of_lt hi))
-  have hav' := (relayed_of_valid clean.1).1.1 _ _ a hav htime
-    ((by linarith : a ≤ a + r.1.ΔAC).trans hH)
+  have hmax : max (evtTime r j) a = a := max_eq_right htime
   obtain ⟨c, hc, hct, Q, ⟨z, hz⟩, hbind, τ, hτ⟩ := full_ready_cut_of_early_envelope
-    (relayed_of_valid clean.1).1 hb hav' h0 hfinal (ha'.symm ▸ hea)
-    (ha'.symm ▸ hH)
-    (ha'.symm ▸ fun hf => hy (r.2.point.faultyAt_mono hcall hf))
-    (ha'.symm ▸ fun t hwt ht => awake t hwt (ht.trans hcall))
-  rw [ha'] at hct
+    (relayed_of_valid clean.1).1 hb hav (h0.trans hwa) hfinal (hmax.symm ▸ hea)
+    (hmax.symm ▸ hcall.trans (htrace.cutTime_le_horizon (i + 1) (Nat.succ_le_of_lt hi)))
+    (hmax.symm ▸ fun hf => hy (r.2.point.faultyAt_mono hcall hf))
+    (hmax.symm ▸ fun t hat ht => awake t (hwa.trans hat) (ht.trans hcall))
+  rw [hmax] at hct
   have hci : c ≤ i := by
     by_contra! h
     exact (not_lt_of_ge (htrace.cutTime_mono (i + 1) c h hc)) (hct.trans_le hcall)
