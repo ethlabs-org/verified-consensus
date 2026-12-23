@@ -15,12 +15,13 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 /-! # Proofs of the Challenge statements
 
 The seven statements of `Challenge.lean` come from the library: the headlines of Goldilocks and of
-ePBS, their regimes, `CutShort`, and the headlines of both protocols while the validator set changes. Each statement of
-`ConsensusLean/Milestones/Review.lean` is proved by the existing theorem whose type it is, so the
-kernel checks the statement against that theorem's type; these are not comparator roots. This module
-is the comparator's solution module (`comparator.json`). The other Goldilocks milestones and the
-older headlines with dynasties are proved lemmas, pinned by `ConsensusLeanTest/MilestoneAxioms.lean`
-(`docs/decisions.md` §"Trusted surface and Challenge scope"). -/
+ePBS, their regimes, `CutShort`, and the headlines of both protocols while the validator set
+changes. Each statement of `ConsensusLean/Milestones/Review.lean` is proved by the existing theorem
+whose type it is, so the kernel checks the statement against that theorem's type; these are not
+comparator roots. This module is the comparator's solution module (`comparator.json`). The
+Goldilocks milestones and the older headlines with dynasties are proved lemmas, pinned by
+`ConsensusLeanTest/MilestoneAxioms.lean` (`docs/decisions.md` §"Trusted surface and Challenge
+scope"). -/
 
 namespace Consensus.Review
 
