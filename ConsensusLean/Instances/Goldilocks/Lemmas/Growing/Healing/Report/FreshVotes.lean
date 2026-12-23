@@ -62,9 +62,9 @@ theorem honest_vote_heads_eq_at
     have haP := vote_anchor_below_of_earlier_heads_at hframe hrun hnc hsvc hawake hf hcatch
       hnr hm hsp (by omega) hmb hz rfl hP hPs hy hcast hes hwarm
       (fun x j ev hji hx hv hs => ih j hji x ev hx hv hs) hK
-    apply vote_head_eq_of_start_prefix_at hframe hrun hnc hsvc hawake hf hcatch hnr hms hsp
+    apply vote_head_eq_of_start_prefix_at hframe hrun hnc hsvc hf hcatch hnr hms hsp
       hz rfl hP hPs hcp hcall hip hpay hpayload hparent hy hcast hes hhigh
-      (hhigh.trans hmb) hPv haP ?_ hK
+      (hhigh.trans hmb) hPv haP
     exact fun haS => proposal_start_prefix_at hframe hrun hnc hsvc hawake hf hcatch hnr
       hm (by omega) hwarm hmb hz rfl hcp hcall hip hpay hparent hy hcast hes hPv hvP haS
       hK

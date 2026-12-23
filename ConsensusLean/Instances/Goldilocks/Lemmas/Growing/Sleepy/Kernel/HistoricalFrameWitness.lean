@@ -132,8 +132,7 @@ theorem vote_frame_of_rows
       Anc (tr.HonestBlocksAt H) (Node.frame (tr.state y i)).F Z →
       ∃ W ∈ AC.voterBlockTree sp e.readPoint (Node.frame (tr.state y i)) (s + 1),
         Anc (tr.HonestBlocksAt H) Z W := fun hv hs' hZ hF => hfr ▸
-    honest_head_frozen_at facts.run facts.pairing facts.acRun facts.coherent hsync hy hc hs hib hv
-      hs' hZ (hfr.symm ▸ hF)
+    honest_head_frozen_at facts.run facts.acRun hsync hy hc hs hib hv hs' hZ (hfr.symm ▸ hF)
   obtain ⟨x, k, e', hv, hes, hext⟩ := hw
   have hTa := AC.voterBlockTree_anc (facts.acRun.upTo ht).localRun
     facts.acRun.vstart hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)

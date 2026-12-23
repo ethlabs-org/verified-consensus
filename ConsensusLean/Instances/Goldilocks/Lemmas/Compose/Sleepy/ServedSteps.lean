@@ -38,15 +38,13 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-set_option linter.unusedVariables false in
 /-- The record step over a chain `Ch` of pairwise compatible honest blocks that holds the
-record's block, `Σ.F`, and the selections of the cut. -/
+record's block and the selections of the cut. -/
 theorem record_step_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {y : Fin sp.n} (hy : y ∈ H) (i : Nat) {Ch : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hcomp : ∀ X Y, X ∈ tr.HonestBlocks H → Y ∈ tr.HonestBlocks H → Ch X → Ch Y →
       Compatible (tr.HonestBlocks H) X Y)
     (hrec : ∃ C ∈ (tr.state y i).fg.tree, C.root = (tr.state y i).ac.latestConfirmed ∧ Ch C)
-    (hFc : Ch (tr.state y i).fg.F)
     (hnew : ∀ C s CV, AC.ResultAt tr.projAC y i s C CV ∨ AC.OptimisticLockAt tr.projAC y i s C CV →
       Ch C) :
     ∀ E ∈ tr.HonestBlocks H, E.root = (tr.state y i).ac.latestConfirmed →

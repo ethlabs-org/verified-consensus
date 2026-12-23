@@ -10,7 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLock
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -21,9 +21,8 @@ public section
 
 /-! # Frames of the suffix comparison, under growing faults
 
-The frame suppliers of `reset_suffix_best_at` (static `Healing/Outcome/SupplierFrames`). The
-operational proposer is honest through `t_{s+1} + hold`, every voter at its own cast, and every
-relayed acceptance at its own cut:
+The frame suppliers of `reset_suffix_best_at`. The operational proposer is honest through
+`t_{s+1} + hold`, every voter at its own cast, and every relayed acceptance at its own cut:
 
 * `reset_winner_voter_tree_at`: an ancestor of a viable current proposal above the voter's
   anchor is in the voter's viable tree;

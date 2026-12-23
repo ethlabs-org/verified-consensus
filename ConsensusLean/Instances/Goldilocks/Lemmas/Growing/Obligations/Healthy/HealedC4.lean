@@ -155,7 +155,7 @@ theorem UpTo.operational_proposal_below_next_parent_at
   have hdom : Anc (tr.HonestBlocksAt H) P ell.frame.F ∨
       P ∈ ell.frame.viableTree ell.frame.tree := by
     refine Healing.Growing.ProposalImpl.held_target_proposal_domain_before_covered_at hp
-      hy hci hcall hd hti hib (fun hFP => ?_) ?_
+      hy hci hti hib (fun hFP => ?_) ?_
       (Healing.Growing.ResetPremisesUpTo.compatibleWithOrigins_iff.2 ⟨fun v q m O hqi ho => ?_,
         fun hc D j hD hj => ?_⟩)
     · rw [Compose.Growing.frame_of_projAC_at hp.run hy hci] at hFP

@@ -51,7 +51,7 @@ released at `τ` by a proposer ready at `τ` and honest through its hold, and `y
 `t ∈ [τ + 6Δ, b]`, the record of `y` after all events at `t`, or its `Σ.F`, extends `P`. -/
 private theorem ready_record_extends_at {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b)
+    (hnc : Compose.NoCollRun dg tr) {b : Time}
     (hsync : SleepyServiceBefore tr H ΔF b) (hF : FaultyFail tr H b)
     (hinv : SleepyInvariantUpTo tr H b) {τ : Time} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : ReadyProposalAt tr H (catchUp sp) τ (hold sp) P) {y : Fin sp.n} {t : Time} {j : Nat}
@@ -79,7 +79,7 @@ private theorem ready_record_extends_at {ini}
       hy.2 v ((max_le_max le_rfl (by simp only [catchUp]; linarith)).trans h₁) (h₂.trans hut)
   obtain ⟨k₁, ℓ₁, hupd⟩ := update_of_awake_joined_at hrun hyu hJ.1 hJ.2
   have hk₁ : tr.time k₁ = sp.ts m + 6 * sp.Δ := hupd.2.2.1
-  have base := later_update_adopts_at hrun hnc hb0 hsync hF hinv hph hPa rfl
+  have base := later_update_adopts_at hrun hnc hsync hF hinv hph hPa rfl
     (hk₁.symm ▸ hyu) (by omega) hupd (hk₁.trans_le (hut.trans htb)) hKB hBK
   -- the record only extends from the update to `j`
   have hj₁j : k₁ + 1 ≤ j := by
@@ -149,7 +149,7 @@ theorem include_sleepy_at {ini}
     obtain ⟨p, kP, -, -, -, hkP⟩ := hP
     linarith [sp.toParams.hΔ, hrun.time_nonneg kP]
   exact read_extends_of_record_at hrun hnc hinv hsync hKB hBK ht0 hj hy htb
-    (ready_record_extends_at hrun hnc hb0 hsync hF hinv hP hmargin hy hj htb hKB hBK)
+    (ready_record_extends_at hrun hnc hsync hF hinv hP hmargin hy hj htb hKB hBK)
 
 /-- **Finite growth under growing faults.** For `t ≥ 0`, `k ≥ 1` and `t + (4k + 6)Δ ≤ b`, with one
 proposer ready at its slot start and honest through its hold in every window of `k` slots up to

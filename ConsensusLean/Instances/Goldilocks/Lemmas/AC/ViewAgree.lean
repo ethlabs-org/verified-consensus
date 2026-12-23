@@ -96,8 +96,7 @@ theorem view_agree_window_before {ini} (hrun : ACRun proposer tr H U ini)
           supporters ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s X := by
   have hr := hrun.localRun
   have hU : Coherent U := hr.coherent
-  have hcount := count_declared_of_window_before hr hini hp hy hprop hti hc hes hP hdeadline hsync
-    ha hjb
+  have hcount := count_declared_of_window_before hr hini hp hy hti hc hes hdeadline hsync ha hjb
   obtain ⟨hcp, hcall, d, hpay⟩ := hprop
   obtain ⟨hΦp, hΦpU⟩ := frameIn_of_call hr hp hcp
   obtain ⟨hΦy, hΦyU⟩ := frameIn_of_call hr hy hc.1

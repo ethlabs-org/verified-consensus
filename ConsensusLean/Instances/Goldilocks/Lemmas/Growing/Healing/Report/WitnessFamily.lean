@@ -40,22 +40,6 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {ini : Fin sp.n → (goldilocksNode sp).State} {hold : Time}
 
-/-- Stock frame-block provenance does not require a no-collision hypothesis. -/
-theorem early_frame_source_at
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {w : Fin sp.n} {a : Nat} (hw : w ∈ H (tr.time a))
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt w a ell)
-    {t : Time} (ha : tr.time a < t) {Q : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hQ : Q ∈ ell.frame.tree) :
-    Q.root = sp.genesisRoot ∨ ∃ z q, z ∈ H (tr.time q) ∧
-      tr.projAC.AcceptAt z q Q ∧ tr.time q < t := by
-  rcases frame_block_acceptance_at hrun hw hc hQ with hg | ⟨k, hka, hwk, hk⟩
-  · exact Or.inl (congrArg Block.root hg)
-  obtain ⟨ℓ, hcb, hb, ht⟩ :=
-    Consensus.Goldilocks.Growing.LocalRun.accept_next hrun.toLocalRun hwk hk
-  have hkt : tr.time (k + 1) < t := ht.trans_lt ((hrun.time_mono hka.le).trans_lt ha)
-  exact Or.inr ⟨w, k + 1, ht.symm ▸ hwk, ⟨ℓ, Compose.projAC_callAt.mpr hcb, hb⟩, hkt⟩
-
 end Consensus.Goldilocks.Healing.Growing
 
 namespace Consensus.Goldilocks.Healing

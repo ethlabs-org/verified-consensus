@@ -400,7 +400,7 @@ theorem vote_head_classification_of_service_at {s₀ M : Nat} {hi : Time}
   obtain ⟨l₀, hl₀, B, hB, hBr, -, hleq⟩ := hl
   have hsl : l.slot = l₀.slot := by simpa only using congrArg AC.Lock.slot hleq
   obtain ⟨hs, c, hci, D, CV, ho, hlo, L, hL, hLr, hBD⟩ :=
-    AC.current_lock_write_readPoint hr hrun.vstart hy hc' hpos hl₀ (by omega)
+    AC.current_lock_write_readPoint hr hrun.vstart hy hc' hl₀ (by omega)
   obtain rfl : B = L := hr.coherent.1 (hsub hB) hL (hBr.trans hLr.symm)
   obtain ⟨hVt, hVB⟩ := AC.viableAncestor_anc hPhi hB
   have hAB : A = ell.frame.viableAncestor B :=

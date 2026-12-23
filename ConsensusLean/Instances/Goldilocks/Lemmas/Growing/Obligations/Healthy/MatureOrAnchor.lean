@@ -143,13 +143,8 @@ theorem healthy_current_mature_or_anchor_at
       obtain ⟨j, ellJ, hu, hjn⟩ := hupd (s + 1) hO hnext.le (hnext.trans_le C.readPoint.2)
       have hjt : tr.time j = sp.ts (s + 1 : Nat) + 6 * sp.Δ := hu.2.2.1
       have hjb := hjt ▸ hnext.le.trans htb
-      have hRnext : Healing.drainTime sp D.resetTime ≤ sp.ts (s + 1 + 1 : Nat) := by
-        have hs' := hsc
-        rw [Healing.cleanLabel_eq] at hs'
-        rw [Healing.drainTime_eq]
-        exact (AC.ts_le_iff sp).2 (by omega)
       rcases optimistic_result_or_finalized_at_update_at D.reset hyq (hkeys (hnt j hjn)) hop
-          hsc hqb hu hjb hRnext with hRF | ⟨B, DV, hres, hRB⟩
+          hsc hqb hu hjb with hRF | ⟨B, DV, hres, hRB⟩
       · exact Or.inl (hfinal (hRF.trans
           (Consensus.Goldilocks.Growing.LocalRun.finalized_mono_on_prefix
             hrun.toLocalRun ht0 hy hjn.le hnt)))

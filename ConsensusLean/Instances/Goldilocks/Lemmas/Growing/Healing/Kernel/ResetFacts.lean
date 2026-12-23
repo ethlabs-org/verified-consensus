@@ -78,9 +78,9 @@ theorem ResetPremisesUpTo.high_origin_votes_before_at
   rcases hp.quarantine_or_cover_at le_rfl with hpre | hc
   · -- inside the deep quarantine: the domain induction
     exact KernelProof.high_origin_votes_of_domain_before_at hp
-      (fun hx hy hBx hrb _ _ hcast hib hheld hS hqb hm hBS hcompare hseedCompare hpair =>
-        KernelProof.held_target_vote_domain_before_of_quarantine_at hp hx hy hBx hrb hcast hib
-          hheld hS hqb hm hBS hcompare hseedCompare hpair hpre)
+      (fun _ hy _ _ _ _ hcast hib hheld hS hqb hm hBS hcompare _ _ =>
+        KernelProof.held_target_vote_domain_before_of_quarantine_at hp hy hcast hib
+          hheld hS hqb hm hBS hcompare hpre)
   · -- under the high-source cover: S2, a high origin being a member of the healed family
     intro k hkb x i j B ho hib y ell e hy hc' hj
     exact hc.s2 B j (Compose.Growing.HealedOrigin.of_high hib ho) y k e
@@ -100,15 +100,13 @@ theorem ResetPremisesUpTo.origins_compatible_at
   obtain ⟨ell, hc⟩ := hv
   exact hp.high_origin_votes_before_at c hcb x₀ i₀ j₀ B₀ ho₀ hi₀ y ell e hy hc hj
 
-/-- Finite domain reduction with independently honest source and cast observations,
-inside the deep quarantine (`hpre`). -/
+/-- Finite domain reduction for a cast of a node honest at it, inside the deep quarantine
+(`hpre`). -/
 theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
-    (hBx : B ∈ (tr.state x r).fg.tree) (hrb : tr.time r ≤ b)
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
+    {y v : Fin sp.n} {i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
+    (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hcast : AC.CastAt tr.projAC y i ell e) (hib : tr.time i ≤ b)
     (hheld : Anc (tr.HonestBlocksAt H) ell.frame.F B →
       B ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot)
@@ -116,16 +114,11 @@ theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
     (hBS : Compatible (tr.HonestBlocksAt H) B S)
     (hcompare : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
       Compatible (tr.HonestBlocksAt H) B O)
-    (hseedCompare : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
-      Compatible (tr.HonestBlocksAt H) S O)
-    (hpair : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
-      ∀ z' d' n' O', d' < i → HighOrigin tr H g z' d' n' O' →
-      Compatible (tr.HonestBlocksAt H) O O')
     (hpre : ResetPremisesUpTo.InQuarantine sp g b) :
     Anc (tr.HonestBlocksAt H) B ell.frame.F ∨
       B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot) := by
-  exact KernelProof.held_target_vote_domain_before_of_quarantine_at hp hx hy hBx hrb hcast hib
-    hheld hS hqb hm hBS hcompare hseedCompare hpair hpre
+  exact KernelProof.held_target_vote_domain_before_of_quarantine_at hp hy hcast hib
+    hheld hS hqb hm hBS hcompare hpre
 
 /-- An actual bounded supporter compares its target with an older bounded high origin. -/
 theorem ResetPremisesUpTo.target_compatible_older_origin_at

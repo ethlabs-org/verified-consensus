@@ -42,7 +42,7 @@ theorem fastLock_extending_vote_at_with {c s : Nat} {y : Fin sp.n}
     rcases le_total (tr.time c) (sp.ts s + 2 * sp.Δ) with h | h
     · exact hB.twoK s _ (Nat.zero_le _) hts le_rfl h
     · exact hB.two_of_slotK (Nat.zero_le _) (by linarith [sp.toParams.hΔ]) le_rfl
-        (fastLockAt_time_le_with D hfl)
+        (fastLockAt_time_le_with hfl)
   obtain ⟨v, hv, hvH⟩ : ∃ v ∈ CV, v.val ∈ H (tr.time c) := by
     by_contra! hno
     have := Set.ncard_le_ncard (show {u | ∃ v ∈ CV, v.val = u} ⊆

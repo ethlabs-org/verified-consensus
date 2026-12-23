@@ -17,9 +17,8 @@ compatible with a bounded high seed that is held whenever it is above finalizati
 with every earlier high origin, is an ancestor candidate of the frame.
 
 The store argument is `Store.guarded_seed_ancestor_candidate`. The fork-choice root compares
-with the target by the state-level forms of the call-level root lemmas
-`high_J_root_at_call_before_covered_at` and `low_root_of_held_seed_at_call_at` (the same
-arguments, with the reader's honesty read at `t`); a seed below the head-height floor leaves an
+with the target: a high `Σ.J` by `high_J_root_J_compatible_covered_at`, a low one because `Σ.F` is
+below the seed (`low_finalized_below_origin_at`); a seed below the head-height floor leaves an
 entry at or past it below an earlier high origin, from a high floor's signed source
 (`high_pred_signed_source_or_covered_before_at`). -/
 

@@ -226,17 +226,8 @@ theorem proposal_report_follow_delayed_at
   subst hti
   have hjoin := Healing.Growing.joined_of_restart_le_at hrun hnc hyt (u := u) (by linarith)
     (fun q _ hyq hq => (hnr y q hyq hq).trans (by linarith)) rfl
-  -- `B` is not genesis: its slot is at least `u > 0`
-  have hBg : B.root ≠ sp.genesisRoot := fun hg => by
-    have hr := (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg i)).localRun
-    have hc' := (Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩
-    obtain ⟨G, hG, hGr, hG0⟩ := AC.genesis_mem hr hyt i hc'
-    have hBG := hr.coherent.1 ((AC.frameIn_of_callAt hr hyt hc').2 hB.1.1) hG (hg.trans hGr.symm)
-    have := (Anc.slot_le (Compose.Growing.honestBlocksAt_coherent hrun hnc) hPB).1
-    rw [hBG] at this
-    omega
   obtain ⟨r, ellr, R, hR, hrt, hBR⟩ :=
-    Healing.Growing.report_of_compatible_candidate_of_run_at hrun hnc hyt hc hcall hjoin hBg hB
+    Healing.Growing.report_of_compatible_candidate_of_run_at hrun hnc hyt hc hcall hjoin hB
       (Healing.Growing.toFG_candidates_compatible_at_call_at hrun hnc hyt hc hB)
   have hyr := hrun.antitone hrt hyt
   have hPR := hPB.trans hBR

@@ -30,8 +30,7 @@ theorem current_lock_write_readPoint_at
     (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i : Nat}
     (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ell e)
-    (hpos : 0 < e.msg.slot) {l : AC.Lock} (hl : l ∈ e.readPoint.locks)
-    (hs : e.msg.slot ≤ l.slot) :
+    {l : AC.Lock} (hl : l ∈ e.readPoint.locks) (hs : e.msg.slot ≤ l.slot) :
     l.slot = e.msg.slot ∧ ∃ a ≤ i, ∃ D CV, y ∈ H (tr.time a) ∧
       AC.OptimisticLockAt tr.projAC y a e.msg.slot D CV ∧
       sp.ts e.msg.slot ≤ tr.time a ∧
@@ -39,7 +38,7 @@ theorem current_lock_write_readPoint_at
   have hr := ((Compose.Growing.goldilocks_ac_projection_from hrun hnc).upTo
     (hrun.time_nonneg i)).localRun
   obtain ⟨hslot, a, hai, D, CV, ho, ht, hL⟩ := AC.current_lock_write_readPoint hr hrun.vstart hy
-    (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩) hpos hl hs
+    (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩) hl hs
   obtain ⟨hat, ho⟩ := (AC.upTo_optimisticLockAt hrun.time_mono).mp ho
   exact ⟨hslot, a, hai, D, CV, hrun.antitone hat hy, ho, ht, hL⟩
 
@@ -151,8 +150,7 @@ theorem current_lock_passage_of_regular_base_primed_at' :
   refine ⟨hvP, hdomP, ?_⟩
   by_cases hcurrent : p ≤ l.slot
   · obtain ⟨hs, a, hai, D, CV, hya, hop, ht, C, hC, hCr, hCD⟩ :=
-      current_lock_write_readPoint_at hrun hnc hy hc (hes ▸ hp0) hl
-        (hes ▸ hcurrent)
+      current_lock_write_readPoint_at hrun hnc hy hc hl (hes ▸ hcurrent)
     have hPhi := Compose.Growing.frameIn_at hrun hnc hy hc.1
     have hcoh := Compose.Growing.honestBlocksAt_coherent hrun hnc
     obtain rfl : C = B := hcoh.1 hC (hPhi.2 hB) (hCr.trans hBr.symm)

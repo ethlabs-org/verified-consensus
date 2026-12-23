@@ -28,10 +28,10 @@ A clean optimistic
 source, written by a node honest at its write, is below the frame root of a later vote of a node
 honest at it, or viable in its voter block tree, given the earlier votes of nodes honest at them.
 The held-target vote domain (`held_target_vote_domain_before_of_quarantine_at`) receives the
-source held by its writer, its availability to the voter
-(`raw_writer_voterBlockTree_before_at`), the reset seed, and the comparisons with every high origin
-written before the vote: an older one through an honest supporter of the source, one of the
-source's label through the same-label comparisons, a later one through the earlier votes. -/
+source's availability to the voter (`raw_writer_voterBlockTree_before_at`), the reset seed, and the
+comparisons of the source with every high origin written before the vote: an older one through an
+honest supporter of the source, one of the source's label through the same-label comparisons, a
+later one through the earlier votes. -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
@@ -62,7 +62,7 @@ theorem optimistic_vote_domain_before_of_quarantine_at
       B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot) := by
   have hm := hp.run.time_mono
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  obtain ⟨hBx, z, q, hz, hqr, ev, hv, hvs, hVB⟩ := hp.optimistic_supporter_at hx hrb
+  obtain ⟨-, z, q, hz, hqr, ev, hv, hvs, hVB⟩ := hp.optimistic_supporter_at hx hrb
     (hp.gbar_le_ts_of_clean_at (by omega)) hop
   have hzq : z ∈ H (tr.time q) := hp.run.antitone (hm hqr) hz
   have hqb := (hm hqr).trans hrb
@@ -70,11 +70,10 @@ theorem optimistic_vote_domain_before_of_quarantine_at
   have hdb := hda.trans hp.reset_le
   have hms : m < s := by rw [cleanLabel_eq] at hs; omega
   have hts := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
-  apply hp.held_target_vote_domain_before_of_quarantine_at hx hy hBx hrb hcast hib
+  apply hp.held_target_vote_domain_before_of_quarantine_at hy hcast hib
     (ProposalImpl.raw_writer_voterBlockTree_before_at hp hx hy (Or.inr (Or.inr hop)) .refl
       (by linarith [ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]) hcast hsi) hseed hdb
-    (by omega) (hp.target_compatible_older_origin_at hseed hdb hzq hv hqb hvs hms hVB) ?_ ?_ ?_
-    hpre
+    (by omega) (hp.target_compatible_older_origin_at hseed hdb hzq hv hqb hvs hms hVB) ?_ hpre
   · intro w c n O hci ho
     have hcb := (hm hci.le).trans hib
     rcases lt_trichotomy n s with hn | rfl | hn
@@ -88,10 +87,6 @@ theorem optimistic_vote_domain_before_of_quarantine_at
     · exact hp.target_compatible_later_origin_before_at ho hci hcb hn
         fun z' q' e' hq'i hv' hse => hprior z' q' (Compose.Growing.hVoteAt_iff.mp hv').1 hq'i e'
           (Compose.Growing.hVoteAt_iff.mp hv').2 hse
-  · intro w c n O hci ho
-    exact hp.origins_compatible_at hseed hdb ho ((hm hci.le).trans hib)
-  · intro w c n O hci ho w' c' n' O' hci' ho'
-    exact hp.origins_compatible_at ho ((hm hci.le).trans hib) ho' ((hm hci'.le).trans hib)
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

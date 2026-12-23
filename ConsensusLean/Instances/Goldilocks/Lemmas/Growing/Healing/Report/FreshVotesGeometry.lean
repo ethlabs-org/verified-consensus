@@ -22,9 +22,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFram
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.EarlyWitness
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # Fresh-vote geometry over the shadow run and `Generic.FrameWindow`
+/-! # Fresh-vote geometry over a growing-fault run and `Generic.FrameWindow`
 
-The stock `FreshVotesGeometry` endpoints restated over `Growing.GoldilocksRun'` and the P-U window
+Over a run with a time-indexed honest set (`Growing.GoldilocksRun`) and the P-U window
 `Generic.FrameWindow … M isTop J`: a P-U viable head transfers between readers of the window
 (`WindowWitness`), and a frozen competitor reflects into the proposer's full viable tree. -/
 

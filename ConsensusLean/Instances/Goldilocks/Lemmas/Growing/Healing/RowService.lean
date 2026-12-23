@@ -247,7 +247,6 @@ theorem row_target_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   exact ⟨hv, rfl, sign_timeout_eq_false_at hp hzz hs hjb hh (timeout_empty_before_at hp
     (hp.run.time_nonneg j) hzz hjb j (fun _ hq => hp.run.time_mono hq.le) _ hh)⟩
 
-set_option linter.unusedVariables false in
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies a signature
 of it by the report's time, including the case where previously signed content suppresses the
 call. -/
@@ -262,8 +261,7 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hhT : HZ tr H g + 1 ≤ σT.h) (hTC : Anc (tr.HonestBlocksAt H) T C)
     (hCh : ((tr.state z r).fg.σ C.root).h = σT.h)
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (ho : HighOrCovered tr H g a b B) (hB : B ∈ tr.HonestBlocksAt H)
-    (hTB : Anc (tr.HonestBlocksAt H) T B) :
+    (ho : HighOrCovered tr H g a b B) (hTB : Anc (tr.HonestBlocksAt H) T B) :
     ∃ j att, tr.SignAt z j att ∧ tr.time j ≤ tr.time r ∧ att.h = σT.h := by
   subst hσ
   have hrun := hp.run
@@ -332,7 +330,7 @@ theorem row_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (fun _ hq => hp.run.time_mono hq.le), hp.run.antitone (le_max_right _ _) hzz,
     toFG_mem_tree_at hp.run (hp.run.antitone (le_max_right _ _) hzz) hrep⟩
   obtain ⟨j, att, hs, htj, hh⟩ :=
-    hp.sign_of_report_at hzz hrep hrb ht hle hy hT hσ hTe hhT hTC hCh ho hC hTC
+    hp.sign_of_report_at hzz hrep hrb ht hle hy hT hσ hTe hhT hTC hCh ho hTC
   subst hσ
   have hzj := hp.run.antitone (max_le_max le_rfl htj) hzz
   have hjb := htj.trans hrb

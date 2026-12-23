@@ -1,5 +1,7 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Attest
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
 
 public section

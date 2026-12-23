@@ -65,7 +65,6 @@ theorem honest_votes_eq_proposal_of {ini} (hrun : Growing.GoldilocksRun proposer
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
     (hti : tr.time i = sp.ts s) (hPQ : P.parent = some d.head.root)
     {D : AC.Blk sp.n (List (FG.Att sp.n))} (hsD : ℓp.frame.Anc d.start D)
-    (hDQ : ℓp.frame.Anc D d.head)
     (hvot : ∀ y j ℓy e, y ∈ H (tr.time j) → AC.CastAt tr.projAC y j ℓy e → tr.time j ≤ b →
         e.msg.slot = s →
         (∀ x j' e', j' < j → HVoteAt tr H x j' e' → e'.msg.slot = s → e'.msg.head = P.root) →
@@ -103,7 +102,7 @@ theorem honest_votes_eq_proposal_of {ini} (hrun : Growing.GoldilocksRun proposer
   have hΦ := frameIn_at hrun hnc hpi hc
   have hgen := (honestAt_genesis_anc hrun (hΦ.2 hΦ.1.rooted.1)).1
   refine SleepyKernel.honest_votes_eq_proposal_kernel hrun
-    (goldilocks_ac_projection_from hrun hnc) hgen hp hP.2.1 hPs hc hd hti hPQ hsD hDQ ?_
+    (goldilocks_ac_projection_from hrun hnc) hgen hp hP.2.1 hPs hc hd hti hPQ hsD ?_
     (fun y j ℓy e hy hcy hjb hes _ => hvot y j ℓy e hy hcy hjb hes) hsuf
     (fun y j ℓy e hy hcy hes hjb _ => hvt y j ℓy e hy hcy hes hjb) hold
   intro y j e hv hes _ hearly
@@ -145,7 +144,7 @@ theorem honest_votes_eq_proposal_at {ini}
   have hib : tr.time i ≤ b := hti ▸ hsb
   obtain ⟨D, hsD, hDQ, hviab, hvot⟩ := pivot_at hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti
     hPQ hib hKB hBK
-  exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hDQ hvot
+  exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hvot
     (fun y j ℓy e hy hcy hes hjb hdeadline => suffix_agree_at hrun hnc hsync hF hinv hp hP hPs hc
       hcall hd hti hPQ hsD hDQ hviab hy hcy hes hdeadline hib hjb hKB hBK)
     (fun y j ℓy e hy hcy hes hjb => proposal_at_voter_at hrun hnc hsync hF hinv hp hP hPs hc hcall

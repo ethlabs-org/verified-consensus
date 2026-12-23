@@ -582,14 +582,12 @@ private theorem restart_spec (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n
 variable {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)}
   {tr : GTrace sp FGP}
 
-set_option linter.unusedVariables false in
-/-- One vote per slot needs only chronological execution and well-formed individual
-frames, not a globally coherent block universe or collision freedom. -/
+/-- One vote per slot needs only chronological execution, not well-formed frames, a coherent
+block universe or collision freedom. -/
 theorem vote_slot_ne_of_exec (htime : ∀ i, 0 ≤ tr.time i) (hmono : Monotone tr.time)
     (hexec : ∀ y ∈ H, ∀ i ℓ, tr.CallAt y i ℓ →
       (goldilocksAC sp FGP).step y (tr.state y i) ℓ.frame (tr.time i) ℓ.call =
         (tr.post i, ℓ.emits))
-    (hframes : ∀ y ∈ H, ∀ i ℓ, tr.CallAt y i ℓ → FrameOK ℓ.frame)
     {y : Fin sp.n} (hy : y ∈ H) {k i : Nat} (hki : k < i)
     {e e' : Em sp FGP} (hv : VoteAt tr y k e) (hv' : VoteAt tr y i e') :
     e.msg.slot ≠ e'.msg.slot := by
@@ -739,7 +737,7 @@ theorem one_vote_per_slot (FGP : Type) (H : Set (Fin sp.n))
   have hne {k i : Nat} (hki : k < i) {e e' : Em sp FGP} (hv : VoteAt tr y k e)
       (hv' : VoteAt tr y i e') : e.msg.slot ≠ e'.msg.slot :=
     vote_slot_ne_of_exec h.time_nonneg h.time_mono (fun _ hy _ _ hc => exec_of_callAt h hy hc)
-      (fun _ hy _ _ hc => (callOK_of_callAt h hy hc).elim fun _ hok => hok.1.1) hy hki hv hv'
+      hy hki hv hv'
   rcases lt_trichotomy i j with hij | rfl | hji
   · exact absurd hσ (hne hij hv hv')
   · obtain ⟨ℓ, hc, he⟩ := hv

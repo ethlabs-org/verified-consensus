@@ -161,7 +161,7 @@ theorem proposer_voters_agree_of_honest_max
   · obtain ⟨Q, hQ, hQs, hQroot⟩ := cast_proposal hrj hy hc' (by rwa [hs])
     exact ⟨P, hP, hPs, hPpay, huniq Q hQ (hQs.trans hs) ▸ hQroot⟩
   · exact opponents_eq_of_merged hΦp hΦy heq hP hPs hPv hPsup huniq hpool hres hstar
-      (count_declared_of_sync hrj hrunj.vstart hp hy hprop' hti hc' hs hPy hdeadline hsync') hBs
+      (count_declared_of_sync hrj hrunj.vstart hp hy hti hc' hs hdeadline hsync') hBs
 
 theorem view_agree
     {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}

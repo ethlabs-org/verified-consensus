@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
 
 public section
 

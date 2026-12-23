@@ -24,8 +24,8 @@ section VoteCompat
 
 variable {FGP : Type} {n : Nat}
 
-/-- The head of the vote `v` is a block of `U` compatible with `B` (the form of `OutageS5StepAt`:
-regression votes with head below `B` satisfy it). -/
+/-- The head of the vote `v` is a block of `U` compatible with `B` (the conclusion of
+`Growing.outage_s5_step_at_with`: regression votes with head below `B` satisfy it). -/
 def VoteCompat (U : Set (AC.Blk n FGP)) (v : Vote n) (B : AC.Blk n FGP) : Prop :=
   ∃ Hd ∈ U, Hd.root = v.head ∧ Compatible U Hd B
 
