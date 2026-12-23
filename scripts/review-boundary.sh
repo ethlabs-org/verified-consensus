@@ -31,6 +31,8 @@
 # Exit 0 = pass, 1 = fail.
 set -euo pipefail
 export GIT_LITERAL_PATHSPECS=1
+# A reader that stops early (`grep -q`, awk's `exit`) reads a here-string, never a pipe: a writer still writing would die
+# of SIGPIPE, and with pipefail a match would count as a miss.
 
 paths_at() {  # paths_at <rev> [<key>]: the [checks] list <key> (default trusted_paths) in <rev>'s boundaries.toml,
   # one per line (nothing if absent)
@@ -40,7 +42,7 @@ print("\n".join(tomllib.loads(sys.stdin.read()).get("checks", {}).get(sys.argv[1
 }
 readback_of() {  # readback_of <commit>: whether its message has the line `Fidelity read-back: PASS`, alone or
   # followed by a space or `(` and an explanation
-  git log -1 --format=%B "$1" | grep -qE '^Fidelity read-back: PASS([ (].*)?$'
+  grep -qE '^Fidelity read-back: PASS([ (].*)?$' <<<"$(git log -1 --format=%B "$1")"
 }
 own_files() {  # own_files <commit> <path...>: the files under the paths that the commit changes itself: a non-merge
   # commit against its parent, a merge only where its content is in none of its parents (the dense combined diff)
@@ -58,11 +60,11 @@ label_of() {  # label_of <commit>: the text of its Trusted-surface line (the lin
 }
 label_text_of() {  # label_text_of <commit>: that line with its continuation lines (up to a blank line or the next
   # `Key: value` line, such as `Fidelity read-back: PASS`), joined by spaces: the text the summary shows
-  git log -1 --format=%B "$1" | awk '
+  awk '
     !on && /^Trusted-surface: *[^ ]/ {on = 1; sub(/^Trusted-surface: */, ""); t = $0; next}
     on && (/^[[:space:]]*$/ || /^[A-Z][A-Za-z -]*: /) {exit}
     on {sub(/^[[:space:]]+/, ""); t = t " " $0}
-    END {print t}'
+    END {print t}' <<<"$(git log -1 --format=%B "$1")"
 }
 record() {  # record <commit...>: the summary table, one row per commit touching a trusted path; its protected
   # surfaces are the snapshots scripts/instance-spec-snapshot/<surface>.txt it changes (check.sh step 4)
@@ -100,8 +102,9 @@ check() {  # check <require_base: 0|1> [<base>]
   done
   mapfile -t statement < <({ paths_at HEAD readback_paths; ((!use_base)) || paths_at "$base" readback_paths; } |
     awk NF | LC_ALL=C sort -u)
+  local listed; listed="$(printf '%s\n' "${protected[@]}")"
   for p in "${statement[@]}"; do
-    printf '%s\n' "${protected[@]}" | grep -qxF -- "$p" ||
+    grep -qxF -- "$p" <<<"$listed" ||
       { err "readback_paths entry '$p' is not a trusted_paths entry"; return 1; }
   done
   echo "trusted paths: ${protected[*]}"
@@ -354,6 +357,16 @@ self_test() {
     git checkout -q --detach "$r0"; echo "s-$v" >Spec/A.lean; commit "Spec, read-back '$v'$L"$'\n'"Fidelity read-back: $v" >/dev/null
     expect pass "a read-back line 'Fidelity read-back: $v'" HEAD "$r0"
   done
+  # A match at the start of a text larger than a pipe's buffer (64 KiB) is found.
+  local long
+  long="$(printf '"Z/%0100d", ' {1..2000})"
+  git checkout -q --detach "$r0"; printf '[checks]\ntrusted_paths = ["Challenge.lean", %s]\nreadback_paths = ["Challenge.lean"]\n' \
+    "${long%, }" >scripts/boundaries.toml
+  echo c7 >Challenge.lean; commit "a long trusted_paths list$L$R" >/dev/null
+  expect pass "a readback_paths entry at the start of a long trusted_paths list" HEAD "$r0"
+  git checkout -q --detach "$r0"; echo s7 >Spec/A.lean  # the message on stdin: too long for an argument
+  git commit -q -a -F - <<<"Spec, read back$L$R"$'\n\n'"${long//, /$'\n'}"
+  expect pass "a read-back line at the start of a long commit message" HEAD "$r0"
   # No usable base: SKIP and pass (a workflow_dispatch run), unless --require-base (push-main.sh's origin/main..HEAD).
   out="$(git checkout -q --detach "$st"; GITHUB_STEP_SUMMARY='' bash "$script" "" 2>&1 || echo "exit $?")"
   if grep -qxF "SKIP review-boundary: no base (absent): nothing compared (pass)" <<<"$out" && ! grep -q '^exit' <<<"$out"

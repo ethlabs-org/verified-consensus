@@ -823,7 +823,7 @@ step_protected() {
   ((${#PROTECTED_MODULES[@]})) || { echo "  FAIL[config] the protected surface is empty"; return 1; }
   for f in scripts/instance-spec-snapshot/*.txt; do  # a committed snapshot of no configured surface: stale
     [[ -e "$f" ]] || continue
-    printf '%s\n' "${PROTECTED_SURFACES[@]}" | grep -qxF "$(basename "$f" .txt)" ||
+    grep -qxF "$(basename "$f" .txt)" <<<"$(printf '%s\n' "${PROTECTED_SURFACES[@]}")" ||
       { echo "  FAIL[config] $f: no such protected surface (remove the file)"; rc=1; }
   done
   mkdir -p "$WORK/instance-spec-snapshot"
