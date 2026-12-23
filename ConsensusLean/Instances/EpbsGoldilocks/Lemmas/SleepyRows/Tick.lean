@@ -153,7 +153,7 @@ private theorem latest_block (L : Local ep p) (hL : LateAt L) (B : Beacon p.n) :
 private theorem stamp_inv {c : Node × Time} :
     LocalInv (ep := ep) (p := p) AnyObj fun L => LateAt L ∧ stamp L = c where
   pending _ _ _ := trivial
-  step {L U} s h := by
+  step {L U _} s h := by
     have hs : stamp U = stamp L := by
       cases s with
       | message o m => exact Prod.ext (latest_message L h.1 m) rfl

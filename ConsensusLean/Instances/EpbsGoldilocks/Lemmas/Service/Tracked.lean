@@ -44,7 +44,7 @@ than the clock. -/
 theorem tracked_inv {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) :
     DutyInv (ep := ep) (p := p) AnyObj fun L => SlotBound L ∧ Tracked x L where
   own s h := ⟨slotBound_inv.own s h.1, by cases s <;> exact h.2⟩
-  step {L U} s h := by
+  step {L U _} s h := by
     classical
     refine ⟨slotBound_inv.step s h.1, ?_⟩
     cases s with

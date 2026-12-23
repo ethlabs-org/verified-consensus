@@ -96,7 +96,7 @@ drops one. -/
 private theorem treeWrapped_inv : DutyInv (ep := ep) (p := p) AnyObj TreeWrapped where
   pending _ _ _ := trivial
   own s h := by cases s <;> exact h
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | attestation o a =>
       exact h.of_sub (fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)

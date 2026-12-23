@@ -179,7 +179,7 @@ theorem OffersOk.of_eq {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
 /-- **Every step of the node keeps `OffersOk`**: a new offer comes from the seen bid object itself. -/
 private theorem offersOk_inv : DutyInv (ep := ep) (p := p) AnyObj OffersOk where
   pending _ _ _ := trivial
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | take o => exact h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl
     | message o m ho hm ha hb =>
@@ -197,7 +197,7 @@ private theorem offersOk_inv : DutyInv (ep := ep) (p := p) AnyObj OffersOk where
       obtain ⟨h1, h2⟩ := offers_onBlock (declared L d) B
       exact h.of_eq rfl (fun _ hx => hx) h2 h1
     | _ => exact h
-  own {L _} s h := by
+  own {L _ _ _} s h := by
     cases s with
     | tick t =>
       have ht := offers_tick (params L) (eraseState L.node.ac)

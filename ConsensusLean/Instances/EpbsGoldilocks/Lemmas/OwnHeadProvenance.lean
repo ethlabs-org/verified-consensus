@@ -270,7 +270,7 @@ HEAD. -/
 private theorem votedAt_inv {lo : Int} :
     LocalInv (ep := ep) (p := p) AnyObj fun L => VotedAt L lo where
   pending _ _ _ := trivial
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | message o m =>
       have hu := onMessage_queue (L := L) m h.2.2 h.2.1
@@ -508,7 +508,7 @@ private theorem onBlock_fresh {L : Local ep p} (B : Beacon p.n)
 private theorem fresh_inv (L : Local ep p) {lo : Int} :
     LocalInv AnyObj fun U => VotedAt U lo ∧ Fresh L U where
   pending _ _ _ := trivial
-  step {U _} s h := by
+  step {U _ _} s h := by
     refine ⟨votedAt_inv.step s h.1, ?_⟩
     cases s with
     | message o m => exact h.2.trans (onMessage_fresh (L := U) m h.1.2.1)

@@ -82,7 +82,7 @@ variable {k : Fin p.n} {I : NodeSt ep p hn → Prop}
 /-- The steps of the local state change the node state only by steps of `NodeStep`. -/
 theorem toDuty (h : NodeInv k I) : DutyInv (ep := ep) AnyObj fun L => L.key = k ∧ I L.node where
   pending _ _ _ := trivial
-  step {L _} s := by
+  step {L _ _} s := by
     rintro ⟨rfl, hI⟩
     cases s with
     | receipts r => exact ⟨rfl, h _ _ (.receipts L.node r) hI⟩
@@ -98,7 +98,7 @@ theorem toDuty (h : NodeInv k I) : DutyInv (ep := ep) AnyObj fun L => L.key = k 
       subst hs
       exact ⟨rfl, h _ _ (.block L.node L.time _ hB) hI⟩
     | _ => exact ⟨rfl, hI⟩
-  own {L _} s := by
+  own {L _ _ _} s := by
     rintro ⟨rfl, hI⟩
     cases s with
     | tick t => exact ⟨rfl, h _ _ (.call L.node t .tick nofun) hI⟩

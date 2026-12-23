@@ -33,8 +33,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] {E : Env V}
   (ρ : Model.Run (epbsFamily ep) E) (y : V)
 
 /-- `J nd R ℓ cs`: at the node `nd`, after releasing `R` and making the calls `ℓ` since `nd₀`, with
-the candidates `cs` still to be released. -/
-structure EventInd (nd₀ : EngineNode ep E)
+the candidates `cs` still to be released. The duties of `D` keep it. -/
+structure EventInd (D : Duty → Prop) (nd₀ : EngineNode ep E)
     (J : EngineNode ep E → List (Model.protoOf (epbsFamily ep) E).Object →
       List (LogEntry (params nd₀.st)) → List (Model.protoOf (epbsFamily ep) E).Object → Prop) :
     Prop where
@@ -43,17 +43,17 @@ structure EventInd (nd₀ : EngineNode ep E)
     (R ++ [c]) (ℓ ++ (recordOwnLog nd.st c
       (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d).2) cs
   skip : ∀ nd R ℓ c cs, Model.releasable nd.seen c = false → J nd R ℓ (c :: cs) → J nd R ℓ cs
-  act : ∀ nd R ℓ d, ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d) → J nd R ℓ [] →
+  act : ∀ nd R ℓ d, D d → J nd R ℓ [] →
     J ⟨(actLog nd.st d).1.1, nd.seen⟩ R (ℓ ++ (actLog nd.st d).2)
       (ρ.signedCandidate y d ((actLog nd.st d).1.2.map Wire.withRole))
   gossip : ∀ nd R ℓ t, J nd R ℓ [] →
     J nd R ℓ (Model.gossipCandidates (Model.protoOf (epbsFamily ep) E) nd.st t)
 
-variable {ρ y} {nd₀ : EngineNode ep E}
+variable {ρ y} {D : Duty → Prop} {nd₀ : EngineNode ep E}
   {J : EngineNode ep E → List (Model.protoOf (epbsFamily ep) E).Object →
     List (LogEntry (params nd₀.st)) → List (Model.protoOf (epbsFamily ep) E).Object → Prop}
 
-theorem EventInd.releaseAll (h : EventInd ρ y nd₀ J) (d : Option Duty) :
+theorem EventInd.releaseAll (h : EventInd ρ y D nd₀ J) (d : Option Duty) :
     ∀ cs nd R ℓ, J nd R ℓ cs → J (releaseAllLog ρ y d nd cs).1.1
       (R ++ (releaseAllLog ρ y d nd cs).1.2) (ℓ ++ (releaseAllLog ρ y d nd cs).2) [] := by
   intro cs
@@ -69,17 +69,18 @@ theorem EventInd.releaseAll (h : EventInd ρ y nd₀ J) (d : Option Duty) :
     · rename_i hb
       exact ih _ _ _ (h.skip nd R ℓ c cs (Bool.eq_false_iff.mpr hb) hJ)
 
-theorem EventInd.duty (h : EventInd ρ y nd₀ J) (d : Duty) {nd R ℓ} (hJ : J nd R ℓ []) :
+theorem EventInd.duty (h : EventInd ρ y D nd₀ J) {d : Duty} (hd : D d) {nd R ℓ}
+    (hJ : J nd R ℓ []) :
     J (dutyStepLog ρ y nd d).1.1 (R ++ (dutyStepLog ρ y nd d).1.2)
       (ℓ ++ (dutyStepLog ρ y nd d).2) [] := by
   unfold dutyStepLog
   dsimp only
   split
   · simpa only [List.append_assoc] using
-      h.releaseAll (some d) _ _ _ _ (h.act nd R ℓ d (by assumption) hJ)
+      h.releaseAll (some d) _ _ _ _ (h.act nd R ℓ d hd hJ)
   · simpa using hJ
 
-private theorem EventInd.duties (h : EventInd ρ y nd₀ J) (ds : List Duty) :
+theorem EventInd.duties (h : EventInd ρ y D nd₀ J) (ds : List Duty) (hds : ∀ d ∈ ds, D d) :
     ∀ (r : (EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) ×
         List (LogEntry (params nd₀.st))), J r.1.1 r.1.2 r.2 [] →
       let u := ds.foldl (fun (r : (EngineNode ep E ×
@@ -89,25 +90,30 @@ private theorem EventInd.duties (h : EventInd ρ y nd₀ J) (ds : List Duty) :
       J u.1.1 u.1.2 u.2 [] := by
   induction ds with
   | nil => exact fun _ h => h
-  | cons d ds ih => exact fun r hJ => ih _ (h.duty d hJ)
+  | cons d ds ih =>
+    exact fun r hJ => ih (fun d h => hds d (List.mem_cons_of_mem _ h)) _
+      (h.duty (hds d List.mem_cons_self) hJ)
 
 /-- **A tick** of an awake node carries the invariant from its clocked start to its end. -/
 theorem EventInd.tick {nd : EngineNode ep E} {t : Time} (hw : E.awake y t = true)
-    (h : EventInd ρ y nd J) (h₀ : J ⟨(Model.protoOf (epbsFamily ep) E).clock nd.st t
+    (h : EventInd ρ y D nd J) (hD : ∀ d ∈ (Model.protoOf (epbsFamily ep) E).duties t, D d)
+    (h₀ : J ⟨(Model.protoOf (epbsFamily ep) E).clock nd.st t
       (Model.mempool ρ.inbox y t), nd.seen⟩ [] [] []) :
     J (tickLog ρ nd y t).1.1 (tickLog ρ nd y t).1.2 (tickLog ρ nd y t).2 [] := by
   unfold tickLog
   dsimp only
   rw [ite_eq_left_of_eq_true _ _ (eq_true hw)]
-  exact h.releaseAll none _ _ _ _ (h.gossip _ _ _ t (h.duties _ ((_, []), []) h₀))
+  exact h.releaseAll none _ _ _ _ (h.gossip _ _ _ t (h.duties _ hD ((_, []), []) h₀))
 
 /-- **A delivery** carries the invariant from the node that queued the object to its end. -/
 theorem EventInd.deliver {nd : EngineNode ep E} {o : (Model.protoOf (epbsFamily ep) E).Object}
-    {t : Time} (h : EventInd ρ y nd J) (h₀ : J ⟨(Model.protoOf (epbsFamily ep) E).process nd.st o
+    {t : Time} (h : EventInd ρ y D nd J)
+    (hD : ∀ d ∈ (Model.protoOf (epbsFamily ep) E).deliverDuties t, D d)
+    (h₀ : J ⟨(Model.protoOf (epbsFamily ep) E).process nd.st o
       (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash o), nd.seen ++ [o]⟩ [] [] []) :
     J (deliverLog ρ nd y o t).1.1 (deliverLog ρ nd y o t).1.2 (deliverLog ρ nd y o t).2 [] := by
   unfold deliverLog
-  exact h.releaseAll none _ _ _ _ (h.gossip _ _ _ t (h.duties _ ((_, []), []) h₀))
+  exact h.releaseAll none _ _ _ _ (h.gossip _ _ _ t (h.duties _ hD ((_, []), []) h₀))
 
 end Engine
 
@@ -173,7 +179,7 @@ theorem Steps.retry (h : Steps L₀ Ok I) (s : Supplies Ok I) (k : Nat) :
       simpa only [List.append_assoc] using
         ih _ _ (h.release _ _ (h.ingest _ _ _ _ (.retry e.1) ho (h.pop L ℓ e hI)))
 
-private theorem foldLog_ind {α : Type}
+theorem foldLog_ind {α : Type}
     (f : Local ep p → α → Local ep p × List (LogEntry (params L₀))) (xs : List α)
     (hf : ∀ L ℓ, ∀ x ∈ xs, I L ℓ → I (f L x).1 (ℓ ++ (f L x).2)) {L : Local ep p}
     {ℓ : List (LogEntry (params L₀))} (hI : I L ℓ) :
@@ -239,7 +245,7 @@ theorem digestsOk_iff : DigestsOk ρ Ok ↔ ∀ o x : (Model.protoOf (epbsFamily
     x ∈ o.parts → Ok x (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash o) := Iff.rfl
 
 theorem Steps.eventInd (h : Steps nd₀.st Ok I) (s : Supplies Ok I) (hd : DigestsOk ρ Ok) :
-    EventInd ρ y nd₀ fun nd _ ℓ _ => I nd.st ℓ where
+    EventInd ρ y (fun _ => True) nd₀ fun nd _ ℓ _ => I nd.st ℓ where
   record _ _ _ c _ d hI := h.recordOwn s d
     (hd c c (by obtain ⟨a, m, cs⟩ := c; exact List.mem_cons_self)) hI
   skip _ _ _ _ _ _ hI := hI
@@ -256,6 +262,58 @@ open Family Wire CallLog
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
+/-- What the log and the next cut are, by the kind of the event. -/
+theorem CallLog.next_cut_cases {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
+    {I : Local ep (Model.pubOf r.1) → List (LogEntry (params (Reads.atCut r y k))) → Prop}
+    (same : I (Reads.atCut r y k) [])
+    (tick : ∀ t, r.2.events[k]? = some (.tick y t) →
+      I (tickLog r.2 (r.2.stateBefore k y) y t).1.1.st (tickLog r.2 (r.2.stateBefore k y) y t).2)
+    (deliver : ∀ o t, r.2.events[k]? = some (.deliver y o t) →
+      I (deliverLog r.2 (r.2.stateBefore k y) y o t).1.1.st
+        (deliverLog r.2 (r.2.stateBefore k y) y o t).2)
+    (restart : ∀ t, r.2.events[k]? = some (.restart y t) →
+      I (restartLog r.2 (r.2.stateBefore k y) y t).1.st
+        (restartLog r.2 (r.2.stateBefore k y) y t).2) :
+    I (Reads.atCut r y (k + 1)) (eventLog r y k) := by
+  unfold Reads.atCut eventLog at *
+  cases he : r.2.events[k]? with
+  | none =>
+    have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
+      simp [Model.Run.stateBefore, List.take_add_one, he]
+    rw [hw]
+    exact same
+  | some e =>
+    rw [r.2.stateBefore_succ he]
+    cases e with
+    | tick v t =>
+      by_cases hy : y = v
+      · subst hy
+        simp only [Model.Run.step, Function.update_self, ite_true]
+        rw [← tickLog_state]
+        exact tick t he
+      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using same
+    | deliver v o t =>
+      by_cases hy : y = v
+      · subst hy
+        simp only [Model.Run.step, Function.update_self, ite_true]
+        rw [← deliverLog_state]
+        exact deliver o t he
+      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using same
+    | restart v t =>
+      by_cases hy : y = v
+      · subst hy
+        simp only [Model.Run.step, Function.update_self, ite_true]
+        exact restart t he
+      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using same
+
+omit [DecidableEq V] in
+theorem CallLog.tickLog_of_asleep {E : Env V} {ρ : Model.Run (epbsFamily ep) E}
+    {nd : EngineNode ep E} {y : V} {t : Time} (h : ¬ E.awake y t = true) : tickLog ρ nd y t =
+      ((⟨(Model.protoOf (epbsFamily ep) E).clock nd.st t (Model.mempool ρ.inbox y t), nd.seen⟩,
+        []), []) := by
+  unfold tickLog
+  rw [ite_eq_right_of_eq_false _ _ (eq_false h)]
+
 /-- **From cut to cut.** An invariant that the handler steps keep, and that survives the updates
 which start a tick, a delivery and a restart, holds at the next cut with the calls of the event. -/
 theorem CallLog.Steps.next_cut {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
@@ -269,41 +327,14 @@ theorem CallLog.Steps.next_cut {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
     (restart : ∀ t, I (restartLog r.2 (r.2.stateBefore k y) y t).1.st
       (restartLog r.2 (r.2.stateBefore k y) y t).2) :
     I (Reads.atCut r y (k + 1)) (eventLog r y k) := by
-  have hind : EventInd r.2 y (r.2.stateBefore k y) fun nd _ ℓ _ => I nd.st ℓ := h.eventInd s hd
-  unfold Reads.atCut eventLog at *
-  cases he : r.2.events[k]? with
-  | none =>
-    have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-      simp [Model.Run.stateBefore, List.take_add_one, he]
-    rw [hw]
-    exact hI
-  | some e =>
-    rw [r.2.stateBefore_succ he]
-    cases e with
-    | tick v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← tickLog_state]
-        by_cases hw : r.1.awake y t = true
-        · exact hind.tick hw (clock t _)
-        · unfold tickLog
-          rw [ite_eq_right_of_eq_false _ _ (eq_false hw)]
-          exact clock t _
-      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using hI
-    | deliver v o t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← deliverLog_state]
-        exact hind.deliver (deliver o)
-      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using hI
-    | restart v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        exact restart t
-      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using hI
+  have hind : EventInd r.2 y _ (r.2.stateBefore k y) fun nd _ ℓ _ => I nd.st ℓ :=
+    h.eventInd s hd
+  refine next_cut_cases (r := r) (I := I) hI (fun t _ => ?_) (fun o _ _ => hind.deliver (fun _ _ => trivial)
+    (deliver o)) fun t _ => restart t
+  by_cases hw : r.1.awake y t = true
+  · exact hind.tick hw (fun _ _ => trivial) (clock t _)
+  · rw [tickLog_of_asleep hw]
+    exact clock t _
 
 end Consensus.EpbsGoldilocks
 

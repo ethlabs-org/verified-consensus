@@ -62,12 +62,12 @@ theorem roles_publish (L : Local ep p) (o) (r) :
 private theorem roles_inv (R : (Nat → Bool) × (Nat → Bool)) :
     DutyInv (ep := ep) (p := p) AnyObj fun L => roles L = R where
   pending _ _ _ := trivial
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | message o m => exact (transition_onMessage_roles L m).trans h
     | block o ds B d => exact (transition_onBlock_roles (declared L d) B).trans h
     | _ => exact h
-  own {L _} s h := by
+  own {L _ _ _} s h := by
     cases s with
     | tick t => exact (acCall_roles L L.node t .tick).trans h
     | proposal => exact (acCall_roles L L.node L.time .proposal).trans h

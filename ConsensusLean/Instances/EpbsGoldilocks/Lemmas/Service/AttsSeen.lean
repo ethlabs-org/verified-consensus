@@ -78,7 +78,7 @@ itself, or from an accepted item's checked payload. -/
 private theorem attsSeen_inv : DutyInv (ep := ep) (p := p) AnyObj AttsSeen where
   pending _ _ _ := trivial
   own s h := by cases s <;> exact h
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | take o => exact h.of_eq (fun _ hx => List.mem_cons_of_mem _ hx) rfl
     | attestation o a ho hm ha hw hb =>

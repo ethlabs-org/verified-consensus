@@ -286,7 +286,7 @@ private theorem SamplesAtTime.trans {L U W : Family.Local ep p}
 /-- Every step of handling an object keeps the observations, and stamps a new one now. -/
 private theorem samples_inv (L : Family.Local ep p) : LocalInv AnyObj (SamplesAtTime L) where
   pending _ _ _ := trivial
-  step {U _} s h := by
+  step {U _ _} s h := by
     cases s with
     | message o m => exact h.trans ⟨samples_onMessage U m, rfl⟩
     | block o ds B d => exact h.trans (.of_eq (samples_onBlock (Family.declared U d) B).symm rfl)
@@ -491,7 +491,7 @@ private theorem NoProposerAppend.onBlock (L : Family.Local ep p) (B : Beacon p.n
 private theorem noProposerAppend_inv (L : Family.Local ep p) :
     LocalInv AnyObj (NoProposerAppend L) where
   pending _ _ _ := trivial
-  step {U _} s h := by
+  step {U _ _} s h := by
     cases s with
     | message o m => exact h.trans (NoProposerAppend.onMessage U m)
     | block o ds B d => exact h.trans (NoProposerAppend.onBlock (Family.declared U d) B)

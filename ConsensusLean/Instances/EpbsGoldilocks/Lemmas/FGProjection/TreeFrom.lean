@@ -112,7 +112,7 @@ private theorem treeFrom_inv : DutyInv (ep := ep) (fun _ ds => DigestsOk hash ds
     (TreeFrom hn hash) where
   pending h e he := h.2 e (List.mem_append_left _ he)
   own s h := by cases s <;> exact h
-  step {L _} s h := by
+  step {L _ _} s h := by
     classical
     have sub {pd} (hs : pd ⊆ L.pending) : pd ++ L.inbox ⊆ L.pending ++ L.inbox := fun e he =>
       (List.mem_append.mp he).elim (List.mem_append_left _ <| hs ·) (List.mem_append_right _)

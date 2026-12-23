@@ -697,7 +697,7 @@ private theorem onBlock_savedRow (L : Local ep p) (B : Beacon p.n) :
 private theorem savedRow_inv {R} :
     LocalInv (ep := ep) (p := p) AnyObj fun L => savedRow s L = R where
   pending _ _ _ := trivial
-  step {L _} t h := by
+  step {L _ _} t h := by
     cases t with
     | message o m => exact (onMessage_savedRow s L m).trans h
     | block o ds B d => exact (onBlock_savedRow s (declared L d) B).trans h

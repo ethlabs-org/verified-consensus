@@ -511,7 +511,7 @@ private def recOf (L : Local ep p) := L.node.record
 private theorem record_inv {R : FG.Record} :
     LocalInv (ep := ep) (p := p) AnyObj fun L => recOf L = R where
   pending _ _ _ := trivial
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | block o ds B d => exact (onBlock_record L.key (declared L d).node L.time B).trans h
     | _ => exact h

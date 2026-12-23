@@ -85,7 +85,7 @@ private def lockClock (L : Local ep p) : List Lock × Time := (L.node.ac.locks, 
 private theorem late_locks_inv {c : List Lock × Time} : LocalInv (ep := ep) (p := p) AnyObj fun L =>
     (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time ∧ lockClock L = c where
   pending _ _ _ := trivial
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | message o m => exact ⟨h.1, (Prod.ext (late_message_locks L.node L.key m h.1) rfl).trans h.2⟩
     | block o ds B d =>

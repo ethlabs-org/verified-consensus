@@ -1,7 +1,9 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
@@ -18,75 +20,98 @@ recorded. `NodeStep` projects the steps to the node's stores, and `LogStep` to i
 
 namespace Consensus.EpbsGoldilocks
 
-open Family Wire
+open Family Wire CallLog
 
 variable {ep : EpbsParams} {p : Model.Public}
 
 open Classical in
-/-- **One step of handling objects.** `Ok` holds of every object that a step defers or takes, with
-the digests it comes with. -/
+/-- **One step of handling objects**, with the calls it logs. `Ok` holds of every object that a
+step defers or takes, with the digests it comes with. -/
 inductive LocalStep (Ok : Object p.n → List (Item p.n × Nat) → Prop) :
-    Local ep p → Local ep p → Prop
+    (L _U : Local ep p) → List (LogEntry (params L)) → Prop
   /-- A change of the payment and release records only. -/
   | quiet (L) (certificates reservations released offered releaseChecks) :
-      LocalStep Ok L {L with certificates, reservations, released, offered, releaseChecks}
+      LocalStep Ok L {L with certificates, reservations, released, offered, releaseChecks} []
   /-- Proposal receipts are noted without a call. -/
   | receipts (L) (r : List (Nat × Nat)) :
-      LocalStep Ok L {L with node := {L.node with ac := {L.node.ac with proposalReceipts := r}}}
+      LocalStep Ok L {L with node := {L.node with ac := {L.node.ac with proposalReceipts := r}}} []
   /-- An object with a missing dependency is deferred. -/
   | defer (L) (o ds pd) (ho : Ok o ds) (h : ¬ Dropped L o)
-      (hpd : ∀ e, e ∈ pd ↔ e ∈ L.pending ∨ e = (o, ds)) : LocalStep Ok L {L with pending := pd}
+      (hpd : ∀ e, e ∈ pd ↔ e ∈ L.pending ∨ e = (o, ds)) : LocalStep Ok L {L with pending := pd} []
   /-- A deferred object leaves its queue unhandled: it is known, a wrapper, or of a future slot. -/
-  | drop (L) (e) (h : Dropped L e.1) : LocalStep Ok L {L with pending := L.pending.erase e}
+  | drop (L) (e) (h : Dropped L e.1) : LocalStep Ok L {L with pending := L.pending.erase e} []
   /-- An object is marked seen. It may come from the queue. -/
   | take (L) (o ds pd) (ho : Ok o ds) (h : ¬ Dropped L o) (hpd : pd ⊆ L.pending)
       (keep : ∀ e ∈ L.pending, e ∈ pd ∨ e.1 = o) :
-      LocalStep Ok L {L with seen := o :: L.seen, pending := pd}
+      LocalStep Ok L {L with seen := o :: L.seen, pending := pd} []
   /-- A seen object may be relayed. -/
-  | relay (L) (o) (r : Relayed L o) (ho : o ∈ L.seen) : LocalStep Ok L {L with relay := r}
+  | relay (L) (o) (r : Relayed L o) (ho : o ∈ L.seen) : LocalStep Ok L {L with relay := r} []
   /-- The call of the message of a seen object. -/
   | message (L) (o m) (ho : o ∈ L.seen) (hm : o.msg = .data (.ac m)) (ha : authentic o m)
-      (hc : o.carried = []) :
+      (hc : o.carried = []) (hf : ¬ futureSlot L o) (g) :
       LocalStep Ok L (publish L (some o) (Goldilocks.Node.onMessage L.key L.node L.time m))
+        (entries L g (Goldilocks.Node.onMessage L.key L.node L.time m))
   /-- The call of the attestation of a seen object. -/
   | attestation (L) (o a) (ho : o ∈ L.seen) (hm : o.msg = .data (.fg a))
-      (ha : o.auth = .signed a.val .fg) (hw : a.WellFormed) (hc : o.carried = []) :
+      (ha : o.auth = .signed a.val .fg) (hw : a.WellFormed) (hc : o.carried = []) (g) :
       LocalStep Ok L {L with node := {L.node with fg := L.node.fg.onAttestation a}}
+        (entries L g (Goldilocks.Node.onAttestation L.node a))
   /-- The call of the block of a seen object, whose declaration is installed first. -/
   | block (L) (o ds B d) (ho : o ∈ L.seen) (hds : Ok o ds) (hB : Carries L o ds B d)
-      (hr : ¬ missingDependency L o) (hs : ¬ (params L).slot L.time < B.slot) :
+      (hr : ¬ missingDependency L o) (hs : ¬ (params L).slot L.time < B.slot) (g) :
       LocalStep Ok L (publish (declared L d) (some o)
         (Goldilocks.Node.onBlock L.key (declared L d).node L.time B))
+        (entries (declared L d) g (Goldilocks.Node.onBlock L.key (declared L d).node L.time B))
   /-- An own envelope is queued. -/
   | envelope (L) (e : Envelope p.n) :
-      LocalStep Ok L {L with outbox := L.outbox ++ [(.data (.ac (.envelope e)), [])]}
+      LocalStep Ok L {L with outbox := L.outbox ++ [(.data (.ac (.envelope e)), [])]} []
 
-/-- **One step of an own duty.** -/
-inductive OwnStep : Local ep p → Local ep p → Prop
+/-- **One step of an own duty**, with the call it logs. -/
+inductive OwnStep : (L _U : Local ep p) → Duty → List (LogEntry (params L)) → Prop
   | tick (L) (t : Time) : OwnStep L (publish L none
       ((Goldilocks.Node.acCall L.key L.node t .tick).1,
+        [(Goldilocks.Node.acCall L.key L.node t .tick).2])) (.tick t)
+      (entries L (.duty (.tick t)) ((Goldilocks.Node.acCall L.key L.node t .tick).1,
         [(Goldilocks.Node.acCall L.key L.node t .tick).2]))
-  | proposal (L) : OwnStep L {L with node := (Goldilocks.Node.acProposal L.node L.time).1}
-  | toFG (L) : OwnStep L {L with node := (Goldilocks.Node.acToFG L.node L.time).1}
-  | record (L) (r : Goldilocks.FG.Record) : OwnStep L {L with node := {L.node with record := r}}
-  | offer (L) (l : List (Bid p.n × Nat)) : OwnStep L {L with offered := l}
+  | proposal (L) (s) : OwnStep L {L with node := (Goldilocks.Node.acProposal L.node L.time).1}
+      (.propose s) (entries L (.duty (.propose s)) ((Goldilocks.Node.acProposal L.node L.time).1,
+        [(Goldilocks.Node.acProposal L.node L.time).2.1]))
+  | toFG (L) : OwnStep L {L with node := (Goldilocks.Node.acToFG L.node L.time).1} .attest
+      (entries L (.duty .attest) ((Goldilocks.Node.acToFG L.node L.time).1,
+        [(Goldilocks.Node.acToFG L.node L.time).2.1]))
+  /-- The attestation for the reported block `B`, if the signing record allows one. -/
+  | record (L) (r : Goldilocks.FG.Record) (B)
+      (h : r = ((L.node.fg.attest L.node.record L.key B).map Prod.snd).getD L.node.record) :
+      OwnStep L {L with node := {L.node with record := r}} .attest [⟨.duty .attest,
+        .fg (.attest B ((L.node.fg.attest L.node.record L.key B).map Prod.fst)), L.node.ac,
+        L.node.ac⟩]
+  | offer (L) (l : List (Bid p.n × Nat)) (s) : OwnStep L {L with offered := l} (.offer s) []
+
+/-- Every step of handling keeps `I`, a property of the local state and of the calls logged since
+`L₀`, and `I` gives `Ok` for the deferred objects. -/
+structure LogInv (L₀ : Local ep p) (Ok : Object p.n → List (Item p.n × Nat) → Prop)
+    (I : Local ep p → List (LogEntry (params L₀)) → Prop) : Prop where
+  step : ∀ {L U : Local ep p} {ℓ : List (LogEntry (params L₀))} {ℓ' : List (LogEntry (params L))},
+    LocalStep Ok L U ℓ' → I L ℓ → I U (ℓ ++ ℓ')
+  pending : ∀ {L : Local ep p} {ℓ}, I L ℓ → ∀ e ∈ L.pending, Ok e.1 e.2
 
 /-- Every step of handling keeps `I`, and `I` gives `Ok` for the deferred objects. -/
 structure LocalInv (Ok : Object p.n → List (Item p.n × Nat) → Prop) (I : Local ep p → Prop) :
     Prop where
-  step : ∀ {L U}, LocalStep Ok L U → I L → I U
+  step : ∀ {L U ℓ}, LocalStep Ok L U ℓ → I L → I U
   pending : ∀ {L}, I L → ∀ e ∈ L.pending, Ok e.1 e.2
 
 /-- No condition on the handled objects. -/
 abbrev AnyObj (_ : Object p.n) (_ : List (Item p.n × Nat)) : Prop := True
 
-namespace LocalInv
+namespace LogInv
 
-variable {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
+variable {L₀ : Local ep p} {Ok : Object p.n → List (Item p.n × Nat) → Prop}
+  {I : Local ep p → List (LogEntry (params L₀)) → Prop}
 
-theorem and {I' : Local ep p → Prop} (h : LocalInv Ok I) (h' : LocalInv Ok I') :
-    LocalInv Ok fun L => I L ∧ I' L :=
-  ⟨fun s hL => ⟨h.step s hL.1, h'.step s hL.2⟩, fun hL => h.pending hL.1⟩
+/-- A step that logs nothing. -/
+theorem quiet (h : LogInv L₀ Ok I) {L U : Local ep p} {ℓ} (s : LocalStep Ok L U [])
+    (hL : I L ℓ) : I U ℓ := List.append_nil ℓ ▸ h.step (L := L) s hL
 
 private theorem missingDependency_queues (L : Local ep p) (q q') (l) (o : Object p.n) :
     missingDependency {L with pending := q, seen := l} o ↔
@@ -96,80 +121,128 @@ private theorem missingDependency_queues (L : Local ep p) (q q') (l) (o : Object
     cases L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) <;> exact id
 
 /-- `o` is handled at `L`, or at `L` without the entry of `o` that a retry takes. -/
-private theorem handle (h : LocalInv Ok I) {L : Local ep p} (hL : I L) {o : Object p.n}
-    {ds : List (Item p.n × Nat)} (ho : Ok o ds) (pd : List (Object p.n × List (Item p.n × Nat)))
+private theorem handle (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (g) (ho : Ok o ds)
+    (pd : List (Object p.n × List (Item p.n × Nat)))
     (hpd : pd ⊆ L.pending) (keep : ∀ e ∈ L.pending, e ∈ pd ∨ e.1 = o)
-    (drop : Dropped L o → I {L with pending := pd})
+    (drop : Dropped L o → I {L with pending := pd} ℓ)
     (defer : ¬ Dropped L o → missingDependency {L with pending := pd} o → ∀ pd',
-      (∀ e, e ∈ pd' ↔ e ∈ pd ∨ e = (o, ds)) → I {L with pending := pd'}) :
-    I (Family.ingest {L with pending := pd} o ds) := by
+      (∀ e, e ∈ pd' ↔ e ∈ pd ∨ e = (o, ds)) → I {L with pending := pd'} ℓ) :
+    I (ingestLog {L with pending := pd} o ds g).1
+      (ℓ ++ (ingestLog {L with pending := pd} o ds g).2) := by
   let S : Local ep p := {L with seen := o :: L.seen, pending := pd}
-  have hS (hp : Passed {L with pending := pd} o) : I S :=
-    h.step (.take L o ds pd ho (fun hd => hd.elim hp.wrapper (·.elim hp.fresh hp.slot)) hpd keep) hL
-  have hR (hp : Passed {L with pending := pd} o) (r : Relayed L o) : I {S with relay := r} :=
-    h.step (.relay S o r List.mem_cons_self) (hS hp)
+  have hS (hp : Passed {L with pending := pd} o) : I S ℓ :=
+    h.quiet (.take L o ds pd ho (fun hd => hd.elim hp.wrapper (·.elim hp.fresh hp.slot)) hpd keep)
+      hL
+  have hR (hp : Passed {L with pending := pd} o) (r : Relayed L o) : I {S with relay := r} ℓ :=
+    h.quiet (.relay S o r List.mem_cons_self) (hS hp)
   have ho' : o ∈ S.seen := List.mem_cons_self
-  rw [← CallLog.ingestLog_state _ o ds .restart]
-  refine CallLog.ingestLog_cases (Q := fun U _ => I U) drop defer (fun hp => hR hp.toPassed)
+  refine ingestLog_cases (Q := fun U ℓ' => I U (ℓ ++ ℓ'))
+    (fun hd => (List.append_nil ℓ).symm ▸ drop hd)
+    (fun hd hm pd' h' => (List.append_nil ℓ).symm ▸ defer hd hm pd' h')
+    (fun hp r => (List.append_nil ℓ).symm ▸ hR hp.toPassed r)
     (fun hp m hm ha hc r =>
-      h.step (.message {S with relay := r} o m ho' hm ha hc) (hR hp r))
+      h.step (.message {S with relay := r} o m ho' hm ha hc hp.slot g) (hR hp r))
     (fun hp a hm ha hw hc r =>
-      h.step (.attestation {S with relay := r} o a ho' hm ha hw hc) (hR hp r))
+      h.step (L := {S with relay := r}) (.attestation {S with relay := r} o a ho' hm ha hw hc g) (hR hp r))
     (fun hp B d hB hs r c v => ?_)
-  · let U := Family.publish (declared S d) (some o)
-      (Goldilocks.Node.onBlock L.key (declared S d).node L.time B)
-    have hU : I U := h.step (.block S o ds B d ho' ho hB
-      (fun hm => hp.ready ((missingDependency_queues L _ _ _ o).mp hm)) hs) (hS hp)
-    exact h.step (.quiet {U with relay := r} c v U.released U.offered U.releaseChecks)
-      (h.step (.relay U o r ho') hU)
+  let U := Family.publish (declared S d) (some o)
+    (Goldilocks.Node.onBlock L.key (declared S d).node L.time B)
+  exact h.quiet (.quiet {U with relay := r} c v U.released U.offered U.releaseChecks)
+    (h.quiet (.relay U o r ho') (h.step (L := S) (.block S o ds B d ho' ho hB
+      (fun hm => hp.ready ((missingDependency_queues L _ _ _ o).mp hm)) hs g) (hS hp)))
 
-theorem ingest (h : LocalInv Ok I) {L : Local ep p} (hL : I L) {o : Object p.n}
-    {ds : List (Item p.n × Nat)} (ho : Ok o ds) : I (Family.ingest L o ds) :=
-  h.handle hL ho L.pending (List.Subset.refl _) (fun _ he => .inl he) (fun _ => hL)
-    fun hd _ pd hpd => h.step (.defer L o ds pd ho hd hpd) hL
+theorem ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (g) (ho : Ok o ds) :
+    I (ingestLog L o ds g).1 (ℓ ++ (ingestLog L o ds g).2) :=
+  h.handle hL g ho L.pending (List.Subset.refl _) (fun _ he => .inl he) (fun _ => hL)
+    fun hd _ pd hpd => h.quiet (.defer L o ds pd ho hd hpd) hL
 
-theorem release (h : LocalInv Ok I) {L : Local ep p} (hL : I L) : I (Family.release L) := by
+theorem release (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) :
+    I (Family.release L) ℓ := by
   unfold Family.release
   dsimp only
   split
-  · exact h.step (.quiet L _ _ _ _ _) hL
-  · exact h.step (.quiet {L with outbox := _} _ _ _ _ _) (h.step (.envelope L _) hL)
+  · exact h.quiet (.quiet L _ _ _ _ _) hL
+  · exact h.quiet (.quiet {L with outbox := _} _ _ _ _ _) (h.quiet (.envelope L _) hL)
 
-theorem retry (h : LocalInv Ok I) (n : Nat) {L : Local ep p} (hL : I L) :
-    I (Family.retry n L) := by
+theorem retry (h : LogInv L₀ Ok I) (n : Nat) {L : Local ep p} {ℓ} (hL : I L ℓ) :
+    I (retryLog n L).1 (ℓ ++ (retryLog n L).2) := by
   classical
-  induction n generalizing L with
-  | zero => exact hL
+  induction n generalizing L ℓ with
+  | zero => exact (List.append_nil ℓ).symm ▸ hL
   | succ n ih =>
-    unfold Family.retry
+    unfold retryLog
     split
-    · exact hL
+    · exact (List.append_nil ℓ).symm ▸ hL
     · rename_i e he
       have hm : ¬ missingDependency L e.1 := by simpa using List.find?_some he
-      refine ih (h.release (h.handle hL (h.pending hL e (List.mem_of_find?_eq_some he)) _
-        List.erase_subset (fun x hx => ?_) (fun hd => h.step (.drop L e hd) hL)
+      simp only [← List.append_assoc]
+      refine ih (h.release (h.handle hL _ (h.pending hL e (List.mem_of_find?_eq_some he)) _
+        List.erase_subset (fun x hx => ?_) (fun hd => h.quiet (.drop L e hd) hL)
         fun _ hm' => (hm ((missingDependency_queues L _ _ _ e.1).mp hm')).elim))
       by_cases hxe : x = e
       · exact .inr (hxe ▸ rfl)
       · exact .inl ((List.mem_erase_of_ne hxe).mpr hx)
 
-theorem note (h : LocalInv Ok I) {L : Local ep p} (hL : I L) (os : List (Object p.n))
-    (ds : List (Item p.n × Nat)) : I (noteProposals L os ds) := h.step (.receipts L _) hL
+theorem note (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) (os : List (Object p.n))
+    (ds : List (Item p.n × Nat)) : I (noteProposals L os ds) ℓ := h.quiet (.receipts L _) hL
 
-theorem process (h : LocalInv Ok I) {L : Local ep p} (hL : I L) {o : Object p.n}
-    {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.process L o ds) := by
-  unfold Family.process
-  exact List.foldlRecOn (motive := I) _ _ (h.note hL o.parts ds)
-    fun _ hU x hx => h.retry _ (h.release (h.ingest hU (ho x (List.mem_reverse.mp hx))))
+theorem process (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (g) (ho : ∀ x ∈ o.parts, Ok x ds) :
+    I (processLog L o ds g).1 (ℓ ++ (processLog L o ds g).2) := by
+  unfold processLog
+  refine foldLog_ind _ _ (fun U ℓ x hx hU => ?_) (h.note hL o.parts ds)
+  simpa only [List.append_assoc] using
+    h.retry _ (h.release (h.ingest hU g (ho x (List.mem_reverse.mp hx))))
 
 /-- **Recording an own object keeps the invariant.** -/
-theorem recordOwn (h : LocalInv Ok I) {L : Local ep p} (hL : I L) {o : Object p.n}
+theorem recordOwn (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (d) (ho : Ok o ds) :
+    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) (h.ingest (h.note hL [o] ds) _ ho)
+    (fun _ _ => h.release) fun n _ _ hU => by
+      simpa only [List.append_assoc] using h.retry n hU
+
+end LogInv
+
+namespace LocalInv
+
+variable {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
+
+theorem and {I' : Local ep p → Prop} (h : LocalInv Ok I) (h' : LocalInv Ok I') :
+    LocalInv Ok fun L => I L ∧ I' L :=
+  ⟨fun s hL => ⟨h.step s hL.1, h'.step s hL.2⟩, fun hL => h.pending hL.1⟩
+
+private theorem toLog (h : LocalInv Ok I) (L₀ : Local ep p) : LogInv L₀ Ok fun L _ => I L :=
+  ⟨h.step, h.pending⟩
+
+variable {L : Local ep p}
+
+theorem ingest (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (ho : Ok o ds) : I (Family.ingest L o ds) :=
+  ingestLog_state L o ds .restart ▸ (h.toLog L).ingest (ℓ := []) hL .restart ho
+
+theorem release (h : LocalInv Ok I) (hL : I L) : I (Family.release L) :=
+  (h.toLog L).release (ℓ := []) hL
+
+theorem retry (h : LocalInv Ok I) (n : Nat) (hL : I L) : I (Family.retry n L) :=
+  retryLog_state n L ▸ (h.toLog L).retry (ℓ := []) n hL
+
+theorem note (h : LocalInv Ok I) (hL : I L) (os : List (Object p.n))
+    (ds : List (Item p.n × Nat)) : I (noteProposals L os ds) := h.step (.receipts L _) hL
+
+theorem process (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.process L o ds) :=
+  processLog_state L o ds .restart ▸ (h.toLog L).process (ℓ := []) hL .restart ho
+
+/-- **Recording an own object keeps the invariant.** -/
+theorem recordOwn (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
     {ds : List (Item p.n × Nat)} (ho : Ok o ds) : I (Family.recordOwn L o ds) :=
-  recordOwn_ind (h.ingest (h.note hL [o] ds) ho) (fun _ => h.release) fun n _ => h.retry n
+  recordOwnLog_state L o ds none ▸ (h.toLog L).recordOwn (ℓ := []) hL none ho
 
 /-- The objects of the inbox are processed at the clock of the receive duty. -/
-theorem receive (h : LocalInv Ok I) {L : Local ep p}
-    {inbox : List (Object p.n × List (Item p.n × Nat))} (hL : I L)
+theorem receive (h : LocalInv Ok I) {inbox : List (Object p.n × List (Item p.n × Nat))} (hL : I L)
     (ho : ∀ e ∈ inbox, ∀ x ∈ e.1.parts, Ok x e.2) :
     I (inbox.foldl (fun u e => Family.process u e.1 e.2) L) :=
   List.foldlRecOn (motive := I) _ _ hL fun _ hU e he => h.process hU (ho e he)
@@ -186,23 +259,45 @@ theorem own_carried {L : Local ep p} {d : Duty} (hd : (∃ s, d = .offer s) ∨ 
   rcases hd with ⟨s, rfl⟩ | rfl <;> unfold Family.act <;> dsimp only <;> repeat' split
   all_goals simp
 
+private theorem ownDutyLog {L₀ : Local ep p} {I : Local ep p → List (LogEntry (params L₀)) → Prop}
+    {d : Duty} (own : ∀ {L U : Local ep p} {ℓ : List (LogEntry (params L₀))}
+      {ℓ' : List (LogEntry (params L))}, OwnStep L U d ℓ' → I L ℓ → I U (ℓ ++ ℓ'))
+    {L : Local ep p} {ℓ} (hL : I L ℓ) (hd : OwnDuty d) :
+    I (actLog L d).1.1 (ℓ ++ (actLog L d).2) := by
+  classical
+  have h₀ : I L (ℓ ++ []) := (List.append_nil ℓ).symm ▸ hL
+  rcases hd with ⟨s, rfl⟩ | ⟨s, rfl⟩ | rfl
+  · have := own (.proposal L s) hL
+    simp only [actLog]
+    split <;> exact this
+  · simp only [actLog, Family.act]
+    split
+    · exact own (.offer L _ s) hL
+    · exact h₀
+  · let M := {L with node := (Goldilocks.Node.acToFG L.node L.time).1}
+    have hF := own (.toFG L) hL
+    simp only [actLog]
+    split
+    · exact h₀
+    split
+    · exact hF
+    rename_i B _
+    split <;> rename_i ha <;> rw [← List.append_assoc]
+    · exact own (L := M) (.record M M.node.record B (by erw [ha]; rfl)) hF
+    · exact own (L := M) (.record M _ B (by erw [ha]; rfl)) hF
+
 /-- An invariant that the steps of the own duties keep too. -/
 structure DutyInv (Ok : Object p.n → List (Item p.n × Nat) → Prop) (I : Local ep p → Prop) : Prop
     extends LocalInv Ok I where
-  own : ∀ {L U}, OwnStep L U → I L → I U
+  own : ∀ {L U d ℓ}, OwnStep L U d ℓ → I L → I U
 
 namespace DutyInv
 
 variable {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
 
 theorem ownDuty (h : DutyInv Ok I) {L : Local ep p} (hL : I L) {d : Duty} (hd : OwnDuty d) :
-    I (Family.act L d).1 := by
-  classical
-  have hP := h.own (.proposal L) hL
-  have hF := h.own (.toFG L) hL
-  rcases hd with ⟨s, rfl⟩ | ⟨s, rfl⟩ | rfl <;> unfold Family.act <;> dsimp only <;> repeat' split
-  all_goals first
-    | exact hL | exact hP | exact hF | exact h.own (.offer L _) hL | exact h.own (.record _ _) hF
+    I (Family.act L d).1 :=
+  actLog_state L d ▸ ownDutyLog (L₀ := L) (I := fun L _ => I L) (ℓ := []) h.own hL hd
 
 /-- **A duty** drains the outbox and the forwards of a state with the invariant, or it handles no
 object and keeps the invariant. A receive duty first sets the clock and takes the inbox. -/
@@ -234,6 +329,155 @@ theorem act_state (h : DutyInv Ok I) (drain : ∀ U, I U → I {U with outbox :=
 
 end DutyInv
 
+/-- A logged invariant that the duties of `D` keep too. -/
+structure LogDutyInv (L₀ : Local ep p) (D : Duty → Prop)
+    (Ok : Object p.n → List (Item p.n × Nat) → Prop)
+    (I : Local ep p → List (LogEntry (params L₀)) → Prop) : Prop extends LogInv L₀ Ok I where
+  own : ∀ {L U : Local ep p} {d} {ℓ : List (LogEntry (params L₀))}
+    {ℓ' : List (LogEntry (params L))}, OwnStep L U d ℓ' → D d → I L ℓ → I U (ℓ ++ ℓ')
+  start : ∀ {L : Local ep p} {ℓ} t, D (.receive t) → I L ℓ → I {L with time := t, inbox := []} ℓ
+  drain : ∀ {L : Local ep p} {ℓ}, I L ℓ → I {L with outbox := [], forwards := []} ℓ
+  inbox : ∀ {L : Local ep p} {ℓ}, I L ℓ → ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, Ok x e.2
+
+/-- The duty `d` acts at time `t`, if it carries a time. -/
+abbrev DutyAt (t : Time) (d : Duty) : Prop := ∀ u, d = .tick u ∨ d = .receive u → u = t
+
+namespace LogDutyInv
+
+variable {L₀ : Local ep p} {D : Duty → Prop} {Ok : Object p.n → List (Item p.n × Nat) → Prop}
+  {I : Local ep p → List (LogEntry (params L₀)) → Prop}
+
+/-- A receive duty, from the state that has its time and no inbox. -/
+theorem receive (h : LogDutyInv L₀ D Ok I) {L : Local ep p} {ℓ} (t : Time)
+    (hL : I {L with time := t, inbox := []} ℓ) (ho : ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, Ok x e.2) :
+    I (actLog L (.receive t)).1.1 (ℓ ++ (actLog L (.receive t)).2) :=
+  h.drain (foldLog_ind (I := I) (fun (u : Local ep p) (x : Object p.n × List (Item p.n × Nat)) =>
+    processLog u x.1 x.2 (.duty (.receive t))) L.inbox
+    (fun _ _ x hx hU => h.process hU _ (ho x hx)) hL)
+
+/-- **Every duty of `D` keeps the invariant.** -/
+theorem act (h : LogDutyInv L₀ D Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {d : Duty} (hd : D d) :
+    I (actLog L d).1.1 (ℓ ++ (actLog L d).2) := by
+  have own (hd' : OwnDuty d) := ownDutyLog (fun s => h.own s hd) hL hd'
+  cases d with
+  | retry => exact h.drain (h.retry _ hL)
+  | receive t => exact h.receive t (h.start t hd hL) (h.inbox hL)
+  | tick t => exact h.drain (h.own (.tick L t) hd hL)
+  | release => exact h.drain ((List.append_nil ℓ).symm ▸ h.release hL)
+  | propose s => exact own (.inl ⟨s, rfl⟩)
+  | offer s => exact own (.inr (.inl ⟨s, rfl⟩))
+  | attest => exact own (.inr (.inr rfl))
+
+section Engine
+
+variable {V : Type} [Fintype V] {E : Env V} {ρ : Model.Run (epbsFamily ep) E} {y : V}
+  {nd₀ : EngineNode ep E}
+  {Ok : Object (Model.pubOf E).n → List (Item (Model.pubOf E).n × Nat) → Prop}
+  {I : Local ep (Model.pubOf E) → List (LogEntry (params nd₀.st)) → Prop}
+
+theorem eventInd (h : LogDutyInv nd₀.st D Ok I) (hd : DigestsOk ρ Ok) :
+    EventInd ρ y D nd₀ fun nd _ ℓ _ => I nd.st ℓ where
+  record _ _ _ c _ d hI := h.recordOwn hI d
+    ((digestsOk_iff ρ Ok).mp hd c c (by cases c; exact List.mem_cons_self))
+  skip _ _ _ _ _ _ hI := hI
+  act _ _ _ _ hd hI := h.act hI hd
+  gossip _ _ _ _ hI := hI
+
+/-- A delivery whose receive duty is selected, from the state with the time of the delivery. -/
+theorem deliver (h : LogDutyInv nd₀.st D Ok I) (hd : DigestsOk ρ Ok) (hr : D .release)
+    (o : (Model.protoOf (epbsFamily ep) E).Object) (t : Time)
+    (hsel : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role (.receive t)))
+    (hI : let U := (Model.protoOf (epbsFamily ep) E).process nd₀.st o (Model.digests ρ.hash o)
+      I {U with time := t, inbox := []} [] ∧ ∀ e ∈ U.inbox, ∀ x ∈ e.1.parts, Ok x e.2) :
+    I (deliverLog ρ nd₀ y o t).1.1.st (deliverLog ρ nd₀ y o t).2 := by
+  have he : EventInd ρ y D nd₀ fun nd _ ℓ _ => I nd.st ℓ := h.eventInd hd
+  let start : EngineNode ep E := ⟨(Model.protoOf (epbsFamily ep) E).process nd₀.st o
+    (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash o), nd₀.seen ++ [o]⟩
+  have h₁ : I (dutyStepLog ρ y start (.receive t)).1.1.st
+      (dutyStepLog ρ y start (.receive t)).2 := by
+    unfold dutyStepLog
+    dsimp only
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hsel)]
+    exact he.releaseAll _ _ _ [] _ (h.receive (L := start.st) t hI.1 hI.2)
+  unfold deliverLog
+  exact he.releaseAll none _ _ [] _ (he.duties [.release] (by simpa using hr)
+    ((_, _), _) h₁)
+
+end Engine
+
+end LogDutyInv
+
+/-- The duties of an event at `t` carry no other time. -/
+theorem duties_at {V : Type} [Fintype V] {E : Env V} {t : Time} {d : Duty}
+    (hd : d ∈ (Model.protoOf (epbsFamily ep) E).duties t ∨
+      d ∈ (Model.protoOf (epbsFamily ep) E).deliverDuties t) : DutyAt t d := by
+  have hd' : d ∈ (List.append ([.tick t] ++
+      (if t > 0 ∧ t % (4*E.ΔAC) = 0 then [.propose (t / (4*E.ΔAC)).toNat] else []) ++
+      (if t % (4*E.ΔAC) = 2*E.ΔAC then [.offer ((t / (4*E.ΔAC)).toNat+1)] else []))
+      [.receive t, .release, .attest, .retry] : List Duty) ∨
+      d ∈ ([.receive t, .release] : List Duty) := hd
+  rintro u (rfl | rfl) <;> rcases hd' with hd | hd <;> (try split_ifs at hd) <;> simp at hd <;>
+    exact hd
+
+section Cut
+
+variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
+  {Ok : Object (Model.pubOf r.1).n → List (Item (Model.pubOf r.1).n × Nat) → Prop}
+  {I : Local ep (Model.pubOf r.1) → List (LogEntry (params (Reads.atCut r y k))) → Prop}
+
+/-- **From cut to cut**, for an invariant that holds at the state that queued a delivery. -/
+theorem LogDutyInv.next_cut (h : LogDutyInv (Reads.atCut r y k) (DutyAt (evtTime r k)) Ok I)
+    (hd : DigestsOk r.2 Ok) (hI : I (Reads.atCut r y k) [])
+    (clock : ∀ tx, I ((Model.protoOf (epbsFamily ep) r.1).clock (Reads.atCut r y k)
+      (evtTime r k) tx) [])
+    (deliver : ∀ o, I ((Model.protoOf (epbsFamily ep) r.1).process (Reads.atCut r y k) o
+      (Model.digests (P := Model.protoOf (epbsFamily ep) r.1) r.2.hash o)) [])
+    (restart : I (restartLog r.2 (r.2.stateBefore k y) y (evtTime r k)).1.st
+      (restartLog r.2 (r.2.stateBefore k y) y (evtTime r k)).2) :
+    I (Reads.atCut r y (k + 1)) (eventLog r y k) := by
+  have hind : EventInd r.2 y _ (r.2.stateBefore k y) fun nd _ ℓ _ => I nd.st ℓ := h.eventInd hd
+  refine next_cut_cases (r := r) (I := I) hI (fun t he => ?_) (fun o t he => ?_) fun t he => ?_ <;>
+    obtain rfl : evtTime r k = t := evtTime_of_getElem he
+  · by_cases hw : r.1.awake y (evtTime r k) = true
+    · exact hind.tick hw (fun _ hd => duties_at (.inl hd)) (clock _)
+    · rw [tickLog_of_asleep hw]
+      exact clock _
+  · exact hind.deliver (fun _ hd => duties_at (.inr hd)) (deliver o)
+  · exact restart
+
+/-- **From cut to cut in a valid run**, for an invariant that holds from the time of the event on:
+the receive duty of a delivery sets it. `Q` is what is left when `y` has no event. -/
+theorem LogDutyInv.next_cut_valid (hv : (epbsSystem ep V).Valid r)
+    (h : LogDutyInv (Reads.atCut r y k) (DutyAt (evtTime r k)) Ok I) (hd : DigestsOk r.2 Ok)
+    {Q : Local ep (Model.pubOf r.1) → List (LogEntry (params (Reads.atCut r y k))) → Prop}
+    (weaken : ∀ {U ℓ}, I U ℓ → Q U ℓ) (same : Q (Reads.atCut r y k) [])
+    (clock : ∀ tx, I ((Model.protoOf (epbsFamily ep) r.1).clock (Reads.atCut r y k)
+      (evtTime r k) tx) [])
+    (deliver : ∀ o, I {(Model.protoOf (epbsFamily ep) r.1).process (Reads.atCut r y k) o
+      (Model.digests (P := Model.protoOf (epbsFamily ep) r.1) r.2.hash o) with
+        time := evtTime r k, inbox := []} [])
+    (inbox : ∀ o, ∀ e ∈ ((Model.protoOf (epbsFamily ep) r.1).process (Reads.atCut r y k) o
+      (Model.digests (P := Model.protoOf (epbsFamily ep) r.1) r.2.hash o)).inbox,
+        ∀ x ∈ e.1.parts, Ok x e.2)
+    (restart : Q (restartLog r.2 (r.2.stateBefore k y) y (evtTime r k)).1.st
+      (restartLog r.2 (r.2.stateBefore k y) y (evtTime r k)).2) :
+    Q (Reads.atCut r y (k + 1)) (eventLog r y k) := by
+  have hind : EventInd r.2 y _ (r.2.stateBefore k y) fun nd _ ℓ _ => I nd.st ℓ := h.eventInd hd
+  refine next_cut_cases (r := r) (I := Q) same (fun t he => ?_) (fun o t he => ?_)
+    fun t he => ?_ <;> obtain rfl : evtTime r k = t := evtTime_of_getElem he
+  · by_cases hw : r.1.awake y (evtTime r k) = true
+    · exact weaken (hind.tick hw (fun _ hd => duties_at (.inl hd)) (clock _))
+    · rw [tickLog_of_asleep hw]
+      exact weaken (clock _)
+  · refine weaken (h.deliver hd nofun o _ ?_ ⟨deliver o, inbox o⟩)
+    change r.2.ownKey y ∈ r.2.sel .localDuty
+    rw [show r.2.sel .localDuty = Finset.univ from
+      (show r.2.ExecutionValid from hv).selValid .localDuty]
+    exact Finset.mem_univ _
+  · exact restart
+
+end Cut
+
 /-- **An invariant of the queues**, which ignores the stores and the payment and release records.
 Only a publication couples them: it queues what the calls `r` emit, whatever they are. -/
 theorem DutyInv.of_queues {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
@@ -250,7 +494,7 @@ theorem DutyInv.of_queues {Ok : Object p.n → List (Item p.n × Nat) → Prop} 
     (envelope : ∀ {L} (e : Envelope p.n), I L →
       I {L with outbox := L.outbox ++ [(.data (.ac (.envelope e)), [])]})
     (pending : ∀ {L}, I L → ∀ e ∈ L.pending, Ok e.1 e.2) : DutyInv Ok I where
-  step {L _} s hL := by
+  step {L _ _} s hL := by
     have node (st) : I {L with node := st} := records st _ _ _ _ _ hL
     cases s with
     | quiet => exact records _ _ _ _ _ _ hL
@@ -264,7 +508,7 @@ theorem DutyInv.of_queues {Ok : Object p.n → List (Item p.n × Nat) → Prop} 
       exact publish (L := declared L d) (some o) _ (fun _ he => by cases he; exact ho) (node _)
     | envelope e => exact envelope e hL
   pending := pending
-  own {L _} s hL := by
+  own {L _ _ _} s hL := by
     have node (st) : I {L with node := st} := records st _ _ _ _ _ hL
     cases s with
     | tick t => exact publish none _ nofun hL

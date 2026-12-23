@@ -102,7 +102,7 @@ private theorem late_block_record {sp : Goldilocks.AC.ACParams}
 private theorem late_fields_inv {c} : LocalInv (ep := ep) (p := p) AnyObj fun L =>
     (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time ∧ closeFields L = c where
   pending _ _ _ := trivial
-  step {L _} s h := by
+  step {L _ _} s h := by
     cases s with
     | message o m =>
       exact ⟨h.1, (Prod.ext (CallLog.late_message_locks L.node L.key m h.1)
