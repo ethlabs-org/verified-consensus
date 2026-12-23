@@ -5,29 +5,32 @@ public import ConsensusLean.Spec.Occurs
 
 /-! # Continuation after healing
 
-The certified text (`Spec/Correct`) promises nothing for the available and the stable ledger of a
-run that heals from a bad network and whose honest validators then fall asleep: `Sleepy` needs
+Take a run that heals from a bad network and whose honest validators fall asleep afterwards. The
+regimes of `Spec/Correct` do not cover its available and stable ledgers from then on: `Sleepy` needs
 synchrony from the start, and `Healthy` needs every honest validator awake through the end.
-`Continues L K` covers that run. It is an untrusted side property, shared by every protocol and
-reached by no certified statement.
+`Continues L K` covers it. It is an untrusted side property, stated for any leaders and advert, and
+no certified statement reaches it.
 
-**The hand-over at `T`** (`Handover`). After GST `g` the run is healthy up to `T`: fewer than `β·n`
-validators compromised by `T`, every honest one awake on `[max g 0, T]`, and every nonempty
-committee selected in that time with fewer than fraction `βK` of its members compromised by `T`.
-From `T` to the horizon it is only sleepy, among all validators and inside the selected committees.
-Synchrony and the bound for slow messages hold from `g` to the end. Two more premises cross `T`:
+**The hand-over at `T`** (`Handover`), after GST `g`. Up to `T` the run is healthy: fewer than `β·n`
+validators compromised by `T`, every honest one awake from `max g 0` to `T`, slow messages within
+their bound, and fewer than `βK` of every nonempty committee selected in that time compromised by
+`T`. From `T` to the horizon it is sleepy, among all validators and inside the committees: honest
+validators may sleep and more may be compromised, while the ready ones outnumber the compromised
+ones at the standard `θ = ½`. Synchrony holds from `g` to the horizon. Two more premises reach
+beyond `T`:
 
-* a nonempty committee selected up to `T` has fewer than half of its members compromised within six
-  delays of its selection, so it keeps an honest majority through the votes read after `T`;
-* what any two honest nodes have seen convicts fewer than `α·n` validators (`ConvictedBelow`). Up to
-  half of the validators may be compromised by the end, and that many could otherwise finalize a
-  conflicting chain with late signatures; the available ledger follows finality.
+* `crossing`: a nonempty committee selected from `max g 0` to `T` has fewer than half of its members
+  compromised six delays later, or by the horizon if that is earlier. The sleepy regime bounds only
+  the committees selected from `T` on;
+* `convicted`: what any two honest nodes have seen convicts fewer than `α·n` validators. Almost half
+  of the validators may be compromised by the end. With late signatures these could complete old
+  honest votes into a finalized chain that conflicts with the healed one, and the available ledger
+  follows finality.
 
-**The guarantees** (`ContinuedRun`) are the healthy guarantees for the available and the stable
+**The guarantees** (`ContinuedRun`) are those of `HealthyRun` for the available and the stable
 output, with the same heal point, latency and leader patterns, for every hand-over at or after the
-heal point. As there, readers are ready at their own reads, and a transaction submitted to a
-validator that is compromised later stays owed. Nothing is claimed for the final output: after `T`
-too few validators may be awake or honest to finalize.
+heal point. Nothing is claimed for the final output: after `T` too few validators may be honest and
+awake to finalize.
 
 `HandoverOccurs` says that the premises can be met with a transaction and a read at stake after `T`,
 in the two ways that the healthy regime excludes: while an honest validator sleeps, and after at
@@ -52,10 +55,14 @@ def ConvictedBelow (α : ℚ) (rho : Run F E) : Prop :=
 
 variable (L : Leaders F) (K : Advert) (rho : Run F E)
 
-/-- **Healthy from GST `g` up to the hand-over time `T`, sleepy from `T` on.** -/
+/-- **Healthy from GST `g` up to the hand-over time `T`, sleepy from `T` on**, with few convicted
+throughout. -/
 structure Handover (g T : Time) : Prop where
   sync : rho.log.PSync rho.point g
-  slow : rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g
+  /-- Slow messages arrive within `slowDelay` message delays (`CommLog.SlowWithin`), for deadlines up
+  to `T`. Later ones are owed nothing. -/
+  slow : rho.log.Arrives rho.point rho.log.slow
+    (fun a => max a g + delays rho K.params.slowDelay - 1) T
   /-- Few compromised by `T`, and every honest validator awake on `[max g 0, T]`. -/
   healthy : rho.point.HealthyOn K.params.β g T
   healthyCommittee : rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) T
@@ -63,7 +70,8 @@ structure Handover (g T : Time) : Prop where
     rho.horizon
   sleepyCommittee : rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0
     (delays rho K.params.catchUp) (delays rho K.params.committeeAhead) T rho.horizon
-  /-- A committee selected up to `T` keeps an honest majority for six delays. -/
+  /-- A committee selected from `max g 0` to `T` keeps an honest majority for six delays, or to the
+  horizon if that is earlier. -/
   crossing : ∀ t, max g 0 ≤ t → t ≤ min T rho.horizon → (committee L rho t).Nonempty →
     2 * (rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee L rho t).card <
       (committee L rho t).card
@@ -72,14 +80,14 @@ structure Handover (g T : Time) : Prop where
 /-- **Continued guarantees**, at a given hand-over regime, for the available and the stable
 output. -/
 structure ContinuedRun (handover : Time → Time → Prop) : Prop where
-  /-- Ready readers agree and never roll back from the heal point through the horizon, if the
-  leaders are honest often enough up to the heal point. -/
+  /-- Ready readers agree and never roll back from the heal point through the horizon, if the leader
+  pattern recurs up to the heal point. -/
   continuedSafe : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i gst T, handover gst T →
     healFrom K rho cap i gst ≤ T →
     LedOn L K rho cap i (readyFrom K rho gst) (healFrom K rho cap i gst) →
       (reads rho).ReadySafe (delays rho K.params.catchUp) g (healFrom K rho cap i gst)
-  /-- Transactions get in from the heal point through the horizon, if the leaders are honest often
-  enough throughout. -/
+  /-- Transactions get in from the heal point through the horizon, if the leader pattern recurs
+  through the horizon. -/
   continuedLive : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i gst T, handover gst T →
     healFrom K rho cap i gst ≤ T →
     LedOn L K rho cap i (readyFrom K rho gst) rho.horizon →
