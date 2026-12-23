@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
 
@@ -22,27 +23,17 @@ open Goldilocks Family Wire
 private def NoProposal {sp : Goldilocks.AC.ACParams} (log : List (LogEntry sp)) : Prop :=
   ∀ e ∈ log, ∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .proposal
 
-private theorem NoProposal.nil {sp : Goldilocks.AC.ACParams} :
-    NoProposal ([] : List (LogEntry sp)) :=
-  fun _ h => (List.not_mem_nil h).elim
-
 private theorem NoProposal.append {sp : Goldilocks.AC.ACParams} {a b : List (LogEntry sp)}
     (ha : NoProposal a) (hb : NoProposal b) : NoProposal (a ++ b) := fun e he =>
   (List.mem_append.mp he).elim (ha e) (hb e)
 
-private theorem NoProposal.foldLog {α β : Type} {sp : Goldilocks.AC.ACParams}
-    (f : β → α → β × List (LogEntry sp)) (hf : ∀ b a, NoProposal (f b a).2) (b : β)
-    (xs : List α) : NoProposal (CallLog.foldLog f b xs).2 := by
-  induction xs generalizing b with
-  | nil => exact NoProposal.nil
-  | cons x xs ih =>
-    have h : (CallLog.foldLog f b (x :: xs)).2 =
-        (f b x).2 ++ (CallLog.foldLog f (f b x).1 xs).2 := by
-      conv_lhs => unfold CallLog.foldLog
-      rw [List.foldl_cons]
-      exact congrArg Prod.snd (CallLog.foldl_log_acc f xs _ _)
-    rw [h]
-    exact (hf b x).append (ih _)
+private theorem NoProposal.of {sp : Goldilocks.AC.ACParams} {log : List (LogEntry sp)} {T D}
+    (h : ∀ e ∈ log, CallLog.CallEntry T D e) (hD : ∀ s, ¬ D (.propose s)) : NoProposal log := by
+  intro e he ℓ hc
+  cases h e he with
+  | proposal k st t s _ hd => exact (hD s hd).elim
+  | message | block | tick | toFG => cases hc; exact nofun
+  | _ => cases hc
 
 private theorem mem_left_of_noProposal {sp : Goldilocks.AC.ACParams} {a b : List (LogEntry sp)}
     {e : LogEntry sp} (he : e ∈ a ++ b) (hb : NoProposal b) {ℓ} (hc : e.cut = .ac ℓ)
@@ -66,70 +57,6 @@ private theorem NoProposal.entries (L : Local ep p) (o : Origin p.n)
   obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
   exact h c hcm
 
-private theorem NoProposal.ingest (L : Local ep p) (o : Object p.n) (ds) (origin) :
-    NoProposal (CallLog.ingestLog L o ds origin).2 :=
-  CallLog.ingestLog_ind (Q := fun _ ℓ => NoProposal ℓ) NoProposal.nil
-    (fun _ _ _ _ _ => NoProposal.nil) (fun _ _ => NoProposal.nil)
-    (fun _ _ _ _ _ _ => NoProposal.entries _ _ _ (by simp [Node.onMessage, Node.acCall]))
-    (fun _ _ _ _ _ _ _ => NoProposal.entries _ _ _ (by simp [Node.onAttestation]))
-    (fun _ _ _ _ hs _ _ _ => NoProposal.entries _ _ _ (by
-      rcases CallLog.onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> simp [h, Node.acCall]))
-
-private theorem NoProposal.retry (k : Nat) (L : Local ep p) :
-    NoProposal (CallLog.retryLog k L).2 := by
-  classical
-  induction k generalizing L with
-  | zero => exact NoProposal.nil
-  | succ k ih =>
-    unfold CallLog.retryLog
-    split
-    · exact NoProposal.nil
-    · exact (NoProposal.ingest _ _ _ _).append (ih _)
-
-private theorem NoProposal.process (L : Local ep p) (o : Object p.n) (ds) (origin) :
-    NoProposal (CallLog.processLog L o ds origin).2 :=
-  NoProposal.foldLog _ (fun u x => by
-    dsimp only
-    exact (NoProposal.ingest u x ds origin).append (NoProposal.retry _ _)) _ _
-
-private theorem NoProposal.recordOwn (L : Local ep p) (o : Object p.n) (ds) (d) :
-    NoProposal (CallLog.recordOwnLog L o ds d).2 :=
-  CallLog.recordOwnLog_ind (Q := fun _ ℓ => NoProposal ℓ) (NoProposal.ingest _ o ds _)
-    (fun _ _ h => h) (fun k U _ h => h.append (NoProposal.retry k U))
-
-private theorem act_noProposal (L : Local ep p) {d : Duty} (hd : ∀ s, d ≠ .propose s) :
-    NoProposal (CallLog.actLog L d).2 := by
-  classical
-  cases d with
-  | retry =>
-    unfold CallLog.actLog
-    exact NoProposal.retry _ _
-  | receive t =>
-    unfold CallLog.actLog
-    exact NoProposal.foldLog _ (fun U x => NoProposal.process U x.1 x.2 _) _ _
-  | tick t =>
-    unfold CallLog.actLog
-    exact NoProposal.entries _ _ _ (by simp [Node.acCall])
-  | propose s => exact (hd s rfl).elim
-  | offer | release => exact NoProposal.nil
-  | attest =>
-    unfold CallLog.actLog
-    by_cases hp : ¬ (params L).toParams.IsPublic L.time
-    · rw [ite_eq_left hp]
-      exact NoProposal.nil
-    rw [ite_eq_right hp]
-    dsimp only
-    have h : NoProposal (CallLog.entries L (.duty .attest)
-        ((Node.acToFG L.node L.time).1, [(Node.acToFG L.node L.time).2.1])) :=
-      NoProposal.entries _ _ _ (by simp [Node.acToFG])
-    split
-    · exact h
-    · split
-      · exact h.append (fun e he ℓ hc => by
-          obtain rfl := List.mem_singleton.mp he; cases hc)
-      · exact h.append (fun e he ℓ hc => by
-          obtain rfl := List.mem_singleton.mp he; cases hc)
-
 end Fragments
 
 section Engine
@@ -141,32 +68,16 @@ open Model
 
 private theorem NoProposal.releaseAll (y : W) (d) (nd : CallLog.EngineNode ep E) (cs) :
     NoProposal (CallLog.releaseAllLog ρ y d nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact NoProposal.nil
-  | cons c cs ih =>
-    unfold CallLog.releaseAllLog
-    dsimp only
-    split
-    · exact (NoProposal.recordOwn _ _ _ _).append (ih _)
-    · exact ih nd
+  exact .of (CallLog.releaseAllLog_entry ρ y d nd cs) nofun
 
 private theorem dutyStep_noProposal (y : W) (nd : CallLog.EngineNode ep E) {d : Duty}
     (hd : ∀ s, d ≠ .propose s) : NoProposal (CallLog.dutyStepLog ρ y nd d).2 := by
-  unfold CallLog.dutyStepLog
-  dsimp only
-  split
-  · exact (act_noProposal nd.st hd).append (NoProposal.releaseAll ρ y _ _ _)
-  · exact NoProposal.nil
+  exact .of (CallLog.dutyStepLog_entry ρ y nd d) fun s h => hd s h.symm
 
 private theorem runDuties_noProposal (y : W) (ds : List Duty)
     (hds : ∀ s, Duty.propose s ∉ ds) (nd : CallLog.EngineNode ep E) :
     NoProposal (CallLog.runDutiesLog ρ y nd ds).2 := by
-  induction ds generalizing nd with
-  | nil => exact NoProposal.nil
-  | cons d ds ih =>
-    rw [CallLog.runDutiesLog_cons']
-    exact (dutyStep_noProposal ρ y _ (fun s h => hds s (h ▸ List.mem_cons_self))).append
-      (ih (fun s h => hds s (List.mem_cons_of_mem _ h)) _)
+  exact .of (CallLog.runDutiesLog_entry ρ y nd ds) hds
 
 private theorem deliver_noProposal (nd : CallLog.EngineNode ep E) (y : W) (o) (t : Time) :
     NoProposal (CallLog.deliverLog ρ nd y o t).2 := by

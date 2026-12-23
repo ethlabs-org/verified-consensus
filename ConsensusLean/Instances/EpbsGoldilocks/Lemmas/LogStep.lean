@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
@@ -58,13 +59,56 @@ private theorem callEntry_block {T : Time → Prop} {D : Duty → Prop} (S : Loc
     · rcases List.mem_singleton.mp hm with rfl
       exact .block g S.key {S.node with fg := fg} S.time B ht hB
 
-private theorem callEntry_message {T : Time → Prop} {D : Duty → Prop} (S : Local ep p) (g)
-    (m : Message p.n) (ht : T S.time) (hm : (∀ v, m = .head v → v.slot ≤ (params S).slot S.time) ∧
-      ∀ v, m = .ptc v → v.slot ≤ (params S).slot S.time) :
-    ∀ e ∈ entries S g (Goldilocks.Node.onMessage S.key S.node S.time m), CallEntry T D e := by
-  intro e he
-  rcases List.mem_singleton.mp he with rfl
-  exact .message g S.key S.node S.time m ht hm
+private theorem callEntry_step {Ok} {T : Time → Prop} {D : Duty → Prop} {L U : Local ep p} {ℓ}
+    (s : LocalStep Ok L U ℓ) (ht : T L.time) : ∀ e ∈ ℓ, CallEntry T D e := by
+  cases s with
+  | message o m _ hm _ _ hf _ _ g =>
+    intro e he
+    rcases List.mem_singleton.mp he with rfl
+    refine .message g L.key L.node L.time m ht ⟨?_, ?_⟩ <;> rintro v rfl <;>
+      refine Nat.le_of_not_lt fun h => hf ?_
+    exacts [.inl ⟨v, hm, h⟩, .inr (.inl ⟨v, hm, h⟩)]
+  | attestation o a _ _ _ _ _ g =>
+    intro e he
+    rcases List.mem_singleton.mp he with rfl
+    exact .attestation g L.node.ac a
+  | block o ds B d _ _ _ _ hs g => exact callEntry_block (declared L d) g B hs ht
+  | _ => exact List.forall_mem_nil _
+
+/-- One AC call logs one entry. -/
+theorem entries_acCall (L : Local ep p) (g) (t : Time) (c : (epbsAC (params L)).Call) :
+    entries L g ((Goldilocks.Node.acCall L.key L.node t c).1,
+      [(Goldilocks.Node.acCall L.key L.node t c).2]) = [acEntry g L.key L.node t c] := rfl
+
+theorem entries_acProposal (L : Local ep p) (g) (t : Time) :
+    entries L g ((Goldilocks.Node.acProposal L.node t).1,
+      [(Goldilocks.Node.acProposal L.node t).2.1]) = [acEntry g L.key L.node t .proposal] := rfl
+
+theorem entries_acToFG (L : Local ep p) (g) (t : Time) :
+    entries L g ((Goldilocks.Node.acToFG L.node t).1,
+      [(Goldilocks.Node.acToFG L.node t).2.1]) = [acEntry g L.key L.node t .toFG] := rfl
+
+private theorem callEntry_own {T : Time → Prop} {D : Duty → Prop} {L U : Local ep p} {d ℓ}
+    (s : OwnStep L U d ℓ) (hd : D d) (ht : T L.time) (hT : ∀ u, d = .tick u → T u) :
+    ∀ e ∈ ℓ, CallEntry T D e := by
+  cases s with
+  | tick t =>
+    have h := CallEntry.tick (T := T) (D := D) (sp := params L) L.key L.node t (hT t rfl) hd
+    intro e he
+    rw [entries_acCall] at he
+    rwa [List.mem_singleton.mp he]
+  | proposal s =>
+    have h := CallEntry.proposal (T := T) (sp := params L) L.key L.node L.time s ht hd
+    intro e he
+    rw [entries_acProposal] at he
+    rwa [List.mem_singleton.mp he]
+  | toFG =>
+    have h := CallEntry.toFG (T := T) (sp := params L) L.key L.node L.time ht hd
+    intro e he
+    rw [entries_acToFG] at he
+    rwa [List.mem_singleton.mp he]
+  | record r B => exact List.forall_mem_singleton.mpr (.attest L.node.ac B _ hd)
+  | offer => exact List.forall_mem_nil _
 
 theorem callEntry_inv {T : Time → Prop} {D : Duty → Prop}
     (hT : ∀ u, D (.tick u) ∨ D (.receive u) → T u) (L₀ : Local ep p) :
@@ -73,36 +117,41 @@ theorem callEntry_inv {T : Time → Prop} {D : Duty → Prop}
   inbox _ _ _ _ _ := trivial
   drain h := h
   start t hd h := ⟨hT t (.inr hd), h.2⟩
-  step {L _ _ _} s h := by
-    refine ⟨by cases s <;> exact h.1, fun e he => (List.mem_append.mp he).elim (h.2 e) ?_⟩
-    have ht := h.1
-    clear h he
-    revert e
-    cases s with
-    | message o m _ hm _ _ hf g =>
-      refine callEntry_message L g m ht ⟨?_, ?_⟩ <;> rintro v rfl <;>
-        exact Nat.le_of_not_lt fun h => hf (by simp [futureSlot, hm, h])
-    | attestation o a _ _ _ _ _ g =>
-      intro e he
-      rcases List.mem_singleton.mp he with rfl
-      exact .attestation g L.node.ac a
-    | block o ds B d _ _ _ _ hs g => exact callEntry_block (declared L d) g B hs ht
-    | _ => exact nofun
-  own {L _ _ _ _} s hd h := by
-    refine ⟨by cases s <;> exact h.1, fun e he => (List.mem_append.mp he).elim (h.2 e) ?_⟩
-    have ht := h.1
-    clear h he
-    revert e
-    cases s with
-    | offer => exact nofun
-    | _ =>
-      intro e he
-      rcases List.mem_singleton.mp he with rfl
-      first
-        | exact .tick L.key L.node _ (hT _ (.inl hd)) hd
-        | exact .proposal L.key L.node L.time _ ht hd
-        | exact .toFG L.key L.node L.time ht hd
-        | exact .attest L.node.ac _ _ hd
+  step s h := ⟨by cases s <;> exact h.1,
+    fun e he => (List.mem_append.mp he).elim (h.2 e) (callEntry_step s h.1 e)⟩
+  own s hd h := ⟨by cases s <;> exact h.1, fun e he => (List.mem_append.mp he).elim (h.2 e)
+    (callEntry_own s hd h.1 (fun u hu => hT u (.inl (hu ▸ hd))) e)⟩
+
+section Engine
+
+variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E) (y : V)
+
+private theorem callEntry_ind (D : Duty → Prop) (nd₀ : EngineNode ep E) :
+    EventInd ρ y D nd₀ fun nd _ ℓ _ => True ∧ ∀ e ∈ ℓ, CallEntry (fun _ => True) D e :=
+  (callEntry_inv (fun _ _ => trivial) _).eventInd ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
+
+/-- What one duty logs. -/
+theorem actLog_entry (L : Local ep p) (d : Duty) :
+    ∀ e ∈ (actLog L d).2, CallEntry (fun _ => True) (· = d) e :=
+  ((callEntry_inv (D := (· = d)) (fun _ _ => trivial) L).act (ℓ := [])
+    ⟨trivial, List.forall_mem_nil _⟩ rfl).2
+
+/-- What the duties `ds` log. -/
+theorem runDutiesLog_entry (nd : EngineNode ep E) (ds : List Duty) :
+    ∀ e ∈ (runDutiesLog ρ y nd ds).2, CallEntry (fun _ => True) (· ∈ ds) e :=
+  ((callEntry_ind ρ y (· ∈ ds) nd).duties ds (fun _ h => h) ((nd, []), [])
+    ⟨trivial, List.forall_mem_nil _⟩).2
+
+theorem dutyStepLog_entry (nd : EngineNode ep E) (d : Duty) :
+    ∀ e ∈ (dutyStepLog ρ y nd d).2, CallEntry (fun _ => True) (· = d) e :=
+  ((callEntry_ind ρ y (· = d) nd).duty rfl (R := []) (ℓ := []) ⟨trivial, List.forall_mem_nil _⟩).2
+
+/-- Releasing candidates makes no call of a duty. -/
+theorem releaseAllLog_entry (d) (nd : EngineNode ep E) (cs) :
+    ∀ e ∈ (releaseAllLog ρ y d nd cs).2, CallEntry (fun _ => True) (fun _ => False) e :=
+  ((callEntry_ind ρ y _ nd).releaseAll d cs nd [] [] ⟨trivial, List.forall_mem_nil _⟩).2
+
+end Engine
 
 /-! ## A newly seen object is handled -/
 
@@ -204,16 +253,16 @@ theorem eventLog_entry_any (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       ∃ st, e = acEntry .restart (r.2.ownKey y) st (evtTime r k) .restart := by
   refine next_cut_cases (r := r) (I := fun _ ℓ => ∀ e ∈ ℓ, CallEntry (fun _ => True)
     (fun _ => True) e ∨ ∃ st, e = acEntry .restart (r.2.ownKey y) st (evtTime r k) .restart)
-    nofun (fun t _ => ?_) (fun o t _ => ?_) fun t he => ?_
+    (List.forall_mem_nil _) (fun t _ => ?_) (fun o t _ => ?_) fun t he => ?_
   · by_cases hw : r.1.awake y t = true
     · exact fun e he => .inl (((callEntry_inv (fun _ _ => trivial) _).eventInd
         ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)).tick hw (fun _ _ => trivial)
-        ⟨trivial, nofun⟩ |>.2 e he)
+        ⟨trivial, List.forall_mem_nil _⟩ |>.2 e he)
     · rw [tickLog_of_asleep hw]
-      exact nofun
+      exact List.forall_mem_nil _
   · exact fun e he => .inl (((callEntry_inv (fun _ _ => trivial) _).eventInd
       ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)).deliver (fun _ _ => trivial)
-      ⟨trivial, nofun⟩ |>.2 e he)
+      ⟨trivial, List.forall_mem_nil _⟩ |>.2 e he)
   · obtain rfl : evtTime r k = t := evtTime_of_getElem he
     exact fun e he => .inr (restart_entry r y k e he)
 
@@ -225,7 +274,8 @@ theorem eventLog_entry {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid
     (Reads.atCut r y k)).next_cut_valid hv ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
     (Q := fun _ ℓ => ∀ e ∈ ℓ, CallEntry (· = evtTime r k) (DutyAt (evtTime r k)) e ∨
       ∃ st, e = acEntry .restart (r.2.ownKey y) st (evtTime r k) .restart)
-    (fun h e he => .inl (h.2 e he)) nofun (fun _ => ⟨rfl, nofun⟩) (fun _ => ⟨rfl, nofun⟩)
+    (fun h e he => .inl (h.2 e he)) (List.forall_mem_nil _)
+    (fun _ => ⟨rfl, List.forall_mem_nil _⟩) (fun _ => ⟨rfl, List.forall_mem_nil _⟩)
     (fun _ _ _ _ _ => trivial) fun e he => .inr (restart_entry r y k e he)
 
 /-- **A newly seen object was handled in the event that added it.** -/

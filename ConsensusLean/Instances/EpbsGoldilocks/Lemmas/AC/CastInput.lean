@@ -903,8 +903,8 @@ private theorem Corr.process {L : Local ep p} (h : Corr L) (o : Wire.Object p.n)
     nodeChain_process h.2.2.1 o ds, h.2.2.2.process o ds⟩
 
 private theorem Corr.act {L : Local ep p} (h : Corr L) (d : Duty) : Corr (Family.act L d).1 :=
-  ⟨h.1.act d, (decl_inv L).act_state (fun _ h => h) h.2.1 d fun _ _ =>
-    ⟨h.2.1, fun _ _ _ _ => trivial⟩, nodeChain_act h.2.2.1 d, h.2.2.2.act d⟩
+  ⟨h.1.act d, (decl_inv L).act_state (fun _ h => h.keep rfl rfl) h.2.1 d fun _ _ =>
+    ⟨h.2.1.keep rfl rfl, fun _ _ _ _ => trivial⟩, nodeChain_act h.2.2.1 d, h.2.2.2.act d⟩
 
 private theorem Corr.recordOwn {L : Local ep p} (h : Corr L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : Corr (Family.recordOwn L o ds) :=

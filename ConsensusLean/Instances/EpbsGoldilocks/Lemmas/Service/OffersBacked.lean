@@ -182,7 +182,7 @@ private theorem offersOk_inv : DutyInv (ep := ep) (p := p) AnyObj OffersOk where
   step {L _ _} s h := by
     cases s with
     | take o => exact h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl
-    | message o m ho hm ha hb =>
+    | message o m ho hm ha hc =>
       obtain ⟨h1, h2⟩ := offers_onMessage L m
       refine h.of_sub rfl (fun _ hx => hx) h2 fun b hb => (h1 b hb).imp_right fun hbm => ?_
       rw [hbm] at hm ha
@@ -190,8 +190,8 @@ private theorem offersOk_inv : DutyInv (ep := ep) (p := p) AnyObj OffersOk where
         obtain ⟨k, m, cs⟩ := o
         change k = .signed b.builder .builder at ha
         change m = _ at hm
-        change cs = [] at hb
-        rw [ha, hm, hb]; rfl
+        change cs = [] at hc
+        rw [ha, hm, hc]; rfl
       exact he ▸ ho
     | block o ds B d =>
       obtain ⟨h1, h2⟩ := offers_onBlock (declared L d) B

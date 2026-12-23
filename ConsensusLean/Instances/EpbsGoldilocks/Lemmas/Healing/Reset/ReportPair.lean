@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 -- The log-fragment invariants share the private duty decomposition of one tick.
 set_option linter.style.longFile 1800
@@ -211,15 +212,6 @@ private theorem FrameOK.clean_right {sp : Goldilocks.AC.ACParams}
   · rw [List.getElem?_append_right (by omega)] at he
     exact ((hc e (List.mem_of_getElem? he)).1 ℓ hce ht).elim
 
-private theorem NoReport.foldLog {α β : Type} {sp : Goldilocks.AC.ACParams}
-    (f : β → α → β × List (LogEntry sp)) (hf : ∀ b a, NoReport (f b a).2) (b : β)
-    (xs : List α) : NoReport (CallLog.foldLog f b xs).2 := by
-  induction xs generalizing b with
-  | nil => exact NoReport.nil
-  | cons x xs ih =>
-    rw [foldLog_cons]
-    exact (hf b x).append (ih _)
-
 section Fragments
 
 variable {ep : EpbsParams} {p : Model.Public}
@@ -232,54 +224,15 @@ private theorem NoReport.entries (L : Local ep p) (o : Origin p.n)
   obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
   exact h c hcm
 
-private theorem NoReport.ingest (L : Local ep p) (o : Object p.n) (ds) (origin) :
-    NoReport (CallLog.ingestLog L o ds origin).2 :=
-  CallLog.ingestLog_ind (Q := fun _ ℓ => NoReport ℓ) NoReport.nil (fun _ _ _ _ _ => NoReport.nil)
-    (fun _ _ => NoReport.nil)
-    (fun _ _ _ _ _ _ => NoReport.entries _ _ _ (by simp [Node.onMessage, Node.acCall]))
-    (fun _ _ _ _ _ _ _ => NoReport.entries _ _ _ (by simp [Node.onAttestation]))
-    (fun _ _ _ _ hs _ _ _ => NoReport.entries _ _ _ (by
-      rcases CallLog.onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> simp [h, Node.acCall]))
-
-private theorem NoReport.retry (k : Nat) (L : Local ep p) :
-    NoReport (CallLog.retryLog k L).2 := by
-  classical
-  induction k generalizing L with
-  | zero => exact NoReport.nil
-  | succ k ih =>
-    unfold CallLog.retryLog
-    split
-    · exact NoReport.nil
-    · exact (NoReport.ingest _ _ _ _).append (ih _)
-
-private theorem NoReport.process (L : Local ep p) (o : Object p.n) (ds) (origin) :
-    NoReport (CallLog.processLog L o ds origin).2 :=
-  NoReport.foldLog _ (fun u x => by
-    dsimp only
-    exact (NoReport.ingest u x ds origin).append (NoReport.retry _ _)) _ _
-
-private theorem NoReport.recordOwn (L : Local ep p) (o : Object p.n) (ds) (d) :
-    NoReport (CallLog.recordOwnLog L o ds d).2 :=
-  CallLog.recordOwnLog_ind (Q := fun _ ℓ => NoReport ℓ) (NoReport.ingest _ o ds _)
-    (fun _ _ h => h) (fun k U _ h => h.append (NoReport.retry k U))
+private theorem NoReport.of {sp : Goldilocks.AC.ACParams} {log : List (LogEntry sp)} {T D}
+    (h : ∀ e ∈ log, CallLog.CallEntry T D e) (hD : ¬ D .attest) : NoReport log := fun e he => by
+  cases h e he with
+  | toFG _ _ _ _ hd | attest _ _ _ hd => exact (hD hd).elim
+  | message | block | tick | proposal => exact ⟨fun ℓ hc => by cases hc; exact nofun, nofun⟩
+  | _ => exact ⟨nofun, nofun⟩
 
 private theorem act_noReport (L : Local ep p) {d : Duty} (hd : d ≠ .attest) :
-    NoReport (CallLog.actLog L d).2 := by
-  classical
-  cases d with
-  | retry => exact NoReport.retry _ _
-  | receive t =>
-    unfold CallLog.actLog
-    exact NoReport.foldLog _ (fun U x => NoReport.process U x.1 x.2 _) _ _
-  | tick t =>
-    unfold CallLog.actLog
-    exact NoReport.entries _ _ _ (by simp [Node.acCall])
-  | propose s =>
-    unfold CallLog.actLog
-    dsimp only
-    split <;> exact NoReport.entries _ _ _ (by simp [Node.acProposal])
-  | offer | release => exact NoReport.nil
-  | attest => exact (hd rfl).elim
+    NoReport (CallLog.actLog L d).2 := .of (CallLog.actLog_entry L d) hd.symm
 
 private theorem paired_one {sp : Goldilocks.AC.ACParams} {t : Time} (e₀ : LogEntry sp)
     (h₀ : ∀ ℓ, e₀.cut = .ac ℓ → ((epbsAC sp).toFG e₀.acPre ℓ.frame t).2 = none)
@@ -571,22 +524,11 @@ open Model
 
 private theorem NoReport.releaseAll (y : W) (d) (nd : CallLog.EngineNode ep E) (cs) :
     NoReport (CallLog.releaseAllLog ρ y d nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact NoReport.nil
-  | cons c cs ih =>
-    unfold CallLog.releaseAllLog
-    dsimp only
-    split
-    · exact (NoReport.recordOwn _ _ _ _).append (ih _)
-    · exact ih nd
+  exact .of (CallLog.releaseAllLog_entry ρ y d nd cs) nofun
 
 private theorem dutyStep_noReport (y : W) (nd : CallLog.EngineNode ep E) {d : Duty}
     (hd : d ≠ .attest) : NoReport (CallLog.dutyStepLog ρ y nd d).2 := by
-  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
-  dsimp only
-  split
-  · exact (act_noReport nd.st hd).append (NoReport.releaseAll ρ y _ _ _)
-  · exact NoReport.nil
+  exact .of (CallLog.dutyStepLog_entry ρ y nd d) hd.symm
 
 private theorem dutyStep_paired (y : W) (nd : CallLog.EngineNode ep E) (d : Duty) :
     Paired nd.st.time (CallLog.dutyStepLog ρ y nd d).2 := by
@@ -598,14 +540,7 @@ private theorem dutyStep_paired (y : W) (nd : CallLog.EngineNode ep E) (d : Duty
 
 private theorem runDuties_noReport (y : W) (ds : List Duty) (hds : ∀ d ∈ ds, d ≠ .attest)
     (nd : CallLog.EngineNode ep E) : NoReport (CallLog.runDutiesLog ρ y nd ds).2 := by
-  unfold CallLog.runDutiesLog
-  generalize (nd, ([] : List (protoOf (epbsFamily ep) E).Object)) = b
-  induction ds generalizing b with
-  | nil => exact NoReport.nil
-  | cons d ds ih =>
-    rw [foldLog_cons]
-    exact (dutyStep_noReport ρ y _ (hds d List.mem_cons_self)).append
-      (ih (fun d' h => hds d' (List.mem_cons_of_mem _ h)) _)
+  exact .of (CallLog.runDutiesLog_entry ρ y nd ds) fun h => hds _ h rfl
 
 private theorem runDuties_paired (y : W) {t : Time} (ds : List Duty)
     (hds : ∀ d ∈ ds, ∀ t', d = .receive t' → t' = t) (nd : CallLog.EngineNode ep E)

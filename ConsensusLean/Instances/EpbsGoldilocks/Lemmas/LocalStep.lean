@@ -37,7 +37,8 @@ inductive LocalStep (Ok : Object p.n → List (Item p.n × Nat) → Prop) :
       LocalStep Ok L {L with node := {L.node with ac := {L.node.ac with proposalReceipts := r}}} []
   /-- An object with a missing dependency is deferred. -/
   | defer (L) (o ds pd) (ho : Ok o ds) (h : ¬ Dropped L o)
-      (hpd : ∀ e, e ∈ pd ↔ e ∈ L.pending ∨ e = (o, ds)) : LocalStep Ok L {L with pending := pd} []
+      (hpd : ∀ e, e ∈ pd ↔ e ∈ L.pending ∨ e = (o, ds)) (hm : missingDependency L o) :
+      LocalStep Ok L {L with pending := pd} []
   /-- A deferred object leaves its queue unhandled: it is known, a wrapper, or of a future slot. -/
   | drop (L) (e) (h : Dropped L e.1) : LocalStep Ok L {L with pending := L.pending.erase e} []
   /-- An object is marked seen. It may come from the queue. -/
@@ -48,7 +49,7 @@ inductive LocalStep (Ok : Object p.n → List (Item p.n × Nat) → Prop) :
   | relay (L) (o) (r : Relayed L o) (ho : o ∈ L.seen) : LocalStep Ok L {L with relay := r} []
   /-- The call of the message of a seen object. -/
   | message (L) (o m) (ho : o ∈ L.seen) (hm : o.msg = .data (.ac m)) (ha : authentic o m)
-      (hc : o.carried = []) (hf : ¬ futureSlot L o) (g) :
+      (hc : o.carried = []) (hf : ¬ futureSlot L o) (ds) (hds : Ok o ds) (g) :
       LocalStep Ok L (publish L (some o) (Goldilocks.Node.onMessage L.key L.node L.time m))
         (entries L g (Goldilocks.Node.onMessage L.key L.node L.time m))
   /-- The call of the attestation of a seen object. -/
@@ -142,7 +143,7 @@ private theorem handle (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L �
     (fun hd hm pd' h' => (List.append_nil ℓ).symm ▸ defer hd hm pd' h')
     (fun hp r => (List.append_nil ℓ).symm ▸ hR hp.toPassed r)
     (fun hp m hm ha hc r =>
-      h.step (.message {S with relay := r} o m ho' hm ha hc hp.slot g) (hR hp r))
+      h.step (.message {S with relay := r} o m ho' hm ha hc hp.slot ds ho g) (hR hp r))
     (fun hp a hm ha hw hc r =>
       h.step (L := {S with relay := r}) (.attestation {S with relay := r} o a ho' hm ha hw hc g) (hR hp r))
     (fun hp B d hB hs r c v => ?_)
@@ -156,7 +157,7 @@ theorem ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o :
     {ds : List (Item p.n × Nat)} (g) (ho : Ok o ds) :
     I (ingestLog L o ds g).1 (ℓ ++ (ingestLog L o ds g).2) :=
   h.handle hL g ho L.pending (List.Subset.refl _) (fun _ he => .inl he) (fun _ => hL)
-    fun hd _ pd hpd => h.quiet (.defer L o ds pd ho hd hpd) hL
+    fun hd hm pd hpd => h.quiet (.defer L o ds pd ho hd hpd hm) hL
 
 theorem release (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) :
     I (Family.release L) ℓ := by
@@ -196,13 +197,20 @@ theorem process (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o 
   simpa only [List.append_assoc] using
     h.retry _ (h.release (h.ingest hU g (ho x (List.mem_reverse.mp hx))))
 
+/-- Recording an own object, from the state in which it is ingested. -/
+theorem recordOwn_of_ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} {o : Object p.n}
+    {ds : List (Item p.n × Nat)} {d}
+    (hi : let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true); I a.1 (ℓ ++ a.2)) :
+    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) hi
+    (fun _ _ => h.release) fun n _ _ hU => by
+      simpa only [List.append_assoc] using h.retry n hU
+
 /-- **Recording an own object keeps the invariant.** -/
 theorem recordOwn (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
     {ds : List (Item p.n × Nat)} (d) (ho : Ok o ds) :
     I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
-  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) (h.ingest (h.note hL [o] ds) _ ho)
-    (fun _ _ => h.release) fun n _ _ hU => by
-      simpa only [List.append_assoc] using h.retry n hU
+  h.recordOwn_of_ingest (h.ingest (h.note hL [o] ds) _ ho)
 
 end LogInv
 
@@ -374,6 +382,23 @@ variable {V : Type} [Fintype V] {E : Env V} {ρ : Model.Run (epbsFamily ep) E} {
   {nd₀ : EngineNode ep E}
   {Ok : Object (Model.pubOf E).n → List (Item (Model.pubOf E).n × Nat) → Prop}
   {I : Local ep (Model.pubOf E) → List (LogEntry (params nd₀.st)) → Prop}
+
+/-- Releasing candidates that satisfy `Ok`. -/
+theorem _root_.Consensus.EpbsGoldilocks.LogInv.releaseAll (h : LogInv nd₀.st Ok I) (d)
+    (cs : List (Model.protoOf (epbsFamily ep) E).Object)
+    (hcs : ∀ c ∈ cs, Ok c (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c))
+    {nd : EngineNode ep E} {ℓ} (hI : I nd.st ℓ) :
+    I (releaseAllLog ρ y d nd cs).1.1.st (ℓ ++ (releaseAllLog ρ y d nd cs).2) := by
+  induction cs generalizing nd ℓ with
+  | nil => exact (List.append_nil ℓ).symm ▸ hI
+  | cons c cs ih =>
+    have hcs' := fun x hx => hcs x (List.mem_cons_of_mem _ hx)
+    unfold releaseAllLog
+    dsimp only
+    split
+    · simpa only [List.append_assoc] using
+        ih hcs' (nd := ⟨_, _⟩) (h.recordOwn hI d (hcs c List.mem_cons_self))
+    · exact ih hcs' hI
 
 theorem eventInd (h : LogDutyInv nd₀.st D Ok I) (hd : DigestsOk ρ Ok) :
     EventInd ρ y D nd₀ fun nd _ ℓ _ => I nd.st ℓ where

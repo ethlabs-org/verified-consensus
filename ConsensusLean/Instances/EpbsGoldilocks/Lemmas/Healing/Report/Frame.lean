@@ -37,6 +37,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 set_option linter.style.longFile 1800
 
@@ -656,180 +657,23 @@ namespace CallLog
 open Family
 open Goldilocks (ACLabel)
 
-variable {pp : Model.Public}
-
-/-- Rootedness is local to the FG store of each AC cut (an FG block cut can precede it). -/
-private def RootedAC {sp : Goldilocks.AC.ACParams} (es : List (LogEntry sp)) : Prop :=
-  ∀ e ∈ es, ∀ ℓ, e.cut = .ac ℓ → ∀ R ∈ ℓ.frame.tree, ℓ.frame.Anc ℓ.frame.F R
-
-private theorem RootedAC.nil {sp : Goldilocks.AC.ACParams} : RootedAC ([] : List (LogEntry sp)) :=
-  fun _ h => (List.not_mem_nil h).elim
-
-private theorem RootedAC.append {sp : Goldilocks.AC.ACParams} {es fs : List (LogEntry sp)}
-    (he : RootedAC es) (hf : RootedAC fs) : RootedAC (es ++ fs) := by
-  intro e h
-  exact (List.mem_append.mp h).elim (he e) (hf e)
-
-private theorem rooted_entries (L : Local ep pp) (o : Origin pp.n) (out)
-    (h : ∀ ℓ : ACLabel (epbsAC (params L)), Goldilocks.Cut.ac ℓ ∈ out.2 →
-      ∃ fg, ℓ.frame = Goldilocks.Store.toFrame fg) : RootedAC (entries L o out) := by
-  intro e hm ℓ he R hR
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hm
-  simp only at he
-  subst c
-  obtain ⟨fg, hfg⟩ := h ℓ hc
-  rw [hfg] at hR ⊢
-  exact toFrame_root_anc fg hR
-
-private theorem rooted_onMessage (L : Local ep pp) (o : Origin pp.n) (m) :
-    RootedAC (entries L o (Goldilocks.Node.onMessage L.key L.node L.time m)) := by
-  apply rooted_entries
-  simp only [Goldilocks.Node.onMessage, Goldilocks.Node.acCall, List.mem_singleton,
-    Goldilocks.Cut.ac.injEq]
-  intro ℓ h
+/-- An AC call reads the frame of its own node's store. -/
+private theorem rooted_acEntry {sp : Goldilocks.AC.ACParams} (g : Origin sp.n) (k : Fin sp.n) (st)
+    (t : Time) (c : (epbsAC sp).Call) {ℓ} (hc : (acEntry g k st t c).cut = .ac ℓ) :
+    ∀ R ∈ ℓ.frame.tree, ℓ.frame.Anc ℓ.frame.F R := by
+  injection hc with hc
   subst ℓ
-  exact ⟨L.node.fg, rfl⟩
-
-private theorem rooted_onBlock (L : Local ep pp) (o : Origin pp.n) (B) :
-    RootedAC (entries L o (Goldilocks.Node.onBlock L.key L.node L.time B)) := by
-  classical
-  apply rooted_entries
-  simp only [Goldilocks.Node.onBlock]
-  split
-  · intro _ h
-    cases h
-  · split
-    · simp
-    · rename_i fg _
-      simp only [Goldilocks.Node.acCall, List.mem_cons, List.not_mem_nil, or_false,
-        Goldilocks.Cut.ac.injEq, reduceCtorEq, false_or]
-      intro ℓ h
-      subst ℓ
-      exact ⟨fg, rfl⟩
-
-private theorem rooted_ingestLog (L : Local ep pp) (o : Wire.Object pp.n) (ds)
-    (origin : Origin pp.n) : RootedAC (ingestLog L o ds origin).2 :=
-  CallLog.ingestLog_ind (Q := fun _ ℓ => RootedAC ℓ) .nil (fun _ _ _ _ _ => .nil) (fun _ _ => .nil)
-    (fun _ _ _ _ _ _ => rooted_onMessage _ _ _)
-    (fun _ _ _ _ _ _ _ => rooted_entries _ _ _ (by simp [Goldilocks.Node.onAttestation]))
-    (fun _ _ d _ _ _ _ _ => rooted_onBlock (declared {L with seen := o :: L.seen} d) _ _)
-
-private theorem rooted_retryLog (k : Nat) (L : Local ep pp) : RootedAC (retryLog k L).2 := by
-  induction k generalizing L with
-  | zero => exact .nil
-  | succ k ih =>
-    unfold retryLog
-    split
-    · exact .nil
-    · exact (rooted_ingestLog _ _ _ _).append (ih _)
-
-private theorem RootedAC.foldLog {α β : Type} {sp : Goldilocks.AC.ACParams}
-    {f : β → α → β × List (LogEntry sp)} (hf : ∀ b a, RootedAC (f b a).2)
-    (b : β) (xs : List α) : RootedAC (CallLog.foldLog f b xs).2 := by
-  suffices ∀ (start : β × List (LogEntry sp)), RootedAC start.2 →
-      RootedAC (xs.foldl (fun u x => ((f u.1 x).1, u.2 ++ (f u.1 x).2)) start).2 from
-    this (b, []) .nil
-  induction xs with
-  | nil => exact fun _ h => h
-  | cons a xs ih => exact fun start h => ih _ (h.append (hf start.1 a))
-
-private theorem rooted_processLog (L : Local ep pp) (o : Wire.Object pp.n) (ds)
-    (origin : Origin pp.n) : RootedAC (processLog L o ds origin).2 := by
-  unfold processLog
-  apply RootedAC.foldLog
-  intro u x
-  exact (rooted_ingestLog u x ds origin).append (rooted_retryLog _ _)
-
-private theorem rooted_recordOwnLog (L : Local ep pp) (o : Wire.Object pp.n) (ds d) :
-    RootedAC (recordOwnLog L o ds d).2 :=
-  CallLog.recordOwnLog_ind (Q := fun _ ℓ => RootedAC ℓ) (rooted_ingestLog _ _ _ _)
-    (fun _ _ h => h) (fun k U _ h => h.append (rooted_retryLog k U))
-
-private theorem rooted_actLog (L : Local ep pp) (d : Duty) : RootedAC (actLog L d).2 := by
-  classical
-  cases d with
-  | retry => exact rooted_retryLog _ _
-  | receive t =>
-    simp only [actLog]
-    apply RootedAC.foldLog
-    exact fun _ _ => rooted_processLog _ _ _ _
-  | tick t =>
-    apply rooted_entries
-    simp only [Goldilocks.Node.acCall, List.mem_singleton, Goldilocks.Cut.ac.injEq]
-    rintro ℓ rfl
-    exact ⟨L.node.fg, rfl⟩
-  | propose s =>
-    have h : RootedAC (entries L (.duty (.propose s))
-        ((Goldilocks.Node.acProposal L.node L.time).1,
-          [(Goldilocks.Node.acProposal L.node L.time).2.1])) := by
-      apply rooted_entries
-      simp only [Goldilocks.Node.acProposal, List.mem_singleton, Goldilocks.Cut.ac.injEq]
-      rintro ℓ rfl
-      exact ⟨L.node.fg, rfl⟩
-    simp only [actLog]
-    split <;> exact h
-  | offer s => exact .nil
-  | release => exact .nil
-  | attest =>
-    have h : RootedAC (entries L (.duty .attest)
-        ((Goldilocks.Node.acToFG L.node L.time).1,
-          [(Goldilocks.Node.acToFG L.node L.time).2.1])) := by
-      apply rooted_entries
-      simp only [Goldilocks.Node.acToFG, List.mem_singleton, Goldilocks.Cut.ac.injEq]
-      rintro ℓ rfl
-      exact ⟨L.node.fg, rfl⟩
-    simp only [actLog]
-    split
-    · exact .nil
-    · split
-      · exact h
-      · split <;> exact h.append (by simp [RootedAC])
-
-variable {W : Type} [Fintype W] {E : Env W} (ρ : Model.Run (epbsFamily ep) E)
-
-private theorem rooted_releaseAllLog (y : W) (d : Option Duty) (nd : EngineNode ep E) (cs) :
-    RootedAC (releaseAllLog ρ y d nd cs).2 := by
-  induction cs generalizing nd with
-  | nil => exact .nil
-  | cons c cs ih =>
-    unfold releaseAllLog
-    dsimp only
-    split
-    · exact (rooted_recordOwnLog _ _ _ _).append (ih _)
-    · exact ih _
-
-private theorem rooted_runDutiesLog (y : W) (nd : EngineNode ep E) (ds) :
-    RootedAC (runDutiesLog ρ y nd ds).2 := by
-  unfold runDutiesLog
-  apply RootedAC.foldLog
-  intro u d
-  simp only [dutyStepLog]
-  split
-  · exact (rooted_actLog _ _).append (rooted_releaseAllLog ρ _ _ _ _)
-  · exact .nil
+  exact fun R hR => toFrame_root_anc st.fg hR
 
 private theorem rooted_eventLog (r : (epbsSystem ep V).Run) (y : V) (i : Nat) :
-    RootedAC (eventLog r y i) := by
-  classical
-  unfold eventLog
-  split
-  · split
-    · simp only [tickLog]
-      split
-      · exact (rooted_runDutiesLog r.2 _ _ _).append (rooted_releaseAllLog r.2 _ _ _ _)
-      · exact .nil
-    · exact .nil
-  · split
-    · exact (rooted_runDutiesLog r.2 _ _ _).append (rooted_releaseAllLog r.2 _ _ _ _)
-    · exact .nil
-  · split
-    · apply rooted_entries
-      simp only [Goldilocks.Node.restart, Goldilocks.Node.acCall, List.mem_singleton,
-        Goldilocks.Cut.ac.injEq]
-      rintro ℓ rfl
-      exact ⟨_, rfl⟩
-    · exact .nil
-  · exact .nil
+    ∀ e ∈ eventLog r y i, ∀ ℓ, e.cut = .ac ℓ → ∀ R ∈ ℓ.frame.tree, ℓ.frame.Anc ℓ.frame.F R := by
+  intro e he ℓ hc
+  rcases eventLog_entry_any r y i e he with h | ⟨st, rfl⟩
+  · cases h
+    all_goals first
+      | exact rooted_acEntry _ _ _ _ _ hc
+      | cases hc
+  · exact rooted_acEntry _ _ _ _ _ hc
 
 end CallLog
 

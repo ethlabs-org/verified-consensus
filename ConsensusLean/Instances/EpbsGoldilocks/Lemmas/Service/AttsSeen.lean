@@ -103,6 +103,13 @@ private theorem attsSeen_inv : DutyInv (ep := ep) (p := p) AnyObj AttsSeen where
         (List.mem_append_right _ (List.mem_map.mpr ⟨a, ha, rfl⟩)))
     | _ => exact h
 
+theorem AttsSeen.act {L : Local ep p} (h : AttsSeen L) (d : Duty) : AttsSeen (Family.act L d).1 :=
+  attsSeen_inv.act_state (fun _ h => h) h d fun _ _ => ⟨h, fun _ _ _ _ => trivial⟩
+
+theorem AttsSeen.recordOwn {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
+    (ds : List (Item p.n × Nat)) : AttsSeen (Family.recordOwn L o ds) :=
+  attsSeen_inv.recordOwn h trivial
+
 section Run
 
 variable {V : Type} [Fintype V] [DecidableEq V]
