@@ -5,10 +5,10 @@ public import ConsensusLean.Spec.Occurs
 
 /-! # The property table of one run
 
-`RunTable` lists everything that the statements with a changing validator set claim about the reads
-of one run. The statements for a fixed validator set (`Spec/Correct`) use `AlwaysRun`, `SleepyRun`
-and `HealthyRun` instead; `RunTable.of_groups` derives the table from them on every run without a
-forged signature. -/
+`RunTable` lists everything that the older statements with a changing validator set claim about the
+reads of one run. The statements for a fixed validator set (`Spec/Correct`) use `AlwaysRun`,
+`SleepyRun` and `HealthyRun` instead; `RunTable.of_groups` derives the table from them on every run
+without a forged signature. -/
 
 namespace Consensus
 open Model Blocks

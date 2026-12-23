@@ -117,9 +117,9 @@ Then run the checks as in [step 6 of the other guide](change-a-rule.md#6-update-
 
 The folders for a changing validator set are listed in [`layout.md`](layout.md#changing-validator-sets).
 
-What it means to be correct is stated once, in `Spec/Dynamic/Correct.lean`, for any protocol and any way of changing
-the set. A protocol only says which validator sets it counts with, as a `SetView`. The header of that file lists what a
-reader must check of it, and what the statement does not cover.
+What it means to be correct is stated once, in `Spec/Dynamic/Correct.lean`, for any protocol that can show the
+validator sets it counts with, as a `SetView`. The header of that file lists what a reader must check of it, and the ways
+of changing the set that do not fit.
 
 If your protocol holds a Goldilocks node, you get its `SetView` from `views` (`TableRule/View.lean`), for any
 `Mechanism` (`TableRule/Spec.lean`), which is a way of changing the set. Dynasties are one, in `DynastyRule/Spec.lean`.
@@ -136,7 +136,8 @@ For a second mechanism:
 3. Prove what the fixed-set proofs ask of a quorum rule (`QuorumFacts`, in
    `Instances/Goldilocks/Milestones/Spec/Run/Growing/QuorumFacts.lean`), and then what the statement says about the
    set itself, for example when a request takes effect. The dynasty proofs go through an older statement about Goldilocks
-   nodes (`Milestones/TableRule/Statement.lean`), from which `Lemmas/TableRule` derives the generic one for any mechanism.
+   nodes (`Milestones/TableRule/Statement.lean`), from which `Lemmas/TableRule` derives the generic one for a mechanism
+   whose deadline does not depend on how many requests wait, and in which conflicting finality always has a table in common.
 4. For ePBS, put the headline in a file beside `DynastyCorrect.lean`. It needs `epbsHost`, which says where the ePBS
    state holds the node. It is in `TableHost.lean`, which does not import dynasties.
 5. Register the folders as above, with a surface name of their own, except that `milestone_parents` and
