@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.PrefixSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Fast and optimistic lock supporters at honest casts
 
