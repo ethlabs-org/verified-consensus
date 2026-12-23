@@ -14,6 +14,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 
 public section
 
@@ -63,9 +65,7 @@ theorem reset_winner_voter_tree_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   obtain ⟨W, hW, hWv, hPW⟩ := Frame.viableTree_witness hP
   have hCs : C ∈ AC.voterBlockTree sp e.readPoint ell.frame u := by
     rw [← hes] at hPd ⊢
-    have hd := hrun.time_nonneg j
-    have hr := (Compose.goldilocks_ac_projection_from (hrun.upTo hd) (hnc.upTo _)).localRun
-    rw [RunTrace.upTo_projAC] at hr
+    have hr := (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg j)).localRun
     have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j ell e := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
     exact AC.voterBlockTree_anc hr hrun.vstart hy hc' P hPd C hCP'
   exact Frame.mem_viableTree_iff.mpr ⟨hCs, hfC', W, hW, hWv, hCP'.trans hPW⟩
@@ -108,15 +108,8 @@ theorem reset_competitor_reflect_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
   have hBt : B ∈ ellp.frame.tree := by
     rcases hB.1.2 with hfz | ⟨P', hP't, hP's, hBP'⟩
     · exact hp.reset_frozen_frame_at hpi hy hci hti hcy hib hg hjoin hB.1.1 hfz hFB
-    · have hjt : tr.time j ≤ sp.ts (s + 1 : Nat) + hold sp := by
-        have hd := hrun.time_nonneg j
-        have hr := (Compose.goldilocks_ac_projection_from (hrun.upTo hd) (hnc.upTo _)).localRun
-        rw [RunTrace.upTo_projAC] at hr
-        have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j elly e :=
-          AC.upTo_castAt.mpr ⟨le_rfl, hcy⟩
-        have h := (Compose.cast_head_fcRoot hr hrun.vstart hy hc').2
-        rw [hes] at h
-        exact h
+    · have hjt : tr.time j ≤ sp.ts (s + 1 : Nat) + hold sp :=
+        hes ▸ (Compose.Growing.cast_time_at hrun hnc hy hcy).2
       have hPP : P' = P := Outcome.proposal_unique_before_hold hrun hnc hpH hdesignated hactual
         hPs (by omega) hy hcy.1 hjt hP't hP's
       subst hPP
@@ -136,14 +129,11 @@ theorem reset_competitor_reflect_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
   have hXBs := store_anc_of_honest_anc_at hrun hnc hi0 hle hpi hXB hBt.1
   refine ⟨hBt.1, hBt.2, ?_⟩
   have hh := Healing.h_le_of_store_anc (fg_reachable_at hrun hi0 hle hpi) hXBs
-  rcases hXv.2.2 with hm | ⟨hX, hgap | hJX⟩
-  · exact Or.inl (hm.trans hh)
-  · by_cases hm : (tr.state p i).fg.hmax ≤ ((tr.state p i).fg.σ B.root).h
-    · exact Or.inl hm
-    · exact Or.inr ⟨by omega, Or.inl hgap⟩
-  · by_cases hm : (tr.state p i).fg.hmax ≤ ((tr.state p i).fg.σ B.root).h
-    · exact Or.inl hm
-    · exact Or.inr ⟨by omega, Or.inr (hJX.trans hXBs)⟩
+  by_cases hm : (tr.state p i).fg.hmax ≤ ((tr.state p i).fg.σ B.root).h
+  · exact Or.inl hm
+  rcases hXv.2.2 with hX | ⟨hX, hgap⟩
+  · exact Or.inl (hX.trans hh)
+  · exact Or.inr ⟨by omega, hgap.imp_right (·.trans hXBs)⟩
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

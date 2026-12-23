@@ -17,6 +17,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.UpdateCalls
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Held
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.ReportCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
@@ -70,27 +72,13 @@ theorem operational_update_selection_proof_at {b : Time}
   have hpk : tr.time k = sp.ts u := by
     simpa only [sp.slotTime_eq, hPs, ACParams.ts] using hactual.2.2
   have hph : p ∈ H (tr.time k) := hp.run.antitone (by rw [hpk]; linarith) hhold
-  have hactual' : (tr.upTo (tr.time k)).ProposesAt p k P :=
-    ⟨(RunTrace.upTo_ownBlockAt _).mpr ⟨le_rfl, hactual.1⟩, hactual.2.1, hactual.2.2⟩
-  obtain ⟨_, hPm, _⟩ := Healing.accept_of_proposesAt (hp.run.upTo (hp.run.time_nonneg k))
-    (hp.noColl.upTo _) hph hactual'
-  rw [Trace.upTo_state tr p (i := k + 1) (fun _ hq => hp.run.time_mono (by omega))] at hPm
-  have hPU : P ∈ tr.HonestBlocksAt H :=
-    ⟨p, k + 1, tr.time k, hp.run.time_nonneg k,
-      fun _ hq => hp.run.time_mono (by omega), hph, hPm⟩
-  have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
+  have hPU := Compose.Growing.proposal_honest_at hp.run hp.noColl hph hactual
   have hca := hp.cutZ_lt_reset_at
   have ha0 : 0 ≤ a := by
     have := ProtocolBlocks.lt_cutZ sp g
     have := AC.gbar_nonneg g
     linarith
-  have haR : a ≤ drainTime sp a := by
-    have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
-      have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
-      omega
-    apply ha'.le.trans
-    rw [drainTime_eq]
-    exact (AC.ts_le_iff sp).2 (by push_cast; omega)
+  have haR : a ≤ drainTime sp a := (Healing.lt_drainTime ha0).le
   have hFP := finalized_below_unanimous_at_update_at hp hPU hPs hu hun hgu hRnext hTb hy hup
     (by rw [ht]; linarith [haR.trans hR])
   -- an honest member of the slot-`u` committee votes for `P`, which then reaches `y`
@@ -103,13 +91,10 @@ theorem operational_update_selection_proof_at {b : Time}
     (by rw [ht]; linarith) hjb (by rw [hfr] at hFP; exact hFP)
   have hPg : P.root ≠ sp.genesisRoot := by
     intro heq
-    have hG := Healing.Store.genesis_mem (fg_reachable_at hp.run (hp.run.time_nonneg j)
-      (fun _ hq => hp.run.time_mono hq.le) hy)
-    have hGU : sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload ∈
-        tr.HonestBlocksAt H :=
-      ⟨y, j, tr.time j, hp.run.time_nonneg j, fun _ hq => hp.run.time_mono hq.le, hy, hG⟩
-    have he := hU.1 hPU hGU heq
-    have hz : P.slot = 0 := by rw [he]; rfl
+    have hz : P.slot = 0 := by
+      rw [Compose.Growing.honestAt_eq_genesis hp.run
+        (Compose.Growing.honest_blocks_coherent hp.run hp.noColl) hPU heq]
+      rfl
     omega
   have hpool := unanimous_pool_at hp hun hgu hRnext hy hup.1
     (by rw [ht]; linarith) hjb hPt

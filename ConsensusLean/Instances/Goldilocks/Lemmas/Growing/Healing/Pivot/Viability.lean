@@ -17,6 +17,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 
 public section
 
@@ -49,18 +52,14 @@ theorem held_high_origin_viable_at
   have ht := hp.run.time_nonneg c
   have hle : ∀ q < c, tr.time q ≤ tr.time c := fun _ hq => hp.run.time_mono hq.le
   have hreach := fg_reachable_at hp.run ht hle hpH
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  have hr := hac.localRun.upTo ht
-  have hc' := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hc)
-  have hU := hac.localRun.coherent
-  have hsub : (tr.state p c).fg.tree ⊆ tr.HonestBlocksAt H :=
-    fun _ h => ⟨p, c, tr.time c, ht, hle, hpH, h⟩
+  have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
+  have hsub := Compose.Growing.tree_held_at (tr := tr) ht hpH hle
   have hanc : ∀ {X Y : AC.Blk sp.n (List (FG.Att sp.n))}, Anc (tr.HonestBlocksAt H) X Y →
       Y ∈ (tr.state p c).fg.tree → (tr.state p c).fg.Anc X Y :=
     fun h hY => store_anc_of_honest_anc_at hp.run hp.noColl ht hle hpH h hY
   have hfr := Outcome.frame_of_call hp.run hpH hc
   have hBf : B ∈ (Node.frame (tr.state p c)).tree := hfr ▸ hBt
-  obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hpH hc'
+  obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hpH hc
   have hBs : B ∈ (tr.state p c).fg.tree := hBf.1
   have hFB : (tr.state p c).fg.Anc (tr.state p c).fg.F B := hBf.2
   have hBh : HZ tr H g + 1 ≤ ((tr.state p c).fg.σ B.root).h :=
@@ -77,10 +76,8 @@ theorem held_high_origin_viable_at
     obtain ⟨_, _, _, _, v, d, _, hdc, _, _, hor⟩ :=
       hp.left_entry_origin_or_covered_at ht hle hpH hcb hE hET hEh hEW hlt
     rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | hcov
-    · rcases hp.origins_compatible_at hoO
-          ((hp.run.time_mono (show r ≤ c by omega)).trans hcb) ho hib with h | h
-      · exact Or.inl (hEO.trans h)
-      · exact Anc.total hU hEO h
+    · exact Compose.Growing.compatible_of_anc_left hU hEO
+        (hp.origins_compatible_at hoO ((hle r (by omega)).trans hcb) ho hib)
     · exact hcov.compatible_highOrigin hp.run hp.noColl hib ho
   -- a viable held descendant of `B`
   have hdesc : ∃ W ∈ (tr.state p c).fg.tree, (tr.state p c).fg.Anc B W ∧

@@ -16,6 +16,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Held
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 
 public section
 
@@ -48,41 +51,17 @@ theorem reset_vote_root_below_proposal_at {cm : Time → Finset (Fin sp.n)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hcy : AC.CastAt tr.projAC y j elly e)
     (hes : e.msg.slot = u) (hjb : tr.time j ≤ b) :
     Anc (tr.HonestBlocksAt H) elly.frame.F P := by
-  have hpi : p ∈ H (tr.time i) := hp.run.antitone (by
-    rw [hti]
-    exact le_add_of_nonneg_right sp.toParams.hΔ.le) hpH
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  have hci' := (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hci⟩
-  obtain ⟨hPhi, _⟩ := AC.frameIn_of_callAt (hac.localRun.upTo (hp.run.time_nonneg i)) hpi hci'
-  obtain ⟨hst, hsQ⟩ := Compose.acProposal_start_anc_head hPhi hd
-  have hsub := Outcome.frame_tree_subset hp.run hpi hci
-  have hQU := hsub (Compose.mem_of_anc_left hsQ hst)
+  have hpu : p ∈ H (sp.ts u) :=
+    hp.run.antitone (le_add_of_nonneg_right sp.toParams.hΔ.le) hpH
+  have hpi : p ∈ H (tr.time i) := hti ▸ hpu
   have hk : tr.time k = sp.ts u := by
     simpa only [sp.slotTime_eq, hPs, ACParams.ts] using hactual.2.2
-  have hpk : p ∈ H (tr.time k) := hp.run.antitone (by
-    rw [hk]
-    exact le_add_of_nonneg_right sp.toParams.hΔ.le) hpH
-  have hactual' : (tr.upTo (tr.time k)).ProposesAt p k P := by
-    rcases hactual with ⟨⟨⟨acc, hacc⟩, hpos⟩, hprop, htime⟩
-    exact ⟨⟨⟨acc, (Trace.upTo_callAt tr).mpr ⟨le_rfl, hacc⟩⟩, hpos⟩, hprop, htime⟩
-  have hacc' := Compose.proposal_accepted (hp.run.upTo (hp.run.time_nonneg k))
-    (hp.noColl.upTo _) hpk hactual'
-  have hacc := ((Trace.upTo_callAt tr).mp hacc').2
-  have hPU : P ∈ tr.HonestBlocksAt H := by
-    refine ⟨p, k + 1, tr.time k, hp.run.time_nonneg k,
-      (fun q hq => hp.run.time_mono (by omega)), hpk, ?_⟩
-    rw [tr.state_succ_of_call hacc,
-      (Store.tree_grows _ _ _ _ (fg_reachable_at hp.run (hp.run.time_nonneg k)
-        (fun q hq => hp.run.time_mono hq.le) hpk)).1 P _ (hp.run.cutLaw p k _ hacc hpk).2.1]
-    exact Set.mem_insert _ _
-  have hjupper : tr.time j ≤ sp.ts u + sp.Δ := by
-    have hr := hac.localRun.upTo (hp.run.time_nonneg j)
-    have hcy' := AC.upTo_castAt.mpr (And.intro le_rfl hcy)
-    have hsl := (AC.castAt_spec hr hy hcy').2.1
-    change e.msg.slot = sp.slot (tr.time j) at hsl
-    have ht := AC.vote_time_le hr hy ⟨elly, hcy'⟩
-    change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
-    simpa only [← hsl, hes] using ht
+  have hPU := Compose.Growing.proposal_honest_at hp.run hp.noColl (hk ▸ hpu) hactual
+  obtain ⟨hPhi, hsub⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hpi hci
+  obtain ⟨hst, hsQ⟩ := Compose.acProposal_start_anc_head hPhi hd
+  have hQU := hsub (Compose.mem_of_anc_left hsQ hst)
+  have hjupper : tr.time j ≤ sp.ts u + sp.Δ :=
+    hes ▸ (Compose.Growing.cast_time_at hp.run hp.noColl hy hcy).2
   rw [Outcome.frame_of_call hp.run hy hcy.1]
   exact hp.reset_vote_finality_below_bound_at hR hPU
     (fun x r l O ho hrt _ =>

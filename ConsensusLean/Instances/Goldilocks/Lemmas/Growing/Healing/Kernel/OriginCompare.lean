@@ -12,6 +12,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.TargetCompare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
@@ -51,83 +55,40 @@ theorem origins_compatible_before_at
     Compatible (tr.HonestBlocksAt H) B O := by
   have hrun := hp.run
   have hac := Compose.Growing.goldilocks_ac_projection_from hrun hp.noColl
-  have hr := hac.localRun
-  have hU := hr.coherent
+  have hU := hac.localRun.coherent
   have hPK := fun t => AC.CommitteePAt.upTo hrun.time_mono hrun.antitone hp.committeeFacts.hP t
-  have hb0 : 0 ≤ b := (hrun.time_nonneg i).trans hib
   have hx := hrun.antitone (le_max_right _ _) ho.1
-  have hz := hrun.antitone (le_max_right _ _) hO.1
-  obtain ⟨CV, ell, D, hci, hfl, rfl⟩ := ho.2.2.1
-  obtain ⟨CV', ell', D', hcr, hfl', rfl⟩ := hO.2.2.1
-  obtain ⟨ellD, hcD, hDt⟩ := Healing.fastLock_mem hfl
-  obtain rfl : ell = ellD := Option.some.inj (hci.2.symm.trans hcD.2)
-  obtain ⟨ellD', hcD', hDt'⟩ := Healing.fastLock_mem hfl'
-  obtain rfl : ell' = ellD' := Option.some.inj (hcr.2.symm.trans hcD'.2)
-  have htree := (frame_tree_subset_at hrun hp.noColl hx hci).2
-  have htree' := (frame_tree_subset_at hrun hp.noColl hz hcr).2
-  have hPhiU : ell.frame.tree ⊆ tr.HonestBlocksAt H := by
-    intro C hC
-    exact ⟨x, i, tr.time i, hrun.time_nonneg i,
-      fun _ hq => hrun.time_mono hq.le, hx, htree hC⟩
-  have hPhiU' : ell'.frame.tree ⊆ tr.HonestBlocksAt H := by
-    intro C hC
-    exact ⟨z, r, tr.time r, hrun.time_nonneg r,
-      fun _ hq => hrun.time_mono hq.le, hz, htree' hC⟩
-  have hBD := (AC.anc_viableAncestor ell.frame D).mono hPhiU
-  have hOD := (AC.anc_viableAncestor ell'.frame D').mono hPhiU'
+  obtain ⟨_, D, CV, _, hfl, hBD⟩ := ProposalImpl.highOrigin_raw_head_at hrun hp.noColl ho
+  have hgj := ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho)
+  have hjb := (ProposalImpl.ts_le_of_fastLock_at hrun hfl).trans hib
   rcases lt_trichotomy l j with hlt | rfl | hgt
-  · have hDO := AC.fastLock_compatible_of_votes (hac.upTo (hrun.time_nonneg i)) _
-      (hPK _) hx (Nat.lt_succ_self i)
+  · refine Compose.Growing.compatible_of_anc_left hU hBD (AC.fastLock_compatible_of_votes
+      (hac.upTo (hrun.time_nonneg i)) _ (hPK _) hx (Nat.lt_succ_self i)
       ((AC.upTo_fastLockAt hrun.time_mono).mpr ⟨le_rfl, hfl⟩)
-      (hp.committee_cs2_at
-        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
-        ((ProposalImpl.ts_le_of_fastLock_at hrun hfl).trans hib) (hrun.time_nonneg i) hib)
-      (B := ell'.frame.viableAncestor D') ?_
-    · by_contra hn
-      exact AC.not_compatible_of_anc hU hBD (fun h => hn h.symm) hDO.symm
-    · intro v hv c hci' e hve hs
-      obtain ⟨hct, hve⟩ := AC.upTo_voteAt.mp hve
-      have hv := hrun.antitone hct hv
-      have hck : c < k := by
-        rcases hact with hi | ht
-        · omega
-        · apply ht c
-          obtain ⟨ellv, hcast⟩ := hve
-          have hslot := (castAt_facts_at hrun hp.noColl hv hcast).2.2
-          by_contra hn
-          have := (AC.ts_le_iff_le_slot sp (hrun.time_nonneg c) (j + 1 : Nat)).mp
-            (not_lt.mp hn)
-          omega
-      exact hvote z r l _ hO hrb v c e hck hv
-        ((hrun.time_mono (by omega)).trans hib) hve (by omega)
-  · have hgj : g ≤ sp.ts l := by
-      have := hp.cutZ_le_ts_of_highOrigin_at ho
-      have := ProtocolBlocks.lt_cutZ sp g
-      have := AC.le_gbar g
-      have := sp.toParams.hΔ
-      linarith
-    have hsync := reset_syncACAt hp (hi := sp.ts (l + 1 : Nat) + sp.Δ) hgj
-    rcases AC.Growing.fastLock_same_slot hac _ hPK hp.committeeFacts.hsize hx hfl hz hfl' hsync
+      (hp.committee_cs2_at hgj hjb (hrun.time_nonneg i) hib) ?_)
+    intro v hv c hci e hve hs
+    obtain ⟨hct, hve⟩ := AC.upTo_voteAt.mp hve
+    have hv := hrun.antitone hct hv
+    have hck : c < k := by
+      refine hact.elim (fun hi => by omega) fun ht => ht c ?_
+      obtain ⟨ellv, hcast⟩ := hve
+      have htc := (Compose.Growing.cast_time_at hrun hp.noColl hv hcast).2
+      rw [hs] at htc
+      rw [AC.ts_succ]
+      linarith [sp.toParams.hΔ]
+    exact hvote z r l _ hO hrb v c e hck hv (hct.trans hib) hve (by omega)
+  · obtain ⟨_, D', CV', _, hfl', hOD⟩ := ProposalImpl.highOrigin_raw_head_at hrun hp.noColl hO
+    exact Compose.Growing.compatible_of_anc_both hU hBD hOD
+      (AC.Growing.fastLock_same_slot hac _ hPK hp.committeeFacts.hsize hx hfl
+        (hrun.antitone (le_max_right _ _) hO.1) hfl'
+        (reset_syncACAt hp (hi := sp.ts (l + 1 : Nat) + sp.Δ) ((AC.le_gbar g).trans hgj))
         (d := b) (fun _ => hib) hrb
-        (hp.committee_cs2_at
-          (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
-          ((ProposalImpl.ts_le_of_fastLock_at hrun hfl).trans hib) hb0 le_rfl) with h | h
-    · exact AC.anc_total hU (hBD.trans h) hOD
-    · exact AC.anc_total hU hBD (hOD.trans h)
-  · have hDB := AC.fastLock_compatible_of_votes (hac.upTo (hrun.time_nonneg r)) _
-      (hPK _) hz (Nat.lt_succ_self r)
-      ((AC.upTo_fastLockAt hrun.time_mono).mpr ⟨le_rfl, hfl'⟩)
-      (hp.committee_cs2_at
-        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at hO))
-        ((ProposalImpl.ts_le_of_fastLock_at hrun hfl').trans hrb) (hrun.time_nonneg r) hrb)
-      (B := ell.frame.viableAncestor D) ?_
-    · by_contra hn
-      exact AC.not_compatible_of_anc hU hOD hn hDB.symm
-    · intro v hv c hcr' e hve hs
-      obtain ⟨hct, hve⟩ := AC.upTo_voteAt.mp hve
-      have hv := hrun.antitone hct hv
-      exact hvote x i j _ ho hib v c e (by omega) hv
-        ((hrun.time_mono (by omega)).trans hrb) hve (by omega)
+        (hp.committee_cs2_at hgj hjb ((hrun.time_nonneg i).trans hib) le_rfl))
+  · refine target_compatible_later_origin_before_at hp hO (Nat.lt_succ_self r) hrb hgt
+      fun v c e hcr hve hs => ?_
+    obtain ⟨hv, hve⟩ := Compose.Growing.hVoteAt_iff.1 hve
+    exact hvote x i j _ ho hib v c e (by omega) hv
+      ((hrun.time_mono (by omega)).trans hrb) hve hs
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof
 

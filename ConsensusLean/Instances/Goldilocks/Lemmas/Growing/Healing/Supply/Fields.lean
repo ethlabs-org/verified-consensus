@@ -19,6 +19,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 
 public section
 
@@ -56,130 +58,57 @@ theorem reportAt_iff_toFGAt {ini}
     ReportAt tr y i R ↔ ∃ ℓ, AC.ToFGAt tr.projAC y i ℓ R :=
   reportAt_iff_toFGAtWith hrun hy
 
-/-- **The warm proposal bounds at one store** (`warm_proposal_bounds_at'` without a window): a
-designated honest proposal, when the certificates through its slot agree and one entry has one rule,
-reaches the predecessor of the
-pre-proposal maximum height and exceeds the pre-proposal justification height. -/
-private theorem warm_proposal_store_bounds_at {ini}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    {z : Fin sp.n} {kP : Nat} (hz : z ∈ H (sp.ts u)) (_hdes : z = proposer u)
-    (hP : tr.ProposesAt z kP P) (hPs : P.slot = u)
-    (hf : CertsAgree tr H (sp.ts u)) (hse : SameEntry tr H (sp.ts u)) :
-    (tr.state z kP).fg.hmax - 1 ≤ ((tr.state z (kP + 1)).fg.σ P.root).h ∧
-      (tr.state z kP).fg.hj < ((tr.state z (kP + 1)).fg.σ P.root).h := by
-  have htime : tr.time kP = sp.ts u := by
-    simpa only [sp.slotTime_eq, hPs, ACParams.ts] using hP.2.2
-  have hzk : z ∈ H (tr.time kP) := htime ▸ hz
-  have ht := hrun.time_nonneg kP
-  have hr := hrun.upTo ht
-  have h := hr.toLocalRun
-  have hP' : (tr.upTo (tr.time kP)).ProposesAt z kP P :=
-    ⟨(RunTrace.upTo_ownBlockAt _).mpr ⟨le_rfl, hP.1⟩, hP.2.1, hP.2.2⟩
-  have hleB : ∀ q < kP + 1, tr.time q ≤ tr.time kP :=
-    fun q hq => hrun.time_mono (by omega)
-  obtain ⟨hacc, -, -⟩ := Healing.accept_of_proposesAt hr (hnc.upTo _) hzk hP'
-  obtain ⟨⟨⟨-, -⟩, hpos⟩, -, -⟩ := hP'
-  rcases Compose.blockCall_cases h hzk hacc with hg |
-    ⟨j, x, fgDue, rfl, hg, hpr, d, pay, hdp, hB, hacc', ⟨ℓ₀, h₀⟩, -, hst2⟩
-  · exact absurd (by simpa using (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.2.2.1) hpos
-  obtain ⟨hc1, ht1, hst1⟩ := Healing.tick_proposal_call h hzk hg hpr
-  set tu := tr.upTo (tr.time (j + 2)) with htu
-  have hc := Compose.projAC_callAt.2 hc1
-  have hj1 : tu.time (j + 1) = sp.ts u := by
-    rw [ht1]
-    exact htime
-  have hzi : z ∈ H (tr.time (j + 1)) := by
-    have : tu.time (j + 1) = tr.time (j + 1) := rfl
-    rw [← this, hj1]
-    exact hz
-  have hle1 : ∀ q < j + 1, tr.time q ≤ tr.time (j + 2) :=
-    fun q hq => hrun.time_mono (by omega)
-  have hfr := Compose.frame_of_projAC hr hzk hc
-  rw [Trace.upTo_state tr z hle1] at hfr
-  have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo _)).localRun
-  obtain ⟨Q, hQ, hv, hroot⟩ :=
-    Healing.Growing.full_frame_viable_witness_at hrun hnc hzi hf
-      (show tr.time (j + 1) ≤ sp.ts u from hj1.le)
-  rw [← hfr] at hQ hv hroot
-  have hd : (AC.acProposal sp (tu.projAC.state z (j + 1))
-      (Node.frame (Node.tickStep proposer dg z (tu.state z j) (tu.time (j + 2)) x
-        .acTick).1) (tu.projAC.time (j + 1))).2 = some (d, pay) := by
-    have ht1' : tu.projAC.time (j + 1) = tu.time (j + 2) := ht1
-    rw [Compose.projAC_state h hzk, hst1, ht1']
-    exact hdp
-  have hvd := Healing.proposal_head_viable hac hr.vstart hzk hc rfl
-    (by rw [sp.slotTime_eq]; exact hj1) hd
-    ⟨(AC.frameIn_of_callAt hac hzk hc).1.rooted.1, .refl, Q, hQ, hv, hroot⟩
-  rw [hfr, Node.frame_eq, Store.toFrame_viableHeads] at hvd
-  obtain ⟨hDm, -, hDv⟩ := hvd
-  -- the proposal's store, block and state
-  have hfgj : (tr.state z (j + 1)).fg = (tu.state z j).fg := by
-    rw [← Trace.upTo_state tr z hle1, tu.state_succ_of_call h₀,
-      (h.cutLaw z hzk _ _ h₀).2.2.1]
-  obtain ⟨fg', hfg'⟩ := hacc'.1 rfl
-  have hpost : (tu.state z (j + 2 + 1)).fg = fg' := by
-    have hcl := (h.cutLaw z hzk _ _ hacc).2.1
-    change (tu.state z (j + 2)).fg.onBlock P = some _ at hcl
-    rw [tu.state_succ_of_call hacc]
-    rw [hst2, hfg'] at hcl
-    exact (Option.some.inj hcl).symm
-  obtain ⟨pr, hpar, hσ'⟩ := onBlock_σ hfg'
-  rw [← hpost, Trace.upTo_state tr z hleB] at hσ'
-  rw [hfgj] at hDm hDv
-  have hpr' : pr = d.head.root := by
-    rw [hB] at hpar
-    simp only [Node.mkBlock] at hpar
-    exact (Option.some.inj hpar).symm
-  subst hpr'
-  have hatts : P.fgView.atts = (tu.state z j).fg.proposalAttestations d.head := by
-    rw [hB]
-    rfl
-  have hreach := Compose.fg_reachable h hzk j
-  have hkP : (tr.state z (j + 2)).fg = (tu.state z j).fg := by
-    have hle2 : ∀ q < j + 2, tr.time q ≤ tr.time (j + 2) :=
-      fun q hq => hrun.time_mono (by omega)
-    rw [← Trace.upTo_state tr z hle2, hst2]
-  rw [hkP]
-  have hstj : tu.state z j = tr.state z j := Trace.upTo_state tr z fun q hq => hle1 q (by omega)
-  rw [hstj] at hreach hDm hDv hatts hσ' ⊢
-  have hheld : ∀ X ∈ (tr.state z j).fg.tree, tr.HoldsBy H (sp.ts u) z j X := fun X hX =>
-    ⟨_, ht, htime.le, fun q hq => hle1 q (by omega), hzk, hX⟩
-  exact ⟨hmax_pred_le_of_isViable hDv hσ',
-    hj_lt_of_isViable hreach hDm hDv (hse.sameEntryAs hheld hDm) hatts hσ'⟩
-
-/-- **The `proposal_height` field** at the Goldilocks run interface: an honest designated proposal,
-reaches the predecessor of its proposer's pre-proposal
-maximum height and exceeds its pre-proposal justification height
-(`warm_proposal_store_bounds_at`). -/
+/-- **The `proposal_height` field** at the Goldilocks run interface: an honest designated proposal
+reaches the predecessor of its proposer's pre-proposal maximum height and exceeds its pre-proposal
+justification height, when the certificates through its slot agree and one entry has one rule. Its
+parent is viable in the proposer's store, and it carries that store's proposal attestations. -/
 theorem goldilocks_proposal_height {cm : Time → Finset (Fin sp.n)}
     {lo hi : Time}
     {M u : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
     {kB : Nat} (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) (_hframe : FrameWindow tr H lo hi M isTop J)
-    (hz : z ∈ H (sp.toParams.slotTime u)) (hdes : z = proposer u) (hP : tr.ProposesAt z kB B)
+    (hz : z ∈ H (sp.toParams.slotTime u)) (_hdes : z = proposer u) (hP : tr.ProposesAt z kB B)
     (hBs : B.slot = u) (_hlo : lo ≤ sp.toParams.slotTime u)
     (_hhi : sp.toParams.slotTime u ≤ hi)
     (hf : CertsAgree tr H (sp.toParams.slotTime u))
     (hse : SameEntry tr H (sp.toParams.slotTime u)) :
     (tr.state z kB).fg.hmax - 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h ∧
       (tr.state z kB).fg.hj < ((tr.state z (kB + 1)).fg.σ B.root).h := by
-  have hts : sp.toParams.slotTime u = sp.ts u := by
-    rw [sp.slotTime_eq]
-    rfl
-  rw [hts] at hz hf hse
-  exact warm_proposal_store_bounds_at ((goldilocksRunInterface_run_iff cm).mp hrun).1 hnc hz hdes
-    hP hBs hf hse
-
-/-- `committeeHalf_of_committeeFaults` from the committee size, positivity and facts alone, without
-the rest of the run interface (its calendar and release laws). -/
-theorem committeeHalf_of_facts {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {g b : Time}
-    (hβ : βK ≤ 1 / 2) (hpos : 0 < sp.committeeSize)
-    (hsize : ∀ s, ((dictOfTime sp cm).committee s).ncard = sp.committeeSize)
-    (hfacts : Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm))
-    (hcf : CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
-    Healing.Growing.CommitteeHalfUpTo tr H (dictOfTime sp cm) g b :=
-  ⟨hfacts, fun s hgs hsb _ hd0 hdb => hcf.committee_cs2_at hβ hpos (hsize s) hgs hsb hd0 hdb⟩
+  replace hrun := ((goldilocksRunInterface_run_iff cm).mp hrun).1
+  have htime : tr.time kB = sp.toParams.slotTime u := hBs ▸ hP.2.2
+  have hzk : z ∈ H (tr.time kB) := htime ▸ hz
+  have ht := hrun.time_nonneg kB
+  have h := (hrun.upTo ht).toLocalRun
+  obtain ⟨hacc, -, hpost⟩ := Consensus.Goldilocks.Growing.LocalRun.accept_of_proposesAt
+    hrun.toLocalRun hnc hrun.genesis_root_ok
+    (fun y => Compose.requirements_from sp (hrun.vstart y)) hzk hP
+  rcases Compose.blockCall_cases h hzk ((Trace.upTo_callAt tr).mpr ⟨le_rfl, hacc⟩) with hg |
+    ⟨j, x, fgDue, rfl, hg, hpr, d, pay, hdp, hB, -, -, -, hfg⟩
+  · exact absurd (show tr.pos kB = 0 from (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.2.2.1) hP.1.2
+  obtain ⟨hc, ht1, hac⟩ := Healing.tick_proposal_call h hzk hg hpr
+  replace hc := ((Trace.upTo_callAt tr).mp hc).2
+  change tr.time (j + 1) = tr.time (j + 2) at ht1
+  have hzi : z ∈ H (tr.time (j + 1)) := ht1 ▸ hzk
+  -- the parent is viable in the store of the proposal call, which the block call reads
+  have hv := Healing.Growing.proposal_parent_viable_full_frame_at hrun hnc hzi hf
+    (ht1.trans htime).le (Compose.projAC_callAt.2 hc) rfl (ht1.trans htime) (d := d) (pay := pay)
+    (by
+      rw [Compose.Growing.projAC_state_at hrun hzi,
+        ← Trace.upTo_state tr z fun q hq => hrun.time_mono (show q ≤ j + 2 by omega), hac, ht1]
+      exact hdp)
+  rw [(hrun.cutLaw z _ _ hc hzi).1, Node.frame_eq, Store.toFrame_viableHeads,
+    ← (hrun.cutLaw z _ _ hc hzi).2.2.1, ← tr.state_succ_of_call hc] at hv
+  obtain ⟨hDm, -, hDv⟩ := hv
+  -- the block carries the store's proposal attestations for its parent
+  rw [← hfg, RunTrace.upTo_state_of_le hrun.time_mono le_rfl] at hB
+  obtain ⟨pr, hpar, hσ⟩ := onBlock_σ (hrun.cutLaw z _ _ hacc hzk).2.1
+  obtain rfl : d.head.root = pr := Option.some.inj ((congrArg Block.parent hB).symm.trans hpar)
+  rw [hpost] at hσ
+  have hle : ∀ q < j + 2, tr.time q ≤ tr.time (j + 2) := fun _ hq => hrun.time_mono hq.le
+  exact ⟨hmax_pred_le_of_isViable hDv hσ, hj_lt_of_isViable
+    (Healing.Growing.fg_reachable_at hrun ht hle hzk) hDm hDv
+    (hse.sameEntryAs (fun X hX => ⟨_, ht, htime.le, hle, hzk, hX⟩) hDm)
+    (congrArg (·.fgView.atts) hB) hσ⟩
 
 /-- **The committee half bound from the committee fault bound** at the run's slot committees:
 with `βK ≤ 1/2`, the committee fault bound leaves fewer than half of each slot committee from `ḡ`
@@ -192,7 +121,8 @@ theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK 
     (hnc : Compose.NoCollRun dg tr) (hcf : CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
     Healing.Growing.CommitteeHalfUpTo tr H (dictOfTime sp cm) g b := by
   obtain ⟨-, hpos, hsize, hfacts, -, -⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
-  exact committeeHalf_of_facts hβ hpos hsize (hfacts hnc) hcf
+  exact ⟨hfacts hnc, fun s hgs hsb _ hd0 hdb =>
+    hcf.committee_cs2_at hβ hpos (hsize s) hgs hsb hd0 hdb⟩
 
 /-- **The `report_follow` field** at the Goldilocks run interface: after warmup the proposal is
 reported by nodes honest at the delayed report deadline, and the same report is an ancestor of

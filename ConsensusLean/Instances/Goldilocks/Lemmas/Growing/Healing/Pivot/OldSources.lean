@@ -66,25 +66,12 @@ theorem finalized_compatible_high_origin_at
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
   have hsub : (tr.state z c).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨z, c, tr.time c, ht, hle, hz, h⟩
+  have hFJ := (Store.cache_invariants _ _ _ _ hr).2.2.1.mono hsub
   by_cases hh : HZ tr H g + 1 ≤ (tr.state z c).fg.hj
-  · obtain ⟨_, hJm, hFJ, ⟨C, hC, hCJ, _⟩, _⟩ := Store.cache_invariants _ _ _ _ hr
-    obtain ⟨E, hE, hEr, hEC, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hr hC
-    obtain rfl : E = (tr.state z c).fg.J := hU.1 (hsub hE) (hsub hJm) (hEr.trans hCJ)
-    rcases hcase with hg | ⟨hJh, hJT⟩
-    · exact Or.inl ((hFJ.mono hsub).trans (genesis_root_anc_at hp.run hp.noColl
-        (hsub hJm) (congrArg (·.root) hg)
-        ⟨x, i, tr.time i, hp.run.time_nonneg i, fun _ hq => hp.run.time_mono hq.le,
-          hp.run.antitone (le_max_right _ _) ho.1, highOrigin_mem_at hp.run hp.noColl ho⟩))
-    · obtain ⟨_, _, _, _, v, d, _, hdc, _, _, hor⟩ :=
-        hp.left_entry_origin_or_covered_at ht hle hz hcb hJm hJT (by omega) hEC
-          (by have := ProtocolBlocks.hj_lt_h hr hC; omega)
-      rcases hor with ⟨r, hrd, m, B, hB, hJB⟩ | hcov
-      · have hFB := (hFJ.mono hsub).trans hJB
-        rcases hp.origins_compatible_at hB
-            ((hp.run.time_mono (show r ≤ c by omega)).trans hcb) ho hib with h | h
-        · exact Or.inl (hFB.trans h)
-        · exact Anc.total hU hFB h
-      · exact (hcov.of_anc (hFJ.mono hsub)).compatible_highOrigin hp.run hp.noColl hib ho
+  · rcases hp.high_J_source_at ht hle hz hcb hh with ⟨v, r, m, B, hrc, hB, hJB⟩ | hcov
+    · exact Compose.Growing.compatible_of_anc_left hU (hFJ.trans hJB)
+        (hp.origins_compatible_at hB ((hle r hrc).trans hcb) ho hib)
+    · exact (hcov.of_anc hFJ).coveredUpTo.compatible_highOrigin hp.run hp.noColl hib ho
   · exact Or.inl (hp.low_finalized_below_origin_at ht hle hz hcb (by omega) ho hib)
 
 /-- After the reset, finality is below an earlier high origin or a label-bounded healed member. -/
@@ -99,30 +86,12 @@ theorem finalized_below_high_origin_or_covered_before_at
   have ht := hp.run.time_nonneg k
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun _ hq => hp.run.time_mono hq.le
   have hr := fg_reachable_at hp.run ht hle hy
-  have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  have hsub : (tr.state y k).fg.tree ⊆ tr.HonestBlocksAt H :=
-    fun _ h => ⟨y, k, tr.time k, ht, hle, hy, h⟩
-  obtain ⟨hFm, hJm, hFJ, ⟨C, hC, hCJ, _⟩, _⟩ := Store.cache_invariants _ _ _ _ hr
-  obtain ⟨E, hE, hEr, hEC, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hr hC
-  obtain rfl : E = (tr.state y k).fg.J := hU.1 (hsub hE) (hsub hJm) (hEr.trans hCJ)
-  rcases hcase with hg | ⟨hJh, hJT⟩
-  · obtain ⟨v, r, l, B, ho, hra, _⟩ := hp.reset_seed_at
-    have hFG := (Store.accepted_tree _ _ _ _ hr).2.2.2 _ hFm
-    rw [← hg] at hFG
-    have he := (hFJ.mono hsub).antisymm hU (hFG.mono hsub)
-    exact Or.inl ⟨v, r, l, B, ho, hra.trans ha, hra.trans hp.reset_le,
-      genesis_root_anc_at hp.run hp.noColl (hsub hFm)
-        (congrArg (·.root) (he.trans hg))
-        ⟨v, r, tr.time r, hp.run.time_nonneg r, fun _ hq => hp.run.time_mono hq.le,
-          hp.run.antitone (le_max_right _ _) ho.1, highOrigin_mem_at hp.run hp.noColl ho⟩⟩
+  have hFJ := (Store.cache_invariants _ _ _ _ hr).2.2.1.mono fun X hX =>
+    (⟨y, k, tr.time k, ht, hle, hy, hX⟩ : X ∈ tr.HonestBlocksAt H)
   by_cases hh : HZ tr H g + 1 ≤ (tr.state y k).fg.hj
-  · obtain ⟨_, _, _, _, v, d, _, hdk, _, _, hor⟩ :=
-      hp.left_entry_origin_or_covered_before_at ht hle hy hkb hJm hJT (by omega) hEC
-        (by have := ProtocolBlocks.hj_lt_h hr hC; omega)
-    rcases hor with ⟨r, hrd, l, B, ho, hJB⟩ | hcov
-    · have hrk := hp.run.time_mono (show r ≤ k by omega)
-      exact Or.inl ⟨v, r, l, B, ho, hrk, hrk.trans hkb, (hFJ.mono hsub).trans hJB⟩
-    · exact Or.inr (hcov.of_anc (hFJ.mono hsub))
+  · rcases hp.high_J_source_at ht hle hy hkb hh with ⟨v, r, l, B, hrk, ho, hJB⟩ | hcov
+    · exact Or.inl ⟨v, r, l, B, ho, hle r hrk, (hle r hrk).trans hkb, hFJ.trans hJB⟩
+    · exact Or.inr (hcov.of_anc hFJ)
   obtain ⟨v, r, l, B, ho, hra, _⟩ := hp.reset_seed_at
   exact Or.inl ⟨v, r, l, B, ho, hra.trans ha, hra.trans hp.reset_le,
     hp.low_finalized_below_origin_at ht hle hy hkb (by omega) ho (hra.trans hp.reset_le)⟩

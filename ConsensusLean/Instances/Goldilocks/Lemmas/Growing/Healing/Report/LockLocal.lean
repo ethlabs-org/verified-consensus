@@ -10,6 +10,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FreshLock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 
 public section
 
@@ -77,24 +78,11 @@ theorem unlocked_image_below_write_root_at
     (hLB : ell.frame.Anc L B) (hBA : Anc (tr.HonestBlocksAt H) B A)
     (hroot : ellw.frame.Anc A ellw.frame.F) :
     Anc (tr.HonestBlocksAt H) L ell.frame.F := by
-  have hd := hrun.time_nonneg i
-  have hr := (Compose.goldilocks_ac_projection_from (hrun.upTo hd) (hnc.upTo _)).localRun
-  have htime := hrun.time_mono hai
-  have hcw' : (tr.upTo (tr.time i)).projAC.CallAt y a ellw := by
-    rw [RunTrace.upTo_projAC]
-    exact (Trace.upTo_callAt _).mpr ⟨htime, hcw⟩
-  have hc' : (tr.upTo (tr.time i)).projAC.CallAt y i ell := by
-    rw [RunTrace.upTo_projAC]
-    exact (Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩
-  have hsub := RunTrace.honestBlocks_upTo_subset (H := H) hrun.time_mono hd
-  have hAw := (hroot.mono (AC.frameIn_of_callAt hr hy hcw').2).mono hsub
-  have hLB' := (hLB.mono (AC.frameIn_of_callAt hr hy hc').2).mono hsub
-  have hwframe := (hrun.cutLaw y a _ (Compose.projAC_callAt.mp hcw)
-    (hrun.antitone htime hy)).1
-  have hiframe := (hrun.cutLaw y i _ (Compose.projAC_callAt.mp hc) hy).1
-  have hbound := hLB'.trans (hBA.trans hAw)
-  rw [hwframe] at hbound
-  rw [hiframe]
+  have hy' := hrun.antitone (hrun.time_mono hai) hy
+  have hbound := (hLB.mono (Compose.Growing.frameIn_at hrun hnc hy hc).2).trans
+    (hBA.trans (hroot.mono (Compose.Growing.frameIn_at hrun hnc hy' hcw).2))
+  rw [Compose.Growing.frame_of_projAC_at hrun hy' hcw, Node.frame_eq, Store.toFrame_F] at hbound
+  rw [Compose.Growing.frame_of_projAC_at hrun hy hc, Node.frame_eq, Store.toFrame_F]
   exact hbound.trans (Consensus.Goldilocks.Growing.LocalRun.finalized_mono hrun.toLocalRun hy hai)
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof

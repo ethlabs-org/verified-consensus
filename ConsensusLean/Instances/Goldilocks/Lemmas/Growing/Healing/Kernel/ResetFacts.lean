@@ -9,6 +9,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.O
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighInduction
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteDomain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.TargetCompare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
 
 public section
 
@@ -74,15 +75,7 @@ theorem ResetPremisesUpTo.high_origin_votes_before_at
     ∀ k, tr.time k ≤ b → ∀ x i j B, HighOrigin tr H g x i j B → tr.time i ≤ b →
       ∀ y ell e, y ∈ H (tr.time k) → AC.CastAt tr.projAC y k ell e → j < e.msg.slot →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-  have hcase : (∀ D, sp.deepDepth = some D → b ≤ cutZ sp.toParams g + 4 * D * sp.Δ) ∨
-      HighSourceCover tr H g a b := by
-    cases hdd : sp.deepDepth with
-    | none => exact Or.inl fun D hD => by cases hD
-    | some D =>
-      rcases hp.deepCover D hdd with hb | hc
-      · exact Or.inl fun D' hD' => by cases hD'; exact hb
-      · exact Or.inr hc
-  rcases hcase with hpre | hc
+  rcases hp.quarantine_or_cover_at le_rfl with hpre | hc
   · -- inside the deep quarantine: the domain induction
     exact KernelProof.high_origin_votes_of_domain_before_at hp
       (fun hx hy hBx hrb _ _ hcast hib hheld hS hqb hm hBS hcompare hseedCompare hpair =>

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Floor
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LabelTime
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ProposalSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LeftEntry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Timing
@@ -55,37 +56,31 @@ private theorem lock_label_lt_at_proposal_at
     (hlock : (∃ CV, AC.FastLockAt tr.projAC v r l D CV) ∨ AC.SlowLockAt tr.projAC v r l D) :
     l < u := by
   have hrt : tr.time r ≤ sp.ts u := hti ▸ hp.run.time_mono hri.le
-  have hΔ := sp.toParams.hΔ
-  have hupd : ∀ ℓ, AC.UpdateAt tr.projAC v r l ℓ → l < u := fun ℓ hu => by
-    have ht' : tr.time r = sp.ts l + 6 * sp.Δ := hu.2.2.1
-    exact_mod_cast (AC.ts_lt_iff sp).mp (show sp.ts l < sp.ts u by linarith only [ht', hrt, hΔ])
-  rcases hlock with ⟨CV, ⟨ℓ, C, hu, -⟩ | hop⟩ | ⟨ℓ, C, hu, -, -⟩
-  · exact hupd ℓ hu
+  have hr0 := hp.run.time_nonneg r
+  have hupd : tr.time r = sp.ts l + 6 * sp.Δ → l < u := fun ht =>
+    Outcome.label_lt_of_le_ts hr0 (Or.inl ht) hrt fun _ _ _ => by
+      subst u
+      linarith [sp.toParams.hΔ]
+  rcases hlock with ⟨CV, ⟨_, _, ⟨-, -, ht, -⟩, -⟩ | hop⟩ | ⟨_, _, ⟨-, -, ht, -⟩, -, -⟩
+  · exact hupd ht
   · obtain ⟨-, -, -, hsl, -⟩ := id hop
-    change sp.slot (tr.time r) = l at hsl
-    have hts : sp.ts l ≤ tr.time r :=
-      (AC.ts_le_iff_le_slot sp (hp.run.time_nonneg r) l).mpr (by omega)
-    have hle : l ≤ u := by
-      exact_mod_cast (AC.ts_le_iff sp).mp (hts.trans hrt)
-    have hne : l ≠ u := by
-      intro he
-      rw [he] at hop hts hcz
-      have htime : tr.time r = tr.time i := hti.symm ▸ le_antisymm hrt hts
-      have hd := hp.run.time_nonneg i
-      have hf := hp.committee_cs2_at (s := u) (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
-        (hti ▸ hib) hd hib
-      have hc' : (tr.upTo (tr.time i)).projAC.CallAt p i ell := by
-        rw [RunTrace.upTo_projAC]
-        exact (Trace.upTo_callAt _).mpr ⟨le_rfl, hci⟩
-      have hop' : AC.OptimisticLockAt (tr.upTo (tr.time i)).projAC v r u D CV := by
-        rw [RunTrace.upTo_projAC]
-        exact (AC.upTo_optimisticLockAt hp.run.time_mono).mpr ⟨htime.le, hop⟩
-      exact Compose.proposal_no_optimistic_of (hp.run.upTo hd) (hp.noColl.upTo _)
-        (by rw [RunTrace.upTo_projAC]
-            exact AC.CommitteePAt.upTo hp.run.time_mono hp.run.antitone hp.committeeFacts.hP _)
-        hf hpH hc' hcall hti v (htime ▸ hv) r hri D CV hop'
-    omega
-  · exact hupd ℓ hu
+    refine Outcome.label_lt_of_le_ts hr0 (Or.inr hsl) hrt ?_
+    rintro - rfl htime
+    rw [← hti] at htime
+    have hd := hp.run.time_nonneg i
+    have hf := hp.committee_cs2_at (s := l)
+      (by linarith [ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]) (hti ▸ hib) hd hib
+    have hc' : (tr.upTo (tr.time i)).projAC.CallAt p i ell := by
+      rw [RunTrace.upTo_projAC]
+      exact (Trace.upTo_callAt _).mpr ⟨le_rfl, hci⟩
+    have hop' : AC.OptimisticLockAt (tr.upTo (tr.time i)).projAC v r l D CV := by
+      rw [RunTrace.upTo_projAC]
+      exact (AC.upTo_optimisticLockAt hp.run.time_mono).mpr ⟨htime.le, hop⟩
+    exact Compose.proposal_no_optimistic_of (hp.run.upTo hd) (hp.noColl.upTo _)
+      (by rw [RunTrace.upTo_projAC]
+          exact AC.CommitteePAt.upTo hp.run.time_mono hp.run.antitone hp.committeeFacts.hP _)
+      hf hpH hc' hcall hti v (htime ▸ hv) r hri D CV hop'
+  · exact hupd ht
 
 /-- **A high proposer entry is below a pre-slot high origin, or below a healed member of a label
 strictly below the proposal slot, written before the proposal cut.** The member is a lock write by

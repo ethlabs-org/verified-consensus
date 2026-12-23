@@ -4,13 +4,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionMembers
 
 public section
 
@@ -36,76 +33,28 @@ theorem clean_source_compatible_high_origin_at
     {y : Fin sp.n} {q t : Nat} {D : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g y q t D) (hqb : tr.time q ≤ b) :
     Compatible (tr.HonestBlocksAt H) C D := by
-  have hyo := hp.run.antitone (le_max_right _ _) ho.1
-  have hm := hp.run.time_mono
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  have hU := hac.localRun.coherent
   have hclean : cleanLabel sp a + sp.k + 2 ≤ s := by have := sp.two_le_k; omega
   have hts := hp.clean_window_timing_at hclean s (by have := sp.two_le_k; omega)
   rcases lt_trichotomy t s with h | rfl | h
-  · have supporter : ∃ z j, z ∈ H (tr.time r) ∧ j ≤ r ∧ ∃ e,
-        AC.VoteAt tr.projAC z j e ∧ e.msg.slot = s ∧
-          AC.VoteExtends (tr.HonestBlocksAt H) e.msg C := by
-      rcases hC with hC | hC
-      · obtain ⟨z, hz, j, hjr, e, hv, _, hes, hCH⟩ :=
-          ProposalImpl.result_supporter_at hp hx hC .refl hrb hts
-        exact ⟨z, j, hz, hjr.le, e, hv, hes, hCH⟩
-      · exact (hp.optimistic_supporter_at hx hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hC).2
-    obtain ⟨z, j, hz, hjr, e, hv, hes, hCH⟩ := supporter
-    exact hp.target_compatible_older_origin_at ho hqb (hp.run.antitone (hm hjr) hz)
-      hv ((hm hjr).trans hrb) hes h hCH
-  · obtain ⟨CV', ell, E, hcall, hfl, hD⟩ := ho.2.2.1
-    obtain ⟨ell', hc', hE⟩ := Healing.fastLock_mem hfl
-    obtain rfl : ell = ell' := Option.some.inj (hcall.2.symm.trans hc'.2)
-    have hframe := frame_tree_subset_at hp.run hp.noColl hyo hcall
-    have sub : ell.frame.tree ⊆ tr.HonestBlocksAt H := fun _ hB =>
-      ⟨y, q, tr.time q, hp.run.time_nonneg q, fun _ hk => hm hk.le, hyo, hframe.2 hB⟩
-    have hDE : Anc (tr.HonestBlocksAt H) D E := by
-      rw [hD]
-      exact (AC.anc_viableAncestor ell.frame E).mono sub
-    have hCE : Compatible (tr.HonestBlocksAt H) C E := by
-      rcases hfl with ⟨ellX, R, hu, hR, hfast, _⟩ | hop
-      · have hER := ((AC.deepest_mem hfast).1.1.2.2).mono
-          ((AC.frameIn_of_callAt (hac.upTo (hp.run.time_nonneg q)).localRun hyo
-            ((Trace.upTo_callAt _).mpr ⟨le_rfl, hu.1⟩)).2)
-        have hRC := hp.result_source_compatible_at hyo hx ⟨ellX, hu, hR, rfl⟩ hC
-          hqb hrb hts
-        rcases hRC with h | h
-        · exact Or.inr (hER.trans h)
-        · exact AC.anc_total hU h hER
-      · exact hp.sources_same_label_compatible_at hx hyo hC (Or.inr hop) hrb hqb hts
-    rcases hCE with h | h
-    · exact AC.anc_total hU h hDE
-    · exact Or.inr (hDE.trans h)
-  · obtain ⟨CV', ell, E, hcall, hfl, hD⟩ := ho.2.2.1
-    obtain ⟨ell', hc', hE⟩ := Healing.fastLock_mem hfl
-    obtain rfl : ell = ell' := Option.some.inj (hcall.2.symm.trans hc'.2)
-    have hframe := frame_tree_subset_at hp.run hp.noColl hyo hcall
-    have sub : ell.frame.tree ⊆ tr.HonestBlocksAt H := fun _ hB =>
-      ⟨y, q, tr.time q, hp.run.time_nonneg q, fun _ hk => hm hk.le, hyo, hframe.2 hB⟩
-    have hDE : Anc (tr.HonestBlocksAt H) D E := by
-      rw [hD]
-      exact (AC.anc_viableAncestor ell.frame E).mono sub
-    have hEC := AC.fastLock_compatible_of_votes (hac.upTo (hp.run.time_nonneg q)) _
-      (AC.CommitteePAt.upTo hm hp.run.antitone hp.committeeFacts.hP _) hyo (Nat.lt_succ_self q)
-      ((AC.upTo_fastLockAt hm).mpr ⟨le_rfl, hfl⟩)
-      (hp.committee_cs2_at
-        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
-        ((ProposalImpl.ts_le_of_fastLock_at hp.run hfl).trans hqb) (hp.run.time_nonneg q) hqb)
-      (B := C) (by
-        intro z hz j hj e hv hes
-        obtain ⟨hjq, hv⟩ := AC.upTo_voteAt.mp hv
-        have hzj := hp.run.antitone hjq hz
-        obtain ⟨ell, hcast⟩ := hv
-        have hjb := hjq.trans hqb
-        rcases hC with hC | hC
-        · exact hp.clean_result_prefix_votes_before_at hx hC .refl hs hrb j hjb z hzj
-            ell e hcast (by omega)
-        · exact hp.fast_source_votes_before_at hx (Or.inr hC) hclean hrb j hjb z hzj
-            ell e hcast (by omega))
-    rcases hEC with h | h
-    · exact Or.inr (hDE.trans h)
-    · exact AC.anc_total hU h hDE
+  · obtain ⟨z, j, e, hz, hv, hjb, hes, hCH⟩ := healed_member_supporter_at hp hts (.of_origin
+      (by simp only [healedOriginFloor, healedLockFloor]; omega)
+      (Compose.Growing.originWithin_iff.2 ⟨x, r, CV, hx, hrb, hC⟩))
+    exact hp.target_compatible_older_origin_at ho hqb hz hv hjb hes h hCH
+  · have hy := hp.run.antitone (le_max_right _ _) ho.1
+    obtain ⟨_, E, _, _, hfl, hDE⟩ :=
+      ProposalImpl.highOrigin_raw_head_at hp.run hp.noColl ho
+    obtain ⟨O, _, hO, hEO⟩ :=
+      Compose.Growing.lock_below_origin_at hp.run hp.noColl hy (Or.inl ⟨_, hfl⟩)
+    exact Compose.Growing.compatible_of_anc_both
+      (Compose.Growing.honest_blocks_coherent hp.run hp.noColl) .refl (hDE.trans hEO)
+      (hp.sources_same_label_compatible_at hx hy hC hO hrb hqb hts)
+  · refine hp.target_compatible_later_origin_before_at ho (Nat.lt_succ_self q) hqb h
+      fun z i e hi hv hsi => ?_
+    obtain ⟨hz, ell, hcast⟩ := Compose.Growing.hVoteAt_iff.1 hv
+    have hib := (hp.run.time_mono (Nat.lt_succ_iff.1 hi)).trans hqb
+    rcases hC with hC | hC
+    · exact hp.clean_result_prefix_votes_before_at hx hC .refl hs hrb i hib z hz ell e hcast hsi
+    · exact hp.fast_source_votes_before_at hx (Or.inr hC) hclean hrb i hib z hz ell e hcast hsi
 
 /-- **A clean raw source compares with every healed member, under the cover.** A clean source of
 label at least the origin floor is itself a member of the healed family (an origin), so S1 makes it

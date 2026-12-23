@@ -2,22 +2,16 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteRelay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.VoterReceipt
 import ConsensusLean.Lemmas.Tactic.Linarith
-
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+
 public section
 
-/-! # A counted high-origin head reaches the vote freeze
+/-! # A high origin reaches the vote freeze
 
-The counted supporter is honest at the origin write, and therefore also at the
-snapshot. This is stronger than honesty of an arbitrary historical holder.
+A high origin is below a raw fast lock of its writer, honest at the write; the ancestors of a raw
+write are in the later voter's frozen tree (`raw_writer_voterBlockTree_before_at`).
 -/
 
 namespace Consensus.Goldilocks.Healing.Growing.KernelProof
@@ -30,7 +24,8 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-/-- A high origin's counted head is held at the later vote's freeze. -/
+set_option linter.unusedVariables false in
+/-- A block above a high origin is held at the later vote's freeze. -/
 theorem high_origin_frozen_head_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
@@ -42,58 +37,10 @@ theorem high_origin_frozen_head_at
     (hFO : Anc (tr.HonestBlocksAt H) ell.frame.F O) :
     ∃ D ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot,
       Anc (tr.HonestBlocksAt H) O D := by
-  have hm := hp.run.time_mono
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  obtain ⟨ellX, D, CV, hcx, hfl, hOD⟩ := highOrigin_raw_head_at hp.run hp.noColl ho
-  have hr := hac.upTo (hp.run.time_nonneg r)
   have hlab := hp.cutZ_le_ts_of_highOrigin_at ho
-  have hf := hp.committee_cs2_at (s := l) (ProtocolBlocks.gbar_le_of_cutZ_le sp hlab)
-    ((ProposalImpl.ts_le_of_fastLock_at hp.run hfl).trans hrb) (hp.run.time_nonneg r) hrb
-  obtain ⟨z, hz, j, ev, hv, hes, W, hW, hWr, hDW⟩ :=
-    AC.fastLock_honest_vote hr _
-      (AC.CommitteePAt.upTo hm hp.run.antitone hp.committeeFacts.hP _)
-      (hp.run.antitone (le_max_right _ _) ho.1)
-      ((AC.upTo_fastLockAt hm).mpr ⟨le_rfl, hfl⟩) hf
-  obtain ⟨hjr, hv₀⟩ := AC.upTo_voteAt.mp hv
-  have hzj := hp.run.antitone hjr hz
-  obtain ⟨ellZ, hcz, he⟩ := hv₀
-  have hrj := (hac.upTo (hp.run.time_nonneg j)).localRun
-  have hcz' := Trace.upTo_callAt tr.projAC |>.mpr (And.intro le_rfl hcz)
-  obtain ⟨⟨W', hW't, hW'r, _⟩, hjt⟩ :=
-    Compose.cast_head_fcRoot hrj hp.run.vstart hzj ⟨hcz', he⟩
-  have heq : W' = W := hac.localRun.coherent.1
-    ((AC.frameIn_of_callAt hrj hzj hcz').2 hW't) hW (hW'r.trans hWr.symm)
-  subst W'
-  have hOW := hOD.trans hDW
-  have hWz : W ∈ (tr.state z j).fg.tree :=
-    (frame_tree_subset_at hp.run hp.noColl hzj hcz).2 hW't
-  have hZj := cutZ_lt_of_anc_at hp ho hzj hWz hOW
-  have hjt' : tr.time j ≤ sp.ts l + sp.Δ := by
-    rw [hes] at hjt
-    exact hjt
-  rcases Compose.frame_anc_accepted hrj hzj j ellZ hcz' W hW't W .refl with hg |
-      ⟨c, hcj, hacc⟩
-  · exact (hp.not_genesis_above_at ho
-      ⟨z, j, tr.time j, hp.run.time_nonneg j, fun _ hq => hm hq.le, hzj, hWz⟩ hOW hg).elim
-  have hctj : tr.time c ≤ tr.time j := hm hcj
-  have hacc₀ := ACTrace.upTo_acceptAt.mp hacc |>.2
-  have hzc₀ := hp.run.antitone hctj hzj
-  have hWc : W ∈ (tr.state z c).fg.tree := by
-    obtain ⟨ellC, hcC, heC⟩ := hacc₀
-    have hrC := (hac.upTo (hp.run.time_nonneg c)).localRun
-    have hcC' := Trace.upTo_callAt tr.projAC |>.mpr (And.intro le_rfl hcC)
-    exact (frame_tree_subset_at hp.run hp.noColl hzc₀ hcC).2
-      ((AC.accept_new sp hrC hzc₀ ⟨ellC, hcC', heC⟩).1 ellC hcC')
-  have hgc : g ≤ tr.time c := by
-    have hcZ := cutZ_lt_of_anc_at hp ho hzc₀ hWc hOW
-    have := ProtocolBlocks.lt_cutZ sp g
-    have := AC.le_gbar g
-    have := sp.toParams.hΔ
-    linarith
-  have hWT := relay_mem_voterBlockTree_at (s := l) hp hzc₀ hacc₀ hgc
-    (by have := sp.toParams.hΔ; linarith) hy hc (by omega)
-    (hFO.trans hOW)
-  exact ⟨W, hWT, hOW⟩
+  obtain ⟨_, D, _, _, hfl, hOD⟩ := highOrigin_raw_head_at hp.run hp.noColl ho
+  exact ⟨O, raw_writer_voterBlockTree_before_at hp (hp.run.antitone (le_max_right _ _) ho.1) hy
+    (Or.inr hfl) hOD (by linarith [ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]) hc hl hFO, .refl⟩
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof
 
