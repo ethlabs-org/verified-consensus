@@ -154,7 +154,6 @@ private theorem writer_prefix_held (clean : CleanRun r) {y : V} {e p k : Nat}
 For FULL, use terminal readiness at a viable head, or readiness along its viable binding child. -/
 private theorem healedRead_exact_domain (clean : CleanRun r) [Nonempty V]
     {g aR z b : Time} {u : Nat} (drained : DrainedFrom r g rh aR u z)
-    (hstatus : EffStatusCarried r (ResetSources r g rh z) z)
     {P : Node → Nat → Prop} (hcarry : CarriedOn r g rh z b z P)
     (hsame : SameSlotConfirmationsComparable r b z P) {x q : Node}
     (hq : HealedQ r g rh b z P q) (hxq : RunExtends r x q)
@@ -170,7 +169,7 @@ private theorem healedRead_exact_domain (clean : CleanRun r) [Nonempty V]
     AC.domain (params L) L.node.ac Φ Φ.tree x := by
   intro L Φ
   obtain ⟨W, hW, hXW, hWv, hgood⟩ :=
-    healedLine_viable clean drained hstatus hcarry hsame hq hxq hk hkz hX hXr hXh
+    healedLine_viable clean drained hcarry hsame hq hxq hk hkz hX hXr hXh
   have hWh : W ∈ Φ.viableHeads := ⟨hW, hFX.trans hXW, hWv⟩
   have viable {C : Beacon (Fintype.card V)} (hC : C ∈ Φ.tree) (hCW : L.node.fg.Anc C W) :
       C ∈ Φ.viableTree Φ.tree :=
@@ -341,7 +340,6 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
   have hcarry := carriedOn_confLock_drained clean.1 clean.2 drained hbase hbu
   have hsame := sameSlotConfirmationsComparable_of_drained clean.1 clean.2 drained hmargin
     (fun _ _ => True)
-  have hstatus := effStatusCarried_of_drained clean.1 clean.2 drained
   have hjz := (cutTime_le clean.1 hjk hk.1).trans hkz
   have ready := readyAtOpening_iff.mp readyAt y j hj hd hjz
   have hdz := (proposed_evtTime hB.1) ▸ deadline
@@ -349,7 +347,7 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
     (fun _ _ _ _ _ _ _ _ _ => trivial) pre hj hd hjz
   obtain ⟨Q, hQ, hBQ⟩ := opening_carrier_of_batch_protection clean drained hBH hdz ready
     (batch y ready)
-  have cmp := healedQ_compatible clean.1 clean.2 drained hstatus hcarry hsame hq hQ
+  have cmp := healedQ_compatible clean.1 clean.2 drained hcarry hsame hq hQ
   have common {A : Node} (ha : RunExtends r x A) (hb : RunExtends r ⟨B.root, .pending⟩ A) :=
     nodesComparable_of_common clean.1 clean.2 ha hb
   have hxB := cmp.elim (fun h => common (runExtends_trans hxq' h) hBQ)
@@ -388,7 +386,7 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
     intro l hl hexp _
     obtain ⟨f, hfk, p', w, hw, hlw, hold⟩ := prebaseLock_carrier_of_drained
       clean hB margin deadline drained unanimous hk hdk hkz hl (hslotRead.trans hexp)
-    exact readTip_comparable_of_lock_origin clean drained hstatus hcarry hsame pre
+    exact readTip_comparable_of_lock_origin clean drained hcarry hsame pre
       hjk hj hhonk hd hkz hfk hw hlw hold
   rcases healed_writer_in_score_window (s := s + 1) clean.1 hek hwrite hcut' ht0 (by
       intro f hf ev hev hnode
@@ -398,7 +396,7 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
       linarith) with hm | ⟨hbatch, en, ℓ, U, he, hc, hslot, hU, hsel⟩
   · have hballots := (carriedOn_iff.mp hcarry _ _ _ _ _ hwrite (by linarith only [hes])
       hez hehon trivial).2.1
-    obtain ⟨hFx, hx, hcmp, hdom, hsplit⟩ := laterWalk_of_healedQ clean drained hstatus hcarry hsame
+    obtain ⟨hFx, hx, hcmp, hdom, hsplit⟩ := laterWalk_of_healedQ clean drained hcarry hsame
       hq hxq' hhonk hkz hX hXr hXh hXs hterm hready hlockCmp hfloor
     have hg : g ≤ 4 * r.1.ΔAC * s := by
       have hBs' : (B.slot : Int) ≤ s := by exact_mod_cast hBs
@@ -424,9 +422,9 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
       unfold updateTime at hhi
       push_cast
       linarith
-  · have hFX := healedLine_floor clean drained hstatus hcarry hsame hq hxq'
+  · have hFX := healedLine_floor clean drained hcarry hsame hq hxq'
       hhonk hkz hX hXr hXh hfloor
-    have hread := healedRead_exact_domain clean drained hstatus hcarry hsame hq hxq'
+    have hread := healedRead_exact_domain clean drained hcarry hsame hq hxq'
       hhonk hkz hX hXr hXh hFX hready
     have hhigh := highAt_iff.mpr ⟨y, k, hk.1, hhonk.2, X, hX, hXr, hXh⟩
     have hehon' := honestCut_of_le clean.1 (Nat.succ_le_of_lt hek) hhonk

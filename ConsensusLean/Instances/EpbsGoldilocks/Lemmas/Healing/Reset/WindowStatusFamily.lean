@@ -6,7 +6,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SlowLo
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalAboveVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowConfDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusParts
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
@@ -31,8 +30,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowWarmCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
@@ -114,46 +111,28 @@ private theorem runExtends_of_counted_strict_anc (hh : CleanRun r) {x y : Node}
   exact runExtends_trans hpend (runExtends_pending_of_anc (honestChildBinds hh.1 hh.2) hT hTW _)
 
 open Goldilocks Family in
-/-- A resolved effective target has a window-height witness at its root or above its status,
-held by the receiver before the first applicable freeze. Demoted EMPTY targets are PENDING
-and use the pending-domain carry instead. -/
-def WarmHeldWitnessEff (r : (epbsSystem ep V).Run) (s₀ N M : Nat) (top : Prop)
-    (J : Beacon (Fintype.card V)) : Prop :=
-  let z := slotStart r N + 2 * r.1.ΔAC
-  ∀ L n, WrittenAny r (s₀ + ep.k) z L n → (effTarget r L).status ≠ .pending →
-    ∀ c j, EmittedAt r c j → r.2.cutTime (j + 1) ≤ z → L.slot < c.slot →
-      ∃ W : Beacon (Fintype.card V), LineHeight r (slotStart r s₀) z M top J W ∧ W.slot < c.slot ∧
-        (∃ k ≤ j, W ∈ (Reads.atCut r (r.2.key c.signer) k).node.fg.tree ∧
-          r.2.cutTime k < 4 * r.1.ΔAC * (c.slot - 1 : Nat) + 3 * r.1.ΔAC) ∧
-        (RunExtends r (effTarget r L) ⟨W.root, .pending⟩ ∨ W.root = (effTarget r L).root)
-
-theorem warmHeldWitnessEff_iff {s₀ N M : Nat} {top : Prop} {J : Beacon (Fintype.card V)} :
-    WarmHeldWitnessEff r s₀ N M top J ↔
-      ∀ L n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n →
-        (effTarget r L).status ≠ .pending →
-        ∀ c j, EmittedAt r c j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC →
-          L.slot < c.slot →
-          ∃ W : Beacon (Fintype.card V),
-            LineHeight r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J W ∧
-            W.slot < c.slot ∧
-            (∃ k ≤ j, W ∈ (Reads.atCut r (r.2.key c.signer) k).node.fg.tree ∧
-              r.2.cutTime k < 4 * r.1.ΔAC * (c.slot - 1 : Nat) + 3 * r.1.ΔAC) ∧
-            (RunExtends r (effTarget r L) ⟨W.root, .pending⟩ ∨ W.root = (effTarget r L).root) :=
-  Iff.rfl
-
-open Goldilocks Family in
-/-- Relay the viable witness of the counted ballot: on its own status line when its target is the
-lock's, and on its beacon line when it strictly extends the lock's target. -/
-theorem warmHeldWitnessEff_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
+/-- **The held witness of a FULL or EMPTY written lock**: a window-height block at the target's root
+or above its status, held by a later caster before its slot's first applicable freeze. It is the
+viable witness of the lock's counted ballot, relayed: on the ballot's own status line when its
+target is the lock's, and on its beacon line when it strictly extends the lock's target. An EMPTY
+target needs no special case: an honest HEAD names an EMPTY node only when that node is its walk's
+head (a retreat below the head is PENDING or FULL), so the caster's store has a viable witness for
+it as for a FULL target (`emitted_resolved_cast_witness`). -/
+theorem warmHeldWitness_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) : WarmHeldWitnessEff r s₀ N M top J := by
-  intro L n hL hst c j hc hjz hlt
-  have heff := effTarget_eq_of_status_ne_pending hst
-  rw [heff]
-  rw [heff] at hst
+    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
+    {L : Lock} {n : Nat} (hL : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n)
+    (hst : L.target.status ≠ .pending)
+    {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
+    (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : L.slot < c.slot) :
+    ∃ W : Beacon (Fintype.card V),
+      LineHeight r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J W ∧ W.slot < c.slot ∧
+      (∃ k ≤ j, W ∈ (Reads.atCut r (r.2.key c.signer) k).node.fg.tree ∧
+        r.2.cutTime k < 4 * r.1.ΔAC * (c.slot - 1 : Nat) + 3 * r.1.ΔAC) ∧
+      (RunExtends r L.target ⟨W.root, .pending⟩ ∨ W.root = L.target.root) := by
   have hv := hh.clean.1
   have : Nonempty V := ⟨r.2.key c.signer⟩
   obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
@@ -189,56 +168,24 @@ theorem warmHeldWitnessEff_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
     (hbs₀.trans_lt hlt) (hbs₀ ▸ hgσ'.trans (hmono hL.2.1)) hjz hil hih hjl hjz hp hWi hWV
   exact ⟨W, hH, hWs, hk, hrel⟩
 
-open Goldilocks Family in
-/-- The held witness for an older slow lock with a resolved effective target. A witness
-at the target root is the caller's honest block `P`; otherwise it extends the target
-in the refined tree. -/
-theorem olderSlowHeldWitness_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {l : Lock} {n : Nat} (hl : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n)
-    (hst : (effTarget r l).status ≠ .pending)
-    {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = (effTarget r l).root)
-    {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
-    (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : l.slot < c.slot) :
-    ∃ W, LineHeight r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J W ∧ W.slot < c.slot ∧
-      (∃ k ≤ j, W ∈ (Reads.atCut r (r.2.key c.signer) k).node.fg.tree ∧
-        r.2.cutTime k < slotStart r (c.slot - 1) + 3 * r.1.ΔAC) ∧
-      (W = P ∨ RunExtends r (effTarget r l) ⟨W.root, .pending⟩) := by
-  obtain ⟨W, hH, hWs, ⟨k, hkj, hWk, hkt⟩, hrel⟩ :=
-    warmHeldWitnessEff_of_window hh hnet hb hW hg l n hl hst c j hc hjz hlt
-  refine ⟨W, hH, hWs, ⟨k, hkj, hWk, hkt⟩, hrel.elim Or.inr fun hr => Or.inl ?_⟩
-  have hv := hh.clean.1
-  obtain ⟨q, hq, hqe, hhon⟩ := emittedAt_iff.mp hc
-  have hjh := (head_cast_sends hv hq hqe).2.1 ▸ hhon
-  obtain ⟨hkl, hkh⟩ := honestCut_of_le hv (hkj.trans (Nat.le_succ j))
-    ⟨Nat.succ_le_of_lt (emittedAt_lt_length hv hc), hjh⟩
-  have hWB := store_subset_honestBlocks hv hkl hkh hWk
-  exact (honestBlocks_coherent hh.clean).1 hWB hP (hr.trans hPr.symm)
-
 open Goldilocks Goldilocks.AC Family in
-/-- A resolved effective target whose root is still in the frame belongs to the cast's
+/-- A FULL or EMPTY written target whose root is still in the frame belongs to the cast's
 recorded domain. The held witness is independent of the prior-carry induction. -/
-theorem statusDomainInput_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem statusDomainInput_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {L : Lock} {n : Nat} (hL : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n)
-    (hst : (effTarget r L).status ≠ .pending)
+    (hst : L.target.status ≠ .pending)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
     (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : L.slot < c.slot)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key c.signer) j)
-    (hqe : q.emittedHead = some c) (hroot : ∃ B ∈ q.frame.tree, B.root = (effTarget r L).root)
-    {a : Node} {d : Node → Prop} (hd : q.walkDomain = some (a, d)) : d (effTarget r L) := by
+    (hqe : q.emittedHead = some c) (hroot : ∃ B ∈ q.frame.tree, B.root = L.target.root)
+    {a : Node} {d : Node → Prop} (hd : q.walkDomain = some (a, d)) : d L.target := by
   obtain ⟨W, hH, hWs, ⟨k, hkj, hWk, hkt⟩, hrel⟩ :=
-    warmHeldWitnessEff_of_window hh hnet hb hW hg L n hL hst c j hc hjz hlt
-  have heff := effTarget_eq_of_status_ne_pending hst
-  rw [heff] at hroot hrel ⊢
+    warmHeldWitness_of_window hh hnet hb hW hg hL hst hc hjz hlt
   let v := r.2.key c.signer
   have hv := hh.clean.1
   have hnc := hh.clean.2
@@ -305,29 +252,29 @@ theorem statusDomainInput_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
     rw [hWalk]; exact hd
 
 open Goldilocks Family in
-/-- I3 for a resolved effective target: its root is still present or the finalized floor
-lies above the effective target. -/
-theorem statusFinalCase_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
+/-- I3 for a FULL or EMPTY written target: its root is still present or the finalized floor
+lies above the target. -/
+theorem statusFinalCase_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {L : Lock} {n : Nat} (hL : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n)
-    (hst : (effTarget r L).status ≠ .pending)
+    (hst : L.target.status ≠ .pending)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
     (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : L.slot < c.slot)
-    (hab : BallotAbove r (effTarget r L).root c)
+    (hab : BallotAbove r L.target.root c)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key c.signer) j)
     (hqe : q.emittedHead = some c) :
-    (∃ B ∈ q.frame.tree, B.root = (effTarget r L).root) ∨
-      RunExtends r (effTarget r L) ⟨q.frame.F.root, .pending⟩ := by
+    (∃ B ∈ q.frame.tree, B.root = L.target.root) ∨
+      RunExtends r L.target ⟨q.frame.F.root, .pending⟩ := by
   classical
-  by_cases hmem : ∃ P ∈ q.frame.tree, P.root = (effTarget r L).root
+  by_cases hmem : ∃ P ∈ q.frame.tree, P.root = L.target.root
   · exact Or.inl hmem
   obtain ⟨P, hP, hPr, T, hT, hTr, hPT⟩ := ballotAbove_iff.mp hab
   obtain ⟨W, hH, -, ⟨k, hkj, hWk, -⟩, hrel⟩ :=
-    warmHeldWitnessEff_of_window hh hnet hb hW hg L n hL hst c j hc hjz hlt
+    warmHeldWitness_of_window hh hnet hb hW hg hL hst hc hjz hlt
   refine Or.inr ?_
   have hs : s₀ ≤ c.slot := by have := hL.2.1; omega
   have hv := hh.clean.1
@@ -366,7 +313,7 @@ theorem statusFinalCase_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
   · have hWP := hcoh.1 (hsub hWs) hP (hWr.trans hPr.symm)
     exact (hltPF.not_ge (hWP ▸ (hFW.slot_le hcoh).1)).elim
   rw [hfr]
-  change RunExtends r (effTarget r L) ⟨st.F.root, .pending⟩
+  change RunExtends r L.target ⟨st.F.root, .pending⟩
   exact olderFast_statusThroughFloor hh.clean hP hPr (hsub hWs) hltPF hFW
     (nodesComparable_iff.mpr (Or.inl hline))
 

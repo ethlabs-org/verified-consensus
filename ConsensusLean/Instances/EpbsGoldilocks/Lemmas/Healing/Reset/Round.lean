@@ -393,7 +393,7 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
 
 /-- **The bounded reset from progress through heal, and its drain budget.**
 `AnyRule.ResetHealBudgetSupply` from two premises: the conclusion of
-`acHealing_report_follow_of_window_warm_nodeFloor` (`hrf`), and for every healthy run
+`acHealing_report_follow_of_window_warm` (`hrf`), and for every healthy run
 network service and no honest restart later than `max g 0`, both through any `z ≤ r.2.horizon`,
 and catch-up (`hservice`). On a healthy run with nonfinal progress through heal, an honest
 signature above the snapshot height, hence a reset strictly after the snapshot, occurs within the

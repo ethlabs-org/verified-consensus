@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.AfterReset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WalkHeadCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
@@ -291,7 +290,7 @@ of the healed family (`healedTip_covered`).
 Only locks written at or before the confirmation base need a separate carrier. -/
 theorem readTip_comparable_of_lock_origin (clean : CleanRun r) {g aR b d z : Time}
     {u : Nat}
-    (drained : DrainedFrom r g rh aR u z) (status : EffStatusCarried r (ResetSources r g rh z) z)
+    (drained : DrainedFrom r g rh aR u z)
     (carry : CarriedOn r g rh z b z (fun _ _ => True))
     (same : SameSlotConfirmationsComparable r b z (fun _ _ => True))
     (pre : PreBaseTipCovered r g rh b z d (fun _ _ => True))
@@ -313,7 +312,7 @@ theorem readTip_comparable_of_lock_origin (clean : CleanRun r) {g aR b d z : Tim
     (fun _ _ _ _ _ _ _ _ _ => trivial) pre hj hd ((cutTime_le clean.1 hjk hk.1).trans hkz)
   obtain ⟨q', hq', hlq'⟩ := hcarrier
   apply nodesComparable_iff.mp
-  rcases healedQ_compatible clean.1 clean.2 drained status carry same hq hq' with hqq' | hq'q
+  rcases healedQ_compatible clean.1 clean.2 drained carry same hq hq' with hqq' | hq'q
   · exact nodesComparable_of_common clean.1 clean.2 (runExtends_trans hxq hqq') hlq'
   · exact nodesComparable_of_common clean.1 clean.2 hxq (runExtends_trans hlq' hq'q)
 
@@ -332,9 +331,9 @@ theorem opening_carrier_of_batch_protection (clean : CleanRun r) {g aR z : Time}
   obtain ⟨hcut, ht⟩ := honestCut_endCut_of_readyRead ready
   have hz := ht.trans hdz
   rcases protectedPrefixAt_iff.mp hprotect with hfloor | ⟨-, hrecord, -⟩
-  · obtain ⟨l, n, hl, hpath⟩ := effSourceOf_iff.mp
+  · obtain ⟨l, n, hl, hpath⟩ := belowSource_iff.mp
       (floor_refinedSource clean.1 clean.2 drained hcut.1 hcut.2 hz)
-    exact ⟨effTarget r l, healedQ_iff.mpr (Or.inl (effSourceOf_iff.mpr
+    exact ⟨l.target, healedQ_iff.mpr (Or.inl (belowSource_iff.mpr
       ⟨l, n, hl, (by obtain ⟨F, hF, _⟩ := hpath; exact ⟨F, hF, .refl⟩)⟩)),
       runExtends_trans hfloor hpath⟩
   · have hrun := runExtends_of_honestCut clean.1 hcut hrecord
@@ -493,7 +492,6 @@ theorem healed_read_of_healedQ (hclean : CleanRun r) {g aR z : Time} {i : Nat}
       (fun _ _ => True)
     exact confirmed_forward_of_comparable_writes hclean hjk hon
       (confirmedEvents_comparable_of_healedQ hclean.1 hclean.2 hD
-        (effStatusCarried_of_drained hclean.1 hclean.2 hD)
         (confirmationCarried_iff.mpr (carried.mono hbd le_rfl)) (carried.mono le_rfl hdz) same
         (fun _ _ _ _ _ _ _ _ _ => trivial) pre hbd hjk hy hk hj hkz)
       (head.1 y j k hjk hj hkz hy hk hf)

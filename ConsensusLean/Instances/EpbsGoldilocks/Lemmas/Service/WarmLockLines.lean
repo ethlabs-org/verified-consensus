@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalAboveVotes
@@ -15,8 +14,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTarget
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
@@ -27,22 +24,22 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The warm proposer-frame lock lines
 
-`WindowLockLineEff` and `OlderWindowLockLine` at a warm honest proposal `Q` of a frame window
-(`windowLockLineEff_of_window_warm`, `olderWindowLockLine_of_window_warm`), with no named input.
-For a recent fast lock held before `ts(Q.slot)` and a block `R` of its target's root above the
-proposer's finalized block (`lockLine_of_window_warm`):
+`WindowLockLine` at a warm honest proposal `Q` of a frame window (`windowLockLine_of_window_warm`),
+with no named input. For a fast lock of the previous slot held before `ts(Q.slot)` and a block `R`
+of its target's root above the proposer's finalized block:
 * `R` is in the viable tree: the lock's counted ballot has a viable descendant of its target's
   block in its cast store (`emitted_target_viable_descendant`), a viable head at the proposal
   (`proposal_holds_cast_witness`);
-* for a FULL or EMPTY effective target, `R` is a viable head or has a viable-tree child binding
-  that status: the window witness above the effective target stored early by an honest cast of a
-  slot in `(l.slot, Q.slot]` (`warmHeldWitnessEff_of_window`) is a viable head at the proposal
+* for a FULL or EMPTY target, `R` is a viable head or has a viable-tree child binding that status:
+  the window witness above the target stored early by an honest cast of `Q`'s slot
+  (`warmHeldWitness_of_window`) is a viable head at the proposal
   (`proposal_holds_stored_witness`);
 and the store-level step from these witnesses is `storeLine_of_witnesses`. -/
 
@@ -183,52 +180,61 @@ theorem storeLine_of_witnesses (hv : (epbsSystem ep V).Valid r)
   have hRC : S.Anc R C := (show S.Anc R R from .refl).tail ⟨hR, hCS, hbind.1⟩
   exact ⟨eraseBlock C, inVT hCS (hFR.trans hRC) hWS hCWS hWv, hbind⟩
 
+/-- An honest cast of a warm slot `s` counted by the window end. -/
+private theorem warm_honest_cast {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
+    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
+    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) [Nonempty V] {s : Nat}
+    (hs : s₀ + ep.k ≤ s) (hsz : slotStart r s + 3 * r.1.ΔAC ≤ slotStart r N + 2 * r.1.ΔAC) :
+    ∃ c jc, EmittedAt r c jc ∧ c.slot = s ∧
+      r.2.cutTime (jc + 1) ≤ slotStart r N + 2 * r.1.ΔAC := by
+  have hv := hh.clean.1
+  have hΔ := r.1.ΔAC_pos
+  have mono : Monotone (slotStart r) := fun _ _ h =>
+    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
+  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at (σ := s₀ + ep.k) hh hg (Nat.le_add_right _ _)
+  have hsh : slotStart r s ≤ r.2.horizon := by linarith only [hsz, hb, hΔ]
+  obtain ⟨k, hk, hkh⟩ := exists_honest_seat hv hCH hs hsh Fintype.card_pos
+  obtain ⟨c, jc, hc, -, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake s (by omega)
+    (hgσ.trans (mono (by omega))) (by change slotStart r s + 3 * r.1.ΔAC ≤ _; exact hsz) k hk hkh
+  have ht := (emittedAt_time hv hc).2
+  rw [hcs] at ht
+  exact ⟨c, jc, hc, hcs, by change _ ≤ slotStart r s + r.1.ΔAC at ht; linarith only [ht, hsz, hΔ]⟩
+
 open Classical in
 set_option backward.isDefEq.respectTransparency false in
-/-- **The proposer-frame line of a recent fast lock at a warm proposal.** At the honest proposal
-`Q` of a frame window with `s₀ + 2k ≤ Q.slot`, for a fast lock `l` held at an honest cut before
-`ts(Q.slot)`, of slot in `[Q.slot − k, Q.slot − 1]`, and an honest cast `c` of a slot in
-`(l.slot, Q.slot]` counted by the window end: every block `R` of `l`'s target root held above the
-proposer's finalized block is in the viable tree of the proposer's erased read frame, and for a
-FULL or EMPTY effective target it is a viable head or has a viable-tree child binding that status.
-The viable tree: the lock's counted ballot `a` has a viable descendant of its target's block in
-its cast store (`emitted_target_viable_descendant`), which is a viable head at the proposal
+/-- **`WindowLockLine` at a warm honest proposal of a frame window.** The viable tree: the lock's
+counted ballot `a` has a viable descendant of its target's block in its cast store
+(`emitted_target_viable_descendant`), which is a viable head at the proposal
 (`proposal_holds_cast_witness`, `a.slot < Q.slot`). The status: the window witness above the
-effective target stored by `c` before `ts(c.slot − 1) + 3Δ` (`warmHeldWitnessEff_of_window`) is a
-viable head at the proposal (`proposal_holds_stored_witness`). -/
-theorem lockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+target stored by an honest cast `c` of `Q`'s slot before `ts(c.slot − 1) + 3Δ`
+(`warmHeldWitness_of_window`) is a viable head at the proposal
+(`proposal_holds_stored_witness`). -/
+theorem windowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot ≤ N)
-    (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
-    {w : V} {n : Nat} {l : Lock} (hn : n ≤ r.2.events.length)
-    (hwn : r.2.point.HonestAt w (r.2.cutTime n)) (hnt : r.2.cutTime n < slotStart r Q.slot)
-    (hl : l ∈ (Reads.atCut r w n).node.ac.locks) (hk : Q.slot - ep.k ≤ l.slot)
-    (hlQ : l.slot + 1 ≤ Q.slot)
-    {c : HeadVote (Fintype.card V)} {jc : Nat} (hc : EmittedAt r c jc) (hcs : l.slot < c.slot)
-    (hcQ : c.slot ≤ Q.slot) (hcz : r.2.cutTime (jc + 1) ≤ slotStart r N + 2 * r.1.ΔAC) :
-    ∀ R ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.fg.tree, R.root = l.target.root →
-      (Reads.atCut r (r.2.key Q.proposer) i).node.fg.Anc
-        (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F R →
-      let Φ := eraseFrame (Goldilocks.Node.frame
-        (proposalRead ep r i (r.2.key Q.proposer) (4 * r.1.ΔAC * Q.slot)).node)
-      eraseBlock R ∈ Φ.viableTree Φ.tree ∧ ((effTarget r l).status ≠ .pending →
-        eraseBlock R ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree Φ.tree,
-          ChildBinds (eraseBlock R) C (effTarget r l).status) := by
+    {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot + 1 ≤ N)
+    (hwarm : s₀ + 2 * ep.k ≤ Q.slot) : WindowLockLine r i Q := by
   have hv := hh.clean.1
   have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   set z := slotStart r N + 2 * r.1.ΔAC with hzdef
   set y := r.2.key Q.proposer with hydef
-  intro X hX hXr hFX
   have : Nonempty V := ⟨y⟩
   have mono : Monotone (slotStart r) := fun _ _ h =>
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
-  have hCz : slotStart r Q.slot ≤ z := by linarith only [mono hQN, hΔ]
+  have hCz : slotStart r Q.slot ≤ z := by
+    linarith only [mono (show Q.slot ≤ N by omega), hΔ]
+  obtain ⟨c, jc, hc, hcs, hcz⟩ := warm_honest_cast hh hb hg (s := Q.slot) (by omega) (by
+    have h := mono hQN
+    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at h
+    change 4 * r.1.ΔAC * (Q.slot : Int) + 3 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (N : Int) + 2 * r.1.ΔAC
+    linarith only [h, hΔ])
+  rw [windowLockLine_iff]
+  intro w n l hn hwn hnt hl _ hls X hX hXr hFX
   -- the proposer's store at its proposal
   have hpos : 0 < Q.slot := by omega
   obtain ⟨pp, e, he, -⟩ := proposal_call_logged hQ.1 hpos
@@ -265,21 +271,20 @@ theorem lockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
       hAz
       hh.healthy.certsAgree hT hTr
     have hLine := lineHeight_of_viable hW hh.clean hp' hay hAl hAz hW' hWV
-    exact ⟨W, proposal_holds_cast_witness hh hnet hW hg hQ hQN ha (by omega) (by omega) hLine hp'
-      hW', hRT.trans hTW⟩
-  have hw2 : (effTarget r l).status ≠ .pending → ∃ W ∈ (fgBeforeCall r y i 0).toFrame.viableHeads,
-      W.root = (effTarget r l).root ∨ RunExtends r (effTarget r l) ⟨W.root, .pending⟩ := by
+    exact ⟨W, proposal_holds_cast_witness hh hnet hW hg hQ (by omega) ha (by omega) (by omega) hLine
+      hp' hW', hRT.trans hTW⟩
+  have hw2 : l.target.status ≠ .pending → ∃ W ∈ (fgBeforeCall r y i 0).toFrame.viableHeads,
+      W.root = l.target.root ∨ RunExtends r l.target ⟨W.root, .pending⟩ := by
     intro hst
     obtain ⟨W, hLine, -, ⟨k, hkj, hHeld, hkt⟩, href⟩ :=
-      warmHeldWitnessEff_iff.mp (warmHeldWitnessEff_of_window hh hnet hb hW hg) l n hlW hst c jc
-        hc hcz hcs
+      warmHeldWitness_of_window hh hnet hb hW hg hlW hst hc hcz (by omega)
     have hkt' : r.2.cutTime k + r.1.ΔAC ≤ slotStart r Q.slot := by
       have h1 : (4 * r.1.ΔAC * (c.slot - 1 : Nat) : Time) + 4 * r.1.ΔAC ≤ slotStart r Q.slot := by
         have h2 := mono (show c.slot - 1 + 1 ≤ Q.slot by omega)
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at h2
         exact h2
       linarith only [hkt, h1]
-    exact ⟨W, proposal_holds_stored_witness hh hnet hW hg hQ hQN (by omega) hc (by omega) hcz
+    exact ⟨W, proposal_holds_stored_witness hh hnet hW hg hQ (by omega) (by omega) hc (by omega) hcz
       hLine hkj hHeld hkt', href.symm⟩
   -- the proposer's erased read frame is that of its store at the cut
   have hfg : (proposalRead ep r i y (4 * r.1.ΔAC * Q.slot)).node.fg =
@@ -293,79 +298,7 @@ theorem lockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     change eraseFrame (proposalRead ep r i y (4 * r.1.ΔAC * Q.slot)).node.fg.toFrame = _
     rw [hfg]
   rw [hΦ]
-  exact storeLine_of_witnesses hv hnc hil.le hyc hX hFX (hXr.trans effTarget_root.symm)
-    hw1 hw2
-
-/-- An honest cast of a warm slot `s` counted by the window end. -/
-private theorem warm_honest_cast {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) [Nonempty V] {s : Nat}
-    (hs : s₀ + ep.k ≤ s) (hsz : slotStart r s + 3 * r.1.ΔAC ≤ slotStart r N + 2 * r.1.ΔAC) :
-    ∃ c jc, EmittedAt r c jc ∧ c.slot = s ∧
-      r.2.cutTime (jc + 1) ≤ slotStart r N + 2 * r.1.ΔAC := by
-  have hv := hh.clean.1
-  have hΔ := r.1.ΔAC_pos
-  have mono : Monotone (slotStart r) := fun _ _ h =>
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
-  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at (σ := s₀ + ep.k) hh hg (Nat.le_add_right _ _)
-  have hsh : slotStart r s ≤ r.2.horizon := by linarith only [hsz, hb, hΔ]
-  obtain ⟨k, hk, hkh⟩ := exists_honest_seat hv hCH hs hsh Fintype.card_pos
-  obtain ⟨c, jc, hc, -, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake s (by omega)
-    (hgσ.trans (mono (by omega))) (by change slotStart r s + 3 * r.1.ΔAC ≤ _; exact hsz) k hk hkh
-  have ht := (emittedAt_time hv hc).2
-  rw [hcs] at ht
-  exact ⟨c, jc, hc, hcs, by change _ ≤ slotStart r s + r.1.ΔAC at ht; linarith only [ht, hsz, hΔ]⟩
-
-/-- **`WindowLockLineEff` at a warm honest proposal of a frame window** (`lockLine_of_window_warm`
-with an honest cast of `Q`'s slot). -/
-theorem windowLockLineEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot + 1 ≤ N)
-    (hwarm : s₀ + 2 * ep.k ≤ Q.slot) : WindowLockLineEff r i Q := by
-  have hΔ := r.1.ΔAC_pos
-  have hk2 := ep.two_le_k
-  have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have mono : Monotone (slotStart r) := fun _ _ h =>
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
-  obtain ⟨c, jc, hc, hcs, hcz⟩ := warm_honest_cast hh hb hg (s := Q.slot) (by omega) (by
-    have h := mono hQN
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at h
-    change 4 * r.1.ΔAC * (Q.slot : Int) + 3 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (N : Int) + 2 * r.1.ΔAC
-    linarith only [h, hΔ])
-  rw [windowLockLineEff_iff]
-  intro w n l hn hwn hnt hl _ hls
-  exact lockLine_of_window_warm hh hnet hb hW hg hQ (by omega) hwarm hn hwn hnt hl (by omega)
-    (by omega) hc (by omega) (by omega) hcz
-
-/-- **`OlderWindowLockLine` at a warm honest proposal of a frame window**
-(`lockLine_of_window_warm` with an honest cast of the slot before `Q`'s). -/
-theorem olderWindowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot ≤ N)
-    (hwarm : s₀ + 2 * ep.k ≤ Q.slot) : OlderWindowLockLine r i Q := by
-  have hΔ := r.1.ΔAC_pos
-  have hk2 := ep.two_le_k
-  have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have mono : Monotone (slotStart r) := fun _ _ h =>
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
-  obtain ⟨c, jc, hc, hcs, hcz⟩ := warm_honest_cast hh hb hg (s := Q.slot - 1) (by omega) (by
-    have h := mono (show Q.slot - 1 + 1 ≤ N by omega)
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at h
-    change 4 * r.1.ΔAC * ((Q.slot - 1 : Nat) : Int) + 3 * r.1.ΔAC ≤
-      4 * r.1.ΔAC * (N : Int) + 2 * r.1.ΔAC
-    linarith only [h, hΔ])
-  rw [olderWindowLockLine_iff]
-  intro v n hn hvn hts l hl _ hk h2
-  exact lockLine_of_window_warm hh hnet hb hW hg hQ hQN hwarm hn hvn hts hl hk (by omega) hc
-    (by omega) (by omega) hcz
+  exact storeLine_of_witnesses hv hnc hil.le hyc hX hFX hXr hw1 hw2
 
 end Consensus.EpbsGoldilocks
 

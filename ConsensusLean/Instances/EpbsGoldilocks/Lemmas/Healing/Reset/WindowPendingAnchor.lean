@@ -48,7 +48,7 @@ theorem heldLock_iff {l : Lock} {n : Nat} : HeldLock r l n ↔
 
 /-- **The written locks with saved-row provenance for slow sources**: written locks of floor `σ`
 held by `z` whose slow members are held locks. Every slow written lock the window callers build
-comes from a held lock (`lock_writer_atCut_fast`, `slowLock_regular_writer`). -/
+comes from a held lock (`lock_writer_atCut_fast`). -/
 abbrev WrittenAnyHeld (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) : Lock → Nat → Prop :=
   fun l n => WrittenAny r σ z l n ∧ (l.fast = false → HeldLock r l n)
 

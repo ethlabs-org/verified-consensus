@@ -5,7 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 
 /-! # An honest proposal is above an older fast lock's beacon
 
-`OlderFastBeaconCarry` (D1's FastLocks.lean; stock `RegularTransfer.lean:244`,
+`OlderFastBeaconCarryHigh` (D1's FastLocks.lean; stock `RegularTransfer.lean:244`,
 `regular_later_heads_at`, second clause) from the proposer walk's covers: the cover
 `ProposerStatusCover` of a node of any status gives `RunExtends r x ⟨b, PENDING⟩`
 (`runExtends_of_proposerStatusCover`), and a refined path from a node to `b`'s PENDING node starts

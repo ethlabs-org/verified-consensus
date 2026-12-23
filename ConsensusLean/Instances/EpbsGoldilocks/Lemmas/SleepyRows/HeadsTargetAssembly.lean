@@ -135,8 +135,8 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {i : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hmarg : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
-    (hSlow : OlderSlowCarryEff r Q) (hFast : FastLocksComparableEff r Q)
-    (hPrefix : DeadlinePrefixCallbacksAt r i Q) (hKept : KeptDemotedLockBelow r Q)
+    (hSlow : OlderSlowCarry r Q) (hFast : FastLocksComparable r Q)
+    (hPrefix : DeadlinePrefixCallbacksAt r i Q)
     (hrest : ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
       q ∈ Reads.talliesAt r y j → q.emittedHead = some h → h.slot = Q.slot →
       q.time = slotStart r Q.slot + r.1.ΔAC → r.2.point.HonestAt y q.time →
@@ -279,8 +279,9 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
           (fun B C hB hC hBC hp' hCQ hd hBs hW =>
             hOld B C (hFQ.viableHeads_subset hB) hC hBC hp' hCQ hd hBs hW)
         obtain ⟨hP1, hP2⟩ := deadline_ptc_of_castState hh hnet hQ hk hq hh' hs ht hy hz hgk hCS hPL
-        exact ⟨castLockLines hv hnc hQ hpos hHalf hq hh' hs ht hy hMem hA hCL
-          hFast hSlow hcasts hKept, ap, .refl, proposer_anchor_extends_tip hQ hk hp hpk hPd y j,
+        exact ⟨castLockLines hv hnc hQ hpos hHalf hq hh' hs ht hy
+          (hcut1 ▸ (evtTime_bounds hv hjc1).2) hMem hCL hFast hSlow hcasts, ap, .refl,
+          proposer_anchor_extends_tip hQ hk hp hpk hPd y j,
           fun X hX hXs _ => h5a X hX hXs, hSt', hCh, hEnd, hFresh, hOld, hEmpty, hP1, hP2⟩⟩
   -- strong induction over cast events: each cast sees the earlier ones target `Q`
   have hall : ∀ n, ∀ a ja, EmittedAt r a ja → a.slot = Q.slot → ja < n →

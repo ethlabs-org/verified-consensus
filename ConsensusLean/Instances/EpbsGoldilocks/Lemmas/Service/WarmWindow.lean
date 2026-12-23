@@ -1,8 +1,6 @@
 module
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmStatusStep
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallFloorWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineSameSlotCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
@@ -17,9 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlinePrefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowConfDomain
@@ -29,24 +25,17 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refin
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalFinalized
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastStatus
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
@@ -54,22 +43,14 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
-/-! # Older fast locks and the deadline prefix at a warm proposal, without a seed
+/-! # The deadline prefix at a warm proposal, without a seed
 
-`OlderFastStatusCarryEff r Q` (over effective lock targets, `effTarget`) at an honest proposal `Q`
-of a frame window with `s₀ + 2k ≤ Q.slot`, with a seed's floor `B.slot` replaced by `s₀ + k`: a fast
-lock live at `Q` has slot at least `Q.slot − k ≥ s₀ + k`. The effective carry of the written locks
-of that floor is named (`hX1`: later honest ballots extend each written lock's effective target), as
-are the proposer-specific facts the seed gave: its call's finalized block below the previous slot's
-honest HEAD targets (`ProposerNodeFloorPrev`), and an older live fast lock's line in the proposer's
-viable frame (`OlderWindowLockLine`). The finalized block's comparability with such a lock's target
-is seedless (`callFloor_head_comparable_of_window` at the lock's counted ballot). The deadline
-prefix callbacks (`deadline_prefix_of_frameWindow_warm_at`) follow the same pattern: an older stored
-lock whose effective target is the raw one is carried by `hX1`, and the cover of the proposer's
-anchor below a demoted older lock is a named input (`hDemoted`): the proposal is below the anchor's
-line by the proposer's walk, so what remains is the casters' agreement. -/
+The deadline prefix callbacks at an honest proposal `Q` of a frame window with `s₀ + 2k ≤ Q.slot`
+(`deadline_prefix_of_frameWindow_warm_at`), with a seed's floor `B.slot` replaced by `s₀ + k`: a
+lock live at `Q` has slot at least `Q.slot − k ≥ s₀ + k`. The carry of the written locks of that
+floor is a premise (`hX1`: later honest ballots extend each written lock's target;
+`writtenAnyHeld_carry_warm` supplies it). -/
 
 public section
 
@@ -78,304 +59,6 @@ namespace Consensus.EpbsGoldilocks
 open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- **Named input: an older live fast lock's line is in the proposer's viable frame** (the
-older-slot form of `WindowLockLineEff`). For such a lock, every block `R` of its target's root held
-above the proposer's finalized block is in the viable tree of the proposer's read frame, and for a
-FULL or EMPTY effective target it is a viable head or has a viable-tree child binding that status
-(a presented EMPTY target that no honest exact-target ballot chose is effectively PENDING, so only
-the first clause is asked of it). -/
-def OlderWindowLockLine (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon (Fintype.card V)) :
-    Prop :=
-  ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-    r.2.cutTime n < slotStart r Q.slot →
-    ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true → Q.slot - ep.k ≤ l.slot →
-      l.slot + 2 ≤ Q.slot →
-      ∀ R ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.fg.tree, R.root = l.target.root →
-        (Reads.atCut r (r.2.key Q.proposer) i).node.fg.Anc
-          (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F R →
-        let Φ := eraseFrame (Goldilocks.Node.frame
-          (proposalRead ep r i (r.2.key Q.proposer) (4 * r.1.ΔAC * Q.slot)).node)
-        eraseBlock R ∈ Φ.viableTree Φ.tree ∧ ((effTarget r l).status ≠ .pending →
-          eraseBlock R ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree Φ.tree,
-            ChildBinds (eraseBlock R) C (effTarget r l).status)
-
-theorem olderWindowLockLine_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
-    OlderWindowLockLine r i Q ↔ ∀ v n, n ≤ r.2.events.length →
-      r.2.point.HonestAt v (r.2.cutTime n) → r.2.cutTime n < slotStart r Q.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true → Q.slot - ep.k ≤ l.slot →
-        l.slot + 2 ≤ Q.slot →
-        ∀ R ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.fg.tree, R.root = l.target.root →
-          (Reads.atCut r (r.2.key Q.proposer) i).node.fg.Anc
-            (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F R →
-          let Φ := eraseFrame (Goldilocks.Node.frame
-            (proposalRead ep r i (r.2.key Q.proposer) (4 * r.1.ΔAC * Q.slot)).node)
-          eraseBlock R ∈ Φ.viableTree Φ.tree ∧ ((effTarget r l).status ≠ .pending →
-            eraseBlock R ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree Φ.tree,
-              ChildBinds (eraseBlock R) C (effTarget r l).status) :=
-  Iff.rfl
-
-open Goldilocks Classical in
-/-- **The status of an older fast lock is carried to a warm honest proposal, without a seed**
-(`OlderFastStatusCarryEff r Q`), given the effective carry of the written locks of floor `s₀ + k`
-(`hX1`: later honest ballots extend each such lock's effective target; a slow lock is asked
-only with held provenance, an honest node holding it at the cut) and the proposer-specific
-named inputs, with the proposer floor in node form (`ProposerNodeFloorPrev`: `⟨F, PENDING⟩` is
-comparable with each honest previous-slot HEAD target). If `F` is below the lock target's block,
-the floor below the slot-`(Q.slot − 1)` targets follows from the carry; otherwise one honest
-seat's target is either above `⟨F, PENDING⟩` (the route through `F`) or below it, and then the
-lock target is below `⟨F, PENDING⟩` and so below the proposal. -/
-theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : Nat}
-    {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
-      (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
-        l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
-      EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
-    {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot ≤ N)
-    (hwarm : s₀ + 2 * ep.k ≤ Q.slot) (hFB : ProposerNodeFloorPrev r i Q)
-    (hLine : OlderWindowLockLine r i Q) :
-    OlderFastStatusCarryEff r Q := by
-  rw [olderFastStatusCarryEff_iff]
-  intro v n hn hvn hts l hl hf hk h2 hst
-  -- a FULL or EMPTY effective target is the raw target
-  have hle := effTarget_eq_of_status_ne_pending hst
-  rw [hle] at hst ⊢
-  have hv := hh.clean.1
-  have hnc := hh.clean.2
-  have hΔ := r.1.ΔAC_pos
-  have hk2 := ep.two_le_k
-  set z := slotStart r N + 2 * r.1.ΔAC with hzdef
-  have hmono {u w : Nat} (huw : u ≤ w) : slotStart r u ≤ slotStart r w :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huw) (by linarith only [hΔ])
-  have hsucc (u : Nat) : slotStart r (u + 1) = slotStart r u + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hmono' := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  have hkp : (Family.params (Reads.atCut r v n)).k = ep.k := rfl
-  rw [hkp] at hk
-  -- the floor `σ = s₀ + k`
-  have hσ1 : 1 ≤ s₀ + ep.k := by omega
-  have hgσ : g ≤ 4 * r.1.ΔAC * (s₀ + ep.k - 1 : Nat) := by
-    have h1 := hmono (show s₀ ≤ s₀ + ep.k - 1 by omega)
-    have := le_max_left g 0
-    change g ≤ slotStart r (s₀ + ep.k - 1)
-    linarith
-  have hgσ' : g ≤ 4 * r.1.ΔAC * (s₀ + ep.k) :=
-    hgσ.trans (hmono (show s₀ + ep.k - 1 ≤ s₀ + ep.k by omega))
-  have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy hgσ'
-  have hzH : z ≤ r.2.horizon := hb
-  have hagree := hh.healthy.certsAgree
-  have hCz : slotStart r Q.slot ≤ z := by
-    have := hmono hQN; linarith only [this, hΔ]
-  have hσl : s₀ + ep.k ≤ l.slot := by omega
-  obtain ⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩ := lock_writer_atCut_fast hv hn hvn hl
-  have hlW : WrittenAny r (s₀ + ep.k) z l n :=
-    ⟨⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩, hσl, hn, hts.le.trans hCz⟩
-  have habove : ∀ a j, EmittedAt r a j → Q.slot - 1 ≤ a.slot →
-      r.2.cutTime (j + 1) ≤ 4 * r.1.ΔAC * Q.slot → RunExtends r l.target a.target :=
-    fun a j ha has hjt =>
-      hle ▸ hX1 l n hlW (fun _ => ⟨v, hn, hvn, hl⟩) a j ha (hjt.trans hCz) (by omega)
-  obtain ⟨⟨R, hR, hRr⟩, c, ic, -, hc, hcs, hlc, -, hch⟩ :=
-    writtenAny_counted hv hnc hnet hzH hh.healthy hCH hσ1 hgσ hlW
-  -- the proposer's call and store
-  set w := r.2.key Q.proposer with hwdef
-  set s := Q.slot - 1 with hsdef
-  have hQs : Q.slot = s + 1 := by omega
-  have hpos : 0 < Q.slot := by omega
-  obtain ⟨pp, e, he, -⟩ := proposal_call_logged hQ.1 hpos
-  have hpp := (List.getElem?_eq_some_iff.mp he).1
-  have h0 : 0 < (eventLog r w i).length := lt_of_le_of_lt (Nat.zero_le _) hpp
-  have hcall : IsCall r w i := isCall_of_log_index hpp
-  have hil : i < r.2.events.length := hcall.1
-  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
-  have hyi : r.2.point.HonestAt w (evtTime r i) := fun hf =>
-    hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
-  have hwc : r.2.point.HonestAt w (r.2.cutTime i) := fun hf => hyi (r.2.point.faultyAt_mono
-    (hmono' i (i + 1) (Nat.le_succ i) hil) hf)
-  have hcut : HonestCut r w i := ⟨hil.le, hwc⟩
-  have hilo : slotStart r s₀ ≤ evtTime r i := by rw [hit]; exact hmono (by omega)
-  have hihi : evtTime r i ≤ slotStart r N + 2 * r.1.ΔAC := by rw [hit]; linarith only [hCz]
-  have hQH : Q ∈ HonestBlocks r := honestProposal_mem_honestBlocks hv hnc hQ hpos
-  have hgs : g ≤ 4 * r.1.ΔAC * s := hgσ'.trans (hmono (show s₀ + ep.k ≤ s by omega))
-  have hrs : ∀ k ≤ i, RestartAt r w k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
-    intro k _ hk'
-    obtain ⟨t, ht'⟩ := Family.restart_event hv hk'
-    rw [evtTime_of_getElem ht']
-    have h1 := restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht')
-    have h2 := hmono (show s₀ + ep.k ≤ s by omega)
-    have h3 := hmono (show s₀ ≤ s₀ + ep.k by omega)
-    change t ≤ slotStart r s
-    linarith only [h1, h2, h3, hg, hΔ]
-  have hFs : CommitteeHonestHalf r s := committeeHonestHalf_of_healthy_gst hv hh.healthy hgs
-  have hzs : 4 * r.1.ΔAC * (s : Time) + 3 * r.1.ΔAC ≤ z := by
-    have := hmono (show s + 1 ≤ N by omega); rw [hsucc] at this
-    change 4 * r.1.ΔAC * (s : Time) + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (N : Time) at this
-    rw [hzdef]
-    change _ ≤ 4 * r.1.ΔAC * (N : Time) + 2 * r.1.ΔAC
-    linarith only [this, hΔ]
-  have hcast := honest_seat_casts hv hzH hh.healthy.awake s (by omega)
-    (hgσ.trans (hmono (show s₀ + ep.k - 1 ≤ s - 1 by omega))) hzs
-  have hFH : (Reads.atCut r w i).node.fg.F ∈ HonestBlocks r := by
-    have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w i)).1
-    exact store_subset_honestBlocks hv hil.le hwc (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  -- `⟨F, PENDING⟩` below a node gives `F` below every honest block of its root
-  have hFanc : ∀ {x : Node}, RunExtends r ⟨(Reads.atCut r w i).node.fg.F.root, .pending⟩ x →
-      ∀ D ∈ HonestBlocks r, D.root = x.root →
-        Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F D := by
-    intro x hx D hD hDr
-    obtain ⟨B0, -, hE⟩ := runExtends_iff.mp hx
-    obtain ⟨D', hD', hD'r, hFD'⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hFH hE
-    obtain rfl : D' = D := hinj hD' hD (hD'r.trans hDr.symm)
-    exact hFD'
-  have hslot : ∀ a j, EmittedAt r a j → a.slot = s →
-      r.2.cutTime (j + 1) ≤ 4 * r.1.ΔAC * Q.slot := by
-    intro a j ha has
-    have h1 := (emittedAt_time hv ha).2
-    rw [has] at h1
-    have h2 := hsucc s
-    rw [← hQs] at h2
-    change 4 * r.1.ΔAC * (Q.slot : Time) = 4 * r.1.ΔAC * (s : Time) + 4 * r.1.ΔAC at h2
-    linarith only [h1, h2, hΔ]
-  have hShape : ∀ a j, EmittedAt r a j → a.slot = s →
-      r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      ∀ D ∈ HonestBlocks r, D.root = a.target.root →
-        D.slot ≤ a.slot ∧ (D.slot = a.slot → a.target.status = .pending) :=
-    fun a j ha _ _ D hD hDr =>
-      honestTargetSlot_iff.mp (honestTargetSlot_of_run hv hnc) a j ha D hD hDr
-  have hzi : evtTime r i ≤ z := hihi
-  -- `R` and the proposer's finalized block `F` are below the counted ballot's target block
-  have hsplit : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F R ∨
-      (Goldilocks.Anc (HonestBlocks r) R (Reads.atCut r w i).node.fg.F ∧
-        R ≠ (Reads.atCut r w i).node.fg.F) := by
-    -- the counted ballot's target block `T` is above `R` and comparable with `F` (D1's H1)
-    obtain ⟨B0, -, hE⟩ := runExtends_iff.mp hlc
-    have hxe : l.target = ⟨R.root, l.target.status⟩ := by
-      cases hlt : l.target; rw [hlt] at hRr; simp only [Node.mk.injEq, and_true]; exact hRr.symm
-    rw [hxe] at hE
-    obtain ⟨T, hT, hTr, hRT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hR hE
-    have hct := (emittedAt_time hv hc).1
-    have hct' := (emittedAt_time hv hc).2
-    have hcH : r.2.point.HonestAt (r.2.key c.signer) (evtTime r ic) := fun hf =>
-      hch (r.2.point.faultyAt_mono (by
-        have := (show r.2.ExecutionValid from hv).in_horizon _
-          (List.getElem_mem (emittedAt_lt_length hv hc))
-        change r.2.cutTime (ic + 1) ≤ _
-        simp only [Model.Run.cutTime, List.getElem?_eq_getElem (emittedAt_lt_length hv hc)]
-        exact this.2) hf)
-    have hclo : slotStart r s₀ ≤ evtTime r ic := by
-      change slotStart r s₀ ≤ r.2.cutTime (ic + 1)
-      have := hmono (show s₀ ≤ c.slot by omega)
-      exact this.trans hct
-    have hchi : evtTime r ic ≤ slotStart r N + 2 * r.1.ΔAC := by
-      change r.2.cutTime (ic + 1) ≤ _
-      have := hmono (show c.slot ≤ N by omega)
-      change 4 * r.1.ΔAC * (c.slot : Time) ≤ 4 * r.1.ΔAC * (N : Time) at this
-      change r.2.cutTime (ic + 1) ≤ 4 * r.1.ΔAC * (N : Time) + 2 * r.1.ΔAC
-      linarith only [hct', this, hΔ]
-    have hFT := callFloor_head_comparable_of_window hW hh.clean hagree h0 hyi hilo hihi hc hcH hclo
-      hchi hT hTr
-    have hFT' : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F T ∨
-        Goldilocks.Anc (HonestBlocks r) T (Reads.atCut r w i).node.fg.F := hFT
-    have hRF0 : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F R ∨
-        Goldilocks.Anc (HonestBlocks r) R (Reads.atCut r w i).node.fg.F := by
-      rcases hFT' with h | h
-      · exact Goldilocks.Anc.total (honestBlocks_coherent hh.clean) h hRT
-      · exact Or.inr (hRT.trans h)
-    rcases hRF0 with h | h
-    · exact Or.inl h
-    · by_cases hne : R = (Reads.atCut r w i).node.fg.F
-      · exact Or.inl (hne ▸ .refl)
-      · exact Or.inr ⟨h, hne⟩
-  -- an honest seat of slot `s` casts a ballot above the lock target
-  obtain ⟨kk, hkk, hkkH⟩ : ∃ kk ∈ r.2.sel (.c1 s),
-      r.2.point.HonestAt (r.2.key kk) r.2.horizon := by
-    by_contra hall
-    push Not at hall
-    have hHalf := committeeHonestHalf_iff.mp hFs s le_rfl
-      ((show 4 * r.1.ΔAC * (s : Time) ≤ z by linarith only [hzs, hΔ]).trans hzH)
-    have hcard : (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats := by
-      have h := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-      change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
-      rw [h, min_comm]
-    have hfil : ((r.2.sel (.c1 s)).filter fun k =>
-        ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon) = r.2.sel (.c1 s) :=
-      Finset.filter_true_of_mem fun k hk => hall k hk
-    rw [hfil, hcard] at hHalf
-    have : 0 < min (Fintype.card V) ep.headSeats :=
-      lt_min (Fintype.card_pos_iff.mpr ⟨v⟩) ep.headSeats_pos
-    omega
-  obtain ⟨a₁, j₁, ha₁, ha₁k, ha₁s⟩ := hcast kk hkk hkkH
-  have ha₁H : r.2.point.HonestAt (r.2.key a₁.signer) r.2.horizon := ha₁k ▸ hkkH
-  have hla₁ := habove a₁ j₁ ha₁ (by omega) (hslot a₁ j₁ ha₁ ha₁s)
-  rcases hsplit with hFR | ⟨hRF, hne⟩
-  · -- `F` below `R`: the proposer's walk covers the target
-    have hlF : ∀ R' ∈ HonestBlocks r, R'.root = l.target.root →
-        Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F R' := by
-      intro R' hR' hR'r
-      obtain rfl : R' = R := hinj hR' hR (hR'r.trans hRr.symm)
-      exact hFR
-    -- `F` is below every horizon-honest slot-`s` HEAD target, through the lock target
-    have hFB : ∀ a j, EmittedAt r a j → a.slot = s →
-        r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-        ∀ D ∈ HonestBlocks r, D.root = a.target.root →
-          Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F D := by
-      intro a j ha has _
-      have hFl : RunExtends r ⟨(Reads.atCut r w i).node.fg.F.root, .pending⟩ l.target := by
-        have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hFH hFR l.target.status
-        rwa [hRr] at h
-      exact hFanc (runExtends_trans hFl (habove a j ha (by omega) (hslot a j ha has)))
-    have hgw : g ≤ slotStart r (Q.slot - 1) := hgs
-    have hDomP : ∀ b ∈ (Reads.atCut r w i).node.fg.tree, b.root = l.target.root →
-        (Reads.atCut r w i).node.fg.Anc (Reads.atCut r w i).node.fg.F b →
-        ∀ y, Extends (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i w
-          (4 * r.1.ΔAC * Q.slot)).node)) y l.target →
-        AC.domain (Family.params (proposalRead ep r i w (4 * r.1.ΔAC * Q.slot)))
-          (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * Q.slot)).node.ac)
-          (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i w (4 * r.1.ΔAC * Q.slot)).node))
-          (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i w
-            (4 * r.1.ΔAC * Q.slot)).node)).tree y := by
-      intro b hbS hbr hFb
-      obtain ⟨hVT, hTop⟩ := olderWindowLockLine_iff.mp hLine v n hn hvn hts l hl hf hk h2 b hbS
-        hbr hFb
-      rw [hle] at hTop
-      exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
-        (relayed_of_valid hh.clean.1).2 hnet hh.healthy hQ.1 hpos hyi hcall
-        hzi hgw ha₁ (by omega) hla₁ hVT hbr.symm hTop
-    obtain ⟨hx, -, hDomL⟩ := proposerLockInputs_iff.mp
-      (proposerLockInputs_of_carry_at hv hnc hnet hQ.1 hQs hyi hcall hzi hrs hgs hFs hcast hFB
-        hn hvn hts hl hlF habove hDomP)
-    exact runExtends_of_proposerStatusCover hv hnc hQ.1 hpos hQH hcut
-      (proposerStatusCover_of_casts hv hnc hnet hQ.1 hQs hyi hcall hzi hrs hgs hFs hcast hFB hShape
-        hx (fun a j ha has hjt => habove a j ha (by omega) hjt) hDomL)
-  · -- `R` strictly below `F`: through the seat's target, comparable with `⟨F, PENDING⟩`
-    rcases proposerNodeFloorPrev_iff.mp hFB a₁ j₁ ha₁ (by omega) ha₁H with hFa | haF
-    · -- the seat's target is above `⟨F, PENDING⟩`: it names a store block above `F`
-      obtain ⟨-, -, Y, hY, hYr⟩ := proposer_view_supports_honest_cast hv hnc hnet hQ.1 hQs hyi
-        hcall hzi hrs hgs ha₁ ha₁H ha₁s (hFanc hFa) (hShape a₁ j₁ ha₁ ha₁s ha₁H)
-      have hfg : (proposalRead ep r i w (4 * r.1.ΔAC * Q.slot)).node.fg =
-          (Reads.atCut r w i).node.fg := by
-        have h := proposalRead_fg_eq_atCut r w i s
-        rw [show slotStart r (s + 1) = 4 * r.1.ΔAC * Q.slot by rw [hQs]; rfl] at h
-        exact h
-      have hΦ : eraseFrame (Goldilocks.Node.frame (proposalRead ep r i w
-          (4 * r.1.ΔAC * Q.slot)).node) = eraseFrame (Reads.atCut r w i).node.fg.toFrame := by
-        change eraseFrame (proposalRead ep r i w (4 * r.1.ΔAC * Q.slot)).node.fg.toFrame = _
-        rw [hfg]
-      rw [hΦ] at hY
-      obtain ⟨Y₀, ⟨-, hFY₀⟩, rfl⟩ := hY
-      exact runExtends_proposal_of_below_finalized hv hnc hQ.1 hpos hQH hcut hR hRr hRF hne hla₁
-        hFY₀ hYr
-    · -- the seat's target is below `⟨F, PENDING⟩`, which is below the proposal
-      exact runExtends_trans (runExtends_trans hla₁ haF)
-        (finalized_runExtends_proposal hv hnc hQ.1 hpos hQH hcut)
 
 /-- No child edge of a frame lies below the frame's finalized root: every tree block is above
 `Φ.F` (`Rooted`), and slots increase along child edges. -/
@@ -489,12 +172,11 @@ private theorem farm_of_transfer {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
   rfl
 
 open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_window` with floor `s₀ + k`): the status, child and end callbacks of an honest
-deadline cast of `Q`, given the eligibility inputs of the cast, the effective carry of the written
-locks of that floor (`hX1`), the proposer's finalized block below the previous slot's honest HEAD
-targets (`hFB`), the cover from a slot-`k` proposer lock (`hSame`), and the cover of an anchor
-below an older proposer lock whose target `effTarget` demotes (`hDemoted`). -/
+/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**: the
+status, child and end callbacks of an honest deadline cast of `Q`, given the eligibility inputs of
+the cast, the carry of the written locks of floor `s₀ + k` (`hX1`), the cover from a slot-`k`
+proposer lock (`hSame`), and what an anchor below the proposer's finalized root gives
+(`hFarm`). -/
 private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -503,7 +185,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
       (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
         l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
       EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
+      RunExtends r l.target a.target)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
     (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -526,15 +208,6 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
         (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
     (hSame : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot = k →
       RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
       ∃ S E : Finset (Fin (Fintype.card V)),
         (∀ x ∈ S, x ∈ q.heads.participants ∧
           (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
@@ -693,10 +366,6 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
       obtain ⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩ := lock_writer_atCut_fast hv hil.le hwc hL0
       have hLW : WrittenAny r (s₀ + ep.k) z L i := ⟨⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩, by omega,
         hil.le, (hmono' i (i + 1) (Nat.le_succ i) hil).trans (hihi.trans le_rfl)⟩
-      by_cases hdem : effTarget r L = L.target
-      swap
-      · -- a demoted target: the named cover
-        exact Or.inl (hDemoted L hL0 hlt hdem (by rw [hap, ← hl'e]; exact hapLr))
       refine Or.inl (coverOfCarry fun a e ha has _ => ?_)
       rw [hap, ← hl'e]
       refine runExtends_trans hapLr ?_
@@ -705,7 +374,6 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
         rw [has] at h1
         have hzk' : 4 * r.1.ΔAC * (k : Time) + 3 * r.1.ΔAC ≤ z := hzk
         linarith only [h1, hzk', hΔ]
-      rw [← hdem]
       exact hX1 L i hLW (fun _ => ⟨w, hil.le, hwc, hL0⟩) a e ha hez (by omega)
     · -- a lock of slot `k`: the named cover
       exact Or.inl (hSame L hL0 (by omega) (by rw [hap, ← hl'e]; exact hapLr))
@@ -722,7 +390,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
 
 open Goldilocks Classical in
 /-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_window_warm` with the anchor's line to the proposal derived). When the
+(`deadline_prefix_core` with the anchor's line to the proposal derived). When the
 proposer's anchor `ap` is rooted in the cast frame, it is below the proposer's walk head
 (`headWalk_extends`), whose beacon `Q` binds (`proposed_read_walk`), so below `⟨Q, PENDING⟩` in
 the run and then in the cast frame (`runExtends_in_cast`);
@@ -735,7 +403,7 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
       (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
         l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
       EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
+      RunExtends r l.target a.target)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
     (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -756,15 +424,6 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
         (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
     (hSame : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot = k →
       RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
       ∃ S E : Finset (Fin (Fintype.card V)),
         (∀ x ∈ S, x ∈ q.heads.participants ∧
           (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
@@ -911,14 +570,14 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
   have hLine : Extends q.frame ap ⟨Q.root, .pending⟩ :=
     runExtends_in_cast hv hnc hq hqh hj1 (hcut ▸ hy) hRun hapq ⟨Q, hQu.1, rfl⟩
   exact deadline_prefix_core hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh hhs hy
-    hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hapq hLine hReady hSame hDemoted hFarm
+    hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hapq hLine hReady hSame hFarm
 
 open Goldilocks Classical in
 /-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_frameWindow` with floor `s₀ + k`: `deadline_prefix_of_window_warm'` with the
-cover from a slot-`k` proposer lock, `deadline_prefix_same_slot_cover`). Named inputs: the
-effective carry of the written locks of floor `s₀ + k` (`hX1`), the proposer's floor `hFB`, and
-the cover of an anchor below a demoted older proposer lock (`hDemoted`). -/
+(`deadline_prefix_core'` with the cover from a slot-`k` proposer lock,
+`deadline_prefix_same_slot_cover`). Named inputs: the
+carry of the written locks of floor `s₀ + k` (`hX1`) and what an anchor below the proposer's
+finalized root gives (`hFarm`). -/
 private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -927,7 +586,7 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
       (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
         l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
       EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
+      RunExtends r l.target a.target)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
     (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -946,15 +605,6 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
     (hReady : ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
       ReadyPayload C A.holds (fun E => ∃ τ < q.time,
         (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card)
     (hFarm : (∃ X ∈ q.frame.tree, X.root = ap.root) → RunExtends r ap
         ⟨(Reads.atCut r (r.2.key Q.proposer) i).node.fg.F.root, .pending⟩ →
       (∀ a e, EmittedAt r a e → a.slot = k →
@@ -1012,7 +662,7 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
     have := le_max_left g 0
     linarith only [h1, hg, this, hΔ]
   refine deadline_prefix_core' hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh
-    hhs hy hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hReady (fun L hL hLk hRun => ?_) hDemoted
+    hhs hy hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hReady (fun L hL hLk hRun => ?_)
     hFarm
   have hLP : L ∈ (eraseState
       (proposalRead ep r i (r.2.key Q.proposer) (slotStart r Q.slot)).node.ac).locks := by
@@ -1022,11 +672,11 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
     hy hzq hCS hapq
 
 open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal's deadline cast, with no
-floor input**: `deadline_prefix_of_frameWindow_warm` without the proposer's floor `hFB`, for a cast
-at the deadline `ts(Q.slot) + Δ`. When the proposer's anchor is its finalized root, or a lock
-target moved to it, and is rooted in the cast frame, it is the cast frame's finalized root
-(`anchor_eq_castFrameF`, from `proposer_finalized_below_call`), and every callback is vacuous. -/
+/-- **The deadline walk follows the proposer's prefix at a warm proposal's deadline cast**, at
+`ts(Q.slot) + Δ`, with no input on the proposer's floor. When the proposer's anchor is its finalized
+root, or a lock target moved to it, and is rooted in the cast frame, it is the cast frame's
+finalized root (`farm_of_transfer`, from `proposer_finalized_below_call`), and every callback is
+vacuous. -/
 theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
     (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
@@ -1042,7 +692,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
       (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
         l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
       EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
+      RunExtends r l.target a.target)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
     (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -1060,16 +710,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
     (hQV : Q ∈ q.frame.viableHeads)
     (hReady : ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
       ReadyPayload C A.holds (fun E => ∃ τ < q.time,
-        (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card) :
+        (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id) :
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -1085,7 +726,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
       chooseStatus q.frame aq (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
   deadline_prefix_core'' hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh hhs hy hp hpk hA hCS hpd hqd
-    hFrame hBound hQu hQV hReady hDemoted
+    hFrame hBound hQu hQV hReady
     (farm_of_transfer hh hn run hnet hg hQ hwarm hQN hq hqh hy ht)
 
 end Consensus.EpbsGoldilocks
