@@ -11,6 +11,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # A ready proposer proposes its mempool
 
@@ -88,46 +89,14 @@ def localInput (L : Family.Local ep p) : Nat := L.node.ac.input
 
 theorem localInput_iff (L : Family.Local ep p) : localInput L = L.node.ac.input := by rfl
 
-set_option backward.isDefEq.respectTransparency false in
 /-- Ingesting keeps the input. -/
 theorem input_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
-    localInput (Family.ingest L o ds) = localInput L := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  split
-  next =>
-    split
-    · exact input_message ..
-    · rfl
-  next => split <;> rfl
-  next => rfl
-  next =>
-    rename_i i _
-    split
-    next =>
-      rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let W : Family.Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        generalize hU :
-          Family.publish W (some o) (Goldilocks.Node.onBlock W.key W.node W.time B) = U
-        have he : localInput U = localInput L := by
-          rw [← hU]
-          exact input_block W B
-        split <;> exact he
-      · rfl
-    next => rfl
+    localInput (Family.ingest L o ds) = localInput L :=
+  Family.ingest_ind (Q := fun U => localInput U = localInput L) rfl (fun _ _ _ _ _ => rfl)
+  (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ => input_message L _) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => input_block (Family.declared L d) B)
 
 /-- Releasing keeps the input. -/
 theorem input_release (L : Family.Local ep p) :

@@ -11,6 +11,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 import ConsensusLean.Lemmas.Model.NodeInduction
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -83,45 +84,14 @@ private theorem NoBid.publish {L : Local ep p} (h : NoBid L) (o : Option (Object
       exact hr l hcr em hem b he
 
 private theorem NoBid.ingest {L : Local ep p} (h : NoBid L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : NoBid (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · split
-    · apply NoBid.publish
-      · exact h
-      · exact bidFree_message _ _ _ _
-    · exact h
-  · split
-    · intro b cs hc
-      change _ ∈ L.outbox ++ _ at hc
-      rcases List.mem_append.1 hc with hc | hc
-      · exact h b cs hc
-      · simp [Node.onAttestation] at hc
-    · exact h
-  · exact h
-  · split
-    · split
-      · generalize hU : Family.publish _ _ _ = U
-        have hU : NoBid U := by
-          rw [← hU]
-          apply NoBid.publish
-          · exact h
-          · exact bidFree_block _ _ _ _
-        split
-        · exact hU
-        · exact hU
-      · exact h
-    · exact h
+    (ds : List (Item p.n × Nat)) : NoBid (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ _ _ _ _ r =>
+      NoBid.publish (L := {L with seen := o :: L.seen, relay := r}) h _ (bidFree_message _ _ _ _))
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ _ d _ _ _ _ =>
+      NoBid.publish (L := declared {L with seen := o :: L.seen} d) h (some o)
+      (bidFree_block _ _ _ _))
 
 private theorem NoBid.release {L : Local ep p} (h : NoBid L) : NoBid (Family.release L) := by
   intro b cs hc

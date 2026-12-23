@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -101,49 +102,21 @@ theorem MI.mono {S S' : List (Object p.n)} {L : Local ep p} (h : MI S L) (hs : S
 
 theorem MI.ingest {S : List (Object p.n)} {L : Local ep p} (h : MI S L) {o : Object p.n}
     (ho : InCl S o) (ds : List (Item p.n × Nat)) : MI S (Family.ingest L o ds) := by
-  classical
-  have hL' : MI S {L with seen := o :: L.seen} :=
-    h.keep (fun z hz => by
-      rcases List.mem_cons.mp hz with rfl | hz
+  have hS (r) : MI S {L with seen := o :: L.seen, relay := r} :=
+    h.keep (fun z hz => (List.mem_cons.mp hz).elim (fun e => Or.inr (e ▸ ho)) Or.inl)
+      (fun e he => Or.inl he) (fun e he => Or.inl he)
+  refine ingest_ind h (fun _ _ hmd pd hpd => h.keep (fun z hz => Or.inl hz) (fun e he => ?_)
+      (fun e he => ?_)) (fun _ r => hS r) (fun _ _ _ _ _ r => (hS r).same rfl rfl rfl)
+    (fun _ _ _ _ _ _ r => hS r) (fun _ _ _ _ r _ _ => (hS r).same rfl rfl rfl)
+  · rcases List.mem_append.mp he with he | he
+    · rcases (hpd e).mp he with he | rfl
+      · exact Or.inl (List.mem_append_left _ he)
       · exact Or.inr ho
-      · exact Or.inl hz) (fun e he => Or.inl he) (fun e he => Or.inl he)
-  unfold Family.ingest
-  split; · exact h
-  split; · exact h
-  split; · exact h
-  split
-  · rename_i hmd
-    refine h.keep (fun z hz => Or.inl hz) (fun e he => ?_) (fun e he => ?_)
-    · rcases List.mem_append.mp he with he | he
-      · split at he
-        · exact Or.inl (List.mem_append_left _ he)
-        · rcases List.mem_append.mp he with he | he
-          · exact Or.inl (List.mem_append_left _ he)
-          · rw [List.mem_singleton.mp he]; exact Or.inr ho
-      · exact Or.inl (List.mem_append_right _ he)
-    · split at he
-      · exact Or.inl he
-      · rcases List.mem_append.mp he with he | he
-        · exact Or.inl he
-        · rw [List.mem_singleton.mp he]
-          obtain ⟨i, _, _, _, hi, -⟩ := hmd
-          exact Or.inr ⟨i, hi⟩
-  dsimp only
-  split
-  · split
-    · exact hL'.same rfl rfl rfl
-    · exact hL'
-  · split
-    · exact hL'.same rfl rfl rfl
-    · exact hL'
-  · exact hL'
-  · split
-    · split
-      · split
-        · exact hL'.same rfl rfl rfl
-        · exact hL'.same rfl rfl rfl
-      · exact hL'
-    · exact hL'
+    · exact Or.inl (List.mem_append_right _ he)
+  · rcases (hpd e).mp he with he | rfl
+    · exact Or.inl he
+    · obtain ⟨i, _, _, _, hi, -⟩ := hmd
+      exact Or.inr ⟨i, hi⟩
 
 theorem MI.release {S : List (Object p.n)} {L : Local ep p} (h : MI S L) :
     MI S (Family.release L) := by
@@ -223,10 +196,6 @@ theorem publish_outbox' {L L0 : Local ep p} (h : L.outbox = L0.outbox)
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
     L0.outbox ⊆ (publish L origin r).outbox := fun _ hx => List.mem_append_left _ (h ▸ hx)
 
-theorem transition_outbox' {L L0 : Local ep p} (h : L.outbox = L0.outbox)
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    L0.outbox ⊆ (transition L r).outbox := fun _ hx => List.mem_append_left _ (h ▸ hx)
-
 theorem publish_forwards' {L L0 : Local ep p} (h : L.forwards = L0.forwards)
     (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
@@ -234,43 +203,19 @@ theorem publish_forwards' {L L0 : Local ep p} (h : L.forwards = L0.forwards)
 
 /-- Ingesting grows the outbox and the forwards. -/
 theorem ingest_grows (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Grows L (ingest L o ds) := by
-  classical
-  refine ⟨?_, ?_, congrArg Prod.fst (ingest_key_time L o ds), ingest_roles L o ds⟩
-  all_goals
-    unfold ingest
-    split; · exact List.Subset.refl _
-    split; · exact List.Subset.refl _
-    split; · exact List.Subset.refl _
-    split; · exact List.Subset.refl _
-    dsimp only
-    split
-    · split
-      · first
-        | (refine publish_outbox' ?_ _ _; rfl)
-        | (refine publish_forwards' ?_ _ _; rfl)
-      · exact List.Subset.refl _
-    · split
-      · first
-        | (refine transition_outbox' ?_ _; rfl)
-        | exact List.Subset.refl _
-      · exact List.Subset.refl _
-    · exact List.Subset.refl _
-    · split
-      · split
-        · split
-          · first
-            | exact fun _ hx => List.mem_append_left _ hx
-            | (intro f hf
-               change f ∈ (publish _ _ _).forwards
-               revert f
-               refine publish_forwards' ?_ _ _
-               rfl)
-          · first
-            | (refine publish_outbox' ?_ _ _; rfl)
-            | (refine publish_forwards' ?_ _ _; rfl)
-        · exact List.Subset.refl _
-      · exact List.Subset.refl _
+    Grows L (ingest L o ds) :=
+  have refl {α : Type} (l : List α) := List.Subset.refl l
+  have h : L.outbox ⊆ (ingest L o ds).outbox ∧ L.forwards ⊆ (ingest L o ds).forwards :=
+    ingest_ind (Q := fun U => L.outbox ⊆ U.outbox ∧ L.forwards ⊆ U.forwards) ⟨refl _, refl _⟩
+      (fun _ _ _ _ _ => ⟨refl _, refl _⟩) (fun _ _ => ⟨refl _, refl _⟩)
+      (fun _ _ _ _ _ r =>
+        ⟨publish_outbox' (L := {L with seen := o :: L.seen, relay := r}) rfl (some o) _,
+        publish_forwards' (L := {L with seen := o :: L.seen, relay := r}) rfl (some o) _⟩)
+      (fun _ _ _ _ _ _ _ => ⟨refl _, refl _⟩)
+      (fun _ _ d _ _ _ _ =>
+        ⟨publish_outbox' (L := declared {L with seen := o :: L.seen} d) rfl (some o) _,
+          publish_forwards' (L := declared {L with seen := o :: L.seen} d) rfl (some o) _⟩)
+  ⟨h.1, h.2, congrArg Prod.fst (ingest_key_time L o ds), ingest_roles L o ds⟩
 
 theorem noteProposals_grows (L : Local ep p) (os : List (Object p.n))
     (ds : List (Item p.n × Nat)) : Grows L (noteProposals L os ds) :=
@@ -445,81 +390,42 @@ theorem ingestLog_pub (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.
     (hea : EmitAdmit e m) :
     OutOK m (ingestLog L o ds origin).1 ∨ (o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
       ∃ f ∈ (ingestLog L o ds origin).1.forwards, f.2.1 = some m ∧ f.2.2 = [o]) := by
-  classical
-  have nofg : ∀ (L' : Local ep p) (r : Goldilocks.NodeState (epbsAC (params L')) ×
-      List (Goldilocks.Cut (epbsAC (params L')))), (∀ c ∈ r.2, ∀ ℓ, c ≠ .ac ℓ) →
-      e ∈ entries L' origin r → EmitAdmit e m → False := by
-    intro L' r hr he' hea'
-    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp he'
-    obtain ⟨ℓ, hcl, -⟩ := hea'
-    exact hr c hc ℓ hcl
-  unfold ingestLog at he ⊢
-  by_cases fwd : Forwarding o
-  · simp [fwd] at he
-  by_cases seen : o ∈ L.seen
-  · simp [fwd, seen] at he
-  by_cases fut : futureSlot L o
-  · simp [fwd, seen, fut] at he
-  by_cases dep : missingDependency L o
-  · simp [fwd, seen, fut, dep] at he
-  simp only [fwd, seen, fut, dep, ite_false] at he ⊢
-  split
-  · rename_i m' hm
-    simp only [hm] at he
-    by_cases hauth : authentic o m' ∧ o.carried = []
-    · simp only [hauth] at he ⊢
-      have hr := onMessage_cut (sp := params L) L.key L.node L.time m'
-      rcases publish_pub _ origin (some o) _ (fun c hc ℓ hcl => by
+  have nofg (S : Local ep p) (nd f) (he : e ∈ entries S origin (nd, [.fg f])) : False := by
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp he
+    obtain ⟨ℓ, hcl, -⟩ := hea
+    cases List.mem_singleton.mp hc
+    cases hcl
+  revert he
+  refine ingestLog_ind (Q := fun U log => e ∈ log → OutOK m U ∨ (o.msg = .data (.ac m) ∧
+      authentic o m ∧ o.carried = [] ∧ ∃ f ∈ U.forwards, f.2.1 = some m ∧ f.2.2 = [o]))
+    (fun h => nomatch h) (fun _ _ _ _ _ h => nomatch h) (fun _ _ h => nomatch h)
+    (fun _ m' hm ha hcar r he => ?_) (fun _ a _ _ _ _ _ he => (nofg L _ _ he).elim)
+    (fun _ B d _ _ _ _ _ he => ?_)
+  · have hr := onMessage_cut (sp := params L) L.key L.node L.time m'
+    rcases publish_pub {L with seen := o :: L.seen, relay := r} origin (some o) _
+        (fun c hc ℓ hcl => by
           obtain ⟨Φ, h1, h2, h3⟩ := hr c hc ℓ hcl
           exact ⟨Φ, by rw [h1]; exact nofun, by rw [h1]; exact h2, by rw [h1]; exact h3⟩)
         he hn hea with h | ⟨ℓ, hc, hcall, hown, hpre, hpost⟩
-      · exact Or.inl h
-      · obtain ⟨Φ, h1, -, -⟩ := hr _ hc ℓ rfl
-        have hmm : m' = m := by
-          rw [h1] at hcall; injection hcall
-        subst hmm
-        refine Or.inr ⟨hm, hauth.1, trivial, _,
-          publish_fwd _ o _ hc hcall hn hpre hpost ?_, rfl, rfl⟩
-        intro c hc' l hcl em hem
-        have : c = .ac ℓ := by
-          have h1 := List.mem_singleton.mp hc
-          have h2 := List.mem_singleton.mp hc'
-          exact h2.trans h1.symm
-        subst this
-        cases hcl
-        exact hown em hem
-    · simp only [hauth, ite_false] at he
-      cases he
-  · rename_i a hm
-    simp only [hm] at he
-    split at he
-    · exact (nofg _ _ (fun c hc ℓ hcl => by
-        obtain rfl := List.mem_singleton.mp hc; cases hcl) he hea).elim
-    · cases he
-  · rename_i b hb hm
-    simp only [hm] at he
-    cases he
-  · rename_i i hm
-    simp only [hm] at he
-    split at he
-    · rename_i k s dg hauth hlook
-      split at he
-      · rename_i hcond
-        rw [ite_eq_left_of_eq_true _ _ (eq_true hcond)]
-        have hr := fun st => onBlock_cut (sp := params L) L.key st L.time
-          (i.beacon ep.genesisRoot dg k)
-        split at he <;> split
-        all_goals first
-          | (exfalso; contradiction)
-          | (rcases publish_pub _ origin (some o) _ (fun c hc ℓ hcl => by
-                obtain ⟨Φ, h1, h2, h3⟩ := hr _ c hc ℓ hcl
-                exact ⟨Φ, by rw [h1]; exact nofun, by rw [h1]; exact h2, by rw [h1]; exact h3⟩)
-              he hn hea with h | ⟨ℓ, hc, hcall, -⟩
-             · exact Or.inl h
-             · obtain ⟨Φ, h1, -⟩ := hr _ _ hc ℓ rfl
-               rw [h1] at hcall; cases hcall)
-      · cases he
-    · cases he
+    · exact Or.inl h
+    · obtain ⟨Φ, h1, -, -⟩ := hr _ hc ℓ rfl
+      have hmm : m' = m := by
+        rw [h1] at hcall; injection hcall
+      subst hmm
+      refine Or.inr ⟨hm, ha, hcar, _, publish_fwd _ o _ hc hcall hn hpre hpost ?_, rfl, rfl⟩
+      intro c hc' l hcl em hem
+      cases (List.mem_singleton.mp hc').trans (List.mem_singleton.mp hc).symm
+      cases hcl
+      exact hown em hem
+  · have hr := onBlock_cut (sp := params L) L.key (declared L d).node L.time B
+    rcases publish_pub (declared {L with seen := o :: L.seen} d) origin (some o) _
+        (fun c hc ℓ hcl => by
+          obtain ⟨Φ, h1, h2, h3⟩ := hr c hc ℓ hcl
+          exact ⟨Φ, by rw [h1]; exact nofun, by rw [h1]; exact h2, by rw [h1]; exact h3⟩)
+        he hn hea with h | ⟨ℓ, hc, hcall, -⟩
+    · exact Or.inl h
+    · obtain ⟨Φ, h1, -⟩ := hr _ hc ℓ rfl
+      rw [h1] at hcall; cases hcall
 
 /-! ## Queued forwards, and the handler folds -/
 

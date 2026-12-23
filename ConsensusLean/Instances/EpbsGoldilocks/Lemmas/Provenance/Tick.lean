@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -58,44 +59,11 @@ theorem keeps_publish (L : Local ep p) (origin : Option (Object p.n))
   ⟨h.1, h.2.1, h.2.2⟩
 
 theorem keeps_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Keeps L (ingest L o ds) := by
-  classical
-  let U : Local ep p := {L with seen := o :: L.seen}
-  have hU : Keeps L U := Keeps.refl L
-  have hrel : ∀ {W : Local ep p}, Keeps L W → Keeps L {W with relay := o :: W.relay} :=
-    fun hW => ⟨hW.1, hW.2.1, hW.2.2⟩
-  have hif : ∀ {c : Prop} [Decidable c] {X Y : Local ep p}, Keeps L X → Keeps L Y →
-      Keeps L (if c then X else Y) := by
-    intro c _ X Y hX hY; split; exacts [hX, hY]
-  have hite : ∀ {c : Prop} [Decidable c] (x : List (Nat × PaymentEvidence p.n))
-      (y : List (Bid p.n × Nat)) {W : Local ep p}, Keeps L W →
-      Keeps L (if c then {W with relay := o :: W.relay, certificates := x, reservations := y}
-        else W) := by
-    intro c _ x y W hW; split; exacts [⟨hW.1, hW.2.1, hW.2.2⟩, hW]
-  unfold Family.ingest
-  split
-  · exact Keeps.refl L
-  split
-  · exact Keeps.refl L
-  split
-  · exact Keeps.refl L
-  split
-  · exact Keeps.refl L
-  dsimp only
-  split
-  · split
-    · exact hU.trans (keeps_publish _ _ _)
-    · exact hU
-  · split
-    · exact (hrel hU).trans (keeps_transition _ _)
-    · exact hU
-  · exact hU
-  · split
-    · split
-      · refine hite _ _ (Keeps.trans ?_ (keeps_publish _ _ _))
-        exact hU
-      · exact hU
-    · exact hU
+    Keeps L (ingest L o ds) :=
+  ingest_ind (Keeps.refl L) (fun _ _ _ _ _ => (Keeps.refl L)) (fun _ _ => (Keeps.refl L))
+    (fun _ _ _ _ _ r => keeps_publish
+      {L with seen := o :: L.seen, relay := r} _ _) (fun _ _ _ _ _ _ _ => (Keeps.refl L))
+    (fun _ _ d _ _ _ _ => keeps_publish (declared {L with seen := o :: L.seen} d) (some o) _)
 
 theorem keeps_release (L : Local ep p) : Keeps L (release L) := by
   unfold Family.release

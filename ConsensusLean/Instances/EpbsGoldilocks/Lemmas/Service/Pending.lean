@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -26,29 +27,9 @@ theorem pendingBlocked_iff (L : Local ep p) :
 
 /-- Ingesting an object whose dependency holds does not change the queue. -/
 theorem ingest_pending_of_not_missing (L : Local ep p) {o : Object p.n} (ds : List (Item p.n × Nat))
-    (h : ¬ missingDependency L o) : (ingest L o ds).pending = L.pending := by
-  classical
-  by_cases hw : Forwarding o
-  · unfold ingest; simp only [hw, ite_true]
-  by_cases hs : o ∈ L.seen
-  · unfold ingest; simp only [hw, hs, ite_true, ite_false]
-  by_cases hf : futureSlot L o
-  · unfold ingest; simp only [hw, hs, hf, ite_true, ite_false]
-  unfold ingest
-  simp only [hw, hs, hf, h, ite_false]
-  split
-  · split <;> rfl
-  · split <;> rfl
-  · rfl
-  · split
-    · split
-      · generalize hU : publish _ _ _ = U
-        have he : U.pending = L.pending := by rw [← hU]; rfl
-        split
-        · exact he
-        · exact he
-      · rfl
-    · rfl
+    (h : ¬ missingDependency L o) : (ingest L o ds).pending = L.pending :=
+  ingest_ind (Q := fun U => U.pending = L.pending) rfl (fun _ _ hd => absurd hd h) (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
 
 theorem missingDependency_pending (L : Local ep p) (q) (o : Object p.n) :
     missingDependency {L with pending := q} o ↔ missingDependency L o := by

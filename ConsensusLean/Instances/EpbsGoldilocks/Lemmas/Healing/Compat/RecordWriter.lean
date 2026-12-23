@@ -8,6 +8,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Writers of the confirmed record
 
@@ -16,8 +17,6 @@ an exact input (`OptimisticInput`: after an inbound message or block, or after a
 inside a regular confirmation of the tick that is not vetoed; the selection does not extend the
 record it replaces. `RecordWrite` states this at a logged AC entry, with the exact view, frame
 and input. -/
-
-set_option linter.style.longFile 1600
 
 public section
 
@@ -576,56 +575,20 @@ private theorem retry_time (k : Nat) (L : Local ep p) : (retry k L).time = L.tim
 
 private theorem ingestLog_ok (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (origin : Origin p.n) {t : Time} (ht : L.time = t) :
-    ∀ e ∈ (ingestLog L o ds origin).2, EntryOk t e := by
-  classical
-  unfold ingestLog
-  dsimp only
-  split
-  · intro e he; cases he
-  split
-  · intro e he; cases he
-  split
-  · intro e he; cases he
-  split
-  · intro e he; cases he
-  split
-  · split
-    · rename_i m _ _
-      exact ht ▸ entries_ok _ origin _ rfl _ (.message m) nofun [] (fun _ h => by cases h)
-    · intro e he; cases he
-  · split
-    · rename_i a _ _
-      intro e he
-      exact entries_fg_ok _ origin t (Goldilocks.Node.onAttestation L.node a)
-        (fun x hx => ⟨_, List.mem_singleton.mp hx⟩) e he
-    · intro e he; cases he
-  · intro e he; cases he
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · have key : ∀ (L' : Local ep p) (B : Beacon p.n), L'.time = t →
-            ∀ e : LogEntry (params L),
-              e ∈ entries L' origin (Goldilocks.Node.onBlock L'.key L'.node L'.time B) →
-              EntryOk t e := by
-          intro L' B hL'
-          unfold Goldilocks.Node.onBlock
-          split
-          · intro e he; cases he
-          split
-          · intro e he
-            exact entries_fg_ok L' origin t _ (fun x hx => ⟨_, List.mem_singleton.mp hx⟩) e he
-          · rename_i fg' _
-            intro e he
-            subst hL'
-            exact entries_ok L' origin {L'.node with fg := fg'} rfl _ (.block B) nofun
-              [_] (fun x hx => ⟨_, List.mem_singleton.mp hx⟩) e he
-        intro e he
-        simp only [apply_ite Prod.snd, ite_self] at he
-        refine key _ _ ?_ e he
-        exact ht
-      · intro e he; cases he
-    · intro e he; cases he
+    ∀ e ∈ (ingestLog L o ds origin).2, EntryOk t e :=
+  CallLog.ingestLog_ind (Q := fun _ ℓ => ∀ e ∈ ℓ, EntryOk t e) (fun _ h => nomatch h)
+    (fun _ _ _ _ _ => fun _ h => nomatch h) (fun _ _ => fun _ h => nomatch h)
+    (fun _ m _ _ _ _ =>
+      ht ▸ entries_ok _ origin _ rfl _ (.message m) nofun [] (fun _ h => by cases h))
+    (fun _ a _ _ _ _ _ => entries_fg_ok L origin t (Goldilocks.Node.onAttestation L.node a)
+      (fun _ hx => ⟨_, List.mem_singleton.mp hx⟩))
+    (fun _ B d _ hs _ _ _ => by
+      rcases onBlock_cases hs with ⟨_, h⟩ | ⟨fg, _, h⟩ <;> rw [h] <;> intro e he
+      · exact entries_fg_ok (declared L d) origin t ((declared L d).node, [.fg (.block B false)])
+          (fun x hx => ⟨_, List.mem_singleton.mp hx⟩) e he
+      · subst ht
+        exact entries_ok (declared L d) origin {(declared L d).node with fg := fg} rfl _ (.block B)
+          nofun [_] (fun x hx => ⟨_, List.mem_singleton.mp hx⟩) e he)
 
 private theorem retryLog_ok (k : Nat) (L : Local ep p) {t : Time} (ht : L.time = t) :
     ∀ e ∈ (retryLog k L).2, EntryOk t e := by
@@ -953,68 +916,21 @@ private theorem lastWrite_onBlock (L : Local ep p) (o : Origin p.n) (o' : Wire.O
 private theorem lastWrite_ingest (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (origin : Origin p.n) {t : Time} (ht : L.time = t) :
     LastWrite t L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  unfold ingestLog
-  dsimp only
-  split
-  · exact .of_eq rfl
-  split
-  · exact .of_eq rfl
-  split
-  · exact .of_eq rfl
-  split
-  · exact .of_eq rfl
-  split
-  · split
-    · rename_i m _ _
-      subst ht
-      exact lastWrite_call _ origin L.node rfl L.time (.message m) nofun [] _ rfl
-    · exact .of_eq rfl
-  · split
-    · rename_i a _ _
+  subst ht
+  exact ingestLog_ind (.of_eq rfl) (fun _ _ _ _ _ => .of_eq rfl) (fun _ _ => .of_eq rfl)
+    (fun _ m _ _ _ _ => lastWrite_call _ origin L.node rfl L.time (.message m) nofun [] _ rfl)
+    (fun _ a _ _ _ _ _ => by
       obtain ⟨atts, he⟩ := Goldilocks.Store.onAttestation_eq L.node.fg a
-      refine .of_eq rfl ?_ ?_
-      · intro X hX
-        change X ∈ (L.node.fg.onAttestation a).tree
+      refine .of_eq rfl (fun X hX => ?_) (fun hok => ?_)
+      · change X ∈ (L.node.fg.onAttestation a).tree
         rw [he]
         exact hX
-      · intro hok
-        change StoreOk (L.node.fg.onAttestation a)
+      · change StoreOk (L.node.fg.onAttestation a)
         rw [he]
-        exact hok
-    · exact .of_eq rfl
-  · exact .of_eq rfl
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · simp only [apply_ite Prod.snd, ite_self]
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let L' : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with
-            declarations := Function.update L.node.ac.declarations B.root
-              ⟨held, i.header.heads.support ∩ held⟩}}}
-        have h := lastWrite_onBlock L' origin o B ht
-        have key : ∀ {α β : Type} (f : α → β) (c : Prop) [Decidable c] (A B : α) (x : β),
-            f A = x → f B = x → f (if c then A else B) = x := by
-          intro α β f c _ A B x hA hB
-          by_cases hc : c
-          · rw [ite_eq_left_of_eq_true _ _ (eq_true hc)]; exact hA
-          · rw [ite_eq_right_of_eq_false _ _ (eq_false hc)]; exact hB
-        refine LastWrite.congr (L := publish L' (some o) (Goldilocks.Node.onBlock L'.key L'.node
-          L'.time B)) h ?_ ?_ ?_
-        · exact key (fun X : Local ep p × List (LogEntry (params L)) =>
-            X.1.node.ac.latestConfirmed) _ _ _ _ rfl rfl
-        · refine (Eq.symm ?_).subset
-          exact key (β := Set (Beacon p.n))
-            (fun X : Local ep p × List (LogEntry (params L)) => X.1.node.fg.tree) _ _ _ _ rfl rfl
-        · refine fun hok => Eq.mpr ?_ hok
-          exact key (β := Prop)
-            (fun X : Local ep p × List (LogEntry (params L)) => StoreOk X.1.node.fg) _ _ _ _ rfl rfl
-      · exact .of_eq rfl
-    · exact .of_eq rfl
+        exact hok)
+    (fun _ B d _ _ _ _ _ => LastWrite.congr
+      (lastWrite_onBlock (declared {L with seen := o :: L.seen} d) origin o B rfl) rfl
+      (fun _ h => h) id)
 
 private theorem release_lc (L : Local ep p) :
     (release L).node.ac.latestConfirmed = L.node.ac.latestConfirmed := by
