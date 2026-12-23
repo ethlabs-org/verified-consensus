@@ -20,6 +20,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A timely message call serves its message
 
@@ -189,7 +191,7 @@ private theorem entry_pools_ok (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
   obtain ⟨t, hev⟩ := sends_iff.mp hs
   have hkl : k < r.2.events.length := by
     rcases hev with h | ⟨o, h⟩ <;> exact (List.getElem?_eq_some_iff.mp h).1
-  have hkt : evtTime r k = t := by rcases hev with h | ⟨o, h⟩ <;> exact evtTime_of h
+  have hkt : evtTime r k = t := by rcases hev with h | ⟨o, h⟩ <;> exact evtTime_of_getElem h
   have ht0 : 0 ≤ t := hkt ▸ evtTime_nonneg hv k
   have hF := HeadFrame.event (r := r) y ht0 hev
   obtain ⟨hnd, -, hst⟩ := poolInv_iff.mp (poolInv hv y k)
@@ -200,9 +202,9 @@ private theorem entry_pools_ok (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
       ⟨AC.headsNodup_iff.mp hnd, fun x hx => ?_, AC.ptcNodup_iff.mp hpnd,
       fun x hx => ?_⟩ ?_
   · obtain ⟨e, he, -, hx⟩ := hst x hx
-    exact hx.trans (evtTime_le_evtTime hv he.le hkl)
+    exact hx.trans (evtTime_mono hv he.le hkl)
   · obtain ⟨e, he, -, hx⟩ := hpst x hx
-    exact hx.trans (evtTime_le_evtTime hv he.le hkl)
+    exact hx.trans (evtTime_mono hv he.le hkl)
   · intro e he ⟨h1, h2, h3, h4⟩
     cases hc : e.cut with
     | fg f =>
@@ -265,7 +267,7 @@ private theorem no_restart_between (hv : (epbsSystem ep V).Valid r) {y : V} {k j
   obtain ⟨tj, hevj⟩ := sends_iff.mp hsj
   have hjl : j < r.2.events.length := by
     rcases hevj with h | ⟨o, h⟩ <;> exact (List.getElem?_eq_some_iff.mp h).1
-  have htj : evtTime r j = tj := by rcases hevj with h | ⟨o, h⟩ <;> exact evtTime_of h
+  have htj : evtTime r j = tj := by rcases hevj with h | ⟨o, h⟩ <;> exact evtTime_of_getElem h
   have hF := HeadFrame.event (r := r) y (htj ▸ evtTime_nonneg hv j) hevj
   have hRT := le_restartTime_atCut hv y j n h2 u hn
   have hEq : use.acPre.restartTime = (Reads.atCut r y j).node.ac.restartTime := by
@@ -291,8 +293,8 @@ private theorem no_restart_between (hv : (epbsSystem ep V).Valid r) {y : V} {k j
   have hts2 : (params (Reads.atCut r y k)).ts (s : Int) ≤ evtTime r k :=
     (ProtocolBlocks.ts_le_iff_le_slot _ hk0 _).mpr (by exact_mod_cast hs_k)
   have hnl : n < r.2.events.length := (List.getElem?_eq_some_iff.mp hn).1
-  have hnu : evtTime r n = u := evtTime_of hn
-  have hkn := evtTime_le_evtTime hv (show k ≤ n by omega) hnl
+  have hnu : evtTime r n = u := evtTime_of_getElem hn
+  have hkn := evtTime_mono hv (show k ≤ n by omega) hnl
   have hku : evtTime r k = u := by
     have : u ≤ evtTime r k := hu1.trans (hts1.trans hts2)
     linarith
@@ -302,7 +304,7 @@ private theorem no_restart_between (hv : (epbsSystem ep V).Valid r) {y : V} {k j
   have hkey := List.pairwise_iff_getElem.mp hv.sorted k n hkl hnl (by omega)
   rw [(List.getElem?_eq_some_iff.mp hn).2] at hkey
   rcases hevk with h | ⟨o, h⟩ <;> rw [(List.getElem?_eq_some_iff.mp h).2] at hkey <;>
-    have htk : evtTime r k = tk := evtTime_of h <;>
+    have htk : evtTime r k = tk := evtTime_of_getElem h <;>
     rcases hkey with hlt | ⟨-, hph⟩
   · simp only [Model.Event.time] at hlt; linarith
   · simp [Model.Event.phase] at hph
@@ -359,7 +361,7 @@ private theorem sender_ptc_window (hv : (epbsSystem ep V).Valid r) {x : V} {i : 
 private theorem lt_of_slot_lt {L : Local ep (Model.pubOf r.1)} {a b : Time}
     (h : (params L).slot a < (params L).slot b) : a < b := by
   by_contra hn
-  have := clock_slot_mono (L := L) (not_lt.mp hn)
+  have := params_slot_mono (L := L) (not_lt.mp hn)
   omega
 
 /-- **HEAD ballots.** In its window the processing call leaves the ballot counted, stamped at
@@ -446,7 +448,7 @@ private theorem served_head (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     exfalso
     obtain ⟨hsj', -, -⟩ := hcons_slot hcons
     have hjl := lt_length_of_mem_eventLog hu
-    have := clock_slot_mono (L := Reads.atCut r y k) (evtTime_le_evtTime hv hkj.le hjl)
+    have := params_slot_mono (L := Reads.atCut r y k) (evtTime_mono hv hkj.le hjl)
     have hsj'' : (params (Reads.atCut r y k)).slot (evtTime r j) ≤ v.slot + 1 := hsj'
     omega
 
@@ -519,7 +521,7 @@ private theorem served_ptc (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     exfalso
     obtain ⟨hsj', -, -⟩ := hcons_slot hcons
     have hjl := lt_length_of_mem_eventLog hu
-    have := clock_slot_mono (L := Reads.atCut r y k) (evtTime_le_evtTime hv hkj.le hjl)
+    have := params_slot_mono (L := Reads.atCut r y k) (evtTime_mono hv hkj.le hjl)
     have hsj'' : (params (Reads.atCut r y k)).slot (evtTime r j) ≤ v.slot + 1 := hsj'
     omega
 

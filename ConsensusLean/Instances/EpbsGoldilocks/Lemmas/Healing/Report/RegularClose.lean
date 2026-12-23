@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Fast locks at the regular close
 
@@ -123,7 +124,7 @@ theorem healthy_regular_support_of_seat {V : Type} [Fintype V] [DecidableEq V]
   obtain ⟨q₁, hq₁, hqa, hqh⟩ := emittedAt_iff.mp ha
   obtain ⟨hi, -, -, -, A, hR, -, hAU, -, -⟩ := regular_event hv y hq hk
   have hiH : evtTime r i ≤ r.2.horizon := by
-    rw [evtTime_of (List.getElem?_eq_getElem hi)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
     exact (hv.in_horizon _ (List.getElem_mem hi)).2
   have uniq : ∀ b ∈ q.heads.held, b.signer = k → b = a := by
     intro b hb hbk

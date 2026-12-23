@@ -17,6 +17,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 

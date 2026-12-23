@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Accepted FG headers are retained at the output boundary -/
 
@@ -36,57 +37,6 @@ theorem Covered.keep {L U : Local ep p} (h : Covered L)
   unfold Covered
   rwa [hf, ha]
 
-theorem optimistic_blocks (sp : AC.ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (EpbsGoldilocks.AC.optimistic sp A Φ t).blocks = A.blocks := by
-  classical
-  unfold EpbsGoldilocks.AC.optimistic EpbsGoldilocks.AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-theorem receive_blocks (sp : AC.ACParams) (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (EpbsGoldilocks.AC.receive sp A t m).blocks = A.blocks := by
-  cases m <;> dsimp only [EpbsGoldilocks.AC.receive] <;> (try split_ifs) <;> rfl
-
-open EpbsGoldilocks.AC in
-theorem tryHead_blocks (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) (k : Fin sp.n) : (tryHead sp A Φ t k).1.blocks = A.blocks := by
-  unfold tryHead
-  dsimp only
-  generalize hw : walk sp A Φ t false = w
-  obtain ⟨U, x, d⟩ := w
-  have hU : U.blocks = A.blocks := by
-    rw [← show (walk sp A Φ t false).1.blocks = A.blocks from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_blocks, receive_blocks, hU]
-
-open EpbsGoldilocks.AC in
-theorem tick_blocks (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) (k : Fin sp.n) : (tick sp A Φ t k).1.blocks = A.blocks := by
-  unfold tick
-  dsimp only
-  split
-  · rfl
-  split
-  · exact tryHead_blocks ..
-  split
-  · have hU : (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)).blocks =
-        A.blocks := by
-      split
-      · rfl
-      · unfold regular record
-        dsimp only
-        split <;> (try split_ifs) <;> rfl
-    generalize (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)) = U at hU
-    split
-    · rw [receive_blocks, hU]
-    · exact hU
-  · rfl
-
 theorem Covered.onMessage {L : Local ep p} (h : Covered L) (m : Message p.n) :
     Covered (transition L (Goldilocks.Node.onMessage L.key L.node L.time m)) := by
   let U := transition L (Goldilocks.Node.onMessage L.key L.node L.time m)
@@ -95,7 +45,7 @@ theorem Covered.onMessage {L : Local ep p} (h : Covered L) (m : Message p.n) :
   let A := EpbsGoldilocks.AC.receive (params L) (eraseState L.node.ac) L.time m
   change (EpbsGoldilocks.AC.tryHead (params L)
     (EpbsGoldilocks.AC.optimistic (params L) A Φ L.time) Φ L.time L.key).1.blocks = _
-  exact (tryHead_blocks ..).trans ((optimistic_blocks ..).trans (receive_blocks ..))
+  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
 
 private theorem Covered.onMessage_publish {L : Local ep p} {origin : Option (Wire.Object p.n)}
     (h : Covered L) (m : Message p.n) :
@@ -122,7 +72,7 @@ theorem Covered.onBlock {L : Local ep p} (h : Covered L) (B : Beacon p.n)
         W.blocks := by
     change (EpbsGoldilocks.AC.tryHead (params L)
       (EpbsGoldilocks.AC.optimistic (params L) W Φ L.time) Φ L.time L.key).1.blocks = _
-    exact (tryHead_blocks ..).trans (optimistic_blocks ..)
+    exact (AC.tryHead_blocks ..).trans (AC.optimistic_blocks ..)
   change (∀ C ∈ _, eraseBlock C = C) ∧ (∀ C, fg.blocks C.root = some C ↔ C ∈ _)
   rw [hblocks]
   have fresh (C : Beacon p.n) (hr : C.root = B.root) : C ∉ L.node.ac.blocks.map Prod.fst := by
@@ -248,7 +198,7 @@ theorem Covered.act {L : Local ep p} (h : Covered L) (d : Duty) :
     intro U hu e _
     exact hu.process e.1 e.2
   | release => exact h.release
-  | tick t => exact h.keep rfl (Or.inr (tick_blocks ..))
+  | tick t => exact h.keep rfl (Or.inr (AC.tick_blocks ..))
   | propose s =>
     simp only [Family.act]
     split <;> refine h.keep rfl (Or.inr ?_) <;> (

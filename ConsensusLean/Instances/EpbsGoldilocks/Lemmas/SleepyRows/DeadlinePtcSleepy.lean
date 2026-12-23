@@ -15,6 +15,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The deadline replay's PTC comparisons on the Sleepy path (R8, R9)
 
@@ -38,31 +39,6 @@ open Family Model AC
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-private theorem eventLog_node'' {y : V} {j p : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (h : (eventLog r y j)[p]? = some e) :
-    ∃ ev, r.2.events[j]? = some ev ∧ ev.node = y := by
-  unfold eventLog at h
-  cases hev : r.2.events[j]? with
-  | none => simp only [hev] at h; simp at h
-  | some ev =>
-    refine ⟨ev, rfl, ?_⟩
-    cases ev with
-    | tick v t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-    | deliver v o t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-    | restart v t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-
 /-- A restart's logged entry leaves an empty PTC pool. -/
 private theorem restart_entry_ptc {y : V} {k p : Nat} {w : Time}
     (hev : r.2.events[k]? = some (.restart y w))
@@ -81,7 +57,7 @@ private theorem entry_ptc_cut (hv : (epbsSystem ep V).Valid r) {y : V} {k p : Na
     {e : LogEntry (Family.params (Reads.atCut r y k))} (he : (eventLog r y k)[p]? = some e) :
     ∀ x ∈ e.acPost.ptc, x ∈ (Reads.atCut r y (k + 1)).node.ac.ptc := by
   intro x hx
-  obtain ⟨ev, hev, hn⟩ := eventLog_node'' he
+  obtain ⟨ev, hev, hn⟩ := eventLog_node he
   cases ev with
   | tick v t =>
     change v = y at hn
@@ -156,11 +132,11 @@ theorem ptc_counts_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
     · have hE : PtcEntry a e' := ptcEntry_iff.mpr ⟨ℓ', hℓ', Or.inl hcall⟩
       obtain ⟨t, hev⟩ := sends_iff.mp (sends_of_entry hmem fun hS => silent_ptc hS a hE)
       have ht : evtTime r k' = t := by
-        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of hev
+        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of_getElem hev
       have hb := timeOk_atCut' hv y hk'l
       rw [ht] at hb
       have ht0 : 0 ≤ t := (timeOk_iff.mp hb).1.trans (timeOk_iff.mp hb).2
-      have hwin := hslot_le t ht0 (ht ▸ evtTime_le_evtTime hv hk'k hkl)
+      have hwin := hslot_le t ht0 (ht ▸ evtTime_mono hv hk'k hkl)
       exact (PtcFrame.event y ht0 hev).phit hb (ptcInv_iff.mp (ptcInv hv y k')).1 a hwin e' hmem hE
     · exact Or.inl (List.mem_map.mpr ⟨_, hpost _ hu, rfl⟩)
     · exact counts_mono hret fun z hz => hpost z (List.mem_filter.mp hz).1
@@ -193,8 +169,8 @@ theorem ptc_counts_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
       · exact ⟨_, h, by simp [Event.phase]⟩
     obtain ⟨ev, hev, hph⟩ := hee
     rw [(List.getElem?_eq_some_iff.mp hev).2, hej'] at hk
-    have hte : evtTime r e₁ = ev.time := evtTime_of hev
-    have htj : evtTime r j = w := evtTime_of hj
+    have hte : evtTime r e₁ = ev.time := evtTime_of_getElem hev
+    have htj : evtTime r j = w := evtTime_of_getElem hj
     rw [hte] at hxe
     rw [htj] at hjt
     rcases hk with hk | ⟨hk, hk'⟩
@@ -246,7 +222,7 @@ theorem deadlinePtc_sleepy :
   have hil := (List.getElem?_eq_some_iff.mp hQP.1).1
   have hi : r.2.events[i]? = some (.tick (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))) := by
     rw [← hk]; exact hQP.1
-  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := Family.evtTime_of hi
+  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := evtTime_of_getElem hi
   have hiH : evtTime r i ≤ r.2.horizon := by
     rw [evtTime_of_getElem hQP.1]; exact (hv.in_horizon _ (List.mem_of_getElem? hQP.1)).2
   have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := hready.2.2.1
@@ -254,7 +230,7 @@ theorem deadlinePtc_sleepy :
   obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac hen hpe
   have hrsP : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l → evtTime r l ≤ 4 * r.1.ΔAC * k := by
     intro l hl hR
-    have hli : evtTime r l ≤ evtTime r i := Family.evtTime_le_evtTime hv hl hil
+    have hli : evtTime r l ≤ evtTime r i := evtTime_mono hv hl hil
     have := ready_restart_le hv hready hR hli
     rw [hit] at this
     refine this.trans (max_le hk0 ?_)
@@ -277,7 +253,7 @@ theorem deadlinePtc_sleepy :
   refine ⟨fun w t hw hwk htf => ?_, fun w t hw hwk => ?_⟩
   · -- the caster's frozen ballot reaches the proposer's read
     obtain ⟨e, hej, hse, het⟩ := pool_ptc_admitted hv (hpost hw)
-    have hei : evtTime r e ≤ evtTime r j := evtTime_le_evtTime hv (by omega) hjl
+    have hei : evtTime r e ≤ evtTime r j := evtTime_mono hv (by omega) hjl
     have hye : r.2.point.HonestAt y (evtTime r e) :=
       fun hf => hyj (r.2.point.faultyAt_mono hei hf)
     rw [Family.freeze_succ] at htf
@@ -296,7 +272,7 @@ theorem deadlinePtc_sleepy :
     exact counts_mono hcnt (ptc_sub_proposalRead _ i hi0)
   · -- the proposer's ballot reaches the caster's input
     obtain ⟨e, hei, hse, het⟩ := pool_ptc_admitted hv (proposalRead_sub_ptc hv hi _ hw)
-    have hle : evtTime r e ≤ evtTime r i := evtTime_le_evtTime hv (by omega) hil
+    have hle : evtTime r e ≤ evtTime r i := evtTime_mono hv (by omega) hil
     have hve : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r e) :=
       fun hf => hyi (r.2.point.faultyAt_mono hle hf)
     have hdl := deadline_le (r := r) (y := y) (k := j) (τ := evtTime r e)

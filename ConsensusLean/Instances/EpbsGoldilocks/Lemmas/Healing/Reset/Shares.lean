@@ -15,6 +15,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -30,20 +31,6 @@ private theorem sign_cut_le_endCut {y i att} (hs : SignAt r y i att)
     i + 1 ≤ ((epbsSystem ep V).trace r).endCut t := by
   obtain ⟨_, hi, _⟩ := hs
   exact Nat.le_findGreatest (show i + 1 ≤ r.2.events.length from hi) ht
-
-private theorem mem_foldLog_middle {α β γ : Type} (f : β → α → β × List γ)
-    (start : β) (pre post : List α) (x : α) {e : γ}
-    (he : e ∈ (f (CallLog.foldLog f start pre).1 x).2) :
-    e ∈ (CallLog.foldLog f start (pre ++ x :: post)).2 := by
-  let step := fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)
-  change e ∈ ((pre ++ x :: post).foldl step (start, [])).2
-  rw [List.foldl_append, List.foldl_cons]
-  have keep (xs : List α) (r : β × List γ) (h : e ∈ r.2) :
-      e ∈ (xs.foldl step r).2 := by
-    induction xs generalizing r with
-    | nil => exact h
-    | cons a xs ih => exact ih (step r a) (List.mem_append_left _ h)
-  exact keep post _ (List.mem_append_right _ he)
 
 open Goldilocks Model Family FGProjection in
 /-- An `.attest` duty that signs `a` in a tick is logged as a signing at the tick. -/
@@ -73,7 +60,7 @@ theorem signAt_of_attestsAt {v j t} {a : FG.Att (Fintype.card V)}
   have hlog : e ∈ (CallLog.runDutiesLog r.2 v start (P.duties t)).2 := by
     change P.duties t = pre ++ .attest :: post at hsplit
     rw [hsplit]
-    exact mem_foldLog_middle _ _ _ _ _ hduty
+    exact CallLog.mem_foldLog_middle _ _ _ _ _ hduty
   refine ⟨B, (List.getElem?_eq_some_iff.mp he).1, e, ?_, rfl⟩
   simp only [eventLog, he, CallLog.tickLog, hawake, ↓reduceIte]
   exact List.mem_append_left _ hlog
@@ -109,12 +96,6 @@ theorem hmax_at_resetCut_le_resetHeight {y : V} (hy : r.2.point.HonestAt y (rese
 
 theorem heldBelow_resetHeight : HeldBelow r g (resetHeight r g) :=
   heldBelow_iff.2 fun _ hx => hmax_at_resetCut_le_resetHeight hx
-
-/-- Event times are cut times within the execution. -/
-private theorem evtTime_mono (hv : (epbsSystem ep V).Valid r) {k l : Nat} (hkl : k ≤ l)
-    (hl : l < r.2.events.length) : evtTime r k ≤ evtTime r l :=
-  ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-    (k + 1) (l + 1) (by omega) hl
 
 private theorem evtTime_nonneg (hv : (epbsSystem ep V).Valid r) {k : Nat}
     (hk : k < r.2.events.length) : 0 ≤ evtTime r k := by

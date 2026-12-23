@@ -14,6 +14,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 
 /-! # The pre-cast locks of an honest next-slot cast are on the candidate's line
 
@@ -40,21 +42,6 @@ private theorem comparable_below (hv : (epbsSystem ep V).Valid r)
   rcases nodesComparable_iff.mp hy with h | h
   · exact nodesComparable_of_common hv hnc h hxy
   · exact nodesComparable_iff.mpr (Or.inr (runExtends_trans hxy h))
-
-/-- A node with a tally appended at event `j` is the node of that event. -/
-private theorem talliesAt_node {w : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r w j) : ∀ e, r.2.events[j]? = some e → e.node = w := by
-  intro e he
-  by_contra hw
-  have hsame : Reads.atCut r w (j + 1) = Reads.atCut r w j := by
-    unfold Reads.atCut
-    rw [r.2.stateBefore_succ he]
-    congr 1
-    cases e <;> exact Function.update_of_ne (Ne.symm hw) ..
-  unfold Reads.talliesAt at hq
-  dsimp only at hq
-  rw [hsame, Nat.sub_self, List.take_zero, List.reverse_nil] at hq
-  exact List.not_mem_nil hq
 
 open Classical in
 /-- **The pre-cast locks of an honest cast are on a line kept by the earlier honest ballots.**
@@ -113,8 +100,8 @@ theorem castLocks_comparable_from (hv : (epbsSystem ep V).Valid r)
     have hT : ∀ k < j, ∀ e, r.2.events[k]? = some e → e.node = v → e.phase ≠ 0 →
         e.time < 4 * r.1.ΔAC * (m + 1 : Nat) + 2 * r.1.ΔAC := by
       intro k hk e he _ _
-      have := Family.evtTime_le_evtTime hv hk.le hjl
-      rw [Family.evtTime_of he] at this
+      have := evtTime_mono hv hk.le hjl
+      rw [evtTime_of_getElem he] at this
       have hle : ((lo + 1 : Nat) : Int) ≤ ((m + 1 : Nat) : Int) := by exact_mod_cast (by omega)
       have := mul_le_mul_of_nonneg_left hle (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
       push_cast at this ⊢
@@ -157,7 +144,7 @@ theorem castLocks_comparable_from (hv : (epbsSystem ep V).Valid r)
         emittedAt_iff.mpr ⟨q, hsig ▸ hq, hh, hsig ▸ hcut ▸ hvh⟩
       obtain ⟨qa, hqa, hea, -⟩ := emittedAt_iff.mp haE
       have hka : r.2.key a.signer = v :=
-        (talliesAt_node hqa e he).symm.trans (talliesAt_node hq e he)
+        (castNode hqa he).symm.trans (castNode hq he)
       obtain ⟨-, -, hlo', hhi'⟩ := head_cast_sends hv hqa hea
       have hsl : a.slot = h.slot := by
         rw [hhs]

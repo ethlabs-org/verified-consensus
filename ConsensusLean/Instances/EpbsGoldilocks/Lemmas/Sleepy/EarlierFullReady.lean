@@ -17,6 +17,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SampleTiming
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 
 /-! # An earlier honest FULL ballot's payload is ready at a later honest cast
 
@@ -62,22 +65,6 @@ private theorem awakeOnClosed_of_no_wake {env : Env V} {w : V} {a b : Int}
       exact (hn (b - k) hp hbk ⟨hs, hprev⟩).elim
     · rfl
 
-/-- A node with a tally appended at event `j` is the node of that event. -/
-private theorem talliesAt_node {r : (epbsSystem ep V).Run} {w : V} {j : Nat}
-    {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r w j) : ∀ e, r.2.events[j]? = some e → e.node = w := by
-  intro e he
-  by_contra hw
-  have hsame : Reads.atCut r w (j + 1) = Reads.atCut r w j := by
-    unfold Reads.atCut
-    rw [r.2.stateBefore_succ he]
-    congr 1
-    cases e <;> exact Function.update_of_ne (Ne.symm hw) ..
-  unfold Reads.talliesAt at hq
-  dsimp only at hq
-  rw [hsame, Nat.sub_self, List.take_zero, List.reverse_nil] at hq
-  exact List.not_mem_nil hq
-
 /-- **A caster is awake from the previous slot's start through its cast.** The cast event is
 not a restart (a restart appends no tally), so it is a tick or delivery of an awake node; a wake
 after `ts(a.slot − 1)` would be a restart before the cast after the cast's `joined` bound. -/
@@ -89,8 +76,8 @@ theorem cast_awakeOnClosed {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
   have hev : r.2.ExecutionValid := hv
   obtain ⟨e, he, -⟩ := cast_event r hv hq ha
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hnode := talliesAt_node hq e he
-  have htime : evtTime r j = e.time := evtTime_of he
+  have hnode := castNode hq he
+  have htime : evtTime r j = e.time := evtTime_of_getElem he
   have hmem : e ∈ r.2.events := List.mem_of_getElem? he
   -- the cast event is not a restart
   have hnr : ∀ u, e ≠ .restart v u := by
@@ -164,15 +151,6 @@ theorem cast_awakeOnClosed {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
   change u ≤ 4 * r.1.ΔAC * ((a.slot : Int) - 1) at hu'
   exact absurd (hu'.trans hb) (not_le.mpr hau)
 
-private theorem receive_envelope_holds {sp : Goldilocks.AC.ACParams} (A : State sp.n) (t : Time)
-    (P : Envelope sp.n) (hg : P.root ≠ sp.genesisRoot) :
-    (AC.receive sp A t (.envelope P)).holds P := by
-  classical
-  simp only [AC.receive]
-  split
-  · rename_i h; exact h.resolve_right hg
-  · exact ⟨t, List.mem_cons_self⟩
-
 /-- **An envelope is held by a time `T` under pre-stop service.** Let an honest `x` send or admit
 the envelope `P`. At an honest AC call of `y` whose relay deadline for it is at most `T`, itself
 not after the call nor after the service bound `b`, `y` holds `P` stamped before `T`
@@ -211,7 +189,7 @@ theorem envelope_held_before_of_service {r : (epbsSystem ep V).Run}
       have h1 := congrArg Prod.fst hstep
       change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState e'.acPre) _ (.envelope P))
         (eraseFrame ℓ'.frame) _) (eraseFrame ℓ'.frame) _ self).1 = e'.acPost at h1
-      obtain ⟨u, hu⟩ := receive_envelope_holds (eraseState e'.acPre) (evtTime r k) P
+      obtain ⟨u, hu⟩ := AC.receive_envelope_holds _ (eraseState e'.acPre) (evtTime r k) P
         (envelope_root_ne_of_sendOrAdmit hv hs)
       refine ⟨u, ?_⟩
       rw [← h1, tryHead_envelopes, optimistic_envelopes]

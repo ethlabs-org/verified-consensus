@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The fast lock of an optimistic selection, through the rest of its event
 
@@ -74,27 +75,6 @@ theorem optimistic_mayHead (U : State sp.n) : (optimistic sp U Φ t).mayHead = U
 
 theorem receive_mayHead (U : State sp.n) (m : Message sp.n) :
     (receive sp U t m).mayHead = U.mayHead := by
-  cases m <;> simp only [receive] <;> (try split_ifs) <;> rfl
-
-theorem optimistic_voted (U : State sp.n) : (optimistic sp U Φ t).voted = U.voted := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split_ifs <;> split <;> (try split_ifs) <;> rfl
-
-theorem receive_voted (U : State sp.n) (m : Message sp.n) :
-    (receive sp U t m).voted = U.voted := by
-  cases m <;> simp only [receive] <;> (try split_ifs) <;> rfl
-
-theorem optimistic_restartTime (U : State sp.n) :
-    (optimistic sp U Φ t).restartTime = U.restartTime := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split_ifs <;> split <;> (try split_ifs) <;> rfl
-
-theorem receive_restartTime (U : State sp.n) (m : Message sp.n) :
-    (receive sp U t m).restartTime = U.restartTime := by
   cases m <;> simp only [receive] <;> (try split_ifs) <;> rfl
 
 theorem tick_eq_tryHead (self : Fin sp.n) (hj : joined sp A t)
@@ -283,11 +263,11 @@ theorem lockP_step {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.n)
     have hmA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).mayHead =
         A.mayHead := (optimistic_mayHead _).trans (receive_mayHead _ m)
     have hvA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).voted =
-        A.voted := (optimistic_voted _).trans (receive_voted _ m)
+        A.voted := (optimistic_voted ..).trans (receive_voted ..)
     have hjA : joined sp (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t) t =
         joined sp (eraseState A) t := by
       unfold joined; rw [optimistic_restartTime]
-      exact congrArg (· ≤ _) (receive_restartTime _ m)
+      exact congrArg (· ≤ _) (receive_restartTime ..)
     exact lockP_tryHead self hO hsel2 fun hm hjo hdl hvo =>
       hclip (hmA ▸ hm) (hjA ▸ hjo) hdl (hvA ▸ hvo) _ (hg.trans optimistic_growsPayload) hO
   | block B =>
@@ -309,7 +289,7 @@ theorem lockP_step {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.n)
         C.root = (eraseBlock B).root then eraseState A else
         { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
         (eraseFrame Ψ) t).voted = A.voted :=
-      (optimistic_voted _).trans (by split <;> rfl)
+      (optimistic_voted ..).trans (by split <;> rfl)
     have hjA : joined sp (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
         C.root = (eraseBlock B).root then eraseState A else
         { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
@@ -347,11 +327,11 @@ theorem lockP_step_inbound {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.
     have hmA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).mayHead =
         A.mayHead := (optimistic_mayHead _).trans (receive_mayHead _ m)
     have hvA : (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t).voted =
-        A.voted := (optimistic_voted _).trans (receive_voted _ m)
+        A.voted := (optimistic_voted ..).trans (receive_voted ..)
     have hjA : joined sp (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t) t =
         joined sp (eraseState A) t := by
       unfold joined; rw [optimistic_restartTime]
-      exact congrArg (· ≤ _) (receive_restartTime _ m)
+      exact congrArg (· ≤ _) (receive_restartTime ..)
     have hO := lockP_optimistic_of_select hsel hP
     exact lockP_tryHead self hO hsel2 fun hm hjo hdl hvo =>
       hclip (hmA ▸ hm) (hjA ▸ hjo) hdl (hvA ▸ hvo) _ (hg.trans optimistic_growsPayload) hO
@@ -368,7 +348,7 @@ theorem lockP_step_inbound {Ψ : Frame sp.n} {P : Lock → Prop} (self : Fin sp.
         C.root = (eraseBlock B).root then eraseState A else
         { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })
         (eraseFrame Ψ) t).voted = A.voted :=
-      (optimistic_voted _).trans (by split <;> rfl)
+      (optimistic_voted ..).trans (by split <;> rfl)
     have hjA : joined sp (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
         C.root = (eraseBlock B).root then eraseState A else
         { eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks })

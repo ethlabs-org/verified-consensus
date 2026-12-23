@@ -43,6 +43,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.FinalitySlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Opening protection on the healed path
 
@@ -390,7 +391,7 @@ theorem openingFloorBelow {g aR z : Time} {i : Nat}
     rcases AC.slot_lt_of_store_anc hbd hstore with heq | hlt
     · rw [← heq]; exact .refl
     have hslot := (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv y hj (B.slot + 2)
-      fun k hk e he _ _ => by rw [← Family.evtTime_of he]; exact hEvents k hk)).1
+      fun k hk e he _ _ => by rw [← evtTime_of_getElem he]; exact hEvents k hk)).1
     rcases store_F_slot hr with hgen | ⟨Y, hY, hFY⟩
     · have htrees := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2
       have heq := htrees.1.1 hFm htrees.2.1 hgen
@@ -405,19 +406,6 @@ private theorem two_card_sdiff_lt {α : Type} [DecidableEq α] {P H : Finset α}
   have := Finset.card_sdiff_add_card_inter P H
   rw [Finset.inter_eq_right.mpr h] at this
   omega
-
-private theorem root_of_support {n s : Nat} {A : State n} {Φ : Frame n}
-    {a : HeadVote n} {cut : Goldilocks.AC.ETime} (ha : a ∈ (A.headView Φ s cut).support) :
-    ∃ B ∈ Φ.tree, B.root = a.target.root := by
-  classical
-  unfold State.headView Pool.read at ha
-  have ht := (Finset.mem_filter.mp ha).2
-  unfold State.headStamp at ht
-  split at ht
-  · rename_i h
-    obtain ⟨B, hB, hr, _, _⟩ := h
-    exact ⟨B, hB, hr⟩
-  · exact (not_top_lt ht).elim
 
 private theorem anc_of_runExtends_op (hclean : CleanRun r) {X : Beacon (Fintype.card V)}
     (hX : X ∈ HonestBlocks r) {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
@@ -552,7 +540,7 @@ theorem opening_seed_confirmation (hclean : CleanRun r) {g aR z : Time} {i : Nat
   obtain ⟨k₀, hk₀⟩ : H.Nonempty := Finset.card_pos.mp (by
     have := Finset.card_le_card hHP; omega)
   obtain ⟨a₀, -, -, has₀, hsup₀, -, j₀, -, ha₀⟩ := hHv k₀ hk₀
-  obtain ⟨_, ⟨D₀, ⟨hD₀, hFD₀⟩, rfl⟩, hD₀r⟩ := root_of_support hsup₀
+  obtain ⟨_, ⟨D₀, ⟨hD₀, hFD₀⟩, rfl⟩, hD₀r⟩ := batch_root_of_support hsup₀
   have hBD₀ := hAbove a₀ j₀ ha₀ has₀ D₀ (hsub hD₀) hD₀r
   have hBst : st.Anc B D₀ :=
     store_anc_of_held_anc hcoh (Goldilocks.Anc.mono honestBlocks_subset_held hBD₀) hD₀
@@ -573,7 +561,7 @@ theorem opening_seed_confirmation (hclean : CleanRun r) {g aR z : Time} {i : Nat
     (fun k hk => by
       obtain ⟨a, ha, hak, has, hsup, hu, j', -, haj⟩ := hHv k hk
       refine ⟨a, ha, hak, hsup, ?_, hu⟩
-      exact frame_extends_of_runExtends hinj hr hsub hxΦ (root_of_support hsup)
+      exact frame_extends_of_runExtends hinj hr hsub hxΦ (batch_root_of_support hsup)
         (hext a j' haj has))
   obtain ⟨p, e', he', hq'⟩ := (mem_talliesAt_iff hv).mp tally
   obtain ⟨ℓ', hc'⟩ := tallyDelta_ac he' hq'

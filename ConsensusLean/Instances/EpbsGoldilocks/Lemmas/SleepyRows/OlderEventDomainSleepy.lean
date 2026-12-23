@@ -38,6 +38,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
@@ -108,7 +110,7 @@ theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
   -- the proposer's restarts are before its catch-up window, so by `ts(s)`
   have hrs : ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
     intro k hk hR
-    have h1 := ready_restart_le hv hready hR (evtTime_le_evtTime hv hk hil)
+    have h1 := ready_restart_le hv hready hR (evtTime_mono hv hk hil)
     have h2 : max 0 (evtTime r i - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * s :=
       max_le hs0 (by rw [htS]; linarith)
     exact h1.trans h2
@@ -165,25 +167,6 @@ theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
     exact hsam
   exact proposalRead_readyPayload hC hpos (readyPayload_persist hv hji hil.le hR)
 
-open Goldilocks in
-/-- Store ancestry inside a frame above the finalized tip is frame ancestry. -/
-private theorem frameAnc_of_storeAnc' {sp : Goldilocks.AC.ACParams}
-    {st : Store sp.toParams (Header sp.n)} {B C : Beacon sp.n} (hFB : st.Anc st.F B)
-    (hBC : st.Anc B C) : st.toFrame.Anc B C := by
-  induction hBC with
-  | refl => exact .refl
-  | @tail Y C hBY hYC ih =>
-    exact ih.tail ⟨⟨hYC.1, hFB.trans hBY⟩, ⟨hYC.2.1, (hFB.trans hBY).tail hYC⟩, hYC.2.2⟩
-
-open Goldilocks in
-/-- A block with a viable descendant, above the finalized tip, is in the frame's viable tree. -/
-private theorem mem_viableTree_of_desc' {sp : Goldilocks.AC.ACParams}
-    {st : Store sp.toParams (Header sp.n)} {B W : Beacon sp.n} (hB : B ∈ st.tree)
-    (hFB : st.Anc st.F B) (hW : W ∈ st.tree) (hBW : st.Anc B W) (hv : st.IsViable W) :
-    B ∈ st.toFrame.viableTree st.toFrame.tree :=
-  ⟨⟨hB, hFB⟩, frameAnc_of_storeAnc' .refl hFB, W, ⟨hW, hFB.trans hBW⟩, ⟨hW, hFB.trans hBW, hv⟩,
-    frameAnc_of_storeAnc' hFB hBW⟩
-
 /-- Viability survives erasure. -/
 private theorem viableTree_erase' {n : Nat} {Φ : Frame n} {B : Beacon n}
     (h : B ∈ Φ.viableTree Φ.tree) :
@@ -228,9 +211,6 @@ private theorem cutChild_of_run' (hv : (epbsSystem ep V).Valid r)
   obtain ⟨D, hD, hDr, hCD⟩ := anc_of_extends hinj hC hrest
   obtain rfl : D = E := hinj hD hE hDr
   exact ⟨C, hC, hbind, hCD⟩
-
-private theorem eraseBlock_root'' {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The proposer's walk domain contains the line below an earlier confirmation**, in a Sleepy
@@ -279,7 +259,7 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
   obtain ⟨Xe, hXe, hXer⟩ := hxΦ
   rw [hΦ] at hXe
   obtain ⟨X, ⟨hXS, hFX⟩, rfl⟩ := hXe
-  have hXr : X.root = x.root := (eraseBlock_root'' X).symm.trans hXer
+  have hXr : X.root = x.root := (eraseBlock_root X).symm.trans hXer
   have hxX : x = ⟨X.root, x.status⟩ := by rw [hXr]
   -- every event up to a cut covering `i` and `x` is compatible with `x`
   have hjl : j < r.2.events.length := hx.event_lt_length
@@ -311,7 +291,7 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
         · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))
         · exact Or.inr (cutAnc_of_run' hv hnc hcut hXS hE (by rw [← hxX]; exact h)))
       hXS hFX .refl (by have := ProtocolBlocks.hj_lt_h hRS hXS; omega)
-    exact mem_viableTree_of_desc' hXS hFX hW (Goldilocks.Anc.mono (fun _ h => h.1) hPW) hWv.2.2
+    exact mem_viableTree_of_desc hXS hFX hW (Goldilocks.Anc.mono (fun _ h => h.1) hPW) hWv.2.2
   -- the erased proposal frame
   have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) := by rw [hs]
   obtain ⟨-, hchain⟩ := Family.lockSlot_proposalRead r hv hCs he
@@ -365,10 +345,10 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
     rcases tip with hvX | ⟨D, hD, hb, W, hW, hDW, hvW⟩
     · exact Or.inl ⟨X, ⟨hXS, hFX, hvX⟩, rfl⟩
     · have hFD : S.Anc S.F D := hFX.tail ⟨hXS, hD, hb.1⟩
-      exact Or.inr ⟨eraseBlock D, viableTree_erase' (mem_viableTree_of_desc' hD hFD hW hDW hvW),
+      exact Or.inr ⟨eraseBlock D, viableTree_erase' (mem_viableTree_of_desc hD hFD hW hDW hvW),
         hb⟩
   exact AC.domain_on_line_tree (AC.erase_injOn hr) hRooted hbx
-    ((eraseBlock_root'' X).trans hXr).symm hReady hTop
+    ((eraseBlock_root X).trans hXr).symm hReady hTop
 
 end Consensus.EpbsGoldilocks
 

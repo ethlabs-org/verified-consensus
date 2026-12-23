@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -31,8 +32,8 @@ theorem restored_cast_prev_deadline (hv : (epbsSystem ep V).Valid r) {b₁ sent 
   have hr := Family.deadline_le (r := r) (y := y) (k := i) (τ := max sent b₁)
     (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * s) (fun j hji hR => by
       obtain ⟨w, hw⟩ := Family.restart_event hv hR
-      have ht : evtTime r j = w := Family.evtTime_of hw
-      have hwt : w ≤ evtTime r i := ht ▸ Family.evtTime_le_evtTime hv hji hlen
+      have ht : evtTime r j = w := evtTime_of_getElem hw
+      have hwt : w ≤ evtTime r i := ht ▸ evtTime_mono hv hji hlen
       rw [ht]
       by_contra! hwa
       have hpred : 4 * r.1.ΔAC * s ≤ w - 1 := by unfold Time at *; omega

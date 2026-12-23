@@ -28,6 +28,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReadMajority
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The cast-view cover above a frame block
 
@@ -102,7 +103,7 @@ theorem cast_view_supports_honest_cast_above (hv : (epbsSystem ep V).Valid r)
     unfold AC.joined at hjoin
     rw [hsl] at hjoin
     have hw' := WithBot.coe_le_coe.mp (hle.trans hjoin)
-    rw [evtTime_of hw, has]
+    rw [evtTime_of_getElem hw, has]
     refine hw'.trans (le_of_eq ?_)
     change 4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) = 4 * r.1.ΔAC * (s : Int)
     push_cast; ring
@@ -111,16 +112,16 @@ theorem cast_view_supports_honest_cast_above (hv : (epbsSystem ep V).Valid r)
   have hT0 : 0 ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by positivity
   obtain ⟨k, hk⟩ := tick_before hv hc (fun w => hnr₂ w) hT0 hf hy
     (fun j' hj' hR => lt_of_le_of_lt (hrs j' hj' hR) (by linarith))
-  have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of hk
+  have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of_getElem hk
   have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
   have hki : k < i₂ := by
     by_contra hn
-    have h1 := evtTime_le_evtTime hv (not_lt.mp hn) hkl
+    have h1 := evtTime_mono hv (not_lt.mp hn) hkl
     have h2 : q₂.time ≤ evtTime r i₂ := hqt₂
     rw [hkt, has] at h1
     linarith
   have hyk : r.2.point.HonestAt v₂ (evtTime r k) :=
-    fun hf' => hy (r.2.point.faultyAt_mono (evtTime_le_evtTime hv hki.le hl₂) hf')
+    fun hf' => hy (r.2.point.faultyAt_mono (evtTime_mono hv hki.le hl₂) hf')
   have hdk : deadline r v₂ k (max (evtTime r j) g) r.1.ΔAC ≤
       4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by
     have h1 := deadline_le (r := r) (y := v₂) (k := k) (τ := max (evtTime r j) g)
@@ -131,7 +132,7 @@ theorem cast_view_supports_honest_cast_above (hv : (epbsSystem ep V).Valid r)
     linarith
   have hpers := heads_persist hv v₂ hki.le fun j' h1 h2 w hw => by
     have hR := hrs j' (by omega) (atCut_succ_restart (r := r) v₂ hw).2.1
-    have hm := evtTime_le_evtTime hv h1 (by omega : j' < r.2.events.length)
+    have hm := evtTime_mono hv h1 (by omega : j' < r.2.events.length)
     linarith
   have hTk : max (max (evtTime r j) g) (4 * r.1.ΔAC * a.slot) + r.1.ΔAC ≤
       4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by
@@ -142,7 +143,7 @@ theorem cast_view_supports_honest_cast_above (hv : (epbsSystem ep V).Valid r)
   -- the cast is pooled before the freeze: two other ballots of its honest signer cannot be
   have hcutH : r.2.cutTime (i₂ + 1) ≤ r.2.horizon := by
     change evtTime r i₂ ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hl₂)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hl₂)]
     exact (hv.in_horizon _ (List.getElem_mem hl₂)).2
   have hkH : r.2.cutTime k ≤ r.2.horizon := (cutTime_le hv (by omega) hl₂).trans hcutH
   have emitted : ∀ c : HeadVote (Fintype.card V), c.signer = a.signer → c.slot = a.slot →
@@ -271,7 +272,7 @@ theorem castViewMajority_above_of_service (hv : (epbsSystem ep V).Valid r)
     linarith
   have hcutH : r.2.cutTime (i + 1) ≤ r.2.horizon := by
     change evtTime r i ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hi)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
     exact (hv.in_horizon _ (List.getElem_mem hi)).2
   -- every held name counts in the walk's pool, kept after the event
   have counts : ∀ b ∈ q.heads.held, b.slot = s ∧

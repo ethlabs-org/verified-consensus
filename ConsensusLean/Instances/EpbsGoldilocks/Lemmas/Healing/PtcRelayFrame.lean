@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFra
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -222,21 +223,6 @@ private theorem receive_more (A : State sp.n) (t : Time) (m : Message sp.n) :
   | observation _ =>
     exact ⟨id, fun x hx hn => absurd hx hn, fun _ _ h => by cases h⟩
 
-private theorem tryHead_emits' (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v := by
-  classical
-  unfold tryHead
-  dsimp only
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  intro em hem
-  obtain rfl := List.mem_singleton.mp hem
-  exact ⟨_, rfl⟩
-
 /-- The three facts of `ptc_step_inv` for a call that keeps the pool and emits no PTC ballot. -/
 private theorem keep_inv {A R : State sp.n} {E : List (Em sp)} {call : (epbsAC sp).Call}
     {t : Time} (hR : R.ptc = A.ptc) (hE : ∀ em ∈ E, ∃ v, em.msg = .head v)
@@ -276,7 +262,7 @@ theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
     split
     · exact keep_inv rfl (fun _ h => by cases h) (fun _ h => by cases h)
     split
-    · exact keep_inv (tryHead_ptc _ _ _ _) (tryHead_emits' _ _ _ _) (fun _ h => by cases h)
+    · exact keep_inv (tryHead_ptc _ _ _ _) (tryHead_emits _ _ _ _ _) (fun _ h => by cases h)
     split
     · have hU : (if sp.slot t = 0 then eraseState A else
           regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)).ptc = A.ptc := by
@@ -318,7 +304,7 @@ theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
         (receive sp (eraseState A) t m) (eraseFrame Φ) t) (eraseFrame Φ) t i).2,
           em.msg = .ptc a) → (tryHead sp (optimistic sp (receive sp (eraseState A) t m)
             (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc.counts a)
-    have hem := tryHead_emits' (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Φ) t)
+    have hem := tryHead_emits _ (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Φ) t)
       (eraseFrame Φ) t i
     unfold PtcNodup
     rw [tryHead_ptc, optimistic_ptc']
@@ -334,7 +320,7 @@ theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
       change (tryHead sp (optimistic sp _ (eraseFrame Φ) t) (eraseFrame Φ) t i).1.ptc = A.ptc
       rw [tryHead_ptc, optimistic_ptc']
       split <;> rfl
-    exact keep_inv this (tryHead_emits' _ _ _ _) (fun _ h => by cases h)
+    exact keep_inv this (tryHead_emits _ _ _ _ _) (fun _ h => by cases h)
   | restart => exact absurd rfl hc
 
 end AC
@@ -812,20 +798,6 @@ private theorem PtcFrame.runDuties {t : Time} (y : W) (nd : CallLog.EngineNode e
   exact PtcFrame.fold (fun u => u.1.st) (nd, []) f ds
     (fun u d hd => PtcFrame.dutyStep ρ y u.1 d (hds d hd))
 
-/-- The tick and delivery duties at `t` carry no other time. -/
-private theorem duty_time' {t : Time} {d : Duty}
-    (hd : d ∈ (protoOf (epbsFamily ep) E).duties t ∨
-      d ∈ (protoOf (epbsFamily ep) E).deliverDuties t) {u : Time}
-    (hu : d = .receive u ∨ d = .tick u) : u = t := by
-  have hd' : d ∈ (List.append ([.tick t] ++
-      (if t > 0 ∧ t % (4*E.ΔAC) = 0 then [.propose (t / (4*E.ΔAC)).toNat] else []) ++
-      (if t % (4*E.ΔAC) = 2*E.ΔAC then [.offer ((t / (4*E.ΔAC)).toNat+1)] else []))
-      [.receive t, .release, .attest, .retry] : List Duty) ∨
-      d ∈ ([.receive t, .release] : List Duty) := hd
-  rcases hu with rfl | rfl <;> rcases hd' with hd | hd <;> (try split_ifs at hd) <;>
-    simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-      or_false, Duty.receive.injEq, Duty.tick.injEq, reduceCtorEq, false_or] at hd <;> exact hd
-
 /-- **A tick event's PTC frame.** -/
 theorem PtcFrame.tick {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E) :
     PtcFrame t nd.st (CallLog.tickLog ρ nd y t).1.1.st (CallLog.tickLog ρ nd y t).2 := by
@@ -838,7 +810,7 @@ theorem PtcFrame.tick {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode
   split
   · let a := CallLog.runDutiesLog ρ y start (P.duties t)
     have hrun := PtcFrame.runDuties ρ y start (P.duties t) fun d hd u hu => by
-      obtain rfl := duty_time' (Or.inl hd) hu; exact ⟨ht, le_rfl⟩
+      obtain rfl := duty_time (Or.inl hd) hu; exact ⟨ht, le_rfl⟩
     exact (h0.append hrun).append
       (PtcFrame.releaseAll ρ y none a.1.1 (gossipCandidates P a.1.1.st t))
   · exact h0
@@ -851,7 +823,7 @@ theorem PtcFrame.deliver {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineN
   let start : CallLog.EngineNode ep E := ⟨P.process nd.st o (digests ρ.hash o), nd.seen ++ [o]⟩
   let a := CallLog.runDutiesLog ρ y start (P.deliverDuties t)
   have hrun := PtcFrame.runDuties ρ y start (P.deliverDuties t) fun d hd u hu => by
-    obtain rfl := duty_time' (Or.inr hd) hu; exact ⟨ht, le_rfl⟩
+    obtain rfl := duty_time (Or.inr hd) hu; exact ⟨ht, le_rfl⟩
   exact PtcFrame.pre (L := nd.st) (M := start.st) rfl rfl (hrun.append
     (PtcFrame.releaseAll ρ y none a.1.1 (gossipCandidates P a.1.1.st t)))
 

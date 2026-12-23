@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The write domain of the earlier read on the Sleepy path
 

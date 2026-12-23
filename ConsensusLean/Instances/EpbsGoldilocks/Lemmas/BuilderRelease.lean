@@ -12,9 +12,11 @@ public import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.Accepted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 -- The release and held-view proofs share the private local-state invariants in this file.
-set_option linter.style.longFile 3000
+set_option linter.style.longFile 2800
 
 /-! # Waiting-builder release checks -/
 
@@ -74,58 +76,6 @@ private theorem Headers.erase {L : Local ep p} (h : Headers L) :
     (eraseState L.node.ac).blocks = L.node.ac.blocks :=
   eraseState_blocks_of_headers fun e he => (h e he).2.1
 
-private theorem optimistic_blocks (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).blocks = A.blocks := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_blocks (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (t : Time) (m : Message sp.n) : (AC.receive sp A t m).blocks = A.blocks := by
-  cases m <;> dsimp only [AC.receive] <;> (try split_ifs) <;> rfl
-
-private theorem tryHead_blocks (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    (AC.tryHead sp A Φ t i).1.blocks = A.blocks := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.blocks = A.blocks := by
-    rw [← show (AC.walk sp A Φ t false).1.blocks = A.blocks from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_blocks, receive_blocks, hU]
-
-private theorem tick_blocks (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) : (AC.tick sp A Φ t i).1.blocks = A.blocks := by
-  unfold AC.tick
-  dsimp only
-  split
-  · rfl
-  split
-  · exact tryHead_blocks ..
-  split
-  · have hU : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)).blocks =
-        A.blocks := by
-      split
-      · rfl
-      · unfold AC.regular AC.record
-        dsimp only
-        split <;> (try split_ifs) <;> rfl
-    generalize (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U at hU
-    split
-    · generalize AC.walk sp U Φ t false true = w
-      obtain ⟨sc, H, d⟩ := w
-      rw [receive_blocks, hU]
-    · exact hU
-  · rfl
-
 private theorem Headers.onBlock {L : Local ep p} (h : Headers L) (B : Beacon p.n)
     (hslot : B.slot = B.acPayload.bid.slot) :
     Headers {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} := by
@@ -146,7 +96,7 @@ private theorem Headers.onBlock {L : Local ep p} (h : Headers L) (B : Beacon p.n
           U.blocks := by
       change (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
         (eraseFrame Φ) L.time L.key).1.blocks = U.blocks
-      exact (tryHead_blocks ..).trans (optimistic_blocks ..)
+      exact (AC.tryHead_blocks ..).trans (AC.optimistic_blocks ..)
     unfold Headers
     change ∀ e ∈ _, _
     rw [hblocks]
@@ -181,7 +131,7 @@ private theorem onMessage_blocks (L : Local ep p) (m : Message p.n) :
   change (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L)
       (eraseState L.node.ac) L.time m) (eraseFrame Φ) L.time)
     (eraseFrame Φ) L.time L.key).1.blocks = _
-  exact (tryHead_blocks ..).trans ((optimistic_blocks ..).trans (receive_blocks ..))
+  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
 
 private theorem onBlock_blocks (L : Local ep p) (B : Beacon p.n) :
     ∀ e ∈ (Goldilocks.Node.onBlock L.key L.node L.time B).1.ac.blocks,
@@ -201,7 +151,7 @@ private theorem onBlock_blocks (L : Local ep p) (B : Beacon p.n) :
     intro e he
     change e ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
       (eraseFrame Φ) L.time L.key).1.blocks at he
-    rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks] at he
+    rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at he
     dsimp only [U] at he
     split at he
     · exact Or.inr (Or.inl he)
@@ -226,7 +176,7 @@ private theorem onBlock_retains (L : Local ep p) (h : Headers L) (B : Beacon p.n
     intro e he
     change e ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
       (eraseFrame Φ) L.time L.key).1.blocks
-    rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks]
+    rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks]
     have he' : e ∈ A.blocks := h.erase.symm ▸ he
     dsimp only [U]
     split
@@ -418,7 +368,7 @@ theorem Headers.act {L : Local ep p} (h : Headers L) (d : Duty) :
   | release => exact h.release
   | retry => exact h.retry _
   | tick t =>
-    exact h.congr ((tick_blocks ..).trans h.erase) rfl
+    exact h.congr ((AC.tick_blocks ..).trans h.erase) rfl
   | propose s =>
     simp only [Family.act]
     split <;> refine h.congr ?_ rfl <;> (
@@ -461,7 +411,7 @@ private theorem act_retains {L : Local ep p} (h : Headers L) (d : Duty) :
   | retry => exact retry_retains _ h
   | tick t =>
     intro e he
-    exact ((tick_blocks ..).trans h.erase).symm ▸ he
+    exact ((AC.tick_blocks ..).trans h.erase).symm ▸ he
   | propose s =>
     simp only [Family.act]
     split <;> (
@@ -1444,20 +1394,6 @@ private def beforeTickRelease (Δ t : Time) : List Duty :=
   [Duty.tick t] ++ (if t > 0 ∧ t % (4 * Δ) = 0 then [.propose s] else []) ++
     (if t % (4 * Δ) = 2 * Δ then [.offer (s + 1)] else []) ++ [.receive t]
 
-private theorem optimistic_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).envelopes = A.envelopes := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem optimistic_heads (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).heads = A.heads := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
 private theorem receive_head_source (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (t : Time) (a : HeadVote sp.n) {e : HeadVote sp.n × Time}
     (he : e ∈ (AC.receive sp A t (.head a)).heads) : e = (a, t) ∨ e ∈ A.heads := by
@@ -1486,7 +1422,7 @@ private theorem tryHead_head_source (sp : Goldilocks.AC.ACParams) (A : State sp.
   split
   · exact fun _ he => Or.inl (hU ▸ he)
   intro e he
-  rw [optimistic_heads] at he
+  rw [AC.optimistic_heads] at he
   rcases receive_head_source sp _ t _ he with rfl | he
   · exact Or.inr ⟨rfl, rfl, rfl, hv⟩
   · exact Or.inl (hU ▸ he)
@@ -1528,7 +1464,7 @@ private theorem HeadBound.onMessage {L : Local ep p} (m : Message p.n)
   apply HeadBound.tryHead (params L) (AC.optimistic (params L) A Φ L.time) Φ L.time L.key
   intro e he
   exact HeadBound.receive (params L) (eraseState L.node.ac) L.time m h e
-    ((optimistic_heads (params L) A Φ L.time) ▸ he)
+    ((AC.optimistic_heads (params L) A Φ L.time) ▸ he)
 
 private theorem HeadBound.onBlock {L : Local ep p} (B : Beacon p.n)
     (h : HeadBound L.node.ac ((params L).slot L.time)) :
@@ -1547,7 +1483,7 @@ private theorem HeadBound.onBlock {L : Local ep p} (B : Beacon p.n)
       {A with blocks := (C, L.time) :: A.blocks}
     apply HeadBound.tryHead (params L) (AC.optimistic (params L) U Φ L.time) Φ L.time L.key
     intro e he
-    have he := (optimistic_heads (params L) U Φ L.time) ▸ he
+    have he := (AC.optimistic_heads (params L) U Φ L.time) ▸ he
     dsimp only [U] at he
     split at he <;> exact h e he
 
@@ -1614,73 +1550,6 @@ private theorem LocalHeadBound.ingest {L : Local ep p} (o : Object p.n) (ds : Li
         split <;> exact hw
       · exact h
     · exact h
-
-private theorem tryHead_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    (AC.tryHead sp A Φ t i).1.envelopes = A.envelopes := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.envelopes = A.envelopes := by
-    rw [← show (AC.walk sp A Φ t false).1.envelopes = A.envelopes from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  exact (optimistic_envelopes ..).trans hU
-
-private theorem tick_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    (AC.tick sp A Φ t i).1.envelopes = A.envelopes := by
-  unfold AC.tick
-  dsimp only
-  split
-  · rfl
-  split
-  · exact tryHead_envelopes ..
-  split
-  · have hU : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)).envelopes =
-        A.envelopes := by
-      split
-      · rfl
-      · unfold AC.regular AC.record
-        dsimp only
-        split <;> (try split_ifs) <;> rfl
-    generalize (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U at hU
-    split <;> exact hU
-  · rfl
-
-private theorem onBlock_envelopes (L : Local ep p) (B : Beacon p.n) :
-    (Goldilocks.Node.onBlock L.key L.node L.time B).1.ac.envelopes = L.node.ac.envelopes := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · rfl
-  split
-  · rfl
-  · rename_i fg hf
-    let Φ : Frame p.n := Goldilocks.Node.frame {L.node with fg := fg}
-    let A : State p.n := eraseState L.node.ac
-    let C := eraseBlock B
-    let U := if ∃ D u, (D, u) ∈ A.blocks ∧ D.root = C.root then A else
-      {A with blocks := (C, L.time) :: A.blocks}
-    change (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
-      (eraseFrame Φ) L.time L.key).1.envelopes = _
-    refine (tryHead_envelopes ..).trans ((optimistic_envelopes ..).trans ?_)
-    dsimp only [U]
-    split <;> rfl
-
-private theorem onMessage_envelopes (L : Local ep p) (m : Message p.n) :
-    (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.envelopes =
-      (AC.receive (params L) (eraseState L.node.ac) L.time m).envelopes := by
-  let Φ : Frame p.n := Goldilocks.Node.frame L.node
-  change (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L)
-      (eraseState L.node.ac) L.time m) (eraseFrame Φ) L.time)
-    (eraseFrame Φ) L.time L.key).1.envelopes = _
-  exact (tryHead_envelopes ..).trans (optimistic_envelopes ..)
 
 open Classical in
 private theorem recordOwn_preserves_checked {Q : Local ep p → Prop}
@@ -1923,7 +1792,7 @@ theorem SeenFrom.act {ok : Object p.n → Prop} {L : Local ep p}
     refine ⟨h.1, h.2.1, fun P hP => h.2.2.1 P ?_, ?_⟩
     swap
     · intro e he hp
-      exact h.2.2.2 e (((tick_blocks ..).trans hh.erase) ▸ he) hp
+      exact h.2.2.2 e (((AC.tick_blocks ..).trans hh.erase) ▸ he) hp
     obtain ⟨τ, hτ⟩ := hP
     change (P, τ) ∈ (AC.tick (params L) (eraseState L.node.ac) _ t L.key).1.envelopes at hτ
     exact ⟨τ, tick_envelopes (params L) (eraseState L.node.ac) _ t L.key ▸ hτ⟩
@@ -2065,12 +1934,6 @@ private theorem covered_release_act {L : Local ep p} {B : Beacon p.n} {seats : F
   intro hn
   exact h hn
 
-private theorem clock_slot_mono {L : Local ep p} {t u : Time} (h : t ≤ u) :
-    (params L).slot t ≤ (params L).slot u := by
-  change (params L).toParams.slotOf t ≤ (params L).toParams.slotOf u
-  unfold Goldilocks.Params.slotOf
-  exact Nat.findGreatest_mono (fun _ hs => hs.trans h) (Int.toNat_le_toNat h)
-
 private theorem HeadBound.act_no_receive {L : Local ep p} (d : Duty)
     (hr : ∀ t, d ≠ .receive t) (ht : ∀ t, d = .tick t → t = L.time)
     (h : LocalHeadBound L) : LocalHeadBound (Family.act L d).1 := by
@@ -2138,7 +2001,7 @@ private theorem CheckState.receive {hash : Item p.n → Nat} {ok : Object p.n �
     CheckState hash ok key lo u (Family.act L (.receive u)).1 := by
   let S : Local ep p := {L with time := u, inbox := []}
   have ht : L.time = t := congrArg Prod.snd h.1
-  have hs : (params L).slot L.time ≤ (params L).slot u := clock_slot_mono (L := L) (ht ▸ htu)
+  have hs : (params L).slot L.time ≤ (params L).slot u := params_slot_mono (L := L) (ht ▸ htu)
   obtain ⟨hl, hh, hq⟩ := (votedAt_iff L lo).mp h.2.2.2.1
   have hS : CheckState hash ok key lo u S :=
     ⟨congrArg (fun k => (k,u)) (congrArg Prod.fst h.1), h.2.1, fun e he => (h.2.2.1 e he).trans hs,
@@ -2270,7 +2133,7 @@ private theorem dutyStep_bounded {V : Type} [Fintype V] [DecidableEq V]
       (by
         intro z hz
         subst d
-        exact clock_slot_mono ((congrArg Prod.snd hL.1).trans_le (hclock.trans_eq hnext.symm)))
+        exact params_slot_mono _ ((congrArg Prod.snd hL.1).trans_le (hclock.trans_eq hnext.symm)))
       (fun z hz => (ht z hz).trans (congrArg Prod.snd hL.1).symm)
       (releaseAll_subset r.2.hash (r.2.ownKey v) start cs x hx)⟩)
 
@@ -2310,7 +2173,7 @@ private theorem bounded_clock (nd : Model.Node (RunProto r)) {t u : Time} (htu :
         time := u, relay := [], atTick := true
         node := {nd.st.node with ac := {nd.st.node.ac with input := tx}}}} := by
   have ht := congrArg Prod.snd h.1.1
-  have hs := clock_slot_mono (L := nd.st) (ht.trans_le htu)
+  have hs := params_slot_mono (L := nd.st) (ht.trans_le htu)
   obtain ⟨hl, hh, hq⟩ := (votedAt_iff nd.st _).mp h.1.2.2.2.1
   exact ⟨⟨congrArg (fun k => (k,u)) (congrArg Prod.fst h.1.1), h.1.2.1,
     fun e he => (h.1.2.2.1 e he).trans hs,
@@ -2455,7 +2318,7 @@ private theorem covered_atCut (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSy
     have hle : r.2.cutTime i ≤ e.time := hcut ▸
       ((sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono i (i + 1) (by omega) hi
     let nd := r.2.stateBefore i v
-    have hm := clock_slot_mono (L := nd.st) hle
+    have hm := params_slot_mono (L := nd.st) hle
     have hslot : (params (r.2.stateBefore 0 v).st).toParams.slotOf e.time ≤ B.slot := hcut ▸ ht
     obtain ⟨h, hc⟩ := ih hlen.le (hm.trans hslot)
     have htime := (key_time_queuedHeads r hv v hlen.le).2.2.1.trans hle
@@ -2568,7 +2431,7 @@ private theorem covered_atCut (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSy
         have hvoted := (votedAt_iff nd.st _).mp h.1.2.2.2.1
         refine ⟨⟨⟨congrArg (fun k => (k,t)) (congrArg Prod.fst h.1.1),
           h.1.2.1.congr h.1.2.1.erase rfl, ?_, (votedAt_iff _ _).mpr ⟨le_rfl,
-            hvoted.2.1.trans (Int.ofNat_le.mpr (clock_slot_mono htime)),
+            hvoted.2.1.trans (Int.ofNat_le.mpr (params_slot_mono _ htime)),
             (queuedHeads_iff _).mpr (fun _ h => (List.not_mem_nil h).elim)⟩,
           h.1.2.2.2.2.1, ?_, h.1.2.2.2.2.2.2.1,
             fun e he' hp => h.1.2.2.2.2.2.2.2 e (h.1.2.1.erase ▸ he') hp⟩, h.2⟩,

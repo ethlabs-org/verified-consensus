@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Protection
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -25,17 +26,6 @@ def VotedStep (sp : Goldilocks.AC.ACParams) (self : Fin sp.n) (s : Nat)
       a.signer = self ∧ a.slot = s ∧ out.1.voted = a.slot) ∧
     ∀ e ∈ out.2, ∀ a, e.msg = .head a → A.voted < a.slot ∧
       ∀ e' ∈ out.2, ∀ a', e'.msg = .head a' → a' = a
-
-private theorem optimistic_voted (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (optimistic sp A Φ t).voted = A.voted := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_voted (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (t : Time) (m : Message sp.n) : (receive sp A t m).voted = A.voted := by
-  cases m <;> dsimp only [receive] <;> (try split_ifs) <;> rfl
 
 private theorem noEmission_votedStep (sp : Goldilocks.AC.ACParams) (self : Fin sp.n)
     {s : Nat} {A U : State sp.n} (h : A.voted ≤ s) (hv : U.voted = A.voted) :

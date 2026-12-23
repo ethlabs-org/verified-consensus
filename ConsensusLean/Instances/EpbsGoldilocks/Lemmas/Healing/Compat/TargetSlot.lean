@@ -14,6 +14,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The target slot of an honest HEAD
 
@@ -183,10 +184,6 @@ private theorem SlotAppend.trans {Φ : Frame sp.n} {A B C : State sp.n} (h₁ : 
   · exact hys q hq
   · exact hxs q hq
 
-private theorem receive_tallies' (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> dsimp only [AC.receive] <;> (try split_ifs) <;> rfl
-
 private theorem slotAppend_optimistic (A : State sp.n) (Φ Ψ : Frame sp.n) (t : Time) :
     SlotAppend Ψ A (AC.optimistic sp A Φ t) := by
   classical
@@ -252,7 +249,7 @@ theorem step_slotAppend {Ψ : Frame sp.n} (hsub : (eraseFrame Ψ).tree ⊆ T)
             q :: U.tallies ∧ q.emittedHead = none := ⟨_, rfl, rfl⟩
         refine hU.trans (SlotAppend.quiet ⟨[q], ?_, by simpa using hn⟩)
         change (AC.receive sp _ t _).tallies = _
-        rw [receive_tallies']
+        rw [AC.receive_tallies _]
         exact hq
       · exact hU
     · exact SlotAppend.quiet ⟨[], rfl, by simp⟩
@@ -268,7 +265,7 @@ theorem step_slotAppend {Ψ : Frame sp.n} (hsub : (eraseFrame Ψ).tree ⊆ T)
   | toFG => exact hE0
   | message m =>
     exact msg _ (fun l hl => hE l ((receive_locks m).1 ▸ hl))
-      (hE0.trans (SlotAppend.quiet ⟨[], receive_tallies' _ t m, by simp⟩))
+      (hE0.trans (SlotAppend.quiet ⟨[], AC.receive_tallies _ _ t m, by simp⟩))
   | block B =>
     refine msg _ ?_ ?_
     · split

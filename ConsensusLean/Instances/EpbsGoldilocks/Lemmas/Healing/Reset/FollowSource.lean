@@ -45,6 +45,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -796,7 +797,7 @@ theorem callStore_accept_source (hv : (epbsSystem ep V).Valid r) {y : V} {i p : 
   rcases held_atCut_source y (i + 1) ((fgBeforeCall_tree_bounds y i p).2 hW) with hG |
     ⟨k, hk, ha⟩
   · exact Or.inl hG
-  · have hki := Family.evtTime_le_evtTime hv (Nat.le_of_lt_succ hk) hi
+  · have hki := evtTime_mono hv (Nat.le_of_lt_succ hk) hi
     exact Or.inr ⟨k, fun hf => hy (r.2.point.faultyAt_mono hki hf), ha, hki⟩
 
 /-- Even a HEAD that fell back to the cast floor has a viable descendant in
@@ -847,19 +848,19 @@ theorem windowFastLock_viable_descendant {g lo hi : Time} {s₀ M : Nat} {top : 
   have hv := hh.clean.1
   have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hi := emittedAt_lt_length hv ha
-  have hijt := Family.evtTime_le_evtTime hv hij hj
+  have hijt := evtTime_mono hv hij hj
   have hat := emittedAt_time hv ha
   have hia : r.2.point.HonestAt (r.2.key a.signer) (evtTime r i) := by
     intro hfault
     apply hah
     have hih : evtTime r i ≤ r.2.horizon := by
-      rw [Family.evtTime_of (List.getElem?_eq_getElem hi)]
+      rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
       exact (hv.in_horizon _ (List.getElem_mem hi)).2
     exact r.2.point.faultyAt_mono hih hfault
   have hmono : slotStart r s₀ ≤ slotStart r a.slot :=
     Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega)) (by linarith [r.1.ΔAC_pos])
   have hj0 : 0 ≤ evtTime r j := by
-    rw [Family.evtTime_of (List.getElem?_eq_getElem hj)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hj)]
     exact (hv.in_horizon _ (List.getElem_mem hj)).1
   have hsa : a.slot ≤ (Family.params (Reads.atCut r y j)).slot (evtTime r j) := by
     have hts := ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j)) hj0 a.slot
@@ -1178,7 +1179,7 @@ theorem windowFastCarry_of_proposerCover {g b : Time} {s₀ N M : Nat} {top : Pr
     Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hab) (by linarith only [r.1.ΔAC_pos])
   have hj0 : 0 ≤ evtTime r j := by
     have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
-    rw [Family.evtTime_of (List.getElem?_eq_getElem hj)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hj)]
     exact (hh.1.1.in_horizon _ (List.getElem_mem hj)).1
   have hsj : s₀ ≤ (Family.params (Reads.atCut r y j)).slot (evtTime r j) := by
     have hts := ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j)) hj0 s₀

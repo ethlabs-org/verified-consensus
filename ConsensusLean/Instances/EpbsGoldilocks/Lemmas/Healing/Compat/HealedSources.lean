@@ -496,7 +496,7 @@ theorem preBaseTipCovered_iff {g b z d : Time} {P : Node → Nat → Prop} :
       ∃ q, HealedQ r g rh b z P q ∧ RunExtends r (confirmedReadAtCut r v i) q := Iff.rfl
 
 /-- A record write is a confirmation event of its writer, with its slot. -/
-private theorem confirmedEventAt_of_recordWrite {v : V} {a p : Nat}
+theorem confirmedEventAt_of_recordWrite {v : V} {a p : Nat}
     {en : LogEntry (Family.params (Reads.atCut r v a))} {ℓ} (he : (eventLog r v a)[p]? = some en)
     (hc : en.cut = .ac ℓ) {x : Node} (hw : Compat.RecordWrite en ℓ (evtTime r a) x) :
     ∃ m, ConfirmedEventAt r v a p x m := by

@@ -30,6 +30,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The score margin for a same-slot FULL read -/
 
@@ -103,7 +105,7 @@ theorem optimistic_supporter_atCut {ep : EpbsParams} {V : Type}
       · exact ⟨D, z, hblocks h, hDr, hED⟩
       · exact ⟨eraseBlock D, z, hblocks h, hDr, hED⟩
     · exact hblock
-  · exact extends_raw_of_erase (runExtends_to_frame (L := L) hv hnc hr
+  · exact extends_of_eraseFrame (runExtends_to_frame (L := L) hv hnc hr
       (store_subset_honestBlocks hv hk.1 hk.2) ⟨X, ⟨hX, hFX⟩, hXr⟩ ⟨Y, hYΦ, hBr⟩ hxe)
 
 open Classical in
@@ -310,7 +312,7 @@ theorem readWildcardCover_of_sameSlot_confirmation {ep : EpbsParams} {V : Type}
   have hno : ∀ i, j + 1 ≤ i → i < k → ∀ w, r.2.events[i]? ≠ some (.restart y w) := by
     intro i hji hik w hi
     have law := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have ht : evtTime r i = w := Family.evtTime_of hi
+    have ht : evtTime r i = w := evtTime_of_getElem hi
     have hw : w ≤ r.2.cutTime k := by
       rw [← ht]
       exact law.cutTime_mono (i + 1) k (by omega) hk.1
@@ -319,7 +321,7 @@ theorem readWildcardCover_of_sameSlot_confirmation {ep : EpbsParams} {V : Type}
         law.cutTime_le_horizon k hk.1, hk.2⟩
     have hrew := ready_restart_event_le hv hready hi hw
     have hlow := (slottedConfirmation_time hv hc).1.trans
-      (Family.evtTime_le_evtTime hv (show j ≤ i by omega) (List.getElem?_eq_some_iff.mp hi).1)
+      (evtTime_mono hv (show j ≤ i by omega) (List.getElem?_eq_some_iff.mp hi).1)
     rw [ht] at hlow
     have hΔ := r.1.ΔAC_pos
     have hstart : 0 < 4 * r.1.ΔAC * (m + 1 : Nat) := by positivity

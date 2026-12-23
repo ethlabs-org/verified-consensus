@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -72,7 +73,7 @@ private theorem fgHeaders_onBlock {p : Public} {L : Local ep p} (h : FGHeaders L
       refine ⟨L.time, ?_⟩
       change (eraseBlock B, L.time) ∈ (AC.tryHead (params L)
         (AC.optimistic (params L) _ _ L.time) _ L.time L.key).1.blocks
-      rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks]
+      rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks]
       split
       · rename_i hx
         obtain ⟨C,u,hC,hroot⟩ := hx

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
 
@@ -95,7 +96,8 @@ theorem retryLog_seenLoggedFG (k : Nat) (L : Local ep p) :
       have h₁ : SeenLoggedFG L L₁ [] := SeenLoggedFG.of_seen rfl _
       have h₂ := ingestLog_seenLoggedFG L₁ e.1 e.2 (.retry e.1)
       have h₃ := ih (release (ingestLog L₁ e.1 e.2 (.retry e.1)).1)
-      have h₂' := SeenLoggedFG.trans h₂ (SeenLoggedFG.of_seen (release_seen _) [])
+      have h₂' := SeenLoggedFG.trans h₂
+        (SeenLoggedFG.of_seen (FGProjection.Calls.seen_release _) [])
       have := SeenLoggedFG.trans (SeenLoggedFG.trans h₁ h₂') h₃
       simpa only [List.nil_append, List.append_nil] using this
 
@@ -128,7 +130,8 @@ theorem processLog_seenLoggedFG (L : Local ep p) (o : Object p.n) (ds) (origin :
     (foldLog_seenLoggedFG _ _ ?_ _)).mono (by simp)
   intro u x
   exact (SeenLoggedFG.trans (SeenLoggedFG.trans (ingestLog_seenLoggedFG u x ds origin)
-    (SeenLoggedFG.of_seen (release_seen _) [])) (retryLog_seenLoggedFG _ _)).mono (by simp)
+    (SeenLoggedFG.of_seen (FGProjection.Calls.seen_release _) []))
+    (retryLog_seenLoggedFG _ _)).mono (by simp)
 
 theorem recordOwnLog_seenLoggedFG (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) :
     SeenLoggedFG L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
@@ -139,7 +142,8 @@ theorem recordOwnLog_seenLoggedFG (L : Local ep p) (o : Object p.n) (ds) (d : Op
     (ingestLog_seenLoggedFG (noteProposals L [o] ds) o ds (.own d o true))
   generalize ingestLog (noteProposals L [o] ds) o ds (.own d o true) = A at hA ⊢
   generalize (if L.atTick = true then 0 else (release A.1).pending.length) = k
-  have h₀ := (SeenLoggedFG.trans (SeenLoggedFG.trans hA (SeenLoggedFG.of_seen (release_seen _) []))
+  have h₀ := (SeenLoggedFG.trans (SeenLoggedFG.trans hA
+    (SeenLoggedFG.of_seen (FGProjection.Calls.seen_release _) []))
     (retryLog_seenLoggedFG k (release A.1))).mono (l' := A.2 ++ (retryLog k (release A.1)).2)
     (by simp)
   exact h₀
@@ -162,7 +166,7 @@ theorem actLog_seenLoggedFG (L : Local ep p) (d : Duty) :
   | offer s =>
     simp only [actLog, act]
     split <;> exact SeenLoggedFG.of_seen rfl _
-  | release => exact SeenLoggedFG.of_seen (release_seen L) _
+  | release => exact SeenLoggedFG.of_seen (FGProjection.Calls.seen_release L) _
   | attest =>
     simp only [actLog]
     split

@@ -21,6 +21,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 
 /-! # Cast views and the optimistic writer cover -/
 
@@ -38,36 +39,6 @@ open Goldilocks.AC (ACParams ETime)
 
 variable {n : Nat} {α : Type}
 
-/-- The declaration merge only adds held and supported ballots. -/
-private theorem merge_mono (base : Declaration n α) (slot : Nat) (decls : List (Declaration n α))
-    (va res : Ballot n α → Prop) :
-    base.held ⊆ (base.merge slot decls va res).held ∧
-      base.support ⊆ (base.merge slot decls va res).support := by
-  classical
-  unfold Declaration.merge
-  apply List.foldlRecOn (motive := fun d : Declaration n α =>
-    base.held ⊆ d.held ∧ base.support ⊆ d.support)
-  · exact ⟨fun _ h => h, fun _ h => h⟩
-  · intro d hd _ _
-    exact ⟨fun _ h => Finset.mem_union_left _ (hd.1 h),
-      fun _ h => Finset.mem_union_left _ (hd.2 h)⟩
-
-/-- Every held ballot of the merge is of the merge's slot or held by the base. -/
-private theorem merge_held {base : Declaration n α} {slot : Nat} {decls : List (Declaration n α)}
-    {va res : Ballot n α → Prop} {c : Ballot n α} (hc : c ∈ (base.merge slot decls va res).held) :
-    c ∈ base.held ∨ (c.slot = slot ∧ va c) := by
-  classical
-  revert hc
-  unfold Declaration.merge
-  apply List.foldlRecOn (motive := fun d : Declaration n α =>
-    c ∈ d.held → c ∈ base.held ∨ (c.slot = slot ∧ va c))
-  · exact Or.inl
-  · intro d hd e _ h
-    simp only [Finset.mem_union, Finset.mem_filter] at h
-    rcases h with h | h
-    · exact hd h
-    · exact Or.inr h.2
-
 variable {sp : ACParams}
 
 /-- The held ballots of a voter's views, at a slot `s ≠ 0`: of slot `s - 1`, and pooled or
@@ -81,36 +52,12 @@ theorem views_held_slot {A : State sp.n} {Φ : Frame sp.n} {t : Time} {c : HeadV
   by_cases hz : sp.slot t = 0
   · simp only [hz, ↓reduceDIte, Finset.notMem_empty] at hc
   simp only [hz, ↓reduceDIte, Bool.false_eq_true, ↓reduceIte] at hc
-  rcases merge_held hc with h | ⟨hs, hcount⟩
+  rcases AC.merge_held _ _ _ _ _ hc with h | ⟨hs, hcount⟩
   · unfold State.headView Pool.read at h
     simp only [List.mem_toFinset, List.mem_map, List.mem_filter] at h
     obtain ⟨⟨c', u⟩, ⟨hu, hd⟩, rfl⟩ := h
     exact ⟨(of_decide_eq_true hd).1, Or.inl ⟨u, hu⟩⟩
   · exact ⟨hs, Or.inr hcount⟩
-
-/-- A ballot pooled before the freeze, with its target resolved before it, is held and
-supported in the voter's views. -/
-theorem views_of_frozen {A : State sp.n} {Φ : Frame sp.n} {t : Time} {c : HeadVote sp.n}
-    (hz : sp.slot t ≠ 0)
-    (hs : c.slot = sp.slot t - 1)
-    (hVote : ∃ u < Goldilocks.AC.freeze sp (sp.slot t), (c, u) ∈ A.heads)
-    (hRoot : ∃ B ∈ Φ.tree, B.root = c.target.root ∧ B.slot ≤ c.slot ∧
-      (B.slot = c.slot → c.target.status = .pending))
-    (hBlock : ∃ B u, (B, u) ∈ A.blocks ∧ B.root = c.target.root ∧
-      u < Goldilocks.AC.freeze sp (sp.slot t))
-    (hFull : c.target.status = .full → ∃ P p B u, (P, p) ∈ A.envelopes ∧
-      p < Goldilocks.AC.freeze sp (sp.slot t) ∧ (B, u) ∈ A.blocks ∧ B.root = c.target.root ∧
-      P.Binds B id) :
-    c ∈ (AC.views sp A Φ t false).held ∧ c ∈ (AC.views sp A Φ t false).support := by
-  classical
-  have hsu := honest_votes_in_early_view hs hVote hRoot hBlock hFull
-  have hhe : c ∈ (A.headView Φ (sp.slot t - 1)
-      (ETime.of (Goldilocks.AC.freeze sp (sp.slot t)))).held := by
-    unfold State.headView Pool.read at hsu ⊢
-    exact (Finset.mem_filter.mp hsu).1
-  unfold AC.views
-  simp only [hz, ↓reduceDIte, Bool.false_eq_true, ↓reduceIte]
-  exact ⟨(merge_mono _ _ _ _ _).1 hhe, (merge_mono _ _ _ _ _).2 hsu⟩
 
 /-- A ballot pooled before the freeze is held in the voter's views. -/
 theorem views_held_of_frozen {A : State sp.n} {Φ : Frame sp.n} {t : Time} {c : HeadVote sp.n}
@@ -127,7 +74,7 @@ theorem views_held_of_frozen {A : State sp.n} {Φ : Frame sp.n} {t : Time} {c : 
       rfl⟩
   unfold AC.views
   simp only [hz, ↓reduceDIte, Bool.false_eq_true, ↓reduceIte]
-  exact (merge_mono _ _ _ _ _).1 hhe
+  exact (AC.merge_base _ _ _ _ _).1 hhe
 
 end Views
 
@@ -276,7 +223,7 @@ theorem ballot_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V
     rcases hLB _ hB'm with h | h
     · exact ⟨e, u'', B', u', hLE _ hem, by rw [hF]; exact hu'', h, hB'r, hbind⟩
     · exact ⟨e, u'', eraseBlock B', u', hLE _ hem, by rw [hF]; exact hu'', h, hB'r, hbind⟩
-  have hview := views_of_frozen hs0 (by rw [← has]; exact hcs) hVote
+  have hview := AC.views_mem_of_pool hs0 (by rw [← has]; exact hcs) hVote
     ⟨eraseBlock D, hTΦ, hTr, hsl, hpend⟩ hBlock hFull
   refine ⟨hview.1, hview.2, ?_⟩
   -- the target extends the lock's block in the cast frame
@@ -301,7 +248,7 @@ theorem ballot_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V
 
 /-- Every held ballot of the cast's views is pooled at the next cut, as itself or through a pooled
 pair of its seat and slot, and is of the previous slot. -/
-private theorem views_held_pooled {a : HeadVote (Fintype.card V)} {j : Nat}
+theorem views_held_pooled {a : HeadVote (Fintype.card V)} {j : Nat}
     {q : Tally (Fintype.card V)} {A : State (Fintype.card V)}
     (hA : CastState r (r.2.key a.signer) j q a A) {c : HeadVote (Fintype.card V)}
     (hc : c ∈ (AC.views (params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
@@ -366,9 +313,8 @@ theorem views_seat_unique (hv : (epbsSystem ep V).Valid r)
   obtain ⟨c₁, u₁, hu₁, h10, hk₁, hs₁⟩ := hpair (fun h => hne (h ▸ h₀))
   exact h10 ((pooled c₁ u₁ hu₁ (hk₁.trans hk') (hs₁.trans hcs')).trans h₀.symm)
 
-
 /-- **A held ballot of a seat honest at the horizon was emitted.** -/
-private theorem views_held_emitted (hv : (epbsSystem ep V).Valid r)
+theorem views_held_emitted (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     {q : Tally (Fintype.card V)} {A : State (Fintype.card V)}
     (hA : CastState r (r.2.key a.signer) j q a A) {c : HeadVote (Fintype.card V)}
@@ -540,7 +486,7 @@ private theorem readBlock_before_cast (hv : (epbsSystem ep V).Valid r)
 
 /-- The count of a three-quarter cover: participants outside a cover `S` of a committee `sel`,
 or in it but faulty (`Fs`, fewer than half), are fewer than `S`, and `S` is half the committee. -/
-private theorem quorum_count {N C : Nat} (sel S Fs bad : Finset (Fin N)) (hsel : sel.card = C)
+theorem quorum_count {N C : Nat} (sel S Fs bad : Finset (Fin N)) (hsel : sel.card = C)
     (hS : S ⊆ sel) (hq : 3 * C ≤ 4 * S.card) (hF : 2 * Fs.card < C)
     (hbad : ∀ k ∈ bad, (k ∈ sel ∧ k ∉ S) ∨ (k ∈ S ∧ k ∈ Fs)) :
     bad.card < S.card ∧ C ≤ 2 * S.card := by
@@ -715,7 +661,7 @@ theorem optSupporters_in_cast_views (hv : (epbsSystem ep V).Valid r)
       ⟨c₁, Finset.mem_filter.mpr ⟨h1, hk1⟩, c₂, Finset.mem_filter.mpr ⟨h2, hk2⟩, h12⟩)⟩
 
 /-- The tip of an extension in a frame is in the frame when its ancestor is. -/
-private theorem extends_tip_mem {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y)
+theorem extends_tip_mem {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y)
     (hx : ∃ X ∈ Φ.tree, X.root = x.root) : ∃ Y ∈ Φ.tree, Y.root = y.root := by
   induction h with
   | refl => exact hx
@@ -723,7 +669,6 @@ private theorem extends_tip_mem {n : Nat} {Φ : Frame n} {x y : Node} (h : Exten
     obtain ⟨B, hB, -, h | ⟨-, C, hC, hCr, -⟩⟩ := e
     · exact ⟨B, hB, h.2.1.symm⟩
     · exact ⟨C, hC, hCr⟩
-
 
 /-- An optimistic writer covers any ancestor of its lock rooted in the cast frame. -/
 theorem optimistic_cast_cover (hv : (epbsSystem ep V).Valid r)

@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The optimistic FULL read: the run side
 
@@ -112,7 +113,7 @@ theorem promptBallot_runExtends (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : 
   obtain ⟨ev, hev, hevt⟩ := hev
   have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
   have htime : r.2.cutTime (i + 1) = u' := by
-    have := Family.evtTime_of hev
+    have := evtTime_of_getElem hev
     rw [hevt] at this
     exact this
   have hvi : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (i + 1)) :=
@@ -287,7 +288,7 @@ theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : N
   obtain ⟨ev, hev, hevt⟩ := hev
   have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
   have htime : r.2.cutTime (i + 1) = u' := by
-    have := Family.evtTime_of hev
+    have := evtTime_of_getElem hev
     rw [hevt] at this
     exact this
   have hvi : r.2.point.HonestAt (r.2.key k) (r.2.cutTime (i + 1)) :=

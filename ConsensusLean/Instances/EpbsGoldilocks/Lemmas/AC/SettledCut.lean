@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Empty outboxes at every cut
 
@@ -25,12 +26,6 @@ open Wire Model
 variable {ep : EpbsParams} {p : Model.Public}
 
 /-! ## Quiet releases at a later clock -/
-
-theorem params_slot_mono (L : Local ep p) {t u : Time} (h : t ≤ u) :
-    (params L).slot t ≤ (params L).slot u := by
-  change (params L).toParams.slotOf t ≤ (params L).toParams.slotOf u
-  unfold Goldilocks.Params.slotOf
-  exact Nat.findGreatest_mono (fun _ hs => hs.trans h) (Int.toNat_le_toNat h)
 
 /-- **A release is quiet** when the node holds no non-genesis block of the clock's slot. -/
 theorem quiet_of_noBlock {L : Local ep p}

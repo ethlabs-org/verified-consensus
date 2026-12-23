@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.HonestBallots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import ConsensusLean.Lemmas.Model.Credentials
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # HEAD pool ballots have assigned signers
 
@@ -129,7 +130,8 @@ theorem step_seated (seats : Nat → Finset (Fin sp.n)) (A : State sp.n) (Ψ : F
   have hE : PoolBacked (eraseState A) (SeatQ seats) := poolBacked_seatQ.mpr hA
   have hopt : ∀ X : State sp.n, PoolBacked X (SeatQ seats) →
       PoolBacked (AC.optimistic sp X (eraseFrame Ψ) t) (SeatQ seats) :=
-    fun X h => poolBacked_seatQ.mpr fun e he => poolBacked_seatQ.mp h e (AC.optimistic_pool ▸ he)
+    fun X h => poolBacked_seatQ.mpr fun e he =>
+      poolBacked_seatQ.mp h e (AC.optimistic_heads _ _ _ _ ▸ he)
   cases c with
   | tick =>
     refine ⟨tick_mayHead _ _ _ _, poolBacked_seatQ.mp ?_⟩

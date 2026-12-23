@@ -24,6 +24,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SampleTiming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The older viable-head FULL rival at run level
 
@@ -41,27 +42,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-
-/-- The participants of an honest cast's views are seats of the previous slot's committee. -/
-private theorem castViews_seated {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {a : HeadVote (Fintype.card V)} {j : Nat} {q : Tally (Fintype.card V)}
-    {A : State (Fintype.card V)} (hA : CastState r (r.2.key a.signer) j q a A) :
-    (AC.views (Family.params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
-      false).participants ⊆ r.2.sel (.c1 (a.slot - 1)) := by
-  classical
-  intro k hk
-  obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hk
-  obtain ⟨-, -, has, -, -, -, -, hAH, -⟩ := castState_iff.mp hA
-  obtain ⟨hs, hsrc⟩ := views_held_slot hc
-  have seat := fun x u (hu : (x, u) ∈ A.heads) =>
-    (Compat.seated_iff.mp (Compat.seated_atCut hv (r.2.key a.signer) (j + 1))).2 _ (hAH hu)
-  rw [← has] at hs
-  rcases hsrc with ⟨u, hu⟩ | hcnt | ⟨x, hx, y, hy, -, hxs, -, hxk, -⟩
-  · rw [← hs]; exact seat c u hu
-  · obtain ⟨⟨c', u⟩, hu, rfl⟩ := List.mem_map.mp hcnt
-    rw [← hs]; exact seat _ u hu
-  · obtain ⟨⟨x', ux⟩, hux, rfl⟩ := List.mem_map.mp hx
-    rw [← hs, ← hxs, ← hxk]; exact seat x' ux hux
 
 open Classical in
 /-- **The cast's participants have an honest majority, each honest one with one ballot** (honesty at
@@ -140,7 +120,7 @@ theorem castHonestMajority {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
         fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon := by
     intro k hk
     obtain ⟨hkp, hkh⟩ := Finset.mem_filter.mp hk
-    exact Finset.mem_filter.mpr ⟨castViews_seated hv hA hkp, hkh⟩
+    exact Finset.mem_filter.mpr ⟨views_participants_seated hv hA hkp, hkh⟩
   have hcard : (r.2.sel (.c1 (a.slot - 1))).card = min (Fintype.card V) ep.headSeats := by
     have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
     change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at h
@@ -188,52 +168,6 @@ private theorem full_child_of_extends {n : Nat} {Φ : Frame n}
         exact .refl
     · exact Or.inr ⟨C, hC, hBC, hCy.tail he⟩
 
-/-- Every held ballot of the cast's views is pooled at the next cut, as itself or through a pooled
-pair of its seat and slot. -/
-private theorem views_held_pooled' {r : (epbsSystem ep V).Run} {a : HeadVote (Fintype.card V)}
-    {j : Nat} {q : Tally (Fintype.card V)} {A : State (Fintype.card V)}
-    (hA : CastState r (r.2.key a.signer) j q a A) {c : HeadVote (Fintype.card V)}
-    (hc : c ∈ (AC.views (Family.params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
-      false).held) :
-    c.slot = a.slot - 1 ∧
-      ∃ c₀ u, (c₀, u) ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.ac.heads ∧
-      c₀.signer = c.signer ∧ c₀.slot = c.slot ∧ (c₀ ≠ c → ∃ c₁ u₁,
-        (c₁, u₁) ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.ac.heads ∧ c₁ ≠ c₀ ∧
-        c₁.signer = c.signer ∧ c₁.slot = c.slot) := by
-  obtain ⟨-, -, has, -, -, -, -, hAH, -⟩ := castState_iff.mp hA
-  obtain ⟨hs, hsrc⟩ := views_held_slot hc
-  refine ⟨has ▸ hs, ?_⟩
-  rcases hsrc with ⟨u, hu⟩ | hcnt | ⟨x, hx, y, hy, hxy, hxs, hys, hxk, hyk⟩
-  · exact ⟨c, u, hAH hu, rfl, rfl, fun h => (h rfl).elim⟩
-  · obtain ⟨⟨c', u⟩, hu, rfl⟩ := List.mem_map.mp hcnt
-    exact ⟨c', u, hAH hu, rfl, rfl, fun h => (h rfl).elim⟩
-  · obtain ⟨⟨x', ux⟩, hux, rfl⟩ := List.mem_map.mp hx
-    obtain ⟨⟨y', uy⟩, huy, rfl⟩ := List.mem_map.mp hy
-    exact ⟨x', ux, hAH hux, hxk, hxs, fun _ => ⟨y', uy, hAH huy, fun h => hxy h.symm, hyk, hys⟩⟩
-
-/-- A held ballot of a seat honest at the horizon was emitted. -/
-private theorem views_held_emitted' {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
-    {q : Tally (Fintype.card V)} {A : State (Fintype.card V)}
-    (hA : CastState r (r.2.key a.signer) j q a A) {c : HeadVote (Fintype.card V)}
-    (hc : c ∈ (AC.views (Family.params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
-      false).held) (hck : r.2.point.HonestAt (r.2.key c.signer) r.2.horizon) :
-    ∃ jc, EmittedAt r c jc := by
-  have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
-  have hjH : r.2.cutTime (j + 1) ≤ r.2.horizon := by
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hjl]
-    exact ((show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)).2
-  have honest : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) :=
-    fun hf => hck (r.2.point.faultyAt_mono hjH hf)
-  have once := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)
-  obtain ⟨-, c₀, u, hu, hk₀, hs₀, hpair⟩ := views_held_pooled' hA hc
-  obtain ⟨j₀, -, he₀⟩ := pool_ballot_emitted hv (i := j + 1) hjl hu (by rw [hk₀]; exact honest)
-  by_cases h : c₀ = c
-  · exact ⟨j₀, h ▸ he₀⟩
-  · obtain ⟨c₁, u₁, hu₁, h10, hk₁, hs₁⟩ := hpair h
-    obtain ⟨j₁, -, he₁⟩ := pool_ballot_emitted hv (i := j + 1) hjl hu₁ (by rw [hk₁]; exact honest)
-    exact absurd (once c₁ c₀ j₁ j₀ he₁ he₀ (hk₁.trans hk₀.symm) (hs₁.trans hs₀.symm)) h10
-
 /-- A tally frame's blocks are erasures of honest blocks held at the next cut. -/
 private theorem tally_block_honest {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {y : V} {i : Nat} (hi : i < r.2.events.length)
@@ -244,7 +178,7 @@ private theorem tally_block_honest {r : (epbsSystem ep V).Run} (hv : (epbsSystem
   obtain ⟨X₀, hX₀, rfl⟩ := hsub hX
   exact ⟨X₀, hX₀, store_subset_honestBlocks hv (Nat.succ_le_of_lt hi) hy hX₀, rfl⟩
 
-private theorem readyPayload_erase {n : Nat} {B : Beacon n} {s t : Envelope n → Prop} :
+theorem readyPayload_erase_iff {n : Nat} {B : Beacon n} {s t : Envelope n → Prop} :
     ReadyPayload (eraseBlock B) s t id ↔ ReadyPayload B s t id := Iff.rfl
 
 /-- **An honest FULL ballot's payload was sampled by its emission** (the source half of
@@ -303,14 +237,14 @@ theorem payloadSample_of_emittedFull_honestCut {r : (epbsSystem ep V).Run}
         by_cases hXY : X = Y
         · exact hXY ▸ hY
         · exact (Goldilocks.Anc.mem h hXY).1
-      exact readyPayload_erase.mpr (FullParentsReady.ready_of_binding
+      exact readyPayload_erase_iff.mpr (FullParentsReady.ready_of_binding
         (run_fullParentsReady r.2 (jc + 1) x) (memL hst hT') (memL hDst hT') hBD)
   -- a payload sample by `T₀`
   obtain ⟨P, ⟨u, hu⟩, hPB, ⟨w, hw⟩⟩ := hready
   obtain ⟨i', hi', hsend, -⟩ := envelope_admitted_stamp hv x hu
   have hcut : r.2.cutTime (jc + 1) = evtTime r jc := by
     simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hjcl]
-  have hi'jc : evtTime r i' ≤ evtTime r jc := Family.evtTime_le_evtTime hv (by omega) hjcl
+  have hi'jc : evtTime r i' ≤ evtTime r jc := evtTime_mono hv (by omega) hjcl
   have hwle := sample_time_le_cut r.2 (show r.2.ExecutionValid from hv) x
     (Nat.succ_le_of_lt hjcl) hw
   have hav := hSS x (jc + 1) (Nat.succ_le_of_lt hjcl) hxc _ w hw
@@ -368,12 +302,12 @@ theorem honestFull_proposalReady {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
   obtain ⟨-, -, has, -, -, -, -⟩ := castState_iff.mp hA
-  have hcs : c.slot = k := by have := (views_held_pooled' hA hc).1; omega
+  have hcs : c.slot = k := by have := (views_held_pooled hA hc).1; omega
   -- the caster is honest at the cut after its cast
   obtain ⟨q₀, hq₀, hq₀a, hq₀h⟩ := emittedAt_iff.mp ha
   have hcastH : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (j + 1)) :=
     (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hjl q₀ hq₀).1 ▸ hq₀h
-  obtain ⟨jc, hec⟩ := views_held_emitted' hv ha hA hc hck
+  obtain ⟨jc, hec⟩ := views_held_emitted hv ha hA hc hck
   obtain ⟨-, hcT₂⟩ := emittedAt_time hv hec
   obtain ⟨B₀, -, hB₀, rfl⟩ := tally_block_honest hv hjl hcastH hq hB
   have hsample := payloadSample_of_emittedFull hv hnc hSS hec hck hB₀
@@ -381,7 +315,7 @@ theorem honestFull_proposalReady {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
     (by rw [← hcs]; exact hcT₂)
   have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
-  exact readyPayload_erase.mpr (proposalRead_ready_sharp hv hS hnet hC hCs hy hz hk0
+  exact readyPayload_erase_iff.mpr (proposalRead_ready_sharp hv hS hnet hC hCs hy hz hk0
     (by linarith) (by push_cast; linarith) hg hrs hAwake hsample)
 
 /-! ### `hReach` from next-slot ballot ancestry -/

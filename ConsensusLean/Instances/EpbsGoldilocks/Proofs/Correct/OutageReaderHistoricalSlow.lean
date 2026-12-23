@@ -18,6 +18,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The outage reader: historical slow lock targets
 

@@ -14,6 +14,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Healthy suppliers of the deadline replay inputs
 
@@ -43,17 +44,17 @@ theorem proposal_mem_cast_frame {g z : Time} (hh : RunHealthy r g) (hnet : NetSe
   obtain ⟨p, e, ℓ, hpe, -, -, hf⟩ := cast_call_store hv hq hh'
   have hp := (List.getElem?_eq_some_iff.mp hpe).1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh'
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hev).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hev).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   obtain ⟨hacc, -⟩ := proposal_own_accept hv hh.clean.2 hB hs0
-  have hit : evtTime r i = slotStart r B.slot := Proposed.evtTime_eq_slotStart hB.1
+  have hit : evtTime r i = slotStart r B.slot := proposed_evtTime hB.1
   have hx : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) := fun hf' =>
     hB.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf')
   have hdl : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j := by
     have h := Family.deadline_le (r := r) (y := y) (k := j) (τ := max (evtTime r i) g)
       (δ := r.1.ΔAC) (S := max g 0) (fun j' _ hj' => by
         obtain ⟨t, ht'⟩ := Family.restart_event hv hj'
-        rw [Family.evtTime_of ht']
+        rw [evtTime_of_getElem ht']
         exact restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht'))
     have hm : max (max (evtTime r i) g) (max g 0) = slotStart r B.slot := by
       rw [hit, max_assoc, max_eq_right (le_max_left g 0), max_eq_left hg]

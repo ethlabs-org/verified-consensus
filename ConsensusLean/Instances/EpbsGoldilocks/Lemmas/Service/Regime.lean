@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The network service premise from the run model
 

@@ -34,6 +34,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeig
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ExtraOld
 
 /-! # Viability of a shared block passes from a later store to an earlier one
 
@@ -203,16 +206,6 @@ theorem parent_mem_viableHeads_of_line {st : Store P ACP} (hr : st.Reachable acp
 end Stores
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- A block of a node's store equals its erasure: the store holds the retained AC headers. -/
-private theorem erase_of_tree {y : V} {i : Nat} {X : Beacon (Fintype.card V)}
-    (hX : X ∈ (Reads.atCut r y i).node.fg.tree) : eraseBlock X = X := by
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp ((Family.store_header_retained r y i X).mp hX)
-  have h := ((Family.headers_iff _).mp (Family.headers_atCut r y i) e he).2.1
-  obtain ⟨⟨_, _, _, _, _, _, ⟨_, _, _, ev⟩⟩, _⟩ := e
-  change ev = [] at h
-  subst h
-  rfl
 
 /-- **Shared viability at a deadline cast** (item 5a of the deadline replay inputs). At an
 honest deadline cast `q` of the slot `k + 1` of an honest proposal `B`, a block of the
@@ -504,7 +497,7 @@ theorem parentViable_of_cast_frameWindow_slot {g : Time} (hH : RunHealthy r g)
     ∀ R ∈ q.frame.tree, B.parent = some R.root → R ∈ q.frame.viableHeads := by
   have hv := hH.clean.1
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hti : evtTime r i = slotStart r B.slot := Proposed.evtTime_eq_slotStart hB.1
+  have hti : evtTime r i = slotStart r B.slot := proposed_evtTime hB.1
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   have hstore := hB.readStore hv (hn := hn)
   have hf := hstore.agree (hH.healthy.quorum hn).agree hstore

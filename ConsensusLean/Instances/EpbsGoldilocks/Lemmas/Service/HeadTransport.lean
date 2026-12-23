@@ -16,6 +16,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Earlier HEAD transport at a deadline cast
 
@@ -218,8 +220,8 @@ theorem head_held_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time}
             rw [h2] at he; cases he
       obtain ⟨t, hev⟩ := sends_iff.mp hS
       have ht : evtTime r k' = t := by
-        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of hev
-      have ht0 : 0 ≤ t := ht ▸ (evtTime_of (List.getElem?_eq_getElem hk'l)).symm ▸
+        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of_getElem hev
+      have ht0 : 0 ≤ t := ht ▸ (evtTime_of_getElem (List.getElem?_eq_getElem hk'l)).symm ▸
         (hv.in_horizon _ (List.getElem_mem hk'l)).1
       have hP := poolInv hv y k'
       have hb' := poolBound_atCut hv y hk'l hP
@@ -238,7 +240,7 @@ theorem head_held_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time}
     · obtain ⟨c, hc, u, hu⟩ := hhold
       obtain ⟨e, he, -, hue⟩ := (poolInv_iff.mp (poolInv hv y c)).2.2 _ hu
       exact ⟨c, hc.trans hk'lt, AC.headIn_iff.mpr
-        (Or.inl ⟨u, hue.trans (evtTime_le_evtTime hv (by omega) hk'l), hu⟩)⟩
+        (Or.inl ⟨u, hue.trans (evtTime_mono hv (by omega) hk'l), hu⟩)⟩
   -- a ballot of slot `s` pooled at `j₀`, stamped by a tick or delivery of `y` before `j₀`
   obtain ⟨x₀, hx₀, hx₀s⟩ : ∃ x₀ ∈ (Reads.atCut r y j₀).node.ac.heads, x₀.1.slot = a.slot := by
     rcases AC.headIn_iff.mp hIn with ⟨u, -, hm⟩ | ⟨a₁, -, -, -, -, -, -, h₁, -, ⟨u₁, -, hm₁⟩, -⟩
@@ -265,8 +267,8 @@ theorem head_held_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time}
       · exact ⟨_, h, by simp [Event.phase]⟩
     obtain ⟨ev, hev, hph⟩ := hee
     rw [(List.getElem?_eq_some_iff.mp hev).2, hej'] at hk
-    have hte : evtTime r e = ev.time := evtTime_of hev
-    have htj : evtTime r j = w := evtTime_of hj
+    have hte : evtTime r e = ev.time := evtTime_of_getElem hev
+    have htj : evtTime r j = w := evtTime_of_getElem hj
     rw [hte] at hxe
     rw [htj] at hjt
     rcases hk with hk | ⟨hk, hk'⟩
@@ -337,7 +339,7 @@ theorem transport_backed_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time}
   have hil : i < r.2.events.length := by
     have := hQ.1
     exact (List.getElem?_eq_some_iff.mp this).1
-  have hki' : evtTime r k ≤ evtTime r i := Family.evtTime_le_evtTime hv hki hil
+  have hki' : evtTime r k ≤ evtTime r i := evtTime_mono hv hki hil
   have hit : evtTime r i = 4 * r.1.ΔAC * Q.slot := by
     simp only [evtTime, Model.Run.cutTime, hQ.1]
     rfl
@@ -367,15 +369,6 @@ theorem transport_backed_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time}
       List.mem_map.mpr ⟨(a₂, u₂), hA hu₂, rfl⟩, h12, h1l, h2l, h1s, h2s⟩
 
 /-! ### Envelope relay -/
-
-private theorem receive_envelope_holds {sp : Goldilocks.AC.ACParams} (A : State sp.n) (t : Time)
-    (P : Envelope sp.n) (hg : P.root ≠ sp.genesisRoot) :
-    (AC.receive sp A t (.envelope P)).holds P := by
-  classical
-  simp only [AC.receive]
-  split
-  · rename_i h; exact h.resolve_right hg
-  · exact ⟨t, List.mem_cons_self⟩
 
 /-- Envelope receipts persist from cut to cut. -/
 theorem envelopes_persist (hv : (epbsSystem ep V).Valid r) (y : V) {i j : Nat} (hij : i ≤ j)
@@ -423,7 +416,7 @@ theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
       have h1 := congrArg Prod.fst hstep
       change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState e'.acPre) _ (.envelope P))
         (eraseFrame ℓ'.frame) _) (eraseFrame ℓ'.frame) _ self).1 = e'.acPost at h1
-      obtain ⟨u, hu⟩ := receive_envelope_holds (eraseState e'.acPre) (evtTime r k) P
+      obtain ⟨u, hu⟩ := AC.receive_envelope_holds _ (eraseState e'.acPre) (evtTime r k) P
         (envelope_root_ne_of_sendOrAdmit hv hs)
       refine ⟨u, ?_⟩
       rw [← h1, tryHead_envelopes, optimistic_envelopes]
@@ -463,7 +456,7 @@ theorem transport_envelopes_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Tim
   obtain ⟨k, hki, hsend⟩ := hrecv
   obtain ⟨-, hjt, -, -⟩ := head_cast_sends hv hq hh
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1).1
-  have hki' : evtTime r k ≤ evtTime r i := Family.evtTime_le_evtTime hv hki hil
+  have hki' : evtTime r k ≤ evtTime r i := evtTime_mono hv hki hil
   have hit : evtTime r i = 4 * r.1.ΔAC * Q.slot := by
     simp only [evtTime, Model.Run.cutTime, hQ.1]
     rfl
@@ -492,67 +485,6 @@ section Resolve
 
 variable {n : Nat}
 
-private theorem read_held_iff {α : Type} {pool : Pool n α} {s : Nat}
-    {cut : Goldilocks.AC.ETime} {stamp : Ballot n α → Goldilocks.AC.ETime} {v : Ballot n α} :
-    v ∈ (pool.read s cut stamp).held ↔ ∃ u, (v,u) ∈ pool ∧ v.slot = s ∧
-      Goldilocks.AC.ETime.of u < cut := by
-  classical
-  unfold Pool.read
-  simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
-  constructor
-  · rintro ⟨⟨b,u⟩,⟨hm,hs,hu⟩,rfl⟩
-    exact ⟨u,hm,hs,hu⟩
-  · rintro ⟨u,hm,hs,hu⟩
-    exact ⟨(v,u),⟨hm,hs,hu⟩,rfl⟩
-
-private theorem read_support_iff {α : Type} {pool : Pool n α} {s : Nat}
-    {cut : Goldilocks.AC.ETime} {stamp : Ballot n α → Goldilocks.AC.ETime} {v : Ballot n α} :
-    v ∈ (pool.read s cut stamp).support ↔ v ∈ (pool.read s cut stamp).held ∧ stamp v < cut := by
-  classical
-  exact Finset.mem_filter
-
-/-- A stamp is below a cut iff some matching entry is. -/
-theorem stamp_lt_iff_entry {α : Type} {entries : List (α × Time)} {ok : α → Prop}
-    {cut : Goldilocks.AC.ETime} :
-    State.stamp entries ok < cut ↔ ∃ e ∈ entries, ok e.1 ∧ Goldilocks.AC.ETime.of e.2 < cut := by
-  classical
-  have fold (u : Goldilocks.AC.ETime) :
-      entries.foldl (fun u e => if ok e.1 then min u (Goldilocks.AC.ETime.of e.2) else u) u < cut ↔
-        u < cut ∨ ∃ e ∈ entries, ok e.1 ∧ Goldilocks.AC.ETime.of e.2 < cut := by
-    induction entries generalizing u with
-    | nil => simp
-    | cons e es ih =>
-      simp only [List.foldl_cons, ih, List.mem_cons, exists_eq_or_imp]
-      by_cases h : ok e.1
-      · simp [h, min_lt_iff, or_assoc]
-      · simp [h]
-  simpa only [State.stamp, not_top_lt, false_or] using fold ⊤
-
-/-- A HEAD stamp is below a cut iff its target is in the frame (with the slot shape), a block
-of its root is stamped below the cut, and for a FULL target a binding envelope is too. -/
-theorem headStamp_lt_iff_parts {A : State n} {Φ : Frame n} {v : HeadVote n}
-    {cut : Goldilocks.AC.ETime} : A.headStamp Φ v < cut ↔
-    (∃ B ∈ Φ.tree, B.root = v.target.root ∧ B.slot ≤ v.slot ∧
-      (B.slot = v.slot → v.target.status = .pending)) ∧
-    (∃ B u, (B,u) ∈ A.blocks ∧ B.root = v.target.root ∧ Goldilocks.AC.ETime.of u < cut) ∧
-    (v.target.status = .full → ∃ E u, (E,u) ∈ A.envelopes ∧ Goldilocks.AC.ETime.of u < cut ∧
-      ∃ B w, (B,w) ∈ A.blocks ∧ B.root = v.target.root ∧ E.Binds B id) := by
-  classical
-  unfold State.headStamp State.targetStamp
-  split
-  · rename_i h
-    rw [and_iff_right h]
-    split_ifs with hs
-    · simp only [hs, max_lt_iff, stamp_lt_iff_entry, true_implies, Prod.exists]
-      constructor
-      · rintro ⟨hb,E,u,he,hBind,hcut⟩
-        exact ⟨hb,E,u,he,hcut,hBind⟩
-      · rintro ⟨hb,E,u,he,hcut,hBind⟩
-        exact ⟨hb,E,u,he,hBind,hcut⟩
-    · simp only [hs, stamp_lt_iff_entry, false_implies, and_true, Prod.exists]
-  · rename_i h
-    simp only [not_top_lt, h, false_and]
-
 /-- **A resolved HEAD stays resolved in another state and frame**, once the target's block of the
 first frame is in the second, the state holds the second frame's blocks and, for a FULL target,
 the binding envelope. -/
@@ -564,12 +496,12 @@ theorem headStamp_transport_of_mem {A U : State n} {Φ Ψ : Frame n} {s : Nat}
     (hBlocks : ∀ B ∈ Ψ.tree, ∃ t, (B, t) ∈ U.blocks)
     (hEnvelope : v.target.status = .full → ∀ E u, (E, u) ∈ A.envelopes →
       Goldilocks.AC.ETime.of u < cut → U.holds E) : U.headStamp Ψ v < ⊤ := by
-  obtain ⟨⟨B,hB,hr,hs,hShape⟩,_,hFull⟩ := headStamp_lt_iff_parts.mp h
+  obtain ⟨⟨B,hB,hr,hs,hShape⟩,_,hFull⟩ := AC.headStamp_lt_iff.mp h
   have hBΨ : B ∈ Ψ.tree := hmem B hB hr (hs.trans_eq hvs)
   obtain ⟨t,ht⟩ := hBlocks B hBΨ
   have finite (u : Time) : Goldilocks.AC.ETime.of u < ⊤ :=
     WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)
-  refine headStamp_lt_iff_parts.mpr ⟨⟨B,hBΨ,hr,hs,hShape⟩,⟨B,t,ht,hr,finite t⟩,?_⟩
+  refine AC.headStamp_lt_iff.mpr ⟨⟨B,hBΨ,hr,hs,hShape⟩,⟨B,t,ht,hr,finite t⟩,?_⟩
   intro hf
   obtain ⟨E,u,he,hcut,C,w,hC,hCr,hBind⟩ := hFull hf
   obtain ⟨z,hz⟩ := hEnvelope hf E u he hcut
@@ -589,8 +521,8 @@ theorem resolvedAtCast_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
       U.holds E) : U.headStamp Ψ v < ⊤ := by
   have hv' := hv
   rw [hd] at hv'
-  obtain ⟨hheld, hst⟩ := read_support_iff.mp hv'
-  obtain ⟨-, -, hvs, -⟩ := read_held_iff.mp hheld
+  obtain ⟨hheld, hst⟩ := AC.mem_read_support.mp hv'
+  obtain ⟨-, -, hvs, -⟩ := AC.mem_read_held.mp hheld
   exact headStamp_transport_of_mem hvs hst hmem (hroot v hv) hBlocks
     (fun hf E u he _ => hEnvelope v hv hf E u he)
 
@@ -608,10 +540,10 @@ theorem resolvedAtProposal_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
     (hEnvelope : ∀ v ∈ (U.headView Ψ s freeze).support, v.target.status = .full →
       ∀ E u, (E, u) ∈ U.envelopes → Goldilocks.AC.ETime.of u < freeze → P.holds E) :
     v ∈ d.support := by
-  obtain ⟨hUheld, hst⟩ := read_support_iff.mp hv
-  obtain ⟨-, -, hvs, -⟩ := read_held_iff.mp hUheld
+  obtain ⟨hUheld, hst⟩ := AC.mem_read_support.mp hv
+  obtain ⟨-, -, hvs, -⟩ := AC.mem_read_held.mp hUheld
   rw [hd] at hheld ⊢
-  exact read_support_iff.mpr ⟨hheld, headStamp_transport_of_mem hvs hst hmem (hroot v hv)
+  exact AC.mem_read_support.mpr ⟨hheld, headStamp_transport_of_mem hvs hst hmem (hroot v hv)
     hBlocks (hEnvelope v hv)⟩
 
 end Resolve
@@ -640,7 +572,7 @@ theorem envelope_admitted_stamped (hv : (epbsSystem ep V).Valid r) (y : V) {m : 
       · exact absurd h' hm
       · have hu : u = evtTime r m := h'
         rw [hu]
-        exact evtTime_le_evtTime hv (by omega) hml
+        exact evtTime_mono hv (by omega) hml
 
 /-- **`resolvedAtProposal` at a deadline cast, from the AC service.** A FULL name the cast
 input's frozen view supports has its binding envelope stamped before the freeze; the voter
@@ -683,7 +615,7 @@ theorem resolvedAtProposal_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time
   -- the proposer's restarts are before its awake window
   have hrs : ∀ k ≤ i, RestartAt r (r.2.key Q.proposer) k →
       evtTime r k ≤ max 0 (evtTime r i - 19 * r.1.ΔAC) := fun k hk hR =>
-    ready_restart_le hv hready hR (evtTime_le_evtTime hv hk hil)
+    ready_restart_le hv hready hR (evtTime_mono hv hk hil)
   have hP0 : (0 : Time) ≤ 4 * r.1.ΔAC * (s + 1 : Nat) := by positivity
   refine resolvedAtProposal_of_shared hd hv' hheld hmem
     (fun v _ B u hB hBr C hC hCr => hroot B u hB C hC (hCr.trans hBr.symm)) hBlocks ?_
@@ -692,7 +624,7 @@ theorem resolvedAtProposal_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time
     simpa [Goldilocks.AC.ETime.of] using hu
   obtain ⟨k, hk, hsend, hku⟩ := envelope_admitted_stamped hv y (hAenv _ hEu)
   have hkj : evtTime r k ≤ q.time := by
-    rw [← hjt]; exact evtTime_le_evtTime hv (by omega) hjl
+    rw [← hjt]; exact evtTime_mono hv (by omega) hjl
   have hyk : r.2.point.HonestAt y (evtTime r k) :=
     fun hf => hy (r.2.point.faultyAt_mono hkj hf)
   have hk0 : 0 ≤ evtTime r k :=

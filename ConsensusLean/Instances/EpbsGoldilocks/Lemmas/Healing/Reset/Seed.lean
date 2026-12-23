@@ -16,6 +16,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -92,22 +93,6 @@ private theorem proposed_parent_payload_at_read {i : Nat} {B : Beacon (Fintype.c
   · exact (congrArg Block.parent hbeacon).trans (congrArg some hparent)
   · exact (congrArg Block.fgPayload hbeacon).trans hpay
 
-private theorem foldLog_cons' {α β γ : Type} (f : β → α → β × List γ)
-    (b : β) (x : α) (xs : List α) :
-    CallLog.foldLog f b (x :: xs) =
-      let a := f b x
-      let z := CallLog.foldLog f a.1 xs
-      (z.1, a.2 ++ z.2) := by
-  have aux (b : β) (pre post : List γ) :
-      xs.foldl (fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)) (b, pre ++ post) =
-        let z := xs.foldl (fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)) (b, post)
-        (z.1, pre ++ z.2) := by
-    induction xs generalizing b pre post with
-    | nil => rfl
-    | cons a xs ih => simp only [List.foldl_cons, List.append_assoc, ih]
-  simpa only [CallLog.foldLog, List.foldl_cons, List.nil_append, List.append_nil] using
-    aux (f b x).1 (f b x).2 []
-
 private theorem runDutiesLog_cons {W : Type} [Fintype W] {E : Env W}
     (ρ : Model.Run (epbsFamily ep) E) (y : W) (nd : CallLog.EngineNode ep E) (d : Duty)
     (ds : List Duty) :
@@ -116,7 +101,7 @@ private theorem runDutiesLog_cons {W : Type} [Fintype W] {E : Env W}
       let b := CallLog.runDutiesLog ρ y a.1.1 ds
       ((b.1.1, a.1.2 ++ b.1.2), a.2 ++ b.2) := by
   unfold CallLog.runDutiesLog
-  rw [foldLog_cons']
+  rw [CallLog.foldLog_cons]
   dsimp only
   let f (n : CallLog.EngineNode ep E × List (protoOf (epbsFamily ep) E).Object) (d : Duty) :
       (CallLog.EngineNode ep E × List (protoOf (epbsFamily ep) E).Object) ×
@@ -129,7 +114,7 @@ private theorem runDutiesLog_cons {W : Type} [Fintype W] {E : Env W}
       ((z.1.1, pre ++ z.1.2), z.2) := by
     induction ds generalizing u pre post with
     | nil => rfl
-    | cons d ds ih => simp only [foldLog_cons', f, List.append_assoc, ih]
+    | cons d ds ih => simp only [CallLog.foldLog_cons, f, List.append_assoc, ih]
   simpa only [List.nil_append, List.append_nil] using
     congrArg (fun z => (z.1, (CallLog.dutyStepLog ρ y nd d).2 ++ z.2))
       (h (CallLog.dutyStepLog ρ y nd d).1.1 (CallLog.dutyStepLog ρ y nd d).1.2 [])

@@ -24,6 +24,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The terminal evidence of an earlier healed read tip
 
@@ -52,32 +54,6 @@ open Family Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-/-- A logged entry belongs to an event of its node. -/
-private theorem eventLog_node' {y : V} {j p : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (h : (eventLog r y j)[p]? = some e) :
-    ∃ ev, r.2.events[j]? = some ev ∧ ev.node = y := by
-  unfold eventLog at h
-  cases hev : r.2.events[j]? with
-  | none => simp only [hev] at h; simp at h
-  | some ev =>
-    refine ⟨ev, rfl, ?_⟩
-    cases ev with
-    | tick v t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-    | deliver v o t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-    | restart v t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-
 /-- **A block of a reader's store at a cut is not from a future slot at any later cut.** -/
 theorem store_block_slot_le_clock (hv : (epbsSystem ep V).Valid r) {y : V} {j k : Nat}
     (hjk : j ≤ k) (hk : k ≤ r.2.events.length) {E : Beacon (Fintype.card V)}
@@ -96,9 +72,9 @@ theorem store_block_slot_le_clock (hv : (epbsSystem ep V).Valid r) {y : V} {j k 
       exact ⟨le_rfl, h0⟩
     · obtain ⟨-, e', he', -⟩ := hacc
       obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he'
-      obtain ⟨ev, hev, hn⟩ := eventLog_node' hp
+      obtain ⟨ev, hev, hn⟩ := eventLog_node hp
       have hle := clock_ge_of_event hv hev hn (lt_of_lt_of_le hj' hjk)
-      rw [← Family.evtTime_of hev] at hle
+      rw [← evtTime_of_getElem hev] at hle
       change t = evtTime r j' at hjt
       rw [hjt]
       exact ⟨evtTime_nonneg hv j', hle⟩
@@ -234,9 +210,9 @@ theorem healedTipTerminal_of_clean (hclean : CleanRun r) (B : Beacon (Fintype.ca
         rw [← hrec]; exact hp
       have hXs := record_resolved_slot_lt hclean hS hres
         (Nat.succ_le_of_lt (lt_of_lt_of_le ha hjk)) hX (by rw [hXr, hrec])
-      obtain ⟨ev, hev, hn⟩ := eventLog_node' he
+      obtain ⟨ev, hev, hn⟩ := eventLog_node he
       have hle := clock_ge_of_event hv hev hn (lt_of_lt_of_le ha hjk)
-      rw [← Family.evtTime_of hev] at hle
+      rw [← evtTime_of_getElem hev] at hle
       have hts := (slottedConfirmation_time hv hS).1
       obtain ⟨-, h0, -, -, -⟩ := Family.key_time_queuedHeads r hv y hkl
       change 0 ≤ (Reads.atCut r y k).time at h0

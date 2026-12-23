@@ -63,6 +63,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 -- Keep the final-window assembly beside the native reader relay it invokes.
 
@@ -307,7 +308,7 @@ private theorem openingTally_supporters (hv : (epbsSystem ep V).Valid r)
   obtain ⟨p, hp, hem, hph⟩ := emittedAt_iff.mp he
   have hcut : r.2.cutTime (i + 1) ≤ r.2.horizon := by
     change evtTime r i ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hi)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
     exact (hv.in_horizon _ (List.getElem_mem hi)).2
   have uniq : ∀ b ∈ q.heads.held, b.signer = k → b = a := by
     intro b hb hkey
@@ -385,7 +386,7 @@ private theorem regular_confirms_of_majority {sp : Goldilocks.AC.ACParams} {A : 
       (fun x hx => hx.1.2.2.1) (roots fun _ hx => hx.1.1)]
     exact List.mem_singleton_self _
 
-private theorem batch_root_of_support {n s : Nat} {A : State n} {Φ : Frame n}
+theorem batch_root_of_support {n s : Nat} {A : State n} {Φ : Frame n}
     {a : HeadVote n} {cut : Goldilocks.AC.ETime} (ha : a ∈ (A.headView Φ s cut).support) :
     ∃ B ∈ Φ.tree, B.root = a.target.root := by
   classical

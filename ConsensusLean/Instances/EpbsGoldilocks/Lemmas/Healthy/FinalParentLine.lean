@@ -28,41 +28,6 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
-private theorem proposal_views_eq' {j s : Nat} {D : Beacon (Fintype.card V)}
-    (hs : D.slot = s + 1) :
-    let L := proposalRead ep r j (r.2.key D.proposer) (slotStart r D.slot)
-    let A := eraseState L.node.ac
-    let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-    AC.views (Family.params L) A Φ (slotStart r D.slot) true = A.headView Φ s ⊤ := by
-  intro L A Φ
-  have hslot : (Family.params L).slot (slotStart r D.slot) = s + 1 := by
-    rw [hs]
-    exact Family.slot_slotStart L s
-  unfold AC.views
-  rw [hslot]
-  simp
-
-set_option backward.isDefEq.respectTransparency false in
-private theorem proposal_participants_seated' (hv : (epbsSystem ep V).Valid r)
-    {j s : Nat} {D : Beacon (Fintype.card V)} (hD : Proposed ep r j D) :
-    let L := proposalRead ep r j (r.2.key D.proposer) (slotStart r D.slot)
-    let A := eraseState L.node.ac
-    let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-    (A.headView Φ s ⊤).participants ⊆ r.2.sel (.c1 s) := by
-  intro L A Φ k hk
-  classical
-  let y := r.2.key D.proposer
-  obtain ⟨_, hhi⟩ := proposalRead_grows hv hD
-  have hhi : A.heads ⊆ (Reads.atCut r y (j + 1)).node.ac.heads := (Compat.grows_iff.mp hhi).1
-  have hseat := (Compat.seated_iff.mp (Compat.seated_atCut hv y (j + 1))).2
-  obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hk
-  unfold State.headView Pool.read at hb
-  simp only [List.mem_toFinset, List.mem_map] at hb
-  obtain ⟨⟨b, w⟩, hw, rfl⟩ := hb
-  obtain ⟨hm, ht⟩ := List.mem_filter.mp hw
-  rw [← (of_decide_eq_true ht).1]
-  exact hseat (b, w) (hhi hm)
-
 open Goldilocks Family in
 /-- **Proposal walk line from next-slot ballots.** Let `D` be an honest proposal of slot
 `s + 1` and `C` an earlier honest proposal with `u ≤ C.slot < s`, in the drained window
@@ -168,8 +133,8 @@ theorem proposal_walk_line_of_next_ballots {g a z : Time} {u j s : Nat}
     exact (cutTime_le hv (Nat.le_succ j) hj).trans
       (hDtime.symm ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le)
   have hpart : (AC.views sp A Φ t true).participants ⊆ seats := by
-    rw [show AC.views sp A Φ t true = _ from proposal_views_eq' (r := r) (j := j) hs]
-    exact proposal_participants_seated' hv proposed.1
+    rw [show AC.views sp A Φ t true = _ from proposal_views_eq (r := r) (j := j) hs]
+    exact proposal_participants_seated hv proposed.1
   have hBs : (eraseBlock C).slot < sp.slot t := by
     rw [hslot]; exact Nat.lt_succ_of_lt hCs
   have hV : eraseBlock C ∈ Φ.viableTree Φ.tree := by

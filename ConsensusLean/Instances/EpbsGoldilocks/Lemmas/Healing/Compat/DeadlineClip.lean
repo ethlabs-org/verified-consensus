@@ -8,6 +8,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The HEAD deadline clip is unreachable
 
@@ -385,23 +386,13 @@ private theorem GuardStep.trans {t : Time} {A B C : State sp.n} (h : GuardStep s
   · rw [k1]; exact h.1
   · exact Or.inr k1
 
-private theorem optimistic_vr (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (optimistic sp A Φ t).voted = A.voted ∧
-      (optimistic sp A Φ t).restartTime = A.restartTime := by
-  classical
-  constructor <;> (unfold optimistic record; dsimp only; split <;> split_ifs <;> rfl)
-
 private theorem optimistic_guard (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     GuardStep sp t A (optimistic sp A Φ t) :=
-  ⟨Or.inl (optimistic_vr A Φ t).1, (optimistic_vr A Φ t).2⟩
-
-private theorem receive_vr (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (receive sp A t m).voted = A.voted ∧ (receive sp A t m).restartTime = A.restartTime := by
-  constructor <;> (cases m <;> dsimp only [receive] <;> (try split_ifs) <;> rfl)
+  ⟨Or.inl (optimistic_voted_restartTime _ A Φ t).1, (optimistic_voted_restartTime _ A Φ t).2⟩
 
 private theorem receive_guard (A : State sp.n) (t : Time) (m : Message sp.n) :
     GuardStep sp t A (receive sp A t m) :=
-  ⟨Or.inl (receive_vr A t m).1, (receive_vr A t m).2⟩
+  ⟨Or.inl (receive_voted_restartTime _ A t m).1, (receive_voted_restartTime _ A t m).2⟩
 
 private theorem tryHead_guard (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
     GuardStep sp t A (tryHead sp A Φ t self).1 := by
@@ -427,7 +418,7 @@ private theorem tick_guard (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self :
           (unfold regular record; dsimp only; split <;> (try split_ifs) <;> rfl)
     generalize (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)) = U at hU
     split
-    · exact hU.trans ⟨Or.inl (receive_vr _ _ _).1, (receive_vr _ _ _).2⟩
+    · exact hU.trans ⟨Or.inl (receive_voted ..), receive_restartTime ..⟩
     · exact hU
   · exact GuardStep.refl t A
 
@@ -508,7 +499,7 @@ theorem tick_deadlineGuard (A : State sp.n) (Φ : Frame sp.n) {t : Time} (self :
   · exact Or.inr rfl
   · right
     dsimp only
-    rw [(optimistic_vr _ _ _).1, (receive_vr _ _ _).1]
+    rw [(optimistic_voted_restartTime _ _ _ _).1, (receive_voted_restartTime _ _ _ _).1]
 
 /-- **An emission of the tick at the deadline needs the node's HEAD seat.** -/
 theorem tick_emit_mayHead (A : State sp.n) (Φ : Frame sp.n) {t : Time} (self : Fin sp.n)

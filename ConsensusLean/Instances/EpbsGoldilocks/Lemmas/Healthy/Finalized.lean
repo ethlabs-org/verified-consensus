@@ -156,7 +156,7 @@ theorem final_window_reader_cache {P : Goldilocks.Params} {N : NodeAC P} {b : Ti
   exact readBack ((covered.mono sub).trans (hcache.trans (grow hk')))
 
 open Goldilocks Model FGProjection.RunCuts in
-private theorem projected_time_before {hn : 0 < (pubOf r.1).n} {e k : Nat}
+theorem projected_time_before {hn : 0 < (pubOf r.1).n} {e k : Nat}
     (hk : k < offs r.2 hn e) (he : e ≤ r.2.events.length) {t : Time}
     (ht : ∀ l < e, evtTime r l ≤ t) : (runTrace r.2 hn).projFG.time k ≤ t := by
   have hcut : k < (cuts r.2 hn).length := by
@@ -178,7 +178,7 @@ private theorem projected_time_before {hn : 0 < (pubOf r.1).n} {e k : Nat}
   simpa only [evtTime, Run.cutTime, hEv] using ht c.1 hce
 
 open Goldilocks Model FGProjection.RunCuts in
-private theorem projected_store {hn : 0 < (pubOf r.1).n} {e : Nat}
+theorem projected_store {hn : 0 < (pubOf r.1).n} {e : Nat}
     (he : e ≤ r.2.events.length) (y : V) :
     (runTrace r.2 hn).projFG.store (r.2.ownKey y) (offs r.2 hn e) =
       (Reads.atCut r y e).node.fg := by

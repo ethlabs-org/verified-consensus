@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 /-! # A pre-stop regular row is above the outage source read
 
 An honest regular read of a row `m` after the source label `σ`, whose early support cut

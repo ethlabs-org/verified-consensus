@@ -6,6 +6,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 
 /-! # The confirmed record across later cuts
 
@@ -144,18 +146,6 @@ theorem storeOk_atCut (y : V) (i : Nat) : StoreOk (Reads.atCut r y i).node.fg :=
     simp [Goldilocks.Params.genesisBlock] at hp
   · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
 
-/-- Erasing payment evidence keeps refined paths of a frame. -/
-theorem extends_erase {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y) :
-    Extends (eraseFrame Φ) x y := by
-  induction h with
-  | refl => exact .refl
-  | tail _ he ih =>
-    obtain ⟨B, hB, hBr, he⟩ := he
-    refine ih.tail ⟨eraseBlock B, ⟨B, hB, rfl⟩, hBr, ?_⟩
-    rcases he with he | ⟨hp, C, hC, hCr, hb⟩
-    · exact Or.inl he
-    · exact Or.inr ⟨hp, eraseBlock C, ⟨C, hC, rfl⟩, hCr, hb⟩
-
 /-- **Run ancestry into a store**: a run path ending at a node whose block a root-keyed,
 parent-closed store of honest blocks holds is a path in the store's tree. -/
 theorem extends_of_run_in_store (hv : (epbsSystem ep V).Valid r)
@@ -186,16 +176,6 @@ theorem extends_of_run_in_store (hv : (epbsSystem ep V).Valid r)
       exact ⟨Relation.ReflTransGen.head ⟨Q, hQ, hBr, Or.inr ⟨hp, D, hD, hCr, hbind⟩⟩ htail,
         Q, hQ, hBr⟩
 
-private theorem deepest_prop {n : Nat} {Φ : Frame n} {p : Node → Prop} {x : Node}
-    (h : Confirmation.deepest Φ p = some x) : p x := by
-  classical
-  simp only [Confirmation.deepest] at h
-  split at h
-  · rename_i hex
-    cases h
-    exact hex.choose_spec.1
-  · contradiction
-
 /-- A selection of an AC call is a candidate of the call's erased frame. -/
 theorem acSelect_candidate {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Ψ : Frame sp.n}
     {t : Time} {c : (epbsAC sp).Call} {es : List (AC.Em sp)} {A' : State sp.n} {x : Node}
@@ -204,9 +184,9 @@ theorem acSelect_candidate {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Ψ : 
   · unfold Confirmation.optimisticSelect at hs
     dsimp only at hs
     split at hs
-    · exact ⟨_, (deepest_prop hs).1⟩
+    · exact ⟨_, (Confirmation.deepest_mem hs).1⟩
     · cases hs
-  · exact ⟨_, hf ▸ (deepest_prop hg).1⟩
+  · exact ⟨_, hf ▸ (Confirmation.deepest_mem hg).1⟩
 
 /-- A selection of a logged AC entry is a confirmed event of the entry. -/
 theorem confirmedEvent_of_acSelect {y : V} {k p : Nat}
@@ -258,7 +238,7 @@ theorem recordCover_write (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
     exact Option.some.inj (hX'.symm.trans hY')
   have hpath := extends_of_run_in_store hv hnc hok hsub (runExtends_trans hxa hcur.1) hcur.2
   have hx' : x = ⟨B'.root, x.status⟩ := by rw [hBr']
-  refine extends_erase (extends_transport_between (fun Z hZ i h1 _ => ?_) hpath)
+  refine extends_erase_map (extends_transport_between (fun Z hZ i h1 _ => ?_) hpath)
   rw [hx'] at h1
   obtain ⟨C, hC, hCr, hBC⟩ := anc_of_extends (Φ := ⟨st.tree, st.F, ∅⟩) hinj hB' h1
   obtain rfl : C = Z := hinj hC hZ hCr

@@ -98,57 +98,6 @@ open Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-open Classical in
-/-- An optimistic writer may use a same-event HEAD, before the voting deadline. -/
-private theorem optimistic_writer_cast' {r : (epbsSystem ep V).Run}
-    {T b₀ b₁ z : Time}
-    (hv : (epbsSystem ep V).Valid r) (hout : OutagePolicy r T b₀ b₁)
-    (hz : z ≤ r.2.horizon)
-    {l : Lock} {n : Nat} {y : V} {i : Nat} {q : Tally (Fintype.card V)} {x : Node}
-    (hw : WrittenBy r l n y i q x) (hk : q.kind = .optimistic) :
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
-    let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
-    let R := (r.2.point.retain z).readyAt c z
-    max 0 (z - η) ≤ 4 * r.1.ΔAC * q.slot →
-    4 * r.1.ΔAC * q.slot ≤ z → evtTime r i ≤ z →
-    ∃ a ∈ q.heads.support, ∃ j ≤ i, a.slot = q.slot ∧ r.2.key a.signer ∈ R ∧
-      EmittedAt r a j ∧ RunExtends r l.target a.target := by
-  intro η c R hstart hvote htime_le
-  let sp := Family.params (Reads.atCut r y i)
-  obtain ⟨_, hi, hy, hq, _, pool, hconfirm, hlx⟩ := writtenBy_iff.mp hw
-  obtain ⟨_, join, veto, hselect⟩ := (Compat.confirms_iff.mp hconfirm).resolve_left
-    (fun h => by rw [hk] at h; cases h.1)
-  let D := {q.heads with held := q.heads.support}
-  let K := r.2.sel (.c1 q.slot)
-  let B := K.filter fun k => r.2.key k ∈
-    ((r.2.point.retain z).awakeIn (max 0 (z - η)) z \ R) ∪ r.2.point.faultyAt z
-  have hcard := hv.selValid (.c1 q.slot)
-  change K.card = min ep.headSeats (Fintype.card V) at hcard
-  have hne : K.Nonempty := Finset.card_pos.mp
-    (hcard ▸ lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩))
-  have counts : 2 * B.card < K.card := (outage_signer_counts_in_slot hout q.slot z hz hne
-    ⟨le_rfl, lt_add_of_pos_right _ (Int.mul_pos (by decide) r.1.ΔAC_pos)⟩ ⟨hstart, hvote⟩).2
-  have hquorum := Confirmation.actual_quorum_of_optimisticSelect hselect
-    (.refl : Extends q.frame x x)
-  have hseats : K.card = sp.committeeSize := hcard.trans (min_comm ..)
-  change 3 * sp.committeeSize ≤ 4 * (Confirmation.actual q.frame D x).card at hquorum
-  have outside : ∃ k ∈ Confirmation.actual q.frame D x, k ∉ B := by
-    by_contra! h
-    have hs := Finset.card_le_card h
-    omega
-  obtain ⟨k, hk, hkB⟩ := outside
-  obtain ⟨a, ha, rfl, hxa, _⟩ := Compat.mem_actual hk
-  have backed b (hb : b ∈ D.held) :
-      b.slot = q.slot ∧ (Reads.atCut r y (i + 1)).node.ac.heads.counts b := by
-    obtain ⟨hs, u, hu⟩ := readPooled_iff.mp pool b (Finset.mem_union_right _ hb)
-    exact ⟨hs, Or.inl (List.mem_map.mpr ⟨(b, u), hu, rfl⟩)⟩
-  obtain ⟨parts, emits⟩ := outage_declaration_signers hv hi backed hstart htime_le
-  have hR := ((Finset.mem_filter.mp
-    ((Finset.mem_union.mp (parts (Finset.mem_image_of_mem _ ha))).resolve_right hkB)).2)
-  obtain ⟨j, hj, hE⟩ := emits a ha hkB
-  exact ⟨a, ha, j, Nat.le_of_lt_succ hj, (backed a ha).1, hR, hE,
-    hlx.trans (runExtends_of_tally hv hi hy hq hxa)⟩
-
 /-- A writer's tally lies in its own slot's first six `Δ`. -/
 private theorem writer_window' {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {l : Lock} {n j : Nat} {y : V} {q : Tally (Fintype.card V)} {x : Node}
@@ -204,10 +153,12 @@ private theorem written_fast_supporter {r : (epbsSystem ep V).Run}
     have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
     nlinarith
   rcases Compat.confirms_iff.mp hconfirm with ⟨hk, _⟩ | ⟨hk, _⟩
-  · obtain ⟨_, _, j, hj, _, _, hE, path⟩ := outage_regular_fast_writer_cast hv hout hz hw hfast
+  · obtain ⟨_, _, j, hj, _, _, hE, path⟩ :=
+      outage_regular_fast_writer_cast hv hout hz hw hfast
       hk (hf hk) hstart (regular hk) le_rfl
     exact ⟨_, j, hj.le, fun _ => hj, hE, path⟩
-  · obtain ⟨_, _, j, hj, _, _, hE, path⟩ := optimistic_writer_cast' hv hout hz hw hk hstart start
+  · obtain ⟨_, _, j, hj, _, _, hE, path⟩ :=
+      outage_optimistic_writer_cast_before_deadline hv hout hz hw hk hstart start
       le_rfl
     exact ⟨_, j, hj, (fun h => by rw [hk] at h; cases h), hE, path⟩
 

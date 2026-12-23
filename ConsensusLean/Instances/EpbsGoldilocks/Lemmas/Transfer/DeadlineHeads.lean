@@ -38,6 +38,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -99,7 +100,7 @@ theorem deadline_heads_agree_of_net {V : Type} [Fintype V] [DecidableEq V]
   classical
   have hv := hHealthy.clean.1
   have hΔ := r.1.ΔAC_pos
-  have hi : evtTime r i = slotStart r Q.slot := Family.evtTime_of hQ.1.1
+  have hi : evtTime r i = slotStart r Q.slot := evtTime_of_getElem hQ.1.1
   have hiz : evtTime r i ≤ z := by linarith
   have hip : IsCall r (r.2.key Q.proposer) i := proposal_isCall hQ.1 (by omega)
   obtain ⟨⟨-, hj, e, he, -⟩, hjt, -, -⟩ := head_cast_sends hv hq hh
@@ -293,7 +294,7 @@ theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   have he : r.2.events[i]? = some (.tick w t) := by simpa only [hQk] using hQ.1.1
   have hi := (List.getElem?_eq_some_iff.mp he).1
   have hti : r.2.cutTime i ≤ slotStart r Q.slot :=
-    (cutTime_le hv (Nat.le_succ i) hi).trans_eq (Family.evtTime_of hQ.1.1)
+    (cutTime_le hv (Nat.le_succ i) hi).trans_eq (evtTime_of_getElem hQ.1.1)
   have hstart : slotStart r Q.slot = slotStart r k + 4 * r.1.ΔAC := by
     rw [hQk]; simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hEmitTime : ∀ c e, EmittedAt r c e → c.slot = k →

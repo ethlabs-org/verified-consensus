@@ -29,6 +29,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # An optimistic writer's three-quarter set covers a later read of its own slot
 
@@ -50,20 +51,6 @@ variable {rh : Nat}
 open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- Refined paths of the erased frame are paths of the raw frame (as
-`SleepyRows/AnchorCompare.lean`'s `extends_raw_of_erase`). -/
-private theorem extends_raw_of_erase' {n : Nat} {Φ : Frame n} {x y : Node}
-    (hxy : Extends (eraseFrame Φ) x y) : Extends Φ x y := by
-  induction hxy with
-  | refl => exact .refl
-  | tail _ he ih =>
-    refine ih.tail ?_
-    obtain ⟨_, ⟨B, hB, rfl⟩, hr, hc⟩ := he
-    refine ⟨B, hB, hr, ?_⟩
-    rcases hc with hc | ⟨hp, _, ⟨C, hC, rfl⟩, hCr, hbind⟩
-    · exact Or.inl hc
-    · exact Or.inr ⟨hp, C, hC, hCr, hbind⟩
 
 open Classical in
 /-- **The optimistic writer's three-quarter set is a carried cover at a later read of its
@@ -141,7 +128,7 @@ theorem optimistic_cover_at_read (clean : CleanRun r) {y : V} {e p k : Nat} (hek
     have hT' : T' ∈ Φ.tree := hTΦ
     have hZr : T'.root = b.target.root := hB₁r
     have hsup : b ∈ W.support := by
-      refine mem_headView_top_support.mpr ⟨⟨u, hbk, hbm⟩, headStamp_lt_iff_parts.mpr
+      refine mem_headView_top_support.mpr ⟨⟨u, hbk, hbm⟩, AC.headStamp_lt_iff.mpr
         ⟨⟨T', hT', hZr, hB₁s, hB₁p⟩, ?_, fun hf => ?_⟩⟩
       · rcases hB₂ with hB₂ | hB₂
         · exact ⟨B₂, u₂, Family.blocks_persist hv y (Nat.succ_le_of_lt hek) hB₂, hB₂r,
@@ -155,7 +142,7 @@ theorem optimistic_cover_at_read (clean : CleanRun r) {y : V} {e p k : Nat} (hek
         · exact ⟨B₃, w₃, Family.blocks_persist hv y (Nat.succ_le_of_lt hek) hB₃, hB₃r, hbind⟩
         · exact ⟨eraseBlock B₃, w₃, Family.blocks_persist hv y (Nat.succ_le_of_lt hek) hB₃,
             hB₃r, hbind⟩
-    exact ⟨b, (Finset.mem_filter.mp hsup).1, rfl, hsup, extends_raw_of_erase' h2, u, hu, hbm⟩
+    exact ⟨b, (Finset.mem_filter.mp hsup).1, rfl, hsup, extends_of_eraseFrame h2, u, hu, hbm⟩
   -- seats
   have seatedK : ∀ (v : HeadVote (Fintype.card V)) u j',
       (v, u) ∈ (Reads.atCut r y j').node.ac.heads →

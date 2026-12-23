@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The update window of a ready read cut
 
@@ -62,8 +63,8 @@ theorem readWindow_of_readyCut (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
     intro g t hg ht
     by_contra hn
     have hgl : g < r.2.events.length := (List.getElem?_eq_some_iff.mp hg).1
-    have := Family.evtTime_le_evtTime hv (show k - 1 ≤ g by omega) hgl
-    rw [Family.evtTime_of he₀, Family.evtTime_of hg, he₀T] at this
+    have := evtTime_mono hv (show k - 1 ≤ g by omega) hgl
+    rw [evtTime_of_getElem he₀, evtTime_of_getElem hg, he₀T] at this
     exact absurd this (not_le.mpr ht)
   -- the window of `T`
   have h4 : (0 : Int) < 4 * r.1.ΔAC := by linarith
@@ -147,8 +148,8 @@ theorem readWindow_of_readyCut (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
   · have := hno j hgj hj e he hn; linarith
   · have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
     have hg'l : g' < r.2.events.length := (List.getElem?_eq_some_iff.mp hg').1
-    have := Family.evtTime_le_evtTime hv hjg hg'l
-    rw [Family.evtTime_of he, Family.evtTime_of hg'] at this
+    have := evtTime_mono hv hjg hg'l
+    rw [evtTime_of_getElem he, evtTime_of_getElem hg'] at this
     change e.time ≤ updateTime r (m - 1) at this
     linarith
 

@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # FULL payload readiness at logged calls -/
 
@@ -18,9 +19,6 @@ namespace Consensus.EpbsGoldilocks
 open Family Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-private theorem eraseBlock_root_eq {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
 
 /-- A logged pre-state's locks name blocks held by the replayed store. AC calls add
 only targets rooted in their frame, and the intervening FG entries grow the store. -/
@@ -48,7 +46,7 @@ theorem entry_lock_held (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat) :
           ∃ Y ∈ (fgBeforeCall r y j (p + 1)).tree, Y.root = X.root := by
         rw [hf]
         rintro _ ⟨Q, hQ, rfl⟩
-        exact ⟨Q, hmono hQ.1, (eraseBlock_root_eq Q).symm⟩
+        exact ⟨Q, hmono hQ.1, (eraseBlock_root Q).symm⟩
       have hFt : (eraseFrame ℓ.frame).F ∈ (eraseFrame ℓ.frame).tree := hf ▸ AC.erase_F_mem hr
       have h := AC.step_targets (t := evtTime r j)
         (R := fun ρ => ∃ Y ∈ (fgBeforeCall r y j (p + 1)).tree,
@@ -56,13 +54,6 @@ theorem entry_lock_held (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat) :
         (fun l hl => let ⟨X, hX, hXr⟩ := hpre l hl; ⟨X, hmono hX, hXr⟩) self ℓ.call
       rw [hstep] at h
       exact h l hl
-
-/-- Readiness persists when the envelope and sample pools grow. -/
-theorem readyPayload_mono {n : Nat} {C : Beacon n} {A B : State n}
-    (h : ReadyPayload C A.holds A.sampled id) (he : ∀ x ∈ A.envelopes, x ∈ B.envelopes)
-    (ho : ∀ x ∈ A.observations, x ∈ B.observations) : ReadyPayload C B.holds B.sampled id :=
-  let ⟨P, ⟨u, hu⟩, hb, ⟨w, hw⟩⟩ := h
-  ⟨P, ⟨u, he _ hu⟩, hb, ⟨w, ho _ hw⟩⟩
 
 /-- **A FULL edge of the store replayed to a logged call has its payload ready in the call's
 pre-state.** A child stored at the start of the event had its parent's payload ready there
@@ -116,7 +107,7 @@ theorem readyPayload_erase {n : Nat} {B : Beacon n} {A : State n}
     (h : ReadyPayload B A.holds A.sampled id) :
     ReadyPayload (eraseBlock B) (eraseState A).holds (eraseState A).sampled id := by
   obtain ⟨P, h1, ⟨b1, b2, b3, b4⟩, h3⟩ := h
-  exact ⟨P, h1, ⟨b1, b2, b3.trans (eraseBlock_root_eq B).symm, b4⟩, h3⟩
+  exact ⟨P, h1, ⟨b1, b2, b3.trans (eraseBlock_root B).symm, b4⟩, h3⟩
 
 /-- A FULL node of the call frame with a refined descendant leaves by a FULL edge of the
 replayed store, so its payload is ready in the call's pre-state (`precall_full_ready`). -/

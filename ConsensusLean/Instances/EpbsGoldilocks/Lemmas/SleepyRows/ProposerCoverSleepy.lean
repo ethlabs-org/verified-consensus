@@ -30,6 +30,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
 
 /-! # The proposer's walk cover of a node, in a Sleepy run
 
@@ -49,32 +52,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-private theorem eraseBlock_root_eq {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
-
-private theorem mem_held_top' {n : Nat} {A : State n} {Φ : Frame n} {s : Nat}
-    {v : HeadVote n} :
-    v ∈ (A.headView Φ s ⊤).held ↔ ∃ t, (v, t) ∈ A.heads ∧ v.slot = s := by
-  classical
-  unfold State.headView Pool.read
-  simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
-  constructor
-  · rintro ⟨⟨v', t⟩, ⟨hm, hs, -⟩, rfl⟩
-    exact ⟨t, hm, hs⟩
-  · rintro ⟨t, hm, hs⟩
-    exact ⟨(v, t), ⟨hm, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩
-
-private theorem support_top' {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
-    {a : HeadVote n} (h : a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support) :
-    a ∈ (A.headView Φ s ⊤).support := by
-  classical
-  unfold State.headView Pool.read at h ⊢
-  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter,
-    decide_eq_true_eq] at h ⊢
-  obtain ⟨⟨x, ⟨hx, hs, -⟩, rfl⟩, hres⟩ := h
-  exact ⟨⟨x, ⟨hx, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩,
-    lt_of_lt_of_le hres le_top⟩
 
 open Classical in
 open Family in
@@ -145,7 +122,7 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
   have hcuti : HonestCut r y i := ⟨hil.le, fun hf => hyi (r.2.point.faultyAt_mono hcutle hf)⟩
   have hrs : ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
     intro k hk hR
-    have h1 := ready_restart_le hv hready hR (Family.evtTime_le_evtTime hv hk hil)
+    have h1 := ready_restart_le hv hready hR (evtTime_mono hv hk hil)
     have h2 : max 0 (evtTime r i - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * s :=
       max_le hs0 (by rw [hti, htS]; linarith)
     exact h1.trans h2
@@ -178,7 +155,7 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     obtain ⟨X, ⟨X', hX', rfl⟩, hXr⟩ := hxi
     obtain ⟨-, -, -, hanch⟩ := rawFrame_wellFormed r y i
     exact runExtends_of_honestCut hv hcuti
-      (hanch x ⟨X', hX', (eraseBlock_root_eq X').symm.trans hXr⟩)
+      (hanch x ⟨X', hX', (eraseBlock_root X').symm.trans hXr⟩)
   -- a slot-`s` honest HEAD is pooled at the cut before the proposal
   have pooled : ∀ (a : HeadVote (Fintype.card V)) j, EmittedAt r a j → a.slot = s →
       r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime i) →
@@ -251,7 +228,7 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
       exact ⟨T, hTH, hTr, store_tree_mono_le (Nat.zero_le i) hil.le h0', 0, by rw [htS]; linarith,
         Family.blocks_persist hv y (Nat.zero_le i) hu⟩
     obtain ⟨hacc, -⟩ := Family.new_block hv z hn h1
-    have hkj : evtTime r k ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+    have hkj : evtTime r k ≤ evtTime r j := evtTime_mono hv (by omega) hjl
     have hzk : r.2.point.HonestAt z (evtTime r k) := fun hf => hzj (r.2.faultyAt_mono hkj hf)
     have hk0 : 0 ≤ evtTime r k := hl.cutTime_mono 0 (k + 1) (Nat.zero_le _)
       (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hk) hjl))
@@ -285,7 +262,7 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     have hDT : eraseBlock D = T := honestBlocks_root_inj hclean hD'.1 hTH (hB'r.trans hTr.symm)
     rw [hDT] at hPb
     obtain ⟨k, hk, hsk⟩ := Family.envelope_admitted hv z hP
-    have hkj : evtTime r k ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+    have hkj : evtTime r k ≤ evtTime r j := evtTime_mono hv (by omega) hjl
     have hzk : r.2.point.HonestAt z (evtTime r k) := fun hf => hzj (r.2.faultyAt_mono hkj hf)
     have hk0 : 0 ≤ evtTime r k := hl.cutTime_mono 0 (k + 1) (Nat.zero_le _)
       (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hk) hjl))
@@ -318,22 +295,22 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     obtain ⟨T, hTH, hTr, hTi, ub, hub, hbk⟩ := target a j hE has hxa
     have hTΦi := target_frame hclean hcuti hTi hTr (hFxR.trans hxa)
     have hTΦ : eraseBlock T ∈ Φ.tree := by rw [hΦi]; exact ⟨T, hTΦi, rfl⟩
-    have hTr' : (eraseBlock T).root = a.target.root := (eraseBlock_root_eq T).trans hTr
+    have hTr' : (eraseBlock T).root = a.target.root := (eraseBlock_root T).trans hTr
     have hsh := emitted_target_slot r hclean hE hTH hTr
     have hsup := honest_votes_in_early_view (A := A) (Φ := Φ) (s := s) (c := t + 1) has
       ⟨u, by linarith, hrecH _ hm⟩ ⟨eraseBlock T, hTΦ, hTr', hsh.1, hsh.2⟩
       ⟨eraseBlock (eraseBlock T), ub, List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩,
-        (eraseBlock_root_eq _).trans hTr', by linarith⟩
+        (eraseBlock_root _).trans hTr', by linarith⟩
       (fun hfull => by
         obtain ⟨P, p, hP, hp, hPb⟩ := envel a j hE has hfull T hTH hTr
         refine ⟨P, p, eraseBlock (eraseBlock T), ub, hrecE _ hP, by linarith,
-          List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩, (eraseBlock_root_eq _).trans hTr', ?_⟩
+          List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩, (eraseBlock_root _).trans hTr', ?_⟩
         obtain ⟨h1, h2, h3, h4⟩ := hPb
-        exact ⟨h1, h2, h3.trans ((eraseBlock_root_eq _).trans (eraseBlock_root_eq T)).symm, h4⟩)
-    have htop := support_top' hsup
+        exact ⟨h1, h2, h3.trans ((eraseBlock_root _).trans (eraseBlock_root T)).symm, h4⟩)
+    have htop := support_top hsup
     rw [hV]
     refine ⟨?_, htop, eraseBlock T, hTΦ, hTr'⟩
-    exact mem_held_top'.mpr ⟨u, hrecH _ hm, has⟩
+    exact held_top_iff.mpr ⟨u, hrecH _ hm, has⟩
   -- the cover: equivocators, supported extenders, and honest signers whose ballots extend `x`
   have hcut1 : r.2.cutTime (i + 1) = t := by
     have h : r.2.cutTime (i + 1) = evtTime r i := rfl
@@ -352,7 +329,7 @@ theorem proposerStatusCover_of_sleepy (hrun : RunSleepy r)
     obtain ⟨a, haW, rfl⟩ := Finset.mem_image.mp hkP
     have haW' := haW
     rw [hV] at haW'
-    obtain ⟨u, hu, has⟩ := mem_held_top'.mp haW'
+    obtain ⟨u, hu, has⟩ := held_top_iff.mp haW'
     obtain ⟨j, -, hj⟩ := pool_ballot_emitted hv (Nat.succ_le_of_lt hil)
       (proposalRead_heads_after hv hC _ hu) (fun hf => hkh (hcut1 ▸ hf))
     have hxa := hkx a haW rfl

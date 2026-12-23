@@ -94,20 +94,6 @@ private theorem honest_optimistic_supporter (hv : (epbsSystem ep V).Valid r) {s 
     (fun hf => hkh (r.2.point.faultyAt_mono hτ hf))
   exact ⟨a, ha, ja, he, hasl.trans hqs, hkh, hSseats hkS⟩
 
-/-- A node refining-below another, read at an honest block of its root, gives an honest block of
-the other's root above it. -/
-private theorem honest_anc_of_runExtends (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
-    {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
-    ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hxr.symm
-  rw [hxe] at hE
-  exact anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
-
 open Classical in
 /-- **The lock writer's honest supporter** for a slot-`s` lock held at an honest cut before
 `ts(s + 1)`: its writing read is optimistic, and an honest seated supporter `a` of slot `s`
@@ -163,7 +149,7 @@ private theorem proposerF_honest (hv : (epbsSystem ep V).Valid r) {i : Nat}
   obtain ⟨pp, e, he, -⟩ := proposal_call_logged hQ.1 hpos
   have hpp := (List.getElem?_eq_some_iff.mp he).1
   have hil : i < r.2.events.length := (isCall_of_log_index hpp).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
   have hyc : r.2.point.HonestAt (r.2.key Q.proposer) (r.2.cutTime i) := fun hf =>
@@ -195,7 +181,7 @@ theorem prevSlotLock_F_of_nodeFloor (hv : (epbsSystem ep V).Valid r)
     rcases nodesComparable_iff.mp (nodesComparable_of_common hv hnc hFa hla) with hFl | hlF
     · left
       intro D' hD' hD'r
-      obtain ⟨D'', hD'', hD''r, hFD'⟩ := honest_anc_of_runExtends hv hnc hFH rfl hFl
+      obtain ⟨D'', hD'', hD''r, hFD'⟩ := anc_of_runExtends hv hnc hFH rfl hFl
       obtain rfl : D'' = D' := (heldBlocks_coherent hv hnc).1 (honestBlocks_subset_held hD'')
         (honestBlocks_subset_held hD') (hD''r.trans hD'r.symm)
       exact hFD'
@@ -262,7 +248,7 @@ theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat
     have h1 := hsm (show s₀ ≤ s by omega)
     change slotStart r s₀ ≤ 4 * r.1.ΔAC * s at h1
     linarith only [h1, hg, le_max_left g 0, hΔ]
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hz : evtTime r i ≤ b := by
     rw [hit]; have := hsm (show Q.slot ≤ N by omega); linarith only [this, hNb, hΔ]
   have hFk := committeeHonestHalf_of_healthy_gst hv hHl hgs

@@ -21,6 +21,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Honest casts two slots after a FULL candidate are above it
 
@@ -127,7 +128,7 @@ theorem nextCast_above_full (hv : (epbsSystem ep V).Valid r)
       b.slot + 1 ≤ c.slot → RunExtends r ⟨b.root, .full⟩ c.target := by
     intro c jc hjc hc hch hcs hlo
     have hsl : c.slot ≤ b.slot + 2 := emittedAt_slot_le hv hc
-      ((Family.evtTime_le_evtTime hv hjc.le hjl).trans_lt (by push_cast at hjhi ⊢; linarith))
+      ((evtTime_mono hv hjc.le hjl).trans_lt (by push_cast at hjhi ⊢; linarith))
     rcases (by omega : c.slot = b.slot + 1 ∨ c.slot = b.slot + 2) with h | h
     · exact promptBallot_runExtends hv hPH hH hc h hch
     · exact IH c jc hjc hc hch hcs h
@@ -186,7 +187,7 @@ theorem nextCast_above_full (hv : (epbsSystem ep V).Valid r)
   obtain ⟨m, hml, -, hmt, hR⟩ := payload_ready_of_envelope hv hD.reset.net hPR
     (by linarith) hvE ⟨hjl', List.ne_nil_of_mem he⟩ hjz
     (fun j' hj' hrst => by
-      have hjk : evtTime r j' ≤ evtTime r j := Family.evtTime_le_evtTime hv hj' hjl
+      have hjk : evtTime r j' ≤ evtTime r j := evtTime_mono hv hj' hjl
       have hre := hD.reset.restart v j' (hhonE _ hjk) hrst (hjk.trans hjz)
       have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0
       linarith)

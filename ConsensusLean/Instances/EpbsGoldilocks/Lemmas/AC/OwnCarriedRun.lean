@@ -13,6 +13,7 @@ import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 /-! # What a node releases carries AC messages it has seen
 
@@ -73,7 +74,7 @@ theorem JQ.record {Rev S : List (protoOf (epbsFamily ep) r.1).Object}
       fun x hx => (List.mem_append.mp hx).elim
         (fun hx => (h.wq.rel x hx).mono (List.subset_append_left _ _))
         (fun hx => (List.mem_singleton.mp hx) ▸ hcS)
-  have hs := seen_recordOwn L c ds
+  have hs := FGProjection.Calls.seen_recordOwn L c ds
   have ht : (Family.recordOwn L c ds).time = L.time := (Prod.mk.inj (recordOwn_key_time L c ds)).2
   refine ⟨hw.recordOwn hcS ds, h.cq.recordOwn c ds, fun O hO => ?_⟩
   rcases List.mem_append.mp hO with hO | hO
@@ -100,7 +101,7 @@ theorem releaseAll_jq (nd : Model.Node (protoOf (epbsFamily ep) r.1))
     unfold releaseAll
     split
     · have h1 := h.record c (digests r.2.hash c) (hcs c List.mem_cons_self)
-      have hs := seen_recordOwn nd.st c (digests r.2.hash c)
+      have hs := FGProjection.Calls.seen_recordOwn nd.st c (digests r.2.hash c)
       have ht : (Family.recordOwn nd.st c (digests r.2.hash c)).time = nd.st.time :=
         (Prod.mk.inj (recordOwn_key_time nd.st c _)).2
       obtain ⟨h2, h3⟩ := ih ⟨(protoOf (epbsFamily ep) r.1).recordOwn nd.st c
@@ -323,47 +324,6 @@ section Duty
 
 variable {p : Model.Public}
 
-theorem seen_process (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (Family.process L o ds).seen := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := fun U : Local ep p => L.seen ⊆ U.seen) _ _ (fun _ h => h) ?_
-  intro U hU x _ y hy
-  exact seen_retry _ _ (by rw [seen_release]; exact seen_ingest U x ds (hU hy))
-
-theorem seen_act (L : Local ep p) (d : Duty) : L.seen ⊆ (act L d).1.seen := by
-  classical
-  cases d with
-  | receive t =>
-    have : (act L (.receive t)).1.seen = (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)).seen := rfl
-    rw [this]
-    refine List.foldlRecOn (motive := fun U : Local ep p => L.seen ⊆ U.seen) _ _
-      (fun _ h => h) ?_
-    intro U hU e _ y hy
-    exact seen_process U e.1 e.2 (hU hy)
-  | tick t =>
-    have : (act L (.tick t)).1.seen = L.seen := rfl
-    rw [this]
-  | release =>
-    have : (act L .release).1.seen = (Family.release L).seen := rfl
-    rw [this, seen_release]
-  | retry =>
-    have : (act L .retry).1.seen = (Family.retry L.pending.length L).seen := rfl
-    rw [this]; exact seen_retry _ _
-  | propose s =>
-    have : (act L (.propose s)).1.seen = L.seen := by simp only [Family.act]; split <;> rfl
-    rw [this]
-  | offer s =>
-    have : (act L (.offer s)).1.seen = L.seen := by simp only [Family.act]; split <;> rfl
-    rw [this]
-  | attest =>
-    have : (act L .attest).1.seen = L.seen := by
-      simp only [Family.act]
-      split; · rfl
-      split; · rfl
-      split <;> rfl
-    rw [this]
-
 end Duty
 
 section DutyRun
@@ -413,7 +373,7 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
       cases d with
       | receive t => exact hrec t rfl
       | _ => exact le_rfl
-    have hseen := seen_act nd.st d
+    have hseen := FGProjection.Calls.seen_act nd.st d
     have hA : JQ r v W0 Rev nd.seen (actSplit nd.st d).1 (actSplit nd.st d).2
         (Family.act nd.st d).1 :=
       ⟨h.wq.act d, h.cq.act d htick hrec hprop hcar, fun O hO =>

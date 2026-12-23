@@ -4,6 +4,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Exact replay of logged AC calls -/
 
@@ -93,11 +95,6 @@ private theorem ingestLog_replay (L : Local ep p) (o : Wire.Object p.n)
       · intro e he; cases he
     · intro e he; cases he
 
-private theorem release_time (L : Local ep p) : (release L).time = L.time := by
-  unfold Family.release
-  dsimp only
-  split <;> rfl
-
 private theorem retryLog_replay (k : Nat) (L : Local ep p) :
     (retryLog k L).1.time = L.time ∧ ∀ e ∈ (retryLog k L).2, Replays L.time e := by
   classical
@@ -120,30 +117,12 @@ private theorem retryLog_replay (k : Nat) (L : Local ep p) :
       · exact ingestLog_replay S x.1 x.2 _ e he
       · exact ht ▸ hr e he
 
-private theorem foldLog_replay {α β γ : Type} (f : β → α → β × List γ) (P : β → Prop)
-    (Q : γ → Prop) (start : β) (h0 : P start) (xs : List α)
-    (hf : ∀ b a, a ∈ xs → P b → P (f b a).1 ∧ ∀ g ∈ (f b a).2, Q g) :
-    P (foldLog f start xs).1 ∧ ∀ g ∈ (foldLog f start xs).2, Q g := by
-  unfold foldLog
-  suffices ∀ (r : β × List γ), P r.1 → (∀ g ∈ r.2, Q g) →
-      P (xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) r).1 ∧
-      ∀ g ∈ (xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) r).2, Q g
-    from this (start, []) h0 (fun _ h => by cases h)
-  induction xs with
-  | nil => exact fun r h1 h2 => ⟨h1, h2⟩
-  | cons a xs ih =>
-    intro r h1 h2
-    rw [List.foldl_cons]
-    obtain ⟨h3, h4⟩ := hf r.1 a List.mem_cons_self h1
-    exact ih (fun b a ha => hf b a (List.mem_cons_of_mem _ ha)) _ h3
-      fun g hg => (List.mem_append.mp hg).elim (h2 g) (h4 g)
-
 private theorem processLog_replay (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (origin : Origin p.n) :
     (processLog L o ds origin).1.time = L.time ∧
       ∀ e ∈ (processLog L o ds origin).2, Replays L.time e := by
   unfold processLog
-  refine foldLog_replay _ (fun u : Local ep p => u.time = L.time) (Replays L.time)
+  refine CallLog.foldLog_replay _ (fun u : Local ep p => u.time = L.time) (Replays L.time)
     (noteProposals L o.parts ds) rfl _ ?_
   intro u x _ hu
   let a := ingestLog u x ds origin
@@ -185,7 +164,7 @@ private theorem actLog_replay (L : Local ep p) (d : Duty) {t : Time}
   | retry => exact ht nofun ▸ (retryLog_replay _ L).2 e he
   | receive u =>
     obtain rfl := hd u (Or.inr rfl)
-    exact (foldLog_replay _ (fun w : Local ep p => w.time = u) (Replays u)
+    exact (CallLog.foldLog_replay _ (fun w : Local ep p => w.time = u) (Replays u)
       {L with time := u, inbox := []} rfl _ (fun w x _ hw =>
         hw ▸ processLog_replay w x.1 x.2 _)).2 e he
   | tick u =>
@@ -284,7 +263,7 @@ private theorem runDutiesLog_replay (y : V) (nd : EngineNode ep r.1) (ds : List 
     (runDutiesLog r.2 y nd ds).1.1.st.time = t ∧
       ∀ e ∈ (runDutiesLog r.2 y nd ds).2, Replays t e := by
   unfold runDutiesLog
-  exact foldLog_replay _ (fun b : EngineNode ep r.1 × List _ => b.1.st.time = t)
+  exact CallLog.foldLog_replay _ (fun b : EngineNode ep r.1 × List _ => b.1.st.time = t)
     (Replays t) (nd, []) ht ds
     (fun b d hdm hb => dutyStepLog_replay r y b.1 d (hd d hdm) (Or.inl hb))
 

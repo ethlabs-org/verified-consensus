@@ -39,6 +39,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -166,7 +168,7 @@ theorem healed_writer_in_score_window (hv : (epbsSystem ep V).Valid r)
           cases ev <;> simp only [h] at hen <;> split_ifs at hen with hy
           all_goals first | exact hy.symm | simp at hen
       have hbefore := before e hek ev hev hnode
-      rw [← evtTime_of hev] at hbefore
+      rw [← evtTime_of_getElem hev] at hbefore
       obtain ⟨w, hw, hkind, hslot, _⟩ := hr
       have hw' : w ∈ Reads.talliesAt r y e :=
         (mem_talliesAt_iff hv).mpr ⟨p, en, hen, by rwa [tallyDelta_eq]⟩
@@ -468,7 +470,7 @@ theorem prebase_lock_below_opening (clean : CleanRun r) {B : Beacon (Fintype.car
         with h' | h' <;> exact h'.2.1) hBD
     have hs := hBC.trans (store_slot_le clean.1 y hi le_rfl hC)
     have h0 : 0 ≤ evtTime r i := (clean.1.in_horizon _ (List.getElem_mem hi)).1.trans_eq
-      (Family.evtTime_of (List.getElem?_eq_getElem hi)).symm
+      (evtTime_of_getElem (List.getElem?_eq_getElem hi)).symm
     exact (not_le_of_gt early) ((ProtocolBlocks.ts_le_iff_le_slot
       (Family.params (Reads.atCut r y (i + 1))) h0 (B.slot : Int)).mpr (by exact_mod_cast hs))
   · exact h
@@ -540,22 +542,8 @@ theorem confirmed_forward_of_comparable_writes (hclean : CleanRun r) {y : V} {j 
   · exact Or.inr (runExtends_of_honestCut hclean.1 hj (h ▸ .refl))
   · exact Or.inl (runExtends_of_honestCut hclean.1 hj h)
 
-/-- The finalized floor can only advance for one reader. A source already
-covered by that floor stays covered, without a new record or live lock. -/
-theorem floor_coverage_mono (hclean : CleanRun r) {y : V} {j k : Nat}
-    (hjk : j ≤ k) (hk : HonestCut r y k) {x : Node}
-    (hx : RunExtends r x ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩) :
-    RunExtends r x ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ := by
-  let F := (Reads.atCut r y j).node.fg.F
-  have hsub := store_subset_honestBlocks hclean.1 hk.1 hk.2
-  have hF : F ∈ (Reads.atCut r y k).node.fg.tree :=
-    Family.fg_blocks_mono hclean.1 y hjk
-      (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y j)).2.2.2
-  exact runExtends_trans hx (runExtends_pending_of_anc (honestChildBinds hclean.1 hclean.2)
-    (hsub hF) ((Family.F_anc_le hclean.1 y hjk).mono hsub) .pending)
-
 /-- A drain at `u` gives `max g 0 + 10Δ < ts u` (the drained slot is `2k + 8` past the GST's). -/
-private theorem gst_margin_of_drained {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) :
+theorem gst_margin_of_drained {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) :
     max g 0 + 10 * r.1.ΔAC < slotStart r u := by
   have hΔ := r.1.ΔAC_pos
   have hgk := gstSlot_add_le_of_drained hD

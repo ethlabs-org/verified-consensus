@@ -13,6 +13,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The read facts of an optimistic beacon read
 
@@ -49,7 +50,7 @@ private theorem cutTime_endCut_le_max (τ : Time) :
   · exact (Nat.findGreatest_of_ne_zero rfl h).trans (le_max_left _ _)
 
 /-- Events before the cut that ends time `u` are at most `u`. -/
-private theorem evtTime_le_of_lt_endCut' (hv : (epbsSystem ep V).Valid r) {u : Time} {j : Nat}
+theorem evtTime_le_of_lt_endCut' (hv : (epbsSystem ep V).Valid r) {u : Time} {j : Nat}
     (h : j < ((epbsSystem ep V).trace r).endCut u) : evtTime r j ≤ u := by
   have hk : ((epbsSystem ep V).trace r).endCut u ≤ r.2.events.length := Nat.findGreatest_le _
   have hne : ((epbsSystem ep V).trace r).endCut u ≠ 0 := by omega
@@ -58,7 +59,7 @@ private theorem evtTime_le_of_lt_endCut' (hv : (epbsSystem ep V).Valid r) {u : T
   obtain ⟨k, hk'⟩ : ∃ k, ((epbsSystem ep V).trace r).endCut u = k + 1 :=
     ⟨_, (Nat.succ_pred_eq_of_pos (by omega)).symm⟩
   rw [hk'] at h hk hle
-  exact (Family.evtTime_le_evtTime hv (Nat.le_of_lt_succ h) (by omega)).trans hle
+  exact (evtTime_mono hv (Nat.le_of_lt_succ h) (by omega)).trans hle
 
 /-- **A reader ready at `t₁` is honest at the cut of every time up to `t₁`.** -/
 theorem readAt_honest {v : V} {t₁ : Time} (hRR : ReadyRead ep r v t₁) {τ : Time} (hτ : τ ≤ t₁) :
@@ -68,7 +69,7 @@ theorem readAt_honest {v : V} {t₁ : Time} (hRR : ReadyRead ep r v t₁) {τ : 
 
 set_option linter.unusedSectionVars false in
 /-- The node's tick and delivery duties at `t` carry no other time. -/
-private theorem duty_time' {t : Time} {d : Duty}
+theorem duty_time {t : Time} {d : Duty}
     (hd : d ∈ (protoOf (epbsFamily ep) r.1).duties t ∨
       d ∈ (protoOf (epbsFamily ep) r.1).deliverDuties t) {u : Time}
     (hu : d = .receive u) : u = t := by
@@ -84,7 +85,7 @@ private theorem duty_time' {t : Time} {d : Duty}
 
 /-- One event keeps the node's clock in `[lo, hi]` when the event's time is there; a tick or
 restart sets the clock, a delivery's receive duty too, after a processing that keeps it. -/
-private theorem time_succ {v : V} {i : Nat} {lo hi : Time}
+theorem time_succ {v : V} {i : Nat} {lo hi : Time}
     (hT : ∀ e, r.2.events[i]? = some e → e.node = v → lo ≤ e.time ∧ e.time ≤ hi)
     (hQ : (lo ≤ (Reads.atCut r v i).time ∧ (Reads.atCut r v i).time ≤ hi) ∨
       ∃ t, r.2.events[i]? = some (.tick v t)) :
@@ -100,7 +101,7 @@ private theorem time_succ {v : V} {i : Nat} {lo hi : Time}
     | receive u =>
       dsimp only at h
       change lo ≤ (Family.act L (.receive u)).1.time ∧ (Family.act L (.receive u)).1.time ≤ hi
-      rw [h, duty_time' hd rfl]
+      rw [h, duty_time hd rfl]
       exact ht
     | _ => dsimp only at h; change lo ≤ (Family.act L _).1.time ∧ _ ≤ hi; rw [h]; exact hL
   have hrec : ∀ (L : Family.Local ep (pubOf r.1)) o ds, Q L → Q (Family.recordOwn L o ds) := by
@@ -164,7 +165,7 @@ private theorem readAt_time (hv : (epbsSystem ep V).Valid r) {v : V} {t₁ t u :
   obtain ⟨kt, hkt⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total v t ht0 ((hu₀.trans hu₁).trans hRR.2.1) hhon hawake)
   have hktl : kt < r.2.events.length := (List.getElem?_eq_some_iff.mp hkt).1
-  have hkte : evtTime r kt = t := Family.evtTime_of hkt
+  have hkte : evtTime r kt = t := evtTime_of_getElem hkt
   have hkk : kt < ((epbsSystem ep V).trace r).endCut u := event_lt_endCut hktl (hkte ▸ hu₀)
   have hbase : t ≤ (Reads.atCut r v (kt + 1)).time ∧ (Reads.atCut r v (kt + 1)).time ≤ u :=
     time_succ (fun e he _ => by
@@ -178,8 +179,8 @@ private theorem readAt_time (hv : (epbsSystem ep V).Valid r) {v : V} {t₁ t u :
       intro hju
       refine time_succ (fun e he _ => ?_) (Or.inl (ih (by omega)))
       have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-      rw [← Family.evtTime_of he]
-      exact ⟨hkte ▸ Family.evtTime_le_evtTime hv (by omega) hjl,
+      rw [← evtTime_of_getElem he]
+      exact ⟨hkte ▸ evtTime_mono hv (by omega) hjl,
         evtTime_le_of_lt_endCut' hv (by omega)⟩
   exact key _ (Nat.succ_le_of_lt hkk) le_rfl
 
@@ -219,7 +220,7 @@ theorem readAt_store_slot (hv : (epbsSystem ep V).Valid r) {v : V} {s : Nat} {u 
   have hb := Family.lockSlot_atCut r hv v
     (i := ((epbsSystem ep V).trace r).endCut u) (Nat.findGreatest_le _) s fun j hj e he _ _ => by
     have := evtTime_le_of_lt_endCut' (u := u) hv hj
-    rw [Family.evtTime_of he] at this
+    rw [evtTime_of_getElem he] at this
     push_cast
     linarith
   exact (AC.lockSlot_iff.mp hb).1
@@ -265,7 +266,7 @@ theorem window_arrivals (hv : (epbsSystem ep V).Valid r)
   obtain ⟨ev, hev, hevt⟩ := hev
   have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
   have htime : r.2.cutTime (i + 1) = u' := by
-    have := Family.evtTime_of hev
+    have := evtTime_of_getElem hev
     rw [hevt] at this
     exact this
   have hvi : r.2.point.HonestAt (r.2.key k) (r.2.cutTime (i + 1)) :=

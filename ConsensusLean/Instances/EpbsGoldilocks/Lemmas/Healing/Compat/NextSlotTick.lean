@@ -36,6 +36,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ProposalReadLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # The next-slot fast carry at a tick's `.attest` duty
 
@@ -57,29 +59,6 @@ open Family
 open FGProjection.RunCuts (HeldBlocks)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- Slots grow along a store ancestry. -/
-private theorem store_slot_le_of_anc' {sp : Goldilocks.AC.ACParams}
-    {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {A Z : Beacon sp.n} (h : st.Anc A Z) : A.slot ≤ Z.slot := by
-  induction h with
-  | refl => exact le_rfl
-  | @tail Y Y' _ hYY' ih =>
-    obtain ⟨hY, hY', hp⟩ := hYY'
-    have := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1.2 Y hY Y' hY' hp
-    omega
-
-private theorem anc_of_runExtends'' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
-    {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
-    ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hxr.symm
-  rw [hxe] at hE
-  exact anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
 
 open Classical in
 /-- **The target of a previous-slot lock is in the proposer's erased read frame**
@@ -155,7 +134,7 @@ theorem lockTarget_in_proposerFrame_of (hv : (epbsSystem ep V).Valid r)
   have hRΦ : R ∈ (Goldilocks.Node.frame L.node).tree := by
     change R ∈ L.node.fg.tree ∧ L.node.fg.Anc L.node.fg.F R
     rw [hfg]; exact ⟨hRst, hFR⟩
-  have hRY := store_slot_le_of_anc' hrY hRYs
+  have hRY := store_slot_le_of_anc hrY hRYs
   refine ⟨eraseBlock R, hlt, ⟨R, hRΦ, rfl⟩, ?_, fun hp => ?_⟩
   · change R.slot < C.slot
     omega
@@ -191,7 +170,7 @@ theorem proposerLocks_comparable_written (hv : (epbsSystem ep V).Valid r)
     change 4 * r.1.ΔAC * (C.slot : Int) = _; rw [hs]
   have he : r.2.events[i]? = some (Model.Event.tick v t) := hP.1
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hti : r.2.cutTime (i + 1) = t := Family.evtTime_of he
+  have hti : r.2.cutTime (i + 1) = t := evtTime_of_getElem he
   have htH : t ≤ r.2.horizon := by
     have h := (show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hil)
     rw [show r.2.events[i] = .tick v t from Option.some.inj
@@ -319,7 +298,7 @@ theorem prevSlotLock_comparable_of_writer (hv : (epbsSystem ep V).Valid r)
     intro a ha D hD hDr
     obtain ⟨-, hax, -⟩ := mem_optimisticSupporters.mp ha
     obtain ⟨X, hXH, hXr⟩ := hR₀
-    obtain ⟨D', hD', hD'r, hXD⟩ := anc_of_runExtends'' hv hnc hXH hXr
+    obtain ⟨D', hD', hD'r, hXD⟩ := anc_of_runExtends hv hnc hXH hXr
       (runExtends_trans hxx' (runExtends_of_tally hv hj₁ hh₁ hq hax))
     obtain rfl : D' = D := (heldBlocks_coherent hv hnc).1 (honestBlocks_subset_held hD')
       (honestBlocks_subset_held hD) (hD'r.trans hDr.symm)
@@ -423,7 +402,7 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hnet := hD.reset.net
   have hcall : IsCall r (r.2.key C.proposer) i := Family.tick_isCall hv hC.1
   have hil : i < r.2.events.length := hcall.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hFk := committeeHonestHalf_of_drained hv hD
   have hgk := gst_le_of_drained hD
   have hk2 := ep.two_le_k
@@ -458,7 +437,7 @@ theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hiz : r.2.cutTime i ≤ z := (hmono i (i + 1) (Nat.le_succ i) hil).trans hz
   -- the tick: its cut, its state's node chain, store and lock-slot bound
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hjt : r.2.cutTime (j + 1) = t := Family.evtTime_of he
+  have hjt : r.2.cutTime (j + 1) = t := evtTime_of_getElem he
   have hts' : t < 4 * r.1.ΔAC * (s + 1 : Nat) := by
     rw [show ((s + 1 : Nat) : Time) = (C.slot : Time) by rw [hs]]; exact hts
   have hT' : ∀ k < j, ∀ e, r.2.events[k]? = some e → e.node = v → e.phase ≠ 0 →
@@ -570,7 +549,7 @@ theorem tickPre_prevSlot_roots_early (hv : (epbsSystem ep V).Valid r) [Nonempty 
     hl hlf hls
   -- the target's block, held by the tick state, is honest
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hjt : r.2.cutTime (j + 1) = t := Family.evtTime_of he
+  have hjt : r.2.cutTime (j + 1) = t := evtTime_of_getElem he
   have hgrow := (Compat.grows_iff.mp (Family.nodeStepOn_tickPost r
     (Compat.grows_step (Family.tickPre r v j t pre).1.st _ (fun _ => True)) v he hw trivial hds
     (Compat.grows_refl _))).2

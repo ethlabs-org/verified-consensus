@@ -14,6 +14,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Post-reset fast locks lie on a protected line (beacon level)
 
@@ -285,14 +286,6 @@ theorem store_anc_of_honest_anc {r : (epbsSystem ep V).Run}
 
 /-! ### Provenance -/
 
-/-- The time of an event cut within the execution is within `[0, horizon]`. -/
-private theorem cutTime_succ_mem {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {j : Nat} (hj : j < r.2.events.length) :
-    0 ≤ r.2.cutTime (j + 1) ∧ r.2.cutTime (j + 1) ≤ r.2.horizon := by
-  have hv' : r.2.ExecutionValid := hv
-  simp only [Model.Run.cutTime, List.getElem?_eq_getElem hj]
-  exact hv'.in_horizon _ (List.getElem_mem hj)
-
 /-- One event's fast locks against the state before it, at node level. -/
 private theorem moved_atCut_succ {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (v : V) {j : Nat} (hj : j < r.2.events.length) :
@@ -310,7 +303,7 @@ private theorem moved_atCut_succ {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
       change e ∈ ([] : List _) at he'
       cases he'
   · have h := Family.nodeStepOn_succ_exact r hv
-      (Compat.moved_step r _ (cutTime_succ_mem hv hj).1 _) v j ?_ (fun t h => hr ⟨t, h⟩)
+      (Compat.moved_step r _ (Family.cutTime_succ_mem hv hj).1 _) v j ?_ (fun t h => hr ⟨t, h⟩)
       ⟨Compat.moved_refl hc0, Compat.grows_refl _, Compat.stamp_iff.mpr fun e he => Or.inl he⟩
     · exact ⟨h.1, h.2.2⟩
     · intro e he _
@@ -365,7 +358,7 @@ private theorem counted_step {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
     obtain rfl : R' = R₀ := hinj (htree hR') hR₀ (hR'r.trans hR₀r.symm)
     exact ⟨a, j', by omega, has, hasl.trans hs₀, ha, R, hR, hRr, T, htree hT, hTr,
       hRR₀.trans (Goldilocks.Anc.mono htree hR'T)⟩
-  · refine ⟨r.2.cutTime (j + 1), hT, (cutTime_succ_mem hv hj).2, S, fun k hk => ?_, hc,
+  · refine ⟨r.2.cutTime (j + 1), hT, (Family.cutTime_succ_mem hv hj).2, S, fun k hk => ?_, hc,
       fun k hk hkh => ?_⟩
     · obtain ⟨a, u, rfl, has, ha, -⟩ := hS' k hk
       exact has ▸ (Compat.seated_iff.mp hS).2 _ ha
@@ -403,7 +396,7 @@ private theorem tickPre_facts {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V
   intro L
   have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
   have hte : r.2.cutTime (j + 1) = t := by simp only [Model.Run.cutTime, he]; rfl
-  have h0 : 0 ≤ t := hte ▸ (cutTime_succ_mem hv hj).1
+  have h0 : 0 ≤ t := hte ▸ (Family.cutTime_succ_mem hv hj).1
   obtain ⟨⟨hM, hg₁, -⟩, hc, -⟩ := Family.nodeStepOn_tickPre r (Compat.moved_step r _ h0 _) v
     he hw rfl hds ⟨Compat.moved_refl (Family.nodeChain_atCut r v j), Compat.grows_refl _,
       Compat.stamp_iff.mpr fun e he => Or.inl he⟩

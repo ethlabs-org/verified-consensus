@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -116,7 +117,7 @@ theorem deadline_prefix_same_slot_cover {g z : Time} (hHealthy : RunHealthy r g)
   have he : r.2.events[i]? = some (Model.Event.tick (r.2.key Q.proposer) (slotStart r Q.slot)) :=
     hQ.1.1
   have hi := (List.getElem?_eq_some_iff.mp he).1
-  have ht : r.2.cutTime (i + 1) = slotStart r Q.slot := Family.evtTime_of he
+  have ht : r.2.cutTime (i + 1) = slotStart r Q.slot := evtTime_of_getElem he
   have hti := (cutTime_le hv (Nat.le_succ i) hi).trans_eq ht
   have hProposer : r.2.point.HonestAt (r.2.key Q.proposer) (r.2.cutTime i) :=
     fun hf => hQ.2 (r.2.point.faultyAt_mono

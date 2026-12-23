@@ -45,6 +45,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # Next-slot fast locks are comparable with an honest proposal, in a drained run
 
@@ -71,18 +72,6 @@ open Family
 open FGProjection.RunCuts (HeldBlocks)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-private theorem anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
-    {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
-    ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hxr.symm
-  rw [hxe] at hE
-  exact anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
 
 open Classical in
 set_option backward.isDefEq.respectTransparency false in
@@ -164,7 +153,7 @@ theorem prevSlotLock_comparable (hv : (epbsSystem ep V).Valid r)
     obtain ⟨-, hax, -⟩ := mem_optimisticSupporters.mp ha
     obtain ⟨X, hX, hXr⟩ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w n)).2.2.1 l hl
     have hXH : X ∈ HonestBlocks r := store_subset_honestBlocks hv hn hwn hX
-    obtain ⟨D', hD', hD'r, hXD⟩ := anc_of_runExtends' hv hnc hXH hXr
+    obtain ⟨D', hD', hD'r, hXD⟩ := anc_of_runExtends hv hnc hXH hXr
       (runExtends_trans hxx' (runExtends_of_tally hv hj₁ hh₁ hq hax))
     obtain rfl : D' = D := (heldBlocks_coherent hv hnc).1 (honestBlocks_subset_held hD')
       (honestBlocks_subset_held hD) (hD'r.trans hDr.symm)
@@ -210,15 +199,6 @@ theorem prevSlotLock_comparable (hv : (epbsSystem ep V).Valid r)
   exact nodesComparable_iff.mpr (Or.inr (proposed_runExtends_of_walk hv hnc hC hpos hCH hcut
     ⟨b, hb, rfl⟩ hw))
 
-
-private theorem honest_anc_of_held_anc' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X B : Beacon (Fintype.card V)}
-    (hB : B ∈ HonestBlocks r) (h : Goldilocks.Anc (HeldBlocks r) X B) :
-    Goldilocks.Anc (HonestBlocks r) X B := by
-  obtain ⟨y, i, t, hi, ht0, hk, hyt, hBy⟩ := hB
-  exact Goldilocks.Anc.mono (fun Y hY => ⟨y, i, t, hi, ht0, hk, hyt, hY⟩)
-    (store_anc_of_held_anc (heldBlocks_coherent hv hnc) h hBy)
-
 set_option backward.isDefEq.respectTransparency false in
 /-- **A high joint lock's target is above the proposer's finalized block `F` or refines
 `⟨F, PENDING⟩`** (the `hFl` of `prevSlotLock_comparable`). At the proposal `C` in a run drained at
@@ -244,7 +224,7 @@ theorem highLock_F_split (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hsubH := honestBlocks_subset_held (r := r)
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   set y := r.2.key C.proposer
   have hyi : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hy (r.2.point.faultyAt_mono
     (hmono i (i + 1) (Nat.le_succ i) hil) hf)
@@ -283,25 +263,25 @@ theorem highLock_F_split (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     have hFJ : Goldilocks.Anc (HeldBlocks r) S.F S.J :=
       Goldilocks.Anc.mono (hheld y i) (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.2.1
     rcases hcase with hTX | ⟨hp, hXT⟩ | ⟨Cc, -, hCB, hCT⟩
-    · exact Or.inl (left (honest_anc_of_held_anc' hv hnc hXH (hFJ.trans hTX)))
+    · exact Or.inl (left (honest_anc_of_held_anc hv hnc hXH (hFJ.trans hTX)))
     · rcases Goldilocks.Anc.total hcoh hFJ hXT with h | h
-      · exact Or.inl (left (honest_anc_of_held_anc' hv hnc hXH h))
-      · have h' := honest_anc_of_held_anc' hv hnc hFH h
+      · exact Or.inl (left (honest_anc_of_held_anc hv hnc hXH h))
+      · have h' := honest_anc_of_held_anc hv hnc hFH h
         rw [hxe, hp]
         exact Or.inr (runExtends_pending_of_anc (honestChildBinds hv hnc) hXH h' .pending)
-    · have hCTh := honest_anc_of_held_anc' hv hnc hJH hCT
+    · have hCTh := honest_anc_of_held_anc hv hnc hJH hCT
       have hCH : Cc ∈ HonestBlocks r := anc_mem_left hCTh hJH
       have edge : RunExtends r l.target ⟨Cc.root, .pending⟩ := by
         rw [hxe]
         exact ⟨X, hXH, Relation.ReflTransGen.single ⟨X, hXH, rfl, Or.inr ⟨rfl, Cc, hCH, rfl, hCB⟩⟩⟩
       rcases Goldilocks.Anc.total hcoh hCT hFJ with h | h
       · exact Or.inr (runExtends_trans edge (runExtends_pending_of_anc (honestChildBinds hv hnc)
-          hCH (honest_anc_of_held_anc' hv hnc hFH h) .pending))
+          hCH (honest_anc_of_held_anc hv hnc hFH h) .pending))
       · rcases h.cases_tail with he | ⟨Z, hFZ, hZC⟩
         · rw [← he]; exact Or.inr edge
         · obtain rfl : Z = X := hcoh.1 hZC.1 (hsubH hXH)
             (Option.some.inj (hZC.2.2.symm.trans hCB.1))
-          exact Or.inl (left (honest_anc_of_held_anc' hv hnc hXH hFZ))
+          exact Or.inl (left (honest_anc_of_held_anc hv hnc hXH hFZ))
   · exact Or.inl (left ((hlow x i' ⟨hi', hx⟩ X hX hXh).mono
       (store_subset_honestBlocks hv hi' hx)))
 
@@ -327,7 +307,7 @@ theorem nextSlotFastCarry_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty 
   have hnet := hD.reset.net
   have hcall : IsCall r (r.2.key C.proposer) i := Family.tick_isCall hv hC.1
   have hil : i < r.2.events.length := hcall.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hFk := committeeHonestHalf_of_drained hv hD
   have hgk := gst_le_of_drained hD
   have hk2 := ep.two_le_k

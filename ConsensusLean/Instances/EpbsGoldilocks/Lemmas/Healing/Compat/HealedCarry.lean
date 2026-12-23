@@ -214,7 +214,7 @@ theorem confLock_iff {b z : Time} {P : Node → Nat → Prop} {l : Lock} {n : Na
         P l.target l.slot := Iff.rfl
 
 /-- An emitted ballot's target root is an honest block. -/
-private theorem emitted_target_honest (hv : (epbsSystem ep V).Valid r)
+theorem emitted_target_honest (hv : (epbsSystem ep V).Valid r)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j) :
     ∃ T ∈ HonestBlocks r, T.root = c.target.root := by
   obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp hc
@@ -225,7 +225,7 @@ private theorem emitted_target_honest (hv : (epbsSystem ep V).Valid r)
   exact ⟨T, store_subset_honestBlocks hv (emittedAt_lt_length hv hc) (hcut ▸ hqh) hT, hTr⟩
 
 /-- A node below an emitted ballot's target, at the beacon level. -/
-private theorem ballotAbove_of_runExtends (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_runExtends (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {c : HeadVote (Fintype.card V)} {j : Nat}
     (hc : EmittedAt r c j) {x : Node} (h : RunExtends r x c.target) :
     (∃ X ∈ HonestBlocks r, X.root = x.root) ∧ BallotAbove r x.root c := by
@@ -382,14 +382,6 @@ theorem majorityCastCover_iff {z : Time} {Q : Lock → Nat → Prop} : MajorityC
               1 < (M.held.filter fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card :=
   Iff.rfl
 
-/-- A node of a frame block's root extends the block's PENDING node. -/
-private theorem extends_rootPending {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b ∈ Φ.tree)
-    {y : Node} (hy : b.root = y.root) : Extends Φ ⟨b.root, .pending⟩ y := by
-  by_cases hs : y.status = .pending
-  · have : y = ⟨b.root, .pending⟩ := by cases y; simp_all
-    rw [this]
-  · exact Relation.ReflTransGen.single ⟨b, hb, rfl, Or.inl ⟨rfl, hy.symm, hs⟩⟩
-
 /-- **Named input: the walk domain on the lock's line, from strictly earlier events**
 (`ConfWalkDomain` under the joint induction's hypotheses at cut `j`: the locks of `Q` held by
 `j` comparable with `P`, and every earlier honest ballot of a later slot above the lock). Its
@@ -464,16 +456,6 @@ theorem confAnchorPendingNode_iff {z : Time} {Q : Lock → Nat → Prop} :
           Extends q.frame aq ⟨l.target.root, .pending⟩ ∨
             Extends q.frame ⟨l.target.root, .pending⟩ aq := Iff.rfl
 
-/-- An extension from a frame node ends at a frame root. -/
-private theorem extends_root_mem_of {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y)
-    (hx : ∃ X ∈ Φ.tree, X.root = x.root) : ∃ Y ∈ Φ.tree, Y.root = y.root := by
-  induction h with
-  | refl => exact hx
-  | tail _ e _ =>
-    obtain ⟨B, hB, -, h | ⟨-, C, hC, hCr, -⟩⟩ := e
-    · exact ⟨B, hB, h.2.1.symm⟩
-    · exact ⟨C, hC, hCr⟩
-
 /-- The lock's PENDING node of a root reached in the cast frame is below the lock's target. -/
 private theorem rootPending_extends_target (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j) {a : HeadVote (Fintype.card V)}
@@ -481,8 +463,8 @@ private theorem rootPending_extends_target (hv : (epbsSystem ep V).Valid r) {v :
     (hFx : Extends q.frame ⟨q.frame.F.root, .pending⟩ x)
     (hxy : Extends q.frame x ⟨y.root, .pending⟩) : Extends q.frame ⟨y.root, .pending⟩ y := by
   obtain ⟨-, -, -, -, -, -, hF, -⟩ := castFrame_facts hv hq hqa
-  obtain ⟨B, hB, hBr⟩ := extends_root_mem_of (hFx.trans hxy) ⟨q.frame.F, hF, rfl⟩
-  have h := extends_rootPending hB (show B.root = y.root from hBr)
+  obtain ⟨B, hB, hBr⟩ := extends_tip_mem (hFx.trans hxy) ⟨q.frame.F, hF, rfl⟩
+  have h := extends_pending_target hB (show B.root = y.root from hBr)
   rw [hBr] at h
   exact h
 
@@ -585,7 +567,7 @@ private theorem lockCarry_of_cover_gen (hv : (epbsSystem ep V).Valid r)
   have hb : eraseBlock P ∈ q.frame.tree := by rw [hfr]; exact ⟨P, ⟨hPst, hFPst⟩, rfl⟩
   have hFb := hAnch ⟨(eraseBlock P).root, .pending⟩ ⟨_, hb, rfl⟩
   have hbl : Extends q.frame ⟨(eraseBlock P).root, .pending⟩ l.target :=
-    extends_rootPending hb (show (eraseBlock P).root = l.target.root from hPr)
+    extends_pending_target hb (show (eraseBlock P).root = l.target.root from hPr)
   -- the recorded walk domain and anchor
   obtain ⟨aq, dq, hqd⟩ : ∃ aq dq, q.walkDomain = some (aq, dq) := by
     have hw := congrArg (fun l : List (Tally _) => l.head?.bind Tally.walkDomain) hWI
@@ -691,26 +673,6 @@ theorem lockCarryCoreNode_of_majorityCover_pending (hv : (epbsSystem ep V).Valid
     (hC : MajorityCastCover r z Q) : LockCarryCoreNode r z Q :=
   lockCarry_of_cover_gen hv hnc _ hFG hDom (confAnchorPendingNode_iff.mp hAnc) hC
 
-/-- The participants of an honest cast's views are seats of the previous slot's committee. -/
-private theorem views_participants_seats (hv : (epbsSystem ep V).Valid r)
-    {a : HeadVote (Fintype.card V)} {j : Nat} {q : Tally (Fintype.card V)}
-    {A : State (Fintype.card V)} (hA : CastState r (r.2.key a.signer) j q a A) :
-    (AC.views (Family.params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
-      false).participants ⊆ r.2.sel (.c1 (a.slot - 1)) := by
-  intro k hk
-  obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hk
-  obtain ⟨-, -, has, -, -, -, -, hAH, -⟩ := castState_iff.mp hA
-  obtain ⟨hs, hsrc⟩ := views_held_slot hc
-  have seat := fun x u (hu : (x, u) ∈ A.heads) =>
-    (Compat.seated_iff.mp (Compat.seated_atCut hv (r.2.key a.signer) (j + 1))).2 _ (hAH hu)
-  rw [← has] at hs
-  rcases hsrc with ⟨u, hu⟩ | hcnt | ⟨x, hx, y, hy, -, hxs, -, hxk, -⟩
-  · rw [← hs]; exact seat c u hu
-  · obtain ⟨⟨c', u⟩, hu, rfl⟩ := List.mem_map.mp hcnt
-    rw [← hs]; exact seat _ u hu
-  · obtain ⟨⟨x', ux⟩, hux, rfl⟩ := List.mem_map.mp hx
-    rw [← hs, ← hxs, ← hxk]; exact seat x' ux hux
-
 /-- **The majority cover for the confirmation pseudo-locks**, from the shared no-drain covers in
 CastVoterCover: at the first successor, a regular confirming read's score set
 relayed into the cast's views (`regular_score_cover_at`) or an optimistic read's quorum
@@ -739,7 +701,7 @@ theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
   obtain ⟨v₀, e, p, rfl, hx, -, hez, hon, -⟩ := hl
   obtain ⟨hi, q', hq', hqm, hc'⟩ := hx.read hv
   have hbx : Extends q.frame ⟨b.root, .pending⟩ l.target :=
-    extends_rootPending hb (hbr.trans hPr)
+    extends_pending_target hb (hbr.trans hPr)
   have hxx : RunExtends r l.target l.target := ⟨P, hP, .refl⟩
   rcases Compat.confirms_iff.mp hc' with ⟨hk, hgc⟩ | ⟨hk, -⟩
   · -- a regular read: its score set relayed into the cast's views
@@ -790,7 +752,7 @@ theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
     refine ⟨S, hS, ?_⟩
     classical
     -- the views' participants are seats of slot `a.slot - 1`
-    have hseat : M.participants ⊆ r.2.sel (.c1 (a.slot - 1)) := views_participants_seats hv hA
+    have hseat : M.participants ⊆ r.2.sel (.c1 (a.slot - 1)) := views_participants_seated hv hA
     have hcard : (r.2.sel (.c1 (a.slot - 1))).card = min (Fintype.card V) ep.headSeats := by
       have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
       change (r.2.sel (.c1 (a.slot - 1))).card = min ep.headSeats (Fintype.card V) at h
@@ -828,16 +790,6 @@ theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
     change 3 * min (Fintype.card V) ep.headSeats ≤ 4 * S.card at hX
     have hFF : 2 * F.card < min (Fintype.card V) ep.headSeats := hFc
     omega
-
-/-- A node above a node with a frame block has a frame block. -/
-private theorem extends_root_mem {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y)
-    (hx : ∃ X ∈ Φ.tree, X.root = x.root) : ∃ Y ∈ Φ.tree, Y.root = y.root := by
-  induction h with
-  | refl => exact hx
-  | tail _ e _ =>
-    obtain ⟨B, hB, -, h | ⟨-, C, hC, hCr, -⟩⟩ := e
-    · exact ⟨B, hB, h.2.1.symm⟩
-    · exact ⟨C, hC, hCr⟩
 
 /-- The recorded walk domain of an emitted HEAD's tally exists, and its views are the cast's. -/
 private theorem cast_walk_recorded (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
@@ -919,7 +871,7 @@ theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
       (hBr.trans hPbr.symm) ha1 hga hi hon hq' hk hqs hPbr hxx hc'
     rw [← hM] at hT
     obtain ⟨hX, -⟩ := optimistic_quorum hk hc'
-    have hseat := views_participants_seats hv hA
+    have hseat := views_participants_seated hv hA
     rw [← hM] at hseat
     let S : Finset (Fin (Fintype.card V)) :=
       (optimisticSupporters q' L.target).image Ballot.signer
@@ -935,7 +887,7 @@ theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
         refine ⟨hcp, Or.inr ⟨c₀, h.1, rfl, h.2.1, ?_⟩⟩
         exact runExtends_in_cast hv hnc hq hqe hjl1 hvh
           (runExtends_of_tally hv hi hon hq' hext) ⟨B, hB, hBr⟩
-          (extends_root_mem h.2.2 ⟨B, hB, rfl⟩)
+          (extends_tip_mem h.2.2 ⟨B, hB, rfl⟩)
       · exact ⟨hcp, Or.inl h⟩
     refine ⟨S, K, fun i hi' => hseat (hS i hi').1, hseat, fun i hi' => (hS i hi').2, ?_⟩
     classical

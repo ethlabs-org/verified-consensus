@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The regular update tick in the run
 
@@ -54,13 +55,6 @@ private theorem foldl_acc {α β γ : Type} (f : β → α → β × List γ) (x
   | cons x xs ih =>
     simp only [List.foldl_cons, List.nil_append]
     rw [ih, ih (acc := (f b x).2), List.append_assoc]
-
-private theorem foldLog_cons {α β γ : Type} (f : β → α → β × List γ) (s : β) (x : α)
-    (xs : List α) :
-    (CallLog.foldLog f s (x :: xs)).2 = (f s x).2 ++ (CallLog.foldLog f (f s x).1 xs).2 := by
-  unfold CallLog.foldLog
-  rw [List.foldl_cons]
-  exact foldl_acc f xs _ _
 
 /-- The duties at an update time: the tick first, then duties that neither tick nor receive at
 another time. -/
@@ -147,7 +141,7 @@ theorem tick_consumes (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat}
     unfold CallLog.tickLog
     simp only [hawake, ↓reduceIte]
     unfold CallLog.runDutiesLog
-    rw (config := {transparency := .default}) [hds, foldLog_cons]
+    rw (config := {transparency := .default}) [hds, CallLog.foldLog_cons_log]
     unfold CallLog.dutyStepLog
     rw [ite_eq_left hsel]
     exact ⟨_, rfl⟩
@@ -225,7 +219,7 @@ theorem tick_regular (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat}
       unfold CallLog.tickLog
       simp only [hawake, ↓reduceIte]
       unfold CallLog.runDutiesLog
-      rw (config := {transparency := .default}) [hds, foldLog_cons]
+      rw (config := {transparency := .default}) [hds, CallLog.foldLog_cons_log]
       unfold CallLog.dutyStepLog
       rw [ite_eq_left hsel]
       exact ⟨_, rfl⟩
@@ -295,7 +289,6 @@ theorem tick_regular (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat}
     obtain ⟨-, -, hFm, -, -⟩ := Family.frame_wellFormed_atCut r y k
     exact ⟨_, frame_honest hv hcut _ hFm,
       extends_mono (Ψ := ⟨HonestBlocks r, _, ∅⟩) (frame_honest hv hcut) hrecd⟩
-
 
 end Consensus.EpbsGoldilocks
 

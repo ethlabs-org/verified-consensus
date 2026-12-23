@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Lock comparability in the honest tree
 
@@ -116,7 +117,7 @@ theorem tryHead_in (hA : LocksIn Φ C (sp.slot t) A) (seats F : Finset (Fin sp.n
   intro hPool
   refine optimistic_in hC (locksIn_of_locks_eq ((receive_locks _).1.trans rfl)
     (locksIn_of_locks_eq (A := U) rfl hU)) seats F hseats hFault fun e he => ?_
-  exact hPool e (by rw [optimistic_pool]; exact he)
+  exact hPool e (by rw [optimistic_heads]; exact he)
 
 include hCF in
 /-- **One AC call keeps every rooted lock target in `C`** before the regular confirmation time,
@@ -140,7 +141,7 @@ theorem step_locksIn {Ψ : Frame sp.n} (hΦ : Φ = eraseFrame Ψ)
       LocksIn (eraseFrame Ψ) C (sp.slot t)
         (tryHead sp (optimistic sp A₁ (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1 :=
     fun A₁ h₁ hP => tryHead_in hC hCF (optimistic_in hC h₁ seats F hseats hFault fun e he =>
-      hP e (tryHead_heads_sub self e (by rw [optimistic_pool]; exact he))) seats F hseats hFault
+      hP e (tryHead_heads_sub self e (by rw [optimistic_heads]; exact he))) seats F hseats hFault
       self hP
   cases c with
   | tick =>

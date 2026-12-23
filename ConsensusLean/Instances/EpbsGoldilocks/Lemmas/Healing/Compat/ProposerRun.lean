@@ -15,6 +15,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # An honest proposal extends its proposer's walk head
 
@@ -155,7 +156,6 @@ theorem proposalRead_head_held_of_tick (hv : (epbsSystem ep V).Valid r) {g z : T
   · exact Or.inl ⟨u, hu, hsub _ ha⟩
   · exact Or.inr ⟨a₁, a₂, h1, h2, h3, h4, h5, h6, h7, ⟨u₁, hu₁, hsub _ ha₁⟩, u₂, hu₂, hsub _ ha₂⟩
 
-
 open Family in
 /-- **A previous-slot HEAD ballot reaches the proposal's read pool.** Let an honest `x` send or
 admit a HEAD ballot `a` of slot `C.slot - 1` at an event before `ts(a.slot) + 2Δ`, later than the
@@ -178,7 +178,7 @@ theorem proposalRead_head_held (hv : (epbsSystem ep V).Valid r) {g z : Time}
         a₁.signer = a.signer ∧ a₂.signer = a.signer ∧ a₁.slot = a.slot ∧ a₂.slot = a.slot ∧
         (∃ u < 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC, (a₁, u) ∈ H) ∧
         ∃ u < 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC, (a₂, u) ∈ H :=
-  proposalRead_head_held_of_tick hv hnet (Proposed.evtTime_eq_slotStart hC) hy hcall hz has hrs
+  proposalRead_head_held_of_tick hv hnet (proposed_evtTime hC) hy hcall hz has hrs
     hx hs hτ
 
 end Consensus.EpbsGoldilocks

@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The pre-cast locks of a carry step are on the lock's line
 
@@ -116,7 +117,7 @@ theorem castLockLine_of_firstTransfer (hv : (epbsSystem ep V).Valid r)
   have hCB := honestChildBinds hv hnc
   obtain ⟨-, hct, hlo, -⟩ := head_cast_sends hv hq hqa
   have hhor : evtTime r j ≤ r.2.horizon := by
-    rw [Family.evtTime_of he]
+    rw [evtTime_of_getElem he]
     exact ((show r.2.ExecutionValid from hv).in_horizon e (List.mem_of_getElem? he)).2
   obtain ⟨-, -, -, hs, -⟩ := walkInput_of_head_cast_locks r hv hq hqa
   have hσl := hσ l n hl

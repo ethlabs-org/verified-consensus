@@ -37,6 +37,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -529,7 +530,7 @@ theorem floorNotPast_of_run (hv : (epbsSystem ep V).Valid r)
   · have hT : ∀ j < k, ∀ e, r.2.events[j]? = some e → e.node = v → e.phase ≠ 0 →
         e.time < 4 * r.1.ΔAC * ((C.slot + 1 + 1 : Nat) : Int) := by
       intro j hj e he _ _
-      rw [← Family.evtTime_of he]
+      rw [← evtTime_of_getElem he]
       have h1 : evtTime r j ≤ r.2.cutTime k := cutTime_le hv (by omega) hk
       have h2 : slotStart r (C.slot + 1 + 1) = slotStart r (C.slot + 1) + 4 * r.1.ΔAC := by
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
@@ -696,7 +697,7 @@ theorem closeLine_of_slotBallots [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   have hstep : slotStart r (C.slot + 1) = slotStart r C.slot + 4 * r.1.ΔAC := by
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt : evtTime r j = slotStart r (C.slot + 1) + 2 * r.1.ΔAC := Family.evtTime_of hj
+  have hjt : evtTime r j = slotStart r (C.slot + 1) + 2 * r.1.ΔAC := evtTime_of_getElem hj
   have hyj : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   have hvh : r.2.point.HonestAt y (r.2.cutTime (j + 1)) := hyj
   have hcutj : r.2.cutTime j ≤ evtTime r j := cutTime_le hv (Nat.le_succ j) hjl

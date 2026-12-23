@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
 
@@ -45,11 +46,6 @@ theorem SeenLogged.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
   intro o ho hn m hm ha hb
   obtain ⟨e, he, ℓ, hc, hl'⟩ := h o ho hn m hm ha hb
   exact ⟨e, hl he, ℓ, hc, hl'⟩
-
-theorem release_seen (L : Local ep p) : (release L).seen = L.seen := by
-  unfold release
-  dsimp only
-  split <;> rfl
 
 theorem noteProposals_seen (L : Local ep p) (os) (ds : List (Item p.n × Nat)) :
     (noteProposals L os ds).seen = L.seen := rfl
@@ -126,7 +122,7 @@ theorem retryLog_seenLogged (k : Nat) (L : Local ep p) :
       have h₁ : SeenLogged L L₁ [] := SeenLogged.of_seen rfl _
       have h₂ := ingestLog_seenLogged L₁ e.1 e.2 (.retry e.1)
       have h₃ := ih (release (ingestLog L₁ e.1 e.2 (.retry e.1)).1)
-      have h₂' := SeenLogged.trans h₂ (SeenLogged.of_seen (release_seen _) [])
+      have h₂' := SeenLogged.trans h₂ (SeenLogged.of_seen (FGProjection.Calls.seen_release _) [])
       have := SeenLogged.trans (SeenLogged.trans h₁ h₂') h₃
       simpa only [List.nil_append, List.append_nil] using this
 
@@ -159,7 +155,8 @@ theorem processLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (origin : O
     (foldLog_seenLogged _ _ ?_ _)).mono (by simp)
   intro u x
   exact (SeenLogged.trans (SeenLogged.trans (ingestLog_seenLogged u x ds origin)
-    (SeenLogged.of_seen (release_seen _) [])) (retryLog_seenLogged _ _)).mono (by simp)
+    (SeenLogged.of_seen (FGProjection.Calls.seen_release _) []))
+    (retryLog_seenLogged _ _)).mono (by simp)
 
 theorem recordOwnLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) :
     SeenLogged L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
@@ -170,7 +167,8 @@ theorem recordOwnLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (d : Opti
     (ingestLog_seenLogged (noteProposals L [o] ds) o ds (.own d o true))
   generalize ingestLog (noteProposals L [o] ds) o ds (.own d o true) = A at hA ⊢
   generalize (if L.atTick = true then 0 else (release A.1).pending.length) = k
-  have h₀ := (SeenLogged.trans (SeenLogged.trans hA (SeenLogged.of_seen (release_seen _) []))
+  have h₀ := (SeenLogged.trans (SeenLogged.trans hA
+    (SeenLogged.of_seen (FGProjection.Calls.seen_release _) []))
     (retryLog_seenLogged k (release A.1))).mono (l' := A.2 ++ (retryLog k (release A.1)).2)
     (by simp)
   generalize retryLog k (release A.1) = R at h₀ ⊢
@@ -194,7 +192,7 @@ theorem actLog_seenLogged (L : Local ep p) (d : Duty) :
   | offer s =>
     simp only [actLog, act]
     split <;> exact SeenLogged.of_seen rfl _
-  | release => exact SeenLogged.of_seen (release_seen L) _
+  | release => exact SeenLogged.of_seen (FGProjection.Calls.seen_release L) _
   | attest =>
     simp only [actLog]
     split

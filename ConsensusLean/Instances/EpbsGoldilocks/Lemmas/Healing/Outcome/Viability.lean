@@ -34,6 +34,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Model.Accepted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # FG viability of a healed line
 
@@ -108,7 +109,7 @@ theorem emitted_before_head_delivery {V : Type} [Fintype V] [DecidableEq V]
   have hs : r.2.signerOf x = some (r.2.key b.signer) := by
     cases x with
     | mk auth msg args => cases hauth; rfl
-  have ht : evtTime r j = t := Family.evtTime_of he
+  have ht : evtTime r j = t := evtTime_of_getElem he
   obtain ⟨k, τ, hkj, hk, hr⟩ :=
     hv'.unforgeable j y o t he x hx _ hs (ht ▸ hh)
   obtain ⟨i, hik, hi⟩ := emittedAt_of_release hv hk hr hm

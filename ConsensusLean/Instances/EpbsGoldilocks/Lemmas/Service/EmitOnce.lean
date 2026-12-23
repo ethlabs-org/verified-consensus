@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # An honest signer emits one HEAD ballot per slot (`HonestEmitsOnce`)
 
@@ -58,10 +59,6 @@ theorem EmitOnce.quiet {c : Nat} {A U : State sp.n} (h : EmitOnce c A) (hv : U.v
 theorem EmitOnce.mono {c d : Nat} {A : State sp.n} (h : EmitOnce c A) (hcd : c ≤ d) :
     EmitOnce d A :=
   ⟨h.1.trans (by exact_mod_cast hcd), h.2⟩
-
-private theorem receive_quiet (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).voted = A.voted ∧ (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> dsimp only [AC.receive] <;> (try split_ifs) <;> exact ⟨rfl, rfl⟩
 
 private theorem optimistic_quiet (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     (AC.optimistic sp A Φ t).voted = A.voted ∧ ∃ qs, (AC.optimistic sp A Φ t).tallies =
@@ -155,7 +152,7 @@ theorem EmitOnce.tryHead {A : State sp.n} (Φ : Frame sp.n) (t : Time) (self : F
       · rw [hq₀] at hb; cases hb
       exact h.2.2 q hq q' hq' a b ha hb hs
   · obtain ⟨hov, hot⟩ := optimistic_quiet (AC.receive sp _ t _) Φ t
-    obtain ⟨hrv, hrt⟩ := receive_quiet (sp := sp) _ t _
+    obtain ⟨hrv, hrt⟩ := AC.receive_voted_tallies sp _ t _
     refine EmitOnce.quiet ?_ (hov.trans hrv) (by rw [hrt] at hot; exact hot)
     exact EmitOnce.cast h hne rfl hwt rfl rfl
 
@@ -179,7 +176,7 @@ theorem EmitOnce.tick {A : State sp.n} (Φ : Frame sp.n) (t : Time) (self : Fin 
     generalize (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U at hU ⊢
     split
     · obtain ⟨hwv, q, hwt, hq⟩ := walk_quiet U Φ t false true
-      obtain ⟨hrv, hrt⟩ := receive_quiet (sp := sp) _ t _
+      obtain ⟨hrv, hrt⟩ := AC.receive_voted_tallies sp _ t _
       refine hU.quiet ?_ ⟨[q], ?_, by simpa using hq⟩
       · change (AC.receive sp _ t _).voted = U.voted
         rw [hrv]
@@ -212,7 +209,7 @@ theorem EmitOnce.step {A : State sp.n} (Ψ : Frame sp.n) (t : Time) (self : Fin 
       exact hE.quiet rfl ⟨[q], hwt, by simpa using hq⟩
   | toFG => exact hE
   | message m =>
-    obtain ⟨hrv, hrt⟩ := receive_quiet (eraseState A) t m
+    obtain ⟨hrv, hrt⟩ := AC.receive_voted_tallies _ (eraseState A) t m
     exact msg _ (hE.quiet hrv ⟨[], hrt, by simp⟩)
   | block B =>
     refine msg _ ?_
@@ -276,16 +273,6 @@ end Compat
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-private theorem cutTime_nonneg (hv : (epbsSystem ep V).Valid r) {i : Nat}
-    (hi : i ≤ r.2.events.length) : 0 ≤ r.2.cutTime i := by
-  cases i with
-  | zero => exact le_rfl
-  | succ j =>
-    have hj : j < r.2.events.length := hi
-    have hv' : r.2.ExecutionValid := hv
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hj]
-    exact (hv'.in_horizon _ (List.getElem_mem hj)).1
-
 /-- **`EmitOnce` at every cut**, at the slot of the cut's time. -/
 theorem emitOnce_atCut (hv : (epbsSystem ep V).Valid r) (v : V) : ∀ i, i ≤ r.2.events.length →
     Compat.EmitOnce ((Family.params (Reads.atCut r v i)).slot (r.2.cutTime i))
@@ -306,7 +293,7 @@ theorem emitOnce_atCut (hv : (epbsSystem ep V).Valid r) (v : V) : ∀ i, i ≤ r
       ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono j (j + 1)
         (by omega) hj
     have hslot := ProtocolBlocks.slot_mono (Family.params (Reads.atCut r v j))
-      (cutTime_nonneg hv hjl.le) hmono
+      (Family.cutTime_nonneg hv hjl.le) hmono
     have h0 := (ih hjl.le).mono hslot
     by_cases hr : ∃ t, r.2.events[j]? = some (.restart v t)
     · obtain ⟨t, he⟩ := hr

@@ -41,6 +41,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # The proposer walk's domain on a source's line, from the honest attestations
 
@@ -232,7 +233,7 @@ theorem proposerDomain_of_statusLine (hv : (epbsSystem ep V).Valid r)
 
 /-- A node refining-below another, read at an honest block of its root, gives an honest block of
 the other's root above it. -/
-private theorem anc_of_runExtends (hv : (epbsSystem ep V).Valid r)
+theorem anc_of_runExtends (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
     {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
     ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
@@ -439,7 +440,7 @@ theorem proposerDomain_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hcoh := heldBlocks_coherent hv hnc
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   set y := r.2.key C.proposer
   have hyi : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hy (r.2.point.faultyAt_mono
     (hmono i (i + 1) (Nat.le_succ i) hil) hf)
@@ -550,7 +551,7 @@ theorem fastLocksComparable_of_drained_carry (hv : (epbsSystem ep V).Valid r)
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
   have hnz : r.2.cutTime n ≤ z := by
     have h1 : r.2.cutTime n < 4 * r.1.ΔAC * C.slot := hts
-    have h2 : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+    have h2 : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
     linarith
   exact fun b hbk hbr hFb => proposerDomain_of_highLock hv hnc hD hC hs hy hz hlH hn hnz
     (by omega) (hcarry v n hn hvn hts l hl hf hk h2 hH) hbk hbr hFb
@@ -600,7 +601,7 @@ theorem fastLocksComparable_of_drained_admissible (hv : (epbsSystem ep V).Valid 
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hgst := gstSlot_add_le_of_drained hD
   rw [toNat_max_ediv g _ (by positivity)] at hgst
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   refine fastLocksComparable_of_drained_carry hv hnc hD hC hs hij hCH hcut hy hz hW hseed hnext
     fun v n hn hvn hts l hl hf hk h2 hH => ?_
   have hkk : (Family.params (Reads.atCut r v n)).k = ep.k := rfl
@@ -647,7 +648,7 @@ theorem runExtends_proposal_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonemp
   have hnet := hD.reset.net
   have hcall : IsCall r (r.2.key C.proposer) i := Family.tick_isCall hv hC.1
   have hil : i < r.2.events.length := hcall.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hFk := committeeHonestHalf_of_drained hv hD
   have hFs : CommitteeHonestHalf r s := hFk.mono (by have := ep.two_le_k; omega)
   have hgk := gst_le_of_drained hD
@@ -854,7 +855,7 @@ end Release
 
 /-- Held ancestry down to an honest block is honest ancestry (the honest block's store holds the
 whole line). -/
-private theorem honest_anc_of_held_anc (hv : (epbsSystem ep V).Valid r)
+theorem honest_anc_of_held_anc (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {X B : Beacon (Fintype.card V)}
     (hB : B ∈ HonestBlocks r) (h : Goldilocks.Anc (HeldBlocks r) X B) :
     Goldilocks.Anc (HonestBlocks r) X B := by
@@ -924,7 +925,7 @@ private theorem seatCast_above_lock (hv : (epbsSystem ep V).Valid r) [Nonempty V
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hcoh := heldBlocks_coherent hv hnc
   have hsubH := honestBlocks_subset_held (r := r)
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
     rw [hs]; push_cast; ring
   set σ := (g / (4 * r.1.ΔAC)).toNat + 3
@@ -1097,7 +1098,7 @@ theorem seedCarry_at_proposal (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z) :
     SeedCarry r rh (C.slot - ep.k) C := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (by positivity))
   obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD hF3

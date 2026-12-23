@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -48,16 +49,6 @@ theorem publish_node : (publish L o r).node = (transition L r).node := rfl
 theorem publish_outbox : (publish L o r).outbox = (transition L r).outbox := rfl
 theorem publish_pending : (publish L o r).pending = L.pending := rfl
 theorem publish_seen : (publish L o r).seen = L.seen := rfl
-
-private theorem lookup_mem {α β : Type} [BEq α] :
-    ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → ∃ k, (k, b) ∈ l
-  | [], _, _, h => by cases h
-  | (k, v) :: l, a, b, h => by
-    simp only [List.lookup] at h
-    split at h
-    · cases h; exact ⟨k, List.mem_cons_self⟩
-    · obtain ⟨k', hk⟩ := lookup_mem l a b h
-      exact ⟨k', List.mem_cons_of_mem _ hk⟩
 
 /-- A property of objects closed under the node's own block wrappers survives `publish`: every
 wrapper and every carried object of the forwarding queue has it, given that the old ones, the

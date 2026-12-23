@@ -22,6 +22,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 
 /-! # Rows and viability at a next-slot cast of a Sleepy run
 
@@ -131,7 +132,7 @@ theorem castFrame_extends_of_run (clean : CleanRun r) {v : V} {j : Nat}
   obtain ⟨-, ⟨X, hX, rfl⟩, hXr⟩ := hx
   obtain ⟨-, ⟨Y, hY, rfl⟩, hYr⟩ := hy
   have hst := extends_of_run_in_store hv clean.2 hok hsub h ⟨Y, hY.1, hYr⟩
-  refine extends_erase (extends_transport (Ψ := st.toFrame) ?_ ?_ ⟨X, hX, hXr⟩ hst).1
+  refine extends_erase_map (extends_transport (Ψ := st.toFrame) ?_ ?_ ⟨X, hX, hXr⟩ hst).1
   · intro B hB C hC he
     exact hacc.2.1.1 hB hC.1 he
   · intro B hB C hC hp

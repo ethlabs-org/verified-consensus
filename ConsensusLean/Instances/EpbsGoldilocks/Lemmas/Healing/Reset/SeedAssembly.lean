@@ -15,6 +15,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -34,16 +35,6 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 open Goldilocks
 
-/-- The last restart before a cut is an actual restart event at or before it. -/
-theorem lastRestart_spec {y : V} {k : Nat} {w : Time} (h : lastRestart r y k = some w) :
-    ∃ j ≤ k, RestartAt r y j ∧ evtTime r j = w := by
-  classical
-  unfold lastRestart at h
-  obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp h
-  have hm := List.mem_of_getLast? hj
-  rw [List.mem_filter, List.mem_range, decide_eq_true_iff] at hm
-  exact ⟨j, by omega, hm.2, rfl⟩
-
 /-- With no honest restart after GST through `z`, a deadline from a time after GST is that
 time plus the delay. -/
 theorem deadline_le_of_restarts (hv : (epbsSystem ep V).Valid r) {g z : Time}
@@ -56,7 +47,7 @@ theorem deadline_le_of_restarts (hv : (epbsSystem ep V).Valid r) {g z : Time}
   cases hw : lastRestart r y i with
   | none => exact le_rfl
   | some w =>
-    obtain ⟨j, hj, hres, rfl⟩ := lastRestart_spec hw
+    obtain ⟨j, hj, hres, rfl⟩ := lastRestart_some hw
     have hji : evtTime r j ≤ evtTime r i :=
       ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono (j + 1) (i + 1)
         (by omega) hi

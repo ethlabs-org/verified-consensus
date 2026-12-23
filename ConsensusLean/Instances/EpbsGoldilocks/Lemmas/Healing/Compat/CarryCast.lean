@@ -6,6 +6,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Credentials
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Every honest seat casts its HEAD ballot
 
@@ -54,34 +55,6 @@ theorem step_mayHead (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin s
     refine (tryHead_mayHead _ _ _ _).trans ((optimistic_mayHead _ _ _).trans ?_)
     split <;> rfl
 
-private theorem receive_rt (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).restartTime = A.restartTime := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
-private theorem optimistic_rt (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).restartTime = A.restartTime := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem tryHead_rt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.restartTime = A.restartTime := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.restartTime = A.restartTime := by
-    rw [← show (AC.walk sp A Φ t false).1.restartTime = A.restartTime from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_rt, receive_rt]
-  exact hU
-
 /-- Every AC call but a restart keeps the restart time. -/
 theorem step_restartTime (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin sp.n)
     (c : (epbsAC sp).Call) (hc : c ≠ .restart) :
@@ -106,12 +79,12 @@ theorem step_restartTime (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : F
     split
     · rfl
     split
-    · exact tryHead_rt _ _ _ _
+    · exact AC.tryHead_restartTime _ _ _ _ _
     split
     · generalize (if sp.slot t = 0 then eraseState A else
         AC.regular sp (eraseState A) (eraseFrame Ψ) t (sp.slot t - 1)) = U at hreg
       split
-      · exact (receive_rt _ _ _).trans hreg
+      · exact (AC.receive_restartTime _ _ _ _).trans hreg
       · exact hreg
     · rfl
   | proposal =>
@@ -122,9 +95,10 @@ theorem step_restartTime (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : F
   | toFG => rfl
   | restart => exact absurd rfl hc
   | message m =>
-    exact (tryHead_rt _ _ _ _).trans ((optimistic_rt _ _ _).trans (receive_rt _ _ _))
+    exact (AC.tryHead_restartTime ..).trans
+      ((AC.optimistic_restartTime ..).trans (AC.receive_restartTime ..))
   | block B =>
-    refine (tryHead_rt _ _ _ _).trans ((optimistic_rt _ _ _).trans ?_)
+    refine (AC.tryHead_restartTime _ _ _ _ _).trans ((AC.optimistic_restartTime _ _ _ _).trans ?_)
     split <;> rfl
 
 /-- A guard at a permitted slot `s` is accounted for by a recorded emission of `self` of slot
@@ -145,10 +119,6 @@ theorem VotedEmits.quiet {self : Fin sp.n} {A U : State sp.n} (h : VotedEmits se
   obtain ⟨qs, hqs⟩ := ht
   obtain ⟨q, hq, a, ha⟩ := h s (hv ▸ hs) (hm ▸ hms)
   exact ⟨q, by rw [hqs]; exact List.mem_append_right _ hq, a, ha⟩
-
-private theorem receive_q (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).voted = A.voted ∧ (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> dsimp only [AC.receive] <;> (try split_ifs) <;> exact ⟨rfl, rfl⟩
 
 private theorem optimistic_q (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     (AC.optimistic sp A Φ t).voted = A.voted ∧ ∃ qs, (AC.optimistic sp A Φ t).tallies =
@@ -199,7 +169,7 @@ theorem VotedEmits.tryHead {self : Fin sp.n} {A : State sp.n} (Φ : Frame sp.n) 
     exact absurd (hwm ▸ hms) hmay
   · intro s hs hms
     obtain ⟨hov, ⟨qs, hot⟩⟩ := optimistic_q (AC.receive sp _ t _) Φ t
-    obtain ⟨hrv, hrt⟩ := receive_q (sp := sp) _ t _
+    obtain ⟨hrv, hrt⟩ := AC.receive_voted_tallies sp _ t _
     rw [hov, hrv] at hs
     change ((sp.slot t : Nat) : Int) = s at hs
     obtain rfl : sp.slot t = s := by exact_mod_cast hs
@@ -231,11 +201,11 @@ theorem VotedEmits.tick {self : Fin sp.n} {A : State sp.n} (Φ : Frame sp.n) (t 
         ⟨_, rfl⟩
       refine hU.quiet ?_ ?_ ⟨[q], ?_⟩
       · change (AC.receive sp _ t _).voted = U.voted
-        rw [(receive_q _ _ _).1]
+        rw [(AC.receive_voted_tallies _ _ _ _).1]
       · change (AC.receive sp _ t _).mayHead = U.mayHead
         rw [receive_mayHead]
       · change (AC.receive sp _ t _).tallies = _
-        rw [(receive_q _ _ _).2]
+        rw [(AC.receive_voted_tallies _ _ _ _).2]
         exact hwt
     · exact hU
   · exact h
@@ -263,7 +233,7 @@ theorem VotedEmits.step {self : Fin sp.n} {A : State sp.n} (Ψ : Frame sp.n) (t 
   | toFG => exact hE
   | restart => exact h
   | message m =>
-    obtain ⟨hrv, hrt⟩ := receive_q (eraseState A) t m
+    obtain ⟨hrv, hrt⟩ := AC.receive_voted_tallies _ (eraseState A) t m
     exact msg _ (hE.quiet hrv (receive_mayHead _ _ _) ⟨[], hrt⟩)
   | block B =>
     refine msg _ ?_
@@ -294,7 +264,7 @@ theorem step_voted (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin sp.
     split
     · exact Or.inr rfl
     · refine Or.inr ?_
-      rw [(optimistic_q _ _ _).1, (receive_q _ _ _).1]
+      rw [(optimistic_q _ _ _).1, (AC.receive_voted_tallies _ _ _ _).1]
   have opt : ∀ U : State sp.n, (AC.optimistic sp U (eraseFrame Ψ) t).voted = U.voted :=
     fun U => (optimistic_q U _ t).1
   cases c with
@@ -318,7 +288,7 @@ theorem step_voted (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin sp.
       split
       · refine Or.inl ?_
         change (AC.receive sp _ t _).voted = A.voted
-        rw [(receive_q _ _ _).1]
+        rw [(AC.receive_voted_tallies _ _ _ _).1]
         exact hU
       · exact Or.inl hU
     · exact Or.inl rfl
@@ -332,7 +302,7 @@ theorem step_voted (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin sp.
   | restart => exact absurd rfl hc
   | message m =>
     rcases tH (AC.optimistic sp (AC.receive sp (eraseState A) t m) (eraseFrame Ψ) t) with h | h
-    · exact Or.inl (h.trans ((opt _).trans (receive_q _ _ _).1))
+    · exact Or.inl (h.trans ((opt _).trans (AC.receive_voted_tallies _ _ _ _).1))
     · exact Or.inr h
   | block B =>
     rcases tH (AC.optimistic sp _ (eraseFrame Ψ) t) with h | h
@@ -371,7 +341,7 @@ theorem tick_deadline_voted (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self 
     exact lt_irrefl _ (lt_of_eq_of_lt ht.symm h)))]
   split
   · rfl
-  · rw [(optimistic_q _ _ _).1, (receive_q _ _ _).1]
+  · rw [(optimistic_q _ _ _).1, (AC.receive_voted_tallies _ _ _ _).1]
 
 /-! ### Through node events -/
 
@@ -511,16 +481,6 @@ theorem exists_talliesAt_of_mem (v : V) :
     · obtain ⟨j', hj', h⟩ := ih q hq
       exact ⟨j', by omega, h⟩
 
-private theorem cutTime_nonneg' (hv : (epbsSystem ep V).Valid r) {i : Nat}
-    (hi : i ≤ r.2.events.length) : 0 ≤ r.2.cutTime i := by
-  cases i with
-  | zero => exact le_rfl
-  | succ j =>
-    have hj : j < r.2.events.length := hi
-    have hv' : r.2.ExecutionValid := hv
-    simp only [Model.Run.cutTime, List.getElem?_eq_getElem hj]
-    exact (hv'.in_horizon _ (List.getElem_mem hj)).1
-
 /-- **The guard reaches the slot at its deadline.** A node `v` ticking at the HEAD deadline
 `ts m + Δ` at event `k`, joined there (restart time at most `ts(m-1)`), has its voting guard at
 `m` right after that tick: the tick's `tryHead` sets it unless it was already there. -/
@@ -549,7 +509,7 @@ theorem voted_at_deadline (hv : (epbsSystem ep V).Valid r) {v : V} {m k : Nat}
     obtain ⟨-, inp, hL⟩ := Family.tickPre_nil r v k T
     have h0 : Compat.EmitOnce ((Family.params L).slot T) L.node.ac := by
       have h := emitOnce_atCut hv v k hkl.le
-      have hs := ProtocolBlocks.slot_mono (Family.params L) (cutTime_nonneg' hv hkl.le)
+      have hs := ProtocolBlocks.slot_mono (Family.params L) (Family.cutTime_nonneg hv hkl.le)
         ((mono k (k + 1) (Nat.le_succ k) hkl).trans hcut1.le)
       have h' := h.mono hs
       change Compat.EmitOnce _ L.node.ac

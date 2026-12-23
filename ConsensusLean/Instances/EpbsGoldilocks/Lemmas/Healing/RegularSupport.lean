@@ -14,6 +14,7 @@ import Mathlib.Tactic.Ring
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -98,7 +99,7 @@ theorem regular_read_supports_cast (hv : (epbsSystem ep V).Valid r) {g z : Time}
         push_cast; linarith
     rw [hsl] at hjoin
     have hw' := WithBot.coe_le_coe.mp (hle.trans hjoin)
-    rw [evtTime_of hw, has]
+    rw [evtTime_of_getElem hw, has]
     refine hw'.trans (le_of_eq ?_)
     change 4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) = 4 * r.1.ΔAC * (s : Int)
     push_cast; ring
@@ -107,16 +108,16 @@ theorem regular_read_supports_cast (hv : (epbsSystem ep V).Valid r) {g z : Time}
   have hT0 : 0 ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by positivity
   obtain ⟨k, hk⟩ := tick_before hv hc (fun w => hnr₂ w) hT0 hf hy
     (fun j' hj' hR => lt_of_le_of_lt (hrs j' hj' hR) (by linarith))
-  have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of hk
+  have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of_getElem hk
   have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
   have hki : k < i₂ := by
     by_contra hn
-    have h1 := evtTime_le_evtTime hv (not_lt.mp hn) hkl
+    have h1 := evtTime_mono hv (not_lt.mp hn) hkl
     have h2 : q₂.time ≤ evtTime r i₂ := hqt₂
     rw [hkt, has] at h1
     linarith
   have hyk : r.2.point.HonestAt v₂ (evtTime r k) :=
-    fun hf' => hy (r.2.point.faultyAt_mono (evtTime_le_evtTime hv hki.le hl₂) hf')
+    fun hf' => hy (r.2.point.faultyAt_mono (evtTime_mono hv hki.le hl₂) hf')
   have hdk : deadline r v₂ k (max (evtTime r j) g) r.1.ΔAC ≤
       4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by
     have h1 := deadline_le (r := r) (y := v₂) (k := k) (τ := max (evtTime r j) g)
@@ -127,7 +128,7 @@ theorem regular_read_supports_cast (hv : (epbsSystem ep V).Valid r) {g z : Time}
     linarith
   have hpers := heads_persist hv v₂ hki.le fun j' h1 h2 w hw => by
     have hR := hrs j' (by omega) (atCut_succ_restart (r := r) v₂ hw).2.1
-    have hm := evtTime_le_evtTime hv h1 (by omega : j' < r.2.events.length)
+    have hm := evtTime_mono hv h1 (by omega : j' < r.2.events.length)
     linarith
   have hTk : max (max (evtTime r j) g) (4 * r.1.ΔAC * a.slot) + r.1.ΔAC ≤
       4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC := by
@@ -220,13 +221,13 @@ theorem cast_target_relayed_early (hv : (epbsSystem ep V).Valid r) {g z : Time}
     obtain ⟨e, he, -⟩ := cast_event r hv hq₁ ha
     exact (List.getElem?_eq_some_iff.mp he).1
   have hxi {i : Nat} (hi : i ≤ j) : r.2.point.HonestAt x (evtTime r i) :=
-    fun hf' => hax (r.2.point.faultyAt_mono (hta ▸ evtTime_le_evtTime hv hi hjl) hf')
+    fun hf' => hax (r.2.point.faultyAt_mono (hta ▸ evtTime_mono hv hi hjl) hf')
   have hdl {i : Nat} (hi : i ≤ j) : ∀ k' ≤ k, deadline r y k' (max (evtTime r i) g) r.1.ΔAC ≤
       4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
     intro k' hk'
     have h1 := deadline_le (r := r) (y := y) (k := k') (τ := max (evtTime r i) g)
       (δ := r.1.ΔAC) (fun j' hj' hR => hrs j' (hj'.trans hk') hR)
-    have hi' := evtTime_le_evtTime hv hi hjl
+    have hi' := evtTime_mono hv hi hjl
     have h2 : max (max (evtTime r i) g) (4 * r.1.ΔAC * s) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
       max_le (max_le (by linarith) (by linarith)) (by linarith)
     linarith
@@ -316,9 +317,9 @@ theorem regular_read_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
   have hyH := store_subset_honestBlocks hv (z := v₂) (k := i₂ + 1) hl₂ hh₂
   refine regular_read_supports_cast hv hnet hq₁ ha hax has hg hq₂ hk₂ hs₂ hh₂ hdz
     fun k hk hki hrs => ?_
-  have hkt : evtTime r k = 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := evtTime_of hk
+  have hkt : evtTime r k = 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := evtTime_of_getElem hk
   have hyk : r.2.point.HonestAt v₂ (evtTime r k) :=
-    fun hf' => hh₂ (r.2.point.faultyAt_mono (evtTime_le_evtTime hv hki.le hl₂) hf')
+    fun hf' => hh₂ (r.2.point.faultyAt_mono (evtTime_mono hv hki.le hl₂) hf')
   have hFk : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v₂ k).node.fg.F
       (Reads.atCut r v₂ (i₂ + 1)).node.fg.F :=
     Goldilocks.Anc.mono hyH (F_anc_le hv v₂ (by omega))
@@ -390,7 +391,7 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
     unfold AC.joined at hjoin
     rw [hsl] at hjoin
     have hw' := WithBot.coe_le_coe.mp (hle.trans hjoin)
-    rw [evtTime_of hw, has]
+    rw [evtTime_of_getElem hw, has]
     refine hw'.trans (le_of_eq ?_)
     change 4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) = 4 * r.1.ΔAC * (s : Int)
     push_cast; ring
@@ -399,16 +400,16 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
   have hT0 : 0 ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by positivity
   obtain ⟨k, hk⟩ := tick_before hv hc (fun w => hnr₂ w) hT0 hf hy
     (fun j' hj' hR => lt_of_le_of_lt (hrs j' hj' hR) (by linarith))
-  have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of hk
+  have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of_getElem hk
   have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
   have hki : k < i₂ := by
     by_contra hn
-    have h1 := evtTime_le_evtTime hv (not_lt.mp hn) hkl
+    have h1 := evtTime_mono hv (not_lt.mp hn) hkl
     have h2 : q₂.time ≤ evtTime r i₂ := hqt₂
     rw [hkt, has] at h1
     linarith
   have hyk : r.2.point.HonestAt v₂ (evtTime r k) :=
-    fun hf' => hy (r.2.point.faultyAt_mono (evtTime_le_evtTime hv hki.le hl₂) hf')
+    fun hf' => hy (r.2.point.faultyAt_mono (evtTime_mono hv hki.le hl₂) hf')
   have hdk : deadline r v₂ k (max (evtTime r j) g) r.1.ΔAC ≤
       4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by
     have h1 := deadline_le (r := r) (y := v₂) (k := k) (τ := max (evtTime r j) g)
@@ -419,7 +420,7 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
     linarith
   have hpers := heads_persist hv v₂ hki.le fun j' h1 h2 w hw => by
     have hR := hrs j' (by omega) (atCut_succ_restart (r := r) v₂ hw).2.1
-    have hm := evtTime_le_evtTime hv h1 (by omega : j' < r.2.events.length)
+    have hm := evtTime_mono hv h1 (by omega : j' < r.2.events.length)
     linarith
   have hTk : max (max (evtTime r j) g) (4 * r.1.ΔAC * a.slot) + r.1.ΔAC ≤
       4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by
@@ -430,7 +431,7 @@ theorem voter_view_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
   -- the cast is pooled before the freeze: two other ballots of its honest signer cannot be
   have hcutH : r.2.cutTime (i₂ + 1) ≤ r.2.horizon := by
     change evtTime r i₂ ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hl₂)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hl₂)]
     exact (hv.in_horizon _ (List.getElem_mem hl₂)).2
   have hkH : r.2.cutTime k ≤ r.2.horizon := (cutTime_le hv (by omega) hl₂).trans hcutH
   have emitted : ∀ c : HeadVote (Fintype.card V), c.signer = a.signer → c.slot = a.slot →

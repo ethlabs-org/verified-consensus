@@ -59,6 +59,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The Sleepy directed carry at one cast
 
@@ -358,7 +359,7 @@ theorem predecessor_extends_of_votesBefore (hv : (epbsSystem ep V).Valid r)
   have hlt : evtTime r i < evtTime r j := by linarith [r.1.ΔAC_pos]
   have hij : i < j := by
     by_contra! hji
-    exact (not_lt_of_ge (Family.evtTime_le_evtTime hv hji (emittedAt_lt_length hv hc))) hlt
+    exact (not_lt_of_ge (evtTime_mono hv hji (emittedAt_lt_length hv hc))) hlt
   obtain ⟨p, hp⟩ := honestHeadAt_of_recorded hv hC hCc hCh
   exact votes.extends hx hij hp hs
 
@@ -494,7 +495,7 @@ theorem row_cast_before_deadline (hv : (epbsSystem ep V).Valid r)
   obtain ⟨he, _, _, _, _⟩ := FGProjection.RunCuts.released_fg_attest r.2 hs ho hm
   have hi := (List.getElem?_eq_some_iff.mp he).1
   have hti : evtTime r i = t := by simp only [evtTime, Model.Run.cutTime, he]; rfl
-  have hkt := (Family.evtTime_le_evtTime hv hki hi).trans_eq hti
+  have hkt := (evtTime_mono hv hki hi).trans_eq hti
   have hlo := (emittedAt_time hv hb).1
   change 4 * r.1.ΔAC * b.slot ≤ evtTime r k at hlo
   have hmono (k l : Nat) (hkl : k ≤ l) : 4 * r.1.ΔAC * k ≤ 4 * r.1.ΔAC * l :=
@@ -754,7 +755,7 @@ theorem signed_row_released_before_deadline (hv : (epbsSystem ep V).Valid r)
   · obtain ⟨t, o, hsend, ho, hm⟩ := signAt_released hsign
     exact ⟨k, hkj, t, o, time hsend ho hm ▸ hk, hsend, ho, hm, hh⟩
   · have hk := not_lt.mp hk
-    have he := le_antisymm hd (hk.trans (Family.evtTime_le_evtTime hv hkj.le hj))
+    have he := le_antisymm hd (hk.trans (evtTime_mono hv hkj.le hj))
     obtain ⟨i, hij, t, o, ht, hsend, ho, hm⟩ := held_row_released_before_deadline_tick hv
       (sleepy_deadline_cast_is_tick hv hq ha hs he) hk hY hatt hh
     exact ⟨i, hij, t, o, ht, hsend, ho, hm, fun hf => hh (r.2.point.faultyAt_mono
@@ -893,7 +894,7 @@ theorem origin_row_cast_carrier (clean : CleanRun r) {stop : Time}
       older_row_carrier clean svc hb hold hq ha hy hjb hF (hxc.trans hcb) (hzc.trans hcb) hKeep
     exact ⟨B, hB, b.target.status, hxb, hzb, Or.inl hstamp⟩
   have hc' : SlottedConfirmation r w n p a.slot c := (hbs.symm.trans heq) ▸ hc
-  have hnj := Family.evtTime_le_evtTime hv (hni.trans hij.le) hj
+  have hnj := evtTime_mono hv (hni.trans hij.le) hj
   obtain ⟨d, l, hln, hde, hds, hcd, hdh⟩ :=
     row_optimistic_supporter_through_cast hv budget hc' hw hnj hhor hd
   rcases row_cast_before_deadline hv hde (hln.trans hni) hsend ho hm htd with hlt | ⟨_, hlt⟩
@@ -901,7 +902,7 @@ theorem origin_row_cast_carrier (clean : CleanRun r) {stop : Time}
   rcases hd.lt_or_eq with he | he
   · obtain ⟨hi, _, _, _, _⟩ := FGProjection.RunCuts.released_fg_attest r.2 hsend ho hm
     have hti : evtTime r i = t := by simp only [evtTime, Model.Run.cutTime, hi, Model.Event.time]
-    have hli := Family.evtTime_le_evtTime hv (hln.trans hni) (hij.trans hj)
+    have hli := evtTime_mono hv (hln.trans hni) (hij.trans hj)
     have hstart := fg_release_time_eq_slot_start hsend ho hm
       (hlt.symm.trans_le (hli.trans_eq hti)) htd
     obtain ⟨B, _, hBr, hBs, hPr, hBp⟩ := row_slotStart_proposal hv hde (hln.trans hni)
@@ -1826,7 +1827,7 @@ theorem sleepy_votesBefore (sleepy : RunSleepy r) (svc : ACServiceBefore r r.2.h
           (by omega) hq ha hy hjb (hx.genesis_le sleepy svc) hEv (by
             intro w n p s z hnk hw hz
             have hj := (head_cast_sends hv hq ha).1.2.1
-            have ht := (Family.evtTime_le_evtTime hv hnk.le hj).trans hjb
+            have ht := (evtTime_mono hv hnk.le hj).trans hjb
             obtain ⟨_, i, _, b, _, hb, hin, hbs, hzb⟩ := hz.sleepy_supporter_index sleepy svc hw ht
             exact ⟨b, i, hb, hin, hbs, hzb⟩) hF hY hatt hh hn hKeep) hA ?_) ?_
   · intro B hB hBx

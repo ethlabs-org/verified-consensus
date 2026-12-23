@@ -33,6 +33,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.PrefixSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The outage reader: the gate anchor
 
@@ -539,7 +540,7 @@ theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run} {T b₀ b�
   have hv := clean.1
   have hΔ := r.1.ΔAC_pos
   have hj := (List.getElem?_eq_some_iff.mp hev).1
-  have hd : evtTime r j = d := Family.evtTime_of hev
+  have hd : evtTime r j = d := evtTime_of_getElem hev
   have hdh : d ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? hev)).2
   have hlook : max 0 (d - η) ≤ sp.ts s := by
     change max 0 (d - η) ≤ 4 * r.1.ΔAC * (s : Int)

@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The warm proposer-frame lock lines
 
@@ -120,18 +121,6 @@ theorem proposal_holds_stored_witness {g : Time} {s₀ N M : Nat} {top : Prop}
   exact rooted_viable_at_close_of_service hW hh hp h0 hx hy hcl hjz hil hih hHeldj hV
     hnet hu (Or.inl hacc) hih hdl
 
-private theorem honest_anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
-    {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
-    ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hxr.symm
-  rw [hxe] at hE
-  exact anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
-
 set_option backward.isDefEq.respectTransparency false in
 /-- **The line of a block in an honest store from viable-head witnesses.** In the erased frame
 of an honest node's store `S` at a cut, a block `R` above `S`'s finalized block is in the viable
@@ -187,7 +176,7 @@ theorem storeLine_of_witnesses (hv : (epbsSystem ep V).Valid r)
   · exact absurd hpe.1 hst
   have hDR : D = R := hcoh.1 hD hRH hDr
   rw [hDR] at hbind
-  obtain ⟨W', hW', hW'r, hCW⟩ := honest_anc_of_runExtends' hv hnc hC hCz ⟨B0, hB0, htail⟩
+  obtain ⟨W', hW', hW'r, hCW⟩ := anc_of_runExtends hv hnc hC hCz ⟨B0, hB0, htail⟩
   obtain rfl : W' = W := hcoh.1 hW' hWH hW'r
   have hCWS : S.Anc C W' := store_anc_of_honest_anc hcoh hsubS hCW hWS
   have hCS : C ∈ S.tree := anc_mem_left hCWS hWS
@@ -245,7 +234,7 @@ theorem lockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
   obtain ⟨pp, e, he, -⟩ := proposal_call_logged hQ.1 hpos
   have hpp := (List.getElem?_eq_some_iff.mp he).1
   have hil : i < r.2.events.length := (isCall_of_log_index hpp).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hyi : r.2.point.HonestAt y (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
   have hyc : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hyi (r.2.point.faultyAt_mono

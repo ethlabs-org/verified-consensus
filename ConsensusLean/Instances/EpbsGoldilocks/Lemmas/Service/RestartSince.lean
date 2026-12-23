@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Awake since the stored restart
 
@@ -118,9 +119,9 @@ theorem awake_since_of_restarts (hv : (epbsSystem ep V).Valid r) {y : V} {j : Na
       · exact absurd h' (by simp [Model.Event.phase])
     · rw [he] at hk; cases hk
   refine ⟨fun u hu => ?_, fun v hwv hvt => ?_⟩
-  · obtain ⟨k, hkj, hR, rfl⟩ := lastRestart_spec hu
+  · obtain ⟨k, hkj, hR, rfl⟩ := lastRestart_some hu
     obtain ⟨u, hk⟩ := Family.restart_event hv hR
-    have hkt : evtTime r k = u := Family.evtTime_of hk
+    have hkt : evtTime r k = u := evtTime_of_getElem hk
     rcases hkj.lt_or_eq with hkj | rfl
     · exact hkt ▸ bound k hkj u hk
     · rw [he] at hk; cases hk

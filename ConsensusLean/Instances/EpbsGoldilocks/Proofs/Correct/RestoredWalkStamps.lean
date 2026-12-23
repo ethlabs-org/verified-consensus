@@ -17,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Pre-freeze stamps at a restored cast
 
@@ -103,9 +104,9 @@ theorem restored_cast_origin_line_before_freeze {r : (epbsSystem ep V).Run} (cle
     obtain ⟨hacc, -⟩ := Family.new_block hv w hn hP1
     have hi₁i' : i₁ ≤ i' := by omega
     have hwi₁ : r.2.point.HonestAt w (evtTime r i₁) := fun hf =>
-      hw (r.2.faultyAt_mono (Family.evtTime_le_evtTime hv hi₁i' hi'l) hf)
+      hw (r.2.faultyAt_mono (evtTime_mono hv hi₁i' hi'l) hf)
     have timeout : evtTime r i₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
-      ((Family.evtTime_le_evtTime hv hi₁i' hi'l).trans hti').trans (hb₀₁.trans restore)
+      ((evtTime_mono hv hi₁i' hi'l).trans hti').trans (hb₀₁.trans restore)
     have hd := restored_cast_prev_deadline hv cast slot awake restore timeout
     obtain ⟨k, l, f, hki, hfk, hc, htime⟩ := post.relay _ _ _ hwi₁ hacc y i p hy
       (List.getElem?_eq_some_iff.mp he₀).1 hd hFD

@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Counted provenance at a proposer read
 
@@ -32,7 +33,7 @@ theorem proposal_locks_counted_of_tick (hv : (epbsSystem ep V).Valid r) {s i : N
         RunExtends r l.target a.target := by
   classical
   have hi := (List.getElem?_eq_some_iff.mp he).1
-  have hcut : r.2.cutTime (i + 1) = t := Family.evtTime_of he
+  have hcut : r.2.cutTime (i + 1) = t := evtTime_of_getElem he
   have htime := hv.in_horizon _ (List.mem_of_getElem? he)
   have hw := hv.tick_awake v t (List.mem_of_getElem? he)
   obtain ⟨post, hd⟩ : ∃ post, (Model.protoOf (epbsFamily ep) r.1).duties t = [.tick t] ++ post :=
@@ -51,7 +52,7 @@ theorem proposal_locks_counted_of_tick (hv : (epbsSystem ep V).Valid r) {s i : N
   have hxL : LocalExtends L l.target x := hL ▸ hx
   have hjle : j ≤ i := by omega
   have hjlen := hjle.trans_lt hi
-  have hjt : r.2.cutTime (j + 1) ≤ t := (Family.evtTime_le_evtTime hv hjle hi).trans_eq hcut
+  have hjt : r.2.cutTime (j + 1) ≤ t := (evtTime_mono hv hjle hi).trans_eq hcut
   have hkind : q.kind = .optimistic := by
     rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
     · obtain ⟨-, -, -, hqj, B, hB, -⟩ := Family.regular_event hv v hq hk
@@ -95,10 +96,9 @@ theorem proposal_locks_counted_of_tick (hv : (epbsSystem ep V).Valid r) {s i : N
     rw (config := {transparency := .default}) [← hL]
     exact (tickPre_store_sub hv he hw hd).trans (store_subset_honestBlocks hv hi (hcut ▸ hon))
   obtain ⟨R, hR, -⟩ := (AC.nodeChain_iff.mp hchain).2.2.1 l hl
-  exact ⟨a, j', hem, (Family.evtTime_le_evtTime hv (by omega : j' ≤ j) hjlen).trans hjt,
+  exact ⟨a, j', hem, (evtTime_mono hv (by omega : j' ≤ j) hjlen).trans hjt,
     has.trans hqs, runExtends_trans (runExtends_of_local hsub (hsub hR) hxL)
       (runExtends_of_tally hv hjlen hjhon hq (hsupp a ha).2)⟩
-
 
 /-- The proposer tally replays its read state, and each lock from the previous slot or later
 in that state has an honest counted ballot emitted by the proposal time. -/

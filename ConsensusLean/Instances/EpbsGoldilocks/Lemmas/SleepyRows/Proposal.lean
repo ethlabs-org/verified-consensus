@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # A ready proposer proposes its mempool
 
@@ -172,23 +173,6 @@ end Input
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run}
 
-theorem Proposed.evtTime_eq {i : Nat} {B : Beacon (Fintype.card V)} (h : Proposed ep r i B) :
-    evtTime r i = 4 * r.1.ΔAC * B.slot := by
-  simp only [evtTime, Model.Run.cutTime, h.1]
-  rfl
-
-private theorem slot_at_start (ep : EpbsParams) (p : Model.Public) (hn : 0 < p.n) (s : Nat) :
-    (clock ep p hn).slot (4 * p.ΔAC * s) = s := by
-  change Nat.findGreatest (fun j => 4 * p.ΔAC * j ≤ 4 * p.ΔAC * s)
-    (4 * p.ΔAC * (s : Int)).toNat = s
-  have hpos : 0 < 4 * p.ΔAC := Int.mul_pos (by decide) p.ΔAC_pos
-  rw [Nat.findGreatest_eq_iff]
-  refine ⟨?_, fun _ => le_rfl, fun j hj _ h => ?_⟩
-  · have h := Int.mul_le_mul_of_nonneg_right (show 1 ≤ 4 * p.ΔAC from hpos)
-      (Int.natCast_nonneg s)
-    exact (Int.le_toNat (Int.mul_nonneg hpos.le (Int.natCast_nonneg s))).2 (by simpa using h)
-  · exact (Int.mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr hj) hpos).not_ge h
-
 omit [DecidableEq V] in
 private theorem duties_at_slot (E : Env V) (s : Nat) (hs : 0 < s) :
     (protoOf (epbsFamily ep) E).duties (4 * E.ΔAC * s) =
@@ -245,7 +229,7 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
   have hjoin : AC.joined (Family.params mid.st) (eraseState mid.st.node.ac) mid.st.time := by
     change mid.st.node.ac.restartTime ≤ (((Family.params mid.st).ts
       (((Family.params mid.st).slot mid.st.time : Nat) - 1 : Int) : Time) : WithBot Time)
-    rw [htime, hrestart, slot_at_start]
+    rw [htime, hrestart, Family.clock_slot_start]
     change (Reads.atCut r v i).node.ac.restartTime ≤
       ((4 * r.1.ΔAC * (((s : Nat) : Int) - 1) : Time) : WithBot Time)
     rcases restartTime_atCut (r := r) v i with h | ⟨j, hj, u, he, h⟩

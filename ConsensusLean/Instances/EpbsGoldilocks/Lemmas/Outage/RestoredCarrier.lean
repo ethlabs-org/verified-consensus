@@ -31,6 +31,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -108,8 +109,8 @@ theorem restored_full_ready_at_cut (clean : CleanRun r) {b₁ : Time} (post : Po
     · exact add_le_add_left (max_le (max_le (hkj.trans htime) restore) hwa) _
     · intro n hni hR
       obtain ⟨z, hz⟩ := restart_event hv hR
-      have heq : evtTime r n = z := evtTime_of hz
-      have hzi := heq ▸ evtTime_le_evtTime hv hni hi
+      have heq : evtTime r n = z := evtTime_of_getElem hz
+      have hzi := heq ▸ evtTime_mono hv hni hi
       rw [heq]
       by_contra! hzw
       have hzpred : w ≤ z - 1 := by unfold Time at *; omega

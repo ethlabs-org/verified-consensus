@@ -18,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageHolderCastRes
 import Mathlib.Tactic.Ring
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The in-window outage reader head
 
@@ -402,7 +403,7 @@ theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run}
     · obtain ⟨B, hB, hBr, -⟩ := hc
       exact ⟨B, hB, hBr⟩
     · exact absurd h (lt_irrefl _)
-  exact extends_raw_of_erase (runExtends_to_frame hv hnc hr hsub haΦ hvΦ hta)
+  exact extends_of_eraseFrame (runExtends_to_frame hv hnc hr hsub haΦ hvΦ hta)
 
 end Consensus.EpbsGoldilocks.Correct
 

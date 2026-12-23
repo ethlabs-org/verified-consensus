@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The read frame of a regular beacon read
 
@@ -56,15 +57,6 @@ private theorem slot_zero_of_initial {y : V} {D : Beacon (Fintype.card V)}
 private theorem cutTime_mono' (hv : (epbsSystem ep V).Valid r) {a c : Nat} (hac : a ≤ c)
     (hc : c ≤ r.2.events.length) : r.2.cutTime a ≤ r.2.cutTime c :=
   ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono a c hac hc
-
-/-- Store ancestry from the finalized tip is ancestry in the store's frame. -/
-private theorem anc_toFrame {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
-    (h : (Reads.atCut r y K).node.fg.Anc (Reads.atCut r y K).node.fg.F X) :
-    (Goldilocks.Node.frame (Reads.atCut r y K).node).Anc
-      (Goldilocks.Node.frame (Reads.atCut r y K).node).F X := by
-  induction h with
-  | refl => exact .refl
-  | @tail P Q hFP hp ih => exact ih.tail ⟨⟨hp.1, hFP⟩, ⟨hp.2.1, hFP.tail hp⟩, hp.2.2⟩
 
 /-- All the read-frame facts, at the early reader cuts, before the regular tick and at the read. -/
 private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
@@ -131,7 +123,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
     intro y K hKl hK
     have hls := Family.lockSlot_atCut r hv y hKl (b.slot + 1) fun j hj e he _ _ => by
       have := hK j hj
-      rw [Family.evtTime_of he] at this
+      rw [evtTime_of_getElem he] at this
       exact this.trans_lt hTs2
     exact (AC.lockSlot_iff.mp hls).1
   -- `b`'s state above the reset height in every store holding it
@@ -176,14 +168,14 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
         (Reads.atCut r v jT).node.fg.Anc (Reads.atCut r v jT).node.fg.F b := by
     intro jT hjT
     have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
-    have hjTt : evtTime r jT = T := Family.evtTime_of hjT
+    have hjTt : evtTime r jT = T := evtTime_of_getElem hjT
     have hcj : r.2.cutTime jT ≤ T :=
       (cutTime_mono' hv (Nat.le_succ jT) hjTl).trans hjTt.le
     have hvj : r.2.point.HonestAt v (r.2.cutTime jT) :=
       fun hf => hvT (r.2.point.faultyAt_mono hcj hf)
     have hdl : deadline r v jT (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r jT := by
       refine (Family.deadline_le (S := max g 0) fun j hj hR => ?_).trans ?_
-      · have hjt : evtTime r j ≤ T := (Family.evtTime_le_evtTime hv hj hjTl).trans hjTt.le
+      · have hjt : evtTime r j ≤ T := (evtTime_mono hv hj hjTl).trans hjTt.le
         exact hD.reset.restart v j (fun hf => hvT (r.2.point.faultyAt_mono hjt hf)) hR hjt
       · rw [hjTt]
         have : max (max (evtTime r i) g) (max g 0) ≤ 4 * r.1.ΔAC * b.slot + r.1.ΔAC :=
@@ -211,7 +203,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
   obtain ⟨kT, hkT⟩ := List.mem_iff_getElem?.mp (hv.tick_total v T (by linarith) hTH hvT
     (hv6.2.2.2 T (max_le (by linarith) (by linarith)) le_rfl))
   have hkTl : kT < r.2.events.length := (List.getElem?_eq_some_iff.mp hkT).1
-  have hkTt : evtTime r kT = T := Family.evtTime_of hkT
+  have hkTt : evtTime r kT = T := evtTime_of_getElem hkT
   have hkK : kT < ((epbsSystem ep V).trace r).endCut T := event_lt_endCut hkTl hkTt.le
   -- the read store holds `b`
   set K := ((epbsSystem ep V).trace r).endCut T with hKdef
@@ -223,7 +215,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
     have hle : r.2.cutTime K ≤ T := Nat.findGreatest_of_ne_zero rfl hne
     obtain ⟨m, hm⟩ : ∃ m, K = m + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (by omega)).symm⟩
     rw [hm] at hle hKl
-    exact (Family.evtTime_le_evtTime hv (by omega) (by omega)).trans hle
+    exact (evtTime_mono hv (by omega) (by omega)).trans hle
   have hcutK : r.2.cutTime K ≤ T := by
     have hne : K ≠ 0 := by omega
     exact Nat.findGreatest_of_ne_zero rfl hne

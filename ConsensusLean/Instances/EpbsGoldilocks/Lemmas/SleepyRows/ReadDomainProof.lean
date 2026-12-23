@@ -32,6 +32,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The earlier read in the reader's walk domain
 
@@ -82,7 +83,7 @@ section Run
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- Store ancestry inside a frame above the finalized tip is frame ancestry. -/
-private theorem frameAnc_of_storeAnc {st : Store sp.toParams (Header sp.n)}
+theorem frameAnc_of_storeAnc {st : Store sp.toParams (Header sp.n)}
     {B C : Beacon sp.n} (hFB : st.Anc st.F B) (hBC : st.Anc B C) : st.toFrame.Anc B C := by
   induction hBC with
   | refl => exact .refl
@@ -90,7 +91,7 @@ private theorem frameAnc_of_storeAnc {st : Store sp.toParams (Header sp.n)}
     exact ih.tail ⟨⟨hYC.1, hFB.trans hBY⟩, ⟨hYC.2.1, (hFB.trans hBY).tail hYC⟩, hYC.2.2⟩
 
 /-- A block with a viable descendant, above the finalized tip, is in the frame's viable tree. -/
-private theorem mem_viableTree_of_desc {st : Store sp.toParams (Header sp.n)}
+theorem mem_viableTree_of_desc {st : Store sp.toParams (Header sp.n)}
     {B W : Beacon sp.n} (hB : B ∈ st.tree) (hFB : st.Anc st.F B) (hW : W ∈ st.tree)
     (hBW : st.Anc B W) (hv : st.IsViable W) : B ∈ st.toFrame.viableTree st.toFrame.tree :=
   ⟨⟨hB, hFB⟩, frameAnc_of_storeAnc .refl hFB, W, ⟨hW, hFB.trans hBW⟩, ⟨hW, hFB.trans hBW, hv⟩,
@@ -163,16 +164,6 @@ private theorem record_event (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
     · exact Or.inr ⟨U, hU, hs⟩
     · exact Or.inl ⟨q, hq, hk, hs⟩
 
-/-- A frame path lifts to run ancestry at an honest cut. -/
-private theorem runExtends_of_cutFrame (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat}
-    (hk : HonestCut r y k) {a b : Node}
-    (h : Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) a b) : RunExtends r a b := by
-  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
-  have hF := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  exact ⟨_, honestBlocks_of_cut hv hk hF, extends_mono (Ψ := ⟨HonestBlocks r, _, ∅⟩)
-    (fun X (hX : X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree) =>
-      honestBlocks_of_cut hv hk hX.1) h⟩
-
 /-- **`ReadDomainAt` in a sleepy run.** The earlier read `x ⪯ c` (the record at `i`, an honest
 event) has its beacon `X` above the finalized tip at `k` (the tip is anchored, and comparable with
 `x` since `x` is not below it). Every honest row of the store at `k` names a block comparable with
@@ -204,10 +195,10 @@ theorem readDomainAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
   rcases hrec with hxF | hxc
   · exact absurd (by change RunExtends r (confirmedReadAtCut r y i) _; rw [hxF]; exact hFF) hnf
   set c := (Reads.atCut r y i).node.ac.latestConfirmed with hc
-  have hxcR := runExtends_of_cutFrame hv hi hxc
+  have hxcR := runExtends_of_honestCut hv hi hxc
   have hgF := genesis_le_store hv hi hFi
   have hgc : RunExtends r ⟨ep.genesisRoot, .pending⟩ c :=
-    hgF.trans ((runExtends_of_cutFrame hv hi hfloor).trans hxcR)
+    hgF.trans ((runExtends_of_honestCut hv hi hfloor).trans hxcR)
   rcases record_event hv hi with hcg | hcE
   · exact absurd (hxcR.trans (by rw [hc, hcg]; exact genesis_le_store hv hk hFk)) hnf
   -- the beacons of `x` and `c`
@@ -234,7 +225,7 @@ theorem readDomainAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     have hFx : RunExtends r ⟨S.F.root, .pending⟩ x := by
       rcases (hfr y (m + 1) hk).1 with hg | ⟨a, ha, hFa⟩
       · have hgx : RunExtends r ⟨ep.genesisRoot, .pending⟩ x :=
-          hgF.trans (runExtends_of_cutFrame hv hi hfloor)
+          hgF.trans (runExtends_of_honestCut hv hi hfloor)
         rw [hg]; exact hgx
       · have hcmp : NodesComparable r ⟨S.F.root, .pending⟩ x := by
           rcases hsafe (m + 1) a c hk.1 ha hcEk with hac | hca
@@ -382,9 +373,6 @@ private theorem callChild_of_run (hv : (epbsSystem ep V).Valid r)
   obtain rfl : D = E := hinj hD hE hDr
   exact ⟨C, hC, hbind, hCD⟩
 
-private theorem eraseBlock_root' {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
-
 /-- A slotted confirmation's output is named by a block of its call store above the store's
 finalized tip (the confirmation's candidate lies in the call's erased frame). -/
 private theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {j p s : Nat}
@@ -417,7 +405,7 @@ private theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {
   obtain ⟨s', B, hB, -, hBr, -⟩ := cand
   rw [hframe] at hB
   obtain ⟨X, ⟨hX, hFX⟩, rfl⟩ := hB
-  exact ⟨X, hX, hFX, (eraseBlock_root' X).symm.trans hBr⟩
+  exact ⟨X, hX, hFX, (eraseBlock_root X).symm.trans hBr⟩
 
 /-- **The read stays in the walk domain, for reads below their record, given readiness of a FULL
 record at the call.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to
@@ -529,14 +517,14 @@ theorem readDomainAlong_of_sleepy_ready (hrun : RunSleepy r) (hfr : AnchoredFram
       (hFX.mono fun _ h => hsub h) x.status
   have hFXc : st.Anc st.F Xc := hFX.trans hXXc
   have hxcΦ : Extends (eraseFrame st.toFrame) x c :=
-    frame_extends_of_runExtends hinjH hr hsub ⟨eraseBlock X, memΦ hX hFX, (eraseBlock_root' X).trans
-      hXr⟩ ⟨eraseBlock Xc, memΦ hXc hFXc, (eraseBlock_root' Xc).trans hXcr⟩ hxc
+    frame_extends_of_runExtends hinjH hr hsub ⟨eraseBlock X, memΦ hX hFX, (eraseBlock_root X).trans
+      hXr⟩ ⟨eraseBlock Xc, memΦ hXc hFXc, (eraseBlock_root Xc).trans hXcr⟩ hxc
   refine ⟨?_, ?_⟩
   · rw [hΦ]
     change Extends (eraseFrame st.toFrame) ⟨st.F.root, .pending⟩ x
     exact frame_extends_of_runExtends hinjH hr hsub
-      ⟨eraseBlock st.F, memΦ hFst .refl, eraseBlock_root' st.F⟩
-      ⟨eraseBlock X, memΦ hX hFX, (eraseBlock_root' X).trans hXr⟩ hFxR
+      ⟨eraseBlock st.F, memΦ hFst .refl, eraseBlock_root st.F⟩
+      ⟨eraseBlock X, memΦ hX hFX, (eraseBlock_root X).trans hXr⟩ hFxR
   -- viability of blocks on `c`'s line in the call store
   have hG := certRows_beforeCall hrun.1 hrun.fail hj1 p
   have hrow : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload,
@@ -563,14 +551,14 @@ theorem readDomainAlong_of_sleepy_ready (hrun : RunSleepy r) (hfr : AnchoredFram
     exact ⟨W, hW, Goldilocks.Anc.mono (fun _ h => h.1) hPW, hWv.2.2⟩
   obtain ⟨W, hW, hXW, hvW⟩ := hline X hX hFX hXXc
   rw [hΦ]
-  refine ⟨eraseBlock X, erasedViable hX hFX hW hXW hvW, (eraseBlock_root' X).trans hXr, ?_⟩
+  refine ⟨eraseBlock X, erasedViable hX hFX hW hXW hvW, (eraseBlock_root X).trans hXr, ?_⟩
   by_cases hpend : x.status = .pending
   · exact Or.inl hpend
   refine Or.inr ⟨fun hfull => ?_, ?_⟩
   · -- FULL: the record itself by `hready`; strictly below it, ready in the call's pre-state
     by_cases hne : x = c
     · exact hready hne hfull (eraseBlock X) (by rw [hframe]; exact memΦ hX hFX)
-        ((eraseBlock_root' X).trans hXr)
+        ((eraseBlock_root X).trans hXr)
     have hbelow := armed_call_ready_below hv he hℓ (by rw [hframe]; exact hxcΦ) hne
     refine readyPayload_mono (hbelow (eraseBlock X) (by rw [hframe]; exact memΦ hX hFX) ?_)
       (AC.growsPayload_iff.mp hA').1 (AC.growsPayload_iff.mp hA').2

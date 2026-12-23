@@ -16,6 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHistori
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegularGate
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -49,7 +50,7 @@ private theorem restored_gate_holder_stamped {r : (epbsSystem ep V).Run}
   obtain ⟨hk, hready⟩ := Finset.mem_filter.mp hk
   have hj := (List.getElem?_eq_some_iff.mp he).1
   have hd : d ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? he)).2
-  have hjd : evtTime r j = d := Family.evtTime_of he
+  have hjd : evtTime r j = d := evtTime_of_getElem he
   obtain ⟨i, b, hbk, hbs, hb, hi⟩ := restored_gate_holder_cast hv hs hk hd hready
   obtain ⟨q, hq, hqb, hhon⟩ := emittedAt_iff.mp hb
   obtain ⟨hsend, htime, _, _⟩ := head_cast_sends hv hq hqb
@@ -121,7 +122,7 @@ theorem outage_regular_writer_of_turnout {r : (epbsSystem ep V).Run} {T b₀ b�
     rw [← ht]
     linarith only [hphase]
   have hhor : d ≤ r.2.horizon := by
-    rw [show d = r.2.events[j].time from Family.evtTime_of (List.getElem?_eq_getElem hj)]
+    rw [show d = r.2.events[j].time from evtTime_of_getElem (List.getElem?_eq_getElem hj)]
     exact (hv.in_horizon _ (List.getElem_mem hj)).2
   have hstart : max 0 (d - η) ≤ 4 * r.1.ΔAC * q.slot := by
     apply max_le (mul_nonneg (by linarith [r.1.ΔAC_pos]) (Int.natCast_nonneg _))
@@ -189,7 +190,7 @@ theorem restored_regular_writer_of_casts {r : (epbsSystem ep V).Run} {T b₀ b�
   have hv := clean.1
   obtain ⟨he, haw, use, huse, consumes⟩ := restored_regular_tally_gate hv hh hq hk
   obtain ⟨_, _, _, _, _, reg, pre, _, _, _⟩ := Family.regular_event hv y hq hk
-  rw [Family.evtTime_of he] at hkH
+  rw [evtTime_of_getElem he] at hkH
   obtain ⟨b, u, hu, hb, hbk⟩ := restored_gate_holder_stamped hv post hs he haw hrestore
     huse hh consumes k hkH
   exact Finset.mem_image.mpr ⟨b, (AC.regTally_iff.mp reg).2.2.1 b u (pre _ hu) hb, hbk⟩

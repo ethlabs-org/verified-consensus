@@ -26,6 +26,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The read frame of the regular FULL read
 
@@ -48,15 +49,6 @@ variable {rh : Nat}
 open Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- Store ancestry from the finalized tip is ancestry in the store's frame. -/
-private theorem anc_toFrame' {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
-    (h : (Reads.atCut r y K).node.fg.Anc (Reads.atCut r y K).node.fg.F X) :
-    (Goldilocks.Node.frame (Reads.atCut r y K).node).Anc
-      (Goldilocks.Node.frame (Reads.atCut r y K).node).F X := by
-  induction h with
-  | refl => exact .refl
-  | @tail P Q hFP hp ih => exact ih.tail ⟨⟨hp.1, hFP⟩, ⟨hp.2.1, hFP.tail hp⟩, hp.2.2⟩
 
 /-- **The read frame of the regular FULL read.** In a run drained at `σ = b.slot + 1` to the
 read `T = ts(b.slot) + 10Δ`, with HeadFaultBound (3) and PromptHeads for `⟨b, FULL⟩` at `σ`, `b`
@@ -189,7 +181,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
         (Reads.atCut r v jT).node.fg.Anc (Reads.atCut r v jT).node.fg.F b := by
     intro jT hjT
     have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
-    have hev : evtTime r jT = T := Family.evtTime_of hjT
+    have hev : evtTime r jT = T := evtTime_of_getElem hjT
     have hjT1 : r.2.cutTime jT ≤ T :=
       (cutTime_le hv (Nat.le_succ jT) hjTl).trans (le_of_eq hev)
     have hFj := hfin jT hjTl.le (honest_le _ hjT1) hjT1
@@ -197,7 +189,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
       (hev ▸ hvT) hev.le (Family.tick_isCall hv hjT) (s := b.slot + 1) (by push_cast; linarith)
       (by rw [hev]; push_cast; linarith)
       (fun i hi hrst => by
-        have hit := Family.evtTime_le_evtTime hv hi hjTl
+        have hit := evtTime_mono hv hi hjTl
         have := hrs i hrst (hit.trans hev.le)
         push_cast
         linarith)
@@ -218,7 +210,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
   obtain ⟨jT, hjT⟩ := List.mem_iff_getElem?.mp (hv.tick_total v T (by linarith) hTH hvT
     (hRR.2.2.2 T (max_le (by linarith) (by rw [hc]; linarith)) le_rfl))
   have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
-  have hjT1 : r.2.cutTime (jT + 1) = T := Family.evtTime_of hjT
+  have hjT1 : r.2.cutTime (jT + 1) = T := evtTime_of_getElem hjT
   have hjK : jT + 1 ≤ K := Nat.le_findGreatest hjTl (le_of_eq hjT1)
   obtain ⟨hbjT, -⟩ := htick jT hjT
   have hbK : b ∈ (Reads.atCut r v K).node.fg.tree := Family.fg_blocks_mono hv v (by omega) hbjT
@@ -234,7 +226,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
     payload_ready_at_read hv hD.reset.net hPR (by linarith) (y := v) (k := kc)
       (hkct ▸ hvT) hkc hkct.le
       (fun j hj hrst => by
-        have hjk : evtTime r j ≤ evtTime r kc := Family.evtTime_le_evtTime hv hj hkc.1
+        have hjk : evtTime r j ≤ evtTime r kc := evtTime_mono hv hj hkc.1
         have := hrs j hrst (hjk.trans hkct.le)
         linarith)
       (by rw [hkct]; linarith) (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith)
@@ -253,7 +245,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
     (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
   have hbΨ : b ∈ (Goldilocks.Node.frame (Reads.atCut r v K).node).tree := ⟨hbK, hFbK⟩
   refine ⟨⟨hFmem, .refl⟩, hbΨ, ?_, hdom⟩
-  refine (extends_pending_of_anc (fun hp => ?_) (anc_toFrame' hFbK)).trans
+  refine (extends_pending_of_anc (fun hp => ?_) (anc_toFrame hFbK)).trans
     (split_extends hbΨ .pending .full (fun h => absurd rfl h))
   obtain ⟨st, hs⟩ := boundTree_iff.mp hBound _ hp.2.1.1 _ hp.1.1 hp.2.2
   refine ⟨hs.2.1, ?_⟩

@@ -24,6 +24,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A FULL binding in the FG store carries its parent's ready payload
 
@@ -211,13 +213,9 @@ theorem ingest {L : Family.Local ep p} (h : FullParentsReady L) (o : Wire.Object
   · have hr : Q.root = Wire.parentRoot ep.genesisRoot i.parent := h.1 _ _ hP
     exact h.add B hn hb he ho Q (hr ▸ hP) (hr ▸ hp) fun hb' => hready (hpp ▸ hb')
 
-private theorem node_release (L : Family.Local ep p) : (Family.release L).node = L.node := by
-  simp only [Family.release]
-  split <;> rfl
-
 theorem release {L : Family.Local ep p} (h : FullParentsReady L) :
     FullParentsReady (Family.release L) :=
-  h.keep (by rw [node_release]) (by rw [node_release]) (by rw [node_release])
+  h.keep (by rw [Family.release_node]) (by rw [Family.release_node]) (by rw [Family.release_node])
 
 theorem retry {L : Family.Local ep p} (h : FullParentsReady L) (k : Nat) :
     FullParentsReady (Family.retry k L) := by
@@ -251,7 +249,7 @@ theorem recordOwn {L : Family.Local ep p} (h : FullParentsReady L) (o : Wire.Obj
 theorem act {L : Family.Local ep p} (h : FullParentsReady L) (d : Duty) :
     FullParentsReady (Family.act L d).1 := by
   have ho := observations_act L d
-  have he := act_envelopes_subset L d
+  have he := act_envelopes_mono L d
   cases d with
   | receive t =>
     have go (xs : List (Wire.Object p.n × List (Wire.Item p.n × Nat))) (U : Family.Local ep p)
@@ -272,7 +270,7 @@ theorem act {L : Family.Local ep p} (h : FullParentsReady L) (d : Duty) :
     split_ifs with hc
     · rw [ite_eq_left hc]
     · rw [ite_eq_right hc]
-  | release => exact h.keep (by simp only [Family.act, node_release]) he ho
+  | release => exact h.keep (by simp only [Family.act, Family.release_node]) he ho
   | retry => exact retry h _
   | attest =>
     refine h.keep ?_ he ho
@@ -420,7 +418,7 @@ theorem deadline_splits_of_castState (hv : (epbsSystem ep V).Valid r)
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
   have hj := (List.getElem?_eq_some_iff.mp hev).1
   have htime : evtTime r j = q.time := by simp only [evtTime, Model.Run.cutTime, hev, het]
-  have hit : evtTime r i = slotStart r Q.slot := Family.evtTime_of hQ.1.1
+  have hit : evtTime r i = slotStart r Q.slot := evtTime_of_getElem hQ.1.1
   have hle : evtTime r i ≤ q.time := by
     rw [hit, ht]
     exact Int.le_add_of_nonneg_right r.1.ΔAC_pos.le
@@ -450,7 +448,7 @@ open Classical in
 /-- The replay floor is the caster's finalized block if it is in the proposer frame, and the
 proposer's finalized block otherwise. A block named on the proposer path and present at the
 caster lies above this floor. -/
-private theorem deadline_split_floor {n k : Nat} {p q : Tally n}
+theorem deadline_split_floor {n k : Nat} {p q : Tally n}
     (hp : Goldilocks.FrameOK p.frame) (hq : Goldilocks.FrameOK q.frame)
     (hSlots : ∀ X ∈ p.frame.tree, X.slot ≤ k)
     (hSub : ∀ X ∈ p.frame.tree, X.slot ≤ k →

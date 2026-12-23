@@ -334,7 +334,7 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
   have hcz : r.2.cutTime (k + 1) ≤ 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := by linarith
   have hA := attSourcedByLock_of_drained hv hnc hD
   have hseed := seedCarry_of_openingBallot hv hnc hD hF hK hc hcs hcr hcz
-  have hti := Proposed.evtTime_eq_slotStart hP
+  have hti := proposed_evtTime hP
   obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.reset.isReset
     (hD.bound.cut_lt_reset hD.reset.isReset)
   have haR := (evtTime_nonneg hv q).trans hqa

@@ -21,6 +21,7 @@ import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The optimistic FULL read: the payload side
 
@@ -47,7 +48,7 @@ theorem promptEnvelope_of_release {b : Beacon (Fintype.card V)} (hPR : PromptRel
   obtain ⟨P, o, u, -, hu, hhon, hrel, hm, ha, hb⟩ := hPR
   obtain ⟨i, hi, ho⟩ := hrel
   have hti : evtTime r i = u := by
-    rcases hi with h | ⟨x, h⟩ <;> exact evtTime_of h
+    rcases hi with h | ⟨x, h⟩ <;> exact evtTime_of_getElem h
   have hil : i < r.2.events.length := by
     rcases hi with h | ⟨x, h⟩ <;> exact (List.getElem?_eq_some_iff.mp h).1
   have hheld := event_holds_released_envelope r hm ha hi ho (hb.2.2.1.trans_ne hgb)
@@ -71,7 +72,7 @@ theorem promptEnvelope_admitted (hv : (epbsSystem ep V).Valid r)
   have hle : evtTime r i ≤ r.2.cutTime m := by
     cases m with
     | zero => omega
-    | succ j => exact evtTime_le_evtTime hv (Nat.le_of_lt_succ hi) hm
+    | succ j => exact evtTime_mono hv (Nat.le_of_lt_succ hi) hm
   exact ⟨v, P, i, _, hb, hs, fun hf => hhon (r.2.point.faultyAt_mono hle hf),
     hle.trans hu, hav, hu⟩
 

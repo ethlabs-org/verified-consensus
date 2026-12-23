@@ -22,6 +22,9 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
 
 /-! # The proposal is in a Sleepy deadline cast frame
 
@@ -38,19 +41,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- Run ancestry between PENDING nodes of honest blocks is honest beacon ancestry. -/
-private theorem honest_anc_of_runExtends'' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Y Z : Beacon (Fintype.card V)}
-    (hY : Y ∈ HonestBlocks r) (hZ : Z ∈ HonestBlocks r)
-    (h : RunExtends r ⟨Y.root, .pending⟩ ⟨Z.root, .pending⟩) :
-    Goldilocks.Anc (HonestBlocks r) Y Z := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨G, -, hext⟩ := runExtends_iff.mp h
-  obtain ⟨C, hC, hCr, hYC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩) hinj hY hext
-  obtain rfl : C = Z := hinj hC hZ hCr
-  exact hYC
 
 /-- **The proposal is in an honest deadline cast frame of its slot**, in a Sleepy run, when every
 event before the cast is compatible with it. -/
@@ -72,9 +62,9 @@ theorem deadline_cast_mem_sleepy (hrun : RunSleepy r)
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
-  have hit : evtTime r i = 4 * r.1.ΔAC * B.slot := Proposed.evtTime_eq hB
+  have hit : evtTime r i = 4 * r.1.ΔAC * B.slot := proposed_time hB
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
   have hPcut : HonestCut r (r.2.key B.proposer) (i + 1) :=
     ⟨hil, fun hf => hhold (r.2.faultyAt_mono
@@ -87,7 +77,7 @@ theorem deadline_cast_mem_sleepy (hrun : RunSleepy r)
   have hp := (List.getElem?_eq_some_iff.mp hpe).1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh'
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hev).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hev).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   have hvh : r.2.point.HonestAt y (r.2.cutTime (j + 1)) := hjy
   have hjB : evtTime r j = 4 * r.1.ΔAC * B.slot + r.1.ΔAC := by rw [hjt, ht]; rfl
@@ -105,8 +95,8 @@ theorem deadline_cast_mem_sleepy (hrun : RunSleepy r)
     (fgBeforeCall_F_anc (r := r) y p (Nat.lt_succ_self j)).2.mono hLsub
   have hfloor : Goldilocks.Anc (HonestBlocks r) st.F B := by
     rcases nodesComparable_iff.mp hcmp with h1 | h1
-    · exact honest_anc_of_runExtends'' hv hnc hFh hBh h1
-    · have hBF := honest_anc_of_runExtends'' hv hnc hBh hFh h1
+    · exact honest_anc_of_runExtends' hv hnc hFh hBh h1
+    · have hBF := honest_anc_of_runExtends' hv hnc hBh hFh h1
       have hnext : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
       have heq := (floorNotPast_iff.mp (floorNotPast_of_run hv hnc B)) y (j + 1)
@@ -193,7 +183,7 @@ theorem deadlineCastMem_sleepy_of_compatible (hP : DeadlineEventsCompatible ep V
   have hv := hrun.1.1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
   have hjB : evtTime r j ≤ 4 * r.1.ΔAC * B.slot + r.1.ΔAC := by
-    rw [(Family.evtTime_of hev).trans het, ht]; rfl
+    rw [(evtTime_of_getElem hev).trans het, ht]; rfl
   exact deadline_cast_mem_sleepy hrun hsvc hB hready hhold hq hh hsl ht hy
     (deadlineEventsCompatible_iff.mp hP r hrun hsvc hfr hB hready hhold
       (List.getElem?_eq_some_iff.mp hev).1 hjB hc)

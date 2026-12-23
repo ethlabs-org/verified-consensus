@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HonestHead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
@@ -26,14 +27,6 @@ open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams}
 
-/-- The optimistic read only prepends tallies. -/
-private theorem optimistic_tallies (S : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    ∃ qs, (_root_.Consensus.EpbsGoldilocks.AC.optimistic sp S Φ t).tallies = qs ++ S.tallies := by
-  classical
-  unfold _root_.Consensus.EpbsGoldilocks.AC.optimistic _root_.Consensus.EpbsGoldilocks.AC.record
-  dsimp only
-  split_ifs <;> split <;> (try split_ifs) <;> first | exact ⟨[], rfl⟩ | exact ⟨[_], rfl⟩
-
 /-- **The emitting call's HEAD input extends the call's pre-state tallies.** A call that emits a
 HEAD is a `tryHead` from a state whose tallies extend the pre-state's. -/
 theorem head_input_tallies {pre : State sp.n} {Ψ : Frame sp.n} {t : Time} {self : Fin sp.n}
@@ -50,7 +43,7 @@ theorem head_input_tallies {pre : State sp.n} {Ψ : Frame sp.n} {t : Time} {self
       ∃ A, (epbsAC sp).step self pre Ψ t c =
           _root_.Consensus.EpbsGoldilocks.AC.tryHead sp A (eraseFrame Ψ) t self ∧
         ∃ ys, A.tallies = ys ++ pre.tallies := by
-    obtain ⟨qs, hq⟩ := optimistic_tallies S (eraseFrame Ψ) t
+    obtain ⟨qs, hq, -⟩ := optimistic_tallies sp S (eraseFrame Ψ) t
     exact ⟨_, hstep, qs, hq.trans (by rw [hT])⟩
   cases c with
   | message m =>

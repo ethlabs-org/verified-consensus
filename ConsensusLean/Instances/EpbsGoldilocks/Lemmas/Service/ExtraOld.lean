@@ -26,6 +26,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -47,7 +48,7 @@ open Model
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- A block of a node's store equals its erasure: the store holds the retained AC headers. -/
-private theorem erase_of_tree {y : V} {i : Nat} {X : Beacon (Fintype.card V)}
+theorem erase_of_tree {y : V} {i : Nat} {X : Beacon (Fintype.card V)}
     (hX : X ∈ (Reads.atCut r y i).node.fg.tree) : eraseBlock X = X := by
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp ((Family.store_header_retained r y i X).mp hX)
   have h := ((Family.headers_iff _).mp (Family.headers_atCut r y i) e he).2.1

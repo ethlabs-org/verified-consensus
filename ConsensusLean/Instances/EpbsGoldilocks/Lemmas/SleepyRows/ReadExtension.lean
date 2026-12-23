@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadCoverage
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
 
 /-! # Directional read extension from event safety and head cover
 
@@ -54,7 +55,7 @@ theorem read_extension_of_headCover {r : (epbsSystem ep V).Run} (hclean : CleanR
   have hck := honestCut_of_ready hk
   rcases confirmed_read_below_floor_or_event hv hci with hF | ⟨c, hc, hxc⟩
   · exact source_extends_confirmed_of_honestCut hv hck
-      (Or.inl (floor_coverage_mono hclean hik hck hF))
+      (Or.inl (floor_mono hclean hik hck hF))
   refine confirmed_forward_of_comparable_writes hclean hik hck ?_
     (healedHeadCovers_iff.mpr (hcover y i k hik hi hk))
   intro l hil hlk p x hx

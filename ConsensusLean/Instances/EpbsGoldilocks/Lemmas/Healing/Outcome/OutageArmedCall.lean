@@ -26,6 +26,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The armed node at an actual AC call of the outage
 
@@ -51,9 +52,6 @@ namespace Consensus.EpbsGoldilocks
 open Family Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-private theorem eraseBlock_root_eq {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
 
 /-- Run ancestry restricted to a replayed call frame (the argument of the outage lock carry's
 call extension): a path to a node rooted in the frame, from a node rooted there or from the
@@ -167,17 +165,17 @@ theorem outage_armed_call_replay (clean : CleanRun r) (hfail : FaultyShort r)
   have hFTa' := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hFTa hTast
   have haΦ : ∃ B ∈ Φ.tree, B.root = a.root := by
     rw [show Φ = eraseFrame st.toFrame from congrArg eraseFrame hf]
-    exact ⟨eraseBlock Ta, ⟨Ta, ⟨hTast, hFTa'⟩, rfl⟩, (eraseBlock_root_eq Ta).trans hTar⟩
+    exact ⟨eraseBlock Ta, ⟨Ta, ⟨hTast, hFTa'⟩, rfl⟩, (eraseBlock_root Ta).trans hTar⟩
   have hxΦ : ∃ B ∈ Φ.tree, B.root = x.root := by
     rw [show Φ = eraseFrame st.toFrame from congrArg eraseFrame hf]
-    exact ⟨eraseBlock X, ⟨X, ⟨hX, hFX⟩, rfl⟩, (eraseBlock_root_eq X).trans hXr⟩
+    exact ⟨eraseBlock X, ⟨X, ⟨hX, hFX⟩, rfl⟩, (eraseBlock_root X).trans hXr⟩
   have hFa_run : RunExtends r ⟨ℓ.frame.F.root, .pending⟩ a := by
     rw [hFroot]; exact ⟨G', hG', hFa'⟩
   have hFΦ : ∃ B ∈ Φ.tree, B.root = (⟨Φ.F.root, .pending⟩ : Node).root := by
     refine ⟨Φ.F, ?_, rfl⟩
     rw [show Φ = eraseFrame st.toFrame from congrArg eraseFrame hf]
     exact AC.erase_F_mem hr
-  have hΦF : Φ.F.root = ℓ.frame.F.root := eraseBlock_root_eq _
+  have hΦF : Φ.F.root = ℓ.frame.F.root := eraseBlock_root _
   have hLocal : Extends Φ ⟨Φ.F.root, .pending⟩ a := by
     rw [hΦF]
     exact call_extends clean he hc hj haΦ hFa_run (Or.inr ⟨G', hG', .refl⟩)
@@ -196,7 +194,7 @@ theorem outage_armed_call_replay (clean : CleanRun r) (hfail : FaultyShort r)
     | tail hFY hYC ih => exact ih.tail ⟨⟨hYC.1, hFY⟩, ⟨hYC.2.1, hFY.tail hYC⟩, hYC.2.2⟩
   have hbx : eraseBlock Ta ∈ Φ.viableTree Φ.tree :=
     outage_fg_viable_at_call clean hfail he hc hj hTast hTar hTast hFTa' .refl hrows
-  have hxb : a.root = (eraseBlock Ta).root := ((eraseBlock_root_eq Ta).trans hTar).symm
+  have hxb : a.root = (eraseBlock Ta).root := ((eraseBlock_root Ta).trans hTar).symm
   have hReady' : ∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ a →
       ReadyPayload B (eraseState e.acPre).holds (eraseState e.acPre).sampled id := by
     by_cases hxa : a = x

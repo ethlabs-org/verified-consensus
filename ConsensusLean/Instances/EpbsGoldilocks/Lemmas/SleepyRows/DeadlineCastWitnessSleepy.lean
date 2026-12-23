@@ -14,6 +14,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The cast witness of a Sleepy deadline cast
 
@@ -51,13 +53,13 @@ theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
         ReadyPayload C A.holds (fun E => ∃ τ < q.time,
           (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id := by
   have hv := hrun.clean.1
-  have hti : evtTime r i = slotStart r B.slot := Proposed.evtTime_eq hB
+  have hti : evtTime r i = slotStart r B.slot := proposed_time hB
   have hBP : HonestProposal r i B := ⟨hB, by rw [hti] at hhold; exact hhold⟩
   obtain ⟨p, e, ℓ, hp, -, -, hf⟩ := cast_call_store hv hq hh
   have hpl := (List.getElem?_eq_some_iff.mp hp).1
   obtain ⟨ev, hej, het⟩ := cast_event r hv hq hh
   have hjl := (List.getElem?_eq_some_iff.mp hej).1
-  have hjt := (Family.evtTime_of hej).trans het
+  have hjt := (evtTime_of_getElem hej).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   have hjc : HonestCut r y (j + 1) := ⟨hjl, hjy⟩
   -- The frame witness puts B above the actual call's floor without an older-events premise.
@@ -78,7 +80,7 @@ theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
       _ ≤ max (evtTime r i) (evtTime r i) + r.1.ΔAC := Family.deadline_le hrs
       _ = evtTime r j := by rw [max_self, hjt, ht, hti]
   have hjH : evtTime r j ≤ r.2.horizon := by
-    rw [Family.evtTime_of hej]
+    rw [evtTime_of_getElem hej]
     exact (hv.in_horizon _ (List.mem_of_getElem? hej)).2
   have hacc := (proposal_own_accept hv hrun.clean.2 hBP (Proposed.slot_pos hB)).1
   obtain ⟨a, u, f, hear, hlog, hcut, htime⟩ :=
@@ -106,7 +108,7 @@ theorem deadlineCastWitness_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCast
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   refine deadlineCastWitness_iff.mpr fun y j q h hq hh hsl ht hy hc => ?_
   have hMem := hm y j q h hq hh hsl ht hy hc

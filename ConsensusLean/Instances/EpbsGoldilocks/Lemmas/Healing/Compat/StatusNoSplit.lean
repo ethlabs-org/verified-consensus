@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSupporter
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 
 /-! # No sibling status above the voter's live locks (`StatusLockNoSplit`, lock clause)
 
@@ -197,20 +198,6 @@ theorem castEvent_read (hv : (epbsSystem ep V).Valid r) {c : HeadVote (Fintype.c
     have hqt₀ := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q hq).1
     rw [hs, hcs, hqt, hqt₀]
 
-/-- Only the node of an event records tallies at it. -/
-theorem talliesAt_node {y : V} {i : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y i) : ∀ ev, r.2.events[i]? = some ev → ev.node = y := by
-  intro ev hev
-  by_contra hne
-  obtain ⟨h1, -⟩ := Family.atCut_succ_other (r := r) y (i := i)
-    (fun ev' h => by rw [hev] at h; cases h; exact hne)
-  have hnil : Reads.talliesAt r y i = [] := by
-    unfold Reads.talliesAt
-    rw [h1]
-    simp
-  rw [hnil] at hq
-  cases hq
-
 /-- **Named input: an optimistic confirmation has a three-quarter quorum of supporters**
 (`optimistic_quorum`, SameSlotRun.lean, with its supporter set `optimisticSupporters` as the
 witness): ballots of the read's support extending the confirmation, whose signers make three
@@ -267,7 +254,7 @@ theorem statusEventSupport_of_quorum (hv : (epbsSystem ep V).Valid r)
     obtain ⟨qb, hqb, -, -⟩ := emittedAt_iff.mp hbe
     obtain ⟨ev, hev⟩ : ∃ ev, r.2.events[j']? = some ev := ⟨_, List.getElem?_eq_getElem hi⟩
     have hsig : b.signer = c.signer :=
-      r.2.key.injective ((talliesAt_node hqb ev hev).symm.trans (talliesAt_node hq' ev hev))
+      r.2.key.injective ((castNode hqb hev).symm.trans (castNode hq' hev))
     exact hcq (honestEmitsOnce_iff.mp hE b c j' j' hbe hc hsig (hbs.trans hqs) ▸ hbq)
 
 /-! ### Sources compared before an event -/

@@ -61,7 +61,7 @@ theorem proposerNodeFloorPrev_of_window {g lo hi : Time} {M : Nat} {top : Prop}
   have hpp := (List.getElem?_eq_some_iff.mp he).1
   have h0 : 0 < (eventLog r w i).length := lt_of_le_of_lt (Nat.zero_le _) hpp
   have hil : i < r.2.events.length := (isCall_of_log_index hpp).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hwi : r.2.point.HonestAt w (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
   have hwc : r.2.point.HonestAt w (r.2.cutTime i) := fun hf =>

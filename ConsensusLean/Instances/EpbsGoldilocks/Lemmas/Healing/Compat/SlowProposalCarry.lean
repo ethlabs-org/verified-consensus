@@ -47,6 +47,8 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # Slow ballot carry reaches the honest proposal
 
@@ -118,14 +120,14 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
   have hC := hHonestProposal.1
   have hCH := honestProposal_mem_honestBlocks hv hnc hHonestProposal hpos
   have hPrev : C.slot = C.slot - 1 + 1 := by omega
-  have htime : evtTime r i = t := Proposed.evtTime_eq_slotStart hC
+  have htime : evtTime r i = t := proposed_evtTime hC
   have hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i) := by
     intro h
     exact hHonestProposal.2 (r.2.point.faultyAt_mono
       (htime.trans_le (le_add_of_nonneg_right r.1.ΔAC_pos.le)) h)
   have hi := (List.getElem?_eq_some_iff.mp hC.1).1
   have hti : r.2.cutTime (i + 1) = evtTime r i := by
-    rw [Family.evtTime_of hC.1]
+    rw [evtTime_of_getElem hC.1]
     simp only [Model.Run.cutTime, hC.1]
   have hcut : HonestCut r (r.2.key C.proposer) i :=
     ⟨hi.le, fun h => hy (r.2.point.faultyAt_mono (hti ▸
@@ -292,7 +294,7 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
       · rw [← hij] at hFP
         exact Or.inr (hFrame hFP)
     · exact Or.inl (slowLock_runExtends_proposal_of_seed hv hnc hd hl hmC
-        ((Proposed.evtTime_eq_slotStart hC) ▸ hz) hf hσ hHigh hseed)
+        ((proposed_evtTime hC) ▸ hz) hf hσ hHigh hseed)
   rcases hEnd with hDone | ⟨B, hViable, hBr, hTop⟩
   · exact hDone
   have hB := hViable.1

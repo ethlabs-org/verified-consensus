@@ -17,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Slow lock supporters at honest cuts
 
@@ -35,135 +36,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 /-! Slot preservation of slow locks through one AC call (as in `SlowCarry.lean`). -/
-
-open Classical in
-private theorem AC.tryHead_slow_locks_copy {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {t : Time} (self : Fin sp.n)
-    (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.root) →
-      Extends Φ ⟨Φ.F.root, .pending⟩ y) {l : Lock}
-    (hl : l ∈ (tryHead sp A Φ t self).1.locks) (hf : l.fast = false) :
-    ∃ k ∈ A.locks, k.fast = false ∧ k.slot = l.slot ∧ Extends Φ l.target k.target := by
-  have fromUnlock {k : Lock} (hk : k ∈ (unlock sp A Φ t (views sp A Φ t false)
-      (sp.slot t - 1)).locks) :
-      ∃ old ∈ A.locks, old.fast = k.fast ∧ old.slot = k.slot ∧ Extends Φ k.target old.target := by
-    obtain ⟨m, hm, hs, hfa, _, hkeep, hclip⟩ := unlock_locks hk
-    obtain ⟨old, ho, _, hroot, hslot, hfast, _, _, hPath⟩ := mem_live hm
-    refine ⟨old, ho, (hfa.trans hfast).symm, (hs.trans hslot).symm, ?_⟩
-    by_cases h : sp.slot t - 1 ≤ m.slot
-    · exact (hkeep h).symm ▸ hPath
-    · rcases hclip (Nat.lt_of_not_ge h) with he | ⟨y, he, _, hy, _⟩
-      · exact he.symm ▸ hAnch _ hroot
-      · exact he.symm ▸ hy.trans hPath
-  have hw := walk_locks (sp := sp) (A := A) (Φ := Φ) (t := t) false false
-  unfold tryHead at hl
-  dsimp only at hl
-  split at hl
-  · exact ⟨l, hl, hf, rfl, .refl⟩
-  generalize walk sp A Φ t false = w at hw hl
-  obtain ⟨U, H, d⟩ := w
-  dsimp only at hl
-  split at hl
-  · exact ⟨l, hl, hf, rfl, .refl⟩
-  split at hl
-  · obtain ⟨old, ho, hfa, hs, hx⟩ := fromUnlock (hw ▸ hl)
-    exact ⟨old, ho, hfa.trans hf, hs, hx⟩
-  generalize hIn : receive sp _ t (Message.head _) = I at hl
-  have hI : I.locks = U.locks := hIn ▸ rfl
-  have hIU : I.locks = (unlock sp A Φ t (views sp A Φ t false) (sp.slot t - 1)).locks :=
-    hI.trans hw
-  unfold optimistic at hl
-  dsimp only at hl
-  split at hl
-  · split at hl <;>
-      obtain ⟨old, ho, hfa, hs, hx⟩ := fromUnlock (hIU ▸ hl) <;>
-      exact ⟨old, ho, hfa.trans hf, hs, hx⟩
-  · rcases List.mem_cons.mp hl with he | hLive
-    · rw [he] at hf
-      cases hf
-    obtain ⟨k, hk, _, _, hs, hfa, _, _, hx⟩ := mem_live hLive
-    split at hk <;> obtain ⟨old, ho, hfast, hslot, hPath⟩ := fromUnlock (hIU ▸ hk) <;>
-      exact ⟨old, ho, hfast.trans (hfa.symm.trans hf), hslot.trans hs.symm, hx.trans hPath⟩
-
-/-- The native regular gate is also the only tick branch that creates a slow lock. -/
-private theorem AC.tick_slow_locks_copy {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n)
-    (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.root) →
-      Extends Φ ⟨Φ.F.root, .pending⟩ y) {l : Lock}
-    (hl : l ∈ (tick sp A Φ t self).1.locks) (hf : l.fast = false) :
-    (∃ l₀ ∈ A.locks, l₀.fast = false ∧ l₀.slot = l.slot ∧ Extends Φ l.target l₀.target) ∨
-    (joined sp A t ∧ 0 < sp.slot t ∧ t = sp.ts (sp.slot t) + 2 * sp.Δ ∧
-      l.slot = sp.slot t - 1 ∧
-      ∃ x, Confirmation.getConfirmation Φ l.slot
-        {A.headView Φ l.slot ⊤ with support :=
-          (A.headView Φ l.slot (.of (sp.ts l.slot + 2 * sp.Δ))).support} = some x ∧
-        Extends Φ l.target x ∧
-        ∀ j : Int, (l.slot : Int) - sp.k < j → j < l.slot →
-          ∃ w, A.saved j = some w ∧ Extends Φ l.target w) := by
-  unfold tick at hl
-  dsimp only at hl
-  split at hl
-  · exact Or.inl ⟨l, hl, hf, rfl, .refl⟩
-  rename_i hj
-  split at hl
-  · exact Or.inl (tryHead_slow_locks_copy self hAnch hl hf)
-  split at hl
-  · rename_i ht
-    by_cases hz : sp.slot t = 0
-    · rw [ite_eq_left hz] at hl
-      have h : l ∈ A.locks := by split at hl <;> exact hl
-      exact Or.inl ⟨l, h, hf, rfl, .refl⟩
-    · rw [ite_eq_right hz] at hl
-      have h : l ∈ (regular sp A Φ t (sp.slot t - 1)).locks := by split at hl <;> exact hl
-      rcases slow_regular_saved h hf with h | h | ⟨hs, _, ⟨x, hx, hPath⟩, hRows⟩
-      · exact Or.inl ⟨l, h, hf, rfl, .refl⟩
-      · obtain ⟨l₀, h₀, _, _, hs, hf₀, _, _, hline⟩ := mem_live h
-        exact Or.inl ⟨l₀, h₀, hf₀.symm.trans hf, hs.symm, hline⟩
-      · exact Or.inr ⟨not_not.mp hj, Nat.pos_of_ne_zero hz, ht, hs, x,
-          hs.symm ▸ hx, hPath, fun _ hj₁ hj₂ => hRows _ (by simpa only [hs] using hj₁)
-            (by simpa only [hs] using hj₂)⟩
-  · exact Or.inl ⟨l, hl, hf, rfl, .refl⟩
-
-open Classical in
-/-- A non-tick call can only retain or clip a slow lock. -/
-private theorem AC.step_slow_locks_of_ne_tick_copy {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) (hc : c ≠ .tick)
-    (hAnch : ∀ y : Node, (∃ B ∈ (eraseFrame Φ).tree, B.root = y.root) →
-      Extends (eraseFrame Φ) ⟨(eraseFrame Φ).F.root, .pending⟩ y) {l : Lock}
-    (hl : l ∈ ((epbsAC sp).step self A Φ t c).1.locks) (hf : l.fast = false) :
-    ∃ k ∈ A.locks, k.fast = false ∧ k.slot = l.slot ∧ Extends (eraseFrame Φ) l.target k.target := by
-  have opt (U : State sp.n) (hU : U.locks = A.locks) {k : Lock} (hk : k.fast = false)
-      (hm : k ∈ (optimistic sp U (eraseFrame Φ) t).locks) :
-      ∃ old ∈ A.locks, old.fast = false ∧ old.slot = k.slot ∧
-        Extends (eraseFrame Φ) k.target old.target := by
-    unfold optimistic at hm
-    dsimp only at hm
-    split at hm
-    · split at hm <;> exact ⟨k, hU ▸ hm, hk, rfl, .refl⟩
-    · rcases List.mem_cons.mp hm with he | hLive
-      · rw [he] at hk
-        cases hk
-      · obtain ⟨old, ho, _, _, hs, hfa, _, _, hx⟩ := mem_live hLive
-        split at ho <;> exact ⟨old, hU ▸ ho, hfa.symm.trans hk, hs.symm, hx⟩
-  have fromHead (U : State sp.n) (hU : U.locks = A.locks)
-      (hm : l ∈ (tryHead sp (optimistic sp U (eraseFrame Φ) t) (eraseFrame Φ) t self).1.locks) :
-      ∃ old ∈ A.locks, old.fast = false ∧ old.slot = l.slot ∧
-        Extends (eraseFrame Φ) l.target old.target := by
-    obtain ⟨k, hk, hf₀, hs, h₁⟩ := tryHead_slow_locks_copy self hAnch hm hf
-    obtain ⟨old, ho, hf₁, hs', h₂⟩ := opt U hU hf₀ hk
-    exact ⟨old, ho, hf₁, hs'.trans hs, h₁.trans h₂⟩
-  cases c with
-  | tick => exact (hc rfl).elim
-  | toFG | restart => exact ⟨l, hl, hf, rfl, .refl⟩
-  | proposal =>
-    change l ∈ (proposal sp (eraseState A) (eraseFrame Φ) t).1.locks at hl
-    unfold proposal at hl
-    split at hl <;> exact ⟨l, hl, hf, rfl, .refl⟩
-  | message m =>
-    change Message sp.n at m
-    exact fromHead (receive sp (eraseState A) t m) (receive_locks m).1 hl
-  | block B =>
-    refine fromHead _ ?_ hl
-    split <;> rfl
 
 end Consensus.EpbsGoldilocks
 
@@ -199,7 +71,7 @@ private theorem good_gate_holder_stamped {r : (epbsSystem ep V).Run}
   obtain ⟨hk, hready⟩ := Finset.mem_filter.mp hk
   have hj := (List.getElem?_eq_some_iff.mp he).1
   have hd : d ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? he)).2
-  have hjd : evtTime r j = d := Family.evtTime_of he
+  have hjd : evtTime r j = d := evtTime_of_getElem he
   obtain ⟨i, b, hbk, hbs, hb, hi⟩ := restored_gate_holder_cast hv hs hk hd hready
   obtain ⟨q, hq, hqb, hhon⟩ := emittedAt_iff.mp hb
   obtain ⟨hsend, htime, _, _⟩ := head_cast_sends hv hq hqb
@@ -267,7 +139,7 @@ private theorem regular_supporter_of_turnout {r : (epbsSystem ep V).Run} {T b₀
     rw [← ht]
     linarith only [hphase]
   have hhor : d ≤ r.2.horizon := by
-    rw [show d = r.2.events[j].time from Family.evtTime_of (List.getElem?_eq_getElem hj)]
+    rw [show d = r.2.events[j].time from evtTime_of_getElem (List.getElem?_eq_getElem hj)]
     exact (hv.in_horizon _ (List.getElem_mem hj)).2
   have hstart : max 0 (d - η) ≤ 4 * r.1.ΔAC * q.slot := by
     apply max_le (mul_nonneg (by linarith [r.1.ΔAC_pos]) (Int.natCast_nonneg _))
@@ -340,7 +212,7 @@ private theorem slowLock_slot_pos (r : (epbsSystem ep V).Run) (y : V) (i : Nat) 
       exact h.1 m hm
     by_cases hTick : c = .tick
     · subst c
-      rcases AC.tick_slow_locks_copy (sp := sp) (eraseState A) (eraseFrame Φ) t L.key hAnch hk hkf
+      rcases AC.tick_slow_locks (sp := sp) (eraseState A) (eraseFrame Φ) t L.key hAnch hk hkf
         with ⟨old, ho, hof, hos, -⟩ | ⟨-, -, -, -, -, -, -, hRows⟩
       · exact hos ▸ h.2 old ho hof
       · by_contra h0
@@ -352,7 +224,7 @@ private theorem slowLock_slot_pos (r : (epbsSystem ep V).Run) (y : V) (i : Nat) 
         rw [hnone] at hw
         cases hw
     · obtain ⟨old, ho, hof, hos, -⟩ :=
-        AC.step_slow_locks_of_ne_tick_copy (sp := sp) A Φ t L.key c hTick hAnch hk hkf
+        AC.step_slow_locks_of_ne_tick (sp := sp) A Φ t L.key c hTick hAnch hk hkf
       exact hos ▸ h.2 old ho hof
   let ok : Wire.Object (Model.pubOf r.1).n → Prop := fun a =>
     ∃ w τ o, (r.2.releases w o τ ∨ r.2.receives w o τ) ∧ a ∈ o.parts
@@ -438,7 +310,7 @@ theorem restored_slow_lock_supporter {r : (epbsSystem ep V).Run} (clean : CleanR
       (fun k hkH => by
     obtain ⟨he, haw, use, huse, consumes⟩ := restored_regular_tally_gate hv hyj hq hk
     obtain ⟨_, _, _, _, _, reg, pre', _, _, _⟩ := Family.regular_event hv y hq hk
-    rw [Family.evtTime_of he] at hkH
+    rw [evtTime_of_getElem he] at hkH
     obtain ⟨b, u, hu, hb, hbk⟩ := good_gate_holder_stamped hv pre post (hqs ▸ hs1) he haw
       (hqs ▸ good) huse hyj consumes k hkH
     exact Finset.mem_image.mpr ⟨b, (AC.regTally_iff.mp reg).2.2.1 b u (pre' _ hu) hb, hbk⟩)

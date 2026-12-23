@@ -24,6 +24,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTargetLine
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDomain
 
 /-! # Older inputs of the healed read coverage
 
@@ -93,42 +96,6 @@ theorem prebaseLock_carrier_of_drained (hclean : CleanRun r) {g aR z : Time} {i 
     y ready
   obtain ⟨q, hq, hBq⟩ := opening_carrier_of_batch_protection hclean hD hBH deadline' ready prot
   exact ⟨q, hq, runExtends_trans below hBq⟩
-
-private theorem anc_toFrame'' {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
-    (h : (Reads.atCut r y K).node.fg.Anc (Reads.atCut r y K).node.fg.F X) :
-    (Goldilocks.Node.frame (Reads.atCut r y K).node).Anc
-      (Goldilocks.Node.frame (Reads.atCut r y K).node).F X := by
-  induction h with
-  | refl => exact .refl
-  | @tail P Q hFP hp ih => exact ih.tail ⟨⟨hp.1, hFP⟩, ⟨hp.2.1, hFP.tail hp⟩, hp.2.2⟩
-
-/-- The first child binding a refined source is shared by every descendant through a strict
-intermediate beacon (as in Compat/StatusDomain). -/
-private theorem binding_child_on_entry' {n : Nat} {Φ : Frame n}
-    (hinj : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    (hcoh : Goldilocks.Coherent Φ.tree) {P E O : Beacon n}
-    (hP : P ∈ Φ.tree) (hO : O ∈ Φ.tree)
-    (hPE : Φ.Anc P E) (hne : P ≠ E) (hEO : Φ.Anc E O)
-    {status : Status} (hst : status ≠ .pending) {target : Node} (hroot : target.root = O.root)
-    (hext : Extends Φ ⟨P.root, status⟩ target) :
-    ∃ C ∈ Φ.tree, ChildBinds P C status ∧ Φ.Anc C E := by
-  rcases hext.cases_head with he | ⟨x, ⟨B, hB, hBr, hl | ⟨hxp, C, hC, hCr, hb⟩⟩, htail⟩
-  · have hPO : P = O := hinj hP hO ((congrArg Node.root he).trans hroot)
-    exact (hne (Goldilocks.Anc.antisymm hcoh hPE (hPO ▸ hEO))).elim
-  · exact (hst hl.1).elim
-  · have hBP : B = P := hinj hB hP hBr
-    subst B
-    have hx : x = ⟨C.root, .pending⟩ := by
-      cases x
-      exact (Node.mk.injEq ..).mpr ⟨hCr.symm, hxp⟩
-    obtain ⟨O', hO', hOr, hCO⟩ := anc_of_extends hinj hC (hx ▸ htail)
-    obtain rfl : O' = O := hinj hO' hO (hOr.trans hroot)
-    rcases Goldilocks.Anc.total hcoh hCO hEO with hCE | hEC
-    · exact ⟨C, hC, hb, hCE⟩
-    · rcases hEC.cases_tail with he | ⟨D, hED, hDC⟩
-      · exact ⟨C, hC, hb, he ▸ .refl⟩
-      · have hDP := hinj hDC.1 hP (Option.some.inj (hDC.2.2.symm.trans hb.1))
-        exact (hne (Goldilocks.Anc.antisymm hcoh hPE (hDP ▸ hED))).elim
 
 open Goldilocks FGProjection.RunCuts in
 /-- **High honest rows target a healed line** (adversarial checks §66, steps 1–3). Let `x` be
@@ -211,7 +178,7 @@ theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u :
   · by_cases hne : X = T
     · exact Or.inl (hne ▸ .refl)
     refine Or.inr ⟨hlocal hE hXE, fun hst => ?_⟩
-    obtain ⟨C, hC, hbind, hCE⟩ := binding_child_on_entry' hinjΨ hcoh (hheld hX) hO hXE hne hEO
+    obtain ⟨C, hC, hbind, hCE⟩ := binding_child_on_entry hinjΨ hcoh (hheld hX) hO hXE hne hEO
       hst htr hext
     have hCEs := hlocal hE hCE
     have hCs : C ∈ st.tree := if he : C = T then he ▸ hE else (Goldilocks.Anc.mem hCEs he).1
@@ -359,20 +326,6 @@ theorem healedLine_viable (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {
     · exact pack X hX hGood .refl (viable X hjp)
     · exact pack W hw hg hpw (viable W hjw)
 
-/-- A refined path into a FULL or EMPTY node passes its PENDING split. -/
-private theorem extends_terminal {n : Nat} {Φ : Frame n} {w : Node} {ρ : Nat} {st : Status}
-    (hst : st ≠ .pending) (h : Extends Φ w ⟨ρ, st⟩) :
-    w = ⟨ρ, st⟩ ∨ Extends Φ w ⟨ρ, .pending⟩ := by
-  rcases h.cases_tail with he | ⟨u, hwu, B, hB, hBr, hl | ⟨hp, -⟩⟩
-  · exact Or.inl he.symm
-  · right
-    have hu : u = ⟨ρ, .pending⟩ := by
-      cases u
-      simp only at hBr hl ⊢
-      exact (Node.mk.injEq ..).mpr ⟨hBr.symm.trans hl.2.1.symm, hl.1⟩
-    exact hu ▸ hwu
-  · exact (hst hp).elim
-
 open Goldilocks FGProjection.RunCuts in
 /-- **The later window's raw walk on a healed line** (adversarial checks §66, the consumer form
 of `laterWalk_of_line`). At an honest cut `k` by `z`, let `x` be below a healed source `x′`, with
@@ -429,7 +382,7 @@ theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time
   have viable {C : Beacon (Fintype.card V)} (hC : C ∈ (Reads.atCut r y k).node.fg.tree)
       (hFC : (Reads.atCut r y k).node.fg.Anc (Reads.atCut r y k).node.fg.F C)
       (hCW : (Reads.atCut r y k).node.fg.Anc C W) : C ∈ Φ.viableTree Φ.tree :=
-    ⟨⟨hC, hFC⟩, anc_toFrame'' hFC, W, ⟨hW, hFX.trans hXW⟩, hWh, Goldilocks.Anc.restrict hFC hCW⟩
+    ⟨⟨hC, hFC⟩, anc_toFrame hFC, W, ⟨hW, hFX.trans hXW⟩, hWh, Goldilocks.Anc.restrict hFC hCW⟩
   have hXV := viable hX hFX hXW
   have hxe : (⟨X.root, x.status⟩ : Node) = x := by rw [hXr]
   obtain ⟨hdom, hsplit⟩ := walk_line_of_viable hv hk.1 hXΦ hXV hXs a
@@ -440,7 +393,7 @@ theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time
       (hFX.mono hsub) x.status
   · by_cases hp : x.status = .pending
     · exact hdom w haw (by rw [← hxe, hp] at hwx; exact hwx)
-    rcases extends_terminal hp (hxe ▸ hwx) with rfl | hw
+    rcases extends_split_cases hp (hxe ▸ hwx) with rfl | hw
     · -- the domain at `x` itself
       refine ⟨X, hXV, rfl, Or.inr ?_⟩
       rcases hgood hp with he | ⟨C, hC, hbind, hCW⟩
@@ -455,7 +408,7 @@ theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time
     · exact hdom w haw hw
   · by_cases hp : x.status = .pending
     · exact hsplit C hC st hst haC (by rw [← hxe, hp] at hCx; exact hCx)
-    rcases extends_terminal hp (hxe ▸ hCx) with he | hw
+    rcases extends_split_cases hp (hxe ▸ hCx) with he | hw
     · obtain ⟨hCr, hst'⟩ := (Node.mk.injEq ..).mp he
       have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
       have hCX : C = X := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1.1 hC.1 hX hCr

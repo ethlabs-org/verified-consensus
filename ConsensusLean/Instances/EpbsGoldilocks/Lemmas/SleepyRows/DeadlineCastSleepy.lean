@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The Sleepy deadline replay inputs, by family
 
@@ -314,7 +315,7 @@ theorem deadlineReplayCompare_iff {r : (epbsSystem ep V).Run} {i : Nat}
 variable {r : (epbsSystem ep V).Run} in
 /-- An honest HEAD of `Q`'s slot targets `⟨Q, PENDING⟩` when the deadline casts at its own event
 do (as `emitted_target_of_deadline_at`, kept local to avoid its module's imports). -/
-private theorem emitted_target_of_deadline_at' (hv : (epbsSystem ep V).Valid r) {i : Nat}
+theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot)
     {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (has : a.slot = Q.slot)
     (hdl : ∀ (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
@@ -395,7 +396,7 @@ theorem deadlineCast_of_sleepy
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   have hm := mem r hrun hsvc hfr hB hready hhold
   have hw := witness r hrun hsvc hfr hB hready hhold
@@ -428,7 +429,7 @@ theorem deadlineCast_of_sleepy
       intro a ja hE has hlt
       rcases Nat.lt_succ_iff_lt_or_eq.mp hlt with hlt' | rfl
       · exact ih a ja hE has hlt'
-      · exact emitted_target_of_deadline_at' hv hHP hpos hE has
+      · exact emitted_target_of_deadline_at hv hHP hpos hE has
           fun q h hq hh' hs hy ht => (deadline_cast_target_of_at hv hHP hq hh' hs ht
             (parts _ _ q h hq hh' hs ht hy ih)).1
   refine deadlineCastInputsSubset_of_parts hv hHP hpos fun y j q h hq hh hsl ht hy => ?_

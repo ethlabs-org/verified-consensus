@@ -88,13 +88,6 @@ theorem regular_locks_mem {s : Nat} {l : Lock} (hl : l ∈ (regular sp A Φ t s)
 
 end Frame
 
-/-- An optimistic step keeps the HEAD pool. -/
-theorem optimistic_pool : (optimistic sp A Φ t).heads = A.heads := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
 end Consensus.EpbsGoldilocks.AC
 
 end

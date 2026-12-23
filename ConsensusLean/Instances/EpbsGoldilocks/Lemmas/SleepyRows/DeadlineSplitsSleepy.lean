@@ -29,6 +29,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The deadline replay's split comparisons on the Sleepy path (R5, R7)
 
@@ -49,15 +52,6 @@ namespace Consensus.EpbsGoldilocks
 open Family Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-private theorem receive_envelope_holds' {sp : Goldilocks.AC.ACParams} (A : State sp.n) (t : Time)
-    (P : Envelope sp.n) (hg : P.root ≠ sp.genesisRoot) :
-    (AC.receive sp A t (.envelope P)).holds P := by
-  classical
-  simp only [AC.receive]
-  split
-  · rename_i h; exact h.resolve_right hg
-  · exact ⟨t, List.mem_cons_self⟩
 
 /-- **An envelope sent or admitted by an honest node is held, stamped before the deadline, at a
 later honest AC call** (`ACServiceBefore`'s message row; the sharp form of
@@ -93,7 +87,7 @@ private theorem envelope_held_before_at_call (hv : (epbsSystem ep V).Valid r) {b
       have h1 := congrArg Prod.fst hstep
       change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState e'.acPre) _ (.envelope P))
         (eraseFrame ℓ'.frame) _) (eraseFrame ℓ'.frame) _ self).1 = e'.acPost at h1
-      obtain ⟨u, hu⟩ := receive_envelope_holds' (eraseState e'.acPre) (evtTime r k) P
+      obtain ⟨u, hu⟩ := AC.receive_envelope_holds _ (eraseState e'.acPre) (evtTime r k) P
         (envelope_root_ne_of_sendOrAdmit hv hs)
       refine ⟨u, ?_⟩
       rw [← h1, tryHead_envelopes, optimistic_envelopes]
@@ -137,10 +131,11 @@ theorem proposalRead_ready_sharp_of_service (hv : (epbsSystem ep V).Valid r)
   obtain ⟨P, x, j, u, hP, hs, hx, hjT, hav, hu⟩ := payloadSample_iff.mp hb
   have hpos : 0 < C.slot := by omega
   have hcast' : (4 * r.1.ΔAC * (k + 1 : Nat) : Time) = 4 * r.1.ΔAC * C.slot := by rw [hCs]
-  have hti : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hcast']; exact evtTime_of hC.1
+  have hti : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := by
+    rw [hcast']; exact evtTime_of_getElem hC.1
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
   have hiH : evtTime r i ≤ r.2.horizon := by
-    rw [evtTime_of hC.1]
+    rw [evtTime_of_getElem hC.1]
     exact (hv.in_horizon _ (List.mem_of_getElem? hC.1)).2
   have hd : deadline r (r.2.key C.proposer) i (evtTime r j) r.1.ΔAC ≤ T₀ + r.1.ΔAC := by
     have h1 := deadline_le (r := r) (y := r.2.key C.proposer) (k := i)
@@ -247,26 +242,6 @@ theorem freshFull_proposalReady_of_service (hv : (epbsSystem ep V).Valid r)
     (by rw [hT]; exact hAwake) hsam
 
 open Classical in
-private theorem deadline_split_floor' {n k : Nat} {p q : Tally n}
-    (hp : Goldilocks.FrameOK p.frame) (hq : Goldilocks.FrameOK q.frame)
-    (hSlots : ∀ X ∈ p.frame.tree, X.slot ≤ k)
-    (hSub : ∀ X ∈ p.frame.tree, X.slot ≤ k →
-      (q.frame.F ∈ p.frame.tree → p.frame.Anc q.frame.F X) → X ∈ q.frame.tree)
-    {a : Node} (ha : ∃ X ∈ p.frame.tree, X.root = a.root)
-    {B : Beacon n} (hB : B ∈ q.frame.tree) {st : Status}
-    (hPath : Extends p.frame a ⟨B.root, st⟩) :
-    q.frame.Anc (if q.frame.F ∈ p.frame.tree then q.frame.F else p.frame.F) B := by
-  classical
-  split
-  · exact hq.rooted.2 B hB
-  · rename_i hNot
-    obtain ⟨X, hX, hXr⟩ := root_of_extends ha hPath
-    have hAll Y (hY : Y ∈ p.frame.tree) (hYs : Y.slot ≤ k) : Y ∈ q.frame.tree :=
-      hSub Y hY hYs fun h => (hNot h).elim
-    obtain rfl := hq.coherent.1 (hAll X hX (hSlots X hX)) hB hXr
-    exact anc_transport_of_sub hp.coherent hAll (hp.rooted.2 X hX) (hSlots X hX)
-
-open Classical in
 /-- **R5 and R7 of the Sleepy deadline replay.** For every ready, held proposal `B` of a Sleepy
 run served through its horizon with anchored frames, and every honest deadline cast of its slot:
 a fresh slot-`k` FULL split of the cast domain with a direct PTC majority, and an EMPTY split of
@@ -313,7 +288,7 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
   have hQ : HonestProposal r i Q := by
     refine ⟨hQP, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * Q.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hQP]
+    rw [← proposed_time hQP]
     exact hhold
   -- the sibling families at this cast
   have hMem : Q ∈ q.frame.tree :=
@@ -391,13 +366,13 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
       ⟨hMem, Or.inr ⟨Q, hMem, (hTime.trans hk.symm).symm, .refl⟩⟩ .refl
   refine ⟨fun C D hC hD hCD hPath hDQ hd hCs _ => ?_, fun C D hC hD hCD hPath hDQ hd => ?_⟩
   · refine split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS
-      hNe hSlots hUnique hC hD (deadline_split_floor' hFP hFQ hSlotsP hSub hAp hC hPath) hCD
+      hNe hSlots hUnique hC hD (deadline_split_floor hFP hFQ hSlotsP hSub hAp hC hPath) hCD
       (anc D hD hDQ) (by decide) (by decide) hd (lineV C D hC hD hCD hDQ) fun _ _ _ => ?_
     -- the fresh FULL rival is ready at the proposal's read
     obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
     have hjl := (List.getElem?_eq_some_iff.mp hev).1
     have htime : evtTime r j = q.time := by simp only [evtTime, Model.Run.cutTime, hev, het]
-    have hit : evtTime r i = slotStart r Q.slot := Family.evtTime_of hQP.1
+    have hit : evtTime r i = slotStart r Q.slot := evtTime_of_getElem hQP.1
     have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := hready.2.2.1
     obtain ⟨idx, e, he, hpe⟩ := (mem_talliesAt_iff hv).mp hp
     obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac he hpe
@@ -405,7 +380,7 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
         evtTime r l ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC := by
       intro l hl hR
       have hil := (List.getElem?_eq_some_iff.mp hQP.1).1
-      have hli : evtTime r l ≤ evtTime r i := Family.evtTime_le_evtTime hv hl hil
+      have hli : evtTime r l ≤ evtTime r i := evtTime_mono hv hl hil
       have := ready_restart_le hv hready hR hli
       rw [hit, hk] at this
       have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
@@ -430,7 +405,7 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
       ⟨idx, e, ℓ, he, hℓ⟩ hrs hAwake hjl (htime.symm ▸ hy) hAE hAO (hTime) hA hQd hSlots hUnique
       hC hCs hD hCD hd hQV (hFQ.rooted.2 C hC)
   · exact split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS
-      hNe hSlots hUnique hC hD (deadline_split_floor' hFP hFQ hSlotsP hSub hAp hC hPath) hCD
+      hNe hSlots hUnique hC hD (deadline_split_floor hFP hFQ hSlotsP hSub hAp hC hPath) hCD
       (anc D hD hDQ) (by decide) (by decide) hd (lineV C D hC hD hCD hDQ)
       (fun _ _ h => by cases h)
 

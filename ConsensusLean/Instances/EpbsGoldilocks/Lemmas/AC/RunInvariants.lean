@@ -11,30 +11,18 @@ import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.SysLog
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 /-! # ePBS state invariants through local actions and run cuts -/
 
-set_option linter.style.longFile 2900
+set_option linter.style.longFile 2700
 
 public section
 
 namespace Consensus.EpbsGoldilocks
 
 variable (sp : Goldilocks.AC.ACParams)
-
-private theorem optimistic_tallies (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    ∃ qs, (AC.optimistic sp A Φ t).tallies = qs ++ A.tallies ∧
-      ∀ q ∈ qs, q.emittedHead = none := by
-  classical
-  have record (U : State sp.n) (x : Node) : (AC.record sp U Φ x).tallies = U.tallies := by
-    unfold AC.record
-    split <;> rfl
-  unfold AC.optimistic
-  dsimp only
-  split <;> split_ifs <;> first
-    | exact ⟨[], rfl, by simp⟩
-    | exact ⟨[_], rfl, by simp⟩
-    | (simp only [record]; first | exact ⟨[], rfl, by simp⟩ | exact ⟨[_], rfl, by simp⟩)
 
 /-- Recover the exact pre-cast input from the new voter tally. The optimistic tally
 that `tryHead` can append after the cast carries no emitted ballot. -/
@@ -77,7 +65,7 @@ theorem tryHead_cast (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin s
   let R := AC.receive sp {U with
     voted := sp.slot t
     tallies := U.tallies.modifyHead fun q => {q with emittedHead := some b}} t (.head b)
-  obtain ⟨qs,hqs,hall⟩ := optimistic_tallies sp R Φ t
+  obtain ⟨qs,hqs,hall⟩ := AC.optimistic_tallies sp R Φ t
   refine ⟨qs ++ [{q₀ with emittedHead := some b}], ?_, ?_⟩
   · rw [hqs, List.append_assoc]
     change qs ++ List.modifyHead (fun q => {q with emittedHead := some b}) U.tallies = _
@@ -248,76 +236,21 @@ theorem tick_emits_own (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp
     · cases he
   · cases he
 
-private theorem optimistic_blocks (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).blocks = A.blocks := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_blocks (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).blocks = A.blocks := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
-private theorem tryHead_blocks (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.blocks = A.blocks := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.blocks = A.blocks := by
-    rw [← show (AC.walk sp A Φ t false).1.blocks = A.blocks from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_blocks, receive_blocks, hU]
-
-private theorem optimistic_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).proposalReceipts = A.proposalReceipts := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_receipts (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).proposalReceipts = A.proposalReceipts := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
-private theorem tryHead_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
-  unfold AC.tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_receipts, receive_receipts]
-    rfl
-
-private theorem regular_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
-    (AC.regular sp A Φ t s).proposalReceipts = A.proposalReceipts := by
-  unfold AC.regular AC.record
-  dsimp only
-  split <;> (try split_ifs) <;> rfl
-
 private theorem tick_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     (AC.tick sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
   unfold AC.tick
   dsimp only
   split; · rfl
-  split; · exact tryHead_receipts ..
+  split; · exact AC.tryHead_receipts ..
   split
   · generalize he : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U
     have hU : U.proposalReceipts = A.proposalReceipts := by
       rw [← he]
       split
       · rfl
-      · exact regular_receipts ..
+      · exact AC.regular_receipts ..
     split
-    · rw [receive_receipts]
+    · rw [AC.receive_receipts]
       exact hU
     · exact hU
   · rfl
@@ -400,7 +333,8 @@ theorem BlockCorrespondence.onBlock {L : Local ep p} (h : BlockCorrespondence L)
     change (AC.tryHead (params L) (AC.optimistic (params L)
       (if ∃ D u, (D,u) ∈ A.blocks ∧ D.root = C.root then A else U) Φ L.time)
       Φ L.time L.key).1.blocks = _
-    rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks, ite_eq_right hnew]
+    rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks,
+      ite_eq_right hnew]
     exact congrArg ((C,L.time) :: ·) h.erase
   have old {D : Beacon p.n} (hD : D ∈ L.node.fg.tree) : D ∈ fg.tree := by
     change L.node.fg.blocks D.root = some D at hD
@@ -445,7 +379,7 @@ theorem BlockCorrespondence.onMessage {L : Local ep p} {origin : Option (Wire.Ob
   change (AC.tryHead (params L) (AC.optimistic (params L)
     (AC.receive (params L) (eraseState L.node.ac) L.time m) Φ L.time) Φ L.time L.key).1.blocks = _
   rw (config := {transparency := .default})
-    [tryHead_blocks, optimistic_blocks, receive_blocks, h.erase]
+    [AC.tryHead_blocks, AC.optimistic_blocks, AC.receive_blocks, h.erase]
 
 set_option backward.isDefEq.respectTransparency false in
 theorem BlockCorrespondence.ingest {L : Local ep p} (h : BlockCorrespondence L)
@@ -559,7 +493,7 @@ theorem BlockCorrespondence.act {L : Local ep p} (h : BlockCorrespondence L)
     split
     · rfl
     split
-    · exact tryHead_blocks ..
+    · exact AC.tryHead_blocks ..
     split
     · generalize hU : (if (params L).slot t = 0 then A else
         AC.regular (params L) A Φ t ((params L).slot t - 1)) = U
@@ -571,7 +505,7 @@ theorem BlockCorrespondence.act {L : Local ep p} (h : BlockCorrespondence L)
           dsimp only
           split <;> (try split_ifs) <;> rfl
       split
-      · exact (receive_blocks ..).trans he
+      · exact (AC.receive_blocks ..).trans he
       · exact he
     · rfl
   | receive t =>
@@ -626,33 +560,6 @@ private theorem BlockCorrespondence.init (k : Fin p.n) (own : Role → Bool) :
   · change (if ep.genesisRoot = ep.genesisRoot then some G else none) = some G
     simp
 
-private theorem optimistic_restartTime (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).restartTime = A.restartTime := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_restartTime (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).restartTime = A.restartTime := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
-private theorem tryHead_restartTime (A : State sp.n) (Φ : Frame sp.n) (t : Time)
-    (k : Fin sp.n) : (AC.tryHead sp A Φ t k).1.restartTime = A.restartTime := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hr : U.restartTime = A.restartTime := by
-    rw [← show (AC.walk sp A Φ t false).1.restartTime = A.restartTime from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hr
-  rw [optimistic_restartTime, receive_restartTime, hr]
-
 private theorem tick_restartTime (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     (AC.tick sp A Φ t k).1.restartTime = A.restartTime := by
   classical
@@ -660,7 +567,7 @@ private theorem tick_restartTime (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
   split
   · rfl
   split
-  · exact tryHead_restartTime ..
+  · exact AC.tryHead_restartTime ..
   split
   · generalize hU : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U
     have he : U.restartTime = A.restartTime := by
@@ -668,7 +575,7 @@ private theorem tick_restartTime (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
       simp only [AC.regular, AC.record]
       split <;> (try split) <;> (try split_ifs) <;> rfl
     split
-    · exact (receive_restartTime ..).trans he
+    · exact (AC.receive_restartTime ..).trans he
     · exact he
   · rfl
 
@@ -679,7 +586,7 @@ private theorem onMessage_restartTime (L : Local ep p) (m : Message p.n) :
     (AC.receive (params L) (eraseState L.node.ac) L.time m) Φ L.time)
     Φ L.time L.key).1.restartTime = _
   rw (config := {transparency := .default})
-    [tryHead_restartTime, optimistic_restartTime, receive_restartTime]
+    [AC.tryHead_restartTime, AC.optimistic_restartTime, AC.receive_restartTime]
   rfl
 
 private theorem onBlock_restartTime (L : Local ep p) (B : Beacon p.n) :
@@ -698,7 +605,7 @@ private theorem onBlock_restartTime (L : Local ep p) (B : Beacon p.n) :
     {A with blocks := (C, L.time) :: A.blocks}
   change (AC.tryHead (params L) (AC.optimistic (params L) U Φ L.time)
     Φ L.time L.key).1.restartTime = _
-  rw (config := {transparency := .default}) [tryHead_restartTime, optimistic_restartTime]
+  rw (config := {transparency := .default}) [AC.tryHead_restartTime, AC.optimistic_restartTime]
   dsimp only [U]
   split <;> rfl
 
@@ -815,32 +722,6 @@ theorem act_restartTime (L : Local ep p) (d : Duty) :
   | offer s => simp only [Family.act]; split <;> rfl
   | attest => simp only [Family.act]; split <;> (try split) <;> (try split) <;> rfl
 
-private theorem tryHead_envelopes (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.envelopes = A.envelopes := by
-  classical
-  unfold AC.tryHead
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  simp only [AC.optimistic, AC.record]
-  split <;> split_ifs <;> rfl
-
-private theorem onMessage_envelopes (L : Local ep p) (m : Message p.n) :
-    (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.envelopes =
-      (AC.receive (params L) (eraseState L.node.ac) L.time m).envelopes := by
-  classical
-  let A := AC.receive (params L) (eraseState L.node.ac) L.time m
-  let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-  change (AC.tryHead (params L) (AC.optimistic (params L) A Φ L.time) Φ L.time
-    L.key).1.envelopes = _
-  rw (config := {transparency := .default}) [tryHead_envelopes]
-  simp only [AC.optimistic, AC.record]
-  split <;> split_ifs <;> rfl
-
 set_option backward.isDefEq.respectTransparency false in
 /-- Unlike proposals and ballots, an exact authenticated envelope that carries nothing is neither
 buffered nor slot-filtered. A fresh copy enters AC immediately; existing copies need the
@@ -869,26 +750,6 @@ private theorem ingest_envelope_of_fresh (L : Local ep p) (o : Wire.Object p.n)
   dsimp only
   rw [ite_eq_left ⟨ha, hc⟩]
   exact hmsg
-
-private theorem onBlock_envelopes (L : Local ep p) (B : Beacon p.n) :
-    (Goldilocks.Node.onBlock L.key L.node L.time B).1.ac.envelopes = L.node.ac.envelopes := by
-  classical
-  simp only [Goldilocks.Node.onBlock]
-  split
-  · rfl
-  split
-  · rfl
-  · rename_i fg hfg
-    let Φ := eraseFrame (Goldilocks.Node.frame {L.node with fg})
-    let A := eraseState L.node.ac
-    let C := eraseBlock B
-    let U := if ∃ D u, (D,u) ∈ A.blocks ∧ D.root = C.root then A else
-      {A with blocks := (C,L.time) :: A.blocks}
-    change (AC.tryHead (params L) (AC.optimistic (params L) U Φ L.time) Φ L.time
-      L.key).1.envelopes = _
-    refine (tryHead_envelopes ..).trans ?_
-    simp only [AC.optimistic, AC.record]
-    split <;> split_ifs <;> (dsimp only [U]; split <;> rfl)
 
 private theorem receive_envelopes_subset (A : State sp.n) (t : Time) (m : Message sp.n) :
     A.envelopes ⊆ (AC.receive sp A t m).envelopes := by
@@ -1099,11 +960,6 @@ private theorem ingest_pending_closed (U : Local ep p) (x : Wire.Object p.n)
       · exact hU
     · exact hU
 
-private theorem release_pending (L : Local ep p) : (Family.release L).pending = L.pending := by
-  classical
-  simp only [Family.release]
-  split <;> rfl
-
 private theorem retry_relay_closed (L : Local ep p) (k : Nat) {S : Wire.Object p.n → Prop}
     (h : ∀ x ∈ L.relay, S x) (hp : ∀ x ∈ L.pending, S x.1) :
     (∀ x ∈ (Family.retry k L).relay, S x) ∧ (∀ x ∈ (Family.retry k L).pending, S x.1) := by
@@ -1121,7 +977,7 @@ private theorem retry_relay_closed (L : Local ep p) (k : Nat) {S : Wire.Object p
       apply ih
       · rw [release_relay]
         exact ingest_relay_closed U e.1 e.2 h hS
-      · rw [release_pending]
+      · rw [Family.release_pending]
         exact ingest_pending_closed U e.1 e.2 (fun x hx => hp x (List.mem_of_mem_erase hx)) hS
 
 private def PendingItems (L : Local ep p) : Prop :=
@@ -1195,20 +1051,6 @@ private theorem process_envelopes_subset (L : Local ep p) (o : Wire.Object p.n)
       exact List.Subset.trans hu (List.Subset.trans (ingest_envelopes_subset U x ds)
         ((release_envelopes W) ▸ retry_envelopes_subset (Family.release W) _))
 
-theorem recordOwn_envelopes_subset (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) :
-    L.node.ac.envelopes ⊆ (Family.recordOwn L o ds).node.ac.envelopes := by
-  let R := Family.noteProposals L [o] ds
-  let W := Family.ingest R o ds
-  let Z := Family.release W
-  let U := Family.retry (if L.atTick then 0 else Z.pending.length) Z
-  have hU : L.node.ac.envelopes ⊆ U.node.ac.envelopes :=
-    List.Subset.trans (ingest_envelopes_subset R o ds)
-      ((release_envelopes W) ▸ retry_envelopes_subset Z _)
-  classical
-  simp only [Family.recordOwn]
-  exact hU
-
 private theorem PendingItems.release {L : Local ep p} (h : PendingItems L) :
     PendingItems (Family.release L) := by
   classical
@@ -1218,65 +1060,6 @@ private theorem PendingItems.release {L : Local ep p} (h : PendingItems L) :
 
 set_option maxHeartbeats 600000 in
 -- The two scratch states of recordOwn reduce through the dependent node adapter.
-
-private theorem tick_envelopes (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tick sp A Φ t k).1.envelopes = A.envelopes := by
-  classical
-  unfold AC.tick
-  dsimp only
-  split
-  · rfl
-  split
-  · exact tryHead_envelopes sp A Φ t k
-  split
-  · generalize hU : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U
-    have hU : U.envelopes = A.envelopes := by
-      rw [← hU]
-      simp only [AC.regular, AC.record]
-      split <;> (try split) <;> (try split_ifs) <;> rfl
-    split <;> exact hU
-  · rfl
-
-theorem act_envelopes_subset (L : Local ep p) (d : Duty) :
-    L.node.ac.envelopes ⊆ (Family.act L d).1.node.ac.envelopes := by
-  cases d with
-  | tick t =>
-    change L.node.ac.envelopes ⊆ (AC.tick (params L) (eraseState L.node.ac)
-      (eraseFrame (Goldilocks.Node.frame L.node)) t L.key).1.envelopes
-    exact (tick_envelopes ..).symm ▸ List.Subset.refl _
-  | receive t =>
-    exact List.foldlRecOn (motive := fun U : Local ep p =>
-      L.node.ac.envelopes ⊆ U.node.ac.envelopes) L.inbox
-      (fun U (o, ds) => Family.process U o ds)
-      (show L.node.ac.envelopes ⊆ ({L with inbox := [], time := t}).node.ac.envelopes from
-        List.Subset.refl _) (fun U h (o, ds) _ =>
-        List.Subset.trans h (process_envelopes_subset U o ds))
-  | retry => exact retry_envelopes_subset L _
-  | release => exact (release_envelopes L).symm ▸ List.Subset.refl _
-  | propose s =>
-    have h : (Goldilocks.Node.acProposal L.node L.time).1.ac.envelopes = L.node.ac.envelopes := by
-      change (AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.envelopes = _
-      simp only [AC.proposal]
-      split <;> rfl
-    simp only [Family.act]
-    split <;> exact h.symm ▸ List.Subset.refl _
-  | offer s =>
-    simp only [Family.act]
-    by_cases h : ep.bidValue L.key.val ≤ ep.collateral L.key.val
-    · rw [ite_eq_left h]
-    · rw [ite_eq_right h]
-  | attest =>
-    simp only [Family.act]
-    by_cases h : (params L).toParams.IsPublic L.time
-    · rw [ite_eq_right (not_not_intro h)]
-      cases hb : (Goldilocks.Node.acToFG L.node L.time).2.2 with
-      | none => exact List.Subset.refl _
-      | some B =>
-        dsimp only
-        cases (Goldilocks.Node.acToFG L.node L.time).1.fg.attest
-            (Goldilocks.Node.acToFG L.node L.time).1.record L.key B <;> exact List.Subset.refl _
-    · rw [ite_eq_left h]
 
 private def RelayFrom (S : Wire.Object p.n → Prop) (L : Local ep p) : Prop :=
   (∀ x ∈ L.relay, S x) ∧ (∀ x ∈ L.pending, S x.1)
@@ -1289,7 +1072,7 @@ private theorem RelayFrom.ingest {S : Wire.Object p.n → Prop} {L : Local ep p}
 private theorem RelayFrom.release {S : Wire.Object p.n → Prop} {L : Local ep p}
     (h : RelayFrom S L) : RelayFrom S (Family.release L) := by
   unfold RelayFrom at *
-  rwa [release_relay, release_pending]
+  rwa [release_relay, Family.release_pending]
 
 private theorem RelayFrom.retry {S : Wire.Object p.n → Prop} {L : Local ep p}
     (h : RelayFrom S L) (k : Nat) : RelayFrom S (Family.retry k L) :=
@@ -1496,14 +1279,14 @@ private theorem ingest_receipts (U : Local ep p) (x : Wire.Object p.n)
   have onMsg (L : Local ep p) (m : Message p.n) :
       (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.proposalReceipts =
         L.node.ac.proposalReceipts :=
-    (tryHead_receipts ..).trans ((optimistic_receipts ..).trans (receive_receipts ..))
+    (AC.tryHead_receipts ..).trans ((AC.optimistic_receipts ..).trans (AC.receive_receipts ..))
   have onBlock (L : Local ep p) (B : Beacon p.n) :
       (Goldilocks.Node.onBlock L.key L.node L.time B).1.ac.proposalReceipts =
         L.node.ac.proposalReceipts := by
     unfold Goldilocks.Node.onBlock
     split; · rfl
     split; · rfl
-    exact (tryHead_receipts ..).trans ((optimistic_receipts ..).trans (by split <;> rfl))
+    exact (AC.tryHead_receipts ..).trans ((AC.optimistic_receipts ..).trans (by split <;> rfl))
   unfold Family.ingest
   dsimp only
   by_cases hw : Wire.Forwarding x
@@ -1751,7 +1534,7 @@ private theorem SeenEnvelopes.act {L : Local ep p} (h : SeenEnvelopes L) (d : Du
   have drain {U : Local ep p} (hU : SeenEnvelopes U) :
       SeenEnvelopes {U with outbox := [], forwards := []} := ⟨hU.1, fun _ hc => by cases hc⟩
   cases d with
-  | tick t => exact keep _ rfl (fun _ hc => by cases hc) (act_envelopes_subset L (.tick t))
+  | tick t => exact keep _ rfl (fun _ hc => by cases hc) (act_envelopes_mono L (.tick t))
   | retry => exact drain (h.retry _)
   | release => exact drain h.release
   | receive t =>
@@ -1759,15 +1542,15 @@ private theorem SeenEnvelopes.act {L : Local ep p} (h : SeenEnvelopes L) (d : Du
       (show SeenEnvelopes {L with time := t, inbox := []} from h) fun U hu (o, ds) _ =>
         hu.process o ds)
   | propose s =>
-    refine keep _ ?_ ?_ (act_envelopes_subset L (.propose s)) <;> simp only [Family.act]
+    refine keep _ ?_ ?_ (act_envelopes_mono L (.propose s)) <;> simp only [Family.act]
     · split <;> rfl
     · split <;> exact fun _ hc => hc
   | offer s =>
-    refine keep _ ?_ ?_ (act_envelopes_subset L (.offer s)) <;> simp only [Family.act]
+    refine keep _ ?_ ?_ (act_envelopes_mono L (.offer s)) <;> simp only [Family.act]
     · split <;> rfl
     · split <;> exact fun _ hc => hc
   | attest =>
-    refine keep _ ?_ ?_ (act_envelopes_subset L .attest) <;> simp only [Family.act]
+    refine keep _ ?_ ?_ (act_envelopes_mono L .attest) <;> simp only [Family.act]
     · split; · rfl
       split; · rfl
       split <;> rfl
@@ -2392,7 +2175,7 @@ private theorem releaseAll_holds_envelope (v : V) (nd : Model.Node (RunProto r))
         ⟨Family.recordOwn nd.st c (digests r.2.hash c), nd.seen ++ [c]⟩
       rcases List.mem_cons.mp ho with rfl | ho
       · exact releaseAll_invariant (P := RunProto r) (fun U => U.node.ac.holds E) _ _ _ _
-          (fun U x ds _ ⟨t,ht⟩ => ⟨t,recordOwn_envelopes_subset U x ds ht⟩)
+          (fun U x ds _ ⟨t,ht⟩ => ⟨t,recordOwn_envelopes_mono U x ds ht⟩)
           (recordOwn_holds_envelope h o _ hm ha hc hg)
       · exact ih nd' (h.recordOwn c _) ho
     · rw [ite_eq_right hready] at ho ⊢
@@ -2418,8 +2201,8 @@ private theorem runDuties_holds_envelope (v : V) (nd : Model.Node (RunProto r))
       · exact h
     rcases List.mem_append.mp ho with ho | ho
     · apply r.2.runDuties_invariant (fun U => U.node.ac.holds E) v ds mid
-        (fun U d _ ⟨t,ht⟩ => ⟨t,act_envelopes_subset U d ht⟩)
-        (fun U x dg _ ⟨t,ht⟩ => ⟨t,recordOwn_envelopes_subset U x dg ht⟩)
+        (fun U d _ ⟨t,ht⟩ => ⟨t,act_envelopes_mono U d ht⟩)
+        (fun U x dg _ ⟨t,ht⟩ => ⟨t,recordOwn_envelopes_mono U x dg ht⟩)
       unfold mid
       rw (config := {transparency := .default}) [r.2.dutyStep_eq] at ho ⊢
       by_cases hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role d)
@@ -2453,7 +2236,7 @@ theorem event_holds_released_envelope {v : V} {i : Nat} {t : Time}
       Q (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) U
         (gossipCandidates (RunProto r) U.st t)).1.st :=
     releaseAll_invariant (P := RunProto r) Q _ _ _ _
-      (fun S x dg _ hS => ⟨hS.choose,recordOwn_envelopes_subset S x dg hS.choose_spec⟩) h
+      (fun S x dg _ hS => ⟨hS.choose,recordOwn_envelopes_mono S x dg hS.choose_spec⟩) h
   have hSeen := seenEnvelopes_atCut r v i
   change Q (r.2.stateBefore (i + 1) v).st
   rcases he with ht | ⟨x,hd⟩

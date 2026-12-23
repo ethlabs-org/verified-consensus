@@ -12,6 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -494,28 +495,12 @@ theorem dutyStepLog_propose_index (y : V) (nd : EngineNode ep E) (s : Nat) {q : 
   have := recordOwnLog_block_index hq' ho hc
   omega
 
-private theorem foldLog_cons'' {α β γ : Type} (f : β → α → β × List γ)
-    (b : β) (x : α) (xs : List α) :
-    foldLog f b (x :: xs) =
-      let a := f b x
-      let z := foldLog f a.1 xs
-      (z.1, a.2 ++ z.2) := by
-  have aux (b : β) (pre post : List γ) :
-      xs.foldl (fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)) (b, pre ++ post) =
-        let z := xs.foldl (fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)) (b, post)
-        (z.1, pre ++ z.2) := by
-    induction xs generalizing b pre post with
-    | nil => rfl
-    | cons a xs ih => simp only [List.foldl_cons, List.append_assoc, ih]
-  simpa only [foldLog, List.foldl_cons, List.nil_append, List.append_nil] using
-    aux (f b x).1 (f b x).2 []
-
 /-- The log of running duties `d :: ds` is `d`'s log, then the rest's (as `Healing/Reset/Seed`). -/
 theorem runDutiesLog_cons' (y : V) (nd : EngineNode ep E) (d : Duty) (ds : List Duty) :
     (runDutiesLog ρ y nd (d :: ds)).2 =
       (dutyStepLog ρ y nd d).2 ++ (runDutiesLog ρ y (dutyStepLog ρ y nd d).1.1 ds).2 := by
   unfold runDutiesLog
-  rw [foldLog_cons'']
+  rw [foldLog_cons]
   dsimp only
   let f (n : EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) (d : Duty) :
       (EngineNode ep E × List (Model.protoOf (epbsFamily ep) E).Object) ×
@@ -526,7 +511,7 @@ theorem runDutiesLog_cons' (y : V) (nd : EngineNode ep E) (d : Duty) (ds : List 
       (foldLog f (u, pre ++ post) ds).2 = (foldLog f (u, post) ds).2 := by
     induction ds generalizing u pre post with
     | nil => rfl
-    | cons d ds ih => simp only [foldLog_cons'', f, List.append_assoc, ih]
+    | cons d ds ih => simp only [foldLog_cons, f, List.append_assoc, ih]
   have h2 := h (dutyStepLog ρ y nd d).1.1 (dutyStepLog ρ y nd d).1.2 []
   rw [List.append_nil] at h2
   rw [List.nil_append]

@@ -21,6 +21,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -40,21 +41,6 @@ variable {ep : EpbsParams} {p : Public}
 section Run
 
 variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-theorem evtTime_of {e : Nat} {ev : Event V (protoOf (epbsFamily ep) r.1).Object}
-    (he : r.2.events[e]? = some ev) : evtTime r e = ev.time := by
-  simp [evtTime, Model.Run.cutTime, he]
-
-/-- Event times are ordered by index. -/
-theorem evtTime_le_evtTime (hv : (epbsSystem ep V).Valid r) {e e' : Nat} (h : e ≤ e')
-    (he' : e' < r.2.events.length) : evtTime r e ≤ evtTime r e' := by
-  rcases Nat.lt_or_eq_of_le h with h | rfl
-  · have hk := List.pairwise_iff_getElem.mp hv.sorted e e' (by omega) he' h
-    rw [evtTime_of (List.getElem?_eq_getElem (by omega)), evtTime_of (List.getElem?_eq_getElem he')]
-    rcases hk with hk | hk
-    · exact hk.le
-    · exact hk.1.le
-  · exact le_rfl
 
 /-- Node `y`'s event `e` is one of its ticks or deliveries. -/
 def Sends (r : (epbsSystem ep V).Run) (y : V) (e : Nat) : Prop :=
@@ -145,11 +131,11 @@ theorem poolBound_atCut (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
   · cases i with
     | zero =>
       have h0' := (hv.in_horizon _ (List.getElem_mem hi)).1
-      rw [← evtTime_of (List.getElem?_eq_getElem hi)] at h0'
+      rw [← evtTime_of_getElem (List.getElem?_eq_getElem hi)] at h0'
       exact h0'
-    | succ i => exact evtTime_le_evtTime hv (Nat.le_succ i) hi
+    | succ i => exact evtTime_mono hv (Nat.le_succ i) hi
   · obtain ⟨e, he, -, hx⟩ := hP.2.2 x hx
-    exact hx.trans (evtTime_le_evtTime hv he.le hi)
+    exact hx.trans (evtTime_mono hv he.le hi)
 
 /-- **The pool invariant at every cut.** -/
 theorem poolInv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) : PoolInv r y i := by
@@ -167,8 +153,8 @@ theorem poolInv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) : PoolInv r y
       have hi : i < r.2.events.length := by
         rcases he with he | ⟨o, he⟩ <;> exact (List.getElem?_eq_some_iff.mp he).1
       have ht : evtTime r i = t := by
-        rcases he with he | ⟨o, he⟩ <;> exact evtTime_of he
-      have ht0 : 0 ≤ t := ht ▸ (evtTime_of (List.getElem?_eq_getElem hi)).symm ▸
+        rcases he with he | ⟨o, he⟩ <;> exact evtTime_of_getElem he
+      have ht0 : 0 ≤ t := ht ▸ (evtTime_of_getElem (List.getElem?_eq_getElem hi)).symm ▸
         (hv.in_horizon _ (List.getElem_mem hi)).1
       have hF := HeadFrame.event y ht0 he
       have hb := poolBound_atCut hv y hi ih
@@ -242,15 +228,6 @@ theorem heads_persist (hv : (epbsSystem ep V).Valid r) (y : V) {j₀ k : Nat}
           (fun ev' h => by rw [hev] at h; cases h; exact hn)
         rw [h1]; exact hx'
 
-/-- The last restart of `y` up to `k` is one of its restarts up to `k`. -/
-private theorem lastRestart_some {y : V} {k : Nat} {w : Time} (h : lastRestart r y k = some w) :
-    ∃ j ≤ k, RestartAt r y j ∧ evtTime r j = w := by
-  classical
-  unfold lastRestart at h
-  obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp h
-  obtain ⟨hjr, hjR⟩ := List.mem_filter.mp (List.mem_of_getLast? hj)
-  exact ⟨j, Nat.lt_succ_iff.mp (List.mem_range.mp hjr), of_decide_eq_true hjR, rfl⟩
-
 /-- A deadline from `τ` is at most `max τ S + δ` when every restart up to the cut is at or
 before `S`. -/
 theorem deadline_le {y : V} {k : Nat} {τ δ S : Time}
@@ -302,7 +279,7 @@ theorem deadline_mono (hv : (epbsSystem ep V).Valid r) {y : V} {k' k : Nat}
     rw [hl]
     simp only [Option.elim_some]
     obtain ⟨_, ⟨hml, -⟩, -⟩ := hmR
-    have := evtTime_le_evtTime hv hj'm hml
+    have := evtTime_mono hv hj'm hml
     linarith [max_le_max (le_refl τ) this]
 
 /-- A logged AC entry of `y` at event `e` that is not silent comes from a tick or delivery
@@ -481,7 +458,7 @@ theorem admitted_event (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat)
   | some ev =>
     have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
     have ht0 : 0 ≤ ev.time := (hv.in_horizon ev (List.mem_of_getElem? hev)).1
-    have hT : evtTime r j = ev.time := evtTime_of hev
+    have hT : evtTime r j = ev.time := evtTime_of_getElem hev
     -- the stamp: C-AC's `Stamp` through the event
     have hstamp (hnr : ∀ t, r.2.events[j]? ≠ some (.restart y t)) : x.2 = evtTime r j := by
       have hc0 := Family.nodeChain_atCut r y j
@@ -599,7 +576,7 @@ theorem regular_event (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
   | some ev =>
     have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
     have ht0 : 0 ≤ ev.time := (hv.in_horizon ev (List.mem_of_getElem? hev)).1
-    have hT : evtTime r i = ev.time := evtTime_of hev
+    have hT : evtTime r i = ev.time := evtTime_of_getElem hev
     have hb := poolBound_atCut hv y hil (poolInv hv y i)
     by_cases hn : ev.node = y
     · have main (hF : HeadFrame ev.time (Reads.atCut r y i) (Reads.atCut r y (i + 1))
@@ -654,7 +631,7 @@ theorem voter_event (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
   | some ev =>
     have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
     have ht0 : 0 ≤ ev.time := (hv.in_horizon ev (List.mem_of_getElem? hev)).1
-    have hT : evtTime r i = ev.time := evtTime_of hev
+    have hT : evtTime r i = ev.time := evtTime_of_getElem hev
     have hb := poolBound_atCut hv y hil (poolInv hv y i)
     by_cases hn : ev.node = y
     · have main (hF : HeadFrame ev.time (Reads.atCut r y i) (Reads.atCut r y (i + 1))
@@ -701,7 +678,7 @@ private theorem storeLog_event (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat
     exact .of_eq (fun _ => rfl) rfl (fun _ => rfl) fun _ he => (nomatch he)
   | some ev =>
     have ht0 : 0 ≤ ev.time := (hv.in_horizon ev (List.mem_of_getElem? hev)).1
-    have hT : evtTime r i = ev.time := evtTime_of hev
+    have hT : evtTime r i = ev.time := evtTime_of_getElem hev
     by_cases hn : ev.node = y
     · cases ev with
       | tick w t =>
@@ -908,7 +885,7 @@ private theorem blocks_inv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
     obtain rfl := List.mem_singleton.mp hx
     refine ⟨rfl, fun k _ hk => ?_⟩
     have h0 := (hv.in_horizon _ (List.getElem_mem hk)).1
-    rw [← evtTime_of (List.getElem?_eq_getElem hk)] at h0
+    rw [← evtTime_of_getElem (List.getElem?_eq_getElem hk)] at h0
     exact h0
   | succ i ih =>
     by_cases hil : i < r.2.events.length
@@ -918,7 +895,7 @@ private theorem blocks_inv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
       intro x hx
       refine ⟨he x hx, fun k hk hkl => ?_⟩
       exact (hs hb (fun x hx => (ih x hx).2 i (by omega) hil) x hx).trans
-        (evtTime_le_evtTime hv (by omega) hkl)
+        (evtTime_mono hv (by omega) hkl)
     · have hnone : r.2.events[i]? = none := List.getElem?_eq_none_iff.mpr (by omega)
       obtain ⟨h1, -⟩ := atCut_succ_other (r := r) y (i := i) (fun ev h => by simp [hnone] at h)
       rw [h1]
@@ -1038,7 +1015,7 @@ theorem tick_before (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat} {T : Time
     cases hev : r.2.events[i]? with
     | none => exact absurd (by simp [eventLog, hev]) hne
     | some ev =>
-      rw [evtTime_of hev]
+      rw [evtTime_of_getElem hev]
       have hmem := List.mem_of_getElem? hev
       cases ev with
       | tick w t =>
@@ -1055,7 +1032,7 @@ theorem tick_before (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat} {T : Time
         · exact absurd (by simp [eventLog, hev, hw]) hne
   have hH : evtTime r i ≤ r.2.horizon := by
     have := (hv.in_horizon _ (List.getElem_mem hil)).2
-    rwa [← evtTime_of (List.getElem?_eq_getElem hil)] at this
+    rwa [← evtTime_of_getElem (List.getElem?_eq_getElem hil)] at this
   have hhT : r.2.point.HonestAt y T := fun hf => hh (r.2.point.faultyAt_mono hTi hf)
   suffices haw : r.1.awake y T = true by
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp
@@ -1096,7 +1073,7 @@ theorem tick_before (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat} {T : Time
     by_contra hlt
     have hk := List.pairwise_iff_getElem.mp hv.sorted i j hil hjl (by omega)
     rw [List.getElem?_eq_some_iff.mp hj |>.2] at hk
-    have hT' := evtTime_of (List.getElem?_eq_getElem hil)
+    have hT' := evtTime_of_getElem (List.getElem?_eq_getElem hil)
     rcases hk with hk | ⟨hk, hp⟩
     · change r.2.events[i].time < T + d at hk; rw [← hT'] at hk; linarith
     · revert hp
@@ -1111,7 +1088,7 @@ theorem tick_before (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat} {T : Time
       | deliver w o t => simp [Event.phase]
   have hRj : RestartAt r y j := (atCut_succ_restart (r := r) y hj).2.1
   have := hrs j hji hRj
-  rw [evtTime_of hj] at this
+  rw [evtTime_of_getElem hj] at this
   change T + d < T at this
   have : (0 : Time) ≤ d := by positivity
   linarith

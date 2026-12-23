@@ -6,6 +6,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
 
@@ -57,11 +60,11 @@ theorem ingest_pending_sub (L : Local ep p) (o : Object p.n) (ds : List (Item p.
 
 theorem Tracked.ingest {x : Object p.n} {L : Local ep p} (h : Tracked x L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : Tracked x (Family.ingest L o ds) :=
-  h.mono (ingest_seen_sub L o ds) (ingest_pending_sub L o ds)
+  h.mono (FGProjection.Calls.seen_ingest L o ds) (ingest_pending_sub L o ds)
 
 theorem Tracked.release {x : Object p.n} {L : Local ep p} (h : Tracked x L) :
     Tracked x (Family.release L) :=
-  h.mono (by rw [CallLog.release_seen]) (by rw [release_pending])
+  h.mono (by rw [FGProjection.Calls.seen_release]) (by rw [release_pending])
 
 /-- **Ingesting an item that is not of a future slot tracks it.** -/
 theorem tracked_ingest_self (L : Local ep p) {x : Object p.n} {i : Item p.n}
@@ -71,7 +74,7 @@ theorem tracked_ingest_self (L : Local ep p) {x : Object p.n} {i : Item p.n}
   have hw : ¬ Forwarding x := by
     rintro ⟨t, h | ⟨m, h⟩⟩ <;> rw [hx] at h <;> cases h
   by_cases hs : x ∈ L.seen
-  · exact Or.inl (ingest_seen_sub L x ds hs)
+  · exact Or.inl (FGProjection.Calls.seen_ingest L x ds hs)
   by_cases hm : missingDependency L x
   · right
     refine ⟨ds, ?_⟩
@@ -105,7 +108,7 @@ theorem Tracked.retry {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) (k 
       refine Tracked.release ?_
       by_cases hex : e.1 = x
       · by_cases hs : x ∈ L.seen
-        · exact Or.inl (ingest_seen_sub L' e.1 e.2 hs)
+        · exact Or.inl (FGProjection.Calls.seen_ingest L' e.1 e.2 hs)
         · left
           have hw : ¬ Forwarding e.1 := by
             rintro ⟨t, h | ⟨m, h⟩⟩ <;> rw [hex, hx] at h <;> cases h
@@ -267,7 +270,7 @@ theorem tick_tracked (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
     (fun c _ L hL => hL.recordOwn hx _ _)).2.2
   refine runDuties_pres ρ (TrackQ x t) y _ _ ⟨rfl, hb.clock _, h⟩ fun d hd nd' hq => ?_
   exact dutyStep_pres ρ (TrackQ x t) y nd' d hq
-    (hq.act hx d fun u hu => duties_receive t u (hu ▸ hd))
+    (hq.act hx d fun u hu => tick_receive_time (hu ▸ hd))
     (fun c _ L hL => hL.recordOwn hx _ _)
 
 /-- **A delivery keeps an item tracked.** -/

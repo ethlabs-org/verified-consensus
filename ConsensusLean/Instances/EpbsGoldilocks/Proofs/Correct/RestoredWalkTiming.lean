@@ -53,6 +53,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 /-! # Named entries at a restored cast: stamped or below a current-slot block
 
 The `timing` input of `restored_cast_walk_domain_ready_of`, in the voter-set form of the
@@ -83,22 +84,6 @@ section Copied
 
 variable {r : (epbsSystem ep V).Run}
 
-open Goldilocks in
-private theorem outage_store_onBlock_sub' {P : Goldilocks.Params} {A : NodeAC P}
-    (L : NodeState A) (hr : L.fg.Reachable A.genesisPayload)
-    (k : Fin P.n) (t : Time) (B : A.Blk) :
-    L.fg.tree ⊆ (Node.onBlock k L t B).1.fg.tree := by
-  classical
-  unfold Node.onBlock
-  split
-  · exact Set.Subset.rfl
-  · split
-    · exact Set.Subset.rfl
-    · rename_i st hst
-      change L.fg.tree ⊆ st.tree
-      rw [(Store.tree_grows _ _ _ _ hr).1 B st hst]
-      exact Set.subset_insert _ _
-
 open Goldilocks Model Family in
 /-- The signing store embeds in the honest block universe via the same tick's exit cut. -/
 private theorem outage_tick_pre_honest' (hv : (epbsSystem ep V).Valid r)
@@ -118,7 +103,7 @@ private theorem outage_tick_pre_honest' (hv : (epbsSystem ep V).Valid r)
       rw [show U.node.fg.tree = L.node.fg.tree from congrArg Store.tree hf]
       exact h hB
     · intro L B hchain _ h _ _
-      exact h.trans (outage_store_onBlock_sub' L.node (AC.nodeChain_iff.mp hchain).1 L.key L.time B)
+      exact h.trans (outage_store_onBlock_sub L.node (AC.nodeChain_iff.mp hchain).1 L.key L.time B)
     · intro L a hchain _ h _
       change A.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
       rw [(Store.tree_grows _ _ _ _ (AC.nodeChain_iff.mp hchain).1).2 a]
@@ -249,7 +234,7 @@ theorem released_row_supporter {r : (epbsSystem ep V).Run} (clean : CleanRun r)
   obtain ⟨w', k', q', x', hw, hfw⟩ := entry_fastLock_writer hv hwj hpe hmL (hfast ▸ hlf)
   obtain ⟨hk'n, hk'l, hw'y, hq', hq's, -, hconf, -⟩ := writtenBy_iff.mp hw
   have hk'j : k' ≤ j := by omega
-  have hk't : evtTime r k' ≤ evtTime r j := Family.evtTime_le_evtTime hv hk'j hjl
+  have hk't : evtTime r k' ≤ evtTime r j := evtTime_mono hv hk'j hjl
   have hjt : 0 ≤ evtTime r j := evtTime_nonneg hv j
   have hjz : evtTime r j ≤ r.2.horizon :=
     hl.cutTime_le_horizon (j + 1) (Nat.succ_le_of_lt hjl)
@@ -388,12 +373,12 @@ theorem restored_named_line_of_older_supporter {r : (epbsSystem ep V).Run} (clea
     obtain ⟨hacc, -⟩ := Family.new_block hv w hn hP1
     have hi₁k : i₁ ≤ k := by omega
     have hwi₁ : r.2.point.HonestAt w (evtTime r i₁) := fun hf =>
-      hw (r.2.faultyAt_mono (Family.evtTime_le_evtTime hv hi₁k hkl) hf)
+      hw (r.2.faultyAt_mono (evtTime_mono hv hi₁k hkl) hf)
     have hbs' : 4 * r.1.ΔAC * (b.slot : Int) ≤ 4 * r.1.ΔAC * s := by
       have : (b.slot : Int) ≤ s := by exact_mod_cast hbs
       nlinarith
     have timeout : evtTime r i₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
-      (Family.evtTime_le_evtTime hv hi₁k hkl).trans (by linarith)
+      (evtTime_mono hv hi₁k hkl).trans (by linarith)
     have hd := restored_cast_prev_deadline hv cast slot awake restore timeout
     obtain ⟨k₂, l, f, hki, hfk, hc, htime⟩ := post.relay _ _ _ hwi₁ hacc y i p hy
       (List.getElem?_eq_some_iff.mp he₀).1 hd hFD
@@ -613,11 +598,11 @@ theorem restored_named_line_at_deadline_cast {r : (epbsSystem ep V).Run} (clean 
     obtain ⟨hacc, -⟩ := Family.new_block hv (r.2.key b.signer) hnew hheld
     have hk₁k : k₁ ≤ k := by omega
     have hk₁t : evtTime r k₁ ≤ 4 * r.1.ΔAC * (s + 1 : Nat) := by
-      have h := Family.evtTime_le_evtTime hv hk₁k hk
+      have h := evtTime_mono hv hk₁k hk
       rw [hkt, slot] at h
       exact h
     have hw₁ : r.2.point.HonestAt (r.2.key b.signer) (evtTime r k₁) :=
-      fun hf => hHon' (r.2.faultyAt_mono (Family.evtTime_le_evtTime hv hk₁k hk) hf)
+      fun hf => hHon' (r.2.faultyAt_mono (evtTime_mono hv hk₁k hk) hf)
     have hr := head_cast_restarts hv hq hqv
     rw [slot, Nat.add_sub_cancel] at hr
     have hdl (m : Nat) (hm : m ≤ i) :

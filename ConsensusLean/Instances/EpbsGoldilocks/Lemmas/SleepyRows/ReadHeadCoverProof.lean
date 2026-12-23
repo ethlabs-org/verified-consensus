@@ -21,6 +21,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
 
 /-! # `ReadHeadCover` on the Sleepy path
 
@@ -115,32 +117,6 @@ theorem earlyReadCover_iff {r : (epbsSystem ep V).Run} : EarlyReadCover r ↔
       let x := confirmedReadAtCut r y i
       RunExtends r x ⟨Φ.F.root, .pending⟩ ∨ Extends Φ x (headReadAtCut r y k) := Iff.rfl
 
-/-- A logged entry belongs to an event of its node. -/
-theorem eventLog_node {r : (epbsSystem ep V).Run} {y : V} {j p : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (h : (eventLog r y j)[p]? = some e) :
-    ∃ ev, r.2.events[j]? = some ev ∧ ev.node = y := by
-  unfold eventLog at h
-  cases hev : r.2.events[j]? with
-  | none => simp only [hev] at h; simp at h
-  | some ev =>
-    refine ⟨ev, rfl, ?_⟩
-    cases ev with
-    | tick v t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-    | deliver v o t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-    | restart v t =>
-      simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-
 open Classical in
 /-- **`ReadHeadCover` on the Sleepy path**, from event safety and `headExtends` (premises, to
 avoid an import cycle) and the named inputs. -/
@@ -178,7 +154,7 @@ theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
   -- the floor at `i` is excluded
   have noFloor (h : RunExtends r (confirmedReadAtCut r y i)
       ⟨(Reads.atCut r y i).node.fg.F.root, .pending⟩) : False :=
-    hFk (floor_coverage_mono hclean hik hck h)
+    hFk (floor_mono hclean hik hck h)
   have hFiHB := store_subset_honestBlocks hv hci.1 hci.2
     ((blockCorrespondence_iff.mp (blockCorrespondence_atCut r y i)).2.2.2)
   obtain ⟨hfx, htip | hxc⟩ := confirmedReadAtCut_record_or_floor r y i
@@ -262,7 +238,7 @@ theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
         · exfalso
           obtain ⟨ev, hev, hn⟩ := eventLog_node he
           have := hbef j₀ (by omega) ev hev hn
-          rw [← Family.evtTime_of hev, hs1] at this
+          rw [← evtTime_of_getElem hev, hs1] at this
           unfold updateTime at this
           push_cast at this
           have : (s : Int) < m + 1 := by nlinarith

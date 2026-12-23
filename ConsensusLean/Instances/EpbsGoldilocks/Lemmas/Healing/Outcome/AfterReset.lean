@@ -31,6 +31,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 /-! # Assembling the post-reset proposal line -/
 public section
@@ -322,7 +323,7 @@ theorem proposer_walk_extends_sampled_viable_carrier {sp : Goldilocks.AC.ACParam
     (hFloor x (root_of_extends_left ⟨B, hB.1, rfl⟩ hx)) hx, Or.inl (Or.inl trivial)⟩,
     Or.inl trivial⟩
 
-private theorem proposal_views_eq {j s : Nat} {D : Beacon (Fintype.card V)} (hs : D.slot = s + 1) :
+theorem proposal_views_eq {j s : Nat} {D : Beacon (Fintype.card V)} (hs : D.slot = s + 1) :
     let L := proposalRead ep r j (r.2.key D.proposer) (slotStart r D.slot)
     let A := eraseState L.node.ac
     let Φ := eraseFrame (Goldilocks.Node.frame L.node)
@@ -336,7 +337,7 @@ private theorem proposal_views_eq {j s : Nat} {D : Beacon (Fintype.card V)} (hs 
   simp
 
 set_option backward.isDefEq.respectTransparency false in
-private theorem proposal_participants_seated (hv : (epbsSystem ep V).Valid r)
+theorem proposal_participants_seated (hv : (epbsSystem ep V).Valid r)
     {j s : Nat} {D : Beacon (Fintype.card V)} (hD : Proposed ep r j D) :
     let L := proposalRead ep r j (r.2.key D.proposer) (slotStart r D.slot)
     let A := eraseState L.node.ac
@@ -486,8 +487,8 @@ theorem sampled_full_prefix_of_proposal {j : Nat} {B D : Beacon (Fintype.card V)
   obtain ⟨E, ⟨t, ht⟩, hE, _⟩ := full_parent_ready hv hj hM' hbind.1 hN' hbind.2.2
   obtain ⟨_, _, _, _, _, _, _, _, _, hreach⟩ := proposed_walk_read hD (proposed_slot_pos hD)
   have hhold : A.holds E := hreach (fun U => U.node.ac.holds E)
-    (fun U d ⟨t, ht⟩ => ⟨t, act_envelopes_subset U d ht⟩)
-    (fun U o ds ⟨t, ht⟩ => ⟨t, recordOwn_envelopes_subset U o ds ht⟩)
+    (fun U d ⟨t, ht⟩ => ⟨t, act_envelopes_mono U d ht⟩)
+    (fun U o ds ⟨t, ht⟩ => ⟨t, recordOwn_envelopes_mono U o ds ht⟩)
     (fun _ _ _ h => h) ⟨t, ht⟩
   have hsample : FullParentsSampled L := hreach _ (fun _ d h => h.act d)
     (fun _ o ds h => h.recordOwn o ds)
@@ -584,8 +585,8 @@ private theorem proposal_target_of_relay (hclean : CleanRun r) {j : Nat}
   obtain ⟨_, _, _, _, _, _, _, _, _, hreach⟩ := proposed_walk_read hD.1 (proposed_slot_pos hD.1)
   refine ⟨E, ?_, hbind⟩
   exact hreach (fun U => U.node.ac.holds E)
-    (fun U d ⟨t, ht⟩ => ⟨t, act_envelopes_subset U d ht⟩)
-    (fun U o ds ⟨t, ht⟩ => ⟨t, recordOwn_envelopes_subset U o ds ht⟩)
+    (fun U d ⟨t, ht⟩ => ⟨t, act_envelopes_mono U d ht⟩)
+    (fun U o ds ⟨t, ht⟩ => ⟨t, recordOwn_envelopes_mono U o ds ht⟩)
     (fun _ _ _ h => h) hE
 
 /-- A cast in the carrier's direction relays into the actual proposal frame.

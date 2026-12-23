@@ -8,6 +8,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -114,7 +115,7 @@ private theorem ptc_stamp_event (hv : (epbsSystem ep V).Valid r) (y : V) (j : Na
     (hxn : x ∉ (Reads.atCut r y j).node.ac.ptc) : x.2 = evtTime r j := by
   have h := Family.nodeStepOn_succ_exact r hv
     (ptcKept_step (Reads.atCut r y j) (evtTime r j) _) y j
-    (fun e he _ => (evtTime_of he).symm) hnr ⟨fun _ h => h, fun _ h => Or.inl h⟩
+    (fun e he _ => (evtTime_of_getElem he).symm) hnr ⟨fun _ h => h, fun _ h => Or.inl h⟩
   exact (h.2 x hx).resolve_left hxn
 
 /-- The PTC pool invariant of node `y` at cut `i`: distinct ballots, stamps from `0` with slots
@@ -147,7 +148,7 @@ theorem ptcInv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) : PtcInv r y i
       have hi : i < r.2.events.length := by
         rcases he with he | ⟨o, he⟩ <;> exact (List.getElem?_eq_some_iff.mp he).1
       have ht : evtTime r i = t := by
-        rcases he with he | ⟨o, he⟩ <;> exact evtTime_of he
+        rcases he with he | ⟨o, he⟩ <;> exact evtTime_of_getElem he
       have ht0 : 0 ≤ t := ht ▸ (timeOk_iff.mp (timeOk_atCut hv y hi)).1.trans
         (timeOk_iff.mp (timeOk_atCut hv y hi)).2
       have hF := PtcFrame.event y ht0 he
@@ -315,11 +316,11 @@ theorem ptc_counts_of_send (hv : (epbsSystem ep V).Valid r) {g z : Time}
     · have hE : PtcEntry a e := ptcEntry_iff.mpr ⟨ℓ, hecut, hℓ⟩
       obtain ⟨t, hev⟩ := sends_iff.mp (sends_of_entry he fun hS => Silent.ptc hS a hE)
       have ht : evtTime r k' = t := by
-        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of hev
+        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of_getElem hev
       have hb := timeOk_atCut hv y hk'l
       rw [ht] at hb
       have ht0 : 0 ≤ t := (timeOk_iff.mp hb).1.trans (timeOk_iff.mp hb).2
-      have hwin := hslot_le t ht0 (ht ▸ evtTime_le_evtTime hv hk'k hkl)
+      have hwin := hslot_le t ht0 (ht ▸ evtTime_mono hv hk'k hkl)
       exact ⟨k' + 1, by omega, hk'lt,
         (PtcFrame.event y ht0 hev).phit hb (ptcInv hv y k').1 a hwin e he hE⟩
     · exact ⟨k', le_rfl, hk'k, Or.inl (List.mem_map.mpr ⟨_, hu, rfl⟩)⟩
@@ -351,8 +352,8 @@ theorem ptc_counts_of_send (hv : (epbsSystem ep V).Valid r) {g z : Time}
       · exact ⟨_, h, by simp [Event.phase]⟩
     obtain ⟨ev, hev, hph⟩ := hee
     rw [(List.getElem?_eq_some_iff.mp hev).2, hej'] at hk
-    have hte : evtTime r e = ev.time := evtTime_of hev
-    have htj : evtTime r j = w := evtTime_of hj
+    have hte : evtTime r e = ev.time := evtTime_of_getElem hev
+    have htj : evtTime r j = w := evtTime_of_getElem hj
     rw [hte] at hxe
     rw [htj] at hjt
     rcases hk with hk | ⟨hk, hk'⟩
@@ -407,10 +408,10 @@ theorem frozenPtc_of_relay (hv : (epbsSystem ep V).Valid r) {g zH : Time}
   intro w t hw hwk ht
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   obtain ⟨e, hej, hs, het⟩ := pool_ptc_admitted hv (hpost hw)
-  have hei : evtTime r e ≤ evtTime r j := evtTime_le_evtTime hv (by omega) hjl
+  have hei : evtTime r e ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hye : r.2.point.HonestAt y (evtTime r e) :=
     fun hf => hy (r.2.point.faultyAt_mono hei hf)
-  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := evtTime_of hi
+  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := evtTime_of_getElem hi
   have hcast : ((k + 1 : Nat) : Time) = (k : Time) + 1 := by push_cast; ring
   have hdl := deadline_le (r := r) (y := v) (k := i) (τ := max (evtTime r e) g) (δ := r.1.ΔAC)
     (S := 4 * r.1.ΔAC * k) hrs
@@ -451,9 +452,9 @@ theorem livePtc_of_relay (hv : (epbsSystem ep V).Valid r) {g zH : Time}
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hi).1
   obtain ⟨e, hei, hs, het⟩ := pool_ptc_admitted hv (proposalRead_sub_ptc hv hi _ hw)
-  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := evtTime_of hi
-  have hjt : evtTime r j = 4 * r.1.ΔAC * (k + 1 : Nat) + r.1.ΔAC := evtTime_of hj
-  have hle : evtTime r e ≤ evtTime r i := evtTime_le_evtTime hv (by omega) hil
+  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := evtTime_of_getElem hi
+  have hjt : evtTime r j = 4 * r.1.ΔAC * (k + 1 : Nat) + r.1.ΔAC := evtTime_of_getElem hj
+  have hle : evtTime r e ≤ evtTime r i := evtTime_mono hv (by omega) hil
   have hve : r.2.point.HonestAt v (evtTime r e) :=
     fun hf => hvH (r.2.point.faultyAt_mono (hit ▸ hle) hf)
   have hcast : ((k + 1 : Nat) : Time) = (k : Time) + 1 := by push_cast; ring

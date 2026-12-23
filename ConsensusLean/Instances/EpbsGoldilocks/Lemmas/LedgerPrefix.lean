@@ -274,7 +274,7 @@ end FullParents
 section LedgerPrefix
 variable {n : Nat}
 
-private theorem find_retained {xs : List (Beacon n)}
+theorem find_retained {xs : List (Beacon n)}
     (unique : ∀ B ∈ xs, ∀ C ∈ xs, B.root = C.root → B = C)
     {B : Beacon n} (hB : B ∈ xs) {test : Beacon n → Bool}
     (ht : test B = true) (hr : ∀ C, test C = true → C.root = B.root) : xs.find? test = some B := by

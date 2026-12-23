@@ -4,6 +4,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # A FULL binding in the FG store carries its parent's payload
 
@@ -280,13 +281,9 @@ theorem ingest {L : Family.Local ep p} (h : FullParentsSampled L) (o : Wire.Obje
   · have hr : Q.root = Wire.parentRoot ep.genesisRoot i.parent := h.1 _ _ hP
     exact h.add B hn hb ho hen Q (hr ▸ hP) (hr ▸ hp) fun he => hready (hpp ▸ he)
 
-private theorem node_release (L : Family.Local ep p) : (Family.release L).node = L.node := by
-  simp only [Family.release]
-  split <;> rfl
-
 theorem release {L : Family.Local ep p} (h : FullParentsSampled L) :
     FullParentsSampled (Family.release L) :=
-  h.keep (by rw [node_release]) (by rw [node_release]) (by rw [node_release])
+  h.keep (by rw [Family.release_node]) (by rw [Family.release_node]) (by rw [Family.release_node])
 
 theorem retry {L : Family.Local ep p} (h : FullParentsSampled L) (k : Nat) :
     FullParentsSampled (Family.retry k L) := by
@@ -341,7 +338,7 @@ theorem act {L : Family.Local ep p} (h : FullParentsSampled L) (d : Duty) :
     split_ifs with hc
     · rw [ite_eq_left hc]
     · rw [ite_eq_right hc]
-  | release => exact h.keep (by simp only [Family.act, node_release]) ho hen
+  | release => exact h.keep (by simp only [Family.act, Family.release_node]) ho hen
   | retry => exact retry h _
   | attest =>
     refine h.keep ?_ ho hen
@@ -417,17 +414,6 @@ theorem run_fullParentsSampled (ρ : Run (epbsFamily ep) E) (i : Nat) (v : V) :
 
 variable {r : (epbsSystem ep V).Run} {i : Nat} {B C : Beacon (Fintype.card V)}
 
-private theorem beacon_eq_of_mem {sp : Goldilocks.AC.ACParams} {Φ : Frame sp.n}
-    (unique : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, B.root = C.root → B = C)
-    {X : Beacon sp.n} {x : Node} (hX : X ∈ Φ.tree) (hx : X.root = x.root) :
-    AC.beacon sp Φ x = X := by
-  unfold AC.beacon
-  split
-  · rename_i h
-    exact unique _ h.choose_spec.1 X hX (h.choose_spec.2.trans hx.symm)
-  · rename_i h
-    exact (h ⟨X, hX, hx⟩).elim
-
 /-- Every FULL ancestor, in the proposer's frame, of an honest proposal's parent had its payload
 ready at the proposer: either the walk chose the FULL status itself, which needs a ready payload,
 or a held block binds it FULL, which the store admitted only with its payload ready. -/
@@ -468,7 +454,7 @@ theorem proposed_full_ancestor_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot
       cases hsome
     obtain ⟨X, hX, hXr, hrest⟩ := proposal_full_in_domain _ _ _ _ hs
     have hready := (hrest.resolve_left (by rw [hs]; exact Status.noConfusion)).1 hs
-    have hhead := beacon_eq_of_mem unique hX.1 hXr
+    have hhead := AC.beacon_eq_of_mem unique hX.1 hXr
     have hXB : X = B := by
       refine unique X hX.1 B hB ?_
       rw [hroot, hparent]

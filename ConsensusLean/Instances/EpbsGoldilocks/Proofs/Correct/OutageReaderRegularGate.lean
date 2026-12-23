@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The gate of a restored regular tally
 
@@ -62,7 +63,7 @@ theorem restored_regular_tally_gate (hv : (epbsSystem ep V).Valid r) {y : V} {j 
     rw [hc] at hj
     exact WithBot.coe_le_coe.mp (hle.trans hj)
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hjt : evtTime r j = d := Family.evtTime_of hev
+  have hjt : evtTime r j = d := evtTime_of_getElem hev
   refine ⟨hev, fun u hu hud => ?_, ?_⟩
   · -- awake at `u`: a restart exactly at `u` wakes `y`; otherwise `y` ticks at `u`
     by_cases hr : ∃ j' < j, r.2.events[j']? = some (.restart y u)
@@ -79,7 +80,7 @@ theorem restored_regular_tally_gate (hv : (epbsSystem ep V).Valid r) {y : V} {j 
           · exact h
           · rw [hev] at hw; cases hw
         have hwu : w ≤ 4 * r.1.ΔAC * s := hrs j' hj'j w hw
-        rw [Family.evtTime_of hw]
+        rw [evtTime_of_getElem hw]
         rcases (hwu.trans hu).lt_or_eq with h | h
         · exact h
         · exact absurd (h ▸ hw) (hr j' hj'j))

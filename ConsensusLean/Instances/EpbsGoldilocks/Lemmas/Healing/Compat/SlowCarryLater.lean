@@ -39,6 +39,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The later-slot majority for a slow source -/
 
@@ -87,7 +88,7 @@ theorem slowCarry_regularSupporter_of_service (hv : (epbsSystem ep V).Valid r)
     unfold AC.joined at hjoin
     rw [hts] at hjoin
     have he := WithBot.coe_le_coe.mp (h.trans (hstart ▸ hjoin))
-    rw [evtTime_of hw]
+    rw [evtTime_of_getElem hw]
     refine he.trans (le_of_eq ?_)
     change 4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) = 4 * r.1.ΔAC * (s : Int)
     push_cast; ring

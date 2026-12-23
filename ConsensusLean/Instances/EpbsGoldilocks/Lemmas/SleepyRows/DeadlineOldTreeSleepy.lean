@@ -25,6 +25,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -64,7 +66,7 @@ private theorem proposerBlock_mem_sleepy (clean : CleanRun r) (svc : ACServiceBe
     (hXF : Goldilocks.Anc (HonestBlocks r) q.frame.F X) : X ∈ q.frame.tree := by
   have hv := clean.1
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1.1).1
-  have hti := Proposed.evtTime_eq_slotStart hB.1
+  have hti := proposed_evtTime hB.1
   have hvi (t : Time) (htle : t ≤ evtTime r i) : r.2.point.HonestAt (r.2.key B.proposer) t :=
     honestAt_of_le (htle.trans (hti.trans_le
       (le_add_of_nonneg_right r.1.ΔAC_pos.le))) hB.2
@@ -82,7 +84,7 @@ private theorem proposerBlock_mem_sleepy (clean : CleanRun r) (svc : ACServiceBe
   have hu := (List.getElem?_eq_some_iff.mp hue).1
   obtain ⟨ev, hevj, het⟩ := cast_event r hv hq hh
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hevj).1
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hevj).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hevj).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   let st := fgBeforeCall r y j u
   have hsub := fgBeforeCall_honestBlocks hv (p := u) hjl hjy
@@ -111,7 +113,7 @@ private theorem proposerBlock_mem_sleepy (clean : CleanRun r) (svc : ACServiceBe
       push_cast
       linarith [r.1.ΔAC_pos]
     have hjH : evtTime r j ≤ r.2.horizon := by
-      rw [Family.evtTime_of hevj]
+      rw [evtTime_of_getElem hevj]
       exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
     have hheld := heldAtCall_of_relay hv svc (hvi _ hk0t) ha hjy hu hjH hdl hXF
     exact ⟨X0, ⟨hheld, ProtocolBlocks.anc_of_anc_universe hreach
@@ -125,7 +127,7 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
   intro r hrun svc hframes i B hB ready hold
   have clean := hrun.1
   have hv := clean.1
-  have hti := Proposed.evtTime_eq_slotStart hB
+  have hti := proposed_evtTime hB
   have hBP : HonestProposal r i B := ⟨hB, by rw [hti] at hold; exact hold⟩
   have hmem := deadlineCastMem_iff.mp
     (sleepyDeadlineFamily_iff.mp mem r hrun svc hframes hB ready hold)
@@ -146,7 +148,7 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     have hinj := (honestBlocks_coherent clean).1
     obtain ⟨ev, hej, het⟩ := cast_event r hv hq hh
     have hjl := (List.getElem?_eq_some_iff.mp hej).1
-    have hjt := (Family.evtTime_of hej).trans het
+    have hjt := (evtTime_of_getElem hej).trans het
     obtain ⟨hqtime, hqret⟩ := tally_frame_retained r.2 hv y j hjl q hq
     have hQH : q.frame.tree ⊆ HonestBlocks r := by
       intro Z hZ
@@ -188,7 +190,7 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
       rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
       apply le_of_not_gt
       intro hstamp
-      obtain ⟨e, he, hroot, hlt⟩ := stamp_lt_iff_entry.mp hstamp
+      obtain ⟨e, he, hroot, hlt⟩ := AC.stamp_lt_iff.mp hstamp
       apply (not_lt_of_ge ?_) hlt
       apply WithBot.coe_le_coe.mpr
       apply WithTop.coe_le_coe.mpr
@@ -237,7 +239,7 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
           · linarith only [r.1.ΔAC_pos]
           · linarith only
         have hiH : evtTime r i ≤ r.2.horizon := by
-          rw [Family.evtTime_of hB.1]
+          rw [evtTime_of_getElem hB.1]
           exact (hv.in_horizon _ (List.mem_of_getElem? hB.1)).2
         exact hxnot (hfg' ▸ heldAtCall_of_relay hv svc hay hacc hvi hu hiH hdl
           (hfg'.symm ▸ hpF ▸ hpX))

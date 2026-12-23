@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Every AC block entry is of a slot at most its stamp's
 
@@ -58,7 +59,7 @@ private theorem BlockSlots.onMessage {L : Local ep p} (h : BlockSlots L) (m : Me
   change (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L)
       (eraseState L.node.ac) L.time m) (eraseFrame Φ) L.time)
     (eraseFrame Φ) L.time L.key).1.blocks = _
-  exact (tryHead_blocks ..).trans ((optimistic_blocks ..).trans (receive_blocks ..))
+  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
 
 private theorem BlockSlots.onBlock {L : Local ep p} (h : BlockSlots L) (B : Beacon p.n)
     (hslot : B.slot ≤ (params L).slot L.time) :
@@ -78,7 +79,7 @@ private theorem BlockSlots.onBlock {L : Local ep p} (h : BlockSlots L) (B : Beac
     intro e he
     change e ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
       (eraseFrame Φ) L.time L.key).1.blocks at he
-    rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks] at he
+    rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at he
     have old : ∀ e ∈ A.blocks, e.1.slot ≤ (params L).slot e.2 := by
       intro e he
       obtain ⟨⟨D, t⟩, hD, rfl⟩ := List.mem_map.mp he
@@ -189,7 +190,7 @@ theorem BlockSlots.act {L : Local ep p} (h : BlockSlots L) (d : Duty) :
     exact hu.process e.1 e.2
   | release => exact h.release
   | retry => exact h.retry _
-  | tick t => exact h.erase (tick_blocks ..)
+  | tick t => exact h.erase (AC.tick_blocks ..)
   | propose s =>
     simp only [Family.act]
     split <;> refine h.erase ?_ <;> (
@@ -262,7 +263,7 @@ private theorem NewAt.onMessage (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Lo
   change (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L)
       (eraseState L.node.ac) L.time m) (eraseFrame Φ) L.time)
     (eraseFrame Φ) L.time L.key).1.blocks = _
-  exact (tryHead_blocks ..).trans ((optimistic_blocks ..).trans (receive_blocks ..))
+  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
 
 private theorem newAt_erase_state (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p}
     (h : NewAt S T L) : (∀ f ∈ S, f ∈ (eraseState L.node.ac).blocks) ∧
@@ -298,19 +299,12 @@ private theorem NewAt.onBlock (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Loca
     refine ⟨fun f hf => ?_, fun e he => ?_⟩
     · change f ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
         (eraseFrame Φ) L.time L.key).1.blocks
-      rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks]
+      rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks]
       exact key.1 f hf
     · change e ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
         (eraseFrame Φ) L.time L.key).1.blocks at he
-      rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks] at he
+      rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at he
       exact key.2 e he
-
-private theorem release_time (L : Local ep p) : (Family.release L).time = L.time := by
-  unfold Family.release; dsimp only; split <;> rfl
-
-private theorem ingest_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (Family.ingest L o ds).time = L.time :=
-  congrArg Prod.snd (ingest_key_time L o ds)
 
 private theorem retry_time (k : Nat) (L : Local ep p) : (Family.retry k L).time = L.time := by
   classical
@@ -434,7 +428,7 @@ theorem NewAt.act (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h :
     exact ⟨hu.process hS ht e.1 e.2, (process_time U e.1 e.2).trans ht⟩
   | release => exact h.release
   | retry => exact h.retry hS _ (hret rfl)
-  | tick t => exact h.erase hS (tick_blocks ..)
+  | tick t => exact h.erase hS (AC.tick_blocks ..)
   | propose s =>
     simp only [Family.act]
     split <;> refine h.erase hS ?_ <;> (

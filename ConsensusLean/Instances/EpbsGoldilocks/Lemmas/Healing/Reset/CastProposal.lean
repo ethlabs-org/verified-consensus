@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The honest proposal at the deadline casts of its slot, in a frame window
 
@@ -82,7 +83,7 @@ theorem proposal_lineHeight {g lo hi : Time} {M : Nat} {top : Prop}
     (S := HonestBlocks r) fun _ ⟨z, l, _, _, _, _, _, hz⟩ => mem_heldBlocks.mpr ⟨z, l, hz⟩
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hil : i < r.2.events.length := (isCall_of_log_index hn).1
-  have ht : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have ht : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [ht]; linarith only [hΔ]) hf)
   rw [lineHeight_iff]
@@ -106,7 +107,7 @@ theorem proposal_floor_of_window {g lo hi : Time} {M : Nat} {top : Prop}
     Anc (HonestBlocks r) (fgBeforeCall r y j p).F Q := by
   obtain ⟨q, hn, hQpost, hlow, htop⟩ := proposal_post_store hW hh hQ hlo hhi
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have ht : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have ht : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [ht]; linarith only [hΔ]) hf)
   have hV := isViable_of_frameWindow hW hh.clean hn hyi (ht ▸ hlo) (ht ▸ hhi) hQpost hlow
@@ -127,7 +128,7 @@ theorem cast_floor_below_proposal {g lo hi : Time} {M : Nat} {top : Prop}
   intro y j q h hq hh' _ ht hy p hp
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   obtain ⟨ev, hev, het⟩ := cast_event r hh.clean.1 hq hh'
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hev).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hev).trans het
   exact proposal_floor_of_window hW hh hQ hlo (by linarith only [hhi, hΔ]) hp (hjt ▸ hy)
     (by rw [hjt, ht]; linarith only [hlo, hΔ]) (by rw [hjt, ht]; exact hhi)
 
@@ -151,7 +152,7 @@ theorem proposal_cast_viableHead {g z lo hi : Time} {M : Nat} {top : Prop}
   obtain ⟨p, e, ℓ, hpe, -, -, hf⟩ := cast_call_store hv hq hh'
   have hp := (List.getElem?_eq_some_iff.mp hpe).1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh'
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hev).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hev).trans het
   rw [hf] at hmem ⊢
   obtain ⟨X, ⟨hX, hFX⟩, hXe⟩ := hmem
   -- `X` is `Q`: both are held, with one root
@@ -197,7 +198,7 @@ theorem cast_fullLine_ready_of_floor_at {g z : Time} (hh : RunHealthy r g)
   obtain ⟨p, e, ℓ, hpe, -, -, hf⟩ := cast_call_store hv hq hh'
   have hp := (List.getElem?_eq_some_iff.mp hpe).1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh'
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hev).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hev).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   have hc := isCall_of_log_index hp
   have hjl : j < r.2.events.length := hc.1

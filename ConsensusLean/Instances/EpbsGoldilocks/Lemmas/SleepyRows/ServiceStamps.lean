@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Stamped relay under AC service before a bound
 
@@ -24,15 +25,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-private theorem receive_envelope_holds' {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (t : Time) (P : Envelope sp.n) (hg : P.root ≠ sp.genesisRoot) :
-    (AC.receive sp A t (.envelope P)).holds P := by
-  classical
-  simp only [AC.receive]
-  split
-  · rename_i h; exact h.resolve_right hg
-  · exact ⟨t, List.mem_cons_self⟩
 
 /-- **A block an honest node stored reaches a later AC call, stamped before the deadline.** Let
 `w` be honest at cut `i` with `B` in its store, and `y` honest at event `k` with a logged call
@@ -141,7 +133,7 @@ theorem envelope_entry_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
       have h1 := congrArg Prod.fst hstep
       change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState e'.acPre) _ (.envelope P))
         (eraseFrame ℓ'.frame) _) (eraseFrame ℓ'.frame) _ self).1 = e'.acPost at h1
-      obtain ⟨u, hu⟩ := receive_envelope_holds' (eraseState e'.acPre) (evtTime r k') P
+      obtain ⟨u, hu⟩ := AC.receive_envelope_holds _ (eraseState e'.acPre) (evtTime r k') P
         (envelope_root_ne_of_sendOrAdmit hv hs)
       refine ⟨u, ?_⟩
       rw [← h1, tryHead_envelopes, optimistic_envelopes]

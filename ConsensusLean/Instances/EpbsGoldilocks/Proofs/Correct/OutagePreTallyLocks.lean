@@ -19,6 +19,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Accepted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 
 /-! # Locks written before a restored cast in the same event
 
@@ -39,19 +41,6 @@ namespace Consensus.EpbsGoldilocks.Correct
 open Goldilocks ProtocolBlocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-
-private theorem tally_actor'' {r : (epbsSystem ep V).Run} {v : V} {j : Nat}
-    {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r v j) {e} (he : r.2.events[j]? = some e) : e.node = v := by
-  by_contra hn
-  have h := (Family.atCut_succ_other (r := r) v (i := j) (fun e' he' => by
-    rw [he] at he'
-    cases he'
-    exact hn)).1
-  unfold Reads.talliesAt at hq
-  dsimp only at hq
-  rw [h, Nat.sub_self, List.take_zero, List.reverse_nil] at hq
-  exact List.not_mem_nil hq
 
 open Classical in
 /-- **A writer before a restored cast in the same event is comparable with the origin.** -/
@@ -131,7 +120,7 @@ theorem restored_pre_tally_writer_compatible {r : (epbsSystem ep V).Run} (clean 
   have hne : K.Nonempty := Finset.card_pos.mp
     (hcard ▸ lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩))
   have hz : z ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? he₀)).2.trans_eq'
-    (Family.evtTime_of he₀).symm
+    (evtTime_of_getElem he₀).symm
   have hη : r.1.ΔAC ≤ η := by
     have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
     change r.1.ΔAC ≤ (12 * (ep.k : Time) + 7) * r.1.ΔAC
@@ -170,7 +159,7 @@ theorem restored_pre_tally_writer_compatible {r : (epbsSystem ep V).Run} (clean 
     rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hj | rfl
     · exact earlier j hj a hE (has ▸ late)
     obtain ⟨Q, hQ, -, -⟩ := emittedAt_iff.mp hE
-    have hkey : r.2.key a.signer = y := (tally_actor'' hQ he₀).symm.trans (tally_actor'' hq he₀)
+    have hkey : r.2.key a.signer = y := (castNode hQ he₀).symm.trans (castNode hq he₀)
     have hvE : EmittedAt r v j := by
       rw [emittedAt_iff]
       exact ⟨q, hq, emits, hqt ▸ honest⟩

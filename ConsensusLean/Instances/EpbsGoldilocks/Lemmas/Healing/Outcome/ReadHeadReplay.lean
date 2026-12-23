@@ -26,6 +26,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Exact raw head coverage at a read cut
 
@@ -178,7 +180,7 @@ theorem headReadAtCut_extends_of_majority {y : V} {k : Nat} {x : Node}
     exact pick b hb x.status hs (hx.symm ▸ hax) (hx.symm ▸ .refl)
   · exact (AC.rank_pending_le (sp := sp) (Φ := Φ) hTree b).trans (Nat.le_add_left _ _)
 
-private theorem held_top_iff {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {a : HeadVote n} :
+theorem held_top_iff {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {a : HeadVote n} :
     a ∈ (A.headView Φ s ⊤).held ↔ ∃ t, (a, t) ∈ A.heads ∧ a.slot = s := by
   classical
   unfold State.headView Pool.read
@@ -189,7 +191,7 @@ private theorem held_top_iff {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {a
   · rintro ⟨t, hm, hs⟩
     exact ⟨(a, t), ⟨hm, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩
 
-private theorem support_top {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
+theorem support_top {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
     {a : HeadVote n} (h : a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support) :
     a ∈ (A.headView Φ s ⊤).support := by
   classical
@@ -198,17 +200,6 @@ private theorem support_top {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c 
     decide_eq_true_eq] at h ⊢
   obtain ⟨⟨p, ⟨hp, hs, -⟩, rfl⟩, hres⟩ := h
   exact ⟨⟨p, ⟨hp, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩, hres.trans_le le_top⟩
-
-private theorem raw_of_erased {n : Nat} {Φ : Frame n} {x y : Node}
-    (h : Extends (eraseFrame Φ) x y) : Extends Φ x y := by
-  induction h with
-  | refl => exact .refl
-  | tail _ he ih =>
-    obtain ⟨_, ⟨B, hB, rfl⟩, hr, hc⟩ := he
-    refine ih.tail ⟨B, hB, hr, ?_⟩
-    rcases hc with hc | ⟨hp, _, ⟨C, hC, rfl⟩, hCr, hbind⟩
-    · exact Or.inl hc
-    · exact Or.inr ⟨hp, C, hC, hCr, hbind⟩
 
 /-- A retained writer lock anchors its domain prefixes even in a partial score view.
 Comparability follows from the reader's stored lock chain. -/
@@ -235,7 +226,7 @@ theorem readAnchor_extends_of_stored_lock {y : V} {k : Nat} {x : Node} {l₀ : L
     exact ⟨eraseBlock C, ⟨C, hC, rfl⟩, hr⟩
   have hm₀ := AC.locksComparable_iff.mp (AC.lockChain_iff.mp hChain) l₀ h₀ m hm
     (erased hr₀) (erased hrm)
-  exact AC.comparable_ancestors hRoot (hm₀.imp raw_of_erased raw_of_erased) hxl hlm
+  exact AC.comparable_ancestors hRoot (hm₀.imp extends_of_eraseFrame extends_of_eraseFrame) hxl hlm
 
 open Family in
 /-- From a serviced call at or after `ts(s) + 2Δ`, a horizon-honest cast remains held and
@@ -282,7 +273,7 @@ theorem headView_top_of_drained_cast (hclean : CleanRun r) {g z : Time}
     · exact (hbc ((heq b hb hs hm).trans (heq c hc' hs' hm').symm)).elim
   have hmk := heads_persist hv y hik.le (fun l hli hlk w hw => by
     have h := hrs l hlk (atCut_succ_restart (r := r) y hw).2.1
-    have := evtTime_le_evtTime hv hli (hlk.trans_le hk.1)
+    have := evtTime_mono hv hli (hlk.trans_le hk.1)
     linarith) _ hm
   have hcut : HonestCut r (r.2.key a.signer) (j + 1) :=
     ⟨hSend.2.1, show r.2.point.HonestAt (r.2.key a.signer) (evtTime r j) from htime ▸ hhon⟩
@@ -340,7 +331,7 @@ theorem headView_top_majority_of_tick (hclean : CleanRun r) {g b z : Time} {u : 
   have hΔ := r.1.ΔAC_pos
   have hstart : g ≤ 4 * r.1.ΔAC * s := hg.trans
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by positivity))
-  have hi : evtTime r i = τ := evtTime_of htick
+  have hi : evtTime r i = τ := evtTime_of_getElem htick
   have hiz := (cutTime_le hv hik hk.1).trans hkz
   have hsH : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon := by
     have := hD.le_horizon
@@ -366,7 +357,7 @@ theorem headView_top_majority_of_tick (hclean : CleanRun r) {g b z : Time} {u : 
     rw [has] at hh hsup
     have reach := (AC.nodeChain_iff.mp (nodeChain_atCut r y k)).1
     refine ⟨a, hh, hav, hsup,
-      raw_of_erased (runExtends_to_frame hv hclean.2 reach
+      extends_of_eraseFrame (runExtends_to_frame hv hclean.2 reach
         (store_subset_honestBlocks hv hk.1 hk.2) hx hroot hxv), ?_⟩
     intro c hch hcv
     obtain ⟨t, hpool, hcs⟩ := held_top_iff.mp hch

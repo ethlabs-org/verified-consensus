@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.OpeningBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The FULL cover of the next batch at a read after an optimistic write
 
@@ -125,7 +126,7 @@ theorem read_cover_later_batch
     intro a j' ha has _
     have hft := (emittedAt_time hv ha).2
     have hat : updateTime r m' ≤ z :=
-      (evtTime_of htick).symm.trans_le ((cutTime_le hv hik hk.1).trans hkz)
+      (evtTime_of_getElem htick).symm.trans_le ((cutTime_le hv hik hk.1).trans hkz)
     have hfz : r.2.cutTime (j' + 1) ≤ z := by
       unfold updateTime at hat
       rw [has, ← hm's] at hft

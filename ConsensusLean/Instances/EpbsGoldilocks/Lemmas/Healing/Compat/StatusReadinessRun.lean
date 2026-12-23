@@ -18,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SampleTiming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Readiness of a counted source at a later honest cast -/
 
@@ -164,11 +165,11 @@ private theorem source_stored_by_freeze (hv : (epbsSystem ep V).Valid r)
   have hfh : r.2.point.HonestAt v f := fun hf => hvh (r.2.point.faultyAt_mono hfj.le hf)
   have hfawake := hHl.awake v f (max_le (by dsimp [f]; linarith) hf0) hfH hfh
   obtain ⟨m, hm⟩ := List.mem_iff_getElem?.mp (hv.tick_total v f hf0 hfH hfh hfawake)
-  have hmt : evtTime r m = f := evtTime_of hm
+  have hmt : evtTime r m = f := evtTime_of_getElem hm
   have hml := (List.getElem?_eq_some_iff.mp hm).1
   have hmj : m < j := by
     by_contra hn
-    exact (hfj.not_ge ((evtTime_le_evtTime hv (by omega) hml).trans_eq hmt))
+    exact (hfj.not_ge ((evtTime_mono hv (by omega) hml).trans_eq hmt))
   have hpost := store_subset_honestBlocks hv (k := j + 1) hjl hvh
   obtain ⟨st, hframe, hsub, hpre, -, -, -, -⟩ := castFrame_facts hv hq hqe
   have hFst := (Goldilocks.Anc.mono (fun _ h => hpost (fg_blocks_mono hv v (Nat.le_succ j) h))
@@ -185,9 +186,9 @@ private theorem source_stored_by_freeze (hv : (epbsSystem ep V).Valid r)
   change ∃ k ≤ j, P ∈ (Reads.atCut r v k).node.fg.tree ∧ r.2.cutTime k ≤ f
   rcases anc_comparable_of_common hinj hFT hPT with hFP | hPF
   · have hmh : r.2.point.HonestAt v (evtTime r m) :=
-      fun hf => hvh (r.2.point.faultyAt_mono (evtTime_le_evtTime hv hmj.le hjl) hf)
+      fun hf => hvh (r.2.point.faultyAt_mono (evtTime_mono hv hmj.le hjl) hf)
     obtain ⟨k, hkm, hPk, hkt⟩ := line_stored_before_freeze_call hv hnet hmh
-      ((evtTime_le_evtTime hv hmj.le hjl).trans hjz) (tick_isCall hv hm) hgh hmt.ge
+      ((evtTime_mono hv hmj.le hjl).trans hjz) (tick_isCall hv hm) hgh hmt.ge
       (fun l hl => hhrs l (hl.trans hmj.le)) (show L.slot ≤ s by dsimp [s]; omega) hx hFP
     exact ⟨k, hkm.trans hmj.le, hPk, hkt.le⟩
   · have hPm := anc_stored hv v (show m ≤ m by omega) hFm
@@ -304,7 +305,7 @@ theorem full_source_sampled_before_freeze_of_service (hv : (epbsSystem ep V).Val
   have hav := (relayed_of_valid hv).2 x (i + 1) hi hx _ τ (hid ▸ hτ)
   have hτt := sample_time_le_cut r.2 hv x hi hτ
   obtain ⟨i₀, hi₀, hsend⟩ := envelope_admitted hv x hE
-  have hi₀t : evtTime r i₀ ≤ r.2.cutTime (i + 1) := evtTime_le_evtTime hv (by omega) hi
+  have hi₀t : evtTime r i₀ ≤ r.2.cutTime (i + 1) := evtTime_mono hv (by omega) hi
   have hi₀h : r.2.point.HonestAt x (evtTime r i₀) :=
     fun hf => hx (r.2.point.faultyAt_mono hi₀t hf)
   obtain ⟨⟨-, hjl, e, he, -⟩, -, hjlo, -⟩ := head_cast_sends hv hq hqe

@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The message row for any delivery deadline
 
@@ -67,9 +68,9 @@ theorem awake_since_of_sends (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat} 
       simp only [Model.Event.phase] at hphase
       omega
   refine ⟨fun u hu => ?_, fun v hwv hvt => ?_⟩
-  · obtain ⟨k, hkj, hR, rfl⟩ := lastRestart_spec hu
+  · obtain ⟨k, hkj, hR, rfl⟩ := lastRestart_some hu
     obtain ⟨u, hk⟩ := Family.restart_event hv hR
-    have hkt : evtTime r k = u := Family.evtTime_of hk
+    have hkt : evtTime r k = u := evtTime_of_getElem hk
     rcases hkj.lt_or_eq with hkj | rfl
     · exact hkt ▸ bound k hkj u hk
     · rw [hev] at hk
@@ -138,7 +139,7 @@ theorem restartFloor_nonneg (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat) :
   cases h : lastRestart r y j with
   | none => exact le_rfl
   | some w =>
-    obtain ⟨k, -, -, rfl⟩ := lastRestart_spec h
+    obtain ⟨k, -, -, rfl⟩ := lastRestart_some h
     exact evtTime_nonneg hv k
 
 /-- **A node making a call has been awake since its last restart** (or since `0`). -/
@@ -148,7 +149,7 @@ theorem awake_since_lastRestart (hv : (epbsSystem ep V).Valid r) {y : V} {j : Na
   intro k hk u hu
   obtain ⟨-, hR, -⟩ := Family.atCut_succ_restart (r := r) y hu
   obtain ⟨w, hw, hkw⟩ := le_lastRestart hv hk.le hR
-  have hku : evtTime r k = u := Family.evtTime_of hu
+  have hku : evtTime r k = u := evtTime_of_getElem hu
   unfold restartFloor
   rw [hw]
   simpa [hku] using hkw

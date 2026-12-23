@@ -59,7 +59,7 @@ theorem tick_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     split <;> exact hU
   · rfl
 
-private theorem onBlock_envelopes (L : Local ep p) (B : Beacon p.n) :
+theorem onBlock_envelopes (L : Local ep p) (B : Beacon p.n) :
     (Goldilocks.Node.onBlock L.key L.node L.time B).1.ac.envelopes = L.node.ac.envelopes := by
   classical
   unfold Goldilocks.Node.onBlock

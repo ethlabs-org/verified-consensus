@@ -43,16 +43,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- A node of a frame block's root extends the block's PENDING node. -/
-private theorem extends_rootPending' {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b ∈ Φ.tree)
-    {y : Node} (hy : b.root = y.root) : Extends Φ ⟨b.root, .pending⟩ y := by
-  by_cases hs : y.status = .pending
-  · obtain ⟨yr, ys⟩ := y
-    dsimp only at hs hy
-    subst hs hy
-    exact .refl
-  · exact Relation.ReflTransGen.single ⟨b, hb, rfl, Or.inl ⟨rfl, hy.symm, hs⟩⟩
-
 /-- **The written fast locks of floor `σ` held by `z`**: fast locks of slot at least `σ` with an
 honest writer (`WrittenBy`, `FastWriter`) before the holding cut `n`, held by `z`. The induction
 uses a lock only through its writer and the writer's counted ballot, so this family contains the
@@ -98,33 +88,6 @@ theorem slotStart_le_of_writtenBy (hv : (epbsSystem ep V).Valid r) {l : Lock} {n
     exact ((ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r v k)) h0 q.slot).mpr
       (by rw [hqs'])).trans hle
 
-/-- An emitted ballot's target names an honest block. -/
-private theorem emitted_target_honest' (hv : (epbsSystem ep V).Valid r)
-    {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j) :
-    ∃ T ∈ HonestBlocks r, T.root = c.target.root := by
-  obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp hc
-  obtain ⟨T, hT, hTr⟩ := emitted_target_held hv hq hqa
-  have hcut : r.2.cutTime (j + 1) = q.time := by
-    obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
-    simp only [Model.Run.cutTime, hev]; exact het
-  exact ⟨T, store_subset_honestBlocks hv (emittedAt_lt_length hv hc) (hcut ▸ hqh) hT, hTr⟩
-
-/-- A node below an emitted ballot's target, at the beacon level. -/
-private theorem ballotAbove_of_runExtends' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {c : HeadVote (Fintype.card V)} {j : Nat}
-    (hc : EmittedAt r c j) {x : Node} (h : RunExtends r x c.target) :
-    (∃ X ∈ HonestBlocks r, X.root = x.root) ∧ BallotAbove r x.root c := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  obtain ⟨X, hX, hXr⟩ := root_of_extends_left (Φ := ⟨HonestBlocks r, B0, ∅⟩)
-    (emitted_target_honest' hv hc) hE
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hXr.symm
-  rw [hxe] at hE
-  obtain ⟨Y, hY, hYr, hXY⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
-  exact ⟨⟨X, hX, hXr⟩, ballotAbove_iff.mpr ⟨X, hX, hXr, Y, hY, hYr, hXY⟩⟩
-
 /-- **A written lock's counted ballot**: a horizon-honest ballot of its slot, emitted before the
 holding cut, run-above its target (`fastWriter_countedBallot`); its target names an honest
 block. -/
@@ -142,7 +105,7 @@ theorem writtenLock_counted (hv : (epbsSystem ep V).Valid r)
   have hhalf := committeeHonestHalf_iff.mp hCH l.slot hσ
     ((slotStart_le_of_writtenBy hv hW).trans hkH)
   obtain ⟨a, i, hik, ha, has, hla, hah⟩ := fastWriter_countedBallot hv hW hFW hf hhalf
-  obtain ⟨hR, hab⟩ := ballotAbove_of_runExtends' hv hnc ha hla
+  obtain ⟨hR, hab⟩ := ballotAbove_of_runExtends hv hnc ha hla
   exact ⟨hR, a, i, by omega, ha, has, hla, hab, hah⟩
 
 /-- **The majority cover for the written fast locks**, without a drain: the lock writer's
@@ -172,7 +135,7 @@ private theorem majorityCastCover_of_writtenLock (hv : (epbsSystem ep V).Valid r
     refine ⟨S, fun k hk => ?_, hcount⟩
     obtain ⟨hkp, hk⟩ := hS k hk
     refine ⟨hkp, hk.imp id fun ⟨c, hc, hck, hcs, hlc⟩ => ⟨c, hc, hck, hcs, ?_⟩⟩
-    exact (extends_rootPending' hb (hbr.trans hPr)).trans hlc
+    exact (extends_pending_target hb (hbr.trans hPr)).trans hlc
 
 /-! ### Slow locks: the written locks of any kind -/
 
@@ -189,7 +152,7 @@ theorem writtenAny_of_writtenLock {σ : Nat} {z : Time} {l : Lock} {n : Nat}
   exact ⟨⟨v, k, q, x, hW, fun _ => hf, hFW⟩, hσ, hn, hz⟩
 
 /-- An honest block of the genesis root is the parentless genesis block. -/
-private theorem honest_genesis_parentless {C : Beacon (Fintype.card V)}
+theorem honest_genesis_parentless {C : Beacon (Fintype.card V)}
     (hC : C ∈ HonestBlocks r) (hCr : C.root = ep.genesisRoot) : C.parent = none := by
   obtain ⟨y, i, -, -, -, -, -, hCi⟩ := hC
   have hacc := Goldilocks.Store.accepted_tree _ _ _ _
@@ -247,7 +210,7 @@ theorem writtenAny_counted (hv : (epbsSystem ep V).Valid r)
   obtain ⟨a, -, j, hjk, ha, has, hah, hax⟩ :=
     slowCarry_regularSupporter_of_service hv hnet hzH hH hR hkz (by omega) hg'
   have hla := runExtends_trans hlx (runExtends_of_tally hv hkl hvh hq hax)
-  obtain ⟨hRb, hab⟩ := ballotAbove_of_runExtends' hv hnc ha hla
+  obtain ⟨hRb, hab⟩ := ballotAbove_of_runExtends hv hnc ha hla
   exact ⟨hRb, a, j, by omega, ha, has, hla, hab, hah⟩
 
 /-- **Written locks of any kind of one slot are node-comparable** (the writer-level comparability
@@ -352,7 +315,7 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
       hb hbr
     exact ⟨S, h1, h3⟩
   have hbx : Extends q.frame ⟨b.root, .pending⟩ l.target :=
-    extends_rootPending' hb (hbr.trans hPr)
+    extends_pending_target hb (hbr.trans hPr)
   have hSsub : S ⊆ M.participants := fun k hk =>
     let ⟨c, hc, hck, _⟩ := hSm k hk
     Finset.mem_image.mpr ⟨c, hc, hck⟩

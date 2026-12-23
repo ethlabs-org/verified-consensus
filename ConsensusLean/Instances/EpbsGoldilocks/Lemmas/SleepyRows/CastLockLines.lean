@@ -31,6 +31,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 
 /-! # The deadline cast's stored locks lie below a warm proposal
 
@@ -182,7 +184,7 @@ private theorem older_cast_lock_carried (hv : (epbsSystem ep V).Valid r)
       exact hm3
   have hwin : ∀ m, n₀ ≤ m → m < j →
       slotStart r Q.slot ≤ evtTime r m ∧ evtTime r m < slotStart r Q.slot + 2 * r.1.ΔAC :=
-    fun m h1 h2 => ⟨hPn₀ m h1 h2, (Family.evtTime_le_evtTime hv h2.le hjl).trans_lt hhi⟩
+    fun m h1 h2 => ⟨hPn₀ m h1 h2, (evtTime_mono hv h2.le hjl).trans_lt hhi⟩
   obtain ⟨l₁, hl₁, hf₁, hs₁, hx₁⟩ :=
     locks_carried_since hv y j hn₀j hjl.le hwin l₀ hl₀ (hs₀ ▸ hls)
   have hjn₀ : r.2.cutTime n₀ ≤ q.time := by
@@ -232,7 +234,6 @@ private theorem older_cast_lock_carried (hv : (epbsSystem ep V).Valid r)
   obtain rfl : C = X := hinjH hC hXH (hCr.trans (hz.trans hXr.symm))
   have hle := (Goldilocks.Anc.slot_le hcoh (Goldilocks.Anc.mono hHsub hQC)).1
   omega
-
 
 /-- **A cast-witness lock of an earlier slot lies below the proposal.** At a deadline
 cast of `Q`'s slot, a lock of the witness of slot below `Q.slot`, unexpired at `Q.slot`, is a lock
@@ -390,7 +391,7 @@ theorem sameSlotCastLock_below_at (hv : (epbsSystem ep V).Valid r)
     have hT := (AC.regTally_iff.mp hreg).1
     have hd : (Family.params (Reads.atCut r v' j₁)).Δ = r.1.ΔAC := rfl
     simp only [Goldilocks.AC.ACParams.ts, hd, hqs] at hT
-    have hle := Family.evtTime_le_evtTime hv hj₁ hjl
+    have hle := evtTime_mono hv hj₁ hjl
     rw [hcut, ht] at hle
     rw [hT] at hqt
     change 4 * r.1.ΔAC * (((Q.slot + 1 : Nat)) : Int) + 2 * r.1.ΔAC ≤ evtTime r j₁ at hqt
@@ -424,7 +425,7 @@ theorem sameSlotCastLock_below_at (hv : (epbsSystem ep V).Valid r)
           (emitted_signer_key hv hq hh).symm ▸ hy⟩
       obtain ⟨qa, hqa, hea, -⟩ := emittedAt_iff.mp ha
       have hka : r.2.key a.signer = y :=
-        (talliesAt_node hqa e he).symm.trans (talliesAt_node hq e he)
+        (castNode hqa he).symm.trans (castNode hq he)
       have hah : a = h := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a h j j ha hhE
         (r.2.key.injective (hka.trans (emitted_signer_key hv hq hh).symm)) (has.trans hs.symm)
       exact (castLocks_iff.mp hCL).1 u (hah ▸ hu)
@@ -550,7 +551,7 @@ private theorem cast_frame_facts (hv : (epbsSystem ep V).Valid r)
     exact anchored_of_bound hFQ.rooted.2 hCastBound ⟨Q, hMem, rfl⟩
   · intro l hl
     have hLS := Family.lockSlot_atCut r hv y hjl.le Q.slot fun m hm e' he' _ _ => by
-      have h1 := Family.evtTime_le_evtTime hv hm.le hjl
+      have h1 := evtTime_mono hv hm.le hjl
       rw [evtTime_of_getElem he', hcut, ht] at h1
       change e'.time ≤ 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC at h1
       push_cast

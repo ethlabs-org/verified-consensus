@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Canonical.Events
 import ConsensusLean.Lemmas.Model.Protection
@@ -26,9 +27,6 @@ def KnownFrom (S : Wire.Object p.n → Prop) (L : Local ep p) : Prop :=
   (∀ x ∈ L.seen, S x) ∧ (∀ e ∈ L.pending, S e.1) ∧ ∀ e ∈ L.inbox, S e.1
 
 variable {S : Wire.Object p.n → Prop}
-
-private theorem publish_seen (L : Local ep p) (o : Option (Wire.Object p.n)) r :
-    (publish L o r).seen = L.seen := rfl
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_seen_sub (L : Local ep p) (o : Wire.Object p.n)

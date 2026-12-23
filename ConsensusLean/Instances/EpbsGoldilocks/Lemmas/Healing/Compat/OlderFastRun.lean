@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCast
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # Honest proposals extend the recent fast locks, from the honest casts
 
@@ -187,7 +188,7 @@ theorem proposerLockInputs_of_carry_at (hv : (epbsSystem ep V).Valid r)
     change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
     rw [h, min_comm]
   have hil : i < r.2.events.length := hcall.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hstart : 4 * r.1.ΔAC * s ≤ r.2.horizon := by
     have h1 : (4 * r.1.ΔAC * s : Time) ≤ 4 * r.1.ΔAC * C.slot := by
       rw [hs]; push_cast; linarith
@@ -631,7 +632,7 @@ theorem fastLocksComparable_of_drained_at (hv : (epbsSystem ep V).Valid r) [None
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by linarith))
   have hrs := restarts_le_of_healthy hv hD.healthy hg (r.2.key C.proposer) i
   have hzC : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z := by
-    have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+    have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
     have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
       rw [hs]; push_cast; ring
     linarith
@@ -799,7 +800,7 @@ theorem fastLocksComparable_of_drained_reset_at (hv : (epbsSystem ep V).Valid r)
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hgst := gstSlot_add_le_of_drained hD
   rw [toNat_max_ediv g _ (by positivity)] at hgst
   refine fastLocksComparable_of_drained_at hv hnc hD hC hs hij hCH hcut hy hz hW

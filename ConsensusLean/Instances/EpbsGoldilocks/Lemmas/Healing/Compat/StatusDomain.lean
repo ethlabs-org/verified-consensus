@@ -28,7 +28,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- The first child binding a refined source is shared by every descendant through a strict
 intermediate beacon. This lets a row's source determine the binding even when its carrier is
 not the source itself. -/
-private theorem binding_child_on_entry {n : Nat} {Φ : Frame n}
+theorem binding_child_on_entry {n : Nat} {Φ : Frame n}
     (hinj : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
     (hcoh : Goldilocks.Coherent Φ.tree) {P E O : Beacon n}
     (hP : P ∈ Φ.tree) (hO : O ∈ Φ.tree)
@@ -54,7 +54,7 @@ private theorem binding_child_on_entry {n : Nat} {Φ : Frame n}
       · have hDP := hinj hDC.1 hP (Option.some.inj (hDC.2.2.symm.trans hb.1))
         exact (hne (Goldilocks.Anc.antisymm hcoh hPE (hDP ▸ hED))).elim
 
-private theorem counted_held_early (hv : (epbsSystem ep V).Valid r)
+theorem counted_held_early (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop} (hC : CountedBefore r Q)
     {L : Lock} {n : Nat} (hL : Q L n) {P : Beacon (Fintype.card V)}
     (hP : P ∈ HeldBlocks r) (hPr : P.root = L.target.root) :

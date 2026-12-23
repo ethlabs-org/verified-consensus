@@ -8,6 +8,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.AnchorFloor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.DeclCorrespondence
@@ -101,6 +102,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Assembly

@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
 
@@ -20,30 +22,6 @@ section Local
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-theorem ingest_seen_sub (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (ingest L o ds).seen := by
-  intro x hx
-  rcases CallLog.ingest_seen L o ds with h | h <;> rw [h] <;> simp [hx]
-
-theorem ingest_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (ingest L o ds).time = L.time := by
-  classical
-  unfold ingest
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  dsimp only
-  repeat' split
-  all_goals rfl
-
-theorem release_time (L : Local ep p) : (release L).time = L.time := by
-  unfold release
-  dsimp only
-  split <;> rfl
-
 theorem retry_seen_sub_time (k : Nat) (L : Local ep p) :
     L.seen ⊆ (retry k L).seen ∧ (retry k L).time = L.time := by
   classical
@@ -56,8 +34,8 @@ theorem retry_seen_sub_time (k : Nat) (L : Local ep p) :
     · rename_i e _
       obtain ⟨h₁, h₂⟩ := ih (release (ingest {L with pending := L.pending.erase e} e.1 e.2))
       refine ⟨fun x hx => h₁ ?_, ?_⟩
-      · rw [CallLog.release_seen]
-        exact ingest_seen_sub {L with pending := L.pending.erase e} e.1 e.2 hx
+      · rw [FGProjection.Calls.seen_release]
+        exact FGProjection.Calls.seen_ingest {L with pending := L.pending.erase e} e.1 e.2 hx
       · rw [h₂, release_time, ingest_time]
 
 theorem process_seen_sub_time (L : Local ep p) (O : Object p.n) (ds : List (Item p.n × Nat)) :
@@ -69,8 +47,8 @@ theorem process_seen_sub_time (L : Local ep p) (O : Object p.n) (ds : List (Item
   obtain ⟨h₁, h₂⟩ := retry_seen_sub_time (release (ingest U x ds)).pending.length
     (release (ingest U x ds))
   refine ⟨fun y hy => h₁ ?_, ?_⟩
-  · rw [CallLog.release_seen]
-    exact ingest_seen_sub U x ds (hU.1 hy)
+  · rw [FGProjection.Calls.seen_release]
+    exact FGProjection.Calls.seen_ingest U x ds (hU.1 hy)
   · rw [h₂, release_time, ingest_time, hU.2]
 
 theorem futureSlot_congr {L U : Local ep p} (h : U.time = L.time) (o : Object p.n) :
@@ -84,7 +62,7 @@ theorem mem_ingest_seen (L : Local ep p) {o : Object p.n} (ds : List (Item p.n �
     o ∈ (ingest L o ds).seen ∨ futureSlot L o := by
   classical
   by_cases hs : o ∈ L.seen
-  · exact Or.inl (ingest_seen_sub L o ds hs)
+  · exact Or.inl (FGProjection.Calls.seen_ingest L o ds hs)
   by_cases hf : futureSlot L o
   · exact Or.inr hf
   left
@@ -127,64 +105,27 @@ theorem mem_process_seen (L : Local ep p) {O o : Object p.n} (ds : List (Item p.
     rcases h with h | ⟨h, hf⟩
     · left
       apply hr₁
-      rw [CallLog.release_seen]
-      exact ingest_seen_sub U x ds h
+      rw [FGProjection.Calls.seen_release]
+      exact FGProjection.Calls.seen_ingest U x ds h
     rcases List.mem_cons.mp h with rfl | h
     · left
       apply hr₁
-      rw [CallLog.release_seen]
+      rw [FGProjection.Calls.seen_release]
       rcases mem_ingest_seen U ds hm with h' | h'
       · exact h'
       · exact absurd ((futureSlot_congr hU o).mp h') hf
     · by_cases hs : o ∈ U.seen
       · left
         apply hr₁
-        rw [CallLog.release_seen]
-        exact ingest_seen_sub U x ds hs
+        rw [FGProjection.Calls.seen_release]
+        exact FGProjection.Calls.seen_ingest U x ds hs
       · exact Or.inr ⟨h, hf⟩
-
-theorem recordOwn_seen_sub (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (recordOwn L o ds).seen := by
-  classical
-  have h₀ : L.seen ⊆ (release (ingest (noteProposals L [o] ds) o ds)).seen := by
-    rw [CallLog.release_seen]
-    have := ingest_seen_sub (noteProposals L [o] ds) o ds
-    rwa [CallLog.noteProposals_seen] at this
-  unfold recordOwn
-  dsimp only
-  generalize release (ingest (noteProposals L [o] ds) o ds) = A at h₀ ⊢
-  generalize (if L.atTick = true then 0 else A.pending.length) = k
-  have h₁ : L.seen ⊆ (retry k A).seen := fun x hx => (retry_seen_sub_time k A).1 (h₀ hx)
-  exact h₁
 
 theorem foldl_process_seen_sub (U : Local ep p) (xs : List (Object p.n × List (Item p.n × Nat))) :
     U.seen ⊆ (xs.foldl (fun u x => process u x.1 x.2) U).seen := by
   induction xs generalizing U with
   | nil => exact fun _ h => h
   | cons x xs ih => exact fun y hy => ih _ ((process_seen_sub_time U x.1 x.2).1 hy)
-
-theorem act_seen_sub (L : Local ep p) (d : Duty) : L.seen ⊆ (act L d).1.seen := by
-  classical
-  cases d with
-  | retry => exact (retry_seen_sub_time _ _).1
-  | receive t => exact foldl_process_seen_sub {L with time := t, inbox := []} L.inbox
-  | tick t => exact fun _ h => h
-  | propose s =>
-    simp only [act]
-    split <;> exact fun _ h => h
-  | offer s =>
-    simp only [act]
-    split <;> exact fun _ h => h
-  | release =>
-    change L.seen ⊆ (release L).seen
-    rw [CallLog.release_seen]
-  | attest =>
-    simp only [act]
-    split
-    · exact fun _ h => h
-    · split
-      · exact fun _ h => h
-      · split <;> exact fun _ h => h
 
 theorem foldl_process_time (U : Local ep p) (xs : List (Object p.n × List (Item p.n × Nat))) :
     (xs.foldl (fun u x => process u x.1 x.2) U).time = U.time := by
@@ -223,7 +164,7 @@ theorem releaseAll_seen_sub (k) (nd : CallLog.EngineNode ep E) (cs) :
     unfold Model.releaseAll
     dsimp only
     split
-    · exact fun x hx => ih _ (recordOwn_seen_sub nd.st c _ hx)
+    · exact fun x hx => ih _ (FGProjection.Calls.seen_recordOwn nd.st c _ hx)
     · exact ih nd
 
 theorem dutyStep_seen_sub (y : V) (nd : CallLog.EngineNode ep E) (d : Duty) :
@@ -231,7 +172,7 @@ theorem dutyStep_seen_sub (y : V) (nd : CallLog.EngineNode ep E) (d : Duty) :
   unfold Model.Run.dutyStep
   dsimp only
   split
-  · exact fun x hx => releaseAll_seen_sub ρ _ _ _ (act_seen_sub nd.st d hx)
+  · exact fun x hx => releaseAll_seen_sub ρ _ _ _ (FGProjection.Calls.seen_act nd.st d hx)
   · exact fun _ h => h
 
 theorem act_seen_sub_dutyStep (y : V) (nd : CallLog.EngineNode ep E) (d : Duty)

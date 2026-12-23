@@ -5,6 +5,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
 
@@ -380,7 +381,7 @@ theorem releaseAll_carried (k) (nd : CallLog.EngineNode ep E) (cs)
     unfold Model.releaseAll
     dsimp only
     split
-    · have hs := recordOwn_seen_sub nd.st c (Model.digests ρ.hash c)
+    · have hs := FGProjection.Calls.seen_recordOwn nd.st c (Model.digests ρ.hash c)
       have hk := congrArg Prod.fst (recordOwn_key_time nd.st c (Model.digests ρ.hash c))
       obtain ⟨h₁, h₂⟩ := ih ⟨Family.recordOwn nd.st c (Model.digests ρ.hash c), nd.seen ++ [c]⟩
         (carriedSeen_recordOwn h c _)

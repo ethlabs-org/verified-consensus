@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -48,11 +49,6 @@ theorem ingest_pending_of_not_missing (L : Local ep p) {o : Object p.n} (ds : Li
         · exact he
       · rfl
     · rfl
-
-theorem release_pending (L : Local ep p) : (release L).pending = L.pending := by
-  unfold release
-  dsimp only
-  split <;> rfl
 
 theorem missingDependency_pending (L : Local ep p) (q) (o : Object p.n) :
     missingDependency {L with pending := q} o ↔ missingDependency L o := by

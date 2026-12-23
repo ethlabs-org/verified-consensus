@@ -11,6 +11,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -385,7 +387,7 @@ theorem outage_writer_slot_lt (hv : (epbsSystem ep V).Valid r)
   have htime : evtTime r i = u := by simp only [evtTime, Model.Run.cutTime, hi, Model.Event.time]
   have hbefore : u ≤ evtTime r j := htime ▸ evtTime_mono hv hij hj
   have ht : sp.slot u ≤ sp.slot (evtTime r j) :=
-    Family.clock_slot_mono (L := Reads.atCut r y j) hbefore
+    Family.params_slot_mono (L := Reads.atCut r y j) hbefore
   rw [hslot] at ht
   exact (Nat.lt_succ_self s).trans_le ht
 
@@ -577,18 +579,18 @@ theorem regular_saved {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     · unfold record
       split <;> rfl
 
-private theorem optimistic_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+theorem optimistic_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) : (optimistic sp A Φ t).saved = A.saved := by
   classical
   unfold optimistic
   dsimp only
   split <;> split_ifs <;> first | rfl | (unfold record; split <;> rfl)
 
-private theorem receive_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+theorem receive_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (t : Time) (m : Message sp.n) : (receive sp A t m).saved = A.saved := by
   cases m <;> simp only [receive] <;> (try split) <;> rfl
 
-private theorem tryHead_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+theorem tryHead_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
     (tryHead sp A Φ t self).1.saved = A.saved := by
   classical
@@ -786,14 +788,6 @@ private theorem act_savedRow (L : Local ep p) (d : Duty)
   | offer j => simp only [act]; split <;> rfl
   | attest => simp only [act]; split <;> (try split) <;> (try split) <;> rfl
 
-omit [DecidableEq V] in
-private theorem tick_duty_time (E : Env V) {t u : Time} (hd : Duty.tick u ∈
-    (Model.protoOf (epbsFamily ep) E).duties t) : u = t := by
-  classical
-  change Duty.tick u ∈ [.tick t] ++ (if _ then [.propose _] else []) ++
-    (if _ then [.offer _] else []) ++ [.receive t, .release, .attest, .retry] at hd
-  split_ifs at hd <;> simpa using hd
-
 set_option backward.isDefEq.respectTransparency false in
 private theorem savedRow_succ (y : V) {i : Nat} {e}
     (he : r.2.events[i]? = some e)
@@ -817,7 +811,7 @@ private theorem savedRow_succ (y : V) {i : Nat} {e}
       refine (act_savedRow s L d ?_).trans hL
       intro u hdu
       subst d
-      rw [tick_duty_time r.1 hd]
+      rw [Family.tick_duty_time hd]
       exact other t rfl
     | deliver w o t =>
       change w = y at hw

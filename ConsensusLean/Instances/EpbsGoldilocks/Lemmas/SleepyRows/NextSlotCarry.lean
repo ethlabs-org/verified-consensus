@@ -22,6 +22,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The Sleepy next-slot carry of a held proposal
 
@@ -116,7 +118,7 @@ theorem nextSlotCarry_of_sleepy : ∀ (r : (epbsSystem ep V).Run), RunSleepy r �
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
   have hPcut : HonestCut r (r.2.key B.proposer) (i + 1) :=
@@ -156,7 +158,7 @@ theorem nextSlotCarry_of_sleepy : ∀ (r : (epbsSystem ep V).Run), RunSleepy r �
     have ht_z := hlaws.cutTime_le_horizon (k' + 1) hk'l
     obtain ⟨u, n, m, c, -, hcE, hn, hcs, hzc⟩ := hz.sleepy_supporter_index hrun hsvc hw ht_z
     have hlab := event_label_le r hv hz
-    have hk'k : evtTime r k' ≤ evtTime r k := Family.evtTime_le_evtTime hv hk'.le hjl
+    have hk'k : evtTime r k' ≤ evtTime r k := evtTime_mono hv hk'.le hjl
     have ht1 : t ≤ B.slot + 1 := by
       by_contra hc
       have : ((B.slot + 2 : Nat) : Time) ≤ t := Nat.cast_le.mpr (by omega)

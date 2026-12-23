@@ -17,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # G4(b): the optimistic FULL read
 
@@ -163,7 +164,7 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
       (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith) (by rw [hmax]; linarith)
       (by rw [hmax]; exact hhon _ (by linarith)) ?_ (by rw [hmax]; rw [hT4] at hu; linarith)
     · intro j hj hrst
-      have hjk : evtTime r j ≤ evtTime r kc := Family.evtTime_le_evtTime hv hj hkc.1
+      have hjk : evtTime r j ≤ evtTime r kc := evtTime_mono hv hj hkc.1
       have hre := hD.reset.restart v j (hhon _ (hjk.trans hkct.le)) hrst
         (hjk.trans hkct.le)
       have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0

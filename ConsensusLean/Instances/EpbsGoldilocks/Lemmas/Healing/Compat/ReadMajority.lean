@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -68,7 +69,7 @@ theorem honestReadMajority_of_casts (hv : (epbsSystem ep V).Valid r)
     exact ⟨w, hAU _ hw, hbs.trans hs⟩
   have hcutH : r.2.cutTime (i + 1) ≤ r.2.horizon := by
     change evtTime r i ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hi)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
     exact (hv.in_horizon _ (List.getElem_mem hi)).2
   -- each honest seat holds exactly one held, supported, honestly emitted ballot
   let H := (r.2.sel (.c1 s)).filter fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
@@ -163,7 +164,7 @@ theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
     linarith
   have hcutH : r.2.cutTime (i + 1) ≤ r.2.horizon := by
     change evtTime r i ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hi)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
     exact (hv.in_horizon _ (List.getElem_mem hi)).2
   -- every held name counts in the walk's pool, kept after the event
   have counts : ∀ b ∈ q.heads.held, b.slot = s ∧

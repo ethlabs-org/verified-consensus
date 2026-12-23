@@ -15,6 +15,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # The proposer's finalized block reaches every honest reader one delay later
 
@@ -31,33 +33,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-open Goldilocks Model FGProjection.RunCuts in
-private theorem projected_time_before' {hn : 0 < (pubOf r.1).n} {e k : Nat}
-    (hk : k < offs r.2 hn e) (he : e ≤ r.2.events.length) {t : Time}
-    (ht : ∀ l < e, evtTime r l ≤ t) : (runTrace r.2 hn).projFG.time k ≤ t := by
-  have hcut : k < (cuts r.2 hn).length := by
-    rw [cuts_length]
-    exact hk.trans_le (offs_mono r.2 hn he)
-  let c := (cuts r.2 hn)[k]
-  have hc : (cuts r.2 hn)[k]? = some c := List.getElem?_eq_getElem hcut
-  obtain ⟨_, _, hp, _⟩ := cuts_inv r.2 hn hc
-  have hce : c.1 < e := by
-    by_contra! hle
-    have := offs_mono r.2 hn hle
-    omega
-  change (runTrace r.2 hn).time k ≤ t
-  rw [time_of hc, evTime_of (List.getElem?_eq_getElem (hce.trans_le he))]
-  simpa only [evtTime, Run.cutTime, List.getElem?_eq_getElem (hce.trans_le he)] using ht c.1 hce
-
-open Goldilocks Model FGProjection.RunCuts in
-private theorem projected_store' {hn : 0 < (pubOf r.1).n} {e : Nat}
-    (he : e ≤ r.2.events.length) (y : V) :
-    (runTrace r.2 hn).projFG.store (r.2.ownKey y) (offs r.2 hn e) =
-      (Reads.atCut r y e).node.fg := by
-  have h := congrArg Prod.fst (state_offs r.2 hn he (r.2.ownKey y))
-  change _ = (r.2.stateBefore e (r.2.key (r.2.key.symm y))).st.node.fg at h
-  rwa [Equiv.apply_symm_apply] at h
 
 open Goldilocks Model FGProjection.RunCuts in
 /-- **An honest reader one AC delay after an honest proposal is above the proposer's finalized
@@ -86,7 +61,7 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : RunHealthy r g)
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
   have hjl : j < r.2.events.length := call.1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hij : evtTime r i ≤ evtTime r j := by linarith only [hit, hjt, hΔ]
   have hjH : evtTime r j ≤ r.2.horizon := by
     have h := (hv.in_horizon _ (List.getElem_mem hjl)).2
@@ -140,19 +115,19 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : RunHealthy r g)
     have h := Family.deadline_le (r := r) (y := y) (k := j) (τ := max (evtTime r i₀) g)
       (δ := r.1.ΔAC) (S := max g 0) (fun j' _ hj' => by
         obtain ⟨t, ht'⟩ := Family.restart_event hv hj'
-        rw [Family.evtTime_of ht']
+        rw [evtTime_of_getElem ht']
         exact restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht'))
     have h1 : evtTime r i₀ ≤ slotStart r Q.slot := hit ▸ evtTime_mono hv hi₀.le hil
     have h2 : max (max (evtTime r i₀) g) (max g 0) ≤ slotStart r Q.slot :=
       max_le (max_le h1 ((le_max_left g 0).trans hgQ)) hgQ
     linarith only [h, h2, hjt]
   -- transfer through the projected FG run
-  have hsrc := projected_store' (hn := hn) hil.le x
-  have hread := projected_store' (hn := hn) hjl.le y
+  have hsrc := projected_store (hn := hn) hil.le x
+  have hread := projected_store (hn := hn) hjl.le y
   have srcObs k (hk : k < offs r.2 hn i) : (runTrace r.2 hn).projFG.time k ≤ evtTime r i :=
-    projected_time_before' hk hil.le (fun l hl => (evtTime_mono hv hl.le hil))
+    projected_time_before hk hil.le (fun l hl => (evtTime_mono hv hl.le hil))
   have readObs k (hk : k < offs r.2 hn j) : (runTrace r.2 hn).projFG.time k ≤ evtTime r j :=
-    projected_time_before' hk hjl.le (fun l hl => (evtTime_mono hv hl.le hjl))
+    projected_time_before hk hjl.le (fun l hl => (evtTime_mono hv hl.le hjl))
   have agree : CertsAgree (runTrace r.2 hn) (honestAt r.2) r.2.horizon :=
     (hh.healthy.quorum hn).agree
   have replay : stx.blocks (stx.σ B.root).F = some stx.F := by
@@ -181,7 +156,7 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : RunHealthy r g)
     · exact h
     · exact absurd (htk.trans_le hdl) (lt_irrefl _)
   have hke := offs_mono r.2 hn (show k + 1 ≤ j from hkj)
-  have post := (hrw (k + 1) hke).trans (projected_store' (hn := hn) ha.1 y)
+  have post := (hrw (k + 1) hke).trans (projected_store (hn := hn) ha.1 y)
   rcases Goldilocks.Store.tree_accepted (run.upTo ht) (ownHonest y hy)
     (post ▸ accepted_mem_post ha) with hgen | ⟨l, hl, hal⟩
   · exfalso

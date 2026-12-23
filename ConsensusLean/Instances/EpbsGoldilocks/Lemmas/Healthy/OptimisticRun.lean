@@ -20,6 +20,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The optimistic window along a run
 
@@ -71,23 +72,6 @@ private theorem cutTime_endCut_le {u : Time}
     (h : ((epbsSystem ep V).trace r).endCut u ≠ 0) :
     r.2.cutTime (((epbsSystem ep V).trace r).endCut u) ≤ u :=
   Nat.findGreatest_of_ne_zero rfl h
-
-/-- Events from the cut that ends time `τ` on are later than `τ`. -/
-private theorem evtTime_gt_of_endCut_le {τ : Time} {j : Nat}
-    (hj : j < r.2.events.length) (h : ((epbsSystem ep V).trace r).endCut τ ≤ j) :
-    τ < evtTime r j := by
-  by_contra hn
-  exact absurd (event_lt_endCut hj (not_lt.mp hn)) (not_lt.mpr h)
-
-/-- Events before the cut that ends time `u` are at most `u`. -/
-private theorem evtTime_le_of_lt_endCut (hv : (epbsSystem ep V).Valid r) {u : Time} {j : Nat}
-    (h : j < ((epbsSystem ep V).trace r).endCut u) : evtTime r j ≤ u := by
-  have hk : ((epbsSystem ep V).trace r).endCut u ≤ r.2.events.length := Nat.findGreatest_le _
-  have hle := cutTime_endCut_le (r := r) (u := u) (by omega)
-  obtain ⟨k, hk'⟩ : ∃ k, ((epbsSystem ep V).trace r).endCut u = k + 1 :=
-    ⟨_, (Nat.succ_pred_eq_of_pos (by omega)).symm⟩
-  rw [hk'] at h hk hle
-  exact (Family.evtTime_le_evtTime hv (Nat.le_of_lt_succ h) (by omega)).trans hle
 
 /-- **No vote of slot `s` is pooled before the slot starts.** -/
 theorem no_slot_vote_before (hv : (epbsSystem ep V).Valid r) (v : V) {s i : Nat}
@@ -164,7 +148,7 @@ theorem window_read (hv : (epbsSystem ep V).Valid r)
       obtain ⟨⟨w, hw, has⟩, -⟩ := mem_headView_top_support.mp ha
       have := no_slot_vote_before hv v (i := i₀) (s := s)
         (fun e he => by
-          have := evtTime_le_of_lt_endCut hv he
+          have := evtTime_le_of_lt_endCut' hv he
           change evtTime r e < P.ts s
           linarith) hw
       omega
@@ -174,8 +158,8 @@ theorem window_read (hv : (epbsSystem ep V).Valid r)
   have hQ := Family.nodeStepOn_between r hv H v hik hQ0 (fun j h₁ h₂ e he _ L => by
       have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
       have hlo := evtTime_gt_of_endCut_le hj h₁
-      have hhi := evtTime_le_of_lt_endCut hv h₂
-      rw [Family.evtTime_of he] at hlo hhi
+      have hhi := evtTime_le_of_lt_endCut' hv h₂
+      rw [evtTime_of_getElem he] at hlo hhi
       have hΔ : (0 : Int) < P.Δ := P.toParams.hΔ
       change P.slot e.time = s ∧ e.time < P.ts s + 2 * P.Δ
       have hlo' := Int.add_one_le_iff.mpr hlo

@@ -42,6 +42,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
 
 /-! # Pieces of the first-late-event induction
 
@@ -432,21 +435,6 @@ theorem late_cast_seed
     ⟨Goldilocks.Anc.mono hHon hBxE, fun h => hBxv (h ▸ hEv), by omega, hElate⟩,
     ⟨B1, hB1, hext'⟩⟩⟩
 
-private theorem taggedRoot_ne' (g h : Nat) : Wire.taggedRoot g h ≠ g := by
-  unfold Wire.taggedRoot
-  split <;> omega
-
-/-- An honest block with the genesis root has no parent. -/
-private theorem genesis_parent_none {r : (epbsSystem ep V).Run} {X : Beacon (Fintype.card V)}
-    (hX : X ∈ HonestBlocks r) (hg : X.root = ep.genesisRoot) : X.parent = none := by
-  rcases honestBlock_cases hX with h | h
-  · exfalso
-    obtain ⟨-, -, -, -, -, -, it, -, -, hb⟩ := h
-    have he : X.root = (it.beacon ep.genesisRoot (r.2.hash it) X.proposer).root := congrArg _ hb
-    rw [he] at hg
-    exact taggedRoot_ne' _ _ hg
-  · exact h.1
-
 /-- **A late block below an honest HEAD of an early-enough event makes it a late cast.** An
 older-slot HEAD's target block, held by its caster by `ts s + Δ`, would hold the late block; a
 HEAD of a slot after `s + 1` is emitted after `ts (s + 1) + Δ`. -/
@@ -518,7 +506,7 @@ theorem late_cast_anchor {r : (epbsSystem ep V).Run} (clean : CleanRun r) {s : N
     obtain ⟨B1, -, hext⟩ := hLa.trans hg
     obtain ⟨C, hC, hCr, hLC⟩ :=
       anc_of_extends (Φ := ⟨HonestBlocks r, B1, ∅⟩) (honestBlocks_root_inj clean) hLH hext
-    have hpn := genesis_parent_none hC hCr
+    have hpn := honest_genesis_parentless hC hCr
     have bottom : ∀ {X}, Goldilocks.Anc (HonestBlocks r) X C → X = C := fun h => by
       rcases h.cases_tail with h | ⟨Z, -, hZ⟩
       · exact h.symm
@@ -529,15 +517,8 @@ theorem late_cast_anchor {r : (epbsSystem ep V).Run} (clean : CleanRun r) {s : N
     subst hLC'
     exact hLBx (bottom hBxL).symm
   · have hkt : evtTime r m' < 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC :=
-      lt_of_le_of_lt (Family.evtTime_le_evtTime clean.1 hm'.le hml) hmt
+      lt_of_le_of_lt (evtTime_mono clean.1 hm'.le hml) hmt
     exact hfirst m' hm' (late_cast_of_supporter clean hL hb hkt (hLa.trans hab))
-
-/-- A tree ancestor of a tree block is in the tree. -/
-private theorem anc_mem_left {n : Nat} {T : Set (Beacon n)} {X Y : Beacon n}
-    (h : Goldilocks.Anc T X Y) (hY : Y ∈ T) : X ∈ T := by
-  rcases h.cases_head with rfl | ⟨Z, hXZ, -⟩
-  · exact hY
-  · exact hXZ.1
 
 /-- Honest run ancestry into a block of a reachable honest store is ancestry in it. -/
 private theorem run_anc_in_store {r : (epbsSystem ep V).Run} (clean : CleanRun r) {z : V}
@@ -637,7 +618,7 @@ theorem late_parent_viable
     fun _ h => store_subset_honestBlocks hv (Nat.succ_le_of_lt hml) hwc (hsubw h)
   have hcut (j : Nat) (hj : j < r.2.events.length) : r.2.cutTime (j + 1) = evtTime r j := by
     simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hj]
-  have hmit : evtTime r m ≤ evtTime r i := Family.evtTime_le_evtTime hv hmi.le hil
+  have hmit : evtTime r m ≤ evtTime r i := evtTime_mono hv hmi.le hil
   -- heights of `Bx`
   have hBxh : ((fgBeforeCall r (r.2.key v.signer) i p).σ Bx.root).h + 2 =
       (fgBeforeCall r (r.2.key v.signer) i p).hmax := by
@@ -719,7 +700,7 @@ theorem late_parent_viable
     have hbt := emittedAt_time hv hb
     have hkl : k < r.2.events.length := by omega
     have hkt : r.2.cutTime (k + 1) ≤ evtTime r i := (hcut k hkl).symm ▸
-      Family.evtTime_le_evtTime hv (by omega) hil
+      evtTime_mono hv (by omega) hil
     rcases lt_trichotomy b.slot (s + 1) with hbs | hbs | hbs
     · -- an older-slot supporter held `E` by `ts s + Δ`
       apply hEe
@@ -827,7 +808,7 @@ theorem late_cast_absurd
   obtain ⟨-, hwt, hwlo, -⟩ := head_cast_sends hv hqw hqww
   have hwm : r.2.point.HonestAt (r.2.key w.signer) (evtTime r m) := by rw [hwt]; exact hwh
   have hmt : evtTime r m < 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC :=
-    lt_of_le_of_lt (Family.evtTime_le_evtTime hv hmi.le len) early
+    lt_of_le_of_lt (evtTime_mono hv hmi.le len) early
   -- the lowest late block below the target
   have hex : ∃ n, ∃ X, LateBlock r s Bx X ∧ RunExtends r ⟨X.root, .pending⟩ w.target ∧
       X.slot = n := ⟨_, L0, hL0, hL0w, rfl⟩
@@ -938,7 +919,7 @@ theorem late_cast_absurd
       have hlc := late_cast_of_supporter clean hC hmu hmul (toRun hpos)
       refine hfirst mu ?_ hlc
       by_contra hge
-      have h3 := Family.evtTime_le_evtTime hv (Nat.le_of_not_lt hge) (emittedAt_lt_length hv hmu)
+      have h3 := evtTime_mono hv (Nat.le_of_not_lt hge) (emittedAt_lt_length hv hmu)
       rw [hws] at hwlo
       push_cast at hwlo
       linarith

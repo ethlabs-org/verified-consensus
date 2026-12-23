@@ -10,6 +10,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Tick
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
 
@@ -135,16 +138,6 @@ theorem nodeOnBlock_mono {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
   · exact hX
   · rename_i fg' hfg
     exact onBlock_blocks_mono hfg ρ X hX
-
-private theorem nodeOnBlock_logs {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
-    (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
-    (hs : ¬ sp.toParams.slotOf t < B.slot) :
-    ∃ acc, Goldilocks.Cut.fg (.block B acc) ∈ (Goldilocks.Node.onBlock k st t B).2 := by
-  unfold Goldilocks.Node.onBlock
-  simp only [hs, ↓reduceIte]
-  split
-  · exact ⟨false, List.mem_singleton_self _⟩
-  · exact ⟨true, List.mem_cons_self⟩
 
 theorem ingestLog_itemLogged (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : DsFor hash o ds) :
@@ -300,7 +293,7 @@ theorem actLog_own_fields (L : Local ep p) (d : Duty) (h₁ : ∀ t, d ≠ .rece
   | tick t => exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
   | release =>
     exact hP _ ⟨fun ρ => congrFun (congrArg (·.fg.blocks) (FGProjection.Calls.release_node L).1) ρ,
-      release_seen _, release_pending _,
+      FGProjection.Calls.seen_release _, release_pending _,
       (FGProjection.Calls.keeps_iff.mp (FGProjection.Calls.keeps_release L)).2.1⟩
   | propose s => simp only [actLog]; split <;> exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
   | offer s => simp only [actLog, act]; split <;> exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
@@ -335,7 +328,8 @@ theorem itemSteps (hash : Item p.n → Nat) (L₀ : Local ep p) :
     Steps L₀ (DsFor hash) (ItemLogged hash L₀) where
   note _ _ _ _ h := h.step (fun _ => rfl) rfl
   ingest L _ o ds g ho h := h.trans (ingestLog_itemLogged L o ds g ho)
-  release _ _ h := h.step (fun ρ => by rw [(FGProjection.Calls.release_node _).1]) (release_seen _)
+  release _ _ h := h.step (fun ρ => by rw [(FGProjection.Calls.release_node _).1])
+    (FGProjection.Calls.seen_release _)
   pop _ _ _ h := h.step (fun _ => rfl) rfl
   take _ _ _ h := h.step (fun _ => rfl) rfl
   drain _ _ h := h.step (fun _ => rfl) rfl

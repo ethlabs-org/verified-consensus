@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadMajority
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # A later regular update adopts a held proposal
 
@@ -193,7 +194,7 @@ theorem pivot_deadline_cast (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← hB.evtTime_eq]
+    rw [← proposed_time hB]
     exact hhold
   obtain ⟨htgt, T, hT, hTr, hTs⟩ := deadline_cast_target_of_subset hv hHP
     (hr.deadlineCast r hrun hsvc hfr hB hready hhold) hq hqa ham ht hhon
@@ -250,7 +251,7 @@ theorem pivot_head_eq (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
   have hp : r.2.point.HonestAt (r.2.key B.proposer) q.time := by
     intro hf
     refine hhold (r.2.point.faultyAt_mono ?_ hf)
-    rw [← hjt, hB.evtTime_eq]
+    rw [← hjt, proposed_time hB]
     rw [ham] at hhi
     exact hhi
   -- the proposal is of a positive slot
@@ -632,7 +633,7 @@ theorem update_adopts
         have hHP : HonestProposal r i B := by
           refine ⟨hB, ?_⟩
           change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-          rw [← hB.evtTime_eq]
+          rw [← proposed_time hB]
           exact hhold
         have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
         have hPcut : HonestCut r (r.2.key B.proposer) (i + 1) :=
@@ -745,7 +746,7 @@ theorem slot_update_adopts
     AdoptCover r y u ⟨B.root, .pending⟩ := by
   have hΔ := r.1.ΔAC_pos
   have h4 : 0 < 4 * r.1.ΔAC := by linarith
-  rw [hB.evtTime_eq] at hu
+  rw [proposed_time hB] at hu
   -- the latest update before `u`: slot `m = slot(u − 6Δ)`
   let m : Nat := ((u - 6 * r.1.ΔAC) / (4 * r.1.ΔAC)).toNat
   have hu6 : 0 ≤ u - 6 * r.1.ΔAC := by

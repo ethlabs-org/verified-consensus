@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSu
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Locks above the slow source label in a successor walk -/
 
@@ -19,7 +20,7 @@ open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-private theorem castNode {v : V} {j : Nat}
+theorem castNode {v : V} {j : Nat}
     {Q : Tally (Fintype.card V)} (hQ : Q ∈ Reads.talliesAt r v j)
     {e} (he : r.2.events[j]? = some e) : e.node = v := by
   by_contra hn
@@ -78,8 +79,8 @@ theorem slowCarry_higherCastLock_comparable (hv : (epbsSystem ep V).Valid r)
       fun h => hHon (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ j) hj) h)
     refine recentLock_comparable hv hnc hF hLine hj.le hvj ?_ hl₀ (hls ▸ hsl)
     intro k hk ev hev _ _
-    have h := evtTime_le_evtTime hv hk.le hj
-    rw [evtTime_of hev] at h
+    have h := evtTime_mono hv hk.le hj
+    rw [evtTime_of_getElem hev] at h
     push_cast
     linarith
   rcases Compat.confirms_iff.mp hx with ⟨hreg, -⟩ | ⟨hopt, -⟩

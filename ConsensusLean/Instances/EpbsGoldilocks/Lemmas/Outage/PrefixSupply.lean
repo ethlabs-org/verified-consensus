@@ -31,6 +31,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -312,7 +313,7 @@ theorem outage_origin_supporter (hv : (epbsSystem ep V).Valid r)
       a.slot = s ∧ RunExtends r x a.target := by
   obtain ⟨y, j, p, hj, ht, hy, hx⟩ := originBy_iff.mp hx
   obtain ⟨w, i, k, a, ha, hij, has, hext⟩ := outage_selection_supporter hv hout svc hy ht hx
-  exact ⟨w, i, k, a, ha, (Family.evtTime_le_evtTime hv hij hj).trans ht, has, hext⟩
+  exact ⟨w, i, k, a, ha, (evtTime_mono hv hij hj).trans ht, has, hext⟩
 
 /-- A selection can be logged after the successor casts. Its older-slot supporter
 still casts strictly before the successor, even in a prefix ending at the stop. -/
@@ -326,7 +327,7 @@ private theorem outage_supporter_before_cast (hv : (epbsSystem ep V).Valid r)
   have ht := emittedAt_time_lt hv he ha (hcs ▸ hs)
   have hij : i < j := by
     by_contra! hji
-    exact ht.not_ge (Family.evtTime_le_evtTime hv hji (emittedAt_lt_length hv he))
+    exact ht.not_ge (evtTime_mono hv hji (emittedAt_lt_length hv he))
   exact ⟨w, i, p, c, hij, hc, hcs, hxc⟩
 
 /-- Keep origins wall-clock bounded, but use only casts in the strict engine prefix. -/
@@ -355,7 +356,7 @@ private theorem outage_older_origin_view (clean : CleanRun r) (hout : OutagePoli
     have hlt := emittedAt_time_lt hv hc ha (by omega : c.slot < a.slot)
     have hij : i < j := by
       by_contra! hji
-      exact hlt.not_ge (Family.evtTime_le_evtTime hv hji (emittedAt_lt_length hv hc))
+      exact hlt.not_ge (evtTime_mono hv hji (emittedAt_lt_length hv hc))
     obtain ⟨C, hC, hCc, hh⟩ := emittedAt_iff.mp hc
     obtain ⟨p, hp⟩ := honestHeadAt_of_recorded hv hC hCc hh
     exact votes s x hx _ i p c hij (hlt.le.trans ht) hp (hcs ▸ hs)
@@ -424,16 +425,16 @@ private theorem outage_compatible_of_event (clean : CleanRun r)
     (ht : evtTime r j ≤ b₀) (hz : EventWithin r j z) : CompatibleNodes r x z := by
   obtain ⟨y, i, p, hij, hy, hz⟩ := hz
   obtain ⟨t, hsel⟩ := confirmedEvent_iff_exists_slot.mp hz
-  have hti := (Family.evtTime_le_evtTime clean.1 hij.le (emittedAt_lt_length clean.1 ha)).trans ht
+  have hti := (evtTime_mono clean.1 hij.le (emittedAt_lt_length clean.1 ha)).trans ht
   have oz := originBy_iff.mpr ⟨y, i, p, hsel.event_lt_length, hti, hy, hsel⟩
   rcases lt_trichotomy s t with hst | rfl | hts
   · obtain ⟨w, k, q, c, hc, hki, hct, hzc⟩ :=
       outage_selection_supporter clean.1 hout svc hy hti hsel
-    have htk := (Family.evtTime_le_evtTime clean.1 hki hsel.event_lt_length).trans hti
+    have htk := (evtTime_mono clean.1 hki hsel.event_lt_length).trans hti
     exact run_extends_total clean (votes s x hx w k q c (hki.trans_lt hij) htk hc (hct ▸ hst)) hzc
   · exact outage_origins_same_slot clean hout svc hx oz
   · obtain ⟨w, k, q, c, hkj, hc, hcs, hxc⟩ := outage_supporter_before_cast clean.1 hout svc hx ha hs
-    have htk := (Family.evtTime_le_evtTime clean.1 hkj.le (emittedAt_lt_length clean.1 ha)).trans ht
+    have htk := (evtTime_mono clean.1 hkj.le (emittedAt_lt_length clean.1 ha)).trans ht
     exact run_extends_total clean hxc (votes t z oz w k q c hkj htk hc (hcs ▸ hts))
 
 /-- The finalized root of a cast's frame is compatible with the origin: its certificate has a row
@@ -480,7 +481,7 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
     emittedAt_iff.mpr ⟨Q, hkey.symm ▸ hQ, hQa, hkey.symm ▸ (htime ▸ hy)⟩
   have hj := emittedAt_lt_length hv ha
   have hBefore : ∀ {k}, k < j → evtTime r k ≤ b₀ :=
-    fun hk => (Family.evtTime_le_evtTime hv hk.le hj).trans ht
+    fun hk => (evtTime_mono hv hk.le hj).trans ht
   rcases Compat.confirms_iff.mp hz with ⟨hk, hreg⟩ | ⟨hk, -⟩
   · obtain ⟨p, e, he, hqe⟩ := (mem_talliesAt_iff hv).mp hq
     obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac he hqe
@@ -610,7 +611,7 @@ theorem outagePrefixSupply : OutagePrefixSupply ep V := by
           origin_row_cast_carrier clean svc (outage_optimistic_committee_budget hv hout) (by omega)
             hq ha hy ht (genesis_le_of_emitted_target hv he hxc) hEv (by
               intro w n p l z hnj hw hz
-              have hb := (Family.evtTime_le_evtTime hv hnj.le hj).trans ht
+              have hb := (evtTime_mono hv hnj.le hj).trans ht
               obtain ⟨_, k, _, b, hb, hkn, hbs, hzb⟩ :=
                 outage_selection_supporter hv hout svc hw hb hz
               exact ⟨b, k, emittedAt_of_honestHeadAt hv hb, hkn, hbs, hzb⟩)

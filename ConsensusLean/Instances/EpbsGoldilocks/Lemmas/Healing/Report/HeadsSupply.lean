@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # report_follow's heads supplier: the older FULL readiness in the window
 
@@ -99,7 +100,7 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
       hqc hqcc hqch hcs
   -- the proposer's tick facts
   have hit : evtTime r i = slotStart r Q.slot := by
-    simpa only [Event.time, slotStart] using Family.evtTime_of hQ.1.1
+    simpa only [Event.time, slotStart] using evtTime_of_getElem hQ.1.1
   have hyP : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; exact le_add_of_nonneg_right hΔ.le) hf)
   have hzP : evtTime r i ≤ z := by
@@ -114,7 +115,7 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
   have hrs : ∀ k' ≤ i, RestartAt r (r.2.key Q.proposer) k' →
       evtTime r k' ≤ 4 * r.1.ΔAC * k + r.1.ΔAC := fun k' _ hR => by
     obtain ⟨t, he⟩ := Family.restart_event hv hR
-    rw [Family.evtTime_of he]
+    rw [evtTime_of_getElem he]
     refine (restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? he)).trans ?_
     have := hmono (show s₀ ≤ k by omega)
     change max g 0 ≤ 4 * r.1.ΔAC * k + r.1.ΔAC

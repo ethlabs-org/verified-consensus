@@ -31,6 +31,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -203,19 +204,6 @@ theorem outage_toFG_source_compatible (clean : CleanRun r) {a : Node} {cut : Nat
   · rw (config := {transparency := .default}) [ite_eq_right hj] at hB
     cases hB
 
-private theorem mem_middle_duty {α β γ : Type} (f : β → α → β × List γ)
-    (start : β) (pre post : List α) (d : α) {e : γ}
-    (he : e ∈ (f (CallLog.foldLog f start pre).1 d).2) :
-    e ∈ (CallLog.foldLog f start (pre ++ d :: post)).2 := by
-  let step := fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)
-  change e ∈ ((pre ++ d :: post).foldl step (start, [])).2
-  rw [List.foldl_append, List.foldl_cons]
-  have keep (xs : List α) (w : β × List γ) (h : e ∈ w.2) : e ∈ (xs.foldl step w).2 := by
-    induction xs generalizing w with
-    | nil => exact h
-    | cons a xs ih => exact ih (step w a) (List.mem_append_left _ h)
-  exact keep post _ (List.mem_append_right _ he)
-
 open Goldilocks Model Family FGProjection in
 /-- A released row and its AC source come from the same `.attest` duty and use
 its actual mid-tick store, not the pre-tick store or a reconstructed head. -/
@@ -256,7 +244,7 @@ theorem outage_attest_logged_entry {v : V} {j : Nat} {t : Time}
   have hlog : e ∈ (CallLog.runDutiesLog r.2 v start (P.duties t)).2 := by
     change P.duties t = pre ++ .attest :: post at hsplit
     rw [hsplit]
-    exact mem_middle_duty _ _ _ _ _ hduty
+    exact CallLog.mem_foldLog_middle _ _ _ _ _ hduty
   have he' : e ∈ eventLog r v j := by
     simp only [eventLog, he, CallLog.tickLog, haw, ↓reduceIte]
     exact List.mem_append_left _ hlog
@@ -276,7 +264,7 @@ theorem outage_attest_logged_entry {v : V} {j : Nat} {t : Time}
     exact hB
 
 open Goldilocks in
-private theorem outage_store_onBlock_sub {P : Goldilocks.Params} {A : NodeAC P}
+theorem outage_store_onBlock_sub {P : Goldilocks.Params} {A : NodeAC P}
     (L : NodeState A) (hr : L.fg.Reachable A.genesisPayload)
     (k : Fin P.n) (t : Time) (B : A.Blk) :
     L.fg.tree ⊆ (Node.onBlock k L t B).1.fg.tree := by

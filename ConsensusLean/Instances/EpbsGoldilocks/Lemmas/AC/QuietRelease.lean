@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # A quiet release stays quiet on equal inputs
 
@@ -34,18 +35,6 @@ open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams}
 
-private theorem optimistic_voted_joined (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (optimistic sp A Φ t).voted = A.voted ∧
-      (optimistic sp A Φ t).restartTime = A.restartTime := by
-  classical
-  unfold optimistic record
-  dsimp only
-  constructor <;> (split <;> split_ifs <;> rfl)
-
-private theorem receive_voted_restart (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (receive sp A t m).voted = A.voted ∧ (receive sp A t m).restartTime = A.restartTime := by
-  cases m <;> dsimp only [receive] <;> (try split_ifs) <;> exact ⟨rfl, rfl⟩
-
 /-- A HEAD attempt returns its input unchanged, or moves the guard to the slot. -/
 theorem tryHead_cases (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
     tryHead sp A Φ t self = (A, []) ∨
@@ -65,8 +54,8 @@ theorem tryHead_cases (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin 
   split
   · exact Or.inr ⟨rfl, hU⟩
   · refine Or.inr ⟨?_, ?_⟩
-    · rw [(optimistic_voted_joined _ _ _).1, (receive_voted_restart _ _ _).1]
-    · rw [(optimistic_voted_joined _ _ _).2, (receive_voted_restart _ _ _).2]
+    · rw [(optimistic_voted_restartTime _ _ _ _).1, (receive_voted_restartTime _ _ _ _).1]
+    · rw [(optimistic_voted_restartTime _ _ _ _).2, (receive_voted_restartTime _ _ _ _).2]
       exact hU
 
 end AC

@@ -162,7 +162,7 @@ private theorem duties_noTick (y : V) (nd : EngineNode ep r.1) (ds : List Duty)
     (hd : ∀ d ∈ ds, ∀ t, d ≠ .tick t) : NoTick (runDutiesLog r.2 y nd ds).2 :=
   fold_noTick _ _ _ fun u d hm => duty_noTick y u.1 d (hd d hm)
 
-private theorem fold_prefix {α β γ : Type} (f : β → α → β × List γ)
+theorem fold_prefix {α β γ : Type} (f : β → α → β × List γ)
     (xs : List α) (b : β) (es : List γ) :
     (xs.foldl (fun (u : β × List γ) x => let a := f u.1 x; (a.1, u.2 ++ a.2)) (b, es)).2 =
       es ++ (foldLog f b xs).2 := by

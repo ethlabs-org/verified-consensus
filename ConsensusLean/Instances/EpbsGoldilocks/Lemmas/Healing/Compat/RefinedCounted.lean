@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Refined provenance of honest fast locks (`RefinedCountedBefore`)
 
@@ -154,13 +155,6 @@ end Compat
 
 variable {r : (epbsSystem ep V).Run}
 
-private theorem cutTime_succ_mem' (hv : (epbsSystem ep V).Valid r) {j : Nat}
-    (hj : j < r.2.events.length) :
-    0 ≤ r.2.cutTime (j + 1) ∧ r.2.cutTime (j + 1) ≤ r.2.horizon := by
-  have hv' : r.2.ExecutionValid := hv
-  simp only [Model.Run.cutTime, List.getElem?_eq_getElem hj]
-  exact hv'.in_horizon _ (List.getElem_mem hj)
-
 private theorem rMoved_atCut_succ (hv : (epbsSystem ep V).Valid r) (v : V) {j : Nat}
     (hj : j < r.2.events.length) :
     Compat.RMoved r (Reads.atCut r v j) (r.2.cutTime (j + 1)) (Reads.atCut r v (j + 1)) := by
@@ -173,7 +167,7 @@ private theorem rMoved_atCut_succ (hv : (epbsSystem ep V).Valid r) (v : V) {j : 
   · refine Family.nodeStepOn_succ r (Compat.rMoved_step r _ _ _) v j ?_ (fun t h => hr ⟨t, h⟩)
       Compat.rMoved_refl
     intro e he _ _
-    have hT := cutTime_succ_mem' hv hj
+    have hT := Family.cutTime_succ_mem hv hj
     have hte : r.2.cutTime (j + 1) = e.time := by simp only [Model.Run.cutTime, he]
     obtain ⟨-, h0, hle, -⟩ := Family.key_time_queuedHeads r hv v hj.le
     have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
@@ -205,7 +199,7 @@ private theorem rcounted_step (hv : (epbsSystem ep V).Valid r) {v : V}
     refine ⟨τ, hs₀ ▸ hτs, hτH, S, hs₀ ▸ hSK, hc, fun k hk hkh => ?_⟩
     obtain ⟨a, j', hj', has, hasl, ha, hext⟩ := hS' k hk hkh
     exact ⟨a, j', by omega, has, hasl.trans hs₀, ha, hx.trans (hext.mono htree)⟩
-  · refine ⟨r.2.cutTime (j + 1), hT, (cutTime_succ_mem' hv hj).2, S, fun k hk => ?_, hc,
+  · refine ⟨r.2.cutTime (j + 1), hT, (Family.cutTime_succ_mem hv hj).2, S, fun k hk => ?_, hc,
       fun k hk hkh => ?_⟩
     · obtain ⟨a, u, rfl, has, ha, -⟩ := hS' k hk
       exact has ▸ (Compat.seated_iff.mp hS).2 _ ha
@@ -236,7 +230,7 @@ private theorem rcountedIn_tickPre (hv : (epbsSystem ep V).Valid r)
       RCountedIn r (Family.tickPre r v j t pre).1.st (j + 1) l := by
   have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
   have hte : r.2.cutTime (j + 1) = t := by simp only [Model.Run.cutTime, he]; rfl
-  have h0 : 0 ≤ t := hte ▸ (cutTime_succ_mem' hv hj).1
+  have h0 : 0 ≤ t := hte ▸ (Family.cutTime_succ_mem hv hj).1
   have hM := (Family.nodeStepOn_tickPre r (Compat.rMoved_step r _ t _) v he hw ⟨h0, le_rfl⟩
     hds Compat.rMoved_refl).1
   have hg₁ := (Family.nodeStepOn_tickPre r (Compat.grows_step _ _ fun _ => True) v he hw trivial

@@ -26,6 +26,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The PENDING cast anchor in a warm window
 
@@ -95,7 +96,7 @@ theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
       p.slot ≤ a.slot ∧ (p.kind = .regular → p.slot + 2 ≤ a.slot) := by
     have hi := hij.trans_lt hj
     have hΔ : (0 : Time) < r.1.ΔAC := r.1.ΔAC_pos
-    have ht := Family.evtTime_le_evtTime hv hij hj
+    have ht := evtTime_mono hv hij hj
     rcases Compat.confirms_iff.mp hc with ⟨hr, -⟩ | ⟨ho, -⟩
     · obtain ⟨-, -, -, hpt, B, hB, -⟩ := Family.regular_event hv v hp hr
       have hpr := (AC.regTally_iff.mp hB).1
@@ -115,7 +116,7 @@ theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
       have hps := (AC.optTally_iff.mp (Family.optimistic_event hv v hp ho)).1
       have hpt := (tally_frame_retained r.2 hv v i hi p hp).1
       have h0 := (hv.in_horizon _ (List.mem_of_getElem? (List.getElem?_eq_getElem hi))).1
-      rw [← Family.evtTime_of (List.getElem?_eq_getElem hi)] at h0
+      rw [← evtTime_of_getElem (List.getElem?_eq_getElem hi)] at h0
       rw [hpt] at hps
       let spi := Family.params (Reads.atCut r v i)
       have hts := (ProtocolBlocks.ts_le_iff_le_slot spi h0 p.slot).mpr
@@ -127,7 +128,7 @@ theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
       {x : Node} (hc : Compat.Confirms sp p x) (hpath : RunExtends r l.target x) :
       WrittenBy r l (j + 1) v i p x ∧ (p.kind = .regular → l.slot + 2 ≤ a.slot) :=
     ⟨writtenBy_iff.mpr ⟨by omega, hij.trans_lt hj,
-      fun hf => hy (r.2.point.faultyAt_mono (Family.evtTime_le_evtTime hv hij hj) hf),
+      fun hf => hy (r.2.point.faultyAt_mono (evtTime_mono hv hij hj) hf),
       hp, hs, hpool, hc, hpath⟩, fun hr => hs ▸ (bound hij hp hc).2 hr⟩
   refine ⟨A, hCS, fun l hl => ?_⟩
   rcases hOrigin l hl with ⟨l₀, hl₀, hs₀, hf₀, hexp, hpath⟩ |

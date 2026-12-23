@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The optimistic beacon read: a HEAD vote stays in the reader's support
 
@@ -203,7 +204,7 @@ theorem tryHead_latest_onLine (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root)
   intro hPool
   refine optimistic_latest_onLine hRoot ?_ seats F hseats hFault ?_
   · rw [(receive_locks _).2]; exact hw ▸ hA
-  · rw [optimistic_pool] at hPool; exact hPool
+  · rw [optimistic_heads _ _ _ _] at hPool; exact hPool
 
 /-- **A tick keeps the confirmation at or above `b`** before the regular confirmation time. -/
 theorem tick_latest_onLine (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
@@ -244,7 +245,7 @@ theorem tryHead_heads_sub (self : Fin sp.n) :
     split
     · exact List.mem_cons_of_mem _ he
     · exact he
-  rw [optimistic_pool]
+  rw [optimistic_heads _ _ _ _]
   unfold receive
   dsimp only
   exact hrec _ _ _ _ e (hw ▸ he)
@@ -276,12 +277,12 @@ theorem step_latest_onLine {Ψ : Frame sp.n}
     refine tryHead_latest_onLine hRoot (optimistic_latest_onLine hRoot ?_ seats F hseats hFault
       (hsub fun e he => ?_)) seats F hseats hFault self hPool
     · rw [(receive_locks m).2]; exact hE
-    · exact tryHead_heads_sub self e (by rw [optimistic_pool]; exact he)
+    · exact tryHead_heads_sub self e (by rw [optimistic_heads _ _ _ _]; exact he)
   | block B =>
     refine tryHead_latest_onLine hRoot (optimistic_latest_onLine hRoot ?_ seats F hseats hFault
       (hsub fun e he => ?_)) seats F hseats hFault self hPool
     · split <;> exact hE
-    · exact tryHead_heads_sub self e (by rw [optimistic_pool]; exact he)
+    · exact tryHead_heads_sub self e (by rw [optimistic_heads _ _ _ _]; exact he)
   | restart => exact hE
 
 /-- A fast lock of slot `σ`, unexpired at `σ`, at or above `x`. -/

@@ -3,6 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 /-! # Carried AC messages along the node's own steps
 
@@ -108,17 +110,11 @@ theorem pend_iff {k : Fin p.n} {sH sP : Nat → Prop} {L : Local ep p} {D : List
       x = .mk (.signed k (msgRole m)) (.data (.ac m)) cs ∧ (.data (.ac m), cs) ∈ D ∧
         Rec sH sP L m := Iff.rfl
 
-private theorem slot_mono' (L : Local ep p) {t u : Time} (h : t ≤ u) :
-    (params L).slot t ≤ (params L).slot u := by
-  change (params L).toParams.slotOf t ≤ (params L).toParams.slotOf u
-  unfold Goldilocks.Params.slotOf
-  exact Nat.findGreatest_mono (fun _ hs => hs.trans h) (Int.toNat_le_toNat h)
-
 theorem Rec.mono {sH sP : Nat → Prop} {L U : Local ep p} {m : Message p.n}
     (h : Rec sH sP L m) (ht : L.time ≤ U.time) : Rec sH sP U m := by
   rcases h with ⟨a, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩
-  · exact Or.inl ⟨a, h1, h2, h3.trans (slot_mono' L ht)⟩
-  · exact Or.inr ⟨b, h1, h2, h3.trans (slot_mono' L ht)⟩
+  · exact Or.inl ⟨a, h1, h2, h3.trans (params_slot_mono L ht)⟩
+  · exact Or.inr ⟨b, h1, h2, h3.trans (params_slot_mono L ht)⟩
 
 theorem Pend.mono {k : Fin p.n} {sH sP : Nat → Prop} {L U : Local ep p}
     {D D' : List (Candidate p.n)} {x : Object p.n} (h : Pend k sH sP L D x) (hD : D ⊆ D')
@@ -127,7 +123,7 @@ theorem Pend.mono {k : Fin p.n} {sH sP : Nat → Prop} {L U : Local ep p}
 
 theorem not_future_mono {L U : Local ep p} {o : Object p.n} (h : ¬ futureSlot L o)
     (ht : L.time ≤ U.time) : ¬ futureSlot U o := by
-  have hs := slot_mono' L ht
+  have hs := params_slot_mono L ht
   intro hf
   apply h
   unfold futureSlot at hf ⊢
@@ -276,16 +272,6 @@ theorem emitOK_onBlock {sp : Goldilocks.AC.ACParams} (self : Fin sp.n)
     · intro h; cases h
     · exact fun ⟨l, hl, h⟩ => ⟨l, List.mem_cons_of_mem _ hl, h⟩
 
-private theorem lookup_mem'' {α β : Type} [BEq α] :
-    ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → ∃ k, (k, b) ∈ l
-  | [], _, _, h => by cases h
-  | (k, v) :: l, a, b, h => by
-    simp only [List.lookup] at h
-    split at h
-    · cases h; exact ⟨k, List.mem_cons_self⟩
-    · obtain ⟨k', hk⟩ := lookup_mem'' l a b h
-      exact ⟨k', List.mem_cons_of_mem _ hk⟩
-
 private def QPair (L : Local ep p) (W : List (Nat × Object p.n) × List (Forward p.n)) : Prop :=
   (∀ e ∈ W.1, e ∈ L.wrappers ∨ ¬ IsAC e.2) ∧
     ∀ f ∈ W.2, f ∈ L.forwards ∨ ∀ x ∈ f.2.2, IsAC x → x ∈ L.seen
@@ -320,7 +306,7 @@ private theorem qpair_foldl {L : Local ep p} (hw : ∀ e ∈ L.wrappers, ¬ IsAC
             · split at hq
               · cases hq; cases hx
               · obtain ⟨w, hw', rfl⟩ := Option.map_eq_some_iff.mp hq
-                obtain ⟨y, hy⟩ := lookup_mem'' _ _ _ hw'
+                obtain ⟨y, hy⟩ := lookup_mem _ _ _ hw'
                 obtain rfl := List.mem_singleton.mp hx
                 exact wrapNon _ hy hxa
           · rw [List.mem_singleton.mp hx]; exact ho
@@ -696,67 +682,17 @@ theorem ingest_seen (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Na
       · rfl
     · rfl
 
-theorem seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (Family.ingest L o ds).seen := by
-  rcases ingest_seen L o ds with ⟨h, -⟩ | h
-  · rw [h]
-  · rw [h]; exact fun _ h => List.mem_cons_of_mem _ h
-
-theorem mem_seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
-    (hF : ¬ Forwarding o) (hfut : ¬ futureSlot L o) (hm : ¬ missingDependency L o) :
-    o ∈ (Family.ingest L o ds).seen := by
-  rcases ingest_seen L o ds with ⟨h, h'⟩ | h
-  · rw [h]
-    rcases h' with h' | h' | h' | h'
-    · exact absurd h' hF
-    · exact h'
-    · exact absurd h' hfut
-    · exact absurd h' hm
-  · rw [h]; exact List.mem_cons_self
-
-theorem seen_release (L : Local ep p) : (Family.release L).seen = L.seen := by
-  unfold Family.release
-  dsimp only
-  split <;> rfl
-
-theorem seen_retry (n : Nat) (L : Local ep p) : L.seen ⊆ (Family.retry n L).seen := by
-  classical
-  induction n generalizing L with
-  | zero => exact fun _ h => h
-  | succ n ih =>
-    simp only [Family.retry]
-    split
-    · exact fun _ h => h
-    · rename_i e _
-      intro x hx
-      apply ih
-      rw [seen_release]
-      exact seen_ingest {L with pending := L.pending.erase e} e.1 e.2 hx
-
-theorem seen_recordOwn (L : Local ep p) (c : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (Family.recordOwn L c ds).seen := by
-  have hu : L.seen ⊆ (Family.retry (if L.atTick then 0 else
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-      (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds))).seen :=
-    fun x hx => seen_retry _ _ (by rw [seen_release]; exact seen_ingest _ c ds hx)
-  unfold Family.recordOwn
-  dsimp only
-  generalize Family.retry (if L.atTick then 0 else
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
-    (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)) = U at hu ⊢
-  exact hu
-
 /-- **Recording an own object** marks it seen, unless it forwards, is of a future slot or
 misses a dependency. -/
 theorem mem_seen_recordOwn (L : Local ep p) (c : Object p.n) (ds : List (Item p.n × Nat))
     (hF : ¬ Forwarding c) (hfut : ¬ futureSlot L c) (hm : ∀ i, c.msg ≠ .item i) :
     c ∈ (Family.recordOwn L c ds).seen := by
   have h1 : c ∈ (Family.ingest (Family.noteProposals L [c] ds) c ds).seen :=
-    mem_seen_ingest _ c ds hF hfut fun h => let ⟨i, _, _, _, hi, _⟩ := h; hm i hi
+    FGProjection.Calls.mem_seen_ingest _ c ds hF hfut fun h => let ⟨i, _, _, _, hi, _⟩ := h; hm i hi
   have hu : c ∈ (Family.retry (if L.atTick then 0 else
       (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds)).pending.length)
       (Family.release (Family.ingest (Family.noteProposals L [c] ds) c ds))).seen :=
-    seen_retry _ _ (by rw [seen_release]; exact h1)
+    FGProjection.Calls.seen_retry _ _ (by rw [FGProjection.Calls.seen_release]; exact h1)
   unfold Family.recordOwn
   dsimp only
   generalize Family.retry (if L.atTick then 0 else

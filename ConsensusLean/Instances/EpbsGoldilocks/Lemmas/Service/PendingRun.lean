@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Tick
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.DutyFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -58,37 +59,6 @@ theorem PendingBlocked.pendingOK {L : Local ep p} (h : PendingBlocked L) : Pendi
   fun e he => Or.inl ((pendingBlocked_iff L).mp h e he)
 
 /-! ## Frames of a handler at a tick -/
-
-private theorem obs_optimistic (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).observations = A.observations := by
-  have hr (U : State sp.n) (x : Node) : (AC.record sp U Φ x).observations = U.observations := by
-    unfold AC.record
-    split <;> rfl
-  simp only [AC.optimistic]
-  split <;> split_ifs <;> first | rfl | rw [hr]
-
-private theorem obs_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.observations = A.observations := by
-  simp only [AC.tryHead]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  · rw [obs_optimistic]
-    rfl
-
-set_option backward.isDefEq.respectTransparency false in
-theorem onMessage_observations (L : Local ep p) (m : Message p.n) :
-    (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.observations =
-      (AC.receive (params L) (eraseState L.node.ac) L.time m).observations := by
-  let sp := params L
-  let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-  let A := AC.receive sp (eraseState L.node.ac) L.time m
-  change (AC.tryHead sp (AC.optimistic sp A Φ L.time) Φ L.time L.key).1.observations = _
-  rw [obs_tryHead, obs_optimistic]
 
 /-- The sample identity of an envelope. -/
 def envObs {n : Nat} (e : Envelope n) : SampleObs := ⟨e.slot, e.root, e.payload⟩
@@ -504,12 +474,6 @@ theorem OutEnv.attest {L : Local ep p} (h : OutEnv L) : OutEnv (Family.act L .at
 
 /-! ## Queued items are never of a later slot -/
 
-theorem clock_slot_mono {L : Local ep p} {t u : Time} (h : t ≤ u) :
-    (params L).slot t ≤ (params L).slot u := by
-  change (params L).toParams.slotOf t ≤ (params L).toParams.slotOf u
-  unfold Goldilocks.Params.slotOf
-  exact Nat.findGreatest_mono (fun _ hs => hs.trans h) (Int.toNat_le_toNat h)
-
 /-- Queued items are of a slot no later than that of time `u`. -/
 def SlotBoundAt (L : Local ep p) (u : Time) : Prop :=
   ∀ e ∈ L.pending, ∀ i, e.1.msg = .item i → i.slot ≤ (params L).slot u
@@ -808,17 +772,6 @@ theorem TickOK.recordOwn {t : Time} {L : Local ep (Model.pubOf E)} (h : TickOK t
     h.2.2.1.recordOwn o ds, h.2.2.2.recordOwn h.2.2.1 h.2.1 ds ho.1 ho.2.1 fun e he => ?_⟩
   rw [ho.2.2 e he L, h.1]
 
-theorem duties_receive (t u : Time)
-    (hd : Duty.receive u ∈ (Model.protoOf (epbsFamily ep) E).duties t) : u = t := by
-  change Duty.receive u ∈ [Duty.tick t] ++ _ ++ _ ++ [Duty.receive t, .release, .attest, .retry]
-    at hd
-  simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or,
-    or_false, Duty.receive.injEq, List.not_mem_nil] at hd
-  rcases hd with (h | h) | h
-  · split at h <;> simp_all
-  · split at h <;> simp_all
-  · exact h
-
 theorem duties_split (t : Time) : ∃ mid : List (Model.protoOf (epbsFamily ep) E).Duty,
     (Model.protoOf (epbsFamily ep) E).duties t = (Duty.tick t :: mid) ++ [Duty.retry] :=
   ⟨_, (List.append_assoc _ [Duty.receive t, .release, .attest] [.retry]).symm⟩
@@ -888,7 +841,7 @@ theorem tick_tickOK (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
       rw (config := {transparency := .default}) [Model.Run.runDuties_cons]
       refine runDuties_pres ρ (TickQ t) y mid _ h₁ fun d hd nd' hq => ?_
       exact dutyStep_pres ρ (TickQ t) y nd' d hq
-        (hq.act d fun u hu => duties_receive t u (hu ▸ hmid d hd))
+        (hq.act d fun u hu => tick_receive_time (hu ▸ hmid d hd))
         (fun c _ L hL => hL.recordOwn _ _)
     rw (config := {transparency := .default}) [Model.Run.runDuties_cons]
     change TickOK t (ρ.dutyStep y (ρ.runDuties y S (.tick t :: mid)).1 .retry).1.st
@@ -977,7 +930,7 @@ theorem pendingOK_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Vali
         ∀ {e₀}, r.2.events[k]? = some e₀ → e₀.time = t →
         ∀ j, k + 1 ≤ j → ∀ e, r.2.events[j]? = some e → SlotBoundAt L e.time := by
       intro L t ht hb e₀ he₀ het j hj e he q hq i hi
-      refine (hb q hq i hi).trans (clock_slot_mono ?_)
+      refine (hb q hq i hi).trans (params_slot_mono _ ?_)
       rw [ht, ← het]
       exact r.2.time_le_of_lt hv.sorted (by omega) he he₀
     unfold Reads.atCut at ihok ihb ⊢

@@ -17,6 +17,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -44,7 +46,7 @@ private theorem early_regular_genesis (hv : (epbsSystem ep V).Valid r)
     change t = 4 * r.1.ΔAC * ((Family.params (Reads.atCut r y j)).slot t : Int) +
       2 * r.1.ΔAC at htime
     rw [hst] at htime
-    have ht' : evtTime r j = t := Family.evtTime_of htick
+    have ht' : evtTime r j = t := evtTime_of_getElem htick
     rw [ht'] at ht
     by_contra hn
     have hs : (2 : Int) ≤ (s + 1 : Nat) := by omega
@@ -66,7 +68,7 @@ private theorem early_regular_genesis (hv : (epbsSystem ep V).Valid r)
   obtain ⟨key, hkey⟩ := Finset.card_pos.mp (show 0 < S.card by omega)
   obtain ⟨a, -, -, hSup, hxa, -⟩ := hSV key hkey
   change a ∈ (A.headView Ψ 0 _).support at hSup
-  have hshape := (headStamp_lt_iff_parts.mp (Finset.mem_filter.mp hSup).2).1
+  have hshape := (AC.headStamp_lt_iff.mp (Finset.mem_filter.mp hSup).2).1
   have has : a.slot = 0 := by
     have hh := (Finset.mem_filter.mp hSup).1
     dsimp only at hh

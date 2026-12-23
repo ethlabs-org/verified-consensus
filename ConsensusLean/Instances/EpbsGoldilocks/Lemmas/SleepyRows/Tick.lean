@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Regular
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The regular update tick
 
@@ -44,9 +45,6 @@ theorem walk_tallies (proposer atPtc : Bool) :
   unfold walk
   exact ⟨_, rfl⟩
 
-theorem receive_tallies (m : Message sp.n) : (receive sp A t m).tallies = A.tallies := by
-  cases m <;> simp only [receive] <;> (try split) <;> rfl
-
 theorem receive_latest (m : Message sp.n) :
     (receive sp A t m).latestConfirmed = A.latestConfirmed := by
   cases m <;> simp only [receive] <;> (try split) <;> rfl
@@ -71,7 +69,7 @@ theorem tick_update (self : Fin sp.n) (hj : joined sp A t) (hΔ : 0 < sp.Δ)
     refine ⟨⟨[q], ?_⟩, ?_⟩
     · change (receive sp {regular sp A Φ t (sp.slot t - 1) with tallies :=
         (walk sp (regular sp A Φ t (sp.slot t - 1)) Φ t false true).1.tallies} t _).tallies = _
-      rw [receive_tallies]
+      rw [receive_tallies _ _ _]
       change (walk sp _ Φ t false true).1.tallies = _
       rw [hq, hreg]
       rfl

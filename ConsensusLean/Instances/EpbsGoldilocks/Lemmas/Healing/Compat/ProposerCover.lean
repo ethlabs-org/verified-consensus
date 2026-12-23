@@ -35,6 +35,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # Receipts of a previous-slot read at an honest proposal
 
@@ -74,7 +77,7 @@ private theorem proposal_deadline {i s : Nat}
     deadline r (r.2.key C.proposer) i (max τ g) r.1.ΔAC < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ∧
       evtTime r i = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   have hd := deadline_le (r := r) (y := r.2.key C.proposer) (k := i) (τ := max τ g)
     (δ := r.1.ΔAC) hrs
   have hm : max (max τ g) (4 * r.1.ΔAC * s) < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
@@ -202,7 +205,7 @@ theorem proposalRead_entry_block (hv : (epbsSystem ep V).Valid r)
         (accepted_mem_post hacc)
     have hDr : D.root = e.1.root := by rw [← hDe]; rfl
     have hek : evtTime r k < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
-      lt_of_le_of_lt (evtTime_le_evtTime hv (by omega) hj₁) hearly
+      lt_of_le_of_lt (evtTime_mono hv (by omega) hj₁) hearly
     obtain ⟨-, -, -, hDi⟩ := proposer_stores_early_block hv hnet hC hs hy hcall hz hrs hg
       (by omega) hh₁ hk hacc hek (hF D hDH hDr)
     obtain ⟨u, hu⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y i)).1 D hDi
@@ -277,7 +280,7 @@ theorem supporter_resolved_at_proposal (hv : (epbsSystem ep V).Valid r)
       (r.2.point.faultyAt_mono (hmono (jE + 1) (j₁ + 1) (by omega)
         (by change j₁ + 1 ≤ r.2.events.length; omega)) hf)
     have hjEt : evtTime r jE < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
-      lt_of_le_of_lt (evtTime_le_evtTime hv (by omega) hj₁) hearly
+      lt_of_le_of_lt (evtTime_mono hv (by omega) hj₁) hearly
     obtain ⟨uE', -, hE'⟩ := proposalRead_envelope hv hnet hC hs hy hcall hz hrs hg hjEh hsE hjEt
     -- `E` binds the stored block: the writer's entry is `X` up to erasure
     have hEX : E.Binds (eraseBlock (eraseBlock X)) id := by
@@ -449,7 +452,7 @@ theorem proposer_quorum_cover (hv : (epbsSystem ep V).Valid r)
       (r.2.point.faultyAt_mono (hmono (e + 1) (j₁ + 1) (by omega)
         (by change j₁ + 1 ≤ r.2.events.length; omega)) hf)
     have het' : evtTime r e < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := by
-      rw [hbslot]; exact lt_of_le_of_lt (evtTime_le_evtTime hv (by omega) hj₁) hearly
+      rw [hbslot]; exact lt_of_le_of_lt (evtTime_mono hv (by omega) hj₁) hearly
     have hτ : max (evtTime r e) g < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC :=
       max_lt het' (by rw [hbslot]; linarith)
     rcases proposalRead_head_held hv hnet hC hy hcall hz (by rw [hbslot, hs]) (hbslot ▸ hrs) hxe
@@ -497,7 +500,7 @@ theorem proposer_quorum_cover (hv : (epbsSystem ep V).Valid r)
     exact AC.cover_count (sp := sp) (V := W) seats S F hPart hSseats hQc hFc hEq
 
 /-- Slots grow along a store ancestry. -/
-private theorem store_slot_le_of_anc {sp : Goldilocks.AC.ACParams}
+theorem store_slot_le_of_anc {sp : Goldilocks.AC.ACParams}
     {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) {A Z : Beacon sp.n} (h : st.Anc A Z) : A.slot ≤ Z.slot := by
   induction h with

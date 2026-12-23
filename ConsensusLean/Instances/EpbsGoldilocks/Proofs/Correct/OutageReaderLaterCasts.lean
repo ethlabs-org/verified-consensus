@@ -25,6 +25,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The outage reader: later confirmations
 

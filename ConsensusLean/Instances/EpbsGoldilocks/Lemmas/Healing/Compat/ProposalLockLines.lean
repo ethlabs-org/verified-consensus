@@ -24,6 +24,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSu
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # High joint locks held by a deadline cast are comparable with the proposal
 
@@ -235,7 +236,7 @@ theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : RunHealt
     have : (u : Int) ≤ B.slot := by exact_mod_cast (by omega : u ≤ B.slot)
     nlinarith [r.1.ΔAC_pos]
   have hz : evtTime r (i₀ + 1) ≤ z := by
-    rw [Proposed.evtTime_eq_slotStart hB.1]
+    rw [proposed_evtTime hB.1]
     linarith [r.1.ΔAC_pos]
   have hnextC := nextSlotFastCarry_of_drained hv hnc hDB hB.1 hs rfl hBH hcut hpy hz
   have htick := tickPre_prevSlot_roots_early hv hnc hDB hB.1 hs rfl hBH hcut hpy hz

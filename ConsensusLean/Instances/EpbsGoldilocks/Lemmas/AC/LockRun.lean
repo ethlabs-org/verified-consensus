@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The lock chain at every cut of a run
 
@@ -550,12 +551,6 @@ theorem invIngest0 {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
       · exact hL'
     · exact hL'
 
-omit H in
-private theorem release_time (L : Local ep p) : (Family.release L).time = L.time := by
-  unfold Family.release
-  dsimp only
-  split <;> rfl
-
 theorem invIngest {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :
     InvG ok G Q (Family.ingest L o ds) :=
@@ -673,20 +668,6 @@ theorem invAct {L : Local ep p} (h : InvG ok G Q L) (d : Duty)
 
 end Lift
 
-/-- The node's tick and delivery duties at `t` carry no other time. -/
-private theorem duty_time {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
-    {t : Time} {d : Duty} (hd : d ∈ (protoOf (epbsFamily ep) r.1).duties t ∨
-      d ∈ (protoOf (epbsFamily ep) r.1).deliverDuties t) {u : Time}
-    (hu : d = .receive u ∨ d = .tick u) : u = t := by
-  have hd' : d ∈ (List.append ([.tick t] ++
-      (if t > 0 ∧ t % (4*r.1.ΔAC) = 0 then [.propose (t / (4*r.1.ΔAC)).toNat] else []) ++
-      (if t % (4*r.1.ΔAC) = 2*r.1.ΔAC then [.offer ((t / (4*r.1.ΔAC)).toNat+1)] else []))
-      [.receive t, .release, .attest, .retry] : List Duty) ∨
-      d ∈ ([.receive t, .release] : List Duty) := hd
-  rcases hu with rfl | rfl <;> rcases hd' with hd | hd <;> (try split_ifs at hd) <;>
-    simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-      or_false, Duty.receive.injEq, Duty.tick.injEq, reduceCtorEq, false_or] at hd <;> exact hd
-
 /-- The run's communicated parts. -/
 private def RunOk {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
     (x : Object (Fintype.card V)) : Prop :=
@@ -731,7 +712,7 @@ private theorem inv_succ {V : Type} [Fintype V] [DecidableEq V]
             (blk := ⟨_, Or.inl rfl⟩) rfl,
             ih.2⟩, hG⟩
         exact (r.2.tick_invariant (InvG ok G Q) nd v t
-          (fun _ d hd hs => invAct H hs d fun u hu => duty_time r (Or.inl hd) hu ▸ hG)
+          (fun _ d hd hs => invAct H hs d fun u hu => duty_time (Or.inl hd) hu ▸ hG)
           (fun s o _ ho hs => invRecordOwn H hs o _ (fun x hx =>
             ⟨v, t, o, Or.inl ⟨i, Or.inl he, by simp only [Run.releasesAt, he]; exact ho⟩, hx⟩))
           hstart).1
@@ -756,7 +737,7 @@ private theorem inv_succ {V : Type} [Fintype V] [DecidableEq V]
           · obtain rfl := List.mem_singleton.mp he'
             exact fun x hx => ⟨v, t, o, Or.inr ⟨i, he⟩, hx⟩
         exact (r.2.deliver_invariant (InvG ok G Q) nd v o t
-          (fun _ d hd hs => invAct H hs d fun u hu => duty_time r (Or.inr hd) hu ▸ hG.1)
+          (fun _ d hd hs => invAct H hs d fun u hu => duty_time (Or.inr hd) hu ▸ hG.1)
           (fun s x _ hx hs => invRecordOwn H hs x _ (fun y hy =>
             ⟨v, t, x, Or.inl ⟨i, Or.inr ⟨o, he⟩, by simp only [Run.releasesAt, he]; exact hx⟩,
               hy⟩)) startI).1
@@ -809,7 +790,7 @@ private theorem inv_succ_exact {V : Type} [Fintype V] [DecidableEq V]
             (blk := ⟨_, Or.inl rfl⟩) rfl,
             ih.2⟩, hG⟩
         exact (r.2.tick_invariant (InvG ok G Q) nd v t
-          (fun _ d hd hs => invAct H hs d fun u hu => duty_time r (Or.inl hd) hu ▸ hG)
+          (fun _ d hd hs => invAct H hs d fun u hu => duty_time (Or.inl hd) hu ▸ hG)
           (fun s o _ ho hs => invRecordOwn H hs o _ (fun x hx =>
             ⟨v, t, o, Or.inl ⟨i, Or.inl he, by simp only [Run.releasesAt, he]; exact ho⟩, hx⟩))
           hstart).1
@@ -1101,7 +1082,7 @@ private theorem inv_tickPre {V : Type} [Fintype V] [DecidableEq V]
   have hrel := (tickPre_releases r v he hw hds).1
   exact r.2.runDuties_invariant _ v pre start
     (fun _ d hd hs => invAct H' hs d fun u hu => by
-      obtain rfl := duty_time r (Or.inl (hds ▸ List.mem_append_left _ hd)) hu
+      obtain rfl := duty_time (Or.inl (hds ▸ List.mem_append_left _ hd)) hu
       exact ⟨hG, rfl⟩)
     (fun s o _ ho hs => invRecordOwn H' hs o _ (fun x hx =>
       ⟨v, t, o, Or.inl ⟨j, Or.inl he, hrel o ho⟩, hx⟩)) hstart
@@ -1119,7 +1100,7 @@ private theorem inv_tickPost {V : Type} [Fintype V] [DecidableEq V]
   have hpost := r.2.runDuties_invariant (InvG (RunOk r) (fun τ => G τ ∧ τ = t) Q) v
     post (tickPre r v j t pre).1
     (fun _ d hd hs => invAct H' hs d fun u hu => by
-      obtain rfl := duty_time r (Or.inl (hds ▸ List.mem_append_right _ hd)) hu
+      obtain rfl := duty_time (Or.inl (hds ▸ List.mem_append_right _ hd)) hu
       exact ⟨hG, rfl⟩)
     (fun s o _ ho hs => invRecordOwn H' hs o _ (fun x hx =>
       ⟨v, t, o, Or.inl ⟨j, Or.inl he, hrel₁ o ho⟩, hx⟩)) h

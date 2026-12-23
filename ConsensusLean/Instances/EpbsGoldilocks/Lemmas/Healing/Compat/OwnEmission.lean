@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Own HEADs come from recorded emissions
 
@@ -25,24 +26,6 @@ open Goldilocks.AC (ACParams)
 section AC
 
 variable {sp : ACParams}
-
-private theorem optimistic_tallies (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    ∃ qs, (AC.optimistic sp A Φ t).tallies = qs ++ A.tallies ∧
-      ∀ q ∈ qs, q.emittedHead = none := by
-  classical
-  have record (U : State sp.n) (x : Node) : (AC.record sp U Φ x).tallies = U.tallies := by
-    unfold AC.record
-    split <;> rfl
-  unfold AC.optimistic
-  dsimp only
-  split <;> split_ifs <;> first
-    | exact ⟨[], rfl, by simp⟩
-    | exact ⟨[_], rfl, by simp⟩
-    | (simp only [record]; first | exact ⟨[], rfl, by simp⟩ | exact ⟨[_], rfl, by simp⟩)
-
-private theorem receive_tallies (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> simp only [AC.receive] <;> try (split <;> rfl)
 
 private theorem receive_heads (A : State sp.n) (t : Time) (m : Message sp.n) :
     ∀ e ∈ (AC.receive sp A t m).heads, e ∈ A.heads ∨ m = .head e.1 := by
@@ -89,9 +72,9 @@ private theorem EmitStep.trans {A B C : State sp.n} {es : List (AC.Em sp)}
 
 private theorem emitStep_optimistic (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     (m : Option (Message sp.n)) : EmitStep A (AC.optimistic sp A Φ t) [] m := by
-  obtain ⟨qs, hqs, -⟩ := optimistic_tallies A Φ t
+  obtain ⟨qs, hqs, -⟩ := AC.optimistic_tallies _ A Φ t
   exact ⟨qs, hqs, fun _ h => (List.not_mem_nil h).elim,
-    fun e he => Or.inl (AC.optimistic_pool ▸ he)⟩
+    fun e he => Or.inl (AC.optimistic_heads _ _ _ _ ▸ he)⟩
 
 /-- The voting branch of `tryHead`: the voter tally now records `b`, `b` is received, then the
 optimistic step. -/
@@ -100,11 +83,11 @@ private theorem emitStep_vote {A R : State sp.n} (Φ : Frame sp.n) (t : Time) {b
     (hRh : R.heads = A.heads) (hes : ∀ e ∈ es, ∀ h, e.msg = .head h → h = b) :
     EmitStep A (AC.optimistic sp (AC.receive sp R t (.head b)) Φ t) es none := by
   obtain ⟨q, hq, hqb⟩ := hR
-  obtain ⟨qs, hqs, -⟩ := optimistic_tallies (AC.receive sp R t (.head b)) Φ t
+  obtain ⟨qs, hqs, -⟩ := AC.optimistic_tallies _ (AC.receive sp R t (.head b)) Φ t
   refine ⟨qs ++ [q], ?_, fun e he h hm => ⟨q, List.mem_append_right _ (List.mem_singleton_self _),
     by rw [hqb, hes e he h hm]⟩, fun e he => ?_⟩
-  · rw [hqs, receive_tallies, hq]; simp
-  · rw [AC.optimistic_pool] at he
+  · rw [hqs, AC.receive_tallies _, hq]; simp
+  · rw [AC.optimistic_heads _ _ _ _] at he
     rcases receive_heads R t _ e he with h | h
     · exact Or.inl (hRh ▸ h)
     · injection h with h
@@ -208,7 +191,7 @@ theorem emitStep_step (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin 
   | message m' =>
     obtain rfl := hm m' rfl
     have h₁ : EmitStep A (AC.receive sp (eraseState A) t m') [] (some m') :=
-      ⟨[], receive_tallies _ _ _, fun _ h => (List.not_mem_nil h).elim, fun e he => by
+      ⟨[], AC.receive_tallies _ _ _ _, fun _ h => (List.not_mem_nil h).elim, fun e he => by
         rcases receive_heads _ t m' e he with h | h
         · exact Or.inl h
         · exact Or.inr (Or.inl (by rw [h]))⟩

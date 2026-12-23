@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Accepted
 import Mathlib.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -82,19 +83,10 @@ theorem evtTime_nonneg (hv : (epbsSystem ep V).Valid r) (k : Nat) : 0 ≤ evtTim
     exact (hv.in_horizon e (List.mem_of_getElem? he)).1
   · exact le_refl 0
 
-theorem evtTime_mono (hv : (epbsSystem ep V).Valid r) {k k' : Nat} (h : k ≤ k')
-    (hk' : k' < r.2.events.length) : evtTime r k ≤ evtTime r k' :=
-  ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono (k+1) (k'+1)
-    (by omega) hk'
-
 theorem lt_of_evtTime_lt (hv : (epbsSystem ep V).Valid r) {k k' : Nat}
     (hk' : k' < r.2.events.length) (h : evtTime r k' < evtTime r k) : k' < k := by
   by_contra hc
   exact absurd (evtTime_mono hv (Nat.le_of_not_lt hc) hk') (not_le.mpr h)
-
-theorem evtTime_of_getElem {k : Nat} {e} (he : r.2.events[k]? = some e) :
-    evtTime r k = e.time := by
-  simp only [evtTime, Model.Run.cutTime, he]
 
 end Times
 
@@ -209,15 +201,6 @@ def SeenNotFuture (r : (epbsSystem ep V).Run) : Prop :=
 theorem seenNotFuture_iff (r : (epbsSystem ep V).Run) : SeenNotFuture r ↔
     ∀ v k, ∀ o ∈ (Reads.atCut r v k).seen, ¬ futureSlot (Reads.atCut r v k) o := Iff.rfl
 
-/-- Not being of a future slot persists to any later clock, of any node. -/
-theorem not_futureSlot_mono {p : Model.Public} {L U : Local ep p} {o : Object p.n}
-    (h : ¬ futureSlot L o) (ht : L.time ≤ U.time) : ¬ futureSlot U o := by
-  have hs : (params L).slot L.time ≤ (params U).slot U.time := clock_slot_mono ht
-  rintro (⟨v, hv, hlt⟩ | ⟨v, hv, hlt⟩ | ⟨i, hi, hlt⟩)
-  · exact h (Or.inl ⟨v, hv, lt_of_le_of_lt hs hlt⟩)
-  · exact h (Or.inr (Or.inl ⟨v, hv, lt_of_le_of_lt hs hlt⟩))
-  · exact h (Or.inr (Or.inr ⟨i, hi, lt_of_le_of_lt hs hlt⟩))
-
 /-- A node's key at every cut is its own key. -/
 theorem atCut_key (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     (Reads.atCut r y k).key = r.2.ownKey y := by
@@ -280,7 +263,7 @@ theorem not_futureSlot_at_release {r : (epbsSystem ep V).Run} (hv : (epbsSystem 
   rcases ho with ho | ho
   · rcases (owned_iff _ _).mp (carried_seen_of_release hv hs hO o ho) with h | h
     · have := (seenNotFuture_iff r).mp hsn x (j + 1) o h
-      refine not_futureSlot_mono this ?_
+      refine Family.not_future_mono this ?_
       rw [atCut_time_of_sends hv hs]
     · exact own o (Model.Obj.Contains.step ho (Model.Obj.Contains.refl o))
         (h.trans (congrArg some (atCut_key r x (j + 1))))
@@ -300,7 +283,7 @@ theorem not_futureSlot_of_released {r : (epbsSystem ep V).Run} (hv : (epbsSystem
     {y : V} {k : Nat} {t : Time} (he : r.2.events[k]? = some (.deliver y O t)) :
     ¬ futureSlot {Reads.atCut r y k with time := t} o := by
   by_cases hτt : τ ≤ t
-  · exact not_futureSlot_mono (not_futureSlot_at_release hv hop hsn hx hsend hO hsig ho) hτt
+  · exact Family.not_future_mono (not_futureSlot_at_release hv hop hsn hx hsend hO hsig ho) hτt
   · have hxt : r.2.point.HonestAt x t := honestAt_of_le (le_of_lt (not_le.mp hτt)) hx
     have hsg : r.2.signerOf O = some x := by
       simp only [Model.Run.signerOf, hsig, Option.map_some]
@@ -312,7 +295,7 @@ theorem not_futureSlot_of_released {r : (epbsSystem ep V).Run} (hv : (epbsSystem
       have h2 : evtTime r k = t := evtTime_of_getElem he
       rw [← h1, ← h2]
       exact evtTime_mono hv hjk.le (List.getElem?_eq_some_iff.mp he).1
-    exact not_futureSlot_mono (not_futureSlot_at_release hv hop hsn
+    exact Family.not_future_mono (not_futureSlot_at_release hv hop hsn
       (honestAt_of_le ht' hxt) hs' hO' hsig ho) ht'
 
 /-- **Message row of NetService from Healthy**, given `NoEarlyCopy` and `ReleaseCarriedSeen`. -/

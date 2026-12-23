@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The anchor at an honest cut is comparable with what lies below an event
 
@@ -70,23 +71,6 @@ private theorem lock_compatible (r : (epbsSystem ep V).Run) (hrun : RunSleepy r)
 
 The read (`Family`'s confirmed output) walks the raw frame and state, not their erasures. -/
 
-private theorem eraseBlock_root' {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
-
-/-- Refined paths of the erased frame are paths of the raw frame: erasure keeps roots and child
-bindings. -/
-theorem extends_raw_of_erase {n : Nat} {Φ : Frame n} {x y : Node}
-    (hxy : Extends (eraseFrame Φ) x y) : Extends Φ x y := by
-  induction hxy with
-  | refl => exact .refl
-  | tail _ he ih =>
-    refine ih.tail ?_
-    obtain ⟨_, ⟨B, hB, rfl⟩, hr, hc⟩ := he
-    refine ⟨B, hB, (eraseBlock_root' B).symm.trans hr, ?_⟩
-    rcases hc with hc | ⟨hp, _, ⟨C, hC, rfl⟩, hCr, hbind⟩
-    · exact Or.inl (by rw [← eraseBlock_root' B]; exact hc)
-    · exact Or.inr ⟨hp, C, hC, (eraseBlock_root' C).symm.trans hCr, hbind⟩
-
 variable (r : (epbsSystem ep V).Run) (y : V) (k : Nat) in
 /-- The raw frame of a cut: finite, roots injective, holding its root, and anchored at it. -/
 theorem rawFrame_wellFormed :
@@ -100,10 +84,10 @@ theorem rawFrame_wellFormed :
   obtain ⟨-, -, -, hanch, -⟩ := Family.frame_wellFormed_atCut r y k
   refine ⟨hacc.1.subset (fun _ h => h.1), fun X hX Y hY he => hacc.2.1.1 hX.1 hY.1 he,
     ⟨(Goldilocks.Store.cache_invariants _ _ _ _ hr).1, .refl⟩, fun x ⟨X, hX, hXr⟩ => ?_⟩
-  have h := hanch x ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root' X).trans hXr⟩
-  have hF : (eraseFrame Φ).F.root = Φ.F.root := eraseBlock_root' _
+  have h := hanch x ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root X).trans hXr⟩
+  have hF : (eraseFrame Φ).F.root = Φ.F.root := eraseBlock_root _
   rw [hF] at h
-  exact extends_raw_of_erase h
+  exact extends_of_eraseFrame h
 
 /-- **The anchor of the raw frame and state at an honest cut is comparable with a frame node
 below an event** (the raw form of `anchor_comparable_atCut`). -/
@@ -127,7 +111,7 @@ theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : RunSleep
       ∃ X ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)).tree,
         X.root = x.root := by
     obtain ⟨X, hX, hXr⟩ := hx
-    exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root' X).trans hXr⟩
+    exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root X).trans hXr⟩
   have hlocks : ∀ l ∈ (Reads.atCut r y k).node.ac.locks,
       (Family.params (Reads.atCut r y k)).slot t ≤ l.expiry →
       (∃ B ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, B.root = l.target.root) →
@@ -136,9 +120,9 @@ theorem anchor_comparable_atCut_raw (r : (epbsSystem ep V).Run) (hrun : RunSleep
     intro l hl _ hlΦ
     rcases lock_compatible r hrun hsvc hfr hsafe hcut hkn hn (erased hbΦ) hcE hbc l hl with
       h1 | h1
-    · exact Or.inl (extends_raw_of_erase
+    · exact Or.inl (extends_of_eraseFrame
         (extends_frame_of_run hrun.clean hcut (erased hbΦ) (erased hlΦ) h1))
-    · exact Or.inr (extends_raw_of_erase
+    · exact Or.inr (extends_of_eraseFrame
         (extends_frame_of_run hrun.clean hcut (erased hlΦ) (erased hbΦ) h1))
   exact AC.anchor_comparable (sp := Family.params (Reads.atCut r y k))
     (A := (Reads.atCut r y k).node.ac) (t := t) (hanch b hbΦ)

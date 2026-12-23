@@ -37,6 +37,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -148,9 +150,9 @@ theorem outage_reader_anchor_of_read_locks {T t : Time} {x y : V}
   have hL' := erased hL
   unfold OutageReaderStoredLocks at locks
   rcases locks l hl he hL with h | h
-  · exact Or.inl (extends_raw_of_erase
+  · exact Or.inl (extends_of_eraseFrame
       (frame_extends_of_runExtends (honestBlocks_root_inj clean) hr hsub ha hL' h))
-  · exact Or.inr (extends_raw_of_erase
+  · exact Or.inr (extends_of_eraseFrame
       (frame_extends_of_runExtends (honestBlocks_root_inj clean) hr hsub hL' ha h))
 
 /-- A resolved source in the read frame needs support only at its terminal
@@ -331,7 +333,7 @@ theorem outage_source_full_envelope {T : Time} {x : V}
   have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hjT := (htrace.cutTime_mono (j + 1) k hjk hk.1).trans (cutTime_endCut_le hv hx.1)
   have hj₀ := (hv.in_horizon _ (List.mem_of_getElem? (List.getElem?_eq_getElem hjn))).1
-  rw [← Family.evtTime_of (List.getElem?_eq_getElem hjn)] at hj₀
+  rw [← evtTime_of_getElem (List.getElem?_eq_getElem hjn)] at hj₀
   have hs : (payloadId B, u) ∈ (localAt ep r x T).node.ac.observations := by
     rw [payloadId_of_binds binds, envelopePayload_eq]
     exact sample

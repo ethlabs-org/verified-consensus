@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Lock slots at the proposer's read
 
@@ -43,10 +44,6 @@ private theorem optimistic_heads' (A : State sp.n) (Φ : Frame sp.n) (t : Time) 
   unfold optimistic record
   dsimp only
   constructor <;> (split <;> split_ifs <;> rfl)
-
-private theorem receive_voted' (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (receive sp A t m).voted = A.voted := by
-  cases m <;> dsimp only [receive] <;> (try split_ifs) <;> rfl
 
 private theorem mem_pool_receive {α : Type} {pool : Pool sp.n α} {t : Time}
     {f : Ballot sp.n α → Prop} {v : Ballot sp.n α} {e : Ballot sp.n α × Time}
@@ -104,7 +101,7 @@ theorem tryHead_heads_voted (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : F
     rcases mem_pool_receive he with rfl | he
     · exact Or.inr rfl
     · exact Or.inl (hU.1 ▸ he)
-  · rw [(optimistic_heads' _ _ _).2, receive_voted']
+  · rw [(optimistic_heads' _ _ _).2, receive_voted _]
     exact Or.inr rfl
 
 /-- An AC tick at a time of slot at most `c` keeps pooled HEADs and the guard at most `c`. -/
@@ -172,7 +169,7 @@ theorem step_heads_voted {c : Nat} (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     · exact ⟨hE, hvE⟩
   | toFG => exact ⟨hE, hvE⟩
   | message m =>
-    exact msg _ (headsLe_receive hE t m fun _ _ => Or.inr hct) ((receive_voted' _ _ _).trans_le hvE)
+    exact msg _ (headsLe_receive hE t m fun _ _ => Or.inr hct) ((receive_voted ..).trans_le hvE)
   | block B =>
     refine msg _ ?_ ?_
     · split
@@ -361,10 +358,6 @@ private theorem ReadInv.frame {s : Nat} {t : Time} {L U : Local ep p} (h : ReadI
   · rw [hn]; exact h2
   · rw [hn]; exact h3
 
-private theorem committee_pos (L : Local ep p) : 0 < (params L).committeeSize := by
-  change 0 < min p.n ep.headSeats
-  exact lt_min (Nat.zero_lt_of_lt L.key.isLt) ep.headSeats_pos
-
 private theorem ReadInv.message {s : Nat} {t : Time} {L : Local ep p} (h : ReadInv s t L)
     (hts : t = (params L).ts ((params L).slot t)) (hslot : (params L).slot t = s + 1)
     (m : Message p.n) (hm : ∀ v, m = .head v → v.slot ≤ s) :
@@ -379,13 +372,6 @@ private theorem ReadInv.publish {s : Nat} {t : Time} {L : Local ep p} (h : ReadI
     (m : Message p.n) (hm : ∀ v, m = .head v → v.slot ≤ s) (origin : Option (Object p.n)) :
     ReadInv s t (Family.publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
   (h.message hts hslot m hm).frame rfl rfl rfl rfl
-
-private theorem release_fields (L : Local ep p) :
-    (Family.release L).key = L.key ∧ (Family.release L).node = L.node ∧
-      (Family.release L).time = L.time ∧ (Family.release L).atTick = L.atTick := by
-  unfold Family.release
-  dsimp only
-  split <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
 private theorem ReadInv.ingest {s : Nat} {t : Time} {L : Local ep p} (h : ReadInv s t L)
     (hts : t = (params L).ts ((params L).slot t)) (hslot : (params L).slot t = s + 1)
@@ -455,21 +441,6 @@ private theorem ReadInv.recordOwn_fwd {s : Nat} {t : Time} {L : Local ep p} (h :
   dsimp only
   rw [hU]
   exact hR
-
-/-- Released objects are among the candidates. -/
-private theorem mem_releaseAll {pub : Model.Public} {Out : Type} {P : Model.Protocol pub Out}
-    {hash : P.Item → Nat} {k : Model.Key pub} {nd : Model.Node P} {cs : List P.Object}
-    {o : P.Object}
-    (ho : o ∈ (Model.releaseAll P hash k nd cs).2) : o ∈ cs := by
-  induction cs generalizing nd with
-  | nil => cases ho
-  | cons c cs ih =>
-    simp only [Model.releaseAll] at ho
-    split at ho
-    · rcases List.mem_cons.mp ho with rfl | ho
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (ih ho)
-    · exact List.mem_cons_of_mem _ (ih ho)
 
 section Run
 

@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -120,7 +121,7 @@ theorem proposerCover_committee_of_votes (hv : (epbsSystem ep V).Valid r)
   have hcallk : IsCall r w k := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he').1)
   have hcutH : r.2.cutTime (k + 1) ≤ r.2.horizon := by
     change evtTime r k ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hk)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hk)]
     exact (hv.in_horizon _ (List.getElem_mem hk)).2
   have hslot : sp.slot t = c := hs
   -- the views read the slot-`s` pool, kept by the event

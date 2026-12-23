@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The resolution fields of earlier HEAD transport at a deadline cast, per vote above the floor
 
@@ -129,12 +130,12 @@ theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : RunHealthy r g)
   by_contra hXp
   have hlate := (extraOld_late hh hQ hk hgQ hp hpk hq hh' ht hy X hX hXs hXp
     (hAbove X hX hXr)).1 A hW hAup
-  obtain ⟨-, ⟨B, u, hBu, hBr, hu⟩, -⟩ := headStamp_lt_iff_parts.mp (Finset.mem_filter.mp hv').2
+  obtain ⟨-, ⟨B, u, hBu, hBr, hu⟩, -⟩ := AC.headStamp_lt_iff.mp (Finset.mem_filter.mp hv').2
   have hlt : A.targetStamp ⟨X.root, .pending⟩ < Goldilocks.AC.ETime.of
       (Goldilocks.AC.freeze sp (k + 1)) := by
     unfold State.targetStamp
     rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
-    exact stamp_lt_iff_entry.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
+    exact AC.stamp_lt_iff.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
   exact absurd hlate (not_le.mpr hlt)
 
 end Consensus.EpbsGoldilocks

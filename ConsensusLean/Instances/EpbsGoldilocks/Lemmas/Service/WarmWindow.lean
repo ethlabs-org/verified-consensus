@@ -54,6 +54,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Older fast locks and the deadline prefix at a warm proposal, without a seed
 
@@ -194,7 +195,7 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : 
   have h0 : 0 < (eventLog r w i).length := lt_of_le_of_lt (Nat.zero_le _) hpp
   have hcall : IsCall r w i := isCall_of_log_index hpp
   have hil : i < r.2.events.length := hcall.1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hyi : r.2.point.HonestAt w (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
   have hwc : r.2.point.HonestAt w (r.2.cutTime i) := fun hf => hyi (r.2.point.faultyAt_mono
@@ -207,7 +208,7 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : 
   have hrs : ∀ k ≤ i, RestartAt r w k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
     intro k _ hk'
     obtain ⟨t, ht'⟩ := Family.restart_event hv hk'
-    rw [Family.evtTime_of ht']
+    rw [evtTime_of_getElem ht']
     have h1 := restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht')
     have h2 := hmono (show s₀ + ep.k ≤ s by omega)
     have h3 := hmono (show s₀ ≤ s₀ + ep.k by omega)
@@ -376,17 +377,6 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : 
       exact runExtends_trans (runExtends_trans hla₁ haF)
         (finalized_runExtends_proposal hv hnc hQ.1 hpos hQH hcut)
 
-/-- The far end of a frame path from a node rooted in the frame is rooted in the frame. -/
-private theorem root_of_extends_right_warm {n : Nat} {Φ : Frame n} {a b : Node}
-    (ha : ∃ A ∈ Φ.tree, A.root = a.root) (h : Extends Φ a b) :
-    ∃ B ∈ Φ.tree, B.root = b.root := by
-  induction h with
-  | refl => exact ha
-  | tail _ he _ =>
-    obtain ⟨D, hD, -, ⟨-, hbr, -⟩ | ⟨-, C, hC, hCr, -⟩⟩ := he
-    · exact ⟨D, hD, hbr.symm⟩
-    · exact ⟨C, hC, hCr⟩
-
 /-- No child edge of a frame lies below the frame's finalized root: every tree block is above
 `Φ.F` (`Rooted`), and slots increase along child edges. -/
 private theorem not_child_below_frameF {n : Nat} {Φ : Frame n} (hΦ : Goldilocks.FrameOK Φ)
@@ -468,7 +458,7 @@ private theorem farm_of_transfer {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
   rw [hap] at hE
   obtain ⟨T, hT, hTr, hXT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj (hsub hX't) hE
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hwc : r.2.point.HonestAt (r.2.key Q.proposer) (r.2.cutTime i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono ((((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
       hv).cutTime_mono i (i + 1) (Nat.le_succ i) hil).trans (by
@@ -632,7 +622,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
   have hpp := (List.getElem?_eq_some_iff.mp he).1
   have h0 : 0 < (eventLog r w i).length := lt_of_le_of_lt (Nat.zero_le _) hpp
   have hil : i < r.2.events.length := (isCall_of_log_index hpp).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hwi : r.2.point.HonestAt w (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
   have hwi1 : r.2.point.HonestAt w (r.2.cutTime (i + 1)) := hwi
@@ -805,15 +795,15 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
   swap
   · -- the anchor is not rooted in the cast frame: every callback is vacuous
-    refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
-      fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
+    refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
+      fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
       fun C hC hr _ => (hapq ⟨C, hC, hr.symm⟩).elim⟩
   have hv := hh.clean.1
   have hnc := hh.clean.2
   set w := r.2.key Q.proposer with hwdef
   have hΔ := r.1.ΔAC_pos
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hwi1 : r.2.point.HonestAt w (r.2.cutTime (i + 1)) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (show evtTime r i ≤ _ by rw [hit]; linarith only [hΔ]) hf)
   have hev : r.2.events[i]? = some (.tick w (4 * r.1.ΔAC * (k + 1 : Nat))) := by
@@ -859,7 +849,7 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
         Node) = ap := by rw [hbAr]
     rw [he] at h
     exact h
-  have hHR := root_of_extends_right_warm hapR hapH
+  have hHR := root_of_extends hapR hapH
   obtain ⟨hbH, hbHr⟩ := AC.beacon_spec (sp := Family.params (Reads.atCut r w i)) hHR
   set Hb := AC.beacon (Family.params (Reads.atCut r w i)) p.frame H with hHbdef
   -- the proposal binds the walk head's beacon
@@ -987,8 +977,8 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
   intro sp
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
   swap
-  · refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
-      fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
+  · refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
+      fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
       fun C hC hr _ => (hapq ⟨C, hC, hr.symm⟩).elim⟩
   have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos

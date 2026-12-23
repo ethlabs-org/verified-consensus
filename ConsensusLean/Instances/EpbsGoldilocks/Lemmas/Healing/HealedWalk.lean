@@ -18,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointStatus
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The raw walk at a healed read
 
@@ -68,9 +69,9 @@ theorem anchor_comparable_of_locks (hclean : CleanRun r) {y : V} {k : Nat}
         Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) l.target x := by
     intro l hl hexp hlΦ
     rcases hlocks l hl hexp hlΦ with h | h
-    · exact Or.inl (extends_raw_of_erase
+    · exact Or.inl (extends_of_eraseFrame
         (extends_frame_of_run hclean hcut (erased hxΦ) (erased hlΦ) h))
-    · exact Or.inr (extends_raw_of_erase
+    · exact Or.inr (extends_of_eraseFrame
         (extends_frame_of_run hclean hcut (erased hlΦ) (erased hxΦ) h))
   exact AC.anchor_comparable (sp := Family.params (Reads.atCut r y k))
     (A := (Reads.atCut r y k).node.ac) (t := t) (hanch x hxΦ)

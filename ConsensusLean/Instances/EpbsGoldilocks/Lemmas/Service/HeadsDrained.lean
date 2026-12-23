@@ -20,6 +20,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrai
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -239,7 +240,7 @@ theorem proposal_mem_viableHeads_of_drained [Nonempty V] (hv : (epbsSystem ep V)
     have hTs : ∀ k < j + 1, ∀ e, r.2.events[k]? = some e → e.node = y → e.phase ≠ 0 →
         e.time < 4 * r.1.ΔAC * ((X.slot + 1 : Nat) : Int) := by
       intro k hk e he _ _
-      rw [← Family.evtTime_of he]
+      rw [← evtTime_of_getElem he]
       have h1 : evtTime r k ≤ r.2.cutTime (j + 1) := cutTime_le hv (by omega) hj
       have h2 : slotStart r (X.slot + 1) = slotStart r X.slot + 4 * r.1.ΔAC := by
         simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]

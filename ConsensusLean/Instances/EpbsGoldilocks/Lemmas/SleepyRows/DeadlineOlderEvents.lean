@@ -15,6 +15,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # Earlier events are compatible with a held Sleepy proposal
 
@@ -59,7 +61,7 @@ theorem deadline_events_compatible (hrun : RunSleepy r)
   have hHP : HonestProposal r i C := by
     refine ⟨hC, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * C.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hC]
+    rw [← proposed_time hC]
     exact hhold
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
   have hPcut : HonestCut r (r.2.key C.proposer) (i + 1) :=
@@ -89,7 +91,7 @@ theorem deadline_events_compatible (hrun : RunSleepy r)
   have hfirst := ih (by omega)
   obtain ⟨t, hz⟩ := confirmedEvent_iff_exists_slot.mp hconf
   have hkj : evtTime r k ≤ 4 * r.1.ΔAC * C.slot + r.1.ΔAC :=
-    (Family.evtTime_le_evtTime hv (by omega) hjl).trans hj
+    (evtTime_mono hv (by omega) hjl).trans hj
   have hlab := event_label_le r hv hz
   have hCs : (C.slot : Time) = (s : Time) + 1 := by rw [hs, Nat.cast_succ]
   rcases Nat.lt_or_ge s t with hst | hts

@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The admission service field
 
@@ -29,7 +30,7 @@ theorem admissionService : AnyRule.AdmissionService (V := V) ep := by
   have hit : evtTime r i = 4 * r.1.ΔAC * ((s + 1 : Nat) : Time) := by
     have he := hB.1
     rw [hs] at he
-    exact Family.evtTime_of he
+    exact evtTime_of_getElem he
   have hy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) := hit ▸ hready.2.2.1
   have hc := proposal_isCall hB (by omega)
   have hz : evtTime r i ≤ r.2.horizon := hit ▸ hready.2.1
@@ -43,7 +44,7 @@ theorem admissionService : AnyRule.AdmissionService (V := V) ep := by
       exact ⟨k', hk', Or.inr ⟨k', Nat.le_succ _, u, hu⟩, ht⟩
   refine admissionSync_of_headRelayAt hv hB hs hrelay hg (fun k _ hR => ?_) hq hqk
   obtain ⟨w, hw⟩ := restart_event hv hR
-  rw [Family.evtTime_of hw]
+  rw [evtTime_of_getElem hw]
   have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * s := by have := r.1.ΔAC_pos; positivity
   exact (restart_event_le_gst_of_healthy hv hh (List.mem_of_getElem? hw)).trans (max_le hg h0)
 

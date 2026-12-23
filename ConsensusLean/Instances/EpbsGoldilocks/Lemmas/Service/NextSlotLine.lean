@@ -20,6 +20,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -282,7 +283,7 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : RunHealthy r g) (hnet : Net
     · exact hNext a j ha hH (h ▸ hseat) h.symm
   refine closeStoredLocks_iff.mpr fun y j hj hy => ?_
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt := Family.evtTime_of hj
+  have hjt := evtTime_of_getElem hj
   obtain ⟨hmem, hpost⟩ := closeLine y j hj hy
   let t := slotStart r (B.slot + 1) + r.1.ΔAC
   have htj : t < evtTime r j := by rw [hjt]; dsimp only [t, Model.Event.time]; linarith only [hΔ]
@@ -294,10 +295,10 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : RunHealthy r g) (hnet : Net
   obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.healthy.awake y t hgt htz hyt))
   have hdl := (List.getElem?_eq_some_iff.mp hd).1
-  have hdt : evtTime r d = t := Family.evtTime_of hd
+  have hdt : evtTime r d = t := evtTime_of_getElem hd
   have hdj : d < j := by
     by_contra! h
-    exact htj.not_ge (hdt ▸ Family.evtTime_le_evtTime hv h hdl)
+    exact htj.not_ge (hdt ▸ evtTime_mono hv h hdl)
   refine close_stored_locks_of_nodesComparable hh.clean hjl hyj hmem fun l hl _ _ => ?_
   refine readerLocks_at_tick_node hv hnc hh.healthy hBH rfl hF hGST hd hj hy hline ?_ l hl
   intro q k hk hq hkind hslot st _ _ hframe hsub

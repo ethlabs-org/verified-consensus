@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Run-level premises of the optimistic window
 
@@ -32,7 +33,7 @@ section Run
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- Events from the cut that ends time `τ` on are later than `τ`. -/
-private theorem evtTime_gt_of_endCut_le' {τ : Time} {j : Nat}
+theorem evtTime_gt_of_endCut_le {τ : Time} {j : Nat}
     (hj : j < r.2.events.length) (h : ((epbsSystem ep V).trace r).endCut τ ≤ j) :
     τ < evtTime r j := by
   by_contra hn
@@ -65,8 +66,8 @@ theorem window_join (hv : (epbsSystem ep V).Valid r) {v : V} {s : Nat} {u : Time
     exact hj
   refine ⟨hJ, fun j hj₁ hj₂ w he => ?_⟩
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hlo := evtTime_gt_of_endCut_le' hjl hj₁
-  rw [Family.evtTime_of he] at hlo
+  have hlo := evtTime_gt_of_endCut_le hjl hj₁
+  rw [evtTime_of_getElem he] at hlo
   have hw : ((w : Time) : WithBot Time) ≤ (localAt ep r v u).node.ac.restartTime :=
     restart_le_atCut r hv v hj₂ he
   have hle := WithBot.coe_le_coe.mp (hw.trans hJ)
@@ -108,7 +109,7 @@ theorem poolAbove_atCut (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
     obtain ⟨ev, hev, hevt⟩ := hev
     have hi' : i' < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
     have htime : r.2.cutTime (i' + 1) = u' := by
-      have := Family.evtTime_of hev
+      have := evtTime_of_getElem hev
       rw [hevt] at this
       exact this
     have hΔ := r.1.ΔAC_pos

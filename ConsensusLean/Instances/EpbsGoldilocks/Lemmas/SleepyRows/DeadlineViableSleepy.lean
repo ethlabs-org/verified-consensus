@@ -41,6 +41,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ExtraOld
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
 
 /-! # Viability at a Sleepy deadline cast
 
@@ -138,29 +142,6 @@ theorem castFrame_parent_viable (hrun : RunSleepy r) {v : V} {j : Nat}
   refine ⟨R₀, parent_mem_viableHeads_of_line hr hG 0 hT hR₀ hX₀ hpar hFR₀
     (by have := ProtocolBlocks.hj_lt_h hr hR₀; omega) fun Y hY hXY => ?_, rfl⟩
   exact (hslot _ ⟨Y, ⟨hY, hFX₀.trans hXY⟩, rfl⟩).trans hXs
-
-/-- Store blocks carry no wire evidence. -/
-private theorem erase_of_tree' {y : V} {i : Nat} {X : Beacon (Fintype.card V)}
-    (hX : X ∈ (Reads.atCut r y i).node.fg.tree) : eraseBlock X = X := by
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp ((Family.store_header_retained r y i X).mp hX)
-  have h := ((Family.headers_iff _).mp (Family.headers_atCut r y i) e he).2.1
-  obtain ⟨⟨_, _, _, _, _, _, ⟨_, _, _, ev⟩⟩, _⟩ := e
-  change ev = [] at h
-  subst h
-  rfl
-
-/-- Run ancestry between PENDING nodes of honest blocks is honest beacon ancestry. -/
-private theorem honest_anc_of_run (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Y Z : Beacon (Fintype.card V)}
-    (hY : Y ∈ HonestBlocks r) (hZ : Z ∈ HonestBlocks r)
-    (h : RunExtends r ⟨Y.root, .pending⟩ ⟨Z.root, .pending⟩) :
-    Goldilocks.Anc (HonestBlocks r) Y Z := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨G, -, hext⟩ := runExtends_iff.mp h
-  obtain ⟨C, hC, hCr, hYC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩) hinj hY hext
-  obtain rfl : C = Z := hinj hC hZ hCr
-  exact hYC
 
 open Goldilocks in
 /-- **Old viable heads at a Sleepy deadline cast** (the first conjunct of `DeadlineViable`): a
@@ -270,8 +251,8 @@ theorem deadline_sharedViable_sleepy (hrun : RunSleepy r)
       · exact run_extends_total hrun.clean (runExtends_trans h₁ h12) h₂
       · exact run_extends_total hrun.clean h₁ (runExtends_trans h₂ h21)
     rcases hrun_cmp with h | h
-    · exact Or.inl (honest_anc_of_run hv hnc hH₁ hH₂ h)
-    · exact Or.inr (honest_anc_of_run hv hnc hH₂ hH₁ h)
+    · exact Or.inl (honest_anc_of_runExtends' hv hnc hH₁ hH₂ h)
+    · exact Or.inr (honest_anc_of_runExtends' hv hnc hH₂ hH₁ h)
   -- the proposer's blocks above the caster's finalized tip are relayed into the call store
   have hrelay : ∀ Z ∈ P.tree, Goldilocks.Anc (HonestBlocks r) S.F Z → Z ∈ S.tree := by
     intro Z hZ hFZ
@@ -310,8 +291,8 @@ theorem deadline_sharedViable_sleepy (hrun : RunSleepy r)
   obtain ⟨X0, hX0, rfl⟩ := hXp
   obtain ⟨X1, hX1, hX1e⟩ := hXq
   have hX1P : X1 = X0 :=
-    ((erase_of_tree' ((fgBeforeCall_tree_bounds (r := r) y j c).2 hX1.1)).symm.trans
-      hX1e).trans (erase_of_tree' hX0.1)
+    ((erase_of_tree ((fgBeforeCall_tree_bounds (r := r) y j c).2 hX1.1)).symm.trans
+      hX1e).trans (erase_of_tree hX0.1)
   subst hX1P
   exact ⟨X1, ProtocolBlocks.isViable_of_relay_targets hrP hrS hcoh hPsub hSsub hC₁ hC₂ hpair
     hrelay hX0 hX1, rfl⟩
@@ -389,9 +370,9 @@ theorem proposal_finalized_viableTree_sleepy (hrun : RunSleepy r)
       · exact run_extends_total hrun.clean hax (runExtends_trans hFx' h21)
     rcases hcmp with h | h
     · exact Or.inl (ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
-        (honest_anc_of_run hv hnc (hsub hE) (hsub hF) h) hF)
+        (honest_anc_of_runExtends' hv hnc (hsub hE) (hsub hF) h) hF)
     · exact Or.inr (ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
-        (honest_anc_of_run hv hnc (hsub hF) (hsub hE) h) hE)
+        (honest_anc_of_runExtends' hv hnc (hsub hF) (hsub hE) h) hE)
   obtain ⟨-, -, W, hW, hWv, hFW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
       hG 0 (Pb := st.F)
     hT hF .refl .refl (by have := ProtocolBlocks.hj_lt_h hr hF; omega)
@@ -421,7 +402,7 @@ theorem deadline_proposer_tip_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames 
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   have hV := proposal_read_walk_parent_viable_of_F hrun.clean hB (by omega)
     (proposal_finalized_viableTree_sleepy hrun hfr hsafe hB hhold)
@@ -458,7 +439,7 @@ theorem deadline_proposal_viableHead (hrun : RunSleepy r) {i : Nat}
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
   have hPcut : HonestCut r (r.2.key B.proposer) (i + 1) :=
@@ -511,7 +492,7 @@ theorem deadlineViable_sleepy
     (r.2.faultyAt_mono (show evtTime r i ≤ evtTime r i + r.1.ΔAC by linarith [r.1.ΔAC_pos]) hf)
   have hgb := genesis_le_store hv ⟨hil, hvh⟩ (proposal_held_after hv hrun.1.2
     ⟨hB, by change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-            rw [← Proposed.evtTime_eq hB]; exact hhold⟩ (Proposed.slot_pos hB))
+            rw [← proposed_time hB]; exact hhold⟩ (Proposed.slot_pos hB))
   refine ⟨fun X hX _ hXq => deadline_sharedViable_sleepy hrun hsvc hsafe hB hk hhold hp hpk hq hh
     hsl ht hy X hX hXq, castFrame_parent_viable hrun hjl (hct ▸ hy) hq hh hmem hsl.le hPj hgb,
     deadline_proposer_tip_sleepy hrun hfr hsafe hB hk hhold hp hpk,

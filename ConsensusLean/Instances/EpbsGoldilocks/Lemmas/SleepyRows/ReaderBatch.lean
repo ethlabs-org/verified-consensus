@@ -22,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Votes
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The reader's regular update reads a strict honest majority
 
@@ -138,7 +139,7 @@ theorem honestLogHead_of_emitted (hv : (epbsSystem ep V).Valid r)
   obtain ⟨e0, hev, het⟩ := cast_event r hv hq hqa
   obtain ⟨qi, hqi⟩ := List.mem_iff_getElem?.mp he
   refine honestLogHead_iff.mpr ⟨r.2.key a.signer, j, qi, e, ℓ, ?_, hqi, hℓ, em, hem, hm⟩
-  rw [Family.evtTime_of hev, het]
+  rw [evtTime_of_getElem hev, het]
   exact hhon
 
 /-- `a` is recorded as emitted by an honest tally. -/
@@ -176,7 +177,7 @@ theorem update_deadline_le (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat} 
   have hrst : ∀ i' ≤ i, RestartAt r y i' → evtTime r i' ≤ 4 * r.1.ΔAC * m := by
     intro i' hi' hR
     have hiu : evtTime r i' ≤ u := by
-      have := Family.evtTime_le_evtTime hv (hi'.trans hi) hkl
+      have := evtTime_mono hv (hi'.trans hi) hkl
       linarith
     have := ready_restart_le hv hy hR hiu
     have h2 : max 0 (u - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * m :=
@@ -249,7 +250,7 @@ theorem emitted_target_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.
     refine ⟨T, hTH, hTr, store_tree_mono_le (Nat.zero_le k) hkl.le h0', 0, by linarith,
       Family.blocks_persist hv y (Nat.zero_le k) ht⟩
   obtain ⟨hacc, -⟩ := Family.new_block hv x hn h1
-  have hij : evtTime r i ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
   have hi0 : 0 ≤ evtTime r i := hl.cutTime_mono 0 (i + 1) (Nat.zero_le _)
     (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hi) hjl))
@@ -329,7 +330,7 @@ theorem emitted_envelope_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r 
   have hDT : eraseBlock D = T := honestBlocks_root_inj hclean hD'.1 hTH (hB'r.trans hTr.symm)
   rw [hDT] at hPb
   obtain ⟨i, hi, hs⟩ := Family.envelope_admitted hv x hP
-  have hij : evtTime r i ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
   have hi0 : 0 ≤ evtTime r i := hl.cutTime_mono 0 (i + 1) (Nat.zero_le _)
     (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hi) hjl))

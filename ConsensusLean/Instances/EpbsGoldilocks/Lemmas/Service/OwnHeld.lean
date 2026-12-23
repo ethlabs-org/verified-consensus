@@ -22,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -44,16 +45,6 @@ open Family Wire
 namespace CallLog
 
 variable {ep : EpbsParams} {p : Model.Public}
-
-private theorem nodeOnBlock_logs' {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
-    (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
-    (hs : ¬ sp.toParams.slotOf t < B.slot) :
-    ∃ acc, Goldilocks.Cut.fg (.block B acc) ∈ (Goldilocks.Node.onBlock k st t B).2 := by
-  unfold Goldilocks.Node.onBlock
-  simp only [hs, ↓reduceIte]
-  split
-  · exact ⟨false, List.mem_singleton_self _⟩
-  · exact ⟨true, List.mem_cons_self⟩
 
 open Classical in
 /-- **The own ingest of a proposal makes a block call**, unless the block's root is already
@@ -162,7 +153,7 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
   split
   · have hslot : ¬ (params L).toParams.slotOf L.time < it.slot := by
       change ¬ (params L).slot L.time < it.slot; omega
-    obtain ⟨acc, hacc⟩ := nodeOnBlock_logs' (sp := params L) L.key _ L.time
+    obtain ⟨acc, hacc⟩ := nodeOnBlock_logs (sp := params L) L.key _ L.time
       (it.beacon ep.genesisRoot dg L.key) hslot
     split
     · exact ⟨_, List.mem_map_of_mem hacc, acc, rfl⟩

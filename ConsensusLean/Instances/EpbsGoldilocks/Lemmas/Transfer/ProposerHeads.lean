@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -32,7 +33,7 @@ theorem admissionSync_of_headRelayAt {V : Type} [Fintype V] [DecidableEq V]
   have hit : evtTime r i = t := by
     have he := (show r.2.events[i]? = some (.tick y (slotStart r Q.slot)) from hQ.1)
     rw [hs] at he
-    exact Family.evtTime_of he
+    exact evtTime_of_getElem he
   have hΔ := r.1.ΔAC_pos
   have h0 : 0 ≤ t := by dsimp [t, slotStart]; positivity
   have ht : t = slotStart r s + 4 * r.1.ΔAC := by
@@ -52,7 +53,7 @@ theorem admissionSync_of_headRelayAt {V : Type} [Fintype V] [DecidableEq V]
   intro x j hj a u ha has hu hx
   obtain ⟨l, hl, hsend, hlu⟩ := pool_head_admitted hv ha
   have hln : l < r.2.events.length := hl.trans_le hj
-  have hl0 : 0 ≤ evtTime r l := (Family.evtTime_of (List.getElem?_eq_getElem hln)).symm ▸
+  have hl0 : 0 ≤ evtTime r l := (evtTime_of_getElem (List.getElem?_eq_getElem hln)).symm ▸
     (hv.in_horizon _ (List.getElem_mem hln)).1
   have hT : max (max (evtTime r l) g) (4 * r.1.ΔAC * a.slot) + r.1.ΔAC ≤ t := by
     rw [hlu, has, ht]

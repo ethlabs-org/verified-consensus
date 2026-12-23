@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -78,7 +79,7 @@ theorem outage_interior_slow_writer_compatible
   -- the outage window end bounds every row read up to the writer
   have hiz : ∀ j ≤ i, evtTime r j ≤ outageWinEnd sp b₁ r.2.horizon := by
     intro j hj
-    have hji := Family.evtTime_le_evtTime hv hj hil
+    have hji := evtTime_mono hv hj hil
     have hth : t ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? hev)).2
     rw [hti] at hji
     rw [outageWinEnd_eq]

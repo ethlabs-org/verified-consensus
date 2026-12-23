@@ -75,42 +75,6 @@ private theorem cast_facts (hv : (epbsSystem ep V).Valid r) {a : HeadVote (Finty
   simp only [evtTime, Model.Run.cutTime, List.getElem?_eq_getElem hjl]
   exact ((show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)).2
 
-private theorem views_held_pooled' {a : HeadVote (Fintype.card V)} {j : Nat}
-    {q : Tally (Fintype.card V)} {A : State (Fintype.card V)}
-    (hA : CastState r (r.2.key a.signer) j q a A) {c : HeadVote (Fintype.card V)}
-    (hc : c ∈ (AC.views (params (Reads.atCut r (r.2.key a.signer) j)) A q.frame q.time
-      false).held) :
-    c.slot = a.slot - 1 ∧
-      ∃ c₀ u, (c₀, u) ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.ac.heads ∧
-      c₀.signer = c.signer ∧ c₀.slot = c.slot ∧ (c₀ ≠ c → ∃ c₁ u₁,
-        (c₁, u₁) ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.ac.heads ∧ c₁ ≠ c₀ ∧
-        c₁.signer = c.signer ∧ c₁.slot = c.slot) := by
-  obtain ⟨-, -, has, -, -, -, -, hAH, -⟩ := castState_iff.mp hA
-  obtain ⟨hs, hsrc⟩ := views_held_slot hc
-  refine ⟨has ▸ hs, ?_⟩
-  rcases hsrc with ⟨u, hu⟩ | hcnt | ⟨x, hx, y, hy, hxy, hxs, hys, hxk, hyk⟩
-  · exact ⟨c, u, hAH hu, rfl, rfl, fun h => (h rfl).elim⟩
-  · obtain ⟨⟨c', u⟩, hu, rfl⟩ := List.mem_map.mp hcnt
-    exact ⟨c', u, hAH hu, rfl, rfl, fun h => (h rfl).elim⟩
-  · obtain ⟨⟨x', ux⟩, hux, rfl⟩ := List.mem_map.mp hx
-    obtain ⟨⟨y', uy⟩, huy, rfl⟩ := List.mem_map.mp hy
-    exact ⟨x', ux, hAH hux, hxk, hxs, fun _ => ⟨y', uy, hAH huy, fun h => hxy h.symm, hyk, hys⟩⟩
-
-private theorem quorum_count' {N C : Nat} (sel S Fs bad : Finset (Fin N)) (hsel : sel.card = C)
-    (hS : S ⊆ sel) (hq : 3 * C ≤ 4 * S.card) (hF : 2 * Fs.card < C)
-    (hbad : ∀ k ∈ bad, (k ∈ sel ∧ k ∉ S) ∨ (k ∈ S ∧ k ∈ Fs)) :
-    bad.card < S.card ∧ C ≤ 2 * S.card := by
-  have h1 : bad ⊆ (sel \ S) ∪ (S ∩ Fs) := fun k hk => by
-    rcases hbad k hk with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨h1, h2⟩)
-    · exact Finset.mem_union_right _ (Finset.mem_inter.mpr ⟨h1, h2⟩)
-  have := Finset.card_le_card h1
-  have := Finset.card_union_le (sel \ S) (S ∩ Fs)
-  have := Finset.card_sdiff_of_subset hS
-  have := Finset.card_le_card (Finset.inter_subset_right (s₁ := S) (s₂ := Fs))
-  have := Finset.card_le_card hS
-  omega
-
 /-- A held ballot of the cast's views whose seat is honest at the cast was emitted. -/
 private theorem views_held_emitted' (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
@@ -121,7 +85,7 @@ private theorem views_held_emitted' (hv : (epbsSystem ep V).Valid r)
     ∃ jc, EmittedAt r c jc := by
   have hjl : j < r.2.events.length := emittedAt_lt_length hv ha
   have once := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)
-  obtain ⟨-, c₀, u, hu, hk₀, hs₀, hpair⟩ := views_held_pooled' hA hc
+  obtain ⟨-, c₀, u, hu, hk₀, hs₀, hpair⟩ := views_held_pooled hA hc
   obtain ⟨j₀, -, he₀⟩ := pool_ballot_emitted hv (i := j + 1) hjl hu (by rw [hk₀]; exact honest)
   by_cases h : c₀ = c
   · exact ⟨j₀, h ▸ he₀⟩
@@ -142,8 +106,8 @@ private theorem views_cast_unique (hv : (epbsSystem ep V).Valid r)
     (hck : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1))) : c' = c := by
   obtain ⟨jc, hec⟩ := views_held_emitted' hv ha hA hc hck
   obtain ⟨jc', hec'⟩ := views_held_emitted' hv ha hA hc' (hk ▸ hck)
-  obtain ⟨hs, -⟩ := views_held_pooled' hA hc
-  obtain ⟨hs', -⟩ := views_held_pooled' hA hc'
+  obtain ⟨hs, -⟩ := views_held_pooled hA hc
+  obtain ⟨hs', -⟩ := views_held_pooled hA hc'
   exact (honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)) c' c jc' jc hec' hec hk
     (hs'.trans hs.symm)
 
@@ -384,16 +348,6 @@ private theorem committee_half_update (hrun : RunSleepy r) (y : V) (m : Nat)
     rw [hK, Finset.card_map, h, min_comm]
   omega
 
-/-- The tip of an extension in a frame is in the frame when its ancestor is. -/
-private theorem extends_tip_mem' {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y)
-    (hx : ∃ X ∈ Φ.tree, X.root = x.root) : ∃ Y ∈ Φ.tree, Y.root = y.root := by
-  induction h with
-  | refl => exact hx
-  | tail _ e _ =>
-    obtain ⟨B, hB, -, h | ⟨-, C, hC, hCr, -⟩⟩ := e
-    · exact ⟨B, hB, h.2.1.symm⟩
-    · exact ⟨C, hC, hCr⟩
-
 /-- **An optimistic confirmation covers its ancestors at a later cast**, in a Sleepy run. Let an
 honest optimistic read `q'` of slot `a.slot - 1` (at event `j'`, its reader honest at the next
 cut) select `x`, with `y ⪯ x`, `P` an honest block at `y`'s root and its erasure `b` in the cast
@@ -453,7 +407,7 @@ theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefor
         runExtends_trans hyx (runExtends_of_tally hv hj'l hv₀ hq' (hsupp c hcm).2)
       exact ⟨hck ▸ hp, Or.inr ⟨c, hh, hck, hsu,
         runExtends_in_cast hv hnc hq hqa hjl1 hvh hyc ⟨b, hb, hbr.trans hPr⟩
-          (extends_tip_mem' hext ⟨b, hb, rfl⟩)⟩⟩
+          (extends_tip_mem hext ⟨b, hb, rfl⟩)⟩⟩
     · exact ⟨hck ▸ hp, Or.inl (hck ▸ heq)⟩
   -- the counts
   have hSsel : S ⊆ r.2.sel (.c1 (a.slot - 1)) :=
@@ -496,7 +450,7 @@ theorem optimistic_cast_cover_sleepy (hrun : RunSleepy r) (hsvc : ACServiceBefor
       exact hne (views_cast_unique hv ha hA hcm hcm' (hck'.trans hck.symm)
         (by rw [hck]; exact hkh)).symm
     · exact Or.inl ⟨hks, hkS⟩
-  obtain ⟨hlt, hle⟩ := quorum_count' _ _ _ _ hcard hSsel hquo' hFs hbad
+  obtain ⟨hlt, hle⟩ := quorum_count _ _ _ _ hcard hSsel hquo' hFs hbad
   exact ⟨S, hle, cover, hlt⟩
 
 /-- **The cover from a logged optimistic confirmation before the next slot.** As

@@ -142,7 +142,7 @@ private theorem envelope_of_full_tip (r : (epbsSystem ep V).Run) (v : V) (i : Na
     obtain rfl := Option.some.inj (hDs.symm.trans hB)
     exact full_parent_envelope_atCut r v i hB hC.1 hbind
 
-private theorem out_confirmed_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
+theorem out_confirmed_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
     Family.out (Reads.atCut r v i) .confirmed =
       ((Family.chain (Reads.atCut r v i) .confirmed).flatMap canonicalTxs).eraseDups := by
   apply out_eq_canonical r v i .confirmed (confirmedReadAtCut r v i) rfl

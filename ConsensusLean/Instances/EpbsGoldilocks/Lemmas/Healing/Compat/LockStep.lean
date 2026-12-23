@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # One AC call's fast locks (one frame)
 
@@ -143,7 +144,7 @@ private theorem down_of_live {A : State sp.n} {l : Lock} (hl : l ∈ AC.live sp 
 /-- **The optimistic step.** Its new lock counts the actual signers of its selection, three
 quarters of the committee, each with a held ballot of the slot extending the selection. -/
 theorem lockStep_optimistic (A : State sp.n) : LockStep Φ t A (AC.optimistic sp A Φ t) := by
-  have hh : (AC.optimistic sp A Φ t).heads = A.heads := AC.optimistic_pool
+  have hh : (AC.optimistic sp A Φ t).heads = A.heads := AC.optimistic_heads _ _ _ _
   refine ⟨hh ▸ fun _ h => h, fun l hl hf => ?_⟩
   rcases AC.optimistic_locks hl with h | h | ⟨hs, hx⟩
   · exact Or.inl ⟨l, h, hf, rfl, .refl⟩
@@ -369,7 +370,7 @@ theorem step_heads_stamp (A : State sp.n) (Ψ : Frame sp.n) (self : Fin sp.n)
     · exact Or.inl he
     split at he
     · exact Or.inl (hH ▸ he)
-    · rw [AC.optimistic_pool] at he
+    · rw [AC.optimistic_heads _ _ _ _] at he
       rcases recv _ _ e he with h | h
       · exact Or.inl (hH ▸ h)
       · exact Or.inr h
@@ -412,7 +413,7 @@ theorem step_heads_stamp (A : State sp.n) (Ψ : Frame sp.n) (self : Fin sp.n)
     intro e he
     rcases tryH (AC.optimistic sp (AC.receive sp (eraseState A) t m) (eraseFrame Ψ) t) e he
       with h | h
-    · rw [AC.optimistic_pool] at h
+    · rw [AC.optimistic_heads _ _ _ _] at h
       exact recv _ _ e h |>.imp (fun h => h) id
     · exact Or.inr h
   | block B =>
@@ -422,7 +423,7 @@ theorem step_heads_stamp (A : State sp.n) (Ψ : Frame sp.n) (self : Fin sp.n)
           e ∈ A.heads ∨ e.2 = t := by
       intro U hU e he
       rcases tryH _ e he with h | h
-      · rw [AC.optimistic_pool, hU] at h
+      · rw [AC.optimistic_heads _ _ _ _, hU] at h
         exact Or.inl h
       · exact Or.inr h
     exact key _ (by split <;> rfl) e he

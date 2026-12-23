@@ -11,6 +11,7 @@ import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.SysLog
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Agreement at a HEAD cast -/
 
@@ -335,64 +336,6 @@ theorem splitCount_toward_binding (P Y : State sp.n) (Φ Ψ : Frame sp.n) (s : N
   · simpa only [hb, decide_true] using h.1
   · simpa only [hb, decide_false] using h.2
 
-private theorem mem_read_held {α : Type} {pool : Pool n α} {s : Nat}
-    {cut : Goldilocks.AC.ETime} {stamp : Ballot n α → Goldilocks.AC.ETime} {v : Ballot n α} :
-    v ∈ (pool.read s cut stamp).held ↔ ∃ u, (v,u) ∈ pool ∧ v.slot = s ∧
-      Goldilocks.AC.ETime.of u < cut := by
-  classical
-  unfold Pool.read
-  simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
-  constructor
-  · rintro ⟨⟨b,u⟩,⟨hm,hs,hu⟩,rfl⟩
-    exact ⟨u,hm,hs,hu⟩
-  · rintro ⟨u,hm,hs,hu⟩
-    exact ⟨(v,u),⟨hm,hs,hu⟩,rfl⟩
-
-private theorem mem_read_support {α : Type} {pool : Pool n α} {s : Nat}
-    {cut : Goldilocks.AC.ETime} {stamp : Ballot n α → Goldilocks.AC.ETime} {v : Ballot n α} :
-    v ∈ (pool.read s cut stamp).support ↔ v ∈ (pool.read s cut stamp).held ∧ stamp v < cut := by
-  classical
-  exact Finset.mem_filter
-
-private theorem stamp_lt_iff {α : Type} {entries : List (α × Time)} {ok : α → Prop}
-    {cut : Goldilocks.AC.ETime} :
-    State.stamp entries ok < cut ↔ ∃ e ∈ entries, ok e.1 ∧ Goldilocks.AC.ETime.of e.2 < cut := by
-  classical
-  have fold (u : Goldilocks.AC.ETime) :
-      entries.foldl (fun u e => if ok e.1 then min u (Goldilocks.AC.ETime.of e.2) else u) u < cut ↔
-        u < cut ∨ ∃ e ∈ entries, ok e.1 ∧ Goldilocks.AC.ETime.of e.2 < cut := by
-    induction entries generalizing u with
-    | nil => simp
-    | cons e es ih =>
-      simp only [List.foldl_cons, ih, List.mem_cons, exists_eq_or_imp]
-      by_cases h : ok e.1
-      · simp [h, min_lt_iff, or_assoc]
-      · simp [h]
-  simpa only [State.stamp, not_top_lt, false_or] using fold ⊤
-
-private theorem headStamp_lt_iff {A : State n} {Φ : Frame n} {v : HeadVote n}
-    {cut : Goldilocks.AC.ETime} : A.headStamp Φ v < cut ↔
-    (∃ B ∈ Φ.tree, B.root = v.target.root ∧ B.slot ≤ v.slot ∧
-      (B.slot = v.slot → v.target.status = .pending)) ∧
-    (∃ B u, (B,u) ∈ A.blocks ∧ B.root = v.target.root ∧ Goldilocks.AC.ETime.of u < cut) ∧
-    (v.target.status = .full → ∃ E u, (E,u) ∈ A.envelopes ∧ Goldilocks.AC.ETime.of u < cut ∧
-      ∃ B w, (B,w) ∈ A.blocks ∧ B.root = v.target.root ∧ E.Binds B id) := by
-  classical
-  unfold State.headStamp State.targetStamp
-  split
-  · rename_i h
-    rw [and_iff_right h]
-    split_ifs with hs
-    · simp only [hs, max_lt_iff, stamp_lt_iff, true_implies, Prod.exists]
-      constructor
-      · rintro ⟨hb,E,u,he,hBind,hcut⟩
-        exact ⟨hb,E,u,he,hcut,hBind⟩
-      · rintro ⟨hb,E,u,he,hcut,hBind⟩
-        exact ⟨hb,E,u,he,hBind,hcut⟩
-    · simp only [hs, stamp_lt_iff, false_implies, and_true, Prod.exists]
-  · rename_i h
-    simp only [not_top_lt, h, false_and]
-
 /-- Admission synchrony supplies every frozen signer, and replaces a missing individual
 ballot only when the proposer has evidence of equivocation. -/
 theorem admissionSync_frozen {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
@@ -406,7 +349,7 @@ theorem admissionSync_frozen {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPa
     (hv : v ∈ ((pool A).read s (Goldilocks.AC.ETime.of (4 * r.1.ΔAC * s + 3 * r.1.ΔAC))
       stamp).held) : v ∈ d.held ∨ 1 < (d.held.filter fun b => b.signer = v.signer).card := by
   classical
-  obtain ⟨u,hu,hs,hcut⟩ := mem_read_held.mp hv
+  obtain ⟨u,hu,hs,hcut⟩ := AC.mem_read_held.mp hv
   have hu' : u < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
     unfold Goldilocks.AC.ETime.of at hcut
     exact WithTop.coe_lt_coe.mp (WithBot.coe_lt_coe.mp hcut)
@@ -428,8 +371,8 @@ theorem tally_proposer_support (A : State sp.n) {q : Tally sp.n}
   rw [walkInput_views sp A h] at hv
   have hv : v ∈ (A.headView q.frame s ⊤).support := by
     simpa [AC.views, hs] using hv
-  obtain ⟨u,_,hslot,_⟩ := mem_read_held.mp (mem_read_support.mp hv).1
-  obtain ⟨B,hB,hr,hBs,_⟩ := (headStamp_lt_iff.mp (mem_read_support.mp hv).2).1
+  obtain ⟨u,_,hslot,_⟩ := AC.mem_read_held.mp (AC.mem_read_support.mp hv).1
+  obtain ⟨B,hB,hr,hBs,_⟩ := (AC.headStamp_lt_iff.mp (AC.mem_read_support.mp hv).2).1
   exact ⟨B,hB,hr,hBs.trans hslot.le⟩
 
 section Run

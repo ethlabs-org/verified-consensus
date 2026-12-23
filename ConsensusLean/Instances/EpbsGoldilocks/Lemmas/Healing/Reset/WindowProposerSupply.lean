@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerSeat
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -121,7 +122,7 @@ theorem windowProposerCoverSupply_of_ballotAncestry {g b : Time} {s₀ N M : Nat
   let sk := (Family.params (Reads.atCut r w k)).slot (evtTime r k)
   have hj0 : 0 ≤ evtTime r j := by
     have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
-    rw [Family.evtTime_of (List.getElem?_eq_getElem hj)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hj)]
     exact (hv.in_horizon _ (List.getElem_mem hj)).1
   have hsj : s₀ ≤ sj := by
     exact_mod_cast (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j)) hj0 s₀).mp

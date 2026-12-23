@@ -26,6 +26,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The deadline replay's older-split readiness on the Sleepy path (R6)
 
@@ -47,25 +48,6 @@ namespace Consensus.EpbsGoldilocks
 open Family Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- A ballot of the predecessor slot stamped in the pool before the freeze is held by the voter
-views, whatever its target: `Pool.read` filters by slot and stamp only. -/
-private theorem views_held_of_pool {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {t : Time} {c : HeadVote sp.n} (hs0 : sp.slot t ≠ 0)
-    (hs : c.slot = sp.slot t - 1)
-    (hVote : ∃ u < Goldilocks.AC.freeze sp (sp.slot t), (c, u) ∈ A.heads) :
-    c ∈ (AC.views sp A Φ t false).held := by
-  classical
-  obtain ⟨u, hu, hc⟩ := hVote
-  have hheld : c ∈ (A.headView Φ (sp.slot t - 1)
-      (Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (sp.slot t)))).held := by
-    unfold State.headView Pool.read
-    simp only [List.mem_toFinset, List.mem_map, List.mem_filter]
-    exact ⟨(c, u), ⟨hc, decide_eq_true
-      ⟨hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr hu)⟩⟩, rfl⟩
-  unfold AC.views
-  simp only [hs0, ↓reduceDIte, ↓reduceIte, Bool.false_eq_true]
-  exact (AC.merge_base _ _ _ _ _).1 hheld
 
 open Classical in
 /-- **The held honest majority of a successor voter view.** The recorded successor voter view
@@ -139,7 +121,7 @@ theorem deadlineView_certificate_emitted (hv : (epbsSystem ep V).Valid r)
       change a.slot = (Family.params (Reads.atCut r (r.2.key c.signer) j)).slot q.time - 1
       omega
     rw [hview]
-    refine ⟨views_held_of_pool (by omega) hslot' ⟨u, of_decide_eq_true huf, huW⟩,
+    refine ⟨views_held_of_frozen (by omega) hslot' ⟨u, of_decide_eq_true huf, huW⟩,
       fun b hb hk => ?_⟩
     obtain ⟨hbslot, hbcount⟩ := AC.views_held_counts hb
     obtain ⟨_, _, k, _, hbk⟩ := nextSlot_counted_head hv hj hW (hk ▸ hah') hbcount
@@ -172,9 +154,6 @@ private theorem tally_block_honest' (hv : (epbsSystem ep V).Valid r)
   obtain ⟨-, hsub⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) y i hi q hq
   obtain ⟨X₀, hX₀, rfl⟩ := hsub hX
   exact ⟨X₀, hX₀, store_subset_honestBlocks hv (Nat.succ_le_of_lt hi) hy hX₀, rfl⟩
-
-private theorem readyPayload_erase' {n : Nat} {B : Beacon n} {s t : Envelope n → Prop} :
-    ReadyPayload (eraseBlock B) s t id ↔ ReadyPayload B s t id := Iff.rfl
 
 open Classical in
 /-- **R6 of the Sleepy deadline replay.** For every ready, held proposal `B` of a Sleepy run served
@@ -276,14 +255,14 @@ theorem deadlineOlderReady_sleepy :
   have hil := (List.getElem?_eq_some_iff.mp hQP.1).1
   have hi : r.2.events[i]? = some (.tick (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))) := by
     rw [← hk]; exact hQP.1
-  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := Family.evtTime_of hi
+  have hit : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := evtTime_of_getElem hi
   have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := hready.2.2.1
   obtain ⟨idx, en, hen, hpe⟩ := (mem_talliesAt_iff hv).mp hp
   obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac hen hpe
   have hrs : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l →
       evtTime r l ≤ 4 * r.1.ΔAC * k + r.1.ΔAC := by
     intro l hl hR
-    have hli : evtTime r l ≤ evtTime r i := Family.evtTime_le_evtTime hv hl hil
+    have hli : evtTime r l ≤ evtTime r i := evtTime_mono hv hl hil
     have := ready_restart_le hv hready hR hli
     rw [hit] at this
     refine this.trans (max_le (by linarith) ?_)
@@ -296,7 +275,7 @@ theorem deadlineOlderReady_sleepy :
     · rw [hc, hit, hcast]
       exact max_le (by linarith) (by linarith)
     · rw [hit, hcast]; linarith
-  exact readyPayload_erase'.mpr (proposalRead_ready_sharp_of_service hv (relayed_of_valid hv).1
+  exact readyPayload_erase_iff.mpr (proposalRead_ready_sharp_of_service hv (relayed_of_valid hv).1
     hsvc hQP hk
     hyi ⟨idx, en, ℓ, hen, hℓ⟩ hk0 (by linarith) (by rw [hcast]; linarith) hrs hAwake hsample)
 

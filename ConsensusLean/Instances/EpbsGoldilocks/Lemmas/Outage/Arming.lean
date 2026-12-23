@@ -42,6 +42,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 set_option linter.style.longFile 2200
 
@@ -795,7 +796,7 @@ theorem outage_saved_row_logged (hv : (epbsSystem ep V).Valid r)
         (eraseFrame ℓ.frame) g q).saved := by
   intro sp hhor hσ hs₀ hs₁ hq₀ hq₁ awake honest g
   obtain ⟨hσq, hq, hw, hpre, hbefore⟩ := outage_saved_row_window hout hn hhor hσ hs₀ hs₁ hq₀ hq₁
-  have hg : g < evtTime r j := (Family.evtTime_of he).symm ▸ hbefore
+  have hg : g < evtTime r j := (evtTime_of_getElem he).symm ▸ hbefore
   have hwg : sp.ts q ≤ g := le_add_of_nonneg_right (by have := r.1.ΔAC_pos; positivity)
   obtain ⟨i, e, ℓ, _, ht, hi, hl, hc, _, _, _, hlocks, hsaved, hhead, henv, _, _, _, hframe⟩ :=
     regular_gate_logged hv q le_rfl (hpre.trans hhor)
@@ -1075,7 +1076,7 @@ theorem restored_regular_deadline (hv : (epbsSystem ep V).Valid r)
         (lt_of_le_of_ne hkj hne)
       rw [(List.getElem?_eq_some_iff.mp hw).2, (List.getElem?_eq_some_iff.mp he).2] at hsort
       have hwt : w ≤ a + 6 * r.1.ΔAC := hsort.elim LT.lt.le (fun h => h.1.le)
-      rw [Family.evtTime_of hw]
+      rw [evtTime_of_getElem hw]
       change w ≤ a
       by_contra! hwa
       have hpred : a ≤ w - 1 := by unfold Time at *; omega
@@ -1384,11 +1385,11 @@ theorem full_source_of_ready
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   obtain ⟨P, held, hb, u, hu⟩ := ready
   obtain ⟨j, hji, hs⟩ := Family.envelope_admitted hv x held
-  have hjle := Family.evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hji) hi
+  have hjle := evtTime_mono hv (Nat.lt_succ_iff.mp hji) hi
   have hj : j < r.2.events.length := hji.trans_le hi
   have hev := List.getElem?_eq_getElem hj
   have hj0 := (hv.in_horizon _ (List.mem_of_getElem? hev)).1
-  rw [← Family.evtTime_of hev] at hj0
+  rw [← evtTime_of_getElem hev] at hj0
   have hu' : (payloadId C, u) ∈ Reads.samples (Reads.atCut r x (i + 1)).node.ac := by
     rw [payloadId_of_binds hb, envelopePayload_eq]
     exact hu
@@ -1497,7 +1498,7 @@ theorem full_source_of_supporting_head
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hnonneg : 0 ≤ evtTime r i := hl.cutTime_mono 0 (i + 1) (Nat.zero_le _) hlen
   have hbefore : ∀ k < i + 1, evtTime r k ≤ evtTime r i :=
-    fun k hk => Family.evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hk) hi
+    fun k hk => evtTime_mono hv (Nat.lt_succ_iff.mp hk) hi
   by_cases heq : v.target = ⟨C.root, .full⟩
   · have hs : v.target.status = .full := congrArg Node.status heq
     obtain ⟨B, hB, htarget, -⟩ := tryHead_full_source _ A Φ _ self e he hvote hs
@@ -1614,7 +1615,7 @@ theorem full_source_of_run_ancestor
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   exact full_source_of_strict_ancestor hv clean hlen
     (hl.cutTime_mono 0 (i + 1) (Nat.zero_le _) hlen) hx
-    (fun k hk => Family.evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hk) hi) hiT hT
+    (fun k hk => evtTime_mono hv (Nat.lt_succ_iff.mp hk) hi) hiT hT
     hC (fun _ h => h) (run_extends_in_heldTree hv clean ⟨hlen, hx⟩ hpath htip) hne
 
 private theorem head_target_in_frame {sp : Goldilocks.AC.ACParams} {A : State sp.n}
@@ -1673,11 +1674,11 @@ theorem head_tally_target_source (hv : (epbsSystem ep V).Valid r)
   rcases Family.tree_first x hB with hg | ⟨k, hk, hnot, hnew⟩
   · exact Or.inl hg
   have hki : k ≤ i := Nat.le_of_lt_succ hk
-  have hle := Family.evtTime_le_evtTime hv hki hi
+  have hle := evtTime_mono hv hki hi
   obtain ⟨haccept, _⟩ := Family.new_block hv x hnot hnew
   have he : r.2.events[k]? = some r.2.events[k] := List.getElem?_eq_some_iff.mpr ⟨haccept.1, rfl⟩
   exact Or.inr ⟨k, hki, fun hf => hx (r.2.point.faultyAt_mono hle hf), haccept,
-    (Family.evtTime_of he).symm ▸ (hv.in_horizon _ (List.mem_of_getElem? he)).1, hle⟩
+    (evtTime_of_getElem he).symm ▸ (hv.in_horizon _ (List.mem_of_getElem? he)).1, hle⟩
 
 /-- Source a FULL ancestor from an actual sender tally. The sender's next cut
 retains both the tally frame and the input to the HEAD readiness check. -/
@@ -2018,7 +2019,7 @@ theorem regular_gate_cover_or_result_of_holder_casts
       exact ⟨v, hsign, hsup, hline⟩
   obtain ⟨i', v', q, hv'k, hv's, hq, hqv, ho, hiT, _, _, _⟩ := casts v.signer hvH
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqv
-  have hv' := emittedAt_iff.mpr ⟨q, hq, hqv, (Family.evtTime_of hev).trans het ▸ ho⟩
+  have hv' := emittedAt_iff.mpr ⟨q, hq, hqv, (evtTime_of_getElem hev).trans het ▸ ho⟩
   have hsame := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)
     v v' i i' hEm hv' hv'k.symm (hvs.trans hv's.symm)
   exact Or.inr ⟨x, candidate, hx, hax, v', i', hv', hiT, hsame ▸ hxv⟩
@@ -2070,7 +2071,7 @@ theorem restored_gate_cover_or_result_of_holder_casts
   have hct : c ≤ t := by dsimp [c, t]; linarith
   have hc : 0 < c := by dsimp [c]; linarith
   have haw' := haw t (by dsimp [t]; linarith) le_rfl
-  have htime := Family.evtTime_of he
+  have htime := evtTime_of_getElem he
   have hd {sent : Time} (ht : sent ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) :=
     restored_regular_deadline hv he haw hrestore ht
   have hFrame : ℓ.frame = Goldilocks.Node.frame (Reads.atCut r y j).node := by
@@ -2120,7 +2121,7 @@ theorem restored_gate_cover_or_result_of_holder_casts
     have ht : v.target = ⟨B.root, .full⟩ := by rw [hBr, ← hf]
     obtain ⟨ev, hev, _⟩ := cast_event r hv hq hvq
     have hih : evtTime r i ≤ r.2.horizon :=
-      (Family.evtTime_of hev).trans_le (hv.in_horizon _ (List.mem_of_getElem? hev)).2
+      (evtTime_of_getElem hev).trans_le (hv.in_horizon _ (List.mem_of_getElem? hev)).2
     obtain ⟨P, m, hp, _, hm, hP, _, hmi⟩ :=
       full_source_of_head_tally hv clean hq hvq hx le_rfl hih hB (ht ▸ .refl)
     exact ⟨_, m, P, hp, hm, hP, hd (hmi.trans hi)⟩

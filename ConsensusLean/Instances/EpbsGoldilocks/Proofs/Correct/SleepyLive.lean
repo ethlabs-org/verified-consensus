@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # Sleepy transaction liveness
 
@@ -133,7 +134,7 @@ theorem txLive_of_runSleepy (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep
     · exact h
   have hmem := submitted_mem_mempool hsl hsub hts hrd
   obtain ⟨j, B, hB, hBk, hBs, hBin⟩ := ready_proposer_proposes hv hpos hk hrd
-  have hte : evtTime r j = 4 * r.1.ΔAC * s := by rw [hB.evtTime_eq, hBs]
+  have hte : evtTime r j = 4 * r.1.ΔAC * s := by rw [proposed_time hB, hBs]
   have hvu : ReadyRead ep r v u := ⟨by linarith, huh, hready⟩
   have hinc := heldProposalCoverage h.EventSafety hr r hrun hsvc hfr hB
     (by rw [hte, hBk]; exact hrd)

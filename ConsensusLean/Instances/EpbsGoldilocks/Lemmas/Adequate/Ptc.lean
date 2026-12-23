@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -111,10 +112,6 @@ private theorem ptc_regular (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     intro q hq <;> obtain rfl := List.mem_singleton.mp hq <;>
     refine ⟨rfl, fun p h => ?_, fun _ h => h⟩ <;> cases h
 
-private theorem ptc_receive (sp : Goldilocks.AC.ACParams) (A : State sp.n) (t : Time)
-    (m : Message sp.n) : (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> simp only [AC.receive] <;> try (split <;> rfl)
-
 private theorem ptc_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
     (t : Time) (k : Fin sp.n) (uniq : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, C.root = B.root → C = B) :
     PtcAppend A (AC.tryHead sp A Φ t k).1 t Φ.tree := by
@@ -130,7 +127,7 @@ private theorem ptc_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ :
   · refine PtcAppend.trans (U := AC.receive sp _ t (.head _)) ?_
       (ptc_optimistic sp _ Φ t) (fun _ hx => (optimistic_envelopes ..).symm ▸ hx)
     -- The emitted ballot only updates the tally's `emittedHead` field.
-    refine ⟨[_], by rw [ptc_receive]; rfl, ?_⟩
+    refine ⟨[_], by rw [AC.receive_tallies]; rfl, ?_⟩
     intro q hq
     obtain rfl := List.mem_singleton.mp hq
     refine ⟨rfl, fun p hp B hB hm => ?_, fun _ h => h⟩
@@ -225,7 +222,7 @@ private theorem ptc_onMessage (L : Local ep p) (m : Message p.n) :
   apply PtcAppend.weaken (tree := Φ.tree) _ (frame_subset_held L)
   refine PtcAppend.trans (U := U) ?_
     (ptc_tryHead sp U Φ L.time L.key (frame_unique L)) ?_
-  · refine PtcAppend.trans (U := A) (.of_eq (ptc_receive ..)) (ptc_optimistic ..) ?_
+  · refine PtcAppend.trans (U := A) (.of_eq (AC.receive_tallies ..)) (ptc_optimistic ..) ?_
     exact fun _ hx => (optimistic_envelopes ..).symm ▸ hx
   · exact fun _ hx => (tryHead_envelopes ..).symm ▸ hx
 
@@ -414,15 +411,6 @@ private theorem ptc_act (L : Local ep p) (d : Duty) (t : Time) (ht : L.time = t)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
-omit [DecidableEq V] in
-private theorem tick_tick_time {t u : Time}
-    (hd : Duty.tick u ∈ (protoOf (epbsFamily ep) E).duties t) : u = t := by
-  change Duty.tick u ∈ [Duty.tick t] ++ (if t > 0 ∧ t % (4 * E.ΔAC) = 0 then
-    [.propose (t / (4 * E.ΔAC)).toNat] else []) ++
-    (if t % (4 * E.ΔAC) = 2 * E.ΔAC then [.offer ((t / (4 * E.ΔAC)).toNat + 1)] else []) ++
-    [.receive t, .release, .attest, .retry] at hd
-  split_ifs at hd <;> simpa using hd
-
 private theorem ptc_step (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid)
     (v : V) (i : Nat) (hi : i < ρ.events.length) :
     LocalAppend (Reads.atCut ⟨E, ρ⟩ v i) (Reads.atCut ⟨E, ρ⟩ v (i + 1)) (ρ.cutTime (i + 1)) := by
@@ -456,7 +444,7 @@ private theorem ptc_step (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid)
       rw [Run.step, Function.update_self]
       exact (ρ.tick_invariant (fun U => U.time = t ∧ LocalAppend L U t) _ _ _
         (fun U d hd hu => hact t U d hu (fun u he => tick_receive_time (he ▸ hd))
-          (fun u he => tick_tick_time (he ▸ hd)))
+          (fun u he => Family.tick_duty_time (he ▸ hd)))
         (fun U o ds _ hu => hown t U o ds hu) ⟨rfl, localAppend_eq rfl rfl⟩).2
     · rw [Run.step, Function.update_of_ne hw]; exact localAppend_eq rfl rfl
   | deliver w o t =>

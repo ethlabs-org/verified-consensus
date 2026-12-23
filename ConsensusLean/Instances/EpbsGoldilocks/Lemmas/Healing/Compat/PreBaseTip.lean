@@ -27,6 +27,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointStatus
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Confirmed tips whose record predates the opening's regular read
 
@@ -83,15 +84,6 @@ theorem preRecordCovered_iff {g : Time} {B : Beacon (Fintype.card V)} {b d z : T
       HealedQ r g rh b z (fun _ _ => True) (Reads.atCut r v N).node.ac.latestConfirmed :=
   Iff.rfl
 
-/-- A record write is a confirmation event of its writer. -/
-private theorem confirmedEventAt_of_write {v : V} {a p : Nat}
-    {en : LogEntry (Family.params (Reads.atCut r v a))} {ℓ} (he : (eventLog r v a)[p]? = some en)
-    (hc : en.cut = .ac ℓ) {x : Node} (hw : Compat.RecordWrite en ℓ (evtTime r a) x) :
-    ∃ m, ConfirmedEventAt r v a p x m := by
-  rcases (Compat.recordWrite_iff.mp hw).2 with ⟨U, hU, hsel, -⟩ | ⟨q, hq, hk, -, hsel, -, -⟩
-  · exact ⟨_, confirmedEventAt_iff.mpr ⟨en, he, ℓ, hc, Or.inr ⟨rfl, U, hU, hsel⟩⟩⟩
-  · exact ⟨q.slot, confirmedEventAt_iff.mpr ⟨en, he, ℓ, hc, Or.inl ⟨q, hq, hk, rfl, hsel⟩⟩⟩
-
 /-- **After `N`, the record is unchanged or a post-base confirmation output.** -/
 private theorem record_after (hv : (epbsSystem ep V).Valid r) {d z : Time} {v : V} {N : Nat} :
     ∀ k, N ≤ k → k ≤ r.2.events.length → r.2.cutTime k ≤ z →
@@ -109,12 +101,11 @@ private theorem record_after (hv : (epbsSystem ep V).Valid r) {d z : Time} {v : 
       exact ih (by omega) (hle.trans hkz) (fun hf => hvk (r.2.point.faultyAt_mono hle hf))
         (fun m h1 h2 => hd m h1 (by omega))
     · right
-      obtain ⟨m, hm⟩ := confirmedEventAt_of_write he hc hw
+      obtain ⟨m, hm⟩ := confirmedEventAt_of_recordWrite he hc hw
       exact confRecord_iff.mpr ⟨v, k, p, m, hm, hd k hNk (by omega), hkz, hvk, trivial⟩
 
-/-- A node below a reader's finalized floor stays below its later floors (as
-`floor_coverage_mono`). -/
-private theorem floor_mono (hclean : CleanRun r) {y : V} {j k : Nat}
+/-- A node below a reader's finalized floor stays below its later floors. -/
+theorem floor_mono (hclean : CleanRun r) {y : V} {j k : Nat}
     (hjk : j ≤ k) (hk : HonestCut r y k) {x : Node}
     (hx : RunExtends r x ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩) :
     RunExtends r x ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ := by
@@ -134,7 +125,7 @@ private theorem evtTime_le_of_lt_endCut (hv : (epbsSystem ep V).Valid r) {u : Ti
   obtain ⟨k, hk'⟩ : ∃ k, ((epbsSystem ep V).trace r).endCut u = k + 1 :=
     ⟨_, (Nat.succ_pred_eq_of_pos (by omega)).symm⟩
   rw [hk'] at h hk hle
-  exact (Family.evtTime_le_evtTime hv (Nat.le_of_lt_succ h) (by omega)).trans hle
+  exact (evtTime_mono hv (Nat.le_of_lt_succ h) (by omega)).trans hle
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **`PreBaseTipCovered` at the opening's regular read** from the opening protection at the end
@@ -214,7 +205,7 @@ private theorem write_after_opening (hv : (epbsSystem ep V).Valid r)
   have hslot := store_slot_le hv v (m := a) hal le_rfl (hCT ▸ hC0s)
   have hBTs := slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, B, ∅⟩) hgeo hBT
   have h0 : 0 ≤ evtTime r a := (hv.in_horizon _ (List.getElem_mem hal)).1.trans_eq
-    (Family.evtTime_of (List.getElem?_eq_getElem hal)).symm
+    (evtTime_of_getElem (List.getElem?_eq_getElem hal)).symm
   exact (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r v (a + 1))) h0 _).mpr
     (by exact_mod_cast (show B.slot ≤ _ by omega))
 
@@ -248,7 +239,7 @@ theorem preRecordCovered_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V
     have hat : evtTime r a ≤ r.2.cutTime N := cutTime_le hv (by omega) hN.1
     have hva : r.2.point.HonestAt v (evtTime r a) :=
       fun hf => hN.2 (r.2.point.faultyAt_mono hat hf)
-    obtain ⟨m, hm⟩ := confirmedEventAt_of_write he hc hw
+    obtain ⟨m, hm⟩ := confirmedEventAt_of_recordWrite he hc hw
     have hcand : ∃ s, Confirmation.Candidate (eraseFrame ℓ.frame) s
         (Reads.atCut r v N).node.ac.latestConfirmed := by
       obtain ⟨-, hopt | hreg⟩ := Compat.recordWrite_iff.mp hw

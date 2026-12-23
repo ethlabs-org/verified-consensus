@@ -24,6 +24,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The single-cast step of the Sleepy next-slot carry
 
@@ -125,7 +126,7 @@ theorem nextSlot_cast_anchor (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.
   · exact Or.inl (castFrame_extends_of_run hrun.clean hjl hvh hq ha hbΦ hroot h)
 
 /-- Run ancestry between PENDING nodes of honest blocks is honest beacon ancestry. -/
-private theorem honest_anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
+theorem honest_anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {Y Z : Beacon (Fintype.card V)}
     (hY : Y ∈ HonestBlocks r) (hZ : Z ∈ HonestBlocks r)
     (h : RunExtends r ⟨Y.root, .pending⟩ ⟨Z.root, .pending⟩) :
@@ -169,7 +170,7 @@ theorem nextSlot_cast_step (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.ho
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← hB.evtTime_eq]
+    rw [← proposed_time hB]
     exact hhold
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
   have hPcut : HonestCut r (r.2.key B.proposer) (i + 1) :=
@@ -197,7 +198,7 @@ theorem nextSlot_cast_step (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.ho
     have hFjh : (Reads.atCut r v j).node.fg.F ∈ HonestBlocks r :=
       honestBlocks_of_cut hv hcut (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
     have hFb := honest_anc_of_runExtends' hv hnc hFjh hBh hFj
-    have hct : r.2.cutTime (i + 1) = 4 * r.1.ΔAC * B.slot := hB.evtTime_eq
+    have hct : r.2.cutTime (i + 1) = 4 * r.1.ΔAC * B.slot := proposed_time hB
     obtain ⟨k, hkj, hBk, hkf⟩ := cast_line_stored_svc hv hsvc hvh hq ha (b₀ := r.2.horizon)
       (by
         have hjt := (head_cast_sends hv hq ha).2.2.1

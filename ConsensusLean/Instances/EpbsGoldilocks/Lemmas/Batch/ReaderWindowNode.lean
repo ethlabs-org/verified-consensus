@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastAnchor
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The reader's locks at its regular tick, for any candidate node and batch slot
 
@@ -148,8 +149,8 @@ theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
     intro a j hj ha hah hs hb
     have hjT' : j < jT := by omega
     have hev : evtTime r j < 4 * r.1.ΔAC * (s + 1 + 1 : Nat) := by
-      have := Family.evtTime_le_evtTime hv hjT'.le hjl
-      rw [Family.evtTime_of hjT] at this
+      have := evtTime_mono hv hjT'.le hjl
+      rw [evtTime_of_getElem hjT] at this
       change evtTime r j ≤ Tm + 2 * r.1.ΔAC at this
       have h2 : 4 * r.1.ΔAC * ((s + 1 + 1 : Nat) : Int) = Tm + 4 * r.1.ΔAC := by
         rw [hTm']; push_cast; rw [mul_add, mul_add, mul_one]
@@ -173,8 +174,8 @@ theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
     obtain ⟨-, -, -, hqt, W, hVT, -⟩ := Family.voter_event hv v hq hk
     obtain ⟨-, hqsl, -⟩ := AC.voterTally_iff.mp hVT
     have hjk : evtTime r j' ≤ Tm + r.1.ΔAC := by
-      have := Family.evtTime_le_evtTime hv (show j' ≤ kD by omega) hkl
-      rwa [Family.evtTime_of hkD] at this
+      have := evtTime_mono hv (show j' ≤ kD by omega) hkl
+      rwa [evtTime_of_getElem hkD] at this
     have hsl := Family.slot_le_of_lt (Reads.atCut r v j') (c := s + 1) (t := q.time)
       (by push_cast; linarith [hTm'])
     exact hUnl q j' hj' hq hk (by omega)

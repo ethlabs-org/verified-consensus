@@ -28,6 +28,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -35,13 +36,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
-
-/-- The clock of the proposing event is the slot start, not the clock of the cut
-before it. -/
-theorem Proposed.evtTime_eq_slotStart {i : Nat} {B : Beacon (Fintype.card V)}
-    (h : Proposed ep r i B) : evtTime r i = slotStart r B.slot := by
-  have he : r.2.events[i]? = some (.tick (r.2.key B.proposer) (slotStart r B.slot)) := h.1
-  simp [evtTime, Model.Run.cutTime, he, Model.Event.time]
 
 /-- A ready validator on a valid run ticks at the query time, even at the horizon.
 Consequently the last cut through that time has that exact stamp and is ready. -/
@@ -93,22 +87,6 @@ theorem AC.tick_regular_read_fields {sp : Goldilocks.AC.ACParams} {A : State sp.
   simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
   split <;> exact ⟨rfl, rfl⟩
 
-private theorem foldl_log_prefix {α β γ : Type} (f : β → α → β × List γ)
-    (xs : List α) (b : β) (log : List γ) :
-    (xs.foldl (fun (r : β × List γ) a => let u := f r.1 a; (u.1, r.2 ++ u.2)) (b, log)).2 =
-      log ++ (CallLog.foldLog f b xs).2 := by
-  induction xs generalizing b log with
-  | nil => simp [CallLog.foldLog]
-  | cons a xs ih =>
-    simp only [CallLog.foldLog, List.foldl_cons, List.nil_append]
-    rw [ih (f b a).1 (log ++ (f b a).2), ih (f b a).1 (f b a).2, List.append_assoc]
-
-private theorem foldLog_cons_log {α β γ : Type} (f : β → α → β × List γ)
-    (b : β) (a : α) (xs : List α) :
-    (CallLog.foldLog f b (a :: xs)).2 = (f b a).2 ++ (CallLog.foldLog f (f b a).1 xs).2 := by
-  simpa only [CallLog.foldLog, List.foldl_cons, List.nil_append] using
-    foldl_log_prefix f xs (f b a).1 (f b a).2
-
 /-- The native tick duty is the first component call of an honest awake reader's
 event, before the tick's own recordings, receives, and retries. -/
 theorem tick_call_at (hv : (epbsSystem ep V).Valid r) {y : V} {t : Time}
@@ -152,7 +130,7 @@ theorem tick_call_at (hv : (epbsSystem ep V).Valid r) {y : V} {t : Time}
   have hprefix : ∃ rest, (CallLog.runDutiesLog r.2 y start (P.duties t)).2 = e :: rest := by
     rw [hd]
     unfold CallLog.runDutiesLog
-    rw (config := {transparency := .default}) [foldLog_cons_log]
+    rw (config := {transparency := .default}) [CallLog.foldLog_cons_log]
     simp only [CallLog.dutyStepLog, ite_eq_left hsel]
     exact ⟨_, rfl⟩
   obtain ⟨rest, hh⟩ := hprefix

@@ -22,6 +22,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
 
 /-! # `ReadFrameAt` on the Sleepy path
 
@@ -58,7 +61,7 @@ theorem frame_block_slot_le_clock (hv : (epbsSystem ep V).Valid r) {y : V} {k : 
       obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he'
       obtain ⟨ev, hev, hn⟩ := eventLog_node hp
       have hle := clock_ge_of_event hv hev hn hj
-      rw [← Family.evtTime_of hev] at hle
+      rw [← evtTime_of_getElem hev] at hle
       rw [hjt]
       exact ⟨evtTime_nonneg hv j, hle⟩
   exact hBS.trans (ProtocolBlocks.slot_mono _ hstamp.1 hstamp.2)
@@ -136,7 +139,7 @@ theorem readFrameAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
   have hFiHB := store_subset_honestBlocks hv hci.1 hci.2
     ((blockCorrespondence_iff.mp (blockCorrespondence_atCut r y i)).2.2.2)
   obtain ⟨hfx, htip | hxc⟩ := confirmedReadAtCut_record_or_floor r y i
-  · exact (hFk (floor_coverage_mono hclean hik hck (htip ▸ ⟨_, hFiHB, .refl⟩))).elim
+  · exact (hFk (floor_mono hclean hik hck (htip ▸ ⟨_, hFiHB, .refl⟩))).elim
   have hxcR : RunExtends r x (Reads.atCut r y i).node.ac.latestConfirmed :=
     runExtends_of_honestCut hv hci hxc
   by_cases hxc' : x = (Reads.atCut r y i).node.ac.latestConfirmed
@@ -151,7 +154,7 @@ theorem readFrameAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     obtain ⟨e, he, -⟩ := slottedConfirmation_iff.mp hS
     obtain ⟨ev, hev, hn⟩ := eventLog_node he
     have hle := clock_ge_of_event hv hev hn (lt_of_lt_of_le hj₀ hik)
-    rw [← Family.evtTime_of hev] at hle
+    rw [← evtTime_of_getElem hev] at hle
     have hts := (slottedConfirmation_time hv hS).1
     obtain ⟨-, h0, -, -, -⟩ := Family.key_time_queuedHeads r hv y hk.1
     change 0 ≤ (Reads.atCut r y k).time at h0
@@ -169,7 +172,7 @@ theorem readFrameAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
   have hsubk : (Reads.atCut r y k).node.fg.tree ⊆ HonestBlocks r :=
     fun _ h => store_subset_honestBlocks hv hck.1 hck.2 h
   have hext : Extends Φ x (Reads.atCut r y i).node.ac.latestConfirmed :=
-    extends_raw_of_erase (runExtends_to_frame_of_held hv hnc hreach hsubk hxΦ hcS hxcR)
+    extends_of_eraseFrame (runExtends_to_frame_of_held hv hnc hreach hsubk hxΦ hcS hxcR)
   exact resolved_split_slot_lt hv hk.1 hC hst (heq ▸ hext) (by rw [heq]; exact hxc')
 
 end Consensus.EpbsGoldilocks

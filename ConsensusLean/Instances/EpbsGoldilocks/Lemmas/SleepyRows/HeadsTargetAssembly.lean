@@ -33,6 +33,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 
 /-! # HEAD targets of a warm proposal in a frame window
 
@@ -51,51 +53,6 @@ namespace Consensus.EpbsGoldilocks
 open Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- **An honest HEAD of `Q`'s slot targets `⟨Q, PENDING⟩`** when the deadline casts at its own event
-do: an early cast targets the unique block of its slot, PENDING. -/
-theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
-    {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot)
-    {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (has : a.slot = Q.slot)
-    (hdl : ∀ (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
-      q ∈ Reads.talliesAt r (r.2.key a.signer) j → q.emittedHead = some h → h.slot = Q.slot →
-      r.2.point.HonestAt (r.2.key a.signer) q.time → q.time = slotStart r Q.slot + r.1.ΔAC →
-      h.target = ⟨Q.root, .pending⟩) :
-    a.target = ⟨Q.root, .pending⟩ := by
-  have hearly := earlyCastSlot_of_valid hv
-  have hpend := currentSlotPending_of_valid hv
-  obtain ⟨q, hq, hqa, hah⟩ := emittedAt_iff.mp hE
-  obtain ⟨A, -, hs, hle, -⟩ := walkInput_of_head_cast r hv hq hqa
-  have hsQ : (Family.params (Reads.atCut r (r.2.key a.signer) j)).slot q.time = Q.slot :=
-    hs.symm.trans has
-  have hdead : (Family.params (Reads.atCut r (r.2.key a.signer) j)).ts Q.slot +
-      (Family.params (Reads.atCut r (r.2.key a.signer) j)).Δ = slotStart r Q.slot + r.1.ΔAC := by
-    rfl
-  rcases hle.lt_or_eq with hlt | heq
-  · obtain ⟨T, hT, hTr, hTs⟩ := earlyCastSlot_iff.mp hearly _ j q a hq hqa hlt
-    obtain ⟨s, hs1⟩ : ∃ s, Q.slot = s + 1 := ⟨Q.slot - 1, by omega⟩
-    have hqt : q.time ≤ slotStart r Q.slot + r.1.ΔAC := by
-      rw [hsQ, hdead] at hle
-      exact hle
-    have hp : r.2.point.HonestAt (r.2.key Q.proposer) q.time :=
-      fun hf => hQ.2 (r.2.point.faultyAt_mono hqt hf)
-    have hTQ := slot_succ_tree_unique r hv hs1 hQ.1 hq hqa hp T hT (hTs.trans (has.trans hs1))
-    have hroot : T.root = Q.root := by
-      have h := congrArg (fun X : Beacon (Fintype.card V) => X.root) hTQ
-      exact h
-    obtain ⟨e0, he0, -⟩ := cast_event r hv hq hqa
-    have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he0).1
-    obtain ⟨T', hT', hT'T⟩ := (tally_frame_retained r.2 hv _ j hjl q hq).2 hT
-    have hT'r : T'.root = T.root := by
-      have h := congrArg (fun X : Beacon (Fintype.card V) => X.root) hT'T
-      exact h
-    have hT's : T'.slot = T.slot := by
-      have h := congrArg (fun X : Beacon (Fintype.card V) => X.slot) hT'T
-      exact h
-    have hst := currentSlotPending_iff.mp hpend a j hE T' hT' (hT'r.trans hTr) (hT's.trans hTs)
-    have ht : a.target = ⟨a.target.root, a.target.status⟩ := rfl
-    rw [ht, hst, ← hTr, hroot]
-  · exact hdl q a hq hqa has hah (by rw [heq, hsQ, hdead])
 
 /-- **The deadline prefix callbacks at a proposal's deadline casts**: `DeadlinePrefixCallbacks`
 asked only at casts at the deadline `ts(Q.slot) + Δ`, the only casts its consumer
@@ -213,7 +170,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
   have hg0 : max g 0 ≤ slotStart r Q.slot := by linarith only [hgQ, hΔ]
   -- the proposer's read is ready: the catch-up (19 delays) has elapsed since GST by ts(Q.slot)
   have hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i) := by
-    have hti : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+    have hti : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
     have hH := (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
     have htH : evtTime r i ≤ r.2.horizon := hti ▸ hH
     have ht0 : (0 : Time) ≤ evtTime r i := by

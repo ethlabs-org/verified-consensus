@@ -6,6 +6,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TickHeadCalls
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A ballot message call is not of a future slot
 
@@ -199,12 +201,12 @@ private theorem actLog_callsBelow (L : Local ep p) (d : Duty) {T : Time}
     (hL : L.time ≤ T) (hd : ∀ u, d = .receive u → u ≤ T) :
     CallsBelow ((params L).slot T) (actLog L d).2 := by
   classical
-  have hs : (params L).slot L.time ≤ (params L).slot T := clock_slot_mono hL
+  have hs : (params L).slot L.time ≤ (params L).slot T := params_slot_mono _ hL
   cases d with
   | retry => exact (retryLog_callsBelow L.pending.length L).mono hs
   | receive t =>
     have ht : (params L).slot t ≤ (params L).slot T :=
-      clock_slot_mono (hd t rfl)
+      params_slot_mono _ (hd t rfl)
     simp only [actLog, foldLog]
     suffices ∀ (xs : List (Object p.n × List (Item p.n × Nat)))
         (acc : Local ep p × List (LogEntry (params L))),
@@ -283,7 +285,7 @@ private theorem releaseAllLog_callsBelow (y : V) (d : Option Duty) (nd : EngineN
     dsimp only
     split
     · have h₁ := (recordOwnLog_callsBelow nd.st c (Model.digests ρ.hash c) d).mono
-        (clock_slot_mono hT)
+        (params_slot_mono _ hT)
       have ht : (recordOwnLog nd.st c (Model.digests ρ.hash c) d).1.time ≤ T := by
         erw [recordOwnLog_state, recordOwn_time]; exact hT
       obtain ⟨h₃, h₄⟩ := ih ⟨(recordOwnLog nd.st c (Model.digests ρ.hash c) d).1,

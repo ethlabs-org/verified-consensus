@@ -24,6 +24,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A recent optimistic writer's lock survives the reader's pre-cutoff calls
 
@@ -126,9 +127,9 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
     intro n hen hnk t hev
     have hmem := List.mem_of_getElem? hev
     have h1 := restart_event_le_gst_of_healthy hv hH hmem
-    have h2 : evtTime r n = t := Family.evtTime_of hev
+    have h2 : evtTime r n = t := evtTime_of_getElem hev
     have h3 : evtTime r e ≤ evtTime r n :=
-      Family.evtTime_le_evtTime hv hen.le (lt_of_lt_of_le hnk hkl)
+      evtTime_mono hv hen.le (lt_of_lt_of_le hnk hkl)
     have h4 : max g 0 ≤ resetCut r g := by
       unfold resetCut
       exact g_le_floor (max g 0) (4 * r.1.ΔAC) (by linarith)
@@ -179,7 +180,7 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
       rw [h] at hem'
       cases hem'
     have htn := hpre n hen hnk hnode
-    have htle : evtTime r e ≤ evtTime r n := Family.evtTime_le_evtTime hv hen.le hnl
+    have htle : evtTime r e ≤ evtTime r n := evtTime_mono hv hen.le hnl
     let spn := params (Reads.atCut r y n)
     have hslot : spn.slot (evtTime r n) = m := by
       apply le_antisymm

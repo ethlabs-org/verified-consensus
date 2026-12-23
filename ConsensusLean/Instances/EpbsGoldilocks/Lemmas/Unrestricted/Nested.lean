@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Corre
 public import ConsensusLean.Spec.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 
 /-! # Nested finalized and confirmed ledger reads -/
 
@@ -11,16 +12,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {n : Nat}
-
-private theorem find_root {blocks : List (Beacon n)}
-    (unique : ∀ B ∈ blocks, ∀ C ∈ blocks, B.root = C.root → B = C)
-    {B : Beacon n} (hB : B ∈ blocks) {p : Beacon n → Bool}
-    (hp : p B = true) (hr : ∀ C, p C = true → C.root = B.root) :
-    blocks.find? p = some B := by
-  cases he : blocks.find? p with
-  | none => exact (List.find?_eq_none.mp he B hB hp).elim
-  | some C => exact congrArg some (unique _ (List.mem_of_find?_eq_some he) _ hB
-      (hr C (List.find?_some he)))
 
 /-- Fuel need only count the headers at or below the selected header's slot. Strict
 parent slots, not the numerical slot gaps or the list order, justify dropping fuel. -/
@@ -49,7 +40,7 @@ private theorem collect_succ {blocks : List (Beacon n)}
       have htest := List.find?_some hC
       simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at htest
       have hc : blocks.find? (fun D => D.root == C.root) = some C :=
-        find_root unique hm (by simp) (fun _ => beq_iff_eq.mp)
+        find_retained unique hm (by simp) (fun _ => beq_iff_eq.mp)
       have hlt : (blocks.filter fun D => decide (D.slot ≤ C.slot)).length <
           (blocks.filter fun D => decide (D.slot ≤ B.slot)).length := by
         have he : (blocks.filter fun D => decide (D.slot ≤ B.slot)).filter
@@ -85,7 +76,7 @@ private theorem collect_prefix_of_edge (blocks : List (Beacon n)) (Φ : Frame n)
   obtain ⟨B, hB, hr, hsplit | ⟨hb, C, hC, hroot, hbind⟩⟩ := he
   · have hm := retained B hB
     have ha : blocks.find? (fun D => D.root == a.root) = some (eraseBlock B) :=
-      find_root unique hm (beq_iff_eq.mpr hr) (fun _ h => (beq_iff_eq.mp h).trans hr.symm)
+      find_retained unique hm (beq_iff_eq.mpr hr) (fun _ h => (beq_iff_eq.mp h).trans hr.symm)
     have hb : blocks.find? (fun D => D.root == b.root) = some (eraseBlock B) := by
       rw [hsplit.2.1, hr]
       exact ha
@@ -102,13 +93,13 @@ private theorem collect_prefix_of_edge (blocks : List (Beacon n)) (Φ : Frame n)
     have hD := retained B hB
     have hE := retained C hC
     have ha : blocks.find? (fun X => X.root == a.root) = some D :=
-      find_root unique hD (beq_iff_eq.mpr hr) (fun _ h => (beq_iff_eq.mp h).trans hr.symm)
+      find_retained unique hD (beq_iff_eq.mpr hr) (fun _ h => (beq_iff_eq.mp h).trans hr.symm)
     have hc : blocks.find? (fun X => X.root == b.root) = some E :=
-      find_root unique hE (beq_iff_eq.mpr hroot) (fun _ h => (beq_iff_eq.mp h).trans hroot.symm)
+      find_retained unique hE (beq_iff_eq.mpr hroot) (fun _ h => (beq_iff_eq.mp h).trans hroot.symm)
     have hp : E.parent = some D.root := hbind.1
     have hs : D.slot < E.slot := hbind.2.1
     have hfind : blocks.find? (fun X => X.root == D.root && X.slot < E.slot) = some D := by
-      apply find_root unique hD
+      apply find_retained unique hD
       · change (D.root == D.root && decide (D.slot < E.slot)) = true
         simp [hs]
       · intro X h

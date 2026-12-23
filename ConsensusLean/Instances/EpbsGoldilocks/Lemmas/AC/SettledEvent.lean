@@ -3,6 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledSuffix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 
 /-! # Draining duties leave a final node
 
@@ -82,7 +84,7 @@ theorem ingest_pendSlot {L : Local ep p} (h : PendSlot L) (o : Object p.n)
       · obtain rfl := List.mem_singleton.mp he
         by_contra hc
         exact hU (Or.inr (Or.inr ⟨i, hi, Nat.lt_of_not_le hc⟩))
-  · exact h.of_sub (by rw [ingest_pending _ hm]) ht
+  · exact h.of_sub (by rw [ingest_pending_of_not_missing _ _ hm]) ht
 
 theorem release_pendSlot {L : Local ep p} (h : PendSlot L) : PendSlot (release L) :=
   h.of_sub (by rw [release_pending]) (by

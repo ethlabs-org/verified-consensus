@@ -27,6 +27,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # The proposer walk's cover from the committee's honest seats
 
@@ -265,7 +268,7 @@ theorem proposer_view_supports_honest_cast_of_tick (hv : (epbsSystem ep V).Valid
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * c := by positivity
   have hcutH : r.2.cutTime (i + 1) ≤ r.2.horizon := by
     change evtTime r i ≤ _
-    rw [evtTime_of (List.getElem?_eq_getElem hil)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hil)]
     exact (hv.in_horizon _ (List.getElem_mem hil)).2
   -- the cast in the proposal's read pool
   have emitted : ∀ c : HeadVote (Fintype.card V), c.signer = a.signer → c.slot = a.slot →
@@ -495,7 +498,7 @@ theorem proposerStatusCover_of_casts (hv : (epbsSystem ep V).Valid r)
   -- the recent stored locks
   set y := r.2.key C.proposer
   have hil : i < r.2.events.length := hcall.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
   obtain ⟨-, qp, hqp, -, hpk, -⟩ := proposed_walk_read hC hpos
   have hlocks := (walkInput_of_proposal_locks hv hs hC hqp hpk hF (hti ▸ hy)).2
   have hfg : (proposalRead ep r i y (4 * r.1.ΔAC * C.slot)).node.fg =
@@ -534,7 +537,7 @@ theorem restarts_le_of_healthy (hv : (epbsSystem ep V).Valid r) {g : Time}
     ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
   intro k _ hR
   obtain ⟨w, hw⟩ := restart_event hv hR
-  rw [evtTime_of hw]
+  rw [evtTime_of_getElem hw]
   have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * s := by
     have := r.1.ΔAC_pos; positivity
   exact (restart_event_le_gst_of_healthy hv hh (List.mem_of_getElem? hw)).trans (max_le hg h0)

@@ -34,6 +34,10 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # Earlier confirmations in the Sleepy proposer's view -/
 
@@ -42,17 +46,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-private theorem mem_held_unbounded {n : Nat} {A : State n} {Φ : Frame n} {s : Nat}
-    {v : HeadVote n} : v ∈ (A.headView Φ s ⊤).held ↔ ∃ t, (v, t) ∈ A.heads ∧ v.slot = s := by
-  classical
-  unfold State.headView Pool.read
-  simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
-  constructor
-  · rintro ⟨⟨v', t⟩, ⟨hm, hs, -⟩, rfl⟩
-    exact ⟨t, hm, hs⟩
-  · rintro ⟨t, hm, hs⟩
-    exact ⟨(v, t), ⟨hm, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
@@ -81,7 +74,7 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
   have hΔ := r.1.ΔAC_pos
   let y := r.2.key C.proposer
   let T : Time := 4 * r.1.ΔAC * C.slot
-  have hit : evtTime r i = T := Proposed.evtTime_eq hC
+  have hit : evtTime r i = T := proposed_time hC
   have hT : T = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
     dsimp [T]; rw [hs]; push_cast; ring
   have hs0 : (0 : Time) ≤ 4 * r.1.ΔAC * s := by positivity
@@ -91,7 +84,7 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
   have hiHon : r.2.point.HonestAt y (evtTime r i) := hready.2.2.1
   have hrs : ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
     intro k hk hR
-    refine (ready_restart_le hv hready hR (Family.evtTime_le_evtTime hv hk hil)).trans ?_
+    refine (ready_restart_le hv hready hR (evtTime_mono hv hk hil)).trans ?_
     exact max_le hs0 (by rw [hit, hT]; linarith)
   obtain ⟨q, e, he, hac, -, -⟩ := proposal_call_logged hC (by omega)
   have hcall : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y i)))
@@ -110,7 +103,7 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
       a.slot = s := by
     intro a ha
     rw [hW] at ha
-    obtain ⟨u, hu, hs⟩ := mem_held_unbounded.mp ha
+    obtain ⟨u, hu, hs⟩ := held_top_iff.mp ha
     exact ⟨u, proposalRead_heads_after hv hC _ hu, hs⟩
   let d := min (updateTime r s) r.2.horizon
   have hTd : T ≤ d := le_min (by unfold updateTime; rw [hT]; linarith) hTH
@@ -178,7 +171,7 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
     have inView {b : HeadVote sp.n} {u : Time}
         (hb : (b, u) ∈ (Reads.atCut r y i).node.ac.heads) (hbs : b.slot = s) : b ∈ W.held := by
       rw [hW]
-      exact mem_held_unbounded.mpr ⟨u, proposalRead_heads (r := r) y i hT0 _ hb, hbs⟩
+      exact held_top_iff.mpr ⟨u, proposalRead_heads (r := r) y i hT0 _ hb, hbs⟩
     obtain ⟨b, hb, hbk⟩ : ∃ b ∈ W.held, b.signer = k := by
       rcases hrelay with ⟨u, -, hu⟩ | ⟨b, _, _, _, _, hba, _, hbs, _, ⟨u, -, hu⟩, -⟩
       · exact ⟨a, inView hu has, hak⟩
@@ -206,16 +199,16 @@ private theorem proposal_store_of_early (hv : (epbsSystem ep V).Valid r)
   let y := r.2.key C.proposer
   have hΔ := r.1.ΔAC_pos
   have hil := (List.getElem?_eq_some_iff.mp hC.1).1
-  have hit := Proposed.evtTime_eq hC
+  have hit := proposed_time hC
   rw [hs, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hit
   have hrs : ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
     intro k hk hR
-    refine (ready_restart_le hv hready hR (evtTime_le_evtTime hv hk hil)).trans ?_
+    refine (ready_restart_le hv hready hR (evtTime_mono hv hk hil)).trans ?_
     exact max_le (by positivity) (by linarith)
   rcases Family.tree_first w hB with h0 | ⟨k, hk, hn, hm⟩
   · exact held_atCut_mono y (Nat.zero_le i) h0
   obtain ⟨haccept, -⟩ := Family.new_block hv w hn hm
-  have hkj := evtTime_le_evtTime hv (show k ≤ j by omega) hj
+  have hkj := evtTime_mono hv (show k ≤ j by omega) hj
   have hkH : r.2.point.HonestAt w (evtTime r k) :=
     fun hf => hw (r.2.point.faultyAt_mono hkj hf)
   have hdeadline (l : Nat) (hl : l ≤ i) :
@@ -401,7 +394,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
   let w := r.2.key C.proposer
   let T : Time := 4 * r.1.ΔAC * C.slot
   let A := eraseState L.node.ac
-  have hit : evtTime r i = T := Proposed.evtTime_eq hC
+  have hit : evtTime r i = T := proposed_time hC
   have hT : T = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
     dsimp [T]; rw [hs]; push_cast; ring
   have hT0 : 0 ≤ T := hit ▸ hready.1
@@ -412,7 +405,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
     (laws.cutTime_mono i (i + 1) (Nat.le_succ i) hil) hf)⟩
   have hrs : ∀ k ≤ i, RestartAt r w k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
     intro k hk hR
-    refine (ready_restart_le hv hready hR (evtTime_le_evtTime hv hk hil)).trans ?_
+    refine (ready_restart_le hv hready hR (evtTime_mono hv hk hil)).trans ?_
     exact max_le (by positivity) (by rw [hit, hT]; linarith)
   obtain ⟨idx, e, he, hac, -, -⟩ := proposal_call_logged hC (by omega)
   have hcall : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r w i)))
@@ -458,7 +451,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
       ∃ u, (a, u) ∈ (Reads.atCut r w (i + 1)).node.ac.heads := by
     intro a ha
     rw [hW] at ha
-    obtain ⟨u, hu, hs'⟩ := mem_held_unbounded.mp ha
+    obtain ⟨u, hu, hs'⟩ := held_top_iff.mp ha
     exact ⟨hs', u, proposalRead_heads_after hv hC _ hu⟩
   have hseats : W.participants ⊆ r.2.sel (.c1 s) := by
     intro k hk
@@ -500,7 +493,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
     obtain ⟨u, hu, has⟩ := (AC.optTally_iff.mp (optimistic_event hv y hQ hk)).2.2 a ha
     have has' := has.trans hQs
     obtain ⟨l, hl, hsend, -⟩ := pool_head_admitted hv hu
-    have hlj := evtTime_le_evtTime hv (show l ≤ j by omega) hjl
+    have hlj := evtTime_mono hv (show l ≤ j by omega) hjl
     have hon : r.2.point.HonestAt y (evtTime r l) := fun hf => hy (r.2.point.faultyAt_mono hlj hf)
     have h0 := evtTime_nonneg hv l
     have hrelay := head_held_of_row hv (headRelayRow_of_service hv hsvc) hon hsend h0 (T := T)
@@ -511,7 +504,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
     have inView {b : HeadVote sp.n} {u : Time}
         (hb : (b, u) ∈ (Reads.atCut r w i).node.ac.heads) (hbs : b.slot = s) : b ∈ W.held := by
       rw [hW]
-      exact mem_held_unbounded.mpr ⟨u, proposalRead_heads (r := r) w i hT0 _ hb, hbs⟩
+      exact held_top_iff.mpr ⟨u, proposalRead_heads (r := r) w i hT0 _ hb, hbs⟩
     rcases hrelay with ⟨u, -, hm⟩ | ⟨b, c, hbc, -, -, hba, hca, hbs, hcs, ⟨u, -, hb⟩, v, -, hc⟩
     · have hheld := inView hm has'
       have hjc : HonestCut r y (j + 1) := ⟨hjl, hy⟩
@@ -548,13 +541,13 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
         change (eraseBlock X, v) ∈ L.node.ac.blocks.map (Prod.map eraseBlock id)
         exact List.mem_map.mpr ⟨(eraseBlock X, v), hrec.1 _ hV, by simp [eraseBlock_idem]⟩
       have hstamp : A.headStamp Φ a < ⊤ := by
-        refine headStamp_lt_iff_parts.mpr ⟨⟨_, hXΦ, hBr, hBs, hBp⟩,
+        refine AC.headStamp_lt_iff.mpr ⟨⟨_, hXΦ, hBr, hBs, hBp⟩,
           ⟨_, v, hV', hBr, ?_⟩, ?_⟩
         · exact WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)
         · intro hf
           obtain ⟨E, τ, hE, Y, vY, hY, hYr, hBind⟩ := hFull hf
           obtain ⟨l', hl', hsend', -⟩ := envelope_admitted_stamped hv y hE
-          have hlj' := evtTime_le_evtTime hv (show l' ≤ j by omega) hjl
+          have hlj' := evtTime_mono hv (show l' ≤ j by omega) hjl
           have hon' : r.2.point.HonestAt y (evtTime r l') :=
             fun hf => hy (r.2.point.faultyAt_mono hlj' hf)
           have hdi : deadline r w i (evtTime r l') r.1.ΔAC ≤ evtTime r i := by

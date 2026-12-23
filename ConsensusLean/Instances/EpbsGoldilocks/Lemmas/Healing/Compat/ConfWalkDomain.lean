@@ -27,6 +27,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDomain
 
 /-! # The recorded walk domain on a confirmation's line
 
@@ -247,20 +248,6 @@ theorem cast_walk_domain_of_rows_supported (hv : (epbsSystem ep V).Valid r)
       have hWΦ : eraseBlock W ∈ (eraseFrame st.toFrame).tree := ⟨W, ⟨hW, hFP.trans hPW⟩, rfl⟩
       exact ⟨W, hW, ⟨hWΦ, Or.inr ⟨eraseBlock W, hWΦ, hWs.trans hs.symm, .refl⟩⟩, hPW, hEW⟩
 
-/-- A node refining below another, read at an honest block of its root, gives an honest block of
-the other's root above it. -/
-private theorem anc_of_runExtends_cw (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
-    {x y : Node} (hxr : X.root = x.root) (h : RunExtends r x y) :
-    ∃ Y ∈ HonestBlocks r, Y.root = y.root ∧ Goldilocks.Anc (HonestBlocks r) X Y := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  have hxe : x = ⟨X.root, x.status⟩ := by
-    cases x; simp only [Node.mk.injEq, and_true]; exact hxr.symm
-  rw [hxe] at hE
-  exact anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
-
 /-- A confirmation pseudo-lock's event, after the base `b`, is by `ts(l.slot) + 6Δ`. -/
 theorem confLock_base_lt (hv : (epbsSystem ep V).Valid r) {z b : Time} {P : Node → Nat → Prop}
     {l : Lock} {n : Nat} (hl : ConfLock r b z P l n) :
@@ -355,7 +342,7 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
   have hjcl := emittedAt_lt_length hv hc
   obtain ⟨T, hTw, hTr⟩ := emitted_target_held hv hpc hpce
   have hTH : T ∈ HonestBlocks r := store_subset_honestBlocks hv hjcl hwh hTw
-  obtain ⟨Y, hY, hYr, hPY⟩ := anc_of_runExtends_cw hv hnc (hHon hP) hPr hxc
+  obtain ⟨Y, hY, hYr, hPY⟩ := anc_of_runExtends hv hnc (hHon hP) hPr hxc
   obtain rfl : Y = T := hinjH hY hTH (hYr.trans hTr.symm)
   have hPw : P ∈ (Reads.atCut r w (jc + 1)).node.fg.tree := by
     by_cases h : P = Y
@@ -408,7 +395,7 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
     by_cases hsl : l'.slot ≤ l.slot
     · exact rootsComparable_of_nodesComparable hv hnc ⟨R', hR', hR'r⟩ ⟨P, hHon hP, hPr⟩
         (confirmation_resetSource_comparable hv hnc hD hb hxe hbe hez hon hRS hsl)
-    · obtain ⟨Z, hZ, hZr, hRZ⟩ := anc_of_runExtends_cw hv hnc hR' hR'r hlc'
+    · obtain ⟨Z, hZ, hZr, hRZ⟩ := anc_of_runExtends hv hnc hR' hR'r hlc'
       exact rootsComparable_of_common_ballot hcoh
         (ballotAbove_iff.mpr ⟨R', hR', hR'r, Z, hZ, hZr, hRZ⟩)
         (hprior c' jc' (by omega) hc' (by omega))
@@ -427,58 +414,6 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
     (hD.bound.certRows_before hv hjl hvh hr hhi) (countedBefore_high hv hF3)
     (fun Y hY att hatt h hH => hrows Y hY att hatt (h hH) hH) hlines hKeep hEnv hObs aq dq hW x hFx
     (show Extends q.frame x ⟨(eraseBlock P).root, .pending⟩ from hPr ▸ hxl)
-
-/-- The first child binding a refined source is shared by every descendant through a strict
-intermediate beacon. This lets a row's source determine the binding even when its carrier is
-not the source itself. -/
-private theorem binding_child_on_entry_cw {n : Nat} {Φ : Frame n}
-    (hinj : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    (hcoh : Goldilocks.Coherent Φ.tree) {P E O : Beacon n}
-    (hP : P ∈ Φ.tree) (hO : O ∈ Φ.tree)
-    (hPE : Φ.Anc P E) (hne : P ≠ E) (hEO : Φ.Anc E O)
-    {status : Status} (hst : status ≠ .pending) {target : Node} (hroot : target.root = O.root)
-    (hext : Extends Φ ⟨P.root, status⟩ target) :
-    ∃ C ∈ Φ.tree, ChildBinds P C status ∧ Φ.Anc C E := by
-  rcases hext.cases_head with he | ⟨x, ⟨B, hB, hBr, hl | ⟨hxp, C, hC, hCr, hb⟩⟩, htail⟩
-  · have hPO : P = O := hinj hP hO ((congrArg Node.root he).trans hroot)
-    exact (hne (Goldilocks.Anc.antisymm hcoh hPE (hPO ▸ hEO))).elim
-  · exact (hst hl.1).elim
-  · have hBP : B = P := hinj hB hP hBr
-    subst B
-    have hx : x = ⟨C.root, .pending⟩ := by
-      cases x
-      exact (Node.mk.injEq ..).mpr ⟨hCr.symm, hxp⟩
-    obtain ⟨O', hO', hOr, hCO⟩ := anc_of_extends hinj hC (hx ▸ htail)
-    obtain rfl : O' = O := hinj hO' hO (hOr.trans hroot)
-    rcases Goldilocks.Anc.total hcoh hCO hEO with hCE | hEC
-    · exact ⟨C, hC, hb, hCE⟩
-    · rcases hEC.cases_tail with he | ⟨D, hED, hDC⟩
-      · exact ⟨C, hC, hb, he ▸ .refl⟩
-      · have hDP := hinj hDC.1 hP (Option.some.inj (hDC.2.2.symm.trans hb.1))
-        exact (hne (Goldilocks.Anc.antisymm hcoh hPE (hDP ▸ hED))).elim
-
-private theorem counted_held_early_cw (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop} (hC : CountedBefore r Q)
-    {L : Lock} {n : Nat} (hL : Q L n) {P : Beacon (Fintype.card V)}
-    (hP : P ∈ HeldBlocks r) (hPr : P.root = L.target.root) :
-    ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-      P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * L.slot + r.1.ΔAC := by
-  obtain ⟨a, i, -, ha, hs, hab⟩ := countedBefore_iff.mp hC L n hL
-  obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hab
-  obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
-  obtain ⟨U, hU, hUr⟩ := emitted_target_held hv hq hqa
-  have hcoh := heldBlocks_coherent hv hnc
-  have hRP : R = P := hcoh.1 (honestBlocks_subset_held hR) hP (hRr.trans hPr.symm)
-  have hTU : T = U := hcoh.1 (honestBlocks_subset_held hT) (mem_heldBlocks.mpr ⟨_, _, hU⟩)
-    (hTr.trans hUr.symm)
-  subst R T
-  refine ⟨r.2.key a.signer, i + 1, emittedAt_lt_length hv ha, ?_, ?_, hs ▸ (emittedAt_time hv ha).2⟩
-  · change r.2.point.HonestAt _ (evtTime r i)
-    rwa [(head_cast_sends hv hq hqa).2.1]
-  · by_cases h : P = U
-    · exact h ▸ hU
-    · exact ((store_anc_of_held_anc hcoh (hRT.mono honestBlocks_subset_held) hU).mem h).1
-
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The recorded domain at a carried FULL or EMPTY confirmation output** (P2 for the status
@@ -567,7 +502,7 @@ theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     have h1 : (⟨L.target.root, L.target.status⟩ : Node) = L.target := rfl
     have h2 : (⟨c₀.target.root, c₀.target.status⟩ : Node) = c₀.target := rfl
     rw [h1, h2]; exact hxc
-  obtain ⟨Y', hY', hY'r, hPY⟩ := anc_of_runExtends_cw hv hnc (hHon hP) rfl hxc'
+  obtain ⟨Y', hY', hY'r, hPY⟩ := anc_of_runExtends hv hnc (hHon hP) rfl hxc'
   obtain rfl : Y' = Y := hinjH hY' hYH hY'r
   have hcut := (emittedAt_time hv hc₀).2
   rw [hcs] at hcut
@@ -591,7 +526,7 @@ theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     by_cases hPYe : P = Y'
     · exact Or.inl hPYe.symm
     obtain ⟨F0, -, hext⟩ := runExtends_iff.mp hxc'
-    obtain ⟨C, hCH, hBind, hCY⟩ := binding_child_on_entry_cw (Φ := ⟨HonestBlocks r, F0, ∅⟩)
+    obtain ⟨C, hCH, hBind, hCY⟩ := binding_child_on_entry (Φ := ⟨HonestBlocks r, F0, ∅⟩)
       hinjH (hcoh.mono honestBlocks_subset_held) (hHon hP) hYH hPY hPYe .refl hst rfl hext
     have hCYs := hlocal Y' hYst hCY
     have hC : C ∈ st.tree :=
@@ -696,7 +631,7 @@ theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
         · exact he
         · exact (hEP (hlocal P hP he)).elim
       have hPne : P ≠ E := fun he => hEP (he ▸ .refl)
-      obtain ⟨C, hCH, hBind, hCE⟩ := binding_child_on_entry_cw (Φ := ⟨HonestBlocks r, F, ∅⟩)
+      obtain ⟨C, hCH, hBind, hCE⟩ := binding_child_on_entry (Φ := ⟨HonestBlocks r, F, ∅⟩)
         (hcoh.1.mono honestBlocks_subset_held) (hcoh.mono honestBlocks_subset_held)
         (hHon hP) hO' hPE hPne hEO' hst hOr.symm (by rw [hPr, ← hBr, ← htarget]; exact hExt)
       have hCEs := hlocal E hE hCE
@@ -704,7 +639,7 @@ theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
       have hFC := hFP.tail ⟨hP, hC, hBind.1⟩
       rcases hcase with hKs | ⟨T, hT, hTr, hcase⟩
       · obtain ⟨i, hij, hOi, hit⟩ := relay hKs
-          (counted_held_early_cw hv hnc (countedBefore_high hv hF3) hK hO hOr)
+          (counted_held_early hv hnc (countedBefore_high hv hF3) hK hO hOr)
           (hFpreH.trans hPO)
         have hOs := hlo (fg_blocks_mono hv v hij hOi)
         have hPOs := hlocal O hOs hPO

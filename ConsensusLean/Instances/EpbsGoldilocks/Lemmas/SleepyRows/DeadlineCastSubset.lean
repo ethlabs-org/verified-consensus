@@ -33,6 +33,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Accepted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The deadline cast of a held proposal's slot, the proposer's old tree included
 
@@ -636,7 +637,7 @@ theorem proposerBlock_mem_cast_frame {g z : Time} (hh : RunHealthy r g) (hnet : 
   have hp' := (List.getElem?_eq_some_iff.mp hpe).1
   obtain ⟨ev, hevj, het⟩ := cast_event r hv hq hh'
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hevj).1
-  have hjt : evtTime r j = q.time := (Family.evtTime_of hevj).trans het
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hevj).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   set st := fgBeforeCall r y j p' with hst
   have hsubH := fgBeforeCall_honestBlocks hv (p := p') (isCall_of_log_index hp').1 hjy
@@ -660,11 +661,11 @@ theorem proposerBlock_mem_cast_frame {g z : Time} (hh : RunHealthy r g) (hnet : 
       have hd := Family.deadline_le (r := r) (y := y) (k := j) (τ := max (evtTime r k0) g)
         (δ := r.1.ΔAC) (S := max g 0) (fun j' _ hj' => by
           obtain ⟨t, ht'⟩ := Family.restart_event hv hj'
-          rw [Family.evtTime_of ht']
+          rw [evtTime_of_getElem ht']
           exact restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht'))
       have hm : max (max (evtTime r k0) g) (max g 0) ≤ slotStart r B.slot := by
         refine max_le (max_le ?_ ((le_max_left g 0).trans hg)) hg
-        rw [← Proposed.evtTime_eq_slotStart hB.1]
+        rw [← proposed_evtTime hB.1]
         exact hk0t
       rw [hjt, ht]
       linarith

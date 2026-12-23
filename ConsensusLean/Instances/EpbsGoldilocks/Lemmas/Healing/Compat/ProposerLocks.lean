@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The proposer's latest locks against an earlier fast lock of the same slot
 
@@ -73,7 +74,7 @@ theorem proposerLocks_comparable_fast (hv : (epbsSystem ep V).Valid r)
     change 4 * r.1.ΔAC * (C.slot : Int) = _; rw [hs]
   have he : r.2.events[i]? = some (Model.Event.tick v t) := hP.1
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hti : r.2.cutTime (i + 1) = t := Family.evtTime_of he
+  have hti : r.2.cutTime (i + 1) = t := evtTime_of_getElem he
   have htH : t ≤ r.2.horizon := by
     have h := (show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hil)
     rw [show r.2.events[i] = .tick v t from Option.some.inj

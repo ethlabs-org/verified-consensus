@@ -16,6 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # An honest HEAD's target block is of its slot or earlier, PENDING in its own slot
 
@@ -330,10 +331,6 @@ theorem tallyStep_optimistic (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
         | exact tallyStep_prefix (qs := []) rfl (by simp)
         | exact tallyStep_prefix (qs := [_]) rfl (by simp))
 
-theorem receive_tallies_none (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (receive sp A t m).tallies = A.tallies := by
-  cases m <;> simp only [receive] <;> (try split) <;> rfl
-
 theorem regular_tally_none (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
     ∃ q, (regular sp A Φ t s).tallies = q :: A.tallies ∧ q.emittedHead = none := by
   classical
@@ -464,7 +461,7 @@ theorem tallyStep_tryHead {A : State sp.n}
   · exact tallyStep_prefix (qs := [q₀]) hq₀ (by simp [hqn])
   refine TallyStep.trans ?_ (tallyStep_optimistic _ Φ t)
   intro q hq
-  rw [receive_tallies_none] at hq
+  rw [receive_tallies _] at hq
   change q ∈ U.tallies.modifyHead _ at hq
   rw [hq₀] at hq
   rcases List.mem_cons.mp hq with rfl | hq
@@ -539,7 +536,7 @@ theorem tallyStep_step {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : T
       (lockPost_of_locks_eq rfl hA).trans
         (lockPost_of_locks_eq (receive_locks (sp := sp) (A := eraseState A) (t := t) m).1 hE)
     have h2 := h1.trans (lockPost_optimistic hRoot hS h1.good)
-    exact ((base.trans (tallyStep_of_eq (receive_tallies_none _ t m))).trans
+    exact ((base.trans (tallyStep_of_eq (receive_tallies _ _ t m))).trans
       (tallyStep_optimistic _ _ t)).trans (tallyStep_tryHead hRoot hS hFt h2.good self)
   | block B =>
     have h1 : LockPost (eraseFrame Φ) t A

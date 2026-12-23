@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.LockComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The base of the optimistic window
 
@@ -60,24 +61,6 @@ theorem headView_eraseState {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
 
 variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
 
-private theorem tryHead_restartTime' (A : State sp.n) (Φ : Frame sp.n) (t : Time)
-    (k : Fin sp.n) : (tryHead sp A Φ t k).1.restartTime = A.restartTime := by
-  classical
-  unfold tryHead
-  dsimp only
-  have hr : (walk sp A Φ t false).1.restartTime = A.restartTime := rfl
-  generalize walk sp A Φ t false = w at hr
-  obtain ⟨U, H, d⟩ := w
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hr
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> exact hr
-
 /-- **A non-restart AC call keeps the restart time.** -/
 theorem step_restartTime (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
     (c : (epbsAC sp).Call) (hc : c ≠ .restart) :
@@ -96,7 +79,7 @@ theorem step_restartTime (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t
     split
     · rfl
     split
-    · exact tryHead_restartTime' ..
+    · exact tryHead_restartTime _ ..
     split
     · generalize hU : (if sp.slot t = 0 then eraseState A else
           regular sp (eraseState A) (eraseFrame Ψ) t (sp.slot t - 1)) = U
@@ -120,14 +103,14 @@ theorem step_restartTime (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t
   | message m =>
     change (tryHead sp (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Ψ) t)
       (eraseFrame Ψ) t self).1.restartTime = _
-    rw [tryHead_restartTime', hopt]
+    rw [tryHead_restartTime _, hopt]
     cases m <;> dsimp only [receive] <;> (try split_ifs) <;> rfl
   | block B =>
     change (tryHead sp (optimistic sp (if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧
         C.root = (eraseBlock B).root then eraseState A else
         {eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks})
       (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1.restartTime = _
-    rw [tryHead_restartTime', hopt]
+    rw [tryHead_restartTime _, hopt]
     split <;> rfl
   | restart => exact absurd rfl hc
 
@@ -260,12 +243,12 @@ theorem tryHead_base (self : Fin sp.n) (hj : joined sp A t) (hlocks : LocksLine 
     (A := receive sp {U with voted := (sp.slot t : Int), tallies := U.tallies.modifyHead _} t
       (.head _))
   refine optimistic_base hTree hRoot hFb hx h0 hlt seats Hn F hHs hseats hFault ?_ ?_ ?_
-    (hB.congr optimistic_pool.symm hob.symm hoe.symm)
+    (hB.congr (optimistic_heads ..).symm hob.symm hoe.symm)
   · unfold joined at hj ⊢
     exact hrt ▸ hj
   · exact locksIn_of_locks_eq ((receive_locks _).1.trans hw)
       (unlock_in (fun _ _ h hw => comparable_of_extends hRoot hw h) (Or.inr hFb) hlocks _ _)
-  · rw [← optimistic_pool (Φ := Φ) (t := t)]
+  · rw [← optimistic_heads _ _ Φ t]
     exact hP
 
 include hTree hRoot hxT hFb hx h0 hlt hHs hseats hFault hFault' hR in
@@ -280,7 +263,7 @@ theorem receive_base (self : Fin sp.n) (hj : joined sp A t) (hlocks : LocksLine 
       Extends Φ x (tryHead sp (optimistic sp A Φ t) Φ t self).1.latestConfirmed ∧
         LockAbove Φ x (sp.slot t) (tryHead sp (optimistic sp A Φ t) Φ t self).1 := by
   have hsub : ∀ e ∈ A.heads, e ∈ (tryHead sp (optimistic sp A Φ t) Φ t self).1.heads :=
-    fun e he => tryHead_heads_sub self e (by rw [optimistic_pool]; exact he)
+    fun e he => tryHead_heads_sub self e (by rw [optimistic_heads _ _ _ _]; exact he)
   obtain ⟨hob, hoe, hoo, hort⟩ := optimistic_fields (sp := sp) (A := A) (Φ := Φ) (t := t)
   by_cases hA : FullBatch Φ (sp.slot t) Hn A ∧ R A
   · intro _
@@ -291,7 +274,7 @@ theorem receive_base (self : Fin sp.n) (hj : joined sp A t) (hlocks : LocksLine 
         (fun A' h' => hDom A' (optimistic_growsPayload.trans h')
           (hR _ _ (optimistic_growsPayload.trans h') hA.2)) hlock self⟩
   · refine tryHead_base hTree hRoot hFb hx h0 hlt seats Hn F hHs hseats hFault R hR self ?_ ?_
-      hP fun h => hA ⟨h.1.congr optimistic_pool.symm hob.symm hoe.symm,
+      hP fun h => hA ⟨h.1.congr (optimistic_heads ..).symm hob.symm hoe.symm,
         hR _ _ (growsPayload_of_eq hoe hoo) h.2⟩
     · unfold joined at hj ⊢
       rw [hort]
@@ -299,10 +282,6 @@ theorem receive_base (self : Fin sp.n) (hj : joined sp A t) (hlocks : LocksLine 
     · exact optimistic_in (fun _ _ h hw => comparable_of_extends hRoot hw h) hlocks seats F hseats
         hFault' fun e he hs => ⟨(poolOnLine_iff.mp (hP.mono hsub).1 e he hs).1,
           (poolOnLine_iff.mp (hP.mono hsub).1 e he hs).2⟩
-
-private theorem receive_restartTime (m : Message sp.n) :
-    (receive sp A t m).restartTime = A.restartTime := by
-  cases m <;> dsimp only [receive] <;> (try split_ifs) <;> rfl
 
 include hTree hRoot hxT hFb hx h0 hlt hHs hseats hFault hFault' hR in
 /-- **One AC call carries the base of the optimistic window** at a time of the slot before the
@@ -372,7 +351,7 @@ theorem step_base {Ψ : Frame sp.n} (hΦ : Φ = eraseFrame Ψ) (self : Fin sp.n)
   | message m =>
     exact receive_base hTree hRoot hxT hFb hx h0 hlt seats Hn F hHs hseats hFault hFault' R hR
       self (A := receive sp (eraseState A) t m)
-      (by unfold joined at hj ⊢; exact (receive_restartTime m).trans_le hj)
+      (by unfold joined at hj ⊢; exact (receive_restartTime _ _ _ m).trans_le hj)
       (locksIn_of_locks_eq (receive_locks (A := eraseState A) m).1 hlocksE)
       (fun A' h' => hDomE A' ((receive_growsPayload (A := eraseState A) m).trans h')) hP
   | block B =>

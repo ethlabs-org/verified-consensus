@@ -19,6 +19,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -683,7 +684,7 @@ theorem reset_within_of_rise
   have hrest' : ∀ y i, r.2.point.HonestAt y (evtTime r i) → IsCall r y i → evtTime r i ≤ T →
       ∀ w, lastRestart r y i = some w → w ≤ max g 0 := by
     intro y i hy hi hiz w hw
-    obtain ⟨j, hj, hres, rfl⟩ := lastRestart_spec hw
+    obtain ⟨j, hj, hres, rfl⟩ := lastRestart_some hw
     have hji : evtTime r j ≤ evtTime r i := laws.cutTime_mono (j + 1) (i + 1) (by omega) hi.1
     exact hrest y j (fun hf => hy (r.2.faultyAt_mono hji hf)) hres (hji.trans hiz)
   have hsum : S.ready K g r + ∑ j ∈ Finset.range 4, (len (2 * base + j) + r.1.ΔAC) < T := by

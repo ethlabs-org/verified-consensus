@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.AttsSeen
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLogFG
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -30,7 +31,7 @@ theorem mem_ingest_seen_fg (L : Local ep p) {o : Object p.n} (ds : List (Item p.
     o ∈ (ingest L o ds).seen ∨ futureSlot L o := by
   classical
   by_cases hs : o ∈ L.seen
-  · exact Or.inl (ingest_seen_sub L o ds hs)
+  · exact Or.inl (FGProjection.Calls.seen_ingest L o ds hs)
   left
   rw [CallLog.ingest_seen_of_pass L ds (CallLog.not_forwarding_of_fg hm) hs
     (CallLog.not_futureSlot_of_fg hm) (CallLog.not_missingDependency_of_fg hm)]
@@ -68,20 +69,20 @@ theorem mem_process_seen_fg (L : Local ep p) {O o : Object p.n} (ds : List (Item
     rcases h with h | ⟨h, hf⟩
     · left
       apply hr₁
-      rw [CallLog.release_seen]
-      exact ingest_seen_sub U x ds h
+      rw [FGProjection.Calls.seen_release]
+      exact FGProjection.Calls.seen_ingest U x ds h
     rcases List.mem_cons.mp h with rfl | h
     · left
       apply hr₁
-      rw [CallLog.release_seen]
+      rw [FGProjection.Calls.seen_release]
       rcases mem_ingest_seen_fg U ds hm with h' | h'
       · exact h'
       · exact absurd ((futureSlot_congr hU o).mp h') hf
     · by_cases hs : o ∈ U.seen
       · left
         apply hr₁
-        rw [CallLog.release_seen]
-        exact ingest_seen_sub U x ds hs
+        rw [FGProjection.Calls.seen_release]
+        exact FGProjection.Calls.seen_ingest U x ds hs
       · exact Or.inr ⟨h, hf⟩
 
 /-- The receive duty processes the last inbox entry: its FG-attestation parts end up in `seen`
@@ -105,7 +106,7 @@ theorem mem_recordOwn_seen_fg (L : Local ep p) {o : Object p.n} (ds : List (Item
     {a : Goldilocks.FG.Att p.n} (hm : o.msg = .data (.fg a)) : o ∈ (recordOwn L o ds).seen := by
   classical
   have h₀ : o ∈ (release (ingest (noteProposals L [o] ds) o ds)).seen := by
-    rw [CallLog.release_seen]
+    rw [FGProjection.Calls.seen_release]
     rcases mem_ingest_seen_fg (noteProposals L [o] ds) ds hm with h | h
     · exact h
     · exact absurd h (CallLog.not_futureSlot_of_fg hm)

@@ -55,6 +55,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The Sleepy deadline replay comparisons
 
@@ -160,7 +162,7 @@ theorem deadline_castLiveBelow_sleepy (hrun : RunSleepy r) {i : Nat}
   have hQ : HonestProposal r i Q := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * Q.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
   have hvh : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) := fun hf => hhold
@@ -179,17 +181,6 @@ theorem deadline_castLiveBelow_sleepy (hrun : RunSleepy r) {i : Nat}
     (by rw [ht, hts]; push_cast; linarith) (hjt ▸ hjH)
   exact castLockLines_raw hv hnc hQ hpos hHalf hq hh hs ht hy
     (le_min (by linarith) (hjt ▸ hjH)) hMem hCL hFast hSlow hcasts
-
-/-- The far end of a frame path from a node rooted in the frame is rooted in the frame. -/
-private theorem root_of_extends_right'' {n : Nat} {Φ : Frame n} {a b : Node}
-    (ha : ∃ A ∈ Φ.tree, A.root = a.root) (h : Extends Φ a b) :
-    ∃ B ∈ Φ.tree, B.root = b.root := by
-  induction h with
-  | refl => exact ha
-  | tail _ he _ =>
-    obtain ⟨D, hD, -, ⟨-, hbr, -⟩ | ⟨-, C, hC, hCr, -⟩⟩ := he
-    · exact ⟨D, hD, hbr.symm⟩
-    · exact ⟨C, hC, hCr⟩
 
 open Family Goldilocks Classical in
 /-- **The deadline walk follows the proposer's prefix, given a cover of its anchor**: when the
@@ -241,13 +232,13 @@ theorem deadline_prefix_of_anchorCover (hv : (epbsSystem ep V).Valid r)
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
   swap
   · -- the anchor is not rooted in the cast frame: every callback is vacuous
-    refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right'' ⟨D, hD, rfl⟩ hDa)).elim,
-      fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right'' ⟨D, hD, rfl⟩ hDa)).elim,
+    refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
+      fun C D st _ hD _ _ hDa => (hapq (root_of_extends ⟨D, hD, rfl⟩ hDa)).elim,
       fun C hC hr _ => (hapq ⟨C, hC, hr.symm⟩).elim⟩
   set w := r.2.key Q.proposer with hwdef
   have hΔ := r.1.ΔAC_pos
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hwi1 : r.2.point.HonestAt w (r.2.cutTime (i + 1)) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (show evtTime r i ≤ _ by rw [hit]; linarith only [hΔ]) hf)
   have hev : r.2.events[i]? = some (.tick w (4 * r.1.ΔAC * (k + 1 : Nat))) := by
@@ -293,7 +284,7 @@ theorem deadline_prefix_of_anchorCover (hv : (epbsSystem ep V).Valid r)
         Node) = ap := by rw [hbAr]
     rw [he] at h
     exact h
-  have hHR := root_of_extends_right'' hapR hapH
+  have hHR := root_of_extends hapR hapH
   obtain ⟨hbH, hbHr⟩ := AC.beacon_spec (sp := Family.params (Reads.atCut r w i)) (Φ := p.frame) hHR
   set Hb := AC.beacon (Family.params (Reads.atCut r w i)) p.frame H with hHbdef
   -- the proposal binds the walk head's beacon
@@ -375,7 +366,7 @@ theorem proposer_anchor_anchored (hrun : RunSleepy r) (hfr : AnchoredFrames r) {
   have hΔ := r.1.ΔAC_pos
   set w := r.2.key Q.proposer with hwdef
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hwi : r.2.point.HonestAt w (evtTime r i) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf)
   have hwi1 : r.2.point.HonestAt w (r.2.cutTime (i + 1)) := hwi
@@ -568,7 +559,7 @@ theorem deadline_anchorCover_sleepy (hrun : RunSleepy r)
   have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hhs : h.slot = k + 1 := hs.trans hQk
   -- every honest slot-`k` HEAD target is above genesis
   have hgen : ∀ a e, EmittedAt r a e →
@@ -596,7 +587,7 @@ theorem deadline_anchorCover_sleepy (hrun : RunSleepy r)
   · exact ofCarry fun a e ha _ => runExtends_trans hapx (hgen a e ha)
   obtain ⟨s, hsl⟩ := confirmedEvent_iff_exists_slot.mp hc
   obtain ⟨hlab, htime⟩ := slottedConfirmation_time hv hsl
-  have hk'i : evtTime r k' ≤ evtTime r i := Family.evtTime_le_evtTime hv hk'.le hil
+  have hk'i : evtTime r k' ≤ evtTime r i := evtTime_mono hv hk'.le hil
   rw [hit, hQk] at hk'i
   change evtTime r k' ≤ 4 * r.1.ΔAC * ((k + 1 : Nat) : Int) at hk'i
   have hsk : s ≤ k := by

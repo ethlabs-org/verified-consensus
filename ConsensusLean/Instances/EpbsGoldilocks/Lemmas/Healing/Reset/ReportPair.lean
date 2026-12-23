@@ -10,6 +10,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ClientSteps
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
 
 -- The log-fragment invariants share the private duty decomposition of one tick.
 set_option linter.style.longFile 1900
@@ -119,25 +121,6 @@ private theorem OneReport.noReport_append {sp : Goldilocks.AC.ACParams}
   have := hb _ _ e e' ℓ ℓ' h2 hc ht h2' hc' ht'
   omega
 
-private theorem foldl_log_acc {α β γ : Type} (f : β → α → β × List γ) (xs : List α) (b : β)
-    (acc : List γ) :
-    xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) (b, acc) =
-      ((CallLog.foldLog f b xs).1, acc ++ (CallLog.foldLog f b xs).2) := by
-  induction xs generalizing b acc with
-  | nil => simp [CallLog.foldLog]
-  | cons x xs ih =>
-    simp only [CallLog.foldLog, List.foldl_cons, List.nil_append] at ih ⊢
-    rw [ih, ih (acc := (f b x).2)]
-    simp
-
-private theorem foldLog_cons {α β γ : Type} (f : β → α → β × List γ) (b : β) (x : α)
-    (xs : List α) :
-    CallLog.foldLog f b (x :: xs) =
-      ((CallLog.foldLog f (f b x).1 xs).1, (f b x).2 ++ (CallLog.foldLog f (f b x).1 xs).2) := by
-  conv_lhs => unfold CallLog.foldLog
-  rw [List.foldl_cons]
-  exact foldl_log_acc f xs _ _
-
 private theorem foldLog_append {α β γ : Type} (f : β → α → β × List γ) (b : β)
     (xs ys : List α) :
     CallLog.foldLog f b (xs ++ ys) =
@@ -145,7 +128,7 @@ private theorem foldLog_append {α β γ : Type} (f : β → α → β × List �
         (CallLog.foldLog f b xs).2 ++ (CallLog.foldLog f (CallLog.foldLog f b xs).1 ys).2) := by
   conv_lhs => unfold CallLog.foldLog
   rw [List.foldl_append]
-  exact foldl_log_acc f ys _ _
+  exact CallLog.foldl_log_acc f ys _ _
 
 /-- The store fold of `fgBeforeCall`. -/
 private noncomputable abbrev fgStep {sp : Goldilocks.AC.ACParams}

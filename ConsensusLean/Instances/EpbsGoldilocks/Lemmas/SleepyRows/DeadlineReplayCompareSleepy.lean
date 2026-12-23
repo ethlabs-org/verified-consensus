@@ -21,6 +21,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NoEarlyOptimistic
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The Sleepy supplier of the deadline replay comparisons
 
@@ -57,7 +59,7 @@ theorem deadlineEventsCompatible_cast (hP : DeadlineEventsCompatible ep V) :
   obtain ⟨ev, hev, het⟩ := cast_event r hrun.1.1 hq hh
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
   have hjB : evtTime r j ≤ 4 * r.1.ΔAC * B.slot + r.1.ΔAC := by
-    rw [(Family.evtTime_of hev).trans het, ht]; rfl
+    rw [(evtTime_of_getElem hev).trans het, ht]; rfl
   exact deadlineEventsCompatible_iff.mp hP r hrun hsvc hfr hB hready hhold hjl hjB hc
 
 open Goldilocks in
@@ -78,7 +80,7 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
   have hQ : HonestProposal r i Q := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * Q.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hB]
+    rw [← proposed_time hB]
     exact hhold
   have hMem := (deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r hrun hsvc hfr hB hready
     hhold)) y j q h hq hh hs ht hy hcasts

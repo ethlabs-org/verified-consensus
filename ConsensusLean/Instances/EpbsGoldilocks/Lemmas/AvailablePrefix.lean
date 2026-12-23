@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Actual extending signatures at a confirming tally
 
@@ -13,16 +14,6 @@ namespace Consensus.EpbsGoldilocks
 namespace Confirmation
 
 variable {n : Nat}
-
-private theorem deepest_mem {Φ : Frame n} {p : Node → Prop} {x : Node}
-    (h : deepest Φ p = some x) : p x := by
-  classical
-  simp only [deepest] at h
-  split at h
-  · rename_i hex
-    cases h
-    exact hex.choose_spec.1
-  · contradiction
 
 /-- Actual extending signatures for a descendant are also signatures for its ancestor. -/
 theorem actual_subset_of_extends {Φ : Frame n} (V : Declaration n Node) {a x : Node}

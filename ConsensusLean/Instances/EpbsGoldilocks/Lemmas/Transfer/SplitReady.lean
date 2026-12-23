@@ -13,6 +13,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The proposer's readiness of a rival FULL edge
 
@@ -215,7 +216,7 @@ theorem envelope_admitted_stamp (hv : (epbsSystem ep V).Valid r) (y : V) {m : Na
       rw [h1] at h; exact absurd h hm
     | some ev =>
       have hml : m < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-      have hle : evtTime r i ≤ evtTime r m := evtTime_le_evtTime hv (by omega) hml
+      have hle : evtTime r i ≤ evtTime r m := evtTime_mono hv (by omega) hml
       by_cases hn : ev.node = y
       · cases ev with
         | restart w t =>
@@ -232,7 +233,7 @@ theorem envelope_admitted_stamp (hv : (epbsSystem ep V).Valid r) (y : V) {m : Na
         | tick w t =>
           have hk := Family.nodeStepOn_succ_exact r hv
             (envKept_step (Reads.atCut r y m) (evtTime r m) _) y m
-            (fun e he _ => (evtTime_of he).symm) (fun t' h' => by rw [hev] at h'; cases h')
+            (fun e he _ => (evtTime_of_getElem he).symm) (fun t' h' => by rw [hev] at h'; cases h')
             ⟨fun _ h => h, fun _ h => Or.inl h⟩
           rcases hk.2 _ h with h' | h'
           · exact absurd h' hm
@@ -240,7 +241,7 @@ theorem envelope_admitted_stamp (hv : (epbsSystem ep V).Valid r) (y : V) {m : Na
         | deliver w o t =>
           have hk := Family.nodeStepOn_succ_exact r hv
             (envKept_step (Reads.atCut r y m) (evtTime r m) _) y m
-            (fun e he _ => (evtTime_of he).symm) (fun t' h' => by rw [hev] at h'; cases h')
+            (fun e he _ => (evtTime_of_getElem he).symm) (fun t' h' => by rw [hev] at h'; cases h')
             ⟨fun _ h => h, fun _ h => Or.inl h⟩
           rcases hk.2 _ h with h' | h'
           · exact absurd h' hm
@@ -264,7 +265,7 @@ theorem payloadSample_of_receipts (hv : (epbsSystem ep V).Valid r)
   simp only at hoid hτ hb hec
   subst hoid
   obtain ⟨i, hi, hs, hit⟩ := envelope_admitted_stamp hv y he
-  have hij : evtTime r i ≤ evtTime r j := evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hcut : r.2.cutTime (j + 1) = evtTime r j := by
     simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hjl]
   have hav := hSS y (j + 1) (by omega) (hcut ▸ hy) _ τ ho
@@ -291,10 +292,11 @@ theorem proposalRead_ready_sharp (hv : (epbsSystem ep V).Valid r)
   obtain ⟨P, x, j, u, hP, hs, hx, hjT, hav, hu⟩ := hb
   have hpos : 0 < C.slot := by omega
   have hcast' : (4 * r.1.ΔAC * (k + 1 : Nat) : Time) = 4 * r.1.ΔAC * C.slot := by rw [hCs]
-  have hti : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hcast']; exact evtTime_of hC.1
+  have hti : evtTime r i = 4 * r.1.ΔAC * (k + 1 : Nat) := by
+    rw [hcast']; exact evtTime_of_getElem hC.1
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hC.1).1
   have hiH : evtTime r i ≤ r.2.horizon := by
-    rw [evtTime_of hC.1]
+    rw [evtTime_of_getElem hC.1]
     exact (hv.in_horizon _ (List.mem_of_getElem? hC.1)).2
   have hcall := Family.tick_isCall hv hC.1
   have hd : deadline r (r.2.key C.proposer) i (max (evtTime r j) g) r.1.ΔAC ≤ T₀ + r.1.ΔAC := by

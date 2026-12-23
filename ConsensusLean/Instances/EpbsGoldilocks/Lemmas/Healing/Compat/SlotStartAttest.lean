@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The fast locks at a slot-start attest tick
 
@@ -52,14 +53,14 @@ theorem slotStart_pool_own (hv : (epbsSystem ep V).Valid r) {w : V} {j s : Nat}
     obtain ⟨e, hej, hse, hue⟩ := hstamp _ hin
     obtain ⟨τ, hev | ⟨o, hev⟩⟩ := sends_iff.mp hse
     · have hlt := events_before_slotStart r hv rfl he e hej _ hev rfl (by simp [Model.Event.phase])
-      rw [evtTime_of hev] at hue
+      rw [evtTime_of_getElem hev] at hue
       have h1 := (ProtocolBlocks.ts_le_iff_le_slot (params (Reads.atCut r w j)) hu0
         ((s + 1 : Nat) : Int)).not.mp (by
           change ¬ (4 * r.1.ΔAC * ((s + 1 : Nat) : Int) ≤ u)
           exact not_le.mpr (lt_of_le_of_lt hue hlt))
       exact h1 (by exact_mod_cast hbs.trans hbu)
     · have hlt := events_before_slotStart r hv rfl he e hej _ hev rfl (by simp [Model.Event.phase])
-      rw [evtTime_of hev] at hue
+      rw [evtTime_of_getElem hev] at hue
       have h1 := (ProtocolBlocks.ts_le_iff_le_slot (params (Reads.atCut r w j)) hu0
         ((s + 1 : Nat) : Int)).not.mp (by
           change ¬ (4 * r.1.ΔAC * ((s + 1 : Nat) : Int) ≤ u)
@@ -103,7 +104,7 @@ theorem slotStartAttestLocks_of_valid (hv : (epbsSystem ep V).Valid r)
     FGProjection.RunCuts.released_fg_attest r.2 hs ho hm
   have hΔ := r.1.ΔAC_pos
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hevj : evtTime r j = t := evtTime_of he
+  have hevj : evtTime r j = t := evtTime_of_getElem he
   have hthor : t ≤ r.2.horizon := by
     have h := (show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)
     rw [show r.2.events[j] = .tick w t from
@@ -153,15 +154,15 @@ theorem slotStartAttestLocks_of_valid (hv : (epbsSystem ep V).Valid r)
     rcases Nat.eq_zero_or_pos s with hs0 | hspos
     · have ht0 : t = 0 := by rw [htime, hs0]; simp
       have hLS := lockSlot_atCut r hv w hjl.le 0 (fun i hi ev hev _ _ => by
-        have h := evtTime_le_evtTime hv hi.le hjl
-        rw [evtTime_of hev, hevj, ht0] at h
+        have h := evtTime_mono hv hi.le hjl
+        rw [evtTime_of_getElem hev, hevj, ht0] at h
         push_cast
         linarith)
       have hl₀ := ((AC.lockSlot_iff.mp hLS).2 l₀ h₀).1
       obtain ⟨j', hj', q', hq', hq's, -, -, ⟨x', hc', -⟩, -⟩ := writer_atCut_fast w j l₀ h₀
       have hj'l : j' < r.2.events.length := hj'.trans hjl
       have hq'time : q'.time = evtTime r j' := (tally_frame_retained r.2 hv w j' hj'l q' hq').1
-      have hle := evtTime_le_evtTime hv hj'.le hjl
+      have hle := evtTime_mono hv hj'.le hjl
       rcases Compat.confirms_iff.mp hc' with ⟨hk, -⟩ | ⟨hk, jn, ve, hsel⟩
       · obtain ⟨-, -, -, -, A, hreg, -⟩ := regular_event hv w hq' hk
         have hT := (AC.regTally_iff.mp hreg).1

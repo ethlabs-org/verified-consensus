@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Heali
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -43,7 +44,7 @@ theorem proposal_service_window (hv : (epbsSystem ep V).Valid r) {g : Time}
     dsimp [d, T₀] at hwT ⊢
     rw [max_eq_right hwT, hstep]
     linarith only [hΔ]
-  have ht : evtTime r i = slotStart r C.slot := evtTime_of hC.1
+  have ht : evtTime r i = slotStart r C.slot := evtTime_of_getElem hC.1
   have hiH : evtTime r i ≤ r.2.horizon :=
     ht.trans_le (hv.in_horizon _ (List.mem_of_getElem? hC.1)).2
   have hdi : d ≤ evtTime r i := ht ▸ hd.le
@@ -56,7 +57,7 @@ theorem proposal_service_window (hv : (epbsSystem ep V).Valid r) {g : Time}
       (fun hf => hy (r.2.faultyAt_mono (htd.trans hdi) hf))
   · intro k hk
     obtain ⟨t, hkt⟩ := restart_event hv hk
-    rw [evtTime_of hkt]
+    rw [evtTime_of_getElem hkt]
     exact (restart_event_le_gst_of_healthy hv hh (List.mem_of_getElem? hkt)).trans (hg'.trans hw₀)
 
 end Consensus.EpbsGoldilocks

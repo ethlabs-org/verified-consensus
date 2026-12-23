@@ -61,6 +61,10 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe
 
 set_option linter.style.longFile 2900
 
@@ -117,9 +121,9 @@ theorem outage_declaration_signers {r : (epbsSystem ep V).Run} {z : Time}
         Family.Silent.head h a (Family.headEntry_iff.mpr ⟨ℓ, hℓ, Or.inr ⟨em, hem, hmsg⟩⟩)
     have haw : r.1.awake (r.2.key a.signer) (evtTime r j) = true := by
       obtain ⟨t, h | ⟨o, h⟩⟩ := Family.sends_iff.mp hcast
-      · rw [Family.evtTime_of h]
+      · rw [evtTime_of_getElem h]
         exact hv.tick_awake _ _ (List.mem_of_getElem? h)
-      · rw [Family.evtTime_of h]
+      · rw [evtTime_of_getElem h]
         exact hv.deliver_awake _ _ _ (List.mem_of_getElem? h)
     have hm := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
     have hjz : evtTime r j ≤ z := (hm.cutTime_mono (j + 1) i (by omega) hi).trans hiz
@@ -241,7 +245,7 @@ theorem outage_regular_fast_writer_cast {r : (epbsSystem ep V).Run} {T b₀ b₁
 
 open Classical in
 /-- An optimistic writer may use a same-event HEAD, before the voting deadline. -/
-private theorem outage_optimistic_writer_cast_before_deadline {r : (epbsSystem ep V).Run}
+theorem outage_optimistic_writer_cast_before_deadline {r : (epbsSystem ep V).Run}
     {T b₀ b₁ z : Time}
     (hv : (epbsSystem ep V).Valid r) (hout : OutagePolicy r T b₀ b₁)
     (hz : z ≤ r.2.horizon)
@@ -1113,14 +1117,14 @@ private theorem outage_arming_ready {r : (epbsSystem ep V).Run}
     change Set.InjOn _ (eraseFrame ℓ.frame).tree
     rw [hf]
     exact AC.erase_injOn hr
-  have ht := (Family.evtTime_of he).symm ▸ (clean.1.in_horizon _ (List.mem_of_getElem? he)).2
+  have ht := (evtTime_of_getElem he).symm ▸ (clean.1.in_horizon _ (List.mem_of_getElem? he)).2
   have hT : T ≤ r.2.horizon := by
     have := r.1.ΔAC_pos
     exact (le_max_left T w).trans (by linarith)
   obtain ⟨q, hq, hqv, ho⟩ := emittedAt_iff.mp hv
   have hqh : r.2.point.HonestAt (r.2.key v.signer) (evtTime r i) := by
     obtain ⟨ev, hev, het⟩ := cast_event r clean.1 hq hqv
-    rwa [(Family.evtTime_of hev).trans het]
+    rwa [(evtTime_of_getElem hev).trans het]
   have hsub : ℓ.frame.tree ⊆ HonestBlocks r := by
     rw [hf]
     exact fun _ h => honestBlocks_of_cut clean.1 hj ((fgBeforeCall_tree_bounds y j 0).2 h.1)
@@ -1250,7 +1254,7 @@ theorem outage_prefix_gate_result_of_awake {r : (epbsSystem ep V).Run} (clean : 
   let B := K.filter fun k => r.2.key k ∈ O
   let u := sp.ts s + sp.Δ
   have hΔ := r.1.ΔAC_pos
-  have ht := Family.evtTime_of he
+  have ht := evtTime_of_getElem he
   have hj := (List.getElem?_eq_some_iff.mp he).1
   have huj : u ≤ evtTime r j := by
     rw [ht]
@@ -1315,9 +1319,9 @@ private theorem outage_last_restart_le_of_awake {r : (epbsSystem ep V).Run}
     (hj : j < r.2.events.length) (awake : r.2.point.AwakeOnClosed y w (evtTime r j)) :
     ∀ t, lastRestart r y j = some t → t ≤ w := by
   intro t h
-  obtain ⟨i, hij, hi, hit⟩ := lastRestart_spec h
+  obtain ⟨i, hij, hi, hit⟩ := lastRestart_some h
   obtain ⟨q, hq⟩ := Family.restart_event hv hi
-  have hqt : evtTime r i = q := Family.evtTime_of hq
+  have hqt : evtTime r i = q := evtTime_of_getElem hq
   have hqj := hqt.symm.trans_le (evtTime_mono hv hij hj)
   rw [hqt] at hit
   subst t
@@ -1380,7 +1384,7 @@ private theorem outage_writer_saved_rows {r : (epbsSystem ep V).Run} (clean : Cl
     outage_saved_row_logged clean.1 hout hn he horizon hσ hs₀ hs₁ hq₀ hq₁ awake (honest _ le_rfl)
   obtain ⟨_, _, hw, _, _⟩ := outage_saved_row_window hout hn horizon hσ hs₀ hs₁ hq₀ hq₁
   let g : Time := 4 * r.1.ΔAC * q + 6 * r.1.ΔAC
-  have hti : evtTime r i = g := Family.evtTime_of hi
+  have hti : evtTime r i = g := evtTime_of_getElem hi
   have hijt := evtTime_mono clean.1 hij.le hj
   have hgz : g ≤ z := hti ▸ hijt.trans hjz
   have hΔ := r.1.ΔAC_pos
@@ -1423,7 +1427,7 @@ private theorem outage_writer_saved_rows {r : (epbsSystem ep V).Run} (clean : Cl
     rw [hframe] at hB'
     exact hB'.1
   have hxHeld := store_tree_mono_le (r := r) (v := y) hij.le hj.le hheld
-  have htime := Family.evtTime_of he
+  have htime := evtTime_of_getElem he
   have hws := hw.trans ((ts_le_iff sp).2 (show (q : Int) ≤ s by exact_mod_cast hq₁.le))
   have hgs : sp.ts s ≤ evtTime r j := by
     rw [htime]
@@ -1997,9 +2001,9 @@ private theorem outage_carry_casts_of_lines {r : (epbsSystem ep V).Run} {T b₀ 
       Family.Silent.head h v (Family.headEntry_iff.mpr ⟨ℓ, hcut, Or.inr hemit⟩)
     have haw : r.1.awake (r.2.key v.signer) (evtTime r i) = true := by
       obtain ⟨u, h | ⟨o, h⟩⟩ := Family.sends_iff.mp hsend
-      · rw [Family.evtTime_of h]
+      · rw [evtTime_of_getElem h]
         exact hv.tick_awake _ _ (List.mem_of_getElem? h)
-      · rw [Family.evtTime_of h]
+      · rw [evtTime_of_getElem h]
         exact hv.deliver_awake _ _ _ (List.mem_of_getElem? h)
     have htimez := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
       (i + 1) (j + 1) (by omega) (by omega : j + 1 ≤ r.2.events.length)
@@ -2229,7 +2233,7 @@ private theorem outage_lock_carry_to_cut {r : (epbsSystem ep V).Run} {T b₀ b�
       ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1).cutTime_mono
         (j + 1) m (by omega) hy.1
     have live : sp.slot (evtTime r j) ≤ seed.expiry :=
-      (Family.clock_slot_mono (L := Reads.atCut r y j) ht).trans window.2.2
+      (Family.params_slot_mono (L := Reads.atCut r y j) ht).trans window.2.2
     have hw' : ProtocolBlocks.outageWinStart sp b₀ r.2.horizon ≤ sp.ts s := by
       have h := outage_writer_slot_lt clean.1 hi hu hij (hjm.trans_le hy.1)
       have hs : seed.slot ≤ s := Nat.le_sub_one_of_lt h
@@ -2337,7 +2341,7 @@ private theorem outage_call_ready_of_writer {r : (epbsSystem ep V).Run}
     have hBefore := payload_before_entry hv y j p e he
     obtain ⟨henv, hobs⟩ := hcut (List.getElem?_eq_some_iff.mp hf).1
     exact ⟨P, ⟨u, hBefore.1 _ (envelope_mono r.2 hv y hi hj.le henv)⟩, hb, τ,
-      ht.trans_le (Family.evtTime_le_evtTime hv hi.le hj),
+      ht.trans_le (evtTime_mono hv hi.le hj),
       hBefore.2 _ (samples_mono r.2 y hi hobs)⟩
   · obtain ⟨henv, hobs⟩ := payload_entry_mono hv y i hf p e he hp.le
     exact ⟨P, ⟨u, henv _ hu⟩, hb, τ, ht, hobs _ hτ⟩
@@ -2532,7 +2536,7 @@ private theorem outage_head_of_writer {r : (epbsSystem ep V).Run} {T b₀ b₁ :
   have pre := honestCut_of_le clean.1 (Nat.le_succ j) hj
   rcases outage_lock_carry_to_cut clean hfail hout pre (hij.lt_of_ne eq) hi hu genesis
       ⟨window.1, htime.trans window.2.1,
-        (Family.clock_slot_mono (L := Reads.atCut r y j) htime).trans window.2.2⟩
+        (Family.params_slot_mono (L := Reads.atCut r y j) htime).trans window.2.2⟩
       (fun k hik hkj => inputs k hik hkj.le) hf armed ready with done | ⟨hold, payload⟩
   · apply outage_logged_head_of_cover clean hj he hc hem hm
     have sub : (fgBeforeCall r y j p).tree ⊆ HonestBlocks r :=
@@ -2687,53 +2691,6 @@ private theorem confirmed_path_atCut (r : (epbsSystem ep V).Run) (v : V) (i : Na
     have hx := (Confirmation.deepest_spec h).1
     exact ⟨hx.1, fun _ => hx.2.2⟩
 
-private theorem confirmed_full_envelope (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
-    {B : Beacon (Fintype.card V)}
-    (hB : B ∈ (Reads.atCut r v i).node.ac.blocks.map Prod.fst)
-    (hc : confirmedReadAtCut r v i = ⟨B.root, .full⟩) :
-    ∃ e, (Reads.atCut r v i).node.ac.holds e ∧ e.Binds B id := by
-  let L := Reads.atCut r v i
-  let Φ := Goldilocks.Node.frame L.node
-  have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
-  have hcoh := (Store.accepted_tree _ _ _ _ hr).2.1.1
-  have inj : Set.InjOn (fun C : Beacon (Fintype.card V) => C.root) Φ.tree :=
-    fun _ hX _ hY he => hcoh hX.1 hY.1 he
-  have hF : Φ.F ∈ Φ.tree := ⟨(Store.cache_invariants _ _ _ _ hr).1, .refl⟩
-  obtain ⟨hpath, hhead⟩ := confirmed_path_atCut r v i
-  obtain ⟨X, hX, hXr⟩ := root_of_extends ⟨Φ.F, hF, rfl⟩ hpath
-  rw [hc] at hXr
-  obtain ⟨Y, hY, rfl⟩ := Family.retained_header_in_store r v i hB
-  have he : Y = X := hcoh hY hX.1 hXr.symm
-  subst Y
-  have hp := hhead (congrArg (·.status) hc)
-  rw [hc] at hp
-  change Extends Φ ⟨X.root, .full⟩ (headReadAtCut r v i) at hp
-  by_cases hs : (headReadAtCut r v i).root = X.root
-  · have eq : headReadAtCut r v i = ⟨X.root, .full⟩ := by
-      rcases hp.cases_head with eq | ⟨d, hd, hrest⟩
-      · exact eq.symm
-      · obtain ⟨C, hC, hCr, hsplit | ⟨_, D, hD, hDr, hb⟩⟩ := hd
-        · cases hsplit.1
-        · have hs' := slot_le_of_extends inj hrest hD hDr
-          obtain ⟨E, hE, hEr, hle⟩ := hs'
-          have hEX := inj hE hX (hEr.trans hs)
-          have hCX := inj hC hX hCr
-          rw [hCX] at hb
-          rw [hEX] at hle
-          exact (hb.2.1.not_ge hle).elim
-    have eq' : AC.outputHead (Family.params L) L.node.ac Φ L.time = ⟨X.root, .full⟩ := eq
-    have hdom := outputHead_full_in_domain (Family.params L) L.node.ac Φ L.time
-      (congrArg (·.status) eq')
-    rw [eq'] at hdom
-    obtain ⟨C, hC, hCr, hstat | ⟨hready, _⟩⟩ := hdom
-    · cases hstat
-    · obtain rfl := inj hC.1 hX hCr
-      obtain ⟨e, he, hb, _⟩ := hready rfl
-      exact ⟨e, he, hb⟩
-  · obtain ⟨st, D, hD, hb, hst, _⟩ := extends_child inj hX hp hs
-    have eq : Status.full = st := hst.resolve_left (by decide)
-    exact full_parent_envelope_atCut r v i (B := X) (C := D) hX.1 hD.1 (eq.symm ▸ hb)
-
 /-- Compare the actual confirmed ledgers, including a terminal FULL payload, at
 honest cuts linked by run-wide refined ancestry. -/
 theorem confirmed_ledger_prefix {r : (epbsSystem ep V).Run}
@@ -2759,8 +2716,8 @@ theorem confirmed_ledger_prefix {r : (epbsSystem ep V).Run}
   obtain ⟨_, ⟨E, hE, rfl⟩, hEr⟩ := root_of_extends_left hD' he
   have hAE := honestBlocks_same_header hv clean (honestBlocks_of_cut hv hi hA)
     (honestBlocks_of_cut hv hj hE) (hAr.trans hEr.symm)
-  rw [out_eq_canonical r v i .confirmed a rfl (fun _ => confirmed_full_envelope r v i),
-      out_eq_canonical r w j .confirmed b rfl (fun _ => confirmed_full_envelope r w j)]
+  rw [out_eq_canonical r v i .confirmed a rfl (fun _ => confirmed_full_envelope v i),
+      out_eq_canonical r w j .confirmed b rfl (fun _ => confirmed_full_envelope w j)]
   refine compare_retained_ledgers r v w i j (eraseBlock_mem_retained r v i hA)
     (hAE ▸ eraseBlock_mem_retained r w j hE) hAr ?_ he
   intro B hB hBw p hp
@@ -2770,13 +2727,6 @@ theorem confirmed_ledger_prefix {r : (epbsSystem ep V).Run}
     (honestBlocks_of_cut hv hj hQ) (hPr.trans hQr.symm)
   exact ⟨eraseBlock P, eraseBlock_mem_retained r v i hP,
     hpq ▸ eraseBlock_mem_retained r w j hQ, hPr, hPlt⟩
-
-private theorem honest_endCut {r : (epbsSystem ep V).Run} {v : V} {t : Time}
-    (h : ReadyRead ep r v t) : HonestCut r v (((epbsSystem ep V).trace r).endCut t) := by
-  change Nat.findGreatest (fun i => r.2.cutTime i ≤ t) r.2.events.length ≤ r.2.events.length ∧ _
-  refine ⟨Nat.findGreatest_le _, fun hf => h.2.2.1 (r.2.faultyAt_mono ?_ hf)⟩
-  exact Nat.findGreatest_spec (P := fun i => r.2.cutTime i ≤ t) (Nat.zero_le _)
-    (by simpa only [Model.Run.cutTime] using h.1)
 
 /-- **A confirmed read from before the outage is a prefix of every ready read after recovery**, for
 any quorum rule. -/
@@ -2800,7 +2750,8 @@ theorem protected_of_outageReadPoint (service : AnyRule.RegimeService ep V)
   have hsource : ReadyRead ep r x T := ⟨hout.1.1, hTt.trans hth, hxT⟩
   have hreader : ReadyRead ep r y t := ⟨hout.1.1.trans hTt, hth, hyt⟩
   obtain ⟨hpre, hpost⟩ := service.outage r T b₀ b₁ hv hx hout
-  exact confirmed_ledger_prefix hv hx (honest_endCut hsource) (honest_endCut hreader)
+  exact confirmed_ledger_prefix hv hx (ReadyRead.honestEndCut hsource)
+    (ReadyRead.honestEndCut hreader)
     (outage.protection r T b₀ b₁ ⟨hv, hx⟩ hfail hout hpre hpost x hsource t ht y hreader)
 
 /-- The outage read point protects the actual L0 stable ledger. -/

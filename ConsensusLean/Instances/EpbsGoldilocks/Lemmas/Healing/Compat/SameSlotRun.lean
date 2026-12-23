@@ -36,10 +36,6 @@ theorem writtenBy_iff {l : Lock} {n : Nat} {v : V} {j : Nat} {q : Tally (Fintype
       q.slot = l.slot ∧ ReadPooled r v j q ∧
       Compat.Confirms (Family.params (Reads.atCut r v j)) q x ∧ RunExtends r l.target x := Iff.rfl
 
-private theorem cutTime_mono' (hv : (epbsSystem ep V).Valid r) {a b : Nat} (hab : a ≤ b)
-    (hb : b ≤ r.2.events.length) : r.2.cutTime a ≤ r.2.cutTime b :=
-  ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono a b hab hb
-
 /-- **Every lock held at a cut by an honest node has a writing read**, fast or slow (a slow lock
 is written by `AC.regular`'s `z` path below the regular confirmation, as the fast `f` path is). An
 optimistic writer writes only fast locks. -/
@@ -51,7 +47,7 @@ theorem lock_writer_atCut (hv : (epbsSystem ep V).Valid r) {l : Lock} {n : Nat} 
   have hsub := store_subset_honestBlocks hv hn hvn
   obtain ⟨R, hR, -⟩ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v n)).2.2.1 l hl
   exact ⟨v, j, q, x, ⟨hj, by omega, fun hf' => hvn (r.2.faultyAt_mono
-    (cutTime_mono' hv (by omega) hn) hf'), hq, hqs, hse, hc,
+    (cutTime_le hv (by omega) hn) hf'), hq, hqs, hse, hc,
     runExtends_of_local hsub (hsub hR) hx⟩, hko⟩
 
 /-- **Every joint lock has a writing read.** -/
@@ -70,7 +66,7 @@ theorem jointLock_writer (hv : (epbsSystem ep V).Valid r) {σ : Nat} {l : Lock} 
       hds (Compat.grows_refl _)).2.1
     obtain ⟨R, hR, -⟩ := (AC.nodeChain_iff.mp hc').2.2.1 l hl
     exact ⟨v, j', q, x, ⟨hj', by omega, fun hf' => hvt (r.2.faultyAt_mono
-      (cutTime_mono' hv (by omega) hj) hf'), hq, hqs, hse, hc,
+      (cutTime_le hv (by omega) hj) hf'), hq, hqs, hse, hc,
       runExtends_of_local hsub (hsub hR) hx⟩, hko⟩
 
 /-- **The fast threshold of a regular writer** (stock's counted supporters at the first
@@ -105,7 +101,7 @@ theorem lock_writer_atCut_fast (hv : (epbsSystem ep V).Valid r) {l : Lock} {n : 
   have hsub := store_subset_honestBlocks hv hn hvn
   obtain ⟨R, hR, -⟩ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v n)).2.2.1 l hl
   refine ⟨v, j, q, x, ⟨hj, by omega, fun hf' => hvn (r.2.faultyAt_mono
-    (cutTime_mono' hv (by omega) hn) hf'), hq, hqs, hse, hc,
+    (cutTime_le hv (by omega) hn) hf'), hq, hqs, hse, hc,
     runExtends_of_local hsub (hsub hR) hx⟩, hko, fun hk hf => ?_⟩
   obtain ⟨f, x', hf', hfx, hc', hsc, hfB, hfg⟩ := hfw hk hf
   exact ⟨f, x', runExtends_of_local hsub (hsub hR) hf', hfx, hc', hsc, hfB, hfg⟩
@@ -127,7 +123,7 @@ theorem jointLock_writer_fast (hv : (epbsSystem ep V).Valid r) {σ : Nat} {l : L
       hds (Compat.grows_refl _)).2.1
     obtain ⟨R, hR, -⟩ := (AC.nodeChain_iff.mp hc').2.2.1 l hl
     refine ⟨v, j', q, x, ⟨hj', by omega, fun hf' => hvt (r.2.faultyAt_mono
-      (cutTime_mono' hv (by omega) hj) hf'), hq, hqs, hse, hc,
+      (cutTime_le hv (by omega) hj) hf'), hq, hqs, hse, hc,
       runExtends_of_local hsub (hsub hR) hx⟩, hko, fun hk hf => ?_⟩
     obtain ⟨f, x', hf', hfx, hc'', hsc, hfB, hfg⟩ := hfw hk hf
     exact ⟨f, x', runExtends_of_local hsub (hsub hR) hf', hfx, hc'', hsc, hfB, hfg⟩

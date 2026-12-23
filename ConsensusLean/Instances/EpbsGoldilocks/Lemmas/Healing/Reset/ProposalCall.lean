@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -28,17 +29,6 @@ private theorem NoProposal.append {sp : Goldilocks.AC.ACParams} {a b : List (Log
     (ha : NoProposal a) (hb : NoProposal b) : NoProposal (a ++ b) := fun e he =>
   (List.mem_append.mp he).elim (ha e) (hb e)
 
-private theorem foldl_log_acc {α β γ : Type} (f : β → α → β × List γ) (xs : List α) (b : β)
-    (acc : List γ) :
-    xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) (b, acc) =
-      ((CallLog.foldLog f b xs).1, acc ++ (CallLog.foldLog f b xs).2) := by
-  induction xs generalizing b acc with
-  | nil => simp [CallLog.foldLog]
-  | cons x xs ih =>
-    simp only [CallLog.foldLog, List.foldl_cons, List.nil_append] at ih ⊢
-    rw [ih, ih (acc := (f b x).2)]
-    simp
-
 private theorem NoProposal.foldLog {α β : Type} {sp : Goldilocks.AC.ACParams}
     (f : β → α → β × List (LogEntry sp)) (hf : ∀ b a, NoProposal (f b a).2) (b : β)
     (xs : List α) : NoProposal (CallLog.foldLog f b xs).2 := by
@@ -49,7 +39,7 @@ private theorem NoProposal.foldLog {α β : Type} {sp : Goldilocks.AC.ACParams}
         (f b x).2 ++ (CallLog.foldLog f (f b x).1 xs).2 := by
       conv_lhs => unfold CallLog.foldLog
       rw [List.foldl_cons]
-      exact congrArg Prod.snd (foldl_log_acc f xs _ _)
+      exact congrArg Prod.snd (CallLog.foldl_log_acc f xs _ _)
     rw [h]
     exact (hf b x).append (ih _)
 

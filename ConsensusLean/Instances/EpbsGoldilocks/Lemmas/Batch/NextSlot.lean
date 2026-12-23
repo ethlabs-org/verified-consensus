@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallo
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Honest ballots of the candidate's slot and the next are above the candidate
 
@@ -78,7 +79,7 @@ theorem linesStep_of_line (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
     ((cutTime_le hv hn hjl.le).trans hjz) fun c jc hc hcH hjc hcs T hT hTr => ?_
   have hcj : jc < j := by omega
   have hsl : c.slot ≤ b.slot + 1 :=
-    emittedAt_slot_le hv hc ((Family.evtTime_le_evtTime hv hcj.le hjl).trans_lt hjt)
+    emittedAt_slot_le hv hc ((evtTime_mono hv hcj.le hjl).trans_lt hjt)
   obtain ⟨B, -, hext⟩ := hL c jc hcj hc hcH (hSeat c jc hc) hcs hsl
   obtain ⟨C, hC, hCr, hbC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B, ∅⟩) hinj hbH hext
   obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
@@ -118,7 +119,7 @@ theorem castLocks_comparable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSys
   refine castLocks_comparable_gen hv hnc hF hjl hvh hq hh hhs hsig ?_ hOpt hlocks hOwn
   exact fun a jc hjc ha hah hs hb => nodesComparable_iff.mpr (Or.inl (nextLineBefore_iff.mp IH a jc
     hjc ha hah hs hb
-    (emittedAt_slot_le hv ha ((Family.evtTime_le_evtTime hv hjc.le hjl).trans_lt hjt))))
+    (emittedAt_slot_le hv ha ((evtTime_mono hv hjc.le hjl).trans_lt hjt))))
 
 /-- **Seated, horizon-honest ballots of the candidate's slot and the next are above it, from the
 slot's casts.** `nextSlotBallot_above` with the Healthy batch premise replaced by what it is used

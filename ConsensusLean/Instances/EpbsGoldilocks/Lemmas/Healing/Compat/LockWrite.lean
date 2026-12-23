@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Each new fast lock is written by a recorded read
 
@@ -125,14 +126,10 @@ private theorem headView_support_held (A : State sp.n) (Φ : Frame sp.n) (s : Na
   unfold State.headView Pool.read at hb ⊢
   exact (Finset.mem_filter.mp hb).1
 
-private theorem receive_tallies' (A : State sp.n) (u : Time) (m : Message sp.n) :
-    (AC.receive sp A u m).tallies = A.tallies := by
-  cases m <;> simp only [AC.receive] <;> try (split <;> rfl)
-
 theorem writeStep_receive (A : State sp.n) (u : Time) (m : Message sp.n) :
     WriteStep Φ A (AC.receive sp A u m) :=
   .of_eq (lockStep_iff.mp (lockStep_receive (Φ := Φ) (t := 0) A u m)).1
-    ⟨[], by rw [receive_tallies']; rfl⟩ (AC.receive_locks m).1
+    ⟨[], by rw [AC.receive_tallies _]; rfl⟩ (AC.receive_locks m).1
 
 private theorem down_of_live' {A : State sp.n} {l : Lock} (hl : l ∈ AC.live sp A Φ t) :
     ∃ l₀ ∈ A.locks, l₀.fast = l.fast ∧ l₀.slot = l.slot ∧ Extends Φ l.target l₀.target ∧
@@ -187,7 +184,7 @@ private theorem optimistic_locks_fast {A : State sp.n} {l : Lock}
 /-- **The optimistic step** writes its new lock by its optimistic tally. -/
 theorem writeStep_optimistic (A : State sp.n) : WriteStep Φ A (AC.optimistic sp A Φ t) := by
   classical
-  have hh : (AC.optimistic sp A Φ t).heads = A.heads := AC.optimistic_pool
+  have hh : (AC.optimistic sp A Φ t).heads = A.heads := AC.optimistic_heads _ _ _ _
   refine ⟨hh ▸ fun _ h => h, _, optimistic_tallies' A, fun l hl => ?_⟩
   rcases optimistic_locks_fast hl with h | h | ⟨hs, hfa, hx⟩
   · exact Or.inl ⟨l, h, rfl, rfl, .refl, rfl⟩
@@ -327,7 +324,7 @@ theorem writeStep_tick (A : State sp.n) (self : Fin sp.n) :
     · refine hU.trans (.of_eq (fun _ h => h) ⟨[?q'], ?_⟩ rfl)
       rotate_left
       · change (AC.receive sp _ t _).tallies = _
-        rw [receive_tallies']
+        rw [AC.receive_tallies _]
         rfl
     · exact hU
   · exact .refl _

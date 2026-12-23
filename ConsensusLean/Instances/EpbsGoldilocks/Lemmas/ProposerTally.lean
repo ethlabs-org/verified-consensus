@@ -8,6 +8,8 @@ import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 
 -- The proposal-duty facts share the private run invariants (`NoItems`, `NoProposerAppend`).
 set_option linter.style.longFile 1900
@@ -17,46 +19,6 @@ set_option linter.style.longFile 1900
 public section
 
 namespace Consensus.EpbsGoldilocks
-
-private theorem slot_at_start (ep : EpbsParams) (p : Model.Public) (hn : 0 < p.n) (s : Nat) :
-    (clock ep p hn).slot (4 * p.ΔAC * s) = s := by
-  change Nat.findGreatest (fun j => 4 * p.ΔAC * j ≤ 4 * p.ΔAC * s)
-    (4 * p.ΔAC * (s : Int)).toNat = s
-  have hpos : 0 < 4 * p.ΔAC := Int.mul_pos (by decide) p.ΔAC_pos
-  rw [Nat.findGreatest_eq_iff]
-  refine ⟨?_, fun _ => le_rfl, fun j hj _ h => ?_⟩
-  · have h := Int.mul_le_mul_of_nonneg_right (show 1 ≤ 4 * p.ΔAC from hpos)
-      (Int.natCast_nonneg s)
-    exact (Int.le_toNat (Int.mul_nonneg hpos.le (Int.natCast_nonneg s))).2 (by simpa using h)
-  · exact (Int.mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr hj) hpos).not_ge h
-
-private theorem parentRoot_parentRef (g r : Nat) :
-    Wire.parentRoot g (Wire.parentRef g r) = r := by
-  unfold Wire.parentRef
-  split
-  · rename_i h; exact h.symm
-  · rename_i h
-    simp only [Wire.parentRoot, Option.elim_some, Wire.rawRoot, Wire.taggedRoot]
-    split_ifs <;> omega
-
-private theorem deepest_property {n : Nat} {Φ : Frame n} {f : Node → Prop} {x : Node}
-    (h : Confirmation.deepest Φ f = some x) : f x := by
-  unfold Confirmation.deepest at h
-  split at h
-  · rename_i he
-    exact (Option.some.inj h) ▸ he.choose_spec.1
-  · cases h
-
-private theorem beacon_of_mem {sp : Goldilocks.AC.ACParams} {Φ : Frame sp.n}
-    (unique : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, B.root = C.root → B = C)
-    {B : Beacon sp.n} {x : Node} (hB : B ∈ Φ.tree) (hx : B.root = x.root) :
-    AC.beacon sp Φ x = B := by
-  unfold AC.beacon
-  split
-  · rename_i h
-    exact unique _ h.choose_spec.1 B hB (h.choose_spec.2.trans hx.symm)
-  · rename_i h
-    exact (h ⟨B,hB,hx⟩).elim
 
 private theorem node_eq {x y : Node} (hr : x.root = y.root) (hs : x.status = y.status) :
     x = y := by
@@ -99,7 +61,7 @@ private theorem anchor_full_in_domain {sp : Goldilocks.AC.ACParams} (A : State s
   cases he : Confirmation.deepest Φ (fun x => ∃ l ∈ AC.live sp A Φ t, l.target = x) with
   | none => rw [he] at hs; cases hs
   | some x =>
-    obtain ⟨l, hl, rfl⟩ := deepest_property he
+    obtain ⟨l, hl, rfl⟩ := Confirmation.deepest_mem he
     unfold AC.live at hl
     obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hl
     split at hk
@@ -110,7 +72,7 @@ private theorem anchor_full_in_domain {sp : Goldilocks.AC.ACParams} (A : State s
         rw [hdeep] at hk
         have h := Option.some.inj hk
         rw [← h]
-        exact (deepest_property hdeep).1
+        exact (Confirmation.deepest_mem hdeep).1
     · cases hk
 
 /-- Like a chosen FULL split, a FULL starting lock is in the domain of the output walk. -/
@@ -209,7 +171,7 @@ theorem full_header_parent_domain {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     cases h
   have hD := proposal_full_in_domain sp A Φ t hs
   obtain ⟨D, hm, hr, hrest⟩ := hD
-  have hw : w.2.2.head = D := beacon_of_mem unique hm.1 hr
+  have hw : w.2.2.head = D := AC.beacon_eq_of_mem unique hm.1 hr
   have hr' : D.root = B.root := by
     change C.parent = some w.2.2.head.root at hparent
     rw [hw] at hparent
@@ -272,24 +234,6 @@ private theorem samples_record (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (x : Node) : (AC.record sp A Φ x).observations = A.observations := by
   unfold AC.record; split <;> rfl
 
-private theorem samples_optimistic (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).observations = A.observations := by
-  simp only [AC.optimistic]
-  split <;> split_ifs <;> first | rfl | rw [samples_record]
-
-private theorem samples_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.observations = A.observations := by
-  simp only [AC.tryHead]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  · rw [samples_optimistic]
-    rfl
-
 set_option backward.isDefEq.respectTransparency false in
 private theorem samples_onMessage (L : Family.Local ep p) (m : Message p.n) :
     SampleUpdate L.time L.node.ac.observations
@@ -300,7 +244,7 @@ private theorem samples_onMessage (L : Family.Local ep p) (m : Message p.n) :
   let A := AC.receive sp (eraseState L.node.ac) L.time m
   change SampleUpdate _ _
     (AC.tryHead sp (AC.optimistic sp A Φ L.time) Φ L.time L.key).1.observations
-  rw [samples_tryHead, samples_optimistic]
+  rw [tryHead_observations, optimistic_observations]
   exact samples_receive sp (eraseState L.node.ac) L.time m
 
 set_option backward.isDefEq.respectTransparency false in
@@ -323,7 +267,7 @@ private theorem samples_onBlock (L : Family.Local ep p) (B : Beacon p.n) :
     let U := if ∃ D u, (D,u) ∈ A.blocks ∧ D.root = C.root then A else
       {A with blocks := (C,L.time) :: A.blocks}
     change _ = (AC.tryHead sp (AC.optimistic sp U Φ L.time) Φ L.time L.key).1.observations
-    rw [samples_tryHead, samples_optimistic]
+    rw [tryHead_observations, optimistic_observations]
     dsimp only [U]; split <;> rfl
 
 private def SamplesAtTime (L U : Family.Local ep p) : Prop :=
@@ -454,7 +398,7 @@ private theorem samples_tick (L : Family.Local ep p) (t : Time) :
   split
   · rfl
   · split
-    · exact samples_tryHead sp U Φ t L.key
+    · exact tryHead_observations sp U Φ t L.key
     · split
       · split <;> split <;> first | rfl | exact hreg
       · rfl
@@ -510,7 +454,7 @@ private theorem act_tick_start (L : Family.Local ep p) (t : Time)
     Family.act L (.tick t) = ({L with
       node := {L.node with ac := eraseState L.node.ac}, outbox := [], forwards := []},
       L.outbox ++ L.forwards.map Family.forwardCandidate) := by
-  have hslot := slot_at_start ep p (Nat.zero_lt_of_lt L.key.isLt) s
+  have hslot := Family.clock_slot_start ep p (Nat.zero_lt_of_lt L.key.isLt) s
   rw [← ht] at hslot
   have ha : AC.tick (Family.params L) (eraseState L.node.ac)
       (eraseFrame (Goldilocks.Node.frame L.node)) t L.key = (eraseState L.node.ac, []) := by
@@ -557,10 +501,6 @@ private theorem tallies_optimistic (sp : Goldilocks.AC.ACParams) (A : State sp.n
     | exact ⟨[_], rfl, by simp⟩
     | (simp only [record]; first | exact ⟨[], rfl, by simp⟩ | exact ⟨[_], rfl, by simp⟩)
 
-private theorem tallies_receive (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (t : Time) (m : Message sp.n) : (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> simp only [AC.receive] <;> try (split <;> rfl)
-
 private theorem tallies_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) : ∃ qs,
     (AC.tryHead sp A Φ t k).1.tallies = qs ++ A.tallies ∧ ∀ q ∈ qs, q.kind ≠ .proposer := by
@@ -573,7 +513,7 @@ private theorem tallies_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   · exact ⟨[_], rfl, by simp⟩
   rename_i h
   obtain ⟨qs, hqs, hkind⟩ := tallies_optimistic sp _ Φ t
-  rw [hqs, tallies_receive]
+  rw [hqs, AC.receive_tallies]
   refine ⟨qs ++ [_], by simp only [List.append_assoc]; rfl, ?_⟩
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
@@ -606,7 +546,7 @@ private theorem NoProposerAppend.onMessage (L : Family.Local ep p) (m : Message 
     qs ++ L.node.ac.tallies ∧ _
   obtain ⟨xs,hx,hxs⟩ := tallies_tryHead sp (AC.optimistic sp A Φ L.time) Φ L.time L.key
   obtain ⟨ys,hy,hys⟩ := tallies_optimistic sp A Φ L.time
-  have hA : A.tallies = L.node.ac.tallies := tallies_receive sp _ L.time m
+  have hA : A.tallies = L.node.ac.tallies := AC.receive_tallies sp _ L.time m
   exact ⟨xs ++ ys, by rw [hx,hy,hA,List.append_assoc], fun q hq =>
     (List.mem_append.mp hq).elim (hxs q) (hys q)⟩
 
@@ -1069,7 +1009,7 @@ private theorem proposal_act (L : Family.Local ep (pubOf E)) (s : Nat)
   simp only [AC.proposal, hjoined, not_true_eq_false, ↓reduceIte,
     List.mem_singleton, Prod.mk.injEq, Model.Msg.item.injEq] at hm
   rcases hm with ⟨rfl, _⟩
-  refine ⟨?_,rfl,parentRoot_parentRef _ _,rfl⟩
+  refine ⟨?_,rfl,FGProjection.Calls.parentRoot_parentRef _ _,rfl⟩
   have h : a.1.tallies = (AC.walk (Family.params L) (eraseState L.node.ac)
       (eraseFrame (Goldilocks.Node.frame L.node)) L.time true).1.tallies := by
     simp only [a, AC.proposal, hjoined, not_true_eq_false, ↓reduceIte]
@@ -1839,7 +1779,7 @@ theorem proposed_parent_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot)
   rw [hd.1] at hB
   have hD := full_header_parent_domain (erased_frame_root_unique L) hparent hheader hb
   exact ready_mono hobs.2 hobs.1 (ready_of_full_domain L B hD fun X hX hroot =>
-    (beacon_of_mem (erased_frame_root_unique L) hX hroot).symm.trans hB.symm)
+    (AC.beacon_eq_of_mem (erased_frame_root_unique L) hX hroot).symm.trans hB.symm)
 
 /-- A FULL node that the recorded domain permits has the exact beacon's payload ready at the
 proposer, not merely some envelope with the same digest. -/

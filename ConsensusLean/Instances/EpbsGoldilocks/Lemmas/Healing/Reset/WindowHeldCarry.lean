@@ -18,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -113,7 +114,7 @@ theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top :
       fun x i B hx hB y j hy hc hj => hn.block x i B hx hB y j hy hc (hj.trans hNb),
       fun x i a hx ha y j hy hc hj => hn.signedRow x i a hx ha y j hy hc (hj.trans hNb)⟩
   have hpos : 0 < Q.slot := by omega
-  have htime := Proposed.evtTime_eq_slotStart hQ.1
+  have htime := proposed_evtTime hQ.1
   have hw : r.2.point.HonestAt w (evtTime r k) := fun hf =>
     hQ.2 (r.2.point.faultyAt_mono (htime.trans_le (le_add_of_nonneg_right hΔ.le)) hf)
   obtain ⟨p, _, he, -⟩ := proposal_call_logged hQ.1 hpos
@@ -181,7 +182,7 @@ theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop
   have hk2 := ep.two_le_k
   have hjlen := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hj0 : 0 ≤ evtTime r j := by
-    rw [Family.evtTime_of (List.getElem?_eq_getElem hjlen)]
+    rw [evtTime_of_getElem (List.getElem?_eq_getElem hjlen)]
     exact (hv.in_horizon _ (List.getElem_mem hjlen)).1
   have hsj : s₀ + 2 * ep.k ≤ sj := by
     exact_mod_cast (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j))

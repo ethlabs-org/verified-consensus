@@ -49,6 +49,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WriteDomainSleep
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -298,7 +300,7 @@ private theorem healedHeadCovers_of_below_opening (clean : CleanRun r)
     ((hYX ▸ hFY).mono honestBlocks_subset_held) hX⟩
   have hr := (AC.nodeChain_iff.mp (nodeChain_atCut r y k)).1
   have path := runExtends_to_frame clean.1 clean.2 (L := L) hr hsub ⟨X, hXΦ, hXr⟩ hBΦ below
-  exact healedHeadCovers_iff.mpr (Or.inr ((extends_raw_of_erase path).trans hBH))
+  exact healedHeadCovers_iff.mpr (Or.inr ((extends_of_eraseFrame path).trans hBH))
 
 private theorem opening_slot_le_of_confirmed_descendant (clean : CleanRun r)
     {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
@@ -327,7 +329,7 @@ private theorem opening_slot_le_of_confirmed_descendant (clean : CleanRun r)
     rcases honestChildBinds_iff.mp (honestChildBinds clean.1 clean.2) _ hp.1 _ hp.2.1 hp.2.2
       with h | h <;> exact h.2.1) hBZ
   have h0 := (clean.1.in_horizon _ (List.getElem_mem he)).1.trans_eq
-    (Family.evtTime_of (List.getElem?_eq_getElem he)).symm
+    (evtTime_of_getElem (List.getElem?_eq_getElem he)).symm
   exact (ProtocolBlocks.ts_le_iff_le_slot (params (Reads.atCut r y (e + 1))) h0 (B.slot : Int)).mpr
     (by exact_mod_cast hs.trans (store_slot_le clean.1 y he le_rfl hX))
 
@@ -446,7 +448,7 @@ theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {
     · unfold updateTime; push_cast; linarith
     · have hft := (emittedAt_time clean.1 hc).2
       rw [hs] at hft
-      have hat := (evtTime_of htick).symm.trans_le ((cutTime_le clean.1 hak hk.1).trans hkz)
+      have hat := (evtTime_of_getElem htick).symm.trans_le ((cutTime_le clean.1 hak hk.1).trans hkz)
       change updateTime r s ≤ z at hat
       have hfz : r.2.cutTime (f + 1) ≤ z := by
         unfold updateTime at hat
@@ -535,7 +537,7 @@ theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {
             intro f hef hfk p' en' ℓ' he' hc' _ hjoin hdl hvoted A' hg hw
             let sf := params (Reads.atCut r y f)
             have hfl := hfk.trans_le hk.1
-            have htime := evtTime_le_evtTime clean.1 hef.le hfl
+            have htime := evtTime_mono clean.1 hef.le hfl
             change evtTime r f ≤ sf.ts (sp.slot (evtTime r e)) + sf.Δ at hdl
             have hfs : sf.slot (evtTime r f) = sp.slot (evtTime r e) := by
               apply le_antisymm _ (params_slot_mono (Reads.atCut r y f) htime)
@@ -590,7 +592,7 @@ theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {
           (fun f _ hfk hfy => by
             obtain ⟨ev, hev, hnode⟩ := Option.map_eq_some_iff.mp hfy
             rw [hslot]
-            have ht := (evtTime_of hev).trans_le (clock_ge_of_event clean.1 hev hnode hfk)
+            have ht := (evtTime_of_getElem hev).trans_le (clock_ge_of_event clean.1 hev hnode hfk)
             exact ht.trans_lt hearly)
         exact healedHeadCovers_iff.mpr (Or.inr
           ((healedAnchor_of_stored_lock clean hhonk hl hx ((hto.trans_eq hslot.symm).trans hle)
@@ -635,8 +637,8 @@ theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {
         intro f hef hfk w hw
         have hfl := hfk.trans_le hk.1
         have hwlo : evtTime r e ≤ w :=
-          (evtTime_le_evtTime clean.1 hef.le hfl).trans_eq (evtTime_of hw)
-        have hwu := ((evtTime_of hw).symm.le.trans
+          (evtTime_mono clean.1 hef.le hfl).trans_eq (evtTime_of_getElem hw)
+        have hwu := ((evtTime_of_getElem hw).symm.le.trans
           (cutTime_le clean.1 (Nat.succ_le_of_lt hfk) hk.1))
         have h := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
         have hreadyK : ReadyRead ep r y (r.2.cutTime k) :=
@@ -663,7 +665,7 @@ theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {
           cases ev <;> simp only [h] at he <;> split_ifs at he with hy
           all_goals first | exact hy.symm | simp at he
       have hmread : m ≤ (params L).slot L.time := by
-        have ht := (evtTime_of hev).trans_le (clock_ge_of_event clean.1 hev hnode hek)
+        have ht := (evtTime_of_getElem hev).trans_le (clock_ge_of_event clean.1 hev hnode hek)
         have h := (ProtocolBlocks.ts_le_iff_le_slot (params L)
           (key_time_queuedHeads r clean.1 y hk.1).2.1 (m : Int)).mp (hstart.trans ht)
         exact_mod_cast h

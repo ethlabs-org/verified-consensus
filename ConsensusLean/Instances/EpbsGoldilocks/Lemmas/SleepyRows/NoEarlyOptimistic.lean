@@ -9,6 +9,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadsTargetSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # No slot confirmation before an honest proposal -/
 
@@ -27,7 +29,7 @@ theorem no_early_optimistic (hrun : RunSleepy r) {i : Nat} {Q : Beacon (Fintype.
     (hv : r.2.point.HonestAt v (evtTime r j')) (hj' : j' < i) : False := by
   have hvalid := hrun.clean.1
   have hi := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have ht := (Family.evtTime_le_evtTime hvalid hj'.le hi).trans_eq hQ.1.evtTime_eq
+  have ht := (evtTime_mono hvalid hj'.le hi).trans_eq (proposed_time hQ.1)
   have hΔ := r.1.ΔAC_pos
   obtain ⟨e, he, ℓ, hℓ, h | h⟩ := slottedConfirmation_iff.mp hx
   · obtain ⟨q, hq, hk, hs, -⟩ := h
@@ -40,8 +42,8 @@ theorem no_early_optimistic (hrun : RunSleepy r) {i : Nat} {Q : Beacon (Fintype.
       (sleepy_optimistic_committee_budget hrun) hv he hℓ hu hs hsel
     obtain ⟨q, hq, hqa, -⟩ := emittedAt_iff.mp ha
     obtain ⟨ev, hev, heq⟩ := cast_event r hvalid hq hqa
-    have hqtime : evtTime r k = q.time := (Family.evtTime_of hev).trans heq
-    have hkt := (Family.evtTime_le_evtTime hvalid hkj hx.event_lt_length).trans ht
+    have hqtime : evtTime r k = q.time := (evtTime_of_getElem hev).trans heq
+    have hkt := (evtTime_mono hvalid hkj hx.event_lt_length).trans ht
     have has' : 0 < a.slot := has.symm ▸ hpos
     have hslot := (cast_times hvalid hq hqa has').1
     have hearly : let sp := Family.params (Reads.atCut r (r.2.key a.signer) k)
@@ -56,9 +58,9 @@ theorem no_early_optimistic (hrun : RunSleepy r) {i : Nat} {Q : Beacon (Fintype.
         r.2.events[l]? = some (.deliver (r.2.key a.signer) O τ) →
         r.2.key Q.proposer ∉ r.2.faultyAt τ := by
       intro l hl O τ hdel hf
-      have hle := Family.evtTime_le_evtTime hvalid (Nat.le_of_lt_succ hl)
+      have hle := evtTime_mono hvalid (Nat.le_of_lt_succ hl)
         ((List.getElem?_eq_some_iff.mp hev).1)
-      have hτ := ((Family.evtTime_of hdel).symm.trans_le hle).trans hkt
+      have hτ := ((evtTime_of_getElem hdel).symm.trans_le hle).trans hkt
       exact hQ.2 (r.2.faultyAt_mono (hτ.trans (Int.le_add_of_nonneg_right hΔ.le)) hf)
     obtain ⟨u, hheld | hheld⟩ := cast_frame_blocks r hvalid hq hqa B hB
     all_goals

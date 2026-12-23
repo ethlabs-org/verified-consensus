@@ -30,6 +30,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
 
 /-! # The reader's slot-`(m+1)` view at a read after the slot-`m` update holds an honest majority
 
@@ -140,7 +143,7 @@ theorem next_deadline_le (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat} {u
   have hrst : ∀ i' ≤ i, RestartAt r y i' → evtTime r i' ≤ 4 * r.1.ΔAC * m := by
     intro i' hi' hR
     have hiu : evtTime r i' ≤ u := by
-      have := Family.evtTime_le_evtTime hv (hi'.trans hi) hkl
+      have := evtTime_mono hv (hi'.trans hi) hkl
       linarith
     have := ready_restart_le hv hy hR hiu
     have h2 : max 0 (u - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * m :=
@@ -212,7 +215,7 @@ theorem next_target_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.h
     refine ⟨T, hTH, hTr, store_tree_mono_le (Nat.zero_le k) hkl.le h0', 0, by linarith,
       Family.blocks_persist hv y (Nat.zero_le k) ht⟩
   obtain ⟨hacc, -⟩ := Family.new_block hv x hn h1
-  have hij : evtTime r i ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
   have hi0 : 0 ≤ evtTime r i := hl.cutTime_mono 0 (i + 1) (Nat.zero_le _)
     (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hi) hjl))
@@ -272,7 +275,7 @@ theorem next_envelope_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2
   have hDT : eraseBlock D = T := honestBlocks_root_inj hclean hD'.1 hTH (hB'r.trans hTr.symm)
   rw [hDT] at hPb
   obtain ⟨i, hi, hs⟩ := Family.envelope_admitted hv x hP
-  have hij : evtTime r i ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
   have hi0 : 0 ≤ evtTime r i := hl.cutTime_mono 0 (i + 1) (Nat.zero_le _)
     (Nat.succ_le_of_lt (lt_of_le_of_lt (Nat.le_of_lt_succ hi) hjl))
@@ -322,7 +325,7 @@ theorem next_head_pooled (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.hori
   have hrs : ∀ j' ≤ g, RestartAt r y j' → evtTime r j' ≤ 4 * r.1.ΔAC * a.slot := by
     intro j' hj' hR
     have hju : evtTime r j' ≤ u :=
-      (Family.evtTime_le_evtTime hv hj' hgl).trans (htg ▸ hdu)
+      (evtTime_mono hv hj' hgl).trans (htg ▸ hdu)
     have h1 := ready_restart_le hv hy hR hju
     have h2 : max 0 (u - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * a.slot := by
       rw [ham]; push_cast
@@ -352,18 +355,6 @@ theorem next_head_pooled (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.hori
     exact hne ((honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)) a₁ a₂ j₁ j₂ hj₁ hj₂
       (h1.trans h2.symm) (hs1.trans hs2.symm))
 
-/-- A ballot resolved by a cut is resolved in the view with no cut. -/
-private theorem support_top {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
-    {a : HeadVote n} (h : a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support) :
-    a ∈ (A.headView Φ s ⊤).support := by
-  classical
-  unfold State.headView Pool.read at h ⊢
-  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter,
-    decide_eq_true_eq] at h ⊢
-  obtain ⟨⟨x, ⟨hx, hs, -⟩, rfl⟩, hres⟩ := h
-  exact ⟨⟨x, ⟨hx, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩,
-    lt_of_lt_of_le hres le_top⟩
-
 /-- The reader does not restart between its slot-`m` update tick and a read cut `K`
 not after `u`. -/
 private theorem no_restart_after_update (hv : (epbsSystem ep V).Valid r) {y : V} {g m K : Nat}
@@ -376,7 +367,7 @@ private theorem no_restart_after_update (hv : (epbsSystem ep V).Valid r) {y : V}
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hj).1
   have htg : evtTime r g = updateTime r m := by simp only [evtTime, Model.Run.cutTime, hk]; rfl
-  have hgj' : updateTime r m ≤ evtTime r j := htg ▸ Family.evtTime_le_evtTime hv hgj hjl
+  have hgj' : updateTime r m ≤ evtTime r j := htg ▸ evtTime_mono hv hgj hjl
   have hju : evtTime r j ≤ u := by
     have h1 : evtTime r j = r.2.cutTime (j + 1) := by
       simp only [evtTime, Model.Run.cutTime, hj]
@@ -386,9 +377,6 @@ private theorem no_restart_after_update (hv : (epbsSystem ep V).Valid r) {y : V}
   have : max 0 (u - 19 * r.1.ΔAC) < updateTime r m :=
     max_lt (by unfold updateTime; positivity) (by unfold updateTime at hud ⊢; linarith)
   linarith
-
-private theorem eraseBlock_root'' {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
 
 /-- **An honest slot-`(m+1)` HEAD above `b` is resolved in the reader's view at a read cut `K`
 after its slot-`m` update tick**, and its target block is in the reader's frame there. The
@@ -429,7 +417,7 @@ theorem next_head_resolved (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.ho
   have hTK := store_tree_mono_le hgK.le hKl hTg
   have hTΦK := target_frame hclean hcutK hTK hTr (hFK.trans hba)
   have hblkK := Family.blocks_persist hv y hgK.le hTb
-  have hroot : (eraseBlock T).root = a.target.root := (eraseBlock_root'' T).trans hTr
+  have hroot : (eraseBlock T).root = a.target.root := (eraseBlock_root T).trans hTr
   refine ⟨support_top (honest_votes_in_early_view (c := updateTime r m) ham ⟨t, ht, hmemK⟩
     ⟨T, hTΦK, hTr, emitted_target_slot r hclean hE hTH hTr⟩ ⟨eraseBlock T, tb, hblkK, hroot, htb⟩
     fun hf => ?_), T, hTΦK, hTr⟩
@@ -438,18 +426,7 @@ theorem next_head_resolved (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.ho
     next_envelope_relayed hrun hsvc hk hy hdu hud hjoin hE ham hf hTH hTr hTΦg
   refine ⟨P, p, eraseBlock T, tb, envelope_mono r.2 hv y hgK.le hKl hP, hp, hblkK, hroot, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := hPb
-  exact ⟨h1, h2, h3.trans (eraseBlock_root'' T).symm, h4⟩
-
-private theorem mem_held_top {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {v : HeadVote n} :
-    v ∈ (A.headView Φ s ⊤).held ↔ ∃ t, (v, t) ∈ A.heads ∧ v.slot = s := by
-  classical
-  unfold State.headView Pool.read
-  simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
-  constructor
-  · rintro ⟨⟨v', t⟩, ⟨hm, hs, -⟩, rfl⟩
-    exact ⟨t, hm, hs⟩
-  · rintro ⟨t, hm, hs⟩
-    exact ⟨(v, t), ⟨hm, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩
+  exact ⟨h1, h2, h3.trans (eraseBlock_root T).symm, h4⟩
 
 open Classical in
 /-- **The reader's slot-`(m+1)` view at a read cut `K` after its slot-`m` update tick has an
@@ -490,12 +467,12 @@ theorem read_majority (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon
   have erased {x : Node} (hx : ∃ X ∈ Φ.tree, X.root = x.root) :
       ∃ X ∈ (eraseFrame Φ).tree, X.root = x.root := by
     obtain ⟨X, hX, hXr⟩ := hx
-    exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root'' X).trans hXr⟩
+    exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root X).trans hXr⟩
   -- pool ballots of signers honest through `d` are their emissions
   have emitted : ∀ v, v ∈ W.held → r.2.point.HonestAt (r.2.key v.signer) d →
       v.slot = m + 1 ∧ ∃ j, EmittedAt r v j := by
     intro v hvW hh
-    obtain ⟨t, hm, hs⟩ := mem_held_top.mp hvW
+    obtain ⟨t, hm, hs⟩ := held_top_iff.mp hvW
     obtain ⟨j, -, hj⟩ := pool_ballot_emitted hv hKl hm
       (fun hf => hh (r.2.faultyAt_mono (hKu.trans hud') hf))
     exact ⟨hs, j, hj⟩
@@ -511,7 +488,7 @@ theorem read_majority (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon
     · obtain ⟨hvs', j', hj'⟩ := emitted v' hv' (hs ▸ hih)
       exact (honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)) v' v j' j hj' hj hs
         (hvs'.trans hvs.symm)
-    · exact extends_raw_of_erase (extends_frame_of_run hclean hcutK (erased hbΦ)
+    · exact extends_of_eraseFrame (extends_frame_of_run hclean hcutK (erased hbΦ)
         (erased ⟨T, hTΦ, hTr⟩) (hheads v j hj hvs))
   -- counting: the others are compromised seats; ready honest seats participate
   let Kc := (r.2.sel (.c1 (m + 1))).map r.2.key.toEmbedding
@@ -525,7 +502,7 @@ theorem read_majority (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon
     obtain ⟨k', hk', rfl⟩ := Finset.mem_map.mp hv'
     obtain ⟨hp, hnH⟩ := Finset.mem_sdiff.mp hk'
     obtain ⟨w, hwW, rfl⟩ := Finset.mem_image.mp hp
-    obtain ⟨t, hm, hs⟩ := mem_held_top.mp hwW
+    obtain ⟨t, hm, hs⟩ := held_top_iff.mp hwW
     have hseat := (Compat.seated_iff.mp (Compat.seated_atCut hv y K)).2 (w, t) hm
     rw [hs] at hseat
     refine Finset.mem_filter.mpr ⟨Finset.mem_map_of_mem _ hseat, ?_⟩
@@ -544,7 +521,7 @@ theorem read_majority (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon
     have hmemK := Family.heads_persist hv y hgK.le
       (no_restart_after_update hv hk hy hud hKl hKu) _ hmem
     refine Finset.mem_map_of_mem _ (Finset.mem_filter.mpr ⟨Finset.mem_image.mpr
-      ⟨a, mem_held_top.mpr ⟨t, hmemK, ham⟩, hsg⟩, hhd⟩)
+      ⟨a, held_top_iff.mpr ⟨t, hmemK, ham⟩, hsg⟩, hhd⟩)
   exact lt_of_le_of_lt hO (lt_of_lt_of_le hbound hI)
 
 /-- **The output walk's score view in `[t_{m+1} + 2Δ, t_{m+2} + 2Δ)` is the slot-`(m+1)` HEAD

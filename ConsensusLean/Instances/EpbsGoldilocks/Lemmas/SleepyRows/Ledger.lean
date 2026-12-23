@@ -60,7 +60,7 @@ theorem honestBlock_cases {X : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks
   · push Not at hg
     exact Or.inr ⟨Option.not_isSome_iff_eq_none.mp (by simp [hg.1]), hg.2⟩
 
-private theorem taggedRoot_ne (g h : Nat) : Wire.taggedRoot g h ≠ g := by
+theorem taggedRoot_ne (g h : Nat) : Wire.taggedRoot g h ≠ g := by
   unfold Wire.taggedRoot
   split <;> omega
 

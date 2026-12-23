@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The sleepy six-delay beacon read, with the proposer honest through its hold
 
@@ -23,7 +24,7 @@ theorem beaconAtSix_of_hold (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep
     (hready : ReadyRead ep r (r.2.key b.proposer) (4 * r.1.ΔAC * b.slot))
     (hhold : r.2.point.HonestAt (r.2.key b.proposer) (4 * r.1.ΔAC * b.slot + r.1.ΔAC)) :
     Batch.BeaconAtSix ep r b := by
-  have hte := hb.evtTime_eq
+  have hte := proposed_time hb
   intro v hvr
   have hinc := heldProposalCoverage h.EventSafety hr r hrun
     (h.service r hrun.clean.1 hrun.clean.2 hrun.sleepy)

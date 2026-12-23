@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Locks at the proposer's read
 
@@ -84,10 +85,6 @@ private theorem ReadLk.frame {s : Nat} {t : Time} {L U : Local ep p} (h : ReadLk
   · rw [hn]; exact h3
   · rw [hn]; exact h6
 
-private theorem committee_pos (L : Local ep p) : 0 < (params L).committeeSize := by
-  change 0 < min p.n ep.headSeats
-  exact lt_min (Nat.zero_lt_of_lt L.key.isLt) ep.headSeats_pos
-
 private theorem ReadLk.message {s : Nat} {t : Time} {L : Local ep p} (h : ReadLk ls s t L)
     (hts : t = (params L).ts ((params L).slot t)) (hslot : (params L).slot t = s + 1)
     (m : Message p.n) (hm : ∀ v, m = .head v → v.slot ≤ s) :
@@ -103,13 +100,6 @@ private theorem ReadLk.publish {s : Nat} {t : Time} {L : Local ep p} (h : ReadLk
     (m : Message p.n) (hm : ∀ v, m = .head v → v.slot ≤ s) (origin : Option (Object p.n)) :
     ReadLk ls s t (Family.publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
   (h.message hts hslot m hm).frame rfl rfl rfl rfl
-
-private theorem release_fields (L : Local ep p) :
-    (Family.release L).key = L.key ∧ (Family.release L).node = L.node ∧
-      (Family.release L).time = L.time ∧ (Family.release L).atTick = L.atTick := by
-  unfold Family.release
-  dsimp only
-  split <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
 private theorem ReadLk.ingest {s : Nat} {t : Time} {L : Local ep p} (h : ReadLk ls s t L)
     (hts : t = (params L).ts ((params L).slot t)) (hslot : (params L).slot t = s + 1)
@@ -183,21 +173,6 @@ private theorem ReadLk.recordOwn_fwd {s : Nat} {t : Time} {L : Local ep p} (h : 
   dsimp only
   rw [hU]
   exact hR
-
-/-- Released objects are among the candidates. -/
-private theorem mem_releaseAll {pub : Model.Public} {Out : Type} {P : Model.Protocol pub Out}
-    {hash : P.Item → Nat} {k : Model.Key pub} {nd : Model.Node P} {cs : List P.Object}
-    {o : P.Object}
-    (ho : o ∈ (Model.releaseAll P hash k nd cs).2) : o ∈ cs := by
-  induction cs generalizing nd with
-  | nil => cases ho
-  | cons c cs ih =>
-    simp only [Model.releaseAll] at ho
-    split at ho
-    · rcases List.mem_cons.mp ho with rfl | ho
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (ih ho)
-    · exact List.mem_cons_of_mem _ (ih ho)
 
 section Run
 

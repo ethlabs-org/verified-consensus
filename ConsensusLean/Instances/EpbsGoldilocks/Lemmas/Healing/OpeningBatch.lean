@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The opening batch's evidence on the healed path
 
@@ -153,24 +154,6 @@ private theorem ConfirmedEventAt.event {v : V} {i p m : Nat} {w : Node}
   · exact Or.inl ⟨q, hq, hk, hs⟩
   · exact Or.inr ⟨U, hU, hs⟩
 
-/-- A drain at `u` gives `max g 0 + 10Δ < ts u` (the drained slot is `2k + 8` past the GST's). -/
-theorem gst_margin_of_drained {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) :
-    max g 0 + 10 * r.1.ΔAC < slotStart r u := by
-  have hΔ := r.1.ΔAC_pos
-  have hgk := gstSlot_add_le_of_drained hD
-  have hk := ep.two_le_k
-  have hq0 : 0 ≤ max g 0 / (4 * r.1.ΔAC) := Int.ediv_nonneg (le_max_right g 0) (by linarith)
-  have hmod := Int.emod_lt_of_pos (max g 0) (show (0 : Time) < 4 * r.1.ΔAC by linarith)
-  have hdiv := Int.emod_add_mul_ediv (max g 0) (4 * r.1.ΔAC)
-  have hslot : (((max g 0 / (4 * r.1.ΔAC)).toNat : Nat) : Time) + 2 * ep.k + 8 ≤ u := by
-    exact_mod_cast hgk
-  have hto : (((max g 0 / (4 * r.1.ΔAC)).toNat : Nat) : Time) = max g 0 / (4 * r.1.ΔAC) :=
-    Int.toNat_of_nonneg hq0
-  have hmod0 := Int.emod_nonneg (max g 0) (show (4 * r.1.ΔAC : Time) ≠ 0 by linarith)
-  change max g 0 + 10 * r.1.ΔAC < 4 * r.1.ΔAC * (u : Time)
-  have hkt : (2 : Time) ≤ ep.k := by exact_mod_cast hk
-  nlinarith
-
 /-- A drain at any slot is a drain at the reset's drain time. -/
 theorem drainedFrom_drainTime {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) :
     DrainedFrom r g rh aR (drainTime ep r aR) z := by
@@ -282,7 +265,7 @@ theorem liveLockOrigins_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Na
     ⟨hjl.le, fun hf => hyt (r.2.point.faultyAt_mono (hjt ▸ hcj) hf)⟩
   obtain ⟨i', hi', p, w, hsc, L, hL, hLs, hlL, hLw⟩ := lockOrigin_slotted_held_atCut hv j hjc l hl
   have hil : i' < r.2.events.length := hi'.trans hjl
-  have hij : evtTime r i' ≤ evtTime r j := Family.evtTime_le_evtTime hv hi'.le hjl
+  have hij : evtTime r i' ≤ evtTime r j := evtTime_mono hv hi'.le hjl
   have hon : r.2.point.HonestAt y (evtTime r i') :=
     fun hf => hyt (r.2.point.faultyAt_mono (hjt ▸ hij) hf)
   have hconf : ConfirmedEventAt r y i' p w l.slot := by
@@ -403,7 +386,7 @@ theorem openingBatchInputHeads_of_drained (hclean : CleanRun r) {g aR z : Time} 
       rcases halt with ⟨hbase, hm⟩ | hcmp
       · have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
         have hiz : evtTime r i' ≤ z :=
-          (Family.evtTime_le_evtTime hv hij.le hjl).trans (hj.trans_le (by linarith))
+          (evtTime_mono hv hij.le hjl).trans (hj.trans_le (by linarith))
         have hka := emittedAt_lt_length hv cast
         have hkz : r.2.cutTime (k + 1) ≤ z := by
           have hc : r.2.cutTime (k + 1) = evtTime r k := by

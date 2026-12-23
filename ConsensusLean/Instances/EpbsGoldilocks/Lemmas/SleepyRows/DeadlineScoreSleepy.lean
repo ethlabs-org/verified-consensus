@@ -18,6 +18,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # The score agreement of Sleepy deadline casts
 
@@ -69,13 +73,13 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
   have hQ : HonestProposal r i Q := by
     refine ⟨hQP, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * Q.slot + r.1.ΔAC)
-    rw [← Proposed.evtTime_eq hQP]
+    rw [← proposed_time hQP]
     exact hhold
   have hMem : Q ∈ q.frame.tree := hMemF y j q h hq hh hs ht hy hcasts
   obtain ⟨hSubOld, hLateOld, -⟩ := hOldF y j q h hq hh hs ht hy hcasts k p hk hp hpk
   have hk0 : (0 : Time) ≤ slotStart r k :=
     mul_nonneg (mul_nonneg (by decide) hΔ.le) (by positivity)
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQP
+  have hit : evtTime r i = slotStart r Q.slot := proposed_evtTime hQP
   have hstep : slotStart r Q.slot = slotStart r k + 4 * r.1.ΔAC := by
     rw [hk]; simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   -- the AC calls and the AC service at the proposal and at the cast
@@ -99,7 +103,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
   -- the proposer's restarts are before its awake window
   have hrs : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l → evtTime r l ≤ slotStart r k := by
     intro l hl hR
-    have hli : evtTime r l ≤ evtTime r i := Family.evtTime_le_evtTime hv hl hil
+    have hli : evtTime r l ≤ evtTime r i := evtTime_mono hv hl hil
     have := ready_restart_le hv hready hR hli
     rw [hit, hstep] at this
     exact this.trans (max_le hk0 (by linarith))
@@ -161,12 +165,12 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSle
     by_contra hXp
     have hlate := (hLateOld X hX hXs hXp (hAbove X hX hXr)).1 A hW hKeep
     obtain ⟨-, ⟨B, u, hBu, hBr, hu⟩, -⟩ :=
-      headStamp_lt_iff_parts.mp (Finset.mem_filter.mp hv').2
+      AC.headStamp_lt_iff.mp (Finset.mem_filter.mp hv').2
     have hlt : A.targetStamp ⟨X.root, .pending⟩ < Goldilocks.AC.ETime.of
         (Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1)) := by
       unfold State.targetStamp
       rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
-      exact stamp_lt_iff_entry.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
+      exact AC.stamp_lt_iff.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
     exact absurd hlate (not_le.mpr hlt)
   have hRoot := deadline_frames_root_inj hrun.clean hQ hk hp hpk hq hh hy
   have hpSlot : (Family.params (Reads.atCut r (r.2.key Q.proposer) i)).slot p.time = k + 1 :=

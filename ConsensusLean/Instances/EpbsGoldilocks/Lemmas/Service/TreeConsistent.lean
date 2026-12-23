@@ -45,7 +45,7 @@ theorem TreeConsistent.of_blocks {L U : Local ep p} (h : TreeConsistent L)
   obtain ⟨P, hP, hc⟩ := h ρ X ((hb ρ).symm.trans hX) π hπ
   exact ⟨P, (hb π).trans hP, hc⟩
 
-private theorem onBlock_blocks {P : Goldilocks.Params} {ACP : Type}
+theorem onBlock_blocks_apply {P : Goldilocks.Params} {ACP : Type}
     {st st' : Goldilocks.Store P ACP} {B : Goldilocks.NodeBlock P ACP}
     (h : st.onBlock B = some st') (ρ : Nat) :
     st'.blocks ρ = if ρ = B.root then some B else st.blocks ρ := by
@@ -78,7 +78,7 @@ theorem TreeConsistent.publish_onBlock {L : Local ep p} (h : TreeConsistent L)
   · rename_i fg' hfg
     obtain ⟨-, -, -, hnew, -⟩ := Goldilocks.Store.onBlock_eq_some hfg
     have hb : ∀ ρ, fg'.blocks ρ = if ρ = B.root then some B else L.node.fg.blocks ρ :=
-      onBlock_blocks hfg
+      onBlock_blocks_apply hfg
     have keep : ∀ π P, L.node.fg.blocks π = some P → fg'.blocks π = some P := by
       intro π P hP
       rw [hb π]

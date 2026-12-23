@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The pre-cast state of an emitted HEAD
 
@@ -52,10 +53,6 @@ private theorem optimistic_tallies (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     | exact ⟨[], rfl, by simp⟩
     | exact ⟨[_], rfl, by simp⟩
     | (simp only [record]; first | exact ⟨[], rfl, by simp⟩ | exact ⟨[_], rfl, by simp⟩)
-
-private theorem receive_tallies (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).tallies = A.tallies := by
-  cases m <;> simp only [AC.receive] <;> try (split <;> rfl)
 
 private theorem regular_tallies (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
     ∃ qs, (AC.regular sp A Φ t s).tallies = qs ++ A.tallies ∧
@@ -101,13 +98,6 @@ private theorem PayloadKept.trans {n : Nat} {A U W : State n}
     (h : PayloadKept A U) (h' : PayloadKept U W) : PayloadKept A W :=
   ⟨List.Subset.trans h.1 h'.1, List.Subset.trans h.2 h'.2⟩
 
-private theorem eraseBlock_idem {n : Nat} (B : Beacon n) :
-    eraseBlock (eraseBlock B) = eraseBlock B := by
-  cases B; rfl
-
-private theorem eraseBlock_root {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
-
 /-- **The receipts behind an optimistic read.** For an optimistic tally `q`, each ballot its
 read supports has: a block of `q`'s frame at its target root, of slot at most the ballot's (and
 below it unless the target is PENDING); a block of `P`'s log at that root, possibly with its
@@ -134,22 +124,6 @@ theorem optReceipts_iff (P : State sp.n) (q : Tally sp.n) : OptReceipts sp P q �
 private theorem OptReceipts.of_kind {P : State sp.n} {q : Tally sp.n}
     (h : q.kind ≠ .optimistic) : OptReceipts sp P q := fun hk => (h hk).elim
 
-private theorem stamp_lt_iff {α : Type} {entries : List (α × Time)} {ok : α → Prop}
-    {cut : Goldilocks.AC.ETime} :
-    State.stamp entries ok < cut ↔ ∃ e ∈ entries, ok e.1 ∧ Goldilocks.AC.ETime.of e.2 < cut := by
-  classical
-  have fold (u : Goldilocks.AC.ETime) :
-      entries.foldl (fun u e => if ok e.1 then min u (Goldilocks.AC.ETime.of e.2) else u) u < cut ↔
-        u < cut ∨ ∃ e ∈ entries, ok e.1 ∧ Goldilocks.AC.ETime.of e.2 < cut := by
-    induction entries generalizing u with
-    | nil => simp
-    | cons e es ih =>
-      simp only [List.foldl_cons, ih, List.mem_cons, exists_eq_or_imp]
-      by_cases h : ok e.1
-      · simp [h, min_lt_iff, or_assoc]
-      · simp [h]
-  simpa only [State.stamp, not_top_lt, false_or] using fold ⊤
-
 /-- A ballot supported by an unbounded HEAD read has its receipts in the reading state. -/
 private theorem headView_receipts (A : State sp.n) (Φ : Frame sp.n) (s : Nat) (a : HeadVote sp.n)
     (ha : a ∈ (A.headView Φ s ⊤).support) :
@@ -167,13 +141,13 @@ private theorem headView_receipts (A : State sp.n) (Φ : Frame sp.n) (s : Nat) (
   · rename_i hshape
     refine ⟨hshape, ?_, ?_⟩
     · split_ifs at h with hs
-      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := stamp_lt_iff.mp (max_lt_iff.mp h).1
+      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).1
         exact ⟨B, u, hB, hr⟩
-      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := stamp_lt_iff.mp h
+      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp h
         exact ⟨B, u, hB, hr⟩
     · intro hf
       rw [ite_eq_left hf] at h
-      obtain ⟨⟨E, u⟩, hE, ⟨B, w, hB, hr, hb⟩, -⟩ := stamp_lt_iff.mp (max_lt_iff.mp h).2
+      obtain ⟨⟨E, u⟩, hE, ⟨B, w, hB, hr, hb⟩, -⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).2
       exact ⟨E, u, hE, B, w, hB, hr, hb⟩
   · exact absurd h (lt_irrefl _)
 
@@ -456,10 +430,6 @@ private theorem receive_heads (A : State sp.n) (t : Time) (m : Message sp.n) :
     simp only [AC.receive] at hx
     (try split at hx) <;> exact Or.inl hx
 
-private theorem receive_voted (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).voted = A.voted := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
 private theorem receive_payload (A : State sp.n) (t : Time) (m : Message sp.n) :
     PayloadKept A (AC.receive sp A t m) := by
   classical
@@ -498,63 +468,8 @@ private theorem tryHead_pools (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k :
           exact mono _
         · exact List.Subset.refl _
 
-private theorem optimistic_blocks (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).blocks = A.blocks := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_blocks (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).blocks = A.blocks := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
-private theorem tryHead_blocks (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.blocks = A.blocks := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.blocks = A.blocks := by
-    rw [← show (AC.walk sp A Φ t false).1.blocks = A.blocks from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_blocks, receive_blocks, hU]
-
 private theorem regular_blocks (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
     (AC.regular sp A Φ t s).blocks = A.blocks := by
-  unfold AC.regular AC.record
-  dsimp only
-  split <;> (try split_ifs) <;> rfl
-
-private theorem optimistic_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).proposalReceipts = A.proposalReceipts := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem receive_receipts (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (AC.receive sp A t m).proposalReceipts = A.proposalReceipts := by
-  cases m <;> simp only [AC.receive] <;> (try split) <;> rfl
-
-private theorem tryHead_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
-  unfold AC.tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_receipts, receive_receipts]
-    rfl
-
-private theorem regular_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
-    (AC.regular sp A Φ t s).proposalReceipts = A.proposalReceipts := by
   unfold AC.regular AC.record
   dsimp only
   split <;> (try split_ifs) <;> rfl
@@ -642,13 +557,6 @@ private theorem tryHead_voted {A : State sp.n} {Φ : Frame sp.n} {t : Time} {k :
   rw [ite_eq_left (Or.inr (Or.inl hv))] at he
   exact List.not_mem_nil he
 
-private theorem optimistic_voted' (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (AC.optimistic sp A Φ t).voted = A.voted := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
 /-- A HEAD attempt pools only its own ballot, of the slot its guard then reaches. -/
 private theorem tryHead_heads (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     ∀ x ∈ (AC.tryHead sp A Φ t k).1.heads, x ∈ A.heads ∨
@@ -662,7 +570,7 @@ private theorem tryHead_heads (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k :
   · exact fun x hx => Or.inl hx
   split
   · exact fun x hx => Or.inl hx
-  · rw [optimistic_voted', receive_voted]
+  · rw [AC.optimistic_voted, AC.receive_voted]
     simp only [(optimistic_pools sp _ Φ t).1]
     intro x hx
     rcases receive_heads sp _ _ _ x hx with hx | ⟨a, ha, hxa⟩
@@ -685,7 +593,7 @@ private theorem tryHead_guard (M : HeadVote sp.n → Prop) (A : State sp.n) (Φ 
     · exact Or.inl rfl
     split
     · exact Or.inr rfl
-    · rw [optimistic_voted', receive_voted]
+    · rw [AC.optimistic_voted, AC.receive_voted]
       exact Or.inr rfl
   have h1 : A.voted ≤ (AC.tryHead sp A Φ t k).1.voted := by rcases hv with hv | hv <;> omega
   have h2 : (AC.tryHead sp A Φ t k).1.voted ≤ sp.slot t := by rcases hv with hv | hv <;> omega
@@ -703,7 +611,7 @@ private theorem optimistic_cons_receipts (X : State sp.n) (Φ : Frame sp.n) (t :
   rcases List.mem_append.mp hq with hq | hq
   · obtain ⟨-, hf, hv⟩ := hopt q hq
     exact OptReceipts.of_view sp (s := sp.slot t) (hf ▸ hv)
-      (fun e he => Or.inl (optimistic_blocks sp X Φ t ▸ he)) (optimistic_payload sp X Φ t).1
+      (fun e he => Or.inl (AC.optimistic_blocks sp X Φ t ▸ he)) (optimistic_payload sp X Φ t).1
   · obtain rfl := List.mem_singleton.mp hq
     exact OptReceipts.of_kind sp hk
 
@@ -733,7 +641,7 @@ private theorem tryHead_optReceipts (A : State sp.n) (Φ : Frame sp.n) (t : Time
       exact OptReceipts.of_kind sp hk'⟩
   · refine optimistic_cons_receipts sp _ Φ t ?q A.tallies ?hX ?hk
     case hX =>
-      rw [receive_tallies]
+      rw [AC.receive_tallies]
       change List.modifyHead _ U.tallies = _
       rw [hU]
       rfl
@@ -771,7 +679,7 @@ private theorem optimistic_cons_order (X : State sp.n) (Φ : Frame sp.n) (t : Ti
       obtain ⟨u, hu⟩ := headView_pooled sp X Φ _ _ hc
       exact ⟨u, by rw [(optimistic_pools sp X Φ t).1]; exact hu⟩
     · obtain rfl := List.mem_singleton.mp hq
-      exact ⟨fun _ => by rw [optimistic_voted']; exact hv, fun hk' => (hk hk').elim⟩
+      exact ⟨fun _ => by rw [AC.optimistic_voted]; exact hv, fun hk' => (hk hk').elim⟩
 
 /-- The tallies a HEAD attempt appends: only the last may emit, and then the guard is at the
 slot; the optimistic reads' supports are pooled. -/
@@ -804,12 +712,12 @@ private theorem tryHead_order (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k :
       exact Settled.none sp hn hk'
   · refine optimistic_cons_order sp _ Φ t ?q A.tallies ?hX ?hk ?hv
     case hX =>
-      rw [receive_tallies]
+      rw [AC.receive_tallies]
       change List.modifyHead _ U.tallies = _
       rw [hU]
       rfl
     case hk => exact hk'
-    case hv => rw [receive_voted]
+    case hv => rw [AC.receive_voted]
 
 private theorem CastAppend.tryHead {M : HeadVote sp.n → Prop} (A : State sp.n) (Φ : Frame sp.n)
     (t : Time) (k : Fin sp.n)
@@ -822,9 +730,9 @@ private theorem CastAppend.tryHead {M : HeadVote sp.n → Prop} (A : State sp.n)
   obtain ⟨qs, hqs, hcast⟩ := tryHead_cast sp A Φ t k
   obtain ⟨hH,hP⟩ := tryHead_pools sp A Φ t k
   have hK : BlocksKept sp A (AC.tryHead sp A Φ t k).1 :=
-    BlocksKept.of_sub sp (tryHead_blocks sp A Φ t k ▸ List.Subset.refl _)
+    BlocksKept.of_sub sp (AC.tryHead_blocks sp A Φ t k ▸ List.Subset.refl _)
   have hR : A.proposalReceipts ⊆ (AC.tryHead sp A Φ t k).1.proposalReceipts :=
-    tryHead_receipts sp A Φ t k ▸ List.Subset.refl _
+    AC.tryHead_receipts sp A Φ t k ▸ List.Subset.refl _
   refine ⟨hK,hH,hP,hR,tryHead_payload sp A Φ t k,Compat.tryHead_mayHead A Φ t k,
     LockMoved.of_writeStep sp (Compat.writeStep_tryHead hanch A k) hB hK,
     tryHead_guard sp M A Φ t k,qs,hqs,?_⟩
@@ -856,15 +764,15 @@ private theorem CastAppend.optimistic {M : HeadVote sp.n → Prop} (A : State sp
   obtain ⟨qs,hqs,hnone⟩ := optimistic_tallies sp A Φ t
   obtain ⟨hh,hp⟩ := optimistic_pools sp A Φ t
   have hK : BlocksKept sp A (AC.optimistic sp A Φ t) :=
-    BlocksKept.of_sub sp (optimistic_blocks sp A Φ t ▸ List.Subset.refl _)
+    BlocksKept.of_sub sp (AC.optimistic_blocks sp A Φ t ▸ List.Subset.refl _)
   exact ⟨hK, hh ▸ List.Subset.refl _,hp ▸ List.Subset.refl _,
-    optimistic_receipts sp A Φ t ▸ List.Subset.refl _,optimistic_payload sp A Φ t,
+    AC.optimistic_receipts sp A Φ t ▸ List.Subset.refl _,optimistic_payload sp A Φ t,
     Compat.optimistic_mayHead A Φ t,
     LockMoved.of_writeStep sp (Compat.writeStep_optimistic (t := t) A) hB hK,
-    Guard.of_eq sp (optimistic_voted' sp A Φ t) (hh ▸ List.Subset.refl _),qs,hqs,
+    Guard.of_eq sp (AC.optimistic_voted sp A Φ t) (hh ▸ List.Subset.refl _),qs,hqs,
     fun q hq => ⟨castInput_none sp (hnone q hq).1, fun h => (h (hnone q hq).1).elim,
       OptReceipts.of_view sp (s := sp.slot t) ((hnone q hq).2.1 ▸ (hnone q hq).2.2)
-        (fun e he => Or.inl (optimistic_blocks sp A Φ t ▸ he)) (optimistic_payload sp A Φ t).1,
+        (fun e he => Or.inl (AC.optimistic_blocks sp A Φ t ▸ he)) (optimistic_payload sp A Φ t).1,
       fun h => (h (hnone q hq).1).elim, fun _ c hc => by
         rw [(hnone q hq).2.2] at hc
         obtain ⟨u, hu⟩ := headView_pooled sp A Φ _ _ hc
@@ -901,7 +809,7 @@ private theorem CastAppend.regular {M : HeadVote sp.n → Prop} (A : State sp.n)
     dsimp only
     split <;> (try split_ifs) <;> rfl
   exact ⟨hK, hh ▸ List.Subset.refl _,hp ▸ List.Subset.refl _,
-    regular_receipts sp A Φ t s ▸ List.Subset.refl _,hPayload,hmh,
+    AC.regular_receipts sp A Φ t s ▸ List.Subset.refl _,hPayload,hmh,
     LockMoved.of_writeStep sp hW hB hK,Guard.of_eq sp hv (hh ▸ List.Subset.refl _),qs,hqs,
     fun q hq => ⟨castInput_none sp (hnone q hq).1, fun h => (h (hnone q hq).1).elim,
       OptReceipts.of_kind sp (by rw [(hnone q hq).2]; decide),
@@ -931,11 +839,11 @@ private theorem CastAppend.tick {M : HeadVote sp.n → Prop} (A : State sp.n) (�
       · exact .regular _ _ _ _ _ _ rfl hB
     apply h₀.trans sp
     split
-    · rw [show (AC.receive sp _ t (.ptc _)).tallies = _ from receive_tallies sp _ t _]
+    · rw [show (AC.receive sp _ t (.ptc _)).tallies = _ from AC.receive_tallies sp _ t _]
       have h := receive_pools sp U t (.ptc (payloadBallot k (sp.slot t)
         (AC.walk sp U Φ t false true).2.2.head U.holds U.sampled id))
-      refine ⟨fun e he => Or.inl (by simpa [receive_blocks] using he),
-        h.1,h.2,by rw [receive_receipts],by exact PayloadKept.refl _,
+      refine ⟨fun e he => Or.inl (by simpa [AC.receive_blocks] using he),
+        h.1,h.2,by rw [AC.receive_receipts],by exact PayloadKept.refl _,
         Compat.receive_mayHead _ _ _,
         LockMoved.of_locks sp (AC.receive_locks _).1,
         Guard.of_eq sp rfl (List.Subset.refl _),[_],rfl,?_⟩
@@ -1013,7 +921,7 @@ private theorem CastAppend.onMessage (L : Local ep p)
   change CastAppend sp M L.node.ac
     (AC.tryHead sp (AC.optimistic sp A Φ L.time) Φ L.time L.key).1 L.time
   have h := receive_pools sp (eraseState L.node.ac) L.time m
-  have hv : A.voted = L.node.ac.voted := receive_voted sp _ _ _
+  have hv : A.voted = L.node.ac.voted := AC.receive_voted sp _ _ _
   have hG : Guard sp M L.node.ac A L.time := fun hle => ⟨hv.ge, hv ▸ hle, fun x hx => by
     rcases receive_heads sp _ _ _ x hx with hx | ⟨a, rfl, hxa⟩
     · exact Or.inl hx
@@ -1022,28 +930,28 @@ private theorem CastAppend.onMessage (L : Local ep p)
       · exact Or.inr (Or.inl hM)
       · exact Or.inr (Or.inr (hv ▸ hs))⟩
   have hr : CastAppend sp M L.node.ac A L.time :=
-    ⟨BlocksKept.erase sp (receive_blocks sp _ L.time m ▸ List.Subset.refl _),
-      h.1,h.2,receive_receipts sp (eraseState L.node.ac) L.time m ▸ List.Subset.refl _,
+    ⟨BlocksKept.erase sp (AC.receive_blocks sp _ L.time m ▸ List.Subset.refl _),
+      h.1,h.2,AC.receive_receipts sp (eraseState L.node.ac) L.time m ▸ List.Subset.refl _,
       receive_payload sp (eraseState L.node.ac) L.time m,
       Compat.receive_mayHead (eraseState L.node.ac) L.time m,
       LockMoved.of_locks sp (show (AC.receive sp (eraseState L.node.ac) L.time m).locks =
         (eraseState L.node.ac).locks from
           (AC.receive_locks (sp := sp) (A := eraseState L.node.ac) (t := L.time) m).1),hG,[],
-      receive_tallies sp _ _ _,by simp⟩
+      AC.receive_tallies sp _ _ _,by simp⟩
   have hBA : ∀ B ∈ Φ.tree, ∃ t, (B,t) ∈ A.blocks := fun B hB => by
     change ∃ t, (B,t) ∈ (AC.receive sp (eraseState L.node.ac) L.time m).blocks
-    rw (config := {transparency := .default}) [receive_blocks, hb.1.erase]
+    rw (config := {transparency := .default}) [AC.receive_blocks, hb.1.erase]
     exact hb.1.frame hB
   exact (hr.trans sp
     (.optimistic sp A Φ L.time L.time hBA)).trans sp
       (.tryHead sp _ Φ L.time L.key (anch_of_chain hb.2.2.1) (erased_frame_root_unique L)
         hb.1.F_mem
         (fun B hB => by
-          rw (config := {transparency := .default}) [optimistic_blocks]
+          rw (config := {transparency := .default}) [AC.optimistic_blocks]
           exact hBA B hB)
         (fun B u hB D hD hroot => by
           rw (config := {transparency := .default})
-            [optimistic_blocks, receive_blocks, hb.1.erase] at hB
+            [AC.optimistic_blocks, AC.receive_blocks, hb.1.erase] at hB
           exact hb.1.frame_eq hB hD hroot)
         fun B hB => by
           rw (config := {transparency := .default})
@@ -1087,7 +995,7 @@ private theorem CastAppend.onBlock (L : Local ep p) (B : Beacon p.n)
     have hBU : ∀ D ∈ Φ.tree, ∃ u, (D,u) ∈ U.blocks := fun D hD => by
       obtain ⟨u,hu⟩ := hpost.frame hD
       change (D,u) ∈ (AC.tryHead sp (AC.optimistic sp U Φ L.time) Φ L.time L.key).1.blocks at hu
-      rw (config := {transparency := .default}) [tryHead_blocks, optimistic_blocks] at hu
+      rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at hu
       exact ⟨u,hu⟩
     unfold Goldilocks.Node.onBlock at hpostD
     rw [ite_eq_right (by assumption), hfg] at hpostD
@@ -1098,12 +1006,12 @@ private theorem CastAppend.onBlock (L : Local ep p) (B : Beacon p.n)
         (erased_frame_root_unique {L with node := {L.node with fg}})
         hpost.F_mem
         (fun D hD => by
-          rw (config := {transparency := .default}) [optimistic_blocks]
+          rw (config := {transparency := .default}) [AC.optimistic_blocks]
           exact hBU D hD)
         (fun D u hD E hE hr => by
           have hd : (D,u) ∈
               (AC.tryHead sp (AC.optimistic sp U Φ L.time) Φ L.time L.key).1.blocks := by
-            rw (config := {transparency := .default}) [tryHead_blocks]
+            rw (config := {transparency := .default}) [AC.tryHead_blocks]
             exact hD
           exact hpost.frame_eq hd hE hr)
         fun D hD => by
@@ -1215,14 +1123,6 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
           · rw [ite_eq_right h]
             exact .of_eq _ rfl
     | _ => exact .of_eq _ rfl
-
-private theorem release_time (L : Local ep p) : (Family.release L).time = L.time := by
-  simp only [Family.release]
-  split <;> rfl
-
-private theorem ingest_time (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : (Family.ingest L o ds).time = L.time :=
-  congrArg Prod.snd (ingest_key_time L o ds)
 
 private theorem CastAppend.release (L : Local ep p) :
     CastAppend (params L) M L.node.ac (Family.release L).node.ac L.time := by

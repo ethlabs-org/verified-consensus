@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeConsistent
 
 public section
 
@@ -47,24 +48,6 @@ private theorem lookup_isSome {β : Type} :
       · cases h; simp at hk
       · exact lookup_isSome l h
 
-private theorem onBlock_blocks {P : Goldilocks.Params} {ACP : Type}
-    {st st' : Goldilocks.Store P ACP} {B : Goldilocks.NodeBlock P ACP}
-    (h : st.onBlock B = some st') (ρ : Nat) :
-    st'.blocks ρ = if ρ = B.root then some B else st.blocks ρ := by
-  obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some h
-  let ins : Goldilocks.Store P ACP := { st with
-    blocks := Function.update st.blocks B.root (some B),
-    σ := Function.update st.σ B.root σ' }
-  obtain ⟨atts, he⟩ := Goldilocks.Store.addAtts_eq (ins.updateFinality σ') B.fgPayload
-  change ((ins.updateFinality σ').addAtts B.fgPayload).blocks ρ = _
-  rw [he]
-  change (ins.updateFinality σ').blocks ρ = _
-  rw [(Goldilocks.Store.updateFinality_spec ins σ').1]
-  change Function.update st.blocks B.root (some B) ρ = _
-  by_cases hρ : ρ = B.root
-  · subst hρ; simp
-  · simp [hρ]
-
 private theorem queueAccepted_sub (L : Local ep p) (o : Object p.n)
     (W : List (Nat × Object p.n) × List (Forward p.n)) (B : Beacon p.n) :
     W.1 ⊆ (queueAccepted L o W B).1 := by
@@ -89,7 +72,7 @@ theorem TreeWrapped.publish_onBlock {L : Local ep p} (h : TreeWrapped L) (o : Ob
     intro ρ X hX hg
     change fg'.blocks ρ = some X at hX
     change ∃ W, (ρ, W) ∈ (queueAccepted L o (L.wrappers, L.forwards) B).1
-    rw [onBlock_blocks hfg ρ] at hX
+    rw [onBlock_blocks_apply hfg ρ] at hX
     split_ifs at hX with hρ
     · subst hρ
       obtain ⟨pr, σ', hp, -, hpr, -⟩ := Goldilocks.Store.onBlock_eq_some hfg

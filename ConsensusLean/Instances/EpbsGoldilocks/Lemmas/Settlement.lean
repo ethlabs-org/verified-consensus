@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Settlement replay and payment erasure -/
 
@@ -8,9 +9,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {n : Nat}
-
-theorem eraseBlock_idem (B : Beacon n) : eraseBlock (eraseBlock B) = eraseBlock B := by
-  rfl
 
 private theorem eraseBlock_image_idem (s : Set (Beacon n)) :
     eraseBlock '' (eraseBlock '' s) = eraseBlock '' s := by

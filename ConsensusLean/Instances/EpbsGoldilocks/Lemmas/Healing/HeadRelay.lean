@@ -23,6 +23,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -129,8 +130,8 @@ theorem head_held_before_call {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsP
             rw [h2] at he; cases he
       obtain ⟨t, hev⟩ := sends_iff.mp hS
       have ht : evtTime r k' = t := by
-        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of hev
-      have ht0 : 0 ≤ t := ht ▸ (evtTime_of (List.getElem?_eq_getElem hk'l)).symm ▸
+        rcases hev with hev | ⟨o, hev⟩ <;> exact evtTime_of_getElem hev
+      have ht0 : 0 ≤ t := ht ▸ (evtTime_of_getElem (List.getElem?_eq_getElem hk'l)).symm ▸
         (hv.in_horizon _ (List.getElem_mem hk'l)).1
       have hP := poolInv hv y k'
       have hb := poolBound_atCut hv y hk'l hP
@@ -149,7 +150,7 @@ theorem head_held_before_call {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsP
     · obtain ⟨u, hu⟩ : ∃ u, (a, u) ∈ (Reads.atCut r y k').node.ac.heads := hhold
       obtain ⟨e, he, -, hue⟩ := (poolInv_iff.mp (poolInv hv y k')).2.2 _ hu
       exact ⟨k', hk'k,
-        AC.headIn_iff.mpr (Or.inl ⟨u, hue.trans (evtTime_le_evtTime hv he.le hk'l), hu⟩)⟩
+        AC.headIn_iff.mpr (Or.inl ⟨u, hue.trans (evtTime_mono hv he.le hk'l), hu⟩)⟩
   -- a ballot of slot `s` pooled at `j₀`, stamped by a tick or delivery of `y` before `j₀`
   obtain ⟨x₀, hx₀, hx₀s⟩ : ∃ x₀ ∈ (Reads.atCut r y j₀).node.ac.heads, x₀.1.slot = a.slot := by
     rcases AC.headIn_iff.mp hIn with ⟨u, -, hm⟩ | ⟨a₁, -, -, -, -, -, -, h₁, -, ⟨u₁, -, hm₁⟩, -⟩
@@ -176,8 +177,8 @@ theorem head_held_before_call {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsP
       · exact ⟨_, h, by simp [Event.phase]⟩
     obtain ⟨ev, hev, hph⟩ := hee
     rw [(List.getElem?_eq_some_iff.mp hev).2, hej'] at hk
-    have hte : evtTime r e = ev.time := evtTime_of hev
-    have htj : evtTime r j = w := evtTime_of hj
+    have hte : evtTime r e = ev.time := evtTime_of_getElem hev
+    have htj : evtTime r j = w := evtTime_of_getElem hj
     rw [hte] at hxe
     rw [htj] at hjt
     rcases hk with hk | ⟨hk, hk'⟩
@@ -347,7 +348,7 @@ theorem head_cast_sends {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
       4 * r.1.ΔAC * a.slot ≤ evtTime r j ∧ evtTime r j ≤ 4 * r.1.ΔAC * a.slot + r.1.ΔAC := by
   obtain ⟨e, he, het⟩ := cast_event r hv hq ha
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have ht : evtTime r j = q.time := (evtTime_of he).trans het
+  have ht : evtTime r j = q.time := (evtTime_of_getElem he).trans het
   obtain ⟨⟨c, hc, ℓ, hℓ, em, hem, hm⟩, -⟩ := mem_talliesAt hv hq ha
   obtain ⟨A, -, hs, hd, -⟩ := walkInput_of_head_cast r hv hq ha
   have h0 : 0 ≤ q.time := het ▸ (hv.in_horizon e (List.mem_of_getElem? he)).1
@@ -387,7 +388,7 @@ theorem head_cast_restarts {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPara
   unfold AC.joined at hj
   rw [← hs] at hj
   have hw' := WithBot.coe_le_coe.mp (hle.trans hj)
-  rw [evtTime_of hw]
+  rw [evtTime_of_getElem hw]
   refine hw'.trans ?_
   change 4 * r.1.ΔAC * ((a.slot : Int) - 1) ≤ 4 * r.1.ΔAC * ((a.slot - 1 : Nat) : Int)
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -486,7 +487,7 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
         push_cast; linarith
     rw [hsl] at hjoin
     have hw' := WithBot.coe_le_coe.mp (hle.trans hjoin)
-    rw [evtTime_of hw, has]
+    rw [evtTime_of_getElem hw, has]
     refine hw'.trans (le_of_eq ?_)
     change 4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) = 4 * r.1.ΔAC * (s : Int)
     push_cast; ring
@@ -514,17 +515,17 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
     have hT0 : 0 ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by positivity
     obtain ⟨k, hk⟩ := tick_before hv hc (fun w => hnr₂ w) hT0 hf hy
       (fun j' hj' hR => lt_of_le_of_lt (hrs j' hj' hR) (by linarith))
-    have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of hk
+    have hkt : evtTime r k = 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := evtTime_of_getElem hk
     have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
     have hki : k < i₂ := by
       by_contra hn
-      have h1 := evtTime_le_evtTime hv (not_lt.mp hn) hkl
+      have h1 := evtTime_mono hv (not_lt.mp hn) hkl
       have h2 : q₂.time ≤ evtTime r i₂ := hqt₂
       have h3 : q₂.time = 4 * r.1.ΔAC * s + 6 * r.1.ΔAC := htime.trans hS6
       rw [hkt, has] at h1
       linarith
     have hyk : r.2.point.HonestAt v₂ (evtTime r k) :=
-      fun hf' => hy (r.2.point.faultyAt_mono (evtTime_le_evtTime hv hki.le hl₂) hf')
+      fun hf' => hy (r.2.point.faultyAt_mono (evtTime_mono hv hki.le hl₂) hf')
     have hdk : deadline r v₂ k (max (evtTime r j) g) r.1.ΔAC ≤
         4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC := by
       have h1 := deadline_le (r := r) (y := v₂) (k := k) (τ := max (evtTime r j) g)
@@ -534,7 +535,7 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
       linarith
     have hpers := heads_persist hv v₂ hki.le fun j' h1 h2 w hw => by
       have hR := hrs j' (by omega) (atCut_succ_restart (r := r) v₂ hw).2.1
-      have hm := evtTime_le_evtTime hv h1 (by omega : j' < r.2.events.length)
+      have hm := evtTime_mono hv h1 (by omega : j' < r.2.events.length)
       linarith
     rcases head_held_before_freeze_of_max hv hnet hx hsj hτ hyk (tick_isCall hv hk)
         (by rw [hkt, has]; exact hdz) hdk hkt.ge
@@ -574,7 +575,7 @@ theorem regular_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep :
   obtain ⟨u, hu, hau, has⟩ := (AC.regTally_iff.mp hR₁).2.2.2.1 a ha
   rw [hs₁] at hu has
   obtain ⟨j, hj, hsj, hju⟩ := pool_head_admitted hv (hA₁ _ hau)
-  have hjt : evtTime r j ≤ evtTime r i₁ := evtTime_le_evtTime hv (by omega) hl₁
+  have hjt : evtTime r j ≤ evtTime r i₁ := evtTime_mono hv (by omega) hl₁
   have hx : r.2.point.HonestAt v₁ (evtTime r j) :=
     fun hf => hh₁ (r.2.point.faultyAt_mono hjt hf)
   exact regular_read_holds hv hnet hx hsj (by rw [hju]; exact hu) has hq₂ hk₂ hs₂ hh₂ hg
@@ -602,9 +603,9 @@ theorem optimistic_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {e
   have hqt : q₁.time = evtTime r i₁ := (tally_frame_retained r.2 hv v₁ i₁ hl₁ q₁ hq₁).1
   -- the stamp is at most the read's event time
   obtain ⟨e, he, -, hue⟩ := (poolInv_iff.mp (poolInv hv v₁ (i₁ + 1))).2.2 _ hau
-  have hue' : u ≤ evtTime r i₁ := hue.trans (evtTime_le_evtTime hv (by omega) hl₁)
+  have hue' : u ≤ evtTime r i₁ := hue.trans (evtTime_mono hv (by omega) hl₁)
   obtain ⟨j, hj, hsj, hju⟩ := pool_head_admitted hv hau
-  have hjt : evtTime r j ≤ evtTime r i₁ := evtTime_le_evtTime hv (by omega) hl₁
+  have hjt : evtTime r j ≤ evtTime r i₁ := evtTime_mono hv (by omega) hl₁
   have hx : r.2.point.HonestAt v₁ (evtTime r j) :=
     fun hf => hh₁ (r.2.point.faultyAt_mono hjt hf)
   have hu : evtTime r j < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
@@ -662,13 +663,13 @@ theorem resolved_relayed {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams
   have hfj : F ≤ evtTime r j := by simp only [F]; linarith
   -- an event of `x` up to `jc` is honest and its relay deadline at `y` is before the freeze
   have hxi {i : Nat} (hi : i ≤ jc) : r.2.point.HonestAt (r.2.key c.signer) (evtTime r i) :=
-    fun hf' => hcv (r.2.point.faultyAt_mono (htc ▸ evtTime_le_evtTime hv hi hjcl) hf')
+    fun hf' => hcv (r.2.point.faultyAt_mono (htc ▸ evtTime_mono hv hi hjcl) hf')
   have hdl {i : Nat} (hi : i ≤ jc) : ∀ k ≤ j, deadline r y k (max (evtTime r i) g) r.1.ΔAC ≤
       4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC := by
     intro k hk
     have h1 := deadline_le (r := r) (y := y) (k := k) (τ := max (evtTime r i) g)
       (δ := r.1.ΔAC) (fun j' hj' hR => hrs j' (hj'.trans hk) hR)
-    have hi' := evtTime_le_evtTime hv hi hjcl
+    have hi' := evtTime_mono hv hi hjcl
     have h2 : max (max (evtTime r i) g) (4 * r.1.ΔAC * (a.slot - 1 : Nat)) ≤
         4 * r.1.ΔAC * (a.slot - 1 : Nat) + r.1.ΔAC :=
       max_le (max_le (by linarith) (by linarith)) (by linarith)

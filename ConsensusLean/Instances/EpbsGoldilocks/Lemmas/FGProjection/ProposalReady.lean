@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 
 public section
 
@@ -18,27 +20,6 @@ open Goldilocks.AC (ACParams)
 
 variable {n : Nat}
 
-private theorem deepest_mem {Φ : Frame n} {p : Node → Prop} {x : Node}
-    (h : Confirmation.deepest Φ p = some x) : p x := by
-  classical
-  unfold Confirmation.deepest at h
-  split at h
-  · rename_i hex
-    cases h
-    exact hex.choose_spec.1
-  · contradiction
-
-/-- A FULL status chosen by `chooseStatus` is in the domain. -/
-theorem chooseStatus_full {Φ : Frame n} {a : Node} {slot : Nat} {B : Beacon n}
-    {heads : Declaration n Node} {ptc : PtcCount n} {viable : Node → Prop}
-    {signed : Envelope n → Prop} {digest : Nat → Nat} {votes : Declaration n Node}
-    (h : chooseStatus Φ a slot B heads ptc viable signed digest votes = .full) :
-    viable ⟨B.root, .full⟩ := by
-  classical
-  unfold chooseStatus ForkChoice.olderStatus at h
-  dsimp only at h
-  split_ifs at h <;> (try cases h) <;> tauto
-
 /-- A FULL result of the head walk is a domain node, or the FULL start. -/
 theorem headWalk_full {Φ : Frame n} {a : Node} {slot : Nat} {heads : Declaration n Node}
     {ptc : Beacon n → PtcCount n} {votes : Declaration n Node} {D : Node → Prop}
@@ -53,14 +34,14 @@ theorem headWalk_full {Φ : Frame n} {a : Node} {slot : Nat} {heads : Declaratio
     unfold headWalk at h ⊢
     dsimp only at h ⊢
     split_ifs at h <;> first
-      | exact hD _ (chooseStatus_full h)
+      | exact hD _ (chooseStatus_full_mem_domain h)
       | exact hi h
   | succ k ih =>
     unfold headWalk at h ⊢
     dsimp only at h ⊢
     split_ifs at h ⊢ <;> (try dsimp only at h) <;> first
       | exact ih _ _ (fun h => by cases h) h
-      | exact hD _ (chooseStatus_full h)
+      | exact hD _ (chooseStatus_full_mem_domain h)
       | exact hi h
 
 variable (sp : ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time)
@@ -73,12 +54,12 @@ theorem anchor_full (h : (anchor sp A Φ t).status = .full) :
   rcases hd : Confirmation.deepest Φ (fun x => ∃ l ∈ live sp A Φ t, l.target = x) with _ | x
   · rw [hd] at h; cases h
   simp only [hd, Option.getD_some] at h ⊢
-  obtain ⟨l, hl, rfl⟩ := deepest_mem hd
+  obtain ⟨l, hl, rfl⟩ := Confirmation.deepest_mem hd
   unfold live at hl
   obtain ⟨l₀, -, hl₀⟩ := List.mem_filterMap.mp hl
   split at hl₀
   · obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hl₀
-    obtain ⟨⟨B, hB, hr, hs⟩, -⟩ := deepest_mem hx
+    obtain ⟨⟨B, hB, hr, hs⟩, -⟩ := Confirmation.deepest_mem hx
     rcases hs with hs | ⟨hs, -⟩
     · rw [hs] at h; cases h
     · exact ⟨B, hB.1, hr, hs h⟩

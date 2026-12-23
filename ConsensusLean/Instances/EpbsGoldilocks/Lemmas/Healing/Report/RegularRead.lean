@@ -39,6 +39,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The node read after a regular close -/
 
@@ -550,7 +551,7 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
   have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := Family.evtTime_of hj
+  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := evtTime_of_getElem hj
   let t := slotStart r (B.slot + 1) + r.1.ΔAC
   have htj : t < evtTime r j := by rw [hjt]; dsimp only [t]; linarith only [hΔ]
   have hth : t ≤ r.2.horizon :=
@@ -562,10 +563,10 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
   obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total y t ((le_max_right g 0).trans hgt) hth hyt (hh.healthy.awake y t hgt hth hyt))
   have hdl := (List.getElem?_eq_some_iff.mp hd).1
-  have hdt : evtTime r d = t := Family.evtTime_of hd
+  have hdt : evtTime r d = t := evtTime_of_getElem hd
   have hdj : d < j := by
     by_contra! h
-    exact htj.not_ge (hdt ▸ Family.evtTime_le_evtTime hv h hdl)
+    exact htj.not_ge (hdt ▸ evtTime_mono hv h hdl)
   refine readerLocks_at_tick_node hv hh.clean.2 hh.healthy hB rfl hF hg₀ hd hj (hjt ▸ hy) hNext ?_
   intro q k hk hq hkind hslot st _ _ hframe hsub
   have hky : r.2.point.HonestAt y (r.2.cutTime (k + 1)) :=
@@ -637,7 +638,7 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) :
     obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
     exact Or.inr hBC
   obtain ⟨ha, p, hp, hheld, hseed⟩ := final_anchor_seed_at_proposal hh hD hB hF hK hP hk hcs hcr hkz
-  have hi : evtTime r i = slotStart r B.slot := Family.evtTime_of hP.1.1
+  have hi : evtTime r i = slotStart r B.slot := evtTime_of_getElem hP.1.1
   have hpi : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
     fun h => hP.2 (r.2.point.faultyAt_mono (by rw [hi]; linarith only [hΔ]) h)
   have hdelay : max (evtTime r i) (max g 0) + r.1.ΔAC ≤ evtTime r j := by
@@ -927,7 +928,7 @@ theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Pr
     · exact hNext a j ha hH (h ▸ hseat) h.symm
   refine closeStoredLocks_iff.mpr fun y j hj hy => ?_
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt := Family.evtTime_of hj
+  have hjt := evtTime_of_getElem hj
   have hlen := List.length_pos_iff.mpr (Family.tick_isCall hv hj).2
   have hV := closeViable_at_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph hj hy hlen
   have hmem : B ∈ (Reads.atCut r y j).node.fg.toFrame.tree := by
@@ -944,10 +945,10 @@ theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Pr
   obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.healthy.awake y t hgt htz hyt))
   have hdl := (List.getElem?_eq_some_iff.mp hd).1
-  have hdt : evtTime r d = t := Family.evtTime_of hd
+  have hdt : evtTime r d = t := evtTime_of_getElem hd
   have hdj : d < j := by
     by_contra! h
-    exact htj.not_ge (hdt ▸ Family.evtTime_le_evtTime hv h hdl)
+    exact htj.not_ge (hdt ▸ evtTime_mono hv h hdl)
   refine close_stored_locks_of_nodesComparable hh.clean hjl hyj hmem fun l hl _ _ => ?_
   refine readerLocks_at_tick_node hv hnc hh.healthy hBH rfl hF hGST hd hj hy hline ?_ l hl
   intro q k hk hq hkind hslot st _ _ hframe hsub

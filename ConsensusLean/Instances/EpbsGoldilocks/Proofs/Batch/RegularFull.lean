@@ -26,6 +26,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
 
 /-! # G4(b): the regular FULL read
 
@@ -45,30 +47,6 @@ public section
 namespace Consensus.EpbsGoldilocks.Batch
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-
-/-- Store ancestry from the finalized tip is ancestry in the store's frame. -/
-private theorem anc_toFrame_full {r : (epbsSystem ep V).Run} {y : V} {K : Nat}
-    {X : Beacon (Fintype.card V)}
-    (h : (Reads.atCut r y K).node.fg.Anc (Reads.atCut r y K).node.fg.F X) :
-    (Goldilocks.Node.frame (Reads.atCut r y K).node).Anc
-      (Goldilocks.Node.frame (Reads.atCut r y K).node).F X := by
-  induction h with
-  | refl => exact .refl
-  | @tail P Q hFP hp ih => exact ih.tail ⟨⟨hp.1, hFP⟩, ⟨hp.2.1, hFP.tail hp⟩, hp.2.2⟩
-
-/-- A vote supported in a head view at any cut names a block of the frame. -/
-private theorem root_of_support_cut {n s : Nat} {A : State n} {Φ : Frame n}
-    {a : HeadVote n} {cut : Goldilocks.AC.ETime} (ha : a ∈ (A.headView Φ s cut).support) :
-    ∃ B ∈ Φ.tree, B.root = a.target.root := by
-  classical
-  unfold State.headView Pool.read at ha
-  have ht := (Finset.mem_filter.mp ha).2
-  unfold State.headStamp at ht
-  split at ht
-  · rename_i h
-    obtain ⟨B, hB, hr, _, _⟩ := h
-    exact ⟨B, hB, hr⟩
-  · exact (not_top_lt ht).elim
 
 /-- **The regular FULL read** (`Batch.RegularFull`) on every valid excuse-free run. -/
 theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
@@ -127,8 +105,8 @@ theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
     (hRR.2.2.2 _ (max_le (by linarith) (by rw [hc]; linarith)) (by linarith)))
   have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
   have hkDl : kD < r.2.events.length := (List.getElem?_eq_some_iff.mp hkD).1
-  have hjT1 : r.2.cutTime (jT + 1) = T := Family.evtTime_of hjT
-  have hkD1 : r.2.cutTime (kD + 1) = T - r.1.ΔAC := Family.evtTime_of hkD
+  have hjT1 : r.2.cutTime (jT + 1) = T := evtTime_of_getElem hjT
+  have hkD1 : r.2.cutTime (kD + 1) = T - r.1.ΔAC := evtTime_of_getElem hkD
   have hvjT : r.2.point.HonestAt v (r.2.cutTime jT) :=
     honest_le _ ((hcut (Nat.le_succ jT) hjTl).trans hjT1.le)
   obtain ⟨hbT, hFbT⟩ := htick jT hjT
@@ -160,7 +138,7 @@ theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
   obtain ⟨hr, hBound, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v jT)
   have hsubT := store_subset_honestBlocks hv hjTl.le hvjT
   have hFb' : (Goldilocks.Node.frame (Reads.atCut r v jT).node).Anc
-      (Goldilocks.Node.frame (Reads.atCut r v jT).node).F b := anc_toFrame_full hFbT
+      (Goldilocks.Node.frame (Reads.atCut r v jT).node).F b := anc_toFrame hFbT
   have hxΦ : ∃ B ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r v jT).node)).tree,
       B.root = (⟨b.root, .full⟩ : Node).root := ⟨eraseBlock b, ⟨b, ⟨hbT, hFbT⟩, rfl⟩, rfl⟩
   have hanchor : Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r v jT).node))
@@ -202,7 +180,7 @@ theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
       hHs, hcard, hfault, hpart, fun k hk => by
         obtain ⟨a, ha, hka, hsup, hext, huniq⟩ := hheld k hk
         refine ⟨a, ha, hka, hsup, ?_, huniq⟩
-        obtain ⟨X, hX, hXr⟩ := root_of_support_cut hsup
+        obtain ⟨X, hX, hXr⟩ := batch_root_of_support hsup
         obtain ⟨X₀, hX₀, rfl⟩ := hX
         exact runExtends_to_frame hv hnc hr hsubT ⟨b, ⟨hbT, hFbT⟩, rfl⟩ ⟨X₀, hX₀, hXr⟩ hext,
       hΦanc _ hxΦ, hanchor, fun l hl hr' => storedLock_le_record_atCut r v jT l hl hr',

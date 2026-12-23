@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The voter cover at the cast
 
@@ -230,7 +231,7 @@ private theorem score_mono {n : Nat} (d : Declaration n Node) {p p' : Node → P
   exact ⟨v, hv, hs, h _ hp⟩
 
 /-- A node of a frame block's root extends the block's PENDING node. -/
-private theorem extends_pending_target {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b ∈ Φ.tree)
+theorem extends_pending_target {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b ∈ Φ.tree)
     {y : Node} (hy : b.root = y.root) : Extends Φ ⟨b.root, .pending⟩ y := by
   by_cases hs : y.status = .pending
   · have : y = ⟨b.root, .pending⟩ := by cases y; simp_all
@@ -448,7 +449,7 @@ theorem first_transfer_cover (hv : (epbsSystem ep V).Valid r)
     hgσ hσl hnl hnz hW hFW hlfast ?_ hP hPr ha hjz hls hq hqa hqh hA hb hbr
   intro k hk hr
   obtain ⟨hj'n, hj'l, hv₀, -⟩ := writtenBy_iff.mp hW
-  have hle := Family.evtTime_le_evtTime hv hk hj'l
+  have hle := evtTime_mono hv hk hj'l
   have hj'z := (cutTime_le hv (Nat.succ_le_of_lt hj'n) hnl).trans hnz
   have hhon : r.2.point.HonestAt v₀ (evtTime r k) :=
     fun hf => hv₀ (r.2.point.faultyAt_mono hle hf)

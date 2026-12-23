@@ -8,6 +8,8 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -71,14 +73,6 @@ private theorem SlotOK.onBlock (M : Local ep p) (o : Origin p.n) (B : Beacon p.n
         or_false, List.not_mem_nil] at hC
       cases hC
       exact Nat.le_of_not_lt hslot
-
-private theorem release_time (L : Local ep p) : (Family.release L).time = L.time := by
-  unfold Family.release
-  dsimp only
-  split <;> rfl
-
-private theorem ingest_time (L : Local ep p) (o : Object p.n) (ds) :
-    (Family.ingest L o ds).time = L.time := congrArg Prod.snd (ingest_key_time L o ds)
 
 private theorem ingestLog_time (L : Local ep p) (o : Object p.n) (ds) (origin) :
     (CallLog.ingestLog L o ds origin).1.time = L.time ∧
@@ -238,24 +232,13 @@ private theorem actLog_time (L : Local ep p) (d : Duty) :
 
 end Fragments
 
-private theorem foldl_log_acc' {α β γ : Type} (f : β → α → β × List γ) (xs : List α) (b : β)
-    (acc : List γ) :
-    xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) (b, acc) =
-      ((CallLog.foldLog f b xs).1, acc ++ (CallLog.foldLog f b xs).2) := by
-  induction xs generalizing b acc with
-  | nil => simp [CallLog.foldLog]
-  | cons x xs ih =>
-    simp only [CallLog.foldLog, List.foldl_cons, List.nil_append] at ih ⊢
-    rw [ih, ih (acc := (f b x).2)]
-    simp
-
-private theorem foldLog_cons' {α β γ : Type} (f : β → α → β × List γ) (b : β) (x : α)
+theorem foldLog_cons {α β γ : Type} (f : β → α → β × List γ) (b : β) (x : α)
     (xs : List α) :
     CallLog.foldLog f b (x :: xs) =
       ((CallLog.foldLog f (f b x).1 xs).1, (f b x).2 ++ (CallLog.foldLog f (f b x).1 xs).2) := by
   conv_lhs => unfold CallLog.foldLog
   rw [List.foldl_cons]
-  exact foldl_log_acc' f xs _ _
+  exact CallLog.foldl_log_acc f xs _ _
 
 section Engine
 
@@ -313,7 +296,7 @@ private theorem runDutiesLog_time (y : W) {t : Time} (ds : List Duty)
   induction ds generalizing b with
   | nil => exact ⟨ht, SlotOK.nil _⟩
   | cons d ds ih =>
-    rw [foldLog_cons']
+    rw [foldLog_cons]
     have hd : (CallLog.dutyStepLog ρ y b.1 d).1.1.st.time = t := by
       rw [CallLog.dutyStepLog_state]
       exact FGProjection.Calls.time_dutyStep ρ y b.1 d ht (hds d List.mem_cons_self)
@@ -377,7 +360,7 @@ private theorem deliverLog_time (nd : CallLog.EngineNode ep E) (y : W) (o) (t : 
   have hrun : CallLog.runDutiesLog ρ y start (P.deliverDuties t) =
       ((b.1.1, a.1.2 ++ b.1.2 ++ []), a.2 ++ (b.2 ++ [])) := by
     unfold CallLog.runDutiesLog
-    erw [foldLog_cons', foldLog_cons']
+    erw [foldLog_cons, foldLog_cons]
     simp [CallLog.foldLog, a, b]
   unfold CallLog.deliverLog
   dsimp only

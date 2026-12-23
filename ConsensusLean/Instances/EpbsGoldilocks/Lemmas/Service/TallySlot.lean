@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Tallies and PTC emissions of an AC call are of the current or the previous slot
 
@@ -48,10 +49,6 @@ private theorem TallyExt.modifyHead {t : Time} {A U W : State sp.n} {x : Tally s
     TallyExt t A W :=
   ⟨[f x], by rw [hW, hx]; rfl, fun q hq => by
     obtain rfl := List.mem_singleton.mp hq; rw [hf]; exact hxs⟩
-
-private theorem receive_tallies (A : State sp.n) (t : Time) (m : Message sp.n) :
-    (receive sp A t m).tallies = A.tallies := by
-  cases m <;> dsimp only [receive] <;> (try split_ifs) <;> rfl
 
 private theorem optimistic_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     TallyExt t A (optimistic sp A Φ t) := by
@@ -117,7 +114,7 @@ private theorem tryHead_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
   · exact ⟨[x], hx, fun q hq => by obtain rfl := List.mem_singleton.mp hq; exact hxs⟩
   refine TallyExt.trans ?_ (optimistic_tallyExt _ Φ t)
   apply TallyExt.modifyHead hx hxs
-  · rw [receive_tallies]
+  · rw [receive_tallies _]
   · intro _; rfl
 
 private theorem tick_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
@@ -138,7 +135,7 @@ private theorem tick_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k :
     split
     · obtain ⟨x, hx, hxs⟩ := walk_tally_slot U Φ t false true
       refine hU.trans ⟨[x], ?_, fun q hq => by obtain rfl := List.mem_singleton.mp hq; exact hxs⟩
-      rw [receive_tallies]
+      rw [receive_tallies _]
       exact hx
     · exact hU
   · exact .of_eq rfl
@@ -164,7 +161,7 @@ theorem step_tally_slot (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin s
   | message m =>
     change TallyExt t A (tryHead sp (optimistic sp (receive sp (eraseState A) t m)
       (eraseFrame Φ) t) (eraseFrame Φ) t i).1
-    exact ((((TallyExt.of_eq (receive_tallies _ _ _)).trans
+    exact ((((TallyExt.of_eq (receive_tallies _ _ _ _)).trans
       (optimistic_tallyExt _ _ _)).trans (tryHead_tallyExt _ _ _ _)).congr_left rfl :
       TallyExt t (eraseState A) _).congr_left rfl
   | block B =>

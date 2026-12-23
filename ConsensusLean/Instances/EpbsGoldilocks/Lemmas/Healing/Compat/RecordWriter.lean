@@ -6,6 +6,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Writers of the confirmed record
 
@@ -561,11 +563,6 @@ private theorem entries_fg_ok (L : Local ep p) (o : Origin p.n) (t : Time)
   intro ℓ hℓ
   cases hℓ
 
-private theorem release_time (L : Local ep p) : (release L).time = L.time := by
-  unfold Family.release
-  dsimp only
-  split <;> rfl
-
 private theorem retry_time (k : Nat) (L : Local ep p) : (retry k L).time = L.time := by
   classical
   induction k generalizing L with
@@ -665,25 +662,6 @@ private theorem foldLog_mem {α β γ : Type} (f : β → α → β × List γ) 
     rw [List.foldl_cons]
     obtain ⟨h3, h4⟩ := hf r.1 a h1
     exact ih _ h3 fun g hg => (List.mem_append.mp hg).elim (h2 g) (h4 g)
-
-/-- `foldLog_mem` with the steps restricted to the folded elements. -/
-private theorem foldLog_mem_of {α β γ : Type} (f : β → α → β × List γ) (P : β → Prop)
-    (Q : γ → Prop) (start : β) (h0 : P start) (xs : List α)
-    (hf : ∀ b a, a ∈ xs → P b → P (f b a).1 ∧ ∀ g ∈ (f b a).2, Q g) :
-    P (foldLog f start xs).1 ∧ ∀ g ∈ (foldLog f start xs).2, Q g := by
-  unfold foldLog
-  suffices ∀ (r : β × List γ), P r.1 → (∀ g ∈ r.2, Q g) →
-      P (xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) r).1 ∧
-      ∀ g ∈ (xs.foldl (fun (r : β × List γ) x => let u := f r.1 x; (u.1, r.2 ++ u.2)) r).2, Q g
-    from this (start, []) h0 (fun _ h => by cases h)
-  induction xs with
-  | nil => exact fun r h1 h2 => ⟨h1, h2⟩
-  | cons a xs ih =>
-    intro r h1 h2
-    rw [List.foldl_cons]
-    obtain ⟨h3, h4⟩ := hf r.1 a List.mem_cons_self h1
-    exact ih (fun b a ha => hf b a (List.mem_cons_of_mem _ ha)) _ h3
-      fun g hg => (List.mem_append.mp hg).elim (h2 g) (h4 g)
 
 /-- A relation of the state and the accumulated log kept by every step of a log fold. -/
 private theorem foldLog_rel {α β γ : Type} (f : β → α → β × List γ) (R : β → List γ → Prop)
@@ -1232,7 +1210,7 @@ private theorem runDutiesLog_ok (y : V) (nd : EngineNode ep r.1) (ds : List Duty
     (runDutiesLog r.2 y nd ds).1.1.st.time = t ∧
       ∀ e ∈ (runDutiesLog r.2 y nd ds).2, EntryOk t e := by
   unfold runDutiesLog
-  refine foldLog_mem_of _ (fun b : EngineNode ep r.1 × List _ => b.1.st.time = t)
+  refine CallLog.foldLog_replay _ (fun b : EngineNode ep r.1 × List _ => b.1.st.time = t)
     (EntryOk t) (nd, []) ht ds ?_
   intro b d hdm hb
   exact dutyStepLog_ok r y b.1 d (hd d hdm) (Or.inl hb)

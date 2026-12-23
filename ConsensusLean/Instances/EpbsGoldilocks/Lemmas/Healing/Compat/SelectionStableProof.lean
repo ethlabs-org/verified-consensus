@@ -31,6 +31,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Later selections of an optimistic write's event extend it
 
@@ -83,14 +84,14 @@ theorem covers_optimistic (U : State sp.n) :
     unfold optimistic record
     dsimp only
     split <;> split_ifs <;> exact ⟨rfl, rfl⟩
-  have hh := optimistic_pool (sp := sp) (A := U) (Φ := Φ) (t := t)
+  have hh := optimistic_heads sp U Φ t
   refine ⟨covers_of_fields (fun e he => hh ▸ he) (fun e he => hb.1 ▸ he)
     (fun e he => hb.2 ▸ he), covers_of_fields (fun e he => hh ▸ he) (fun e he => hb.1 ▸ he)
     (fun e he => hb.2 ▸ he)⟩
 
 theorem covers_receive (U : State sp.n) (m : Message sp.n) : Covers U (receive sp U t m) := by
   classical
-  refine covers_of_fields ?_ (fun e he => (Family.receive_blocks sp U t m).symm ▸ he) ?_
+  refine covers_of_fields ?_ (fun e he => (AC.receive_blocks sp U t m).symm ▸ he) ?_
   · intro e he
     cases m with
     | head v =>

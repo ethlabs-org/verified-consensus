@@ -16,6 +16,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -241,7 +242,7 @@ private theorem hj_le_after_service {g z : Time} (hh : RunHealthy r g) (hnet : N
     rcases held_atCut_source x (k + 1) ((fgBeforeCall_tree_bounds x k q).2 hK) with hg | ⟨m, hm, ha⟩
     · rw [hg]
       exact ProtocolBlocks.genesis_mem hry
-    have hmk := Family.evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hm) hk
+    have hmk := evtTime_mono hv (Nat.lt_succ_iff.mp hm) hk
     have hdl : deadline r y j (max (evtTime r m) g) r.1.ΔAC ≤ evtTime r j :=
       (healthy_deadline_le hh).trans ((add_le_add_left (max_le_max_right _ hmk) _).trans hd)
     obtain ⟨l, hl, hacc, htime⟩ := hnet.block x m K
@@ -288,7 +289,7 @@ theorem closePostFloor_of_frameWindow {g z lo hi : Time} {M : Nat} {top : Prop}
       ⟨hil, hy⟩ _) hX hF (by omega)
   obtain ⟨k', hk', hs, hvk⟩ := honestRow_iff.mp hrow
   have hk'l : k' < r.2.events.length := hk'.trans hil
-  have hk'i := Family.evtTime_le_evtTime hh.clean.1 hk'.le hil
+  have hk'i := evtTime_mono hh.clean.1 hk'.le hil
   obtain ⟨q', hq'l, hq'⟩ := fin_le_hj_of_signAt hh.clean hh.healthy.certsAgree hs hvk hfin
   -- The window bounds the justified height at any honest call inside it.
   have hbound : ∀ w m p, p < (eventLog r w m).length →
@@ -330,7 +331,7 @@ theorem closePostFloor_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Pr
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
-  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := Family.evtTime_of hj
+  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := evtTime_of_getElem hj
   have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hsB := hmono hs
@@ -394,7 +395,7 @@ theorem closeLock_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hsB := hmono hs
   have hBN' := hmono hBN
-  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := Family.evtTime_of hj
+  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := evtTime_of_getElem hj
   have hlen : 0 < (eventLog r y j).length :=
     List.length_pos_iff.mpr (Family.tick_isCall hh.clean.1 hj).2
   have hV := closeViable_at_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph hj hy hlen

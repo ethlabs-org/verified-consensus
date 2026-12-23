@@ -32,6 +32,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
 
 /-! # A ready holder's cast is resolved at a post-recovery read
 
@@ -105,7 +108,7 @@ private theorem post_target_relayed (hclean : CleanRun r) {b₁ : Time} (post : 
     exact ⟨T, hTH, hTr, store_tree_mono_le (Nat.zero_le k) hkl.le h0', 0,
       by unfold updateTime; positivity, Family.blocks_persist hv y (Nat.zero_le k) ht⟩
   obtain ⟨hacc, -⟩ := Family.new_block hv x hn h1
-  have hij : evtTime r i ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
   have hτ : max (evtTime r i) b₁ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC :=
     max_stop_le hΔ hb (hij.trans (by rw [ham] at hhi; push_cast at hhi; linarith))
@@ -158,7 +161,7 @@ private theorem post_envelope_relayed (hclean : CleanRun r) {b₁ : Time}
   have hDT : eraseBlock D = T := honestBlocks_root_inj hclean hD'.1 hTH (hB'r.trans hTr.symm)
   rw [hDT] at hPb
   obtain ⟨i, hi, hs⟩ := Family.envelope_admitted hv x hP
-  have hij : evtTime r i ≤ evtTime r j := Family.evtTime_le_evtTime hv (by omega) hjl
+  have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
   have hτ : max (evtTime r i) b₁ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC :=
     max_stop_le hΔ hb (hij.trans (by rw [ham] at hhi; push_cast at hhi; linarith))
@@ -202,7 +205,7 @@ private theorem post_head_pooled (hclean : CleanRun r) {b₁ : Time} (post : Pos
   have hrs : ∀ j' ≤ g, RestartAt r y j' → evtTime r j' ≤ 4 * r.1.ΔAC * a.slot := by
     intro j' hj' hR
     have hju : evtTime r j' ≤ u :=
-      (Family.evtTime_le_evtTime hv hj' hgl).trans (htg ▸ hdu)
+      (evtTime_mono hv hj' hgl).trans (htg ▸ hdu)
     have h1 := ready_restart_le hv hy hR hju
     have h2 : max 0 (u - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * a.slot := by
       rw [ham]; push_cast
@@ -231,20 +234,6 @@ private theorem post_head_pooled (hclean : CleanRun r) {b₁ : Time} (post : Pos
     obtain ⟨j₂, hj₂⟩ := hon a₂ u₂ hm₂ h2
     exact hne ((honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv)) a₁ a₂ j₁ j₂ hj₁ hj₂
       (h1.trans h2.symm) (hs1.trans hs2.symm))
-
-private theorem support_top' {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
-    {a : HeadVote n} (h : a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support) :
-    a ∈ (A.headView Φ s ⊤).support := by
-  classical
-  unfold State.headView Pool.read at h ⊢
-  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter,
-    decide_eq_true_eq] at h ⊢
-  obtain ⟨⟨x, ⟨hx, hs, -⟩, rfl⟩, hres⟩ := h
-  exact ⟨⟨x, ⟨hx, hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top _)⟩, rfl⟩,
-    lt_of_lt_of_le hres le_top⟩
-
-private theorem eraseBlock_root_eq {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
-  cases B; rfl
 
 /-- **A ready holder's slot-`(m+1)` cast is resolved at a post-recovery read** (the post-stop
 `next_head_resolved`, at the read's end cut). The reader is ready at `u` with its slot-`m` update
@@ -307,7 +296,7 @@ theorem holder_cast_resolved_at_read (hclean : CleanRun r) {b₁ : Time}
     have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hj).1
     have htg : evtTime r g = updateTime r m := by
       simp only [evtTime, Model.Run.cutTime, hk]; rfl
-    have hgj' : updateTime r m ≤ evtTime r j := htg ▸ Family.evtTime_le_evtTime hv hgj hjl
+    have hgj' : updateTime r m ≤ evtTime r j := htg ▸ evtTime_mono hv hgj hjl
     have hju : evtTime r j ≤ u := by
       have h1 : evtTime r j = r.2.cutTime (j + 1) := by
         simp only [evtTime, Model.Run.cutTime, hj]
@@ -325,8 +314,8 @@ theorem holder_cast_resolved_at_read (hclean : CleanRun r) {b₁ : Time}
   have hTK := store_tree_mono_le hgK.le hKl hTg
   have hTΦK := target_frame hclean hcutK hTK hTr (hFK.trans hva)
   have hblkK := Family.blocks_persist hv y hgK.le hTb
-  have hroot : (eraseBlock T).root = v.target.root := (eraseBlock_root_eq T).trans hTr
-  refine ⟨v, i, hE, hsg, hvm, support_top' (honest_votes_in_early_view (c := updateTime r m) hvm
+  have hroot : (eraseBlock T).root = v.target.root := (eraseBlock_root T).trans hTr
+  refine ⟨v, i, hE, hsg, hvm, support_top (honest_votes_in_early_view (c := updateTime r m) hvm
     ⟨t, ht, hmemK⟩ ⟨T, hTΦK, hTr, emitted_target_slot r hclean hE hTH hTr⟩
     ⟨eraseBlock T, tb, hblkK, hroot, htb⟩ fun hf => ?_)⟩
   have hTΦg := target_frame hclean hcutg hTg hTr (hFg.trans hva)
@@ -334,7 +323,7 @@ theorem holder_cast_resolved_at_read (hclean : CleanRun r) {b₁ : Time}
     post_envelope_relayed hclean post hb hk hy hdu hud hjoin hE hvm hf hTH hTr hTΦg
   refine ⟨P, p, eraseBlock T, tb, envelope_mono r.2 hv y hgK.le hKl hP, hp, hblkK, hroot, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := hPb
-  exact ⟨h1, h2, h3.trans (eraseBlock_root_eq T).symm, h4⟩
+  exact ⟨h1, h2, h3.trans (eraseBlock_root T).symm, h4⟩
 
 end Consensus.EpbsGoldilocks
 

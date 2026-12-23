@@ -12,6 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
 
 /-! # Confirmed ledgers of ready readers
 
@@ -100,13 +101,6 @@ theorem confirmed_full_envelope (v : V) (j : Nat) {B : Beacon (Fintype.card V)}
     · obtain rfl := same hX hXr
       exact full_parent_envelope_atCut r v j hX.1 hC.1 hbind
 
-/-- The confirmed ledger is the canonical ledger of the confirmed path. -/
-theorem out_confirmed_eq (v : V) (j : Nat) :
-    Family.out (Reads.atCut r v j) .confirmed =
-      ((Family.chain (Reads.atCut r v j) .confirmed).flatMap canonicalTxs).eraseDups :=
-  out_eq_canonical r v j .confirmed (confirmedReadAtCut r v j) rfl
-    fun _ hB ht => confirmed_full_envelope v j hB ht
-
 /-- **Run ancestry of confirmed tips is a ledger prefix**, between honest cuts. -/
 theorem confirmed_prefix_of_runExtends (hclean : CleanRun r) {v w : V} {i k : Nat}
     (hi : HonestCut r v i) (hk : HonestCut r w k)
@@ -157,7 +151,7 @@ theorem confirmed_prefix_of_runExtends (hclean : CleanRun r) {v w : V} {i k : Na
     subst hPR
     exact ⟨eraseBlock P, eraseBlock_mem_retained r v i hP, eraseBlock_mem_retained r w k hR,
       (show (eraseBlock P).root = p from hPr), (show (eraseBlock P).slot < B.slot from hPlt)⟩
-  rw [out_confirmed_eq, out_confirmed_eq]
+  rw [out_confirmed_eq _, out_confirmed_eq _]
   exact compare_retained_ledgers r v w i k hxv hxw hXr common he
 
 /-- **Genesis is below every confirmed read at an honest cut.** -/

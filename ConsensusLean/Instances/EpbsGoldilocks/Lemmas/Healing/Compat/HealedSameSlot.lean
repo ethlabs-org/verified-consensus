@@ -14,6 +14,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Confirmations of one slot are comparable after the reset
 
@@ -58,7 +59,7 @@ theorem tallyRead_timing (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat}
         exact ⟨hs, t, hPool _ ht⟩
   · obtain ⟨hslot, hlt, -⟩ := AC.optTally_iff.mp (Family.optimistic_event hv v hq hk)
     have ht0 : 0 ≤ evtTime r i := by
-      rw [Family.evtTime_of (List.getElem?_eq_getElem hi)]
+      rw [evtTime_of_getElem (List.getElem?_eq_getElem hi)]
       exact (hv.in_horizon _ (List.getElem_mem hi)).1
     rw [hqt] at hslot hlt
     have hle := (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r v i)) ht0

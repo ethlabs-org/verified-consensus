@@ -45,6 +45,8 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 
 /-! # The ePBS Sleepy invariant at engine cuts
 
@@ -600,7 +602,7 @@ theorem nextSlot_envelope_relay_at_call (hv : (epbsSystem ep V).Valid r)
     RetainedBefore e.acPre (.envelope P) (4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC) := by
   obtain ⟨Q, hQ, hQa, hhonA⟩ := emittedAt_iff.mp ha
   obtain ⟨hSend, hi, _, hhi⟩ := head_cast_sends hv hQ hQa
-  have hmi := Family.evtTime_le_evtTime hv hm hSend.2.1
+  have hmi := evtTime_mono hv hm hSend.2.1
   have hmH : r.2.point.HonestAt (r.2.key a.signer) (evtTime r m) :=
     fun hf => hhonA (r.2.point.faultyAt_mono (hi ▸ hmi) hf)
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -1146,7 +1148,7 @@ private theorem regular_restart_bound_at_call (hv : (epbsSystem ep V).Valid r)
     cases hc
   have hu' := restart_le_atCut r hv y (lt_of_le_of_ne hi hne) hu
   rw [← call_restartTime (List.mem_of_getElem? he) hℓ hc] at hu'
-  rw [Family.evtTime_of hu]
+  rw [evtTime_of_getElem hu]
   exact WithBot.coe_le_coe.mp (hu'.trans hmax)
 
 /-- Consume an early HEAD in the actual regular view, with the service deadline
@@ -2133,7 +2135,7 @@ theorem optimistic_supporter_before_cast (hv : (epbsSystem ep V).Valid r)
   subst k
   subst i
   obtain ⟨R, hR, hRb, _⟩ := emittedAt_iff.mp hb
-  have hkey := (talliesAt_node hR ev hev).symm.trans (talliesAt_node hQ ev hev)
+  have hkey := (castNode hR hev).symm.trans (castNode hQ hev)
   obtain ⟨_, _, hRs, _, _⟩ := walkInput_of_head_cast r hv hR hRb
   obtain ⟨_, _, hQs, _, _⟩ := walkInput_of_head_cast r hv hQ hQa
   have hRtime := (head_cast_sends hv hR hRb).2.1
@@ -2229,7 +2231,7 @@ theorem SlottedConfirmation.sleepy_supporter (sleepy : RunSleepy r) {b : Time}
     ∃ w i k v, HonestHeadAt r w i k v ∧ EmittedAt r v i ∧ evtTime r i ≤ evtTime r j ∧ v.slot = s ∧
       RunExtends r x v.target := by
   obtain ⟨w, i, k, v, ha, hem, hij, hs, hext⟩ := sleepy_supporter_index sleepy service hy ht hx
-  exact ⟨w, i, k, v, ha, hem, Family.evtTime_le_evtTime sleepy.clean.1 hij hx.event_lt_length, hs,
+  exact ⟨w, i, k, v, ha, hem, evtTime_mono sleepy.clean.1 hij hx.event_lt_length, hs,
     hext⟩
 
 /-- Directed vote carry restricted to emissions in the strict engine prefix. Origins
@@ -2266,7 +2268,7 @@ theorem OriginBy.supporter_before_later_cast (sleepy : RunSleepy r)
     linarith
   refine ⟨u, n, m, b, ?_, hb, hbs, hxb⟩
   by_contra! hnj
-  exact (not_lt_of_ge (Family.evtTime_le_evtTime hv hnj hSend.2.1)) htime
+  exact (not_lt_of_ge (evtTime_mono hv hnj hSend.2.1)) htime
 
 /-- Use the retained root of an honest HEAD to ground the left endpoint of the refined run path. -/
 theorem genesis_le_of_emitted_target (hv : (epbsSystem ep V).Valid r)

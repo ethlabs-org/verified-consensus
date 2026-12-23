@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 
 /-! # Slow-lock provenance and carry -/
 
@@ -85,31 +86,6 @@ private theorem AC.regular_saved_tally {sp : Goldilocks.AC.ACParams} (A : State 
   · simp only [record]
     split_ifs <;> rfl
 
-private theorem AC.optimistic_saved_eq {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (optimistic sp A Φ t).saved = A.saved := by
-  classical
-  unfold optimistic
-  dsimp only
-  generalize hU : (if joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ then
-    {A with tallies := ⟨.optimistic, Φ, t, sp.slot t, A.headView Φ (sp.slot t) ⊤,
-      none, none, none⟩ :: A.tallies} else A) = U
-  have h : U.saved = A.saved := by rw [← hU]; split <;> rfl
-  split
-  · exact h
-  · unfold record
-    split <;> exact h
-
-private theorem AC.receive_saved_eq {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (t : Time) (m : Message sp.n) : (receive sp A t m).saved = A.saved := by
-  cases m <;> simp only [receive] <;> try (split <;> rfl)
-
-private theorem AC.tryHead_saved_eq {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) : (tryHead sp A Φ t self).1.saved = A.saved := by
-  unfold tryHead
-  dsimp only
-  split_ifs
-  all_goals first | rfl | (rw [optimistic_saved_eq, receive_saved_eq]; rfl)
-
 open Classical in
 /-- Only a joined regular gate can write a saved row; the PTC walk at that gate
 does not undo the write. -/
@@ -130,7 +106,7 @@ private theorem AC.tick_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
   by_cases hj : joined sp A t
   · rw [ite_eq_right (not_not_intro hj)]
     by_cases hh : t = sp.ts (sp.slot t) + sp.Δ
-    · rw [ite_eq_left hh, ite_eq_right (fun h => hhead hh h.2.2), tryHead_saved_eq]
+    · rw [ite_eq_left hh, ite_eq_right (fun h => hhead hh h.2.2), tryHead_saved]
     · rw [ite_eq_right hh]
       by_cases ht : t = sp.ts (sp.slot t) + 2 * sp.Δ
       · rw [ite_eq_left ht]
@@ -167,18 +143,18 @@ private theorem AC.step_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     change Message sp.n at m
     change (tryHead sp (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Φ) t)
       (eraseFrame Φ) t self).1.saved = A.saved
-    rw [tryHead_saved_eq, optimistic_saved_eq, receive_saved_eq (eraseState A) t m]
+    rw [tryHead_saved, optimistic_saved, receive_saved (eraseState A) t m]
     rfl
   case block B =>
     let U := if ∃ C u, (C, u) ∈ (eraseState A).blocks ∧ C.root = B.root then eraseState A else
         {eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks}
     change (tryHead sp (optimistic sp U (eraseFrame Φ) t) (eraseFrame Φ) t self).1.saved = A.saved
-    rw [tryHead_saved_eq, optimistic_saved_eq]
+    rw [tryHead_saved, optimistic_saved]
     unfold U
     split <;> rfl
 
 open Classical in
-private theorem AC.tryHead_slow_locks {sp : Goldilocks.AC.ACParams} {A : State sp.n}
+theorem AC.tryHead_slow_locks {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {t : Time} (self : Fin sp.n)
     (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.root) →
       Extends Φ ⟨Φ.F.root, .pending⟩ y) {l : Lock}
@@ -226,7 +202,7 @@ private theorem AC.tryHead_slow_locks {sp : Goldilocks.AC.ACParams} {A : State s
       exact ⟨old, ho, hfast.trans (hfa.symm.trans hf), hslot.trans hs.symm, hx.trans hPath⟩
 
 /-- The native regular gate is also the only tick branch that creates a slow lock. -/
-private theorem AC.tick_slow_locks {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+theorem AC.tick_slow_locks {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n)
     (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.root) →
       Extends Φ ⟨Φ.F.root, .pending⟩ y) {l : Lock}
@@ -266,7 +242,7 @@ private theorem AC.tick_slow_locks {sp : Goldilocks.AC.ACParams} (A : State sp.n
 
 open Classical in
 /-- A non-tick call can only retain or clip a slow lock. -/
-private theorem AC.step_slow_locks_of_ne_tick {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+theorem AC.step_slow_locks_of_ne_tick {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) (hc : c ≠ .tick)
     (hAnch : ∀ y : Node, (∃ B ∈ (eraseFrame Φ).tree, B.root = y.root) →
       Extends (eraseFrame Φ) ⟨(eraseFrame Φ).F.root, .pending⟩ y) {l : Lock}
@@ -1170,30 +1146,6 @@ private theorem earlyCastEntry {V : Type} [Fintype V] [DecidableEq V]
   · rw [blocks_erased hv v j _ hEntry] at h
     exact ⟨t, ht, h⟩
 
-open Goldilocks.AC in
-private theorem slowCarry_stamp_lt {α : Type} {entries : List (α × Time)} {ok : α → Prop}
-    {e : α × Time} {d : Time} (he : e ∈ entries) (hok : ok e.1) (ht : e.2 < d) :
-    State.stamp entries ok < ETime.of d := by
-  classical
-  have htime : ETime.of e.2 < ETime.of d := WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr ht)
-  unfold State.stamp
-  suffices ∀ acc : ETime,
-      entries.foldl (fun u x => if ok x.1 then min u (ETime.of x.2) else u) acc < ETime.of d
-    from this ⊤
-  intro acc
-  induction entries generalizing acc with
-  | nil => cases he
-  | cons x xs ih =>
-    rw [List.foldl_cons]
-    rcases List.mem_cons.mp he with rfl | he
-    · rw [ite_eq_left hok]
-      exact List.foldlRecOn (motive := fun v => v < ETime.of d) xs _
-        ((min_le_right _ _).trans_lt htime) (fun u hu x _ => by
-          split
-          · exact (min_le_left _ _).trans_lt hu
-          · exact hu)
-    · exact ih he _
-
 open Family Goldilocks Goldilocks.AC in
 /-- A pre-freeze line at its frame-window height belongs to the actual voter walk domain. -/
 theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
@@ -1233,7 +1185,7 @@ theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
   have stamp {B : Beacon (Fintype.card V)} (hB : B ∈ (Reads.atCut r v k).node.fg.tree) :
       A.targetStamp ⟨B.root, .pending⟩ < ETime.of f := by
     obtain ⟨t, ht, he⟩ := earlyCastEntry hc.1 hj hkj hB hBlocks
-    exact slowCarry_stamp_lt (ok := fun C : Beacon _ => C.root = B.root) he rfl (ht.trans_lt hk)
+    exact stamp_lt_of_entry (ok := fun C : Beacon _ => C.root = B.root) he rfl (ht.trans_lt hk)
   have hPB : eraseBlock P ∈ Q.frame.tree := hframe ▸ ⟨P, hPt, rfl⟩
   refine (AC.walkDomain_of_line (sp := sp) (A := A) (t := Q.time)
     hTree hRoot hFmem (b := eraseBlock P) hPB ?_ ?_)
@@ -1260,8 +1212,8 @@ theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
     obtain ⟨w, hw, hEntry⟩ := earlyCastEntry hc.1 hj hkj hC hBlocks
     refine ⟨⟨E, ⟨t, ht⟩, hE, τ, hτ⟩, Or.inl ?_, ?_⟩
     · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-      exact ⟨slowCarry_stamp_lt hEntry rfl (hw.trans_lt hk),
-        slowCarry_stamp_lt ht ⟨_, w, hEntry, rfl, hE⟩ (htf.trans_lt hk)⟩
+      exact ⟨stamp_lt_of_entry hEntry rfl (hw.trans_lt hk),
+        stamp_lt_of_entry ht ⟨_, w, hEntry, rfl, hE⟩ (htf.trans_lt hk)⟩
     · intro D hD hDs hEq
       have hDC := hRoot hD hB (congrArg Node.root hEq).symm
       rw [hDC, (cast_times hc.1 hQ hQb hs).1] at hDs

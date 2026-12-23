@@ -16,6 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # An optimistic selection is carried to later events of the slot
 
@@ -252,17 +253,11 @@ theorem atCut_tree_mono (y : V) {j j' : Nat} (h : j ≤ j') :
   | base => exact fun _ h => h
   | succ j' _ ih => exact ih.trans (store_grows_atCut_succ y)
 
-private theorem params_slot_mono {p : Model.Public} (L : Family.Local ep p) {t u : Time}
-    (h : t ≤ u) : (Family.params L).slot t ≤ (Family.params L).slot u := by
-  change (Family.params L).toParams.slotOf t ≤ (Family.params L).toParams.slotOf u
-  unfold Goldilocks.Params.slotOf
-  exact Nat.findGreatest_mono (fun _ hs => hs.trans h) (Int.toNat_le_toNat h)
-
 private theorem inboundInput_restartTime {sp : Goldilocks.AC.ACParams} {A U : State sp.n}
     {t : Time} {c : (epbsAC sp).Call} (h : AC.InboundInput A t c U) :
     U.restartTime = A.restartTime := by
   rcases AC.inboundInput_iff.mp h with ⟨m, -, rfl⟩ | ⟨B, -, rfl⟩
-  · exact AC.receive_restartTime _ m
+  · exact AC.receive_restartTime ..
   · split <;> rfl
 
 open Classical in
@@ -344,9 +339,9 @@ theorem reselect_of_select (hv : (epbsSystem ep V).Valid r)
       (Family.params (Reads.atCut r y j')).slot (evtTime r j') =
         (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) := by
     intro j' h₁ h₂
-    have a := params_slot_mono (Reads.atCut r y j₀)
+    have a := Family.params_slot_mono (Reads.atCut r y j₀)
       (cutTime_le hv (Nat.succ_le_succ h₁) (lt_of_le_of_lt h₂ hal))
-    have b := params_slot_mono (Reads.atCut r y j₀) (htle h₂)
+    have b := Family.params_slot_mono (Reads.atCut r y j₀) (htle h₂)
     change _ ≤ (Family.params (Reads.atCut r y j')).slot (evtTime r j') at a
     change (Family.params (Reads.atCut r y j')).slot (evtTime r j') ≤ _ at b
     rw [hslot] at b

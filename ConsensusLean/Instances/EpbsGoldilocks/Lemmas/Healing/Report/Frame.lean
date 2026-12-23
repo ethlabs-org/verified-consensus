@@ -35,6 +35,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 set_option linter.style.longFile 1800
 
@@ -310,7 +311,7 @@ theorem healthy_deadline_le {g τ δ : Time} (hh : RunHealthy r g) :
   have h := Family.deadline_le (r := r) (y := y) (k := i) (τ := max τ g) (δ := δ)
     (S := max g 0) (fun j _ hj => by
       obtain ⟨t, ht⟩ := Family.restart_event hh.clean.1 hj
-      rw [Family.evtTime_of ht]
+      rw [evtTime_of_getElem ht]
       exact restart_event_le_gst_of_healthy hh.clean.1 hh.healthy (List.mem_of_getElem? ht))
   simpa only [max_assoc, max_eq_right (le_max_left g 0)] using h
 
@@ -1141,7 +1142,7 @@ theorem close_viable_or_higher_report {g : Time}
   obtain ⟨k, hk, t, o, hsend, ho, hm, hxt⟩ := hsent (hh ▸ hhigh)
   obtain ⟨hs, htick, -⟩ := release_report hsend ho hm
   have hpost := (fgBeforeCall_tree_bounds (r := r) y i p).2
-  have htime : evtTime r k = t := Family.evtTime_of htick
+  have htime : evtTime r k = t := evtTime_of_getElem htick
   have hxmax : r.2.point.HonestAt (r.2.key row.val) (max (resetCut r g) (evtTime r k)) :=
     htime ▸ hxt
   have hxk : r.2.point.HonestAt (r.2.key row.val) (evtTime r k) :=
@@ -1267,7 +1268,7 @@ theorem close_floor_or_report_of_lock_sources {g : Time} (hh : RunHealthy r g)
     ((close_certRows hh.clean.1 hbd hi hy).mono fun C hC row hrow hsent hheight => ?_)
   obtain ⟨k, hk, t, o, hs, ho, hm, hhon⟩ := hsent (hhigh.trans hheight)
   obtain ⟨hsign, htick, -⟩ := release_report hs ho hm
-  have htime : evtTime r k = t := Family.evtTime_of htick
+  have htime : evtTime r k = t := evtTime_of_getElem htick
   exact ⟨k, hk, hsign, htime ▸ hhon,
     close_signed_target_comparable hh.clean hA (reportStore_honestBlocks hh.clean.1
       (isCall_of_log_index hq).1 hu hB) hs ho hhon hm (hhigh.trans hheight) (hlines k hk)⟩
@@ -1336,7 +1337,7 @@ theorem final_anchor_report_at_close {g : Time} (hh : RunHealthy r g)
       ((fgBeforeCall r x k q).σ B.root).h < ((fgBeforeCall r x k q).σ R.root).h := by
   have hi := (List.getElem?_eq_some_iff.mp htick).1
   have htime : evtTime r i = slotStart r (B.slot + 1) + 2 * r.1.ΔAC :=
-    Family.evtTime_of htick
+    evtTime_of_getElem htick
   have hz := (hh.clean.1.in_horizon _ (List.mem_of_getElem? htick)).2
   have hJ := close_tight_justification_of_high_line hh.clean hbd hi hy hB.1 hseed hline
   have hhigh : rh < ((fgBeforeCall r y i p).σ B.root).h + 1 := by omega
@@ -1367,7 +1368,7 @@ theorem final_anchor_casts_of_logged_casts (hv : (epbsSystem ep V).Valid r) {z :
   obtain ⟨ev, hev, htime⟩ := cast_event r hv hq hvote
   obtain ⟨e, he, ℓ, hc, em, hem, hm⟩ := (Family.mem_talliesAt hv hq hvote).1
   have hon : r.2.point.HonestAt (r.2.key v.signer) (evtTime r k) := by
-    rwa [Family.evtTime_of hev, htime]
+    rwa [evtTime_of_getElem hev, htime]
   exact hcasts _ k e ℓ em v hon he hc hem hm hs
     ((emittedAt_time hv hemit).2.trans (by simpa only [slotStart, hs] using hz))
 
@@ -1539,7 +1540,7 @@ theorem final_anchor_regular_lock_of_emitted {g z : Time}
   have hcoh := FGProjection.RunCuts.held_coherent r hh.clean.1 hh.clean.2 (S := HonestBlocks r)
     fun _ ⟨v, l, _, _, _, _, _, hv⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, l, hv⟩
   obtain ⟨hfin, hinj, _, hrooted, _⟩ := Family.frame_wellFormed_atCut r y i
-  have htime := Family.evtTime_of htick
+  have htime := evtTime_of_getElem htick
   let t := slotStart r (B.slot + 1) + 2 * r.1.ΔAC
   let Φ := eraseFrame (Reads.atCut r y i).node.fg.toFrame
   let b : Node := ⟨B.root, .pending⟩

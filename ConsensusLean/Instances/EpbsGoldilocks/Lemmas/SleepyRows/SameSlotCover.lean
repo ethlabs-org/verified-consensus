@@ -20,6 +20,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
 
 /-! # The lock half of `SameSlotCoverAt`
 
@@ -129,7 +132,7 @@ theorem runExtends_to_frame_of_held {r : (epbsSystem ep V).Run}
   exact ⟨hZs, hFX.trans (Store.anc_of_honest hcoh hr hsub hXD hZs)⟩
 
 /-- A node of an erased frame is rooted in the frame. -/
-private theorem root_of_erase_root {n : Nat} {Φ : Frame n} {x : Node}
+theorem root_of_erase_root {n : Nat} {Φ : Frame n} {x : Node}
     (h : ∃ B ∈ (eraseFrame Φ).tree, B.root = x.root) : ∃ B ∈ Φ.tree, B.root = x.root := by
   obtain ⟨_, ⟨B, hB, rfl⟩, hr⟩ := h
   exact ⟨B, hB, hr⟩
@@ -161,13 +164,13 @@ theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
   have hFiHB := store_subset_honestBlocks hv hci.1 hci.2
     ((blockCorrespondence_iff.mp (blockCorrespondence_atCut r y i)).2.2.2)
   obtain ⟨-, htip | hxc⟩ := confirmedReadAtCut_record_or_floor r y i
-  · exact (hFk (floor_coverage_mono hclean hik hck (htip ▸ ⟨_, hFiHB, .refl⟩))).elim
+  · exact (hFk (floor_mono hclean hik hck (htip ▸ ⟨_, hFiHB, .refl⟩))).elim
   have hxcR : RunExtends r x (Reads.atCut r y i).node.ac.latestConfirmed :=
     runExtends_of_honestCut hv hci hxc
   -- the seed lock
   obtain ⟨l, hl, -, hls, hle, hxl⟩ :=
     recordLockSeed_iff.mp hseed y i hi j₀ q s hj₀ hS hopt hxcR hres
-      fun h => hFk (floor_coverage_mono hclean (by omega) hck h)
+      fun h => hFk (floor_mono hclean (by omega) hck h)
   have hdom := readDomainAlong_of_sleepy hrun hfr hsafe y i k hik hi hk j₀ q s hj₀ hS hxcR hres
   -- the reader's call slots are at most `s + 1`
   have hcallSlot : ∀ (j p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))), j < k →
@@ -176,7 +179,7 @@ theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     intro j p e hjk he
     obtain ⟨ev, hev, hn⟩ := eventLog_node he
     have hle' := clock_ge_of_event hv hev hn hjk
-    rw [← Family.evtTime_of hev] at hle'
+    rw [← evtTime_of_getElem hev] at hle'
     have h0 : (0 : Time) ≤ evtTime r j := evtTime_nonneg hv j
     exact (ProtocolBlocks.slot_mono (Family.params (Reads.atCut r y j)) h0 hle').trans hsl
   -- carry the lock to the read cut
@@ -216,7 +219,7 @@ theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     y i k hik hi hk hF
   have hxΦ : ∃ X ∈ Φ.tree, X.root = x.root := ⟨B, Goldilocks.Frame.viableTree_subset hB, hBr⟩
   have hext : Extends Φ x z :=
-    extends_raw_of_erase (runExtends_to_frame_of_held hv hnc hreach hsubk hxΦ hzS hxz)
+    extends_of_eraseFrame (runExtends_to_frame_of_held hv hnc hreach hsubk hxΦ hzS hxz)
   exact ⟨{l with target := z}, hz, by simp only; omega, root_of_extends hxΦ hext, hext⟩
 
 end Consensus.EpbsGoldilocks

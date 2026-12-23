@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledRecord
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 
 /-! # The final suffix of an event
 
@@ -135,25 +137,6 @@ theorem final_releaseAll {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem
     exact step _ h3 h4 h5 h6
   · obtain ⟨-, h3, h4, h5, h6, -⟩ := final_record_att hF' h1 o _ h2; exact step _ h3 h4 h5 h6
 
-/-- Ingesting an object that misses no dependency keeps the queue. -/
-theorem ingest_pending {L : Local ep p} {o : Object p.n} (ds : List (Item p.n × Nat))
-    (hm : ¬ missingDependency L o) : (ingest L o ds).pending = L.pending := by
-  classical
-  unfold ingest
-  by_cases hF : Forwarding o
-  · simp only [hF, ↓reduceIte]
-  by_cases hS : o ∈ L.seen
-  · simp only [hF, hS, ↓reduceIte]
-  by_cases hU : futureSlot L o
-  · simp only [hF, hS, hU, ↓reduceIte]
-  simp only [hF, hS, hU, hm, ↓reduceIte]
-  repeat' split
-  all_goals rfl
-
-/-- A release keeps the queue. -/
-theorem release_pending (L : Local ep p) : (release L).pending = L.pending := by
-  rcases release_cases L with ⟨cs, h⟩ | ⟨B, u, cs, c, -, -, -, h⟩ <;> rw [h]
-
 /-- **A retry over the whole queue leaves every queued item blocked.** -/
 theorem retry_all_missing (k : Nat) {L : Local ep p} (hk : L.pending.length ≤ k) :
     ∀ e ∈ (retry k L).pending, missingDependency (retry k L) e.1 := by
@@ -180,7 +163,7 @@ theorem retry_all_missing (k : Nat) {L : Local ep p} (hk : L.pending.length ≤ 
       have hnm : ¬ missingDependency {L with pending := L.pending.erase e} e.1 :=
         (hq.missing e.1).not.mpr hnm'
       apply ih
-      rw [release_pending, ingest_pending _ hnm]
+      rw [release_pending, ingest_pending_of_not_missing _ _ hnm]
       change (L.pending.erase e).length ≤ k
       rw [List.length_erase_of_mem hmem]
       omega

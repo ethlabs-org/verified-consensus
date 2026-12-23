@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A payload admitted honestly in time is ready at an honest reader
 
@@ -116,8 +117,8 @@ theorem proposalRead_readyPayload {i : Nat} {C : Beacon (Fintype.card V)}
       U.node.ac.envelopes ⊆ W.node.ac.envelopes →
       U.node.ac.observations ⊆ W.node.ac.observations → Q U → Q W :=
     fun he ho ⟨P, ⟨u, hu⟩, hb, ⟨w, hw⟩⟩ => ⟨P, ⟨u, he hu⟩, hb, ⟨w, ho hw⟩⟩
-  exact hreach Q (fun U d hU => grow (act_envelopes_subset U d) (observations_act U d) hU)
-    (fun U o ds hU => grow (recordOwn_envelopes_subset U o ds) (samples_recordOwn U o ds) hU)
+  exact hreach Q (fun U d hU => grow (act_envelopes_mono U d) (observations_act U d) hU)
+    (fun U o ds hU => grow (recordOwn_envelopes_mono U o ds) (samples_recordOwn U o ds) hU)
     (fun U u tx hU => hU) h
 
 /-- **An honestly admitted, available payload is ready at the proposal's read state**:
@@ -143,7 +144,7 @@ theorem proposalRead_payload_ready (hv : (epbsSystem ep V).Valid r)
     let L := proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)
     ReadyPayload b L.node.ac.holds L.node.ac.sampled id := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := evtTime_of hC.1
+  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := evtTime_of_getElem hC.1
   have hil : i < r.2.events.length := hcall.1
   obtain ⟨k, hk, -, hkt, hR⟩ := payload_ready_of_admitted hv hS hnet hP hs hx hjT hav hu hg hy
     hcall hz hrs (by rw [hti]; linarith [le_max_right w (T₀ + r.1.ΔAC)]) hw hH hHon hAwake

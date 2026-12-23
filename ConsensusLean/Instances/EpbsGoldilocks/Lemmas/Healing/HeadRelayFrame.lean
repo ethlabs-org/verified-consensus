@@ -23,8 +23,9 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
-set_option linter.style.longFile 3000
+set_option linter.style.longFile 2900
 
 public section
 
@@ -85,13 +86,6 @@ theorem HeadStep.trans {t : Time} {A B C : State sp.n} (h : HeadStep (sp := sp) 
     (h' : HeadStep (sp := sp) t B C) : HeadStep (sp := sp) t A C :=
   ⟨fun x hx => h'.1 x (h.1 x hx), fun x hx => (h'.2.1 x hx).elim (h.2.1 x) Or.inr,
     fun hn => h'.2.2 (h.2.2 hn)⟩
-
-private theorem optimistic_heads (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
-    (optimistic sp A Φ t).heads = A.heads := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
 
 private theorem receive_head_eq (A : State sp.n) (t : Time) (v : HeadVote sp.n) :
     (receive sp A t (.head v)).heads = A.heads.receive sp t (fun _ => True) v := rfl
@@ -164,7 +158,7 @@ private theorem headStep_optimistic_receive {A U : State sp.n} (hU : U.heads = A
     (Φ : Frame sp.n) (t : Time) (v : HeadVote sp.n) :
     HeadStep (sp := sp) t A (optimistic sp (receive sp U t (.head v)) Φ t) :=
   ((HeadStep.of_eq hU).trans (headStep_receive U t (.head v))).trans
-    (HeadStep.of_eq (optimistic_heads _ _ _))
+    (HeadStep.of_eq (optimistic_heads _ _ _ _))
 
 /-- A HEAD attempt: the walk keeps the pool; the own ballot, if any, is received. Every emitted
 HEAD is the received one, of the clock's slot. -/
@@ -189,7 +183,7 @@ theorem headStep_tryHead (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin 
   refine ⟨headStep_optimistic_receive (by exact hU) _ _ _, fun em hem v hv => ?_⟩
   obtain rfl := List.mem_singleton.mp hem
   cases hv
-  refine ⟨rfl, _, ?_, by rw [optimistic_heads]⟩
+  refine ⟨rfl, _, ?_, by rw [optimistic_heads _]⟩
   exact hU
 
 /-- The AC tick: a HEAD attempt, a PTC ballot or nothing; its emitted HEADs are attempts'. -/
@@ -239,7 +233,7 @@ theorem headStep_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.
             (receive sp W t (.head v)).heads := by
     obtain ⟨h1, h2⟩ := headStep_tryHead (optimistic sp U (eraseFrame Φ) t) (eraseFrame Φ) t i
     have hO : HeadStep (sp := sp) t A (optimistic sp U (eraseFrame Φ) t) :=
-      hU.trans (HeadStep.of_eq (optimistic_heads _ _ _))
+      hU.trans (HeadStep.of_eq (optimistic_heads _ _ _ _))
     refine ⟨hO.trans h1, fun em hem v hv => ?_⟩
     obtain ⟨hs, W, hW, he⟩ := h2 em hem v hv
     have hW' : HeadStep (sp := sp) t A W := hO.trans (HeadStep.of_eq hW)
@@ -309,7 +303,7 @@ private theorem tryHead_new (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : F
   split
   · exact fun hx => absurd (hU ▸ hx) hn
   intro hx _
-  rw [optimistic_heads] at hx
+  rw [optimistic_heads _] at hx
   obtain ⟨hm, ht⟩ := receive_new _ t _ x hx (by
     change x ∉ U.heads; rw [hU]; exact hn)
   exact ⟨⟨_, List.mem_singleton_self _, (Message.head.inj hm) ▸ rfl⟩, ht⟩
@@ -330,7 +324,7 @@ theorem step_new_heads (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp
         (eraseFrame Φ) t i).2, em.msg = .head x.1) ∧ x.2 = t) := by
     by_cases h : x ∈ U.heads
     · exact Or.inl h
-    · exact Or.inr (tryHead_new _ _ _ _ x hx (by rw [optimistic_heads]; exact h))
+    · exact Or.inr (tryHead_new _ _ _ _ x hx (by rw [optimistic_heads _]; exact h))
   cases call with
   | tick =>
     change x ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).1.heads at hx
@@ -389,24 +383,8 @@ theorem step_message_heads (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fi
   intro x hx
   have h := (headStep_tryHead (optimistic sp (receive sp (eraseState A) t m) (eraseFrame Φ) t)
     (eraseFrame Φ) t i).1.1 x
-  rw [optimistic_heads] at h
+  rw [optimistic_heads _] at h
   exact h hx
-
-/-- A HEAD attempt emits only HEAD ballots. -/
-private theorem tryHead_emits (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v := by
-  classical
-  unfold tryHead
-  dsimp only
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  intro em hem
-  obtain rfl := List.mem_singleton.mp hem
-  exact ⟨_, rfl⟩
 
 /-- **Every AC call other than a restart keeps the envelope receipts**; a received envelope is
 held after the call unless it is rooted at genesis (which carries no payload, so its envelope is
@@ -427,7 +405,7 @@ theorem envelopes_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp
       unfold tick at hem
       dsimp only at hem
       split_ifs at hem
-      · obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ em hem
+      · obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ _ em hem
         rw [hv] at hP; cases hP
       · cases hem with
         | head => cases hP
@@ -458,14 +436,14 @@ theorem envelopes_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp
       split
       · rename_i hh; exact hh
       · exact .inl ⟨t, List.mem_cons_self⟩
-    · obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ em hem
+    · obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ _ em hem
       rw [hv] at hP; cases hP
   | block B =>
     refine ⟨fun x hx => ?_, fun P h => (nomatch h), fun em hem P hP => ?_⟩
     · change x ∈ (tryHead sp (optimistic sp _ (eraseFrame Φ) t) (eraseFrame Φ) t i).1.envelopes
       rw [tryHead_envelopes, optimistic_envelopes]
       split <;> exact hx
-    · obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ em hem
+    · obtain ⟨v, hv⟩ := tryHead_emits _ _ _ _ _ em hem
       rw [hv] at hP; cases hP
   | restart => exact absurd rfl hc
 
@@ -633,22 +611,6 @@ private theorem tryHead_castLog (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k
   obtain ⟨B, hB, hBr, p, hp, hb⟩ := tryHead_full_ready A Φ t k hF e he h hm hfull
   exact ⟨B, hB, hBr, p, by unfold State.holds; rw [tryHead_envelopes]; exact hp, hb⟩
 
-private theorem tryHead_restart (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (tryHead sp A Φ t k).1.restartTime = A.restartTime := by
-  unfold tryHead
-  dsimp only
-  generalize hw : walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hr : U.restartTime = A.restartTime := by
-    rw [← show (walk sp A Φ t false).1.restartTime = A.restartTime from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hr
-  rw [(optimistic_noneExt _ _ _).2, (receive_state _ _ _).2, hr]
-
 private theorem tick_castLog (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     CastLog Φ A (tick sp A Φ t k).1 (tick sp A Φ t k).2 ∧
       (tick sp A Φ t k).1.restartTime = A.restartTime := by
@@ -658,7 +620,7 @@ private theorem tick_castLog (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : 
   split
   · exact ⟨.of_noneExt (.of_eq rfl), rfl⟩
   split
-  · exact ⟨tryHead_castLog .., tryHead_restart ..⟩
+  · exact ⟨tryHead_castLog .., tryHead_restartTime _ ..⟩
   split
   · generalize hU : (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)) = U
     have h₀ : NoneExt A U ∧ U.restartTime = A.restartTime := by
@@ -945,7 +907,7 @@ private theorem optimistic_optLog (A : State sp.n) (Φ : Frame sp.n) (t : Time) 
     obtain ⟨qs, hq, hqs⟩ := h
     refine ⟨qs, hq, fun q hm hk => ?_⟩
     obtain ⟨h1, h2, h3⟩ := hqs q hm hk
-    exact ⟨h1, h2, fun a ha => by rw [optimistic_heads]; exact h3 a ha⟩
+    exact ⟨h1, h2, fun a ha => by rw [optimistic_heads _]; exact h3 a ha⟩
   unfold optimistic
   dsimp only
   split <;> split_ifs with hc <;> first
@@ -983,7 +945,8 @@ private theorem tryHead_optLog (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i 
   · exact .of_eq rfl
   split
   · exact .of_noKind ⟨[q₀], hUt, by simp [hk]⟩
-  refine OptLog.trans ?_ (optimistic_optLog _ _ _) (fun x hx => by rw [optimistic_heads]; exact hx)
+  refine OptLog.trans ?_ (optimistic_optLog _ _ _)
+    (fun x hx => by rw [optimistic_heads _]; exact hx)
   refine OptLog.trans ?_ (OptLog.of_eq (receive_state _ _ _).1)
     (headStep_iff.mp (headStep_receive _ t _)).1
   refine OptLog.of_noKind ⟨[?q], ?h1, ?h2⟩
@@ -1040,7 +1003,7 @@ theorem optimistic_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin s
     have h1 := (headStep_iff.mp (headStep_tryHead (optimistic sp (receive sp (eraseState A) t m)
       (eraseFrame Φ) t) (eraseFrame Φ) t i).1).1
     exact ((OptLog.of_eq (receive_state (eraseState A) t m).1).trans (optimistic_optLog _ _ _)
-      (fun x hx => by rw [optimistic_heads]; exact hx)).trans (tryHead_optLog _ _ _ _) h1
+      (fun x hx => by rw [optimistic_heads _]; exact hx)).trans (tryHead_optLog _ _ _ _) h1
   | block B =>
     have h1 := (headStep_iff.mp (headStep_tryHead (optimistic sp (if ∃ C u,
       (C, u) ∈ (eraseState A).blocks ∧
@@ -1052,7 +1015,7 @@ theorem optimistic_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin s
         {eraseState A with blocks := (eraseBlock B, t) :: (eraseState A).blocks}).tallies =
         A.tallies := by split <;> rfl
     exact ((OptLog.of_eq hU).trans (optimistic_optLog _ _ _)
-      (fun x hx => by rw [optimistic_heads]; exact hx)).trans (tryHead_optLog _ _ _ _) h1
+      (fun x hx => by rw [optimistic_heads _]; exact hx)).trans (tryHead_optLog _ _ _ _) h1
   | restart => exact absurd rfl hc
 
 /-- Observations grow and blocks are kept. -/
@@ -1255,7 +1218,7 @@ theorem tallies_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
     obtain ⟨xs, hx, hxs⟩ := hO.1
     obtain ⟨ys, hy, hys⟩ := tryHead_castLog (optimistic sp (receive sp (eraseState A) t m)
       (eraseFrame Φ) t) (eraseFrame Φ) t i
-    refine ⟨(tryHead_restart ..).trans (hO.2.trans hR.2), ys ++ xs, ?_, fun q hq h hh => ?_⟩
+    refine ⟨(tryHead_restartTime _ ..).trans (hO.2.trans hR.2), ys ++ xs, ?_, fun q hq h hh => ?_⟩
     · change (tryHead sp _ _ t i).1.tallies = _
       rw [hy, hx, hR.1, List.append_assoc]; rfl
     · rcases List.mem_append.mp hq with hq | hq
@@ -1271,7 +1234,7 @@ theorem tallies_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
     have hO := optimistic_noneExt U (eraseFrame Φ) t
     obtain ⟨xs, hx, hxs⟩ := hO.1
     obtain ⟨ys, hy, hys⟩ := tryHead_castLog (optimistic sp U (eraseFrame Φ) t) (eraseFrame Φ) t i
-    refine ⟨(tryHead_restart ..).trans (hO.2.trans hU.2), ys ++ xs, ?_, fun q hq h hh => ?_⟩
+    refine ⟨(tryHead_restartTime _ ..).trans (hO.2.trans hU.2), ys ++ xs, ?_, fun q hq h hh => ?_⟩
     · change (tryHead sp _ _ t i).1.tallies = _
       rw [hy, hx, hU.1, List.append_assoc]
     · rcases List.mem_append.mp hq with hq | hq
@@ -1729,13 +1692,6 @@ private theorem VoterLog.of_noKind {t : Time} {L U : Local ep p}
   let ⟨qs, hq, hn⟩ := h
   ⟨qs, hq, fun q hm hk => absurd hk (hn q hm)⟩
 
-/-- `C`'s payload is ready at `A`: a held envelope binds it, and its payload is sampled. -/
-private theorem ReadyPayload.mono {n : Nat} {C : Beacon n} {A B : State n}
-    (h : ReadyPayload C A.holds A.sampled id) (he : ∀ x ∈ A.envelopes, x ∈ B.envelopes)
-    (ho : ∀ x ∈ A.observations, x ∈ B.observations) : ReadyPayload C B.holds B.sampled id :=
-  let ⟨P, ⟨u, hu⟩, hb, ⟨w, hw⟩⟩ := h
-  ⟨P, ⟨u, he _ hu⟩, hb, ⟨w, ho _ hw⟩⟩
-
 /-- The store and AC block log from `L` to `U`: the store's block map grows; each new block is a
 logged acceptance whose parent is stored, with its payload ready when the block binds it FULL;
 each logged acceptance is stored; observations grow; and erased AC block entries are kept, new
@@ -1875,7 +1831,7 @@ private theorem HeadFrame.storeAppend {t : Time} {L U W : Local ep p}
   · by_cases hU : D ∈ U.node.fg.tree
     · obtain ⟨⟨e, he, hc⟩, ρ, C, hp, hC, hr⟩ := n1 D hU hn
       exact ⟨⟨e, List.mem_append_left _ he, hc⟩, ρ, C, hp, f2 ρ C hC,
-        fun hf => ReadyPayload.mono (hr hf) k.egrow o2⟩
+        fun hf => readyPayload_mono (hr hf) k.egrow o2⟩
     · obtain ⟨⟨e, he, hc⟩, rest⟩ := n2 D hD hU
       exact ⟨⟨e, List.mem_append_right _ he, hc⟩, rest⟩
   · rcases List.mem_append.mp he with he | he
@@ -2124,7 +2080,7 @@ private theorem HeadFrame.acCall {t : Time} (L : Local ep p) (origin : Origin p.
         fun hf => ?_⟩
       · simp only [CallLog.entries, List.map_append, List.map_cons, List.map_nil]
         exact List.mem_append_left _ (List.mem_map.mpr ⟨_, hcs', rfl⟩)
-      · exact ReadyPayload.mono (hr hf) (fun x hx => hac ▸ hV.1 x hx)
+      · exact readyPayload_mono (hr hf) (fun x hx => hac ▸ hV.1 x hx)
           (fun x hx => hac ▸ hobs x hx)
     · rw [hfgU]
       simp only [CallLog.entries, List.map_append, List.map_cons, List.map_nil, List.mem_append,
@@ -2761,20 +2717,6 @@ theorem dutyStep_tick_receipts {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.E
   have he := h.egrow
   rw [CallLog.dutyStepLog_state] at hb he
   exact ⟨hb, he⟩
-
-/-- The tick and delivery duties at `t` carry no other time. -/
-private theorem duty_time {t : Time} {d : Duty}
-    (hd : d ∈ (protoOf (epbsFamily ep) E).duties t ∨
-      d ∈ (protoOf (epbsFamily ep) E).deliverDuties t) {u : Time}
-    (hu : d = .receive u ∨ d = .tick u) : u = t := by
-  have hd' : d ∈ (List.append ([.tick t] ++
-      (if t > 0 ∧ t % (4*E.ΔAC) = 0 then [.propose (t / (4*E.ΔAC)).toNat] else []) ++
-      (if t % (4*E.ΔAC) = 2*E.ΔAC then [.offer ((t / (4*E.ΔAC)).toNat+1)] else []))
-      [.receive t, .release, .attest, .retry] : List Duty) ∨
-      d ∈ ([.receive t, .release] : List Duty) := hd
-  rcases hu with rfl | rfl <;> rcases hd' with hd | hd <;> (try split_ifs at hd) <;>
-    simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-      or_false, Duty.receive.injEq, Duty.tick.injEq, reduceCtorEq, false_or] at hd <;> exact hd
 
 /-- **After its first duty, an awake tick keeps the HEAD pool**: the remaining duties and the
 gossip release only add to the pool of the node after the tick's own AC call (the pool the

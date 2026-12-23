@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Suppliers for the fixed-anchor final height advance
 

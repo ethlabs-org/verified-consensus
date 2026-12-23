@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Block wrappers along the node's own steps
 
@@ -151,16 +152,6 @@ theorem WQ.monoR {L : Local ep p} {R' : List (Object p.n)} (h : WQ k W0 R S F L)
   wrap e he := (h.wrap e he).imp_right (Or.imp_left fun h => hr h)
   ord := h.ord
 
-private theorem lookup_mem' {α β : Type} [BEq α] :
-    ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → ∃ k, (k, b) ∈ l
-  | [], _, _, h => by cases h
-  | (k, v) :: l, a, b, h => by
-    simp only [List.lookup] at h
-    split at h
-    · cases h; exact ⟨k, List.mem_cons_self⟩
-    · obtain ⟨k', hk⟩ := lookup_mem' l a b h
-      exact ⟨k', List.mem_cons_of_mem _ hk⟩
-
 /-- The wrapper and forward queues inside `publish`. -/
 private def WPair (k : Fin p.n) (W0 : List (Nat × Object p.n)) (R S : List (Object p.n))
     (F : List (Forward p.n)) (W : List (Nat × Object p.n) × List (Forward p.n)) : Prop :=
@@ -209,7 +200,7 @@ private theorem wpair_queueAccepted {L : Local ep p} (hk : L.key = k) {o : Objec
         split at hq
         · cases hq; cases hz
         · obtain ⟨w, hw', rfl⟩ := Option.map_eq_some_iff.mp hq
-          obtain ⟨x, hx⟩ := lookup_mem' _ _ _ hw'
+          obtain ⟨x, hx⟩ := lookup_mem _ _ _ hw'
           obtain rfl := List.mem_singleton.mp hz
           exact wrapIn _ hx
     · rw [List.mem_singleton.mp hz]

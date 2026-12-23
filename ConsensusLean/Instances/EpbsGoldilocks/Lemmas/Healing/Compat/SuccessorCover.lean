@@ -12,6 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Regular confirmation and the first successor
 
@@ -84,8 +85,8 @@ theorem regularRead_holds_of_admitted_by_successor {V : Type} [Fintype V] [Decid
           have hw : w = v := hn
           exact (((atCut_succ_restart (r := r) v (hw ▸ hev)).2.2 e he).head a hentry).elim
       obtain ⟨t, hev⟩ := sends_iff.mp hsend
-      have htt : evtTime r k = t := by rcases hev with h | ⟨o, h⟩ <;> exact evtTime_of h
-      have ht0 : 0 ≤ t := htt ▸ (evtTime_of (List.getElem?_eq_getElem hkl)).symm ▸
+      have htt : evtTime r k = t := by rcases hev with h | ⟨o, h⟩ <;> exact evtTime_of_getElem h
+      have ht0 : 0 ≤ t := htt ▸ (evtTime_of_getElem (List.getElem?_eq_getElem hkl)).symm ▸
         (hv.in_horizon _ (List.getElem_mem hkl)).1
       have hp := poolInv hv v k
       have hb := poolBound_atCut hv v hkl hp
@@ -100,7 +101,7 @@ theorem regularRead_holds_of_admitted_by_successor {V : Type} [Fintype V] [Decid
       exact ⟨k + 1, hkj', htt ▸ (HeadFrame.event v ht0 hev).hit hb (poolInv_iff.mp hp).1 a hw e he
         hentry⟩
     · obtain ⟨e, he, -, hte⟩ := (poolInv_iff.mp (poolInv hv v k)).2.2 _ hu
-      have h := hte.trans (evtTime_le_evtTime hv he.le hkl)
+      have h := hte.trans (evtTime_mono hv he.le hkl)
       exact ⟨k, hkj, AC.headIn_iff.mpr (Or.inl ⟨u, h, hu⟩)⟩
   have pool_to_read {c : HeadVote (Fintype.card V)} {t : Time}
       (hc : (c, t) ∈ (Reads.atCut r v k₀).node.ac.heads) (hcs : c.slot = a.slot) :
@@ -121,8 +122,8 @@ theorem regularRead_holds_of_admitted_by_successor {V : Type} [Fintype V] [Decid
       rcases h with h | ⟨o, h⟩ <;> exact ⟨_, h, by simp [Event.phase]⟩
     have horder := List.pairwise_iff_getElem.mp hv.sorted e m (hel.trans hml) hml hel
     rw [(List.getElem?_eq_some_iff.mp hev).2, (List.getElem?_eq_some_iff.mp he).2] at horder
-    rw [evtTime_of hev] at hte
-    rw [evtTime_of he] at htu
+    rw [evtTime_of_getElem hev] at hte
+    rw [evtTime_of_getElem he] at htu
     rcases horder with h | ⟨-, h⟩
     · change ev.time < u at h
       exact (not_lt_of_ge (hlo.trans hte)) (h.trans_le htu)
@@ -152,7 +153,7 @@ theorem regularRead_holds_of_successor_counts {V : Type} [Fintype V] [DecidableE
       HoldsOrEquivocates q.heads b := by
     obtain ⟨⟨c, t⟩, hpool, rfl⟩ := List.mem_map.mp hb
     obtain ⟨e, hei, he, het⟩ := pool_head_admitted hv hpool
-    have htime := evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hei) hil
+    have htime := evtTime_mono hv (Nat.lt_succ_iff.mp hei) hil
     exact regularRead_holds_of_admitted_by_successor hv hnet (hbs ▸ hR) hjz (hbs ▸ hg) (hbs ▸ hrs)
       (fun hf => hi (r.2.point.faultyAt_mono htime hf)) he (hbs ▸ htime.trans ht)
   rcases ha with ha | ⟨b, hb, c, hc, hbc, hbs, hcs, hbk, hck⟩
@@ -223,7 +224,7 @@ theorem regularRead_holds_castView {V : Type} [Fintype V] [DecidableEq V]
   have hΔ := r.1.ΔAC_pos
   refine regularRead_holds_castView_of_service hv hD.reset.net hR hjz hg ?_ hb hbs has hsub
   intro k hkj hk
-  have hle := evtTime_le_evtTime hv hkj hjl
+  have hle := evtTime_mono hv hkj hjl
   have hh : r.2.point.HonestAt v (evtTime r k) :=
     fun hf => (regularRead_iff.mp hR).2.1 (r.2.point.faultyAt_mono hle hf)
   obtain ⟨-, -, -, -, -, hrestart⟩ := hD.reset
@@ -249,7 +250,7 @@ theorem readPool_before_successor {V : Type} [Fintype V] [DecidableEq V]
   intro F H
   obtain ⟨e, he, hsend, heu⟩ := pool_head_admitted hv hau
   have hw : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (evtTime_le_evtTime hv (by omega) hil) hf)
+    fun hf => hi (r.2.point.faultyAt_mono (evtTime_mono hv (by omega) hil) hf)
   obtain ⟨Q, hQ, hQb, hHon⟩ := emittedAt_iff.mp hb
   obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
   have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩
@@ -416,7 +417,7 @@ theorem readEnvelope_before_successor {V : Type} [Fintype V] [DecidableEq V]
   have heu : evtTime r e ≤ u :=
     (cutTime_le hv (Nat.succ_le_of_lt he) (hm.trans hil.le)).trans_eq hmu
   have hHon : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (evtTime_le_evtTime hv (by omega) hil) hf)
+    fun hf => hi (r.2.point.faultyAt_mono (evtTime_mono hv (by omega) hil) hf)
   obtain ⟨Q, hQ, hQb, hQh⟩ := emittedAt_iff.mp hb
   obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
   have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩
@@ -450,7 +451,7 @@ theorem readBlock_before_successor {V : Type} [Fintype V] [DecidableEq V]
     ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
       (eraseBlock B, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.blocks := by
   have hHon : r.2.point.HonestAt w (evtTime r e) :=
-    fun hf => hi (r.2.point.faultyAt_mono (evtTime_le_evtTime hv he.le hil) hf)
+    fun hf => hi (r.2.point.faultyAt_mono (evtTime_mono hv he.le hil) hf)
   obtain ⟨Q, hQ, hQb, hQh⟩ := emittedAt_iff.mp hb
   obtain ⟨⟨-, hjl, c, hc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQb
   have hCall : IsCall r (r.2.key b.signer) j := ⟨hjl, List.ne_nil_of_mem hc⟩

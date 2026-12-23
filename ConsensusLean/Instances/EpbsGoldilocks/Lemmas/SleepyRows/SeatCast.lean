@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A ready committee member casts its HEAD
 
@@ -102,7 +103,7 @@ theorem ready_restart_le (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time}
     (hy : ReadyRead ep r y u) {j : Nat} (hR : RestartAt r y j) (hju : evtTime r j ≤ u) :
     evtTime r j ≤ max 0 (u - 19 * r.1.ΔAC) := by
   obtain ⟨w, hw⟩ := Family.restart_event hv hR
-  rw [Family.evtTime_of hw] at hju ⊢
+  rw [evtTime_of_getElem hw] at hju ⊢
   exact ready_restart_event_le hv hy hw hju
 
 /-- **A ready node's restart time at a cut not after its readiness is before its awake

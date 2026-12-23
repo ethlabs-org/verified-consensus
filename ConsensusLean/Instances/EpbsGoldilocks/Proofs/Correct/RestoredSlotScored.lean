@@ -40,6 +40,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The slot-`s` votes in every honest slot-`(s + 1)` cast view
 
@@ -70,7 +71,7 @@ variable {r : (epbsSystem ep V).Run}
 built on this module. -/
 
 open Classical in
-private theorem restored_cast_prev_retained' (hv : (epbsSystem ep V).Valid r) {b₁ : Time}
+theorem restored_cast_prev_retained (hv : (epbsSystem ep V).Valid r) {b₁ : Time}
     (post : PostStopService r b₁) {y x : V} {i p j : Nat} {v a : HeadVote (Fintype.card V)}
     (cast : HonestHeadAt r y i p v) (slot : v.slot = a.slot + 1)
     (awake : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * a.slot) (evtTime r i))
@@ -104,7 +105,7 @@ private theorem restored_cast_prev_retained' (hv : (epbsSystem ep V).Valid r) {b
     List.mem_filter.mpr ⟨hm.1, decide_eq_true ((of_decide_eq_true hm.2).trans hf)⟩
 
 open Classical in
-private theorem restored_cast_prev_holder' (hv : (epbsSystem ep V).Valid r)
+theorem restored_cast_prev_holder (hv : (epbsSystem ep V).Valid r)
     {v : HeadVote (Fintype.card V)} {i s : Nat} (cast : EmittedAt r v i)
     (slot : v.slot = s + 1) (hs : 1 ≤ s) {k : Fin (Fintype.card V)}
     (hk : k ∈ r.2.sel (.c1 s)) :
@@ -158,11 +159,11 @@ private theorem restored_cast_prev_holder' (hv : (epbsSystem ep V).Valid r)
     by_contra! h
     obtain ⟨Q, hQ, hQa, _⟩ := emittedAt_iff.mp hem
     have hjlen := (head_cast_sends hv hQ hQa).1.2.1
-    exact (not_lt_of_ge ((Family.evtTime_le_evtTime hv h hjlen).trans hjtime)) hud
+    exact (not_lt_of_ge ((evtTime_mono hv h hjlen).trans hjtime)) hud
   exact ⟨j, a, hj, by simpa [Model.Run.ownKey] using hak, has, hem, hjtime⟩
 
 open Classical in
-private theorem restored_cast_voter_pool' (hv : (epbsSystem ep V).Valid r)
+theorem restored_cast_voter_pool (hv : (epbsSystem ep V).Valid r)
     {v : HeadVote (Fintype.card V)} {i : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i) (hqv : q.emittedHead = some v)
     (honest : r.2.point.HonestAt (r.2.key v.signer) (evtTime r i)) :
@@ -208,27 +209,7 @@ private theorem restored_cast_voter_pool' (hv : (epbsSystem ep V).Valid r)
     fun _ hx => entry_heads_cut hv y hem _ (hout _ hx),
     fun _ hx => hblocks _ (blocks_before_entry hv hem hx), fun _ hx => henv _ hx⟩
 
-
 end RestoredCastCopies
-
-/-- A ballot of the predecessor slot stamped in the pool before the freeze is held by the voter
-views, whatever its target: `Pool.read` filters by slot and stamp only. -/
-private theorem views_held_of_pool' {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {t : Time} {c : HeadVote sp.n} (hs0 : sp.slot t ≠ 0)
-    (hs : c.slot = sp.slot t - 1)
-    (hVote : ∃ u < Goldilocks.AC.freeze sp (sp.slot t), (c, u) ∈ A.heads) :
-    c ∈ (AC.views sp A Φ t false).held := by
-  classical
-  obtain ⟨u, hu, hc⟩ := hVote
-  have hheld : c ∈ (A.headView Φ (sp.slot t - 1)
-      (Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (sp.slot t)))).held := by
-    unfold State.headView Pool.read
-    simp only [List.mem_toFinset, List.mem_map, List.mem_filter]
-    exact ⟨(c, u), ⟨hc, decide_eq_true
-      ⟨hs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr hu)⟩⟩, rfl⟩
-  unfold AC.views
-  simp only [hs0, ↓reduceDIte, ↓reduceIte, Bool.false_eq_true]
-  exact (AC.merge_base _ _ _ _ _).1 hheld
 
 open Classical in
 /-- A restored predecessor's ballot is held by the joined caster's view, as its signer's only
@@ -265,7 +246,7 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
     rwa [hcastSlot, slot, Nat.add_sub_cancel] at hs
   have consume : Consumes e (evtTime r i) (.head a) :=
     ⟨ℓ, hc, joined, Or.inl ⟨q, (tallyDelta_eq e) ▸ hqδ, hqslot⟩⟩
-  have retained := restored_cast_prev_retained' hv post cast slot awake restore hx send hdeadline
+  have retained := restored_cast_prev_retained hv post cast slot awake restore hx send hdeadline
     he consume
   have counts : Pool.counts (W.heads.filter fun z =>
       decide (z.2 < Goldilocks.AC.freeze sp (sp.slot q.time))) a := by
@@ -282,7 +263,7 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
   rw [view]
   have hs0 : sp.slot q.time ≠ 0 := by
     rw [show sp.slot q.time = a.slot + 1 from hcastSlot.trans slot]; omega
-  refine ⟨views_held_of_pool' hs0 hs1 ⟨u, of_decide_eq_true huf, huW⟩, fun b hb hk => ?_⟩
+  refine ⟨views_held_of_frozen hs0 hs1 ⟨u, of_decide_eq_true huf, huW⟩, fun b hb hk => ?_⟩
   obtain ⟨hbslot, hbcount⟩ := AC.views_held_counts hb
   obtain ⟨_, _, m, _, hbm⟩ := nextSlot_counted_head hv hi pool (hk ▸ honest) hbcount
   exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) b a m j hbm prior hk
@@ -323,7 +304,7 @@ theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T
   have hl := send.2.1
   have he : EmittedAt r w k := emittedAt_iff.mpr ⟨qw, hq, hqw, by rw [← htime]; exact honest⟩
   obtain ⟨p, e, ℓ, W, log, cut, cast, -, joined, delta, qs, views, preH, pool, -, -⟩ :=
-    restored_cast_voter_pool' hv hq hqw honest
+    restored_cast_voter_pool hv hq hqw honest
   have hΔ := r.1.ΔAC_pos
   have hpos : 1 ≤ s := by
     by_contra h0
@@ -339,7 +320,7 @@ theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T
     intro k' hk'
     obtain ⟨hseat, hready⟩ := Finset.mem_filter.mp hk'
     obtain ⟨j, a, _, signer, label, emitted, time⟩ :=
-      restored_cast_prev_holder' hv he slot hpos hseat hready
+      restored_cast_prev_holder hv he slot hpos hseat hready
     have ready : r.2.key a.signer ∈ (r.2.point.retain d).readyAt cc d := signer.symm ▸ hready
     have path := carry w a k j he slot emitted label ready
     have ha : r.2.point.HonestAt (r.2.key a.signer) d := (Finset.mem_filter.mp ready).2.1
