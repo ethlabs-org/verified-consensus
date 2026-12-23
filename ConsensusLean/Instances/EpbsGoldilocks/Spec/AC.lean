@@ -11,6 +11,12 @@ namespace Consensus.EpbsGoldilocks
 structure EpbsParams where
   k : Nat
   two_le_k : 2 ≤ k
+  /-- The fast increment `c ≥ 2` (`ACParams.c`): a new fast lock adds it to the latest expiry of the
+  live fast locks of earlier slots, or to its own slot if there is none, capped at its slot plus
+  `k`. -/
+  c : Nat
+  two_le_c : 2 ≤ c
+  /-- The FG delay in slots (`EpbsParams.fgDelay`). -/
   fgSlots : Nat
   two_le_fgSlots : 2 ≤ fgSlots
   timeout : Nat

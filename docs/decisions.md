@@ -895,6 +895,12 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   refuses a block whose declared names are of another slot, duplicated, outside the support order, or more
   than two per validator (`Goldilocks/Spec/AC/Views.lean`, `validPayload`). Refusing the whole block is not
   neutral: it would also change the unique-proposal merge, the tree and every count that reads the block.
+- **The fast increment is a parameter of its own**, `EpbsParams.c ≥ 2`, as `Setup.c` is in Goldilocks. The increment
+  of a node's fast-lock expiry and the FG delay in slots (`fgSlots`) are different quantities. No upper bound is
+  needed, because `fastExpiry` caps each fast lock's expiry at `s + k`. With `c = 1` and no live fast lock of an
+  earlier slot, regular confirmation of slot `s` would write a fast lock at `t_{s+1} + 2Δ` with expiry `s + 1`.
+  It would no longer be live for the votes of slot `s + 2` or for the FG source reads in that slot, the last slot
+  in which a fast lock of slot `s` is eligible as an FG source.
 - **The FG quorum rule is a parameter, and the headline names the stock rule.** `EpbsParams.quorum` is
   the FG quorum rule at the run's FG parameters; `clock` applies it, and it weights FG votes only (the HEAD
   and PTC committees and the release and payment counts keep their own counts). It defaults to the stock

@@ -119,8 +119,10 @@ HEAD remains PENDING. G4 and G5 assume no availability oracle on HEAD or PTC tal
 The direct L1 family meets L0 correctness on every valid execution,
 including adequacy and active realizability. Use Sleepy $1/2$,
 Healthy $<1/3$, committee $<1/2$, accountability $1/3$, stock bounded outage and
-recovery and growing-fault lookahead five. Keep $k,c\ge2$ ($c$ is FG delay in slots),
-timeout at least $3c$, hold one, and final offsets $[0,c,2c,3c]$. Nonfinal progress
+recovery and growing-fault lookahead five. Keep $k,c,f\ge2$: the slow window~$k$, the fast
+increment~$c$ and the FG delay in slots $f=\mathrm{fgSlots}$, independent of each other.
+For Healthy correctness require timeout at least $3f$. Keep hold one and final offsets
+$[0,f,2f,3f]$. Nonfinal progress
 requires recurring preselected honest ready proposers at singleton offsets, not
 observed successful proposals or PTC majorities.
 The progress reader obeys monotonicity, shrinking and

@@ -86,60 +86,64 @@ def Consensus.EpbsGoldilocks.AC.walk : (sp : Consensus.Goldilocks.AC.ACParams) �
   #2158840211/2816748423
 induct Consensus.EpbsGoldilocks.EpbsParams : Type
   #3931117990/-
-def Consensus.EpbsGoldilocks.EpbsParams._sizeOf_1 #3231655816/3763673340
+def Consensus.EpbsGoldilocks.EpbsParams._sizeOf_1 #3231655816/1360626850
 def Consensus.EpbsGoldilocks.EpbsParams._sizeOf_inst #2890186711/3728967072
-def Consensus.EpbsGoldilocks.EpbsParams.bidValue : Consensus.EpbsGoldilocks.EpbsParams → Nat → Nat := fun self => self.11
-  #2890436635/1149784582
+def Consensus.EpbsGoldilocks.EpbsParams.bidValue : Consensus.EpbsGoldilocks.EpbsParams → Nat → Nat := fun self => self.13
+  #2890436635/3603244066
 def Consensus.EpbsGoldilocks.EpbsParams.bidValue._default #2546708756/2820161270
-def Consensus.EpbsGoldilocks.EpbsParams.builderDelay : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.14
-  #3231655816/3658575746
+def Consensus.EpbsGoldilocks.EpbsParams.builderDelay : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.16
+  #3231655816/2125044684
 def Consensus.EpbsGoldilocks.EpbsParams.builderDelay._default #421340980/3035127133
-def Consensus.EpbsGoldilocks.EpbsParams.casesOn : {motive : Consensus.EpbsGoldilocks.EpbsParams → Sort u} → (t : Consensus.EpbsGoldilocks.EpbsParams) → ((k : Nat) → (two_le_k : LE.le.{0} 2 k) → (fgSlots : Nat) → (two_le_fgSlots : LE.le.{0} 2 fgSlots) → (timeout genesisRoot headSeats ptcSeats : Nat) → (headSeats_pos : LT.lt.{0} 0 headSeats) → (ptcSeats_pos : LT.lt.{0} 0 ptcSeats) → (bidValue collateral : Nat → Nat) → (eager : Nat → Bool) → (builderDelay : Nat) → (quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → motive { k := k, two_le_k := two_le_k, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.EpbsGoldilocks.EpbsParams.rec.{u} (fun k two_le_k fgSlots two_le_fgSlots timeout genesisRoot headSeats ptcSeats headSeats_pos ptcSeats_pos bidValue collateral eager builderDelay quorum => mk k two_le_k fgSlots two_le_fgSlots timeout genesisRoot headSeats ptcSeats headSeats_pos ptcSeats_pos bidValue collateral eager builderDelay quorum) t
-  #541216364/3798214620
-def Consensus.EpbsGoldilocks.EpbsParams.collateral : Consensus.EpbsGoldilocks.EpbsParams → Nat → Nat := fun self => self.12
-  #2890436635/2362891176
+def Consensus.EpbsGoldilocks.EpbsParams.c : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.3
+  #3231655816/1761832843
+def Consensus.EpbsGoldilocks.EpbsParams.casesOn : {motive : Consensus.EpbsGoldilocks.EpbsParams → Sort u} → (t : Consensus.EpbsGoldilocks.EpbsParams) → ((k : Nat) → (two_le_k : LE.le.{0} 2 k) → (c : Nat) → (two_le_c : LE.le.{0} 2 c) → (fgSlots : Nat) → (two_le_fgSlots : LE.le.{0} 2 fgSlots) → (timeout genesisRoot headSeats ptcSeats : Nat) → (headSeats_pos : LT.lt.{0} 0 headSeats) → (ptcSeats_pos : LT.lt.{0} 0 ptcSeats) → (bidValue collateral : Nat → Nat) → (eager : Nat → Bool) → (builderDelay : Nat) → (quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → motive { k := k, two_le_k := two_le_k, c := c, two_le_c := two_le_c, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.EpbsGoldilocks.EpbsParams.rec.{u} (fun k two_le_k c two_le_c fgSlots two_le_fgSlots timeout genesisRoot headSeats ptcSeats headSeats_pos ptcSeats_pos bidValue collateral eager builderDelay quorum => mk k two_le_k c two_le_c fgSlots two_le_fgSlots timeout genesisRoot headSeats ptcSeats headSeats_pos ptcSeats_pos bidValue collateral eager builderDelay quorum) t
+  #4290641065/221447704
+def Consensus.EpbsGoldilocks.EpbsParams.collateral : Consensus.EpbsGoldilocks.EpbsParams → Nat → Nat := fun self => self.14
+  #2890436635/3658575746
 def Consensus.EpbsGoldilocks.EpbsParams.collateral._default #2546708756/2820161270
 def Consensus.EpbsGoldilocks.EpbsParams.ctorIdx #3231655816/1575943216
-def Consensus.EpbsGoldilocks.EpbsParams.eager : Consensus.EpbsGoldilocks.EpbsParams → Nat → Bool := fun self => self.13
-  #2811353424/3603244066
+def Consensus.EpbsGoldilocks.EpbsParams.eager : Consensus.EpbsGoldilocks.EpbsParams → Nat → Bool := fun self => self.15
+  #2811353424/3401263790
 def Consensus.EpbsGoldilocks.EpbsParams.eager._default #722437228/475381367
 def Consensus.EpbsGoldilocks.EpbsParams.fgDelay : Consensus.EpbsGoldilocks.EpbsParams → PNat := fun ep => Subtype.mk.{1} (HSub.hSub.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 ep.fgSlots) 6) ⋯
   #3847351640/1995922801
 theorem Consensus.EpbsGoldilocks.EpbsParams.fgDelay._proof_2 #3895338423/-
-def Consensus.EpbsGoldilocks.EpbsParams.fgSlots : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.3
-  #3231655816/1761832843
-def Consensus.EpbsGoldilocks.EpbsParams.genesisRoot : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.6
-  #3231655816/3171716073
-def Consensus.EpbsGoldilocks.EpbsParams.headSeats : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.7
-  #3231655816/4106684282
+def Consensus.EpbsGoldilocks.EpbsParams.fgSlots : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.5
+  #3231655816/1238181465
+def Consensus.EpbsGoldilocks.EpbsParams.genesisRoot : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.8
+  #3231655816/102070539
+def Consensus.EpbsGoldilocks.EpbsParams.headSeats : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.9
+  #3231655816/3558710268
 theorem Consensus.EpbsGoldilocks.EpbsParams.headSeats_pos : ∀ (self : Consensus.EpbsGoldilocks.EpbsParams), LT.lt.{0} 0 self.headSeats
   #1221236413/-
 def Consensus.EpbsGoldilocks.EpbsParams.k : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.1
   #3231655816/1763836953
-ctor Consensus.EpbsGoldilocks.EpbsParams.mk : (k : Nat) → LE.le.{0} 2 k → (fgSlots : Nat) → LE.le.{0} 2 fgSlots → Nat → Nat → (headSeats ptcSeats : Nat) → LT.lt.{0} 0 headSeats → LT.lt.{0} 0 ptcSeats → (Nat → Nat) → (Nat → Nat) → (Nat → Bool) → Nat → ((gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → Consensus.EpbsGoldilocks.EpbsParams
-  #127564354/-
-def Consensus.EpbsGoldilocks.EpbsParams.mk._flat_ctor #127564354/2733639125
-theorem Consensus.EpbsGoldilocks.EpbsParams.mk.inj #771918202/-
-theorem Consensus.EpbsGoldilocks.EpbsParams.mk.injEq #37674946/-
-def Consensus.EpbsGoldilocks.EpbsParams.mk.noConfusion : {P : Sort u} → {k : Nat} → {two_le_k : LE.le.{0} 2 k} → {fgSlots : Nat} → {two_le_fgSlots : LE.le.{0} 2 fgSlots} → {timeout genesisRoot headSeats ptcSeats : Nat} → {headSeats_pos : LT.lt.{0} 0 headSeats} → {ptcSeats_pos : LT.lt.{0} 0 ptcSeats} → {bidValue collateral : Nat → Nat} → {eager : Nat → Bool} → {builderDelay : Nat} → {quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n} → {k' : Nat} → {two_le_k' : LE.le.{0} 2 k'} → {fgSlots' : Nat} → {two_le_fgSlots' : LE.le.{0} 2 fgSlots'} → {timeout' genesisRoot' headSeats' ptcSeats' : Nat} → {headSeats_pos' : LT.lt.{0} 0 headSeats'} → {ptcSeats_pos' : LT.lt.{0} 0 ptcSeats'} → {bidValue' collateral' : Nat → Nat} → {eager' : Nat → Bool} → {builderDelay' : Nat} → {quorum' : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n} → Eq.{1} { k := k, two_le_k := two_le_k, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum } { k := k', two_le_k := two_le_k', fgSlots := fgSlots', two_le_fgSlots := two_le_fgSlots', timeout := timeout', genesisRoot := genesisRoot', headSeats := headSeats', ptcSeats := ptcSeats', headSeats_pos := headSeats_pos', ptcSeats_pos := ptcSeats_pos', bidValue := bidValue', collateral := collateral', eager := eager', builderDelay := builderDelay', quorum := quorum' } → (Eq.{1} k k' → Eq.{1} fgSlots fgSlots' → Eq.{1} timeout timeout' → Eq.{1} genesisRoot genesisRoot' → Eq.{1} headSeats headSeats' → Eq.{1} ptcSeats ptcSeats' → Eq.{1} bidValue bidValue' → Eq.{1} collateral collateral' → Eq.{1} eager eager' → Eq.{1} builderDelay builderDelay' → Eq.{1} quorum quorum' → P) → P := fun {P} {k} {two_le_k} {fgSlots} {two_le_fgSlots} {timeout genesisRoot headSeats ptcSeats} {headSeats_pos} {ptcSeats_pos} {bidValue collateral} {eager} {builderDelay} {quorum} {k'} {two_le_k'} {fgSlots'} {two_le_fgSlots'} {timeout' genesisRoot' headSeats' ptcSeats'} {headSeats_pos'} {ptcSeats_pos'} {bidValue' collateral'} {eager'} {builderDelay'} {quorum'} eq k_1 => id.{u} (Consensus.EpbsGoldilocks.EpbsParams.noConfusion.{u} eq k_1)
-  #3601039388/3249892332
-theorem Consensus.EpbsGoldilocks.EpbsParams.mk.sizeOf_spec #932274973/-
-def Consensus.EpbsGoldilocks.EpbsParams.noConfusion : {P : Sort u} → {t t' : Consensus.EpbsGoldilocks.EpbsParams} → Eq.{1} t t' → Consensus.EpbsGoldilocks.EpbsParams.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.EpbsGoldilocks.EpbsParams.casesOn.{u} t fun k two_le_k fgSlots two_le_fgSlots timeout genesisRoot headSeats ptcSeats headSeats_pos ptcSeats_pos bidValue collateral eager builderDelay quorum k_1 => k_1 ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯) eq
-  #1238610572/2296483520
-def Consensus.EpbsGoldilocks.EpbsParams.noConfusionType #3086549780/3942242189
-def Consensus.EpbsGoldilocks.EpbsParams.ptcSeats : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.8
-  #3231655816/102070539
+ctor Consensus.EpbsGoldilocks.EpbsParams.mk : (k : Nat) → LE.le.{0} 2 k → (c : Nat) → LE.le.{0} 2 c → (fgSlots : Nat) → LE.le.{0} 2 fgSlots → Nat → Nat → (headSeats ptcSeats : Nat) → LT.lt.{0} 0 headSeats → LT.lt.{0} 0 ptcSeats → (Nat → Nat) → (Nat → Nat) → (Nat → Bool) → Nat → ((gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → Consensus.EpbsGoldilocks.EpbsParams
+  #3496314360/-
+def Consensus.EpbsGoldilocks.EpbsParams.mk._flat_ctor #3496314360/1746085169
+theorem Consensus.EpbsGoldilocks.EpbsParams.mk.inj #1638050936/-
+theorem Consensus.EpbsGoldilocks.EpbsParams.mk.injEq #1522489091/-
+def Consensus.EpbsGoldilocks.EpbsParams.mk.noConfusion : {P : Sort u} → {k : Nat} → {two_le_k : LE.le.{0} 2 k} → {c : Nat} → {two_le_c : LE.le.{0} 2 c} → {fgSlots : Nat} → {two_le_fgSlots : LE.le.{0} 2 fgSlots} → {timeout genesisRoot headSeats ptcSeats : Nat} → {headSeats_pos : LT.lt.{0} 0 headSeats} → {ptcSeats_pos : LT.lt.{0} 0 ptcSeats} → {bidValue collateral : Nat → Nat} → {eager : Nat → Bool} → {builderDelay : Nat} → {quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n} → {k' : Nat} → {two_le_k' : LE.le.{0} 2 k'} → {c' : Nat} → {two_le_c' : LE.le.{0} 2 c'} → {fgSlots' : Nat} → {two_le_fgSlots' : LE.le.{0} 2 fgSlots'} → {timeout' genesisRoot' headSeats' ptcSeats' : Nat} → {headSeats_pos' : LT.lt.{0} 0 headSeats'} → {ptcSeats_pos' : LT.lt.{0} 0 ptcSeats'} → {bidValue' collateral' : Nat → Nat} → {eager' : Nat → Bool} → {builderDelay' : Nat} → {quorum' : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n} → Eq.{1} { k := k, two_le_k := two_le_k, c := c, two_le_c := two_le_c, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum } { k := k', two_le_k := two_le_k', c := c', two_le_c := two_le_c', fgSlots := fgSlots', two_le_fgSlots := two_le_fgSlots', timeout := timeout', genesisRoot := genesisRoot', headSeats := headSeats', ptcSeats := ptcSeats', headSeats_pos := headSeats_pos', ptcSeats_pos := ptcSeats_pos', bidValue := bidValue', collateral := collateral', eager := eager', builderDelay := builderDelay', quorum := quorum' } → (Eq.{1} k k' → Eq.{1} c c' → Eq.{1} fgSlots fgSlots' → Eq.{1} timeout timeout' → Eq.{1} genesisRoot genesisRoot' → Eq.{1} headSeats headSeats' → Eq.{1} ptcSeats ptcSeats' → Eq.{1} bidValue bidValue' → Eq.{1} collateral collateral' → Eq.{1} eager eager' → Eq.{1} builderDelay builderDelay' → Eq.{1} quorum quorum' → P) → P := fun {P} {k} {two_le_k} {c} {two_le_c} {fgSlots} {two_le_fgSlots} {timeout genesisRoot headSeats ptcSeats} {headSeats_pos} {ptcSeats_pos} {bidValue collateral} {eager} {builderDelay} {quorum} {k'} {two_le_k'} {c'} {two_le_c'} {fgSlots'} {two_le_fgSlots'} {timeout' genesisRoot' headSeats' ptcSeats'} {headSeats_pos'} {ptcSeats_pos'} {bidValue' collateral'} {eager'} {builderDelay'} {quorum'} eq k_1 => id.{u} (Consensus.EpbsGoldilocks.EpbsParams.noConfusion.{u} eq k_1)
+  #2500682313/227998433
+theorem Consensus.EpbsGoldilocks.EpbsParams.mk.sizeOf_spec #4074921962/-
+def Consensus.EpbsGoldilocks.EpbsParams.noConfusion : {P : Sort u} → {t t' : Consensus.EpbsGoldilocks.EpbsParams} → Eq.{1} t t' → Consensus.EpbsGoldilocks.EpbsParams.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.EpbsGoldilocks.EpbsParams.casesOn.{u} t fun k two_le_k c two_le_c fgSlots two_le_fgSlots timeout genesisRoot headSeats ptcSeats headSeats_pos ptcSeats_pos bidValue collateral eager builderDelay quorum k_1 => k_1 ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯) eq
+  #1238610572/3443182183
+def Consensus.EpbsGoldilocks.EpbsParams.noConfusionType #3086549780/2165020596
+def Consensus.EpbsGoldilocks.EpbsParams.ptcSeats : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.10
+  #3231655816/3697838349
 theorem Consensus.EpbsGoldilocks.EpbsParams.ptcSeats_pos : ∀ (self : Consensus.EpbsGoldilocks.EpbsParams), LT.lt.{0} 0 self.ptcSeats
   #2149638573/-
-def Consensus.EpbsGoldilocks.EpbsParams.quorum : Consensus.EpbsGoldilocks.EpbsParams → (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n := fun self => self.15
-  #4268239366/3401263790
+def Consensus.EpbsGoldilocks.EpbsParams.quorum : Consensus.EpbsGoldilocks.EpbsParams → (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n := fun self => self.17
+  #4268239366/1608385884
 def Consensus.EpbsGoldilocks.EpbsParams.quorum._default #3210092775/658221340
-recursor Consensus.EpbsGoldilocks.EpbsParams.rec : {motive : Consensus.EpbsGoldilocks.EpbsParams → Sort u} → ((k : Nat) → (two_le_k : LE.le.{0} 2 k) → (fgSlots : Nat) → (two_le_fgSlots : LE.le.{0} 2 fgSlots) → (timeout genesisRoot headSeats ptcSeats : Nat) → (headSeats_pos : LT.lt.{0} 0 headSeats) → (ptcSeats_pos : LT.lt.{0} 0 ptcSeats) → (bidValue collateral : Nat → Nat) → (eager : Nat → Bool) → (builderDelay : Nat) → (quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → motive { k := k, two_le_k := two_le_k, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum }) → (t : Consensus.EpbsGoldilocks.EpbsParams) → motive t
-  #485687338/-
-def Consensus.EpbsGoldilocks.EpbsParams.recOn : {motive : Consensus.EpbsGoldilocks.EpbsParams → Sort u} → (t : Consensus.EpbsGoldilocks.EpbsParams) → ((k : Nat) → (two_le_k : LE.le.{0} 2 k) → (fgSlots : Nat) → (two_le_fgSlots : LE.le.{0} 2 fgSlots) → (timeout genesisRoot headSeats ptcSeats : Nat) → (headSeats_pos : LT.lt.{0} 0 headSeats) → (ptcSeats_pos : LT.lt.{0} 0 ptcSeats) → (bidValue collateral : Nat → Nat) → (eager : Nat → Bool) → (builderDelay : Nat) → (quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → motive { k := k, two_le_k := two_le_k, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.EpbsGoldilocks.EpbsParams.rec.{u} mk t
-  #541216364/354778495
-def Consensus.EpbsGoldilocks.EpbsParams.timeout : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.5
-  #3231655816/1238181465
+recursor Consensus.EpbsGoldilocks.EpbsParams.rec : {motive : Consensus.EpbsGoldilocks.EpbsParams → Sort u} → ((k : Nat) → (two_le_k : LE.le.{0} 2 k) → (c : Nat) → (two_le_c : LE.le.{0} 2 c) → (fgSlots : Nat) → (two_le_fgSlots : LE.le.{0} 2 fgSlots) → (timeout genesisRoot headSeats ptcSeats : Nat) → (headSeats_pos : LT.lt.{0} 0 headSeats) → (ptcSeats_pos : LT.lt.{0} 0 ptcSeats) → (bidValue collateral : Nat → Nat) → (eager : Nat → Bool) → (builderDelay : Nat) → (quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → motive { k := k, two_le_k := two_le_k, c := c, two_le_c := two_le_c, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum }) → (t : Consensus.EpbsGoldilocks.EpbsParams) → motive t
+  #2420787093/-
+def Consensus.EpbsGoldilocks.EpbsParams.recOn : {motive : Consensus.EpbsGoldilocks.EpbsParams → Sort u} → (t : Consensus.EpbsGoldilocks.EpbsParams) → ((k : Nat) → (two_le_k : LE.le.{0} 2 k) → (c : Nat) → (two_le_c : LE.le.{0} 2 c) → (fgSlots : Nat) → (two_le_fgSlots : LE.le.{0} 2 fgSlots) → (timeout genesisRoot headSeats ptcSeats : Nat) → (headSeats_pos : LT.lt.{0} 0 headSeats) → (ptcSeats_pos : LT.lt.{0} 0 ptcSeats) → (bidValue collateral : Nat → Nat) → (eager : Nat → Bool) → (builderDelay : Nat) → (quorum : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n) → motive { k := k, two_le_k := two_le_k, c := c, two_le_c := two_le_c, fgSlots := fgSlots, two_le_fgSlots := two_le_fgSlots, timeout := timeout, genesisRoot := genesisRoot, headSeats := headSeats, ptcSeats := ptcSeats, headSeats_pos := headSeats_pos, ptcSeats_pos := ptcSeats_pos, bidValue := bidValue, collateral := collateral, eager := eager, builderDelay := builderDelay, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.EpbsGoldilocks.EpbsParams.rec.{u} mk t
+  #4290641065/3624214745
+def Consensus.EpbsGoldilocks.EpbsParams.timeout : Consensus.EpbsGoldilocks.EpbsParams → Nat := fun self => self.7
+  #3231655816/4106684282
+theorem Consensus.EpbsGoldilocks.EpbsParams.two_le_c : ∀ (self : Consensus.EpbsGoldilocks.EpbsParams), LE.le.{0} 2 self.c
+  #1337216054/-
 theorem Consensus.EpbsGoldilocks.EpbsParams.two_le_fgSlots : ∀ (self : Consensus.EpbsGoldilocks.EpbsParams), LE.le.{0} 2 self.fgSlots
   #3496765936/-
 theorem Consensus.EpbsGoldilocks.EpbsParams.two_le_k : ∀ (self : Consensus.EpbsGoldilocks.EpbsParams), LE.le.{0} 2 self.k
@@ -1354,8 +1358,8 @@ def Consensus.EpbsGoldilocks.Wire.withRole : {n : Nat} → Prod.{0, 0} (Consensu
 def Consensus.EpbsGoldilocks.Wire.withRole._sparseCasesOn_1 #3121196334/1728990350
 def Consensus.EpbsGoldilocks.Wire.withRole.match_1 #3064865351/3463833352
 def Consensus.EpbsGoldilocks.Wire.withRole.match_4 #1932122286/384018867
-def Consensus.EpbsGoldilocks.clock : Consensus.EpbsGoldilocks.EpbsParams → (p : Consensus.Model.Public) → LT.lt.{0} 0 p.n → Consensus.Goldilocks.AC.ACParams := fun ep p hn => { toParams := { n := p.n, hn := hn, Δ := p.ΔAC, hΔ := ⋯, slotTime := fun s => HMul.hMul.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 p.ΔAC) (Nat.cast.{0} s), slotTime_zero := ⋯, slotTime_strictMono := ⋯, slotTime_public := ⋯, genesisRoot := ep.genesisRoot, δt := ep.timeout, quorum := ep.quorum { n := p.n, hn := hn, δt := ep.timeout, genesis := ep.genesisRoot } }, slotTime_eq := ⋯, k := ep.k, two_le_k := ⋯, c := ep.fgSlots, two_le_c := ⋯, committeeSize := Min.min.{0} p.n ep.headSeats }
-  #2815006182/2198298006
+def Consensus.EpbsGoldilocks.clock : Consensus.EpbsGoldilocks.EpbsParams → (p : Consensus.Model.Public) → LT.lt.{0} 0 p.n → Consensus.Goldilocks.AC.ACParams := fun ep p hn => { toParams := { n := p.n, hn := hn, Δ := p.ΔAC, hΔ := ⋯, slotTime := fun s => HMul.hMul.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 p.ΔAC) (Nat.cast.{0} s), slotTime_zero := ⋯, slotTime_strictMono := ⋯, slotTime_public := ⋯, genesisRoot := ep.genesisRoot, δt := ep.timeout, quorum := ep.quorum { n := p.n, hn := hn, δt := ep.timeout, genesis := ep.genesisRoot } }, slotTime_eq := ⋯, k := ep.k, two_le_k := ⋯, c := ep.c, two_le_c := ⋯, committeeSize := Min.min.{0} p.n ep.headSeats }
+  #2815006182/1412151346
 theorem Consensus.EpbsGoldilocks.clock._proof_1 #94630057/-
 theorem Consensus.EpbsGoldilocks.clock._proof_2 #2508459228/-
 theorem Consensus.EpbsGoldilocks.clock._proof_3 #2523792134/-
