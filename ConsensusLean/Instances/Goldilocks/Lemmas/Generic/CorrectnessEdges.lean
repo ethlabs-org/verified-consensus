@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Shape.Obligations
+public import ConsensusLean.Milestones.Shape.Obligations
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.ClaimTransports
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ChainRepresentationEdges
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.EngineEdges

@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Settlement
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 
 /-! # G4(c): payment evidence does not affect the AC interface -/
 

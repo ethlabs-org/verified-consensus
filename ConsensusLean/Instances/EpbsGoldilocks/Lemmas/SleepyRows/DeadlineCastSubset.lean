@@ -8,7 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame

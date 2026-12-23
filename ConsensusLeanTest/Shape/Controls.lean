@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
-public import ConsensusLean.Spec.Shape.Obligations
+public import ConsensusLean.Milestones.Shape.Obligations
 public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Examples.Shape.Bft
 import ConsensusLean.Main

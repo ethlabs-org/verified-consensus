@@ -1,30 +1,21 @@
 module
 public import ConsensusLean.Spec.Model.System
 public import ConsensusLean.Spec.Blocks.Progress
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Milestones.Progress
 
 @[expose] public section
 
-/-! # ePBS Goldilocks protocol claims
+/-! # ePBS Goldilocks: inclusion of proposals and availability of payloads
 
-These are obligations on the direct family, not assumptions supplied to the node. -/
+The run vocabulary and the claims on inclusion (G4), payment non-interference and payload
+availability (G5), over the system `epbsSystem`. They are proved, not certified: the certified
+statements are in `Statements/Correct`. They are obligations on the direct family, not assumptions
+supplied to the node. -/
 
 namespace Consensus.EpbsGoldilocks
 open Blocks
-
-/-- The stock four-delay contract, indexed by positive outer gap. Only final progress needs
-four anchors spaced by the FG delay; available and stable progress need a singleton. -/
-def epbsContract (ep : EpbsParams) : Contract ProgressReq where
-  Idx := ℕ+
-  idx_nonempty := inferInstance
-  params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
-    (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
-    (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
-      else 4 * (X : Nat) + 6) with
-    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
-    committeeAhead := 5 }
-  progress := fun cap X => .recur { gap := X, hold := 1, pattern := if cap = .final then
-    ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
 /-- Progress reads only the external roster and slot selection; it cannot inspect proposals,
 payloads, local state, or submissions. Every offset requires a ready proposer. -/

@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapStep
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RoleRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance

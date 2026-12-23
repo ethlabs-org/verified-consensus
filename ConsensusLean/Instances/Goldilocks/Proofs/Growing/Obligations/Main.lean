@@ -1,19 +1,20 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
 import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations
 
 public section
 
 /-! # The growing-fault obligations endpoint
 
-`MeetsObligations` (`Statements/Obligations`) at every vote binding from the shape obligations of
-`Lemmas/Growing/Obligations/Concrete/Endpoint` (`meetsObligations_growing`, the capstone at the
-Goldilocks engine binding) and the profile label (`schema_matches_ebbAndFlow`); the headline
-`GoldilocksCorrect` by `ShapeObligations.correct` and `goldilocks_always`. This module is the
-Goldilocks entry of the comparator solution. The compiled proposer hold-zero counterexample
+`MeetsObligations` (`Milestones/Statements/Obligations`) at every vote binding from the shape
+obligations of `Lemmas/Growing/Obligations/Concrete/Endpoint` (`meetsObligations_growing`, the
+capstone at the Goldilocks engine binding) and the profile label (`schema_matches_ebbAndFlow`); the
+headline `GoldilocksCorrect` by `ShapeObligations.correct` and `goldilocks_always`. This module is
+the Goldilocks entry of the comparator solution. The compiled proposer hold-zero counterexample
 (`ConsensusLeanTest/Goldilocks/Regimes/ProposerHold.lean`) shows the hold `1` of the contract is
 needed. -/
 

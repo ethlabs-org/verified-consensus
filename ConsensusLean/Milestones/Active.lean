@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Milestones.CorrectProtocol
-public import ConsensusLean.Spec.Shape.Run
-public import ConsensusLean.Spec.Shape.ProgressFit
+public import ConsensusLean.Milestones.Shape.Run
+public import ConsensusLean.Milestones.Shape.ProgressFit
 
 @[expose] public section
 

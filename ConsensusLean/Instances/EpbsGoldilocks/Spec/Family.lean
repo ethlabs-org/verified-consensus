@@ -532,9 +532,6 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
       | _,_ => false
     slow := Wire.isFGAtt }
 
-noncomputable abbrev epbsSystem (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :=
-  Model.sysOf epbsSchema (epbsFamily ep) V
-
 end Consensus.EpbsGoldilocks
 
 end

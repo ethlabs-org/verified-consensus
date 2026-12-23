@@ -560,11 +560,16 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Propose
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.System
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
@@ -636,17 +641,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterferen
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Ballots
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Confirmation
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Settlement
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Family
@@ -1508,7 +1508,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
+public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation
@@ -1568,6 +1570,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.A
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Service
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Always
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.BlockFinality
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Growing
@@ -1575,7 +1578,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.S
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Checkpoint
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.RunTable
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
-public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Invented
 public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
@@ -1627,7 +1629,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Frame
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.Handlers
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 public import ConsensusLean.Instances.Goldilocks.Spec.Run.Goldilocks
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.TableRule.Node
 public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
@@ -1677,10 +1679,22 @@ public import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Main
 public import ConsensusLean.Milestones.Active
 public import ConsensusLean.Milestones.CorrectProtocol
+public import ConsensusLean.Milestones.Guard
 public import ConsensusLean.Milestones.Leaders
 public import ConsensusLean.Milestones.OnRuns
+public import ConsensusLean.Milestones.Profile
+public import ConsensusLean.Milestones.Progress
 public import ConsensusLean.Milestones.Review
 public import ConsensusLean.Milestones.Served
+public import ConsensusLean.Milestones.Shape.Chains
+public import ConsensusLean.Milestones.Shape.Claims
+public import ConsensusLean.Milestones.Shape.Compile
+public import ConsensusLean.Milestones.Shape.Obligations
+public import ConsensusLean.Milestones.Shape.ProgressFit
+public import ConsensusLean.Milestones.Shape.Run
+public import ConsensusLean.Milestones.Shape.Shape
+public import ConsensusLean.Milestones.SysOf
+public import ConsensusLean.Milestones.System
 public import ConsensusLean.Proofs.Behaviour.Main
 public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Awake
@@ -1814,7 +1828,6 @@ public import ConsensusLean.Spec.Correct
 public import ConsensusLean.Spec.Dynamic.Correct
 public import ConsensusLean.Spec.Dynamic.Set
 public import ConsensusLean.Spec.Model.Conditions
-public import ConsensusLean.Spec.Model.Guard
 public import ConsensusLean.Spec.Model.Leaders
 public import ConsensusLean.Spec.Model.Objects
 public import ConsensusLean.Spec.Model.Protocol
@@ -1824,15 +1837,7 @@ public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Spec.Problem.Activity
 public import ConsensusLean.Spec.Problem.Basic
 public import ConsensusLean.Spec.Problem.Network
-public import ConsensusLean.Spec.Problem.Profile
 public import ConsensusLean.Spec.Problem.Properties
 public import ConsensusLean.Spec.Problem.Regimes
-public import ConsensusLean.Spec.Shape.Chains
-public import ConsensusLean.Spec.Shape.Claims
-public import ConsensusLean.Spec.Shape.Compile
-public import ConsensusLean.Spec.Shape.Obligations
-public import ConsensusLean.Spec.Shape.ProgressFit
-public import ConsensusLean.Spec.Shape.Run
-public import ConsensusLean.Spec.Shape.Shape
 
 set_option linter.style.longFile 0  -- generated import-only root: length grows with the library
