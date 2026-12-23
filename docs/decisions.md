@@ -454,11 +454,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The proofs of the
   healthy claims take the facts about the quorum rule (`HealthyFacts`) and `CommitteeHalfFit` (βK ≤ ½); a fixed
   validator set derives the facts from β ≤ ⅓. Population thresholds serve population claims; committee bounds serve committee-counted claims.
-- **Faults of a changing set are charged while a table is in use** (`TableRule/Statement`). A table is charged with
-  the validators faulty at the moment an honest node is the first to accept a block that it tests, and at no other
-  moment. A charge at the end of the run would count every validator that ever exited, because every honest node once
+- **Faults of a changing set are charged while the set is in use** (`FaultsBelow` in `Spec/Dynamic/Correct`). A set, for
+  Goldilocks a table of requests, is charged with the validators faulty at the moment an honest node is the first to take
+  a step that it decides, here to accept a block that the table tests, and at no other moment. A charge at the end of the run would count every validator that ever exited, because every honest node once
   had the genesis table at its head.
-- **Weak subjectivity is a premise next to the changing-set statement** (`TableRule/Checkpoint`), for one public period
+- **Weak subjectivity is a premise next to the changing-set statement** (`Milestones/TableRule/Checkpoint`), for one public period
   `W`; the execution model and the static statement do not mention it. It says that the finalized block of a node that
   is the first to accept a block is not strictly behind what an honest node had finalized `W` earlier. With less than
   `β` of faults in the active set, and in what left it less than `W` ago, it implies the bound above
@@ -930,9 +930,10 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 
 ## Trusted surface and Challenge scope
 
-- **Challenge declares six statements**: the headlines `GoldilocksCorrect` and `EpbsCorrect` with a fixed validator set,
-  `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, and the obligations endpoint
-  `MeetsObligations` as a supplement. Every closed
+- **Challenge declares eight statements**: the headlines `GoldilocksCorrect` and `EpbsCorrect` with a fixed validator set,
+  `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, the obligations endpoint
+  `MeetsObligations` as a supplement, and in a last section of their own `GoldilocksDynamicCorrect` and
+  `EpbsDynamicCorrect`, for a validator set that changes. Every closed
   `Prop` of a module in `milestone_statements_modules` is a root, and there is no other.
   The review statements of `Milestones/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
   `LogFaithful`, `HeldIffServed`) are proved in `Solution` and pinned by `ConsensusLeanTest/ReviewAxioms`, but are not
@@ -973,10 +974,20 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   regime guarantees come from `MeetsObligations` and `Review.ObligationsSufficient`; the guarantees on every run are
   proved from the rules of a run (`Proofs/Always`). The headline states correctness and optimality in one place, so a
   reader need not compose statements.
-- **The dynasty headlines are proved, not certified.** Static correctness stands on its own: no static module, and not
-  `Solution`, may import a dynasty module (`[[independence]]` in `scripts/boundaries.toml`). The dynasty statements read
-  the property table `RunTable` (`Instances/Goldilocks/TableRule/RunTable`), which the static statements do not use;
-  `RunTable.of_groups` derives it from `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
+- **The statements about a changing validator set name no Goldilocks node.** `Spec/Dynamic/Correct` reads a protocol only
+  through a `SetView`: the steps that it takes by counting finality votes, and the sets that decide each step. The steps
+  are needed. A view of the sets alone cannot say when a set was last used, so a validator that has exited would be
+  charged forever. With blocks as steps, the healthy assumption is the one of the older, Goldilocks-specific statement
+  (`Milestones/TableRule/Statement`), and Lean proves the two equivalent (`Lemmas/TableRule/View`).
+- **Three facts about blocks are proved but not certified**, because the generic statement knows no blocks and no
+  guarantee about the ledgers needs them: an honest proposer includes only requests that it received; a final read
+  contains every transaction of the finalized blocks and, in Goldilocks, nothing else; and no block takes a change of the
+  set back. The older headlines `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect` state them.
+- **Static correctness stands on its own.** No static module may import a module about a changing set
+  (`[[independence]]` in `scripts/boundaries.toml`), and `Challenge` states the two kinds in separate sections. `Solution`
+  imports both, because it proves every certified statement. The older dynasty statements read the property table
+  `RunTable` (`Milestones/TableRule/RunTable`), which no certified statement uses; `RunTable.of_groups` derives it from
+  `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
   carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Spec/Model/Guard`),
@@ -1007,9 +1018,9 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   modules with characterising lemmas would be a large diff for no gain in review surface.
 - **Protocol instance files are trusted.** Every protocol instance's `Spec`, `Statements` and `AsChainShape.lean`
   are in `trusted_paths`, and their layers are `protected`, so check-boundaries.py requires them to be covered.
-  The instances are Goldilocks and EpbsGoldilocks. The statement about changing validator
-  sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way but not certified, and no
-  static layer imports it.
+  The instances are Goldilocks and EpbsGoldilocks. The statements about changing
+  validator sets (`Spec/Dynamic`, `Instances/Goldilocks/{TableRule,DynastyRule}` and
+  `Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}`) are protected the same way, and no static layer imports them.
 - **Slow messages are protocol-neutral.** The generic model has one delay bound and one class of messages that may
   arrive late (`Protocol.slow`), which a protocol fills with any message kind. With the default, a protocol has none.
 - **The Shape examples are not on the trusted surface.** `ConsensusLean/Examples/Shape/{Bft,Streamlet,Tendermint}`

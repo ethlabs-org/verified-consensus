@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
 
 @[expose] public section
 
@@ -22,5 +24,15 @@ theorem Consensus.cutShort : Consensus.CutShort := sorry
 /-! ## Supplement: the blocks of Goldilocks -/
 
 theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations := sorry
+
+/-! ## Both stay correct while the validator set changes
+
+A reader of the fixed validator set can stop here: nothing above reads these two statements or a
+file that belongs to them. -/
+
+theorem Consensus.Goldilocks.goldilocksDynamicCorrect :
+    Consensus.Goldilocks.GoldilocksDynamicCorrect := sorry
+theorem Consensus.EpbsGoldilocks.epbsDynamicCorrect :
+    Consensus.EpbsGoldilocks.EpbsDynamicCorrect := sorry
 
 end

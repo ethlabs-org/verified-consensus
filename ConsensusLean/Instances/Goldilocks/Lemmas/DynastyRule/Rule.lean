@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
+public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 public section

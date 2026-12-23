@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
-public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable

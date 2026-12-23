@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
+public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 import ConsensusLean.Lemmas.Model.Mempool
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith

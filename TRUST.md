@@ -38,7 +38,7 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,ToMathlib}`, each as `X.lean` and `X/**`, and `ConsensusLean/ProtocolBlocks/Spec/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Instances/Goldilocks/TableRule/**` and `ConsensusLean/Instances/Goldilocks/DynastyRule/**` and `ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a TableRule or DynastyRule layer. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Spec/Dynamic/**`, `ConsensusLean/Instances/Goldilocks/{TableRule,DynastyRule}/**` and `ConsensusLean/Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static module imports one of the files for changing validator sets. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
@@ -50,7 +50,7 @@ the EpbsGoldilocks statements that are not certified (`ConsensusLean/Instances/E
 claims, which are best effort, and proved statements that use the system-level definition; and
 `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
 
-Challenge certifies six statements, the closed statements of the `milestone_statements_modules`:
+Challenge certifies eight statements, the closed statements of the `milestone_statements_modules`:
 
 - Goldilocks with a fixed validator set (`Instances/Goldilocks/Statements/Obligations.lean`): the headline
   `GoldilocksCorrect`, its regimes `GoldilocksRegimesOccur`, and the obligations endpoint `MeetsObligations`, all at every
@@ -62,11 +62,21 @@ Challenge certifies six statements, the closed statements of the `milestone_stat
   beacon blocks alone and promises nothing about payloads: it holds even if every payload is withheld. Its import closure is
   `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the ePBS Spec, all protected.
 - `CutShort` (`Spec/Correct.lean`), for every protocol.
+- Both protocols while the validator set changes by dynasties: `GoldilocksDynamicCorrect`
+  (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
+  (`Instances/EpbsGoldilocks/DynastyCorrect.lean`). They use the generic guarantees of `Spec/Dynamic/Correct.lean`, which
+  read a protocol only through the validator sets that it shows (`SetView`). Lean cannot check that a protocol shows its
+  sets truthfully, so a reader checks the one view that both protocols use, `Instances/Goldilocks/TableRule/View.lean`.
+  Of the ePBS statement, only the healthy guarantees and the examples of changes need `3 * ep.fgSlots ≤ ep.timeout`.
 
-The headlines with dynasties, `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) and
-`EpbsDynastyCorrect` (`Instances/EpbsGoldilocks/DynastyHost.lean`), are proved in the library but not certified: check.sh
-step 3b gates their axioms. A reviewer of static Goldilocks or ePBS reads none of the dynasty files, and no static module,
-nor `Solution`, may import them.
+A reviewer of a fixed validator set reads none of the files for changing sets, and no static module may import them. Only
+`Solution`, which collects the proofs of all certified statements, imports both kinds. The text of the two statements
+about a changing set has been reviewed by Claude models only; the fixed-set statements also by a model of another
+vendor.
+
+An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, is written around a Goldilocks
+node and says a few things more about blocks. It lies in the untrusted `Milestones` folders of the two instances and is
+proved but not certified: check.sh step 3b gates its axioms.
 
 **`MeetsObligations` alone does not say that Goldilocks is correct.** That a protocol meeting the obligations is correct, in
 the older system-level sense of `CorrectProtocol`, is the generic statement `ObligationsSufficient`, which is proved and
@@ -92,10 +102,10 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,RunTable,
-   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and
-   for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`. The Goldilocks files read only the static files of step 1;
-   `DynastyHost.lean` reads the static files of steps 1 and 2 and the Goldilocks dynasty files above.
+3. Changing validator sets (certified; skip this step if you need only a fixed set): `Spec/Dynamic/{Set,Correct}`,
+   then `Instances/Goldilocks/TableRule/{Spec,Node,View,Host}` and `Instances/Goldilocks/DynastyRule/{Spec,Dynamic}`, and
+   for ePBS `Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}`. The Goldilocks files read, besides each other, only
+   trusted files and the static files of step 1; the ePBS files also read the static files of step 2.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
 `dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
@@ -125,7 +135,7 @@ change; the comparator cannot replace that reading.
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |
 | Wrong statements proved | review pins (6), comparator config (9), comparator (11) | The review statements are alpha-equal to their source theorems with exact axiom lists; `Solution` proves exactly the statements of `Challenge`, built from Spec alone, with identical reachable constants in both exports. |
 | Layering | `check-boundaries.py` (2) | The import matrix of `scripts/boundaries.toml`, its exceptions and the static reuse API (`[[reuse]]`: exact untrusted, unprotected static modules, per area, and the dynasty module prefixes that may import them; every consumer prefix lies under an `[[independence]]` exclude prefix and no listed module under one); the trusted closure contains only trusted modules. |
-| Static independence | `check-boundaries.py` (2) | Whatever the matrix, its exceptions and the static reuse API allow, the whole import closure of every `ConsensusLean` module outside the dynasty families, of the trusted layers and of `Solution` holds no dynasty module; that of the static Goldilocks surface and of the trusted layers holds no `Instances/EpbsGoldilocks` module either. The families are the `exclude` list of the entry "static" in `scripts/boundaries.toml`; a new directory needs no entry to be checked. A new module that is about dynasties but imports no listed family is not recognised as one. |
+| Static independence | `check-boundaries.py` (2) | Whatever the matrix, its exceptions and the static reuse API allow, the whole import closure of every `ConsensusLean` module outside the dynasty families and of the trusted layers holds no dynasty module (`Solution` is no library module: it collects the certified theorems of both kinds); that of the static Goldilocks surface and of the trusted layers holds no `Instances/EpbsGoldilocks` module either. The families are the `exclude` list of the entry "static" in `scripts/boundaries.toml`; a new directory needs no entry to be checked. A new module that is about dynasties but imports no listed family is not recognised as one. |
 | Cited names | docs (12) | Every `Consensus.…` name in the pages of `doc_name_files` (`scripts/boundaries.toml`: the roadmap and the mapping pages) exists; the trusted-file list of `docs/definition.md` is complete. |
 | Unrecorded trusted change | `review-boundary.sh` | Every non-merge commit touching a trusted path carries its `Trusted-surface:` line. |
 
@@ -166,9 +176,9 @@ service (including forwarded adversarial objects and persistent transaction inbo
 restart/tick/delivery event order and restarts at wakes.
 A node discards an arriving object if any signature in it is by a key not selected for its role (`Run.accepts`). No
 statement covers a deployment in which this check can fail.
-Unforgeable signatures and collision resistance are not assumed by the five certified statements about single runs: each guarantee
+Unforgeable signatures and collision resistance are not assumed by the certified statements about single runs, those about a changing validator set included: each guarantee
 names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it. The endpoint `MeetsObligations`
-and the statements with dynasties, which are proved but not certified, are about runs without a forged signature.
+is about runs without a forged signature.
 
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
 honest equals one that signer released earlier, with the same attachments in the same order, or it is a forgery

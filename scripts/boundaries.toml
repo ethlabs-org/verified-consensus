@@ -553,6 +553,15 @@ trusted = true
 about = "generic definitions and contract; no block format"
 
 [[layer]]
+name = "Spec.Dynamic"
+prefixes = ["ConsensusLean.Spec.Dynamic"]
+expose = true
+protected = true
+surface = "dynasties"
+allow = ["Spec"]
+about = "what a correct protocol guarantees while its validator set changes; no fixed-set module imports it"
+
+[[layer]]
 name = "ProtocolBlocks.Spec"
 prefixes = ["ConsensusLean.ProtocolBlocks.Spec"]
 expose = true
@@ -1441,8 +1450,9 @@ prefixes = ["Solution"]
 expose = true
 allow = ["Instances.Goldilocks.Proofs.ACBase", "Instances.Goldilocks.Proofs.Regimes",
          "Instances.Goldilocks.Proofs.Growing.Obligations", "Instances.EpbsGoldilocks.Proofs.Correct",
-         "Instances.EpbsGoldilocks.Proofs.LocalReadPoint"]
-about = "comparator solution: the review statements, the Goldilocks obligations endpoint and headlines (through its Main) and the ePBS headline (through Proofs.Correct.Main)"
+         "Instances.EpbsGoldilocks.Proofs.LocalReadPoint", "Instances.Goldilocks.Proofs.DynastyRule",
+         "Instances.EpbsGoldilocks.Proofs.Dynasty"]
+about = "comparator solution: the review statements, the headlines with dynasties, the Goldilocks obligations endpoint and headlines (through its Main) and the ePBS headline (through Proofs.Correct.Main)"
 
 [[layer]]
 name = "Test"
@@ -1490,8 +1500,8 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.TableRule"]
 expose = true
 protected = true
 surface = "dynasties"
-allow = ["Instances.Goldilocks.AsChainShape"]
-about = "changing validator sets: mechanisms, the statement on one run, weak subjectivity, the Goldilocks host"
+allow = ["Spec.Dynamic", "Instances.Goldilocks.Spec.Engine"]
+about = "changing validator sets: mechanisms, the chains of a Goldilocks node, the sets it shows, the Goldilocks host"
 
 [[layer]]
 name = "Instances.Goldilocks.DynastyRule"
@@ -1502,17 +1512,33 @@ surface = "dynasties"
 allow = ["Instances.Goldilocks.Statements.Obligations", "Instances.Goldilocks.TableRule"]
 about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
 
+# The older statements about a changing validator set, written around a Goldilocks node: proved and pinned by the
+# tests, not certified, not trusted. The certified ones follow from their split form (Lemmas/TableRule/{Split,View}).
+[[layer]]
+name = "Instances.Goldilocks.Milestones.TableRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.TableRule"]
+expose = true
+allow = ["Instances.Goldilocks.TableRule"]
+about = "untrusted milestone layer: the older statement for any mechanism, its property table, weak subjectivity"
+
+[[layer]]
+name = "Instances.Goldilocks.Milestones.DynastyRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule"]
+expose = true
+allow = ["Instances.Goldilocks.DynastyRule", "Instances.Goldilocks.Milestones.TableRule"]
+about = "untrusted milestone layer: the older headline of Goldilocks with dynasties"
+
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.TableRule"]
-allow = ["Lemmas", "ProtocolBlocks.Lemmas.FGChain", "Instances.Goldilocks.TableRule"]
+allow = ["Lemmas", "ProtocolBlocks.Lemmas.FGChain", "Instances.Goldilocks.Milestones.TableRule"]
 about = "proofs about every mechanism"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
 allow = ["Proofs.RegimesRealizable", "Instances.Goldilocks.Lemmas.Growing",
-         "Instances.Goldilocks.DynastyRule", "Instances.Goldilocks.Lemmas.TableRule"]
+         "Instances.Goldilocks.Milestones.DynastyRule", "Instances.Goldilocks.Lemmas.TableRule"]
 about = "proofs about dynasties, and about the Goldilocks node that counts with them"
 
 [[layer]]
@@ -1522,19 +1548,36 @@ allow = ["Instances.Goldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.Dyna
 about = "Goldilocks with dynasties is correct"
 
 [[layer]]
-name = "Instances.EpbsGoldilocks.DynastyHost"
-prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.DynastyHost"]
+name = "Instances.EpbsGoldilocks.TableHost"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.TableHost"]
 expose = true
 protected = true
 surface = "epbs-dynasties"
-allow = ["Instances.EpbsGoldilocks.Statements", "Instances.Goldilocks.DynastyRule"]
-about = "the ePBS host and the headline of ePBS with dynasties"
+allow = ["Instances.EpbsGoldilocks.Spec", "Instances.Goldilocks.TableRule"]
+about = "where the ePBS state holds its Goldilocks node, for every mechanism"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.DynastyCorrect"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect"]
+expose = true
+protected = true
+surface = "epbs-dynasties"
+allow = ["Instances.EpbsGoldilocks.Statements", "Instances.EpbsGoldilocks.TableHost",
+         "Instances.Goldilocks.DynastyRule"]
+about = "the headline of ePBS with dynasties"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.Milestones.Dynasty"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty"]
+expose = true
+allow = ["Instances.EpbsGoldilocks.DynastyCorrect", "Instances.Goldilocks.Milestones.DynastyRule"]
+about = "untrusted milestone layer: the older headline of ePBS with dynasties"
 
 [[layer]]
 name = "Instances.EpbsGoldilocks.Lemmas.Dynasty"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty"]
 allow = ["Instances.EpbsGoldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.DynastyRule",
-         "Instances.EpbsGoldilocks.DynastyHost"]
+         "Instances.EpbsGoldilocks.Milestones.Dynasty"]
 about = "proofs about the ePBS node that counts with dynasties"
 
 [[layer]]
@@ -1559,19 +1602,24 @@ about = "ePBS with dynasties is correct"
 # whatever the layer matrix, the exceptions and the reuse entries allow, holds no module under an `exclude` prefix.
 # This entry names the dynasty families, once. Every other library module is static (`outside`), so a new directory is
 # checked from its first commit, and a new directory that imports a family fails until it is listed here. Both static
-# surfaces, the trusted layers and Solution are roots by name too: a family that covered one of their modules would
-# fail, not hide it. The excludes also fix the [[reuse]] sides (above). Remove a family when its last module goes.
+# surfaces and the trusted layers are roots by name too: a family that covered one of their modules would fail, not
+# hide it. Solution is no root: it only collects the certified theorems, those about a changing set included. The
+# excludes also fix the [[reuse]] sides (above). Remove a family when its last module goes.
 [[independence]]
 name = "static"
 outside = true
 surfaces = ["goldilocks", "epbs"]
 trusted = true
-modules = ["Solution"]
-exclude = ["ConsensusLean.Instances.EpbsGoldilocks.DynastyHost",
+exclude = ["ConsensusLean.Spec.Dynamic",
+           "ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect",
+           "ConsensusLean.Instances.EpbsGoldilocks.TableHost",
+           "ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty",
            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty",
            "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty",
            "ConsensusLean.Instances.Goldilocks.TableRule",
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
+           "ConsensusLean.Instances.Goldilocks.Milestones.TableRule",
+           "ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
@@ -1597,7 +1645,9 @@ solution_module = "Solution"
 statements_module = "ConsensusLean.Milestones.Review"
 milestone_statements_modules = ["ConsensusLean.Spec.Correct",
                                 "ConsensusLean.Instances.Goldilocks.Statements.Obligations",
-                                "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
+                                "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct",
+                                "ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic",
+                                "ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect"]
 extra_build_targets = ["ConsensusLeanTest",
                         "Solution",
                         "CheckFixtures",
@@ -1644,7 +1694,8 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements",
                   "ConsensusLean/Instances/Goldilocks/TableRule",
                   "ConsensusLean/Instances/Goldilocks/DynastyRule",
-                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean"]
+                  "ConsensusLean/Instances/EpbsGoldilocks/TableHost.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean"]
 # The statement and spec files: the trusted_paths entries whose content defines what is proved. Every commit that
 # changes one carries a line `Fidelity read-back: PASS` (scripts/review-boundary.sh, united with the list at the
 # base). The rest of trusted_paths (Init, Core, ToMathlib, comparator.json, toolchain, manifest, review pins) needs
@@ -1667,7 +1718,8 @@ readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements",
                   "ConsensusLean/Instances/Goldilocks/TableRule",
                   "ConsensusLean/Instances/Goldilocks/DynastyRule",
-                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean"]
+                  "ConsensusLean/Instances/EpbsGoldilocks/TableHost.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean"]
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]

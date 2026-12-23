@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
+public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 
 @[expose] public section
 
@@ -8,17 +8,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 
 namespace Consensus.EpbsGoldilocks
 open Model Goldilocks.TableRule Goldilocks.DynastyRule
-
-/-- The state of `epbsFamily ep` holds the node in its field `node`, with the clock `time`. -/
-noncomputable def epbsHost (ep : EpbsParams) (pub : Public) (hn : 1 ≤ pub.n) :
-    Host (epbsFamily ep) pub where
-  P := (clock ep pub hn).toParams
-  A := epbsAC (clock ep pub hn)
-  node (st : Family.Local ep pub) := st.node
-  now (st : Family.Local ep pub) := st.time
-
-/-- The parameters `ep`, counting finality with dynasties. -/
-def withDynasties (ep : EpbsParams) : EpbsParams := { ep with quorum := dynasty.quorum }
 
 /-- **ePBS Goldilocks with dynasties is correct.** For every parameter set, at the leaders and
 numbers of static ePBS and the public deadline of dynasties:

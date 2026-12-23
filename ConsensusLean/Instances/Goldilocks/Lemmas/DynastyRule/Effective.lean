@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
+public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring

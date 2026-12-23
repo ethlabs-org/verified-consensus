@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
+public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
 
 @[expose] public section
 
@@ -37,11 +37,6 @@ def Counts.rotate (T : Counts) (σ σ' : ChainState n) : Counts :=
 
 /-- **Dynasties.** -/
 def dynasty : Mechanism := ⟨Counts, ⟨0, 0, 0, 0⟩, Counts.rotate, fun T => [T.previous, T.current]⟩
-
-/-- The public deadline of dynasties, in message delays: three handoffs of four final latencies
-each, however many requests wait. -/
-def deadline (K : Advert) (i : K.Idx) (_waiting : Nat) : Nat :=
-  3 * (4 * (K.params.latency .final i + 1))
 
 end Consensus.Goldilocks.DynastyRule
 end

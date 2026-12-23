@@ -131,12 +131,13 @@ theorem Consensus.Goldilocks.Healing.Growing.cacheAcceptance :
     Consensus.Goldilocks.Healing.Growing.CacheAcceptance :=
   Consensus.Goldilocks.Healing.Growing.cache_acceptance
 
-/-- Goldilocks with a changing validator set is correct. -/
+/-- Goldilocks with a changing validator set is correct: the older form, with facts about blocks
+(the certified one is pinned by `ConsensusLeanTest/ReviewAxioms`). -/
 theorem Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect_statement :
     Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect :=
   Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
 
-/-- ePBS Goldilocks with a changing validator set is correct. -/
+/-- ePBS Goldilocks with a changing validator set is correct: the older form. -/
 theorem Consensus.EpbsGoldilocks.epbsDynastyCorrect_statement :
     Consensus.EpbsGoldilocks.EpbsDynastyCorrect :=
   Consensus.EpbsGoldilocks.epbsDynastyCorrect

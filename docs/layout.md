@@ -126,19 +126,21 @@ Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for
 
 ## Changing validator sets
 
-**These results are proved, not certified:** no statement in `Challenge.lean` mentions them. Nothing above needs these
-folders. The first three are protected all the same: a change to them needs the commit lines and the snapshot of a
-protected file.
+The last two statements of `Challenge.lean` are about this case, and nothing above needs these folders. The files of
+the first five rows are protected: a change to them needs the commit lines and the snapshot of a protected file.
 
-| Folder under `ConsensusLean/Instances/` | What it is for |
+| Folder under `ConsensusLean/` | What it is for |
 |---|---|
-| `Goldilocks/TableRule` | What it means to be correct while the validator set changes, for any way of changing it. Shared by both protocols. |
-| `Goldilocks/DynastyRule` | The one way of changing it defined so far, dynasties, and the Goldilocks headline |
-| `EpbsGoldilocks/DynastyHost.lean` | The ePBS headline with dynasties |
-| `Goldilocks/Lemmas/{TableRule,DynastyRule}`, `Goldilocks/Proofs/DynastyRule` | The Goldilocks proofs |
-| `EpbsGoldilocks/Lemmas/Dynasty`, `EpbsGoldilocks/Proofs/Dynasty` | The ePBS proofs |
+| `Spec/Dynamic` | What a correct protocol guarantees while its validator set changes. Names no protocol and no finality gadget: a protocol shows its validator sets through a `SetView`. |
+| `Instances/Goldilocks/TableRule` | Ways of changing the set of a protocol that holds a Goldilocks node, where the node is in the state, and the sets it shows. Shared by both protocols. |
+| `Instances/Goldilocks/DynastyRule` | The one way of changing it defined so far, dynasties, and the certified Goldilocks statement (`Dynamic.lean`) |
+| `Instances/EpbsGoldilocks/TableHost.lean` | Where the ePBS state holds its node |
+| `Instances/EpbsGoldilocks/DynastyCorrect.lean` | The certified ePBS statement |
+| `Instances/Goldilocks/Milestones/{TableRule,DynastyRule}`, `Instances/EpbsGoldilocks/Milestones/Dynasty` | The older statements, written around a Goldilocks node, and weak subjectivity. Proved, not certified, not trusted. |
+| `Instances/Goldilocks/Lemmas/{TableRule,DynastyRule}`, `Instances/Goldilocks/Proofs/DynastyRule` | The Goldilocks proofs |
+| `Instances/EpbsGoldilocks/Lemmas/Dynasty`, `Instances/EpbsGoldilocks/Proofs/Dynasty` | The ePBS proofs |
 
 These folders may import the fixed-set ones, never the other way round, not even through another module. The entry
 `static` under `[[independence]]` in `boundaries.toml` lists them, and every other library module is checked against
-that list. So a new folder that imports one of them fails the check until it is added there. The tests and the witness
-library are exempt.
+that list. So a new folder that imports one of them fails the check until it is added there. The tests, the witness
+library and `Solution.lean`, which collects the proofs of all certified statements, are exempt.

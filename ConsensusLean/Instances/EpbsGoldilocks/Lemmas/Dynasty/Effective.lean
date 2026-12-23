@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
+public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.FinalWindows

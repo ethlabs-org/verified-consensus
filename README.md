@@ -68,17 +68,18 @@ The definition also rules out vacuous protocols: a protocol that never sends any
 | Goldilocks' timing constants (catch-up, healing time, latency) | `goldilocksContract` in [`Instances/Goldilocks/Statements/Obligations.lean`](ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean) |
 | the proofs | `ConsensusLean/Lemmas/`, `ConsensusLean/Proofs/`, `ConsensusLean/Instances/Goldilocks/Proofs/` |
 
-The certified result is six Lean statements, listed in [`Challenge.lean`](Challenge.lean):
+The certified result is eight Lean statements, listed in [`Challenge.lean`](Challenge.lean):
 
 - `goldilocksCorrect`: Goldilocks is correct with a fixed validator set, at every vote binding;
 - `epbsCorrect`: so is ePBS Goldilocks when it counts finality votes with the stock two-thirds rule. Its guarantees on every run and in the sleepy regime hold at any timeout, the healthy ones if the timeout is at least three times the number of FG slots. Its liveness guarantee is about transactions submitted to honest, awake nodes; beacon blocks alone provide it, and it promises nothing about payloads;
 - `regimesOccur`, one for each: the conditions these guarantees assume can really occur, so the guarantees are not empty;
 - `cutShort`: a run cut short is a run with the same reads, so if a signature is forged or a hash collision seen only later, the guarantees can still be applied to the part before it;
-- `meetsObligations`: the blocks of Goldilocks meet the conditions of the generic theorem, including the outage and sleepy claims. By itself this does not say that Goldilocks is correct. That step, in the older system-level sense of `CorrectProtocol`, is the generic theorem `ObligationsSufficient` ([`Milestones/Review.lean`](ConsensusLean/Milestones/Review.lean)), which is proved and pinned but not certified. `goldilocksCorrect` states correctness directly, so its reader needs to check neither.
+- `meetsObligations`: the blocks of Goldilocks meet the conditions of the generic theorem, including the outage and sleepy claims. By itself this does not say that Goldilocks is correct. That step, in the older system-level sense of `CorrectProtocol`, is the generic theorem `ObligationsSufficient` ([`Milestones/Review.lean`](ConsensusLean/Milestones/Review.lean)), which is proved and pinned but not certified. `goldilocksCorrect` states correctness directly, so its reader needs to check neither;
+- `goldilocksDynamicCorrect` and `epbsDynamicCorrect`: both protocols stay correct while the validator set changes by dynasties. Faults and accountability are then counted by weight, and every deposit and exit takes effect by a public deadline. If you care only about a fixed validator set, you can stop before these two: nothing else reads them or their files.
 
 [`Solution.lean`](Solution.lean) proves them, and [`comparator.json`](comparator.json) tells Lean's comparator to check that it proves exactly these statements, using only Lean's three standard axioms.
 
-The library also proves, outside this list, that both protocols stay correct while the validator set changes by dynasties, and that every request takes effect by a public deadline: `GoldilocksDynastyCorrect` ([`DynastyRule/Headline.lean`](ConsensusLean/Instances/Goldilocks/DynastyRule/Headline.lean)) and `EpbsDynastyCorrect` ([`DynastyHost.lean`](ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean)).
+The statements about a changing validator set are written in terms of the validator sets that a protocol shows ([`Spec/Dynamic/Correct.lean`](ConsensusLean/Spec/Dynamic/Correct.lean)), not of how it reaches finality. The library also proves an older form of them for a protocol that holds a Goldilocks node, with a few facts about blocks that the certified form does not state ([`DynastyRule/Headline.lean`](ConsensusLean/Instances/Goldilocks/Milestones/DynastyRule/Headline.lean)). That form is not certified.
 
 ## What you must trust, and how to check it
 
