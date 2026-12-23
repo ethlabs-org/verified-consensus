@@ -161,66 +161,26 @@ theorem proposal_duty_forward_origin (v : V)
         (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
         (encodeTxs nd.st.2) .proposal).2 ∧
       q = ((shapeOf S hn nd).now, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) := by
-  have hact2 := act_propose_snd S hn nd s hs
-  have hact1 := shapeOf_act_propose S hn nd.st s hs
-  erw [Model.Run.dutyStep_send] at hq
-  split at hq
-  · rename_i hselected
-    change rho.ownKey v ∈ rho.sel (.proposer s) at hselected
-    have hp : Proposes (P := (S.params (Model.pubOf E) hn).toParams)
+  by_cases hmem : rho.ownKey v ∈ rho.sel (.proposer s)
+  · have hp : Proposes (P := (S.params (Model.pubOf E) hn).toParams)
         (runProposer S rho hn) (rho.ownKey v) (shapeOf S hn nd).now := by
       rw [hst, proposes_iff S hn _ _ s hs]
-      exact (Finset.mem_singleton.mp (hsel ▸ hselected)).symm
-    generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) = a
-      at hact1 hact2 hq
-    dsimp only at hq
-    change a.1.1 hn = (propose (shapeOf S hn nd) s).1 at hact1
-    simp only [propose_eq] at hact1 hact2
-    simp only [Node.tickStep, hp, ite_true]
-    rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
-    · simp only [hr] at hact1 hact2
-      erw [hact2] at hq
-      simp only [Option.map_none, Option.toList_none] at hq
-      rw (config := {transparency := .default}) [Model.Run.signedSends_eq] at hq
-      split at hq
-      all_goals
-        change q ∈ (a.1.1 hn).forwards at hq
-        rw [hact1] at hq
-        exact Or.inl hq
-    · simp only [hr] at hact1 hact2
-      erw [hact2] at hq
-      have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-          .proposer s := rfl
-      simp only [Option.map, Option.toList_some] at hq
-      erw [signedCandidate_of_default_mem S rho v (.propose s hs) _ (fun mc hmc => by
-        rw [List.mem_singleton.mp hmc]
-        exact propose_candidateRole_item S s hs _)] at hq
-      simp only [hrole, hselected, ↓reduceIte] at hq
-      dsimp only [List.map] at hq
-      unfold Model.releaseAll at hq
-      split at hq
-      · change q ∈ (recordOwn (a.1.1 hn) _ _).forwards at hq
-        rw [hact1] at hq
-        replace hq := Eq.mp (congrArg (fun st => q ∈ st.forwards)
-          (AsChainShape.recordOwn_eq (sp := S.params (Model.pubOf E) hn)
-            (binding := S.vote) _ _ _)) hq
-        simp only [decodeInfo_encodeInfo] at hq
-        erw [rootOf_digests_item] at hq
-        dsimp only at hq
-        have hb := blockOf_eq_mkBlock S rho hn (rho.ownKey v)
-          (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
-          (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p s hslot
-        erw [hb] at hq
-        rcases apply_forward_origin (sp := S.params (Model.pubOf E) hn)
-            _ _ _ q hq with hq | ⟨B, parent, hB, hq⟩
-        · exact Or.inl hq
-        · refine Or.inr ⟨B, parent, ?_, hq⟩
-          simp only [Node.proposeBlock]
-          exact List.mem_cons_of_mem _ (by simpa only [hself] using hB)
-      · change q ∈ (a.1.1 hn).forwards at hq
-        rw [hact1] at hq
-        exact Or.inl hq
-  · exact Or.inl hq
+      exact (Finset.mem_singleton.mp (hsel ▸ hmem)).symm
+    have hf : (propose (shapeOf S hn nd) s).1.forwards = (shapeOf S hn nd).forwards := by
+      rw [propose_eq]; dsimp only; split <;> rfl
+    rcases dutyStep_propose_cases S rho hn v nd s hs hmem hslot with
+      ⟨-, hS, -⟩ | ⟨d, p, hr, -, hS⟩ <;> rw [hS] at hq
+    · exact Or.inl (hf ▸ hq)
+    · rcases apply_forward_origin (sp := S.params (Model.pubOf E) hn) (binding := S.vote)
+        _ _ _ q hq with hq | ⟨B, parent, hB, hq⟩
+      · exact Or.inl (hf ▸ hq)
+      · refine Or.inr ⟨B, parent, ?_, hq.trans (by rw [propose_now])⟩
+        simp only [Node.tickStep, hp, ite_true, hr, Node.proposeBlock]
+        exact List.mem_cons_of_mem _ (hself ▸ hB)
+  · erw [Model.Run.dutyStep_send] at hq
+    simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
+      .proposer s from rfl, hmem, ↓reduceIte] at hq
+    exact Or.inl hq
 
 omit [DecidableEq V] in
 /-- A decoded envelope's child is decoded identically inside any enclosing receipt.

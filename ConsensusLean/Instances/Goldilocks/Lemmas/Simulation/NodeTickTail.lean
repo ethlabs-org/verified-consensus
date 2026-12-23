@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -133,53 +132,51 @@ private theorem group_id' {v : V} {i : Nat} {t : Time} {r : CutRec A}
   · exact (mem_groupRecs_fields _ _ _ _ _ _ _ hr).2.2.2
   · cases hr
 
-/-- Every cut with the id of a tick's public group lies in that group. -/
-theorem range_of_id_tick {i l : Nat} {v : V} {t : Time}
-    (he : rho.events[i]? = some (.tick v t)) (hl : (simTrace e rho).event l = Nat.pair i 0) :
-    cutMap e rho i ≤ l ∧ l < cutMap e rho i + (tickGroup e rho i v t).length := by
-  cases hr : (allCuts e rho)[l]? with
-  | none => exact (event_none e rho hr (List.getElem?_eq_some_iff.1 he).1 hl).elim
-  | some r =>
-    rw [simTrace_event, hr, Option.elim_some] at hl
-    obtain ⟨i', ev, he', h1, -, -, hc⟩ := cut_classify e rho hr
-    rcases hc with ⟨hnt, s, hs, -⟩ | ⟨v', t', rfl, hm, hg⟩ | ⟨v', t', rfl, -, hs⟩
-    · rw [hs, Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      rw [he] at he'
-      exact absurd (Option.some.inj he').symm (hnt v t)
-    · rw [group_id' e rho (List.mem_of_getElem? hg), Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      rw [he] at he'
-      obtain ⟨rfl, rfl⟩ := Model.Event.tick.inj (Option.some.inj he')
-      omega
-    · obtain ⟨s, hs1, hid⟩ := tail_id e rho (List.mem_of_getElem? hs)
-      rw [hid, Nat.pair_eq_pair] at hl
-      omega
-
-/-- Every cut with the id of a non-tick event lies in that event's cut range. -/
-theorem range_of_id_other {i s l : Nat}
-    {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
-    (he : rho.events[i]? = some ev) (hnt : ∀ v t, ev ≠ .tick v t)
-    (hl : (simTrace e rho).event l = Nat.pair i s) :
-    cutMap e rho i ≤ l ∧ l < cutMap e rho (i + 1) := by
+/-- A cut with id `Nat.pair i s` of an engine event `i` lies in that event's range; at a tick the
+public group has `s = 0` and the own admissions have `1 ≤ s`. -/
+private theorem range_of_id {i s l : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
+    (he : rho.events[i]? = some ev) (hl : (simTrace e rho).event l = Nat.pair i s) :
+    cutMap e rho i ≤ l ∧ l < cutMap e rho (i + 1) ∧ ∀ v t, ev = .tick v t →
+      (s = 0 ∧ l < cutMap e rho i + (tickGroup e rho i v t).length) ∨
+        (1 ≤ s ∧ cutMap e rho i + (tickGroup e rho i v t).length ≤ l) := by
   cases hr : (allCuts e rho)[l]? with
   | none => exact (event_none e rho hr (List.getElem?_eq_some_iff.1 he).1 hl).elim
   | some r =>
     rw [simTrace_event, hr, Option.elim_some] at hl
     obtain ⟨i', ev', he', h1, h2, -, hc⟩ := cut_classify e rho hr
-    rcases hc with ⟨-, s', hs, -⟩ | ⟨v', t', rfl, -, hg⟩ | ⟨v', t', rfl, -, hs⟩
-    · rw [hs, Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      exact ⟨h1, h2⟩
-    · rw [group_id' e rho (List.mem_of_getElem? hg), Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      rw [he] at he'
-      exact absurd (Option.some.inj he') (hnt v' t')
-    · obtain ⟨s', -, hid⟩ := tail_id e rho (List.mem_of_getElem? hs)
-      rw [hid, Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      rw [he] at he'
-      exact absurd (Option.some.inj he') (hnt v' t')
+    have key : ∀ {s'}, r.event = Nat.pair i' s' → i' = i ∧ s' = s := fun h =>
+      Nat.pair_eq_pair.1 (h.symm.trans hl)
+    rcases hc with ⟨hnt, s', hs, -⟩ | ⟨v', t', rfl, hm, hg⟩ | ⟨v', t', rfl, hm, htl⟩
+    · obtain ⟨rfl, -⟩ := key hs
+      cases he.symm.trans he'
+      exact ⟨h1, h2, fun v t h => absurd h (hnt v t)⟩
+    · obtain ⟨rfl, rfl⟩ := key (group_id' e rho (List.mem_of_getElem? hg))
+      cases he.symm.trans he'
+      refine ⟨h1, h2, ?_⟩
+      rintro _ _ ⟨⟩
+      exact Or.inl ⟨rfl, by omega⟩
+    · obtain ⟨s', hs', hid⟩ := tail_id e rho (List.mem_of_getElem? htl)
+      obtain ⟨rfl, rfl⟩ := key hid
+      cases he.symm.trans he'
+      refine ⟨h1, h2, ?_⟩
+      rintro _ _ ⟨⟩
+      exact Or.inr ⟨hs', by omega⟩
+
+/-- Every cut with the id of a tick's public group lies in that group. -/
+theorem range_of_id_tick {i l : Nat} {v : V} {t : Time}
+    (he : rho.events[i]? = some (.tick v t)) (hl : (simTrace e rho).event l = Nat.pair i 0) :
+    cutMap e rho i ≤ l ∧ l < cutMap e rho i + (tickGroup e rho i v t).length := by
+  obtain ⟨h1, -, h⟩ := range_of_id e rho he hl
+  exact ⟨h1, ((h v t rfl).resolve_right fun h => Nat.not_succ_le_zero 0 h.1).2⟩
+
+/-- Every cut with the id of a non-tick event lies in that event's cut range. -/
+theorem range_of_id_other {i s l : Nat}
+    {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
+    (he : rho.events[i]? = some ev) (_hnt : ∀ v t, ev ≠ .tick v t)
+    (hl : (simTrace e rho).event l = Nat.pair i s) :
+    cutMap e rho i ≤ l ∧ l < cutMap e rho (i + 1) :=
+  let ⟨h1, h2, _⟩ := range_of_id e rho he hl
+  ⟨h1, h2⟩
 
 /-- Every cut with an own-admission id `Nat.pair i s` (`1 ≤ s`) of tick event `i` lies in that
 tick's own admissions. -/
@@ -187,23 +184,7 @@ theorem range_of_id_admit {i s l : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (hs : 1 ≤ s)
     (hl : (simTrace e rho).event l = Nat.pair i s) :
     cutMap e rho i + (tickGroup e rho i v t).length ≤ l ∧ l < cutMap e rho (i + 1) := by
-  cases hr : (allCuts e rho)[l]? with
-  | none => exact (event_none e rho hr (List.getElem?_eq_some_iff.1 he).1 hl).elim
-  | some r =>
-    rw [simTrace_event, hr, Option.elim_some] at hl
-    obtain ⟨i', ev', he', h1, h2, -, hc⟩ := cut_classify e rho hr
-    rcases hc with ⟨hnt, s', hs', -⟩ | ⟨v', t', rfl, -, hg⟩ | ⟨v', t', rfl, hge, htl⟩
-    · rw [hs', Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      rw [he] at he'
-      exact absurd (Option.some.inj he').symm (hnt v t)
-    · rw [group_id' e rho (List.mem_of_getElem? hg), Nat.pair_eq_pair] at hl
-      omega
-    · obtain ⟨s', -, hid⟩ := tail_id e rho (List.mem_of_getElem? htl)
-      rw [hid, Nat.pair_eq_pair] at hl
-      obtain ⟨rfl, -⟩ := hl
-      rw [he] at he'
-      obtain ⟨rfl, rfl⟩ := Model.Event.tick.inj (Option.some.inj he')
-      omega
+  obtain ⟨-, h2, h⟩ := range_of_id e rho he hl
+  exact ⟨((h v t rfl).resolve_left fun h => by omega).2, h2⟩
 
 end Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace

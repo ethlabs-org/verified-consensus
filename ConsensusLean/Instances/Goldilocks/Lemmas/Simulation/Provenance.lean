@@ -3,13 +3,8 @@ public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
-import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Lemmas.Model.Protection
-import ConsensusLean.Lemmas.Model.Constant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.DutyRelease
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineState
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
@@ -114,43 +109,6 @@ private theorem recordOwn_reachable {sp : AC.ACParams}
     · exact h
   · exact h
 
-private theorem fgUpdate_history {sp : AC.ACParams}
-    (st : State sp binding)
-    (release : Fin sp.n → Time → Bool)
-    (hreach : st.node.fg.Reachable (goldilocksNode sp).genesisPayload)
-    (inputs : List (FG.ChainState sp.n)) (hi : FG.EntryInputs sp.toParams.fg inputs)
-    (hr : st.node.record = (FG.Record.run st.self FG.Record.empty inputs).1) :
-    ∃ inputs' : List (FG.ChainState sp.n), FG.EntryInputs sp.toParams.fg inputs' ∧
-      (fgUpdate st release).node.record = (FG.Record.run st.self FG.Record.empty inputs').1 ∧
-      (FG.Record.run st.self FG.Record.empty inputs).2 ⊆
-        (FG.Record.run st.self FG.Record.empty inputs').2 ∧
-      (fgUpdate st release).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
-  simp only [fgUpdate_eq]
-  split
-  · exact ⟨inputs, hi, hr, fun _ h => h, hreach⟩
-  · rename_i C hC
-    split
-    · exact ⟨inputs, hi, hr, fun _ h => h, hreach⟩
-    · rename_i a Λ' ha
-      let σ := st.node.fg.σ (st.node.fg.σ C.root).Th
-      have hsign : st.node.record.createAtt st.self σ = some (a, Λ') := ha
-      have hrun : FG.Record.run st.self FG.Record.empty (inputs ++ [σ]) =
-          (Λ', (FG.Record.run st.self FG.Record.empty inputs).2 ++ [a]) := by
-        rw [Store.run_append, ← hr, hsign]
-      refine ⟨inputs ++ [σ], ?_, ?_, ?_, ?_⟩
-      · intro x hx
-        rcases List.mem_append.mp hx with hx | hx
-        · exact hi x hx
-        · obtain rfl := List.mem_singleton.mp hx
-          exact Store.entry_input hreach _
-      · rw [hrun]
-        split <;> rfl
-      · rw [hrun]
-        exact List.subset_append_left _ _
-      · split
-        · exact hreach.tail (Or.inr ⟨a, rfl⟩)
-        · exact hreach
-
 private theorem process_record {sp : AC.ACParams}
     (st : State sp binding) (o : Wire sp.n binding) (hs : List (Header Info × Nat)) :
     (process st o hs).node.record = st.node.record := by
@@ -179,52 +137,45 @@ private def HasHistory {sp : AC.ACParams}
       st.node.record = (FG.Record.run key FG.Record.empty inputs).1 ∧
       ∀ a, signed a → a ∈ (FG.Record.run key FG.Record.empty inputs).2
 
-private theorem history_recordOwn {sp : AC.ACParams}
-    {key : Fin sp.n}
-    {st : State sp binding} {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
-        (o : Wire sp.n binding)
-    (hs : List (Header Info × Nat)) : HasHistory key (recordOwn st o hs) signed := by
-  obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
-  exact ⟨(recordOwn_self _ _ _).trans hk, recordOwn_reachable _ _ _ hr,
-    ins, hi, (recordOwn_record _ _ _).trans he, hout⟩
+/-- An attestation is the one the FG update signs exactly when `fg_attest` creates it for the source
+that `ac_to_fg` returns. -/
+private theorem fgSigned_iff {sp : AC.ACParams} {st : State sp binding} {a : FG.Att sp.n} :
+    fgSigned st = some a ↔ ∃ C Λ', (Node.acToFG st.node st.now).2.2 = some C ∧
+      (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
+        st.self C = some (a, Λ') := by
+  rw [fgSigned_eq]
+  simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff]
+  constructor
+  · rintro ⟨C, hC, ⟨a', Λ'⟩, ha, rfl⟩
+    exact ⟨C, Λ', hC, ha⟩
+  · rintro ⟨C, Λ', hC, ha⟩
+    exact ⟨C, hC, (a, Λ'), ha, rfl⟩
 
-private theorem history_poll {sp : AC.ACParams}
-    {key : Fin sp.n}
-    {st : State sp binding} {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
-        (t : Time) (release : Fin sp.n → Time → Bool) :
-    HasHistory key (poll st t release).1 signed := by
+/-- The FG update adds the attestation it signs to the client history. -/
+private theorem history_fgUpdate {sp : AC.ACParams} {key : Fin sp.n} {st : State sp binding}
+    {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
+    (release : Fin sp.n → Time → Bool) :
+    HasHistory key (fgUpdate st release) (fun a => signed a ∨ fgSigned st = some a) := by
   obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
-  have hup : HasHistory key (fgUpdate st release) signed := by
-    obtain ⟨ins', hi', hr', hsub, hreach⟩ := fgUpdate_history st release hr ins hi (hk ▸ he)
-    refine ⟨?_, hreach, ins', hi', ?_, ?_⟩
-    · exact (fgUpdate_self (release := release) st).trans hk
-    · simpa only [hk] using hr'
-    · intro a ha
-      simpa only [hk] using hsub (by simpa only [hk] using hout a ha)
-  simp only [poll]
-  split <;> simp only <;> split
-  · exact hup
-  · exact ⟨hk, hr, ins, hi, he, hout⟩
-  · exact hup
-  · exact ⟨hk, hr, ins, hi, he, hout⟩
-
-private theorem history_poll_sign {sp : AC.ACParams}
-    {key : Fin sp.n}
-    {st : State sp binding} {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
-    (t : Time) (release : Fin sp.n → Time → Bool) (hdue : st.fgDue = true) {C}
-    {a : FG.Att sp.n} {Λ'}
-    (hC : (Node.acToFG st.node st.now).2.2 = some C)
-    (ha : (Node.acToFG st.node st.now).1.fg.attest
-      (Node.acToFG st.node st.now).1.record st.self C = some (a, Λ')) :
-    HasHistory key (poll st t release).1 (fun b => signed b ∨ b = a) := by
-  obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
-  let σ := st.node.fg.σ (st.node.fg.σ C.root).Th
-  have hsign : st.node.record.createAtt st.self σ = some (a, Λ') := ha
-  have hrun : FG.Record.run key FG.Record.empty (ins ++ [σ]) =
-      (Λ', (FG.Record.run key FG.Record.empty ins).2 ++ [a]) := by
-    rw [Store.run_append, ← he, ← hk, hsign]
-  have hup : HasHistory key (fgUpdate st release) (fun b => signed b ∨ b = a) := by
-    refine ⟨(fgUpdate_self (release := release) st).trans hk, ?_, ins ++ [σ], ?_, ?_, ?_⟩
+  have hself := (fgUpdate_self (release := release) st).trans hk
+  cases hs : fgSigned st with
+  | none =>
+    refine ⟨hself, ?_, ins, hi, ?_, fun a ha => hout a (ha.resolve_right nofun)⟩ <;>
+      simp only [fgUpdate_eq] <;> split <;> try assumption
+    all_goals
+      rename_i C hC
+      split
+      · assumption
+      · rename_i a Λ' ha
+        exact absurd (fgSigned_iff.2 ⟨C, Λ', hC, ha⟩) (by rw [hs]; nofun)
+  | some a =>
+    obtain ⟨C, Λ', hC, ha⟩ := fgSigned_iff.1 hs
+    let σ := st.node.fg.σ (st.node.fg.σ C.root).Th
+    have hsign : st.node.record.createAtt st.self σ = some (a, Λ') := ha
+    have hrun : FG.Record.run key FG.Record.empty (ins ++ [σ]) =
+        (Λ', (FG.Record.run key FG.Record.empty ins).2 ++ [a]) := by
+      rw [Store.run_append, ← he, ← hk, hsign]
+    refine ⟨hself, ?_, ins ++ [σ], ?_, ?_, ?_⟩
     · simp only [fgUpdate_eq, hC, ha]
       split
       · exact hr.tail (Or.inr ⟨a, rfl⟩)
@@ -238,11 +189,9 @@ private theorem history_poll_sign {sp : AC.ACParams}
       split <;> rfl
     · intro b hb
       rw [hrun]
-      rcases hb with hb | rfl
+      rcases hb with hb | hb
       · exact List.mem_append_left _ (hout b hb)
-      · exact List.mem_append_right _ (List.mem_singleton_self _)
-  simp only [poll, hdue, ↓reduceIte]
-  split <;> exact hup
+      · exact List.mem_append_right _ (List.mem_singleton.2 (Option.some.inj hb).symm)
 
 /-- The flush of a batch poll keeps the history: it changes only `held` and the pool, through the
 own `on_attestation`. -/
@@ -266,206 +215,37 @@ private theorem history_heldDrain {sp : AC.ACParams}
   · rw [hd]
     exact he
 
-private theorem history_pollBatch {sp : AC.ACParams}
-    {key : Fin sp.n}
-    {st : State sp binding} {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
+/-- A batch poll adds the attestation its FG update signs, when one is due, to the history. -/
+private theorem history_pollBatch {sp : AC.ACParams} {key : Fin sp.n} {st : State sp binding}
+    {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
     (t : Time) (release : Fin sp.n → Time → Bool) :
-    HasHistory key (pollBatch st t release).1 signed := by
+    HasHistory key (pollBatch st t release).1
+      (fun a => signed a ∨ st.fgDue = true ∧ fgSigned st = some a) := by
+  have hpoll : ∀ st : State sp binding, HasHistory key st signed →
+      HasHistory key (poll st t release).1
+        (fun a => signed a ∨ st.fgDue = true ∧ fgSigned st = some a) := by
+    intro st h
+    have hup : HasHistory key (if st.fgDue then fgUpdate st release else st)
+        (fun a => signed a ∨ st.fgDue = true ∧ fgSigned st = some a) := by
+      split
+      · rename_i hd
+        simpa only [hd, true_and] using history_fgUpdate h release
+      · rename_i hd
+        simpa only [hd, Bool.false_eq_true, false_and, or_false] using h
+    simp only [poll]
+    split <;> exact hup
   rw [pollBatch_fst]
   split
-  · exact history_poll (history_heldDrain h) t release
-  · exact history_poll h t release
+  · have h' := hpoll _ (history_heldDrain h)
+    rwa [heldDrain_fgDue, fgSigned_heldDrain] at h'
+  · exact hpoll st h
 
-private theorem history_pollBatch_sign {sp : AC.ACParams}
-    {key : Fin sp.n}
-    {st : State sp binding} {signed : FG.Att sp.n → Prop} (h : HasHistory key st signed)
-    (t : Time) (release : Fin sp.n → Time → Bool) (hdue : st.fgDue = true) {C}
-    {a : FG.Att sp.n} {Λ'}
-    (hC : (Node.acToFG st.node st.now).2.2 = some C)
-    (ha : (Node.acToFG st.node st.now).1.fg.attest
-      (Node.acToFG st.node st.now).1.record st.self C = some (a, Λ')) :
-    HasHistory key (pollBatch st t release).1 (fun b => signed b ∨ b = a) := by
-  rw [pollBatch_fst]
-  split
-  · have h' := history_heldDrain h
-    obtain ⟨atts, hd⟩ := heldDrain_eq st
-    rw [hd] at h' ⊢
-    exact history_poll_sign h' t release hdue hC ha
-  · exact history_poll_sign h t release hdue hC ha
-
-omit [DecidableEq V] in
-private theorem history_release (key : Fin (Fintype.card V))
-    {signed : FG.Att (Fintype.card V) → Prop} :
-    ∀ (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) cs,
-      HasHistory key (nd.st.1 hn) signed →
-      HasHistory key ((Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E)
-        rho.hash key nd cs).1.st.1 hn) signed
-  | nd, [], h => h
-  | nd, c :: cs, h => by
-    unfold Model.releaseAll
-    split
-    · exact history_release key _ cs (history_recordOwn h c _)
-    · exact history_release key nd cs h
-
-omit [DecidableEq V] in
-private theorem history_duty {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (d : (Model.protoOf (compiled (goldilocks S)) E).Duty)
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.dutyStep v nd d).1.st.1 hn) signed := by
-  erw [Model.Run.dutyStep_send]
-  split
-  · apply history_release
-    cases d with
-    | act s k => exact h
-    | propose s hs =>
-      change HasHistory _ (((goldilocks S (pubOf E)).propose nd.st.1 s).1 hn) signed
-      rw [goldilocks_propose_eq S _ nd.st.1 s, dite_eq_left hn]
-      change HasHistory _ (propose (nd.st.1 hn) s).1 signed
-      obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
-      refine ⟨(propose_self _ _).trans hk, ?_, ins, hi, ?_, hout⟩
-      · rw [propose_eq]; dsimp only; split <;> exact hr
-      · rw [propose_eq]; dsimp only; split <;> exact he
-    | pollPropose t =>
-      change HasHistory _ (((goldilocks S (pubOf E)).pollPropose nd.st.1 t).1 hn) signed
-      rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
-      change HasHistory _ (nodeTick (nd.st.1 hn) (S.sign (pubOf E))) signed
-      rw [nodeTick_eq (sign := _)]
-      by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic (nd.st.1 hn).now
-      · rw [ite_eq_left hp]; exact h
-      · rw [ite_eq_right hp]; exact h
-    | poll t =>
-      change HasHistory _ (((goldilocks S (pubOf E)).pollBatch nd.st.1 t).1 hn) signed
-      rw [goldilocks_pollBatch_eq S _ nd.st.1 t, dite_eq_left hn]
-      exact history_pollBatch h _ _
-  · exact h
-
-omit [DecidableEq V] in
-private theorem history_duties {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) ds
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.runDuties v nd ds).1.st.1 hn) signed := by
-  unfold Model.Run.runDuties
-  have hfold : ∀ (r : Model.Node (Model.protoOf (compiled (goldilocks S)) E) ×
-      List (Model.protoOf (compiled (goldilocks S)) E).Object),
-      HasHistory (rho.ownKey v) (r.1.st.1 hn) signed →
-      HasHistory (rho.ownKey v)
-        ((ds.foldl (fun r d => let s := rho.dutyStep v r.1 d;
-          (s.1, r.2 ++ s.2)) r).1.st.1 hn) signed := by
-    induction ds with
-    | nil => exact fun _ h => h
-    | cons d ds ih => exact fun r h => ih _ (history_duty S rho hn r.1 d h)
-  exact hfold _ h
-
-omit [DecidableEq V] in
-private theorem history_restore {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time)
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v)
-      (((Model.protoOf (compiled (goldilocks S)) E).restart (rho.ownKey v) nd.st t).1 hn)
-      signed := by
-  obtain ⟨_, hr, ins, hi, he, hout⟩ := h
-  exact ⟨rfl, hr, ins, hi, he, hout⟩
-
-omit [DecidableEq V] in
-private theorem history_initial (v : V) :
-    HasHistory (rho.ownKey v) ((rho.initWorld v).st.1 hn) := by
-  exact ⟨rfl, .refl, [], (by intro x hx; cases hx), rfl, (by simp)⟩
-
-private theorem history_mono {sp : AC.ACParams}
-    {key : Fin sp.n} {st : State sp binding}
-    {p q : FG.Att sp.n → Prop} (h : HasHistory key st p) (hp : ∀ a, q a → p a) :
-    HasHistory key st q := by
-  obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
-  exact ⟨hk, hr, ins, hi, he, fun a ha => hout a (hp a ha)⟩
-
+/-- Duty `d` signs `a` at the engine node `nd`: a selected poll with the FG update due. -/
 private def Signs (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (a : FG.Att (Fintype.card V)) : Prop
-        :=
+    (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) (a : FG.Att (Fintype.card V)) :
+    Prop :=
   ∃ k : Nat, d = .poll k ∧ rho.ownKey v ∈ rho.sel .poll ∧
-    (nd.st.1 hn).fgDue = true ∧ ∃ C Λ',
-      (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).2.2 = some C ∧
-      (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.attest
-        (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.record (nd.st.1 hn).self C =
-          some (a, Λ')
-
-omit [DecidableEq V] in
-private theorem history_duty_sign {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (d)
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.dutyStep v nd d).1.st.1 hn)
-      (fun a => signed a ∨ Signs S rho hn v nd d a) := by
-  classical
-  by_cases hex : ∃ a, Signs S rho hn v nd d a
-  · obtain ⟨a, k, rfl, hsel, hdue, C, Λ', hC, ha⟩ := hex
-    have hsign := history_pollBatch_sign h k (S.release (pubOf E)) hdue hC ha
-    have hall : HasHistory (rho.ownKey v)
-        ((rho.dutyStep v nd (.poll k)).1.st.1 hn) (fun b => signed b ∨ b = a) := by
-      erw [Model.Run.dutyStep_send]
-      simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k)
-          = .poll from rfl,
-        hsel, ↓reduceIte]
-      apply history_release
-      change HasHistory _ (((goldilocks S (pubOf E)).pollBatch nd.st.1 k).1 hn) _
-      rw [goldilocks_pollBatch_eq S _ nd.st.1 k, dite_eq_left hn]
-      exact hsign
-    apply history_mono hall
-    intro b hb
-    rcases hb with hb | ⟨k', hk', _, _, C', Λ'', hC', hb⟩
-    · exact Or.inl hb
-    · have heq : C' = C := Option.some.inj (hC'.symm.trans hC)
-      subst C'
-      exact Or.inr (congrArg Prod.fst (Option.some.inj (hb.symm.trans ha)))
-  · apply history_mono (history_duty S rho hn nd d h)
-    intro a ha
-    exact ha.elim id (fun hs => False.elim (hex ⟨a, hs⟩))
-
-omit [DecidableEq V] in
-private theorem duties_append (v : V)
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (ds ds') :
-    (rho.runDuties v nd (ds ++ ds')).1 = (rho.runDuties v (rho.runDuties v nd ds).1 ds').1 := by
-  unfold Model.Run.runDuties
-  rw [List.foldl_append]
-  generalize ds.foldl _ _ = acc
-  induction ds' generalizing acc with
-  | nil => rfl
-  | cons d ds' ih =>
-    rw [List.foldl_cons, List.foldl_cons, ih]
-    conv_rhs => rw [ih]
-
-omit [DecidableEq V] in
-private theorem history_duties_sign {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (ds)
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.runDuties v nd ds).1.st.1 hn)
-      (fun a => signed a ∨ ∃ q d, ds[q]? = some d ∧
-        Signs S rho hn v (rho.runDuties v nd (ds.take q)).1 d a) := by
-  induction ds using List.reverseRecOn with
-  | nil =>
-    apply history_mono h
-    intro a ha
-    rcases ha with ha | ⟨q, d, hq, _⟩
-    · exact ha
-    · simp at hq
-  | append_singleton ds d ih =>
-    rw [duties_append]
-    change HasHistory _ ((rho.dutyStep v (rho.runDuties v nd ds).1 d).1.st.1 hn) _
-    apply history_mono (history_duty_sign S rho hn _ d ih)
-    intro a ha
-    rcases ha with ha | ⟨q, d', hq, hs⟩
-    · exact Or.inl (Or.inl ha)
-    · by_cases hlt : q < ds.length
-      · have hq' : ds[q]? = some d' := by simpa [List.getElem?_append, hlt] using hq
-        exact Or.inl (Or.inr ⟨q, d', hq', by
-          simpa only [List.take_append_of_le_length (Nat.le_of_lt hlt)] using hs⟩)
-      · have hbound : q < (ds ++ [d]).length := List.getElem?_eq_some_iff.mp hq |>.1
-        have heq : q = ds.length := by
-          simp only [List.length_append, List.length_singleton] at hbound
-          omega
-        subst q
-        have hd : d' = d := by simpa using hq.symm
-        subst d'
-        exact Or.inr (by simpa using hs)
+    (nd.st.1 hn).fgDue = true ∧ fgSigned (nd.st.1 hn) = some a
 
 /-- An actual duty-prefix boundary after `p` duties of event `i`.
 The tick prefix starts after clock/mempool installation, and the delivery prefix after processing
@@ -524,159 +304,52 @@ theorem engineSignsAt_iff (v : V) (i p : Nat) (a : FG.Att (Fintype.card V)) :
             (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.record (nd.st.1 hn).self C =
               some (a, Λ') := Iff.rfl
 
-private theorem signs_tick {v : V} {i q : Nat} {a : FG.Att (Fintype.card V)} {t : Time}
-    (he : rho.events[i]? = some (.tick v t)) (hs : EngineSignsAt S rho hn v i q a) :
-    ∃ d, ((Model.protoOf (compiled (goldilocks S)) E).duties t)[q]? = some d ∧
-      Signs S rho hn v (rho.runDuties v
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-          (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
-        (((Model.protoOf (compiled (goldilocks S)) E).duties t).take q)).1 d a := by
-  obtain ⟨nd, hc, k, hk, hsel, hdue, C, Λ', hC, ha⟩ := hs
-  cases hc with
-  | tick he' hw hp =>
-    have ht := Option.some.inj (he'.symm.trans he)
-    cases ht
-    rcases hk with ⟨t', he'', _, hlookup⟩ | ⟨t', o, he'', _⟩
-    · cases Option.some.inj (he''.symm.trans he)
-      exact ⟨.poll k, hlookup, k, rfl, hsel, hdue, C, Λ', hC, ha⟩
-    · cases Option.some.inj (he''.symm.trans he)
-  | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
+/-- The signings of an awake tick are those of its duties. -/
+private theorem signsAt_tick {v : V} {i : Nat} {t : Time}
+    (he : rho.events[i]? = some (.tick v t)) (hw : E.awake v t = true) (q : Nat)
+    (a : FG.Att (Fintype.card V)) :
+    EngineSignsAt S rho hn v i q a ↔
+      ∃ d, ((Model.protoOf (compiled (goldilocks S)) E).duties t)[q]? = some d ∧
+        Signs S rho hn v (rho.runDuties v
+          ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
+            (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
+          (((Model.protoOf (compiled (goldilocks S)) E).duties t).take q)).1 d a := by
+  constructor
+  · rintro ⟨nd, hc, k, hk, hsel, hdue, hs⟩
+    cases hc with
+    | tick he' hw hp =>
+      cases Option.some.inj (he'.symm.trans he)
+      rcases hk with ⟨t', he'', _, hlookup⟩ | ⟨t', o, he'', _⟩
+      · cases Option.some.inj (he''.symm.trans he)
+        exact ⟨.poll k, hlookup, k, rfl, hsel, hdue, fgSigned_iff.2 hs⟩
+      · cases Option.some.inj (he''.symm.trans he)
+    | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
+  · rintro ⟨_, hd, k, rfl, hsel, hdue, hs⟩
+    exact ⟨_, .tick he hw (List.getElem?_eq_some_iff.mp hd).1.le, k, Or.inl ⟨t, he, hw, hd⟩, hsel,
+      hdue, fgSigned_iff.1 hs⟩
 
-private theorem signs_deliver {v : V} {i q : Nat} {a : FG.Att (Fintype.card V)} {t : Time} {o}
-    (he : rho.events[i]? = some (.deliver v o t)) (hs : EngineSignsAt S rho hn v i q a) :
-    ∃ d, ((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t)[q]? = some d ∧
-      Signs S rho hn v (rho.runDuties v
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
-          (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩
-        (((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t).take q)).1 d a := by
-  obtain ⟨nd, hc, k, hk, hsel, hdue, C, Λ', hC, ha⟩ := hs
-  cases hc with
-  | tick he' hw hp => cases Option.some.inj (he'.symm.trans he)
-  | deliver he' hp =>
-    cases Option.some.inj (he'.symm.trans he)
-    rcases hk with ⟨t', he'', _, _⟩ | ⟨t', o', he'', hlookup⟩
-    · cases Option.some.inj (he''.symm.trans he)
-    · cases Option.some.inj (he''.symm.trans he)
-      exact ⟨.poll k, hlookup, k, rfl, hsel, hdue, C, Λ', hC, ha⟩
-
-private theorem signs_event {v : V} {i q : Nat} {a : FG.Att (Fintype.card V)}
-    (hs : EngineSignsAt S rho hn v i q a) :
-    ∃ e, rho.events[i]? = some e ∧ e.node = v := by
-  obtain ⟨nd, hc, _⟩ := hs
-  cases hc with
-  | tick he hw hp => exact ⟨_, he, rfl⟩
-  | deliver he hp => exact ⟨_, he, rfl⟩
-
-private theorem history_events (v : V) (i : Nat) :
-    HasHistory (rho.ownKey v) ((rho.stateBefore i v).st.1 hn)
-      (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-  -- the signings before `i + 1` are those before `i` and those of event `i`
-  have split {i : Nat} {a} : (∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a) →
-      (∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) ∨ ∃ q, EngineSignsAt S rho hn v i q a := by
-    rintro ⟨j, q, hj, hs⟩
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with h | rfl
-    · exact Or.inl ⟨j, q, h, hs⟩
-    · exact Or.inr ⟨q, hs⟩
-  refine rho.node_induction v (Q := fun i nd => HasHistory (rho.ownKey v) (nd.st.1 hn)
-    (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a)) ?_ (fun i nd hi ih => ?_)
-    (fun i t he ih => ?_) (fun i o t he ih => ?_) (fun i t he ih => ?_) i
-  · apply history_mono (history_initial S rho hn v)
-    rintro a ⟨j, q, hj, _⟩
-    omega
-  · refine history_mono ih fun a h => (split h).resolve_right ?_
-    rintro ⟨q, hs⟩
-    obtain ⟨e, he, hv⟩ := signs_event S rho hn hs
-    exact hi e he hv
-  · simp only [Model.Run.tick]
-    split
-    · apply history_release
-      apply history_mono (history_duties_sign S rho hn
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-          (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ ih)
-      exact fun a h => (split h).imp_right fun ⟨q, hs⟩ =>
-        have ⟨d, hd, hsign⟩ := signs_tick S rho hn he hs
-        ⟨q, d, hd, hsign⟩
-    · rename_i hw
-      refine history_mono ih fun a h => (split h).resolve_right ?_
-      rintro ⟨q, nd, hc, _⟩
-      cases hc with
-      | tick he' hw' hp =>
-        cases Option.some.inj (he'.symm.trans he)
-        exact hw hw'
-      | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
-  · simp only [Model.Run.deliver]
-    apply history_release
-    have hprocess : HasHistory (rho.ownKey v)
-        (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
-        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-      obtain ⟨hk, hr, ins, hi, he', hout⟩ := ih
-      exact ⟨(process_self _ _ _).trans hk, process_reachable _ _ _ hr,
-        ins, hi, (process_record _ _ _).trans he', hout⟩
-    apply history_mono (history_duties_sign S rho hn _ _ hprocess)
-    exact fun a h => (split h).imp_right fun ⟨q, hs⟩ =>
-      have ⟨d, hd, hsign⟩ := signs_deliver S rho hn he hs
-      ⟨q, d, hd, hsign⟩
-  · refine history_mono (history_restore S rho hn _ t ih) fun a h =>
-      (split h).resolve_right ?_
-    rintro ⟨q, nd, hc, _⟩
+/-- The signings of a delivery are those of its duties. -/
+private theorem signsAt_deliver {v : V} {i : Nat} {t : Time} {o}
+    (he : rho.events[i]? = some (.deliver v o t)) (q : Nat) (a : FG.Att (Fintype.card V)) :
+    EngineSignsAt S rho hn v i q a ↔
+      ∃ d, ((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t)[q]? = some d ∧
+        Signs S rho hn v (rho.runDuties v
+          ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
+            (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩
+          (((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t).take q)).1 d a := by
+  constructor
+  · rintro ⟨nd, hc, k, hk, hsel, hdue, hs⟩
     cases hc with
     | tick he' hw hp => cases Option.some.inj (he'.symm.trans he)
-    | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
-
-/-- The FG store at every engine event boundary is reachable, independently of wire validity. -/
-theorem stateAt_fg_reachable (v : V) (i : Nat) :
-    (stateAt S rho hn v i).node.fg.Reachable
-      (goldilocksNode (S.params (pubOf E) hn)).genesisPayload := by
-  simpa only [stateAt_eq] using (history_events S rho hn v i).2.1
-
-/-- **Implementation event-boundary history.** This is the pre-event
-version of the duty-prefix invariant. Initial state has the empty record; clock, processing,
-gossip and releases preserve it, and each actual selected poll's FG update appends its entry
-input. Restart preserves the durable record. The event/duty induction uses neither execution
-validity nor honesty; these interface arguments are retained for callers. -/
-theorem engine_event_signing_history (_hv : rho.StructuralValid) {v : V}
-    (_hv' : v ∉ rho.faultyAt 0) (i : Nat) :
-    ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
-      (stateAt S rho hn v i).node.record =
-        (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).1 ∧
-      ∀ j q a, j < i → EngineSignsAt S rho hn v j q a →
-        a ∈ (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).2 := by
-  rw [stateAt_eq]
-  obtain ⟨_, _, ins, hi, hr, hout⟩ := history_events S rho hn v i
-  exact ⟨ins, hi, hr, fun j q a hj hs => hout a ⟨j, q, hj, hs⟩⟩
-
-/-- The event-boundary signing history (`engine_event_signing_history`) without its unused
-interface arguments: every engine signing before event `i` is an output of a client run on entry
-inputs. -/
-private theorem engine_signing_history (v : V) (i : Nat) :
-    ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
-      ∀ j q a, j < i → EngineSignsAt S rho hn v j q a →
-        a ∈ (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).2 := by
-  obtain ⟨_, _, ins, hi, -, hout⟩ := history_events S rho hn v i
-  exact ⟨ins, hi, fun j q a hj hs => hout a ⟨j, q, hj, hs⟩⟩
-
-private theorem run_wellFormed {P : Params} {v : Fin P.n} :
-    ∀ (inputs : List (FG.ChainState P.n)) (Λ : FG.Record), FG.EntryInputs P.fg inputs →
-      ∀ a ∈ (FG.Record.run v Λ inputs).2, a.WellFormed
-  | [], _, _, a, ha => by simp [FG.Record.run] at ha
-  | σe :: rest, Λ, hi, a, ha => by
-    have hrest : FG.EntryInputs P.fg rest := fun x hx => hi x (List.mem_cons_of_mem _ hx)
-    simp only [FG.Record.run] at ha
-    split at ha
-    · exact run_wellFormed rest Λ hrest a ha
-    · rename_i a' Λ' hc
-      rcases List.mem_cons.mp ha with rfl | ha
-      · obtain ⟨h1, h2, h3⟩ := hi σe List.mem_cons_self
-        exact Compose.createAtt_wellFormed h1 h2 h3 hc
-      · exact run_wellFormed rest Λ' hrest a ha
-
-/-- An attestation an engine poll signs is well-formed: it is an output of the node's client run
-on entry inputs (`engine_signing_history`). -/
-theorem engineSignsAt_wellFormed {v : V} {j q : Nat} {a : FG.Att (Fintype.card V)}
-    (hs : EngineSignsAt S rho hn v j q a) : a.WellFormed := by
-  obtain ⟨ins, hi, hout⟩ := engine_signing_history S rho hn v (j + 1)
-  exact run_wellFormed (P := (S.params (pubOf E) hn).toParams) ins _ hi a
-    (hout j q a (Nat.lt_succ_self j) hs)
+    | deliver he' hp =>
+      cases Option.some.inj (he'.symm.trans he)
+      rcases hk with ⟨t', he'', _, _⟩ | ⟨t', o', he'', hlookup⟩
+      · cases Option.some.inj (he''.symm.trans he)
+      · cases Option.some.inj (he''.symm.trans he)
+        exact ⟨.poll k, hlookup, k, rfl, hsel, hdue, fgSigned_iff.2 hs⟩
+  · rintro ⟨_, hd, k, rfl, hsel, hdue, hs⟩
+    exact ⟨_, .deliver he (List.getElem?_eq_some_iff.mp hd).1.le, k, Or.inr ⟨t, o, he, hd⟩, hsel,
+      hdue, fgSigned_iff.1 hs⟩
 
 private theorem emitted_no_att {sp : AC.ACParams}
     (cs : List (Cut (goldilocksNode sp))) (a : WireAtt) :
@@ -755,15 +428,6 @@ theorem createAtt_val {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σ : FG.ChainS
     {a : FG.Att n} (h : Λ.createAtt v σ = some (a, Λ')) : a.val = v := by
   exact (FG.Record.createAtt_some h).1
 
-private theorem signingWitness {sp : AC.ACParams} {st : State sp binding} {a : FG.Att sp.n}
-    (h : fgSigned st = some a) : ∃ C Λ', (Node.acToFG st.node st.now).2.2 = some C ∧
-      (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
-        st.self C = some (a, Λ') := by
-  rw [fgSigned_eq] at h
-  simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-  obtain ⟨C, hC, ⟨a', Λ'⟩, ha, rfl⟩ := h
-  exact ⟨C, Λ', hC, ha⟩
-
 /-- Every attestation body queued in `outbox`, and every attestation in `held`, is the node's
 own and satisfies `signed`. -/
 private def Queued {sp : AC.ACParams}
@@ -790,7 +454,7 @@ private theorem poll_queued {sp : AC.ACParams}
     · rename_i hd
       have hfresh (a) (ha : a ∈ (fgSigned st).toList) : a.val = st.self ∧ p a := by
         have hs := Option.mem_toList.mp ha
-        obtain ⟨_, _, _, hatt⟩ := signingWitness hs
+        obtain ⟨_, _, _, hatt⟩ := fgSigned_iff.1 hs
         exact ⟨createAtt_val hatt, Or.inr ⟨hd, hs⟩⟩
       constructor
       · intro w hw
@@ -874,209 +538,266 @@ private theorem pollBatch_queued {sp : AC.ACParams}
       exact ⟨a, (Body.att.inj hw).symm, rfl, (h.2 a ha).1, Or.inl (h.2 a ha).2⟩
     · exact absurd hm List.not_mem_nil
 
-/-- A step that keeps the key and the held queue and queues no new attestation body keeps
-`Queued`. -/
-private theorem queued_transfer {sp : AC.ACParams}
-    {st st' : State sp binding}
-    {p : FG.Att sp.n → Prop} (hs : st'.self = st.self)
-    (ho : ∀ w, Body.att w ∈ st'.outbox → Body.att w ∈ st.outbox) (hh : st'.held = st.held)
-    (h : Queued st p) : Queued st' p :=
-  ⟨fun w hw => (h.1 w (ho w hw)).imp fun _ ⟨he, hv, ha⟩ => ⟨he, hv.trans hs.symm, ha⟩,
+/-- The attestations signed so far are outputs of the node's client run, and every attestation it
+queues or holds is its own and among them. -/
+private def Tracked {sp : AC.ACParams} (key : Fin sp.n) (st : State sp binding)
+    (signed : FG.Att sp.n → Prop) : Prop :=
+  HasHistory key st signed ∧ Queued st signed
+
+/-- A step that keeps the key, the record and the held queue and queues no new attestation body
+keeps `Tracked`. -/
+private theorem Tracked.step {sp : AC.ACParams} {key : Fin sp.n} {st st' : State sp binding}
+    {p : FG.Att sp.n → Prop} (h : Tracked key st p) (hs : st'.self = st.self)
+    (hr : st'.node.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (he : st'.node.record = st.node.record)
+    (ho : ∀ w, Body.att w ∈ st'.outbox → Body.att w ∈ st.outbox) (hh : st'.held = st.held) :
+    Tracked key st' p := by
+  obtain ⟨⟨hk, -, ins, hi, he', hout⟩, h⟩ := h
+  exact ⟨⟨hs.trans hk, hr, ins, hi, he.trans he', hout⟩,
+    fun w hw => (h.1 w (ho w hw)).imp fun _ ⟨he, hv, ha⟩ => ⟨he, hv.trans hs.symm, ha⟩,
     fun a ha => ⟨(h.2 a (hh ▸ ha)).1.trans hs.symm, (h.2 a (hh ▸ ha)).2⟩⟩
 
-omit [DecidableEq V] in
-private theorem queued_release (key : Fin (Fintype.card V))
-    {signed : FG.Att (Fintype.card V) → Prop} :
-    ∀ (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) cs,
-      Queued (nd.st.1 hn) signed →
-      Queued ((Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E)
-        rho.hash key nd cs).1.st.1 hn) signed
-  | nd, [], h => h
-  | nd, c :: cs, h => by
-    unfold Model.releaseAll
-    split
-    · exact queued_release key _ cs (queued_transfer (recordOwn_self _ _ _)
-        (fun w => (recordOwn_att _ _ _ w).mp) (recordOwn_held _ _ _) h)
-    · exact queued_release key nd cs h
+private theorem Tracked.process {sp : AC.ACParams} {key : Fin sp.n} {p : FG.Att sp.n → Prop}
+    {st : State sp binding} (h : Tracked key st p) (o hs) : Tracked key (process st o hs) p :=
+  h.step (process_self _ _ _) (process_reachable _ _ _ h.1.2.1) (process_record _ _ _)
+    (fun w => (process_att _ _ _ w).mp) (process_held _ _ _)
 
 omit [DecidableEq V] in
-private theorem queued_duty {v : V} {signed : FG.Att (Fintype.card V) → Prop}
+/-- Releases sign nothing and queue no attestation. -/
+private theorem tracked_release {key k : Fin (Fintype.card V)} {p : FG.Att (Fintype.card V) → Prop}
+    {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)} (cs)
+    (h : Tracked key (shapeOf S hn nd) p) :
+    Tracked key (shapeOf S hn (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E)
+      rho.hash k nd cs).1) p :=
+  releaseAll_pres S rho hn (fun st => Tracked (sp := S.params (pubOf E) hn) key st p)
+    (fun st o hs h =>
+    h.step (recordOwn_self _ _ _) (recordOwn_reachable _ _ _ h.1.2.1) (recordOwn_record _ _ _)
+      (fun w => (recordOwn_att st o hs w).mp) (recordOwn_held _ _ _)) k nd cs h
+
+omit [DecidableEq V] in
+/-- A duty adds what it signs. -/
+private theorem tracked_duty {v : V} {signed : FG.Att (Fintype.card V) → Prop}
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (d)
-    (h : Queued (nd.st.1 hn) signed) :
-    Queued ((rho.dutyStep v nd d).1.st.1 hn)
+    (h : Tracked (rho.ownKey v) (shapeOf S hn nd) signed) :
+    Tracked (rho.ownKey v) (shapeOf S hn (rho.dutyStep v nd d).1)
       (fun a => signed a ∨ Signs S rho hn v nd d a) := by
-  erw [Model.Run.dutyStep_send]
-  split
-  · rename_i hsel
-    apply queued_release
+  by_cases hd : ∃ k, d = .poll k ∧ rho.ownKey v ∈ rho.sel .poll
+  · obtain ⟨k, rfl, hsel⟩ := hd
+    have hset : (fun a => signed a ∨ Signs S rho hn v nd (.poll k) a) = fun a =>
+        signed a ∨ (shapeOf S hn nd).fgDue = true ∧ fgSigned (shapeOf S hn nd) = some a :=
+      funext fun a => propext (or_congr_right
+        ⟨fun ⟨_, _, _, h⟩ => h, fun h => ⟨k, rfl, hsel, h⟩⟩)
+    rw [hset, dutyStep_poll S rho hn v nd k hsel]
+    exact ⟨history_pollBatch h.1 _ _, (pollBatch_queued _ _ _ h.2).1⟩
+  · have hset : (fun a => signed a ∨ Signs S rho hn v nd d a) = signed :=
+      funext fun a => propext ⟨fun h => h.resolve_right
+        fun ⟨k, hk, hsel, _⟩ => hd ⟨k, hk, hsel⟩, Or.inl⟩
+    rw [hset]
+    erw [Model.Run.dutyStep_send]
+    split
+    swap
+    · exact h
+    rename_i hsel
+    apply tracked_release
     cases d with
-    | act s k => exact queued_mono h fun _ ha => Or.inl ha
+    | act s k => exact h
     | propose s hs =>
-      change Queued (((goldilocks S (pubOf E)).propose nd.st.1 s).1 hn) _
-      rw [goldilocks_propose_eq S _ nd.st.1 s, dite_eq_left hn]
-      exact queued_mono (queued_transfer (propose_self _ s) (fun w => (propose_att _ s w).mp)
-        (propose_held _ s) h) fun _ ha => Or.inl ha
+      change Tracked _ ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn) _
+      rw [shapeOf_act_propose S hn]
+      refine h.step (propose_self _ s) ?_ ?_ (fun w => (propose_att _ s w).mp) (propose_held _ s)
+      · rw [propose_eq]; dsimp only; split <;> exact h.1.2.1
+      · rw [propose_eq]; dsimp only; split <;> rfl
     | pollPropose t =>
-      change Queued (((goldilocks S (pubOf E)).pollPropose nd.st.1 t).1 hn) _
-      rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
-      exact queued_mono (queued_transfer (nodeTick_self _) (fun w => (nodeTick_att _ w).mp)
-        (nodeTick_held _) h) fun _ ha => Or.inl ha
-    | poll t =>
-      change Queued (((goldilocks S (pubOf E)).pollBatch nd.st.1 t).1 hn) _
-      rw [goldilocks_pollBatch_eq S _ nd.st.1 t, dite_eq_left hn]
-      apply queued_mono (pollBatch_queued (nd.st.1 hn) t (S.release (pubOf E)) h).1
-      intro a ha
-      rcases ha with ha | ⟨hd, ha⟩
-      · exact Or.inl ha
-      · exact Or.inr ⟨t, rfl, hsel, hd, signingWitness ha⟩
-  · exact queued_mono h (fun _ ha => Or.inl ha)
+      change Tracked _ ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.pollPropose t)).1.1 hn) _
+      rw [shapeOf_act_pollPropose S hn]
+      refine h.step (nodeTick_self (nd.st.1 hn)) ?_ ?_ (fun w => (nodeTick_att _ w).mp)
+        (nodeTick_held (nd.st.1 hn))
+      · change (nodeTick (nd.st.1 hn) (S.sign (pubOf E))).node.fg.Reachable _
+        rw [nodeTick_eq (sign := _)]; split <;> exact h.1.2.1
+      · change (nodeTick (nd.st.1 hn) (S.sign (pubOf E))).node.record = _
+        rw [nodeTick_eq (sign := _)]; split <;> rfl
+    | poll k => exact (hd ⟨k, rfl, hsel⟩).elim
 
 omit [DecidableEq V] in
-private theorem queued_duties {v : V} {signed : FG.Att (Fintype.card V) → Prop}
+/-- A duty list adds what each duty signs at its own prefix. -/
+private theorem tracked_duties {v : V} {signed : FG.Att (Fintype.card V) → Prop}
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (ds)
-    (h : Queued (nd.st.1 hn) signed) :
-    Queued ((rho.runDuties v nd ds).1.st.1 hn)
+    (h : Tracked (rho.ownKey v) (shapeOf S hn nd) signed) :
+    Tracked (rho.ownKey v) (shapeOf S hn (rho.runDuties v nd ds).1)
       (fun a => signed a ∨ ∃ q d, ds[q]? = some d ∧
         Signs S rho hn v (rho.runDuties v nd (ds.take q)).1 d a) := by
   induction ds using List.reverseRecOn with
-  | nil => exact queued_mono h (fun _ ha => Or.inl ha)
+  | nil =>
+    simp only [List.getElem?_nil, reduceCtorEq, false_and, exists_false, or_false]
+    exact h
   | append_singleton ds d ih =>
-    rw [duties_append]
-    change Queued ((rho.dutyStep v (rho.runDuties v nd ds).1 d).1.st.1 hn) _
-    apply queued_mono (queued_duty S rho hn _ d ih)
-    intro a ha
-    rcases ha with (ha | ⟨q, d', hq, hs⟩) | hs
-    · exact Or.inl ha
-    · have hlt : q < ds.length := List.getElem?_eq_some_iff.mp hq |>.1
-      refine Or.inr ⟨q, d', ?_, ?_⟩
-      · simpa [List.getElem?_append, hlt] using hq
-      · simpa only [List.take_append_of_le_length (Nat.le_of_lt hlt)] using hs
-    · exact Or.inr ⟨ds.length, d, by simp, by simpa using hs⟩
+    rw [runDuties_fst_append]
+    refine cast (congrArg (Tracked _ _) (funext fun a => propext ?_)) (tracked_duty S rho hn _ d ih)
+    rw [or_assoc]
+    refine or_congr_right ⟨?_, ?_⟩
+    · rintro (⟨q, d', hq, hs⟩ | hs)
+      · have hlt : q < ds.length := (List.getElem?_eq_some_iff.mp hq).1
+        exact ⟨q, d', by simpa [List.getElem?_append, hlt] using hq,
+          by simpa only [List.take_append_of_le_length hlt.le] using hs⟩
+      · exact ⟨ds.length, d, by simp, by simpa using hs⟩
+    · rintro ⟨q, d', hq, hs⟩
+      by_cases hlt : q < ds.length
+      · exact Or.inl ⟨q, d', by simpa [List.getElem?_append, hlt] using hq,
+          by simpa only [List.take_append_of_le_length hlt.le] using hs⟩
+      · have hb := (List.getElem?_eq_some_iff.mp hq).1
+        obtain rfl : q = ds.length := by
+          simp only [List.length_append, List.length_singleton] at hb; omega
+        obtain rfl : d = d' := by simpa using hq
+        exact Or.inr (by simpa using hs)
 
-private theorem signs_of_tick {v : V} {i q : Nat} {t : Time} {d} {a}
-    (he : rho.events[i]? = some (.tick v t)) (hw : E.awake v t = true)
-    (hd : ((Model.protoOf (compiled (goldilocks S)) E).duties t)[q]? = some d)
-    (hs : Signs S rho hn v (rho.runDuties v
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-        (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
-      (((Model.protoOf (compiled (goldilocks S)) E).duties t).take q)).1 d a) :
-    EngineSignsAt S rho hn v i q a := by
-  obtain ⟨k, rfl, hsel, hdue, C, Λ', hC, ha⟩ := hs
-  exact ⟨_, .tick he hw (Nat.le_of_lt (List.getElem?_eq_some_iff.mp hd).1),
-    k, Or.inl ⟨t, he, hw, hd⟩, hsel, hdue, C, Λ', hC, ha⟩
-
-private theorem signs_of_deliver {v : V} {i q : Nat} {t : Time} {o d a}
-    (he : rho.events[i]? = some (.deliver v o t))
-    (hd : ((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t)[q]? = some d)
-    (hs : Signs S rho hn v (rho.runDuties v
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
-        (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩
-      (((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t).take q)).1 d a) :
-    EngineSignsAt S rho hn v i q a := by
-  obtain ⟨k, rfl, hsel, hdue, C, Λ', hC, ha⟩ := hs
-  exact ⟨_, .deliver he (Nat.le_of_lt (List.getElem?_eq_some_iff.mp hd).1),
-    k, Or.inr ⟨t, o, he, hd⟩, hsel, hdue, C, Λ', hC, ha⟩
-
-private theorem queued_before (v : V) (i : Nat) :
-    Queued ((rho.stateBefore i v).st.1 hn)
+/-- At every event boundary the node tracks the signings of the earlier events. -/
+private theorem tracked_before (v : V) (i : Nat) :
+    Tracked (rho.ownKey v) (shapeOf S hn (rho.stateBefore i v))
       (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-  have hold (i : Nat) : ∀ a, (∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) →
-      ∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a :=
-    fun a ⟨j, q, hj, hs⟩ => ⟨j, q, by omega, hs⟩
-  refine rho.node_induction v (Q := fun i nd => Queued (nd.st.1 hn)
-    (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a))
-    (by constructor <;> intro _ h <;> cases h) (fun i nd _ ih => queued_mono ih (hold i))
+  -- the signings before `i + 1` are those before `i` and those of event `i`
+  have split (i : Nat) : (fun a => ∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a) =
+      fun a => (∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) ∨
+        ∃ q, EngineSignsAt S rho hn v i q a := by
+    refine funext fun a => propext ⟨?_, ?_⟩
+    · rintro ⟨j, q, hj, hs⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hj with h | rfl
+      · exact Or.inl ⟨j, q, h, hs⟩
+      · exact Or.inr ⟨q, hs⟩
+    · rintro (⟨j, q, hj, hs⟩ | ⟨q, hs⟩)
+      · exact ⟨j, q, Nat.lt_succ_of_lt hj, hs⟩
+      · exact ⟨i, q, Nat.lt_succ_self i, hs⟩
+  have quiet {i : Nat} (h : ∀ nd p, ¬ EngineDutyCut S rho v i p nd) :
+      (fun a => ∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a) =
+        fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a := by
+    rw [split]
+    exact funext fun a => propext (or_iff_left fun ⟨q, nd, hc, _⟩ => h nd q hc)
+  refine rho.node_induction v (Q := fun i nd => Tracked (rho.ownKey v) (shapeOf S hn nd)
+    (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a)) ?_ (fun i nd hi ih => ?_)
     (fun i t he ih => ?_) (fun i o t he ih => ?_) (fun i t he ih => ?_) i
+  · exact ⟨⟨rfl, .refl, [], (fun _ hx => absurd hx List.not_mem_nil), rfl,
+      fun a ⟨_, _, h, _⟩ => absurd h (Nat.not_lt_zero _)⟩,
+      fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩
+  · rw [quiet fun nd p hc => ?_]
+    · exact ih
+    · cases hc with
+      | tick he hw hp => exact hi _ he rfl
+      | deliver he hp => exact hi _ he rfl
   · simp only [Model.Run.tick]
     split
     · rename_i hw
-      apply queued_release
-      apply queued_mono (queued_duties S rho hn
-        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-          (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ ih)
-      rintro a (ha | ⟨q, d, hd, hs⟩)
-      · exact hold i a ha
-      · exact ⟨i, q, by omega, signs_of_tick S rho hn he hw hd hs⟩
-    · exact queued_mono ih (hold i)
+      apply tracked_release
+      simp only [split, signsAt_tick S rho hn he hw]
+      exact tracked_duties S rho hn _ _ ih
+    · rename_i hw
+      rw [quiet fun nd p hc => ?_]
+      · exact ih
+      · cases hc with
+        | tick he' hw' hp =>
+          cases Option.some.inj (he'.symm.trans he)
+          exact hw hw'
+        | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
   · simp only [Model.Run.deliver]
-    apply queued_release
-    have hprocess : Queued
-        (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
-        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) :=
-      queued_transfer (process_self _ _ _) (fun w => (process_att _ _ _ w).mp)
-        (process_held _ _ _) ih
-    apply queued_mono (queued_duties S rho hn
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
-        (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩ _ hprocess)
-    rintro a (ha | ⟨q, d, hd, hs⟩)
-    · exact hold i a ha
-    · exact ⟨i, q, by omega, signs_of_deliver S rho hn he hd hs⟩
-  · refine ⟨fun w hw => ?_, fun a ha => ?_⟩
-    · obtain ⟨a, he', hv, ha⟩ := ih.1 w ((restore_att _ _ _ _).mp hw)
-      exact ⟨a, he', hv.trans (history_events S rho hn v i).1, hold i a ha⟩
-    · obtain ⟨hv, ha⟩ := ih.2 a ((restore_held _ _ _) ▸ ha)
-      exact ⟨hv.trans (history_events S rho hn v i).1, hold i a ha⟩
+    apply tracked_release
+    simp only [split, signsAt_deliver S rho hn he]
+    exact tracked_duties S rho hn _ _ (ih.process _ _)
+  · rw [quiet fun nd p hc => ?_]
+    · exact ih.step ih.1.1.symm ih.1.2.1 rfl (fun w => (restore_att _ _ _ w).mp)
+        (restore_held _ _ _)
+    · cases hc with
+      | tick he' hw hp => cases Option.some.inj (he'.symm.trans he)
+      | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
+
+/-- The FG store at every engine event boundary is reachable, independently of wire validity. -/
+theorem stateAt_fg_reachable (v : V) (i : Nat) :
+    (stateAt S rho hn v i).node.fg.Reachable
+      (goldilocksNode (S.params (pubOf E) hn)).genesisPayload := by
+  simpa only [stateAt_eq] using (tracked_before S rho hn v i).1.2.1
+
+/-- **Implementation event-boundary history.** This is the pre-event
+version of the duty-prefix invariant. Initial state has the empty record; clock, processing,
+gossip and releases preserve it, and each actual selected poll's FG update appends its entry
+input. Restart preserves the durable record. The event/duty induction uses neither execution
+validity nor honesty; these interface arguments are retained for callers. -/
+theorem engine_event_signing_history (_hv : rho.StructuralValid) {v : V}
+    (_hv' : v ∉ rho.faultyAt 0) (i : Nat) :
+    ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
+      (stateAt S rho hn v i).node.record =
+        (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).1 ∧
+      ∀ j q a, j < i → EngineSignsAt S rho hn v j q a →
+        a ∈ (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).2 := by
+  rw [stateAt_eq]
+  obtain ⟨_, _, ins, hi, hr, hout⟩ := (tracked_before S rho hn v i).1
+  exact ⟨ins, hi, hr, fun j q a hj hs => hout a ⟨j, q, hj, hs⟩⟩
+
+/-- The event-boundary signing history (`engine_event_signing_history`) without its unused
+interface arguments: every engine signing before event `i` is an output of a client run on entry
+inputs. -/
+private theorem engine_signing_history (v : V) (i : Nat) :
+    ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
+      ∀ j q a, j < i → EngineSignsAt S rho hn v j q a →
+        a ∈ (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).2 := by
+  obtain ⟨_, _, ins, hi, -, hout⟩ := (tracked_before S rho hn v i).1
+  exact ⟨ins, hi, fun j q a hj hs => hout a ⟨j, q, hj, hs⟩⟩
+
+private theorem run_wellFormed {P : Params} {v : Fin P.n} :
+    ∀ (inputs : List (FG.ChainState P.n)) (Λ : FG.Record), FG.EntryInputs P.fg inputs →
+      ∀ a ∈ (FG.Record.run v Λ inputs).2, a.WellFormed
+  | [], _, _, a, ha => by simp [FG.Record.run] at ha
+  | σe :: rest, Λ, hi, a, ha => by
+    have hrest : FG.EntryInputs P.fg rest := fun x hx => hi x (List.mem_cons_of_mem _ hx)
+    simp only [FG.Record.run] at ha
+    split at ha
+    · exact run_wellFormed rest Λ hrest a ha
+    · rename_i a' Λ' hc
+      rcases List.mem_cons.mp ha with rfl | ha
+      · obtain ⟨h1, h2, h3⟩ := hi σe List.mem_cons_self
+        exact Compose.createAtt_wellFormed h1 h2 h3 hc
+      · exact run_wellFormed rest Λ' hrest a ha
+
+/-- An attestation an engine poll signs is well-formed: it is an output of the node's client run
+on entry inputs (`engine_signing_history`). -/
+theorem engineSignsAt_wellFormed {v : V} {j q : Nat} {a : FG.Att (Fintype.card V)}
+    (hs : EngineSignsAt S rho hn v j q a) : a.WellFormed := by
+  obtain ⟨ins, hi, hout⟩ := engine_signing_history S rho hn v (j + 1)
+  exact run_wellFormed (P := (S.params (pubOf E) hn).toParams) ins _ hi a
+    (hout j q a (Nat.lt_succ_self j) hs)
+
+/-- At an actual duty boundary after `p` duties of event `i` the node tracks the signings at an
+earlier duty: at an earlier event, or at one of the first `p` duties of event `i`. -/
+private theorem tracked_cut {v : V} {i p : Nat} {nd} (hc : EngineDutyCut S rho v i p nd) :
+    Tracked (rho.ownKey v) (shapeOf S hn nd) (fun a => ∃ j q, (j < i ∨ j = i ∧ q < p) ∧
+      EngineSignsAt S rho hn v j q a) := by
+  have key : ∀ {start} {ds : List (Model.protoOf (compiled (goldilocks S)) E).Duty},
+      Tracked (rho.ownKey v) (shapeOf S hn start)
+        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) →
+      (∀ q a, EngineSignsAt S rho hn v i q a ↔ ∃ d, ds[q]? = some d ∧
+        Signs S rho hn v (rho.runDuties v start (ds.take q)).1 d a) →
+      Tracked (rho.ownKey v) (shapeOf S hn (rho.runDuties v start (ds.take p)).1)
+        (fun a => ∃ j q, (j < i ∨ j = i ∧ q < p) ∧ EngineSignsAt S rho hn v j q a) := by
+    intro start ds h hs
+    refine cast (congrArg (Tracked _ _) (funext fun a => propext ⟨?_, ?_⟩))
+      (tracked_duties S rho hn start (ds.take p) h)
+    · rintro (⟨j, q, hj, ha⟩ | ⟨q, d, hd, ha⟩)
+      · exact ⟨j, q, Or.inl hj, ha⟩
+      · have hq : q < p := lt_of_lt_of_le
+          (List.getElem?_eq_some_iff.mp hd).1 (List.length_take_le _ _)
+        rw [List.getElem?_take_of_lt hq] at hd
+        rw [List.take_take, Nat.min_eq_left hq.le] at ha
+        exact ⟨i, q, Or.inr ⟨rfl, hq⟩, (hs q a).2 ⟨d, hd, ha⟩⟩
+    · rintro ⟨j, q, hj | ⟨rfl, hq⟩, ha⟩
+      · exact Or.inl ⟨j, q, hj, ha⟩
+      · obtain ⟨d, hd, ha⟩ := (hs q a).1 ha
+        refine Or.inr ⟨q, d, by rwa [List.getElem?_take_of_lt hq], ?_⟩
+        rwa [List.take_take, Nat.min_eq_left hq.le]
+  have h := tracked_before S rho hn v i
+  cases hc with
+  | tick he hw hp => exact key (start := ⟨_, _⟩) h (signsAt_tick S rho hn he hw)
+  | deliver he hp => exact key (start := ⟨_, _⟩) (h.process _ _) (signsAt_deliver S rho hn he)
 
 /-- The node key at an actual duty boundary is its own engine key. -/
 theorem cut_self {v : V} {i p : Nat} {nd}
-    (hc : EngineDutyCut S rho v i p nd) : (nd.st.1 hn).self = rho.ownKey v := by
-  have h := history_events S rho hn v i
-  cases hc with
-  | tick he hw hp =>
-    rename_i t
-    exact (history_duties S rho hn
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-        (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ h).1
-  | deliver he hp =>
-    rename_i t o
-    have hh : HasHistory (rho.ownKey v)
-        (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
-        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-      obtain ⟨hk, hr, ins, hi, he', hout⟩ := h
-      exact ⟨(process_self _ _ _).trans hk, process_reachable _ _ _ hr,
-        ins, hi, (process_record _ _ _).trans he', hout⟩
-    exact (history_duties S rho hn
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
-        (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩ _ hh).1
-
-/-- At an actual duty boundary after `p` duties of event `i`, every queued attestation body
-and every held attestation is the node's own and was generated by an engine signing at an
-earlier duty: at an earlier event, or at one of the first `p` duties of event `i`. -/
-private theorem queued_cut {v : V} {i p : Nat} {nd}
-    (hc : EngineDutyCut S rho v i p nd) :
-    Queued (nd.st.1 hn) (fun a => ∃ j q, (j < i ∨ j = i ∧ q < p) ∧
-      EngineSignsAt S rho hn v j q a) := by
-  cases hc with
-  | tick he hw hp =>
-    rename_i t
-    apply queued_mono (queued_duties S rho hn
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-        (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _
-      (queued_before S rho hn v i))
-    rintro a (⟨j, q, hj, ha⟩ | ⟨q, d, hd, ha⟩)
-    · exact ⟨j, q, Or.inl hj, ha⟩
-    · have hq : q < p := lt_of_lt_of_le
-        (List.getElem?_eq_some_iff.mp hd).1 (List.length_take_le _ _)
-      rw [List.getElem?_take_of_lt hq] at hd
-      simp only [List.take_take, Nat.min_eq_left (Nat.le_of_lt hq)] at ha
-      exact ⟨i, q, Or.inr ⟨rfl, hq⟩, signs_of_tick S rho hn he hw hd ha⟩
-  | deliver he hp =>
-    rename_i t o
-    have hproc : Queued
-        (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
-        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) :=
-      queued_transfer (process_self _ _ _) (fun w => (process_att _ _ _ w).mp)
-        (process_held _ _ _) (queued_before S rho hn v i)
-    apply queued_mono (queued_duties S rho hn
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
-        (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩ _ hproc)
-    rintro a (⟨j, q, hj, ha⟩ | ⟨q, d, hd, ha⟩)
-    · exact ⟨j, q, Or.inl hj, ha⟩
-    · have hq : q < p := lt_of_lt_of_le
-        (List.getElem?_eq_some_iff.mp hd).1 (List.length_take_le _ _)
-      rw [List.getElem?_take_of_lt hq] at hd
-      simp only [List.take_take, Nat.min_eq_left (Nat.le_of_lt hq)] at ha
-      exact ⟨i, q, Or.inr ⟨rfl, hq⟩, signs_of_deliver S rho hn he hd ha⟩
+    (hc : EngineDutyCut S rho v i p nd) : (nd.st.1 hn).self = rho.ownKey v :=
+  (tracked_cut S rho hn hc).1.1
 
 /-- **A held attestation was generated at a strictly earlier duty.** Every attestation the node
 holds at an actual duty boundary after `p` duties of event `i` is its own, and was generated by
@@ -1086,7 +807,7 @@ theorem engine_held_att_signed {v : V} {i p : Nat} {nd}
     (hm : a ∈ (nd.st.1 hn).held) :
     a.val = (nd.st.1 hn).self ∧ ∃ j q, (j < i ∨ j = i ∧ q < p) ∧
       EngineSignsAt S rho hn v j q a :=
-  (queued_cut S rho hn hc).2 a hm
+  (tracked_cut S rho hn hc).2.2 a hm
 
 /-- A scheduled poll's ordinary attestation candidate comes from an engine signing,
 including an attestation created by this poll's own FG update. -/
@@ -1101,11 +822,11 @@ theorem engine_poll_att_signed {v : V} {i p : Nat} {nd} {k : Nat}
     ∃ a j q, w = encodeAtt a ∧ a.val = (nd.st.1 hn).self ∧
       EngineSignsAt S rho hn v j q a := by
   have hq : Queued (nd.st.1 hn) (fun a => ∃ j q, EngineSignsAt S rho hn v j q a) :=
-    queued_mono (queued_cut S rho hn hc) fun _ ⟨j, q, _, ha⟩ => ⟨j, q, ha⟩
+    queued_mono (tracked_cut S rho hn hc).2 fun _ ⟨j, q, _, ha⟩ => ⟨j, q, ha⟩
   obtain ⟨a, he, -, hv, ha⟩ := (poll_queued (nd.st.1 hn) k (S.release (pubOf E)) hq).2 w cs hm
   rcases ha with ⟨j, q, ha⟩ | ⟨hdue, ha⟩
   · exact ⟨a, j, q, he, hv, ha⟩
-  · exact ⟨a, i, p, he, hv, nd, hc, k, hd, hsel, hdue, signingWitness ha⟩
+  · exact ⟨a, i, p, he, hv, nd, hc, k, hd, hsel, hdue, fgSigned_iff.1 ha⟩
 
 /-- **Generation before release, per candidate.** Every attestation body a scheduled poll's batch
 emits, whether its ordinary emission from the outbox or a held attestation it flushes, carries
@@ -1122,12 +843,12 @@ theorem engine_batch_att_signed {v : V} {i p : Nat} {nd} {k : Nat}
     ∃ a j q, w = encodeAtt a ∧ cs = [] ∧ a.val = (nd.st.1 hn).self ∧
       EngineSignsAt S rho hn v j q a := by
   have hq : Queued (nd.st.1 hn) (fun a => ∃ j q, EngineSignsAt S rho hn v j q a) :=
-    queued_mono (queued_cut S rho hn hc) fun _ ⟨j, q, _, ha⟩ => ⟨j, q, ha⟩
+    queued_mono (tracked_cut S rho hn hc).2 fun _ ⟨j, q, _, ha⟩ => ⟨j, q, ha⟩
   obtain ⟨a, he, hcs, hv, ha⟩ :=
     (pollBatch_queued (nd.st.1 hn) k (S.release (pubOf E)) hq).2 w cs hm
   rcases ha with ⟨j, q, ha⟩ | ⟨hdue, ha⟩
   · exact ⟨a, j, q, he, hcs, hv, ha⟩
-  · exact ⟨a, i, p, he, hcs, hv, nd, hc, k, hd, hsel, hdue, signingWitness ha⟩
+  · exact ⟨a, i, p, he, hcs, hv, nd, hc, k, hd, hsel, hdue, fgSigned_iff.1 ha⟩
 
 end Consensus.Goldilocks.Simulation
 end

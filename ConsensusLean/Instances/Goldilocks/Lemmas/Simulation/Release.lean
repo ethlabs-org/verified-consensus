@@ -3,7 +3,6 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
-import ConsensusLean.Lemmas.Model.Constant
 
 public section
 
@@ -234,124 +233,35 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
       (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).node =
         (Node.tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
           (shapeOf S hn nd).node (shapeOf S hn nd).now (encodeTxs nd.st.2) .proposal).1 := by
-  have hact2 := act_propose_snd S hn nd s hs
-  have hact1 := shapeOf_act_propose S hn nd.st s hs
-  erw [Model.Run.dutyStep_send]
-  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) =
-      a at hact1 hact2
   have hP : Proposes (P := (S.params (pubOf E) hn).toParams) (runProposer S rho hn) (rho.ownKey v)
-        (shapeOf S hn nd).now ↔
-      runProposer S rho hn s = (shapeOf S hn nd).self := by
-    rw [hst, proposes_iff S hn (runProposer S rho hn) _ s hs, hself]
-  by_cases hp : runProposer S rho hn s = (shapeOf S hn nd).self
-  · have hmem : rho.ownKey v ∈ rho.sel (.proposer s) := by
-      rw [hsel]
-      exact Finset.mem_singleton.2 (hp.trans hself).symm
-    have hrel := hrel hmem
-    simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-      .proposer s from rfl, hmem, ↓reduceIte]
-    simp only [propose_eq] at hact1 hact2 hrel
-    simp only [Node.tickStep, hP.2 hp, ite_true]
-    rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
-    · simp only [hr] at hact1 hact2
-      rw [hact2]
-      simp only [Option.map_none, Option.toList_none]
-      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
-      erw [List.filterMap_nil]
-      simp only [ite_self, Model.releaseAll]
-      refine ⟨by
-        simp only [blockObjs_cons, blockObjs_nil, Node.acProposal, List.append_nil]
-        rfl, ?_, ?_⟩
-      · change (a.1.1 hn).outbox = _
-        rw [hact1]
-        simp only [emitted, Node.acProposal, List.flatMap_cons, List.map_nil, List.flatMap_nil,
-          List.append_nil]
-      · change (a.1.1 hn).node = _
-        rw [hact1]
-    · simp only [hr] at hact1 hact2 hrel
-      rw [hact2]
-      have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
-          .proposer s := rfl
-      simp only [Option.map, Option.toList_some]
-      erw [signedCandidate_of_default_mem S rho v (.propose s hs) _ (fun mc hmc => by
-        rw [List.mem_singleton.mp hmc]
-        exact propose_candidateRole_item S s hs _)]
-      simp only [hrole]
-      erw [List.map_cons, List.map_nil]
-      have hmem : rho.ownKey v ∈ rho.sel (.proposer s) := by
-        rw [hsel]
-        exact Finset.mem_singleton.2 (hp.trans hself).symm
-      rw [ite_eq_left hmem]
-      have hc : Model.releasable nd.seen (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-          (.item ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some d.head.root), s,
-            encodeTxs nd.st.2, encodeInfo ((acProposal (shapeOf S hn nd).node
-              (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p⟩)
-          (payloadObjs ((acProposal (shapeOf S hn nd).node
-              (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p)) = true := by
-        unfold Model.releasable
-        exact List.all_eq_true.2 fun o ho => decide_eq_true (hrel _ _ _ rfl o ho)
-      have hB := blockOf_eq_mkBlock S rho hn (rho.ownKey v)
-        (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg (shapeOf S hn nd).now
-        (encodeTxs nd.st.2) d.head p s hslot
+      (shapeOf S hn nd).now ↔ rho.ownKey v ∈ rho.sel (.proposer s) := by
+    rw [hst, proposes_iff S hn (runProposer S rho hn) _ s hs, hsel, Finset.mem_singleton, eq_comm]
+  by_cases hmem : rho.ownKey v ∈ rho.sel (.proposer s)
+  · simp only [Node.tickStep, hP.2 hmem, ite_true]
+    rcases dutyStep_propose_cases S rho hn v nd s hs hmem hslot with
+      ⟨hR, hS, hno⟩ | ⟨d, p, hr, hR, hS⟩
+    · rw [hR, hS]
+      simp only [propose_eq] at hno ⊢
+      rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
+      · simp only [blockObjs_cons, blockObjs_nil, Node.acProposal, List.append_nil, emitted,
+          List.flatMap_cons, List.map_nil, List.flatMap_nil, and_self]
+        exact ⟨rfl, trivial⟩
+      · simp only [hr] at hno
+        obtain ⟨o, ho, hc⟩ := hno _ rfl
+        exact absurd (hrel hmem _ _ _ (by simp only [propose_eq, hr]; rfl) o ho) hc
+    · rw [hR, hS]
+      simp only [hr, propose_eq, Node.proposeBlock, hself]
+      refine ⟨?_, rfl, rfl⟩
       have hfut : ¬ (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now <
           (mkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
             (rho.ownKey v) (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
             (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p).slot := lt_irrefl _
-      have hobj : blockObj (S.params (pubOf E) hn) (binding := S.vote)
-          (mkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
-            (rho.ownKey v) (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
-            (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p) =
-          Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-            (.item ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some d.head.root), s,
-              encodeTxs nd.st.2, encodeInfo ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p⟩)
-            (payloadObjs ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p) := by
-        simp only [blockObj_eq, mkBlock, headerOf_eq, hslot]
-      have hb : blockObjs (binding := S.vote)
-          ((acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.1 ::
-          (Node.proposeBlock (digestOf S rho) (rho.ownKey v)
-            (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1 (shapeOf S hn nd).now
-            (encodeTxs nd.st.2) d.head p).2) =
-          [Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-            (.item ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some d.head.root), s,
-              encodeTxs nd.st.2, encodeInfo ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p⟩)
-            (payloadObjs ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p)] := by
-        simp only [Node.proposeBlock, Node.onBlock, hfut, ite_false]
-        simp only [Node.acProposal] at hobj ⊢
-        split <;> simp only [blockObjs_cons, blockObjs_nil, List.append_nil,
-          Node.acCall, List.nil_append] <;> exact congrArg (fun x => [x]) hobj
-      unfold Model.releaseAll
-      split
-      · refine ⟨?_, ?_, ?_⟩
-        · rw [hb]; rfl
-        · change (recordOwn (a.1.1 hn) _ _).outbox = _
-          rw [hact1]
-          refine (congrArg State.outbox (AsChainShape.recordOwn_eq _ _ _)).trans ?_
-          simp only [decodeInfo_encodeInfo]
-          erw [rootOf_digests_item]
-          simp only [apply]
-          erw [hB]
-          simp only [Node.proposeBlock, hself, emitted, List.flatMap_cons, Node.acProposal]
-          rfl
-        · change (recordOwn (a.1.1 hn) _ _).node = _
-          rw [hact1]
-          refine (congrArg State.node (AsChainShape.recordOwn_eq _ _ _)).trans ?_
-          simp only [decodeInfo_encodeInfo]
-          erw [rootOf_digests_item]
-          simp only [apply_node]
-          erw [hB]
-          simp only [hself]
-          rfl
-      · rename_i h
-        exact False.elim (h hc)
-  · simp only [Node.tickStep, hP.not.2 hp, ite_false]
-    have hmem : rho.ownKey v ∉ rho.sel (.proposer s) := by
-      rw [hsel, Finset.mem_singleton]
-      intro heq
-      exact hp (heq.symm.trans hself.symm)
+      simp only [Node.onBlock, hfut, ite_false]
+      simp only [Node.acProposal]
+      split <;> simp only [blockObjs_cons, blockObjs_nil, List.append_nil, Node.acCall,
+        List.nil_append] <;> rfl
+  · simp only [Node.tickStep, hP.not.2 hmem, ite_false]
+    erw [Model.Run.dutyStep_send]
     simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
       .proposer s from rfl, hmem, ↓reduceIte]
     simp only [blockObjs_nil, emitted, List.flatMap_nil, List.append_nil, and_true]

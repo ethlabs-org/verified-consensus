@@ -3,10 +3,6 @@ public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Forwarding
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReleaseTick
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationProvenance
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
@@ -198,33 +194,25 @@ private theorem dutyStep_forwardInventory {V : Type} [Fintype V] {E : Env V} (S 
         show (protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
         hsel, ↓reduceIte] using And.intro ha hr
   | pollPropose t =>
-    have hempty : (Shape.send ((goldilocks S) (pubOf E)) nd.st (.pollPropose t)).2 = []
-        := by
-      change (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList = []
-      rw [goldilocks_pollPropose_eq S _ nd.st.1 t, dite_eq_left hn]
-      rfl
-    erw [Model.Run.dutyStep_send]
-    split
-    · rw [hempty]
-      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
-      simp only [List.filterMap_nil, ite_self, Model.releaseAll]
-      change WrappersAccounted _ ((Shape.send ((goldilocks S) (pubOf E)) nd.st
-        (.pollPropose t)).1.1 hn) ∧ PendingReady _ (pendingWrappers
-          ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.pollPropose t)).1.1 hn))
-      rw [shapeOf_act_pollPropose S hn]
-      change WrappersAccounted _ { nodeTick (shapeOf S hn nd) (S.sign (pubOf E)) with
-          ticked := true } ∧
-        PendingReady _ (pendingWrappers { nodeTick (shapeOf S hn nd) (S.sign (pubOf E)) with
-          ticked := true })
+    by_cases hsel : rho.ownKey v ∈ rho.sel .poll
+    · have hseen := dutyStep_seen S rho v nd (.pollPropose t)
+      rw [dutyStep_pollPropose_snd S rho hn, List.append_nil] at hseen
+      have hst := dutyStep_pollPropose S rho hn v nd t hsel
+      dsimp only
+      generalize (rho.dutyStep v nd (.pollPropose t)).1 = r at hseen hst ⊢
+      obtain ⟨st, seen⟩ := r
+      subst hseen
+      rw [hst]
       rw [wrappersAccounted_iff, pendingWrappers_eq] at ha ⊢
       rw [pendingWrappers_eq] at hr
       rw [nodeTick_eq (sign := _)]
-      by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic (shapeOf S hn nd).now
-      · rw [ite_eq_left hp]
-        simpa only [Node.acCall, apply, List.foldl_cons, List.foldl_nil] using And.intro ha hr
-      · rw [ite_eq_right hp]
-        exact ⟨ha, hr⟩
-    · exact ⟨ha, hr⟩
+      split
+      · simpa only [Node.acCall, apply, List.foldl_cons, List.foldl_nil] using And.intro ha hr
+      · exact ⟨ha, hr⟩
+    · erw [Model.Run.dutyStep_send]
+      simpa only [
+        show (protoOf (compiled (goldilocks S)) E).role (.pollPropose t) = .poll from rfl,
+        hsel, ↓reduceIte] using And.intro ha hr
 
 /-- Fold actual duties while threading their intermediate holdings and queue state. -/
 private theorem runDuties_forwardInventory {V : Type} [Fintype V] {E : Env V} (S : Setup)

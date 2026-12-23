@@ -24,7 +24,7 @@ The bookkeeping of the bodies (votes and attestations) an honest node queues for
   joined at its own time). So the deliveries of one time queue at most one vote
   (`process_oneVote`).
 * **The engine's duty steps** (`dutyStep_poll_rel`, `dutyStep_poll_sub`,
-  `dutyStep_propose_shape`, `gossip_unsigned`, `dutyStep_carried`): a poll step releases at most
+  `dutyStep_propose_cases`, `gossip_unsigned`, `dutyStep_carried`): a poll step releases at most
   the head of its outbox, the proposal at most the own block, the gossip only unsigned objects.
 * **The outbox across a tick** (`outbox_after_tick`): the node's tick and the own block queue at
   most one vote between them (the AC votes on its tick at `t_s + Δ`, on its own block only at
@@ -790,47 +790,66 @@ theorem gossip_unsigned (k : Fin (Fintype.card V))
   rfl
 
 omit [DecidableEq V] in
-/-- The shape after the proposal duty: the proposal's, possibly with the own block recorded. -/
-private theorem dutyStep_propose_shape (v : V)
+/-- **What a selected proposal duty does.** Either it releases nothing and leaves the state of
+`propose`, because `ac_proposal` gives no block or an object the block carries is not held; or it
+releases the block and runs the node's `on_block` on it. -/
+theorem dutyStep_propose_cases (v : V)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
-    (hsel : rho.ownKey v ∈ rho.sel (.proposer s)) :
-    shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1 = (propose (shapeOf S hn nd) s).1 ∨
-      ∃ c hs', shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1 =
-        recordOwn (propose (shapeOf S hn nd) s).1 c hs' := by
+    (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
+    (hslot : (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now = s) :
+    let st := shapeOf S hn nd
+    let r := Node.acProposal st.node st.now
+    let next := rho.dutyStep v nd (.propose s hs)
+    (next.2 = [] ∧ shapeOf S hn next.1 = (propose st s).1 ∧
+      ∀ q, (propose st s).2 = some q → ∃ o ∈ q.2.2, o ∉ Model.closure nd.seen) ∨
+    ∃ d p, r.2.2 = some (d, p) ∧
+      let B := mkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
+        (rho.ownKey v) r.1.fg st.now (encodeTxs nd.st.2) d.head p
+      next.2 = [blockObj (S.params (pubOf E) hn) B] ∧
+        shapeOf S hn next.1 = apply (propose st s).1 none (Node.onBlock st.self r.1 st.now B) := by
+  dsimp only
+  have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
-  have hlen := act_candidates_length S nd.st (.propose s hs) (fun _ h => by cases h)
   erw [Model.Run.dutyStep_send]
+  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs) = a at hact1 hact2
   simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
     .proposer s from rfl, hsel, ↓reduceIte]
-  generalize Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.propose s hs)
-      = a at hact1 hlen
-  cases hc : rho.signedSends v (.propose s hs) a.2 with
-  | nil => exact Or.inl hact1
-  | cons c cs =>
-    have hcs : cs = [] := by
-      have hle := rho.signedSends_length_le v (.propose s hs) a.2
-      rw [hc, List.length_cons] at hle
-      exact List.length_eq_zero_iff.mp (by omega)
-    subst hcs
+  change a.1.1 hn = (propose (shapeOf S hn nd) s).1 at hact1
+  simp only [propose_eq] at hact1 hact2 ⊢
+  rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
+  · simp only [hr] at hact1 hact2 ⊢
+    rw [hact2]
+    simp only [Option.map_none, Option.toList_none]
+    erw [Model.Run.signedSends_nil]
+    exact Or.inl ⟨rfl, hact1, nofun⟩
+  · simp only [hr] at hact1 hact2 ⊢
+    rw [hact2]
+    simp only [Option.map, Option.toList_some]
+    erw [signedCandidate_of_default_mem S rho v (.propose s hs) _ (fun mc hmc => by
+      rw [List.mem_singleton.mp hmc]
+      exact propose_candidateRole_item S s hs _)]
+    simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
+      .proposer s from rfl, hsel, ↓reduceIte]
+    erw [List.map_cons, List.map_nil]
     unfold Model.releaseAll
     split
-    · exact Or.inr ⟨c, Model.digests rho.hash c, by
-        change recordOwn (a.1.1 hn) _ _ = _; rw [hact1]⟩
-    · exact Or.inl hact1
-
-/-- Recording an own object queues at most the emissions of the own block's handler. -/
-private theorem recordOwn_outbox (st : State sp binding) (o : Wire sp.n binding) (hs : List
-    (Header Info × Nat)) :
-    (recordOwn st o hs).outbox = st.outbox ∨ ∃ B,
-      (recordOwn st o hs).outbox =
-        st.outbox ++ emitted (Node.onBlock st.self st.node st.now B).2 := by
-  rw [AsChainShape.recordOwn_eq]
-  split
-  · exact Or.inl rfl
-  · split
-    · exact Or.inr ⟨_, rfl⟩
-    · exact Or.inl rfl
-  · exact Or.inl rfl
+    · refine Or.inr ⟨d, p, rfl, ?_, ?_⟩
+      · simp only [blockObj_eq, mkBlock, headerOf_eq, hslot]
+        rfl
+      · refine (Simulation.recordOwn_eq S hn a.1 _ _).trans ?_
+        rw [hact1]
+        refine (AsChainShape.recordOwn_eq _ _ _).trans ?_
+        simp only [decodeInfo_encodeInfo]
+        erw [rootOf_digests_item]
+        simp only
+        erw [blockOf_eq_mkBlock S rho hn (rho.ownKey v) _ (shapeOf S hn nd).now
+          (encodeTxs nd.st.2) d.head p s hslot]
+    · rename_i h
+      refine Or.inl ⟨rfl, hact1, ?_⟩
+      rintro _ ⟨⟩
+      by_contra hno
+      refine h (List.all_eq_true.2 fun o ho => decide_eq_true ?_)
+      exact Classical.not_not.mp fun hc => hno ⟨o, ho, hc⟩
 
 /-- The slot proposal keeps the outbox, the own index and the clock. -/
 theorem propose_keeps' (st : State sp binding) (s : Slot) :
@@ -922,21 +941,20 @@ theorem beforeTrailing_outbox (v : V)
     have h30 : (shapeOf S hn N3).outbox = [] := by
       by_contra hne
       exact slotStart_ne_tickVote S hn t s hts (h3.2 hne)
-    rcases dutyStep_propose_shape S rho hn v N3 s hs hsel with h | ⟨c, hs', h⟩
-    · refine (congrArg (fun st : State _ _ => st.outbox.length) h).trans_le ?_
-      rw [(propose_keeps' _ _).1, h30]; simp
-    · refine (congrArg (fun st : State _ _ => st.outbox.length) h).trans_le ?_
-      rcases recordOwn_outbox (propose (shapeOf S hn N3) s).1 c hs' with h' | ⟨B, h'⟩
-      · rw [h', (propose_keeps' _ _).1, h30]; simp
-      · rw [h', (propose_keeps' _ _).1, h30, List.nil_append, (propose_keeps' _ _).2.2, hnow]
-        obtain ⟨A', es, hvs, -, hem⟩ := handler_voteStep (runProposer S rho hn)
-          (digestOf S rho) _ _ t ht (.block B)
-          (fun _ _ h => by cases h) (fun h => by cases h)
-        change (emitted
-          (exec (runProposer S rho hn) (digestOf S rho) _ _ t (.block B)).2).length ≤ 1
-        rw [hem]
-        rw [List.length_map]
-        exact hvs.2.2.1
+    have hts' := hts.trans (slotTime_eq S hn s).symm
+    rcases dutyStep_propose_cases S rho hn v N3 s hs hsel
+      (by rw [hnow, hts']; exact slotOf_slotTime _ s) with ⟨-, h, -⟩ | ⟨d, p, -, -, h⟩
+    · rw [h, (propose_keeps' _ _).1, h30]; simp
+    · rw [h]
+      change ((propose (shapeOf S hn N3) s).1.outbox ++ emitted _).length ≤ 1
+      rw [(propose_keeps' _ _).1, h30, List.nil_append, hnow]
+      obtain ⟨A', es, hvs, -, hem⟩ := handler_voteStep (sp := S.params (pubOf E) hn)
+        (runProposer S rho hn) (digestOf S rho) _ _ t ht (.block _)
+        (fun _ _ h => by cases h) (fun h => by cases h)
+      change (emitted
+        (exec (runProposer S rho hn) (digestOf S rho) _ _ t (.block _)).2).length ≤ 1
+      rw [hem, List.length_map]
+      exact hvs.2.2.1
 
 omit [DecidableEq V] in
 /-- The outbox after an awake tick at `t ≥ 0` from a state with at most one body queued is empty. -/
