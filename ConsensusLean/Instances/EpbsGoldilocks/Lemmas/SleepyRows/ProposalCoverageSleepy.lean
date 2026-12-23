@@ -7,9 +7,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 
 /-! # `SleepyLayer1Rest.ProposalCoverage` from the Sleepy read inputs
 
-A proposer ready at its slot start and honest one delay later has its proposal in every ready
-read six delays on (`heldProposalCoverage`, for the start at genesis). The only input left is `SleepyReadInputs`, which `Main` already assembles
-for `sleepyLive_of`. -/
+A proposer ready at its slot start and honest one delay later has its proposal in every ready read
+six delays on (`heldProposalCoverage`, for the start at genesis). The only input left is
+`SleepyReadInputs`, which `Main` already assembles for `sleepyLive_of`. -/
 
 public section
 

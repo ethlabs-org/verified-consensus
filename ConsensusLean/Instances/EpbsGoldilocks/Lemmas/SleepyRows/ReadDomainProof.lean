@@ -225,12 +225,12 @@ theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {j p s : 
 record at the call.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to
 `k`, the call store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s;
 its finalized block is at or below a node confirmed from the start on, and not above `x`; `x`'s
-beacon and status are viable (`resolved_viable_from`); FULL payloads strictly below `c` are ready in the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the
-record is ready by the premise `hready` (its sample can arrive after the selection). The
-domain is stated for any state `A'` whose payload pools contain the call's pre-state's, such as
-the call's state after receiving its message. The read
-must lie below the record (`hxc`; a read at the finalized floor above an older record can be
-absent from earlier stores). -/
+beacon and status are viable (`resolved_viable_from`); FULL payloads strictly below `c` are ready in
+the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the record is ready by the
+premise `hready` (its sample can arrive after the selection). The domain is stated for any state
+`A'` whose payload pools contain the call's pre-state's, such as the call's state after receiving
+its message. The read must lie below the record (`hxc`; a read at the finalized floor above an older
+record can be absent from earlier stores). -/
 theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
     (svc : ACService r s₀.gst r.2.horizon) :
     ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →

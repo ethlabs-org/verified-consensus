@@ -622,7 +622,7 @@ where the target row allows the collision escape); the Simulation and Obligation
 `Milestones/Statements/Regimes/Growing` (their static forms over a fixed honest set are retired, owner decision; `Milestones/Statements/Regimes/Always` keeps their vocabulary); R.1 and R.2 (`Sleepy`) in `Milestones/Statements/Regimes/Sleepy`. The node-level R.3 (healed),
 R.4 (final), R.5 (`Outage`) and R.6 (`Weak`) were stated in `Statements/Regimes/{Healed,Final,Outage,Weak}` and
 retired unproved: R.3–R.5 correspond to the generic rows `healedSafe`, `healthyLive` and
-`persists` of the obligations endpoint; R.6 (weak continuation) has no generic row; its dynamic successor is the untrusted side property `Consensus.Goldilocks.GoldilocksContinues` (`Milestones/Statements/Continuation`), the Goldilocks instance of the generic `Consensus.Continues` (`Milestones/Spec/Continuation`).
+`persists` of the obligations endpoint; R.6 (weak continuation) has no generic row; its dynamic successor is the untrusted side property `Consensus.Goldilocks.GoldilocksContinues` (`Milestones/Statements/Continuation`), the Goldilocks instance of the generic `Consensus.Continues` (`ConsensusLean/Milestones/Continuation`).
 
 | Node | Reference | Definition | Milestone | Lean name |
 |---|---|---|---|---|

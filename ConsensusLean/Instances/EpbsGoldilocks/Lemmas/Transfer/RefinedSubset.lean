@@ -1131,10 +1131,10 @@ tree), inclusion and the freeze condition are needed only above it, the two fram
 roots, and the replay starts there. Viability is needed only from the caster to the proposer, for
 blocks at or above a checkpoint of the proposer's walk that the caster's walk reaches, and for the
 proposal's parent at the caster. The checkpoint is the proposer's anchor where the certificates of
-both stores agree. In a run that starts above a finality height it is the start, if that is higher: at
-exactly the start's height two stores may justify different blocks, so viability is compared only
-above it. And an older split whose parent is viable at the proposer alone
-needs the caster's FULL majority or a larger EMPTY score. -/
+both stores agree. In a run that starts above a finality height it is the start, if that is higher:
+at exactly the start's height two stores may justify different blocks, so viability is compared only
+above it. And an older split whose parent is viable at the proposer alone needs the caster's FULL
+majority or a larger EMPTY score. -/
 theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {i j k : Nat} {y : V} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
@@ -1370,7 +1370,8 @@ theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [Decid
       rcases Goldilocks.Anc.total hΨ hA₀R hTR with hA₀T | hTA₀
       · by_cases hEq : A₀ = q.frame.F
         · subst hEq
-          exact finish q.frame.F c₀ hShare hguard (apL .refl) (reachAp (apL .refl)) (hcG c₀) .refl hPrefixEnd
+          exact finish q.frame.F c₀ hShare hguard (apL .refl) (reachAp (apL .refl)) (hcG c₀) .refl
+            hPrefixEnd
         -- the checkpoint is below `T`: start at `T`'s PENDING node
         obtain ⟨hApT, hTR'⟩ := extends_split_at_pending hΨ.1 hΨ hAp hA₀ hA₀r hA₀T hEq hRp rfl hTR
         have hcQ : Extends q.frame ⟨q.frame.F.root, .pending⟩ ⟨Q.root, .pending⟩ :=
@@ -1389,7 +1390,8 @@ theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [Decid
         have haq : aq = ⟨q.frame.F.root, .pending⟩ := (Node.mk.injEq ..).mpr ⟨hXr.symm, hs⟩
         rw [← haq]
         exact recorded_anchor_extends hFrameQ.rooted.1 hqDom
-      · exact finish q.frame.F c₀ hShare hguard (apL hTA₀) (reachAp (apL hTA₀)) (hcG c₀) .refl hPrefixEnd
+      · exact finish q.frame.F c₀ hShare hguard (apL hTA₀) (reachAp (apL hTA₀)) (hcG c₀) .refl
+          hPrefixEnd
     · -- the proposer's old tree is included: share above its finalized block
       have hSubF := hSubFull hm
       have hA₀q := hSubF A₀ hA₀ (hpSlots A₀ hA₀)
@@ -1411,7 +1413,8 @@ theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [Decid
       have hL : Extends q.frame c₀ ⟨Q.root, .pending⟩ :=
         (extends_transport_of_sub hΨ.1 hSubF hRp rfl hRs hAp).tail
           ⟨R, hR, rfl, Or.inr ⟨rfl, Q, hMem, rfl, hBind⟩⟩
-      exact finish p.frame.F c₀ hShare (fun _ _ hXG _ => hXG) hL (reachAp hL) floorOf .refl hPrefixEnd
+      exact finish p.frame.F c₀ hShare (fun _ _ hXG _ => hXG) hL (reachAp hL) floorOf .refl
+        hPrefixEnd
   refine ⟨hWalk, tryHead_target_of_ready_walk hFrameQ.coherent.1 hMem hTime.symm hWalk ?_ he hem⟩
   intro B hB hp
   have hd : q.time = sp.ts (sp.slot q.time) + sp.Δ := by rw [hTime]; exact ht

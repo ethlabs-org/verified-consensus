@@ -14,7 +14,9 @@ public section
   short at a hand-over within the horizon is healthy (`Handover.healthy_upTo`).
 * Full participation on `[max g 0, T]` extends the sleepy budget at `T` back to `readyFrom`
   (`Handover.sleepyOn_from_ready`), and with the bound on the committees that cross `T` the
-  committee budget too (`Handover.committeeSleepyOn_from_ready`). -/
+  committee budget too (`Handover.committeeSleepyOn_from_ready`).
+* A protocol that is healthy-correct continues if its guarantees hold on the runs that hand over
+  within their horizon (`Continues.of_healthy`). -/
 
 namespace Consensus
 
@@ -202,6 +204,36 @@ theorem Handover.committeeSleepyOn_from_ready (h : Handover L K rho g T)
   push_cast
   nlinarith [mul_le_mul_of_nonneg_right hθ (by positivity :
     (0 : ℚ) ≤ ((C \ p.faultyAt D).card : ℚ) + ((p.faultyAt D ∩ C).card : ℚ))]
+
+/-- **Continuation from the healthy guarantees**: they cover the hand-overs at or after the horizon,
+so only runs that hand over within their horizon, without a forgery or a collision, remain. -/
+theorem Continues.of_healthy {L : Leaders F} {K : Advert} (healthy : HealthyCorrect L K)
+    (safe : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Run F E},
+      rho.ExecutionValid → ¬ rho.HashCollision → ∀ {g T : Time}, Handover L K rho g T →
+      T ≤ rho.horizon → ∀ {cap : Capability}, cap ≠ .final → ∀ {out : O.Id},
+      O.output cap = some out → ∀ {i : K.Idx}, healFrom K rho cap i g ≤ T →
+      LedOn L K rho cap i (readyFrom K rho g) (healFrom K rho cap i g) →
+        (reads rho).ReadySafe (delays rho K.params.catchUp) out (healFrom K rho cap i g))
+    (live : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Run F E},
+      rho.ExecutionValid → ¬ rho.HashCollision → ∀ {g T : Time}, Handover L K rho g T →
+      T ≤ rho.horizon → ∀ {cap : Capability}, cap ≠ .final → ∀ {out : O.Id},
+      O.output cap = some out → ∀ {i : K.Idx}, healFrom K rho cap i g ≤ T →
+      LedOn L K rho cap i (readyFrom K rho g) rho.horizon →
+        (reads rho).TxLive (delays rho K.params.catchUp) out (healFrom K rho cap i g)
+          (delays rho (K.params.latency cap i))) : Continues L K := by
+  intro V _ _ E rho hs
+  by_cases hbad : rho.Forgery ∨ rho.HashCollision
+  · exact .inr hbad
+  have h := (healthy V E rho hs).resolve_right hbad
+  refine or_failure_of_valid hs fun hv hc => ⟨?_, ?_⟩
+  · intro cap out hcap hout i g T hh hheal hled
+    rcases le_total rho.horizon T with hT | hT
+    · exact h.healedSafe cap out hcap hout i g (hh.healthy_past hT) hled
+    · exact safe hv hc hh hT hcap hout hheal hled
+  · intro cap out hcap hout i g T hh hheal hled
+    rcases le_total rho.horizon T with hT | hT
+    · exact h.healthyLive cap out hout i g (hh.healthy_past hT) hled
+    · exact live hv hc hh hT hcap hout hheal hled
 
 end Consensus
 

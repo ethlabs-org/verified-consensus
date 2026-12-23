@@ -888,7 +888,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Sync
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.ConvictedRun
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Handover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.HeldViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Invariant
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Live
@@ -1527,7 +1526,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Params
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
@@ -1589,11 +1587,9 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Split
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Endpoint
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Live
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.LiveAfter
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Realizable
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
@@ -1656,6 +1652,7 @@ public import ConsensusLean.Lemmas.Model.Constant
 public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.DutyFold
 public import ConsensusLean.Lemmas.Model.Handover
+public import ConsensusLean.Lemmas.Model.HandoverOccurs
 public import ConsensusLean.Lemmas.Model.Invented
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool

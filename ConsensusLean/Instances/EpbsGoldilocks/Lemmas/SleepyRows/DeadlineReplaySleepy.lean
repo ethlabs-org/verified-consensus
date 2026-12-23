@@ -66,10 +66,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 /-! # The Sleepy deadline replay comparisons
 
 The live locks below the proposal (the first conjunct of `DeadlineReplayCompare`) by
-`castLockLines_raw`. Its raw lock lines come from the events before a deadline cast being
-compatible with the proposal (`rawLockLines_of_events`): every lock of an honest cut before the
-proposal's slot that can still be live is below the start or a node confirmed from the start on
-(`lock_from`), so it is comparable with the proposal, and an older slow lock's target is below it, since a stored block
+`castLockLines_raw`. Its raw lock lines come from the events before a deadline cast being compatible
+with the proposal (`rawLockLines_of_events`): every lock of an honest cut before the proposal's slot
+that can still be live is below the start or a node confirmed from the start on (`lock_from`), so it
+is comparable with the proposal, and an older slow lock's target is below it, since a stored block
 before the slot start is of an earlier slot. -/
 
 public section
@@ -190,8 +190,8 @@ theorem deadline_castLiveBelow_sleepy (hrun : SleepyFrom r s₀) {i : Nat}
     (le_min (by linarith) (hjt ▸ hjH)) hMem hCL hFast hSlow hcasts
 
 open Family Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix, given a cover of its checkpoint**: when a node
-`ap` below the proposal is rooted in the cast frame, it is below `⟨Q, PENDING⟩` there
+/-- **The deadline walk follows the proposer's prefix, given a cover of its checkpoint**: when a
+node `ap` below the proposal is rooted in the cast frame, it is below `⟨Q, PENDING⟩` there
 (`runExtends_in_cast`), the splits below it are eligible (`deadline_prefix_domain`), and a cover of
 `ap` in the cast's views gives the status, child and end callbacks (`deadline_prefix_of_cover`);
 otherwise the callbacks are vacuous. -/
@@ -253,10 +253,10 @@ theorem deadline_prefix_of_nodeCover (hv : (epbsSystem ep V).Valid r)
   exact deadline_prefix_of_cover hFrame.coherent.1 S E hS hE hCount hDomain
 
 open Family Goldilocks Classical in
-/-- **The proposer's anchor is anchored**: below the start or a node confirmed from
-the start on before the proposal. The anchor is the proposer's finalized root (`finalized_atCut`) or the
-domain-truncated target of a live lock (`anchor_cases`, `mem_live`, `unlock_target`), which is
-below that finalized root or below a stored proposer lock, anchored by `live_lock_from`. -/
+/-- **The proposer's anchor is anchored**: below the start or a node confirmed from the start on
+before the proposal. The anchor is the proposer's finalized root (`finalized_atCut`) or the
+domain-truncated target of a live lock (`anchor_cases`, `mem_live`, `unlock_target`), which is below
+that finalized root or below a stored proposer lock, anchored by `live_lock_from`. -/
 theorem proposer_anchor_anchored (hrun : SleepyFrom r s₀) {i k : Nat}
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
     (hslot : s₀.slot < Q.slot)
@@ -327,7 +327,8 @@ slot-`k` voters retained at the cast plus five delays are a strict majority of t
 holding one supported ballot above `ap` (`nextSlot_view_certificate`). Their targets are above the
 frame's finalized root because `ap` is, so no floor premise enters. -/
 theorem deadline_cover_of_carry (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon) {k : Nat} (hσ : s₀.slot ≤ k) {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
+    (hsvc : ACService r s₀.gst r.2.horizon) {k : Nat} (hσ : s₀.slot ≤ k) {y : V} {j : Nat}
+    {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) (hh : q.emittedHead = some h) (hs : h.slot = k + 1)
     (hy : r.2.point.HonestAt y q.time) {ap : Node}
     (hapq : ∃ X ∈ q.frame.tree, X.root = ap.root)
@@ -386,7 +387,8 @@ theorem deadline_cover_of_carry (hrun : SleepyFrom r s₀)
       have hbW := hblocks hb
       refine ⟨⟨B', hB', hBr, hBs, hpending⟩, ⟨B', u, hbW, hBr, hu⟩, fun hfull => ?_⟩
       obtain ⟨P, v, hP, hv', hbind⟩ := cast_predecessor_envelope_stamp hrun.clean hsvc hq hh ha hjh
-        (hrun.start.gst.trans (slotStart_le (by omega))) hc (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB' hBr
+        (hrun.start.gst.trans (slotStart_le (by omega))) hc (by omega) hfull he hℓ hfr hjoin
+        (tallyDelta_eq e ▸ hrow) hB' hBr
       exact ⟨P, v, B', u, henv hP, hv', hbW, hBr, hbind⟩)
   refine ⟨H, ∅, fun x hx => ?_, fun x hx hlt => ?_, by simpa using hcount⟩
   · obtain ⟨a, ha', hsig, hsup, hext, -⟩ := hH x hx
@@ -425,11 +427,12 @@ private theorem cover_count {α : Type} [DecidableEq α] (P S : Finset α) (bad 
 open Classical in
 /-- **The cover of the proposer's anchor at a Sleepy deadline cast**, by the label of the event
 anchoring it (`proposer_anchor_anchored`): below a label-`< k` event or the start, every honest
-slot-`k` HEAD carries the anchor (`headExtends`), and the honest cast view covers it
+slot-`k` HEAD carries the anchor (`SleepyFrom.origin_le_vote`), and the honest cast view covers it
 (`deadline_cover_of_carry`); below a slot-`k` optimistic confirmation, the relayed optimistic
 quorum covers it (`optimistic_cast_cover_sleepy_of_event`). -/
 theorem deadline_anchorCover_sleepy (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon) {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
+    (hsvc : ACService r s₀.gst r.2.horizon) {i k : Nat} {Q : Beacon (Fintype.card V)}
+    (hQ : HonestProposal r i Q)
     (hQk : Q.slot = k + 1) (hslot : s₀.slot < Q.slot)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
     (hpk : p.kind = .proposer) {ap : Node} {dp : Node → Prop}
@@ -522,9 +525,9 @@ theorem deadline_anchorCover_sleepy (hrun : SleepyFrom r s₀)
   exact cover_count _ S _ (fun x hx => (hS x hx).1) hbad
 
 open Goldilocks in
-/-- **The checkpoint of a Sleepy deadline replay**: the higher of the proposer's anchor and the start,
-which are comparable since both are at or below the proposal. It is on the proposer's walk, at or
-below the proposal, and every block of the proposer's frame at or above it is at or above the
+/-- **The checkpoint of a Sleepy deadline replay**: the higher of the proposer's anchor and the
+start, which are comparable since both are at or below the proposal. It is on the proposer's walk,
+at or below the proposal, and every block of the proposer's frame at or above it is at or above the
 start. -/
 theorem deadline_checkpoint_sleepy (hrun : SleepyFrom r s₀) {i k : Nat}
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
@@ -533,12 +536,14 @@ theorem deadline_checkpoint_sleepy (hrun : SleepyFrom r s₀) {i k : Nat}
     (hpk : p.kind = .proposer) {ap : Node} {dp : Node → Prop} (hpd : p.walkDomain = some (ap, dp))
     (y : V) (j : Nat)
     (hTip : (AC.walk (Family.params (Reads.atCut r y j)) (eraseState (proposalRead ep r i
-        (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1.status ≠
+        (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time
+        true).2.1.status ≠
           .pending ∨
       (∀ R ∈ p.frame.tree, ChildBinds R Q .empty → R ∈ p.frame.viableHeads ∨
         ∃ C ∈ p.frame.viableTree p.frame.tree, ChildBinds R C .empty)) :
     ∃ c, (c = ap ∨ c = s₀.node) ∧ Extends p.frame ap c ∧
-      Extends p.frame c (AC.walk (Family.params (Reads.atCut r y j)) (eraseState (proposalRead ep r i
+      Extends p.frame c (AC.walk (Family.params (Reads.atCut r y j))
+      (eraseState (proposalRead ep r i
         (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1 ∧
       RunExtends r c ⟨Q.root, .pending⟩ ∧
       ∀ X ∈ p.frame.tree, (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →

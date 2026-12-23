@@ -143,14 +143,6 @@ theorem goldilocksFamily_eq (S : Setup) : goldilocksFamily S = compiled (goldilo
     duties := (compiled (goldilocks S) pub).duties }
   rw [← h1, ← h2, ← h4, ← h5, ← h6, ← h7]
 
-/-- Correctness of a family with leaders `L` moves along an equality of families. -/
-private theorem correct_congr {O : OutputSchema} {F G : ProtocolFamily O} (e : F = G)
-    {L : Leaders F} {L' : Leaders G} (hL : HEq L L') {V : Type} [Fintype V] [DecidableEq V]
-    {K : Contract ProgressReq} :
-    CorrectProtocol (sysOf O F V) (L.progress V) K ↔
-      CorrectProtocol (sysOf O G V) (L'.progress V) K := by
-  subst e; cases hL; rfl
-
 /-- The leaders of the compiled shape. -/
 noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :=
   ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s,
@@ -182,6 +174,16 @@ theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
   refine (Leaders.progress_eq fun π c s e p x => ?_).symm
   cases π <;> rfl
 
+/-- A property of a protocol and its leaders holds of the direct family exactly when it holds of the
+compiled shape. -/
+theorem iff_compiled (S : Setup) (P : (F : ProtocolFamily schema) → Leaders F → Prop) :
+    P (goldilocksFamily S) (goldilocksLeaders S) ↔ P (compiled (goldilocks S))
+    (shapeLeaders S) := by
+  have h : ∀ (F : ProtocolFamily schema) (L : Leaders F), F = compiled (goldilocks S) →
+      HEq L (shapeLeaders S) → (P F L ↔ P (compiled (goldilocks S)) (shapeLeaders S)) := by
+    rintro _ _ rfl h; cases h; rfl
+  exact h _ _ (goldilocksFamily_eq S) (leaders_heq S)
+
 /-- The direct family is correct exactly when the compiled shape is. -/
 theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
     (K : Contract ProgressReq) :
@@ -189,7 +191,7 @@ theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
       CorrectProtocol (sysOf schema (compiled (goldilocks S)) V)
         (shapeProgress (goldilocks S) V) K := by
   rw [← shapeLeaders_progress]
-  exact correct_congr (goldilocksFamily_eq S) (leaders_heq S)
+  exact iff_compiled S fun F L => CorrectProtocol (sysOf schema F V) (L.progress V) K
 
 /-- The leaders name the committee the protocol declares. -/
 theorem goldilocksLeaders_observes (S : Setup) : (goldilocksLeaders S).Observes := fun _ _ => rfl

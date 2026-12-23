@@ -13,9 +13,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 
 `cutAt r T` is the run up to `T`. Its events are a prefix of the events of `r`, so the state of a
 node before a kept event, what the event releases, its call log and its time are those of `r`.
-A fact about votes, confirmations, locks and stores up to `T` that is proved on the cut run
-therefore holds on `r`: `emittedAt_cut`, `slottedConfirmation_cut`, `atCut_cut`,
-`runExtends_of_cut`. -/
+A fact about votes, locks and stores up to `T` that is proved on the cut run therefore holds on `r`:
+`emittedAt_cut`, `atCut_cut`, `runExtends_of_cut`. -/
 
 public section
 
@@ -107,16 +106,6 @@ theorem lt_cutAt_length (hv : (epbsSystem ep V).Valid r) {i : Nat} (hi : i < r.2
   simp only [evtTime, Run.cutTime, he] at ht
   exact absurd ht (not_le.mpr h2)
 
-/-- A cut by `T` is kept. -/
-theorem le_cutAt_length (hv : (epbsSystem ep V).Valid r) {i : Nat} (hi : i ≤ r.2.events.length)
-    (ht : r.2.cutTime i ≤ T) : i ≤ (cutAt r T).2.events.length := by
-  cases i with
-  | zero => exact Nat.zero_le _
-  | succ k => exact lt_cutAt_length hv hi ht
-
-theorem honestAt_cut {v : V} {t : Time} :
-    (cutAt r T).2.point.HonestAt v t ↔ r.2.point.HonestAt v t := Iff.rfl
-
 theorem talliesAt_cut (hv : (epbsSystem ep V).Valid r) {i : Nat}
     (hi : i < (cutAt r T).2.events.length) (y : V) :
     Reads.talliesAt (cutAt r T) y i = Reads.talliesAt r y i := by
@@ -137,12 +126,6 @@ theorem releasesAt_cut (hv : (epbsSystem ep V).Valid r) {i : Nat}
   unfold Run.releasesAt
   rw [cutAt_event hv hi, cutAt_stateBefore hv hi.le]
   rfl
-
-theorem sendsAt_cut (hv : (epbsSystem ep V).Valid r) {i : Nat} {y : V} {t : Time}
-    (hi : i < (cutAt r T).2.events.length) :
-    (cutAt r T).2.SendsAt y i t ↔ r.2.SendsAt y i t := by
-  unfold Run.SendsAt
-  rw [cutAt_event hv hi]
 
 /-! ### Logged calls
 
@@ -197,23 +180,6 @@ private theorem logOf_cut : logOf (rho.upTo T) = logOf rho := by
   rcases e with _ | (_ | _ | _) <;> simp only [logOf, ht, hd]
   rfl
 
-private def SlottedAt (nd : EngineNode ep E)
-    (ev : Option (Event V (protoOf (epbsFamily ep) E).Object)) (t : Time) (y : V) (p s : Nat)
-    (x : Node) : Prop :=
-  ∃ e, (logOf rho nd ev y)[p]? = some e ∧ ∃ ℓ, e.cut = .ac ℓ ∧
-    ((∃ q ∈ e.acPost.tallies.take (e.acPost.tallies.length - e.acPre.tallies.length),
-      q.kind = .regular ∧ q.slot = s ∧
-        Confirmation.getConfirmation q.frame q.slot q.heads = some x) ∨
-    let sp := Family.params nd.st
-    let Φ := eraseFrame ℓ.frame
-    s = sp.slot t ∧ ∃ U, OptimisticInput e ℓ t U ∧ Confirmation.optimisticSelect sp Φ t
-      (AC.joined sp U t) (AC.veto sp U Φ t) (U.headView Φ (sp.slot t) ⊤) = some x)
-
-private theorem slottedAt_cut : SlottedAt (rho.upTo T) = SlottedAt rho := by
-  funext nd ev t y p s x
-  unfold SlottedAt
-  rw [logOf_cut]
-
 private def SignedAt (nd : EngineNode ep E)
     (ev : Option (Event V (protoOf (epbsFamily ep) E).Object)) (y : V)
     (a : Goldilocks.FG.Att (Fintype.card V)) : Prop :=
@@ -230,22 +196,6 @@ private theorem eventLog_eq (r : (epbsSystem ep V).Run) (y : V) (i : Nat) :
     eventLog r y i = logOf r.2 (r.2.stateBefore i y) r.2.events[i]? y := by
   unfold eventLog logOf
   rcases r.2.events[i]? with _ | (_ | _ | _) <;> rfl
-
-private theorem slottedAt_iff {r : (epbsSystem ep V).Run} {y : V} {i p s : Nat} {x : Node} :
-    SlottedConfirmation r y i p s x ↔
-      SlottedAt r.2 (r.2.stateBefore i y) r.2.events[i]? (evtTime r i) y p s x := by
-  rw [slottedConfirmation_iff]
-  unfold SlottedAt
-  rw [← eventLog_eq]
-
-/-- **The confirmations by `T` are the confirmations of the cut run.** -/
-theorem slottedConfirmation_cut (hv : (epbsSystem ep V).Valid r) {y : V} {i p s : Nat} {x : Node}
-    (hi : i < (cutAt r T).2.events.length) :
-    SlottedConfirmation (cutAt r T) y i p s x ↔ SlottedConfirmation r y i p s x := by
-  rw [slottedAt_iff, slottedAt_iff, evtTime_cut hv hi, cutAt_event hv hi,
-    cutAt_stateBefore hv hi.le]
-  exact Iff.of_eq (congrFun (congrFun (congrFun (congrFun (congrFun (congrFun (congrFun
-    (slottedAt_cut r.2) _) _) _) _) _) _) _)
 
 private theorem signedAt_iff {r : (epbsSystem ep V).Run} {y : V} {i : Nat}
     {a : Goldilocks.FG.Att (Fintype.card V)} : SignAt r y i a ↔

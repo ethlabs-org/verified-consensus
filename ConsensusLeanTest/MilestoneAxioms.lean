@@ -13,6 +13,7 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclus
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CacheAcceptance
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
@@ -142,6 +143,26 @@ theorem Consensus.EpbsGoldilocks.epbsDynastyCorrect_statement :
     Consensus.EpbsGoldilocks.EpbsDynastyCorrect :=
   Consensus.EpbsGoldilocks.epbsDynastyCorrect
 
+/-- Goldilocks continues after healing. -/
+theorem Consensus.Goldilocks.goldilocks_continues_statement :
+    Consensus.Goldilocks.GoldilocksContinues :=
+  Consensus.Goldilocks.goldilocks_continues
+
+/-- The hand-over regime of Goldilocks occurs. -/
+theorem Consensus.Goldilocks.goldilocks_handover_occurs_statement :
+    Consensus.Goldilocks.GoldilocksHandoverOccurs :=
+  Consensus.Goldilocks.goldilocks_handover_occurs
+
+/-- ePBS Goldilocks continues after healing. -/
+theorem Consensus.EpbsGoldilocks.epbs_continues_statement :
+    Consensus.EpbsGoldilocks.EpbsContinues :=
+  Consensus.EpbsGoldilocks.epbs_continues
+
+/-- The hand-over regime of ePBS Goldilocks occurs. -/
+theorem Consensus.EpbsGoldilocks.epbs_handover_occurs_statement :
+    Consensus.EpbsGoldilocks.EpbsHandoverOccurs :=
+  Consensus.EpbsGoldilocks.epbs_handover_occurs
+
 /-! ## Axiom pins -/
 
 /-- info: 'Consensus.Goldilocks.FG.fGSafety' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -213,6 +234,15 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 
 /-- info: 'Consensus.Goldilocks.goldilocks_continues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.goldilocks_continues
+
+/-- info: 'Consensus.Goldilocks.goldilocks_handover_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Goldilocks.goldilocks_handover_occurs
+
+/-- info: 'Consensus.EpbsGoldilocks.epbs_continues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbs_continues
+
+/-- info: 'Consensus.EpbsGoldilocks.epbs_handover_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbs_handover_occurs
 
 /-- info: 'Consensus.EpbsGoldilocks.reqHeads_epbsAC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.reqHeads_epbsAC

@@ -38,7 +38,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run}
 
 /-- Sleepy service relays an acceptance into the actual receiving call's store. -/
-private theorem heldAtCall_of_relay {g : Time} (svc : ACService r g r.2.horizon) {x y : V} {i j q : Nat}
+private theorem heldAtCall_of_relay {g : Time} (svc : ACService r g r.2.horizon) {x y : V}
+    {i j q : Nat}
     {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (ha : AcceptAt r x i B) (hy : r.2.point.HonestAt y (evtTime r j))
     (hq : q < (eventLog r y j).length) (hj : evtTime r j ≤ r.2.horizon)

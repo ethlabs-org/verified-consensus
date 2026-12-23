@@ -195,7 +195,8 @@ theorem ReadFrom.genesis (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat} (h :
 
 /-- **A read from the start on is at or below a node confirmed from the start on.** -/
 theorem ReadFrom.below {st : Start} (sleepy : SleepyFrom r st) {y : V} {i : Nat}
-    (h : ReadFrom r st y i) : ∃ c, EventFrom r st i c ∧ RunExtends r (confirmedReadAtCut r y i) c := by
+    (h : ReadFrom r st y i) : ∃ c, EventFrom r st i c ∧ RunExtends r
+    (confirmedReadAtCut r y i) c := by
   have hv := sleepy.clean.1
   have hF := sleepy.finalized_atCut h.honest
   have hFm := (Goldilocks.Store.cache_invariants _ _ _ _

@@ -259,9 +259,11 @@ theorem deadlinePtc_sleepy :
     have hye : r.2.point.HonestAt y (evtTime r e) :=
       fun hf => hyj (r.2.point.faultyAt_mono hei hf)
     rw [Family.freeze_succ] at htf
-    have hdl := deadline_le (r := r) (y := r.2.key Q.proposer) (k := i) (τ := max (evtTime r e) st.gst)
+    have hdl := deadline_le (r := r) (y := r.2.key Q.proposer) (k := i)
+      (τ := max (evtTime r e) st.gst)
       (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * k) hrsP
-    have hd : deadline r (r.2.key Q.proposer) i (max (evtTime r e) st.gst) r.1.ΔAC ≤ evtTime r i := by
+    have hd : deadline r (r.2.key Q.proposer) i (max (evtTime r e) st.gst) r.1.ΔAC ≤ evtTime
+      r i := by
       refine hdl.trans ?_
       rw [hit, hcast]
       have : max (max (evtTime r e) st.gst) (4 * r.1.ΔAC * k) ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC :=

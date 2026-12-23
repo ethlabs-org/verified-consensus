@@ -57,7 +57,8 @@ private theorem proposalRead_correspondence' (r : (epbsSystem ep V).Run) (i : Na
 /-- **Score agreement at the deadline casts of a ready, held proposal of a Sleepy run served
 through its horizon**, given the proposal in every cast frame (`DeadlineCastMem`) and the
 proposer's old tree in the caster's (`DeadlineOldTree`). -/
-theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun : SleepyFrom r s₀)
+theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} {s₀ : Start}
+    (hrun : SleepyFrom r s₀)
     (hsvc : ACService r s₀.gst r.2.horizon) {i : Nat} {Q : Beacon (Fintype.card V)}
     (hQP : Proposed ep r i Q) (hslot : s₀.slot < Q.slot)
     (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))

@@ -26,8 +26,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 Every node confirmed from the start on before a slot's deadline casts is compatible with the slot's
 ready, held proposal `C` (slot `s + 1`), when the slot's earlier casts target it. The block of the
-start comes first (`start_le_heldProposal`); a node below it is then below `C`. For any other node `x`
-of label at most `s`, confirmed before `ts(s + 1)`:
+start comes first (`start_le_heldProposal`); a node below it is then below `C`. For any other node
+`x` of label at most `s`, confirmed before `ts(s + 1)`:
 
 * `olderEvent_cover_of_sleepy`: `x`'s block is an old block of the proposer's read frame, and a
   cover of the proposer's slot-`s` view outnumbers the rest (the ready honest seats for a label

@@ -41,9 +41,9 @@ horizon: a fresh slot-`k` FULL split with a direct PTC majority in the cast doma
 proposer's domain, and an EMPTY split in the cast domain is in the proposer's domain. This is the
 healthy `deadline_split_callbacks` (Transfer/FullParentReady.lean) with `ACService` in place of the
 network service: the only network step is the relay of the caster's fresh envelope to the proposer
-(`proposalRead_ready_sharp`), redone here from `envelope_held_before_of_service`. The proposer's restarts are
-before its awake window (`ready_restart_le`), which covers `[ts k, ts(k+1)]` (catch-up `19Δ`).
-The frame facts come from the sibling deadline families. -/
+(`proposalRead_ready_sharp`), redone here from `envelope_held_before_of_service`. The proposer's
+restarts are before its awake window (`ready_restart_le`), which covers `[ts k, ts(k+1)]` (catch-up
+`19Δ`). The frame facts come from the sibling deadline families. -/
 
 public section
 
@@ -219,7 +219,8 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
             (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks) →
           p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
           ∀ c : Node, Extends p.frame ap c →
-          (∀ X ∈ p.frame.tree, X.slot ≤ k → (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →
+          (∀ X ∈ p.frame.tree, X.slot ≤ k → (∃ C ∈ p.frame.tree, C.root = c.root ∧
+          p.frame.Anc C X) →
             X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) →
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
             Extends p.frame c ⟨C.root, .empty⟩ →
@@ -246,13 +247,15 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r st hrun hsvc hQP hslot hready hhold)
       y j q h hq hh hs ht hy hcasts
   obtain ⟨hSub, hExtra, hRoot⟩ :=
-    deadlineOldTree_iff.mp (sleepyDeadlineFamily_iff.mp oldTree r st hrun hsvc hQP hslot hready hhold)
+    deadlineOldTree_iff.mp (sleepyDeadlineFamily_iff.mp oldTree r st hrun hsvc hQP hslot
+    hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
   obtain ⟨-, -, hQV⟩ :=
     deadlineViable_iff.mp (sleepyDeadlineFamily_iff.mp viable r st hrun hsvc hQP hslot hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
   obtain ⟨-, hScore⟩ :=
-    deadlineScoreAgree_iff.mp (sleepyDeadlineFamily_iff.mp score r st hrun hsvc hQP hslot hready hhold)
+    deadlineScoreAgree_iff.mp (sleepyDeadlineFamily_iff.mp score r st hrun hsvc hQP hslot
+    hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
   -- frames, slots and the proposer's anchor
   have hFP := deadline_proposer_frame_ok hk hQ hp hpk

@@ -4,13 +4,13 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomai
 
 /-! # The reader's domain on the whole span from the anchor to a node
 
-`headReadAtCut_extends_of_majority` asks for the walk's domain at every node `u` between the
-anchor and the target `x` (its `hDom` premise). At an honest cut of a sleepy run, with `x` above the
-start and compatible with every node confirmed from it on, every such `u` other than `x` has an outgoing frame edge towards `x`: a bound
-child edge puts `u` in the domain (`walkPath_domain`); a status edge from a PENDING `u` leads to
-a resolved node of the same beacon, which is either `x` itself (whose beacon the terminal domain
-places in the viable tree) or the parent of a bound child edge towards `x` (`walkPath_viable`).
-Only the terminal node `x` needs its own domain evidence. -/
+`headReadAtCut_extends_of_majority` asks for the walk's domain at every node `u` between the anchor
+and the target `x` (its `hDom` premise). At an honest cut of a sleepy run, with `x` above the start
+and compatible with every node confirmed from it on, every such `u` other than `x` has an outgoing
+frame edge towards `x`: a bound child edge puts `u` in the domain (`walkPath_domain`); a status edge
+from a PENDING `u` leads to a resolved node of the same beacon, which is either `x` itself (whose
+beacon the terminal domain places in the viable tree) or the parent of a bound child edge towards
+`x` (`walkPath_viable`). Only the terminal node `x` needs its own domain evidence. -/
 
 public section
 
@@ -19,8 +19,8 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
   {s₀ : Start}
 
-/-- **The walk's domain on the span to a node compatible with every confirmation**, given the terminal
-node's domain (the `hDom` premise of `headReadAtCut_extends_of_majority`). -/
+/-- **The walk's domain on the span to a node compatible with every confirmation**, given the
+terminal node's domain (the `hDom` premise of `headReadAtCut_extends_of_majority`). -/
 theorem walkSpan_domain (sleepy : SleepyFrom r s₀) {y : V} {j : Nat} (hj : HonestCut r y j)
     {x : Node} (hP : ∀ c, EventFrom r s₀ j c → CompatibleNodes r c x)
     (hx : RunExtends r s₀.node x) (a : Node)

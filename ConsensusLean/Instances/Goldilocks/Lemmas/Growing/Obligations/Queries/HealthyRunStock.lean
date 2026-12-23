@@ -19,8 +19,9 @@ theorem HealthyRun.of_healthyOn [S.Stock] {K : Contract ProgressReq} (hβ : K.pa
     (hv : (Sys (goldilocks S) V).Valid run) {g b : Time} (hb : b ≤ run.2.horizon)
     (sync : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) g)
     (on : ((Sys (goldilocks S) V).pt run).HealthyOn K.params.β g b)
-    (slow : ((Sys (goldilocks S) V).log run).SlowWithin ((Sys (goldilocks S) V).pt run)
-      ((K.params.slowDelay : Time) * run.1.ΔAC) g)
+    (slow : ((Sys (goldilocks S) V).log run).Arrives ((Sys (goldilocks S) V).pt run)
+      ((Sys (goldilocks S) V).log run).slow
+      (fun a => max a g + (K.params.slowDelay : Time) * run.1.ΔAC - 1) b)
     (committee : ((Sys (goldilocks S) V).pt run).CommitteeHealthyOn
       ((shapeProgress (goldilocks S) V).toExternal.selected ((Sys (goldilocks S) V).pt run).env
         ((shapeProgress (goldilocks S) V).toExternal.ext run)) K.params.βK (max g 0) b) :

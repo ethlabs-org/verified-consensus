@@ -12,8 +12,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 
 `SleepyLayer1`'s event safety and directional read extension are the case of a sleepy run that
 starts at genesis (`sleepy_eventSafety`, `read_extension_of_sleepy`); the fields left as inputs are
-the anchored frames, output and source provenance and proposal coverage (`SleepyLayer1Rest`). For any
-start they give the safety of ready readers (`SleepyFrom.readySafe`). -/
+the anchored frames, output and source provenance and proposal coverage (`SleepyLayer1Rest`). For
+any start they give the safety of ready readers (`SleepyFrom.readySafe`). -/
 
 public section
 

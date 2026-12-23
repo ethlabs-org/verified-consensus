@@ -25,8 +25,8 @@ stores may justify different blocks at height `H`, where nothing is said about t
 replaces FG safety (quorum intersection) by agreement of honest targets, for every quorum rule:
 
 * `st₂`'s top height is at least `st₁`'s: the entry of the height below `st₁`'s top is honestly
-  targeted, so compatible with `st₂`'s finalized tip; above it, the top block is relayed; below it, the finalized tip is a self entry
-  of a higher height.
+  targeted, so compatible with `st₂`'s finalized tip; above it, the top block is relayed; below it,
+  the finalized tip is a self entry of a higher height.
 * At equal top heights `h + 1` with `st₁`'s justified height `h`, `st₁`'s justification is
   honestly targeted; it is relayed (with the block justifying it) or below `st₂`'s finalized tip,
   so `st₂`'s justified height is `h` too, and two compatible self entries of one height coincide. -/

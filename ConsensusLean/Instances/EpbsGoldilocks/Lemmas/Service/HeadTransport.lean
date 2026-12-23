@@ -25,7 +25,7 @@ The HEAD relay row: a HEAD ballot sent or admitted by an honest node reaches eve
 whose relay deadline for it is not after its call, before that deadline (`HeadRelayRow`). It is
 the HEAD part of the message rows of both `ACServiceBefore` and `PostStopService`, bounded by a
 time `b` and relaying from a time `g`; `ACServiceBefore` supplies it from `0`
-(`headRelayRow_of_service`), `PostStopService` from its stop time (`headRelayRow_of_postStop`).
+(`headRelayRow_of_service`), and so does `PostStopService` (`PostStopService.toService`).
 
 With it, a ballot the proposer of slot `s + 1` admitted before its proposal is pooled, or capped by
 two other ballots of its signer, at a voter's deadline cast `ts(s+1) + Δ` (`head_held_of_row`, the
@@ -141,25 +141,12 @@ theorem headRelayRow_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
     exact Or.inr ⟨t, entry_heads_cut hv y hmem _ ht⟩
   · exact Or.inl ⟨ℓ', ⟨hkl, e', hmem, hℓ'⟩, hcall⟩
 
-/-- **The post-stop service supplies the HEAD relay row from the stop time `g`**, through any
-`b`: the same serving argument as `headRelayRow_of_service`. -/
-theorem headRelayRow_of_postStop (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hps : PostStopService r g) (b : Time) : HeadRelayRow r b g := by
-  intro x i a hx hs _ y j hy ⟨q, e, ℓ, he, hℓ⟩ _ hdj
-  have hq : q < (eventLog r y j).length := (List.getElem?_eq_some_iff.mp he).1
-  obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hps.message x i (.head a) hx hs y j q hy hq hdj
-  have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
-  have hkl : k < r.2.events.length := by
-    by_contra! hi
-    simp [eventLog, List.getElem?_eq_none hi] at he'
-  have hmem := List.mem_of_getElem? he'
-  refine ⟨k, hkj, ?_, hlt⟩
-  rcases hcase with ⟨-, ℓ', hℓ', hcall⟩ | hhold | ⟨-, ⟨ℓ', hℓ', hcall⟩, -⟩
-  · exact Or.inl ⟨ℓ', ⟨hkl, e', hmem, hℓ'⟩, Or.inl hcall⟩
-  · obtain ⟨t, ht⟩ : ∃ t, (a, t) ∈ e'.acPost.heads := hhold
-    exact Or.inr ⟨t, entry_heads_cut hv y hmem _ ht⟩
-  · exact Or.inl ⟨ℓ', ⟨hkl, e', hmem, hℓ'⟩, hcall⟩
+/-- Post-stop service is service with the relay deadlines counted from the stop. -/
+theorem PostStopService.toService {g : Time} (post : PostStopService r g) (b : Time) :
+    ACService r g b where
+  message x i m hx hs y j q _ _ hy he _ _ hd :=
+    post.message x i m hx hs y j q hy (List.getElem?_eq_some_iff.mp he).1 hd
+  relay x i B hx hB y j q hy hq _ hd := post.relay x i B hx hB y j q hy hq hd
 
 /-- **A relayed HEAD ballot is held at a later call** of a node that did not restart after the
 ballot's slot started: pooled, or capped by two other ballots of its signer, stamped before

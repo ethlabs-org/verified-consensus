@@ -129,27 +129,6 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     linarith
   · exact acService_of_psync hclean.1 hclean.2 h.sync
 
-/-- **Confirmations stay compatible across the hand-over**: on a run that hands over, any two nodes
-confirmed by honest validators from the opening on are compatible, before and after the
-hand-over. -/
-theorem exists_start_eventSafety [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
-    (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
-    {g T : Time} (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
-    {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+}
-    (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
-      (healFrom (epbsAdvert ep) rho cap X g)) :
-    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    ∃ s : Start, slotStart r s.slot + 6 * r.1.ΔAC + 2 ≤ healFrom (epbsAdvert ep) rho cap X g ∧
-      ∀ i x y, EventFrom r s i x → EventFrom r s i y → CompatibleNodes r x y := by
-  intro r
-  have hclean : CleanRun r := ⟨hv, hc⟩
-  obtain ⟨i, B, s, hB, hs, -, -, -, hheal', hsl, hsvc⟩ :=
-    exists_start reset ht hv hc h hT hcap hheal hled
-  have hne : (HonestBlocks r).Nonempty :=
-    ⟨B, honestProposal_mem_honestBlocks (r := r) hclean.1 hclean.2 hB (proposed_slot_pos hB.1)⟩
-  exact ⟨s, hs ▸ hheal', sleepy_eventSafety hsl hsvc hne⟩
-
 end Consensus.EpbsGoldilocks
 
 end

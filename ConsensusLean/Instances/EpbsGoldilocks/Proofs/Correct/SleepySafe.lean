@@ -11,9 +11,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 /-! # Sleepy ready-reader safety
 
 Ready readers' confirmed tips are comparable and a reader's tips only extend
-(`SleepyFrom.readySafe`, for the start at genesis); run ancestry of confirmed tips is a ledger prefix. The stock
-`sleepy_safety_reduction` needs a stored read context and a chain-shape map; the direct ePBS reads
-need neither. -/
+(`SleepyFrom.readySafe`, for the start at genesis); run ancestry of confirmed tips is a ledger
+prefix. The stock `sleepy_safety_reduction` needs a stored read context and a chain-shape map; the
+direct ePBS reads need neither. -/
 
 public section
 

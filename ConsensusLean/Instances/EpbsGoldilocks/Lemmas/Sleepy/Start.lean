@@ -62,8 +62,8 @@ structure StartsAt (r : (epbsSystem ep V).Run) (s : Start) : Prop where
   high : ∀ y j, HonestCut r y j → ∀ X ∈ (Reads.atCut r y j).node.fg.tree, X.root = s.root →
     s.height < ((Reads.atCut r y j).node.fg.σ X.root).h
 
-/-- From time `t₀` through the horizon, the ready honest members of every nonempty selected committee
-outnumber the faulty ones. -/
+/-- From time `t₀` through the horizon, the ready honest members of every nonempty selected
+committee outnumber the faulty ones. -/
 abbrev CommitteeSleepyFrom (r : (epbsSystem ep V).Run) (t₀ : Time) : Prop :=
   ((epbsSystem ep V).pt r).CommitteeSleepyOn
     ((epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r))
@@ -82,9 +82,9 @@ structure SleepyFrom (r : (epbsSystem ep V).Run) (s : Start) : Prop where
     (4 * r.1.ΔAC * s.slot) r.2.horizon
   committee : CommitteeSleepyFrom r (4 * r.1.ΔAC * s.slot)
 
-/-- **A read of a ready validator from the start on**: after the update of the start's slot, it covers
-the block of the start, and if it is below the validator's record, then that record was confirmed
-from the start on. -/
+/-- **A read of a ready validator from the start on**: after the update of the start's slot, it
+covers the block of the start, and if it is below the validator's record, then that record was
+confirmed from the start on. -/
 structure ReadFrom (r : (epbsSystem ep V).Run) (s : Start) (y : V) (i : Nat) : Prop where
   ready : ReadyCut r y i
   past : s.slot = 0 ∨ 4 * r.1.ΔAC * s.slot + 6 * r.1.ΔAC < r.2.cutTime i

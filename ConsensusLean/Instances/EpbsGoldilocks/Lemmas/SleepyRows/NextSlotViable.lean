@@ -34,8 +34,7 @@ names a block comparable with `b` (`released_row_comparable`, `attestation_sourc
 finalized block of an honest store is at or below a node confirmed from the start on
 (`SleepyFrom.finalized_from`), and a block of the store above the start, above the finalized block
 and compatible with these nodes has a viable head above it (`SleepyFrom.viable_from`,
-`ProtocolBlocks.mem_viableTree_of_line` at the start's height). `cast_proposal_viable` is the case
-of a block stored early by a next-slot caster. -/
+`ProtocolBlocks.mem_viableTree_of_line` at the start's height). -/
 
 public section
 
@@ -173,36 +172,6 @@ theorem SleepyFrom.viable_atCut (sleepy : SleepyFrom r s₀) {v : V} {j : Nat}
       (Goldilocks.Node.frame (Reads.atCut r v j).node).tree :=
   sleepy.viable_from hcut (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)).1
     (fun _ h => h) (certRows_atCut sleepy.1 sleepy.fail hcut) hB.1 hB.2 hBx hP hbx
-
-/-- **The viable-head witness at a next-slot cast** (premise (i) of `nextSlot_walkDomain`). Let
-`B₀` be stored by the caster at a cut `k ≤ j`, above the start and the cast frame's root, and every
-node confirmed from the start on before the cast's event `j` be compatible with
-`⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy and a viable head of the whole
-frame above it. -/
-theorem cast_proposal_viable (hrun : SleepyFrom r s₀) {v : V} {j : Nat}
-    (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
-    {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
-    {B₀ : Beacon (Fintype.card V)}
-    (hP : ∀ x, EventFrom r s₀ j x → CompatibleNodes r x ⟨B₀.root, .pending⟩)
-    (hbB : RunExtends r s₀.node ⟨B₀.root, .pending⟩)
-    {k : Nat} (hkj : k ≤ j) (hB₀k : B₀ ∈ (Reads.atCut r v k).node.fg.tree)
-    (hFB₀ : RunExtends r ⟨q.frame.F.root, .pending⟩ ⟨B₀.root, .pending⟩) :
-    eraseBlock B₀ ∈ q.frame.tree ∧ ∃ W ∈ q.frame.tree, W ∈ q.frame.viableHeads ∧
-      q.frame.Anc (eraseBlock B₀) W := by
-  have hv := hrun.clean.1
-  obtain ⟨st, hr, -, hf, hlo, hhi, -, -, -⟩ := Family.castStore_in_cut hq ha
-  have hcut1 : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
-  have hB₀st : B₀ ∈ st.tree := hlo (Family.fg_blocks_mono hv v hkj hB₀k)
-  have hFst : st.Anc st.F B₀ := by
-    rw [hf] at hFB₀
-    exact store_anc_of_run hrun.clean hcut1 hr hhi
-      (Goldilocks.Store.cache_invariants _ _ _ _ hr).1 hB₀st hFB₀
-  obtain ⟨-, -, W, hW, hWv, hBW⟩ := hrun.viable_from hcut1 hr hhi
-    (certRows_inEvent hrun.1 hrun.fail hcut1 hr hhi) hB₀st hFst rfl hP hbB
-  rw [hf]
-  exact ⟨⟨B₀, ⟨hB₀st, hFst⟩, rfl⟩, eraseBlock W, ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩,
-    ⟨W, hWv, rfl⟩, anc_erase (Φ := st.toFrame) hBW⟩
 
 /-- **Run ancestry between nodes of a cast frame is cast-frame ancestry**: the cast store is
 root-keyed and parent-closed (`extends_of_run_in_store`), and a store path from a block above the

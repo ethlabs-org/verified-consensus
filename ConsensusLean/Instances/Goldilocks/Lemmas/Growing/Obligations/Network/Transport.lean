@@ -199,15 +199,16 @@ private theorem held_att_processed_before
   have hlt := (ht.trans hud).trans_lt hd
   exact ⟨k, le_of_not_gt fun h => (not_lt_of_ge (hj.trans (hr.time_mono h.le))) hlt, hk, hlt⟩
 
-/-- Supply the `Generic.Service.signedRow` law when slow messages arrive within `D`, at release hold
+/-- Supply the `Generic.Service.signedRow` law when slow messages arrive within `D` for deadlines
+up to `b`, at release hold
 `hold`: a signing at `i` by `x` is released (`hrel`) at a time in `[time i, max (time i) g + hold]`
 by `x` honest then, when `x` is honest at the release bound or `hold = 0` and the bound is within
 the horizon, and `ΔF` pays `D` after that bound. The own signing premise is the one of
 `SyncOnAt.attestation`. -/
 theorem signed_row_service_psync
     (hr : Growing.LocalRun proposer (digestOf e rho) (honestKeysAt rho) sg (simTrace e rho) ini)
-    {g D ΔF hold : Time} (hD : 0 < D)
-    (hslow : rho.log.SlowWithin rho.point D g)
+    {g D ΔF hold b : Time} (hD : 0 < D) (hbh : b ≤ rho.horizon)
+    (hslow : rho.log.Arrives rho.point rho.log.slow (fun a => max a g + D - 1) b)
     (attObj : FG.Att (Fintype.card V) → (Model.protoOf (compiled F) E).Object)
     (hdecode : ∀ a, a.WellFormed →
       canonEvent e.codec (Model.digests rho.hash (attObj a)) (wireOf e (attObj a)) =
@@ -229,7 +230,7 @@ theorem signed_row_service_psync
         (simTrace e rho).time k = (simTrace e rho).time i → hold ≠ 0 →
         x ∈ honestKeysAt rho (max ((simTrace e rho).time i) g + hold)) →
       ∀ y j, y ∈ honestKeysAt rho ((simTrace e rho).time j) → (simTrace e rho).IsCall y j →
-        (simTrace e rho).time j ≤ rho.horizon →
+        (simTrace e rho).time j ≤ b →
         (hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ (simTrace e rho).time j →
           rho.point.HonestAt v t → rho.point.env.awake v t = true) →
         (simTrace e rho).deadline y j (max ((simTrace e rho).time i) g) ΔF ≤
@@ -241,7 +242,7 @@ theorem signed_row_service_psync
   let tr := simTrace e rho
   have hwf := signed_att_wellFormed hr hx hs
   apply RunTrace.service_at_processing_cut hr
-    (inScope := fun k => tr.time k ≤ rho.horizon ∧ tr.time k ≤ tr.time j₀)
+    (inScope := fun k => tr.time k ≤ b ∧ tr.time k ≤ tr.time j₀)
     (processed := fun k => tr.ProcessAttAt y k a) _ _ hy hj ⟨hb, le_rfl⟩ hd
   · exact fun hkj _ hb => ⟨(hr.time_mono hkj).trans hb.1, (hr.time_mono hkj).trans hb.2⟩
   · intro j hy hj hbj hd
@@ -250,7 +251,7 @@ theorem signed_row_service_psync
       ((hr.time_nonneg i).trans (le_max_left _ g)) ΔF
     have hFG : 0 + 1 ≤ D := Int.add_one_le_of_lt hD
     obtain ⟨u, hsu, hub, hrel', hxu⟩ := hrel x i a hx hs (hxh i le_rfl hs rfl) (tr.time j)
-      (by rw [heq] at hd; linarith [hslack w]) hb
+      (by rw [heq] at hd; linarith [hslack w]) (hb.trans hbh)
       fun h0 v t hgt htj => haw₀ h0 v t hgt (htj.trans hbj.2)
     obtain ⟨c, hc⟩ : ∃ c, c = max u w := ⟨_, rfl⟩
     have hwc : w ≤ c := hc ▸ le_max_right _ _
@@ -262,8 +263,8 @@ theorem signed_row_service_psync
     have hbound : c + D - 1 ≤ tr.time j := hlt.le.trans hd
     have hh := hbound.trans hb
     have held := hslow (rho.key x) (attObj a) u hrel' hxu (hrow a)
-      (rho.key y) c huc (by beta_reduce; rwa [hgc]) (by beta_reduce; rwa [hgc])
-      (by beta_reduce; rw [hgc]; exact not_faulty_of_mem_honestKeysAt hy hbound hh)
+      (rho.key y) c huc (by beta_reduce; rwa [hgc]) (by beta_reduce; rw [hgc]; exact hh.trans hbh)
+      (by beta_reduce; rw [hgc]; exact not_faulty_of_mem_honestKeysAt hy hbound (hh.trans hbh))
       (by beta_reduce; rw [hgc]; exact fun t hct htd => haw t (hwc.trans hct) (htd.trans hbound))
     beta_reduce at held
     rw [hgc] at held
@@ -453,17 +454,17 @@ variable {sp : AC.ACParams}
   (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (ΔF : Time)
 
 /-- Signed FG attestations of a node honest at the signing cut are processed before the
-attestation deadline at delay `ΔF` at recipient calls within the engine horizon, by every
+attestation deadline at delay `ΔF` at recipient calls up to `b`, by every
 recipient honest at its call. An earlier processing of the identical attestation is sufficient.
 With a release hold `hold ≠ 0` (own attestations published up to `hold` after the effective
 signing time), the signer must also be honest at `max (time i) g + hold`, in the form of
 `SyncOnAt.attestation`, and every node honest at a time from `max g 0` up to the reading call is
 awake then (the participation of `HealthyOn`). At `hold = 0` both premises are vacuous. -/
-def FGAttServiceAt (g : Time) (hold : Time := 0) : Prop :=
+def FGAttServiceAt (g b : Time) (hold : Time := 0) : Prop :=
   ∀ x i a, x ∈ H (tr.time i) → tr.SignAt x i a →
     (∀ k ≤ i, tr.SignAt x k a → tr.time k = tr.time i → hold ≠ 0 →
       x ∈ H (max (tr.time i) g + hold)) →
-    ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ rho.horizon →
+    ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ b →
       (hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ tr.time j → rho.point.HonestAt v t →
         rho.point.env.awake v t = true) →
       tr.deadline y j (max (tr.time i) g) ΔF ≤ tr.time j →
@@ -472,12 +473,12 @@ def FGAttServiceAt (g : Time) (hold : Time := 0) : Prop :=
 
 omit [DecidableEq V] in
 /-- The signed-attestation service contract, without exposing its definition to consumers. -/
-theorem fgAttServiceAt_iff (g : Time) (hold : Time := 0) :
-    FGAttServiceAt S rho tr H ΔF g hold ↔
+theorem fgAttServiceAt_iff (g b : Time) (hold : Time := 0) :
+    FGAttServiceAt S rho tr H ΔF g b hold ↔
       ∀ x i a, x ∈ H (tr.time i) → tr.SignAt x i a →
         (∀ k ≤ i, tr.SignAt x k a → tr.time k = tr.time i → hold ≠ 0 →
           x ∈ H (max (tr.time i) g + hold)) →
-        ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ rho.horizon →
+        ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ b →
           (hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ tr.time j → rho.point.HonestAt v t →
             rho.point.env.awake v t = true) →
           tr.deadline y j (max (tr.time i) g) ΔF ≤ tr.time j →
@@ -485,22 +486,23 @@ theorem fgAttServiceAt_iff (g : Time) (hold : Time := 0) :
             tr.time k < tr.deadline y k (max (tr.time i) g) ΔF := by
   rfl
 
-/-- **The base attestation supplier, at the slow delay and release hold**, under growing faults:
-for a release schedule of gap `R`, slow messages that arrive within `D` serve the signed
-attestations of a node honest at its signing cut at the release hold `R·Δ_AC` and the delay
-`D + R·Δ_AC`, at every recipient call within the horizon by a recipient honest
-at the call. Held attestations are released within the hold through `held_flush`. -/
+/-- **The base attestation supplier, at the slow delay and release hold**, under growing faults: for
+a release schedule of gap `R`, slow messages that arrive within `D` for deadlines up to `b` serve
+the signed attestations of a node honest at its signing cut at the release hold `R·Δ_AC` and the
+delay `D + R·Δ_AC`, at every recipient call up to `b` by a recipient honest at the call. Held
+attestations are released within the hold through `held_flush`. -/
 theorem signed_row_service_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) {R : ℕ}
     (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
-    {g D : Time} (hD : 0 < D) (hslow : rho.log.SlowWithin rho.point D g) :
+    {g D b : Time} (hD : 0 < D) (hbh : b ≤ rho.horizon)
+    (hslow : rho.log.Arrives rho.point rho.log.slow (fun a => max a g + D - 1) b) :
     FGAttServiceAt S rho (simTraceAt S rho hn) (honestKeysAt S rho)
-      (D + (R : Time) * E.ΔAC) g ((R : Time) * E.ΔAC) := by
+      (D + (R : Time) * E.ΔAC) g b ((R : Time) * E.ΔAC) := by
   rw [fgAttServiceAt_iff (hold := (R : Time) * E.ΔAC),
     network_trace_eq S rho hn, network_honestKeysAt_eq S rho]
   apply NodeAsChainShape.CanonicalTrace.signed_row_service_psync (network_localRun S rho hn hv)
-    hD hslow (attObj (binding := S.vote)) (decode_attObj S rho hn)
+    hD hbh hslow (attObj (binding := S.vote)) (decode_attObj S rho hn)
     (fun a => (log_slow_iff S rho _).mpr (isFGAtt_attObj a)) (hold := (R : Time) * E.ΔAC)
   · intro x i a hx hs hxR c hc hch haw
     rw [← network_trace_eq S rho hn, ← network_honestKeysAt_eq S rho] at hx hxR

@@ -173,9 +173,10 @@ the reader by its slot-`m` update tick** (`ReadyUpdate.block_in_time` one slot l
 holds the target block after its cast; it accepted it before (or it is genesis), and the relay
 brings it to the reader's update tick, where it is
 stored and stamped (stock `honest_vote_at_update_by`). -/
-theorem next_target_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
+theorem next_target_relayed (hclean : CleanRun r) {γ : Time}
+    (hsvc : ACService r γ r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
-    (hσ : s₀.slot ≤ m + 1) (hk : r.2.events[k]? = some (.tick y (updateTime r m)))
+    (hγ : γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC) (hk : r.2.events[k]? = some (.tick y (updateTime r m)))
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
       (updateTime r m))
@@ -185,7 +186,6 @@ theorem next_target_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.
       ∃ t < updateTime r m,
         (eraseBlock T, t) ∈ (Reads.atCut r y k).node.ac.blocks := by
   classical
-  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -232,9 +232,8 @@ theorem next_target_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.
   obtain ⟨hacc, -⟩ := Family.new_block hv x hn h1
   have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
-  have hτ : max (evtTime r i) s₀.gst ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC := by
-    refine (max_le (hij.trans hhi) (ham ▸ hrun.gst_le_deadline hσ)).trans ?_
-    rw [ham]; push_cast; linarith
+  have hτ : max (evtTime r i) γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC :=
+    max_le (hij.trans (hhi.trans (by rw [ham]; push_cast; linarith))) hγ
   have hdk := next_deadline_le hv hk hy hdu hud le_rfl hτ
   obtain ⟨e, he, -⟩ := tick_consumes r hv hk hjoin
   have hlen : 0 < (eventLog r y k).length := (List.getElem?_eq_some_iff.mp he).1
@@ -251,9 +250,10 @@ theorem next_target_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.
 update tick** (`ReadyUpdate.message_in_time` one slot later).
 The caster held an envelope binding the target block when it cast (`AC.FullReady`); some node
 admitted it, and the reader's update tick consumes envelopes binding a block of its frame. -/
-theorem next_envelope_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
+theorem next_envelope_relayed (hclean : CleanRun r) {γ : Time}
+    (hsvc : ACService r γ r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
-    (hσ : s₀.slot ≤ m + 1) (hk : r.2.events[k]? = some (.tick y (updateTime r m)))
+    (hγ : γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC) (hk : r.2.events[k]? = some (.tick y (updateTime r m)))
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
       (updateTime r m))
@@ -264,7 +264,6 @@ theorem next_envelope_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s�
     ∃ P p, (P, p) ∈ (Reads.atCut r y k).node.ac.envelopes ∧
       p < updateTime r m ∧ P.Binds T id := by
   classical
-  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -291,9 +290,8 @@ theorem next_envelope_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s�
   obtain ⟨i, hi, hs⟩ := Family.envelope_admitted hv x hP
   have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
   have hxi : r.2.point.HonestAt x (evtTime r i) := fun hf => hxj (r.2.faultyAt_mono hij hf)
-  have hτ : max (evtTime r i) s₀.gst ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC := by
-    refine (max_le (hij.trans hhi) (ham ▸ hrun.gst_le_deadline hσ)).trans ?_
-    rw [ham]; push_cast; linarith
+  have hτ : max (evtTime r i) γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC :=
+    max_le (hij.trans (hhi.trans (by rw [ham]; push_cast; linarith))) hγ
   have hdk := next_deadline_le hv hk hy hdu hud le_rfl hτ
   obtain ⟨e, he, -, henv, -, hcons⟩ := tick_consumes r hv hk hjoin
   obtain ⟨ℓ, hℓ, -⟩ := hcons P ⟨T, hTΦ, hPb⟩
@@ -311,9 +309,10 @@ theorem next_envelope_relayed (hrun : SleepyFrom r s₀) (hsvc : ACService r s�
 stamped before it: the cast is by `t_{m+1} + Δ`, the relay deadline is the tick
 `t_{m+1} + 2Δ = t_m + 6Δ` (`head_held_of_row`), and the pool holds no two ballots of an honest
 signer for one slot. -/
-theorem next_head_pooled (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
+theorem next_head_pooled (hclean : CleanRun r) {γ : Time}
+    (hsvc : ACService r γ r.2.horizon)
     {y : V} {g m : Nat} {u : Time}
-    (hσ : s₀.slot ≤ m + 1) (hk : r.2.events[g]? = some (.tick y (updateTime r m)))
+    (hγ : γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC) (hk : r.2.events[g]? = some (.tick y (updateTime r m)))
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
       (updateTime r m))
@@ -321,7 +320,7 @@ theorem next_head_pooled (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst
     (hhd : r.2.point.HonestAt (r.2.key a.signer) (updateTime r m)) :
     ∃ t < updateTime r m, (a, t) ∈ (Reads.atCut r y g).node.ac.heads := by
   classical
-  have hv := hrun.clean.1
+  have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hgl : g < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
@@ -348,9 +347,9 @@ theorem next_head_pooled (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst
   have hcast := head_held_of_row hv (headRelayRow_of_service hv hsvc) (hjt ▸ hhon) hsend
     (hm0.trans hlo) (T := updateTime r m)
     (by
-      have hmx : max (max (evtTime r j) s₀.gst) (4 * r.1.ΔAC * a.slot) ≤
+      have hmx : max (max (evtTime r j) γ) (4 * r.1.ΔAC * a.slot) ≤
           4 * r.1.ΔAC * a.slot + r.1.ΔAC :=
-        max_le (max_le hhi (ham ▸ hrun.gst_le_deadline hσ)) (by linarith)
+        max_le (max_le hhi (by rw [ham]; push_cast; linarith)) (by linarith)
       rw [ham] at hmx ⊢; unfold updateTime; push_cast at hmx ⊢; linarith)
     (by rw [ham]; push_cast; unfold updateTime; linarith)
     hyg ⟨0, e, ℓ, he0, hℓ⟩ (hdu.trans hy.2.1) htg.symm.le hrs
@@ -396,9 +395,10 @@ after its slot-`m` update tick**, and its target block is in the reader's frame 
 ballot, its target block and, for a FULL target, the envelope reach the reader by the tick
 (`next_head_pooled`, `next_target_relayed`, `next_envelope_relayed`) and stay until `K`; the
 target is above the finalized roots at both cuts because `b` is. -/
-theorem next_head_resolved (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
+theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
+    (hsvc : ACService r γ r.2.horizon)
     {y : V} {g m K : Nat} {u : Time}
-    (hσ : s₀.slot ≤ m + 1) (hk : r.2.events[g]? = some (.tick y (updateTime r m)))
+    (hγ : γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC) (hk : r.2.events[g]? = some (.tick y (updateTime r m)))
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
       (updateTime r m))
@@ -411,7 +411,6 @@ theorem next_head_resolved (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.g
     a ∈ ((Reads.atCut r y K).node.ac.headView (Goldilocks.Node.frame (Reads.atCut r y K).node)
         (m + 1) ⊤).support ∧
       ∃ T ∈ (Goldilocks.Node.frame (Reads.atCut r y K).node).tree, T.root = a.target.root := by
-  have hclean := hrun.clean
   have hv := hclean.1
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hgl : g < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
@@ -422,11 +421,11 @@ theorem next_head_resolved (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.g
     have h2 : r.2.cutTime (g + 1) = updateTime r m := by
       simp only [Model.Run.cutTime, hk]; rfl
     exact h1.trans (h2.le.trans hdu)
-  obtain ⟨t, ht, hmem⟩ := next_head_pooled hrun hsvc hσ hk hy hdu hud hjoin hE ham hhd
+  obtain ⟨t, ht, hmem⟩ := next_head_pooled hclean hsvc hγ hk hy hdu hud hjoin hE ham hhd
   have hmemK := Family.heads_persist hv y hgK.le
     (no_restart_after_update hv hk hy hud hKl hKu) _ hmem
   obtain ⟨T, hTH, hTr, hTg, tb, htb, hTb⟩ :=
-    next_target_relayed hrun hsvc hσ hk hy hdu hud hjoin hE ham (hFg.trans hba)
+    next_target_relayed hclean hsvc hγ hk hy hdu hud hjoin hE ham (hFg.trans hba)
   have hTK := store_tree_mono_le hgK.le hKl hTg
   have hTΦK := target_frame hclean hcutK hTK hTr (hFK.trans hba)
   have hblkK := Family.blocks_persist hv y hgK.le hTb
@@ -436,7 +435,7 @@ theorem next_head_resolved (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.g
     fun hf => ?_), T, hTΦK, hTr⟩
   have hTΦg := target_frame hclean hcutg hTg hTr (hFg.trans hba)
   obtain ⟨P, p, hP, hp, hPb⟩ :=
-    next_envelope_relayed hrun hsvc hσ hk hy hdu hud hjoin hE ham hf hTH hTr hTΦg
+    next_envelope_relayed hclean hsvc hγ hk hy hdu hud hjoin hE ham hf hTH hTr hTΦg
   refine ⟨P, p, eraseBlock T, tb, envelope_mono r.2 hv y hgK.le hKl hP, hp, hblkK, hroot, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := hPb
   exact ⟨h1, h2, h3.trans (eraseBlock_root T).symm, h4⟩
@@ -473,6 +472,9 @@ theorem read_majority (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.
   let d := min (updateTime r (m + 1)) r.2.horizon
   have hud' : u ≤ d := le_min (by unfold updateTime at hud ⊢; push_cast; linarith) hy.2.1
   have hmd : updateTime r m ≤ d := hdu.trans hud'
+  have hγ : s₀.gst ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC := by
+    have h := hrun.gst_le_deadline hσ
+    push_cast at h; linarith
   -- `b` is above the finalized root at `K`
   obtain ⟨-, -, -, hanch⟩ := rawFrame_wellFormed r y K
   have hFK : RunExtends r ⟨(Reads.atCut r y K).node.fg.F.root, .pending⟩ b :=
@@ -495,7 +497,7 @@ theorem read_majority (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.
   · obtain ⟨hiP, hih⟩ := Finset.mem_filter.mp hi
     obtain ⟨v, hvW, rfl⟩ := Finset.mem_image.mp hiP
     obtain ⟨hvs, j, hj⟩ := emitted v hvW hih
-    obtain ⟨hsup, T, hTΦ, hTr⟩ := next_head_resolved hrun hsvc hσ hk hy hdu hud hjoin hgK hKl hKu
+    obtain ⟨hsup, T, hTΦ, hTr⟩ := next_head_resolved hclean hsvc hγ hk hy hdu hud hjoin hgK hKl hKu
       hFg hFK hj hvs (fun hf => hih (r.2.faultyAt_mono hmd hf)) (hheads v j hj hvs)
     refine ⟨v, hvW, rfl, fun v' hv' hs => ?_, hsup, ?_⟩
     · obtain ⟨hvs', j', hj'⟩ := emitted v' hv' (hs ▸ hih)
@@ -529,7 +531,7 @@ theorem read_majority (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.
     obtain ⟨hvK, hrd, hhd⟩ := Finset.mem_filter.mp hv'
     obtain ⟨k', hk', rfl⟩ := Finset.mem_map.mp hvK
     obtain ⟨a, j, hE, hsg, ham⟩ := ready_seat_casts r hv hk' hrd hth
-    obtain ⟨t, -, hmem⟩ := next_head_pooled hrun hsvc hσ hk hy hdu hud hjoin hE ham
+    obtain ⟨t, -, hmem⟩ := next_head_pooled hclean hsvc hγ hk hy hdu hud hjoin hE ham
       (hsg ▸ fun hf => hhd (r.2.faultyAt_mono hmd hf))
     have hmemK := Family.heads_persist hv y hgK.le
       (no_restart_after_update hv hk hy hud hKl hKu) _ hmem

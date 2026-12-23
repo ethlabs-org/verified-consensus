@@ -280,7 +280,8 @@ theorem deadlineOlderReady_sleepy :
     · rw [hit, hcast]; linarith
   exact readyPayload_erase_iff.mpr (proposalRead_ready_sharp_of_service hv (relayed_of_valid hv).1
     hsvc hQP hk
-    hyi ⟨idx, en, ℓ, hen, hℓ⟩ (hrun.gst_le_deadline hσ) hk0 (by linarith) (by rw [hcast]; linarith) hrs hAwake hsample)
+    hyi ⟨idx, en, ℓ, hen, hℓ⟩ (hrun.gst_le_deadline hσ) hk0 (by linarith) (by rw [hcast]; linarith)
+    hrs hAwake hsample)
 
 end Consensus.EpbsGoldilocks
 

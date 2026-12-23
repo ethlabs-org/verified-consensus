@@ -290,20 +290,27 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `GoldilocksCorrect`, `Statements/Obligations`), proved by `Instances/Goldilocks/Proofs/Growing/Obligations`.
   Each growing-fault milestone is a milestone of its own, `Instances/Goldilocks/Proofs/Growing/<M>`, entered
   through its `Main`.
-- **Continuation is not part of correctness.** A hand-over after healing is a separate side property:
-  `Continues` (`Instances/Goldilocks/Milestones/Spec/Continuation`, generic over `System`), stated for Goldilocks
-  as `GoldilocksContinues` (`Instances/Goldilocks/Milestones/Statements/Continuation`). A run healthy from GST up
-  to a hand-over time at or after the heal point is only sleepy afterwards, its corruption growing from below `β·n`
-  to `⌊(n − 1)/2⌋`, with fewer than `α·n` convicted by any two honest views (the generic form of the slashable
-  bound of `AvailableChain.FGSA.Run.WeakContinuationGrowthClaim`, archived at `79cdddc8`); its available and stable
-  outputs stay safe and live. It is a single run with growing faults, which covers that claim's two runs (a source
-  prefix and every retained-set continuation of it); no seed is fixed, because the claims are the generic
-  ready-reader safety and transaction liveness. It is an untrusted milestone statement: not trusted, not in the
-  spec snapshots, not reached by Challenge, and not part of `CorrectProtocol` or `GoldilocksCorrect`. It is
-  proved from `GoldilocksCorrect` (`goldilocks_continues`, `Instances/Goldilocks/Proofs/Growing/Continuation`):
-  past the horizon the hand-over is the healthy regime; before it, the healthy prefix through `T` seeds a
-  sleepy invariant on the chain healed by `T`, whose reads give safety from the heal point and whose
-  inclusion gives liveness for the deadlines after `T`.
+- **Continuation is not part of correctness.** A hand-over after healing is a separate side property of one run:
+  `Continues` (`ConsensusLean/Milestones/Continuation`, for any leaders and advert), stated for Goldilocks as
+  `GoldilocksContinues` and for ePBS as `EpbsContinues` (`Milestones/Statements/Continuation` of each instance). A
+  run healthy from GST up to a hand-over time `T` at or after the heal point is only sleepy afterwards, its
+  corruption growing from below `β·n` to `⌊(n − 1)/2⌋`, with fewer than `α·n` convicted by any two honest views (the
+  generic form of the slashable bound of `AvailableChain.FGSA.Run.WeakContinuationGrowthClaim`, archived at
+  `79cdddc8`); its available and stable outputs stay safe and live. The slow messages are owed only up to `T`: the
+  proofs of both protocols use none after it. It is a single run with growing faults, which covers that claim's two
+  runs (a source prefix and every retained-set continuation of it); no seed is fixed, because the claims are the
+  ready-reader safety and the transaction liveness of the healthy guarantees. It is an untrusted milestone statement:
+  not trusted, not in the spec snapshots, not reached by Challenge, and not part of `GoldilocksCorrect` or
+  `EpbsCorrect`. A hand-over at or after the horizon is the healthy regime, for any protocol
+  (`Continues.of_healthy`). Before the horizon, both proofs start from the chain healed by `T`:
+  - Goldilocks (`Instances/Goldilocks/Proofs/Growing/Continuation`) seeds a sleepy invariant there, whose reads give
+    safety from the heal point and whose inclusion gives liveness for the deadlines after `T`; the healthy prefix gives
+    the deadlines up to `T`.
+  - ePBS (`Instances/EpbsGoldilocks/Proofs/Continuation`) has no second invariant. Its proofs of the sleepy regime take
+    a start (`Start`, `SleepyFrom`): genesis, or an honest proposal that heals the run (`exists_start`).
+- **The hand-over regime occurs for both protocols by one proof** (`HandoverOccurs.of_causal`): canonical runs in which,
+  after `T`, one validator sleeps or a third are compromised. It needs one leader per slot, committees of one
+  specification, and that nobody is slashable in a run where nobody signs outside the protocol.
 
 ## Contract numbers
 

@@ -71,7 +71,8 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
   have hsQ := start_le_heldProposal hrun hsvc hB hslot hready hhold
   have hσ : st.slot ≤ k := by omega
   -- the live locks
-  have hR1 := deadline_castLiveBelow_sleepy hrun hB hslot hsQ hhold hq hh hs ht hy hcasts hMem hPj hCL
+  have hR1 := deadline_castLiveBelow_sleepy hrun hB hslot hsQ hhold hq hh hs ht hy hcasts
+    hMem hPj hCL
   -- the prefix callbacks
   obtain ⟨hLower, -, hslA, -, -, -, -, -, -, -, -, -, hRecA, -⟩ := castState_iff.mp hCS
   have hcut1 : r.2.cutTime (j + 1) = q.time := by
@@ -97,8 +98,10 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
   have hViable : ∀ X ∈ p.frame.tree, X.slot ≤ k →
       (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) → X ∈ q.frame.viableHeads →
       X ∈ p.frame.viableHeads := fun X hX _ hC =>
-    deadline_sharedViable_sleepy hrun hsvc hB hk hslot hhold hp hpk hq hh hs ht hy X hX _ (hcs X hX hC)
-  obtain ⟨hR2, hR3, hR4⟩ := deadline_prefix_of_nodeCover hv hnc hq hh hy hcQ hA hQd hFrame hBound hQu
+    deadline_sharedViable_sleepy hrun hsvc hB hk hslot hhold hp hpk hq hh hs ht hy X hX _
+    (hcs X hX hC)
+  obtain ⟨hR2, hR3, hR4⟩ := deadline_prefix_of_nodeCover hv hnc hq hh hy hcQ hA hQd hFrame
+    hBound hQu
     hQV hReady (by
       rcases hc with rfl | rfl
       · exact deadline_anchorCover_sleepy hrun hsvc hQ hk hslot hp hpk hPd hq hh hs hy hA hCS
@@ -111,7 +114,8 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
     hQd c hapc hViable
   have hR6 := deadlineOlderReady_sleepy r st hrun hsvc hB hslot hready hhold y j q h hq hh hs ht hy
     hcasts k p hk hp hpk A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd
-  obtain ⟨hR8, hR9⟩ := deadlinePtc_sleepy r st hrun hsvc hB hslot hready hhold y j q h hq hh hs ht hy
+  obtain ⟨hR8, hR9⟩ := deadlinePtc_sleepy r st hrun hsvc hB hslot hready hhold y j q h hq
+    hh hs ht hy
     hcasts k p hk hp hpk A ap aq dp dq hA hCS hPL hCL hKeep hPd hQd
   exact ⟨hR1, c, hapc, hcT, hViable, hR2, hR3, hR4, hR5,
     fun C D hC hD hCD h => hR6 C D hC hD hCD (hapc.trans h), hR7, hR8, hR9⟩

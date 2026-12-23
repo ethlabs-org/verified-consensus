@@ -61,45 +61,6 @@ theorem Proposed.slot_pos {r : (epbsSystem ep V).Run} {i : Nat} {B : Beacon (Fin
   obtain ⟨o, ho, it, hm, hauth, -⟩ := hB.2
   exact (released_proposer_item_tick ⟨i, Or.inl hB.1, ho⟩ hm hauth).1
 
-/-- **An early HEAD targets a block of its slot**: before the deadline the gate admits only a
-ready walk tip whose beacon is of the current slot, and `present` keeps its root. -/
-theorem tryHead_early_slot {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) (self : Fin sp.n) (hroot : Set.InjOn Goldilocks.Block.root Φ.tree)
-    (hEarly : t < sp.ts (sp.slot t) + sp.Δ) {e : AC.Em sp} (he : e ∈ (AC.tryHead sp A Φ t self).2)
-    {v : HeadVote sp.n} (hv : e.msg = .head v) {B : Beacon sp.n} (hB : B ∈ Φ.tree)
-    (hBr : B.root = v.target.root) : B.slot = v.slot := by
-  classical
-  unfold AC.tryHead at he
-  dsimp only at he
-  split at he
-  · cases he
-  rcases hw : AC.walk sp A Φ t false with ⟨U, H, d⟩
-  rw [hw] at he
-  dsimp only at he
-  have hd : d.head = AC.beacon sp Φ H :=
-    (congrArg (fun w : State sp.n × Node × _ => w.2.2.head) hw).symm.trans
-      (congrArg (AC.beacon sp Φ) (congrArg (fun w => w.2.1) hw))
-  split at he
-  · cases he
-  rename_i hgate
-  have hwins := not_or.mp (not_or.mp (not_and.mp hgate hEarly)).2
-  have hs : d.head.slot = sp.slot t := Classical.not_not.mp hwins.1
-  rw [ite_eq_left (Classical.not_not.mp hwins.2)] at he
-  split at he
-  · cases he
-  rw [List.mem_singleton] at he
-  subst he
-  cases hv
-  have hHr : B.root = H.root := hBr
-  have hbe : AC.beacon sp Φ H = B := by
-    unfold AC.beacon
-    split
-    · rename_i h
-      exact hroot h.choose_spec.1 hB (h.choose_spec.2.trans hHr.symm)
-    · rename_i h
-      exact (h ⟨B, hB, hHr⟩).elim
-  rw [← hbe, ← hd, hs]
-
 variable {r : (epbsSystem ep V).Run} {st : Start}
 
 /-- **The label of a confirmation event is at most its slot.** -/

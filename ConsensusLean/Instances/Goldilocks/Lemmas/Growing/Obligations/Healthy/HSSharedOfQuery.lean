@@ -75,7 +75,7 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
     {ΔF hold : Time}
     (hrow : FGAttServiceAt S run.2
         (simTraceAt S run.2 hn)
-        (honestKeysAt S run.2) ΔF g hold)
+        (honestKeysAt S run.2) ΔF g run.2.horizon hold)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF)
     (htd : 6 * (S.params
       (Model.pubOf run.1) hn).Δ + ΔF ≤
@@ -136,7 +136,8 @@ theorem hsSharedUpTo_at
   exact hsSharedUpTo_of_rows_at S V Q.run Q.hn Q.valid Q.noCollision (K S A) Q.healthy
     (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
       (releaseGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn)
-      (slowDur_pos _ _) ((Model.sysOf_slowWithin_iff _ _ _).mp Q.healthy.slow))
+      (slowDur_pos _ _) le_rfl
+      ((Model.sysOf_arrives_iff _ (Model.sysOf_log_slow _) _ _).mp Q.healthy.slow))
     (by linarith) (by linarith)
     (by change 6 * Q.run.1.ΔAC + _ ≤ 4 * Q.run.1.ΔAC * (S.δt : Time); nlinarith)
 

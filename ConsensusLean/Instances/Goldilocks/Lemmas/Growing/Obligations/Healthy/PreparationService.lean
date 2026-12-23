@@ -74,7 +74,7 @@ theorem healthy_preparation_service_at (run : (Sys (goldilocks S) V).Run)
     (hnc : ¬ run.2.HashCollision) {g b : Time} (hb : b ≤ run.2.horizon)
     (hps : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) g)
     {ΔF hold : Time}
-    (hrow : FGAttServiceAt S run.2 (simTraceAt S run.2 hn) (honestKeysAt S run.2) ΔF g hold)
+    (hrow : FGAttServiceAt S run.2 (simTraceAt S run.2 hn) (honestKeysAt S run.2) ΔF g b hold)
     (hawake : hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t →
       run.2.point.env.awake v t = true)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :

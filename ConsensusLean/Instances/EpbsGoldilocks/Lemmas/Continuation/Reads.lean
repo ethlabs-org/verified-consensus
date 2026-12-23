@@ -46,11 +46,11 @@ section Reads
 
 variable {r : (epbsSystem ep V).Run}
 
-/-- **A confirmation at or above an honest block is of the block's slot or a later one**, if the slot
-before the block's has a sleepy committee and a synchronous network. An optimistic selection, and a
-regular one of an older slot, are made before the block's slot starts, when no store holds the block.
-A regular selection of the slot before the block's is below an honest vote of that slot, whose
-target is no newer than the vote. -/
+/-- **A confirmation at or above an honest block is of the block's slot or a later one**, if the
+slot before the block's has a sleepy committee and a synchronous network. An optimistic selection,
+and a regular one of an older slot, are made before the block's slot starts, when no store holds the
+block. A regular selection of the slot before the block's is below an honest vote of that slot,
+whose target is no newer than the vote. -/
 theorem slot_le_of_confirmed_above (clean : CleanRun r) {g : Time}
     (svc : ACService r g r.2.horizon) {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
     (hg : g + 4 * r.1.ΔAC ≤ slotStart r B.slot)

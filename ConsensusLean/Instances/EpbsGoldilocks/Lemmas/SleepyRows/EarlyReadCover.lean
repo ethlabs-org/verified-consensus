@@ -179,7 +179,8 @@ theorem earlyReadCover_of_sameSlot (hrun : SleepyFrom r s₀)
     exact noFloor (hgf ▸ hxcR)
   refine Or.inr ?_
   have hP : ∀ z, EventFrom r s₀ k z → CompatibleNodes r z x :=
-    fun z hz => hrun.compatible_of_le hsvc hck (eventFrom_iff.mpr (.inr ⟨y, j, q, s, hj.trans_le hik,
+    fun z hz => hrun.compatible_of_le hsvc hck (eventFrom_iff.mpr
+    (.inr ⟨y, j, q, s, hj.trans_le hik,
       (honestCut_of_le hv (Nat.succ_le_of_lt hj) hci).2, hi.record j q s hj hS hxcR, hS⟩)) hxcR hz
   have hpast := hi.clock_past hv hik hk
   obtain ⟨hxΦ, hsplit⟩ := readFrameAt_iff.mp hFrame y i k hik hi hk j q s hj hS hF

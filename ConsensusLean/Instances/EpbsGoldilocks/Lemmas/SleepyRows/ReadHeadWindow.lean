@@ -72,7 +72,8 @@ theorem headRead_extends_of_update_window (hrun : SleepyFrom r s₀)
         change 4 * r.1.ΔAC * ((m + 2 : Nat) : Int) + 2 * r.1.ΔAC = _
         unfold updateTime; push_cast; linarith
       rw [this]; exact htime.2)
-  refine headReadAtCut_extends_of_majority ⟨anchor_comparable_atCut_raw hrun hcut hxΦ hP hpast, hdom,
+  refine headReadAtCut_extends_of_majority ⟨anchor_comparable_atCut_raw hrun hcut hxΦ hP
+    hpast, hdom,
     fun C hC st hst hac hcx => ?_, ?_⟩
   · -- the split is older than the walk's slot, and a FULL split's payload is held
     refine ⟨hsplit C hC st hst hcx, fun _ hfull => ?_⟩
@@ -103,7 +104,8 @@ frame, whose target is above a frame node `x` below an honest event, with `x` in
 domain. The deepest domain clip of `l₀` is live and above `x` (`AC.exists_live`); the anchor is
 comparable with `x` (`anchor_comparable_atCut_raw`), so it is above `x`
 (`AC.extends_anchor_of_comparable`), and the output head is above the anchor. -/
-theorem headRead_extends_of_lock (hrun : SleepyFrom r s₀) {y : V} {k : Nat} (hcut : HonestCut r y k) {x : Node}
+theorem headRead_extends_of_lock (hrun : SleepyFrom r s₀) {y : V} {k : Nat} (hcut : HonestCut r y k)
+    {x : Node}
     (hP : ∀ c, EventFrom r s₀ k c → CompatibleNodes r c x)
     (hpast : s₀.Past r (Reads.atCut r y k).time)
     (hxΦ : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, X.root = x.root)

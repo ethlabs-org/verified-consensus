@@ -2,13 +2,13 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Reads
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 import ConsensusLean.Lemmas.Blocks.Facts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 import ConsensusLean.Lemmas.Model.Handover
+import ConsensusLean.Lemmas.Model.HandoverOccurs
 import ConsensusLean.Lemmas.Tactic.Linarith
+import Mathlib.Tactic.NormNum
 
 public section
 
@@ -36,7 +36,8 @@ theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rh
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
       rho.horizon) :
     (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) out
-      (healFrom (epbsAdvert ep) rho cap X g) (delays rho ((epbsAdvert ep).params.latency cap X)) := by
+      (healFrom (epbsAdvert ep) rho cap X g) (delays rho
+      ((epbsAdvert ep).params.latency cap X)) := by
   let r : (epbsSystem ep V).Run := ⟨E, rho⟩
   have hΔ := E.ΔAC_pos
   have hcap' : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
@@ -70,23 +71,19 @@ theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rh
   linarith
 
 /-- **ePBS Goldilocks continues after healing.** -/
-theorem epbs_continues : EpbsContinues := by
-  intro ep hq ht V _ _ E rho hs
-  have : ep.Stock := ⟨hq⟩
-  by_cases hbad : rho.Forgery ∨ rho.HashCollision
-  · exact .inr hbad
-  have hc : ¬ rho.HashCollision := fun h => hbad (.inr h)
-  refine or_failure_of_valid hs fun hv _ => ⟨?_, ?_⟩
-  · intro cap out hcap hout X g T h hheal hled
-    rcases le_total rho.horizon T with hT | hT
-    · exact ((healthyCorrect ht V E rho hs).resolve_right hbad).healedSafe cap out hcap hout X g
-        (h.healthy_past hT) hled
-    · exact handover_readySafe resetHealBudgetSupply ht hv hc h hT hcap hout hheal hled
-  · intro cap out hcap hout X g T h hheal hled
-    rcases le_total rho.horizon T with hT | hT
-    · exact ((healthyCorrect ht V E rho hs).resolve_right hbad).healthyLive cap out hout X g
-        (h.healthy_past hT) hled
-    · exact handover_txLive ht hv hc h hT hcap hout hheal hled
+theorem epbs_continues : EpbsContinues := fun _ hq ht =>
+  have : EpbsParams.Stock _ := ⟨hq⟩
+  .of_healthy (healthyCorrect ht) (handover_readySafe resetHealBudgetSupply ht) (handover_txLive ht)
+
+/-- **The hand-over regime of ePBS occurs** (`HandoverOccurs.of_causal`): a slot has one leader, the
+committees have one size, and a node's releases never conflict. -/
+theorem epbs_handover_occurs : EpbsHandoverOccurs := fun ep _ _ _ _ hn =>
+  .of_causal ⟨rfl, rfl, rfl⟩ (by change (0 : ℚ) < 1 / 3; norm_num) (fun _ _ => rfl)
+    (fun _ => .sized ep.headSeats) (fun _ _ => rfl)
+    (fun rho hv hc x ⟨_, ho, _, ho', hs, hs', h⟩ =>
+      have ⟨_, _, _, hi⟩ := rho.released_of_causal hc ho hs
+      have ⟨_, _, _, hj⟩ := rho.released_of_causal hc ho' hs'
+      releases_not_conflict rho hv hi hj h) hn
 
 end Consensus.EpbsGoldilocks
 

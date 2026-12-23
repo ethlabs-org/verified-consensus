@@ -850,19 +850,24 @@ example := ``Consensus.EpbsGoldilocks.Correct.Realizable
 /-! ## Continuation (untrusted side property) -/
 
 example := ``Consensus.Continues
-example := ``Consensus.System.ConvictedBelow
-example := ``Consensus.System.Handover
+example := ``Consensus.ConvictedBelow
+example := ``Consensus.Handover
+example := ``Consensus.HandoverOccurs
 example := ``Consensus.Goldilocks.GoldilocksContinues
+example := ``Consensus.Goldilocks.GoldilocksHandoverOccurs
 example := ``Consensus.Goldilocks.goldilocks_continues
+example := ``Consensus.Goldilocks.goldilocks_handover_occurs
+example := ``Consensus.EpbsGoldilocks.EpbsContinues
+example := ``Consensus.EpbsGoldilocks.EpbsHandoverOccurs
+example := ``Consensus.EpbsGoldilocks.epbs_continues
+example := ``Consensus.EpbsGoldilocks.epbs_handover_occurs
 
 /-! ## Tests: Continuation -/
 
-example := ``Consensus.Shape.Tests.Continuation.empty_valid_not_continues
-example := ``Consensus.Shape.Tests.Continuation.excuse_true_not_continues
-example := ``Consensus.Shape.Tests.Continuation.false_progress_not_continues
+example := ``Consensus.Shape.Tests.Continuation.no_valid_run_not_occurs
+example := ``Consensus.Shape.Tests.Continuation.failure_not_occurs
+example := ``Consensus.Shape.Tests.Continuation.no_leader_not_occurs
 example := ``Consensus.Shape.Tests.Continuation.handover_of_full_selection
-example := ``Consensus.Shape.Tests.Continuation.handoverPoint_readyAbove
-example := ``Consensus.Shape.Tests.Continuation.handoverPoint_readyAt
 example := ``Consensus.Shape.Tests.Continuation.handover_witness
 
 /-! ## Tests: Blocks -/

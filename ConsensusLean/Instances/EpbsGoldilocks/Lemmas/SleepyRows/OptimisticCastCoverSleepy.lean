@@ -311,7 +311,8 @@ private theorem optSupporters_in_cast_views_sleepy (hv : (epbsSystem ep V).Valid
         (d, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.heads) → d ∈ M.held := by
     intro d hds ⟨u, hu, hm⟩
     exact views_held_of_frozen hs0 (by rw [hds, has]) ⟨u, hF ▸ hu, hLH hm⟩
-  obtain ⟨hcs, hrel⟩ := optSupporter_relayed_sleepy hv hsvc hg ha hq hqa hqh hj'l hv₀ hq' hk' hqs ha1
+  obtain ⟨hcs, hrel⟩ := optSupporter_relayed_sleepy hv hsvc hg ha hq hqa hqh hj'l hv₀ hq'
+    hk' hqs ha1
     hcsup
   rcases hrel with hpool | ⟨c₁, c₂, h12, -, -, hk1, hk2, hs1, hs2, hp1, hp2⟩
   · obtain ⟨hh, hsu, hext⟩ := optSupporter_cover_sleepy hv hnc hsvc hg ha hq hqa hqh hA hP hb hbr
@@ -359,7 +360,8 @@ cut) select `x`, with `y ⪯ x`, `P` an honest block at `y`'s root and its erasu
 frame of an honest HEAD `a`. Then a cover of the cast's views outnumbers the participants outside
 it or equivocating, each member equivocating or holding a supported ballot above `y`, and is at
 least half the committee. -/
-theorem optimistic_cast_cover_sleepy (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
+theorem optimistic_cast_cover_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
     {v₀ : V} {j' : Nat} {q' : Tally (Fintype.card V)} {x : Node}
     (hj'l : j' < r.2.events.length) (hv₀ : r.2.point.HonestAt v₀ (r.2.cutTime (j' + 1)))
     (hq' : q' ∈ Reads.talliesAt r v₀ j') (hkopt : q'.kind = .optimistic)
@@ -407,7 +409,8 @@ theorem optimistic_cast_cover_sleepy (hrun : SleepyFrom r s₀) (hsvc : ACServic
     intro k hk
     obtain ⟨c, hcm, hck⟩ := Finset.mem_image.mp hk
     obtain ⟨hp, hgood | heq⟩ := optSupporters_in_cast_views_sleepy hv hnc hsvc
-      (hrun.start.gst.trans (slotStart_le (by omega))) ha hq hqa hqh hA hP hb hbr ha1 hj'l hv₀ hq' hkopt hqs' hPr hyx hconf c hcm
+      (hrun.start.gst.trans (slotStart_le (by omega))) ha hq hqa hqh hA hP hb hbr ha1 hj'l hv₀ hq'
+      hkopt hqs' hPr hyx hconf c hcm
     · obtain ⟨hh, hsu, hext⟩ := hgood
       have hyc : RunExtends r y c.target :=
         runExtends_trans hyx (runExtends_of_tally hv hj'l hv₀ hq' (hsupp c hcm).2)

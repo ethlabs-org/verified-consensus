@@ -1875,28 +1875,6 @@ theorem sleepy_eventSafety (sleepy : SleepyFrom r s₀)
     ∀ i x y, EventFrom r s₀ i x → EventFrom r s₀ i y → CompatibleNodes r x y :=
   fun i _ _ => eventSafety_of_votesBefore sleepy svc hne (sleepy_votesBefore sleepy svc i)
 
-/-- Every later-slot honest HEAD extends the exact refined node selected by the earlier slot. -/
-theorem headExtends : ∀ (r : (epbsSystem ep V).Run) (s₀ : Start), SleepyFrom r s₀ →
-    ACService r s₀.gst r.2.horizon →
-    ∀ y i p s x, r.2.point.HonestAt y (evtTime r i) → s₀.slot ≤ s →
-    SlottedConfirmation r y i p s x →
-    ∀ w (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-      (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j))))
-      (a : HeadVote (Fintype.card V)), r.2.point.HonestAt w (evtTime r j) →
-      (eventLog r w j)[q]? = some e → e.cut = .ac ℓ → (∃ em ∈ ℓ.emits, em.msg = .head a) →
-      s < a.slot → RunExtends r x a.target := by
-  intro r s₀ sleepy svc y i p s x hy hs₀ hconf w j q e ℓ a hw he hcut hem hslot
-  have hi := hconf.event_lt_length
-  have hj : j < r.2.events.length := by
-    by_contra! h
-    simp [eventLog, List.getElem?_eq_none h] at he
-  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r sleepy.1.1
-  exact (sleepy_votesBefore sleepy svc (j + 1)).extends
-    (originFrom_iff.mpr ⟨hs₀, .inl (originBy_iff.mpr
-      ⟨y, i, p, hi, laws.cutTime_le_horizon (i + 1) hi, hy, hconf⟩)⟩)
-    (Nat.lt_succ_self j)
-    (honestHeadAt_iff.mpr ⟨hj, hw, e, he, ℓ, hcut, hem⟩) hslot
-
 section Start
 
 variable (sleepy : SleepyFrom r s₀) (svc : ACService r s₀.gst r.2.horizon)
@@ -1924,7 +1902,7 @@ theorem SleepyFrom.origin_le_vote {s : Nat} {x : Node} (hx : OriginFrom r s₀ s
   obtain ⟨p, hp⟩ := honestHeadAt_of_recorded sleepy.clean.1 hq hqa hw
   exact (sleepy_votesBefore sleepy svc (j + 1)).extends hx (Nat.lt_succ_self j) hp hs
 
-/-- Every honest HEAD of a slot after a confirmation's extends the confirmed node (`headExtends`). -/
+/-- Every honest HEAD of a slot after a confirmation's extends the confirmed node. -/
 theorem SleepyFrom.confirmed_le_vote {y : V} {i p s : Nat} {x : Node}
     (hy : r.2.point.HonestAt y (evtTime r i)) (hs₀ : s₀.slot ≤ s)
     (hx : SlottedConfirmation r y i p s x) {a : HeadVote (Fintype.card V)} {j : Nat}

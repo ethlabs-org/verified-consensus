@@ -11,9 +11,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
 
 /-! # Directional read extension from event safety and head cover
 
-A reader's confirmed read from the start on lies below its confirmed read at any later ready cut. The
-earlier read is at or below a node confirmed from the start on (`ReadFrom.below`), which agrees with
-every later confirmation of the reader (`SleepyFrom.compatible_of_le`), and
+A reader's confirmed read from the start on lies below its confirmed read at any later ready cut.
+The earlier read is at or below a node confirmed from the start on (`ReadFrom.below`), which agrees
+with every later confirmation of the reader (`SleepyFrom.compatible_of_le`), and
 `confirmed_forward_of_comparable_writes` moves the read forward once the later cut's head covers it.
 That head cover is the remaining named input (`ReadHeadCover`). -/
 
@@ -40,8 +40,8 @@ theorem readHeadCover_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : ReadHeadC
       let x := confirmedReadAtCut r y i
       RunExtends r x ⟨Φ.F.root, .pending⟩ ∨ Extends Φ x (headReadAtCut r y k) := Iff.rfl
 
-/-- **Directional read extension**, from the later cut's head cover: the earlier read is at or below a
-node confirmed from the start on, so it is comparable with every later confirmation of the reader. -/
+/-- **Directional read extension**, from the later cut's head cover: the earlier read is at or below
+a node confirmed from the start on, so it is comparable with every later one of the reader. -/
 theorem read_extension_of_headCover {r : (epbsSystem ep V).Run} {s₀ : Start}
     (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon)
     (hcover : ReadHeadCover r s₀) :

@@ -5,11 +5,11 @@ public import ConsensusLean.Spec.Occurs
 
 /-! # Continuation after healing
 
-Take a run that heals from a bad network and whose honest validators fall asleep afterwards. The
-regimes of `Spec/Correct` do not cover its available and stable ledgers from then on: `Sleepy` needs
-synchrony from the start, and `Healthy` needs every honest validator awake through the end.
-`Continues L K` covers it. It is an untrusted side property, stated for any leaders and advert, and
-no certified statement reaches it.
+Take a run that heals from a bad network and whose honest validators fall asleep afterwards.
+`Sleepy` and `Healthy` (`Spec/Correct`) do not cover its available and stable ledgers from then on:
+`Sleepy` needs synchrony from the start, and `Healthy` needs every honest validator awake through
+the end. `Continues L K` covers it. It is an untrusted side property, stated for any leaders and
+advert, and no certified statement reaches it.
 
 **The hand-over at `T`** (`Handover`), after GST `g`. Up to `T` the run is healthy: fewer than `β·n`
 validators compromised by `T`, every honest one awake from `max g 0` to `T`, slow messages within

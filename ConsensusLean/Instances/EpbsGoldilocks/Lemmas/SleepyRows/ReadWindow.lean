@@ -154,7 +154,8 @@ theorem readWindow_of_readyCut (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
     change e.time ≤ updateTime r (m - 1) at this
     linarith
 
-/-- **The reader's clock at a ready cut after a read from the start on is past the start's slot.** -/
+/-- **The clock of a ready reader, at or after a read from the start on**, is past the start's
+slot. -/
 theorem ReadFrom.clock_past (hv : (epbsSystem ep V).Valid r) {s₀ : Start} {y : V} {i k : Nat}
     (hi : ReadFrom r s₀ y i) (hik : i ≤ k) (hk : ReadyCut r y k) :
     s₀.Past r (Reads.atCut r y k).time := by

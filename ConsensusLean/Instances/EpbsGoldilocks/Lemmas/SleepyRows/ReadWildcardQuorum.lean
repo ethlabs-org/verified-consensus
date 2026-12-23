@@ -357,7 +357,8 @@ theorem sameSlotRead_wildcard_between_cutoffs {ep : EpbsParams} {V : Type}
     readDomainAt_iff.mp (readDomainAt_of_sleepy sleepy hsvc) y i k hik hi hk hfloor
   obtain ⟨-, -, ht, -, -⟩ := Family.key_time_queuedHeads r sleepy.clean.1 y hk.1
   have hclock : (Reads.atCut r y k).time ≤ r.2.cutTime k := by cases k <;> exact ht
-  exact readWildcardCover_of_sameSlot_confirmation sleepy hσ (hji.trans_le hik) hk hc hslot hlo hhi.le
+  exact readWildcardCover_of_sameSlot_confirmation sleepy hσ (hji.trans_le hik) hk hc hslot
+    hlo hhi.le
     (hclock.trans_lt hhi)
     ⟨B, Goldilocks.Frame.viableTree_subset hB, hBr⟩
 
@@ -444,7 +445,8 @@ theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} {V : Type}
     obtain ⟨-, -, -, hanch⟩ := rawFrame_wellFormed r y k
     have hFg := runExtends_trans (finalized_pending_runExtends hv sleepy.clean.2 hgk.le hck)
       (runExtends_of_honestCut hv hck (hanch _ hxΦ))
-    obtain ⟨Hs, hHs, hmaj, hVotes⟩ := read_majority sleepy hsvc (hσ.trans (Nat.le_succ s)) hg hRead hum hmu hjoin hgk
+    obtain ⟨Hs, hHs, hmaj, hVotes⟩ := read_majority sleepy hsvc (hσ.trans (Nat.le_succ s)) hg hRead
+      hum hmu hjoin hgk
       hk.1 le_rfl hFg hxΦ hheads
     have hW := (scoreView_eq (sp := Family.params L) L.node.ac Φ (t := L.time) (m := s)
       (by

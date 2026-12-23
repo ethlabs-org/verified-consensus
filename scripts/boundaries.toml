@@ -256,7 +256,6 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusRead
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadExtension",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotLock",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadCoverProof",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyReadExtension",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotCover",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.RecordLockSeedProof",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullPreCutoff",
@@ -266,7 +265,6 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusRead
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplaySleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplayCompareSleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadFrameProof",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyInvariantAssembly",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.EarlyReadCover",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedAnchor",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedStatusFinal",
@@ -450,18 +448,28 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.EarlierFullReady",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.RestrictedViable",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SleepyInvariantAssembly",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.RecordLockSeedProof",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullCoverProof",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1",
-        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCarry",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Beacon",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastWitnessSleepy",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineSplitsSleepy",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.OptimisticCastCoverSleepy",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardQuorum",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWindow",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ServiceStamps",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WriteDomainSleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineViableSleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplaySleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineOlderReadySleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplayCompareSleepy",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposalCoverageSleepy"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head"]
-reason = "The earlier FULL receipt and cast carry proofs reach verified samples through Transfer.OlderHeadRun. Sleepy.RestrictedViable takes the walk domain of a low candidate from Compat.ConfWalkDomain, which reaches them through Compat.StatusReadinessRun. Sleepy.Assembly and SleepyRows.SleepyInvariantAssembly compose CastCarry with the directional read proof, which reaches the same adequacy module through SleepyRows.ReadExtension. SleepyRows.RecordLockSeedProof reaches CastCarry through Compat.DeadlineClip (Outage.Arming); SleepyRows.SameSlotFullCoverProof composes the Sleepy invariant with CastCarry. SleepyRows.NextSlotCarry uses CastCarry's predecessor receipts for the next-slot view majority; SleepyRows.DeadlineViableSleepy takes event safety from CastCarry; SleepyRows.DeadlineReplaySleepy takes the committee charge from RecordLockSeedProof; SleepyRows.DeadlineOlderReadySleepy takes an honest FULL ballot's payload sample from Transfer.OlderHeadRun; SleepyRows.DeadlineReplayCompareSleepy assembles these; SleepyRows.ProposalCoverageSleepy takes event safety from CastCarry."
+reason = "The earlier FULL receipt and cast carry proofs reach verified samples through Transfer.OlderHeadRun. Sleepy.RestrictedViable takes the walk domain of a low candidate from Compat.ConfWalkDomain, which reaches them through Compat.StatusReadinessRun. SleepyRows.RecordLockSeedProof reaches CastCarry through Compat.DeadlineClip (Outage.Arming); SleepyRows.SameSlotFullCoverProof composes the Sleepy invariant with CastCarry. The read modules of SleepyRows (Safe, ReadDomainProof, ReadWindow, Adopt, Inclusion) take event safety and the start facts of a read from CastCarry, and Beacon, ReadWildcardQuorum, WriteDomainSleepy and DeadlineCastWitnessSleepy use them; SleepyRows.ServiceStamps, DeadlineSplitsSleepy and OptimisticCastCoverSleepy take receipts from Sleepy.EarlierFullReady; SleepyRows.DeadlineViableSleepy takes event safety from CastCarry; SleepyRows.DeadlineReplaySleepy takes the committee charge from RecordLockSeedProof; SleepyRows.DeadlineOlderReadySleepy takes an honest FULL ballot's payload sample from Transfer.OlderHeadRun; SleepyRows.DeadlineReplayCompareSleepy assembles these; SleepyRows.ProposalCoverageSleepy takes event safety from CastCarry."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposerLocks"]
@@ -867,17 +875,10 @@ allow = ["Instances.Goldilocks.Milestones.Spec.Run", "ProtocolBlocks.Milestones.
 about = "AC-parametric run vocabulary and contracts, with no concrete run or proof imports"
 
 [[layer]]
-name = "Instances.Goldilocks.Milestones.Spec.Continuation"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation"]
-expose = true
-allow = ["Milestones"]
-about = "untrusted milestone layer: the generic continuation side property (Handover, ConvictedBelow, Continues)"
-
-[[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.Continuation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Continuation"]
 expose = true
-allow = ["Instances.Goldilocks.Statements.Obligations", "Instances.Goldilocks.Milestones.Spec.Continuation"]
+allow = ["Instances.Goldilocks.Statements.Obligations", "Milestones"]
 about = "untrusted milestone layer: the Goldilocks continuation side property (not part of correctness)"
 
 [[layer]]
@@ -1371,6 +1372,13 @@ allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
 about = "ePBS runs that heal and then hand over to a sleepy regime: the facts at the opening, from the run cut short at the hand-over"
 
 [[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.Continuation"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation"]
+allow = ["Instances.EpbsGoldilocks.Lemmas.Continuation", "Instances.EpbsGoldilocks.Proofs.Correct",
+         "Instances.EpbsGoldilocks.Proofs.LocalReadPoint"]
+about = "ePBS continuation after healing (the side property EpbsContinues, not part of correctness)"
+
+[[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Always"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always"]
 allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
@@ -1468,7 +1476,7 @@ name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
 allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.Goldilocks.Main",
-         "Instances.EpbsGoldilocks.Lemmas.Continuation",
+         "Instances.EpbsGoldilocks.Proofs.Continuation",
          "Instances.Goldilocks.Proofs.Growing.AC", "Instances.Goldilocks.Proofs.Growing.Compose",
          "Instances.Goldilocks.Proofs.Growing.Continuation",
          "Instances.Goldilocks.Proofs.Growing.SleepyGrowth", "Instances.Goldilocks.Proofs.DynastyRule",

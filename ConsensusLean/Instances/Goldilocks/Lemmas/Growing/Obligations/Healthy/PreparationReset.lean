@@ -110,7 +110,8 @@ theorem healthy_preparation_reset_at
   have hs := healthy_preparation_service_at Q.run Q.hn Q.valid Q.noCollision Q.bound_le
     Q.healthy.sync (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
       (Obligations.releaseGapAt_of_assumptions A _ Q.hn) (slowDur_pos _ _)
-      ((Model.sysOf_slowWithin_iff _ _ _).mp Q.healthy.slow)) (fun _ => Q.healthy.awake)
+      Q.bound_le ((Model.sysOf_arrives_iff _ (Model.sysOf_log_slow _) _ _).mp Q.healthy.slow))
+      (fun _ => Q.healthy.awake)
     (add_pos_of_pos_of_nonneg (slowDur_pos _ _) hRΔ)
     (le_add_of_nonneg_left (slowDur_pos _ _).le)
   have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake

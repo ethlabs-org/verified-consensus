@@ -45,7 +45,8 @@ def SameSlotFullAfterCutoff (r : (epbsSystem ep V).Run) (s₀ : Start) : Prop :=
         (∃ C ∈ Φ.tree, C.root = l₀.target.root) ∧ Extends Φ x l₀.target) ∨
       ReadWildcardCover r y k x
 
-theorem sameSlotFullAfterCutoff_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : SameSlotFullAfterCutoff r s₀ ↔
+theorem sameSlotFullAfterCutoff_iff {r : (epbsSystem ep V).Run} {s₀ : Start} :
+    SameSlotFullAfterCutoff r s₀ ↔
     ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
       ∀ j₀ q s, j₀ < i →
         SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
@@ -81,7 +82,7 @@ theorem sameSlotFullCover_of_sleepy (hrun : SleepyFrom r s₀)
       (not_lt.mp hpre) (not_lt.mp hmid)
 
 /-- **`SameSlotFullAfterCutoff` on the Sleepy path** (C-inv's `sameSlotFull_cover_after_cutoff`):
-every honest HEAD of slot `s + 1` extends the record (`headExtends`). -/
+every honest HEAD of slot `s + 1` extends the record (`SleepyFrom.confirmed_le_vote`). -/
 theorem sameSlotFullAfterCutoff_of_sleepy (hrun : SleepyFrom r s₀)
     (hsvc : ACService r s₀.gst r.2.horizon) :
     SameSlotFullAfterCutoff r s₀ := by
@@ -96,8 +97,8 @@ theorem sameSlotFullAfterCutoff_of_sleepy (hrun : SleepyFrom r s₀)
   exact hrun.confirmed_le_vote hsvc hy₀ (hi.record j₀ q s hj₀ hS (hx ▸ hself)) (hx ▸ hS) ha
     (by omega)
 
-/-- **Directional read extension in a sleepy run**: a reader's confirmed read from the start on is at
-or below its confirmed read at every later ready cut. No named input remains. -/
+/-- **Directional read extension in a sleepy run**: a reader's confirmed read from the start on is
+at or below its confirmed read at every later ready cut. No named input remains. -/
 theorem read_extension_of_sleepy (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.2.horizon) :
     ∀ y i j, i ≤ j → ReadFrom r s₀ y i → ReadyCut r y j →
       RunExtends r (confirmedReadAtCut r y i) (confirmedReadAtCut r y j) :=

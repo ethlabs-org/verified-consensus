@@ -117,30 +117,6 @@ theorem committee_bound (hrun : SleepyFrom r st) (y : V) (m : Nat) (hσ : st.slo
         r.2.point.HonestAt v (updateTime r m)).card := by linarith
   exact_mod_cast this
 
-/-- `a` is the exact HEAD an honest node emitted in a logged AC call. -/
-def HonestLogHead (r : (epbsSystem ep V).Run) (a : HeadVote (Fintype.card V)) : Prop :=
-  ∃ (w : V) (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-    (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j)))),
-    r.2.point.HonestAt w (evtTime r j) ∧ (eventLog r w j)[q]? = some e ∧ e.cut = .ac ℓ ∧
-      ∃ em ∈ ℓ.emits, em.msg = .head a
-
-theorem honestLogHead_iff {a : HeadVote (Fintype.card V)} : HonestLogHead r a ↔
-    ∃ (w : V) (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-      (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j)))),
-      r.2.point.HonestAt w (evtTime r j) ∧ (eventLog r w j)[q]? = some e ∧ e.cut = .ac ℓ ∧
-        ∃ em ∈ ℓ.emits, em.msg = .head a := Iff.rfl
-
-/-- **A HEAD emitted by an honest tally is an honest log emission.** -/
-theorem honestLogHead_of_emitted (hv : (epbsSystem ep V).Valid r)
-    {a : HeadVote (Fintype.card V)} {j : Nat} (h : EmittedAt r a j) : HonestLogHead r a := by
-  obtain ⟨q, hq, hqa, hhon⟩ := emittedAt_iff.mp h
-  obtain ⟨⟨e, he, ℓ, hℓ, em, hem, hm⟩, -⟩ := Family.mem_talliesAt hv hq hqa
-  obtain ⟨e0, hev, het⟩ := cast_event r hv hq hqa
-  obtain ⟨qi, hqi⟩ := List.mem_iff_getElem?.mp he
-  refine honestLogHead_iff.mpr ⟨r.2.key a.signer, j, qi, e, ℓ, ?_, hqi, hℓ, em, hem, hm⟩
-  rw [evtTime_of_getElem hev, het]
-  exact hhon
-
 /-- A vote resolved before a finite cut has its target rooted in the frame. -/
 theorem rooted_of_support {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
     {a : HeadVote n} (ha : a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support) :

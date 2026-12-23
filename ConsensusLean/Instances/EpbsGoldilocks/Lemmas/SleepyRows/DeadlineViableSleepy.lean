@@ -58,11 +58,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ExtraOld
 At an honest HEAD cast whose earlier confirmations are all compatible with a block `X` of the cast
 frame at or above the start, `X` has a viable head of the cast frame above it
 (`castFrame_viable_above`, by `SleepyFrom.viable_from`). For a proposal `B` of the cast's slot in
-the cast frame, a frame block above `B` is of a later slot unless it is `B`, and no frame block is of
-a later slot (`cast_frame_slot_le`), so `B` is itself a viable head (`deadline_proposal_viableHead`),
-and so is its parent (`castFrame_parent_viable`). A viable head of the caster's frame at or above the
-start is a viable head of the proposer's (`deadline_sharedViable_sleepy`): below the start the finality
-votes may disagree, and nothing is said. -/
+the cast frame, a frame block above `B` is of a later slot unless it is `B`, and no frame block is
+of a later slot (`cast_frame_slot_le`), so `B` is itself a viable head
+(`deadline_proposal_viableHead`), and so is its parent (`castFrame_parent_viable`). A viable head of
+the caster's frame at or above the start is a viable head of the proposer's
+(`deadline_sharedViable_sleepy`): below the start the finality votes may disagree, and nothing is
+said. -/
 
 public section
 
@@ -82,7 +83,8 @@ theorem SleepyFrom.start_le_parent (hrun : SleepyFrom r s₀) {Q R : Beacon (Fin
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     honestBlocks_root_inj hrun.clean
   obtain ⟨G, hG, hext⟩ := id hsQ
-  rcases Relation.ReflTransGen.cases_tail hext with he | ⟨z, hz, D, hD, hDz, hs | ⟨-, C, hC, hCr, hb⟩⟩
+  rcases Relation.ReflTransGen.cases_tail hext with he |
+    ⟨z, hz, D, hD, hDz, hs | ⟨-, C, hC, hCr, hb⟩⟩
   · exfalso
     obtain ⟨a, j, ha, has⟩ := vote_exists hrun y le_rfl hH
     have h := hrun.start.votes a j ha has
@@ -117,8 +119,8 @@ theorem proposal_parent_in_store {i k : Nat} {B : Beacon (Fintype.card V)}
   obtain ⟨S₀, hS₀, rfl⟩ := h
   exact ⟨S₀, hS₀.1, hpar, hpf ▸ hS⟩
 
-/-- **A cast-frame block at or above the start that is compatible with every earlier confirmation has
-a viable head above it.** -/
+/-- **A cast-frame block at or above the start that is compatible with every earlier confirmation
+has a viable head above it.** -/
 theorem castFrame_viable_above (hrun : SleepyFrom r s₀) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
@@ -132,7 +134,8 @@ theorem castFrame_viable_above (hrun : SleepyFrom r s₀) {v : V} {j : Nat}
   obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
   have hcut : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
   obtain ⟨-, -, W, hW, hWv, hXW⟩ := viableTree_erase' (hrun.viable_from hcut hr hhi
-    (certRows_inEvent hrun.clean hrun.fail hcut hr hhi) hX₀ hFX₀ (x := ⟨X₀.root, .pending⟩) rfl hP hsX)
+    (certRows_inEvent hrun.clean hrun.fail hcut hr hhi) hX₀ hFX₀ (x := ⟨X₀.root, .pending⟩)
+    rfl hP hsX)
   exact ⟨W, hW, hWv, hXW⟩
 
 /-- **The parent of a cast-frame block that is compatible with every earlier confirmation, with no
@@ -162,7 +165,8 @@ theorem castFrame_parent_viable (hrun : SleepyFrom r s₀) {v : V} {j : Nat}
     fun Y hY hXY => (hslot _ ⟨Y, ⟨hY, hFX₀.trans hXY⟩, rfl⟩).trans hXs, rfl⟩
   obtain ⟨k, hk, hsign, hon⟩ := honestRow_iff.1 haH
   obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
-  exact (nodesComparable_iff.mp (released_row_comparable hrun.clean hrun.start hP hs ho hom hah hk hon
+  exact (nodesComparable_iff.mp (released_row_comparable hrun.clean hrun.start hP hs ho hom
+    hah hk hon
     hEr)).imp (store_anc_of_run hrun.clean hcut hr hhi hE hX₀)
       (store_anc_of_run hrun.clean hcut hr hhi hX₀ hE)
 
@@ -171,10 +175,11 @@ open Goldilocks in
 start that is a viable head of the caster's frame is a viable head of the proposer's. The proposer's
 blocks above the caster's finalized tip reach the caster's call store before the deadline
 (`ACService.relay`; the caster has not restarted since the previous slot), and the honest finality
-votes above the start's height name blocks at or below nodes confirmed from the start on, which agree
-(`attestation_source_from`, `SleepyFrom.compatible`), so `ProtocolBlocks.isViable_of_relay_targets`
-applies without FG safety. At exactly the start's height two stores may justify different blocks, so a
-block that is not above the start's height can be viable in one frame only. -/
+votes above the start's height name blocks at or below nodes confirmed from the start on, which
+agree (`attestation_source_from`, `SleepyFrom.compatible`), so
+`ProtocolBlocks.isViable_of_relay_targets` applies without FG safety. At exactly the start's height
+two stores may justify different blocks, so a block that is not above the start's height can be
+viable in one frame only. -/
 theorem deadline_sharedViable_sleepy (hrun : SleepyFrom r s₀)
     (hsvc : ACService r s₀.gst r.2.horizon)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hk : B.slot = k + 1)
@@ -236,7 +241,8 @@ theorem deadline_sharedViable_sleepy (hrun : SleepyFrom r s₀)
     (certRows_atCut hrun.1 hfail hcP).mono fun _ _ _ _ h => h.mono hij.le
   have hC₂ : S.CertRows (HonestRow r j) := certRows_beforeCall hrun.1 hfail ⟨hjl, hyj⟩ c
   have hcS : HonestCut r y (j + 1) := ⟨hjl, hyj⟩
-  -- honest targets above the start's height, and the caster's finalized tip, are below confirmations
+  -- honest targets above the start's height, and the caster's finalized tip, are below
+  -- confirmations
   have hanch : ∀ a, HonestRow r j a → s₀.height < a.h →
       ∃ c, EventFrom r s₀ (j + 1) c ∧ RunExtends r ⟨a.T, .pending⟩ c := by
     intro a haH hah
@@ -244,7 +250,8 @@ theorem deadline_sharedViable_sleepy (hrun : SleepyFrom r s₀)
     obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
     obtain ⟨c, hc, hac⟩ := attestation_source_from hrun.clean hrun.start hs ho hom hah hon
     exact ⟨c, hc.mono (by omega), hac⟩
-  have both {E₁ E₂ : Beacon (Fintype.card V)} (hE₁ : E₁ ∈ HonestBlocks r) (hE₂ : E₂ ∈ HonestBlocks r)
+  have both {E₁ E₂ : Beacon (Fintype.card V)} (hE₁ : E₁ ∈ HonestBlocks r)
+    (hE₂ : E₂ ∈ HonestBlocks r)
       (h₁ : ∃ c, EventFrom r s₀ (j + 1) c ∧ RunExtends r ⟨E₁.root, .pending⟩ c)
       (h₂ : ∃ c, EventFrom r s₀ (j + 1) c ∧ RunExtends r ⟨E₂.root, .pending⟩ c) :
       Goldilocks.Compatible (HonestBlocks r) E₁ E₂ := by
@@ -281,7 +288,8 @@ theorem deadline_sharedViable_sleepy (hrun : SleepyFrom r s₀)
       change _ ≤ 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC
       rw [hk]
       linarith
-    obtain ⟨k', p', e'', hEarl, he'', hcb, -⟩ := hsvc.relay v e' Z hve hacc y j c hyj hcl (hdl.trans hjH) hdl hFZ
+    obtain ⟨k', p', e'', hEarl, he'', hcb, -⟩ := hsvc.relay v e' Z hve hacc y j c hyj hcl
+      (hdl.trans hjH) hdl hFZ
     rcases hEarl with hlt | ⟨rfl, hpc⟩
     · have hk'l : k' < r.2.events.length := hlt.trans hjl
       have hacc' : Z ∈ (Reads.atCut r y (k' + 1)).node.fg.tree :=
@@ -369,7 +377,8 @@ theorem proposal_finalized_viableTree_sleepy (hrun : SleepyFrom r s₀)
     (a := .pending) (b := .pending) (by rw [hXr]; exact hFs)
   have hself : RunExtends r s₀.node s₀.node := by
     rcases hP _ .start with h | h <;> exact h
-  obtain ⟨-, -, W, hW, hWv, hXW⟩ := hrun.viable_from hcut hr (fun _ h => h) hrows hX hFX hXr hP hself
+  obtain ⟨-, -, W, hW, hWv, hXW⟩ := hrun.viable_from hcut hr (fun _ h => h) hrows hX hFX
+    hXr hP hself
   exact ⟨⟨hF, .refl⟩, .refl, W, hW, hWv, (Goldilocks.Anc.restrict .refl hFX).trans hXW⟩
 
 /-- **The proposer walk's tip at a Sleepy proposal** (the third conjunct of `DeadlineViable`):

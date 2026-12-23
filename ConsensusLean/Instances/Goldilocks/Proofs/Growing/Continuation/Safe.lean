@@ -1,10 +1,12 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Endpoint
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
+public import ConsensusLean.Milestones.Continuation
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Query
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Read
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.ConvictedRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Handover
+import ConsensusLean.Lemmas.Model.Handover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
@@ -49,28 +51,26 @@ namespace Consensus.Goldilocks
 open AsChainShape Simulation
 open Blocks Shape
 
-/-- **`continuedSafe`**: on a valid run that hands over at `T` with `heal ≤ T` and progress on
-`[ready, heal]`, the available and the stable output are ready-safe from the heal point, or the
-run has a hash collision. -/
-theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Stock]
-    (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V] :
-    let Sy := Model.sysOf schema (compiled (goldilocks S)) V
-    let K := goldilocksContract A (contract_coefficients S A)
-    ∀ cap g, (cap = .available ∨ cap = .stable) → Sy.schema.output cap = some g →
-      ∀ i gst T, Sy.Holds
-        (fun r => Sy.Handover
-          (shapeProgress (goldilocks S) V).toExternal K gst T r ∧ Sy.heal K cap i gst r ≤ T ∧
-          Sy.prog (shapeProgress (goldilocks S) V)
-            K cap i (Sy.ready K gst r)
-            (Sy.heal K cap i gst r) r)
-        (fun r => (Sy.trace r).ReadySafe (Sy.cDur K r) g (Sy.heal K cap i gst r)) := by
-  intro Sy K cap g hcap hg i gst T r hv ⟨hh, hhT, hp⟩
-  rcases le_total (Sy.pt r).horizon T with hT | hT
-  · exact continued_safe_past_horizon hc S A V cap g hcap hg i gst T r hv hh hT hp
-  obtain ⟨E, rho⟩ := r
-  by_cases hx : rho.HashCollision
-  · exact Or.inr hx
-  left
+/-- **Continued safety of a run that hands over within its horizon** (the field `continuedSafe` of
+`ContinuedRun`), on the compiled shape. -/
+theorem handover_readySafe (S : Setup) [S.Stock] (A : ContractAssumptions S) {V : Type} [Fintype V]
+    [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
+    (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
+    (hh : Handover (shapeLeaders S) (goldilocksAdvert A) rho gst T) (hT : T ≤ rho.horizon)
+    {cap : Capability} (hcap : cap ≠ .final) {g : schema.Id} (hg : schema.output cap = some g)
+    {i : (goldilocksAdvert A).Idx} (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
+    (hp : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i
+      (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap i gst)) :
+    (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g
+      (healFrom (goldilocksAdvert A) rho cap i gst) := by
+  let Sy := Model.sysOf schema (compiled (goldilocks S)) V
+  let K := goldilocksContract A (contract_coefficients S A)
+  replace hv : Sy.Valid ⟨E, rho⟩ := hv
+  replace hx : ¬ Sy.Excuse ⟨E, rho⟩ := hx
+  replace hp : Sy.prog (shapeProgress (goldilocks S) V) K cap i (Sy.ready K gst ⟨E, rho⟩)
+      (Sy.heal K cap i gst ⟨E, rho⟩) ⟨E, rho⟩ := by
+    rw [← shapeLeaders_progress]; exact hp
+  replace hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   have hg' : g = Out.confirmed := by
     rcases hcap with rfl | rfl <;> exact Option.some.inj hg.symm
   subst hg'
@@ -96,8 +96,7 @@ theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Sto
   have hnc := noCollRun_simTraceAt S rho hn (show rho.ExecutionValid from hv) hx
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   -- the reset service through the horizon, from partial synchrony
-  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc
-    ((Model.sysOf_delivers_iff _ _ _).mp hh.1) hΔF
+  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc hh.sync hΔF
   -- the slot counts from `r'` through the horizon, from the sleepy budget from `ready`
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧
@@ -135,14 +134,14 @@ theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Sto
       (simTraceAt_goldilocksRun S rho hn hv)
       (fun _ ht _ => Obligations.Growing.mem_voteK_iff_selected S rho hn hv ht)
       (Obligations.Growing.voteK_nonempty S rho hn hv) hθ.ge
-      (by change 8 * E.ΔAC ≤ _; rw [hcD]; linarith)
-      hW.ge le_rfl (hh.committeeSleepyOn_from_ready hθ.le (by
-        rw [hW]; change 5 * E.ΔAC ≤ 6 * E.ΔAC; linarith)) hσr
+      (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; rw [hcD]; linarith)
+      hW.ge le_rfl (selected_eq (shapeLeaders_observes S) rho ▸
+        hh.committeeSleepyOn_from_ready hθ.le (by change 5 ≤ 6; decide)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hT))
   -- the certificate facts: fewer than half faulty, and conviction below a third on held chains
   have hfail := Compose.Growing.SleepyKernel.faultyFail_of_two
     (simTraceAt_goldilocksRun S rho hn hv) hB.two
-  have hagree := (Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+  have hagree := (Obligations.Growing.chainConvictedBelow_at S rho hn hv hh.convicted
     rho.horizon).certsAgree (simTraceAt_goldilocksRun S rho hn hv)
   have hinv' := hinv rho.horizon hT hsvc hfail hagree hKB
   -- the trace, then the engine

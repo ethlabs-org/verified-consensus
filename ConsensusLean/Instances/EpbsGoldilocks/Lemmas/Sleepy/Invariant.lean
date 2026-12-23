@@ -2902,11 +2902,6 @@ theorem cut_locks_anchored (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
     Anchored r i l.target :=
   Or.inr (lock_origin_of_event_writers hv (fun _ hh _ h => lock_origin_in_event hv hh h) i hi l hl)
 
-theorem locksAnchored : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r → ∀ y i, HonestCut r y i →
-    ∀ l ∈ (Reads.atCut r y i).node.ac.locks, Anchored r i l.target :=
-  fun _ sleepy _ _ _ _ hi _ hl => cut_locks_anchored sleepy.1.1 hi hl
-
 private theorem anchored_of_lock_origin (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
     (hh : HonestCut r y (j + 1)) {x : Node}
     (h : (∃ k ∈ (Reads.atCut r y j).node.ac.locks, RunExtends r x k.target) ∨

@@ -43,10 +43,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
-`olderEvent_domain_sleepy`: at a ready proposal `C` of slot `s + 1`, every node of the
-proposer's read frame below a node `x` of the frame is in the proposer's walk domain, if `x` is above
-the start, compatible with every node confirmed from it on, and at or below an honest HEAD of a slot
-at most `s`.
+`olderEvent_domain_sleepy`: at a ready proposal `C` of slot `s + 1`, every node of the proposer's
+read frame below a node `x` of the frame is in the proposer's walk domain, if `x` is above the
+start, compatible with every node confirmed from it on, and at or below an honest HEAD of a slot at
+most `s`.
 
 * `x`'s block has a viable head above it, and for a refined `x` a child of its status has
   (`SleepyFrom.viable_atCut`, `SleepyFrom.resolved_viable_from`).
@@ -116,7 +116,8 @@ theorem proposalRead_full_ready_sleepy (hrun : SleepyFrom r s₀)
     exact h1.trans h2
   -- the envelope reaches the proposer before `ts(s) + 2Δ`
   obtain ⟨pp, e, hpe, hecut, -, -⟩ := proposal_call_logged hC hpos
-  have hdl : deadline r y i (max (evtTime r i') s₀.gst) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
+  have hdl : deadline r y i (max (evtTime r i') s₀.gst) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 2 *
+    r.1.ΔAC := by
     have h1 := deadline_le (r := r) (y := y) (k := i) (τ := max (evtTime r i') s₀.gst)
       (δ := r.1.ΔAC) hrs
     have h2 : max (max (evtTime r i') s₀.gst) (4 * r.1.ΔAC * s) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=

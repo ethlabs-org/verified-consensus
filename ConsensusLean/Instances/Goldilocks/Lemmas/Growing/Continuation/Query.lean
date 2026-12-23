@@ -3,7 +3,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Seed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.SeedCover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Invariant
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
+public import ConsensusLean.Milestones.Continuation
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+import ConsensusLean.Lemmas.Model.SysLog
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Binding
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.QueryCover
@@ -43,14 +45,16 @@ abbrev handoverQuery [S.Stock] (hn : 1 ≤ Fintype.card V)
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
     {cap : Capability} (hcap : cap = .available ∨ cap = .stable) (i : (K S A).Idx) {g T : Time}
-    (hh : (Sys (goldilocks S) V).Handover
-      (shapeProgress (goldilocks S) V).toExternal (K S A) g T r)
+    (hh : Handover (shapeLeaders S) (goldilocksAdvert A) r.2 g T)
     (hTh : T ≤ ((Sys (goldilocks S) V).pt r).horizon) :
     HealthyPreparationQueryAt
         S A V := by
   exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, .of_healthyOn
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hTh hh.1 hh.2.1
-      hh.2.2.1 hh.2.2.2.2.2.1⟩
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hTh
+      ((Model.sysOf_delivers_iff _ _ _).2 hh.sync) hh.healthy
+      ((Model.sysOf_arrives_iff _ (Model.sysOf_log_slow _) _ _).2 hh.slow)
+      (by have h := hh.healthyCommittee
+          rwa [← selected_eq (shapeLeaders_observes S) r.2] at h)⟩
 
 variable {S A V}
 
@@ -61,8 +65,7 @@ theorem handover_query_at [S.Stock] (hn : 1 ≤ Fintype.card V)
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
     {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {i : (K S A).Idx} {g T : Time}
-    (hh : (Sys (goldilocks S) V).Handover
-      (shapeProgress (goldilocks S) V).toExternal (K S A) g T r)
+    (hh : Handover (shapeLeaders S) (goldilocksAdvert A) r.2 g T)
     (hTh : T ≤ ((Sys (goldilocks S) V).pt r).horizon)
     (hT : (Sys (goldilocks S) V).heal (K S A) cap i g r ≤ T)
     (hp : (Sys (goldilocks S) V).prog

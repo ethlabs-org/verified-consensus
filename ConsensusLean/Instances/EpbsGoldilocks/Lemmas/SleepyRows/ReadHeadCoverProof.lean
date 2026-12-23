@@ -32,7 +32,7 @@ written by its own selection `(j₀, q)` of some slot `s`. When the floor at `k`
 `x` and `k` reads after the slot-1 update, `k` reads in some update window `m`
 (`readWindow_of_readyCut`), and the selection is before `k`, so `s ≤ m + 2`, and a regular
 selection has `s ≤ m`.
-* `s ≤ m`: every slot-`(m+1)` honest ballot is above `c` (`headExtends`, a premise), so the
+* `s ≤ m`: every slot-`(m+1)` honest ballot is above `c` (`SleepyFrom.confirmed_le_vote`), so the
   majority replay covers `x` (`headRead_extends_of_update_window`).
 * `s ∈ {m+1, m+2}` (same-slot optimistic records): the record's own lock covers `x`
   (`headRead_extends_of_lock`), or, once the lock was clipped, a wildcard cover of the
@@ -119,8 +119,7 @@ theorem earlyReadCover_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : EarlyRea
       RunExtends r x ⟨Φ.F.root, .pending⟩ ∨ Extends Φ x (headReadAtCut r y k) := Iff.rfl
 
 open Classical in
-/-- **`ReadHeadCover` on the Sleepy path**, from event safety and `headExtends` (premises, to
-avoid an import cycle) and the named inputs. -/
+/-- **`ReadHeadCover` on the Sleepy path**, from the named inputs. -/
 theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun : SleepyFrom r s₀)
     (hsvc : ACService r s₀.gst r.2.horizon)
     (hAt : ReadDomainAt r s₀) (hFrame : ReadFrameAt r s₀) (hSame : SameSlotCoverAt r s₀)
@@ -242,7 +241,8 @@ theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun
       have hdom := walkSpan_domain hrun hck hP hi.above
         (AC.anchor (Family.params (Reads.atCut r y k)) (Reads.atCut r y k).node.ac
           (Goldilocks.Node.frame (Reads.atCut r y k).node) (Reads.atCut r y k).time) hterm
-      refine headReadAtCut_extends_of_wildcardCover ⟨anchor_comparable_atCut_raw hrun hck hxΦ hP hpast,
+      refine headReadAtCut_extends_of_wildcardCover
+        ⟨anchor_comparable_atCut_raw hrun hck hxΦ hP hpast,
         hdom, fun C hC st hst hac hcx => ?_, hmaj⟩
       refine ⟨hsplit C hC st hst hcx, fun _ hfull => ?_⟩
       subst hfull
@@ -258,7 +258,8 @@ theorem readHeadCover_of_inputs {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun
 
 /-- **Directional read extension on the Sleepy path**, from the named inputs of
 `readHeadCover_of_inputs`. -/
-theorem sleepy_read_extension_of_inputs {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun : SleepyFrom r s₀)
+theorem sleepy_read_extension_of_inputs {r : (epbsSystem ep V).Run} {s₀ : Start}
+    (hrun : SleepyFrom r s₀)
     (hsvc : ACService r s₀.gst r.2.horizon)
     (hAt : ReadDomainAt r s₀) (hFrame : ReadFrameAt r s₀) (hSame : SameSlotCoverAt r s₀)
     (hEarly : EarlyReadCover r s₀) :
