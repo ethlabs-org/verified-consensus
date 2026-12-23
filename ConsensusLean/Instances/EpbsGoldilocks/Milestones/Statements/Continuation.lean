@@ -10,9 +10,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 safe and live while honest validators fall asleep and more validators are compromised (`Continues`,
 `Milestones/Continuation`). The leaders, the numbers, the stock FG quorum rule and the bound on the
 timeout are those of the healthy guarantees in `EpbsCorrect`; the other premises are those of the
-hand-over. As in `EpbsCorrect`, nothing is assumed about how builders behave or how many members of
-the payload timeliness committee are honest, and nothing is promised about payloads: a submitted
-transaction reaches the ledger through a beacon block, even if every payload is withheld.
+hand-over. As in `EpbsCorrect`, no premise asks builders to deliver their payloads or members of the
+payload timeliness committee to be honest. Safety covers the whole ledger, with the transactions of
+the payloads in it. Liveness holds even if every payload is withheld, and promises no payload.
 `EpbsHandoverOccurs`: runs that hand over exist among at least five validators. No certified
 statement reaches this module. -/
 
