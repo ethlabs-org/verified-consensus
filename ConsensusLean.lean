@@ -364,6 +364,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ViableLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
@@ -625,7 +626,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.AttestOrder
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.OwnFirst
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGReuse.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main

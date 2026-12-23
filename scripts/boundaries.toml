@@ -1398,14 +1398,6 @@ allow = ["Instances.EpbsGoldilocks.Lemmas", "Instances.EpbsGoldilocks.Proofs.Hea
 about = "ePBS growing FG projection: the tick order of the run trace and the FG local run of an L1 run"
 
 [[layer]]
-name = "Instances.EpbsGoldilocks.Proofs.FGReuse"
-prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGReuse"]
-allow = ["Instances.EpbsGoldilocks.Spec", "ProtocolBlocks.Lemmas.Compose", "ProtocolBlocks.Proofs.FGSafety",
-         "ProtocolBlocks.Proofs.FGStore", "ProtocolBlocks.Lemmas.Arithmetic",
-         "ProtocolBlocks.Lemmas.FinalWindow.Store", "ProtocolBlocks.Lemmas.RunArithmetic"]
-about = "shared FG chain and store results specialized to the ePBS node"
-
-[[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable"]
 allow = ["Instances.EpbsGoldilocks.Lemmas"]
@@ -1463,10 +1455,10 @@ allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.Goldilocks.Main",
          "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion", "Examples", "Solution",
          "Instances.EpbsGoldilocks.Proofs.Compose",
          "Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable",
-         "Instances.EpbsGoldilocks.Proofs.FGReuse",
          "Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull",
          "Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable",
-         "Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge", "ProtocolBlocks.Proofs.Growing.FGStore",
+         "Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge", "ProtocolBlocks.Proofs.FGSafety",
+         "ProtocolBlocks.Proofs.FGStore", "ProtocolBlocks.Proofs.Growing.FGStore",
          "Instances.EpbsGoldilocks.Proofs.Batch"]
 may_import_roots = true
 may_import_all = true
