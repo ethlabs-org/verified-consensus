@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
+public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Solo.Run
 import ConsensusLean.Lemmas.Model.Accepted
 
 @[expose] public section
@@ -17,18 +17,8 @@ namespace Consensus.EpbsGoldilocks.MultiNode.LongRun
 
 open Model
 
-/-- Singleton seats, genesis root `0`. -/
-def ep1 : EpbsParams where
-  k := 2
-  two_le_k := le_rfl
-  fgSlots := 2
-  two_le_fgSlots := le_rfl
-  timeout := 6
-  genesisRoot := 0
-  headSeats := 1
-  ptcSeats := 1
-  headSeats_pos := one_pos
-  ptcSeats_pos := one_pos
+/-- One seat per committee, genesis root `0`. -/
+abbrev ep1 : EpbsParams := SoloRun.ep1
 
 abbrev V1 := Fin 2
 
@@ -124,7 +114,7 @@ theorem run1_structural : run1.StructuralValid where
     exact absurd h1 h2
   selValid r := by
     change (selection ep1 2 r).Admits (sel1 r)
-    cases r <;> simp only [SelSpec.Admits, selection, ep1, sel1]
+    cases r <;> simp only [SelSpec.Admits, selection, ep1, SoloRun.ep1, sel1]
     all_goals first | rfl | (split <;> rfl)
 
 theorem run1_valid : run1.ExecutionValid :=

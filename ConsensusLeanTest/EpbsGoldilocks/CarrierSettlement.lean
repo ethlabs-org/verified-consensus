@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
-public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Frames
+public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Solo
 public import ConsensusLeanTest.EpbsGoldilocks.ViewRejection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
