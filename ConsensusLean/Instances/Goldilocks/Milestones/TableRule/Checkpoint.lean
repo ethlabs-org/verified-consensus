@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
+public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 
 @[expose] public section
 

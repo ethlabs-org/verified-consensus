@@ -13,14 +13,17 @@ the chain shape: slots, proposers, votes and a state machine, compiled to an L1 
 
 ## The headline statement
 
-`Challenge.lean` certifies six statements:
+`Challenge.lean` certifies eight statements:
 
 - `GoldilocksCorrect` and `EpbsCorrect`: Goldilocks and ePBS Goldilocks are correct, with a fixed validator set and
   the stock FG quorum rule;
 - `GoldilocksRegimesOccur` and `EpbsRegimesOccur`: the assumptions of those two can be met;
 - `CutShort`: a run cut short is a run with the same reads, so if a signature is forged or a collision seen only later,
   the guarantees can still be applied to the part before it. It holds for every protocol;
-- `MeetsObligations`: the blocks of Goldilocks meet the shape obligations below.
+- `MeetsObligations`: the blocks of Goldilocks meet the shape obligations below;
+- `GoldilocksDynamicCorrect` and `EpbsDynamicCorrect`: both protocols are correct while the validator set changes by
+  dynasties. This document does not cover them. Their definition is `ConsensusLean/Spec/Dynamic/Correct.lean`, which no
+  file named below imports.
 
 The headline of Goldilocks and its regimes are in `ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean`
 (in namespace `Consensus.Goldilocks`), next to the endpoint `MeetsObligations`:

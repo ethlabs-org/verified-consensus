@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
 
 @[expose] public section
 
@@ -19,6 +21,10 @@ theorem Consensus.cutShort :
     Consensus.CutShort := sorry
 theorem Consensus.Goldilocks.meetsObligations :
     Consensus.Goldilocks.MeetsObligations := sorry
+theorem Consensus.Goldilocks.goldilocksDynamicCorrect :
+    Consensus.Goldilocks.GoldilocksDynamicCorrect := sorry
+theorem Consensus.EpbsGoldilocks.epbsDynamicCorrect :
+    Consensus.EpbsGoldilocks.EpbsDynamicCorrect := sorry
 /- a -/ axiom Consensus.hidden : False /- b -/
 
 end

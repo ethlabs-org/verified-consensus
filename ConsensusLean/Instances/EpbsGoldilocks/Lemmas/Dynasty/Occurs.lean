@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Quiet

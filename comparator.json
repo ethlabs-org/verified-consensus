@@ -4,5 +4,7 @@
                     "Consensus.Goldilocks.regimesOccur",
                     "Consensus.EpbsGoldilocks.regimesOccur",
                     "Consensus.cutShort",
-                    "Consensus.Goldilocks.meetsObligations"],
+                    "Consensus.Goldilocks.meetsObligations",
+                    "Consensus.Goldilocks.goldilocksDynamicCorrect",
+                    "Consensus.EpbsGoldilocks.epbsDynamicCorrect"],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"] }
