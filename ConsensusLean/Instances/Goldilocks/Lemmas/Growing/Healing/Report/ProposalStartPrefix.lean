@@ -1,15 +1,15 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AnchorPrefix
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesFinality
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesPrefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.LockLocal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.OptimisticWitness
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularTransfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.DrainProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 
 public section
 
@@ -50,64 +50,42 @@ private theorem proposal_lock_prefix_cases_window_at
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg X) ∨
       ∃ a < i, ∃ D CV, z ∈ H (tr.time a) ∧ AC.OptimisticLockAt tr.projAC z a s D CV ∧
         Anc (tr.HonestBlocksAt H) X D := by
-  have hPhi := Compose.Growing.frameIn_at hrun hnc hz hc
   have hΔ := sp.toParams.hΔ
+  obtain ⟨-, hsub⟩ := Compose.Growing.frameIn_at hrun hnc hz hc
   obtain ⟨a, hai, ellw, D, hza, ha, hD, hBA, ho⟩ :=
     KernelProof.live_lock_selection_origin_at hrun hnc hz hc hl hB hBr
-  let A := ellw.frame.viableAncestor D
-  have hXA : Anc (tr.HonestBlocksAt H) X A := (Anc.mono hPhi.2 hXB).trans hBA
-  have hW := Compose.Growing.frameIn_at hrun hnc hza ha
-  have hAD : Anc (tr.HonestBlocksAt H) A D :=
-    Anc.mono hW.2 (AC.viableAncestor_anc hW.1 hD).2
+  have hXA := (Anc.mono hsub hXB).trans hBA
+  obtain ⟨hW, hWU⟩ := Compose.Growing.frameIn_at hrun hnc hza ha
+  have hAD := Anc.mono hWU (AC.viableAncestor_anc hW hD).2
   have hregular (ho : (∃ CV, AC.FastUpdateAt tr.projAC z a l.slot D CV) ∨
       AC.SlowLockAt tr.projAC z a l.slot D) :
       ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → e.msg.slot = s →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg X := by
-    obtain ⟨ell', hu⟩ : ∃ ell', AC.UpdateAt tr.projAC z a l.slot ell' := by
-      rcases ho with ⟨CV, ell', C, hu, -⟩ | ⟨ell', C, hu, -⟩ <;> exact ⟨ell', hu⟩
-    have hgap : l.slot + 2 ≤ s + 1 := by
-      have ht := hu.2.2.1
-      change tr.time a = _ at ht
-      have htime := hrun.time_mono hai.le
-      rw [hti] at htime
-      by_contra hn
-      have he : s + 1 = l.slot + 1 := by omega
-      rw [he] at htime
-      simp only [ACParams.ts] at ht htime
-      push_cast at htime
-      linarith only [hΔ, ht, htime]
-    have hall := (Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf
-      hcatch hnr hwarm hpos hpred hm hgap hmb hza ho hK s (by omega) (by omega)).1
+    have ht : tr.time a = sp.ts l.slot + 6 * sp.Δ := by
+      rcases ho with ⟨_, _, _, hu, -⟩ | ⟨_, _, hu, -⟩ <;> exact hu.2.2.1
+    have hgap : l.slot + 2 ≤ s + 1 :=
+      Compose.ts_add_two_le (sp := sp) (by linarith [hrun.time_mono hai.le])
     intro y j e hy hv hs
-    obtain ⟨R, hR, hRr, hDR⟩ := hall y j e hy hv hs
+    obtain ⟨R, hR, hRr, hDR⟩ := (Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf
+      hcatch hnr hwarm hpos hpred hm hgap hmb hza ho hK s (by omega) (by omega)).1 y j e hy hv hs
     exact ⟨R, hR, hRr, (hXA.trans hAD).trans hDR⟩
   rcases ho with hfast | hslow | ⟨CV, hop⟩
   · exact Or.inr (Or.inl (hregular (Or.inl hfast)))
   · exact Or.inr (Or.inl (hregular (Or.inr hslow)))
   by_cases hs : l.slot = s
   · exact Or.inr (Or.inr ⟨a, hai, D, CV, hza, hs ▸ hop, hXA.trans hAD⟩)
-  have hlabel : s₀ ≤ l.slot := by omega
-  have hts : sp.ts s₀ ≤ sp.ts l.slot := (AC.ts_le_iff sp).2 (by exact_mod_cast hlabel)
-  have hlw : sp.ts l.slot ≤ tr.time a := by
-    obtain ⟨_, _, _, ht, -⟩ := hop
-    change sp.slot (tr.time a) = l.slot at ht
-    exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg a) _).2 (by rw [ht])
+  have hts : sp.ts s₀ ≤ sp.ts l.slot := (AC.ts_le_iff sp).2 (by omega)
+  obtain ⟨hlo, hhi⟩ := Compose.Growing.optimistic_time_at hrun hop
   rcases Frame.ancestorCandidate_iff.mp
-    (Frame.isViableAncestor_iff.mp (AC.viableAncestor_spec hW.1 hD)).2.1 with
-    hbelow | hAv
+    (Frame.isViableAncestor_iff.mp (AC.viableAncestor_spec hW hD)).2.1 with hbelow | hAv
   · exact Or.inl (KernelProof.unlocked_image_below_write_root_at hrun hnc hz hai.le ha hc
       hXB hBA hbelow)
   obtain ⟨Q, hQ, hvQ, hAQ⟩ := Frame.viableTree_witness hAv
-  have hat : tr.time a < sp.ts l.slot + 2 * sp.Δ := by
-    obtain ⟨ell', A', hp, hsl, hsel, -⟩ := hop
-    exact hsl ▸ AC.optimisticSelect_time_lt hsel
-  have hall := (Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_early_witness_at
-    hrun hnc hsvc hawake hf hcatch hnr (by linarith only [hm, hts, hΔ]) hmb
-    (hframe.mono hts le_rfl) hza hop hAD hza hlw hat ha hQ hvQ (Anc.mono hW.2 hAQ) hK s
-    (by omega) (by omega)).1
-  refine Or.inr (Or.inl ?_)
-  intro y j e hy hv hes
-  obtain ⟨R, hR, hRr, hAR⟩ := hall y j e hy hv hes
+  refine Or.inr (Or.inl fun y j e hy hv hes => ?_)
+  obtain ⟨R, hR, hRr, hAR⟩ :=
+    (Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_early_witness_at
+      hrun hnc hsvc hawake hf hcatch hnr (by linarith) hmb (hframe.mono hts le_rfl) hza hop hAD hza
+      hlo hhi ha hQ hvQ (Anc.mono hWU hAQ) hK s (by omega) (by omega)).1 y j e hy hv hes
   exact ⟨R, hR, hRr, hXA.trans hAR⟩
 
 /-- Primed finality and the actual proposal's live lock put its start below the cast head. -/
@@ -142,82 +120,48 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
     ell.frame.Anc d.start (AC.getHead sp e.readPoint ell.frame (tr.time i)
       (ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)))
       (AC.mergedVoteView sp e.readPoint ell.frame (s + 1)) s) := by
-  have hac := Compose.Growing.goldilocks_ac_projection_from hrun hnc
-  have hci : (tr.projAC.upTo (tr.time i)).CallAt y i ell :=
-    (Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩
-  have hri := (hac.upTo (hrun.time_nonneg i)).localRun
-  have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e := ⟨hci, hc.2⟩
-  have hPhi := AC.frameIn_of_callAt hri hy hci
-  have hz' : z ∈ H (tr.time ip) :=
-    hrun.antitone (by rw [hti]; linarith [sp.toParams.hΔ]) hz
-  have hcp' : (tr.projAC.upTo (tr.time ip)).CallAt z ip ellp :=
-    (Trace.upTo_callAt _).mpr ⟨le_rfl, hcp⟩
-  have hPhip := AC.frameIn_of_callAt (hac.upTo (hrun.time_nonneg ip)).localRun hz' hcp'
+  have hΔ := sp.toParams.hΔ
+  have hU := Compose.Growing.honestBlocksAt_coherent hrun hnc
+  have hz' : z ∈ H (tr.time ip) := hrun.antitone (by linarith) hz
+  obtain ⟨hPhi, hsub⟩ := Compose.Growing.frameIn_at hrun hnc hy hc.1
+  obtain ⟨hPhip, hsubp⟩ := Compose.Growing.frameIn_at hrun hnc hz' hcp
   obtain ⟨hst, _, hw⟩ := Healing.Growing.proposal_walk_end_at hrun hnc hz' hcp hpay
   have hSQ := hw.anc (fun X hX => hX.1) hst
-  have hQt : d.head ∈ ellp.frame.tree := by
-    rcases eq_or_ne d.start d.head with he | he
-    · exact he ▸ hst
-    · exact (Anc.mem hSQ he).2
-  have hSP : Anc (tr.HonestBlocksAt H) d.start P :=
-    (Anc.mono hPhip.2 hSQ).tail ⟨hPhip.2 hQt, hPhi.2 hPv.1.1, hparent⟩
-  have hPv' := hPv
-  rw [← hes] at hPv'
-  have hSv := Healing.Growing.frozen_viable_of_anchor_path_at hrun hnc hy hc hPv'
-    (Anc.mono hPhi.2 haS) hSP
-  rw [hes] at hSv
-  have hslot := (AC.castAt_spec hri hy hcast).2.1.symm.trans hes
-  change sp.slot (tr.time i) = s + 1 at hslot
-  have hlo : sp.ts s₀ ≤ tr.time i :=
-    (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by rw [hslot]; omega)
-  have hhi := AC.vote_time_le hri hy ⟨ell, hcast⟩
-  change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at hhi
-  rw [hslot] at hhi
-  have hplo : sp.ts s₀ ≤ tr.time ip := by
-    rw [hti]; exact (AC.ts_le_iff sp).2 (by omega)
-  have hphi : tr.time ip ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
-    rw [hti]; linarith [sp.toParams.hΔ]
+  have hQt : d.head ∈ ellp.frame.tree := Healing.mem_of_anc_right hSQ hst
+  have hSv := hes ▸ Healing.Growing.frozen_viable_of_anchor_path_at hrun hnc hy hc (hes ▸ hPv)
+    (Anc.mono hsub haS) ((Anc.mono hsubp hSQ).tail ⟨hsubp hQt, hsub hPv.1.1, hparent⟩)
+  obtain ⟨hlo, hhi⟩ := Compose.Growing.cast_time_at hrun hnc hy hc
+  rw [hes] at hlo hhi
+  have hts : sp.ts s₀ ≤ sp.ts s := (AC.ts_le_iff sp).2 (by omega)
+  have hstep := AC.ts_succ (sp := sp) s
+  have hplo : sp.ts s₀ ≤ tr.time ip := by linarith
+  have hphi : tr.time ip ≤ sp.ts (s + 1 : Nat) + sp.Δ := by linarith
   have hroot (hSr : Anc (tr.HonestBlocksAt H) d.start ellp.frame.F) := by
-    have hrootE := fcRoot_anc_head_at_cast_at hframe hrun hnc hz' hy hf
-      (hphi.trans hmb) (hhi.trans hmb) hplo hphi hlo hhi hcp hc (hes ▸ hPv.1) hvP
-      ((Anc.mono hPhi.2 haS).trans hSr)
-    have hSE := hSr.trans hrootE
+    have hSE := hSr.trans (fcRoot_anc_head_at_cast_at hframe hrun hnc hz' hy hf
+      (hphi.trans hmb) (hhi.trans hmb) hplo hphi (by linarith) hhi hcp hc (hes ▸ hPv.1) hvP
+      ((Anc.mono hsub haS).trans hSr))
     rw [hes, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] at hSE
-    exact ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hSv.1.1 hSE
-      (AC.getHead_mem hPhi.1 (fun X hX => hX.1.1) _ _ _ _)
-  rcases actual_proposal_start_live_origin_at hrun hnc
-    (by
-      have ht : sp.ts s₀ ≤ sp.ts (s + 1 : Nat) := (AC.ts_le_iff sp).2 (by omega)
-      linarith [sp.toParams.hΔ]) (hphi.trans hmb) (by omega)
-    (by omega : s₀ + sp.k ≤ s + 1) (hdes ▸ hz')
-    (hdes ▸ hcp) hcall hti (hdes ▸ hpay) hK with he | ⟨l, hl, _, hold, B, hB, hBr, hSB⟩
+    exact ProtocolBlocks.Frame.anc_tree_of_anc_U hU hPhi hsub hSv.1.1 hSE
+      (AC.getHead_mem hPhi (fun X hX => hX.1.1) _ _ _ _)
+  subst hdes
+  rcases actual_proposal_start_live_origin_at hrun hnc (by linarith) (hphi.trans hmb) (by omega)
+    (by omega : s₀ + sp.k ≤ s + 1) hz' hcp hcall hti hpay hK with
+    he | ⟨l, hl, _, hold, B, hB, hBr, hSB⟩
   · exact hroot (he ▸ .refl)
   have hlive : s + 1 ≤ l.slot + sp.k := by
-    have hs := Trace.upTo_state tr.projAC (proposer (s + 1)) (d := tr.time ip) (i := ip)
-      (fun q hq => hrun.time_mono hq.le)
-    have hl' : l ∈ AC.liveLocks sp
-        ((tr.projAC.upTo (tr.time ip)).state (proposer (s + 1)) ip).locks
-        ellp.frame (tr.time ip) := by rw [hs]; exact hl
-    have hcap :=
-      (AC.locksWF_state (hac.upTo (hrun.time_nonneg ip)).localRun hrun.vstart
-      (hdes ▸ hz') ip).slot_le_of_live hl'
-    have hsl : sp.slot (tr.time ip) = s + 1 := AC.proposal_slot (tr := tr.projAC) hti
-    rw [hsl] at hcap
-    exact hcap
+    have hwf := AC.locksWF_state
+      (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg ip)).localRun hrun.vstart hz' ip
+    rw [Compose.Growing.projAC_upTo_state hrun le_rfl] at hwf
+    exact AC.proposal_slot (tr := tr.projAC) hti ▸ hwf.slot_le_of_live hl
   rcases proposal_lock_prefix_cases_window_at hframe hrun hnc hsvc hawake hf hcatch
-    hnr hm hmb hz' hcp hti (hdes.symm ▸ hl) (by omega) (by omega) (by omega) hold hB hBr hSB
+    hnr hm hmb hz' hcp hti hl (by omega) (by omega) (by omega) hold hB hBr hSB
     hK with hbelow | hheads | ⟨a, _, D, CV, hza, hop, hSD⟩
   · exact hroot hbelow
   · exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
-      (by
-        have ht : sp.ts s₀ ≤ sp.ts s := (AC.ts_le_iff sp).2 (by omega)
-        linarith) hmb hheads hy hc hes hSv haS hK
-  · have hFD : Anc (tr.HonestBlocksAt H) ell.frame.F D :=
-      (Anc.mono hPhi.2 (hPhi.1.rooted.2 d.start (Frame.viableTree_subset hSv).1)).trans hSD
-    exact KernelProof.optimistic_prefix_before_at hrun hnc hsvc hawake hcatch
-      (by
-        have ht : sp.ts s₀ ≤ sp.ts s := (AC.ts_le_iff sp).2 (by omega)
-        linarith [sp.toParams.hΔ]) hza hy hop hSD hc hes (hhi.trans hmb) hFD hSv haS hK
+      (hm.trans hts) hmb hheads hy hc hes hSv haS hK
+  · exact KernelProof.optimistic_prefix_before_at hrun hnc hsvc hawake hcatch (by linarith)
+      hza hy hop hSD hc hes (hhi.trans hmb)
+      ((Anc.mono hsub (hPhi.rooted.2 d.start hSv.1.1)).trans hSD) hSv haS hK
 
 end Consensus.Goldilocks.Healing.Growing.Shadow
 
