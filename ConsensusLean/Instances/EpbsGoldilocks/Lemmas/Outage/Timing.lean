@@ -593,18 +593,9 @@ theorem receive_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
 
 theorem tryHead_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
-    (tryHead sp A Φ t self).1.saved = A.saved := by
-  classical
-  unfold tryHead
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  rw [optimistic_saved, receive_saved]
-  rfl
+    (tryHead sp A Φ t self).1.saved = A.saved :=
+  tryHead_ind (P := fun r => r.1.saved = A.saved) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => (optimistic_saved ..).trans (receive_saved ..)
 
 /-- A saved regular result is not erased by a restart, receipt, or HEAD cast.
 Only a joined regular tick of this very label may overwrite the row. -/

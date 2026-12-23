@@ -25,20 +25,9 @@ theorem optimistic_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
 
 theorem tryHead_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    (AC.tryHead sp A Φ t i).1.envelopes = A.envelopes := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.envelopes = A.envelopes := by
-    rw [← show (AC.walk sp A Φ t false).1.envelopes = A.envelopes from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  exact (optimistic_envelopes ..).trans hU
+    (AC.tryHead sp A Φ t i).1.envelopes = A.envelopes :=
+  AC.tryHead_ind (P := fun r => r.1.envelopes = A.envelopes) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => optimistic_envelopes ..
 
 theorem tick_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
@@ -99,20 +88,9 @@ theorem optimistic_observations (sp : Goldilocks.AC.ACParams) (A : State sp.n)
 
 theorem tryHead_observations (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    (AC.tryHead sp A Φ t i).1.observations = A.observations := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.observations = A.observations := by
-    rw [← show (AC.walk sp A Φ t false).1.observations = A.observations from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  exact (optimistic_observations ..).trans hU
+    (AC.tryHead sp A Φ t i).1.observations = A.observations :=
+  AC.tryHead_ind (P := fun r => r.1.observations = A.observations) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => optimistic_observations ..
 
 theorem tick_observations (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :

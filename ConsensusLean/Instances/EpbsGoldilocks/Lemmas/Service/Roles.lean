@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -57,17 +58,11 @@ theorem regular_roles (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
       exact ⟨rfl, rfl⟩
 
 theorem tryHead_roles (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
-    SameRoles A (tryHead sp A Φ t self).1 := by
-  unfold tryHead
-  dsimp only
-  split
-  · exact .refl A
-  split
-  · exact .refl A
-  split
-  · exact ⟨rfl, rfl⟩
-  · refine SameRoles.trans ?_ ((receive_roles sp _ t _).trans (optimistic_roles sp _ Φ t))
-    exact ⟨rfl, rfl⟩
+    SameRoles A (tryHead sp A Φ t self).1 :=
+  tryHead_ind (P := fun r => SameRoles A r.1) (.refl A) (fun _ _ _ _ _ => ⟨rfl, rfl⟩)
+    fun _ _ _ _ _ _ _ =>
+      let h := (receive_roles sp _ t _).trans (optimistic_roles sp _ Φ t)
+      ⟨h.1, h.2⟩
 
 theorem tick_roles (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
     SameRoles A (tick sp A Φ t self).1 := by

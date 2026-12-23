@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
@@ -169,20 +170,10 @@ theorem tryHead_newHeld (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin s
 
 /-- `tryHead` emits only a HEAD ballot of its own key. -/
 theorem tryHead_emits_self (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    ∀ em ∈ (tryHead sp A Φ t k).2, ∃ a, em.msg = .head a ∧ a.signer = k := by
-  classical
-  intro em he
-  unfold tryHead at he
-  dsimp only at he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  rw [List.mem_singleton] at he
-  subst he
-  exact ⟨_, rfl, rfl⟩
+    ∀ em ∈ (tryHead sp A Φ t k).2, ∃ a, em.msg = .head a ∧ a.signer = k :=
+  tryHead_ind (P := fun r => ∀ em ∈ r.2, ∃ a, em.msg = .head a ∧ a.signer = k)
+    (List.forall_mem_nil _) (fun _ _ _ _ _ => List.forall_mem_nil _)
+    fun _ _ _ _ _ _ _ => List.forall_mem_singleton.mpr ⟨_, rfl, rfl⟩
 
 /-- The AC tick newly holds only its emission. -/
 theorem tick_newHeld (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n)

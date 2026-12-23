@@ -71,15 +71,9 @@ theorem offers_optimistic (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
 
 theorem offers_tryHead (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     (AC.tryHead sp A Φ t k).1.offers = A.offers ∧
-      (AC.tryHead sp A Φ t k).1.proposerKey = A.proposerKey := by
-  unfold AC.tryHead
-  dsimp only
-  split <;> try exact ⟨rfl, rfl⟩
-  split <;> try exact ⟨rfl, rfl⟩
-  split <;> try exact ⟨rfl, rfl⟩
-  rw [(offers_optimistic sp _ _ _).1, (offers_optimistic sp _ _ _).2]
-  unfold AC.receive
-  exact ⟨rfl, rfl⟩
+      (AC.tryHead sp A Φ t k).1.proposerKey = A.proposerKey :=
+  AC.tryHead_ind (P := fun r => r.1.offers = A.offers ∧ r.1.proposerKey = A.proposerKey) ⟨rfl, rfl⟩
+    (fun _ _ _ _ _ => ⟨rfl, rfl⟩) fun _ _ _ _ _ _ _ => offers_optimistic sp _ _ _
 
 theorem offers_receive (A : State sp.n) (t : Time) (m : Message sp.n) :
     (∀ b ∈ (AC.receive sp A t m).offers, b ∈ A.offers ∨ m = .bid b) ∧

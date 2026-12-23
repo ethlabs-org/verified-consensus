@@ -38,15 +38,9 @@ private theorem input_optimistic (sp : Goldilocks.AC.ACParams) (A : State sp.n)
 
 private theorem input_tryHead (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.input = A.input := by
-  unfold AC.tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  rw [input_optimistic]
-  unfold AC.receive
-  rfl
+    (AC.tryHead sp A Φ t k).1.input = A.input :=
+  AC.tryHead_ind (P := fun r => r.1.input = A.input) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => input_optimistic ..
 
 private theorem input_message (L : Family.Local ep p) (m : Message p.n) :
     (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.input = L.node.ac.input := by

@@ -68,22 +68,9 @@ private theorem receive_ptc (A : State sp.n) (t : Time) (m : Message sp.n) :
     exact ⟨fun x hx => hx, fun x hx hn => absurd hx hn⟩
 
 private theorem tryHead_ptc (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) :
-    (tryHead sp A Φ t i).1.ptc = A.ptc := by
-  classical
-  unfold tryHead
-  dsimp only
-  generalize hw : walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.ptc = A.ptc := by
-    rw [← show (walk sp A Φ t false).1.ptc = A.ptc from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_ptc']
-  exact hU
+    (tryHead sp A Φ t i).1.ptc = A.ptc :=
+  tryHead_ind (P := fun r => r.1.ptc = A.ptc) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => optimistic_ptc' ..
 
 /-- **A non-restart AC call grows the PTC pool and adds only its received or emitted ballot**,
 stamped at the call and not held before. -/

@@ -37,21 +37,9 @@ theorem optimistic_mayHead (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
   split <;> split_ifs <;> rfl
 
 theorem tryHead_mayHead (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.mayHead = A.mayHead := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.mayHead = A.mayHead := by
-    rw [← show (AC.walk sp A Φ t false).1.mayHead = A.mayHead from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_mayHead, receive_mayHead]
-  exact hU
+    (AC.tryHead sp A Φ t k).1.mayHead = A.mayHead :=
+  AC.tryHead_ind (P := fun r => r.1.mayHead = A.mayHead) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => (optimistic_mayHead ..).trans (receive_mayHead ..)
 
 theorem tick_mayHead (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     (AC.tick sp A Φ t k).1.mayHead = A.mayHead := by
@@ -82,21 +70,11 @@ theorem tick_mayHead (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n
 /-- `tryHead` emits only the node's own HEAD, for a slot it may vote in. -/
 theorem tryHead_emits (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     ∀ e ∈ (AC.tryHead sp A Φ t k).2, ∃ a, e.msg = .head a ∧ a.signer = k ∧
-      A.mayHead a.slot = true := by
-  classical
-  intro e he
-  unfold AC.tryHead at he
-  dsimp only at he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  rename_i hmay
-  rw [List.mem_singleton] at he
-  subst he
-  exact ⟨_, rfl, rfl, by simpa using hmay⟩
+      A.mayHead a.slot = true :=
+  AC.tryHead_ind (P := fun r => ∀ e ∈ r.2, ∃ a, e.msg = .head a ∧ a.signer = k ∧
+    A.mayHead a.slot = true) (List.forall_mem_nil _)
+    (fun _ _ _ _ _ => List.forall_mem_nil _)
+    fun _ hm _ _ _ _ _ => List.forall_mem_singleton.mpr ⟨_, rfl, rfl, hm⟩
 
 /-- A HEAD ballot signed by a seat of its slot; other messages carry no HEAD ballot. -/
 private def SeatQ (seats : Nat → Finset (Fin sp.n)) : Message sp.n → Prop

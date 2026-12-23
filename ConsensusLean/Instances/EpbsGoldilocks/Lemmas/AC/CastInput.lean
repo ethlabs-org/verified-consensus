@@ -537,18 +537,10 @@ private theorem optimistic_payload (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     (unfold AC.record; split <;> exact PayloadKept.refl A)
 
 private theorem tryHead_payload (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    PayloadKept A (AC.tryHead sp A Φ t k).1 := by
-  classical
-  unfold AC.tryHead
-  dsimp only
-  split
-  · exact PayloadKept.refl A
-  split
-  · exact PayloadKept.refl A
-  split
-  · exact PayloadKept.refl A
-  apply PayloadKept.trans _ (optimistic_payload sp _ _ _)
-  exact PayloadKept.refl A
+    PayloadKept A (AC.tryHead sp A Φ t k).1 :=
+  AC.tryHead_ind (P := fun r => PayloadKept A r.1) (PayloadKept.refl A)
+    (fun _ _ _ _ _ => PayloadKept.refl A) fun _ _ _ _ _ _ _ =>
+      ⟨fun _ h => (optimistic_payload sp _ Φ t).1 h, fun _ h => (optimistic_payload sp _ Φ t).2 h⟩
 
 /-- A HEAD attempt emits only if its slot is not yet voted. -/
 private theorem tryHead_voted {A : State sp.n} {Φ : Frame sp.n} {t : Time} {k : Fin sp.n}

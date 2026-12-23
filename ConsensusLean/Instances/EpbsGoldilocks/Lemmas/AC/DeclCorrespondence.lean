@@ -38,21 +38,9 @@ theorem optimistic_declarations (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
   split <;> split_ifs <;> rfl
 
 private theorem tryHead_decl (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.declarations = A.declarations := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.declarations = A.declarations := by
-    rw [← show (AC.walk sp A Φ t false).1.declarations = A.declarations from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_declarations, receive_declarations]
-  exact hU
+    (AC.tryHead sp A Φ t k).1.declarations = A.declarations :=
+  AC.tryHead_ind (P := fun r => r.1.declarations = A.declarations) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => (optimistic_declarations ..).trans (receive_declarations ..)
 
 private theorem tick_decl (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     (AC.tick sp A Φ t k).1.declarations = A.declarations := by

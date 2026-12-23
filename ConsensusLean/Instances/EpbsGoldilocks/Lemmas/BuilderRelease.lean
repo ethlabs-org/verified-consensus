@@ -470,16 +470,10 @@ theorem queued_envelope_check {L : Local ep p} {P : Envelope p.n} {cs : List (Ob
 
 private theorem tryHead_no_envelope (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) (P : Envelope sp.n) :
-    ∀ e ∈ (AC.tryHead sp A Φ t i).2, e.msg ≠ .envelope P := by
-  unfold AC.tryHead
-  dsimp only
-  generalize AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  split
-  · simp
-  split
-  · simp
-  split <;> simp
+    ∀ e ∈ (AC.tryHead sp A Φ t i).2, e.msg ≠ .envelope P :=
+  AC.tryHead_ind (P := fun r => ∀ e ∈ r.2, e.msg ≠ .envelope P) (List.forall_mem_nil _)
+    (fun _ _ _ _ _ => List.forall_mem_nil _)
+    fun _ _ _ _ _ _ _ => List.forall_mem_singleton.mpr nofun
 
 private theorem tick_no_envelope (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) (P : Envelope sp.n) :

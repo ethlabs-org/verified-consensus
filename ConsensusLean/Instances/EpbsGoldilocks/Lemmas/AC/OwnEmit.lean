@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # What the AC emits, and the voting permissions it keeps
 
@@ -37,41 +38,20 @@ theorem optimistic_sameMay (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
   split <;> split_ifs <;> exact ⟨rfl, rfl⟩
 
 theorem tryHead_sameMay (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    SameMay A (AC.tryHead sp A Φ t k).1 := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : SameMay A U := by
-    rw [← show (AC.walk sp A Φ t false).1 = U by rw [hw]]
-    exact ⟨rfl, rfl⟩
-  split
-  · exact SameMay.refl A
-  split
-  · exact SameMay.refl A
-  split
-  · exact ⟨hU.1, hU.2⟩
-  exact ⟨(optimistic_sameMay _ _ _).1.trans ((receive_sameMay _ _ _).1.trans hU.1),
-    (optimistic_sameMay _ _ _).2.trans ((receive_sameMay _ _ _).2.trans hU.2)⟩
+    SameMay A (AC.tryHead sp A Φ t k).1 :=
+  AC.tryHead_ind (P := fun r => SameMay A r.1) (SameMay.refl A) (fun _ _ _ _ _ => ⟨rfl, rfl⟩)
+    fun _ _ _ _ _ _ _ =>
+      ⟨(optimistic_sameMay _ _ _).1.trans (receive_sameMay _ _ _).1,
+        (optimistic_sameMay _ _ _).2.trans (receive_sameMay _ _ _).2⟩
 
 /-- `tryHead` emits only a HEAD ballot of the clock's slot that the node may cast. -/
 theorem tryHead_emits' (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     ∀ e ∈ (AC.tryHead sp A Φ t k).2, ∃ a, e.msg = .head a ∧ a.slot = sp.slot t ∧
-      A.mayHead a.slot = true := by
-  classical
-  intro e he
-  unfold AC.tryHead at he
-  dsimp only at he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  rename_i hmay
-  rw [List.mem_singleton] at he
-  subst he
-  exact ⟨_, rfl, rfl, by simpa using hmay⟩
+      A.mayHead a.slot = true :=
+  AC.tryHead_ind (P := fun r => ∀ e ∈ r.2, ∃ a, e.msg = .head a ∧ a.slot = sp.slot t ∧
+    A.mayHead a.slot = true) (List.forall_mem_nil _)
+    (fun _ _ _ _ _ => List.forall_mem_nil _)
+    fun _ hm _ _ _ _ _ => List.forall_mem_singleton.mpr ⟨_, rfl, rfl, hm⟩
 
 theorem regular_sameMay (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat) :
     SameMay A (AC.regular sp A Φ t s) := by

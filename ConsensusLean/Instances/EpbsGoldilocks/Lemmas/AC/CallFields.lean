@@ -210,37 +210,49 @@ theorem regular_receipts (s : Nat) :
   dsimp only
   split <;> (try split_ifs) <;> rfl
 
-theorem tryHead_receipts (k : Fin sp.n) :
-    (tryHead sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
+/-- **What a HEAD attempt does to the state.** It waits, and nothing changes. Or it moves to its
+read point: new locks, one more tally, the guard at the slot. There it stops if the node may not
+vote in the slot; otherwise it receives its own ballot and runs the optimistic check. When it votes
+and for which target is not said here. -/
+theorem tryHead_ind {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time} {k : Fin sp.n}
+    {P : State sp.n × List (Em sp) → Prop} (wait : P (A, []))
+    (silent : A.voted ≠ sp.slot t → A.mayHead (sp.slot t) = false →
+      ∀ L (q : Tally sp.n), q.emittedHead = none →
+        P ({A with locks := L, tallies := q :: A.tallies, voted := sp.slot t}, []))
+    (cast : A.voted ≠ sp.slot t → A.mayHead (sp.slot t) = true →
+      ∀ L (q : Tally sp.n) x d, q.emittedHead = none →
+      let v : HeadVote sp.n := ⟨k, sp.slot t, x⟩
+      let U := {A with
+        locks := L, tallies := {q with emittedHead := some v} :: A.tallies, voted := sp.slot t}
+      P (optimistic sp (receive sp U t (.head v)) Φ t, [⟨.head v, U, some d⟩])) :
+    P (tryHead sp A Φ t k) := by
   unfold tryHead
   dsimp only
-  split <;> try rfl
-  split <;> try rfl
   split
-  · rfl
-  · rw [optimistic_receipts, receive_receipts]
-    rfl
+  · exact wait
+  rename_i h
+  have hv : A.voted ≠ sp.slot t := fun hv => h (.inr (.inl hv))
+  split
+  · exact wait
+  split
+  · rename_i hm
+    exact silent hv (Bool.eq_false_iff.mpr hm) _ _ rfl
+  · rename_i hm
+    exact cast hv (not_not.mp hm) _ _ _ _ rfl
+
+theorem tryHead_receipts (k : Fin sp.n) :
+    (tryHead sp A Φ t k).1.proposalReceipts = A.proposalReceipts :=
+  tryHead_ind (P := fun r => r.1.proposalReceipts = A.proposalReceipts) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => optimistic_receipts ..
 
 theorem tryHead_restartTime (k : Fin sp.n) :
-    (tryHead sp A Φ t k).1.restartTime = A.restartTime := by
-  unfold tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_restartTime, receive_restartTime]
-    rfl
+    (tryHead sp A Φ t k).1.restartTime = A.restartTime :=
+  tryHead_ind (P := fun r => r.1.restartTime = A.restartTime) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => optimistic_restartTime ..
 
-theorem tryHead_blocks (k : Fin sp.n) : (tryHead sp A Φ t k).1.blocks = A.blocks := by
-  unfold tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_blocks, receive_blocks]
-    rfl
+theorem tryHead_blocks (k : Fin sp.n) : (tryHead sp A Φ t k).1.blocks = A.blocks :=
+  tryHead_ind (P := fun r => r.1.blocks = A.blocks) rfl (fun _ _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ => optimistic_blocks ..
 
 theorem tick_blocks (k : Fin sp.n) : (tick sp A Φ t k).1.blocks = A.blocks := by
   unfold tick
@@ -290,19 +302,10 @@ theorem step_block_blocks (k : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t :
 
 /-- The head call emits head votes only. -/
 theorem tryHead_emits (i : Fin sp.n) :
-    ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v := by
-  classical
-  unfold tryHead
-  dsimp only
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  intro em hem
-  obtain rfl := List.mem_singleton.mp hem
-  exact ⟨_, rfl⟩
+    ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v :=
+  tryHead_ind (P := fun r => ∀ em ∈ r.2, ∃ v, em.msg = .head v) (List.forall_mem_nil _)
+    (fun _ _ _ _ _ => List.forall_mem_nil _)
+    fun _ _ _ _ _ _ _ => List.forall_mem_singleton.mpr ⟨_, rfl⟩
 
 end AC
 
