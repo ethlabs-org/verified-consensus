@@ -43,22 +43,6 @@ theorem admit_pool_mem {A : ACState sp.n} {t : Time} {m v : Vote sp.n} {σ : Nat
       · exact Or.inr ⟨List.mem_singleton.1 h, rfl⟩
     · exact Or.inl h
 
-/-- The emission of `try_vote`: its slot is the call's, it is cast by `t_s + Δ`, its read point
-holds the input's pool and the input's locks unlocked against the merged view (for `s > 0`),
-whose view is the input's. -/
-private theorem tryVote_em
-    {x : Fin sp.n} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
-    {e : Em sp FGP} (he : e ∈ (tryVote sp x A Φ t).2) :
-    e.msg.slot = sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧
-      e.readPoint.locks = if 0 < sp.slot t then voteUnlock sp A Φ t else A.locks := by
-  revert he
-  refine tryVote_ind (P := fun r => e ∈ r.2 → e.msg.slot = sp.slot t ∧
-    t ≤ sp.ts (sp.slot t) + sp.Δ ∧
-    e.readPoint.locks = if 0 < sp.slot t then voteUnlock sp A Φ t else A.locks)
-    (by simp) (by simp) fun L hL h _ he => ?_
-  obtain rfl := List.mem_singleton.1 he
-  simp only [ownVote_msg, ownVote_readPoint, votePoint_locks, h.time_le, hL, and_self]
-
 /-! ## Over an AC trace -/
 
 /-- **The unlock input of a call** is the state itself, or the optimistic check after the receipt
@@ -76,19 +60,6 @@ theorem callInput_cases (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
   | proposal => exact Or.inl rfl
   | toFG => exact Or.inl rfl
   | restart => exact Or.inl rfl
-
-/-- The `try_vote` input of a cast (`voteBranchAt_input`). -/
-theorem vote_tryVote_input
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) :
-    ∃ P, e ∈ (tryVote sp y P ℓ.frame (tr.time i)).2 ∧ (P = tr.state y i ∨
-      ∃ A, ((∃ m, ℓ.call = .message m ∧ A = admitVote sp (tr.state y i) (tr.time i) m) ∨
-          ∃ B, ℓ.call = .block B ∧ A = blockReceipt sp (tr.state y i) (tr.time i) B) ∧
-        P = optimisticConfirmation sp A ℓ.frame (tr.time i) ∧
-          A.locks = (tr.state y i).locks) := by
-  obtain ⟨-, htv⟩ := voteBranchAt_input hr hy (voteBranchAt_of_castAt hr hy hc)
-  exact ⟨_, by rw [htv]; exact hc.2, callInput_cases _ _ _ _⟩
 
 /-- **The locks at the read point of a vote branch of slot `s > 0`** are the locks of the branch's
 unlock input, unlocked at slot `s − 1` against the merged view. -/
@@ -113,20 +84,13 @@ theorem readPoint_locks
   rw [(castAt_spec hr hy hc).2.1] at hs ⊢
   exact readPoint_locks_branch hr hy (voteBranchAt_of_castAt hr hy hc) hs
 
-/-- Every vote of an honest validator in the pools of `A` has its pool's slot and was emitted
-before cut `i`. -/
-private def PoolOK (tr : GTrace sp FGP) (H : Set (Fin sp.n)) (A : ACState sp.n) (i : Nat) :
-    Prop :=
-  ∀ σ, ∀ v ∈ A.pool σ, v.val ∈ H → v.slot = σ ∧ ∃ j < i, ∃ e', VoteAt tr v.val j e' ∧ e'.msg = v
-
 /-- The state the call leaves after an own vote's optimistic check holds that check's pools. -/
 private theorem point_post
     (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x j ℓ)
     {e : Em sp FGP} (he : e ∈ ℓ.emits) :
     (tr.state x (j + 1)).pool = (admitVote sp e.readPoint (tr.time j) e.msg).pool := by
-  rw [show tr.state x (j + 1) = tr.post j by simp [Trace.state, hc.1, hc.2],
-    post_of_castAt hr hx ⟨hc, he⟩, optimistic_pool]
+  rw [state_succ_of_call hc, post_of_castAt hr hx ⟨hc, he⟩, optimistic_pool]
 
 /-- **The slots at an optimistic point.** The slot-`σ` pool of a state at which an honest node runs
 the optimistic check holds only slot-`σ` votes. From starts up to the vote permission. -/
@@ -144,17 +108,15 @@ theorem optimisticPoint_pool_slot
   · rw [← point_post hr hx hc he] at hv
     exact state_pool_slot sp hr hini hx _ σ v hv
 
-/-- The honest votes after the receipt of a message or a block at cut `j` were emitted before
-`j`. -/
-private theorem receipt_poolOK
-    (hrun : ACRun proposer tr H U ini)
+/-- **The honest votes at a receipt's optimistic point** (after an `on_message` admission or an
+`on_block` receipt, before any own vote of the call) were emitted at earlier cuts. -/
+theorem receipt_pool_vote (hrun : ACRun proposer tr H U ini)
     {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt y j ℓ) {A : ACState sp.n}
     (h : (∃ m, ℓ.call = .message m ∧ A = admitVote sp (tr.state y j) (tr.time j) m) ∨
-      ∃ B, ℓ.call = .block B ∧ A = blockReceipt sp (tr.state y j) (tr.time j) B) :
-    PoolOK tr H A j := by
-  intro σ v hv hvH
-  refine ⟨optimisticPoint_pool_slot hrun.localRun hrun.vstart hy ⟨hc, h.imp_right Or.inl⟩ hv, ?_⟩
+      ∃ B, ℓ.call = .block B ∧ A = blockReceipt sp (tr.state y j) (tr.time j) B)
+    {σ : Nat} {v : Vote sp.n} (hv : v ∈ A.pool σ) (hvH : v.val ∈ H) :
+    ∃ j' < j, ∃ e', VoteAt tr v.val j' e' ∧ e'.msg = v := by
   rcases h with ⟨m, hm, rfl⟩ | ⟨B, hB, rfl⟩
   · rcases admit_pool_mem hv with hv | ⟨rfl, -⟩
     · exact hrun.honest.pool_vote y hy j σ v hv hvH
@@ -171,80 +133,79 @@ theorem optimisticPoint_pool_vote
     {σ : Nat} {v : Vote sp.n} (hv : v ∈ A.pool σ) (hvH : v.val ∈ H) :
     v.slot = σ ∧ ∃ j' ≤ j, ∃ e', VoteAt tr v.val j' e' ∧ e'.msg = v := by
   refine ⟨optimisticPoint_pool_slot hrun.localRun hrun.vstart hx hp hv, ?_⟩
-  obtain ⟨hc, h | h | ⟨e', he', rfl⟩⟩ := hp
-  · obtain ⟨-, j', hj', h⟩ := receipt_poolOK hrun hx hc (Or.inl h) σ v hv hvH
-    exact ⟨j', hj'.le, h⟩
-  · obtain ⟨-, j', hj', h⟩ := receipt_poolOK hrun hx hc (Or.inr h) σ v hv hvH
+  obtain ⟨hc, h⟩ := hp
+  rcases or_assoc.2 h with h | ⟨e', he', rfl⟩
+  · obtain ⟨j', hj', h⟩ := receipt_pool_vote hrun hx hc h hv hvH
     exact ⟨j', hj'.le, h⟩
   · rw [← point_post hrun.localRun hx hc he'] at hv
     obtain ⟨j', hj', h⟩ := hrun.honest.pool_vote x hx _ _ v hv hvH
     exact ⟨j', Nat.lt_succ_iff.1 hj', h⟩
 
-/-- **The honest votes at a receipt's optimistic point** (after an `on_message` admission or an
-`on_block` receipt, before any own vote of the call) were emitted at earlier cuts. -/
-theorem receipt_pool_vote (hrun : ACRun proposer tr H U ini)
-    {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt y j ℓ) {A : ACState sp.n}
-    (h : (∃ m, ℓ.call = .message m ∧ A = admitVote sp (tr.state y j) (tr.time j) m) ∨
-      ∃ B, ℓ.call = .block B ∧ A = blockReceipt sp (tr.state y j) (tr.time j) B)
-    {σ : Nat} {v : Vote sp.n} (hv : v ∈ A.pool σ) (hvH : v.val ∈ H) :
-    ∃ j' < j, ∃ e', VoteAt tr v.val j' e' ∧ e'.msg = v :=
-  (receipt_poolOK hrun hy hc h σ v hv hvH).2
-
-/-- Every read-point lock has a genuine optimistic or update write, including an
-optimistic receipt in the vote's own call. Unlock and live remaps preserve its label
-and move its block only to ancestors of the selected block. From starts up to the vote
-permission. -/
-private theorem lock_write_readPoint (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ell : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ell e) (hpos : 0 < e.msg.slot)
-    {l : Lock} (hl : l ∈ e.readPoint.locks) :
-    ∃ a ≤ i, ∃ D,
-      ((∃ CV, OptimisticLockAt tr y a l.slot D CV) ∨ ∃ ell', UpdateAt tr y a l.slot ell') ∧
-      ∃ L ∈ U, L.root = l.block ∧ Anc U L D := by
-  have hPhi := frameIn_of_callAt hr hy hc.1
-  have transfer : ∀ {L L' : Set Lock}, MovesBack sp ell.frame L L' →
-      (∀ l ∈ L, ∃ a ≤ i, ∃ D,
-        ((∃ CV, OptimisticLockAt tr y a l.slot D CV) ∨ ∃ ell', UpdateAt tr y a l.slot ell') ∧
-        ∃ B ∈ U, B.root = l.block ∧ Anc U B D) →
-      ∀ l ∈ L', ∃ a ≤ i, ∃ D,
-        ((∃ CV, OptimisticLockAt tr y a l.slot D CV) ∨ ∃ ell', UpdateAt tr y a l.slot ell') ∧
-        ∃ B ∈ U, B.root = l.block ∧ Anc U B D := by
-    intro L L' hm ho l hl
-    obtain ⟨l₀, hl₀, hs, -, -, B, hB, hBr, B', hB', hB'r, hBB⟩ := hm l hl
-    obtain ⟨a, hai, D, hd, C, hC, hCr, hCD⟩ := ho l₀ hl₀
-    obtain rfl : C = B := hr.coherent.1 hC (hPhi.2 hB) (hCr.trans hBr.symm)
-    exact ⟨a, hai, D, hs ▸ hd, B', hPhi.2 hB', hB'r, (hBB.mono hPhi.2).trans hCD⟩
-  obtain ⟨P, he, hP⟩ := vote_tryVote_input hr hy hc
-  have hs := (castAt_spec hr hy hc).2.1
-  have hstored : ∀ l ∈ (tr.state y i).locks, ∃ a ≤ i, ∃ D,
-      ((∃ CV, OptimisticLockAt tr y a l.slot D CV) ∨ ∃ ell', UpdateAt tr y a l.slot ell') ∧
-      ∃ L ∈ U, L.root = l.block ∧ Anc U L D := by
+/-- **The locks at the read point of an honest vote** sit below the stored locks before its call,
+or below the block that the optimistic check of the call's receipt selects, with its slot:
+`try_vote` only unlocks its input. -/
+private theorem readPoint_fromP (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
+    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
+    (hc : CastAt tr y i ℓ e) :
+    FromP U (tr.state y i).locks e.readPoint.locks fun s _ D => s = sp.slot (tr.time i) ∧
+      ∃ A, ((∃ m, ℓ.call = .message m ∧ A = admitVote sp (tr.state y i) (tr.time i) m) ∨
+          ∃ B, ℓ.call = .block B ∧ A = blockReceipt sp (tr.state y i) (tr.time i) B) ∧
+        optimisticSelect sp A ℓ.frame (tr.time i) = some D := by
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hy hc.1
+  have hU := hr.coherent
+  rw [(voteBranchAt_input hr hy (voteBranchAt_of_castAt hr hy hc)).1, votePoint_locks]
+  refine FromP.trans hU
+    (L₂ := (callInput sp (tr.state y i) ℓ.frame (tr.time i) ℓ.call).locks) ?_ ?_
+  · rcases callInput_cases (tr.state y i) ℓ.frame (tr.time i) ℓ.call with h | ⟨A, hA, h, hAl⟩
+    · exact FromP.of_eq (congrArg ACState.locks h)
+    rw [h, ← hAl, fromP_iff]
     intro l hl
-    obtain ⟨a, hai, D, ho, hb⟩ := lock_provenance (hr := hr) hini hy i l hl
-    exact ⟨a, hai.le, D, ho, hb⟩
-  have hinput : ∀ l ∈ P.locks, ∃ a ≤ i, ∃ D,
-      ((∃ CV, OptimisticLockAt tr y a l.slot D CV) ∨ ∃ ell', UpdateAt tr y a l.slot ell') ∧
-      ∃ L ∈ U, L.root = l.block ∧ Anc U L D := by
-    rcases hP with rfl | ⟨A, hA, rfl, hAl⟩
-    · exact hstored
-    rcases hsel : optimisticSelect sp A ell.frame (tr.time i) with _ | D
-    · rw [optimisticConfirmation_locks_of_none hsel]
-      exact hAl ▸ hstored
-    rw [optimisticConfirmation_locks_of_some hsel]
-    apply transfer (((locks_move_back sp) FGP ell.frame A.locks (tr.time i) hPhi.1).2.1 _ _)
-    rintro l (hl | ⟨p, hp, rfl⟩)
-    · exact hstored l (hAl ▸ hl)
-    rw [Set.mem_singleton_iff] at hp
-    subst hp
-    refine ⟨i, le_rfl, D, Or.inl ⟨_, ell, A, ⟨hc.1, hA.imp_right Or.inl⟩,
-      rfl, hsel, rfl⟩, D, ?_, rfl, .refl⟩
-    exact hPhi.2 (optimisticSelect_mem_tree hsel)
-  rw [(tryVote_em he).2.2, ite_eq_left (hs ▸ hpos)] at hl
-  exact transfer (((locks_move_back sp) FGP ell.frame P.locks (tr.time i) hPhi.1).2.2 _ _)
-    hinput l hl
+    refine (fromP_iff.1 (FromP.of_optimistic hU hΦ hΦU A (tr.time i)) l hl).imp_right ?_
+    rintro ⟨_, ⟨D, hD, rfl, -, hs, hsel⟩, hb⟩
+    obtain ⟨L, hL, hLr, hLD⟩ := below_iff.1 hb
+    exact ⟨D, ⟨hs, A, hA, hsel⟩, below_iff.2 ⟨L, hL, hLr,
+      hLD.trans ((viableAncestor_anc hΦ hD).2.mono hΦU)⟩⟩
+  · split_ifs
+    · exact FromP.of_movesBack hΦU (((locks_move_back sp) FGP _ _ _ hΦ).2.2 _ _)
+    · exact FromP.of_eq rfl
 
+/-- Every read-point lock lies below the block of a genuine write of its slot by the node: the
+update of its slot, or an optimistic check at an earlier cut or on the receipt of the vote's own
+call. From starts up to the vote permission. -/
+private theorem readPoint_lock_write (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
+    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
+    {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} (hc : CastAt tr y i ℓ e)
+    {l : Lock} (hl : l ∈ e.readPoint.locks) :
+    ∃ a ≤ i, ∃ D, (∃ L ∈ U, L.root = l.block ∧ Anc U L D) ∧
+      ((∃ ℓ', UpdateAt tr y a l.slot ℓ') ∨ ∃ ℓ' A, OptimisticPoint tr y a ℓ' A ∧
+        sp.slot (tr.time a) = l.slot ∧ optimisticSelect sp A ℓ'.frame (tr.time a) = some D ∧
+        (a < i ∨ (∃ m, ℓ'.call = .message m ∧ A = admitVote sp (tr.state y a) (tr.time a) m) ∨
+          ∃ B, ℓ'.call = .block B ∧ A = blockReceipt sp (tr.state y a) (tr.time a) B)) := by
+  rcases fromP_iff.1 (readPoint_fromP hr hy hc) l hl with
+    ⟨l₀, hl₀, -, hs, hb⟩ | ⟨D, ⟨hs, A, hA, hsel⟩, hb⟩
+  · obtain ⟨a, ha, D, ho, hD⟩ := lock_provenance hr hini hy i l₀ hl₀
+    refine ⟨a, ha.le, D, below_iff.1 (Below.of_sitsBelow hr.coherent hb (below_iff.2 hD)), ?_⟩
+    rw [hs]
+    rcases ho with ⟨CV, ℓ', A, hp, hs', hsel, -⟩ | hu
+    · exact Or.inr ⟨ℓ', A, hp, hs', hsel, Or.inl ha⟩
+    · exact Or.inl hu
+  · exact ⟨i, le_rfl, D, below_iff.1 hb,
+      Or.inr ⟨ℓ, A, ⟨hc.1, hA.imp_right Or.inl⟩, hs.symm, hsel, Or.inr hA⟩⟩
+
+/-- An update no later than an honest vote is of a slot before the vote's previous slot: the
+update of slot `s` runs at `t_s + 6Δ`, and the vote is cast by `t + Δ` of its slot's start `t`. -/
+private theorem update_slot_lt (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
+    (hy : y ∈ H) {i a s : Nat} {ℓ ℓ' : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
+    (hc : CastAt tr y i ℓ e) (hai : a ≤ i) (hu : UpdateAt tr y a s ℓ') :
+    s + 1 < sp.slot (tr.time i) := by
+  by_contra hn
+  have hts := (ts_le_iff sp).mpr (show (sp.slot (tr.time i) : Int) ≤ (s : Int) + 1 by omega)
+  have ht := vote_time_le hr hy ⟨ℓ, hc⟩
+  have hupdate := hu.2.2.1
+  simp only [ACParams.ts] at ht hts hupdate
+  linarith [hr.time_mono hai, sp.toParams.hΔ]
+
+set_option linter.unusedVariables false in
 /-- A read-point lock not older than the vote is current-slot optimistic. Its
 write may be the receipt before the vote in the very same call. From starts up to the vote
 permission. -/
@@ -257,24 +218,16 @@ theorem current_lock_write_readPoint (hr : ACLocalRun (goldilocksAC sp FGP) H U 
       OptimisticLockAt tr y a e.msg.slot D CV ∧
       sp.ts e.msg.slot ≤ tr.time a ∧
       (∃ L ∈ U, L.root = l.block ∧ Anc U L D) := by
-  obtain ⟨a, hai, D, ho, hb⟩ := lock_write_readPoint hr hini hy hc hpos hl
   have hslot := (castAt_spec hr hy hc).2.1
-  have ht := vote_time_le hr hy ⟨ell, hc⟩
-  have htime := hr.time_mono hai
-  rcases ho with ⟨CV, ell₀, A, hp, hs₀, hsel, heq⟩ | ⟨ell₀, hu⟩
-  · have hle := slot_mono sp (hr.time_nonneg a) htime
+  obtain ⟨a, hai, D, hb, ⟨ℓ', hu⟩ | ⟨ℓ', A, hp, hs₀, hsel, -⟩⟩ :=
+    readPoint_lock_write hr hini hy hc hl
+  · have := update_slot_lt hr hy hc hai hu
+    omega
+  · have hle := slot_mono sp (hr.time_nonneg a) (hr.time_mono hai)
     have hsame : l.slot = e.msg.slot := by omega
-    refine ⟨hsame, a, hai, D, CV, ?_, ?_, hb⟩
-    · exact hsame ▸ ⟨ell₀, A, hp, hs₀, hsel, heq⟩
-    · apply (ts_le_iff_le_slot sp (hr.time_nonneg a) _).mpr
-      rw [hs₀, hsame]
-  · have hts := (ts_le_iff sp).mpr
-      (show (sp.slot (tr.time i) : Int) + 1 ≤ (l.slot : Int) + 1 by omega)
-    have hupdate := hu.2.2.1
-    simp only [ACParams.ts] at ht hts hupdate
-    have := sp.toParams.hΔ
-    exfalso
-    linarith
+    rw [hsame] at hs₀
+    exact ⟨hsame, a, hai, D, _, ⟨ℓ', A, hp, hs₀, hsel, rfl⟩,
+      (ts_le_iff_le_slot sp (hr.time_nonneg a) _).mpr (by rw [hs₀]), hb⟩
 
 /-- The optimistic write's actual counted pool, threshold, timing and honest-vote
 provenance, and the committee membership of its counted voters when the post-state of the
@@ -289,82 +242,17 @@ theorem optimisticLockAt_spec (hrun : ACRun proposer tr H U ini)
         (∀ v ∈ CV, v ∈ A.pool s ∧ v.slot = s ∧ AncR ell.frame D v.head) ∧
         (∀ v ∈ CV, v.val ∈ H → ∃ a ≤ i, ∃ e, VoteAt tr v.val a e ∧ e.msg = v) ∧
         voters CV ⊆ K.committee s := by
-  obtain ⟨ell, A, hp, hs, hsel, rfl⟩ := ho
-  have hD := optimisticSelect_mem_tree hsel
-  have hcount := optimisticSelect_pass hsel
-  have hv : voters {v | v ∈ A.pool s ∧ AncR ell.frame D v.head} =
-      optimisticVoters sp A ell.frame s D := by
+  obtain ⟨ell, A, hp, rfl, hsel, rfl⟩ := ho
+  have hv : voters {v | v ∈ A.pool (sp.slot (tr.time i)) ∧ AncR ell.frame D v.head} =
+      optimisticVoters sp A ell.frame (sp.slot (tr.time i)) D := by
     ext x
-    constructor
-    · rintro ⟨v, ⟨hv, ha⟩, he⟩; exact ⟨v, hv, he, ha⟩
-    · rintro ⟨v, hv, he, ha⟩; exact ⟨v, ⟨hv, ha⟩, he⟩
-  refine ⟨?_, ?_, ell, A, hp, hD, ?_, ?_, ?_⟩
-  · exact hs ▸ optimisticSelect_time_lt hsel
-  · rw [hv]; exact hs ▸ hcount
-  · intro v hv
-    exact ⟨hv.1, (optimisticPoint_pool_slot hrun.localRun hrun.vstart hy hp hv.1), hv.2⟩
-  · intro v hv hh
-    exact (optimisticPoint_pool_vote hrun hy hp hv.1 hh).2
-  · rintro x ⟨v, hv, rfl⟩
-    exact hPc s v (optimisticPoint_pool_post hrun.localRun hy hp s hv.1)
-
-/-- The conclusion of `lock_origin_readPoint` for the lock `l`, before cut `i`. -/
-private def Good (tr : GTrace sp FGP) (H : Set (Fin sp.n)) (U : Set (Blk sp.n FGP))
-    (y : Fin sp.n) (i : Nat) (l : Lock) : Prop :=
-  ∃ (Φ : Frm sp.n FGP) (A : ACState sp.n) (D : Blk sp.n FGP), FrameOK Φ ∧ Φ.tree ⊆ U ∧
-    D ∈ Φ.tree ∧ 3 * sp.committeeSize ≤ 4 * (optimisticVoters sp A Φ l.slot D).ncard ∧
-    (∀ v ∈ A.pool l.slot, v.val ∈ H → v.slot = l.slot ∧
-      ∃ j < i, ∃ e', VoteAt tr v.val j e' ∧ e'.msg = v) ∧
-    (∃ k ≤ i, A.pool l.slot ⊆ (tr.state y (k + 1)).pool l.slot) ∧
-    ∃ L ∈ U, L.root = l.block ∧ Anc U L D
-
-private theorem Good.below (hU : Coherent U) {y : Fin sp.n} {i : Nat} {l l' : Lock}
-    (h : Good tr H U y i l)
-    (hs : l'.slot = l.slot) {L' L : Blk sp.n FGP} (hL' : L' ∈ U) (hL'r : L'.root = l'.block)
-    (hL : L ∈ U) (hLr : L.root = l.block) (hA : Anc U L' L) : Good tr H U y i l' := by
-  unfold Good at h ⊢
-  rw [hs]
-  obtain ⟨Φ, A, D, h1, h2, h3, h4, h5, h6, M, hM, hMr, hMD⟩ := h
-  obtain rfl : L = M := hU.1 hL hM (hLr.trans hMr.symm)
-  exact ⟨Φ, A, D, h1, h2, h3, h4, h5, h6, L', hL', hL'r, hA.trans hMD⟩
-
-private theorem good_movesBack (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦU : Φ.tree ⊆ U)
-    {L L' : Set Lock} (hm : MovesBack sp Φ L L') {y : Fin sp.n} {i : Nat} {s : Int}
-    (h : ∀ l ∈ L, s ≤ l.slot → Good tr H U y i l) :
-    ∀ l ∈ L', s ≤ l.slot → Good tr H U y i l := by
-  intro l' hl' hs
-  obtain ⟨l, hl, hsl, -, -, B, hB, hBr, B', hB', hB'r, hA⟩ := hm l' hl'
-  exact (h l hl (hsl ▸ hs)).below hU hsl (hΦU hB') hB'r (hΦU hB) hBr (hA.mono hΦU)
-
-/-- The block an optimistic check selects is in the tree, and a lock of its slot below it is
-`Good` when the check's pool is. -/
-private theorem good_of_select {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
-    {A : ACState sp.n} {t : Time} {D : Blk sp.n FGP} (hsel : optimisticSelect sp A Φ t = some D)
-    {y : Fin sp.n} {i : Nat} (hpool : PoolOK tr H A i)
-    (hpost : ∃ k ≤ i, ∀ σ, A.pool σ ⊆ (tr.state y (k + 1)).pool σ) :
-    D ∈ Φ.tree ∧ ∀ l : Lock, l.slot = sp.slot t → (∃ L ∈ U, L.root = l.block ∧ Anc U L D) →
-      Good tr H U y i l := by
-  have hD := optimisticSelect_mem_tree hsel
-  have hn := optimisticSelect_pass hsel
-  obtain ⟨k, hk, hsub⟩ := hpost
-  exact ⟨hD, fun l hl hb => ⟨Φ, A, D, hΦ, hΦU, hD, hl ▸ hn, fun v hv hvH => hpool _ v hv hvH,
-    ⟨k, hk, hsub _⟩, hb⟩⟩
-
-private theorem good_optimistic (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
-    (hΦU : Φ.tree ⊆ U) {A : ACState sp.n} {t : Time} {y : Fin sp.n} {i : Nat} {s : Int}
-    (h : ∀ l ∈ A.locks, s ≤ l.slot → Good tr H U y i l)
-    (hnew : ∀ D, optimisticSelect sp A Φ t = some D →
-      ∀ e, Good tr H U y i ⟨D.root, sp.slot t, true, e⟩) :
-    ∀ l ∈ (optimisticConfirmation sp A Φ t).locks, s ≤ l.slot → Good tr H U y i l := by
-  rcases hD : optimisticSelect sp A Φ t with _ | D
-  · rwa [optimisticConfirmation_locks_of_none hD]
-  · rw [optimisticConfirmation_locks_of_some hD]
-    refine good_movesBack hU hΦU (((locks_move_back sp) FGP Φ A.locks t hΦ).2.1 _ _) ?_
-    rintro l (hl | ⟨p, hp, rfl⟩) hs
-    · exact h l hl hs
-    · rw [Set.mem_singleton_iff] at hp
-      subst hp
-      exact hnew D hD _
+    exact ⟨fun ⟨v, ⟨hv, ha⟩, he⟩ => ⟨v, hv, he, ha⟩, fun ⟨v, hv, he, ha⟩ => ⟨v, ⟨hv, ha⟩, he⟩⟩
+  refine ⟨optimisticSelect_time_lt hsel, hv ▸ optimisticSelect_pass hsel, ell, A, hp,
+    optimisticSelect_mem_tree hsel, fun v hv => ⟨hv.1,
+      optimisticPoint_pool_slot hrun.localRun hrun.vstart hy hp hv.1, hv.2⟩,
+    fun v hv hh => (optimisticPoint_pool_vote hrun hy hp hv.1 hh).2, ?_⟩
+  rintro x ⟨v, hv, rfl⟩
+  exact hPc _ v (optimisticPoint_pool_post hrun.localRun hy hp _ hv.1)
 
 /-- `lock_origin_readPoint`. From starts up to the vote permission. -/
 theorem lock_origin_readPoint
@@ -379,46 +267,23 @@ theorem lock_origin_readPoint
         (∃ k ≤ i, A.pool l.slot ⊆ (tr.state y (k + 1)).pool l.slot) ∧
         ∃ L ∈ U, L.root = l.block ∧ Anc U L D := by
   have hr := hrun.localRun
-  have hU := hr.coherent
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hy hc.1
-  obtain ⟨P, he, hP⟩ := vote_tryVote_input hr hy hc
-  obtain ⟨hes, ht, hlocks⟩ := tryVote_em he
-  rw [hes]
-  -- the locks before the call: an earlier optimistic check (an update of their slot runs later)
-  have hS : ∀ l ∈ (tr.state y i).locks, (sp.slot (tr.time i) : Int) - 1 ≤ l.slot →
-      Good tr H U y i l := by
-    intro l hl hsl
-    obtain ⟨j, hj, B, horig, hb⟩ := lock_provenance hr hrun.vstart hy i l hl
-    rcases horig with ⟨CV, ℓ', A, hpt, hslot, hsel, -⟩ | ⟨ℓ', -, -, htj, -⟩
-    · have hΦ' := frameIn_of_callAt hr hy hpt.1
-      refine (good_of_select hΦ'.1 hΦ'.2 hsel (fun σ v hv hvH => ?_)
-        ⟨j, hj.le, optimisticPoint_pool_post hr hy hpt⟩).2 l hslot.symm hb
-      obtain ⟨hs, j', hj', h⟩ := optimisticPoint_pool_vote hrun hy hpt hv hvH
-      exact ⟨hs, j', hj'.trans_lt hj, h⟩
-    · have hji := hr.time_mono hj.le
-      have hΔ := sp.toParams.hΔ
-      have hsl' : ((sp.slot (tr.time i) : Nat) : Time) - 1 ≤ (l.slot : Time) := by
-        exact_mod_cast hsl
-      simp only [ACParams.ts] at htj ht
-      linarith [mul_le_mul_of_nonneg_left hsl' (show (0 : Time) ≤ 4 * sp.Δ by linarith)]
-  -- the locks at `try_vote`'s input: also the optimistic check of the receipt
-  have hPl : ∀ l ∈ P.locks, (sp.slot (tr.time i) : Int) - 1 ≤ l.slot → Good tr H U y i l := by
-    rcases hP with rfl | ⟨A, hA, rfl, hAl⟩
-    · exact hS
-    · refine good_optimistic hU hΦ hΦU (hAl ▸ hS) fun D hD e => ?_
-      obtain ⟨hDt, hg⟩ := good_of_select hΦ hΦU hD (receipt_poolOK hrun hy hc.1 hA)
-        ⟨i, le_rfl, optimisticPoint_pool_post hr hy ⟨hc.1, hA.imp_right Or.inl⟩⟩
-      exact hg _ rfl ⟨D, hΦU hDt, rfl, Relation.ReflTransGen.refl⟩
-  rw [hlocks]
-  split_ifs
-  · exact good_movesBack hU hΦU (((locks_move_back sp) FGP _ _ _ hΦ).2.2 _ _) hPl
-  · exact hPl
-
-private theorem slot_le_movesBack {Φ : Frm sp.n FGP} {L L' : Set Lock} (hm : MovesBack sp Φ L L')
-    {σ : Nat} (h : ∀ l ∈ L, l.slot ≤ σ) : ∀ l ∈ L', l.slot ≤ σ := by
-  intro l' hl'
-  obtain ⟨l, hl, hsl, -⟩ := hm l' hl'
-  exact hsl ▸ h l hl
+  intro l hl hsl
+  have hslot := (castAt_spec hr hy hc).2.1
+  obtain ⟨a, hai, D, hb, ⟨ℓ', hu⟩ | ⟨ℓ', A, hp, hs, hsel, hrcpt⟩⟩ :=
+    readPoint_lock_write hr hrun.vstart hy hc hl
+  · -- an update of its slot runs later
+    have := update_slot_lt hr hy hc hai hu
+    omega
+  have hΦ := frameIn_of_callAt hr hy hp.1
+  refine ⟨ℓ'.frame, A, D, hΦ.1, hΦ.2, optimisticSelect_mem_tree hsel,
+    hs ▸ optimisticSelect_pass hsel, fun v hv hvH =>
+      ⟨optimisticPoint_pool_slot hr hrun.vstart hy hp hv, ?_⟩,
+    ⟨a, hai, optimisticPoint_pool_post hr hy hp _⟩, hb⟩
+  rcases hrcpt with ha | h
+  · obtain ⟨-, j, hj, h⟩ := optimisticPoint_pool_vote hrun hy hp hv hvH
+    exact ⟨j, hj.trans_lt ha, h⟩
+  · obtain ⟨j, hj, h⟩ := receipt_pool_vote hrun hy hp.1 h hv hvH
+    exact ⟨j, hj.trans_le hai, h⟩
 
 /-- **Read-point lock slots.** Every lock at the read point of an honest vote at cut `i` is of a
 slot no later than the cut's: a stored lock was written at an earlier cut, by an optimistic check
@@ -429,37 +294,11 @@ theorem readPoint_lock_slot_le
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} (hc : CastAt tr y i ℓ e) :
     ∀ l ∈ e.readPoint.locks, l.slot ≤ sp.slot (tr.time i) := by
-  obtain ⟨hΦ, -⟩ := frameIn_of_callAt hr hy hc.1
-  obtain ⟨P, he, hP⟩ := vote_tryVote_input hr hy hc
-  obtain ⟨-, -, hlocks⟩ := tryVote_em he
-  have hS : ∀ l ∈ (tr.state y i).locks, l.slot ≤ sp.slot (tr.time i) := by
-    intro l hl
-    obtain ⟨j, hj, B, horig, -⟩ := lock_provenance hr hini hy i l hl
-    have hmono := slot_mono sp (hr.time_nonneg j) (hr.time_mono hj.le)
-    rcases horig with ⟨CV, ℓ', A, -, hslot, -⟩ | ⟨ℓ', -, -, htj, -⟩
-    · omega
-    · have hΔ := sp.toParams.hΔ
-      have hts : sp.ts (l.slot : Nat) ≤ tr.time j := by
-        rw [htj]; simp only [ACParams.ts]; linarith
-      have := ((ts_le_iff_le_slot sp (hr.time_nonneg j)) _).1 hts
-      push_cast at this
-      omega
-  have hPl : ∀ l ∈ P.locks, l.slot ≤ sp.slot (tr.time i) := by
-    rcases hP with rfl | ⟨A, -, rfl, hAl⟩
-    · exact hS
-    · rcases hsel : optimisticSelect sp A ℓ.frame (tr.time i) with _ | D
-      · rw [optimisticConfirmation_locks_of_none hsel]
-        exact hAl ▸ hS
-      · rw [optimisticConfirmation_locks_of_some hsel]
-        refine slot_le_movesBack
-          (((locks_move_back sp) FGP ℓ.frame A.locks (tr.time i) hΦ).2.1 _ _) ?_
-        rintro l (hl | ⟨p, -, rfl⟩)
-        · exact (hAl ▸ hS) l hl
-        · exact le_rfl
-  rw [hlocks]
-  split_ifs
-  · exact slot_le_movesBack (((locks_move_back sp) FGP _ _ _ hΦ).2.2 _ _) hPl
-  · exact hPl
+  intro l hl
+  obtain ⟨a, hai, D, -, ⟨ℓ', hu⟩ | ⟨ℓ', A, -, hs, -⟩⟩ := readPoint_lock_write hr hini hy hc hl
+  · have := update_slot_lt hr hy hc hai hu
+    omega
+  · exact hs ▸ slot_mono sp (hr.time_nonneg a) (hr.time_mono hai)
 
 /-- A current-label read lock is below the common head of the strictly earlier
 honest casts. The strict cut comes from the read point, not from an arbitrary
@@ -480,20 +319,16 @@ theorem current_read_lock_below_of_earlier_heads (hrun : ACRun proposer tr H U i
   obtain rfl : L = B := hrun.localRun.coherent.1 hL hB (hLr.trans hBr.symm)
   obtain ⟨z, ⟨v, hv, rfl, R, hR, hRr, hDR⟩, hz⟩ :
       ∃ z ∈ optimisticVoters sp A Φ l.slot D, z ∈ H := by
-    by_contra hn
-    push Not at hn
-    have hsub' : optimisticVoters sp A Φ l.slot D ⊆ K.committee e.msg.slot ∩ Hᶜ := by
-      intro z hz
-      refine ⟨?_, hn z hz⟩
+    by_contra! hn
+    have hle := Set.ncard_le_ncard (t := K.committee e.msg.slot ∩ Hᶜ) (fun z hz => ⟨by
       obtain ⟨v, hv, rfl, -⟩ := hz
-      exact hs ▸ hPK.1 y hy (k₀ + 1) l.slot v (hsub hv)
-    have hle := Set.ncard_le_ncard hsub' (Set.toFinite _)
+      exact hs ▸ hPK.1 y hy (k₀ + 1) l.slot v (hsub hv), hn z hz⟩) (Set.toFinite _)
     omega
   obtain ⟨hvs, k, hki, e', he', hmsg⟩ := hpool v hv hz
   have hhead := hIH v.val hz k hki e' he' (by rw [hmsg, hvs, hs])
-  have hRP : R = P := hrun.localRun.coherent.1 (hΦU hR) hP
-    (hRr.trans (by rw [← hmsg]; exact hhead))
-  exact hLD.trans (hRP ▸ hDR.mono hΦU)
+  obtain rfl : R = P := hrun.localRun.coherent.1 (hΦU hR) hP
+    (hRr.trans ((congrArg Vote.head hmsg).symm.trans hhead))
+  exact hLD.trans (hDR.mono hΦU)
 
 end Consensus.Goldilocks.AC
 

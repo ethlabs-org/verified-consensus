@@ -41,10 +41,19 @@ private theorem compatible_of_slot_le {S S' : Set (Blk sp.n FGP)} (hS : Coherent
     (hX : X.slot ≤ s) (hY : Y.slot ≤ s) (h : Compatible S X Y) : Compatible S' X Y :=
   h.imp (fun h => anc_of_slot_le hS heq h hY) fun h => anc_of_slot_le hS heq h hX
 
+/-- A block of slot at most `s` and its conflict with another one pass between two trees that hold
+the same blocks of slot at most `s`. -/
+private theorem conflict_of_slot_le {S S' : Set (Blk sp.n FGP)} (hS' : Coherent S') {s : Nat}
+    (heq : {X | X ∈ S ∧ X.slot ≤ s} = {X | X ∈ S' ∧ X.slot ≤ s}) {X Y : Blk sp.n FGP}
+    (hXS : X ∈ S) (hX : X.slot ≤ s) (hY : Y.slot ≤ s) (h : ¬ Compatible S X Y) :
+    X ∈ S' ∧ ¬ Compatible S' X Y :=
+  ⟨((Set.ext_iff.1 heq X).1 ⟨hXS, hX⟩).1,
+    fun h' => h (compatible_of_slot_le hS' heq.symm hX hY h')⟩
+
 /-- A resolved vote has its head in the tree, of slot at most the vote's. -/
 private theorem resolved_head {A : ACState sp.n} {Φ : Frm sp.n FGP} {v : Vote sp.n}
-    (h : resolutionTime A Φ v ≠ ⊤) : ∃ Hd ∈ Φ.tree, Hd.root = v.head ∧ Hd.slot ≤ v.slot := by
-  exact (resolutionTime_elim (lt_top_iff_ne_top.mpr h)).1
+    (h : resolutionTime A Φ v ≠ ⊤) : ∃ Hd ∈ Φ.tree, Hd.root = v.head ∧ Hd.slot ≤ v.slot :=
+  (resolutionTime_elim (lt_top_iff_ne_top.mpr h)).1
 
 theorem mem_voteViewList_fst {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
     {c : ETime} {v : Vote sp.n} :
@@ -94,41 +103,29 @@ theorem opponents_subset_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP}
   have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
   have hset : {w | w ∈ (voteViewList A Φp (s : Int) ⊤).1} = {w | w ∈ A.pool s} :=
     Set.ext fun w => mem_voteViewList_fst.trans ⟨And.left, fun h => ⟨h, hpool w h⟩⟩
-  have hvotes := merged_votes_of_early hPv hblk hstar
-  have hmem : ∀ X : Blk sp.n FGP, X.slot ≤ s → (X ∈ Φp.tree ↔ X ∈ Φy.tree) := by
-    intro X hX
-    have hh := Set.ext_iff.1 heq X
-    exact ⟨fun h => (hh.mp ⟨h, hX⟩).1, fun h => (hh.mpr ⟨h, hX⟩).1⟩
-  have hcomp : ∀ Hd : Blk sp.n FGP, Hd.slot ≤ s →
-      (Compatible Φp.tree Hd B ↔ Compatible Φy.tree Hd B) := fun Hd hHd =>
-    ⟨compatible_of_slot_le hΦp.coherent heq hHd hBs,
-      compatible_of_slot_le hΦy.coherent heq.symm hHd hBs⟩
   change _ ⊆ opponents sp Φp ⟨{w | w ∈ (voteViewList _ _ _ _).1}, _⟩ s B
   rw [hset]
-  rintro w (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
-  · exact Or.inl (equivocators_subset_of_backed (Q := {w | w ∈ A.pool s}) hvotes
-      ⟨a, ha, b, hb, hab, rfl, hbv⟩)
-  · rcases hx with hx | ⟨X, ⟨hX, hXs, -⟩, hx, -, Hd', hHd', hHd'r, hHd's⟩
-    · change x ∈ (voteViewList _ _ _ _).2 at hx
-      rw [hcast, mem_voteViewList_snd] at hx
-      obtain ⟨⟨hxp, hxt⟩, hrt⟩ := hx
-      obtain ⟨Hd', hHd', hHd'r, hHd's⟩ :=
-        resolved_head (hrt.trans (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _))).ne
-      have hh : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
-      subst hh
-      have hHds : Hd'.slot ≤ s := by omega
-      have hHdp := (hmem _ hHds).2 hHd
-      rcases hstar x hxp (by simpa [freeze, hcast] using hxt) with hxP | hxP
-      · exact Or.inr ⟨x, mem_voteViewList_snd.2 ⟨⟨hxP, hpool x hxP⟩,
-          lt_top_iff_ne_top.2 (hres x hxP Hd' hHdp hHdr hHd's)⟩,
-          rfl, hxs, Hd', hHdp, hHdr, fun h => hnc ((hcomp _ hHds).1 h)⟩
-      · exact Or.inl hxP
-    · rw [hblk X hX hXs] at hx
-      have hh : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
-      subst hh
-      have hHds : Hd'.slot ≤ s := by omega
-      exact Or.inr ⟨x, hPsup ▸ hx, rfl, hxs, Hd', (hmem _ hHds).2 hHd, hHdr,
-        fun h => hnc ((hcomp _ hHds).1 h)⟩
+  rintro w (hw | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
+  · exact Or.inl (equivocators_subset_of_backed (Q := {w | w ∈ A.pool s})
+      (merged_votes_of_early hPv hblk hstar) hw)
+  rcases hx with hx | ⟨X, ⟨hX, hXs, -⟩, hx, -, Hd', hHd', hHd'r, hHd's⟩
+  · -- an early support vote of the voter
+    change x ∈ (voteViewList _ _ _ _).2 at hx
+    rw [hcast, mem_voteViewList_snd] at hx
+    obtain ⟨⟨hxp, hxt⟩, hrt⟩ := hx
+    obtain ⟨Hd', hHd', hHd'r, hHd's⟩ :=
+      resolved_head (hrt.trans (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _))).ne
+    obtain rfl : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
+    obtain ⟨hHdp, hnc⟩ := conflict_of_slot_le hΦp.coherent heq.symm hHd (by omega) hBs hnc
+    -- the proposer holds it, resolved, or it is an equivocator's
+    exact (hstar x hxp (by simpa [freeze, hcast] using hxt)).symm.imp id fun hxP =>
+      ⟨x, mem_voteViewList_snd.2 ⟨⟨hxP, hpool x hxP⟩,
+        lt_top_iff_ne_top.2 (hres x hxP Hd' hHdp hHdr hHd's)⟩, rfl, hxs, Hd', hHdp, hHdr, hnc⟩
+  · -- a support entry of the proposal
+    rw [hblk X hX hXs] at hx
+    obtain rfl : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
+    obtain ⟨hHdp, hnc⟩ := conflict_of_slot_le hΦp.coherent heq.symm hHd (by omega) hBs hnc
+    exact Or.inr ⟨x, hPsup ▸ hx, rfl, hxs, Hd', hHdp, hHdr, hnc⟩
 
 /-- **The proposal's view and the merged view give the same opponents** to every block `B` of
 slot at most `s`, when the proposer's tree (of `Φp`) and the voter's tree (of `Φy`) hold the
@@ -150,64 +147,20 @@ theorem opponents_eq_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s 
     (hBs : B.slot ≤ s) :
     opponents sp Φp (View.ofLists (voteViewList A Φp (s : Int) ⊤)) s B =
       opponents sp Φy (mergedVoteView sp R Φy (s + 1)) s B := by
-  have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  have hset : {w | w ∈ (voteViewList A Φp (s : Int) ⊤).1} = {w | w ∈ A.pool s} :=
-    Set.ext fun w => mem_voteViewList_fst.trans ⟨And.left, fun h => ⟨h, hpool w h⟩⟩
-  have hvotes := merged_votes_of_early hPv hblk hstar
-  have hmem : ∀ X : Blk sp.n FGP, X.slot ≤ s → (X ∈ Φp.tree ↔ X ∈ Φy.tree) := by
-    intro X hX
-    have hh := Set.ext_iff.1 heq X
-    exact ⟨fun h => (hh.mp ⟨h, hX⟩).1, fun h => (hh.mpr ⟨h, hX⟩).1⟩
-  have hcomp : ∀ Hd : Blk sp.n FGP, Hd.slot ≤ s →
-      (Compatible Φp.tree Hd B ↔ Compatible Φy.tree Hd B) := fun Hd hHd =>
-    ⟨compatible_of_slot_le hΦp.coherent heq hHd hBs,
-      compatible_of_slot_le hΦy.coherent heq.symm hHd hBs⟩
-  change opponents sp Φp ⟨{w | w ∈ (voteViewList _ _ _ _).1}, _⟩ s B = _
-  rw [hset]
-  ext w
-  constructor
-  · rintro (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
-    · have hm : ∀ v ∈ A.pool s, v ∈ (mergedVoteView sp R Φy (s + 1)).votes := fun v hv =>
-        Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPv ▸ mem_voteViewList_fst.2 ⟨hv, hpool v hv⟩,
-          hcount v hv⟩
-      exact Or.inl ⟨a, hm a ha, b, hm b hb, hab, rfl, hbv⟩
-    · obtain ⟨-, hrt⟩ := mem_voteViewList_snd.1 hx
-      obtain ⟨Hd', hHd', hHd'r, hHd's⟩ := resolved_head hrt.ne
-      have hh : Hd' = Hd := hΦp.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
-      subst hh
-      have hHds : Hd'.slot ≤ s := by omega
-      exact Or.inr ⟨x, Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPsup ▸ hx,
-        ⟨hPv ▸ List.mem_of_mem_filter hx, hcount x (mem_voteViewList_snd.1 hx).1.1⟩,
-        Hd', (hmem _ hHds).1 hHd,
-        hHdr, by omega⟩, rfl, hxs, Hd', (hmem _ hHds).1 hHd, hHdr,
-        fun h => hnc ((hcomp _ hHds).2 h)⟩
-  · rintro (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
-    · exact Or.inl (equivocators_subset_of_backed (Q := {w | w ∈ A.pool s}) hvotes
-        ⟨a, ha, b, hb, hab, rfl, hbv⟩)
-    · rcases hx with hx | ⟨X, ⟨hX, hXs, -⟩, hx, -, Hd', hHd', hHd'r, hHd's⟩
-      · -- an early support vote of the voter
-        change x ∈ (voteViewList _ _ _ _).2 at hx
-        rw [hcast, mem_voteViewList_snd] at hx
-        obtain ⟨⟨hxp, hxt⟩, hrt⟩ := hx
-        obtain ⟨Hd', hHd', hHd'r, hHd's⟩ :=
-          resolved_head (hrt.trans (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _))).ne
-        have hh : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
-        subst hh
-        have hHds : Hd'.slot ≤ s := by omega
-        have hHdp := (hmem _ hHds).2 hHd
-        rcases hstar x hxp (by simpa [freeze, hcast] using hxt) with hxP | hxP
-        · -- the proposer holds it, resolved
-          exact Or.inr ⟨x, mem_voteViewList_snd.2 ⟨⟨hxP, hpool x hxP⟩,
-            lt_top_iff_ne_top.2 (hres x hxP Hd' hHdp hHdr hHd's)⟩,
-            rfl, hxs, Hd', hHdp, hHdr, fun h => hnc ((hcomp _ hHds).1 h)⟩
-        · exact Or.inl hxP
-      · -- a support entry of the proposal
-        rw [hblk X hX hXs] at hx
-        have hh : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
-        subst hh
-        have hHds : Hd'.slot ≤ s := by omega
-        exact Or.inr ⟨x, hPsup ▸ hx, rfl, hxs, Hd', (hmem _ hHds).2 hHd, hHdr,
-          fun h => hnc ((hcomp _ hHds).1 h)⟩
+  refine Set.Subset.antisymm ?_
+    (opponents_subset_of_merged hΦp hΦy heq hPv hPsup hblk hpool hres hstar hBs)
+  rintro w (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
+  · have hm (v) (hv : v ∈ (voteViewList A Φp (s : Int) ⊤).1) :
+        v ∈ (mergedVoteView sp R Φy (s + 1)).votes :=
+      Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPv ▸ hv, hcount v (mem_voteViewList_fst.1 hv).1⟩
+    exact Or.inl ⟨a, hm a ha, b, hm b hb, hab, rfl, hbv⟩
+  · obtain ⟨hxA, hrt⟩ := mem_voteViewList_snd.1 hx
+    obtain ⟨Hd', hHd', hHd'r, hHd's⟩ := resolved_head hrt.ne
+    obtain rfl : Hd' = Hd := hΦp.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
+    obtain ⟨hHdy, hnc⟩ := conflict_of_slot_le hΦy.coherent heq hHd (by omega) hBs hnc
+    exact Or.inr ⟨x, Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPsup ▸ hx,
+      ⟨hPv ▸ List.mem_of_mem_filter hx, hcount x hxA.1⟩, Hd', hHdy, hHdr, by omega⟩, rfl, hxs,
+      Hd', hHdy, hHdr, hnc⟩
 
 end Consensus.Goldilocks.AC
 

@@ -140,8 +140,7 @@ name = "Consensus.Goldilocks.AC.updateLatestConfirmed"
 spec = "Spec/AC/Confirmation.lean"
 contract = "Lemmas/AC/Contract/Confirmation"
 owners = ["Lemmas/AC/HandlerFields.lean"]
-lemmas = ["Consensus.Goldilocks.AC.updateLatestConfirmed_state",
- "Consensus.Goldilocks.AC.updateLatestConfirmed_keeps", "Consensus.Goldilocks.AC.updateLatestConfirmed_keeps_locks"]
+lemmas = ["Consensus.Goldilocks.AC.updateLatestConfirmed_state"]
 
 [rules.acRestart]
 name = "Consensus.Goldilocks.AC.acRestart"

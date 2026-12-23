@@ -103,18 +103,6 @@ theorem updateConfirmation_latestConfirmed_of_some {A : ACState sp.n} {Φ : Frm 
 
 /-! ## Untouched fields -/
 
-theorem updateLatestConfirmed_keeps {FGP : Type} {sp : ACParams}
-    (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (C : Blk sp.n FGP) : (updateLatestConfirmed sp A Φ C).votedSlot = A.votedSlot ∧
-      (updateLatestConfirmed sp A Φ C).restartTime = A.restartTime := by
-  rw [updateLatestConfirmed_state]
-  exact ⟨rfl, rfl⟩
-
-theorem updateLatestConfirmed_keeps_locks {FGP : Type} {sp : ACParams}
-    (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (C : Blk sp.n FGP) : (updateLatestConfirmed sp A Φ C).locks = A.locks := by
-  rw [updateLatestConfirmed_state]
-
 theorem updateConfirmation_keeps {FGP : Type} {sp : ACParams}
     (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
     (s : Nat) : (updateConfirmation sp A Φ t s).votedSlot = A.votedSlot ∧

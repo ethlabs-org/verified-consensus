@@ -3,6 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.SideCount
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
@@ -56,13 +57,8 @@ theorem merged_vote_slot_branch
     ∀ v ∈ (mergedVoteView sp R ℓ.frame (s + 1)).votes, v.slot = s := by
   rintro v (hv | ⟨B, ⟨hB, hBs, -⟩, hv, -⟩)
   · have hv : v ∈ R.pool s := by simpa using (List.mem_filter.1 hv).1
-    have hpost : v ∈ (tr.post i).pool s :=
-      pool_post_of_voteBranchAt hr hy hb (by simpa using hv)
-    refine state_pool_slot sp hr hini hy (i + 1) s v ?_
-    rw [Trace.state]
-    split_ifs with h
-    · exact hpost
-    · exact absurd ⟨hb.callAt.1, by simp [hb.callAt.2]⟩ h
+    exact state_pool_slot sp hr hini hy (i + 1) s v
+      (state_succ_of_call hb.callAt ▸ pool_post_of_voteBranchAt hr hy hb hv)
   · have := (frame_validPayload sp hr hy hb.callAt B hB).1 v hv
     exact Nat.succ_injective (this.trans hBs)
 
@@ -116,24 +112,9 @@ theorem lookup_of_mem {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {B : Blk sp.n FGP}
     obtain ⟨hB', hr⟩ := lookup_eq_some h
     exact congrArg some (hΦ.coherent.1 hB' hB hr)
 
-private theorem admitVote_fields (A : ACState sp.n) (t : Time) (v : Vote sp.n) :
-    (admitVote sp A t v).blockStamp = A.blockStamp ∧
-      (admitVote sp A t v).restartTime = A.restartTime := by
-  rw [admitVote_state]
-  exact ⟨rfl, rfl⟩
-
-private theorem optimistic_fields (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (optimisticConfirmation sp A Φ t).blockStamp = A.blockStamp ∧
-      (optimisticConfirmation sp A Φ t).restartTime = A.restartTime := by
-  exact ⟨optimistic_blockStamp A Φ t, (optimistic_keeps A Φ t).2⟩
-
-private theorem blockReceipt_blockStamp (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
-    (blockReceipt sp A t B).blockStamp = Function.update A.blockStamp B.root (ETime.of t) :=
-  rfl
-
 /-- **The read point of a vote branch has the block stamps of the state before its call**,
 except for the block that an `on_block` call receives. -/
-theorem readPoint_blockStamp_branch
+private theorem readPoint_blockStamp_branch
     (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {R : ACState sp.n} (hb : VoteBranchAt tr y i ℓ R) {r : Nat}
@@ -146,51 +127,12 @@ theorem readPoint_blockStamp_branch
   cases ℓ.call with
   | message m =>
     intro _
-    rw [(optimistic_fields _ _ _).1, (admitVote_fields _ _ _).1]
+    rw [optimistic_blockStamp, admitVote_blockStamp]
   | block B =>
     intro hrB
-    rw [(optimistic_fields _ _ _).1, blockReceipt_blockStamp, Function.update_of_ne (hrB B rfl)]
-  | tick => exact fun _ => rfl
-  | proposal => exact fun _ => rfl
-  | toFG => exact fun _ => rfl
-  | restart => exact fun _ => rfl
-
-/-- The read point of an honest vote has the block stamps of the state before its call, except for
-the block that an `on_block` call receives. -/
-theorem readPoint_blockStamp
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
-    {e : Em sp FGP} (hc : CastAt tr y i ℓ e) {r : Nat}
-    (hrB : ∀ B, ℓ.call = .block B → r ≠ B.root) :
-    e.readPoint.blockStamp r = (tr.state y i).blockStamp r :=
-  readPoint_blockStamp_branch hr hy (voteBranchAt_of_castAt hr hy hc) hrB
-
-/-- An early accepted block retained in the frame has a strictly early stamp at the
-emission read point, including through restart stamping. Unique acceptance excludes a
-late `block` call overwriting that stamp. From starts up to the vote permission. -/
-theorem readPoint_blockStamp_lt_of_acceptedBefore
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ell : ACLabel (goldilocksAC sp FGP)}
-    {e : Em sp FGP} (hc : CastAt tr y i ell e) {B : Blk sp.n FGP}
-    (hB : B ∈ ell.frame.tree) (hacc : AcceptedBefore tr y B (freeze sp e.msg.slot))
-    (hrs : ∀ k ≤ i, tr.RestartAt y k → tr.time k < freeze sp e.msg.slot)
-    (ht : freeze sp e.msg.slot ≤ tr.time i) :
-    e.readPoint.blockStamp B.root < ETime.of (freeze sp e.msg.slot) := by
-  have hPhiU : ell.frame.tree ⊆ U := by
-    rcases hr.frameLaw y hy i ell hc.1 with ⟨-, _, -, -, h⟩ | ⟨_, _, -, -, -, h⟩ <;>
-      exact h.1.2
-  have hstamp := blockStamp_lt_of_acceptedBefore sp hr hini hy hc.1 hB hacc hrs (Or.inl ht)
-  rw [readPoint_blockStamp hr hy hc ?_]
-  · exact hstamp
-  intro C hcall hroot
-  have hC := (accept_new sp hr hy ⟨ell, hc.1, hcall⟩).1 ell hc.1
-  have heq : C = B := hr.coherent.1 (hPhiU hC) (hPhiU hB) hroot.symm
-  subst C
-  rcases hacc with hg | ⟨k, hk, hkt⟩
-  · exact accept_ne_genesis sp hr hy ⟨ell, hc.1, hcall⟩ hg
-  · obtain rfl := accept_unique sp hr hy hk ⟨ell, hc.1, hcall⟩
-    exact (not_lt_of_ge ht) hkt
+    rw [optimistic_blockStamp]
+    exact Function.update_of_ne (hrB B rfl) _ _
+  | _ => exact fun _ => rfl
 
 /-- **A carried vote is a supporter at a vote branch.** A slot-`s` vote that an honest node taking
 the vote branch of slot `s + 1` holds at the branch's read point `R`, received before the vote
@@ -214,88 +156,55 @@ theorem carried_supporter_branch
   have hU := hr.coherent
   have hc := hb.callAt
   obtain ⟨Hv, hHvU, hHvr, hHvs, hCHv, hacc⟩ := hhead
-  obtain ⟨hΦ, hΦU⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-    rcases hr.frameLaw y hy i ℓ hc with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hy hc
   obtain ⟨-, hjoin, -⟩ := voteBranchAt_spec hr hy hb
-  have hti : sp.slot (tr.time i) = s + 1 := hs
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   -- the vote is cast after the freeze `t_s + 3Δ`
   have hT : sp.ts s + 3 * sp.Δ < tr.time i := by
     have h := (ts_le_iff_le_slot sp (hr.time_nonneg i) ((s : Int) + 1)).2
-      (by rw [hti]; push_cast; rfl)
+      (by rw [hs]; push_cast; rfl)
     simp only [ACParams.ts] at h ⊢
     linarith
-  obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp hr hy _ _ hc
   -- the head is in the voter's tree
   have hF : Anc U ℓ.frame.F Hv := ((hΦ.rooted.2 C hC).mono hΦU).trans hCHv
   have hHvt : Hv ∈ ℓ.frame.tree := by
     rcases hacc with hg | ⟨k, hk, hkt⟩
-    · obtain rfl : Hv = G := hU.1 hHvU hGU (hg.trans hGr.symm)
+    · obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp hr hy _ _ hc
+      obtain rfl : Hv = G := hU.1 hHvU hGU (hg.trans hGr.symm)
       obtain h | ⟨c, -, hcp⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hF
       · exact h ▸ hΦ.rooted.1
       · exact absurd (hcp.2.2.symm.trans hGp) (Option.some_ne_none _)
-    · have hki : k ≤ i := by
-        by_contra h
-        have := hr.time_mono (le_of_not_ge h)
-        exact lt_irrefl _ (lt_trans (hT.trans_le this) hkt)
-      exact mem_tree_of_acceptAt sp hr hy hk hki hc hF
+    · exact mem_tree_of_acceptAt sp hr hy hk
+        (le_of_not_ge fun h => (hr.time_mono h).not_gt (hkt.trans hT)) hc hF
   -- the voter's restarts were before `t_s`
   have hjp : joined sp (tr.post i) (tr.time i) := by
     unfold joined at hjoin ⊢
     rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, -, hpost⟩
     · rwa [hpost]
-    · rwa [hpost, (optimistic_fields _ _ _).2, (admitVote_fields _ _ _).2]
+    · rwa [hpost, (optimistic_keeps _ _ _).2, admitVote_restartTime]
   have hrs : ∀ k ≤ i, tr.RestartAt y k → tr.time k < sp.ts s + 3 * sp.Δ := by
     intro k hk hrk
     have h := (joined_awake sp FGP H U tr hr y hy i ℓ hc hjp).2 k hk hrk
-    rw [hti] at h
-    have : sp.ts (((s + 1 : Nat) : Int) - 1) = sp.ts s := by congr 1; push_cast; ring
-    exact (h.trans_eq this).trans_lt (lt_add_of_pos_right _ (mul_pos (by decide) hΔ))
-  -- the head is not the block that this very call receives
+    rw [hs, Nat.cast_succ, add_sub_cancel_right] at h
+    linarith
+  -- the head is not the block that this very call receives: it was accepted before
   have hne : ∀ B, ℓ.call = .block B → v.head ≠ B.root := by
     intro B₀ hcall hB
-    have key : ∀ Φ, (goldilocksAC sp FGP).CallOK U Φ (tr.time i) ℓ.call ℓ.frame →
-        FrameStep Φ B₀ ℓ.frame := by
-      intro Φ hok
-      rw [hcall] at hok
-      exact hok.2.1
-    have hB₀ : ∀ Φ, FrameStep Φ B₀ ℓ.frame → B₀ = Hv := fun Φ hst =>
-      hU.1 (hΦU (hst.tree_eq ▸ ⟨Set.mem_insert _ _, hst.F'_anc_B⟩)) hHvU
-        (hB.symm.trans hHvr.symm)
+    have ha : tr.AcceptAt y i B₀ := ⟨ℓ, hc, hcall⟩
+    obtain rfl : B₀ = Hv :=
+      hU.1 (hΦU ((accept_new sp hr hy ha).1 ℓ hc)) hHvU (hB.symm.trans hHvr.symm)
     rcases hacc with hg | ⟨k, hk, hkt⟩
-    · rcases hr.frameLaw y hy i ℓ hc with ⟨-, Φ₀, -, -, hok⟩ | ⟨j, ℓ', -, -, -, hok⟩ <;>
-      · have hst := key _ hok
-        obtain rfl := hB₀ _ hst
-        obtain rfl : B₀ = G := hU.1 hHvU hGU (hg.trans hGr.symm)
-        obtain ⟨P, -, hP⟩ := hst.parent_mem
-        exact absurd (hP.symm.trans hGp) (Option.some_ne_none _)
-    · have hki : k < i := by
-        by_contra h
-        have := hr.time_mono (not_lt.1 h)
-        exact lt_irrefl _ (lt_trans (hT.trans_le this) hkt)
-      obtain ⟨ℓk, hck, hkB⟩ := hk
-      rcases hr.frameLaw y hy i ℓ hc with ⟨hnc, -⟩ | ⟨j, ℓ', hj, hc', hnc, hok⟩
-      · exact hnc k (Nat.zero_le _) hki ℓk hck
-      have hkj : k ≤ j := by
-        by_contra h
-        exact hnc k (Nat.lt_of_not_le h) hki ℓk hck
-      have hst := key _ hok
-      obtain rfl := hB₀ _ hst
-      obtain ⟨-, hΦ'U⟩ : FrameOK ℓ'.frame ∧ ℓ'.frame.tree ⊆ U := by
-        rcases hr.frameLaw y hy j ℓ' hc' with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;>
-          exact h.1
-      have hanc : Anc U ℓ'.frame.F B₀ :=
-        Anc.mono (Set.insert_subset_iff.2 ⟨hHvU, hΦ'U⟩) (hst.F_anc_F'.trans hst.F'_anc_B)
-      exact hst.new (mem_tree_of_acceptAt sp hr hy ⟨ℓk, hck, hkB⟩ hkj hc' hanc)
+    · exact accept_ne_genesis sp hr hy ha hg
+    · obtain rfl := accept_unique sp hr hy hk ha
+      exact hT.not_gt hkt
   -- the vote is resolved before the freeze
   have hbs := blockStamp_lt_of_acceptedBefore sp hr hrun.vstart hy hc hHvt hacc hrs
     (Or.inl hT.le)
   rw [hHvr, ← readPoint_blockStamp_branch hr hy hb hne] at hbs
   have hfz : freeze sp (s + 1) = sp.ts s + 3 * sp.Δ := by simp [freeze]
-  have hres : resolutionTime R ℓ.frame v < ETime.of (freeze sp (s + 1)) := by
-    apply (resolutionTime_lt_iff hΦ).2
-    exact ⟨⟨Hv, hHvt, hHvr, hHvs.trans_eq hvs.symm⟩,
-      hfz ▸ hheld.2, hfz ▸ (hHvr ▸ hbs)⟩
+  have hres : resolutionTime R ℓ.frame v < ETime.of (freeze sp (s + 1)) :=
+    (resolutionTime_lt_iff hΦ).2 ⟨⟨Hv, hHvt, hHvr, hHvs.trans_eq hvs.symm⟩, hfz ▸ hheld.2,
+      hfz ▸ (hHvr ▸ hbs)⟩
   refine ⟨hneq, v, Or.inl ?_, rfl, by simp [hvs], Hv, hHvt, hHvr,
     ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hC hCHv hHvt⟩
   refine List.mem_filter.2 ⟨List.mem_filter.2 ⟨?_, ?_⟩, by simpa using hres⟩
