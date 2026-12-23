@@ -62,7 +62,7 @@ noncomputable def tryVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FG
     if t < sp.ts s + sp.Δ ∧ (s = 0 ∨ H.slot ≠ s) then (A, [])
     else
       let A₂ := { A₁ with votedSlot := s }
-      let vote : Vote sp.n := { val := self, slot := s, head := H.root }
+      let vote : Vote sp.n := { val := self, slot := s, head := H.root, tag := 0 }
       let A₃ := if A.mayVote s then optimisticConfirmation sp (admitVote sp A₂ t vote) Φ t else A₂
       (A₃, if A.mayVote s then
         [{ msg := vote, readPoint := A₂,

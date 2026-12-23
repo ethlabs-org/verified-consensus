@@ -73,12 +73,14 @@ structure WireVote where
   val : Nat
   slot : Nat
   head : Nat
+  /-- An extra entry. -/
+  tag : Nat
   deriving DecidableEq
 
 /-- `WireVote` as a tuple. -/
-def WireVote.equiv : WireVote ≃ Nat × Nat × Nat where
-  toFun v := (v.val, v.slot, v.head)
-  invFun x := ⟨x.1, x.2.1, x.2.2⟩
+def WireVote.equiv : WireVote ≃ Nat × Nat × Nat × Nat where
+  toFun v := (v.val, v.slot, v.head, v.tag)
+  invFun x := ⟨x.1, x.2.1, x.2.2.1, x.2.2.2⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
@@ -96,11 +98,11 @@ def decodeAtt (n : Nat) (w : WireAtt) : Option (FG.Att n) :=
   if h : w.val < n then some ⟨⟨w.val, h⟩, w.h, w.T, w.timeout, w.fin⟩ else none
 
 /-- The encoding of a vote. -/
-def encodeVote {n : Nat} (v : Vote n) : WireVote := ⟨v.val, v.slot, v.head⟩
+def encodeVote {n : Nat} (v : Vote n) : WireVote := ⟨v.val, v.slot, v.head, v.tag⟩
 
 /-- The decoding of a vote; none if the index is not a validator. -/
 def decodeVote (n : Nat) (w : WireVote) : Option (Vote n) :=
-  if h : w.val < n then some ⟨⟨w.val, h⟩, w.slot, w.head⟩ else none
+  if h : w.val < n then some ⟨⟨w.val, h⟩, w.slot, w.head, w.tag⟩ else none
 
 /-- The header data of a block with attestations `atts` and AC payload `p`. -/
 def encodeInfo {n : Nat} (atts : List (FG.Att n)) (p : Payload n) : Info :=

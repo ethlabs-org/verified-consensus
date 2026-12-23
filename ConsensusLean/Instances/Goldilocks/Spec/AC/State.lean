@@ -34,6 +34,8 @@ structure Vote (n : Nat) where
   slot : Nat
   /-- The root of the head. -/
   head : Nat
+  /-- An extra entry. -/
+  tag : Nat
   deriving DecidableEq
 
 /-- The AC payload of a block: its declared head votes and its support list (the entries the
