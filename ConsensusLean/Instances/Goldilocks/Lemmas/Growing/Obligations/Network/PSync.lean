@@ -463,7 +463,7 @@ theorem postStopService_of_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.Execut
       acceptance_relay_psync_any_at S rho hn hv hnc hnet hx hi hy hj
 
 /-- The finite valid engine run supplies every reset-service field under growing faults through
-a bound `b` within the horizon, with attestation service at a parametric `Δ_F` and release hold
+a bound `b`, with attestation service at a parametric `Δ_F` and release hold
 `hold` as a premise (`hrow`). Senders are honest at their event, recipients at their call. With
 `hold ≠ 0`, the attestation service also reads the participation of a healthy run through `b`
 (`hawake`). -/
@@ -475,8 +475,7 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
     {g ΔF hold b : Time} (hnet : rho.log.PSync rho.point g)
     (hrow : FGAttServiceAt S rho
       (simTraceAt S rho hn)
-        (honestKeysAt S rho) ΔF g hold)
-    (hb : b ≤ rho.horizon)
+        (honestKeysAt S rho) ΔF g b hold)
     (hawake : hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ b → rho.point.HonestAt v t →
       rho.point.env.awake v t = true)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :
@@ -495,8 +494,8 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
     (by
       rw [← htr, ← hH]
       intro x i a hx hs hxh y j hy hj hjb
-      exact (fgAttServiceAt_iff S rho _ _ _ g hold).mp hrow x i a hx hs hxh y j hy hj
-        (hjb.trans hb) fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb)) hhold
+      exact (fgAttServiceAt_iff S rho _ _ _ g b hold).mp hrow x i a hx hs hxh y j hy hj
+        hjb fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb)) hhold
   rw [← htr, ← hH] at h
   exact ⟨h.deltaF, h.message, h.block, h.relay, h.signedRow, h.hold_le⟩
 
@@ -509,14 +508,14 @@ theorem resetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env
     {g ΔF hold : Time} (hnet : rho.log.PSync rho.point g)
     (hrow : FGAttServiceAt S rho
       (simTraceAt S rho hn)
-        (honestKeysAt S rho) ΔF g hold)
+        (honestKeysAt S rho) ΔF g rho.horizon hold)
     (hawake : hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t →
       rho.point.env.awake v t = true)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :
     Healing.Growing.ResetService (simTraceAt S rho hn)
       (honestKeysAt S rho) g ΔF
       rho.horizon hold :=
-  resetService_of_psync_upTo S rho hn hv hnc hnet hrow le_rfl hawake hΔF hhold
+  resetService_of_psync_upTo S rho hn hv hnc hnet hrow hawake hΔF hhold
 
 /-- **The AC part of the reset service from partial synchrony**, at any positive FG delay:
 message, block and relay delivery. It needs no participation and nothing about slow messages, so it

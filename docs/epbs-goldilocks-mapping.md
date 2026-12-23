@@ -21,6 +21,11 @@ G4(a) is proved without premises as `Consensus.EpbsGoldilocks.Correct.correct_of
 service premise holds of every valid run (`Consensus.EpbsGoldilocks.regimeService_of_valid`). It is certified
 by the comparator as `Consensus.EpbsGoldilocks.EpbsCorrect` (`Challenge.lean`).
 
+One side property is outside these claims: what a healed run keeps when validators fall asleep or are
+compromised afterwards. It is `Consensus.EpbsGoldilocks.EpbsContinues`, proved as
+`Consensus.EpbsGoldilocks.epbs_continues`; that such runs exist is `Consensus.EpbsGoldilocks.EpbsHandoverOccurs`,
+proved as `Consensus.EpbsGoldilocks.epbs_handover_occurs`. Neither is certified.
+
 G4(b) is proved as `Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed` from its rows: the
 regular beacon read (`Consensus.EpbsGoldilocks.Correct.healthyBeacon` on the Healthy branch,
 `Consensus.EpbsGoldilocks.Batch.sleepyBeacon` on the Sleepy branch), the optimistic beacon read

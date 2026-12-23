@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Inv
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.LiveAdopt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Read
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Sleepy
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
+public import ConsensusLean.Milestones.Continuation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Binding
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionProof
