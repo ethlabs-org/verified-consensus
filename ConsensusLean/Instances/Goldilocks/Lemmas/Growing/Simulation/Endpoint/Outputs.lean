@@ -6,12 +6,8 @@ public import ConsensusLean.Milestones.Shape.Claims
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Publication
-import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.BlockView
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReadTransport
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.Outputs
 
 public section
 
@@ -79,18 +75,27 @@ theorem accepted_in_view_at (hv : rho.ExecutionValid) {v : V} {k i : Nat}
   exact accepted_in_view_of_releases S rho hn hv
     (fun he hp r hr => (tick_block_vote_releases_at S rho hn hv he hp r hr).1) hacc hki
 
+/-- A block that a node honest at its engine cut holds there is genesis or in its engine view. -/
+private theorem held_cases_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
+    (hi : i ≤ rho.events.length) (hh : v ∉ rho.faultyAt (rho.cutTime i))
+    {B : Blk (S.params (pubOf E) hn)}
+    (hB : B ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree) :
+    B = (S.params (pubOf E) hn).toParams.genesisBlock
+        (goldilocksNode (S.params (pubOf E) hn)).genesisPayload ∨
+      blockObj (S.params (pubOf E) hn) B ∈ rho.ViewIdx v i := by
+  obtain ⟨hrun, hy, hs⟩ := prefix_reader_at S rho hn hv hi hh
+  rw [← hs] at hB
+  exact (Compose.tree_cases hrun.toLocalRun hy hB).imp_right fun ⟨k, hk, hacc⟩ =>
+    accepted_in_view_at S rho hn hv ((RunTrace.upTo_acceptAt _).mp hacc).2 hk
+
 /-- A held non-genesis block of a node honest at its engine cut is in its engine view there. -/
 theorem held_in_view_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
     (hi : i ≤ rho.events.length) (hh : v ∉ rho.faultyAt (rho.cutTime i))
     {B : Blk (S.params (pubOf E) hn)}
     (hB : B ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree)
     (hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot) :
-    blockObj (S.params (pubOf E) hn) B ∈ rho.ViewIdx v i := by
-  obtain ⟨hrun, hy, hs⟩ := prefix_reader_at S rho hn hv hi hh
-  rw [← hs] at hB
-  rcases Compose.tree_cases hrun.toLocalRun hy hB with hgen | ⟨k, hk, hacc⟩
-  · exact (hg (congrArg Block.root hgen)).elim
-  · exact accepted_in_view_at S rho hn hv ((RunTrace.upTo_acceptAt _).mp hacc).2 hk
+    blockObj (S.params (pubOf E) hn) B ∈ rho.ViewIdx v i :=
+  (held_cases_at S rho hn hv hi hh hB).resolve_left fun h => hg (congrArg Block.root h)
 
 /-- Attestations carried by a held block of a node honest at its engine cut are in its view. -/
 theorem held_att_in_view_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
@@ -98,13 +103,9 @@ theorem held_att_in_view_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
     {B : Blk (S.params (pubOf E) hn)}
     (hB : B ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree)
     {a : FG.Att (Fintype.card V)} (ha : a ∈ B.fgPayload) : attObj a ∈ rho.ViewIdx v i := by
-  obtain ⟨hrun, hy, hs⟩ := prefix_reader_at S rho hn hv hi hh
-  rw [← hs] at hB
-  rcases Compose.tree_cases hrun.toLocalRun hy hB with hgen | ⟨k, hk, hacc⟩
-  · subst B
-    simp [Params.genesisBlock] at ha
-  · have hb := accepted_in_view_at S rho hn hv ((RunTrace.upTo_acceptAt _).mp hacc).2 hk
-    obtain ⟨j, o, hj, ho, hc⟩ := rho.mem_viewIdx_iff.mp hb
+  rcases held_cases_at S rho hn hv hi hh hB with rfl | hb
+  · simp [Params.genesisBlock] at ha
+  · obtain ⟨j, o, hj, ho, hc⟩ := rho.mem_viewIdx_iff.mp hb
     refine rho.mem_viewIdx_iff.mpr ⟨j, o, hj, ho, hc.trans (.step ?_ (.refl _))⟩
     change attObj a ∈ payloadObjs B.fgPayload B.acPayload
     exact List.mem_map.mpr ⟨a, ha, rfl⟩

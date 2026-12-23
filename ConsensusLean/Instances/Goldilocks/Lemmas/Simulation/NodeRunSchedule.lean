@@ -1,13 +1,11 @@
 module
 public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeTickTail
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodePool
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -697,20 +695,6 @@ theorem sleep_of_restart (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {
     unfold Time at *
     omega
 
-private theorem length_posts {Q : Params} {N : NodeAC Q} (y : Fin Q.n) (t : Time)
-    (cs : List (Cut N)) (st : NodeState N) : (cutPosts y t cs st).length = cs.length := by
-  induction cs generalizing st with
-  | nil => rw [cutPosts_nil]; rfl
-  | cons c cs ih => simp only [cutPosts_cons, List.length_cons, ih]
-
-omit [DecidableEq V] in
-private theorem length_group {y : Fin (Fintype.card V)} {t : Time} {id : Nat}
-    {st : NodeState A} {ev : Node.Event A} :
-    (groupRecs (runProposer rho hn) (digestOf e rho) y st t id ev).length =
-      (exec (runProposer rho hn) (digestOf e rho) y st t ev).2.length := by
-  rw [groupRecs_eq]
-  simp only [List.length_mapIdx, List.length_zip, length_posts, min_self]
-
 /-- An encoded group of records with a unique event id is a replay group. -/
 theorem groupAt_of_recs (pr : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) A.Payload)
@@ -726,14 +710,14 @@ theorem groupAt_of_recs (pr : Nat → Fin (Fintype.card V))
   set st := (simTrace e rho).state y j
   set cs := (exec pr dg y st t ev).2
   have hlen : (groupRecs pr dg y st t id ev).length = cs.length := by
-    rw [groupRecs_eq, List.length_mapIdx, List.length_zip, length_posts, min_self]
+    rw [length_groupRecs]
   have hrec' : ∀ k (hk : k < cs.length),
       (allCuts e rho)[j + k]? = some ⟨y, t, id, k, cs[k],
-        (cutPosts y t cs st)[k]'(by rwa [length_posts])⟩ := by
+        (cutPosts y t cs st)[k]'(by rwa [length_cutPosts])⟩ := by
     intro k hk
     rw [hrec k (hlen ▸ hk), groupRecs_eq]
     rw [List.getElem?_eq_getElem (by simpa only [List.length_mapIdx, List.length_zip,
-      length_posts, min_self] using hk),
+      length_cutPosts, min_self] using hk),
       List.getElem_mapIdx, List.getElem_zip]
   have hid : (simTrace e rho).event j = id := by
     have h := hrec' 0 (List.length_pos_of_ne_nil hne)
@@ -764,7 +748,7 @@ theorem state_in_group (pr : Nat → Fin (Fintype.card V))
   | succ k ih =>
     intro hk
     have hk' : k < (groupRecs pr dg y st t id ev).length := by
-      rw [groupRecs_eq, List.length_mapIdx, List.length_zip, length_posts, min_self]
+      rw [length_groupRecs]
       omega
     have hr := hcut k hk'
     rw [List.getElem?_eq_getElem hk', List.getElem_of_eq (groupRecs_eq ..),
@@ -784,7 +768,7 @@ private theorem state_after_group {y : Fin (Fintype.card V)} {j id : Nat} {t : T
     (simTrace e rho).state y
       (j + (groupRecs (runProposer rho hn) (digestOf e rho) y st t id ev).length) =
       (exec (runProposer rho hn) (digestOf e rho) y st t ev).1 := by
-  rw [length_group e rho, state_in_group e rho _ _ hcut hstate _ le_rfl,
+  rw [length_groupRecs, state_in_group e rho _ _ hcut hstate _ le_rfl,
     List.take_length, foldl_cutPost_exec]
 
 private theorem delivery_group {y : Fin (Fintype.card V)} {t : Time} {i : Nat}
@@ -1070,7 +1054,7 @@ theorem cutLaw {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.Struc
   have hm : m < (groupRecs (runProposer rho hn) (digestOf e rho) y st t id ev).length := by
     omega
   have hm' := hm
-  rw [length_group e rho] at hm'
+  rw [length_groupRecs] at hm'
   have hr := hrec m hm
   rw [List.getElem?_eq_getElem hm, List.getElem_of_eq (groupRecs_eq ..),
     List.getElem_mapIdx, List.getElem_zip] at hr
@@ -1087,7 +1071,7 @@ theorem grouped {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.Stru
     ∃ j ev, (simTrace e rho).InGroup (runProposer rho hn) (digestOf e rho) y j k
       ((simTrace e rho).time k) ev := by
   obtain ⟨j, st, t, id, ev, hrec, hst, h1, h2, hu⟩ := records_of_call e rho laws hv hc
-  rw [length_group e rho, ← hst] at h2
+  rw [length_groupRecs, ← hst] at h2
   have hne : (exec (runProposer rho hn) (digestOf e rho) y st t ev).2 ≠ [] := by
     rw [← hst]
     intro h
@@ -1135,7 +1119,7 @@ theorem tick_public_group {due : e.State hn → Bool} (laws : e.Lawful due)
   · intro k hk
     have h := range_of_id_tick e rho he hk
     rwa [hTG] at h
-  · rw [cutMap_succ, hsplit, List.length_append, hTG, ← hst, length_group]
+  · rw [cutMap_succ, hsplit, List.length_append, hTG, ← hst, length_groupRecs]
     rw [tickTail_eq]
     omega
 
@@ -1226,7 +1210,7 @@ private theorem ownPublication_of_admit {due : e.State hn → Bool} (laws : e.La
         (e.adapter.node (stateAt e rho w i)) t
         (.tick (encodeTxs (Model.mempool rho.inbox w t))
           (e.adapter.sign (rho.ownKey w) t))).2.length := by
-    rw [hTG, length_group e rho]
+    rw [hTG, length_groupRecs]
   refine ⟨L[m], hg, hown _ (List.getElem_mem _), ?_, cutMap e rho i,
     encodeTxs (Model.mempool rho.inbox w t), e.adapter.sign (rho.ownKey w) t, ?_, ?_, ?_⟩
   · rw [hstm]
