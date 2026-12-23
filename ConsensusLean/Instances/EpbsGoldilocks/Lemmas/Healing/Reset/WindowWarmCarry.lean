@@ -5,30 +5,24 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Window
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EffTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastLockOrigin
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.WindowStatusCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
@@ -104,8 +98,7 @@ theorem confWalkDomainPending_of_writtenAny_warm {g z lo hi : Time} {M σ : Nat}
   obtain ⟨-, a, i, hin, ha, hal, -, habove, _⟩ :=
     writtenAny_counted hv hnc hn hzH hh.healthy hCH hσ1 hgσ hl
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp habove
-  have hcoh := honestBlocks_coherent hh.clean
-  obtain rfl : R = P := hcoh.1 hR hP (hRr.trans hPr.symm)
+  obtain rfl : R = P := (honestBlocks_coherent hh.clean).1 hR hP (hRr.trans hPr.symm)
   obtain ⟨qa, hqa, hqa', hha⟩ := emittedAt_iff.mp ha
   obtain ⟨qb, hqb', hqbe, hhb⟩ := emittedAt_iff.mp hb
   have hia := (head_cast_sends hv hqa hqa').2.1 ▸ hha
@@ -130,11 +123,8 @@ theorem confWalkDomainPending_of_writtenAny_warm {g z lo hi : Time} {M σ : Nat}
     exact ⟨eraseBlock W, ⟨W, ⟨hWst, (hV hWst).2.2.1⟩, rfl⟩, rfl⟩
   obtain ⟨-, -, -, -, -, _, hFmem, _⟩ := castFrame_facts hv hq hqb
   have hProot : ∃ B ∈ q.frame.tree, B.root = l.target.root := by
-    rcases (hFx.trans hxP).cases_tail with he | ⟨_, _, B, hB, -, ht⟩
-    · exact ⟨_, hFmem, congrArg Node.root he.symm⟩
-    · rcases ht with ⟨-, hr, -⟩ | ⟨-, X, hX, hr, -⟩
-      · exact ⟨B, hB, hr.symm⟩
-      · exact ⟨X, hX, hr⟩
+    have h := root_of_extends ⟨_, hFmem, rfl⟩ (hFx.trans hxP)
+    exact h
   have hPW := runExtends_pending_of_anc (honestChildBinds hv hnc) hP (hRT.trans hTW) .pending
   rw [hPr] at hPW
   have hjlen := emittedAt_lt_length hv hb
@@ -166,11 +156,8 @@ theorem heldSlow_comparable_with_prefloor_castLock {g z : Time} {s₀ n j : Nat}
   have hv := hh.clean.1
   have hj := emittedAt_lt_length hv ha
   obtain ⟨q, hq, hqa, hqh⟩ := emittedAt_iff.mp ha
-  have hHon : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (j + 1)) := by
-    change r.2.point.HonestAt _ (evtTime r j)
-    rwa [(head_cast_sends hv hq hqa).2.1]
-  have hHon' : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime j) :=
-    fun h => hHon (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ j) hj) h)
+  have hHon' := (honestCut_of_le hv (Nat.le_succ j)
+    ⟨hj, (head_cast_sends hv hq hqa).2.1 ▸ hqh⟩).2
   have hExp : old.expiry ≤ old.slot + ep.k := Family.lockExpiry_atCut r _ j old hold
   obtain ⟨_, _, _, _, hRead, hPath⟩ :=
     slowLock_window_reads hv hnL hvL hl hf (s := old.slot) (by omega) hs
@@ -241,9 +228,7 @@ theorem later_unlock_comparable {g z : Time} {σ m j : Nat}
   intro sp old hold hOld
   have hv := hh.clean.1
   have hj := emittedAt_lt_length hv ha
-  have hhon : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (j + 1)) := by
-    change r.2.point.HonestAt _ (evtTime r j)
-    rwa [(head_cast_sends hv hq hqa).2.1]
+  have hhon := (head_cast_sends hv hq hqa).2.1 ▸ hqh
   have hΔ := r.1.ΔAC_pos
   have hmono : Monotone (slotStart r) := fun _ _ hab =>
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hab) (by positivity)
@@ -259,12 +244,8 @@ theorem later_unlock_comparable {g z : Time} {σ m j : Nat}
   let T := r.2.sel (.c1 (a.slot - 1))
   let H := T.filter fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
   have hhalf := committeeHonestHalf_iff.mp hCH (a.slot - 1) (by omega)
-    (show slotStart r (a.slot - 1) ≤ r.2.horizon from by
-      unfold slotStart
-      linarith)
-  have hcard : T.card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 (a.slot - 1))
-    exact h.trans (min_comm _ _)
+    (show slotStart r (a.slot - 1) ≤ r.2.horizon by unfold slotStart; linarith)
+  have hcard : T.card = min (Fintype.card V) ep.headSeats := Compat.headCommittee_card hv _
   have hsplit := Finset.card_filter_add_card_filter_not (s := T)
     (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
   have hc : sp.committeeSize ≤ 2 * H.card := by
@@ -294,33 +275,8 @@ theorem later_unlock_comparable {g z : Time} {σ m j : Nat}
 /-- Beacon ancestry supplies PENDING carry to the ballot, regardless of its target status. -/
 theorem ballotAbove_pending (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {root : Nat} {b : HeadVote (Fintype.card V)}
-    (hb : BallotAbove r root b) : RunExtends r ⟨root, .pending⟩ b.target := by
-  obtain ⟨R, hR, hRr, T, _, hTr, hRT⟩ := ballotAbove_iff.mp hb
-  have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT b.target.status
-  rwa [hRr, hTr] at h
-
-/-- After the first successor, earlier beacon carry suffices to clip older labels
-for the PENDING anchor. -/
-theorem later_unlock_comparable_pending {g z : Time} {σ m j : Nat}
-    (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hCH : CommitteeHonestHalf r σ) (hg : g ≤ slotStart r σ) (hm : σ ≤ m)
-    {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a j)
-    (hjz : r.2.cutTime (j + 1) ≤ z) (hs : m + 1 < a.slot)
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
-    (hqa : q.emittedHead = some a) (hqh : r.2.point.HonestAt (r.2.key a.signer) q.time)
-    {A : State (Fintype.card V)} (hA : CastState r (r.2.key a.signer) j q a A)
-    {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ q.frame.tree) (hBr : B.root = P.root)
-    (hF : Extends q.frame ⟨q.frame.F.root, .pending⟩ ⟨P.root, .pending⟩)
-    (hprior : ∀ c i, i < j → EmittedAt r c i → m < c.slot → BallotAbove r P.root c) :
-    let sp := Family.params (Reads.atCut r (r.2.key a.signer) j)
-    ∀ old ∈ (AC.unlock sp A q.frame q.time (AC.views sp A q.frame q.time false)
-        (sp.slot q.time - 1)).locks, old.slot < sp.slot q.time - 1 →
-      Extends q.frame old.target ⟨P.root, .pending⟩ ∨
-        Extends q.frame ⟨P.root, .pending⟩ old.target :=
-  later_unlock_comparable hh hn hzH hCH hg hm ha hjz hs hq hqa hqh hA hP rfl hB hBr hF
-    (fun c i hi hc hcs => ⟨hprior c i hi hc hcs, ballotAbove_pending hh.clean.1 hh.clean.2
-      (hprior c i hi hc hcs)⟩)
+    (hb : BallotAbove r root b) : RunExtends r ⟨root, .pending⟩ b.target :=
+  runExtends_pending_of_ballotAbove hv hnc hb
 
 /-- Compare the recorded anchor using clipping below the batch and provenance at
 or above it. For the latter labels the unlock retains the live target. -/

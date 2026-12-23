@@ -3,18 +3,14 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FollowSource
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
@@ -22,6 +18,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarryLat
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSameSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusFirst
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCarry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -63,82 +62,6 @@ theorem writtenLock_of_entry (hv : (epbsSystem ep V).Valid r) {σ : Nat} {z : Ti
   have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   exact ⟨⟨v, k, q, x, hW, hFW⟩, hf, hσ, hj, hz⟩
 
-/-- A written lock's slot starts no later than its writer's event. -/
-theorem slotStart_le_of_writtenBy (hv : (epbsSystem ep V).Valid r) {l : Lock} {n k : Nat}
-    {v : V} {q : Tally (Fintype.card V)} {x : Node} (hw : WrittenBy r l n v k q x) :
-    slotStart r l.slot ≤ evtTime r k := by
-  obtain ⟨-, hkl, -, hq, hqs, -, hc, -⟩ := writtenBy_iff.mp hw
-  have hle : q.time ≤ evtTime r k := (tally_frame_retained r.2
-    (show r.2.ExecutionValid from hv) v k hkl q hq).1.le
-  rw [← hqs]
-  rcases Compat.confirms_iff.mp hc with ⟨hr, _⟩ | ⟨ho, _⟩
-  · obtain ⟨_, _, _, -, A, hA, _⟩ := Family.regular_event hv v hq hr
-    have hclock : q.time = 4 * r.1.ΔAC * ((q.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC :=
-      (AC.regTally_iff.mp hA).1
-    unfold slotStart
-    push_cast at hclock
-    linarith only [hclock, hle, r.1.ΔAC_pos]
-  · have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) v k hkl q hq).1
-    have hqs' := (AC.optTally_iff.mp (Family.optimistic_event hv v hq ho)).1
-    have h0 : 0 ≤ q.time := by
-      rw [hqt]
-      have hv' : r.2.ExecutionValid := hv
-      simp only [Model.Run.cutTime, List.getElem?_eq_getElem hkl]
-      exact (hv'.in_horizon _ (List.getElem_mem hkl)).1
-    exact ((ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r v k)) h0 q.slot).mpr
-      (by rw [hqs'])).trans hle
-
-/-- **A written lock's counted ballot**: a horizon-honest ballot of its slot, emitted before the
-holding cut, run-above its target (`fastWriter_countedBallot`); its target names an honest
-block. -/
-theorem writtenLock_counted (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} {z : Time} (hzH : z ≤ r.2.horizon)
-    (hCH : CommitteeHonestHalf r σ) {l : Lock} {n : Nat} (hl : WrittenLock r σ z l n) :
-    (∃ R ∈ HonestBlocks r, R.root = l.target.root) ∧
-      ∃ a j, j < n ∧ EmittedAt r a j ∧ a.slot = l.slot ∧ RunExtends r l.target a.target ∧
-        BallotAbove r l.target.root a ∧ r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := by
-  obtain ⟨⟨v, k, q, x, hW, hFW⟩, hf, hσ, hn, hnz⟩ := hl
-  have hkn := (writtenBy_iff.mp hW).1
-  have hkl := (writtenBy_iff.mp hW).2.1
-  have hkH : evtTime r k ≤ r.2.horizon :=
-    ((cutTime_le hv (by omega) hn).trans hnz).trans hzH
-  have hhalf := committeeHonestHalf_iff.mp hCH l.slot hσ
-    ((slotStart_le_of_writtenBy hv hW).trans hkH)
-  obtain ⟨a, i, hik, ha, has, hla, hah⟩ := fastWriter_countedBallot hv hW hFW hf hhalf
-  obtain ⟨hR, hab⟩ := ballotAbove_of_runExtends hv hnc ha hla
-  exact ⟨hR, a, i, by omega, ha, has, hla, hab, hah⟩
-
-/-- **The majority cover for the written fast locks**, without a drain: the lock writer's
-relayed quorum at the first successor, the previous slot's honest seats at later ones. -/
-private theorem majorityCastCover_of_writtenLock (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
-    (hzH : z ≤ r.2.horizon)
-    (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hgσ : g ≤ 4 * r.1.ΔAC * σ)
-    {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenLock r σ z l n) :
-    MajorityCastCover r z Q := by
-  refine majorityCastCover_iff.mpr ?_
-  intro l n hl _ P hP hPr a j ha hjz hlt _ hprior hRH hRR q hq hqa hqh A hA b hb hbr
-  obtain ⟨⟨v₀, j', q', x, hW, hFW⟩, hlfast, hσl, hn, hnz⟩ := hQ l n hl
-  rcases Nat.lt_or_ge (l.slot + 1) a.slot with hnext | hfirst
-  · obtain ⟨S, -, hS, hcount⟩ := laterSlot_voterCover_of_service hv hnc hH hzH hCH hgσ hσl hP ha
-      hjz hnext (fun b' j' hj' hb' hs' => hPr ▸ hprior b' j' hj' hb' hs') hRH hRR hq hqa hqh hA
-      hb hbr
-    exact ⟨S, hS, hcount⟩
-  · have hls : a.slot = l.slot + 1 := by omega
-    have hgl : g ≤ 4 * r.1.ΔAC * l.slot :=
-      hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast hσl)
-        (by have := r.1.ΔAC_pos; positivity))
-    obtain ⟨S, -, hS, hcount⟩ := first_transfer_cover_of_service hv hnc hnet hzH hCH hgσ hσl
-      hn hnz hW hFW hlfast (restarts_le_of_healthy hv hH hgl v₀ j') hP hPr ha hjz hls
-      hq hqa hqh hA hb hbr
-    refine ⟨S, fun k hk => ?_, hcount⟩
-    obtain ⟨hkp, hk⟩ := hS k hk
-    refine ⟨hkp, hk.imp id fun ⟨c, hc, hck, hcs, hlc⟩ => ⟨c, hc, hck, hcs, ?_⟩⟩
-    exact (extends_pending_target hb (hbr.trans hPr)).trans hlc
-
-/-! ### Slow locks: the written locks of any kind -/
-
 /-- **The written locks of floor `σ` held by `z`, fast or slow**: `WrittenLock` without
 `l.fast`, with the writer's optimistic reads writing fast locks only. A held slow lock has a
 regular writer (`slowLock_regular_writer`). -/
@@ -166,11 +89,7 @@ private theorem root_ne_genesis_of_runExtends (hv : (epbsSystem ep V).Valid r)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = y.root)
     (hg : y.root ≠ ep.genesisRoot) : x.root ≠ ep.genesisRoot := by
   intro hx
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-  have hE' : Extends ⟨HonestBlocks r, B0, ∅⟩ ⟨P.root, y.status⟩ x := by rw [hPr]; exact hE
-  obtain ⟨C, hC, hCr, hPC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hP hE'
+  obtain ⟨C, hC, hCr, hPC⟩ := anc_of_runExtends hv hnc hP hPr h
   have hpar := honest_genesis_parentless hC (hCr.trans hx)
   obtain rfl : P = C := by
     rcases Relation.ReflTransGen.cases_tail hPC with h | ⟨D, -, hDC⟩
@@ -195,23 +114,25 @@ theorem writtenAny_counted (hv : (epbsSystem ep V).Valid r)
       ∃ a j, j < n ∧ EmittedAt r a j ∧ a.slot = l.slot ∧ RunExtends r l.target a.target ∧
         BallotAbove r l.target.root a ∧ r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := by
   obtain ⟨⟨v, k, q, x, hW, hko, hFW⟩, hσ, hn, hnz⟩ := hl
-  by_cases hf : l.fast = true
-  · exact writtenLock_counted hv hnc hzH hCH ⟨⟨v, k, q, x, hW, hFW⟩, hf, hσ, hn, hnz⟩
   obtain ⟨hkn, hkl, hvh, hq, hqs, -, hc, hlx⟩ := writtenBy_iff.mp hW
-  have hk : q.kind = .regular := by
-    rcases Compat.confirms_iff.mp hc with ⟨h, -⟩ | ⟨h, -⟩
-    · exact h
-    · exact absurd (hko h) hf
   have hkz : r.2.cutTime (k + 1) ≤ z := (cutTime_le hv (by omega) hn).trans hnz
+  suffices ∃ a j, j ≤ k ∧ EmittedAt r a j ∧ a.slot = l.slot ∧ RunExtends r l.target a.target ∧
+      r.2.point.HonestAt (r.2.key a.signer) r.2.horizon by
+    obtain ⟨a, j, hjk, ha, has, hla, hah⟩ := this
+    obtain ⟨hR, hab⟩ := ballotAbove_of_runExtends hv hnc ha hla
+    exact ⟨hR, a, j, by omega, ha, has, hla, hab, hah⟩
+  by_cases hf : l.fast = true
+  · exact fastWriter_countedBallot hv hW hFW hf (committeeHonestHalf_iff.mp hCH l.slot hσ
+      ((slotStart_le_of_writtenBy hv hW).trans (hkz.trans hzH)))
+  have hk : q.kind = .regular :=
+    ((Compat.confirms_iff.mp hc).resolve_right fun h => hf (hko h.1)).1
   have hR := regularRead_of_confirms hkl hvh hq hk hqs hc
   have hg' : g ≤ 4 * r.1.ΔAC * (l.slot - 1 : Nat) :=
     hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show σ - 1 ≤ l.slot - 1 by omega))
       (by have := r.1.ΔAC_pos; positivity))
   obtain ⟨a, -, j, hjk, ha, has, hah, hax⟩ :=
     slowCarry_regularSupporter_of_service hv hnet hzH hH hR hkz (by omega) hg'
-  have hla := runExtends_trans hlx (runExtends_of_tally hv hkl hvh hq hax)
-  obtain ⟨hRb, hab⟩ := ballotAbove_of_runExtends hv hnc ha hla
-  exact ⟨hRb, a, j, by omega, ha, has, hla, hab, hah⟩
+  exact ⟨a, j, hjk, ha, has, runExtends_trans hlx (runExtends_of_tally hv hkl hvh hq hax), hah⟩
 
 /-- **Written locks of any kind of one slot are node-comparable** (the writer-level comparability
 behind `sourceLocks_sameSlot`, for every pair of writer kinds). -/
@@ -230,11 +151,8 @@ theorem writtenAny_sameSlot_nodes (hv : (epbsSystem ep V).Valid r)
   have hR := regularRelayed_of_netService hv hnet
   have hO := optimisticRelayed_of_netService hv hnet
   have kind : ∀ {l n v j q x}, WrittenBy r l n v j q x →
-      q.kind = .regular ∨ q.kind = .optimistic := by
-    intro l n v j q x hw
-    rcases Compat.confirms_iff.mp (writtenBy_iff.mp hw).2.2.2.2.2.2.1 with ⟨h, -⟩ | ⟨h, -⟩
-    · exact Or.inl h
-    · exact Or.inr h
+      q.kind = .regular ∨ q.kind = .optimistic := fun hw =>
+    (Compat.confirms_iff.mp (writtenBy_iff.mp hw).2.2.2.2.2.2.1).imp And.left And.left
   rcases kind hw₁ with hk₁ | hk₁ <;> rcases kind hw₂ with hk₂ | hk₂
   · exact regular_written_comparable hv hnc hR hw₁ hw₂ hk₁ hk₂ hs hgl hsz
   · exact nodesComparable_iff.mpr (nodesComparable_iff.mp
@@ -274,15 +192,8 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) :
     MajorityCastCover r z Q := by
   refine majorityCastCover_iff.mpr ?_
-  intro l n hl hg0 P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
+  intro l n hl hg0 P hP hPr a j ha hjz hlt _ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
   obtain ⟨⟨v₀, j', q', x, hW, hko, hFW⟩, hσl, hn, hnz⟩ := hQ l n hl
-  by_cases hf : l.fast = true
-  · have hFast : MajorityCastCover r z (fun l' n' => Q l' n' ∧ l'.fast = true) :=
-      majorityCastCover_of_writtenLock hv hnc hnet hzH hH hCH hgσ fun l' n' ⟨h, hf'⟩ => by
-        obtain ⟨⟨v, i, p, y, hw, _, hfw⟩, hs, hi, hz⟩ := hQ l' n' h
-        exact ⟨⟨v, i, p, y, hw, hfw⟩, hf', hs, hi, hz⟩
-    exact majorityCastCover_iff.mp hFast l n ⟨hl, hf⟩ hg0 P hP hPr a j ha hjz hlt
-      (fun l' n' hn' h => hlinesQ l' n' hn' h.1) hprior hRH hRR q hq hqa hqh A hA b hb hbr
   have hgl : g ≤ 4 * r.1.ΔAC * l.slot :=
     hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast hσl)
       (by have := r.1.ΔAC_pos; positivity))
@@ -292,15 +203,17 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
       hb hbr
     exact ⟨S, hS, hcount⟩
   have hbs : a.slot = l.slot + 1 := by omega
+  have hrs := restarts_le_of_healthy hv hH hgl v₀ j'
+  have hbx : Extends q.frame ⟨b.root, .pending⟩ l.target :=
+    extends_pending_target hb (hbr.trans hPr)
+  by_cases hf : l.fast = true
+  · obtain ⟨S, -, hS, hcount⟩ := first_transfer_cover_of_service hv hnc hnet hzH hCH hgσ hσl
+      hn hnz hW hFW hf hrs hP hPr ha hjz hbs hq hqa hqh hA hb hbr
+    refine ⟨S, fun k hk => ?_, hcount⟩
+    obtain ⟨hkp, hk⟩ := hS k hk
+    exact ⟨hkp, hk.imp id fun ⟨c, hc, hck, hcs, hlc⟩ => ⟨c, hc, hck, hcs, hbx.trans hlc⟩⟩
   obtain ⟨hkn, hkl, hvh, hq', hqs, -, hc, hlx⟩ := writtenBy_iff.mp hW
-  have hgc : Confirmation.getConfirmation q'.frame q'.slot q'.heads = some x := by
-    rcases Compat.confirms_iff.mp hc with ⟨-, h⟩ | ⟨h, -⟩
-    · exact h
-    · exact absurd (hko h) hf
-  have hk : q'.kind = .regular := by
-    rcases Compat.confirms_iff.mp hc with ⟨h, -⟩ | ⟨h, -⟩
-    · exact h
-    · exact absurd (hko h) hf
+  obtain ⟨hk, hgc⟩ := (Compat.confirms_iff.mp hc).resolve_right fun h => hf (hko h.1)
   have hR := regularRead_of_confirms hkl hvh hq' hk hqs hc
   have hFB : ∃ B ∈ q'.frame.tree, B.root = x.root := by
     obtain ⟨B, hB, -, hBr, -⟩ := (Confirmation.deepest_spec hgc).1.1
@@ -310,12 +223,10 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
       ∀ k ∈ S, ∃ c ∈ M.held, c.signer = k ∧ c ∈ M.support ∧ Extends q.frame l.target c.target ∧
         ∀ d ∈ M.held, d.signer = k → d = c := by
     obtain ⟨S, h1, -, h3⟩ := regular_score_cover_at hv hnc hnet hR hkz hgl
-      (restarts_le_of_healthy hv hH hgl v₀ j') .refl hFB
+      hrs .refl hFB
       (root_ne_genesis_of_runExtends hv hnc hlx hP hPr hg0) hlx hP hPr ha hjz hbs hq hqa hqh hA
       hb hbr
     exact ⟨S, h1, h3⟩
-  have hbx : Extends q.frame ⟨b.root, .pending⟩ l.target :=
-    extends_pending_target hb (hbr.trans hPr)
   have hSsub : S ⊆ M.participants := fun k hk =>
     let ⟨c, hc, hck, _⟩ := hSm k hk
     Finset.mem_image.mpr ⟨c, hc, hck⟩
@@ -441,12 +352,7 @@ theorem runExtends_of_joint_sourcesIH (hv : (epbsSystem ep V).Valid r)
     (lockLineSampled_iff.mp hLS L i hL P hP hPr b j hb hsb hbg hbz hPheld)
   refine ⟨hab, ?_⟩
   by_cases hst : L.target.status = .pending
-  · obtain ⟨R, hR', hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hab
-    have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR' hRT b.target.status
-    have hl' : L.target = ⟨R.root, .pending⟩ := by rw [hRr, ← hst]
-    have hb' : (⟨T.root, b.target.status⟩ : Node) = b.target := by rw [hTr]
-    rw [hl', ← hb']
-    exact h
+  · exact runExtends_of_ballotAbove hv hnc hab fun h => (h hst).elim
   · exact statusCarryStepIH_iff.mp hSt L i hL hst b j hb hbz hsb hab P hP hPr hlines hprior hnode
       (statusPrior_iff.mpr fun L' n' hL' _ b' j' hj' hb' hbz' hs' _ =>
         (ihj j' hj' L' n' hL' b' hb' hbz' hs').2)
@@ -473,9 +379,7 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   intro l n hlQ P hP hPr a j ha hjz hlt _ _ q hq hqa hqh
   have hl := hQ l n hlQ
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hcoh := heldBlocks_coherent hv hnc
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
+  have hinj := (honestBlocks_coherent hclean).1
   have hσl := hl.2.1
   have hn := hl.2.2.1
   have hnz := hl.2.2.2
@@ -495,11 +399,7 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hci.trans hzhi) hagree hT hTr
   -- the cast's store and its finalized block
   have hjz' : evtTime r j ≤ z := hjz
-  have hcut : r.2.cutTime (j + 1) = q.time := by
-    obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
-    simp only [Model.Run.cutTime, hev]; exact het
-  have hvj : r.2.point.HonestAt (r.2.key a.signer) (evtTime r j) := by
-    change r.2.point.HonestAt _ (r.2.cutTime (j + 1)); rw [hcut]; exact hqh
+  have hvj := (head_cast_sends hv hq hqa).2.1 ▸ hqh
   have hjl : lo ≤ evtTime r j :=
     (hσts a.slot (by omega)).trans (emittedAt_time hv ha).1
   obtain ⟨p', hp', hframe, -⟩ := fgAtCast_of_frameWindow hv hW hclean
