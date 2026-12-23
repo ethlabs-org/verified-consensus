@@ -47,8 +47,8 @@ Challenge statement reaches; the generic statements that no Challenge statement 
 below); the Goldilocks milestone statements, the chain shape of its node, and the instance Spec only
 they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved lemmas, not certified statements;
 the EpbsGoldilocks statements that are not certified (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`): the economics
-claims, which are best effort, the proved statements about inclusion and payloads, and the older headline with dynasties;
-and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
+claims, which are best effort, the proved statements about inclusion and payloads, those with the older system-level
+definition, and the older headline with dynasties; and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
 
 Challenge certifies seven statements, the closed statements of the `milestone_statements_modules`:
 
@@ -96,7 +96,7 @@ files, read each surface on its own, in this order:
    then `Family.lean`, the protocol the headline is about,
    then `Statements/Correct.lean`.
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
-   `Instances/EpbsGoldilocks/Spec/{Ballots,ForkChoice,Confirmation,Settlement,AC,Family}`, then
+   `Instances/EpbsGoldilocks/Spec/{Ballots,ForkChoice,Confirmation,RefinedPath,AC,Family}`, then
    `Statements/Correct`.
 3. Changing validator sets (certified; skip this step if you need only a fixed set): `Spec/Dynamic/{Set,Correct}`,
    then `Instances/Goldilocks/TableRule/{Spec,Node,View,Host}` and `Instances/Goldilocks/DynastyRule/{Spec,Dynamic}`, and
