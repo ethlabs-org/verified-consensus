@@ -150,15 +150,10 @@ theorem processLog_state (L : Local ep p) (o : Object p.n) (ds origin) :
 /-- Log of `recordOwn`: the released object, processed as an own call. -/
 noncomputable def recordOwnLog (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (d : Option Duty) : Local ep p × List (LogEntry (params L)) :=
-  let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
-  let v := release a.1
-  let b := retryLog (if L.atTick then 0 else v.pending.length) v
-  (b.1, a.2 ++ b.2)
+  processLog L o ds (.own d o true)
 
 theorem recordOwnLog_state (L : Local ep p) (o : Object p.n) (ds d) :
-    (recordOwnLog L o ds d).1 = recordOwn L o ds := by
-  unfold recordOwnLog recordOwn
-  simp only [retryLog_state, ingestLog_state]
+    (recordOwnLog L o ds d).1 = recordOwn L o ds := processLog_state L o ds _
 
 open Classical in
 noncomputable def actLog (L : Local ep p) (d : Duty) :
