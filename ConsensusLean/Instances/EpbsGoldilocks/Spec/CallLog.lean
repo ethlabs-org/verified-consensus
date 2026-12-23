@@ -43,15 +43,14 @@ noncomputable def ingestLog (L : Local ep p) (o : Object p.n)
     ({L with pending := if (o,digests) ∈ L.pending then L.pending else
       L.pending ++ [(o,digests)]}, [])
   else
-  let L := {L with seen := o :: L.seen}
+  let L := {L with seen := o :: L.seen, relay := if o.auth = .none then L.relay else o :: L.relay}
   match o.msg with
   | .data (.ac m) => if authentic o m ∧ o.carried = [] then
-      let L := {L with relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay}
       let r := Goldilocks.Node.onMessage L.key L.node L.time m
       (publish L (some o) r, entries L origin r) else (L, [])
   | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
       let r := Goldilocks.Node.onAttestation L.node a
-      (transition {L with relay := o :: L.relay} r, entries L origin r) else (L, [])
+      (transition L r, entries L origin r) else (L, [])
   | .data _ => (L, [])
   | .item i => match o.auth, digests.lookup i with
     | .signed k (.proposer s), some digest =>
@@ -74,7 +73,7 @@ noncomputable def ingestLog (L : Local ep p) (o : Object p.n)
         if U.node.fg.blocks root = some B then
           let certs := i.header.paymentEvidence.filterMap fun e => some (root,
             {e with votes := e.votes.filter fun w => Family.backed o.parts (.head w)})
-          ({U with relay := o :: U.relay, certificates := certs ++ U.certificates, reservations :=
+          ({U with certificates := certs ++ U.certificates, reservations :=
             if ep.eager L.key.val ∧ i.header.bid.builder = L.key ∧
                 (U.reservations.lookup i.header.bid).isNone then
               U.reservations ++ [(i.header.bid,root)] else U.reservations}, log)
