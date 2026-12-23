@@ -432,8 +432,7 @@ noncomputable def process (L : Local ep p) (o : Object p.n)
 envelope is received, and its payload stamped, by its own sender. Its carried parts authenticate
 and back it, but are not processed again (incoming objects go through `process`). -/
 noncomputable def recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :=
-  let v := release (ingest (noteProposals L [o] ds) o ds)
-  retry (if L.atTick then 0 else v.pending.length) v
+  process L o ds
 
 open Classical in
 noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidate p.n) :=
