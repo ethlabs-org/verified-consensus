@@ -1,12 +1,7 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
-import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Accepted FG headers are retained at the output boundary -/
 
@@ -16,91 +11,48 @@ namespace Consensus.EpbsGoldilocks.Family
 
 open Goldilocks Model Wire
 
-variable {ep : EpbsParams} {p : Public}
+variable {ep : EpbsParams} {p : Public} {hn : 0 < p.n}
 
-def Covered (L : Local ep p) : Prop :=
-  (∀ B ∈ L.node.ac.blocks.map Prod.fst, eraseBlock B = B) ∧
-  ∀ B : Beacon p.n, L.node.fg.blocks B.root = some B ↔ B ∈ L.node.ac.blocks.map Prod.fst
+/-- The AC's block log holds exactly the stored blocks, and none carries payment evidence. -/
+def Covered (st : NodeSt ep p hn) : Prop :=
+  (∀ B ∈ st.ac.blocks.map Prod.fst, eraseBlock B = B) ∧
+  ∀ B : Beacon p.n, st.fg.blocks B.root = some B ↔ B ∈ st.ac.blocks.map Prod.fst
 
-theorem Covered.erase {L : Local ep p} (h : Covered L) :
-    (eraseState L.node.ac).blocks = L.node.ac.blocks := by
-  change L.node.ac.blocks.map (Prod.map eraseBlock id) = _
-  conv_rhs => rw [← List.map_id L.node.ac.blocks]
+theorem Covered.erase {st : NodeSt ep p hn} (h : Covered st) :
+    (eraseState st.ac).blocks = st.ac.blocks := by
+  change st.ac.blocks.map (Prod.map eraseBlock id) = _
+  conv_rhs => rw [← List.map_id st.ac.blocks]
   apply List.map_congr_left
   rintro ⟨B,u⟩ hm
   change (eraseBlock B,u) = (B,u)
   rw [h.1 B (List.mem_map_of_mem (f := Prod.fst) hm)]
 
-theorem Covered.keep {L U : Local ep p} (h : Covered L)
-    (hf : U.node.fg.blocks = L.node.fg.blocks)
-    (ha : U.node.ac.blocks = L.node.ac.blocks ∨ U.node.ac.blocks = (eraseState L.node.ac).blocks) :
-    Covered U := by
+private theorem Covered.keep {st st' : NodeSt ep p hn} (h : Covered st)
+    (hf : st'.fg.blocks = st.fg.blocks)
+    (ha : st'.ac.blocks = st.ac.blocks ∨ st'.ac.blocks = (eraseState st.ac).blocks) :
+    Covered st' := by
   have ha := ha.elim id (·.trans h.erase)
   unfold Covered
   rwa [hf, ha]
 
-theorem Covered.onMessage {L : Local ep p} (h : Covered L) (m : Message p.n) :
-    Covered (transition L (Goldilocks.Node.onMessage L.key L.node L.time m)) := by
-  let U := transition L (Goldilocks.Node.onMessage L.key L.node L.time m)
-  refine h.keep (U := U) rfl (Or.inr ?_)
-  let Φ := eraseFrame (show Frame p.n from Goldilocks.Node.frame L.node)
-  let A := EpbsGoldilocks.AC.receive (params L) (eraseState L.node.ac) L.time m
-  change (EpbsGoldilocks.AC.tryHead (params L)
-    (EpbsGoldilocks.AC.optimistic (params L) A Φ L.time) Φ L.time L.key).1.blocks = _
-  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
-
-private theorem Covered.onMessage_publish {L : Local ep p} {origin : Option (Wire.Object p.n)}
-    (h : Covered L) (m : Message p.n) :
-    Covered (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
-  Covered.keep (h.onMessage m) rfl (Or.inl rfl)
-
-theorem Covered.onBlock {L : Local ep p} (h : Covered L) (B : Beacon p.n)
-    (hErase : eraseBlock B = B) :
-    Covered {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · exact h
-  split
-  · exact h
-  rename_i fg hf
-  obtain ⟨hnew, hstore⟩ := store_onBlock_blocks hf
-  let A := eraseState L.node.ac
-  let Φ := eraseFrame (show Frame p.n from Goldilocks.Node.frame {L.node with fg := fg})
-  let W := if ∃ C u, (C,u) ∈ A.blocks ∧ C.root = (eraseBlock B).root then A else
-    {A with blocks := (eraseBlock B,L.time) :: A.blocks}
-  have hblocks :
-      (Goldilocks.Node.acCall L.key {L.node with fg := fg} L.time (.block B)).1.ac.blocks =
-        W.blocks := by
-    change (EpbsGoldilocks.AC.tryHead (params L)
-      (EpbsGoldilocks.AC.optimistic (params L) W Φ L.time) Φ L.time L.key).1.blocks = _
-    exact (AC.tryHead_blocks ..).trans (AC.optimistic_blocks ..)
-  change (∀ C ∈ _, eraseBlock C = C) ∧ (∀ C, fg.blocks C.root = some C ↔ C ∈ _)
-  rw [hblocks]
-  have fresh (C : Beacon p.n) (hr : C.root = B.root) : C ∉ L.node.ac.blocks.map Prod.fst := by
+private theorem Covered.inv (k : Fin p.n) : NodeInv (hn := hn) (ep := ep) k Covered := by
+  intro st st' hs h
+  rcases hs.log fun B hB => by rw [(h.2 B).mpr hB]; exact Option.some_ne_none _ with
+    ⟨hf, ha⟩ | ⟨B, t, hB, hf, ha⟩
+  · exact h.keep hf ha
+  have fresh (C : Beacon p.n) (hr : C.root = B.root) : C ∉ st.ac.blocks.map Prod.fst := by
     intro hm
     have hb := (h.2 C).mpr hm
-    rw [hr, hnew] at hb
+    rw [hr, hB.fresh] at hb
     cases hb
-  have hnone : ¬ ∃ C u, (C,u) ∈ A.blocks ∧ C.root = (eraseBlock B).root := by
-    rintro ⟨C,u,hm,hr⟩
-    exact fresh C hr (List.mem_map_of_mem (f := Prod.fst) (h.erase ▸ hm))
-  have hw : W.blocks = (B,L.time) :: L.node.ac.blocks := by
-    change (if _ then A else {A with blocks := _}).blocks = _
-    rw [ite_eq_right hnone]
-    change (eraseBlock B,L.time) :: (eraseState L.node.ac).blocks = _
-    rw [hErase, h.erase]
-  rw [hw]
-  let retained : List (Beacon p.n) := L.node.ac.blocks.map Prod.fst
-  change (∀ C : Beacon p.n, C ∈ B :: retained → eraseBlock C = C) ∧
-    (∀ C : Beacon p.n, fg.blocks C.root = some C ↔ C ∈ B :: retained)
-  constructor
-  · intro C hc
-    rcases List.mem_cons.mp hc with rfl | hc
-    · exact hErase
-    · exact h.1 C hc
-  · intro (C : Beacon p.n)
-    rw [List.mem_cons, hstore]
+  unfold Covered
+  rw [ha, h.erase, hf]
+  refine ⟨fun C hC => ?_, fun C => ?_⟩
+  · rcases List.mem_cons.mp hC with rfl | hC
+    exacts [hB.erased, h.1 C hC]
+  · let retained : List (Beacon p.n) := st.ac.blocks.map Prod.fst
+    change Function.update st.fg.blocks B.root (some B) C.root = some C ↔ C ∈ B :: retained
+    rw [List.mem_cons]
     by_cases hr : C.root = B.root
     · have hnot : C ∉ retained := fresh C hr
       rw [hr, Function.update_self, or_iff_left hnot]
@@ -108,82 +60,8 @@ theorem Covered.onBlock {L : Local ep p} (h : Covered L) (B : Beacon p.n)
     · rw [Function.update_of_ne hr, or_iff_right (fun he => hr (congrArg Block.root he))]
       exact h.2 C
 
-theorem Covered.ingest {L : Local ep p} (h : Covered L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Covered (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
-    (fun _ m _ _ _ _ => Covered.onMessage_publish (origin := some o) h m)
-    (fun _ a _ _ _ _ _ => h.keep (Goldilocks.Store.onAttestation_fields L.node.fg a).1 (Or.inl rfl))
-    (fun _ B d hc _ _ _ => by
-      obtain ⟨i, k, s, dg, -, -, -, rfl, -⟩ := hc
-      exact Covered.onBlock (L := declared {L with seen := o :: L.seen} d) h _ rfl)
-
-theorem Covered.release {L : Local ep p} (h : Covered L) : Covered (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-theorem Covered.retry (k : Nat) {L : Local ep p} (h : Covered L) :
-    Covered (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have h' : Covered {L with pending := L.pending.erase e} := h
-      exact ih ((h'.ingest e.1 e.2).release)
-
-theorem Covered.process {L : Local ep p} (h : Covered L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Covered (Family.process L o ds) := by
-  unfold Family.process
-  have hn : Covered (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := Covered) _ _ hn
-  intro U hu x _
-  exact ((hu.ingest x ds).release).retry _
-
-theorem Covered.recordOwn {L : Local ep p} (h : Covered L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Covered (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (Covered.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem Covered.act {L : Local ep p} (h : Covered L) (d : Duty) :
-    Covered (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact h.retry _
-  | receive t =>
-    apply (show ∀ U, Covered U → Covered {U with outbox := []} from fun _ hu => hu)
-    have h' : Covered {L with time := t, inbox := []} := h
-    apply List.foldlRecOn (motive := Covered) _ _ h'
-    intro U hu e _
-    exact hu.process e.1 e.2
-  | release => exact h.release
-  | tick t => exact h.keep rfl (Or.inr (AC.tick_blocks ..))
-  | propose s =>
-    simp only [Family.act]
-    split <;> refine h.keep rfl (Or.inr ?_) <;> (
-      change (EpbsGoldilocks.AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (show Frame p.n from Goldilocks.Node.frame L.node)) L.time).1.blocks = _
-      unfold EpbsGoldilocks.AC.proposal
-      dsimp only
-      split <;> rfl)
-  | offer s =>
-    simp only [Family.act]
-    split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h.keep rfl (Or.inr rfl)
-      · split <;> exact h.keep rfl (Or.inr rfl)
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
-
-theorem Covered.init (k : Fin p.n) (own : Role → Bool) :
-    Covered (Family.init ep p k own) := by
+private theorem Covered.init (k : Fin p.n) (own : Role → Bool) :
+    Covered (hn := hn) (Family.init ep p k own).node := by
   let a := epbsAC (clock ep p (Nat.zero_lt_of_lt k.isLt))
   let G := (clock ep p (Nat.zero_lt_of_lt k.isLt)).toParams.genesisBlock a.genesisPayload
   change (∀ B ∈ [G], eraseBlock B = B) ∧
@@ -202,38 +80,9 @@ theorem Covered.init (k : Fin p.n) (own : Role → Bool) :
       exact ite_eq_left rfl
 
 theorem covered_atCut {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) : Covered (Reads.atCut r v i) := by
-  induction i with
-  | zero => exact Covered.init _ _
-  | succ i ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[i]? with
-    | none =>
-      simpa only [Run.stateBefore, List.take_add_one, he, Option.toList_none, List.append_nil]
-        using ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      by_cases hw : e.node = v
-      · cases e with
-        | tick w t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact r.2.tick_invariant Covered _ v t (fun s d _ hs => hs.act d)
-            (fun s o ds _ hs => hs.recordOwn o ds) ih
-        | deliver w o t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact r.2.deliver_invariant Covered _ v o t (fun s d _ hs => hs.act d)
-            (fun s x ds _ hs => hs.recordOwn x ds) ih
-        | restart w t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact ih.keep rfl (Or.inr rfl)
-      · cases e <;> simp only [Event.node] at hw <;>
-          simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using ih
+    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
+    Covered (hn := Nat.zero_lt_of_lt (r.2.ownKey v).isLt) (Reads.atCut r v i).node :=
+  (Covered.inv _).stateBefore (fun own => .init _ own) i
 
 /-- Every header in the current FG frame is retained in the AC path log. -/
 theorem frame_header_retained {V : Type} [Fintype V] [DecidableEq V]
