@@ -112,13 +112,6 @@ structure EagerFrom (g : Time) : Prop where
   txs : ∀ u x τ, 0 ≤ τ → p.HonestAt u τ → p.env.awake u τ = true → x ∈ p.submit u τ →
     ∀ w a, τ ≤ a → p.HonestAt w a → p.env.awake w a = true → x ∈ L.inbox w a
 
-/-- The log agrees with `L'` at all times `≤ b` (prefix agreement): sends,
-receipts and inboxes, and it has the same message class. Inbox agreement is
-quantified separately, so it is not vacuous when the message type is empty. -/
-def AgreesUpTo (L' : CommLog V M) (b : Time) : Prop :=
-  (∀ v m t, t ≤ b → (L.sent v m t ↔ L'.sent v m t) ∧ (L.recv v m t ↔ L'.recv v m t)) ∧
-    (∀ v t, t ≤ b → L.inbox v t = L'.inbox v t) ∧ L.slow = L'.slow
-
 end CommLog
 
 end Consensus

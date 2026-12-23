@@ -20,9 +20,9 @@ available output only, or with a final and an available output but no stable one
 them, and `CorrectProtocol` and `ShapeObligations` apply to it unchanged.
 
 A profile is a label, not a property set: it adds no claim about any capability and removes none.
-What is claimed of each provided capability is the fixed table `Behaviour` (`CorrectProtocol.lean`),
-which selects its rows from the schema alone; a profile only names the capability set a protocol is
-reviewed as. -/
+What is claimed of each provided capability is the fixed table `Behaviour`
+(`Milestones/CorrectProtocol`), which selects its rows from the schema alone; a profile only names
+the capability set a protocol is reviewed as. -/
 
 namespace Consensus
 

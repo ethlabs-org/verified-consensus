@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Problem.DerivedFacts
-public import ConsensusLean.Spec.Problem.CorrectProtocol
+public import ConsensusLean.Spec.Problem.Activity
 public import ConsensusLean.Lemmas.Problem.Facts.Atoms
 public import ConsensusLean.Lemmas.Problem.Facts.Network
 public import ConsensusLean.Lemmas.Problem.Facts.Properties

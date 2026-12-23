@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Problem.CorrectProtocol
+public import ConsensusLean.Milestones.CorrectProtocol
 
 @[expose] public section
 

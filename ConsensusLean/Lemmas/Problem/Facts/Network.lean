@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.CorrectProtocol
 public import ConsensusLean.Lemmas.Problem.DerivedFacts
 public import ConsensusLean.Spec.Problem.Network
 public import Mathlib.Data.PNat.Notation

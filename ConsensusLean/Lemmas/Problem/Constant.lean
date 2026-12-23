@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Spec.Problem.Regimes
-public import ConsensusLean.Spec.Problem.CorrectProtocol
+public import ConsensusLean.Spec.Problem.Activity
 
 public section
 

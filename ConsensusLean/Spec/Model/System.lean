@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Problem.CorrectProtocol
+public import ConsensusLean.Spec.Problem.Activity
 public import ConsensusLean.Spec.Model.Conditions
 
 @[expose] public section

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.Leaders
 public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Adequate
@@ -9,7 +10,7 @@ public section
 /-! # One-run correctness and the system-level definition
 
 `Spec/Correct` states the guarantees on single runs of the execution model; `CorrectProtocol`
-(`Spec/Problem/CorrectProtocol`) states them on an abstract system with a progress reader, on which
+(`Milestones/CorrectProtocol`) states them on an abstract system with a progress reader, on which
 the protocol proofs work. For leaders that observe the family's own participation role
 (`Leaders.Observes`), the system-level table gives the sleepy and the healthy guarantees on every
 run (`SleepyCorrect.of_system`, `HealthyCorrect.of_system`), and each guarantee of `AlwaysRun` that

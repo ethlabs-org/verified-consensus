@@ -34,7 +34,7 @@ decides: a few neighbouring rows interleave, for example the Goldilocks and the 
 | `Spec/{Problem,Model,Blocks}`, `Spec/{Correct,Occurs}.lean` | **Trusted.** What a run is, and what a correct protocol guarantees. Names no block format. |
 | `ProtocolBlocks/Spec` | **Trusted.** The block format and signing roles that slot-based protocols share. |
 | `Spec/Shape` | **Trusted.** Chain shapes, a generic way to describe a slot-based protocol. |
-| `Milestones` | Generic statements that no certified statement reads, with their vocabulary. Not trusted. `Review.lean` holds the statement that a chain shape meeting its obligations is correct. |
+| `Milestones` | Generic statements that no certified statement reads, with their vocabulary. Not trusted. `CorrectProtocol.lean` is the older, system-level definition of a correct protocol, and `Review.lean` states that a chain shape meeting its obligations meets it. |
 | `Lemmas`, `Proofs`, `Main.lean` | Proofs about any protocol or any chain shape. |
 | `Instances/<P>/Spec`, `Instances/<P>/Statements`; for Goldilocks also `Family`, `AsChainShape` and `NodeAsChainShape` | **Protected:** a reader of the claims relies on them. The rules of protocol `<P>`, and what is claimed about it. |
 | `Instances/<P>/Milestones`, `Instances/Goldilocks/Results` | Statements used inside the proofs, and their vocabulary. Not trusted. |

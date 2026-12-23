@@ -40,8 +40,8 @@ def Compatible {α : Type} (a b : List α) : Prop := a <+: b ∨ b <+: a
 /-- The three services a protocol may provide. The names state the intent: an
 available ledger (live under dynamic participation), a stable ledger
 (persists through bounded outages), and a final ledger (safe under asynchrony,
-accountable). What is claimed for each capability is fixed in `CorrectProtocol.lean`
-(`Behaviour`); a protocol supplies only numbers. -/
+accountable). What is claimed for each capability is fixed in `Spec/Correct`; a protocol
+supplies only numbers. -/
 inductive Capability where
   | available
   | stable
@@ -206,13 +206,6 @@ namespace Trace
 
 variable {V α Id : Type} (tr : Trace V α Id)
 
-/-- The laws of a trace: cut times start at `0`, never decrease, and stay within
-the horizon. -/
-structure Laws : Prop where
-  cutTime_zero : tr.cutTime 0 = 0
-  cutTime_mono : ∀ i j, i ≤ j → j ≤ tr.cuts → tr.cutTime i ≤ tr.cutTime j
-  cutTime_le_horizon : ∀ i, i ≤ tr.cuts → tr.cutTime i ≤ tr.point.horizon
-
 /-- The cut at the end of time `t`: the last cut whose time is at most `t`. -/
 def endCut (t : Time) : Nat := Nat.findGreatest (fun i => tr.cutTime i ≤ t) tr.cuts
 
@@ -254,26 +247,6 @@ structure System (V : Type) where
   view : Run → V → Nat → Set Obs
   convicts : Run → Set Obs → V → Prop
   Excuse : Run → Prop
-
-namespace System
-
-variable {V : Type} (S : System V)
-
-/-- The laws of a system: valid runs have lawful traces; more evidence convicts
-at least as much; views only grow. -/
-structure Laws : Prop where
-  trace : ∀ r, S.Valid r → (S.trace r).Laws
-  convicts_mono : ∀ r (A B : Set S.Obs) v, A ⊆ B → S.convicts r A v → S.convicts r B v
-  view_mono : ∀ r v i j, i ≤ j → S.view r v i ⊆ S.view r v j
-
-/-- The evidence nodes saw while honest, at cuts up to time `d`: the view of `v`
-at every cut `i` with `cutTime i ≤ d` at which `v` is honest. A later compromise
-of the observer removes nothing. -/
-def honestEvidenceBy (r : S.Run) (d : Time) : Set S.Obs :=
-  {o | ∃ v i, i ≤ (S.trace r).cuts ∧ (S.trace r).cutTime i ≤ d ∧
-    (S.trace r).point.HonestAt v ((S.trace r).cutTime i) ∧ o ∈ S.view r v i}
-
-end System
 
 end Consensus
 

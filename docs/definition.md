@@ -272,7 +272,7 @@ structure CorrectProtocol (S : System V) (X : Progress S Prog) (K : Contract Pro
   realizable : K.params.Room (Fintype.card V) → Realizable S X K  -- every regime is met, with active claims
 ```
 
-(`ConsensusLean/Spec/Problem/CorrectProtocol.lean`.) All three parts are L0 definitions. The
+(`ConsensusLean/Milestones/CorrectProtocol.lean`, untrusted: no certified statement reads it.) All three parts are L0 definitions. The
 property list, the regimes, the network rule and the thresholds' admissible
 range are fixed. An instance chooses only the numbers in `Params`, and a
 progress requirement for each capability and index. It writes no predicate
@@ -335,7 +335,7 @@ protocols we accept are
 
 ### The property table (`Behaviour`)
 
-Notation (the `System` accessors of `Regimes.lean`): `c = cDur = catchUp·ΔAC`;
+Notation (the `System` accessors of `Regimes.lean`, and `lat` of `Milestones/CorrectProtocol.lean`): `c = cDur = catchUp·ΔAC`;
 `heal(cap,i,g) = max g 0 + heal cap i·ΔAC`; `ready(g) = max g 0 + c + 1`;
 `lat = latency cap i·ΔAC`;
 `prog[a,b]` = the progress requirement of `cap` at index `i` on `[a, b]`;
@@ -750,7 +750,8 @@ satisfy `Run.GuardIdle`, which `ShapeObligations` requires as `GuardIdleAlways`)
 
 ## Reading order: the trusted files
 
-To know what `ShapeObligations F K` (or `CorrectProtocol`) means, read every file below, in this order.
+To know what `ShapeObligations F K` means, read every file below, in this order. The older system-level definition
+`CorrectProtocol` is outside this list, in `ConsensusLean/Milestones/CorrectProtocol.lean`.
 The generated library root only collects imports.
 
 <!-- spec-files -->
@@ -759,8 +760,8 @@ The generated library root only collects imports.
 2. `ConsensusLean/Spec/Problem/Basic.lean`: L0 vocabulary: capabilities, output schemas, environments and points, traces, communication logs and systems.
 3. `ConsensusLean/Spec/Problem/Network.lean`: Delivery and holding (`Held`, `TxHeld`), partial synchrony, synchrony up to a cut, outage networks and eager logs.
 4. `ConsensusLean/Spec/Problem/Properties.lean`: Trace claims: agreement, monotonicity, ready-reader safety, nesting, transaction liveness, resilience and local accountability.
-5. `ConsensusLean/Spec/Problem/Regimes.lean`: `Params`, `Contract`, admissible numbers, the external run data `External` and its selected population, sleepy/healthy/outage regimes (with the outage's look-back committee clause over the external selection) and the `cDur`, `heal`, `ready`, `lat` accessors.
-6. `ConsensusLean/Spec/Problem/CorrectProtocol.lean`: Progress readers, the property table (`Behaviour`), system adequacy, active claims and witnesses, `Realizable`, and `CorrectProtocol`.
+5. `ConsensusLean/Spec/Problem/Regimes.lean`: `Params`, `Contract`, admissible numbers, the external run data `External` and its selected population, sleepy/healthy/outage regimes (with the outage's look-back committee clause over the external selection) and the `cDur`, `heal` and `ready` accessors.
+6. `ConsensusLean/Spec/Problem/Activity.lean`: Claims on the valid runs of a system, progress readers, and when a sample run really tests a claim (`TxLiveActive`, `SafeActive`, `OutageActive`, `GrowthActive`).
 7. `ConsensusLean/Spec/Problem/Profile.lean`: Profiles (`ebbAndFlow`, `bft`, `available`) and `Profile.Matches`, the exact capability set of a schema.
 8. `ConsensusLean/Spec/Model/Objects.lean`: Authenticated wire objects, carried-object closure, signers, items and decidable equality.
 9. `ConsensusLean/Spec/Model/Protocol.lean`: Public parameters, closed selections, protocol interfaces (including the signing role that `act` gives each candidate and the observed participation role `participationRole`), selection admissibility and families.
@@ -770,7 +771,7 @@ The generated library root only collects imports.
 13. `ConsensusLean/Spec/Model/System.lean`: Evidence-based conviction, observed hash collisions, `ExecutionValid` (the rules of a run and no forgery, on which the proofs work), `sysOf`, and external PKI/selection data with the observed participating population (`sysExternal`).
 14. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, in plain time units.
 15. `ConsensusLean/Spec/Blocks/Progress.lean`: Patterns, recurrence windows, `ProgressReq`, `PatternRecurrence` and `NotReadyOn`.
-16. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid, each slot's proposing role and the committee the regimes watch) and the progress reader they give.
+16. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid, each slot's proposing role and the committee the regimes watch).
 17. `ConsensusLean/Spec/Correct.lean`: **The definition the headlines use**, on single runs: the regimes, the guarantees in three groups (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) and `CutShort`.
 18. `ConsensusLean/Spec/Occurs.lean`: `Occurs`: the regimes hold on runs without a forgery or a collision, with static and growing faults and with a claim at stake.
 19. `ConsensusLean/ProtocolBlocks/Spec/Blocks.lean`: The block format that slot-based protocols share: headers, chains with explicit roots and digests, the encoding of transactions, and `ledgerOf`, the decoded inputs with first occurrences retained (`List.eraseDups`).

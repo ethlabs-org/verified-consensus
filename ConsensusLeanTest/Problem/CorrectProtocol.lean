@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Problem.CorrectProtocol
+public import ConsensusLean.Spec.Problem.Activity
 public import ConsensusLean.Spec.Problem.Profile
 public import ConsensusLean.Lemmas.Problem.DerivedFacts
 public import ConsensusLean.Lemmas.Problem.Facts.Atoms

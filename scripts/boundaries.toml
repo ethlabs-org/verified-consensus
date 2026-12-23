@@ -859,7 +859,7 @@ about = "AC-parametric run vocabulary and contracts, with no concrete run or pro
 name = "Instances.Goldilocks.Milestones.Spec.Continuation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation"]
 expose = true
-allow = ["Spec.Shape"]
+allow = ["Milestones"]
 about = "untrusted milestone layer: the generic continuation side property (Handover, ConvictedBelow, Continues)"
 
 [[layer]]
@@ -1203,8 +1203,8 @@ about = "ePBS Goldilocks protocol statements: G4 correctness and inclusion, G5 p
 name = "Instances.EpbsGoldilocks.Milestones.Statements"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements"]
 expose = true
-allow = ["Instances.EpbsGoldilocks.Statements"]
-about = "untrusted milestone layer: ePBS builder and proposer economics (G1-G3)"
+allow = ["Instances.EpbsGoldilocks.Statements", "Milestones"]
+about = "untrusted milestone layer: ePBS builder and proposer economics (G1-G3), and the statements that the ePBS proofs go through"
 
 # The ePBS lemma folder is the layer Instances.EpbsGoldilocks.Lemmas.FG: a new file there needs no entry. The other
 # ePBS lemma layers list their modules. List a new file (or a file of the folder) in one of them when a module of

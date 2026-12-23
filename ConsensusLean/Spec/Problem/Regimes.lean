@@ -43,7 +43,7 @@ each, for a larger value:
 The sleepy and outage regimes owe nothing for slow messages.
 
 The three regimes (`System.Sleepy`, `System.Healthy`, `System.Outage`) and
-the run quantities they use (`System.cDur`, `heal`, `ready`, `lat`) are read
+the run quantities they use (`System.cDur`, `heal`, `ready`) are read
 off a run's environment point and communication log. Sleepy and Healthy also read the
 external selection through `External.selected` at the observation time, and Outage also at
 every nonnegative selection time in its look-back. The GST is a parameter
@@ -232,10 +232,6 @@ def heal (K : Contract Prog) (cap : Capability) (i : K.Idx) (g : Time) (r : S.Ru
 since `g` is ready; for `g ≤ 0` a sufficient start (the clamp of
 `EnvPoint.Ready` makes a node awake since `0` ready earlier). -/
 def ready (K : Contract Prog) (g : Time) (r : S.Run) : Time := max g 0 + S.cDur K r + 1
-
-/-- The latency `latency·ΔAC` of `cap` at `i` in run `r`. -/
-def lat (K : Contract Prog) (cap : Capability) (i : K.Idx) (r : S.Run) : Time :=
-  (K.params.latency cap i : Time) * (S.pt r).env.ΔAC
 
 /-- The sleepy look-ahead `ahead·ΔAC` of run `r`. -/
 def aheadDur (K : Contract Prog) (r : S.Run) : Time :=

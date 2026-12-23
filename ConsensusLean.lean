@@ -561,6 +561,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
@@ -1694,6 +1695,8 @@ public import ConsensusLean.Lemmas.Shape.Trace
 public import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Main
 public import ConsensusLean.Milestones.Active
+public import ConsensusLean.Milestones.CorrectProtocol
+public import ConsensusLean.Milestones.Leaders
 public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Milestones.Review
 public import ConsensusLean.Milestones.Served
@@ -1840,8 +1843,8 @@ public import ConsensusLean.Spec.Model.Protocol
 public import ConsensusLean.Spec.Model.Run
 public import ConsensusLean.Spec.Model.System
 public import ConsensusLean.Spec.Occurs
+public import ConsensusLean.Spec.Problem.Activity
 public import ConsensusLean.Spec.Problem.Basic
-public import ConsensusLean.Spec.Problem.CorrectProtocol
 public import ConsensusLean.Spec.Problem.Network
 public import ConsensusLean.Spec.Problem.Profile
 public import ConsensusLean.Spec.Problem.Properties

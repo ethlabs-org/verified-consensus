@@ -46,8 +46,9 @@ every file of a trusted or protected layer. Outside it: the Shape examples (`Con
 Challenge statement reaches; the generic statements that no Challenge statement reads (`ConsensusLean/Milestones/`,
 below); the Goldilocks milestone statements other than the endpoint, and the instance Spec only
 they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved lemmas, not certified statements;
-the EpbsGoldilocks economics statements (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`), best-effort claims;
-and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
+the EpbsGoldilocks statements that are not certified (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`): the economics
+claims, which are best effort, and proved statements that use the system-level definition; and
+`Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
 
 Challenge certifies six statements, the closed statements of the `milestone_statements_modules`:
 

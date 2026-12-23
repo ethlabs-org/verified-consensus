@@ -1,6 +1,5 @@
 module
-public import ConsensusLean.Spec.Problem.Regimes
-public import ConsensusLean.Spec.Problem.Properties
+public import ConsensusLean.Spec.Problem.Activity
 
 @[expose] public section
 
@@ -29,53 +28,87 @@ collision in the model): `System.Holds`. There are no other escapes. -/
 
 namespace Consensus
 
+/-! ## Laws and evidence of a system -/
+
+namespace Trace
+
+variable {V α Id : Type} (tr : Trace V α Id)
+
+/-- The laws of a trace: cut times start at `0`, never decrease, and stay within
+the horizon. -/
+structure Laws : Prop where
+  cutTime_zero : tr.cutTime 0 = 0
+  cutTime_mono : ∀ i j, i ≤ j → j ≤ tr.cuts → tr.cutTime i ≤ tr.cutTime j
+  cutTime_le_horizon : ∀ i, i ≤ tr.cuts → tr.cutTime i ≤ tr.point.horizon
+
+/-- `tr'` is the prefix of `tr` up to time `b`: the same environment point
+with horizon `b`, the cuts of `tr` through the end of time `b`, and the same
+cut times and reads on them. -/
+structure PrefixOf (tr' tr : Trace V α Id) (b : Time) : Prop where
+  point : tr'.point = { tr.point with horizon := b }
+  cuts : tr'.cuts = tr.endCut b
+  cutTime : ∀ i, i ≤ tr'.cuts → tr'.cutTime i = tr.cutTime i
+  read : ∀ g v i, i ≤ tr'.cuts → tr'.read g v i = tr.read g v i
+
+end Trace
+
+namespace CommLog
+
+variable {V M : Type} (p : EnvPoint V) (L : CommLog V M)
+
+/-- The log agrees with `L'` at all times `≤ b` (prefix agreement): sends,
+receipts and inboxes, and it has the same message class. Inbox agreement is
+quantified separately, so it is not vacuous when the message type is empty. -/
+def AgreesUpTo (L' : CommLog V M) (b : Time) : Prop :=
+  (∀ v m t, t ≤ b → (L.sent v m t ↔ L'.sent v m t) ∧ (L.recv v m t ↔ L'.recv v m t)) ∧
+    (∀ v t, t ≤ b → L.inbox v t = L'.inbox v t) ∧ L.slow = L'.slow
+
+end CommLog
+
 namespace System
 
-variable {V : Type}
+variable {V : Type} (S : System V)
 
-/-- On valid runs satisfying `A`, `P` holds or the excuse holds. -/
-def Holds (S : System V) (A P : S.Run → Prop) : Prop :=
-  ∀ r, S.Valid r → A r → P r ∨ S.Excuse r
+/-- The laws of a system: valid runs have lawful traces; more evidence convicts
+at least as much; views only grow. -/
+structure Laws : Prop where
+  trace : ∀ r, S.Valid r → (S.trace r).Laws
+  convicts_mono : ∀ r (A B : Set S.Obs) v, A ⊆ B → S.convicts r A v → S.convicts r B v
+  view_mono : ∀ r v i j, i ≤ j → S.view r v i ⊆ S.view r v j
 
-/-- On valid runs, `P` holds. -/
-def HoldsAlways (S : System V) (P : S.Run → Prop) : Prop :=
-  ∀ r, S.Valid r → P r
+/-- The evidence nodes saw while honest, at cuts up to time `d`: the view of `v`
+at every cut `i` with `cutTime i ≤ d` at which `v` is honest. A later compromise
+of the observer removes nothing. -/
+def honestEvidenceBy (r : S.Run) (d : Time) : Set S.Obs :=
+  {o | ∃ v i, i ≤ (S.trace r).cuts ∧ (S.trace r).cutTime i ≤ d ∧
+    (S.trace r).point.HonestAt v ((S.trace r).cutTime i) ∧ o ∈ S.view r v i}
 
 end System
 
-/-- The output resilience is measured against: the available output if
-provided, else the same output. -/
-def resilienceTarget (O : OutputSchema) (g : O.Id) : O.Id := (O.output .available).getD g
+namespace System
 
-/-- The schema serves a ledger: it provides a final output or an available
-one (possibly with others). A schema that provides neither (no output at all,
-or only a stable one) is not a consensus service; `Behaviour` requires this. -/
-def OutputSchema.Serves (O : OutputSchema) : Prop :=
-  (O.output .final).isSome ∨ (O.output .available).isSome
+variable {V : Type} [Fintype V] [DecidableEq V] (S : System V) (r : S.Run)
 
-/-- Progress requirements (leader-based progress), read **only** from the
-participation of the environment point — awake profile, fault profile, horizon —
-and the external data; not from the submissions. `holds π c start stop p x`:
-requirement `π` with catch-up `c` holds on the window `[start, stop]`. A smaller
-window or a smaller horizon is weaker. -/
-structure Progress {V : Type} (S : System V) (Prog : Type) extends External S where
-  holds : Prog → Time → Time → Time → (p : EnvPoint V) → Ext p.env → Prop
-  mono : ∀ {π : Prog} {c s s' e e' : Time} {p : EnvPoint V} {x : Ext p.env},
-    s ≤ s' → e' ≤ e → holds π c s e p x → holds π c s' e' p x
-  shrink : ∀ {π : Prog} {c s e : Time} {p : EnvPoint V} {x : Ext p.env} {b : Time},
-    b ≤ p.horizon → holds π c s e p x → holds π c s e { p with horizon := b } x
-  /-- Progress does not read the transaction submissions. -/
-  submit_irrel : ∀ {π : Prog} {c s e : Time} {p : EnvPoint V} {x : Ext p.env}
-    (σ : V → Time → List Tx), holds π c s e p x → holds π c s e { p with submit := σ } x
+/-- Accountable safety of a run of the system: `Trace.AccountablySafe` with the
+system's trace, views and convictions for that run. -/
+abbrev AccountablySafe (α : ℚ) (g : S.schema.Id) (t₀ : Time) : Prop :=
+  (S.trace r).AccountablySafe (S.view r) (S.convicts r) α g t₀
+
+/-- A validator honest at `d` is not convicted by the evidence nodes saw while
+honest by `d` (`honestEvidenceBy`). A validator honest once and compromised later
+can be convicted by objects its extracted key signs afterwards. -/
+def NonFraming : Prop :=
+  ∀ v d, (S.trace r).point.HonestAt v d → ¬ S.convicts r (S.honestEvidenceBy r d) v
+
+end System
 
 namespace System
 
 variable {V : Type} (S : System V) {Prog : Type}
 
-/-- The progress requirement of `cap` at `i` holds on `[start, stop]` in run `r`. -/
-def prog (X : Progress S Prog) (K : Contract Prog) (cap : Capability) (i : K.Idx)
-    (start stop : Time) (r : S.Run) : Prop :=
-  X.holds (K.progress cap i) (S.cDur K r) start stop (S.pt r) (X.ext r)
+/-- The latency `latency·ΔAC` of `cap` at `i` in run `r`. -/
+def lat (K : Contract Prog) (cap : Capability) (i : K.Idx) (r : S.Run) : Time :=
+  (K.params.latency cap i : Time) * (S.pt r).env.ΔAC
 
 variable [Fintype V] [DecidableEq V]
 
@@ -90,6 +123,8 @@ def WitnessAt (ΔAC : Time) (r : S.Run) : Prop :=
   S.Witness r ∧ (S.pt r).env.ΔAC = ΔAC
 
 end System
+
+/-! ## The definition -/
 
 variable {V : Type} [Fintype V] [DecidableEq V] {Prog : Type}
 
@@ -178,46 +213,6 @@ structure System.Adequate (S : System V) (X : Progress S Prog) : Prop where
     (∀ π c s t, t ≤ b → X.holds π c s t (S.pt r) (X.ext r) →
       X.holds π c s t (S.pt r') (X.ext r')) ∧
     ∀ t, X.selected (S.pt r').env (X.ext r') t = X.selected (S.pt r).env (X.ext r) t
-
-/-- Non-vacuity of `TxLive` (used by realizability witnesses): a transaction
-submitted at `t ≥ 0` to a `u` honest and awake at `t`, and a *different* `w`
-that never receives it by submission, ready at a reachable deadline
-`t' ≥ max t start + ΔAC + D`, `t' ≤ horizon`. -/
-def EnvPoint.TxLiveActive (p : EnvPoint V) (c start D : Time) : Prop :=
-  ∃ (x : Tx) (t t' : Time) (u w : V), 0 ≤ t ∧ p.HonestAt u t ∧
-    p.env.awake u t = true ∧ x ∈ p.submit u t ∧ w ≠ u ∧
-    (∀ τ, x ∉ p.submit w τ) ∧
-    max t start + p.env.ΔAC + D ≤ t' ∧ t' ≤ p.horizon ∧ p.Ready c w t'
-
-/-- Safety is active after `t₀`: two distinct readers ready at one time after
-`t₀`, one of them ready again at a later time within the horizon. -/
-def SafeActive (c t₀ : Time) (p : EnvPoint V) : Prop :=
-  ∃ u w t t', u ≠ w ∧ t₀ < t ∧ t < t' ∧ t' ≤ p.horizon ∧
-    p.Ready c u t ∧ p.Ready c w t ∧ p.Ready c u t'
-
-/-- The outage is active: armed at `T ≥ 0` before the window, which lasts at
-least `ΔAC`; a node is ready at `T` (a protected source); an honest node sleeps
-in the window; and a node is ready at a time from the recovery point
-`b₁ + D` within the horizon (a protected reader). -/
-def OutageActive (c D T b₀ b₁ : Time) (p : EnvPoint V) : Prop :=
-  0 ≤ T ∧ T < b₀ ∧ b₀ + p.env.ΔAC ≤ b₁ ∧ (∃ u, p.Ready c u T) ∧
-    (∃ v t, b₀ ≤ t ∧ t < b₁ ∧ p.HonestAt v t ∧ p.env.awake v t = false) ∧
-    ∃ w t, b₁ + D ≤ t ∧ t ≤ p.horizon ∧ p.Ready c w t
-
-/-- Faults grow inside the active part of a run and the dynamic scopes are
-exercised: `u` is ready at `t₁` (a read that stays protected) and was submitted
-`x` while honest and awake at `τ ≤ t₁`; `u` is compromised at `κ`, with
-`t₁ < κ < τ + ΔAC` (before dissemination)
-(so `faultyAt 0 ⊊ faultyAt κ`); `u` is the only node `x` is submitted to; a
-*different* `w` is ready at `t₁` and at a deadline `t' ≥ max τ start + ΔAC + D` with
-`κ ≤ t' ≤ horizon` (the transaction stays owed after its only source is
-compromised, and `w` reads after `u`'s compromise). -/
-def GrowthActive (c start D : Time) (p : EnvPoint V) : Prop :=
-  ∃ (u w : V) (x : Tx) (τ t₁ κ t' : Time), u ≠ w ∧ 0 ≤ τ ∧ τ ≤ t₁ ∧ t₁ < κ ∧
-    κ < τ + p.env.ΔAC ∧ κ ≤ t' ∧
-    t' ≤ p.horizon ∧ max τ start + p.env.ΔAC + D ≤ t' ∧ p.Ready c u t₁ ∧
-    p.env.awake u τ = true ∧ x ∈ p.submit u τ ∧ (∀ v s, x ∈ p.submit v s → v = u) ∧
-    u ∉ p.faultyAt 0 ∧ u ∈ p.faultyAt κ ∧ p.Ready c w t₁ ∧ p.Ready c w t'
 
 namespace System
 

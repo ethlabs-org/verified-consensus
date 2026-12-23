@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.CorrectProtocol
 public import ConsensusLean.Spec.Shape.Run
 public import ConsensusLean.Spec.Shape.ProgressFit
 

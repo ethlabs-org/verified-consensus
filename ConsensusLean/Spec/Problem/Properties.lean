@@ -10,7 +10,7 @@ block chains in a protocol shape). Safety and nesting read at every event cut (a
 client can expose any intermediate state); liveness and resilience read at the
 end of a time, for ready readers. Every property names the output identifier
 it reads. Accountability uses a trace together with
-its evidence and conviction rule; non-framing is a property of a system run. -/
+its evidence and conviction rule. -/
 
 namespace Consensus
 
@@ -44,15 +44,6 @@ def ReadySafe (c : Time) (g : Id) (t₀ : Time) : Prop :=
 cut. -/
 def Nested (g₁ g₂ : Id) : Prop :=
   ∀ v i, i ≤ tr.cuts → tr.point.HonestAt v (tr.cutTime i) → tr.read g₁ v i <+: tr.read g₂ v i
-
-/-- `tr'` is the prefix of `tr` up to time `b`: the same environment point
-with horizon `b`, the cuts of `tr` through the end of time `b`, and the same
-cut times and reads on them. -/
-structure PrefixOf (tr' tr : Trace V α Id) (b : Time) : Prop where
-  point : tr'.point = { tr.point with horizon := b }
-  cuts : tr'.cuts = tr.endCut b
-  cutTime : ∀ i, i ≤ tr'.cuts → tr'.cutTime i = tr.cutTime i
-  read : ∀ g v i, i ≤ tr'.cuts → tr'.read g v i = tr.read g v i
 
 /-- Recovery for ready sources at reading times `t ∈ [t₀, b]`: the read of
 `src` at `T` of every node ready at `T` is a prefix of the `dst` read at `t`
@@ -95,23 +86,6 @@ def Trace.AccountablySafe {V β O Id : Type} [Fintype V] (tr : Trace V β Id)
     tr.point.HonestAt u (tr.cutTime i) → tr.point.HonestAt v (tr.cutTime j) →
     Compatible (tr.read g u i) (tr.read g v j) ∨
       (Fintype.card V : ℚ) * α ≤ (Consensus.convicted convicts (view u i ∪ view v j)).card
-
-namespace System
-
-variable {V : Type} [Fintype V] [DecidableEq V] (S : System V) (r : S.Run)
-
-/-- Accountable safety of a run of the system: `Trace.AccountablySafe` with the
-system's trace, views and convictions for that run. -/
-abbrev AccountablySafe (α : ℚ) (g : S.schema.Id) (t₀ : Time) : Prop :=
-  (S.trace r).AccountablySafe (S.view r) (S.convicts r) α g t₀
-
-/-- A validator honest at `d` is not convicted by the evidence nodes saw while
-honest by `d` (`honestEvidenceBy`). A validator honest once and compromised later
-can be convicted by objects its extracted key signs afterwards. -/
-def NonFraming : Prop :=
-  ∀ v d, (S.trace r).point.HonestAt v d → ¬ S.convicts r (S.honestEvidenceBy r d) v
-
-end System
 
 end Consensus
 
