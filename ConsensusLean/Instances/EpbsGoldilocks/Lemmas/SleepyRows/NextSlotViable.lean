@@ -69,7 +69,8 @@ theorem released_row_comparable (clean : CleanRun r) (start : StartsAt r s₀) {
     (hP : ∀ x, EventFrom r s₀ N x → CompatibleNodes r x b)
     {w : V} {j : Nat} {t : Time} {o : (Model.protoOf (epbsFamily ep) r.1).Object}
     (hs : r.2.SendsAt w j t) (ho : o ∈ r.2.releasesAt j) {a : FG.Att (Fintype.card V)}
-    (hom : o.msg = .data (.fg a)) (hah : s₀.height < a.h) (hjN : j < N) (hh : r.2.point.HonestAt w (evtTime r j))
+    (hom : o.msg = .data (.fg a)) (hah : s₀.height < a.h) (hjN : j < N)
+    (hh : r.2.point.HonestAt w (evtTime r j))
     {E : Beacon (Fintype.card V)} (hEr : E.root = a.T) :
     NodesComparable r ⟨E.root, .pending⟩ b := by
   rw [hEr, nodesComparable_iff]
@@ -79,8 +80,9 @@ theorem released_row_comparable (clean : CleanRun r) (start : StartsAt r s₀) {
 open Goldilocks in
 /-- **The viable-head witness at a next-slot cast** (premise (i) of `nextSlot_walkDomain`). Let
 `B₀` be stored by the caster at a cut `k ≤ j`, above the start and the cast frame's root, and every
-node confirmed from the start on before the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
-and a viable head of the whole frame above it. -/
+node confirmed from the start on before the cast's event `j` be compatible with
+`⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy and a viable head of the whole
+frame above it. -/
 theorem cast_proposal_viable (hrun : SleepyFrom r s₀) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
