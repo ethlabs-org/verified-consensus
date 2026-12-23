@@ -1,5 +1,7 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 
@@ -168,5 +170,19 @@ theorem selection_tally_at_call (hv : (epbsSystem ep V).Valid r) {y : V} {j p : 
     exact outer (by cases m <;> simp only [AC.receive] <;> (try split) <;> rfl) hr
   · rw [hB] at hr
     exact outer (by split <;> rfl) hr
+
+/-- **A confirmation is a recorded read of its slot**: a tally of the slot at the event, confirming
+the node. -/
+theorem SlottedConfirmation.read (hv : (epbsSystem ep V).Valid r) {v : V} {i p s : Nat} {x : Node}
+    (h : SlottedConfirmation r v i p s x) :
+    i < r.2.events.length ∧ ∃ q ∈ Reads.talliesAt r v i, q.slot = s ∧
+      Compat.Confirms (Family.params (Reads.atCut r v i)) q x := by
+  refine ⟨h.event_lt_length, ?_⟩
+  obtain ⟨e, he, ℓ, hc, ⟨q, hq, hk, hqs, hx⟩ | ⟨hs, U, hU, hx⟩⟩ := slottedConfirmation_iff.mp h
+  · exact ⟨q, (mem_talliesAt_iff hv).mpr ⟨p, e, he, by rwa [tallyDelta_eq]⟩, hqs,
+      Compat.confirms_iff.mpr (.inl ⟨hk, hx⟩)⟩
+  · have hw := selection_tally_at_call hv he hc hU hx
+    exact ⟨_, (mem_talliesAt_iff hv).mpr ⟨p, e, he, by rw [tallyDelta_eq]; exact hw⟩, hs.symm,
+      Compat.confirms_iff.mpr (.inr ⟨rfl, _, _, hx⟩)⟩
 
 end Consensus.EpbsGoldilocks

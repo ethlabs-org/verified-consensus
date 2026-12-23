@@ -14,7 +14,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -57,7 +56,7 @@ Confirmation witnesses keep the tally's slot and refined node. The same engine e
 make more than one AC call, and a regular result can be vetoed without ceasing to be an event. -/
 
 -- Keep read agreement and frame provenance alongside their consumers.
-set_option linter.style.longFile 3300
+set_option linter.style.longFile 2900
 
 public section
 
@@ -278,30 +277,6 @@ theorem SlottedConfirmation.support {y : V} {i p s : Nat} {x : Node}
       exact ⟨_, _, hc.1, Or.inr hc.2.2⟩
     · contradiction
 
-/-- A strict scored majority supplies an actual extending ballot from an honest seat
-when more honest seats participate than there are faulty seats in the committee. -/
-private theorem regular_honest_supporter {n : Nat} {Φ : Frame n} {D : Declaration n Node}
-    {s : Nat} {x : Node} {seats faults : Finset (Fin n)}
-    (h : Confirmation.getConfirmation Φ s D = some x) (hSeats : D.participants ⊆ seats)
-    (hResolved : ∀ a ∈ D.support, ∃ B ∈ Φ.tree, B.root = a.target.root)
-    (hFaults : (seats ∩ faults).card < (D.participants \ faults).card) :
-    ∃ a ∈ D.held, a.signer ∉ faults ∧ Extends Φ x a.target ∧
-      ∃ B ∈ Φ.tree, B.root = a.target.root := by
-  classical
-  have hMaj := Confirmation.actual_majority_of_getConfirmation h hResolved (.refl : Extends Φ x x)
-  have hCard := Finset.card_sdiff_add_card_inter D.participants faults
-  have hSub : D.participants ∩ faults ⊆ seats ∩ faults := by
-    intro k hk
-    exact Finset.mem_inter.mpr ⟨hSeats (Finset.mem_inter.mp hk).1, (Finset.mem_inter.mp hk).2⟩
-  have hLe := Finset.card_le_card hSub
-  obtain ⟨k, hk, hkF⟩ := Finset.exists_mem_notMem_of_card_lt_card
-    (s := D.participants ∩ faults) (t := Confirmation.actual Φ D x) (by omega)
-  unfold Confirmation.actual at hk
-  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
-  obtain ⟨hh, hx, hRoot⟩ := Finset.mem_filter.mp ha
-  exact ⟨a, hh, fun hf => hkF (Finset.mem_inter.mpr
-    ⟨Finset.mem_image.mpr ⟨a, hh, rfl⟩, hf⟩), hx, hRoot⟩
-
 theorem RunExtends.trans {a b c : Node} (hab : RunExtends r a b) (hbc : RunExtends r b c) :
     RunExtends r a c :=
   -- refined edges depend on the honest tree, not the frame's final or viable heads
@@ -332,46 +307,6 @@ theorem slotStart_le {V : Type} {E : Env V} {s t : Nat} (h : s ≤ t) :
     4 * E.ΔAC * (s : Int) ≤ 4 * E.ΔAC * (t : Int) :=
   mul_le_mul_of_nonneg_left (by exact_mod_cast h) (by linarith [E.ΔAC_pos])
 
-private def OriginsThrough (b : Time) (s : Nat) : Prop :=
-  ∀ k l x z, k ≤ s → l ≤ s → OriginBy r b k x → OriginBy r b l z → CompatibleNodes r x z
-
-private def VotesThrough (b : Time) (s : Nat) : Prop :=
-  ∀ k x, OriginBy r b k x → ∀ y i p v, HonestHeadAt r y i p v →
-    evtTime r i ≤ b → k < v.slot → v.slot ≤ s → RunExtends r x v.target
-
-/-- Alternate agreement through label `s` and vote transfer through label `s+1`.
-Within a label the three tally comparisons supply `same`. Across labels an actual
-honest supporter supplies the common descendant; compatibility is not inferred
-merely from agreement of the previous batch. -/
-private theorem slotInduction {b : Time} (clean : CleanRun r)
-    (same : ∀ s x z, OriginBy r b s x → OriginBy r b s z → CompatibleNodes r x z)
-    (supporter : ∀ s z, OriginBy r b s z → ∃ y i p v, HonestHeadAt r y i p v ∧
-      evtTime r i ≤ b ∧ v.slot = s ∧ RunExtends r z v.target)
-    (carry : ∀ s, OriginsThrough (r := r) b s → VotesThrough (r := r) b s →
-      VotesThrough (r := r) b (s + 1)) :
-    ∀ s, OriginsThrough (r := r) b s ∧ VotesThrough (r := r) b s := by
-  have compare {s k l : Nat} {x z : Node} (votes : VotesThrough (r := r) b s)
-      (hl : l ≤ s) (hkl : k < l) (hx : OriginBy r b k x) (hz : OriginBy r b l z) :
-      CompatibleNodes r x z := by
-    obtain ⟨y, i, p, v, hv, ht, hs, hline⟩ := supporter l z hz
-    exact run_extends_total clean (votes k x hx y i p v hv ht (hs ▸ hkl) (hs ▸ hl)) hline
-  have agree {s : Nat} (votes : VotesThrough (r := r) b s) : OriginsThrough (r := r) b s := by
-    intro k l x z hk hl hx hz
-    rcases lt_trichotomy k l with h | rfl | h
-    · exact compare votes hl h hx hz
-    · exact same k x z hx hz
-    · exact (compare votes hk h hz hx).symm
-  intro s
-  induction s with
-  | zero =>
-      have votes : VotesThrough (r := r) b 0 := by
-        intro k x _ y i p v _ _ hk hs
-        omega
-      exact ⟨agree votes, votes⟩
-  | succ s ih =>
-      have votes := carry s ih.1 ih.2
-      exact ⟨agree votes, votes⟩
-
 /-- Sleepy safety inputs for clients reasoning through `b` on the original run.
 `voteLine` preserves the direction and the refined status of the origin. -/
 structure PrefixKernel (r : (epbsSystem ep V).Run) (b : Time) : Prop where
@@ -388,7 +323,8 @@ structure PrefixKernel (r : (epbsSystem ep V).Run) (b : Time) : Prop where
         ∃ s x, OriginBy r T s x ∧ 4 * r.1.ΔAC * s ≤ T ∧ RunExtends r f x))
 
 /-- Assemble the shared prefix kernel from same-slot agreement, honest supporters,
-directed carry, and read provenance. The two regimes supply these on the original run. -/
+directed carry, and read provenance. The two regimes supply these on the original run.
+Agreement through slot `s` and the votes through slot `s` give the votes through slot `s + 1`. -/
 theorem prefixKernel_of_steps {b : Time} (clean : CleanRun r)
     (same : ∀ s x z, OriginBy r b s x → OriginBy r b s z → CompatibleNodes r x z)
     (supporter : ∀ s z, OriginBy r b s z → ∃ y i p v, HonestHeadAt r y i p v ∧
@@ -408,9 +344,23 @@ theorem prefixKernel_of_steps {b : Time} (clean : CleanRun r)
         (RunExtends r a f ∧ (f = ⟨ep.genesisRoot, .pending⟩ ∨
           ∃ s x, OriginBy r T s x ∧ 4 * r.1.ΔAC * s ≤ T ∧ RunExtends r f x))) :
     PrefixKernel r b := by
-  have h := slotInduction clean same supporter carry
-  exact ⟨fun s t x z => (h (max s t)).1 s t x z (le_max_left ..) (le_max_right ..),
-    fun s x hx y i p v hv ht hs => (h v.slot).2 s x hx y i p v hv ht hs le_rfl, readOrigin⟩
+  let Votes (s : Nat) := ∀ k x, OriginBy r b k x → ∀ y i p v, HonestHeadAt r y i p v →
+    evtTime r i ≤ b → k < v.slot → v.slot ≤ s → RunExtends r x v.target
+  -- an honest supporter of the later origin is a common descendant
+  have later {s k l x z} (votes : Votes s) (hl : l ≤ s) (hkl : k < l) (hx : OriginBy r b k x)
+      (hz : OriginBy r b l z) : CompatibleNodes r x z := by
+    obtain ⟨y, i, p, v, hv, ht, rfl, hline⟩ := supporter l z hz
+    exact run_extends_total clean (votes k x hx y i p v hv ht hkl hl) hline
+  have agree {s} (votes : Votes s) k l x z (hk : k ≤ s) (hl : l ≤ s) (hx : OriginBy r b k x)
+      (hz : OriginBy r b l z) : CompatibleNodes r x z := by
+    rcases lt_trichotomy k l with h | rfl | h
+    exacts [later votes hl h hx hz, same k x z hx hz, (later votes hk h hz hx).symm]
+  have votes s : Votes s := by
+    induction s with
+    | zero => intro k x _ y i p v _ _ hk hs; omega
+    | succ s ih => exact carry s (agree ih) ih
+  exact ⟨fun s t x z => agree (votes (max s t)) s t x z (le_max_left ..) (le_max_right ..),
+    fun s x hx y i p v hv ht hs => votes v.slot s x hx y i p v hv ht hs le_rfl, readOrigin⟩
 
 /-- Follow carried locks back to their writing event. An honest cut certifies honesty at
 each earlier cut of the same validator, so the resulting writer is an `EventWithin`. -/
@@ -1579,67 +1529,21 @@ theorem nextSlot_held_relay_to_regular (hv : (epbsSystem ep V).Valid r)
   · exact ⟨u, hu, v, hv', huv, fun e => h (e ▸ hu), fun e => h (e ▸ hv'),
       huk.trans hbk, hvk.trans hbk, hus.trans hbs, hvs.trans hbs⟩
 
-/-- Reuse an honest read's supporter admission time at a regular read of the same slot.
-The destination need not have written a lock. -/
-private theorem supporter_relay_at_regular_call (hv : (epbsSystem ep V).Valid r)
-    {x y : V} {i j p : Nat} {q₁ q₂ : Tally (Fintype.card V)} {g b : Time}
-    (svc : ACService r g b) (hg : g ≤ 4 * r.1.ΔAC * q₂.slot)
-    (hx : r.2.point.HonestAt x (evtTime r i)) (hy : r.2.point.HonestAt y (evtTime r j))
-    (hq₁ : q₁ ∈ Reads.talliesAt r x i)
-    (hi : i < r.2.events.length) (hk₁ : q₁.kind = .regular ∨ q₁.kind = .optimistic)
-    (hk₂ : q₂.kind = .regular) (hs : q₁.slot = q₂.slot)
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))} (hℓ : e.cut = .ac ℓ)
-    (hq₂ : q₂ ∈ tallyDelta e) (hb : evtTime r j ≤ b)
-    {a : HeadVote (Fintype.card V)} (ha : a ∈ q₁.heads.support) :
-    HoldsOrEquivocates q₂.heads a := by
-  obtain ⟨has, k, hak, hh, -, hEarly⟩ := supporter_admitted_early hv hx hq₁ hi hk₁ ha
-  exact holdsOrEquivocates_iff.mpr (regular_early_relay_at_call hv svc hh hak hg hy he hℓ
-    (tallyDelta_eq e ▸ hq₂) hk₂ (has.trans hs) hb ((has.trans hs) ▸ hEarly))
-
-/-- Neither of two regular confirmations of the same slot needs to write a lock to agree. -/
-private theorem sleepy_regular_reads_comparable (clean : CleanRun r) {g b : Time}
-    (svc : ACService r g b) {v₁ v₂ : V} {i₁ i₂ s : Nat} (hg : g ≤ 4 * r.1.ΔAC * s)
-    {q₁ q₂ : Tally (Fintype.card V)} {x₁ x₂ : Node}
-    (h₁ : RegularRead r v₁ i₁ q₁ s x₁) (h₂ : RegularRead r v₂ i₂ q₂ s x₂)
-    (ht₁ : evtTime r i₁ ≤ b) (ht₂ : evtTime r i₂ ≤ b) : NodesComparable r x₁ x₂ := by
-  have relay {v w : V} {i j : Nat} {q p : Tally (Fintype.card V)} {x z : Node}
-      (hr : RegularRead r v i q s x) (hd : RegularRead r w j p s z) (ht : evtTime r j ≤ b) :
-      ∀ a ∈ q.heads.support, HoldsOrEquivocates p.heads a := by
-    obtain ⟨hi, hv, hq, hk, hs, _⟩ := regularRead_iff.mp hr
-    obtain ⟨_, hw, hp, hk', hs', _⟩ := regularRead_iff.mp hd
-    obtain ⟨k, e, he, htally⟩ := (mem_talliesAt_iff clean.1).mp hp
-    obtain ⟨ℓ, hcut⟩ := tallyDelta_ac he htally
-    intro a ha
-    exact supporter_relay_at_regular_call clean.1 svc (hs'.symm ▸ hg) hv hw hq hi (Or.inl hk) hk'
-      (hs.trans hs'.symm) he hcut htally ht ha
-  exact regularReads_comparable clean.1 clean.2 h₁ h₂ (relay h₁ h₂ ht₂) (relay h₂ h₁ ht₁)
-
-/-- Same-slot regular successes agree at their actual calls, even if vetoed. -/
-private theorem sleepy_regular_calls_compatible (clean : CleanRun r) {g b : Time}
-    (svc : ACService r g b) {v₁ v₂ : V} {i₁ i₂ p₁ p₂ s : Nat} (hg : g ≤ 4 * r.1.ΔAC * s)
-    {e₁ : LogEntry (Family.params (Reads.atCut r v₁ i₁))}
-    {e₂ : LogEntry (Family.params (Reads.atCut r v₂ i₂))}
-    (he₁ : (eventLog r v₁ i₁)[p₁]? = some e₁) (he₂ : (eventLog r v₂ i₂)[p₂]? = some e₂)
-    {q₁ q₂ : Tally (Fintype.card V)} {x₁ x₂ : Node}
-    (hq₁ : q₁ ∈ tallyDelta e₁) (hq₂ : q₂ ∈ tallyDelta e₂)
-    (hk₁ : q₁.kind = .regular) (hk₂ : q₂.kind = .regular)
-    (hs₁ : q₁.slot = s) (hs₂ : q₂.slot = s)
-    (hx₁ : Confirmation.getConfirmation q₁.frame s q₁.heads = some x₁)
-    (hx₂ : Confirmation.getConfirmation q₂.frame s q₂.heads = some x₂)
-    (hh₁ : r.2.point.HonestAt v₁ (evtTime r i₁)) (hh₂ : r.2.point.HonestAt v₂ (evtTime r i₂))
-    (ht₁ : evtTime r i₁ ≤ b) (ht₂ : evtTime r i₂ ≤ b) : CompatibleNodes r x₁ x₂ := by
-  have read {v : V} {i p : Nat} {e : LogEntry (Family.params (Reads.atCut r v i))}
-      (he : (eventLog r v i)[p]? = some e) {q : Tally (Fintype.card V)} {x : Node}
-      (hq : q ∈ tallyDelta e) (hk : q.kind = .regular) (hs : q.slot = s)
-      (hh : r.2.point.HonestAt v (evtTime r i))
-      (hx : Confirmation.getConfirmation q.frame s q.heads = some x) : RegularRead r v i q s x := by
-    have hi : i < r.2.events.length := by
-      by_contra! h
-      simp [eventLog, List.getElem?_eq_none h] at he
-    exact regularRead_iff.mpr ⟨hi, hh, (mem_talliesAt_iff clean.1).mpr ⟨p, e, he, hq⟩, hk, hs, hx⟩
-  exact nodesComparable_iff.mp (sleepy_regular_reads_comparable clean svc hg
-    (read he₁ hq₁ hk₁ hs₁ hh₁ hx₁) (read he₂ hq₂ hk₂ hs₂ hh₂ hx₂) ht₁ ht₂)
+/-- Each supporter of an honest read reaches a regular read of its slot. Neither needs to have
+written a lock. -/
+private theorem SlotRead.relayed_at_call (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (svc : ACService r g b) {v w : V} {i j s : Nat} {q Q : Tally (Fintype.card V)} {x z : Node}
+    (hg : g ≤ 4 * r.1.ΔAC * s) (h : SlotRead r v i q s x) (h' : SlotRead r w j Q s z)
+    (hb : evtTime r j ≤ b) (hk : Q.kind = .regular) :
+    ∀ a ∈ q.heads.support, HoldsOrEquivocates Q.heads a := by
+  intro a ha
+  obtain ⟨_, e, he, hQ⟩ := (mem_talliesAt_iff hv).mp h'.tally
+  obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac he hQ
+  obtain ⟨has, k, hak, hh, -, hEarly⟩ :=
+    supporter_admitted_early hv h.honest h.tally h.lt h.kind ha
+  have hs := has.trans (h.slot.trans h'.slot.symm)
+  exact holdsOrEquivocates_iff.mpr (regular_early_relay_at_call hv svc hh hak (h'.slot.symm ▸ hg)
+    h'.honest he hℓ (tallyDelta_eq e ▸ hQ) hk hs hb (hs ▸ hEarly))
 
 /-- Recover the emitting call, not just the event, from a recorded HEAD tally. -/
 theorem honestHeadAt_of_recorded (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
@@ -1701,74 +1605,6 @@ theorem optimistic_quorum_at_call (hv : (epbsSystem ep V).Valid r) {y : V} {j p 
   · have h := (Confirmation.deepest_spec hs).1
     exact ⟨h.1, h.2.2⟩
   · contradiction
-
-open Classical in
-/-- A successful optimistic call supplies the indexed tally and the actual supporting
-ballots at the call's own time, covered by the two-Δ fault budget. -/
-private theorem sleepy_optimistic_support_input (hv : (epbsSystem ep V).Valid r)
-    {σ : Nat} (budget : OptimisticCommitteeBudget r σ) {y : V} {j p s : Nat} (hσ : σ ≤ s) {x : Node}
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))} (hℓ : e.cut = .ac ℓ)
-    {U : State (Fintype.card V)} (hu : OptimisticInput e ℓ (evtTime r j) U)
-    (hs : s = (Family.params (Reads.atCut r y j)).slot (evtTime r j))
-    (hx : let sp := Family.params (Reads.atCut r y j)
-      let t := evtTime r j
-      let Φ := eraseFrame ℓ.frame
-      Confirmation.optimisticSelect sp Φ t (AC.joined sp U t) (AC.veto sp U Φ t)
-        (U.headView Φ (sp.slot t) ⊤) = some x) :
-    ∃ (q : Tally (Fintype.card V)) (S : Finset (HeadVote (Fintype.card V))),
-      j < r.2.events.length ∧ q ∈ Reads.talliesAt r y j ∧ q.kind = .optimistic ∧ q.slot = s ∧
-      2 * ((r.2.sel (.c1 q.slot)).filter (fun k =>
-        ¬ r.2.point.HonestAt (r.2.key k) (evtTime r j))).card < min (Fintype.card V) ep.headSeats ∧
-      3 * min (Fintype.card V) ep.headSeats ≤ 4 * (S.image Ballot.signer).card ∧
-      (∀ a ∈ S, a ∈ q.heads.support ∧ Extends q.frame x a.target) := by
-  classical
-  have hj : j < r.2.events.length := by
-    by_contra! h
-    simp [eventLog, List.getElem?_eq_none h] at he
-  obtain ⟨q, hq, _, hk, _, _, hqs, _, _, hquorum⟩ := optimistic_quorum_at_call hv he hℓ hu hx
-  have hslot := hqs.trans hs.symm
-  have hsel := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-  change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at hsel
-  let S := q.heads.support.filter fun a => Extends q.frame x a.target ∧
-    ∃ B ∈ q.frame.tree, B.root = a.target.root
-  change 3 * min (Fintype.card V) ep.headSeats ≤ 4 * (S.image Ballot.signer).card at hquorum
-  have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
-    rw [hsel]
-    exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩))
-  have htime : evtTime r j < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
-    simp only [Confirmation.optimisticSelect] at hx
-    split at hx
-    · rename_i hgate
-      rw [hs]
-      exact hgate.2.2
-    · contradiction
-  have hh := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon
-    (j + 1) hj
-  have hF := budget s (evtTime r j) hσ (optimisticSlotStart hv hj hs) hh htime.le hne
-  exact ⟨q, S, hj, hq, hk, hslot, hslot ▸ hF, hquorum,
-    fun a ha => ⟨(Finset.mem_filter.mp ha).1, (Finset.mem_filter.mp ha).2.1⟩⟩
-
-/-- The native regular view holds votes from the pre-event pool, all of its own slot. -/
-private theorem regular_held_pooled (hv : (epbsSystem ep V).Valid r)
-    {w : V} {j : Nat} {q : Tally (Fintype.card V)} {a : HeadVote (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r w j) (hk : q.kind = .regular) (ha : a ∈ q.heads.held) :
-    ∃ u, (a, u) ∈ (Reads.atCut r w j).node.ac.heads ∧ a.slot = q.slot := by
-  obtain ⟨t, s, _, _, _, _, rfl⟩ := regularTally_native (y := w) (i := j)
-    ((mem_talliesAt_iff hv).trans (by simp only [tallyDelta_eq]))
-    (fun {e} he {ℓ} hℓ => eventLog_ac_step r hv he hℓ) hq hk
-  exact AC.mem_headView_held (Φ := eraseFrame (Goldilocks.Node.frame (Reads.atCut r w j).node)) ha
-
-private theorem regular_participants_seated (hv : (epbsSystem ep V).Valid r)
-    {w : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r w j) (hk : q.kind = .regular) :
-    q.heads.participants ⊆ r.2.sel (.c1 q.slot) := by
-  classical
-  intro k h
-  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp h
-  obtain ⟨u, hu, hs⟩ := regular_held_pooled hv hq hk ha
-  have hseat := (Compat.seated_iff.mp (Compat.seated_atCut hv w j)).2 (a, u) hu
-  exact hs ▸ hseat
 
 open Classical in
 /-- Every retained ready seat contributes to the actual regular view, even if the
@@ -1838,53 +1674,6 @@ private theorem regular_margin_of_ready_casts (hv : (epbsSystem ep V).Valid r) {
   exact Finset.mem_map.mpr ⟨k, Finset.mem_sdiff.mpr ⟨hpart, by
     simpa [F] using hon⟩, rfl⟩
 
-open Classical in
-/-- Extract the emitting call once the regular tally's honest participation margin is known. -/
-private theorem regular_supporter_of_margin (hv : (epbsSystem ep V).Valid r)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} {x : Node}
-    (hj : j < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r j))
-    (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .regular)
-    (hx : Confirmation.getConfirmation q.frame q.slot q.heads = some x)
-    (hResolved : ∀ a ∈ q.heads.support, ∃ B ∈ q.frame.tree, B.root = a.target.root)
-    (margin : let F := Finset.univ.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) (evtTime r j)
-      ((r.2.sel (.c1 q.slot)) ∩ F).card < (q.heads.participants \ F).card) :
-    ∃ w i p a, HonestHeadAt r w i p a ∧ EmittedAt r a i ∧ i < j ∧
-      a.slot = q.slot ∧ RunExtends r x a.target := by
-  classical
-  obtain ⟨a, ha, hF, hax, _⟩ :=
-    regular_honest_supporter hx (regular_participants_seated hv hq hk) hResolved margin
-  have hhonest : r.2.point.HonestAt (r.2.key a.signer) (evtTime r j) := by
-    by_contra hf
-    exact hF (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hf⟩)
-  obtain ⟨u, hu, hslot⟩ := regular_held_pooled hv hq hk ha
-  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have htime := laws.cutTime_mono j (j + 1) (Nat.le_succ j) hj
-  obtain ⟨i, hi, hem⟩ := pool_ballot_emitted hv hj.le hu
-    (fun hf => hhonest (r.2.point.faultyAt_mono htime hf))
-  obtain ⟨Q, hQ, ha', hw⟩ := emittedAt_iff.mp hem
-  obtain ⟨p, hp⟩ := honestHeadAt_of_recorded hv hQ ha' hw
-  exact ⟨_, i, p, a, hp, hem, hi, hslot,
-    runExtends_of_tally hv hj hy hq hax⟩
-
-private theorem regular_support_rooted (hv : (epbsSystem ep V).Valid r)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .regular) :
-    ∀ a ∈ q.heads.support, ∃ B ∈ q.frame.tree, B.root = a.target.root := by
-  obtain ⟨_, s, _, _, _, _, rfl⟩ := regularTally_native (y := y) (i := j)
-    ((mem_talliesAt_iff hv).trans (by simp only [tallyDelta_eq]))
-    (fun {e} he {ℓ} hℓ => eventLog_ac_step r hv he hℓ) hq hk
-  intro a ha
-  change a ∈ ((eraseState (Reads.atCut r y j).node.ac).headView _ s _).support at ha
-  unfold State.headView Pool.read at ha
-  change a ∈ List.filter _ _ at ha
-  have hs := of_decide_eq_true (List.mem_filter.mp ha).2
-  dsimp only [State.headStamp] at hs
-  split at hs
-  · rename_i hB
-    obtain ⟨B, hB, hroot, _⟩ := hB
-    exact ⟨B, hB, hroot⟩
-  · exact (not_lt_of_ge le_top hs).elim
-
 /-- Resolve a regular tally's support using the ready majority at the HEAD duty,
 with faults charged at the regular tally. -/
 theorem regular_selection_supporter_emitted (hv : (epbsSystem ep V).Valid r) {g b : Time}
@@ -1903,17 +1692,19 @@ theorem regular_selection_supporter_emitted (hv : (epbsSystem ep V).Valid r) {g 
     (hy : r.2.point.HonestAt y (evtTime r j)) (hb : evtTime r j ≤ b) :
     ∃ w i k a, HonestHeadAt r w i k a ∧ EmittedAt r a i ∧ i < j ∧
       a.slot = q.slot ∧ RunExtends r x a.target := by
-  classical
   have hqr := (mem_talliesAt_iff hv).mpr ⟨p, e, he, hq⟩
-  obtain ⟨hj, _⟩ := Family.regular_event hv y hqr hk
-  have hsel := (show r.2.ExecutionValid from hv).selValid (.c1 q.slot)
-  change (r.2.sel (.c1 q.slot)).card = min ep.headSeats (Fintype.card V) at hsel
-  have hne : (r.2.sel (.c1 q.slot)).Nonempty := Finset.card_pos.mp (by
-    rw [hsel]
-    exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩))
-  exact regular_supporter_of_margin hv hj hy hqr hk hx (regular_support_rooted hv hqr hk)
-    (regular_margin_of_ready_casts hv svc he hℓ (hg.trans (slotStart_le hσ)) hq hk hy hb
-      (fun _ hh ht => ht.symm ▸ budget q.slot hσ (ht ▸ hh) hne))
+  have h : SlotRead r y j q q.slot x :=
+    ⟨(Family.regular_event hv y hqr hk).1, hy, hqr, rfl, Compat.confirms_iff.mpr (.inl ⟨hk, hx⟩)⟩
+  obtain ⟨a, i, hij, hem, has, hax⟩ := h.supporter hv (fun h => nomatch hk.symm.trans h) fun _ =>
+    regular_margin_of_ready_casts hv svc he hℓ (hg.trans (slotStart_le hσ)) hq hk hy hb
+      fun _ hh ht => ht.symm ▸ budget q.slot hσ (ht ▸ hh) (headSeats_nonempty hv y _)
+  obtain ⟨Q, hQ, ha, hw⟩ := emittedAt_iff.mp hem
+  obtain ⟨k, hp⟩ := honestHeadAt_of_recorded hv hQ ha hw
+  refine ⟨_, i, k, a, hp, hem, lt_of_le_of_ne hij ?_, has, hax⟩
+  rintro rfl
+  have ht : evtTime r i ≤ _ := (emittedAt_time hv hem).2
+  rw [((tallyRead_timing hv h.lt hqr).1 hk).1, has] at ht
+  linarith [r.1.ΔAC_pos]
 
 private theorem sleepy_regular_supporter (sleepy : SleepyFrom r st) {b : Time}
     (svc : ACService r st.gst b) {y : V} {j p : Nat} {x : Node}
@@ -1933,106 +1724,6 @@ private theorem sleepy_regular_supporter (sleepy : SleepyFrom r st) {b : Time}
     linarith [r.1.ΔAC_pos]
   simpa only [min_eq_left hh] using (sleepy_committee_budget sleepy s hs hvote hne).1
 
-/-- Compare an exact optimistic call and a regular success of the same slot, including vetoed
-regular results. -/
-private theorem sleepy_mixed_calls_compatible (clean : CleanRun r) {g b : Time}
-    (svc : ACService r g b) {σ : Nat} (budget : OptimisticCommitteeBudget r σ)
-    {v w : V} {i j p k s : Nat} (hσ : σ ≤ s) (hg : g ≤ 4 * r.1.ΔAC * s) {x z : Node}
-    {Q : Tally (Fintype.card V)} {e : LogEntry (Family.params (Reads.atCut r v i))}
-    (he : (eventLog r v i)[p]? = some e)
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r v i)))} (hℓ : e.cut = .ac ℓ)
-    {U : State (Fintype.card V)} (hu : OptimisticInput e ℓ (evtTime r i) U)
-    (hs : s = (Family.params (Reads.atCut r v i)).slot (evtTime r i))
-    (hx : let sp := Family.params (Reads.atCut r v i)
-      let t := evtTime r i
-      let Φ := eraseFrame ℓ.frame
-      Confirmation.optimisticSelect sp Φ t (AC.joined sp U t) (AC.veto sp U Φ t)
-        (U.headView Φ (sp.slot t) ⊤) = some x)
-    {f : LogEntry (Family.params (Reads.atCut r w j))} (hf : (eventLog r w j)[k]? = some f)
-    (hQ : Q ∈ tallyDelta f) (hK : Q.kind = .regular) (hslot : Q.slot = s)
-    (hz : Confirmation.getConfirmation Q.frame Q.slot Q.heads = some z)
-    (hv : r.2.point.HonestAt v (evtTime r i)) (hw : r.2.point.HonestAt w (evtTime r j))
-    (ht : evtTime r j ≤ b) : CompatibleNodes r x z := by
-  have hj : j < r.2.events.length := by
-    by_contra! h
-    simp [eventLog, List.getElem?_eq_none h] at hf
-  obtain ⟨q, S, hi, hq, hk, hqs, _, hS, hmem⟩ :=
-    sleepy_optimistic_support_input clean.1 budget hσ he hℓ hu hs hx
-  obtain ⟨m, hm⟩ := tallyDelta_ac hf hQ
-  have hr a ha := supporter_relay_at_regular_call clean.1 svc (hslot.symm ▸ hg) hv hw hq hi
-    (Or.inr hk) hK (hqs.trans hslot.symm) hf hm hQ ht (hmem a ha).1
-  have hQR := (mem_talliesAt_iff clean.1).mpr ⟨k, f, hf, hQ⟩
-  have hcard := (show r.2.ExecutionValid from clean.1).selValid (.c1 Q.slot)
-  change (r.2.sel (.c1 Q.slot)).card = min ep.headSeats (Fintype.card V) at hcard
-  rw [min_comm] at hcard
-  obtain ⟨a, _, hxa, hza⟩ := quorum_meets_majority Q.heads S _ _ _
-    (fun a ha => (hmem a ha).2) hr hS
-    ((Finset.card_le_card (regular_participants_seated clean.1 hQR hK)).trans_eq hcard)
-    (Confirmation.deepest_spec hz).1.2
-  exact nodesComparable_iff.mp (nodesComparable_of_common clean.1 clean.2
-    (runExtends_of_tally clean.1 hi hv hq hxa)
-    (runExtends_of_tally clean.1 hj hw hQR hza))
-
-open Classical in
-/-- Two optimistic quorums agree when fewer than half the seats are faulty at the
-later read. Both support sets then contain a ballot of the same honest signer. -/
-private theorem sleepy_optimistic_reads_compatible (clean : CleanRun r)
-    {v w : V} {i j : Nat} {s : Nat} {x z : Node} {q Q : Tally (Fintype.card V)}
-    {S T : Finset (HeadVote (Fintype.card V))} (hi : i < r.2.events.length)
-    (hj : j < r.2.events.length) (hv : r.2.point.HonestAt v (evtTime r i))
-    (hw : r.2.point.HonestAt w (evtTime r j))
-    (hq : q ∈ Reads.talliesAt r v i) (hQ : Q ∈ Reads.talliesAt r w j)
-    (hk : q.kind = .optimistic) (hK : Q.kind = .optimistic) (hs : q.slot = s) (hS : Q.slot = s)
-    (hX : 3 * min (Fintype.card V) ep.headSeats ≤ 4 * (S.image Ballot.signer).card)
-    (hY : 3 * min (Fintype.card V) ep.headSeats ≤ 4 * (T.image Ballot.signer).card)
-    (hSm : ∀ a ∈ S, a ∈ q.heads.support ∧ Extends q.frame x a.target)
-    (hTm : ∀ a ∈ T, a ∈ Q.heads.support ∧ Extends Q.frame z a.target)
-    (hF : 2 * ((r.2.sel (.c1 s)).filter (fun k => ¬ r.2.point.HonestAt (r.2.key k)
-      (max (evtTime r i) (evtTime r j)))).card < min (Fintype.card V) ep.headSeats) :
-    CompatibleNodes r x z := by
-  classical
-  let C := r.2.sel (.c1 s)
-  let d := max (evtTime r i) (evtTime r j)
-  let F := C.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) d
-  have pool {u : V} {k : Nat} {p : Tally (Fintype.card V)}
-      (hp : p ∈ Reads.talliesAt r u k) (hk : p.kind = .optimistic) (hs : p.slot = s)
-      {a : HeadVote (Fintype.card V)} (ha : a ∈ p.heads.support) :
-      ∃ τ, (a, τ) ∈ (Reads.atCut r u (k + 1)).node.ac.heads ∧ a.slot = s ∧ a.signer ∈ C := by
-    obtain ⟨_, _, hpool⟩ := AC.optTally_iff.mp (Family.optimistic_event clean.1 u hp hk)
-    obtain ⟨τ, hτ, has⟩ := hpool a ha
-    have hseat := (Compat.seated_iff.mp (Compat.seated_atCut clean.1 u (k + 1))).2 (a, τ) hτ
-    refine ⟨τ, hτ, has.trans hs, ?_⟩
-    change a.signer ∈ r.2.sel (.c1 a.slot) at hseat
-    rwa [has, hs] at hseat
-  have hcard := (show r.2.ExecutionValid from clean.1).selValid (.c1 s)
-  change C.card = min ep.headSeats (Fintype.card V) at hcard
-  obtain ⟨a, hxa, hza⟩ := quorums_share_ballot S T (Extends q.frame x) (Extends Q.frame z) C F _
-    (fun a ha => (hSm a ha).2) (fun a ha => (hTm a ha).2)
-    (fun _ h => by
-      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp h
-      exact (pool hq hk hs (hSm a ha).1).choose_spec.2.2)
-    (fun _ h => by
-      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp h
-      exact (pool hQ hK hS (hTm a ha).1).choose_spec.2.2)
-    (by rw [hcard, min_comm]) (by
-      rw [Finset.inter_eq_right.mpr (Finset.filter_subset _ _)]
-      exact hF)
-    hX hY (fun a ha b hb hab haF => by
-      obtain ⟨_, hau, has, haC⟩ := pool hq hk hs (hSm a ha).1
-      obtain ⟨_, hbu, hbs, _⟩ := pool hQ hK hS (hTm b hb).1
-      have haH : r.2.point.HonestAt (r.2.key a.signer) d := by
-        by_contra h
-        exact haF (Finset.mem_filter.mpr ⟨haC, h⟩)
-      have hbH : r.2.point.HonestAt (r.2.key b.signer) d := hab ▸ haH
-      obtain ⟨ia, _, hea⟩ := pool_ballot_emitted clean.1 (Nat.succ_le_of_lt hi) hau
-        (fun hf => haH (r.2.faultyAt_mono (le_max_left (evtTime r i) (evtTime r j)) hf))
-      obtain ⟨ib, _, heb⟩ := pool_ballot_emitted clean.1 (Nat.succ_le_of_lt hj) hbu
-        (fun hf => hbH (r.2.faultyAt_mono (le_max_right (evtTime r i) (evtTime r j)) hf))
-      exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run clean.1) a b ia ib hea heb hab
-        (has.trans hbs.symm))
-  exact nodesComparable_iff.mp (nodesComparable_of_common clean.1 clean.2
-    (runExtends_of_tally clean.1 hi hv hq hxa) (runExtends_of_tally clean.1 hj hw hQ hza))
-
 /-- Same-slot selections agree at their actual calls under bounded service and the
 optimistic committee budget. The run need not be Sleepy. -/
 theorem origins_same_slot (clean : CleanRun r) {g b : Time}
@@ -2042,27 +1733,19 @@ theorem origins_same_slot (clean : CleanRun r) {g b : Time}
     CompatibleNodes r x z := by
   obtain ⟨v, i, p, _, ti, hv, hx⟩ := hx
   obtain ⟨w, j, k, _, tj, hw, hz⟩ := hz
-  obtain ⟨e, he, ℓ, hℓ, hx⟩ := slottedConfirmation_iff.mp hx
-  obtain ⟨f, hf, m, hm, hz⟩ := slottedConfirmation_iff.mp hz
-  rcases hx with ⟨q, hq, hk, hs, hx⟩ | ⟨hs, U, hu, hx⟩ <;>
-    rcases hz with ⟨Q, hQ, hK, hS, hz⟩ | ⟨hS, W, hW, hz⟩
-  · exact sleepy_regular_calls_compatible clean svc hg he hf ((tallyDelta_eq e).symm ▸ hq)
-      ((tallyDelta_eq f).symm ▸ hQ) hk hK hs hS (hs ▸ hx) (hS ▸ hz) hv hw ti tj
-  · exact Or.symm (sleepy_mixed_calls_compatible clean svc budget hσ hg hf hm hW hS hz he
-      ((tallyDelta_eq e).symm ▸ hq) hk hs hx hw hv ti)
-  · exact sleepy_mixed_calls_compatible clean svc budget hσ hg he hℓ hu hs hx hf
-      ((tallyDelta_eq f).symm ▸ hQ) hK hS hz hv hw tj
-  · obtain ⟨q, X, hi, hq, hk, hqs, hF, hX, hXm⟩ :=
-      sleepy_optimistic_support_input clean.1 budget hσ he hℓ hu hs hx
-    obtain ⟨Q, Y, hj, hQ, hK, hQs, hG, hY, hYm⟩ :=
-      sleepy_optimistic_support_input clean.1 budget hσ hf hm hW hS hz
-    refine sleepy_optimistic_reads_compatible clean hi hj hv hw hq hQ hk hK hqs hQs
-      hX hY hXm hYm ?_
-    rcases le_total (evtTime r i) (evtTime r j) with hij | hji
-    · rw [max_eq_right hij, ← hQs]
-      exact hG
-    · rw [max_eq_left hji, ← hqs]
-      exact hF
+  obtain ⟨hi, q, hq, hqs, hx⟩ := hx.read clean.1
+  obtain ⟨hj, Q, hQ, hQs, hz⟩ := hz.read clean.1
+  have h : SlotRead r v i q s x := ⟨hi, hv, hq, hqs, hx⟩
+  have h' : SlotRead r w j Q s z := ⟨hj, hw, hQ, hQs, hz⟩
+  refine nodesComparable_iff.mp (h.comparable clean.1 clean.2 h' (h.relayed_at_call clean.1 svc hg
+    h' tj) (h'.relayed_at_call clean.1 svc hg h ti) fun k k' => ?_)
+  obtain ⟨h1, h2⟩ := (tallyRead_timing clean.1 hi hq).2 k
+  obtain ⟨-, h2'⟩ := (tallyRead_timing clean.1 hj hQ).2 k'
+  rw [hqs] at h1 h2
+  rw [hQs] at h2'
+  exact ⟨_, le_max_left _ _, le_max_right _ _, budget s _ hσ (h1.trans (le_max_left _ _))
+    (max_le (evtTime_bounds clean.1 hi).2 (evtTime_bounds clean.1 hj).2) (max_le h2.le h2'.le)
+    (headSeats_nonempty clean.1 v s)⟩
 
 open Classical in
 /-- The exact optimistic selection has an honest supporting HEAD from its own
@@ -2081,13 +1764,18 @@ theorem optimistic_selection_supporter_emitted (hv : (epbsSystem ep V).Valid r)
         (U.headView Φ (sp.slot t) ⊤) = some x) :
     ∃ w i k a, HonestHeadAt r w i k a ∧ EmittedAt r a i ∧ i ≤ j ∧
       a.slot = s ∧ RunExtends r x a.target := by
-  obtain ⟨q, S, hj, hq, hk, hslot, hF, hS, hm⟩ :=
-    sleepy_optimistic_support_input hv budget hσ he hℓ hu hs hx
-  obtain ⟨a, i, hij, hem, has, hax, _, _⟩ :=
-    optimistic_supporter_emitted hv hj hy hq hk (d := evtTime r j) le_rfl hF (S := S) hS hm
-  obtain ⟨q', hq', ha', hw⟩ := emittedAt_iff.mp hem
-  obtain ⟨k, hk⟩ := honestHeadAt_of_recorded hv hq' ha' hw
-  exact ⟨_, i, k, a, hk, hem, hij, has.trans hslot, hax⟩
+  have hsc : SlottedConfirmation r y j p s x :=
+    slottedConfirmation_iff.mpr ⟨e, he, ℓ, hℓ, .inr ⟨hs, U, hu, hx⟩⟩
+  have hq := (mem_talliesAt_iff hv).mpr
+    ⟨p, e, he, by rw [tallyDelta_eq]; exact selection_tally_at_call hv he hℓ hu hx⟩
+  have h : SlotRead r y j _ s x :=
+    ⟨hsc.event_lt_length, hy, hq, hs.symm, Compat.confirms_iff.mpr (.inr ⟨rfl, _, _, hx⟩)⟩
+  obtain ⟨h1, h2⟩ := (tallyRead_timing hv h.lt hq).2 rfl
+  obtain ⟨a, i, hij, hem, has, hax⟩ := h.supporter hv (fun _ => budget s _ hσ (h.slot ▸ h1)
+    (evtTime_bounds hv h.lt).2 (h.slot ▸ h2.le) (headSeats_nonempty hv y s)) nofun
+  obtain ⟨Q, hQ, ha, hw⟩ := emittedAt_iff.mp hem
+  obtain ⟨k, hk⟩ := honestHeadAt_of_recorded hv hQ ha hw
+  exact ⟨_, i, k, a, hk, hem, hij, has, hax⟩
 
 open Classical in
 /-- An optimistic supporter predates the cast's event if the writer predates it,

@@ -135,7 +135,7 @@ theorem CountedHonest.countedBefore {r : (epbsSystem ep V).Run} {Q : Lock → Na
   ⟨a, j, hj, ha, hs, hab⟩
 
 /-- **Named input: fast locks of one slot are comparable** (stock
-Goldilocks/Lemmas/AC/Steps/Compatible/Same.lean), for a slot whose relay window ends by `z`
+Goldilocks/Lemmas/Growing/AC/Compatible.lean), for a slot whose relay window ends by `z`
 (`ts s + 3Δ ≤ z`): the writes read supporters admitted before `ts s + 2Δ`. -/
 def SameSlotComparable (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
   ∀ l₁ n₁ l₂ n₂, Q l₁ n₁ → Q l₂ n₂ → l₁.slot = l₂.slot →

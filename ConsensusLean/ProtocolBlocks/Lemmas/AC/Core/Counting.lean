@@ -68,28 +68,6 @@ theorem cs2_of_cs [Finite V] (C : Set V) {H J : Set V} (hJ : J ⊆ H)
   have := Set.ncard_coe_finset K
   omega
 
-/-! ## `fastLock_same_slot` -/
-
-/-- **Two updates.** The voters `W` of the slot-`s` pool are committee members. -/
-theorem not_update_update [Finite V] (C : Set V) {N : Nat} {S S' W : Set V}
-    (hN : C.ncard = N) (hW : W ⊆ C) (hn' : N ≤ 2 * S'.ncard) (hmaj : W.ncard < 2 * S.ncard)
-    (hsum : S'.ncard + S.ncard ≤ W.ncard) : False := by
-  obtain ⟨K, rfl⟩ := (Set.toFinite C).exists_finset_coe
-  have := ncard_le_card_of_subset_coe hW
-  have := Set.ncard_coe_finset K
-  omega
-
-/-- **An update and an optimistic confirmation.** Half and three quarters of the committee do not
-fit disjointly among committee voters; CS2 excludes the empty committee. -/
-theorem not_update_optimistic [Finite V] (C : Set V) {N : Nat} {F S T W : Set V}
-    (hN : C.ncard = N) (hW : W ⊆ C) (h2 : 2 * (C ∩ F).ncard < C.ncard)
-    (hn : N ≤ 2 * S.ncard) (h34 : 3 * N ≤ 4 * T.ncard) (hsum : T.ncard + S.ncard ≤ W.ncard) :
-    False := by
-  obtain ⟨K, rfl⟩ := (Set.toFinite C).exists_finset_coe
-  have := ncard_le_card_of_subset_coe hW
-  have := Set.ncard_coe_finset K
-  omega
-
 /-! ## `Nodes`, `CarryPrefix` -/
 
 /-- **The optimistic cover count** (`optimistic_transfer_stored`):

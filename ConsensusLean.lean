@@ -705,7 +705,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.CarryPrefix
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Same
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Unlocked
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.CompatibleSides
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Core
@@ -1259,7 +1258,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Ad
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Batch
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Chain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.CommitteeBounds
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Compare
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Facts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Family
@@ -1690,6 +1688,7 @@ public import ConsensusLean.Proofs.RegimesRealizable.Growth
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Placement
 public import ConsensusLean.Proofs.RegimesRealizable.Selection
+public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Confirmations
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.CoverCount
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Optimistic
