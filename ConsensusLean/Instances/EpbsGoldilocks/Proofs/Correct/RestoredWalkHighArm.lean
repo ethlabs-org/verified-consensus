@@ -1,20 +1,10 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.OutageCallDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerStatusLine
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 
 /-! # The early-cast `timing` witness when the protected block is far below the top
 
@@ -63,18 +53,11 @@ theorem timing_of_current_slot_head (clean : CleanRun r) (hfail : FaultyShort r)
           (fgBeforeCall r y i p).Anc B C := by
   have hr := reachable_fgBeforeCall (r := r) y i p
   have hHon : (fgBeforeCall r y i p).tree ⊆ HonestBlocks r :=
-    fun _ h => store_subset_honestBlocks clean.1 hi.1 hi.2 ((fgBeforeCall_tree_bounds y i p).2 h)
+    fgBeforeCall_honestBlocks clean.1 hi.1 hi.2
   have hG := certRows_beforeCall clean hfail hi p
   generalize fgBeforeCall r y i p = st at *
-  have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1
-  have hinjst : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) st.tree := hstcoh.1
-  have hinjF : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) st.toFrame.tree :=
-    fun _ h _ h' e => hinjst h.1 h'.1 e
   have hFW := hFBx.trans hBxW
   refine ⟨W, hW, hFW, hWv, hBxW, fun _ => ?_, fun B _ hBW => Or.inr ⟨W, hW, hFW, hWs, hBW⟩⟩
-  have hBxF : Bx ∈ st.toFrame.tree := ⟨hBx, hFBx⟩
-  have hxE : ∃ Z ∈ (eraseFrame st.toFrame).tree, Z.root = X.root :=
-    ⟨eraseBlock Bx, ⟨Bx, hBxF, rfl⟩, hBxr⟩
   -- the honestly named entry of the height below `W`'s, strictly above `Bx`
   have hBxle := Healing.h_le_of_store_anc hr hBxW
   have hWh : st.hmax ≤ (st.σ W.root).h + 1 := by
@@ -85,32 +68,18 @@ theorem timing_of_current_slot_head (clean : CleanRun r) (hfail : FaultyShort r)
   obtain ⟨E', hE', hE'W, hE'h, hE'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
     (h := (st.σ W.root).h - 1) (by omega) (show (st.σ W.root).h - 1 ≤ (st.σ W.root).h by omega)
   have hZT : (st.σ Z.root).Th = E'.root := by
-    rcases Anc.total hstcoh hZW hE'W with h | h
+    rcases Anc.total (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1 hZW hE'W with h | h
     · exact (Healing.Th_eq_of_anc hr h (by omega)).symm.trans hE'T
     · exact (Healing.Th_eq_of_anc hr h (by omega)).trans hE'T
-  have hBxE' : st.Anc Bx E' := by
-    rcases Anc.total hstcoh hBxW hE'W with h | h
-    · exact h
-    · have : (st.σ E'.root).h ≤ (st.σ Bx.root).h := Healing.h_le_of_store_anc hr h
-      omega
-  have hE'F : E' ∈ st.toFrame.tree := ⟨hE', hFBx.trans hBxE'⟩
   have hcmp := rows a' haH'
   rw [haT', hZT] at hcmp
-  -- `⟨E', PENDING⟩` is not below `X`: that would force `E' = Bx`
+  -- `⟨E', PENDING⟩` is not below `X`: `E'` is higher than `Bx`
   have hXE : RunExtends r X ⟨E'.root, .pending⟩ := by
     refine hcmp.resolve_right fun h => ?_
-    have hf := frame_extends_of_runExtends (honestBlocks_root_inj clean) hr hHon
-      ⟨eraseBlock E', ⟨E', hE'F, rfl⟩, rfl⟩ hxE h
-    obtain ⟨D, hD, hDr, hED⟩ := anc_of_extends (AC.erase_injOn hr) ⟨E', hE'F, rfl⟩ hf
-    obtain ⟨D₀, hD₀, hD₀e⟩ := hD
-    subst hD₀e
-    have hD₀x : D₀ = Bx := hinjF hD₀ hBxF (hDr.trans hBxr.symm)
-    subst hD₀x
-    obtain ⟨B₀, hB₀, hBe, hEB⟩ := anc_of_anc_erase hinjF hE'F hED
-    have hB₀x : B₀ = D₀ := hinjF hB₀ hD₀ (root_of_erase hBe)
-    subst hB₀x
-    have he := Goldilocks.Anc.antisymm hstcoh (Goldilocks.Anc.mono (fun _ h => h.1) hEB) hBxE'
-    subst he
+    have hinj := honestBlocks_root_inj clean
+    obtain ⟨D, hD, hDr, hED⟩ := anc_of_runExtends clean.1 clean.2 (hHon hE') rfl h
+    obtain rfl : D = Bx := hinj hD (hHon hBx) (hDr.trans hBxr.symm)
+    have := Healing.h_le_of_store_anc hr (reachable_anc_of_honest_anc hinj hr hHon hED hBx)
     omega
   exact hXE.trans (runExtends_pending_of_anc
     (honestChildBinds_iff.mpr (honestChildBinds_of_run clean.1 clean.2))

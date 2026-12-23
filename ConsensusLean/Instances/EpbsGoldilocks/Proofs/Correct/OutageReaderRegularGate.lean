@@ -2,19 +2,16 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RestartSince
 
 /-! # The gate of a restored regular tally
 
 An honest regular tally of slot `s` is made at the reader's update tick
 `d = ts(s) + 6Δ` (`regularTally_native`). The tick's first logged call consumes every HEAD of
 slot `s` (`tick_consumes`), and the join condition of the tick bounds every earlier restart by
-`ts(s)`, so the reader is awake throughout `[ts(s), d]` (a later wake is a restart). -/
+`ts(s)`, so the reader is awake throughout `[ts(s), d]` (`awake_since_of_restarts`). -/
 
 public section
 
@@ -24,6 +21,8 @@ open Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
+-- The proof does not need the reader's honesty `hy`.
+set_option linter.unusedVariables false in
 /-- **The gate of an honest regular tally**: it is made at the reader's update tick
 `d = ts(s) + 6Δ` of its slot `s`, the reader is awake on `[ts(s), d]`, and the tick's first logged
 call consumes every HEAD of slot `s`. -/
@@ -48,46 +47,20 @@ theorem restored_regular_tally_gate (hv : (epbsSystem ep V).Valid r) {y : V} {j 
       4 * r.1.ΔAC * (s : Int) + 6 * r.1.ΔAC
     rw [hs]; push_cast; linarith
   subst htd
-  have hevd : r.2.events[j]? = some (.tick y (updateTime r s)) := hev
   -- every earlier restart is at or before `ts(s)`
   have hrs : ∀ j' < j, ∀ w, r.2.events[j']? = some (.restart y w) → w ≤ 4 * r.1.ΔAC * s := by
     intro j' hj' w hw
     have hle := restart_le_atCut r hv y hj' hw
     have hj := hjoin
     unfold AC.joined at hj
-    rw [hslot] at hj
+    rw [hslot, ← hs] at hj
     change (Reads.atCut r y j).node.ac.restartTime ≤
-      ((4 * r.1.ΔAC * (((s' + 1 : Nat) : Int) - 1) : Time) : WithBot Time) at hj
-    have hc : (4 * r.1.ΔAC * (((s' + 1 : Nat) : Int) - 1) : Time) = 4 * r.1.ΔAC * (s : Int) := by
-      rw [hs]; push_cast; linarith
-    rw [hc] at hj
+      ((4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) : Time) : WithBot Time) at hj
+    rw [Nat.cast_succ, add_sub_cancel_right] at hj
     exact WithBot.coe_le_coe.mp (hle.trans hj)
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hjt : evtTime r j = d := evtTime_of_getElem hev
-  refine ⟨hev, fun u hu hud => ?_, ?_⟩
-  · -- awake at `u`: a restart exactly at `u` wakes `y`; otherwise `y` ticks at `u`
-    by_cases hr : ∃ j' < j, r.2.events[j']? = some (.restart y u)
-    · obtain ⟨j', -, hw⟩ := hr
-      exact (hv.restart_at_wake y u (List.mem_of_getElem? hw)).2.1
-    push Not at hr
-    have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * (s : Int) := by positivity
-    obtain ⟨k, hk⟩ := Family.tick_before hv (Family.tick_isCall hv hev)
-      (fun w h => by rw [hev] at h; cases h) (h0.trans hu) (hjt ▸ hud) hy
-      (fun j' hj' hR => by
-        obtain ⟨w, hw⟩ := Family.restart_event hv hR
-        have hj'j : j' < j := by
-          rcases hj'.lt_or_eq with h | rfl
-          · exact h
-          · rw [hev] at hw; cases hw
-        have hwu : w ≤ 4 * r.1.ΔAC * s := hrs j' hj'j w hw
-        rw [evtTime_of_getElem hw]
-        rcases (hwu.trans hu).lt_or_eq with h | h
-        · exact h
-        · exact absurd (h ▸ hw) (hr j' hj'j))
-    exact hv.tick_awake y u (List.mem_of_getElem? hk)
-  · -- the tick's first logged call consumes every HEAD of slot `s`
-    obtain ⟨e, he, -, -, hcons, -⟩ := tick_consumes r hv hevd hjoin
-    exact ⟨e, he, fun b hb => hcons b hb⟩
+  -- the tick's first logged call consumes every HEAD of slot `s`
+  obtain ⟨e, he, -, -, hcons, -⟩ := tick_consumes r hv hev hjoin
+  exact ⟨hev, (awake_since_of_restarts hv hev (by positivity) hrs).2, e, he, hcons⟩
 
 end Consensus.EpbsGoldilocks.Correct
 
