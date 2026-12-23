@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Settlement
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.System
 
 @[expose] public section

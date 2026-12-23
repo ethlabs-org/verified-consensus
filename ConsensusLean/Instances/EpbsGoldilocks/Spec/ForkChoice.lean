@@ -37,15 +37,6 @@ noncomputable def directMajority (B : Beacon n)
 
 namespace ForkChoice
 
-/-- At the next slot, neither an origin sample nor a wildcard supplies direct support. -/
-def directSplit (B : Beacon n) (ptc : PtcCount n)
-    (viable : Node → Prop) (signed : Envelope n → Prop) (digest : Nat → Nat) : Prop :=
-  viable ⟨B.root, .full⟩ ∧ FullHeld signed digest B ∧ directMajority B ptc
-
-/-- The waiver looks up the beacon's parent root, not the beacon carrying the payload. -/
-def parentViable (Φ : Frame n) (B : Beacon n) : Prop :=
-  ∃ P ∈ Φ.viableHeads, B.parent = some P.root
-
 open Classical in
 /-- At an older split, take the sole viable child even without votes. If both are viable,
 FULL needs a strict majority and `e ≤ f`; otherwise EMPTY wins. With neither, stay PENDING. -/
