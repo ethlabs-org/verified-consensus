@@ -1,0 +1,1004 @@
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields :: recordOwn_of_atTick (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean:392:2: Tactic `rfl` failed: The left-hand side
+  match Obj.msg o with
+  | Msg.data (Wire.Body.ac (Message.envelope e)) =>
+    if
+        e.signer = L.key ∧
+          Wire.authentic o (Message.envelope e) ∧
+            ∃ B u,
+              (B, u) ∈
+                  (retry
+                          (if L.atTick = true then 0
+                          else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                          (release (ingest (noteProposals L [o] ds) o ds))).node.ac.blocks ∧
+                e.Binds B id then
+      retry 0
+        (publish
+          (retry (if L.atTick = true then 0 else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+            (release (ingest (noteProposals L [o] ds) o ds)))
+          none
+          (Goldilocks.Node.onMessage (retry 0 (release (ingest (noteProposals L [o] ds) o ds))).key
+            (retry (if L.atTick = true then 0 else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                (release (ingest (noteProposals L [o] ds) o ds))).node
+            (retry 0 (release (ingest (noteProposals L [o] ds) o ds))).time
+            (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))
+    else retry 0 (release (ingest (noteProposals L [o] ds) o ds))
+  | x => retry 0 (release (ingest (noteProposals L [o] ds) o ds))
+is not definitionally equal to the right-hand side
+  release (ingest (noteProposals L [o] ds) o ds)
+
+ep : EpbsParams
+p : Public
+L : Local ep p
+h : L.atTick = true
+o : Wire.Object p.n
+ds : List (Wire.Item p.n × ℕ)
+⊢ (match Obj.msg o with
+    | Msg.data (Wire.Body.ac (Message.envelope e)) =>
+      if
+          e.signer = L.key ∧
+            Wire.authentic o (Message.envelope e) ∧
+              ∃ B u,
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot :: recordOwn_of_forwarding (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FutureSlot.lean:43:46: unsolved goals
+ep : EpbsParams
+p : Model.Public
+L : Local ep p
+o : Wire.Object p.n
+hw : Wire.Forwarding o
+ds : List (Wire.Item p.n × ℕ)
+⊢ (have U :=
+      have v := release (noteProposals L [o] ds);
+      retry (if L.atTick = true then 0 else v.pending.length) v;
+    match Model.Obj.msg o with
+    | Model.Msg.data (Wire.Body.ac (Message.envelope e)) =>
+      if e.signer = L.key ∧ Wire.authentic o (Message.envelope e) ∧ ∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id then
+        have V :=
+          publish U none
+            (Goldilocks.Node.onMessage U.key U.node U.time
+              (Message.observation { slot := e.slot, root := e.root, digest := e.payload }));
+        retry (if L.atTick = true then 0 else V.pending.length) V
+      else U
+    | x => U) =
+    retry (if L.atTick = true then 0 else (release (noteProposals L [o] ds)).pending.length)
+      (release (noteProposals L [o] ds))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit :: receive_newHeld (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgAdmit.lean:136:31: Application type mismatch: The argument
+  hh
+has type
+  (epbsAC sp).holdsMsg (receive sp A t (Message.observation o)) m'
+but is expected to have type
+  (epbsAC sp).holdsMsg A m'
+in the application
+  hn hh
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WalkStable :: receive_payload (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WalkStable.lean:424:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case inl.isFalse
+sp : ACParams
+A : State sp.n
+t : Time
+E : Envelope sp.n
+h✝ : ¬(A.holds E ∨ E.root = sp.genesisRoot)
+⊢ ∃ os,
+    { tallies := A.tallies, declarations := A.declarations, heads := A.heads, ptc := A.ptc, blocks := A.blocks,
+            proposalReceipts := A.proposalReceipts, envelopes := (E, t) :: A.envelopes, observations := A.observations,
+            locks := A.locks, latestConfirmed := A.latestConfirmed, saved := A.saved, restartTime := A.restartTime,
+            voted := A.voted, sampledSlot := A.sampledSlot, mayHead := A.mayHead, mayPtc := A.mayPtc,
+            offers := A.offers, proposerKey := A.proposerKey, input := A.input }.observations =
+        os ++ A.observations ∧
+      ∀ o ∈ os,
+        ∃ E_1,
+          Message.envelope E = Message.envelope E_1 ∧
+            o.1 = { slot := E_1.slot, root := E_1.root, digest := E_1.payload }
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes :: receipts_recordOwn (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Envelopes.lean:306:2: Type mismatch
+  recordOwn_ind (Receipts.trans (Receipts.of_eq rfl rfl ?m.26) (receipts_ingest (noteProposals L [o] ds) o ds))
+    (fun U h ↦ Receipts.trans h (receipts_release U)) fun k U h ↦ Receipts.trans h (receipts_retry U k)
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            Receipts L U →
+              Receipts L
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    Receipts L (recordOwn L o ds)
+but is expected to have type
+  Receipts L (recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes :: receipts_message (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Envelopes.lean:253:8: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case isFalse.refine_1
+ep : EpbsParams
+p : Public
+L : Local ep p
+origin : Option (Wire.Object p.n)
+P : Envelope p.n
+h :
+  (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time (Message.envelope P))).node.ac.envelopes =
+    (AC.receive (params L) (eraseState L.node.ac) L.time (Message.envelope P)).envelopes
+ho :
+  (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time (Message.envelope P))).node.ac.observations =
+    (AC.receive (params L) (eraseState L.node.ac) L.time (Message.envelope P)).observations
+hn : ¬((eraseState L.node.ac).holds P ∨ P.root = (params L).genesisRoot)
+⊢ L.node.ac.observations ⊆
+    { tallies := (eraseState L.node.ac).tallies, declarations := (eraseState L.node.ac).declarations,
+        heads := (eraseState L.node.ac).heads, ptc := (eraseState L.node.ac).ptc,
+        blocks := (eraseState L.node.ac).blocks, proposalReceipts := (eraseState L.node.ac).proposalReceipts,
+        envelopes := (P, L.time) :: (eraseState L.node.ac).envelopes,
+        observations := (eraseState L.node.ac).observations, locks := (eraseState L.node.ac).locks,
+        latestConfirmed := (eraseState L.node.ac).latestConfirmed, saved := (eraseState L.node.ac).saved,
+        restartTime := (eraseState L.node.ac).restartTime, voted := (eraseState L.node.ac).voted,
+        sampledSlot := (eraseState L.node.ac).sampledSlot, mayHead := (eraseState L.node.ac).mayHead,
+        mayPtc := (eraseState L.node.ac).mayPtc, offers := (eraseState L.node.ac).offers,
+        proposerKey := (eraseState L.node.ac).proposerKey, input := (eraseState L.node.ac).input }.observations
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep :: step_heads_stamp (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockStep.lean:357:36: Application type mismatch: The argument
+  he
+has type
+  e ∈ (AC.receive sp U t (Message.observation p✝)).heads
+but is expected to have type
+  e ∈ U.heads
+in the application
+  Or.inl he
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep :: lockStep_receive (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockStep.lean:135:38: Type mismatch
+  h
+has type
+  x✝ ∈ A.heads
+but is expected to have type
+  x✝ ∈ (AC.receive sp A u (Message.observation p✝)).heads
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep :: recordOwn_of_ingest (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean:234:6: Type mismatch: After simplification, term
+  h.step
+    (LocalStep.message U none (Message.observation { slot := e.slot, root := e.root, digest := e.payload })
+      { seen := fun a a_1 ↦ nomatch a, a_1,
+        object := Or.inr (Exists.intro { slot := e.slot, root := e.root, digest := e.payload } rfl) }
+      (Origin.own d o false))
+    hU
+ has type
+  I
+    (publish U none
+      (Goldilocks.Node.onMessage U.key U.node U.time
+        (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))
+    (ℓ ++
+      (x✝² ++
+        entries U (Origin.own d o false)
+          (Goldilocks.Node.onMessage U.key U.node U.time
+            (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))))
+but is expected to have type
+  I
+    (publish U none
+      (Goldilocks.Node.onMessage U.key U.node U.time
+        (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))
+    (ℓ ++
+      (x✝² ++
+        entries U (Origin.own d o false)
+          (Goldilocks.Node.onMessage U.key U.node U.time
+            (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: SeenFrom.recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:1549:2: Invalid projection: Projections cannot be used on functions, and
+  recordOwn_ind ⟨Headers.ingest hh o ds, ingest h hh o ds (ho o (Obj.Contains.refl o)) ho hds⟩
+    (fun x h ↦ ⟨Headers.release h.left, release h.right⟩) fun k x h ↦ ⟨Headers.retry k h.left, retry k h.right h.left⟩
+has function type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            Headers U ∧ SeenFrom hash ok U →
+              Headers
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) ∧
+                SeenFrom hash ok
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    Headers (Family.recordOwn L o ds) ∧ SeenFrom hash ok (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: SeenFrom.ingest (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:1484:33: Application type mismatch: The argument
+  hP
+has type
+  ∃ t, (P, t) ∈ (AC.receive (params L) (eraseState L.node.ac) L.time (Message.observation p✝)).envelopes
+but is expected to have type
+  State.holds L.node.ac P
+in the application
+  old P hP
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: recordOwn_preserves_checked (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:1405:2: Type mismatch
+  hu
+has type
+  Q (retry (if L.atTick = true then 0 else S.pending.length) S) ∧
+    Covered B seats (retry (if L.atTick = true then 0 else S.pending.length) S)
+but is expected to have type
+  Q
+      (match Obj.msg o with
+      | Msg.data (Body.ac (Message.envelope e)) =>
+        if
+            e.signer = L.key ∧
+              authentic o (Message.envelope e) ∧
+                ∃ B u,
+                  (B, u) ∈
+                      (retry
+                              (if L.atTick = true then 0
+                              else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                              (release (ingest (noteProposals L [o] ds) o ds))).node.ac.blocks ∧
+                    e.Binds B id then
+          retry
+            (if L.atTick = true then 0
+            else
+              (publish
+                    (retry
+                      (if L.atTick = true then 0 else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                      (release (ingest (noteProposals L [o] ds) o ds)))
+                    none
+                    (Goldilocks.Node.onMessage
+                      (retry
+                          (if L.atTick = true then 0
+                          else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                          (release (ingest (noteProposals L [o] ds) o ds))).key
+                      (retry
+                          (if L.atTick = true then 0
+                          else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                          (release (ingest (noteProposals L [o] ds) o ds))).node
+                      (retry
+                          (if L.atTick = true then 0
+                          else (release (ingest (noteProposals L [o] ds) o ds)).pending.length)
+                          (release (ingest (noteProposals L [o] ds) o ds))).time
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: HeadBound.receive (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:1315:21: Type mismatch
+  h
+has type
+  HeadBound A (sp.slot t)
+but is expected to have type
+  HeadBound (AC.receive sp A t (Message.observation p✝)) (sp.slot t)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: QueueChecked.recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:757:2: Invalid projection: Projections cannot be used on functions, and
+  recordOwn_ind ⟨Headers.ingest hh o ds, ingest h hh o ds⟩ (fun x h ↦ ⟨Headers.release h.left, release h.right⟩)
+    fun k x h ↦ ⟨Headers.retry k h.left, retry k h.right h.left⟩
+has function type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            Headers U ∧ QueueChecked U →
+              Headers
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) ∧
+                QueueChecked
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    Headers (Family.recordOwn L o ds) ∧ QueueChecked (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: recordOwn_checks_suffix (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:608:2: Type mismatch
+  recordOwn_ind ?m.21 (fun U h ↦ List.IsSuffix.trans h (release_checks_suffix U)) fun k U h ↦
+    List.IsSuffix.trans h (retry_checks_suffix k U)
+has type
+  (∀ (U : Local ?m.16 p) (e : Envelope p.n),
+      Obj.msg ?m.19 = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = Local.key ?m.18 →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            L.releaseChecks <:+ U.releaseChecks →
+              L.releaseChecks <:+
+                (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))).releaseChecks) →
+    L.releaseChecks <:+ (recordOwn ?m.18 ?m.19 ?m.20).releaseChecks
+but is expected to have type
+  L.releaseChecks <:+ (recordOwn L o ds).releaseChecks
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: recordOwn_retains (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:273:2: Invalid projection: Projections cannot be used on functions, and
+  recordOwn_ind ⟨Headers.ingest h o ds, ingest_retains h o ds⟩
+    (fun U h ↦ ⟨Headers.release h.left, Retains.trans h.right (release_retains U)⟩) fun k x h ↦
+    ⟨Headers.retry k h.left, Retains.trans h.right (retry_retains k h.left)⟩
+has function type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            Headers U ∧ Retains L U →
+              Headers
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) ∧
+                Retains L
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    Headers (recordOwn L o ds) ∧ Retains L (recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: Headers.recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:268:2: Type mismatch
+  recordOwn_ind (ingest h o ds) (fun x h ↦ release h) fun k x h ↦ retry k h
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            Headers U →
+              Headers
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    Headers (Family.recordOwn L o ds)
+but is expected to have type
+  Headers (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls :: recordOwn_fgChain (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FGProjection/Calls.lean:266:2: Type mismatch
+  h12
+has type
+  FGChain (key' hn L) (fgState hn L) (ingestCalls (noteProposals L [o] ds) o ds ++ retryCalls hn k v)
+    (fgState hn (retry k v))
+but is expected to have type
+  FGChain (key' hn L) (fgState hn L) (recordOwnCalls hn L o ds) (fgState hn (recordOwn L o ds))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OwnEmission :: eOut_recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OwnEmission.lean:435:2: Type mismatch
+  recordOwn_ind
+    (EOut.trans (EOut.of_eq rfl (fun x h ↦ h) rfl rfl fun x h ↦ h) (eOut_ingest (noteProposals L [o] ds) o ds))
+    (fun U h ↦ EOut.trans h (eOut_release U)) fun k U h ↦ EOut.trans h (eOut_retry k U)
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            EOut L U [] →
+              EOut L
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))
+                []) →
+    EOut L (recordOwn L o ds) []
+but is expected to have type
+  EOut L (recordOwn L o ds) []
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OwnEmission :: receive_heads (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OwnEmission.lean:44:34: Application type mismatch: The argument
+  he
+has type
+  e ∈ (AC.receive sp A t (Message.observation p✝)).heads
+but is expected to have type
+  e ∈ A.heads
+in the application
+  Or.inl he
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep :: logStep_next (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LogStep.lean:259:4: Fields missing: `sample`
+
+Hint: Add missing fields:
+  
+  ̲ ̲ ̲ ̲ ̲ ̲ ̲s̲a̲m̲p̲l̲e̲ ̲:̲=̲ ̲_̲
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep :: recordOwnLog_first (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LogStep.lean:114:2: Type mismatch
+  recordOwnLog_ind
+    (Exists.intro []
+      ⟨Eq.symm (List.append_nil (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2),
+        List.forall_mem_nil fun e ↦
+          ∀ (d' : Option Duty) (o' : Object p.n) (b : Bool), e.origin = Origin.own d' o' b → d' = d ∧ b = false⟩)
+    (fun x x_1 h ↦ h) fun k U x x_1 ↦
+    match x_1 with
+    | Exists.intro rest ⟨h, hr⟩ =>
+      Exists.intro (rest ++ (retryLog k U).2)
+        ⟨?m.121, List.forall_mem_append.mpr ⟨hr, fun e he x_2 x_3 x_4 ho ↦ ?m.136⟩⟩
+has type
+  (∀ (U : Local ep p) (ℓ : List (LogEntry (params L))) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ rest,
+              ℓ = (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2 ++ rest ∧
+                ∀ e ∈ rest,
+                  ∀ (d' : Option Duty) (o' : Object p.n) (b : Bool),
+                    e.origin = Origin.own d' o' b → d' = d ∧ b = false) →
+            have r :=
+              Goldilocks.Node.onMessage U.key U.node U.time
+                (Message.observation { slot := e.slot, root := e.root, digest := e.payload });
+            ∃ rest,
+              ℓ ++ entries U (Origin.own d o false) r =
+                  (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2 ++ rest ∧
+                ∀ e ∈ rest,
+                  ∀ (d' : Option Duty) (o' : Object p.n) (b : Bool),
+                    e.origin = Origin.own d' o' b → d' = d ∧ b = false) →
+    ∃ rest,
+      (recordOwnLog L o ds d).2 = (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2 ++ rest ∧
+        ∀ e ∈ rest,
+          ∀ (d' : Option Duty) (o' : Object p.n) (b : Bool), e.origin = Origin.own d' o' b → d' = d ∧ b = false
+but is expected to have type
+  ∃ rest,
+    (recordOwnLog L o ds d).2 = (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2 ++ rest ∧
+      ∀ e ∈ rest, ∀ (d' : Option Duty) (o' : Object p.n) (b : Bool), e.origin = Origin.own d' o' b → d' = d ∧ b = false
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep :: callEntry_step (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LogStep.lean:71:4: unsolved goals
+case message.inr
+ep : EpbsParams
+p : Model.Public
+Ok : Object p.n → List (Item p.n × ℕ) → Prop
+T : Time → Prop
+D : Duty → Prop
+L : Local ep p
+ht : T L.time
+o : Option (Object p.n)
+m : Message p.n
+h : Source Ok L o m
+g : Origin p.n
+h✝ : ∃ x, m = Message.observation x
+⊢ ∀ e ∈ entries L g (Goldilocks.Node.onMessage L.key L.node L.time m), CallEntry T D e
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgPublish :: said_inv (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgPublish.lean:324:25: unsolved goals
+case refine_2.message.inr
+ep : EpbsParams
+p : Model.Public
+S : List (Object p.n)
+P : Object p.n → Prop
+L₀ L : Local ep p
+x✝ : List (LogEntry (params L₀))
+h✝¹ : MI S L ∧ Grows L₀ L ∧ ∀ e ∈ x✝, ∀ (m : Message (params L₀).n), Networked m → EmitAdmit e m → Said P L m
+e : LogEntry (params L₀)
+m : Message (params L₀).n
+hn : Networked m
+hea : EmitAdmit e m
+o : Option (Object p.n)
+m' : Message p.n
+h : Source (fun o x ↦ InCl S o ∧ (P o ∨ ∃ i, Model.Obj.msg o = Model.Msg.item i)) L o m'
+g : Origin p.n
+hg : Grows L (publish L o (Goldilocks.Node.onMessage L.key L.node L.time m'))
+he✝ : e ∈ x✝ ++ entries L g (Goldilocks.Node.onMessage L.key L.node L.time m')
+he : e ∈ entries L g (Goldilocks.Node.onMessage L.key L.node L.time m')
+h✝ : ∃ x, m' = Message.observation x
+⊢ Said P (publish L o (Goldilocks.Node.onMessage L.key L.node L.time m')) m
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun :: invG_inv (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LockRun.lean:445:28: unsolved goals
+case refine_1.message.inr
+ep : EpbsParams
+p : Public
+ok : Object p.n → Prop
+G : Time → Prop
+Q : Local ep p → Prop
+H : NodeStepOn ok G Q
+L : Local ep p
+hG : G L.time
+h : Inv0 Q L
+hs : ∀ o ∈ L.seen, ok o
+origin : Option (Object p.n)
+m : Message p.n
+hm : Source (fun o x ↦ ∀ x ∈ Obj.parts o, ok x) L origin m
+g✝ : Origin p.n
+h✝ : ∃ x, m = Message.observation x
+⊢ Inv0 Q (publish L origin (Node.onMessage L.key L.node L.time m))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried :: CQ.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/OwnCarried.lean:499:2: Type mismatch
+  recordOwn_ind (ingest (noteProposals h [c] ds) c ds) (fun x h ↦ release h) fun k_1 x h ↦ retry h k_1
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Obj.msg c = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            CQ k sH sP C F U →
+              CQ k sH sP C F
+                (Family.publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    CQ k sH sP C F (Family.recordOwn L c ds)
+but is expected to have type
+  CQ k sH sP C F (Family.recordOwn L c ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried :: BareMsg.unique (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/OwnCarried.lean:91:32: Invalid field `elim`: The environment does not contain `True.elim`, so it is not possible to project the field `elim` from an expression
+  h2
+of type `True`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_receipts (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1436:2: Type mismatch
+  recordOwn_ind (ingest_receipts (noteProposals L [o] ds) o ds) (fun U h ↦ Eq.trans (release_receipts U) h) fun k U h ↦
+    Eq.trans (retry_receipts U k) h
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            U.node.ac.proposalReceipts = (noteProposals L [o] ds).node.ac.proposalReceipts →
+              (publish U none
+                        (Goldilocks.Node.onMessage U.key U.node U.time
+                          (Message.observation
+                            { slot := e.slot, root := e.root, digest := e.payload }))).node.ac.proposalReceipts =
+                (noteProposals L [o] ds).node.ac.proposalReceipts) →
+    (recordOwn L o ds).node.ac.proposalReceipts = (noteProposals L [o] ds).node.ac.proposalReceipts
+but is expected to have type
+  (recordOwn L o ds).node.ac.proposalReceipts = (noteProposals L [o] ds).node.ac.proposalReceipts
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: LocallyBacked.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1334:2: Type mismatch
+  recordOwn_ind (ingest h o ds) (fun x h ↦ release h) fun k x h ↦ retry h k
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            LocallyBacked U →
+              LocallyBacked
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    LocallyBacked (Family.recordOwn L o ds)
+but is expected to have type
+  LocallyBacked (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: LocallyBacked.onMessage (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1251:6: Type mismatch
+  hQ
+has type
+  PoolBacked L.node.ac Q
+but is expected to have type
+  PoolBacked
+    (if ∃ u, (o, u) ∈ (eraseState L.node.ac).observations then eraseState L.node.ac
+    else
+      { tallies := (eraseState L.node.ac).tallies, declarations := (eraseState L.node.ac).declarations,
+        heads := (eraseState L.node.ac).heads, ptc := (eraseState L.node.ac).ptc,
+        blocks := (eraseState L.node.ac).blocks, proposalReceipts := (eraseState L.node.ac).proposalReceipts,
+        envelopes := (eraseState L.node.ac).envelopes,
+        observations := (o, L.time) :: (eraseState L.node.ac).observations, locks := (eraseState L.node.ac).locks,
+        latestConfirmed := (eraseState L.node.ac).latestConfirmed, saved := (eraseState L.node.ac).saved,
+        restartTime := (eraseState L.node.ac).restartTime, voted := (eraseState L.node.ac).voted,
+        sampledSlot := (eraseState L.node.ac).sampledSlot, mayHead := (eraseState L.node.ac).mayHead,
+        mayPtc := (eraseState L.node.ac).mayPtc, offers := (eraseState L.node.ac).offers,
+        proposerKey := (eraseState L.node.ac).proposerKey, input := (eraseState L.node.ac).input })
+    Q
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_holds_envelope (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1145:2: Type mismatch
+  recordOwn_ind hw (fun U h ↦ Exists.intro (Exists.choose h) (Eq.symm (release_envelopes U) ▸ Exists.choose_spec h))
+    fun x x_1 h ↦ Exists.intro (Exists.choose h) (retry_envelopes_subset x_1 x (Exists.choose_spec h))
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            State.holds U.node.ac E →
+              State.holds
+                (publish U none
+                      (Goldilocks.Node.onMessage U.key U.node U.time
+                        (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))).node.ac
+                E) →
+    State.holds (recordOwn L o ds).node.ac E
+but is expected to have type
+  State.holds (recordOwn L o ds).node.ac E
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: SeenEnvelopes.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1124:2: Type mismatch
+  recordOwn_ind (ingest h o ds) (fun x h ↦ release h) fun k x h ↦ retry h k
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            SeenEnvelopes U →
+              SeenEnvelopes
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    SeenEnvelopes (Family.recordOwn L o ds)
+but is expected to have type
+  SeenEnvelopes (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: DeferredItems.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:974:2: Type mismatch
+  recordOwn_ind (ingest h o ds) (fun x h ↦ release h) fun k x h ↦ retry h k
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            DeferredItems U →
+              DeferredItems
+                (Family.publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    DeferredItems (Family.recordOwn L o ds)
+but is expected to have type
+  DeferredItems (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_inbox (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:926:2: Type mismatch
+  recordOwn_ind (ingest_inbox (noteProposals L [o] ds) o ds) (fun U h ↦ Eq.trans (release_inbox U) h) fun k U h ↦
+    Eq.trans (retry_inbox U k) h
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            U.inbox = L.inbox →
+              (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))).inbox =
+                L.inbox) →
+    (recordOwn L o ds).inbox = L.inbox
+but is expected to have type
+  (recordOwn L o ds).inbox = L.inbox
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: RelayFrom.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:876:2: Type mismatch
+  recordOwn_ind (ingest h o ds ho) (fun x h ↦ release h) fun k x h ↦ retry h k
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            RelayFrom S U →
+              RelayFrom S
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    RelayFrom S (Family.recordOwn L o ds)
+but is expected to have type
+  RelayFrom S (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_restartTime (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:605:2: Type mismatch
+  recordOwn_ind (ingest_restartTime (noteProposals L [o] ds) o ds) (fun U h ↦ Eq.trans (release_restartTime U) h)
+    fun k U h ↦ Eq.trans (retry_restartTime U k) h
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            restartStamp U = restartStamp L →
+              restartStamp
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) =
+                restartStamp L) →
+    restartStamp (recordOwn L o ds) = restartStamp L
+but is expected to have type
+  (recordOwn L o ds).node.ac.restartTime = L.node.ac.restartTime
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: BlockCorrespondence.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:431:2: Type mismatch
+  recordOwn_ind (ingest h o ds) (fun x h ↦ release h) fun k x h ↦ retry h k
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            BlockCorrespondence U →
+              BlockCorrespondence
+                (publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    BlockCorrespondence (Family.recordOwn L o ds)
+but is expected to have type
+  BlockCorrespondence (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog :: itemSteps (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/ItemLog.lean:328:47: Fields missing: `sample`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog :: dsSteps (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/ItemLog.lean:308:68: Fields missing: `sample`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun :: recordOwn_blocked (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/PendingRun.lean:503:2: Type mismatch
+  hr ?m.38
+has type
+  PendingBlocked (retry (if L.atTick = true then 0 else (Local.pending ?m.38).length) ?m.38)
+but is expected to have type
+  PendingBlocked (recordOwn L o ds)
+
+Note: The following definitions were not unfolded because their definition is not exposed:
+  PendingBlocked ↦ 6
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun :: OutEnv.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/PendingRun.lean:411:2: Type mismatch
+  recordOwn_ind (ingest (of_eq h rfl rfl) o ds) (fun x h ↦ release h) fun k x h ↦ retry k h
+has type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            OutEnv U →
+              OutEnv
+                (Family.publish U none
+                  (Goldilocks.Node.onMessage U.key U.node U.time
+                    (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    OutEnv (Family.recordOwn L o ds)
+but is expected to have type
+  OutEnv (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun :: receive_frame (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/PendingRun.lean:185:6: No goals to be solved
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput :: CastAppend.recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean:1229:8: Invalid projection: Projections cannot be used on functions, and
+  recordOwn_ind
+    ⟨trans (params L) hbase (ingest (noteProposals L [o] ds) o ds hr fun a h1 h2 ↦ Or.inr (hown a h1 h2)),
+      ⟨ingest_time (noteProposals L [o] ds) o ds, Corr.ingest hr o ds⟩⟩
+    (fun U h ↦
+      ⟨trans (params L) h.left (h.right.left ▸ release U),
+        ⟨Eq.trans (release_time U) h.right.left, Corr.release h.right.right⟩⟩)
+    fun k U h ↦
+    ⟨trans (params L) h.left (h.right.left ▸ (retry U k h.right.right).left),
+      ⟨Eq.trans (retry U k h.right.right).right h.right.left, Corr.retry h.right.right k⟩⟩
+has function type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            CastAppend (params L) M L.node.ac U.node.ac L.time ∧ U.time = L.time ∧ Corr U →
+              CastAppend (params L) M L.node.ac
+                  (publish U none
+                        (Goldilocks.Node.onMessage U.key U.node U.time
+                          (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))).node.ac
+                  L.time ∧
+                (publish U none
+                        (Goldilocks.Node.onMessage U.key U.node U.time
+                          (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))).time =
+                    L.time ∧
+                  Corr
+                    (publish U none
+                      (Goldilocks.Node.onMessage U.key U.node U.time
+                        (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))) →
+    CastAppend (params L) M L.node.ac (Family.recordOwn L o ds).node.ac L.time ∧
+      (Family.recordOwn L o ds).time = L.time ∧ Corr (Family.recordOwn L o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput :: receive_payload (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean:446:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case envelope.isFalse
+sp : Goldilocks.AC.ACParams
+A : State sp.n
+t : Time
+p✝ : Envelope sp.n
+h✝ : ¬(A.holds p✝ ∨ p✝.root = sp.genesisRoot)
+⊢ A.observations ⊆
+    { tallies := A.tallies, declarations := A.declarations, heads := A.heads, ptc := A.ptc, blocks := A.blocks,
+        proposalReceipts := A.proposalReceipts, envelopes := (p✝, t) :: A.envelopes, observations := A.observations,
+        locks := A.locks, latestConfirmed := A.latestConfirmed, saved := A.saved, restartTime := A.restartTime,
+        voted := A.voted, sampledSlot := A.sampledSlot, mayHead := A.mayHead, mayPtc := A.mayPtc, offers := A.offers,
+        proposerKey := A.proposerKey, input := A.input }.observations
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead :: headsLe_receive (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LockSlotRead.lean:74:21: Type mismatch
+  h
+has type
+  HeadsLe c A
+but is expected to have type
+  HeadsLe c (receive sp A t (Message.observation p✝))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledStep :: recordOwn_step (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledStep.lean:670:9: Invalid projection: Projections cannot be used on functions, and
+  recordOwn_ind ⟨hI₁, ⟨hh₁, ⟨Mono.trans hR.left hm₁, fun hg ↦ hg₁ (hR.right hg)⟩⟩⟩ ?m.228 ?m.229
+has function type
+  (∀ (U : Local ep p) (e : Envelope p.n),
+      Model.Obj.msg o = Model.Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) →
+            InvG (fun x ↦ True) G Q U ∧ Headers U ∧ Mono L U ∧ (Good L → Good U) →
+              InvG (fun x ↦ True) G Q
+                  (publish U none
+                    (Goldilocks.Node.onMessage U.key U.node U.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) ∧
+                Headers
+                    (publish U none
+                      (Goldilocks.Node.onMessage U.key U.node U.time
+                        (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) ∧
+                  Mono L
+                      (publish U none
+                        (Goldilocks.Node.onMessage U.key U.node U.time
+                          (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))) ∧
+                    (Good L →
+                      Good
+                        (publish U none
+                          (Goldilocks.Node.onMessage U.key U.node U.time
+                            (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))))) →
+    InvG (fun x ↦ True) G Q (recordOwn L o ds) ∧
+      Headers (recordOwn L o ds) ∧ Mono L (recordOwn L o ds) ∧ (Good L → Good (recordOwn L o ds))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: HeadFrame.recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:2450:2: Type mismatch
+  CallLog.recordOwnLog_ind
+    (pre rfl rfl (ingest (noteProposals L [o] ds) o ds (Origin.own d o true)) ?m.39 ?m.40 ?m.41 ?m.42 ?m.43 ?m.44 ?m.45
+      ?m.46 ?m.47)
+    (fun U x h ↦ ?m.51) fun k U x h ↦ append h (retry k U)
+has type
+  (∀ (U : Local ep p) (ℓ : List (LogEntry (params L))) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          HeadFrame t L U ℓ →
+            have r :=
+              Goldilocks.Node.onMessage U.key U.node U.time
+                (Message.observation { slot := e.slot, root := e.root, digest := e.payload });
+            HeadFrame t L (publish U none r) (ℓ ++ CallLog.entries U (Origin.own d o false) r)) →
+    HeadFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2
+but is expected to have type
+  HeadFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: receive_new (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:282:37: Application type mismatch: The argument
+  hn
+has type
+  x ∉ A.heads
+but is expected to have type
+  x ∉ (receive sp A t (Message.observation p✝)).heads
+in the application
+  absurd hx hn
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: headStep_receive (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:118:42: Application type mismatch: The argument
+  rfl
+has type
+  ?m.245 = ?m.245
+but is expected to have type
+  (receive sp A t (Message.observation p✝)).heads = A.heads
+in the application
+  HeadStep.of_eq rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WrapLog :: wrapSteps (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/WrapLog.lean:263:44: Fields missing: `sample`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledRecord :: final_record (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledRecord.lean:381:9: Application type mismatch: The argument
+  h1
+has type
+  W.outbox = L.outbox
+but is expected to have type
+  (match Model.Obj.msg o with
+      | Model.Msg.data (Body.ac (Message.envelope e)) =>
+        if e.signer = L.key ∧ authentic o (Message.envelope e) ∧ ∃ B u, (B, u) ∈ W.node.ac.blocks ∧ e.Binds B id then
+          retry
+            (if L.atTick = true then 0
+            else
+              (publish W none
+                    (Goldilocks.Node.onMessage W.key W.node W.time
+                      (Message.observation { slot := e.slot, root := e.root, digest := e.payload }))).pending.length)
+            (publish W none
+              (Goldilocks.Node.onMessage W.key W.node W.time
+                (Message.observation { slot := e.slot, root := e.root, digest := e.payload })))
+        else W
+      | x => W).outbox =
+    L.outbox
+in the application
+  And.intro h1
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledRecord :: receive_envelope_fields (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledRecord.lean:190:2: No goals to be solved
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame :: PtcFrame.recordOwn (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayFrame.lean:642:2: Type mismatch
+  CallLog.recordOwnLog_ind (pre rfl rfl (ingest (noteProposals L [o] ds) o ds (Origin.own d o true)))
+    (fun U x h ↦ ?m.42) fun k U x h ↦ append h (retry k U)
+has type
+  (∀ (U : Local ep p) (ℓ : List (LogEntry (params L))) (e : Envelope p.n),
+      Obj.msg o = Msg.data (Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          PtcFrame t L U ℓ →
+            have r :=
+              Goldilocks.Node.onMessage U.key U.node U.time
+                (Message.observation { slot := e.slot, root := e.root, digest := e.payload });
+            PtcFrame t L (publish U none r) (ℓ ++ CallLog.entries U (Origin.own d o false) r)) →
+    PtcFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2
+but is expected to have type
+  PtcFrame t L (CallLog.recordOwnLog L o ds d).1 (CallLog.recordOwnLog L o ds d).2
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame :: receive_more (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayFrame.lean:226:11: Application type mismatch: The argument
+  id
+has type
+  ?m.839 → ?m.839
+but is expected to have type
+  PtcNodup A → PtcNodup (receive sp A t (Message.observation p✝))
+in the application
+  And.intro id
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame :: receive_ptc (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayFrame.lean:68:23: Type mismatch
+  hx
+has type
+  x ∈ A.ptc
+but is expected to have type
+  x ∈ (receive sp A t (Message.observation p✝)).ptc
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked :: offersOk_inv (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/OffersBacked.lean:186:21: unsolved goals
+case message.inr
+ep : EpbsParams
+p : Model.Public
+L : Local ep p
+h : OffersOk L
+o : Option (Object p.n)
+m : Message p.n
+h' : Source AnyObj L o m
+g✝ : Origin p.n
+h✝ : ∃ x, m = Message.observation x
+⊢ OffersOk (publish L o (Goldilocks.Node.onMessage L.key L.node L.time m))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TickHeadCalls :: headOwn_inv (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/TickHeadCalls.lean:73:24: unsolved goals
+case refine_2.message.inr
+ep : EpbsParams
+p : Model.Public
+k : Fin p.n
+L₀ L : Local ep p
+x✝ : List (LogEntry (params L₀))
+h✝¹ : (PendItems L ∧ L.inbox = []) ∧ HeadOwn k x✝
+o : Option (Object p.n)
+m : Message p.n
+h : Source (fun o x ↦ (∃ i, Model.Obj.msg o = Model.Msg.item i) ∨ OwnSigned k o) L o m
+g : Origin p.n
+h✝ : ∃ x, m = Message.observation x
+⊢ ∀ x ∈ entries L g (Goldilocks.Node.onMessage L.key L.node L.time m),
+    ∀ (ℓ : Goldilocks.ACLabel (epbsAC (params L₀))) (b : HeadVote (params L₀).n),
+      x.cut = Goldilocks.Cut.ac ℓ → ℓ.call = Goldilocks.ACInterface.Call.message (Message.head b) → b.signer = k
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady :: env_step_stamp (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/SplitReady.lean:151:36: Application type mismatch: The argument
+  hx
+has type
+  x ∈ (AC.receive sp (eraseState A) t (Message.observation p✝)).envelopes
+but is expected to have type
+  x ∈ A.envelopes
+in the application
+  Or.inl hx
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant :: FrameTrace.own (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean:2638:2: Type mismatch
+  recordOwnLog_ind (ingest (noteProposals L [o] ds) o ds (Origin.own d o true)) (fun U x h ↦ ?m.32) fun k U x h ↦
+    append h (retry k U)
+has type
+  (∀ (U : Local ep pub) (ℓ : List (LogEntry (params L))) (e : Envelope pub.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          FrameTrace L U ℓ →
+            have r :=
+              Goldilocks.Node.onMessage U.key U.node U.time
+                (Message.observation { slot := e.slot, root := e.root, digest := e.payload });
+            FrameTrace L (publish U none r) (ℓ ++ entries U (Origin.own d o false) r)) →
+    FrameTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2
+but is expected to have type
+  FrameTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant :: RestartTrace.own (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean:985:2: Type mismatch
+  recordOwnLog_ind (ingest (noteProposals L [o] ds) o ds (Origin.own ?m.19 o true)) (fun U x h ↦ ?m.32) fun k U x h ↦
+    trans h (retry k U)
+has type
+  (∀ (U : Local ep pub) (ℓ : List (LogEntry (params L))) (e : Envelope pub.n),
+      Model.Obj.msg o = Model.Msg.data (Wire.Body.ac (Message.envelope e)) →
+        e.signer = L.key →
+          RestartTrace L U ℓ →
+            have r :=
+              Goldilocks.Node.onMessage U.key U.node U.time
+                (Message.observation { slot := e.slot, root := e.root, digest := e.payload });
+            RestartTrace L (publish U none r) (ℓ ++ entries U (Origin.own ?m.19 o false) r)) →
+    RestartTrace L (recordOwnLog L o ds ?m.19).1 (recordOwnLog L o ds ?m.19).2
+but is expected to have type
+  RestartTrace L (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2
+

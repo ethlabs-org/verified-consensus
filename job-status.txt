@@ -1,0 +1,35 @@
+guard: A -154989 MiB, footprint 5455 MiB (cache 2311, outputs 8, runs 7, worktree 3130; 26 job windows), high-water 5455 MiB, free 454449831936 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:03:47 effective footprint limit F 6656 MiB confirmed
+16:03:47 inputs ok: parent 1e0b56edd94bc091234a237c6146d260b0343991, changes 1fb07cdc9c78329a8a24fdeb8c996028666b2a43 d535b3ef462bf915288a249b401157a9772733e5
+16:03:47 steps59: parent checked out
+guard: A -154989 MiB, footprint 5455 MiB (cache 2311, outputs 8, runs 7, worktree 3130; 26 job windows), high-water 5455 MiB, free 454449823744 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:03:49 gate-steps59 started, timeout pid 3324248 (timeout 3379 /usr/bin/time -v -o /srv/runs/fradamt/decoupled), time limit 3379s
+16:04:19 gate-steps59 exit 0
+guard: A -154989 MiB, footprint 5455 MiB (cache 2311, outputs 8, runs 7, worktree 3130; 26 job windows), high-water 5455 MiB, free 454449668096 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:04:20 steps59: census limit 2700s
+16:04:20 steps59: change checked out, clean
+guard: A -154986 MiB, footprint 5455 MiB (cache 2311, outputs 8, runs 7, worktree 3130; 26 job windows), high-water 5455 MiB, free 454446878720 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:04:22 census-steps59 started, timeout pid 3324806 (timeout 3346 /usr/bin/time -v -o /srv/runs/fradamt/decoupled), time limit 3346s
+16:09:57 census-steps59 exit 0
+guard: A -154776 MiB, footprint 5638 MiB (cache 2723, outputs 8, runs 7, worktree 2901; 26 job windows), high-water 5638 MiB, free 454226939904 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:09:59 saved 28 edited files to restore-steps59.diff
+16:09:59 restored 1e0b56edd94bc091234a237c6146d260b0343991, clean
+guard: A -154776 MiB, footprint 5639 MiB (cache 2723, outputs 8, runs 7, worktree 2901; 26 job windows), high-water 5639 MiB, free 454226817024 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:10:02 restore check steps59: exit 0, compiled 0
+16:10:02 stepsaae5: parent checked out
+guard: A -155166 MiB, footprint 5569 MiB (cache 2723, outputs 8, runs 7, worktree 2831; 26 job windows), high-water 5639 MiB, free 454635888640 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:10:03 gate-stepsaae5 started, timeout pid 3341681 (timeout 3004 /usr/bin/time -v -o /srv/runs/fradamt/decoupled), time limit 3004s
+16:10:33 gate-stepsaae5 exit 0
+guard: A -155166 MiB, footprint 5569 MiB (cache 2723, outputs 8, runs 7, worktree 2831; 26 job windows), high-water 5639 MiB, free 454635855872 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:10:35 stepsaae5: census limit 2700s
+16:10:35 stepsaae5: change checked out, clean
+guard: A -155166 MiB, footprint 5569 MiB (cache 2723, outputs 8, runs 7, worktree 2831; 26 job windows), high-water 5639 MiB, free 454635839488 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:10:36 census-stepsaae5 started, timeout pid 3342153 (timeout 2971 /usr/bin/time -v -o /srv/runs/fradamt/decoupled), time limit 2971s
+16:16:07 census-stepsaae5 exit 0
+guard: A -154364 MiB, footprint 6044 MiB (cache 2869, outputs 8, runs 7, worktree 3159; 26 job windows), high-water 6044 MiB, free 453794750464 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:16:08 saved 27 edited files to restore-stepsaae5.diff
+16:16:08 restored 1e0b56edd94bc091234a237c6146d260b0343991, clean
+guard: A -154364 MiB, footprint 6044 MiB (cache 2869, outputs 8, runs 7, worktree 3159; 26 job windows), high-water 6044 MiB, free 453794693120 B (limits A 5120 MiB, F 6656 MiB, floor 306016419840 B = 285 GiB)
+16:16:11 restore check stepsaae5: exit 0, compiled 0
+16:16:13 final guard exit 0
+16:16:13 replay exit 0

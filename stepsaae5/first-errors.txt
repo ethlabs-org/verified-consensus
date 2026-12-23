@@ -1,0 +1,414 @@
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields :: recordOwn_of_atTick (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean:381:2: `simp` made no progress
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot :: recordOwn_of_forwarding (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FutureSlot.lean:45:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ingest ?m.33 o ds
+in the target expression
+  process L o ds =
+    retry (if L.atTick = true then 0 else (release (noteProposals L [o] ds)).pending.length)
+      (release (noteProposals L [o] ds))
+
+ep : EpbsParams
+p : Model.Public
+L : Local ep p
+o : Wire.Object p.n
+hw : Wire.Forwarding o
+ds : List (Wire.Item p.n × ℕ)
+⊢ process L o ds =
+    retry (if L.atTick = true then 0 else (release (noteProposals L [o] ds)).pending.length)
+      (release (noteProposals L [o] ds))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapStep :: WQ.recordOwn (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WrapStep.lean:267:21: Application type mismatch: The argument
+  hc
+has type
+  InCl S c
+but is expected to have type
+  ∀ x ∈ Obj.parts c, InCl S x
+in the application
+  LocalInv.recordOwn wq_inv.toLocalInv h hc
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes :: receipts_recordOwn (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Envelopes.lean:308:18: Invalid field `trans`: The environment does not contain `Consensus.Model.Obj.trans`, so it is not possible to project the field `trans` from an expression
+  h
+of type
+  Obj p.n Role (Wire.Item p.n) (Wire.Body p.n)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OwnEmission :: eOut_recordOwn (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OwnEmission.lean:438:18: Invalid field `trans`: The environment does not contain `Consensus.Model.Obj.trans`, so it is not possible to project the field `trans` from an expression
+  h
+of type
+  Model.Obj p.n Role (Wire.Item p.n) (Wire.Body p.n)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep :: recordOwnLog_first (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LogStep.lean:118:9: Application type mismatch: The argument
+  Eq.symm (List.append_nil ?m.92)
+has type
+  ?m.92 = ?m.92 ++ []
+but is expected to have type
+  [] = (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2 ++ []
+in the application
+  And.intro (Eq.symm (List.append_nil ?m.92))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held :: held_recordOwn (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Provenance/Held.lean:131:23: Application type mismatch: The argument
+  ho
+has type
+  AllParts ok o
+but is expected to have type
+  ∀ x ∈ Model.Obj.parts o, AllParts ok x
+in the application
+  LocalInv.recordOwn held_inv.toLocalInv h ho
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeenKnown :: known_recordOwn (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/SeenKnown.lean:44:24: Application type mismatch: The argument
+  ho
+has type
+  S o
+but is expected to have type
+  ∀ x ∈ Obj.parts o, S x
+in the application
+  LocalInv.recordOwn known_inv.toLocalInv h ho
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service :: samples_recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Service.lean:29:30: Application type mismatch: The argument
+  trivial
+has type
+  True
+but is expected to have type
+  ∀ x ∈ Obj.parts ?m.42, AnyObj x ?m.43
+in the application
+  LocalInv.recordOwn (NodeInv.toDuty (samples_inv L.key L.node.ac.observations)).toLocalInv
+    ⟨rfl, List.Subset.refl L.node.ac.observations⟩ trivial
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: SeenFrom.recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:1553:16: Invalid `⟨...⟩` notation: The expected type
+  h ∈ Obj.parts ?m.34 →
+    Headers x✝ ∧ SeenFrom hash ok x✝ → Headers (Family.ingest x✝ h ?m.35) ∧ SeenFrom hash ok (Family.ingest x✝ h ?m.35)
+is not an inductive type
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: recordOwn_preserves_checked (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:1404:2: `dsimp` made no progress
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: QueueChecked.recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:760:16: Invalid `⟨...⟩` notation: The expected type
+  h ∈ Obj.parts ?m.17 →
+    Headers x✝ ∧ QueueChecked x✝ → Headers (Family.ingest x✝ h ?m.18) ∧ QueueChecked (Family.ingest x✝ h ?m.18)
+is not an inductive type
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: recordOwn_checks_suffix (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:609:5: invalid `▸` notation, the equality
+  Eq.symm (ingest_checks ?m.35 o ds).left
+has type 
+  Local.releaseChecks ?m.35 = (ingest ?m.35 o ds).releaseChecks
+but neither side of the equality is mentioned in the type
+  ?m.42 <:+ ?m.42
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: recordOwn_retains (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:276:16: Invalid `⟨...⟩` notation: The expected type
+  h ∈ Obj.parts ?m.15 → Headers U ∧ Retains L U → Headers (ingest U h ?m.16) ∧ Retains L (ingest U h ?m.16)
+is not an inductive type
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease :: Headers.recordOwn (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean:269:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Obj (Public.n ?m.8) Role (Item (Public.n ?m.8)) (Body (Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls :: recordOwn_fgChain (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FGProjection/Calls.lean:266:2: Type mismatch
+  h12
+has type
+  FGChain (key' hn L) (fgState hn L) (ingestCalls (noteProposals L [o] ds) o ds ++ retryCalls hn k v)
+    (fgState hn (retry k v))
+but is expected to have type
+  FGChain (key' hn L) (fgState hn L) (recordOwnCalls hn L o ds) (fgState hn (recordOwn L o ds))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgPublish :: recordOwnLog_pub (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgPublish.lean:540:62: Invalid `⟨...⟩` notation: The expected type
+  ∀ x ∈ Model.Obj.parts c, InCl S x ∧ (x = c ∨ ∃ i, x.msg = Model.Msg.item i)
+is not an inductive type
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun :: invRecordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LockRun.lean:508:70: Application type mismatch: The argument
+  hp
+has type
+  ∀ x ∈ Obj.parts o, ok x
+but is expected to have type
+  ∀ x ∈ Obj.parts o, ∀ x_1 ∈ x.parts, ok x_1
+in the application
+  LocalInv.recordOwn (invG_inv H) h hp
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_receipts (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1438:4: Application type mismatch: The argument
+  ingest_receipts ?m.43 o ds
+has type
+  (ingest ?m.43 o ds).node.ac.proposalReceipts = (Local.node ?m.43).ac.proposalReceipts
+but is expected to have type
+  (noteProposals ?m.38 (Model.Obj.parts ?m.39) ?m.40).node.ac.proposalReceipts =
+    (noteProposals L [o] ds).node.ac.proposalReceipts
+in the application
+  recordOwn_ind (ingest_receipts ?m.43 o ds)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: LocallyBacked.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1335:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Model.Obj (Model.Public.n ?m.8) Role (Wire.Item (Model.Public.n ?m.8)) (Wire.Body (Model.Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_holds_envelope (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1146:16: Invalid `⟨...⟩` notation: The expected type
+  h ∈ Model.Obj.parts ?m.316 → State.holds U.node.ac E → State.holds (ingest U h ?m.317).node.ac E
+is not an inductive type
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: SeenEnvelopes.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:1125:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Model.Obj (Model.Public.n ?m.8) Role (Wire.Item (Model.Public.n ?m.8)) (Wire.Body (Model.Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: DeferredItems.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:975:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Model.Obj (Model.Public.n ?m.8) Role (Wire.Item (Model.Public.n ?m.8)) (Wire.Body (Model.Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_inbox (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:928:40: Application type mismatch: The argument
+  h
+has type
+  Model.Obj p.n Role (Wire.Item p.n) (Wire.Body p.n)
+of sort `Type` but is expected to have type
+  U.inbox = ?m.34
+of sort `Prop` in the application
+  Eq.trans (release_inbox U) h
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: RelayFrom.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:877:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Model.Obj (Model.Public.n ?m.8) Role (Wire.Item (Model.Public.n ?m.8)) (Wire.Body (Model.Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: recordOwn_restartTime (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:607:46: Application type mismatch: The argument
+  h
+has type
+  Model.Obj p.n Role (Wire.Item p.n) (Wire.Body p.n)
+of sort `Type` but is expected to have type
+  restartStamp U = ?m.38
+of sort `Prop` in the application
+  Eq.trans (release_restartTime U) h
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: BlockCorrespondence.recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:432:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Model.Obj (Model.Public.n ?m.8) Role (Wire.Item (Model.Public.n ?m.8)) (Wire.Body (Model.Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked :: mem_seen_recordOwn (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FGProjection/Blocked.lean:115:2: Unknown identifier `seen_recordOwn_of_ingest`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput :: CastAppend.recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean:1231:19: Application type mismatch: The argument
+  ingest (noteProposals L [o] ds) o ds hr fun a h1 h2 ↦ Or.inr (hown a h1 h2)
+has type
+  CastAppend (params (noteProposals L [o] ds)) ?m.145 (noteProposals L [o] ds).node.ac
+    (Family.ingest (noteProposals L [o] ds) o ds).node.ac (noteProposals L [o] ds).time
+but is expected to have type
+  CastAppend (params L) M (noteProposals L [o] ds).node.ac
+    (noteProposals (Family.ingest L o ds) (Model.Obj.parts ?m.133) ?m.134).node.ac L.time
+in the application
+  trans (params L) hbase (ingest (noteProposals L [o] ds) o ds hr fun a h1 h2 ↦ Or.inr (hown a h1 h2))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried :: mem_seen_recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/OwnCarried.lean:660:2: Unknown identifier `seen_recordOwn_of_ingest`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried :: CQ.recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/OwnCarried.lean:500:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Obj (Public.n ?m.8) Role (Item (Public.n ?m.8)) (Body (Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledStep :: recordOwn_step (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledStep.lean:671:35: Application type mismatch: The argument
+  hI₁
+has type
+  InvG (fun x ↦ True) G Q (ingest (noteProposals L [o] ds) o ds)
+but is expected to have type
+  InvG (fun x ↦ True) G Q (noteProposals ?m.209 (Model.Obj.parts ?m.210) ?m.211)
+in the application
+  And.intro hI₁
+
+Note: The following definitions were not unfolded because their definition is not exposed:
+  InvG ↦ 6
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: HeadFrame.recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:2452:6: Application type mismatch: The argument
+  ingest ?m.37 o ds (Origin.own d o true)
+has type
+  HeadFrame ?m.36 ?m.37 (CallLog.ingestLog ?m.37 o ds (Origin.own d o true)).1
+    (CallLog.ingestLog ?m.37 o ds (Origin.own d o true)).2
+but is expected to have type
+  HeadFrame t (noteProposals L [o] ds) (noteProposals L (Obj.parts ?m.16) ?m.17) []
+in the application
+  @pre ep p t L (noteProposals L [o] ds) (noteProposals L (Obj.parts ?m.16) ?m.17) rfl rfl []
+    (ingest ?m.37 o ds (Origin.own d o true))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun :: recordOwn_blocked (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/PendingRun.lean:503:2: Type mismatch
+  hr ?m.38
+has type
+  PendingBlocked (retry (if L.atTick = true then 0 else (Local.pending ?m.38).length) ?m.38)
+but is expected to have type
+  PendingBlocked (recordOwn L o ds)
+
+Note: The following definitions were not unfolded because their definition is not exposed:
+  PendingBlocked ↦ 6
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun :: OutEnv.recordOwn (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/PendingRun.lean:412:18: Invalid field `release`: The environment does not contain `Consensus.Model.Obj.release`, so it is not possible to project the field `release` from an expression
+  h
+of type
+  Model.Obj (Model.Public.n ?m.8) Role (Item (Model.Public.n ?m.8)) (Body (Model.Public.n ?m.8))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledRecord :: final_record (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledRecord.lean:377:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  noteProposals L [o] ds
+in the target expression
+  (process L o ds).outbox = L.outbox ∧
+    FinalOK s (process L o ds) ∧
+      Mono L (process L o ds) ∧
+        (Sett L → Sett (process L o ds)) ∧
+          (process L o ds).atTick = L.atTick ∧ (process L o ds).node.fg.blocks = L.node.fg.blocks
+
+ep : EpbsParams
+p : Model.Public
+s : ℕ
+L : Local ep p
+hF : FinalOK s L
+o : Object p.n
+ds : List (Item p.n × ℕ)
+hc : CandOK L (Model.Obj.msg o) ∨ Forwarding o ∨ Model.Obj.msg o = Model.Msg.data Body.forwarded
+hq : QuietRelease L
+hh : Headers L
+hs : (params L).slot L.time = s
+hn : AC.NodeChain L.node
+hls : AC.LockSlot s L.node
+hmsg : ∀ (i : Item p.n), Model.Obj.msg o ≠ Model.Msg.item i
+hnote : noteProposals L [o] ds = L
+R : ℕ → Prop
+hR : RootOK L R
+hRe :
+  ∀ (r : ℕ), R r → ∀ (E : Envelope p.n), Model.Obj.msg o = Model.Msg.data (Body.ac (Message.envelope E)) → r = E.root
+hcV : Calm R L (ingest L o ds)
+hnV : AC.NodeChain (ingest L o ds).node
+hlV : AC.LockSlot s (ingest L o ds).node
+hsV : Sett L → Sett (ingest L o ds)
+hq1 : Quietly (ingest L o ds) (release (ingest L o ds))
+hqr : QuietRelease (release (ingest L o ds))
+k : ℕ := if L.atTick = true then 0 else (release (ingest L o ds)).pending.length
+hcW : Calm R L (retry k (release (ingest L o ds)))
+hqW : QuietRelease (retry k (release (ingest L o ds)))
+hpW : L.atTick = false → PendOK (retry k (release (ingest L o ds)))
+hqqW : Quietly (release (ingest L o ds)) (retry k (release (ingest L o ds)))
+hnW : AC.NodeChain (retry k (release (ingest L o ds))).node
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame :: PtcFrame.recordOwn (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayFrame.lean:644:6: Application type mismatch: The argument
+  ingest ?m.37 o ds (Origin.own d o true)
+has type
+  PtcFrame ?m.36 ?m.37 (CallLog.ingestLog ?m.37 o ds (Origin.own d o true)).1
+    (CallLog.ingestLog ?m.37 o ds (Origin.own d o true)).2
+but is expected to have type
+  PtcFrame t (noteProposals L [o] ds) (noteProposals L (Obj.parts ?m.16) ?m.17) []
+in the application
+  pre rfl rfl (ingest ?m.37 o ds (Origin.own d o true))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG :: mem_recordOwn_seen_fg (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/ReceiptFG.lean:111:8: Unknown identifier `seen_recordOwn_of_ingest`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress :: HeldAt.recordOwn (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Reset/Progress.lean:287:75: Application type mismatch: The argument
+  ho
+has type
+  ∀ x ∈ Obj.parts o, x ∈ held
+but is expected to have type
+  ∀ x ∈ Obj.parts o, ∀ x_1 ∈ x.parts, x_1 ∈ held
+in the application
+  LocalInv.recordOwn (heldAt_inv held) h ho
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn :: dutyStepLog_propose_le (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/SlotStartOwn.lean:269:21: Invalid field `recordOwn_of_ingest`: The environment does not contain `Consensus.EpbsGoldilocks.LogDutyInv.recordOwn_of_ingest`, so it is not possible to project the field `recordOwn_of_ingest` from an expression
+  hinv
+of type
+  LogDutyInv nd.st (fun x ↦ True) (fun o x ↦ ObjLe c o) fun U ℓ ↦
+    (PendLe c U ∧ U.inbox = []) ∧
+      ∀ e ∈ ℓ,
+        ∀ (D : Goldilocks.NodeBlock (params nd.st).toParams (epbsAC (params nd.st)).Payload) (acc : Bool),
+          e.cut = Goldilocks.Cut.fg (Goldilocks.FGLabel.block D acc) →
+            D.slot ≤ c ∨ ∃ o, e.origin = Origin.own (some (Duty.propose s)) o true
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn :: releaseAllLog_le (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/SlotStartOwn.lean:158:64: Application type mismatch: The argument
+  hcs
+has type
+  ∀ x ∈ cs, ObjLe c x
+but is expected to have type
+  ∀ c_1 ∈ cs, ∀ x ∈ Model.Obj.parts c_1, ObjLe c x
+in the application
+  @LogInv.releaseAll ep V inst✝ E ?m.61 ?m.62 nd (fun o x ↦ ObjLe c o)
+    (fun U ℓ ↦
+      (PendLe c U ∧ U.inbox = []) ∧
+        ∀ e ∈ ℓ,
+          ∀ (D : Goldilocks.NodeBlock (params nd.st).toParams (epbsAC (params nd.st)).Payload) (acc : Bool),
+            e.cut = Goldilocks.Cut.fg (Goldilocks.FGLabel.block D acc) → D.slot ≤ c)
+    (slotLe_inv c nd.st
+        (fun x ↦
+          ∀ (D : Goldilocks.NodeBlock (params nd.st).toParams (epbsAC (params nd.st)).Payload) (acc : Bool),
+            x.cut = Goldilocks.Cut.fg (Goldilocks.FGLabel.block D acc) → D.slot ≤ c)
+        fun x h ↦ h).toLogInv
+    d cs hcs
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TickHeadCalls :: tickLog_headOwn (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/TickHeadCalls.lean:125:57: Application type mismatch: The argument
+  Or.inr (h.right c List.mem_cons_self)
+has type
+  ?m.119 ∨ OwnSigned (ρ.ownKey y) c
+but is expected to have type
+  ∀ x ∈ Model.Obj.parts c, (∃ i, x.msg = Model.Msg.item i) ∨ OwnSigned (ρ.ownKey y) x
+in the application
+  LogInv.recordOwn hI.toLogInv h.left d (Or.inr (h.right c List.mem_cons_self))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant :: FrameTrace.own (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean:2639:4: Application type mismatch: The argument
+  ingest (noteProposals L [o] ds) o ds (Origin.own d o true)
+has type
+  FrameTrace (noteProposals L [o] ds) (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).1
+    (ingestLog (noteProposals L [o] ds) o ds (Origin.own d o true)).2
+but is expected to have type
+  FrameTrace L (noteProposals L (Model.Obj.parts ?m.17) ?m.18) []
+in the application
+  recordOwnLog_ind (ingest (noteProposals L [o] ds) o ds (Origin.own d o true))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant :: RestartTrace.own (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean:985:41: Application type mismatch: The argument
+  ingest (noteProposals L [o] ds) o ds ?m.28
+has type
+  RestartTrace (noteProposals L [o] ds) (ingestLog (noteProposals L [o] ds) o ds ?m.28).1
+    (ingestLog (noteProposals L [o] ds) o ds ?m.28).2
+but is expected to have type
+  RestartTrace L (noteProposals L (Model.Obj.parts ?m.17) ?m.18) []
+in the application
+  recordOwnLog_ind (ingest (noteProposals L [o] ds) o ds ?m.28)
+
