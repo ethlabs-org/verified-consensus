@@ -59,8 +59,8 @@ variable (L : Leaders F) (K : Advert) (rho : Run F E)
 throughout. -/
 structure Handover (g T : Time) : Prop where
   sync : rho.log.PSync rho.point g
-  /-- Slow messages arrive within `slowDelay` message delays (`CommLog.SlowWithin`), for deadlines up
-  to `T`. Later ones are owed nothing. -/
+  /-- Slow messages arrive within `slowDelay` message delays (`CommLog.SlowWithin`), for deadlines
+  up to `T`. Nothing is owed for later deadlines. -/
   slow : rho.log.Arrives rho.point rho.log.slow
     (fun a => max a g + delays rho K.params.slowDelay - 1) T
   /-- Few compromised by `T`, and every honest validator awake on `[max g 0, T]`. -/
