@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ConfWalkDomain
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
@@ -24,10 +25,9 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 At an honest cast, a candidate `P` of the cast store whose line above the finalized tip lies in
 the frozen voter set `S` has a frozen viable descendant `W`, and every frame block on `P`'s line
 is in the frame's viable tree restricted to `S`. Only the rows signed while honest matter: each left
-entry of positive height has one on its root (`CertRows.left_row`), and the row premise puts that
-entry below
-`P` or below a frozen descendant of `P` (`castWalkDomain` with `H = 0`). There is no height-zero
-branch: every store block has positive height, `hj < h` (`ProtocolBlocks.hj_lt_h`). -/
+entry above the height `H` has one on its root (`CertRows.left_row`), and the row premise puts that
+entry below `P` or below a frozen descendant of `P` (`castWalkDomain_supported`). `P` itself may be
+low: a frozen block `T` of its line above `H` replaces it. -/
 
 public section
 
@@ -39,9 +39,10 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **Restricted FG viability of a candidate's line at a sleepy cast.** At an honest cast whose
 frame is the erased cast store `st`, a candidate `P` above the finalized tip, whose line is in
-the frozen set `S` (`hLine`), has a frozen viable descendant `W` in `S`, provided every honest
-row of positive height whose target entry is not below `P` names a target below a frozen
-descendant of `P` satisfying `good` (`hRow`; `good P` holds), the witness satisfies `good`;
+the frozen set `S` (`hLine`), has a frozen viable descendant `W` in `S`, provided a frozen
+descendant `T` of `P` is above the height `H` and every honest row above `H` whose target entry is
+not below `P` names a target below a frozen descendant of `P` satisfying `good` (`hRow`; `P` and `T`
+are good), the witness satisfies `good`;
 and every frame block on `P`'s line is in the viable tree restricted to `S`. `G` holds of a row of
 each certificate of the store (`hG`); the callers take the rows signed while honest. -/
 theorem restricted_viable_line {v : V} {j : Nat}
@@ -53,21 +54,20 @@ theorem restricted_viable_line {v : V} {j : Nat}
     (hf : q.frame = eraseFrame st.toFrame)
     {P : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
     {good : Beacon (Fintype.card V) → Prop} (hGood : good P)
-    {S : Set (Beacon (Fintype.card V))}
+    {S : Set (Beacon (Fintype.card V))} {T : Beacon (Fintype.card V)} (hT : T ∈ st.tree)
+    (hPT : st.Anc P T) (hTS : eraseBlock T ∈ S) (hGoodT : good T)
+    {H : Nat} (hTh : H < (st.σ T.root).h)
     (hLine : ∀ B ∈ st.tree, st.Anc st.F B → st.Anc B P → eraseBlock B ∈ S)
     (hRow : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-      G att → 0 < att.h →
+      G att → H < att.h →
       ∀ E ∈ st.tree, E.root = att.T → ¬ st.Anc E P →
         ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧ st.Anc E W) :
     ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧
       eraseBlock W ∈ q.frame.viableHeads ∧
       ∀ B ∈ q.frame.tree, q.frame.Anc q.frame.F B →
         q.frame.Anc B (eraseBlock P) → B ∈ q.frame.viableTree S := by
-  have hPh : 0 + 1 ≤ (st.σ P.root).h := by
-    have := ProtocolBlocks.hj_lt_h hr hP
-    omega
-  obtain ⟨W, hW, hWS, hgW, hPW, hWv⟩ := castWalkDomain hr hP hFP (hLine P hP hFP .refl) hPh
-    hGood fun E hE C hC hET hEh hEC hlt => by
+  obtain ⟨W, hW, hWS, hgW, hPW, hWv⟩ := castWalkDomain_supported hr hP hFP
+    (hLine P hP hFP .refl) hT hPT hTS hTh hGood hGoodT fun E hE C hC hET hEh hEC hlt => by
       obtain ⟨Y, hY, -, att, hatt, ⟨hah, haT⟩, hattG⟩ := hG.left_row hr hE hC hEC hlt
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP

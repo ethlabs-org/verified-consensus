@@ -104,6 +104,11 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Convicted
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.CutRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Opening
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Regime
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Assembly
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
@@ -461,12 +466,14 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.AnchoredFrame
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.EarlierFullReady
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HonestHead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.RestrictedViable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SelectionTally
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
@@ -1651,6 +1658,7 @@ public import ConsensusLean.Lemmas.Model.Causal
 public import ConsensusLean.Lemmas.Model.Constant
 public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.DutyFold
+public import ConsensusLean.Lemmas.Model.Handover
 public import ConsensusLean.Lemmas.Model.Invented
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
@@ -1731,6 +1739,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame

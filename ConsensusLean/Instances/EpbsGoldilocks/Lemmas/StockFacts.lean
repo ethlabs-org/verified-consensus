@@ -99,13 +99,14 @@ theorem healthy_quorumFacts [ep.Stock] {g : Time} (hc : CleanRun r)
   · omega
 
 /-- **Sleepy**: fewer than half of the validators are faulty, so they are never a quorum. -/
-theorem sleepy_faultyFail [ep.Stock] (hc : CleanRun r)
-    (h : (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r)
+theorem sleepy_faultyFail [ep.Stock] (hc : CleanRun r) {a : Time}
+    (hs : ((epbsSystem ep V).pt r).SleepyOn (epbsContract ep).params.θ
+      ((epbsSystem ep V).cDur (epbsContract ep) r) ((epbsSystem ep V).aheadDur (epbsContract ep) r)
+      a r.2.horizon) (ha : a ≤ r.2.horizon)
     (hn : 0 < (Model.pubOf r.1).n) :
     FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon := by
-  have hv : r.2.ExecutionValid := hc.1
   have hh : 2 * (r.2.point.faultyAt r.2.horizon).card < Fintype.card V :=
-    FGBudget.sleepy_faultCount_half h hv.horizon_nonneg
+    FGBudget.sleepy_faultCount_half hs ha
   refine faultyFail_of_faultCount hc hn fun t _ ht => ?_
   have := Finset.card_le_card (r.2.point.faultyAt_mono ht)
   omega
