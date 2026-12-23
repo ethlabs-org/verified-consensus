@@ -264,6 +264,31 @@ theorem tick_blocks (k : Fin sp.n) : (tick sp A Φ t k).1.blocks = A.blocks := b
     · exact hU
   · rfl
 
+/-- An AC call other than a block's keeps the block log, up to the payment evidence. -/
+theorem step_blocks (k : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
+    (c : (epbsAC sp).Call) (hc : ∀ B, c ≠ .block B) :
+    ((epbsAC sp).step k A Ψ t c).1.blocks = (eraseState A).blocks := by
+  cases c with
+  | tick => exact tick_blocks ..
+  | proposal =>
+    change (proposal sp (eraseState A) (eraseFrame Ψ) t).1.blocks = _
+    unfold proposal
+    dsimp only
+    split <;> rfl
+  | toFG => rfl
+  | restart => rfl
+  | message m =>
+    exact (tryHead_blocks ..).trans ((optimistic_blocks ..).trans (receive_blocks ..))
+  | block B => exact absurd rfl (hc B)
+
+/-- A block call logs the block, without payment evidence, when its root is new. -/
+theorem step_block_blocks (k : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
+    (B : Beacon sp.n) (h : ¬ ∃ C u, (C, u) ∈ (eraseState A).blocks ∧ C.root = B.root) :
+    ((epbsAC sp).step k A Ψ t (.block B)).1.blocks =
+      (eraseBlock B, t) :: (eraseState A).blocks := by
+  refine (tryHead_blocks ..).trans ((optimistic_blocks ..).trans ?_)
+  rw [ite_eq_right (by simpa only [eraseBlock_root] using h)]
+
 /-- The head call emits head votes only. -/
 theorem tryHead_emits (i : Fin sp.n) :
     ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v := by
