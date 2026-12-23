@@ -110,27 +110,30 @@ Then run the checks as in [step 6 of the other guide](change-a-rule.md#6-update-
 
 ## Another way to change the validator set
 
-**What exists here is proved, not certified.** The dynasty folders are listed in
-[`layout.md`](layout.md#changing-validator-sets).
+The folders for a changing validator set are listed in [`layout.md`](layout.md#changing-validator-sets).
 
-What it means to be correct is stated once, in `Instances/Goldilocks/TableRule/Statement.lean`, for any way of
-changing the set. A way of changing it is a `Mechanism` (`TableRule/Spec.lean`); dynasties are one, in
-`DynastyRule/Spec.lean`. Read those definitions there, including what the header of `Statement.lean` says it does not
-cover.
+What it means to be correct is stated once, in `Spec/Dynamic/Correct.lean`, for any protocol and any way of changing
+the set. A protocol only says which validator sets it counts with, as a `SetView`. The header of that file lists what a
+reader must check of it, and what the statement does not cover.
+
+If your protocol holds a Goldilocks node, you get its `SetView` from `views` (`TableRule/View.lean`), for any
+`Mechanism` (`TableRule/Spec.lean`), which is a way of changing the set. Dynasties are one, in `DynastyRule/Spec.lean`.
+A protocol with another finality gadget defines a `SetView` of its own.
 
 For a second mechanism:
 
-1. Define it in a folder of its own beside `Instances/Goldilocks/DynastyRule/`, with a headline that applies the
-   shared statement to it. Do not change the definitions in `TableRule` for its sake: both existing headlines use
-   them. `ConsensusLeanTest/Valset/Mechanisms.lean` has small examples of other mechanisms.
-2. Give the protocol the quorum rule of your mechanism, as `withDynasties` does in the two headline files. No rule of
-   the protocol itself changes.
+1. Define it in a folder of its own beside `Instances/Goldilocks/DynastyRule/`, with a headline like
+   `DynastyRule/Dynamic.lean` that applies the generic guarantees to it. Do not change the definitions in `TableRule` for
+   its sake: both existing headlines use them. `ConsensusLeanTest/Valset/Mechanisms.lean` has small examples of other
+   mechanisms.
+2. Give the protocol the quorum rule of your mechanism, as `withDynasties` does beside each headline. No rule of the
+   protocol itself changes.
 3. Prove what the fixed-set proofs ask of a quorum rule (`QuorumFacts`, in
    `Instances/Goldilocks/Milestones/Spec/Run/Growing/QuorumFacts.lean`), and then what the statement says about the
-   set itself, for example when a request takes effect.
-4. For ePBS, put the headline in a file beside `DynastyHost.lean`. It needs `epbsHost`, which says where the ePBS
-   state holds the node. That definition is in `DynastyHost.lean` today, so first move it to a protected file that
-   does not import dynasties, as `TableRule/Host.lean` is for Goldilocks.
+   set itself, for example when a request takes effect. The dynasty proofs go through an older statement about Goldilocks
+   nodes (`Milestones/TableRule/Statement.lean`), from which `Lemmas/TableRule` derives the generic one for any mechanism.
+4. For ePBS, put the headline in a file beside `DynastyCorrect.lean`. It needs `epbsHost`, which says where the ePBS
+   state holds the node. It is in `TableHost.lean`, which does not import dynasties.
 5. Register the folders as above, with a surface name of their own, except that `milestone_parents` and
    `proofs_component_prefixes` already cover new folders under `Instances/Goldilocks/Proofs`. **Add each new folder to
    `exclude` of the entry `static` under `[[independence]]`**; until then the check fails, because every other folder

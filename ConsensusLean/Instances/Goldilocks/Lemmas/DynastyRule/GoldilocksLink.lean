@@ -3,7 +3,7 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
+public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 public import ConsensusLean.Lemmas.Model.Causal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family

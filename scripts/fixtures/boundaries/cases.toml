@@ -2524,6 +2524,152 @@ exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]
 
 [checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
 
+# The solution library states a family's certified theorems next to the static ones, so it may import a family: it is
+# no root of the entry. The two cases after it keep that import and show that a static proof and a static surface
+# module still may not.
+[OutsideSolutionReachesFamily]
+surfaces = {"Fx.Inst.A" = "g"}
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."FxSol.lean" = "module\n\npublic import Fx.Main\npublic import Fx.Proofs.Dyn.Main\n\ntheorem sol : Fx.S := Fx.main\n"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem r : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Inst.A\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['''allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main"]
+expose = true''', '''allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Proofs.Dyn"]
+expose = true'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst"]
+
+[[independence]]
+name = "static"
+outside = true
+surfaces = ["g"]
+trusted = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# As above, and a static proof imports the family.
+[OutsideSolutionStaticProof]
+expect = "FAIL[independence] static: Fx.Proofs.R.Main -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+surfaces = {"Fx.Inst.A" = "g"}
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."FxSol.lean" = "module\n\npublic import Fx.Main\npublic import Fx.Proofs.Dyn.Main\n\ntheorem sol : Fx.S := Fx.main\n"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem r : S := d\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Inst.A\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['''allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main"]
+expose = true''', '''allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Proofs.Dyn"]
+expose = true'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst"]
+
+[[independence]]
+name = "static"
+outside = true
+surfaces = ["g"]
+trusted = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# As above, and a module of the static surface imports the family (approved by an exception, so no FAIL[import]).
+[OutsideSolutionStaticStatement]
+expect = "FAIL[independence] static: Fx.Inst.A -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+surfaces = {"Fx.Inst.A" = "g"}
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."FxSol.lean" = "module\n\npublic import Fx.Main\npublic import Fx.Proofs.Dyn.Main\n\ntheorem sol : Fx.S := Fx.main\n"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic import Fx.Dyn.D\npublic def g : Nat := 0\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem r : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Inst.A\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['''allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main"]
+expose = true''', '''allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Proofs.Dyn"]
+expose = true'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst"]
+
+[[independence]]
+name = "static"
+outside = true
+surfaces = ["g"]
+trusted = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn", "Proofs.Dyn", "Proofs.R"]'], ['[[exception]]', '''[[exception]]
+from = ["Fx.Inst.A"]
+to = ["Fx.Dyn.D"]
+reason = "fixture: an exception the independence check ignores"
+[[exception]]''']]
+
 # A new proof directory imports a family.
 [OutsideNewProofs]
 expect = "FAIL[independence] static: Fx.Proofs.R.Main -> Fx.Dyn.D reaches the excluded Fx.Dyn"

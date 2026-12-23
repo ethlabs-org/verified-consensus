@@ -7,13 +7,13 @@ file per instance). Every Lean name here is fully qualified (namespace `Consensu
 ## Review path
 
 To check a claim: find its node in CLAIMS (its §"Lean status" names the Lean statement and its status), read the
-statement, then its row and modelling notes in the section below. Challenge certifies three Goldilocks statements: the
+statement, then its row and modelling notes in the section below. Challenge certifies three Goldilocks statements for a fixed validator set: the
 headline `GoldilocksCorrect`, its regimes `GoldilocksRegimesOccur` and the endpoint `MeetsObligations`, all at every vote
 binding (`ConsensusLean/Instances/Goldilocks/Statements/Obligations`; trusted surface, protected snapshots). The
 comparator checks that `Solution.lean` proves them, by `Proofs/Growing/Obligations/Main.lean`,
-`ShapeObligations.correct` and `Proofs/Always/Main.lean`. The headline with dynasties `GoldilocksDynastyCorrect`
-(`ConsensusLean/Instances/Goldilocks/DynastyRule/Headline`) is protected too, and proved by
-`Proofs/DynastyRule/Main.lean`, but not certified.
+`ShapeObligations.correct` and `Proofs/Always/Main.lean`. For a validator set that changes by dynasties it certifies
+`GoldilocksDynamicCorrect` (`ConsensusLean/Instances/Goldilocks/DynastyRule/Dynamic`), proved by
+`Proofs/DynastyRule/Main.lean`.
 The other finished milestones are proved lemmas (`docs/decisions.md` §"Trusted surface and Challenge scope"):
 their statements are under `ConsensusLean/Instances/Goldilocks/Milestones/Statements/` or, for the shared
 FG and Compose/AnyAC blocks, `ConsensusLean/ProtocolBlocks/Milestones/Statements/` (not on the trusted surface), and
@@ -40,7 +40,8 @@ are unchanged. The latter also owns the frame-sequence vocabulary, not needed by
 | `Consensus.Goldilocks.MeetsObligations` (Ebb-and-Flow obligations) | `Statements/Obligations` | CLAIMS §"The obligations endpoint" | Obligations | proved in Solution |
 | `Consensus.Goldilocks.GoldilocksCorrect` (always, when sleepy, when healthy) | `Statements/Obligations` | CLAIMS §"The obligations endpoint" with `ObligationsSufficient`; the guarantees on every run from the rules of a run | Obligations | proved in Solution |
 | `Consensus.Goldilocks.GoldilocksRegimesOccur` | `Statements/Obligations` | CLAIMS §"The obligations endpoint" with `RegimesRealizable` | Obligations | proved in Solution |
-| `Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect` | `DynastyRule/Headline` | none (a changing validator set) | — | proved (not certified) |
+| `Consensus.Goldilocks.GoldilocksDynamicCorrect` | `DynastyRule/Dynamic` | none (a changing validator set) | — | proved in Solution |
+| `Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect` | `Milestones/DynastyRule/Headline` | none (a changing validator set; the older form, with facts about blocks) | — | proved (not certified) |
 
 The headline does not assume that cryptography holds. On every run that follows the schedule, the sleep rules and an
 admissible selection, each guarantee holds or names the failure that lifts it: a signature forged

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.TableRule.Checkpoint
+public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Checkpoint
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 import ConsensusLean.Lemmas.Model.OneRun

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
+public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 

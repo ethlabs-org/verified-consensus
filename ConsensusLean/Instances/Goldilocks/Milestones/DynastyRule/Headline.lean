@@ -1,7 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
-public import ConsensusLean.Instances.Goldilocks.TableRule.Host
-public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
+public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 
 @[expose] public section
 
@@ -10,8 +9,10 @@ public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 namespace Consensus.Goldilocks.DynastyRule
 open TableRule AsChainShape
 
-/-- The setup `S`, counting finality with dynasties. -/
-def withDynasties (S : Setup) : Setup := { S with quorum := dynasty.quorum }
+/-- The public deadline of dynasties, in message delays: three handoffs of four final latencies
+each, however many requests wait. -/
+def deadline (K : Advert) (i : K.Idx) (_waiting : Nat) : Nat :=
+  3 * (4 * (K.params.latency .final i + 1))
 
 /-- **Goldilocks with dynasties is correct.** For every setup and every assumption set, at the
 leaders and numbers of static Goldilocks and the public deadline of dynasties:

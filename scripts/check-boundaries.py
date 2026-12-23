@@ -88,8 +88,9 @@ Independence: each `[[independence]]` entry selects root modules (`surfaces`: th
   import whatever the layer matrix, the exceptions and the reuse entries allow, holds a module under an `exclude` prefix. A
   surface outside protected_surfaces, a `modules` or `exclude` entry that meets no module, and an entry that
   selects no module fail as config. boundaries.toml names the dynasty families once, in the entry "static" (every
-  library module outside them, both static surfaces, the trusted layers and Solution); a second entry keeps the
-  static Goldilocks surface and the trusted layers off ePBS.
+  library module outside them, both static surfaces and the trusted layers; Solution, which collects the certified
+  theorems of both kinds, is no root); a second entry keeps the static Goldilocks surface and the trusted layers off
+  ePBS.
 Failure tags: FAIL[config] FAIL[layer] FAIL[milestone] FAIL[import] FAIL[entry] FAIL[umbrella]
   FAIL[import-all] FAIL[root] FAIL[root-import] FAIL[aggregate] FAIL[init] FAIL[base] FAIL[fixture]
   FAIL[expose] FAIL[separate] FAIL[independence].
