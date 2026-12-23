@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
+public import ConsensusLean.Instances.EpbsGoldilocks.Spec.RefinedPath
 
 @[expose] public section
 
@@ -9,30 +9,12 @@ Fold an exact confirmed prefix, oldest first, from its opening ledger. A reorgan
 replaces the input prefix; no spent flag from a losing branch survives. Evidence is a side
 input keyed by carrier root, not an AC validity condition. Payment validity is checked at
 settlement; block admission nevertheless requires exactly the signed vote objects named by the
-evidence, in wire order, as part of its prescribed carriage (`Wire.carried`). -/
+evidence, in wire order, as part of its prescribed carriage (`Wire.carried`).
+The two counts are in `Spec/RefinedPath`. -/
 
 namespace Consensus.EpbsGoldilocks
 
 variable {n : Nat}
-
-/-- Reconstruct the canonical prefix from retained headers, including strict ancestors
-pruned from the FG frame. Only a matching parent binding contributes its status. -/
-noncomputable def refinedPath (blocks : List (Beacon n)) (tip : Node) : List (Beacon n × Status) :=
-  let rec collect : Nat → Node → List (Beacon n × Status)
-    | 0, _ => []
-    | k + 1, x => match blocks.find? (fun B => B.root == x.root) with
-      | none => []
-      | some B =>
-        let parent := B.parent.bind fun p => blocks.find? (fun C => C.root == p && C.slot < B.slot)
-        let before := match parent with
-          | none => []
-          | some C => collect k ⟨C.root,
-              if B.acPayload.parentPayload = some C.acPayload.bid.digest then .full else .empty⟩
-        before ++ [(B, x.status)]
-  collect blocks.length tip
-
-def releaseCount (N : Nat) := (3 * N + 4) / 5
-def paymentCount (N : Nat) := (4 * N + 4) / 5
 
 open Classical in
 /-- Count exact signatures, not fork-choice scores. A conflicting signature neither counts

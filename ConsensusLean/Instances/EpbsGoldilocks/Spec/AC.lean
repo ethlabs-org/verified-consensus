@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Confirmation
-public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Settlement
+public import ConsensusLean.Instances.EpbsGoldilocks.Spec.RefinedPath
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 
 @[expose] public section
@@ -429,11 +429,6 @@ noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.to
     head := fun A Φ t => AC.beacon sp (eraseFrame Φ)
       (AC.outputHead sp (eraseState A) (eraseFrame Φ) t)
     restart := fun _ A _ t => ({eraseState A with heads := [], ptc := [], restartTime := t},[]) }
-
-/-- Only the block call can contain a payment field. -/
-def eraseCall (sp : Goldilocks.AC.ACParams) : (epbsAC sp).Call → (epbsAC sp).Call
-  | .block B => .block (eraseBlock B)
-  | c => c
 
 end Consensus.EpbsGoldilocks
 

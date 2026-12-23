@@ -414,10 +414,6 @@ theorem Consensus.EpbsGoldilocks.epbsAC._proof_1 #1470853993/-
 def Consensus.EpbsGoldilocks.epbsAC.match_1 #495353996/561258175
 def Consensus.EpbsGoldilocks.eraseBlock : {n : Nat} → Consensus.EpbsGoldilocks.Beacon n → Consensus.EpbsGoldilocks.Beacon n := fun {n} B => { root := B.root, parent := B.parent, slot := B.slot, proposer := B.proposer, input := B.input, fgPayload := B.fgPayload, acPayload := have __src := B.acPayload; { parentPayload := __src.parentPayload, bid := __src.bid, heads := __src.heads } }
   #1495911207/3107257029
-def Consensus.EpbsGoldilocks.eraseCall : (sp : Consensus.Goldilocks.AC.ACParams) → Consensus.Goldilocks.ACInterface.Call (Consensus.EpbsGoldilocks.epbsAC sp) → Consensus.Goldilocks.ACInterface.Call (Consensus.EpbsGoldilocks.epbsAC sp) := fun sp x => Consensus.EpbsGoldilocks.eraseCall.match_1.{1} sp (fun x => Consensus.Goldilocks.ACInterface.Call (Consensus.EpbsGoldilocks.epbsAC sp)) x (fun B => Consensus.Goldilocks.ACInterface.Call.block (Consensus.EpbsGoldilocks.eraseBlock B)) fun c => c
-  #4171954808/3567276498
-def Consensus.EpbsGoldilocks.eraseCall._sparseCasesOn_1 #714618076/3739965552
-def Consensus.EpbsGoldilocks.eraseCall.match_1 #291220251/2479962808
 def Consensus.EpbsGoldilocks.eraseFrame : {n : Nat} → Consensus.EpbsGoldilocks.Frame n → Consensus.EpbsGoldilocks.Frame n := fun {n} Φ => { tree := Set.image.{0, 0} Consensus.EpbsGoldilocks.eraseBlock Φ.tree, F := Consensus.EpbsGoldilocks.eraseBlock Φ.F, viableHeads := Set.image.{0, 0} Consensus.EpbsGoldilocks.eraseBlock Φ.viableHeads }
   #2400787423/848015753
 def Consensus.EpbsGoldilocks.eraseState : {n : Nat} → Consensus.EpbsGoldilocks.State n → Consensus.EpbsGoldilocks.State n := fun {n} A => { tallies := A.tallies, declarations := A.declarations, heads := A.heads, ptc := A.ptc, blocks := List.map.{0, 0} (Prod.map.{0, 0, 0, 0} Consensus.EpbsGoldilocks.eraseBlock id.{1}) A.blocks, proposalReceipts := A.proposalReceipts, envelopes := A.envelopes, observations := A.observations, locks := A.locks, latestConfirmed := A.latestConfirmed, saved := A.saved, restartTime := A.restartTime, voted := A.voted, sampledSlot := A.sampledSlot, mayHead := A.mayHead, mayPtc := A.mayPtc, offers := A.offers, proposerKey := A.proposerKey, input := A.input }
@@ -836,8 +832,6 @@ def Consensus.EpbsGoldilocks.instDecidableEqStatus : DecidableEq.{1} Consensus.E
   #1889133732/2362300884
 theorem Consensus.EpbsGoldilocks.instDecidableEqStatus._proof_1 #2098682054/-
 theorem Consensus.EpbsGoldilocks.instDecidableEqStatus._proof_2 #2332625650/-
-def Consensus.EpbsGoldilocks.mergedRead : {n : Nat} → {α : Type} → Consensus.Goldilocks.AC.ACParams → Nat → Consensus.EpbsGoldilocks.Pool n α → List.{0} (Consensus.EpbsGoldilocks.Declaration n α) → (Consensus.EpbsGoldilocks.Ballot n α → Consensus.Goldilocks.AC.ETime) → (Consensus.EpbsGoldilocks.Ballot n α → Prop) → (Consensus.EpbsGoldilocks.Ballot n α → Prop) → Consensus.EpbsGoldilocks.Declaration n α := fun {n} {α} sp origin pool decls stamp verifiedAssigned resolved => have cut := Consensus.Goldilocks.AC.ETime.of (Consensus.Goldilocks.AC.freeze sp (HAdd.hAdd.{0, 0, 0} origin 1)); (pool.read origin cut stamp).merge origin decls verifiedAssigned resolved
-  #1124634183/2015767567
 def Consensus.EpbsGoldilocks.payloadBallot : {n : Nat} → Fin n → Nat → Consensus.EpbsGoldilocks.Beacon n → (Consensus.EpbsGoldilocks.Envelope n → Prop) → (Consensus.EpbsGoldilocks.Envelope n → Prop) → (Nat → Nat) → Consensus.EpbsGoldilocks.PtcVote n := fun {n} i slot head signed sampled digest => { signer := i, slot := slot, target := { root := head.root, digest := head.acPayload.bid.digest, yes := (Classical.propDecidable (Consensus.EpbsGoldilocks.ReadyPayload head signed sampled digest)).decide (Consensus.EpbsGoldilocks.ReadyPayload head signed sampled digest) } }
   #389717693/3288144414
 def Consensus.EpbsGoldilocks.payloadId : {n : Nat} → Consensus.EpbsGoldilocks.Beacon n → Consensus.EpbsGoldilocks.PayloadId := fun {n} B => { slot := B.slot, root := B.root, digest := B.acPayload.bid.digest }
@@ -1481,12 +1475,8 @@ def Consensus.EpbsGoldilocks.ChildBinds : {n : Nat} → Consensus.EpbsGoldilocks
 def Consensus.EpbsGoldilocks.ChildBinds.match_1 #231139083/948956223
 def Consensus.EpbsGoldilocks.Extends : {n : Nat} → Consensus.EpbsGoldilocks.Frame n → Consensus.EpbsGoldilocks.Node → Consensus.EpbsGoldilocks.Node → Prop := fun {n} Φ ancestor tip => Relation.ReflTransGen.{0} (Consensus.EpbsGoldilocks.RefinedEdge Φ) ancestor tip
   #722330287/1141861099
-def Consensus.EpbsGoldilocks.ForkChoice.directSplit : {n : Nat} → Consensus.EpbsGoldilocks.Beacon n → Consensus.EpbsGoldilocks.PtcCount n → (Consensus.EpbsGoldilocks.Node → Prop) → (Consensus.EpbsGoldilocks.Envelope n → Prop) → (Nat → Nat) → Prop := fun {n} B ptc viable signed digest => And (viable { root := B.root, status := Consensus.EpbsGoldilocks.Status.full }) (And (Consensus.EpbsGoldilocks.FullHeld signed digest B) (Consensus.EpbsGoldilocks.directMajority B ptc))
-  #2846267908/2372019881
 def Consensus.EpbsGoldilocks.ForkChoice.olderStatus : {n : Nat} → Consensus.EpbsGoldilocks.Frame n → Consensus.EpbsGoldilocks.Declaration n Consensus.EpbsGoldilocks.Node → Consensus.EpbsGoldilocks.Beacon n → (Consensus.EpbsGoldilocks.Node → Prop) → Consensus.EpbsGoldilocks.Status := fun {n} Φ V B viable => have F := { root := B.root, status := Consensus.EpbsGoldilocks.Status.full }; have E := { root := B.root, status := Consensus.EpbsGoldilocks.Status.empty }; have f := V.score (Consensus.EpbsGoldilocks.Extends Φ F) Bool.true; have e := V.score (Consensus.EpbsGoldilocks.Extends Φ E) Bool.true; let fullEligible := And (viable F) (Or (Not (viable E)) (LT.lt.{0} (Finset.card.{0} V.participants) (HMul.hMul.{0, 0, 0} 2 f))); ite.{1} (And fullEligible (Or (Not (viable E)) (LE.le.{0} e f))) Consensus.EpbsGoldilocks.Status.full (ite.{1} (viable E) Consensus.EpbsGoldilocks.Status.empty Consensus.EpbsGoldilocks.Status.pending)
   #3810254277/2069440273
-def Consensus.EpbsGoldilocks.ForkChoice.parentViable : {n : Nat} → Consensus.EpbsGoldilocks.Frame n → Consensus.EpbsGoldilocks.Beacon n → Prop := fun {n} Φ B => Exists.{1} fun P => And (Membership.mem.{0, 0} Φ.viableHeads P) (Eq.{1} B.parent (Option.some.{0} P.root))
-  #3521559831/3323535832
 def Consensus.EpbsGoldilocks.FullHeld : {n : Nat} → (Consensus.EpbsGoldilocks.Envelope n → Prop) → (Nat → Nat) → Consensus.EpbsGoldilocks.Beacon n → Prop := fun {n} signed digest B => Exists.{1} fun P => And (signed P) (P.Binds B digest)
   #125746371/1209825231
 def Consensus.EpbsGoldilocks.RefinedEdge : {n : Nat} → Consensus.EpbsGoldilocks.Frame n → Consensus.EpbsGoldilocks.Node → Consensus.EpbsGoldilocks.Node → Prop := fun {n} Φ a b => Exists.{1} fun B => And (Membership.mem.{0, 0} Φ.tree B) (And (Eq.{1} B.root a.root) (Or (And (Eq.{1} a.status Consensus.EpbsGoldilocks.Status.pending) (And (Eq.{1} b.root B.root) (Ne.{1} b.status Consensus.EpbsGoldilocks.Status.pending))) (And (Eq.{1} b.status Consensus.EpbsGoldilocks.Status.pending) (Exists.{1} fun C => And (Membership.mem.{0, 0} Φ.tree C) (And (Eq.{1} C.root b.root) (Consensus.EpbsGoldilocks.ChildBinds B C a.status))))))
@@ -1501,43 +1491,7 @@ def Consensus.EpbsGoldilocks.headWalk._f #1258566721/1900330336
 def Consensus.EpbsGoldilocks.headWalk._sunfold #3876471943/890492653
 def Consensus.EpbsGoldilocks.headWalk.match_1 #413685589/1344119661
 def Consensus.EpbsGoldilocks.headWalk.match_3 #1024859714/1314063447
-## ConsensusLean.Instances.EpbsGoldilocks.Spec.Settlement
-induct Consensus.EpbsGoldilocks.Ledger : Nat → Type
-  #3972626760/-
-def Consensus.EpbsGoldilocks.Ledger._sizeOf_1 #2735770580/4248313150
-def Consensus.EpbsGoldilocks.Ledger._sizeOf_inst #2179839050/1429160604
-def Consensus.EpbsGoldilocks.Ledger.balance : {n : Nat} → Consensus.EpbsGoldilocks.Ledger n → Fin n → Int := fun n self => self.1
-  #3475451309/1527033934
-def Consensus.EpbsGoldilocks.Ledger.casesOn : {n : Nat} → {motive : Consensus.EpbsGoldilocks.Ledger n → Sort u} → (t : Consensus.EpbsGoldilocks.Ledger n) → ((balance : Fin n → Int) → (spent : Finset.{0} (Consensus.EpbsGoldilocks.Bid n)) → (emptyBids : List.{0} (Consensus.EpbsGoldilocks.Beacon n)) → motive { balance := balance, spent := spent, emptyBids := emptyBids }) → motive t := fun {n} {motive} t mk => Consensus.EpbsGoldilocks.Ledger.rec.{u} (fun balance spent emptyBids => mk balance spent emptyBids) t
-  #3614716010/1905553468
-def Consensus.EpbsGoldilocks.Ledger.ctorIdx #2735770580/3881979951
-def Consensus.EpbsGoldilocks.Ledger.emptyBids : {n : Nat} → Consensus.EpbsGoldilocks.Ledger n → List.{0} (Consensus.EpbsGoldilocks.Beacon n) := fun n self => self.3
-  #271169661/3868923953
-ctor Consensus.EpbsGoldilocks.Ledger.mk : {n : Nat} → (Fin n → Int) → Finset.{0} (Consensus.EpbsGoldilocks.Bid n) → List.{0} (Consensus.EpbsGoldilocks.Beacon n) → Consensus.EpbsGoldilocks.Ledger n
-  #859785389/-
-def Consensus.EpbsGoldilocks.Ledger.mk._flat_ctor #859785389/3647375305
-theorem Consensus.EpbsGoldilocks.Ledger.mk.inj #1077633549/-
-theorem Consensus.EpbsGoldilocks.Ledger.mk.injEq #3027960015/-
-def Consensus.EpbsGoldilocks.Ledger.mk.noConfusion : {n : Nat} → {P : Sort u} → {balance : Fin n → Int} → {spent : Finset.{0} (Consensus.EpbsGoldilocks.Bid n)} → {emptyBids : List.{0} (Consensus.EpbsGoldilocks.Beacon n)} → {balance' : Fin n → Int} → {spent' : Finset.{0} (Consensus.EpbsGoldilocks.Bid n)} → {emptyBids' : List.{0} (Consensus.EpbsGoldilocks.Beacon n)} → Eq.{1} { balance := balance, spent := spent, emptyBids := emptyBids } { balance := balance', spent := spent', emptyBids := emptyBids' } → (HEq.{1} balance balance' → HEq.{1} spent spent' → HEq.{1} emptyBids emptyBids' → P) → P := fun {n} {P} {balance} {spent} {emptyBids} {balance'} {spent'} {emptyBids'} eq k => id.{u} (Consensus.EpbsGoldilocks.Ledger.noConfusion.{u} ⋯ ⋯ k)
-  #3706288383/4171958880
-theorem Consensus.EpbsGoldilocks.Ledger.mk.sizeOf_spec #922792211/-
-def Consensus.EpbsGoldilocks.Ledger.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.EpbsGoldilocks.Ledger n} → {n' : Nat} → {t' : Consensus.EpbsGoldilocks.Ledger n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.EpbsGoldilocks.Ledger.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.EpbsGoldilocks.Ledger n'} → HEq.{1} t t' → Consensus.EpbsGoldilocks.Ledger.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.EpbsGoldilocks.Ledger.casesOn.{u} t fun balance spent emptyBids k => k ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
-  #2697139766/3993243969
-def Consensus.EpbsGoldilocks.Ledger.noConfusionType #2958565035/1811120156
-def Consensus.EpbsGoldilocks.Ledger.pay : {n : Nat} → Consensus.EpbsGoldilocks.Ledger n → Consensus.EpbsGoldilocks.Beacon n → Consensus.EpbsGoldilocks.Ledger n := fun {n} L B => have b := B.acPayload.bid; ite.{1} (Or (Membership.mem.{0, 0} L.spent b) (Eq.{1} b.builder B.proposer)) L { balance := fun i => HAdd.hAdd.{0, 0, 0} (HSub.hSub.{0, 0, 0} (L.balance i) (ite.{1} (Eq.{1} i b.builder) (Nat.cast.{0} b.value) 0)) (ite.{1} (Eq.{1} i B.proposer) (Nat.cast.{0} b.value) 0), spent := Insert.insert.{0, 0} b L.spent, emptyBids := L.emptyBids }
-  #3405221392/304999051
-recursor Consensus.EpbsGoldilocks.Ledger.rec : {n : Nat} → {motive : Consensus.EpbsGoldilocks.Ledger n → Sort u} → ((balance : Fin n → Int) → (spent : Finset.{0} (Consensus.EpbsGoldilocks.Bid n)) → (emptyBids : List.{0} (Consensus.EpbsGoldilocks.Beacon n)) → motive { balance := balance, spent := spent, emptyBids := emptyBids }) → (t : Consensus.EpbsGoldilocks.Ledger n) → motive t
-  #1956254855/-
-def Consensus.EpbsGoldilocks.Ledger.recOn : {n : Nat} → {motive : Consensus.EpbsGoldilocks.Ledger n → Sort u} → (t : Consensus.EpbsGoldilocks.Ledger n) → ((balance : Fin n → Int) → (spent : Finset.{0} (Consensus.EpbsGoldilocks.Bid n)) → (emptyBids : List.{0} (Consensus.EpbsGoldilocks.Beacon n)) → motive { balance := balance, spent := spent, emptyBids := emptyBids }) → motive t := fun {n} {motive} t mk => Consensus.EpbsGoldilocks.Ledger.rec.{u} mk t
-  #3614716010/442549647
-def Consensus.EpbsGoldilocks.Ledger.spent : {n : Nat} → Consensus.EpbsGoldilocks.Ledger n → Finset.{0} (Consensus.EpbsGoldilocks.Bid n) := fun n self => self.2
-  #3220428124/104675486
-def Consensus.EpbsGoldilocks.exactSigners : {n : Nat} → Consensus.EpbsGoldilocks.Beacon n → Finset.{0} (Fin n) → (Consensus.EpbsGoldilocks.HeadVote n → Prop) → Finset.{0} (Consensus.EpbsGoldilocks.HeadVote n) → Finset.{0} (Fin n) := fun {n} B assigned verified votes => Finset.filter.{0} (fun i => Exists.{1} fun v => And (Membership.mem.{0, 0} votes v) (And (verified v) (And (Eq.{1} v.signer i) (And (Eq.{1} v.slot B.slot) (Eq.{1} v.target.root B.root))))) assigned
-  #4247742061/1867403863
-def Consensus.EpbsGoldilocks.ledgerFold : {n : Nat} → (Fin n → Int) → (Consensus.EpbsGoldilocks.Envelope n → Prop) → (Nat → Nat) → (Nat → Finset.{0} (Fin n)) → (Consensus.EpbsGoldilocks.HeadVote n → Prop) → (Nat → List.{0} (Consensus.EpbsGoldilocks.PaymentEvidence n)) → List.{0} (Prod.{0, 0} (Consensus.EpbsGoldilocks.Beacon n) Consensus.EpbsGoldilocks.Status) → Consensus.EpbsGoldilocks.Ledger n := fun {n} opening signed digest committee verified evidence chain => List.foldl.{0, 0} (fun L x => Consensus.EpbsGoldilocks.ledgerFold.match_3.{1} (fun x => Consensus.EpbsGoldilocks.Ledger n) x fun C status => have L' := List.foldl.{0, 0} (fun acc B => have seats := committee B.slot; ite.{1} (And (LT.lt.{0} B.slot C.slot) (And (LE.le.{0} C.slot (HAdd.hAdd.{0, 0, 0} B.slot 2)) (And (Finset.Nonempty.{0} seats) (Exists.{1} fun e => And (Membership.mem.{0, 0} (evidence C.root) e) (And (Eq.{1} e.root B.root) (LE.le.{0} (Consensus.EpbsGoldilocks.paymentCount (Finset.card.{0} seats)) (Finset.card.{0} (Consensus.EpbsGoldilocks.exactSigners B seats verified e.votes)))))))) (acc.pay B) acc) L L.emptyBids; Consensus.EpbsGoldilocks.ledgerFold.match_1.{1} (fun status => Consensus.EpbsGoldilocks.Ledger n) status (fun _ => L') (fun _ => { balance := L'.balance, spent := L'.spent, emptyBids := List.cons.{0} C L'.emptyBids }) fun _ => ite.{1} (Consensus.EpbsGoldilocks.FullHeld signed digest C) (L'.pay C) L') { balance := opening, spent := EmptyCollection.emptyCollection.{0}, emptyBids := List.nil.{0} } chain
-  #53404834/2375546854
-def Consensus.EpbsGoldilocks.ledgerFold.match_1 #2255847263/191335676
-def Consensus.EpbsGoldilocks.ledgerFold.match_3 #3082884369/3948924714
+## ConsensusLean.Instances.EpbsGoldilocks.Spec.RefinedPath
 def Consensus.EpbsGoldilocks.paymentCount : Nat → Nat := fun N => HDiv.hDiv.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 N) 4) 5
   #2546708756/3235505796
 def Consensus.EpbsGoldilocks.refinedPath : {n : Nat} → List.{0} (Consensus.EpbsGoldilocks.Beacon n) → Consensus.EpbsGoldilocks.Node → List.{0} (Prod.{0, 0} (Consensus.EpbsGoldilocks.Beacon n) Consensus.EpbsGoldilocks.Status) := fun {n} blocks tip => Consensus.EpbsGoldilocks.refinedPath.collect blocks (List.length.{0} blocks) tip
@@ -1550,8 +1504,6 @@ def Consensus.EpbsGoldilocks.refinedPath.collect.match_1 #609601897/2105571831
 def Consensus.EpbsGoldilocks.refinedPath.collect.match_3 #4187978039/1417176869
 def Consensus.EpbsGoldilocks.releaseCount : Nat → Nat := fun N => HDiv.hDiv.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 3 N) 4) 5
   #2546708756/3760038156
-def Consensus.EpbsGoldilocks.releaseSignal : {n : Nat} → Consensus.EpbsGoldilocks.Beacon n → Finset.{0} (Fin n) → (Consensus.EpbsGoldilocks.HeadVote n → Prop) → Finset.{0} (Consensus.EpbsGoldilocks.HeadVote n) → Prop := fun {n} B assigned verified resolvedByCut => And (Finset.Nonempty.{0} assigned) (LE.le.{0} (Consensus.EpbsGoldilocks.releaseCount (Finset.card.{0} assigned)) (Finset.card.{0} (Consensus.EpbsGoldilocks.exactSigners B assigned verified resolvedByCut)))
-  #4081908198/2136301659
 ## ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 def Consensus.EpbsGoldilocks.EpbsCorrect : Prop := And (∀ (c : Consensus.Capability), Eq.{1} (Option.isSome.{0} (Consensus.EpbsGoldilocks.epbsSchema.output c)) Bool.true) (∀ (ep : Consensus.EpbsGoldilocks.EpbsParams), (∀ (gp : Consensus.Goldilocks.FG.FGParams), Eq.{1} (ep.quorum gp) (Consensus.Goldilocks.FG.QuorumRule.stock gp.n ⋯)) → And (Consensus.AlwaysCorrect (Consensus.EpbsGoldilocks.epbsFamily ep) (Consensus.EpbsGoldilocks.epbsTxs ep) (1 / 3)) (And (Consensus.EpbsGoldilocks.epbsAdvert ep).params.OptimalFaultTolerance (And (Consensus.SleepyCorrect (Consensus.EpbsGoldilocks.epbsLeaders ep) (Consensus.EpbsGoldilocks.epbsAdvert ep)) (LE.le.{0} (HMul.hMul.{0, 0, 0} 3 ep.fgSlots) ep.timeout → Consensus.HealthyCorrect (Consensus.EpbsGoldilocks.epbsLeaders ep) (Consensus.EpbsGoldilocks.epbsAdvert ep)))))
   #3944470172/2756806993

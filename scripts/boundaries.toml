@@ -1193,7 +1193,7 @@ expose = true
 protected = true
 surface = "epbs"
 allow = ["Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node"]
-about = "ePBS objects, refined status walk, confirmation, settlement, the epbsAC NodeAC, the L1 family and its readers"
+about = "ePBS objects, refined status walk, confirmation, the refined chain, the epbsAC NodeAC, the L1 family and its readers"
 
 [[layer]]
 name = "Instances.EpbsGoldilocks.Statements"
