@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
@@ -34,11 +35,12 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {st : Start}
 
 open Classical in
 /-- **The committee clause of Sleepy at the HEAD duty of slot `m`.** The members ready then
 and honest through the update outnumber the members compromised by the update. -/
-theorem committee_bound (hrun : RunSleepy r) (y : V) (m : Nat)
+theorem committee_bound (hrun : SleepyFrom r st) (y : V) (m : Nat) (hσ : st.slot ≤ m)
     (hd : updateTime r m ≤ r.2.horizon) :
     let K := (r.2.sel (.c1 m)).map r.2.key.toEmbedding
     (K.filter fun v => v ∈ r.2.point.faultyAt (updateTime r m)).card <
@@ -48,7 +50,8 @@ theorem committee_bound (hrun : RunSleepy r) (y : V) (m : Nat)
   intro K
   have hΔ := r.1.ΔAC_pos
   let t : Time := 4 * r.1.ΔAC * m + r.1.ΔAC
-  have ht0 : 0 ≤ t := by positivity
+  have ht0 : 4 * r.1.ΔAC * st.slot ≤ t := (mul_le_mul_of_nonneg_left
+    (by exact_mod_cast hσ) (by linarith)).trans (le_add_of_nonneg_right hΔ.le)
   have hth : t ≤ r.2.horizon := by unfold updateTime at hd; linarith
   have hmod : t % (4 * r.1.ΔAC) = r.1.ΔAC := by
     change (4 * r.1.ΔAC * m + r.1.ΔAC) % (4 * r.1.ΔAC) = r.1.ΔAC
@@ -73,7 +76,7 @@ theorem committee_bound (hrun : RunSleepy r) (y : V) (m : Nat)
     change (r.2.sel (.c1 m)).card = min ep.headSeats (Fintype.card V) at hcard
     rw [Finset.map_nonempty, ← Finset.card_pos, hcard]
     exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩)
-  have hc := hrun.sleepy.2.2 t ht0 hth (hK.symm ▸ hne)
+  have hc := hrun.committee t ht0 hth (hK.symm ▸ hne)
   simp only [le_refl, ↓reduceIte] at hc
   rw [hK] at hc
   have hla : ((epbsSystem ep V).pt r).lookAhead ((epbsSystem ep V).committeeAheadDur
@@ -113,30 +116,6 @@ theorem committee_bound (hrun : RunSleepy r) (y : V) (m : Nat)
       (K.filter fun v => r.2.point.Ready ((epbsSystem ep V).cDur (epbsContract ep) r) v t ∧
         r.2.point.HonestAt v (updateTime r m)).card := by linarith
   exact_mod_cast this
-
-/-- `a` is the exact HEAD an honest node emitted in a logged AC call. -/
-def HonestLogHead (r : (epbsSystem ep V).Run) (a : HeadVote (Fintype.card V)) : Prop :=
-  ∃ (w : V) (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-    (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j)))),
-    r.2.point.HonestAt w (evtTime r j) ∧ (eventLog r w j)[q]? = some e ∧ e.cut = .ac ℓ ∧
-      ∃ em ∈ ℓ.emits, em.msg = .head a
-
-theorem honestLogHead_iff {a : HeadVote (Fintype.card V)} : HonestLogHead r a ↔
-    ∃ (w : V) (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-      (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j)))),
-      r.2.point.HonestAt w (evtTime r j) ∧ (eventLog r w j)[q]? = some e ∧ e.cut = .ac ℓ ∧
-        ∃ em ∈ ℓ.emits, em.msg = .head a := Iff.rfl
-
-/-- **A HEAD emitted by an honest tally is an honest log emission.** -/
-theorem honestLogHead_of_emitted (hv : (epbsSystem ep V).Valid r)
-    {a : HeadVote (Fintype.card V)} {j : Nat} (h : EmittedAt r a j) : HonestLogHead r a := by
-  obtain ⟨q, hq, hqa, hhon⟩ := emittedAt_iff.mp h
-  obtain ⟨⟨e, he, ℓ, hℓ, em, hem, hm⟩, -⟩ := Family.mem_talliesAt hv hq hqa
-  obtain ⟨e0, hev, het⟩ := cast_event r hv hq hqa
-  obtain ⟨qi, hqi⟩ := List.mem_iff_getElem?.mp he
-  refine honestLogHead_iff.mpr ⟨r.2.key a.signer, j, qi, e, ℓ, ?_, hqi, hℓ, em, hem, hm⟩
-  rw [evtTime_of_getElem hev, het]
-  exact hhon
 
 /-- A vote resolved before a finite cut has its target rooted in the frame. -/
 theorem rooted_of_support {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {c : Time}
@@ -194,25 +173,28 @@ theorem emitted_target_slot (r : (epbsSystem ep V).Run) (hclean : CleanRun r)
 
 /-- **Some committee member that is ready at the HEAD duty of slot `m` and honest through the
 update casts a HEAD** (`committee_bound`). -/
-theorem honest_vote_exists (hrun : RunSleepy r) (y : V) {m : Nat}
+theorem honest_vote_exists (hrun : SleepyFrom r st) (y : V) {m : Nat} (hσ : st.slot ≤ m)
     (hd : updateTime r m ≤ r.2.horizon) : ∃ a j, EmittedAt r a j ∧ a.slot = m ∧
       r.2.point.HonestAt (r.2.key a.signer) (updateTime r m) := by
   classical
-  obtain ⟨v, hv'⟩ := Finset.card_pos.mp (Nat.zero_lt_of_lt (committee_bound hrun y m hd))
+  obtain ⟨v, hv'⟩ := Finset.card_pos.mp (Nat.zero_lt_of_lt (committee_bound hrun y m hσ hd))
   obtain ⟨hK, hrd, hhd⟩ := Finset.mem_filter.mp hv'
   obtain ⟨v, hs, rfl⟩ := Finset.mem_map.mp hK
   obtain ⟨a, j, hE, rfl, ham⟩ := ready_seat_casts r hrun.clean.1 hs hrd
     (le_trans (by unfold updateTime; linarith [r.1.ΔAC_pos]) hd)
   exact ⟨a, j, hE, ham, hhd⟩
 
-/-- The confirmation of slot `m` by `y` at event `k`, by a reader ready at `u`. -/
-structure ReadyUpdate (r : (epbsSystem ep V).Run) (y : V) (k m : Nat) (u : Time) : Prop where
-  run : RunSleepy r
-  service : ACServiceBefore r r.2.horizon
+/-- The confirmation of slot `m` by `y` at event `k`, by a reader ready at `u`, in a run that is
+sleepy from `st` on, a start at or before `m`. -/
+structure ReadyUpdate (r : (epbsSystem ep V).Run) (st : Start) (y : V) (k m : Nat) (u : Time) :
+    Prop where
+  run : SleepyFrom r st
+  service : ACService r st.gst r.2.horizon
+  start_le : st.slot ≤ m
   tick : r.2.events[k]? = some (.tick y (updateTime r m))
   ready : ReadyRead ep r y u
   le : updateTime r m ≤ u
-  lt : u < updateTime r m + 4 * r.1.ΔAC
+  upper : u ≤ updateTime r m + 4 * r.1.ΔAC
   joined : AC.joined (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
     (updateTime r m)
 
@@ -221,7 +203,7 @@ abbrev cutoff (r : (epbsSystem ep V).Run) (m : Nat) : Time := 4 * r.1.ΔAC * m +
 
 namespace ReadyUpdate
 
-variable {y : V} {k m : Nat} {u : Time} (U : ReadyUpdate r y k m u)
+variable {y : V} {k m : Nat} {u : Time} (U : ReadyUpdate r st y k m u)
 include U
 
 theorem time_eq : evtTime r k = updateTime r m := by
@@ -255,7 +237,7 @@ theorem deadline_le {τ : Time} (hτ : τ ≤ 4 * r.1.ΔAC * m + r.1.ΔAC) {i : 
     fun i' hi' hR => (ready_restart_le U.run.clean.1 U.ready hR
       ((evtTime_mono U.run.clean.1 (hi'.trans hi) U.lt_length).trans
         (U.time_eq.le.trans U.le))).trans
-      (max_le (by positivity) (by have := U.lt; unfold updateTime at this; linarith))
+      (max_le (by positivity) (by have := U.upper; unfold updateTime at this; linarith))
   have := max_le hτ (show 4 * r.1.ΔAC * m ≤ 4 * r.1.ΔAC * m + r.1.ΔAC by linarith)
   unfold cutoff; linarith
 
@@ -272,9 +254,10 @@ theorem message_in_time {x : V} {i : Nat} {M : Message (Fintype.card V)}
     rcases hM with ⟨a, rfl, ha⟩ | ⟨P, rfl, hP⟩
     exacts [h3 a ha, h4 P hP]
   obtain ⟨ℓ, hℓ, -⟩ := id hc
+  have hi := max_le hi (U.run.gst_le_deadline U.start_le)
   have hdk := U.deadline_le hi le_rfl
   obtain ⟨_, he', k', p, _, hearl, -, -, -, hKeep⟩ := U.service.message x i M hx hs
-    (evtTime_nonneg U.run.clean.1 i) y k 0 e ℓ U.honest he hℓ
+    y k 0 e ℓ U.honest he hℓ
     (hdk.trans (U.cutoff_le.trans U.le_horizon)) (hdk.trans U.cutoff_le)
   obtain rfl := Option.some.inj (he.symm.trans he')
   have hd := U.deadline_le hi (show k' ≤ k by rcases hearl with h | ⟨h, -⟩ <;> omega)
@@ -283,7 +266,7 @@ theorem message_in_time {x : V} {i : Nat} {M : Message (Fintype.card V)}
   · change Pool.counts (e.acPre.heads.filter fun b => decide (b.2 < _)) a at hg
     rw [h1] at hg
     have mono : ∀ b ∈ ((Reads.atCut r y k).node.ac.heads.filter fun b => decide
-        (b.2 < deadline r y k' (evtTime r i) r.1.ΔAC)).map Prod.fst,
+        (b.2 < deadline r y k' (max (evtTime r i) st.gst) r.1.ΔAC)).map Prod.fst,
         b ∈ ((Reads.atCut r y k).node.ac.heads.filter fun b => decide (b.2 < cutoff r m)).map
           Prod.fst := by
       intro b hb
@@ -329,9 +312,10 @@ theorem block_in_time {x : V} {j : Nat} {T : Beacon (Fintype.card V)} {z : Node}
         (honestBlocks_of_cut hv U.cut (Goldilocks.Store.cache_invariants _ _ _ _ hr).1) hext
       exact honestBlocks_root_inj U.run.clean hT' hTH (hT'r.trans hz.symm) ▸ hanc
     obtain ⟨e, he, -⟩ := tick_consumes r hv U.tick U.joined
-    have hdk := U.deadline_le (hij.trans ht) le_rfl
+    have hi := max_le (hij.trans ht) (U.run.gst_le_deadline U.start_le)
+    have hdk := U.deadline_le hi le_rfl
     obtain ⟨k', p, e', hearl, he', hc', hlt⟩ := U.service.relay x i T
-      (fun hf => hx (r.2.faultyAt_mono hij hf)) hacc (evtTime_nonneg hv i) y k 0 U.honest
+      (fun hf => hx (r.2.faultyAt_mono hij hf)) hacc y k 0 U.honest
       (List.getElem?_eq_some_iff.mp he).1 (hdk.trans (U.cutoff_le.trans U.le_horizon))
       (hdk.trans U.cutoff_le) hAnc
     have hk'k : k' < k := by rcases hearl with h | ⟨-, h⟩ <;> omega
@@ -339,7 +323,7 @@ theorem block_in_time {x : V} {j : Nat} {T : Beacon (Fintype.card V)} {z : Node}
       ⟨by have := U.lt_length; omega, e', List.mem_of_getElem? he', hc'⟩
     obtain ⟨t, ht, htle⟩ := Family.stored_block_entry hv y hA.1 hk'k (Family.accept_tree hv hA)
     exact ⟨store_tree_mono_le hk'k U.lt_length.le (Family.accept_tree hv hA), t,
-      htle.trans_lt (hlt.trans_le (U.deadline_le (hij.trans ‹_›) hk'k.le)), ht⟩
+      htle.trans_lt (hlt.trans_le (U.deadline_le hi hk'k.le)), ht⟩
   obtain ⟨hTk, t, ht, hb⟩ := key
   have hTe : eraseBlock T = T := (store_honest_erased hv U.cut hTk).2
   refine ⟨hTe ▸ ⟨T, target_frame U.run.clean U.cut hTk hz hF, rfl⟩, t, ht, ?_⟩
@@ -350,7 +334,7 @@ theorem block_in_time {x : V} {j : Nat} {T : Beacon (Fintype.card V)} {z : Node}
 /-! ### The reading -/
 
 /-- The frame that the confirmation reads. -/
-noncomputable abbrev frame (_ : ReadyUpdate r y k m u) :=
+noncomputable abbrev frame (_ : ReadyUpdate r st y k m u) :=
   eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)
 
 /-- The votes that the confirmation of slot `m` reads. -/
@@ -450,7 +434,7 @@ theorem confirms_above (hF : ∀ a j, EmittedAt r a j → a.slot = m →
     obtain ⟨he, h⟩ := vote a j hE hs hh
     exact ⟨a, ha, he, rfl, h⟩
   -- ready committee members that stay honest vote, and they outnumber the faulty ones
-  have hbound := committee_bound U.run y m (U.le.trans U.ready.2.1)
+  have hbound := committee_bound U.run y m U.start_le (U.le.trans U.ready.2.1)
   dsimp only at hbound
   refine lt_of_le_of_lt ((Finset.card_map r.2.key.toEmbedding).symm.le.trans
     (Finset.card_le_card fun w hw => ?_)) (hbound.trans_le

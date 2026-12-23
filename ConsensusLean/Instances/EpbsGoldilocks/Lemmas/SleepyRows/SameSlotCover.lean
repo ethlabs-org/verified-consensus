@@ -48,8 +48,8 @@ optimistically at `(j₀, q)` in slot `s`, and whose earlier read `x` is below `
 itself at FULL, a fast lock of slot `s`, expiring no earlier than `s + 2`, above `x`, unless the
 reader's floor after the selection's event already covers `x`. (A lock above `c` itself can be
 clipped when `c` is FULL and the reader has not yet sampled its payload.) -/
-def RecordLockSeed (r : (epbsSystem ep V).Run) : Prop :=
-  ∀ y i, ReadyCut r y i → ∀ j₀ q s, j₀ < i →
+def RecordLockSeed (r : (epbsSystem ep V).Run) (s₀ : Start) : Prop :=
+  ∀ y i, ReadFrom r s₀ y i → ∀ j₀ q s, j₀ < i →
     SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
     s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
     let x := confirmedReadAtCut r y i
@@ -59,8 +59,8 @@ def RecordLockSeed (r : (epbsSystem ep V).Run) : Prop :=
     ∃ l ∈ (Reads.atCut r y (j₀ + 1)).node.ac.locks, l.fast = true ∧ l.slot = s ∧
       s + 2 ≤ l.expiry ∧ RunExtends r x l.target
 
-theorem recordLockSeed_iff {r : (epbsSystem ep V).Run} : RecordLockSeed r ↔
-    ∀ y i, ReadyCut r y i → ∀ j₀ q s, j₀ < i →
+theorem recordLockSeed_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : RecordLockSeed r s₀ ↔
+    ∀ y i, ReadFrom r s₀ y i → ∀ j₀ q s, j₀ < i →
       SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
       s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
       let x := confirmedReadAtCut r y i
@@ -73,8 +73,8 @@ theorem recordLockSeed_iff {r : (epbsSystem ep V).Run} : RecordLockSeed r ↔
 /-- **Named input: a same-slot FULL record that is itself the earlier read is covered** by its
 lock or by the score view's wildcard cover (adv6 §43a; the reader may select it before its own
 payload sample, so its walk domain need not hold at the intermediate calls). -/
-def SameSlotFullCover (r : (epbsSystem ep V).Run) : Prop :=
-  ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
+def SameSlotFullCover (r : (epbsSystem ep V).Run) (s₀ : Start) : Prop :=
+  ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
     ∀ j₀ q s, j₀ < i →
       SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
       s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
@@ -87,8 +87,8 @@ def SameSlotFullCover (r : (epbsSystem ep V).Run) : Prop :=
         (∃ C ∈ Φ.tree, C.root = l₀.target.root) ∧ Extends Φ x l₀.target) ∨
       ReadWildcardCover r y k x
 
-theorem sameSlotFullCover_iff {r : (epbsSystem ep V).Run} : SameSlotFullCover r ↔
-    ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
+theorem sameSlotFullCover_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : SameSlotFullCover r s₀ ↔
+    ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
       ∀ j₀ q s, j₀ < i →
         SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
         s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
@@ -140,11 +140,9 @@ theorem root_of_erase_root {n : Nat} {Φ : Frame n} {x : Node}
 open Classical in
 /-- **The lock half of `SameSlotCoverAt`**, from `RecordLockSeed` and the FULL tip case
 `SameSlotFullCover`. -/
-theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
-    (hfr : AnchoredFrames r)
-    (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
-      CompatibleNodes r x y)
-    (hseed : RecordLockSeed r) (hfull : SameSlotFullCover r) : SameSlotCoverAt r := by
+theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    (hseed : RecordLockSeed r s₀) (hfull : SameSlotFullCover r s₀) : SameSlotCoverAt r s₀ := by
   rw [sameSlotCoverAt_iff]
   intro y i k hik hi hk j₀ q s hj₀ hS hopt x L Φ hsl hF
   have hclean := hrun.clean
@@ -157,7 +155,7 @@ theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     push Not at h
     exact hfc h
   refine Or.inl ?_
-  have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
+  have hci : HonestCut r y i := hi.honest
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
   have hFk : ¬ RunExtends r x ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ := hF
   -- the read is below the record
@@ -171,7 +169,7 @@ theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
   obtain ⟨l, hl, -, hls, hle, hxl⟩ :=
     recordLockSeed_iff.mp hseed y i hi j₀ q s hj₀ hS hopt hxcR hres
       fun h => hFk (floor_mono hclean (by omega) hck h)
-  have hdom := readDomainAlong_of_sleepy hrun hfr hsafe y i k hik hi hk j₀ q s hj₀ hS hxcR hres
+  have hdom := readDomainAlong_of_sleepy hrun hsvc y i k hik hi hk j₀ q s hj₀ hS hxcR hres
   -- the reader's call slots are at most `s + 1`
   have hcallSlot : ∀ (j p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))), j < k →
       (eventLog r y j)[p]? = some e →
@@ -215,7 +213,7 @@ theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
   have hsubk : (Reads.atCut r y k).node.fg.tree ⊆ HonestBlocks r :=
     fun _ h => store_subset_honestBlocks hv hck.1 hck.2 h
   have hzS := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).2.2.1 _ hz
-  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hfr hsafe)
+  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hsvc)
     y i k hik hi hk hF
   have hxΦ : ∃ X ∈ Φ.tree, X.root = x.root := ⟨B, Goldilocks.Frame.viableTree_subset hB, hBr⟩
   have hext : Extends Φ x z :=

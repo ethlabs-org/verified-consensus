@@ -22,7 +22,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalParent
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -37,6 +36,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineR
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealDrained
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger

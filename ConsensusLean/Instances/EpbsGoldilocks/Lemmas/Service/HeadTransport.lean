@@ -25,7 +25,7 @@ The HEAD relay row: a HEAD ballot sent or admitted by an honest node reaches eve
 whose relay deadline for it is not after its call, before that deadline (`HeadRelayRow`). It is
 the HEAD part of the message rows of both `ACServiceBefore` and `PostStopService`, bounded by a
 time `b` and relaying from a time `g`; `ACServiceBefore` supplies it from `0`
-(`headRelayRow_of_service`), `PostStopService` from its stop time (`headRelayRow_of_postStop`).
+(`headRelayRow_of_service`), and so does `PostStopService` (`PostStopService.toService`).
 
 With it, a ballot the proposer of slot `s + 1` admitted before its proposal is pooled, or capped by
 two other ballots of its signer, at a voter's deadline cast `ts(s+1) + Δ` (`head_held_of_row`, the
@@ -124,12 +124,11 @@ theorem envelopeRelayAt_of_net (hv : (epbsSystem ep V).Valid r) {g z : Time}
 /-- **The AC service supplies the HEAD relay row**: its message row serves the ballot at an
 earlier entry before the deadline, by an AC call of it or held after that entry, hence held
 after its event (`entry_heads_cut`). -/
-theorem headRelayRow_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) : HeadRelayRow r b 0 := by
-  intro x i a hx hs hi0 y j hy ⟨q, e, ℓ, he, hℓ⟩ hdb hdj
-  rw [max_eq_left hi0] at hdb hdj ⊢
+theorem headRelayRow_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) : HeadRelayRow r b g := by
+  intro x i a hx hs _ y j hy ⟨q, e, ℓ, he, hℓ⟩ hdb hdj
   obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.head a) hx hs hi0 y j q e ℓ hy he hℓ hdb hdj
+    hsvc.message x i (.head a) hx hs y j q e ℓ hy he hℓ hdb hdj
   have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
   have hkl : k < r.2.events.length := by
     by_contra! hi
@@ -142,25 +141,12 @@ theorem headRelayRow_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
     exact Or.inr ⟨t, entry_heads_cut hv y hmem _ ht⟩
   · exact Or.inl ⟨ℓ', ⟨hkl, e', hmem, hℓ'⟩, hcall⟩
 
-/-- **The post-stop service supplies the HEAD relay row from the stop time `g`**, through any
-`b`: the same serving argument as `headRelayRow_of_service`. -/
-theorem headRelayRow_of_postStop (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hps : PostStopService r g) (b : Time) : HeadRelayRow r b g := by
-  intro x i a hx hs _ y j hy ⟨q, e, ℓ, he, hℓ⟩ _ hdj
-  have hq : q < (eventLog r y j).length := (List.getElem?_eq_some_iff.mp he).1
-  obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hps.message x i (.head a) hx hs y j q hy hq hdj
-  have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
-  have hkl : k < r.2.events.length := by
-    by_contra! hi
-    simp [eventLog, List.getElem?_eq_none hi] at he'
-  have hmem := List.mem_of_getElem? he'
-  refine ⟨k, hkj, ?_, hlt⟩
-  rcases hcase with ⟨-, ℓ', hℓ', hcall⟩ | hhold | ⟨-, ⟨ℓ', hℓ', hcall⟩, -⟩
-  · exact Or.inl ⟨ℓ', ⟨hkl, e', hmem, hℓ'⟩, Or.inl hcall⟩
-  · obtain ⟨t, ht⟩ : ∃ t, (a, t) ∈ e'.acPost.heads := hhold
-    exact Or.inr ⟨t, entry_heads_cut hv y hmem _ ht⟩
-  · exact Or.inl ⟨ℓ', ⟨hkl, e', hmem, hℓ'⟩, hcall⟩
+/-- Post-stop service is service with the relay deadlines counted from the stop. -/
+theorem PostStopService.toService {g : Time} (post : PostStopService r g) (b : Time) :
+    ACService r g b where
+  message x i m hx hs y j q _ _ hy he _ _ hd :=
+    post.message x i m hx hs y j q hy (List.getElem?_eq_some_iff.mp he).1 hd
+  relay x i B hx hB y j q hy hq _ hd := post.relay x i B hx hB y j q hy hq hd
 
 /-- **A relayed HEAD ballot is held at a later call** of a node that did not restart after the
 ballot's slot started: pooled, or capped by two other ballots of its signer, stamped before
@@ -381,24 +367,24 @@ theorem envelopes_persist (hv : (epbsSystem ep V).Valid r) (y : V) {i j : Nat} (
     exact (envelope_step r.2 hv y j (by omega)).1 (ih (by omega) x hx)
 
 /-- **An envelope sent or admitted by an honest node is held at a later honest AC call** whose
-relay deadline for it is not after the call nor after `b` (`ACServiceBefore`'s message row;
+relay deadline for it is not after the call nor after `b` (`ACService`'s message row;
 envelopes survive restarts). -/
-theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {x : V} {i : Nat} {P : Envelope (Fintype.card V)}
+theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) {x : V} {i : Nat} {P : Envelope (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hs : SendOrAdmitAt r x i (.envelope P))
-    (hi0 : 0 ≤ evtTime r i) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
+    {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
         (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    (hdb : deadline r y j (evtTime r i) r.1.ΔAC ≤ b)
-    (hdj : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j) :
+    (hdb : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ b)
+    (hdj : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j) :
     (Reads.atCut r y j).node.ac.holds P := by
   obtain ⟨q, e, ℓ, he, hℓ⟩ := hc
   have hjl : j < r.2.events.length := by
     by_contra! hi
     simp [eventLog, List.getElem?_eq_none hi] at he
   obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.envelope P) hx hs hi0 y j q e ℓ hy he hℓ hdb hdj
+    hsvc.message x i (.envelope P) hx hs y j q e ℓ hy he hℓ hdb hdj
   have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
   have hkl : k < r.2.events.length := by
     by_contra! hi
@@ -427,15 +413,14 @@ theorem envelope_held_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
   exact ⟨u, envelopes_persist hv y (Nat.succ_le_of_lt hkj') hjl.le _
     (entry_envelopes_cut hv y hmem _ hu)⟩
 
-theorem envelopeRelayAt_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
+theorem envelopeRelayAt_of_service (hv : (epbsSystem ep V).Valid r) {g b : Time}
+    (hsvc : ACService r g b) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
         (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    (hb : evtTime r j ≤ b) : EnvelopeRelayAt r 0 y j := by
-  intro x i P hx hs h0 hd
-  rw [max_eq_left h0] at hd
-  exact envelope_held_of_service hv hsvc hx hs h0 hy hc (hd.trans hb) hd
+    (hb : evtTime r j ≤ b) : EnvelopeRelayAt r g y j := by
+  intro x i P hx hs _ hd
+  exact envelope_held_of_service hv hsvc hx hs hy hc (hd.trans hb) hd
 
 /-- **The proposer's envelopes reach a deadline cast.** Let the proposer of slot `s + 1`, honest
 through a voter's deadline cast, have admitted each of a list of envelopes at an event up to its

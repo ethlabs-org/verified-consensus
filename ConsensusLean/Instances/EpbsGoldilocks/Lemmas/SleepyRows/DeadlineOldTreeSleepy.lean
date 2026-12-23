@@ -38,16 +38,16 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run}
 
 /-- Sleepy service relays an acceptance into the actual receiving call's store. -/
-private theorem heldAtCall_of_relay (hv : (epbsSystem ep V).Valid r)
-    (svc : ACServiceBefore r r.2.horizon) {x y : V} {i j q : Nat}
+private theorem heldAtCall_of_relay {g : Time} (svc : ACService r g r.2.horizon) {x y : V}
+    {i j q : Nat}
     {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (ha : AcceptAt r x i B) (hy : r.2.point.HonestAt y (evtTime r j))
     (hq : q < (eventLog r y j).length) (hj : evtTime r j ≤ r.2.horizon)
-    (hd : deadline r y j (evtTime r i) r.1.ΔAC ≤ evtTime r j)
+    (hd : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j)
     (hF : Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j q).F B) :
     B ∈ (fgBeforeCall r y j q).tree := by
   obtain ⟨k, p, e, hearlier, he, hcut, htime⟩ :=
-    svc.relay x i B hx ha (evtTime_nonneg hv i) y j q hy hq (hd.trans hj) hd hF
+    svc.relay x i B hx ha y j q hy hq (hd.trans hj) hd hF
   rcases hearlier with hk | ⟨rfl, hp⟩
   · have hjl := (isCall_of_log_index hq).1
     have hak : AcceptAt r y k B := ⟨hk.trans hjl, e, List.mem_of_getElem? he, hcut⟩
@@ -55,8 +55,9 @@ private theorem heldAtCall_of_relay (hv : (epbsSystem ep V).Valid r)
   · exact (not_lt_of_ge hd htime).elim
 
 /-- Sleepy service transports the proposer's old block if it is above the cast floor. -/
-private theorem proposerBlock_mem_sleepy (clean : CleanRun r) (svc : ACServiceBefore r r.2.horizon)
-    {i k : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
+private theorem proposerBlock_mem_sleepy (clean : CleanRun r) {g : Time}
+    (svc : ACService r g r.2.horizon) {i k : Nat} {B : Beacon (Fintype.card V)}
+    (hB : HonestProposal r i B) (hg : g ≤ slotStart r B.slot) (hk : B.slot = k + 1)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)
     (hpk : p.kind = .proposer) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)}
@@ -104,10 +105,10 @@ private theorem proposerBlock_mem_sleepy (clean : CleanRun r) (svc : ACServiceBe
   · have hk0t := evtTime_mono hv hk0.le hil
     have hrs := head_cast_restarts hv hq hh
     rw [hs, hk, Nat.add_sub_cancel] at hrs
-    have hdl : deadline r y j (evtTime r k0) r.1.ΔAC ≤ evtTime r j := by
+    have hdl : deadline r y j (max (evtTime r k0) g) r.1.ΔAC ≤ evtTime r j := by
       refine (Family.deadline_le hrs).trans ?_
       rw [hjt, ht]
-      refine add_le_add (max_le (hk0t.trans_eq hti) ?_) le_rfl
+      refine add_le_add (max_le (max_le (hk0t.trans_eq hti) hg) ?_) le_rfl
       rw [hk]
       change 4 * r.1.ΔAC * (k : Int) ≤ 4 * r.1.ΔAC * ((k + 1 : Nat) : Int)
       push_cast
@@ -115,7 +116,7 @@ private theorem proposerBlock_mem_sleepy (clean : CleanRun r) (svc : ACServiceBe
     have hjH : evtTime r j ≤ r.2.horizon := by
       rw [evtTime_of_getElem hevj]
       exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
-    have hheld := heldAtCall_of_relay hv svc (hvi _ hk0t) ha hjy hu hjH hdl hXF
+    have hheld := heldAtCall_of_relay svc (hvi _ hk0t) ha hjy hu hjH hdl hXF
     exact ⟨X0, ⟨hheld, ProtocolBlocks.anc_of_anc_universe hreach
       (honestBlocks_coherent clean) hsub hXF hheld⟩, hE⟩
 
@@ -124,13 +125,13 @@ stamp for extra old blocks. The proposal's parent rules out a current-slot desce
 theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem) :
     SleepyDeadlineFamily ep V DeadlineOldTree := by
   apply sleepyDeadlineFamily_iff.mpr
-  intro r hrun svc hframes i B hB ready hold
+  intro r st hrun svc i B hB hslot ready hold
   have clean := hrun.1
   have hv := clean.1
   have hti := proposed_evtTime hB
   have hBP : HonestProposal r i B := ⟨hB, by rw [hti] at hold; exact hold⟩
   have hmem := deadlineCastMem_iff.mp
-    (sleepyDeadlineFamily_iff.mp mem r hrun svc hframes hB ready hold)
+    (sleepyDeadlineFamily_iff.mp mem r st hrun svc hB hslot ready hold)
   apply deadlineOldTree_iff.mpr
   intro y j q h hq hh hs ht hy hc sp k p hk hp hpk
   have hBq := hmem y j q h hq hh hs ht hy hc
@@ -139,7 +140,8 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
   have hFQ := deadline_cast_frame_ok hv hq hh
   refine ⟨?_, ?_, fun _ => deadline_frames_root_inj clean hBP hk hp hpk hq hh hy⟩
   · intro X hX _ hg
-    apply proposerBlock_mem_sleepy clean svc hBP hk hp hpk hq hh hs ht hy hX
+    apply proposerBlock_mem_sleepy clean svc hBP
+      (hrun.start.gst.trans (slotStart_le hslot.le)) hk hp hpk hq hh hs ht hy hX
     by_cases hF : q.frame.F ∈ p.frame.tree
     · exact Goldilocks.Anc.mono hPH (hg hF)
     · exact (deadline_cast_lag_floor clean hBP hk hp hpk hq hh hs hy hBq hF).trans
@@ -230,18 +232,23 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
           change Goldilocks.AC.freeze sp (k + 1) = 4 * r.1.ΔAC * ((k + 1 : Nat) : Int) - r.1.ΔAC
           simp only [Goldilocks.AC.freeze, Goldilocks.AC.ACParams.ts, hd]
           ring
-        have hdl : deadline r v i (evtTime r a) r.1.ΔAC ≤ evtTime r i := by
+        have hgst := hrun.gst_le_deadline (show st.slot ≤ k by omega)
+        have hdl : deadline r v i (max (evtTime r a) st.gst) r.1.ΔAC ≤ evtTime r i := by
           refine (Family.deadline_le (fun w hw hR => ready_restart_le hv ready hR
             (evtTime_mono hv hw hil))).trans ?_
           have hta : evtTime r a < evtTime r i - r.1.ΔAC := htime ▸ hfreeze ▸ hlate
-          refine (add_le_add (max_le hta.le (max_le ?_ ?_)) le_rfl).trans ?_
+          refine (add_le_add (max_le (max_le hta.le ?_) (max_le ?_ ?_)) le_rfl).trans ?_
+          · rw [hti, hk]
+            change _ ≤ 4 * r.1.ΔAC * ((k + 1 : Nat) : Int) - r.1.ΔAC
+            push_cast
+            linarith [r.1.ΔAC_pos]
           · linarith only [evtTime_nonneg hv a, hta]
           · linarith only [r.1.ΔAC_pos]
           · linarith only
         have hiH : evtTime r i ≤ r.2.horizon := by
           rw [evtTime_of_getElem hB.1]
           exact (hv.in_horizon _ (List.mem_of_getElem? hB.1)).2
-        exact hxnot (hfg' ▸ heldAtCall_of_relay hv svc hay hacc hvi hu hiH hdl
+        exact hxnot (hfg' ▸ heldAtCall_of_relay svc hay hacc hvi hu hiH hdl
           (hfg'.symm ▸ hpF ▸ hpX))
     · intro C hC hCs hXC
       have hCB := slot_succ_tree_unique r hv hk hB hq hh (ht ▸ hBP.2) C hC hCs

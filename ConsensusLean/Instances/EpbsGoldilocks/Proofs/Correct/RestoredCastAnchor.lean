@@ -205,7 +205,7 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
       · have h' : (w.slot : Time) ≤ (q'.slot : Time) + 1 := by exact_mod_cast h
         nlinarith
     · obtain ⟨b, m, hm, hb, -, hxb⟩ := optimistic_supporter_before_cast hv
-        (outage_optimistic_committee_budget hv hout) hq'm hkind hy hcx
+        (outage_optimistic_committee_budget hv hout) (Nat.zero_le _) hq'm hkind hy hcx
         (emittedAt_iff.mpr ⟨qw, hqw, hqww, hwh⟩) le_rfl
         (fun _ => own_head_absent_of_tally_lt hv hy hidx hqww hq' hlt hkind)
       have hcut : HonestCut r y (k + 1) := ⟨Nat.succ_le_of_lt hk, hyc⟩

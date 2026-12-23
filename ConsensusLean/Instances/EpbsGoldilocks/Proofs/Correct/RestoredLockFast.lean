@@ -145,7 +145,7 @@ theorem restored_lock_supporters {r : (epbsSystem ep V).Run} (clean : CleanRun r
     have hx : Compat.Confirms (Family.params (Reads.atCut r y i)) q x :=
       Compat.confirms_iff.mpr (Or.inr ⟨hk, _, _, by rw [hh, hs, hF, ht]; exact hsel⟩)
     obtain ⟨b, m, hm, hb, -, hxb⟩ := optimistic_supporter_before_cast hv
-      (outage_optimistic_committee_budget hv hout) hq hk honest hx hE le_rfl
+      (outage_optimistic_committee_budget hv hout) (Nat.zero_le _) hq hk honest hx hE le_rfl
       (fun _ => own_head_absent_of_entry_lt hv cast he' hp' hqe hk)
     exact ⟨b, m, hm, hb, hlx.trans hxb⟩
 

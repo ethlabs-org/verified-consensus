@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.EarlierFullReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
@@ -38,12 +39,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 The fifth and seventh conjuncts of `DeadlineReplayCompare` for a Sleepy run served through its
 horizon: a fresh slot-`k` FULL split with a direct PTC majority in the cast domain is in the
 proposer's domain, and an EMPTY split in the cast domain is in the proposer's domain. This is the
-healthy `deadline_split_callbacks` (Transfer/FullParentReady.lean) with the AC service from time
-`0` (`ACServiceBefore`) in place of the network service from the GST: the only network step is
-the relay of the caster's fresh envelope to the proposer (`proposalRead_ready_sharp`), redone here
-from `ACServiceBefore.message` (`envelope_held_before_at_call`). The proposer's restarts are
-before its awake window (`ready_restart_le`), which covers `[ts k, ts(k+1)]` (catch-up `19Δ`).
-The frame facts come from the sibling deadline families. -/
+healthy `deadline_split_callbacks` (Transfer/FullParentReady.lean) with `ACService` in place of the
+network service: the only network step is the relay of the caster's fresh envelope to the proposer
+(`proposalRead_ready_sharp`), redone here from `envelope_held_before_of_service`. The proposer's
+restarts are before its awake window (`ready_restart_le`), which covers `[ts k, ts(k+1)]` (catch-up
+`19Δ`). The frame facts come from the sibling deadline families. -/
 
 public section
 
@@ -52,75 +52,21 @@ namespace Consensus.EpbsGoldilocks
 open Family Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
-
-/-- **An envelope sent or admitted by an honest node is held, stamped before the deadline, at a
-later honest AC call** (`ACServiceBefore`'s message row; the sharp form of
-`envelope_held_of_service`). -/
-private theorem envelope_held_before_at_call (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {x : V} {i : Nat} {P : Envelope (Fintype.card V)}
-    (hx : r.2.point.HonestAt x (evtTime r i)) (hs : SendOrAdmitAt r x i (.envelope P))
-    (hi0 : 0 ≤ evtTime r i) {y : V} {j : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
-    (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
-        (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
-        (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    (hdb : deadline r y j (evtTime r i) r.1.ΔAC ≤ b) {T : Time}
-    (hd : deadline r y j (evtTime r i) r.1.ΔAC ≤ T) (hf : T ≤ evtTime r j) :
-    ∃ u < T, (P, u) ∈ (Reads.atCut r y j).node.ac.envelopes := by
-  obtain ⟨q, e, ℓ, he, hℓ⟩ := hc
-  have hjl : j < r.2.events.length := by
-    by_contra! hi
-    simp [eventLog, List.getElem?_eq_none hi] at he
-  obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.envelope P) hx hs hi0 y j q e ℓ hy he hℓ hdb (hd.trans hf)
-  have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
-  have hkT : evtTime r k < T := lt_of_lt_of_le hlt ((deadline_mono hv hkj _ _).trans hd)
-  have hkj' : k < j := by
-    rcases Nat.lt_or_eq_of_le hkj with h | rfl
-    · exact h
-    · exact absurd (lt_of_lt_of_le hkT hf) (lt_irrefl _)
-  have hkl : k < r.2.events.length := by omega
-  have hmem := List.mem_of_getElem? he'
-  have hpost : e'.acPost.holds P := by
-    rcases hcase with ⟨-, ℓ', hℓ', hcall⟩ | hhold | ⟨hm, -⟩
-    · obtain ⟨self, hstep⟩ := eventLog_ac_step r hv hmem hℓ'
-      rw [hcall] at hstep
-      have h1 := congrArg Prod.fst hstep
-      change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState e'.acPre) _ (.envelope P))
-        (eraseFrame ℓ'.frame) _) (eraseFrame ℓ'.frame) _ self).1 = e'.acPost at h1
-      obtain ⟨u, hu⟩ := AC.receive_envelope_holds _ (eraseState e'.acPre) (evtTime r k) P
-        (envelope_root_ne_of_sendOrAdmit hv hs)
-      refine ⟨u, ?_⟩
-      rw [← h1, tryHead_envelopes, optimistic_envelopes]
-      exact hu
-    · exact hhold
-    · exact hm.elim
-  obtain ⟨u, hu⟩ := hpost
-  have hu1 := entry_envelopes_cut hv y hmem _ hu
-  have hm := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  obtain ⟨i₀, hi₀, hcut, -⟩ := envelope_receipt_cut r.2 hv y (Nat.succ_le_of_lt hkl) hu1
-  have hu' : u ≤ evtTime r k := by
-    have hcut' : r.2.cutTime i₀ = u := hcut
-    rw [← hcut']
-    have h2 := hm.cutTime_mono i₀ (k + 1) hi₀ (Nat.succ_le_of_lt hkl)
-    have h3 : r.2.cutTime (k + 1) = evtTime r k := by
-      simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hkl]
-    exact h2.trans h3.le
-  exact ⟨u, lt_of_le_of_lt hu' hkT,
-    envelopes_persist hv y (Nat.succ_le_of_lt hkj') hjl.le _ hu1⟩
+  {s₀ : Start}
 
 /-- **`proposalRead_ready_sharp` under the AC service through the horizon.** A payload sample by
 `T₀` with `T₀ + Δ` at most the slot start is ready at the proposal's read: the relayed envelope's
-first receipt at the proposer is before `T₀ + Δ` (`envelope_held_before_at_call`), and the
+first receipt at the proposer is before `T₀ + Δ` (`envelope_held_before_of_service`), and the
 receipt deadline (`SampleDeadline`) does the rest, as in the healthy lemma. -/
 theorem proposalRead_ready_sharp_of_service (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail)
-    (hsvc : ACServiceBefore r r.2.horizon) {i k : Nat} {C : Beacon (Fintype.card V)}
+    {g : Time} (hsvc : ACService r g r.2.horizon) {i k : Nat} {C : Beacon (Fintype.card V)}
     (hC : Proposed ep r i C) (hCs : C.slot = k + 1)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i))
     (hcP : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r (r.2.key C.proposer) i)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r (r.2.key C.proposer) i)))),
         (eventLog r (r.2.key C.proposer) i)[q]? = some e ∧ e.cut = .ac ℓ)
-    {T₀ w : Time} (hw : 0 ≤ w) (hwT : w ≤ T₀)
+    {T₀ w : Time} (hgT : g ≤ T₀) (hw : 0 ≤ w) (hwT : w ≤ T₀)
     (hT : T₀ + r.1.ΔAC ≤ 4 * r.1.ΔAC * (k + 1 : Nat))
     (hrs : ∀ k' ≤ i, RestartAt r (r.2.key C.proposer) k' → evtTime r k' ≤ T₀)
     (hAwake : r.2.point.AwakeOnClosed (r.2.key C.proposer) w (T₀ + r.1.ΔAC))
@@ -137,13 +83,14 @@ theorem proposalRead_ready_sharp_of_service (hv : (epbsSystem ep V).Valid r)
   have hiH : evtTime r i ≤ r.2.horizon := by
     rw [evtTime_of_getElem hC.1]
     exact (hv.in_horizon _ (List.mem_of_getElem? hC.1)).2
-  have hd : deadline r (r.2.key C.proposer) i (evtTime r j) r.1.ΔAC ≤ T₀ + r.1.ΔAC := by
+  have hd : deadline r (r.2.key C.proposer) i (max (evtTime r j) g) r.1.ΔAC ≤
+      T₀ + r.1.ΔAC := by
     have h1 := deadline_le (r := r) (y := r.2.key C.proposer) (k := i)
-      (τ := evtTime r j) (δ := r.1.ΔAC) hrs
-    have h2 : max (evtTime r j) T₀ ≤ T₀ := max_le hjT le_rfl
+      (τ := max (evtTime r j) g) (δ := r.1.ΔAC) hrs
+    have h2 : max (max (evtTime r j) g) T₀ ≤ T₀ := max_le (max_le hjT hgT) le_rfl
     linarith
-  obtain ⟨u', hu'T, hu'⟩ := envelope_held_before_at_call hv hsvc hx hs
-    (evtTime_nonneg hv j) hy hcP (by linarith) hd (by rw [hti]; exact hT)
+  obtain ⟨u', hu'T, hu'⟩ := envelope_held_before_of_service hv hsvc hx hs hy hcP
+    hd (by linarith) (by rw [hti]; exact hT)
   have hfin := envelope_mono r.2 hv (r.2.key C.proposer) hil.le le_rfl hu'
   have hTH : T₀ ≤ r.2.horizon := by rw [hti] at hiH; linarith
   have havT : avail (payloadId b) T₀ := hS.1 _ u T₀ hav hu hTH
@@ -193,8 +140,8 @@ theorem proposalRead_ready_sharp_of_service (hv : (epbsSystem ep V).Valid r)
 /-- **`freshFull_proposalReady` under the AC service through the horizon.** -/
 theorem freshFull_proposalReady_of_service (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) (hSS : SampleSound r avail)
-    (hsvc : ACServiceBefore r r.2.horizon) {i k : Nat} {Cp : Beacon (Fintype.card V)}
-    (hC : Proposed ep r i Cp) (hCs : Cp.slot = k + 1)
+    {g : Time} (hsvc : ACService r g r.2.horizon) {i k : Nat} {Cp : Beacon (Fintype.card V)}
+    (hg : g ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC) (hC : Proposed ep r i Cp) (hCs : Cp.slot = k + 1)
     (hy : r.2.point.HonestAt (r.2.key Cp.proposer) (evtTime r i))
     (hcP : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r (r.2.key Cp.proposer) i)))
         (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r (r.2.key Cp.proposer) i)))),
@@ -238,7 +185,7 @@ theorem freshFull_proposalReady_of_service (hv : (epbsSystem ep V).Valid r)
     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
   have hT : 4 * r.1.ΔAC * k + 3 * r.1.ΔAC + r.1.ΔAC = 4 * r.1.ΔAC * (k + 1 : Nat) := by
     push_cast; ring
-  exact proposalRead_ready_sharp_of_service hv hS hsvc hC hCs hy hcP hk0 (by linarith) hT.le hrs
+  exact proposalRead_ready_sharp_of_service hv hS hsvc hC hCs hy hcP hg hk0 (by linarith) hT.le hrs
     (by rw [hT]; exact hAwake) hsam
 
 open Classical in
@@ -247,13 +194,14 @@ run served through its horizon with anchored frames, and every honest deadline c
 a fresh slot-`k` FULL split of the cast domain with a direct PTC majority, and an EMPTY split of
 the cast domain, are in the proposer's walk domain (the fifth and seventh conjuncts of
 `DeadlineReplayCompare`). From the proposal-in-frame, old-tree, viability and score-agreement
-families. -/
+families, for splits at or after a checkpoint of the proposer's walk, above which viability passes
+back to the proposer. -/
 theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     (oldTree : SleepyDeadlineFamily ep V DeadlineOldTree)
     (viable : SleepyDeadlineFamily ep V DeadlineViable)
     (score : SleepyDeadlineFamily ep V DeadlineScoreAgree) :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
-      AnchoredFrames r → ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+    ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st → ACService r st.gst r.2.horizon →
+      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
       ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
@@ -270,18 +218,22 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
           (∀ e ∈ A.blocks, e ∈ (Reads.atCut r y (j + 1)).node.ac.blocks ∨
             (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks) →
           p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
+          ∀ c : Node, Extends p.frame ap c →
+          (∀ X ∈ p.frame.tree, X.slot ≤ k → (∃ C ∈ p.frame.tree, C.root = c.root ∧
+          p.frame.Anc C X) →
+            X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) →
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
-            Extends p.frame ap ⟨C.root, .empty⟩ →
+            Extends p.frame c ⟨C.root, .empty⟩ →
             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
             dq ⟨C.root, .full⟩ → C.slot = k →
             directMajority C (AC.splitCount sp A q.frame (k + 1) false C) →
               dp ⟨C.root, .full⟩) ∧
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .full →
-            Extends p.frame ap ⟨C.root, .full⟩ →
+            Extends p.frame c ⟨C.root, .full⟩ →
             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
             dq ⟨C.root, .empty⟩ → dp ⟨C.root, .empty⟩) := by
-  intro r hrun hsvc hfr i Q hQP hready hhold y j q h hq hh hs ht hy hcasts sp k p hk hp hpk
-    A ap aq dp dq hA hCS _ _ hKeep hPd hQd
+  intro r st hrun hsvc i Q hQP hslot hready hhold y j q h hq hh hs ht hy hcasts sp k p hk hp hpk
+    A ap aq dp dq hA hCS _ _ hKeep hPd hQd c hapc hViable
   have hv := hrun.1.1
   obtain ⟨hS, hSS⟩ := relayed_of_valid hrun.clean.1
   have hΔ := r.1.ΔAC_pos
@@ -292,16 +244,18 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     exact hhold
   -- the sibling families at this cast
   have hMem : Q ∈ q.frame.tree :=
-    deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r hrun hsvc hfr hQP hready hhold)
+    deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r st hrun hsvc hQP hslot hready hhold)
       y j q h hq hh hs ht hy hcasts
   obtain ⟨hSub, hExtra, hRoot⟩ :=
-    deadlineOldTree_iff.mp (sleepyDeadlineFamily_iff.mp oldTree r hrun hsvc hfr hQP hready hhold)
+    deadlineOldTree_iff.mp (sleepyDeadlineFamily_iff.mp oldTree r st hrun hsvc hQP hslot
+    hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
-  obtain ⟨hViable, -, -, hQV⟩ :=
-    deadlineViable_iff.mp (sleepyDeadlineFamily_iff.mp viable r hrun hsvc hfr hQP hready hhold)
+  obtain ⟨-, -, hQV⟩ :=
+    deadlineViable_iff.mp (sleepyDeadlineFamily_iff.mp viable r st hrun hsvc hQP hslot hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
   obtain ⟨-, hScore⟩ :=
-    deadlineScoreAgree_iff.mp (sleepyDeadlineFamily_iff.mp score r hrun hsvc hfr hQP hready hhold)
+    deadlineScoreAgree_iff.mp (sleepyDeadlineFamily_iff.mp score r st hrun hsvc hQP hslot
+    hready hhold)
       y j q h hq hh hs ht hy hcasts k p hk hp hpk
   -- frames, slots and the proposer's anchor
   have hFP := deadline_proposer_frame_ok hk hQ hp hpk
@@ -354,9 +308,14 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     obtain ⟨D, hD, hr, hCD⟩ := anc_of_extends hFQ.coherent.1 hC hCQ
     obtain rfl : D = Q := hFQ.coherent.1 hD hMem hr
     exact hCD
-  have hViableBack : ViableBack p q k
-      (if q.frame.F ∈ p.frame.tree then q.frame.F else p.frame.F) :=
-    fun X hX hXs _ => hViable X hX hXs
+  -- the split's block is at or after the checkpoint
+  have above {C : Beacon (Fintype.card V)} (hC : C ∈ q.frame.tree) {u : Status}
+      (hPath : Extends p.frame c ⟨C.root, u⟩) :
+      (SharedAbove p q k C ∧ ViableBack p q k C) ∧
+        ∀ X ∈ castWalkSet (sp := sp) A q, X.slot ≤ k → q.frame.Anc C X → X ∈ p.frame.tree := by
+    have hG := deadline_split_floor hFP hFQ hSlotsP hSub hAp hC (hapc.trans hPath)
+    exact ⟨shared_viableBack_above hFP.coherent.1 hShare hViable hC hG hPath,
+      fun X hX hXs h => hRawS X hX hXs (hG.trans h)⟩
   have lineV C D (hC : C ∈ q.frame.tree) (hD : D ∈ q.frame.tree) {st : Status}
       (hCD : ChildBinds C D st)
       (hDQ : Extends q.frame ⟨D.root, .pending⟩ ⟨Q.root, .pending⟩) :
@@ -365,8 +324,9 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
       ((Relation.ReflTransGen.single ⟨hC, hD, hCD.1⟩).trans (anc D hD hDQ)) hQV
       ⟨hMem, Or.inr ⟨Q, hMem, (hTime.trans hk.symm).symm, .refl⟩⟩ .refl
   refine ⟨fun C D hC hD hCD hPath hDQ hd hCs _ => ?_, fun C D hC hD hCD hPath hDQ hd => ?_⟩
-  · refine split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS
-      hNe hSlots hUnique hC hD (deadline_split_floor hFP hFQ hSlotsP hSub hAp hC hPath) hCD
+  · obtain ⟨⟨hShareC, hViableC⟩, hRawC⟩ := above hC hPath
+    refine split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShareC hViableC hRawC
+      hNe hSlots hUnique hC hD .refl hCD
       (anc D hD hDQ) (by decide) (by decide) hd (lineV C D hC hD hCD hDQ) fun _ _ _ => ?_
     -- the fresh FULL rival is ready at the proposal's read
     obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
@@ -401,11 +361,12 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
           Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
         linarith) (by linarith)
     exact freshFull_proposalReady_of_service hv (relayed_of_valid hv).1 (relayed_of_valid hv).2
-      hsvc hQP hk hyi
+      hsvc (by linarith [hrun.gst_le_deadline (show st.slot ≤ k by omega)]) hQP hk hyi
       ⟨idx, e, ℓ, he, hℓ⟩ hrs hAwake hjl (htime.symm ▸ hy) hAE hAO (hTime) hA hQd hSlots hUnique
       hC hCs hD hCD hd hQV (hFQ.rooted.2 C hC)
-  · exact split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS
-      hNe hSlots hUnique hC hD (deadline_split_floor hFP hFQ hSlotsP hSub hAp hC hPath) hCD
+  · obtain ⟨⟨hShareC, hViableC⟩, hRawC⟩ := above hC hPath
+    exact split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShareC hViableC hRawC
+      hNe hSlots hUnique hC hD .refl hCD
       (anc D hD hDQ) (by decide) (by decide) hd (lineV C D hC hD hCD hDQ)
       (fun _ _ h => by cases h)
 

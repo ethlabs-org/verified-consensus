@@ -3,7 +3,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineSplitsSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
@@ -48,6 +48,7 @@ namespace Consensus.EpbsGoldilocks
 open Family Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Classical in
 /-- **The held honest majority of a successor voter view.** The recorded successor voter view
@@ -55,8 +56,8 @@ has a strict majority `H` of its participants, each holding exactly one ballot, 
 signer in the predecessor slot. Membership in `held` needs only the ballot's stamp before the
 freeze, not its target's resolution in the cast frame, so no floor hypothesis is needed. -/
 theorem deadlineView_certificate_emitted (hv : (epbsSystem ep V).Valid r)
-    {b : Time} (svc : ACServiceBefore r b)
-    {c : HeadVote (Fintype.card V)} {j s : Nat} (hs : c.slot = s + 1)
+    {g b : Time} (svc : ACService r g b)
+    {c : HeadVote (Fintype.card V)} {j s : Nat} (hg : g ≤ 4 * r.1.ΔAC * s) (hs : c.slot = s + 1)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key c.signer) j)
     (hqc : q.emittedHead = some c) (hc : r.2.point.HonestAt (r.2.key c.signer) q.time)
     (hjb : evtTime r j ≤ b)
@@ -112,7 +113,7 @@ theorem deadlineView_certificate_emitted (hv : (epbsSystem ep V).Valid r)
       obtain ⟨Q, hQ, hQa, hhonA⟩ := emittedAt_iff.mp ha
       obtain ⟨hSend, hi, hia, hib⟩ := head_cast_sends hv hQ hQa
       exact hret hjb a _ i hSend (hi ▸ hhonA)
-        ((mul_nonneg (by linarith) (Int.natCast_nonneg a.slot)).trans hia)
+        (by rw [has]; exact hg)
         (hib.trans_lt (by linarith)) (hs.trans (congrArg (· + 1) has).symm)
     obtain ⟨u, hu, -⟩ := nextSlot_counted_head hv hj
       (fun _ hz => hW (List.mem_filter.mp hz).1) hah' hcounts
@@ -161,8 +162,8 @@ through its horizon, and every honest deadline cast of its slot: an older split 
 frame (slot below `k`) passing `OlderFullWins` has its payload ready at the proposal's read (the
 sixth conjunct of `DeadlineReplayCompare`). -/
 theorem deadlineOlderReady_sleepy :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
-      AnchoredFrames r → ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+    ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st → ACService r st.gst r.2.horizon →
+      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
       ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
@@ -186,7 +187,7 @@ theorem deadlineOlderReady_sleepy :
             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
             dq ⟨C.root, .full⟩ → C.slot < k → OlderFullWins q.frame q.heads C →
             ReadyPayload C P.holds P.sampled id) := by
-  intro r hrun hsvc _ i Q hQP hready hhold y j q h hq hh hs ht hy _ sp k p hk hp _ P
+  intro r st hrun hsvc i Q hQP hslot hready hhold y j q h hq hh hs ht hy _ sp k p hk hp _ P
     _ _ _ _ _ _ _ _ _ _ _ _ C _ hC _ _ _ _ _ _ hG
   have hv := hrun.1.1
   have hnc := hrun.1.2
@@ -198,6 +199,7 @@ theorem deadlineOlderReady_sleepy :
   have hsig := emitted_signer_key hv hq hh
   subst hsig
   have hhs : h.slot = k + 1 := hs.trans hk
+  have hσ : st.slot ≤ k := by omega
   obtain ⟨hsend, hjt, hlo, hhi⟩ := head_cast_sends hv hq hh
   have hjl : j < r.2.events.length := hsend.2.1
   have hyj : r.2.point.HonestAt (r.2.key h.signer) (evtTime r j) := hjt ▸ hy
@@ -215,8 +217,9 @@ theorem deadlineOlderReady_sleepy :
     rw [hhs] at hlo
     push_cast at hlo
     linarith
-  obtain ⟨H, hHP, hcard, hHk⟩ := deadlineView_certificate_emitted hv hsvc hhs hq hh hy hjh
-    (fun hseats hheld _ => nextSlot_participant_margin hrun hsH hne hseats hheld)
+  obtain ⟨H, hHP, hcard, hHk⟩ := deadlineView_certificate_emitted hv hsvc
+    (hrun.start.gst.trans (slotStart_le hσ)) hhs hq hh hy hjh
+    (fun hseats hheld _ => nextSlot_participant_margin hrun hσ hsH hne hseats hheld)
   -- the gate's FULL majority meets the honest majority
   have hMaj : (q.heads.participants.filter fun x => ¬ x ∈ H).card <
       (q.heads.participants.filter fun x => x ∈ H).card := by
@@ -277,7 +280,8 @@ theorem deadlineOlderReady_sleepy :
     · rw [hit, hcast]; linarith
   exact readyPayload_erase_iff.mpr (proposalRead_ready_sharp_of_service hv (relayed_of_valid hv).1
     hsvc hQP hk
-    hyi ⟨idx, en, ℓ, hen, hℓ⟩ hk0 (by linarith) (by rw [hcast]; linarith) hrs hAwake hsample)
+    hyi ⟨idx, en, ℓ, hen, hℓ⟩ (hrun.gst_le_deadline hσ) hk0 (by linarith) (by rw [hcast]; linarith)
+    hrs hAwake hsample)
 
 end Consensus.EpbsGoldilocks
 

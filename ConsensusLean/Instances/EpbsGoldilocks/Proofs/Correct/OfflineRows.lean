@@ -6,7 +6,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.AnchoredFrames
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposalCoverageSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastMemSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
@@ -20,7 +19,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 import ConsensusLean.Lemmas.Model.OneRun
 
@@ -38,25 +36,14 @@ open Model Blocks Goldilocks FGProjection.RunCuts
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   {rho : Model.Run (epbsFamily ep) E}
 
-/-- **The Sleepy deadline-cast inputs**, from `deadlineEventsCompatible_sleepy` and the family
-suppliers. -/
-private theorem sleepyDeadlineCast :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-      r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-      DeadlineCastInputsSubset r i B :=
+/-- **The Sleepy read inputs hold of every run**, from `deadlineEventsCompatible_sleepy` and the
+family suppliers. -/
+theorem sleepyReadInputs : SleepyReadInputs ep V :=
   have hP := deadlineEventsCompatible_sleepy (ep := ep) (V := V)
   have mem := deadlineCastMem_sleepy_of_compatible hP
-  deadlineCast_of_sleepy mem (deadlineCastWitness_sleepy mem) (deadlineOldTree_sleepy mem)
-    (deadlineViable_sleepy mem (deadlineEventsCompatible_cast hP))
-    (deadlineScoreAgree_sleepy mem (deadlineOldTree_sleepy mem))
-    (deadlineReplayCompare_sleepy hP)
-
-/-- **The Sleepy read inputs hold of every run.** -/
-theorem sleepyReadInputs : SleepyReadInputs ep V :=
-  sleepyReadInputs_of_sleepy nextSlotCarry_of_sleepy sleepyDeadlineCast
+  ⟨deadlineCast_of_sleepy mem (deadlineCastWitness_sleepy mem) (deadlineOldTree_sleepy mem)
+    (deadlineViable_sleepy mem hP) (deadlineScoreAgree_sleepy mem (deadlineOldTree_sleepy mem))
+    (deadlineReplayCompare_sleepy hP)⟩
 
 /-- **The Sleepy row inputs hold of every run.** -/
 theorem sleepyRowInputs : SleepyRowInputs ep V :=

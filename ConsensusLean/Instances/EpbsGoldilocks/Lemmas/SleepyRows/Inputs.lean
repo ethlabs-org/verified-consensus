@@ -9,9 +9,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineC
 /-! # What the sleepy rows take from other lanes
 
 `SleepyRowInputs` collects frozen fields verbatim: the anchored frames, the two fields of
-the Sleepy invariant and the sleepy service. `SleepyReadInputs` states the facts that
-inclusion needs beyond the invariant: HEAD extension above a confirmation, the next-slot
-carry of a held proposal, and the deadline replay inputs. -/
+the Sleepy invariant and the sleepy service. `SleepyReadInputs` states what inclusion needs beyond
+the invariant: the deadline replay inputs of a held proposal. -/
 
 public section
 
@@ -46,131 +45,19 @@ theorem SleepyRowInputs.of_layer1 (h : AnyRule.SleepyLayer1 ep V) (s : AnyRule.R
     SleepyRowInputs ep V :=
   ⟨h.frames, s.sleepy, h.EventSafety, h.Extension, h.OutputProvenance⟩
 
-/-- **The reader's head walk takes `b`'s branch at the cut `k`** (`headCover_of_walk`): along the
-path from the anchor to `b`, the walk chooses the status `b`'s path leaves each beacon with, and
-`b`'s child is eligible and strictly outscores every other eligible child in the walk's view. -/
-def WalkSteps (r : (epbsSystem ep V).Run) (y : V) (k : Nat) (b : Node) : Prop :=
-  (let L := Reads.atCut r y k
-    let sp := Family.params L
-    let A := L.node.ac
-    let Φ := Goldilocks.Node.frame L.node
-    let t := L.time
-    ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-    Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-    chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-      (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
-      (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-        else AC.views sp A Φ t true) = st) ∧
-  (let L := Reads.atCut r y k
-    let sp := Family.params L
-    let A := L.node.ac
-    let Φ := Goldilocks.Node.frame L.node
-    let t := L.time
-    let W := if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-      else AC.views sp A Φ t true
-    ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-    Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, st⟩ →
-    AC.domain sp A Φ Φ.tree ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = sp.slot t ∨
-      W.participants.card < 2 * W.score (Extends Φ ⟨C.root, .pending⟩) true) ∧
-    ∀ D ∈ Φ.tree, D ≠ C → AC.domain sp A Φ Φ.tree ⟨D.root, .pending⟩ → ChildBinds B D st →
-      (B ∉ Φ.viableHeads ∨ D.slot = sp.slot t ∨
-        W.participants.card < 2 * W.score (Extends Φ ⟨D.root, .pending⟩) true) →
-      W.score (Extends Φ ⟨D.root, .pending⟩) true <
-        W.score (Extends Φ ⟨C.root, .pending⟩) true)
-
-theorem walkSteps_iff {r : (epbsSystem ep V).Run} {y : V} {k : Nat} {b : Node} :
-    WalkSteps r y k b ↔
-    (let L := Reads.atCut r y k
-      let sp := Family.params L
-      let A := L.node.ac
-      let Φ := Goldilocks.Node.frame L.node
-      let t := L.time
-      ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-      chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
-        (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-          else AC.views sp A Φ t true) = st) ∧
-    (let L := Reads.atCut r y k
-      let sp := Family.params L
-      let A := L.node.ac
-      let Φ := Goldilocks.Node.frame L.node
-      let t := L.time
-      let W := if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-        else AC.views sp A Φ t true
-      ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, st⟩ →
-      AC.domain sp A Φ Φ.tree ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = sp.slot t ∨
-        W.participants.card < 2 * W.score (Extends Φ ⟨C.root, .pending⟩) true) ∧
-      ∀ D ∈ Φ.tree, D ≠ C → AC.domain sp A Φ Φ.tree ⟨D.root, .pending⟩ → ChildBinds B D st →
-        (B ∉ Φ.viableHeads ∨ D.slot = sp.slot t ∨
-          W.participants.card < 2 * W.score (Extends Φ ⟨D.root, .pending⟩) true) →
-        W.score (Extends Φ ⟨D.root, .pending⟩) true <
-          W.score (Extends Φ ⟨C.root, .pending⟩) true) := Iff.rfl
-
 variable (ep V) in
-/-- The read facts of inclusion, for the Sleepy invariant lane. -/
+/-- **The deadline replay inputs of a held proposal** (`DeadlineCastInputsSubset`), for every
+proposal after the start of a sleepy run whose proposer is ready at its slot start and honest one
+delay later: the proposer's old tree is included in the caster's, with the walk-set condition on the
+caster's extra old blocks. Tree equality is not available: a faulty validator can show the caster
+alone a late block of an old slot. -/
 structure SleepyReadInputs : Prop where
-  /-- Every honest HEAD of a slot after a confirmation's batch slot extends the confirmed
-  node (stock S2, `SleepyInvariantUpTo.vote_extends`). -/
-  headExtends : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r → ∀ (y : V) (i p s : Nat) (x : Node),
-    r.2.point.HonestAt y (evtTime r i) →
-    SlottedConfirmation r y i p s x →
-    ∀ (w : V) (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-      (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j))))
-      (a : HeadVote (Fintype.card V)), r.2.point.HonestAt w (evtTime r j) →
-      (eventLog r w j)[q]? = some e → e.cut = .ac ℓ → (∃ em ∈ ℓ.emits, em.msg = .head a) →
-      s < a.slot → RunExtends r x a.target
-  /-- **Next-slot carry of a held proposal**: when every honest HEAD of a ready, held
-  proposal's slot extends it, and there is one, every honest HEAD of the next slot extends it
-  (the Sleepy invariant lane's proposal-shaped carry, as agreed with that lane). -/
-  nextSlotCarry : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-    ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-    r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-    (∀ a j, EmittedAt r a j → a.slot = B.slot → RunExtends r ⟨B.root, .pending⟩ a.target) →
-    (∃ a j, EmittedAt r a j ∧ a.slot = B.slot) →
-    ∀ b k, EmittedAt r b k → b.slot = B.slot + 1 → RunExtends r ⟨B.root, .pending⟩ b.target
-  /-- **The deadline replay inputs of a held proposal** (`DeadlineCastInputsSubset`, lane B's
-  `deadline_walk_of_proposer_replay_of_subset`): the proposer's old tree included in the
-  caster's, with the walk-set condition on the caster's extra old blocks. Tree equality is not
-  available: a faulty validator can show the caster alone a late block of an old slot. -/
-  deadlineCast : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+  deadlineCast : ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+    ACService r st.gst r.2.horizon →
+    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
     r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
     DeadlineCastInputsSubset r i B
-
-/-- Supply the Sleepy invariant lane's `headExtends` without importing the cast carry here. -/
-theorem SleepyReadInputs.of_record
-    (head : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ y i p s x, r.2.point.HonestAt y (evtTime r i) → SlottedConfirmation r y i p s x →
-      ∀ w (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
-        (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r w j))))
-        (a : HeadVote (Fintype.card V)), r.2.point.HonestAt w (evtTime r j) →
-        (eventLog r w j)[q]? = some e → e.cut = .ac ℓ → (∃ em ∈ ℓ.emits, em.msg = .head a) →
-        s < a.slot → RunExtends r x a.target)
-    (carry : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-      r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-      (∀ a j, EmittedAt r a j → a.slot = B.slot → RunExtends r ⟨B.root, .pending⟩ a.target) →
-      (∃ a j, EmittedAt r a j ∧ a.slot = B.slot) →
-      ∀ b k, EmittedAt r b k → b.slot = B.slot + 1 →
-        RunExtends r ⟨B.root, .pending⟩ b.target)
-    (deadline : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-      r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-      DeadlineCastInputsSubset r i B) :
-    SleepyReadInputs ep V :=
-  ⟨head, carry, deadline⟩
 
 end Consensus.EpbsGoldilocks
 

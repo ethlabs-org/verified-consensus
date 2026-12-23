@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Start
 
 /-! # Named inputs: the earlier read stays in the reader's walk domain
 
@@ -16,16 +17,17 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **Named input: the earlier read is in the walk domain at the later ready cut.** -/
-def ReadDomainAt (r : (epbsSystem ep V).Run) : Prop :=
-  ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
+/-- **Named input: the earlier read, from the start on, is in the walk domain at the later ready
+cut.** -/
+def ReadDomainAt (r : (epbsSystem ep V).Run) (s₀ : Start) : Prop :=
+  ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
     let x := confirmedReadAtCut r y i
     let L := Reads.atCut r y k
     let Φ := Goldilocks.Node.frame L.node
     ¬ RunExtends r x ⟨Φ.F.root, .pending⟩ → AC.domain (Family.params L) L.node.ac Φ Φ.tree x
 
-theorem readDomainAt_iff {r : (epbsSystem ep V).Run} : ReadDomainAt r ↔
-    ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
+theorem readDomainAt_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : ReadDomainAt r s₀ ↔
+    ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
       let x := confirmedReadAtCut r y i
       let L := Reads.atCut r y k
       let Φ := Goldilocks.Node.frame L.node

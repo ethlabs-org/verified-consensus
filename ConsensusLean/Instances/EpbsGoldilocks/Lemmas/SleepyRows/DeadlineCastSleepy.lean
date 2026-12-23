@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSubset
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadsTargetSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
@@ -138,7 +138,7 @@ theorem deadlineOldTree_iff {r : (epbsSystem ep V).Run} {i : Nat}
       (q.frame.F ∈ p.frame.tree →
         ∀ X ∈ p.frame.tree, ∀ Y ∈ q.frame.tree, X.root = Y.root → X = Y) := Iff.rfl
 
-/-- **Viability**: the proposer's viable old heads, `B`'s parent viable at the caster, the proposer
+/-- **Viability**: `B`'s parent viable at the caster, the proposer
 walk's tip (or its EMPTY parent split), and `B` a viable head of the cast frame. -/
 def DeadlineViable (r : (epbsSystem ep V).Run) (i : Nat)
     (B : Beacon (Fintype.card V)) : Prop :=
@@ -150,7 +150,6 @@ def DeadlineViable (r : (epbsSystem ep V).Run) (i : Nat)
     let sp := Family.params (Reads.atCut r y j)
     ∀ (k : Nat) (p : Tally (Fintype.card V)), B.slot = k + 1 →
       p ∈ Reads.talliesAt r (r.2.key B.proposer) i → p.kind = .proposer →
-      (∀ X ∈ p.frame.tree, X.slot ≤ k → X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
       (∀ R ∈ q.frame.tree, B.parent = some R.root → R ∈ q.frame.viableHeads) ∧
       ((AC.walk sp (eraseState (proposalRead ep r i (r.2.key B.proposer)
         (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1.status ≠ .pending ∨
@@ -168,7 +167,6 @@ theorem deadlineViable_iff {r : (epbsSystem ep V).Run} {i : Nat}
     let sp := Family.params (Reads.atCut r y j)
     ∀ (k : Nat) (p : Tally (Fintype.card V)), B.slot = k + 1 →
       p ∈ Reads.talliesAt r (r.2.key B.proposer) i → p.kind = .proposer →
-      (∀ X ∈ p.frame.tree, X.slot ≤ k → X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
       (∀ R ∈ q.frame.tree, B.parent = some R.root → R ∈ q.frame.viableHeads) ∧
       ((AC.walk sp (eraseState (proposalRead ep r i (r.2.key B.proposer)
         (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1.status ≠ .pending ∨
@@ -210,8 +208,9 @@ theorem deadlineScoreAgree_iff {r : (epbsSystem ep V).Run} {i : Nat}
           p.heads.score (Extends p.frame ⟨Y.root, s⟩) true =
             q.heads.score (Extends q.frame ⟨Y.root, s⟩) true) := Iff.rfl
 
-/-- **The replay comparisons**: live locks below `B`, the cast walk's choices along the proposer's
-path, and the prefix, rival-domain and PTC comparisons with the proposer. -/
+/-- **The replay comparisons**: live locks below `B`, and, from a checkpoint `c` of the proposer's
+walk on, the proposer's viable old heads, the cast walk's choices along the proposer's path, and the
+prefix, rival-domain and PTC comparisons with the proposer. -/
 def DeadlineReplayCompare (r : (epbsSystem ep V).Run) (i : Nat)
     (B : Beacon (Fintype.card V)) : Prop :=
   ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
@@ -231,31 +230,36 @@ def DeadlineReplayCompare (r : (epbsSystem ep V).Run) (i : Nat)
           (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks) →
         p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
         CastLiveBelow (sp := sp) A q ⟨B.root, .pending⟩ ∧
+        ∃ c : Node, Extends p.frame ap c ∧
+        Extends p.frame c (AC.walk sp P p.frame p.time true).2.1 ∧
+        (∀ X ∈ p.frame.tree, X.slot ≤ k →
+          (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →
+          X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
         (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
+          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
           chooseStatus q.frame aq (sp.slot q.time) C q.heads
             (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
         (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
+          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
           let score (E : Beacon sp.n) := q.heads.score (Extends q.frame ⟨E.root, .pending⟩) true
           (C ∉ q.frame.viableHeads ∨ D.slot = sp.slot q.time ∨
             q.heads.participants.card < 2 * score D) ∧
           ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
-        (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
+        (∀ C ∈ q.frame.tree, c.root = C.root → c.status ≠ .pending →
           chooseStatus q.frame aq (sp.slot q.time) C q.heads
-            (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) ∧
+            (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = c.status) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
-          Extends p.frame ap ⟨C.root, .empty⟩ →
+          Extends p.frame c ⟨C.root, .empty⟩ →
           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
           dq ⟨C.root, .full⟩ → C.slot = k →
           directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
-          Extends p.frame ap ⟨C.root, .empty⟩ →
+          Extends p.frame c ⟨C.root, .empty⟩ →
           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
           dq ⟨C.root, .full⟩ → C.slot < k → OlderFullWins q.frame q.heads C →
           ReadyPayload C P.holds P.sampled id) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .full →
-          Extends p.frame ap ⟨C.root, .full⟩ →
+          Extends p.frame c ⟨C.root, .full⟩ →
           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
           dq ⟨C.root, .empty⟩ → dp ⟨C.root, .empty⟩) ∧
         (∀ v t, (v, t) ∈ A.ptc → v.slot = k →
@@ -281,31 +285,36 @@ theorem deadlineReplayCompare_iff {r : (epbsSystem ep V).Run} {i : Nat}
           (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks) →
         p.walkDomain = some (ap, dp) → q.walkDomain = some (aq, dq) →
         CastLiveBelow (sp := sp) A q ⟨B.root, .pending⟩ ∧
+        ∃ c : Node, Extends p.frame ap c ∧
+        Extends p.frame c (AC.walk sp P p.frame p.time true).2.1 ∧
+        (∀ X ∈ p.frame.tree, X.slot ≤ k →
+          (∃ C ∈ p.frame.tree, C.root = c.root ∧ p.frame.Anc C X) →
+          X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
         (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
+          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
           chooseStatus q.frame aq (sp.slot q.time) C q.heads
             (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
         (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
+          Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
           let score (E : Beacon sp.n) := q.heads.score (Extends q.frame ⟨E.root, .pending⟩) true
           (C ∉ q.frame.viableHeads ∨ D.slot = sp.slot q.time ∨
             q.heads.participants.card < 2 * score D) ∧
           ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
-        (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
+        (∀ C ∈ q.frame.tree, c.root = C.root → c.status ≠ .pending →
           chooseStatus q.frame aq (sp.slot q.time) C q.heads
-            (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) ∧
+            (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = c.status) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
-          Extends p.frame ap ⟨C.root, .empty⟩ →
+          Extends p.frame c ⟨C.root, .empty⟩ →
           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
           dq ⟨C.root, .full⟩ → C.slot = k →
           directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
-          Extends p.frame ap ⟨C.root, .empty⟩ →
+          Extends p.frame c ⟨C.root, .empty⟩ →
           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
           dq ⟨C.root, .full⟩ → C.slot < k → OlderFullWins q.frame q.heads C →
           ReadyPayload C P.holds P.sampled id) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .full →
-          Extends p.frame ap ⟨C.root, .full⟩ →
+          Extends p.frame c ⟨C.root, .full⟩ →
           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
           dq ⟨C.root, .empty⟩ → dp ⟨C.root, .empty⟩) ∧
         (∀ v t, (v, t) ∈ A.ptc → v.slot = k →
@@ -360,21 +369,21 @@ theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
 
 variable (ep V) in
 /-- **A Sleepy supplier of a deadline family**: the family holds for every ready, held proposal
-of a Sleepy run served through its horizon with anchored frames. -/
+after the start of a sleepy run served through its horizon. -/
 def SleepyDeadlineFamily
     (F : (r : (epbsSystem ep V).Run) → Nat → Beacon (Fintype.card V) → Prop) : Prop :=
-  ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+  ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+    ACService r st.gst r.2.horizon →
+    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
     r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) → F r i B
 
 theorem sleepyDeadlineFamily_iff
     {F : (r : (epbsSystem ep V).Run) → Nat → Beacon (Fintype.card V) → Prop} :
     SleepyDeadlineFamily ep V F ↔
-  ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-    ACServiceBefore r r.2.horizon → AnchoredFrames r →
-    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+  ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+    ACService r st.gst r.2.horizon →
+    ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
     r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) → F r i B := Iff.rfl
 
@@ -386,26 +395,26 @@ theorem deadlineCast_of_sleepy
     (viable : SleepyDeadlineFamily ep V DeadlineViable)
     (score : SleepyDeadlineFamily ep V DeadlineScoreAgree)
     (replay : SleepyDeadlineFamily ep V DeadlineReplayCompare) :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
+    ∀ (r : (epbsSystem ep V).Run) (st : Start), SleepyFrom r st →
+      ACService r st.gst r.2.horizon →
+      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B → st.slot < B.slot →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
       DeadlineCastInputsSubset r i B := by
-  intro r hrun hsvc hfr i B hB hready hhold
+  intro r st hrun hsvc i B hB hslot hready hhold
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
     rw [← proposed_time hB]
     exact hhold
-  have hm := mem r hrun hsvc hfr hB hready hhold
-  have hw := witness r hrun hsvc hfr hB hready hhold
-  have ho := oldTree r hrun hsvc hfr hB hready hhold
-  have hvi := viable r hrun hsvc hfr hB hready hhold
-  have hs := score r hrun hsvc hfr hB hready hhold
-  have hrp := replay r hrun hsvc hfr hB hready hhold
+  have hm := mem r st hrun hsvc hB hslot hready hhold
+  have hw := witness r st hrun hsvc hB hslot hready hhold
+  have ho := oldTree r st hrun hsvc hB hslot hready hhold
+  have hvi := viable r st hrun hsvc hB hslot hready hhold
+  have hs := score r st hrun hsvc hB hslot hready hhold
+  have hrp := replay r st hrun hsvc hB hslot hready hhold
   have hv := hrun.1.1
-  have hpos := Proposed.slot_pos hB
+  have hpos := proposed_slot_pos hB
   have parts : ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V))
       (hq : q ∈ Reads.talliesAt r y j) (hh : q.emittedHead = some h) (hsl : h.slot = B.slot)
       (ht : q.time = slotStart r B.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time),
@@ -416,9 +425,9 @@ theorem deadlineCast_of_sleepy
     refine ⟨hm y j q h hq hh hsl ht hy hc, hw y j q h hq hh hsl ht hy hc, ?_⟩
     intro k p hk hp hpk
     obtain ⟨o1, o2, o3⟩ := ho y j q h hq hh hsl ht hy hc k p hk hp hpk
-    obtain ⟨v1, v2, v3, v4⟩ := hvi y j q h hq hh hsl ht hy hc k p hk hp hpk
+    obtain ⟨v2, v3, v4⟩ := hvi y j q h hq hh hsl ht hy hc k p hk hp hpk
     obtain ⟨s1, s2⟩ := hs y j q h hq hh hsl ht hy hc k p hk hp hpk
-    exact ⟨o1, o2, o3, v1, v2, s1, s2, v3, v4, hrp y j q h hq hh hsl ht hy hc k p hk hp hpk⟩
+    exact ⟨o1, o2, o3, v2, s1, s2, v3, v4, hrp y j q h hq hh hsl ht hy hc k p hk hp hpk⟩
   -- strong induction over cast events: each cast sees the earlier ones target `B`
   have hall : ∀ n, ∀ a ja, EmittedAt r a ja → a.slot = B.slot → ja < n →
       a.target = ⟨B.root, .pending⟩ := by
@@ -437,9 +446,9 @@ theorem deadlineCast_of_sleepy
   refine ⟨hm y j q h hq hh hsl ht hy hc, hw y j q h hq hh hsl ht hy hc, ?_⟩
   intro k p hk hp hpk
   obtain ⟨o1, o2, o3⟩ := ho y j q h hq hh hsl ht hy hc k p hk hp hpk
-  obtain ⟨v1, v2, v3, v4⟩ := hvi y j q h hq hh hsl ht hy hc k p hk hp hpk
+  obtain ⟨v2, v3, v4⟩ := hvi y j q h hq hh hsl ht hy hc k p hk hp hpk
   obtain ⟨s1, s2⟩ := hs y j q h hq hh hsl ht hy hc k p hk hp hpk
-  exact ⟨o1, o2, o3, v1, v2, s1, s2, v3, v4, hrp y j q h hq hh hsl ht hy hc k p hk hp hpk⟩
+  exact ⟨o1, o2, o3, v2, s1, s2, v3, v4, hrp y j q h hq hh hsl ht hy hc k p hk hp hpk⟩
 
 end Consensus.EpbsGoldilocks
 
