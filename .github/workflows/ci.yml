@@ -197,7 +197,7 @@ jobs:
             scripts/check.sh --changed "$BASE" 2>&1 | tee "$RUNNER_TEMP/check.log"
           else
             # shellcheck disable=SC2086
-            scripts/check.sh --fast $FLAGS 2>&1 | tee "$RUNNER_TEMP/check.log"
+            scripts/check.sh --fast --update-snapshot $FLAGS 2>&1 | tee "$RUNNER_TEMP/check.log"
           fi
 
       - name: Selected mode passed, tree clean
@@ -276,6 +276,16 @@ jobs:
         with:
           path: .lake/build
           key: lake-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+
+      - name: Upload the regenerated snapshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: snapshots
+          path: |
+            scripts/spec-snapshot.txt
+            scripts/instance-spec-snapshot
+          retention-days: 30
 
       - name: Upload check log
         if: always()
