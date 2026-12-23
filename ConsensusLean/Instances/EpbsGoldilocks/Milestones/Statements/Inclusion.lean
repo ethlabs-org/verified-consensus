@@ -242,6 +242,11 @@ must be ready at the cutoff and awake and AC-joined throughout the window. -/
 def HonestProposalIncludedConfirmed : Prop := ∀ r,
   (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → ProposalReads ep r
 
+/-- Only the block call can contain a payment field. -/
+def eraseCall (sp : Goldilocks.AC.ACParams) : (epbsAC sp).Call → (epbsAC sp).Call
+  | .block B => .block (eraseBlock B)
+  | c => c
+
 /-- Root-preserving erasure of payment evidence is invisible to every AC call, including
 all emitted messages and proposal payloads, and to all three beacon projections. -/
 def PaymentNonInterference : Prop := ∀ p hn,
