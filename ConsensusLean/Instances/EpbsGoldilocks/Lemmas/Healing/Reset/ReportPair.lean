@@ -13,9 +13,10 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 -- The log-fragment invariants share the private duty decomposition of one tick.
-set_option linter.style.longFile 1900
+set_option linter.style.longFile 1800
 
 public section
 
@@ -218,11 +219,6 @@ private theorem NoReport.foldLog {α β : Type} {sp : Goldilocks.AC.ACParams}
     rw [foldLog_cons]
     exact (hf b x).append (ih _)
 
-private theorem noReport_ite {sp : Goldilocks.AC.ACParams} {α : Type} {c : Prop} [Decidable c]
-    {a b : α × List (LogEntry sp)} (ha : NoReport a.2) (hb : NoReport b.2) :
-    NoReport (if c then a else b).2 := by
-  split <;> assumption
-
 section Fragments
 
 variable {ep : EpbsParams} {p : Model.Public}
@@ -236,38 +232,13 @@ private theorem NoReport.entries (L : Local ep p) (o : Origin p.n)
   exact h c hcm
 
 private theorem NoReport.ingest (L : Local ep p) (o : Object p.n) (ds) (origin) :
-    NoReport (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  unfold CallLog.ingestLog
-  split
-  · exact NoReport.nil
-  split
-  · exact NoReport.nil
-  split
-  · exact NoReport.nil
-  split
-  · exact NoReport.nil
-  dsimp only
-  split
-  · split
-    · exact NoReport.entries _ _ _ (by simp [Node.onMessage, Node.acCall])
-    · exact NoReport.nil
-  · split
-    · exact NoReport.entries _ _ _ (by simp [Node.onAttestation])
-    · exact NoReport.nil
-  · exact NoReport.nil
-  · split <;> try exact NoReport.nil
-    split
-    · have h : ∀ (M : Local ep p) B,
-          NoReport (CallLog.entries M origin (Node.onBlock M.key M.node M.time B)) := by
-        intro M B
-        apply NoReport.entries
-        unfold Node.onBlock
-        split
-        · simp
-        · split <;> simp [Node.acCall]
-      exact noReport_ite (h _ _) (h _ _)
-    · exact NoReport.nil
+    NoReport (CallLog.ingestLog L o ds origin).2 :=
+  CallLog.ingestLog_ind (Q := fun _ ℓ => NoReport ℓ) NoReport.nil (fun _ _ _ _ _ => NoReport.nil)
+    (fun _ _ => NoReport.nil)
+    (fun _ _ _ _ _ _ => NoReport.entries _ _ _ (by simp [Node.onMessage, Node.acCall]))
+    (fun _ _ _ _ _ _ _ => NoReport.entries _ _ _ (by simp [Node.onAttestation]))
+    (fun _ _ _ _ hs _ _ _ => NoReport.entries _ _ _ (by
+      rcases CallLog.onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> simp [h, Node.acCall]))
 
 private theorem NoReport.retry (k : Nat) (L : Local ep p) :
     NoReport (CallLog.retryLog k L).2 := by
@@ -536,41 +507,10 @@ private theorem onBlock_record (k : Fin p.n) {L : Local ep p} (st : NodeState (e
 private def recOf (L : Local ep p) := L.node.record
 
 private theorem ingest_record (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    recOf (Family.ingest L o ds) = recOf L := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · split <;> rfl
-  split
-  · split <;> rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Node.onBlock U.key U.node U.time B)
-        have hW : recOf W = recOf L := onBlock_record U.key U.node U.time B
-        change recOf (if W.node.fg.blocks B.root = some B then _ else W) = recOf L
-        split
-        · exact hW
-        · exact hW
-      · rfl
-    · rfl
+    recOf (Family.ingest L o ds) = recOf L :=
+  ingest_ind (Q := fun U => recOf U = recOf L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => onBlock_record L.key (declared L d).node L.time B)
 
 private theorem release_record (L : Local ep p) : recOf (Family.release L) = recOf L := by
   unfold Family.release

@@ -16,6 +16,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The regular update at the first call of an awake tick event -/
 
@@ -82,37 +83,11 @@ private def lockClock (L : Local ep p) : List Lock × Time := (L.node.ac.locks, 
 
 private theorem late_ingest_locks (L : Local ep p) (o : Wire.Object p.n) (ds)
     (ht : (params L).ts ((params L).slot L.time) + 2 * (params L).Δ ≤ L.time) :
-    lockClock (ingest L o ds) = lockClock L := by
-  classical
-  unfold ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rename_i m _
-    split
-    · exact Prod.ext (late_message_locks L.node L.key m ht) rfl
-    · rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl : Declaration p.n Node := ⟨held, i.header.heads.support ∩ held⟩
-        let A := {L.node.ac with declarations := Function.update L.node.ac.declarations B.root decl}
-        have h := late_block_locks {L.node with ac := A} L.key B ht
-        split <;> exact Prod.ext h rfl
-      · rfl
-    · rfl
+    lockClock (ingest L o ds) = lockClock L :=
+  ingest_ind (Q := fun U => lockClock U = lockClock L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ m _ _ _ _ => Prod.ext (late_message_locks L.node L.key m ht) rfl)
+    (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => Prod.ext (late_block_locks (declared L d).node L.key B ht) rfl)
 
 private theorem release_node_time (L : Local ep p) :
     (release L).node = L.node ∧ (release L).time = L.time := by

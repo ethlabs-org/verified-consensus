@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -91,61 +92,21 @@ theorem held_publish {L : Local ep p} (h : Held ok L) (origin : Option (Object p
 
 theorem held_ingest {L : Local ep p} (h : Held ok L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (ingest L o ds) := by
-  classical
-  let U : Local ep p := {L with seen := o :: L.seen}
-  have hU : Held ok U := by
-    refine ⟨fun z hz => ?_, h.2.1, h.2.2.1, h.2.2.2⟩
-    rcases List.mem_cons.mp hz with rfl | hz
-    · exact ho
-    · exact h.1 z hz
-  have hrel : ∀ {W : Local ep p}, Held ok W → Held ok {W with relay := o :: W.relay} :=
-    fun hW => ⟨hW.1, fun z hz => (List.mem_cons.mp hz).elim (fun e => e ▸ ho) (hW.2.1 z),
-      hW.2.2.1, hW.2.2.2⟩
-  have hif : ∀ {c : Prop} [Decidable c] {X Y : Local ep p}, Held ok X → Held ok Y →
-      Held ok (if c then X else Y) := by
-    intro c _ X Y hX hY; split; exacts [hX, hY]
-  have hite : ∀ {c : Prop} [Decidable c] (x : List (Nat × PaymentEvidence p.n))
-      (y : List (Bid p.n × Nat)) {W : Local ep p}, Held ok W →
-      Held ok (if c then {W with relay := o :: W.relay, certificates := x, reservations := y}
-        else W) := by
-    intro c _ x y W hW; split
-    · exact ⟨hW.1, (hrel hW).2.1, hW.2.2.1, hW.2.2.2⟩
-    · exact hW
-  unfold Family.ingest
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · refine ⟨h.1, h.2.1, fun e he => ?_, h.2.2.2⟩
-    have he' : e ∈ L.pending ++ L.inbox ∨ e = (o, ds) := by
-      change e ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) ++ L.inbox
-        at he
-      split at he <;> simp only [List.mem_append, List.mem_singleton] at he ⊢ <;> tauto
-    rcases he' with he' | rfl
-    · exact h.2.2.1 e he'
-    · exact ho
-  dsimp only
-  split
-  · split
-    · refine held_publish (L := {U with relay := if ∀ x, _ ≠ Message.observation x then
-        o :: L.relay else L.relay}) ⟨hU.1, fun z hz => ?_, hU.2.2.1, hU.2.2.2⟩ _ _
-      dsimp only at hz
-      split at hz
-      exacts [(hrel hU).2.1 z hz, hU.2.1 z hz]
-    · exact hU
-  · split
-    · exact held_transition (hrel hU) _
-    · exact hU
-  · exact hU
-  · split
-    · split
-      · refine hite _ _ (held_publish ?_ _ _)
-        exact hU
-      · exact hU
-    · exact hU
+  have hS (r : Relayed L o) : Held ok {L with seen := o :: L.seen, relay := r} :=
+    ⟨fun z hz => (List.mem_cons.mp hz).elim (fun e => e ▸ ho) (h.1 z),
+      fun z hz => (List.mem_cons.mp (r.2 hz)).elim (fun e => e ▸ ho) (h.2.1 z), h.2.2⟩
+  refine ingest_ind h (fun _ _ _ pd hpd => ⟨h.1, h.2.1, fun e he => ?_, h.2.2.2⟩) (fun _ => hS)
+    (fun _ m _ _ _ r => held_publish (hS r) _ _) (fun _ _ _ _ _ _ r => hS r)
+    (fun _ B d _ r c v => ?_)
+  · rcases List.mem_append.mp he with he | he
+    · rcases (hpd e).mp he with he | rfl
+      · exact h.2.2.1 e (List.mem_append_left _ he)
+      · exact ho
+    · exact h.2.2.1 e (List.mem_append_right _ he)
+  · have hW := held_publish (L := declared {L with seen := o :: L.seen} d)
+      (hS ⟨L.relay, List.subset_cons_self _ _⟩) (some o)
+      (Goldilocks.Node.onBlock L.key (declared L d).node L.time B)
+    exact ⟨hW.1, (hS r).2.1, hW.2.2⟩
 
 theorem held_release {L : Local ep p} (h : Held ok L) : Held ok (release L) := by
   unfold Family.release

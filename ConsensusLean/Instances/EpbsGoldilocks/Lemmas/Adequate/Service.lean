@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Truncate
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -50,26 +51,10 @@ def OfferedDigest {p : Public} (L : Family.Local ep p) : Prop :=
   ∀ x ∈ L.offered, x.2 = x.1.digest
 
 theorem offered_ingest {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
-    (Family.ingest L o ds).offered = L.offered := by
-  unfold Family.ingest
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  split
-  next => split <;> rfl
-  next => split <;> rfl
-  next => rfl
-  next =>
-    split
-    next =>
-      split
-      · generalize hU : Family.publish _ _ _ = U
-        have he : U.offered = L.offered := by rw [← hU]; rfl
-        split <;> exact he
-      · rfl
-    next => rfl
+    (Family.ingest L o ds).offered = L.offered :=
+  Family.ingest_ind (Q := fun U => U.offered = L.offered) rfl (fun _ _ _ _ _ => rfl)
+  (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
 
 theorem offered_release {p : Public} (L : Family.Local ep p) :
     (Family.release L).offered = L.offered := by

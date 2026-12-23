@@ -10,9 +10,10 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 -- The proposal-duty facts share the private run invariants (`NoItems`, `NoProposerAppend`).
-set_option linter.style.longFile 1900
+set_option linter.style.longFile 1800
 
 /-! # The walk recorded by a proposal duty -/
 
@@ -281,62 +282,13 @@ private theorem SamplesAtTime.trans {L U W : Family.Local ep p}
     (h : SamplesAtTime L U) (h' : SamplesAtTime U W) : SamplesAtTime L W :=
   ⟨h.1.trans (h.2 ▸ h'.1), h'.2.trans h.2⟩
 
-/-- Separate the successful item branch from the reservations update, which is
-irrelevant to the tally, observations and outbox projections. -/
-private theorem ingest_block_branch (L : Family.Local ep p) (o : Wire.Object p.n)
-    (i : Wire.Item p.n) (k : Fin p.n) (slot digest : Nat) (P : Family.Local ep p → Prop)
-    (h : ∀ U B, U.node.ac.observations = L.node.ac.observations → U.time = L.time →
-      U.node.ac.tallies = L.node.ac.tallies → U.outbox = L.outbox →
-      ∀ rl cs rs, P { Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B) with
-        relay := rl, certificates := cs, reservations := rs }) :
-    let B := i.beacon ep.genesisRoot digest k
-    open Classical in
-    let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
-    let decl := Function.update L.node.ac.declarations B.root
-      ⟨held, i.header.heads.support ∩ held⟩
-    let U : Family.Local ep p := {L with
-      seen := o :: L.seen
-      node := {L.node with ac := {L.node.ac with declarations := decl}}}
-    let W := Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-    ∀ cs rs, P (if W.node.fg.blocks B.root = some B then
-      {W with relay := o :: W.relay, certificates := cs, reservations := rs} else W) := by
-  classical
-  intro B screened decl U W cs rs
-  by_cases hb : W.node.fg.blocks B.root = some B
-  · rw [ite_eq_left hb]
-    exact h U B rfl rfl rfl rfl _ cs rs
-  · rw [ite_eq_right hb]
-    exact h U B rfl rfl rfl rfl W.relay W.certificates W.reservations
-
 private theorem samples_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
-    SamplesAtTime L (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact .of_eq rfl rfl
-  split
-  · exact .of_eq rfl rfl
-  split
-  · exact .of_eq rfl rfl
-  split
-  · exact .of_eq rfl rfl
-  split
-  next m hm =>
-    split
-    · exact ⟨samples_onMessage _ m, rfl⟩
-    · exact .of_eq rfl rfl
-  next => split <;> exact .of_eq rfl rfl
-  next => exact .of_eq rfl rfl
-  next =>
-    split
-    next k slot digest hk hd =>
-      split
-      · exact ingest_block_branch L o _ k slot digest (SamplesAtTime L)
-          (fun U B ho ht _ _ _ _ _ => .of_eq ((samples_onBlock U B).symm.trans ho) ht) _ _
-      · exact .of_eq rfl rfl
-    next => exact .of_eq rfl rfl
+    SamplesAtTime L (Family.ingest L o ds) :=
+  Family.ingest_ind (Q := SamplesAtTime L) (.of_eq rfl rfl) (fun _ _ _ _ _ => (.of_eq rfl rfl))
+    (fun _ _ => (.of_eq rfl rfl)) (fun _ m _ _ _ _ => ⟨samples_onMessage L m, rfl⟩)
+    (fun _ _ _ _ _ _ _ => (.of_eq rfl rfl))
+    (fun _ B d _ _ _ _ => .of_eq (samples_onBlock (Family.declared L d) B).symm rfl)
 
 private theorem samples_release (L : Family.Local ep p) :
     SamplesAtTime L (Family.release L) := by
@@ -571,35 +523,11 @@ private theorem NoProposerAppend.onBlock (L : Family.Local ep p) (B : Beacon p.n
       (List.mem_append.mp hq).elim (hxs q) (hys q)⟩
 
 private theorem NoProposerAppend.ingest (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact .refl _
-  split
-  · exact .refl _
-  split
-  · exact .refl _
-  split
-  · exact .of_eq rfl
-  split
-  next m hm =>
-    split
-    · exact NoProposerAppend.onMessage _ m
-    · exact .of_eq rfl
-  next a ha => split <;> exact .of_eq rfl
-  next => exact .of_eq rfl
-  next i hi =>
-    split
-    next k slot digest hk hd =>
-      split
-      · exact ingest_block_branch L o i k slot digest (NoProposerAppend L)
-          (fun U B _ _ ht _ _ _ _ => by
-            obtain ⟨qs, hqs, hk⟩ := NoProposerAppend.onBlock U B
-            exact ⟨qs, hqs.trans (congrArg (qs ++ ·) ht), hk⟩) _ _
-      · exact .of_eq rfl
-    next => exact .of_eq rfl
+    (ds : List (Wire.Item p.n × Nat)) : NoProposerAppend L (Family.ingest L o ds) :=
+  Family.ingest_ind (Q := NoProposerAppend L) (.of_eq rfl) (fun _ _ _ _ _ => (.of_eq rfl))
+    (fun _ _ => (.of_eq rfl)) (fun _ m _ _ _ _ => NoProposerAppend.onMessage L m)
+    (fun _ _ _ _ _ _ _ => (.of_eq rfl))
+    (fun _ B d _ _ _ _ => NoProposerAppend.onBlock (Family.declared L d) B)
 
 private theorem NoProposerAppend.release (L : Family.Local ep p) :
     NoProposerAppend L (Family.release L) := by
@@ -675,37 +603,12 @@ private theorem noItems_transition {L : Family.Local ep p} (h : NoItems L) (r) :
     cases he
 
 private theorem noItems_ingest {L : Family.Local ep p} (h : NoItems L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  next m hm => split
-               · apply noItems_transition
-                 exact h
-               · exact h
-  next a ha => split
-               · apply noItems_transition
-                 exact h
-               · exact h
-  next => exact h
-  next i hi =>
-    split
-    next k slot digest hk hd =>
-      split
-      · exact ingest_block_branch L o i k slot digest NoItems
-          (fun U _ _ _ _ he _ _ _ => noItems_transition (L := U) (fun _ _ hm => h _ _ (he ▸ hm)) _)
-          _ _
-      · exact h
-    next => exact h
+    (ds : List (Wire.Item p.n × Nat)) : NoItems (Family.ingest L o ds) :=
+  Family.ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+  (fun _ _ _ _ _ r => noItems_transition (L := {L with seen := o :: L.seen, relay := r}) h _)
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ _ d _ _ _ _ =>
+      noItems_transition (L := Family.declared {L with seen := o :: L.seen} d) h _)
 
 private theorem noItems_release {L : Family.Local ep p} (h : NoItems L) :
     NoItems (Family.release L) := by
@@ -1176,44 +1079,15 @@ private theorem recordOwn_input (L : Family.Local ep (pubOf E)) (o : Wire.Object
       rw [head U, opt U]
       split <;> rfl
   let Stable (U : Family.Local ep (pubOf E)) := U.atTick = true ∧ U.node.ac.input = L.node.ac.input
-  have stable_ite {P : Prop} {d : Decidable P} {U W} (hU : Stable U) (hW : Stable W) :
-      Stable (@ite _ P d U W) := by
-    by_cases h : P
-    · rw [ite_eq_left h]; exact hU
-    · rw [ite_eq_right h]; exact hW
   have release (U : Family.Local ep (pubOf E)) (h : Stable U) : Stable (Family.release U) := by
     simp only [Family.release]; split <;> exact h
-  have publish (U : Family.Local ep (pubOf E)) (src) (res)
-      (hp : U.atTick = true) (hi : res.1.ac.input = L.node.ac.input) :
-      Stable (Family.publish U src res) := ⟨hp, hi⟩
-  have ingest : Stable (Family.ingest (Family.noteProposals L [o] ds) o ds) := by
-    have h : Stable L := ⟨ht, rfl⟩
-    unfold Family.ingest
-    dsimp only
-    split
-    · exact h
-    split
-    · exact h
-    split
-    · exact h
-    split
-    · split <;> exact h
-    split
-    next =>
-      split
-      · exact publish _ _ _ ht ((message _ _).trans rfl)
-      · exact h
-    next => split <;> exact h
-    next => exact h
-    next =>
-      split
-      next k slot digest hk hd =>
-        split
-        · apply stable_ite
-          · exact ⟨ht, (block (Family.noteProposals L [o] ds) _ _).trans rfl⟩
-          · exact publish _ _ _ ht ((block (Family.noteProposals L [o] ds) _ _).trans rfl)
-        · exact h
-      next => exact h
+  have h : Stable L := ⟨ht, rfl⟩
+  have ingest : Stable (Family.ingest (Family.noteProposals L [o] ds) o ds) :=
+    Family.ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+      (fun _ m _ _ _ _ => ⟨ht, (message (Family.noteProposals L [o] ds) m).trans rfl⟩)
+      (fun _ _ _ _ _ _ _ => h)
+      (fun _ B d _ _ _ _ => ⟨ht,
+        (block (Family.noteProposals L [o] ds) _ B).trans rfl⟩)
   change Stable (Family.recordOwn L o ds)
   rw [Family.recordOwn_of_atTick ht]
   exact release _ ingest

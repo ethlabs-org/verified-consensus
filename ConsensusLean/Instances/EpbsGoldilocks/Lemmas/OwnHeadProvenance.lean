@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -232,39 +233,9 @@ private def anchor (L : Local ep p) := (L.key, L.time)
 
 /-- Wire ingestion does not change the local clock or key. -/
 theorem ingest_key_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    ((ingest L o ds).key, (ingest L o ds).time) = (L.key, L.time) := by
-  change anchor (ingest L o ds) = anchor L
-  classical
-  unfold ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · split <;> rfl
-  split
-  · split <;> rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        change anchor (if W.node.fg.blocks B.root = some B then _ else W) = anchor L
-        split <;> rfl
-      · rfl
-    · rfl
+    ((ingest L o ds).key, (ingest L o ds).time) = (L.key, L.time) :=
+  ingest_ind (Q := fun U => (U.key, U.time) = (L.key, L.time)) rfl (fun _ _ _ _ _ => rfl)
+    (fun _ _ => rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
 
 private theorem release_anchor (L : Local ep p) : anchor (release L) = anchor L := by
   unfold release
@@ -321,51 +292,15 @@ theorem act_key_time (L : Local ep p) (d : Duty) :
 
 /-- Admission may prepare a vote, but cannot undo preparation. -/
 theorem VotedAt.ingest {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (ingest L o ds) lo := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · let U : Local ep p := {L with
-        seen := o :: L.seen, relay := if o.auth = .none then L.relay else o :: L.relay}
-      have hu := onMessage_queue (L := U) m h.2.2 h.2.1
-      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩
-    · exact h
-  · split
-    · refine ⟨h.1, h.2.1, ?_⟩
-      intro c hc a ha
-      exact h.2.2 c (by simpa only [transition, Goldilocks.Node.onAttestation,
-        List.flatMap_cons, List.flatMap_nil, List.nil_append, List.append_nil] using hc) a ha
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hu := onBlock_queue (L := U) B h.2.2 h.2.1
-        have hw : VotedAt W lo := ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩
-        change VotedAt (if W.node.fg.blocks B.root = some B then _ else W) lo
-        split <;> exact hw
-      · exact h
-    · exact h
+    (o : Object p.n) (ds : List (Item p.n × Nat)) : VotedAt (ingest L o ds) lo :=
+  ingest_ind (Q := fun U => VotedAt U lo) h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ r => by
+      have hu := onMessage_queue (L := {L with seen := o :: L.seen, relay := r}) m h.2.2 h.2.1
+      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩)
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ B d _ _ _ _ => by
+      have hu := onBlock_queue (L := declared {L with seen := o :: L.seen} d) B h.2.2 h.2.1
+      exact ⟨h.1.trans hu.1.1, hu.1.2, hu.2⟩)
 
 /-- Builder release queues no HEAD and preserves the preparation guard. -/
 theorem VotedAt.release {L : Local ep p} {lo : Int} (h : VotedAt L lo) :
@@ -615,50 +550,14 @@ private theorem onBlock_fresh {L : Local ep p} (B : Beacon p.n)
         rfl)
 
 private theorem fresh_ingest {L : Local ep p} {lo : Int} (h : VotedAt L lo)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact .refl _
-  split
-  · exact .refl _
-  split
-  · exact .refl _
-  split
-  · exact .of_eq rfl fun _ h => h
-  split
-  · rename_i m hm
-    split
-    · let U : Local ep p := {L with
-        seen := o :: L.seen, relay := if o.auth = .none then L.relay else o :: L.relay}
-      exact onMessage_fresh (L := U) m h.2.1
-    · exact .of_eq rfl fun _ h => h
-  · split
-    · refine .of_eq rfl fun a ⟨c, hc, hca⟩ => ⟨c, ?_, hca⟩
-      simpa only [transition, Goldilocks.Node.onAttestation, List.flatMap_cons, List.flatMap_nil,
-        List.nil_append, List.append_nil] using hc
-    · exact .of_eq rfl fun _ h => h
-  · exact .of_eq rfl fun _ h => h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : Fresh L W := onBlock_fresh (L := U) B h.2.1
-        change Fresh L (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact hw.trans (.of_eq rfl fun _ h => h)
-        · exact hw
-      · exact .of_eq rfl fun _ h => h
-    · exact .of_eq rfl fun _ h => h
+    (o : Object p.n) (ds : List (Item p.n × Nat)) : Fresh L (ingest L o ds) :=
+  ingest_ind (.of_eq rfl fun _ h => h) (fun _ _ _ _ _ => (.of_eq rfl fun _ h => h))
+    (fun _ _ => (.of_eq rfl fun _ h => h))
+    (fun _ m _ _ _ r => onMessage_fresh (L := {L with seen := o :: L.seen, relay := r}) m h.2.1)
+    (fun _ _ _ _ _ _ _ => (.of_eq rfl fun _ h => h))
+    (fun _ B d _ _ _ _ =>
+      (onBlock_fresh (L := declared {L with seen := o :: L.seen} d) B h.2.1).trans
+      (.of_eq rfl fun _ h => h))
 
 private theorem fresh_release (L : Local ep p) : Fresh L (release L) := by
   unfold Family.release
