@@ -33,6 +33,7 @@ def Consumes {sp : Goldilocks.AC.ACParams} (e : LogEntry sp) (t : Time) (m : Mes
     | .bid b => ℓ.call = .proposal ∧ b.slot = sp.slot t ∧ b.builder ≠ e.acPre.proposerKey
     | .envelope env => (rows ≠ [] ∨ ℓ.call = .toFG) ∧ ∃ B ∈ ℓ.frame.tree, env.Binds B id
     | .observation _ => False
+    | .note _ => False
 
 /-- Test the stamps still in the consuming pool. Two timely conflicting ballots from
 the same seat prove equivocation, not support for a particular target. PTC still reads
@@ -43,6 +44,7 @@ def RetainedBefore {n} (A : State n) (m : Message n) (d : Time) := match m with
   | .envelope env => ∃ t < d, (env,t) ∈ A.envelopes
   | .bid b => b ∈ A.offers
   | .observation _ => False
+  | .note _ => False
 
 /-- Processing is timely at the witness, not retroactively timely at use. A refused ballot
 whose seat the witness pool already counts stays processed across a later restart. Only a

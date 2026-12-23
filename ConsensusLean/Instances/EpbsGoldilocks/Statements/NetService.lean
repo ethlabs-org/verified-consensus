@@ -44,6 +44,7 @@ def MsgCallAt (y : V) (k : Nat) (m : Message (Fintype.card V)) :=
 def Networked {n} : Message n → Prop
   | .head _ | .ptc _ | .bid _ | .envelope _ => True
   | .observation _ => False
+  | .note _ => False
 
 def SendOrAdmitAt (x : V) (k : Nat) (m : Message (Fintype.card V)) :=
   Networked m ∧ k < r.2.events.length ∧ ∃ e ∈ eventLog r x k, ∃ ℓ, e.cut = .ac ℓ ∧

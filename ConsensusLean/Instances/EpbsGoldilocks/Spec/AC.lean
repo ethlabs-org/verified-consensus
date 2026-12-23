@@ -93,6 +93,7 @@ inductive Message (n : Nat) where
   /-- Inert: never authentic on the wire and ignored on receipt. -/
   | observation (p : SampleObs)
   | bid (b : Bid n)
+  | note (x : Nat)
 
 namespace State
 
@@ -288,6 +289,7 @@ noncomputable def receive (m : Message sp.n) : State sp.n :=
       {A with envelopes := (p,t) :: A.envelopes, observations :=
         if ∃ u, (o,u) ∈ A.observations then A.observations else (o,t) :: A.observations}
   | .observation _ => A
+  | .note _ => A
 
 open Classical in
 /-- An unresolved FULL ancestor holds up the early vote. At timeout retreat before
@@ -394,6 +396,7 @@ noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.to
       | .envelope p => A.holds p
       | .observation p => ∃ t, (p,t) ∈ A.observations
       | .bid b => b ∈ A.offers
+      | .note _ => False
     genesisPayload := h
     initial := {
       latestConfirmed := ⟨sp.genesisRoot,.pending⟩

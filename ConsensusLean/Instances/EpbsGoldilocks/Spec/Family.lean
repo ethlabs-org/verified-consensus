@@ -95,6 +95,7 @@ def msgRole {n : Nat} : Message n → Role
   | .ptc v => .ptc v.slot
   | .bid _ | .envelope _ => .builder
   | .observation _ => .localDuty
+  | .note _ => .localDuty
 
 /-- A message to sign, with the role it is signed in: its own, whatever duty sends it. -/
 def withRole {n : Nat} : Model.Msg (Item n) (Body n) × List (Object n) →
@@ -109,6 +110,7 @@ def authentic {n : Nat} (o : Object n) (msg : Message n) : Prop := match msg wit
   | .bid b => o.auth = .signed b.builder .builder
   | .envelope p => o.auth = .signed p.signer .builder
   | .observation _ => False
+  | .note _ => False
 
 def backed {n : Nat} (objects : List (Object n)) (v : Message n) : Prop :=
   ∃ o ∈ objects, o.msg = .data (.ac v) ∧ authentic o v
