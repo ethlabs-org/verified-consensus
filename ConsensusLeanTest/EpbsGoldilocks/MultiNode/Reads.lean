@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Released
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Solo
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 
 @[expose] public section
@@ -35,7 +35,7 @@ open LongRun Goldilocks Kit Model
 noncomputable abbrev avail1 : PayloadId → Time → Prop := releasedAvail R1
 
 theorem itemOK_it1 : ItemOK it1 := by
-  obtain ⟨_, -, _, -, h4, -⟩ := run_facts
+  obtain ⟨_, -, _, -, h4, -⟩ := solo.run_facts
   exact h4.item rfl
 
 theorem B1_slot : B1.slot = 1 := itemOK_it1.slot
@@ -47,7 +47,7 @@ theorem honest1 (v : V1) (t : Time) : R1.2.point.HonestAt v t := by
 theorem awake0 (t : Time) : R1.1.awake 0 t = true := rfl
 
 theorem avail1_B1 : ∀ t, 4 ≤ t → avail1 (payloadId B1) t := by
-  obtain ⟨_, -, P, hP, h4, -, -, hr, -⟩ := run_facts
+  obtain ⟨_, -, P, hP, h4, -, -, hr, -⟩ := solo.run_facts
   have hit := h4.item rfl
   intro t ht
   refine ⟨0, B1, P, oEnv P, 4, ht, honest1 0 4, by rw [hP.2.2.2]; rfl, ?_, ⟨4, ?_, hr⟩,
@@ -69,7 +69,7 @@ theorem avail1_before (b : PayloadId) (t : Time) (ht : t < 4) : ¬ avail1 b t :=
 theorem run1_sampleSound : SampleSound R1 avail1 := by
   intro v i hi _ b τ hs
   rcases v1_cases v with rfl | rfl
-  · obtain ⟨_, _, _, h⟩ := inv_cut i (evs_length ▸ hi)
+  · obtain ⟨_, _, _, h⟩ := solo.inv_cut i (show i ≤ 15 from evs_length ▸ hi)
     obtain ⟨hb, ht⟩ := h.obs (b, τ) hs
     change b = payloadId B1 at hb
     rw [hb]; exact avail1_B1 τ ht
@@ -91,9 +91,11 @@ theorem joined0 (d : Time) :
   dsimp only
   unfold localAt Reads.atCut
   have hle : ((epbsSystem ep1 V1).trace R1).endCut d ≤ 15 := Nat.findGreatest_le _
-  obtain ⟨_, _, _, h⟩ := inv_cut _ hle
+  obtain ⟨_, _, _, h⟩ := solo.inv_cut _ hle
+  have hr : (R1.2.stateBefore
+      (((epbsSystem ep1 V1).trace R1).endCut d) 0).st.node.ac.restartTime = ⊥ := h.rt
   unfold AC.joined
-  rw [h.rt]
+  rw [hr]
   exact bot_le
 
 /-- **G4(b) reads.** The slot-`1` proposal `B1` is `Proposed` at event `4` by a ready proposer and
@@ -112,7 +114,7 @@ theorem longRun_reads :
         let L := localAt ep1 R1 0 d
         AC.joined (Family.params L) L.node.ac d) ∧
       ReadyRead ep1 R1 0 (t + 10*Δ) := by
-  obtain ⟨_, -, P, hP, h4, -, hr, henv, -⟩ := run_facts
+  obtain ⟨_, -, P, hP, h4, -, hr, henv, -⟩ := solo.run_facts
   have hit := h4.item rfl
   have ht : (4 * R1.1.ΔAC * B1.slot : Time) = 4 := by rw [B1_slot]; rfl
   have hΔ : R1.1.ΔAC = 1 := rfl

@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
-public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Frames
+public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Solo
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Interface
 
 public section
