@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -37,63 +38,37 @@ theorem next_transfer_from {sp : ACParams} {FGP : Type}
   have hry := hrun.upTo (hr.time_nonneg i)
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
   have hslot : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
-  have before : ∀ {x j e'}, x ∈ H (tr.time j) → VoteAt tr x j e' → e'.msg.slot = m → j < i := by
-    intro x j e' hx hv hvs
+  have before {x j e'} (hx : x ∈ H (tr.time j)) (hv : VoteAt tr x j e') (hvs : e'.msg.slot = m) :
+      tr.time j ≤ tr.time i := by
     obtain ⟨ℓ', hv⟩ := hv
     have hs' : e'.msg.slot = sp.slot (tr.time j) := (castAt_spec (hr.upTo (hr.time_nonneg j))
       hx (upTo_castAt.mpr ⟨le_rfl, hv⟩)).2.1
     by_contra h
-    have hmono := slot_mono sp (hr.time_nonneg i) (hm (Nat.le_of_not_gt h))
-    rw [← hslot, ← hs', hvs, hs] at hmono
+    have := slot_mono sp (hr.time_nonneg i) (not_le.1 h).le
     omega
   have hbefore : sp.ts m + 3 * sp.Δ ≤ tr.time i := by
     have h := (ts_le_iff_le_slot sp (hr.time_nonneg i) (m + 1 : Nat)).mpr
-      (by rw [← hslot, hs])
-    simp only [ACParams.ts] at h ⊢
-    push_cast at h
-    have := sp.toParams.hΔ
-    linarith
-  have hbatch : {x | x ∈ H (tr.time i) ∧ ∃ j e', x ∈ H (tr.time j) ∧
-      VoteAt tr x j e' ∧ e'.msg.slot = m} =
-      {x | x ∈ H (tr.time i) ∧ ∃ j e', VoteAt (tr.upTo (tr.time i)) x j e' ∧
-        e'.msg.slot = m} := by
-    ext x
-    constructor
-    · rintro ⟨hx, j, e', hxj, hv, hvs⟩
-      exact ⟨hx, j, e', upTo_voteAt.mpr ⟨hm (before hxj hv hvs).le, hv⟩, hvs⟩
-    · rintro ⟨hx, j, e', hv, hvs⟩
-      obtain ⟨hji, hv⟩ := upTo_voteAt.mp hv
-      exact ⟨hx, j, e', hr.antitone hji hx, hv, hvs⟩
-  rw [hbatch] at hhalf
-  apply AC.next_transfer_of_carry sp hry K (hP.upTo hm hr.antitone (tr.time i))
+      (by exact_mod_cast (hs ▸ hslot).le)
+    rw [ts_succ] at h
+    linarith [sp.toParams.hΔ]
+  -- the votes of the prefix by nodes honest at the vote are the run's votes by nodes honest at them
+  have hcast {x j e'} (hx : x ∈ H (tr.time i)) (hv : VoteAt (tr.upTo (tr.time i)) x j e') :
+      x ∈ H (tr.time j) ∧ VoteAt tr x j e' :=
+    (upTo_voteAt.mp hv).imp (hr.antitone · hx) id
+  have h := carryAt_upTo (d := tr.time i) le_rfl hbefore hcarry
+  refine AC.next_transfer_of_carry sp hry K (hP.upTo hm hr.antitone (tr.time i))
     (hT.upTo hr.antitone (tr.time i)) hsize hy hc' hs
-  · intro x hx j e' hv hvs
-    obtain ⟨hji, hv⟩ := upTo_voteAt.mp hv
-    exact hall x j e' (hr.antitone hji hx) hv hvs
-  · exact hhalf
-  · have h := carryAt_upTo (d := tr.time i) le_rfl hbefore hcarry
-    refine ⟨h.awake, h.joined, ?_, ?_⟩
-    · rintro v ⟨x, hx, j, e', hv, he, hvs⟩
-      obtain ⟨hji, hv⟩ := upTo_voteAt.mp hv
-      exact h.heads v ⟨x, j, e', hr.antitone hji hx, hv, he, hvs⟩
-    · rintro v ⟨x, hx, j, e', hv, he, hvs⟩
-      obtain ⟨hji, hv⟩ := upTo_voteAt.mp hv
-      exact h.holds v ⟨x, j, e', hr.antitone hji hx, hv, he, hvs⟩
-  · have hset : {x | x ∈ H (tr.time i) ∧ (tr.upTo (tr.time i)).awake x (tr.time i) ∧
-        JoinedAt (tr.upTo (tr.time i)) x (tr.time i)} =
-        {x | x ∈ H (tr.time i) ∧ tr.awake x (tr.time i) ∧ JoinedAt tr x (tr.time i)} := by
-      ext x
-      simp only [Trace.upTo_awake, upTo_joinedAt le_rfl, le_refl, and_true]
-    change (K.committee m ∩ (H (tr.time i))ᶜ).ncard < (K.committee m ∩
-      {x | x ∈ H (tr.time i) ∧ (tr.upTo (tr.time i)).awake x (tr.time i) ∧
-        JoinedAt (tr.upTo (tr.time i)) x (tr.time i)}).ncard
-    rw [hset]
-    exact hf
-  · exact hf1
-  · exact hviab
-  · intro x hx j hji e' hv hvs
-    obtain ⟨hjt, hv⟩ := upTo_voteAt.mp hv
-    exact hearlier x j hji (hr.antitone hjt hx) e' hv hvs
+    (fun x hx j e' hv hvs => hall x j e' (hcast hx hv).1 (hcast hx hv).2 hvs)
+    (hhalf.trans (Nat.mul_le_mul_left 2 (Set.ncard_le_ncard ?_)))
+    ⟨h.awake, h.joined,
+      fun v ⟨x, hx, j, e', hv, he⟩ => h.heads v ⟨x, j, e', (hcast hx hv).1, (hcast hx hv).2, he⟩,
+      fun v ⟨x, hx, j, e', hv, he⟩ => h.holds v ⟨x, j, e', (hcast hx hv).1, (hcast hx hv).2, he⟩⟩
+    ?_ hf1 hviab
+    fun x hx j hji e' hv hvs => hearlier x j hji (hcast hx hv).1 e' (hcast hx hv).2 hvs
+  · rintro x ⟨hx, j, e', hxj, hv, hvs⟩
+    exact ⟨hx, j, e', upTo_voteAt.mpr ⟨before hxj hv hvs, hv⟩, hvs⟩
+  · simpa only [FaultBoundK, Trace.upTo_time, Trace.upTo_awake, upTo_joinedAt le_rfl, le_refl,
+      and_true] using hf
 
 theorem next_transfer (sp : ACParams) : NextTransfer sp :=
   fun _ _ _ _ _ hrun K hP hT hsize _ _ _ _ _ _ hy hc hs hall hhalf hcarry hf hf1 hviab hearlier =>

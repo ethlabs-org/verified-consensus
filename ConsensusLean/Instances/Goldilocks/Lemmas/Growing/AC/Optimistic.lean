@@ -2,6 +2,8 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -40,17 +42,13 @@ theorem optimistic_transfer_stored
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
   obtain ⟨ℓx, A, hpt, hslx, hsel, rfl⟩ := hopt
   have hpt' := (upTo_optimisticPoint htime).mpr ⟨le_rfl, hpt⟩
-  obtain ⟨_, _, _, hhead⟩ := castAt_spec hry.localRun hy hc'
+  obtain ⟨_, hsv, _, hhead⟩ := castAt_spec hry.localRun hy hc'
   obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hry.localRun hy hc'.1
   obtain ⟨_, hΦxU⟩ := frameIn_of_call hrx.localRun hx hpt'.1
-  have hσ : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rw [hs, hσ] at hhead
+  rw [hs, show ((s + 1 : Nat) : Int) - 1 = s by push_cast; ring] at hhead
   have hdomA := voteDomain_anc hry.localRun hry.vstart hy hc'
   rw [hs] at hdomA
-  have hBt : B ∈ ℓ.frame.tree := by
-    rcases hviab with h | h
-    · exact h.1.1
-    · exact mem_of_anc h hΦ.rooted.1
+  have hBt : B ∈ ℓ.frame.tree := hviab.elim (·.1.1) (mem_of_anc · hΦ.rooted.1)
   set SX := optimisticVoters sp A ℓx.frame s D
   have h34 : 3 * sp.committeeSize ≤ 4 * SX.ncard := by
     have := optimisticSelect_pass hsel
@@ -58,27 +56,16 @@ theorem optimistic_transfer_stored
   have hSX : SX ⊆ K.committee s := by
     rintro u ⟨v, hv, rfl, -⟩
     exact (hP (tr.time i₀)).2 x hx i₀ ℓx A hpt' s v hv
-  have hf2 : 2 * (K.committee s ∩ (H (tr.time i))ᶜ).ncard < (K.committee s).ncard := by
-    rw [hsize s]; exact hf
+  have hf2 : 2 * (K.committee s ∩ (H (tr.time i))ᶜ).ncard < (K.committee s).ncard :=
+    (hsize s).symm ▸ hf
+  have hsi : sp.ts s + 4 * sp.Δ ≤ tr.time i := by
+    rw [← ts_succ]
+    exact (ts_le_iff_le_slot sp (hr.time_nonneg i) _).mpr (by exact_mod_cast (hs ▸ hsv).le)
+  have hΔ := sp.toParams.hΔ
   have hxi : tr.time i₀ ≤ tr.time i := by
-    have hslt : tr.time i₀ < sp.ts s + 2 * sp.Δ := by
-      exact hslx ▸ optimisticSelect_time_lt hsel
-    have hsv : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
-    have ht := (ts_le_iff_le_slot sp (hr.time_nonneg i) (s + 1 : Nat)).mpr
-      (by rw [← hsv, hs])
-    simp only [ACParams.ts] at ht hslt
-    push_cast at ht
-    have := sp.toParams.hΔ
+    have : tr.time i₀ < sp.ts s + 2 * sp.Δ := hslx ▸ optimisticSelect_time_lt hsel
     linarith
-  have hfreeze : sp.ts s + 3 * sp.Δ ≤ tr.time i := by
-    have hsv : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
-    have ht := (ts_le_iff_le_slot sp (hr.time_nonneg i) (s + 1 : Nat)).mpr
-      (by rw [← hsv, hs])
-    simp only [ACParams.ts] at ht ⊢
-    push_cast at ht
-    have := sp.toParams.hΔ
-    linarith
-  have hcarry' := carryAt_upTo (d := tr.time i) le_rfl hfreeze hcarry
+  have hcarry' := carryAt_upTo (d := tr.time i) le_rfl (by linarith) hcarry
   set V := mergedVoteView sp e.readPoint ℓ.frame (s + 1)
   have hcover : SX ⊆ supporters ℓ.frame V s B ∪ equivocators V.votes := by
     rintro w ⟨v, hv, rfl, R, hR, hRr, hDR⟩
@@ -96,53 +83,36 @@ theorem optimistic_transfer_stored
     refine ⟨?_, fun hwH => honest_not_equivocator hry hy hc' hwH hw⟩
     obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
     exact hW ⟨a, ha, rfl⟩
-  have hm : ∀ (Φ' : Frm sp.n FGP) (A' : ACState sp.n) (D' : Blk sp.n FGP), FrameOK Φ' →
-      Φ'.tree ⊆ U → D' ∈ Φ'.tree →
-      3 * sp.committeeSize ≤ 4 * (optimisticVoters sp A' Φ' s D').ncard →
-      (∀ v ∈ A'.pool s, v.val ∈ H (tr.time i) → v.slot = s ∧
-        ∃ j < i, ∃ e', VoteAt (tr.upTo (tr.time i)) v.val j e' ∧ e'.msg = v) →
-      (∃ k ≤ i, A'.pool s ⊆ ((tr.upTo (tr.time i)).state y (k + 1)).pool s) →
-      Compatible U D' B := by
-    rintro Φ' A' D' _ hΦ'U _ h34' hpool ⟨k, -, hsub⟩
-    have hO' : optimisticVoters sp A' Φ' s D' ⊆ K.committee s := by
-      rintro u ⟨v, hv, rfl, -⟩
-      exact (hP (tr.time i)).1 y hy (k + 1) s v (hsub hv)
-    obtain ⟨w, ⟨⟨v₁, hv₁, rfl, R₁, hR₁, hR₁r, hBR₁⟩, v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩, hwH⟩ :=
-      quorums_meet (K.committee s) (hsize s) hSX hO' h34 h34' hf2
-    have hwH : v₁.val ∈ H (tr.time i) := not_not.mp hwH
-    obtain ⟨_, j₁, hj₁, e₁, hvote₁, rfl⟩ := optimisticPoint_pool_vote hrx hx hpt' hv₁
-      (hr.antitone hxi hwH)
-    obtain ⟨hs₂, j₂, hj₂, e₂, hvote₂, rfl⟩ := hpool v₂ hv₂ (hv₂w ▸ hwH)
-    have hvote₁' := (upTo_voteAt).mp hvote₁
-    have hvote₁'' := upTo_voteAt.mpr ⟨hvote₁'.1.trans hxi, hvote₁'.2⟩
-    obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp FGP (H (tr.time i)) U
-      (tr.upTo (tr.time i)) hry.localRun _ hwH j₁ j₂ e₁ e₂ hvote₁''
-      (hv₂w ▸ hvote₂)
-      (by rw [optimisticPoint_pool_slot hrx.localRun hrx.vstart hx hpt' hv₁, hs₂])
-    obtain rfl : R₂ = R₁ := hU.1 (hΦ'U hR₂) (hΦxU hR₁) (hR₂r.trans hR₁r.symm)
-    exact anc_total hU (Anc.mono hΦ'U hDR₂) (hBD.trans (Anc.mono hΦxU hBR₁))
-  have hearlier' : EarlierVotesExtend (tr.upTo (tr.time i)) (H (tr.time i)) U i (s + 1) B := by
-    intro x hx j hji e' hv hvs
-    obtain ⟨hjt, hv⟩ := upTo_voteAt.mp hv
-    exact hearlier x j hji (hr.antitone hjt hx) e' hv hvs
   have h3 : (equivocators V.votes).ncard + (voters V.votes \ SX).ncard < SX.ncard :=
     cover_count (K.committee s) (hsize s) hSX hW hE h34 hf2
-  have hcore := anc_getHead hU hΦ hΦU e.readPoint (tr.time i) V (s : Int)
-    (fun B hB => voteDomain_subset_tree hB) hdomA hviab.voteDomain
-    (locks_compatible hry K (hP (tr.time i)) hy hc' hs hBt
-      (S := SX) (fun w hw => by
-        rcases hcover hw with ⟨_, x, hx, hxv, hxs, hxa⟩ | h
-        · exact Or.inr ⟨x, hx, hxv, by exact_mod_cast hxs, hxa⟩
-        · exact Or.inl h)
-      (by omega) hf1 hearlier' hm)
-    fun X' Cx hCx hp hCxC =>
-      isBest_of_cover hΦ merged_support_subset
-        (fun B hB => voteDomain_subset_tree hB.1) hcover (cover_sdiff_lt h3) hCx hp hCxC
-  refine ⟨_, hΦU ?_, hhead.symm, Anc.mono hΦU hcore⟩
-  by_cases he : B = getHead sp e.readPoint ℓ.frame (tr.time i)
-      (ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1))) V (s : Int)
-  · exact he ▸ hBt
-  · exact (Anc.mem hcore he).2
+  have hdom := voteDomain_subset_tree (sp := sp) (A := e.readPoint) (Φ := ℓ.frame) (s := s + 1)
+  refine ⟨_, hΦU (getHead_mem hΦ (fun _ hB => hdom hB.1) _ _ _ _), hhead.symm, Anc.mono hΦU
+    (anc_getHead hU hΦ hΦU e.readPoint (tr.time i) V (s : Int) hdom hdomA hviab.voteDomain
+      (locks_compatible hry K (hP (tr.time i)) hy hc' hs hBt (S := SX) (fun w hw => ?_) (by omega)
+        hf1 (fun x hx j hji e' hv hvs => ?_) ?_)
+      fun _ _ hCx hp hCxB => isBest_of_cover hΦ merged_support_subset (fun _ hB => hdom hB.1)
+        hcover (cover_sdiff_lt h3) hCx hp hCxB)⟩
+  · rcases hcover hw with ⟨_, x, hx, hxv, hxs, hxa⟩ | h
+    · exact Or.inr ⟨x, hx, hxv, by exact_mod_cast hxs, hxa⟩
+    · exact Or.inl h
+  · obtain ⟨hjt, hv⟩ := upTo_voteAt.mp hv
+    exact hearlier x j hji (hr.antitone hjt hx) e' hv hvs
+  -- a quorum for `D'` at the reader's pool shares an honest validator with the quorum for `D`
+  rintro Φ' A' D' _ hΦ'U _ h34' hpool ⟨k, -, hsub⟩
+  have hO' : optimisticVoters sp A' Φ' s D' ⊆ K.committee s := by
+    rintro u ⟨v, hv, rfl, -⟩
+    exact (hP (tr.time i)).1 y hy (k + 1) s v (hsub hv)
+  obtain ⟨w, ⟨⟨v₁, hv₁, rfl, R₁, hR₁, hR₁r, hBR₁⟩, v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩, hwH⟩ :=
+    quorums_meet (K.committee s) (hsize s) hSX hO' h34 h34' hf2
+  have hwH : v₁.val ∈ H (tr.time i) := not_not.mp hwH
+  obtain ⟨hs₁, j₁, -, e₁, hvote₁, rfl⟩ := optimisticPoint_pool_vote hrx hx hpt' hv₁
+    (hr.antitone hxi hwH)
+  obtain ⟨hs₂, j₂, -, e₂, hvote₂, rfl⟩ := hpool v₂ hv₂ (hv₂w ▸ hwH)
+  obtain ⟨ht₁, hvote₁⟩ := upTo_voteAt.mp hvote₁
+  obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp FGP _ U _ hry.localRun _ hwH j₁ j₂ e₁ e₂
+    (upTo_voteAt.mpr ⟨ht₁.trans hxi, hvote₁⟩) (hv₂w ▸ hvote₂) (hs₁.trans hs₂.symm)
+  obtain rfl : R₂ = R₁ := hU.1 (hΦ'U hR₂) (hΦxU hR₁) (hR₂r.trans hR₁r.symm)
+  exact anc_total hU (hDR₂.mono hΦ'U) (hBD.trans (hBR₁.mono hΦxU))
 
 theorem optimistic_transfer (sp : ACParams) :
     OptimisticTransfer sp := by

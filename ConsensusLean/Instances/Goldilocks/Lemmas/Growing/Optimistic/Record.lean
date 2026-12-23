@@ -28,14 +28,10 @@ section Record
 
 variable {FGP : Type} {sp : ACParams}
 
-/-- The record `r` names a block of `Φ` at or above `P`. -/
-private def RecAbove (Φ : AC.Frm sp.n FGP) (P : AC.Blk sp.n FGP) (r : Nat) : Prop :=
-  ∃ E ∈ Φ.tree, E.root = r ∧ Φ.Anc P E
-
 /-- Writes of candidates below `P` keep a record at or above `P`. -/
 private theorem Writes.recAbove {Φ : AC.Frm sp.n FGP} {New : AC.Blk sp.n FGP → Prop}
     {P : AC.Blk sp.n FGP} (hN : ∀ C, New C → C ∈ Φ.tree → Φ.Anc C P) {r r' : Nat}
-    (h : Writes Φ New r r') (hr : RecAbove Φ P r) : RecAbove Φ P r' := by
+    (h : Writes Φ New r r') (hr : AC.AncR Φ P r) : AC.AncR Φ P r' := by
   rw [writes_iff] at h
   induction h with
   | refl => exact hr
@@ -44,14 +40,6 @@ private theorem Writes.recAbove {Φ : AC.Frm sp.n FGP} {New : AC.Blk sp.n FGP �
     · exact hk.2 ▸ ih
     · obtain ⟨E, hE, hEr, hPE⟩ := ih
       exact absurd ⟨E, hE, hEr, (hN C hn hC).trans hPE⟩ hnot
-
-/-- An optimistic confirmation that selects `P` leaves a record at or above `P`. -/
-private theorem optimisticConfirmation_recAbove {A : AC.ACState sp.n} {Φ : AC.Frm sp.n FGP}
-    {t : Time} {P : AC.Blk sp.n FGP} (hsel : AC.optimisticSelect sp A Φ t = some P) :
-    RecAbove Φ P (AC.optimisticConfirmation sp A Φ t).latestConfirmed := by
-  have hPt := AC.optimisticSelect_mem_tree hsel
-  rw [AC.optimisticConfirmation_latestConfirmed_of_some hsel]
-  exact AC.updateLatestConfirmed_recAbove hPt
 
 end Record
 
@@ -72,37 +60,30 @@ theorem call_record_extends {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U 
     ∃ E ∈ ℓ.frame.tree, E.root = (tr.post i).latestConfirmed ∧ ℓ.frame.Anc P E := by
   have he := hr.exec i ℓ hc.2 (hc.1 ▸ hx)
   rw [hc.1] at he
-  have hpost := congrArg Prod.fst he
-  have hemits := congrArg Prod.snd he
-  simp only at hpost hemits
-  have hown : ∀ e ∈ ℓ.emits, ∀ B,
-      AC.optimisticSelect sp (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame (tr.time i) =
-        some B → ℓ.frame.Anc B P :=
-    fun e he' B h => hbelow _ B ⟨hc, Or.inr (Or.inr ⟨e, he', rfl⟩)⟩ h
+  have hconf {A : AC.ACState sp.n} (h : AC.optimisticSelect sp A ℓ.frame (tr.time i) = some P) :
+      AC.AncR ℓ.frame P (AC.optimisticConfirmation sp A ℓ.frame (tr.time i)).latestConfirmed := by
+    rw [AC.optimisticConfirmation_latestConfirmed_of_some h]
+    exact AC.updateLatestConfirmed_recAbove (AC.optimisticSelect_mem_tree h)
+  change AC.AncR ℓ.frame P _
   -- a receipt check, followed by the call's `try_vote`
   have receipt : ∀ R : AC.ACState sp.n,
-      (tr.post i, ℓ.emits) = AC.tryVote sp x (AC.optimisticConfirmation sp R ℓ.frame (tr.time i))
-        ℓ.frame (tr.time i) →
+      AC.tryVote sp x (AC.optimisticConfirmation sp R ℓ.frame (tr.time i)) ℓ.frame (tr.time i) =
+        (tr.post i, ℓ.emits) →
       AC.optimisticSelect sp R ℓ.frame (tr.time i) = some P →
-      RecAbove ℓ.frame P (tr.post i).latestConfirmed := by
+      AC.AncR ℓ.frame P (tr.post i).latestConfirmed := by
     intro R hR hRs
-    have h1 : tr.post i = (AC.tryVote sp x (AC.optimisticConfirmation sp R ℓ.frame (tr.time i))
-      ℓ.frame (tr.time i)).1 := congrArg Prod.fst hR
-    have h2 : ℓ.emits = (AC.tryVote sp x (AC.optimisticConfirmation sp R ℓ.frame (tr.time i))
-      ℓ.frame (tr.time i)).2 := congrArg Prod.snd hR
-    rw [h1]
-    refine (writes_tryVote x _ ℓ.frame (tr.time i)).recAbove ?_
-      (optimisticConfirmation_recAbove hRs)
-    rintro C ⟨e, he', hC⟩ -
-    exact hown e (h2 ▸ he') C hC
+    have h := writes_tryVote x (AC.optimisticConfirmation sp R ℓ.frame (tr.time i)) ℓ.frame
+      (tr.time i)
+    rw [hR] at h
+    exact h.recAbove (fun C ⟨e, he', hC⟩ _ => hbelow _ C ⟨hc, Or.inr (Or.inr ⟨e, he', rfl⟩)⟩ hC)
+      (hconf hRs)
   obtain ⟨-, ⟨m, hm, rfl⟩ | ⟨B, hB, rfl⟩ | ⟨e, he', rfl⟩⟩ := hpt
-  · rw [hm] at hpost hemits
-    exact receipt _ (Prod.ext hpost.symm hemits.symm) hsel
-  · rw [hB] at hpost hemits
-    exact receipt _ (Prod.ext hpost.symm hemits.symm) hsel
-  · change RecAbove ℓ.frame P _
-    rw [AC.post_of_castAt hr hx ⟨hc, he'⟩]
-    exact optimisticConfirmation_recAbove hsel
+  · rw [hm] at he
+    exact receipt _ he hsel
+  · rw [hB] at he
+    exact receipt _ he hsel
+  · rw [AC.post_of_castAt hr hx ⟨hc, he'⟩]
+    exact hconf hsel
 
 /-- **The last optimistic point of a call.** A non-restart call of an honest node with an
 optimistic point has a point whose pools hold those of every point of the call and of the state
@@ -136,18 +117,10 @@ theorem point_top {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
       exact AC.step_restartTime x _ ℓ.frame (tr.time i) ℓ.call hnr
   · -- no own vote: the receipt check is the only one
     have hcall : ∀ A', AC.OptimisticPoint tr x i ℓ A' → A' = A₀ := by
-      intro A' ⟨_, h'⟩
-      obtain ⟨_, h⟩ := h₀
-      rcases h' with ⟨m', hm', rfl⟩ | ⟨B', hB', rfl⟩ | ⟨e, he, -⟩
-      · rcases h with ⟨m, hm, rfl⟩ | ⟨B, hB, -⟩ | ⟨e, he, -⟩
-        · rw [hm] at hm'; cases hm'; rfl
-        · rw [hB] at hm'; cases hm'
-        · exact absurd ⟨e, he⟩ hne
-      · rcases h with ⟨m, hm, -⟩ | ⟨B, hB, rfl⟩ | ⟨e, he, -⟩
-        · rw [hm] at hB'; cases hB'
-        · rw [hB] at hB'; cases hB'; rfl
-        · exact absurd ⟨e, he⟩ hne
-      · exact absurd ⟨e, he⟩ hne
+      rintro A' ⟨-, h'⟩
+      obtain ⟨-, h⟩ := h₀
+      rcases h' with ⟨m', hm', rfl⟩ | ⟨B', hB', rfl⟩ | ⟨e, he, -⟩ <;>
+        rcases h with ⟨m, hm, rfl⟩ | ⟨B, hB, rfl⟩ | ⟨e, he, -⟩ <;> simp_all
     refine ⟨A₀, h₀, fun A' hA' σ v hv => hcall A' hA' ▸ hv, ?_⟩
     obtain ⟨_, ⟨m, -, rfl⟩ | ⟨B, -, rfl⟩ | ⟨e, he, -⟩⟩ := h₀
     · exact ⟨fun σ v hv => AC.mem_admitVote_pool hv, AC.admitVote_restartTime _ _ _⟩
