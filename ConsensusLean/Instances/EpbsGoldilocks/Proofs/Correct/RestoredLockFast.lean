@@ -339,7 +339,7 @@ theorem restored_lock_supporters {r : (epbsSystem ep V).Run} (clean : CleanRun r
   · obtain ⟨a, c, hac, hqa, hQc⟩ := tally_index_lt hv he' he hp' hq hQ
     have hqm : q ∈ Reads.talliesAt r y i := (mem_talliesAt_iff hv).mpr ⟨p', e', he', hq⟩
     obtain ⟨b, m, hm, hb, -, hxb⟩ := optimistic_supporter_before_cast hv
-      (outage_optimistic_committee_budget hv hout) hqm hk honest hcx
+      (outage_optimistic_committee_budget hv hout) (Nat.zero_le _) hqm hk honest hcx
       (emittedAt_of_honestHeadAt hv cast) le_rfl
       (fun _ => own_head_absent_of_tally_lt hv honest hQc hQv hqa hac hk)
     exact ⟨b, m, hm, hb, hpath.trans hxb⟩

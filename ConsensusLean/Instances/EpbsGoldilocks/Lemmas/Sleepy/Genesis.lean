@@ -37,7 +37,8 @@ private theorem anc_genesis {sp : Goldilocks.AC.ACParams} {acp₀ : Header sp.n}
   · exact h.symm
   · cases hp
 
-private theorem startsAt_genesis (clean : CleanRun r) : StartsAt r (.genesis ep) := by
+/-- The genesis start holds of every run without a hash collision. -/
+theorem startsAt_genesis (clean : CleanRun r) : StartsAt r (.genesis ep) := by
   have hv := clean.1
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have refl {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)

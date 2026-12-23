@@ -11,12 +11,33 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 /-! # Sleepy layer 1 from its remaining fields
 
 `SleepyLayer1`'s event safety and directional read extension are the case of a sleepy run that
-starts at genesis (`sleepy_eventSafety`, `read_extension_of_sleepy`); the fields left as inputs are the anchored frames, output and
-source provenance and proposal coverage (`SleepyLayer1Rest`). -/
+starts at genesis (`sleepy_eventSafety`, `read_extension_of_sleepy`); the fields left as inputs are
+the anchored frames, output and source provenance and proposal coverage (`SleepyLayer1Rest`). For any
+start they give the safety of ready readers (`SleepyFrom.readySafe`). -/
 
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+/-- **Ready readers agree and never roll back** from a time from which every ready read is one from
+the start on. -/
+theorem SleepyFrom.readySafe {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+    {r : (epbsSystem ep V).Run} {s₀ : Start} (sleepy : SleepyFrom r s₀)
+    (svc : ACService r s₀.gst r.2.horizon) {t₀ : Time}
+    (hread : ∀ y i, ReadyCut r y i → t₀ ≤ r.2.cutTime i → ReadFrom r s₀ y i) :
+    ((epbsSystem ep V).trace r).ReadySafe ((epbsSystem ep V).cDur (epbsContract ep) r)
+      .confirmed t₀ := by
+  have pre {u w : V} {i k : Nat} (hi : ReadFrom r s₀ u i) (hk : ReadFrom r s₀ w k)
+      (he : RunExtends r (confirmedReadAtCut r u i) (confirmedReadAtCut r w k)) :
+      Family.out (Reads.atCut r u i) .confirmed <+: Family.out (Reads.atCut r w k) .confirmed :=
+    confirmed_prefix_of_runExtends sleepy.clean hi.honest hk.honest he
+  refine ⟨fun u w i k hi hk hu hw => ?_, fun u i k hi hik hk hu hu' => ?_⟩
+  · have h1 := hread u i ⟨hi.1, hu⟩ hi.2
+    have h2 := hread w k ⟨hk.1, hw⟩ hk.2
+    exact (h1.compatible sleepy svc h2).imp (pre h1 h2) (pre h2 h1)
+  · have h1 := hread u i ⟨hi.1, hu⟩ hi.2
+    exact pre h1 (hread u k ⟨hk.1, hu'⟩ hk.2)
+      (read_extension_of_sleepy sleepy svc u i k hik h1 ⟨hk.1, hu'⟩)
 
 variable (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V]
 

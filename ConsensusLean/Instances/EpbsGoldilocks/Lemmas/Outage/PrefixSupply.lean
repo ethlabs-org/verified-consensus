@@ -16,6 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadCoverage
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
@@ -30,6 +31,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.CastRoot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
@@ -39,12 +41,16 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
 
+private theorem slot_nonneg (s : Nat) : (0 : Time) ≤ 4 * r.1.ΔAC * s := by
+  have := r.1.ΔAC_pos
+  positivity
+
 open Classical in
 /-- Use the committee at the optimistic read itself, even before its HEAD deadline. -/
 theorem outage_optimistic_committee_budget (hv : (epbsSystem ep V).Valid r)
-    (hout : OutagePolicy r T b₀ b₁) : OptimisticCommitteeBudget r := by
+    (hout : OutagePolicy r T b₀ b₁) : OptimisticCommitteeBudget r 0 := by
   apply optimisticCommitteeBudget_iff.mpr
-  intro s d hlo hh hhi hne
+  intro s d _ hlo hh hhi hne
   have hΔ := r.1.ΔAC_pos
   have hd0 : 0 ≤ d := (mul_nonneg (by linarith) (Int.natCast_nonneg s)).trans hlo
   have hquot : d / (4 * r.1.ΔAC) = (s : Int) :=
@@ -287,7 +293,8 @@ private theorem outage_successor_margin (hv : (epbsSystem ep V).Valid r)
 theorem outage_origins_same_slot (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (svc : ACServiceBefore r b₀) {s : Nat} {x z : Node}
     (hx : OriginBy r b₀ s x) (hz : OriginBy r b₀ s z) : CompatibleNodes r x z :=
-  origins_same_slot clean svc (outage_optimistic_committee_budget clean.1 hout) hx hz
+  origins_same_slot clean svc (outage_optimistic_committee_budget clean.1 hout) s.zero_le
+    (slot_nonneg s) hx hz
 
 private theorem outage_selection_supporter (hv : (epbsSystem ep V).Valid r)
     (hout : OutagePolicy r T b₀ b₁) (svc : ACServiceBefore r b₀)
@@ -297,10 +304,11 @@ private theorem outage_selection_supporter (hv : (epbsSystem ep V).Valid r)
   obtain ⟨e, he, ℓ, hℓ, hsel⟩ := slottedConfirmation_iff.mp hx
   rcases hsel with ⟨q, hq, hk, hs, hqsel⟩ | ⟨hs, U, hu, hopt⟩
   · obtain ⟨w, i, k, a, ha, _, hij, has, hext⟩ := regular_selection_supporter_emitted hv svc
-      (outage_regular_committee_budget hout) he hℓ ((tallyDelta_eq e).symm ▸ hq) hk hqsel hy ht
+      (σ := 0) (slot_nonneg 0) (fun s _ => outage_regular_committee_budget hout s) he hℓ
+      (Nat.zero_le _) ((tallyDelta_eq e).symm ▸ hq) hk hqsel hy ht
     exact ⟨w, i, k, a, ha, hij.le, has.trans hs, hext⟩
   · obtain ⟨w, i, k, a, ha, _, hij, has, hext⟩ := optimistic_selection_supporter_emitted hv
-      (outage_optimistic_committee_budget hv hout) hy he hℓ hu hs hopt
+      (outage_optimistic_committee_budget hv hout) s.zero_le hy he hℓ hu hs hopt
     exact ⟨w, i, k, a, ha, hij, has, hext⟩
 
 /-- Both kinds of bounded origin have a real honest supporting HEAD, which itself
@@ -360,10 +368,10 @@ private theorem outage_older_origin_view (clean : CleanRun r) (hout : OutagePoli
     obtain ⟨p, hp⟩ := honestHeadAt_of_recorded hv hC hCc hh
     exact votes s x hx _ i p c hij (hlt.le.trans ht) hp (hcs ▸ hs)
   have target {c i} (hc : EmittedAt r c i) (hcs : c.slot = a.slot - 1) :=
-    cast_predecessor_target_stamp clean svc hq hqa hy ht hc (by omega)
+    cast_predecessor_target_stamp clean svc hq hqa hy ht (slot_nonneg _) hc (by omega)
       (hF.trans (onLine hc hcs)) hFj
   have hslot : a.slot = (a.slot - 1) + 1 := by omega
-  apply nextSlot_view_certificate hv svc hslot hq hqa (htime.symm ▸ hy) ht
+  apply nextSlot_view_certificate hv svc (slot_nonneg _) hslot hq hqa (htime.symm ▸ hy) ht
     (outage_successor_margin hv hout hslot hq hqa)
   · intro c i hc hcs _
     obtain ⟨B, hB, hBr, _⟩ := target hc hcs
@@ -374,7 +382,8 @@ private theorem outage_older_origin_view (clean : CleanRun r) (hout : OutagePoli
     obtain ⟨B, hB, hBr, hBs, hpending, u, hu, hb⟩ := target hc hcs
     have hbW := hblocks hb
     refine ⟨⟨B, hB, hBr, hBs, hpending⟩, ⟨B, u, hbW, hBr, hu⟩, fun hfull => ?_⟩
-    obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp clean svc hq hqa ha ht hc
+    obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp clean svc hq hqa ha ht
+      (slot_nonneg _) hc
       (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
     exact ⟨P, v, B, u, henv hP, hv, hbW, hBr, hbind⟩
 
@@ -413,8 +422,10 @@ private theorem outage_origin_view_cover (clean : CleanRun r) (hout : OutagePoli
           ∃ c ∈ q.heads.held, c.signer = k ∧ c ∈ q.heads.support ∧ Extends q.frame x c.target)) ∧
       (q.heads.participants.filter fun k => k ∉ S ∨
         1 < (q.heads.held.filter fun b => b.signer = k).card).card < S.card :=
-  origin_view_cover clean svc hx hs hq ha hy ht hF
-    (fun hold => outage_older_origin_view clean hout svc votes hx hold hq ha hy ht hF)
+  origin_view_cover clean svc (slot_nonneg s) hq ha hy ht hF
+    ((Nat.lt_or_ge s (a.slot - 1)).imp
+      (fun hold => outage_older_origin_view clean hout svc votes hx hold hq ha hy ht hF)
+      fun h => ⟨by omega, hx⟩)
     (outage_successor_fault_budget clean.1 hout s)
 
 private theorem outage_compatible_of_event (clean : CleanRun r)
@@ -488,7 +499,8 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
     have oz := originBy_iff.mpr ⟨y, j, p, hj, ht, hy, hsel⟩
     rcases lt_trichotomy s q.slot with hlt | heq | hgt
     · obtain ⟨w, k, m, c, hc, _, hkj, hcs, hzc⟩ := regular_selection_supporter_emitted
-        hv svc (outage_regular_committee_budget hout) he hℓ hqe hk hreg hy ht
+        hv svc (σ := 0) (slot_nonneg 0) (fun s _ => outage_regular_committee_budget hout s) he hℓ
+        (Nat.zero_le _) hqe hk hreg hy ht
       exact run_extends_total clean (votes s x hx w k m c hkj (hBefore hkj) hc (hcs ▸ hlt)) hzc
     · exact outage_origins_same_slot clean hout svc hx (heq.symm ▸ oz)
     · obtain ⟨w, k, m, c, hkj, hc, hcs, hxc⟩ := outage_supporter_before_cast hv hout svc hx ha hs
@@ -500,7 +512,7 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
     obtain ⟨_, _, hAs, _, _⟩ := walkInput_of_head_cast r hv hQ hQa
     have hlt' : s < q.slot := by rwa [hqs, hqt, htime, ← hAs]
     obtain ⟨c, k, hkj, hc, hcs, hzc⟩ := optimistic_supporter_before_cast hv
-      (outage_optimistic_committee_budget hv hout) hq hk hy hz ha le_rfl
+      (outage_optimistic_committee_budget hv hout) (Nat.zero_le _) hq hk hy hz ha le_rfl
       (fun _ => own_head_absent_of_tally_lt hv hy hQi hQa hqi hlt hk)
     obtain ⟨W, hW, hWc, hw⟩ := emittedAt_iff.mp hc
     obtain ⟨m, hm⟩ := honestHeadAt_of_recorded hv hW hWc hw
@@ -519,7 +531,7 @@ private theorem outage_cast_step_of_above_root (clean : CleanRun r) (hfail : Fau
        let sp := Family.params (Reads.atCut r y j)
        ∃ A, WalkInput sp q false A ∧
         (∃ self e, e ∈ (AC.tryHead sp A q.frame q.time self).2 ∧ e.msg = .head a) ∧
-        (∀ l ∈ A.locks, CompatibleNodes r x l.target) ∧
+        (∀ l ∈ A.locks, sp.slot q.time ≤ l.expiry → CompatibleNodes r x l.target) ∧
         (∀ e ∈ L.blocks, e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks) ∧
         (∀ e ∈ L.envelopes, e ∈ A.envelopes) ∧ ∀ e ∈ L.observations, e ∈ A.observations) →
       RunExtends r x a.target) :
@@ -546,8 +558,10 @@ private theorem outage_cast_step_of_above_root (clean : CleanRun r) (hfail : Fau
     · have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
       have hcut : HonestCut r y j := ⟨hj.le, fun hf =>
         hy (r.2.point.faultyAt_mono (laws.cutTime_mono j (j + 1) (Nat.le_succ j) hj) hf)⟩
-      have hInput := castLocks_compatible clean hj hy hq hqa hg
-        (fun _ hl => cut_locks_anchored hv hcut hl) hEv
+      have hInput := castLocks_compatible clean hj hy hq hqa
+        (fun l hl _ => (cut_locks_anchored hv hcut hl).elim
+          (fun he => ⟨_, .inr hg, he ▸ hg.imp fun _ h => ⟨h.1, .refl⟩⟩)
+          fun ⟨c, hc, hlc⟩ => ⟨c, hEv c hc, hlc⟩)
         (fun _ _ _ _ hQi hqi hlt hc =>
           outage_compatible_of_tally_at_cast clean hout svc ih hx hy ht hQi hqa hs hqi hlt hc)
       exact above ih hx hs hy ht hq hqa h hEv hInput
@@ -596,25 +610,33 @@ theorem outagePrefixSupply : OutagePrefixSupply ep V := by
     obtain ⟨A, hA, hem, hLocks, hKeep, hEnv, hObs⟩ := hInput
     obtain ⟨_, i, _, c, hc, _, hcs, hxc⟩ := outage_origin_supporter hv hout svc hx
     have he := emittedAt_of_honestHeadAt hv hc
+    have hg := genesis_le_of_emitted_target hv he hxc
+    have hsup : ∃ c₀ i₀, EmittedAt r c₀ i₀ ∧ c₀.slot < a.slot ∧
+        RunExtends r (Start.genesis ep).node c₀.target := ⟨c, i, he, hcs ▸ hs, hg.trans hxc⟩
+    have hEv' : ∀ z, EventFrom r (.genesis ep) j z → CompatibleNodes r x z := fun z hz => by
+      rcases eventFrom_iff.mp hz with rfl | ⟨w, k, p, l, hk, hw, -, hz⟩
+      · exact .inr hg
+      · exact hEv z ⟨w, k, p, hk, hw, confirmedEvent_iff_exists_slot.mpr ⟨l, hz⟩⟩
     have hRec := origin_full_receipts clean adm.1 adm.2 svc he (hcs ▸ hs) hxc
-      hq ha hy ht hF hKeep hEnv hObs
+      hq ha hy ht (slot_nonneg _) hF hKeep hEnv hObs
     obtain ⟨st, hr, _, hfr, _, _, _, _, _⟩ := Family.castStore_in_cut hq ha
     have hRoot := hfr ▸ AC.erase_injOn hr
     have hj := (head_cast_sends hv hq ha).1.2.1
     have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
     have hCover := outage_origin_view_cover clean hout svc ih hx hs hq ha hy ht hF
     refine cast_above_origin_of_domain clean hq ha hy hCover hA hem hLocks
-      (origin_domain_of_full_checks clean svc he (hcs ▸ hs) hxc hq ha hy ht hF
-        hfail hKeep
-        (fun Y hY att hatt hh hn =>
-          origin_row_cast_carrier clean svc (outage_optimistic_committee_budget hv hout) (by omega)
-            hq ha hy ht (genesis_le_of_emitted_target hv he hxc) hEv (by
-              intro w n p l z hnj hw hz
+      (origin_domain_of_full_checks clean svc he (hcs ▸ hs) hxc hq ha hy ht (slot_nonneg _) hF
+        hfail (startsAt_genesis clean) (.inr hg) hsup hKeep
+        (fun Y hY att hatt hh hah hn =>
+          origin_row_cast_carrier clean svc (startsAt_genesis clean)
+            (outage_optimistic_committee_budget hv hout) (by omega)
+            hq ha hy ht (slot_nonneg _) hsup hEv' (by
+              intro w n p l z hnj hw _ hz
               have hb := (evtTime_mono hv hnj.le hj).trans ht
               obtain ⟨_, k, _, b, hb, hkn, hbs, hzb⟩ :=
                 outage_selection_supporter hv hout svc hw hb hz
               exact ⟨b, k, emittedAt_of_honestHeadAt hv hb, hkn, hbs, hzb⟩)
-            hF hY hatt hh hn hKeep)
+            hF hY hatt hh hah hn hKeep)
         hA ?_) ?_
     · intro B hB hBx
       obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx

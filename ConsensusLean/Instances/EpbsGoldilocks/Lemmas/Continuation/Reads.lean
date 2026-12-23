@@ -12,7 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullCoverProof
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Lemmas.Model.Laws
@@ -199,21 +199,10 @@ theorem handover_readySafe [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep 
       (healFrom (epbsAdvert ep) rho cap X g)) :
     (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) out
       (healFrom (epbsAdvert ep) rho cap X g) := by
-  let r : (epbsSystem ep V).Run := ⟨E, rho⟩
   obtain ⟨s, sleepy, svc, -, hread⟩ := exists_start_reads reset ht hv hc h hT hcap hheal hled
   obtain rfl : out = .confirmed := by
     cases cap <;> first | exact absurd rfl hcap | exact (Option.some.inj hout).symm
-  have pre {u w : V} {i k : Nat} (hi : ReadFrom r s u i) (hk : ReadFrom r s w k)
-      (he : RunExtends r (confirmedReadAtCut r u i) (confirmedReadAtCut r w k)) :
-      Family.out (Reads.atCut r u i) .confirmed <+: Family.out (Reads.atCut r w k) .confirmed :=
-    confirmed_prefix_of_runExtends sleepy.clean hi.honest hk.honest he
-  refine ⟨fun u w i k hi hk hu hw => ?_, fun u i k hi hik hk hu hu' => ?_⟩
-  · have h1 := hread u i ⟨hi.1, hu⟩ hi.2
-    have h2 := hread w k ⟨hk.1, hw⟩ hk.2
-    exact (ReadFrom.compatible sleepy svc h1 h2).imp (pre h1 h2) (pre h2 h1)
-  · have h1 := hread u i ⟨hi.1, hu⟩ hi.2
-    exact pre h1 (hread u k ⟨hk.1, hu'⟩ hk.2)
-      (read_extension_of_sleepy sleepy svc u i k hik h1 ⟨hk.1, hu'⟩)
+  exact sleepy.readySafe svc hread
 
 end Consensus.EpbsGoldilocks
 
