@@ -39,146 +39,50 @@ theorem Tracked.mono {x : Object p.n} {L U : Local ep p} (h : Tracked x L)
   · exact Or.inl (hs h)
   · exact Or.inr ⟨ds, hq h⟩
 
-/-- Ingesting never drops a queued entry. -/
-theorem ingest_pending_sub (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.pending ⊆ (ingest L o ds).pending := by
-  classical
-  by_cases hm : missingDependency L o
-  · by_cases hw : Forwarding o
-    · unfold ingest; simp only [hw, ite_true]; exact fun _ h => h
-    by_cases hs : o ∈ L.seen
-    · unfold ingest; simp only [hw, hs, ite_true, ite_false]; exact fun _ h => h
-    by_cases hf : futureSlot L o
-    · unfold ingest; simp only [hw, hs, hf, ite_true, ite_false]; exact fun _ h => h
-    unfold ingest
-    simp only [hw, hs, hf, hm, ite_true, ite_false]
-    intro q hq
-    change q ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)])
-    split
-    · exact hq
-    · exact List.mem_append_left _ hq
-  · rw [ingest_pending_of_not_missing L ds hm]
-
-theorem Tracked.ingest {x : Object p.n} {L : Local ep p} (h : Tracked x L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Tracked x (Family.ingest L o ds) :=
-  h.mono (FGProjection.Calls.seen_ingest L o ds) (ingest_pending_sub L o ds)
-
-theorem Tracked.release {x : Object p.n} {L : Local ep p} (h : Tracked x L) :
-    Tracked x (Family.release L) :=
-  h.mono (by rw [FGProjection.Calls.seen_release]) (by rw [release_pending])
+/-- Every step of the node keeps a tracked item tracked, since a queued item is not of a later slot
+than the clock. -/
+theorem tracked_inv {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) :
+    LocalInv (ep := ep) (p := p) (fun _ => True) fun L => SlotBound L ∧ Tracked x L where
+  step {L U} s h := by
+    classical
+    refine ⟨slotBound_inv.step s h.1, ?_⟩
+    cases s with
+    | quiet | relay | publish | envelope => exact h.2
+    | defer o ds pd _ _ hpd => exact h.2.mono (fun _ h => h) fun q hq => (hpd q).mpr (.inl hq)
+    | take o pd _ _ _ keep =>
+      rcases h.2 with h | ⟨ds, h⟩
+      · exact .inl (List.mem_cons_of_mem _ h)
+      · exact (keep _ h).elim (fun h => .inr ⟨ds, h⟩) fun h => .inl (h ▸ List.mem_cons_self)
+    | drop e hd =>
+      rcases h.2 with h' | ⟨ds, h'⟩
+      · exact .inl h'
+      by_cases he : (x, ds) = e
+      · subst he
+        rcases hd with ⟨t, hf | ⟨m, hf⟩⟩ | hd | ⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨j, hj, hlt⟩
+        · cases hx.symm.trans hf
+        · cases hx.symm.trans hf
+        · exact .inl hd
+        · cases hx.symm.trans hv
+        · cases hx.symm.trans hv
+        · exact absurd ((slotBound_iff L).mp h.1 _ h' j hj) (not_le.mpr hlt)
+      · exact .inr ⟨ds, (List.mem_erase_of_ne he).mpr h'⟩
+  pending _ _ _ := trivial
 
 /-- **Ingesting an item that is not of a future slot tracks it.** -/
 theorem tracked_ingest_self (L : Local ep p) {x : Object p.n} {i : Item p.n}
     (hx : x.msg = .item i) (hf : ¬ futureSlot L x) (ds : List (Item p.n × Nat)) :
     Tracked x (Family.ingest L x ds) := by
-  classical
-  have hw : ¬ Forwarding x := by
-    rintro ⟨t, h | ⟨m, h⟩⟩ <;> rw [hx] at h <;> cases h
-  by_cases hs : x ∈ L.seen
-  · exact Or.inl (FGProjection.Calls.seen_ingest L x ds hs)
-  by_cases hm : missingDependency L x
-  · right
-    refine ⟨ds, ?_⟩
-    unfold Family.ingest
-    simp only [hw, hs, hf, hm, ite_true, ite_false]
-    change (x, ds) ∈ (if (x, ds) ∈ L.pending then L.pending else L.pending ++ [(x, ds)])
-    split
-    · assumption
-    · exact List.mem_append_right _ List.mem_cons_self
-  · left
-    rw [CallLog.ingest_seen_of_pass L ds hw hs hf hm]
-    exact List.mem_cons_self
-
-/-- **Retrying keeps a tracked item tracked**: a retried entry is not of a future slot. -/
-theorem Tracked.retry {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) (k : Nat)
-    {L : Local ep p} (h : Tracked x L) (hb : SlotBound L) :
-    Tracked x (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    rw [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have hmem := List.mem_of_find?_eq_some he
-      have hnm : ¬ missingDependency L e.1 := by simpa using List.find?_some he
-      let L' : Local ep p := {L with pending := L.pending.erase e}
-      have hb' : SlotBound L' := hb.of_sub List.erase_subset le_rfl
-      refine ih ?_ (hb'.ingest _ _).release
-      refine Tracked.release ?_
-      by_cases hex : e.1 = x
-      · by_cases hs : x ∈ L.seen
-        · exact Or.inl (FGProjection.Calls.seen_ingest L' e.1 e.2 hs)
-        · left
-          have hw : ¬ Forwarding e.1 := by
-            rintro ⟨t, h | ⟨m, h⟩⟩ <;> rw [hex, hx] at h <;> cases h
-          have hf : ¬ futureSlot L' e.1 := by
-            rintro (⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨j, hj, hlt⟩)
-            · rw [hex, hx] at hv; cases hv
-            · rw [hex, hx] at hv; cases hv
-            · exact absurd ((slotBound_iff L).mp hb e hmem j hj) (not_le.mpr hlt)
-          have hnm' : ¬ missingDependency L' e.1 := by rwa [missingDependency_pending]
-          rw [CallLog.ingest_seen_of_pass L' e.2 hw (hex ▸ hs) hf hnm', hex]
-          exact List.mem_cons_self
-      · refine Tracked.ingest ?_ _ _
-        rcases h with h | ⟨ds, hds⟩
-        · exact Or.inl h
-        · refine Or.inr ⟨ds, ?_⟩
-          change (x, ds) ∈ L.pending.erase e
-          refine (List.mem_erase_of_ne ?_).mpr hds
-          rintro rfl
-          exact hex rfl
-
-theorem Tracked.process {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) {L : Local ep p}
-    (h : Tracked x L) (hb : SlotBound L) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Tracked x (Family.process L o ds) := by
-  unfold Family.process
-  have h' : Tracked x (Family.noteProposals L o.parts ds) ∧
-      SlotBound (Family.noteProposals L o.parts ds) := ⟨h, hb.noteProposals _ _⟩
-  refine (List.foldlRecOn (motive := fun U => Tracked x U ∧ SlotBound U) _ _ h' ?_).1
-  intro U hu y _
-  exact ⟨(hu.1.ingest y ds).release.retry hx _ (hu.2.ingest y ds).release,
-    (hu.2.ingest y ds).release.retry _⟩
-
-theorem Tracked.recordOwn {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i)
-    {L : Local ep p} (h : Tracked x L) (hb : SlotBound L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Tracked x (Family.recordOwn L o ds) :=
-  (Family.recordOwn_ind (Q := fun U => Tracked x U ∧ SlotBound U)
-    ⟨Tracked.ingest (L := Family.noteProposals L [o] ds) h o ds,
-      SlotBound.ingest (hb.noteProposals [o] ds) o ds⟩
-    (fun _ h => ⟨h.1.release, h.2.release⟩) (fun k _ h => ⟨h.1.retry hx k h.2, h.2.retry k⟩)).1
-
-theorem Tracked.act {x : Object p.n} {i : Item p.n} (hx : x.msg = .item i) {L : Local ep p}
-    (h : Tracked x L) (hb : SlotBound L) (d : Duty)
-    (hd : ∀ t, d = .receive t → SlotBoundAt L t) : Tracked x (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact Tracked.retry (L := L) hx _ h hb
-  | receive t =>
-    have h₀ : Tracked x ({L with time := t, inbox := []} : Local ep p) ∧
-        SlotBound ({L with time := t, inbox := []} : Local ep p) := ⟨h, (hd t rfl).receive_start⟩
-    have : Tracked x (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)) := by
-      refine (List.foldlRecOn (motive := fun U => Tracked x U ∧ SlotBound U) _ _ h₀ ?_).1
-      intro U hU e _
-      exact ⟨hU.1.process hx hU.2 e.1 e.2, hU.2.process e.1 e.2⟩
-    exact this
-  | tick t => exact h
-  | release => exact h.release
-  | propose s => simp only [Family.act]; split <;> exact h
-  | offer s => simp only [Family.act]; split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h
-      · split
-        · exact h
-        · exact h
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
+  have seen {l} : x ∈ x :: l := List.mem_cons_self
+  rw [← CallLog.ingestLog_state L x ds .restart]
+  refine CallLog.ingestLog_cases (Q := fun U _ => Tracked x U) ?_
+    (fun _ _ _ h => .inr ⟨ds, (h _).mpr (.inr rfl)⟩) (fun _ _ => .inl seen)
+    (fun _ _ _ _ _ _ => .inl seen) (fun _ _ _ _ _ _ _ => .inl seen)
+    (fun _ _ _ _ _ _ _ _ => .inl seen)
+  rintro (⟨t, h | ⟨m, h⟩⟩ | h | h)
+  · cases hx.symm.trans h
+  · cases hx.symm.trans h
+  · exact .inl h
+  · exact (hf h).elim
 
 /-- **Processing an object tracks each of its item parts** not of a later slot than the clock. -/
 theorem tracked_process_part {L : Local ep p} (hb : SlotBound L) {o x : Object p.n}
@@ -186,44 +90,35 @@ theorem tracked_process_part {L : Local ep p} (hb : SlotBound L) {o x : Object p
     (hslot : i.slot ≤ (params L).slot L.time) (ds : List (Item p.n × Nat)) :
     Tracked x (Family.process L o ds) := by
   unfold Family.process
-  let f := fun (u : Local ep p) (y : Object p.n) =>
-    let v := Family.release (Family.ingest u y ds)
-    Family.retry v.pending.length v
-  have keep : ∀ (l : List (Object p.n)) U, SlotBound U → Tracked x U → Tracked x (l.foldl f U) := by
+  have main : ∀ (l : List (Object p.n)) (U : Local ep p), SlotBound U → U.time = L.time →
+      x ∈ l ∨ Tracked x U → Tracked x (l.foldl (fun u y =>
+        let v := Family.release (Family.ingest u y ds)
+        Family.retry v.pending.length v) U) := by
     intro l
     induction l with
-    | nil => exact fun U _ h => h
-    | cons y l ih =>
-      intro U hU h
-      exact ih _ ((hU.ingest y ds).release.retry _)
-        ((h.ingest y ds).release.retry hx _ (hU.ingest y ds).release)
-  have main : ∀ (l : List (Object p.n)) U, SlotBound U → U.time = L.time → x ∈ l →
-      Tracked x (l.foldl f U) := by
-    intro l
-    induction l with
-    | nil => exact fun _ _ _ h => absurd h List.not_mem_nil
+    | nil => exact fun _ _ _ h => h.resolve_left List.not_mem_nil
     | cons y l ih =>
       intro U hU ht hm
-      have hU' : SlotBound (f U y) := (hU.ingest y ds).release.retry _
-      have ht' : (f U y).time = L.time :=
-        ((retry_seen_sub_time _ _).2.trans ((release_time _).trans (ingest_time _ _ _))).trans ht
-      by_cases hl : x ∈ l
-      · exact ih _ hU' ht' hl
-      · obtain rfl : x = y := by
-          rcases List.mem_cons.mp hm with h | h
-          · exact h
-          · exact absurd h hl
-        refine keep l _ hU' ?_
-        refine (Tracked.release ?_).retry hx _ (hU.ingest x ds).release
-        refine tracked_ingest_self U hx ?_ ds
-        rintro (⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨j, hj, hlt⟩)
-        · rw [hx] at hv; cases hv
-        · rw [hx] at hv; cases hv
-        · rw [hx] at hj
-          cases hj
-          rw [ht] at hlt
-          exact absurd hslot (not_le.mpr hlt)
-  exact main _ _ (hb.noteProposals _ _) rfl (List.mem_reverse.mpr hxo)
+      have step {I : Local ep p → Prop} (hI : LocalInv (fun _ => True) I)
+          (h : I (Family.ingest U y ds)) :=
+        hI.retry (Family.release (Family.ingest U y ds)).pending.length (hI.release h)
+      refine ih _ (step slotBound_inv (slotBound_inv.ingest hU trivial ds))
+        (((retry_seen_sub_time _ _).2.trans
+          ((release_time _).trans (ingest_time _ _ _))).trans ht) ?_
+      have track (h : Tracked x (Family.ingest U y ds)) :=
+        (step (tracked_inv hx) ⟨slotBound_inv.ingest hU trivial ds, h⟩).2
+      rcases hm with hm | hm
+      · rcases List.mem_cons.mp hm with rfl | hm
+        · refine .inr (track (tracked_ingest_self U hx ?_ ds))
+          rintro (⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨j, hj, hlt⟩)
+          · cases hx.symm.trans hv
+          · cases hx.symm.trans hv
+          · cases hx.symm.trans hj
+            rw [ht] at hlt
+            exact absurd hslot (not_le.mpr hlt)
+        · exact .inl hm
+      · exact .inr (track ((tracked_inv hx).ingest ⟨hU, hm⟩ trivial ds).2)
+  exact main _ _ (slotBound_inv.note hb _ _) rfl (.inl (List.mem_reverse.mpr hxo))
 
 /-! ## Engine steps -/
 
@@ -238,7 +133,7 @@ def TrackQ (x : Object (Model.pubOf E).n) (t : Time) (L : Local ep (Model.pubOf 
 theorem TrackQ.recordOwn {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     (hx : x.msg = .item i) {t : Time} {L : Local ep (Model.pubOf E)} (h : TrackQ x t L) (o ds) :
     TrackQ x t (Family.recordOwn L o ds) :=
-  ⟨(recordOwn_time L o ds).trans h.1, h.2.1.recordOwn o ds, h.2.2.recordOwn hx h.2.1 o ds⟩
+  ⟨(recordOwn_time L o ds).trans h.1, (tracked_inv hx).recordOwn h.2 trivial ds⟩
 
 theorem TrackQ.act {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     (hx : x.msg = .item i) {t : Time} {L : Local ep (Model.pubOf E)} (h : TrackQ x t L)
@@ -248,7 +143,8 @@ theorem TrackQ.act {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     obtain rfl := hd u hu
     rw [← h.1]
     exact (slotBound_iff_at L).mp h.2.1
-  refine ⟨?_, h.2.1.act d hd', h.2.2.act hx h.2.1 d hd'⟩
+  refine ⟨?_, (tracked_inv hx).act_state (fun _ h => ⟨h.1.of_eq rfl rfl, h.2⟩) h.2 d
+    fun u hu => ⟨⟨(hd' u hu).receive_start, h.2.2⟩, fun _ _ _ _ => trivial⟩⟩
   rw [act_time]
   cases d with
   | receive u => exact hd u rfl
@@ -291,20 +187,15 @@ theorem deliver_tracked (nd : CallLog.EngineNode ep E) (y : V)
       (fun c _ L hL => hL.recordOwn hx _ _)
     refine ⟨act_time _ _, SlotBound.act_receive hS0.2.1, ?_⟩
     let S₀ : Local ep (Model.pubOf E) := {S.st with time := t, inbox := []}
-    have hA : SlotBound (nd.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀) ∧
-        (Tracked x S.st →
-          Tracked x (nd.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀)) := by
-      refine List.foldlRecOn (motive := fun U => SlotBound U ∧ (Tracked x S.st → Tracked x U))
-        _ _ ⟨hS0.2.1.receive_start, fun h => h⟩ ?_
-      intro U hU e _
-      exact ⟨hU.1.process e.1 e.2, fun h => (hU.2 h).process hx hU.1 e.1 e.2⟩
-    have ht : (nd.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀).time = t :=
-      foldl_process_time _ _
-    have : Tracked x ((S.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀)) := by
-      rw [hS0.2.2, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    have hb₀ : SlotBound S₀ := hS0.2.1.receive_start
+    have : Tracked x (S.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀) := by
       rcases hS0.1 with h' | ⟨hxo, hsl⟩
-      · exact (hA.2 h').process hx hA.1 _ _
-      · exact tracked_process_part hA.1 hxo hx (by rw [ht]; exact hsl) _
+      · exact ((tracked_inv hx).receive (L := S₀) ⟨hb₀, h'⟩ fun _ _ _ _ => trivial).2
+      · have ht : (nd.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀).time = t :=
+          foldl_process_time _ _
+        rw [hS0.2.2, List.foldl_append, List.foldl_cons, List.foldl_nil]
+        exact tracked_process_part (slotBound_inv.receive hb₀ fun _ _ _ _ => trivial) hxo hx
+          (by rw [ht]; exact hsl) _
     exact this
   change TrackQ x t (ρ.dutyStep y (ρ.dutyStep y S (.receive t)).1 .release).1.st
   exact dutyStep_pres ρ (TrackQ x t) y _ _ h₁ (h₁.act hx _ fun u hu => by cases hu)
