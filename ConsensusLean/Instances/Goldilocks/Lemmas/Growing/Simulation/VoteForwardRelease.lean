@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Publi
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteForwardQueue
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ForwardingInvariant
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PoolInsertionRelease
 
 public section
 
