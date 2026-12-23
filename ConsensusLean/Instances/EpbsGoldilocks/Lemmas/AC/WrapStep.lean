@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # Block wrappers along the node's own steps
 
@@ -243,67 +243,28 @@ theorem WQ.publish {L : Local ep p} (h : WQ k W0 R S F L) (origin : Option (Obje
     obtain ⟨o', -, rfl⟩ := Option.map_eq_some_iff.mp hm
     simp
 
-theorem WQ.relayCerts {U : Local ep p} (h : WQ k W0 R S F U) (a : List (Object p.n))
-    (b : List (Nat × PaymentEvidence p.n)) (c : List (Bid p.n × Nat)) :
-    WQ k W0 R S F {U with relay := a, certificates := b, reservations := c} :=
-  h.same rfl rfl rfl rfl rfl rfl
-
-theorem WQ.ingest {L : Local ep p} (h : WQ k W0 R S F L) {o : Object p.n} (ho : InCl S o)
-    (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.ingest L o ds) := by
-  have hS (r) : WQ k W0 R S F {L with seen := o :: L.seen, relay := r} :=
-    h.keep rfl (fun z hz => (List.mem_cons.mp hz).elim (fun e => Or.inr (e ▸ ho)) Or.inl)
-      (fun e he => Or.inl he) rfl rfl
-  have hp (o') (h' : some o = some o') : InCl S o' := Option.some.inj h' ▸ ho
-  exact ingest_ind h
-    (fun _ _ _ pd hpd => h.keep rfl (fun z hz => Or.inl hz) (fun e he => by
-      rcases List.mem_append.mp he with he | he
-      · rcases (hpd e).mp he with he | rfl
-        · exact Or.inl (List.mem_append_left _ he)
-        · exact Or.inr ho
-      · exact Or.inl (List.mem_append_right _ he)) rfl rfl) (fun _ r => hS r)
-    (fun _ m _ _ _ r => (hS r).publish (some o) hp _)
-    (fun _ _ _ _ _ _ r => (hS r).same rfl rfl rfl rfl rfl rfl)
-    (fun _ B d _ r c v => WQ.relayCerts (WQ.publish (L := declared {L with seen := o :: L.seen} d)
-      ((hS L.relay).same rfl rfl rfl rfl rfl rfl) (some o) hp _) r c v)
-
-theorem WQ.release {L : Local ep p} (h : WQ k W0 R S F L) : WQ k W0 R S F (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h.same rfl rfl rfl rfl rfl rfl
-
-theorem WQ.retry {L : Local ep p} (h : WQ k W0 R S F L) (n : Nat) :
-    WQ k W0 R S F (Family.retry n L) := by
+/-- Every step of the node keeps the invariant if the objects it handles are parts of `S`. -/
+private theorem wq_inv : DutyInv (ep := ep) (fun o _ => InCl S o) (WQ k W0 R S F) := by
   classical
-  induction n generalizing L with
-  | zero => exact h
-  | succ n ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have hmem : e ∈ L.pending := List.mem_of_find?_eq_some he
-      have h1 : WQ k W0 R S F {L with pending := L.pending.erase e} :=
-        h.keep rfl (fun z hz => Or.inl hz) (fun x hx => by
-          rcases List.mem_append.mp hx with hx | hx
-          · exact Or.inl (List.mem_append_left _ (List.erase_subset hx))
-          · exact Or.inl (List.mem_append_right _ hx)) rfl rfl
-      exact ih (h1.ingest (h.queue e (List.mem_append_left _ hmem)) e.2).release
-
-theorem WQ.noteProposals {L : Local ep p} (h : WQ k W0 R S F L) (os : List (Object p.n))
-    (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.noteProposals L os ds) :=
-  h.same rfl rfl rfl rfl rfl rfl
-
-theorem WQ.process {L : Local ep p} (h : WQ k W0 R S F L) {o : Object p.n} (ho : InCl S o)
-    (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.process L o ds) := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := WQ k W0 R S F) _ _ (h.noteProposals _ ds) ?_
-  intro U hU x hx
-  exact ((hU.ingest (ho.part (List.mem_reverse.mp hx)) ds).release).retry _
+  have sub {L : Local ep p} {pd} (hs : pd ⊆ L.pending) :
+      ∀ e ∈ pd ++ L.inbox, e ∈ L.pending ++ L.inbox ∨ InCl S e.1 :=
+    fun e he => .inl ((List.mem_append.mp he).elim (List.mem_append_left _ <| hs ·)
+      (List.mem_append_right _))
+  refine .of_queues (fun _ _ _ _ _ _ h => h.same rfl rfl rfl rfl rfl rfl)
+    (fun ho _ hpd h => h.keep rfl (fun _ => .inl) (fun e he => ?_) rfl rfl)
+    (fun _ _ h => h.keep rfl (fun _ => .inl) (sub List.erase_subset) rfl rfl)
+    (fun ho hpd _ h => h.keep rfl (fun _ hz => (List.mem_cons.mp hz).elim (fun e => .inr (e ▸ ho))
+      .inl) (sub hpd) rfl rfl) (fun _ _ h => h.same rfl rfl rfl rfl rfl rfl)
+    (fun origin r ho h => h.publish origin (fun o hs => h.seen o (ho o hs)) r)
+    (fun _ h => h.same rfl rfl rfl rfl rfl rfl)
+    (fun h e he => h.queue e (List.mem_append_left _ he))
+  rcases List.mem_append.mp he with he | he
+  · exact ((hpd e).mp he).imp (List.mem_append_left _) fun he => by cases he; exact ho
+  · exact .inl (List.mem_append_right _ he)
 
 theorem WQ.recordOwn {L : Local ep p} (h : WQ k W0 R S F L) {c : Object p.n} (hc : InCl S c)
     (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.recordOwn L c ds) :=
-  Family.recordOwn_ind ((h.noteProposals [c] ds).ingest hc ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
+  wq_inv.recordOwn h hc
 
 /-- The output of a draining act: the forwards move in flight. -/
 theorem WQ.drain {U : Local ep p} (h : WQ k W0 R S [] U) :
@@ -366,42 +327,19 @@ theorem act_split (L : Local ep p) (d : Duty) :
 forwards, in flight. -/
 theorem WQ.act {L : Local ep p} (h : WQ k W0 R S [] L) (d : Duty) :
     WQ k W0 R S (actSplit L d).2 (act L d).1 := by
-  classical
+  have own (hd : OwnDuty d) : WQ k W0 R S [] (Family.act L d).1 := wq_inv.ownDuty h hd
   cases d with
   | receive t =>
-    let S0 : Local ep p := {L with time := t, inbox := []}
-    have h0 : WQ k W0 R S [] S0 := h.keep rfl (fun z hz => Or.inl hz)
-      (fun e he => Or.inl (List.mem_append_left _ (by simpa [S0] using he))) rfl rfl
-    have hU : WQ k W0 R S [] (L.inbox.foldl (fun u e => Family.process u e.1 e.2) S0) := by
-      refine List.foldlRecOn (motive := WQ k W0 R S []) _ _ h0 ?_
-      intro U hU e he
-      exact hU.process (h.queue e (List.mem_append_right _ he)) e.2
-    exact hU.drain
+    have h₀ : WQ k W0 R S [] {L with time := t, inbox := []} := h.keep rfl (fun _ => .inl)
+      (fun e he => .inl (List.mem_append_left _ (by simpa using he))) rfl rfl
+    exact (wq_inv.receive h₀ fun e he x hx =>
+      (h.queue e (List.mem_append_right _ he)).part hx).drain
   | tick t => exact (h.publish none (fun _ h => by cases h) _).drain
-  | release => exact h.release.drain
-  | retry => exact (h.retry _).drain
-  | propose s =>
-    change WQ k W0 R S [] _
-    simp only [Family.act]
-    split
-    · exact h.same rfl rfl rfl rfl rfl rfl
-    · exact h.same rfl rfl rfl rfl rfl rfl
-  | offer s =>
-    change WQ k W0 R S [] _
-    simp only [Family.act]
-    split
-    · exact h.same rfl rfl rfl rfl rfl rfl
-    · exact h
-  | attest =>
-    change WQ k W0 R S [] _
-    simp only [Family.act]
-    split
-    · exact h
-    split
-    · exact h.same rfl rfl rfl rfl rfl rfl
-    split
-    · exact h.same rfl rfl rfl rfl rfl rfl
-    · exact h.same rfl rfl rfl rfl rfl rfl
+  | release => exact (wq_inv.release h).drain
+  | retry => exact (wq_inv.retry _ h).drain
+  | propose s => exact own (.inl ⟨s, rfl⟩)
+  | offer s => exact own (.inr (.inl ⟨s, rfl⟩))
+  | attest => exact own (.inr (.inr rfl))
 
 end Consensus.EpbsGoldilocks.Family
 

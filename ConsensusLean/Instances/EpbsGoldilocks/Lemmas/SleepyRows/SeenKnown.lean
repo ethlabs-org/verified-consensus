@@ -6,7 +6,7 @@ import ConsensusLean.Lemmas.Model.Canonical.Events
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The local log only holds objects the engine has seen
 
@@ -30,84 +30,24 @@ def KnownFrom (S : Wire.Object p.n → Prop) (L : Local ep p) : Prop :=
 
 variable {S : Wire.Object p.n → Prop}
 
-private theorem ingest_seen_sub (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : (ingest L o ds).seen ⊆ o :: L.seen :=
-  ingest_ind (Q := fun U => U.seen ⊆ o :: L.seen) (List.subset_cons_self _ _)
-    (fun _ _ _ _ _ => List.subset_cons_self _ _) (fun _ _ => List.Subset.refl _)
-    (fun _ _ _ _ _ _ => List.Subset.refl _) (fun _ _ _ _ _ _ _ => List.Subset.refl _)
-    (fun _ _ _ _ _ _ _ => List.Subset.refl _)
-
-private theorem ingest_pending_known {L : Local ep p} (hU : ∀ e ∈ L.pending, S e.1)
-    (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) (ho : S o) :
-    ∀ e ∈ (ingest L o ds).pending, S e.1 :=
-  ingest_ind (Q := fun U => ∀ e ∈ U.pending, S e.1) hU
-    (fun _ _ _ _ hpd => fun e he => ((hpd e).mp he).elim (hU e) (· ▸ ho)) (fun _ _ => hU)
-    (fun _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU)
-
-private theorem ingest_inbox_known {L : Local ep p} (hU : ∀ e ∈ L.inbox, S e.1)
-    (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    ∀ e ∈ (ingest L o ds).inbox, S e.1 :=
-  ingest_ind (Q := fun U => ∀ e ∈ U.inbox, S e.1) hU (fun _ _ _ _ _ => hU) (fun _ _ => hU)
-    (fun _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU)
-
-private theorem known_ingest {L : Local ep p} (h : KnownFrom S L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) (ho : S o) : KnownFrom S (ingest L o ds) := by
-  refine ⟨fun x hx => ?_, ingest_pending_known h.2.1 o ds ho, ingest_inbox_known h.2.2 o ds⟩
-  rcases List.mem_cons.mp (ingest_seen_sub L o ds hx) with rfl | hx
-  · exact ho
-  · exact h.1 x hx
-
-private theorem known_release {L : Local ep p} (h : KnownFrom S L) : KnownFrom S (release L) := by
+/-- Every step of the node keeps the log known if the objects it handles are. -/
+private theorem known_inv : DutyInv (ep := ep) (fun o _ => S o) (KnownFrom S) := by
   classical
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-private theorem known_retry {L : Local ep p} (h : KnownFrom S L) (k : Nat) :
-    KnownFrom S (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have hS := h.2.1 e (List.mem_of_find?_eq_some he)
-      apply ih
-      apply known_release
-      exact known_ingest (L := {L with pending := L.pending.erase e})
-        ⟨h.1, fun x hx => h.2.1 x (List.mem_of_mem_erase hx), h.2.2⟩ e.1 e.2 hS
-
-private theorem known_process {L : Local ep p} (h : KnownFrom S L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) (ho : ∀ x ∈ o.parts, S x) :
-    KnownFrom S (process L o ds) :=
-  List.foldlRecOn (motive := KnownFrom S) _ _
-    (show KnownFrom S (noteProposals L o.parts ds) from h) fun _ hU x hx =>
-    known_retry (known_release (known_ingest hU x ds (ho x (List.mem_reverse.mp hx)))) _
+  exact .of_queues (fun _ _ _ _ _ _ h => h)
+    (fun ho _ hpd h => ⟨h.1, fun e he => ((hpd e).mp he).elim (h.2.1 e) (· ▸ ho), h.2.2⟩)
+    (fun e _ h => ⟨h.1, fun x hx => h.2.1 x (List.mem_of_mem_erase hx), h.2.2⟩)
+    (fun ho hpd _ h => ⟨List.forall_mem_cons.mpr ⟨ho, h.1⟩, fun e he => h.2.1 e (hpd he), h.2.2⟩)
+    (fun _ _ h => h) (fun _ _ _ h => h) (fun _ h => h) fun h => h.2.1
 
 theorem known_recordOwn {L : Local ep p} (h : KnownFrom S L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (ho : S o) : KnownFrom S (recordOwn L o ds) :=
-  Family.recordOwn_ind (known_ingest (L := noteProposals L [o] ds) h o ds ho)
-    (fun _ h => known_release h) (fun k _ h => known_retry h k)
+  known_inv.recordOwn h ho
 
 /-- Every duty keeps the log known, once the inbox objects' parts are known. -/
 theorem known_act {L : Local ep p} (h : KnownFrom S L) (d : Duty)
-    (hi : ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, S x) : KnownFrom S (act L d).1 := by
-  classical
-  cases d with
-  | receive t =>
-    have h0 : KnownFrom S {L with inbox := [], time := t} :=
-      ⟨h.1, h.2.1, fun _ he => nomatch he⟩
-    exact List.foldlRecOn (motive := KnownFrom S) L.inbox (fun U (o, ds) => process U o ds)
-      h0 (fun U hU (o, ds) he => known_process hU o ds (hi (o, ds) he))
-  | tick _ => exact h
-  | retry => exact known_retry h _
-  | release => exact known_release h
-  | offer _ | propose _ => simp only [Family.act]; split <;> exact h
-  | attest => simp only [Family.act]; split; · exact h
-              split; · exact h
-              split <;> exact h
+    (hi : ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, S x) : KnownFrom S (act L d).1 :=
+  known_inv.act_state (fun _ h => h) h d
+    fun _ _ => ⟨⟨h.1, h.2.1, List.forall_mem_nil _⟩, hi⟩
 
 end Family
 

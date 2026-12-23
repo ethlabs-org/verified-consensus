@@ -12,6 +12,7 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -259,76 +260,31 @@ private def HeldAt {p : Model.Public} (held : Set (Wire.Object p.n))
     (L : Family.Local ep p) : Prop :=
   (∀ o ∈ L.seen, o ∈ held) ∧ (∀ x ∈ L.pending ++ L.inbox, ∀ o ∈ x.1.parts, o ∈ held)
 
-private theorem HeldAt.ingest {p : Model.Public} {held : Set (Wire.Object p.n)}
-    {L : Family.Local ep p} (h : HeldAt held L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) (ho : ∀ x ∈ o.parts, x ∈ held) :
-    HeldAt held (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  split; · exact h
-  split; · exact h
-  split; · exact h
-  split
-  · refine ⟨h.1, ?_⟩
-    intro x hx z hz
-    split at hx
-    · exact h.2 x hx z hz
-    · rw [List.append_assoc] at hx
-      rcases List.mem_append.mp hx with hx | hx
-      · exact h.2 x (List.mem_append_left _ hx) z hz
-      · rcases List.mem_append.mp hx with hx | hx
-        · obtain rfl := List.mem_singleton.mp hx
-          exact ho z hz
-        · exact h.2 x (List.mem_append_right _ hx) z hz
-  · let U : Family.Local ep p := {L with
-      seen := o :: L.seen}
-    have hU : HeldAt held U :=
-      ⟨fun x hx => (List.mem_cons.mp hx).elim (fun e => e.symm ▸ ho o (Obj.Contains.refl _))
-        (h.1 x), h.2⟩
-    dsimp only
-    repeat' split
-    all_goals exact hU
-
-private theorem HeldAt.release {p : Model.Public} {held : Set (Wire.Object p.n)}
-    {L : Family.Local ep p} (h : HeldAt held L) : HeldAt held (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-private theorem HeldAt.retry {p : Model.Public} {held : Set (Wire.Object p.n)}
-    {L : Family.Local ep p} (h : HeldAt held L) (n : Nat) : HeldAt held (Family.retry n L) := by
-  classical
-  induction n generalizing L with
-  | zero => exact h
-  | succ n ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have h' : HeldAt held {L with pending := L.pending.erase e} :=
-        ⟨h.1, fun f hf => h.2 f (by
-          rcases List.mem_append.mp hf with hf | hf
-          · exact List.mem_append_left _ (List.mem_of_mem_erase hf)
-          · exact List.mem_append_right _ hf)⟩
-      exact ih (h'.ingest e.1 e.2
-        (h.2 e (List.mem_append_left _ (List.mem_of_find?_eq_some he)))).release
-
-private theorem HeldAt.process {p : Model.Public} {held : Set (Wire.Object p.n)}
-    {L : Family.Local ep p} (h : HeldAt held L) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) (ho : ∀ x ∈ o.parts, x ∈ held) :
-    HeldAt held (Family.process L o ds) := by
-  exact List.foldlRecOn (motive := HeldAt held) _ _
-    (show HeldAt held (Family.noteProposals L o.parts ds) from h) fun _ hU x hx => by
-    have hpart : ∀ y ∈ x.parts, y ∈ held :=
-      fun y hy => ho y (Obj.Contains.trans (List.mem_reverse.mp hx) hy)
-    exact (hU.ingest x ds hpart).release.retry _
+private theorem heldAt_inv {p : Model.Public} (held : Set (Wire.Object p.n)) :
+    LocalInv (ep := ep) (p := p) (fun o _ => ∀ x ∈ o.parts, x ∈ held) (HeldAt held) where
+  pending h e he := h.2 e (List.mem_append_left _ he)
+  step s h := by
+    classical
+    cases s with
+    | defer o ds pd ho _ hpd =>
+      refine ⟨h.1, fun x hx => (List.mem_append.mp hx).elim (fun hx => ?_)
+        fun hx => h.2 x (List.mem_append_right _ hx)⟩
+      rcases (hpd x).mp hx with hx | rfl
+      · exact h.2 x (List.mem_append_left _ hx)
+      · exact ho
+    | drop e =>
+      exact ⟨h.1, fun x hx => h.2 x ((List.mem_append.mp hx).elim
+        (fun hx => List.mem_append_left _ (List.erase_subset hx)) (List.mem_append_right _))⟩
+    | take o ds pd ho _ hpd =>
+      exact ⟨fun x hx => (List.mem_cons.mp hx).elim (· ▸ ho o (Obj.Contains.refl _)) (h.1 x),
+        fun x hx => h.2 x ((List.mem_append.mp hx).elim
+          (fun hx => List.mem_append_left _ (hpd hx)) (List.mem_append_right _))⟩
+    | _ => exact h
 
 private theorem HeldAt.recordOwn {p : Model.Public} {held : Set (Wire.Object p.n)}
     {L : Family.Local ep p} (h : HeldAt held L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (ho : ∀ x ∈ o.parts, x ∈ held) :
-    HeldAt held (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (HeldAt.ingest (L := Family.noteProposals L [o] ds) h o ds ho)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
+    HeldAt held (Family.recordOwn L o ds) := (heldAt_inv held).recordOwn h ho
 
 private theorem HeldAt.act {p : Model.Public} {held : Set (Wire.Object p.n)}
     {L : Family.Local ep p} (h : HeldAt held L) (d : Duty) :
@@ -339,10 +295,10 @@ private theorem HeldAt.act {p : Model.Public} {held : Set (Wire.Object p.n)}
     let U : Family.Local ep p := {L with inbox := [], time := t}
     have hU : HeldAt held U :=
       ⟨h.1, fun x hx => h.2 x (List.mem_append_left _ (by simpa [U] using hx))⟩
-    exact List.foldlRecOn (motive := HeldAt held) L.inbox (fun W (o, ds) => Family.process W o ds)
-      hU (fun _ hw (o, ds) he => hw.process o ds (h.2 _ (List.mem_append_right _ he)))
-  | release => exact h.release
-  | retry => exact h.retry _
+    exact (heldAt_inv held).receive hU fun e he x hx y hy =>
+      h.2 e (List.mem_append_right _ he) y (Obj.Contains.trans hx hy)
+  | release => exact (heldAt_inv held).release h
+  | retry => exact (heldAt_inv held).retry _ h
   | tick _ => exact h
   | propose _ | offer _ => simp only [Family.act]; split <;> exact h
   | attest =>

@@ -12,6 +12,7 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # A ready proposer proposes its mempool
 
@@ -89,41 +90,22 @@ def localInput (L : Family.Local ep p) : Nat := L.node.ac.input
 
 theorem localInput_iff (L : Family.Local ep p) : localInput L = L.node.ac.input := by rfl
 
-/-- Ingesting keeps the input. -/
-theorem input_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) :
-    localInput (Family.ingest L o ds) = localInput L :=
-  Family.ingest_ind (Q := fun U => localInput U = localInput L) rfl (fun _ _ _ _ _ => rfl)
-  (fun _ _ => rfl)
-    (fun _ _ _ _ _ _ => input_message L _) (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => input_block (Family.declared L d) B)
-
-/-- Releasing keeps the input. -/
-theorem input_release (L : Family.Local ep p) :
-    localInput (Family.release L) = localInput L := by
-  simp only [Family.release]
-  split <;> rfl
-
-/-- Retrying keeps the input. -/
-theorem input_retry (L : Family.Local ep p) (k : Nat) :
-    localInput (Family.retry k L) = localInput L := by
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · rfl
-    · rw [ih, input_release, input_ingest]
-      rfl
+/-- Handling keeps the input. -/
+theorem input_inv (d : Nat) :
+    LocalInv (ep := ep) (p := p) AnyObj fun U => localInput U = d where
+  pending _ _ _ := trivial
+  step {L _ _} s h := by
+    cases s with
+    | message o m => exact (input_message L m).trans h
+    | block o ds B d => exact (input_block (Family.declared L d) B).trans h
+    | _ => exact h
 
 set_option backward.isDefEq.respectTransparency false in
 /-- Recording an own release keeps the input. -/
 theorem input_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
     (Family.recordOwn L o ds).node.ac.input = L.node.ac.input :=
-  Family.recordOwn_ind (Q := fun U => localInput U = localInput L)
-    (input_ingest (Family.noteProposals L [o] ds) o ds)
-    (fun U h => (input_release U).trans h) (fun k U h => (input_retry U k).trans h)
+  (input_inv _).recordAny (L := L) rfl
 
 /-- The AC tick keeps the input. -/
 theorem input_act_tick (L : Family.Local ep p) (t : Time) :

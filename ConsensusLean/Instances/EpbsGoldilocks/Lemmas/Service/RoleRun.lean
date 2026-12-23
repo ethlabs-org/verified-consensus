@@ -6,7 +6,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -58,127 +58,24 @@ theorem transition_onBlock_roles (L : Local ep p) (B) :
 theorem roles_publish (L : Local ep p) (o) (r) :
     roles (publish L o r) = roles (transition L r) := by rfl
 
-theorem ingest_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    roles (ingest L o ds) = roles L :=
-  ingest_ind (Q := fun U => roles U = roles L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
-    (fun _ m _ _ _ _ => transition_onMessage_roles L m) (fun _ _ _ _ _ _ _ => rfl)
-    (fun _ B d _ _ _ _ => transition_onBlock_roles (declared L d) B)
+/-- Every step of the node keeps the role flags. -/
+theorem roles_inv (R : (Nat → Bool) × (Nat → Bool)) :
+    DutyInv (ep := ep) (p := p) AnyObj fun L => roles L = R where
+  pending _ _ _ := trivial
+  step {L _ _} s h := by
+    cases s with
+    | message o m => exact (transition_onMessage_roles L m).trans h
+    | block o ds B d => exact (transition_onBlock_roles (declared L d) B).trans h
+    | _ => exact h
+  own {L _ _ _} s h := by
+    cases s with
+    | tick t => exact (acCall_roles L L.node t .tick).trans h
+    | proposal => exact (acCall_roles L L.node L.time .proposal).trans h
+    | toFG => exact (acCall_roles L L.node L.time .toFG).trans h
+    | _ => exact h
 
-theorem release_roles (L : Local ep p) : roles (release L) = roles L := by
-  unfold release
-  dsimp only
-  split <;> rfl
-
-theorem retry_roles (k : Nat) (L : Local ep p) : roles (retry k L) = roles L := by
-  classical
-  induction k generalizing L with
-  | zero => rfl
-  | succ k ih =>
-    rw [retry]
-    split
-    · rfl
-    · rw [ih, release_roles, ingest_roles]
-      rfl
-
-theorem process_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    roles (process L o ds) = roles L := by
-  unfold process
-  refine List.foldlRecOn (motive := fun (U : Local ep p) => roles U = roles L) _ _ rfl ?_
-  intro U hU x _
-  rw [retry_roles, release_roles, ingest_roles, hU]
-
-theorem recordOwn_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    roles (recordOwn L o ds) = roles L :=
-  Family.recordOwn_ind (Q := fun U => roles U = roles L)
-    (ingest_roles (noteProposals L [o] ds) o ds)
-    (fun U h => (release_roles U).trans h) (fun k U h => (retry_roles k U).trans h)
-
-theorem act_roles (L : Local ep p) (d : Duty) : roles (act L d).1 = roles L := by
-  classical
-  cases d with
-  | retry => exact retry_roles _ _
-  | receive t =>
-    change roles (L.inbox.foldl (fun u x => process u x.1 x.2) {L with time := t, inbox := []})
-      = roles L
-    refine List.foldlRecOn (motive := fun (U : Local ep p) => roles U = roles L) _ _ rfl ?_
-    intro U hU x _
-    rw [process_roles, hU]
-  | tick t => exact acCall_roles L L.node t _
-  | propose s =>
-    have h : roles {L with node := (Goldilocks.Node.acProposal L.node L.time).1} = roles L := by
-      obtain ⟨h₁, h₂⟩ := (AC.sameRoles_iff _ _).mp (AC.proposal_roles (params L)
-        (eraseState L.node.ac) (eraseFrame (Goldilocks.Node.frame L.node)) L.time)
-      exact Prod.ext h₁ h₂
-    simp only [act]
-    split <;> exact h
-  | offer s =>
-    simp only [act]
-    split <;> rfl
-  | release =>
-    change roles {release L with outbox := []} = roles L
-    exact release_roles L
-  | attest =>
-    simp only [act]
-    split
-    · rfl
-    · split
-      · rfl
-      · split <;> rfl
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem releaseAll_roles (k) (nd : CallLog.EngineNode ep E) (cs) :
-    roles (Model.releaseAll _ ρ.hash k nd cs).1.st = roles nd.st := by
-  induction cs generalizing nd with
-  | nil => rfl
-  | cons c cs ih =>
-    unfold Model.releaseAll
-    dsimp only
-    split
-    · exact (ih _).trans (recordOwn_roles nd.st c _)
-    · exact ih nd
-
-theorem dutyStep_roles (y : V) (nd : CallLog.EngineNode ep E) (d : Duty) :
-    roles (ρ.dutyStep y nd d).1.st = roles nd.st := by
-  unfold Model.Run.dutyStep
-  dsimp only
-  split
-  · exact (releaseAll_roles ρ _ ⟨(act nd.st d).1, nd.seen⟩ _).trans (act_roles nd.st d)
-  · rfl
-
-theorem runDuties_roles (y : V) (nd : CallLog.EngineNode ep E)
-    (ds : List (Model.protoOf (epbsFamily ep) E).Duty) :
-    roles (ρ.runDuties y nd ds).1.st = roles nd.st := by
-  induction ds generalizing nd with
-  | nil => rfl
-  | cons d ds ih =>
-    rw [Model.Run.runDuties_cons]
-    exact (ih _).trans (dutyStep_roles ρ y nd d)
-
-theorem tick_roles (nd : CallLog.EngineNode ep E) (y : V) (t : Time) :
-    roles (ρ.tick nd y t).1.st = roles nd.st := by
-  cases hw : E.awake y t
-  · rw [ρ.tick_of_asleep nd y t hw]
-    rfl
-  · rw [ρ.tick_of_awake nd y t hw]
-    exact (releaseAll_roles ρ _ _ _).trans ((runDuties_roles ρ y ⟨_, nd.seen⟩ _).trans (by rfl))
-
-theorem deliver_roles (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time) :
-    roles (ρ.deliver nd y o t).1.st = roles nd.st := by
-  rw [ρ.deliver_eq nd y o t]
-  exact (releaseAll_roles ρ _ _ _).trans
-    ((runDuties_roles ρ y ⟨_, nd.seen ++ [o]⟩ _).trans (by rfl))
-
-theorem restore_roles (k) (L : Local ep (Model.pubOf E)) (t : Time) :
-    roles ((Model.protoOf (epbsFamily ep) E).restart k L
-      t) = roles L := by
-  change ((Goldilocks.Node.acCall k L.node t .restart).1.ac.mayHead,
-    (Goldilocks.Node.acCall k L.node t .restart).1.ac.mayPtc) = _
-  exact acCall_roles' k L.node t _
-
-end Engine
+theorem act_roles (L : Local ep p) (d : Duty) : roles (act L d).1 = roles L :=
+  (roles_inv _).act_state (fun _ h => h) rfl d fun _ _ => ⟨rfl, fun _ _ _ _ => trivial⟩
 
 end Family
 
@@ -194,39 +91,17 @@ theorem roles_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       ((fun s => decide (r.2.ownKey y ∈ r.2.sel (.c1 s))),
       (fun s => decide (r.2.ownKey y ∈ r.2.sel (.ptc s)))) from
     ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
-  induction k generalizing y with
-  | zero =>
-    exact Prod.ext (funext fun s => r.2.holds_eq y (.c1 s))
-      (funext fun s => r.2.holds_eq y (.ptc s))
-  | succ k ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih y
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact (Family.tick_roles r.2 _ y t).trans (ih y)
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact (Family.deliver_roles r.2 _ y o t).trans (ih y)
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact (Family.restore_roles _ _ t).trans (ih y)
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih y
+  refine RunInv.stateBefore (rho := r.2) (v := y) (I := fun L => Family.roles L = _)
+    { Family.roles_inv _ with
+      digests := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun h => h
+      receive_start := fun _ h => h
+      clock := fun _ _ h => h
+      deliver := fun _ h => h
+      restart := fun {L} t h => (Family.acCall_roles' _ L.node t .restart).trans h } ?_ k
+  exact Prod.ext (funext fun s => r.2.holds_eq y (.c1 s))
+    (funext fun s => r.2.holds_eq y (.ptc s))
 
 end Run
 
