@@ -5,23 +5,23 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenanc
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.BatchWindow
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Batch
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: the honest batch at an update
 
-The growing-fault form of `Compose/Service/Batch`, at the update of slot `s` (at `t_s + 6Δ`) of a
-node honest then. Both lemmas are the static ones on the prefix through the update; the batch is
-the slot-`s` votes of the validators honest at their vote and still honest at the update (the
-voters `VotersAt s (t_s + 6Δ)` of the update's count):
+At the update of slot `s` (at `t_s + 6Δ`) of a node honest then, the batch is the slot-`s` votes of
+the validators honest at their vote and still honest at the update (the voters
+`VotersAt s (t_s + 6Δ)` of the update's count):
 
 * `update_restarts_at`: the updater's restarts up to its update are at or before `t_s`;
-* `honest_batch_at_update_from`, `honest_vote_at_update_from`: when every honest slot-`s` vote
+* `honest_batch_at_update_from`: when every honest slot-`s` vote
   names a block `P` of the update's frame, each such vote is in the updater's pool, resolved before
   `t_s + 2Δ`, under the service from `a ≤ t_s` with its catch-up before `a + κ ≤ t_s + 2Δ`
-  (`SleepyServiceFrom`, the static windowed forms on the prefix through the update). -/
+  (`SleepyServiceFrom`; `SleepyKernel.honest_vote_at_update_by`). -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -44,23 +44,6 @@ theorem update_restarts_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr 
     ((AC.upTo_updateAt hrun.time_mono).2 ⟨le_rfl, hu⟩) k hk
     ((ACTrace.upTo_restartAt (tr := tr.projAC)).2 ⟨hrun.time_mono hk, hrk⟩)
 
-/-- **Transport of the catch-up from `a`** to the prefix through `d ≥ 0`: an AC acceptance of a
-node honest then, before `a`, is accepted before `a + κ` at every call from `a + κ` through `d` of
-a validator honest at `d` whose `Σ.F` it extends. -/
-private theorem SleepyServiceFrom.acCatch_upTo {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {a κ b d : Time} (h : SleepyServiceFrom tr H ΔF a κ b) (hd : 0 ≤ d) :
-    CatchACWindowBefore (tr.upTo d).projAC (H d) ((tr.upTo d).HonestBlocks (H d)) a κ d := by
-  have hm := hrun.time_mono
-  have hsub := upTo_subset hrun hd
-  rw [RunTrace.upTo_projAC]
-  refine ⟨fun x hx i B hB hia y hy j ℓ hc hj hjd' hF => ?_⟩
-  obtain ⟨hid, hB⟩ := (ACTrace.upTo_acceptAt (tr := _)).mp hB
-  obtain ⟨hjd, hc⟩ := (Trace.upTo_callAt _).mp hc
-  obtain ⟨k, hkj, hk, hkt⟩ := h.acOld x i B (hrun.antitone hid hx) hB hia y j ℓ
-    (hrun.antitone hjd hy) hc hj (hF.mono hsub)
-  exact ⟨k, hkj.le, (ACTrace.upTo_acceptAt (tr := _)).mpr ⟨(hm hkj.le).trans hjd, hk⟩, hkt⟩
-
 /-- **The honest batch at an update, under service from `a`** (`SleepyServiceFrom`, with
 `a ≤ t_s` and `a + κ ≤ t_s + 2Δ`): at the update of slot `s` of a node honest then, through `b`,
 when every slot-`s` vote of a node honest at its vote names `P ∈ Φ`, every such vote of a
@@ -77,31 +60,12 @@ theorem honest_batch_at_update_from {ini} (hrun : Growing.GoldilocksRun proposer
         AC.resolutionTime (tr.projAC.state y k₀) ℓ.frame e.msg <
           AC.ETime.of (sp.ts s + 2 * sp.Δ) := by
   intro x j e hv hxd hes
-  have hΔ := sp.toParams.hΔ
-  have hd := hrun.time_nonneg k₀
   have ht : tr.time k₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1
-  obtain ⟨hx, ℓx, hcx, hex⟩ := hVoteAt_iff.1 hv
-  have hjt : tr.time j ≤ tr.time k₀ := by
-    have h := (cast_head_fcRoot_at hrun hnc hx ⟨hcx, hex⟩).2
-    rw [hes] at h
-    linarith
-  have hsvc := hsync.acWindow_upTo hrun hd
-  have hcatch := hsync.acCatch_upTo hrun hd
-  have hu' : AC.UpdateAt (tr.upTo (tr.time k₀)).projAC y k₀ s ℓ := by
-    rw [RunTrace.upTo_projAC]
-    exact (AC.upTo_updateAt hrun.time_mono).2 ⟨le_rfl, hu⟩
-  have hall' : ∀ x ∈ H (tr.time k₀), ∀ j e, AC.VoteAt (tr.upTo (tr.time k₀)).projAC x j e →
-      e.msg.slot = s → e.msg.head = P.root := by
-    intro x hx j e hv hs
-    rw [RunTrace.upTo_projAC] at hv
-    obtain ⟨hjd, hv⟩ := AC.upTo_voteAt.1 hv
-    exact hall x j e (hVoteAt_iff.2 ⟨hrun.antitone hjd hx, hv⟩) hs
-  have hv' : AC.VoteAt (tr.upTo (tr.time k₀)).projAC x j e := by
-    rw [RunTrace.upTo_projAC]
-    exact AC.upTo_voteAt.2 ⟨hjt, ℓx, hcx, hex⟩
-  have h := Compose.honest_batch_at_update_window (hrun.upTo hd) (hnc.upTo _) hsvc hcatch hy hu'
-    ha hκ (le_min (by linarith) (by linarith)) le_rfl hPt hall' x hxd j e hv' hes
-  rwa [RunTrace.upTo_projAC, projAC_upTo_state hrun le_rfl] at h
+  have acRun := goldilocks_ac_projection_from hrun hnc
+  obtain ⟨hΦ, hHB⟩ := SleepyKernel.frameIn_at hrun acRun hy hu.1
+  exact (SleepyKernel.honest_vote_at_update_by hrun acRun hsync hy hu
+    (by linarith [sp.toParams.hΔ]) ha hκ (hHB hPt) ((hΦ.rooted.2 P hPt).mono hHB) hv hxd hes
+    (hall x j e hv hes)).2
 
 end Consensus.Goldilocks.Compose.Growing
 
