@@ -47,18 +47,6 @@ namespace FGParams
 
 variable (gp : FGParams)
 
-/-- A positive finalized height has a quorum of signed finality pairs on its chain. -/
-theorem finalized_quorum [gp.StockRule] {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
-    (h : gp.chainState c = some σ) (hF : 1 ≤ σ.hF) :
-    ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧ ∀ v ∈ Q,
-      ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.fin = some (σ.hF, σ.F) := by
-  obtain ⟨i, Q, hQ, hv⟩ := (FGExecution.stock gp).finalized_quorum
-    ((FGExecution.stock_replay gp c).trans h) hF
-  rw [FGExecution.countedQuorum_iff] at hQ
-  obtain ⟨pre, B, suf, s, t, he, hs, ht, hi, _, hq⟩ := hQ
-  rw [QuorumFamily.stock_model, QuorumModel.stock_quorum] at hq
-  exact ⟨Q, hq, by simpa using hv⟩
-
 /-- **G1.2.** A finalization at `j ≥ 1` on one chain meets the crossing of `j` on a chain
 without the finalized block in `2q − n` validators with an E1 pair. -/
 theorem finalization_meets_crossing [gp.StockRule] {c₁ c₂ : List (FGBlock gp.n)}

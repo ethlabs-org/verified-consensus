@@ -131,23 +131,7 @@ theorem armed_label_lt {T b₀ : Time} {σ : Nat} (hT : 0 ≤ T)
   rw [coverLabel_eq_copy]
   exact Consensus.ProtocolBlocks.armed_label_lt hT hlag hσ
 
-/-! ### S-vote -/
-
-/-! ### The receiver epoch -/
-
 /-! ### The saved attestations -/
-
-/-- The frame of an update is the node's frame at the update's cut. -/
-theorem update_frame {ini} (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H)
-    {c s : Nat} {ℓ : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y c s ℓ) :
-    ℓ.frame = Node.frame (tr.state y c) := by
-  obtain ⟨⟨hn, hl⟩, -⟩ := hu
-  obtain ⟨cl, hc, hcl⟩ := Option.bind_eq_some_iff.1 hl
-  obtain rfl : cl = .ac ℓ := by
-    cases cl with
-    | ac ℓ' => cases hcl; rfl
-    | fg _ => cases hcl
-  exact (hrun.cutLaw y hy c (.ac ℓ) ⟨hn, hc⟩).1
 
 /-- **The saved attestations** at an update of slot `s ≥ k`, on any AC run in any block universe
 `U` whose states are those of a node: from attestation updates before it, no restart after the

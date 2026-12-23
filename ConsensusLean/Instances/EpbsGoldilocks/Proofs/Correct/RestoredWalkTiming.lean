@@ -33,7 +33,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix

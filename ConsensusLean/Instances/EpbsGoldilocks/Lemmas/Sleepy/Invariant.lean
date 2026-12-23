@@ -280,17 +280,6 @@ private theorem regular_honest_supporter {n : Nat} {Φ : Frame n} {D : Declarati
   exact ⟨a, hh, fun hf => hkF (Finset.mem_inter.mpr
     ⟨Finset.mem_image.mpr ⟨a, hh, rfl⟩, hf⟩), hx, hRoot⟩
 
-/-- A bound on the labels of the honest confirmation events before the cut. The bound is
-exclusive, so label zero supplies the empty seed of slot induction. -/
-def EventsBelow (r : (epbsSystem ep V).Run) (i s : Nat) (x : Node) : Prop :=
-  ∃ y j p k, j < i ∧ k < s ∧ r.2.point.HonestAt y (evtTime r j) ∧
-    SlottedConfirmation r y j p k x
-
-theorem EventsBelow.mono {i j s t : Nat} {x : Node} (h : EventsBelow r i s x)
-    (hij : i ≤ j) (hst : s ≤ t) : EventsBelow r j t x := by
-  obtain ⟨y, k, p, l, hk, hl, hy, hx⟩ := h
-  exact ⟨y, k, p, l, hk.trans_le hij, hl.trans_le hst, hy, hx⟩
-
 theorem RunExtends.trans {a b c : Node} (hab : RunExtends r a b) (hbc : RunExtends r b c) :
     RunExtends r a c := by
   obtain ⟨B, hB, hab⟩ := hab
@@ -417,20 +406,6 @@ private theorem lock_origin_of_event_writers (hv : (epbsSystem ep V).Valid r) {y
         ih ⟨hlen, fun hf => hh.2 (r.2.point.faultyAt_mono ht hf)⟩ k hk
       exact ⟨x, ⟨w, a, q, ha.trans (Nat.lt_succ_self j), hw, hx⟩, hdown.trans hpath⟩
     · exact ⟨x, ⟨y, j, p, Nat.lt_succ_self j, hh.2, hx⟩, hdown⟩
-
-/-- Restricting the observation time does not change event indices or ancestry. -/
-theorem PrefixKernel.eventSafety {b : Time} (h : PrefixKernel r b) {i : Nat} {x z : Node}
-    (hv : (epbsSystem ep V).Valid r) (hi : i ≤ r.2.events.length) (ht : r.2.cutTime i ≤ b)
-    (hx : EventWithin r i x) (hz : EventWithin r i z) : CompatibleNodes r x z := by
-  have origin {a : Node} (ha : EventWithin r i a) : ∃ s, OriginBy r b s a := by
-    obtain ⟨y, j, p, hj, hy, ha⟩ := ha
-    obtain ⟨s, hs⟩ := confirmedEvent_iff_exists_slot.mp ha
-    have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    exact ⟨s, y, j, p, hj.trans_le hi,
-      (laws.cutTime_mono (j + 1) i hj hi).trans ht, hy, hs⟩
-  obtain ⟨s, hs⟩ := origin hx
-  obtain ⟨t, h'⟩ := origin hz
-  exact h.origins s t x z hs h'
 
 private theorem runExtends_of_frame {Φ : Frame (Fintype.card V)}
     (hsub : Φ.tree ⊆ HonestBlocks r) (hF : Φ.F ∈ Φ.tree) {a b : Node}
@@ -2976,25 +2951,6 @@ theorem compatible_of_attestation_before_cast (clean : CleanRun r) {x : Node} {N
     rcases hP c ⟨u, n, p, by omega, hu, hc⟩ with hxc | hcx
     · exact run_extends_total clean hxc hrc
     · exact Or.inr (runExtends_trans hrc hcx)
-
-/-- Receipt premise for a fresh FULL edge without a current binding waiver.
-All three stamps are checked in the walk input, not at a later end cut. -/
-private def FreshFullReceiptObligation {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (B : Beacon sp.n) : Prop :=
-  let d := Goldilocks.AC.freeze sp (B.slot + 1)
-  (∃ u < d, (B, u) ∈ A.blocks) ∧
-    (∃ P e, (P, e) ∈ A.envelopes ∧ P.Binds B id ∧ e < d) ∧
-    (∃ o < d, (payloadId B, o) ∈ A.observations)
-
-private theorem FreshFullReceiptObligation.ready {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {B : Beacon sp.n} (hB : B ∈ Φ.tree)
-    (hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) (h : FreshFullReceiptObligation A B) :
-    AC.freshFullReady sp A Φ (B.slot + 1) ⟨B.root, .full⟩ := by
-  intro C hC _ he
-  have hcb : C = B := hRoot hC hB (congrArg Node.root he.symm)
-  subst C
-  obtain ⟨⟨u, hu, hb⟩, ⟨P, e, hp, hbind, hearly⟩, o, ho, hob⟩ := h
-  exact Or.inr ⟨⟨(B, u), hb, rfl, hu⟩, (P, e), hp, hbind, hearly, (payloadId B, o), hob, rfl, ho⟩
 
 /-- A read covers a prefix if FG has already finalized past it, or if both local
 inputs to the confirmed read cover it above the frame root. -/

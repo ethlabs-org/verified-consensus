@@ -465,15 +465,6 @@ def calendarCalls (cs : List (Cut A)) : List Bool :=
       | _ => none
     | .fg _ => none
 
-/-- Read-back retaining calendar-call multiplicity and order. -/
-theorem calendarCalls_eq (cs : List (Cut A)) : calendarCalls cs =
-    cs.filterMap (fun c => match c with
-      | .ac ℓ => match ℓ.call with
-        | .tick => some false
-        | .toFG => some true
-        | _ => none
-      | .fg _ => none) := by rfl
-
 /-- Membership identifies an actual calendar-relevant AC label. -/
 theorem calendarCalls_mem (cs : List (Cut A)) (due : Bool) :
     due ∈ calendarCalls cs ↔ ∃ ℓ : ACLabel A,
@@ -635,13 +626,6 @@ def AttestSources (H : Set (Fin P.n)) (tr : RunTrace A) : Prop :=
     ∃ j', j = j' + 1 ∧ ∃ ℓ : ACLabel A, tr.CallAt y j' (.ac ℓ) ∧ ℓ.call = .toFG ∧
       tr.time j' = tr.time j ∧ (A.toFG (tr.state y j').ac ℓ.frame (tr.time j')).2 = some C ∧
       (tr.state y j).fg = (tr.state y j').fg
-
-/-- Read-back of the actual-cut signing supplier. -/
-theorem attestSources_iff : AttestSources H tr ↔
-    ∀ y ∈ H, ∀ j C a, tr.CallAt y j (.fg (.attest C (some a))) →
-      ∃ j', j = j' + 1 ∧ ∃ ℓ : ACLabel A, tr.CallAt y j' (.ac ℓ) ∧ ℓ.call = .toFG ∧
-        tr.time j' = tr.time j ∧ (A.toFG (tr.state y j').ac ℓ.frame (tr.time j')).2 = some C ∧
-        (tr.state y j).fg = (tr.state y j').fg := by rfl
 
 /-- Stock handler execution supplies the actual-cut signing source. -/
 theorem stock_attestSources (h : Node.LocalRun proposer dg H sg tr ini) :

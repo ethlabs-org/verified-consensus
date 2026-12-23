@@ -19,12 +19,12 @@ Every node quantifier reads honesty at the cut of the event it constrains:
 * an **origin** (`OriginWithin`, `OriginBefore`): a result or an optimistic selection
   of a node honest at its event cut. Events are immutable, so a later compromise removes no
   origin;
-* the frontier `OriginsBelowUpTo`, the slot voters still honest at `d`
-  (`VotersAt`), the count shapes `SleepyBoundsFrom` (`f_d < n / 2` at every `d ≤ b`, and, for the
-  slots from a first slot on, the slot count `FaultBoundAt (t_s + Δ) d` for `d ≤ t_s + 6Δ`), the
-  finite service `SleepyServiceBefore` and its form from a start time `SleepyServiceFrom` (sends and
-  acceptances from `a`, older acceptances caught up by `a + κ`), and the invariant
-  `SleepyInvariantUpTo` (S1–S3, every node at its own cut). -/
+* the slot voters still honest at `d` (`VotersAt`), the count shapes `SleepyBoundsFrom`
+  (`f_d < n / 2` at every `d ≤ b`, and, for the slots from a first slot on, the slot count
+  `FaultBoundAt (t_s + Δ) d` for `d ≤ t_s + 6Δ`), the finite service `SleepyServiceBefore` and its
+  form from a start time `SleepyServiceFrom` (sends and acceptances from `a`, older acceptances
+  caught up by `a + κ`), and the invariant `SleepyInvariantUpTo` (S1–S3, every node at its own cut).
+  -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -101,11 +101,6 @@ def OriginBefore (C : AC.Blk sp.n (List (FG.Att sp.n))) (s i : Nat) : Prop :=
 /-- `B` is genesis or an ancestor (inside the blocks held while honest) of an origin within `b`. -/
 def OnOriginChainWithin (B : AC.Blk sp.n (List (FG.Att sp.n))) (b : Time) : Prop :=
   B.root = sp.genesisRoot ∨ ∃ C s, OriginWithin tr H C s b ∧ Anc (tr.HonestBlocksAt H) B C
-
-/-- **`P_s` up to `b`**: origins within `b` of labels below `s` are pairwise compatible. -/
-def OriginsBelowUpTo (s : Nat) (b : Time) : Prop :=
-  ∀ C j C' j', j < s → j' < s → OriginWithin tr H C j b → OriginWithin tr H C' j' b →
-    Compatible (tr.HonestBlocksAt H) C C'
 
 /-- The voters of slot `s` (honest at their vote) that are still honest at `d`. -/
 def VotersAt (s : Nat) (d : Time) : Set (Fin sp.n) :=
@@ -187,11 +182,6 @@ theorem originBefore_iff {C : AC.Blk sp.n (List (FG.Att sp.n))} {s i : Nat} :
 theorem onOriginChainWithin_iff {B : AC.Blk sp.n (List (FG.Att sp.n))} {b : Time} :
     OnOriginChainWithin tr H B b ↔
       B.root = sp.genesisRoot ∨ ∃ C s, OriginWithin tr H C s b ∧ Anc (tr.HonestBlocksAt H) B C :=
-  Iff.rfl
-
-theorem originsBelowUpTo_iff {s : Nat} {b : Time} :
-    OriginsBelowUpTo tr H s b ↔ ∀ C j C' j', j < s → j' < s → OriginWithin tr H C j b →
-      OriginWithin tr H C' j' b → Compatible (tr.HonestBlocksAt H) C C' :=
   Iff.rfl
 
 theorem votersAt_iff {s : Nat} {d : Time} {x : Fin sp.n} :
@@ -336,13 +326,6 @@ theorem SleepyInvariantUpTo.locks_at_cut : ∀ l ∈ (tr.state y i).ac.locks,
     ∃ L ∈ (tr.state y i).fg.tree, L.root = l.block ∧ OnOriginChainWithin tr H L b :=
   have ⟨t, h0, hit, htb, hyt⟩ := exists_read_time hrun hb hy hi
   hinv.locks y i t h0 hit htb hyt
-
-theorem SleepyInvariantUpTo.viable_at_cut : ∀ C s, OriginWithin tr H C s b →
-    C ∈ (Node.frame (tr.state y i)).tree →
-    (Node.frame (tr.state y i)).Anc C (Node.frame (tr.state y i)).F ∨
-      C ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree :=
-  have ⟨t, h0, hit, htb, hyt⟩ := exists_read_time hrun hb hy hi
-  hinv.viable y i t h0 hit htb hyt
 
 end AtCut
 

@@ -98,7 +98,11 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy

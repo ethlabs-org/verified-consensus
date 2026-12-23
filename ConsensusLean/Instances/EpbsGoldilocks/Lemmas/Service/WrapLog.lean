@@ -97,10 +97,6 @@ theorem WrapNew.trans {L M U : Local ep p} {l₁ l₂ : List (LogEntry (params L
   · obtain ⟨A, hr, ⟨le, hle, hc⟩, t, parts, he', ho, hp⟩ := h₂.2.2 e he hM
     exact ⟨A, hr, ⟨le, List.mem_append_right _ hle, hc⟩, t, parts, he', ho, hp⟩
 
-theorem WrapNew.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
-    (h : WrapNew hash L U l) (hl : l ⊆ l') : WrapNew hash L U l' :=
-  ⟨h.1, h.2.1, fun e he hn => (h.2.2 e he hn).mono (List.Subset.refl _) rfl (fun _ _ h => h) hl⟩
-
 theorem WrapNew.pre {L L' U : Local ep p} (hw : L'.wrappers = L.wrappers) (hk : L'.key = L.key)
     {log : List (LogEntry (params L))} (h : WrapNew hash L' U log) : WrapNew hash L U log :=
   ⟨hw ▸ h.1, h.2.1.trans hk, fun e he hn => by

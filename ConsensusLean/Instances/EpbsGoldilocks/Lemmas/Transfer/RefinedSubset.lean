@@ -14,7 +14,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Carrier
+import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.HonestBallots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks

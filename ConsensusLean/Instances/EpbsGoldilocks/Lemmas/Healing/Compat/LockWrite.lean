@@ -111,15 +111,6 @@ theorem WriteStep.trans {A B C : State sp.n} (h₁ : WriteStep Φ A B) (h₂ : W
       exact ⟨hbs, u, hh₂ hu⟩
   · exact Or.inr ⟨q, List.mem_append_left _ hq, h⟩
 
-theorem WriteStep.congr {A U U' : State sp.n} (h : WriteStep Φ A U)
-    (hh : U'.heads = U.heads) (ht : U'.tallies = U.tallies) (hl : U'.locks = U.locks) :
-    WriteStep Φ A U' := by
-  obtain ⟨hh', qs, hqs, hS⟩ := h
-  refine ⟨hh ▸ hh', qs, ht.trans hqs, fun l h' => ?_⟩
-  rcases hS l (hl ▸ h') with h | ⟨q, hq, h1, h2, h5, h3, h6, h4⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨q, hq, h1, h2, h5, h3, h6, hh ▸ h4⟩
-
 /-- A step whose locks all move down and whose tallies gain one entry. -/
 def DownStep (Φ : Frame sp.n) (A U : State sp.n) : Prop :=
   U.heads = A.heads ∧ (∃ q, U.tallies = q :: A.tallies) ∧ ∀ l' ∈ U.locks,

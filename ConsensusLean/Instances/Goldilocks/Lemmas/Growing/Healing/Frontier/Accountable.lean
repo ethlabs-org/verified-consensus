@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
@@ -106,6 +106,5 @@ theorem ChainConvictedBelowUpTo.certsAgree [sp.toParams.fg.StockRule]
       (hS.slashable_of_justifiesBy hT hne)
 
 end Consensus.Goldilocks.Compose.Growing
-
 
 end

@@ -2,7 +2,15 @@ module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.PreAdvance
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLag
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AnchorPrefix
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FreshLock
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularTransfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
@@ -10,11 +18,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.CarryPrefix
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AnchorPrefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
+import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -161,32 +168,6 @@ theorem honest_prefix_of_finality_before_at
     hcarry (AC.viableTree_voterBlockTree_subset_voteDomain hB) haB
 
 end Core
-
-/-- Prior-slot heads from validators honest at their own casts force the receiving walk. -/
-theorem honest_prefix_of_finality_before_at
-    {K : AC.CommitteeDict sp.n}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
-      (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts s)
-    (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
-    {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hheads : ∀ x j ev, x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j ev →
-      ev.msg.slot = s → AC.VoteExtends (tr.HonestBlocksAt H) ev.msg B)
-    {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y i ell e) (hes : e.msg.slot = s + 1)
-    (hB : B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)))
-    (haB : ell.frame.Anc (AC.getAnchor sp e.readPoint ell.frame (tr.time i)) B)
-    (hK : CommitteeHalfUpTo tr H K g b) :
-    ell.frame.Anc B (AC.getHead sp e.readPoint ell.frame (tr.time i)
-      (ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)))
-      (AC.mergedVoteView sp e.readPoint ell.frame (s + 1)) s) := by
-  exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
-    hm hmb hheads hy hc hes hB haB hK
 
 end Consensus.Goldilocks.Healing.Growing
 

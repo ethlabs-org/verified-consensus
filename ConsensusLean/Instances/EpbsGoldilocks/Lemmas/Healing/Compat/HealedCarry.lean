@@ -317,7 +317,7 @@ walk, as stock's latest-result induction takes `hdomain` and `hstored`
 (Goldilocks/Lemmas/Growing/Healing/Kernel/ResultPrefix.lean:63-72):
 * `ConfWalkDomain` (P2): the recorded walk domain of every later honest cast contains the line
   from its frame's finalized node up to the output;
-* `ConfAnchor` (P1): the recorded walk anchor of every later honest cast is comparable with the
+* the anchor input (P1): the recorded walk anchor of every later honest cast is comparable with the
   output in its frame. The first successor passes the output by the confirming read's relayed
   majority (`walk_through_of_majority`; for an optimistic read its quorum); later successors by the
   previous slot's honest ballots, all above the output by the induction. -/
@@ -330,28 +330,6 @@ def ConfWalkDomain (r : (epbsSystem ep V).Run) (z : Time) (Q : Lock → Nat → 
     ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
       ∀ aq dq, q.walkDomain = some (aq, dq) → ∀ x,
         Extends q.frame ⟨q.frame.F.root, .pending⟩ x → Extends q.frame x l.target → dq x
-
-theorem confWalkDomain_iff {z : Time} {Q : Lock → Nat → Prop} : ConfWalkDomain r z Q ↔
-    ∀ l n, Q l n → ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-      ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
-        ∀ aq dq, q.walkDomain = some (aq, dq) → ∀ x,
-          Extends q.frame ⟨q.frame.F.root, .pending⟩ x → Extends q.frame x l.target → dq x :=
-  Iff.rfl
-
-/-- **Named input (P1): the walk anchor is comparable with the output.** For a pseudo-lock of `Q`
-and an honest HEAD `a` of a later slot cast by `z` through tally `q` with recorded walk domain
-`(aq, dq)`, the anchor `aq` is comparable with the output in `q`'s frame. -/
-def ConfAnchor (r : (epbsSystem ep V).Run) (z : Time) (Q : Lock → Nat → Prop) : Prop :=
-  ∀ l n, Q l n → ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-    ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
-      ∀ aq dq, q.walkDomain = some (aq, dq) →
-        Extends q.frame aq l.target ∨ Extends q.frame l.target aq
-
-theorem confAnchor_iff {z : Time} {Q : Lock → Nat → Prop} : ConfAnchor r z Q ↔
-    ∀ l n, Q l n → ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-      ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
-        ∀ aq dq, q.walkDomain = some (aq, dq) →
-          Extends q.frame aq l.target ∨ Extends q.frame l.target aq := Iff.rfl
 
 /-- **Named input: a majority cover at the cast** (`CastCover` without the half-committee bound
 and the walk-domain clause). For a pseudo-lock of `Q` with beacon `P`, an honest HEAD `a` of a
@@ -434,39 +412,6 @@ theorem confWalkDomainBefore_iff {z : Time} {Q : Lock → Nat → Prop} :
           ∀ aq dq, q.walkDomain = some (aq, dq) → ∀ x,
             Extends q.frame ⟨q.frame.F.root, .pending⟩ x → Extends q.frame x l.target → dq x :=
   Iff.rfl
-
-/-- **Named input: the walk anchor comparable with the lock, from strictly earlier events**
-(`ConfAnchor` under the joint induction's hypotheses at cut `j`, as `ConfWalkDomainBefore`), for
-a lock whose output is in the cast frame above its floor (the case the carry step consumes; when
-the beacon is at or below the floor the step closes without the anchor). -/
-def ConfAnchorBefore (r : (epbsSystem ep V).Run) (z : Time) (Q : Lock → Nat → Prop) : Prop :=
-  ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
-    ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-      (∀ l' n', n' ≤ j → Q l' n' → RootsComparable r l'.target.root P.root) →
-      (∀ b j', j' < j → EmittedAt r b j' → l.slot < b.slot → BallotAbove r l.target.root b) →
-      ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
-        ∀ aq dq, q.walkDomain = some (aq, dq) →
-          Extends q.frame ⟨q.frame.F.root, .pending⟩ l.target →
-          Extends q.frame aq l.target ∨ Extends q.frame l.target aq
-
-theorem confAnchorBefore_iff {z : Time} {Q : Lock → Nat → Prop} :
-    ConfAnchorBefore r z Q ↔ ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
-      ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
-        (∀ l' n', n' ≤ j → Q l' n' → RootsComparable r l'.target.root P.root) →
-        (∀ b j', j' < j → EmittedAt r b j' → l.slot < b.slot → BallotAbove r l.target.root b) →
-        ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
-          ∀ aq dq, q.walkDomain = some (aq, dq) →
-            Extends q.frame ⟨q.frame.F.root, .pending⟩ l.target →
-            Extends q.frame aq l.target ∨ Extends q.frame l.target aq := Iff.rfl
-
-theorem ConfWalkDomain.before {z : Time} {Q : Lock → Nat → Prop}
-    (h : ConfWalkDomain r z Q) : ConfWalkDomainBefore r z Q :=
-  fun l n hl _ _ _ a j ha hjz hlt _ _ => confWalkDomain_iff.mp h l n hl a j ha hjz hlt
-
-theorem ConfAnchor.before {z : Time} {Q : Lock → Nat → Prop}
-    (h : ConfAnchor r z Q) : ConfAnchorBefore r z Q :=
-  fun l n hl _ _ _ a j ha hjz hlt _ _ q hq hqa aq dq hqd _ =>
-    confAnchor_iff.mp h l n hl a j ha hjz hlt q hq hqa aq dq hqd
 
 /-- **Named input: the walk domain up to the lock's PENDING node, from strictly earlier
 events** (`ConfWalkDomainBefore` only up to `⟨l.target.root, PENDING⟩`, which is all the carry
@@ -562,8 +507,7 @@ private theorem anchor_pending_of_target (hv : (epbsSystem ep V).Valid r) {v : V
 
 open Family FGProjection.RunCuts in
 /-- The carry step from a majority cover, for an anchor input under an extra cut condition `E`
-(`True` for `ConfAnchorBefore`, the node-level carry at earlier events for
-`ConfAnchorBeforeNode`). -/
+(the node-level carry at earlier events for `ConfAnchorBeforeNode`). -/
 private theorem lockCarry_of_cover_gen (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {Q : Lock → Nat → Prop} (E : Nat → Prop)
     (hFG : FGAtCast r z Q) (hDom : ConfWalkDomainPending r z Q)
@@ -675,7 +619,7 @@ private theorem lockCarry_of_cover_gen (hv : (epbsSystem ep V).Valid r)
     (hAnchor.symm.imp id id) hWalk hAnch (hready q hq hqa A hE hO) self e he a hm
 
 /-- **Named input: the walk anchor under the node-level carry at earlier events**
-(`ConfAnchorBefore` with the joint induction's node-level hypothesis at cut `j`: every lock of
+(with the joint induction's node-level hypothesis at cut `j`: every lock of
 `Q` held by `j` is run-below every honest ballot of a later slot emitted before `j`). The combined
 beacon and status induction supplies that hypothesis from strictly earlier events. -/
 def ConfAnchorBeforeNode (r : (epbsSystem ep V).Run) (z : Time) (Q : Lock → Nat → Prop) : Prop :=
@@ -701,11 +645,6 @@ theorem confAnchorBeforeNode_iff {z : Time} {Q : Lock → Nat → Prop} :
         ∀ aq dq, q.walkDomain = some (aq, dq) →
           Extends q.frame ⟨q.frame.F.root, .pending⟩ l.target →
           Extends q.frame aq l.target ∨ Extends q.frame l.target aq := Iff.rfl
-
-theorem ConfAnchorBefore.node {z : Time} {Q : Lock → Nat → Prop}
-    (h : ConfAnchorBefore r z Q) : ConfAnchorBeforeNode r z Q :=
-  fun l n hl P hP hPr a j ha hjz hlt hlines hprior _ =>
-    confAnchorBefore_iff.mp h l n hl P hP hPr a j ha hjz hlt hlines hprior
 
 theorem ConfAnchorBeforeNode.pending (hv : (epbsSystem ep V).Valid r) {z : Time}
     {Q : Lock → Nat → Prop} (h : ConfAnchorBeforeNode r z Q) : ConfAnchorPendingNode r z Q :=

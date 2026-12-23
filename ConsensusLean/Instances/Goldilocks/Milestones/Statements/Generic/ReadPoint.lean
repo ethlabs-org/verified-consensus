@@ -7,10 +7,12 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Quo
 
 /-! # Explicit-time local reads
 
-The state index and evaluation time are independent. These contracts supply no evidence
-and create no cut. In particular, honesty is never required at the next trace cut.
+The state index and evaluation time are independent. These contracts are statements
+and create no cut; Goldilocks proves them (`goldilocks_localReadPoint`,
+`goldilocks_healthyReadPoint`, `goldilocks_outageReadPoint`,
+`goldilocksRunMap_engineReadPoint`). In particular, honesty is never required at the next trace cut.
 Source: Run/Model.confirmedAt; Growing/Simulation/Endpoint/Outputs.prefix_reader_at,
-engine_outputValid_at and engine_nested_at; lead LeadHeldInView and LeadTipsValid.
+engine_outputValid_at; lead LeadHeldInView and LeadTipsValid.
 -/
 
 namespace Consensus.Goldilocks.Generic
@@ -103,8 +105,7 @@ Population and committee look-aheads are independent. Both reads are strict: eve
 read time precedes the read cut (as at the end-of-time cuts of `StoredReadTransport.end_read`),
 so a reader's last gate update is in its state. After the stop
 it reads only `PostStopService`; `ΔF` is the pre-stop service bound. The FG proofs use `FaultyFail`,
-so the row holds for any quorum rule.
-Certificate: cert obligation open: OC-K. -/
+so the row holds for any quorum rule. -/
 structure OutageReadPoint {sg : A.Msg → Fin P.n}
     {fgHold : Time} (C : ACCorrectLocal A sg fgHold) : Prop where
   protection : ∀ cm proposer dg H (tr : RunTrace A) (p : EnvPoint (Fin P.n))
@@ -134,7 +135,7 @@ variable {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
 
 /-- The actual mapped cut is a read boundary at the engine time. Source:
 Growing/Simulation/Endpoint/Outputs.cutMap_time_le and prefix_reader_at.
-This is an open map supplier, not a new cut or a future-honesty assumption. -/
+It states a property of the map, not a new cut or a future-honesty assumption. -/
 structure EngineReadPoint (M : RunMap rho payload) : Prop where
   honest : rho.ExecutionValid → ∀ v i, i ≤ rho.events.length →
     rho.point.HonestAt v (rho.cutTime i) →

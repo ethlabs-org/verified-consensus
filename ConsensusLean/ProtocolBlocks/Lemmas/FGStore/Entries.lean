@@ -19,8 +19,6 @@ namespace Consensus.Goldilocks.Store
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
   {tr : FGTrace P ACP}
 
-/-! ## One block of the state transition -/
-
 /-! ## The store of an honest node along the trace -/
 
 /-- `fg_on_attestation` writes only the pool, adding at most its attestation. -/
@@ -90,15 +88,6 @@ theorem store_zero {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H U 
     tr.store y 0 = Store.init acp₀ := by
   simp [FGTrace.store, Trace.state, hr.init y hy]
 
-/-- The store after an honest node's acceptance is the one that `fg_on_block` returns. -/
-theorem accept_onBlockWith {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H U tr)
-    {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B : NodeBlock P ACP} (h : tr.AcceptAt y k B) :
-    law.accept (tr.store y k) B (tr.store y (k + 1)) := by
-  obtain ⟨rfl, hl⟩ := h
-  rcases hr.exec k _ hl hy with ⟨-, h1, -⟩ | ⟨h2, -⟩
-  · simpa [FGTrace.store, Trace.state, hl] using h1
-  · cases h2
-
 /-- The stock acceptance supplier retains its handler equality. -/
 theorem accept_onBlock (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
     {k : Nat} {B : NodeBlock P ACP} (h : tr.AcceptAt y k B) :
@@ -131,14 +120,6 @@ theorem store_stepWith {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ 
     | attest src signed => exact Or.inl hs.1
   · left
     simp only [FGTrace.store, Trace.state, hc, ↓reduceIte]
-
-/-- The stock one-cut supplier retains the original handler equality. -/
-theorem store_step (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) (m : Nat) :
-    tr.store y (m + 1) = tr.store y m ∨
-      (∃ B, tr.AcceptAt y m B ∧ (tr.store y m).onBlock B = some (tr.store y (m + 1))) ∨
-      ∃ a, tr.CallAt y m (.attestation a) ∧
-        tr.store y (m + 1) = (tr.store y m).onAttestation a :=
-  store_stepWith hr hy m
 
 /-- A held root stays held, with the same block and state. -/
 theorem held_mono {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H U tr)

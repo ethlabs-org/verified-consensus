@@ -40,15 +40,8 @@ theorem lineVotedBy_iff {P : Beacon (Fintype.card V)} {z : Time} : LineVotedBy r
     ∃ a j, EmittedAt r a j ∧ r.2.cutTime (j + 1) ≤ z ∧ P.slot ≤ a.slot ∧
       BallotAbove r P.root a := Iff.rfl
 
-/-- **`P`'s line persists by `z`**: every honest ballot of a slot at least `P`'s, emitted by `z`,
-targets a beacon comparable with `P`. -/
-def LineKeptBy (r : (epbsSystem ep V).Run) (P : Beacon (Fintype.card V)) (z : Time) : Prop :=
-  ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → P.slot ≤ a.slot →
-    ∀ T ∈ HonestBlocks r, T.root = a.target.root →
-      Goldilocks.Anc (HonestBlocks r) T P ∨ Goldilocks.Anc (HonestBlocks r) P T
-
-/-- **`P`'s line persists by `z` among horizon-honest seats**: `LineKeptBy` for the ballots
-whose signer is honest through the horizon. -/
+/-- **`P`'s line persists by `z` among horizon-honest seats**: every
+later ballot whose signer is honest through the horizon is above `P`. -/
 def LineKeptByHonest (r : (epbsSystem ep V).Run) (P : Beacon (Fintype.card V)) (z : Time) :
     Prop :=
   ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
@@ -62,11 +55,6 @@ theorem lineKeptByHonest_iff {P : Beacon (Fintype.card V)} {z : Time} :
         r.2.cutTime (j + 1) ≤ z → P.slot ≤ a.slot →
         ∀ T ∈ HonestBlocks r, T.root = a.target.root →
           Goldilocks.Anc (HonestBlocks r) T P ∨ Goldilocks.Anc (HonestBlocks r) P T := Iff.rfl
-
-/-- `LineKeptBy` restricts to the horizon-honest seats. -/
-theorem LineKeptBy.honest {P : Beacon (Fintype.card V)} {z : Time} (h : LineKeptBy r P z) :
-    LineKeptByHonest r P z :=
-  fun a j ha _ => h a j ha
 
 /-- **The joint carry in a drained run**: every high joint lock of slot at least `σ = slot(g) + 3`
 is carried by every later honest ballot cast by `z`. -/

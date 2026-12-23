@@ -75,8 +75,8 @@ theorem next_transfer_counts [Finite V] (C : Set V) {N : Nat} {H J SX : Set V}
     2 * (C ∩ Hᶜ).ncard < C.ncard ∧ (SX ∪ (C ∩ Hᶜ)).ncard < 2 * SX.ncard :=
   ProtocolBlocks.AC.next_transfer_counts C hN hJ hCS hhalf
 
-/-- **`first_transfer_stored_of_pool` (`hint`).** Half and three quarters of the committee size,
-both of committee members, overlap; CS2 excludes the empty committee. -/
+/-- Half and three quarters of the committee size, both of committee members, overlap; CS2 excludes
+the empty committee. -/
 theorem inter_nonempty_of_half_quorum [Finite V] (C : Set V) {N : Nat} {F S O : Set V}
     (hN : C.ncard = N) (hS : S ⊆ C) (hO : O ⊆ C) (h2 : 2 * (C ∩ F).ncard < C.ncard)
     (hhalf : N ≤ 2 * S.ncard) (h34 : 3 * N ≤ 4 * O.ncard) : (S ∩ O).Nonempty :=

@@ -145,16 +145,4 @@ theorem outage_pool_delivery_with
   exact pool_evidence_at_update_with run acRun hw hu hkc (hmτ.trans hik)
     (hkdl.trans_le (hdl k hkc)) hpA hes
 
-/-- A slot vote reaches a joined updater as the vote itself or as evidence that its
-validator equivocated, on any Goldilocks run. Honesty at the cast does not prohibit later forged
-votes. The only network input is the message service of post-stop service. -/
-theorem outage_pool_delivery_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g : Time} (hs : Generic.PostStopService tr H g) :
-    ∀ w c m ℓ, w ∈ H (tr.time c) → AC.UpdateAt tr.projAC w c m ℓ →
-      g ≤ sp.ts m + sp.Δ →
-      ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e → e.msg.slot = m →
-        e.msg ∈ (tr.state w c).ac.pool m ∨
-          e.msg.val ∈ AC.equivocators {v | v ∈ (tr.state w c).ac.pool m} :=
-  outage_pool_delivery_with hrun (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hs
-
 end Consensus.Goldilocks.Simulation

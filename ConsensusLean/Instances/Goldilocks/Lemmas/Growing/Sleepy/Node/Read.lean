@@ -41,21 +41,6 @@ theorem tree_subset_at {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
     (tr.state y i).fg.tree ⊆ tr.HonestBlocksAt H :=
   fun _ hX => ⟨y, i, t, ht0, hi, hy, hX⟩
 
-/-- **A confirmed read is on the origin chain**: the confirmed output of a reader honest at `t`
-(every earlier cut at or before `t ≤ b`), at any time `u`, is held while honest and on the chain of
-the origins within `b`. -/
-theorem confirmed_read_on_chain_at {b : Time}
-    (hinv : SleepyInvariantUpTo tr H b)
-    {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) {y : Fin sp.n}
-    {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b)
-    (hy : y ∈ H t) (u : Time) :
-    (goldilocksNode sp).confirmed (tr.state y i).ac (Node.frame (tr.state y i)) u ∈
-        tr.HonestBlocksAt H ∧
-      OnOriginChainWithin tr H
-        ((goldilocksNode sp).confirmed (tr.state y i).ac (Node.frame (tr.state y i)) u) b := by
-  exact SleepyKernel.confirmed_read_on_chain_at (honestBlocksAt_coherent hrun hnc)
-    (SleepyKernel.stock_geometry hrun hnc b) hinv ht0 hi htb hy u
-
 /-- **Confirmed reads are compatible**: the confirmed outputs of two readers, each honest at its
 read time within `b` (every earlier cut at or before it), at any times, are compatible inside the
 blocks held while honest. -/

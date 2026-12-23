@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalCrosses
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 
@@ -72,18 +72,6 @@ theorem signAt_entry {y k} {att : FG.Att P.n} (hy : y ∈ H (tr.time k))
   have h := Healing.signAt_entry_from (hrun.upTo (hrun.time_nonneg k)) hy
     ((RunTrace.upTo_signAt tr).mpr ⟨le_rfl, hs⟩)
   rwa [RunTrace.upTo_state_of_le hrun.time_mono le_rfl] at h
-
-theorem signed_before_attest {y k} {C : A.Blk} {s : Option (FG.Att P.n)}
-    (hy : y ∈ H (tr.time k)) (hc : tr.CallAt y k (.fg (.attest C s)))
-    {Y : A.Blk} (hY : Y ∈ (tr.state y k).fg.tree) {a : FG.Att P.n}
-    (ha : a ∈ Y.fgPayload) (haH : a.val ∈ H (tr.time k)) :
-    ∃ j, tr.SignAt a.val j a ∧ tr.time j < tr.time k := by
-  have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hrun.time_mono hq.le
-  have hY' : Y ∈ ((tr.upTo (tr.time k)).state y k).fg.tree := by
-    rw [Trace.upTo_state tr y hle]; exact hY
-  obtain ⟨j, hj, hjt⟩ := Healing.signed_before_attest (hrun.upTo (hrun.time_nonneg k)) hy
-    ((Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩) hY' ha haH
-  exact ⟨j, ((RunTrace.upTo_signAt tr).mp hj).2, hjt⟩
 
 theorem client_record_origin {y i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hy : y ∈ H t) (h r : Nat) :

@@ -17,8 +17,7 @@ public section
 G1.2 at strict height (for a low finalized height `d ≤ H`): the cut
 step's conclusion for `Σ.F` when `Σ.J` is low. The finalized pair of a state names the entry of
 its height (`fin_pair_self_entry`: a pending pair is a past justification, at the entry of
-the justified height), so `Σ.F ⪯ Σ.J` is finalized at a height `≤ Σ.h_j`.
-A held block of sufficient height is a viable head of the frame (`viable_head_of_height`). -/
+the justified height), so `Σ.F ⪯ Σ.J` is finalized at a height `≤ Σ.h_j`. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -38,21 +37,6 @@ theorem fin_pair_self_entry (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
 
 end Store
 
-/-- A retained justification at least as high as a replay-finalized target covers that
-target. At equal height the retained carrier supplies the common descendant and self-entries. -/
-theorem replay_finalized_below_justification {P : Params} {ACP : Type} {acp₀ : ACP}
-    {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
-    (hr : FGLocalRun acp₀ H U tr) {x y : Fin P.n} (hx : x ∈ H) (hy : y ∈ H) {i j : Nat}
-    (hA : (tr.store x i).CertsAgreeWith (tr.store y j)) {B X Y J : NodeBlock P ACP}
-    (hB : B ∈ (tr.store x i).tree) (hX : X ∈ (tr.store x i).tree)
-    (hXr : X.root = ((tr.store x i).σ B.root).F)
-    (hY : Y ∈ (tr.store y j).tree) (hJ : J ∈ (tr.store y j).tree)
-    (hJr : J.root = ((tr.store y j).σ Y.root).J)
-    (hh : ((tr.store x i).σ B.root).hF ≤ ((tr.store y j).σ Y.root).hj) :
-    Anc U X J := by
-  exact Consensus.ProtocolBlocks.replay_finalized_below_justification hr hx hy hA hB hX hXr hY hJ
-    hJr hh
-
 /-- Successful acceptance transfers replay finality into the actual cache when the old
 cache is below the target. The inserted store is used only through its actual post-state. -/
 theorem accepted_replay_finalized_cached {P : Params} {ACP : Type} {acp₀ : ACP}
@@ -68,35 +52,6 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n} {H : Set (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
   {proposer : Nat → Fin sp.n} {ini : Fin sp.n → (goldilocksNode sp).State}
-
-/-- A held block at or above `hmax - 1` is a viable frame head if it extends `J` when its
-height is not above `hj`. In that case `F ⪯ J ⪯ X`; otherwise strict height gives `F ⪯ X`. -/
-theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    (hA : (tr.state y i).fg.CertsAgreeWith (tr.state y i).fg)
-    {X : AC.Blk sp.n (List (FG.Att sp.n))} (hX : X ∈ (tr.state y i).fg.tree)
-    (hh : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ X.root).h)
-    (hJ : ((tr.state y i).fg.σ X.root).h ≤ (tr.state y i).fg.hj →
-      (tr.state y i).fg.Anc (tr.state y i).fg.J X) :
-    (tr.state y i).fg.Anc (tr.state y i).fg.F X ∧
-      X ∈ (tr.state y i).fg.toFrame.tree ∧ X ∈ (tr.state y i).fg.toFrame.viableHeads := by
-  have hr := Compose.fg_reachable hrun.toLocalRun hy i
-  have hj := ProtocolBlocks.hj_lt_hmax_of_reachable hr
-  have hFX : (tr.state y i).fg.Anc (tr.state y i).fg.F X := by
-    by_cases h : ((tr.state y i).fg.σ X.root).h ≤ (tr.state y i).fg.hj
-    · exact (Goldilocks.Store.cache_invariants _ _ _ _ hr).2.2.1.trans (hJ h)
-    · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr
-        (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl hA hX
-        (not_le.1 h)
-  have hv : (tr.state y i).fg.IsViable X := by
-    change _ ∨ (_ ∧ _)
-    by_cases hm : (tr.state y i).fg.hmax ≤ ((tr.state y i).fg.σ X.root).h
-    · exact Or.inl hm
-    refine Or.inr ⟨by omega, ?_⟩
-    by_cases hg : (tr.state y i).fg.hj + 1 < (tr.state y i).fg.hmax
-    · exact Or.inl hg
-    exact Or.inr (hJ (by omega))
-  exact ⟨hFX, ⟨hX, hFX⟩, ⟨hX, hFX, hv⟩⟩
 
 end Consensus.Goldilocks.Healing
 

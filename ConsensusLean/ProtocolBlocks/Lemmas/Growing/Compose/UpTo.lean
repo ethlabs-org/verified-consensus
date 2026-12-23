@@ -88,20 +88,6 @@ theorem upTo_sendOrAdmitAt (hmono : Monotone tr.time) {x : Fin P.n} {i : Nat} {m
     rw [← upTo_state_of_le hmono h] at hm
     exact ⟨ℓ, ⟨h, hc⟩, hm⟩
 
-theorem upTo_sendOrAdmitAttAt (hmono : Monotone tr.time) {x : Fin P.n} {i : Nat}
-    {a : FG.Att P.n} :
-    (tr.upTo d).SendOrAdmitAttAt x i a ↔ tr.time i ≤ d ∧ tr.SendOrAdmitAttAt x i a := by
-  simp only [SendOrAdmitAttAt, upTo_signAt, Trace.upTo_callAt]
-  constructor
-  · rintro (⟨h, hs⟩ | ⟨ℓ, ⟨h, hc⟩, hn⟩)
-    · exact ⟨h, Or.inl hs⟩
-    · rw [upTo_state_of_le hmono h] at hn
-      exact ⟨h, Or.inr ⟨ℓ, hc, hn⟩⟩
-  · rintro ⟨h, hs | ⟨ℓ, hc, hn⟩⟩
-    · exact Or.inl ⟨h, hs⟩
-    · rw [← upTo_state_of_le hmono h] at hn
-      exact Or.inr ⟨ℓ, ⟨h, hc⟩, hn⟩
-
 /-- The latest wake before a cut at a time `≤ d` is the run's. -/
 theorem upTo_lastWake (hmono : Monotone tr.time) (y : Fin P.n) :
     ∀ {k : Nat}, tr.time k ≤ d → (tr.upTo d).lastWake y k = tr.lastWake y k
@@ -271,48 +257,6 @@ theorem honestBlocks_upTo_subset (hmono : Monotone tr.time) {H : Time → Set (F
   rintro B ⟨y, hy, i, hB⟩
   obtain ⟨i₀, -, hb, hs⟩ := Trace.upTo_state_exists tr hmono y i
   exact ⟨y, i₀, d, hd, hb, hy, hs ▸ hB⟩
-
-/-- **Retention of `Sync`.** On the prefix through `d ≥ 0`, `SyncOnAt` gives `SyncOn` for the
-validators honest at `d`. -/
-theorem SyncOnAt.upTo (hmono : Monotone tr.time) {H : Time → Set (Fin P.n)} (hanti : Antitone H)
-    {ΔF : Time} {W Wr : Time → Prop} {eff : Time → Time} (h : tr.SyncOnAt H ΔF W Wr eff)
-    (hd0 : 0 ≤ d) : (tr.upTo d).SyncOn (H d) ΔF W Wr eff := by
-  have anti : ∀ {t}, t ≤ d → H d ⊆ H t := fun ht => hanti ht
-  refine ⟨h.deltaF, h.delta_le, fun x hx i m hs hw y hy j hc hd => ?_,
-    fun x hx i B hs hw y hy j hc hd => ?_, fun x hx i B hs hw y hy j hc hd hanc => ?_,
-    fun x hx i a hs hw y hy j hc hd => ?_⟩
-  · obtain ⟨hid, hs⟩ := (upTo_sendOrAdmitAt hmono).mp hs
-    obtain ⟨hjd, hc⟩ := (upTo_isCall _).mp hc
-    rw [upTo_deadline hmono hjd] at hd
-    obtain ⟨k, hkj, hk0, hk, hkd⟩ := h.message x i m (anti hid hx) hs hw y j (anti hjd hy) hc hd
-    have hkd' : tr.time k ≤ d := (hmono hkj).trans hjd
-    exact ⟨k, hkj, hk0, (upTo_processMsgAt _).mpr ⟨hkd', hk⟩, by rwa [upTo_deadline hmono hkd']⟩
-  · have hid : tr.time i ≤ d := by
-      rcases hs with hs | hs
-      exacts [((upTo_acceptAt _).mp hs).1, ((upTo_ownBlockAt _).mp hs).1]
-    have hs' : tr.AcceptAt x i B ∨ tr.OwnBlockAt x i B := by
-      rcases hs with hs | hs
-      exacts [Or.inl ((upTo_acceptAt _).mp hs).2, Or.inr ((upTo_ownBlockAt _).mp hs).2]
-    obtain ⟨hjd, hc⟩ := (upTo_isCall _).mp hc
-    rw [upTo_deadline hmono hjd] at hd
-    obtain ⟨k, hkj, hk0, hk, hkd⟩ := h.block x i B (anti hid hx) hs' hw y j (anti hjd hy) hc hd
-    have hkd' : tr.time k ≤ d := (hmono hkj).trans hjd
-    exact ⟨k, hkj, hk0, (upTo_blockCallAt _).mpr ⟨hkd', hk⟩, by rwa [upTo_deadline hmono hkd']⟩
-  · obtain ⟨hid, hs⟩ := (upTo_acceptAt _).mp hs
-    obtain ⟨hjd, hc⟩ := (upTo_isCall _).mp hc
-    rw [upTo_deadline hmono hjd] at hd
-    rw [upTo_state_of_le hmono hjd] at hanc
-    obtain ⟨k, hkj, hk, hkd⟩ := h.relay x i B (anti hid hx) hs hw y j (anti hjd hy) hc hd
-      (Anc.mono (honestBlocks_upTo_subset hmono hd0) hanc)
-    have hkd' : tr.time k ≤ d := (hmono hkj).trans hjd
-    exact ⟨k, hkj, (upTo_acceptAt _).mpr ⟨hkd', hk⟩, by rwa [upTo_deadline hmono hkd']⟩
-  · obtain ⟨hid, hs⟩ := (upTo_sendOrAdmitAttAt hmono).mp hs
-    obtain ⟨hjd, hc⟩ := (upTo_isCall _).mp hc
-    rw [upTo_deadline hmono hjd] at hd
-    obtain ⟨k, hkj, hk, hkd⟩ := h.attestation x i a (anti hid hx) hs hw
-      (fun _ _ _ _ h0 => (h0 rfl).elim) y j (anti hjd hy) hc hd
-    have hkd' : tr.time k ≤ d := (hmono hkj).trans hjd
-    exact ⟨k, hkj, (upTo_processAttAt _).mpr ⟨hkd', hk⟩, by rwa [upTo_deadline hmono hkd']⟩
 
 end RunTrace
 

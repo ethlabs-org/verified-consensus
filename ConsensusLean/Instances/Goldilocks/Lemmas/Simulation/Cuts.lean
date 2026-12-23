@@ -142,23 +142,6 @@ theorem exists_event_of_getElem? {k : Nat} {r : CutRec (S.params (pubOf E) hn)}
     allCuts_getElem? S rho hn k (List.getElem?_eq_some_iff.mp hr).1
   exact ⟨i, rho.events[i], List.getElem?_eq_getElem hi, h1, h2, h3 ▸ hr⟩
 
-/-- An own admission at `ev`'s time: `ev` is a tick, and the cut is an `.attestation` cut of the
-node `w` of a tick event `j ≤ i` at the same time, under an id `Nat.pair j s` with `1 ≤ s`. (A
-cut of the actual trace's event `i` that is an own admission has `j = i` and `w = ev.node`:
-`mem_eventCuts`.) -/
-def OwnAdmitCut (i : Nat) (ev : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object)
-    (r : CutRec (S.params (pubOf E) hn)) : Prop :=
-  (∃ v, ev = .tick v ev.time) ∧ (∃ a, r.label = .fg (.attestation a)) ∧
-    ∃ j ≤ i, ∃ w : V, rho.events[j]? = some (.tick w ev.time) ∧ r.node = rho.ownKey w ∧
-      ∃ s, 1 ≤ s ∧ r.event = Nat.pair j s
-
-omit [DecidableEq V] in
-/-- An own admission cut is an `.attestation` cut. -/
-theorem OwnAdmitCut.label {i : Nat}
-    {ev : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
-    {r : CutRec (S.params (pubOf E) hn)} (h : OwnAdmitCut S rho hn i ev r) :
-    ∃ a, r.label = .fg (.attestation a) := h.2.1
-
 /-- A cut of engine event `i` is at the event's time and node (its own key), under an event id
 `Nat.pair i s` (a tick's own admissions included). -/
 theorem mem_eventCuts {i : Nat}
@@ -170,24 +153,6 @@ theorem mem_eventCuts {i : Nat}
   obtain ⟨hqt, hqn, s, hs⟩ := NodeAsChainShape.CanonicalTrace.eventCut_origin
     (traceEncoding S hn) rho he hq
   exact ⟨ht.trans hqt, hn'.trans hqn, s, hid.trans hs⟩
-
-/-- A cut at position `0` of engine event `i` starts a group whose handler is of the engine
-event's phase: if its label is the first cut of the handler of `e` (at any state), `e` has the
-phase of the engine event. -/
-theorem phase_of_pos_zero {i : Nat}
-    {ev : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
-    (he : rho.events[i]? = some ev) {r : CutRec (S.params (pubOf E) hn)}
-    (hr : r ∈ eventCuts S rho hn i) (h0 : r.pos = 0)
-    {dg : Digest (List (FG.Att (Fintype.card V))) (Payload (Fintype.card V))}
-    {y : Fin (Fintype.card V)} {st : NodeState (goldilocksNode (S.params (pubOf E) hn))}
-    {t : Time} {e : Event (goldilocksNode (S.params (pubOf E) hn))}
-    {cs : List (Cut (goldilocksNode (S.params (pubOf E) hn)))}
-    {proposer : Nat → Fin (Fintype.card V)}
-    (hcs : (exec proposer dg y st t e).2 = r.label :: cs) :
-    e.phase = ev.phase ∨ ((∃ v t, ev = .tick v t) ∧ e.phase = 2) := by
-  obtain ⟨q, hq, hpos, hlabel, _⟩ := eventCuts_source S rho hn i hr
-  exact NodeAsChainShape.CanonicalTrace.phase_of_pos_zero (traceEncoding S hn) rho he hq
-    (hpos ▸ h0) (hlabel ▸ hcs)
 
 /-- An `ac_restart` cut is a cut of an engine restart. -/
 theorem restart_of_mem_eventCuts {i : Nat}

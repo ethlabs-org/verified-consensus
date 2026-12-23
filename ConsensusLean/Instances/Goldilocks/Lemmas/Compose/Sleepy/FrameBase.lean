@@ -34,11 +34,6 @@ theorem projFG_localRun {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   fg_projection_from (fun y _ => requirements_from sp (hrun.vstart y)) hrun.genesis_root_ok
     hrun.toLocalRun hnc
 
-theorem store_eq {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) (i : Nat) :
-    tr.projFG.store y i = (tr.state y i).fg :=
-  FrameGeometry.store_eq hrun.toLocalRun hy i
-
 /-- The tree of an honest node is among the honest blocks. -/
 theorem fg_tree_subset_honest {y : Fin sp.n} (hy : y ∈ H) (i : Nat) :
     (tr.state y i).fg.tree ⊆ tr.HonestBlocks H :=
@@ -62,19 +57,6 @@ theorem honest_held_height {ini} (hrun : GoldilocksRun proposer dg H tr ini)
       (((tr.state y i).fg.σ W.root).h = ((tr.state y i).fg.σ A.root).h →
         ((tr.state y i).fg.σ W.root).Th = ((tr.state y i).fg.σ A.root).Th) :=
   FrameGeometry.honest_held_height hrun.toLocalRun hy h
-
-/-- An honest attestation on the chain of a held block was signed by its signer before the node
-accepted the block, before the cut. -/
-theorem honest_row_signed_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {X : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hX : X ∈ (tr.state y i).fg.tree) {a : FG.Att sp.n} (ha : a ∈ X.fgPayload) (hav : a.val ∈ H) :
-    ∃ m < i, tr.AcceptAt y m X ∧ ∃ k < m, tr.SignAt a.val k a := by
-  rw [← store_eq hrun hy i] at hX
-  rcases Store.tree_accepted (projFG_localRun hrun hnc) hy hX with rfl | ⟨m, hm, hA⟩
-  · simp [Params.genesisBlock] at ha
-  · exact ⟨m, hm, projFG_callAt.1 hA,
-      hrun.att_unforgeable y hy m a (Or.inr ⟨X, ⟨true, projFG_callAt.1 hA⟩, ha⟩) hav⟩
 
 end Consensus.Goldilocks.Compose
 

@@ -188,7 +188,7 @@ theorem storeAnc_of_held_anc (hcoh : Goldilocks.Coherent (HeldBlocks r))
 
 /-- **`P`'s line is FG-viable at a cast store** (`fg_line_viable_step`, FGLine.lean, at a
 reachable store `st` below the next cut store of a node honest there): honest attestations in
-`st`'s blocks were released before event `j` (`held_att_released_before`), so honest targets on
+`st`'s blocks were released before event `j` (AttReleasedBefore.lean), so honest targets on
 `P`'s line before cut `j` suffice (`ProtocolBlocks.mem_viableTree_of_line`). -/
 theorem castLine_viable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)

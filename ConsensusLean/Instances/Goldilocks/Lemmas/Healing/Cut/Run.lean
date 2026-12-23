@@ -19,7 +19,7 @@ and processed attestations (`fg_step`; it is a reachable FG state, `Compose.fg_r
 the time of its tick and before its `fg_attest` are the acceptance of its own proposal, whose
 attestations come from its pool at the start of the tick (restarts, the only earlier groups at
 that time, make no FG cut: `Compose.before_tick`). So every honest attestation on a block that
-a node holds at its `fg_attest` cut was signed at an earlier time (`signed_before_attest`). -/
+a node holds at its `fg_attest` cut was signed at an earlier time. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -28,8 +28,6 @@ open Node
 variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
   {proposer : Nat → Fin P.n} {H : Set (Fin P.n)} {sg : A.Msg → Fin P.n}
   {tr : RunTrace A} {ini : Fin P.n → A.State} {y : Fin P.n}
-
-/-! ## Traces -/
 
 /-! ## The FG state of an honest node -/
 
@@ -123,70 +121,6 @@ theorem pool_processed (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
       rcases (Store.onAttestation_fields _ b).2.2 a ha with ha | rfl
       · exact lift ha
       · exact ⟨m, by omega, Or.inl hb⟩
-
-/-! ## The tick order at an `fg_attest` cut -/
-
-/-- Only a tick makes an `fg_attest` cut. -/
-private theorem eq_tick_of_attest_mem {st : NodeState A} {t : Time} {e : Event A} {C : A.Blk}
-    {s : Option (FG.Att P.n)} (h : Cut.fg (.attest C s) ∈ (exec proposer dg y st t e).2) :
-    ∃ x fgDue, e = .tick x fgDue := by
-  exact Compose.event_of_mem_exec proposer dg y st t e h
-
-/-- An `fg_attest` cut lies in a tick, after the earlier cuts of that tick. -/
-private theorem tick_of_attest (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) {k : Nat}
-    {C : A.Blk}
-    {s : Option (FG.Att P.n)} (hc : tr.CallAt y k (.fg (.attest C s))) :
-    ∃ j₀ ≤ k, ∃ x fgDue, tr.GroupAt proposer dg y j₀ (tr.time k) (.tick x fgDue) ∧
-      ∀ i, j₀ ≤ i → i ≤ k →
-        ∃ c ∈ (onTick proposer dg y (tr.state y j₀) (tr.time k) x fgDue).2,
-          tr.label i = some c := by
-  obtain ⟨j₀, e, hg, hjk, hkj⟩ := h.grouped y hy k _ hc
-  have hl : ∀ i, j₀ ≤ i → i ≤ k →
-      ∃ c ∈ (exec proposer dg y (tr.state y j₀) (tr.time k) e).2, tr.label i = some c := by
-    intro i hi hik
-    have hk := (hg.2.1 (i - j₀) (by omega)).2.2.2.2
-    rw [Nat.add_sub_cancel' hi] at hk
-    exact ⟨_, List.getElem_mem _, hk⟩
-  obtain ⟨c, hcm, hck⟩ := hl k hjk le_rfl
-  rw [hc.2] at hck
-  cases hck
-  obtain ⟨x, fgDue, rfl⟩ := eq_tick_of_attest_mem hcm
-  exact ⟨j₀, hjk, x, fgDue, hg, hl⟩
-
-/-- **The honest attestations on a block held at an `fg_attest` cut were signed before its
-time.** -/
-theorem signed_before_attest (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
-    {k : Nat} {C : A.Blk}
-    {s : Option (FG.Att P.n)} (hc : tr.CallAt y k (.fg (.attest C s))) {Y : A.Blk}
-    (hY : Y ∈ (tr.state y k).fg.tree) {a : FG.Att P.n} (ha : a ∈ Y.fgPayload) (haH : a.val ∈ H) :
-    ∃ j, tr.SignAt a.val j a ∧ tr.time j < tr.time k := by
-  rcases Compose.tree_cases h hy hY with rfl | ⟨i, hik, hA⟩
-  · cases ha
-  obtain ⟨j, hji, hj⟩ := h.att_unforgeable y hy i a (Or.inr ⟨Y, ⟨true, hA⟩, ha⟩) haH
-  by_cases hlt : tr.time i < tr.time k
-  · exact ⟨j, hj, lt_of_le_of_lt (h.time_mono hji.le) hlt⟩
-  have hti : tr.time i = tr.time k := le_antisymm (h.time_mono hik.le) (not_lt.1 hlt)
-  obtain ⟨j₀, hj₀k, x, fgDue, ht, hl⟩ := tick_of_attest h hy hc
-  have nfg : ∀ m < j₀, ∀ ℓ, tr.CallAt y m (.fg ℓ) → tr.time m = tr.time k → False :=
-    fun m hm ℓ hcm htm => by
-      obtain ⟨ℓ', he, -⟩ := Compose.before_tick h hy ⟨x, fgDue, ht⟩ hcm hm htm
-      cases he
-  rcases lt_or_ge i j₀ with hij₀ | hij₀
-  · exact (nfg i hij₀ _ hA hti).elim
-  obtain ⟨c, hcm, hci⟩ := hl i hij₀ hik.le
-  rw [hA.2] at hci
-  cases hci
-  obtain ⟨m, hmj₀, hm⟩ := pool_processed h hy
-    (Compose.onTick_block_payload proposer dg y _ _ _ _ hcm a ha)
-  obtain ⟨j', hj'm, hj'⟩ := h.att_unforgeable y hy m a
-    (hm.imp_right fun ⟨B, hB, haB⟩ => ⟨B, ⟨true, hB⟩, haB⟩) haH
-  -- `a` was in the pool at the start of the tick, so processed and signed before it
-  have htm : tr.time m < tr.time k := by
-    refine lt_of_le_of_ne (h.time_mono (by omega)) fun htm => ?_
-    rcases hm with hm | ⟨B, hB, -⟩
-    · exact nfg m hmj₀ _ hm htm
-    · exact nfg m hmj₀ _ hB htm
-  exact ⟨j', hj', lt_of_le_of_lt (h.time_mono hj'm.le) htm⟩
 
 end Consensus.Goldilocks.Healing
 

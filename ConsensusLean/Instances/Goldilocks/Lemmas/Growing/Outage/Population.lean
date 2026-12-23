@@ -30,98 +30,10 @@ def outageHolders (p : EnvPoint (Fin sp.n)) (c z : Time) : Set (Fin sp.n) :=
 def outageOpponents (p : EnvPoint (Fin sp.n)) (η c z : Time) : Set (Fin sp.n) :=
   ProtocolBlocks.outageOpponents p η c z
 
-theorem mem_outageHolders {c z : Time} {x : Fin sp.n} :
-    x ∈ outageHolders p c z ↔ x ∈ (p.retain z).readyAt c z :=
-  ProtocolBlocks.mem_outageHolders
-
-theorem mem_outageOpponents {η c z : Time} {x : Fin sp.n} :
-    x ∈ outageOpponents p η c z ↔
-      x ∈ (p.retain z).awakeIn (max 0 (z - η)) z \ (p.retain z).readyAt c z :=
-  ProtocolBlocks.mem_outageOpponents
-
 section Keyed
 
 variable {V : Type} [Fintype V] [DecidableEq V] (q : EnvPoint V) (key : Fin sp.n ≃ V)
   {H : Time → Set (Fin sp.n)}
-
-omit [DecidableEq V] in
-/-- The keys of the validators ready at `z` on the view retained through `z` are honest at `z`,
-for any point and key bijection. -/
-theorem keyed_holders_subset {c z : Time} (hH : ∀ x, key x ∉ q.faultyAt z → x ∈ H z) :
-    key ⁻¹' ↑((q.retain z).readyAt c z) ⊆ H z := by
-  classical
-  intro x hx
-  exact hH x (Finset.mem_filter.mp hx).2.1
-
-/-- The keys of the other validators awake in the retained look-back window are honest at `z`. -/
-theorem keyed_opponents_subset {η c z : Time} (hH : ∀ x, key x ∉ q.faultyAt z → x ∈ H z) :
-    key ⁻¹' ↑((q.retain z).awakeIn (max 0 (z - η)) z \ (q.retain z).readyAt c z) ⊆ H z := by
-  classical
-  intro x hx
-  obtain ⟨_, u, _, _, hh, _⟩ := Finset.mem_filter.mp (Finset.mem_sdiff.mp hx).1
-  exact hH x hh
-
-theorem keyed_holders_disjoint {η c z : Time} :
-    Disjoint (key ⁻¹' ↑((q.retain z).readyAt c z))
-      (key ⁻¹' ↑((q.retain z).awakeIn (max 0 (z - η)) z \ (q.retain z).readyAt c z)) :=
-  Set.disjoint_left.2 fun _ h₁ h₂ => (Finset.mem_sdiff.mp h₂).2 h₁
-
-open Classical in
-/-- A key honest at `z` and awake in the look-back window is a holder or an opponent. -/
-theorem keyed_classify {η c z a : Time} (ha : max 0 (z - η) ≤ a) {x : Fin sp.n} {t : Time}
-    (hat : a ≤ t) (htz : t ≤ z) (hx : key x ∉ q.faultyAt z)
-    (haw : q.env.awake (key x) t = true) :
-    x ∈ key ⁻¹' ↑((q.retain z).readyAt c z) ∪
-      key ⁻¹' ↑((q.retain z).awakeIn (max 0 (z - η)) z \ (q.retain z).readyAt c z) := by
-  by_cases hr : key x ∈ (q.retain z).readyAt c z
-  · exact Or.inl hr
-  · exact Or.inr (Finset.mem_sdiff.mpr ⟨Finset.mem_filter.mpr
-      ⟨Finset.mem_univ _, t, ha.trans hat, htz, hx, haw⟩, hr⟩)
-
-omit [DecidableEq V] in
-/-- A holder is awake throughout the catch-up window before `z`. -/
-theorem keyed_holder_awake {c z a : Time} (ha : max 0 (z - c - 1) ≤ a) {x : Fin sp.n}
-    (hx : x ∈ key ⁻¹' ↑((q.retain z).readyAt c z)) {t : Time} (hat : a ≤ t) (htz : t ≤ z) :
-    q.env.awake (key x) t = true := by
-  classical
-  exact (Finset.mem_filter.mp hx).2.2 t (ha.trans hat) htz
-
-/-- A shifted count at the window end reads the selection at its specified earlier time, through
-the key bijection: fewer selected keys are dishonest at `z` or opponents than holders. -/
-theorem keyed_opponents_lt_at {cm : Time → Finset V} {η c L z : Time}
-    (hH : ∀ x, x ∈ H z ↔ key x ∉ q.faultyAt z) (hη : 0 < η) (hL : 0 ≤ L)
-    (hz : 0 ≤ z) (hzh : z ≤ q.horizon)
-    (hc : ∀ δ, 0 ≤ δ → δ ≤ η →
-      q.CommitteeSleepyOn (fun t => cm (max 0 (t - δ))) (1 / 2) η c L 0 q.horizon)
-    {t : Time} (hne : (cm t).Nonempty)
-    (ha : max 0 (z - η) ≤ t) (htz : t ≤ z) :
-    (key ⁻¹' ↑(cm t) ∩ ((H z)ᶜ ∪
-      key ⁻¹' ↑((q.retain z).awakeIn (max 0 (z - η)) z \ (q.retain z).readyAt c z))).ncard <
-      (key ⁻¹' ↑(cm t) ∩ key ⁻¹' ↑((q.retain z).readyAt c z)).ncard := by
-  classical
-  have ht0 := (le_max_left 0 (z - η)).trans ha
-  have hsel : max 0 (z - (z - t)) = t := by
-    rw [sub_sub_cancel, max_eq_right ht0]
-  have hcnt := hc (z - t) (sub_nonneg.mpr htz)
-    (by have := (le_max_right 0 (z - η)).trans ha; linarith) z hz hzh
-    (by simpa only [hsel] using hne)
-  dsimp only at hcnt
-  rw [ite_eq_right (not_le.mpr hη), hsel] at hcnt
-  have h := EnvPoint.opponents_inter_lt_of_retain (p := q)
-    (η := η) (c := c) (t := z) (d := z) (e := q.lookAhead L z) (cm t)
-    (le_min (by linarith) hzh) hcnt
-  have hf : (H z)ᶜ = key ⁻¹' ↑(q.faultyAt z) := by
-    ext x
-    simp only [Set.mem_compl_iff, Set.mem_preimage, Finset.mem_coe, hH x, not_not]
-  rw [hf, ← Set.preimage_union, ← Set.preimage_inter, ← Set.preimage_inter,
-    Set.ncard_preimage_of_injective_subset_range key.injective (by simp [key.surjective.range_eq]),
-    Set.ncard_preimage_of_injective_subset_range key.injective (by simp [key.surjective.range_eq])]
-  change ((↑(cm t) : Set V) ∩
-    (↑(q.faultyAt z) ∪ ↑((q.retain z).awakeIn (max 0 (z - η)) z \
-      (q.retain z).readyAt c z))).ncard <
-    ((↑(cm t) : Set V) ∩ ↑((q.retain z).readyAt c z)).ncard
-  simpa only [← Finset.coe_union, ← Finset.coe_inter, Set.ncard_coe_finset,
-    Finset.inter_comm, Finset.union_comm, EnvPoint.retain] using h
 
 end Keyed
 

@@ -5,7 +5,12 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.FGProjection
 
 public section
 
-/-! # The ePBS AC contract and shared composition results -/
+/-! # The ePBS available chain meets the shared interface
+
+`requirements_epbsAC` proves `ACInterface.Requirements` for the ePBS chain, so the results of
+`ProtocolBlocks` for any available chain hold for it. No headline theorem uses this. It is kept on
+purpose, with `Proofs/HeadViability`: together they show that a second protocol meets the shared
+interface, and `docs/new-protocol.md` gives this folder as the example to follow. -/
 
 namespace Consensus.EpbsGoldilocks
 

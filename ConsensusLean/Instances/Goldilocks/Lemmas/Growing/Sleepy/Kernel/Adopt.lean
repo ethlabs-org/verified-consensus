@@ -136,53 +136,5 @@ theorem update_adopts_confirmation_at {sp : ACParams} {H : Time → Set (Fin sp.
     exact ⟨R, hR, hRr.trans hrec.symm, hPD.trans (Anc.mono hHB hDR)⟩
   · exact ⟨D, hDt, hrec.symm, hPD⟩
 
-/-- Resolved support from more honest voters than faulty committee members makes
-an update extend `P`. Execution adapters supply only the cut-local vote evidence;
-the majority, deepest-result and record-update argument is shared. -/
-theorem update_adopts_extended_at {sp : ACParams} {H : Time → Set (Fin sp.n)}
-    {tr : GoldilocksTrace sp} {law : OnBlockLaw sp.toParams (Payload sp.n)}
-    {labels : RunTrace.EventLabels (goldilocksNode sp)} {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-    {ini : Fin sp.n → (goldilocksNode sp).State} {b : Time}
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    (hU : Coherent (tr.HonestBlocksAt H)) (store : Generic.HeldStoreGeometry b tr H)
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {i s : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} (hy : y ∈ H (tr.time i))
-    (hu : AC.UpdateAt tr.projAC y i s ℓ) (hb : tr.time i ≤ b)
-    {K : AC.CommitteeDict sp.n}
-    (hFc : Compatible (tr.HonestBlocksAt H) P (tr.state y i).fg.F)
-    (hcount : (K.committee s ∩ (H (tr.time i))ᶜ).ncard <
-      (VotersAt tr H s (tr.time i)).ncard)
-    (hvot : AC.voters {v | v ∈ (tr.state y i).ac.pool s} ⊆
-      VotersAt tr H s (tr.time i) ∪ (K.committee s ∩ (H (tr.time i))ᶜ))
-    (hbatch : ∀ x ∈ VotersAt tr H s (tr.time i),
-      ∃ v ∈ (tr.state y i).ac.pool s, v.val = x ∧ v.slot = s ∧
-        AC.resolutionTime (tr.state y i).ac ℓ.frame v <
-          AC.ETime.of (sp.ts s + 2 * sp.Δ) ∧
-        ∃ Hd ∈ ℓ.frame.tree, Hd.root = v.head ∧ Anc (tr.HonestBlocksAt H) P Hd)
-    (hone : ∀ x ∈ VotersAt tr H s (tr.time i),
-      ∀ v ∈ (tr.state y i).ac.pool s, ∀ w ∈ (tr.state y i).ac.pool s,
-        v.val = x → w.val = x → v = w)
-    (hnv : ∀ C, AC.getConfirmation sp (tr.state y i).ac ℓ.frame s = some C →
-      ¬ AC.conflictsWithLock sp (tr.state y i).ac.locks ℓ.frame (tr.time i) C) :
-    Anc (tr.HonestBlocksAt H) P (tr.state y (i + 1)).fg.F ∨
-      ∃ E ∈ ℓ.frame.tree, E.root = (tr.state y (i + 1)).ac.latestConfirmed ∧
-        Anc (tr.HonestBlocksAt H) P E := by
-  rcases hFc with hPF | hFP
-  · left
-    obtain ⟨c, hc, hcl⟩ := Option.bind_eq_some_iff.1 hu.1.2
-    obtain rfl : c = .ac ℓ := by
-      cases c with
-      | ac ℓ' => cases hcl; rfl
-      | fg _ => cases hcl
-    obtain ⟨-, -, hfg, -⟩ := run.cutLaw y i (.ac ℓ) ⟨hu.1.1, hc⟩ hy
-    have hpost : tr.state y (i + 1) = tr.post i := by
-      rw [Trace.state, ite_eq_left ⟨hu.1.1, by rw [hc]; exact Option.some_ne_none _⟩]
-    rw [hpost, hfg]
-    exact hPF
-  obtain ⟨D, hC, hPD⟩ :=
-    update_confirms_extended_at run hU store hy hu hb hFP hcount hvot hbatch hone
-  exact Or.inr (update_adopts_confirmation_at run hy hu hC (hnv D hC) hPD)
-
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 end

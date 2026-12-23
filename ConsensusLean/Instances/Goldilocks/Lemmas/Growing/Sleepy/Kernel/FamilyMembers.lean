@@ -40,16 +40,6 @@ theorem healed_below_origin_at
   exact ⟨D, CV, hfl,
     (AC.anc_viableAncestor ell.frame D).mono (frameIn_at run acRun hx hcall).2⟩
 
-theorem healed_mem
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
-    {g b : Time} {rL rO s : Nat} {C : (goldilocksNode sp).Blk}
-    (hC : HealedOrigin tr H g rL rO C s b) : C ∈ tr.HonestBlocksAt H := by
-  obtain ⟨O, hO, hCO⟩ := healed_below_origin_at run acRun hC
-  by_cases h : C = O
-  · exact h ▸ originWithin_mem run hO
-  · exact (Anc.mem hCO h).1
-
 theorem healed_compatible_of_origins
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)

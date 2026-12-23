@@ -16,7 +16,7 @@ It excludes mixed contest(h)/gap(h+1) windows and top contest windows with varyi
 `J`, while admitting same-maximum, common-`J` clean/contest toggles. Leaf 8's
 remaining-round bound is weaker in the two contest rows: 1 becomes 2 at the
 snapshot height, and 0 becomes 1 one height above it. Four keys suffice for the
-new arithmetic; the existing five-key `resetSlots` budget stays unchanged.
+new arithmetic.
 The heal margin follows the four-attempt real-time reset bound (§"Contract numbers").
 
 The reason is that constant floor and clean-root kind alone do not keep a

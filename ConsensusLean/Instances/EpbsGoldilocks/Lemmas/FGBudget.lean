@@ -55,13 +55,6 @@ theorem fgShareBudget_unit (F : Finset α) :
       F.card < 2 * ((2 * Fintype.card α + 2) / 3) - Fintype.card α := by
   rw [fgShareBudget_iff, sum_one, sum_one, Finset.card_univ]
 
-theorem FGMeetBudget.mono (h : FGMeetBudget w F) (hs : F' ⊆ F) : FGMeetBudget w F' :=
-  fgMeetBudget_iff.mpr (lt_of_le_of_lt (Finset.sum_le_sum_of_subset hs) (fgMeetBudget_iff.mp h))
-
-theorem FGShareBudget.mono (h : FGShareBudget w F) (hs : F' ⊆ F) : FGShareBudget w F' :=
-  fgShareBudget_iff.mpr
-    (lt_of_le_of_lt (Finset.sum_le_sum_of_subset hs) (fgShareBudget_iff.mp h))
-
 /-- The share budget is the stronger one. -/
 theorem FGShareBudget.meet (h : FGShareBudget w F) : FGMeetBudget w F := by
   have := fgShareBudget_iff.mp h

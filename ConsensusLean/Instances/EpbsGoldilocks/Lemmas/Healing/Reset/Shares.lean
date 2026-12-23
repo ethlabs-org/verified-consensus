@@ -534,16 +534,6 @@ private theorem one_sign_of_high (hbd : ResetBound r g h b) (hv : (epbsSystem ep
   exact hbd.one_sign_of_held hv hi hib (fun hf => hy (r.2.faultyAt_mono (le_max_right _ _) hf)) hB
     (by rw [hBh]; omega)
 
-/-- **Before the reset, a share by a signer honest at the reset cut and at the signing is at most
-`h`.** -/
-theorem signed_le_before_reset (hbd : ResetBound r g h b) {a : Time} (hr : IsResetAt r g h a)
-    (hv : (epbsSystem ep V).Valid r) {y i att} (hib : evtTime r i ≤ b)
-    (hy : r.2.point.HonestAt y (max (resetCut r g) (evtTime r i)))
-    (hs : SignAt r y i att) (ht : evtTime r i < a) : att.h ≤ h := by
-  by_contra! hh
-  obtain ⟨v, j, row, hvj, hj, he, hjt⟩ := hbd.one_sign_of_high hv hib hy hs hh
-  exact (not_le_of_gt (hjt.trans_lt ht)) (hr.first v j row hvj hj he)
-
 end ResetBound
 
 /-- Take the first event with a height-`H+1` signature, including when several signatures
@@ -686,53 +676,6 @@ theorem ResetBound.cut_lt_reset {b : Time} (hbd : ResetBound r g h b) {a : Time}
   by_contra! hle
   have := hbd.signed_le (fun hf => hy (r.2.faultyAt_mono (le_max_left _ _) hf)) hs (hka ▸ hle)
   omega
-
-open Goldilocks in
-/-- **A chain before a call that left a height above `h` has a row signed at or after the reset.**
-The signer was honest when it signed. -/
-theorem ResetBound.crossing_signed_after_reset {b : Time} (hbd : ResetBound r g h b) {a : Time}
-    (hr : IsResetAt r g h a) (hv : (epbsSystem ep V).Valid r) {y i p X k}
-    (hi : i < r.2.events.length) (hib : evtTime r i ≤ b)
-    (hy : r.2.point.HonestAt y (evtTime r i)) (hX : X ∈ (fgBeforeCall r y i p).tree)
-    (hk : h < k) (hcross : k < ((fgBeforeCall r y i p).σ X.root).h) :
-    ∃ B, (fgBeforeCall r y i p).Anc B X ∧ ∃ row ∈ B.fgPayload, row.h = k ∧
-      ∃ j ≤ i, SignAt r (r.2.key row.val) j row ∧
-        r.2.point.HonestAt (r.2.key row.val) (evtTime r j) ∧ a ≤ evtTime r j := by
-  have hR := reachable_fgBeforeCall (r := r) y i p
-  have hR' := reachable_atCut (r := r) y (i + 1)
-  have hsub := (fgBeforeCall_tree_bounds (r := r) y i p).2
-  have hcoh := (Store.accepted_tree _ _ _ _ hR').2.1
-  obtain ⟨B, -, hBX, row, hrow, hrh, j, hj, hs, hsH, hjc⟩ :=
-    hbd.crossing_row hv hi hib hy (hsub hX) hk
-      (by rwa [← ProtocolBlocks.σ_eq_of_mem hR hR' hcoh.1 hsub (fun _ h => h) hX (hsub hX)])
-  refine ⟨B, ProtocolBlocks.anc_of_anc_universe hR hcoh hsub hBX hX, row, hrow, hrh, j, hj, hs,
-    hsH, ?_⟩
-  by_contra! hja
-  have := hbd.signed_le_before_reset hr hv ((evtTime_mono hv hj hi).trans hib)
-    (by rwa [max_eq_right hjc.le]) hs hja
-  omega
-
-open Goldilocks FGProjection.RunCuts in
-/-- A carried high row backed by a horizon-honest signer has an actual signing
-event at or after the reset, even when its carrier arrives much later. -/
-theorem high_carried_row_signed_after_reset (hbd : ResetBound r g h r.2.horizon) {a : Time}
-    (hr : IsResetAt r g h a) (hv : (epbsSystem ep V).Valid r)
-    (hcut : resetCut r g ≤ r.2.horizon) {y i B row} (hi : i < r.2.events.length)
-    (hB : B ∈ (Reads.atCut r y (i + 1)).node.fg.tree) (hrow : row ∈ B.fgPayload)
-    (hh : r.2.point.HonestAt (r.2.key row.val) r.2.horizon) (hhigh : h < row.h) :
-    ∃ k ≤ i, SignAt r (r.2.key row.val) k row ∧ a ≤ evtTime r k := by
-  obtain ⟨k, hk, t, o, hsend, hrel, hmsg⟩ := signed_release_of_held_row hv hB hrow hh
-  have hs := signAt_of_release hsend hrel hmsg
-  have htime : evtTime r k = evTime r.2 k := by
-    have he := List.getElem?_eq_getElem (hk.trans_lt hi)
-    rw [evTime_of he]
-    simp only [evtTime, Model.Run.cutTime, he]
-  have hhonest : r.2.point.HonestAt (r.2.key row.val) (max (resetCut r g) (evtTime r k)) :=
-    fun hf => hh (r.2.faultyAt_mono (max_le hcut (htime.symm ▸ evTime_le_horizon r.2 hv k)) hf)
-  refine ⟨k, hk, hs, ?_⟩
-  by_contra! hka
-  exact (not_le_of_gt hhigh) (hbd.signed_le_before_reset hr hv
-    (htime.symm ▸ evTime_le_horizon r.2 hv k) hhonest hs hka)
 
 end Consensus.EpbsGoldilocks
 

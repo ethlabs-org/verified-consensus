@@ -255,7 +255,6 @@ theorem not_proposes (proposer : Nat → Fin (Fintype.card V))
     ¬ Proposes (P := (S.params (pubOf E) hn).toParams) proposer self t :=
   fun hp => h _ hp.1 hp.2.1
 
-
 /-! ## The selection of a valid run -/
 
 omit [DecidableEq V] in
@@ -391,7 +390,6 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
       exact hp (heq.symm.trans hself.symm)
     simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
       .proposer s from rfl, hmem, ↓reduceIte]
-
 
 /-! ## The node state across a tick -/
 
@@ -723,12 +721,6 @@ theorem tick_node_eq (v : V) (nd : Model.Node (Model.protoOf (compiled (goldiloc
   rw [tick_of_awake S rho v nd t hw, gossip_node_eq, duties_eq S t ht, runDuties_fst_append, hpoll,
     hinit, hpoll]
   rfl
-
-/-- The AC-tick step is the AC's tick. -/
-theorem tickStep_acTick (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (self : Fin sp.n)
-    (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat) :
-    (Node.tickStep proposer dg self st t x .acTick).1 = (Node.acCall self st t .tick).1 := rfl
 
 /-- The proposal step of a key that does not propose at `t` keeps the node state. -/
 theorem tickStep_proposal_not (proposer : Nat → Fin sp.n)

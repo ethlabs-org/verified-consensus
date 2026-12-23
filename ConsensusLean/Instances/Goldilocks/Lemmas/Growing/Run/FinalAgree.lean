@@ -10,8 +10,7 @@ public section
 /-! # Honest nodes agree on what is final while certificates agree
 
 For any quorum rule. `final_compatible_of`: the finalized chains of two stores are prefixes of one
-another, if a finality count on one never disagrees with a crossing on the other.
-`CertsAgree.final_compatible`: so it is for two nodes that are honest at times up to `b`. -/
+another, if a finality count on one never disagrees with a crossing on the other. -/
 
 namespace Consensus.Goldilocks
 open Store
@@ -95,28 +94,6 @@ theorem final_compatible_of {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hR : 
   rcases le_total (st.σ X.root).hF (st'.σ W.root).hF with hle | hle
   · exact key hR hR' hsub hsub' h hX hXF hW hWF hle
   · exact (key hR' hR hsub' hsub h' hW hWF hX hXF hle).symm
-
-/-- **Finalized chains agree** at two nodes, each honest at a time up to `b`. -/
-theorem CertsAgree.final_compatible {A : NodeAC P} {H : Time → Set (Fin P.n)} {tr : RunTrace A}
-    {b : Time} (h : CertsAgree tr H b) {U : Set A.Blk}
-    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
-    {y z : Fin P.n} {i k : Nat} {t u : Time} (ht : 0 ≤ t) (htb : t ≤ b)
-    (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) (hu : 0 ≤ u) (hub : u ≤ b)
-    (hk : ∀ q < k, tr.time q ≤ u) (hz : z ∈ H u) :
-    Consensus.Compatible ((tr.state y i).fg.σ (tr.state y i).fg.F.root).chain
-      ((tr.state z k).fg.σ (tr.state z k).fg.F.root).chain := by
-  have reach : ∀ {y : Fin P.n} {i : Nat} {t : Time}, 0 ≤ t → (∀ q < i, tr.time q ≤ t) → y ∈ H t →
-      (tr.state y i).fg.Reachable A.genesisPayload ∧ (tr.state y i).fg.tree ⊆ U := by
-    intro y i t ht hi hy
-    rw [← RunTrace.storesFG_iff.1 hst y i t ht hi hy]
-    refine ⟨?_, hr.tree_subset y i t ht hi hy⟩
-    have h := Store.store_reachable_of_exec (hr.exec_upTo ht) hy i
-    rwa [FGTrace.store, Trace.upTo_state tr.projFG y hi] at h
-  obtain ⟨R, sub⟩ := reach ht hi hy
-  obtain ⟨R', sub'⟩ := reach hu hk hz
-  exact final_compatible_of hr.coherent R R' sub sub'
-    (fun hX hW => h.final ⟨t, ht, htb, hi, hy, hX⟩ ⟨u, hu, hub, hk, hz, hW⟩)
-    (fun hX hW => h.final ⟨u, hu, hub, hk, hz, hX⟩ ⟨t, ht, htb, hi, hy, hW⟩)
 
 end Consensus.Goldilocks
 end

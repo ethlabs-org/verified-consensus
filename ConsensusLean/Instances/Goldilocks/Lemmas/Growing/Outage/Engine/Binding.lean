@@ -90,10 +90,6 @@ end Run
 
 variable {S : Setup} {A : ContractAssumptions S}
 
-/-- The committee dictionary of an outage query: the run's `voteK`. -/
-abbrev OutageQueryAt.K (Q : OutageQueryAt S A V) : AC.CommitteeDict (Fintype.card V) :=
-  voteK S Q.run.2
-
 end Consensus.Goldilocks.Obligations.Growing
 
 end

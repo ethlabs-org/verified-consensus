@@ -2,8 +2,8 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.LiftFrame
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
@@ -45,36 +45,6 @@ theorem honest_vote_restarts_at {ini} (hrun : Growing.GoldilocksRun proposer dg 
     (∀ c ≤ i, tr.projAC.RestartAt y c → tr.time c ≤ sp.ts s) ∧
       sp.ts s + 4 * sp.Δ ≤ tr.time i :=
   SleepyKernel.honest_vote_restarts_at (goldilocks_ac_projection_from hrun hnc) hy hc hs
-
-/-- A block above `Σ.F` accepted before the freeze is in the slot-`(s+1)` voter block tree. -/
-theorem accepted_voter_tree_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {s : Nat}
-    {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))
-    (hc : AC.CastAt tr.projAC y i ℓ e) (hs : e.msg.slot = s + 1)
-    {B : AC.Blk sp.n (List (FG.Att sp.n))} (hBU : B ∈ tr.HonestBlocksAt H)
-    (hacc : AC.AcceptedBefore tr.projAC y B (sp.ts s + 3 * sp.Δ))
-    (hFB : Anc (tr.HonestBlocksAt H) ℓ.frame.F B) :
-    B ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1) :=
-  SleepyKernel.accepted_voter_tree_at (goldilocks_ac_projection_from hrun hnc)
-    hy hc hs hBU hacc hFB
-
-/-- **A head of a slot at most `s`, of a vote of a node honest at it, is in the voter block tree**
-of a slot-`(s+1)` vote of a node honest at its cut `i ≤ b`, when it extends the voter's `Σ.F`
-(each node honest at its own events: the head's voter at its acceptance, the voter at `i`). -/
-theorem honest_head_frozen_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b) {s : Nat}
-    {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))
-    (hc : AC.CastAt tr.projAC y i ℓ e) (hs : e.msg.slot = s + 1) (hib : tr.time i ≤ b)
-    {x : Fin sp.n} {k : Nat} {e' : AC.Em sp (List (FG.Att sp.n))} (hv : HVoteAt tr H x k e')
-    (hs' : e'.msg.slot ≤ s) {Z : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hZ : AC.VoteExtends (tr.HonestBlocksAt H) e'.msg Z)
-    (hFZ : Anc (tr.HonestBlocksAt H) ℓ.frame.F Z) :
-    ∃ W ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1), Anc (tr.HonestBlocksAt H) Z W :=
-  SleepyKernel.honest_head_frozen_at hrun stock_eventPairing
-    (goldilocks_ac_projection_from hrun hnc) (honest_blocks_coherent hrun hnc)
-    hsync hy hc hs hib hv hs' hZ hFZ
 
 /-- **S3 at votes under growing faults (the frozen witness)**, for any quorum rule. -/
 theorem vote_frame_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)

@@ -61,30 +61,6 @@ theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom
   obtain ⟨-, -, -, ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩, -, hz⟩ := hD
   exact (hk.trans_le hkz).le.trans hz
 
-/-- An honest attestation in a block of a node's store at cut `k` was released by its signer at
-an event before `k`. -/
-theorem held_att_released (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1).n)
-    {v : V} {k : Nat} {Y : Beacon (Fintype.card V)}
-    (hY : Y ∈ (Reads.atCut r v k).node.fg.tree) {a : Goldilocks.FG.Att (Fintype.card V)}
-    (ha : a ∈ Y.fgPayload) (hk : r.2.point.HonestAt (r.2.key a.val) r.2.horizon) :
-    ∃ j < k, ∃ t x, r.2.SendsAt (r.2.key a.val) j t ∧ x ∈ r.2.releasesAt j ∧
-      x.msg = .data (.fg a) := by
-  obtain ⟨o, ho, x, hx, hxa, hxm⟩ :=
-    ((treeFrom_stateBefore r.2 (hn' := hn) k v).prov hY).attestation ha
-  have hsrc : Src r.2 v k x :=
-    allParts_iff.mp ((held_iff.mp (held_stateBefore r.2 k v)).1 o ho) x hx
-  have hon : ∀ e, r.2.key a.val ∉ r.2.faultyAt (evTime r.2 e) := fun e hf =>
-    hk (r.2.faultyAt_mono (evTime_le_horizon r.2 hv e) hf)
-  obtain ⟨j, hj, τ, O, hc, hxO, hτ⟩ : ∃ j < k, ∃ τ, ∃ O : Wire.Object (pubOf r.1).n,
-      ((r.2.SendsAt v j τ ∧ O ∈ r.2.releasesAt j) ∨ r.2.events[j]? = some (.deliver v O τ)) ∧
-        x ∈ O.parts ∧ evTime r.2 j = τ := by
-    rcases (src_iff r.2).mp hsrc with ⟨j, hj, O, τ, he, hxO⟩ | ⟨j, hj, τ, hs, hxr⟩
-    · exact ⟨j, hj, τ, O, Or.inr he, hxO, evTime_of he⟩
-    · exact ⟨j, hj, τ, x, Or.inl ⟨hs, hxr⟩, Model.Obj.Contains.refl x, sendsAt_time r.2 hs⟩
-  obtain ⟨j', hj', t', hs', hx'⟩ :=
-    signed_part_released r.2 hv hc hxO hxa (hτ ▸ hon j)
-  exact ⟨j', by omega, t', x, hs', hx', hxm⟩
-
 /-- **The FG viability step.** If every honest FG attestation released before cut `k` above the
 reset height names only blocks compatible with `P`, then at cut `k` the FG store of every node
 honest then keeps every `W ⪯ P` above its finalized tip, at height at least the reset height plus

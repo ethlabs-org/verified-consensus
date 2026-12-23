@@ -119,10 +119,6 @@ theorem CallsOk.good {A : FG.Att P.n → Prop} {hon : Fin P.n → Prop} {ℓs : 
     (h : CallsOk A hon ℓs) : Good A hon ℓs := fun _ hj a ha hh =>
   Or.inl (callsOk_iff.mp h _ (List.getElem_mem hj) a ha hh)
 
-theorem Good.mono {A A' : FG.Att P.n → Prop} {hon : Fin P.n → Prop}
-    {ℓs : List (FGLabel P ACP)} (h : Good A hon ℓs) (hA : ∀ a, A a → A' a) : Good A' hon ℓs :=
-  fun j hj a ha hh => (h j hj a ha hh).imp (hA a) id
-
 theorem Good.append {A : FG.Att P.n → Prop} {hon : Fin P.n → Prop}
     {ℓs ℓs' : List (FGLabel P ACP)} (h : Good A hon ℓs)
     (h' : Good (fun a => A a ∨ signedIn ℓs a) hon ℓs') : Good A hon (ℓs ++ ℓs') := by

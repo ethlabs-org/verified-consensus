@@ -17,8 +17,7 @@ public section
 
 /-! # Engine output transport under growing faults
 
-The engine output transports (validity, nesting and final monotonicity), without a
-constant-fault premise. An engine reader honest at its
+The engine's output validity, without a constant-fault premise. An engine reader honest at its
 engine cut `i` is read at the trace cut `cutMap i`. Every trace cut before it is at a time no
 later than `rho.cutTime i` (`cutMap_time_le`), so the prefix of the canonical trace through
 `rho.cutTime i` is a static run for the keys honest then (`prefix_reader_at`), and the static
@@ -27,7 +26,7 @@ node rows apply there:
 * `accepted_in_view_at`, `held_in_view_at`, `held_att_in_view_at`: held blocks and their
   attestations are in the reader's engine view (no honesty premise for the acceptance itself);
 * `upTo_state_cutMap`: earlier mapped cuts read identically on a later prefix;
-* `engine_outputValid_at`, `engine_nested_at`, `engine_finalMonotone_at`. -/
+* `engine_outputValid_at`: the outputs are valid. -/
 
 namespace Consensus.Goldilocks.Simulation
 
@@ -139,29 +138,6 @@ theorem engine_outputValid_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     have hΦ := Store.frame_realization _ _ _ _ hr
     exact hvalid _ (Regimes.ac_tips hΦ (stateAt S rho hn v i).now).1.1
 
-/-- **R.8 nesting under growing faults.** At every engine cut of a node honest there, its
-finalized read is a prefix of its confirmed read. -/
-theorem engine_nested_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
-    (rho : Model.Run (compiled (goldilocks S)) E)
-    (hv : rho.ExecutionValid)
-    :
-    (chainTrace rho).Nested .finalized .confirmed := by
-  intro v i hi hh
-  have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
-  change i ≤ rho.events.length at hi
-  change v ∉ rho.faultyAt (rho.cutTime i) at hh
-  obtain ⟨hrun, hy, hs⟩ := prefix_reader_at S rho hn hv hi hh
-  have hr := Compose.fg_reachable hrun.toLocalRun hy (cutMap S rho hn i)
-  have hΦ := Store.frame_realization _ _ _ _ hr
-  have hC := (Regimes.ac_tips
-    (A := (((simTraceAt S rho hn).upTo (rho.cutTime i)).state
-      (rho.ownKey v) (cutMap S rho hn i)).ac)
-    hΦ (stateAt S rho hn v i).now).1
-  have ha := hΦ.rooted.2 _ hC
-  rw [read_eq_out S rho hn, read_eq_out S rho hn]
-  simp only [outOf, ← simTraceAt_state S rho hn hv hh hi, ← hs]
-  exact chainTo_prefix hr (ha.mono (fun _ h => h.1))
-
 /-- An earlier mapped cut is read identically on the prefix through a later engine cut. -/
 theorem upTo_state_cutMap {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
@@ -172,32 +148,6 @@ theorem upTo_state_cutMap {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S 
   have hlaws := (Model.sysOf_laws schema (compiled (goldilocks S)) V).trace ⟨E, rho⟩ hv
   exact Trace.upTo_state _ _ fun k hk =>
     (cutMap_time_le S rho hn hv (hij.trans hj) k hk).trans (hlaws.cutTime_mono i j hij hj)
-
-/-- **R.8 final monotonicity under growing faults.** The finalized reads of a node at two ordered
-engine cuts at which it is honest only extend. Both cuts are read on the prefix through the later
-one. -/
-theorem engine_finalMonotone_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
-    (rho : Model.Run (compiled (goldilocks S)) E)
-    (hv : rho.ExecutionValid)
-    :
-    (chainTrace rho).Monotone .finalized 0 := by
-  intro v i j hi hij hj _ hh
-  have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
-  have hi' : i ≤ rho.events.length := hi.1
-  have hj' : j ≤ rho.events.length := hj.1
-  change v ∉ rho.faultyAt (rho.cutTime j) at hh
-  obtain ⟨hrun, hy, hs⟩ := prefix_reader_at S rho hn hv hj' hh
-  have hsi := upTo_state_cutMap S rho hn hv hij hj' (rho.ownKey v)
-  have hri := Compose.fg_reachable hrun.toLocalRun hy (cutMap S rho hn i)
-  have hrj := Compose.fg_reachable hrun.toLocalRun hy (cutMap S rho hn j)
-  rw [read_eq_out S rho hn, read_eq_out S rho hn]
-  simp only [outOf]
-  rw [simTraceAt_state_all S rho hn hv v i hi',
-    simTraceAt_state_all S rho hn hv v j hj', ← hsi, ← hs]
-  have hmono := cutMap_mono S rho hn hij
-  rw [chainTo_mono hri (Compose.tree_mono hrun.toLocalRun hy hmono)
-    (Store.cache_invariants _ _ _ _ hri).1]
-  exact chainTo_prefix hrj (Regimes.finalized_monotone_from hrun hy hmono)
 
 end Consensus.Goldilocks.Simulation
 

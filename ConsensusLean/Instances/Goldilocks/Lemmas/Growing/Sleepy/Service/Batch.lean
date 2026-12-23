@@ -103,48 +103,6 @@ theorem honest_batch_at_update_from {ini} (hrun : Growing.GoldilocksRun proposer
     ha hκ (le_min (by linarith) (by linarith)) le_rfl hPt hall' x hxd j e hv' hes
   rwa [RunTrace.upTo_projAC, projAC_upTo_state hrun le_rfl] at h
 
-/-- **An honest vote at an update, under service from `a`** (`SleepyServiceFrom`, with
-`a ≤ t_s` and `a + κ ≤ t_s + 2Δ`): at the update of slot `s` of a node honest then, through `b`,
-a slot-`s` vote of a node honest at its vote and still honest at the update, whose head `Q` (a
-block held while honest) is above the update's `Σ.F`, is in the pool, resolved before
-`t_s + 2Δ`, with `Q` in the frame (read on the prefix through the update). -/
-theorem honest_vote_at_update_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
-    {y : Fin sp.n}
-    {k₀ s : Nat} {ℓ : ACLabel (goldilocksNode sp)} (hy : y ∈ H (tr.time k₀))
-    (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b) (ha : a ≤ sp.ts s)
-    (hκ : a + κ ≤ sp.ts s + 2 * sp.Δ)
-    {Q : AC.Blk sp.n (List (FG.Att sp.n))} (hQU : Q ∈ tr.HonestBlocksAt H)
-    (hFQ : Anc (tr.HonestBlocksAt H) ℓ.frame.F Q) {x : Fin sp.n} {j : Nat}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hv : HVoteAt tr H x j e) (hxd : x ∈ H (tr.time k₀))
-    (hes : e.msg.slot = s) (hhead : e.msg.head = Q.root) :
-    Q ∈ ℓ.frame.tree ∧ e.msg ∈ (tr.projAC.state y k₀).pool s ∧
-      AC.resolutionTime (tr.projAC.state y k₀) ℓ.frame e.msg <
-        AC.ETime.of (sp.ts s + 2 * sp.Δ) := by
-  have hΔ := sp.toParams.hΔ
-  have hd := hrun.time_nonneg k₀
-  have ht : tr.time k₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1
-  have hU := honestBlocksAt_coherent hrun hnc
-  obtain ⟨hx, ℓx, hcx, hex⟩ := hVoteAt_iff.1 hv
-  obtain ⟨⟨Hd, hHd, hHdr, -⟩, htj⟩ := cast_head_fcRoot_at hrun hnc hx ⟨hcx, hex⟩
-  have hjt : tr.time j ≤ tr.time k₀ := by rw [hes] at htj; linarith
-  -- the head is in the voter's tree at its vote, so a block of the prefix's honest blocks
-  have hHdQ : Hd = Q := hU.1 ((frameIn_at hrun hnc hx hcx).2 hHd) hQU (hHdr.trans hhead)
-  have hQU' : Q ∈ (tr.upTo (tr.time k₀)).HonestBlocks (H (tr.time k₀)) := by
-    refine ⟨x, hxd, j, ?_⟩
-    rw [Trace.upTo_state tr x fun k hk => (hrun.time_mono hk.le).trans hjt]
-    rw [frame_of_projAC_at hrun hx hcx] at hHd
-    exact hHdQ ▸ hHd.1
-  have hFQ' := RunTrace.anc_upTo_of_right hrun.toLocalRun hnc hd hQU' hFQ
-  have hsvc := hsync.acWindow_upTo hrun hd
-  have hcatch := hsync.acCatch_upTo hrun hd
-  rw [RunTrace.upTo_projAC] at hsvc hcatch
-  have h := Compose.honest_vote_at_update_window (acRun_upTo hrun hnc hd) hsvc hcatch ha hκ
-    (le_min (by linarith) (by linarith)) le_rfl hy
-    ((AC.upTo_updateAt hrun.time_mono).2 ⟨le_rfl, hu⟩) hQU' hFQ' hxd
-    (AC.upTo_voteAt.2 ⟨hjt, ℓx, hcx, hex⟩) hes hhead
-  rwa [projAC_upTo_state hrun le_rfl] at h
-
 end Consensus.Goldilocks.Compose.Growing
 
 end

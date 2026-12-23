@@ -5,6 +5,13 @@ import Mathlib.Data.Finset.Max
 
 public section
 
+/-! # The ePBS available chain meets the shared head requirement
+
+Every head that the ePBS chain returns or votes for is viable (`reqHeads_epbsAC`). No headline
+theorem uses this. It is kept on purpose, with `Proofs/Compose`: together they show that a second
+protocol meets the shared interface `ACInterface.Requirements`, and `docs/new-protocol.md` gives
+them as the example to follow. -/
+
 namespace Consensus.EpbsGoldilocks
 
 open Goldilocks

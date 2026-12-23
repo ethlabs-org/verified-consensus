@@ -23,7 +23,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCore
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Optimistic
@@ -181,60 +181,6 @@ private theorem proposal_root_viable_at
 
 /-! ## Optimistic next-vote base -/
 
-/-- Native service transports an optimistic write to the next slot's viable votes. -/
-theorem optimistic_next_votes_of_windowWitness_atWith
-    {K : AC.CommitteeDict sp.n} {acini : Fin sp.n → AC.ACState sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
-    (hPK : AC.CommitteePAt K tr.projAC H) (hTK : AC.CommitteeTAt K tr.projAC H)
-    (hsize : ∀ s, (K.committee s).ncard = sp.committeeSize)
-    {g b : Time} {s : Nat}
-    (hsync : SyncACAt (goldilocksNode sp) H (tr.HonestBlocksAt H)
-      g (sp.ts s + 2 * sp.Δ) tr.projAC)
-    (hcatch : ∀ w kw B, w ∈ H (tr.time kw) → tr.projAC.AcceptAt w kw B →
-      tr.time kw < gbar g → ∀ y i ell, y ∈ H (tr.time i) →
-      tr.projAC.CallAt y i ell → gbar g + 2 * sp.Δ ≤ tr.time i →
-      Anc (tr.HonestBlocksAt H) ell.frame.F B →
-      ∃ k ≤ i, tr.projAC.AcceptAt y k B ∧ tr.time k < gbar g + 2 * sp.Δ)
-    (hg : gbar g ≤ sp.ts s)
-    {X Q D : AC.Blk sp.n (List (FG.Att sp.n))}
-    {x : Fin sp.n} {c : Nat} (hx : x ∈ H (tr.time c)) {CV : Set (AC.Vote sp.n)}
-    (hopt : AC.OptimisticLockAt tr.projAC x c s D CV)
-    (hXD : Anc (tr.HonestBlocksAt H) X D) (hXQ : Anc (tr.HonestBlocksAt H) X Q)
-    (hheld : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
-      e.msg.slot = s + 1 → tr.time i ≤ b →
-      Q ∈ ell.frame.viableHeads ∧ Anc (tr.HonestBlocksAt H) ell.frame.F Q ∧
-        e.readPoint.blockStamp Q.root < AC.ETime.of (AC.freeze sp (s + 1)))
-    (hf : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
-      e.msg.slot = s + 1 → tr.time i ≤ b →
-      2 * (K.committee s ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize ∧
-        2 * (K.committee (s + 1) ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize) :
-    ∀ y i e, y ∈ H (tr.time i) → AC.VoteAt tr.projAC y i e → tr.time i ≤ b →
-      e.msg.slot = s + 1 → AC.VoteExtends (tr.HonestBlocksAt H) e.msg X := by
-  apply UnanimousStep.next_votes_extend_of_viable_atWith hac
-  · intro y i ell e hy hc hs hib _
-    obtain ⟨hvQ, hFQ, hstamp⟩ := hheld y i ell e hy hc hs hib
-    have hr := hac.upTo (hac.localRun.time_nonneg i)
-    have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-    have hframe := (AC.frameIn_of_callAt hr.localRun hy hc'.1).1
-    rcases Healing.witness_frame_of_held_atWith hac hy hc.1
-      (hframe.viableHeads_subset hvQ) hvQ hFQ hXQ with hXF | ⟨hFX, -, hrootX, hQt, _, hXQf⟩
-    · exact Or.inl hXF
-    have hQdom : Q ∈ AC.voterBlockTree sp e.readPoint ell.frame (s + 1) :=
-      ⟨hQt, Or.inl hstamp⟩
-    have hdom := AC.voterBlockTree_anc hr.localRun hr.vstart hy hc'
-    rw [hs] at hdom
-    exact Or.inr ⟨hFX, Or.inl (Frame.mem_viableTree_iff.mpr
-      ⟨hdom Q hQdom X hXQf, hrootX, Q, hQdom, hvQ, hXQf⟩)⟩
-  · intro y i ell e hy hc hs hib hFX hviab ih
-    have hcarry := KernelProof.writer_carry_service_atWith hac hsync hcatch hg
-      hx hy (Or.inr hopt) hc hs (hFX.trans hXD)
-    obtain ⟨hf0, hf1⟩ := hf y i ell e hy hc hs hib
-    exact AC.Growing.optimistic_transfer_stored hac K
-      (AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hPK)
-      (AC.CommitteeTAt.upTo hac.localRun.antitone hTK) hsize
-      hx hopt hXD hf0 hf1 hy hc hs hcarry hviab
-      ih
-
 /-- An optimistic write supplies the vote transfer for the first slot after the write. -/
 theorem optimistic_next_votes_of_windowWitness_at {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
@@ -278,85 +224,6 @@ theorem optimistic_next_votes_of_windowWitness_at {K : AC.CommitteeDict sp.n}
     hx hopt hXD (hK.cs2 s hm (by linarith) _ ht0 hib)
     (hK.cs2 (s + 1) (hm.trans hss) (by linarith) _ ht0 hib) hy hcast hs hcarry
     hviab (fun z k hki hz ev hv hes => ih z k ev hki hz hv hes)
-
-/-- Native service and lock provenance carry an optimistic prefix into the first proposal. -/
-theorem
-    _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_of_windowWitness_atWith
-    {K : AC.CommitteeDict sp.n} {acini : Fin sp.n → AC.ACState sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
-    (hPK : AC.CommitteePAt K tr.projAC H)
-    (hsize : ∀ s, (K.committee s).ncard = sp.committeeSize)
-    {g : Time} {s : Nat}
-    (hsync : SyncACAt (goldilocksNode sp) H (tr.HonestBlocksAt H)
-      g (sp.ts s + 2 * sp.Δ) tr.projAC)
-    (hcatch : ∀ w kw B, w ∈ H (tr.time kw) → tr.projAC.AcceptAt w kw B →
-      tr.time kw < gbar g → ∀ y i ell, y ∈ H (tr.time i) →
-      tr.projAC.CallAt y i ell → gbar g + 2 * sp.Δ ≤ tr.time i →
-      Anc (tr.HonestBlocksAt H) ell.frame.F B →
-      ∃ k ≤ i, tr.projAC.AcceptAt y k B ∧ tr.time k < gbar g + 2 * sp.Δ)
-    (hg : gbar g ≤ sp.ts s)
-    {X Q D : AC.Blk sp.n (List (FG.Att sp.n))}
-    {x : Fin sp.n} {c : Nat} (hx : x ∈ H (tr.time c)) {CV : Set (AC.Vote sp.n)}
-    (hopt : AC.OptimisticLockAt tr.projAC x c s D CV)
-    (hXD : Anc (tr.HonestBlocksAt H) X D) (hXQ : Anc (tr.HonestBlocksAt H) X Q)
-    {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell)
-    (hcall : ell.call = .proposal) (hti : tr.time i = sp.ts (s + 1 : Nat))
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hd : (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay))
-    (hvQ : Q ∈ ell.frame.viableHeads) (hFQ : Anc (tr.HonestBlocksAt H) ell.frame.F Q)
-    (hno : ∀ k < i, ∀ C CV, ¬ AC.OptimisticLockAt tr.projAC y k (s + 1) C CV)
-    (hf : 2 * (K.committee s ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize) :
-    Anc (tr.HonestBlocksAt H) X d.head := by
-  have hr := hac.upTo (hac.localRun.time_nonneg i)
-  have hc' := (Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩
-  have hframe := (AC.frameIn_of_callAt hr.localRun hy hc').1
-  rcases Healing.witness_frame_of_held_atWith hac hy hc
-    (hframe.viableHeads_subset hvQ) hvQ hFQ hXQ with hXF | ⟨hFX, hXt, hrootX, hQt, _, hXQf⟩
-  · exact hXF.trans (UnanimousStep.proposal_extends_finalized_atWith hac hy hc hd)
-  have hP : ∀ v ∈ CV, AC.HeldAtProposal (tr.projAC.state y i) ell.frame s v := by
-    intro v hv
-    obtain ⟨hvs, ⟨k, hk, hsend, hlo, hhi⟩, B, hBU, hBr, hDB, hsource⟩ :=
-      KernelProof.writer_votes_atWith hac hx (Or.inr hopt) v hv
-    exact UnanimousStep.proposal_held_of_service_atWith hac hsync hcatch hg
-      hy hc hcall hti hd hvs hk hsend hlo hhi hBU hBr
-      (hFX.trans (hXD.trans hDB))
-      (hsource.imp_right fun ⟨q, hq, ha, ht⟩ => ⟨x, q, hq, ha, ht⟩)
-  have hstate : (tr.projAC.upTo (tr.time i)).state y i = tr.projAC.state y i :=
-    Trace.upTo_state tr.projAC y fun _ hk => hac.localRun.time_mono hk.le
-  have hhigh : AC.HighLocksCompatible (tr.HonestBlocksAt H) (tr.projAC.state y i)
-      (tr.time i) s X := by
-    apply AC.highLocksCompatible_iff.mpr
-    intro l hl _ hls L hL hLr
-    have hlsb := UnanimousStep.proposal_locks_slot_atWith hac hy hti hno l hl
-    have heq : l.slot = s := by omega
-    rw [← hstate] at hl
-    obtain ⟨O, hLO, a, CW, ho⟩ := AC.proposal_high_lock hr.localRun hac.vstart hy
-      hti hl hls hL hLr
-    rw [heq] at ho
-    obtain ⟨hat, ho⟩ := (AC.upTo_optimisticLockAt hac.localRun.time_mono).mp ho
-    have hya : y ∈ H (tr.time a) := hac.localRun.antitone hat hy
-    have hct : tr.time c < sp.ts s + 2 * sp.Δ := by
-      obtain ⟨ellc, A, _, hslot, hsel, _⟩ := hopt
-      have ht := AC.optimisticSelect_time_lt hsel
-      rw [hslot] at ht
-      exact ht
-    have hmax : max (tr.time a) (tr.time c) ≤ tr.time i := by
-      have hts := AC.ts_succ s (sp := sp)
-      have hΔ := sp.toParams.hΔ
-      exact max_le hat (by linarith)
-    have hf' : 2 * (K.committee s ∩ (H (max (tr.time a) (tr.time c)))ᶜ).ncard <
-        sp.committeeSize := lt_of_le_of_lt (Nat.mul_le_mul_left 2
-          (Set.ncard_le_ncard (by
-            intro v hv
-            exact ⟨hv.1, fun h => hv.2 (hac.localRun.antitone hmax h)⟩)
-            (Set.toFinite _))) hf
-    rcases optimisticLock_pair_compatible_atWith hac hPK hsize hya hx hf' ho hopt with hOD | hDO
-    · exact AC.anc_total hac.localRun.coherent (hLO.trans hOD) hXD
-    · exact AC.anc_total hac.localRun.coherent hLO (hXD.trans hDO)
-  exact AC.Growing.optimistic_first_proposal_stored_at hac K hPK hsize hx hopt hXD hy hf
-    hc (AC.proposal_slot hti) hd
-    ⟨hXt, Or.inl (Frame.mem_viableTree_iff.mpr ⟨hXt, hrootX, Q, hQt, hvQ, hXQf⟩)⟩ hP hhigh
 
 /-- The first next-slot proposal follows an optimistic prefix through a window witness. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_of_windowWitness_at

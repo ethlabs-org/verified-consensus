@@ -8,7 +8,8 @@ public import ConsensusLean.Spec.Problem.Regimes
 
 /-! # Local available-chain correctness obligations
 
-These are conditional protocol obligations, not evidence and not the nine system claims.
+These are statements about one available chain, not proofs and not the system claims. Goldilocks
+proves them (`Lemmas/Growing/Simulation`) and is their only user today.
 Every field reads the AC's own output in a generic growing node run. No field mentions a
 compiled system, ledger output or correctness assembly record.
 
@@ -95,8 +96,7 @@ theorem ACRun.cast_run {A : NodeAC P} {sg sg' : A.Msg → Fin P.n} (h : sg = sg'
   rfl
 
 /-- Pre-outage service under growing honesty, cut off at the recipient's deadline.
-Message service is AC-owned; node acceptance relay retains its processing bounds.
-Certificate: part of the open OC-K obligation. -/
+Message service is AC-owned; node acceptance relay retains its processing bounds. -/
 structure ACServiceBefore {A : NodeAC P} {sg : A.Msg → Fin P.n}
     {fgHold : Time} (C : ACCorrectLocal A sg fgHold) (tr : RunTrace A) (H : Time → Set (Fin P.n))
     (ΔF b : Time) : Prop where

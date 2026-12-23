@@ -125,25 +125,6 @@ theorem outage_opponents_lt_committee (hb : RunPointBinding tr H p)
   have h := outage_opponents_lt_at hb hη hL hz hzh hc hne ha hsz
   simpa only [dictOfTime, sp.slotTime_eq, Goldilocks.AC.ACParams.ts] using h
 
-/-- Disjoint holders turn the opponent comparison into a strict half-committee bound. -/
-theorem outage_two_mul_opponents_lt (hb : RunPointBinding tr H p)
-    {K : AC.CommitteeDict sp.n} {η c z : Time} {s : Nat}
-    (h : (K.committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)).ncard <
-      (K.committee s ∩ outageHolders p c z).ncard) :
-    2 * (K.committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)).ncard <
-      (K.committee s).ncard := by
-  have hd : Disjoint (K.committee s ∩ outageHolders p c z)
-      (K.committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)) := by
-    apply Disjoint.mono Set.inter_subset_right Set.inter_subset_right
-    rw [Set.disjoint_union_right]
-    exact ⟨Set.disjoint_left.2 fun _ hx hf => hf (outageHolders_subset hb hx),
-      outageHolders_disjoint⟩
-  have hsum := Set.ncard_union_eq hd (Set.toFinite _) (Set.toFinite _)
-  have hle : (K.committee s ∩ outageHolders p c z ∪
-      K.committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)).ncard ≤ (K.committee s).ncard :=
-    Set.ncard_le_ncard (Set.union_subset Set.inter_subset_left Set.inter_subset_left)
-  omega
-
 end
 
 end Consensus.ProtocolBlocks

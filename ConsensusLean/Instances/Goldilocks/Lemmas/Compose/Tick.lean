@@ -98,25 +98,6 @@ theorem onTick_block_mem (st : NodeState A) (t : Time) (x : Nat) (fgDue : Bool)
   rw [onTick_eq]
   cases fgDue <;> simp [acCall, fgUpdate_no_block]
 
-/-- A tick's blocks carry only attestations from the pool at the start of the tick. -/
-theorem onTick_block_payload (st : NodeState A) (t : Time) (x : Nat) (fgDue : Bool)
-    {B : A.Blk} {acc : Bool}
-    (h : Cut.fg (.block B acc) ∈ (onTick proposer dg self st t x fgDue).2) :
-    ∀ a ∈ B.fgPayload, a ∈ st.fg.atts := by
-  rw [onTick_block_mem] at h
-  simp only [tickStep] at h
-  split_ifs at h
-  · split at h
-    · simp [Node.acProposal] at h
-    · simp only [Node.acProposal, List.mem_cons, reduceCtorEq, false_or,
-        proposeBlock] at h
-      simp only [onBlock] at h
-      split_ifs at h
-      · simp at h
-      · split at h <;> simp [acCall] at h <;> obtain ⟨rfl, _⟩ := h <;>
-          exact fun a ha => (List.mem_filter.mp ha).1
-  · simp at h
-
 /-- The tick group's first cut is its AC tick, at the group's time. -/
 theorem tick_first_cut {tr : RunTrace A} {j : Nat} {t : Time} {x : Nat} {fgDue : Bool}
     (hg : tr.GroupAt proposer dg self j t (.tick x fgDue)) :

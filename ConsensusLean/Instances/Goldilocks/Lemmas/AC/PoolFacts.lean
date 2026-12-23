@@ -167,21 +167,10 @@ private theorem tryVote_preserves {P : ACState sp.n → Prop} (self : Fin sp.n)
   exact tryVote_ind (P := fun r => P r.1) h (fun L _ _ _ => hp L)
     fun L _ _ _ => congr _ _ (optimistic_entries ..) (hadmit _ _ (hp L))
 
-theorem VoteClosed.tryVote {P : ACState sp.n → Prop} (hP : VoteClosed P) (self : Fin sp.n)
-    {A : ACState sp.n} (Φ : Frm sp.n FGP) (t : Time) (h : P A) : P (tryVote sp self A Φ t).1 :=
-  tryVote_preserves self Φ t h (fun B => hP.admit B t) hP.congr
-
 theorem grows_tryVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     Grows A (tryVote sp self A Φ t).1 :=
   tryVote_preserves self Φ t (Grows.refl A) (fun B v h => h.trans (grows_admitVote B t v))
     (fun _ _ he h => h.trans (Grows.of_pool_eq (congrArg (List.map Prod.fst ∘ ·) he)))
-
-theorem VoteClosed.acOnBlock {P : ACState sp.n → Prop} (hP : VoteClosed P) (self : Fin sp.n)
-    {A : ACState sp.n} (Φ : Frm sp.n FGP) (t : Time) (B : Blk sp.n FGP) (h : P A) :
-    P (AC.acOnBlock sp self A Φ t B).1 := by
-  unfold AC.acOnBlock blockReceipt
-  exact hP.tryVote self Φ t (hP.congr _ _ (optimistic_entries ..)
-    (hP.congr A _ rfl h))
 
 private theorem step_preserves {P : ACState sp.n → Prop}
     (self : Fin sp.n) {A : ACState sp.n} (Φ : Frm sp.n FGP) (t : Time)

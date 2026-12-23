@@ -144,11 +144,6 @@ def OwnProposalAdmission (dg : Digest (List (FG.Att P.n)) A.Payload)
   ∀ y ∈ H, ∀ k B, tr.CallAt y k (.fg (.block B true)) → B.proposer = y →
     P.slotTime B.slot = tr.time k → ∃ q, OwnProposalAt dg tr y q k B
 
-/-- Actual-cut read-back of the own-admission supplier. -/
-theorem ownProposalAdmission_iff : OwnProposalAdmission dg H tr ↔
-    ∀ y ∈ H, ∀ k B, tr.CallAt y k (.fg (.block B true)) → B.proposer = y →
-      P.slotTime B.slot = tr.time k → ∃ q, OwnProposalAt dg tr y q k B := by rfl
-
 /-- Located own admission supplies the payload duty at the acceptance prestate. -/
 theorem OwnProposalAdmission.payload
     (h : OwnProposalAdmission dg H tr) {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B : A.Blk}
@@ -157,20 +152,6 @@ theorem OwnProposalAdmission.payload
     a ∈ (tr.state y k).fg.atts := by
   obtain ⟨q, hq⟩ := h y hy k B hc hp ht
   exact hq.payload ha
-
-/-- Actual-cut duties are supplied separately from the abstract execution relation. -/
-structure FGDuties (law : OnBlockLaw P A.Payload) (labels : RunTrace.EventLabels A)
-    (H : Set (Fin P.n)) (tr : RunTrace A) : Prop where
-  attest_tick : ∀ y ∈ H, ∀ i src signed, tr.CallAt y i (.fg (.attest src signed)) →
-    ∃ j, tr.TickAtWith labels y j (tr.time i)
-  own_first : ∀ y ∈ H, ∀ i B, tr.CallAt y i (.fg (.block B true)) → B.proposer = y →
-    P.slotTime B.slot = tr.time i → ∀ k < i, ∀ ℓ,
-      tr.CallAt y k (.fg ℓ) → tr.time k < tr.time i
-  attest_order : ∀ y ∈ H, ∀ j src signed, tr.CallAt y j (.fg (.attest src signed)) →
-    ∀ i ℓ, i < j → tr.CallAt y i (.fg ℓ) → tr.time i = tr.time j →
-      law.preAttest y (tr.time j) ℓ
-  own_payload : ∀ y ∈ H, ∀ i B, tr.CallAt y i (.fg (.block B true)) → B.proposer = y →
-    P.slotTime B.slot = tr.time i → ∀ a ∈ B.fgPayload, a ∈ (tr.state y i).fg.atts
 
 /-- **C0.5 (c), the FG projection**, from any starts `ini` at which the AC meets the
 requirements. Acceptance uses the head contract's unconditional proposal-parent ancestry,

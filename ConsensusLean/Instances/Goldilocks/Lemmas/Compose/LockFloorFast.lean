@@ -6,10 +6,10 @@ public section
 
 /-! # Goldilocks: the lock floor keeps the fast bit
 
-The lock floor of `AC.exists_step_locks_floor` and `Compose.floor_run_view` with the fast bit
-of the floor lock kept. Every lock function moves a lock to a block (its viable ancestor or its
-unlock target) and keeps its slot, fast bit and expiry, so a fast floor lock stays fast. This is
-what makes the moved lock a candidate of `ac_to_fg`, which reads fast locks only. -/
+The lock floor of `AC.exists_step_locks_floor` with the fast bit of the floor lock kept. Every lock
+function moves a lock to a block (its viable ancestor or its unlock target) and keeps its slot, fast
+bit and expiry, so a fast floor lock stays fast. This is what makes the moved lock a candidate of
+`ac_to_fg`, which reads fast locks only. -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -26,7 +26,7 @@ abbrev FastFloorAt (tr : GoldilocksTrace sp) (y : Fin sp.n) (i : Nat)
   ∃ l ∈ (tr.state y i).ac.locks, l.slot = j ∧ l.fast = true ∧ m ≤ l.expiry ∧
     ∃ B ∈ (tr.state y i).fg.toFrame.tree, B.root = l.block ∧ (tr.state y i).fg.toFrame.Anc B₀ B
 
-/-- **The fast floor over one cut**: `floor_run_view` with the fast bit kept. -/
+/-- **The fast floor over one cut**: a fast floor lock at the cut stays one after it. -/
 theorem fastFloor_run_view {ini} (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n}
     (hy : y ∈ H) (i : Nat) {B₀ : AC.Blk sp.n (List (FG.Att sp.n))} {j m : Nat}
     (hfl : FastFloorAt tr y i B₀ j m)

@@ -9,8 +9,8 @@ public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 
 /-! # Goldilocks supplier contracts
 
-These admission-free propositions specify intended suppliers; they construct no supplier and are
-not evidence. The open obligations remain open along with the other fields. The local
+These propositions say what the Goldilocks suppliers have to satisfy; the suppliers themselves
+are in `Lemmas/Growing/Simulation`. The local
 correctness contract does not assert the missing engine, healing or regime edges. No stronger
 ready-majority premise replaces an original Goldilocks premise.
 -/

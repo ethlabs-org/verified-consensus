@@ -11,13 +11,9 @@ accepted. If the validators faulty at that acceptance did not pass the test, one
 then, and so was honest when it signed. Later faults do not matter: with a changing validator set,
 validators who turned faulty since can be a quorum of an old table.
 
-`Hon c v` is the caller's: "`v` was honest when the last block of `c` was accepted". Each theorem
-gives a prefix of the chain and an attestation that this prefix holds, by a signer honest at the
-prefix's acceptance:
-
-* `left_row`: at each height the chain has left, for the entry of that height;
-* `justified_row`: a target vote for the justified block;
-* `finalized_row`: a finality pair for the finalized block. -/
+`Hon c v` is the caller's: "`v` was honest when the last block of `c` was accepted". `left_row`
+gives, at each height the chain has left, a prefix of the chain and an attestation for the entry of
+that height that this prefix holds, by a signer honest at the prefix's acceptance. -/
 
 namespace Consensus.Goldilocks.FG
 
@@ -59,20 +55,6 @@ theorem left_row (h : gp.chainState C = some σ) (hq : PassHonest gp Hon C) {j :
     hS.elim (fun ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ => ⟨τ, h, hQ, e₁, e₂⟩)
       fun ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ => ⟨τ, h, hQ, e₁, e₂⟩
   hq.honestAtt hd hQ hv fun _ h => ⟨τ, hτ, e₁, h.1, h.2.trans e₂.symm⟩
-
-/-- **The honest signer of a justification**: a target vote for the justified block. -/
-theorem justified_row (h : gp.chainState C = some σ) (hq : PassHonest gp Hon C) (hj : 1 ≤ σ.hj) :
-    HonestAtt gp Hon C fun _ a => a.h = σ.hj ∧ a.T = σ.J ∧ a.timeout = false :=
-  let ⟨_, _, _, hd, ⟨_, _, _, _, hQ, _⟩, hv⟩ := (gp.certified h).justified hj
-  hq.honestAtt hd hQ hv fun _ h => h
-
-/-- **The honest signer of a finalization**: a finality pair for the finalized block. The chain may
-have left the height before the finality votes were counted, so the test may use later tables than
-the one that left it. -/
-theorem finalized_row (h : gp.chainState C = some σ) (hq : PassHonest gp Hon C) (hF : 1 ≤ σ.hF) :
-    HonestAtt gp Hon C fun _ a => a.fin = some (σ.hF, σ.F) :=
-  let ⟨_, _, _, hd, ⟨_, _, _, _, hQ, _⟩, hv⟩ := (gp.certified h).final hF
-  hq.honestAtt hd hQ hv fun _ h => h
 
 end Consensus.Goldilocks.FG
 

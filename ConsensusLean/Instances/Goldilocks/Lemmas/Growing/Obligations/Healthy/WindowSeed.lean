@@ -13,7 +13,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalPersistence
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowEntry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.OperationalReports
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinPair
 import ConsensusLean.Lemmas.Tactic.Linarith
 

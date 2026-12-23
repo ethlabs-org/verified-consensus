@@ -38,19 +38,6 @@ theorem genesis_root_ok :
 
 variable [DecidableEq V]
 
-/-- The trace starts from the initialized AC state when the adapter starts FG at genesis
-with an empty attestation record. -/
-theorem init (y : Fin (Fintype.card V))
-    (hfg : (initial e rho y).fg = Store.init A.genesisPayload)
-    (hrecord : (initial e rho y).record = FG.Record.empty) :
-    (simTrace e rho).init y = Node.initWith A (initial e rho y).ac := by
-  rw [simTrace_init_eq, ← initial_eq]
-  rcases h : initial e rho y with ⟨fg, ac, record⟩
-  rw [h] at hfg hrecord
-  cases hfg
-  cases hrecord
-  rfl
-
 /-- Every labelled cut lies in the finite event expansion. -/
 theorem finite (T : Time) :
     {k | (simTrace e rho).label k ≠ none ∧ (simTrace e rho).time k ≤ T}.Finite := by
@@ -585,17 +572,6 @@ private theorem cast_signed_proposer {s q : ChainShape (Model.pubOf E) O.Id I}
       .signed k (.proposer slot) := by
   cases h
   rfl
-
-omit [DecidableEq V] in
-private theorem cast_item_ne_data {s q : ChainShape (Model.pubOf E) O.Id I}
-    (h : s = q) (k : Fin (Fintype.card V)) (slot : Nat) (header : Header I)
-    (cs : List (compile q).Object) (x : (compile s).Body) :
-    (cast (congrArg (fun x => (compile x).Object) h.symm)
-      (.mk (.signed k (.proposer slot)) (.item header) cs) : (compile s).Object).msg ≠
-      .data x := by
-  cases h
-  intro hm
-  cases hm
 
 /-- Every replayed block group carries the credential of the selected proposer. -/
 theorem proposerCredential (_hv : rho.StructuralValid)

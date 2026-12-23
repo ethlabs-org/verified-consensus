@@ -127,13 +127,6 @@ theorem LogLe.entries {c : Nat} (L : Local ep p) (o : Origin p.n)
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp he
   exact (hr x hx D acc hc).elim
 
-theorem onMessage_noBlock {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
-    (nd : Goldilocks.NodeState (epbsAC sp)) (t : Time) (m : Message sp.n) :
-    ∀ x ∈ (Goldilocks.Node.onMessage k nd t m).2, ∀ D acc, x ≠ .fg (.block D acc) := by
-  intro x hx D acc h
-  subst h
-  simp [Goldilocks.Node.onMessage, Goldilocks.Node.acCall] at hx
-
 theorem ingestLog_le {c : Nat} (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
     (h : PendLe c L) (ho : ObjLe c o) :
     PendLe c (ingestLog L o ds origin).1 ∧ LogLe c (ingestLog L o ds origin).2 := by

@@ -173,13 +173,6 @@ theorem exists_step_locks_floorWith (P : Bool → Prop) (self : Fin sp.n)
       ((restart_state sp) FGP self A Φ t hΦ ht).2.1
     rwa [he]
 
-/-- The floor grows with the lock set. -/
-theorem floor_mono {L L' : Set Lock} (hL : L ⊆ L')
-    (h : ∃ l ∈ L, l.slot = j ∧ m ≤ l.expiry ∧ ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B) :
-    ∃ l ∈ L', l.slot = j ∧ m ≤ l.expiry ∧ ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc B₀ B := by
-  obtain ⟨l, hl, hj⟩ := h
-  exact ⟨l, hL hl, hj⟩
-
 /-- `live_locks` keeps the floor (the lock moves to its viable ancestor, still `⪰ B₀`). -/
 theorem floor_liveLocks {L : Set Lock} (hΦ : FrameOK Φ) (hB0 : B₀ ∈ Φ.tree)
     (hva0 : Φ.viableAncestor B₀ = B₀) (hk : sp.slot t ≤ m)

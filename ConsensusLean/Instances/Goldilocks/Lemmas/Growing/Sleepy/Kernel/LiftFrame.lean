@@ -37,30 +37,6 @@ theorem origin_mem_upTo
   · obtain ⟨ℓ, A, hpt, -, hsel, -⟩ := h
     exact mem_upTo_of_frame run hx hkd hpt.1 (AC.optimisticSelect_mem_tree hsel)
 
-theorem originWithin_of_upTo
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} {d' : Time}
-    (h : Compose.OriginWithin (tr.upTo d) (H d) C s d') : OriginWithin tr H C s d' := by
-  obtain ⟨x, hx, k, CV, hk, hO⟩ := Compose.originWithin_iff.1 h
-  rw [RunTrace.upTo_projAC] at hO
-  rcases hO with hO | hO
-  · obtain ⟨hkd, hO⟩ := (AC.upTo_resultAt run.time_mono).mp hO
-    exact OriginWithin.of_result (run.antitone hkd hx) hk hO
-  · obtain ⟨hkd, hO⟩ := (AC.upTo_optimisticLockAt run.time_mono).mp hO
-    exact OriginWithin.of_optimistic (run.antitone hkd hx) hk hO
-
-theorem originWithin_upTo_mem
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
-    (h : Compose.OriginWithin (tr.upTo d) (H d) C s d) :
-    C ∈ (tr.upTo d).HonestBlocks (H d) := by
-  obtain ⟨x, hx, k, CV, hk, hO⟩ := Compose.originWithin_iff.1 h
-  rw [RunTrace.upTo_projAC] at hO
-  refine origin_mem_upTo run hx hk (s := s) (CV := CV) ?_
-  rcases hO with hO | hO
-  · exact Or.inl ((AC.upTo_resultAt run.time_mono).mp hO).2
-  · exact Or.inr ((AC.upTo_optimisticLockAt run.time_mono).mp hO).2
-
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 
 end

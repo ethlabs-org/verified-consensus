@@ -28,7 +28,7 @@ public section
 * **Honest votes** (`vote_of_awake_joined`): an honest validator awake and joined at `t_s + Δ`
   votes in slot `s`, at or before `t_s + Δ`; `mayVote_of_start` and `mayVote_stock` give the vote
   permission.
-* **Honest participants** (`awake_participant_window_before`, `awake_participant_early`,
+* **Honest participants** (`awake_participant_window_before`,
   `honest_participants_window_before`): awake joined validators participate in a result observed
   before a finite deadline, and with every honest committee member awake, joined and permitted, the
   faulty participants of the update pool are fewer than half. -/
@@ -48,12 +48,6 @@ private theorem acOnTick_votes (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp
     A.votedSlot = sp.slot t ∨ ∃ e ∈ (acOnTick sp self A Φ t).2, e.msg.slot = sp.slot t := by
   rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
   exact or_iff_not_imp_left.2 fun hv => AC.tryVote_casts self Φ hj hv ht hm
-
-private theorem add_mul_delta_le {x a b : Time} (h : a ≤ b) : x + a * sp.Δ ≤ x + b * sp.Δ :=
-  add_le_add le_rfl (mul_le_mul_of_nonneg_right h sp.toParams.hΔ.le)
-
-private theorem add_delta_add_delta (x : Time) : x + sp.Δ + sp.Δ = x + 2 * sp.Δ := by
-  rw [add_assoc, ← two_mul]
 
 end Consensus.Goldilocks.AC
 
@@ -154,47 +148,6 @@ theorem awake_participant_window_before {ini} (hrun : GoldilocksRun proposer dg 
   obtain ⟨k, e, hv, hes, hk⟩ := vote_of_awake_joined hrun hnc hy hmv hw hj
   exact Growing.SleepyKernel.participant_of_vote
     (goldilocks_ac_projection_from hrun hnc).localRun hsync ha hX hu hib hy hv hes hk
-
-/-- Awake joined validators participate in a result whose update may be after `b`: the votes are
-due by `t_s + 2Δ ≤ b`, so only the early cutoff needs to be within the service horizon. -/
-theorem awake_participant_early {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {s : Nat} {b : Time}
-    (hsync : AC.ServiceBefore H (tr.HonestBlocks H) b tr.projAC) (hb : sp.ts s + 2 * sp.Δ ≤ b)
-    {X : Fin sp.n} (hX : X ∈ H) {i₀ : Nat}
-    {ℓX : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC X i₀ s ℓX)
-    {y : Fin sp.n} (hy : y ∈ H) (hmv : ∀ i, (tr.state y i).ac.mayVote s = true)
-    (hw : tr.awake y (sp.ts s + sp.Δ)) (hj : tr.JoinedAt y (sp.ts s + sp.Δ)) :
-    y ∈ AC.voters {v | v ∈ (tr.projAC.state X i₀).pool s} := by
-  have hr := (goldilocks_ac_projection_from hrun hnc).localRun
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  obtain ⟨k, e, ⟨ℓ, hc, he⟩, hes, hk⟩ := vote_of_awake_joined hrun hnc hy hmv hw hj
-  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_spec hr hy ⟨hc, he⟩
-  have hsk : sp.ts s ≤ tr.projAC.time k :=
-    (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by omega)
-  have ht : tr.time i₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1
-  change tr.time k ≤ sp.ts s + sp.Δ at hk
-  have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
-    simp only [ACParams.ts]; push_cast; ring
-  have hkb : tr.projAC.time k + sp.Δ ≤ b := by
-    change tr.time k + sp.Δ ≤ b
-    exact (add_le_add hk le_rfl).trans ((AC.add_delta_add_delta _).trans_le hb)
-  have hki : tr.projAC.time k + sp.Δ ≤ tr.projAC.time i₀ := by
-    change tr.time k + sp.Δ ≤ tr.time i₀
-    exact (add_le_add hk le_rfl).trans (((AC.add_delta_add_delta _).trans_le
-      (AC.add_mul_delta_le (by norm_num))).trans_eq ht.symm)
-  have := AC.sync_window_before_forward hr ⟨hsync.message, hsync.relay⟩ hy
-    ⟨ℓ, hc, Or.inl ⟨e, he, rfl⟩⟩ ((ts_nonneg s).trans hsk) hkb hX hu.1
-    (fun k' hk' hr' => (update_restarts hr hX hu k' hk' hr').trans hsk) hki
-    fun t h₁ h₂ => by
-      change t < tr.time k + sp.Δ at h₂
-      have : sp.slot t = s := AC.slot_of_mem sp s (hsk.trans h₁) (by
-        rw [hts]
-        exact h₂.trans_le ((add_le_add hk le_rfl).trans
-          (by rw [AC.add_delta_add_delta]; exact AC.add_mul_delta_le (by norm_num))))
-      omega
-  rw [hes] at this
-  rw [← hval]
-  exact AC.voter_of_backed this
 
 /-- If every honest member of the slot-`s` committee is awake, joined and permitted to vote,
 windowed forwarding makes the faulty participants of the actual update pool fewer than half of

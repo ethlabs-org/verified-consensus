@@ -65,65 +65,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-/-! ### From the writer to the voter -/
-
-/-- **`Carry_y` from a writer, under growing faults**: for a node honest at its slot-`(s+1)` vote
-at a time `≤ b`, with the service from `a` (`a + κ ≤ t_s`), `Carry_y(s, ·, ·)` holds for votes of
-slot `s` that a writer `w` sent or admitted while honest at a time in `[t_s, t_s + 2Δ)`, whose
-heads are above the voter's `Σ.F` and are genesis or accepted by `w` while honest before
-`t_s + 2Δ`. A head accepted before `a` is caught up by the voter before `a + κ ≤ t_s`. -/
-theorem carryAt_of_writer_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {s : Nat}
-    (hsa : a + κ ≤ sp.ts s) {w y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))
-    (hc : AC.CastAt tr.projAC y i ℓ e) (hs : e.msg.slot = s + 1) (hi : tr.time i ≤ b)
-    {CV : Set (Vote sp.n)}
-    (hW : ∀ v ∈ CV, v.slot = s ∧
-      (∃ k, w ∈ H (tr.time k) ∧ tr.projAC.SendOrAdmit w k v ∧ sp.ts s ≤ tr.time k ∧
-        tr.time k < sp.ts s + 2 * sp.Δ) ∧
-      ∃ Hv, Hv.root = v.head ∧ Anc (tr.HonestBlocksAt H) ℓ.frame.F Hv ∧
-        (Hv.root = sp.genesisRoot ∨ ∃ k, w ∈ H (tr.time k) ∧ tr.projAC.AcceptAt w k Hv ∧
-          tr.time k < sp.ts s + 2 * sp.Δ)) :
-    AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e s CV :=
-  SleepyKernel.carryAt_of_writer_at hrun (goldilocks_ac_projection_from hrun hnc)
-    hsync hsa hy hc hs hi hW
-
-/-- An origin's counted votes reach the next voter, with the writer honest at its update or
-check, and the voter honest at its slot-`(s+1)` vote within `b`. The voter's `Σ.F` is at or below
-the origin and the service is from `a` (`a + κ ≤ t_s`). -/
-theorem writer_carry_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
-    {X : Fin sp.n} {i₀ s : Nat} (hsa : a + κ ≤ sp.ts s)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
-    (hX : X ∈ H (tr.time i₀))
-    (hw : AC.ResultAt tr.projAC X i₀ s C CV ∨ AC.OptimisticLockAt tr.projAC X i₀ s C CV)
-    {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hy : y ∈ H (tr.time i)) (hc : AC.CastAt tr.projAC y i ℓ e) (hs : e.msg.slot = s + 1)
-    (hib : tr.time i ≤ b) (hF : Anc (tr.HonestBlocksAt H) ℓ.frame.F C) :
-    AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e s CV :=
-  SleepyKernel.writer_carry_at hrun (goldilocks_ac_projection_from hrun hnc)
-    hsync hsa hX hw hy hc hs hib hF
-
-/-! ### The voter's slot-`s` votes reach the result's writer (A1.8 (d)) -/
-
-/-- **A1.8 (d) under growing faults**: for a result whose writer is honest at its update within
-`b`, every slot-`s` vote of the merged view of a node honest at its slot-`(s+1)` vote is in the
-writer's pool, or its validator equivocates there. The voter relays each vote it admitted while
-honest; the writer receives it before its update (`t_s + 6Δ`). -/
-theorem result_writer_pool_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
-    {X : Fin sp.n} {i₀ s : Nat} (ha : a ≤ sp.ts s)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
-    (hX : X ∈ H (tr.time i₀)) (hR : AC.ResultAt tr.projAC X i₀ s C CV) (hi₀ : tr.time i₀ ≤ b)
-    {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))
-    (hc : AC.CastAt tr.projAC y i ℓ e) (hs : e.msg.slot = s + 1) :
-    ∀ v ∈ (AC.mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.projAC.state X i₀).pool s ∨
-        v.val ∈ AC.equivocators {w | w ∈ (tr.projAC.state X i₀).pool s} :=
-  SleepyKernel.result_writer_pool_at hrun (goldilocks_ac_projection_from hrun hnc)
-    hsync ha hX hR hi₀ hy hc hs
-
 end Consensus.Goldilocks.Compose.Growing
 
 end

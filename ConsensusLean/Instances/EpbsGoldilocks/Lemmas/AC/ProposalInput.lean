@@ -60,15 +60,6 @@ theorem optimistic_of_select_none
   · rw [ite_eq_right_of_eq_false _ _ (eq_false hc), hsel]
     exact ⟨A.tallies, rfl⟩
 
-theorem eraseState_idem (A : State sp.n) : eraseState (eraseState A) = eraseState A := by
-  unfold eraseState
-  simp only [List.map_map]
-  have h : (Prod.map eraseBlock id ∘ Prod.map eraseBlock id : Beacon sp.n × Time → _) =
-      Prod.map eraseBlock id := by
-    funext x
-    simp [Prod.map, eraseBlock_idem]
-  rw [h]
-
 end AC
 
 namespace Family
@@ -84,30 +75,6 @@ def WalkSame (L U : Local ep p) : Prop :=
     U.node.fg = L.node.fg ∧ U.node.record = L.node.record ∧
     ∃ T, eraseState U.node.ac = {eraseState L.node.ac with tallies := T}
 
-theorem WalkSame.refl (L : Local ep p) : WalkSame L L :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, _, rfl⟩
-
-theorem WalkSame.trans {L U W : Local ep p} (h : WalkSame L U) (h' : WalkSame U W) :
-    WalkSame L W := by
-  obtain ⟨k, t, q, o, f, c, T, hT⟩ := h
-  obtain ⟨k', t', q', o', f', c', T', hT'⟩ := h'
-  refine ⟨k'.trans k, t'.trans t, q'.trans q, o'.trans o, f'.trans f, c'.trans c, T', ?_⟩
-  rw [hT', hT]
-
-/-- The precondition under which recording an own HEAD is walk-neutral. -/
-def HeadIdle (L : Local ep p) (v : HeadVote p.n) : Prop :=
-  let sp := params L
-  let Ψ := eraseFrame (Goldilocks.Node.frame L.node)
-  let A := eraseState L.node.ac
-  L.node.ac.heads.receive sp L.time (fun _ => True) v = L.node.ac.heads ∧
-    Confirmation.optimisticSelect sp Ψ L.time (AC.joined sp A L.time) (AC.veto sp A Ψ L.time)
-      (A.headView Ψ (sp.slot L.time) ⊤) = none ∧
-    Ψ.F ∈ Ψ.tree ∧ L.time < sp.ts (sp.slot L.time) + sp.Δ ∧
-    (∀ B ∈ Ψ.tree, B.slot ≠ sp.slot L.time) ∧
-    (∀ B ∈ (eraseState L.node.ac).blocks.map Prod.fst, ¬ (B.acPayload.bid.builder = L.key ∧
-      B.slot = sp.slot L.time ∧ B.parent.isSome)) ∧
-    ∀ e ∈ L.pending, missingDependency L e.1
-
 theorem WalkSame.envelopes {L U : Local ep p} (h : WalkSame L U) :
     U.node.ac.envelopes = L.node.ac.envelopes := by
   obtain ⟨-, -, -, -, -, -, T, hT⟩ := h
@@ -118,12 +85,6 @@ theorem WalkSame.observations {L U : Local ep p} (h : WalkSame L U) :
     U.node.ac.observations = L.node.ac.observations := by
   obtain ⟨-, -, -, -, -, -, T, hT⟩ := h
   have h' := congrArg State.observations hT
-  exact h'
-
-theorem WalkSame.blocks {L U : Local ep p} (h : WalkSame L U) :
-    (eraseState U.node.ac).blocks = (eraseState L.node.ac).blocks := by
-  obtain ⟨-, -, -, -, -, -, T, hT⟩ := h
-  have h' := congrArg State.blocks hT
   exact h'
 
 end Family

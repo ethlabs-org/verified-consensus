@@ -400,15 +400,6 @@ theorem nextBallotsAbove_iff {r : (epbsSystem ep V).Run} {ρ s : Nat} :
       r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
       c.signer ∈ r.2.sel (.c1 s) → c.slot = s → RunExtends r ⟨ρ, .pending⟩ c.target := Iff.rfl
 
-/-- `NextBallotsAbove` passes down honest ancestry. -/
-theorem NextBallotsAbove.of_anc {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {X Y : Beacon (Fintype.card V)} (hX : X ∈ HonestBlocks r)
-    (hXY : Goldilocks.Anc (HonestBlocks r) X Y) {s : Nat} (h : NextBallotsAbove r Y.root s) :
-    NextBallotsAbove r X.root s := fun c jc hc hh hs hcs =>
-  runExtends_trans (runExtends_pending_of_anc
-    (honestChildBinds_iff.mpr (honestChildBinds_of_run hv hnc)) hX hXY .pending)
-    (h c jc hc hh hs hcs)
-
 /-- **An older FULL win at the cast is ready at the proposal's read.** At an honest cast `a` of
 slot `k + 1` (event `j`, tally `q`, cast state `A`), in a healthy run (service horizon `z`) with
 the committee bound,

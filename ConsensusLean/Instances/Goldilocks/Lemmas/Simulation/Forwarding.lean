@@ -76,21 +76,7 @@ theorem dutyBatches_nil {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (nd : Model.Node (protoOf F E)) : dutyBatches rho v nd [] = [] := by
   rfl
 
-/-- The next batch retains its duty position even when unselected; later batches start
-from the actual duty-step result. -/
-theorem dutyBatches_cons {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    {O : OutputSchema} {F : ProtocolFamily O} (rho : Model.Run F E) (v : V)
-    (nd : Model.Node (protoOf F E)) (d : (protoOf F E).Duty)
-    (ds : List (protoOf F E).Duty) :
-    dutyBatches rho v nd (d :: ds) =
-      (let a := (protoOf F E).act nd.st d
-       let batch : ReleaseBatch (protoOf F E) :=
-         if rho.ownKey v ∈ rho.sel ((protoOf F E).role d) then
-           ⟨⟨a.1, nd.seen⟩, rho.signedCandidate v d a.2⟩ else ⟨nd, []⟩
-       batch :: dutyBatches rho v (rho.dutyStep v nd d).1 ds) := by
-  rfl
-
-/-- `dutyBatches_cons` for a compiled shape, over `Shape.send`. -/
+/-- The batches of a nonempty duty list, for a compiled shape, over `Shape.send`. -/
 theorem dutyBatches_cons_send {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I] {F : ChainShapeFamily O I}
     (rho : Model.Run (compiled F) E) (v : V) (nd : Model.Node (protoOf (compiled F) E))

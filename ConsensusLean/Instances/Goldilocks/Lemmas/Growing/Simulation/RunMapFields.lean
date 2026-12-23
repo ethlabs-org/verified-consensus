@@ -182,14 +182,6 @@ noncomputable def eventOf (k : Nat) : Nat :=
 theorem eventOf_encoding (k : Nat) : eventOf S rho hn k =
     NodeAsChainShape.CanonicalTrace.eventOf (traceEncoding S hn) rho k := by rfl
 
-open Classical in
-/-- `eventOf` chooses a covering engine event when there is one. -/
-theorem eventOf_eq (k : Nat) : eventOf S rho hn k =
-    if h : ∃ i < rho.events.length, cutMap S rho hn i ≤ k ∧ k < cutMap S rho hn (i + 1) then
-      h.choose
-    else 0 := by
-  rw [eventOf_encoding, NodeAsChainShape.CanonicalTrace.eventOf_eq, (simTrace_encoding S rho hn).2]
-
 /-- A labelled cut lies in the cuts of the engine event `eventOf` chooses. -/
 theorem eventOf_spec {k : Nat} (hk : (simTraceAt S rho hn).label k ≠ none) :
     eventOf S rho hn k < rho.events.length ∧ cutMap S rho hn (eventOf S rho hn k) ≤ k ∧

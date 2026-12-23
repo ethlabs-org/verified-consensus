@@ -55,11 +55,6 @@ theorem Quietly.frame {L U : Local ep p} (h : Quietly L U) :
   change U.node.fg.toFrame = L.node.fg.toFrame
   rw [h.2.2.2.2.2.2.1]
 
-theorem Quietly.mono {L U : Local ep p} (h : Quietly L U) : Mono L U := by
-  obtain ⟨-, k, t, r, -, -, -, -, -, d, hd, -⟩ := h
-  exact mono_iff.mpr ⟨k, t, r ▸ fun _ h => h, by rw [hd], ⟨[], by rw [hd]; rfl⟩,
-    fun h => by rw [hd]; exact h⟩
-
 theorem Quietly.quiet {L U : Local ep p} (h : Quietly L U) (hq : QuietRelease L) :
     QuietRelease U := by
   have hfr := h.frame
@@ -82,11 +77,6 @@ theorem Quietly.sett {L U : Local ep p} (h : Quietly L U) (hs : Sett L) : Sett U
   have he'' : e ∈ L.node.ac.blocks := by rw [he]; exact he'
   rw [hb e he'', he]
   exact hdec e he'
-
-theorem Quietly.good {L U : Local ep p} (h : Quietly L U) (hg : Good L) : Good U := by
-  rw [good_iff] at hg ⊢
-  refine ⟨hg.1.imp h.quiet h.sett, hg.2.mono h.mono h.sett ⟨[], ?_, fun _ h => by cases h⟩⟩
-  rw [h.1, List.append_nil]
 
 theorem Quietly.headers {L U : Local ep p} (h : Quietly L U) (hh : Headers L) : Headers U := by
   obtain ⟨-, -, -, -, -, -, g, -, -, d, hd, -⟩ := h
@@ -338,11 +328,6 @@ theorem Calm.mono {R : Nat → Prop} {L U : Local ep p} (h : Calm R L U) : Mono 
 theorem Calm.headers {R : Nat → Prop} {L U : Local ep p} (h : Calm R L U) (hh : Headers L) :
     Headers U :=
   hh.of_eq h.2.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.1
-
-theorem Calm.fired {R : Nat → Prop} {L U : Local ep p} (h : Calm R L U) (hf : Fired L) :
-    Fired U := by
-  obtain ⟨b, hb, hbs⟩ := fired_iff.mp hf
-  exact fired_iff.mpr ⟨b, by rw [h.2.2.2.1]; exact hb, by rw [h.2.2.1]; exact hbs⟩
 
 /-- The HEAD view reads the pool, the blocks and the envelopes. -/
 theorem headView_eq_of {n : Nat} {A B : State n} (hh : A.heads = B.heads)

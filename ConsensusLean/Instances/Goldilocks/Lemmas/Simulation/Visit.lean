@@ -73,12 +73,6 @@ theorem mem_delivered {st : State sp binding} {o x : Wire sp.n binding}
   NodeAsChainShape.CanonicalTrace.contains_of_mem_delivered
     (wireCodec sp binding) (nodeAdapter sp binding) hs h
 
-/-- The received object itself is delivered. -/
-theorem mem_delivered_self (st : State sp binding) (o : Wire sp.n binding) :
-    o ∈ delivered hs st o :=
-  NodeAsChainShape.CanonicalTrace.mem_delivered_self (wireCodec sp binding)
-    (nodeAdapter sp binding) hs st o
-
 /-- `visit` of an object whose processing refuses no block: the object, then `visitList` of what
 it carries. -/
 theorem visit_of_not_refuses {st : State sp binding} {o : Wire sp.n binding}
@@ -233,15 +227,6 @@ open AC (ACParams)
 variable {binding : VoteBinding} {sp : ACParams}
 
 variable (hs : List (Header Info × Nat))
-
-/-- The objects carried by a delivered object are delivered too, unless processing it, from the
-state the objects delivered before it leave, refuses a block. -/
-theorem carried_subset_delivered {st : State sp binding} {o x : Wire sp.n binding}
-    {pre post : List (Wire sp.n binding)} (he : delivered hs st o = pre ++ x :: post)
-    (hr : ¬ Refuses hs (pre.foldl (processOne hs) st) x) :
-    x.carried ⊆ delivered hs st o :=
-  NodeAsChainShape.CanonicalTrace.carried_subset_delivered
-    (wireCodec sp binding) (nodeAdapter sp binding) hs he hr
 
 /-- The objects the received object carries are delivered unless processing it refuses a block. -/
 theorem carried_subset_delivered_self {st : State sp binding} {o : Wire sp.n binding}

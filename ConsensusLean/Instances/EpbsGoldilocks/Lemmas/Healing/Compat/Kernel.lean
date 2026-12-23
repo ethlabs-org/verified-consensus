@@ -10,8 +10,8 @@ either by the optimistic step (three quarters of the committee among the actual 
 by the regular step (half of the committee as non-equivocating resolved supporters, below a
 strict majority of the participants).
 
-* Two such signer sets of one slot meet, e.g. a three-quarter set and a half set in some signer
-  (`quorum_meets_half`). A common signer whose counted ballot is the same on both sides makes the
+* Two such signer sets of one slot meet, e.g. a three-quarter set and a half set in some signer.
+  A common signer whose counted ballot is the same on both sides makes the
   two targets comparable (`comparable_of_common`).
 * Across slots, `unlock` moves every older lock onto the line of a target that half of the
   committee supports or opposes by equivocation (`unlock_comparable_of_opposed`). The hypothesis
@@ -35,18 +35,6 @@ theorem half_quorum_honest {K S F : Finset (Fin n)} {c : Nat} (hS : S ⊆ K)
   push Not at h
   have := Finset.card_le_card (fun k hk => Finset.mem_inter.mpr ⟨hS hk, h k hk⟩ :
     S ⊆ K ∩ F)
-  omega
-
-/-- **A three-quarter quorum meets a half quorum** of the same nonempty committee. -/
-theorem quorum_meets_half {K S T : Finset (Fin n)} {c : Nat} (hS : S ⊆ K) (hT : T ⊆ K)
-    (hK : K.card ≤ c) (hc : 0 < c) (h3S : 3 * c ≤ 4 * S.card) (h2T : c ≤ 2 * T.card) :
-    ∃ k ∈ S, k ∈ T := by
-  classical
-  by_contra h
-  push Not at h
-  have hd : Disjoint S T := Finset.disjoint_left.mpr fun a hkS hkT => h a hkS hkT
-  have hu := (Finset.card_le_card (Finset.union_subset hS hT)).trans hK
-  rw [Finset.card_union_of_disjoint hd] at hu
   omega
 
 variable {Φ : Frame n}
@@ -87,25 +75,6 @@ theorem exists_score_set {D : Declaration n Node} {P : Node → Prop} :
   obtain ⟨hbh, rfl⟩ := Finset.mem_filter.mp hb
   refine ⟨b, hbh, rfl, hs, hp, fun b' hb' hk' => ?_⟩
   exact Finset.card_le_one.mp (not_lt.mp h) b' (Finset.mem_filter.mpr ⟨hb', hk'⟩) b hb
-
-/-! ### Same-slot pairs in one frame -/
-
-/-- **An optimistic count and a regular fast test of one slot select comparable targets.** The
-optimistic actual signers are three quarters of `K`; the regular direct supporters of `x₂` are
-half of it; every ballot of the optimistic view is held in the regular view. -/
-theorem optimistic_regular_comparable (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    {V₁ V₂ : Declaration n Node} {x₁ x₂ : Node} {K : Finset (Fin n)} {c : Nat}
-    (hK : K.card ≤ c) (hc : 0 < c)
-    (h₁ : 3 * c ≤ 4 * (Confirmation.actual Φ V₁ x₁).card) (h₂ : c ≤ 2 * V₂.score (Extends Φ x₂))
-    (hK₁ : Confirmation.actual Φ V₁ x₁ ⊆ K) (hK₂ : V₂.participants ⊆ K)
-    (hHeld : ∀ b ∈ V₁.held, b ∈ V₂.held) :
-    Extends Φ x₁ x₂ ∨ Extends Φ x₂ x₁ := by
-  obtain ⟨T, hT, hTP, hTb⟩ := exists_score_set (D := V₂) (P := Extends Φ x₂)
-  obtain ⟨k, hk₁, hk₂⟩ := quorum_meets_half hK₁ (hTP.trans hK₂) hK hc h₁ (hT ▸ h₂)
-  obtain ⟨b₁, hb₁, hs₁, he₁, -⟩ := mem_actual hk₁
-  obtain ⟨b₂, -, -, -, he₂, hu⟩ := hTb k hk₂
-  obtain rfl := hu b₁ (hHeld b₁ hb₁) hs₁
-  exact comparable_of_common hRoot he₁ he₂
 
 end Consensus.EpbsGoldilocks.Compat
 

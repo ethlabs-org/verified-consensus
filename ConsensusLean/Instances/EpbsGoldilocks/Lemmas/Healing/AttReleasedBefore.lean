@@ -14,12 +14,12 @@ public section
 
 /-! # Held attestations were released before the event
 
-An honest FG attestation in a block of a node's store at cut `j + 1` was released by its signer
-at an event before `j` (`held_att_released_before`). The block's item was delivered (its parts
-were released before the delivery), released before event `j`, or released by the node at its
-tick `j`. A tick releases an item only at its `.propose` duty, which runs before `.attest`: up to
-then the tick releases no FG attestation, so every FG attestation part the item carries was
-already in the closure of what the node had seen before the tick. -/
+An honest FG attestation in a block of a node's store at cut `j + 1` was released by its signer at
+an event before `j` (`held_att_released_before_of_cut`). The block's item was delivered (its parts
+were released before the delivery), released before event `j`, or released by the node at its tick
+`j`. A tick releases an item only at its `.propose` duty, which runs before `.attest`: up to then
+the tick releases no FG attestation, so every FG attestation part the item carries was already in
+the closure of what the node had seen before the tick. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -168,7 +168,7 @@ end Engine
 
 variable {r : (epbsSystem ep V).Run}
 
-/-- The core of `held_att_released_before`: honesty is needed only at the events before the
+/-- The core of `held_att_released_before_of_cut`: honesty is needed only at the events before the
 cut. -/
 private theorem held_att_released_before_core (hv : (epbsSystem ep V).Valid r)
     (hn : 0 < (pubOf r.1).n)
@@ -222,19 +222,8 @@ private theorem held_att_released_before_core (hv : (epbsSystem ep V).Valid r)
     · exact fin hj1 (Or.inl ⟨hs, hxr⟩) (Model.Obj.Contains.refl x) hxa hxm
   · exact absurd hm (deliver_no_item r.2 he hor i)
 
-/-- **An honest attestation in a block of a node's store at cut `j + 1` was released by its
-signer at an event before `j`.** -/
-theorem held_att_released_before (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1).n)
-    {v : V} {j : Nat} {Y : Beacon (Fintype.card V)}
-    (hY : Y ∈ (Reads.atCut r v (j + 1)).node.fg.tree) {a : Goldilocks.FG.Att (Fintype.card V)}
-    (ha : a ∈ Y.fgPayload) (hk : r.2.point.HonestAt (r.2.key a.val) r.2.horizon) :
-    ∃ j' < j, ∃ t x, r.2.SendsAt (r.2.key a.val) j' t ∧ x ∈ r.2.releasesAt j' ∧
-      x.msg = .data (.fg a) :=
-  held_att_released_before_core hv hn hY ha fun e _ hf =>
-    hk (r.2.faultyAt_mono (evTime_le_horizon r.2 hv e) hf)
-
-/-- **`held_att_released_before` with the signer honest only at the cut** `j + 1` (within the
-execution): every event the proof reads is before the cut. -/
+/-- **A held attestation was released before event `j`, with the signer honest only at the cut**
+`j + 1` (within the execution): every event the proof reads is before the cut. -/
 theorem held_att_released_before_of_cut (hv : (epbsSystem ep V).Valid r)
     (hn : 0 < (pubOf r.1).n) {v : V} {j : Nat} (hj : j + 1 ≤ r.2.events.length)
     {Y : Beacon (Fintype.card V)}

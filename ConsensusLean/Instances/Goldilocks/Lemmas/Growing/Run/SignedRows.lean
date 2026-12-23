@@ -219,21 +219,6 @@ theorem cache_row (h : FaultyFail tr H b)
   have hG := h.certRows hr hst ht htb hi hy
   hG.2.cache_row hG.1
 
-/-- **A high `Σ.J` is compatible with `B`** when no row signed while its signer was honest names a
-high entry that conflicts with `B`. -/
-theorem J_compatible_of_rows (h : FaultyFail tr H b)
-    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
-    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
-    {U' : Set A.Blk} (hU : Coherent U') (hsub : (tr.state y i).fg.tree ⊆ U') {B : A.Blk}
-    (hgB : Anc U' (P.genesisBlock A.genesisPayload) B) {Hz : Nat}
-    (hrow : ∀ E ∈ (tr.state y i).fg.tree, Hz + 1 ≤ ((tr.state y i).fg.σ E.root).h →
-      ((tr.state y i).fg.σ E.root).Th = E.root → ¬ Compatible U' E B →
-      ∀ W ∈ (tr.state y i).fg.tree, ∀ a ∈ W.fgPayload, a.T = E.root →
-        ¬ ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j))
-    (hj : Hz + 1 ≤ (tr.state y i).fg.hj) : Compatible U' (tr.state y i).fg.J B :=
-  have hG := h.certRows hr hst ht htb hi hy
-  ProtocolBlocks.J_compatible_of_rows hG.1 hG.2 hU hsub hgB hrow hj
-
 end FaultyFail
 
 end Consensus.Goldilocks

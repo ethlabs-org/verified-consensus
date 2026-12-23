@@ -22,25 +22,6 @@ open Consensus.Blocks
 
 variable {V : Type} [Fintype V]
 
-/-- `slotTime` is order-reflecting. -/
-private theorem slot_le_of_slotTime_le (G : TimeGrid) {s s' : Slot}
-    (h : G.slotTime s ≤ G.slotTime s') : s ≤ s' := by
-  unfold TimeGrid.slotTime at h
-  have := G.slotLen_pos
-  have h' : (s : Int) ≤ s' := le_of_mul_le_mul_right h this
-  exact_mod_cast h'
-
-/-- **Query 1 fits when query 2 fits.** Under `(P)`, a pattern read from `t₁` ends by the end of
-the pattern read from `q`. -/
-private theorem query_one_fit (G : TimeGrid) (ρ : Recurrence) {δt : Nat} {t₁ q : Time}
-    (hP : t₁ + (((ρ.gap : Nat) + δt : Nat) : Time) * G.slotLen ≤ q + G.slotLen) :
-    t₁ + (ρ.len : Time) * G.slotLen ≤ q + (ρ.len : Time) * G.slotLen := by
-  have hL := G.slotLen_pos
-  have hg : (1 : Time) ≤ ((ρ.gap : Nat) : Time) := by exact_mod_cast ρ.gap.pos
-  unfold Recurrence.len
-  push_cast at hP ⊢
-  linarith [mul_le_mul_of_nonneg_right hg hL.le, mul_nonneg (Int.natCast_nonneg δt) hL.le]
-
 /-- **Two-query placement.** Query 1 at `t₁ = max(max start 0, slotTime(u_min) − 1)` gives a seed
 slot `u ≥ u_min`, `0 < u`, strictly after `t₁` (`t₁ < slotTime u`), with its offset-0 duty; query 2
 at `q ≥ max start 0` gives the window start `s₀` with all its duties. Under `(P)`, `u + δt ≤ s₀`;

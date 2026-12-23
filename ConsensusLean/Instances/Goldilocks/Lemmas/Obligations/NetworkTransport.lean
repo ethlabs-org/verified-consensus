@@ -62,40 +62,4 @@ theorem not_isFGAtt_of_decodeForward {binding : VoteBinding} {sp : AC.ACParams}
   rw [forwardObj_of_decodeForward hs o origin t parent B h]
   exact not_isFGAtt_forwardObj origin t parent B
 
-/-- Every well-formed attestation an actual receipt delivers (`delivered`: not the payload of a
-refused block) gets a real processing call at receipt time, including duplicate attestations
-already present in the pool. -/
-theorem received_att_processAt
-    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    {i : Nat} {v : V} {receipt : Wire (Fintype.card V) S.vote} {t : Time}
-    (he : rho.events[i]? = some (.deliver v receipt t)) {a : FG.Att (Fintype.card V)}
-    (hwf : a.WellFormed)
-    (hc : attObj a ∈ delivered (Model.digests rho.hash receipt)
-      (stateAt S rho hn v i) receipt) :
-    ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).ProcessAttAt (rho.ownKey v) k a ∧
-      (simTrace S rho hn).time k = t := by
-  obtain ⟨k, _, hk, hp, ht⟩ :=
-    NodeAsChainShape.CanonicalTrace.received_att_processAt (traceEncoding S hn) rho he
-      (by
-        apply traceEncoding_induction S hn (fun e _ =>
-          ∃ w ∈ NodeAsChainShape.delivered e.codec
-              e.adapter (Model.digests rho.hash receipt)
-              (NodeAsChainShape.CanonicalTrace.stateAt e rho v i)
-              (NodeAsChainShape.CanonicalTrace.wireOf e receipt),
-            NodeAsChainShape.canonEvent e.codec
-              (Model.digests rho.hash receipt) w = some (.attestation a))
-        intro _ _
-        refine ⟨attObj (binding := S.vote) a, ?_,
-          canonEvent_attObj (sp := S.params (Model.pubOf E) hn) _ a hwf⟩
-        rw [NodeAsChainShape.CanonicalTrace.stateAt_eq]
-        rw (config := { transparency := .default }) [NodeAsChainShape.CanonicalTrace.wireOf_eq]
-        rw [stateAt_eq] at hc
-        exact (congrArg (attObj (binding := S.vote) a ∈ ·)
-          (delivered_nodeAdapter_sign
-            (wireCodec (S.params (Model.pubOf E) hn) S.vote)
-            (S.sign (Model.pubOf E)) (Model.digests rho.hash receipt)
-            ((rho.stateBefore i v).st.1 hn) receipt)).mpr hc)
-  simpa only [(simTrace_encoding S rho hn).1, (simTrace_encoding S rho hn).2] using ⟨k, hk, hp, ht⟩
-
 end Consensus.Goldilocks.Obligations

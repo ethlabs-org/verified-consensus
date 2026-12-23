@@ -55,33 +55,6 @@ theorem recordWriter_zero {sp : ACParams} {FGP : Type}
   rw [h]
   rfl
 
-/-- Every record from a start cut on is the record at the start cut, or the root of a
-block held in the frame of an actual earlier call from that cut on. -/
-theorem record_root_from {sp : ACParams} {FGP : Type}
-    {H : Set (Fin sp.n)} {U : Set (AC.Blk sp.n FGP)} {tr : AC.GTrace sp FGP}
-    {ini : Fin sp.n → AC.ACState sp.n}
-    (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, AC.VoteStart sp.genesisRoot (ini y))
-    {y : Fin sp.n} (hy : y ∈ H) {k₀ m : Nat} (hkm : k₀ ≤ m) :
-    (tr.state y m).latestConfirmed = (tr.state y k₀).latestConfirmed ∨
-      ∃ k, k₀ ≤ k ∧ k < m ∧ ∃ ell, tr.CallAt y k ell ∧ ∃ C ∈ ell.frame.tree,
-        C.root = (tr.state y m).latestConfirmed := by
-  induction m, hkm using Nat.le_induction with
-  | base => exact Or.inl rfl
-  | succ m hk₀m ih =>
-    by_cases hcall : ∃ ell, tr.CallAt y m ell
-    swap
-    · rw [tr.state_succ_of_not fun ell h => hcall ⟨ell, h⟩]
-      exact ih.imp_right fun ⟨k, h₁, hk, ell, hc, C, hC, hCr⟩ =>
-        ⟨k, h₁, hk.trans (Nat.lt_succ_self m), ell, hc, C, hC, hCr⟩
-    obtain ⟨ell, hc⟩ := hcall
-    rw [tr.state_succ_of_call hc]
-    rcases recLock_iff.1 (call_reclock hr hini hy hc).2 with hsame | ⟨C, hC, hCr, -⟩
-    · rw [hsame]
-      exact ih.imp_right fun ⟨k, h₁, hk, ell, hc, C, hC, hCr⟩ =>
-        ⟨k, h₁, hk.trans (Nat.lt_succ_self m), ell, hc, C, hC, hCr⟩
-    · exact Or.inr ⟨m, hk₀m, Nat.lt_succ_self m, ell, hc, C, hC, hCr.symm⟩
-
 /-- Record provenance from a start cut. Only actual AC execution and the candidate geometry
 at calls in `[k₀, m)` are used, not the FG handler. -/
 theorem record_writer_from {sp : ACParams} {FGP : Type}

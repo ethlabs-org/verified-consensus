@@ -62,7 +62,7 @@ structure RunMap (rho : Model.Run (compiled F) E) (payload : A.Blk → Set Nat) 
   tip : O.Id → NodeState A → Time → A.Blk
   chain : NodeState A → A.Blk → List A.Blk
   /-- The protocol's stored output clock. Free data: no law here relates it to cut
-  or trace times. A ready read point at this clock is a separate OPEN supplier. -/
+  or trace times. A ready read point at this clock is supplied separately. -/
   clock : (F (Model.pubOf E)).State → Time
   output_eq : ∀ g v i, i ≤ rho.events.length →
     (F (Model.pubOf E)).out g (rho.stateBefore i v).st.1 =

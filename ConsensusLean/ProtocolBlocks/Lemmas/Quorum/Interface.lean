@@ -44,9 +44,6 @@ def QuorumModel.stock (gp : FG.FGParams) : QuorumModel gp.n where
 theorem QuorumModel.stock_quorum (gp : FG.FGParams) (S : Finset (Fin gp.n)) :
     (stock gp).Q S ↔ gp.q ≤ S.card := by rfl
 
-theorem QuorumModel.stock_budget (gp : FG.FGParams) (F : Finset (Fin gp.n)) :
-    (stock gp).Ok F ↔ 3 * F.card ≤ gp.n - 1 := by rfl
-
 /-- Indexed tests may share an honest signer only when their configurations are
 compatible. No equality of the two models is required. -/
 structure QuorumFamily (ι : Type) (n : Nat) where
@@ -63,9 +60,6 @@ def QuorumFamily.stock (ι : Type) (gp : FG.FGParams) : QuorumFamily ι gp.n whe
 
 theorem QuorumFamily.stock_model (ι : Type) (gp : FG.FGParams) (i : ι) :
     (stock ι gp).model i = QuorumModel.stock gp := by rfl
-
-theorem QuorumFamily.stock_compatible (ι : Type) (gp : FG.FGParams) (i j : ι) :
-    (stock ι gp).Compat i j ↔ True := by rfl
 
 end Consensus.Goldilocks
 

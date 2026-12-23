@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.LiftFrame
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.FamilyMembers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
@@ -39,25 +40,12 @@ theorem voteExtends_of_anc {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))} {v : Vot
   let ⟨Hd, hHd, hHdr, hOHd⟩ := h
   ⟨Hd, hHd, hHdr, hCO.trans hOHd⟩
 
-/-- An origin within `b` is held while honest. -/
-theorem OriginWithin.mem {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} {b : Time} (h : OriginWithin tr H C s b) :
-    C ∈ tr.HonestBlocksAt H :=
-  SleepyKernel.originWithin_mem hrun h
-
 /-- **Every member of the healed family is below an origin of its label within `b`**. -/
 theorem HealedOrigin.below_origin {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {g : Time} {rL rO : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {s : Nat} {b : Time} (hC : HealedOrigin tr H g rL rO C s b) :
     ∃ O, OriginWithin tr H O s b ∧ Anc (tr.HonestBlocksAt H) C O :=
   SleepyKernel.healed_below_origin_at hrun (goldilocks_ac_projection_from hrun hnc) hC
-
-/-- A member of the healed family is held while honest. -/
-theorem HealedOrigin.mem {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {g : Time} {rL rO : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} {b : Time}
-    (hC : HealedOrigin tr H g rL rO C s b) : C ∈ tr.HonestBlocksAt H :=
-  SleepyKernel.healed_mem hrun (goldilocks_ac_projection_from hrun hnc) hC
 
 /-- **Compatibility with the origins gives compatibility with the family**: a block compatible
 with every origin within `b` of label `≤ s` is compatible with every member of label `≤ s`. -/

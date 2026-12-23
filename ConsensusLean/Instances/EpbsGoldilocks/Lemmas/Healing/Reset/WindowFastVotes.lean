@@ -33,8 +33,8 @@ The joint induction (`ballotAbove_of_joint_sources`) over the joint fast locks o
 from a majority cover at each cast. At the first successor the cover is the lock writer's quorum
 relayed to the cast (`first_transfer_cover_of_service`); at later successors it is the previous
 slot's honest seats (`laterSlot_voterCover_of_service`). The FG fact at the cast (`FGAtCast`), the
-walk domain on the lock's line and the walk anchor (`ConfWalkDomainBefore`, `ConfAnchorBefore`) are
-named inputs, stated under the induction's hypotheses so that their suppliers use only strictly
+walk domain on the lock's line and the walk anchor (`ConfWalkDomainBefore`, `ConfAnchorBeforeNode`)
+are named inputs, stated under the induction's hypotheses so that their suppliers use only strictly
 earlier events. The drained analogue is `highCarry_at` (FastCarry.lean). The stock analogue is the
 Carry/Later induction (Goldilocks/Lemmas/AC/Steps/Compatible/Later.lean;
 Milestones/Spec/AC/Premises.lean, Carry). -/
@@ -395,11 +395,6 @@ theorem statusCarryStepIH_iff {Q : Lock → Nat → Prop} {z : Time} :
       (∀ l' n', n' ≤ j → Q l' n' → ∀ b j', j' < j → EmittedAt r b j' → l'.slot < b.slot →
         RunExtends r l'.target b.target) →
       StatusPrior r Q z j → RunExtends r L.target c.target := Iff.rfl
-
-theorem StatusCarryStep.ih {Q : Lock → Nat → Prop} {z : Time} (h : StatusCarryStep r Q z) :
-    StatusCarryStepIH r Q z :=
-  fun L n hL hst c j hc hjz hlt hab _ _ _ _ _ _ hprior =>
-    statusCarryStep_iff.mp h L n hL hst c j hc hjz hlt hab hprior
 
 /-- **The combined beacon and status induction, with the status step under the earlier-event
 facts** (`StatusCarryStepIH`). -/

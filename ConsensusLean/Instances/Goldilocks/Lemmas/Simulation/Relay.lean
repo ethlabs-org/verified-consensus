@@ -35,8 +35,7 @@ state to the simulating trace's cuts where the relay obligations of `SimulatesAt
   state at the delivery's time, keeps the clock and the own index, only grows the relay queue,
   and queues the canonical object of every accepted block, every vote the pool holds after its
   `ac_on_message` call, and every attestation among the delivery's cuts (`deliverRecs`).
-* **The engine's state across an event** (`stateAt_succ_deliver`: the shape of
-  `Model.Run.deliver`; `_restart`, `_tick`, `stateBefore_succ_of_ne`), what the shape's steps
+* **The engine's state across an event** (`stateAt_succ_restart`), what the shape's steps
   keep (`propose_keeps`, `nodeTick_keeps`, `poll_keeps`, `recordOwn_keeps`), the compiled
   duties (`act_preserves`, `tick_preserves`), and two invariants: the own index is the own key
   (`self_eq_ownKey` of EngineSteps) and the relay queue is seen (`stateAt_relay_seen`).
@@ -334,7 +333,6 @@ theorem processOne_eq (proposer : Nat → Fin sp.n)
         by rw [relayIf_eq]; rfl, by rw [relayIf_eq]; rfl⟩
       split_ifs at hx <;> simp_all
 
-
 /-- The FG accepts only a block whose root it does not hold. -/
 private theorem not_held_of_onBlock {st st' : Store sp.toParams (Payload sp.n)} {B : Blk sp}
     (h : st.onBlock B = some st') : st.blocks B.root ≠ some B := by
@@ -424,7 +422,6 @@ private theorem group_relay (proposer : Nat → Fin sp.n)
       subst h
       exact ⟨rfl, processOne_attestation he⟩
 
-
 /-- **A delivery's relay queue.** Processing the objects `os` from a shape state at clock `t`
 keeps the clock and the own index; the relay queue only grows, by objects of `os`; and every
 accepted block, every vote the pool holds after its `ac_on_message` call, and every attestation
@@ -477,7 +474,6 @@ theorem process_relay (proposer : Nat → Fin sp.n)
         · obtain ⟨rfl, ho⟩ := h3 a h; exact hkeep _ ho
       · exact htail (by simpa only [he, Option.elim_some] using hr)
 
-
 end
 
 /-! ## The engine's node state across an event -/
@@ -487,21 +483,6 @@ section
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-/-- An engine delivery: the node after it is the engine's `deliver` (`process`, the delivery's
-poll step, the gossip; `deliver_pres`). -/
-theorem stateBefore_succ_deliver {i : Nat} {v : V}
-    {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
-    (he : rho.events[i]? = some (.deliver v o t)) :
-    rho.stateBefore (i + 1) v = (rho.deliver (rho.stateBefore i v) v o t).1 := by
-  simp only [rho.stateBefore_succ he, Model.Run.step, Function.update_self]
-
-/-- An engine delivery: the Goldilocks state after it is the shape of the engine's `deliver`. -/
-theorem stateAt_succ_deliver {i : Nat} {v : V}
-    {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
-    (he : rho.events[i]? = some (.deliver v o t)) :
-    stateAt S rho hn v (i + 1) = (rho.deliver (rho.stateBefore i v) v o t).1.st.1 hn :=
-  stateAt_deliver S rho hn v he
-
 /-- An engine restart runs the shape's `restore` with the own key. -/
 theorem stateAt_succ_restart {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.restart v t)) :
@@ -509,23 +490,7 @@ theorem stateAt_succ_restart {i : Nat} {v : V} {t : Time}
   simp only [stateAt_eq, rho.stateBefore_succ he, Model.Run.step, Function.update_self]
   rfl
 
-/-- An event of another node leaves the node's engine state unchanged. -/
-theorem stateBefore_succ_of_ne {i : Nat}
-    {e : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
-    (he : rho.events[i]? = some e) {v : V} (hne : e.node ≠ v) :
-    rho.stateBefore (i + 1) v = rho.stateBefore i v := by
-  rw [rho.stateBefore_succ he]
-  cases e <;> simp only [Model.Event.node] at hne <;>
-    simp only [Model.Run.step, Function.update_of_ne (Ne.symm hne)]
-
-/-- Past the last event the world stays. -/
-theorem stateBefore_succ_none {i : Nat} (he : rho.events[i]? = none) :
-    rho.stateBefore (i + 1) = rho.stateBefore i := by
-  simp [Model.Run.stateBefore, List.take_add_one, he]
-
 end
-
-
 
 /-! ## What the shape's steps keep -/
 
@@ -653,7 +618,6 @@ theorem recordOwn_eq (st : (Model.protoOf (compiled (goldilocks S)) E).State)
       recordOwn (st.1 hn) o hs :=
   rfl
 
-
 omit [DecidableEq V] in
 /-- The digests the engine passes with a block object map the block's header to the engine's hash of
 it. -/
@@ -665,19 +629,12 @@ theorem rootOf_digests_blockObj (B : Blk (S.params (pubOf E) hn)) :
 
 end
 
-
 /-! ## Invariants of the engine's Goldilocks state -/
 
 section
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-
-/-- An engine tick of the node: the Goldilocks state after the tick. -/
-theorem stateAt_succ_tick {i : Nat} {v : V} {t : Time}
-    (he : rho.events[i]? = some (.tick v t)) :
-    stateAt S rho hn v (i + 1) = (rho.tick (rho.stateBefore i v) v t).1.st.1 hn := by
-  simp only [stateAt_eq, rho.stateBefore_succ he, Model.Run.step, Function.update_self]
 
 omit [DecidableEq V] in
 /-- A property of Goldilocks states kept by the clock, every duty step and every `recordOwn`
@@ -750,7 +707,6 @@ private theorem stateAt_relay_seen (v : V) : ∀ i, ∀ x ∈ (stateAt S rho hn 
     exact List.mem_append_left _ hQ
 
 end
-
 
 /-! ## The engine's schedule -/
 
@@ -1014,7 +970,6 @@ theorem eq_deliver_of_cut {i : Nat}
     · rw [hlab] at hl; cases hl; cases hc
 
 end
-
 
 /-! ## Releasing -/
 

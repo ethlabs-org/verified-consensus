@@ -17,7 +17,7 @@ Local threshold and look-ahead fits are explicit: an arbitrary local-correctness
 witness does not fix its data.
 The population quorum is a separate consequence of the half-threshold population
 regime, not of the committee count. No stored-clock read transport is asserted.
-The run's own indexed point (`goldilocksPoint`) also carries the outage participation clauses
+The run's own indexed point also carries the outage participation clauses
 (`goldilocks_outageTransport`, with `goldilocksOutagePolicy`). At its data equations the local
 supplier matches the endpoint contract's outage policy (`goldilocks_outageRecoveryBinding`).
 -/
@@ -152,16 +152,6 @@ noncomputable def indexedRunPoint {W : Type} [Fintype W] [DecidableEq W]
   horizon := rho.horizon
   submit := fun y t => rho.point.submit (key y) t
 
-/-- The canonical point on the engine's validator keys. -/
-noncomputable def goldilocksPoint {O : OutputSchema} {F₀ : Model.ProtocolFamily O} {E : Env V}
-    (rho : Model.Run F₀ E) : EnvPoint (Fin (Fintype.card V)) := indexedRunPoint rho rho.key
-
-omit [DecidableEq V] in
-/-- Indexed points have the engine horizon. -/
-theorem indexedRunPoint_horizon {W : Type} [Fintype W] [DecidableEq W]
-    {O : OutputSchema} {F₀ : Model.ProtocolFamily O} {E : Env V}
-    (rho : Model.Run F₀ E) (key : W ≃ V) : (indexedRunPoint rho key).horizon = rho.horizon := by rfl
-
 section MapPoint
 
 variable {P : Params} {A : NodeAC P} {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]
@@ -249,37 +239,6 @@ theorem indexedRunPoint_awakeIn (d a b : Time) (ha : 0 ≤ a) (hb : b ≤ rho.ho
 
 end IndexedPoint
 
-section Point
-
-variable {S : Setup} {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
-
-omit [DecidableEq V] in
-theorem goldilocksPoint_horizon : (goldilocksPoint rho).horizon = rho.horizon :=
-  indexedRunPoint_horizon rho rho.key
-
-/-- The point is bound to the canonical run map. -/
-theorem goldilocksPoint_binding (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) :
-    RunPointBinding (goldilocksRunMap S rho hn hv).trace (goldilocksRunMap S rho hn hv).honest
-      (goldilocksPoint rho) := by
-  simpa only [goldilocksRunMap_validator, goldilocksPoint] using
-    (goldilocksRunMap S rho hn hv).point_binding
-
-omit [DecidableEq V] in
-/-- Ready validators map to the run's ready validators at bounded times. -/
-theorem goldilocksPoint_readyAt (c t d : Time) (htb : t ≤ rho.horizon) :
-    (((goldilocksPoint rho).retain d).readyAt c t).map rho.key.toEmbedding =
-      (rho.point.retain (min d rho.horizon)).readyAt c t :=
-  indexedRunPoint_readyAt rho.key c t d htb
-
-omit [DecidableEq V] in
-/-- Validators honest and awake in a bounded window map to the run's. -/
-theorem goldilocksPoint_awakeIn (d a b : Time) (ha : 0 ≤ a) (hb : b ≤ rho.horizon) :
-    (((goldilocksPoint rho).retain d).awakeIn a b).map rho.key.toEmbedding =
-      (rho.point.retain (min d rho.horizon)).awakeIn a b :=
-  indexedRunPoint_awakeIn rho.key d a b ha hb
-
-end Point
-
 section MapWindows
 
 variable {P : Params} {A : NodeAC P} {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]
@@ -338,10 +297,6 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {I : Type} [DecidableEq 
 /-- The run's indexed point is its outage policy. -/
 noncomputable def _root_.Consensus.Goldilocks.Generic.RunMap.outagePolicy : OutagePolicy M :=
   ⟨indexedRunPoint rho M.validator, M.point_binding, rfl⟩
-
-/-- The map's outage policy retains its indexed point. -/
-theorem _root_.Consensus.Goldilocks.Generic.RunMap.outagePolicy_point :
-    M.outagePolicy.point = indexedRunPoint rho M.validator := by rfl
 
 /-- Outage participation transports to the run map's point and committee. -/
 private theorem _root_.Consensus.Goldilocks.Generic.RunMap.outageTransport
@@ -411,14 +366,6 @@ noncomputable def goldilocksOutagePolicy (S : Setup) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) : OutagePolicy (goldilocksRunMap S rho hn hv) :=
   (goldilocksRunMap S rho hn hv).outagePolicy
-
-/-- The canonical outage policy retains the run's own indexed point. -/
-theorem goldilocksOutagePolicy_point (S : Setup) {E : Env V}
-    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) :
-    (goldilocksOutagePolicy S rho hn hv).point = goldilocksPoint rho := by
-  simp only [goldilocksOutagePolicy, Generic.RunMap.outagePolicy_point, goldilocksRunMap_validator,
-    goldilocksPoint]
 
 /-- Outage participation transports to the canonical run map's own point and committee. -/
 theorem goldilocks_outageTransport (S : Setup) {E : Env V}

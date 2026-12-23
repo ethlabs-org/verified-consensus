@@ -21,7 +21,6 @@ section
 
 open FG
 
-
 /-! ## A reachable store -/
 
 section
@@ -185,16 +184,6 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
     obtain ⟨-, -, -, ht₁⟩ := step_σ hr₁ hW₁ hp
     rw [ih hX] at ht₁
     exact Option.some.inj (ht₁.symm.trans ht₂)
-
-/-- **G0.2 (f) at a store.** Every height `h ≥ 1` below the state height of a held block `X` has an
-attestation of height `h` in `G` on `X`'s chain, when every certificate has one: a chain leaves a
-height only with a quorum of attestations of that height. -/
-theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {G : Att P.n → Prop}
-    (hG : st.CertRows G) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
-    ∀ h, 1 ≤ h → h < (st.σ X.root).h →
-      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, G a ∧ a.h = h := fun _ h1 hlt =>
-  let ⟨_, _, _, _, Y, _, hYX, a, ha, hGa, hah, _⟩ := hG.left hr hX h1 hlt
-  ⟨Y, hYX, a, ha, hGa, hah⟩
 
 end
 

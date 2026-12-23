@@ -109,8 +109,6 @@ noncomputable abbrev heal (Q : HealthyPreparationQueryAt S A V) :=
   (Sys (goldilocks S) V).heal (K S A) Q.cap Q.index Q.gst Q.run
 noncomputable abbrev ready (Q : HealthyPreparationQueryAt S A V) :=
   (Sys (goldilocks S) V).ready (K S A) Q.gst Q.run
-noncomputable abbrev cut (Q : HealthyPreparationQueryAt S A V) :=
-  cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut Q.heal)
 end HealthyPreparationQueryAt
 
 /-- **An outage query under growing faults**: a valid collision-free run with its outage
@@ -134,8 +132,6 @@ variable {S : Setup} {A : ContractAssumptions S}
 abbrev params (Q : OutageQueryAt S A V) := S.params (Model.pubOf Q.run.1) Q.hn
 noncomputable abbrev trace (Q : OutageQueryAt S A V) := simTraceAt S Q.run.2 Q.hn
 noncomputable abbrev keys (Q : OutageQueryAt S A V) := honestKeysAt S Q.run.2
-noncomputable abbrev duration (Q : OutageQueryAt S A V) :=
-  (Sys (goldilocks S) V).cDur (K S A) Q.run
 end OutageQueryAt
 
 end Consensus.Goldilocks.Obligations.Growing

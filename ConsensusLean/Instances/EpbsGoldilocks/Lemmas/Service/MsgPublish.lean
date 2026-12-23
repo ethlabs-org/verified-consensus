@@ -223,10 +223,6 @@ theorem publish_forwards (L : Local ep p) (origin : Option (Object p.n))
       · exact h
       · exact List.mem_append_left _ h
 
-theorem transition_outbox (L : Local ep p)
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    L.outbox ⊆ (transition L r).outbox := fun _ h => List.mem_append_left _ h
-
 theorem publish_outbox' {L L0 : Local ep p} (h : L.outbox = L0.outbox)
     (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :

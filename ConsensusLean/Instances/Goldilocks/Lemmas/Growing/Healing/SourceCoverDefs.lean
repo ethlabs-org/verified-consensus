@@ -130,12 +130,6 @@ theorem CoveredBefore.of_anc {m k : Nat} {B E : AC.Blk sp.n (List (FG.Att sp.n))
   let ⟨hc, C, s, hC, hs, hEC⟩ := h
   ⟨hc, C, s, hC, hs, hBE.trans hEC⟩
 
-/-- A covered block is covered at every larger label. -/
-theorem CoveredUpTo.mono {m m' : Nat} {E : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : CoveredUpTo tr H g a b m E) (hm : m ≤ m') : CoveredUpTo tr H g a b m' E :=
-  let ⟨hc, C, s, hC, hs, hEC⟩ := h
-  ⟨hc, C, s, hC, hs.trans hm, hEC⟩
-
 /-- A block below a covered block is covered. -/
 theorem CoveredUpTo.of_anc {m : Nat} {B E : AC.Blk sp.n (List (FG.Att sp.n))}
     (h : CoveredUpTo tr H g a b m E) (hBE : Anc (tr.HonestBlocksAt H) B E) :

@@ -121,12 +121,6 @@ theorem foldLog_seenLoggedFG {α : Type} (start : Local ep p)
     (xs : List α) : SeenLoggedFG start (foldLog f start xs).1 (foldLog f start xs).2 :=
   foldLog_seenLoggedFG' id start f hf xs
 
-theorem SeenLoggedFG.ite {L : Local ep p} {c : Prop} [Decidable c]
-    {a b : Local ep p × List (LogEntry (params L))} (ha : SeenLoggedFG L a.1 a.2)
-    (hb : SeenLoggedFG L b.1 b.2) :
-    SeenLoggedFG L (if c then a else b).1 (if c then a else b).2 := by
-  split <;> assumption
-
 theorem processLog_seenLoggedFG (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
     SeenLoggedFG L (processLog L o ds origin).1 (processLog L o ds origin).2 := by
   unfold processLog

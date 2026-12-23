@@ -88,9 +88,6 @@ theorem votePoint_eq : votePoint sp L A s =
 @[simp] theorem votePoint_saved : (votePoint sp L A s).saved = A.saved := by
   unfold votePoint; split <;> rfl
 
-@[simp] theorem votePoint_mayVote : (votePoint sp L A s).mayVote = A.mayVote := by
-  unfold votePoint; split <;> rfl
-
 theorem votePoint_view (Φ : Frm sp.n FGP) (σ : Nat) :
     mergedVoteView sp (votePoint sp L A s) Φ σ = mergedVoteView sp A Φ σ := by
   unfold votePoint; split <;> rfl

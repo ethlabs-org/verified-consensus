@@ -19,20 +19,7 @@ exactly when the record permits `(σ.h_j, σ.J)`:
   advances the height, sets them). `pending` is not constant within a height (the prune of
   `finalize` drops pairs), but `finality_pair` at an entry whose previous height is justified does
   not read it.
-* `entry_J_hj`: the entry block of a held block has the same `h`, `T_h`, `J`, `h_j`.
-* `finalityPair_eq_iff_of_previousHeightJustified`: for two states with the same `h`, `h_j`, `J`,
-  previous height justified, `finality_pair(σe) = (σ.h_j, σ.J)` iff the record permits `(σ.h_j,
-  σ.J)`.
-* `finalityPair_entry_iff`: the trace form (honest `y`, `p`, any cuts); the pending premise of
-  `hsig` is not needed.
-* `finalityPair_entry_healed`: under `HealedRecords`, with `h₀ ≤ σ.h_j` and `σ.J = E σ.h_j`.
-* `J_eq_entry_of_healed`: under `HealedRecords` and `f < q`, `σ.J = E σ.h_j` when
-  `h₀ ≤ σ.h_j` and `1 ≤ σ.h_j` (an honest attestation of the target quorum names `E σ.h_j`).
-* `finalityPair_entry_healed'`: `finalityPair_entry_healed` without the `J` premise.
-
-Counterexample shape for dropping `permits`: `y`'s record has `target[σ.h_j] = some T' ≠ σ.J`
-(an own target attestation at `h_j` for another block, possible below `h₀`), so `finality_pair(σe)`
-is `⊥` while `σ` has its previous height justified. -/
+* `entry_J_hj`: the entry block of a held block has the same `h`, `T_h`, `J`, `h_j`. -/
 
 namespace Consensus.Goldilocks.Healing
 

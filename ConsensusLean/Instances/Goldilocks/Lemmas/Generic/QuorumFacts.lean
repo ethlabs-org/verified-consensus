@@ -72,11 +72,6 @@ theorem SameEntry.sameEntryAs {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b 
     (hW : W ∈ (tr.state y i).fg.tree) : (tr.state y i).fg.SameEntryAs W :=
   Store.sameEntryAs_iff.2 fun X hX he hT S hS => h (hh X hX) (hh W hW) he hT S hS
 
-/-- At one store of the stock rule, every block tests like `W`. -/
-theorem sameEntryAs_stock [P.fg.StockRule] (st : Store P A.Payload) (W : A.Blk) :
-    st.SameEntryAs W :=
-  Store.sameEntryAs_iff.2 fun _ _ _ _ _ h => P.fg.on_iff.2 (P.fg.on_iff.1 h)
-
 open Classical in
 /-- Stock: at a third of faults at most, the honest validators are a quorum for every block. -/
 theorem honest_on_of_faults [P.fg.StockRule] {H : Set (Fin P.n)} (hf : 3 * Hᶜ.ncard ≤ P.n - 1)
@@ -110,17 +105,6 @@ theorem CertsAgree.agreeWith {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b :
   exact ⟨fun hX hW => h.final ⟨t, h0, h1, h2, h3, hX⟩ ⟨u, h0', h1', h2', h3', hW⟩,
     fun hX hW => h.justified ⟨t, h0, h1, h2, h3, hX⟩ ⟨u, h0', h1', h2', h3', hW⟩⟩
 
-/-- **Equal justified heights agree**, for any rule whose certificates agree. -/
-theorem CertsAgree.J_eq {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {B B' : A.Blk}
-    (hB : tr.HoldsBy H b y i B) (hB' : tr.HoldsBy H b z k B')
-    (hR : (tr.state y i).fg.Reachable A.genesisPayload)
-    (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
-    (he : ((tr.state y i).fg.σ B.root).hj = ((tr.state z k).fg.σ B'.root).hj) :
-    ((tr.state y i).fg.σ B.root).J = ((tr.state z k).fg.σ B'.root).J :=
-  ProtocolBlocks.J_eq_of_hj_eq_of_safe hR hR' (h.agreeWith hB hB') hB.choose_spec.2.2.2.2
-    hB'.choose_spec.2.2.2.2 he
-
 /-- **A finalized block is below every held block of a greater height**, for any rule whose
 certificates agree. -/
 theorem CertsAgree.finalized_anc {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
@@ -149,19 +133,6 @@ theorem CertsAgree.F_anc_of_hmax_le {tr : RunTrace A} {H : Time → Set (Fin P.n
     (tr.state z k).fg.Anc (tr.state y i).fg.F W :=
   ProtocolBlocks.F_anc_of_hmax_le_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW)
     hW.choose_spec.2.2.2.2 hle
-
-/-- **Equal cached justified heights give equal cached justifications**, for any rule whose
-certificates agree. -/
-theorem CertsAgree.J_eq_of_cache_hj_eq {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {X W : A.Blk}
-    (hX : tr.HoldsBy H b y i X) (hW : tr.HoldsBy H b z k W)
-    (hR : (tr.state y i).fg.Reachable A.genesisPayload)
-    (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
-    {U : Set A.Blk} (hU : Coherent U) (hsub : (tr.state y i).fg.tree ⊆ U)
-    (hsub' : (tr.state z k).fg.tree ⊆ U)
-    (he : (tr.state y i).fg.hj = (tr.state z k).fg.hj) :
-    (tr.state y i).fg.J = (tr.state z k).fg.J :=
-  ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW) he
 
 end Consensus.Goldilocks
 

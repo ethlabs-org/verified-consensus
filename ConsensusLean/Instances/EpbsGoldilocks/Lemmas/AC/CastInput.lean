@@ -986,12 +986,6 @@ private theorem Corr.process {L : Local ep p} (h : Corr L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : Corr (Family.process L o ds) :=
   ⟨h.1.process o ds, h.2.1.process o ds, nodeChain_process h.2.2.1 o ds, h.2.2.2.process o ds⟩
 
-private theorem Corr.onMessage {L : Local ep p} {origin : Option (Wire.Object p.n)} (h : Corr L)
-    (m : Message p.n) :
-    Corr (Family.publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
-  ⟨h.1.onMessage m, h.2.1.onMessage m, AC.nodeChain_acCall h.2.2.1 L.key L.time (.message m),
-    h.2.2.2.publish _ _⟩
-
 private theorem Corr.act {L : Local ep p} (h : Corr L) (d : Duty) : Corr (Family.act L d).1 :=
   ⟨h.1.act d, h.2.1.act d, nodeChain_act h.2.2.1 d, h.2.2.2.act d⟩
 

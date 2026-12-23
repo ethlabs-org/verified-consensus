@@ -485,18 +485,6 @@ theorem fgAttServiceAt_iff (g : Time) (hold : Time := 0) :
             tr.time k < tr.deadline y k (max (tr.time i) g) ΔF := by
   rfl
 
-omit [DecidableEq V] in
-variable {S rho tr H} in
-/-- **The monotone lift of attestation service**: service at `Δ₁` is service at every
-`Δ₂ ≥ Δ₁`, at the same hold. -/
-theorem FGAttServiceAt.mono {Δ₁ Δ₂ g hold : Time}
-    (h : FGAttServiceAt S rho tr H Δ₁ g hold) (h12 : Δ₁ ≤ Δ₂) :
-    FGAttServiceAt S rho tr H Δ₂ g hold := by
-  intro x i a hx hs hxh y j hy hj hb haw hd
-  obtain ⟨k, hkj, hp, ht⟩ := h x i a hx hs hxh y j hy hj hb haw
-    ((tr.deadline_mono_delta y j _ h12).trans hd)
-  exact ⟨k, hkj, hp, ht.trans_le (tr.deadline_mono_delta y k _ h12)⟩
-
 /-- **The base attestation supplier, at the slow delay and release hold**, under growing faults:
 for a release schedule of gap `R`, slow messages that arrive within `D` serve the signed
 attestations of a node honest at its signing cut at the release hold `R·Δ_AC` and the delay

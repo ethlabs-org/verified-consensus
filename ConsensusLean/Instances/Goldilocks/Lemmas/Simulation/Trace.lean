@@ -113,29 +113,7 @@ theorem cutMap_mono : Monotone (cutMap S rho hn) := by
   rw [(simTrace_encoding S rho hn).2]
   exact NodeAsChainShape.CanonicalTrace.cutMap_mono (traceEncoding S hn) rho
 
-/-- A cut at or after event `i`'s first cut and at or before event `i'`'s last cut has `i ≤ i'`. -/
-theorem cutMap_index_le {i i' k k' : Nat} (hk : cutMap S rho hn i ≤ k)
-    (hk' : k' < cutMap S rho hn (i' + 1)) (h : k ≤ k') : i ≤ i' := by
-  rw [(simTrace_encoding S rho hn).2] at hk hk'
-  exact NodeAsChainShape.CanonicalTrace.cutMap_index_le (traceEncoding S hn) rho hk hk' h
-
 variable {sp : ACParams}
-
-/-- A canonical message in a recursive receipt has an actual AC message cut,
-even when its vote is already present or rejected by the pool cap. -/
-theorem deliverRecs_message_call (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
-    (hs : List (Header Info × Nat)) (self : Fin sp.n) (t : Time) (i : Nat)
-    (m : Vote sp.n) :
-    ∀ (os : List (Wire sp.n binding)) (st : NodeState (goldilocksNode sp)) (sub : Nat),
-    (∃ o ∈ os, canonEvent sp hs o = some (.message m)) →
-    ∃ r ∈ deliverRecs proposer dg hs self t i os st sub,
-      ∃ ℓ, r.label = .ac ℓ ∧ ℓ.call = .message m := by
-  intro os st sub hm
-  obtain ⟨r, hr, l, hl, hm⟩ := NodeAsChainShape.CanonicalTrace.deliverRecs_message_call
-    (wireCodec sp binding) hs proposer dg self t i m os st sub hm
-  obtain ⟨q, hq, hlabel⟩ := deliverRecs_label proposer dg hs self t i os st sub hr
-  exact ⟨q, hq, l, hlabel.trans hl, hm⟩
 
 end Simulation
 end Consensus.Goldilocks

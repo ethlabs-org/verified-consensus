@@ -298,14 +298,6 @@ theorem ts_add_delta_nonneg (s : Nat) : (0 : Time) ≤ sp.ts s + sp.Δ :=
     exact mul_nonneg (by linarith [sp.toParams.hΔ]) (by exact_mod_cast Nat.zero_le s))
     sp.toParams.hΔ.le
 
-/-- A permission held before every cut whose earlier cuts are at times `≤ d` holds at every state
-of the prefix through `d` (`upTo_state_exists`). -/
-theorem mayVote_upTo {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) {y : Fin sp.n}
-    {s : Nat}
-    (hmv : ∀ i, (∀ k < i, tr.time k ≤ d) → (tr.state y i).ac.mayVote s = true) :
-    ∀ i, ((tr.upTo d).state y i).ac.mayVote s = true :=
-  SleepyKernel.mayVote_upTo hrun.time_mono hmv
-
 /-- The permission of a node honest at `d ≥ 0` on a stock run, up to `d`: the static
 `mayVote_of_start` at the initial starts, on the prefix through `d`. -/
 theorem mayVote_stock_at (hrun : Growing.GoldilocksRun proposer dg H tr) (hnc : NoCollRun dg tr)
@@ -401,13 +393,6 @@ theorem mem_tree_of_acceptAt_at {ini} (hrun : Growing.GoldilocksRun proposer dg 
   SleepyKernel.mem_tree_of_acceptAt_at hrun (goldilocks_ac_projection_from hrun hnc)
     hy hk hki hc hFB
 
-/-- A vote of the pool of a node honest at cut `i` has a finite stamp. -/
-theorem pool_stamp_lt_top_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i)) {σ : Nat}
-    {v : Vote sp.n} (hv : v ∈ (tr.projAC.state y i).pool σ) :
-    (tr.projAC.state y i).voteStamp v < ⊤ :=
-  SleepyKernel.pool_stamp_lt_top_at hrun (goldilocks_ac_projection_from hrun hnc) hy hv
-
 /-- A block of the frame that a node honest at cut `i` accepted before `T ≤ tr.time i`, with its
 restarts up to `i` before `T`, has a stamp before `T`. -/
 theorem blockStamp_lt_of_acceptedBefore_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
@@ -427,14 +412,6 @@ theorem originBefore_of_upTo {ini} (hrun : Growing.GoldilocksRun proposer dg H t
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {s i : Nat}
     (h : Compose.OriginBefore (tr.upTo d) (H d) C s i) : OriginBefore tr H C s i :=
   SleepyKernel.originBefore_of_upTo hrun h
-
-/-- A slow lock write of the prefix through `d` is one of the run, at a cut at a time `≤ d`. -/
-private theorem slowLockAt_of_upTo {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {x : Fin sp.n}
-    {i s : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : AC.SlowLockAt (tr.projAC.upTo d) x i s B) :
-    tr.time i ≤ d ∧ AC.SlowLockAt tr.projAC x i s B :=
-  SleepyKernel.slowLockAt_of_upTo hrun.time_mono h
 
 /-- **A lock write sits below an origin of its label**, written by the same node at the same cut:
 a fast update and a slow lock keep a prefix of their update's confirmation, the result; an

@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Regim
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Query
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.ClaimTransports
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Family.ServiceEquivalence
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
+import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Sleepy
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.CoefficientAdapters
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees

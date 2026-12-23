@@ -23,8 +23,7 @@ and after every cut before `i` (the read-time form): each is the static fact on 
 * `held_anc_at`: ancestry inside the blocks held while honest, ending in the tree, is ancestry in
   the store;
 * `frameOK_at`, `reachable_at`: the frame is well formed and the store reachable;
-* `floor_frame_transport_at`, `frame_mem_of_tree_at`: frame blocks above a block stay in a later
-  frame that holds it. -/
+* `frame_mem_of_tree_at`: frame blocks above a block stay in a later frame that holds it. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -108,19 +107,6 @@ theorem frame_mem_of_tree_at {ini}
     (hF : Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F B) :
     B ∈ (tr.state y i).fg.toFrame.tree :=
   ⟨hB, held_anc_at hrun hnc hd hy hi hF hB⟩
-
-theorem floor_frame_transport_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) (hd : 0 ≤ d)
-    (hy : y ∈ H d) {i' : Nat} (hi' : ∀ k < i', tr.time k ≤ d) (hii' : i ≤ i')
-    {B₀ B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hB0 : B₀ ∈ (tr.state y i').fg.toFrame.tree) (hB : B ∈ (tr.state y i).fg.toFrame.tree)
-    (h : (tr.state y i).fg.toFrame.Anc B₀ B) :
-    B ∈ (tr.state y i').fg.toFrame.tree ∧ (tr.state y i').fg.toFrame.Anc B₀ B := by
-  have hst' := Trace.upTo_state tr y hi'
-  have hst := Trace.upTo_state tr y (i := i) fun k hk => hi' k (by omega)
-  have h' := floor_frame_transport (hrun.upTo hd) hy hii' (B₀ := B₀) (B := B)
-    (by rw [hst']; exact hB0) (by rw [hst]; exact hB) (by rw [hst]; exact h)
-  rwa [hst'] at h'
 
 end Consensus.Goldilocks.Compose.Growing
 

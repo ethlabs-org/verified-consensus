@@ -232,17 +232,6 @@ noncomputable def deliverRecs (proposer : Nat → Fin sp.n)
   (NodeAsChainShape.CanonicalTrace.deliverRecs (wireCodec sp binding) proposer dg hs self t i
     os st sub).map goldilocksCut
 
-/-- Delivery replay records preserve the generic cut's label. -/
-theorem deliverRecs_label (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
-    (hs : List (Header Info × Nat)) (self : Fin sp.n) (t : Time) (i : Nat)
-    (os : List (Wire sp.n binding)) (st : NodeState (goldilocksNode sp)) (sub : Nat)
-    {r : CanonicalTrace.CutRec (goldilocksNode sp)}
-    (hr : r ∈ CanonicalTrace.deliverRecs (wireCodec sp binding) proposer dg hs self t i
-      os st sub) :
-    ∃ q ∈ deliverRecs proposer dg hs self t i os st sub, q.label = r.label := by
-  exact ⟨goldilocksCut r, List.mem_map_of_mem hr, rfl⟩
-
 /-- Each concrete delivery cut has a generic source with the same position and label. -/
 theorem deliverRecs_source (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
@@ -344,11 +333,6 @@ noncomputable def admitsAt (v : V) (i : Nat) : List (FG.Att (S.params (pubOf E) 
 theorem admitsAt_trace (v : V) (i : Nat) :
     admitsAt S rho hn v i = CanonicalTrace.admitsAt (traceEncoding S hn) rho v i := by rfl
 
-/-- The generic canonical trace's node at Goldilocks' encoding is the engine node. -/
-theorem node_stateAt_trace (v : V) (i : Nat) :
-    (traceEncoding S hn).adapter.node (CanonicalTrace.stateAt (traceEncoding S hn) rho v i) =
-      (stateAt S rho hn v i).node := by rfl
-
 /-- The own admissions are the growth of the engine node's pool across the event. -/
 theorem admitsAt_eq (v : V) (i : Nat) : admitsAt S rho hn v i =
     (stateAt S rho hn v (i + 1)).node.fg.atts.drop (stateAt S rho hn v i).node.fg.atts.length :=
@@ -361,22 +345,6 @@ at a time that is not public. -/
 noncomputable def postTick (v : V) (i : Nat) (t : Time) :
     NodeState (goldilocksNode (S.params (pubOf E) hn)) :=
   CanonicalTrace.postTick (traceEncoding S hn) rho (S.sign (pubOf E)) v i t
-
-open Classical in
-/-- `postTick` unfolded. -/
-theorem postTick_eq (v : V) (i : Nat) (t : Time) : postTick S rho hn v i t =
-    if (S.params (pubOf E) hn).toParams.IsPublic t then
-      (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) (stateAt S rho hn v i).node t
-        (.tick (encodeTxs (Model.mempool rho.inbox v t)) (S.sign (pubOf E) (rho.ownKey v) t))).1
-    else (stateAt S rho hn v i).node := by
-  unfold postTick
-  rw [CanonicalTrace.postTick_eq]
-  have hd : CanonicalTrace.digestOf (traceEncoding S hn) rho = digestOf S rho := by
-    funext par slot x atts p
-    rw [CanonicalTrace.digestOf_eq]
-    rfl
-  rw [hd]
-  rfl
 
 mutual
 /-- Visiting a receipt does not read the adapter's signing calendar or release schedule. -/
@@ -531,11 +499,6 @@ theorem allCuts_groupRecs_getElem?_iff (pr : Nat → Fin (S.params (pubOf E) hn)
 noncomputable def cutTime (k : Nat) : Time :=
   ((allCuts S rho hn)[k]?).elim (rho.horizon + 1) CutRec.time
 
-/-- The label of trace cut `k`; after the last cut, none. -/
-noncomputable def cutLabel (k : Nat) :
-    Option (Cut (goldilocksNode (S.params (pubOf E) hn))) :=
-  ((allCuts S rho hn)[k]?).map CutRec.label
-
 /-- The trace's awake function: the environment's, clamped to `[0, horizon]`. -/
 def awakeAt (_hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) (t : Time) : Prop :=
   E.awake (rho.key y) t = true ∧ 0 ≤ t ∧ t ≤ rho.horizon
@@ -552,19 +515,9 @@ theorem simTrace_encoding :
     simTrace S rho hn = CanonicalTrace.simTrace (traceEncoding S hn) rho ∧
     cutMap S rho hn = CanonicalTrace.cutMap (traceEncoding S hn) rho := ⟨by rfl, by rfl⟩
 
-/-- The cuts of the events in order. -/
-theorem allCuts_eq :
-    allCuts S rho hn = (List.range rho.events.length).flatMap (eventCuts S rho hn) := by
-  unfold allCuts eventCuts
-  rw [CanonicalTrace.allCuts_eq, List.map_flatMap]
-
 /-- The recorded time, or a stutter beyond the horizon. -/
 theorem cutTime_eq (k : Nat) :
     cutTime S rho hn k = ((allCuts S rho hn)[k]?).elim (rho.horizon + 1) CutRec.time := by rfl
-
-/-- The recorded label, or an unlabelled stutter. -/
-theorem cutLabel_eq (k : Nat) :
-    cutLabel S rho hn k = ((allCuts S rho hn)[k]?).map CutRec.label := by rfl
 
 omit [DecidableEq V] in
 /-- The environment's awake predicate clamped to the horizon. -/
@@ -627,11 +580,6 @@ theorem simTrace_post (k : Nat) :
 theorem simTrace_awake_iff (y : Fin (Fintype.card V)) (t : Time) :
     (simTrace S rho hn).awake y t ↔ awakeAt S rho hn y t :=
   CanonicalTrace.simTrace_awake_iff _ _ _ _
-
-/-- The canonical trace records the engine's observation horizon. -/
-theorem simTrace_observationHorizon :
-    (simTrace S rho hn).observationHorizon = some rho.horizon :=
-  CanonicalTrace.simTrace_observationHorizon _ _
 
 end Simulation
 

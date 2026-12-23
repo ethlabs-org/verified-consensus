@@ -50,12 +50,6 @@ theorem self_add_le_deadline (y : Fin P.n) (k : Nat) (τ Δ' : Time) :
   | bot => exact le_rfl
   | coe w => exact add_le_add (le_max_left τ w) le_rfl
 
-/-- The delivery deadline is monotone in its delivery parameter. -/
-theorem deadline_mono_delta (y : Fin P.n) (k : Nat) (τ : Time) {Δ₁ Δ₂ : Time}
-    (h : Δ₁ ≤ Δ₂) : tr.deadline y k τ Δ₁ ≤ tr.deadline y k τ Δ₂ := by
-  unfold deadline
-  exact add_le_add le_rfl h
-
 /-- Later observation cuts can only increase a recipient's deadline when cut times are monotone. -/
 theorem deadline_mono_cut_of_time_mono (hmono : Monotone tr.time) (y : Fin P.n) (τ Δ : Time) :
     Monotone (fun j => tr.deadline y j τ Δ) := by

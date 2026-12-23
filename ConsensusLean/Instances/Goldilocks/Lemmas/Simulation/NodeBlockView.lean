@@ -130,13 +130,6 @@ theorem block_call_in_view_of_releases
       obtain ⟨j, _, rfl⟩ := List.getElem_of_mem hm
       simp [exec, Node.restart, acCall] at hrl
 
-omit [DecidableEq V] in
-private theorem item_cast {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
-    (w : (compile s).Object) :
-    (cast (congrArg (fun z => (compile z).Object) h) w).item? = w.item? := by
-  cases h
-  rfl
-
 /-- An object in the reader's view at an actual event was observed while the reader was honest. -/
 private theorem observed_of_event_view (hv : rho.StructuralValid)
     {i : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
@@ -161,20 +154,5 @@ theorem occurs_blockObj_observed_at (hv : rho.StructuralValid)
   rw [simTraceAt_eq] at hb
   obtain ⟨hp, i, ev, he, hview⟩ := block_call_in_view_of_releases e rho hcodec hrel hb
   exact ⟨hp, observed_of_event_view rho hv he hview⟩
-
-/-- An occurring block has an engine header observed while its reader is honest. -/
-theorem occurring_observed_at (hv : rho.StructuralValid)
-    (hcodec : ∀ {info atts payload}, e.codec.decode info = some (atts, payload) →
-      e.codec.encode atts payload = info)
-    (hrel : ∀ {j : Nat} {v : V} {t : Time}, rho.events[j]? = some (.tick v t) →
-      (paramsAtCount p (Fintype.card V) hN hn).IsPublic t →
-      ∀ r ∈ eventCuts e rho j, ∀ b acc, r.label = .fg (.block b acc) → r.pos ≠ 0 →
-        engineObj e (blockObj e.codec.encode e.codec.carried b) ∈ rho.releasesAt j)
-    {b : A.Blk} (hb : (simTraceAt e rho).Occurs b) :
-    b.parent ≠ none ∧ rho.ObservedItem (headerOf e.codec.encode b) := by
-  obtain ⟨hp, hobs⟩ := occurs_blockObj_observed_at e rho hv hcodec hrel hb
-  refine ⟨hp, _, hobs, ?_⟩
-  rw [engineObj_eq]
-  exact (item_cast e.shape_eq.symm (blockObj e.codec.encode e.codec.carried b)).trans rfl
 
 end Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace

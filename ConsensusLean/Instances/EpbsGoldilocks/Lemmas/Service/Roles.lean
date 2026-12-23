@@ -23,9 +23,6 @@ def SameRoles {n : Nat} (A B : State n) : Prop := B.mayHead = A.mayHead ∧ B.ma
 theorem sameRoles_iff {n : Nat} (A B : State n) :
     SameRoles A B ↔ B.mayHead = A.mayHead ∧ B.mayPtc = A.mayPtc := Iff.rfl
 
-theorem SameRoles.rfl' {n : Nat} {A B : State n} (hh : B.mayHead = A.mayHead)
-    (hp : B.mayPtc = A.mayPtc) : SameRoles A B := ⟨hh, hp⟩
-
 theorem SameRoles.trans {n : Nat} {A B C : State n} (h₁ : SameRoles A B) (h₂ : SameRoles B C) :
     SameRoles A C := ⟨h₂.1.trans h₁.1, h₂.2.trans h₁.2⟩
 

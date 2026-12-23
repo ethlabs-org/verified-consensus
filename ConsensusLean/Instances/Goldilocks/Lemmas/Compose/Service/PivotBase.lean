@@ -128,14 +128,6 @@ end Walk
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-/-- An honest block with the genesis root is below every honest block. -/
-theorem honest_genesis_root_anc {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hU : Coherent (tr.HonestBlocks H)) {B C : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hB : B ∈ tr.HonestBlocks H) (hr : B.root = sp.genesisRoot) (hC : C ∈ tr.HonestBlocks H) :
-    Anc (tr.HonestBlocks H) B C := by
-  rw [honest_eq_genesis hrun hU hB hr]
-  exact (honest_genesis_anc hrun hC).2
-
 /-- The proposer's restarts up to its proposal are at or before `t_{s−1}`: `ac_proposal` runs
 joined, and keeps the restart time. -/
 theorem proposal_call_restarts {ini} (hrun : GoldilocksRun proposer dg H tr ini)

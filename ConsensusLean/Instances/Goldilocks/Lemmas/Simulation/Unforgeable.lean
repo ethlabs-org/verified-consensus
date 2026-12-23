@@ -462,23 +462,6 @@ theorem voteMsg_engineObj {m : Vote (Fintype.card V)} {w}
   rw (config := { transparency := .default })
     [NodeAsChainShape.CanonicalTrace.engineObj_eq, cast_eq]
 
-/-- **A received AC message was delivered**: the cut `k` of a message call is a cut of a
-delivery event `i` at the cut's time, whose delivered object contains the vote. -/
-theorem msgCall_delivered {y : Fin (Fintype.card V)} {k : Nat} {m : Vote (Fintype.card V)}
-    (hc : (simTrace S rho hn).MsgCallAt y k m) :
-    ∃ i v o t, rho.events[i]? = some (.deliver v o t) ∧
-      Model.Obj.Contains o (voteObj m) ∧
-      cutMap S rho hn i ≤ k ∧ (simTrace S rho hn).time k = t := by
-  let enc := traceEncoding (E := E) S hn
-  rw [(simTrace_encoding S rho hn).1] at hc ⊢
-  rw [(simTrace_encoding S rho hn).2]
-  obtain ⟨i, v, o, t, w, he, hw, hm, hstart, htime⟩ :=
-    NodeAsChainShape.CanonicalTrace.simTraceAt_msgCall_delivered enc rho
-      (by rwa [NodeAsChainShape.CanonicalTrace.simTraceAt_eq])
-  rw [voteMsg_engineObj S hn hm] at hw
-  rw [NodeAsChainShape.CanonicalTrace.simTraceAt_eq] at htime
-  exact ⟨i, v, o, t, he, hw, hstart, htime⟩
-
 /-- An AC message that a node receives at cut `k`, while its signer is honest at the cut's
 time, was emitted by the signer at an earlier cut. Premise `hrel`: a release of the vote at an
 engine event of the signer comes from an own emission cut of that event

@@ -57,50 +57,6 @@ theorem slotBound_iff (L : Local ep p) : SlotBound L ↔
 theorem PendingBlocked.pendingOK {L : Local ep p} (h : PendingBlocked L) : PendingOK L :=
   fun e he => Or.inl ((pendingBlocked_iff L).mp h e he)
 
-/-- **Transfer.** From `L` to `U`: the queue shrinks, stored blocks stay and new ones are of slot
-`s`, payloads newly ready are of slot `s`, and `L`'s queued items are of slot at most `s`. -/
-theorem PendingOK.transfer {L U : Local ep p} (h : PendingOK L) {s : Nat}
-    (hs : ∀ e ∈ L.pending, ∀ i, e.1.msg = .item i → i.slot ≤ s)
-    (hq : U.pending ⊆ L.pending)
-    (hb : ∀ ρ X, L.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X)
-    (hnew : ∀ ρ X, U.node.fg.blocks ρ = some X → L.node.fg.blocks ρ = some X ∨ X.slot = s)
-    (hready : ∀ P : Beacon p.n, ReadyPayload P U.node.ac.holds U.node.ac.sampled id →
-      ReadyPayload P L.node.ac.holds L.node.ac.sampled id ∨ P.slot = s) :
-    PendingOK U := by
-  intro e he
-  have heL := hq he
-  rcases h e heL with ⟨i, k, j, env, hi, ha, he, hc, hm⟩ | ⟨i, P, hi, hP, hle⟩
-  · have hsl := hs e heL i hi
-    cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-    | none =>
-      left
-      refine ⟨i, k, j, env, hi, ha, he, hc, ?_⟩
-      rw [hU]
-      trivial
-    | some X =>
-      cases hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-      | none =>
-        rcases hnew _ X hU with h' | h'
-        · rw [hL] at h'; cases h'
-        · exact Or.inr ⟨i, X, hi, hU, h' ▸ hsl⟩
-      | some X' =>
-        have hXX : X = X' := by
-          have := hb _ X' hL
-          rw [hU] at this
-          exact Option.some.inj this
-        subst hXX
-        rw [hL] at hm
-        obtain ⟨hbind, hpp, hnr⟩ := hm
-        by_cases hr : ReadyPayload X U.node.ac.holds U.node.ac.sampled id
-        · rcases hready X hr with h' | h'
-          · exact absurd h' hnr
-          · exact Or.inr ⟨i, X, hi, hU, h' ▸ hsl⟩
-        · left
-          refine ⟨i, k, j, env, hi, ha, he, hc, ?_⟩
-          rw [hU]
-          exact ⟨hbind, hpp, hr⟩
-  · exact Or.inr ⟨i, P, hi, hb _ P hP, hle⟩
-
 /-! ## Frames of a handler at a tick -/
 
 private theorem obs_optimistic (sp : Goldilocks.AC.ACParams) (A : State sp.n)

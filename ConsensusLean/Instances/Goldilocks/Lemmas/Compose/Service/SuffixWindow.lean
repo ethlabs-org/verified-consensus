@@ -264,33 +264,6 @@ private theorem voter_holds_before {a₀ κ b : Time}
   exact voter_holds_proposal_before hrun hnc hsync hp hP hPs hs0 hy hcy hes hjb
     ((hfX).trans ((hXQ.mono hΦpU).trans hQP))
 
-omit hsl hpj hsD hDQ hviab in
-/-- **The views agree**: the proposal's view and the voter's merged view have the same
-equivocators and voters, and the same supporters for every block of both trees (`AC.view_agree`,
-with the Sleepy relay: a block the voter stamped before the vote freeze reaches the proposer by
-`t_s`, and `P`'s support heads reach the voter by its vote, ready or relayed). -/
-private theorem views_agree_before {a₀ κ b : Time}
-    (hsync : SuffixService H tr a₀ κ b s)
-    (hdeadline : tr.time j = sp.ts s + sp.Δ)
-    (hib : tr.time i ≤ b) (hjb : tr.time j ≤ b) (hPy : P ∈ ℓy.frame.tree) :
-    AC.equivocators (AC.View.ofLists pay).votes =
-        AC.equivocators (AC.mergedVoteView sp e.readPoint ℓy.frame s).votes ∧
-      AC.voters (AC.View.ofLists pay).votes =
-        AC.voters (AC.mergedVoteView sp e.readPoint ℓy.frame s).votes ∧
-      ∀ X ∈ ℓp.frame.tree, X ∈ ℓy.frame.tree →
-        AC.supporters ℓp.frame (AC.View.ofLists pay) ((s : Int) - 1) X =
-          AC.supporters ℓy.frame (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1)
-            X := by
-  have hrun' := goldilocks_ac_projection_from hrun hnc
-  have hslt := head_slot_lt hrun hnc hp hP hPs hc hd hPQ
-  have hacc := proposal_accepted hrun hnc hp hP
-  have hpp : p = proposer s := by
-    rw [← hPs, ← (accept_facts hrun.toLocalRun hp hacc).2.1, hP.2.1]
-  have hpay := proposal_payload_eq hrun hp hP hPs hc hcall hd hti
-  exact ServiceKernel.views_agree_before hrun' (by omega) hsync.window hsync.caught
-    hsync.kappa hsync.start hp hy hpp ⟨hc, hcall, d, hd⟩ hti hcy hes hdeadline hib hjb
-    ⟨P, hPy, hPs, hpay⟩
-
 omit hsl hpj hsD in
 /-- **No old child of `Q` is eligible at the voter** (the `X = Q` case of the
 leaves): a child `B ≠ P` of `Q` (of a slot below `s`) in the voter's viable voter block tree is

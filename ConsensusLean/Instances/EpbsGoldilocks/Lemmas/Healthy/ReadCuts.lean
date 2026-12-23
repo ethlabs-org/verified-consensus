@@ -544,26 +544,6 @@ theorem tick_regularPhase_read_fields (y : V) (nd : CallLog.EngineNode ep r.1) (
       exact h.recordOwn hphase c ps
     · exact ⟨rfl, rfl, rfl⟩
 
-/-- Actual subcalls after the tick call and through the end cut. Include both
-later subcalls of the tick event and calls in later native events at the same time. -/
-def InTickSuffix (r : (epbsSystem ep V).Run) (y : V) (j k p : Nat) : Prop :=
-  k < ((epbsSystem ep V).trace r).endCut (evtTime r j) ∧
-    p < (eventLog r y k).length ∧ (j < k ∨ j = k ∧ 0 < p)
-
-/-- Later calls in this suffix have the same timestamp, not merely a bounded
-timestamp. The order within that timestamp is still the engine/log order. -/
-theorem InTickSuffix.time_eq (hv : (epbsSystem ep V).Valid r) {y : V} {j k p : Nat}
-    (h : InTickSuffix r y j k p) : evtTime r k = evtTime r j := by
-  let c := ((epbsSystem ep V).trace r).endCut (evtTime r j)
-  have hc : c ≤ r.2.events.length := Nat.findGreatest_le _
-  have hk : k + 1 ≤ c := h.1
-  have hjk : j + 1 ≤ k + 1 := h.2.2.elim (fun h => by omega) (fun h => by omega)
-  have hstamp : r.2.cutTime c ≤ evtTime r j :=
-    Nat.findGreatest_spec (P := fun i => r.2.cutTime i ≤ evtTime r j)
-      (hjk.trans (hk.trans hc)) le_rfl
-  have mono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-  exact le_antisymm ((mono _ _ hk hc).trans hstamp) (mono _ _ hjk (hk.trans hc))
-
 /-- Later events at the cutoff cannot repeat the reader's tick or restart it:
 ticks are unique and restarts at that time are ordered before the tick. -/
 theorem regularPhase_read_fields_to_endCut (hv : (epbsSystem ep V).Valid r)

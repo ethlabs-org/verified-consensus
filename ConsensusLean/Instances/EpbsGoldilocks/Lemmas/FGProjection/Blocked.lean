@@ -40,13 +40,6 @@ theorem NoOwn.append {P : Goldilocks.Params} {ACP : Type} {y : Fin P.n}
     {ℓs ℓs' : List (FGLabel P ACP)} (h : NoOwn y s ℓs) (h' : NoOwn y s ℓs') :
     NoOwn y s (ℓs ++ ℓs') := fun B acc hm => (List.mem_append.mp hm).elim (h B acc) (h' B acc)
 
-theorem NoOwn.ite {P : Goldilocks.Params} {ACP : Type} {y : Fin P.n} {c : Prop} [Decidable c]
-    {ℓs ℓs' : List (FGLabel P ACP)} (h : NoOwn y s ℓs) (h' : NoOwn y s ℓs') :
-    NoOwn y s (if c then ℓs else ℓs') := by
-  split
-  · exact h
-  · exact h'
-
 theorem Blocked.of {L U : Local ep p} (h : Blocked ok y s L) (hs : L.seen ⊆ U.seen) :
     Blocked ok y s U := fun w hw i hm ha => hs (h w hw i hm ha)
 

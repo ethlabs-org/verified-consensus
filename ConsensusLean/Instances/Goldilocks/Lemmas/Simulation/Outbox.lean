@@ -60,13 +60,6 @@ def VoteStep (A A' : ACState sp.n) (es : List (AC.Em sp FGP)) (t : Time) : Prop 
     (A'.votedSlot = A.votedSlot ∨ A'.votedSlot = sp.slot t) ∧ es.length ≤ 1 ∧
     ∀ e ∈ es, AC.joined sp A t ∧ A.votedSlot ≠ sp.slot t ∧ A'.votedSlot = sp.slot t
 
-/-- Read back the shared AC call contract without exposing its definition. -/
-theorem voteStep_iff (A A' : ACState sp.n) (es : List (AC.Em sp FGP)) (t : Time) :
-    VoteStep A A' es t ↔ A'.restartTime = A.restartTime ∧
-      (A'.votedSlot = A.votedSlot ∨ A'.votedSlot = sp.slot t) ∧ es.length ≤ 1 ∧
-      ∀ e ∈ es, AC.joined sp A t ∧ A.votedSlot ≠ sp.slot t ∧ A'.votedSlot = sp.slot t := by
-  rfl
-
 private theorem VoteStep.refl (A : ACState sp.n) (t : Time) :
     VoteStep (FGP := FGP) A A [] t :=
   ⟨rfl, Or.inl rfl, Nat.zero_le _, fun _ h => absurd h List.not_mem_nil⟩
@@ -1105,7 +1098,6 @@ theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
 
 end Invariant
 
-
 /-! ## Pending bodies go out at the next tick -/
 
 section Pending
@@ -1207,7 +1199,6 @@ theorem releasedFrom_of_pending (hv : rho.StructuralValid) {i : Nat}
     ReleasedFrom S rho ev.node (pollObj S rho ev.node b) ev.time := by
   rw [outbox_empty S rho hn hv ev.node] at hb
   exact absurd hb List.not_mem_nil
-
 
 end Pending
 

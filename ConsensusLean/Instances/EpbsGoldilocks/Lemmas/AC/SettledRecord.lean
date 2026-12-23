@@ -325,12 +325,6 @@ theorem ingest_final {s : Nat} {L : Local ep p} (hF : FinalOK s L) (o : Object p
     exact quietly_iff.mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ h => h,
       L.node.ac.declarations, rfl, fun _ _ => rfl⟩
 
-theorem Calm.weaken {R R' : Nat → Prop} {L U : Local ep p} (h : Calm R L U)
-    (hR : ∀ r, R r → R' r) : Calm R' L U := by
-  obtain ⟨o, k, t, r, f, s, g, a, pd, he, b, ho, hs, ev, v⟩ := calm_iff.mp h
-  exact calm_iff.mpr ⟨o, k, t, r, f, s, g, a, pd, he, b, fun P hP => (ho P hP).imp_right (hR _),
-    fun P hP => (hs P hP).imp_right (hR _), ev, v⟩
-
 /-- From a calm, quiet, final-shaped successor, the record conclusion. -/
 theorem final_of_calm {R : Nat → Prop} {s : Nat} {L U : Local ep p} (hF : FinalOK s L)
     (hc : Calm R L U) (hq : QuietRelease U) (hp : L.atTick = false → PendOK U)

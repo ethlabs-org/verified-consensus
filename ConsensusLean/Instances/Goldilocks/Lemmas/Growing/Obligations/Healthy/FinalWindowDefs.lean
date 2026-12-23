@@ -70,8 +70,6 @@ namespace FinalWindowDataAt
 
 variable {S A V} {Q : FinalQueryAt S A V} (W : FinalWindowDataAt S A V Q)
 
-noncomputable abbrev store := (Q.trace.post (W.cut 3)).fg
-noncomputable abbrev state (B : AC.Blk Q.params.n (List (FG.Att Q.params.n))) := W.store.σ B.root
 abbrev Extends (_W : FinalWindowDataAt S A V Q)
     (B C : AC.Blk Q.params.n (List (FG.Att Q.params.n))) : Prop :=
   Anc (Q.trace.HonestBlocksAt Q.keys) B C

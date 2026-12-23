@@ -308,30 +308,6 @@ theorem finalizePrune_height (σ : ChainState n) : (finalizePrune Q σ).h = σ.h
   unfold finalizePrune
   split <;> rfl
 
-omit [DecidablePred Q] in
-theorem heightEvents_decidable (d e : DecidablePred Q) (δt : Nat) (σ : ChainState n) :
-    @heightEvents n Q d δt σ = @heightEvents n Q e δt σ := by
-  have he : d = e := Subsingleton.elim _ _
-  cases he
-  rfl
-
-/-- `bestFinal` as an explicit fold, for instances that restate the selection step. -/
-theorem bestFinal_eq_fold (σ : ChainState n) :
-    bestFinal Q σ = σ.pending.foldl (fun acc p =>
-      if Q (σ.fin p.1) then
-        match acc with
-        | none => some p
-        | some r => if r.1 < p.1 then some p else some r
-      else acc) none := by rfl
-
-/-- `finalizePrune` as the selection followed by the prune. -/
-theorem finalizePrune_eq_select (σ : ChainState n) :
-    finalizePrune Q σ =
-      let σ₁ := match bestFinal Q σ with
-        | some p => { σ with F := p.2, hF := p.1 }
-        | none => σ
-      { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) } := by rfl
-
 private theorem bestFinal_eq_foldl (σ : ChainState n) :
     bestFinal Q σ = σ.pending.foldl (pick (fun p => Q (σ.fin p.1))) none := by rfl
 
@@ -428,42 +404,12 @@ theorem tested_iff (σ : ChainState n) (votes : Finset (Fin n)) :
       (votes = σ.target ∧ Q votes) ∨
       (¬ justifies Q (finalizePrune Q σ) ∧ votes = σ.prog ∧ Q votes) := by rfl
 
-theorem Tested.quorum {σ : ChainState n} {votes : Finset (Fin n)}
-    (h : Tested Q σ votes) : Q votes := by
-  rcases h with ⟨_, _, _, hq⟩ | ⟨_, hq⟩ | ⟨_, _, hq⟩ <;> exact hq
-
-omit [DecidablePred Q] in
-/-- Successful test provenance is independent of the chosen quorum decision procedure. -/
-theorem tested_decidable_iff (D₁ D₂ : DecidablePred Q) (σ : ChainState n)
-    (votes : Finset (Fin n)) :
-    @Tested n Q D₁ σ votes ↔ @Tested n Q D₂ σ votes := by
-  have he : D₁ = D₂ := Subsingleton.elim _ _
-  cases he
-  rfl
-
 /-- The finalization/pruning phase preserves the target and progress signer sets. -/
 theorem finalizePrune_bits (σ : ChainState n) :
     (finalizePrune Q σ).target = σ.target ∧
       (finalizePrune Q σ).prog = σ.prog := by
   unfold finalizePrune
   split <;> exact ⟨rfl, rfl⟩
-
-/-- Every height advance selects a genuinely evaluated successful target or progress test. -/
-theorem crossing_test (δt : Nat) (σ : ChainState n)
-    (hsub : σ.target ⊆ σ.prog)
-    (hc : (heightEvents Q δt σ).h = σ.h + 1) :
-    ∃ votes, Tested Q σ votes ∧ votes ⊆ σ.prog := by
-  have hb := finalizePrune_bits Q σ
-  have hh : (finalizePrune Q σ).h = σ.h := by
-    unfold finalizePrune
-    split <;> rfl
-  rw [heightEvents] at hc
-  split_ifs at hc with hj ht
-  · exact ⟨σ.target, Or.inr (Or.inl ⟨rfl,
-      hb.1 ▸ ((justifies_iff Q _).1 hj).1⟩), hsub⟩
-  · exact ⟨σ.prog, Or.inr (Or.inr ⟨hj, rfl,
-      hb.2 ▸ ((timesOut_iff Q _ _).1 ht).1⟩), Finset.Subset.refl _⟩
-  · omega
 
 end QuorumStep
 

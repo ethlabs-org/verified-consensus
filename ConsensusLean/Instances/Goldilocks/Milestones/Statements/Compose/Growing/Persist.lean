@@ -44,23 +44,6 @@ def excludedEntries (s : Nat) (B : AC.Blk sp.n (List (FG.Att sp.n))) :
     ∃ y j, y ∈ H (sp.ts s) ∧ tr.FirstCutFrom j (sp.ts s) ∧
       Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F E' ∧ E' ≠ (tr.state y j).fg.F}
 
-/-- **`Clean(s, m, B)`** under growing faults. -/
-structure Clean (s m : Nat) (B : AC.Blk sp.n (List (FG.Att sp.n))) : Prop where
-  /-- (K0) The caches at `t_s` of the nodes honest at `t_s` are compatible with `B`. -/
-  caches : ∀ y j, y ∈ H (sp.ts s) → tr.FirstCutFrom j (sp.ts s) →
-    Compatible (tr.HonestBlocksAt H) (tr.state y j).fg.F B ∧
-      Compatible (tr.HonestBlocksAt H) (tr.state y j).fg.J B
-  /-- (K1) The attestation cut, charged at `d = t_m + 2Δ`. -/
-  fgAttCut : ∀ E' ∈ excludedEntries tr H s B,
-    (Store.Growing.namers sp.toParams (Payload sp.n) H tr.projFG (sp.ts (s + 1 : Nat) + sp.Δ)
-      (sp.ts m + 2 * sp.Δ) E').ncard < sp.toParams.fg.q
-  /-- (K2) Height lead at each vote of a slot in `(s, m]` by a node honest at its vote. -/
-  heightLead : ∀ y i ℓ e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ℓ e → s < e.msg.slot →
-    e.msg.slot ≤ m →
-    (∃ D ∈ AC.voterBlockTree sp e.readPoint ℓ.frame e.msg.slot,
-      Anc (tr.HonestBlocksAt H) B D ∧ (tr.state y i).fg.IsViable D) ∨
-    Anc (tr.HonestBlocksAt H) B ℓ.frame.F
-
 end Consensus.Goldilocks.Compose.Growing
 
 end

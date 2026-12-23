@@ -1,8 +1,19 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowAnchors
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Healed
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.OperationalReports
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalCrosses
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeCrossing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
 import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute
@@ -26,11 +37,6 @@ namespace Consensus.Goldilocks
 namespace Store
 
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-
-/-- Slots grow along a store ancestry. -/
-theorem slot_le_of_anc (hr : st.Reachable acp₀) {A Z : NodeBlock P ACP} (h : st.Anc A Z) :
-    A.slot ≤ Z.slot := by
-  exact Consensus.ProtocolBlocks.slot_le_of_anc hr h
 
 /-- **Window coverage from an anchor window (store form).** In a reachable store, for held
 `A ⪯ B₃` with `σ[A].h + 3 ≤ σ[B₃].h` and `B₃.slot ≤ A.slot + δt`, the block `F` of root

@@ -96,14 +96,6 @@ theorem compatible_upTo
   h.imp (anc_upTo_of_right run store hd hdb hC)
     (anc_upTo_of_right run store hd hdb hB)
 
-theorem mayVote_upTo
-    (hmono : Monotone tr.time) {y : Fin sp.n} {s : Nat}
-    (hmv : ∀ i, (∀ k < i, tr.time k ≤ d) → (tr.state y i).ac.mayVote s = true) :
-    ∀ i, ((tr.upTo d).state y i).ac.mayVote s = true := fun i => by
-  obtain ⟨i₀, -, hb, h⟩ := Trace.upTo_state_exists tr hmono y i
-  rw [h]
-  exact hmv i₀ hb
-
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 
 end

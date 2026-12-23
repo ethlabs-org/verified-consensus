@@ -98,12 +98,6 @@ theorem mem_roots_of_chainState_F {c : List (FGBlock gp.n)} {σ : ChainState gp.
   obtain ⟨-, -, hF, -⟩ := gp.mem_roots_of_chainState h
   exact hF
 
-/-- Every pending root of a chain state belongs to the chain. -/
-theorem mem_roots_of_chainState_pending {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
-    (h : gp.chainState c = some σ) : ∀ p ∈ σ.pending, p.2 ∈ gp.roots c := by
-  obtain ⟨-, -, -, -, hp⟩ := gp.mem_roots_of_chainState h
-  exact hp
-
 /-- The entry of a chain's height is the last root of a prefix whose state has the same height
 and entry. -/
 theorem exists_entry_prefix {c : List (FGBlock gp.n)} {σ : ChainState gp.n}

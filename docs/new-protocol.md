@@ -38,9 +38,10 @@ to the stock two-thirds rule. A restriction changes a certified statement and ne
 3. Reuse what holds for any available chain. `ProtocolBlocks` has the finality gadget, the frame and the node. What it
    asks of your chain is `ACInterface.Requirements` (`Instances/Goldilocks/Milestones/Spec/AC/Interface.lean`): for
    example, that heads extend the finalized block. `Instances/EpbsGoldilocks/Proofs/Compose` shows how to meet it.
-   `Instances/Goldilocks/Lemmas/Generic` has some results about healing and sleepy participation for any available
-   chain. ePBS uses little of it, so treat it as a start and not as a finished route. Some of its contracts, in
-   `Milestones/Statements/Generic`, are not proved, and say so.
+   `Instances/Goldilocks/Lemmas/Generic` has results about healing and sleepy participation for any available chain
+   that meets the contracts in `Milestones/Statements/Generic`. Goldilocks proves these contracts and is their only
+   user today; ePBS meets none of them. So treat them as a start and not as a finished route: your chain would have
+   to prove the contracts itself.
 4. Prove the rest for your chain: votes, locks, confirmation, message delivery, and each regime. **This is most of the
    work, and nothing shared does it for you today.** The Goldilocks proofs about its available chain are about its own
    rules, and ePBS proves its own from the start.

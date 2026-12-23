@@ -33,27 +33,6 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-/-- **Every called block, accepted or refused, is in the view of its engine node** right after
-the engine event of the call, and has a parent. `hrel`: every block a public tick calls at a
-positive position is released at that event. -/
-theorem block_call_in_view_of_releases (hrel : ∀ {j : Nat} {v : V} {t : Time},
-      rho.events[j]? = some (.tick v t) → (S.params (pubOf E) hn).toParams.IsPublic t →
-      ∀ r ∈ eventCuts S rho hn j, ∀ B acc, r.label = .fg (.block B acc) → r.pos ≠ 0 →
-        blockObj (S.params (pubOf E) hn) B ∈ rho.releasesAt j)
-    {B : Blk (S.params (pubOf E) hn)} (hB : (simTrace S rho hn).Occurs B) :
-    B.parent ≠ none ∧ ∃ i ev, rho.events[i]? = some ev ∧
-      blockObj (S.params (pubOf E) hn) B ∈ rho.ViewIdx ev.node (i + 1) := by
-  obtain ⟨hobj, hcodec⟩ := blockView_encoding (E := E) S hn
-  rw [(simTrace_encoding S rho hn).1] at hB
-  have h := NodeAsChainShape.CanonicalTrace.block_call_in_view_of_releases
-    (traceEncoding S hn) rho hcodec (fun he hp r hr b acc hl hpos => by
-      obtain ⟨q, hq, hqp, hql⟩ := eventCuts_label_pos S rho hn _ r hr
-      rw [hobj]
-      exact hrel he hp q hq b acc (hql.trans hl) (hqp ▸ hpos)) hB
-  obtain ⟨hp, i, ev, he, hh⟩ := h
-  rw [hobj] at hh
-  exact ⟨hp, i, ev, he, hh⟩
-
 /-- **An accepted block is in its reader's engine view at every later mapped cut.** `hrel`:
 every block a public tick of the reader calls at a positive position is released at that
 event. -/

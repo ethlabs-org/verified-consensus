@@ -123,45 +123,6 @@ theorem store_anc_of_anc {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
     obtain rfl : Q = Z := hinj (hsub hQ) hZ hQr
     exact (ih hQ).tail ⟨hQ, hY, hp⟩
 
-/-- The window invariant of the confirmation: the store holds `x`'s beacon, and when the store
-is honest, the slot-`s` pool is on `x`'s line and `x`'s beacon is above the finalized tip, the
-confirmation is a store path above `x`. -/
-def LatestWin (r : (epbsSystem ep V).Run) (x : Node) (s : Nat)
-    (seats Fs : Finset (Fin (Fintype.card V))) (L : Family.Local ep (Model.pubOf r.1)) : Prop :=
-  (∃ X ∈ L.node.fg.tree, X.root = x.root) ∧
-    (L.node.fg.tree ⊆ HonestBlocks r → PoolRun r x s seats Fs L.node.ac.heads →
-      (∃ X ∈ L.node.fg.tree, X.root = x.root ∧ L.node.fg.Anc L.node.fg.F X) →
-        LocalExtends L x L.node.ac.latestConfirmed)
-
-/-- `LatestWin` reads only the node. -/
-theorem LatestWin.congr {x : Node} {s : Nat} {seats Fs : Finset (Fin (Fintype.card V))}
-    {L U : Family.Local ep (Model.pubOf r.1)} (h : LatestWin r x s seats Fs L)
-    (hn : U.node = L.node) : LatestWin r x s seats Fs U := by
-  obtain ⟨h1, h2⟩ := h
-  refine ⟨hn ▸ h1, fun hH hP hF => ?_⟩
-  rw [hn] at hH hP hF
-  rw [hn]
-  exact LocalExtends.congr (L := L) (by rw [hn]) (h2 hH hP hF)
-
-/-- The window invariant of the lock: a fact `R` about the AC state (for a FULL candidate, its
-payload held), the store holds `x`'s beacon, and when the store lies in `T` with `x`'s beacon
-above the finalized tip, a fast lock of slot `s`, unexpired at `s`, is a store path above `x`. -/
-def LockWin (r : (epbsSystem ep V).Run) (x : Node) (s : Nat) (T : Set (Beacon (Fintype.card V)))
-    (R : State (Fintype.card V) → Prop) (L : Family.Local ep (Model.pubOf r.1)) : Prop :=
-  R L.node.ac ∧ (∃ X ∈ L.node.fg.tree, X.root = x.root) ∧
-    (L.node.fg.tree ⊆ T → (∃ X ∈ L.node.fg.tree, X.root = x.root ∧ L.node.fg.Anc L.node.fg.F X) →
-      ∃ l ∈ L.node.ac.locks, l.fast = true ∧ l.slot = s ∧ s ≤ l.expiry ∧ LocalExtends L x l.target)
-
-theorem LockWin.congr {x : Node} {s : Nat} {T : Set (Beacon (Fintype.card V))}
-    {R : State (Fintype.card V) → Prop} {L U : Family.Local ep (Model.pubOf r.1)}
-    (h : LockWin r x s T R L) (hn : U.node = L.node) : LockWin r x s T R U := by
-  obtain ⟨h0, h1, h2⟩ := h
-  refine ⟨hn ▸ h0, hn ▸ h1, fun hT hF => ?_⟩
-  rw [hn] at hT hF
-  obtain ⟨l, hl, hrest⟩ := h2 hT hF
-  rw [hn]
-  exact ⟨l, hl, hrest.1, hrest.2.1, hrest.2.2.1, LocalExtends.congr (by rw [hn]) hrest.2.2.2⟩
-
 end Run
 
 end Consensus.EpbsGoldilocks

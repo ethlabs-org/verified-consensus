@@ -119,27 +119,6 @@ private theorem justify_of_target_finalized (δt : Nat) (σ : ChainState n)
   · exact absurd ⟨hq, Or.inr hfe⟩ hn
   · exact absurd ⟨hq, Or.inr hfe⟩ hn
 
-/-- Target and required predecessor-finality quorums justify in any quorum model. -/
-theorem justify_of_target (gp : FGParams) (σ : ChainState gp.n)
-    (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
-    (hI : Invariant gp σ) (hq : Q σ.target)
-    (hf : σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending → Q (σ.fin σ.hj)) :
-    (heightEvents Q gp.δt σ).hj = σ.h ∧ (heightEvents Q gp.δt σ).J = σ.Th ∧
-      (σ.previousHeightJustified → (heightEvents Q gp.δt σ).hF = σ.hj) := by
-  by_cases hb : σ.previousHeightJustified
-  · have hp : (σ.hj, σ.J) ∈ σ.pending ∨ σ.hF = σ.hj := by
-      rcases Nat.lt_or_ge σ.hF σ.hj with hlt | hge
-      · exact Or.inl (List.mem_of_getLast? (hI.getLast hlt))
-      · exact Or.inr (le_antisymm hI.hF_le_hj hge)
-    rcases hp with hp | hfe
-    · obtain ⟨h1, h2, h3⟩ := justify_of_target_pending Q gp.δt σ hp
-        (fun p hp => (hI.mem_pending p hp).2) hq (hf hb hp)
-      exact ⟨h1, h2, fun _ => h3⟩
-    · obtain ⟨h1, h2, h3⟩ := justify_of_target_finalized Q gp.δt σ hI.mem_pending hfe hq
-      exact ⟨h1, h2, fun _ => h3⟩
-  · obtain ⟨h1, h2⟩ := justify_of_target_previousHeightNotJustified Q gp.δt σ hq hb
-    exact ⟨h1, h2, fun h => (hb h).elim⟩
-
 end QuorumStep
 
 namespace FGParams

@@ -20,22 +20,6 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-/-- An origin above the frame's finalized tip is held by every later-label honest voter. -/
-theorem high_origin_held_at_vote_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y : Fin sp.n} {r l k : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))}
-    (ho : HighOrigin tr H g x r l O) (hrb : tr.time r ≤ b)
-    (hy : y ∈ H (tr.time k))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y k ell e) (hl : l < e.msg.slot)
-    (hFO : Anc (tr.HonestBlocksAt H) ell.frame.F O) :
-    O ∈ (tr.state y k).fg.tree := by
-  obtain ⟨W, hW, hOW⟩ := high_origin_frozen_head_at hp ho hrb hy hc hl hFO
-  have hWy := (frame_tree_subset_at hp.run hp.noColl hy hc.1).2 hW.1
-  exact mem_of_honest_anc_at hp.run hp.noColl (hp.run.time_nonneg k)
-    (fun _ hq => hp.run.time_mono hq.le) hy hOW hWy
-
 /-- A viable frozen descendant yields the target's viable vote-domain membership. -/
 theorem vote_viable_of_root_at {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

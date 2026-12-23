@@ -235,57 +235,6 @@ theorem proposer_voters_agree_of_honest_max
     exact opponents_eq_of_merged hΦp hΦy heq hP hPs hPv hPsup
       (huniq j ℓy le_rfl hc.1) hpool hres hstar hcount hBs
 
-/-- Finite service survives retention for validators honest at the horizon. -/
-theorem ServiceWindowBefore.upTo
-    {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (hr : Goldilocks.Growing.ACLocalRun (goldilocksAC sp FGP) H U tr)
-    {a b d : Time} (h : ServiceWindowBefore H U a b tr) :
-    AC.ServiceWindowBefore (H d) U a b (tr.upTo d) :=
-  h.retain hr
-
-theorem view_agree_window_before
-    {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    {proposer : Nat → Fin sp.n} (hrun : ACRun proposer tr H U)
-    {s : Nat} {p y : Fin sp.n} {i j : Nat}
-    {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
-    (hp : p ∈ H (max (tr.time i) (tr.time j))) (hy : y ∈ H (tr.time j))
-    (hpp : p = proposer (s + 1)) (hprop : ProposalAt tr p i ℓp pay)
-    (hti : tr.time i = sp.ts (s + 1 : Nat)) (hc : CastAt tr y j ℓy e) (hes : e.msg.slot = s + 1)
-    (hP : ∃ P ∈ ℓy.frame.tree, P.slot = s + 1 ∧ P.acPayload = pay)
-    (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
-    {a b : Time} (hsync : ServiceWindowBefore H U a b tr) (ha : a ≤ sp.ts s) (hb : tr.time i ≤ b)
-    (hjb : tr.time j ≤ b)
-    (hyp : ∀ Hd ∈ ℓy.frame.tree, Hd.slot ≤ s →
-      e.readPoint.blockStamp Hd.root < ETime.of (freeze sp (s + 1)) → Anc U ℓp.frame.F Hd →
-        Hd ∈ ℓp.frame.tree)
-    (hpy : ∀ x ∈ pay.2, ∀ Hd ∈ ℓp.frame.tree, Hd.root = x.head → Anc U ℓy.frame.F Hd →
-      Hd ∈ ℓy.frame.tree) :
-    equivocators (View.ofLists pay).votes =
-        equivocators (mergedVoteView sp e.readPoint ℓy.frame (s + 1)).votes ∧
-      voters (View.ofLists pay).votes =
-        voters (mergedVoteView sp e.readPoint ℓy.frame (s + 1)).votes ∧
-      ∀ X ∈ ℓp.frame.tree, X ∈ ℓy.frame.tree →
-        supporters ℓp.frame (View.ofLists pay) s X =
-          supporters ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s X := by
-  have hr := hrun.localRun
-  have hd := hr.time_nonneg j
-  have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hjt : tr.time i ≤ tr.time j := by
-    obtain ⟨P, hP, hPs, _⟩ := hP
-    have hslot := frame_slot_le sp (hr.upTo hd) hy hc'.1 P hP
-    rw [hPs] at hslot
-    rw [hti]
-    exact (ts_le_iff_le_slot sp hd (s + 1 : Nat)).mpr (by exact_mod_cast hslot)
-  have hprop' : ProposalAt (tr.upTo (tr.time j)) p i ℓp pay := by
-    obtain ⟨hc, hcall, d, hp⟩ := hprop
-    refine ⟨(Trace.upTo_callAt tr).mpr ⟨hjt, hc⟩, hcall, d, ?_⟩
-    have hstate : (tr.upTo (tr.time j)).state p i = tr.state p i :=
-      Trace.upTo_state tr p fun _ hk => (hr.time_mono hk.le).trans hjt
-    simpa only [hstate, Trace.upTo_time] using hp
-  exact AC.view_agree_window_before (hrun.upTo hd) (fun _ => AC.voteStart_initial _)
-    (hr.antitone (le_max_right _ _) hp) hy
-    hpp hprop' hti hc' hes hP (hsync.upTo hr) hdeadline ha hb hjb hyp hpy
-
 theorem view_agree
     {H : Time → Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
     {proposer : Nat → Fin sp.n} {ini} (hrun : ACRun proposer tr H U ini)

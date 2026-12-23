@@ -29,22 +29,6 @@ namespace Consensus.Goldilocks.Healing
 open Store
 open AC (gbar)
 
-/-! ## Stores: strict-height finality and the evidence of a phase -/
-
-section Stores
-
-variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
-  {tr : FGTrace P ACP}
-
-/-- Ancestors of a held block are held. -/
-theorem mem_of_anc {st : Store P ACP} {A B : NodeBlock P ACP} (h : st.Anc A B)
-    (hB : B ∈ st.tree) : A ∈ st.tree := by
-  induction h with
-  | refl => exact hB
-  | tail _ hp ih => exact ih hp.1
-
-end Stores
-
 /-! ## Runs: relay to the state at a time, and joining -/
 
 section Runs

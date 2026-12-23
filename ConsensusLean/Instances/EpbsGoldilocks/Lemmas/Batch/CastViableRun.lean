@@ -22,7 +22,7 @@ lock is below `b` by the lines of the high locks (`hlines`).
 slot at most `b.slot + 2`, `b` is viable or a child of `b` binding its payload has a viable
 descendant below a block of slot `b.slot + 2` (FullDomain's `viable_or_child`, with its
 hypothesis from `releasedTarget_fullSide` for the attestations of the store, released before the
-cut by `held_att_released_before`). -/
+cut). -/
 
 public section
 

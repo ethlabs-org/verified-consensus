@@ -51,11 +51,6 @@ theorem onBlock_chain (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk)
     CutChain self t st (onBlock self st t B).2 (onBlock self st t B).1 :=
   Compose.exec_is_cut_chain (fun _ => self) (fun _ _ _ _ _ => 0) self st t (.block B)
 
-/-- A single AC call obeys the component cut law. -/
-theorem acCall_chain (self : Fin P.n) (st : NodeState A) (t : Time) (c : A.Call) :
-    CutChain self t st [(acCall self st t c).2] (acCall self st t c).1 :=
-  .cons (st₁ := (acCall self st t c).1) ⟨rfl, rfl, rfl, rfl⟩ (.nil _)
-
 /-- Acceptance supplies a non-future slot and the post-delivery FG state. -/
 theorem mem_onBlock_accepted (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk)
     (h : Cut.fg (.block B true) ∈ (onBlock self st t B).2) :

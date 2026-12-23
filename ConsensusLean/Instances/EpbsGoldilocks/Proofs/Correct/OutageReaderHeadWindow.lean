@@ -39,29 +39,6 @@ open Goldilocks Goldilocks.AC ProtocolBlocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-/-- **Named input: the raw head's anchor and domain at a post-recovery read cut.** Above the
-floor, `a` is comparable with the read cut's anchor, every node between the anchor and `a` is in
-the walk domain, and every non-PENDING split on that path is of an earlier slot (a fresh FULL
-split held) — the non-majority conditions of `headReadAtCut_extends_of_majority`. -/
-def OutageReaderHeadDomain (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) {T b₀ b₁ x y t},
-    CleanRun r → OutagePolicy r T b₀ b₁ →
-    ACServiceBefore r b₀ → PostStopService r b₁ → ReadyRead ep r x T →
-    b₁ + 9 * r.1.ΔAC ≤ t → ReadyRead ep r y t →
-    let k := ((epbsSystem ep V).trace r).endCut t
-    let a := confirmedRead r x T
-    let L := Reads.atCut r y k
-    let sp := Family.params L
-    let Φ := Goldilocks.Node.frame L.node
-    let s := sp.slot L.time
-    let an := AC.anchor sp L.node.ac Φ L.time
-    Extends Φ ⟨Φ.F.root, .pending⟩ a →
-    (Extends Φ a an ∨ Extends Φ an a) ∧
-      (∀ u, Extends Φ an u → Extends Φ u a → AC.domain sp L.node.ac Φ Φ.tree u) ∧
-      (∀ C ∈ Φ.tree, ∀ st, st ≠ .pending → Extends Φ an ⟨C.root, st⟩ →
-        Extends Φ ⟨C.root, st⟩ a → C.slot < s ∧
-          (s = C.slot + 1 → st = .full → FullHeld L.node.ac.holds id C))
-
 open Classical in
 /-- **A strict unique resolved majority above `a` from the holders' votes.** In a slot-`σ` ⊤
 view of a reader's pool at cut `k`, when the participants are holders `H` (honest at the cut) or

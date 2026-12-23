@@ -13,7 +13,8 @@ public section
 
 The coefficient arithmetic of the final route: the heal margin of the final capability pays the
 horizon step `B + (12c − 2)Δ` of a gap-`c` window of the reset bound `B`, for every `c` with
-`3c ≤ δ_t` (`final_heal_horizon_fit`), used by the final query timing (`FinalQueryTiming`). -/
+`3c ≤ δ_t` (`final_heal_horizon_fit_within`), used by the final query timing (`FinalQueryTiming`).
+-/
 
 namespace Consensus.ProtocolBlocks
 
@@ -38,14 +39,6 @@ theorem final_heal_horizon_fit_within {D Ld k δt X c latency : Time} {L : Nat}
     _ ≤ (16 * Ld + 8 * k + 28 * δt + 28 * X + 56) * D + 5 * ((L : Time) * D) := by
       linarith only [key, h1, h2, h3, hD1, hlat]
     _ = _ := by ring
-
-/-- The same-tick heal margin covers a window of span `3c`. -/
-theorem final_heal_horizon_fit {D Ld k δt X c : Time} (hD : 0 < D) (hk : 0 ≤ k) (hX : 0 ≤ X)
-    (h3c : 3 * c ≤ δt) :
-    (16 * Ld + 24 * δt + 24 * X + 40 + (12 * c - 2)) * D + 1 ≤
-      (16 * Ld + 8 * k + 28 * δt + 28 * X + 56) * D := by
-  simpa only [Nat.cast_zero, zero_mul, mul_zero, add_zero] using
-    final_heal_horizon_fit_within (L := 0) (latency := 0) hD hk hX h3c (by simp)
 
 end Consensus.ProtocolBlocks
 

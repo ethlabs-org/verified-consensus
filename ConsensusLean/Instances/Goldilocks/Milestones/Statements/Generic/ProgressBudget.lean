@@ -5,7 +5,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.E
 
 /-! # Progress budgets and actual final-production interfaces
 
-These are open supplier contracts, not proofs. Every advertised progress form is retained.
+These are statements, not proofs; Goldilocks proves `FinalWindowSupply`
+(`goldilocks_finalWindowSupply`). Every advertised progress form is retained.
 The narrow single-pattern healing transport is unchanged. No constant FrameWindow is produced:
 the concrete final-window source instead uses reset and shared healing premises.
 -/
@@ -28,7 +29,7 @@ instance fit, not a restriction on admissible correctness contracts. -/
 def CommitteeHalfFit (K : Contract ProgressReq) : Prop := K.params.βK ≤ 1 / 2
 
 /-- Four actual anchors with exact spacing and final publication slack. No constant-frame
-premise is hidden in this data. Acceptance/height/processing are separate open suppliers. -/
+premise is hidden in this data. Acceptance, height and processing are supplied separately. -/
 structure FinalProductionWindow (M : RunMap rho payload) (catchUp hold : Time)
     (query deadline : Time) where
   start : Nat

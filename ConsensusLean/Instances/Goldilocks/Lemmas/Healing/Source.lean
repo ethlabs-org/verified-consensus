@@ -10,8 +10,7 @@ The forward half of `Compose.attest_source`: an honest node's `ac_to_fg` cut is 
 first cut (no other handler calls `ac_to_fg`), so when it returns a source `C`, the next cut is
 the update's `fg_attest(C)`, at the same time and the same FG state (an AC cut changes only `𝒜`).
 Under the
-requirements of the node's AC start, the source is held in the FG tree at its cut
-(`toFG_source_mem_from`). -/
+requirements of the node's AC start, the source is held in the FG tree at its cut. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -158,29 +157,6 @@ theorem toFG_attest (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (h
     rw [hl, hc']
   · rw [tr.state_succ_of_call hk]
     exact (h.cutLaw y hy _ _ hk).2.2.1
-
-/-- **An honest `ac_to_fg` source is held** at its cut, for the AC started at the node's start
-`ini y`: the cut is the FG update of a tick, whose source is held by requirement 2
-(`Compose.tick_source_held_from`). -/
-theorem toFG_source_mem_from (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n}
-    (hy : y ∈ H) (hq : ({ A with initial := ini y } : NodeAC P).Requirements) {k : Nat}
-    {ℓ : ACLabel A} {C : A.Blk} (hk : tr.CallAt y k (.ac ℓ)) (hc : ℓ.call = .toFG)
-    (hC : (A.toFG (tr.state y k).ac ℓ.frame (tr.time k)).2 = some C) :
-    C ∈ (tr.state y k).fg.tree := by
-  obtain ⟨j₀, e, k', hg, rfl, hk'⟩ := Compose.call_in_group h hy hk
-  obtain ⟨st₁, ⟨x, rfl, hst₁⟩, hch, hfr, -⟩ := toFG_next proposer dg y _ _ _ hk' hc
-  have hlen := (List.getElem?_eq_some_iff.1 hk').1
-  have hst : tr.state y (j₀ + k') = st₁ := by
-    have := Compose.cutChain_run h hy hch j₀ rfl fun m hm => by
-      rw [List.length_take] at hm
-      obtain ⟨hn, ht, -, -, hl⟩ := hg.2.1 m (by omega)
-      exact ⟨hn, ht, by rw [hl, List.getElem_take]⟩
-    rwa [List.length_take, min_eq_left hlen.le] at this
-  obtain ⟨cfg, hreach, hcfg, hstep⟩ := Compose.group_step h hy hg
-  rw [hst, hfr] at hC
-  rw [hst, hst₁, ← hcfg]
-  rw [hst₁, ← hcfg] at hC
-  exact (Compose.tick_source_held_from proposer dg y hq hreach hstep.1 x hC).1
 
 end Consensus.Goldilocks.Healing
 

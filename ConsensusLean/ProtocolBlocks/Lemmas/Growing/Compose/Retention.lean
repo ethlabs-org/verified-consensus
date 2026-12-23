@@ -14,22 +14,6 @@ of the nodes retained at `d` (`LocalRun.upTo`). -/
 
 namespace Consensus.Goldilocks.Growing
 
-/-- An awake honest node obtains a signing tick from its whole-event calendar. -/
-theorem LocalRunWith.signTickAt_of_calendar {P : Params} {A : NodeAC P}
-    {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
-    {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
-    {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
-    {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
-    (h : LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    {sign : Fin P.n → Time → Bool} (hcal : tr.SignCalendarAtWith labels H sign)
-    {y : Fin P.n} {t : Time} (hy : y ∈ H t) (ht : 0 ≤ t) (hp : P.IsPublic t)
-    (ha : tr.awake y t) (hs : sign y t = true) :
-    ∃ j, tr.SignTickAtWith labels y j t := by
-  obtain ⟨j, x, due, hg⟩ := h.tick_of_awake y t hy ht hp ha
-  have hd : due = true := (hcal y j t x due hy hg).trans hs
-  subst hd
-  exact ⟨j, x, hg⟩
-
 /-- Restriction retains the original event and own-origin suppliers. Origin cuts
 `j ≤ i` precede a retained call, so they coincide with the original trace's cuts. -/
 theorem LocalRunWith.upTo_of_subset {P : Params} {A : NodeAC P}

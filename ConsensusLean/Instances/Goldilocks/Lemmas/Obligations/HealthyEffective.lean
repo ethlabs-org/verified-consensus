@@ -22,11 +22,9 @@ public section
 
 /-! # Effective-record preservation
 
-Generic guarded-write and frame-change lemmas preserve an exposed prefix in the effective
-record. Start with `effective_record_writes_of_compatible` for one call and
-`effective_record_of_interval` for a sequence of cuts. Operational selection and report
-coverage are supplied separately by `Healing/OperationalReports`, under the same namespace.
--/
+Generic guarded-write and frame-change lemmas preserve an exposed prefix in the effective record.
+Start with `effective_record_writes_of_compatible` for one call. Operational selection and report
+coverage are supplied separately by `Healing/OperationalReports`, under the same namespace. -/
 
 namespace Consensus.Goldilocks.Obligations
 
@@ -117,30 +115,6 @@ theorem effective_record_frame_of_compatible (hU : Coherent U)
       have : D = C := hU.1 (hΨU hD) (hΦU hC) (hrD.trans hr.symm)
       simpa [this] using hO
 
-/-- The frame adapter instantiated on actual states of one honest node. -/
-private theorem effective_record_frame_of_run
-    {tr : GoldilocksTrace sp}
-    {H : Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
-    {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {i j r : Nat} (hij : i ≤ j)
-    {O : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hFO : Compatible (tr.HonestBlocks H) (tr.state y j).fg.F O)
-    (hO : Anc (tr.HonestBlocks H) O
-      ((AC.lookup (Node.frame (tr.state y i)) r).getD (tr.state y i).fg.F)) :
-    Anc (tr.HonestBlocks H) O
-      ((AC.lookup (Node.frame (tr.state y j)) r).getD (tr.state y j).fg.F) := by
-  have hU := (Compose.goldilocks_ac_projection_from hrun hnc).localRun.coherent
-  have hreach := Compose.fg_reachable hrun.toLocalRun hy j
-  have hΨ := Store.frame_realization _ _ _ _ hreach
-  apply effective_record_frame_of_compatible hU (Φ := Node.frame (tr.state y i)) hΨ
-    (fun X hX => ⟨y, hy, i, hX.1⟩) (fun X hX => ⟨y, hy, j, hX.1⟩)
-    (Healing.run_F_mono hrun.toLocalRun hy hij) hFO ?_ hO
-  intro C hC hFC
-  have hCj := Compose.tree_mono hrun.toLocalRun hy hij hC.1
-  exact ⟨hCj, Store.anc_of_anc_universe hreach hU (fun _ hX => ⟨y, hy, j, hX⟩) hFC hCj⟩
-
 /-- Every guarded write in a call preserves a prefix compatible with its candidates. -/
 theorem effective_record_writes_of_compatible (hU : Coherent U)
     {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
@@ -227,51 +201,6 @@ theorem anc_acHead_of_current_certificate
 variable {tr : GoldilocksTrace sp}
   {H : Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g ΔF a : Time}
-
-/-- Explicit interval producer contract for one earlier output. Each transition either
-decomposes into guarded writes in the old frame followed by a compatible floor change,
-or supplies a replacement effective record extending the prefix (including restarts).
-The write predicate must include every actual write. No such provenance,
-restart preservation, or floor compatibility is inferred from a lock at one read. -/
-structure EffectiveRecordInterval (tr : GoldilocksTrace sp) (H : Set (Fin sp.n))
-    (y : Fin sp.n) (i j : Nat) (O : AC.Blk sp.n (List (FG.Att sp.n))) : Prop where
-  step : ∀ q, i ≤ q → q < j →
-    (∃ New : AC.Blk sp.n (List (FG.Att sp.n)) → Prop,
-      Compose.Writes (Node.frame (tr.state y q)) New
-        (tr.state y q).ac.latestConfirmed (tr.state y (q + 1)).ac.latestConfirmed ∧
-      (∀ D, New D → Compatible (tr.HonestBlocks H) O D) ∧
-      Compatible (tr.HonestBlocks H) (tr.state y (q + 1)).fg.F O) ∨
-    Anc (tr.HonestBlocks H) O
-      ((AC.lookup (Node.frame (tr.state y (q + 1)))
-        (tr.state y (q + 1)).ac.latestConfirmed).getD (tr.state y (q + 1)).fg.F)
-
-/-- The interval contract preserves the effective record across every intervening cut. -/
-theorem effective_record_of_interval
-    {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {i j : Nat} (hij : i ≤ j)
-    {O : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hint : EffectiveRecordInterval tr H y i j O)
-    (hO : Anc (tr.HonestBlocks H) O ((AC.lookup (Node.frame (tr.state y i))
-      (tr.state y i).ac.latestConfirmed).getD (tr.state y i).fg.F)) :
-    Anc (tr.HonestBlocks H) O ((AC.lookup (Node.frame (tr.state y j))
-      (tr.state y j).ac.latestConfirmed).getD (tr.state y j).fg.F) := by
-  have hU := (Compose.goldilocks_ac_projection_from hrun hnc).localRun.coherent
-  have step : ∀ q, i ≤ q → q ≤ j → Anc (tr.HonestBlocks H) O
-      ((AC.lookup (Node.frame (tr.state y q)) (tr.state y q).ac.latestConfirmed).getD
-        (tr.state y q).fg.F) := by
-    intro q hiq
-    induction q, hiq using Nat.le_induction with
-    | base => exact fun _ => hO
-    | succ q hiq ih =>
-      intro hqj
-      rcases hint.step q hiq (by omega) with ⟨New, hw, hnew, hF⟩ | hreset
-      · have hwritten := effective_record_writes_of_compatible hU
-          (Compose.frameOK_state hrun.toLocalRun hy q)
-          (fun X hX => ⟨y, hy, q, hX.1⟩) hw hnew (ih (by omega))
-        exact effective_record_frame_of_run hrun hnc hy (Nat.le_succ q) hF hwritten
-      · exact hreset
-  exact step j hij le_rfl
 
 end Consensus.Goldilocks.Obligations
 end

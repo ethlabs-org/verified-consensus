@@ -7,7 +7,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Quo
 /-! # Generic available-chain healing obligations
 
 Growing, event-honest contracts for an available chain plugged into the population FG.
-The fields are obligations, not supplied evidence. No amended field has an inherited proof.
+The fields are obligations of the available chain; Goldilocks proves them
+(`Lemmas/Growing/Healing/Supply`, `Lemmas/Growing/Simulation`) and is their only user today.
 -/
 
 namespace Consensus.Goldilocks.Generic
@@ -38,11 +39,6 @@ structure FrameWindow (tr : RunTrace A) (H : Time → Set (Fin P.n))
     ((tr.state y i).fg.hmax = (tr.state y i).fg.hj + 1 ↔ isTop)
   root_eq : ∀ y i, y ∈ H (tr.time i) → lo ≤ tr.time i → tr.time i ≤ hi → isTop →
     (tr.state y i).fg.J = J
-
-/-- A slot window includes the last slot's report deadline. -/
-abbrev SlotWindow (tr : RunTrace A) (H : Time → Set (Fin P.n))
-    (s₀ N M : Nat) (isTop : Prop) (J : A.Blk) : Prop :=
-  FrameWindow tr H (P.slotTime s₀) (P.slotTime N + 2 * P.Δ) M isTop J
 
 /-- No signing strictly before T by a signer honest at it and at `c_z` exceeds the snapshot
 height. -/
@@ -189,8 +185,8 @@ structure ACHealing (A : NodeAC P) (sg : A.Msg → Fin P.n) (runs : ACRun A sg)
     (tr.state z kB).fg.hmax - 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h ∧
       (tr.state z kB).fg.hj < ((tr.state z (kB + 1)).fg.σ B.root).h
   /-- After warmup, an honest proposal is reported within one slot plus `2 + reportDelay` delays,
-  and later honest proposal heads extend the report. Certificate: cert obligation open:
-  honest committee members support an honest proposal after healing. -/
+  and later honest proposal heads extend the report. The reason is that honest
+  committee members support an honest proposal after healing. -/
   report_follow : ∀ {cm proposer dg H tr} {βK : ℚ} {g ΔF b : Time}
     {s₀ N u M : Nat} {isTop : Prop} {J B : A.Blk} {z : Fin P.n} {kB : Nat},
     βK ≤ 1 / 2 →
@@ -206,8 +202,7 @@ structure ACHealing (A : NodeAC P) (sg : A.Msg → Fin P.n) (runs : ACRun A sg)
         Anc (tr.HonestBlocksAt H) B R ∧
         ∀ x, u + follow ≤ x → x ≤ N → ∀ w c d, w ∈ H (tr.time c) →
           ProposalHeadAt tr w c d → tr.time c = P.slotTime x → Anc (tr.HonestBlocksAt H) R d.head
-  /-- Honest proposals chain after the AC's drain bound.
-  Certificate: cert obligation open: the certificate healing bound. -/
+  /-- Honest proposals chain after the AC's drain bound. -/
   heal_after_reset : ∀ {cm proposer dg H tr} {βK : ℚ} {g ΔF a b : Time},
     βK ≤ 1 / 2 →
     runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold →

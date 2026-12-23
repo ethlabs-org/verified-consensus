@@ -19,7 +19,7 @@ stated under growing faults. The definitions read the honest set as follows:
   nodes compromised by `c_z`. A signer has an entry of its row's height in its own tree when it
   signs. So a row signed by `c_z` by a validator honest at its signing has height at most `H_z`, and
   a higher row was signed after `c_z`, by a validator that was honest at `c_z`;
-* **when faults are charged**: `Healthy(g)` is `HealthyRunAt` (`3 f_t ≤ n − 1` at every `t`), and
+* **when faults are charged**: `Healthy(g)` charges `3 f_t ≤ n − 1` at every `t`, and
   the (K1) clause of HR.1 (c) charges the namers of an entry at the acceptance of the block that
   they would certify (`Store.Growing.namers`);
 * **the proposer** of a healed slot `s` is honest through `t_s + hold`

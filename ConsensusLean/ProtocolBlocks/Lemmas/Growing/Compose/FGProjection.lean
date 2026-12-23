@@ -9,69 +9,6 @@ public section
 
 namespace Consensus.Goldilocks.Compose.Growing
 
-/-- Restriction keeps actual-cut duty evidence for the same retained validators. -/
-theorem _root_.Consensus.Goldilocks.Compose.FGDuties.upTo
-    {P : Params} {A : NodeAC P} {law : OnBlockLaw P A.Payload}
-    {labels : RunTrace.EventLabels A} {H : Set (Fin P.n)} {tr : RunTrace A}
-    (h : FGDuties law labels H tr) (hm : Monotone tr.time) (d : Time) :
-    FGDuties law labels H (tr.upTo d) := by
-  refine
-    { attest_tick := fun y hy i src signed hc => ?_
-      own_first := fun y hy i B hc hp ht k hk ℓ hck => ?_
-      attest_order := fun y hy j src signed hc i ℓ hij hci ht => ?_
-      own_payload := fun y hy i B hc hp ht a ha => ?_ }
-  · obtain ⟨hid, hc⟩ := (Trace.upTo_callAt _).mp hc
-    obtain ⟨j, hj⟩ := h.attest_tick y hy i src signed hc
-    exact ⟨j, RunTrace.upTo_tickAtWith.mpr ⟨hid, hj⟩⟩
-  · exact h.own_first y hy i B ((Trace.upTo_callAt _).mp hc).2 hp ht k hk ℓ
-      ((Trace.upTo_callAt _).mp hck).2
-  · exact h.attest_order y hy j src signed ((Trace.upTo_callAt _).mp hc).2 i ℓ hij
-      ((Trace.upTo_callAt _).mp hci).2 ht
-  · obtain ⟨hid, hc⟩ := (Trace.upTo_callAt _).mp hc
-    rw [RunTrace.upTo_state_of_le hm hid]
-    exact h.own_payload y hy i B hc hp ht a ha
-
-/-- Actual proposal witnesses keep their original proposal and admission indices in a prefix. -/
-theorem _root_.Consensus.Goldilocks.Compose.OwnProposalAt.upTo
-    {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
-    {tr : RunTrace A} {y : Fin P.n} {q k : Nat} {B : A.Blk}
-    (h : OwnProposalAt dg tr y q k B) (hm : Monotone tr.time) {d : Time}
-    (hd : tr.time k ≤ d) : OwnProposalAt dg (tr.upTo d) y q k B := by
-  obtain ⟨ℓ, hc, hcall, hframe, hqk, hb, ht, hfg, data, pay, hp, hB⟩ :=
-    (ownProposalAt_iff dg tr y q k B).mp h
-  have hqd : tr.time q ≤ d := (hm hqk.le).trans hd
-  apply (ownProposalAt_iff dg (tr.upTo d) y q k B).mpr
-  refine ⟨ℓ, (Trace.upTo_callAt _).mpr ⟨hqd, hc⟩, hcall, ?_, hqk,
-    (Trace.upTo_callAt _).mpr ⟨hd, hb⟩, ht, ?_, data, pay, ?_, ?_⟩
-  all_goals simpa only [RunTrace.upTo_state_of_le hm hqd,
-    RunTrace.upTo_state_of_le hm hd] using ‹_›
-
-/-- Admission provenance restricts without moving the accepted cut. -/
-theorem _root_.Consensus.Goldilocks.Compose.OwnProposalAdmission.upTo
-    {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
-    {H : Set (Fin P.n)} {tr : RunTrace A} (h : OwnProposalAdmission dg H tr)
-    (hm : Monotone tr.time) (d : Time) : OwnProposalAdmission dg H (tr.upTo d) := by
-  rw [ownProposalAdmission_iff] at h ⊢
-  intro y hy k B hc hp ht
-  obtain ⟨hd, hc⟩ := (Trace.upTo_callAt _).mp hc
-  obtain ⟨q, hq⟩ := h y hy k B hc hp ht
-  exact ⟨q, hq.upTo hm hd⟩
-
-/-- A prefix retains signing provenance at the actual preceding AC cut. -/
-theorem _root_.Consensus.Goldilocks.Compose.AttestSources.upTo
-    {P : Params} {A : NodeAC P} {H : Set (Fin P.n)} {tr : RunTrace A}
-    (h : AttestSources H tr) (hm : Monotone tr.time) (d : Time) :
-    AttestSources H (tr.upTo d) := by
-  rw [attestSources_iff] at h ⊢
-  intro y hy j C a hc
-  obtain ⟨hd, hc⟩ := (Trace.upTo_callAt _).mp hc
-  obtain ⟨q, hj, ℓ, hq, hcall, ht, hsrc, hfg⟩ := h y hy j C a hc
-  have hqd : tr.time q ≤ d := ht.le.trans hd
-  refine ⟨q, hj, ℓ, (Trace.upTo_callAt _).mpr ⟨hqd, hq⟩, hcall, ht, ?_, ?_⟩
-  · simpa only [RunTrace.upTo_state_of_le hm hqd, Trace.upTo_time] using hsrc
-  · simpa only [RunTrace.upTo_state_of_le hm hqd,
-      RunTrace.upTo_state_of_le hm hd] using hfg
-
 /-- The FG projection obeys each law at the caller's own honesty horizon. -/
 theorem fg_projection_from_viability (P : Params) (A : NodeAC P)
     (dg : Digest (List (FG.Att P.n)) A.Payload) (H : Time → Set (Fin P.n))

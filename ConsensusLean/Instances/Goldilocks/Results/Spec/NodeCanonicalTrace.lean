@@ -458,10 +458,6 @@ noncomputable def simTrace : RunTrace A := simTraceWith e rho e.adapter.sign
 /-- The replay is the calendar replay at the adapter's signing calendar. -/
 theorem simTrace_eq_with : simTrace e rho = simTraceWith e rho e.adapter.sign := by rfl
 
-/-- The event cuts are the calendar event cuts at the adapter's signing calendar. -/
-theorem eventCuts_eq_with (i : Nat) : eventCuts e rho i = eventCutsWith e rho e.adapter.sign i :=
-  by rfl
-
 open Classical in
 /-- Under a calendar, a tick replays the node handler at public times with the calendar's flag,
 then the node's own admissions. -/
@@ -612,20 +608,6 @@ theorem simTrace_awake_iff (y : Fin (Fintype.card V)) (t : Time) :
 
 /-- The observation horizon is the engine horizon. -/
 theorem simTrace_observationHorizon : (simTrace e rho).observationHorizon = some rho.horizon :=
-  by rfl
-
-/-- A one-run state correspondence target for an instance's compiled execution.
-The implementation must establish this from that run's validity. -/
-def StateAgreement : Prop :=
-  ∀ (v : V) (i : Nat), i ≤ rho.events.length →
-    rho.point.HonestAt v (rho.cutTime i) →
-    e.adapter.node (stateAt e rho v i) = (simTrace e rho).state (rho.ownKey v) (cutMap e rho i)
-
-/-- State agreement is equality at the same bounded engine and replay prefix. -/
-theorem stateAgreement_iff : StateAgreement e rho ↔
-    ∀ (v : V) (i : Nat), i ≤ rho.events.length →
-      rho.point.HonestAt v (rho.cutTime i) →
-      e.adapter.node (stateAt e rho v i) = (simTrace e rho).state (rho.ownKey v) (cutMap e rho i) :=
   by rfl
 
 end Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace

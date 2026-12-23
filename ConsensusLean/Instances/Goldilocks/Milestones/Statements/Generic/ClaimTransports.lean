@@ -7,10 +7,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.S
 
 /-! # Claim-consumer suppliers
 
-These are admission-free interface rows, not evidence. Every row is UNPROVED; no
-inhabitation or sufficiency theorem is claimed. Named concrete sources identify the
-instance proof routes; they do not supply generic adapters automatically. One map
-and the actual block/cut witnesses are retained.
+These are statements, not proofs. Goldilocks proves every one of them for its run map
+`goldilocksRunMap` (`Lemmas/Growing/Simulation`), and `Lemmas/Generic/ClaimReductionEdges` derives
+the claims from them. Goldilocks is their only user today: another protocol would have to prove
+them for its own run map.
 -/
 
 set_option autoImplicit false
@@ -157,7 +157,7 @@ structure FinalReadTransport (M : RunMap rho payload) {fgHold : Time}
 (not a cut-time-only form).
 The population cardinality and ChainAtts are unchanged; E1's chain_att_view,
 att_signer and att_conflict separately bind these witnesses to engine evidence.
-The shared FG proof supplies the route; its generic adapter remains to be proved. -/
+Goldilocks proves it from the shared FG proof (`goldilocks_actualReadAccountability`). -/
 def ActualReadAccountability (M : RunMap rho payload) (runs : ACRun A M.signer) : Prop :=
   runs.Run M.committee M.proposer M.digest M.honest M.trace →
   Compose.NoCollRun M.digest M.trace → ∀ y z i j t u,
@@ -245,9 +245,9 @@ def OutageServiceSupply (M : RunMap rho payload) (K : Contract ProgressReq)
   (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩ →
   ACServiceBefore C M.trace M.honest E.ΔAC b₀ ∧ PostStopService M.trace M.honest b₁
 
-/-- OPEN schema representation, not protection. The Goldilocks run map
-(`goldilocksRunMap_resilienceTipTransport`) uses the confirmed alias
-for both provided nonfinal capabilities. NEW UNRESOLVED SUFFICIENCY TARGET for arbitrary F. -/
+/-- Schema representation, not protection. Goldilocks proves it
+(`goldilocksRunMap_resilienceTipTransport`): its run map uses the confirmed alias for both provided
+nonfinal capabilities. UNPROVED for an arbitrary `F`. -/
 def ResilienceTipTransport (M : RunMap rho payload) : Prop :=
   ∀ g, O.output .stable = some g → ∀ st t,
     M.tip (resilienceTarget O g) st t = A.confirmed st.ac (Node.frame st) t
@@ -298,10 +298,11 @@ structure StoredReadTransport (M : RunMap rho payload) (R : StoredReadContext M)
         (M.cut ((chainTrace rho).endCut t)) t ∧
       ReadBoundary M.trace (M.validator.symm v) (M.cut ((chainTrace rho).endCut t))
 
-/-- OPEN local block ancestry at two actual reads. Source shape is
+/-- Local block ancestry at two actual reads, proved for Goldilocks by
+`goldilocks_healedReadAncestry`. Source shape is
 Healthy/CutTips.healthy_cut_tips_ancestor_at at E1; its concrete query, actual
 ready→heal progress, both ready reads, ordered cuts and later stored-now bound
-are retained below. NEW UNRESOLVED SUFFICIENCY TARGET for arbitrary M/R;
+are retained below. UNPROVED for arbitrary `M` and `R`;
 StoredReadTransport binds the tips to the outputs, not this ancestry.
 No ReadySafe or chain-prefix conclusion is hidden in this interface. -/
 def HealedReadAncestry (M : RunMap rho payload) (K : Contract ProgressReq)

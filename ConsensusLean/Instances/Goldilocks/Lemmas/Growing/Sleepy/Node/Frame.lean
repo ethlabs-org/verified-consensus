@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.LiftFrame
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.HeldRow
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
@@ -36,22 +37,6 @@ theorem isHonestSourceAt_iff {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-
-/-- **An honest row was signed while honest** (`honest_row_signed_before` at `d = tr.time i`): an
-attestation of a block in the tree of a node honest at cut `i`, whose signer is honest at `i`, was
-signed at an earlier cut, at which its signer was honest, before the block's acceptance. -/
-theorem honest_row_signed_before_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {X : AC.Blk sp.n (List (FG.Att sp.n))} (hX : X ∈ (tr.state y i).fg.tree)
-    {a : FG.Att sp.n} (ha : a ∈ X.fgPayload) (hav : a.val ∈ H (tr.time i)) :
-    ∃ m < i, tr.AcceptAt y m X ∧ ∃ k < m, tr.SignAt a.val k a ∧ a.val ∈ H (tr.time k) := by
-  have hm := hrun.time_mono
-  obtain ⟨m, hmi, hA, k, hkm, hS⟩ := honest_row_signed_before
-    (hrun.upTo (hrun.time_nonneg i)) (hnc.upTo _) hy
-    (by rw [Trace.upTo_state tr y fun _ hk => hm hk.le]; exact hX) ha hav
-  obtain ⟨-, hA⟩ := (RunTrace.upTo_acceptAt tr).mp hA
-  obtain ⟨hkd, hS⟩ := (RunTrace.upTo_signAt tr).mp hS
-  exact ⟨m, hmi, hA, k, hkm, hS, hrun.antitone hkd hav⟩
 
 end Consensus.Goldilocks.Compose.Growing
 

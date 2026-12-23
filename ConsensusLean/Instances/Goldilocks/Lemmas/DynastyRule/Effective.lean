@@ -41,7 +41,7 @@ private theorem snoc {c : List (FGBlock gp.n)} {B : FGBlock gp.n} {q : ChainStat
     intro l
     induction l with
     | nil => exact fun _ => rfl
-    | cons a l ih => 
+    | cons a l ih =>
       intro σ
       rw [List.foldl_cons, ih]
       unfold ChainState.processAtt
@@ -127,17 +127,6 @@ theorem rotations {a : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     split
     · exact ⟨by dsimp only; omega, fun h => by dsimp only at h; omega⟩
     · exact ⟨h1, h2⟩
-
-/-- An accepted chain has only accepted prefixes. -/
-theorem run_prefix {c d : List (FGBlock gp.n)} (h : c <+: d) {q : ChainState gp.n × Tables}
-    (hq : run gp d = some q) : ∃ p, run gp c = some p := by
-  obtain ⟨e, rfl⟩ := h
-  induction e using List.reverseRecOn generalizing q with
-  | nil => exact ⟨q, by rwa [List.append_nil] at hq⟩
-  | append_singleton e B ih =>
-    rw [← List.append_assoc] at hq
-    obtain ⟨p, hp, -⟩ := snoc hq
-    exact ih hp
 
 end Chain
 

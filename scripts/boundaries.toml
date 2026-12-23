@@ -137,7 +137,7 @@ to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalCrosses",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag",
@@ -147,9 +147,9 @@ reason = """the generic healing leaves over any NodeAC use these AC-generic run 
 Lemmas.AC (Compose.Reach) and some of these modules also hold AC lemmas, so the cut guard
 ConsensusLeanTest.Goldilocks.Generic.HealingLeavesCut checks the theorems' constants. Compose.Run.Deadline: the
 RunTrace definitions live in Milestones.Spec.Run, which no Common or FG lemma layer may import, so the two RunTrace
-lemmas sit in Compose.Run (Lemmas/Compose/Run/Deadline.lean); the module holds nothing else. Healing.ProposalCrosses
+lemmas sit in Compose.Run (Lemmas/Compose/Run/Deadline.lean); the module holds nothing else. Healing.ProposalJustifiesSigned
 is the single edge to the static family generalised in place (ConsumeBase, ConsumeCrossing, ProposalJustifies,
-ProposalJustifiesSigned, ProposalCrosses); it grows the closure of HealingLeaves, itself included, from 275 to 283
+ProposalJustifiesSigned); it grows the closure of HealingLeaves, itself included, from 275 to 283
 modules (Compose.Run.Deadline is already in it, through the frame-window modules). Healing.Retention.RecordsCore
 holds the client-record provenance at any start, and Healing.Source the toFG-to-attest step at any start, for the
 reset leaves. Healing.M1.CallLag holds the relay calls from wakefulness at any start and any slot schedule, for the
@@ -909,7 +909,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.QuorumMargin",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition"]
 allow = ["ProtocolBlocks.Milestones.Statements.FG"]
 
@@ -931,7 +930,6 @@ allow = ["Instances.Goldilocks.Milestones.Statements.Compose", "ProtocolBlocks.L
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Arithmetic"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters",
-            "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HonestNonempty",
             "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap",
             "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReadyDuration",
             "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReleaseGap",
@@ -970,7 +968,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.ViableEntry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
@@ -1308,7 +1305,6 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OutboxShape",
-            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Carrier",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders",

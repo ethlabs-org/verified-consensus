@@ -27,10 +27,6 @@ namespace Consensus.Goldilocks.AC
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
 
-theorem rt_optimistic (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (optimisticConfirmation sp A Φ t).restartTime = A.restartTime := by
-  exact (optimistic_keeps A Φ t).2
-
 /-- **The update side**. At an honest update of slot `s` whose fast test
 selects `D`: the node's restarts were at or before `t_s`; its supporters `S` of `D` are at least
 half of the committee and more than half of its voters; each has a vote in its pool, extending

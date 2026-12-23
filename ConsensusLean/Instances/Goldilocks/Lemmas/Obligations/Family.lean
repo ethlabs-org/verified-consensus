@@ -194,10 +194,6 @@ theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
 /-- The leaders name the committee the protocol declares. -/
 theorem goldilocksLeaders_observes (S : Setup) : (goldilocksLeaders S).Observes := fun _ _ => rfl
 
-/-- The advertised numbers and patterns are the contract's. -/
-theorem goldilocksAdvert_contract {S : Setup} (A : ContractAssumptions S) :
-    (goldilocksAdvert A).contract = goldilocksContract A (contract_coefficients S A) := rfl
-
 end Consensus.Goldilocks
 
 end

@@ -23,14 +23,6 @@ namespace Consensus.Goldilocks.Healing
 
 open AC (ACParams Vote Payload gbar)
 
-/-- Two self-entries at the same height below one held carrier are the same block. -/
-theorem self_entries_eq {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hr : st.Reachable acp₀) {X J Y : NodeBlock P ACP}
-    (hX : X ∈ st.tree) (hJ : J ∈ st.tree) (hXY : st.Anc X Y) (hJY : st.Anc J Y)
-    (hh : (st.σ X.root).h = (st.σ J.root).h)
-    (hXT : (st.σ X.root).Th = X.root) (hJT : (st.σ J.root).Th = J.root) : X = J := by
-  exact Consensus.ProtocolBlocks.self_entries_eq hr hX hJ hXY hJY hh hXT hJT
-
 /-- **The justification and the pending pairs of a held block name entries of its chain**
 (G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
 ancestor whose state has height `j` and itself as entry. -/

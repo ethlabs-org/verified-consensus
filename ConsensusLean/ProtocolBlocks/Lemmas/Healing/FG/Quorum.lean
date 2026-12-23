@@ -5,9 +5,9 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 
-/-! The prefix-local quorum-free core at one reachable FG store (`entry_kept`,
-`J_compatible_of_rows`) and the store-level `h_j` bounds of held blocks (`hj_lt_h`,
-`J_entry_of_reachable`, `J_height_le`). The Goldilocks proofs use these declarations directly. -/
+/-! The prefix-local quorum-free core at one reachable FG store (`entry_kept`) and the store-level
+`h_j` bounds of held blocks (`hj_lt_h`, `J_entry_of_reachable`, `J_height_le`). The Goldilocks
+proofs use these declarations directly. -/
 
 public section
 
@@ -20,188 +20,6 @@ section
 section
 
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-
-private theorem replay_prog {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) {c : List E.Block} {s : E.State}
-    (hc : E.replay c = some s) :
-    ∀ v ∈ (E.view s).prog, ∃ a ∈ gp.chainAtts (c.map E.block),
-      a.val = v ∧ a.T = (E.view s).Th := by
-  classical
-  refine E.replay_induction (P := fun c s =>
-    ∀ v ∈ (E.view s).prog, ∃ a ∈ gp.chainAtts (c.map E.block),
-      a.val = v ∧ a.T = (E.view s).Th) ?_ ?_ hc
-  · rw [E.initial_view]
-    simp [FG.ChainState.init]
-  intro c s b t _ ih ht
-  rw [(E.step_sound s b t ht).2.2]
-  have hp := fun v => @Store.mem_foldl_prog _
-    { E.view s with s := (E.block b).slot } (E.block b).atts v
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
-    { E.view s with s := (E.block b).slot } (E.block b).atts
-  rw [he] at hp ⊢
-  let σ₀ := E.view s
-  let B := E.block b
-  obtain ⟨F, hF, σ, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (K.model (E.index s)).Q gp.δt
-    { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q,
-              chain := σ₀.chain ++ [B] }
-  rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
-  · simp [FG.ChainState.advance]
-  · simp [FG.ChainState.advance]
-  intro v hv
-  rcases hp v hv with hv | ⟨a, ha, hav, haT⟩
-  · obtain ⟨a, ha, hav, haT⟩ := ih v hv
-    exact ⟨a, by simpa [FG.FGParams.chainAtts] using List.mem_append_left (E.block b).atts ha,
-      hav, haT⟩
-  · exact ⟨a, by simpa [FG.FGParams.chainAtts] using
-      List.mem_append_right (gp.chainAtts (c.map E.block)) ha, hav, haT⟩
-
-/-- Leaving an entry along held ancestry selects an actual progress quorum naming it.
-The caller can discharge its budget at this witness, rather than at all prefixes. -/
-theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
-    (hg : P.genesisBlock acp₀ ∈ st.tree)
-    (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
-      E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
-    {A X T : NodeBlock P ACP} (hAX : st.Anc A X) (hAT : (st.σ A.root).Th = T.root)
-    (hne : ¬ ((st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = T.root)) :
-    ∃ Y Z i Q, st.Anc A Y ∧ st.Anc Z X ∧ Y ∈ st.tree ∧ Z ∈ st.tree ∧
-      Z.parent = some Y.root ∧
-      E.CountedQuorum (((C.chains Y.root).map C.embed) ++ [C.embed Z]) i Q ∧
-      ∀ v ∈ Q, ∃ a, (∃ W ∈ st.tree, st.Anc W Z ∧ a ∈ W.fgPayload) ∧
-        a.val = v ∧ a.T = T.root := by
-  classical
-  induction hAX with
-  | refl => exact (hne ⟨rfl, hAT⟩).elim
-  | @tail X Z hAX hXZ ih =>
-    by_cases hsame : (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = T.root
-    · obtain ⟨hX, hZ, hp⟩ := hXZ
-      have ht := hstep X Z hX hZ hp
-      have hr := C.replay X hX
-      have hI := E.invariant hr
-      have hs := (E.step_sound _ _ _ ht).2.2
-      have hsub := FG.ChainState.foldl_processAtt_target_subset
-        { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
-        (E.block (C.embed Z)).atts hI.target_subset
-      have hprog := fun v => @Store.mem_foldl_prog _
-        { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
-        (E.block (C.embed Z)).atts v
-      obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
-        { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
-        (E.block (C.embed Z)).atts
-      rw [he] at hs hsub hprog
-      dsimp only at hs hsub hprog
-      let σ₀ := E.view (C.stateAt X.root)
-      let B := E.block (C.embed Z)
-      obtain ⟨F, hF, σ, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-        (K.model (E.index (C.stateAt X.root))).Q P.fg.δt
-        { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q,
-                  chain := σ₀.chain ++ [B] }
-      have hcross : (FG.QuorumStep.heightEvents
-          (K.model (E.index (C.stateAt X.root))).Q P.fg.δt
-          { σ₀ with s := B.slot, L := B.root, fin := f, prog := p, target := q,
-                    chain := σ₀.chain ++ [B] }).h = σ₀.h + 1 := by
-        rcases hcase with ⟨_, he'⟩ | ⟨_, _, he'⟩ | ⟨-, -, he'⟩
-        · rw [he']; rfl
-        · rw [he']; rfl
-        · have hs' := hs.trans he'
-          have hh := congrArg FG.ChainState.h hs'
-          have hT := congrArg FG.ChainState.Th hs'
-          change (E.view (C.stateAt Z.root)).h = (E.view (C.stateAt X.root)).h at hh
-          change (E.view (C.stateAt Z.root)).Th = (E.view (C.stateAt X.root)).Th at hT
-          rw [C.view_stateAt, C.view_stateAt] at hh hT
-          exact (hne ⟨hh.trans hsame.1, hT.trans hsame.2⟩).elim
-      obtain ⟨votes, htest, hvp⟩ := @FG.QuorumStep.crossing_test P.n
-        (K.model (E.index (C.stateAt X.root))).Q (Classical.decPred _) P.fg.δt
-        { E.view (C.stateAt X.root) with
-          s := (E.block (C.embed Z)).slot
-          L := (E.block (C.embed Z)).root
-          chain := (E.view (C.stateAt X.root)).chain ++ [E.block (C.embed Z)]
-          fin := f, prog := p, target := q } hsub hcross
-      have hQ := htest.quorum _
-      refine ⟨X, Z, E.index (C.stateAt X.root), votes, hAX, .refl, hX, hZ, hp,
-        (E.countedQuorum_iff _ _ _).2
-          ⟨(C.chains X.root).map C.embed, C.embed Z, [], C.stateAt X.root,
-            C.stateAt Z.root, by simp, hr, ht, rfl, by
-              rw [he]
-              exact htest, hQ⟩,
-        fun v hv => ?_⟩
-      rcases hprog v (hvp hv) with hv | ⟨a, ha, hav, haT⟩
-      · obtain ⟨a, ha, hav, haT⟩ := replay_prog E hr v hv
-        obtain ⟨W, hW, hWX, haW⟩ := (C.held_chain hg hX).2 a ha
-        refine ⟨a, ⟨W, hW, hWX.tail ⟨hX, hZ, hp⟩, haW⟩, hav, ?_⟩
-        rw [C.view_stateAt] at haT
-        exact haT.trans hsame.2
-      · rw [C.block_view] at ha
-        refine ⟨a, ⟨Z, hZ, .refl, ha⟩, hav, ?_⟩
-        rw [C.view_stateAt] at haT
-        exact haT.trans hsame.2
-    · obtain ⟨Y, W, i, Q, hAY, hWX, hY, hW, hp, hQ, hv⟩ := ih hsame
-      exact ⟨Y, W, i, Q, hAY, hWX.tail hXZ, hY, hW, hp, hQ, hv⟩
-
-/-- Entry retention follows by discharging only the selected contrary certificate. -/
-theorem FGStoreExecution.entry_kept {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
-    (hg : P.genesisBlock acp₀ ∈ st.tree)
-    (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
-      E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
-    {H : Set (Fin P.n)} {A X T : NodeBlock P ACP}
-    (hAX : st.Anc A X) (hAT : (st.σ A.root).Th = T.root)
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = T.root → a.val ∉ H)
-    (hmeet : ∀ Y Z i Q, st.Anc A Y → st.Anc Z X → Y ∈ st.tree → Z ∈ st.tree →
-      Z.parent = some Y.root →
-      E.CountedQuorum (((C.chains Y.root).map C.embed) ++ [C.embed Z]) i Q →
-      (∀ v ∈ Q, ∃ a, (∃ W ∈ st.tree, st.Anc W Z ∧ a ∈ W.fgPayload) ∧
-        a.val = v ∧ a.T = T.root) → ∃ v ∈ Q, v ∈ H) :
-    (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = T.root := by
-  by_contra hn
-  obtain ⟨Y, Z, i, Q, hAY, hZX, hY, hZ, hp, hQ, hv⟩ :=
-    C.entry_change_quorum hg hstep hAX hAT hn
-  obtain ⟨v, hvQ, hvH⟩ := hmeet Y Z i Q hAY hZX hY hZ hp hQ hv
-  obtain ⟨a, ⟨W, hW, -, ha⟩, hav, haT⟩ := hv v hvQ
-  exact hE W hW a ha haT (hav ▸ hvH)
-
-/-- A high held justification is compatible, or leaving its entry selects an actual
-counted certificate whose fault budget fails. Only that selected budget is needed. -/
-theorem FGStoreExecution.J_compatible_or_budget_failure {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
-    (hg : P.genesisBlock acp₀ ∈ st.tree)
-    (hgen : st.σ P.genesisRoot = FG.ChainState.init P.fg)
-    (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
-      E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
-    (hentry : ∀ Y ∈ st.tree, ∃ A ∈ st.tree,
-      A.root = (st.σ Y.root).Th ∧ st.Anc A Y ∧
-      (st.σ A.root).h = (st.σ Y.root).h ∧ (st.σ A.root).Th = A.root)
-    {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
-    (F : Finset (Fin P.n)) {B J W : NodeBlock P ACP} {Hz : Nat}
-    (hW : W ∈ st.tree) (hJ : J ∈ st.tree)
-    (hanc : Goldilocks.Anc st.tree (P.genesisBlock acp₀) W)
-    (hJr : J.root = (st.σ W.root).J) (hj : Hz + 1 ≤ (st.σ W.root).hj)
-    (hrow : ∀ A ∈ st.tree, Hz + 1 ≤ (st.σ A.root).h → (st.σ A.root).Th = A.root →
-      ¬ Goldilocks.Compatible U A B →
-      ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.T = A.root → a.val ∈ F) :
-    Goldilocks.Compatible U J B ∨
-      ∃ Y Z i Q, st.Anc J Y ∧ st.Anc Z W ∧ Y ∈ st.tree ∧ Z ∈ st.tree ∧
-        Z.parent = some Y.root ∧
-        E.CountedQuorum (((C.chains Y.root).map C.embed) ++ [C.embed Z]) i Q ∧
-        ¬ (K.model i).Ok F := by
-  classical
-  by_cases hc : Goldilocks.Compatible U J B
-  · exact Or.inl hc
-  obtain ⟨A, hA, hAW, hAr, hAh, hAT⟩ :=
-    (C.chain_pairs_entry hgen hstep hentry hanc).1 (by omega)
-  obtain rfl : A = J := hU.1 (hsub hA) (hsub hJ) (hAr.trans hJr.symm)
-  have hI := E.invariant (C.replay W hW)
-  have hlt := hI.hj_lt_h
-  rw [C.view_stateAt] at hlt
-  obtain ⟨Y, Z, i, Q, hJY, hZW, hY, hZ, hp, hQ, hv⟩ :=
-    C.entry_change_quorum hg hstep hAW hAT (by rintro ⟨hh, -⟩; omega)
-  refine Or.inr ⟨Y, Z, i, Q, hJY, hZW, hY, hZ, hp, hQ, ?_⟩
-  intro hf
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hq⟩ := (E.countedQuorum_iff _ _ _).1 hQ
-  obtain ⟨v, hvQ, hvF⟩ := (K.model i).share F Q Q hf hq hq
-  obtain ⟨a, ⟨X, hX, -, ha⟩, hav, haT⟩ := hv v (Finset.mem_inter.1 hvQ).1
-  exact hvF (hav ▸ hrow _ hA (by omega) hAT hc X hX a ha haT)
 
 /-- The state of a held block is above its justification: `h_j < h`. -/
 theorem hj_lt_h (hr : st.Reachable acp₀) {B : NodeBlock P ACP} (hB : B ∈ st.tree) :
@@ -242,28 +60,6 @@ theorem entry_kept (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop} (hG : st
     obtain ⟨W, hW, -, a, ha, ⟨-, haT⟩, hGa⟩ := hG.left_row hr hA hX hAX hlt
     exact hE W hW a ha (haT.trans hATh) hGa
   exact ⟨he, (Goldilocks.Healing.Th_eq_of_anc hr hAX he).trans hATh⟩
-
-/-- **A high `Σ.J` is compatible with `B`** when, for every high entry of the store that conflicts
-with `B`, no attestation in `G` on a block of the store names it: otherwise its entry is kept above
-it (`entry_kept`), against `h_j < h` at the block whose state justifies it. A genesis `Σ.J` is below
-`B`. -/
-theorem J_compatible_of_rows (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop}
-    (hG : st.CertRows G) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
-    {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
-    (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →
-      ¬ Goldilocks.Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → ¬ G a)
-    (hj : Hz + 1 ≤ st.hj) : Goldilocks.Compatible U st.J B := by
-  obtain ⟨-, hJ, -, ⟨Bj, hBj, hBjJ, hBjhj⟩, -⟩ :=
-    Goldilocks.Store.cache_invariants P ACP acp₀ st hr
-  obtain ⟨E, hE, hEr, hEBj, hcase⟩ := J_entry_of_reachable hr hBj
-  obtain rfl : E = st.J := hU.1 (hsub hE) (hsub hJ) (hEr.trans hBjJ)
-  rcases hcase with he | ⟨hEh, hETh⟩
-  · rw [he]
-    exact Or.inl hgB
-  · by_contra hc
-    have h₁ := (entry_kept hr hG (hrow _ hE (by omega) hETh hc) hEBj hETh).1
-    have h₂ := hj_lt_h hr hBj
-    omega
 
 end
 

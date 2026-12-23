@@ -198,24 +198,6 @@ private theorem writer_pool_of_sync
     clear * - this hBv hBs hvs
     omega
 
-/-- Under `Sync` or a service window from `t_s`, every slot-`s` entry of an honest slot-`(s+1)`
-voter's merged view is in the writer `X`'s slot-`s` pool at its update, or its validator equivocates
-there. -/
-private theorem writer_merged_of_sync
-    {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n}
-    (hX : X ∈ H) {i₀ s : Nat}
-    {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1)
-    (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (tr.time i) tr ∨
-      ServiceWindowBefore H U (sp.ts s) (tr.time i₀) tr) :
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} := by
-  intro v hv hvs
-  exact merged_declared_at_writer (P := {w | w ∈ (tr.state X i₀).pool s})
-    (fun w hw => writer_pool_of_sync hrun hX hupd hy hc hs hsync le_rfl w
-      (readPoint_pool hrun.localRun hy hc hw).1) hvs hv
-
 /-- **The writer's pool, for the voter's pool**. -/
 theorem writer_pool
     {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
@@ -228,18 +210,6 @@ theorem writer_pool
     ∀ v ∈ (tr.state y (k + 1)).pool s, v ∈ (tr.state X i₀).pool s ∨
       v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} :=
   writer_pool_of_sync hrun hX hupd hy hc hs (Or.inl hsync) hk
-
-/-- **The writer-pool condition** (A1.8 (d)) from `Sync[t_s, τ]`. -/
-theorem writer_merged
-    {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (hX : X ∈ H)
-    {i₀ s : Nat}
-    {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1)
-    (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (tr.time i) tr) :
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} :=
-  writer_merged_of_sync hrun hX hupd hy hc hs (Or.inl hsync)
 
 end Consensus.Goldilocks.AC
 

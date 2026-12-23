@@ -73,14 +73,6 @@ theorem OldOriginAbove.within_with {law : OnBlockLaw sp.toParams (Payload sp.n)}
       omega
     exact ht.le.trans hb
 
-/-- Old origins of label at least `ρ` are within every horizon containing the slot's proposal
-time. -/
-theorem OldOriginAbove.within {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {ρ s : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))} {b : Time}
-    (h : OldOriginAbove tr H ρ s O) (hb : sp.ts s ≤ b) :
-    ∃ m < s, ρ ≤ m ∧ OriginWithin tr H O m b :=
-  h.within_with hrun hb
-
 /-- Old origins are within every horizon containing the slot's proposal time, over selected
 execution. -/
 theorem OldOrigin.within_with {law : OnBlockLaw sp.toParams (Payload sp.n)}
@@ -91,13 +83,6 @@ theorem OldOrigin.within_with {law : OnBlockLaw sp.toParams (Payload sp.n)}
     ∃ m < s, OriginWithin tr H O m b :=
   let ⟨m, hm, _, hO⟩ := (oldOrigin_iff_above.1 h).within_with run hb
   ⟨m, hm, hO⟩
-
-/-- Old origins are within every horizon containing the slot's proposal time. -/
-theorem OldOrigin.within {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {s : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))} {b : Time}
-    (h : OldOrigin tr H s O) (hb : sp.ts s ≤ b) :
-    ∃ m < s, OriginWithin tr H O m b :=
-  h.within_with hrun hb
 
 end Consensus.Goldilocks.Compose.Growing
 

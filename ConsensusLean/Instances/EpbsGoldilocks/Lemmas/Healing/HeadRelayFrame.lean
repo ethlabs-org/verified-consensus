@@ -2456,16 +2456,6 @@ private theorem HeadFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (d
         exact h
     · exact HeadFrame.empty rfl rfl rfl
 
-private theorem HeadFrame.release {t : Time} (L : Local ep p) :
-    HeadFrame t L (Family.release L) [] :=
-  HeadFrame.empty (by rw [(FGProjection.Calls.release_node L).1])
-    (FGProjection.Calls.release_node L).2.2 (by rw [(FGProjection.Calls.release_node L).1])
-    (.of_eq (by rw [(FGProjection.Calls.release_node L).1]))
-    (by rw [(FGProjection.Calls.release_node L).1])
-    (fun _ => by rw [(FGProjection.Calls.release_node L).1])
-    (by rw [(FGProjection.Calls.release_node L).1])
-    (fun _ => by rw [(FGProjection.Calls.release_node L).1])
-
 private theorem HeadFrame.retry {t : Time} (k : Nat) (L : Local ep p) :
     HeadFrame t L (CallLog.retryLog k L).1 (CallLog.retryLog k L).2 := by
   classical

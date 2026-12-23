@@ -46,8 +46,6 @@ variable {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n} (E : FGExecut
 def replay (blocks : List E.Block) : Option E.State :=
   blocks.foldl (fun acc B => acc.bind (fun s => E.step s B)) (some E.initial)
 
-theorem replay_nil : E.replay [] = some E.initial := by rfl
-
 theorem replay_append (c : List E.Block) (B : E.Block) :
     E.replay (c ++ [B]) = (E.replay c).bind (fun s => E.step s B) := by
   simp only [replay, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -75,79 +73,6 @@ theorem invariant {c : List E.Block} {s : E.State} (h : E.replay c = some s) :
   · intro c s B t _ ih ht
     exact FG.QuorumStep.invariant_step gp (K.model (E.index s)).Q ih
       (E.step_sound s B t ht).2.2.symm
-
-/-- Concrete execution inherits the quorum-independent entry geometry. -/
-theorem step_ThSlot {s t : E.State} {B : E.Block} (ht : E.step s B = some t) :
-    ((E.view t).h = (E.view s).h ∧ (E.view t).ThSlot = (E.view s).ThSlot ∧
-      (E.view t).Th = (E.view s).Th) ∨
-    ((E.view t).h = (E.view s).h + 1 ∧ (E.view t).ThSlot = (E.block B).slot ∧
-      (E.view t).Th = (E.block B).root) := by
-  classical
-  rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
-    { E.view s with s := (E.block B).slot } (E.block B).atts
-  rw [he]
-  exact FG.QuorumStep.heightEvents_ThSlot (K.model (E.index s)).Q gp.δt _
-
-/-- A mature counted progress quorum crosses under the pre-step family's test. -/
-theorem cross_of_progress {s t : E.State} {B : E.Block} (ht : E.step s B = some t)
-    (hq : (K.model (E.index s)).Q
-      ((E.block B).atts.foldl FG.ChainState.processAtt
-        { E.view s with s := (E.block B).slot }).prog)
-    (hage : (E.view s).ThSlot + gp.δt ≤ (E.block B).slot) :
-    (E.view t).h = (E.view s).h + 1 := by
-  classical
-  rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
-    { E.view s with s := (E.block B).slot } (E.block B).atts
-  rw [he] at hq ⊢
-  exact FG.QuorumStep.cross_of_progress (K.model (E.index s)).Q gp.δt _ hq hage
-
-/-- The predecessor finalization forced by an early crossing is quorum-independent. -/
-theorem early_cross_justifies {s t : E.State} {B : E.Block} (ht : E.step s B = some t)
-    (hh : (E.view t).h = (E.view s).h + 1)
-    (hs : (E.block B).slot < (E.view s).ThSlot + gp.δt) :
-    (E.view t).hj = (E.view s).h ∧
-      ((E.view s).previousHeightJustified → (E.view t).hF = (E.view s).hj) := by
-  classical
-  have he := (E.step_sound _ _ _ ht).2.2
-  obtain ⟨f, p, q, hf⟩ := FG.ChainState.foldl_processAtt_eq
-    { E.view s with s := (E.block B).slot } (E.block B).atts
-  rw [hf] at he
-  have hj : (E.view t).hj = (E.view s).h := by
-    by_contra hn
-    have hm := FG.QuorumStep.timeout_slot (K.model (E.index s)).Q gp.δt _
-      (by rw [← he]; exact hh) (by rw [← he]; exact hn)
-    exact (Nat.not_le.2 hs) hm
-  refine ⟨hj, fun hb => ?_⟩
-  rw [he]
-  exact FG.QuorumStep.previousHeightJustified_justify_finalizes
-    (K.model (E.index s)).Q gp.δt _ hb (by rw [← he]; exact hj)
-
-/-- A target quorum and the necessary predecessor finality quorum justify on replay. -/
-theorem justify_of_target {c : List E.Block} {s t : E.State} {B : E.Block}
-    (hc : E.replay c = some s) (ht : E.step s B = some t)
-    (hq : (K.model (E.index s)).Q
-      ((E.block B).atts.foldl FG.ChainState.processAtt
-        { E.view s with s := (E.block B).slot }).target)
-    (hf : (E.view s).previousHeightJustified →
-      ((E.view s).hj, (E.view s).J) ∈ (E.view s).pending →
-      (K.model (E.index s)).Q
-        (((E.block B).atts.foldl FG.ChainState.processAtt
-          { E.view s with s := (E.block B).slot }).fin (E.view s).hj)) :
-    (E.view t).hj = (E.view s).h ∧ (E.view t).J = (E.view s).Th ∧
-      ((E.view s).previousHeightJustified → (E.view t).hF = (E.view s).hj) := by
-  classical
-  have hI := E.invariant hc
-  have hsub := FG.ChainState.foldl_processAtt_target_subset
-    { E.view s with s := (E.block B).slot } (E.block B).atts hI.target_subset
-  rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
-    { E.view s with s := (E.block B).slot } (E.block B).atts
-  rw [he] at hq hf hsub ⊢
-  exact FG.QuorumStep.justify_of_target gp _ (K.model (E.index s)).Q
-    ⟨hI.one_le_h, hI.hF_le_hj, hI.hj_lt_h, hI.J_eq, hI.F_eq, hI.length_le,
-      hI.pairwise, hI.mem_pending, hI.getLast, hsub⟩ hq hf
 
 end FGExecution
 

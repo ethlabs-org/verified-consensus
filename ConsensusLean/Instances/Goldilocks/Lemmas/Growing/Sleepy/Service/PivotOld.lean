@@ -117,23 +117,6 @@ theorem proposal_holds_old_from {ini}
         hb
     hκ hFc
 
-/-- **The proposer holds every old origin, or it is below its `Σ.F`** (the form from `ρ = 0` and
-`a = κ = 0`): `Σ.F`, on the origin chain, is compatible with every origin (S1). -/
-theorem proposal_holds_old_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {s i : Nat}
-    (hp : p ∈ H (tr.time i))
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    ∀ O, OldOrigin tr H s O → O ∈ ℓp.frame.tree ∨ Anc (tr.HonestBlocksAt H) O ℓp.frame.F :=
-  SleepyKernel.proposal_holds_old_at_with hrun (goldilocks_ac_projection_from hrun hnc) hsync
-    (SleepyKernel.stock_geometry hrun hnc b) stock_tickCalendar hinv hp hc hcall hd hti hb hKB hBK
-
 end Consensus.Goldilocks.Compose.Growing
 
 end

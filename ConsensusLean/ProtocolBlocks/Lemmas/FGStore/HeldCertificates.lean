@@ -175,53 +175,6 @@ theorem certRows_of_card [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (F
 
 variable {st₁ st₂ : Store P ACP}
 
-/-- **Two justifications at one height cross.** Held blocks of two reachable stores with the same
-`h_j` and different `J` rest on two quorums whose common signers each have a slashable pair on
-blocks at or below the two held blocks. -/
-theorem justified_crossing (hR₁ : st₁.Reachable acp₀) (hR₂ : st₂.Reachable acp₀)
-    {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
-    (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) (hne : (st₁.σ B.root).J ≠ (st₂.σ B'.root).J) :
-    ∃ c S d T, P.fg.quorum.On c S ∧ P.fg.quorum.On d T ∧ ∀ v ∈ S ∩ T,
-      ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
-        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.slashable a b := by
-  obtain ⟨hc, hC⟩ := held_certified hR₁ hB
-  obtain ⟨hc', hC'⟩ := held_certified hR₂ hB'
-  have h0 : 1 ≤ (st₁.σ B.root).hj := Nat.one_le_iff_ne_zero.2 fun h0 =>
-    hne (((FG.chain_invariants P.fg _ _ hc).2.2.2.1 h0).trans
-      ((FG.chain_invariants P.fg _ _ hc').2.2.2.1 (he ▸ h0)).symm)
-  obtain ⟨c, D, S, hd, hS, -⟩ := hC.justified h0
-  obtain ⟨d, D', T, hd', hT, -⟩ := hC'.justified (he ▸ h0)
-  refine ⟨c, S, d, T, hS.choose_spec.choose_spec.2.2.1, hT.choose_spec.choose_spec.2.2.1,
-    fun v hv => ?_⟩
-  obtain ⟨a, ha, b, hb, hav, hab⟩ := hS.slashable_of_justifiesBy (he ▸ hT) hne v hv
-  exact ⟨a, held_prefixAtts hR₁ hB hd ha, b, held_prefixAtts hR₂ hB' hd' hb, hav, hab⟩
-
-/-- **A finalization off a higher chain crosses it** (G1.2 at chain level). A block `F` finalized by
-the state of a held `X` of one reachable store, whose root is not the root of any block at or below
-a held `W` of another reachable store with a state height above the finalized height, rests on a
-quorum whose common signers with the quorum that `W`'s chain left that height with each have a
-slashable pair on blocks at or below `X` and at or below `W`. -/
-theorem finalized_crossing (hR₁ : st₁.Reachable acp₀) (hR₂ : st₂.Reachable acp₀)
-    {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree) (hFr : F.root = (st₁.σ X.root).F)
-    (hW : W ∈ st₂.tree) (hlt : (st₁.σ X.root).hF < (st₂.σ W.root).h)
-    (hoff : ∀ Y ∈ st₂.tree, st₂.Anc Y W → Y.root ≠ F.root) :
-    ∃ c S d T, P.fg.quorum.On c S ∧ P.fg.quorum.On d T ∧ ∀ v ∈ S ∩ T,
-      ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
-        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.slashable a b := by
-  obtain ⟨hc, hC⟩ := held_certified hR₁ hX
-  have hoff' : (st₁.σ X.root).F ∉ P.fg.roots (st₂.σ W.root).chain := fun h =>
-    let ⟨Y, hY, hYW, hYr⟩ := held_root hR₂ hW h
-    hoff Y hY hYW (hYr.trans hFr.symm)
-  have h0 : 1 ≤ (st₁.σ X.root).hF := Nat.one_le_iff_ne_zero.2 fun h0 =>
-    hoff' ((FG.chain_invariants P.fg _ _ hc).2.2.2.2.1 h0 ▸ List.mem_cons_self)
-  obtain ⟨c, D, S, hd, hS, -⟩ := hC.final h0
-  obtain ⟨d, D', x, T, hd', hT, hx, -⟩ := (held_certified hR₂ hW).2.leaves _ h0 hlt
-  refine ⟨c, S, d, T, hS.choose_spec.choose_spec.2.2.1, ?_, fun v hv => ?_⟩
-  · rcases hT with ⟨_, _, _, _, hQ, _⟩ | ⟨_, _, _, _, hQ, _⟩ <;> exact hQ
-  obtain ⟨a, ha, b, hb, hav, hab⟩ :=
-    hS.slashable_of_leavesBy hT (fun h => hoff' (h ▸ hx)) v hv
-  exact ⟨a, held_prefixAtts hR₁ hX hd ha, b, held_prefixAtts hR₂ hW hd' hb, hav, hab⟩
-
 /-- **Equal justified heights agree** (G1.1, G0.5 at the stores), when the certificates of the two
 stores do. -/
 theorem J_eq_of_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)

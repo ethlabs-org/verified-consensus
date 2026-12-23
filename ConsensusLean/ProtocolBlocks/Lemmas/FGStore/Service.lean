@@ -184,12 +184,6 @@ private theorem afterJustification_eq (st : Store P ACP) (σ : FG.ChainState P.n
   split <;> (try split) <;> first | exact ⟨rfl, rfl, rfl, rfl, Or.inl rfl⟩ |
     exact ⟨rfl, rfl, rfl, rfl, Or.inr rfl⟩
 
-/-- A viable block's state height is at least `h_max − 1`: every `h ≤ h_max` is at most one above
-it. -/
-theorem height_le_of_isViable {st : Store P ACP} {B : NodeBlock P ACP} {h : Nat}
-    (hv : st.IsViable B) (hh : h ≤ st.hmax) : h ≤ (st.σ B.root).h + 1 := by
-  rcases hv with hv | ⟨hv, -⟩ <;> omega
-
 /-- The finalization step of `update_finality` moves `Σ.F` to `X` when its four tests pass on
 the state after the justification step. -/
 private theorem updateFinality_F (st : Store P ACP) (σ : FG.ChainState P.n)

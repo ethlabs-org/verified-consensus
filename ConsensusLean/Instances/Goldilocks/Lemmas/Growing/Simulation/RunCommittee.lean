@@ -119,16 +119,6 @@ theorem committeeFaultsUpTo_of_healthyOn (hv : rho.ExecutionValid) {β : ℚ} {g
   committeeFaultsUpTo_of_selection rho.key (runCommittee_eq S rho hn hv)
     (fun y d => mem_honestKeysAt_iff S rho d y) h
 
-/-- Healthy committee counts transport through the map's committee and honesty equations. -/
-theorem _root_.Consensus.Goldilocks.Generic.RunMap.committeeFaultsUpTo
-    {P : Params} {A : NodeAC P} {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]
-    {F : ChainShapeFamily O I} {run : Model.Run (compiled F) E}
-    {payload : A.Blk → Set Nat} (M : Generic.RunMap run payload) {β : ℚ} {g b : Time}
-    (h : run.point.CommitteeHealthyOn
-      ((Model.sysExternal O (compiled F) V).selected E (run.key, run.sel)) β (max g 0) b) :
-    Generic.CommitteeFaultsUpTo (P := P) β M.committee M.honest g b :=
-  committeeFaultsUpTo_of_selection M.validator M.committee_eq (fun y d => M.honest_eq y d) h
-
 end Consensus.Goldilocks.Simulation
 
 end

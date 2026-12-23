@@ -67,25 +67,6 @@ def CountedAtHeight (c : List E.Block) (i : ι) (j root : Nat)
         { E.view s with s := (E.block B).slot } with
           L := (E.block B).root, chain := (E.view s).chain ++ [E.block B] } j root Q
 
-theorem countedAtHeight_iff (c : List E.Block) (i : ι) (j root : Nat)
-    (Q : Finset (Fin gp.n)) :
-    CountedAtHeight E c i j root Q ↔
-      letI := Classical.propDecidable
-      ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
-        E.step s B = some t ∧ E.index s = i ∧
-        let σ := { (E.block B).atts.foldl ChainState.processAtt
-          { E.view s with s := (E.block B).slot } with
-            L := (E.block B).root, chain := (E.view s).chain ++ [E.block B] }
-        ((j, root) ∈ σ.pending ∧ Q = σ.fin j ∧ (K.model i).Q Q ∧
-          (QuorumStep.heightEvents (K.model i).Q gp.δt σ).hF = j ∧
-          (QuorumStep.heightEvents (K.model i).Q gp.δt σ).F = root) ∨
-          (σ.h = j ∧ σ.Th = root ∧ ((Q = σ.target ∧ (K.model i).Q Q ∧
-            QuorumStep.justifies (K.model i).Q (QuorumStep.finalizePrune (K.model i).Q σ)) ∨
-            (¬ QuorumStep.justifies (K.model i).Q (QuorumStep.finalizePrune (K.model i).Q σ) ∧
-              Q = σ.prog ∧ (K.model i).Q Q ∧
-              QuorumStep.timesOut (K.model i).Q gp.δt
-                (QuorumStep.finalizePrune (K.model i).Q σ)))) := by rfl
-
 theorem CountedAtHeight.forget {c : List E.Block} {i : ι} {j root : Nat}
     {Q : Finset (Fin gp.n)} (h : CountedAtHeight E c i j root Q) : E.CountedQuorum c i Q := by
   classical

@@ -791,7 +791,7 @@ open Goldilocks Model Consensus.EpbsGoldilocks.Family FGProjection FGProjection.
   FGProjection.Calls
 
 /-- **An honest attestation held before a node's tick at a slot start was released before that
-time** (`held_att_released` with the time of its release): it reached the node at one of its own
+time**: it reached the node at one of its own
 events before the tick, all before the slot start (`events_before_slotStart`), and was released
 no later (`signed_part_released`). -/
 theorem held_att_released_before_tick (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1).n)

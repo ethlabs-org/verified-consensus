@@ -33,40 +33,12 @@ theorem frameKey_eq (st : Store P A.Payload) :
 /-- Remaining rise rounds at merged key v. -/
 def riseRounds (hz v : Nat) : Nat := 2 - (v - 2 * hz) / 2
 
-/-- Attempt length in slots, including the final report slot. -/
-def windowSlots (W Gp δt j : Nat) (d : Nat := 0) : Nat :=
-  W + Gp + riseRounds 0 j * (δt + Gp - 1) + 1 + (d + 3) / 4
-
-/-- Slot-based assembly budget for five merged keys. -/
-def resetSlots (W Gp δt : Nat) (d : Nat := 0) : Nat :=
-  ∑ j ∈ Finset.range 5, (windowSlots W Gp δt j d + 2)
-
 /-- Grid alignment contract, not a chosen alignment witness. Proved by `exists_slot_align_of_grid`
 (Lemmas/Generic/HealingLeaves). -/
 def exists_slot_align : Prop :=
   (∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ)) →
     ∀ af : Time, 0 ≤ af → ∃ s₀ : Nat,
       af ≤ P.slotTime s₀ ∧ 4 * P.Δ * (s₀ : ℤ) < af + 4 * P.Δ
-
-/-- Leaf 4: explicit report-tree membership avoids an AC-specific inference. Proved for any run
-predicate by `row_or_high_of_report_at_from` (Lemmas/Generic/HealingLeaves), through
-`ACRun.run_local`. -/
-def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
-  ∀ {cm proposer dg H tr} {g T : Time} {y : Fin P.n} {i : Nat} {R B : A.Blk},
-    runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    CertsAgree tr H (tr.time i) → NoAdvance tr H g T →
-    y ∈ H (max (cutZ P g) (tr.time i)) → ReportAt tr y i R → tr.time i < T →
-    R ∈ (tr.state y i).fg.tree → Anc (tr.HonestBlocksAt H) B R →
-    (((tr.state y i).fg.σ R.root).h = ((tr.state y i).fg.σ B.root).h →
-      ((tr.state y i).fg.σ B.root).h = HZ tr H g ∨
-      (tr.state y i).fg.hj < ((tr.state y i).fg.σ B.root).h ∨
-      ((tr.state y i).fg.hj = ((tr.state y i).fg.σ B.root).h ∧
-        (tr.state y i).fg.Anc (tr.state y i).fg.J R)) →
-    B ∈ (tr.state y i).fg.tree ∧ R ∈ (tr.state y i).fg.tree ∧
-      ((∃ k att, y ∈ H (tr.time k) ∧ tr.SignAt y k att ∧ tr.time k ≤ tr.time i ∧
-        att.h = ((tr.state y i).fg.σ B.root).h ∧
-        att.T = ((tr.state y i).fg.σ B.root).Th) ∨
-        ((tr.state y i).fg.σ B.root).h < ((tr.state y i).fg.σ R.root).h)
 
 /-- Leaf 8: deficit at a fixed key. The Prop is parameterized by a healing supplier whose value does
 not occur in its body; its proof uses the supplier's `proposal_height`. Proved over any supplier by

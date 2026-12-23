@@ -28,20 +28,6 @@ theorem extends_pending_of_anc {n : Nat} {Φ : Frame n} {B C : Beacon n}
       exact (ih.tail hsplit).tail
         ⟨P, hp.1, rfl, Or.inr ⟨rfl, Q, hp.2.1, rfl, hp.2.2, hlt, hbind⟩⟩
 
-/-- Recover the pending-to-pending path of a raw descent in a bound subtree.
-Each raw edge determines its own status. -/
-theorem extends_pending_of_anc_sub {n : Nat} {Φ : Frame n} {T : Set (Beacon n)} {B C : Beacon n}
-    (sub : T ⊆ Φ.tree) (bound : BoundTree T)
-    (h : Goldilocks.Anc T B C) : Extends Φ ⟨B.root, .pending⟩ ⟨C.root, .pending⟩ := by
-  induction h with
-  | refl => exact .refl
-  | @tail P Q _ hp ih =>
-    obtain ⟨s, hs⟩ := boundTree_iff.mp bound Q hp.2.1 P hp.1 hp.2.2
-    have hne : s ≠ .pending := by intro h; subst s; exact hs.2.2
-    have hsplit : RefinedEdge Φ ⟨P.root, .pending⟩ ⟨P.root, s⟩ :=
-      ⟨P, sub hp.1, rfl, Or.inl ⟨rfl, rfl, hne⟩⟩
-    exact (ih.tail hsplit).tail ⟨P, sub hp.1, rfl, Or.inr ⟨rfl, Q, sub hp.2.1, rfl, hs⟩⟩
-
 end Consensus.EpbsGoldilocks
 
 end

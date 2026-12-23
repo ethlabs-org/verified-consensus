@@ -194,18 +194,9 @@ def InGroupWith (labels : EventLabels A) (y : Fin P.n) (j i : Nat) (t : Time)
     (e : Node.Event A) : Prop :=
   tr.GroupAtWith labels y j t e ∧ j ≤ i ∧ i < j + (labels y j t e).length
 
-/-- A proposal with the selected execution's own-origin evidence. -/
-def ProposesAtWith (ownOrigin : Fin P.n → Nat → A.Blk → Prop)
-    (y : Fin P.n) (k : Nat) (B : A.Blk) : Prop :=
-  ownOrigin y k B ∧ B.proposer = y ∧ tr.time k = P.slotTime B.slot
-
 /-- A supplied tick group, whether or not its signing calendar permits an update. -/
 def TickAtWith (labels : EventLabels A) (y : Fin P.n) (j : Nat) (t : Time) : Prop :=
   ∃ x due, tr.GroupAtWith labels y j t (.tick x due)
-
-/-- A supplied tick group whose signing calendar permits an update. -/
-def SignTickAtWith (labels : EventLabels A) (y : Fin P.n) (j : Nat) (t : Time) : Prop :=
-  ∃ x, tr.GroupAtWith labels y j t (.tick x true)
 
 /-- An own attestation publication following the supplied tick group. -/
 def OwnPublicationAtWith (labels : EventLabels A) (y : Fin P.n) (j : Nat) (t : Time) : Prop :=
@@ -215,10 +206,6 @@ def OwnPublicationAtWith (labels : EventLabels A) (y : Fin P.n) (j : Nat) (t : T
       j₀ + (labels y j₀ t (.tick x due)).length ≤ j ∧
       ∀ k, j₀ + (labels y j₀ t (.tick x due)).length ≤ k → k < j →
         tr.node k = y ∧ ∃ b : FG.Att P.n, b.val = y ∧ tr.label k = some (.fg (.attestation b))
-
-/-- Every supplied tick of an honest validator permits an FG update. -/
-def AllTicksSignWith (labels : EventLabels A) (H : Set (Fin P.n)) : Prop :=
-  ∀ y ∈ H, ∀ j t, tr.TickAtWith labels y j t → tr.SignTickAtWith labels y j t
 
 /-- The cuts of the top-level event `e` of `y` at time `t` start at cut `j`: the handler's cuts
 (`Node.exec` on the state before `j`), non-empty, at `j, j + 1, …`, with one `event` id, the

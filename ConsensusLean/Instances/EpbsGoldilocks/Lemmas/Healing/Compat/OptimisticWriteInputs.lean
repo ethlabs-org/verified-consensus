@@ -126,23 +126,6 @@ theorem writeDomain_of_lineViable (hv : (epbsSystem ep V).Valid r) {v : V} {a p 
   have hready := armed_call_ready_below hv he hc hxC hne B hB (hxe ▸ .refl)
   exact readyPayload_mono hready (AC.growsPayload_iff.mp hA').1 (AC.growsPayload_iff.mp hA').2
 
-/-- **Named input (P2, viability): the early-voted block stays viable at the write's node.** In
-`v`'s event `a`, from the AC entry `p` on, every entry whose node may not HEAD in the slot,
-joined, strictly before the HEAD deadline and before its vote, has a block of root `C.root` in
-its erased frame's viable tree, and `x`'s block in that frame. -/
-def WriteBlockViable (r : (epbsSystem ep V).Run) (v : V) (a p : Nat) (x : Node)
-    (C : Beacon (Fintype.card V)) : Prop :=
-  ∀ p' (e' : LogEntry (Family.params (Reads.atCut r v a))) ℓ', p ≤ p' →
-    (eventLog r v a)[p']? = some e' → e'.cut = .ac ℓ' →
-    ¬ e'.acPre.mayHead ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) →
-    AC.joined (Family.params (Reads.atCut r v a)) (eraseState e'.acPre) (evtTime r a) →
-    evtTime r a < (Family.params (Reads.atCut r v a)).ts
-      ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) +
-      (Family.params (Reads.atCut r v a)).Δ →
-    e'.acPre.voted ≠ (Family.params (Reads.atCut r v a)).slot (evtTime r a) →
-    (∃ D ∈ (eraseFrame ℓ'.frame).viableTree (eraseFrame ℓ'.frame).tree, D.root = C.root) ∧
-      ∃ X ∈ (eraseFrame ℓ'.frame).tree, X.root = x.root
-
 end Consensus.EpbsGoldilocks
 
 end

@@ -34,11 +34,6 @@ structure FGExecWith (law : OnBlockLaw P ACP) (acp₀ : ACP) (H : Set (Fin P.n))
 noncomputable abbrev FGExec (acp₀ : ACP) (H : Set (Fin P.n)) (tr : FGTrace P ACP) : Prop :=
   FGExecWith (OnBlockLaw.stock P ACP) acp₀ H tr
 
-/-- A selected-law FG trace executes the same selected law. -/
-theorem _root_.Consensus.Goldilocks.FGLocalRunWith.toExec {law : OnBlockLaw P ACP}
-    (hr : FGLocalRunWith law acp₀ H U tr) : FGExecWith law acp₀ H tr :=
-  ⟨hr.init, hr.exec⟩
-
 /-- An FG trace with its contract executes the FG at its honest nodes. -/
 theorem _root_.Consensus.Goldilocks.FGLocalRun.toExec (hr : FGLocalRun acp₀ H U tr) :
     FGExec acp₀ H tr :=

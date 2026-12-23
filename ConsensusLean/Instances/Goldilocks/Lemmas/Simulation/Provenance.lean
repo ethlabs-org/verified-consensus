@@ -358,30 +358,6 @@ private theorem history_duties {v : V} {signed : FG.Att (Fintype.card V) → Pro
   exact hfold _ h
 
 omit [DecidableEq V] in
-private theorem history_tick {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time)
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.tick nd v t).1.st.1 hn) signed := by
-  unfold Model.Run.tick
-  split
-  · apply history_release
-    apply history_duties
-    exact h
-  · exact h
-
-omit [DecidableEq V] in
-private theorem history_deliver {v : V} {signed : FG.Att (Fintype.card V) → Prop}
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time) (o)
-    (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.deliver nd v o t).1.st.1 hn) signed := by
-  unfold Model.Run.deliver
-  apply history_release
-  apply history_duties
-  obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
-  exact ⟨(process_self _ _ _).trans hk, process_reachable _ _ _ hr,
-    ins, hi, (process_record _ _ _).trans he, hout⟩
-
-omit [DecidableEq V] in
 private theorem history_restore {v : V} {signed : FG.Att (Fintype.card V) → Prop}
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time)
     (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
@@ -395,28 +371,6 @@ omit [DecidableEq V] in
 private theorem history_initial (v : V) :
     HasHistory (rho.ownKey v) ((rho.initWorld v).st.1 hn) := by
   exact ⟨rfl, .refl, [], (by intro x hx; cases hx), rfl, (by simp)⟩
-
-private theorem history_step (w : V → Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (e : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object) (v : V)
-    {signed : FG.Att (Fintype.card V) → Prop}
-    (h : HasHistory (rho.ownKey v) ((w v).st.1 hn) signed) :
-    HasHistory (rho.ownKey v) ((rho.step w e v).st.1 hn) signed := by
-  cases e with
-  | tick u t =>
-    by_cases heq : v = u
-    · subst u
-      simpa only [Model.Run.step, Function.update_self] using history_tick S rho hn (w v) t h
-    · simpa only [Model.Run.step, Function.update_of_ne heq] using h
-  | deliver u o t =>
-    by_cases heq : v = u
-    · subst u
-      simpa only [Model.Run.step, Function.update_self] using history_deliver S rho hn (w v) t o h
-    · simpa only [Model.Run.step, Function.update_of_ne heq] using h
-  | restart u t =>
-    by_cases heq : v = u
-    · subst u
-      simpa only [Model.Run.step, Function.update_self] using history_restore S rho hn (w v) t h
-    · simpa only [Model.Run.step, Function.update_of_ne heq] using h
 
 private theorem history_mono {sp : AC.ACParams}
     {key : Fin sp.n} {st : State sp binding}

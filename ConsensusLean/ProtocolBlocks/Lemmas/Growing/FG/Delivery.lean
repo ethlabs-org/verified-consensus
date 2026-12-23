@@ -102,41 +102,6 @@ namespace Store.Growing
 variable {P : Params} {ACP : Type} {acp₀ : ACP}
   {H : Time → Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
 
-/-- **An honest block is accepted where its parent is held below the finalized tip.** A block
-held by honest `p` at cut `i` is, at honest `y`'s cut `j` whose store holds its parent below the
-finalized tip, already held or accepted by `fg_on_block`. -/
-theorem onBlock_of_held (hr : Goldilocks.Growing.FGLocalRun acp₀ H U tr)
-    {p y : Fin P.n} {i j : Nat} (hp : p ∈ H (tr.time i)) (hy : y ∈ H (tr.time j))
-    {b D : NodeBlock P ACP} (hb : b ∈ (tr.store p i).tree) (hpar : b.parent = some D.root)
-    (hD : D ∈ (tr.store y j).tree) (hFD : (tr.store y j).Anc (tr.store y j).F D) :
-    b ∈ (tr.store y j).tree ∨ ∃ st', (tr.store y j).onBlock b = some st' := by
-  have hi : ∀ k < i, tr.time k ≤ tr.time i := fun _ hk => hr.time_mono hk.le
-  have hj : ∀ k < j, tr.time k ≤ tr.time j := fun _ hk => hr.time_mono hk.le
-  have hrp := hr.store_reachable hp
-  cases hX : (tr.store y j).blocks b.root with
-  | some X =>
-    left
-    have hXr := Reachable.blocks_root (hr.store_reachable hy) hX
-    have hXt : X ∈ (tr.store y j).tree := by
-      change (tr.store y j).blocks X.root = some X
-      rw [hXr]; exact hX
-    have hUX := hr.tree_subset y j _ (hr.time_nonneg j) hj hy hXt
-    have hUb := hr.tree_subset p i _ (hr.time_nonneg i) hi hp hb
-    have hXb : X = b := hr.coherent.1 hUX hUb hXr
-    exact hXb ▸ hXt
-  | none =>
-    right
-    obtain ⟨D', hD', hD'r, htr⟩ := hrp.step_σ hb hpar
-    have hD'D : D' = D := hr.coherent.1
-      (hr.tree_subset p i _ (hr.time_nonneg i) hi hp hD')
-      (hr.tree_subset y j _ (hr.time_nonneg j) hj hy hD) hD'r
-    subst D'
-    have hσ := σ_eq_of_held hr (hr.time_nonneg j) (hr.time_nonneg i) hy hp hj hi hD hD'
-    refine Store.onBlock_of_transition hpar hX ?_ (hσ ▸ htr) ?_
-    · exact Option.isSome_iff_exists.mpr ⟨D, hD⟩
-    · exact (Goldilocks.Anc.mono (Set.subset_insert _ _) hFD).tail
-        ⟨Set.mem_insert_of_mem _ hD, Set.mem_insert _ _, hpar⟩
-
 end Store.Growing
 
 end Consensus.Goldilocks

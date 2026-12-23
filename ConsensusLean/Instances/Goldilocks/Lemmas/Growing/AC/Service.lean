@@ -26,10 +26,6 @@ structure ServiceWindowBefore (H : Time → Set (Fin sp.n)) (U : Set (Blk sp.n F
       tr.deadline y j (tr.time i) ≤ tr.time j → Anc U ℓ.frame.F B →
       ∃ k ≤ j, tr.AcceptAt y k B ∧ tr.time k < tr.deadline y k (tr.time i)
 
-/-- Sleepy service starts at time zero. -/
-abbrev ServiceBefore (H : Time → Set (Fin sp.n)) (U : Set (Blk sp.n FGP))
-    (b : Time) (tr : GTrace sp FGP) : Prop := ServiceWindowBefore H U 0 b tr
-
 /-- A proposer honest through `T` has only one block per slot in frames read by `T`.
 The two readers need only be honest at their own cuts. -/
 theorem HonestObjects.one_block_before {proposer : Nat → Fin sp.n}

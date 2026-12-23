@@ -36,7 +36,7 @@ that `y` signs at trace index `k`, so `s := tr.time k`.
   `A.release_liveness` supplies (`ContractAssumptions`).
 * `awake := tr.awake y`; the start `e := max s g` (the run's `eff (tr.time k)`), with
   `0 ≤ s ≤ e`. Healthy runs supply `hawake` from `y` honest
-  at `e + R·Δ` and awake from `g` on (`HealthyRunAt`, `Interface.awake_to`).
+  at `e + R·Δ` and awake from `g` on (`Interface.awake_to`).
 * `released r := ReleasedFrom S rho (rho.key y) (attObj a) r`. `hflush` is the engine's held-queue
   invariant read at the first poll of tick `t`: `a` was signed at `s`, so it is either in the
   outbox at `s` (released in the batch at `s`) or in `State.held`, and `pollBatch` with
