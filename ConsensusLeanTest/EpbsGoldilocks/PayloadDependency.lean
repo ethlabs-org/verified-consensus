@@ -30,26 +30,29 @@ namespace Consensus.EpbsGoldilocks.Singleton.Dependency
 open Goldilocks Wire
 
 /-- The store after admitting `midBlk` on genesis. -/
-noncomputable abbrev stM : Store sp1.toParams (Header sp1.n) := (st0.onBlock midBlk).getD st0
+noncomputable abbrev stM : Store sp1.toParams (Header sp1.n) :=
+  (solo.st0.onBlock midBlk).getD solo.st0
 
-theorem stM_onBlock : st0.onBlock midBlk = some stM ∧ Store1 midBlk stM := by
-  obtain ⟨st1, hon, hs1⟩ := onBlock_init (B := midBlk) (by decide) rfl rfl rfl []
-  rw [show ({st0 with atts := []} : Store sp1.toParams (Header sp1.n)) = st0 from rfl] at hon
-  have h : stM = st1 := by change Option.getD _ st0 = st1; rw [hon]; rfl
+theorem stM_onBlock : solo.st0.onBlock midBlk = some stM ∧ solo.Store1 midBlk stM := by
+  obtain ⟨st1, hon, hs1⟩ := SoloRun.onBlock_init (S := solo) (B := midBlk) (by decide)
+    rfl rfl rfl []
+  rw [show ({solo.st0 with atts := []} : Store sp1.toParams (Header sp1.n)) = solo.st0 from rfl]
+    at hon
+  have h : stM = st1 := by change Option.getD _ solo.st0 = st1; rw [hon]; rfl
   exact ⟨h ▸ hon, h ▸ hs1⟩
 
 theorem stM_mid : stM.blocks 1 = some midBlk := by
   rw [stM_onBlock.2.1]; exact Function.update_self ..
 
 theorem stM_two : stM.blocks 2 = none := by
-  rw [stM_onBlock.2.1, blocks1, Function.update_of_ne (by decide)]; rfl
+  rw [stM_onBlock.2.1, SoloRun.blocks1, Function.update_of_ne (by decide)]; rfl
 
 /-- The store holding `midBlk` accepts `fullGrand`, which binds `midBlk` FULL. -/
 theorem onBlock_grand : ∃ st, stM.onBlock fullGrand = some st ∧ st.blocks 2 = some fullGrand := by
   classical
   obtain ⟨pr, σM, hp, ht, -, hσ⟩ := Kit.onBlock_fields stM_onBlock.1 rfl
   obtain rfl : pr = 0 := (Option.some.inj hp).symm
-  obtain ⟨σ', ht', hs'⟩ := Kit.transition_empty sp1.toParams.fg (σ := st0.σ 0)
+  obtain ⟨σ', ht', hs'⟩ := Kit.transition_empty sp1.toParams.fg (σ := solo.st0.σ 0)
     (B := midBlk.fgView) (by decide) rfl
   have hσs : (stM.σ 1).s = 1 := by
     have e := hσ.trans (Option.some.inj (ht.symm.trans ht'))
@@ -57,7 +60,8 @@ theorem onBlock_grand : ∃ st, stM.onBlock fullGrand = some st ∧ st.blocks 2 
     exact hs'
   obtain ⟨σG, htG, -⟩ := Kit.transition_empty sp1.toParams.fg (σ := stM.σ 1)
     (B := fullGrand.fgView) (by rw [hσs]; decide) rfl
-  have hG : stM.blocks 0 = some G1 := by rw [stM_onBlock.2.1]; exact blocks1_G1 (by decide)
+  have hG : stM.blocks 0 = some G1 := by
+    rw [stM_onBlock.2.1]; exact SoloRun.blocks1_G1 (by decide)
   have hanc : Goldilocks.Anc (insert fullGrand stM.tree) stM.F fullGrand := by
     rw [stM_onBlock.2.2]
     have hGm : G1 ∈ insert fullGrand stM.tree := Set.mem_insert_of_mem _ hG
