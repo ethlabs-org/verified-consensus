@@ -101,9 +101,6 @@ private theorem treeWrapped_inv : DutyInv (ep := ep) (p := p) AnyObj TreeWrapped
     | attestation o a =>
       exact h.of_sub (fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
         (List.Subset.refl _)
-    | message origin m =>
-      refine h.of_sub (fun _ => rfl) ?_
-      cases origin <;> exact List.Subset.refl _
     | block o ds B d => exact TreeWrapped.publish_onBlock (L := declared L d) h o B
     | _ => exact h
 

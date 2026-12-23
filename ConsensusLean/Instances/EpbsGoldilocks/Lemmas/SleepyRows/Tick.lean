@@ -156,7 +156,7 @@ private theorem stamp_inv {c : Node × Time} :
   step {L U} s h := by
     have hs : stamp U = stamp L := by
       cases s with
-      | message origin m => exact Prod.ext (latest_message L h.1 m) rfl
+      | message o m => exact Prod.ext (latest_message L h.1 m) rfl
       | block o ds B d => exact Prod.ext (latest_block (declared L d) h.1 B) rfl
       | _ => rfl
     exact ⟨h.1.of_stamp hs, hs.trans h.2⟩

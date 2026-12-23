@@ -11,7 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -176,132 +176,44 @@ theorem OffersOk.of_eq {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
     (ho : U.node.ac.offers = L.node.ac.offers) : OffersOk U :=
   h.of_sub hk hs hp fun _ hb => Or.inl (ho ▸ hb)
 
-/-- **Ingesting keeps `OffersOk`**: a new offer comes from the seen bid object itself. -/
-theorem OffersOk.ingest {L : Local ep p} (h : OffersOk L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OffersOk (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h)
-    (fun _ _ => h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl)
-    (fun _ m hm ha hb r => by
-      obtain ⟨h1, h2⟩ := offers_onMessage {L with seen := o :: L.seen, relay := r} m
-      refine h.of_sub rfl (fun _ hx => List.mem_cons_of_mem _ hx) h2 fun b hb' => ?_
-      rcases h1 b hb' with hb' | hbm
-      · exact Or.inl hb'
-      · rw [hbm] at hm ha
-        have heq (x : Object p.n) (h1 : x.msg = .data (.ac (.bid b))) (h2 : authentic x (.bid b))
-            (h3 : x.carried = []) : x = acObj b.builder (.bid b) := by
-          obtain ⟨k, m, cs⟩ := x
-          change k = .signed b.builder .builder at h2
-          change m = _ at h1
-          change cs = [] at h3
-          rw [h1, h2, h3]; rfl
-        have he := heq o hm ha hb
-        exact Or.inr (List.mem_cons.mpr (Or.inl he.symm)))
-    (fun _ _ _ _ _ _ _ => h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl)
-    (fun _ B d _ _ _ _ => by
-      obtain ⟨h1, h2⟩ := offers_onBlock (declared {L with seen := o :: L.seen} d) B
-      exact h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) h2 h1)
-
-theorem OffersOk.release {L : Local ep p} (h : OffersOk L) :
-    OffersOk (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · exact h
-
-theorem OffersOk.retry (k : Nat) {L : Local ep p} (h : OffersOk L) :
-    OffersOk (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih ((OffersOk.ingest (L := {L with pending := L.pending.erase e}) h _ _).release)
-
-theorem OffersOk.process {L : Local ep p} (h : OffersOk L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OffersOk (Family.process L o ds) := by
-  unfold Family.process
-  have h' : OffersOk (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := OffersOk) _ _ h'
-  intro U hu x _
-  exact (hu.ingest x ds).release.retry _
-
-theorem OffersOk.recordOwn {L : Local ep p} (h : OffersOk L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OffersOk (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (OffersOk.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem OffersOk.act {L : Local ep p} (h : OffersOk L) (d : Duty) :
-    OffersOk (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => exact OffersOk.retry (L := L) _ h
-  | receive t =>
-    have h₀ : OffersOk ({L with time := t, inbox := []} : Local ep p) := h
-    have : OffersOk (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        ({L with time := t, inbox := []} : Local ep p)) := by
-      apply List.foldlRecOn (motive := OffersOk) _ _ h₀
-      intro U hU e _
-      exact hU.process e.1 e.2
-    exact this
-  | tick t =>
-    exact h.of_eq rfl (fun _ hx => hx) (offers_tick (params L) (eraseState L.node.ac)
-      (eraseFrame (Goldilocks.Node.frame L.node)) t L.key).2
-      (offers_tick (params L) (eraseState L.node.ac)
-      (eraseFrame (Goldilocks.Node.frame L.node)) t L.key).1
-  | release => exact h.release
-  | propose s =>
-    have hp : (Goldilocks.Node.acProposal L.node L.time).1.ac.offers = L.node.ac.offers ∧
-        (Goldilocks.Node.acProposal L.node L.time).1.ac.proposerKey = L.node.ac.proposerKey := by
-      change (AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.offers = _ ∧
-        (AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.proposerKey = _
-      simp only [AC.proposal]
-      split <;> exact ⟨rfl, rfl⟩
-    simp only [Family.act]
-    split <;> exact h.of_eq rfl (fun _ hx => hx) hp.2 hp.1
-  | offer s => simp only [Family.act]; split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h
-      · split
-        · exact h
-        · exact h
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
-
-section Engine
-
-variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
-
-theorem tick_offersOk (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
-    (h : OffersOk nd.st) : OffersOk (ρ.tick nd y t).1.st := by
-  have hc : OffersOk ((Model.protoOf (epbsFamily ep) E).clock nd.st t
-      (Model.mempool ρ.inbox y t)) := by exact h
-  cases hw : E.awake y t
-  · rw [ρ.tick_of_asleep nd y t hw]; exact hc
-  rw [ρ.tick_of_awake nd y t hw]
-  refine releaseAll_pres ρ OffersOk _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ OffersOk y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ OffersOk y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-theorem deliver_offersOk (nd : CallLog.EngineNode ep E) (y : V) (o) (t : Time)
-    (h : OffersOk nd.st) : OffersOk (ρ.deliver nd y o t).1.st := by
-  have hc : OffersOk ((Model.protoOf (epbsFamily ep) E).process nd.st o
-      (Model.digests ρ.hash o)) := by exact h
-  rw [ρ.deliver_eq nd y o t]
-  refine releaseAll_pres ρ OffersOk _ _ _ ?_ (fun c _ L hL => hL.recordOwn _ _)
-  exact runDuties_pres ρ OffersOk y _ _ hc fun d _ nd' hq =>
-    dutyStep_pres ρ OffersOk y nd' d hq (hq.act d) (fun c _ L hL => hL.recordOwn _ _)
-
-end Engine
+/-- **Every step of the node keeps `OffersOk`**: a new offer comes from the seen bid object itself. -/
+private theorem offersOk_inv : DutyInv (ep := ep) (p := p) AnyObj OffersOk where
+  pending _ _ _ := trivial
+  step {L _} s h := by
+    cases s with
+    | take o => exact h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl
+    | message o m ho hm ha hb =>
+      obtain ⟨h1, h2⟩ := offers_onMessage L m
+      refine h.of_sub rfl (fun _ hx => hx) h2 fun b hb => (h1 b hb).imp_right fun hbm => ?_
+      rw [hbm] at hm ha
+      have he : o = acObj b.builder (.bid b) := by
+        obtain ⟨k, m, cs⟩ := o
+        change k = .signed b.builder .builder at ha
+        change m = _ at hm
+        change cs = [] at hb
+        rw [ha, hm, hb]; rfl
+      exact he ▸ ho
+    | block o ds B d =>
+      obtain ⟨h1, h2⟩ := offers_onBlock (declared L d) B
+      exact h.of_eq rfl (fun _ hx => hx) h2 h1
+    | _ => exact h
+  own {L _} s h := by
+    cases s with
+    | tick t =>
+      have ht := offers_tick (params L) (eraseState L.node.ac)
+        (eraseFrame (Goldilocks.Node.frame L.node)) t L.key
+      exact h.of_eq rfl (fun _ hx => hx) ht.2 ht.1
+    | proposal =>
+      have hp : (Goldilocks.Node.acProposal L.node L.time).1.ac.offers = L.node.ac.offers ∧
+          (Goldilocks.Node.acProposal L.node L.time).1.ac.proposerKey = L.node.ac.proposerKey := by
+        change (AC.proposal (params L) (eraseState L.node.ac)
+          (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.offers = _ ∧
+          (AC.proposal (params L) (eraseState L.node.ac)
+          (eraseFrame (Goldilocks.Node.frame L.node)) L.time).1.proposerKey = _
+        simp only [AC.proposal]
+        split <;> exact ⟨rfl, rfl⟩
+      exact h.of_eq rfl (fun _ hx => hx) hp.2 hp.1
+    | _ => exact h
 
 section Run
 
@@ -309,38 +221,16 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- Every offer at a cut has a seen bid object and the proposer key is local. -/
 theorem offersOk_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
-    OffersOk (Reads.atCut r y k) := by
-  induction k with
-  | zero => exact ⟨rfl, fun b hb => by cases hb⟩
-  | succ k ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact tick_offersOk r.2 _ y t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact deliver_offersOk r.2 _ y o t ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
+    OffersOk (Reads.atCut r y k) :=
+  RunInv.stateBefore (rho := r.2) (v := y) (I := OffersOk)
+    { offersOk_inv with
+      digests := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun h => h
+      receive_start := fun _ h => h
+      clock := fun _ _ h => h
+      deliver := fun _ h => h
+      restart := fun _ h => h } ⟨rfl, List.forall_mem_nil _⟩ k
 
 open Model in
 /-- The first duty at a slot boundary emits nothing. With an empty outbox it can only

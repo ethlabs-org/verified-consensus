@@ -45,11 +45,10 @@ inductive LocalStep (Ok : Object p.n → List (Item p.n × Nat) → Prop) :
       LocalStep Ok L {L with seen := o :: L.seen, pending := pd}
   /-- A seen object may be relayed. -/
   | relay (L) (o) (r : Relayed L o) (ho : o ∈ L.seen) : LocalStep Ok L {L with relay := r}
-  /-- The call of a message, which a seen object carries unless it has no origin. -/
-  | message (L) (origin : Option (Object p.n)) (m : Message p.n)
-      (h : ∀ o, origin = some o →
-        o ∈ L.seen ∧ o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = []) :
-      LocalStep Ok L (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m))
+  /-- The call of the message of a seen object. -/
+  | message (L) (o m) (ho : o ∈ L.seen) (hm : o.msg = .data (.ac m)) (ha : authentic o m)
+      (hc : o.carried = []) :
+      LocalStep Ok L (publish L (some o) (Goldilocks.Node.onMessage L.key L.node L.time m))
   /-- The call of the attestation of a seen object. -/
   | attestation (L) (o a) (ho : o ∈ L.seen) (hm : o.msg = .data (.fg a))
       (ha : o.auth = .signed a.val .fg) (hw : a.WellFormed) (hc : o.carried = []) :
@@ -114,11 +113,10 @@ private theorem handle (h : LocalInv Ok I) {L : Local ep p} (hL : I L) {o : Obje
   rw [← CallLog.ingestLog_state _ o ds .restart]
   refine CallLog.ingestLog_cases (Q := fun U _ => I U) drop defer (fun hp => hR hp.toPassed)
     (fun hp m hm ha hc r =>
-      h.step (.message {S with relay := r} (some o) m fun _ he => ?_) (hR hp r))
+      h.step (.message {S with relay := r} o m ho' hm ha hc) (hR hp r))
     (fun hp a hm ha hw hc r =>
       h.step (.attestation {S with relay := r} o a ho' hm ha hw hc) (hR hp r))
     (fun hp B d hB hs r c v => ?_)
-  · cases he; exact ⟨ho', hm, ha, hc⟩
   · let U := Family.publish (declared S d) (some o)
       (Goldilocks.Node.onBlock L.key (declared S d).node L.time B)
     have hU : I U := h.step (.block S o ds B d ho' ho hB
@@ -262,7 +260,7 @@ theorem DutyInv.of_queues {Ok : Object p.n → List (Item p.n × Nat) → Prop} 
     | drop e h => exact drop e h hL
     | take o ds pd ho h hpd keep => exact take ho hpd keep hL
     | relay o r ho => exact relay r ho hL
-    | message origin m h => exact publish origin _ (fun o ho => (h o ho).1) hL
+    | message o m ho => exact publish (some o) _ (fun _ he => by cases he; exact ho) hL
     | block o ds B d ho =>
       exact publish (L := declared L d) (some o) _ (fun _ he => by cases he; exact ho) (node _)
     | envelope e => exact envelope e hL

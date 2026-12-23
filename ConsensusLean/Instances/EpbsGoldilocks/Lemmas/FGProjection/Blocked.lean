@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -47,69 +48,34 @@ theorem Blocked.of {L U : Local ep p} (h : Blocked ok y s L) (hs : L.seen ⊆ U.
 
 /-! ## `seen` only grows -/
 
+/-- Every step of the node keeps what is seen. -/
+private theorem seen_inv (S : List (Object p.n)) :
+    DutyInv (ep := ep) (p := p) AnyObj fun U => S ⊆ U.seen :=
+  .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h)
+    (fun _ _ _ h => List.subset_cons_of_subset _ h) (fun _ _ h => h) (fun _ _ _ h => h)
+    (fun _ h => h) fun _ _ _ => trivial
+
 theorem seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (ingest L o ds).seen :=
-  ingest_ind (Q := fun U => L.seen ⊆ U.seen) (List.Subset.refl _)
-    (fun _ _ _ _ _ => List.Subset.refl _) (fun _ _ => List.subset_cons_self _ _)
-    (fun _ _ _ _ _ _ => List.subset_cons_self _ _) (fun _ _ _ _ _ _ _ => List.subset_cons_self _ _)
-    (fun _ _ _ _ _ _ _ => List.subset_cons_self _ _)
+    L.seen ⊆ (ingest L o ds).seen := (seen_inv _).ingest (List.Subset.refl _) trivial
 
 theorem seen_release (L : Local ep p) : (release L).seen = L.seen := by
   unfold Family.release
   dsimp only
   split <;> rfl
 
-theorem seen_retry (k : Nat) (L : Local ep p) : L.seen ⊆ (retry k L).seen := by
-  classical
-  induction k generalizing L with
-  | zero => exact fun _ h => h
-  | succ k ih =>
-    rw [retry]
-    split
-    · exact fun _ h => h
-    · rename_i e _
-      intro x hx
-      refine ih _ ?_
-      rw [seen_release]
-      exact seen_ingest {L with pending := L.pending.erase e} e.1 e.2 hx
+theorem seen_retry (k : Nat) (L : Local ep p) : L.seen ⊆ (retry k L).seen :=
+  (seen_inv _).retry k (List.Subset.refl _)
 
 theorem seen_process (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (process L o ds).seen := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := fun (U : Local ep p) => L.seen ⊆ U.seen) _ _
-    (fun _ h => h) ?_
-  intro U hU x _ w hw
-  refine seen_retry _ _ ?_
-  rw [seen_release]
-  exact seen_ingest U x ds (hU hw)
+    L.seen ⊆ (process L o ds).seen :=
+  (seen_inv _).process (List.Subset.refl _) fun _ _ => trivial
 
 theorem seen_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (recordOwn L o ds).seen :=
-  Family.recordOwn_ind (Q := fun U => L.seen ⊆ U.seen) (seen_ingest (noteProposals L [o] ds) o ds)
-    (fun U h => (seen_release U).symm ▸ h) (fun k U h => List.Subset.trans h (seen_retry k U))
+    L.seen ⊆ (recordOwn L o ds).seen := (seen_inv _).recordOwn (List.Subset.refl _) trivial
 
-theorem seen_act (L : Local ep p) (d : Duty) : L.seen ⊆ (act L d).1.seen := by
-  classical
-  cases d with
-  | retry => exact seen_retry _ _
-  | receive t =>
-    unfold act
-    dsimp only
-    refine List.foldlRecOn (motive := fun (U : Local ep p) => L.seen ⊆ U.seen) _ _
-      (fun _ h => h) ?_
-    intro U hU e _ w hw
-    exact seen_process U e.1 e.2 (hU hw)
-  | tick t => exact fun _ h => h
-  | release => rw [show (act L .release).1.seen = L.seen from seen_release L]
-  | propose s => unfold act; dsimp only; split <;> exact fun _ h => h
-  | offer s => unfold act; dsimp only; split <;> exact fun _ h => h
-  | attest =>
-    unfold act; dsimp only
-    split
-    · exact fun _ h => h
-    split
-    · exact fun _ h => h
-    split <;> exact fun _ h => h
+theorem seen_act (L : Local ep p) (d : Duty) : L.seen ⊆ (act L d).1.seen :=
+  (seen_inv _).act_state (fun _ h => h) (List.Subset.refl _) d
+    fun _ _ => ⟨List.Subset.refl _, fun _ _ _ _ => trivial⟩
 
 /-- An admitted object, not a forwarding wrapper, neither of a future slot nor deferred, is seen
 afterwards. -/

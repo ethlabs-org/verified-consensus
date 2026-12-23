@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
 
@@ -58,84 +58,45 @@ theorem keeps_publish (L : Local ep p) (origin : Option (Object p.n))
   have h := keeps_transition L r
   ⟨h.1, h.2.1, h.2.2⟩
 
+/-- Every step of the node keeps the tick flag, the delivery queue and `OutAc`. -/
+private theorem keeps_inv (L : Local ep p) : DutyInv AnyObj (Keeps L) :=
+  .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h) (fun _ _ _ h => h)
+    (fun _ _ h => h) (fun origin r _ h => h.trans (keeps_publish _ origin r))
+    (fun _ h => h.trans <| .of_outbox rfl rfl <| List.forall_mem_append.mpr
+      ⟨fun _ => Or.inl, List.forall_mem_singleton.mpr (Or.inr ⟨_, rfl⟩)⟩)
+    fun _ _ _ => trivial
+
 theorem keeps_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Keeps L (ingest L o ds) :=
-  ingest_ind (Keeps.refl L) (fun _ _ _ _ _ => (Keeps.refl L)) (fun _ _ => (Keeps.refl L))
-    (fun _ _ _ _ _ r => keeps_publish
-      {L with seen := o :: L.seen, relay := r} _ _) (fun _ _ _ _ _ _ _ => (Keeps.refl L))
-    (fun _ _ d _ _ _ _ => keeps_publish (declared {L with seen := o :: L.seen} d) (some o) _)
+    Keeps L (ingest L o ds) := (keeps_inv L).ingest (Keeps.refl L) trivial
 
-theorem keeps_release (L : Local ep p) : Keeps L (release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact Keeps.refl L
-  · refine Keeps.of_outbox rfl rfl fun c hc => ?_
-    rcases List.mem_append.mp hc with hc | hc
-    · exact Or.inl hc
-    · obtain rfl := List.mem_singleton.mp hc
-      exact Or.inr ⟨_, rfl⟩
+theorem keeps_release (L : Local ep p) : Keeps L (release L) :=
+  (keeps_inv L).release (Keeps.refl L)
 
-theorem keeps_retry (k : Nat) (L : Local ep p) : Keeps L (retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact Keeps.refl L
-  | succ k ih =>
-    rw [retry]
-    split
-    · exact Keeps.refl L
-    · rename_i e _
-      have h0 : Keeps L {L with pending := L.pending.erase e} := Keeps.refl L
-      exact (h0.trans ((keeps_ingest _ e.1 e.2).trans (keeps_release _))).trans (ih _)
-
-theorem keeps_process (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Keeps L (process L o ds) := by
-  unfold Family.process
-  refine List.foldlRecOn (motive := fun U => Keeps L U) _ _ (Keeps.refl L) ?_
-  intro U hU x _
-  exact hU.trans (((keeps_ingest _ _ _).trans (keeps_release _)).trans (keeps_retry _ _))
+theorem keeps_retry (k : Nat) (L : Local ep p) : Keeps L (retry k L) :=
+  (keeps_inv L).retry k (Keeps.refl L)
 
 theorem keeps_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Keeps L (recordOwn L o ds) :=
-  Family.recordOwn_ind (Q := Keeps L)
-    ((Keeps.refl L : Keeps L (noteProposals L [o] ds)).trans (keeps_ingest _ o ds))
-    (fun U h => h.trans (keeps_release U)) (fun k U h => h.trans (keeps_retry k U))
+    Keeps L (recordOwn L o ds) := (keeps_inv L).recordOwn (Keeps.refl L) trivial
+
+/-- What a receive duty makes of the inbox. -/
+private theorem keeps_receive (L : Local ep p) (t : Time) :
+    Keeps {L with time := t, inbox := []} (L.inbox.foldl (fun u e => process u e.1 e.2)
+      {L with time := t, inbox := []}) :=
+  (keeps_inv _).receive (Keeps.refl _) fun _ _ _ _ => trivial
 
 /-- Every duty but `.receive` keeps the tick flag, the delivery queue and `OutAc`; `.receive`
 keeps the tick flag and `OutAc` and empties the queue. Every duty outputs, besides the flushed
 output queue, only the candidates of its own kind. -/
 theorem keeps_act (L : Local ep p) {d : Duty} (hd : ∀ t, d ≠ .receive t) :
-    Keeps L (act L d).1 := by
-  classical
-  cases d with
-  | receive t => exact absurd rfl (hd t)
-  | retry => exact (keeps_retry L.pending.length L).trans ⟨rfl, rfl, fun _ c hc => by cases hc⟩
-  | tick t =>
-    have h := keeps_publish L none ((Goldilocks.Node.acCall L.key L.node t .tick).1,
-      [(Goldilocks.Node.acCall L.key L.node t .tick).2])
-    exact h.trans ⟨rfl, rfl, fun _ c hc => by cases hc⟩
-  | release => exact (keeps_release L).trans ⟨rfl, rfl, fun _ c hc => by cases hc⟩
-  | propose s => unfold act; dsimp only; split <;> exact Keeps.refl L
-  | offer s => unfold act; dsimp only; split <;> exact Keeps.refl L
-  | attest =>
-    unfold act; dsimp only
-    split
-    · exact Keeps.refl L
-    split
-    · exact Keeps.refl L
-    split
-    · exact Keeps.refl L
-    · exact Keeps.refl L
+    Keeps L (act L d).1 :=
+  (keeps_inv L).act_state (fun _ h => ⟨h.1, h.2.1, fun _ => List.forall_mem_nil _⟩) (Keeps.refl L) d
+    fun t ht => (hd t ht).elim
 
 theorem act_receive (L : Local ep p) (t : Time) :
     (act L (.receive t)).1.atTick = L.atTick ∧ (act L (.receive t)).1.inbox = [] ∧
       OutAc (act L (.receive t)).1 := by
-  let S : Local ep p := {L with time := t, inbox := []}
-  have h : Keeps S (L.inbox.foldl (fun u e => process u e.1 e.2) S) := by
-    apply List.foldlRecOn (motive := fun U => Keeps S U) _ _ (Keeps.refl S)
-    intro U hU e _
-    exact hU.trans (keeps_process U e.1 e.2)
-  exact ⟨h.1, h.2.1, fun c hc => by cases hc⟩
+  have h := keeps_receive L t
+  exact ⟨h.1, h.2.1, List.forall_mem_nil _⟩
 
 /-- A queued forwarding candidate is neither an FG attestation nor an item. -/
 theorem forwardCandidate_kind {fs : List (Forward p.n)} {c : Candidate p.n}
@@ -165,13 +126,7 @@ theorem act_candidates (L : Local ep p) (hL : OutAc L) {d : Duty} (hd : d ≠ .a
   cases d with
   | attest => exact absurd rfl hd
   | retry => exact drain ((keeps_retry L.pending.length L).2.2 hL)
-  | receive t =>
-    let S : Local ep p := {L with time := t, inbox := []}
-    have h : Keeps S (L.inbox.foldl (fun u e => process u e.1 e.2) S) := by
-      apply List.foldlRecOn (motive := fun U => Keeps S U) _ _ (Keeps.refl S)
-      intro U hU e _
-      exact hU.trans (keeps_process U e.1 e.2)
-    exact drain (h.2.2 hL)
+  | receive t => exact drain ((keeps_receive L t).2.2 hL)
   | tick t =>
     have h := keeps_publish L none ((Goldilocks.Node.acCall L.key L.node t .tick).1,
       [(Goldilocks.Node.acCall L.key L.node t .tick).2])

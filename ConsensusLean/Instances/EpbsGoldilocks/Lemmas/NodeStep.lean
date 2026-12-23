@@ -121,6 +121,7 @@ theorem reach {L₀ L : Local ep p} (h : NodeInv (hn := hn) L₀.key I)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Model.Run (epbsFamily ep) E}
   {v : V} {hn : 0 < (Model.pubOf E).n} {I : NodeSt ep (Model.pubOf E) hn → Prop}
 
+omit [DecidableEq V] in
 private theorem toRun (h : NodeInv (rho.ownKey v) I) :
     RunInv rho v AnyObj fun L => L.key = rho.ownKey v ∧ I L.node where
   toDutyInv := h.toDuty
@@ -130,7 +131,15 @@ private theorem toRun (h : NodeInv (rho.ownKey v) I) :
   receive_start _ h := h
   clock {L} _ _ hL := ⟨hL.1, h _ _ (.input L.node _) hL.2⟩
   deliver _ h := h
-  restart {L} t hL := ⟨hL.1, h _ _ (.call _ t .restart nofun) hL.2⟩
+  restart t hL := ⟨hL.1, h _ _ (.call _ t .restart nofun) hL.2⟩
+
+/-- **From a cut to every later cut.** -/
+theorem later (h : NodeInv (rho.ownKey v) I) {i j : Nat} (hij : i ≤ j)
+    (hi : I (rho.stateBefore i v).st.node) : I (rho.stateBefore j v).st.node :=
+  have hk : (rho.stateBefore i v).st.key = rho.ownKey v :=
+    ((show NodeInv (ep := ep) (hn := hn) (rho.ownKey v) (fun _ => True) from
+      fun _ _ _ _ => trivial).toRun.stateBefore ⟨rfl, trivial⟩ i).1
+  (h.toRun.later hij ⟨hk, hi⟩).2
 
 /-- **An invariant that holds at the start of a node holds at every cut of a run.** -/
 theorem stateBefore (h : NodeInv (rho.ownKey v) I)

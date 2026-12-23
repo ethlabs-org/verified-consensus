@@ -64,7 +64,7 @@ private theorem roles_inv (R : (Nat → Bool) × (Nat → Bool)) :
   pending _ _ _ := trivial
   step {L _} s h := by
     cases s with
-    | message origin m => exact (transition_onMessage_roles L m).trans h
+    | message o m => exact (transition_onMessage_roles L m).trans h
     | block o ds B d => exact (transition_onBlock_roles (declared L d) B).trans h
     | _ => exact h
   own {L _} s h := by
