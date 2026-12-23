@@ -366,6 +366,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.PrefixSupply

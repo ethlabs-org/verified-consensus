@@ -164,6 +164,37 @@ theorem onMessage_observations (L : Local ep p) (m : Message p.n) :
     (eraseFrame Φ) L.time L.key).1.observations = _
   exact (tryHead_observations ..).trans (optimistic_observations ..)
 
+/-- **An AC call keeps the envelopes and the payload stamps.** -/
+theorem step_payload_mono {sp : Goldilocks.AC.ACParams} (self : Fin sp.n) (A : State sp.n)
+    (Ψ : Frame sp.n) (t : Time) (c : (epbsAC sp).Call) :
+    A.envelopes ⊆ ((epbsAC sp).step self A Ψ t c).1.envelopes ∧
+      A.observations ⊆ ((epbsAC sp).step self A Ψ t c).1.observations := by
+  classical
+  have eq {e o} (he : e = A.envelopes) (ho : o = A.observations) :
+      A.envelopes ⊆ e ∧ A.observations ⊆ o := ⟨he ▸ fun _ h => h, ho ▸ fun _ h => h⟩
+  have call (U : State sp.n) (h : A.envelopes ⊆ U.envelopes ∧ A.observations ⊆ U.observations) :
+      let W := (AC.tryHead sp (AC.optimistic sp U (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1
+      A.envelopes ⊆ W.envelopes ∧ A.observations ⊆ W.observations := by
+    dsimp only
+    rw [tryHead_envelopes, optimistic_envelopes, tryHead_observations, optimistic_observations]
+    exact h
+  cases c with
+  | tick => exact eq (tick_envelopes ..) (tick_observations ..)
+  | proposal =>
+    change A.envelopes ⊆ (AC.proposal sp (eraseState A) (eraseFrame Ψ) t).1.envelopes ∧
+      A.observations ⊆ (AC.proposal sp (eraseState A) (eraseFrame Ψ) t).1.observations
+    unfold AC.proposal
+    dsimp only
+    split <;> exact eq rfl rfl
+  | toFG => exact eq rfl rfl
+  | restart => exact eq rfl rfl
+  | block B => exact call _ (by split <;> exact eq rfl rfl)
+  | message m =>
+    refine call _ ?_
+    cases m <;> simp only [AC.receive] <;> (repeat' split) <;>
+      exact ⟨fun _ h => by first | exact h | exact List.mem_cons_of_mem _ h,
+        fun _ h => by first | exact h | exact List.mem_cons_of_mem _ h⟩
+
 /-- The payload stamp of an envelope: its slot, root and data. -/
 abbrev Envelope.stampId {n : Nat} (P : Envelope n) : SampleObs := ⟨P.slot, P.root, P.payload⟩
 
