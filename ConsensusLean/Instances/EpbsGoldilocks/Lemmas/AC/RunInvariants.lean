@@ -13,10 +13,12 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # ePBS state invariants through local actions and run cuts -/
 
-set_option linter.style.longFile 2600
+set_option linter.style.longFile 2200
 
 public section
 
@@ -381,61 +383,20 @@ theorem BlockCorrespondence.onMessage {L : Local ep p} {origin : Option (Wire.Ob
   rw (config := {transparency := .default})
     [AC.tryHead_blocks, AC.optimistic_blocks, AC.receive_blocks, h.erase]
 
-set_option backward.isDefEq.respectTransparency false in
 theorem BlockCorrespondence.ingest {L : Local ep p} (h : BlockCorrespondence L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    BlockCorrespondence (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  let S : Local ep p := {L with seen := o :: L.seen}
-  split
-  · rename_i m hm
-    split
-    · exact BlockCorrespondence.onMessage (L := {S with relay := _}) (origin := some o) h m
-    · exact h
-  · split
-    · rename_i a ha _
-      have hb : (L.node.fg.onAttestation a).blocks = L.node.fg.blocks := by
-        unfold Goldilocks.Store.onAttestation
-        split <;> rfl
+    BlockCorrespondence (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ r =>
+      BlockCorrespondence.onMessage (L := {L with seen := o :: L.seen, relay := r})
+        (origin := some o) h m)
+    (fun _ a _ _ _ _ _ => by
       have hF : (L.node.fg.onAttestation a).F = L.node.fg.F := by
         unfold Goldilocks.Store.onAttestation
         split <;> rfl
-      exact h.keep (U := Family.transition {S with relay := o :: L.relay}
-        (Goldilocks.Node.onAttestation S.node a)) hb rfl hF
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : BlockCorrespondence W := (show BlockCorrespondence U from h).onBlock B
-        have go (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-            (certs : List (Nat × PaymentEvidence p.n))
-            (rs : List (Bid p.n × Nat)) :
-            BlockCorrespondence
-              (@ite _ b db {W with relay := rl, certificates := certs, reservations := rs} W) := by
-          split <;> exact hw
-        exact go _ _ _ _ _
-      · exact h
-    · exact h
+      exact h.keep (Goldilocks.Store.onAttestation_fields L.node.fg a).1 rfl hF)
+    (fun _ B d _ _ _ _ =>
+      BlockCorrespondence.onBlock (L := declared {L with seen := o :: L.seen} d) h B)
 
 theorem BlockCorrespondence.release {L : Local ep p} (h : BlockCorrespondence L) :
     BlockCorrespondence (Family.release L) := by
@@ -603,47 +564,11 @@ private theorem onBlock_restartTime (L : Local ep p) (B : Beacon p.n) :
 
 private def restartStamp (L : Local ep p) : WithBot Time := L.node.ac.restartTime
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_restartTime (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : restartStamp (Family.ingest L o ds) = restartStamp L := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · split <;> rfl
-  split
-  · split
-    · exact onMessage_restartTime _ _
-    · rfl
-  · split <;> rfl
-  · rfl
-  · rename_i i _
-    split
-    · rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        let W := Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hW : restartStamp W = restartStamp L := onBlock_restartTime U B
-        have go (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n)) certs rs :
-            restartStamp
-                (@ite _ b db {W with relay := rl, certificates := certs, reservations := rs} W) =
-              restartStamp L := by
-          split <;> exact hW
-        exact go _ _ _ _ _
-      · rfl
-    · rfl
+    (ds : List (Wire.Item p.n × Nat)) : restartStamp (Family.ingest L o ds) = restartStamp L :=
+  ingest_ind (Q := fun U => restartStamp U = restartStamp L) rfl (fun _ _ _ _ _ => rfl)
+    (fun _ _ => rfl) (fun _ m _ _ _ _ => onMessage_restartTime L m) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => onBlock_restartTime (declared L d) B)
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem release_restartTime (L : Local ep p) :
@@ -823,67 +748,12 @@ private theorem ingest_envelopes_subset (L : Local ep p) (o : Wire.Object p.n)
             exact (onBlock_envelopes U B).symm ▸ List.Subset.refl _
           · rw [ite_eq_right h]
 
-set_option maxHeartbeats 600000 in
--- Dependent projection of the authenticated item branch includes the screening computation.
-
--- No ingress branch removes a relay entry; at most the delivered object itself is added.
-set_option backward.isDefEq.respectTransparency false in
-open Classical in
+/-- No ingress branch relays anything but the delivered object and what was relayed before. -/
 private theorem ingest_relay (L : Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) :
-    (Family.ingest L o ds).relay = L.relay ∨ (Family.ingest L o ds).relay = o :: L.relay := by
-  classical
-  have hite : ∀ (T : Local ep p) (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-      (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)),
-      (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).relay = rl ∨
-        (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).relay =
-          T.relay := by
-    intro T b db rl cs rs
-    cases db with
-    | isTrue hb => rw [ite_eq_left hb]; exact Or.inl rfl
-    | isFalse hb => rw [ite_eq_right hb]; exact Or.inr rfl
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  cases hm : o.msg with
-  | data b =>
-    cases b with
-    | forwarded | forward _ | messageForward _ _ => exact Or.inl rfl
-    | fg a =>
-      dsimp only
-      split
-      · exact Or.inr rfl
-      · exact Or.inl rfl
-    | ac m =>
-      dsimp only
-      split
-      · change (if _ then o :: L.relay else L.relay) = _ ∨ (if _ then o :: L.relay else L.relay) = _
-        split
-        · exact Or.inr rfl
-        · exact Or.inl rfl
-      · exact Or.inl rfl
-  | item i =>
-    dsimp only
-    cases ha : o.auth with
-    | none => exact Or.inl rfl
-    | signed k role =>
-      cases role <;> try exact Or.inl rfl
-      cases hd : ds.lookup i with
-      | none => exact Or.inl rfl
-      | some _ =>
-        dsimp only
-        split
-        · rcases hite .. with h | h
-          · exact Or.inr h
-          · exact Or.inl h
-        · exact Or.inl rfl
+    (ds : List (Wire.Item p.n × Nat)) : (Family.ingest L o ds).relay ⊆ o :: L.relay :=
+  have h := List.subset_cons_self o L.relay
+  ingest_ind (Q := fun U => U.relay ⊆ o :: L.relay) h (fun _ _ _ _ _ => h) (fun _ r => r.2)
+    (fun _ _ _ _ _ r => r.2) (fun _ _ _ _ _ _ r => r.2) (fun _ _ _ _ r _ _ => r.2)
 
 private theorem release_envelopes (L : Local ep p) :
     (Family.release L).node.ac.envelopes = L.node.ac.envelopes := by
@@ -893,13 +763,8 @@ private theorem release_envelopes (L : Local ep p) :
 
 private theorem ingest_relay_closed (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) {S : Wire.Object p.n → Prop}
-    (h : ∀ x ∈ L.relay, S x) (ho : S o) : ∀ x ∈ (Family.ingest L o ds).relay, S x := by
-  rcases ingest_relay L o ds with hr | hr <;> rw [hr]
-  · exact h
-  · intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact ho
-    · exact h x hx
+    (h : ∀ x ∈ L.relay, S x) (ho : S o) : ∀ x ∈ (Family.ingest L o ds).relay, S x :=
+  fun x hx => (List.mem_cons.mp (ingest_relay L o ds hx)).elim (· ▸ ho) (h x)
 
 private theorem release_relay (L : Local ep p) : (Family.release L).relay = L.relay := by
   classical
@@ -909,39 +774,10 @@ private theorem release_relay (L : Local ep p) : (Family.release L).relay = L.re
 private theorem ingest_pending_closed (U : Local ep p) (x : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) {S : Wire.Object p.n → Prop}
     (hU : ∀ e ∈ U.pending, S e.1) (hx : S x) :
-    ∀ e ∈ (Family.ingest U x ds).pending, S e.1 := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split; · exact hU
-  split; · exact hU
-  split; · exact hU
-  split
-  · intro e he
-    split at he
-    · exact hU e he
-    · rcases List.mem_append.mp he with he | he
-      · exact hU e he
-      · obtain rfl := List.mem_singleton.mp he
-        exact hx
-  split
-  · split <;> exact hU
-  · split <;> exact hU
-  · exact hU
-  · split
-    · split
-      · suffices ∀ (T : Local ep p) (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-            (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)),
-            (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).pending
-                = T.pending by
-          rw [this]
-          exact hU
-        intro T b db rl cs rs
-        cases db with
-        | isTrue hb => rw [ite_eq_left hb]
-        | isFalse hb => rw [ite_eq_right hb]
-      · exact hU
-    · exact hU
+    ∀ e ∈ (Family.ingest U x ds).pending, S e.1 :=
+  ingest_ind (Q := fun U => ∀ e ∈ U.pending, S e.1) hU
+    (fun _ _ _ _ hpd => fun e he => ((hpd e).mp he).elim (hU e) (· ▸ hx)) (fun _ _ => hU)
+    (fun _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU)
 
 private theorem retry_relay_closed (L : Local ep p) (k : Nat) {S : Wire.Object p.n → Prop}
     (h : ∀ x ∈ L.relay, S x) (hp : ∀ x ∈ L.pending, S x.1) :
@@ -968,45 +804,11 @@ private def PendingItems (L : Local ep p) : Prop :=
 
 private theorem PendingItems.ingest {L : Local ep p} (h : PendingItems L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    PendingItems (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i hd
-    intro x hx
-    split at hx
-    · exact h x hx
-    · rcases List.mem_append.mp hx with hx | hx
-      · exact h x hx
-      · obtain rfl := List.mem_singleton.mp hx
-        obtain ⟨i,_,_,_,hi,_⟩ := hd
-        exact ⟨i,hi⟩
-  split
-  · split <;> exact h
-  · split <;> exact h
-  · exact h
-  · split
-    · split
-      · suffices ∀ (T : Local ep p) (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-            (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)),
-            (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).pending
-                = T.pending by
-          unfold PendingItems
-          rw [this]
-          exact h
-        intro T b db rl cs rs
-        cases db with
-        | isTrue hb => rw [ite_eq_left hb]
-        | isFalse hb => rw [ite_eq_right hb]
-      · exact h
-    · exact h
+    PendingItems (Family.ingest L o ds) :=
+  ingest_ind h
+    (fun _ _ hd _ hpd => fun e he => ((hpd e).mp he).elim (h e) fun he => by
+      obtain ⟨i, _, _, _, hi, _⟩ := hd; exact he ▸ ⟨i, hi⟩)
+    (fun _ _ => h) (fun _ _ _ _ _ _ => h) (fun _ _ _ _ _ _ _ => h) (fun _ _ _ _ _ _ _ => h)
 
 private theorem retry_envelopes_subset (L : Local ep p) (k : Nat) :
     L.node.ac.envelopes ⊆ (Family.retry k L).node.ac.envelopes := by
@@ -1092,31 +894,9 @@ private theorem RelayFrom.act {S : Wire.Object p.n → Prop} {L : Local ep p}
               split <;> exact h
 
 private theorem ingest_inbox (U : Local ep p) (x : Wire.Object p.n)
-    (xs : List (Wire.Item p.n × Nat)) : (Family.ingest U x xs).inbox = U.inbox := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · split <;> rfl
-  split
-  · split <;> rfl
-  · split <;> rfl
-  · rfl
-  · split
-    · split
-      · suffices ∀ (T : Local ep p) (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-            (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)),
-            (@ite _ b db {T with relay := rl, certificates := cs, reservations := rs} T).inbox
-                = T.inbox by
-          exact this ..
-        intro T b db rl cs rs
-        cases db with
-        | isTrue hb => rw [ite_eq_left hb]
-        | isFalse hb => rw [ite_eq_right hb]
-      · rfl
-    · rfl
+    (xs : List (Wire.Item p.n × Nat)) : (Family.ingest U x xs).inbox = U.inbox :=
+  ingest_ind (Q := fun V => V.inbox = U.inbox) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
 
 private theorem release_inbox (U : Local ep p) : (Family.release U).inbox = U.inbox := by
   classical
@@ -1233,11 +1013,9 @@ theorem inbox_act (L : Local ep p) (d : Duty) :
               split; · rfl
               split <;> rfl
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem ingest_receipts (U : Local ep p) (x : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
     (Family.ingest U x ds).node.ac.proposalReceipts = U.node.ac.proposalReceipts := by
-  classical
   have onMsg (L : Local ep p) (m : Message p.n) :
       (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.proposalReceipts =
         L.node.ac.proposalReceipts :=
@@ -1249,71 +1027,9 @@ private theorem ingest_receipts (U : Local ep p) (x : Wire.Object p.n)
     split; · rfl
     split; · rfl
     exact (AC.tryHead_receipts ..).trans ((AC.optimistic_receipts ..).trans (by split <;> rfl))
-  unfold Family.ingest
-  dsimp only
-  by_cases hw : Wire.Forwarding x
-  · rw [ite_eq_left hw]
-  rw [ite_eq_right hw]
-  by_cases hs : x ∈ U.seen
-  · rw [ite_eq_left hs]
-  rw [ite_eq_right hs]
-  by_cases hf : futureSlot U x
-  · rw [ite_eq_left hf]
-  rw [ite_eq_right hf]
-  by_cases hd : missingDependency U x
-  · rw [ite_eq_left hd]
-  rw [ite_eq_right hd]
-  cases hm : x.msg with
-  | data b =>
-    cases b with
-    | ac m =>
-      dsimp only
-      by_cases h : Wire.authentic x m ∧ x.carried = []
-      · rw [ite_eq_left h]; exact onMsg ..
-      · rw [ite_eq_right h]
-    | fg a =>
-      dsimp only
-      by_cases h : x.auth = .signed a.val .fg ∧ a.WellFormed ∧ x.carried = []
-      · rw [ite_eq_left h]; rfl
-      · rw [ite_eq_right h]
-    | _ => rfl
-  | item i =>
-    dsimp only
-    cases ha : x.auth with
-    | signed k role =>
-      cases role <;> try rfl
-      case proposer slot =>
-        cases ds.lookup i with
-        | none => rfl
-        | some digest =>
-          dsimp only
-          let B := i.beacon ep.genesisRoot digest k
-          by_cases h : (U.node.fg.blocks B.root).isNone ∧ i.slot = slot ∧
-              i.header.bid.slot = slot ∧
-              (∃ P env, U.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) = some P ∧
-                (i.header.parentPayload = none ∨
-                  i.header.parentPayload = some P.acPayload.bid.digest) ∧
-                Wire.EnvelopeFor ep.genesisRoot i env ∧ x.carried = Wire.carried k i env ∧
-                ∀ e ∈ env, e.Binds P id) ∧
-              (∀ a ∈ i.atts, a.WellFormed)
-          · have go (L : Local ep p) (b : Prop) (db : Decidable b)
-                (cs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)) :
-                (let W := @ite _ b db
-                   {L with relay := x :: L.relay, certificates := cs, reservations := rs} L
-                 W.node.ac.proposalReceipts) = L.node.ac.proposalReceipts := by
-              dsimp only
-              cases db with
-              | isTrue hb => rw [ite_eq_left hb]
-              | isFalse hb => rw [ite_eq_right hb]
-            rw [ite_eq_left h]
-            apply Eq.trans (go ..)
-            let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
-            let L : Local ep p := {U with node := {U.node with ac := {U.node.ac with
-              declarations := Function.update U.node.ac.declarations B.root
-                (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)}}}
-            exact onBlock L B
-          · rw [ite_eq_right h]
-    | _ => rfl
+  exact ingest_ind (Q := fun V => V.node.ac.proposalReceipts = U.node.ac.proposalReceipts) rfl
+    (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) (fun _ m _ _ _ _ => onMsg U m)
+    (fun _ _ _ _ _ _ _ => rfl) (fun _ B d _ _ _ _ => onBlock (declared U d) B)
 
 private theorem release_receipts (U : Local ep p) :
     (Family.release U).node.ac.proposalReceipts = U.node.ac.proposalReceipts := by
@@ -1348,68 +1064,22 @@ private theorem transition_outbox_bare {L : Local ep p} (h : ∀ c ∈ L.outbox,
 
 private theorem ingest_outbox_bare {L : Local ep p} (h : ∀ c ∈ L.outbox, c.2 = [])
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    ∀ c ∈ (Family.ingest L o ds).outbox, c.2 = [] := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  have go (U : Local ep p) (hU : ∀ c ∈ U.outbox, c.2 = []) (b : Prop) [Decidable b]
-      (rl : List (Wire.Object p.n)) (certs : List (Nat × PaymentEvidence p.n))
-      (rs : List (Bid p.n × Nat)) : ∀ c ∈ (if b then
-        {U with relay := rl, certificates := certs, reservations := rs} else U).outbox,
-        c.2 = [] := by
-    split <;> exact hU
-  split
-  · split
-    · refine transition_outbox_bare ?_ _; exact h
-    · exact h
-  · split
-    · refine transition_outbox_bare ?_ _; exact h
-    · exact h
-  · exact h
-  · split
-    · split
-      · apply go
-        refine transition_outbox_bare ?_ _; exact h
-      · exact h
-    · exact h
+    ∀ c ∈ (Family.ingest L o ds).outbox, c.2 = [] :=
+  ingest_ind (Q := fun U => ∀ c ∈ U.outbox, c.2 = []) h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ _ _ _ _ r => transition_outbox_bare (L := {L with seen := o :: L.seen, relay := r}) h _)
+    (fun _ _ _ _ _ _ _ => h)
+    (fun _ _ d _ _ _ _ => transition_outbox_bare (L := declared {L with seen := o :: L.seen} d) h _)
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem SeenEnvelopes.ingest {L : Local ep p} (h : SeenEnvelopes L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
     SeenEnvelopes (Family.ingest L o ds) := by
-  classical
-  let U := Family.ingest L o ds
-  have old (E : Envelope p.n) (hw : L.node.ac.holds E) : U.node.ac.holds E :=
+  have old (E : Envelope p.n) (hw : L.node.ac.holds E) : (Family.ingest L o ds).node.ac.holds E :=
     ⟨hw.choose, ingest_envelopes_subset L o ds hw.choose_spec⟩
-  have seen : U.seen ⊆ o :: L.seen := by
-    unfold U Family.ingest
-    dsimp only
-    split
-    · exact fun _ hx => List.mem_cons_of_mem _ hx
-    split
-    · exact fun _ hx => List.mem_cons_of_mem _ hx
-    split
-    · exact fun _ hx => List.mem_cons_of_mem _ hx
-    split
-    · exact fun _ hx => List.mem_cons_of_mem _ hx
-    split
-    · split <;> exact List.Subset.refl _
-    · split <;> exact List.Subset.refl _
-    · exact List.Subset.refl _
-    · split
-      · split
-        · simp only [apply_ite (f := Local.seen), publish_seen, ite_self]
-          exact List.Subset.refl _
-        · exact List.Subset.refl _
-      · exact List.Subset.refl _
+  have seen : (Family.ingest L o ds).seen ⊆ o :: L.seen :=
+    ingest_ind (Q := fun U => U.seen ⊆ o :: L.seen) (List.subset_cons_self _ _)
+      (fun _ _ _ _ _ => List.subset_cons_self _ _) (fun _ _ => List.Subset.refl _)
+      (fun _ _ _ _ _ _ => List.Subset.refl _) (fun _ _ _ _ _ _ _ => List.Subset.refl _)
+      (fun _ _ _ _ _ _ _ => List.Subset.refl _)
   refine ⟨fun E hg hx => ?_, ingest_outbox_bare h.2 o ds⟩
   by_cases ho : Wire.acObj E.signer (.envelope E) ∈ L.seen
   · exact old E (h.1 E hg ho)
@@ -1621,49 +1291,14 @@ private theorem LocallyBacked.seen_cons {L : Local ep p} (h : LocallyBacked L)
     exact ⟨x,List.mem_cons_of_mem _ hx,hm,ha⟩
   exact ⟨fun e he => (h.1 e he).imp_left (mono _), fun e he => (h.2 e he).imp_left (mono _)⟩
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem LocallyBacked.ingest {L : Local ep p} (h : LocallyBacked L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    LocallyBacked (Family.ingest L o ds) := by
-  classical
-  simp only [Family.ingest]
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  have hn := h.seen_cons o L.relay
-  split
-  next m hm =>
-    split
-    · rename_i ha
-      exact (h.seen_cons o _).onMessage (origin := some o) m
-        (Or.inl ⟨o,List.mem_cons_self,hm,ha.1⟩)
-    · exact hn
-  next =>
-    split
-    · apply (h.seen_cons o (o :: L.relay)).transition
-      exact fun _ _ _ h => h
-    · exact hn
-  next => exact hn
-  next i hi =>
-    split
-    next k slot digest hk hd =>
-      split
-      · have go (U : Local ep p) (hU : LocallyBacked U) (b : Prop) [Decidable b]
-            (rl : List (Wire.Object p.n))
-            (certs : List (Nat × PaymentEvidence p.n)) (rs : List (Bid p.n × Nat)) :
-            LocallyBacked (if b then {U with relay := rl, certificates := certs, reservations := rs}
-              else U) := by
-          split <;> exact hU
-        apply go
-        apply LocallyBacked.onBlock
-        exact hn
-      · exact hn
-    next => exact hn
+    LocallyBacked (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ r => h.seen_cons o r)
+    (fun _ m hm ha _ r => (h.seen_cons o r).onMessage m (.inl ⟨o, List.mem_cons_self, hm, ha⟩))
+    (fun _ _ _ _ _ _ r => h.seen_cons o r)
+    (fun _ B d _ _ _ _ => LocallyBacked.onBlock (origin := some o)
+      (show LocallyBacked (declared {L with seen := o :: L.seen} d) from h.seen_cons o L.relay) B)
 
 private theorem LocallyBacked.release {L : Local ep p} (h : LocallyBacked L) :
     LocallyBacked (Family.release L) := by

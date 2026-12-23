@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -53,11 +54,6 @@ private theorem mem_right_of_noProposal {sp : Goldilocks.AC.ACParams} {a b : Lis
     (hcall : ℓ.call = .proposal) : e ∈ b :=
   (List.mem_append.mp he).resolve_left fun h => ha e h ℓ hc hcall
 
-private theorem noProposal_ite {sp : Goldilocks.AC.ACParams} {α : Type} {c : Prop}
-    [Decidable c] {a b : α × List (LogEntry sp)} (ha : NoProposal a.2) (hb : NoProposal b.2) :
-    NoProposal (if c then a else b).2 := by
-  split <;> assumption
-
 section Fragments
 
 variable {ep : EpbsParams} {p : Model.Public}
@@ -71,38 +67,13 @@ private theorem NoProposal.entries (L : Local ep p) (o : Origin p.n)
   exact h c hcm
 
 private theorem NoProposal.ingest (L : Local ep p) (o : Object p.n) (ds) (origin) :
-    NoProposal (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  unfold CallLog.ingestLog
-  split
-  · exact NoProposal.nil
-  split
-  · exact NoProposal.nil
-  split
-  · exact NoProposal.nil
-  split
-  · exact NoProposal.nil
-  dsimp only
-  split
-  · split
-    · exact NoProposal.entries _ _ _ (by simp [Node.onMessage, Node.acCall])
-    · exact NoProposal.nil
-  · split
-    · exact NoProposal.entries _ _ _ (by simp [Node.onAttestation])
-    · exact NoProposal.nil
-  · exact NoProposal.nil
-  · split <;> try exact NoProposal.nil
-    split
-    · have h : ∀ (M : Local ep p) B,
-          NoProposal (CallLog.entries M origin (Node.onBlock M.key M.node M.time B)) := by
-        intro M B
-        apply NoProposal.entries
-        unfold Node.onBlock
-        split
-        · simp
-        · split <;> simp [Node.acCall]
-      exact noProposal_ite (h _ _) (h _ _)
-    · exact NoProposal.nil
+    NoProposal (CallLog.ingestLog L o ds origin).2 :=
+  CallLog.ingestLog_ind (Q := fun _ ℓ => NoProposal ℓ) NoProposal.nil
+    (fun _ _ _ _ _ => NoProposal.nil) (fun _ _ => NoProposal.nil)
+    (fun _ _ _ _ _ _ => NoProposal.entries _ _ _ (by simp [Node.onMessage, Node.acCall]))
+    (fun _ _ _ _ _ _ _ => NoProposal.entries _ _ _ (by simp [Node.onAttestation]))
+    (fun _ _ _ _ hs _ _ _ => NoProposal.entries _ _ _ (by
+      rcases CallLog.onBlock_cases hs with ⟨_, h⟩ | ⟨_, _, h⟩ <;> simp [h, Node.acCall]))
 
 private theorem NoProposal.retry (k : Nat) (L : Local ep p) :
     NoProposal (CallLog.retryLog k L).2 := by

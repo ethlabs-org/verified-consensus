@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -163,63 +164,21 @@ theorem carriedSeen_publish {L : Local ep p} (h : CarriedSeen L) (origin : Optio
       exact Or.inr rfl
     · exact Or.inl (ho _ ho')
 
-/-- Adding an object of `seen` to the relay list keeps `CarriedSeen`. -/
-theorem CarriedSeen.relay_cons {L : Local ep p} (h : CarriedSeen L) {o : Object p.n}
-    (ho : o ∈ L.seen) : CarriedSeen {L with relay := o :: L.relay} := by
-  refine ⟨fun z hz => ?_, h.2.1, h.2.2.1, h.2.2.2⟩
-  rcases List.mem_cons.mp hz with rfl | hz
-  · exact ho
-  · exact h.1 hz
-
 theorem carriedSeen_ingest {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : CarriedSeen (ingest L o ds) := by
-  classical
-  let U : Local ep p := {L with seen := o :: L.seen}
-  have hU : CarriedSeen U :=
-    h.mono (fun _ h => List.mem_cons_of_mem _ h) rfl rfl rfl rfl rfl
-  have hoU : o ∈ U.seen := List.mem_cons_self
-  have hite : ∀ {c : Prop} [Decidable c] (z : List (Object p.n))
-      (x : List (Nat × PaymentEvidence p.n)) (y : List (Bid p.n × Nat)) {W : Local ep p},
-      CarriedSeen W → (z = o :: W.relay ∧ o ∈ W.seen) →
-      CarriedSeen (if c then {W with relay := z, certificates := x, reservations := y} else W) := by
-    intro c _ z x y W hW ⟨hz, ho⟩
-    split
-    · subst hz
-      exact (hW.relay_cons ho).of_eq rfl rfl rfl rfl rfl rfl
-    · exact hW
-  unfold Family.ingest
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h.of_eq rfl rfl rfl rfl rfl rfl
-  dsimp only
-  split
-  · split
-    · refine carriedSeen_publish ?_ (some o) ?_ _
-      · split
-        · exact hU.relay_cons hoU
-        · exact hU.of_eq rfl rfl rfl rfl rfl rfl
-      · intro x hx
-        obtain rfl := Option.mem_some_iff.mp hx
-        exact hoU
-    · exact hU
-  · split
-    · exact carriedSeen_transition (hU.relay_cons hoU) _
-    · exact hU
-  · exact hU
-  · split
-    · split
-      · refine hite _ _ _ (carriedSeen_publish ?_ (some o) ?_ _) ⟨rfl, hoU⟩
-        · exact hU.of_eq rfl rfl rfl rfl rfl rfl
-        · intro x hx
-          obtain rfl := Option.mem_some_iff.mp hx
-          exact hoU
-      · exact hU
-    · exact hU
+  have hoS : o ∈ o :: L.seen := List.mem_cons_self
+  have hS (r : Relayed L o) : CarriedSeen {L with seen := o :: L.seen, relay := r} :=
+    have hU : CarriedSeen {L with seen := o :: L.seen} :=
+      h.mono (fun _ h => List.mem_cons_of_mem _ h) rfl rfl rfl rfl rfl
+    ⟨fun x hx => (List.mem_cons.mp (r.2 hx)).elim (fun e => e ▸ hoS) (hU.1 ·), hU.2⟩
+  have hp : ∀ x ∈ some o, x ∈ o :: L.seen := fun x hx => Option.mem_some_iff.mp hx ▸ hoS
+  exact ingest_ind h (fun _ _ _ _ _ => h.of_eq rfl rfl rfl rfl rfl rfl) (fun _ => hS)
+    (fun _ m _ _ _ r => carriedSeen_publish (hS r) (some o) hp _) (fun _ _ _ _ _ _ r => hS r)
+    (fun _ B d _ r c v =>
+      have hW := carriedSeen_publish (L := declared {L with seen := o :: L.seen} d)
+        (hS ⟨L.relay, List.subset_cons_self _ _⟩) (some o) hp
+        (Goldilocks.Node.onBlock L.key (declared L d).node L.time B)
+      ⟨(hS r).1, hW.2⟩)
 
 theorem carriedSeen_release {L : Local ep p} (h : CarriedSeen L) : CarriedSeen (release L) := by
   unfold Family.release

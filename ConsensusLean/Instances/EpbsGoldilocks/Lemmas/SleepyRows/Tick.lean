@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Regular
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # The regular update tick
 
@@ -148,44 +149,11 @@ private theorem latest_block (L : Local ep p) (hL : LateAt L) (B : Beacon p.n) :
     AC.optimistic_late hL]
   split <;> rfl
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem stamp_ingest (L : Local ep p) (hL : LateAt L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : stamp (ingest L o ds) = stamp L := by
-  classical
-  unfold ingest
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  split <;> try rfl
-  split
-  next =>
-    split
-    · exact Prod.ext (latest_message _ hL _) rfl
-    · rfl
-  next => split <;> rfl
-  next => rfl
-  next =>
-    rename_i i _
-    split
-    next =>
-      rename_i k s dg _ _
-      split
-      · let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let W : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        generalize hU :
-          publish W (some o) (Goldilocks.Node.onBlock W.key W.node W.time B) = U
-        have he : stamp U = stamp L := by
-          rw [← hU]
-          exact Prod.ext (latest_block W hL B) rfl
-        split <;> exact he
-      · rfl
-    next => rfl
+    (ds : List (Item p.n × Nat)) : stamp (ingest L o ds) = stamp L :=
+  ingest_ind (Q := fun U => stamp U = stamp L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ m _ _ _ _ => Prod.ext (latest_message L hL m) rfl) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => Prod.ext (latest_block (declared L d) hL B) rfl)
 
 private theorem stamp_release (L : Local ep p) : stamp (release L) = stamp L := by
   simp only [release]

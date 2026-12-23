@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -110,12 +111,6 @@ theorem WrapNew.post {L U U' : Local ep p} {log : List (LogEntry (params L))}
   ⟨hw ▸ h.1, hk.trans h.2.1, fun e he hn =>
     (h.2.2 e (hw ▸ he) hn).mono (hw ▸ List.Subset.refl _) hk (fun _ _ h => hb ▸ h)
       (List.Subset.refl _)⟩
-
-theorem WrapNew.ite {L : Local ep p} {c : Prop} [Decidable c]
-    {a b : Local ep p × List (LogEntry (params L))} (ha : WrapNew hash L a.1 a.2)
-    (hb : WrapNew hash L b.1 b.2) :
-    WrapNew hash L (if c then a else b).1 (if c then a else b).2 := by
-  split <;> assumption
 
 private theorem lookup_mem_self {β : Type} :
     ∀ (l : List (Nat × β)) {a : Nat} {b : β}, l.lookup a = some b → (a, b) ∈ l
@@ -233,56 +228,19 @@ theorem ingestLog_wrapNew_of (L : Local ep p) (o : Object p.n) (ds : List (Item 
     (origin : Origin p.n) (hds : ∀ i dg, o.msg = .item i → ds.lookup i = some dg → dg = hash i) :
     WrapNew hash L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
   classical
-  unfold ingestLog
-  by_cases fwd : Forwarding o
-  · simp only [fwd, ite_true]; exact WrapNew.refl L _
-  by_cases seen : o ∈ L.seen
-  · simp only [fwd, seen, ite_true, ite_false]; exact WrapNew.refl L _
-  by_cases fut : futureSlot L o
-  · simp only [fwd, seen, fut, ite_true, ite_false]; exact WrapNew.refl L _
-  by_cases dep : missingDependency L o
-  · simp only [fwd, seen, fut, dep, ite_true, ite_false]; exact WrapNew.of_eq rfl rfl _
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · rename_i m _
-    split
-    · refine WrapNew.pre ?_ ?_ (publish_wrapNew _ _ _ _
-        fun o' B _ hB => absurd hB (onMessage_noBlock _ _ _ _ _))
-      · rfl
-      · rfl
-    · exact WrapNew.of_eq rfl rfl _
-  · split
-    · refine WrapNew.of_eq ?_ ?_ _ <;> rfl
-    · exact WrapNew.of_eq rfl rfl _
-  · exact WrapNew.of_eq rfl rfl _
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      have hdg : dg = hash i := hds i dg hm hlook
-      subst hdg
-      split
-      · rename_i hcond
-        obtain ⟨P, env, hp, -, he, hw, hb⟩ := hcond.2.2.2.1
-        have hchk := (itemCheck_iff ep.genesisRoot o i k s env).mpr
-          ⟨hcond.2.1, hcond.2.2.1, he, hw, hcond.2.2.2.2⟩
-        refine WrapNew.ite ?_ ?_
-        · refine WrapNew.post
-            (WrapNew.pre ?_ ?_ (publish_wrapNew _ (some o) _ origin ?_)) rfl rfl rfl
-          · rfl
-          · rfl
-          intro o' C ho hC
-          cases ho
-          obtain rfl := onBlock_accepted _ _ _ _ _ hC
-          exact ⟨i, k, s, env, hm, hauth, hchk, rfl, P, nodeOnBlock_mono _ _ _ _ _ _ hp, hb⟩
-        · refine WrapNew.pre ?_ ?_ (publish_wrapNew _ (some o) _ origin ?_)
-          · rfl
-          · rfl
-          intro o' C ho hC
-          cases ho
-          obtain rfl := onBlock_accepted _ _ _ _ _ hC
-          exact ⟨i, k, s, env, hm, hauth, hchk, rfl, P, nodeOnBlock_mono _ _ _ _ _ _ hp, hb⟩
-      · exact WrapNew.of_eq rfl rfl _
-    · exact WrapNew.refl L _
+  refine ingestLog_ind (WrapNew.refl L _) (fun _ _ _ _ _ => WrapNew.of_eq rfl rfl _)
+    (fun _ _ => WrapNew.of_eq rfl rfl _)
+    (fun _ m _ _ _ r => WrapNew.pre (L' := {L with seen := o :: L.seen, relay := r}) rfl rfl
+      (publish_wrapNew _ _ _ _ fun o' B _ hB => absurd hB (onMessage_noBlock _ _ _ _ _)))
+    (fun _ _ _ _ _ _ _ => by refine WrapNew.of_eq ?_ ?_ _ <;> rfl) (fun _ B d hc _ _ _ _ => ?_)
+  obtain ⟨i, k, s, dg, hm, ha, hl, rfl, -, hs, hs', ⟨P, env, hp, -, he, hw, hb⟩, hatts, -⟩ := hc
+  obtain rfl : dg = hash i := hds i dg hm hl
+  have hchk := (itemCheck_iff ep.genesisRoot o i k s env).mpr ⟨hs, hs', he, hw, hatts⟩
+  refine WrapNew.post (WrapNew.pre (L' := declared {L with seen := o :: L.seen} d) rfl rfl
+    (publish_wrapNew _ (some o) _ origin fun o' C ho hC => ?_)) rfl rfl rfl
+  cases ho
+  obtain rfl := onBlock_accepted _ _ _ _ _ hC
+  exact ⟨i, k, s, env, hm, ha, hchk, rfl, P, nodeOnBlock_mono _ _ _ _ _ _ hp, hb⟩
 
 theorem ingestLog_wrapNew (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : DsFor hash o ds) :

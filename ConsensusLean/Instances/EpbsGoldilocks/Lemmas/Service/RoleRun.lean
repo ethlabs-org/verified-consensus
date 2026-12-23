@@ -6,6 +6,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -44,9 +45,6 @@ theorem transition_onMessage_roles (L : Local ep p) (m : Message p.n) :
     roles (transition L (Goldilocks.Node.onMessage L.key L.node L.time m)) = roles L :=
   acCall_roles L L.node L.time _
 
-theorem transition_onAttestation_roles (L : Local ep p) (a) :
-    roles (transition L (Goldilocks.Node.onAttestation L.node a)) = roles L := by rfl
-
 theorem transition_onBlock_roles (L : Local ep p) (B) :
     roles (transition L (Goldilocks.Node.onBlock L.key L.node L.time B)) = roles L := by
   unfold transition Goldilocks.Node.onBlock roles
@@ -61,37 +59,10 @@ theorem roles_publish (L : Local ep p) (o) (r) :
     roles (publish L o r) = roles (transition L r) := by rfl
 
 theorem ingest_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    roles (ingest L o ds) = roles L := by
-  classical
-  unfold ingest
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · rfl
-  dsimp only
-  split
-  · split
-    · exact (roles_publish _ _ _).trans (transition_onMessage_roles _ _)
-    · rfl
-  · split
-    · exact transition_onAttestation_roles _ _
-    · rfl
-  · rfl
-  · split
-    · split
-      · have hite : ∀ {c : Prop} [Decidable c] (z : List (Object p.n))
-            (x : List (Nat × PaymentEvidence p.n)) (y : List (Bid p.n × Nat)) (W : Local ep p),
-            roles (if c then {W with relay := z, certificates := x, reservations := y} else W) =
-              roles W := by
-          intro c _ z x y W; split <;> rfl
-        refine (hite _ _ _ _).trans ?_
-        exact (roles_publish _ (some o) _).trans (transition_onBlock_roles _ _)
-      · rfl
-    · rfl
+    roles (ingest L o ds) = roles L :=
+  ingest_ind (Q := fun U => roles U = roles L) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ m _ _ _ _ => transition_onMessage_roles L m) (fun _ _ _ _ _ _ _ => rfl)
+    (fun _ B d _ _ _ _ => transition_onBlock_roles (declared L d) B)
 
 theorem release_roles (L : Local ep p) : roles (release L) = roles L := by
   unfold release

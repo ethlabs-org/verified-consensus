@@ -4,6 +4,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 /-! # Stored blocks carry their proposal's declaration
 
@@ -186,77 +188,24 @@ theorem DeclCorrespondence.onMessage {L : Local ep p} {origin : Option (Wire.Obj
     (Family.publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
   h.keep rfl (step_declarations (sp := params L) _ _ _ _ _)
 
-set_option backward.isDefEq.respectTransparency false in
 theorem DeclCorrespondence.ingest {L : Local ep p} (h : DeclCorrespondence L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    DeclCorrespondence (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  let S : Local ep p := {L with seen := o :: L.seen}
-  split
-  · rename_i m hm
-    split
-    · exact DeclCorrespondence.onMessage (L := {S with relay := _}) (origin := some o) h m
-    · exact h
-  · split
-    · rename_i a ha _
-      have hb : (L.node.fg.onAttestation a).blocks = L.node.fg.blocks := by
-        unfold Goldilocks.Store.onAttestation
-        split <;> rfl
-      exact h.keep (U := Family.transition {S with relay := o :: L.relay}
-        (Goldilocks.Node.onAttestation S.node a)) hb rfl
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg _ _
-      split
-      · rename_i hc
-        let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        have hU : DeclCorrespondence U := by
-          intro X hX
-          change L.node.fg.blocks X.root = some X at hX
-          have hne : X.root ≠ B.root := by
-            intro e
-            have hn := hc.1
-            rw [← e, hX] at hn
-            cases hn
-          simp only [U, decl]
-          rw [Function.update_of_ne hne]
-          exact h X hX
-        have hB : U.node.ac.declarations B.root = declOf B := by
-          simp only [U, decl]
-          rw [Function.update_self, declOf_eq]
-          change _ = (⟨i.header.heads.held.filter fun v => v.slot + 1 = i.slot,
-            i.header.heads.support ∩ i.header.heads.held.filter fun v => v.slot + 1 = i.slot⟩ :
-              Declaration p.n Node)
-          rw [hc.2.1]
-        let W := Family.publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : DeclCorrespondence W := hU.onBlock B hB
-        have go (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-            (certs : List (Nat × PaymentEvidence p.n))
-            (rs : List (Bid p.n × Nat)) :
-            DeclCorrespondence
-              (@ite _ b db {W with relay := rl, certificates := certs, reservations := rs} W) := by
-          split <;> exact hw
-        exact go _ _ _ _ _
-      · exact h
-    · exact h
+    DeclCorrespondence (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h)
+    (fun _ m _ _ _ r =>
+      DeclCorrespondence.onMessage (L := {L with seen := o :: L.seen, relay := r})
+        (origin := some o) h m)
+    (fun _ a _ _ _ _ _ => h.keep (Goldilocks.Store.onAttestation_fields L.node.fg a).1 rfl)
+    (fun _ _ _ hc _ _ _ => by
+      obtain ⟨i, k, s, dg, -, -, -, rfl, hn, hs, -, -, -, rfl⟩ := hc
+      refine DeclCorrespondence.onBlock (fun X hX => ?_) _ ?_
+      · change L.node.fg.blocks X.root = some X at hX
+        have hne : X.root ≠ (i.beacon ep.genesisRoot dg k).root := fun e => by
+          rw [← e, hX] at hn; cases hn
+        exact (Function.update_of_ne hne _ _).trans (h X hX)
+      · refine (Function.update_self ..).trans ?_
+        rw [declOf_eq, ← hs]
+        rfl)
 
 theorem DeclCorrespondence.release {L : Local ep p} (h : DeclCorrespondence L) :
     DeclCorrespondence (Family.release L) := by

@@ -6,6 +6,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -560,62 +561,27 @@ private theorem PtcFrame.onMessage {t : Time} (L : Local ep p) (origin : Origin 
 
 private theorem PtcFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (ds)
     (origin : Origin p.n) :
-    PtcFrame t L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  unfold CallLog.ingestLog
-  split
-  · exact PtcFrame.of_eq rfl
-  split
-  · exact PtcFrame.of_eq rfl
-  split
-  · exact PtcFrame.of_eq rfl
-  rename_i hfut
-  split
-  · exact PtcFrame.of_eq rfl
-  dsimp only
-  split
-  · rename_i m hm
-    split
-    · let M : Local ep p := {L with
-        seen := o :: L.seen
-        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay}
-      refine PtcFrame.pre (L := L) (M := M) rfl rfl
-        ((PtcFrame.onMessage M origin m ?_).congr rfl)
-      intro a ha
-      subst ha
-      exact Nat.le_of_not_lt fun hlt => hfut (Or.inr (Or.inl ⟨a, hm, hlt⟩))
-    · exact PtcFrame.of_eq rfl
-  · split
-    · refine PtcFrame.of_eq rfl (hlog := fun e he x hx => ?_)
-        (hno := fun e he => ?_)
+    PtcFrame t L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 :=
+  CallLog.ingestLog_ind (PtcFrame.of_eq rfl) (fun _ _ _ _ _ => PtcFrame.of_eq rfl)
+    (fun _ _ => PtcFrame.of_eq rfl)
+    (fun hp m hm ha _ r =>
+      PtcFrame.pre (L := L) (M := {L with seen := o :: L.seen, relay := r}) rfl rfl
+      ((PtcFrame.onMessage _ origin m fun a ha => by
+        subst ha
+        exact Nat.le_of_not_lt fun hlt => hp.slot (Or.inr (Or.inl ⟨a, hm, hlt⟩))).congr rfl))
+    (fun _ _ _ _ _ _ _ => by
+      refine PtcFrame.of_eq rfl (hlog := fun e he x hx => ?_) (hno := fun e he => ?_)
       · obtain ⟨c, -, rfl⟩ := List.mem_map.mp he
         cases c with
         | fg _ => exact hx
         | ac _ => exact hx
-      · exact entries_noEntry (L := {L with seen := o :: L.seen}) (fun ℓ hℓ => by
-          simp [Goldilocks.Node.onAttestation] at hℓ) e he
-    · exact PtcFrame.of_eq rfl
-  · exact PtcFrame.of_eq rfl
-  · split <;> try exact PtcFrame.of_eq rfl
-    split
-    · rename_i i _ _ _ k s digest _ _ _
-      let B := i.beacon ep.genesisRoot digest k
-      let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-      let decl : Nat → Declaration p.n Node := Function.update L.node.ac.declarations B.root
-        ⟨held, i.header.heads.support ∩ held⟩
-      let M : Local ep p := {L with
-        seen := o :: L.seen
-        node := {L.node with ac := {L.node.ac with declarations := decl}}}
+      · exact entries_noEntry (L := L) (fun ℓ hℓ => by
+          simp [Goldilocks.Node.onAttestation] at hℓ) e he)
+    (fun _ B d _ _ _ _ _ => by
+      let M : Local ep p := declared {L with seen := o :: L.seen} d
       have h := PtcFrame.pre (t := t) (L := L) (M := M) rfl rfl
         ((PtcFrame.onBlock M origin B).congr (U' := Family.publish M (some o) _) rfl)
-      by_cases hc : (Family.publish M (some o)
-          (Goldilocks.Node.onBlock M.key M.node M.time B)).node.fg.blocks
-          B.root = some B
-      · repeat erw [ite_eq_left_of_eq_true _ _ (eq_true hc)]
-        exact ⟨h.pgrow, h.padmit, h.ppost, h.pbound, h.pslot, h.pnodup, h.phit⟩
-      · repeat erw [ite_eq_right_of_eq_false _ _ (eq_false hc)]
-        exact h
-    · exact PtcFrame.of_eq rfl
+      exact ⟨h.pgrow, h.padmit, h.ppost, h.pbound, h.pslot, h.pnodup, h.phit⟩)
 
 private theorem PtcFrame.retry {t : Time} (k : Nat) (L : Local ep p) :
     PtcFrame t L (CallLog.retryLog k L).1 (CallLog.retryLog k L).2 := by

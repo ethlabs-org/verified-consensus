@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 
 public section
 
@@ -177,65 +178,28 @@ theorem OffersOk.of_eq {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
 
 /-- **Ingesting keeps `OffersOk`**: a new offer comes from the seen bid object itself. -/
 theorem OffersOk.ingest {L : Local ep p} (h : OffersOk L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OffersOk (Family.ingest L o ds) := by
-  classical
-  have hc : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hx => List.mem_cons_of_mem _ hx
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_eq rfl (fun _ hx => hx) rfl rfl
-  unfold Family.ingest
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · rename_i m hm
-    split
-    · rename_i ha
-      let U : Local ep p := { L with
-        seen := o :: L.seen
-        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay }
-      obtain ⟨h1, h2⟩ := offers_onMessage U m
-      refine h.of_sub rfl hc h2 fun b hb => ?_
-      rcases h1 b hb with hb | hbm
-      · exact Or.inl hb
-      · have heq : ∀ (x : Object p.n), x.msg = .data (.ac (.bid b)) →
-            authentic x (.bid b) → x.carried = [] → x = acObj b.builder (.bid b) := by
-          rintro ⟨k, m, cs⟩ hmsg hs hcs
-          change k = .signed b.builder .builder at hs
-          change m = _ at hmsg
-          change cs = [] at hcs
-          rw [hs, hmsg, hcs]; rfl
-        have he := heq o (hbm ▸ hm) (hbm ▸ ha.1) ha.2
-        exact Or.inr (List.mem_cons.mpr (Or.inl he.symm))
-    · exact h.of_eq rfl hc rfl rfl
-  · split
-    · exact h.of_eq rfl hc rfl rfl
-    · exact h.of_eq rfl hc rfl rfl
-  · exact h.of_eq rfl hc rfl rfl
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        obtain ⟨h1, h2⟩ := offers_onBlock U (i.beacon ep.genesisRoot dg k)
-        have hpub : OffersOk (publish U (some o)
-            (Goldilocks.Node.onBlock U.key U.node U.time (i.beacon ep.genesisRoot dg k))) :=
-          h.of_eq rfl hc h2 h1
-        split
-        · exact hpub.of_eq rfl (fun _ hx => hx) rfl rfl
-        · exact hpub
-      · exact h.of_eq rfl hc rfl rfl
-    · exact h.of_eq rfl hc rfl rfl
+    (ds : List (Item p.n × Nat)) : OffersOk (Family.ingest L o ds) :=
+  ingest_ind h (fun _ _ _ _ _ => h)
+    (fun _ _ => h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl)
+    (fun _ m hm ha hb r => by
+      obtain ⟨h1, h2⟩ := offers_onMessage {L with seen := o :: L.seen, relay := r} m
+      refine h.of_sub rfl (fun _ hx => List.mem_cons_of_mem _ hx) h2 fun b hb' => ?_
+      rcases h1 b hb' with hb' | hbm
+      · exact Or.inl hb'
+      · rw [hbm] at hm ha
+        have heq (x : Object p.n) (h1 : x.msg = .data (.ac (.bid b))) (h2 : authentic x (.bid b))
+            (h3 : x.carried = []) : x = acObj b.builder (.bid b) := by
+          obtain ⟨k, m, cs⟩ := x
+          change k = .signed b.builder .builder at h2
+          change m = _ at h1
+          change cs = [] at h3
+          rw [h1, h2, h3]; rfl
+        have he := heq o hm ha hb
+        exact Or.inr (List.mem_cons.mpr (Or.inl he.symm)))
+    (fun _ _ _ _ _ _ _ => h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) rfl rfl)
+    (fun _ B d _ _ _ _ => by
+      obtain ⟨h1, h2⟩ := offers_onBlock (declared {L with seen := o :: L.seen} d) B
+      exact h.of_eq rfl (fun _ hx => List.mem_cons_of_mem _ hx) h2 h1)
 
 theorem OffersOk.release {L : Local ep p} (h : OffersOk L) :
     OffersOk (Family.release L) := by
