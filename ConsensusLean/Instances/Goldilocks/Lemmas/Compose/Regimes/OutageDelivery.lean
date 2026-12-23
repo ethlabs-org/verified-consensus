@@ -16,8 +16,8 @@ Under `ReceiverServiceAfter` from `g ≤ t_q + Δ`, at a receiver call from `t_q
 after `t_q`, an honest slot-`q` vote is pooled, stamped before `t_q + 2Δ`
 (`vote_pooled_before_early`, D2).
 
-The proof restates `honest_vote_at_update_of_sync` (`Compose/Service/Batch.lean`) without head
-facts. No voter tree, vote domain or vote head is read: the late-cast arm uses
+The argument is that of `ServedUpdate.vote_in_time` (`Growing/Sleepy/Kernel/Batch.lean`) without
+head facts. No voter tree, vote domain or vote head is read: the late-cast arm uses
 `AC.vote_signer_slot` and `AC.one_vote_per_slot` in place of `cast_head_fcRoot`. -/
 
 namespace Consensus.Goldilocks.Compose
