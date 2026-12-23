@@ -33,9 +33,7 @@ open Compose
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {ΔF : Time}
-
-/-! ## Open steps -/
+  {tr : GoldilocksTrace sp}
 
 /-- **A proposer ready at its slot start proposes** (node-level: its tick at `t_s` runs
 the proposal step, `ac_proposal` returns a proposal since it is joined, and C0.3 accepts the own
@@ -73,16 +71,9 @@ theorem ready_proposer_proposes {ini} (hrun : GoldilocksRun proposer dg H tr ini
     unfold AC.joined at hj ⊢
     rw [AC.step_restartTime p _ _ _ .tick (by simp)]
     exact hj
-  obtain ⟨d, pay, hr⟩ : ∃ d pay,
-      (Node.acProposal (Node.tickStep proposer dg p (tr.state p j) (sp.ts s) x .acTick).1
-        (sp.ts s)).2.2 = some (d, pay) := by
-    cases hpr : (Node.acProposal (Node.tickStep proposer dg p (tr.state p j) (sp.ts s) x .acTick).1
-        (sp.ts s)).2.2 with
-    | none =>
-      exfalso
-      change (AC.acProposal sp _ _ (sp.ts s)).2 = none at hpr
-      exact (AC.acProposal_none_iff.mp hpr) hj'
-    | some dp => exact ⟨dp.1, dp.2, rfl⟩
+  obtain ⟨⟨d, pay⟩, hr⟩ := Option.ne_none_iff_exists'.1
+    (show (Node.acProposal (Node.tickStep proposer dg p (tr.state p j) (sp.ts s) x .acTick).1
+      (sp.ts s)).2.2 ≠ none from mt AC.acProposal_none_iff.mp (not_not.2 hj'))
   obtain ⟨hacc, ht₂⟩ := Healing.own_block_accepted hrun.toLocalRun
     (requirements_from sp (hrun.vstart p)) hrun.genesis_root_ok hnc hp hg hP hr
   refine ⟨j + 2, _, ⟨⟨⟨true, hacc⟩, ?_⟩, rfl, ?_⟩, ht₂⟩
@@ -95,15 +86,8 @@ theorem ready_proposer_proposes {ini} (hrun : GoldilocksRun proposer dg H tr ini
       simp only [List.length_append, List.length_cons, Node.onBlock, Node.mkBlock, lt_irrefl,
         ↓reduceIte]
       split <;> simp <;> omega
-    obtain ⟨j₀, e, k, hg₀, hjk, hk⟩ := call_in_group hrun.toLocalRun hp hacc
-    intro h0
-    have hk' := (List.getElem?_eq_some_iff.1 hk).1
-    have hpos := (hg₀.2.1 k hk').2.2.2.1
-    rw [← hjk, h0] at hpos
-    subst hpos
-    simp only [Nat.add_zero] at hjk
-    subst hjk
-    exact absurd (group_start hg hg₀ (by omega) (by omega)) (by omega)
+    have := (hg.2.1 2 hlen).2.2.2.1
+    omega
   · rw [ht₂]
     simp only [Node.mkBlock]
     rw [hslot, sp.slotTime_eq]
@@ -118,15 +102,11 @@ theorem cutAfter_boundary {ini : Fin sp.n → (goldilocksNode sp).State}
     {t : Time} (hj : CutAfter tr j t) : Boundary tr y j := by
   rintro ⟨c, hc⟩
   obtain ⟨j₀, e, k, hg, rfl, -⟩ := call_in_group hrun.toLocalRun hy hc
+  have h₀ := hg.2.1 0 (List.length_pos_iff.2 hg.1)
+  rw [Nat.add_zero] at h₀
   rcases Nat.eq_zero_or_pos k with rfl | hk
-  · exact (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.2.2.1
-  · exfalso
-    have h₀ := (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.1
-    simp only [Nat.add_zero] at h₀
-    have := hj.1 j₀ (by omega)
-    linarith [hj.2]
-
-/-! ## R.2 -/
+  · exact h₀.2.2.2.1
+  · linarith [hj.1 j₀ (by omega), hj.2, h₀.2.1]
 
 end Consensus.Goldilocks.Regimes
 

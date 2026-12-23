@@ -1,9 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.ExpiryFloor
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -30,38 +28,27 @@ theorem stored_lock_lt_of_proposal_cut (hac : AC.ACRun proposer tr H U ini)
   have hr := hac.localRun
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   by_contra hls
-  have hreg : ∀ {r : Nat} {ellX : ACLabel (AC.goldilocksAC sp FGP)}, r < i →
-      ¬ AC.UpdateAt tr (proposer s) r l.slot ellX := by
-    intro r ellX hri hu
-    have h1 := hr.time_mono hri.le
-    have h2 : tr.time r = sp.ts l.slot + 6 * sp.Δ := hu.2.2.1
-    have h3 : sp.ts s ≤ sp.ts l.slot := (AC.ts_le_iff sp).2
-      (by exact_mod_cast not_lt.1 hls)
-    linarith only [hti, hΔ, h1, h2, h3]
-  obtain ⟨r, hri, D, horigin, -⟩ := AC.lock_provenance (hr := hr) hac.vstart hz i l hl
-  rcases horigin with ⟨CV, ello, A, hpt, hsl, hsel, -⟩ | ⟨ellX, hu⟩
+  obtain ⟨r, hri, D, ⟨CV, hopt⟩ | ⟨ellX, -, -, hrt, -⟩, -⟩ :=
+    AC.lock_provenance (hr := hr) hac.vstart hz i l hl
   swap
-  · exact hreg hri hu
-  have h34 := AC.optimisticSelect_pass hsel
-  change sp.slot (tr.time r) = _ at hsl
+  · have h3 : sp.ts s ≤ sp.ts l.slot := (AC.ts_le_iff sp).2 (by exact_mod_cast not_lt.1 hls)
+    linarith only [hti, hΔ, hr.time_mono hri.le, hrt, h3]
   have hrs : sp.slot (tr.time r) ≤ s := by
     have ht := AC.slot_mono sp (hr.time_nonneg r) ((hr.time_mono hri.le).trans hti.le)
     rwa [AC.slot_of_mem sp s le_rfl (by
       simp only [ACParams.ts]; push_cast; linarith only [hΔ])] at ht
-  have hrs' : sp.slot (tr.time r) = s := by omega
-  replace h34 : 3 * sp.committeeSize ≤ 4 * (AC.optimisticVoters sp A ello.frame s D).ncard := by
-    rw [← hrs']; exact h34
-  obtain ⟨x, ⟨v, hv, rfl, -⟩, hxH⟩ :
-      ∃ x ∈ AC.optimisticVoters sp A ello.frame s D, x ∈ H := by
-    obtain ⟨x, hx, hxK⟩ := Set.exists_mem_notMem_of_ncard_lt_ncard
-      (s := K.committee s ∩ Hᶜ) (t := AC.optimisticVoters sp A ello.frame s D) (by omega)
-    refine ⟨x, hx, not_not.1 fun h => hxK ⟨?_, h⟩⟩
-    obtain ⟨v, hv, rfl, -⟩ := hx
-    exact hPK.2 _ hz r ello A hpt s v hv
-  obtain ⟨hvs, j, hj, e, hvote, rfl⟩ := AC.optimisticPoint_pool_vote hac hz hpt hv hxH
-  obtain ⟨ellv, hcv, hev⟩ := hvote
-  have hafter := hcut hxH ⟨hcv, hev⟩ hvs
-  clear * - hri hj hafter; omega
+  obtain rfl : l.slot = s := by
+    obtain ⟨-, -, -, hsl, -⟩ := id hopt
+    omega
+  -- three quarters of the committee, so an honest member, voted before the write
+  obtain ⟨-, h34, _, _, -, -, hmem, hvote, hK⟩ :=
+    AC.optimisticLockAt_spec hac hz hopt K fun σ => hPK.1 _ hz (r + 1) σ
+  obtain ⟨_, ⟨v, hv, rfl⟩, hu⟩ := Set.exists_mem_notMem_of_ncard_lt_ncard
+    (s := K.committee l.slot ∩ Hᶜ) (t := AC.voters CV) (by omega)
+  have hvH : v.val ∈ H := by_contra fun h => hu ⟨hK ⟨v, hv, rfl⟩, h⟩
+  obtain ⟨j, hj, e, ⟨ellv, hcv⟩, rfl⟩ := hvote v hv hvH
+  have := hcut hvH hcv (hmem _ hv).2.1
+  omega
 
 private theorem unlocked_live_preimage {Phi : AC.Frm sp.n FGP}
     (hPhi : FrameOK Phi) {L : Set AC.Lock} (hwf : AC.LocksWF sp L) {t : Time} {s : Int}
@@ -75,15 +62,11 @@ private theorem unlocked_live_preimage {Phi : AC.Frm sp.n FGP}
     rw [heq]; split_ifs <;> rfl
   refine ⟨l, hl, B, hB, hBr, hs ▸ hlive, ?_⟩
   have hEB : Phi.Anc E B := by
+    have hT := AC.unlockTarget_anc sp hPhi V s hB
     rw [heq] at hEr
-    split_ifs at hEr with hlt
-    · have he : E = AC.unlockTarget sp Phi V s B :=
-        hPhi.coherent.1 hE (AC.unlockTarget_anc sp hPhi V s hB).1 hEr
-      rw [he]
-      exact (AC.unlockTarget_anc sp hPhi V s hB).2
-    · have he : E = B := hPhi.coherent.1 hE hB (hEr.trans hBr.symm)
-      rw [he]
-      exact .refl
+    split_ifs at hEr
+    · exact hPhi.coherent.1 hE hT.1 hEr ▸ hT.2
+    · exact hPhi.coherent.1 hE hB (hEr.trans hBr.symm) ▸ .refl
   exact (AC.viableAncestor_anc hPhi hE).2.trans hEB
 
 /-- An AC proposal start is the root or comes from an older pre-unlock

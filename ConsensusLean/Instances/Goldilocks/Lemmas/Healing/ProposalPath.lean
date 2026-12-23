@@ -2,9 +2,8 @@ module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section
 
@@ -80,18 +79,13 @@ theorem suffix_best_of_proposal_walk {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))
   obtain ⟨hst, hroot, hw⟩ := hwalk
   simp only [hslot, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] at hw
   have hT : Φp.viableTree Φp.tree ⊆ Φp.tree := Frame.viableTree_subset
-  have hQt : d.head ∈ Φp.tree := by
-    rcases eq_or_ne d.start d.head with he | he
-    · exact he ▸ hst
-    · exact (Anc.mem (hw.anc hT hst) he).2
+  have hQt : d.head ∈ Φp.tree := Compose.mem_of_anc_left (hw.anc hT hst) hst
   have hXt := AC.mem_of_anc hXQ hQt
   have hCQ : Φp.Anc C d.head := by
     obtain ⟨f, hgh, _⟩ := AC.walkEnd_iff.1 (hw.of_anc hΦp.coherent hT hstartX hXQ)
-    cases f with
-    | zero => exact (hne hgh).elim
-    | succ f =>
-      rw [show f + 1 = 1 + f from Nat.add_comm f 1, AC.ghost_add,
-        AC.ghost_succ_of_best 0 X hC] at hgh
+    rcases f with _ | f
+    · exact (hne hgh).elim
+    · rw [Nat.add_comm, AC.ghost_add, AC.ghost_succ_of_best 0 X hC] at hgh
       exact hgh ▸ AC.anc_ghost hT f (hT hC.1.1)
   have hPyt := (Frame.viableTree_subset hPv).1
   have hCP : Anc U C P := (hCQ.mono hΦpU).tail ⟨hΦpU hQt, hΦyU hPyt, hparent⟩
@@ -105,17 +99,12 @@ theorem suffix_best_of_proposal_walk {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))
       ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦy hΦyU hΦy.rooted.1 (hFX.trans hXC) hCt,
       W, hW, hvW, hCPy.trans hPW⟩
   have hXy := AC.frame_mem_of_between sp hU hΦy hΦyU hCt hXC hFX
-  have hsc : ∀ B ∈ Φp.tree, B ∈ Φy.tree →
-      AC.headScore sp Φy (AC.mergedVoteView sp R Φy (s + 1)) s B =
-        AC.headScore sp Φp (AC.View.ofLists pay) s B := by
-    intro B hBp hBy
-    exact (AC.headScore_congr sp hv.1 (hv.2.2 B hBp hBy)).symm
+  have hsc := fun B hBp hBy =>
+    (AC.headScore_congr sp (Φ := Φp) (Ψ := Φy) hv.1 (hv.2.2 B hBp hBy)).symm
   have hreflX : ∀ B ∈ Φy.viableTree (AC.voterBlockTree sp R Φy (s + 1)),
       B.parent = some X.root → B ∈ Φp.viableTree Φp.tree := by
-    intro B hB hBX
-    refine hrefl X B hXt (hroot.trans hstartX) hBX ?_ hB
-    rintro rfl
-    exact hne (hΦp.coherent.1 hXt hQt (Option.some.inj (hBX.symm.trans hparent)))
+    refine fun B hB hBX => hrefl X B hXt (hroot.trans hstartX) hBX (fun hBP => hne ?_) hB
+    exact hΦp.coherent.1 hXt hQt (Option.some.inj (hBX.symm.trans (hBP ▸ hparent)))
   by_cases hXv : X ∈ Φp.viableHeads
   · have hCs : C.slot ≠ sp.slot ti := by
       have hle := (Anc.slot_le hΦp.coherent hCQ).1
@@ -174,41 +163,20 @@ theorem getHead_eq_of_proposal_path {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))}
   simp only [hslot, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] at hw
   have hTp : Φp.viableTree Φp.tree ⊆ Φp.tree := fun _ h => h.1
   have hTy : Φy.viableTree (AC.voterBlockTree sp R Φy (s + 1)) ⊆ Φy.tree := fun _ h => h.1.1
-  have hQt : d.head ∈ Φp.tree := by
-    rcases eq_or_ne d.start d.head with he | he
-    · exact he ▸ hst
-    · exact (Anc.mem (hw.anc hTp hst) he).2
+  have hQt : d.head ∈ Φp.tree := Compose.mem_of_anc_left (hw.anc hTp hst) hst
   have hXt := AC.mem_of_anc hXQ hQt
   obtain ⟨f, hgh, hstopQ⟩ := AC.walkEnd_iff.1 (hw.of_anc hΦp.coherent hTp hstartX hXQ)
-  have hfollow := AC.ghost_follow f X hgh hstopQ (fun m hm' hne C hC => by
+  have hfollow := AC.ghost_follow f X hgh hstopQ (fun m hm hne C hC => by
     have hXm := AC.anc_ghost (score := AC.headScore sp Φp (AC.View.ofLists pay) s)
       (eligible := AC.headEligible sp Φp ti (AC.View.ofLists pay) s) hTp m hXt
-    have hmt : AC.ghost sp (Φp.viableTree Φp.tree)
-        (AC.headScore sp Φp (AC.View.ofLists pay) s)
-        (AC.headEligible sp Φp ti (AC.View.ofLists pay) s) m X ∈ Φp.tree := by
-      rcases eq_or_ne X (AC.ghost sp (Φp.viableTree Φp.tree)
-        (AC.headScore sp Φp (AC.View.ofLists pay) s)
-        (AC.headEligible sp Φp ti (AC.View.ofLists pay) s) m X) with he | he
-      · exact he ▸ hXt
-      · exact (Anc.mem hXm he).2
-    have hmQ : Φp.Anc
-        (AC.ghost sp (Φp.viableTree Φp.tree)
-          (AC.headScore sp Φp (AC.View.ofLists pay) s)
-          (AC.headEligible sp Φp ti (AC.View.ofLists pay) s) m X) d.head := by
-      have hend := hgh
-      rw [show f = m + (f - m) by omega, AC.ghost_add] at hend
-      exact hend ▸ AC.anc_ghost hTp (f - m) hmt
-    exact hsuffix _ C (hstartX.trans hXm) hmQ hne ((haX.mono hΦyU).trans (hXm.mono hΦpU)) hC)
-    hstep hstop
-  have hvoter : AC.WalkEnd (sp := sp) (Φy.viableTree (AC.voterBlockTree sp R Φy (s + 1)))
-      (AC.headScore sp Φy (AC.mergedVoteView sp R Φy (s + 1)) s)
-      (AC.headEligible sp Φy tj (AC.mergedVoteView sp R Φy (s + 1)) s)
-      (AC.getAnchor sp R Φy tj)
-      (AC.getHead sp R Φy tj (Φy.viableTree (AC.voterBlockTree sp R Φy (s + 1)))
-        (AC.mergedVoteView sp R Φy (s + 1)) s) :=
-    AC.walkEnd_ghost hΦy.coherent hTy (hΦy.finite.subset hTy)
-      (Set.ncard_le_ncard hTy hΦy.finite) _
-  exact (hvoter.of_anc hΦy.coherent hTy haX hXE).unique
+    refine hsuffix _ C (hstartX.trans hXm) ?_ hne ((haX.mono hΦyU).trans (hXm.mono hΦpU)) hC
+    have hend := hgh
+    rw [← Nat.add_sub_cancel' hm.le, AC.ghost_add] at hend
+    conv_rhs => rw [← hend]
+    exact AC.anc_ghost hTp _ (Compose.mem_of_anc_left hXm hXt)) hstep hstop
+  rw [AC.getHead_eq_ghost] at hXE ⊢
+  exact ((AC.walkEnd_ghost hΦy.coherent hTy (hΦy.finite.subset hTy)
+    (Set.ncard_le_ncard hTy hΦy.finite) _).of_anc hΦy.coherent hTy haX hXE).unique
     (AC.walkEnd_iff.2 ⟨f + 1, hfollow, hstop⟩)
 
 /-- **A voter anchor below the proposal reaches the proposer's walk.** The proposer's walk in
@@ -237,25 +205,12 @@ theorem anchor_on_proposal_path {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))}
         (AC.mergedVoteView sp R Φy (s + 1)) s) := by
   obtain ⟨hst, hroot, hw⟩ := hwalk
   have hstartQ := hw.anc (fun X hX => hX.1) hst
-  have hQt : d.head ∈ Φp.tree := by
-    rcases eq_or_ne d.start d.head with he | he
-    · exact he ▸ hst
-    · exact (Anc.mem hstartQ he).2
+  have hQt : d.head ∈ Φp.tree := Compose.mem_of_anc_left hstartQ hst
   have hQP : Anc U d.head P := .single ⟨hΦpU hQt, hΦyU hPy, hparent⟩
-  let A := AC.getAnchor sp R Φy tj
-  have hAt : A ∈ Φy.tree := by
-    by_cases he : Φy.F = A
-    · exact he ▸ hΦy.rooted.1
-    · exact (Anc.mem (AC.fcRoot_anc_getAnchor hΦy R tj) he).2
-  by_cases he : A = P
-  · exact Or.inl he
-  right
-  have hAQ : Anc U A d.head := by
-    rcases Relation.ReflTransGen.cases_tail haP with heq | ⟨Y, hAY, hYP⟩
-    · exact (he heq.symm).elim
-    have hYQ : Y = d.head := hU.1 hYP.1 (hΦpU hQt)
-      (Option.some.inj (hYP.2.2.symm.trans hparent))
-    exact hYQ ▸ hAY
+  set A := AC.getAnchor sp R Φy tj
+  have hAt : A ∈ Φy.tree := Compose.anchor_tree hΦy R tj
+  refine or_iff_not_imp_left.2 fun he => ?_
+  have hAQ : Anc U A d.head := Compose.anc_parent hU haP he hparent (hΦpU hQt)
   rcases Anc.total hU hAQ (Anc.mono hΦpU hstartQ) with hAS | hSA
   · have hSt := AC.frame_mem_of_between sp hU hΦy hΦyU hPy
       ((Anc.mono hΦpU hstartQ).trans hQP)

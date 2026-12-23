@@ -1,13 +1,11 @@
 module
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 
 public section
@@ -35,24 +33,9 @@ theorem effective_record_update_slot_growth
     {P : AC.Blk sp.n FGP} (hP : P ∈ Φ.tree) :
     let C := (AC.lookup Φ (AC.updateLatestConfirmed sp A Φ P).latestConfirmed).getD Φ.F
     Φ.Anc P C ∧ (C = P ∨ P.slot < C.slot) := by
-  classical
-  dsimp only
-  have lookup_self : ∀ D ∈ Φ.tree, AC.lookup Φ D.root = some D := by
-    intro D hD
-    cases he : AC.lookup Φ D.root with
-    | none => exact False.elim (AC.lookup_eq_none he ⟨D, hD, rfl⟩)
-    | some C =>
-      obtain ⟨hC, hr⟩ := AC.lookup_eq_some he
-      exact congrArg some (hΦ.coherent.1 hC hD hr)
-  have hanc : Φ.Anc P
-      ((AC.lookup Φ (AC.updateLatestConfirmed sp A Φ P).latestConfirmed).getD Φ.F) := by
-    obtain ⟨C, hC, hr, hPC⟩ := AC.updateLatestConfirmed_recAbove (A := A) hP
-    rw [← hr, lookup_self C hC]
-    exact hPC
-  refine ⟨hanc, ?_⟩
-  by_cases he : (AC.lookup Φ (AC.updateLatestConfirmed sp A Φ P).latestConfirmed).getD Φ.F = P
-  · exact Or.inl he
-  · exact Or.inr ((hanc.slot_le hΦ.coherent).2 (Ne.symm he))
+  obtain ⟨C, hC, hr, hPC⟩ := AC.updateLatestConfirmed_recAbove (A := A) hP
+  simp only [← hr, AC.lookup_of_mem hΦ hC, Option.getD_some]
+  exact ⟨hPC, (eq_or_ne C P).imp_right fun he => (hPC.slot_le hΦ.coherent).2 he.symm⟩
 
 section CoveredEndpoint
 
@@ -94,15 +77,15 @@ theorem candidate_after_fast_update {A : AC.ACState sp.n} {Phi : AC.Frm sp.n FGP
       ¬ AC.conflictsWithLock sp A.locks Phi t B} ∧ AC.FastTest sp A Phi u B}) hfast
     (fun B hB => ⟨hB.1.1, hB.2⟩)
     ⟨⟨(AC.deepest_mem hfast).1.1, hnv⟩, (AC.deepest_mem hfast).1.2⟩
-  have hlock : ∃ e, sp.slot t ≤ e ∧ (⟨P.root, u, true, e⟩ : AC.Lock) ∈
-      (AC.updateConfirmation sp A Phi t u).locks := by
-    rw [AC.updateConfirmation_locks_of_some hconf]
-    exact ⟨_, AC.slot_le_fastExpiry sp _ _ _ _ hcap hage, ⟨P.root, u, true, _⟩,
-      Or.inr ⟨_, AC.mem_newLocks.2 (Or.inl ⟨P, hD, rfl⟩), rfl⟩, P, hPv.1, rfl,
-      AC.slot_le_fastExpiry sp _ _ _ _ hcap hage, by rw [hself]⟩
-  obtain ⟨e, he, hlock⟩ := hlock
-  exact ⟨hPv, ⟨P.root, u, true, e⟩, ⟨⟨P.root, u, true, e⟩, hlock, P, hPv.1, rfl, he,
-    by rw [hself]⟩, rfl, rfl, hage⟩
+  set e := AC.fastExpiry sp A.locks Phi t u
+  have he : sp.slot t ≤ e := AC.slot_le_fastExpiry sp _ _ _ _ hcap hage
+  have hmove : (⟨P.root, u, true, e⟩ : AC.Lock) =
+      ⟨(Phi.viableAncestor P).root, u, true, e⟩ := by rw [hself]
+  refine ⟨hPv, ⟨P.root, u, true, e⟩, ⟨⟨P.root, u, true, e⟩, ?_, P, hPv.1, rfl, he, hmove⟩,
+    rfl, rfl, hage⟩
+  rw [AC.updateConfirmation_locks_of_some hconf]
+  exact ⟨⟨P.root, u, true, e⟩, Or.inr ⟨_, AC.mem_newLocks.2 (Or.inl ⟨P, hD, rfl⟩), rfl⟩, P, hPv.1,
+    rfl, he, hmove⟩
 
 /-- The exact fast candidate persists into an adjacent call with the same frame
 and timestamp. -/
