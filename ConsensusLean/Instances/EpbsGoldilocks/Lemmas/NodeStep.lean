@@ -126,7 +126,11 @@ private theorem process (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (o : 
 private theorem recordOwn (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : At k I (Family.recordOwn L o ds) :=
   recordOwn_ind (h.ingest (h.note hL [o] ds) o ds) (fun _ hU => release hU)
-    fun n _ hU => h.retry n hU
+    (fun n _ hU => h.retry n hU)
+    fun U e _ _ _ hU => by
+      obtain ⟨rfl, hU⟩ := hU
+      exact ⟨rfl, h _ _ (.call U.node U.time (.message (.observation ⟨e.slot, e.root, e.payload⟩))
+        nofun) hU⟩
 
 private theorem act (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (d : Duty) :
     At k I (Family.act L d).1 := by
