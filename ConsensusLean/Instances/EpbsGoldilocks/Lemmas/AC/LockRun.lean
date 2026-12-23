@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The lock chain at every cut of a run
 
@@ -381,55 +382,6 @@ def SeenOk (ok : Object p.n → Prop) (L : Local ep p) : Prop :=
 theorem seenOk_iff {L : Local ep p} : SeenOk ok L ↔
     (∀ o ∈ L.seen, ok o) ∧ ∀ e ∈ L.pending ++ L.inbox, ∀ x ∈ e.1.parts, ok x := Iff.rfl
 
-theorem seenOk_ingest {L : Local ep p} (h : SeenOk ok L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :
-    SeenOk ok (Family.ingest L o ds) := by
-  classical
-  have key : SeenOk ok { L with
-      seen := o :: L.seen
-      relay := if o.auth = .none then L.relay else o :: L.relay } := by
-    refine ⟨fun x hx => ?_, h.2⟩
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact hp x (Obj.Contains.refl x)
-    · exact h.1 x hx
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · refine ⟨h.1, fun e he => ?_⟩
-    change e ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) ++ L.inbox
-      at he
-    split at he
-    · exact h.2 e he
-    · rcases List.mem_append.mp he with he | he
-      · rcases List.mem_append.mp he with he | he
-        · exact h.2 e (List.mem_append_left _ he)
-        · obtain rfl := List.mem_singleton.mp he
-          exact hp
-      · exact h.2 e (List.mem_append_right _ he)
-  repeat' split
-  all_goals exact key
-
-theorem seenOk_release {L : Local ep p} (h : SeenOk ok L) :
-    SeenOk ok (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split <;> exact h
-
-theorem seenOk_erase [BEq (Object p.n × List (Item p.n × Nat))] {L : Local ep p}
-    (h : SeenOk ok L)
-    (e : Object p.n × List (Item p.n × Nat)) :
-    SeenOk ok {L with pending := L.pending.erase e} :=
-  ⟨h.1, fun f hf => h.2 f (by
-    rcases List.mem_append.mp hf with hf | hf
-    · exact List.mem_append_left _ (List.mem_of_mem_erase hf)
-    · exact List.mem_append_right _ hf)⟩
-
 end Seen
 
 section Lift
@@ -479,92 +431,79 @@ theorem invMessage {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
   invFrame H (L := transition L (Goldilocks.Node.onMessage L.key L.node L.time m))
     ⟨H.message L m h.2 hs h.1 hG hc, AC.nodeChain_acCall h.2 _ _ _⟩ hs rfl rfl
 
-theorem invIngest0 {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
-    (hG : G L.time) (o : Object p.n) (ho : ok o) (ds : List (Item p.n × Nat)) :
-    Inv0 Q (Family.ingest L o ds) := by
-  have hs' : ∀ x ∈ o :: L.seen, ok x := fun x hx =>
-    (List.mem_cons.mp hx).elim (· ▸ ho) (hs x)
-  have hL (r) : Inv0 Q {L with seen := o :: L.seen, relay := r} := invFrame H h hs rfl rfl
-  refine ingest_ind h (fun _ _ _ _ _ => invFrame H h hs rfl rfl) (fun _ r => hL r)
-    (fun _ m hm ha _ r => invMessage H (hL r) hs' hG m (Or.inl ⟨o, List.mem_cons_self, hm, ha⟩)
-      (some o))
-    (fun _ a _ _ _ _ r => invFrame H (L := {L with
-        seen := o :: L.seen, node := (Goldilocks.Node.onAttestation L.node a).1})
-      ⟨H.attestation {L with seen := o :: L.seen} a h.2 hs' (hL L.relay).1 hG,
-        AC.nodeChain_fgAttestation h.2 a⟩ hs' rfl rfl) (fun _ B d hc r c v => ?_)
-  let U : Local ep p := declared {L with seen := o :: L.seen} d
-  have hU : Inv0 Q U := invKeep H (hL L.relay) hs' rfl rfl (tal := [])
-    (rcp := L.node.ac.proposalReceipts) (inp := L.node.ac.input) (blk := ⟨_, Or.inl rfl⟩) rfl
-  obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨P, -, hP, hpp, -⟩, -⟩ := hc
-  have hbind : ∀ Q ∈ U.node.fg.tree, (i.beacon ep.genesisRoot dg k).parent = some Q.root →
-      (i.beacon ep.genesisRoot dg k).acPayload.parentPayload = none ∨
-        (i.beacon ep.genesisRoot dg k).acPayload.parentPayload =
-          some Q.acPayload.bid.digest := by
-    intro Q hQ hpar
-    have hQr : Q.root = parentRoot ep.genesisRoot i.parent := (Option.some.inj hpar).symm
-    have hQb : U.node.fg.blocks Q.root = some Q := hQ
-    rw [hQr] at hQb
-    obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
-    exact hpp
-  have hV : Inv0 Q {U with node := (Goldilocks.Node.onBlock U.key U.node U.time
-      (i.beacon ep.genesisRoot dg k)).1} :=
-    ⟨H.block U _ hU.2 hs' hU.1 hG hbind, AC.nodeChain_onBlock hU.2 _ _ _ hbind⟩
-  exact invFrame H hV hs' rfl rfl
+/-- Handling objects whose parts satisfy `ok` keeps the lifted invariant. -/
+theorem invG_inv : LocalInv (ep := ep) (p := p) (fun o _ => ∀ x ∈ o.parts, ok x) (InvG ok G Q) where
+  pending h e he := h.1.2.2 e (List.mem_append_left _ he)
+  step {L _ _} s h := by
+    classical
+    refine ⟨⟨?_, ?_⟩, by cases s <;> exact h.2⟩
+    · obtain ⟨⟨h, hs, -⟩, hG⟩ := h
+      cases s with
+      | receipts r =>
+        exact invKeep H h hs rfl rfl (tal := []) (dec := L.node.ac.declarations)
+          (inp := L.node.ac.input) (blk := ⟨_, Or.inl rfl⟩) rfl
+      | message o m ho hm ha => exact invMessage H h hs hG m (Or.inl ⟨o, ho, hm, ha⟩) (some o)
+      | attestation o a =>
+        exact ⟨H.attestation L a h.2 hs h.1 hG, AC.nodeChain_fgAttestation h.2 a⟩
+      | block o ds B d _ _ hc =>
+        let U : Local ep p := declared L d
+        have hU : Inv0 Q U := invKeep H h hs rfl rfl (tal := [])
+          (rcp := L.node.ac.proposalReceipts) (inp := L.node.ac.input) (blk := ⟨_, Or.inl rfl⟩) rfl
+        obtain ⟨i, k, s, dg, -, -, -, rfl, -, -, -, ⟨P, -, hP, hpp, -⟩, -⟩ := hc
+        have hbind : ∀ Q ∈ U.node.fg.tree, (i.beacon ep.genesisRoot dg k).parent = some Q.root →
+            (i.beacon ep.genesisRoot dg k).acPayload.parentPayload = none ∨
+              (i.beacon ep.genesisRoot dg k).acPayload.parentPayload =
+                some Q.acPayload.bid.digest := by
+          intro Q hQ hpar
+          have hQr : Q.root = parentRoot ep.genesisRoot i.parent := (Option.some.inj hpar).symm
+          have hQb : U.node.fg.blocks Q.root = some Q := hQ
+          rw [hQr] at hQb
+          obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
+          exact hpp
+        have hV : Inv0 Q {U with node := (Goldilocks.Node.onBlock U.key U.node U.time
+            (i.beacon ep.genesisRoot dg k)).1} :=
+          ⟨H.block U _ hU.2 hs hU.1 hG hbind, AC.nodeChain_onBlock hU.2 _ _ _ hbind⟩
+        exact invFrame H hV hs rfl rfl
+      | _ => exact invFrame H h hs rfl rfl
+    · replace h := h.1.2
+      cases s with
+      | defer o ds pd ho _ hpd =>
+        refine ⟨h.1, fun e he => (List.mem_append.mp he).elim (fun he => ?_)
+          fun he => h.2 e (List.mem_append_right _ he)⟩
+        rcases (hpd e).mp he with he | rfl
+        · exact h.2 e (List.mem_append_left _ he)
+        · exact ho
+      | drop e =>
+        exact ⟨h.1, fun x hx => h.2 x ((List.mem_append.mp hx).elim
+          (fun hx => List.mem_append_left _ (List.erase_subset hx)) (List.mem_append_right _))⟩
+      | take o ds pd ho _ hpd =>
+        exact ⟨fun x hx => (List.mem_cons.mp hx).elim (· ▸ ho o (Obj.Contains.refl _)) (h.1 x),
+          fun x hx => h.2 x ((List.mem_append.mp hx).elim
+            (fun hx => List.mem_append_left _ (hpd hx)) (List.mem_append_right _))⟩
+      | _ => exact h
 
 theorem invIngest {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :
-    InvG ok G Q (Family.ingest L o ds) :=
-  ⟨⟨invIngest0 H h.1.1 h.1.2.1 h.2 o (hp o (Obj.Contains.refl o)) ds,
-    seenOk_ingest h.1.2 o ds hp⟩,
-    by
-      have ht := congrArg Prod.snd (ingest_key_time L o ds)
-      dsimp only at ht
-      rw [ht]
-      exact h.2⟩
+    InvG ok G Q (Family.ingest L o ds) := (invG_inv H).ingest h hp
 
-theorem invRelease {L : Local ep p} (h : InvG ok G Q L) :
-    InvG ok G Q (Family.release L) := by
-  refine ⟨⟨?_, seenOk_release h.1.2⟩, (release_time L) ▸ h.2⟩
-  unfold Family.release
-  dsimp only
-  split
-  · exact invFrame H h.1.1 h.1.2.1 rfl rfl
-  · exact invFrame H h.1.1 h.1.2.1 rfl rfl
+theorem invRelease {L : Local ep p} (h : InvG ok G Q L) : InvG ok G Q (Family.release L) :=
+  (invG_inv H).release h
 
 theorem invRetry (k : Nat) {L : Local ep p} (h : InvG ok G Q L) :
-    InvG ok G Q (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e he
-      have h' : InvG ok G Q {L with pending := L.pending.erase e} :=
-        ⟨⟨invFrame H h.1.1 h.1.2.1 rfl rfl, seenOk_erase h.1.2 e⟩, h.2⟩
-      exact ih (invRelease H (invIngest H h' e.1 e.2
-        (h.1.2.2 e (List.mem_append_left _ (List.mem_of_find?_eq_some he)))))
+    InvG ok G Q (Family.retry k L) := (invG_inv H).retry k h
 
 theorem invNote {L : Local ep p} (h : InvG ok G Q L) (os : List (Object p.n))
     (ds : List (Item p.n × Nat)) : InvG ok G Q (Family.noteProposals L os ds) :=
-  ⟨⟨invKeep H h.1.1 h.1.2.1 rfl rfl (tal := []) (dec := L.node.ac.declarations)
-    (inp := L.node.ac.input) (blk := ⟨_, Or.inl rfl⟩) rfl, h.1.2⟩, h.2⟩
+  (invG_inv H).note h os ds
 
 theorem invProcess {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :
-    InvG ok G Q (Family.process L o ds) := by
-  unfold Family.process
-  apply List.foldlRecOn (motive := InvG ok G Q) _ _ (invNote H h o.parts ds)
-  intro U hu x hx
-  exact invRetry H _ (invRelease H (invIngest H hu x ds
-    (fun y hy => hp y (Obj.Contains.trans (List.mem_reverse.mp hx) hy))))
+    InvG ok G Q (Family.process L o ds) :=
+  (invG_inv H).process h fun _ hx _ hy => hp _ (Obj.Contains.trans hx hy)
 
 theorem invRecordOwn {L : Local ep p} (h : InvG ok G Q L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (hp : ∀ x ∈ o.parts, ok x) :
-    InvG ok G Q (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (invIngest H (invNote H h [o] ds) o ds hp)
-    (fun _ h => invRelease H h) (fun k _ h => invRetry H k h)
+    InvG ok G Q (Family.recordOwn L o ds) := (invG_inv H).recordOwn h hp
 
 theorem invAct {L : Local ep p} (h : InvG ok G Q L) (d : Duty)
     (hd : ∀ t, d = .receive t ∨ d = .tick t → G t) : InvG ok G Q (Family.act L d).1 := by

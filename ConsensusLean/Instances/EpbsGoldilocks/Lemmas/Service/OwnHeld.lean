@@ -3,6 +3,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.AttsSeen
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
@@ -478,7 +479,7 @@ theorem proposed_own_accept (hv : (epbsSystem ep V).Valid r)
     have hle : B.slot ≤ s' := by rw [← heq]; exact hXs
     omega
   · rw [hbeacon] at hc
-    obtain ⟨k, L', hrec⟩ := CallLog.recordOwnLog_item (act L (.propose s)).1 O
+    obtain ⟨_, hrec, -⟩ := CallLog.recordOwnLog_first (act L (.propose s)).1 O
       (Model.digests r.2.hash O) (some (.propose s))
     have hmem' : e ∈ (CallLog.recordOwnLog (act L (.propose s)).1 O
         (Model.digests r.2.hash O) (some (.propose s))).2 := by

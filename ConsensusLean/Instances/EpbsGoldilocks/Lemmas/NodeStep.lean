@@ -1,10 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 public import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
-import ConsensusLean.Lemmas.Model.NodeInduction
 
 public section
 
@@ -80,81 +77,41 @@ abbrev NodeInv (k : Fin p.n) (I : NodeSt ep p hn → Prop) : Prop :=
 
 namespace NodeInv
 
-/-- `I` at the node state of `L`, whose key is `k`. -/
-private def At (k : Fin p.n) (I : NodeSt ep p hn → Prop) (L : Local ep p) : Prop :=
-  L.key = k ∧ I L.node
-
 variable {k : Fin p.n} {I : NodeSt ep p hn → Prop}
 
-private theorem ingest (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : At k I (Family.ingest L o ds) := by
-  obtain ⟨rfl, hI⟩ := hL
-  refine ingest_ind (Q := fun U => U.key = L.key ∧ I U.node) ⟨rfl, hI⟩
-    (fun _ _ _ _ _ => ⟨rfl, hI⟩) (fun _ _ => ⟨rfl, hI⟩)
-    (fun _ m _ _ _ _ => ⟨rfl, h _ _ (.call L.node L.time (.message m) nofun) hI⟩)
-    (fun _ a _ _ _ _ _ => ⟨rfl, h _ _ (.attestation L.node a) hI⟩)
-    (fun hp B d hc _ _ _ => ⟨rfl, ?_⟩)
-  obtain ⟨i, x, s, dg, hi, ha, -, rfl, hfresh, hs, hs', ⟨P, env, hP, hbind, hE, hcar, hb⟩, hatt,
-    rfl⟩ := hc
-  have hB : Admits (hn := hn) L.node (i.beacon ep.genesisRoot dg x) :=
-    ⟨hfresh, hs.trans hs'.symm, rfl, hatt, _, P, rfl, hP, hbind, fun he => by
-      by_contra hr
-      exact hp.ready ⟨i, x, s, env, hi, ha, hE, hcar, by rw [hP]; exact ⟨hb, he, hr⟩⟩⟩
-  subst hs
-  exact h _ _ (.block L.node L.time _ hB) hI
+/-- The steps of the local state change the node state only by steps of `NodeStep`. -/
+theorem toDuty (h : NodeInv k I) : DutyInv (ep := ep) AnyObj fun L => L.key = k ∧ I L.node where
+  pending _ _ _ := trivial
+  step {L _ _} s := by
+    rintro ⟨rfl, hI⟩
+    cases s with
+    | receipts r => exact ⟨rfl, h _ _ (.receipts L.node r) hI⟩
+    | message _ m => exact ⟨rfl, h _ _ (.call L.node L.time (.message m) nofun) hI⟩
+    | attestation _ a => exact ⟨rfl, h _ _ (.attestation L.node a) hI⟩
+    | block o ds B d _ _ hc hr =>
+      obtain ⟨i, x, s, dg, hi, ha, -, rfl, hfresh, hs, hs', ⟨P, env, hP, hbind, hE, hcar, hb⟩,
+        hatt, rfl⟩ := hc
+      have hB : Admits (hn := hn) L.node (i.beacon ep.genesisRoot dg x) :=
+        ⟨hfresh, hs.trans hs'.symm, rfl, hatt, _, P, rfl, hP, hbind, fun he => by
+          by_contra hr'
+          exact hr ⟨i, x, s, env, hi, ha, hE, hcar, by rw [hP]; exact ⟨hb, he, hr'⟩⟩⟩
+      subst hs
+      exact ⟨rfl, h _ _ (.block L.node L.time _ hB) hI⟩
+    | _ => exact ⟨rfl, hI⟩
+  own {L _ _ _} s := by
+    rintro ⟨rfl, hI⟩
+    cases s with
+    | tick t => exact ⟨rfl, h _ _ (.call L.node t .tick nofun) hI⟩
+    | proposal => exact ⟨rfl, h _ _ (.call L.node L.time .proposal nofun) hI⟩
+    | toFG => exact ⟨rfl, h _ _ (.call L.node L.time .toFG nofun) hI⟩
+    | record r => exact ⟨rfl, h _ _ (.record L.node r) hI⟩
+    | offer => exact ⟨rfl, hI⟩
 
-private theorem release {L : Local ep p} (hL : At k I L) : At k I (Family.release L) := by
-  unfold At
-  rw [(release_fields L).1, release_node]
-  exact hL
-
-private theorem retry (h : NodeInv k I) (n : Nat) {L : Local ep p} (hL : At k I L) :
-    At k I (Family.retry n L) :=
-  retry_ind (Q := At k I) (fun _ _ _ hU => hU) (fun _ o ds hU => h.ingest hU o ds)
-    (fun _ hU => release hU) n hL
-
-private theorem note (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (os : List (Object p.n))
-    (ds : List (Item p.n × Nat)) : At k I (noteProposals L os ds) :=
-  ⟨hL.1, h _ _ (.receipts L.node _) hL.2⟩
-
-private theorem process (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : At k I (Family.process L o ds) := by
-  unfold Family.process
-  exact List.foldlRecOn (motive := At k I) _ _ (h.note hL o.parts ds)
-    fun _ hU x _ => h.retry _ (release (h.ingest hU x ds))
-
-private theorem recordOwn (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : At k I (Family.recordOwn L o ds) :=
-  recordOwn_ind (h.ingest (h.note hL [o] ds) o ds) (fun _ hU => release hU)
-    fun n _ hU => h.retry n hU
-
-private theorem act (h : NodeInv k I) {L : Local ep p} (hL : At k I L) (d : Duty) :
-    At k I (Family.act L d).1 := by
-  classical
-  obtain ⟨rfl, hI⟩ := hL
-  cases d with
-  | retry => exact h.retry L.pending.length ⟨rfl, hI⟩
-  | receive t =>
-    exact List.foldlRecOn (motive := At L.key I) L.inbox _
-      (show At L.key I {L with time := t, inbox := []} from ⟨rfl, hI⟩)
-      fun _ hU e _ => h.process hU e.1 e.2
-  | tick t => exact ⟨rfl, h _ _ (.call L.node t .tick nofun) hI⟩
-  | propose s =>
-    have := h _ _ (.call L.node L.time .proposal nofun) hI
-    simp only [Family.act]
-    split <;> exact ⟨rfl, this⟩
-  | offer s => simp only [Family.act]; split <;> exact ⟨rfl, hI⟩
-  | release => exact release ⟨rfl, hI⟩
-  | attest =>
-    have := h _ _ (.call L.node L.time .toFG nofun) hI
-    simp only [Family.act]
-    split
-    · exact ⟨rfl, hI⟩
-    split
-    · exact ⟨rfl, this⟩
-    split
-    · exact ⟨rfl, this⟩
-    · exact ⟨rfl, h _ _ (.record _ _) this⟩
+/-- An invariant of every node's steps is kept by the handlers and the duties. -/
+theorem duty (h : ∀ k, NodeInv (ep := ep) (hn := hn) k I) : DutyInv AnyObj fun L => I L.node where
+  pending _ _ _ := trivial
+  step s hL := ((h _).toDuty.step s ⟨rfl, hL⟩).2
+  own s hL := ((h _).toDuty.own s ⟨rfl, hL⟩).2
 
 /-- **An invariant holds inside an event**: at any state reached from `L₀` by duties, records of
 own objects and clock updates. -/
@@ -163,26 +120,37 @@ theorem reach {L₀ L : Local ep p} (h : NodeInv (hn := hn) L₀.key I)
       (∀ U o ds, Q U → Q (Family.recordOwn U o ds)) →
       (∀ U u tx, Q U → Q (((epbsFamily ep) p).clock U u tx)) → Q L₀ → Q L)
     (h₀ : I L₀.node) : I L.node :=
-  (hr (At L₀.key I) (fun _ d hU => h.act hU d) (fun _ o ds hU => h.recordOwn hU o ds)
+  (hr (fun L => L.key = L₀.key ∧ I L.node) (fun _ d hU => h.toDuty.act_state (fun _ h => h) hU d
+      fun _ _ => ⟨hU, fun _ _ _ _ => trivial⟩) (fun _ _ _ hU => h.toDuty.recordAny hU)
     (fun U _ _ hU => ⟨hU.1, h _ _ (.input U.node _) hU.2⟩) ⟨rfl, h₀⟩).2
 
-variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Model.Run (epbsFamily ep) E}
+  {v : V} {hn : 0 < (Model.pubOf E).n} {I : NodeSt ep (Model.pubOf E) hn → Prop}
+
+omit [DecidableEq V] in
+private theorem toRun (h : NodeInv (rho.ownKey v) I) :
+    RunInv rho v AnyObj fun L => L.key = rho.ownKey v ∧ I L.node where
+  toDutyInv := h.toDuty
+  digests _ _ _ := trivial
+  inbox _ _ _ _ _ := trivial
+  drain h := h
+  receive_start _ h := h
+  clock {L} _ _ hL := ⟨hL.1, h _ _ (.input L.node _) hL.2⟩
+  deliver _ h := h
+  restart t hL := ⟨hL.1, h _ _ (.call _ t .restart nofun) hL.2⟩
+
+/-- **From a cut to every later cut.** -/
+theorem later (h : NodeInv (rho.ownKey v) I) {i j : Nat} (hij : i ≤ j)
+    (hi : I (rho.stateBefore i v).st.node) : I (rho.stateBefore j v).st.node :=
+  have hk : (rho.stateBefore i v).st.key = rho.ownKey v :=
+    ((show NodeInv (ep := ep) (hn := hn) (rho.ownKey v) (fun _ => True) from
+      fun _ _ _ _ => trivial).toRun.stateBefore ⟨rfl, trivial⟩ i).1
+  (h.toRun.later hij ⟨hk, hi⟩).2
 
 /-- **An invariant that holds at the start of a node holds at every cut of a run.** -/
-theorem stateBefore {rho : Model.Run (epbsFamily ep) E} {v : V}
-    {hn : 0 < (Model.pubOf E).n} {I : NodeSt ep (Model.pubOf E) hn → Prop}
-    (h : NodeInv (rho.ownKey v) I)
+theorem stateBefore (h : NodeInv (rho.ownKey v) I)
     (init : ∀ own, I (Family.init ep (Model.pubOf E) (rho.ownKey v) own).node) (i : Nat) :
-    I (rho.stateBefore i v).st.node := by
-  let A : Local ep (Model.pubOf E) → Prop := At (rho.ownKey v) I
-  suffices A (rho.stateBefore i v).st from this.2
-  refine rho.node_induction v (Q := fun _ nd => A nd.st) ⟨rfl, init _⟩
-    (fun _ _ _ hU => hU) (fun i t _ hU => ?_) (fun i o t _ hU => ?_) (fun i t _ hU => ?_) i
-  · exact rho.tick_invariant A _ _ _ (fun _ d _ hU => h.act hU d)
-      (fun _ o ds _ hU => h.recordOwn hU o ds) ⟨hU.1, h _ _ (.input _ _) hU.2⟩
-  · exact rho.deliver_invariant A _ _ _ _ (fun _ d _ hU => h.act hU d)
-      (fun _ o ds _ hU => h.recordOwn hU o ds) hU
-  · exact ⟨hU.1, h _ _ (.call _ t .restart nofun) hU.2⟩
+    I (rho.stateBefore i v).st.node := (h.toRun.stateBefore ⟨rfl, init _⟩ i).2
 
 end NodeInv
 

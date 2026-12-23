@@ -4,7 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 /-! # The carried outbox holds only AC data
 
@@ -47,110 +47,25 @@ private theorem publish_outboxAC {L : Local ep p} (origin : Option (Object p.n))
     (h : OutboxAC L) : OutboxAC (publish L origin r) :=
   outboxAC_of_eq (transition_outboxAC r h) rfl
 
-theorem OutboxAC.ingest {L : Local ep p} (h : OutboxAC L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OutboxAC (Family.ingest L o ds) :=
-  ingest_ind h (fun _ _ _ _ _ => h) (fun _ _ => h) (fun _ _ _ _ _ _ => publish_outboxAC _ _ h)
-    (fun _ _ _ _ _ _ _ => h)
-    (fun _ _ d _ _ _ _ =>
-      publish_outboxAC (L := declared {L with seen := o :: L.seen} d) (some o) _ h)
-
-theorem OutboxAC.release {L : Local ep p} (h : OutboxAC L) : OutboxAC (Family.release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · intro c hc
-    rcases List.mem_append.mp hc with hc | hc
-    · exact h c hc
-    · obtain rfl := List.mem_singleton.mp hc
-      exact ⟨_, rfl⟩
-
-theorem OutboxAC.retry (k : Nat) {L : Local ep p} (h : OutboxAC L) :
-    OutboxAC (Family.retry k L) := by
-  classical
-  induction k generalizing L with
-  | zero => exact h
-  | succ k ih =>
-    simp only [Family.retry]
-    split
-    · exact h
-    · rename_i e _
-      exact ih ((OutboxAC.ingest (L := {L with pending := L.pending.erase e}) h _ _).release)
-
-theorem OutboxAC.process {L : Local ep p} (h : OutboxAC L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OutboxAC (Family.process L o ds) := by
-  unfold Family.process
-  have h' : OutboxAC (Family.noteProposals L o.parts ds) := h
-  apply List.foldlRecOn (motive := OutboxAC) _ _ h'
-  intro U hu x _
-  exact (hu.ingest x ds).release.retry _
-
-theorem OutboxAC.recordOwn {L : Local ep p} (h : OutboxAC L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : OutboxAC (Family.recordOwn L o ds) :=
-  Family.recordOwn_ind (OutboxAC.ingest (L := Family.noteProposals L [o] ds) h o ds)
-    (fun _ h => h.release) (fun k _ h => h.retry k)
-
-theorem OutboxAC.act {L : Local ep p} (h : OutboxAC L) (d : Duty) :
-    OutboxAC (Family.act L d).1 := by
-  classical
-  cases d with
-  | retry => intro _ hc; cases hc
-  | receive t => intro _ hc; cases hc
-  | tick t => intro _ hc; cases hc
-  | release => intro _ hc; cases hc
-  | propose s =>
-    simp only [Family.act]
-    split <;> exact h
-  | offer s =>
-    simp only [Family.act]
-    split
-    · exact h
-    · exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h
-      · split <;> exact h
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
+/-- Every step of the node keeps the outbox shape. -/
+private theorem outboxAC_inv : DutyInv (ep := ep) (p := p) AnyObj OutboxAC :=
+  .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h) (fun _ _ _ h => h)
+    (fun _ _ h => h) (fun origin r _ h => publish_outboxAC origin r h)
+    (fun _ h => List.forall_mem_append.mpr ⟨h, List.forall_mem_singleton.mpr ⟨_, rfl⟩⟩)
+    fun _ _ _ => trivial
 
 /-- **The outbox holds only AC data at every cut.** -/
 theorem outboxAC_atCut {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) : OutboxAC (Reads.atCut r v i) := by
-  induction i with
-  | zero => intro _ hc; cases hc
-  | succ i ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[i]? with
-    | none =>
-      simpa only [Model.Run.stateBefore, List.take_add_one, he, Option.toList_none,
-        List.append_nil] using ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      by_cases hw : e.node = v
-      · cases e with
-        | tick w t =>
-          change w = v at hw
-          subst w
-          simp only [Model.Run.step, Function.update_self]
-          exact r.2.tick_invariant OutboxAC _ v t (fun s d _ hs => hs.act d)
-            (fun s o ds _ hs => hs.recordOwn o ds) ih
-        | deliver w o t =>
-          change w = v at hw
-          subst w
-          simp only [Model.Run.step, Function.update_self]
-          exact r.2.deliver_invariant OutboxAC _ v o t (fun s d _ hs => hs.act d)
-            (fun s x ds _ hs => hs.recordOwn x ds) ih
-        | restart w t =>
-          change w = v at hw
-          subst w
-          simp only [Model.Run.step, Function.update_self]
-          intro _ hc
-          cases hc
-      · cases e <;> simp only [Model.Event.node] at hw <;>
-          simpa only [Model.Run.step, Function.update_of_ne (Ne.symm hw)] using ih
+    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) : OutboxAC (Reads.atCut r v i) :=
+  RunInv.stateBefore (rho := r.2) (v := v) (I := OutboxAC)
+    { outboxAC_inv with
+      digests := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun _ => List.forall_mem_nil _
+      receive_start := fun _ h => h
+      clock := fun _ _ h => h
+      deliver := fun _ h => h
+      restart := fun _ _ => List.forall_mem_nil _ } (List.forall_mem_nil _) i
 
 end Consensus.EpbsGoldilocks.Family
 
