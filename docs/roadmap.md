@@ -28,10 +28,10 @@ Corollary outside the trusted surface: `Consensus.Shape.ShapeObligations.activeS
 
 Mapping from the Goldilocks references to the Lean names: `docs/goldilocks-mapping.md`.
 
-**Growing faults.** The generic roots and the Goldilocks roots cover nondecreasing compromised sets.
-The Goldilocks roots are `Consensus.Goldilocks.MeetsObligations`, proved by
-`Consensus.Goldilocks.Growing.meets_obligations` and exported as `Consensus.Goldilocks.meetsObligations`, and
-`Consensus.Goldilocks.GoldilocksCorrect`, proved as `Consensus.Goldilocks.goldilocksCorrect`.
+**Growing faults.** The generic statements and the Goldilocks statements cover nondecreasing compromised sets.
+The certified headline is `Consensus.Goldilocks.GoldilocksCorrect`, proved as `Consensus.Goldilocks.goldilocksCorrect`.
+Its proof goes through `Consensus.Goldilocks.MeetsObligations`, proved by
+`Consensus.Goldilocks.Growing.meets_obligations`: a milestone, pinned but not certified.
 
 The compiled Goldilocks counterexample to proposer `hold = 0` is the rejection test
 `ConsensusLeanTest/Goldilocks/Regimes/ProposerHold.lean`. The hold is a parameter of the L2
@@ -41,14 +41,14 @@ key `2`'s read on it is computed on the run's retained constant-fault run (`Mode
 so the test does not wait for the dynamic sleepy invariant.
 The constant-fault controls reject a proposer compromised within its hold window and reduce
 arbitrary holds to the original recurrence on constant faults. That `hold = 1` suffices is part of
-the certified endpoint `Consensus.Goldilocks.MeetsObligations`.
+the statement `Consensus.Goldilocks.MeetsObligations`.
 
 | Step | Lean names | Status |
 |---|---|---|
 | Proposer hold-zero counterexample (`ProposerHold.lean`), the prerequisite of the swap | `Consensus.Goldilocks.Test.ProposerHold.sleepyLive_hold_zero_false`, `Consensus.Goldilocks.Test.ProposerHold.claims_hold_zero_false`, `Consensus.Goldilocks.Test.ProposerHold.obligations_hold_zero_false` | done: the three theorems refute the `sleepyLive` field of `ShapeClaimsAt` at hold `0` (no claim that `GoldilocksCorrect` fails at hold `0`), on a growing-fault run, with the read computed on its retained constant-fault run; the control `run_not_prog_hold_one` shows the run fails the hold-`1` recurrence |
-| Dynamic certification swap: the growing-fault endpoint and headline are the Challenge roots | `Consensus.Goldilocks.meetsObligations`, `Consensus.Goldilocks.goldilocksCorrect` | done; certified (full tier PASSED on main 921ff811a4a475ff614e14adace3907540d6e981); commits after it are not covered |
+| Dynamic certification swap: the growing-fault headline is a Challenge root (so was the endpoint `Consensus.Goldilocks.MeetsObligations`, now a proved milestone) | `Consensus.Goldilocks.goldilocksCorrect` | done; certified (full tier PASSED on main 921ff811a4a475ff614e14adace3907540d6e981); commits after it are not covered |
 | Pre-foundation baseline: pinned numbers and the properties sheet | — | archived ([`archive/consensus-lean-baseline`](https://github.com/ethlabs-org/verified-consensus/tree/79cdddc8e8e4c981211076da0ab1e7ee0bac1a25/archive/consensus-lean-baseline) at `79cdddc8`); no live statement depends on it |
-| First slice: Goldilocks Spec, `AsChainShape.lean`, `Statements/<M₁>`, witnesses, finite model; then a proof pilot | — | done: the Spec, `AsChainShape.lean`, the milestone statements and their witnesses exist, and the milestones are proved (the obligations endpoint in Solution, the others as lemmas: `docs/decisions.md` §"Trusted surface and Challenge scope") |
+| First slice: Goldilocks Spec, its chain shape, `Statements/<M₁>`, witnesses, finite model; then a proof pilot | — | done: the Spec, the chain shape, the milestone statements and their witnesses exist, and the milestones are proved (as lemmas: `docs/decisions.md` §"Trusted surface and Challenge scope") |
 | Certification: `Challenge`/`Solution` entries (`milestone_statements_modules` in `scripts/boundaries.toml`), kernel replay and comparator; at that record Challenge certified the four review statements, the obligations endpoint and the headline `GoldilocksCorrect` only (the current scope is below), and the other milestones are proved lemmas (`docs/decisions.md` §"Trusted surface and Challenge scope") | — | certified (full tier PASSED on main b75cd7c586bcdb708d0c94e125307cf32edf051d, 1351 s, zero skips: cold build, every-leaf kernel replay, `lake check`, `lake comparator --paranoid` and the rebuild canary, each with its controls); commits after it are not covered |
 | Constant-fault obligations endpoint and headline: the stock Goldilocks family on the runs whose faults do not grow, at `goldilocksContract` and `contract_coefficients` | — | removed: no longer a Challenge root after the swap, then an untrusted corollary of the growing-fault pair that nothing used. Earlier static endpoint certified on main 2a9b34a11bb9f754a5526593fab6d72366c325a7 and re-certified on ebb2f2ec2783911997e7f4945684f54382690ea6, c361faa46d43bdbdbd6cca76f301e374bb8236ef and b75cd7c586bcdb708d0c94e125307cf32edf051d; these records do not certify the growing-fault migration |
 | Healing, the run bundle (`Milestones/Statements/Healing/Run`): HR.1–HR.4, H.2 on the run, H.3 FG non-interference and H.4 | — | retired with its proofs and witnesses |
@@ -64,16 +64,15 @@ the certified endpoint `Consensus.Goldilocks.MeetsObligations`.
 | Deep FG sources: the switch `deepDepth` (off by default) lets `ac_to_fg` fall back to a deep candidate when it has no fast-lock candidate (`fgSource`); A1.5 source age gains the deep arm; the contract requires `deep_final` and admits the outer gaps `DeepAdmits` (`docs/decisions.md` §"Contract numbers") | `Consensus.Goldilocks.AC.Growing.SourceAge`, `Consensus.Goldilocks.ContractAssumptions`, `Consensus.Goldilocks.meetsObligations`, `Consensus.Goldilocks.goldilocksCorrect` | proved (standard axioms); the endpoint and headlines, proved in Solution, hold for each `S` with the stock quorum rule and each `A` satisfying `deep_final`, at every admitted index |
 | Continuation after healing under corruption growth (`Milestones/Statements/Continuation`, untrusted side property, not part of correctness): on a run healthy from GST up to a hand-over time `T` at or after the heal point and only sleepy afterwards, with fewer than `α·n` convicted by any two honest views, the available and stable outputs are ready-reader safe from the heal point, given proposer progress from `ready` to the heal point, and transaction-live with the healed latency, given progress from `ready` to the horizon, and, with at least five validators, such a run exists for every nonnegative GST and every pair of delays greater than 1 that satisfies the healthy FG bound, with at least `β·n` validators compromised by some time `κ`; with deep sources on (`deepDepth = some D`) its rows, at the headline contract, hold only at the admitted gaps and for assumptions satisfying `deep_final` | `Consensus.Goldilocks.GoldilocksContinues`, `Consensus.Goldilocks.goldilocks_continues` | proved (standard axioms; lemma, not certified; pinned by `ConsensusLeanTest/MilestoneAxioms`) |
 
-**Current Challenge scope.** `Challenge.lean` and `comparator.json` hold six statements: the headlines
+**Current Challenge scope.** `Challenge.lean` and `comparator.json` hold five statements: the headlines
 `Consensus.Goldilocks.GoldilocksCorrect` and `Consensus.EpbsGoldilocks.EpbsCorrect`, their regimes
-`Consensus.Goldilocks.GoldilocksRegimesOccur` and `Consensus.EpbsGoldilocks.EpbsRegimesOccur`, `Consensus.CutShort`, and the
-obligations endpoint `Consensus.Goldilocks.MeetsObligations`, which includes the outage and sleepy shape claims at every
-vote binding, with the stock quorum rule. The headlines with dynasties,
+`Consensus.Goldilocks.GoldilocksRegimesOccur` and `Consensus.EpbsGoldilocks.EpbsRegimesOccur`, and `Consensus.CutShort`.
+The statement `Consensus.Goldilocks.MeetsObligations`, through which the proof goes, is proved but not certified. The headlines with dynasties,
 `Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect` and `Consensus.EpbsGoldilocks.EpbsDynastyCorrect`, are proved
 in the library but not certified.
 
 **Committee scope.** The Goldilocks family is stated at every vote binding (`docs/decisions.md` §"Committee
-modelling"); the certified endpoint and headline forms cover every binding. The HS shared premises
+modelling"); the certified statements and `MeetsObligations` cover every binding. The HS shared premises
 `Consensus.Goldilocks.Healing.HSShared` are stated at a slot dictionary `K` (its committee facts and
 CS2 after the slot of `ḡ`); the healing statements over them (HR.3, HR.4, HS.1–HS.4) are retired
 (owner decision).

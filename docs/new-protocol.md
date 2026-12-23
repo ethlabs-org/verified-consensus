@@ -5,7 +5,7 @@ change a rule for everyone, read [Change a protocol rule](change-a-rule.md) inst
 
 Everything up to the last section is about a fixed validator set.
 
-**What it costs.** Writing down a new protocol is cheap: the rules and statements of ePBS are 11 files. Proving it
+**What it costs.** Writing down a new protocol is cheap: the rules and statements of ePBS are 7 files. Proving it
 correct is not: the ePBS proofs are about 600 files, although ePBS reuses the finality gadget, the frame and the node
 of Goldilocks. So choose the route that shares the most with what is already proved.
 
@@ -48,10 +48,15 @@ to the stock two-thirds rule. A restriction changes a certified statement and ne
 
 ### Route 3: a chain shape
 
-A `ChainShape` (`Spec/Shape/Shape.lean`) describes a protocol by its slots, duties, committees and one state machine.
-If it meets `ShapeObligations` (`Spec/Shape/Obligations.lean`), `ShapeObligations.correct` in
+A `ChainShape` (`Milestones/Shape/Shape.lean`) describes a protocol by its slots, duties, committees and one state machine.
+If it meets `ShapeObligations` (`Milestones/Shape/Obligations.lean`), `ShapeObligations.correct` in
 `ConsensusLean/Main.lean` gives the system-level `CorrectProtocol`. This saves the generic part of the proof: runs,
 logs, and the step from claims about chains to claims about ledgers. Proving the obligations is still the main work.
+
+A chain shape is a tool for the proof, not part of the claim. State the protocol directly as a `ProtocolFamily` as well,
+state correctness about that, and prove that the compiled shape is the same protocol, as Goldilocks does
+(`Instances/Goldilocks/Family.lean`, `Instances/Goldilocks/Milestones/AsChainShape.lean` and
+`Instances/Goldilocks/Lemmas/Obligations/Family.lean`). The shape and its obligations go to `Instances/<P>/Milestones`.
 
 `ConsensusLean/Examples/Shape/` shows how to write the timing contract of three other protocols. They are examples of
 the numbers only; no protocol is defined or proved there.

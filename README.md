@@ -44,37 +44,47 @@ The definition also rules out vacuous protocols: a protocol that never sends any
 ## How the pieces fit
 
 ```text
- Goldilocks paper spec (specs/)
-        │  transcribed into Lean
-        ▼
- Goldilocks node: finality gadget + available chain        ConsensusLean/Instances/Goldilocks/Spec/
-        │  written as a chain shape                        .../Goldilocks/AsChainShape.lean
-        ▼
- MeetsObligations: Goldilocks meets the obligations       .../Goldilocks/Statements/Obligations.lean
-        │  ObligationsSufficient: every chain shape that
-        │  meets the obligations is correct               ConsensusLean/Milestones/Review.lean
-        ▼
- goldilocksCorrect: Goldilocks is correct                  .../Goldilocks/Statements/Obligations.lean
+ What a correct protocol guarantees                   Goldilocks paper spec (specs/)
+ Spec/Correct.lean, Spec/Occurs.lean                         │  transcribed into Lean
+        │                                                    ▼
+        │                                             Goldilocks node: finality gadget + available chain
+        │                                             Instances/Goldilocks/Spec/
+        │                                                    │  as a protocol of the execution model
+        │                                                    ▼
+        │                                             goldilocksFamily
+        │                                             Instances/Goldilocks/Family.lean
+        ▼                                                    ▼
+ ───────────────────────────────────────────────────────────────────
+ GoldilocksCorrect: Goldilocks is correct             Instances/Goldilocks/Statements/Correct.lean
+        ▲
+        │  proved, checked by Lean's kernel
+ Lemmas/, Proofs/, Instances/Goldilocks/{Lemmas,Proofs}/
 ```
+
+All paths are under `ConsensusLean/`. ePBS Goldilocks has the same structure in `Instances/EpbsGoldilocks/`. A reader checks
+what is above the line and the statement itself, not the proofs.
 
 | Protocol concept | Where it is in Lean |
 |---|---|
-| validators, keys, signatures, the adversary, every possible execution | the execution model, [`ConsensusLean/Spec/Model/`](ConsensusLean/Spec/Model/) |
-| network delay `ΔAC`, slow messages, GST, awake and asleep | [`ConsensusLean/Spec/Problem/Network.lean`](ConsensusLean/Spec/Problem/Network.lean) |
-| the regimes and the guarantees | [`ConsensusLean/Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean) (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) |
-| slots, proposers, blocks, votes, how a node handles them | a **chain shape**, [`ConsensusLean/Spec/Shape/`](ConsensusLean/Spec/Shape/) |
-| the conditions a chain shape must meet: chain-level safety and liveness claims, sensible numbers, enough proposer opportunities | the **obligations**, `ShapeObligations` ([`Spec/Shape/Obligations.lean`](ConsensusLean/Spec/Shape/Obligations.lean)) |
-| Goldilocks: finality gadget, available chain, attestations, finality | [`ConsensusLean/Instances/Goldilocks/Spec/`](ConsensusLean/Instances/Goldilocks/Spec/) |
-| Goldilocks' timing constants (catch-up, healing time, latency) | `goldilocksContract` in [`Instances/Goldilocks/Statements/Obligations.lean`](ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean) |
-| the proofs | `ConsensusLean/Lemmas/`, `ConsensusLean/Proofs/`, `ConsensusLean/Instances/Goldilocks/Proofs/` |
+| the guarantees, and the regimes they assume | [`Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean) (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) |
+| that the assumptions can be met | [`Spec/Occurs.lean`](ConsensusLean/Spec/Occurs.lean) |
+| validators, keys, signatures, the adversary, every possible execution | the execution model, [`Spec/Model/`](ConsensusLean/Spec/Model/) |
+| network delay `ΔAC`, slow messages, GST, awake and asleep | [`Spec/Problem/Network.lean`](ConsensusLean/Spec/Problem/Network.lean) |
+| slots, and the leader of each slot | [`Spec/Blocks/`](ConsensusLean/Spec/Blocks/), [`Spec/Model/Leaders.lean`](ConsensusLean/Spec/Model/Leaders.lean) |
+| Goldilocks: finality gadget, available chain, attestations, finality | [`Instances/Goldilocks/Spec/`](ConsensusLean/Instances/Goldilocks/Spec/) |
+| who signs what, and what runs at a tick and at a delivery | `goldilocksFamily` in [`Instances/Goldilocks/Family.lean`](ConsensusLean/Instances/Goldilocks/Family.lean) |
+| Goldilocks' timing constants (catch-up, healing time, latency) | `goldilocksContract` in [`Instances/Goldilocks/Statements/Correct.lean`](ConsensusLean/Instances/Goldilocks/Statements/Correct.lean) |
 
-The certified result is six Lean statements, listed in [`Challenge.lean`](Challenge.lean):
+The proofs take a detour that a reader can skip. They write the node a second time as a *chain shape*, a generic
+description of a slot-based protocol ([`Milestones/Shape/`](ConsensusLean/Milestones/Shape/)), show that it meets the
+conditions a chain shape must meet (`MeetsObligations`), and use a general theorem that every such shape is correct.
+
+The certified result is five Lean statements, listed in [`Challenge.lean`](Challenge.lean):
 
 - `goldilocksCorrect`: Goldilocks is correct with a fixed validator set, at every vote binding;
 - `epbsCorrect`: so is ePBS Goldilocks when it counts finality votes with the stock two-thirds rule. Its guarantees on every run and in the sleepy regime hold at any timeout, the healthy ones if the timeout is at least three times the number of FG slots. Its liveness guarantee is about transactions submitted to honest, awake nodes; beacon blocks alone provide it, and it promises nothing about payloads;
 - `regimesOccur`, one for each: the conditions these guarantees assume can really occur, so the guarantees are not empty;
-- `cutShort`: a run cut short is a run with the same reads, so if a signature is forged or a hash collision seen only later, the guarantees can still be applied to the part before it;
-- `meetsObligations`: the blocks of Goldilocks meet the conditions of the generic theorem, including the outage and sleepy claims. By itself this does not say that Goldilocks is correct. That step, in the older system-level sense of `CorrectProtocol`, is the generic theorem `ObligationsSufficient` ([`Milestones/Review.lean`](ConsensusLean/Milestones/Review.lean)), which is proved and pinned but not certified. `goldilocksCorrect` states correctness directly, so its reader needs to check neither.
+- `cutShort`: a run cut short is a run with the same reads, so if a signature is forged or a hash collision seen only later, the guarantees can still be applied to the part before it.
 
 [`Solution.lean`](Solution.lean) proves them, and [`comparator.json`](comparator.json) tells Lean's comparator to check that it proves exactly these statements, using only Lean's three standard axioms.
 
@@ -96,7 +106,7 @@ CI runs the fast checks on every pull request and push to `main`, and the full c
 
 ## Scope
 
-The generic definition covers growing faults, and Goldilocks is certified under them (`MeetsObligations`, `GoldilocksCorrect`); constant faults are the special case where nothing grows.
+The generic definition covers growing faults, and Goldilocks is certified under them (`GoldilocksCorrect`); constant faults are the special case where nothing grows.
 
 Not modelled: a corruption delay or forward-secure keys, recovery from compromise, a probabilistic or computational model of adaptive corruption, validators with different weights in the available chain (dynasties weigh finality votes only), probabilistic protocols, proof of work, readers that are not validators, responsiveness, and transaction validity, fees or capacity. Each run has at most one GST and one outage. The full list, with the reasons, is in [`docs/definition.md`](docs/definition.md#scope).
 

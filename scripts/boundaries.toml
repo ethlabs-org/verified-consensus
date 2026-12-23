@@ -1133,7 +1133,7 @@ allow = ["Proofs.RegimesRealizable", "Instances.Goldilocks.Lemmas.Growing"]
 name = "Instances.Goldilocks.Proofs.Growing.Obligations"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations"]
 allow = ["Instances.Goldilocks.Proofs.Always", "Main"]
-about = """Goldilocks growing-fault obligations endpoint, the Goldilocks entry of Solution; each other
+about = """the Goldilocks headline and MeetsObligations under growing faults, the Goldilocks entry of Solution; each other
 growing-fault milestone is its own layer Proofs.Growing.<M>"""
 
 [[layer]]
@@ -1446,7 +1446,7 @@ expose = true
 allow = ["Instances.Goldilocks.Proofs.ACBase", "Instances.Goldilocks.Proofs.Regimes",
          "Instances.Goldilocks.Proofs.Growing.Obligations", "Instances.EpbsGoldilocks.Proofs.Correct",
          "Instances.EpbsGoldilocks.Proofs.LocalReadPoint"]
-about = "comparator solution: the review statements, the Goldilocks obligations endpoint and headlines (through its Main) and the ePBS headline (through Proofs.Correct.Main)"
+about = "comparator solution: the review statements, the Goldilocks headline (through its Main) and the ePBS headline (through Proofs.Correct.Main)"
 
 [[layer]]
 name = "Test"

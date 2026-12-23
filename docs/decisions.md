@@ -62,7 +62,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   the shape (a protocol skeleton compiled to the model). The network is part of L0, as a communication log, and L1
   proves once that its log is faithful (`LogFaithful`), so no instance reproves delivery.
 - **Names say which is correctness and which is the obligations.** `CorrectProtocol` (with its lemmas
-  `CorrectProtocol.*`) is correctness; `ShapeObligations` (`Spec/Shape/Obligations.lean`, field `.correct`) is the
+  `CorrectProtocol.*`) is correctness; `ShapeObligations` (`Milestones/Shape/Obligations.lean`, field `.correct`) is the
   set of obligations a shape meets; the review statement `Review.ObligationsSufficient` says that meeting the
   obligations gives a correct protocol. The families are `Model.ProtocolFamily` and `Shape.ChainShapeFamily`.
 - **The regimes' meaning.** Healthy means full participation with faults below the contract's β bound,
@@ -286,8 +286,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **The static adversary keeps full strength.** `ShapeObligationsOn`, `CorrectProtocolOn` and
   `Review.ObligationsSufficientOn` state the obligations and correctness on a class of runs. At constant faults
   they are the static statements, so negative tests are also stated there. The growing-fault statements are
-  additional. Challenge certifies the Goldilocks endpoint and headline under growing faults (`MeetsObligations`,
-  `GoldilocksCorrect`, `Statements/Obligations`), proved by `Instances/Goldilocks/Proofs/Growing/Obligations`.
+  additional. Challenge certifies the Goldilocks headline under growing faults (`GoldilocksCorrect`,
+  `Statements/Correct`), proved by `Instances/Goldilocks/Proofs/Growing/Obligations`.
   Each growing-fault milestone is a milestone of its own, `Instances/Goldilocks/Proofs/Growing/<M>`, entered
   through its `Main`.
 - **Continuation is not part of correctness.** A hand-over after healing is a separate side property:
@@ -715,7 +715,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   The test `ConsensusLeanTest/Goldilocks/VoteBinding.lean` exercises a proper-subset binding of one key per
   slot. Which certified statement holds at which binding is in §"Trusted surface and Challenge scope".
   Stock-only consumers specialize binding-generic queries explicitly at `goldilocks {S with vote := stock}`. The growing queries `FinalQueryAt`, `HealthyPreparationQueryAt` and `ConfirmedQueryAt`, and the final-window extraction, take every `S : Setup`; this does not by itself generalize every supplier or the endpoint. Their stock users pass `{S with vote := stock}`.
-  The trusted statements and `meetsObligations_growing` hold at every vote binding
+  The certified statements and `meetsObligations_growing` hold at every vote binding
   (`goldilocks S`, for every `S : Setup` with the stock quorum rule). Source contract assumptions
   and coefficients retain their original setup index; stock query consumers reconstruct the same assumption
   fields locally when the query requires the updated setup index.
@@ -930,44 +930,44 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 
 ## Trusted surface and Challenge scope
 
-- **Challenge declares six statements**: the headlines `GoldilocksCorrect` and `EpbsCorrect` with a fixed validator set,
-  `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, and the obligations endpoint
-  `MeetsObligations` as a supplement. Every closed
+- **Challenge declares five statements**: the headlines `GoldilocksCorrect` and `EpbsCorrect` with a fixed validator set,
+  `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, and `CutShort`. Every closed
   `Prop` of a module in `milestone_statements_modules` is a root, and there is no other.
   The review statements of `Milestones/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
   `LogFaithful`, `HeldIffServed`) are proved in `Solution` and pinned by `ConsensusLeanTest/ReviewAxioms`, but are not
-  roots and not trusted surface: a reader of a headline does not need them. They matter for `MeetsObligations`, which
-  leads to correctness only through `ObligationsSufficient`. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
+  roots and not trusted surface: a reader of a headline does not need them. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
   lemmas.
   Reason: keep the trusted surface to the generic definition
-  of a correct protocol, the headlines and the Goldilocks endpoint. The other Goldilocks milestones (M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
+  of a correct protocol and the headlines. The Goldilocks milestones (`MeetsObligations`, M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
   Service, Healing) and the other ePBS milestones are means to the headlines, not claims a reviewer must read.
   - They stay proved and built as ordinary lemmas, but are not comparator roots and not trusted: their statement
     modules, and every declaration of the instance Spec that only they reach (a compiled walk of the statement
-    closure of the six roots, types and definition bodies, not proofs), live with unchanged names and bodies in
+    closure of the certified statements, types and definition bodies, not proofs), live with unchanged names and bodies in
     the untrusted `Instances/Goldilocks/Milestones/` and `Instances/EpbsGoldilocks/Milestones/` layer families.
     They mirror the Spec/Statements sub-layers, so the allow matrix carries over; they allow `@[expose]` (the
     statements are unfolded by their proofs and tests) and no `sorry`, which is why they are not `Lemmas`.
-  - What the six roots reach stays in `Spec/`, `Statements/Obligations`, `AsChainShape.lean` and the ePBS
-    `Spec/` and `Statements/`, protected; a
+  - What the certified statements reach stays in each instance's `Spec/` and `Statements/` and in Goldilocks' `Family.lean`, protected; a
     `protected` layer may import only trusted and protected layers (check-boundaries.py), so that closure cannot
     reach Milestones.
   - The milestones stay gated: `ConsensusLeanTest/MilestoneAxioms.lean` states and axiom-pins each, and check.sh
     step 3b audits every declaration of the library. Their mapping rows read
     "proved (lemma)".
-- **The certified pair is the growing-fault pair.** `MeetsObligations` and `GoldilocksCorrect` in
-  `Statements/Obligations` are the Challenge, Solution and comparator roots `meetsObligations` and
-  `goldilocksCorrect`; no constant-fault form of them is stated, and the endpoint's realizability witness reads the
-  certified endpoint directly.
+- **`MeetsObligations` is proved, not certified.** It says that the node, written as a chain shape, meets the obligations of
+  a chain shape. By itself it does not say that Goldilocks is correct: that step is `Review.ObligationsSufficient`. The
+  headline states correctness directly, on runs with forged signatures too, and needs neither statement, so certifying
+  `MeetsObligations` would only add the chain shapes, the systems and their regimes to what a reader must check. The proof
+  of the headline still goes through it, and `ConsensusLeanTest/MilestoneAxioms.lean` pins its type and axioms.
+- **The headline is stated for growing faults.** No constant-fault form of `GoldilocksCorrect` or `MeetsObligations` is
+  stated, and the realizability witness of `MeetsObligations` reads that statement directly.
   `Review.ObligationsSufficientOn` states correctness on a class of runs, which the constant-fault rejection tests
   use.
-- **`AsChainShape` keeps its `stock` defaults.** The trusted API of `Spec/Engine` and `AsChainShape` defaults its vote binding to
+- **`AsChainShape` keeps its `stock` defaults.** The API of `Spec/Engine` and `Milestones/AsChainShape` defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
-  named defaults). The Challenge and Solution roots state their binding
-  explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the
+  named defaults). The certified statements state their binding
+  explicitly (`goldilocksFamily S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the
   arbitrary-binding result; the explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
-- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup
+- **The headline statement `GoldilocksCorrect`** is certified: for every setup
   with the stock quorum rule, the Goldilocks family is always correct, and for every assumption set it has the optimal
   fault-tolerance fractions and is correct when sleepy and when healthy, at the numbers of `goldilocksAdvert A`. The
   regime guarantees come from `MeetsObligations` and `Review.ObligationsSufficient`; the guarantees on every run are
@@ -979,7 +979,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `RunTable.of_groups` derives it from `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
   carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
-  on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Spec/Model/Guard`),
+  on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Milestones/Guard`),
   so honest code never signs an object that conflicts with itself or with an own-signed object its node has seen;
   `sysOf_nonFraming` derives the `nonFraming` row from it. The statement speaks of candidates before release, since
   a statement about released objects would hold by an engine filter alone. The obligation is unrestricted in
@@ -988,8 +988,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   run (`coverage` no longer states one). Goldilocks discharges the obligation with `Simulation.guardIdle` (the FG
   record `Λ`, G0.5), so `GoldilocksCorrect` needs no separate guard conjunct. This removes the earlier model
   adequacy assumption that the deployed client implements persistent slashing protection.
-- **The full endpoint subsumes the interim outage and sleepy roots.** `MeetsObligations` and both
-  headline forms cover `goldilocks S` at every `Setup`, at the same obligations contract, with no
+- **The full endpoint subsumes the interim outage and sleepy statements.** `MeetsObligations` covers
+  `goldilocks S` at every `Setup`, at the same obligations contract, with no
   added hypotheses. Its `ShapeClaimsAt` fields `persists`, `sleepySafe` and `sleepyLive` retain the
   complete outage and sleepy claims, so the separate comparator roots and their forwarding proofs
   are removed. This is subsumption, not equivalence of those rows to the full endpoint.
@@ -1005,7 +1005,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   endpoint proof uses the construction and is axiom-audited; it is not material the endpoint's statement reader must
   trust. The milestone statements and this interface are placed differently on purpose: redoing the milestone
   modules with characterising lemmas would be a large diff for no gain in review surface.
-- **Protocol instance files are trusted.** Every protocol instance's `Spec`, `Statements` and `AsChainShape.lean`
+- **Protocol instance files are trusted.** Every protocol instance's `Spec` and `Statements`, and Goldilocks' `Family.lean`,
   are in `trusted_paths`, and their layers are `protected`, so check-boundaries.py requires them to be covered.
   The instances are Goldilocks and EpbsGoldilocks. The statement about changing validator
   sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way but not certified, and no
