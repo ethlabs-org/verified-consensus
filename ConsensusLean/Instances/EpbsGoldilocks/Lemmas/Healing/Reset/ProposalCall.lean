@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
@@ -23,10 +22,6 @@ open Goldilocks Family Wire
 private def NoProposal {sp : Goldilocks.AC.ACParams} (log : List (LogEntry sp)) : Prop :=
   ∀ e ∈ log, ∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .proposal
 
-private theorem NoProposal.append {sp : Goldilocks.AC.ACParams} {a b : List (LogEntry sp)}
-    (ha : NoProposal a) (hb : NoProposal b) : NoProposal (a ++ b) := fun e he =>
-  (List.mem_append.mp he).elim (ha e) (hb e)
-
 private theorem NoProposal.of {sp : Goldilocks.AC.ACParams} {log : List (LogEntry sp)} {T D}
     (h : ∀ e ∈ log, CallLog.CallEntry T D e) (hD : ∀ s, ¬ D (.propose s)) : NoProposal log := by
   intro e he ℓ hc
@@ -45,20 +40,6 @@ private theorem mem_right_of_noProposal {sp : Goldilocks.AC.ACParams} {a b : Lis
     (hcall : ℓ.call = .proposal) : e ∈ b :=
   (List.mem_append.mp he).resolve_left fun h => ha e h ℓ hc hcall
 
-section Fragments
-
-variable {ep : EpbsParams} {p : Model.Public}
-
-private theorem NoProposal.entries (L : Local ep p) (o : Origin p.n)
-    (r : NodeState (epbsAC (params L)) × List (Cut (epbsAC (params L))))
-    (h : ∀ c ∈ r.2, ∀ ℓ, c = .ac ℓ → ℓ.call ≠ .proposal) :
-    NoProposal (CallLog.entries L o r) := by
-  intro e he
-  obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-  exact h c hcm
-
-end Fragments
-
 section Engine
 
 variable {ep : EpbsParams} {W : Type} [Fintype W] {E : Env W}
@@ -70,10 +51,6 @@ private theorem NoProposal.releaseAll (y : W) (d) (nd : CallLog.EngineNode ep E)
     NoProposal (CallLog.releaseAllLog ρ y d nd cs).2 := by
   exact .of (CallLog.releaseAllLog_entry ρ y d nd cs) nofun
 
-private theorem dutyStep_noProposal (y : W) (nd : CallLog.EngineNode ep E) {d : Duty}
-    (hd : ∀ s, d ≠ .propose s) : NoProposal (CallLog.dutyStepLog ρ y nd d).2 := by
-  exact .of (CallLog.dutyStepLog_entry ρ y nd d) fun s h => hd s h.symm
-
 private theorem runDuties_noProposal (y : W) (ds : List Duty)
     (hds : ∀ s, Duty.propose s ∉ ds) (nd : CallLog.EngineNode ep E) :
     NoProposal (CallLog.runDutiesLog ρ y nd ds).2 := by
@@ -83,8 +60,9 @@ private theorem deliver_noProposal (nd : CallLog.EngineNode ep E) (y : W) (o) (t
     NoProposal (CallLog.deliverLog ρ nd y o t).2 := by
   unfold CallLog.deliverLog
   dsimp only
-  exact (runDuties_noProposal ρ y _ (by simp [protoOf, epbsFamily]) _).append
-    (NoProposal.releaseAll ρ y _ _ _)
+  exact fun e he => (List.mem_append.mp he).elim
+    (runDuties_noProposal ρ y _ (by simp [protoOf, epbsFamily]) _ e)
+    (NoProposal.releaseAll ρ y _ _ _ e)
 
 /-- The propose duty's own log: its `.proposal` call on the duty's input state, then entries
 that are not `.proposal` calls. -/
@@ -101,12 +79,9 @@ private theorem dutyStep_propose_split {y : W} {nd : CallLog.EngineNode ep E} {s
   rw [CallLog.actLog_propose_log] at he
   obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
   obtain rfl := List.mem_singleton.mp hcm
-  refine ⟨rfl, ?_⟩
-  have hcut : (Node.acProposal nd.st.node nd.st.time).2.1 =
-      .ac ⟨.proposal, Node.frame nd.st.node, []⟩ := rfl
-  have := hc.symm.trans hcut
-  cases this
-  rfl
+  have hcut : Cut.ac ℓ = .ac ⟨.proposal, Node.frame nd.st.node, []⟩ := hc.symm
+  cases hcut
+  exact ⟨rfl, rfl⟩
 
 end Engine
 
@@ -140,8 +115,9 @@ theorem proposal_call_read {y : V} {i p : Nat} {e : LogEntry (Family.params (Rea
     | restart v t =>
       dsimp only at hmem
       split at hmem
-      · exact (NoProposal.entries _ _ _ (by simp [Node.restart, Node.acCall]) e hmem ℓ hc
-          hcall).elim
+      · obtain rfl := List.mem_singleton.mp hmem
+        cases hc
+        cases hcall
       · cases hmem
     | tick v t =>
       dsimp only at hmem
@@ -150,7 +126,7 @@ theorem proposal_call_read {y : V} {i p : Nat} {e : LogEntry (Family.params (Rea
       · cases hmem
       rename_i hyv
       subst hyv
-      have ht : evtTime r i = t := by simp [evtTime, Model.Run.cutTime, hev]; rfl
+      have ht : evtTime r i = t := evtTime_of_getElem hev
       rw [ht]
       unfold CallLog.tickLog at hmem
       dsimp only at hmem
@@ -167,7 +143,7 @@ theorem proposal_call_read {y : V} {i p : Nat} {e : LogEntry (Family.params (Rea
       · obtain ⟨rest, hd, hnr⟩ := duties_propose (ep := ep) r.1 hslot.1 hslot.2
         rw [hd, CallLog.runDutiesLog_cons', CallLog.runDutiesLog_cons'] at hmem
         replace hmem := mem_right_of_noProposal hmem
-          (dutyStep_noProposal r.2 y start (d := .tick t) (fun s h => by cases h)) hc hcall
+          (.of (CallLog.dutyStepLog_entry r.2 y start (.tick t)) nofun) hc hcall
         replace hmem := mem_left_of_noProposal hmem (runDuties_noProposal r.2 y rest hnr _) hc
           hcall
         obtain ⟨h1, h2⟩ := dutyStep_propose_split r.2 hmem hc hcall
