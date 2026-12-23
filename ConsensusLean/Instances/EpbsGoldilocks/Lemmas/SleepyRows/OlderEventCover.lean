@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadMajority
@@ -37,6 +38,7 @@ import Mathlib.Tactic.Positivity
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 
 /-! # Earlier confirmations in the Sleepy proposer's view -/
@@ -46,20 +48,19 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
 open Classical in
-/-- For an origin strictly older than the proposer's voting slot, the ready honest seats supply
-a strict cover. The view may hold unresolved ballots: here it is their authenticated targets
+/-- For a node that every honest HEAD of the proposer's voting slot extends, the ready honest seats
+supply a strict cover. The view may hold unresolved ballots: here it is their authenticated targets
 in the run, rather than their resolution at the proposal, that matters. -/
-private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon)
-    (hfr : AnchoredFrames r) {i s : Nat} {C : Beacon (Fintype.card V)}
-    (hC : Proposed ep r i C) (hs : C.slot = s + 1)
-    (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
-    {w : V} {j p t : Nat} {x : Node} (hw : r.2.point.HonestAt w (evtTime r j))
-    (hx : SlottedConfirmation r w j p t x) (hts : t < s) :
+private theorem votes_proposal_cover (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
+    (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hσ : s₀.slot ≤ s)
+    (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i)) {x : Node}
+    (hvotes : ∀ a k, EmittedAt r a k → a.slot = s → RunExtends r x a.target) :
     let L := proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)
     let sp := Family.params L
     let Φ := eraseFrame (Goldilocks.Node.frame L.node)
@@ -132,12 +133,10 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
     refine ⟨hp, fun hf => hh (r.2.point.faultyAt_mono hTd hf), ?_⟩
     intro a ha hak
     obtain ⟨has, k', hk'⟩ := emitted a ha (hak ▸ hh)
-    obtain ⟨z, l, q, e, ℓ, hz, he, hℓ, hem⟩ :=
-      honestLogHead_iff.mp (honestLogHead_of_emitted hv hk')
-    exact headExtends r hrun hsvc hfr w j p t x hw hx z l q e ℓ a hz he hℓ hem (has ▸ hts)
+    exact hvotes a k' hk' has
   let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
   have hth : 4 * r.1.ΔAC * (s : Int) + r.1.ΔAC ≤ r.2.horizon := by rw [hT] at hTH; linarith
-  have hbound := committee_bound_capped hrun y s hth
+  have hbound := committee_bound_capped hrun y s hσ hth
   have hout : (W.participants \ S).card ≤ (K.filter fun v => v ∈ r.2.point.faultyAt d).card := by
     refine (Finset.card_map r.2.key.toEmbedding).symm.le.trans (Finset.card_le_card ?_)
     intro v hv'
@@ -163,9 +162,9 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
     have hrelay := head_held_of_row hv (headRelayRow_of_service hv hsvc) (hlt ▸ hhon) hsend
       (h0.trans hlo) (T := T)
       (by
-        rw [max_eq_left (h0.trans hlo)]
-        have hm : max (evtTime r l) (4 * r.1.ΔAC * a.slot) ≤
-            4 * r.1.ΔAC * a.slot + r.1.ΔAC := max_le hhi (by linarith)
+        have hm : max (max (evtTime r l) s₀.gst) (4 * r.1.ΔAC * a.slot) ≤
+            4 * r.1.ΔAC * a.slot + r.1.ΔAC :=
+          max_le (max_le hhi (has ▸ hrun.gst_le_deadline hσ)) (by linarith)
         rw [has] at hm ⊢; rw [hT]; linarith)
       (by rw [has, hT]; linarith) hiHon hcall hTH hit.ge (by rw [has]; exact hrs)
     have inView {b : HeadVote sp.n} {u : Time}
@@ -187,15 +186,16 @@ private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
-private theorem proposal_store_of_early (hv : (epbsSystem ep V).Valid r)
-    (hsvc : ACServiceBefore r r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
-    (hC : Proposed ep r i C) (hs : C.slot = s + 1)
+private theorem proposal_store_of_early (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
+    (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hσ : s₀.slot ≤ s)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
     {w : V} {j : Nat} (hw : r.2.point.HonestAt w (evtTime r j))
     (hj : j < r.2.events.length) (htime : evtTime r j ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC)
     {B : Beacon (Fintype.card V)} (hB : B ∈ (Reads.atCut r w (j + 1)).node.fg.tree)
     (hAnc : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key C.proposer) i).node.fg.F B) :
     B ∈ (Reads.atCut r (r.2.key C.proposer) i).node.fg.tree := by
+  have hv := hrun.clean.1
   let y := r.2.key C.proposer
   have hΔ := r.1.ΔAC_pos
   have hil := (List.getElem?_eq_some_iff.mp hC.1).1
@@ -212,20 +212,21 @@ private theorem proposal_store_of_early (hv : (epbsSystem ep V).Valid r)
   have hkH : r.2.point.HonestAt w (evtTime r k) :=
     fun hf => hw (r.2.point.faultyAt_mono hkj hf)
   have hdeadline (l : Nat) (hl : l ≤ i) :
-      deadline r y l (evtTime r k) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
-    have h := deadline_le (r := r) (y := y) (k := l) (τ := evtTime r k)
+      deadline r y l (max (evtTime r k) s₀.gst) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
+    have h := deadline_le (r := r) (y := y) (k := l) (τ := max (evtTime r k) s₀.gst)
       (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * s) (fun n hn hR => hrs n (hn.trans hl) hR)
-    have hmax := max_le (hkj.trans htime) (show 4 * r.1.ΔAC * s ≤
+    have hmax := max_le (max_le (hkj.trans htime) (show s₀.gst ≤ 4 * r.1.ΔAC * s +
+      2 * r.1.ΔAC by linarith [hrun.gst_le_deadline hσ])) (show 4 * r.1.ΔAC * s ≤
       4 * r.1.ΔAC * s + 2 * r.1.ΔAC by linarith)
     linarith
   obtain ⟨q, e, he, -, -, hf⟩ := proposal_call_logged hC (by omega)
   have hfg : (proposalRead ep r i y (slotStart r C.slot)).node.fg =
       (Reads.atCut r y i).node.fg := by
     rw [hs]; exact proposalRead_fg_eq_atCut r y i s
-  have hdi : deadline r y i (evtTime r k) r.1.ΔAC ≤ evtTime r i := by
+  have hdi : deadline r y i (max (evtTime r k) s₀.gst) r.1.ΔAC ≤ evtTime r i := by
     linarith [hdeadline i le_rfl]
   obtain ⟨l, p, log, hl, hlog, hentry, hlt⟩ := hsvc.relay w k B hkH haccept
-    (evtTime_nonneg hv k) y i q hready.2.2.1 (List.getElem?_eq_some_iff.mp he).1
+    y i q hready.2.2.1 (List.getElem?_eq_some_iff.mp he).1
     (hdi.trans hready.2.1) hdi ((hf.trans hfg).symm ▸ hAnc)
   have hli : l < i := by
     rcases hl with h | ⟨rfl, _⟩
@@ -236,13 +237,18 @@ private theorem proposal_store_of_early (hv : (epbsSystem ep V).Valid r)
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
-private theorem olderEvent_frame_of_sleepy (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+/-- **A block that an honest validator holds by two delays into the slot before the proposal is in
+the proposer's frame**, if it names a node `x` that is compatible with every node confirmed from the
+start on and is not at or below the proposer's finalized block. -/
+private theorem early_block_in_frame (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
-    (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
-    {y : V} {j p t : Nat} {x : Node} (hy : r.2.point.HonestAt y (evtTime r j))
-    (hx : SlottedConfirmation r y j p t x) (ht : t ≤ s)
-    (hj : evtTime r j ≤ 4 * r.1.ΔAC * C.slot)
+    (hσ : s₀.slot ≤ s) (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
+    {y : V} {j : Nat} (hy : HonestCut r y (j + 1))
+    (htime : evtTime r j ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC)
+    {D : Beacon (Fintype.card V)} (hD : D ∈ (Reads.atCut r y (j + 1)).node.fg.tree) {x : Node}
+    (hDr : D.root = x.root) (hDs : D.slot ≤ s) (hstatus : x.status ≠ .pending → D.slot < s)
+    (hP : ∀ c, EventFrom r s₀ i c → CompatibleNodes r c x)
     (hxF : ¬ RunExtends r x ⟨(Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
       (4 * r.1.ΔAC * C.slot)).node).F.root, .pending⟩) :
     (∃ B ∈ (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
@@ -250,47 +256,9 @@ private theorem olderEvent_frame_of_sleepy (hrun : RunSleepy r)
       (x.status ≠ .pending → B.slot + 1 < C.slot)) ∧
     RunExtends r ⟨(Reads.atCut r (r.2.key C.proposer) i).node.fg.F.root, .pending⟩ x := by
   have hv := hrun.clean.1
-  have hjl := hx.event_lt_length
-  have hΔ := r.1.ΔAC_pos
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hjH := laws.cutTime_le_horizon (j + 1) hjl
-  have htime : evtTime r j ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
-    have hmono {k l : Nat} (h : k ≤ l) : (4 * r.1.ΔAC * k : Time) ≤ 4 * r.1.ΔAC * l :=
-      mul_le_mul_of_nonneg_left (by exact_mod_cast h) (by positivity)
-    rw [hs, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hj
-    rcases (slottedConfirmation_time hv hx).2 with ho | hr
-    · linarith [hmono ht]
-    · have hts : t + 1 ≤ s := by
-        by_contra! h
-        have he : t = s := by omega
-        rw [he, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hr
-        linarith
-      linarith [hmono hts]
-  have candidate : ∃ q ∈ Reads.talliesAt r y j, Confirmation.Candidate q.frame t x := by
-    obtain ⟨e, he, ℓ, hℓ, h | h⟩ := slottedConfirmation_iff.mp hx
-    · obtain ⟨q, hq, -, hqs, hsel⟩ := h
-      exact ⟨q, (mem_talliesAt_iff hv).mpr ⟨p, e, he, tallyDelta_eq e ▸ hq⟩,
-        hqs ▸ (Confirmation.deepest_spec hsel).1.1⟩
-    · obtain ⟨hts, U, hu, hsel⟩ := h
-      obtain ⟨q, hq, -, -, -, -, hs', -, hc, -⟩ := optimistic_quorum_at_call hv he hℓ hu hsel
-      exact ⟨q, hq, (hs'.trans hts.symm) ▸ hc⟩
-  obtain ⟨q, hq, B, hB, -, hBr, hstatus⟩ := candidate
-  obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hB
-  have hDc := store_honest_erased hv (show HonestCut r y (j + 1) from ⟨hjl, hy⟩) hD
-  have hDr : D.root = x.root := hBr
+  have hDH := honestBlocks_of_cut hv hy hD
   have hinj := honestBlocks_root_inj hrun.clean
-  have hDs : D.slot ≤ t := by
-    obtain ⟨_, k, _, a, _, he, _, has, hxa⟩ := hx.sleepy_supporter hrun hsvc hy hjH
-    obtain ⟨A, hA, hAr, hAs⟩ := emitted_target_slot_le hv he
-    obtain ⟨Q, hQ, hQa, hhon⟩ := emittedAt_iff.mp he
-    have haH : r.2.point.HonestAt (r.2.key a.signer) (evtTime r k) :=
-      (head_cast_sends hv hQ hQa).2.1 ▸ hhon
-    have hAc : HonestCut r (r.2.key a.signer) (k + 1) := ⟨emittedAt_lt_length hv he, haH⟩
-    obtain ⟨G, _, hext⟩ := runExtends_iff.mp hxa
-    obtain ⟨E, hE, hEr, hle⟩ := slot_le_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩)
-      hinj hext hDc.1 hBr
-    obtain rfl := hinj hE (honestBlocks_of_cut hv hAc hA) (hEr.trans hAr.symm)
-    exact hle.trans (has ▸ hAs)
   let w := r.2.key C.proposer
   let L := proposalRead ep r i w (4 * r.1.ΔAC * C.slot)
   let st := (Reads.atCut r w i).node.fg
@@ -301,52 +269,82 @@ private theorem olderEvent_frame_of_sleepy (hrun : RunSleepy r)
   have hic : HonestCut r w i := ⟨hil.le, fun hf => hready.2.2.1
     (r.2.point.faultyAt_mono (laws.cutTime_mono i (i + 1) (Nat.le_succ i) hil) hf)⟩
   have hFx : RunExtends r ⟨st.F.root, .pending⟩ x := by
-    have hne : ¬ RunExtends r x ⟨st.F.root, .pending⟩ := by
-      intro h
-      apply hxF
-      change RunExtends r x ⟨L.node.fg.F.root, .pending⟩
-      rw [hfg]; exact h
-    rcases (hfr w i hic).1 with hg | ⟨z, ⟨v, k, q, hk, hvk, hz⟩, hFz⟩
-    · rw [hg]
-      have h := genesis_le_store hv (show HonestCut r y (j + 1) from ⟨hjl, hy⟩) hD
-      have hx' : (⟨D.root, x.status⟩ : Node) = x := by rw [hDr]
-      have hpend : RunExtends r ⟨D.root, .pending⟩ x := by
-        by_cases hp : x.status = .pending
-        · rw [← hx', hp]; exact ⟨D, hDc.2 ▸ hDc.1, .refl⟩
-        · rw [← hx']
-          exact ⟨D, hDc.2 ▸ hDc.1, Relation.ReflTransGen.single
-            ⟨D, hDc.2 ▸ hDc.1, rfl, Or.inl ⟨rfl, rfl, hp⟩⟩⟩
-      exact runExtends_trans h hpend
-    · let n := r.2.events.length
-      have hxE : EventWithin r n x := ⟨y, j, p, hjl, hy,
-        confirmedEvent_iff_exists_slot.mpr ⟨t, hx⟩⟩
-      have hzE : EventWithin r n z := ⟨v, k, q, hk.trans_le hil.le, hvk, hz⟩
-      rcases sleepy_eventSafety hrun hsvc hfr n x z le_rfl hxE hzE with hxz | hzx
-      · exact (run_extends_total hrun.clean hxz hFz).resolve_left hne
-      · exact runExtends_trans hFz hzx
+    obtain ⟨c, hc, hFc⟩ := hrun.finalized_atCut hic
+    refine (CompatibleNodes.below hrun.clean (hP c hc).symm hFc).resolve_left fun h => hxF ?_
+    change RunExtends r x ⟨L.node.fg.F.root, .pending⟩
+    rw [hfg]; exact h
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w i)).1
   have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
   have hAnc : Goldilocks.Anc (HonestBlocks r) st.F D := by
     obtain ⟨G, -, hext⟩ := runExtends_iff.mp hFx
     obtain ⟨E, hE, hEr, hAnc⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩)
       hinj (honestBlocks_of_cut hv hic hFm) hext
-    obtain rfl := hinj hE (hDc.2 ▸ hDc.1) (hEr.trans hDr.symm)
+    obtain rfl := hinj hE hDH (hEr.trans hDr.symm)
     exact hAnc
-  have hDi := proposal_store_of_early hv hsvc hC hs hready hy hjl htime hD hAnc
+  have hDi := proposal_store_of_early hrun hsvc hC hs hσ hready hy.2 hy.1 htime hD hAnc
   have hDf := target_frame hrun.clean hic hDi hDr hFx
   have hMem : eraseBlock D ∈ (eraseFrame (Goldilocks.Node.frame L.node)).tree := by
     change eraseBlock D ∈ (eraseFrame L.node.fg.toFrame).tree
     rw [hfg]
     exact ⟨D, hDf, rfl⟩
-  refine ⟨⟨eraseBlock D, hMem, hBr, ?_, ?_⟩, hFx⟩
+  refine ⟨⟨eraseBlock D, hMem, (eraseBlock_root D).trans hDr, ?_, fun hn => ?_⟩, hFx⟩
   · change D.slot < C.slot
     omega
-  · intro hn
-    change D.slot + 1 < C.slot
-    rcases hstatus with h | h
-    · exact (hn h).elim
-    · change D.slot < t at h
-      omega
+  · change D.slot + 1 < C.slot
+    have := hstatus hn
+    omega
+
+open Family in
+set_option backward.isDefEq.respectTransparency false in
+/-- **The block of the start is in the proposer's frame and covered in its slot-`s` view**, unless
+the proposer finalized it: every honest HEAD of the slot extends it. -/
+theorem start_cover_of_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
+    {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
+    (hσ : s₀.slot ≤ s) (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
+    (hP : ∀ c, EventFrom r s₀ i c → CompatibleNodes r c s₀.node)
+    {c : HeadVote (Fintype.card V)} {jc : Nat} (hc : EmittedAt r c jc) (hcs : c.slot = s)
+    (hxF : ¬ RunExtends r s₀.node ⟨(Goldilocks.Node.frame (proposalRead ep r i
+      (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)).node).F.root, .pending⟩) :
+    let x := s₀.node
+    (∃ B ∈ (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
+        (4 * r.1.ΔAC * C.slot)).node)).tree, B.root = x.root ∧ B.slot < C.slot ∧
+      (x.status ≠ .pending → B.slot + 1 < C.slot)) ∧
+    let L := proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)
+    let sp := Family.params L
+    let Φ := eraseFrame (Goldilocks.Node.frame L.node)
+    let W := AC.views sp (eraseState L.node.ac) Φ (4 * r.1.ΔAC * C.slot) true
+    ∃ S : Finset (Fin sp.n), (∀ k ∈ S, k ∈ W.participants ∧
+        (1 < (W.held.filter fun (v : HeadVote sp.n) => v.signer = k).card ∨
+          (∃ a ∈ W.held, a.signer = k ∧ a ∈ W.support ∧ Extends Φ x a.target) ∨
+          (r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * C.slot) ∧
+            ∀ a ∈ W.held, a.signer = k → RunExtends r x a.target))) ∧
+      (W.participants.filter fun k => k ∉ S ∨
+        1 < (W.held.filter fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card := by
+  intro x
+  have hv := hrun.clean.1
+  -- the caster of `c` holds the block, below the target of `c`
+  obtain ⟨T, hT, hTr, hTs⟩ := emitted_target_slot_le hv hc
+  obtain ⟨Q, hQ, hQc, hhon⟩ := emittedAt_iff.mp hc
+  have hcut : HonestCut r (r.2.key c.signer) (jc + 1) := ⟨emittedAt_lt_length hv hc, by
+    change r.2.point.HonestAt _ (evtTime r jc)
+    rwa [(head_cast_sends hv hQ hQc).2.1]⟩
+  have hroot := (Goldilocks.Store.accepted_tree _ _ _ _
+    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key c.signer) (jc + 1))).1).2.1.1
+  have hext := extends_store_of_run_valid hv hrun.clean.2 hcut
+    (hrun.start_le_vote hsvc hc (hσ.trans hcs.ge)) ⟨T, hT, hTr⟩
+  obtain ⟨D, hD, hDr⟩ := root_of_extends_left ⟨T, hT, hTr⟩ hext
+  obtain ⟨T', hT', hT'r, hle⟩ := slot_le_of_extends hroot hext hD hDr
+  obtain rfl : T' = T := hroot hT' hT (hT'r.trans hTr.symm)
+  have htime := (emittedAt_time hv hc).2
+  change evtTime r jc ≤ _ at htime
+  rw [hcs] at htime
+  refine ⟨(early_block_in_frame hrun hsvc hC hs hσ hready hcut
+    (htime.trans (by linarith [r.1.ΔAC_pos])) hD hDr (hle.trans (hcs ▸ hTs)) (fun h => absurd rfl h)
+    hP hxF).1, ?_⟩
+  obtain ⟨S, hS, hcount⟩ := votes_proposal_cover hrun hsvc hC hs hσ hready
+    (fun a k ha has => hrun.start_le_vote hsvc ha (hσ.trans has.ge))
+  exact ⟨S, fun k hk => ⟨(hS k hk).1, Or.inr (Or.inr (hS k hk).2)⟩, hcount⟩
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
@@ -356,15 +354,14 @@ of the view's participants, each an equivocator, a supported local extender, or 
 proposal with every held ballot above `x`, outnumbers the participants outside it or equivocating.
 A confirmation at or below the proposer's finalized block (`hxF` fails) is below the proposal
 directly. -/
-theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+theorem olderEvent_cover_of_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
-    (_hhold : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i + r.1.ΔAC))
     {y : V} {j p t : Nat} {x : Node} (hy : r.2.point.HonestAt y (evtTime r j))
-    (hx : SlottedConfirmation r y j p t x) (ht : t ≤ s)
+    (hσ' : s₀.slot ≤ t) (hx : SlottedConfirmation r y j p t x) (ht : t ≤ s)
     (hj : evtTime r j ≤ 4 * r.1.ΔAC * C.slot)
-    (_hfirst : ∀ z, EventWithin r j z → CompatibleNodes r z ⟨C.root, .pending⟩)
+    (hP : ∀ c, EventFrom r s₀ i c → CompatibleNodes r c x)
     (hxF : ¬ RunExtends r x ⟨(Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
       (4 * r.1.ΔAC * C.slot)).node).F.root, .pending⟩) :
     (∃ B ∈ (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
@@ -381,15 +378,63 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
             ∀ a ∈ W.held, a.signer = k → RunExtends r x a.target))) ∧
       (W.participants.filter fun k => k ∉ S ∨
         1 < (W.held.filter fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card := by
-  obtain ⟨hframe, hF⟩ := olderEvent_frame_of_sleepy hrun hsvc hfr hC hs hready hy hx ht hj hxF
+  have hσ := hσ'.trans ht
+  obtain ⟨hframe, hF⟩ : _ ∧ _ := by
+    have hv := hrun.clean.1
+    have hjl := hx.event_lt_length
+    have hΔ := r.1.ΔAC_pos
+    have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+    have hjH := laws.cutTime_le_horizon (j + 1) hjl
+    have htime : evtTime r j ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
+      have hmono {k l : Nat} (h : k ≤ l) : (4 * r.1.ΔAC * k : Time) ≤ 4 * r.1.ΔAC * l :=
+        mul_le_mul_of_nonneg_left (by exact_mod_cast h) (by positivity)
+      rw [hs, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hj
+      rcases (slottedConfirmation_time hv hx).2 with ho | hr
+      · linarith [hmono ht]
+      · have hts : t + 1 ≤ s := by
+          by_contra! h
+          have he : t = s := by omega
+          rw [he, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hr
+          linarith
+        linarith [hmono hts]
+    have candidate : ∃ q ∈ Reads.talliesAt r y j, Confirmation.Candidate q.frame t x := by
+      obtain ⟨e, he, ℓ, hℓ, h | h⟩ := slottedConfirmation_iff.mp hx
+      · obtain ⟨q, hq, -, hqs, hsel⟩ := h
+        exact ⟨q, (mem_talliesAt_iff hv).mpr ⟨p, e, he, tallyDelta_eq e ▸ hq⟩,
+          hqs ▸ (Confirmation.deepest_spec hsel).1.1⟩
+      · obtain ⟨hts, U, hu, hsel⟩ := h
+        obtain ⟨q, hq, -, -, -, -, hs', -, hc, -⟩ := optimistic_quorum_at_call hv he hℓ hu hsel
+        exact ⟨q, hq, (hs'.trans hts.symm) ▸ hc⟩
+    obtain ⟨q, hq, B, hB, -, hBr, hstatus⟩ := candidate
+    obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hB
+    have hDc := store_honest_erased hv (show HonestCut r y (j + 1) from ⟨hjl, hy⟩) hD
+    have hDr : D.root = x.root := hBr
+    have hDs : D.slot ≤ t := by
+      have hinj := honestBlocks_root_inj hrun.clean
+      obtain ⟨_, k, _, a, _, he, _, has, hxa⟩ := hx.sleepy_supporter hrun hsvc hσ' hy hjH
+      obtain ⟨A, hA, hAr, hAs⟩ := emitted_target_slot_le hv he
+      obtain ⟨Q, hQ, hQa, hhon⟩ := emittedAt_iff.mp he
+      have haH : r.2.point.HonestAt (r.2.key a.signer) (evtTime r k) :=
+        (head_cast_sends hv hQ hQa).2.1 ▸ hhon
+      have hAc : HonestCut r (r.2.key a.signer) (k + 1) := ⟨emittedAt_lt_length hv he, haH⟩
+      obtain ⟨G, _, hext⟩ := runExtends_iff.mp hxa
+      obtain ⟨E, hE, hEr, hle⟩ := slot_le_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩)
+        hinj hext hDc.1 hBr
+      obtain rfl := hinj hE (honestBlocks_of_cut hv hAc hA) (hEr.trans hAr.symm)
+      exact hle.trans (has ▸ hAs)
+    refine early_block_in_frame hrun hsvc hC hs hσ hready ⟨hjl, hy⟩ htime hD hDr (hDs.trans ht)
+      (fun hn => ?_) hP hxF
+    exact (hstatus.resolve_left hn).trans_le ht
   refine ⟨hframe, ?_⟩
   rcases Nat.lt_or_eq_of_le ht with hts | hts
-  · obtain ⟨S, hS, hcount⟩ := olderLabel_proposal_cover hrun hsvc hfr hC hs hready hy hx hts
+  · obtain ⟨S, hS, hcount⟩ := votes_proposal_cover hrun hsvc hC hs hσ hready
+      (fun a k ha has => hrun.confirmed_le_vote hsvc hy hσ' hx ha (has ▸ hts))
     exact ⟨S, fun k hk => ⟨(hS k hk).1, Or.inr (Or.inr (hS k hk).2)⟩, hcount⟩
   subst t
   intro L sp Φ W
   have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
+  have hgst : s₀.gst ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by linarith [hrun.gst_le_deadline hσ]
   have hjl := hx.event_lt_length
   let w := r.2.key C.proposer
   let T : Time := 4 * r.1.ΔAC * C.slot
@@ -481,7 +526,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
   rw [min_comm] at hsize
   have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp
     (hsize ▸ lt_min (Fintype.card_pos_iff.mpr ⟨w⟩) ep.headSeats_pos)
-  have hbudget := sleepy_committee_faults hrun s (by rw [hT] at hTH; linarith) hne
+  have hbudget := sleepy_committee_faults hrun s hσ (by rw [hT] at hTH; linarith) hne
   have hequiv := (Nat.mul_le_mul_left 2 (Finset.card_le_card hbad)).trans_lt hbudget
   have hpart := (Finset.card_le_card hseats).trans_eq hsize
   have cover : ∀ k ∈ S, k ∈ W.participants ∧
@@ -497,7 +542,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
     have hon : r.2.point.HonestAt y (evtTime r l) := fun hf => hy (r.2.point.faultyAt_mono hlj hf)
     have h0 := evtTime_nonneg hv l
     have hrelay := head_held_of_row hv (headRelayRow_of_service hv hsvc) hon hsend h0 (T := T)
-      (by rw [max_eq_left h0, has', hT]; have := max_le (hlj.trans hEarly.le)
+      (by rw [has', hT]; have := max_le (max_le (hlj.trans hEarly.le) hgst)
             (show 4 * r.1.ΔAC * s ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC by linarith)
           linarith)
       (by rw [has', hT]; linarith) hready.2.2.1 hcall hTH hit.ge (by rw [has']; exact hrs)
@@ -531,7 +576,7 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
         obtain ⟨Y, hY, hYr, hFY⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩)
           hinj (honestBlocks_of_cut hv hic hFm) h
         exact hinj hY hXH (hYr.trans hXr.symm) ▸ hFY
-      have hXi := proposal_store_of_early hv hsvc hC hs hready hy hjl hEarly.le hX hAnc
+      have hXi := proposal_store_of_early hrun hsvc hC hs hσ hready hy hjl hEarly.le hX hAnc
       have hXΦ : eraseBlock X ∈ Φ.tree := by
         rw [hΦ]
         exact ⟨X, target_frame hrun.clean hic hXi hXr hFa, rfl⟩
@@ -550,14 +595,14 @@ theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
           have hlj' := evtTime_mono hv (show l' ≤ j by omega) hjl
           have hon' : r.2.point.HonestAt y (evtTime r l') :=
             fun hf => hy (r.2.point.faultyAt_mono hlj' hf)
-          have hdi : deadline r w i (evtTime r l') r.1.ΔAC ≤ evtTime r i := by
-            have hd := deadline_le (r := r) (y := w) (k := i) (τ := evtTime r l')
+          have hdi : deadline r w i (max (evtTime r l') s₀.gst) r.1.ΔAC ≤ evtTime r i := by
+            have hd := deadline_le (r := r) (y := w) (k := i) (τ := max (evtTime r l') s₀.gst)
               (δ := r.1.ΔAC) hrs
-            have hm := max_le (hlj'.trans hEarly.le) (show 4 * r.1.ΔAC * s ≤
+            have hm := max_le (max_le (hlj'.trans hEarly.le) hgst) (show 4 * r.1.ΔAC * s ≤
               4 * r.1.ΔAC * s + 2 * r.1.ΔAC by linarith)
             linarith
           obtain ⟨τ', hE'⟩ := envelope_held_of_service hv hsvc hon' hsend'
-            (evtTime_nonneg hv l') hready.2.2.1 hcall (hdi.trans hready.2.1) hdi
+            hready.2.2.1 hcall (hdi.trans hready.2.1) hdi
           have hcorr := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y (j + 1))).2.1
           obtain ⟨Z, hZ, hZe⟩ : ∃ Z ∈ (Reads.atCut r y (j + 1)).node.fg.tree,
               eraseBlock Z = eraseBlock Y := by

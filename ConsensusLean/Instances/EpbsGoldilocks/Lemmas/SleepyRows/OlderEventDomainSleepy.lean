@@ -44,13 +44,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
 `olderEvent_domain_sleepy`: at a ready proposal `C` of slot `s + 1`, every node of the
-proposer's read frame below an honest confirmation `x` of label at most `s`, with `x`'s block in
-the frame above the finalized block, is in the proposer's walk domain.
+proposer's read frame below a node `x` of the frame is in the proposer's walk domain, if `x` is above
+the start, compatible with every node confirmed from it on, and at or below an honest HEAD of a slot
+at most `s`.
 
-* The line from the finalized block to `x`'s block, and for a refined `x` a child of its status,
-  are in the viable tree: every honest FG row of the proposer's store names a block comparable
-  with `x` (`released_row_comparable`, every event comparable with `x` by `sleepy_eventSafety`),
-  and every certificate has one (`certRows_atCut`, `mem_viableTree_of_line`, `tipChild_viable`).
+* `x`'s block has a viable head above it, and for a refined `x` a child of its status has
+  (`SleepyFrom.viable_atCut`, `SleepyFrom.resolved_viable_from`).
 * A FULL edge strictly below `x` has a FULL child in the store (`proposalRead_childReady`); a
   FULL `x` itself has its payload ready at the proposal: an honest supporter of `x` sampled it by
   its cast, its envelope reaches the proposer before `ts(s) + 2Δ` under AC service, and the
@@ -62,15 +61,16 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+  {s₀ : Start}
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
 /-- **A FULL payload below an honest earlier HEAD is ready at a ready proposal**, in a Sleepy
 run: an honest HEAD `c` of slot at most `s` extending `⟨B, FULL⟩` makes `B`'s payload ready in the
 read state of a ready proposal of slot `s + 1`. -/
-theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
-    (hC : Proposed ep r i C) (hs : C.slot = s + 1)
+theorem proposalRead_full_ready_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
+    (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hσ : s₀.slot ≤ s)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
     {c : HeadVote (Fintype.card V)} {jc : Nat} (hec : EmittedAt r c jc) (hcs : c.slot ≤ s)
     {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
@@ -116,10 +116,11 @@ theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
     exact h1.trans h2
   -- the envelope reaches the proposer before `ts(s) + 2Δ`
   obtain ⟨pp, e, hpe, hecut, -, -⟩ := proposal_call_logged hC hpos
-  have hdl : deadline r y i (evtTime r i') r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
-    have h1 := deadline_le (r := r) (y := y) (k := i) (τ := evtTime r i') (δ := r.1.ΔAC) hrs
-    have h2 : max (evtTime r i') (4 * r.1.ΔAC * s) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
-      max_le (by linarith) (by linarith)
+  have hdl : deadline r y i (max (evtTime r i') s₀.gst) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
+    have h1 := deadline_le (r := r) (y := y) (k := i) (τ := max (evtTime r i') s₀.gst)
+      (δ := r.1.ΔAC) hrs
+    have h2 : max (max (evtTime r i') s₀.gst) (4 * r.1.ΔAC * s) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
+      max_le (max_le (by linarith) (hrun.gst_le_deadline hσ)) (by linarith)
     linarith
   obtain ⟨u', hu'T, hu'⟩ := envelope_held_before_of_service hv hsvc hxH hsnd hyi
     ⟨pp, e, _, hpe, hecut⟩ hdl (by linarith) (by rw [htS]; linarith)
@@ -167,54 +168,17 @@ theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
     exact hsam
   exact proposalRead_readyPayload hC hpos (readyPayload_persist hv hji hil.le hR)
 
-/-- Run ancestry between blocks of an honest cut store is store ancestry. -/
-private theorem cutAnc_of_run' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {y : V} {k : Nat} (hk : HonestCut r y k)
-    {E B : Beacon (Fintype.card V)} (hE : E ∈ (Reads.atCut r y k).node.fg.tree)
-    (hB : B ∈ (Reads.atCut r y k).node.fg.tree) {s₁ s₂ : Status}
-    (h : RunExtends r ⟨E.root, s₁⟩ ⟨B.root, s₂⟩) : (Reads.atCut r y k).node.fg.Anc E B := by
-  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
-  have hinj := (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1.1
-  obtain ⟨C, hC, hCr, hEC⟩ := anc_of_extends hinj hE
-    (extends_store_of_run_valid hv hnc hk h ⟨B, hB, rfl⟩)
-  obtain rfl : C = B := hinj hC hB hCr
-  exact hEC
-
-/-- A block run-above a refined node `⟨X, s⟩` of an honest cut store is above a status-`s` child
-of `X`. -/
-private theorem cutChild_of_run' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {y : V} {k : Nat} (hk : HonestCut r y k)
-    {X E : Beacon (Fintype.card V)} (hX : X ∈ (Reads.atCut r y k).node.fg.tree)
-    (hE : E ∈ (Reads.atCut r y k).node.fg.tree) {s : Status} (hs : s ≠ .pending)
-    (h : RunExtends r ⟨X.root, s⟩ ⟨E.root, .pending⟩) :
-    ∃ C ∈ (Reads.atCut r y k).node.fg.tree, ChildBinds X C s ∧
-      (Reads.atCut r y k).node.fg.Anc C E := by
-  have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
-  have hinj := (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1.1
-  have he := extends_store_of_run_valid hv hnc hk h ⟨E, hE, rfl⟩
-  rcases Relation.ReflTransGen.cases_head he with heq | ⟨w, edge, hrest⟩
-  · exact absurd (congrArg Node.status heq) hs
-  obtain ⟨B', hB', hB'r, e1 | ⟨hw, C, hC, hCr, hbind⟩⟩ := edge
-  · exact absurd e1.1 hs
-  obtain rfl : B' = X := hinj hB' hX hB'r
-  obtain ⟨wr, ws⟩ := w
-  simp only at hw hCr
-  subst hw
-  rw [← hCr] at hrest
-  obtain ⟨D, hD, hDr, hCD⟩ := anc_of_extends hinj hC hrest
-  obtain rfl : D = E := hinj hD hE hDr
-  exact ⟨C, hC, hbind, hCD⟩
-
 set_option backward.isDefEq.respectTransparency false in
-/-- **The proposer's walk domain contains the line below an earlier confirmation**, in a Sleepy
-run: `olderEvent_domain_of_sleepy` with `x`'s block in the proposer's read frame (`hxΦ`). -/
-theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
-    (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+/-- **The proposer's walk domain contains the line below a node `x` of its frame**, if `x` is above
+the start, compatible with every node confirmed from the start on, and at or below an honest HEAD of
+an earlier slot. -/
+theorem olderEvent_domain_sleepy (hrun : SleepyFrom r s₀)
+    (hsvc : ACService r s₀.gst r.2.horizon)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
-    (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
-    {y : V} {j p t : Nat} {x : Node} (hy : r.2.point.HonestAt y (evtTime r j))
-    (hx : SlottedConfirmation r y j p t x) (ht : t ≤ s)
-    (hj : evtTime r j ≤ 4 * r.1.ΔAC * C.slot)
+    (hσ : s₀.slot ≤ s) (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i)) {x : Node}
+    (hP : ∀ c, EventFrom r s₀ i c → CompatibleNodes r c x) (hsx : RunExtends r s₀.node x)
+    {c : HeadVote (Fintype.card V)} {jc : Nat} (hec : EmittedAt r c jc) (hcs : c.slot ≤ s)
+    (hxc : RunExtends r x c.target)
     (hxΦ : ∃ B ∈ (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
         (4 * r.1.ΔAC * C.slot)).node)).tree, B.root = x.root) :
     ∀ w, Extends (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i
@@ -226,8 +190,6 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
         (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
           (4 * r.1.ΔAC * C.slot)).node)).tree w := by
   have hv := hrun.clean.1
-  have hnc := hrun.clean.2
-  have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   set yp := r.2.key C.proposer with hypdef
   set L := proposalRead ep r i yp (4 * r.1.ΔAC * C.slot) with hLdef
@@ -245,46 +207,12 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
     change eraseFrame L.node.fg.toFrame = _
     rw [hfg]
   have hRS := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r yp i)).1
-  have hinjS := (Goldilocks.Store.accepted_tree _ _ _ _ hRS).2.1.1
-  have hcohS := (Goldilocks.Store.accepted_tree _ _ _ _ hRS).2.1
-  have hFS := (Goldilocks.Store.cache_invariants _ _ _ _ hRS).1
   -- `x`'s block `X`, above the finalized block
   obtain ⟨Xe, hXe, hXer⟩ := hxΦ
   rw [hΦ] at hXe
   obtain ⟨X, ⟨hXS, hFX⟩, rfl⟩ := hXe
   have hXr : X.root = x.root := (eraseBlock_root X).symm.trans hXer
-  have hxX : x = ⟨X.root, x.status⟩ := by rw [hXr]
-  -- every event up to a cut covering `i` and `x` is compatible with `x`
-  have hjl : j < r.2.events.length := hx.event_lt_length
-  set N := max i (j + 1) with hNdef
-  have hN : N ≤ r.2.events.length := max_le hil.le hjl
-  have hxE : EventWithin r N x :=
-    ⟨y, j, p, by omega, hy, (confirmedEvent_iff_exists_slot).mpr ⟨t, hx⟩⟩
-  have hsafe := sleepy_eventSafety hrun hsvc hfr
-  have hP : ∀ z, EventWithin r N z → CompatibleNodes r z x := fun z hz => hsafe N z x hN hz hxE
-  have hFx : RunExtends r ⟨S.F.root, .pending⟩ x := by
-    obtain ⟨-, -, -, hanch⟩ := rawFrame_wellFormed r yp i
-    exact runExtends_of_honestCut hv hcut (hanch x ⟨X, ⟨hXS, hFX⟩, hXr⟩)
-  have hgx : RunExtends r ⟨ep.genesisRoot, .pending⟩ x :=
-    (genesis_le_store hv hcut hFS).trans hFx
-  -- honest rows name blocks comparable with `x`
-  have hG := certRows_atCut hrun.1 hrun.fail hcut
-  have hrow : ∀ Y ∈ S.tree, ∀ a ∈ Y.fgPayload,
-      HonestRow r i a →
-      ∀ E ∈ S.tree, E.root = a.T → NodesComparable r ⟨E.root, .pending⟩ x := by
-    intro Y hY a ha haH E _ hEr
-    obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
-    obtain ⟨t', o, hso, ho, hom⟩ := signAt_released hsign
-    exact released_row_comparable hrun.1 hP hgx hso ho hom (by omega) hon hEr
-  have hXv : X ∈ S.toFrame.viableTree S.toFrame.tree := by
-    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS
-        hG 0 (Pb := X)
-      (fun Y hY a ha haH _ E hE hEr => by
-        rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
-        · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))
-        · exact Or.inr (cutAnc_of_run' hv hnc hcut hXS hE (by rw [← hxX]; exact h)))
-      hXS hFX .refl (by have := ProtocolBlocks.hj_lt_h hRS hXS; omega)
-    exact mem_viableTree_of_desc hXS hFX hW (Goldilocks.Anc.mono (fun _ h => h.1) hPW) hWv.2.2
+  have hXv := hrun.viable_atCut hcut (B := X) ⟨hXS, hFX⟩ hXr hP hsx
   -- the erased proposal frame
   have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) := by rw [hs]
   obtain ⟨-, hchain⟩ := Family.lockSlot_proposalRead r hv hCs he
@@ -297,11 +225,6 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
   have hbx : eraseBlock X ∈ (eraseFrame (Goldilocks.Node.frame L.node)).viableTree
       (eraseFrame (Goldilocks.Node.frame L.node)).tree := by
     rw [hΦ]; exact viableTree_erase' hXv
-  -- the supporter of `x`, for a FULL `x`
-  obtain ⟨_w, _ic, _kc, c, _hc, hec, _hle, hcs, hxc⟩ :=
-    hx.sleepy_supporter hrun hsvc hy (hj.trans (by
-      have := hready.2.1; rw [show (4 * r.1.ΔAC * C.slot : Time) = evtTime r i by
-        simp only [evtTime, Model.Run.cutTime, he]; rfl]; exact this))
   have hReady : ∀ B ∈ (eraseFrame (Goldilocks.Node.frame L.node)).tree,
       Extends (eraseFrame (Goldilocks.Node.frame L.node)) ⟨B.root, .full⟩ x →
       ReadyPayload B (eraseState L.node.ac).holds (eraseState L.node.ac).sampled id := by
@@ -313,7 +236,7 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
       rw [hΦ] at hB'
       obtain ⟨B₀, ⟨hB₀, -⟩, rfl⟩ := hB'
       have hBH := (store_honest_erased hv hcut hB₀).1
-      exact proposalRead_full_ready_sleepy hrun hsvc hC hs hready hec (hcs ▸ ht) hBH
+      exact proposalRead_full_ready_sleepy hrun hsvc hC hs hσ hready hec hcs hBH
         (heq ▸ hxc)
     · cases e1.1
     · have hDB : D = B := AC.erase_injOn hr hD hB hDr
@@ -328,18 +251,10 @@ theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
       ∃ D ∈ (eraseFrame (Goldilocks.Node.frame L.node)).viableTree
         (eraseFrame (Goldilocks.Node.frame L.node)).tree, ChildBinds (eraseBlock X) D x.status := by
     intro hpend
-    have tip := tipChild_viable hRS hG hXS hFX (s := x.status)
-      (fun Y hY a ha haH _ E hE hEr => by
-        rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
-        · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))
-        · rw [hxX] at h
-          exact Or.inr (cutChild_of_run' hv hnc hcut hXS hE hpend h))
     rw [hΦ]
-    rcases tip with hvX | ⟨D, hD, hb, W, hW, hDW, hvW⟩
-    · exact Or.inl ⟨X, ⟨hXS, hFX, hvX⟩, rfl⟩
-    · have hFD : S.Anc S.F D := hFX.tail ⟨hXS, hD, hb.1⟩
-      exact Or.inr ⟨eraseBlock D, viableTree_erase' (mem_viableTree_of_desc hD hFD hW hDW hvW),
-        hb⟩
+    exact (hrun.resolved_viable_from hcut hRS (fun _ h => h) (certRows_atCut hrun.1 hrun.fail hcut)
+      hXS hFX hXr hpend hP hsx).imp (fun h => ⟨X, h, rfl⟩)
+      fun ⟨D, hD, hb⟩ => ⟨eraseBlock D, viableTree_erase' hD, hb⟩
   exact AC.domain_on_line_tree (AC.erase_injOn hr) hRooted hbx
     ((eraseBlock_root X).trans hXr).symm hReady hTop
 

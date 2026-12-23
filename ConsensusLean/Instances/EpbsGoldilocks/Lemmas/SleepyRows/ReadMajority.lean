@@ -155,6 +155,19 @@ theorem next_deadline_le (hv : (epbsSystem ep V).Valid r) {y : V} {k m : Nat} {u
   have : max τ (4 * r.1.ΔAC * m) ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC := max_le hτ (by linarith)
   unfold updateTime; linarith
 
+/-- **An honest HEAD of every slot from the start on exists**, when its HEAD duty is within the
+horizon. -/
+theorem vote_exists (hrun : SleepyFrom r s₀) (y : V) {m : Nat} (hσ : s₀.slot ≤ m)
+    (hth : 4 * r.1.ΔAC * (m : Int) + r.1.ΔAC ≤ r.2.horizon) :
+    ∃ a j, EmittedAt r a j ∧ a.slot = m := by
+  classical
+  obtain ⟨v, hv'⟩ := Finset.card_pos.mp
+    (Nat.zero_lt_of_lt (committee_bound_capped hrun y m hσ hth))
+  obtain ⟨hK, hrd, -⟩ := Finset.mem_filter.mp hv'
+  obtain ⟨k, hs, rfl⟩ := Finset.mem_map.mp hK
+  obtain ⟨a, j, hE, -, ham⟩ := ready_seat_casts r hrun.clean.1 hs hrd hth
+  exact ⟨a, j, hE, ham⟩
+
 /-- **The target block of an honest slot-`(m+1)` HEAD above the reader's finalized root reaches
 the reader by its slot-`m` update tick** (`ReadyUpdate.block_in_time` one slot later). The caster
 holds the target block after its cast; it accepted it before (or it is genesis), and the relay
