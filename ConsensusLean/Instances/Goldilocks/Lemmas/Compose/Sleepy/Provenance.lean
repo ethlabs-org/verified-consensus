@@ -1,23 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Locks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordLocks
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 
 public section
 
@@ -33,7 +18,8 @@ comparability: it holds of every Goldilocks run, by the handlers alone.
   update of slot `s` locks blocks on its result's path, an optimistic check locks its selection,
   and the lock functions only move locks back (`AC.locks_move_back`). `AC.lock_provenance` does
   not tie an update's locks to its result, so both facts come from one induction over the cuts
-  of the node (`good_state`), which follows each AC handler (`Good`, `Down`). -/
+  of the node (`RecordLocks.good_state`), over the record and lock changes of each AC call
+  (`RecordLocks.call_steps`). -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -43,13 +29,6 @@ open RecordLocks
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-
-/-! ### The AC functions write the record and the locks only from selections
-
-`Good R G A`: the record of `A` satisfies `R` and each stored lock `G`. When `G` is closed under
-moving a lock back in the frame (`Down`), every AC function keeps `Good`, given `R` and `G` of the
-blocks it newly selects: an optimistic selection (a fast lock of the current slot) and the result
-of a non-vetoed update (locks of its slot on ancestors of the result). -/
 
 /-! ### The record and the locks at the cuts of an honest node -/
 
@@ -68,9 +47,6 @@ theorem record_step_origin {ini : Fin sp.n → (goldilocksNode sp).State}
       ∃ C ∈ (tr.state y i).fg.tree, C.root = (tr.state y (i + 1)).ac.latestConfirmed ∧
         ∃ s CV, AC.ResultAt tr.projAC y i s C CV ∨
           AC.OptimisticLockAt tr.projAC y i s C CV := by
-  let R := fun r => r = (tr.state y i).ac.latestConfirmed ∨
-    ∃ C ∈ (tr.state y i).fg.tree, C.root = r ∧
-      ∃ s CV, AC.ResultAt tr.projAC y i s C CV ∨ AC.OptimisticLockAt tr.projAC y i s C CV
   by_cases hc : ∃ c, tr.CallAt y i c
   · obtain ⟨c, hc⟩ := hc
     rw [tr.state_succ_of_call hc]
@@ -82,57 +58,18 @@ theorem record_step_origin {ini : Fin sp.n → (goldilocksNode sp).State}
         hfr ▸ Store.frame_realization _ _ _ _ (fg_reachable hrun.toLocalRun hy i)
       have hΦT : ℓ.frame.tree ⊆ (tr.state y i).fg.tree := by
         rw [hfr]; exact fun _ h => h.1
-      have hpc : tr.projAC.CallAt y i ℓ := projAC_callAt.2 hc
       have hps := projAC_state hrun.toLocalRun hy i
+      have hs := call_steps (projAC_callAt.2 hc) hΦ (hrun.time_nonneg i) (hps.symm ▸ hstep)
+      rw [hps] at hs
+      let R := fun r => r = (tr.state y i).ac.latestConfirmed ∨
+        ∃ C ∈ (tr.state y i).fg.tree, C.root = r ∧
+          ∃ s CV, AC.ResultAt tr.projAC y i s C CV ∨ AC.OptimisticLockAt tr.projAC y i s C CV
       have h : Good R (fun _ => True) (tr.state y i).ac :=
         good_iff.2 ⟨Or.inl rfl, fun _ _ => trivial⟩
-      have hD : Down ℓ.frame (fun _ => True) :=
-        down_iff.2 fun _ _ _ _ _ _ _ _ _ _ _ => trivial
-      have opt : ∀ A₀, AC.OptimisticPoint tr.projAC y i ℓ A₀ → ∀ B,
-          AC.optimisticSelect sp A₀ ℓ.frame (tr.time i) = some B →
-          R B.root ∧ ∀ _ : Nat, True := by
-        intro A₀ hpt B hsel
-        have hB : B ∈ ℓ.frame.tree := by
-          exact AC.optimisticSelect_mem_tree hsel
-        exact ⟨Or.inr ⟨B, hΦT hB, rfl, _, _, Or.inr ⟨ℓ, A₀, hpt, rfl, hsel, rfl⟩⟩, fun _ => trivial⟩
-      have emit : ∀ e ∈ ℓ.emits, ∀ B, AC.optimisticSelect sp
-          (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame (tr.time i) = some B →
-          R B.root ∧ ∀ _ : Nat, True := fun e he => opt _ ⟨hpc, Or.inr (Or.inr ⟨e, he, rfl⟩)⟩
-      have hpost := congrArg Prod.fst hstep
-      have hem := congrArg Prod.snd hstep
-      dsimp only at hpost hem
-      change R (tr.post i).ac.latestConfirmed
-      rw [← hpost]
-      cases hcall : ℓ.call with
-      | tick =>
-        rw [hcall] at hem
-        apply (good_iff.1 (good_onTick hΦ hD y h (fun e he => emit e (hem ▸ he)) ?_)).1
-        intro ht hs0 hj C hC
-        have hu : AC.UpdateAt tr.projAC y i (sp.slot (tr.time i) - 1) ℓ := by
-          refine ⟨hpc, hcall, ?_, hps ▸ hj⟩
-          change tr.time i = _
-          conv_lhs => rw [ht]
-          simp only [ACParams.ts]
-          push_cast [Nat.cast_sub hs0]
-          ring
-        exact ⟨Or.inr ⟨C, hΦT (AC.deepest_mem hC).1.1, rfl, _, _,
-          Or.inl ⟨ℓ, hu, hps ▸ hC, rfl⟩⟩, fun _ _ _ _ _ => trivial⟩
-      | proposal => exact (good_iff.1 (good_proposal h _)).1
-      | toFG => exact (good_iff.1 (good_toFG h _)).1
-      | message m =>
-        rw [hcall] at hem
-        exact (good_iff.1 (good_tryVote hΦ hD y (good_optimistic hΦ hD (good_admitVote h _ _)
-          (opt _ ⟨hpc, Or.inl ⟨m, hcall, by rw [hps]; rfl⟩⟩))
-          (fun e he => emit e (hem ▸ he)))).1
-      | block B =>
-        rw [hcall] at hem
-        exact (good_iff.1 (good_tryVote hΦ hD y (good_optimistic hΦ hD (good_blockReceipt h _ _)
-          (opt _ ⟨hpc, Or.inr (Or.inl ⟨B, hcall, by rw [hps]; rfl⟩)⟩))
-          (fun e he => emit e (hem ▸ he)))).1
-      | restart =>
-        change R (AC.acRestart sp y (tr.state y i).ac ℓ.frame (tr.time i)).1.latestConfirmed
-        rw [(AC.restart_state sp _ y _ ℓ.frame (tr.time i) hΦ (hrun.time_nonneg i)).2.2.1]
-        exact Or.inl rfl
+      exact (good_iff.1 (h.steps hΦ (down_iff.2 fun _ _ _ _ _ _ _ _ _ _ _ => trivial) hs
+        (fun B hB ⟨CV, hO⟩ => ⟨Or.inr ⟨B, hΦT hB, rfl, _, CV, Or.inr hO⟩, fun _ => trivial⟩)
+        fun C hC ⟨CV, hR⟩ => ⟨Or.inr ⟨C, hΦT hC, rfl, _, CV, Or.inl hR⟩,
+          fun _ _ _ _ _ => trivial⟩)).1
   · rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩]
     exact Or.inl rfl
 
@@ -162,7 +99,7 @@ theorem record_origin {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H) (i : Nat) :
     ∃ C ∈ (tr.state y i).fg.tree, C.root = (tr.state y i).ac.latestConfirmed ∧
       (C.root = sp.genesisRoot ∨ ∃ s, Origin tr H C s) :=
-  have ⟨C, hC, hCr, h⟩ := recOK_iff.1 (good_iff.1 (good_state hrun hnc hy i)).1
+  have ⟨C, hC, hCr, h⟩ := record_origin_before hrun hnc hy i
   ⟨C, hC, hCr, h.imp_right fun ⟨s, hs⟩ => ⟨s, hs.origin⟩⟩
 
 /-- **Every stored lock sits below an origin of its slot** whose event precedes the cut, and names

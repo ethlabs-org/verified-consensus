@@ -1,10 +1,10 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
 
 public section
 
@@ -25,45 +25,6 @@ namespace Consensus.Goldilocks.AC
 
 variable {sp : ACParams} {FGP : Type}
 
-/-- Two distinct children of one block of a coherent set conflict. -/
-private theorem not_anc_sibling {S : Set (Blk sp.n FGP)} (hS : Coherent S) {X D Y : Blk sp.n FGP}
-    (hX : X ∈ S) (hDS : D ∈ S) (hD : D.parent = some X.root) (hY : Y.parent = some X.root)
-    (hne : D ≠ Y) : ¬ Anc S D Y := by
-  intro h
-  obtain rfl | ⟨Z, hDZ, hZY⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 h
-  · exact hne rfl
-  obtain rfl : Z = X := hS.1 hZY.1 hX (Option.some.inj (hZY.2.2.symm.trans hY))
-  have h₁ := (Anc.slot_le hS hDZ).1
-  have h₂ := hS.2 Z hX D hDS hD
-  omega
-
-/-- The support of the latest view is among its votes. -/
-private theorem latestView_support {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} {v : Vote sp.n}
-    (hv : v ∈ (latestView sp A Φ t).1.support) : v ∈ (latestView sp A Φ t).1.votes := by
-  simp only [latestView, voteView, voteViewList, View.ofLists, Set.mem_ofPred_eq,
-    List.mem_filter] at hv ⊢
-  exact hv.1
-
-/-- The supporters in the latest view are among its voters. -/
-private theorem supporters_subset_voters {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
-    (B : Blk sp.n FGP) :
-    supporters Φ (latestView sp A Φ t).1 (latestView sp A Φ t).2 B ⊆
-      voters (latestView sp A Φ t).1.votes := by
-  rintro i ⟨-, x, hx, hxi, -⟩
-  exact ⟨x, latestView_support hx, hxi⟩
-
-/-- In the latest view, no validator supports two conflicting blocks. -/
-private theorem supporters_disjoint {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
-    {t : Time} {D Y : Blk sp.n FGP} (hc : ¬ Compatible Φ.tree D Y) :
-    Disjoint (supporters Φ (latestView sp A Φ t).1 (latestView sp A Φ t).2 D)
-      (supporters Φ (latestView sp A Φ t).1 (latestView sp A Φ t).2 Y) := by
-  rw [Set.disjoint_left]
-  rintro i ⟨hne, x, hx, hxi, -, hD⟩ ⟨-, x', hx', hx'i, -, hY⟩
-  obtain rfl : x = x' := by
-    by_contra h
-    exact hne ⟨x, latestView_support hx, x', latestView_support hx', h, hxi, hx'i⟩
-  exact hc (compatible_of_ancR hΦ hD hY)
-
 /-- **The head reaches `R`.** At a well-formed frame, `ac_head(𝒜, Φ, t)` extends `R ∈ Φ.tree`
 when the anchor is compatible with `R`, and `R` is at or below the anchor, or `R` is in the
 viable tree and a strict majority of the latest view's voters support it. -/
@@ -81,11 +42,10 @@ theorem anc_acHead {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {t 
   have hfa : Φ.Anc Φ.F a := finalized_anc_getAnchor hΦ A t
   change Φ.Anc R (getHead sp A Φ t (Φ.viableTree Φ.tree) V s)
   rw [getHead_eq_ghost]
-  rcases hsup with hRa | ⟨hRv, hmaj⟩
+  by_cases hRa : Φ.Anc R a
   · exact hRa.trans (anc_ghost hvt _ haT)
-  rcases hcomp with haR | hRa
-  swap
-  · exact hRa.trans (anc_ghost hvt _ haT)
+  have haR := hcomp.resolve_right hRa
+  obtain ⟨hRv, hmaj⟩ := hsup.resolve_left hRa
   refine anc_ghost_of_best hΦ.coherent hvt (hΦ.finite.subset hvt) hR _ haR
     (Set.ncard_le_ncard (fun X hX => hX.1.1) hΦ.finite) fun X haX hXR hne => ?_
   obtain rfl | ⟨Y, hXY, hYR⟩ := Relation.ReflTransGen.cases_head_iff.1 hXR
@@ -93,55 +53,32 @@ theorem anc_acHead {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {t 
   obtain ⟨W, hW, hWv, hRW⟩ := Frame.viableTree_witness hRv
   have hYv : Y ∈ Φ.viableTree Φ.tree := Frame.mem_viableTree_iff.mpr
     ⟨hXY.2.1, (hfa.trans haX).tail hXY, W, hW, hWv, hYR.trans hRW⟩
-  have hsub : (supporters Φ V s R).ncard ≤ (supporters Φ V s Y).ncard :=
-    Set.ncard_le_ncard (supporters_antitone sp FGP Φ V s Y R hYR) (Set.toFinite _)
-  refine ⟨Y, ⟨⟨hYv, hXY.2.2, Or.inr (Or.inr ?_)⟩, fun D' hD' hne' => Or.inl ?_⟩, hYR⟩
-  · have := supporters_ncard_le_headScore sp (Φ := Φ) (V := V) (s := s) (B := Y)
-    omega
-  -- a sibling `D'` of `Y` has fewer supporters
-  have hc : ¬ Compatible Φ.tree D' Y := by
-    rintro (h | h)
-    · exact not_anc_sibling hΦ.coherent hXY.1 hD'.1.1 hD'.2.1 hXY.2.2 hne' h
-    · exact not_anc_sibling hΦ.coherent hXY.1 hXY.2.1 hXY.2.2 hD'.2.1 (Ne.symm hne') h
-  have hu : (supporters Φ V s D' ∪ supporters Φ V s Y).ncard =
-      (supporters Φ V s D').ncard + (supporters Φ V s Y).ncard :=
-    Set.ncard_union_eq (supporters_disjoint (A := A) (t := t) hΦ hc) (Set.toFinite _)
-      (Set.toFinite _)
-  have hle : (supporters Φ V s D' ∪ supporters Φ V s Y).ncard ≤ (voters V.votes).ncard :=
-    Set.ncard_le_ncard (Set.union_subset (supporters_subset_voters (A := A) (t := t) D')
-      (supporters_subset_voters (A := A) (t := t) Y)) (Set.toFinite _)
-  apply (headScore_lt_headScore_iff sp).mpr
-  omega
+  have hsub : V.support ⊆ V.votes := by
+    intro v hv
+    simp only [V, latestView, voteView, voteViewList, View.ofLists, Set.mem_ofPred_eq,
+      List.mem_filter] at hv ⊢
+    exact hv.1
+  exact ⟨Y, isBest_of_majority hΦ hsub hvt subset_rfl subset_rfl hmaj hYv hXY.2.2 hYR, hYR⟩
 
 /-- **The confirmed tip is the record** when the head extends the block `R` of the tree named by
 `latest_confirmed`. -/
 theorem acConfirmed_eq {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time}
     {R : Blk sp.n FGP} (hR : R ∈ Φ.tree) (hr : R.root = A.latestConfirmed)
     (hH : Φ.Anc R (acHead sp A Φ t)) : acConfirmed sp A Φ t = R := by
-  have hin : InTree Φ A.latestConfirmed := ⟨R, hR, hr⟩
-  have hl : lookup Φ A.latestConfirmed = some R := by
-    unfold lookup
-    rw [dite_eq_left_of_eq_true (eq_true hin)]
-    obtain ⟨h₁, h₂⟩ := hin.choose_spec
-    rw [hΦ.coherent.1 h₁ hR (h₂.trans hr.symm)]
+  have hl : lookup Φ A.latestConfirmed = some R := hr ▸ lookup_of_mem hΦ hR
+  have hCR := (acConfirmed_lower hΦ A t).2.1
+  rw [hl, Option.getD_some] at hCR
+  refine Anc.antisymm hΦ.coherent hCR ?_
   set S := {X | X ∈ Φ.tree ∧ Φ.Anc X R ∧ Φ.Anc X (acHead sp A Φ t)}
-  have hS : S ⊆ Φ.tree := fun X hX => hX.1
-  obtain ⟨D, hD⟩ := exists_deepest hΦ hS ⟨R, hR, Relation.ReflTransGen.refl, hH⟩
-  have hch : ∀ B ∈ S, ∀ C ∈ S, Compatible Φ.tree B C := fun B hB C hC =>
-    anc_total hΦ.coherent hB.2.1 hC.2.1
-  have hRD := anc_deepest hΦ hS hch hD R ⟨hR, Relation.ReflTransGen.refl, hH⟩
-  have hDR := (deepest_mem hD).1.2.1
-  change (deepest Φ {X | X ∈ Φ.tree ∧ Φ.Anc X ((lookup Φ A.latestConfirmed).getD Φ.F) ∧
-    Φ.Anc X (acHead sp A Φ t)}).getD Φ.F = R
-  rw [hl, Option.getD_some]
-  change (deepest Φ S).getD Φ.F = R
-  rw [hD, Option.getD_some]
-  exact Anc.antisymm hΦ.coherent hDR hRD
-
-/-- At a well-formed frame, the head is in the tree. -/
-private theorem acHead_mem {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) (t : Time) :
-    acHead sp A Φ t ∈ Φ.tree := by
-  exact getHead_mem_of_finalized_mem hΦ.rooted.1 Frame.viableTree_subset A t _ _
+  have hS : S ⊆ Φ.tree := fun _ hX => hX.1
+  have hRS : R ∈ S := ⟨hR, .refl, hH⟩
+  obtain ⟨D, hD⟩ := exists_deepest hΦ hS ⟨R, hRS⟩
+  have hC : acConfirmed sp A Φ t = D := by
+    unfold acConfirmed
+    simp only [hl, Option.getD_some]
+    change (deepest Φ S).getD Φ.F = D
+    rw [hD, Option.getD_some]
+  exact hC ▸ anc_deepest hΦ hS (fun B hB C hC => anc_total hΦ.coherent hB.2.1 hC.2.1) hD R hRS
 
 /-- **The confirmed tip falls back to `Φ.F`** when the tree holds no block named by
 `latest_confirmed`. -/
@@ -150,17 +87,9 @@ theorem acConfirmed_eq_F {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK �
   have hl : lookup Φ A.latestConfirmed = none := by
     unfold lookup
     exact dite_eq_right hr
-  set S := {X | X ∈ Φ.tree ∧ Φ.Anc X Φ.F ∧ Φ.Anc X (acHead sp A Φ t)}
-  have hS : S ⊆ Φ.tree := fun X hX => hX.1
-  obtain ⟨D, hD⟩ := exists_deepest hΦ hS
-    ⟨Φ.F, hΦ.rooted.1, Relation.ReflTransGen.refl, hΦ.rooted.2 _ (acHead_mem hΦ t)⟩
-  have hDS := (deepest_mem hD).1
-  change (deepest Φ {X | X ∈ Φ.tree ∧ Φ.Anc X ((lookup Φ A.latestConfirmed).getD Φ.F) ∧
-    Φ.Anc X (acHead sp A Φ t)}).getD Φ.F = Φ.F
-  rw [hl, Option.getD_none]
-  change (deepest Φ S).getD Φ.F = Φ.F
-  rw [hD, Option.getD_some]
-  exact Anc.antisymm hΦ.coherent hDS.2.1 (hΦ.rooted.2 _ hDS.1)
+  obtain ⟨hC, hCF, -⟩ := acConfirmed_lower hΦ A t
+  rw [hl, Option.getD_none] at hCF
+  exact Anc.antisymm hΦ.coherent hCF (hΦ.rooted.2 _ hC)
 
 end Consensus.Goldilocks.AC
 

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 
 public section
 
@@ -109,6 +110,49 @@ theorem tick_first_cut {tr : RunTrace A} {j : Nat} {t : Time} {x : Nat} {fgDue :
     simpa only [Nat.add_zero] using hc.trans (congrArg some hl.2)
   exact ⟨_, rfl, ⟨by simpa only [Nat.add_zero] using hn, hc'⟩,
     by simpa only [Nat.add_zero] using ht⟩
+
+section
+
+variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
+  {proposer : Nat → Fin P.n}
+
+/-- In the cuts of an event, an `ac_proposal` cut is a tick's. -/
+theorem exec_ac_proposal (y : Fin P.n) (st : NodeState A) (t : Time) (e : Event A)
+    {ℓ : ACLabel A} (hm : Cut.ac ℓ ∈ (exec proposer dg y st t e).2) (hc : ℓ.call = .proposal) :
+    ∃ x fgDue, e = .tick x fgDue := by
+  simpa only [hc] using event_of_mem_exec proposer dg y st t e hm
+
+/-- The AC cuts of a tick by position: its `ac_proposal` cut is its second cut, and its first
+two cuts are not `ac_on_block` cuts. -/
+theorem onTick_ac_index (y : Fin P.n) (st : NodeState A) (t : Time) (x : Nat)
+    (fgDue : Bool) {k : Nat}
+    {ℓ : ACLabel A} (hk : (onTick proposer dg y st t x fgDue).2[k]? = some (Cut.ac ℓ)) :
+    (ℓ.call = .proposal → k = 1) ∧ (k ≤ 1 → ∀ B, ℓ.call ≠ .block B) := by
+  obtain ⟨ℓt, pc, uc, hlt, hcs, hpc, hup⟩ := @tick_order P A proposer dg y st t x fgDue
+  have huc : ∀ ℓ', Cut.ac ℓ' ∈ uc → ℓ'.call = .toFG := by
+    cases fgDue <;> simp only [Bool.false_eq_true, ↓reduceIte] at hup
+    · simp [hup]
+    · obtain ⟨ℓu, hlu, rfl | ⟨C, rfl⟩ | ⟨C, a, rfl⟩⟩ := hup <;> simp [hlu]
+  rw [hcs] at hk
+  rcases k with _ | k
+  · obtain rfl : ℓt = ℓ := by simpa using hk
+    simp [hlt]
+  rw [List.getElem?_cons_succ] at hk
+  rcases hpc with ⟨-, rfl⟩ | ⟨-, ℓp, hlp, hpc⟩
+  · simp [huc ℓ (List.mem_of_getElem? hk)]
+  obtain ⟨Lb, rfl, hLb⟩ : ∃ Lb, pc = Cut.ac ℓp :: Lb ∧
+      ∀ ℓ', Cut.ac ℓ' ∈ Lb → ∃ B, ℓ'.call = .block B := by
+    rcases hpc with rfl | ⟨B, -, -, rfl | ⟨ℓb, hlb, rfl⟩⟩ <;> exact ⟨_, rfl, by simp_all⟩
+  rcases k with _ | k
+  · obtain rfl : ℓp = ℓ := by simpa using hk
+    simp [hlp]
+  rw [List.cons_append, List.getElem?_cons_succ] at hk
+  rcases List.mem_append.1 (List.mem_of_getElem? hk) with hm | hm
+  · obtain ⟨B, hB⟩ := hLb ℓ hm
+    simp [hB]
+  · simp [huc ℓ hm]
+
+end
 
 end Consensus.Goldilocks.Compose
 

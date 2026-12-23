@@ -4,23 +4,18 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Locks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
 /-! # Joint provenance of the AC record and locks
 
-The cut induction uses the selected execution law and explicit frame geometry.
-It needs no cache budget, sleepy invariant or arming conclusion.
--/
+`call_steps` lists the changes that one AC call makes to the record and the locks (`RecordStep`):
+`unlock`, an optimistic check that selects, the update. A property of the record and of each lock
+(`Good`) that holds of each selection passes through a call (`Good.steps`). The cut induction
+(`good_state`) uses the selected execution law and explicit frame geometry. It needs no cache
+budget, sleepy invariant or arming conclusion. -/
 
 namespace Consensus.Goldilocks.Compose.RecordLocks
 
@@ -47,124 +42,161 @@ theorem down_iff {FGP : Type} {Φ : AC.Frm sp.n FGP} {G : AC.Lock → Prop} :
 
 section Handlers
 
-variable {FGP : Type} {R : Nat → Prop} {G : AC.Lock → Prop} {Φ : AC.Frm sp.n FGP}
+variable {FGP : Type} {R : Nat → Prop} {G : AC.Lock → Prop} {Φ : AC.Frm sp.n FGP} {t : Time}
+  {Res Opt : AC.Blk sp.n FGP → Prop} {A A' : AC.ACState sp.n}
 
-private theorem good_movesBack (hD : Down Φ G) {L L' : Set AC.Lock} (hm : AC.MovesBack sp Φ L L')
-    (h : ∀ l ∈ L, G l) : ∀ l ∈ L', G l := by
-  intro l' hl'
-  obtain ⟨l, hl, hs, -, -, B, hB, hBr, B', hB', hB'r, hA⟩ := hm l' hl'
-  exact down_iff.1 hD l l' hs B hB hBr B' hB' hB'r hA (h l hl)
+/-- One change that a call at the frame `Φ` and time `t` makes to the record and the locks: none, or
+of the locks by `unlock` only; an optimistic check that selects `B`, with `Opt B`; the update of the
+previous slot with the result `C`, with `Res C`. -/
+inductive RecordStep (Φ : AC.Frm sp.n FGP) (t : Time) (Res Opt : AC.Blk sp.n FGP → Prop) :
+    AC.ACState sp.n → AC.ACState sp.n → Prop
+  | keep {A A' : AC.ACState sp.n} (hr : A'.latestConfirmed = A.latestConfirmed)
+      (hl : A'.locks = A.locks ∨
+        ∃ V, A'.locks = AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1) V) :
+      RecordStep Φ t Res Opt A A'
+  | optimistic {A : AC.ACState sp.n} {B : AC.Blk sp.n FGP}
+      (hs : AC.optimisticSelect sp A Φ t = some B) (hB : Opt B) :
+      RecordStep Φ t Res Opt A (AC.optimisticConfirmation sp A Φ t)
+  | update {A : AC.ACState sp.n} {C : AC.Blk sp.n FGP}
+      (hC : AC.getConfirmation sp A Φ (sp.slot t - 1) = some C) (hR : Res C) :
+      RecordStep Φ t Res Opt A (AC.updateConfirmation sp A Φ t (sp.slot t - 1))
 
-private theorem good_addLocks (hΦ : FrameOK Φ) (hD : Down Φ G) {L : Set AC.Lock} {t : Time}
-    {s : Nat} {N : Set (Nat × Bool × Nat)} (h : ∀ l ∈ L, G l)
-    (hN : ∀ p ∈ N, G ⟨p.1, s, p.2.1, p.2.2⟩) :
-    ∀ l ∈ AC.addLocks sp L Φ t s N, G l :=
-  good_movesBack hD ((AC.locks_move_back sp FGP Φ L t hΦ).2.1 s N) (by
-    rintro l (hl | ⟨p, hp, rfl⟩)
-    exacts [h l hl, hN p hp])
+/-- An optimistic check after a receipt that keeps the record and the locks. -/
+private theorem optimistic_steps {A₁ : AC.ACState sp.n}
+    (hr : A₁.latestConfirmed = A.latestConfirmed) (hl : A₁.locks = A.locks)
+    (h : ∀ B, AC.optimisticSelect sp A₁ Φ t = some B → Opt B) :
+    Relation.ReflTransGen (RecordStep Φ t Res Opt) A (AC.optimisticConfirmation sp A₁ Φ t) := by
+  rcases hs : AC.optimisticSelect sp A₁ Φ t with _ | B
+  · exact .single (.keep ((AC.optimisticConfirmation_latestConfirmed_of_none hs).trans hr)
+      (.inl ((AC.optimisticConfirmation_locks_of_none hs).trans hl)))
+  · exact (Relation.ReflTransGen.single (.keep hr (.inl hl))).tail (.optimistic hs (h B hs))
 
-theorem good_admitVote {A : AC.ACState sp.n} (h : Good R G A) (t : Time) (v : Vote sp.n) :
-    Good R G (AC.admitVote sp A t v) := by
-  rw [good_iff] at h ⊢
-  refine ⟨?_, by rw [AC.admitVote_locks_eq]; exact h.2⟩
-  have : (AC.admitVote sp A t v).latestConfirmed = A.latestConfirmed := by
-    rw [AC.admitVote_state]
-  rw [this]
-  exact h.1
+private theorem admitVote_latestConfirmed (A : AC.ACState sp.n) (t : Time) (v : Vote sp.n) :
+    (AC.admitVote sp A t v).latestConfirmed = A.latestConfirmed := by
+  rw [AC.admitVote_state]
 
-theorem good_blockReceipt {A : AC.ACState sp.n} (h : Good R G A) (t : Time)
-    (B : AC.Blk sp.n FGP) : Good R G (AC.blockReceipt sp A t B) := h
-
-theorem good_optimistic (hΦ : FrameOK Φ) (hD : Down Φ G) {A : AC.ACState sp.n}
-    (h : Good R G A) {t : Time}
-    (hnew : ∀ B, AC.optimisticSelect sp A Φ t = some B → R B.root ∧
-      ∀ e, G ⟨B.root, sp.slot t, true, e⟩) :
-    Good R G (AC.optimisticConfirmation sp A Φ t) := by
-  rw [good_iff] at h ⊢
-  rcases hsel : AC.optimisticSelect sp A Φ t with _ | B
-  · exact ⟨by rw [AC.optimisticConfirmation_latestConfirmed_of_none hsel]; exact h.1, by
-      rw [AC.optimisticConfirmation_locks_of_none hsel]; exact h.2⟩
-  have hl := good_addLocks (t := t) (s := sp.slot t)
-    (N := {(B.root, true, AC.fastExpiry sp A.locks Φ t (sp.slot t))}) hΦ hD h.2
-    (by rintro p rfl; exact (hnew B hsel).2 _)
-  refine ⟨?_, by rwa [AC.optimisticConfirmation_locks_of_some hsel]⟩
-  rw [AC.optimisticConfirmation_latestConfirmed_of_some hsel]
-  rcases AC.updateLatestConfirmed_mem (sp := sp) A Φ B with hr | hr
-  · rw [hr]; exact h.1
-  · rw [hr]; exact (hnew B hsel).1
-
-theorem good_tryVote (hΦ : FrameOK Φ) (hD : Down Φ G) (x : Fin sp.n)
-    {A : AC.ACState sp.n} (h : Good R G A) {t : Time}
-    (hnew : ∀ e ∈ (AC.tryVote sp x A Φ t).2, ∀ B,
-      AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B →
-        R B.root ∧ ∀ e, G ⟨B.root, sp.slot t, true, e⟩) :
-    Good R G (AC.tryVote sp x A Φ t).1 := by
+/-- `try_vote` changes the record and the locks by `unlock` and by its votes' optimistic checks. -/
+theorem tryVote_steps (x : Fin sp.n)
+    (h : ∀ e ∈ (AC.tryVote sp x A Φ t).2, ∀ B,
+      AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B → Opt B) :
+    Relation.ReflTransGen (RecordStep Φ t Res Opt) A (AC.tryVote sp x A Φ t).1 := by
   have hp {L} (hL : L = AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
-      (AC.mergedVoteView sp A Φ (sp.slot t))) : Good R G (AC.votePoint sp L A (sp.slot t)) := by
-    refine good_iff.2 ⟨by rw [AC.votePoint_latestConfirmed]; exact (good_iff.1 h).1, ?_⟩
+      (AC.mergedVoteView sp A Φ (sp.slot t))) :
+      RecordStep Φ t Res Opt A (AC.votePoint sp L A (sp.slot t)) := by
+    refine .keep (AC.votePoint_latestConfirmed _ _ _) ?_
     rw [AC.votePoint_locks]
     split
-    · exact hL ▸ good_movesBack hD ((AC.locks_move_back sp FGP Φ A.locks t hΦ).2.2 _ _)
-        (good_iff.1 h).2
-    · exact (good_iff.1 h).2
-  revert hnew
+    exacts [.inr ⟨_, hL⟩, .inl rfl]
+  revert h
   refine AC.tryVote_ind (P := fun r => (∀ e ∈ r.2, ∀ B,
-    AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B →
-      R B.root ∧ ∀ e, G ⟨B.root, sp.slot t, true, e⟩) → Good R G r.1) (fun _ => h)
-    (fun _ hL _ _ _ => hp hL) fun _ hL _ _ hnew => ?_
-  simp only [List.mem_singleton, forall_eq, AC.ownVote_readPoint] at hnew
-  exact good_optimistic hΦ hD (good_admitVote (hp hL) _ _) hnew
+    AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B → Opt B) →
+      Relation.ReflTransGen (RecordStep Φ t Res Opt) A r.1) (fun _ => .refl)
+    (fun _ hL _ _ _ => .single (hp hL)) fun _ hL _ _ h => ?_
+  simp only [List.mem_singleton, forall_eq, AC.ownVote_readPoint] at h
+  exact .head (hp hL) (optimistic_steps (admitVote_latestConfirmed _ _ _)
+    (AC.admitVote_locks_eq _ _ _) h)
 
-private theorem good_updateConfirmation (hΦ : FrameOK Φ) (hD : Down Φ G)
-    {A : AC.ACState sp.n} (h : Good R G A) {t : Time} {s : Nat}
-    (hnew : ∀ C, AC.getConfirmation sp A Φ s = some C →
-      R C.root ∧ ∀ D ∈ Φ.tree, Φ.Anc D C → ∀ f e, G ⟨D.root, s, f, e⟩) :
-    Good R G (AC.updateConfirmation sp A Φ t s) := by
-  rw [good_iff] at h ⊢
-  rcases hC : AC.getConfirmation sp A Φ s with _ | C
-  · exact ⟨by rw [AC.updateConfirmation_latestConfirmed_of_none hC]; exact h.1, by
-      rw [AC.updateConfirmation_locks_of_none hC]; exact h.2⟩
-  obtain ⟨hR, hG⟩ := hnew C hC
-  refine ⟨?_, ?_⟩
-  · by_cases hv : AC.conflictsWithLock sp A.locks Φ t C
-    · rw [AC.updateConfirmation_latestConfirmed_of_veto hC hv]; exact h.1
-    · rw [AC.updateConfirmation_latestConfirmed_of_some hC hv]
-      rcases AC.updateLatestConfirmed_mem (sp := sp) A Φ C with hr | hr
-      · rw [hr]; exact h.1
-      · rw [hr]; exact hR
-  · rw [AC.updateConfirmation_locks_of_some hC]
-    refine good_addLocks hΦ hD h.2 ?_
-    intro p hp
-    rcases AC.mem_newLocks.1 hp with ⟨D, hd, rfl⟩ | ⟨D, hd, rfl⟩ <;>
-      exact hG D (AC.deepest_mem hd).1.1.1.1 (AC.deepest_mem hd).1.1.1.2.2 _ _
+/-- **The record and lock changes of a call**: `RecordStep`s whose optimistic selections and
+result are those of the call's events. -/
+theorem call_steps {tr : AC.GTrace sp FGP} {x : Fin sp.n} {i : Nat}
+    {ℓ : ACLabel (AC.goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) (hΦ : FrameOK ℓ.frame)
+    (ht : 0 ≤ tr.time i) (hstep : (AC.goldilocksAC sp FGP).step x (tr.state x i) ℓ.frame
+      (tr.time i) ℓ.call = (tr.post i, ℓ.emits)) :
+    Relation.ReflTransGen (RecordStep ℓ.frame (tr.time i)
+        (fun C => ∃ CV, AC.ResultAt tr x i (sp.slot (tr.time i) - 1) C CV)
+        (fun C => ∃ CV, AC.OptimisticLockAt tr x i (sp.slot (tr.time i)) C CV))
+      (tr.state x i) (tr.post i) := by
+  have opt : ∀ A₀, AC.OptimisticPoint tr x i ℓ A₀ → ∀ B,
+      AC.optimisticSelect sp A₀ ℓ.frame (tr.time i) = some B →
+      ∃ CV, AC.OptimisticLockAt tr x i (sp.slot (tr.time i)) B CV :=
+    fun A₀ hpt B hs => ⟨_, ℓ, A₀, hpt, rfl, hs, rfl⟩
+  have hpost := congrArg Prod.fst hstep
+  have hem := congrArg Prod.snd hstep
+  dsimp only at hpost hem
+  have emit := fun e he => opt _ ⟨hc, Or.inr (Or.inr ⟨e, he, rfl⟩)⟩
+  rw [← hem] at emit
+  rw [← hpost]
+  cases hcall : ℓ.call with
+  | tick =>
+    rw [hcall] at emit
+    change ∀ e ∈ (AC.acOnTick sp x _ _ _).2, _ at emit
+    change Relation.ReflTransGen _ _ (AC.acOnTick sp x _ _ _).1
+    unfold AC.acOnTick at emit ⊢
+    dsimp only at emit ⊢
+    split_ifs at emit ⊢ with hj hu hv hv
+    · linarith [hu.1.symm.trans hv, sp.toParams.hΔ]
+    · rcases hC : AC.getConfirmation sp (tr.state x i) ℓ.frame (sp.slot (tr.time i) - 1) with _ | C
+      · exact .single (.keep (AC.updateConfirmation_latestConfirmed_of_none hC)
+          (.inl (AC.updateConfirmation_locks_of_none hC)))
+      · refine .single (.update hC ⟨_, ℓ, ⟨hc, hcall, ?_, hj⟩, hC, rfl⟩)
+        conv_lhs => rw [hu.1]
+        simp only [ACParams.ts]
+        push_cast [Nat.cast_sub hu.2]
+        ring
+    · exact tryVote_steps x emit
+    · exact .refl
+    · exact .refl
+  | proposal => exact .single (.keep (congrArg _ (AC.acProposal_state sp _ _ _))
+      (.inl (congrArg _ (AC.acProposal_state sp _ _ _))))
+  | toFG => exact .single (.keep (congrArg _ (AC.acToFG_state _ _ _))
+      (.inl (congrArg _ (AC.acToFG_state _ _ _))))
+  | message m =>
+    rw [hcall] at emit
+    exact (optimistic_steps (admitVote_latestConfirmed _ _ _) (AC.admitVote_locks_eq _ _ _)
+      (opt _ ⟨hc, Or.inl ⟨m, hcall, rfl⟩⟩)).trans (tryVote_steps x emit)
+  | block B =>
+    rw [hcall] at emit
+    exact (optimistic_steps (A := tr.state x i) (A₁ := AC.blockReceipt sp _ _ B) rfl
+      (AC.blockReceipt_locks _ _ _)
+      (opt _ ⟨hc, Or.inr (Or.inl ⟨B, hcall, rfl⟩)⟩)).trans (tryVote_steps x emit)
+  | restart =>
+    obtain ⟨-, hl, hr, -⟩ := AC.restart_state sp _ x (tr.state x i) ℓ.frame (tr.time i) hΦ ht
+    exact .single (.keep hr (.inl hl))
 
-theorem good_onTick (hΦ : FrameOK Φ) (hD : Down Φ G) (x : Fin sp.n)
-    {A : AC.ACState sp.n} (h : Good R G A) {t : Time}
-    (hopt : ∀ e ∈ (AC.acOnTick sp x A Φ t).2, ∀ B,
-      AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B →
-        R B.root ∧ ∀ e, G ⟨B.root, sp.slot t, true, e⟩)
-    (hupd : t = sp.ts (sp.slot t) + 2 * sp.Δ → 0 < sp.slot t → AC.joined sp A t → ∀ C,
-      AC.getConfirmation sp A Φ (sp.slot t - 1) = some C →
-        R C.root ∧ ∀ D ∈ Φ.tree, Φ.Anc D C → ∀ f e, G ⟨D.root, sp.slot t - 1, f, e⟩) :
-    Good R G (AC.acOnTick sp x A Φ t).1 := by
-  unfold AC.acOnTick at hopt ⊢
-  dsimp only at hopt ⊢
-  split_ifs at hopt ⊢ with hj ht hu hu
-  · exfalso
-    have := sp.toParams.hΔ
-    linarith [ht.1.symm.trans hu]
-  · exact good_updateConfirmation hΦ hD h (hupd ht.1 ht.2 hj)
-  · exact good_tryVote hΦ hD x h hopt
-  · exact h
-  · exact h
-
-theorem good_proposal {A : AC.ACState sp.n}
-    (h : Good R G A) (t : Time) : Good R G (AC.acProposal sp A Φ t).1 := by
-  simpa only [AC.acProposal_state] using h
-
-theorem good_toFG {A : AC.ACState sp.n} (h : Good R G A) (t : Time) :
-    Good R G (AC.acToFG sp A Φ t).1 := by
-  simpa only [AC.acToFG_state] using h
+/-- `Good` is kept by the changes of a call when each selection satisfies `R` and its locks `G`. -/
+theorem Good.steps (hΦ : FrameOK Φ) (hD : Down Φ G) (h : Good R G A)
+    (hs : Relation.ReflTransGen (RecordStep Φ t Res Opt) A A')
+    (hopt : ∀ B ∈ Φ.tree, Opt B → R B.root ∧ ∀ e, G ⟨B.root, sp.slot t, true, e⟩)
+    (hres : ∀ C ∈ Φ.tree, Res C →
+      R C.root ∧ ∀ D ∈ Φ.tree, Φ.Anc D C → ∀ f e, G ⟨D.root, sp.slot t - 1, f, e⟩) :
+    Good R G A' := by
+  have back {L L' : Set AC.Lock} (hm : AC.MovesBack sp Φ L L') (h : ∀ l ∈ L, G l) :
+      ∀ l ∈ L', G l := fun l' hl' =>
+    have ⟨l, hl, hs, _, _, B, hB, hBr, B', hB', hB'r, hA⟩ := hm l' hl'
+    down_iff.1 hD l l' hs B hB hBr B' hB' hB'r hA (h l hl)
+  have add {L : Set AC.Lock} {s : Nat} {N : Set (Nat × Bool × Nat)} (h : ∀ l ∈ L, G l)
+      (hN : ∀ p ∈ N, G ⟨p.1, s, p.2.1, p.2.2⟩) : ∀ l ∈ AC.addLocks sp L Φ t s N, G l :=
+    back ((AC.locks_move_back sp FGP Φ L t hΦ).2.1 s N) (by
+      rintro l (hl | ⟨p, hp, rfl⟩)
+      exacts [h l hl, hN p hp])
+  induction hs with
+  | refl => exact h
+  | @tail A₁ _ _ hstep ih =>
+    rw [good_iff] at ih ⊢
+    cases hstep with
+    | keep hr hl =>
+      refine ⟨hr ▸ ih.1, ?_⟩
+      rcases hl with hl | ⟨V, hl⟩ <;> rw [hl]
+      exacts [ih.2, back ((AC.locks_move_back sp FGP Φ _ t hΦ).2.2 _ V) ih.2]
+    | @optimistic B hs hB =>
+      obtain ⟨hR, hG⟩ := hopt B (AC.optimisticSelect_mem_tree hs) hB
+      rw [AC.optimisticConfirmation_latestConfirmed_of_some hs,
+        AC.optimisticConfirmation_locks_of_some hs]
+      refine ⟨?_, add ih.2 (by rintro p rfl; exact hG _)⟩
+      rcases AC.updateLatestConfirmed_mem (sp := sp) A₁ Φ B with hr | hr <;> rw [hr]
+      exacts [ih.1, hR]
+    | @update C hC hRes =>
+      obtain ⟨hR, hG⟩ := hres C (AC.deepest_mem hC).1.1 hRes
+      rw [AC.updateConfirmation_locks_of_some hC]
+      refine ⟨?_, add ih.2 ?_⟩
+      · by_cases hv : AC.conflictsWithLock sp A₁.locks Φ t C
+        · rw [AC.updateConfirmation_latestConfirmed_of_veto hC hv]; exact ih.1
+        rw [AC.updateConfirmation_latestConfirmed_of_some hC hv]
+        rcases AC.updateLatestConfirmed_mem (sp := sp) A₁ Φ C with hr | hr <;> rw [hr]
+        exacts [ih.1, hR]
+      · intro p hp
+        rcases AC.mem_newLocks.1 hp with ⟨D, hd, rfl⟩ | ⟨D, hd, rfl⟩ <;>
+          exact hG D (AC.deepest_mem hd).1.1.1.1 (AC.deepest_mem hd).1.1.1.2.2 _ _
 
 end Handlers
 
@@ -231,74 +263,20 @@ private theorem good_acCall
     exact fun X hX => hX.1
   have hTU : (tr.state y i).fg.tree ⊆ tr.HonestBlocks H := fun X hX => ⟨y, hy, i, hX⟩
   have hD := down_lockOK hU hTU hΦT (i + 1)
-  have hpc : tr.projAC.CallAt y i ℓ := projAC_callAt.2 hc
   have hps : tr.projAC.state y i = (tr.state y i).ac :=
     projAC_stateWith hrun.toLocalRun hy i
-  have opt : ∀ A₀, AC.OptimisticPoint tr.projAC y i ℓ A₀ → ∀ B,
-      AC.optimisticSelect sp A₀ ℓ.frame (tr.time i) = some B →
-      RecOK tr H (tr.state y i).fg.tree (i + 1) B.root ∧
-        ∀ e, LockOK tr H (tr.state y i).fg.tree (i + 1) ⟨B.root, sp.slot (tr.time i), true, e⟩ := by
-    intro A₀ hpt B hsel
-    have hB : B ∈ ℓ.frame.tree := AC.optimisticSelect_mem_tree hsel
-    have hO : AC.OptimisticLockAt tr.projAC y i (sp.slot (tr.time i)) B _ :=
-      ⟨ℓ, A₀, hpt, rfl, hsel, rfl⟩
-    have hOb : OriginBefore tr H B (sp.slot (tr.time i)) (i + 1) :=
-      originBefore_iff.2 ⟨y, hy, i, Nat.lt_succ_self i, _, Or.inr hO⟩
+  have hs := call_steps (projAC_callAt.2 hc) hΦ (hrun.time_nonneg i) (hps.symm ▸ hstep)
+  rw [hps] at hs
+  have origin : ∀ C s CV, AC.ResultAt tr.projAC y i s C CV ∨
+      AC.OptimisticLockAt tr.projAC y i s C CV → OriginBefore tr H C s (i + 1) :=
+    fun C s CV h => originBefore_iff.2 ⟨y, hy, i, Nat.lt_succ_self i, CV, h⟩
+  refine h.steps hΦ hD hs (fun B hB ⟨CV, hO⟩ => ?_) fun C hC ⟨CV, hR⟩ => ?_
+  · have hOb := origin B _ CV (Or.inr hO)
     exact ⟨recOK_iff.2 ⟨B, hΦT hB, rfl, Or.inr ⟨_, hOb⟩⟩,
-      fun _ => lockOK_iff.2 ⟨B, hΦT hB, rfl, B, hOb, Relation.ReflTransGen.refl⟩⟩
-  have emit : ∀ e ∈ ℓ.emits, ∀ B, AC.optimisticSelect sp
-      (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame (tr.time i) = some B →
-      RecOK tr H (tr.state y i).fg.tree (i + 1) B.root ∧
-        ∀ e, LockOK tr H (tr.state y i).fg.tree (i + 1) ⟨B.root, sp.slot (tr.time i), true, e⟩ :=
-    fun e he => opt _ ⟨hpc, Or.inr (Or.inr ⟨e, he, rfl⟩)⟩
-  have hpost := congrArg Prod.fst hstep
-  have hem := congrArg Prod.snd hstep
-  dsimp only at hpost hem
-  rw [← hpost]
-  generalize hA : (tr.state y i).ac = A at h hpost hem hps
-  cases hcall : ℓ.call with
-  | tick =>
-    rw [hcall] at hem
-    refine good_onTick hΦ hD y h (fun e he => emit e (hem ▸ he)) ?_
-    intro ht hs0 hj C hC
-    have hu : AC.UpdateAt tr.projAC y i (sp.slot (tr.time i) - 1) ℓ := by
-      refine ⟨hpc, hcall, ?_, hps ▸ hj⟩
-      change tr.time i = _
-      conv_lhs => rw [ht]
-      simp only [ACParams.ts]
-      push_cast [Nat.cast_sub hs0]
-      ring
-    have hr : AC.ResultAt tr.projAC y i (sp.slot (tr.time i) - 1) C _ :=
-      ⟨ℓ, hu, hps ▸ hC, rfl⟩
-    have hCt : C ∈ ℓ.frame.tree := (AC.deepest_mem hC).1.1
-    have hOb : OriginBefore tr H C (sp.slot (tr.time i) - 1) (i + 1) :=
-      originBefore_iff.2 ⟨y, hy, i, Nat.lt_succ_self i, _, Or.inl hr⟩
-    exact ⟨recOK_iff.2 ⟨C, hΦT hCt, rfl, Or.inr ⟨_, hOb⟩⟩,
-      fun D hD hDC f e => lockOK_iff.2
-        ⟨D, hΦT hD, rfl, C, hOb, hDC.mono (hΦT.trans hTU)⟩⟩
-  | proposal => exact good_proposal h _
-  | toFG => exact good_toFG h _
-  | message m =>
-    rw [hcall] at hem
-    exact good_tryVote hΦ hD y (good_optimistic hΦ hD (good_admitVote h _ _)
-      (opt _ ⟨hpc, Or.inl ⟨m, hcall, by rw [hps]; rfl⟩⟩))
-      fun e he => emit e (hem ▸ he)
-  | block B =>
-    rw [hcall] at hem
-    exact good_tryVote hΦ hD y (good_optimistic hΦ hD (good_blockReceipt h _ _)
-      (opt _ ⟨hpc, Or.inr (Or.inl ⟨B, hcall, by rw [hps]; rfl⟩)⟩))
-      fun e he => emit e (hem ▸ he)
-  | restart =>
-    obtain ⟨-, hl, hr, -⟩ := AC.restart_state sp _ y A ℓ.frame (tr.time i) hΦ
-      (hrun.time_nonneg i)
-    rw [good_iff] at h ⊢
-    refine ⟨?_, ?_⟩
-    · change RecOK _ _ _ _ (AC.acRestart sp y A ℓ.frame (tr.time i)).1.latestConfirmed
-      rw [hr]
-      exact h.1
-    · change ∀ l ∈ (AC.acRestart sp y A ℓ.frame (tr.time i)).1.locks, _
-      rw [hl]
-      exact h.2
+      fun _ => lockOK_iff.2 ⟨B, hΦT hB, rfl, B, hOb, .refl⟩⟩
+  · have hOb := origin C _ CV (Or.inl hR)
+    exact ⟨recOK_iff.2 ⟨C, hΦT hC, rfl, Or.inr ⟨_, hOb⟩⟩, fun D hD hDC _ _ =>
+      lockOK_iff.2 ⟨D, hΦT hD, rfl, C, hOb, hDC.mono (hΦT.trans hTU)⟩⟩
 
 /-- FG calls preserve the AC component for every selected block handler. -/
 theorem ac_of_fg (hrun : GoldilocksRunWith law labels proposer dg H tr ini ownOrigin)

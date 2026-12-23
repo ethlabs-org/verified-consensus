@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Ready
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -15,13 +15,6 @@ open AC (ACParams Vote)
 
 variable {sp : ACParams} {FGP : Type} {H : Set (Fin sp.n)}
   {U : Set (AC.Blk sp.n FGP)} {tr : AC.GTrace sp FGP} {ini}
-
-theorem add_mul_delta_lt {x a b : Time} (h : a < b) : x + a * sp.Δ < x + b * sp.Δ :=
-  add_lt_add_of_le_of_lt le_rfl (mul_lt_mul_of_pos_right h sp.toParams.hΔ)
-
-theorem optimistic_stamp (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP)
-    (t : Time) : (AC.optimisticConfirmation sp A Φ t).blockStamp = A.blockStamp := by
-  exact AC.optimistic_blockStamp A Φ t
 
 theorem honest_vote_restarts
     (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini) {s : Nat}
@@ -43,25 +36,19 @@ theorem honest_vote_restarts
     rw [e4] at h
     exact h
 
-theorem acOnTick_emits {self : Fin sp.n} {A : AC.ACState sp.n}
-    {Φ : AC.Frm sp.n FGP} {t : Time} {e : AC.Em sp FGP}
-    (he : e ∈ (AC.acOnTick sp self A Φ t).2) : t = sp.ts (sp.slot t) + sp.Δ := by
-  exact (AC.acOnTick_vote_phase (List.ne_nil_of_mem he)).2
-
 theorem honest_vote_call
     (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (AC.goldilocksAC sp FGP)}
     {e : AC.Em sp FGP} (hc : AC.CastAt tr y i ℓ e) :
     (ℓ.call = .tick → tr.time i = sp.ts (sp.slot (tr.time i)) + sp.Δ) ∧ ℓ.call ≠ .proposal ∧
       ℓ.call ≠ .toFG ∧ ℓ.call ≠ .restart := by
-  obtain ⟨hΦ, -⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-    rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
+  have hΦ := (AC.frameIn_of_callAt hr hy hc.1).1
   have hx := hr.exec i ℓ hc.1.2 (hc.1.1 ▸ hy)
   rw [hc.1.1] at hx
   have he' : e ∈ ((AC.goldilocksAC sp _).step y (tr.state y i) ℓ.frame
       (tr.time i) ℓ.call).2 := by rw [hx]; exact hc.2
   refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> rw [h] at he'
-  · exact acOnTick_emits (self := y) (A := tr.state y i) (Φ := ℓ.frame) he'
+  · exact (AC.acOnTick_vote_phase (List.ne_nil_of_mem he')).2
   · simp [ACInterface.step] at he'
   · simp [ACInterface.step] at he'
   · change e ∈ (AC.acRestart sp y _ ℓ.frame _).2 at he'
@@ -78,11 +65,9 @@ theorem accepted_voter_tree
     X ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1) := by
   have hU := hr.coherent
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  obtain ⟨hΦ, -⟩ : FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-    rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
+  have hΦ := (AC.frameIn_of_callAt hr hy hc.1).1
   obtain ⟨hrs, hti⟩ := honest_vote_restarts hr hy hc hs
-  have hT : sp.ts s + 3 * sp.Δ < tr.time i :=
-    (add_mul_delta_lt (by norm_num)).trans_le hti
+  have hT : sp.ts s + 3 * sp.Δ < tr.time i := by linarith only [hti, hΔ]
   obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp hr hy _ _ hc.1
   have hXt : X ∈ ℓ.frame.tree := by
     rcases hacc with hg | ⟨k, hk, hkt⟩
@@ -95,33 +80,18 @@ theorem accepted_voter_tree
         have := hr.time_mono (le_of_not_ge h)
         exact lt_irrefl _ (hT.trans (this.trans_lt hkt))
       exact AC.mem_tree_of_acceptAt sp hr hy hk hki hc.1 hFX
-  have hbs := AC.blockStamp_lt_of_acceptedBefore sp hr vstart hy hc.1 hXt hacc
-    (fun k hk hrk => lt_of_le_of_lt (hrs k hk hrk)
-      (lt_add_of_pos_right _ (mul_pos (by norm_num) hΔ))) (Or.inl hT.le)
-  have hne : ∀ B, ℓ.call = .block B → X.root ≠ B.root := by
-    intro B hcall hXB
-    have hai : tr.AcceptAt y i B := ⟨ℓ, hc.1, hcall⟩
-    obtain rfl : B = X := hΦ.coherent.1 ((AC.accept_new sp hr hy hai).1 ℓ hc.1) hXt hXB.symm
-    rcases hacc with hg | ⟨k, hk, hkT⟩
-    · exact AC.accept_ne_genesis sp hr hy hai hg
-    · obtain rfl := AC.accept_unique sp hr hy hk hai
-      exact absurd hkT (not_lt.2 hT.le)
-  have hx := hr.exec i ℓ hc.1.2 (hc.1.1 ▸ hy)
-  rw [hc.1.1] at hx
-  have hnr := (honest_vote_call hr hy hc).2.2.2
-  have hrp : e.readPoint.blockStamp X.root = (tr.state y i).blockStamp X.root := by
-    have h1 : (tr.post i).blockStamp = e.readPoint.blockStamp := by
-      rw [AC.post_of_castAt hr hy hc, optimistic_stamp, AC.admitVote_blockStamp]
-    have hp : tr.post i = ((AC.goldilocksAC sp _).step y (tr.state y i)
-        ℓ.frame (tr.time i) ℓ.call).1 := by rw [hx]
-    obtain ⟨hblk, -, hoth⟩ := AC.step_blockStamp_eq y (tr.state y i) hΦ (hr.time_nonneg i) ℓ.call
-    rw [← h1, hp]
-    by_cases hb : ∃ B, ℓ.call = .block B
-    · obtain ⟨B, hB⟩ := hb
-      rw [hblk B hB, Function.update_of_ne (hne B hB)]
-    · rw [hoth (fun B h => hb ⟨B, h⟩) hnr]
-  have hfz : AC.freeze sp (s + 1) = sp.ts s + 3 * sp.Δ := by simp [AC.freeze]
-  exact ⟨hXt, Or.inl (by rw [hrp, hfz]; exact hbs)⟩
+  refine ⟨hXt, Or.inl ?_⟩
+  -- the stamp of `X` is that of its acceptance or of a restart, both before the freeze
+  rw [AC.readPoint_blockStamp_eq hr hy hc,
+    show AC.freeze sp (s + 1) = sp.ts s + 3 * sp.Δ by simp [AC.freeze]]
+  rcases AC.stamp_cases sp hr vstart hy i ℓ hc.1 X hXt with
+    h | ⟨k', -, hk', h⟩ | ⟨r, hri, hrr, h⟩ <;> rw [h]
+  · exact WithBot.bot_lt_coe _
+  · refine AC.etime_of_lt_of.2 ?_
+    rcases hacc with hg | ⟨k, hk, hkt⟩
+    · exact absurd hg (AC.accept_ne_genesis sp hr hy hk')
+    · exact AC.accept_unique sp hr hy hk hk' ▸ hkt
+  · exact AC.etime_of_lt_of.2 (by linarith only [hrs r hri hrr, hΔ])
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 

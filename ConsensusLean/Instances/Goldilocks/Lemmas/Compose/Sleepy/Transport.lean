@@ -3,30 +3,22 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.CarryServed
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
-import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 
 public section
 
-/-! # Goldilocks under `Sleepy`: what an origin carries to the next voters
+/-! # Goldilocks under `Sleepy`: what an origin's writer did with its counted votes
 
-Transport and the non-root case of S3 (`SleepyInvariantUpTo`): for an origin `C` of label `s` and an
-honest slot-`(s+1)` vote whose `Σ.F` is at or below `C`, the counted votes and heads reach the voter
-in time (`AC.CarryAt`), and, for a result, every slot-`s` vote of the voter's merged view reaches
-the writer (A1.8 (d)). Under `Sync[0, ∞)`: each counted vote was admitted by the writer (so
-forwarded) and each counted head accepted by it (so relayed) before `t_s + 2Δ`; the voter is joined
-at its vote, so awake since `t_s` with its pool kept, and processes them before `t_s + 3Δ`; the
-relay applies since the voter's `Σ.F` is below `C`, below each head. -/
+Over an AC trace: an honest node's frames are closed under its acceptances (`frame_anc_accepted`),
+and the writer of a result (`result_writer`) or of an optimistic selection
+(`optimistic_writer_votes`) of label `s` admitted each counted vote (so forwarded it) and accepted
+its head (so relayed it) before `t_s + 2Δ`. The transports to the next voters (`AC.CarryAt`) read
+these facts. -/
 
 namespace Consensus.Goldilocks.Compose
 
-open AC (ACParams Vote Payload)
-
-/-! ### One honest node over an AC trace -/
-
-section Node
+open AC (ACParams Vote)
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (AC.Blk sp.n FGP)} {T : AC.GTrace sp FGP}
@@ -38,47 +30,31 @@ theorem frame_anc_accepted
     {y : Fin sp.n} (hy : y ∈ H) :
     ∀ i (ℓ : ACLabel (AC.goldilocksAC sp FGP)), T.CallAt y i ℓ → ∀ B ∈ ℓ.frame.tree, ∀ X,
       Anc U X B → X.root = sp.genesisRoot ∨ ∃ k ≤ i, T.AcceptAt y k X := by
-  intro i
-  induction i using Nat.strong_induction_on with
-  | _ i ih =>
-    intro ℓ hc
-    have step : ∀ Φ : AC.Frm sp.n FGP, Φ.tree ⊆ U →
-        (AC.goldilocksAC sp FGP).CallOK U Φ (T.time i) ℓ.call ℓ.frame →
-        (∀ B ∈ Φ.tree, ∀ X, Anc U X B → X.root = sp.genesisRoot ∨ ∃ k ≤ i, T.AcceptAt y k X) →
-        ∀ B ∈ ℓ.frame.tree, ∀ X, Anc U X B →
-          X.root = sp.genesisRoot ∨ ∃ k ≤ i, T.AcceptAt y k X := by
-      intro Φ hΦU hok hv B hB X hX
-      obtain ⟨-, hm⟩ := hok
-      generalize hcall : ℓ.call = c at hm
-      cases c with
-      | block B₀ =>
-        rw [hm.1.tree_eq] at hB
-        rcases hB.1 with rfl | hB'
-        · rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hX with rfl | ⟨Q, hXQ, hQ⟩
-          · exact Or.inr ⟨i, le_rfl, ℓ, hc, hcall⟩
-          · obtain ⟨P, hP, hPr⟩ := hm.1.parent_mem
-            have hQP : Q = P :=
-              hr.coherent.1 hQ.1 (hΦU hP) (Option.some.inj (hQ.2.2.symm.trans hPr))
-            exact hv P hP X (hQP ▸ hXQ)
-        · exact hv B hB' X hX
-      | message m => exact hv B (hm.1 ▸ hB) X hX
-      | tick => exact hv B (hm ▸ hB) X hX
-      | proposal => exact hv B (hm ▸ hB) X hX
-      | toFG => exact hv B (hm ▸ hB) X hX
-      | restart => exact hv B (hm ▸ hB) X hX
-    rcases hr.frameLaw y hy i ℓ hc with
-      ⟨-, Φ₀, ⟨htree, hroot, -, hpar, -⟩, hin, hok⟩ | ⟨j, ℓ', hj, hc', -, hok⟩
-    · refine step Φ₀ hin.2 hok fun B hB X hX => Or.inl ?_
-      rw [htree, Set.mem_singleton_iff] at hB
-      subst hB
-      rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hX with rfl | ⟨Q, -, hQ⟩
-      · exact hroot
-      · exact absurd (hQ.2.2.symm.trans hpar) (Option.some_ne_none _)
-    · have hin' : ℓ'.frame.tree ⊆ U := by
-        rcases hr.frameLaw y hy j ℓ' hc' with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;>
-          exact h.1.2
-      exact step _ hin' hok fun B hB X hX =>
-        (ih j hj ℓ' hc' B hB X hX).imp_right fun ⟨k, hk, h⟩ => ⟨k, hk.trans hj.le, h⟩
+  intro i ℓ hc B hB X hX
+  have hU := hr.coherent
+  obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp hr hy i ℓ hc
+  induction hX using Relation.ReflTransGen.head_induction_on with
+  | refl => exact AC.frame_accepted hr hy i hc B hB
+  | @head X Y hXY _ ih =>
+    rcases ih with hg | ⟨k, hk, ℓk, hck, hb⟩
+    · obtain rfl := hU.1 hXY.2.1 hGU (hg.trans hGr.symm)
+      exact absurd (hXY.2.2.symm.trans hGp) (Option.some_ne_none _)
+    -- the parent `X` of the accepted `Y` is in the node's frame before the acceptance
+    have parent : ∀ {Φ : AC.Frm sp.n FGP}, Φ.tree ⊆ U →
+        (AC.goldilocksAC sp FGP).CallOK U Φ (T.time k) ℓk.call ℓk.frame → X ∈ Φ.tree := by
+      intro Φ hΦU hok
+      rw [hb] at hok
+      obtain ⟨P, hP, hPr⟩ := hok.2.1.parent_mem
+      obtain rfl := hU.1 hXY.1 (hΦU hP) (Option.some.inj (hXY.2.2.symm.trans hPr))
+      exact hP
+    rcases hr.frameLaw y hy k ℓk hck with
+      ⟨-, Φ₀, ⟨htree, hroot, -⟩, hin, hok⟩ | ⟨j, ℓ', hj, hc', -, hok⟩
+    · have h := parent hin.2 hok
+      rw [htree, Set.mem_singleton_iff] at h
+      exact Or.inl (h ▸ hroot)
+    · exact (AC.frame_accepted hr hy j hc' X
+        (parent (AC.frameIn_of_callAt hr hy hc').2 hok)).imp_right
+        fun ⟨k', hk', h⟩ => ⟨k', hk'.trans (hj.le.trans hk), h⟩
 
 /-- **What a result's writer did with its counted votes**: each was admitted (or sent) by the
 writer at a time in `[t_s, t_s + 2Δ)` (its stamp, below the resolution time), and its head extends
@@ -99,27 +75,20 @@ theorem result_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
   obtain ⟨hvst, hbst⟩ : (T.state X i₀).voteStamp v < AC.ETime.of (sp.ts s + 2 * sp.Δ) ∧
       (T.state X i₀).blockStamp v.head < AC.ETime.of (sp.ts s + 2 * sp.Δ) :=
     (AC.resolutionTime_elim hvres).2.2
-  refine ⟨hvs, ?_, R, hΦXU hR, hRr, Anc.mono hΦXU hCR, ?_⟩
+  refine ⟨hvs, ?_, R, hΦXU hR, hRr, hCR.mono hΦXU, ?_⟩
   · obtain ⟨k, -, hsend, hst, hsl⟩ := AC.pool_origin_sent hr hini hX i₀ v (hvs ▸ hvp)
     rw [hst, AC.etime_of_lt_of] at hvst
-    exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
-      (by rw [← hvs]; exact_mod_cast hsl), hvst⟩
-  · rcases frame_anc_accepted hr hX i₀ ℓX hcX R hR R Relation.ReflTransGen.refl with
-      hg | ⟨k, hk, hacc⟩
-    · exact Or.inl hg
-    · refine Or.inr ⟨k, hacc, not_le.1 fun hge => ?_⟩
-      have hki : k < i₀ := by
-        refine lt_of_le_of_ne hk ?_
-        rintro rfl
-        obtain ⟨ℓ', hc', hcall⟩ := hacc
-        rw [Option.some.inj (hc'.2.symm.trans hcX.2), htick] at hcall
-        cases hcall
-      rw [← hRr] at hbst
-      have h := (blockStamp_ge_of_accept hr hX hacc (AC.accept_ne_genesis sp hr hX hacc) i₀
-        hki).trans_lt
-        hbst
-      rw [AC.etime_of_lt_of] at h
-      linarith only [h, hge]
+    exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by omega), hvst⟩
+  · refine (frame_anc_accepted hr hX i₀ ℓX hcX R hR R .refl).imp_right
+      fun ⟨k, hk, hacc⟩ => ⟨k, hacc, ?_⟩
+    have hki : k < i₀ := by
+      refine lt_of_le_of_ne hk ?_
+      rintro rfl
+      obtain ⟨ℓ', hc', hcall⟩ := hacc
+      rw [Option.some.inj (hc'.2.symm.trans hcX.2), htick] at hcall
+      cases hcall
+    exact AC.etime_of_lt_of.1 ((blockStamp_ge_of_accept hr hX hacc
+      (AC.accept_ne_genesis sp hr hX hacc) i₀ hki).trans_lt (hRr ▸ hbst))
 
 /-- **What an optimistic selection's writer did with its counted votes**: each was admitted (or
 sent) by the writer at a time in `[t_s, t_s + 2Δ)` (at or before the selection), and its head
@@ -135,30 +104,17 @@ theorem optimistic_writer_votes {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) 
         (Hv.root = sp.genesisRoot ∨ ∃ k, T.AcceptAt x k Hv ∧ T.time k < sp.ts s + 2 * sp.Δ) := by
   obtain ⟨ℓx, A, hp, hsl, hsel, rfl⟩ := hO
   have hc := hp.1
-  have hti : T.time i₀ < sp.ts (sp.slot (T.time i₀)) + 2 * sp.Δ := by
-    exact AC.optimisticSelect_time_lt hsel
+  have hti := AC.optimisticSelect_time_lt hsel
   rw [hsl] at hti
   have hΦU := (AC.frameIn_of_callAt hr hx hc).2
   rintro v ⟨hvA, R, hR, hRr, hCR⟩
   have hv1 := AC.optimisticPoint_pool_post hr hx hp s hvA
   have hvs : v.slot = s := AC.state_pool_slot sp hr hini hx (i₀ + 1) s v hv1
-  refine ⟨hvs, ?_, R, hΦU hR, hRr, Anc.mono hΦU hCR, ?_⟩
-  · obtain ⟨k, hk, hsend, -, hsl'⟩ :=
-      AC.pool_origin_sent hr hini hx (i₀ + 1) v (hvs ▸ hv1)
-    exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
-      (by rw [← hvs]; exact_mod_cast hsl'), (hr.time_mono (Nat.le_of_lt_succ hk)).trans_lt hti⟩
-  · rcases frame_anc_accepted hr hx i₀ ℓx hc R hR R Relation.ReflTransGen.refl with
-      hg | ⟨k, hk, hacc⟩
-    · exact Or.inl hg
-    · exact Or.inr ⟨k, hacc, lt_of_le_of_lt (hr.time_mono hk) hti⟩
-
-end Node
-
-variable {sp : ACParams}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
-
-variable {s₀ : Nat}
+  obtain ⟨k, hk, hsend, -, hsl'⟩ := AC.pool_origin_sent hr hini hx (i₀ + 1) v (hvs ▸ hv1)
+  exact ⟨hvs, ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2 (by omega),
+      (hr.time_mono (Nat.le_of_lt_succ hk)).trans_lt hti⟩, R, hΦU hR, hRr, hCR.mono hΦU,
+    (frame_anc_accepted hr hx i₀ ℓx hc R hR R .refl).imp_right
+      fun ⟨k, hk, hacc⟩ => ⟨k, hacc, (hr.time_mono hk).trans_lt hti⟩⟩
 
 end Consensus.Goldilocks.Compose
 
