@@ -2,19 +2,17 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoteFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.PivotOld
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -63,22 +61,14 @@ theorem relay_before_freeze_atWith {acini : Fin sp.n → AC.ACState sp.n}
   have hts := AC.ts_succ m (sp := sp)
   rcases hsource with hg | ⟨z, q, hz, hq, hqt⟩
   · obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_call sp hr hy i ell hc'
-    have hPG : P = G := hac.localRun.coherent.1 hPU hG (hg.trans hGr.symm)
-    have hpar : P.parent = none := hPG ▸ hGp
-    have hFP' : ell.frame.F = P := by
-      rcases hFP.cases_tail with he | ⟨X, _, hXP⟩
-      · exact he.symm
-      · have hp := hXP.2.2
-        rw [hpar] at hp
-        cases hp
-    exact ⟨hFP' ▸ (AC.frameIn_of_callAt hr hy hc').1.rooted.1, Or.inl hg⟩
-  have hdl : ∀ k ≤ i, tr.projAC.deadline y k (tr.time q) < sp.ts m + 3 * sp.Δ := by
-    intro k hk
-    have h := Compose.ac_deadline_le_of_restarts (T := tr.projAC) (c := k)
-      (fun r hri hrr => hrs r (hri.trans hk) hrr) (tr.time q)
-    change tr.projAC.deadline y k (tr.time q) ≤ max (tr.time q) (sp.ts m) + sp.Δ at h
-    have hm' : max (tr.time q) (sp.ts m) < sp.ts m + 2 * sp.Δ := max_lt hqt (by linarith)
-    linarith
+    obtain rfl : P = G := hac.localRun.coherent.1 hPU hG (hg.trans hGr.symm)
+    rcases hFP.cases_tail with he | ⟨X, _, hXP⟩
+    · exact ⟨he ▸ (AC.frameIn_of_callAt hr hy hc').1.rooted.1, Or.inl hg⟩
+    · exact absurd (hXP.2.2.symm.trans hGp) (Option.some_ne_none _)
+  have hdl : ∀ k ≤ i, tr.projAC.deadline y k (tr.time q) < sp.ts m + 3 * sp.Δ := fun k hk => by
+    have h : tr.projAC.deadline y k (tr.time q) ≤ max (tr.time q) (sp.ts m) + sp.Δ :=
+      Compose.ac_deadline_le_of_restarts (fun r hri hrr => hrs r (hri.trans hk) hrr) _
+    linarith [max_lt hqt (show sp.ts m < sp.ts m + 2 * sp.Δ by linarith)]
   obtain ⟨k, hki, hk, hkt⟩ : ∃ k ≤ i, tr.projAC.AcceptAt y k P ∧
       tr.time k < sp.ts m + 3 * sp.Δ := by
     by_cases hqg : gbar g ≤ tr.time q
@@ -116,84 +106,16 @@ theorem relay_before_freeze_at
     hm hy hc hti hrs hPU hsource hFP
 
 /-- A successful proposal extends the finalized root of its call frame. -/
-theorem proposal_extends_finalized_atWith {acini : Fin sp.n → AC.ACState sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
-    {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell)
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hd : (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay)) :
-    Anc (tr.HonestBlocksAt H) ell.frame.F d.head := by
-  have hr := (hac.upTo (hac.localRun.time_nonneg i)).localRun
-  obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr hy
-    ((Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩)
-  obtain ⟨hs, hh⟩ := Compose.acProposal_start_anc_head hΦ hd
-  exact Anc.mono hΦU (Relation.ReflTransGen.trans (hΦ.rooted.2 _ hs) hh)
-
-/-- The stock projection instantiates native proposal ancestry above finality. -/
 theorem proposal_extends_finalized_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell)
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
     (hd : (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay)) :
-    Anc (tr.HonestBlocksAt H) ell.frame.F d.head :=
-  proposal_extends_finalized_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    hy hc hd
-
-/-- All historically honest preceding-slot votes are carried to the next cast, provided they
-extend `P` and `P` extends the receiver's frame finality. -/
-theorem carry_votes_of_extending_atWith {acini : Fin sp.n → AC.ACState sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
-    (hsync : SyncACAt (goldilocksNode sp) H (tr.HonestBlocksAt H)
-      g (sp.ts m + 2 * sp.Δ) tr.projAC)
-    (hcatch : ∀ w kw B, w ∈ H (tr.time kw) → tr.projAC.AcceptAt w kw B →
-      tr.time kw < gbar g → ∀ y i ell, y ∈ H (tr.time i) →
-      tr.projAC.CallAt y i ell → gbar g + 2 * sp.Δ ≤ tr.time i →
-      Anc (tr.HonestBlocksAt H) ell.frame.F B →
-      ∃ k ≤ i, tr.projAC.AcceptAt y k B ∧ tr.time k < gbar g + 2 * sp.Δ)
-    (hext : ∀ x j e, x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j e → tr.time j ≤ b →
-      e.msg.slot = m → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P)
-    (hg : gbar g ≤ sp.ts m) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y i ell e) (hs : e.msg.slot = m + 1) (hib : tr.time i ≤ b)
-    (hFP : Anc (tr.HonestBlocksAt H) ell.frame.F P) :
-    AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e m (Compose.Growing.honestVotes tr H m) := by
-  have hΔ := sp.toParams.hΔ
-  have hr₀ := (hac.upTo (hac.localRun.time_nonneg i)).localRun
-  have hc₀ := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot := (AC.castAt_spec hr₀ hy hc₀).2.1
-  change e.msg.slot = sp.slot (tr.time i) at hslot
-  have hti : sp.ts (m + 1 : Nat) ≤ tr.time i :=
-    (AC.ts_le_iff_le_slot sp (hac.localRun.time_nonneg i) _).2
-      (by change ((m + 1 : Nat) : Int) ≤ (sp.slot (tr.time i) : Int)
-          rw [← hslot, hs])
-  have ht := AC.ts_succ (sp := sp) m
-  have hU := hac.localRun.coherent
-  apply KernelProof.carry_of_service_senders_atWith hac hsync hcatch hg hy hc hs
-  rintro v ⟨x, j, e', hx, ⟨ell', hv⟩, rfl, hj⟩
-  have hd := hac.localRun.time_nonneg j
-  have hr := (hac.upTo hd).localRun
-  have hv' := AC.upTo_castAt.mpr ⟨le_rfl, hv⟩
-  obtain ⟨⟨D, hD, hDr, -⟩, hhi⟩ := Compose.cast_head_fcRoot hr hac.vstart hx hv'
-  change tr.time j ≤ sp.ts e'.msg.slot + sp.Δ at hhi
-  rw [hj] at hhi
-  have hjs := (AC.castAt_spec hr hx hv').2.1
-  change e'.msg.slot = sp.slot (tr.time j) at hjs
-  have hlo : sp.ts m ≤ tr.time j := (AC.ts_le_iff_le_slot sp hd _).2
-    (by change (m : Int) ≤ (sp.slot (tr.time j) : Int)
-        rw [← hjs, hj])
-  have hDU := (AC.frameIn_of_callAt hr hx hv'.1).2 hD
-  obtain ⟨D', hD', hD'r, hPD⟩ := hext x j e' hx ⟨ell', hv⟩ (by linarith) hj
-  have he : D = D' := hU.1 hDU hD' (hDr.trans hD'r.symm)
-  rw [← he] at hPD
-  refine ⟨hj, ⟨x, j, hx, ⟨ell', hv.1, Or.inl ⟨e', hv.2, rfl⟩⟩, hlo, by linarith⟩,
-    D, hDr, hFP.trans hPD, ?_⟩
-  exact (Compose.frame_anc_accepted hr hx j ell' hv'.1 D hD D .refl).imp_right
-    fun ⟨k, hkj, ha⟩ =>
-      ⟨x, k, hac.localRun.antitone (hac.localRun.time_mono hkj) hx,
-        (ACTrace.upTo_acceptAt.mp ha).2,
-        lt_of_le_of_lt (hac.localRun.time_mono hkj)
-          (show tr.time j < sp.ts m + 2 * sp.Δ by linarith)⟩
+    Anc (tr.HonestBlocksAt H) ell.frame.F d.head := by
+  obtain ⟨hΦ, hsub⟩ := Compose.Growing.frameIn_at hrun hnc hy hc
+  obtain ⟨hs, hh⟩ := Compose.acProposal_start_anc_head hΦ hd
+  exact Anc.mono hsub (Relation.ReflTransGen.trans (hΦ.rooted.2 _ hs) hh)
 
 /-- The batch transfer at a cast where the prefix is viable and above finality. Counting only
 nodes still honest at this cut is sufficient; carry itself includes historically honest votes. -/
@@ -222,42 +144,48 @@ theorem next_vote_of_batch_atWith {acini : Fin sp.n → AC.ACState sp.n}
     (ih : AC.EarlierVotesExtendAt tr.projAC H (tr.HonestBlocksAt H) i (m + 1) P) :
     AC.VoteExtends (tr.HonestBlocksAt H) e.msg P := by
   have hΔ := sp.toParams.hΔ
-  have ht := AC.ts_succ (sp := sp) m
-  have hr := (hac.upTo (hac.localRun.time_nonneg i)).localRun
-  have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot := (AC.castAt_spec hr hy hc').2.1
-  change e.msg.slot = sp.slot (tr.time i) at hslot
-  have hti : sp.ts (m + 1 : Nat) ≤ tr.time i :=
-    (AC.ts_le_iff_le_slot sp (hac.localRun.time_nonneg i) _).2
-      (by change ((m + 1 : Nat) : Int) ≤ (sp.slot (tr.time i) : Int)
-          rw [← hslot, hs])
+  have hti := (Compose.Growing.SleepyKernel.honest_vote_restarts_at hac hy hc hs).2
+  -- an honest slot-`m` vote is cast in `[t_m, t_m + Δ]`, on a block its voter has accepted
+  have hcast : ∀ x j ell' e', x ∈ H (tr.time j) → AC.CastAt tr.projAC x j ell' e' →
+      e'.msg.slot = m → sp.ts m ≤ tr.time j ∧ tr.time j ≤ sp.ts m + sp.Δ ∧
+        ∃ D ∈ tr.HonestBlocksAt H, D.root = e'.msg.head ∧ (D.root = sp.genesisRoot ∨
+          ∃ w k, w ∈ H (tr.time k) ∧ tr.projAC.AcceptAt w k D ∧ tr.time k ≤ tr.time j) := by
+    intro x j ell' e' hx hv hj
+    have hr := hac.upTo (hac.localRun.time_nonneg j)
+    have hv' := AC.upTo_castAt.mpr ⟨le_rfl, hv⟩
+    obtain ⟨⟨D, hD, hDr, -⟩, hhi⟩ := Compose.cast_head_fcRoot hr.localRun hr.vstart hx hv'
+    have hslot : sp.slot (tr.time j) = m := (AC.castAt_spec hr.localRun hx hv').2.1.symm.trans hj
+    refine ⟨(AC.ts_le_iff_le_slot sp (hac.localRun.time_nonneg j) _).2 (by exact_mod_cast hslot.ge),
+      hj ▸ hhi, D, (AC.frameIn_of_callAt hr.localRun hx hv'.1).2 hD, hDr, ?_⟩
+    exact (Compose.frame_anc_accepted hr.localRun hx j ell' hv'.1 D hD D .refl).imp_right
+      fun ⟨k, hkj, ha⟩ => ⟨x, k, hac.localRun.antitone (hac.localRun.time_mono hkj) hx,
+        (ACTrace.upTo_acceptAt.mp ha).2, hac.localRun.time_mono hkj⟩
+  -- every historically honest slot-`m` vote is carried to the cast
+  have hcarry : AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e m
+      (Compose.Growing.honestVotes tr H m) := by
+    apply KernelProof.carry_of_service_senders_atWith hac hsync hcatch hg hy hc hs
+    rintro v ⟨x, j, e', hx, ⟨ell', hv⟩, rfl, hj⟩
+    obtain ⟨hlo, hhi, D, hD, hDr, hacc⟩ := hcast x j ell' e' hx hv hj
+    obtain ⟨D', hD', hD'r, hPD⟩ := hext x j e' hx ⟨ell', hv⟩ (by linarith) hj
+    obtain rfl : D = D' := hac.localRun.coherent.1 hD hD' (hDr.trans hD'r.symm)
+    exact ⟨hj, ⟨x, j, hx, ⟨ell', hv.1, Or.inl ⟨e', hv.2, rfl⟩⟩, hlo, by linarith⟩, D, hDr,
+      hFP.trans hPD, hacc.imp_right fun ⟨w, k, hw, ha, hk⟩ => ⟨w, k, hw, ha, by linarith⟩⟩
   have hhalf : sp.committeeSize ≤ 2 * {x | x ∈ H (tr.time i) ∧ ∃ q e', x ∈ H (tr.time q) ∧
       AC.VoteAt tr.projAC x q e' ∧ e'.msg.slot = m}.ncard := by
-    have hsub : K.committee m ∩ H (tr.time i) ⊆ {x | x ∈ H (tr.time i) ∧ ∃ q e',
-        x ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC x q e' ∧ e'.msg.slot = m} := by
-      intro x hx
+    have hle := Set.ncard_le_ncard (s := K.committee m ∩ H (tr.time i))
+      (t := {x | x ∈ H (tr.time i) ∧ ∃ q e', x ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC x q e' ∧
+        e'.msg.slot = m}) fun x hx => by
       obtain ⟨q, e', hv, hvs, hq⟩ := hvotes x hx
       exact ⟨hx.2, q, e', hac.localRun.antitone (by linarith) hx.2, hv, hvs⟩
-    have hle := Set.ncard_le_ncard hsub
-    have hready := Set.ncard_le_ncard (s := K.committee m ∩ {x | x ∈ H (tr.time i) ∧
-        tr.projAC.awake x (tr.time i) ∧ AC.JoinedAt tr.projAC x (tr.time i)})
-      (t := K.committee m ∩ H (tr.time i)) (fun _ hx => ⟨hx.1, hx.2.1⟩)
-    have hsplit := Set.ncard_inter_add_ncard_sdiff_eq_ncard (K.committee m) (H (tr.time i))
-      (Set.toFinite _)
-    rw [hsize m, Set.sdiff_eq_compl_inter, Set.inter_comm (H (tr.time i))ᶜ] at hsplit
-    unfold AC.FaultBoundK at hf
+    have hfaults := AC.cs2_of_cs _ (fun _ hx => hx.1) hf
+    have hsplit : (K.committee m ∩ H (tr.time i)).ncard +
+        (K.committee m ∩ (H (tr.time i))ᶜ).ncard = (K.committee m).ncard :=
+      Set.ncard_inter_add_ncard_sdiff_eq_ncard _ _ (Set.toFinite _)
+    rw [hsize m] at hfaults hsplit
     omega
-  refine AC.Growing.next_transfer_from hac
-    K hPK hTK hsize hy hc hs ?_ hhalf
-    (carry_votes_of_extending_atWith hac hsync hcatch hext hg hy hc hs hib hFP) hf hf1 hV ih
-  intro x q e' hx hv hvs
-  obtain ⟨ell', hc'⟩ := hv
-  have hp := hac.upTo (hac.localRun.time_nonneg q)
-  have hq := (Compose.cast_head_fcRoot hp.localRun hp.vstart hx
-    (AC.upTo_castAt.mpr ⟨le_rfl, hc'⟩)).2
-  change tr.time q ≤ sp.ts e'.msg.slot + sp.Δ at hq
-  rw [hvs] at hq
-  exact hext x q e' hx ⟨ell', hc'⟩ (by linarith) hvs
+  refine AC.Growing.next_transfer_from hac K hPK hTK hsize hy hc hs ?_ hhalf hcarry hf hf1 hV ih
+  intro x q e' hx ⟨ell', hv⟩ hvs
+  exact hext x q e' hx ⟨ell', hv⟩ (by linarith [(hcast x q ell' e' hx hv hvs).2.1]) hvs
 
 /-- Propagate through the next-slot casts by cut induction. A prefix already below finality
 needs no transfer. Otherwise the caller supplies viable read-point geometry and selects the

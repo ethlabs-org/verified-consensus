@@ -30,6 +30,12 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.SlowStoredLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LabelTime
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.SlowVotes
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
@@ -70,15 +76,9 @@ theorem clean_optimistic_proposal_parent_at
     Anc (tr.HonestBlocksAt H) B d.head := by
   have hm := hp.run.time_mono
   have ht0 := hp.run.time_nonneg i
-  have hS := healthy_base_of_reset_catch_before_at hp ht0 hib
-  have hr := hS.run.localRun
   have hΔ := sp.toParams.hΔ
   have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
   have hU := hac.localRun.coherent
-  have subU := RunTrace.honestBlocks_upTo_subset hm (H := H) ht0
-  have hcp := (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hci⟩
-  have hst : (tr.projAC.upTo (tr.time i)).state p i = tr.projAC.state p i :=
-    Trace.upTo_state tr.projAC p fun _ hk => hm hk.le
   have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := AC.ts_succ s
   have hcut := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
   have hsg : AC.gbar g + 4 * sp.Δ ≤ sp.ts s := by
@@ -91,50 +91,38 @@ theorem clean_optimistic_proposal_parent_at
     rw [ProtocolBlocks.cutZ_eq] at hcut
     have := (AC.ts_le_iff sp).mp hcut
     exact (AC.ts_lt_iff sp).mpr (by clear * - this; omega)
-  obtain ⟨hPhi, hPhiV⟩ := AC.frameIn_of_callAt hr hpH hcp
-  have hPhiU := hPhiV.trans subU
+  obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hpH hci
   rcases hp.clean_source_proposal_domain_before_at hx hpH (Or.inl ⟨CV, Or.inr hop⟩) hs
       (by clear * -; omega) hrb hR hci hcall hd hti hib with hBF | hV
-  · obtain ⟨_, hhead⟩ := Compose.acProposal_start_anc_head hPhi hd
-    obtain ⟨A₁, _, hstart, _⟩ := Compose.acProposal_walk hd
-    rw [hstart] at hhead
-    exact hBF.trans (Anc.mono hPhiU ((AC.fcRoot_anc_getAnchor hPhi A₁ (tr.time i)).trans hhead))
+  · obtain ⟨hstart, hhead⟩ := Compose.acProposal_start_anc_head hPhi hd
+    exact hBF.trans (Anc.mono hPhiU ((hPhi.rooted.2 _ hstart).trans hhead))
   have hFB := (hPhi.rooted.2 B hV.1).mono hPhiU
-  -- the proposer's locks of a label `≥ s` are optimistic of label `s`, so compatible with `B`
-  have hnoopt := Compose.proposal_no_optimistic_of (hp.run.upTo ht0) (hp.noColl.upTo _)
-    (by rw [RunTrace.upTo_projAC]; exact hS.hP)
-    (hS.cs2 (s + 1) (by linarith only [hsg, hts, hΔ]) hti.ge) hpH
-    (by rw [RunTrace.upTo_projAC]; exact hcp) hcall hti
+  -- the proposer's locks of a label `≥ s` are of label `s`, so compatible with `B`
   have hhigh : AC.HighLocksCompatible (tr.HonestBlocksAt H) (tr.projAC.state p i)
       (tr.time i) s B := by
     refine AC.highLocksCompatible_iff.2 fun l hl _ hls X hX hXr => ?_
-    rw [← hst] at hl
-    obtain ⟨q, hqi, D, hw, L, hL, hLr, hLD⟩ := AC.lock_provenance (hr := hr) hS.run.vstart
-      hpH i l hl
-    obtain rfl : L = X := hU.1 (subU hL) hX (hLr.trans hXr.symm)
-    have hLD' := hLD.mono subU
-    have hqt : tr.time q ≤ sp.ts (s + 1 : Nat) := hti ▸ hm hqi.le
-    rcases hw with ⟨CV', hop'⟩ | ⟨ell', hupd⟩
-    · have hle : l.slot ≤ s + 1 := by
-        obtain ⟨ell', A, _, hsl, _⟩ := hop'
-        change sp.slot (tr.time q) = l.slot at hsl
-        have := (AC.ts_le_iff_le_slot sp (hp.run.time_nonneg q) (l.slot : Int)).mpr
-          (by clear * - hsl; omega)
-        exact_mod_cast (AC.ts_le_iff sp).mp (this.trans hqt)
-      have hne : l.slot ≠ s + 1 := fun he =>
-        hnoopt p hpH q hqi D CV' (by rw [RunTrace.upTo_projAC]; exact he ▸ hop')
-      have he : l.slot = s := by clear * - hls hle hne; omega
-      rw [he] at hop'
-      obtain ⟨-, hop''⟩ := (AC.upTo_optimisticLockAt hm).mp hop'
-      rcases hp.optimistic_sources_compatible_at (hp.run.antitone (hm hqi.le) hpH) hx
-          ((hm hqi.le).trans hib) hrb (hp.gbar_le_ts_of_clean_at (by omega)) hop'' hop with h | h
-      · exact Or.inl (hLD'.trans h)
-      · exact AC.anc_total hU hLD' h
-    · have ht : tr.time q = sp.ts l.slot + 6 * sp.Δ := hupd.2.2.1
-      have hle := (AC.ts_le_iff sp).mpr (show (s : Int) ≤ l.slot by clear * - hls; omega)
-      rw [hts] at hqt
-      exfalso
-      linarith only [hqt, ht, hle, hΔ]
+    obtain ⟨L, hL, hLr, D, hLD, q, hqi, DV, hpq, hD⟩ :=
+      AC.Growing.stored_lock_below_origin_at hac hpH hl
+    obtain rfl : L = X := hU.1 hL hX (hLr.trans hXr.symm)
+    have hlt : l.slot < s + 1 := by
+      refine Outcome.label_lt_of_le_ts (hp.run.time_nonneg q)
+        (hD.imp (fun ⟨_, hu, _⟩ => hu.2.2.1) fun ⟨_, _, _, hsl, _⟩ => hsl) (hti ▸ hm hqi.le) ?_
+      intro _ he htq
+      rcases hD with ⟨_, ⟨_, _, ht, _⟩, _⟩ | hop'
+      · change tr.time q = sp.ts l.slot + 6 * sp.Δ at ht
+        rw [he] at ht
+        linarith
+      · exact Compose.proposal_no_optimistic_of (hp.run.upTo ht0) (hp.noColl.upTo _)
+          (by rw [RunTrace.upTo_projAC]
+              exact AC.CommitteePAt.upTo hm hp.run.antitone hp.committeeFacts.hP _)
+          (hp.committee_cs2_at (s := s + 1) (by linarith) (hti ▸ hib) ht0 hib) hpH
+          (by rw [RunTrace.upTo_projAC]; exact (Trace.upTo_callAt _).mpr ⟨le_rfl, hci⟩) hcall hti
+          p hpH q hqi D DV (by
+            rw [RunTrace.upTo_projAC]
+            exact he ▸ (AC.upTo_optimisticLockAt hm).mpr ⟨hm hqi.le, hop'⟩)
+    rw [show l.slot = s by omega] at hD
+    exact Compose.Growing.compatible_of_anc_left hU hLD
+      (hp.sources_same_label_compatible_at hpq hx hD (Or.inr hop) ((hm hqi.le).trans hib) hrb hcut)
   refine AC.Growing.ProposalSources.optimistic_first_proposal_anc_at hac hp.committeeFacts.hP
     (hp.committeeFacts.hsize s) (hp.committee_cs2_at (by linarith only [hsg, hΔ])
       (by linarith only [hti, hts, hib, hΔ]) ht0 hib) hx hop .refl hpH hci

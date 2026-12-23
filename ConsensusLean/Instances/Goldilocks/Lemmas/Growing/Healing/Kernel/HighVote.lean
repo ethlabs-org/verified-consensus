@@ -2,6 +2,12 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighCarrySteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.ResetSuppliers
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LockWriter
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
@@ -15,8 +21,9 @@ public section
 
 /-! # High-origin vote transfer with explicit domain and earlier-vote inputs
 
-The induction supplies viability and strictly earlier votes. Carries are the
-independent no-Catch steps, and all counts are charged at the consuming cast.
+The induction supplies viability and strictly earlier votes. The carries are those of the reset
+service (`carry_of_senders`, `honest_votes_carry_reset_at`), and all counts are charged at the
+consuming cast.
 -/
 
 namespace Consensus.Goldilocks.Healing.Growing.KernelProof
@@ -46,20 +53,19 @@ theorem high_vote_extends_of_domain_at
   have hac := Compose.Growing.goldilocks_ac_projection_from hrun hp.noColl
   have hx := hrun.antitone (le_max_right _ _) ho.1
   have ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hrun hp.noColl hy hc.1
-  obtain ⟨⟨Hd, hHd, hHdr, hfHd⟩, _⟩ :=
-    Compose.Growing.cast_head_fcRoot_at hrun hp.noColl hy hc
   rcases hvi with hBf | hvi
-  · exact ⟨Hd, hPhiU hHd, hHdr, hBf.trans (hfHd.mono hPhiU)⟩
+  · obtain ⟨⟨Hd, hHd, hHdr, hfHd⟩, _⟩ :=
+      Compose.Growing.cast_head_fcRoot_at hrun hp.noColl hy hc
+    exact ⟨Hd, hPhiU hHd, hHdr, hBf.trans (hfHd.mono hPhiU)⟩
   have hF := (hPhi.rooted.2 B hvi.1.1).mono hPhiU
-  have hslot := (Compose.Growing.castAt_spec_at hrun hp.noColl hy hc).2.1
-  have hts : sp.ts e.msg.slot ≤ tr.time k :=
-    (AC.ts_le_iff_le_slot sp (hrun.time_nonneg k) _).mpr (by rw [hslot])
+  have hts := (Compose.Growing.cast_time_at hrun hp.noColl hy hc).1
   have hcut := hp.cutZ_le_ts_of_highOrigin_at ho
-  have hck : cutZ sp.toParams g ≤ tr.time k :=
-    hcut.trans (((AC.ts_le_iff sp).mpr (show (j : Int) ≤ e.msg.slot by omega)).trans hts)
+  have hcutl : ∀ {u : Nat}, j ≤ u → cutZ sp.toParams g ≤ sp.ts u := fun hu =>
+    hcut.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu))
+  have hck := (hcutl hj.le).trans hts
   -- the slot committees from the origin's label on are bounded at the cast
   have hgsl : ∀ {u : Nat}, j ≤ u → AC.gbar g ≤ sp.ts u := fun hu =>
-    ProtocolBlocks.gbar_le_of_cutZ_le sp (hcut.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
+    ProtocolBlocks.gbar_le_of_cutZ_le sp (hcutl hu)
   have hsb : ∀ {u : Nat}, u ≤ e.msg.slot → sp.ts u ≤ b := fun hu =>
     (((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)).trans hts).trans hkb
   have hPK := hp.committeeFacts.hP
@@ -68,53 +74,40 @@ theorem high_vote_extends_of_domain_at
     intro z q hq hz e' hv hs
     exact hprior z q e' hq (Compose.Growing.hVoteAt_iff.2 ⟨hz, hv⟩) (by omega)
   by_cases hs : e.msg.slot = j + 1
-  · obtain ⟨CV, ellx, D, hcx, hfl, hBD⟩ := ho.2.2.1
-    have htree := (frame_tree_subset_at hrun hp.noColl hx hcx).2
-    have hsub : ellx.frame.tree ⊆ tr.HonestBlocksAt H := fun _ h =>
-      ⟨x, i, tr.time i, hrun.time_nonneg i, fun _ hq => hrun.time_mono hq.le,
-        hx, htree h⟩
-    have hBD' : Anc (tr.HonestBlocksAt H) B D := by
-      rw [hBD]
-      exact (AC.anc_viableAncestor ellx.frame D).mono hsub
-    have hgj : g ≤ sp.ts j := by
-      linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+  · obtain ⟨_, D, CV, _, hfl, hBD⟩ := ProposalImpl.highOrigin_raw_head_at hrun hp.noColl ho
+    have hgj : g ≤ sp.ts j := (AC.le_gbar g).trans (hgsl le_rfl)
+    have carry := carry_of_senders hp hcut hy hc hs (CV := CV) fun v hv => by
+      obtain ⟨hvs, ⟨q, hxq, hsend, hq1, hq2⟩, Hv, -, hHvr, hDHv, hacc⟩ :=
+        fastLock_writer_at hac.localRun hac.vstart hx hfl v hv
+      exact ⟨hvs, ⟨x, q, hxq, hsend, hq1, hq2⟩, Hv, hHvr, hF.trans (hBD.trans hDHv),
+        hacc.imp_right fun ⟨q, hq⟩ => ⟨x, q, hq⟩⟩
     exact AC.Growing.first_transfer_stored hac _
       (fun t => AC.CommitteePAt.upTo hrun.time_mono hrun.antitone hPK t)
-      (AC.CommitteeTAt.upTo hrun.antitone hTK) hp.committeeFacts.hsize hx hfl hBD' hy hc hs
-      (reset_syncACAt hp hgj)
-      (first_carry_of_finalized_anc_at hp ho ⟨ellx, D, hcx, hfl, hBD⟩ hy hc hkb hs hF)
+      (AC.CommitteeTAt.upTo hrun.antitone hTK) hp.committeeFacts.hsize hx hfl hBD hy hc hs
+      (reset_syncACAt hp hgj) carry
       (faultBoundK_late_at hp (hgsl le_rfl) (hsb (by omega)) hck le_rfl hkb)
       (hp.committee_cs2_at (hgsl (by omega)) (hsb (by omega)) (hrun.time_nonneg k) hkb)
       (Or.inl (by simpa only [← hs] using hvi)) (by simpa only [hs] using he)
   · obtain ⟨m, hm⟩ : ∃ m, e.msg.slot = m + 1 := ⟨e.msg.slot - 1, by omega⟩
-    have hjm : j < m := by omega
-    refine AC.Growing.next_transfer_from hac _ hPK hTK
-      hp.committeeFacts.hsize hy hc hm ?_ ?_ ?_
-      (faultBoundK_late_at hp (hgsl (by omega)) (hsb (by omega)) hck le_rfl hkb)
-      (hp.committee_cs2_at (hgsl (by omega)) (hsb (by omega)) (hrun.time_nonneg k) hkb)
-      (Or.inl (by simpa only [← hm] using hvi)) ?_
-    · intro z q e' hz hv hs'
-      obtain ⟨ell', hc'⟩ := hv
-      have hslot' := (Compose.Growing.castAt_spec_at hrun hp.noColl hz hc').2.1
+    have hmk : sp.ts m + sp.Δ ≤ tr.time k := by
+      rw [hm, AC.ts_succ] at hts
+      linarith [sp.toParams.hΔ]
+    have hall : ∀ z q e', z ∈ H (tr.time q) → AC.VoteAt tr.projAC z q e' → e'.msg.slot = m →
+        AC.VoteExtends (tr.HonestBlocksAt H) e'.msg B := by
+      rintro z q e' hz ⟨ell', hc'⟩ hs'
       have hqk : q < k := by
         by_contra hn
-        have := AC.slot_mono sp (hrun.time_nonneg k) (hrun.time_mono (by omega : k ≤ q))
-        omega
+        have hle := (Compose.Growing.cast_time_at hrun hp.noColl hz hc').2
+        rw [hs'] at hle
+        rw [hm, AC.ts_succ] at hts
+        linarith [hrun.time_mono (not_lt.1 hn), sp.toParams.hΔ]
       exact hprior z q e' hqk (Compose.Growing.hVoteAt_iff.2 ⟨hz, ell', hc'⟩) (by omega)
-    · apply hp.half_committee_at
-        (hcut.trans ((AC.ts_le_iff sp).mpr (show (j : Int) ≤ m by omega)))
-        (htb := hkb)
-      have hn : sp.ts (m + 1 : Nat) = sp.ts m + 4 * sp.Δ := by
-        simp only [ACParams.ts]; push_cast; ring
-      rw [hm, hn] at hts
-      change sp.ts m + sp.Δ ≤ tr.time k
-      linarith [sp.toParams.hΔ]
-    · have hcarry := later_carry_of_finalized_anc_at hp ho hy hc hkb hm hjm hF
-        (fun z q e' hq hv hs => hprior z q e' hq hv (by omega))
-      have ht : tr.projAC.time = tr.time := by rfl
-      rw [ht]
-      simpa only [Compose.Growing.hVoteAt_iff, and_assoc] using hcarry
-    · simpa only [hm] using he
+    exact AC.Growing.next_transfer_from hac _ hPK hTK hp.committeeFacts.hsize hy hc hm hall
+      (hp.half_committee_at (hcutl (by omega)) hmk hkb)
+      (honest_votes_carry_reset_at hp hy hc hm (hcutl (by omega)) hall hF)
+      (faultBoundK_late_at hp (hgsl (by omega)) (hsb (by omega)) hck le_rfl hkb)
+      (hp.committee_cs2_at (hgsl (by omega)) (hsb (by omega)) (hrun.time_nonneg k) hkb)
+      (Or.inl (by simpa only [← hm] using hvi)) (by simpa only [hm] using he)
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof
 

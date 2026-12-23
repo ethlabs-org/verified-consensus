@@ -44,10 +44,10 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
   have hi0 := hrun.time_nonneg i
   have hle : ∀ q < i, tr.time q ≤ tr.time i := fun _ hq => hm hq.le
   have hx := hrun.antitone (le_max_right _ _) ho.1
-  have hreach := Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun hi0 hle hx
+  have hreach := fg_reachable_at hrun hi0 hle hx
   have hgm := Store.genesis_mem hreach
   have heq : G = sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload :=
-    (Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hp.noColl).1
+    (Compose.Growing.honest_blocks_coherent hrun hp.noColl).1
       hGU ⟨x, i, tr.time i, hi0, hle, hx, hgm⟩ hg
   have hGx : G ∈ (tr.state x i).fg.tree := heq ▸ hgm
   have hh := hp.high_of_anc_at ho hi0 hle hx hGx hBG
@@ -58,7 +58,7 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
   have hxZ := hrun.antitone (le_max_left _ _) ho.1
   have hZ0 : 0 ≤ cutZ sp.toParams g := by
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
-  have hreachZ := Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun hZ0 hkZ.1 hxZ
+  have hreachZ := fg_reachable_at hrun hZ0 hkZ.1 hxZ
   have hGZ := Store.genesis_mem hreachZ
   have hbnd := (Store.cache_invariants _ _ _ _ hreachZ).2.2.2.2.1 _ hGZ
   rw [show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
@@ -80,13 +80,7 @@ theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin_at
   have hrun := hp.run
   have hac := Compose.Growing.goldilocks_ac_projection_from hrun hp.noColl
   have hx := hrun.antitone (le_max_right _ _) ho.1
-  obtain ⟨CV, ell, D, hci, hfl, rfl⟩ := ho.2.2.1
-  obtain ⟨ell', hc', -⟩ := Healing.fastLock_mem hfl
-  obtain rfl : ell = ell' := Option.some.inj (hci.2.symm.trans hc'.2)
-  obtain ⟨-, hPhiTree⟩ := frame_tree_subset_at hrun hp.noColl hx hci
-  have hBD := (AC.anc_viableAncestor ell.frame D).mono fun C hC =>
-    (⟨x, i, tr.time i, hrun.time_nonneg i, fun _ hq => hrun.time_mono hq.le, hx,
-      hPhiTree hC⟩ : C ∈ tr.HonestBlocksAt H)
+  obtain ⟨_, D, CV, _, hfl, hBD⟩ := highOrigin_raw_head_at hrun hp.noColl ho
   obtain ⟨v, hv⟩ := Healing.fastLock_counted_nonempty
     hp.committee_pos hfl
   obtain ⟨-, -, Hv, hHvU, -, hDHv, hacc⟩ :=

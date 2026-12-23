@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -49,18 +50,10 @@ theorem ResetPremisesUpTo.reset_seed_at
   obtain ⟨io, hio, l, O, D, CV, ho, _, hfl, _, _⟩ := hp.high_report_origin_of_quarantine_at
     (hp.run.antitone (max_le_max le_rfl hrt') hyz) ((toFGAt_upTo_iff hp.run.time_mono hrt').mp hto)
     (hrt'.trans (hka.le.trans hp.reset_le)) hCa' hq
-  have htime : sp.ts l ≤ tr.time io := by
-    rcases hfl with ⟨ell', C', ⟨_, _, ht, _⟩, _⟩ | ⟨ell', A, _, hsl, _⟩
-    · have ht' : tr.time io = sp.ts l + 6 * sp.Δ := ht
-      rw [ht']
-      have := sp.toParams.hΔ
-      linarith
-    · change sp.slot (tr.time io) = l at hsl
-      exact (AC.ts_le_iff_le_slot sp (hp.run.time_nonneg io) l).mpr (by omega)
   have hia : tr.time io ≤ a := (hp.run.time_mono (hio.le.trans hrk)).trans hka.le
   refine ⟨y, io, l, O, ho, hia, ?_⟩
   exact_mod_cast (AC.ts_le_iff_le_slot sp ((hp.run.time_nonneg io).trans hia) l).mp
-    (htime.trans hia)
+    ((ProposalImpl.ts_le_of_fastLock_at hp.run hfl).trans hia)
 
 /-- Every post-drain slot has a reset seed strictly before its start. -/
 theorem ResetPremisesUpTo.reset_seed_before_slot_at
@@ -70,22 +63,12 @@ theorem ResetPremisesUpTo.reset_seed_before_slot_at
     ∃ v r l O, HighOrigin tr H g v r l O ∧ tr.time r ≤ b ∧ l < u ∧
       tr.time r < sp.ts u := by
   obtain ⟨v, r, l, O, ho, hra, hl⟩ := hp.reset_seed_at
-  have hlu : l + 2 ≤ u := by
+  have hlu : l < u := by
     rw [Healing.drainTime_eq] at hR
     have := (AC.ts_le_iff sp).mp hR
     omega
-  refine ⟨v, r, l, O, ho, hra.trans hp.reset_le, by omega, ?_⟩
-  obtain ⟨_, _, ⟨CV, ell, D, _, hfl, _⟩, _⟩ := ho
-  rcases hfl with ⟨ell', C, ⟨_, _, ht, _⟩, _⟩ | ⟨ell', A, _, hsl, _⟩
-  · have ht' : tr.time r = sp.ts l + 6 * sp.Δ := ht
-    have hts := (AC.ts_le_iff sp).mpr (show (l : Int) + 2 ≤ u by omega)
-    have := sp.toParams.hΔ
-    simp only [ACParams.ts] at hts ht' ⊢
-    linarith
-  · by_contra h
-    have := (AC.ts_le_iff_le_slot sp (hp.run.time_nonneg r) u).mp (not_lt.mp h)
-    change sp.slot (tr.time r) = l at hsl
-    omega
+  exact ⟨v, r, l, O, ho, hra.trans hp.reset_le, hlu,
+    (hra.trans_lt (Healing.lt_drainTime ((hp.run.time_nonneg r).trans hra))).trans_le hR⟩
 
 end Consensus.Goldilocks.Healing.Growing
 

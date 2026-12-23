@@ -8,6 +8,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockProvenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLock
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.UpdateSlot
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -20,7 +24,7 @@ slot `u`. Each live lock comes from an earlier write of the caller (honest then,
 the later call):
 
 * of a label below `u`, clean after the drain: its block is below the head of an actual slot-`u`
-  cast (`clean_source_below_cast_at`, by clean-source vote retention);
+  cast, by clean-source vote retention;
 * of label `u`: below `P` (`same_slot_source_below_unanimous_at`);
 * of label `u + 1`: an optimistic selection before the call, compatible with `P` by `hnext`
   (a later label cannot be written by the update deadline). -/
@@ -33,117 +37,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {hold : Time}
-
-/-- A bounded clean source, written by a node honest at its write, is below the head of an actual
-later-label cast of a node honest at it. The cast's head is supplied explicitly. -/
-theorem clean_source_below_cast_at {cm : Time → Finset (Fin sp.n)}
-    {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x y : Fin sp.n} {r s i : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
-    {B P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (horig : (∃ CV, AC.FastLockAt tr.projAC x r s B CV) ∨ AC.SlowLockAt tr.projAC x r s B)
-    (hs : cleanLabel sp a + sp.k + 2 ≤ s) (hrb : tr.time r ≤ b)
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hcast : AC.CastAt tr.projAC y i ell e) (hib : tr.time i ≤ b)
-    (hsi : s < e.msg.slot) (hPU : P ∈ tr.HonestBlocksAt H) (heP : e.msg.head = P.root) :
-    Anc (tr.HonestBlocksAt H) B P := by
-  have hc := hp.catchUp
-  have hext : AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-    rcases horig with ⟨CV, hf⟩ | hslo
-    · exact hp.fast_source_votes_before_at hx hf hs hrb i hib y hy ell e hcast hsi
-    · exact hp.slow_source_votes_before_at hx hslo hs hrb i hib y hy ell e hcast hsi
-  obtain ⟨D, hD, hDr, hBD⟩ := hext
-  obtain rfl : D = P := (Compose.Growing.honest_blocks_coherent hp.run hp.noColl).1 hD hPU
-    (hDr.trans heP)
-  exact hBD
-
-/-- **Live locks at a call by their sources.** Through the update deadline of slot `u` and after
-the drain, every normalized live lock of a call of a node honest at it compares with `P` when
-every earlier raw source of the caller does: a clean one below `u`, one of label `u`, and an
-optimistic one of label `u + 1` (a later label cannot be written by the update deadline). The
-run is any AC run, so the stock and native executions are instances. -/
-theorem call_locks_compatible_of_sources_atWith {acini : Fin sp.n → AC.ACState sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
-    {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j)) {ell : ACLabel (goldilocksNode sp)}
-    (hcall : tr.projAC.CallAt y j ell)
-    (hafter : drainTime sp a ≤ tr.time j) (hbefore : tr.time j ≤ sp.ts u + 6 * sp.Δ)
-    (hsrc : ∀ r < j, ∀ s D, y ∈ H (tr.time r) →
-      ((∃ CV, AC.FastLockAt tr.projAC y r s D CV) ∨ AC.SlowLockAt tr.projAC y r s D) →
-      cleanLabel sp a + sp.k + 2 ≤ s → s ≤ u → Compatible (tr.HonestBlocksAt H) D P)
-    (hnext : ∀ r < j, ∀ B CV, AC.OptimisticLockAt tr.projAC y r (u + 1) B CV →
-      Compatible (tr.HonestBlocksAt H) B P) :
-    ∀ L ∈ AC.liveLockBlocks sp (tr.projAC.state y j).locks ell.frame (tr.time j),
-      Compatible (tr.HonestBlocksAt H) L P := by
-  have hm := hac.localRun.time_mono
-  have ht := hac.localRun.time_nonneg j
-  have hU := hac.localRun.coherent
-  have hr := (hac.upTo ht).localRun
-  have hc' : (tr.projAC.upTo (tr.time j)).CallAt y j ell :=
-    (Trace.upTo_callAt_of_le _ le_rfl).mpr hcall
-  have hst : (tr.projAC.upTo (tr.time j)).state y j = tr.projAC.state y j :=
-    Trace.upTo_state tr.projAC y (fun _ hk => hm hk.le)
-  obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hy hc'
-  have hDelta := sp.toParams.hΔ
-  rintro L ⟨hLt, l', ⟨l, hl, B, hB, hBr, hlive, rfl⟩, hLr⟩
-  obtain rfl : L = ell.frame.viableAncestor B := hPhi.coherent.1 hLt
-    (AC.viableAncestor_anc hPhi hB).1 hLr.symm
-  have hl' : l ∈ ((tr.projAC.upTo (tr.time j)).state y j).locks := by rw [hst]; exact hl
-  -- the lock's earlier write, on the prefix through the call
-  obtain ⟨r, hrj, D, hraw, X, hX, hXr, hXD⟩ :
-      ∃ r < j, ∃ D,
-        ((∃ CV, AC.FastLockAt (tr.projAC.upTo (tr.time j)) y r l.slot D CV) ∨
-          AC.SlowLockAt (tr.projAC.upTo (tr.time j)) y r l.slot D) ∧
-        ∃ X ∈ tr.HonestBlocksAt H, X.root = l.block ∧ Anc (tr.HonestBlocksAt H) X D := by
-    cases hf : l.fast with
-    | false =>
-      obtain ⟨r, hrj, D, hslow, hX⟩ := AC.slow_lock_provenance hr hac.vstart hy j l hl' hf
-      exact ⟨r, hrj, D, Or.inr hslow, hX⟩
-    | true =>
-      obtain ⟨r, hrj, D, CV, hfast, hX⟩ := AC.fast_lock_provenance hr hac.vstart hy j l
-        hl' hf
-      exact ⟨r, hrj, D, Or.inl ⟨CV, hfast⟩, hX⟩
-  obtain rfl : B = X := (hU.1 hX (hPhiU hB) (hXr.trans hBr.symm)).symm
-  have hrtime : tr.time r ≤ tr.time j := hm hrj.le
-  have hyr : y ∈ H (tr.time r) := hac.localRun.antitone hrtime hy
-  have horig : (∃ CV, AC.FastLockAt tr.projAC y r l.slot D CV) ∨
-      AC.SlowLockAt tr.projAC y r l.slot D := by
-    rcases hraw with ⟨CV, hf⟩ | hs
-    · exact Or.inl ⟨CV, (AC.upTo_fastLockAt hm).mp hf |>.2⟩
-    · rcases hs with ⟨ell', C, hu, hC, hslow⟩
-      have hst' : (tr.projAC.upTo (tr.time j)).state y r = tr.projAC.state y r :=
-        Trace.upTo_state tr.projAC y (i := r) (fun _ hq => (hm hq.le).trans hrtime)
-      simp only [Trace.upTo_time, hst'] at hslow hC
-      exact Or.inr ⟨ell', C, (AC.upTo_updateAt hm).mp hu |>.2, hC, hslow⟩
-  have hLD : Anc (tr.HonestBlocksAt H) (ell.frame.viableAncestor B) D :=
-    ((AC.anc_viableAncestor ell.frame B).mono hPhiU).trans hXD
-  have hrt := hrtime.trans hbefore
-  have hDP : Compatible (tr.HonestBlocksAt H) D P := by
-    by_cases hlu : l.slot ≤ u
-    · have hwf : AC.LocksWF sp ((tr.projAC.upTo (tr.time j)).state y j).locks :=
-        AC.locksWF_state (hr := hr) hac.vstart hy j
-      rw [hst] at hwf
-      have hs := drain_live_locks hwf hafter _ ⟨l, hl, B, hB, hBr, hlive, rfl⟩
-      exact hsrc r hrj l.slot D hyr horig hs hlu
-    have hgt : u < l.slot := by omega
-    rcases horig with ⟨CV, ⟨ellr, C, hupd, _⟩ | hop⟩ | ⟨ellr, C, hupd, _⟩
-    · have htr : tr.time r = sp.ts l.slot + 6 * sp.Δ := hupd.2.2.1
-      have hlt := (AC.ts_lt_iff sp).2 (show (u : Int) < l.slot by omega)
-      exfalso; linarith only [hrt, htr, hlt]
-    · have hsl : sp.slot (tr.time r) = l.slot := hop.choose_spec.choose_spec.2.1
-      have hmono := AC.slot_mono sp (hac.localRun.time_nonneg r) hrt
-      change sp.slot (tr.time r) ≤ sp.slot (sp.ts u + 6 * sp.Δ) at hmono
-      have hs : sp.slot (sp.ts u + 6 * sp.Δ) = u + 1 :=
-        AC.slot_of_mem sp (u + 1) (by simp only [ACParams.ts]; push_cast; linarith only [hDelta])
-          (by simp only [ACParams.ts]; push_cast; linarith only [hDelta])
-      rw [hsl, hs] at hmono
-      exact hnext r hrj D CV (show l.slot = u + 1 by omega ▸ hop)
-    · have htr : tr.time r = sp.ts l.slot + 6 * sp.Δ := hupd.2.2.1
-      have hlt := (AC.ts_lt_iff sp).2 (show (u : Int) < l.slot by omega)
-      exfalso; linarith only [hrt, htr, hlt]
-  rcases hDP with hDP | hPD
-  · exact Or.inl (hLD.trans hDP)
-  · exact AC.anc_total hU hLD hPD
 
 /-- **Through the update deadline, normalized live locks compare with the unanimous head**, at a
 call of a node honest at it. Older and same-label source ancestry are derived from actual bounded
@@ -164,15 +57,55 @@ theorem call_locks_compatible_of_unanimous_at
       Compatible (tr.HonestBlocksAt H) B P) :
     ∀ L ∈ AC.liveLockBlocks sp (tr.projAC.state y j).locks ell.frame (tr.time j),
       Compatible (tr.HonestBlocksAt H) L P := by
-  refine call_locks_compatible_of_sources_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl) hy hcall hafter hbefore
-    (fun r hrj s D hyr horig hs hsu => ?_) hnext
-  have hrb := (hp.run.time_mono hrj.le).trans hjb
-  rcases hsu.lt_or_eq with hlu | rfl
+  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
+  have hm := hp.run.time_mono
+  have hU := hac.localRun.coherent
+  have hr := (hac.upTo (hp.run.time_nonneg j)).localRun
+  have hst : (tr.projAC.upTo (tr.time j)).state y j = tr.projAC.state y j :=
+    Trace.upTo_state tr.projAC y (fun _ hk => hm hk.le)
+  obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hy hcall
+  rintro L ⟨hLt, l', ⟨l, hl, B, hB, hBr, hlive, rfl⟩, hLr⟩
+  obtain rfl : L = ell.frame.viableAncestor B := hPhi.coherent.1 hLt
+    (AC.viableAncestor_anc hPhi hB).1 hLr.symm
+  have hwf := AC.locksWF_state (hr := hr) hac.vstart hy j
+  rw [hst] at hwf
+  have hs := drain_live_locks hwf hafter _ ⟨l, hl, B, hB, hBr, hlive, rfl⟩
+  -- the lock's earlier write
+  rw [← hst] at hl
+  obtain ⟨r, hrj, D, horig, X, hX, hXr, hXD⟩ : ∃ r < j, ∃ D,
+      ((∃ CV, AC.FastLockAt tr.projAC y r l.slot D CV) ∨ AC.SlowLockAt tr.projAC y r l.slot D) ∧
+      ∃ X ∈ tr.HonestBlocksAt H, X.root = l.block ∧ Anc (tr.HonestBlocksAt H) X D := by
+    cases hf : l.fast
+    · obtain ⟨r, hrj, D, h, hX⟩ := AC.slow_lock_provenance hr hac.vstart hy j l hl hf
+      exact ⟨r, hrj, D, Or.inr (Compose.Growing.SleepyKernel.slowLockAt_of_upTo hm h).2, hX⟩
+    · obtain ⟨r, hrj, D, CV, h, hX⟩ := AC.fast_lock_provenance hr hac.vstart hy j l hl hf
+      exact ⟨r, hrj, D, Or.inl ⟨CV, ((AC.upTo_fastLockAt hm).mp h).2⟩, hX⟩
+  obtain rfl : B = X := (hU.1 hX (hPhiU hB) (hXr.trans hBr.symm)).symm
+  have hrt := hm hrj.le
+  have hyr : y ∈ H (tr.time r) := hp.run.antitone hrt hy
+  have hrb := hrt.trans hjb
+  refine Compose.Growing.compatible_of_anc_left hU
+    (((AC.anc_viableAncestor ell.frame B).mono hPhiU).trans hXD) ?_
+  rcases lt_trichotomy l.slot u with hlu | hlu | hlu
   · obtain ⟨z, q, ellq, e, hz, hcast, hqb, hes⟩ := hvote
-    exact Or.inl (clean_source_below_cast_at hp hyr hz horig hs hrb hcast hqb
-      (hes ▸ hlu) hPU (hun z q e hz ⟨ellq, hcast⟩ hqb hes))
-  · exact Or.inl (hp.same_slot_source_below_unanimous_at hyr horig hrb hts hPU hun)
+    obtain ⟨Q, hQ, hQr, hDQ⟩ : AC.VoteExtends (tr.HonestBlocksAt H) e.msg D := by
+      rcases horig with ⟨CV, hf⟩ | hslo
+      · exact hp.fast_source_votes_before_at hyr hf hs hrb q hqb z hz ellq e hcast (hes ▸ hlu)
+      · exact hp.slow_source_votes_before_at hyr hslo hs hrb q hqb z hz ellq e hcast (hes ▸ hlu)
+    obtain rfl : Q = P := hU.1 hQ hPU (hQr.trans (hun z q e hz ⟨ellq, hcast⟩ hqb hes))
+    exact Or.inl hDQ
+  · exact Or.inl (hp.same_slot_source_below_unanimous_at hyr (hlu ▸ horig) hrb hts hPU hun)
+  -- an update of a later label is too late, an optimistic selection has the slot of its write
+  have hlate (ht : tr.time r = sp.ts l.slot + 6 * sp.Δ) : False := by
+    have := (AC.ts_lt_iff sp).2 (show (u : Int) < l.slot by omega)
+    linarith
+  rcases horig with ⟨CV, ⟨_, _, hupd, _⟩ | hop⟩ | ⟨_, _, hupd, _⟩
+  · exact (hlate hupd.2.2.1).elim
+  · have hsl : sp.slot (tr.time r) = l.slot := hop.choose_spec.choose_spec.2.1
+    have hslot := AC.slot_mono sp (hp.run.time_nonneg r) (hrt.trans hbefore)
+    rw [hsl, AC.update_slot] at hslot
+    exact hnext r hrj D CV (show l.slot = u + 1 by omega ▸ hop)
+  · exact (hlate hupd.2.2.1).elim
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

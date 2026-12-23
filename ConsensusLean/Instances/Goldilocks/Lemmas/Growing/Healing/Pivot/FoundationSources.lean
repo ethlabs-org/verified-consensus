@@ -7,6 +7,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.Participants
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ServicePrefix
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ProposalService
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
@@ -36,56 +41,42 @@ theorem result_supporter_at
       e.msg.slot = s ∧ AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   have ht0 := hp.run.time_nonneg r
   have hm := hp.run.time_mono
-  have hpre := hp.run.upTo ht0
-  have hS := healthy_base_of_reset_catch_before_at hp ht0 hrb
   have hΔ := sp.toParams.hΔ
-  obtain ⟨ell, hu, hconf, hCV⟩ := hres
-  have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1
-  have hsb : sp.ts s + sp.Δ ≤ tr.time r := by linarith
-  have hgs : AC.gbar g ≤ sp.ts s := by
-    have := ProtocolBlocks.lt_cutZ sp g
-    linarith
-  have hsl : sp.slot (sp.ts s + sp.Δ) = s :=
-    AC.slot_of_mem sp s (by linarith) (by simp only [ACParams.ts]; push_cast; linarith)
-  have hs3 : sp.slot (AC.gbar g) + 3 ≤ s := by
-    have h := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hts)
-    exact_mod_cast h
-  have hready : ∀ y ∈ H (tr.time r),
-      (tr.upTo (tr.time r)).awake y (sp.ts s + sp.Δ) ∧
-        (tr.upTo (tr.time r)).JoinedAt y (sp.ts s + sp.Δ) := by
-    intro y hy
-    refine ⟨(Trace.upTo_awake _ _ _).mpr
-      ⟨hp.awake y _ (hp.run.antitone hsb hy) (by linarith) (hsb.trans hrb), hsb⟩, ?_⟩
-    intro k hk hkt
-    have hk₀ := (RunTrace.upTo_restartAt tr).mp hk |>.2
-    have hyt := hp.run.antitone (hkt.trans hsb) hy
-    change 0 < sp.slot (sp.ts s + sp.Δ) ∧
-      tr.time k ≤ sp.toParams.slotTime (sp.slot (sp.ts s + sp.Δ) - 1)
-    rw [hsl, sp.slotTime_eq]
-    exact ⟨by omega, (hp.restart_le_before_at hyt hk₀
-      ((hkt.trans hsb).trans hrb)).trans ((AC.ts_le_iff sp).mpr (by
-        exact_mod_cast (show sp.slot (AC.gbar g) + 1 ≤ s - 1 by omega)))⟩
-  have hu' := (AC.upTo_updateAt hm).mpr (And.intro le_rfl hu)
-  have hparts := Compose.honest_participants_window_before hpre (hp.noColl.upTo _)
-    (K := Generic.dictOfTime sp cm)
-    (by rw [RunTrace.upTo_projAC]; exact AC.serviceWindowBefore_of_sync hS.sync)
-    hgs hx (by rwa [RunTrace.upTo_projAC]) le_rfl hready
-    (fun y hy hyK i => by
-      rw [← Compose.projAC_state hpre.toLocalRun hy i]
-      exact (AC.trace_mayVote_iff (Compose.goldilocks_ac_projection_from hpre
-        (hp.noColl.upTo _)).localRun hy i s).2 hyK)
-    (fun v hv => hp.committeeFacts.hP.1 _ x hx r (fun _ hk => hm hk.le) s v (by
-      rwa [RunTrace.upTo_projAC, Trace.upTo_state tr.projAC x (fun _ hk => hm hk.le)] at hv))
-    (by
-      rw [hp.committeeFacts.hsize s]
-      exact hp.committee_cs2_at hgs (by linarith) (hp.run.time_nonneg r) hrb)
-  rw [RunTrace.upTo_projAC, Trace.upTo_state tr.projAC x (fun _ hk => hm hk.le)] at hparts
   have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  have hres' := (AC.upTo_resultAt hm).mpr (And.intro le_rfl
-    (show AC.ResultAt tr.projAC x r s C CV from ⟨ell, hu, hconf, hCV⟩))
+  have hr := hac.upTo ht0
+  have hst := Trace.upTo_state tr.projAC x (d := tr.time r) (i := r) fun _ hk => hm hk.le
+  have hgs := ProtocolBlocks.gbar_le_of_cutZ_le sp hts
+  obtain ⟨ell, hu, -⟩ := id hres
+  have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1
+  -- the honest slot-`s` voters are in the pool, at least half of the committee size
+  let W := AC.voters {v | v ∈ (tr.projAC.state x r).pool s}
+  have hvoters : {z | z ∈ H (tr.time r) ∧ ∃ q e, z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧
+      e.msg.slot = s} ⊆ W ∩ H (tr.time r) := by
+    rintro z ⟨hz, q, e, hzq, hv, hes⟩
+    have hq : tr.time q ≤ sp.ts s + sp.Δ :=
+      hes ▸ (Compose.Growing.cast_time_at hp.run hp.noColl hzq hv.choose_spec).2
+    have hp' := Compose.Growing.SleepyKernel.participant_of_vote hr.localRun
+      ((hp.sync.ac_service_at hp.run (AC.le_gbar g)).retain hac.localRun) hgs hx
+      ((AC.upTo_updateAt hm).mpr ⟨le_rfl, hu⟩) hrb hz
+      (AC.upTo_voteAt.mpr ⟨show tr.time q ≤ tr.time r by linarith, hv⟩) hes hq
+    rw [hst] at hp'
+    exact ⟨hp', hz⟩
+  have hhalf := (hp.half_committee_at hts (t := tr.time r) (by linarith) hrb).trans
+    (Nat.mul_le_mul_left 2 (Set.ncard_le_ncard hvoters))
+  have hfaulty : ((H (tr.time r))ᶜ ∩ W).ncard ≤
+      ((Generic.dictOfTime sp cm).committee s ∩ (H (tr.time r))ᶜ).ncard := by
+    refine Set.ncard_le_ncard ?_
+    rintro _ ⟨hz, v, hv, rfl⟩
+    exact ⟨hp.committeeFacts.hP.1 _ x hx r (fun _ hk => hm hk.le) s v hv, hz⟩
+  have hcs := hp.committee_cs2_at hgs (by linarith) ht0 hrb
+  have hsplit := Set.ncard_inter_add_ncard_sdiff_eq_ncard W (H (tr.time r)) (Set.toFinite _)
+  rw [Set.sdiff_eq_compl_inter] at hsplit
   obtain ⟨z, hz, q, hqr, e, hv, hev, hes, hVB⟩ :=
-    AC.result_honest_supporter_of_participants sp (hac.upTo ht0) hx hres' hBC
-      (by rw [Trace.upTo_state tr.projAC x (fun _ hk => hm hk.le)]; exact hparts.le)
+    AC.result_honest_supporter_of_participants sp hr hx
+      ((AC.upTo_resultAt hm).mpr ⟨le_rfl, hres⟩) hBC (by
+        rw [hst]
+        change 2 * ((H (tr.time r))ᶜ ∩ W).ncard ≤ W.ncard
+        omega)
   exact ⟨z, hz, q, hqr, e, (AC.upTo_voteAt.mp hv).2, hev, hes, hVB⟩
 
 end Consensus.Goldilocks.Healing.Growing.ProposalImpl

@@ -28,6 +28,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.ResetSuppliers
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Rows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.FoundationSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.PivotWalk
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LocksWF
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
@@ -35,14 +42,14 @@ public section
 
 /-! # The clean-source proposal parent, under growing faults
 
-The finite predecessor batch makes the proposal of a node honest at its call extend every clean raw
-source, written by a node honest at its write, at least two labels earlier.
+The proposal of a node honest at its call extends every clean raw source, written by a node honest
+at its write, at least two labels earlier.
 
-The proposal side is static: it is the batch proposal on the healthy AC base of the nodes honest
-at the proposal call, on the prefix through it (`healthy_base_of_reset_catch_before_at`). Votes,
-locks and the proposer's pool are read there. The source enters only through the votes of its
-retention (`fast_source_votes_before_at`, `slow_source_votes_before_at`), each by a node honest
-at its vote, and through its proposal domain (`clean_source_proposal_domain_before_at`). -/
+This is the generic proposal walk (`Compose.Growing.proposal_walk_passes_from`) at the source: it
+is below the proposer's root or viable (`clean_source_proposal_domain_before_at`), every honest
+vote of the preceding slot extends it (`fast_source_votes_before_at`,
+`slow_source_votes_before_at`), and it is compatible with the lock writes of the live stored locks,
+whose labels are clean after the drain. -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
@@ -53,8 +60,8 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {hold : Time}
 
-/-- **The finite predecessor batch extends every clean source at least two labels earlier**,
-under growing faults. -/
+/-- **An honest proposal extends every clean source at least two labels earlier**, under growing
+faults. -/
 theorem clean_source_proposal_parent_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
@@ -70,139 +77,84 @@ theorem clean_source_proposal_parent_before_at
     (hti : tr.time i = sp.ts u) (hib : tr.time i ≤ b) : Anc (tr.HonestBlocksAt H) B d.head := by
   have hm := hp.run.time_mono
   have hi0 := hp.run.time_nonneg i
-  have hS := healthy_base_of_reset_catch_before_at hp hi0 hib
-  have hr := hS.run.localRun
-  have hU := hr.coherent
-  have hUc := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  have hsub := RunTrace.honestBlocks_upTo_subset hm (H := H) hi0
+  have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
   have hΔ := sp.toParams.hΔ
-  have hst : (tr.projAC.upTo (tr.time i)).state p i = tr.projAC.state p i :=
-    Trace.upTo_state _ p fun _ hq => hm hq.le
-  have hci' : (tr.projAC.upTo (tr.time i)).CallAt p i ell :=
-    (Trace.upTo_callAt_of_le _ le_rfl).mpr hci
-  have hd' : (AC.acProposal sp ((tr.projAC.upTo (tr.time i)).state p i) ell.frame
-      ((tr.projAC.upTo (tr.time i)).time i)).2 = some (d, pay) := by
-    rw [hst]; exact hd
-  obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hpH hci'
-  rcases hp.clean_source_proposal_domain_before_at hx hpH hsource hs (by omega) hrb hR
-      hci hcall hd hti hib with hBF | hV
-  · obtain ⟨_, hhead⟩ := Compose.acProposal_start_anc_head hPhi hd
-    obtain ⟨A₁, _, hstart, _⟩ := Compose.acProposal_walk hd
-    rw [hstart] at hhead
-    exact hBF.trans (Anc.mono (fun _ h => hsub (hPhiU h))
-      ((AC.fcRoot_anc_getAnchor hPhi A₁ (tr.time i)).trans hhead))
-  have hFB := (hPhi.rooted.2 B hV.1).mono hPhiU
-  obtain ⟨σ, rfl⟩ : ∃ σ, u = σ + 1 := ⟨u - 1, by clear * - hsu; omega⟩
-  have hσ : sp.ts (σ + 1 : Nat) = sp.ts σ + 4 * sp.Δ := AC.ts_succ σ
-  have hσD : sp.ts σ + sp.Δ ≤ tr.time i := by rw [hti, hσ]; linarith
-  -- the votes of slot `σ` of nodes honest at the call extend the source
-  have votes : ∀ z ∈ H (tr.time i), ∀ q e, AC.VoteAt (tr.projAC.upTo (tr.time i)) z q e →
-      e.msg.slot = σ → AC.VoteExtends ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)))
-        e.msg B := by
-    rintro z hz q e hv hslot
-    obtain ⟨hqD, ell', hc'⟩ := AC.upTo_voteAt.mp hv
-    have hzq : z ∈ H (tr.time q) := hp.run.antitone hqD hz
-    have hqb : tr.time q ≤ b := hqD.trans hib
-    have hext : AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-      rcases hsource with ⟨CV, hfast⟩ | hslow
-      · exact hp.fast_source_votes_before_at hx hfast hs hrb q hqb z hzq ell' e hc'
-          (by clear * - hsu hslot; omega)
-      · exact hp.slow_source_votes_before_at hx hslow hs hrb q hqb z hzq ell' e hc'
-          (by clear * - hsu hslot; omega)
-    have hc'' : AC.CastAt (tr.projAC.upTo (tr.time i)) z q ell' e :=
-      AC.upTo_castAt.mpr ⟨hqD, hc'⟩
-    obtain ⟨⟨Hd, hHd, hHdr, _⟩, _⟩ := Compose.cast_head_fcRoot hr hS.run.vstart hz hc''
-    have hHdU := (AC.frameIn_of_callAt hr hz hc''.1).2 hHd
-    obtain ⟨H', hH', hH'r, hBH'⟩ := hext
-    obtain rfl : H' = Hd := hUc.1 hH' (hsub hHdU) (hH'r.trans hHdr.symm)
-    exact ⟨H', hHdU, hH'r, RunTrace.anc_upTo_of_right hp.run.toLocalRun hp.noColl hi0 hHdU hBH'⟩
-  have hcut := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
-  have hσg : AC.gbar g + 4 * sp.Δ ≤ sp.ts σ := by
-    have hz := ProtocolBlocks.lt_cutZ sp g
-    have hle := (AC.ts_le_iff sp).mpr (show (s : Int) ≤ σ by clear * - hsu; omega)
-    linarith only [hcut, hz, hle, hΔ]
-  have hrestart : ∀ z ∈ H (tr.time i), ∀ q, ACTrace.RestartAt (tr.projAC.upTo (tr.time i)) z q →
-      tr.time q ≤ sp.ts ((σ : Int) - 1) := by
-    intro z hz q hrest
-    obtain ⟨hqD, hrest⟩ := (ACTrace.upTo_restartAt (A := AC.goldilocksAC sp _)).mp hrest
-    apply (hp.restart_le_before_at (hp.run.antitone hqD hz) (Compose.projAC_restartAt.mp hrest)
-      (hqD.trans hib)).trans
-    rw [ProtocolBlocks.cutZ_eq] at hcut
-    have := (AC.ts_le_iff sp).mp hcut
-    exact (AC.ts_le_iff sp).mpr (by clear * - hsu this; omega)
-  have hrs : ∀ q ≤ i, ACTrace.RestartAt (tr.projAC.upTo (tr.time i)) p q → tr.time q < sp.ts σ := by
-    intro q _ hrest
-    exact (hrestart p hpH q hrest).trans_lt ((AC.ts_lt_iff sp).mpr (by clear * -; omega))
-  have hhalf := AC.honest_voters_half_before hS hσg hσD
-    (fun z hz q _ hrest => hrestart z hz q hrest)
-  have hhalf' : sp.committeeSize ≤ 2 * {z | z ∈ H (tr.time i) ∧ ∃ q e,
-      AC.VoteAt (tr.projAC.upTo (tr.time i)) z q e ∧ e.msg.slot = σ}.ncard := by
-    have hle := Set.ncard_le_ncard (s := {z | z ∈ H (tr.time i) ∧ ∃ q e,
-      AC.VoteAt (tr.projAC.upTo (tr.time i)) z q e ∧ e.msg.slot = σ ∧
-        (tr.projAC.upTo (tr.time i)).time q ≤ sp.ts σ + sp.Δ})
-      (t := {z | z ∈ H (tr.time i) ∧ ∃ q e,
-        AC.VoteAt (tr.projAC.upTo (tr.time i)) z q e ∧ e.msg.slot = σ})
-      (by rintro z ⟨hz, q, e, hv, hs, _⟩; exact ⟨hz, q, e, hv, hs⟩)
+  have hk := sp.two_le_k
+  obtain ⟨v, rfl⟩ : ∃ v, u = v + 1 := ⟨u - 1, by omega⟩
+  have hv : sp.ts (((v + 1 : Nat) : Int) - 1) = sp.ts v := by congr 1; push_cast; ring
+  have hsucc := AC.ts_succ v (sp := sp)
+  have hcut {m : Nat} (hm : cleanLabel sp a + sp.k + 2 ≤ m) : cutZ sp.toParams g ≤ sp.ts m :=
+    hp.clean_window_timing_at hm m (by omega)
+  have hgz := ProtocolBlocks.lt_cutZ sp g
+  have hgv := hcut (show cleanLabel sp a + sp.k + 2 ≤ v by omega)
+  obtain ⟨hPhi, hPhiU⟩ := Compose.Growing.frameIn_at hp.run hp.noColl hpH hci
+  -- a clean lock write is extended by the later votes, and supported at its own label
+  have votes {y : Fin sp.n} {q m : Nat} {D : AC.Blk sp.n (List (FG.Att sp.n))}
+      (hy : y ∈ H (tr.time q)) (hqb : tr.time q ≤ b) (hmf : cleanLabel sp a + sp.k + 2 ≤ m)
+      (hD : (∃ CV, AC.FastLockAt tr.projAC y q m D CV) ∨ AC.SlowLockAt tr.projAC y q m D)
+      {z : Fin sp.n} {j : Nat} {e : AC.Em sp (List (FG.Att sp.n))}
+      (he : Compose.Growing.HVoteAt tr H z j e) (hjb : tr.time j ≤ b) (hme : m < e.msg.slot) :
+      AC.VoteExtends (tr.HonestBlocksAt H) e.msg D := by
+    obtain ⟨hz, ell', hc⟩ := Compose.Growing.hVoteAt_iff.1 he
+    rcases hD with ⟨CV, hD⟩ | hD
+    · exact hp.fast_source_votes_before_at hy hD hmf hqb j hjb z hz ell' e hc hme
+    · exact hp.slow_source_votes_before_at hy hD hmf hqb j hjb z hz ell' e hc hme
+  have ordered {y y' : Fin sp.n} {q q' m m' : Nat} {D D' : AC.Blk sp.n (List (FG.Att sp.n))}
+      (hy : y ∈ H (tr.time q)) (hqb : tr.time q ≤ b) (hmf : cleanLabel sp a + sp.k + 2 ≤ m)
+      (hD : (∃ CV, AC.FastLockAt tr.projAC y q m D CV) ∨ AC.SlowLockAt tr.projAC y q m D)
+      (hy' : y' ∈ H (tr.time q')) (hqb' : tr.time q' ≤ b) (hmm : m ≤ m')
+      (hD' : (∃ CV, AC.FastLockAt tr.projAC y' q' m' D' CV) ∨ AC.SlowLockAt tr.projAC y' q' m' D') :
+      Compatible (tr.HonestBlocksAt H) D D' := by
+    obtain ⟨O', OV', hO', hDO'⟩ := Compose.Growing.lock_below_origin_at hp.run hp.noColl hy' hD'
+    rcases hmm.eq_or_lt with rfl | hmm
+    · obtain ⟨O, OV, hO, hDO⟩ := Compose.Growing.lock_below_origin_at hp.run hp.noColl hy hD
+      exact Compose.Growing.compatible_of_anc_both hU hDO hDO'
+        (hp.sources_same_label_compatible_at hy hy' hO hO' hqb hqb' (hcut hmf))
+    obtain ⟨z, j, hz, hj, e, he, hes, W, hW, hWr, hOW⟩ : ∃ z j, z ∈ H (tr.time q') ∧ j ≤ q' ∧
+        ∃ e, AC.VoteAt tr.projAC z j e ∧ e.msg.slot = m' ∧
+          AC.VoteExtends (tr.HonestBlocksAt H) e.msg O' := by
+      have hts := hcut (hmf.trans hmm.le)
+      rcases hO' with hO' | hO'
+      · obtain ⟨z, hz, j, hj, e, he, _, hes, hOH⟩ :=
+          ProposalImpl.result_supporter_at hp hy' hO' .refl hqb' hts
+        exact ⟨z, j, hz, hj.le, e, he, hes, hOH⟩
+      · exact (hp.optimistic_supporter_at hy' hqb' (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hO').2
+    obtain ⟨W', hW', hWr', hDW⟩ := votes hy hqb hmf hD
+      (Compose.Growing.hVoteAt_iff.2 ⟨hp.run.antitone (hm hj) hz, he⟩) ((hm hj).trans hqb')
+      (hes ▸ hmm)
+    obtain rfl : W' = W := hU.1 hW' hW (hWr'.trans hWr.symm)
+    exact AC.anc_total hU hDW (hDO'.trans hOW)
+  have hdom := hp.clean_source_proposal_domain_before_at hx hpH hsource hs (by omega) hrb hR
+    hci hcall hd hti hib
+  have hbounds : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) v b := by
+    refine ⟨fun m c hm h1 hcb _ => ?_, fun m c hm h0 hcb _ => ?_⟩
+    all_goals have hvm := hcut (show cleanLabel sp a + sp.k + 2 ≤ m by omega)
+    · exact KernelProof.faultBoundK_late_at hp (by linarith) (by linarith) (by linarith) h1 hcb
+    · rw [hp.committeeFacts.hsize m]
+      exact hp.committee_cs2_at (by linarith) (h0.trans hcb) (by linarith [AC.gbar_nonneg g]) hcb
+  refine Compose.Growing.proposal_walk_passes_from hp.run hp.noColl
+    (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync.toAC hp.catchUp (by linarith))
+    hpH hci hcall hd hti hib v.succ_pos le_rfl (by rw [hv]; linarith)
+    (le_max_of_le_left (by rw [hv]; linarith)) (hdom.symm.imp_left (·.1))
+    (fun hBt => hdom.imp_left fun h => ProtocolBlocks.Frame.anc_tree_of_anc_U
+      hU hPhi hPhiU hBt h hPhi.rooted.1)
+    (Or.inl fun z q e he hes hqb => votes hx hrb hs hsource he hqb (by omega))
+    (fun l hl hlive D hD => ?_) hp.committeeFacts hbounds
+  obtain ⟨w, q, hw, hqt, hD⟩ := Compose.Growing.lockWithin_iff.1 hD
+  -- a live lock expires at most `k` slots after its label, so its label is clean
+  have hlf : cleanLabel sp a + sp.k + 2 ≤ l.slot := by
+    have hwf := Compose.locksWF_state (hp.run.upTo hi0) (hp.noColl.upTo _) hpH i
+    rw [RunTrace.upTo_state_of_le hm le_rfl] at hwf
+    have hcap := hwf.cap hl
+    have hsl := (AC.ts_le_iff_le_slot sp hi0 _).1 hti.ge
+    rw [drainTime_eq] at hR
+    have := (AC.ts_le_iff sp).1 hR
+    change sp.slot (tr.time i) ≤ l.expiry at hlive
+    rw [cleanLabel_eq]
     omega
-  have hpre := hp.run.upTo hi0
-  have hnoopt := Compose.proposal_no_optimistic_of hpre (hp.noColl.upTo _)
-    (by rw [RunTrace.upTo_projAC]; exact hS.hP)
-    (hS.cs2 (σ + 1) (by linarith only [hσg, hσ, hΔ]) hti.ge) hpH
-    (by rw [RunTrace.upTo_projAC]; exact hci') hcall hti
-  have hhigh : AC.HighLocksCompatible ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)))
-      ((tr.projAC.upTo (tr.time i)).state p i) ((tr.projAC.upTo (tr.time i)).time i) σ B := by
-    refine AC.highLocksCompatible_iff.2 fun l hl _ hlσ X hX hXr => ?_
-    obtain ⟨L, hL, hLr, O, hLO, q, hqi, CV, hO⟩ := AC.lock_below_origin hr hS.run.vstart
-      hpH i l hl
-    obtain rfl : X = L := hU.1 hX hL (hXr.trans hLr.symm)
-    have hcomp : Compatible ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i))) O B := by
-      rcases hO with ⟨ell', ⟨_, _, ht, _⟩, _⟩ | ⟨ellO, A, hpt, hsl, hsel, hCV⟩
-      · have htime := hr.time_mono hqi.le
-        have hle := (AC.ts_le_iff sp).mpr (show (σ : Int) ≤ l.slot by clear * - hlσ; omega)
-        change tr.time q ≤ tr.time i at htime
-        change tr.time q = sp.ts l.slot + 6 * sp.Δ at ht
-        rw [hti, hσ] at htime
-        exfalso
-        linarith only [htime, hle, ht, hΔ]
-      · have hle : l.slot ≤ σ := by
-          have htime := hm hqi.le
-          have hne : l.slot ≠ σ + 1 := fun he =>
-            hnoopt p hpH q hqi O CV (by
-              rw [RunTrace.upTo_projAC]; exact he ▸ ⟨ellO, A, hpt, hsl, hsel, hCV⟩)
-          have hstart := (AC.ts_le_iff_le_slot sp (hp.run.time_nonneg q) (l.slot : Int)).mpr
-            (by change sp.slot (tr.time q) = l.slot at hsl; clear * - hsl; omega)
-          rw [hti] at htime
-          have := (AC.ts_le_iff sp).mp (hstart.trans htime)
-          clear * - hne this; omega
-        have hΦU := (AC.frameIn_of_callAt hr hpH hpt.1).2
-        have h34 := AC.optimisticSelect_pass hsel
-        rw [hsl] at h34
-        have hgl := (AC.ts_le_iff sp).mpr (show (σ : Int) ≤ l.slot by clear * - hlσ; omega)
-        have hli := (AC.ts_le_iff sp).mpr (show (l.slot : Int) ≤ σ by clear * - hle; omega)
-        refine AC.origin_compatible hU hΦU _ h34
-          (by rintro w ⟨v, hv, rfl, -⟩; exact hS.hP.2 p hpH q ellO A hpt l.slot v hv)
-          (hS.cs2 l.slot (by linarith only [hgl, hσg, hΔ]) (by linarith only [hli, hσD, hΔ]))
-          fun v hv hvH => ?_
-        obtain ⟨hvs, q', _, e', hv', rfl⟩ := AC.optimisticPoint_pool_vote hS.run hpH hpt hv hvH
-        exact votes _ hvH q' e' hv' (by rw [hvs]; clear * - hlσ hle; omega)
-    rcases hcomp with h | h
-    · exact Or.inl (hLO.trans h)
-    · exact AC.anc_total hU hLO h
-  have hfin := AC.batch_proposal hS.run
-    (hS.cs2 σ (by linarith only [hσg, hΔ]) (by linarith only [hσD, hΔ])) hhalf' votes hpH hci'
-    (fun v hv => hS.hP.1 p hpH i σ v hv) (AC.proposal_slot hti) hd' ⟨hV.1, Or.inl hV⟩ ?_ hhigh
-  · exact hfin.mono hsub
-  intro z hz q e hv he
-  obtain ⟨H', hH', hHr', hBH⟩ := votes z hz q e hv he
-  obtain ⟨Hd, hHd, hHdr, _, hmem, _, hbs⟩ := AC.late_vote_held_of_frame_before hS hpH hci' hσg
-    (by change _ ≤ tr.time i; rw [hti, hσ]; linarith only [hΔ]) le_rfl
-    (fun k hki t _ => Compose.ac_deadline_le_of_restarts
-      (fun k' hk' hr' => (hrs k' (hk'.trans hki) hr').le) t) hrs hz hv he
-    (fun Hd hHd hHdr => by
-      rw [hU.1 hHd hH' (hHdr.trans hHr'.symm)]
-      exact hFB.trans hBH)
-  exact AC.heldAtProposal_iff.2 ⟨Or.inl hmem, Hd, hHd, hHdr,
-    (hHdr ▸ hbs).trans (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _))⟩
+  rcases le_total l.slot s with h | h
+  · exact ordered hw (hqt.trans hib) hlf hD hx hrb h hsource
+  · exact (ordered hx hrb hs hsource hw (hqt.trans hib) h hD).symm
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

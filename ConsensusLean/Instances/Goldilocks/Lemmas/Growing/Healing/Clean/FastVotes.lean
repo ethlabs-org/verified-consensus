@@ -12,6 +12,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 public section
 
@@ -139,18 +141,7 @@ theorem fast_source_votes_before_at {cm : Time → Finset (Fin sp.n)}
     (hs : cleanLabel sp a + sp.k + 2 ≤ s) (hrb : tr.time r ≤ b) :
     ∀ i, tr.time i ≤ b → ∀ y, y ∈ H (tr.time i) → ∀ ell e, AC.CastAt tr.projAC y i ell e →
       s < e.msg.slot → AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-  have hm := hp.run.time_mono
-  have hxU : (tr.state x r).fg.tree ⊆ tr.HonestBlocksAt H :=
-    fun _ h => ⟨x, r, tr.time r, hp.run.time_nonneg r, fun _ hq => hm hq.le, hx, h⟩
-  have hcase : (∀ D, sp.deepDepth = some D → b ≤ cutZ sp.toParams g + 4 * D * sp.Δ) ∨
-      HighSourceCover tr H g a b := by
-    cases hdd : sp.deepDepth with
-    | none => exact Or.inl fun D hD => by cases hD
-    | some D =>
-      rcases hp.deepCover D hdd with hb | hc
-      · exact Or.inl fun D' hD' => by cases hD'; exact hb
-      · exact Or.inr hc
-  rcases hcase with hpre | hc
+  rcases hp.quarantine_or_cover_at le_rfl with hpre | hc
   swap
   · -- under the high-source cover: S2, the fast lock past the drain being a member
     intro i hib y hy ell e hcast hsi
@@ -164,7 +155,7 @@ theorem fast_source_votes_before_at {cm : Time → Finset (Fin sp.n)}
   intro y i ell e hy hcast hib hsi hprior
   rcases hfast with ⟨ellX, C, hupd, hconf, hdeep, _⟩ | hop
   · have hBC := ((AC.deepest_mem hdeep).1.1.2.2).mono
-      ((frame_tree_subset_at hp.run hp.noColl hx hupd.1).2.trans hxU)
+      (Compose.Growing.frameIn_at hp.run hp.noColl hx hupd.1).2
     exact ProposalImpl.result_prefix_vote_domain_before_of_quarantine_at hp hx hy
       ⟨ellX, hupd, hconf, rfl⟩ hBC hs hrb hcast hsi hib hprior hpre
   · exact hp.optimistic_vote_domain_before_of_quarantine_at hx hy hop hs hrb hcast hsi hib hprior

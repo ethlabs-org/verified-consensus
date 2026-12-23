@@ -4,6 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.OldSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 
 public section
 
@@ -36,16 +38,10 @@ theorem reset_vote_finality_source_or_covered_at
   have ht := hp.run.time_nonneg j
   have hj : ∀ q < j, tr.time q ≤ tr.time j := fun _ hq => hp.run.time_mono hq.le
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
   have hr := fg_reachable_at hp.run ht hj hy
-  have hsub : (tr.state y j).fg.tree ⊆ tr.HonestBlocksAt H :=
-    fun _ hX => ⟨y, j, tr.time j, ht, hj, hy, hX⟩
-  have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j ell e :=
-    ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩, hc.2⟩
-  have htupper : tr.time j ≤ sp.ts u + sp.Δ := by
-    have h := (Compose.cast_head_fcRoot (hac.localRun.upTo ht) hac.vstart hy hc').2
-    change tr.time j ≤ sp.ts e.msg.slot + sp.Δ at h
-    rwa [hes] at h
+  have hsub := Compose.Growing.tree_held_at (tr := tr) ht hy hj
+  have htupper : tr.time j ≤ sp.ts u + sp.Δ :=
+    hes ▸ (Compose.Growing.cast_time_at hp.run hp.noColl hy hc).2
   obtain ⟨hFm, hJm, hFJ, ⟨C, hCm, hCJ, hChj⟩, hmax, _⟩ :=
     Store.cache_invariants _ _ _ _ hr
   obtain ⟨E, hEm, hEr, hEC, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hr hCm

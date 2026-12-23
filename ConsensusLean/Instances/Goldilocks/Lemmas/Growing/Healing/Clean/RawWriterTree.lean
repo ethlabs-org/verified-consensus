@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Service
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.Foundation
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremises
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -41,98 +42,43 @@ theorem raw_writer_voterBlockTree_window_before_at
     (hcatchTime : a + κ ≤ sp.ts ((e.msg.slot : Int) - 1) + 3 * sp.Δ)
     (hF : Anc U ℓ.frame.F B) : B ∈ voterBlockTree sp e.readPoint ℓ.frame e.msg.slot := by
   have hm := hr.time_mono
-  have hi0 := hr.time_nonneg i
-  have hri := hr.upTo hi0
+  have hri := hr.upTo (hr.time_nonneg i)
   have hU := hr.coherent
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hc' : CastAt (tr.upTo (tr.time i)) y i ℓ e := upTo_castAt.mpr ⟨le_rfl, hc⟩
   obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hri hy hc'.1
-  obtain ⟨-, hys, hyj, -⟩ := castAt_spec hri hy hc'
-  have hm' : sp.ts ((e.msg.slot : Int) - 1) + 4 * sp.Δ = sp.ts e.msg.slot := by
-    simp only [ACParams.ts]; ring
-  have hti : sp.ts e.msg.slot ≤ tr.time i :=
-    (ts_le_iff_le_slot sp hi0 _).2 (by rw [hys]; rfl)
-  have hfz : freeze sp e.msg.slot ≤ tr.time i := by unfold freeze; linarith only [hΔ, hm', hti]
-  have hrsy : ∀ k ≤ i, ACTrace.RestartAt (tr.upTo (tr.time i)) y k →
-      tr.time k ≤ sp.ts ((e.msg.slot : Int) - 1) := by
-    have hj' : joined sp ((tr.upTo (tr.time i)).post i) (tr.time i) := by
-      unfold joined; rw [restartTime_of_castAt hri hy hc']; exact hyj
-    intro k hk hrk
-    have := (joined_awake sp FGP _ U _ hri y hy i ℓ hc'.1 hj').2 k hk hrk
-    rwa [← hys] at this
+  obtain ⟨u, hu⟩ : ∃ u, e.msg.slot = u + 1 := ⟨e.msg.slot - 1, by omega⟩
+  obtain ⟨hrs, hti⟩ := Compose.Growing.SleepyKernel.honest_vote_restarts hri hy hc' hu
+  change sp.ts u + 4 * sp.Δ ≤ tr.time i at hti
+  have hsu : sp.ts s ≤ sp.ts u := (ts_le_iff sp).2 (by omega)
+  rw [show (e.msg.slot : Int) - 1 = u by omega] at hcatchTime
   obtain ⟨v, -, D, hDU, -, hBD, hsource⟩ :=
     Healing.Growing.raw_writer_relay_source_at hcommittee hr hini hx hwriter hBC
   have hFD := hF.trans hBD
-  -- the voter holds `D` in its frame, stamped before its slot's freeze
-  have hDt : D ∈ ℓ.frame.tree ∧
-      e.readPoint.blockStamp D.root < ETime.of (freeze sp e.msg.slot) := by
-    rcases hsource with hgen | ⟨q, hxq, hq, hqt⟩
-    · obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp hri hy _ _ hc'.1
-      obtain rfl : D = G := hU.1 hDU hGU (hgen.trans hGr.symm)
-      have hDt : D ∈ ℓ.frame.tree := by
-        obtain heq | ⟨c, _, hp⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hFD
-        · exact heq ▸ hΦ.rooted.1
-        · exact absurd (hp.2.2.symm.trans hGp) (Option.some_ne_none _)
-      have hfz' : freeze sp e.msg.slot < tr.time i := by
-        unfold freeze ACParams.ts at hti ⊢
-        linarith only [hΔ, hti]
-      have hbs := blockStamp_lt_of_acceptedBefore sp hri hini hy hc'.1 hDt (Or.inl hGr)
-        (fun k hk hrk => lt_of_le_of_lt (hrsy k hk hrk) (by unfold freeze; linarith only [hΔ]))
-        (Or.inl hfz'.le)
-      have hne : ∀ X, ℓ.call = .block X → D.root ≠ X.root := by
-        intro X hcall heq
-        exact accept_ne_genesis sp hri hy ⟨ℓ, hc'.1, hcall⟩ (heq.symm.trans hGr)
-      rw [← readPoint_blockStamp hri hy hc' hne] at hbs
-      exact ⟨hDt, hbs⟩
-    have hsm : sp.ts s ≤ sp.ts ((e.msg.slot : Int) - 1) := (ts_le_iff sp).2 (by omega)
-    have hdl : ∀ k ≤ i, tr.deadline y k (tr.time q) <
-        sp.ts ((e.msg.slot : Int) - 1) + 3 * sp.Δ := by
+  -- `D` is genesis, or accepted by the voter before its slot's freeze
+  have hacc : AcceptedBefore (tr.upTo (tr.time i)) y D (sp.ts u + 3 * sp.Δ) := by
+    refine hsource.imp_right fun ⟨q, hxq, hq, hqt⟩ => ?_
+    have hdl : ∀ k ≤ i, tr.deadline y k (tr.time q) < sp.ts u + 3 * sp.Δ := by
       intro k hk
       have h₁ := Compose.ac_deadline_le_of_restarts (T := tr)
-        (fun k' hk' hr' => hrsy k' (hk'.trans hk)
-          ((ACTrace.upTo_restartAt).mpr ⟨hm (hk'.trans hk), hr'⟩)) (tr.time q)
-      have h₂ := max_lt (show tr.time q < sp.ts ((e.msg.slot : Int) - 1) + 2 * sp.Δ by
-          linarith only [hqt, hsm])
-        (show sp.ts ((e.msg.slot : Int) - 1) < sp.ts ((e.msg.slot : Int) - 1) + 2 * sp.Δ by
-          linarith only [hΔ])
-      change tr.deadline y k (tr.time q) ≤ max (tr.time q) (sp.ts ((e.msg.slot : Int) - 1)) +
-        sp.Δ at h₁
-      linarith only [h₂, h₁]
-    obtain ⟨ky, hky, hacc, hkyt⟩ : ∃ ky ≤ i, tr.AcceptAt y ky D ∧
-        tr.time ky < freeze sp e.msg.slot := by
+        (fun k' hk' hr' => hrs k' (hk'.trans hk)
+          (ACTrace.upTo_restartAt.mpr ⟨hm (hk'.trans hk), hr'⟩)) (tr.time q)
+      have h₂ : max (tr.time q) (sp.ts u) < sp.ts u + 2 * sp.Δ := max_lt (by linarith) (by linarith)
+      change tr.deadline y k (tr.time q) ≤ max (tr.time q) (sp.ts u) + sp.Δ at h₁
+      linarith
+    obtain ⟨k, hk, hacc, hkt⟩ : ∃ k ≤ i, tr.AcceptAt y k D ∧ tr.time k < sp.ts u + 3 * sp.Δ := by
       by_cases ha : a ≤ tr.time q
-      · obtain ⟨ky, hky, hacc, hkyt⟩ := hsync.relay x q D hxq hq ha y i ℓ hy hc.1
-          (by linarith only [hi, hΔ, hm', hti, hdl i le_rfl])
-          (by linarith only [hΔ, hm', hti, hdl i le_rfl]) hFD
-        refine ⟨ky, hky, hacc, ?_⟩
-        have := hdl ky hky
-        unfold freeze
-        linarith only [hkyt, this]
-      · obtain ⟨ky, hky, hacc, hkyt⟩ := hcatch x q D hxq hq (lt_of_not_ge ha) y i ℓ hy hc.1
-          (by linarith only [hcatchTime, hΔ, hti, hm']) hi hFD
-        refine ⟨ky, hky, hacc, ?_⟩
-        unfold freeze
-        linarith only [hcatchTime, hkyt]
-    have hacc' :
-        ACTrace.AcceptAt (A := goldilocksAC sp FGP) (tr.upTo (tr.time i)) y ky D :=
-      (ACTrace.upTo_acceptAt).mpr ⟨hm hky, hacc⟩
-    have hWt := mem_tree_of_acceptAt sp hri hy hacc' hky hc'.1 hFD
-    have hbs := blockStamp_lt_of_acceptedBefore sp hri hini hy hc'.1 hWt
-      (Or.inr ⟨ky, hacc', hkyt⟩)
-      (fun k hk hrk => lt_of_le_of_lt (hrsy k hk hrk) (by unfold freeze; linarith only [hΔ]))
-      (Or.inl hfz)
-    have hne : ∀ X, ℓ.call = .block X → D.root ≠ X.root := by
-      intro X hcall hX
-      have hX₀ := (accept_new sp hri hy ⟨ℓ, hc'.1, hcall⟩).1 ℓ hc'.1
-      obtain rfl : X = D := hU.1 (hΦU hX₀) (hΦU hWt) hX.symm
-      have heq := accept_unique sp hri hy hacc' ⟨ℓ, hc'.1, hcall⟩
-      rw [heq] at hkyt
-      linarith only [hkyt, hfz]
-    rw [← readPoint_blockStamp hri hy hc' hne] at hbs
-    exact ⟨hWt, hbs⟩
-  have hBt := frame_mem_of_between sp hU hΦ hΦU hDt.1 hBD hF
-  exact voterBlockTree_anc hri hini hy hc' D ⟨hDt.1, Or.inl hDt.2⟩ B
-    (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hBt hBD hDt.1)
+      · obtain ⟨k, hk, hacc, hkt⟩ := hsync.relay x q D hxq hq ha y i ℓ hy hc.1
+          (by linarith [hdl i le_rfl]) (by linarith [hdl i le_rfl]) hFD
+        exact ⟨k, hk, hacc, hkt.trans (hdl k hk)⟩
+      · obtain ⟨k, hk, hacc, hkt⟩ := hcatch x q D hxq hq (lt_of_not_ge ha) y i ℓ hy hc.1
+          (by linarith) hi hFD
+        exact ⟨k, hk, hacc, hkt.trans_le hcatchTime⟩
+    exact ⟨k, ACTrace.upTo_acceptAt.mpr ⟨hm hk, hacc⟩, hkt⟩
+  have hD := Compose.Growing.SleepyKernel.accepted_voter_tree hri hini hy hc' hu hDU hacc hFD
+  rw [← hu] at hD
+  exact voterBlockTree_anc hri hini hy hc' D hD B (ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU
+    (frame_mem_of_between sp hU hΦ hΦU hD.1 hBD hF) hBD hD.1)
 
 end Consensus.Goldilocks.AC.Growing
 

@@ -9,6 +9,12 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.PrefixSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.HeldRow
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -34,10 +40,7 @@ theorem signer_eq
     {v : Fin sp.n} {d : Nat} {att : FG.Att sp.n}
     (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att) : att.val = v := by
   obtain ⟨C, hc⟩ := hs
-  have hh := (rc.upTo (rc.time_nonneg d)).cutLaw v hv d _
-    ((Trace.upTo_callAt tr).mpr ⟨le_rfl, hc⟩)
-  have he := hh.1
-  exact (FG.Record.createAtt_some he).1
+  exact (FG.Record.createAtt_some (rc.cutLaw v d _ hc hv).1).1
 
 /-- A historically honest signing carried by a held row precedes that row's acceptance. -/
 theorem sign_before_accept
@@ -57,96 +60,10 @@ theorem sign_before_accept
   have := sign_unique_at rc hv (hd₀.le.trans hid) hs₀ hs
   omega
 
-/-- No row held before a slot's vote comes from a same-slot optimistic write. -/
-theorem row_origin_not_current_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y k ell e) {W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hW : W ∈ (tr.state y k).fg.tree) {att : FG.Att sp.n} (ha : att ∈ W.fgPayload)
-    {v : Fin sp.n} {d : Nat} (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
-    {r : Nat} (hrd : r < d) {D : AC.Blk sp.n (List (FG.Att sp.n))}
-    {CV : Set (AC.Vote sp.n)} : ¬ AC.OptimisticLockAt tr.projAC v r e.msg.slot D CV := by
-  intro hopt
-  have rc := hp.run
-  have hm := rc.time_mono
-  have hac := Compose.Growing.goldilocks_ac_projection_from rc hp.noColl
-  have hW' : W ∈ ((tr.upTo (tr.time k)).state y k).fg.tree := by
-    rwa [RunTrace.upTo_state_of_le hm le_rfl]
-  rcases Compose.tree_cases (rc.upTo (rc.time_nonneg k)).toLocalRun hy hW' with
-    rfl | ⟨i, hik, hA⟩
-  · cases ha
-  have hA₀ := (RunTrace.upTo_acceptAt tr).mp hA |>.2
-  have hd₀ := sign_before_accept rc (rc.antitone (hm hik.le) hy) ha hA₀ hv hs
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  have hkt : tr.time k ≤ sp.ts e.msg.slot + sp.Δ :=
-    (Compose.Growing.cast_head_fcRoot_at rc hp.noColl hy hc).2
-  have hrt : sp.ts e.msg.slot ≤ tr.time r := by
-    obtain ⟨-, -, -, hsl, -⟩ := hopt
-    change sp.slot (tr.time r) = e.msg.slot at hsl
-    exact (AC.ts_le_iff_le_slot sp (rc.time_nonneg r) _).2 (by rw [hsl])
-  obtain ⟨C, hcd⟩ := hs
-  have hsD := rc.upTo (rc.time_nonneg d)
-  obtain ⟨jt, -, hsign⟩ := Compose.attestCall_tick hsD.toLocalRun hv
-    ((Trace.upTo_callAt tr).mpr ⟨le_rfl, hcd⟩)
-  obtain ⟨c, hcτ⟩ := hsD.tick_public v hv jt _ hsign
-  have hcτ' : tr.time d = sp.Δ * c := hcτ
-  have hts : sp.ts e.msg.slot = sp.Δ * (4 * (e.msg.slot : Int)) := by
-    simp only [ACParams.ts]; ring
-  have h₁ := hm hrd.le
-  have h₂ := hm hd₀.le
-  have h₃ := hm hik.le
-  have hc₁ : 4 * (e.msg.slot : Int) ≤ c := le_of_mul_le_mul_left
-    (show sp.Δ * (4 * (e.msg.slot : Int)) ≤ sp.Δ * c by linarith only [hrt, hcτ', hts, h₁]) hΔ
-  have hc₂ : c ≤ 4 * (e.msg.slot : Int) + 1 := le_of_mul_le_mul_left
-    (show sp.Δ * c ≤ sp.Δ * (4 * (e.msg.slot : Int) + 1) by
-      rw [mul_add, mul_one]; linarith only [hkt, hcτ', hts, h₂, h₃]) hΔ
-  obtain hcc | hcc : c = 4 * (e.msg.slot : Int) ∨ c = 4 * (e.msg.slot : Int) + 1 := by omega
-  · have hs' := (RunTrace.upTo_signAt tr).mpr (And.intro le_rfl ⟨C, hcd⟩)
-    have hop' : AC.OptimisticLockAt (tr.upTo (tr.time d)).projAC v r e.msg.slot D CV := by
-      rw [RunTrace.upTo_projAC]
-      exact (AC.upTo_optimisticLockAt hm).mpr ⟨hm hrd.le, hopt⟩
-    obtain ⟨hn1, j', hj', e', hve', hes⟩ := Healing.slot_start_optimistic hsD
-      (hp.noColl.upTo _) hv hs' (by change tr.time d = _; rw [hcτ', hcc, hts]) hrd hop'
-      hp.committee_pos
-    -- the slot's committee has at most one member, and both the signer and the voter are members
-    have hmem : ∀ {x : Fin sp.n} {q : Nat} {ℓq : ACLabel (goldilocksNode sp)}
-        {eq : AC.Em sp (List (FG.Att sp.n))}, x ∈ H (tr.time q) → AC.CastAt tr.projAC x q ℓq eq →
-        x ∈ (Generic.dictOfTime sp cm).committee eq.msg.slot := by
-      intro x q ℓq eq hx hcq
-      have hrq := (hac.upTo (rc.time_nonneg q)).localRun
-      have hcq' := AC.upTo_castAt.mpr (And.intro le_rfl hcq)
-      have hmay := AC.mayVote_of_castAt hrq hx hcq'
-      rw [Trace.upTo_state tr.projAC x (fun j hj => hm hj.le),
-        Compose.Growing.projAC_state_at rc hx] at hmay
-      exact (hp.committeeFacts.hGate _ (rc.time_nonneg _) _ hx _
-        (fun _ hk => hm hk.le) _).1 hmay
-    have hve₀ : AC.VoteAt tr.projAC v j' e' := by
-      rw [RunTrace.upTo_projAC] at hve'
-      exact AC.upTo_voteAt.mp hve' |>.2
-    obtain ⟨ℓv, hcv⟩ := hve₀
-    have hvj := rc.antitone (hm (by omega : j' ≤ d)) hv
-    have hvK := hmem hvj hcv
-    rw [hes] at hvK
-    have hvy : v = y := (Set.ncard_le_one (Set.toFinite _)).1
-      (by rw [hp.committeeFacts.hsize]; exact hn1) v hvK y (hmem hy hc)
-    subst v
-    have hmax : y ∈ H (max (tr.time j') (tr.time k)) := by
-      rcases le_total (tr.time j') (tr.time k) with h | h
-      · simpa only [max_eq_right h] using hy
-      · simpa only [max_eq_left h] using hvj
-    have hrmax := (hac.upTo (d := max (tr.time j') (tr.time k))
-      ((rc.time_nonneg j').trans (le_max_left _ _))).localRun
-    have := (AC.one_vote_per_slot sp _ _ _ _ hrmax y hmax j' k e' e
-      (AC.upTo_voteAt.mpr ⟨le_max_left _ _, ℓv, hcv⟩)
-      (AC.upTo_voteAt.mpr ⟨le_max_right _ _, ell, hc⟩) hes).1
-    omega
-  · apply vote_before_late_delivery_at rc hp.noColl hy hc hA₀ hik
-    have : tr.time d = sp.ts e.msg.slot + sp.Δ := by rw [hcτ', hcc, hts]; ring
-    linarith only [hkt, h₃, h₂, this]
-
-/-- The source of a held honest row has a label strictly below the vote's slot. -/
+/-- The source of a held honest row has a label strictly below the vote's slot. An update of that
+label is too late; a same-slot optimistic write leaves the signing two public times. At the slot's
+start the slot's committee is the signer alone, who would vote twice; a step later the row arrives
+after the voter's own tick. -/
 theorem row_origin_label_lt_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
@@ -158,28 +75,56 @@ theorem row_origin_label_lt_at
     (hdk : d < k) {r l : Nat} (hrd : r < d) {O : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g v r l O) : l < e.msg.slot := by
   have rc := hp.run
-  have hr := ((Compose.Growing.goldilocks_ac_projection_from rc hp.noColl).upTo
-    (rc.time_nonneg k)).localRun
-  have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hk : e.msg.slot = sp.slot (tr.time k) := (AC.castAt_spec hr hy hc').2.1
-  have htr : tr.time r ≤ tr.time k := rc.time_mono (by omega)
-  obtain ⟨_, _, ⟨CV, ellw, D, _, hfl, _⟩, _⟩ := ho
+  have hm := rc.time_mono
+  have hΔ := sp.toParams.hΔ
+  have hkt := (Compose.Growing.cast_time_at rc hp.noColl hy hc).2
+  have hrk := hm (hrd.trans hdk).le
+  obtain ⟨-, -, ⟨CV, -, D, -, hfl, -⟩, -⟩ := id ho
+  by_contra! hle
+  have hl := Compose.ts_le_ts (sp := sp) hle
   rcases hfl with ⟨ell', C, ⟨-, -, ht, -⟩, -⟩ | hopt
-  · have h₁ : sp.ts (l + 1 : Nat) ≤ tr.time k := by
-      have : sp.ts (l + 1 : Nat) = sp.ts l + 4 * sp.Δ := by
-        simp only [ACParams.ts]; push_cast; ring
-      rw [this]
-      change tr.time r = sp.ts l + 6 * sp.Δ at ht
-      linarith [sp.toParams.hΔ]
-    have := (AC.ts_le_iff_le_slot sp (rc.time_nonneg k) _).mp h₁
+  · change tr.time r = sp.ts l + 6 * sp.Δ at ht
+    linarith
+  obtain rfl : l = e.msg.slot := by
+    by_contra hne
+    have := Compose.ts_le_ts (sp := sp) (show e.msg.slot + 1 ≤ l by omega)
+    linarith [AC.ts_succ e.msg.slot (sp := sp), (Compose.Growing.optimistic_time_at rc hopt).1]
+  obtain ⟨s, hes⟩ : ∃ s, e.msg.slot = s + 1 := Nat.exists_eq_succ_of_ne_zero fun h => by
+    have hz := hp.cutZ_le_ts_of_highOrigin_at ho
+    simp only [h, ACParams.ts, Nat.cast_zero, mul_zero] at hz
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g]
+  -- the voter accepted the row before its vote, after the signing
+  have hW' : W ∈ ((tr.upTo (tr.time k)).state y k).fg.tree := by
+    rwa [RunTrace.upTo_state_of_le hm le_rfl]
+  rcases Compose.tree_cases (rc.upTo (rc.time_nonneg k)).toLocalRun hy hW' with
+    rfl | ⟨i, hik, hA⟩
+  · cases ha
+  have hdi := sign_before_accept rc (rc.antitone (hm hik.le) hy) ha
+    ((RunTrace.upTo_acceptAt tr).mp hA).2 hv hs
+  obtain rfl := signer_eq rc hv hs
+  have hsd := (RunTrace.upTo_signAt tr).mpr ⟨le_rfl, hs⟩
+  rcases Compose.held_row_sign_time (rc.upTo (rc.time_nonneg d)) hv hsd (rc.time_nonneg r)
+    (hopt.choose_spec.choose_spec.2.1.trans hes) (hm hrd.le) (hes ▸ (hm hdk.le).trans hkt)
+    with ⟨hT, -⟩ | hT
+  · obtain ⟨hn, j, hj, e', hv', hes'⟩ := Healing.slot_start_optimistic (m := e.msg.slot)
+      (rc.upTo (rc.time_nonneg d)) (hp.noColl.upTo _) hv hsd
+      (hT.trans (by rw [hes, AC.ts_succ])) hrd
+      (by rw [RunTrace.upTo_projAC]; exact (AC.upTo_optimisticLockAt hm).mpr ⟨hm hrd.le, hopt⟩)
+      hp.committee_pos
+    rw [RunTrace.upTo_projAC] at hv'
+    obtain ⟨hjd, ℓv, hcv⟩ := AC.upTo_voteAt.mp hv'
+    have hvj := rc.antitone hjd hv
+    have member {x q ℓq eq} (hx : x ∈ H (tr.time q)) (hcq : AC.CastAt tr.projAC x q ℓq eq) :=
+      (hp.committeeFacts.hGate _ (rc.time_nonneg q) x hx q (fun _ hq => hm hq.le) _).1
+        (Compose.Growing.mayVote_of_castAt_at rc hp.noColl hx hcq)
+    obtain rfl : att.val = y := (Set.ncard_le_one (Set.toFinite _)).1
+      (by rw [hp.committeeFacts.hsize]; exact hn) _ (hes' ▸ member hvj hcv) _ (member hy hc)
+    have := (Compose.Growing.one_vote_per_slot_at rc hp.noColl
+      (Compose.Growing.hVoteAt_iff.2 ⟨hvj, ℓv, hcv⟩)
+      (Compose.Growing.hVoteAt_iff.2 ⟨hy, ell, hc⟩) hes').1
     omega
-  · have hl : l ≤ e.msg.slot := by
-      obtain ⟨-, -, -, hsl, -⟩ := hopt
-      rw [hk, ← hsl]
-      exact AC.slot_mono sp (rc.time_nonneg r) htr
-    rcases hl.lt_or_eq with hl | rfl
-    · exact hl
-    · exact absurd hopt (row_origin_not_current_at hp hy hc hW ha hv hs hrd)
+  · exact Compose.held_row_late_absurd (rc.upTo (rc.time_nonneg k)) (hp.noColl.upTo _) hy
+      (by rw [RunTrace.upTo_projAC]; exact AC.upTo_castAt.mpr ⟨le_rfl, hc⟩) hes hA hik hdi hT
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof
 

@@ -13,6 +13,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.VoterReceipt
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
@@ -25,8 +29,7 @@ source, written by a node honest at its write, is below the frame root of a late
 honest at it, or viable in its voter block tree, given the earlier votes of nodes honest at them.
 The held-target vote domain (`held_target_vote_domain_before_of_quarantine_at`) receives the
 source held by its writer, its availability to the voter
-(`raw_writer_voterBlockTree_window_before_at`, under the
-reset service and the catch-up), the reset seed, and the comparisons with every high origin
+(`raw_writer_voterBlockTree_before_at`), the reset seed, and the comparisons with every high origin
 written before the vote: an older one through an honest supporter of the source, one of the
 source's label through the same-label comparisons, a later one through the earlier votes. -/
 
@@ -38,20 +41,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {hold : Time}
-
-/-- **The catch-up on the AC projection**: a block that a node accepted while honest before `ḡ`
-is accepted before `ḡ + 2Δ` by a node honest at a later call, by `b`, whose `Σ.F` it extends. -/
-private theorem catch_ac {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    :
-    ∀ x i B, x ∈ H (tr.time i) → tr.projAC.AcceptAt x i B → tr.time i < AC.gbar g →
-      ∀ y j ell, y ∈ H (tr.time j) → tr.projAC.CallAt y j ell →
-        AC.gbar g + 2 * sp.Δ ≤ tr.time j → tr.time j ≤ b →
-        Anc (tr.HonestBlocksAt H) ell.frame.F B →
-        ∃ k ≤ j, tr.projAC.AcceptAt y k B ∧ tr.time k < AC.gbar g + 2 * sp.Δ := by
-  intro x q D hqH hq hg p i ell hpH hci hti _ hFD
-  exact Consensus.Goldilocks.Growing.LocalRun.acCatchAt hp.run.toLocalRun
-    hp.catchUp hqH hq hg hpH hci hti hFD
 
 /-- **A clean optimistic source has the vote domain** of every later vote of a node honest at it
 through the horizon, given the earlier votes of nodes honest at them, inside the deep quarantine
@@ -72,9 +61,7 @@ theorem optimistic_vote_domain_before_of_quarantine_at
     Anc (tr.HonestBlocksAt H) B ell.frame.F ∨
       B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot) := by
   have hm := hp.run.time_mono
-  have hΔ := sp.toParams.hΔ
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
   obtain ⟨hBx, z, q, hz, hqr, ev, hv, hvs, hVB⟩ := hp.optimistic_supporter_at hx hrb
     (hp.gbar_le_ts_of_clean_at (by omega)) hop
   have hzq : z ∈ H (tr.time q) := hp.run.antitone (hm hqr) hz
@@ -83,42 +70,21 @@ theorem optimistic_vote_domain_before_of_quarantine_at
   have hdb := hda.trans hp.reset_le
   have hms : m < s := by rw [cleanLabel_eq] at hs; omega
   have hts := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
-  have hgs : AC.gbar g + 8 * sp.Δ < sp.ts s := (ProtocolBlocks.lt_cutZ sp g).trans_le hts
-  apply hp.held_target_vote_domain_before_of_quarantine_at hx hy hBx hrb hcast hib ?_ hseed hdb
+  apply hp.held_target_vote_domain_before_of_quarantine_at hx hy hBx hrb hcast hib
+    (ProposalImpl.raw_writer_voterBlockTree_before_at hp hx hy (Or.inr (Or.inr hop)) .refl
+      (by linarith [ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]) hcast hsi) hseed hdb
     (by omega) (hp.target_compatible_older_origin_at hseed hdb hzq hv hqb hvs hms hVB) ?_ ?_ ?_
     hpre
-  · intro hF
-    have hle := (AC.ts_le_iff sp).mpr (show (s : Int) ≤ e.msg.slot - 1 by omega)
-    exact AC.Growing.raw_writer_voterBlockTree_window_before_at
-      hp.committee_pos hac.localRun hac.vstart
-      (hp.sync.ac_service_at hp.run (lo := AC.gbar g) (hi := b) (AC.le_gbar g))
-      (catch_ac hp ) hx hy (Or.inr (Or.inr hop)) .refl hcast (by omega) hib
-      (by linarith only [hle, hgs, hΔ]) hF
   · intro w c n O hci ho
     have hcb := (hm hci.le).trans hib
     rcases lt_trichotomy n s with hn | rfl | hn
     · exact hp.target_compatible_older_origin_at ho hcb hzq hv hqb hvs hn hVB
-    · obtain ⟨CV', ellD, D, hcD, hfl, hO⟩ := ho.2.2.1
-      have hw := hp.run.antitone (le_max_right _ _) ho.1
-      have hwU : (tr.state w c).fg.tree ⊆ tr.HonestBlocksAt H :=
-        fun _ h => ⟨w, c, tr.time c, hp.run.time_nonneg c, fun _ hq => hm hq.le, hw, h⟩
-      have hOD : Anc (tr.HonestBlocksAt H) O D := by
-        rw [hO]
-        exact (AC.anc_viableAncestor ellD.frame D).mono
-          ((frame_tree_subset_at hp.run hp.noColl hw hcD).2.trans hwU)
-      have hcomp : Compatible (tr.HonestBlocksAt H) B D := by
-        rcases hfl with ⟨ellD', R, huD, hR, hfast, _⟩ | hop'
-        · have hDR := ((AC.deepest_mem hfast).1.1.2.2).mono
-            ((frame_tree_subset_at hp.run hp.noColl hw huD.1).2.trans hwU)
-          rcases hp.result_source_compatible_at hw hx ⟨ellD', huD, hR, rfl⟩ (Or.inr hop)
-              hcb hrb hts with h | h
-          · exact Or.inr (hDR.trans h)
-          · exact AC.anc_total hU h hDR
-        · exact hp.optimistic_sources_compatible_at hx hw hrb hcb
-            (hp.gbar_le_ts_of_clean_at (by omega)) hop hop'
-      rcases hcomp with h | h
-      · exact AC.anc_total hU h hOD
-      · exact Or.inr (hOD.trans h)
+    · have hw := hp.run.antitone (le_max_right _ _) ho.1
+      obtain ⟨_, D, _, _, hfl, hOD⟩ := ProposalImpl.highOrigin_raw_head_at hp.run hp.noColl ho
+      obtain ⟨R, _, hR, hDR⟩ :=
+        Compose.Growing.lock_below_origin_at hp.run hp.noColl hw (Or.inl ⟨_, hfl⟩)
+      exact Compose.Growing.compatible_of_anc_both hU .refl (hOD.trans hDR)
+        (hp.sources_same_label_compatible_at hx hw (Or.inr hop) hR hrb hcb hts)
     · exact hp.target_compatible_later_origin_before_at ho hci hcb hn
         fun z' q' e' hq'i hv' hse => hprior z' q' (Compose.Growing.hVoteAt_iff.mp hv').1 hq'i e'
           (Compose.Growing.hVoteAt_iff.mp hv').2 hse

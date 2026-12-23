@@ -13,6 +13,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowPr
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesRelay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinPair
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.EarlyWitness
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
 public import ConsensusLean.Instances.Goldilocks.Spec.Run.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
@@ -89,30 +94,22 @@ theorem payload_mem_atts (hr : st.Reachable acp₀) :
     split_ifs at hB
     cases hB
     cases ha
-  | @tail s s' _ hs ih =>
+  | tail _ hs ih =>
     rcases hs with ⟨B', hB'⟩ | ⟨b, rfl⟩
-    · obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some hB'
+    · obtain ⟨-, -, -, -, -, -, hb, -⟩ := Goldilocks.Store.onBlock_fields hB'
+      obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some hB'
       intro B hB a ha
-      set st₁ : Store P ACP :=
-        { s with blocks := Function.update s.blocks B'.root (some B'),
-                 σ := Function.update s.σ B'.root σ' } with hst₁
-      obtain ⟨hb, -, hat, -⟩ := Goldilocks.Store.updateFinality_spec st₁ σ'
-      obtain ⟨hb2, -⟩ := Goldilocks.Store.addAtts_fields (Store.updateFinality st₁ σ') B'.fgPayload
-      have hB2 : (Function.update s.blocks B'.root (some B')) B.root = some B := by
-        have : ((Store.updateFinality st₁ σ').addAtts B'.fgPayload).blocks B.root = some B := hB
-        rw [hb2, hb] at this
-        exact this
+      replace hB := (congrFun hb B.root).symm.trans hB
+      apply mem_addAtts
+      rw [(Goldilocks.Store.updateFinality_spec _ σ').2.2.1]
       by_cases hroot : B.root = B'.root
-      · rw [hroot, Function.update_self] at hB2
-        cases hB2
-        exact mem_addAtts (Or.inr ha)
-      · rw [Function.update_of_ne hroot] at hB2
-        refine mem_addAtts (Or.inl ?_)
-        rw [hat]
-        exact ih B hB2 a ha
+      · rw [hroot, Function.update_self] at hB
+        cases hB
+        exact Or.inr ha
+      · rw [Function.update_of_ne hroot] at hB
+        exact Or.inl (ih B hB a ha)
     · intro B hB a ha
-      change (s.onAttestation b).blocks B.root = some B at hB
-      rw [(onAttestation_fields s b).1] at hB
+      replace hB := (congrFun (onAttestation_fields _ b).1 B.root).symm.trans hB
       exact mem_onAttestation (Or.inl (ih B hB a ha))
 
 variable (hr : st.Reachable acp₀)
@@ -134,15 +131,6 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
       · exact Or.inl ⟨e1.trans f1, e2.trans f2⟩
       · exact Or.inr (by omega)
     · exact Or.inr (by omega)
-
-/-- At equal height the justification is the ancestor's. -/
-private theorem hj_eq_of_anc {A W : NodeBlock P ACP} (hW : W ∈ st.tree) (h : st.Anc A W)
-    (hh : (st.σ W.root).h = (st.σ A.root).h) :
-    (st.σ W.root).hj = (st.σ A.root).hj ∧ (st.σ W.root).J = (st.σ A.root).J := by
-  have hjh := ProtocolBlocks.hj_lt_h hr hW
-  rcases hj_anc hr h with h' | h'
-  · exact h'
-  · omega
 
 /-- **The proposal on a height-`h_j` block above `J` crosses.** In a shadow-reachable store,
 a block `B` on a held `W` with `σ[W].h = h_j` and `J ⪯ W` that carries the store's
@@ -214,34 +202,16 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     have hXh := ProtocolBlocks.hj_lt_h hr hX
     obtain ⟨Y, hY, hYX, hYh, hYT⟩ :=
       Goldilocks.Store.entry_at_height _ _ hr hX (h := st.hj + 1) (by omega) (by omega)
-    obtain ⟨pr, hpr⟩ : ∃ pr, Y.parent = some pr := by
-      cases hp : Y.parent with
-      | none =>
-        have hg : Y = P.genesisBlock acp₀ := by
-          rcases Relation.ReflTransGen.cases_tail
-              ((Goldilocks.Store.accepted_tree _ _ _ _ hr).2.2.2 Y hY) with he | ⟨C, -, hCY⟩
-          · exact he
-          · exact (Option.some_ne_none _ (hCY.2.2.symm.trans hp)).elim
-        subst hg
-        have := Healing.Store.σ_genesis hr
-        rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, this] at hYh
-        simp [ChainState.init] at hYh
-        omega
-      | some pr => exact ⟨pr, rfl⟩
-    obtain ⟨Yp, hYp, rfl, hstY⟩ := Healing.Store.step_σ hr hY hpr
-    -- `J ⪯ Yp` and `Yp` is at `J`'s height
+    -- `J ⪯ Yp`, the parent of `Y`, and `Yp` is at `J`'s height
     obtain ⟨E, hE, hEr, hEX, -⟩ := Goldilocks.Store.J_entry_hj _ _ hr hX
     obtain rfl : E = st.J := hroot hE hJm (hEr.trans hXJ)
-    have hJY : st.Anc st.J Y := by
-      rcases Anc.total hcoh hEX hYX with h' | h'
-      · exact h'
-      · have := Healing.h_le_of_store_anc hr h'
-        omega
-    have hJYp : st.Anc st.J Yp := by
-      rcases anc_parent hYp hpr hJY with h' | h'
-      · rw [h'] at hJ
-        omega
-      · exact h'
+    have hJY : st.Anc st.J Y := (Anc.total hcoh hEX hYX).resolve_right fun h => by
+      have := Healing.h_le_of_store_anc hr h
+      omega
+    obtain ⟨Yp, hJYp, hYp, -, hpr⟩ := (Relation.ReflTransGen.cases_tail hJY).resolve_left (by
+      rintro rfl
+      omega)
+    obtain ⟨-, -, -, hstY⟩ := hr.step_σ hY hpr
     have hYph : (st.σ Yp.root).h = st.hj := by
       rcases (Store.step_fields hstY).1 with ⟨h1, h2⟩ | ⟨h', -⟩
       · exfalso
@@ -254,8 +224,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
       · omega
     have hYpT : (st.σ Yp.root).Th = st.J.root :=
       (Healing.Th_eq_of_anc hr hJYp (by omega)).trans hJ.2
-    obtain ⟨hYpj, hYpJ⟩ := hj_eq_of_anc hr hYp hJYp (by omega)
-    obtain ⟨hWj, hWJ⟩ := hj_eq_of_anc hr hW hJW (by omega)
+    obtain ⟨hYpJ, hYpj⟩ := ProtocolBlocks.J_hj_eq_of_anc hr hJYp (by omega)
+    obtain ⟨hWJ, hWj⟩ := ProtocolBlocks.J_hj_eq_of_anc hr hJW (by omega)
     have hYj : (st.σ Y.root).hj = (st.σ Yp.root).h := by
       rcases hj_anc hr hYX with ⟨h1, -⟩ | h'
       · omega
@@ -372,81 +342,37 @@ theorem proposal_window_witness
     simpa only [sp.slotTime_eq, hBs, ACParams.ts] using hB.2.2
   have hzk : z ∈ H (tr.time kB) := htime ▸ hz
   have ht := hrun.time_nonneg kB
-  have hr := hrun.upTo ht
-  have hB' : (tr.upTo (tr.time kB)).ProposesAt z kB B :=
-    ⟨(RunTrace.upTo_ownBlockAt _).mpr ⟨le_rfl, hB.1⟩, hB.2.1, hB.2.2⟩
   obtain ⟨_, ip, ell, d, pay, hc, hcall, hd, hti, hpar, _⟩ :=
-    Healing.honestProposalRun_of_proposesAt hr (hnc.upTo _) hzk hdes hB' hBs
+    Healing.honestProposalRun_of_proposesAt (hrun.upTo ht) (hnc.upTo _) hzk hdes
+      ⟨(RunTrace.upTo_ownBlockAt _).mpr ⟨le_rfl, hB.1⟩, hB.2⟩ hBs
   rw [← hdes] at hc hd
+  rw [RunTrace.upTo_projAC] at hc hd
   have hip : tr.time ip = sp.ts u := hti
+  replace hd : (AC.acProposal sp (tr.projAC.state z ip) ell.frame (tr.time ip)).2 =
+      some (d, pay) := by
+    rwa [Trace.upTo_state tr.projAC z fun q hq =>
+      (hrun.time_mono hq.le).trans (hip.trans htime.symm).le] at hd
+  replace hc := ((Trace.upTo_callAt tr.projAC).mp hc).2
   have hzi : z ∈ H (tr.time ip) := hip ▸ hz
-  have hleip : ∀ q < ip, tr.time q ≤ tr.time kB := by
-    intro q hq
-    exact (hrun.time_mono hq.le).trans (by rw [hip, htime])
-  have hleB : ∀ q < kB + 1, tr.time q ≤ tr.time kB :=
-    fun q hq => hrun.time_mono (by omega)
-  have hfr := Compose.frame_of_projAC hr hzk hc
-  have hfr' : ell.frame = Node.frame (tr.state z ip) := by
-    rw [Trace.upTo_state tr z hleip] at hfr
-    exact hfr
-  obtain ⟨Q, hQ, hv, hroot⟩ := Healing.Growing.full_frame_viable_witness_at hrun hnc hzi hf
-    (hip ▸ hub)
-  rw [← hfr'] at hQ hv hroot
-  have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo _)).localRun
-  have hvd := Healing.proposal_head_viable hac hr.vstart hzk hc hcall
-    (by rw [sp.slotTime_eq]; exact hti) hd
-    (Frame.mem_viableTree_iff.mpr
-      ⟨(AC.frameIn_of_callAt hac hzk hc).1.rooted.1, .refl, Q, hQ, hv, hroot⟩)
-  rw [hfr, Node.frame_eq, Store.toFrame_viableHeads] at hvd
-  obtain ⟨hDm, _, hDv⟩ := hvd
-  have hBm : B ∈ ((tr.upTo (tr.time kB)).state z (kB + 1)).fg.tree :=
-    (Healing.accept_of_proposesAt hr (hnc.upTo _) hzk hB').2.1
-  have hDhist : d.head ∈ (tr.upTo (tr.time kB)).HonestBlocks (H (tr.time kB)) :=
-    ⟨z, hzk, ip, hDm⟩
-  have hBhist : B ∈ (tr.upTo (tr.time kB)).HonestBlocks (H (tr.time kB)) :=
-    ⟨z, hzk, kB + 1, hBm⟩
-  have hDB : Anc ((tr.upTo (tr.time kB)).HonestBlocks (H (tr.time kB))) d.head B :=
-    .single ⟨hDhist, hBhist, hpar⟩
-  have hDBs := Compose.honest_held_anc hr (hnc.upTo _) hzk hDB hBm
-  have hDpost : d.head ∈ ((tr.upTo (tr.time kB)).state z (kB + 1)).fg.tree := by
-    by_cases he : d.head = B
-    · exact he ▸ hBm
-    · exact (Anc.mem hDBs he).1
-  have hσ := Healing.Store.σ_eq_of_mem
-    (Compose.fg_reachable hr.toLocalRun hzk ip)
-    (Compose.fg_reachable hr.toLocalRun hzk (kB + 1))
-    (Compose.honest_blocks_coherent hr.toLocalRun (hnc.upTo _)).1
-    (fun _ hm => ⟨z, hzk, ip, hm⟩) (fun _ hm => ⟨z, hzk, kB + 1, hm⟩) hDm hDpost
-  have hh := (Compose.honest_held_height hr (hnc.upTo _) hzk hDBs).1
-  rw [← hσ] at hh
-  have hM : ((tr.upTo (tr.time kB)).state z ip).fg.hmax = M := by
-    rw [Trace.upTo_state tr z hleip]
-    exact hwin.M_eq z ip hzi (hip ▸ hlo) (hip ▸ hhi)
-  have hpred : M - 1 ≤
-      (((tr.upTo (tr.time kB)).state z ip).fg.σ d.head.root).h := by
-    rw [Store.isViable_iff] at hDv
-    rcases hDv with hh | ⟨hh, _⟩ <;> omega
-  have hheight := hpred.trans hh
-  rw [Trace.upTo_state tr z hleB] at hheight
-  refine ⟨hheight, ?_⟩
-  intro htop heq
-  have htop' : ((tr.upTo (tr.time kB)).state z ip).fg.hmax =
-      ((tr.upTo (tr.time kB)).state z ip).fg.hj + 1 := by
-    rw [Trace.upTo_state tr z hleip]
-    exact (hwin.top_iff z ip hzi (hip ▸ hlo) (hip ▸ hhi)).2 htop
-  have hJ : ((tr.upTo (tr.time kB)).state z ip).fg.J = J := by
-    rw [Trace.upTo_state tr z hleip]
-    exact hwin.root_eq z ip hzi (hip ▸ hlo) (hip ▸ hhi) htop
-  rw [Trace.upTo_state tr z hleB, heq] at hh
-  have hJD : ((tr.upTo (tr.time kB)).state z ip).fg.Anc J d.head := by
-    rw [Store.isViable_iff] at hDv
-    rcases hDv with hh | ⟨hh, hgap | hJD⟩
-    · omega
-    · omega
-    · exact hJ ▸ hJD
-  have hJD' : Anc ((tr.upTo (tr.time kB)).HonestBlocks (H (tr.time kB))) J d.head :=
-    Anc.mono (fun _ hm => ⟨z, hzk, ip, hm⟩) hJD
-  exact Anc.mono (RunTrace.honestBlocks_upTo_subset hrun.time_mono ht) (hJD'.trans hDB)
+  have hle : ∀ q < ip, tr.time q ≤ tr.time ip := fun _ hq => hrun.time_mono hq.le
+  have hle' : ∀ q < kB + 1, tr.time q ≤ tr.time kB := fun q hq => hrun.time_mono (by omega)
+  -- the parent carries the window's witness clause in the store of the proposal call
+  have hv := Healing.Growing.proposal_parent_viable_full_frame_at hrun hnc hzi hf (hip ▸ hub) hc
+    hcall (hip.trans (by rw [sp.slotTime_eq]; rfl)) hd
+  obtain ⟨hD, hDJ⟩ := early_witness_viable hrun hwin hzi (hip ▸ hlo) (hip ▸ hhi) hc hv
+  rw [Compose.Growing.frame_of_projAC_at hrun hzi hc, Node.frame_eq,
+    Store.toFrame_viableHeads] at hv
+  -- the child is above it in the store after the proposal's own block call
+  have hBm := (Consensus.Goldilocks.Growing.LocalRun.accept_of_proposesAt hrun.toLocalRun hnc
+    hrun.genesis_root_ok (fun y => Compose.requirements_from sp (hrun.vstart y)) hzk hB).2.1
+  have hDB : Anc (tr.HonestBlocksAt H) d.head B :=
+    .single ⟨⟨z, ip, _, hrun.time_nonneg ip, hle, hzi, hv.1⟩, ⟨z, kB + 1, _, ht, hle', hzk, hBm⟩,
+      hpar⟩
+  have hh := Healing.h_le_of_store_anc (fg_reachable_at hrun ht hle' hzk)
+    (store_anc_of_honest_anc_at hrun hnc ht hle' hzk hDB hBm)
+  rw [← σ_eq_honest_at hrun hnc (hrun.time_nonneg ip) hle hzi ht hle' hzk hv.1
+    (mem_of_honest_anc_at hrun hnc ht hle' hzk hDB hBm)] at hh
+  exact ⟨hD.trans hh, fun htop heq => (hDJ htop (by omega)).trans hDB⟩
 
 /-- Relay or early membership preserves the primed proposal witness at an honest call. -/
 theorem proposal_viable_at_call_with_early_at
@@ -466,72 +392,40 @@ theorem proposal_viable_at_call_with_early_at
     (hlo : sp.ts u ≤ tr.time i) (hhi : tr.time i ≤ hi)
     (hearly : tr.time i < sp.ts u + sp.Δ → P ∈ ell.frame.tree) :
     P ∈ ell.frame.tree ∧ ell.frame.Anc ell.frame.F P ∧ P ∈ ell.frame.viableHeads := by
-  have hac := Compose.Growing.goldilocks_ac_projection_from hrun hnc
+  have hΔ := sp.toParams.hΔ
   have htime : tr.time kP = sp.ts u := by
     simpa only [sp.slotTime_eq, hPs, ACParams.ts] using hP.2.2
-  have hzk : z ∈ H (tr.time kP) :=
-    hrun.antitone (by rw [htime]; linarith [sp.toParams.hΔ]) hz
-  have hP' : (tr.upTo (tr.time kP)).ProposesAt z kP P :=
-    ⟨(RunTrace.upTo_ownBlockAt _).mpr ⟨le_rfl, hP.1⟩, hP.2⟩
-  obtain ⟨_, ip, ellp, d, pay, hcp, hcall, hd, hti, hparent, _, _, _, ja, _, hacc, hta⟩ :=
-    Healing.honestProposalRun_of_proposesAt (hrun.upTo (hrun.time_nonneg kP))
-      (hnc.upTo _) hzk hdes hP' hPs
-  rw [← hdes] at hacc
-  have hja : tr.time ja = sp.ts u := hta
-  have hzja : z ∈ H (tr.time ja) := hja ▸ (htime ▸ hzk)
-  rw [RunTrace.upTo_projAC] at hacc
-  obtain ⟨ella, hca, hblock⟩ := hacc
-  have hca' := ((Trace.upTo_callAt tr.projAC).mp hca).2
-  have hra := hac.upTo (hrun.time_nonneg ja)
-  have hca'' := (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hca'⟩
-  have hPt := (AC.accept_new sp hra.localRun hzja ⟨ella, hca'', hblock⟩).1 ella hca''
-  have hfa := Compose.Growing.frame_of_projAC_at hrun hzja hca'
+  have hzu : z ∈ H (sp.ts u) := hrun.antitone (by linarith) hz
+  have hzk : z ∈ H (tr.time kP) := htime ▸ hzu
+  -- the proposer accepts `P` at the AC call after the proposal, with the window's witness clause
+  obtain ⟨hacc, hPm, -⟩ := Consensus.Goldilocks.Growing.LocalRun.accept_of_proposesAt
+    hrun.toLocalRun hnc hrun.genesis_root_ok
+    (fun y => Compose.requirements_from sp (hrun.vstart y)) hzk hP
+  obtain ⟨ella, hca, hblock, hta⟩ :=
+    Consensus.Goldilocks.Growing.LocalRun.accept_next hrun.toLocalRun hzk hacc
+  rw [htime] at hta
+  have hza : z ∈ H (tr.time (kP + 1)) := hta ▸ hzu
+  have hw := proposal_window_witness hrun hnc hframe hzu hdes hP hPs le_rfl (by linarith) hf
+    (by linarith)
+  have hFP := hframe.finalized_below_descendant_at hrun hnc hy hza hza hf (hhi.trans hib)
+    (by linarith) hlo hhi hPm hw hPm .refl
   have hfi := Compose.Growing.frame_of_projAC_at hrun hy hc
-  rw [hfa, Node.frame_eq, Store.toFrame_tree] at hPt
-  have hPm := (Healing.accept_of_proposesAt (hrun.upTo (hrun.time_nonneg kP))
-    (hnc.upTo _) hzk hP').2.1
-  rw [Trace.upTo_state tr z (fun q hq => hrun.time_mono (by omega))] at hPm
-  have hσ := σ_eq_honest_at hrun hnc (hrun.time_nonneg kP)
-    (fun q hq => hrun.time_mono (by omega)) hzk (hrun.time_nonneg ja)
-    (fun q hq => hrun.time_mono hq.le) hzja hPm hPt.1
-  have hw := proposal_window_witness hrun hnc hframe (htime ▸ hzk) hdes hP hPs le_rfl
-    (by linarith [sp.toParams.hΔ])
-    hf (by linarith only [hphi.trans hib, sp.toParams.hΔ])
-  rw [hσ] at hw
-  have hlow : sp.ts u ≤ tr.time i := by linarith [sp.toParams.hΔ]
-  have hFP := Generic.FrameWindow.finalized_below_descendant_at
-    hframe hrun hnc hy hzja hzja
-    hf (hhi.trans hib) (by rw [hja]; linarith [sp.toParams.hΔ])
-    hlow hhi hPt.1 hw hPt.1 .refl
-  have hFP' : Anc (tr.HonestBlocksAt H) ell.frame.F P := by
-    rw [hfi, Node.frame_eq, Store.toFrame_F]
-    exact hFP
-  have hri := hac.upTo (hrun.time_nonneg i)
-  have hci := (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩
+  have hFP' : Anc (tr.HonestBlocksAt H) ell.frame.F P := by rwa [hfi]
   have hPy : P ∈ ell.frame.tree := by
     by_cases ht : tr.time i < sp.ts u + sp.Δ
     · exact hearly ht
-    obtain ⟨q, hqi, haq, _⟩ := accepted_relay_before_at hrun hsvc hnr hzja
-      ⟨ella, hca', hblock⟩ (by rw [hja]; exact hgu) hy hc
-      (by rw [hja]; exact not_lt.mp ht) hFP'
-    have haq' : ACTrace.AcceptAt (tr.projAC.upTo (tr.time i)) y q P := by
-      obtain ⟨ellq, hcq, heq⟩ := haq
-      exact ⟨ellq, (Trace.upTo_callAt _).mpr ⟨hrun.time_mono hqi, hcq⟩, heq⟩
-    exact AC.mem_tree_of_acceptAt sp hri.localRun hy haq' hqi hci hFP'
-  have hPyi : P ∈ (tr.state y i).fg.tree := by
-    rw [hfi, Node.frame_eq, Store.toFrame_tree] at hPy
-    exact hPy.1
-  have hv := (windowWitness_of_frameWindow
-    hrun hnc hframe hf hib hzja hPt.1 hw).held y i hy hlow hhi hPyi
+    obtain ⟨q, hqi, haq, _⟩ := accepted_relay_before_at hrun hsvc hnr hza
+      ⟨ella, Compose.projAC_callAt.2 hca, hblock⟩ (hgu.trans hta.ge) hy hc
+      (hta ▸ not_lt.mp ht) hFP'
+    exact Compose.Growing.mem_tree_of_acceptAt_at hrun hnc hy haq hqi hc hFP'
+  have hPyi : P ∈ (tr.state y i).fg.tree := (hfi ▸ hPy).1
+  have hv := (windowWitness_of_frameWindow hrun hnc hframe hf hib hza hPm hw).held y i hy hlo hhi
+    hPyi
   have hstore := store_anc_of_honest_anc_at hrun hnc (hrun.time_nonneg i)
     (fun q hq => hrun.time_mono hq.le) hy hFP hPyi
-  refine ⟨hPy, ?_, ?_⟩
-  · rw [hfi, Node.frame_eq, Store.toFrame_F]
-    change Anc (tr.state y i).fg.toFrame.tree _ _
-    rw [Store.toFrame_tree]
-    exact Anc.restrict .refl hstore
-  · rw [hfi, Node.frame_eq, Store.toFrame_viableHeads]
-    exact ⟨hPyi, hstore, hv.2⟩
+  refine ⟨hPy, ?_⟩
+  rw [hfi]
+  exact ⟨Anc.restrict .refl hstore, hPyi, hstore, hv.2⟩
 
 /-- Late calls obtain proposal membership from relay. -/
 theorem proposal_viable_at_call_primed_at'
@@ -576,14 +470,8 @@ theorem proposal_viable_at_cast_primed_at'
   have hri := (Compose.Growing.goldilocks_ac_projection_from hrun hnc).upTo
     (hrun.time_nonneg i)
   have hci := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_spec hri.localRun hy hci).2.1
-  have hslot' := hslot.symm.trans hes
-  have hpT : sp.ts p ≤ tr.time i :=
-    (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by rw [hslot'])
-  have hhigh : tr.time i ≤ sp.ts p + sp.Δ := by
-    have ht := AC.vote_time_le hri.localRun hy ⟨ell, hci⟩
-    change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at ht
-    rwa [hslot'] at ht
+  obtain ⟨hpT, hhigh⟩ := Compose.Growing.cast_time_at hrun hnc hy hc
+  rw [hes] at hpT hhigh
   have hts : sp.ts s₀ ≤ sp.ts p := (AC.ts_le_iff sp).2 (by exact_mod_cast hsp)
   obtain ⟨hPy, hroot, hv⟩ := proposal_viable_at_call_with_early_at
     (hframe.mono hts le_rfl) hrun hnc hsvc hf hnr (hm.trans hts) le_rfl hpb

@@ -21,6 +21,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCoverDefs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
@@ -109,52 +114,7 @@ structure HandoverSeed (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 
-/-! ### Family members below origins, their supporters and their later votes -/
-
-/-- The healed family unpacked into its three kinds of members. -/
-private theorem healedOrigin_cases {rL rO : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
-    (hC : HealedOrigin tr H g rL rO C s b) :
-    (rO ≤ s ∧ ∃ x i CV, x ∈ H (tr.time i) ∧ tr.time i ≤ b ∧
-      (AC.ResultAt tr.projAC x i s C CV ∨ AC.OptimisticLockAt tr.projAC x i s C CV)) ∨
-    (rL ≤ s ∧ ∃ x i, x ∈ H (tr.time i) ∧ tr.time i ≤ b ∧
-      ((∃ CV, AC.FastLockAt tr.projAC x i s C CV) ∨ AC.SlowLockAt tr.projAC x i s C)) ∨
-    ∃ x i, tr.time i ≤ b ∧ Healing.Growing.HighOrigin tr H g x i s C := by
-  rwa [healedOrigin_iff, originWithin_iff, lockWithin_iff] at hC
-
-/-- Every member of the healed family is below an origin of its label, written by a node honest
-at its cut, at a time `≤ b` (`HealedOrigin.below_origin`). -/
-private theorem member_below_origin {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {rL rO : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
-    (hC : HealedOrigin tr H g rL rO C s b) :
-    ∃ x i O OV, x ∈ H (tr.time i) ∧ tr.time i ≤ b ∧
-      (AC.ResultAt tr.projAC x i s O OV ∨ AC.OptimisticLockAt tr.projAC x i s O OV) ∧
-      Anc (tr.HonestBlocksAt H) C O := by
-  obtain ⟨O, hO, hCO⟩ := hC.below_origin hrun hnc
-  obtain ⟨x, i, OV, hx, hib, hO⟩ := originWithin_iff.1 hO
-  exact ⟨x, i, O, OV, hx, hib, hO, hCO⟩
-
-/-- A block below an origin of a label after the high-origin cutoff has an honest supporting vote
-of that slot, cast no later than the origin's cut. -/
-private theorem origin_supporter
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
-    {x : Fin sp.n} {i s : Nat}
-    {O C : AC.Blk sp.n (List (FG.Att sp.n))} {OV : Set (Vote sp.n)} (hx : x ∈ H (tr.time i))
-    (hib : tr.time i ≤ b)
-    (hO : AC.ResultAt tr.projAC x i s O OV ∨ AC.OptimisticLockAt tr.projAC x i s O OV)
-    (hCO : Anc (tr.HonestBlocksAt H) C O) (hts : Healing.cutZ sp.toParams g ≤ sp.ts s) :
-    ∃ z j e, z ∈ H (tr.time j) ∧ tr.time j ≤ b ∧ AC.VoteAt tr.projAC z j e ∧
-      e.msg.slot = s ∧ AC.VoteExtends (tr.HonestBlocksAt H) e.msg C := by
-  have hm := hp.run.time_mono
-  rcases hO with hO | hO
-  · obtain ⟨z, hz, j, hji, e, hv, -, hes, hCH⟩ :=
-      Healing.Growing.ProposalImpl.result_supporter_at hp hx hO hCO hib hts
-    exact ⟨z, j, e, hp.run.antitone (hm hji.le) hz, (hm hji.le).trans hib, hv, hes, hCH⟩
-  · obtain ⟨-, z, j, hz, hji, e, hv, hes, Hd, hHd, he, hOH⟩ :=
-      hp.optimistic_supporter_at hx hib (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hO
-    exact ⟨z, j, e, hp.run.antitone (hm hji) hz, (hm hji).trans hib, hv, hes,
-      Hd, hHd, he, hCO.trans hOH⟩
+/-! ### The later votes and the compatibility of the family members -/
 
 /-- **The `V` row of the healed family up to `b`**, at the hand-over floors: every honest vote at
 a time `≤ b` of a later slot extends each member. Origins from `cleanLabel + 2k + 1`
@@ -171,7 +131,8 @@ private theorem member_votes {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   intro y i e hv hib hse
   obtain ⟨hy, ell, hcast⟩ := hVoteAt_iff.mp hv
   have hk := sp.two_le_k
-  rcases healedOrigin_cases hC with ⟨hs, x, q, CV, hx, hqb, hO | hO⟩ | ⟨hs, x, q, hx, hqb,
+  rw [healedOrigin_iff, originWithin_iff, lockWithin_iff] at hC
+  rcases hC with ⟨hs, x, q, CV, hx, hqb, hO | hO⟩ | ⟨hs, x, q, hx, hqb,
     ⟨CV, hfl⟩ | hsl⟩ | ⟨x, q, hqb, ho⟩
   · exact hp.clean_result_prefix_votes_before_at hx hO .refl (by omega) hqb i hib y hy ell e
       hcast hse
@@ -198,58 +159,31 @@ private theorem member_compatible
   have hk := sp.two_le_k
   have hts : ∀ u, r ≤ u → Healing.cutZ sp.toParams g ≤ sp.ts u := fun u hu =>
     hp.clean_window_timing_at (s := u) (by omega) u (by omega)
+  have hm := hp.run.time_mono
   apply SleepyKernel.member_compatible (honest_blocks_coherent hp.run hp.noColl)
-    (by omega : r ≤ r + sp.k - 1) ?_ ?_ (fun _ _ h => member_votes hp hr h) ?_ ?_ hC hC'
-  · intro C s hC
-    obtain ⟨x, i, O, OV, hx, hib, hO, hCO⟩ := member_below_origin hp.run hp.noColl hC
-    exact ⟨O, originWithin_iff.mpr ⟨x, i, OV, hx, hib, hO⟩, hCO⟩
+    (by omega : r ≤ r + sp.k - 1) (fun _ _ h => h.below_origin hp.run hp.noColl) ?_
+    (fun _ _ h => member_votes hp hr h) ?_
+    (fun _ _ _ _ _ _ _ _ ho hib ho' hib' => hp.origins_compatible_at ho hib ho' hib') hC hC'
   · intro C s hrs hC
-    obtain ⟨x, i, CV, hx, hib, hC⟩ := originWithin_iff.mp hC
-    exact origin_supporter hp hx hib hC .refl (hts s hrs)
+    obtain ⟨x, i, CV, hx, hib, hC | hC⟩ := originWithin_iff.mp hC
+    · obtain ⟨z, hz, j, hji, e, hv, -, hes, hCH⟩ :=
+        Healing.Growing.ProposalImpl.result_supporter_at hp hx hC .refl hib (hts s hrs)
+      exact ⟨z, j, e, hp.run.antitone (hm hji.le) hz, (hm hji.le).trans hib, hv, hes, hCH⟩
+    · obtain ⟨-, z, j, hz, hji, e, h⟩ := hp.optimistic_supporter_at hx hib
+        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hts s hrs)) hC
+      exact ⟨z, j, e, hp.run.antitone (hm hji) hz, (hm hji).trans hib, h⟩
   · intro C C' s hrs hC hC'
     obtain ⟨x, i, CV, hx, hib, hC⟩ := originWithin_iff.mp hC
     obtain ⟨x', i', CV', hx', hib', hC'⟩ := originWithin_iff.mp hC'
     exact hp.sources_same_label_compatible_at hx hx' hC hC' hib hib' (hts s hrs)
-  · intro x i s C x' i' s' C' ho hib ho' hib'
-    exact hp.origins_compatible_at ho hib ho' hib'
 
 /-! ### The seed from bounded reset premises -/
 
-/-- **A high row signed after the drain is below a healed member** (fast or slow lock write, label
-past the drain), through its own source: the signed target is the source's entry. -/
-private theorem signed_row_on_healed_chain_at
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) {rO : Nat}
-    {b : Time} {y : Fin sp.n} {k : Nat} {att : FG.Att sp.n} (hy : y ∈ H (tr.time k))
-    (hs : tr.SignAt y k att) (hdk : Healing.drainTime sp a ≤ tr.time k) (hkb : tr.time k ≤ b)
-    (hfinal : ∀ j < k, tr.time j = tr.time k →
-      OnHealedChain tr H g (Healing.cleanLabel sp a + sp.k + 2) rO
-        (tr.state y j).fg.F b) :
-    ∃ C s, HealedOrigin tr H g (Healing.cleanLabel sp a + sp.k + 2) rO C s b ∧
-      ∃ E ∈ (tr.state y k).fg.tree, E.root = att.T ∧ Anc (tr.HonestBlocksAt H) E C := by
-  obtain ⟨src, hcall⟩ := hs
-  obtain ⟨j, rfl, ℓ, hcj, hcl, htj, hC, hfg⟩ := attest_source hrun hy hcall
-  have hyj : y ∈ H (tr.time j) := htj ▸ hy
-  have hto : AC.ToFGAt tr.projAC y j ℓ src :=
-    ⟨Compose.projAC_callAt.mpr hcj, hcl, by rw [projAC_state_at hrun hyj]; exact hC⟩
-  obtain ⟨C, s, hCo, hsC⟩ := onHealedChain_iff.1 (deep_source_on_healed_chain_at (rO := rO)
-    hrun hnc hyj (htj ▸ hdk) (htj ▸ hkb) (hfinal j (by omega) htj) hto)
-  have hsk : src ∈ (tr.state y (j + 1)).fg.tree := by
-    rw [hfg]; exact Healing.Growing.toFG_mem_tree_at hrun hyj hto
-  have hT := Compose.createAtt_T (hrun.cutLaw y (j + 1) _ hcall hy).1
-  have h0 := hrun.time_nonneg (j + 1)
-  have hle : ∀ q < j + 1, tr.time q ≤ tr.time (j + 1) := fun _ h => hrun.time_mono h.le
-  obtain ⟨⟨E, hE, hEr, hEs, -, hET⟩, -⟩ := Goldilocks.Store.entry_state_of_source _ _ _ _
-    (Healing.Growing.fg_reachable_at hrun h0 hle hy) _ hsk
-  rw [← hEr, hET] at hT
-  exact ⟨C, s, hCo, E, hE, hEr.trans hT.symm,
-    (Healing.Growing.honest_anc_of_store_anc_at h0 hle hy hEs).trans hsC⟩
-
 /-- **The hand-over seed from bounded reset premises.** Reset premises up to `T`, the catch-up,
 the split-slot timing and the record cover give the seed: the frontier is the reset cluster's
-`P`/`V` rows for the healed family; the rows are `high_row_source_at`; the held seed is
-`reset_seed_held_at_call_at` (`t_{slot a + 2} ≥ a + Δ`); the count start follows from
-`c_z < a`. -/
+`P`/`V` rows for the healed family; the rows are `signed_row_lock_member_before_at`, the deep
+quarantine ending after the drain or after `T`; the held seed is `reset_seed_held_at_call_at`
+(`t_{slot a + 2} ≥ a + Δ`); the count start follows from `c_z < a`. -/
 theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
@@ -281,40 +215,22 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
     intro C j hC y i e hv hib hje _
     exact member_votes hp hr hC y i e hv hib hje
   · intro y k att hyz hs hkT hh
-    -- past the deep quarantine the cover ends it after the drain: a healed member by the
-    -- signing's own lock source; inside it the reset cluster's high row
-    by_cases hq : ∀ D, sp.deepDepth = some D →
-        tr.time k ≤ Healing.cutZ sp.toParams g + 4 * D * sp.Δ
-    swap
-    · push Not at hq
-      obtain ⟨D, hD, hlt⟩ := hq
-      rcases hp.deepCover D hD with hbq | hc
-      · exact absurd (hkT.trans hbq) (not_le.2 hlt)
-      have := hc.drain_le D hD
-      rw [hr]
-      exact signed_row_on_healed_chain_at hrun hp.noColl
-        (hrun.antitone (le_max_right _ _) hyz) hs (by linarith) hkT (by
-          intro j hj hjt
-          have hyj := hrun.antitone ((hrun.time_mono hj.le).trans (le_max_right _ _)) hyz
-          have haj : a ≤ tr.time j := by
-            have had : a ≤ Healing.drainTime sp a := by
-              apply hsa.le.trans
-              rw [Healing.drainTime_eq]
-              exact (AC.ts_le_iff sp).2 (by push_cast; omega)
-            rw [hjt]
-            linarith
-          rcases Healing.Growing.ProposalImpl.finalized_below_high_origin_or_covered_at
-              hp hyj haj (hjt ▸ hkT) with ⟨x, i, l, O, ho, _, hib, hFO⟩ | hf
-          · exact onHealedChain_iff.2 ⟨O, l, .of_high hib ho, hFO⟩
-          · obtain ⟨_, O, l, hO, _, hFO⟩ := Healing.Growing.coveredUpTo_iff.1 hf
-            exact onHealedChain_iff.2 ⟨O, l, hO, hFO⟩)
-    obtain ⟨q, hqk, l, O, ho, E, hE, hEO, hEr, -⟩ := hp.high_row_source_at hyz hs hh hq
-    have hqT := (hrun.time_mono hqk.le).trans hkT
-    refine ⟨O, l, HealedOrigin.of_high hqT ho, E,
-      tree_mono_at hrun (hrun.time_nonneg k) (hrun.antitone (le_max_right _ _) hyz)
-        (fun _ h => hrun.time_mono h.le) hqk.le hE, hEr,
-      hEO.mono fun _ h => ⟨y, q, tr.time q, hrun.time_nonneg q,
-        fun _ h' => hrun.time_mono h'.le, hrun.antitone (le_max_right _ _) ho.1, h⟩⟩
+    have hy := hrun.antitone (le_max_right _ _) hyz
+    have hdrain : Healing.drainTime sp a ≤ T := by
+      rw [Healing.drainTime_eq]
+      have := ts_le_ts (sp := sp) (show sp.slot a + 2 * sp.k + 5 ≤ σ + 1 by
+        rw [hr, Healing.cleanLabel_eq] at hrσ; omega)
+      linarith [AC.ts_succ σ (sp := sp)]
+    obtain ⟨E, hE, hEr, -, -, s, C, -, hC, hEC, -⟩ :=
+      Healing.Growing.Outcome.signed_row_lock_member_before_at hrun hp.noColl hy hs hh
+        (hp.snapshot.imp fun _ h => h.1) (fun D hD => (hp.deepCover D hD).elim hdrain.trans
+          fun hc => by linarith [hc.drain_le D hD]) hkT hp.faulty
+    obtain ⟨E', hE', hE'r, -⟩ := Consensus.Goldilocks.Growing.LocalRun.signAt_entry
+      hrun.toLocalRun hy hs
+    obtain rfl := (honest_blocks_coherent hrun hp.noColl).1 hE
+      ⟨y, k, _, hrun.time_nonneg k, fun _ h => hrun.time_mono h.le, hy, hE'⟩
+      (hEr.trans hE'r.symm)
+    exact ⟨C, s, hr ▸ hC.healedOrigin, E, hE', hEr, hEC⟩
   · obtain ⟨v, q, l, S, hS, -, hqT, hheld⟩ := hp.reset_seed_held_at_call_at
     refine ⟨v, q, l, S, hS, hqT, fun y c ell hy hcall hc0 hcT hF =>
       hheld y c ell hy hcall ?_ hcT hF⟩

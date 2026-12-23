@@ -1,7 +1,10 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Sources
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionMembers
 
 public section
 
@@ -32,71 +35,32 @@ theorem clean_source_stored_lock_compatible_at
     (hl : l ∈ (tr.projAC.state y i).locks) (hls : cleanLabel sp a + sp.k + 2 ≤ l.slot)
     (hC : C ∈ tr.HonestBlocksAt H) (hCr : C.root = l.block) :
     Compatible (tr.HonestBlocksAt H) B C := by
-  have hm := hp.run.time_mono
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  have hac := Compose.goldilocks_ac_projection_from (hp.run.upTo ht) (hp.noColl.upTo t)
-  rw [RunTrace.upTo_projAC] at hac
-  have sub := RunTrace.honestBlocks_upTo_subset hm (H := H) ht
-  rw [← Trace.upTo_state tr.projAC y hle] at hl
+  have hst := Compose.projAC_state (hp.run.upTo ht).toLocalRun hy i
+  rw [RunTrace.upTo_projAC, Trace.upTo_state tr y hle, Trace.upTo_state tr.projAC y hle] at hst
+  obtain ⟨L, hL, hLr, D, hD, hLD⟩ :=
+    Compose.Growing.lock_write_at hp.run hp.noColl ht hle hy l (hst ▸ hl)
+  obtain rfl : C = L := hU.1 hC ⟨y, i, t, ht, hle, hy, hL⟩ (hCr.trans hLr.symm)
   by_cases hsl : s ≤ l.slot
-  · obtain ⟨L, hL, hLr, D, hLD, q, hqi, DV, hD⟩ :=
-      AC.lock_below_origin hac.localRun hac.vstart hy i l hl
-    obtain rfl : C = L := hU.1 hC (sub hL) (hCr.trans hLr.symm)
-    have hD' := hD.imp (fun h => ((AC.upTo_resultAt hm).mp h).2)
-      (fun h => ((AC.upTo_optimisticLockAt hm).mp h).2)
-    rcases hp.clean_sources_compatible_at hx (hp.run.antitone (hle q hqi) hy)
-        hB hD' hs (hs.trans hsl) hrb ((hle q hqi).trans htb) with h | h
-    · exact AC.anc_total hU h (hLD.mono sub)
-    · exact Or.inr ((hLD.mono sub).trans h)
-  · have compare : ∀ {q D}, q < i →
-        ((∃ DV, AC.FastLockAt tr.projAC y q l.slot D DV) ∨
-          AC.SlowLockAt tr.projAC y q l.slot D) → Compatible (tr.HonestBlocksAt H) B D := by
-      intro q D hqi hD
-      have hts := hp.clean_window_timing_at (s := s)
-        (by have := sp.two_le_k; omega) s (by have := sp.two_le_k; omega)
-      have supporter : ∃ z j, z ∈ H (tr.time r) ∧ j ≤ r ∧ ∃ e,
-          AC.VoteAt tr.projAC z j e ∧ e.msg.slot = s ∧
-            AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-        rcases hB with hB | hB
-        · obtain ⟨z, hz, j, hjr, e, he, _, hes, hBH⟩ :=
-            ProposalImpl.result_supporter_at hp hx hB .refl hrb hts
-          exact ⟨z, j, hz, hjr.le, e, he, hes, hBH⟩
-        · exact (hp.optimistic_supporter_at hx hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hB).2
-      obtain ⟨z, j, hz, hjr, e, ⟨ell, he⟩, hes, Hd, hHd, heHd, hBHd⟩ := supporter
-      have hzj := hp.run.antitone (hm hjr) hz
-      have hyq := hp.run.antitone (hle q hqi) hy
-      have hqb := (hle q hqi).trans htb
-      have hjb := (hm hjr).trans hrb
-      have hv : AC.VoteExtends (tr.HonestBlocksAt H) e.msg D := by
-        rcases hD with ⟨DV, hD⟩ | hD
-        · exact hp.fast_source_votes_before_at hyq hD hls hqb j hjb z hzj ell e he
-            (by omega)
-        · exact hp.slow_source_votes_before_at hyq hD hls hqb j hjb z hzj ell e he
-            (by omega)
-      obtain ⟨Hd', hHd', heHd', hDHd⟩ := hv
-      obtain rfl : Hd' = Hd := hU.1 hHd' hHd (heHd'.trans heHd.symm)
-      exact AC.anc_total hU hBHd hDHd
-    cases hf : l.fast
-    · obtain ⟨q, hqi, D, hD, L, hL, hLr, hLD⟩ :=
-        AC.slow_lock_provenance hac.localRun hac.vstart hy i l hl hf
-      obtain rfl : C = L := hU.1 hC (sub hL) (hCr.trans hLr.symm)
-      obtain ⟨ell, R, hu, hconf, hdeep⟩ := hD
-      obtain ⟨hqt, hu⟩ := (AC.upTo_updateAt hm).mp hu
-      have hstate := Trace.upTo_state tr.projAC y (d := t) (i := q)
-        fun _ hk => (hm hk.le).trans hqt
-      have hD' : AC.SlowLockAt tr.projAC y q l.slot D := by
-        refine ⟨ell, R, hu, ?_, ?_⟩
-        · rwa [hstate] at hconf
-        · simpa only [hstate, Trace.upTo_time] using hdeep
-      rcases compare hqi (Or.inr hD') with h | h
-      · exact AC.anc_total hU h (hLD.mono sub)
-      · exact Or.inr ((hLD.mono sub).trans h)
-    · obtain ⟨q, hqi, D, DV, hD, L, hL, hLr, hLD⟩ :=
-        AC.fast_lock_provenance hac.localRun hac.vstart hy i l hl hf
-      obtain rfl : C = L := hU.1 hC (sub hL) (hCr.trans hLr.symm)
-      rcases compare hqi (Or.inl ⟨DV, ((AC.upTo_fastLockAt hm).mp hD).2⟩) with h | h
-      · exact AC.anc_total hU h (hLD.mono sub)
-      · exact Or.inr ((hLD.mono sub).trans h)
+  · obtain ⟨O, hO, hDO⟩ := hD.below_origin hp.run hp.noColl
+    obtain ⟨w, q, DV, hw, hqt, hO⟩ := Compose.Growing.originWithin_iff.1 hO
+    exact Compose.Growing.compatible_of_anc_both hU .refl (hLD.trans hDO)
+      (hp.clean_sources_compatible_at hx hw hB hO hs (hs.trans hsl) hrb (hqt.trans htb))
+  · obtain ⟨w, q, hw, hqt, hD⟩ := Compose.Growing.lockWithin_iff.1 hD
+    have hts := hp.clean_window_timing_at (s := s)
+      (by have := sp.two_le_k; omega) s (by have := sp.two_le_k; omega)
+    obtain ⟨z, j, e, hzj, ⟨ell, he⟩, hjb, hes, Hd, hHd, heHd, hBHd⟩ :=
+      healed_member_supporter_at hp hts (.of_origin
+        (by simp only [healedOriginFloor, healedLockFloor]; omega)
+        (Compose.Growing.originWithin_iff.2 ⟨x, r, CV, hx, hrb, hB⟩))
+    obtain ⟨Hd', hHd', heHd', hDHd⟩ : AC.VoteExtends (tr.HonestBlocksAt H) e.msg D := by
+      rcases hD with ⟨DV, hD⟩ | hD
+      · exact hp.fast_source_votes_before_at hw hD hls (hqt.trans htb) j hjb z hzj ell e he
+          (by omega)
+      · exact hp.slow_source_votes_before_at hw hD hls (hqt.trans htb) j hjb z hzj ell e he
+          (by omega)
+    obtain rfl : Hd' = Hd := hU.1 hHd' hHd (heHd'.trans heHd.symm)
+    exact AC.anc_total hU hBHd (hLD.trans hDHd)
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
