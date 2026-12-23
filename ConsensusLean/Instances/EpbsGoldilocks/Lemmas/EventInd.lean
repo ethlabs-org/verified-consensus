@@ -19,6 +19,11 @@ objects part by part. An invariant is carried up this ladder once, here.
   `retry`, `process`, `recordOwn` and every duty, so it is an `EventInd` (`Steps.eventInd`), and it
   holds from cut to cut (`Steps.next_cut`).
 
+`Steps` takes the handling of one object as a single step. A property that links an object to its
+calls needs it (`logStep_next`, `ItemLogged`): `LocalStep` first marks the object seen and then
+makes its call, and such a property fails in between. `WrapNew` uses it because it shares the proof
+about queued digests with `ItemLogged`. For every other property use `LocalStep`.
+
 No proof here opens `ingest`: how an object is handled is the client's obligation. -/
 
 namespace Consensus.EpbsGoldilocks.CallLog

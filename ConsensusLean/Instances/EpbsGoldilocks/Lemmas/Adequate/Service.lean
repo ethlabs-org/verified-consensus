@@ -25,8 +25,8 @@ private theorem samples_inv {p : Public} {hn : 0 < p.n} (k : Fin p.n)
 
 theorem samples_recordOwn {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
     L.node.ac.observations ⊆ (Family.recordOwn L o ds).node.ac.observations :=
-  ((samples_inv (hn := Nat.zero_lt_of_lt L.key.isLt) L.key _).toDuty.recordOwn
-    ⟨rfl, List.Subset.refl _⟩ trivial).2
+  ((samples_inv (hn := Nat.zero_lt_of_lt L.key.isLt) L.key _).toDuty.recordAny
+    ⟨rfl, List.Subset.refl _⟩).2
 
 /-- Observations, including those recorded on own release, persist through restarts. -/
 theorem samples_mono (ρ : Run (epbsFamily ep) E) (v : V) {i j : Nat} (hij : i ≤ j) :
