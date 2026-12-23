@@ -1,12 +1,13 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
+public import ConsensusLean.Milestones.Continuation
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Live
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Query
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.ConvictedRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Handover
+import ConsensusLean.Lemmas.Model.Handover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
@@ -45,32 +46,34 @@ namespace Consensus.Goldilocks
 open AsChainShape Simulation
 open Blocks Shape
 
-/-- **`continuedLive` after the hand-over time**: on a valid run that hands over at `T` with
-`heal ≤ T` and progress on `[ready, horizon]`, a transaction submitted at `t` is read by every
-ready reader of the available and the stable output at every deadline
-`t' ∈ [max t heal + ΔAC + lat, horizon]` with `T < t'`, or the run has a hash collision. -/
-theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V] :
-    let Sy := Model.sysOf schema (compiled (goldilocks S)) V
-    let K := goldilocksContract A (contract_coefficients S A)
-    ∀ cap g, (cap = .available ∨ cap = .stable) → Sy.schema.output cap = some g →
-      ∀ i gst T r, Sy.Valid r → Sy.Handover (shapeProgress (goldilocks S) V).toExternal K gst T r →
-        Sy.heal K cap i gst r ≤ T →
-        Sy.prog (shapeProgress (goldilocks S) V)
-          K cap i (Sy.ready K gst r) (Sy.pt r).horizon r →
-        (∀ x t t', (Sy.pt r).SubmittedToSome x t →
-          max t (Sy.heal K cap i gst r) + (Sy.pt r).env.ΔAC + Sy.lat K cap i r ≤ t' → T < t' →
-          t' ≤ (Sy.pt r).horizon →
-          ∀ v, (Sy.pt r).Ready (Sy.cDur K r) v t' → x ∈ (Sy.trace r).readAt g v t') ∨
-          Sy.Excuse r := by
-  intro Sy K cap g hcap hg i gst T r hv hh hhT hp
-  obtain ⟨E, rho⟩ := r
-  by_cases hx : rho.HashCollision
-  · exact Or.inr hx
-  left
+/-- **Transactions get in by every deadline after the hand-over time**, on the compiled shape: the
+part of `continuedLive` for the deadlines `t'` with `T < t'`. -/
+theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V : Type} [Fintype V]
+    [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
+    (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
+    (hh : Handover (shapeLeaders S) (goldilocksAdvert A) rho gst T)
+    {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {g : schema.Id}
+    (hg : schema.output cap = some g) {i : (goldilocksAdvert A).Idx}
+    (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
+    (hp : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i
+      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon) :
+    ∀ x t t', rho.point.SubmittedToSome x t →
+      max t (healFrom (goldilocksAdvert A) rho cap i gst) + E.ΔAC +
+        delays rho ((goldilocksAdvert A).params.latency cap i) ≤ t' → T < t' → t' ≤ rho.horizon →
+      ∀ v, rho.point.Ready (delays rho (goldilocksAdvert A).params.catchUp) v t' →
+        x ∈ (reads rho).readAt g v t' := by
+  let Sy := Model.sysOf schema (compiled (goldilocks S)) V
+  let K := goldilocksContract A (contract_coefficients S A)
+  replace hv : Sy.Valid ⟨E, rho⟩ := hv
+  replace hx : ¬ Sy.Excuse ⟨E, rho⟩ := hx
+  replace hp : Sy.prog (shapeProgress (goldilocks S) V) K cap i (Sy.ready K gst ⟨E, rho⟩)
+      rho.horizon ⟨E, rho⟩ := by
+    rw [← shapeLeaders_progress]; exact hp
   have hg' : g = Out.confirmed := by
     rcases hcap with rfl | rfl <;> exact Option.some.inj hg.symm
   subst hg'
+  have hsync : (Sy.log ⟨E, rho⟩).PSync (Sy.pt ⟨E, rho⟩) gst :=
+    (Model.sysOf_delivers_iff _ _ _).2 hh.sync
   intro x t t' hsub hdt hTt hth v hv'
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
   have hTh : T ≤ rho.horizon := hTt.le.trans hth
@@ -89,8 +92,7 @@ theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumpt
       (Obligations.Growing.handoverQuery S A V hn hv hx hcap i hh hTh) h0 hb hp'
   have hnc := noCollRun_simTraceAt S rho hn (show rho.ExecutionValid from hv) hx
   -- the reset service through the horizon, from partial synchrony
-  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc
-    ((Model.sysOf_delivers_iff _ _ _).mp hh.1) hΔF
+  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc hh.sync hΔF
   -- the slot counts from `r'` through the horizon, from the sleepy budget from `ready`
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧
@@ -129,19 +131,20 @@ theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumpt
       (simTraceAt_goldilocksRun S rho hn hv)
       (fun _ ht _ => Obligations.Growing.mem_voteK_iff_selected S rho hn hv ht)
       (Obligations.Growing.voteK_nonempty S rho hn hv) hθ.ge
-      (by change 8 * E.ΔAC ≤ _; rw [hcD]; linarith)
-      hW.ge le_rfl (hh.committeeSleepyOn_from_ready hθ.le (by
-        rw [hW]; change 5 * E.ΔAC ≤ 6 * E.ΔAC; linarith)) hσr
+      (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; rw [hcD]; linarith)
+      hW.ge le_rfl (selected_eq (shapeLeaders_observes S) rho ▸
+        hh.committeeSleepyOn_from_ready hθ.le (by change 5 ≤ 6; decide)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hTh))
   -- the certificate facts: fewer than half faulty, and conviction below a third on held chains
   have hfail := Compose.Growing.SleepyKernel.faultyFail_of_two
     (simTraceAt_goldilocksRun S rho hn hv) hB.two
-  have hagree := (Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+  have hagree := (Obligations.Growing.chainConvictedBelow_at S rho hn hv hh.convicted
     rho.horizon).certsAgree (simTraceAt_goldilocksRun S rho hn hv)
   -- the payload bridge for the deadlines after `T`
+  change _ ∈ (Sy.trace ⟨E, rho⟩).readAt _ v t'
   rw [show Sy.trace ⟨E, rho⟩ = _ from ledgerTrace rho, Trace.map_eq]
   refine proposalLive_txLive_above (b := T + 1) hv (c₀ := contract_catchUp S A)
-    (by rw [Obligations.contract_catchUp_val]; norm_num) (psync_of_sys hh.1)
+    (by rw [Obligations.contract_catchUp_val]; norm_num) (psync_of_sys hsync)
     (gst_le_heal K rho cap i gst) ?_ x t t' hsub hdt hTt hth v hv'
   intro q hq hTq hqh hrq
   let Q : Obligations.Growing.ConfirmedQueryAt S A V :=

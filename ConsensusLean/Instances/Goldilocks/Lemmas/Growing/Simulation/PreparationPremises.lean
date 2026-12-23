@@ -57,6 +57,7 @@ theorem goldilocks_premises_at (hv : rho.ExecutionValid)
   obtain ⟨hps, hon, hslow, hcom, hq⟩ := hH
   rw [goldilocksRunMap_trace, goldilocksRunMap_honest] at hq
   let sp := S.params (Model.pubOf E) hn
+  have hslow' := (Model.sysOf_slowWithin_iff rho _ _).mp hslow
   have hΔ0 : 0 < E.ΔAC := E.ΔAC_pos
   have hb0 : 0 ≤ b := by linarith [le_max_right gst 0]
   have hR0 : (0 : Time) ≤ (R : Time) * E.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ0.le
@@ -89,8 +90,9 @@ theorem goldilocks_premises_at (hv : rho.ExecutionValid)
       noColl := hncr
       sync := by
         have hs := Obligations.Growing.healthy_preparation_service_at (S := S) ⟨E, rho⟩ hn hv hnc
-          hb hps (Obligations.Growing.signed_row_service_psync_at S rho hn hv hgap
-            (Obligations.slowDur_pos K E) ((Model.sysOf_slowWithin_iff _ _ _).mp hslow))
+          hps (Obligations.Growing.signed_row_service_psync_at S rho hn hv hgap
+            (Obligations.slowDur_pos K E) hb
+            (hslow'.reindex (f := id) (fun _ => le_rfl) (fun _ => rfl) hb))
           (fun _ v t h₁ h₂ h₃ => hon v t h₁ (h₂.trans hb) h₃)
           (add_pos_of_pos_of_nonneg (Obligations.slowDur_pos K E) hR0)
           (le_add_of_nonneg_left (Obligations.slowDur_pos K E).le)

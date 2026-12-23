@@ -1,26 +1,42 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Continuation
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Realizable
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Live
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
+import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
+import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Live
+import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
+import ConsensusLean.Lemmas.Model.Handover
+import ConsensusLean.Lemmas.Model.HandoverOccurs
+import Mathlib.Tactic.NormNum
 
 public section
 
-/-! # Goldilocks continuation after healing (entry module)
+/-! # Goldilocks continues after healing
 
-`goldilocks_continues`: the side property `GoldilocksContinues`, continuation after healing under
-corruption growth. Its three fields are `continued_safe_growing` (module `Safe`),
-`continued_live_growing` (module `Live`) and `continues_realizable` (module `Realizable`); the
-first two from Goldilocks correctness, discharged by `goldilocks_system_correct`. -/
+The guarantees are proved on the compiled shape (`handover_readySafe` in `Safe`, `handover_txLive`
+in `Live`) and move to `goldilocksFamily` along `iff_compiled`. -/
 
 namespace Consensus.Goldilocks
 
-/-- **Goldilocks continues after healing under corruption growth.** -/
-theorem goldilocks_continues : GoldilocksContinues := fun S hS A V _ _ =>
-  have : S.Stock := ⟨hS⟩
-  ⟨continued_safe_growing Growing.goldilocks_system_correct S A V,
-    continued_live_growing Growing.goldilocks_system_correct S A V, continues_realizable S A V⟩
+open AsChainShape Shape
+
+/-- **Goldilocks continues after healing.** -/
+theorem goldilocks_continues : GoldilocksContinues := fun S hq A =>
+  have : S.Stock := ⟨hq⟩
+  (iff_compiled S fun _ L => Continues L (goldilocksAdvert A)).2
+    (.of_healthy ((iff_compiled S fun _ L => HealthyCorrect L (goldilocksAdvert A)).1
+      ((Growing.goldilocks_correct.2 S hq).2 A).2.2) (handover_readySafe S A) (handover_txLive S A))
+
+/-- **The hand-over regime of Goldilocks occurs** (`HandoverOccurs.of_causal`): a slot has one
+leader, the vote binding names one kind of committee, and slashing protection never fires. -/
+theorem goldilocks_handover_occurs : GoldilocksHandoverOccurs := fun S A V _ _ _ hn =>
+  .of_causal ⟨rfl, rfl, rfl⟩ (by change (0 : ℚ) < 1 / 3; norm_num) (fun _ _ => rfl)
+    (fun pub => (S.vote.participationKind.map (S.vote.kindSel pub)).getD (.fixed .univ))
+    (fun pub t => by
+      change ((S.vote.participationKind.map _).map _).getD _ = _
+      cases S.vote.participationKind <;> rfl)
+    ((iff_compiled S fun F _ => ∀ {E : Env V} (rho : Model.Run F E), rho.ExecutionValid →
+        rho.Causal → ∀ x, ¬ rho.Slashable rho.Observed x).2
+      fun rho hv hc => rho.not_slashable_of_causal hc (Simulation.guardIdle S rho hv)) hn
 
 end Consensus.Goldilocks
 

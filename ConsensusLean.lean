@@ -104,6 +104,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Convicted
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.CutRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Opening
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Reads
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Regime
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Assembly
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
@@ -566,6 +572,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.System
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -586,6 +593,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.RegularFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.SleepyBeacon
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
@@ -882,7 +890,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Sync
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.ConvictedRun
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Handover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.HeldViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Invariant
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Live
@@ -1523,7 +1530,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Params
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
@@ -1585,11 +1591,9 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Split
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Endpoint
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Live
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.LiveAfter
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Realizable
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
@@ -1651,6 +1655,8 @@ public import ConsensusLean.Lemmas.Model.Causal
 public import ConsensusLean.Lemmas.Model.Constant
 public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.DutyFold
+public import ConsensusLean.Lemmas.Model.Handover
+public import ConsensusLean.Lemmas.Model.HandoverOccurs
 public import ConsensusLean.Lemmas.Model.Invented
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
@@ -1678,6 +1684,7 @@ public import ConsensusLean.Lemmas.Shape.Trace
 public import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Main
 public import ConsensusLean.Milestones.Active
+public import ConsensusLean.Milestones.Continuation
 public import ConsensusLean.Milestones.CorrectProtocol
 public import ConsensusLean.Milestones.Guard
 public import ConsensusLean.Milestones.Leaders
@@ -1742,6 +1749,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame

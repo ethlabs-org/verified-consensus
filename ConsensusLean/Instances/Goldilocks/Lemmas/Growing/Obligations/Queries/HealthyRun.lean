@@ -23,8 +23,9 @@ structure HealthyRun (K : Contract ProgressReq) (run : (Sys (goldilocks S) V).Ru
     (hn : 1 ≤ Fintype.card V) (g b : Time) : Prop where
   sync : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) g
   awake : ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t → run.1.awake v t = true
-  slow : ((Sys (goldilocks S) V).log run).SlowWithin ((Sys (goldilocks S) V).pt run)
-    ((K.params.slowDelay : Time) * run.1.ΔAC) g
+  slow : ((Sys (goldilocks S) V).log run).Arrives ((Sys (goldilocks S) V).pt run)
+    ((Sys (goldilocks S) V).log run).slow
+    (fun a => max a g + (K.params.slowDelay : Time) * run.1.ΔAC - 1) b
   committee : ((Sys (goldilocks S) V).pt run).CommitteeHealthyOn
     ((shapeProgress (goldilocks S) V).toExternal.selected ((Sys (goldilocks S) V).pt run).env
       ((shapeProgress (goldilocks S) V).toExternal.ext run)) K.params.βK (max g 0) b

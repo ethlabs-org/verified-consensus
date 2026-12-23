@@ -872,17 +872,10 @@ allow = ["Instances.Goldilocks.Milestones.Spec.Run", "ProtocolBlocks.Milestones.
 about = "AC-parametric run vocabulary and contracts, with no concrete run or proof imports"
 
 [[layer]]
-name = "Instances.Goldilocks.Milestones.Spec.Continuation"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation"]
-expose = true
-allow = ["Milestones"]
-about = "untrusted milestone layer: the generic continuation side property (Handover, ConvictedBelow, Continues)"
-
-[[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.Continuation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Continuation"]
 expose = true
-allow = ["Instances.Goldilocks.Milestones.Statements.Obligations", "Instances.Goldilocks.Milestones.Spec.Continuation"]
+allow = ["Instances.Goldilocks.Statements", "Milestones"]
 about = "untrusted milestone layer: the Goldilocks continuation side property (not part of correctness)"
 
 [[layer]]
@@ -986,6 +979,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
 allow = ["ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FGStore",
          "ProtocolBlocks.Lemmas.FGAccountable"]
@@ -1379,6 +1373,19 @@ allow = ["Proofs.RegimesRealizable", "Instances.EpbsGoldilocks.Lemmas.Adequate",
 about = "ePBS rows that hold on every valid run, for every quorum rule"
 
 [[layer]]
+name = "Instances.EpbsGoldilocks.Lemmas.Continuation"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation"]
+allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
+about = "ePBS runs that heal and then hand over to a sleepy regime: the facts at the opening, from the run cut short at the hand-over"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.Continuation"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation"]
+allow = ["Instances.EpbsGoldilocks.Lemmas.Continuation", "Instances.EpbsGoldilocks.Proofs.Correct",
+         "Instances.EpbsGoldilocks.Proofs.LocalReadPoint"]
+about = "ePBS continuation after healing (the side property EpbsContinues, not part of correctness)"
+
+[[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Always"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always"]
 allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
@@ -1476,6 +1483,7 @@ name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
 allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.Goldilocks.Main",
+         "Instances.EpbsGoldilocks.Proofs.Continuation",
          "Instances.Goldilocks.Proofs.Growing.AC", "Instances.Goldilocks.Proofs.Growing.Compose",
          "Instances.Goldilocks.Proofs.Growing.Continuation",
          "Instances.Goldilocks.Proofs.Growing.SleepyGrowth", "Instances.Goldilocks.Proofs.DynastyRule",
