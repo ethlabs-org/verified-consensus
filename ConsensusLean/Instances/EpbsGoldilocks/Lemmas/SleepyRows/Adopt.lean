@@ -4,25 +4,17 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCar
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadMajority
@@ -30,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # A later regular update adopts a held proposal
 
@@ -43,9 +36,8 @@ with the proposal: before the proposal slot's update directly (`pivot_event`, in
 `proposal_compatible_origins_at`, `Service/Held.lean`), later through an event above the
 proposal. So `F` is comparable with the proposal; when the proposal is at or below `F`, `F`
 covers it. Otherwise:
-* the update reads a strict honest majority above the proposal (`reader_batch`, stock
-  `proposal_majority_at_update_from`, `Service/Adopt.lean:101`), so its result is above it
-  (`AC.regular_result_above`);
+* the update reads a strict honest majority above the proposal, so its result is above it
+  (`ReadyUpdate.confirms_above`, stock `update_confirms_extended_from`);
 * the result is an event and is not vetoed (`regular_not_vetoed`, stock
   `result_not_vetoed_at`, `Service/Adopt.lean:180`), so it is recorded (`tick_regular`);
 * in the proposal's own slot every honest HEAD extends it (`pivot_heads`, stock
@@ -296,18 +288,11 @@ theorem pivot_heads (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
   exact h2
 
 /-- **Some honest HEAD of a slot is recorded** when its update is before the horizon: a
-committee member ready at the HEAD duty (`committee_bound`) casts one (`ready_seat_casts`). -/
+committee member ready at the HEAD duty casts one (`honest_vote_exists`). -/
 theorem honest_head_exists (hrun : RunSleepy r) (y : V) {s : Nat}
     (hd : updateTime r s ≤ r.2.horizon) :
     ∃ (a : HeadVote (Fintype.card V)) (j : Nat), EmittedAt r a j ∧ a.slot = s := by
-  classical
-  have hΔ := r.1.ΔAC_pos
-  have hc := committee_bound hrun y s hd
-  obtain ⟨v, hv'⟩ := Finset.card_pos.mp (lt_of_le_of_lt (Nat.zero_le _) hc)
-  obtain ⟨hvK, hrd, -⟩ := Finset.mem_filter.mp hv'
-  obtain ⟨k', hk', rfl⟩ := Finset.mem_map.mp hvK
-  obtain ⟨a, j, hE, -, ham⟩ := ready_seat_casts r hrun.clean.1 hk' hrd
-    (le_trans (by unfold updateTime; linarith) hd)
+  obtain ⟨a, j, hE, ham, -⟩ := honest_vote_exists hrun y hd
   exact ⟨a, j, hE, ham⟩
 
 /-- **The label of a confirmation event is at most its slot**, on the unfolded body of
@@ -531,33 +516,29 @@ theorem update_adopts_of_heads
     (hheads : HeadsAbove r m b) :
     (∃ p c, SlottedConfirmation r y k p m c ∧ RunExtends r b c) ∧
       RunExtends r b (Reads.atCut r y (k + 1)).node.ac.latestConfirmed := by
-  have hv := hrun.clean.1
-  obtain ⟨x, H, hx, hbx, hVotes, hMaj⟩ :=
-    reader_batch hrun hsvc hk hy hdu hud hjoin hb hFb
-      fun a ha ham => by
-        obtain ⟨j, hE⟩ := honestHead_iff.mp ha
-        exact hheads a j hE ham
-  obtain ⟨hT, hR, -, -, -⟩ := Family.frame_wellFormed_atCut r y k
-  obtain ⟨c, hc, hxc⟩ := AC.regular_result_above hT hR hx H hVotes hMaj
-  obtain ⟨⟨p, hp⟩, hrec⟩ := tick_regular r hv hk hjoin hc
-  -- the frame of the pre-tick state holds only honest blocks
-  have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
-  have hyk : r.2.point.HonestAt y (evtTime r k) := by
-    rw [time_of_tick hk]
-    exact fun hf => hy.2.2.1 (r.2.faultyAt_mono hdu hf)
-  have hcut : HonestCut r y k := by
-    refine ⟨hkl.le, fun hf => hyk (r.2.faultyAt_mono ?_ hf)⟩
-    have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    exact hl.cutTime_mono k (k + 1) (Nat.le_succ k) hkl
-  have hhon := frame_honest hv hcut
-  have hxcR : RunExtends r x c := by
-    obtain ⟨X, hX, -⟩ := hx
-    exact ⟨X, hhon X hX, extends_mono (Ψ := ⟨HonestBlocks r, X, ∅⟩) hhon hxc⟩
-  have hbc := RunExtends.trans hbx hxcR
-  refine ⟨⟨p, c, hp, hbc⟩, RunExtends.trans hbc (hrec ?_)⟩
-  have hcΦ := root_of_extends (by obtain ⟨X, hX, -, hXr, -⟩ := hx; exact ⟨X, hX, hXr⟩) hxc
-  have := regular_not_vetoed r hsafe hrun hsvc hfr hyk hp hcΦ
-  rwa [time_of_tick hk] at this
+  have U : ReadyUpdate r y k m u := ⟨hrun, hsvc, hk, hy, hdu, hud, hjoin⟩
+  have hF := fun a j hE ham => hFb.trans (hheads a j hE ham)
+  have hhon := frame_honest hrun.clean.1 U.cut
+  obtain ⟨-, -, hFm, -, -⟩ := Family.frame_wellFormed_atCut r y k
+  -- the frame holds `b`'s block, since it holds an honest target above it
+  obtain ⟨B, hB, hBr⟩ : ∃ B ∈ U.frame.tree, B.root = b.root := by
+    obtain ⟨a, j, hE, ham, hv⟩ := honest_vote_exists hrun y (hdu.trans hy.2.1)
+    obtain ⟨_, ⟨Z, hZ, rfl⟩, hZr⟩ := U.rooted (U.vote_arrives hE ham hv (hF a j hE ham))
+    obtain ⟨-, X⟩ := extends_store_of_run hrun.clean U.cut ⟨eraseBlock Z,
+      by rw [storeFrame_tree]; exact ⟨Z, hZ.1, rfl⟩, hZr⟩ (hheads a j hE ham)
+    exact (extends_frame_of_store hrun.clean U.cut ⟨_, hFm, rfl⟩
+      (extends_store_of_run hrun.clean U.cut X hFb).1).2
+  have hBF : U.frame.Anc U.frame.F B := by
+    obtain ⟨C, ⟨hC, hFC⟩, rfl⟩ := hB
+    exact anc_erase (Φ := (Reads.atCut r y k).node.fg.toFrame) (Goldilocks.Anc.restrict .refl hFC)
+  obtain ⟨c, hc, hbc⟩ := U.confirms_above hF ⟨B, hB, hBF, hBr, Or.inl hb⟩ fun a j hE ham ha =>
+    extends_frame_of_run hrun.clean U.cut ⟨B, hB, hBr⟩ (U.rooted ha) (hheads a j hE ham)
+  have hbc' : RunExtends r b c :=
+    ⟨B, hhon B hB, extends_mono (Ψ := ⟨HonestBlocks r, B, ∅⟩) hhon hbc⟩
+  obtain ⟨⟨p, hp⟩, hrec⟩ := tick_regular r hrun.clean.1 hk hjoin hc
+  refine ⟨⟨p, c, hp, hbc'⟩, hbc'.trans (hrec ?_)⟩
+  rw [← U.time_eq]
+  exact regular_not_vetoed r hsafe hrun hsvc hfr U.honest hp (root_of_extends ⟨B, hB, hBr⟩ hbc)
 
 /-- **The update tick of a slot at or after the proposal's slot adopts it.** The reader is
 ready at `u`, at most four delays after its update tick at `t_m + 6Δ`. -/
