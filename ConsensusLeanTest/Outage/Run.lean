@@ -16,7 +16,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 The outage runs of `Occurs` deliver every message at the next time, so they do not show that the
 outage conditions allow a real outage. The runs here do.
 
-**What the theorems say** (`LateOutage`), for Goldilocks, at every message delay above
+**What the theorems say** (`LateOutage`), for Goldilocks and for ePBS, at every message delay above
 1 and with the outage as late as wished:
 
 * The outage lasts as long as the protocol allows. Until it is over, no node sees anything that
@@ -28,7 +28,7 @@ outage conditions allow a real outage. The runs here do.
   the latency before that read (`fresh`).
 * At `k ≥ 5` the outage is noticed (`Noticed`): on the same run without the outage, another node
   reads a new transaction as available that it does not read here. `k` is the lock window of the
-  protocol, in slots (`Setup.k`).
+  protocol, in slots: `Setup.k` for Goldilocks and `EpbsParams.k` for ePBS.
 
 **What they do not say:**
 
