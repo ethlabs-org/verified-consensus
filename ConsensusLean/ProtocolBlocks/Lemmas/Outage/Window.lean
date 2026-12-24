@@ -2,9 +2,7 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Growing/Outage/Window.lean`
--/
+/-! # The outage window and its slot labels -/
 
 public section
 

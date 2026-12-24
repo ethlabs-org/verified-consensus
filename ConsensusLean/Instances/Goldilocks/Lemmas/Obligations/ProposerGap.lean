@@ -44,19 +44,6 @@ variable {V : Type} [Fintype V] {p : EnvPoint V} {key : Fin (Fintype.card V) ≃
   {sel : Slot → Finset (Fin (Fintype.card V))} {G : TimeGrid} {ρ : Recurrence}
   {c start stop : Time}
 
-/-- **The duty gap of a recurrence.** With offset `0` in the pattern, every slot window
-`[a, a + gap)` inside `[s₀, N]` has a slot whose selected keys are honest and ready, when
-`max start 0 + slotLen ≤ slotTime s₀` and the pattern of slot `N` ends by `stop` and by the
-horizon. -/
-theorem recurrence_gap (h : PatternRecurrence p key sel G ρ c start stop)
-    (h0 : 0 ∈ ρ.pattern.offsets) {s₀ N : Nat}
-    (hs : max start 0 + G.slotLen ≤ G.slotTime s₀)
-    (hstop : G.slotTime N + (ρ.pattern.span : Time) * G.slotLen ≤ stop)
-    (hhor : G.slotTime N + (ρ.pattern.span : Time) * G.slotLen ≤ p.horizon) :
-    ∀ a, s₀ ≤ a → a + (ρ.gap : Nat) ≤ N + 1 → ∃ x, a ≤ x ∧ x < a + (ρ.gap : Nat) ∧
-      HonestReadyIn p key sel x c (G.slotTime x) (ρ.hold * p.env.ΔAC) := by
-  exact Consensus.ProtocolBlocks.recurrence_gap h h0 hs hstop hhor
-
 end Gap
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]

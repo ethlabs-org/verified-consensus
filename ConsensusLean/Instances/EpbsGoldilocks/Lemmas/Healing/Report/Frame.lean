@@ -574,7 +574,7 @@ private theorem close_floor_or_higher_report {g : Time} (hh : RunHealthy r g)
   have hlt' : ((fgBeforeCall r y i p).σ X.root).hF < a.h := by
     rcases ((Store.accepted_tree _ _ _ _ hr).2.2.2 C hC).cases_tail with rfl | ⟨D, -, hDC⟩
     · cases ha
-    obtain ⟨_, _, _, hstep⟩ := ProtocolBlocks.step_σ hr hC hDC.2.2
+    obtain ⟨_, _, _, hstep⟩ := Store.Reachable.step_σ hr hC hDC.2.2
     exact (((FG.FGParams.stateTransition_eq_some _).mp hstep).1.2 a ha).1.2
       (((fgBeforeCall r y i p).σ X.root).hF, (fgBeforeCall r y i p).F.root) (by simp [hfin])
   obtain ⟨k, hk, hs, hx, hcmp⟩ := hrow (by omega)

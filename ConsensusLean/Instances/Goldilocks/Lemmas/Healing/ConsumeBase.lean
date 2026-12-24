@@ -1,7 +1,14 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Service
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote

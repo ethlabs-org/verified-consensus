@@ -130,7 +130,7 @@ theorem high_toFG_fast_at {ini}
     have hmono := Healing.hmax_mono hrun'.toLocalRun hzz hkj
     simp only at hmono
     rw [hst _ hk1d, hst _ hjd] at hmono
-    have hσ := Store.σ_eq_of_mem (hreach _ hk1d) (hreach r hrd) hinj
+    have hσ := ProtocolBlocks.σ_eq_of_mem (hreach _ hk1d) (hreach r hrd) hinj
       (fun B hB => ⟨z, hzz, k + 1, by rw [hst _ hk1d]; exact hB⟩)
       (fun B hB => ⟨z, hzz, r, by rw [hst r hrd]; exact hB⟩) hCk hCt
     have := (hge C hCk).trans (hmono.trans hHZ)

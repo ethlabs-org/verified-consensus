@@ -3,9 +3,9 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `FGStore/HeldChains.lean`
--/
+/-! # The chain of a held block
+
+A held block has a chain from genesis whose blocks are all held (`held_chain`). -/
 
 public section
 

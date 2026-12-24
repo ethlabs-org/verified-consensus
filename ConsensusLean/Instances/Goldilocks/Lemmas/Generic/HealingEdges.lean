@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.T
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
@@ -211,19 +212,6 @@ private theorem grid_span {P : Params} (hgrid : ∀ s : Nat, P.slotTime s = (s :
   push_cast
   ring
 
-/-- On the four-delay grid `t_s = s · 4Δ`, the timeout inequality at every slot is the numerical
-bound `6Δ + ΔF ≤ 4Δ · δt`. -/
-theorem timeout_grid_equation {P : Params} (ΔF : Time)
-    (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ)) :
-    (∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt)) ↔
-      6 * P.Δ + ΔF ≤ 4 * P.Δ * (P.δt : Time) := by
-  exact Consensus.ProtocolBlocks.timeout_grid_equation ΔF hgrid
-
-/-- On the four-delay grid every slot is `4Δ` long. -/
-theorem slotLen_of_grid {P : Params} (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ)) :
-    ∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1) := by
-  exact Consensus.ProtocolBlocks.slotLen_of_grid hgrid
-
 section Edges
 
 variable {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {runs : ACRun A sg}
@@ -285,7 +273,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
     by_contra h1
     have h := hsp 0
     have := hmono (show 0 + P.δt ≤ 0 + 1 by omega)
-    rw [shiftDelay_eq_add] at h
+    rw [ProtocolBlocks.shiftDelay_eq_add] at h
     have : 0 ≤ (O.reportDelay : Time) * P.Δ := by positivity
     linarith
   induction r with
@@ -300,12 +288,13 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
       Nat.succ_mul r _
     have htime := P.slotTime_strictMono (show u + 1 < u + (r + 1) * (P.δt + Gp - 1) + 1 by omega)
     have hstrict : shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) < T := by
-      rw [shiftDelay_eq_add] at hT ⊢
+      rw [ProtocolBlocks.shiftDelay_eq_add] at hT ⊢
       linarith
     by_cases hh : HZ tr H g + 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h
     · obtain ⟨a, ha, hat⟩ := reset_of_high_proposal_within_of_healing O hβ hframe hrun hP hlat
-        hm hwarm (by omega) hmb (by rw [shiftDelay_eq_add] at hTD ⊢; linarith) hz hdes hB hBs hh
-      exact ⟨a, ha, by rw [shiftDelay_eq_add] at hat ⊢; linarith⟩
+        hm hwarm (by omega) hmb (by rw [ProtocolBlocks.shiftDelay_eq_add] at hTD ⊢; linarith) hz
+        hdes hB hBs hh
+      exact ⟨a, ha, by rw [ProtocolBlocks.shiftDelay_eq_add] at hat ⊢; linarith⟩
     obtain ⟨x, hxl, hxr, hpx, kX, X, hX, hXs⟩ := hgp (u + P.δt) (by omega) (by omega)
     have htX : tr.time kX = P.slotTime x := by rw [hX.2.2, hXs]
     have hpx0 : proposer x ∈ H (tr.time kX) := hrl.antitone (by rw [htX]; linarith) hpx
@@ -325,7 +314,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
           (P.slotTime (x + r * (P.δt + Gp - 1) + 1) + 2 * P.Δ) ≤
         shiftDelay P O.reportDelay
           (P.slotTime (u + (r + 1) * (P.δt + Gp - 1) + 1) + 2 * P.Δ) :=
-      shiftDelay_le _ (by linarith [hmono hnext])
+      ProtocolBlocks.shiftDelay_le _ (by linarith [hmono hnext])
     obtain ⟨a, ha, hat⟩ := ih (u := x) (by omega) (by omega) (hnext.trans hN)
       (hsx.trans hT) (by linarith) hpx rfl hX hXs (by omega)
     exact ⟨a, ha, by linarith⟩
@@ -369,18 +358,18 @@ theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
       hBjhj ▸ ProtocolBlocks.hj_lt_h hRx hBj, he ▸ hEB⟩
   apply frameKey_lag_with hmax hjust ?_
     (Store.cache_invariants _ _ _ _ hRz).2.2.2.2.1
-    (Healing.Store.hj_lt_hmax_of_reachable hRz)
+    (ProtocolBlocks.hj_lt_hmax_of_reachable hRz)
     (fun _ hBz hBx => σ_eq_honest_at_from h hnc hm0 hzle hz hi0 hxle hx hBz hBx)
     (fun _ _ hBC hC => h.held_anc_at hnc hm0 hzle hz (hBC.mono subx) hC)
     (fun _ hB hh => held_of_relay_le_at_from h hnc hsvc hcatch hi0 hx hz
       (hf.mono (max_le (him.trans hmb) hmb)) hB hh hxle hcall
       hcm) ?_ ((Healing.jMax_iff _).mp (Healing.jMax_of_reachable hRz))
-  · rcases Store.J_self_entry hRx with ⟨he, hh⟩ | he
+  · rcases ProtocolBlocks.J_self_entry hRx with ⟨he, hh⟩ | he
     · exact Or.inl ⟨congrArg (·.root) he, hh⟩
     · exact Or.inr he.1
   · intro hlt
     exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hRz hRx hcoh subz subx
-      (hf.agreeWith ⟨_, hm0, hmb, hzle, hz, Healing.Store.genesis_mem hRz⟩
+      (hf.agreeWith ⟨_, hm0, hmb, hzle, hz, ProtocolBlocks.genesis_mem hRz⟩
         ⟨_, hi0, him.trans hmb, hxle, hx, hJx⟩) hJx hlt
 
 /-- A milestone key that is constant over the cuts of `[lo, hi]` of nodes honest at them gives a
@@ -409,9 +398,9 @@ theorem frameWindow_of_frameKey_eq_obs_from {proposer : Nat → Fin P.n}
         (fun _ hX => ⟨z, m, tr.time m, h.time_nonneg m, hle m, hz, hX⟩)
         (hf.agreeWith
           ⟨_, h.time_nonneg i, hi.trans hhi, hle i, hy,
-            Healing.Store.genesis_mem (h.reachable_at (h.time_nonneg i) (hle i) hy)⟩
+            ProtocolBlocks.genesis_mem (h.reachable_at (h.time_nonneg i) (hle i) hy)⟩
           ⟨_, h.time_nonneg m, hm.trans hhi, hle m, hz,
-            Healing.Store.genesis_mem (h.reachable_at (h.time_nonneg m) (hle m) hz)⟩)
+            ProtocolBlocks.genesis_mem (h.reachable_at (h.time_nonneg m) (hle m) hz)⟩)
         he)
   exact ⟨M, isTop, J, ⟨h1, h2, h3⟩⟩
 
@@ -587,7 +576,7 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     nlinarith only [halign]
   have hmono := P.slotTime_strictMono.monotone
   have hmb : shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b := by
-    rw [shiftDelay_eq_add]; linarith
+    rw [ProtocolBlocks.shiftDelay_eq_add]; linarith
   have hgpN : ProposalGap tr H' proposer Gp s₀ N := by
     intro c hc hcN
     obtain ⟨x, hxl, hxr, hx, hQ⟩ := hgp s₀ N (by linarith) (by linarith) c hc hcN
@@ -606,15 +595,15 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
   have hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt) := by
     intro s
-    simp only [shiftDelay_eq_add, grid_span hgrid s, Nat.cast_one, mul_one]
+    simp only [ProtocolBlocks.shiftDelay_eq_add, grid_span hgrid s, Nat.cast_one, mul_one]
     linarith
   have hend' : shiftDelay P O.reportDelay
       (P.slotTime (u + rr * (P.δt + Gp - 1) + 1) + 2 * P.Δ) ≤
       P.slotTime N + 2 * P.Δ + (O.reportDelay : Time) * P.Δ := by
-    rw [shiftDelay_eq_add]
+    rw [ProtocolBlocks.shiftDelay_eq_add]
     linarith [hmono huN]
   obtain ⟨a', ha', hat⟩ := rise_reset_rounds_within_of O hβ
-    (hwin.mono hslo (by rw [shiftDelay_eq_add]; linarith)) hrun' hP hlat' hsp
+    (hwin.mono hslo (by rw [ProtocolBlocks.shiftDelay_eq_add]; linarith)) hrun' hP hlat' hsp
     (by linarith) (O.follow_le hrun' hP) hG hgpN hmb hb hna rr (by omega) hul huN
     (by linarith) (by linarith) hpu rfl hB hBs hrise
   have hab : a' ≤ B := by linarith

@@ -2,9 +2,11 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `FGStore/ChainRows.lean`
--/
+/-! # A progress quorum on a held chain ends the height
+
+An attestation for the entry of a height, once on a chain, stays counted while the height lasts. So
+a mature block enters the next height if a quorum has such attestations in it or below it
+(`cross_of_rows`). -/
 
 public section
 

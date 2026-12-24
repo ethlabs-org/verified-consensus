@@ -3,9 +3,17 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometr
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Client
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 
 public section
 
@@ -28,21 +36,21 @@ theorem stock_geometry {sp : ACParams} {proposer : Nat → Fin sp.n}
   refine ⟨fun y i t ht _ hi hy B W ha => ⟨Healing.h_le_of_store_anc (reach ht hi hy) ha,
       Healing.Th_eq_of_anc (reach ht hi hy) ha⟩, fun y i t ht _ hi hy B hb => ?_,
     fun y i t ht _ hi hy => ?_, fun y i t ht _ hi hy => ?_,
-    fun y i t ht _ hi hy => Healing.Store.hj_lt_hmax_of_reachable (reach ht hi hy),
-    fun y i t ht _ hi hy => Store.J_self_entry (reach ht hi hy),
+    fun y i t ht _ hi hy => ProtocolBlocks.hj_lt_hmax_of_reachable (reach ht hi hy),
+    fun y i t ht _ hi hy => ProtocolBlocks.J_self_entry (reach ht hi hy),
     fun y i t ht _ hi hy => Store.entry_state_of_source _ _ _ _ (reach ht hi hy),
     fun y i t ht _ hi hy C hc h h1 hle => Store.entry_at_height _ _ (reach ht hi hy) hc h1 hle,
     fun y i t ht _ hi hy B W ha hw =>
       Goldilocks.Growing.LocalRun.held_anc_at hl hnc ht hi hy ha hw,
     fun y i t z k u ht _ hi hy hu _ hk hz B hb hc =>
-      Healing.Store.σ_eq_of_mem (reach ht hi hy) (reach hu hk hz)
+      ProtocolBlocks.σ_eq_of_mem (reach ht hi hy) (reach hu hk hz)
         (honest_blocks_coherent hrun hnc).1 (fun _ h => ⟨y, i, t, ht, hi, hy, h⟩)
         (fun _ h => ⟨z, k, u, hu, hk, hz, h⟩) hb hc,
     fun y i t ht _ hi hy k => Goldilocks.Growing.LocalRun.tree_mono_at hl ht hi hy,
     fun y i t ht _ hi hy k hki =>
       Goldilocks.Growing.LocalRun.finalized_mono_on_prefix hl ht hy hki hi,
     fun y i t ht _ hi hy => Store.frame_realization _ _ _ _ (reach ht hi hy),
-    fun y i t ht _ hi hy W hw => Healing.Store.pending_justified (reach ht hi hy) hw,
+    fun y i t ht _ hi hy W hw => ProtocolBlocks.pending_justified (reach ht hi hy) hw,
     fun y i t ht _ hi hy k => Goldilocks.Growing.LocalRun.hj_mono_at hl ht hi hy,
     fun y i t ht _ hi hy => Goldilocks.Growing.LocalRun.jmax_at hl ht hi hy,
     fun y i t ht _ hi hy D => Store.J_entry_hj _ _ (reach ht hi hy)⟩
@@ -61,10 +69,10 @@ theorem stock_geometry {sp : ACParams} {proposer : Nat → Fin sp.n}
         exact congrArg FG.ChainState.F hr.σ_genesis
       · exact (congrArg FG.ChainState.hF hr.σ_genesis) ▸ Nat.zero_le _
     refine ⟨B, hb, hbf, ?_⟩
-    rcases Healing.Store.fin_pair_self_entry hr hb with ⟨_, he⟩ | ⟨E, he, her, heh, _⟩
+    rcases ProtocolBlocks.fin_pair_self_entry hr hb with ⟨_, he⟩ | ⟨E, he, her, heh, _⟩
     · exact he ▸ Nat.zero_le _
     obtain rfl : E = (tr.state y i).fg.F := hcoh.1 he hf (her.trans hbf)
-    rcases Store.J_self_entry hr with ⟨hg, _⟩ | ⟨hheight, _⟩
+    rcases ProtocolBlocks.J_self_entry hr with ⟨hg, _⟩ | ⟨hheight, _⟩
     · exact (hfg ((Anc.antisymm hcoh hfj (hg ▸ hgen _ hf)).trans hg)).elim
     · exact heh ▸ (Healing.h_le_of_store_anc hr hfj).trans_eq hheight
 
