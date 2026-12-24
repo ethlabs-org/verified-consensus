@@ -112,9 +112,10 @@ theorem epbs_lateOutage :
       (5 ≤ ep.k → Noticed (epbsLeaders ep) (epbsAdvert ep) rho b₀ b₁) := by
   have : ep.Stock := ⟨hq⟩
   have h5 := Correct.room_population (ep := ep) hr
-  obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h⟩ := exists_lateOutage admissible hr (by omega)
-    Correct.sleepyCorrect leadersSend readsLeaders canLead hΔ k
-  exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h, fun hk => h.noticed (budget_covers hk)⟩
+  obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h, -, h'⟩ := exists_lateOutage admissible hr (by omega) [1]
+    (Correct.sleepyCorrect.liveOn V [1]) leadersSend readsLeaders canLead hΔ k
+  exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h,
+    fun hk => h' (List.mem_singleton_self 1) (budget_covers hk)⟩
 
 /-- **The same with growing faults**: the reader `u` is compromised at `κ`, after it read the
 transaction, and another node is ready after both that and the recovery point. -/
@@ -126,8 +127,10 @@ theorem epbs_lateOutage_growth :
         rho.point.Ready (delays rho (epbsAdvert ep).params.catchUp) w t := by
   have : ep.Stock := ⟨hq⟩
   have h5 := Correct.room_population (ep := ep) hr
-  exact exists_lateOutage_growth admissible hr (by omega) Correct.sleepyCorrect leadersSend
-    readsLeaders canLead hΔ k
+  obtain ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, -, hw⟩ :=
+    exists_lateOutage_growth admissible hr (by omega) [1] (Correct.sleepyCorrect.liveOn V [1])
+      leadersSend readsLeaders canLead hΔ k
+  exact ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, hw⟩
 
 end Consensus.EpbsGoldilocks
 end

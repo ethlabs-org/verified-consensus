@@ -173,6 +173,7 @@ public import ConsensusLeanTest.MilestoneAxioms
 public import ConsensusLeanTest.Model.Basic
 public import ConsensusLeanTest.Model.Growth
 public import ConsensusLeanTest.Model.Lift
+public import ConsensusLeanTest.Outage.Dynasty
 public import ConsensusLeanTest.Outage.Epbs
 public import ConsensusLeanTest.Outage.Goldilocks
 public import ConsensusLeanTest.Outage.Network
