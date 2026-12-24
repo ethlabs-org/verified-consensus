@@ -572,19 +572,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   - *The pool is in admission order.* An own attestation enters the pool at its release, after attestations of
     other validators admitted meanwhile, so the pool order can differ from signing order and from publication
     order. Nothing reads the pool order beyond `proposal_attestations` keeping it.
-  - *`R = 0` is a relation, not an equality.* With the schedule that always releases nothing is ever held, and a
-    tick admits to the pool only the attestation its FG update signs (`admitsAt_tick_of_release`, `⊆`), exactly
-    that attestation when it is new to the pool (`admitsAt_tick_of_release_eq`, `=`; for a tick whose group signs
-    `a`, `admitsAt_tick_of_signing`). On a valid run the condition always holds: an own attestation enters the
-    pool at its release, so one in a node's pool was signed by the node earlier (`pool_own_signAt`), and a node signs
-    an attestation once, so the attestation a tick actually signs is not yet in its pool (`fgSigned_not_mem_pool`).
-    A tick therefore admits exactly the attestation its FG update signs, with no filter on the pool
-    (`admitsAt_tick_of_release_signed`). In the canonical trace that admission is its own
-    `.attestation` group right after the tick group of the same engine event (`pool_release_zero_relation_tick`),
-    and a tick that signs nothing new has only its tick group (`pool_release_zero_relation_tick_none`). So the run
-    at `R = 0` relates to the run without a release schedule by this placement of the own admission; it is not the
-    same run.
-    The lemmas cited in this bullet were unused and are deleted; the relation is no longer stated in Lean.
+  - *`R = 0` is a relation, not an equality.* With the schedule that always releases, nothing is ever held, and a tick
+    admits to the pool exactly the attestation that its FG update signs. In the canonical trace that admission is its own
+    `.attestation` group right after the tick group. So the run at `R = 0` relates to a run without a release schedule by
+    this placement of the own admission; it is not the same run. Lean does not state this relation.
   - *Own publications are exempt from the cross-validator phase order.* The three phase-order clauses
     (`Node.LocalRun.phase_order`, `Growing.LocalRun.phase_order`, `RunOrder.phase`) order two groups of one time
     by phase unless the earlier one is another node's own publication (`RunTrace.OwnPublicationAt`). So the trace
@@ -695,8 +686,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   survives a voter's `unlock`: `opponents` counts only support votes whose heads are in the frame's tree.
   A voter whose `Σ.F` is below the proposer's can count more opponents against the same votes.
   `unlockTarget_frame_dependent` (`ConsensusLeanTest/Goldilocks/AC/UnlockFrame`) demonstrates this at the
-  lock-code level, not in a reachable run satisfying the premises of claims HS.3. The retired phase-service
-  proof covered only the after-`r` part of HS.3; the first part was not proved.
+  lock-code level, not in a reachable run satisfying the premises of claims HS.3. Lean does not state HS.3.
 
 - **Only the highest live lock counts.** The veto (`conflictsWithLock`), the anchor (`getAnchor`) and the deep
   anchor (`deepAnchor`) all read one block, `highestLiveLock`: the highest block of the live locks, fast or slow
@@ -768,13 +758,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise. The growing-fault R.2 rows
   `Regimes.Growing.IncludeSleepy` and `GrowSleepy` (`Results/Statements/SleepyGrowth`) are stated at a slot
   dictionary `K` instead: from its committee start, with its committee facts and its committee support
-  `CommitteeSleepy`, and no size equation. So are the static healing statements: the HS shared premises
-  `Healing.HSShared` take a slot dictionary `K` and carry its committee facts
+  `CommitteeSleepy`, and no size equation. The shared healing premises for a fixed honest set, `Healing.HSShared`, also take a slot dictionary `K` and carry its committee facts
   (`Compose.Growing.CommitteeFacts` at the constant honest set: committee sizes, P and the gate; it has no
   `hFrame` premise on the blocks of frames, since a valid block may declare a non-member, and T follows from P)
   and CS2 for every slot after the slot of
-  `ḡ` (`twoK`; no count at a slot that starts at or before `ḡ`); the retired HR.3, HS.1, HS.2 and HS.4 ran
-  from `K`'s committee start. CS (`FaultBoundK`) is not a premise: the proofs
+  `ḡ` (`twoK`; no count at a slot that starts at or before `ḡ`). CS (`FaultBoundK`) is not a premise: the proofs
   derive it where they count, at slots whose previous slot starts after `ḡ`. `GoldilocksRunData`, the run conjunct of
   `GoldilocksHealingData`, does not carry the size equation as a field: its `Run` equation is the
   committee-start run with `0 < committeeSize`, every slot committee of size `committeeSize`, and
@@ -787,8 +775,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   theorems at `H := fun _ => H₀`, for AC, Compose, FGStore, Healing and Regimes, with the `*_const` vocabulary
   lemmas only they used), since none has a caller: a retained result is stated and proved in its growing or committee
   form, and agreement with the static form is not a check. The one constant-set lemma kept is
-  `Growing.LocalRun.const_iff` (`Lemmas/Growing/Run/Const`), which downstream code uses. For the same reason,
-  `Healing.Growing.ResetExistence.exists_reset` is not kept either.
+  `Growing.LocalRun.const_iff` (`ConsensusLean/ProtocolBlocks/Lemmas/Growing/Compose/Const`), which downstream code uses.
 
 ### Layout of the instance proofs
 
@@ -948,8 +935,6 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   So G1.6–G1.8 are stronger, and the statement shows that liveness does
   not need old votes. C1.2's conclusion, a literal good window, is weaker in that field alone; the composition still
   proves it from `proposal_attestations`, and every consumer builds against the narrower field.
-- **Other routes.** The first-crossing/bounded-crossing assembly (`[0, δ_t − 1, δ_t + 1, δ_t + 3]`, `δ_t ≥ 4`) is
-  retired. The two-proposer route (route B) is parked: it has no proved supplier.
 
 ## Trusted surface and Challenge scope
 
@@ -1106,5 +1091,6 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 
 - **All-occurrences provenance.** Collision transport targets the constructed trace; provenance over all
   occurrences, including refused calls and non-honest nodes, is not stated.
-- **The first part of claims HS.3** (§"Goldilocks model choices"): neither a proof nor a counterexample is known.
+- **The first part of claims HS.3** (§"Goldilocks model choices", "Unlocking is frame-dependent"): neither a proof nor a
+  counterexample is known.
 - **Contracts whose numbers depend on the run's delays**, rather than fixed `ΔAC`-coefficients, are deferred.

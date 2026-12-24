@@ -81,7 +81,7 @@ scripts/                                         the checks
 
 - [`docs/layout.md`](docs/layout.md): the folders in detail, and where a new file goes.
 - [`docs/goldilocks-mapping.md`](docs/goldilocks-mapping.md) and [`docs/epbs-goldilocks-mapping.md`](docs/epbs-goldilocks-mapping.md): from each claim of the protocol texts to its Lean statement.
-- [`docs/roadmap.md`](docs/roadmap.md): every result and its status.
+- [`docs/roadmap.md`](docs/roadmap.md): the main results, certified or not, and their status.
 - [`docs/change-a-rule.md`](docs/change-a-rule.md) and [`docs/new-protocol.md`](docs/new-protocol.md): how to change a protocol, or add one. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the conventions.
 - [`docs/decisions.md`](docs/decisions.md): why the model and the repository are the way they are.
 
