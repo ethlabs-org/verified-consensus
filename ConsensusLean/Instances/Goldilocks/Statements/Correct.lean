@@ -222,9 +222,8 @@ and for every setup `S` that counts FG quorums with the stock rule:
   patterns of `goldilocksAdvert A`: a sleepy majority, and fewer than a third of all validators and
   fewer than half of every nonempty voting committee faulty when healthy.
 
-The numbers are admissible (`Params.Admissible`), which the statement does not repeat: the fractions
-are the optimal ones, the catch-up is 19 delays, and the outage budget `4k − 5` is positive at every
-`k ≥ 2`.
+For the reader to judge: the catch-up is 19 delays, and the outage budget `4k − 5` is positive at
+every `k ≥ 2`.
 
 The finite set of validators and the environment are any. -/
 def GoldilocksCorrect : Prop :=
