@@ -52,7 +52,7 @@ noncomputable def getConfirmation (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Na
   deepest Φ {B | B ∈ Φ.tree ∧ Φ.Anc Φ.F B ∧
     (voters {v | v ∈ A.pool s}).ncard < 2 * confirmationScore sp A Φ s B}
 
-/-- The non-genesis blocks of the tree at or above the result `C` (the path of the update). -/
+/-- The non-genesis blocks of the tree at or below the result `C` (the path of the update). -/
 def confirmationPath (Φ : Frm sp.n FGP) (C : Blk sp.n FGP) : Set (Blk sp.n FGP) :=
   {B | B ∈ Φ.tree ∧ B.root ≠ sp.genesisRoot ∧ Φ.Anc B C}
 

@@ -12,14 +12,14 @@ The node composed with an AC (`specs/goldilocks/tex/shared/composition.tex` §"S
 §"Node"): parametric in `A : ACInterface P (List (FG.Att P.n))`,
 the AC whose blocks carry the FG's attestation list. The node keeps the FG state `Σ`
 (`Store P A.Payload`), the AC state `𝒜` and the validator's durable record `Λ`; the clock is
-an argument of every handler that calls the AC (`Spec/Node/Reachable` carries it). Only the FG
-functions read and write `Σ`, only the AC functions read and write `𝒜`, and only `fg_attest`
+an argument of every handler that calls the AC (`Milestones/Spec/Node/Reachable` carries it). Only
+the FG functions read and write `Σ`, only the AC functions read and write `𝒜`, and only `fg_attest`
 reads and writes `Λ`.
 
 A node handler is a finite sequence of **component calls**, each exactly one FG call or one AC
 call, with the frame `fg_to_ac(Σ)` recomputed before each AC call. The
-calls are the **cuts** of a run (`Spec/Trace`, claims C0.4, C0.5): `Cut` records each with its
-observations, an AC call by its `ACLabel` (call, frame, emissions), an FG call by `FGLabel`
+calls are the **cuts** of a run (`Milestones/Spec/Trace`, claims C0.4, C0.5): `Cut` records each
+with its observations, an AC call by its `ACLabel` (call, frame, emissions), an FG call by `FGLabel`
 (`Spec/FG/Store/Label`: the block and whether it was accepted; the attestation processed;
 the source given to `fg_attest` and the attestation it signed, if any). A refused
 `fg_on_block` is a call with no write, so it is a cut (`accepted := false`); the AC does not

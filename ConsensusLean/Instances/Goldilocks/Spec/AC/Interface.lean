@@ -64,7 +64,7 @@ structure ACInterface (P : Params) (FGP : Type) where
   /-- The AC's wire checks of a message. -/
   validMsg : Msg → Prop
   /-- The state holds (has admitted) the message: an honest node forwards an AC message when its
-  AC admits it, also from a block's payload (composition.tex §"Model"). -/
+  AC admits it (composition.tex §"Model"). -/
   holdsMsg : State → Msg → Prop
   /-- The AC payload of genesis. -/
   genesisPayload : Payload

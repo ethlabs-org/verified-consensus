@@ -13,7 +13,7 @@ goldilocks-spec.tex §"State" and §"Votes and views".
   Signatures are not modelled (as for the FG's attestations): the signer of a vote is its
   validator, and unforgeability is a run premise (claims §"Runs"). The own committee test is the
   vote permission `mayVote` of the state, installed by the execution at init; at the
-  population-wide binding it permits every slot (the spec's committee `V`).
+  binding without committees it permits every slot.
 * The payload of a block is `(declared_head_votes, support_bits)`: the declared head votes as
   `Vote` triples (the slot is the implicit `B.slot − 1`; a declaration is not a signed vote and
   is never admitted), and the support list, the entries the bits mark.

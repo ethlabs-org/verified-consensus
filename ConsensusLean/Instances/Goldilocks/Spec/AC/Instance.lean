@@ -8,8 +8,8 @@ public import ConsensusLean.Instances.Goldilocks.Spec.AC.Restart
 `goldilocksAC sp FGP`: the Goldilocks available chain (goldilocks-spec.tex §"Available chain:
 Goldilocks") as an `ACInterface`, polymorphic in the FG payload `FGP`, which it never reads
 (the node instantiates `FGP := List (FG.Att n)`). Its messages are head votes, its payload
-is `(votes, support_votes)` (two empty lists for genesis), and its message check is trivial
-(form, committee and signature are not modelled, see `Vote`). -/
+is `(declared votes, support entries)` (two empty lists for genesis), and its message check is
+trivial (form, committee and signature are not modelled, see `Vote`). -/
 
 namespace Consensus.Goldilocks.AC
 

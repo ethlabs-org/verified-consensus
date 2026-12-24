@@ -77,7 +77,8 @@ For the reader to judge: the catch-up is 19 delays, and the outage budget `4k �
 every `k ≥ 2`.
 
 Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.
-It promises nothing about payloads: it holds even if every payload is withheld. -/
+It promises nothing about payloads: it holds even if every payload is withheld, arrives too late, or
+is voted down by the payload committee, whose faults no assumption bounds. -/
 def EpbsCorrect : Prop :=
   (∀ c, (epbsSchema.output c).isSome) ∧
   ∀ ep : EpbsParams, (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
@@ -86,7 +87,8 @@ def EpbsCorrect : Prop :=
     SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
     (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))
 
-/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout. -/
+/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout, with enough validators for the
+fractions (`Params.Room`; here at least five). -/
 def EpbsRegimesOccur : Prop :=
   ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
     (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →
