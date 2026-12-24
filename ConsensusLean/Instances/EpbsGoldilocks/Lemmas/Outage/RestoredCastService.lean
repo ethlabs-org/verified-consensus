@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HonestHead
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -14,6 +15,7 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run}
 
+set_option linter.unusedVariables false in
 /-- A predecessor-batch send by its timeout is due by the receiver's actual next-slot
 HEAD cast, even if it casts at slot start. A restart at the predecessor slot start is allowed. -/
 theorem restored_cast_prev_deadline (hv : (epbsSystem ep V).Valid r) {b₁ sent : Time}
@@ -24,23 +26,14 @@ theorem restored_cast_prev_deadline (hv : (epbsSystem ep V).Valid r) {b₁ sent 
     (send : sent ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) :
     deadline r y i (max sent b₁) r.1.ΔAC ≤ evtTime r i := by
   have hΔ := r.1.ΔAC_pos
-  have hlen := (honestHeadAt_iff.mp cast).1
   have hcast : 4 * r.1.ΔAC * v.slot ≤ evtTime r i :=
     (emittedAt_time hv (emittedAt_of_honestHeadAt hv cast)).1
   rw [slot] at hcast
   push_cast at hcast
+  obtain ⟨q, hq, hqa, -⟩ := tally_of_honestHeadAt hv cast
   have hr := Family.deadline_le (r := r) (y := y) (k := i) (τ := max sent b₁)
-    (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * s) (fun j hji hR => by
-      obtain ⟨w, hw⟩ := Family.restart_event hv hR
-      have ht : evtTime r j = w := evtTime_of_getElem hw
-      have hwt : w ≤ evtTime r i := ht ▸ evtTime_mono hv hji hlen
-      rw [ht]
-      by_contra! hwa
-      have hpred : 4 * r.1.ΔAC * s ≤ w - 1 := by unfold Time at *; omega
-      have hnot := (hv.restart_at_wake y w (List.mem_of_getElem? hw)).2.2
-      change r.2.point.env.awake y (w - 1) = false at hnot
-      rw [awake (w - 1) hpred (by unfold Time at *; omega)] at hnot
-      cases hnot)
+    (δ := r.1.ΔAC) (S := 4 * r.1.ΔAC * s) fun j hji hR => by
+      simpa only [slot, Nat.add_sub_cancel] using head_cast_restarts hv hq hqa j hji hR
   have hb : max (max sent b₁) (4 * r.1.ΔAC * s) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
     max_le (max_le send restore) (le_add_of_nonneg_right hΔ.le)
   exact hr.trans (by linarith)

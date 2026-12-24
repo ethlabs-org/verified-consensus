@@ -43,6 +43,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticReads
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotRoots
@@ -83,8 +84,7 @@ theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := fun h
     (sleepySafe_of sleepyRowInputs)
     (sleepyLive_of sleepyRowInputs sleepyReadInputs)
     (healedSafe_of ht resetHealBudgetSupply
-      (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd)
-      healthyReadPoint localReadPoint)
+      (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd) healthyReadPoint)
     (persists_of_outageReadPoint regimeService_of_valid
       (outageReadPoint_of_joint outage_post_window_carry_and_lines)) ht
 
@@ -149,50 +149,6 @@ theorem regimes_occur : EpbsRegimesOccur := by
     exact realizable_quiet hr
   exact occurs_of_realizable_on epbsLeaders_observes (fun _ h => h.1) real
     (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
-
-open Classical in
-private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    [Nonempty V] {g : Time}
-    (hH : HealthyFor r g)
-    {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ := by
-  rw [committeeHonestHalf_iff]
-  intro s hs ht
-  have hΔ := r.1.ΔAC_pos
-  have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
-  have h0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hK := hH.committee (4 * r.1.ΔAC * s) (max_le (hg.trans hσs) h0) ht
-  have hsel : (epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r)
-      (4 * r.1.ΔAC * s) = (r.2.sel (.c1 s)).map r.2.key.toEmbedding := by
-    change (Model.sysExternal epbsSchema (epbsFamily ep) V).selected r.1 (r.2.key, r.2.sel) _ = _
-    simp only [Model.sysExternal]
-    have hp : (Model.protoOf (epbsFamily ep) r.1).participationRole (4 * r.1.ΔAC * s) =
-        some (Role.c1 s) := by
-      change some (Role.c1 ((4 * r.1.ΔAC * s) / (4 * r.1.ΔAC)).toNat) = _
-      rw [Int.mul_ediv_cancel_left _ (by linarith : 4 * r.1.ΔAC ≠ 0), Int.toNat_natCast]
-    rw [hp]
-  have hβ : (epbsContract ep).params.βK = 1 / 2 := rfl
-  rw [hsel, hβ] at hK
-  have hcard : (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-    change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
-  have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
-    rw [hcard]; exact lt_min Fintype.card_pos ep.headSeats_pos)
-  change (_ → ((r.2.point.faultyAt r.2.horizon ∩ _).card : ℚ) < _) at hK
-  have hK := hK hne.map
-  have hf : (r.2.point.faultyAt r.2.horizon ∩ (r.2.sel (.c1 s)).map r.2.key.toEmbedding).card =
-      ((r.2.sel (.c1 s)).filter fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card := by
-    rw [Finset.inter_comm, ← Finset.filter_mem_eq_inter, Finset.filter_map, Finset.card_map]
-    congr 1
-    apply Finset.filter_congr
-    intro k _
-    simp [EnvPoint.HonestAt]
-  rw [hf, Finset.card_map, hcard] at hK
-  have hK' : (2 : ℚ) * ((r.2.sel (.c1 s)).filter
-      fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card <
-      (min (Fintype.card V) ep.headSeats : Nat) := by linarith only [hK]
-  exact_mod_cast hK'
 
 private theorem healthyCastFrame {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {b : Beacon (Fintype.card V)}
@@ -328,7 +284,7 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs)
   obtain ⟨hRoot, c, k, hc, hcs, hcr, hck⟩ :=
     healthyPromptBallots hv hnc hP hb (by decide) hB hRR.2.1
-  have hF := healthyCommittee hv hD.healthy (g_le_floor g _ (by linarith))
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by linarith))
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := resetHeight r g)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hcz : r.2.cutTime (k + 1) ≤ 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := by linarith
@@ -354,13 +310,10 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     (show b.slot = b.slot - 1 + 1 by omega) (show i = i - 1 + 1 by omega) hb hcut hy (hti.symm ▸ hz)
   let m := ((epbsSystem ep V).trace r).endCut (slotStart r b.slot - 1)
   have hm : m ≤ r.2.events.length := Nat.findGreatest_le _
-  have hmC : r.2.cutTime m < slotStart r b.slot := by
-    by_cases hm0 : m = 0
-    · rw [hm0]
-      exact Int.mul_pos (by positivity) (show (0 : Int) < b.slot by omega)
-    · have ht : r.2.cutTime m ≤ slotStart r b.slot - 1 :=
-        Nat.findGreatest_of_ne_zero rfl hm0
-      exact ht.trans_lt (sub_lt_self _ (by decide))
+  have hmC : r.2.cutTime m < slotStart r b.slot :=
+    (cutTime_endCut_le hv (Int.sub_nonneg_of_le (Int.add_one_le_iff.mpr
+      (Int.mul_pos (by positivity) (show (0 : Int) < b.slot by omega))))).trans_lt
+      (sub_lt_self _ (by decide))
   have slow : ∀ l ∈ (Reads.atCut r v m).node.ac.locks, l.fast = false → b.slot ≤ l.expiry →
       NodesComparable r ⟨b.root, .pending⟩ l.target := by
     intro l hl hf he
@@ -409,10 +362,8 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     ballotAbove_iff.mpr ⟨b, hb, rfl, b, hb, hcr.symm, .refl⟩⟩
   let j := ((epbsSystem ep V).trace r).endCut u
   have hj : j ≤ r.2.events.length := Nat.findGreatest_le _
-  have hjt : r.2.cutTime j ≤ u := by
-    by_cases hz : j = 0
-    · rw [hz]; exact (by positivity : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot).trans hu₀
-    · exact Nat.findGreatest_of_ne_zero rfl hz
+  have hjt : r.2.cutTime j ≤ u :=
+    cutTime_endCut_le hv ((by positivity : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot).trans hu₀)
   have hlines l n (hn : n ≤ j)
       (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n) :
       RootsComparable r l.target.root b.root := by
