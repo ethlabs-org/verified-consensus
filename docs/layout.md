@@ -138,6 +138,7 @@ the first five rows are protected: a change to them needs the commit lines and t
 | `Instances/Goldilocks/Milestones/{TableRule,DynastyRule}`, `Instances/EpbsGoldilocks/Milestones/{TableRule,Dynasty}` | The certified statements with any policy in the place of dynasties; the older statements, written around a Goldilocks node; and weak subjectivity. Proved, not certified, not trusted. |
 | `Instances/Goldilocks/{Lemmas,Proofs}/TableRule`, `Instances/EpbsGoldilocks/{Lemmas,Proofs}/TableRule` | The proofs, for every policy that hands over and settles (`Lemmas/TableRule/Policy.lean` in Goldilocks) |
 | `Instances/Goldilocks/{Lemmas,Proofs}/DynastyRule`, `Instances/EpbsGoldilocks/Proofs/Dynasty` | Dynasties hand over and settle, so both certified statements hold |
+| `Instances/Goldilocks/{Milestones,Lemmas,Proofs}/JointRule`, `Instances/EpbsGoldilocks/{Milestones,Proofs}/JointRule` | A second policy, the joint handover: its definition, and the same guarantees for both protocols. Not certified, not trusted. |
 
 These folders may import the fixed-set ones, never the other way round, not even through another module. The entry
 `static` under `[[independence]]` in `boundaries.toml` lists them, and every other library module is checked against
