@@ -48,6 +48,7 @@ example := ``Consensus.CutShort
 example := ``Consensus.Model.Run.Forgery
 example := ``Consensus.cutShort
 example := ``Consensus.Goldilocks.GoldilocksRegimesOccur
+example := ``Consensus.OutagesOccur
 example := ``Consensus.Goldilocks.regimesOccur
 example := ``Consensus.Goldilocks.GoldilocksDynamicCorrect
 example := ``Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect

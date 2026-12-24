@@ -3,7 +3,7 @@ public import ConsensusLeanTest.Outage.Rival.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
-import all ConsensusLeanTest.Outage.Goldilocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.LeaderFacts
 import ConsensusLeanTest.Outage.Rival.Accept
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.ReadSource
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State

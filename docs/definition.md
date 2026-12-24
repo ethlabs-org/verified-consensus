@@ -124,8 +124,9 @@ this section says what the words mean.
 `ΔAC > 1`: once with the same validators faulty throughout, and once with a validator that is compromised while its
 transaction or read still matters. A transaction must be owed to somebody who never received it directly, or a stable read
 must be protected. The sleepy regime must also occur with very few honest validators awake. In the outage runs an honest
-validator must be asleep, but no message need be lost, and the protected read may be empty. `Params.Room` says how many
-validators this takes: five, at the fractions of both protocols.
+validator must be asleep, a message between two honest validators must arrive only after the outage, and the protected
+stable read must contain a transaction that was submitted to an honest, awake validator. The message is late and not lost for good: after an outage the network owes
+ordinary messages again. `Params.Room` says how many validators this takes: five, at the fractions of both protocols.
 
 ## The regimes
 

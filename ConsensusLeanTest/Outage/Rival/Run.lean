@@ -1,8 +1,7 @@
 module
-public import ConsensusLeanTest.Outage.Run
+public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
@@ -37,8 +36,8 @@ quorum.
   shown to change in the outage. So this is not the strongest attack.
 * No other honest node is shown to get the block.
 * The theorem does not show that `x` would be lost without the protection.
-* As in `Outage/Run`, transactions reach every awake node at once, and an honest message is late,
-  not lost for good.
+* As in `Proofs/RegimesRealizable/LateOutage`, transactions reach every awake node at once, and an
+  honest message is late, not lost for good.
 
 The construction is shared (`exists_rivalOutage`). `RivalFacts` lists what it uses of a protocol: a
 read transaction is in a held block, nothing is final with two silent validators, and a node takes
@@ -198,7 +197,8 @@ theorem exists_rivalOutage (facts : RivalFacts L N hn carries obj gs gf)
       _ _ h h'
   -- the stable read
   have hread : 0 ∈ (reads rho).readAt gs w T := by
-    refine S'.live ha hroom correct (cap := .stable) (by decide) hgs i (t := (k : Time) * Δ)
+    refine S'.live ha hroom (correct.liveOn V [1]) (fun _ h => by cases h) (cap := .stable)
+      (by decide) hgs i (t := (k : Time) * Δ)
       ⟨q, _, l1, le_rfl, ?_, haw q hq.2 _, ?_⟩ l1 le_rfl (by linarith) ?_ ?_ ?_
     · rw [hp]; exact fun h => hq.1 (Finset.mem_singleton.1 h)
     · rw [hp]; simp

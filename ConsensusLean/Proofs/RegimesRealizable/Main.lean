@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Proofs.RegimesRealizable.LateOutage
 public import ConsensusLean.Proofs.RegimesRealizable.Growth
 public import ConsensusLean.Proofs.RegimesRealizable.Placement
 public import ConsensusLean.Proofs.RegimesRealizable.Awake
@@ -219,9 +220,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
       ¬ rho.HashCollision → Healthy L K rho g → R.healthy rho g)
     (sleepy : ∀ {E : Env V} (rho : Model.Run (compiled F) E), Quiet rho → rho.ExecutionValid →
       ¬ rho.HashCollision → Sleepy L K rho → R.sleepy rho)
-    (outage : ∀ {E : Env V} (rho : Model.Run (compiled F) E) T b₀ b₁, Quiet rho →
-      rho.ExecutionValid → ¬ rho.HashCollision → Outage L K rho T b₀ b₁ → R.outage rho T b₀ b₁) :
-    Occurs L K R V where
+    (outages : OutagesOccur L K R V) : Occurs L K R V where
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, -⟩ :=
       quiet_sleepy F K.contract V ha hn hf cap i Δ h₁
@@ -262,22 +261,8 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
       healthy rho g q hv hc ((healthy_iff hL rho g).1 ⟨he.psync le_rfl h₁, hs,
         he.slowWithin le_rfl h₁, hcs⟩),
       hp⟩, hg⟩
-  outage Δ k h₁ := by
-    obtain ⟨⟨E, rho⟩, T, b₀, b₁, q, ⟨⟨hv, hc, hst⟩, hA⟩, ho, hact, hk⟩ :=
-      quiet_outage F K.contract V ha hn Δ k h₁
-    subst hA
-    rw [← hP] at ho
-    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩, hst,
-      outage rho T b₀ b₁ q hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact⟩
-  outageGrowth Δ k h₁ := by
-    obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, q, hv, hc, hA, ho, hact, hk, hu, hκ, huf, w, t, h3, h4,
-      h5, h6⟩ := growing_outage_witness F K.contract (Fintype.equivFin V).symm
-        (three_le K.contract V ha hn) ha hn Δ k h₁
-    subst hA
-    rw [← hP] at ho
-    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩,
-      outage rho T b₀ b₁ q hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t, h3,
-      h5, h4, h6⟩
+  outage := outages.outage
+  outageGrowth := outages.outageGrowth
 
 end Occurs
 
