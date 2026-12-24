@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Held
 import ConsensusLean.Lemmas.Tactic.Linarith
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 public section
 
