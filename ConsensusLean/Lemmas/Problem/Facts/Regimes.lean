@@ -177,13 +177,6 @@ theorem EtaReadyAbove.retain_mono {θ : ℚ} {η c t d e : Time}
     exact_mod_cast Finset.card_le_card hs) h0)
     (lt_of_lt_of_le h (by exact_mod_cast Finset.card_le_card hr))
 
-/-- Clamp an η-sleepy premise at the prefix horizon. -/
-theorem EtaSleepyOn.prefix {θ : ℚ} {η c W a b : Time} (h : p.EtaSleepyOn θ η c W a b)
-    (hb : b ≤ p.horizon) (hθ : θ ≤ 1) (h0 : 0 ≤ θ) :
-    ({ p with horizon := b } : EnvPoint V).EtaSleepyOn θ η c W a b := by
-  intro t hat htb
-  exact (h t hat htb).retain_mono (min_le_min_left _ hb) hθ h0
-
 /-- A population premise implies full-committee participation at an earlier look-ahead. -/
 theorem EtaSleepyOn.committee_univ {θ : ℚ} {η c W W' a b : Time}
     (h : p.EtaSleepyOn θ η c W a b) (hW : W' ≤ W) (hθ : θ ≤ 1) (h0 : 0 ≤ θ) :
@@ -254,28 +247,9 @@ namespace System.Outage
 variable {V : Type} [Fintype V] [DecidableEq V] {S : System V} {Prog : Type}
   {X : External S} {K : Contract Prog} {T b₀ b₁ : Time} {r : S.Run}
 
-/-- An outage run satisfies the timing conjunct `OutageTimes`. -/
-theorem times (h : S.Outage X K T b₀ b₁ r) :
-    OutageTimes K.params (S.pt r).env.ΔAC T b₀ b₁ := h.1
-
 /-- An outage run satisfies the network conjunct `OutageNet`. -/
 theorem net (h : S.Outage X K T b₀ b₁ r) :
     (S.log r).OutageNet (S.pt r) b₀ b₁ := h.2.1
-
-/-- An outage run satisfies the population η-sleepy conjunct `EtaSleepyOn` on the horizon. -/
-theorem etaSleepy (h : S.Outage X K T b₀ b₁ r) :
-    (S.pt r).EtaSleepyOn K.params.θ ((K.params.η : Time) * (S.pt r).env.ΔAC)
-      (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1))
-      (S.aheadDur K r) 0 (S.pt r).horizon := h.2.2.1
-
-/-- An outage run satisfies the look-back committee η-sleepy conjunct `CommitteeSleepyOn` on the
-horizon, for each look-back `δ ∈ [0, η·ΔAC]` (selection at `max 0 (t − δ)`). -/
-theorem committeeSleepy (h : S.Outage X K T b₀ b₁ r) {δ : Time} (h0 : 0 ≤ δ)
-    (hδ : δ ≤ (K.params.η : Time) * (S.pt r).env.ΔAC) :
-    (S.pt r).CommitteeSleepyOn (fun t => X.selected (S.pt r).env (X.ext r) (max 0 (t - δ)))
-      K.params.θ ((K.params.η : Time) * (S.pt r).env.ΔAC)
-      (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1))
-      (S.committeeAheadDur K r) 0 (S.pt r).horizon := h.2.2.2 δ h0 hδ
 
 end System.Outage
 
