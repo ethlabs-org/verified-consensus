@@ -37,18 +37,23 @@ unchanged.
 
 | Part | Paths | Rule |
 |---|---|---|
-| Trusted layers | `ConsensusLean/{Init,Core,Spec,ToMathlib}`, each as `X.lean` and `X/**`, and `ConsensusLean/ProtocolBlocks/Spec/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), and `ConsensusLean/Instances/Goldilocks/Family.lean`; for changing validator sets, `ConsensusLean/Spec/Dynamic/**`, `ConsensusLean/Instances/Goldilocks/{TableRule,DynastyRule}/**` and `ConsensusLean/Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the certified statements stays inside the surface. No static module imports one of the files for changing validator sets. |
+| Trusted layers | `ConsensusLean/Init.lean`, `ConsensusLean/Spec/**` (except `Spec/Dynamic`, next row) and `ConsensusLean/ProtocolBlocks/Spec/**`. The names `ConsensusLean/Core` and `ConsensusLean/ToMathlib` are reserved for this row; no such file exists yet. | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}/**` for Goldilocks and EpbsGoldilocks, and `ConsensusLean/Instances/Goldilocks/Family.lean`; for changing validator sets, `ConsensusLean/Spec/Dynamic/**`, `ConsensusLean/Instances/Goldilocks/{TableRule,DynastyRule}/**` and `ConsensusLean/Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the certified statements stays inside the surface. No static module imports one of the files for changing validator sets. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
+**The files in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files).**
+
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
-every file of a trusted or protected layer. Outside it: the Shape examples (`ConsensusLean/Examples/Shape/`), which no
-Challenge statement reaches; the generic statements that no Challenge statement reads (`ConsensusLean/Milestones/`,
-below); the Goldilocks milestone statements, the chain shape of its node, and the instance Spec only
-they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved lemmas, not certified statements;
-the EpbsGoldilocks statements that are not certified (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`): the economics
-claims, which are best effort, the proved statements about inclusion and payloads, those with the older system-level
-definition, and the older headline with dynasties; and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
+every file of a trusted or protected layer. Outside it, because no certified statement reads them:
+
+- the generic statements and vocabulary of the proofs (`ConsensusLean/Milestones/`), with the older system-level
+  definition and chain shapes, and the Shape examples (`ConsensusLean/Examples/Shape/`);
+- the milestone statements of Goldilocks, with the node as a chain shape (`Instances/Goldilocks/{Milestones,Results}/`),
+  and those that both protocols share (`ConsensusLean/ProtocolBlocks/Milestones/`);
+- the ePBS statements that are not certified (`Instances/EpbsGoldilocks/Milestones/`): those about payments, which are best
+  effort, those about inclusion and payloads, those with the system-level definition, and the older headline with
+  dynasties;
+- all lemmas and proofs.
 
 Challenge certifies seven statements, the closed statements of the `milestone_statements_modules`:
 
@@ -71,37 +76,18 @@ A reviewer of a fixed validator set reads none of the files for changing sets, a
 of the two statements about a changing set has been reviewed by Claude models only; the fixed-set statements also by a
 model of another vendor.
 
-An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, is written around a Goldilocks
-node and says a few things more about blocks. It lies in the untrusted `Milestones` folders of the two instances and is
-proved but not certified: check.sh step 3b gates its axioms.
+An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, says a few things more about
+blocks. It is proved but not certified: check.sh step 3b gates its axioms.
 
-**Chain shapes are part of the proofs, not of the claim.** The proof of the sleepy and healthy guarantees of
-`GoldilocksCorrect` goes through two statements that are proved and pinned but not certified: `MeetsObligations` (`Instances/Goldilocks/Milestones/Statements/Obligations.lean`),
-which says that the node, written as a chain shape, meets a list of obligations, and the generic `ObligationsSufficient`,
-which says that every such shape is correct in the older system-level sense of `CorrectProtocol`. `GoldilocksCorrect` states
-correctness directly, and the comparator checks its whole proof, so a reader of it needs to check neither.
-
-`ConsensusLean/Milestones/Review.lean` holds `ObligationsSufficient` and four more generic review statements: its form on a
-class of runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength), `RegimesRealizable`,
-`LogFaithful` and `HeldIffServed`. They and the definitions that only they read are not trusted surface: no snapshot holds
-their text, and a change needs no read-back. `Solution` proves them, but they are not comparator roots. The module holds statements
-only: `ReviewGuard.checkComplete` requires every non-proof constant (generated matchers exempt) to have a review pair, and
-`ConsensusLeanTest/ReviewAxioms.lean` compiles alpha-equality, binder-kind and axiom pins.
-
-**Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
-files, read each surface on its own, in this order:
-
-1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then
-   `Spec/Engine/{VoteBinding,Wire,Adapter,Node}` for who signs votes, the messages and the steps that the engine runs,
-   then `Family.lean`, the protocol the headline is about,
-   then `Statements/Correct.lean`.
-2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
-   `Instances/EpbsGoldilocks/Spec/{Ballots,ForkChoice,Confirmation,RefinedPath,AC,Family}`, then
-   `Statements/Correct`.
-3. Changing validator sets (certified; skip this step if you need only a fixed set): `Spec/Dynamic/{Set,Correct}`,
-   then `Instances/Goldilocks/TableRule/{Spec,Node,View,Host}` and `Instances/Goldilocks/DynastyRule/{Spec,Dynamic}`, and
-   for ePBS `Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}`. The Goldilocks files read, besides each other, only
-   trusted files and the static files of step 1; the ePBS files also read the static files of step 2.
+**What the proofs go through is not part of the claim.** The proof of the sleepy and healthy guarantees of
+`GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of
+obligations, and `ObligationsSufficient`, which says that every such shape is correct in the older, system-level sense.
+`GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so its reader needs neither
+([`docs/system-level-definition.md`](docs/system-level-definition.md) explains both). `ObligationsSufficient` and four more
+generic statements are in `ConsensusLean/Milestones/Review.lean`. `Solution` proves them, but they are not comparator
+roots, no snapshot holds their text, and a change needs no read-back. `ReviewGuard.checkComplete` requires every non-proof
+constant of that module (generated matchers exempt) to have a review pair, and `ConsensusLeanTest/ReviewAxioms.lean`
+compiles alpha-equality, binder-kind and axiom pins.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
 `dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
@@ -203,12 +189,7 @@ however small, so a one-member committee is a trusted party
 
 ## 6. Out of scope
 
-Streamlet/Tendermint are Shape examples (values, not protocol
-proofs, and not on the trusted surface), and Tendermint's pointwise `notReadyAtMost` is a placeholder. Arbitrary L0
-`CorrectProtocol` systems trust their abstraction; only `sysOf` binds the distributed model. See
-[`docs/definition.md`](docs/definition.md#scope): one GST/outage, full-participation healthy runs, equal weights,
-fixed Δ, bounded latency, no adaptive/probabilistic/PoW model, non-validator readers, responsiveness, transaction
-validity/fees/capacity/chain quality, public schedules or partitioned-committee premise; run-wide collision escape
-and same-run accountability. Sleepy liveness is mandatory for stable, final accountability is mandatory, and no
-separate network knowledge-of-equivocation service is modelled. No concrete protocol correctness follows from values
-alone.
+[`docs/definition.md`](docs/definition.md#scope) lists what the definition leaves out, such as several outages in one run,
+weighted votes in the available chain, and the validity of transactions. The Shape examples (Streamlet, Tendermint) are
+contract numbers, not protocols that are proved correct. `CorrectProtocol` of an arbitrary system trusts that system as an
+abstraction; only `sysOf` ties it to the execution model.

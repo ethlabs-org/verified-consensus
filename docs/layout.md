@@ -21,8 +21,8 @@ validator sets](#changing-validator-sets).
 | What is ePBS, and what is claimed about it? | `Instances/EpbsGoldilocks/Spec/Family.lean`, `Instances/EpbsGoldilocks/Statements/Correct.lean` |
 | Where is that proved? | `Proofs/Growing/Obligations/Main.lean` for Goldilocks and `Proofs/Correct/Main.lean` for ePBS, each in its instance's folder |
 
-`Challenge.lean` lists what is certified, and [`TRUST.md`](../TRUST.md) gives the full reading order of the trusted
-files. The library root `ConsensusLean.lean` is a generated list of every module, not a reading order.
+`Challenge.lean` lists what is certified, and [`definition.md`](definition.md#reading-order-the-trusted-files) gives the
+full reading order of the trusted files. The library root `ConsensusLean.lean` is a generated list of every module, not a reading order.
 
 ## The layers
 
