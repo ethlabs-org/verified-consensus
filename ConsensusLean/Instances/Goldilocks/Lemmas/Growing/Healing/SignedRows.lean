@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.ChainRows
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -99,7 +99,7 @@ theorem signed_row_progress_upTo_at
   · exact Or.inr ⟨att, ha, hav, hah, haT⟩
   · apply Or.inl
     rw [hσPr, ← hav]
-    exact (Goldilocks.Store.rows_prog (Goldilocks.Store.store_reachable hfg hp (kX + 1))
+    exact (ProtocolBlocks.rows_prog (Goldilocks.Store.store_reachable hfg hp (kX + 1))
       hPrt Z hZ att ha).2 (hσPr ▸ hah) (hσPr ▸ haT)
 
 /-- **An honest proposal justifies the height of its parent's state** from target
