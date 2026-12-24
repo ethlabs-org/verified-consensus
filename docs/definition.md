@@ -166,10 +166,10 @@ with `PSync b₁`.
 
 ### Committees (`participationRole`) and signing roles (`act`)
 
-A protocol may count participation inside a committee as well as among all validators. `Leaders.committee` names the role
-whose holders the regimes watch at each time, and `Protocol.participationRole` declares the same role to the engine; no
-certified statement reads the second. In Goldilocks it is the voting committee of the slot, if the setup has one. In ePBS
-it is the committee that votes for heads.
+A protocol may count participation inside a committee as well as among all validators. `Leaders.committee` names the
+role whose holders the regimes watch at each time, and `Protocol.participationRole` repeats that role for the older
+definition and the proofs; neither the engine nor a certified statement reads it. In Goldilocks it is the voting
+committee of the slot, if the setup has one. In ePBS it is the committee that votes for heads.
 
 **The committee is an assumption, and the protocol names it.** Every regime bounds the faults in every nonempty committee
 it covers, and none asks for more than one member. A one-member committee selected after the GST is therefore a trusted
@@ -183,9 +183,11 @@ role and that one. Goldilocks uses this to sign a late vote in the role of the v
 
 ## The numbers of the two protocols
 
-A protocol chooses numbers (`Params`) and leader patterns, and nothing else about the assumptions. All durations are
-multiples of `ΔAC`. `k ≥ 2` is the lock window in slots, `X` the leader window in slots, and `fgSlots ≥ 2` the delay of
-finality votes in slots. A slot is 4 delays.
+The assumptions depend on what a protocol chooses: its numbers (`Params`) and leader patterns, the watched committee
+(`Leaders.committee`), how each role is selected (`selSpec`), and which messages may be slow (`slow`). For Goldilocks,
+`ContractAssumptions` adds bounds on the signing and release schedules. All durations are multiples of `ΔAC`. `k ≥ 2` is
+the lock window in slots, `X` the leader window in slots, and `fgSlots ≥ 2` the delay of finality votes in slots. A slot
+is 4 delays.
 
 | Number | Goldilocks | ePBS Goldilocks | A larger number |
 |---|---|---|---|
@@ -245,8 +247,8 @@ protocol.
 - **The selection check is exact.** A node discards an arriving object if any signature in it, at any depth, is by a key
   not selected for its role (`Run.accepts`). No statement covers a failure of this check.
 - **Signatures** bind the key, the role, the content and the attachments in order.
-- **Release.** The engine releases an honest node's message once the node has seen everything the message carries. It has
-  no slashing protection, so never signing two conflicting messages is the protocol's task.
+- **Release.** The engine releases an honest node's message only if the node has seen everything the message carries, and
+  drops it otherwise. It has no slashing protection, so never signing two conflicting messages is the protocol's task.
 - **Arrival.** Every accepted object reaches the protocol's handler. Buffering and retries are the protocol's task. A
   restart keeps the protocol state that `restart` carries over, and the log of everything seen, which is evidence.
 - **Hashes** are arbitrary data of the run, and only the engine evaluates them.
@@ -278,7 +280,8 @@ world.
 - **Final must be accountable, and stable must be live when sleepy.** So a protocol whose stable ledger is its final one
   is correct only if that ledger grows while many validators sleep.
 - **Readers are validators.** Clients that only read are not modelled.
-- **No promise during an outage,** only after it.
+- **During an outage only the always guarantees hold.** Nothing more is promised about available or stable reads until
+  the recovery point.
 - **A failure of cryptography counts for the whole run.** In a run with one forgery or collision anywhere, the sleepy and
   healthy guarantees claim nothing, also for the time before it, unless you cut the run short (`CutShort`).
 - **Accountability compares two reads of one run,** and only of the final ledger.

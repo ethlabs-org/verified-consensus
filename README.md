@@ -17,7 +17,7 @@ Machine-checked proofs, in [Lean 4](https://lean-lang.org), that two consensus p
 
 The seventh, `CutShort` ([`Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean)), holds for every protocol: a run cut short is a run with the same reads. So if a signature is forged late in a run, the guarantees still apply to the part before it, wherever their assumptions hold in that part.
 
-The library proves more than this. Whatever is not in `Challenge.lean` is "proved, not certified": no reader of the seven statements needs it. For ePBS this includes everything about payloads. Its certified liveness is about transactions in beacon blocks, and holds even if every payload is withheld.
+The library proves more than this. Whatever is not in `Challenge.lean` is "proved, not certified": no reader of the seven statements needs it. For ePBS, no certified statement says that a payload arrives or is included: certified liveness is about transactions in beacon blocks, and holds even if every payload is withheld. Payload transactions that a validator does read are covered by the safety guarantees like any others.
 
 ## Read it in this order
 
@@ -36,15 +36,15 @@ There are *n* validators, each with one key. Transactions are submitted to them,
 | Regime | Network | Participation |
 |---|---|---|
 | any | anything | anything |
-| sleepy | synchronous throughout | at every time, ready honest validators outnumber faulty ones, among all validators and in the slot's voting committee |
+| sleepy | synchronous throughout | at every time, the ready validators that are still honest 5 delays later outnumber those faulty by then, among all validators and in the slot's voting committee |
 | outage | synchronous except for one bounded period | the same over a longer look-back: whoever was awake in it and is not ready counts against the majority |
 | healthy | synchronous from some time on (the GST), and separately sent finality votes arrive within a fixed number of delays | from the GST on, every honest validator is awake; fewer than a third of all validators and fewer than half of each voting committee are ever faulty |
 
 Under these conditions, both protocols guarantee:
 
-- **Always:** the finalized ledger never rolls back and is a prefix of the confirmed one. No ledger repeats a transaction, and none contains one that was neither submitted nor in a faulty validator's message. If two honest validators read conflicting finalized ledgers, what they saw convicts at least a third of the validators. An honest validator is never convicted.
+- **Always:** the finalized ledger never rolls back and is a prefix of the confirmed one. No ledger repeats a transaction, and none contains one that was neither submitted, nor relayed by the network, nor in a faulty validator's message. If two honest validators read conflicting finalized ledgers, what they saw convicts at least a third of the validators. An honest validator is never convicted.
 - **Sleepy:** ready validators read confirmed ledgers that agree and only grow, and a submitted transaction is in all of them within a bounded time.
-- **Outage:** what a ready validator had confirmed well before the outage is still in the confirmed ledger of every ready validator from 9 delays after it ends. Nothing is promised during the outage.
+- **Outage:** what a ready validator had confirmed well before the outage is still in the confirmed ledger of every ready validator from 9 delays after it ends. During the outage only the always guarantees hold: nothing more is promised about the confirmed ledger until those 9 delays have passed.
 - **Healthy:** from a bounded healing time after the GST, the confirmed ledger is safe again, whatever happened before, and transactions reach both ledgers within a bounded time.
 
 Liveness, and safety after healing, also need honest ready proposers often enough: one in every window of `X` slots, and for finality four at a fixed spacing. The finality gadget's timeout must be at least three times that spacing; in ePBS only the healthy guarantees need this. [`docs/definition.md`](docs/definition.md#the-numbers-of-the-two-protocols) gives all numbers.
