@@ -17,7 +17,8 @@ earlier than the one that started the handover. Then the new table alone remains
 ends a handover, not both, so between two handovers one table alone tests at least one height.
 
 Dynasties, in contrast, always ask for two quorums, and a table waits for one rotation before it is
-used. -/
+used. What this policy gains is that one quorum is enough outside a handover. During a handover the
+bound on faults must hold in both tables, and the proved deadline is the same as for dynasties. -/
 
 namespace Consensus.Goldilocks.JointRule
 open FG TableRule DynastyRule

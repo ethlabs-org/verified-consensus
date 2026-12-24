@@ -33,7 +33,9 @@ theorem epbs_weighted_occurs (ep : EpbsParams) (M : Mechanism) (V : Type) [Finty
     linarith
   have zero {E : Env V} {rho : Model.Run (epbsFamily ep) E} (h : Correct.QuietRun ep V ⟨E, rho⟩)
       (hn : 1 ≤ Fintype.card V) : OnlyZero (epbsHost ep (pubOf E) hn) rho :=
-    onlyZero_of_submitted h.2 fun _ _ _ hi ha => epbs_submitted rho hn h.2.causal h.2.relay hi ha
+    onlyZero_of_submitted h.2 fun _ _ _ hi ha x hx =>
+      have ⟨w, t, _, h⟩ := epbs_submitted rho hn h.1 h.2.causal h.2.relay hi ha x hx
+      ⟨w, t, h⟩
   have real : Realizable ((sysOf epbsSchema (epbsFamily ep) V).withValid (Correct.QuietRun ep V))
       ((L.progress V).withValid (Correct.QuietRun ep V)) K.contract := by
     rw [← Correct.epbsLeaders_progress]

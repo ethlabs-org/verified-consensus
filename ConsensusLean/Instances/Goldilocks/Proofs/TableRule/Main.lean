@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Effective
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.MassExit
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Goldilocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.ChangesOccur
@@ -27,6 +28,19 @@ open Model AsChainShape
 
 variable {M : Mechanism} {r : Nat}
 
+/-- The two healthy rows that the examples use (`HealthyRows`), on every valid run. -/
+theorem goldilocks_healthyRows (hM : M.HandsOver) {S : Setup} (hS : S.quorum = M.quorum)
+    (A : ContractAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) (i : (goldilocksAdvert A).Idx) (gst : Time) :
+    HealthyRows (goldilocksLeaders S) (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn) rho i
+      gst where
+  requested service bound led := (goldilocks_requested S hS hM E hn le_rfl rho hv rfl
+    (goldilocks_healthyLive S hS hM A rho hv _ _ rfl i gst ⟨service, fun _ => bound⟩
+      led)).resolve_right hc
+  fresh service bound led := ⟨_, _, by omega, by omega,
+    goldilocks_freshFinal hS hM A rho hn hv hc service bound led⟩
+
 /-- Goldilocks is correct, with the guarantees in the groups of a fixed validator
 set. -/
 theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r) (S : Setup)
@@ -42,40 +56,32 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
           ExactRead (N (Model.pubOf E) hn) rho g) ∨ rho.HashCollision := by
   have ho := Obligations.meetsObligations_optimalFaultTolerance S A
   have hα : (goldilocksAdvert A).params.α ≤ 1 / 3 := le_rfl
-  have hf : schema.output .final = some Out.finalized := rfl
   refine ⟨⟨Obligations.meetsObligations_admissible S A, ho, rfl, hM.forward,
     fun pub hn => ⟨rfl, host_counts hS⟩, fun V _ _ hn => ⟨fun E rho hs => ?_,
       fun hr => ⟨weighted_occurs S A M V hr,
-        goldilocks_changesOccur one S hS hM settles A V hn hr fun E rho hv hc i =>
-          ⟨fun service bound led => ?_,
-          fun service bound led => ⟨_, _, by omega, by omega,
-            goldilocks_freshFinal hS hM A rho hn hv hc service bound led⟩⟩⟩⟩⟩,
+        goldilocks_changesOccur one S hS hM settles A V hn hr fun _ rho hv hc i =>
+          goldilocks_healthyRows hM hS A hn rho hv hc i 0⟩⟩⟩,
     fun V _ _ hn E rho hs g hg => goldilocks_shared_accountable S hS hM E hn hα rho hs hg⟩
-  · have acc := fun g hg => goldilocks_shared_accountable S hS hM E hn
-      (K := goldilocksAdvert A) (g := g) hα rho hs hg
-    refine ⟨goldilocks_always rho hs fun g hg => (acc g hg).imp_left fun h => h.1.weight, {
-      included := or_failure_of_valid hs fun hv _ => goldilocks_included _ E hn rho hv
-      read := fun g hg => (acc g hg).imp_left fun h _ _ hi _ hx => h.2.mem hi hx },
-      or_failure_of_valid hs fun hv hc => ⟨{
-        sleepySafe := fun cap g hcap hg h =>
-          (goldilocks_sleepySafe S hS A rho hn hv cap g hcap hg h).resolve_right hc
-        sleepyLive := fun cap g hcap hg i h led =>
-          (goldilocks_sleepyLive S hS A rho hn hv cap g hcap hg i h led).resolve_right hc
-        persists := fun g hg T b₀ b₁ h =>
-          (goldilocks_persists S hS A rho hn hv g hg T b₀ b₁ h).resolve_right hc }, {
-        healthyLive := fun cap g hg i gst h led =>
-          (goldilocks_healthyLive S hS hM A rho hv cap g hg i gst h led).resolve_right hc
-        healedSafe := fun cap g hcap hg i gst h led =>
-          (goldilocks_healedSafe S hS hM A rho hv cap g hcap hg i gst h led).resolve_right hc }, {
-        requested := fun i gst service bound led =>
-          requested_iff.1
-            ((goldilocks_requested S hS hM E hn hα rho hv hf (goldilocks_healthyLive S hS hM A rho
-            hv _ _ hf i gst ⟨service, fun _ => bound⟩ led)).resolve_right hc)
-        effective := fun i gst service bound led _ _ _ _ hu hj hr ht =>
-          goldilocks_effective hS hM A rho hn hv hc service bound led one settles hu hj hr ht }⟩⟩
-  · exact (goldilocks_requested S hS hM E hn hα rho hv hf
-      (goldilocks_healthyLive S hS hM A rho hv _ _ hf i 0 ⟨service, fun _ => bound⟩
-      led)).resolve_right hc
+  have acc := fun g hg => goldilocks_shared_accountable S hS hM E hn
+    (K := goldilocksAdvert A) (g := g) hα rho hs hg
+  refine ⟨goldilocks_always rho hs fun g hg => (acc g hg).imp_left fun h => h.1.weight, {
+    included := or_failure_of_valid hs fun hv _ => goldilocks_included _ E hn rho hv
+    read := fun g hg => (acc g hg).imp_left fun h _ _ hi _ hx => h.2.mem hi hx },
+    or_failure_of_valid hs fun hv hc => ⟨{
+      sleepySafe := fun cap g hcap hg h =>
+        (goldilocks_sleepySafe S hS A rho hn hv cap g hcap hg h).resolve_right hc
+      sleepyLive := fun cap g hcap hg i h led =>
+        (goldilocks_sleepyLive S hS A rho hn hv cap g hcap hg i h led).resolve_right hc
+      persists := fun g hg T b₀ b₁ h =>
+        (goldilocks_persists S hS A rho hn hv g hg T b₀ b₁ h).resolve_right hc }, {
+      healthyLive := fun cap g hg i gst h led =>
+        (goldilocks_healthyLive S hS hM A rho hv cap g hg i gst h led).resolve_right hc
+      healedSafe := fun cap g hcap hg i gst h led =>
+        (goldilocks_healedSafe S hS hM A rho hv cap g hcap hg i gst h led).resolve_right hc }, {
+      requested := fun i gst service bound led => requested_iff.1
+        ((goldilocks_healthyRows hM hS A hn rho hv hc i gst).requested service bound led)
+      effective := fun i gst service bound led _ _ _ _ hu hj hr ht =>
+        goldilocks_effective hS hM A rho hn hv hc service bound led one settles hu hj hr ht }⟩⟩
 
 /-- **Goldilocks is correct with every policy that hands over and settles.** -/
 theorem goldilocks_with (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r) :
