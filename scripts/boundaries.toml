@@ -1542,8 +1542,8 @@ about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
 name = "Instances.Goldilocks.Milestones.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.TableRule"]
 expose = true
-allow = ["Instances.Goldilocks.TableRule"]
-about = "untrusted milestone layer: the older statement for any mechanism, its property table, weak subjectivity"
+allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.TableRule"]
+about = "untrusted milestone layer: the certified Goldilocks headline with any mechanism in place of dynasties; the older statement for any mechanism, its property table, weak subjectivity"
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.DynastyRule"
@@ -1555,20 +1555,26 @@ about = "untrusted milestone layer: the older headline of Goldilocks with dynast
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.TableRule"]
-allow = ["Lemmas", "ProtocolBlocks.Lemmas.FGChain", "Instances.Goldilocks.Milestones.TableRule"]
-about = "proofs about every mechanism"
+allow = ["Proofs.RegimesRealizable", "Instances.Goldilocks.DynastyRule",
+         "Instances.Goldilocks.Lemmas.Growing", "Instances.Goldilocks.Milestones.TableRule"]
+about = "proofs about every policy that hands over and settles, and about the Goldilocks node that counts with it (from DynastyRule only slotOf)"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
-allow = ["Proofs.RegimesRealizable", "Instances.Goldilocks.Lemmas.Growing",
-         "Instances.Goldilocks.Milestones.DynastyRule", "Instances.Goldilocks.Lemmas.TableRule"]
-about = "proofs about dynasties, and about the Goldilocks node that counts with them"
+allow = ["Instances.Goldilocks.Milestones.DynastyRule", "Instances.Goldilocks.Lemmas.TableRule"]
+about = "dynasties hand over and settle in three rounds"
+
+[[layer]]
+name = "Instances.Goldilocks.Proofs.TableRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.TableRule"]
+allow = ["Instances.Goldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.TableRule"]
+about = "Goldilocks is correct with every policy that hands over and settles"
 
 [[layer]]
 name = "Instances.Goldilocks.Proofs.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
-allow = ["Instances.Goldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.DynastyRule"]
+allow = ["Instances.Goldilocks.Proofs.TableRule", "Instances.Goldilocks.Lemmas.DynastyRule"]
 about = "Goldilocks with dynasties is correct"
 
 [[layer]]
@@ -1598,21 +1604,35 @@ allow = ["Instances.EpbsGoldilocks.DynastyCorrect", "Instances.Goldilocks.Milest
 about = "untrusted milestone layer: the older headline of ePBS with dynasties"
 
 [[layer]]
-name = "Instances.EpbsGoldilocks.Lemmas.Dynasty"
-prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty"]
-allow = ["Instances.EpbsGoldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.DynastyRule",
-         "Instances.EpbsGoldilocks.Milestones.Dynasty"]
-about = "proofs about the ePBS node that counts with dynasties"
+name = "Instances.EpbsGoldilocks.Milestones.TableRule"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.TableRule"]
+expose = true
+allow = ["Instances.EpbsGoldilocks.Statements", "Instances.EpbsGoldilocks.TableHost"]
+about = "untrusted milestone layer: the certified ePBS headline with any mechanism in place of dynasties"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.Lemmas.TableRule"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule"]
+allow = ["Instances.EpbsGoldilocks.Proofs.Always", "Instances.Goldilocks.Lemmas.TableRule",
+         "Instances.EpbsGoldilocks.Milestones.TableRule"]
+about = "proofs about the ePBS node that counts with a policy"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.TableRule"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule"]
+allow = ["Instances.EpbsGoldilocks.Proofs.LocalReadPoint", "Instances.EpbsGoldilocks.Lemmas.TableRule",
+         "Instances.EpbsGoldilocks.Proofs.Correct"]
+about = "ePBS is correct with every policy that hands over and settles"
 
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Dynasty"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty"]
-allow = ["Instances.EpbsGoldilocks.Proofs.LocalReadPoint", "Instances.EpbsGoldilocks.Lemmas.Dynasty",
-         "Instances.EpbsGoldilocks.Proofs.Correct"]
+allow = ["Instances.EpbsGoldilocks.Proofs.TableRule", "Instances.EpbsGoldilocks.Milestones.Dynasty",
+         "Instances.Goldilocks.Lemmas.DynastyRule"]
 about = "ePBS with dynasties is correct"
 
 # The static reuse API (check-boundaries.py, docstring "Reuse"): the exact static modules that the dynasty proofs
-# may import, by area, and who may import them. `consumers` are module prefixes: a directory of Lemmas.Dynasty when
+# may import, by area, and who may import them. `consumers` are module prefixes: a directory of Lemmas.TableRule when
 # at least a third of its modules use the entry (Rows in every entry, Healing and Weighted in most), otherwise the
 # using modules by name (all users in Simulation, Endpoint, Valset and Realizable, where few modules do). A user
 # imports a listed module or reaches one through another dynasty module (the closure walk stops at a listed module,
@@ -1637,8 +1657,10 @@ trusted = true
 exclude = ["ConsensusLean.Spec.Dynamic",
            "ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect",
            "ConsensusLean.Instances.EpbsGoldilocks.TableHost",
+           "ConsensusLean.Instances.EpbsGoldilocks.Milestones.TableRule",
            "ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty",
-           "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty",
+           "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule",
+           "ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule",
            "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty",
            "ConsensusLean.Instances.Goldilocks.TableRule",
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
@@ -1646,6 +1668,7 @@ exclude = ["ConsensusLean.Spec.Dynamic",
            "ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule",
+           "ConsensusLean.Instances.Goldilocks.Proofs.TableRule",
            "ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
 
 # The static Goldilocks surface and the trusted layers never read ePBS (which reads them).
