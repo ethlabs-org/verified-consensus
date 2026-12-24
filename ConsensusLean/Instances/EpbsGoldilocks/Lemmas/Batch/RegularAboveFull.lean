@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclu
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkFull
 
 /-! # The regular confirmation above a FULL node, with the anchor on that node's line
 
@@ -52,43 +53,17 @@ theorem regular_confirms_above_x (hTree : Φ.tree.Finite)
   let D : Declaration sp.n Node := {A.headView Φ s ⊤ with
     support := (A.headView Φ s (ETime.of (sp.ts s + 2 * sp.Δ))).support}
   have hD : D.participants ⊆ seats := hPart
-  have hsd := Finset.card_sdiff_add_card_inter seats H
-  rw [Finset.inter_eq_right.mpr hHs] at hsd
+  have hsd := Finset.card_sdiff_add_card_eq_card hHs
   have hpS := Finset.card_le_card hD
-  have hown {k} (hk : k ∈ H) : ∃ a ∈ D.held, a.signer = k ∧ a ∈ D.support ∧ Extends Φ x a.target ∧
-      D.held.filter (fun v => v.signer = k) = {a} := by
-    obtain ⟨a, ha, hka, hs, hb, hu⟩ := hVotes k hk
-    refine ⟨a, ha, hka, hs, hb, ?_⟩
-    ext v
-    simp only [Finset.mem_filter, Finset.mem_singleton]
-    exact ⟨fun h => hu v h.1 h.2, fun h => h ▸ ⟨ha, hka⟩⟩
-  have hux : H.card ≤ D.score (Extends Φ x) := by
-    apply Finset.card_le_card
-    intro k hk
-    obtain ⟨a, ha, rfl, hs, hb, he⟩ := hown hk
-    refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩, ?_⟩
-    rw [he]
-    simp only [Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton, exists_eq_left]
-    exact ⟨hs, hb⟩
+  have hScore (y : Node) := score_bounds_above (D := D) (x := y) hRoot seats H hD hVotes
+  have hux : H.card ≤ D.score (Extends Φ x) := (hScore x).1 .refl
   -- a node with more than the faulty share of positives is on `x`'s line
-  have line : ∀ y, (seats \ H).card < D.score (Extends Φ y) →
+  have line (y : Node) (hy : (seats \ H).card < D.score (Extends Φ y)) :
       Extends Φ x y ∨ Extends Φ y x := by
-    intro y hy
     by_contra hno
-    unfold Declaration.score at hy
-    refine absurd hy (not_lt.mpr (Finset.card_le_card ?_))
-    intro k hk
-    obtain ⟨hp, hk⟩ := Finset.mem_filter.mp hk
-    refine Finset.mem_sdiff.mpr ⟨hD hp, fun hkH => ?_⟩
-    obtain ⟨a, -, -, -, hxa, he⟩ := hown hkH
-    rw [he] at hk
-    simp only [Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton,
-      exists_eq_left] at hk
-    exact hno (extends_total hRoot hxa hk.2)
-  have hpH : H.card ≤ D.participants.card := by
-    apply Finset.card_le_card
-    intro k hk
-    obtain ⟨a, ha, rfl, -⟩ := hown hk
+    exact hy.not_ge ((hScore y).2 ⟨fun h => hno (Or.inr h), fun h => hno (Or.inl h)⟩)
+  have hpH : H.card ≤ D.participants.card := Finset.card_le_card fun k hk => by
+    obtain ⟨a, ha, rfl, -⟩ := hVotes k hk
     exact Finset.mem_image.mpr ⟨a, ha, rfl⟩
   have hxs : (seats \ H).card < D.score (Extends Φ x) := by omega
   have hroot : ∀ {p : Node → Prop}, (∀ y, p y → Confirmation.Candidate Φ s y) →
@@ -127,20 +102,10 @@ theorem regular_confirms_above_x (hTree : Φ.tree.Finite)
     rw [hf]
     exact List.mem_singleton_self _
   · intro l hl
-    rcases List.mem_append.mp hl with hl | hl
-    · rcases List.mem_append.mp hl with hl | hl
-      · cases hf : Confirmation.deepest Φ _ with
-        | none => rw [hf] at hl; simp at hl
-        | some y =>
-          rw [hf] at hl
-          obtain rfl := List.mem_singleton.mp hl
-          exact Or.inr ⟨rfl, extends_total hRoot hxc' (Confirmation.deepest_spec hf).1.1.2.2.1⟩
-      · cases hz : Confirmation.deepest Φ _ with
-        | none => rw [hz] at hl; simp at hl
-        | some y =>
-          rw [hz] at hl
-          obtain rfl := List.mem_singleton.mp hl
-          exact Or.inr ⟨rfl, extends_total hRoot hxc' (Confirmation.deepest_spec hz).1.1.2.2.1⟩
+    simp only [List.mem_append, Option.mem_toList, Option.map_eq_some_iff] at hl
+    rcases hl with (⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩) | hl
+    · exact Or.inr ⟨rfl, extends_total hRoot hxc' (Confirmation.deepest_spec hy).1.1.2.2.1⟩
+    · exact Or.inr ⟨rfl, extends_total hRoot hxc' (Confirmation.deepest_spec hy).1.1.2.2.1⟩
     · exact Or.inl hl
 
 /-- **The record is above `x` when the anchor is.** With every rooted stored lock below the

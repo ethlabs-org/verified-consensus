@@ -9,23 +9,15 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.FinalitySlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # The regular FULL read: run-side pieces
+/-! # The batch votes in a reader's regular view
 
-Pieces of the regular FULL row of G4(b) (`RegularFull`), whose read is the reader's regular tick at
-`ts(b.slot + 2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
-* `drainedAt_mono`: a run drained at a slot is drained at every later slot (same read bound);
-* `finalized_anc_candidate_two`: the finalized-tip step of `finalized_anc_candidate` for stores of
-  blocks of slot at most `b.slot + 2` (a finalized block other than genesis is two slots below a
-  block of its store, `store_F_slot`);
-* `regularView_batch_node`: the batch votes in a reader's regular view (`regularView_batch`) for
-  any candidate node `x` and batch slot, the honest votes extending `x` rather than naming it
-  (`promptBallot_runExtends`). -/
+The regular FULL row of G4(b) (`RegularFull`) reads the reader's regular tick at
+`ts(b.slot + 2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`. `regularView_batch_node`
+gives the batch votes in its view, for any candidate node `x` and batch slot, the honest votes
+extending `x` rather than naming it (`promptBallot_runExtends`). -/
 
 public section
 
@@ -36,14 +28,13 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open Classical in
-/-- **The batch votes in a reader's regular view, for any candidate node.** `regularView_batch`
-(RegularVotes.lean) for the Healthy batch premise (denominator 3) for a node `x` at slot `σ`: with
-GST at or before `ts(σ)` and the freeze `ts(σ) + 3Δ` within the service horizon, at an honest
-reader's regular tally `q₂` of slot `σ` whose finalized block after the event is below every honest
-block named by a horizon-honest ballot of slot `σ` (`hFB`), the seats of slot `σ` and their
-horizon-honest part `H` satisfy the batch-vote conjuncts of the regular tick, each seat of `H`
-holding exactly one ballot, early-supported, whose target extends `x` (`promptBallot_runExtends`).
--/
+/-- **The batch votes in a reader's regular view, for any candidate node.** The Healthy
+batch premise (denominator 3) for a node `x` at slot `σ`: with GST at or before `ts(σ)` and the
+freeze `ts(σ) + 3Δ` within the service horizon, at an honest reader's regular tally `q₂` of slot
+`σ` whose finalized block after the event is below every honest block named by a horizon-honest
+ballot of slot `σ` (`hFB`), the seats of slot `σ` and their horizon-honest part `H`
+satisfy the batch-vote conjuncts of the regular tick, each seat of `H` holding exactly one ballot,
+early-supported, whose target extends `x` (`promptBallot_runExtends`). -/
 theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {x : Node} {σ : Nat}
@@ -65,9 +56,6 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
         RunExtends r x a.target ∧ ∀ a' ∈ q₂.heads.held, a'.signer = k → a' = a := by
   intro seats H
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hcoh := heldBlocks_coherent hv hnc
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
   -- the reader's regular tally reads its pool
   obtain ⟨hl₂, -, -, -, A₂, hR, -, hA₂U, -, -⟩ := Family.regular_event hv v hq₂ hk₂
   obtain ⟨-, -, -, -, hheld, -⟩ := AC.regTally_iff.mp hR
@@ -75,34 +63,22 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     fun a ha => by
       obtain ⟨u, hu, -⟩ := hheld a ha
       exact ⟨u, hA₂U _ hu⟩
-  have hcard : seats.card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 σ)
-    change seats.card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
-  refine ⟨Finset.filter_subset _ _, hcard, ?_, ?_, ?_⟩
+  refine ⟨Finset.filter_subset _ _, Compat.headCommittee_card hv σ, ?_, ?_, ?_⟩
   · -- the faulty seats are fewer than a third
     have hF := hB.1
     change 3 * ((seats.map r.2.key.toEmbedding) ∩ r.2.point.faultyAt r.2.horizon).card <
       (seats.map r.2.key.toEmbedding).card at hF
-    have hsd : seats \ H = seats.filter fun k => r.2.key k ∈ r.2.point.faultyAt r.2.horizon := by
-      ext k
-      simp only [H, Finset.mem_sdiff, Finset.mem_filter]
-      constructor
-      · rintro ⟨hk, hn⟩
-        exact ⟨hk, by by_contra hf; exact hn ⟨hk, hf⟩⟩
-      · rintro ⟨hk, hf⟩
-        exact ⟨hk, fun h => h.2 hf⟩
     have hm : (seats.map r.2.key.toEmbedding) ∩ r.2.point.faultyAt r.2.horizon =
-        (seats.filter fun k => r.2.key k ∈ r.2.point.faultyAt r.2.horizon).map
-          r.2.key.toEmbedding := by
+        (seats \ H).map r.2.key.toEmbedding := by
       ext y
-      simp only [Finset.mem_inter, Finset.mem_map, Finset.mem_filter, Equiv.coe_toEmbedding]
+      simp only [H, Finset.mem_inter, Finset.mem_map, Finset.mem_sdiff, Finset.mem_filter,
+        Equiv.coe_toEmbedding]
       constructor
-      · rintro ⟨⟨k, hk, rfl⟩, hf⟩; exact ⟨k, ⟨hk, hf⟩, rfl⟩
-      · rintro ⟨k, ⟨hk, hf⟩, rfl⟩; exact ⟨⟨k, hk, rfl⟩, hf⟩
-    rw [hm, Finset.card_map, Finset.card_map] at hF
-    rw [hsd]
-    exact hF
+      · rintro ⟨⟨k, hk, rfl⟩, hf⟩
+        exact ⟨k, ⟨hk, fun h => h.2 hf⟩, rfl⟩
+      · rintro ⟨k, ⟨hk, hf⟩, rfl⟩
+        exact ⟨⟨k, hk, rfl⟩, by_contra fun h => hf ⟨hk, h⟩⟩
+    rwa [hm, Finset.card_map, Finset.card_map] at hF
   · -- participants are seated
     intro k hk
     obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
@@ -119,42 +95,21 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     obtain ⟨i, u, o, a, -, hu, -, -, -, -, hka, has, q, hq, -, hem, hqu, -, -⟩ :=
       hB.2 k hks honT
     have haH : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := hka ▸ hkh
-    have huH : u ≤ r.2.horizon := by linarith
     have hax : r.2.point.HonestAt (r.2.key a.signer) q.time := by
-      rw [hka, hqu]; exact fun hf => hkh (r.2.point.faultyAt_mono huH hf)
+      rw [hqu]; exact fun hf => haH (r.2.point.faultyAt_mono (by linarith) hf)
     have haE : EmittedAt r a i := emittedAt_iff.mpr ⟨q, hka ▸ hq, hem, hax⟩
     have hext := promptBallot_runExtends hv hB.2 hH haE has haH
-    -- the shape of the target's block
-    obtain ⟨T, hT, hTr, hTs⟩ := emitted_target_slot_le hv haE
-    have hTH : T ∈ HonestBlocks r := by
-      obtain ⟨q', hq', he', hh'⟩ := emittedAt_iff.mp haE
-      obtain ⟨e0, he0, het⟩ := cast_event r hv hq' he'
-      have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp he0).1
-      have hct : r.2.cutTime (i + 1) = q'.time := by
-        simp only [Model.Run.cutTime, he0]; exact het
-      exact store_subset_honestBlocks hv hil (hct ▸ hh') hT
-    have hShape : ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-        B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending) := by
-      intro B hB' hBr
-      obtain rfl : B = T := hinj hB' hTH (hBr.trans hTr.symm)
-      exact ⟨hTs, fun he => emitted_target_pending hv haE hT hTr he⟩
     have huniq : ∀ a' ∈ q₂.heads.held, a'.signer = k → a'.slot = a.slot → a' = a := by
       intro a' ha' hs' hsl'
       obtain ⟨u', hu'⟩ := hpool a' ha'
-      have hcH : r.2.cutTime (i₂ + 1) ≤ r.2.horizon := by
-        obtain ⟨e, he⟩ : ∃ e, r.2.events[i₂]? = some e :=
-          ⟨_, List.getElem?_eq_getElem hl₂⟩
-        have hc : r.2.cutTime (i₂ + 1) = e.time := by simp only [Model.Run.cutTime, he]
-        rw [hc]
-        exact ((show r.2.ExecutionValid from hv).in_horizon e (List.mem_of_getElem? he)).2
       have hk' : r.2.point.HonestAt (r.2.key a'.signer) (r.2.cutTime (i₂ + 1)) := by
         rw [hs']
-        exact fun hf => hkh (r.2.point.faultyAt_mono hcH hf)
+        exact fun hf => hkh (r.2.point.faultyAt_mono (evtTime_bounds hv hl₂).2 hf)
       obtain ⟨j', -, hE'⟩ := pool_ballot_emitted hv hl₂ hu' hk'
       exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a' a j' i hE' haE
         (hs'.trans hka.symm) hsl'
     rcases regular_read_supports_honest_cast hv hnc hD.reset.net (hka ▸ hq) hem hax has hg hq₂ hk₂
-      hs₂ hh₂ hdz (hFB a i haE has haH) hShape with
+      hs₂ hh₂ hdz (hFB a i haE has haH) (fun B hB' => emitted_target_shape hv hnc haE hB') with
       ⟨hah, has2⟩ | ⟨a₁, h₁, a₂, h₂, h12, h1, -, hs1, -, hsl1, -⟩
     · refine ⟨a, hah, hka, has2, hext, fun a' ha' hs' => huniq a' ha' hs' ?_⟩
       obtain ⟨-, -, hsl'⟩ := hheld a' ha'

@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import Mathlib.Data.Finset.Max
@@ -19,41 +20,11 @@ including a status already fixed at that anchor. -/
 theorem outputHead_extends_anchor {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {t : Time} (hF : Φ.F ∈ Φ.tree) :
     Extends Φ (AC.anchor sp A Φ t) (AC.outputHead sp A Φ t) := by
-  classical
-  let a := AC.anchor sp A Φ t
-  have ha : ∃ B ∈ Φ.tree, B.root = a.root := by
-    simp only [a, AC.anchor, Confirmation.deepest]
-    split
-    · rename_i h
-      obtain ⟨l, hl, hr⟩ := h.choose_spec.1
-      unfold AC.live at hl
-      obtain ⟨l₀, _, hl₀⟩ := List.mem_filterMap.mp hl
-      split at hl₀
-      · obtain ⟨x, hx, he⟩ := Option.map_eq_some_iff.mp hl₀
-        have hrx : x = h.choose := (congrArg Lock.target he).trans hr
-        simp only [Confirmation.deepest] at hx
-        split at hx
-        · rename_i hex
-          cases hx
-          obtain ⟨B, hB, hroot, _⟩ := hex.choose_spec.1.1
-          exact ⟨B, hB.1, hroot.trans (congrArg Node.root hrx)⟩
-        · contradiction
-      · contradiction
-    · exact ⟨Φ.F, hF, rfl⟩
-  have hB : AC.beacon sp Φ a ∈ Φ.tree := by
-    simp only [AC.beacon, dite_eq_left ha]
-    exact ha.choose_spec.1
-  have hr : (AC.beacon sp Φ a).root = a.root := by
-    simp only [AC.beacon, dite_eq_left ha]
-    exact ha.choose_spec.2
-  have he : (⟨(AC.beacon sp Φ a).root, a.status⟩ : Node) = a := by
-    rw [hr]
-  have hw := headWalk_extends a (sp.slot t) (AC.views sp A Φ t false)
-    (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-      else (AC.views sp A Φ t true)) (AC.splitCount sp A Φ (sp.slot t) false)
-    (AC.domain sp A Φ Φ.tree) A.holds Φ.tree.ncard (AC.beacon sp Φ a) a.status hB
-  rw [he] at hw
-  exact hw
+  obtain ⟨hB, hr⟩ := AC.beacon_spec (sp := sp) (AC.anchor_root (A := A) (t := t) hF)
+  have he : (⟨(AC.beacon sp Φ (AC.anchor sp A Φ t)).root, (AC.anchor sp A Φ t).status⟩ : Node) =
+      AC.anchor sp A Φ t := by rw [hr]
+  nth_rw 1 [← he]
+  exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
 
 /-- A candidate under the finalized root that is in both the record and the raw
 head cannot be lost when the confirmed tip takes their deepest common prefix. -/
@@ -63,48 +34,17 @@ theorem extends_refinedTip_of_record_and_anchor {sp : Goldilocks.AC.ACParams}
     (hF : Φ.F ∈ Φ.tree) (hFx : Extends Φ ⟨Φ.F.root, .pending⟩ x)
     (hRec : Extends Φ x A.latestConfirmed) (hAnchor : Extends Φ x (AC.anchor sp A Φ t)) :
     Extends Φ x (AC.refinedTip sp A Φ t) := by
-  classical
-  let H := AC.outputHead sp A Φ t
   let good := fun y => Extends Φ ⟨Φ.F.root, .pending⟩ y ∧
-    Extends Φ y A.latestConfirmed ∧ Extends Φ y H
+    Extends Φ y A.latestConfirmed ∧ Extends Φ y (AC.outputHead sp A Φ t)
   have hx : good x := ⟨hFx, hRec, hAnchor.trans (outputHead_extends_anchor hF)⟩
-  let ns := ((hTree.toFinset.image (fun B => B.root)).product
-    ({.pending, .empty, .full} : Finset Status)).image (fun p => Node.mk p.1 p.2)
-  let S := ns.filter good
-  have mem {y} : y ∈ S ↔ good y := by
-    refine ⟨fun hy => (Finset.mem_filter.mp hy).2, fun hy => ?_⟩
-    obtain ⟨B, hB, hr⟩ := root_of_extends ⟨Φ.F, hF, rfl⟩ hy.1
-    refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨(y.root, y.status), ?_, ?_⟩, hy⟩
-    swap
-    · cases y; rfl
-    exact Finset.mem_product.mpr ⟨Finset.mem_image.mpr ⟨B, by simpa using hB, hr⟩,
-      by cases y.status <;> simp⟩
-  obtain ⟨m, hm, hmax⟩ := Finset.exists_max_image S (Confirmation.rank Φ) ⟨x, mem.mpr hx⟩
-  have rank_lt (y) (hy : good y) (hne : y ≠ m) : Confirmation.rank Φ y < Confirmation.rank Φ m := by
-    rcases extends_total hRoot hy.2.2 (mem.mp hm).2.2 with he | he
-    · exact rank_lt_of_extends hTree hRoot he hne
-    · exact ((rank_lt_of_extends hTree hRoot he (Ne.symm hne)).not_ge
-        (hmax y (mem.mpr hy))).elim
-  have hExists : ∃ z, good z ∧ ∀ y, good y → Confirmation.rank Φ y < Confirmation.rank Φ z ∨
-      (Confirmation.rank Φ y = Confirmation.rank Φ z ∧ (z.root < y.root ∨
-        (z.root = y.root ∧ (z.status = y.status ∨ z.status = .empty)))) := by
-    refine ⟨m, mem.mp hm, fun y hy => ?_⟩
-    by_cases h : y = m
-    · subst y
-      exact Or.inr ⟨rfl, Or.inr ⟨rfl, Or.inl rfl⟩⟩
-    · exact Or.inl (rank_lt y hy h)
+  obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree hx
+    fun y hy => root_of_extends ⟨Φ.F, hF, rfl⟩ hy.1
   change Extends Φ x ((Confirmation.deepest Φ good).getD ⟨Φ.F.root, .pending⟩)
-  simp only [Confirmation.deepest, dite_eq_left hExists, Option.getD_some]
-  have hz := hExists.choose_spec
-  rcases extends_total hRoot hx.2.2 hz.1.2.2 with he | he
-  · exact he
-  · by_cases eq : hExists.choose = x
-    · rw [eq]
-    · have hlt := rank_lt_of_extends hTree hRoot he eq
-      rcases hz.2 x hx with h | ⟨h, _⟩
-      · exact (hlt.asymm h).elim
-      · exact (hlt.ne h.symm).elim
+  rw [hm]
+  exact Confirmation.extends_deepest hTree hRoot hm hx
+    (extends_total hRoot hx.2.2 (Confirmation.deepest_spec hm).1.2.2)
 
+/-- The first header that a test finds is the only one the test accepts. -/
 private theorem find_header {n : Nat} {blocks : List (Beacon n)} {B : Beacon n}
     (unique : ∀ D ∈ blocks, ∀ C ∈ blocks, D.root = C.root → D = C) (hB : B ∈ blocks)
     {test : Beacon n → Bool} (ht : test B = true)
@@ -130,25 +70,12 @@ theorem mem_refinedPath_of_extends {n : Nat} {Φ : Frame n} {blocks : List (Beac
     fun _ hC _ hD he => unique _ (held _ hC) _ (held _ hD) he
   have step {C D : Beacon n} (hD : D ∈ blocks) (hCD : C.slot < D.slot) : count C < count D := by
     have hsub : (blocks.filter fun E => decide (E.slot ≤ C.slot)).Sublist
-        (blocks.filter fun E => decide (E.slot ≤ D.slot)) := by
-      have he : (blocks.filter (fun E => decide (E.slot ≤ D.slot))).filter
-          (fun E => decide (E.slot ≤ C.slot)) =
-            blocks.filter (fun E => decide (E.slot ≤ C.slot)) := by
-        rw [List.filter_filter]
-        congr 1
-        funext E
-        by_cases h : E.slot ≤ C.slot
-        · simp [h, h.trans hCD.le]
-        · simp [h]
-      rw [← he]
-      exact List.filter_sublist
-    apply lt_of_le_of_ne hsub.length_le
-    intro he
-    have hEq := hsub.eq_of_length he
-    have hmem : D ∈ blocks.filter (fun E => decide (E.slot ≤ D.slot)) := by simp [hD]
-    rw [← hEq] at hmem
-    have hle : D.slot ≤ C.slot := of_decide_eq_true (List.mem_filter.mp hmem).2
-    exact hCD.not_ge hle
+        (blocks.filter fun E => decide (E.slot ≤ D.slot)) :=
+      List.monotone_filter_right _ fun E h => decide_eq_true ((of_decide_eq_true h).trans hCD.le)
+    refine lt_of_le_of_ne hsub.length_le fun he => ?_
+    have hmem : D ∈ blocks.filter (fun E => decide (E.slot ≤ C.slot)) :=
+      hsub.eq_of_length he ▸ List.mem_filter.mpr ⟨hD, by simp⟩
+    exact hCD.not_ge (of_decide_eq_true (List.mem_filter.mp hmem).2)
   have go (k : Nat) (C : Beacon n) (hC : C ∈ Φ.tree) (i : Status)
       (hk : count C ≤ k) (hc : Extends Φ ⟨B.root, status⟩ ⟨C.root, i⟩) :
       ∃ observed, (status = .pending ∨ status = observed) ∧
@@ -214,6 +141,17 @@ theorem mem_refinedPath_of_extends {n : Nat} {Φ : Frame n} {blocks : List (Beac
   rw [← he]
   exact go _ C hC tip.status hk (he.symm ▸ h)
 
+/-- The frame of a read is finite, with one block per root. -/
+private theorem read_frame_finite_injOn {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
+    {r : (epbsSystem ep V).Run} {v : V} {t : Time} :
+    let Φ := Goldilocks.Node.frame (localAt ep r v t).node
+    Φ.tree.Finite ∧ Set.InjOn (fun C : Beacon (Fintype.card V) => C.root) Φ.tree := by
+  classical
+  have hHeld := Family.frame_header_retained r v (((epbsSystem ep V).trace r).endCut t)
+  exact ⟨(Finset.finite_toSet ((localAt ep r v t).node.ac.blocks.map Prod.fst).toFinset).subset
+      fun C hC => List.mem_toFinset.mpr (hHeld C hC),
+    fun C hC D hD => (Family.retained_headers r v _).2 C (hHeld C hC) D (hHeld D hD)⟩
+
 /-- At an output cut with a matching record and anchor, a pending candidate appears
 with the status chosen by the path; a resolved candidate keeps its exact status. -/
 theorem onChain_of_record_and_anchor {V : Type} [Fintype V] [DecidableEq V]
@@ -230,14 +168,10 @@ theorem onChain_of_record_and_anchor {V : Type} [Fintype V] [DecidableEq V]
   classical
   obtain ⟨hF, hB, hFx, hRec, hAnchor⟩ := h
   let i := ((epbsSystem ep V).trace r).endCut t
-  have hHeld := Family.frame_header_retained r v i
-  let retained := ((localAt ep r v t).node.ac.blocks.map Prod.fst).toFinset
-  have hTree := (Finset.finite_toSet retained).subset
-    (fun C hC => List.mem_toFinset.mpr (hHeld C hC))
-  have hUnique := (Family.retained_headers r v i).2
-  exact mem_refinedPath_of_extends hHeld hUnique hB
-    (extends_refinedTip_of_record_and_anchor hTree
-      (fun C hC D hD he => hUnique C (hHeld C hC) D (hHeld D hD) he) hF hFx hRec hAnchor)
+  obtain ⟨hTree, hRoot⟩ := read_frame_finite_injOn (ep := ep) (r := r) (v := v) (t := t)
+  exact mem_refinedPath_of_extends (Family.frame_header_retained r v i)
+    (Family.retained_headers r v i).2 hB
+    (extends_refinedTip_of_record_and_anchor hTree hRoot hF hFx hRec hAnchor)
 
 /-- **The read from the locks.** A recorded node of `B` under the finalized root is on the
 confirmed chain once it is in the domain, an unexpired stored lock is above it, and every
@@ -260,15 +194,7 @@ theorem onChain_of_locks {V : Type} [Fintype V] [DecidableEq V]
       OnChain ep r .confirmed v t B observed := by
   classical
   obtain ⟨hF, hB, hFx, hRec, hDom, ⟨l₀, hl₀, he₀, hbl₀, hr₀⟩, hAll⟩ := h
-  let i := ((epbsSystem ep V).trace r).endCut t
-  have hHeld := Family.frame_header_retained r v i
-  let retained := ((localAt ep r v t).node.ac.blocks.map Prod.fst).toFinset
-  have hTree := (Finset.finite_toSet retained).subset
-    (fun C hC => List.mem_toFinset.mpr (hHeld C hC))
-  have hUnique := (Family.retained_headers r v i).2
-  have hRoot : Set.InjOn (fun C : Beacon (Fintype.card V) => C.root)
-      (Goldilocks.Node.frame (localAt ep r v t).node).tree :=
-    fun C hC D hD he => hUnique C (hHeld C hC) D (hHeld D hD) he
+  obtain ⟨hTree, hRoot⟩ := read_frame_finite_injOn (ep := ep) (r := r) (v := v) (t := t)
   obtain ⟨l, hl, -, -, -, hbl⟩ := AC.exists_live hTree hRoot hl₀ he₀ hr₀ hDom hbl₀
   have hAnchor := AC.extends_anchor hTree hRoot
     (fun l hl => AC.live_comparable hRoot hAll hl) hl hbl

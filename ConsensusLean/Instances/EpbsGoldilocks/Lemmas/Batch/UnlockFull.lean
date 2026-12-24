@@ -2,21 +2,19 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReadMajority
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReadFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFullRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.FinalitySlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The unlocking views of the batch after a FULL candidate
 
 `unlock_of_view` (Batch/ReaderOld) for `⟨b, FULL⟩` (`unlock_of_view_full`), the input `hUnl` of
 `readerLocks_at_tick_node` with `P = ⟨b, FULL⟩`: an honest voter tally of slot `σ = b.slot + 1`
 holds in its views a half-committee of supported votes whose targets extend `⟨b, FULL⟩` in its
-frame (`honestViewMajorityH_of_drained`, `promptBallot_runExtends`, `runExtends_to_frame`), and
+frame (`voterView_majority_above`, `promptBallot_runExtends`, `runExtends_to_frame`), and
 the frame's store holds `b` above its finalized block: some vote's target block is above `b`, and
 the finalized block is two slots below a block of a store of slot at most `b.slot + 2`
 (`store_F_slot`), so not above `b`. -/
@@ -31,7 +29,6 @@ open Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-open FGProjection.RunCuts in
 /-- **The unlocking views of the slot after a FULL candidate.** -/
 theorem unlock_of_view_full (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
@@ -58,88 +55,41 @@ theorem unlock_of_view_full (hv : (epbsSystem ep V).Valid r)
       ∀ k ∈ H, ∃ c ∈ q.heads.support, c ∈ q.heads.held ∧ c.signer = k ∧
         Extends q.frame ⟨b.root, .full⟩ c.target := by
   have hcoh := heldBlocks_coherent hv hnc
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
   have hsubH : st.tree ⊆ HonestBlocks r := hsub.trans (store_subset_honestBlocks hv hkl hvk)
-  have hheld : st.tree ⊆ HeldBlocks r := fun B hB =>
-    FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, k, hsub hB⟩
-  have toSt : ∀ {X Y : Beacon (Fintype.card V)}, Goldilocks.Anc (HeldBlocks r) X Y →
-      Y ∈ st.tree → st.Anc X Y := by
-    intro X Y h hY
-    induction h with
-    | refl => exact .refl
-    | tail _ hYC ih =>
-      rcases ((Goldilocks.Store.accepted_tree _ _ _ _ hr).2.2.2 _ hY).cases_tail with
-        hg | ⟨Z, -, hZ⟩
-      · exact absurd hYC.2.2 (by rw [hg]; simp [Goldilocks.Params.genesisBlock])
-      · obtain rfl : Z = _ := hcoh.1 (hheld hZ.1) hYC.1
-          (Option.some.inj (hZ.2.2.symm.trans hYC.2.2))
-        exact (ih hZ.1).tail hZ
-  -- honest slot-`σ` ballots are above `⟨b, FULL⟩`
-  have hext : ∀ c jc, EmittedAt r c jc → c.slot = b.slot + 1 →
-      r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
-      ∃ T ∈ HonestBlocks r, T.root = c.target.root ∧ Goldilocks.Anc (HonestBlocks r) b T := by
-    intro c jc hc hcs hch
-    obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp
-      (ballotAbove_of_runExtends_honest hv hnc hbH (promptBallot_runExtends hv hPH hH hc hcs hch))
-    rw [hinj hR hbH hRr] at hRT
-    exact ⟨T, hT, hTr, hRT⟩
-  obtain ⟨H, -, -, hcC, hHv⟩ := honestViewMajorityH_iff.mp
-    (honestViewMajorityH_of_drained hv hnc hD) v j' q (b.slot + 1) hj' hvh hq hk hqs (by omega)
-    (by simpa using hg) hbz
-    (fun c jc hc hcs hch B hB hBr => by
-      obtain ⟨T, hT, hTr, hbT⟩ := hext c jc hc hcs hch
-      obtain rfl : B = T := hinj hB hT (hBr.trans hTr.symm)
-      exact hFb.trans hbT)
-    (fun c jc hc hcs hch B hB hBr => by
-      obtain ⟨T, hT, hTr, hTs⟩ := emitted_target_slot_le hv hc
-      have hcH : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (jc + 1)) := fun hf =>
-        hch (r.2.point.faultyAt_mono (by
-          have hΔ := r.1.ΔAC_pos
-          have := (emittedAt_time hv hc).2
-          rw [hcs] at this
-          exact le_trans this (le_trans (by linarith) hH)) hf)
-      have hTH := store_subset_honestBlocks hv (emittedAt_lt_length hv hc) hcH hT
-      obtain rfl : B = T := hinj hB hTH (hBr.trans hTr.symm)
-      exact ⟨hTs, fun h => emitted_target_pending hv hc hT hTr h⟩)
-  have hcs : (Family.params (Reads.atCut r v k)).committeeSize ≤ 2 * H.card := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 (b.slot + 1))
-    change (r.2.sel (.c1 (b.slot + 1))).card = min ep.headSeats (Fintype.card V) at h
-    change min (Fintype.card V) ep.headSeats ≤ 2 * H.card
-    rw [min_comm, ← h]
-    exact hcC.le
+  have hBase : ∀ c jc, EmittedAt r c jc → r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
+      c.slot = b.slot + 1 → RunExtends r ⟨b.root, .full⟩ c.target := fun c jc hc hch hcs =>
+    promptBallot_runExtends hv hPH hH hc hcs hch
+  obtain ⟨H, -, -, hcC, hHv⟩ := voterView_majority_above hv hnc hD hbH (Nat.le_add_left 1 _)
+    (by simpa using hg) hbz hBase hj' hvh hq hk hqs hFb
   -- `b` is held in `st` below a vote's target block, above the finalized block
-  obtain ⟨kk, hkk⟩ : H.Nonempty := Finset.card_pos.mp (by omega)
-  obtain ⟨-, hkh, c, -, hck, hcsl, -, -, ⟨X, hX, hXr⟩, jc, -, hcE⟩ := hHv kk hkk
+  obtain ⟨k₀, hk₀⟩ : H.Nonempty := Finset.card_pos.mp (by
+    have := lt_min (Fintype.card_pos_iff.mpr ⟨v⟩) ep.headSeats_pos
+    omega)
+  obtain ⟨c, -, -, -, -, ⟨X, hX, hXr⟩, jc, hcE, hch, hcs⟩ := hHv k₀ hk₀
   rw [hf] at hX
-  obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
-  obtain ⟨T, hT, hTr, hbT⟩ := hext c jc hcE hcsl (hck ▸ hkh)
-  obtain rfl : T = X₀ := hinj hT (hsubH hX₀) (hTr.trans hXr.symm)
-  have hbX := toSt (hbT.mono honestBlocks_subset_held) hX₀
-  have hbst : b ∈ st.tree := by
-    rcases Relation.ReflTransGen.cases_head hbX with h | ⟨_, hp, _⟩
-    · exact h ▸ hX₀
-    · exact hp.1
-  have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1
+  obtain ⟨X, ⟨hX, hFX⟩, rfl⟩ := hX
+  have hbX : st.Anc b X := Store.anc_of_honest hcoh hr (hsubH.trans honestBlocks_subset_held)
+    ((honest_anc_of_runExtends hv hnc (hBase c jc hcE hch hcs) hbH rfl (hsubH hX) hXr).mono
+      honestBlocks_subset_held) hX
+  have hbst : b ∈ st.tree := anc_mem_left hbX hX
+  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hr
   have hFbst : st.Anc st.F b := by
-    rcases Goldilocks.Anc.total hstcoh hFX₀ hbX with h | h
+    rcases Goldilocks.Anc.total hacc.2.1 hFX hbX with h | h
     · exact h
-    · have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
-      rcases store_F_slot hr with hgF | ⟨W, hW, hFW⟩
-      · have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hr
-        rw [hacc.2.1.1 hFm hacc.2.2.1 hgF]
-        exact hacc.2.2.2 b hbst
-      · have := hslot W (hsub hW)
-        rcases AC.slot_lt_of_store_anc hB h with heq | hlt
-        · rw [heq]; exact .refl
-        · omega
-  refine ⟨hbst, hFbst, H, hcs, fun kk hkk => ?_⟩
-  obtain ⟨-, hkh, c, hc, hck, hcsl, hcsup, -, ⟨Y, hY, hYr⟩, jc, -, hcE⟩ := hHv kk hkk
+    rcases store_F_slot hr with hgF | ⟨W, hW, hFW⟩
+    · rw [hacc.2.1.1 (Goldilocks.Store.cache_invariants _ _ _ _ hr).1 hacc.2.2.1 hgF]
+      exact hacc.2.2.2 b hbst
+    · have := hslot W (hsub hW)
+      rcases AC.slot_lt_of_store_anc hB h with heq | hlt
+      · rw [heq]; exact .refl
+      · omega
+  refine ⟨hbst, hFbst, H, hcC, fun k hk => ?_⟩
+  obtain ⟨c, hc, hck, hcsup, -, ⟨Y, hY, hYr⟩, jc, hcE, hch, hcs⟩ := hHv k hk
   refine ⟨c, hcsup, hc, hck, ?_⟩
   rw [hf] at hY ⊢
-  obtain ⟨Y₀, hY₀, rfl⟩ := hY
-  exact runExtends_to_frame hv hnc hr hsubH ⟨b, ⟨hbst, hFbst⟩, rfl⟩ ⟨Y₀, hY₀, hYr⟩
-    (promptBallot_runExtends hv hPH hH hcE hcsl (hck ▸ hkh))
+  obtain ⟨Y, hY, rfl⟩ := hY
+  exact runExtends_to_frame hv hnc hr hsubH ⟨b, ⟨hbst, hFbst⟩, rfl⟩ ⟨Y, hY, hYr⟩
+    (hBase c jc hcE hch hcs)
 
 end Consensus.EpbsGoldilocks
 
