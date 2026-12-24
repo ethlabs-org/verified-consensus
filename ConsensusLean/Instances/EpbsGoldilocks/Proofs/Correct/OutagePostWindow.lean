@@ -58,6 +58,28 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
+/-! # The lines around an outage, proved together
+
+`outage_post_window_carry_and_lines` proves `OutageLines` for the source read `a`. It first proves
+the lines for the origin `P` of `a`, by one induction on the event index `n`, and then passes from
+`P` down to `a`. At each step the lines before event `n` make the locks stored at cut `n`, and the
+live fast locks, compatible with `P`. From this the step proves three things about event `n`:
+* **Restored casts are above `P`** (`RestoredCasts`). For a cast of a later slot than the first
+  restored one, the holders of the preceding slot voted above `P`, their votes reach the caster
+  before its freeze, and they outnumber all other votes in its view (`restored_cast_extends`). A
+  cast of the first restored slot counts only when its caster was awake since the arming window
+  began. By the stop it is on the pre-stop vote line of `P`; after it, a lock that the caster wrote
+  in the window, or a cover of it, is still live and carries the cast
+  (`outage_holder_cast_of_window`).
+* **Casts of holders in the arming window are above `P`** (`OutageHolderLine`), by the same cases.
+* **A lock written at event `n` is compatible with `P`.** A fast lock written in the window has a
+  supporting holder, and a later one an honest supporter of a later slot. A slow lock lies below
+  each regular result of its creation window. A restored regular result is comparable with `P`;
+  either way the lock is compatible with `P`. An interior slow lock is compared through a row of its
+  creation window that was served before the stop (`outage_interior_slow_writer_compatible`).
+
+The lines about locks cover every honest validator, also one that restarted after the stop. -/
+
 public section
 
 namespace Consensus.EpbsGoldilocks.Correct
@@ -163,7 +185,6 @@ private theorem restored_cast_prev_early (hv : (epbsSystem ep V).Valid r) {b₁ 
 private theorem restored_cast_prior_target (clean : CleanRun r) {b₁ : Time}
     (post : PostStopService r b₁) {y : V} {i p j : Nat} {v a : HeadVote (Fintype.card V)}
     (cast : HonestHeadAt r y i p v) (slot : v.slot = a.slot + 1)
-    (awake : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * a.slot) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * a.slot + r.1.ΔAC) (prior : EmittedAt r a j)
     (above : RunExtends r ⟨(fgBeforeCall r y i p).F.root, .pending⟩ a.target) :
     ∃ B ∈ HonestBlocks r, B.root = a.target.root ∧ ∃ t < 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC,
@@ -187,7 +208,7 @@ private theorem restored_cast_prior_target (clean : CleanRun r) {b₁ : Time}
   have timeout := hmj.trans hdeadline
   obtain ⟨k, l, f, hki, hf, hc, htime⟩ := post.relay _ _ _ hm haccept y i p hy
     (List.getElem?_eq_some_iff.mp he).1
-    (restored_cast_prev_deadline hv cast slot awake restore timeout) anc
+    (restored_cast_prev_deadline hv cast slot restore timeout) anc
   have hk : k ≤ i := hki.elim Nat.le_of_lt (fun h => h.1.le)
   have early := htime.trans (restored_cast_prev_early hv cast slot restore timeout hk)
   have lo := (emittedAt_time hv (emittedAt_of_honestHeadAt hv cast)).1
@@ -277,8 +298,6 @@ private theorem restored_cast_supported_paths (clean : CleanRun r)
   push_cast at hend
   have path := casts.holder hv hout emitted ji hs (evtTime_mono hv ji.le hi)
     (show evtTime r i ≤ _ from hend.trans (by linarith [r.1.ΔAC_pos])) hbounds.2 hready
-  have awake := cast_awakeOnClosed hv hq hqv honest.2
-  rw [slot, Nat.add_sub_cancel] at awake
   obtain ⟨Q, hQ, hQa, hhon⟩ := emittedAt_iff.mp emitted
   obtain ⟨send, time, _, _⟩ := head_cast_sends hv hQ hQa
   have hx := time ▸ hhon
@@ -287,11 +306,11 @@ private theorem restored_cast_supported_paths (clean : CleanRun r)
   have hqslot : q.slot = a.slot := by rwa [hcastSlot, slot, Nat.add_sub_cancel] at qs
   have consume : Consumes e (evtTime r i) (.head a) :=
     ⟨ℓ, cut, joined, Or.inl ⟨q, (tallyDelta_eq e) ▸ delta, hqslot⟩⟩
-  have retained := restored_cast_prev_retained hv post cast slot awake restore hx send timeout
+  have retained := restored_cast_prev_retained hv post cast slot restore hx send timeout
     log consume
   have floor' := acCall_frame_eq_replay log cut ▸ floor
   obtain ⟨B, hB, hBr, t, ht, htB, c', hci, hcB, hctime⟩ := restored_cast_prior_target clean post
-    cast slot awake restore emitted (floor'.trans path)
+    cast slot restore emitted (floor'.trans path)
   -- the target, and with it the path to the origin, is in the emitting frame
   have htree := (fgBeforeCall_tree_bounds y i p).1 (atCut_tree_mono y hci hcB)
   have local' {u w : Node} := outage_call_extends clean log cut honest (a := u) (b := w)
@@ -319,7 +338,7 @@ private theorem restored_cast_supported_paths (clean : CleanRun r)
     have huse : Consumes e (evtTime r i) (.envelope E) :=
       ⟨ℓ, cut, joined, Or.inl (List.ne_nil_of_mem ((tallyDelta_eq e) ▸ delta)), B, frameB, bind⟩
     obtain ⟨use, huse', k, _, _, hki, _, _, _, keep⟩ :=
-      restored_cast_prev_served hv post cast slot awake restore hHon hSend (htime.trans timeout)
+      restored_cast_prev_served hv post cast slot restore hHon hSend (htime.trans timeout)
     obtain rfl := Option.some.inj (huse'.symm.trans log)
     obtain ⟨u, hu, hE⟩ := keep huse
     exact ⟨E, u, hE, hu.trans (restored_cast_prev_early hv cast slot restore (htime.trans timeout)
