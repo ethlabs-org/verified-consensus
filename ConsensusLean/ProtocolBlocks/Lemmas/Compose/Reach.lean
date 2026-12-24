@@ -2,15 +2,14 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Start
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Interface
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
 public section
 

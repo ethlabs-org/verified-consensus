@@ -12,11 +12,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Honest
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

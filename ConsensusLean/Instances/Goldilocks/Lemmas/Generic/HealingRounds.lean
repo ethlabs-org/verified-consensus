@@ -5,12 +5,12 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline

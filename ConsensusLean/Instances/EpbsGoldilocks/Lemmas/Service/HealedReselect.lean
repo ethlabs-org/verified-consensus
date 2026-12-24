@@ -20,7 +20,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledCut
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith

@@ -4,7 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.H
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.VoterReceipt
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 
 public section
 

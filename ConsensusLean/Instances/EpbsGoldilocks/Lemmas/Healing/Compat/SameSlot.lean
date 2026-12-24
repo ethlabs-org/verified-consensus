@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Confirmations
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # Reads of one slot
 

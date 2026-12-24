@@ -39,9 +39,9 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 

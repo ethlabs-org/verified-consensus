@@ -5,14 +5,13 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalizedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.FinalitySlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 
 /-! # The finalized tip below a candidate, two slots on
 

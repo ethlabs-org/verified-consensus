@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
 public section
 

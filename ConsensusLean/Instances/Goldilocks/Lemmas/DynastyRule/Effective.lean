@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

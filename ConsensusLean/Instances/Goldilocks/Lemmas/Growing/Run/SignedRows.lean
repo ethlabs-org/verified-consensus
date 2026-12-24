@@ -3,11 +3,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Honest
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Trees
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 import ConsensusLean.Lemmas.Model.Accepted
 
 public section

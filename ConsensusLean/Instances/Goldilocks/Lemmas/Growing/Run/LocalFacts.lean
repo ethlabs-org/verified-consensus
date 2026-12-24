@@ -8,8 +8,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Record
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 
 public section
 

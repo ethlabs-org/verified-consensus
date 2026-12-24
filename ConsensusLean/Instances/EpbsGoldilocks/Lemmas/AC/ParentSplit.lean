@@ -7,11 +7,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Credentials
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Lemmas.Model.Accepted
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The immediate parent split at an A1.1 cast
 

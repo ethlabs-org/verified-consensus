@@ -1,8 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Certs
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 public section

@@ -9,8 +9,8 @@ from the shared vocabulary under `ConsensusLean/Instances/Goldilocks`.
 | FG protocol definitions | `Instances/Goldilocks/Spec/FG`, with prerequisites in `Instances/Goldilocks/Spec/Common` | protected instance definitions |
 | FG and store vocabulary | `Instances/Goldilocks/Milestones/Spec/FG` (including `FG/Store`) | untrusted definitions |
 | FG and store statements | `ProtocolBlocks/Milestones/Statements/FGSafety.lean`, `ProtocolBlocks/Milestones/Statements/FGStore` | untrusted statements |
-| Chain/store and frame results | `ProtocolBlocks/Lemmas/{Common,FGChain,FGStore,Frame}`, `ProtocolBlocks/Proofs/{FGSafety,FGStore}` | untrusted proofs |
-| Growing FG results | `ProtocolBlocks/Lemmas/Growing/{FG,Trace}`, `ProtocolBlocks/Proofs/Growing/FGStore`; statements in `ProtocolBlocks/Milestones/Statements/FGStore/Growing.lean` | untrusted proofs/statements |
+| Chain/store and frame results | `ProtocolBlocks/Lemmas/{Common,Frame,FG/Chain,FG/Store}`, `ProtocolBlocks/Proofs/{FGSafety,FGStore}` | untrusted proofs |
+| Growing FG results | `ProtocolBlocks/Lemmas/FG/{Run,FinalWindow}`, `ProtocolBlocks/Proofs/Growing/FGStore`; statements in `ProtocolBlocks/Milestones/Statements/FGStore/Growing.lean` | untrusted proofs/statements |
 | AnyAC composition | `ProtocolBlocks/Lemmas/{AC,Compose}`, `ProtocolBlocks/Milestones/Statements/Compose/{Interface,Node}.lean`, `ProtocolBlocks/Proofs/ComposeAnyAC` | untrusted proofs/statements |
 | Block finality rows | `Instances/Goldilocks/Milestones/Statements/Regimes/BlockFinality.lean` | untrusted statements; concrete specialisations remain instance-side |
 

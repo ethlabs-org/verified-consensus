@@ -2,14 +2,13 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalWindowBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Spec.Problem.Basic
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinalHealHorizon
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.FinalWindow
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ProposerGap
 import ConsensusLean.Spec.Blocks.Progress
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowPlacement
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.FinCases
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
 
 public section

@@ -2,9 +2,8 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Start
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Premises
 public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-public import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+public import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
-public import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
 public import Mathlib.Order.Preorder.Finite
 
 public section

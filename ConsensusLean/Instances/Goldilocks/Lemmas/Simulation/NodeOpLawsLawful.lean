@@ -4,7 +4,7 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeOpLaws
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodePool
 import ConsensusLean.Lemmas.Model.DutyFold
 
