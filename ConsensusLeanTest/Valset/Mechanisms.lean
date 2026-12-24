@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Active

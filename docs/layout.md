@@ -132,12 +132,12 @@ the first five rows are protected: a change to them needs the commit lines and t
 |---|---|
 | `Spec/Dynamic` | What a correct protocol guarantees while its validator set changes. Names no protocol and no finality gadget: a protocol shows its validator sets through a `SetView`. |
 | `Instances/Goldilocks/TableRule` | Ways of changing the set of a protocol that holds a Goldilocks node, where the node is in the state, and the sets it shows. Shared by both protocols. |
-| `Instances/Goldilocks/DynastyRule` | The one way of changing it defined so far, dynasties, and the certified Goldilocks statement (`Dynamic.lean`) |
+| `Instances/Goldilocks/DynastyRule` | The one certified way of changing it, dynasties, and the certified Goldilocks statement (`Dynamic.lean`) |
 | `Instances/EpbsGoldilocks/TableHost.lean` | Where the ePBS state holds its node |
 | `Instances/EpbsGoldilocks/DynastyCorrect.lean` | The certified ePBS statement |
-| `Instances/Goldilocks/Milestones/{TableRule,DynastyRule}`, `Instances/EpbsGoldilocks/Milestones/Dynasty` | The older statements, written around a Goldilocks node, and weak subjectivity. Proved, not certified, not trusted. |
-| `Instances/Goldilocks/Lemmas/{TableRule,DynastyRule}`, `Instances/Goldilocks/Proofs/DynastyRule` | The Goldilocks proofs |
-| `Instances/EpbsGoldilocks/Lemmas/Dynasty`, `Instances/EpbsGoldilocks/Proofs/Dynasty` | The ePBS proofs |
+| `Instances/Goldilocks/Milestones/{TableRule,DynastyRule}`, `Instances/EpbsGoldilocks/Milestones/{TableRule,Dynasty}` | The certified statements with any policy in the place of dynasties; the older statements, written around a Goldilocks node; and weak subjectivity. Proved, not certified, not trusted. |
+| `Instances/Goldilocks/{Lemmas,Proofs}/TableRule`, `Instances/EpbsGoldilocks/{Lemmas,Proofs}/TableRule` | The proofs, for every policy that hands over and settles (`Lemmas/TableRule/Policy.lean` in Goldilocks) |
+| `Instances/Goldilocks/{Lemmas,Proofs}/DynastyRule`, `Instances/EpbsGoldilocks/Proofs/Dynasty` | Dynasties hand over and settle, so both certified statements hold |
 
 These folders may import the fixed-set ones, never the other way round, not even through another module. The entry
 `static` under `[[independence]]` in `boundaries.toml` lists them, and every other library module is checked against
