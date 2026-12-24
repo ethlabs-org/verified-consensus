@@ -25,7 +25,7 @@ FG-side lemmas for G4(b) conjunct 1 at slot `s + 1` (honest slot-`(s+1)` HEAD ba
 candidate `⟨b, PENDING⟩`; the ballot step itself is `nextSlotBallot_above`, Batch/NextSlot.lean):
 * (H1) `LineAboveReset` and (H2) `HighEntriesBelow` for `W = b` at a voter's cast store
   (`castStore_lineReset`, `castStore_lineReset_before`), the reset obligations of
-  `AC.tryHead_target_extends_of_reset`, with `b`'s state above the reset height from a high seed
+  `CastReady.lineWalked_of_reset`, with `b`'s state above the reset height from a high seed
   (`hHigh_of_seed`, `hHigh_of_drained`, `hHigh_of_drained_ext`);
 * the candidate's line viable at an honest cut store (`readLine_viable`);
 * the finalized tip of an honest next-slot cut store below `b` (`finalized_anc_candidate`,
@@ -48,7 +48,7 @@ The store `st` (the voter's store at an in-event cast) is a reachable, bound sub
 voter's store at cut `k`, ancestry-closed in it and agreeing on `b`'s state. With the honest
 targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained`), `b`'s
 state above the reset height (H1, a named input) and the cut store's slots at most
-`b.slot + 1`, both reset obligations of `AC.tryHead_target_extends_of_reset` hold at `st`. -/
+`b.slot + 1`, both reset obligations of `CastReady.lineWalked_of_reset` hold at `st`. -/
 theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time}
     {u : Nat}
     {z : Time}
