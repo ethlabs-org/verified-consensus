@@ -41,7 +41,7 @@ theorem signAt_report_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini) {v
   have hsigned := (hrun.cutLaw v hv (j + 1) _ hc).1
   rw [hfg] at hsigned
   obtain ⟨E, hE, hEr, hEC, hTh, hET, hEh, hCa⟩ :=
-    Store.entry_of_createAtt (Compose.fg_reachable hrun.toLocalRun hv j) hCt hsigned
+    ProtocolBlocks.entry_of_createAtt (Compose.fg_reachable hrun.toLocalRun hv j) hCt hsigned
   refine ⟨j, rfl, ht, ℓ, C, E, ⟨hpc, hcall, ?_⟩, hCt, hE, hEr, hEC, hTh, hET, hEh, hCa⟩
   rw [Compose.projAC_state hrun.toLocalRun hv j]
   exact hret

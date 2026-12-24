@@ -4,10 +4,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/FinPair.lean`
--/
-
 public section
 
 /-! # Goldilocks Obligations: the finality pair of an entry state (the fin-pair link)

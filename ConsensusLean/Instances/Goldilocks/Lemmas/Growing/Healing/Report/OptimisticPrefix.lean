@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Optimistic
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -74,7 +75,7 @@ theorem optimistic_prefix_of_carry_at {ini : Fin sp.n → ACState sp.n}
     refine ⟨?_, fun hwH => honest_not_equivocator hry hy hc' hwH hw⟩
     obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
     exact hVK ⟨a, ha, rfl⟩
-  have hcount := cover_count (K.committee s) (hsize s) hSXK hVK hE
+  have hcount := ProtocolBlocks.AC.cover_count (K.committee s) (hsize s) hSXK hVK hE
     (by simpa only [hslx] using optimisticSelect_pass hsel) (by rwa [hsize s])
   have hdomA := voteDomain_anc hry.localRun hry.vstart hy hc'
   rw [hs] at hdomA
@@ -90,7 +91,7 @@ theorem optimistic_prefix_of_carry_at {ini : Fin sp.n → ACState sp.n}
       ((finalized_anc_getAnchor hΦ e.readPoint (tr.time i)).trans haX).tail eC,
       Y, hY, hvY, hCB.trans hBY⟩
   exact ⟨C, isBest_of_cover hΦ merged_support_subset (fun _ h => voteDomain_subset_tree h.1) hcover
-    (cover_sdiff_lt hcount) hCv eC.2.2 hCB, hCB⟩
+    (AC.cover_sdiff_lt hcount) hCv eC.2.2 hCB, hCB⟩
 
 end Consensus.Goldilocks.AC.Growing
 

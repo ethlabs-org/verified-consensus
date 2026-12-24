@@ -99,7 +99,7 @@ theorem drained_anchor_facts_at {g a b : Time}
     hp.operational_unanimous_at hA.1 rfl hk hAs hR hb y j e hy hv hs hjb⟩
   have heq := (Compose.Growing.honest_blocks_coherent hp.run hp.noColl).1 hAH
     ⟨_, k + 1, _, h0, hle1, hm,
-      Healing.Store.genesis_mem (Healing.Growing.fg_reachable_at hp.run h0 hle1 hm)⟩ he
+      ProtocolBlocks.genesis_mem (Healing.Growing.fg_reachable_at hp.run h0 hle1 hm)⟩ he
   have : A.slot = 0 := by rw [heq]; rfl
   omega
 

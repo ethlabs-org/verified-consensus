@@ -2,9 +2,7 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/OutageArmingSteps.lean`
--/
+/-! # The label whose update is the first after an outage starts -/
 
 public section
 

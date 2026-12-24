@@ -3,9 +3,10 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.UpdateFinality
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Geo.lean`
--/
+/-! # The cached justification is maximal
+
+No held state whose justification extends `Σ.F` has a justified height above `Σ.h_j` (`JMax`), in
+every reachable store (`jMax_of_reachable`). -/
 
 public section
 
@@ -54,7 +55,7 @@ private theorem anc_of_anc_insert {st : Store P ACP} (hr : st.Reachable acp₀)
   induction h with
   | refl => exact .refl
   | tail _ hYX ih =>
-    obtain ⟨Z, hZ, hZr, -⟩ := step_σ hr hX hYX.2.2
+    obtain ⟨Z, hZ, hZr, -⟩ := Store.Reachable.step_σ hr hX hYX.2.2
     rcases hYX.1 with rfl | hY
     · change st.blocks Z.root = some Z at hZ
       rw [hZr, hn] at hZ

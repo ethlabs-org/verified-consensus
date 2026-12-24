@@ -3,9 +3,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Retention/Records.lean`
--/
+/-! # The justified and pending pairs of a held block name entries of its chain (G0.2 (h)) -/
 
 public section
 

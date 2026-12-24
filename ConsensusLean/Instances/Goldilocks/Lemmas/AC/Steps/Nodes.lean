@@ -15,6 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ConfirmationScore
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Optimistic
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -74,7 +75,7 @@ theorem next_transfer_of_carry
     exact h.resolve_right (honest_not_equivocator hrun hy hc hw)
   -- counting: the voters at `y` are honest slot-`m` voters or faulty members of the slot-`m`
   -- committee, and `f < |SX|`
-  obtain ⟨hf2, h3⟩ := next_transfer_counts (K.committee m) (H := H)
+  obtain ⟨hf2, h3⟩ := ProtocolBlocks.AC.next_transfer_counts (K.committee m) (H := H)
     (J := {y | y ∈ H ∧ tr.awake y (tr.time i) ∧ JoinedAt tr y (tr.time i)}) (hsize m)
     (fun _ h => h.1) hfault hhalf
   have hfm : 2 * (K.committee m ∩ Hᶜ).ncard < sp.committeeSize := hsize m ▸ hf2

@@ -4,6 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ProposerGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
 
 public section
 
@@ -99,7 +100,7 @@ theorem healthy_preparation_gap_at (run : (Sys (goldilocks S) V).Run)
       (((⟨Pattern.single, idx, 1⟩ : Recurrence).pattern.span : Nat) : Time) *
         (goldilocks S (Model.pubOf run.1)).skel.grid.slotLen = sp.ts N := by
     simp [htime, Pattern.single, Pattern.span]
-  have hgap := recurrence_gap hrec (by simp [Pattern.single]) (s₀ := s₀) (N := N)
+  have hgap := ProtocolBlocks.recurrence_gap hrec (by simp [Pattern.single]) (s₀ := s₀) (N := N)
     (by rw [hL, htime]; exact hs) (by rw [hspan]; exact hN)
     (by rw [hspan]; exact hN.trans hb)
   intro a ha haN

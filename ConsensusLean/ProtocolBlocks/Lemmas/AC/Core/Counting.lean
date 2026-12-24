@@ -1,10 +1,6 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Optimistic
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `AC/Steps/Committee.lean`
--/
-
 public section
 
 namespace Consensus.ProtocolBlocks.AC

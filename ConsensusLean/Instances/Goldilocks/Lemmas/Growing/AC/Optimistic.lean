@@ -7,6 +7,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Optimistic
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -84,14 +86,14 @@ theorem optimistic_transfer_stored
     obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
     exact hW ⟨a, ha, rfl⟩
   have h3 : (equivocators V.votes).ncard + (voters V.votes \ SX).ncard < SX.ncard :=
-    cover_count (K.committee s) (hsize s) hSX hW hE h34 hf2
+    ProtocolBlocks.AC.cover_count (K.committee s) (hsize s) hSX hW hE h34 hf2
   have hdom := voteDomain_subset_tree (sp := sp) (A := e.readPoint) (Φ := ℓ.frame) (s := s + 1)
   refine ⟨_, hΦU (getHead_mem hΦ (fun _ hB => hdom hB.1) _ _ _ _), hhead.symm, Anc.mono hΦU
     (anc_getHead hU hΦ hΦU e.readPoint (tr.time i) V (s : Int) hdom hdomA hviab.voteDomain
       (locks_compatible hry K (hP (tr.time i)) hy hc' hs hBt (S := SX) (fun w hw => ?_) (by omega)
         hf1 (fun x hx j hji e' hv hvs => ?_) ?_)
       fun _ _ hCx hp hCxB => isBest_of_cover hΦ merged_support_subset (fun _ hB => hdom hB.1)
-        hcover (cover_sdiff_lt h3) hCx hp hCxB)⟩
+        hcover (AC.cover_sdiff_lt h3) hCx hp hCxB)⟩
   · rcases hcover hw with ⟨_, x, hx, hxv, hxs, hxa⟩ | h
     · exact Or.inr ⟨x, hx, hxv, by exact_mod_cast hxs, hxa⟩
     · exact Or.inl h
@@ -103,7 +105,7 @@ theorem optimistic_transfer_stored
     rintro u ⟨v, hv, rfl, -⟩
     exact (hP (tr.time i)).1 y hy (k + 1) s v (hsub hv)
   obtain ⟨w, ⟨⟨v₁, hv₁, rfl, R₁, hR₁, hR₁r, hBR₁⟩, v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩, hwH⟩ :=
-    quorums_meet (K.committee s) (hsize s) hSX hO' h34 h34' hf2
+    ProtocolBlocks.AC.quorums_meet (K.committee s) (hsize s) hSX hO' h34 h34' hf2
   have hwH : v₁.val ∈ H (tr.time i) := not_not.mp hwH
   obtain ⟨hs₁, j₁, -, e₁, hvote₁, rfl⟩ := optimisticPoint_pool_vote hrx hx hpt' hv₁
     (hr.antitone hxi hwH)

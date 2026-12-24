@@ -5,7 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.UnanimousStep
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
@@ -73,7 +73,7 @@ theorem _root_.Consensus.Goldilocks.Generic.FrameWindow.finalized_below_descenda
   have hM := hframe.M_eq y j hy hjlo hjhi
   have htop := hframe.top_iff y j hy hjlo hjhi
   have hr := Compose.Growing.reachable_at hrun hjt hy (hbefore j)
-  have hjm := Healing.Store.hj_lt_hmax_of_reachable hr
+  have hjm := ProtocolBlocks.hj_lt_hmax_of_reachable hr
   by_cases hcase : isTop ∧ ((tr.state z c).fg.σ X.root).h = M - 1
   · obtain ⟨ht, he⟩ := hcase
     have hFJ := (Store.cache_invariants _ _ _ _ hr).2.2.1
@@ -167,7 +167,7 @@ theorem windowWitness_of_frameWindow
     (hhi.trans hhb) hlo hhi hQy hwy hQy .refl, (Store.isViable_iff _ _).2 ?_⟩
   have hM := hframe.M_eq y j hy hlo hhi
   have htop := hframe.top_iff y j hy hlo hhi
-  have hjm := Healing.Store.hj_lt_hmax_of_reachable (Compose.Growing.reachable_at hrun
+  have hjm := ProtocolBlocks.hj_lt_hmax_of_reachable (Compose.Growing.reachable_at hrun
     (hrun.time_nonneg j) hy fun _ hq => hrun.time_mono hq.le)
   by_cases hge : M ≤ ((tr.state y j).fg.σ Q.root).h
   · exact Or.inl (by omega)

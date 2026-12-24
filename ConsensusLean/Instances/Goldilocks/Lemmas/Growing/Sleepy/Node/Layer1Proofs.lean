@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -69,23 +70,6 @@ theorem sleepyServiceBefore_of_prefix {proposer : Nat → Fin sp.n}
   have service := sleepyServiceBefore_of_acService hrun hserved hs
   exact ⟨hb, hs.deltaF, service.message, service.acRelay, service.relay⟩
 
-/-- **The retained count over any node's run**: a strict half of the ready validators against the
-faults charged at `d` gives fewer faults at `d` than validators honest at `d` and awake and
-joined at `t ≤ d`, from antitone honesty and a joining law at `t` (a validator honest at `t` and
-awake through the catch-up window before `t` is awake and joined at `t`). -/
-theorem retained_count_of_join {A : NodeAC sp.toParams} {tr : RunTrace A}
-    {H : Time → Set (Fin sp.n)} (hanti : Antitone H)
-    {p : EnvPoint (Fin sp.n)} (hbind : RunPointBinding tr H p)
-    {c t d : Time} (htd : t ≤ d)
-    (hjoin : ∀ y, y ∈ H t → (∀ u, max 0 (t - c - 1) ≤ u → u ≤ t → tr.awake y u) →
-      tr.awake y t ∧ tr.JoinedAt y t)
-    (S : Finset (Fin sp.n))
-    (h : (1 / 2 : ℚ) * ((((p.retain d).readyAt c t ∩ S).card +
-      (p.faultyAt d ∩ S).card : Nat) : ℚ) < ((p.retain d).readyAt c t ∩ S).card) :
-    ((S : Set (Fin sp.n)) ∩ (H d)ᶜ).ncard <
-      ((S : Set (Fin sp.n)) ∩ {y | y ∈ H d ∧ tr.awake y t ∧ tr.JoinedAt y t}).ncard := by
-  exact Consensus.ProtocolBlocks.retained_count_of_join hanti hbind htd hjoin S h
-
 /-- The sleepy catch-up covers joining: `catchUp ≤ c` gives `8Δ ≤ c + 1`. -/
 theorem join_le_of_catchUp {c : Time} (hc : Regimes.catchUp sp ≤ c) : 8 * sp.Δ ≤ c + 1 := by
   dsimp only [Regimes.catchUp] at hc
@@ -102,7 +86,7 @@ theorem retained_count {proposer : Nat → Fin sp.n}
       (p.faultyAt d ∩ S).card : Nat) : ℚ) < ((p.retain d).readyAt c t ∩ S).card) :
     ((S : Set (Fin sp.n)) ∩ (H d)ᶜ).ncard <
       ((S : Set (Fin sp.n)) ∩ {y | y ∈ H d ∧ tr.awake y t ∧ tr.JoinedAt y t}).ncard := by
-  exact retained_count_of_join hrun.antitone hbind htd
+  exact ProtocolBlocks.retained_count_of_join hrun.antitone hbind htd
     (fun _ hy hw => Obligations.Growing.ready_implies_joined_at hrun.toLocalRun hy ht
       (join_le_of_catchUp hc) hw) S h
 
@@ -149,7 +133,7 @@ private theorem committee_bounds_of_windows {proposer : Nat → Fin sp.n}
     have ht := ts_natCast_nonneg (sp := sp) s
     have h := hcommitteeCount (sp.ts s) d (hslotNonempty s) ht htd hdb (by linarith)
     simp only [dictOfTime, sp.slotTime_eq]
-    exact AC.cs2_of_cs _ (fun _ hy => hy.1) h
+    exact ProtocolBlocks.AC.cs2_of_cs _ (fun _ hy => hy.1) h
 
 private theorem ready_of_window {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
     {c t : Time} {y : Fin sp.n} (hc : Regimes.catchUp sp ≤ c)

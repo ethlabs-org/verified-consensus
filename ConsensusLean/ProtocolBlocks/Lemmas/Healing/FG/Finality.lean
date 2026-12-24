@@ -7,9 +7,11 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Retention/Finality.lean`
--/
+/-! # When a replayed finalization reaches the cache
+
+The finalized pair of a held state has its own entry held, a cached justification at least as high
+covers it, and accepting the block that finalizes it moves `Σ.F` there
+(`accepted_replay_finalized_cached`). -/
 
 public section
 
@@ -69,7 +71,8 @@ theorem replay_finalized_below_justification {P : Goldilocks.Params} {ACP : Type
   obtain rfl : J' = J := hr.coherent.1 (suby hJ') (suby hJ) (hJ'r.trans hJr.symm)
   have hJT : ((tr.store y j).σ J'.root).Th = J'.root := by
     rcases hcase with rfl | hcase
-    · rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, σ_genesis hry]; rfl
+    · rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl,
+        Store.Reachable.σ_genesis hry]; rfl
     · exact hcase.2
   have hXY := cover Y hY (hh.trans_lt (hj_lt_h hry hY))
   have hXt : X' ∈ (tr.store y j).tree := by
