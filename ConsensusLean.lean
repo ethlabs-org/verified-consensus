@@ -809,7 +809,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Consequences
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rotation
-public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.ChainRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ChainRepresentationEdges
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.CorrectnessEdges
@@ -1363,7 +1362,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
 public import ConsensusLean.Instances.Goldilocks.Lemmas.JointRule.Handover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.AnchorStepsGap
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.DrainedAnchorSlot
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalQueryTiming
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalWindowBase

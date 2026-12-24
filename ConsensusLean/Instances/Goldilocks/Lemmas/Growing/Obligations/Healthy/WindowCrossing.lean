@@ -11,7 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LocksWF
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalPersistence
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowAnchorsUpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.DrainedAnchorSlot
+import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -92,7 +92,7 @@ theorem drained_anchor_facts_at {g a b : Time}
   have hAH : A ∈ tr.HonestBlocksAt H := ⟨_, k + 1, tr.time k, h0, hle1, hm, hAm⟩
   have hAs := honestProposalRun_slot_at hA
   have hz := hp.cutZ_lt_reset_at
-  obtain ⟨hau, hgu⟩ := drained_anchor_slot hz hR
+  obtain ⟨hau, hgu⟩ := ProtocolBlocks.drained_anchor_slot hz hR
   have ha := Healing.lt_drainTime (sp := sp) (a := a) (by
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ])
   refine ⟨hAH, hAs, by omega, fun he => ?_, hgu, by linarith, fun y j e hy hv hjb hs =>
