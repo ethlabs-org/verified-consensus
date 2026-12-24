@@ -84,119 +84,76 @@ theorem upTo_sendOrAdmitAt (hmono : Monotone tr.time) {x : Fin P.n} {i : Nat} {m
     rw [← upTo_state_of_le hmono h] at hm
     exact ⟨ℓ, ⟨h, hc⟩, hm⟩
 
-/-- Restriction retains the original event supplier, including its auxiliary state. -/
-theorem upTo_groupAtWith {labels : EventLabels A} {y : Fin P.n} {j : Nat} {t : Time}
-    {e : Node.Event A} :
-    (tr.upTo d).GroupAtWith labels y j t e ↔ t ≤ d ∧ tr.GroupAtWith labels y j t e := by
+/-- **A group of the prefix is a group of the run at a time `≤ d`**, and conversely. The two event
+suppliers `labels'` and `labels` need to agree only on groups that start at a time `≤ d`. -/
+theorem upTo_groupAtWith {labels labels' : EventLabels A}
+    (hL : ∀ y j t e, tr.time j ≤ d → labels' y j t e = labels y j t e) {y : Fin P.n} {j : Nat}
+    {t : Time} {e : Node.Event A} :
+    (tr.upTo d).GroupAtWith labels' y j t e ↔ t ≤ d ∧ tr.GroupAtWith labels y j t e := by
   constructor
   · rintro ⟨hne, hcuts, hev⟩
     have h0 := hcuts 0 (List.length_pos_of_ne_nil hne)
     have ht : tr.time j = t := h0.2.1
-    have hl := (Trace.upTo_label_eq_some tr).mp h0.2.2.2.2
-    refine ⟨ht ▸ hl.1, hne, fun k hk => ?_, hev⟩
+    have hjd : tr.time j ≤ d := ((Trace.upTo_label_eq_some tr).mp h0.2.2.2.2).1
+    rw [hL y j t e hjd] at hne hcuts hev
+    refine ⟨ht ▸ hjd, hne, fun k hk => ?_, hev⟩
     obtain ⟨hn, ht, he, hp, hc⟩ := hcuts k hk
     exact ⟨hn, ht, he, hp, ((Trace.upTo_label_eq_some tr).mp hc).2⟩
   · rintro ⟨htd, hne, hcuts, hev⟩
+    have ht : tr.time j = t := (hcuts 0 (List.length_pos_of_ne_nil hne)).2.1
+    unfold GroupAtWith
+    rw [hL y j t e (ht ▸ htd)]
     refine ⟨hne, fun k hk => ?_, hev⟩
     obtain ⟨hn, ht, he, hp, hc⟩ := hcuts k hk
     exact ⟨hn, ht, he, hp, (Trace.upTo_label_eq_some tr).mpr ⟨ht ▸ htd, hc⟩⟩
 
-/-- A cut remains in its supplied event group before the horizon. -/
-theorem upTo_inGroupWith {labels : EventLabels A} {y : Fin P.n} {j i : Nat} {t : Time}
-    {e : Node.Event A} (htd : t ≤ d) (h : tr.InGroupWith labels y j i t e) :
-    (tr.upTo d).InGroupWith labels y j i t e :=
-  ⟨upTo_groupAtWith.mpr ⟨htd, h.1⟩, h.2⟩
+/-- A cut of the run at a time `≤ d` stays in its event group in the prefix. -/
+theorem upTo_inGroupWith {labels labels' : EventLabels A}
+    (hL : ∀ y j t e, tr.time j ≤ d → labels' y j t e = labels y j t e) {y : Fin P.n} {j i : Nat}
+    {t : Time} {e : Node.Event A} (htd : t ≤ d) (h : tr.InGroupWith labels y j i t e) :
+    (tr.upTo d).InGroupWith labels' y j i t e := by
+  have ht : tr.time j = t := (h.1.2.1 0 (List.length_pos_of_ne_nil h.1.1)).2.1
+  exact ⟨(upTo_groupAtWith hL).mpr ⟨htd, h.1⟩, by rw [hL y j t e (ht ▸ htd)]; exact h.2⟩
 
-/-- Restriction preserves the supplied tick calendar through its horizon. -/
-theorem upTo_tickAtWith {labels : EventLabels A} {y : Fin P.n} {j : Nat} {t : Time} :
-    (tr.upTo d).TickAtWith labels y j t ↔ t ≤ d ∧ tr.TickAtWith labels y j t := by
-  simp only [TickAtWith, upTo_groupAtWith, exists_and_left]
+/-- A tick of the prefix is a tick of the run at a time `≤ d`, and conversely. -/
+theorem upTo_tickAtWith {labels labels' : EventLabels A}
+    (hL : ∀ y j t e, tr.time j ≤ d → labels' y j t e = labels y j t e) {y : Fin P.n} {j : Nat}
+    {t : Time} : (tr.upTo d).TickAtWith labels' y j t ↔ t ≤ d ∧ tr.TickAtWith labels y j t := by
+  simp only [TickAtWith, upTo_groupAtWith hL, exists_and_left]
 
-/-- An own publication before the horizon keeps the original event supplier. -/
-theorem upTo_ownPublicationAtWith (hmono : Monotone tr.time) {labels : EventLabels A}
-    {y : Fin P.n} {j : Nat} {t : Time} (htd : t ≤ d)
-    (h : tr.OwnPublicationAtWith labels y j t) :
-    (tr.upTo d).OwnPublicationAtWith labels y j t := by
+/-- An own publication of the run at a time `≤ d` is one of the prefix. -/
+theorem upTo_ownPublicationAtWith (hmono : Monotone tr.time) {labels labels' : EventLabels A}
+    (hL : ∀ y j t e, tr.time j ≤ d → labels' y j t e = labels y j t e) {y : Fin P.n} {j : Nat}
+    {t : Time} (htd : t ≤ d) (h : tr.OwnPublicationAtWith labels y j t) :
+    (tr.upTo d).OwnPublicationAtWith labels' y j t := by
   obtain ⟨a, hg, hav, hn, j₀, x, f, hg₀, hle, hk⟩ := h
   have hj : tr.time j = t := (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.1
+  have hj₀ : tr.time j₀ = t := (hg₀.2.1 0 (List.length_pos_of_ne_nil hg₀.1)).2.1
   rw [← upTo_state_of_le (y := y) hmono (d := d) (hj ▸ htd)] at hn
-  refine ⟨a, upTo_groupAtWith.mpr ⟨htd, hg⟩, hav, hn, j₀, x, f,
-    upTo_groupAtWith.mpr ⟨htd, hg₀⟩, hle, fun k hk₁ hk₂ => ?_⟩
+  rw [← hL y j₀ t _ (hj₀ ▸ htd)] at hle hk
+  refine ⟨a, (upTo_groupAtWith hL).mpr ⟨htd, hg⟩, hav, hn, j₀, x, f,
+    (upTo_groupAtWith hL).mpr ⟨htd, hg₀⟩, hle, fun k hk₁ hk₂ => ?_⟩
   obtain ⟨hnk, b, hb, hl⟩ := hk k hk₁ hk₂
   exact ⟨hnk, b, hb, (Trace.upTo_label_eq_some _).mpr
     ⟨(hmono hk₂.le).trans (hj ▸ htd), hl⟩⟩
 
-/-- A group of the prefix is a group of the run at a time `≤ d`, and conversely. -/
+/-- The stock event suppliers of the prefix and of the run agree on groups at times `≤ d`. -/
+theorem upTo_stockLabels (hmono : Monotone tr.time) (proposer : Nat → Fin P.n)
+    (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n) (j : Nat) (t : Time)
+    (e : Node.Event A) (hj : tr.time j ≤ d) :
+    (tr.upTo d).stockLabels proposer dg y j t e = tr.stockLabels proposer dg y j t e := by
+  simp only [stockLabels, upTo_state_of_le hmono hj]
+
 theorem upTo_groupAt (hmono : Monotone tr.time) {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {y : Fin P.n} {j : Nat} {t : Time}
     {e : Node.Event A} :
-    (tr.upTo d).GroupAt proposer dg y j t e ↔ t ≤ d ∧ tr.GroupAt proposer dg y j t e := by
-  constructor
-  · rintro ⟨hne, hcuts, hev⟩
-    have h0 := hcuts 0 (List.length_pos_of_ne_nil hne)
-    have ht : tr.time j = t := h0.2.1
-    have hl : (tr.upTo d).label j ≠ none := by
-      change (tr.upTo d).label (j + 0) ≠ none
-      rw [h0.2.2.2.2]
-      exact Option.some_ne_none _
-    have hjd : tr.time j ≤ d := by
-      by_contra hc
-      exact hl (by simp [RunTrace.upTo, Trace.upTo_label, hc])
-    have hs := upTo_state_of_le (y := y) hmono hjd
-    rw [hs] at hne hcuts hev
-    refine ⟨ht ▸ hjd, hne, fun k hk => ?_, hev⟩
-    obtain ⟨h1, h2, h3, h4, h5⟩ := hcuts k hk
-    have hkd : tr.time (j + k) ≤ d := by
-      rw [show tr.time (j + k) = t from h2, ← ht]
-      exact hjd
-    exact ⟨h1, h2, h3, h4, by simpa [RunTrace.upTo, Trace.upTo_label, hkd] using h5⟩
-  · rintro ⟨htd, hne, hcuts, hev⟩
-    have h0 := hcuts 0 (List.length_pos_of_ne_nil hne)
-    have ht : tr.time j = t := h0.2.1
-    have hs := upTo_state_of_le (y := y) hmono (d := d) (ht ▸ htd)
-    refine ⟨?_, fun k hk => ?_, ?_⟩
-    · rw [hs]; exact hne
-    · rw [hs] at hk
-      obtain ⟨h1, h2, h3, h4, h5⟩ := hcuts k hk
-      have hkd : tr.time (j + k) ≤ d := by
-        rw [show tr.time (j + k) = t from h2]
-        exact htd
-      refine ⟨h1, h2, h3, h4, ?_⟩
-      simp only [RunTrace.upTo, Trace.upTo_label, hkd, ite_true]
-      rw [h5]
-      simp [hs]
-    · rw [hs]; exact hev
-
-theorem upTo_inGroup (hmono : Monotone tr.time) {proposer : Nat → Fin P.n}
-    {dg : Digest (List (FG.Att P.n)) A.Payload} {y : Fin P.n} {j i : Nat} {t : Time}
-    {e : Node.Event A} (htd : t ≤ d) (h : tr.InGroup proposer dg y j i t e) :
-    (tr.upTo d).InGroup proposer dg y j i t e := by
-  obtain ⟨hg, hji, hlt⟩ := h
-  have hne := hg.1
-  have ht : tr.time j = t := (hg.2.1 0 (List.length_pos_of_ne_nil hne)).2.1
-  refine ⟨(upTo_groupAt hmono).mpr ⟨htd, hg⟩, hji, ?_⟩
-  rwa [upTo_state_of_le hmono (ht ▸ htd)]
+    (tr.upTo d).GroupAt proposer dg y j t e ↔ t ≤ d ∧ tr.GroupAt proposer dg y j t e :=
+  upTo_groupAtWith (upTo_stockLabels hmono proposer dg)
 
 theorem upTo_tickAt (hmono : Monotone tr.time) {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {y : Fin P.n} {j : Nat} {t : Time} :
-    (tr.upTo d).TickAt proposer dg y j t ↔ t ≤ d ∧ tr.TickAt proposer dg y j t := by
-  simp only [TickAt, upTo_groupAt hmono, exists_and_left]
-
-/-- An own publication of the run at a time `≤ d` is one of the prefix. -/
-theorem upTo_ownPublicationAt (hmono : Monotone tr.time) {proposer : Nat → Fin P.n}
-    {dg : Digest (List (FG.Att P.n)) A.Payload} {y : Fin P.n} {j : Nat} {t : Time}
-    (htd : t ≤ d) (h : tr.OwnPublicationAt proposer dg y j t) :
-    (tr.upTo d).OwnPublicationAt proposer dg y j t := by
-  obtain ⟨a, hg, hav, hn, j₀, x, f, hg₀, hle, hk⟩ := h
-  have hj : tr.time j = t := (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.1
-  have hj₀ : tr.time j₀ = t := (hg₀.2.1 0 (List.length_pos_of_ne_nil hg₀.1)).2.1
-  have hs := upTo_state_of_le (y := y) hmono (d := d) (hj ▸ htd)
-  have hs₀ := upTo_state_of_le (y := y) hmono (d := d) (hj₀ ▸ htd)
-  refine ⟨a, (upTo_groupAt hmono).mpr ⟨htd, hg⟩, hav, hs ▸ hn, j₀, x, f,
-    (upTo_groupAt hmono).mpr ⟨htd, hg₀⟩, hs₀ ▸ hle, fun k hk₁ hk₂ => ?_⟩
-  obtain ⟨hnk, b, hb, hl⟩ := hk k (hs₀ ▸ hk₁) hk₂
-  exact ⟨hnk, b, hb, (Trace.upTo_label_eq_some _).mpr
-    ⟨(hmono hk₂.le).trans (hj ▸ htd), hl⟩⟩
+    (tr.upTo d).TickAt proposer dg y j t ↔ t ≤ d ∧ tr.TickAt proposer dg y j t :=
+  upTo_tickAtWith (upTo_stockLabels hmono proposer dg)
 
 theorem upTo_inHorizon {t : Time} (htd : t ≤ d) (h : tr.InHorizon t) :
     (tr.upTo d).InHorizon t := by
