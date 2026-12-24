@@ -602,7 +602,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageFirstRestoredCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageHolderCastResolved
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageInteriorSlow
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
@@ -615,7 +614,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReader
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHeadDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHeadLocal
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHeadWindow
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHistoricalSlow
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderLaterCasts
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderObligations
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegular

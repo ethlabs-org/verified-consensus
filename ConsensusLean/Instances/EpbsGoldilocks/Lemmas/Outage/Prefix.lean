@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionStableProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
@@ -134,251 +135,52 @@ theorem OutageLiveFastCompatible.mono {a : Node} {cut cut' : Nat}
     (h : OutageLiveFastCompatible r a cut) (hle : cut' ≤ cut) : OutageLiveFastCompatible r a cut' :=
   fun y i hi => h y i (hi.trans_le hle)
 
-private theorem run_extends_of_frame_subset {Φ : Frame (Fintype.card V)}
-    (htree : ∀ B ∈ Φ.tree, ∃ C ∈ HonestBlocks r, eraseBlock C = eraseBlock B)
-    {D : Beacon (Fintype.card V)} (hD : D ∈ Φ.tree)
-    {x z : Node} (hxz : Extends Φ x z) : RunExtends r x z := by
-  obtain ⟨G, hG, _⟩ := htree D hD
-  refine ⟨G, hG, Relation.ReflTransGen.mono ?_ _ _ hxz⟩
-  rintro u v ⟨C, hC, hr, hedge⟩
-  obtain ⟨C', hC', heC⟩ := htree C hC
-  have hrC : C'.root = C.root := congrArg (·.root) heC
-  refine ⟨C', hC', hrC.trans hr, ?_⟩
-  rcases hedge with ⟨hu, hv, hn⟩ | ⟨hp, E, hE, hEr, hbind⟩
-  · exact Or.inl ⟨hu, hv.trans hrC.symm, hn⟩
-  · obtain ⟨E', hE', heE⟩ := htree E hE
-    have hrE : E'.root = E.root := congrArg (·.root) heE
-    have hb : ChildBinds (eraseBlock C) (eraseBlock E) u.status := hbind
-    rw [← heC, ← heE] at hb
-    exact Or.inr ⟨hp, E', hE', hrE.trans hEr, hb⟩
-
-/-- A domain projection is an ancestor of its stored fast target. For compatibility
-alone, no envelope or sample durability is needed in this step. Those inputs and
-FULL-line viability are needed to keep the projection *above* the protected node. -/
-theorem outageLiveFastCompatible_of_stored (clean : CleanRun r) {a : Node} {cut : Nat}
-    (stored : ∀ y i, i < cut → r.2.point.HonestAt y (evtTime r i) → ∀ e ∈ eventLog r y i,
-      ∀ ℓ, e.cut = .ac ℓ → ℓ.call = .toFG →
-      (∀ B ∈ (eraseFrame ℓ.frame).tree, ∃ C ∈ HonestBlocks r, eraseBlock C = eraseBlock B) ∧
-      ∀ l ∈ (eraseState e.acPre).locks, l.fast →
-        (Family.params (Reads.atCut r y i)).slot (evtTime r i) ≤ l.slot + 2 →
-        CompatibleNodes r a l.target) :
-    OutageLiveFastCompatible r a cut := by
-  intro y i hi hy e he ℓ hℓ hc sp t l hl hf hs
-  obtain ⟨htree, hstored⟩ := stored y i hi hy e he ℓ hℓ hc
-  obtain ⟨m, hm, _, ⟨D, hD, _⟩, hslot, hfast, _, _, hbelow⟩ := AC.mem_live hl
-  have hlm := run_extends_of_frame_subset htree hD hbelow
-  rcases hstored m hm (hfast ▸ hf) (hslot ▸ hs) with ham | hma
+/-- Compatible fast locks in every logged pre-state give compatible live fast targets: the live
+rule moves a lock only to an ancestor of its stored target. Those inputs and FULL-line viability
+are needed to keep the projection *above* the protected node. -/
+theorem outage_live_fast_of_entry_locks (clean : CleanRun r) {a : Node} {cut : Nat}
+    (stored : ∀ y i, i < cut → HonestCut r y (i + 1) →
+      ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y i))),
+        (eventLog r y i)[p]? = some e → ∀ l ∈ e.acPre.locks, l.fast = true →
+        CompatibleNodes r a l.target) : OutageLiveFastCompatible r a cut := by
+  intro y i hi hy e he ℓ hℓ _ sp t l hl hf _
+  obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he
+  have hil := (isCall_of_log_index (List.getElem?_eq_some_iff.mp hp).1).1
+  have hsub := fgBeforeCall_honestBlocks clean.1 hil hy (p := p)
+  rw [acCall_frame_eq_replay hp hℓ] at hl
+  obtain ⟨m, hm, _, ⟨_, ⟨C, hC, _⟩, _⟩, _, hfast, _, _, hbelow⟩ := AC.mem_live hl
+  have hlm := runExtends_of_erase (Φ := (fgBeforeCall r y i p).toFrame) (fun _ h => hsub h.1)
+    ⟨C, hsub hC.1⟩ hbelow
+  rcases stored y i hi ⟨hil, hy⟩ p e hp m hm (hfast ▸ hf) with ham | hma
   · exact run_extends_total clean ham hlm
   · exact Or.inr (hlm.trans hma)
 
-open Classical in
-/-- The source selected by `toFG` is below a recent live fast target. Its own
-refined status is retained here; mapping the source to a beacon in the FG call
-does not identify the two statuses at that root. -/
-theorem outage_toFG_source_compatible (clean : CleanRun r) {a : Node} {cut : Nat}
-    (locks : OutageLiveFastCompatible r a cut) {y : V} {i : Nat} (hi : i < cut)
-    (hy : r.2.point.HonestAt y (evtTime r i)) {e : LogEntry (Family.params (Reads.atCut r y i))}
-    (he : e ∈ eventLog r y i) {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y i)))}
-    (hℓ : e.cut = .ac ℓ) (hc : ℓ.call = .toFG)
-    (htree : ∀ B ∈ (eraseFrame ℓ.frame).tree, ∃ C ∈ HonestBlocks r, eraseBlock C = eraseBlock B)
-    {B : Beacon (Fintype.card V)}
-    (hB : ((epbsAC (Family.params (Reads.atCut r y i))).toFG e.acPre ℓ.frame (evtTime r i)).2 =
-      some B) :
-    B ∈ (eraseFrame ℓ.frame).tree ∧ ∃ x : Node, B.root = x.root ∧ CompatibleNodes r a x := by
-  let sp := Family.params (Reads.atCut r y i)
-  let Φ := eraseFrame ℓ.frame
-  let A := eraseState e.acPre
-  let t := evtTime r i
-  change (if AC.joined sp A t then _ else none) = some B at hB
-  by_cases hj : AC.joined sp A t
-  · rw (config := {transparency := .default}) [ite_eq_left hj] at hB
-    obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hB
-    obtain ⟨⟨D, hD, hDr, _⟩, l, hl, hf, hs, hxl⟩ := (Confirmation.deepest_spec hx).1
-    have hrun := run_extends_of_frame_subset htree hD.1 hxl
-    obtain ⟨hmem, hroot⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) ⟨D, hD.1, hDr⟩
-    refine ⟨hmem, x, hroot, ?_⟩
-    rcases locks y i hi hy e he ℓ hℓ hc l hl hf hs with hal | hla
-    · exact run_extends_total clean hal hrun
-    · exact Or.inr (hrun.trans hla)
-  · rw (config := {transparency := .default}) [ite_eq_right hj] at hB
-    cases hB
-
-open Goldilocks Model Family FGProjection in
-/-- A released row and its AC source come from the same `.attest` duty and use
-its actual mid-tick store, not the pre-tick store or a reconstructed head. -/
-theorem outage_attest_logged_entry {v : V} {j : Nat} {t : Time}
-    (hs : r.2.SendsAt v j t) {o : Wire.Object (Fintype.card V)} (ho : o ∈ r.2.releasesAt j)
-    {a : FG.Att (Fintype.card V)} (hm : o.msg = .data (.fg a)) :
-    ∃ pre post, (protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post ∧
-      r.2.events[j]? = some (.tick v t) ∧ r.1.awake v t = true ∧
-      let L := (Family.tickPre r v j t pre).1.st
-      ∃ (B : Beacon (Fintype.card V)) (Λ : FG.Record),
-        (L.node.record.createAtt L.key (L.node.fg.σ (L.node.fg.σ B.root).Th)) = some (a, Λ) ∧
-        ∃ e ∈ eventLog r v j, ∃ ℓ, e.cut = .ac ℓ ∧ ℓ.call = .toFG ∧
-          ℓ.frame = Node.frame L.node ∧ e.acPre = L.node.ac ∧
-          ((epbsAC (params (Reads.atCut r v j))).toFG e.acPre ℓ.frame (evtTime r j)).2 =
-            some B := by
-  obtain ⟨he, _, haw, hsel, pre, post, hsplit, hatt⟩ := RunCuts.released_fg_attest r.2 hs ho hm
-  refine ⟨pre, post, hsplit, he, haw, ?_⟩
-  intro L
-  let P := protoOf (epbsFamily ep) r.1
-  let nd := r.2.stateBefore j v
-  let start : CallLog.EngineNode ep r.1 := ⟨P.clock nd.st t (mempool r.2.inbox v t), nd.seen⟩
-  let mid := (CallLog.runDutiesLog r.2 v start pre).1.1
-  have hstate := congrArg (fun x => x.1.st) (CallLog.runDutiesLog_state r.2 v start pre)
-  have hmid : mid.st = L :=
-    hstate.trans (congrArg (fun x => x.1.st) (Family.tickPre_eq r v j t pre)).symm
-  have hmida : Calls.AttestsAt mid.st a := hstate.symm ▸ hatt
-  obtain ⟨hp, B, Λ, hB, hsign⟩ := Calls.attestsAt_iff.mp hmida
-  let ℓ : ACLabel (epbsAC (params mid.st)) := ⟨.toFG, Node.frame mid.st.node, []⟩
-  let e : LogEntry (params mid.st) := ⟨.duty .attest, .ac ℓ, mid.st.node.ac,
-    (Node.acToFG mid.st.node mid.st.time).1.ac⟩
-  have hact : e ∈ (CallLog.actLog mid.st .attest).2 := by
-    classical
-    simp only [CallLog.actLog, hp, hB, hsign]
-    exact List.mem_append_left _ (List.mem_singleton_self _)
-  have hduty : e ∈ (CallLog.dutyStepLog r.2 v mid .attest).2 := by
-    simp only [CallLog.dutyStepLog, hsel, ↓reduceIte]
-    exact List.mem_append_left _ hact
-  have hlog : e ∈ (CallLog.runDutiesLog r.2 v start (P.duties t)).2 := by
-    change P.duties t = pre ++ .attest :: post at hsplit
-    rw [hsplit]
-    exact CallLog.mem_foldLog_middle _ _ _ _ _ hduty
-  have he' : e ∈ eventLog r v j := by
-    simp only [eventLog, he, CallLog.tickLog, haw, ↓reduceIte]
-    exact List.mem_append_left _ hlog
-  obtain ⟨_, _, htime⟩ := Family.nodeStepOn_tickPre r
-    ((Family.nodeLift_true _).on fun _ => True).toStep v he haw trivial hsplit trivial
-  have hjt : evtTime r j = t := by simp only [evtTime, Model.Run.cutTime, he]; rfl
-  refine ⟨B, Λ, ?_, e, he', ℓ, rfl, rfl, ?_, ?_, ?_⟩
-  · rw [← hmid]
-    exact hsign
-  · change Node.frame mid.st.node = Node.frame L.node
-    rw [hmid]
-  · change mid.st.node.ac = L.node.ac
-    rw [hmid]
-  · have hm : mid.st.time = t :=
-      (congrArg (fun U : Local ep (pubOf r.1) => U.time) hmid).trans htime
-    rw [hjt, ← hm]
-    exact hB
-
 open Goldilocks in
-theorem outage_store_onBlock_sub {P : Goldilocks.Params} {A : NodeAC P}
-    (L : NodeState A) (hr : L.fg.Reachable A.genesisPayload)
-    (k : Fin P.n) (t : Time) (B : A.Blk) :
-    L.fg.tree ⊆ (Node.onBlock k L t B).1.fg.tree := by
-  classical
-  unfold Node.onBlock
-  split
-  · exact Set.Subset.rfl
-  · split
-    · exact Set.Subset.rfl
-    · rename_i st hst
-      change L.fg.tree ⊆ st.tree
-      rw [(Store.tree_grows _ _ _ _ hr).1 B st hst]
-      exact Set.subset_insert _ _
-
-open Goldilocks Model Family in
-/-- The signing store embeds in the honest block universe via the same tick's exit cut. -/
-private theorem outage_tick_pre_honest (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {t : Time} (he : r.2.events[j]? = some (.tick v t))
-    (hon : r.2.point.HonestAt v (evtTime r j)) (awake : r.1.awake v t = true)
-    {pre post : List Duty} (hds : (protoOf (epbsFamily ep) r.1).duties t = pre ++ post) :
-    (Family.tickPre r v j t pre).1.st.node.fg.tree ⊆ HonestBlocks r := by
-  let A := (Family.tickPre r v j t pre).1.st
-  have hgrow : NodeStepOn
-      (fun x => ∃ w τ o, (r.2.releases w o τ ∨ r.2.receives w o τ) ∧ x ∈ o.parts) (fun _ => True)
-      (fun L => A.node.fg.tree ⊆ L.node.fg.tree) := by
-    refine ⟨?_, ?_, fun _ _ _ _ h _ _ => h, ?_, ?_, fun _ _ _ _ h _ => h⟩
-    · intro L U _ _ h _ hn B hB
-      rw [hn]
-      exact h hB
-    · intro L U _ _ h _ hf _ B hB
-      rw [show U.node.fg.tree = L.node.fg.tree from congrArg Store.tree hf]
-      exact h hB
-    · intro L B hchain _ h _ _
-      exact h.trans (outage_store_onBlock_sub L.node (AC.nodeChain_iff.mp hchain).1 L.key L.time B)
-    · intro L a hchain _ h _
-      change A.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
-      rw [(Store.tree_grows _ _ _ _ (AC.nodeChain_iff.mp hchain).1).2 a]
-      exact h
-  have hstep := Family.nodeStepOn_tickPost r hgrow v he awake trivial hds
-    (show A.node.fg.tree ⊆ A.node.fg.tree from Set.Subset.rfl)
-  have hj := Nat.succ_le_of_lt (List.getElem?_eq_some_iff.mp he).choose
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  exact fun B hB => ⟨v, j + 1, evtTime r j, hj, hl.cutTime_mono 0 (j + 1) (by omega) hj,
-    fun k hk => hl.cutTime_mono (k + 1) (j + 1) hk hj, hon, hstep hB⟩
-
-open Goldilocks Model Family in
-/-- Recover the target entry named by an honest released row. Both the entry
-and the selected refined source are witnessed in the signing duty's store. -/
-theorem outage_attest_entry_source (clean : CleanRun r) {p : Node} {cut : Nat}
-    (locks : OutageLiveFastCompatible r p cut) {v : V} {j : Nat} {t : Time}
-    (hj : j < cut) (hy : r.2.point.HonestAt v (evtTime r j))
-    (hs : r.2.SendsAt v j t) {o : Wire.Object (Fintype.card V)} (ho : o ∈ r.2.releasesAt j)
-    {a : FG.Att (Fintype.card V)} (hm : o.msg = .data (.fg a)) :
-    ∃ E ∈ HonestBlocks r, E.root = a.T ∧ ∃ x, CompatibleNodes r p x ∧
-      RunExtends r ⟨E.root, .pending⟩ x := by
-  obtain ⟨pre, post, hsplit, he, haw, B, Λ, hsign, e, hlog, ℓ, hcut, hcall, hframe, _, hB⟩ :=
-    outage_attest_logged_entry hs ho hm
-  let L := (Family.tickPre r v j t pre).1.st
-  have hheld := outage_tick_pre_honest clean.1 he hy haw
-    (show (protoOf (epbsFamily ep) r.1).duties t = pre ++ (.attest :: post) from hsplit)
-  have htree : ∀ B ∈ (eraseFrame ℓ.frame).tree,
-      ∃ C ∈ HonestBlocks r, eraseBlock C = eraseBlock B := by
-    rw [hframe]
-    rintro _ ⟨C, hC, rfl⟩
-    exact ⟨C, hheld hC.1, rfl⟩
-  obtain ⟨hBmem, x, hroot, hcompat⟩ :=
-    outage_toFG_source_compatible clean locks hj hy hlog hcut hcall htree hB
-  rw [hframe] at hBmem
-  obtain ⟨C, hC, hCB⟩ := hBmem
-  obtain ⟨_, hchain, _⟩ := Family.nodeStepOn_tickPre r
-    ((Family.nodeLift_true _).on fun _ => True).toStep v he haw trivial hsplit trivial
-  obtain ⟨hr, hbound, _, _⟩ := AC.nodeChain_iff.mp hchain
-  have hCr : C.root = B.root := congrArg (·.root) hCB
-  have hsign' : L.node.record.createAtt L.key (L.node.fg.σ (L.node.fg.σ C.root).Th) =
-      some (a, Λ) := by rw [hCr]; exact hsign
-  obtain ⟨E, hE, hEr, hEC, _, _, _, _⟩ := ProtocolBlocks.entry_of_createAtt hr hC.1 hsign'
-  have hCx : C.root = x.root := hCr.trans hroot
-  have path : Extends ⟨HonestBlocks r, E, ∅⟩ ⟨E.root, .pending⟩ ⟨C.root, .pending⟩ := by
-    clear * - hEC hheld hbound
-    induction hEC with
-    | refl => exact .refl
-    | tail _ edge ih =>
-      obtain ⟨hP, hQ, hpar⟩ := edge
-      obtain ⟨s, hb⟩ := boundTree_iff.mp hbound _ hQ _ hP hpar
-      have hn : s ≠ .pending := by rintro rfl; exact hb.2.2
-      have h₁ : RefinedEdge ⟨HonestBlocks r, E, ∅⟩ ⟨_, .pending⟩ ⟨_, s⟩ :=
-        ⟨_, hheld hP, rfl, Or.inl ⟨rfl, rfl, hn⟩⟩
-      exact (ih.tail h₁).tail ⟨_, hheld hP, rfl, Or.inr ⟨rfl, _, hheld hQ, rfl, hb⟩⟩
-  refine ⟨E, hheld hE, hEr, x, hcompat, E, hheld hE, ?_⟩
-  rw [show x = ⟨C.root, x.status⟩ by rw [hCx]]
-  exact path.trans (split_extends (hheld hC.1) .pending x.status (fun h => (h rfl).elim))
-
-open Goldilocks Model in
-/-- An honest release strictly before the cut names a compatible pending entry,
-whether or not any particular observer has collected the row. -/
-theorem outage_released_row_pending_compatible (clean : CleanRun r) {p : Node} {cut : Nat}
-    (locks : OutageLiveFastCompatible r p cut) {a : FG.Att (Fintype.card V)} {j : Nat} {t : Time}
-    {o : Wire.Object (Fintype.card V)} (hj : j < cut) (hs : r.2.SendsAt (r.2.key a.val) j t)
-    (ho : o ∈ r.2.releasesAt j) (hm : o.msg = .data (.fg a))
-    (hon : r.2.point.HonestAt (r.2.key a.val) (evtTime r j)) :
-    CompatibleNodes r p ⟨a.T, .pending⟩ := by
-  obtain ⟨E, _, hE, x, hx, hEx⟩ := outage_attest_entry_source clean locks hj hon hs ho hm
-  rw [← hE]
-  rcases hx with hpx | hxp
-  · exact run_extends_total clean hpx hEx
-  · exact Or.inr (hEx.trans hxp)
-
 /-- **A row signed while its signer was honest names a PENDING entry compatible with the protected
-line**, whoever holds it. This applies to progress rows as well as certificate rows. -/
+line**, whoever holds it. The report behind the row has its source below a recent live fast lock,
+and the named entry is an ancestor of that source. -/
 theorem outage_honest_row_compatible (clean : CleanRun r) {p : Node} {i : Nat}
     (locks : OutageLiveFastCompatible r p i) {a : Goldilocks.FG.Att (Fintype.card V)}
     (h : HonestRow r i a) : CompatibleNodes r p ⟨a.T, .pending⟩ := by
   obtain ⟨j, hj, hsign, hon⟩ := honestRow_iff.1 h
-  obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
-  exact outage_released_row_pending_compatible clean locks hj hs ho hm hon
+  obtain ⟨q, _, _, hrep, -, -, -, hT⟩ := signAt_report hsign
+  obtain ⟨R, hR, hRE, -⟩ := report_in_frame q _ _ hrep
+  obtain ⟨e, he, l, hl, hf, hs, L, hL, hLr, hRL⟩ := report_source_lock hrep hR hRE
+  obtain ⟨_, he', ℓ, hc, hcall, rfl, -⟩ := hrep
+  obtain rfl := Option.some.inj (he.symm.trans he')
+  have compat := locks _ j hj hon e (List.mem_of_getElem? he) ℓ hc hcall l hl hf hs
+  have hjl := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
+  have hsub := fgBeforeCall_honestBlocks clean.1 hjl hon (p := q)
+  rw [acCall_frame_eq_replay he hc] at hR hL hRL
+  obtain ⟨⟨E, hE, hEr, hER, _, hET⟩, _⟩ := Store.entry_state_of_source _ _ _ _
+    (reachable_fgBeforeCall (r := r) _ j q) R hR.1
+  have hTE : a.T = E.root := by
+    rw [hT, ← hRE]
+    exact (congrArg (fun x => ((fgBeforeCall r _ j q).σ x).Th) hEr.symm).trans (hET.trans hEr.symm)
+  have path := runExtends_pending_of_anc (honestChildBinds clean.1 clean.2) (hsub hE)
+    ((Anc.mono hsub hER).trans (Anc.mono (fun _ h => hsub h.1) hRL)) l.target.status
+  rw [hLr, ← hTE] at path
+  exact compat.elim (fun h => run_extends_total clean h path) fun h => Or.inr (path.trans h)
 
 /-- Cache compatibility at PENDING follows from the historical live-lock invariant.
 It does not assert that a FULL ancestor is still viable in the current FG frame. -/

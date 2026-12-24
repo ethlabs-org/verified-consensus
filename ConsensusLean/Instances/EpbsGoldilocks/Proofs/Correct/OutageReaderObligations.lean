@@ -34,6 +34,16 @@ theorem first_restored_cast_arming_lookback {r : (epbsSystem ep V).Run} {T b₀ 
   exact (max_le_max_left 0 (sub_le_sub_right hwin η)).trans
     (outage_window_start_le hout hn horizon)
 
+/-- A slot from the first restored one on is positive, and its votes are cast after the stop. -/
+theorem outage_restored_slot {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+    (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n) {s : Nat}
+    (hs : outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ ≤ s) :
+    1 ≤ s ∧ b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC := by
+  let sp := clock ep (Model.pubOf r.1) hn
+  obtain ⟨_, hlt, _, hb⟩ := outage_restored_window hout hn
+  have hts := (ts_le_iff sp).2 (show (outageRestoredLabel sp b₁ : Int) ≤ s by exact_mod_cast hs)
+  exact ⟨by omega, hb.trans (add_le_add_left hts _)⟩
+
 end Consensus.EpbsGoldilocks.Correct
 
 end

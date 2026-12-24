@@ -113,12 +113,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 The anchor of an honest HEAD cast's walk is the finalized root's PENDING node or a target of a
 live lock of the post-unlock state; that target is below the finalized root or below a stored
 lock of the walk input (`AC.anchor_cases`, `AC.mem_live`, `AC.unlock_target`). A stored lock of
-the walk input is a lock of the cut, below an earlier honest HEAD (`restored_lock_supporters`),
-or written by an optimistic tally earlier in the casting event, whose quorum excludes the
-caster's own ballot (`optimistic_supporter_before_cast`); a regular tally never shares an event
-with a HEAD cast. A non-genesis finalized root is named by an honest row of the cast store, which
-was released strictly before the cast's event (`held_att_released_before_of_cut`) and is below
-its supporter (`released_row_supporter`). -/
+the walk input is a lock of the cut, below an earlier honest HEAD (`restored_fast_lock_supporter`,
+`restored_slow_lock_supporter`), or written by an optimistic tally earlier in the casting event,
+whose quorum excludes the caster's own ballot (`optimistic_supporter_before_cast`); a regular
+tally never shares an event with a HEAD cast. A non-genesis finalized root is named by an honest
+row of the cast store, which was released strictly before the cast's event and is below its
+supporter (`released_row_supporter`). -/
 
 public section
 
@@ -146,46 +146,43 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
   set y := r.2.key w.signer
   obtain ⟨send, htime, lo, hi⟩ := head_cast_sends hv hqw hqww
   have hk : k < r.2.events.length := send.2.1
-  have hy : r.2.point.HonestAt y (evtTime r k) := by rw [htime]; exact hwh
-  have hyc : r.2.point.HonestAt y (r.2.cutTime (k + 1)) := hy
+  have hy : r.2.point.HonestAt y (evtTime r k) := htime.symm ▸ hwh
+  have hcut : HonestCut r y (k + 1) := ⟨hk, hy⟩
   have lift {x z : Node} (h : Extends qw.frame x z) : RunExtends r x z :=
-    runExtends_of_tally hv hk hyc hqw h
-  -- the cast store's finalized root: genesis or below an earlier honest HEAD
-  have finalized : RunExtends r ⟨qw.frame.F.root, .pending⟩ ⟨ep.genesisRoot, .pending⟩ ∨
-      ∃ (b : HeadVote (Fintype.card V)) (m : Nat), m < k ∧ EmittedAt r b m ∧
-        RunExtends r ⟨qw.frame.F.root, .pending⟩ b.target := by
+    runExtends_of_tally hv hk hy hqw h
+  let Low (z : Node) := RunExtends r z ⟨ep.genesisRoot, .pending⟩ ∨
+    ∃ (b : HeadVote (Fintype.card V)) (m : Nat), m < k ∧ EmittedAt r b m ∧ RunExtends r z b.target
+  have low {z z' : Node} (h : RunExtends r z z') : Low z' → Low z :=
+    Or.imp h.trans fun ⟨b, m, hm, hb, hp⟩ => ⟨b, m, hm, hb, h.trans hp⟩
+  -- the cast store's finalized root
+  have finalized : Low ⟨qw.frame.F.root, .pending⟩ := by
     obtain ⟨st, hr, -, hf, -, hsub, -⟩ := Family.castStore_in_cut hqw hqww
     have hroot : qw.frame.F.root = st.F.root := by rw [hf]; rfl
-    rcases (certRows_inEvent clean hfail ⟨Nat.succ_le_of_lt hk, hyc⟩ hr
-      hsub).cache_row hr st.F (Or.inr rfl) with hg | ⟨_, _, _, _, _, row, _, ⟨hT, _⟩, hrow⟩
-    · refine Or.inl ?_
-      have e : (⟨qw.frame.F.root, .pending⟩ : Node) = ⟨ep.genesisRoot, .pending⟩ := by
-        rw [hroot, hg]; rfl
-      exact e ▸ lift (.refl : Extends qw.frame ⟨qw.frame.F.root, .pending⟩ _)
+    have self := lift (.refl : Extends qw.frame ⟨qw.frame.F.root, .pending⟩ _)
+    rcases (certRows_inEvent clean hfail hcut hr hsub).cache_row hr st.F (Or.inr rfl) with
+      hg | ⟨_, _, _, _, _, row, _, ⟨hT, _⟩, hrow⟩
+    · rw [show qw.frame.F.root = ep.genesisRoot from hroot.trans hg] at self ⊢
+      exact Or.inl self
     obtain ⟨j', hj', hsign, hwj⟩ := honestRow_iff.1 hrow
     obtain ⟨t', o, hs, ho, hm⟩ := signAt_released hsign
     obtain ⟨b, m, hb, hmj, hpath⟩ := released_row_supporter clean hout hs ho hm hwj
-    refine Or.inr ⟨b, m, lt_of_le_of_lt hmj hj', hb, ?_⟩
-    rw [hroot, ← hT]
-    exact hpath
+    exact Or.inr ⟨b, m, hmj.trans_lt hj', hb, (hroot.trans hT.symm) ▸ hpath⟩
   -- the walk input's anchor
-  obtain ⟨A, idx, hidx, hWI, -, lockWriters, -, -, -, -, -, -, -, -⟩ :=
+  obtain ⟨A, idx, hidx, hWI, -, lockWriters, -⟩ :=
     walkInput_of_head_cast_emit_order_retained r hv hqw hqww
-  have ha := walkInput_anchor hWI hwd
   -- every stored lock of the walk input is below an earlier honest HEAD
-  have stored : ∀ l ∈ A.locks, ∃ (b : HeadVote (Fintype.card V)) (m : Nat), m < k ∧
-      EmittedAt r b m ∧ RunExtends r l.target b.target := by
-    intro l hl
+  have stored (l) (hl : l ∈ A.locks) : Low l.target := by
+    have hsubH := store_subset_honestBlocks hv hcut.1 hcut.2
+    have hF := hsubH (Store.cache_invariants _ _ _ _
+      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (k + 1))).1).1
     rcases lockWriters l hl with ⟨l₀, hl₀, -, -, -, hpath⟩ |
       ⟨i', q', hq', hlt, -, -, ⟨x, hcx, hpath⟩, -, -⟩
-    · have hcut : HonestCut r y (k + 1) := ⟨Nat.succ_le_of_lt hk, hyc⟩
-      have hsubH := store_subset_honestBlocks hv hcut.1 hcut.2
-      have hF := hsubH (Store.cache_invariants _ _ _ _
-        (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (k + 1))).1).1
-      obtain ⟨b, m, hm, hb, hbp⟩ := (restored_lock_supporters clean hout
-        (restored_slow_lock_supporter clean hout pre post)).1 y k
-        (honestCut_of_le hv (Nat.le_succ k) hcut) l₀ hl₀
-      exact ⟨b, m, hm, hb, (runExtends_of_local hsubH hF hpath).trans hbp⟩
+    · refine low (runExtends_of_local hsubH hF hpath) (Or.inr ?_)
+      have hy' := honestCut_of_le hv (Nat.le_succ k) hcut
+      cases hf : l₀.fast
+      · exact restored_slow_lock_supporter clean hout pre post y k hy' l₀ hl₀ hf
+      · exact restored_fast_lock_supporter hv hout hy' hl₀ hf
+    refine low (runExtends_of_local hsubH hF hpath) ?_
     have hq'm := List.mem_of_getElem? hq'
     rcases Compat.confirms_iff.mp hcx with ⟨hkind, -⟩ | ⟨hkind, -⟩
     · -- a regular tally runs at `+2Δ` of a slot, a HEAD cast in its slot's first `Δ`
@@ -198,40 +195,27 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
       rw [hreg] at lo hi
       have hΔ := r.1.ΔAC_pos
       push_cast at lo hi
-      rcases Nat.lt_or_ge (q'.slot + 1) w.slot with h | h
-      · have h' : ((q'.slot : Time) + 1) + 1 ≤ w.slot := by exact_mod_cast h
-        nlinarith
-      · have h' : (w.slot : Time) ≤ (q'.slot : Time) + 1 := by exact_mod_cast h
-        nlinarith
+      have h : (w.slot : Time) < q'.slot + 1 + 1 := by nlinarith
+      have h' := Int.le_of_lt_add_one h
+      nlinarith
     · obtain ⟨b, m, hm, hb, -, hxb⟩ := optimistic_supporter_before_cast hv
         (outage_optimistic_committee_budget hv hout) (Nat.zero_le _) hq'm hkind hy hcx
         (emittedAt_iff.mpr ⟨qw, hqw, hqww, hwh⟩) le_rfl
         (fun _ => own_head_absent_of_tally_lt hv hy hidx hqww hq' hlt hkind)
-      have hcut : HonestCut r y (k + 1) := ⟨Nat.succ_le_of_lt hk, hyc⟩
-      have hsubH := store_subset_honestBlocks hv hcut.1 hcut.2
-      have hF := hsubH (Store.cache_invariants _ _ _ _
-        (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (k + 1))).1).1
-      exact ⟨b, m, hm, hb, (runExtends_of_local hsubH hF hpath).trans hxb⟩
+      exact Or.inr ⟨b, m, hm, hb, hxb⟩
   -- the anchor is the finalized root or below a live, hence a stored, lock
-  have viaF {z : Node} (h : RunExtends r z ⟨qw.frame.F.root, .pending⟩) :
-      RunExtends r z ⟨ep.genesisRoot, .pending⟩ ∨
-        ∃ (b : HeadVote (Fintype.card V)) (m : Nat), m < k ∧ EmittedAt r b m ∧
-          RunExtends r z b.target := by
-    rcases finalized with hg | ⟨b, m, hm, hb, hp⟩
-    · exact Or.inl (h.trans hg)
-    · exact Or.inr ⟨b, m, hm, hb, h.trans hp⟩
-  rw [ha]
+  change Low a
+  rw [walkInput_anchor hWI hwd]
   rcases AC.anchor_cases with hF | ⟨l, hl, hla⟩
   · rw [hF]
-    exact viaF (lift .refl)
+    exact finalized
   rw [← hla]
   obtain ⟨l₀, hl₀, -, -, -, -, -, -, hll₀⟩ := AC.mem_live hl
   obtain ⟨l₁, hl₁, hfin | hl₀l₁⟩ := AC.unlock_target hl₀
   · rw [hfin] at hll₀
-    exact viaF (lift hll₀)
+    exact low (lift hll₀) finalized
   obtain ⟨l₂, hl₂, -, -, -, -, -, -, hl₁l₂⟩ := AC.mem_live hl₁
-  obtain ⟨b, m, hm, hb, hp⟩ := stored l₂ hl₂
-  exact Or.inr ⟨b, m, hm, hb, (lift (hll₀.trans (hl₀l₁.trans hl₁l₂))).trans hp⟩
+  exact low (lift (hll₀.trans (hl₀l₁.trans hl₁l₂))) (stored l₂ hl₂)
 
 end Consensus.EpbsGoldilocks.Correct
 

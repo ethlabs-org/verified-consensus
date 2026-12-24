@@ -170,9 +170,8 @@ theorem frozen_viable_line (clean : CleanRun r)
     ⟨eraseBlock Bx, ⟨Bx, hBxF, rfl⟩, hBxr⟩ ⟨eraseBlock W, ⟨W, hWF, rfl⟩, rfl⟩ (hbind hs)
 
 open Classical in
-/-- **Domain and FULL readiness of the restored cast walk** (the two conjuncts of
-`restored_cast_walk_domain_ready`) for the fixed origin `P`. A FULL frame node below `P` is below
-the predecessor's target, so its payload is ready at the cast's starting cut
+/-- **Domain and FULL readiness of the restored cast walk** for the fixed origin `P`. A FULL frame
+node below `P` is below the predecessor's target, so its payload is ready at the cast's starting cut
 (`restored_full_ready_at_cut`), which the walk's input `A` keeps. A frozen viable line rises above
 `P`'s block (`frozen_viable_line`), so the recorded domain holds every node below `P`
 (`dq_on_line`); a FULL target supplies its own readiness and stamp. Inputs beyond

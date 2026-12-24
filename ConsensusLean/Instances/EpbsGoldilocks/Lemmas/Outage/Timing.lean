@@ -24,7 +24,8 @@ open Consensus.ProtocolBlocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
 
-private theorem outage_times (h : OutagePolicy r T b₀ b₁) :
+/-- The times of an outage, as real inequalities in `Δ` and `k`. -/
+theorem outage_times (h : OutagePolicy r T b₀ b₁) :
     0 ≤ T ∧ T + (4 * (ep.k : Time) + 6) * r.1.ΔAC ≤ b₀ ∧ b₀ ≤ b₁ ∧
       b₁ ≤ b₀ + (4 * (ep.k : Time) - 5) * r.1.ΔAC := by
   obtain ⟨hT, hlag, hstop, hbudget⟩ := h.1
@@ -124,29 +125,6 @@ theorem outage_holder_window (h : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.p
     y ∈ (r.2.point.retain z).readyAt c z →
     r.2.point.AwakeOnClosed y w z ∧ ∀ u ≤ z, r.2.point.HonestAt y u :=
   outage_holder_awake_at_endpoint hn (outage_window_start_le h hn horizon)
-
-/-- A caster awake in the arming window is charged either to the holder set or
-to the opponents, even if compromised only after its cast. -/
-theorem outage_caster_classified (h : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
-    (horizon : 0 ≤ r.2.horizon) {y : V} {u : Time} :
-    let sp := clock ep (Model.pubOf r.1) hn
-    let w := outageWinStart sp b₀ r.2.horizon
-    let z := outageWinEnd sp b₁ r.2.horizon
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
-    let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
-    let R := (r.2.point.retain z).readyAt c z
-    let O := ((r.2.point.retain z).awakeIn (max 0 (z - η)) z \ R) ∪ r.2.point.faultyAt z
-    w ≤ u → u ≤ z → r.1.awake y u = true → y ∈ R ∪ O := by
-  classical
-  intro sp w z η c R O hwu huz haw
-  by_cases hR : y ∈ R
-  · exact Finset.mem_union_left _ hR
-  apply Finset.mem_union_right
-  by_cases hF : y ∈ r.2.point.faultyAt z
-  · exact Finset.mem_union_right _ hF
-  have hw : max 0 (z - η) ≤ w := outage_window_start_le h hn horizon
-  exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr
-    ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, u, hw.trans hwu, huz, hF, haw⟩, hR⟩)
 
 /-- A read after the advertised recovery delay has a latest regular confirmation gate
 whose voting phase was already served by the restored network. -/

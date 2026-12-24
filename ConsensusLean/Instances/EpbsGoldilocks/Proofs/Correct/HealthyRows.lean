@@ -105,7 +105,7 @@ theorem healedSafe_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pu
     rcases hcap' with rfl | rfl <;> exact (Option.some.inj hout).symm
   exact readySafe_of_runHealthy ht resetHealBudgetSupply
     (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd)
-    healthyReadPoint localReadPoint (runHealthy_of_facts hv hc h) hcap' (prog_of_ledOn hled)
+    healthyReadPoint (runHealthy_of_facts hv hc h) hcap' (prog_of_ledOn hled)
 
 /-- **The final windows** (`RegimeProofs.anchorWindow`): four anchors after the heal point finalize
 the first one. -/
