@@ -40,7 +40,8 @@ theorem compiled_blockAgreement (S : Setup) (A : ContractAssumptions (withDynast
   · exact ⟨fun _ => Or.inr hcol, fun _ _ _ _ => Or.inr hcol⟩
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   refine ⟨fun hs => ?_, fun i gst hh led => ?_⟩
-  · have hsys := (sleepy_iff (K := K) rho).2 hs.1
+  · haveI : Nonempty V := Fintype.card_pos_iff.1 hn
+    have hsys := (sleepy_iff (K := K) rho).2 hs.1
     rw [shapeLeaders_progress] at hsys
     exact Obligations.Growing.sleepySafe_of_faultyFail _ A rho hn hv cap g hcap hg hsys
       (compiled_faultyFail S rho hn hv hcol (hs.2 hn) rho.horizon)
