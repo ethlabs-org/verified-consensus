@@ -22,6 +22,22 @@ or the arrival of slow messages. -/
 
 namespace Consensus
 
+namespace Params
+
+variable {Idx : Type}
+
+/-- Admissible numbers allow realizable participation and positive fault bounds.
+The population healthy bound is at most the accountable fraction. No ordering of
+the population and committee fault bounds, or optimality, is assumed. -/
+structure Admissible (P : Params Idx) : Prop where
+  catchUp_pos : 1 ≤ P.catchUp
+  θ_range : 0 ≤ P.θ ∧ P.θ < 1
+  β_range : 0 < P.β ∧ 0 < P.βK
+  α_range : P.β ≤ P.α ∧ P.α ≤ 1
+  budget_pos : 1 ≤ P.budget
+
+end Params
+
 /-- What a protocol advertises: numbers (`Params`) over a nonempty index type,
 and a progress requirement per capability and index. -/
 structure Contract (Prog : Type) where
