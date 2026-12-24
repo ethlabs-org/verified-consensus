@@ -1,7 +1,8 @@
 module
 public import ConsensusLeanTest.Goldilocks.FG.Faulty
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
 import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 @[expose] public section
 
 /-! # A finalization with a faulty validator in the quorum, under `FinalizedSafety`'s premises

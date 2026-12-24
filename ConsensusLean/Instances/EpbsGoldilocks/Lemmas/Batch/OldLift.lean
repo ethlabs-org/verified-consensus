@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.TallyFrames
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # Locks of older slots through node events
 

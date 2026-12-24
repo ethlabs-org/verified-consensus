@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Goldilocks.FG.Statements
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # Witness and rejection for `FG.Retention` (G0.9)

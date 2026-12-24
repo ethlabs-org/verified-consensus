@@ -5,7 +5,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Regimes.Inclusio
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.ServedRead
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 
 public section
 

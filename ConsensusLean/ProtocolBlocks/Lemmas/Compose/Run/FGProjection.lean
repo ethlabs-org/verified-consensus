@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 
 public section
 

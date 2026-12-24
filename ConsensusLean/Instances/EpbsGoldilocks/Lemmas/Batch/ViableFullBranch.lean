@@ -5,11 +5,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomainFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The cast step above a FULL candidate, from a viability witness
 

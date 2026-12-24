@@ -5,9 +5,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Constant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.AttGuard
 
 public section

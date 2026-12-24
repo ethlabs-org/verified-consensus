@@ -8,12 +8,13 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handle
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.UpdateFinality
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

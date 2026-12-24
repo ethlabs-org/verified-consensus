@@ -8,27 +8,25 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growing
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Obligations
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Steps
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
@@ -41,9 +39,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
 
 public section
 

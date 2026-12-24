@@ -23,7 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PayloadReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section

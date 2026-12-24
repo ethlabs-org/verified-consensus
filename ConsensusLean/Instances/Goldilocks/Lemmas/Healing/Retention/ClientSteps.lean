@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Provenance
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ClientSteps
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 
 public section
 

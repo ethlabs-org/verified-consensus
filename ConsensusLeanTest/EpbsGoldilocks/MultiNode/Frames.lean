@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
 @[expose] public section
 

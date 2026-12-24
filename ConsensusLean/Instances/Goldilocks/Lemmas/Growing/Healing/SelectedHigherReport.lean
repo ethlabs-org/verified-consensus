@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSources
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Trace.UpTo
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Honest
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection

@@ -1,17 +1,17 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
 /-! # Goldilocks milestone FGStore: part 1, one FG store
 
-`FGStoreLocal` from `Lemmas/FGStore/`: the reachable-state invariant (G0.1, F.2, G0.3, entry
+`FGStoreLocal` from `Lemmas/FG/Store/`: the reachable-state invariant (G0.1, F.2, G0.3, entry
 states) and the frame (the frame step, G0.4; C0.2's `Σ` half follows). Parts 2 and 3 (FG traces
 and the FG service lemmas) are bundled under growing faults (`Proofs/Growing/FGStore/Main`); their
-row lemmas stay in `Lemmas/FGStore/`. -/
+row lemmas are in `Lemmas/FG/Run/`. -/
 
 namespace Consensus.ProtocolBlocks.Store
 

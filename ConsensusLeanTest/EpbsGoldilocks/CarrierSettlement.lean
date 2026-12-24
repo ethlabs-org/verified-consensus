@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Solo
 public import ConsensusLeanTest.EpbsGoldilocks.ViewRejection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 @[expose] public section
 

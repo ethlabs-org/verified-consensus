@@ -1,7 +1,7 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

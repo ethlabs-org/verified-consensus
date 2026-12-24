@@ -1,11 +1,11 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.ViableEntry
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 
 public section
 

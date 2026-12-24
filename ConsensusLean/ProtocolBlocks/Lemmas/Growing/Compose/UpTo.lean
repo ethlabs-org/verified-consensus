@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Trace.UpTo
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Honest
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Premises
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GenericRun
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree

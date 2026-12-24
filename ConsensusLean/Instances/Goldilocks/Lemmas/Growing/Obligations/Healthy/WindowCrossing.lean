@@ -11,8 +11,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LocksWF
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalPersistence
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowAnchorsUpTo
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

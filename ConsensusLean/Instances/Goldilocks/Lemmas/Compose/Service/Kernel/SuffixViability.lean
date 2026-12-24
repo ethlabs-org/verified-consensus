@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
-public import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+public import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 
 public section
 
