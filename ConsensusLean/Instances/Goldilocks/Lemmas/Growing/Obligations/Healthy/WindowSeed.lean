@@ -125,8 +125,8 @@ theorem seed_height_held_delayed_at {g a b gS ΔF hold : Time}
       (by linarith) (htk ▸ hb) hpar hPr hzH' hsg (hjt.trans hrt') (hah.trans (hEh.trans hPr1.symm))
       (haT.trans (hEr.trans (Healing.Th_eq_of_anc hr hQPrs hPr1).symm))
   · change ((tr.state (proposer s₀) kX).fg.σ Pr.root).ThSlot + sp.toParams.fg.δt ≤ P₀.slot
-    rw [Healing.ThSlot_eq_of_anc hr hQPrs hPr1, honestProposalRun_slot_at hP₀]
-    have := Healing.ThSlot_le_slot hr hQst
+    rw [ProtocolBlocks.ThSlot_eq_of_anc hr hQPrs hPr1, honestProposalRun_slot_at hP₀]
+    have := ProtocolBlocks.ThSlot_le_slot hr hQst
     omega
 
 end Consensus.Goldilocks.Obligations.Growing

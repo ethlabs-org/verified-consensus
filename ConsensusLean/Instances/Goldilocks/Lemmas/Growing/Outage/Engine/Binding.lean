@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.CommitteeSele
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteRoleSize
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
 public section
 
@@ -69,7 +70,7 @@ theorem mem_voteK_iff_selected (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionVa
         rho.point.env ((shapeProgress (goldilocks S) V).toExternal.ext ⟨E, rho⟩) t := by
   have hslot : (t / (4 * (S.params (Model.pubOf E) hn).Δ)).toNat =
       (S.params (Model.pubOf E) hn).slot t := by
-    have h := AC.slot_eq (S.params (Model.pubOf E) hn) ht
+    have h := ProtocolBlocks.slot_eq (S.params (Model.pubOf E) hn) ht
     omega
   have hrole : (Model.protoOf (compiled (goldilocks S)) E).participationRole t =
       S.vote.participationKind.map

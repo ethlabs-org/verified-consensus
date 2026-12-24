@@ -7,7 +7,11 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.G
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo

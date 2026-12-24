@@ -15,6 +15,7 @@ import all ConsensusLean.Lemmas.Model.Canonical.Inject
 import all ConsensusLean.Lemmas.Model.Truncate
 import all ConsensusLean.Lemmas.Model.Retain
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 @[expose] public section
 
 /-! # The proposer-hold counterexample: engine provenance
@@ -309,7 +310,7 @@ theorem key1_vote_slot {i : Nat} {e : Ev S} (he : (rho S).events[i]? = some e) (
     (rho12_valid (S := S)).toStructuralValid hl
   change _ ≤ (12 : Time) at hth
   have h0 := hrun.time_nonneg k
-  have hsl := AC.slot_eq
+  have hsl := ProtocolBlocks.slot_eq
     (sp := ({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card) h0
   have hle : ((({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card).slot
       ((Simulation.simTrace { S with vote := stock } (rho12 S) one_le_card).time k) : Int) ≤ 1 := by

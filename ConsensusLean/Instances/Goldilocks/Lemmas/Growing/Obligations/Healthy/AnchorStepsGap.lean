@@ -98,7 +98,7 @@ private theorem anchorStep_gap_delayed_at {g a b gS ΔF hold : Time}
     hun hgu (hR.trans (Compose.ts_le_ts s.le_succ)) (by linarith)).resolve_right
       fun ⟨x, r, e, C, hx, hto, hrt, hAC, hlt⟩ =>
         hcross (hrun.antitone (le_max_right _ _) hx) hto hrt hAC hlt
-  obtain ⟨E, hE, hEr, hEA, hEh, hETh, hEJ, hEhj⟩ := Healing.entry_J_hj hr hAp
+  obtain ⟨E, hE, hEr, hEA, hEh, hETh, hEJ, hEhj⟩ := ProtocolBlocks.entry_J_hj hr hAp
   have hreports : ∀ z, z ∈ H (max (Healing.cutZ sp.toParams g) (sp.ts s + 6 * sp.Δ + G * sp.Δ)) →
       ∃ r ell C, AC.ToFGAt tr.projAC z r ell C ∧ tr.time r ≤ sp.ts s + 6 * sp.Δ + G * sp.Δ ∧
         Anc (tr.HonestBlocksAt H) E C ∧ ((tr.state z r).fg.σ C.root).h =
@@ -122,7 +122,7 @@ private theorem anchorStep_gap_delayed_at {g a b gS ΔF hold : Time}
       (fun ⟨_, h2⟩ => by omega) (by linarith [AC.gbar_nonneg g]) (by linarith) hreports with
     hids | ⟨x, r, e, C, hx, hto, hdr, hrD, hlt⟩
   · -- the nodes honest at the proposal pass at `Pr`, and each has signed its row
-    obtain ⟨hPrJ, hPrhj⟩ := Healing.J_hj_eq_of_anc hr hAPr heq
+    obtain ⟨hPrJ, hPrhj⟩ := ProtocolBlocks.J_hj_eq_of_anc hr hAPr heq
     rw [add_zero] at hids
     have hj := (Healing.Growing.justify_of_signed_rows'_upTo_at hrun hs hhold
       (v := sp.ts s + 6 * sp.Δ + G * sp.Δ) (by linarith) hpX hkX (by linarith) (htX ▸ hb) hpar _

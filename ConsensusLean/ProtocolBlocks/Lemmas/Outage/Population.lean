@@ -3,10 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.G
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Growing/Outage/Population.lean`
--/
-
 public section
 
 /-! # The outage population at an explicit retained window end -/

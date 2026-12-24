@@ -6,9 +6,10 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Settle.lean` (the private ancestry helper below)
--/
+/-! # How far the frame key of one node lags behind another
+
+The key is `2·h_max + [h_max = h_j + 1]`. If one store holds the blocks that carry the maximal
+height and the justification of an earlier one, its key is at least as large (`key_le_of_relay`). -/
 
 public section
 

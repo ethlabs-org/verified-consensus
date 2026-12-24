@@ -8,8 +8,17 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundati
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
@@ -81,7 +90,7 @@ theorem proposal_cut_lt (hrun : GoldilocksRun proposer dg H tr ini)
     have hfU := (AC.frameIn_of_callAt hr hy hv.1).2
     have hroot : P'.root ≠ sp.genesisRoot := by
       intro hg
-      have hG := Store.genesis_mem (Compose.fg_reachable hl hy k)
+      have hG := ProtocolBlocks.genesis_mem (Compose.fg_reachable hl hy k)
       obtain rfl := hU.1 (hfU hP') ⟨y, hy, k, hG⟩ hg
       simp [Params.genesisBlock] at hP's
       omega

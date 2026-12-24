@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CountedSupporters
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -102,7 +103,7 @@ theorem first_transfer_stored
   have hrx := hrun.upTo (hr.time_nonneg i₀)
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
   -- CS at the slot-`s` committee gives CS2 there
-  have hf2 := cs2_of_cs (K.committee s) (H := H (tr.time i))
+  have hf2 := ProtocolBlocks.AC.cs2_of_cs (K.committee s) (H := H (tr.time i))
     (J := {y | y ∈ H (tr.time i) ∧ tr.awake y (tr.time i) ∧ JoinedAt tr y (tr.time i)})
     (fun _ h => h.1) hfault
   have hf : 2 * (K.committee s ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize := hsize s ▸ hf2
@@ -145,7 +146,7 @@ theorem first_transfer_stored
     exact (hP (tr.time i)).1 y hy (k + 1) s v (hsub hv)
   obtain ⟨w, ⟨v₁, ⟨hv₁, hneq, _, R₁, hR₁, hR₁r, hBR₁⟩, rfl⟩,
     v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩ :=
-    inter_nonempty_of_half_quorum (K.committee s) (hsize s) hSX hO' hf2 hhalf h34'
+    ProtocolBlocks.AC.inter_nonempty_of_half_quorum (K.committee s) (hsize s) hSX hO' hf2 hhalf h34'
   have hv₂p := hsub hv₂
   rw [Trace.upTo_state tr y fun j hj => hr.time_mono ((Nat.le_of_lt_succ hj).trans hk)] at hv₂p
   obtain rfl : v₂ = v₁ := by

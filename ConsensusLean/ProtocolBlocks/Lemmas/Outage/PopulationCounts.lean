@@ -5,9 +5,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Growing/Outage/Population.lean`
--/
+/-! # Counts of the outage population over any node's run -/
 
 public section
 

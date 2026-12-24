@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.V
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.RowLabel
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LeftEntry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LowFinalized
@@ -80,7 +80,7 @@ theorem held_target_vote_domain_before_of_quarantine_at
     (hcompare z d l O hd ho).symm
   have key := Compose.Growing.seeded_witness_of_geometry (A := goldilocksNode sp) hU
     (tr.state y i).fg hsub (fun _ _ h => h_le_of_store_anc hr h) (fun _ _ h hW => hanc h hW)
-    hJ hFJ (Healing.Store.hj_lt_hmax_of_reachable hr) hmax (h₀ := HZ tr H g) (B := B) (Q := Q)
+    hJ hFJ (ProtocolBlocks.hj_lt_hmax_of_reachable hr) hmax (h₀ := HZ tr H g) (B := B) (Q := Q)
     ?_ ?_ hdom (fun _ _ => hQB) ?_
     (fun _ _ _ _ ⟨_, _, ho, _, hl⟩ hEO hFE _ _ =>
       let ⟨W, hW, hOW⟩ := frozen ho hl (hFE.trans hEO)

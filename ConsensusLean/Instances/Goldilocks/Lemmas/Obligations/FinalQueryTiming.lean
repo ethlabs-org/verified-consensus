@@ -1,13 +1,16 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalWindowBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalHealHorizon
+import ConsensusLean.Spec.Problem.Basic
+import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinalHealHorizon
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ProposerGap
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowPlacement
+import ConsensusLean.Spec.Blocks.Progress
+import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowPlacement
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.FinCases
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
 
 public section
 
@@ -103,7 +106,7 @@ theorem final_query_duty (run : (Sys (goldilocks S) V).Run)
     rw [← grid_slotTime S V run hn,
       (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime_add]
     simp [finalWindow_span_of_offsets S A hpat]
-  have hgap := recurrence_gap hrec (by rw [hpat]; simp) (s₀ := s₀) (N := N)
+  have hgap := ProtocolBlocks.recurrence_gap hrec (by rw [hpat]; simp) (s₀ := s₀) (N := N)
     (by rw [grid_slotLen S V run hn, grid_slotTime S V run hn]; exact hs)
     (by rw [hspan]; exact hN) (by rw [hspan]; exact hN)
   have hΔ :=
@@ -207,7 +210,8 @@ theorem final_window_slots (run : (Sys (goldilocks S) V).Run)
   have hstop : query + ((⟨finalWindow A, index, 1⟩ : Recurrence).len : Time) * G.slotLen ≤
       run.2.horizon := by rw [hlen]; linarith only [hlat, hbounded, hΔ]
   obtain ⟨u, s₀, humin, hu0, hus, hut₁, -, hdu, hs₀q, -, hspan, hds⟩ :=
-    two_query_placement (δt := S.δt) hrec (by rw [hpat]; exact List.mem_cons_self) hplace hq hstop
+    ProtocolBlocks.two_query_placement (δt := S.δt) hrec
+      (by rw [hpat]; exact List.mem_cons_self) hplace hq hstop
       hstop
   rw [hlen, hspc, grid_slotTime S V run hn] at hspan
   rw [grid_slotTime S V run hn] at hs₀q
@@ -338,7 +342,8 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   have hX1 : (1 : Time) ≤ X := by exact_mod_cast index.1.pos
   have hLd0 : (0 : Time) ≤ Ld := Nat.cast_nonneg _
   have hBc : B + (12 * (c : Time) - 2) * D ≤ run.2.horizon := by
-    have hfit := final_heal_horizon_fit_within (k := (S.k : Time)) (Ld := (Ld : Time)) hD
+    have hfit := ProtocolBlocks.final_heal_horizon_fit_within (k := (S.k : Time))
+      (Ld := (Ld : Time)) hD
       (Nat.cast_nonneg _) (Nat.cast_nonneg X)
       (show 3 * (c : Time) ≤ (S.δt : Time) by exact_mod_cast h3c) (hDe.symm ▸ hdL)
     rw [hBeq]; rw [hMf] at hq

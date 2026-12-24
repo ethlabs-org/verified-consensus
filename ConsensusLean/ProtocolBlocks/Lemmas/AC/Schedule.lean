@@ -5,9 +5,10 @@ public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `AC/Schedule.lean`
--/
+/-! # Slots and slot times (F.1)
+
+`slot(t) = ⌊t / 4Δ⌋` from time `0` on, and the facts of claims F.1 (a)–(c) about the slot times
+`t_s = 4Δs`: slot arithmetic, lock expiry constant on a slot, and joining. -/
 
 public section
 

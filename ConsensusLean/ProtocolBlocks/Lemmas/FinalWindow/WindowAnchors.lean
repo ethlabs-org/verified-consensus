@@ -3,10 +3,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/WindowAnchors.lean`
--/
-
 public section
 
 /-! # Goldilocks Obligations: the first crossing after an anchor

@@ -6,15 +6,16 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Healthy
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.HealthyFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Held
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.OnRuns
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.CoefficientAdapters
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import Mathlib.Tactic.Ring
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 public section
 
@@ -55,7 +56,7 @@ private theorem ancestor_held {u : V} {i : Nat} (hu : HonestCut rho u i)
       (nodeAt (compiledHost S (pubOf E) hn) rho u i).fg.Anc X Y := by
   have L := compiled_link rho hn hv hc
   obtain ⟨r, s⟩ := L.holds hv hu
-  have h := Store.anc_of_anc_universe r L.local_.coherent s ha hY
+  have h := ProtocolBlocks.anc_of_anc_universe r L.local_.coherent s ha hY
   by_cases e : X = Y
   · exact ⟨e ▸ hY, h⟩
   · exact ⟨(Anc.mem h e).1, h⟩
@@ -250,7 +251,7 @@ theorem goldilocks_freshFinal :
     ?_ ?_ service (compiled_chained A rho hn hv hc hH (prog_of_led led))
     (compiled_finalWindows A rho hn hv hc hH (prog_of_led led))
   · exact Nat.le_add_left 1 _
-  · refine ready_le_heal E.ΔAC_pos ?_
+  · refine ProtocolBlocks.ready_le_heal E.ΔAC_pos ?_
     change ((contract_catchUp _ A : Nat) : Time) + 1 ≤ (contract_heal _ A .final i.1 : Nat)
     exact_mod_cast (show contract_catchUp _ A + 1 ≤ contract_heal _ A .final i.1 by
       rw [contract_heal_val, healMargin_val]; omega)

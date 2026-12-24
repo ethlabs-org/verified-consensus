@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -83,7 +84,7 @@ theorem optimistic_first_proposal_anc_at
       honest_not_equivocator_proposal hrx hx i σ ell.frame hwH
         (by simpa only [V, hs] using hw)⟩
   have h3 : (equivocators V.votes).ncard + (voters V.votes \ SX).ncard < SX.ncard :=
-    cover_count (K.committee σ) hsize hSXK hWK hEK h34 (by rw [hsize]; exact hf)
+    ProtocolBlocks.AC.cover_count (K.committee σ) hsize hSXK hWK hEK h34 (by rw [hsize]; exact hf)
   have hprop' := hprop
   rw [← hs] at hprop'
   have hhigh' := hhigh
@@ -94,7 +95,7 @@ theorem optimistic_first_proposal_anc_at
         highLocksCompatible_iff.mp hhigh' l hl hlive (by exact_mod_cast hlσ) Y hY hYr)
       (locksWF_state (hr := hr) hrx.vstart hx i))
     fun Y Cx hCx hp hCxB => isBest_of_cover hΦ (ofLists_support_subset _ _ _ _)
-      (fun _ h => h.1) hcover (cover_sdiff_lt h3) hCx hp hCxB
+      (fun _ h => h.1) hcover (AC.cover_sdiff_lt h3) hCx hp hCxB
   rcases hcover hw with ⟨-, v, hv, hvw, hvs, hva⟩ | h
   · exact Or.inr ⟨v, hv, hvw, hvs, hva⟩
   · exact Or.inl h

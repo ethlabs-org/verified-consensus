@@ -44,24 +44,24 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
   have hle : ∀ q < i, tr.time q ≤ tr.time i := fun _ hq => hm hq.le
   have hx := hrun.antitone (le_max_right _ _) ho.1
   have hreach := fg_reachable_at hrun hi0 hle hx
-  have hgm := Store.genesis_mem hreach
+  have hgm := ProtocolBlocks.genesis_mem hreach
   have heq : G = sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload :=
     (Compose.Growing.honest_blocks_coherent hrun hp.noColl).1
       hGU ⟨x, i, tr.time i, hi0, hle, hx, hgm⟩ hg
   have hGx : G ∈ (tr.state x i).fg.tree := heq ▸ hgm
   have hh := hp.high_of_anc_at ho hi0 hle hx hGx hBG
   rw [heq, show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
-      sp.toParams.genesisRoot from rfl, Store.σ_genesis hreach] at hh
+      sp.toParams.genesisRoot from rfl, Store.Reachable.σ_genesis hreach] at hh
   change HZ tr H g + 1 ≤ 1 at hh
   obtain ⟨kZ, hkZ, _⟩ := hp.snapshot
   have hxZ := hrun.antitone (le_max_left _ _) ho.1
   have hZ0 : 0 ≤ cutZ sp.toParams g := by
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
   have hreachZ := fg_reachable_at hrun hZ0 hkZ.1 hxZ
-  have hGZ := Store.genesis_mem hreachZ
+  have hGZ := ProtocolBlocks.genesis_mem hreachZ
   have hbnd := (Store.cache_invariants _ _ _ _ hreachZ).2.2.2.2.1 _ hGZ
   rw [show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
-      sp.toParams.genesisRoot from rfl, Store.σ_genesis hreachZ] at hbnd
+      sp.toParams.genesisRoot from rfl, Store.Reachable.σ_genesis hreachZ] at hbnd
   have hmax : (tr.state x kZ).fg.hmax ≤ HZ tr H g :=
     hmax_le_HZ_at_snapshot hkZ hxZ
   change 1 ≤ (tr.state x kZ).fg.hmax at hbnd

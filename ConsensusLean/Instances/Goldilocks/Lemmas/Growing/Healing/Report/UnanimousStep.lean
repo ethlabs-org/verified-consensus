@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -177,7 +178,7 @@ theorem next_vote_of_batch_atWith {acini : Fin sp.n → AC.ACState sp.n}
         e'.msg.slot = m}) fun x hx => by
       obtain ⟨q, e', hv, hvs, hq⟩ := hvotes x hx
       exact ⟨hx.2, q, e', hac.localRun.antitone (by linarith) hx.2, hv, hvs⟩
-    have hfaults := AC.cs2_of_cs _ (fun _ hx => hx.1) hf
+    have hfaults := ProtocolBlocks.AC.cs2_of_cs _ (fun _ hx => hx.1) hf
     have hsplit : (K.committee m ∩ H (tr.time i)).ncard +
         (K.committee m ∩ (H (tr.time i))ᶜ).ncard = (K.committee m).ncard :=
       Set.ncard_inter_add_ncard_sdiff_eq_ncard _ _ (Set.toFinite _)
