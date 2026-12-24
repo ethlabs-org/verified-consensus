@@ -19,14 +19,13 @@ are in `AGENTS.md` and apply to everyone. The layout and its import rules are in
 
 A milestone statement is a `Prop` in `ConsensusLean/Milestones/<M>.lean` (generic) or
 `ConsensusLean/Instances/<P>/Statements/<M>.lean` (instance, with one bundled parameter structure). It imports
-only Core and Spec (an instance's also its own Spec;
-`scripts/boundaries.toml` is authoritative), so nothing proof-side changes how it
-elaborates. Only what a reader must judge is in the instance `Statements/` folders: the Challenge statements, the
+only `Spec` (an instance's also its own `Spec`; `scripts/boundaries.toml` is authoritative), so nothing proof-side changes
+how it elaborates. Only what a reader must judge is in the instance `Statements/` folders: the Challenge statements, the
 definitions they use, and the headline of a protocol that is not certified yet (`docs/decisions.md` §"Trusted surface and
-Challenge scope"). A Goldilocks milestone that is only a means to a headline is stated in the untrusted
-`ConsensusLean/Instances/Goldilocks/Milestones/Statements/<M>.lean` under the same import rule (plus the
-Milestones copies of those layers), proved by its `Proofs/<M>/Main.lean` and pinned by
-`ConsensusLeanTest/MilestoneAxioms.lean`. Write it at full strength: never a weaker version to be strengthened later.
+Challenge scope"). A statement that is only a means to a headline is in the untrusted
+`ConsensusLean/Instances/<P>/Milestones/Statements/<M>.lean`, or in `ConsensusLean/ProtocolBlocks/Milestones/Statements/`
+if both protocols share it, under the same import rule (plus the Milestones vocabulary). It is proved by its
+`Proofs/<M>/Main.lean` and pinned by `ConsensusLeanTest/MilestoneAxioms.lean`. Write it at full strength: never a weaker version to be strengthened later.
 
 Each statement comes with:
 
@@ -74,13 +73,13 @@ before proofs start. A commit that changes a statement and its proof together sa
   types and `Prop`s in `UpperCamelCase`; other terms in `lowerCamelCase`. Every file starts with a module docstring
   (`/-! # Title … -/`). Every definition and statement in Spec and Statements has a docstring that says what it
   means, not how it is proved.
-- **Attributes:** global attributes (`@[simp]`, `instance`, `@[ext]`, priorities) live in Spec, Lemmas or
-  ToMathlib. Proof files use `local`/`scoped` attributes or `simp [h]`. `attribute [simp] x in` is global: do
+- **Attributes:** global attributes (`@[simp]`, `instance`, `@[ext]`, priorities) live in Spec or Lemmas. Proof files use `local`/`scoped` attributes or `simp [h]`. `attribute [simp] x in` is global: do
   not use it in proof files.
 - **Typeclass assumptions:** minimal, on each declaration; no blanket section `variable`s that every declaration
   inherits.
 - **Generic proofs never unfold instance definitions**; the import matrix makes this structural.
-- **`ToMathlib/`** holds general lemmas staged for upstreaming; files there import only Mathlib.
+- **`ConsensusLean/ToMathlib/`**, a folder with no file yet, is for general lemmas staged for upstreaming; files there
+  import only Mathlib.
 
 ## Upgrades
 
