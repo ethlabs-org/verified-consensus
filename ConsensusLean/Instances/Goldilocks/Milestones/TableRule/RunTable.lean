@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Spec.Occurs
 
 @[expose] public section

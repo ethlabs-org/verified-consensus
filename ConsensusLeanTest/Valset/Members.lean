@@ -98,8 +98,8 @@ theorem genesis_all_one : members3 [] = ![1, 1, 1] := by
   funext i
   fin_cases i <;> rfl
 
-/-- Two validators whose keys are swapped: `true` has slot 0 and `false` has slot 1. -/
-def swapped : Slot Bool ≃ Bool where
+/-- Two validators whose keys are swapped: `true` has key 0 and `false` has key 1. -/
+def swapped : Fin (Fintype.card Bool) ≃ Bool where
   toFun k := k.val = 0
   invFun b := if b then ⟨0, by decide⟩ else ⟨1, by decide⟩
   left_inv := by decide
