@@ -147,28 +147,21 @@ theorem goldilocksFamily_eq (S : Setup) : goldilocksFamily S = compiled (goldilo
 
 /-- The leaders of the compiled shape. -/
 noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :=
-  ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s,
-    fun pub => (compiled (goldilocks S) pub).participationRole⟩
+  ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s⟩
 
-/-- They name the committee the protocol declares. -/
 theorem shapeLeaders_role (S : Setup) :
     (shapeLeaders S).role = fun _ s => ShapeRole.proposer s := by rfl
 
 theorem shapeLeaders_grid (S : Setup) :
     (shapeLeaders S).grid = fun pub => (goldilocks S pub).skel.grid := by rfl
 
-theorem shapeLeaders_observes (S : Setup) : (shapeLeaders S).Observes := by
-  intro _ _; rfl
-
 /-- They are the leaders of `goldilocksFamily`, along `goldilocksFamily_eq`. -/
 theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by
   have h : ∀ (F G : ProtocolFamily schema) (_ : F = G) (g : Public → TimeGrid)
-      (r : (pub : Public) → Slot → (F pub).Role) (r' : (pub : Public) → Slot → (G pub).Role)
-      (c : (pub : Public) → Time → Option (F pub).Role)
-      (c' : (pub : Public) → Time → Option (G pub).Role), HEq r r' → HEq c c' →
-      HEq (Leaders.mk g r c : Leaders F) (Leaders.mk g r' c' : Leaders G) := by
-    rintro F G rfl g r r' c c' h h'; cases h; cases h'; rfl
-  exact h _ _ (goldilocksFamily_eq S) _ _ _ _ _ HEq.rfl HEq.rfl
+      (r : (pub : Public) → Slot → (F pub).Role) (r' : (pub : Public) → Slot → (G pub).Role),
+      HEq r r' → HEq (Leaders.mk g r : Leaders F) (Leaders.mk g r' : Leaders G) := by
+    rintro F G rfl g r r' h; cases h; rfl
+  exact h _ _ (goldilocksFamily_eq S) _ _ _ HEq.rfl
 
 /-- Their progress reader is that of the shape. -/
 theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V] :
@@ -194,9 +187,6 @@ theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
         (shapeProgress (goldilocks S) V) K := by
   rw [← shapeLeaders_progress]
   exact iff_compiled S fun F L => CorrectProtocol (sysOf schema F V) (L.progress V) K
-
-/-- The leaders name the committee the protocol declares. -/
-theorem goldilocksLeaders_observes (S : Setup) : (goldilocksLeaders S).Observes := fun _ _ => rfl
 
 end Consensus.Goldilocks
 

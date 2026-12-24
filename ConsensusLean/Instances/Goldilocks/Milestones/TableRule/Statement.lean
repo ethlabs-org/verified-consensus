@@ -103,7 +103,7 @@ def HealthyService (g : Time) : Prop :=
   rho.log.PSync rho.point g ∧
     (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
     rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g ∧
-    rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
+    rho.point.CommitteeHealthyOn (committee rho) K.params.βK (max g 0) rho.horizon
 
 /-- At event `i` the honest node `v` accepts a block with the chain `c ++ [b]`, and no honest node
 had accepted it before. -/
@@ -180,7 +180,7 @@ structure SetCorrect : Prop where
     ∀ x ∈ txs (finalChain (nodeAt N rho v i)), x ∈ rho.readIdx g v i) ∨ rho.HashCollision
   /-- Every request submitted to an honest awake node is on the finalized chain of every ready node
   by the final deadline. -/
-  requested : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
+  requested : ∀ i gst, HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     (∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
@@ -190,7 +190,7 @@ structure SetCorrect : Prop where
   /-- **Every request takes effect by its deadline.** Once an honest node has a chain finalized,
   every table of every ready node's head applies all its requests, in the chain's order and before
   any other, from the deadline on. -/
-  effective : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
+  effective : ∀ i gst, HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     (∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
@@ -203,7 +203,7 @@ bound, `x` has a fresh number and is finalized after the requests `pre`, and at 
 deadline all tables of a ready node apply `pre`, then `x`, and give its owner the weight that these
 requests give. -/
 def TakesEffect (P : Valset.RequestKind → Prop) : Prop :=
-  ∃ i gst u k v j pre x post o, HealthyService L K rho gst ∧ FaultsBelow K M N rho ∧
+  ∃ i gst u k v j pre x post o, HealthyService K rho gst ∧ FaultsBelow K M N rho ∧
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon ∧ HonestCut rho u k ∧
     requests (finalChain (nodeAt N rho u k)) = pre ++ x :: post ∧
     Valset.Request.decode (Fintype.card V) x = some o ∧ P o.kind ∧
@@ -234,11 +234,11 @@ end Run
 /-- The regimes of a fixed validator set, with the weight bounds. -/
 def weighted {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (M : Mechanism) (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub) : Regimes F where
-  healthy {V} _ _ {E} rho g := HealthyService L K rho g ∧
+  healthy {V} _ _ {E} rho g := HealthyService K rho g ∧
     ∀ hn : 1 ≤ Fintype.card V, FaultsBelow K M (N (pubOf E) hn) rho
-  sleepy {V} _ _ {E} rho := Sleepy L K rho ∧
+  sleepy {V} _ _ {E} rho := Sleepy K rho ∧
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum M (N (pubOf E) hn) rho
-  outage {V} _ _ {E} rho T b₀ b₁ := Outage L K rho T b₀ b₁ ∧
+  outage {V} _ _ {E} rho T b₀ b₁ := Outage K rho T b₀ b₁ ∧
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum M (N (pubOf E) hn) rho
 
 /-- Changes really happen, on clean runs: a fresh positive deposit and a fresh exit take effect, and

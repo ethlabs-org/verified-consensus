@@ -22,8 +22,8 @@ structure Regimes (F : ProtocolFamily O) where
   outage : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Run F E → Time → Time → Time → Prop
 
 /-- The regimes of this file. -/
-def regimes (L : Leaders F) (K : Advert) : Regimes F :=
-  ⟨Healthy L K, Sleepy L K, Outage L K⟩
+def regimes (K : Advert) : Regimes F :=
+  ⟨Healthy K, Sleepy K, Outage K⟩
 
 /-! ## The regimes occur -/
 

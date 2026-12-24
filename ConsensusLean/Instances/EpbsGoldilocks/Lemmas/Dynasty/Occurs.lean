@@ -36,7 +36,7 @@ theorem epbs_weighted_occurs (ep : EpbsParams) (M : Mechanism) (V : Type) [Finty
       ((L.progress V).withValid (Correct.QuietRun ep V)) K.contract := by
     rw [← Correct.epbsLeaders_progress]
     exact Correct.realizable_quiet hr
-  exact occurs_of_realizable_on Correct.epbsLeaders_observes (fun _ h => h.1) real
+  exact occurs_of_realizable_on (fun _ h => h.1) real
     (fun _ _ q _ h => ⟨(TableRule.healthy_iff.1 h).2, fun hn =>
       quiet_faultsBelow (zero q hn) q.2 h1 (by omega)⟩)
     (fun _ q _ h => ⟨h, fun hn => quiet_noFaultyQuorum (zero q hn) q.2 (by omega)⟩)

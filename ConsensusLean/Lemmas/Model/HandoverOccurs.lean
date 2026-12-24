@@ -191,15 +191,15 @@ private theorem exists_handover_run {L : Leaders F} {K : Advert}
     (safe : ∀ {E : Env V} (rho : Run F E), rho.ExecutionValid → rho.Causal →
       ∀ x, ¬ rho.Slashable rho.Observed x)
     (key : Fin (Fintype.card V) ≃ V) (spec : (pub : Public) → SelSpec pub.n)
-    (committee_spec : ∀ pub t, ((L.committee pub t).map (F pub).selSpec).getD (.fixed .univ) =
-      spec pub)
+    (committee_spec : ∀ pub t,
+      (((F pub).participationRole t).map (F pub).selSpec).getD (.fixed .univ) = spec pub)
     (cap : Capability) (i : K.Idx) {Δ : Time} (hΔ : 1 < Δ) (g : Time)
     {B Z : Finset V} {q b : Fin (Fintype.card V)} (hqb : q ≠ b)
     (hq : key q ∉ B ∧ key q ∉ Z) (hb : key b ∉ B ∧ key b ∉ Z)
     (hall : B.card < (Finset.univ \ (B ∪ Z)).card)
     (hcom : let C := (pick q (spec ⟨Fintype.card V, Δ, zero_lt_one.trans hΔ⟩)).map key.toEmbedding
       C.Nonempty → (B ∩ C).card < (C \ (B ∪ Z)).card) :
-    ∃ (E : Env V) (rho : Run F E) (T : Time), CleanAt Δ rho ∧ Handover L K rho g T ∧
+    ∃ (E : Env V) (rho : Run F E) (T : Time), CleanAt Δ rho ∧ Handover K rho g T ∧
       healFrom K rho cap i g ≤ T ∧ LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
       (∀ t, T < t → rho.faultyAt t = B ∧ ∀ v ∈ Z, E.awake v t = false) ∧
       ∀ a ≤ T + 1,
@@ -225,21 +225,21 @@ private theorem exists_handover_run {L : Leaders F} {K : Advert}
   let rho : Run F p.env := Run.mk p.faultyAt p.faultyAt_mono H events key sel p.submit relay hash
   have hnc : ¬ rho.HashCollision :=
     Run.not_hashCollision_of_injective (Run.injectiveHash_iff.mpr hinj)
-  have hC (t : Time) : committee L rho t =
+  have hC (t : Time) : committee rho t =
       (pick q (spec ⟨Fintype.card V, Δ, hΔ0⟩)).map key.toEmbedding := by
     have h := committee_spec (pubOf p.env) t
     change _ = (pick q (spec (pubOf p.env))).map key.toEmbedding
     rw [← h]
     unfold committee
-    cases L.committee (pubOf p.env) t with
+    cases (F (pubOf p.env)).participationRole t with
     | none =>
       change Finset.univ = (pick q (.fixed .univ)).map key.toEmbedding
       rw [show pick q (.fixed Finset.univ) = .univ from pick_admits q (.fixed .univ)]
       ext v
       simp
     | some r => rfl
-  have hhalf (t d : Time) (hne : (committee L rho t).Nonempty) :
-      2 * (p.faultyAt d ∩ committee L rho t).card < (committee L rho t).card := by
+  have hhalf (t d : Time) (hne : (committee rho t).Nonempty) :
+      2 * (p.faultyAt d ∩ committee rho t).card < (committee rho t).card := by
     rw [hC] at hne ⊢
     have h := hcom hne
     have h1 := Finset.card_le_card (Finset.inter_subset_inter_right (faulty_subset (B := B)
@@ -329,8 +329,8 @@ theorem HandoverOccurs.of_causal {L : Leaders F} {K : Advert}
     (hK : K.params.OptimalFaultTolerance) (hα : 0 < K.params.α)
     (role : ∀ pub s, (F pub).selSpec (L.role pub s) = .sized 1)
     (spec : (pub : Public) → SelSpec pub.n)
-    (committee_spec : ∀ pub t, ((L.committee pub t).map (F pub).selSpec).getD (.fixed .univ) =
-      spec pub)
+    (committee_spec : ∀ pub t,
+      (((F pub).participationRole t).map (F pub).selSpec).getD (.fixed .univ) = spec pub)
     (safe : ∀ {E : Env V} (rho : Run F E), rho.ExecutionValid → rho.Causal →
       ∀ x, ¬ rho.Slashable rho.Observed x)
     (hn : 5 ≤ Fintype.card V) : HandoverOccurs L K V := by
