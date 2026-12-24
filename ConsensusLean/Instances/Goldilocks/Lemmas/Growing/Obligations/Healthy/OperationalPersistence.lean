@@ -14,7 +14,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommi
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Proposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.OptimisticParent
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LocksWF
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.ReportCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.OperationalReports

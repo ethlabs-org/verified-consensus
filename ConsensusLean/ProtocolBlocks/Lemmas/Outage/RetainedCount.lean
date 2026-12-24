@@ -2,9 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.CorrectLocal
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Growing/Sleepy/Node/Layer1Proofs.lean`
--/
+/-! # From ready validators to a slot committee: the count kept at a later time -/
 
 public section
 

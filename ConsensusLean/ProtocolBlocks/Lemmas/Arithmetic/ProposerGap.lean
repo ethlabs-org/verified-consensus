@@ -2,10 +2,6 @@ module
 public import ConsensusLean.Spec.Blocks.Progress
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/ProposerGap.lean`
--/
-
 public section
 
 /-! # Proposer gaps from a pattern recurrence -/

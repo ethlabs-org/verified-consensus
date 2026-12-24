@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetSource
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Seed
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HeldSafetyAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
@@ -15,6 +16,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 
 public section
 

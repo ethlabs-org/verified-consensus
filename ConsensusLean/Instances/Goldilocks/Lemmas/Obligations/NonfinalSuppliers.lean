@@ -51,11 +51,5 @@ theorem sleepy_raw_syncUntil (S : Setup) (A : ContractAssumptions S) (V : Type)
 
 variable (V : Type) [Fintype V] [DecidableEq V]
 
-omit [DecidableEq V] in
-/-- Shortening the readiness duration preserves a strict half-ready population. -/
-theorem half_ready_of_duration (p : EnvPoint V) {c d t : Time} (hd : c ≤ d)
-    (hh : p.ReadyAbove (1 / 2) d t) : p.ReadyAbove (1 / 2) c t := by
-  exact Consensus.ProtocolBlocks.half_ready_of_duration V p hd hh
-
 end Consensus.Goldilocks.Obligations
 end

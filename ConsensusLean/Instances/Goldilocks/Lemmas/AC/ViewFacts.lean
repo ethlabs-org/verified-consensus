@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
 public section
 
@@ -76,7 +77,7 @@ theorem latestView_snd_eq_iff {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
       have hl' : L ≤ sp.slot t := (ts_le_iff_le_slot sp ht0 L).mp (by linarith)
       by_contra hn
       have hL : L + 1 ≤ sp.slot t := by omega
-      have hmul := mul_le_mul_of_nonneg_left hL (four_delta_pos sp).le
+      have hmul := mul_le_mul_of_nonneg_left hL (ProtocolBlocks.four_delta_pos sp).le
       simp only [ACParams.ts] at h hu
       nlinarith
   · constructor
@@ -89,7 +90,7 @@ theorem latestView_snd_eq_iff {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
       have hL : L + 1 ≤ sp.slot t := by omega
       by_contra hn
       have hL' : L + 2 ≤ sp.slot t := by omega
-      have hmul := mul_le_mul_of_nonneg_left hL' (four_delta_pos sp).le
+      have hmul := mul_le_mul_of_nonneg_left hL' (ProtocolBlocks.four_delta_pos sp).le
       simp only [ACParams.ts] at hlo hu
       nlinarith
 

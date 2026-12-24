@@ -1,5 +1,12 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 
 public section
@@ -37,7 +44,7 @@ theorem accepted_finality_cached {P : Params} {ACP : Type} {acp₀ : ACP}
     · have hm := (Goldilocks.Store.finalized_monotone _ _ _).1 _ _
         (Goldilocks.Store.accept_onBlock hr hy ha)
       exact hXF.trans (hm.mono (hr.tree_subset y hy (k + 1)))
-    · exact accepted_replay_finalized_cached hr hy (hA _ _) ha hX hXr hFX
+    · exact ProtocolBlocks.accepted_replay_finalized_cached hr hy (hA _ _) ha hX hXr hFX
   exact Goldilocks.Store.anc_of_U hr hy hout
     (Goldilocks.Store.cache_invariants _ _ _ _ hpost).1
 

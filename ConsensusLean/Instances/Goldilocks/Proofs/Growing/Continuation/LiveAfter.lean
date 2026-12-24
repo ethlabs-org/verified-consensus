@@ -20,6 +20,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Proofs.Behaviour.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReadyDuration
 
 public section
 
@@ -113,7 +114,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
       (5 * sp.Δ) (Sy.ready K gst ⟨E, rho⟩) rho.horizon := by
     have hs := hh.sleepyOn_from_ready hTh (by change (1 / 2 : ℚ) ≤ 1; norm_num)
     intro t ht htb
-    refine Obligations.half_ready_of_duration V _ ?_ (hs t ht htb)
+    refine ProtocolBlocks.half_ready_of_duration V _ ?_ (hs t ht htb)
     change 18 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩
     rw [hcD]
     linarith

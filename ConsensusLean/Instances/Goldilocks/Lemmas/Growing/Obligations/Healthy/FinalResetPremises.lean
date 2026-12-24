@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Preparation
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid
 
 public section
 
@@ -123,7 +124,8 @@ theorem reset_premises_of_proposal_gap_at
       hs.sync.hold_le⟩ hs.awake
     ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
     hrun.time_mono hcatch (fun y k hy hr hk => hs.noRestart y k hy hr hk)
-    ((Generic.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay) (Generic.slotLen_of_grid hgrid)
+    ((ProtocolBlocks.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
+    (ProtocolBlocks.slotLen_of_grid hgrid)
     ⟨j, hj, hjt⟩ hH
   -- the supplier's four-attempt bound is within the reset coefficient
   have hB4 : Q.ready + (16 * (healthyDrainLen S Q.index : Time) +

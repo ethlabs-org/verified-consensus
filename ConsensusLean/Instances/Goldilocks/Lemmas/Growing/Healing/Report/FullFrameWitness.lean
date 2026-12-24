@@ -1,5 +1,5 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
@@ -64,7 +64,7 @@ theorem full_frame_viable_witness_at {proposer : Nat → Fin sp.n}
   apply full_frame_viable_witness_of_max hr
   intro Q hQ hheight
   exact hf.F_storeAnc_of_hj_lt hrun.toLocalRun (Compose.Growing.honest_blocks_coherent hrun hnc)
-    ht hib hle hy ht hib hle hy hQ (hheight ▸ Healing.Store.hj_lt_hmax_of_reachable hr)
+    ht hib hle hy ht hib hle hy hQ (hheight ▸ ProtocolBlocks.hj_lt_hmax_of_reachable hr)
 
 end Consensus.Goldilocks.Healing.Growing
 

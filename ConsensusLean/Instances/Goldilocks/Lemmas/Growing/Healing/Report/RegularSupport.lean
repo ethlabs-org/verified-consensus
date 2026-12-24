@@ -1,5 +1,6 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
@@ -41,7 +42,13 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FreshLock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.EarlyWitness
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
@@ -187,7 +194,7 @@ private theorem finalized_below_viable {Q : AC.Blk sp.n (List (FG.Att sp.n))}
   have hd := hrun.time_nonneg i
   have hle : ∀ q < i, tr.time q ≤ tr.time i := fun _ hq => hrun.time_mono hq.le
   have hR := Compose.Growing.reachable_at hrun hd hy hle
-  have hj := Healing.Store.hj_lt_hmax_of_reachable hR
+  have hj := ProtocolBlocks.hj_lt_hmax_of_reachable hR
   have hfin := hf.F_storeAnc_of_hj_lt hrun.toLocalRun
     (Compose.Growing.honest_blocks_coherent hrun hnc) hd hib hle hy hd hib hle hy hQ
   rcases (Store.isViable_iff _ Q).mp hv with hh | ⟨hh, hgap | hJ⟩
@@ -213,13 +220,14 @@ private theorem viableHead_persists {a : Nat} (hai : a ≤ i) (halo : lo ≤ tr.
   obtain ⟨hQa, -, hva⟩ := hv
   have hsub := Compose.Growing.tree_mono_at hrun hd hy (hle i) hai
   have hR := Compose.Growing.reachable_at hrun hd hy (hle i)
-  have hj := Healing.Store.hj_lt_hmax_of_reachable hR
+  have hj := ProtocolBlocks.hj_lt_hmax_of_reachable hR
   have hM := hframe.M_eq y i hy (halo.trans hat) hihi
   have htop := hframe.top_iff y i hy (halo.trans hat) hihi
   obtain ⟨hge, hJ⟩ := (tr.state y a).fg.viable_witness (hframe.M_eq y a hya halo (hat.trans hihi))
     (hframe.top_iff y a hya halo (hat.trans hihi)) (hframe.root_eq y a hya halo (hat.trans hihi))
     hva
-  rw [Healing.Store.σ_eq_of_mem (Compose.Growing.reachable_at hrun (hrun.time_nonneg a) hya (hle a))
+  rw [ProtocolBlocks.σ_eq_of_mem
+    (Compose.Growing.reachable_at hrun (hrun.time_nonneg a) hya (hle a))
     hR (Compose.Growing.honest_blocks_coherent hrun hnc).1
     (Compose.Growing.tree_held_at (hrun.time_nonneg a) hya (hle a))
     (Compose.Growing.tree_held_at hd hy (hle i)) hQa (hsub hQa)] at hge hJ

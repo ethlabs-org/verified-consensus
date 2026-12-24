@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Service
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReadyDuration
 
 public section
 
@@ -24,7 +25,7 @@ omit [DecidableEq V] in
 /-- Shortening the readiness duration preserves sleepy participation. -/
 theorem sleepyOn_of_duration (p : EnvPoint V) {c d W a b : Time} (hcd : c ≤ d)
     (h : p.SleepyOn (1 / 2) d W a b) : p.SleepyOn (1 / 2) c W a b :=
-  fun t hat htb => half_ready_of_duration V _ hcd (h t hat htb)
+  fun t hat htb => ProtocolBlocks.half_ready_of_duration V _ hcd (h t hat htb)
 
 /-- Actual production from the selected slot: the canonical proposal event and its own
 acceptance, with the proposer's hold, for progress from a readiness start `ready ≤ query`. -/

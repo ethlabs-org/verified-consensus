@@ -3,10 +3,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.DrainTime
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/DrainedAnchorSlot.lean`
--/
-
 public section
 
 /-! # Goldilocks Obligations: the slot of an anchor after the drain

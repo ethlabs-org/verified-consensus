@@ -5,9 +5,10 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Cut/Store.lean`
--/
+/-! # Chain states and entries in a reachable store
+
+Which states a reachable store gives to genesis and to unheld roots, that a held block has one
+state, the entry that a signed attestation names, and the slot of an entry along a held chain. -/
 
 public section
 
@@ -63,69 +64,6 @@ theorem σ_of_blocks_none (hr : st.Reachable acp₀) {r : Nat} (hn : st.blocks r
 theorem genesis_mem (hr : st.Reachable acp₀) : P.genesisBlock acp₀ ∈ st.tree :=
   (Goldilocks.Store.accepted_tree P ACP acp₀ st hr).2.2.1
 
-/-- Genesis has the initial chain state. -/
-theorem σ_genesis (hr : st.Reachable acp₀) : st.σ P.genesisRoot = ChainState.init P.fg := by
-  induction hr with
-  | refl => rfl
-  | tail hr hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
-    · obtain ⟨-, σ', hn, -, -, -, -, hσ, -⟩ := Goldilocks.Store.onBlock_fields hB
-      have hg : _ = some _ := genesis_mem hr
-      have hne : P.genesisRoot ≠ B.root := fun e => by
-        rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, e, hn] at hg
-        cases hg
-      rw [hσ, Function.update_of_ne hne]
-      exact ih
-    · rw [(Goldilocks.Store.onAttestation_fields _ a).2.1]
-      exact ih
-
-/-- An accepted block's state is the transition of its parent's, and the parent is held. -/
-theorem step_σ (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) {pr : Nat}
-    (hp : W.parent = some pr) :
-    ∃ X ∈ st.tree, X.root = pr ∧
-      P.fg.stateTransition (st.σ pr) W.fgView = some (st.σ W.root) := by
-  induction hr with
-  | refl =>
-    change (if W.root = P.genesisRoot then some (P.genesisBlock acp₀) else none) = some W at hW
-    split_ifs at hW
-    cases hW
-    cases hp
-  | @tail st st' hr hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
-    · obtain ⟨pr', σ', hn, hpr, hp', ht, hb, hσ, -⟩ := Goldilocks.Store.onBlock_fields hB
-      obtain ⟨X, hX⟩ := Option.isSome_iff_exists.1 hpr
-      have hXr : X.root = pr' := Goldilocks.Store.Reachable.blocks_root hr hX
-      have hXs : X ∈ st.tree := by change st.blocks X.root = some X; rw [hXr]; exact hX
-      have hXB : X.root ≠ B.root := fun e => by
-        have : st.blocks X.root = some X := hXs
-        rw [e, hn] at this
-        cases this
-      have hXt : X ∈ st'.tree := (mem_tree_update hb).2 (Or.inr ⟨hXB, hXs⟩)
-      rcases (mem_tree_update hb).1 hW with rfl | ⟨hWB, hW⟩
-      · rw [hp] at hp'
-        cases hp'
-        refine ⟨X, hXt, hXr, ?_⟩
-        rw [hσ, Function.update_self, Function.update_of_ne (hXr ▸ hXB)]
-        exact ht
-      · obtain ⟨Y, hY, hYr, hYt⟩ := ih hW
-        have hYB : Y.root ≠ B.root := fun e => by
-          have : st.blocks Y.root = some Y := hY
-          rw [e, hn] at this
-          cases this
-        refine ⟨Y, (mem_tree_update hb).2 (Or.inr ⟨hYB, hY⟩), hYr, ?_⟩
-        rw [hσ, Function.update_of_ne hWB, Function.update_of_ne (hYr ▸ hYB)]
-        exact hYt
-    · obtain ⟨h1, h2, -⟩ := Goldilocks.Store.onAttestation_fields st a
-      have hW' : W ∈ st.tree := by
-        change st.blocks W.root = some W
-        rw [← h1]
-        exact hW
-      obtain ⟨X, hX, hXr, hXt⟩ := ih hW'
-      refine ⟨X, ?_, hXr, by rw [h2]; exact hXt⟩
-      change (st.onAttestation a).blocks X.root = some X
-      rw [h1]
-      exact hX
-
 /-- A report from a held source preserves its entry ancestor, self-entry and
 source-height witnesses, not only the height pair that is signed. -/
 theorem entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
@@ -151,10 +89,10 @@ theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record
   obtain ⟨hh, hT⟩ := createAtt_eq h
   rcases hs : st.blocks src.root with _ | X
   · have hg : (st.σ src.root).Th = P.genesisRoot := by rw [σ_of_blocks_none hr hs]; rfl
-    rw [hg, σ_genesis hr] at hh hT
+    rw [hg, Store.Reachable.σ_genesis hr] at hh hT
     refine ⟨_, genesis_mem hr, ?_, ?_⟩
     · rw [hT]; rfl
-    · rw [hh]; exact congrArg ChainState.h (σ_genesis hr)
+    · rw [hh]; exact congrArg ChainState.h (Store.Reachable.σ_genesis hr)
   · have hXr : X.root = src.root := Goldilocks.Store.Reachable.blocks_root hr hs
     have hX : X ∈ st.tree := by change st.blocks X.root = some X; rw [hXr]; exact hs
     obtain ⟨⟨E, hE, hEr, -, hEh, hET⟩, -⟩ :=
@@ -176,12 +114,12 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
   induction hg with
   | refl =>
     change st₁.σ P.genesisRoot = st₂.σ P.genesisRoot
-    rw [σ_genesis hr₁, σ_genesis hr₂]
+    rw [Store.Reachable.σ_genesis hr₁, Store.Reachable.σ_genesis hr₂]
   | @tail W' W _ hpar ih =>
     obtain ⟨hW'₁, hW₁, hp⟩ := hpar
-    obtain ⟨X, hX, hXr, ht₂⟩ := step_σ hr₂ hB₂ hp
+    obtain ⟨X, hX, hXr, ht₂⟩ := Store.Reachable.step_σ hr₂ hB₂ hp
     obtain rfl : X = W' := hU (h₂ hX) (h₁ hW'₁) hXr
-    obtain ⟨-, -, -, ht₁⟩ := step_σ hr₁ hW₁ hp
+    obtain ⟨-, -, -, ht₁⟩ := Store.Reachable.step_σ hr₁ hW₁ hp
     rw [ih hX] at ht₁
     exact Option.some.inj (ht₁.symm.trans ht₂)
 
@@ -201,7 +139,7 @@ theorem ThSlot_eq_of_anc (hr : st.Reachable acp₀) {A W : NodeBlock P ACP} (h :
   | refl => rfl
   | @tail Y Y' hAY hYY' ih =>
     obtain ⟨-, hY', hp⟩ := hYY'
-    obtain ⟨-, -, -, ht⟩ := step_σ hr hY' hp
+    obtain ⟨-, -, -, ht⟩ := Store.Reachable.step_σ hr hY' hp
     have h₁ := h_le_of_store_anc hr hAY
     rcases P.fg.stateTransition_ThSlot ht with ⟨e, e', -⟩ | ⟨e, -, -⟩
     · rw [e']; exact ih (by rw [← e]; exact hh)
@@ -214,11 +152,11 @@ theorem ThSlot_le_slot (hr : st.Reachable acp₀) {Z : NodeBlock P ACP} (hZ : Z 
   obtain ⟨hcoh, -, hg⟩ := (Goldilocks.Store.accepted_tree P ACP acp₀ st hr).2
   induction hg Z hZ with
   | refl =>
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, σ_genesis hr]
+    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, Store.Reachable.σ_genesis hr]
     exact Nat.zero_le _
   | @tail Y Y' hGY hYY' ih =>
     obtain ⟨hY, hY', hp⟩ := hYY'
-    obtain ⟨-, -, -, ht⟩ := step_σ hr hY' hp
+    obtain ⟨-, -, -, ht⟩ := Store.Reachable.step_σ hr hY' hp
     have hsl : Y.slot < Y'.slot := hcoh.2 Y hY Y' hY' hp
     have := ih hY
     rcases P.fg.stateTransition_ThSlot ht with ⟨-, e, -⟩ | ⟨-, e, -⟩

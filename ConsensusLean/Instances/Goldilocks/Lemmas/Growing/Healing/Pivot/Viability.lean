@@ -1,7 +1,8 @@
 module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.OldSources
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.High
@@ -65,7 +66,7 @@ theorem held_high_origin_viable_at
     hp.high_of_anc_at ho ht hle hpH hBs .refl
   obtain ⟨-, hJm, hFJ, ⟨Bj, hBj, hBjJ, hBjhj⟩, hmax, ⟨C, hC, hCh⟩, -⟩ :=
     Store.cache_invariants _ _ _ _ hreach
-  have hjm := Store.hj_lt_hmax_of_reachable hreach
+  have hjm := ProtocolBlocks.hj_lt_hmax_of_reachable hreach
   -- the left entry of a held entry `E` above `B`'s height is compatible with `B`
   have hcmp : ∀ {E W : AC.Blk sp.n (List (FG.Att sp.n))}, E ∈ (tr.state p c).fg.tree →
       ((tr.state p c).fg.σ E.root).Th = E.root → HZ tr H g + 1 ≤ ((tr.state p c).fg.σ E.root).h →
@@ -84,7 +85,8 @@ theorem held_high_origin_viable_at
     by_cases hm : (tr.state p c).fg.hmax ≤ ((tr.state p c).fg.σ B.root).h
     · exact ⟨B, hBs, .refl, Or.inl hm⟩
     by_cases hlow : ((tr.state p c).fg.σ B.root).h + 2 ≤ (tr.state p c).fg.hmax
-    · obtain ⟨E, hE, hEC, hEh, hET⟩ := entry_at_height hreach hC (h := (tr.state p c).fg.hmax - 1)
+    · obtain ⟨E, hE, hEC, hEh, hET⟩ :=
+        Store.entry_at_height _ _ hreach hC (h := (tr.state p c).fg.hmax - 1)
         (by omega) (by omega)
       have hBE : Anc (tr.HonestBlocksAt H) B E := by
         rcases hcmp hE hET (by omega) hEC (by omega) with h | h

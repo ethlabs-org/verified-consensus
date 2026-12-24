@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.ArmingSte
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.SelectedReadTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Outage.GateSlot
 
 public section
 
@@ -45,8 +46,8 @@ theorem outage_reader_gate_at_with {b c t : Time} (hc : Regimes.catchUp sp ≤ c
   have hcu : Regimes.catchUp sp = 18 * sp.Δ := rfl
   rw [hcu] at hc
   have hb₁ : 0 ≤ D.b₁ := by linarith [D.hj₀.1, D.hb₀, ts_natCast_nonneg (sp := sp) D.j₀]
-  obtain ⟨s, hrestored, hgate, hnext⟩ := Obligations.outage_latest_gate sp hb₁ hrec
-  obtain ⟨hslu, hle⟩ := Obligations.outage_gate_restarts sp hgate hnext
+  obtain ⟨s, hrestored, hgate, hnext⟩ := ProtocolBlocks.outage_latest_gate sp hb₁ hrec
+  obtain ⟨hslu, hle⟩ := ProtocolBlocks.outage_gate_restarts sp hgate hnext
   set u := sp.ts s + 6 * sp.Δ
   have hu0 : 0 ≤ u := by linarith [ts_natCast_nonneg (sp := sp) s]
   obtain ⟨hyuw, hJu⟩ := ready_joined D (D.hrun.antitone hgate hy) hu0
