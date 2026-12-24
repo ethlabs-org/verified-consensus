@@ -64,12 +64,12 @@ open AC (ACParams Payload gbar)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
-  {K : AC.CommitteeDict sp.n} {g ΔF b : Time} {u M : Nat} {isTop : Prop}
+  {K : AC.CommitteeDict sp.n} {g b : Time} {u M : Nat} {isTop : Prop}
   {J P : AC.Blk sp.n (List (FG.Att sp.n))}
   (hframe : Generic.FrameWindow tr H (sp.ts u) (sp.ts (u + 1 : Nat) + 2 * sp.Δ) M isTop J)
   (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
     (AC.committeeStart sp.genesisRoot K))
-  (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+  (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
   (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
   (hf : CertsAgree tr H b)
   (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))

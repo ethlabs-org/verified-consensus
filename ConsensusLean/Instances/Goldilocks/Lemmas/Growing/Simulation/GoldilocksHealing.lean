@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GoldilocksBridge
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
@@ -43,7 +44,6 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {sign : Fin sp.n → Time → Bool} {G : Nat}
 
-
 /-- The time `t_{slot c_z + m}` is at most `c_z + 4mΔ`: `c_z ≥ 0` is at or after the start of its
 own slot. -/
 private theorem slotTime_cutZ_add_le (g : Time) (m : Nat) :
@@ -61,17 +61,6 @@ private theorem slotTime_cutZ_add_le (g : Time) (m : Nat) :
     push_cast; ring
   linarith
 
-/-- The per-slot timeout delay of the bundled premises, on the four-`Δ` slot grid. -/
-private theorem timeoutDelay_scalar {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {g ΔF b hold : Time}
-    (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold) :
-    6 * sp.Δ + ΔF ≤ 4 * sp.Δ * (sp.toParams.fg.δt : Time) := by
-  have h := hp.timeoutDelay 0
-  rw [sp.slotTime_eq, sp.slotTime_eq] at h
-  have hδ : (sp.toParams.δt : Time) = sp.toParams.fg.δt := rfl
-  rw [← hδ]
-  push_cast at h
-  linarith
-
 /-- **The bundled premises with a reset in the deep budget**: the finite reset record through the
 horizon, its deep cover built inside (`resetPremisesUpTo_of_reset_cover_at`): the quarantine arm
 when the horizon is inside `c_z + 4DΔ`; otherwise the record restricted to `T = c_z + 4DΔ`, with
@@ -84,23 +73,21 @@ theorem resetPremisesUpTo_of_premises_budget
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
     (hr : Healing.Growing.IsReset tr H g a) (hab : a ≤ b)
     (hbud : ResetInBudget sp.toParams sp.deepDepth (2 * sp.k + 5) g a) :
-    Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold := by
+    Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm := by
   have hrun' := (goldilocksRunInterface_run_iff cm).mp hrun
   have hΔ := sp.toParams.hΔ
   have ha0 : 0 ≤ a := by
     obtain ⟨⟨_, q, _, _, _, _, hqa⟩, _⟩ := hr
     rw [← hqa]; exact hrun'.1.time_nonneg q
-  have hΔF := timeoutDelay_scalar hp
-  have hsvc : Healing.Growing.ResetService tr H g ΔF b hold :=
-    ⟨hp.sync.deltaF, hp.sync.message, hp.sync.block, hp.sync.relay, hp.sync.signedRow,
-      hp.sync.hold_le⟩
+  have hsvc : Healing.Growing.ACResetService tr H g :=
+    ⟨hp.sync.message, hp.sync.block, hp.sync.relay⟩
   obtain ⟨hfail, -, hagree, -⟩ := hp.quorum
   refine Healing.Growing.resetPremisesUpTo_of_reset_cover_at hrun'.1 hp.noColl hsvc hp.awake
     hfail hagree hr ha0 hab hp.snapshot hp.catchUp
-    (Healing.Growing.noRestartUpTo_iff.2 fun y q hy hq _ => hp.noRestart y q hy hq) hΔF
-    hp.nonempty (hrun'.2.2.2.1 hp.noColl) hβ hrun'.2.1 hp.committee (fun D hD => ?_)
-    fun T hpT hT hd hTb => Healing.Growing.healthy_high_source_cover_at hpT hT hd hTb hsvc.toAC
-      hp.awake hfail hagree hp.committee
+    (Healing.Growing.noRestartUpTo_iff.2 fun y q hy hq _ => hp.noRestart y q hy hq)
+    hp.nonempty (hrun'.2.2.2.1 hp.noColl) hrun'.2.1 (hp.committee.half hβ) (fun D hD => ?_)
+    fun T hpT hT hd hTb => Healing.Growing.healthy_high_source_cover_at hpT hT hd hTb hsvc
+      hp.awake hfail hagree (hp.committee.half hβ)
   -- the budget: `t_{slot a + 2k + 6} ≤ t_{slot c_z + D} ≤ c_z + 4DΔ`
   have hb := hbud D hD
   have hsl : sp.toParams.slotOf a = sp.slot a := rfl

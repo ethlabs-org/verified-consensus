@@ -23,11 +23,11 @@ open AC (ACParams Payload)
 variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g b : Time}
-  {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+  {cm : Time → Finset (Fin sp.n)}
 
 /-- The read context of `y` at the read point `(n, t)` after the update of the opening `O` of the
 repair schedule `D`: `t` is at or after the update time and cut `n` strictly after it. -/
-structure RepairReadContext (D : RepairSchedule tr H proposer dg g b cm βK) (O : RepairOpening D)
+structure RepairReadContext (D : RepairSchedule tr H proposer dg g b cm) (O : RepairOpening D)
     (y : Fin sp.n) (n : Nat) (t : Time) where
   label : Nat
   time_nonneg : 0 ≤ t

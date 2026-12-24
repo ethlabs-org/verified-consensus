@@ -28,10 +28,10 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+variable {cm : Time → Finset (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
 /-- **S3 at a vote after the hand-over (the seeded frozen witness).** At an honest vote of a slot `s
 + 1` with `s ≥ σ + 1`, cast at a time `≤ b`, a member `B` of the healed family within `b` of label
@@ -41,9 +41,9 @@ the committee counts from `r` and the certificate facts (`seeded_vote_frame_of`)
 theorem seeded_vote_frame_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
       (hTb : T ≤ b)
-    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hfail : FaultyFail tr H b)
+    (hsvc : Healing.Growing.ACResetService tr H g) (hfail : FaultyFail tr H b)
     (hagree : CertsAgree tr H b) {s : Nat} (hs : σ + 1 ≤ s)
     (hP : HealedOriginsBelow tr H g r (r + sp.k - 1) (s + 1) b) {y : Fin sp.n} {i : Nat}
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
