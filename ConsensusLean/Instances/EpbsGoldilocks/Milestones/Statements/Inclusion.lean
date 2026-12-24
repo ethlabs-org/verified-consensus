@@ -259,7 +259,7 @@ def PaymentNonInterference : Prop := ∀ p hn,
     ac.confirmed A Φ t = ac.confirmed (eraseState A) (eraseFrame Φ) t ∧
     ac.head A Φ t = ac.head (eraseState A) (eraseFrame Φ) t
 
-/-- G5(a). `confirmedFull` is prefix membership, not equality with the tip. An honest reader with
+/-- G5(a), about membership in the confirmed chain, not equality with its tip. An honest reader with
 `(b, FULL)` on its confirmed chain at `t` has received an envelope binding `b` by `t`, and so holds
 `b`'s payload. -/
 def ConfirmedFullAncestorsAvailable : Prop := ∀ r,

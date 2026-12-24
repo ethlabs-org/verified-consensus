@@ -4,13 +4,9 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/WindowAnchors.lean`
--/
-
 public section
 
-/-! # Goldilocks Obligations: the first crossing after an anchor
+/-! # The first crossing after an anchor
 
 The first crossing, structural part: `Store.first_crossing_of_anc`. On `A ⪯ B₃` with a higher
 height at `B₃`, the first crossing `T_B` after `A` is held, `A ⪯ T_B ⪯ B₃`, it is at height

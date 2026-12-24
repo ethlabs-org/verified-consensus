@@ -8,7 +8,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Trace
 `FGLocalRun` (`Spec/FG/Store/Trace`) for a time-indexed honest set `H` (antitone): each law
 constrains the nodes honest at the time of the cut it reads, and unforgeability reads the signer's
 honesty at the processing time. At `H := fun _ => H₀` it is `FGLocalRun acp₀ H₀ U tr`
-(`Lemmas/Growing/Run/Const`). -/
+(`ProtocolBlocks/Lemmas/Growing/Compose/Const`). -/
 
 namespace Consensus.Goldilocks.Growing
 

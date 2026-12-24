@@ -126,9 +126,9 @@ theorem honestReadMajority_iff {g z : Time} : HonestReadMajority r g z ↔
           (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧ ∃ j ≤ i, EmittedAt r a j :=
   Iff.rfl
 
-/-- **`HonestViewMajority` with the target premises at horizon-honest signers only** (`hFB`
-and the target shape for slot-`s` ballots whose signer is honest at the horizon). The proof uses
-them only at the honest seats' casts; `HonestViewMajority` follows. -/
+/-- **An honest majority in the views, with the target premises at horizon-honest signers only**
+(`hFB` and the target shape for slot-`s` ballots whose signer is honest at the horizon). The proof
+uses them only at the honest seats' casts. -/
 def HonestViewMajorityH (r : (epbsSystem ep V).Run) (g z : Time) : Prop :=
   ∀ (v : V) (i : Nat) (q : Tally (Fintype.card V)) (s : Nat), i < r.2.events.length →
     r.2.point.HonestAt v (r.2.cutTime (i + 1)) → q ∈ Reads.talliesAt r v i →

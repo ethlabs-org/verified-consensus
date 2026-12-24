@@ -493,9 +493,9 @@ theorem headStamp_transport_of_mem {A U : State n} {Φ Ψ : Frame n} {s : Nat}
   have heq := hroot C w hC hCr B hB hr
   exact ⟨E,z,hz,finite z,B,t,ht,hr,heq.symm ▸ hBind⟩
 
-/-- **`resolvedAtCast` from the supported targets' blocks.** The proposer's declaration is its
-unbounded slot-`s` view; each supported name whose target block is in the cast frame stays
-resolved at the cast input. -/
+/-- **Supported names stay resolved at the cast, from the targets' blocks.** The proposer's
+declaration is its unbounded slot-`s` view; each supported name whose target block is in the cast
+frame stays resolved at the cast input. -/
 theorem resolvedAtCast_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
     {d : Declaration n Node} (hd : d = P.headView Φ s ⊤) {v : HeadVote n} (hv : v ∈ d.support)
     (hmem : ∀ B ∈ Φ.tree, B.root = v.target.root → B.slot ≤ s → B ∈ Ψ.tree)
@@ -511,10 +511,10 @@ theorem resolvedAtCast_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
   exact headStamp_transport_of_mem hvs hst hmem (hroot v hv) hBlocks
     (fun hf E u he _ => hEnvelope v hv hf E u he)
 
-/-- **`resolvedAtProposal` from the frozen targets' blocks.** A name in the cast input's frozen
-slot-`s` support that the proposer holds, with its target block in the proposer's frame, is
-supported in the proposer's unbounded view, once the proposer holds its frame's blocks and, for a
-FULL target, the envelope stamped before the freeze. -/
+/-- **Frozen names are supported at the proposal, from the targets' blocks.** A name in the cast
+input's frozen slot-`s` support that the proposer holds, with its target block in the proposer's
+frame, is supported in the proposer's unbounded view, once the proposer holds its frame's blocks
+and, for a FULL target, the envelope stamped before the freeze. -/
 theorem resolvedAtProposal_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
     {d : Declaration n Node} {freeze : Goldilocks.AC.ETime} (hd : d = P.headView Φ s ⊤)
     {v : HeadVote n} (hv : v ∈ (U.headView Ψ s freeze).support) (hheld : v ∈ d.held)
@@ -559,7 +559,7 @@ theorem envelope_admitted_stamped (hv : (epbsSystem ep V).Valid r) (y : V) {m : 
         rw [hu]
         exact evtTime_mono hv (by omega) hml
 
-/-- **`resolvedAtProposal` at a deadline cast, from the AC service.** A FULL name the cast
+/-- **Frozen names are supported at the proposal, from the AC service.** A FULL name the cast
 input's frozen view supports has its binding envelope stamped before the freeze; the voter
 admitted it by then (`envelope_admitted_stamped`), so it reached the proposer, ready at its
 proposal, before the proposal (`envelope_held_of_service`), and the proposal's read state

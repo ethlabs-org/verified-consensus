@@ -10,7 +10,7 @@ Two AC states that agree on everything the HEAD walk reads, except the held enve
 a beacon `X` of the walk's slot, with the same live lock members, give the same walk head. The walk
 reads `X`'s payload only at the FULL child `z = ⟨X.root, FULL⟩`, and that node has no refined
 extension in a frame whose blocks are at most the walk's slot. Used for the final own-record
-suffix of an event (`final_recordOwn_outbox_stable`). -/
+suffix of an event (`final_releaseAll`). -/
 
 public section
 

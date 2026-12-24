@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Econo
 /-! # Healthy kit: release checks, held votes, viability and settlement
 
 The reads G1 and G3 add: the release checks of one event (`releaseChecksAt_eq`), a node's
-held exact signers (`heldHeads_ge`), viability in a node's frame (`viable_of`), and the settled
+held exact signers (`heldHeads_ge`), viability in a node's frame, and the settled
 bids of a confirmed chain (`spent_of_full`): a FULL block whose envelope the reader holds is paid,
 whatever else the chain holds. -/
 

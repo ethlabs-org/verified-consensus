@@ -19,7 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLock
 
 /-! # The pre-cast locks of an honest next-slot cast are on the candidate's line
 
-`hRunStep` of `nextSlotBallot_above` at one cast (`castLocks_comparable`), from the lock provenance
+At one cast (`castLocks_comparable`), from the lock provenance
 of the pre-cast state (`walkInput_of_head_cast_locks`): a lock moved from the cut before the event
 is below a lock of that cut, on `b`'s line by `recentLock_comparable` and the claim for the earlier
 events; a lock written in the event by an optimistic tally is below a node its 3/4 quorum supports,

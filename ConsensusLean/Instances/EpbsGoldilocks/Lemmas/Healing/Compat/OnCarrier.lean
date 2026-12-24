@@ -39,7 +39,7 @@ Route, in the honest block universe `U = HonestBlocks r`:
   on `U`, and each store holds the parent chain of its blocks, so ancestry in `U` is ancestry in
   the store (`store_anc_of_honest_anc`).
 
-The carry is where the optimistic count must meet `unlock` (`ActualResolved`). It is stated at the
+The carry is where the optimistic count must meet `unlock`. It is stated at the
 beacon level: status disagreements between honest readers (a payload one camp sampled and the other
 did not) do not move a beacon off the line. -/
 
@@ -62,7 +62,7 @@ def PostResetFastOnCarrier (r : (epbsSystem ep V).Run) (g : Time) (C : Beacon (F
       st.Anc X Y ∨ st.Anc Y X
 
 /-- **`a` is emitted at event `j`** by a tally of its signer's node, honest at the tally's
-time: `HonestBallot` with the event index exposed. -/
+time. -/
 def EmittedAt (r : (epbsSystem ep V).Run) (a : HeadVote (Fintype.card V)) (j : Nat) : Prop :=
   ∃ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a ∧
     r.2.point.HonestAt (r.2.key a.signer) q.time

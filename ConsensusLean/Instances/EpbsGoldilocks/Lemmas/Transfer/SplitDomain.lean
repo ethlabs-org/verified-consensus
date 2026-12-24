@@ -10,8 +10,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 At a binding edge `B → C` (status `st`) on the cast frame's ancestry of the unique current-slot
 proposal `Q`, with `B` of slot at most `k` (the frames agree on blocks and viable heads up to slot
 `k`), membership of the *rival* node `⟨B, σ⟩` (`σ ≠ st`) in the cast walk's restricted domain gives
-its membership in the proposer's unrestricted domain (`domain_empty_of_cast`,
-`domain_full_of_cast`, the latter with the proposer's readiness of `B`). The viable witness of a
+its membership in the proposer's unrestricted domain (for FULL, with the proposer's readiness of
+`B`). The viable witness of a
 rival node cannot be `Q`: `Q` is reached through `C`, the only child of `B` on its ancestry. -/
 
 public section

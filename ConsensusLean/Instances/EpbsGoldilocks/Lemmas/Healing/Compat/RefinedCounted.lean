@@ -18,7 +18,7 @@ an honest node at a cut, or in the state its `.attest` duty reads, has an honest
 root and an honest counted ballot of its slot, emitted at an earlier event, whose target refines
 the lock's target (`RunExtends`, statuses kept).
 
-It mirrors C-AC's route with refined ancestry in the node's store tree (`StoreExtends`) in place
+It mirrors C-AC's route with refined ancestry in the node's store tree in place
 of store ancestry:
 
 * `RMoved` (as `Compat.Moved`, LockMove.lean): every fast lock is an earlier one moved to a

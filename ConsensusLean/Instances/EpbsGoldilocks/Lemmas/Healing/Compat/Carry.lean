@@ -340,7 +340,7 @@ theorem tryHead_carry (hTree : Φ.tree.Finite)
 is the frame's root or a rooted ancestor of a live target (`unlock_locks`), and a live target is
 an ancestor of a stored lock's target (`mem_live`), so comparability with `b` passes to it. No
 committee bound is needed (the Sleepy carry: stock's `hlocks` over every live lock,
-Goldilocks/Lemmas/Growing/Sleepy/Node/Transfer.lean). -/
+Goldilocks/Lemmas/Growing/Sleepy/Kernel/Transfer.lean). -/
 theorem unlock_anchor_comparable_all (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
     {V : Declaration sp.n Node} {batch : Nat} {b : Node}
     (hFb : Extends Φ ⟨Φ.F.root, .pending⟩ b)

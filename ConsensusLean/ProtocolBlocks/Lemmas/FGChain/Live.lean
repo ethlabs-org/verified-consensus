@@ -420,8 +420,8 @@ private theorem cross_chain_justifies' {c d : List (FGBlock gp.n)} {σ τ : Chai
         exact ⟨g1.trans e4, g2.trans e5⟩
     · exact Or.inr ⟨d₁, B', d₂ ++ [B], σ₂, by simp, h1, h2⟩
 
-/-- **Theorem F, chain part, crossings early or justifying.** `theorem_F_chain` with the timing
-premise replaced by: every block of `d` applied at height `σ.h` or `σ.h + 1` that enters the
+/-- **Theorem F, chain part, crossings early or justifying.** The timing
+premise: every block of `d` applied at height `σ.h` or `σ.h + 1` that enters the
 next height has a slot before the entry slot plus `δt`, or justifies (`ρ'.hj = ρ.h`). -/
 theorem theorem_F_chain' {c d : List (FGBlock gp.n)} {σ τ : ChainState gp.n}
     (hc : gp.chainState c = some σ) (hd : gp.chainState (c ++ d) = some τ)

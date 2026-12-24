@@ -3,9 +3,7 @@ public import ConsensusLean.Spec.Blocks.Progress
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/M1/FrameWindowCore.lean`
--/
+/-! # Frame windows: finality-gadget facts that both protocols share -/
 
 public section
 

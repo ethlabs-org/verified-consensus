@@ -26,7 +26,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 The receipts behind the proposer-walk cover of NextSlotFastCarry: a block accepted, or an envelope
 admitted, by an honest node before `ts(s) + 2Δ`, after the GST, is held by the proposer of slot
-`s + 1` before `ts(s) + 3Δ` and kept in the proposal's read state (`proposalRead_block_entry`,
+`s + 1` before `ts(s) + 3Δ` and kept in the proposal's read state (`proposalRead_entry_block`,
 `proposalRead_envelope`). With `optimistic_tally_receipts` this resolves an optimistic writer's
 supporters in the proposer's view. -/
 
@@ -134,8 +134,8 @@ private theorem atCut_zero_blocks (w y : V) :
 /-- **The proposal's read state holds a block of each early honest AC entry.** An AC block entry
 of an honest `v₁` at a cut `j₁ + 1` before `ts(s) + 2Δ` names a block `D` the proposal's read
 store holds above its finalized block, with an AC entry of `D`'s erasure in the read state: the
-genesis entry is everyone's, and any other entry was an acceptance relayed by the network
-(`proposalRead_block_entry`). -/
+genesis entry is everyone's, and any other entry was an acceptance relayed by the
+network. -/
 theorem proposalRead_entry_block (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
     (hnet : NetService r g z) {i s : Nat} {C : Beacon (Fintype.card V)}

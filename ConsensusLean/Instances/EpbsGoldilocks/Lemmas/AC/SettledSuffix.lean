@@ -107,7 +107,7 @@ theorem final_record_att {s : Nat} {L : Local ep p} (hF : FinalOK s L) (ht : L.a
       fun h => by change U.node.ac.voted = _; rw [uac]; exact h⟩,
     fun h => (h.of_same uk ut uac hfr).of_same rfl rfl rfl rfl, ua, hf⟩
 
-/-- **`final_recordOwn_outbox_stable`.** The records of a list of candidates, each safe on a
+/-- **A final node stays final.** The records of a list of candidates, each safe on a
 final node in slot `s`, keep the node final in slot `s`; so its outbox stays empty. -/
 theorem final_releaseAll {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
     (v : V) (s : Nat) (nd : Model.Node (protoOf (epbsFamily ep) r.1))

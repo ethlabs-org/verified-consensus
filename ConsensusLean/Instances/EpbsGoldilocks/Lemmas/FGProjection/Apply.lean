@@ -7,7 +7,7 @@ public section
 
 An FG call has at most one post-state (`FGLabel.Step` is functional): `fgApply` computes it, and
 an FG chain ends at the fold of `fgApply` over its calls, with every call executing on the state
-the earlier ones left (`FGChain.iff_steps`). -/
+the earlier ones left. -/
 
 namespace Consensus.EpbsGoldilocks.FGProjection
 
