@@ -16,7 +16,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 The outage runs of `Occurs` deliver every message at the next time, so they do not show that the
 outage conditions allow a real outage. The runs here do.
 
-**What they show**, for Goldilocks, at every message delay above 1 and with the outage
+**What they show**, for Goldilocks and for ePBS, at every message delay above 1 and with the outage
 as late as wished:
 
 * The network is down for the longest outage that the protocol allows. Whatever is sent in that time
