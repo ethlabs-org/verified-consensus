@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 import ConsensusLean.Lemmas.Model.Mempool
+public import ConsensusLean.Lemmas.Model.Canonical.Construction
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -35,6 +36,33 @@ private theorem submitted_nonneg {x : Tx} {t : Time} (h : rho.point.SubmittedToS
     0 ≤ t := by
   obtain ⟨-, τ, h0, h1, -⟩ := h
   exact h0.trans h1
+
+omit [DecidableEq V] in
+/-- With the eager relay, a mempool holds only what was submitted by then. -/
+theorem mempool_submitted_by [DecidableEq V] (rho : Run F E)
+    (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {u : V} {τ : Time} {x : Tx}
+    (hx : x ∈ mempool rho.inbox u τ) : ∃ w t, t ≤ τ ∧ x ∈ rho.submit w t := by
+  have early : ∀ {f : V → Time → List Tx} {u : V} {τ : Time}, x ∈ mempool f u τ →
+      ∃ t, t ≤ τ ∧ x ∈ f u t := by
+    intro f u τ h
+    unfold mempool at h
+    split at h
+    · cases h
+    · obtain ⟨s, hs, h⟩ := List.mem_flatMap.1 h
+      obtain ⟨m, hm, rfl⟩ : ∃ m ∈ List.range (τ.toNat + 1), s = (m : Time) := by simpa using hs
+      have := List.mem_range.1 hm
+      exact ⟨m, by dsimp only [Time] at *; omega, h⟩
+  obtain ⟨t, ht, hx⟩ := early hx
+  rcases List.mem_append.1 hx with h | h
+  · exact ⟨u, t, ht, h⟩
+  · rw [hrel, eagerRelay_apply] at h
+    split at h
+    · obtain ⟨w, -, h⟩ := List.mem_flatMap.1 h
+      obtain ⟨t', ht', h⟩ := early h
+      split at h
+      · exact ⟨w, t', ht'.trans ht, h⟩
+      · cases h
+    · cases h
 
 /-- What `SetCorrect.requested` says at one index and one GST. -/
 def Requested (K : Advert) (N : Host F (pubOf E)) (rho : Run F E) (i : K.Idx) (gst : Time) : Prop :=

@@ -133,10 +133,61 @@ theorem cut_at (hv : rho.ExecutionValid) {t : Time} (h0 : 0 ≤ t) (ht : t ≤ r
   simp only [Model.Run.cutTime, hk]
   rfl
 
-/-- **Everything submitted at time zero is applied by `appliedBy`.** There is a cut `k` at which `w`
-has finalized every request submitted at time zero to somebody honest and awake, and whose requests
-have their deadline by `appliedBy`. From then on, every table of an accepted chain that extends what
-an honest node has finalized starts with those requests. -/
+/-- **Everything submitted at time `s` is applied by `s + appliedBy`.** There is a cut `k` at which
+`w` has finalized every request submitted at `s` to somebody honest and awake, and whose requests
+have their deadline by `s + appliedBy`. From then on, every table of an accepted chain that extends
+what an honest node has finalized starts with those requests. -/
+theorem applied_from {s : Time} (hs : 0 ≤ s) (one : 1 ≤ r) (hM : M.HandsOver)
+    (settles : M.Settles r) (hc : 1 ≤ K.params.catchUp)
+    (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
+    (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho)
+    (service : HealthyService L K rho 0) (bound : FaultsBelow K M N rho)
+    (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
+    (late : s + appliedBy r K E i ≤ rho.horizon) {w : V}
+    (hw : w ∉ rho.faultyAt (s + appliedBy r K E i)) :
+    ∃ k, HonestCut rho w k ∧
+      takesEffect K M (settleBy r K) N rho i 0 w k ≤ s + appliedBy r K E i ∧
+      (∀ x, rho.point.SubmittedToSome x s →
+        (Valset.Request.decode (Fintype.card V) x).isSome →
+          x ∈ requests (finalChain (nodeAt N rho w k))) ∧
+      ∀ v j, HonestCut rho v j → s + appliedBy r K E i ≤ rho.cutTime j → ∀ h,
+        finalChain (nodeAt N rho v j) <+: h → M.run N.P.fg h ≠ none →
+        tablesOf M N h ≠ [] ∧ ∀ H ∈ tablesOf M N h,
+          requests (finalChain (nodeAt N rho w k)) <+: H := by
+  have hΔ := E.ΔAC_pos
+  have pos : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
+  have hh0 : 0 ≤ healFrom K rho .final i 0 := add_nonneg (le_max_right _ _) (pos _)
+  set t := s + healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) with ht
+  have hsum : s + appliedBy r K E i =
+      t + delays rho (settleBy r K i 0) + delays rho K.params.catchUp := by
+    rw [appliedBy_eq rho i]; ring
+  have h1 := pos (K.params.latency .final i)
+  have h2 := pos (settleBy r K i 0)
+  have h3 := pos K.params.catchUp
+  have ht0 : 0 ≤ t := by linarith
+  have hta : t ≤ s + appliedBy r K E i := by linarith
+  have honest : rho.point.HonestAt w t := fun hf => hw (rho.faultyAt_mono hta hf)
+  have hct : rho.cutTime ((reads rho).endCut t) ≤ t :=
+    Nat.findGreatest_spec (P := fun j => rho.cutTime j ≤ t) (Nat.zero_le _) ht0
+  have hwt : HonestCut rho w ((reads rho).endCut t) := honestCut_endCut ht0 honest
+  have hle : takesEffect K M (settleBy r K) N rho i 0 w ((reads rho).endCut t) ≤
+      s + appliedBy r K E i := by
+    change max (rho.cutTime _) (healFrom K rho .final i 0) + delays rho (settleBy r K i 0) +
+      delays rho K.params.catchUp ≤ _
+    have : max (rho.cutTime ((reads rho).endCut t)) (healFrom K rho .final i 0) ≤ t :=
+      max_le hct (by linarith)
+    linarith
+  obtain ⟨D, R, hD, hR, row⟩ := rows.fresh service bound led
+  refine
+    ⟨_, hwt, hle, fun x hx hd => ?_, fun v j hvj hj h hh hq => ⟨tables_ne_nil hM.forward hq, ?_⟩⟩
+  · exact requested_iff.1 (rows.requested service bound led) x s t hx hd
+      (by have : max s (healFrom K rho .final i 0) ≤ s + healFrom K rho .final i 0 :=
+            max_le (by linarith) (by linarith)
+          linarith) (hta.trans late) w ⟨honest, fun _ _ _ => awake _ _⟩
+  · exact effective_of_final one settles hc hD hR row facts.final bound facts.head hwt hvj.1
+      ⟨hvj.2, fun _ _ _ => awake _ _⟩ (hle.trans hj) hh hq
+
+/-- `applied_from` for the requests submitted at time zero. -/
 theorem applied (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles r) (hc : 1 ≤ K.params.catchUp)
     (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho)
@@ -152,35 +203,9 @@ theorem applied (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles r) (hc :
         finalChain (nodeAt N rho v j) <+: h → M.run N.P.fg h ≠ none →
         tablesOf M N h ≠ [] ∧ ∀ H ∈ tablesOf M N h,
           requests (finalChain (nodeAt N rho w k)) <+: H := by
-  have hΔ := E.ΔAC_pos
-  have pos : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
-  have hh0 : 0 ≤ healFrom K rho .final i 0 := add_nonneg (le_max_right _ _) (pos _)
-  set t := healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) with ht
-  have hsum : appliedBy r K E i = t + delays rho (settleBy r K i 0) + delays rho K.params.catchUp :=
-    appliedBy_eq rho i
-  have h1 := pos (K.params.latency .final i)
-  have h2 := pos (settleBy r K i 0)
-  have h3 := pos K.params.catchUp
-  have ht0 : 0 ≤ t := by linarith
-  have hta : t ≤ appliedBy r K E i := by linarith
-  have honest : rho.point.HonestAt w t := fun hf => hw (rho.faultyAt_mono hta hf)
-  have hct : rho.cutTime ((reads rho).endCut t) ≤ t :=
-    Nat.findGreatest_spec (P := fun j => rho.cutTime j ≤ t) (Nat.zero_le _) ht0
-  have hwt : HonestCut rho w ((reads rho).endCut t) := honestCut_endCut ht0 honest
-  have hle : takesEffect K M (settleBy r K) N rho i 0 w ((reads rho).endCut t) ≤
-      appliedBy r K E i := by
-    change max (rho.cutTime _) (healFrom K rho .final i 0) + delays rho (settleBy r K i 0) +
-      delays rho K.params.catchUp ≤ _
-    have : max (rho.cutTime ((reads rho).endCut t)) (healFrom K rho .final i 0) ≤ t :=
-      max_le hct (by linarith)
-    linarith
-  obtain ⟨D, R, hD, hR, row⟩ := rows.fresh service bound led
-  refine
-    ⟨_, hwt, hle, fun x hx hd => ?_, fun v j hvj hj h hh hq => ⟨tables_ne_nil hM.forward hq, ?_⟩⟩
-  · exact requested_iff.1 (rows.requested service bound led) x 0 t hx hd
-      (by rw [max_eq_right hh0]) (hta.trans late) w ⟨honest, fun _ _ _ => awake _ _⟩
-  · exact effective_of_final one settles hc hD hR row facts.final bound facts.head hwt hvj.1
-      ⟨hvj.2, fun _ _ _ => awake _ _⟩ (hle.trans hj) hh hq
+  have h := applied_from (s := 0) le_rfl one hM settles hc awake rows facts service bound led
+    (by rwa [zero_add]) (by rwa [zero_add])
+  simpa only [zero_add] using h
 
 omit [DecidableEq V] in
 private theorem truncate_nodeAt [DecidableEq V] {b : Time} (hv : rho.ExecutionValid) {i : Nat}
