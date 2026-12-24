@@ -6,12 +6,13 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Trace
 /-! # Goldilocks milestone FGStore, part 2: FG traces (statements)
 
 Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex`, the
-multi-node FG store nodes over FG traces (`FGLocalRun`): G1.4 (finalized safety) and the core of
+multi-node FG store nodes over FG traces (`FGLocalRun`): the core of
 G1.10 (quorum-free entries), with the node's own proposal in its scope, which is a test case
 that the trace contract has to express
 (the pool at the proposal step, the signing times of its honest attestations through unforgeability,
-and that no object received at the proposal time precedes the proposal). G1.6–G1.9 and
-G1.10's C1.1 scope ((a)–(c), with (K0)) are later statements of this part.
+and that no object received at the proposal time precedes the proposal). It is stated here for a
+fixed honest set, from which the proof for growing faults (`Growing.QuorumFreeEntries`) follows.
+G1.4 (finalized safety) is stated once, for growing faults (`Growing.FinalizedSafety`).
 
 Statements only: no proofs here. -/
 
@@ -25,15 +26,6 @@ height pair names `E` (claims G1.10, (K1)). -/
 noncomputable def namers (H : Set (Fin P.n)) (tr : FGTrace P ACP) (T₀ : Time)
     (E : NodeBlock P ACP) : Set (Fin P.n) :=
   {v | v ∉ H ∨ ∃ j a, tr.SignAt v j a ∧ tr.time j ≤ T₀ ∧ a.T = E.root}
-
-/-- **G1.4, finalized safety.** In an FG trace (with unforgeable honest signatures and the
-honest validators' records serialized, `FGLocalRun`), if the faulty validators number fewer than
-`2q − n`, the finalized tips of any two honest nodes, at any two cuts, are compatible (inside the
-coherent set `U`). -/
-def FinalizedSafety : Prop :=
-  ∀ (acp₀ : ACP) (H : Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
-    FGLocalRun acp₀ H U tr → Hᶜ.ncard < 2 * P.fg.q - P.n →
-    ∀ y ∈ H, ∀ z ∈ H, ∀ i j, Compatible U (tr.store y i).F (tr.store z j).F
 
 open Classical in
 /-- **G1.10, quorum-free entries (the core).** Let `𝓔` be a set of blocks, `T₀`, `T` public

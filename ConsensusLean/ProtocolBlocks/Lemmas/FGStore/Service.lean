@@ -5,13 +5,12 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 
 public section
 
-/-! # Goldilocks FG store: the FG service lemmas (G1.6–G1.8, G1.9 (a))
+/-! # Goldilocks FG store: heights along a held chain, and cache acceptance (G1.9 (a))
 
-G1.6 and G1.7's first window are theorem A's core (`window_justifies`); G1.7's second window is
-the core again at the actual entry `X`, whose state is the same at every honest node
-(`σ_eq_of_held`), so its `P_E` is `(h, T_h)`. G1.8 (a): from slot `u + max(δ_t, r)` on, the
-honest proposal of each `g`-slot window includes a progress quorum of current-entry attestations,
-with a mature entry, so the height is left there at the latest. G1.8 (b) is G1.7 with `T₁ ⪯ T_h`.
+What one block does to the height, the entry and the progress bits (`step_entry`), and how they
+move along the ancestry that an honest node holds (`anc_h`, `entry_slot`, `entry_parent`). G1.6–G1.8
+use these (`Lemmas/Growing/FG/{Service,Crossing}`).
+
 G1.9 (a): the justification step does not raise the head height floor for `σ = σ[B]`. -/
 
 namespace Consensus.Goldilocks.Store
@@ -70,18 +69,6 @@ theorem step_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBl
   · exact Or.inl ⟨rfl, rfl, rfl, hP, hto⟩
 
 /-! ## The tree of an honest node -/
-
-/-- Ancestry at one honest node holds at another that holds the descendant. -/
-theorem anc_transfer (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n} (hy : y ∈ H)
-    (hz : z ∈ H) {i j : Nat} {A B : NodeBlock P ACP} (h : (tr.store y i).Anc A B)
-    (hB : B ∈ (tr.store z j).tree) : (tr.store z j).Anc A B := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hYB ih =>
-    obtain ⟨Z, hZ⟩ := parent_held hr hz hB hYB.2.2
-    obtain rfl : Z = _ := hr.coherent.1 (hr.tree_subset z hz j hZ.1)
-      (hr.tree_subset y hy i hYB.1) (Option.some.inj (hZ.2.2.symm.trans hYB.2.2))
-    exact (ih hZ.1).tail hZ
 
 /-- Along ancestry the height does not decrease; while it stays, the entry and the progress
 bits stay. -/
@@ -202,151 +189,6 @@ private theorem updateFinality_F (st : Store P ACP) (σ : FG.ChainState P.n)
     by rw [h2]; exact hJ, by rw [h2]; exact hV⟩]
 
 variable (P ACP)
-
-/-- **G1.6.** -/
-theorem previousHeightJustified_entry : PreviousHeightJustifiedEntry P ACP := by
-  intro acp₀ H U tr hr cF T a kF p i Bs Pr R hw hb
-  obtain ⟨X, hJ, hXB, -, -, -, hfin⟩ := window_justifies hr hw
-  exact ⟨X, hJ, hXB, (hfin hb).1, (hfin hb).2⟩
-
-/-- **G1.7.** -/
-theorem previousHeightNotJustified_entry : PreviousHeightNotJustifiedEntry P ACP := by
-  intro acp₀ H U tr hr cF T a₀ kF p i Bs Pr R hw _
-  obtain ⟨X, hJ, hXB, hh, hTh, hpend, -⟩ := window_justifies hr hw
-  have hp := hw.proposal.1
-  have h1 := (one_le_h hr hp hw.entry.1).1
-  have hb : ((tr.store p (i + 1)).σ X.root).previousHeightJustified :=
-    ⟨by rw [hJ.2.2.1]; omega, by rw [hJ.2.2.1, hh]⟩
-  refine ⟨X, hJ, hXB, hpend, hh, hTh, hb, ?_⟩
-  intro a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw₁
-  obtain ⟨Z, hJZ, hZB, -, -, -, hfin⟩ := window_justifies hr hw₁
-  rw [σ_eq_of_held hr hw₁.proposal.1 hp hw₁.entry.1 hJ.1] at hfin
-  obtain ⟨hF, hhF⟩ := hfin hb
-  exact ⟨Z, hJZ.1, hZB, hF.trans hJ.2.2.2.1, hhF.trans hJ.2.2.1⟩
-
-/-- **G1.8 (a).** -/
-theorem crossing : Crossing P ACP := by
-  intro acp₀ H U tr hr y hy k C T g r hC hT hTC _ _ hCs hw
-  have coh : Coherent (tr.store y k).tree := hr.coherent.mono (hr.tree_subset y hy k)
-  have hM := le_max_left P.δt r
-  have hM' := le_max_right P.δt r
-  obtain ⟨Y, Pr, p, j, hP, hYC, hwY, hYw, hq⟩ := hw (T.slot + max P.δt r) (by omega) (by omega)
-  have hq' := hq (by omega)
-  have hYt : Y ∈ (tr.store y k).tree := by
-    by_cases hYC' : Y = C
-    exacts [hYC' ▸ hC, (Goldilocks.Anc.mem hYC hYC').1]
-  have hTY : (tr.store y k).Anc T Y := by
-    rcases Goldilocks.Anc.total coh hTC hYC with h | h
-    · exact h
-    · have := (Goldilocks.Anc.slot_le coh h).1
-      omega
-  have hTne : Y ≠ T := by rintro rfl; omega
-  obtain ⟨Pr', hTPr, hPrY⟩ := hTY.cases_tail.resolve_left hTne
-  obtain ⟨hpH, -, -, -, hPrp, hYpar, hP5⟩ := hP
-  have he : Pr' = Pr := hr.coherent.1 (hr.tree_subset y hy k hPrY.1)
-    (hr.tree_subset p hpH j hPrp) (Option.some.inj (hPrY.2.2.symm.trans hYpar))
-  rw [he] at hTPr hPrY
-  have hPrt := hPrY.1
-  have hle := anc_h hr hy hTPr
-  by_cases hPh : ((tr.store y k).σ Pr.root).h = ((tr.store y k).σ T.root).h
-  swap
-  · have := (Goldilocks.Anc.slot_le coh (.single hPrY)).1
-    exact ⟨Pr, hPrt, hTPr, (Relation.ReflTransGen.single hPrY).trans hYC, by omega, by omega⟩
-  refine ⟨Y, hYt, hTY, hYC, ?_, by omega⟩
-  have hPrTh : ((tr.store y k).σ Pr.root).Th = T.root := (hle.2 hPh).1.trans hT.2
-  obtain ⟨E, hE, hEr, hEs⟩ := entry_slot hr hy hPrt
-  rw [coh.1 hE hT.1 (hEr.trans hPrTh)] at hEs
-  -- Every pooled current-entry attestation is counted at `Pr` already, or included in `Y`.
-  have hrows : ∀ x ∈ (tr.store p j).atts, x.h = ((tr.store y k).σ T.root).h → x.T = T.root →
-      x.val ∈ ((tr.store y k).σ Pr.root).prog ∨ ∃ a ∈ Y.fgPayload, a.val = x.val ∧
-        a.h = ((tr.store y k).σ Pr.root).h ∧ a.T = ((tr.store y k).σ Pr.root).Th := by
-    intro x hx hxh hxT
-    by_cases hon : (tr.store p j).OnChain Pr x
-    · left
-      obtain ⟨X, -, hXPr, hxX⟩ := hon
-      have hXPr' := anc_transfer hr hpH hy hXPr hPrt
-      have hXt : X ∈ (tr.store y k).tree := by
-        by_cases hXe : X = Pr
-        exacts [hXe ▸ hPrt, (Goldilocks.Anc.mem hXPr' hXe).1]
-      obtain ⟨X', hX'X, hxX'⟩ := row_parent hr hy hXt hxX
-      rcases Goldilocks.Anc.total coh hXPr' hTPr with hXT | hTX
-      · exfalso
-        rcases (Relation.ReflTransGen.head hX'X hXT).cases_tail with rfl | ⟨T', hX'T', hT'T⟩
-        · have := (Goldilocks.Anc.slot_le coh hXT).1
-          have := coh.2 _ hX'X.1 _ hX'X.2.1 hX'X.2.2
-          omega
-        · have := (anc_h hr hy hX'T').1
-          have := entry_parent hr hy hT.2 hT'T
-          omega
-      have hTX' : (tr.store y k).Anc T X' := by
-        rcases hTX.cases_tail with rfl | ⟨Z, hTZ, hZX⟩
-        · have := entry_parent hr hy hT.2 hX'X
-          omega
-        · obtain rfl : Z = X' :=
-            coh.1 hZX.1 hX'X.1 (Option.some.inj (hZX.2.2.symm.trans hX'X.2.2))
-          exact hTZ
-      have h1 := anc_h hr hy hTX'
-      have h2 := (anc_h hr hy ((Relation.ReflTransGen.single hX'X).trans hXPr')).1
-      have hX'h : ((tr.store y k).σ X'.root).h = ((tr.store y k).σ T.root).h := by omega
-      have hX'T := (h1.2 hX'h).1
-      have h3 := anc_h hr hy hXPr'
-      rcases step_entry (step_σ hr hy hX'X.2.1 hX'X.2.2) with ⟨hh, -, -, hp, -⟩ | ⟨hh, -, -⟩
-      · exact (h3.2 (by omega)).2 (hp _ (Or.inr ⟨x, hxX, rfl, by omega,
-          hxT.trans (hT.2.symm.trans hX'T.symm)⟩))
-      · omega
-    · right
-      have hv : x.h = ((tr.store p j).σ Pr.root).h ∧ x.T = ((tr.store p j).σ Pr.root).Th := by
-        rw [σ_eq_of_held hr hpH hy hPrp hPrt]
-        exact ⟨by omega, hxT.trans hPrTh.symm⟩
-      exact ⟨x, hP5 x hx hv.1 hv.2 hon, rfl, by omega, hxT.trans hPrTh.symm⟩
-  rcases step_entry (step_σ hr hy hYt hYpar) with ⟨-, -, -, hp, hto⟩ | ⟨hh, -, -⟩
-  · rw [σ_eq_of_held hr hpH hy hPrp hPrt] at hq'
-    refine absurd ⟨P.fg.quorum.mono ?_ hq', ?_⟩ hto
-    · intro v hv
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 hv)
-      obtain ⟨hx, hx'⟩ := List.mem_filter.1 hx
-      obtain ⟨hxh, hxT⟩ := of_decide_eq_true hx'
-      exact hp _ (hrows x hx hxh hxT)
-    · change ((tr.store y k).σ Pr.root).ThSlot + P.δt ≤ Y.slot
-      omega
-  · omega
-
-/-- **G1.8 (b).** -/
-theorem coverage : Coverage P ACP := by
-  intro acp₀ H U tr hr cF T₁ T a₀ kF p i Bs Pr R hw hnb hT₁T X hJX hXB a₁ p₁ i₁ Bs₁ Pr₁ R₁
-    hw₁
-  obtain ⟨X', hJ', hX'B, -, hh', -, -, hZ⟩ :=
-    previousHeightNotJustified_entry P ACP acp₀ H U tr hr cF T a₀ kF p i Bs Pr R hw hnb
-  have hp := hw.proposal.1
-  have hp₁ := hw₁.proposal.1
-  have coh : ∀ {z} (_ : z ∈ H) (m : Nat), Coherent (tr.store z m).tree :=
-    fun hz m => hr.coherent.mono (hr.tree_subset _ hz m)
-  have hXX : X = X' := by
-    rcases Goldilocks.Anc.total (coh hp (i + 1)) hXB hX'B with h | h
-    · by_contra hne
-      have := (hJ'.2.2.2.2 X hJX.1 hJX.2.1 h hne).1
-      have := (one_le_h hr hp hJX.1).2
-      have := hJX.2.2.1
-      omega
-    · by_contra hne
-      have := (hJX.2.2.2.2 X' hJ'.1 hJ'.2.1 h (Ne.symm hne)).1
-      have := (one_le_h hr hp hJ'.1).2
-      have := hJ'.2.2.1
-      omega
-  rw [← hXX] at hZ
-  obtain ⟨Z, hZt, hZB, hF, -⟩ := hZ a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw₁
-  have hX₁ := (held_mono hr hp₁ (Nat.le_succ i₁) hw₁.entry.1).1
-  have hTX := anc_transfer hr hp hp₁ hJX.2.1 hX₁
-  have hTt : T ∈ (tr.store p₁ (i₁ + 1)).tree := by
-    by_cases hTe : T = X
-    exacts [hTe ▸ hX₁, (Goldilocks.Anc.mem hTX hTe).1]
-  refine ⟨Z, hZt, hZB, ?_, T, hTt, hF.symm, anc_transfer hr hp hp₁ hT₁T hTt⟩
-  have := (Goldilocks.Anc.slot_le (coh hp₁ _) hZB).1
-  have := (Goldilocks.Anc.slot_le (coh hp _) hXB).1
-  have := (Goldilocks.Anc.slot_le (coh hp _) hT₁T).1
-  have := hw.window.2
-  have := hw₁.window.2
-  omega
 
 /-- **G1.9 (a).** The finalization step reads viability after the justification step: if
 `σ.h ≥ Σ.h_max`, `B` itself is viable there (its height is `h_max = σ.h`) and extends `X`;
