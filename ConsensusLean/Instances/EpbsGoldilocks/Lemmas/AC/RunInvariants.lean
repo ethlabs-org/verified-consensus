@@ -13,8 +13,9 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 /-! # ePBS state invariants through local actions and run cuts -/
 

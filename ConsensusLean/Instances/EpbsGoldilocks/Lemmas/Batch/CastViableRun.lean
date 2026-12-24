@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FullDomain
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The viability witness at an honest store two slots after a FULL candidate
 

@@ -4,8 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growin
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 public import ConsensusLean.Spec.Model.Conditions
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

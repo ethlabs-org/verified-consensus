@@ -17,7 +17,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ParentHighRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 namespace Consensus.EpbsGoldilocks

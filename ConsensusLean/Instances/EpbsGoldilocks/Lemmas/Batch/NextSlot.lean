@@ -12,6 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # Honest ballots of the candidate's slot and the next are above the candidate
 

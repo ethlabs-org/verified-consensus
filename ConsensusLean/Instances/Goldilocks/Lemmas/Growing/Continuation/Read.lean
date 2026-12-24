@@ -1,7 +1,7 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.Invariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Rows

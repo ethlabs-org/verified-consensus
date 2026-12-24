@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section

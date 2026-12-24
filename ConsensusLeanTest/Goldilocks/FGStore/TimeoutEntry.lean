@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Goldilocks.FGStore.Entry
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # Control for G1.6 at a timeout-reached entry (FGStore)

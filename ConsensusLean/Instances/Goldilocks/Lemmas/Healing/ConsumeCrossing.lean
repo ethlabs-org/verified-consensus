@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
 
 public section
 

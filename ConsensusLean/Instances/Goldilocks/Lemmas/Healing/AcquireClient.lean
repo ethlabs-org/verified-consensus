@@ -1,9 +1,9 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 
 public section
 

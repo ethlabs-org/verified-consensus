@@ -1,13 +1,13 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeCrossing
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
 
 public section
 
 /-! # Goldilocks Healing: an honest proposal justifies its parent's entry
 
-The chain step `FGParams.justify_of_target_chain` (`FGChain/Live`) at trace level.
+The chain step `FGParams.justify_of_target_chain` (`FG/Chain/Progress`) at trace level.
 
 * `justify_step'` (one held block): a block `X` on the parent `Pr`, and a set `S` of weight `≥ q`
   of validators, each with a target attestation (no timeout) for `Pr`'s entry `(h, T_h)` in `X`'s

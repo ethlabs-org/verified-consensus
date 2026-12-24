@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 
 public section
 

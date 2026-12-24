@@ -8,17 +8,17 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundati
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee

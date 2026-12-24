@@ -14,7 +14,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FinalizedComparable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
 
 public section
 

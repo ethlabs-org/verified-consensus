@@ -1,7 +1,8 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Service
 public import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLeanTest.Goldilocks.FGStore.Service
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # Witnesses for G1.6 and G1.7 (FGStore entries) and their controls

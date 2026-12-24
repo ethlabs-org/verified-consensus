@@ -1,6 +1,7 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Crossing
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Service
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 
 public section
 
