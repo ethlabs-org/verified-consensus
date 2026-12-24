@@ -20,20 +20,7 @@ section Store
 
 variable {P : Params} {ACP : Type} {acp₀ : ACP}
 
-/-- The block named by a source's `T_h` is held and is the entry of its own state. -/
-theorem source_entry {st : Store P ACP} (hr : st.Reachable acp₀) (src : NodeBlock P ACP) :
-    ∃ E ∈ st.tree, E.root = (st.σ src.root).Th ∧ (st.σ E.root).Th = E.root := by
-  exact Consensus.ProtocolBlocks.source_entry hr src
-
 end Store
-
-/-- `create_attestation` signs `(h, T_h)` of its input with the record's finality pair and
-records it; a timeout only on a recorded timeout or another target at that height. -/
-theorem createAtt_fields {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
-    {a : FG.Att n} (h : Λ.createAtt v σe = some (a, Λ')) :
-    a.val = v ∧ a.h = σe.h ∧ a.T = σe.Th ∧ a.fin = Λ.finalityPair σe ∧ Λ' = Λ.recordAtt a ∧
-      (a.timeout = true → Λ.timeout σe.h ≠ ∅ ∨ ∃ T', Λ.target σe.h = some T' ∧ T' ≠ σe.Th) := by
-  exact Consensus.ProtocolBlocks.createAtt_fields h
 
 variable {sp : ACParams} {tr : GoldilocksTrace sp}
 

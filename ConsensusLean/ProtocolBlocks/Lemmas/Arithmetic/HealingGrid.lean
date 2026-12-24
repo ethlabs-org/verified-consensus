@@ -3,11 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.O
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Generic/HealingRounds.lean`
-* `Generic/HealingEdges.lean`
--/
-
 public section
 
 /-! # Fault margins and deadline arithmetic on the healing grid -/

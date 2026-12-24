@@ -43,21 +43,6 @@ theorem rows_prog (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ s
       · exact Or.inl ((ih X hX' a ha).2 haH haT)
     · exact ⟨by omega, fun haH => by omega⟩
 
-/-- A mature block with a quorum of progress rows in its payload or on its parent's chain
-enters the next height. -/
-theorem cross_of_rows (hr : st.Reachable acp₀) {X Pr : NodeBlock P ACP}
-    (hX : X ∈ st.tree) (hPr : Pr ∈ st.tree) (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin P.n)) (hS : P.fg.quorum.On (st.σ Pr.root).chain S)
-    (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = (st.σ Pr.root).h ∧
-      a.T = (st.σ Pr.root).Th ∧ (a ∈ X.fgPayload ∨ st.OnChain Pr a))
-    (hage : (st.σ Pr.root).ThSlot + P.fg.δt ≤ X.slot) :
-    (st.σ X.root).h = (st.σ Pr.root).h + 1 := by
-  obtain ⟨-, -, -, ht⟩ := hr.step_σ hX hpar
-  refine P.fg.cross_of_progress ht (P.fg.quorum.on_mono (fun v hv => ?_) hS) hage
-  obtain ⟨a, rfl, hh, hT, ha | ⟨Z, -, hZ, ha⟩⟩ := hrow v hv
-  · exact mem_foldl_prog_of (Or.inr ⟨a, ha, rfl, hh, hT⟩)
-  · exact mem_foldl_prog_of (Or.inl ((rows_prog hr hPr Z hZ a ha).2 hh hT))
-
 end Consensus.Goldilocks.Store
 
 end
