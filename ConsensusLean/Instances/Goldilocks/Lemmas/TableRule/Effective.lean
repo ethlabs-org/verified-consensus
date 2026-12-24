@@ -18,8 +18,8 @@ finalized (`rounds_of_fresh`). -/
 namespace Consensus.Goldilocks.TableRule
 open FG DynastyRule
 
-/-- The public deadline of a policy that settles in `k` rounds, in message delays: `k` handoffs of
-four final latencies each, however many requests wait. -/
+/-- The public deadline of a policy that settles in `k` rounds, in message delays and without the
+catch-up: `k` handoffs, each of four final latencies and four delays, however many requests wait. -/
 abbrev settleBy (k : Nat) (K : Advert) (i : K.Idx) (_waiting : Nat) : Nat :=
   k * (4 * (K.params.latency .final i + 1))
 

@@ -69,7 +69,7 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
   {E : Env V} {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {N : Host F (pubOf E)}
   {rho : Run F E}
 
-private theorem service_of_awake {X : Finset V} {κ : Time} (R : AwakeRun L K rho X κ)
+theorem service_of_awake {X : Finset V} {κ : Time} (R : AwakeRun L K rho X κ)
     (hΔ : 1 < E.ΔAC) : HealthyService L K rho 0 :=
   ⟨R.eager.psync le_rfl hΔ, fun v t _ _ _ => R.awake v t, R.eager.slowWithin le_rfl hΔ,
     R.committee _ _⟩
@@ -114,6 +114,47 @@ private theorem fresh_block (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     obtain ⟨c, d, e⟩ := List.append_of_mem (List.mem_reverse.1 (List.mem_of_find?_eq_some hfd))
     refine ⟨c, B, List.IsPrefix.trans ⟨d, ?_⟩ hp, hs⟩
     exact (List.append_assoc c [B] d).trans e.symm
+
+omit [DecidableEq V] in
+/-- By `appliedBy` the run has healed. -/
+theorem healed_by (rho : Run F E) (i : K.Idx) : healFrom K rho .final i 0 ≤ appliedBy r K E i := by
+  have nn : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) E.ΔAC_pos.le
+  have h1 := nn (K.params.latency .final i)
+  have h2 := nn (settleBy r K i 0)
+  have h3 := nn K.params.catchUp
+  have h4 := E.ΔAC_pos
+  rw [appliedBy_eq rho]
+  linarith
+
+/-- **What a node has finalized at `t` is continued**: four final latencies later it has accepted a
+block right after it. -/
+theorem next_accepted (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
+    (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho) (hv : rho.ExecutionValid)
+    (service : HealthyService L K rho 0) (bound : FaultsBelow K M N rho)
+    (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {t : Time}
+    (ht : healFrom K rho .final i 0 ≤ t) (h0 : 0 ≤ t) {v : V} {j l : Nat} (hj : HonestCut rho v j)
+    (hl : HonestCut rho v l) (hjt : rho.cutTime j ≤ t)
+    (hlt : t + 1 + delays rho (4 * (K.params.latency .final i + 1)) ≤ rho.cutTime l) :
+    ∃ b, Accepted (nodeAt N rho v l) (finalChain (nodeAt N rho v j) ++ [b]) := by
+  have hW : 0 ≤ delays rho (4 * (K.params.latency .final i + 1)) :=
+    mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
+  obtain ⟨c, b, hp, hb⟩ := fresh_block awake rows service bound led
+    (t := t + 1) (by linarith) (by linarith) hl hlt
+  have hjl : j ≤ l := by
+    by_contra h
+    have : rho.cutTime l ≤ rho.cutTime j :=
+      ((sysOf_laws O F V).trace ⟨E, rho⟩ hv).cutTime_mono l j (not_le.1 h).le hj.1
+    linarith
+  obtain ⟨d, hd⟩ := facts.grows v j l hjl hl
+  have hbl : b ∈ finalChain (nodeAt N rho v l) := hp.subset (by simp)
+  have hbj : b ∉ finalChain (nodeAt N rho v j) := fun h => by
+    have := facts.head.slots v j hj b h
+    linarith
+  obtain ⟨b', d', rfl⟩ : ∃ b' d', d = b' :: d' := by
+    cases d with
+    | nil => rw [← hd, List.append_nil] at hbl; exact absurd hbl hbj
+    | cons b' d' => exact ⟨b', d', rfl⟩
+  exact ⟨b', facts.prefixes v l _ b' hl ⟨d', by rw [← hd]; simp⟩⟩
 
 /-- `TakesEffect` for a request `x` that `w` has finalized, from the tables of its head. -/
 private theorem takesEffect_of {P : Valset.RequestKind → Prop} {i : K.Idx}
@@ -160,11 +201,11 @@ structure ExampleFacts (L : Leaders F) (K : Advert) (M : Mechanism) {E : Env V}
     X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
       ∃ rho : Run F E, AwakeRun L K rho X κ ∧ rho.key = key ∧ rho.horizon = H ∧
         rho.submit = submit
-  /-- Accepted chains carry only submitted transactions if nothing arrives but what validators
-  release and submit. -/
+  /-- Accepted chains carry only transactions submitted by then, if nothing arrives but what
+  validators release and submit. -/
   sent : ∀ rho : Run F E, rho.ExecutionValid → rho.Causal →
     rho.relay = eagerRelay E rho.faultyAt rho.submit → ∀ v i c, HonestCut rho v i →
-      Accepted (nodeAt N rho v i) c → ∀ x ∈ txs c, ∃ w t, x ∈ rho.submit w t
+      Accepted (nodeAt N rho v i) c → ∀ x ∈ txs c, ∃ w t, t ≤ rho.cutTime i ∧ x ∈ rho.submit w t
 
 variable {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {E : Env V} {N : Host F (pubOf E)}
 
@@ -177,22 +218,23 @@ private structure Numbers (K : Advert) (E : Env V) : Prop where
   Δ : 1 < E.ΔAC
   size : 5 ≤ Fintype.card V
 
-private theorem mem_txs_of_requests {n : Nat} {c : List (FGBlock n)} {x : Tx}
+theorem mem_txs_of_requests {n : Nat} {c : List (FGBlock n)} {x : Tx}
     (h : x ∈ requests c) : x ∈ txs c := (List.mem_filter.1 h).1
 
-/-- The requests of a node's head were submitted. -/
-private theorem head_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ : Time}
+/-- The requests of a node's head were submitted by then. -/
+theorem head_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ : Time}
     (R : AwakeRun L K rho X κ) {v : V} {j : Nat} (h : HonestCut rho v j) :
-    ∀ x ∈ requests (headAt N rho v j), ∃ w t, x ∈ rho.submit w t := by
+    ∀ x ∈ requests (headAt N rho v j), ∃ w t, t ≤ rho.cutTime j ∧ x ∈ rho.submit w t := by
   intro x hx
   rcases (A.node rho R.valid R.clean).heads v j h with e | ha
   · rw [e] at hx; cases hx
   · exact A.sent rho R.valid R.causal R.relay v j _ h ha x (mem_txs_of_requests hx)
 
-/-- The requests of what a node has finalized were submitted. -/
-private theorem final_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ : Time}
+/-- The requests of what a node has finalized were submitted by then. -/
+theorem final_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ : Time}
     (R : AwakeRun L K rho X κ) {v : V} {j : Nat} (h : HonestCut rho v j) :
-    ∀ x ∈ requests (finalChain (nodeAt N rho v j)), ∃ w t, x ∈ rho.submit w t := by
+    ∀ x ∈ requests (finalChain (nodeAt N rho v j)), ∃ w t, t ≤ rho.cutTime j ∧
+      x ∈ rho.submit w t := by
   intro x hx
   obtain ⟨d, e⟩ := (A.node rho R.valid R.clean).head.extends_ v j h
   exact head_sent A R h x (e ▸ requests_append hx)
@@ -238,7 +280,7 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   have bound : FaultsBelow K M N rho := by
     intro v k c b hf H hH
     have hall : ∀ y ∈ H, y = x := fun y hy => by
-      obtain ⟨w, t, h⟩ := A.sent rho R.valid R.causal R.relay v (k + 1) _ hf.1 hf.2.1 y
+      obtain ⟨w, t, -, h⟩ := A.sent rho R.valid R.causal R.relay v (k + 1) _ hf.1 hf.2.1 y
         (mem_txs_of_requests (requests_append (mem_requests_of_table hH hy)))
       exact onlyx w t y h
     have hw : ∀ u, Valset.weightsOf (Fintype.card V) H (rho.ownKey u) =
@@ -284,17 +326,17 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   have effect : TakesEffect L K M (settleBy r K) N rho
       (fun k => ∃ a, 0 < a ∧ k = .deposit a) := by
     have hall : ∀ H ∈ tablesOf M N (headAt N rho q j), ∀ y ∈ H, y = x := fun H hH y hy => by
-      obtain ⟨w, t, h⟩ := head_sent A R hqj y (mem_requests_of_table hH hy)
+      obtain ⟨w, t, -, h⟩ := head_sent A R hqj y (mem_requests_of_table hH hy)
       exact onlyx w t y h
     refine takesEffect_of service bound led hk hj ⟨honest _, fun _ _ _ => R.awake _ _⟩
       (hkt.trans hjt.ge) (happ q j hqj hjt.ge _ (facts.head.extends_ q j hqj)
         (facts.head.accepted q j hqj)) hxk (decode_depositTx _) ⟨1, Nat.one_pos, rfl⟩
       (fun y hy _ _ _ => ?_) (fun pre hpre hx => ?_) fun H hH H' hp hx => ?_
-    · obtain ⟨w, t, h⟩ := final_sent A R hk y hy
+    · obtain ⟨w, t, -, h⟩ := final_sent A R hk y hy
       exact onlyx w t y h
     · rw [weightsOf_deposit pre (p := key.symm q) fun y hy => ?_]
       · split_ifs <;> omega
-      · obtain ⟨w, t, h⟩ := final_sent A R hk y (hpre y hy)
+      · obtain ⟨w, t, -, h⟩ := final_sent A R hk y (hpre y hy)
         exact onlyx w t y h
     · rw [weightsOf_deposit H (hall H hH),
         weightsOf_deposit H' fun y hy => hall H hH y (hp.subset hy)]
@@ -305,37 +347,14 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   have used : TablesUsed M N rho T := by
     obtain ⟨l, hl, hlt⟩ := cut_at R.valid (by linarith) hTr (honest _) (R.awake q _)
     have hql : HonestCut rho q l := ⟨hl, honest _⟩
-    have hheal : healFrom K rho .final i 0 ≤ T₀ := by
-      have h1 := nn (K.params.latency .final i)
-      have h2 := nn (settleBy r K i 0)
-      have h3 := nn K.params.catchUp
-      rw [hT₀, appliedBy_eq rho]
-      unfold delays
-      linarith
-    obtain ⟨c, b, hp, hb⟩ := fresh_block (N := N) R.awake rows service bound led
-      (t := T₀ + 1) (by linarith) (by linarith) hql hlt.ge
-    have hjl : j ≤ l := by
-      by_contra h
-      have : rho.cutTime l ≤ rho.cutTime j :=
-        ((sysOf_laws O F V).trace ⟨E, rho⟩ R.valid).cutTime_mono l j (not_le.1 h).le hj
-      rw [hlt, hjt] at this
-      linarith
-    obtain ⟨d, hd⟩ := facts.grows q j l hjl hql
-    have hbl : b ∈ finalChain (nodeAt N rho q l) := hp.subset (by simp)
-    have hbj : b ∉ finalChain (nodeAt N rho q j) := fun h => by
-      have := facts.head.slots q j hqj b h
-      rw [hjt] at this
-      linarith
-    obtain ⟨b', d', rfl⟩ : ∃ b' d', d = b' :: d' := by
-      cases d with
-      | nil => rw [← hd, List.append_nil] at hbl; exact absurd hbl hbj
-      | cons b' d' => exact ⟨b', d', rfl⟩
-    have hac := facts.prefixes q l (finalChain (nodeAt N rho q j)) b' hql ⟨d', by rw [← hd]; simp⟩
+    obtain ⟨b', hac⟩ := next_accepted R.awake rows facts R.valid service bound led
+      (healed_by rho i) h0 hqj
+      hql hjt.le (hlt.ge.trans' (by rw [hT]; rfl))
     obtain ⟨hne, htab⟩ := happ q j hqj hjt.ge _ List.prefix_rfl
       (facts.final.accepted q j hqj)
     refine ⟨q, l, _, b', hql, hlt.le, hac, hne, fun H hH he => ?_⟩
     have hall : ∀ y ∈ H, y = x := fun y hy => by
-      obtain ⟨w, t, h⟩ := final_sent A R hqj y (mem_requests_of_table hH hy)
+      obtain ⟨w, t, -, h⟩ := final_sent A R hqj y (mem_requests_of_table hH hy)
       exact onlyx w t y h
     have h1 := weightsOf_deposit H hall (key.symm q)
     rw [he, ite_eq_left ⟨rfl, List.ne_nil_of_mem ((htab H hH).subset hxk)⟩] at h1
@@ -398,7 +417,7 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
       (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager B.Δ
       (fun h => hq (by rw [h]; exact Finset.mem_univ q)) R.faulty (Int.lt_add_one_iff.2 le_rfl) hκh
       (R.led_until _ i _ _) submitted fun v k c hk hc y hy => by
-        obtain ⟨w, t, h⟩ := A.sent rho R.valid R.causal R.relay v k c hk hc y
+        obtain ⟨w, t, -, h⟩ := A.sent rho R.valid R.causal R.relay v k c hk hc y
           (mem_txs_of_requests hy)
         exact onlyx w t y h
   have service := service_of_awake R B.Δ
@@ -414,12 +433,12 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
   have effect : TakesEffect L K M (settleBy r K) N rho (· = .exit) := by
     have hall : ∀ H ∈ tablesOf M N (headAt N rho q j), ∀ y ∈ H, ∃ o, y = exitTx o :=
       fun H hH y hy => by
-        obtain ⟨w, t, h⟩ := head_sent A R hqj y (mem_requests_of_table hH hy)
+        obtain ⟨w, t, -, h⟩ := head_sent A R hqj y (mem_requests_of_table hH hy)
         obtain ⟨u, -, e⟩ := onlyx w t y h
         exact ⟨_, e⟩
     have hfin : ∀ y ∈ requests (finalChain (nodeAt N rho q k)), ∃ o, y = exitTx o :=
       fun y hy => by
-        obtain ⟨w, t, h⟩ := final_sent A R hk y hy
+        obtain ⟨w, t, -, h⟩ := final_sent A R hk y hy
         obtain ⟨u, -, e⟩ := onlyx w t y h
         exact ⟨_, e⟩
     refine takesEffect_of service bound led hk hj ⟨honest _, fun _ _ _ => R.awake _ _⟩

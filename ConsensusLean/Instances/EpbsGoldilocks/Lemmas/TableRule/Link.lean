@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
@@ -242,11 +243,13 @@ theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).
     dsimp only [Time] at *
     omega
 
-/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted. -/
+/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted by
+then. -/
 theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
-    (hc : rho.Causal) (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
+    (hv : rho.ExecutionValid) (hc : rho.Causal)
+    (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
     (hi : HonestCut rho v i) {c} (ha : Accepted (nodeAt (epbsHost ep (pubOf E) hn) rho v i) c) :
-    ∀ x ∈ txs c, ∃ w t, x ∈ rho.submit w t := by
+    ∀ x ∈ txs c, ∃ w t, t ≤ rho.cutTime i ∧ x ∈ rho.submit w t := by
   obtain ⟨B, hB, -, rfl⟩ := ha
   intro x hx
   obtain ⟨b, hb, hxb⟩ := List.mem_flatMap.1 hx
@@ -262,7 +265,8 @@ theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E)
   obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel' hm hauth
   change x ∈ Blocks.decodeTxs C.input at hxb
   rw [hin, released_item_input (r := ⟨E, rho⟩) hpos he hrel' hm, Blocks.decode_encodeTxs] at hxb
-  exact mempool_submitted_of_eager rho hrel hxb
+  obtain ⟨w, τ, hτ, hw⟩ := mempool_submitted_by rho hrel hxb
+  exact ⟨w, τ, hτ.trans (epbs_starts rho hn hv hi C hC), hw⟩
 
 end Consensus.EpbsGoldilocks
 end

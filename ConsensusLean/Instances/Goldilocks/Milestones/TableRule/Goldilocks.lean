@@ -19,7 +19,7 @@ open AsChainShape
 def withPolicy (M : Mechanism) (S : Setup) : Setup := { S with quorum := M.quorum }
 
 /-- **Goldilocks is correct while its validator set changes by `M`**, and every finalized request
-takes effect within `r` handoffs of four final latencies each. -/
+takes effect within `r` handoffs, each of four final latencies and four delays, and the catch-up. -/
 def GoldilocksWith (M : Mechanism) (r : Nat) : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ (S : Setup) (A : ContractAssumptions (withPolicy M S)),

@@ -26,8 +26,9 @@ open Model AsChainShape Shape
 private theorem quiet_onlyZero {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (hn : 1 ≤ (pubOf E).n) {rho : Model.Run (compiled (goldilocks S)) E} (hq : Quiet rho)
     (hv : rho.ExecutionValid) : OnlyZero (compiledHost S (pubOf E) hn) rho :=
-  onlyZero_of_submitted hq fun _ _ _ hi ha =>
-    compiled_submitted rho hn hv hq.causal hq.relay hi ha
+  onlyZero_of_submitted hq fun _ _ _ hi ha x hx =>
+    have ⟨w, t, _, h⟩ := compiled_submitted rho hn hv hq.causal hq.relay hi ha x hx
+    ⟨w, t, h⟩
 
 /-- **The weighted regimes occur** wherever there is room, for every mechanism. -/
 theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism) (V : Type)
