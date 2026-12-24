@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 

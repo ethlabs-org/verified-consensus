@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 import ConsensusLean.Lemmas.Tactic.Linarith
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 public section
 
