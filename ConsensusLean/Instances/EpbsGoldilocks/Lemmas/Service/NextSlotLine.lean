@@ -6,7 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderWindowNode
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReadMajority
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastAnchorNode
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
@@ -41,6 +41,11 @@ open Family Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
+/-- Slot starts are monotone. -/
+theorem slot_time_le {V : Type} {E : Env V} {s t : Nat} (h : s ≤ t) :
+    4 * E.ΔAC * (s : Int) ≤ 4 * E.ΔAC * (t : Int) :=
+  mul_le_mul_of_nonneg_left (by exact_mod_cast h) (by linarith [E.ΔAC_pos])
+
 /-- **Named input: the proposal is on every honest next-slot caster's line**: at an honest HEAD
 cast of slot `B.slot + 1`, given that the earlier such casts extend `⟨B, PENDING⟩`, either this
 cast does too, or `B` is above the post-cast finalized block, stored before the cast's freeze, and
@@ -73,6 +78,40 @@ theorem nextCastLine_iff {B : Beacon (Fintype.card V)} : NextCastLine r B ↔
             ((Family.params (Reads.atCut r v j)).slot q.time)) ∧
         eraseBlock B ∈ q.frame.viableTree q.frame.tree) := Iff.rfl
 
+/-- **A later voter tally counts the honest seats of a unanimous proposal's slot on it**, when its
+event keeps the finalized block below the proposal. -/
+private theorem voter_votes_on_proposal {g b : Time} (hh : RunHealthy r g) (hnet : NetService r g b)
+    (hb : b ≤ r.2.horizon) {B : Beacon (Fintype.card V)} (hBH : B ∈ HonestBlocks r)
+    (hpos : 0 < B.slot) (hg : g ≤ slotStart r (B.slot - 1))
+    (hservice : slotStart r B.slot + 3 * r.1.ΔAC ≤ b) (hcasts : HeadsTargetProposal r B) {v : V}
+    {j : Nat} (hjl : j < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r j))
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j) (hkind : q.kind = .voter)
+    (hslot : q.slot = B.slot)
+    (hF : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v (j + 1)).node.fg.F B) :
+    ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
+      min (Fintype.card V) ep.headSeats ≤ 2 * H.card ∧ ∀ n ∈ H, ∃ c ∈ q.heads.held,
+        c.signer = n ∧ c ∈ q.heads.support ∧ c.target = ⟨B.root, .pending⟩ ∧
+        (∀ d ∈ q.heads.held, d.signer = n → d = c) ∧ ∃ X ∈ q.frame.tree, X.root = B.root := by
+  have hv := hh.clean.1
+  have hinj := (heldBlocks_coherent hv hh.clean.2).1.mono (honestBlocks_subset_held (r := r))
+  have hgB : g ≤ slotStart r B.slot := hg.trans (slot_time_le (Nat.sub_le _ _))
+  obtain ⟨H, hHp, hmaj, hseats, hH⟩ := voterView_majority_of_supports hv hh.healthy hjl hq hkind
+    hslot hpos hgB (honest_seat_casts hv hb hh.healthy.awake B.slot hpos hg hservice)
+    fun a i ha has hH => by
+      have hat := headsTargetProposal_iff.mp hcasts a i ha has
+      have heq : ∀ C ∈ HonestBlocks r, C.root = a.target.root → C = B := fun C hC hCr =>
+        hinj hC hBH (hCr.trans (congrArg Node.root hat))
+      obtain ⟨h₁, h₂, h₃⟩ := voter_view_supports_honest_cast hv hh.clean.2 hnet ha hH hpos has hgB
+        hq hkind hslot hy hservice (fun C hC hCr => heq C hC hCr ▸ hF)
+        (fun C hC hCr => (heq C hC hCr).symm ▸ ⟨has.ge, fun _ => congrArg Node.status hat⟩)
+      exact ⟨h₁, h₂, h₃⟩
+  have hcard : (r.2.sel (.c1 B.slot)).card = min ep.headSeats (Fintype.card V) :=
+    (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
+  refine ⟨H, hHp, hmaj, by rw [min_comm, ← hcard]; exact hseats.le, fun n hn => ?_⟩
+  obtain ⟨-, -, c, hc, hcn, hcs, hsup, huniq, ⟨X, hX, hXr⟩, m, -, hE⟩ := hH n hn
+  have hct := headsTargetProposal_iff.mp hcasts c m hE hcs
+  exact ⟨c, hc, hcn, hsup, hct, huniq, X, hX, hXr.trans (congrArg Node.root hct)⟩
+
 /-- **Slot unanimity propagates through the next slot's honest casts**, given the proposal on the
 casters' lines (`NextCastLine`), GST before the previous slot and service through the next slot's
 regular close. -/
@@ -88,39 +127,12 @@ theorem nextBallots_of_castLine {g b : Time} (hh : RunHealthy r g) (hnet : NetSe
   have hv := hh.clean.1
   have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
-  have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
   have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hprev : slotStart r B.slot = slotStart r (B.slot - 1) + 4 * r.1.ΔAC := by
-    conv_lhs => rw [show B.slot = (B.slot - 1) + 1 by omega]
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hGST : max g 0 ≤ slotStart r B.slot := by
-    have h0 : (0 : Time) ≤ slotStart r (B.slot - 1) :=
-      Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
-    exact max_le (by linarith only [hg', hprev, hΔ]) (by linarith only [h0, hprev, hΔ])
-  have hservice' : slotStart r B.slot + 3 * r.1.ΔAC ≤ b := by
-    linarith only [hservice, hstep, hΔ]
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
   have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
-    ((le_max_left g 0).trans hGST)
-  let K := r.2.sel (.c1 B.slot)
-  let H := K.filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have hcard : K.card = min ep.headSeats (Fintype.card V) :=
-    (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
-  have hne : K.Nonempty := Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
-    (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
-    (show slotStart r B.slot + r.1.ΔAC ≤ r.2.horizon by linarith only [hservice', hb, hΔ])) hne
-  have hsplit := Finset.card_filter_add_card_filter_not (s := K)
-    (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have hlarge : K.card < 2 * H.card := by
-    change 2 * (K.filter _).card < K.card at hbad
-    dsimp only [H]; omega
-  have hcomm : min (Fintype.card V) ep.headSeats ≤ 2 * H.card := by
-    rw [min_comm, ← hcard]; exact hlarge.le
-  have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
+    (hg'.trans (slot_time_le (Nat.sub_le _ _)))
   intro a j
   induction j using Nat.strong_induction_on generalizing a with
   | _ j ih =>
@@ -147,50 +159,11 @@ theorem nextBallots_of_castLine {g b : Time} (hh : RunHealthy r g) (hnet : NetSe
     ⟨hKeep, hkind, hslot, hdl, hJoin, hRoot, hWI, hHeads, hPtc, hBlocks,
       hKeyed, hEmit, hReceipts, hEnv, hObs, hDecl⟩
   let sp := Family.params (Reads.atCut r (r.2.key a.signer) j)
-  have hview : AC.views sp A q.frame q.time false = q.heads := by
-    have := congrArg (fun l : List (Tally _) => l.head?.map Tally.heads) hWI
-    simpa [AC.walk] using this
   have hqslot : q.slot = B.slot := by
     obtain ⟨-, -, -, -, W, hVT, -⟩ := Family.voter_event hv _ hq hkind
     rw [(AC.voterTally_iff.mp hVT).2.1, ← hslot, has, Nat.add_sub_cancel]
-  have hK : q.heads.participants ⊆ K := by
-    intro n hn
-    obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hn
-    rw [← hview] at hc
-    obtain ⟨hcs, hc⟩ := AC.views_held_counts hc
-    have hcs' : c.slot = B.slot := by rwa [← hslot, has, Nat.add_sub_cancel] at hcs
-    have seated {d : HeadVote (Fintype.card V)} {u : Time} (hd : (d, u) ∈ A.heads) :=
-      (Compat.seated_iff.mp (Compat.seated_atCut hv (r.2.key a.signer) (j + 1))).2 _ (hHeads hd)
-    rcases hc with h | ⟨_, hd, _, _, _, hds, _, hdk, _⟩
-    · obtain ⟨⟨d, u⟩, hu, rfl⟩ := List.mem_map.mp h
-      change d.slot = B.slot at hcs'
-      have hd := seated hu
-      rw [hcs'] at hd
-      exact hd
-    · obtain ⟨⟨d, u⟩, hu, rfl⟩ := List.mem_map.mp hd
-      change d.slot = c.slot at hds
-      change d.signer = c.signer at hdk
-      have hd := seated hu
-      rw [hdk, hds, hcs'] at hd
-      exact hd
-  have hVotes : ∀ n ∈ H, ∃ c ∈ q.heads.held, c.signer = n ∧ c ∈ q.heads.support ∧
-      c.target = ⟨B.root, .pending⟩ ∧ ∀ d ∈ q.heads.held, d.signer = n → d = c := by
-    intro n hn
-    obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, jc, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
-      B.slot hpos hg' hservice' n hns hnH
-    have hct := headsTargetProposal_iff.mp hcasts c jc hc hcs
-    have hroot := congrArg Node.root hct
-    have heq : ∀ C ∈ HonestBlocks r, C.root = c.target.root → C = B := fun C hC hCr =>
-      hinj hC hBH (hCr.trans hroot)
-    obtain ⟨hheld, hsup, -⟩ := voter_view_supports_honest_cast hv hnc hnet hc
-      (hcn ▸ hnH) hpos hcs ((le_max_left g 0).trans hGST) hq hkind hqslot hy hservice'
-      (fun C hC hCr => heq C hC hCr ▸ hpost)
-      (fun C hC hCr => (heq C hC hCr).symm ▸ ⟨hcs.ge, fun _ => congrArg Node.status hct⟩)
-    refine ⟨c, hheld, hcn, hsup, hct, ?_⟩
-    intro d hd hdn
-    exact views_honest_unique hv ha hA (hview.symm ▸ hheld) (hview.symm ▸ hd)
-      (hdn.trans hcn.symm) (hcn ▸ hnH)
+  obtain ⟨H, hHp, hmaj, hcomm, hVotes⟩ := voter_votes_on_proposal hh hnet hb hBH hpos hg'
+    (by linarith only [hservice, hstep, hΔ]) hcasts hjl hy hq hkind hqslot hpost
   have hEarlier : NextLineBefore r B j := nextLineBefore_iff.mpr <| by
     intro c jc hjc hc hcH hcs hlo hhi
     rcases (by omega : c.slot = B.slot ∨ c.slot = B.slot + 1) with h | h
@@ -209,7 +182,8 @@ theorem nextBallots_of_castLine {g b : Time} (hh : RunHealthy r g) (hnet : NetSe
       omega
     exact (committeeHonestHalf_iff.mp hF) q'.slot hlo (by
       change slotStart r q'.slot ≤ r.2.horizon
-      linarith only [hmono hle, hservice, hb, hΔ])
+      have : slotStart r q'.slot ≤ slotStart r (B.slot + 1) := slot_time_le hle
+      linarith only [this, hservice, hb, hΔ])
   have hAnchor := castAnchor_comparable_node hv hnc hjl hy hq hqa (P := ⟨B.root, .pending⟩)
     rfl hBj hFpost hWI H hcomm (fun n hn => by
       obtain ⟨c, hhc, hcn, hsup, hct, -⟩ := hVotes n hn
@@ -221,9 +195,9 @@ theorem nextBallots_of_castLine {g b : Time} (hh : RunHealthy r g) (hnet : NetSe
     exact ⟨_, _, hw.symm⟩
   have hext := nextSlot_cast_above hv hq hqa hqd hkj hkB hkf hBt rfl
     (show B.slot + 1 = a.slot from has.symm) (by omega) (Or.symm (hAnchor aq dq hqd))
-    H K (Finset.filter_subset _ _) hK hlarge
+    H _ hHp subset_rfl hmaj
     (fun n hn => by
-      obtain ⟨c, hc, hcn, hsup, hct, huniq⟩ := hVotes n hn
+      obtain ⟨c, hc, hcn, hsup, hct, huniq, -⟩ := hVotes n hn
       exact ⟨c, hc, hcn, hsup, hct ▸ .refl, huniq⟩) hW hWv hBW
   exact nextSlot_cast_above_run hv hjl hy hq hqa ⟨eraseBlock B, hBt, rfl⟩ hext
 
@@ -259,19 +233,11 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : RunHealthy r g) (hnet : Net
   have hΔ := r.1.ΔAC_pos
   have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hprev : slotStart r B.slot = slotStart r (B.slot - 1) + 4 * r.1.ΔAC := by
-    conv_lhs => rw [show B.slot = (B.slot - 1) + 1 by omega]
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  have hGST : max g 0 ≤ slotStart r B.slot := by
-    have h0 : (0 : Time) ≤ slotStart r (B.slot - 1) :=
-      Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
-    exact max_le (by linarith only [hg', hprev, hΔ]) (by linarith only [h0, hprev, hΔ])
-  have hservice : slotStart r B.slot + 3 * r.1.ΔAC ≤ b := by
-    linarith only [hservice₂, hstep, hΔ]
+  have hgB := hg'.trans (slot_time_le (E := r.1) (Nat.sub_le B.slot 1))
+  have hGST : max g 0 ≤ slotStart r B.slot := max_le hgB (by unfold slotStart; positivity)
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
-    ((le_max_left g 0).trans hGST)
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot) hgB
   have hNext := nextBallots_of_castLine hh hnet hb hB hpos hg' hservice₂ hcasts castLine
   have hline : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
       a.signer ∈ r.2.sel (.c1 a.slot) → B.slot ≤ a.slot → a.slot ≤ B.slot + 1 →
@@ -306,49 +272,21 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : RunHealthy r g) (hnet : Net
     fun h => hyj (r.2.point.faultyAt_mono (cutTime_le hv (by omega : k + 1 ≤ j + 1) hjl) h)
   have hfloor := ((Family.F_anc_le hv y (show k + 1 ≤ j + 1 by omega)).mono
     (store_subset_honestBlocks hv (show j + 1 ≤ r.2.events.length by omega) hyj)).trans hpost
-  have hcard : (r.2.sel (.c1 B.slot)).card = min ep.headSeats (Fintype.card V) :=
-    (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
-  have hne : (r.2.sel (.c1 B.slot)).Nonempty :=
-    Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  let H := (r.2.sel (.c1 B.slot)).filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have htime : slotStart r B.slot + r.1.ΔAC ≤ b := by linarith only [hservice, hΔ]
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
-    (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
-    (htime.trans hb)) hne
-  have hsplit := Finset.card_filter_add_card_filter_not (s := r.2.sel (.c1 B.slot))
-    (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
-  have hlarge : (r.2.sel (.c1 B.slot)).card < 2 * H.card := by dsimp only [H]; omega
-  have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
-  have hvotes : ∀ n ∈ H, ∃ c ∈ q.heads.support, c ∈ q.heads.held ∧ c.signer = n ∧
-      c.target = ⟨B.root, .pending⟩ ∧ ∃ X ∈ q.frame.tree, X.root = B.root := by
-    intro n hn
-    obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, m, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
-      B.slot hpos hg' hservice n hns hnH
-    have hct := headsTargetProposal_iff.mp hcasts c m hc hcs
-    have hroot := congrArg Node.root hct
-    have heq : ∀ C ∈ HonestBlocks r, C.root = c.target.root → C = B := fun C hC hCr =>
-      hinj hC hBH (hCr.trans hroot)
-    obtain ⟨hheld, hsup, X, hX, hXr⟩ := voter_view_supports_honest_cast hv hnc hnet hc
-      (hcn ▸ hnH) hpos hcs ((le_max_left g 0).trans hGST) hq hkind hslot hky hservice
-      (fun C hC hCr => heq C hC hCr ▸ hfloor)
-      (fun C hC hCr => (heq C hC hCr).symm ▸ ⟨hcs.ge, fun _ => congrArg Node.status hct⟩)
-    exact ⟨c, hsup, hheld, hcn, hct, X, hX, hXr.trans hroot⟩
+  obtain ⟨H, -, hmaj, hcomm, hvotes⟩ := voter_votes_on_proposal hh hnet hb hBH hpos hg'
+    (by linarith only [hservice₂, hstep, hΔ]) hcasts (by omega) hky hq hkind hslot hfloor
   obtain ⟨n, hn⟩ := Finset.card_pos.mp (show 0 < H.card by omega)
-  obtain ⟨_, _, _, _, _, X, hX, hXr⟩ := hvotes n hn
+  obtain ⟨_, _, _, _, _, _, X, hX, hXr⟩ := hvotes n hn
   rw [hframe] at hX
   obtain ⟨C, ⟨hC, hFC⟩, hCe⟩ := hX
   have hCr : C.root = B.root := (congrArg Goldilocks.Block.root hCe).trans hXr
   have hyd : r.2.point.HonestAt y (r.2.cutTime (d + 1)) := by
     change r.2.point.HonestAt y (evtTime r d)
     exact hdt.symm ▸ hyt
-  obtain rfl : C = B := hinj (store_subset_honestBlocks hv (by omega) hyd (hsub hC)) hBH hCr
-  refine ⟨hC, hFC, H, ?_, fun n hn => ?_⟩
-  · change min (Fintype.card V) ep.headSeats ≤ 2 * H.card
-    rw [min_comm, ← hcard]
-    exact hlarge.le
-  · obtain ⟨c, hsup, hheld, hcn, hct, -⟩ := hvotes n hn
-    exact ⟨c, hsup, hheld, hcn, hct ▸ .refl⟩
+  obtain rfl : C = B := (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
+    (store_subset_honestBlocks hv (by omega) hyd (hsub hC)) hBH hCr
+  refine ⟨hC, hFC, H, hcomm, fun n hn => ?_⟩
+  obtain ⟨c, hheld, hcn, hsup, hct, -⟩ := hvotes n hn
+  exact ⟨c, hsup, hheld, hcn, hct ▸ .refl⟩
 
 end Consensus.EpbsGoldilocks
 

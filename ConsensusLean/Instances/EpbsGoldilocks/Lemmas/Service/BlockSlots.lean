@@ -24,7 +24,7 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
-open Model Family Wire
+open Model Family Wire CallLog
 
 section Local
 
@@ -37,111 +37,64 @@ def BlockSlots (L : Local ep p) : Prop :=
 theorem blockSlots_iff {L : Local ep p} :
     BlockSlots L ↔ ∀ e ∈ L.node.ac.blocks, e.1.slot ≤ (params L).slot e.2 := Iff.rfl
 
-private theorem BlockSlots.congr {L U : Local ep p} (h : BlockSlots L)
-    (he : ∀ e ∈ U.node.ac.blocks, e ∈ L.node.ac.blocks ∨ e ∈ (eraseState L.node.ac).blocks) :
+/-- What a step from `L` to `U` does to the AC block log: it keeps the log, up to the payment
+evidence, and may add one block of a slot already started and of a new root, stamped with the
+clock. -/
+private def BlocksStep (L U : Local ep p) : Prop :=
+  U.node.ac.blocks = L.node.ac.blocks ∨ U.node.ac.blocks = (eraseState L.node.ac).blocks ∨
+    ∃ B : Beacon p.n, B.slot ≤ (params L).slot L.time ∧
+      (∀ f ∈ (eraseState L.node.ac).blocks, f.1.root ≠ B.root) ∧
+      U.node.ac.blocks = (eraseBlock B, L.time) :: (eraseState L.node.ac).blocks
+
+private theorem blocksStep_local {L U : Local ep p} {ℓ} (s : LocalStep AnyObj L U ℓ) :
+    BlocksStep L U := by
+  classical
+  cases s with
+  | message o m =>
+    exact .inr (.inl (AC.step_blocks (params L) L.key L.node.ac (Goldilocks.Node.frame L.node)
+      L.time (.message m) nofun))
+  | block o ds B d _ _ _ _ hs =>
+    change BlocksStep L {L with node := (Goldilocks.Node.onBlock L.key (declared L d).node
+      L.time B).1}
+    obtain ⟨-, h⟩ | ⟨fg, -, h⟩ := onBlock_cases (S := declared L d) hs
+    · exact .inl (congrArg (fun r => r.1.ac.blocks) h)
+    · have h := congrArg (fun r => r.1.ac.blocks) h
+      by_cases hr : ∃ C u, (C, u) ∈ (eraseState L.node.ac).blocks ∧ C.root = B.root
+      · refine .inr (.inl (h.trans ?_))
+        change (AC.tryHead (params L) (AC.optimistic (params L) (if _ then _ else _) _ _) _ _
+          _).1.blocks = _
+        rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks,
+          ite_eq_left hr]
+        rfl
+      · exact .inr (.inr ⟨B, Nat.le_of_not_lt hs, fun f hf hfr => hr ⟨f.1, f.2, hf, hfr⟩,
+          h.trans (AC.step_block_blocks (params L) L.key _ _ L.time B hr)⟩)
+  | _ => exact .inl rfl
+
+private theorem blocksStep_own {L U : Local ep p} {d ℓ} (s : OwnStep L U d ℓ) :
+    BlocksStep L U := by
+  have call (t : Time) (c) (hc : ∀ B, c ≠ .block B) :=
+    AC.step_blocks (params L) L.key L.node.ac (Goldilocks.Node.frame L.node) t c hc
+  cases s with
+  | tick t => exact .inr (.inl (call t .tick nofun))
+  | proposal => exact .inr (.inl (call L.time .proposal nofun))
+  | toFG => exact .inr (.inl (call L.time .toFG nofun))
+  | _ => exact .inl rfl
+
+private theorem BlockSlots.erase {L : Local ep p} (h : BlockSlots L) :
+    ∀ e ∈ (eraseState L.node.ac).blocks, e.1.slot ≤ (params L).slot e.2 := by
+  intro e he
+  obtain ⟨⟨B, t⟩, hB, rfl⟩ := List.mem_map.mp he
+  exact h (B, t) hB
+
+private theorem BlockSlots.step {L U : Local ep p} (s : BlocksStep L U) (h : BlockSlots L) :
     BlockSlots U := by
-  intro e hu
-  rcases he e hu with h1 | h1
-  · exact h _ h1
-  · obtain ⟨⟨B, t⟩, hB, rfl⟩ := List.mem_map.mp h1
-    exact h (B, t) hB
-
-private theorem BlockSlots.erase {L U : Local ep p} (h : BlockSlots L)
-    (he : U.node.ac.blocks = (eraseState L.node.ac).blocks) : BlockSlots U :=
-  h.congr fun _ hu => Or.inr (he ▸ hu)
-
-private theorem BlockSlots.same {L U : Local ep p} (h : BlockSlots L)
-    (he : U.node.ac.blocks = L.node.ac.blocks) : BlockSlots U :=
-  h.congr fun _ hu => Or.inl (he ▸ hu)
-
-private theorem BlockSlots.onMessage {L : Local ep p} (h : BlockSlots L) (m : Message p.n) :
-    BlockSlots {L with node := (Goldilocks.Node.onMessage L.key L.node L.time m).1} := by
-  refine h.erase ?_
-  let Φ : Frame p.n := Goldilocks.Node.frame L.node
-  change (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L)
-      (eraseState L.node.ac) L.time m) (eraseFrame Φ) L.time)
-    (eraseFrame Φ) L.time L.key).1.blocks = _
-  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
-
-private theorem BlockSlots.onBlock {L : Local ep p} (h : BlockSlots L) (B : Beacon p.n)
-    (hslot : B.slot ≤ (params L).slot L.time) :
-    BlockSlots {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · exact h
-  split
-  · exact h
-  · rename_i fg hf
-    let Φ : Frame p.n := Goldilocks.Node.frame {L.node with fg := fg}
-    let A : State p.n := eraseState L.node.ac
-    let C := eraseBlock B
-    let U := if ∃ D u, (D, u) ∈ A.blocks ∧ D.root = C.root then A else
-      {A with blocks := (C, L.time) :: A.blocks}
-    intro e he
-    change e ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
-      (eraseFrame Φ) L.time L.key).1.blocks at he
-    rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at he
-    have old : ∀ e ∈ A.blocks, e.1.slot ≤ (params L).slot e.2 := by
-      intro e he
-      obtain ⟨⟨D, t⟩, hD, rfl⟩ := List.mem_map.mp he
-      exact h (D, t) hD
-    dsimp only [U] at he
-    split at he
-    · exact old e he
-    · rcases List.mem_cons.mp he with rfl | he
-      · exact hslot
-      · exact old e he
-
-private theorem blockSlots_inv : LocalInv (ep := ep) (p := p) AnyObj BlockSlots where
-  pending _ _ _ := trivial
-  step {L _ _} s h := by
-    cases s with
-    | message o m => exact (h.onMessage m).same rfl
-    | block o ds B d _ _ _ _ hs =>
-      exact (BlockSlots.onBlock (L := declared L d) h B (Nat.le_of_not_lt hs)).same rfl
-    | _ => exact h
-
-theorem BlockSlots.recordOwn {L : Local ep p} (h : BlockSlots L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : BlockSlots (Family.recordOwn L o ds) :=
-  blockSlots_inv.recordAny h
-
-theorem BlockSlots.act {L : Local ep p} (h : BlockSlots L) (d : Duty) :
-    BlockSlots (Family.act L d).1 := by
-  classical
-  cases d with
-  | receive t =>
-    apply (show ∀ U, BlockSlots U → BlockSlots {U with outbox := []} from fun _ hu => hu)
-    exact blockSlots_inv.receive (L := {L with time := t, inbox := []}) h
-      fun _ _ _ _ => trivial
-  | release => exact blockSlots_inv.release h
-  | retry => exact blockSlots_inv.retry _ h
-  | tick t => exact h.erase (AC.tick_blocks ..)
-  | propose s =>
-    simp only [Family.act]
-    split <;> refine h.erase ?_ <;> (
-      change (AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (show Frame p.n from Goldilocks.Node.frame L.node)) L.time).1.blocks = _
-      unfold AC.proposal
-      dsimp only
-      split
-      · rfl
-      · generalize AC.walk (params L) (eraseState L.node.ac)
-          (eraseFrame (show Frame p.n from Goldilocks.Node.frame L.node)) L.time true = w
-        obtain ⟨_, _, _⟩ := w
-        rfl)
-  | offer s =>
-    simp only [Family.act]
-    split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h.erase rfl
-      · split <;> exact h.erase rfl
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
+  intro e he
+  rcases s with s | s | ⟨B, hB, -, s⟩ <;> rw [s] at he
+  · exact h e he
+  · exact h.erase e he
+  · rcases List.mem_cons.mp he with rfl | he
+    · exact hB
+    · exact h.erase e he
 
 end Local
 
@@ -153,136 +106,28 @@ variable {ep : EpbsParams} {p : Public}
 
 /-- From a reference list `S` of erased entries, at time `T`: `S` is kept, and every other entry is
 stamped `T` and of a root not in `S`. -/
-def NewAt (S : List (Beacon p.n × Time)) (T : Time) (L : Local ep p) : Prop :=
-  (∀ f ∈ S, f ∈ L.node.ac.blocks) ∧
-    ∀ e ∈ L.node.ac.blocks, e ∈ S ∨ (e.2 = T ∧ ∀ f ∈ S, f.1.root ≠ e.1.root)
+private def NewAt (S : List (Beacon p.n × Time)) (T : Time) (l : List (Beacon p.n × Time)) : Prop :=
+  (∀ f ∈ S, f ∈ l) ∧ ∀ e ∈ l, e ∈ S ∨ (e.2 = T ∧ ∀ f ∈ S, f.1.root ≠ e.1.root)
 
-variable {S : List (Beacon p.n × Time)} {T : Time}
+variable {S : List (Beacon p.n × Time)}
 
-private theorem NewAt.same {L U : Local ep p} (h : NewAt S T L)
-    (he : U.node.ac.blocks = L.node.ac.blocks) : NewAt S T U := by
-  unfold NewAt at h ⊢; rw [he]; exact h
+private theorem NewAt.erase (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {T : Time} {A : State p.n}
+    (h : NewAt S T A.blocks) : NewAt S T (eraseState A).blocks := by
+  refine ⟨fun f hf => List.mem_map.mpr ⟨f, h.1 f hf, Prod.ext (hS f hf) rfl⟩, fun e he => ?_⟩
+  obtain ⟨⟨B, u⟩, hB, rfl⟩ := List.mem_map.mp he
+  refine (h.2 _ hB).imp_left fun hB => ?_
+  change (eraseBlock B, u) ∈ S
+  rwa [show eraseBlock B = B from hS _ hB]
 
-private theorem NewAt.erase (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L U : Local ep p}
-    (h : NewAt S T L) (he : U.node.ac.blocks = (eraseState L.node.ac).blocks) : NewAt S T U := by
-  obtain ⟨hk, hn⟩ := h
-  refine ⟨fun f hf => ?_, fun e hu => ?_⟩
-  · rw [he]
-    have := List.mem_map_of_mem (f := Prod.map eraseBlock id) (hk f hf)
-    obtain ⟨B, u⟩ := f
-    change (eraseBlock B, u) ∈ _ at this
-    rwa [hS _ hf] at this
-  · rw [he] at hu
-    obtain ⟨⟨B, u⟩, hB, rfl⟩ := List.mem_map.mp hu
-    rcases hn _ hB with h1 | ⟨h1, h2⟩
-    · left
-      have hB : eraseBlock B = B := hS _ h1
-      change (eraseBlock B, u) ∈ S
-      rw [hB]; exact h1
-    · exact Or.inr ⟨h1, h2⟩
-
-private theorem NewAt.onMessage (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p}
-    (h : NewAt S T L) (m : Message p.n) :
-    NewAt S T {L with node := (Goldilocks.Node.onMessage L.key L.node L.time m).1} := by
-  refine h.erase hS ?_
-  let Φ : Frame p.n := Goldilocks.Node.frame L.node
-  change (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L)
-      (eraseState L.node.ac) L.time m) (eraseFrame Φ) L.time)
-    (eraseFrame Φ) L.time L.key).1.blocks = _
-  exact (AC.tryHead_blocks ..).trans ((AC.optimistic_blocks ..).trans (AC.receive_blocks ..))
-
-private theorem newAt_erase_state (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p}
-    (h : NewAt S T L) : (∀ f ∈ S, f ∈ (eraseState L.node.ac).blocks) ∧
-      ∀ e ∈ (eraseState L.node.ac).blocks, e ∈ S ∨ (e.2 = T ∧ ∀ f ∈ S, f.1.root ≠ e.1.root) :=
-  NewAt.erase (U := {L with node := {L.node with ac := eraseState L.node.ac}}) hS h rfl
-
-private theorem NewAt.onBlock (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p}
-    (h : NewAt S T L) (hT : L.time = T) (B : Beacon p.n) :
-    NewAt S T {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} := by
-  classical
-  obtain ⟨hk, hn⟩ := newAt_erase_state hS h
-  unfold Goldilocks.Node.onBlock
-  split
+private theorem NewAt.step (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {T : Time} {L U : Local ep p}
+    (s : BlocksStep L U) (hT : L.time = T) (h : NewAt S T L.node.ac.blocks) :
+    NewAt S T U.node.ac.blocks := by
+  rcases s with s | s | ⟨B, -, hB, s⟩ <;> rw [s]
   · exact h
-  split
-  · exact h
-  · rename_i fg hf
-    let Φ : Frame p.n := Goldilocks.Node.frame {L.node with fg := fg}
-    let A : State p.n := eraseState L.node.ac
-    let C := eraseBlock B
-    let U := if ∃ D u, (D, u) ∈ A.blocks ∧ D.root = C.root then A else
-      {A with blocks := (C, L.time) :: A.blocks}
-    have key : (∀ f ∈ S, f ∈ U.blocks) ∧
-        ∀ e ∈ U.blocks, e ∈ S ∨ (e.2 = T ∧ ∀ f ∈ S, f.1.root ≠ e.1.root) := by
-      dsimp only [U]
-      split
-      · exact ⟨hk, hn⟩
-      · rename_i hno
-        refine ⟨fun f hf => List.mem_cons_of_mem _ (hk f hf), fun e he => ?_⟩
-        rcases List.mem_cons.mp he with rfl | he
-        · exact Or.inr ⟨hT, fun f hf hr => hno ⟨f.1, f.2, hk f hf, hr⟩⟩
-        · exact hn e he
-    refine ⟨fun f hf => ?_, fun e he => ?_⟩
-    · change f ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
-        (eraseFrame Φ) L.time L.key).1.blocks
-      rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks]
-      exact key.1 f hf
-    · change e ∈ (AC.tryHead (params L) (AC.optimistic (params L) U (eraseFrame Φ) L.time)
-        (eraseFrame Φ) L.time L.key).1.blocks at he
-      rw (config := {transparency := .default}) [AC.tryHead_blocks, AC.optimistic_blocks] at he
-      exact key.2 e he
-
-private theorem newAt_inv (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) :
-    LocalInv (ep := ep) (p := p) AnyObj fun U => NewAt S T U ∧ U.time = T where
-  pending _ _ _ := trivial
-  step {L _ _} s h := by
-    refine ⟨?_, by cases s <;> exact h.2⟩
-    cases s with
-    | message o m => exact (h.1.onMessage hS m).same rfl
-    | block o ds B d => exact (NewAt.onBlock (L := declared L d) hS h.1 h.2 B).same rfl
-    | _ => exact h.1
-
-theorem NewAt.recordOwn (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
-    (hT : L.time = T) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    NewAt S T (Family.recordOwn L o ds) := ((newAt_inv hS).recordAny ⟨h, hT⟩).1
-
-theorem NewAt.act (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {L : Local ep p} (h : NewAt S T L)
-    (d : Duty) (hrecv : ∀ t, d = .receive t → t = T) (hret : d = .retry → L.time = T) :
-    NewAt S T (Family.act L d).1 := by
-  classical
-  cases d with
-  | receive t =>
-    apply (show ∀ U, NewAt S T U → NewAt S T {U with outbox := []} from fun _ hu => hu)
-    exact ((newAt_inv hS).receive (L := {L with time := t, inbox := []}) ⟨h, hrecv t rfl⟩
-      fun _ _ _ _ => trivial).1
-  | release => unfold Family.act Family.release; dsimp only; split <;> exact h
-  | retry => exact ((newAt_inv hS).retry _ ⟨h, hret rfl⟩).1
-  | tick t => exact h.erase hS (AC.tick_blocks ..)
-  | propose s =>
-    simp only [Family.act]
-    split <;> refine h.erase hS ?_ <;> (
-      change (AC.proposal (params L) (eraseState L.node.ac)
-        (eraseFrame (show Frame p.n from Goldilocks.Node.frame L.node)) L.time).1.blocks = _
-      unfold AC.proposal
-      dsimp only
-      split
-      · rfl
-      · generalize AC.walk (params L) (eraseState L.node.ac)
-          (eraseFrame (show Frame p.n from Goldilocks.Node.frame L.node)) L.time true = w
-        obtain ⟨_, _, _⟩ := w
-        rfl)
-  | offer s =>
-    simp only [Family.act]
-    split <;> exact h
-  | attest =>
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [Family.act_attest_of_public L hp]
-      dsimp only
-      split
-      · exact h.erase hS rfl
-      · split <;> exact h.erase hS rfl
-    · rw [Family.act_attest_of_not_public L hp]
-      exact h
+  · exact h.erase hS
+  · have h := h.erase hS
+    exact ⟨fun f hf => List.mem_cons_of_mem _ (h.1 f hf), List.forall_mem_cons.mpr
+      ⟨.inr ⟨hT, fun f hf => hB f (h.1 f hf)⟩, h.2⟩⟩
 
 end Insert
 
@@ -291,133 +136,41 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 /-- **Every AC block entry of every node at every cut is of a slot at most its stamp's.** -/
 theorem blockSlots_atCut (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
     BlockSlots (Reads.atCut r v i) := by
-  induction i with
-  | zero =>
-    intro e he
-    change e ∈ [((params (Reads.atCut r v 0)).toParams.genesisBlock
-      (epbsAC (params (Reads.atCut r v 0))).genesisPayload, (0 : Time))] at he
-    obtain rfl := List.mem_singleton.mp he
-    exact Nat.zero_le _
-  | succ i ih =>
-    unfold Reads.atCut at ih ⊢
-    cases he : r.2.events[i]? with
-    | none =>
-      simpa only [Run.stateBefore, List.take_add_one, he, Option.toList_none, List.append_nil]
-        using ih
-    | some e =>
-      rw [r.2.stateBefore_succ he]
-      by_cases hw : e.node = v
-      · cases e with
-        | tick w t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact r.2.tick_invariant BlockSlots _ v t (fun s d _ hs => hs.act d)
-            (fun s o ds _ hs => hs.recordOwn o ds) ih
-        | deliver w o t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact r.2.deliver_invariant BlockSlots _ v o t (fun s d _ hs => hs.act d)
-            (fun s x ds _ hs => hs.recordOwn x ds) ih
-        | restart w t =>
-          change w = v at hw
-          subst w
-          simp only [Run.step, Function.update_self]
-          exact ih.erase rfl
-      · cases e <;> simp only [Event.node] at hw <;>
-          simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using ih
+  refine RunInv.stateBefore (rho := r.2) (v := v) (Ok := AnyObj) (I := BlockSlots)
+    { step := fun s => BlockSlots.step (blocksStep_local s)
+      own := fun s => BlockSlots.step (blocksStep_own s)
+      pending := fun _ _ _ => trivial
+      digests := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun h => h
+      receive_start := fun _ h => h
+      clock := fun _ _ h => h
+      deliver := fun _ h => h
+      restart := fun _ h => h.erase } (fun e he => ?_) i
+  change e ∈ [((params (Reads.atCut r v 0)).toParams.genesisBlock
+    (epbsAC (params (Reads.atCut r v 0))).genesisPayload, (0 : Time))] at he
+  obtain rfl := List.mem_singleton.mp he
+  exact Nat.zero_le _
 
 /-- **One event adds only entries stamped with its time, of new roots.** -/
 theorem blocks_event (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
     (j : Nat) : ∀ e ∈ (Reads.atCut r v (j + 1)).node.ac.blocks,
       e ∈ (Reads.atCut r v j).node.ac.blocks ∨
         (e.2 = evtTime r j ∧ ∀ f ∈ (Reads.atCut r v j).node.ac.blocks, f.1.root ≠ e.1.root) := by
-  let S := (Reads.atCut r v j).node.ac.blocks
-  have hS : ∀ f ∈ S, eraseBlock f.1 = f.1 := by
-    intro f hf
-    have hp := ((Family.headers_iff _).mp (Family.headers_atCut r v j) f hf).2.1
-    obtain ⟨⟨_, _, _, _, _, _, ⟨_, _, _, ev⟩⟩, _⟩ := f
-    change ev = [] at hp
-    subst hp
-    rfl
-  have refl : ∀ L : Local ep (pubOf r.1), L.node.ac.blocks = S → ∀ T, NewAt S T L :=
-    fun L hL T => ⟨fun f hf => hL ▸ hf, fun e he => Or.inl (hL ▸ he)⟩
-  suffices h : NewAt S (evtTime r j) (Reads.atCut r v (j + 1)) from h.2
-  have hS0 : (r.2.stateBefore j v).st.node.ac.blocks = S := rfl
-  unfold Reads.atCut
-  cases he : r.2.events[j]? with
-  | none =>
-    have hlen : r.2.events.length ≤ j := List.getElem?_eq_none_iff.mp he
-    unfold Run.stateBefore
-    rw [List.take_of_length_le (hlen.trans (Nat.le_succ j)), ← List.take_of_length_le hlen]
-    exact refl _ rfl _
-  | some e =>
-    rw [r.2.stateBefore_succ he]
-    by_cases hw : e.node = v
-    · have hT : evtTime r j = e.time := by simp only [evtTime, Run.cutTime, he]
-      rw [hT]
-      cases e with
-      | tick w t =>
-        change w = v at hw
-        subst w
-        simp only [Run.step, Function.update_self]
-        let Q : Local ep (pubOf r.1) → Prop := fun s => s.time = t ∧ NewAt S t s
-        have hrec : ∀ (s : Local ep (pubOf r.1)) o hs, Q s →
-            Q ((protoOf (epbsFamily ep) r.1).recordOwn s o hs) := fun s o hs hq =>
-          ⟨(congrArg Prod.snd (recordOwn_key_time s o hs)).trans hq.1,
-            hq.2.recordOwn hS hq.1 o hs⟩
-        refine (r.2.tick_invariant Q _ v t (fun s d hd hq => ?_) (fun s o hs _ hq => hrec s o hs hq)
-          ⟨rfl, refl _ hS0 _⟩).2
-        have hrecv : ∀ t', d = .receive t' → t' = t := by
-          rintro t' rfl
-          change _ ∈ [Duty.tick t] ++ _ ++ _ ++ [Duty.receive t, .release, .attest, .retry] at hd
-          simp only [List.mem_append, List.mem_cons] at hd
-          split_ifs at hd <;> simp_all
-        refine ⟨?_, hq.2.act hS d hrecv fun _ => hq.1⟩
-        have := congrArg Prod.snd (act_key_time s d)
-        change (Family.act s d).1.time = _ at this
-        change (Family.act s d).1.time = t
-        rw [this]
-        cases d <;> first | exact hrecv _ rfl | exact hq.1
-      | deliver w o t =>
-        change w = v at hw
-        subst w
-        simp only [Run.step, Function.update_self]
-        let Q : Local ep (pubOf r.1) → Prop := fun s => s.time = t ∧ NewAt S t s
-        have hrec : ∀ (s : Local ep (pubOf r.1)) o hs, Q s →
-            Q ((protoOf (epbsFamily ep) r.1).recordOwn s o hs) := fun s o hs hq =>
-          ⟨(congrArg Prod.snd (recordOwn_key_time s o hs)).trans hq.1,
-            hq.2.recordOwn hS hq.1 o hs⟩
-        suffices key : Q (r.2.deliver (r.2.stateBefore j v) v o t).1.st from key.2
-        rw [r.2.deliver_eq]
-        refine releaseAll_invariant Q _ _ _ _ (fun s o hs _ hq => hrec s o hs hq) ?_
-        change Q (r.2.runDuties v _ [.receive t, .release]).1.st
-        rw (config := {transparency := .default}) [r.2.runDuties_cons]
-        refine r.2.runDuties_invariant Q v [.release] _ (fun s d hd hq => ?_)
-          (fun s o hs _ hq => hrec s o hs hq) ?_
-        · obtain rfl := List.mem_singleton.mp hd
-          exact ((newAt_inv hS).release hq.symm).symm
-        · have hsel : r.2.ownKey v ∈
-              r.2.sel ((protoOf (epbsFamily ep) r.1).role (.receive t)) := by
-            change r.2.ownKey v ∈ r.2.sel .localDuty
-            rw [show r.2.sel .localDuty = Finset.univ from hv.selValid .localDuty]
-            exact Finset.mem_univ _
-          rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hsel]
-          refine releaseAll_invariant Q _ _ _ _ (fun s o hs _ hq => hrec s o hs hq) ?_
-          have h0 : NewAt S t (r.2.stateBefore j v).st := refl _ hS0 _
-          refine ⟨?_, NewAt.act hS (L := ((protoOf (epbsFamily ep) r.1).process
-            (r.2.stateBefore j v).st o (digests r.2.hash o))) h0 (.receive t)
-            (fun t' h => (Duty.receive.inj h).symm) nofun⟩
-          exact congrArg Prod.snd (act_key_time _ (.receive t))
-      | restart w t =>
-        change w = v at hw
-        subst w
-        simp only [Run.step, Function.update_self]
-        exact (refl _ hS0 _).erase hS rfl
-    · cases e <;> simp only [Event.node] at hw <;>
-        exact refl _ (by
-          simp only [Run.step]; rw [Function.update_of_ne (Ne.symm hw)]; try exact hS0) _
+  let S : List (Beacon (pubOf r.1).n × Time) := (Reads.atCut r v j).node.ac.blocks
+  have hS : ∀ f ∈ S, eraseBlock f.1 = f.1 := Family.blocks_erased hv v j
+  have h₀ : NewAt S (evtTime r j) S := ⟨fun _ h => h, fun e (h : e ∈ S) => Or.inl h⟩
+  have key : LogDutyInv (Reads.atCut r v j) (DutyAt (evtTime r j)) AnyObj fun L _ =>
+      NewAt S (evtTime r j) L.node.ac.blocks ∧ L.time = evtTime r j :=
+    { step := fun s h => ⟨h.1.step hS (blocksStep_local s) h.2, by cases s <;> exact h.2⟩
+      own := fun s _ h => ⟨h.1.step hS (blocksStep_own s) h.2, by cases s <;> exact h.2⟩
+      pending := fun _ _ _ => trivial
+      inbox := fun _ _ _ _ _ => trivial
+      drain := fun h => h
+      start := fun t hd h => ⟨h.1, hd t (.inr rfl)⟩ }
+  exact (key.next_cut_valid hv ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
+    (Q := fun L _ => NewAt S (evtTime r j) L.node.ac.blocks) (fun h => h.1) h₀
+    (fun _ => ⟨h₀, rfl⟩) (fun _ => ⟨h₀, rfl⟩) (fun _ _ _ _ _ => trivial) (h₀.erase hS)).2
 
 /-- **Every AC block entry of a node at cut `i` is genesis, or was inserted at an event `k < i`
 where the node accepted a block erasing to it, stamped with that event's time.** -/

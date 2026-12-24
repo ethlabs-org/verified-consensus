@@ -167,6 +167,10 @@ noncomputable def storeFrame (r : (epbsSystem ep V).Run) (v : V) (j : Nat) :
     Frame (Fintype.card V) :=
   ⟨eraseBlock '' (Reads.atCut r v j).node.fg.tree, eraseBlock (Reads.atCut r v j).node.fg.F, ∅⟩
 
+theorem storeFrame_eq (v : V) (j : Nat) : storeFrame r v j =
+    ⟨eraseBlock '' (Reads.atCut r v j).node.fg.tree,
+      eraseBlock (Reads.atCut r v j).node.fg.F, ∅⟩ := by rfl
+
 theorem storeFrame_tree (v : V) (j : Nat) :
     (storeFrame r v j).tree = eraseBlock '' (Reads.atCut r v j).node.fg.tree := by rfl
 

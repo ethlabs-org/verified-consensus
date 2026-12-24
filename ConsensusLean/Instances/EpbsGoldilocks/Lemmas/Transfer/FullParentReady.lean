@@ -47,9 +47,7 @@ section Run
 
 open Model
 
-variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} 
-
-variable {r : (epbsSystem ep V).Run}
+variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **The proposer is ready for every beacon with a FULL child in its read frame.** At an honest
 proposal `C` of slot `s + 1` (event `i`), the erased read frame is the cut-`i` store; a FULL
@@ -70,83 +68,13 @@ theorem proposalRead_childReady {i s : Nat} {Cp : Beacon (Fintype.card V)}
   have hfg := proposalRead_fg_eq_atCut r v i s
   obtain ⟨B0, hB0, rfl⟩ := hB
   obtain ⟨C0, hC0, rfl⟩ := hC'
-  replace hB0 : B0 ∈ _ ∧ _ := hB0
-  replace hC0 : C0 ∈ _ ∧ _ := hC0
-  replace hB0 := hB0.1
-  replace hC0 := hC0.1
-  change B0 ∈ (proposalRead ep r i v (slotStart r (s + 1))).node.fg.tree at hB0
-  change C0 ∈ (proposalRead ep r i v (slotStart r (s + 1))).node.fg.tree at hC0
-  rw [hfg] at hB0 hC0
-  have hR := (run_fullParentsReady r.2 i v).ready_of_binding hB0 hC0 hbind
+  have held {X} (hX : X ∈ (proposalRead ep r i v (slotStart r (s + 1))).node.fg.toFrame.tree) :
+      X ∈ (Reads.atCut r v i).node.fg.tree := hfg ▸ hX.1
+  have hR := (run_fullParentsReady r.2 i v).ready_of_binding (held hB0) (held hC0) hbind
   have hpos : 0 < Cp.slot := by omega
   have h := proposalRead_readyPayload hC hpos hR
   rw [hCs] at h
   exact h
-
-/-- Supply the restricted split comparisons on the recorded cast input. Only the older
-viable-head case needs separate readiness; fresh rivals and reflected FULL children use
-receipts from this cast and the proposal's own read, respectively. -/
-theorem deadline_splits_of_castState (hv : (epbsSystem ep V).Valid r)
-    {avail : PayloadId → Time → Prop} (hS : SampleService r avail) (hSS : SampleSound r avail)
-    {g z : Time} (hnet : NetService r g z) {i j k : Nat} {y : V}
-    {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQs : Q.slot = k + 1)
-    (hg : g ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC)
-    (hrs : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l →
-      evtTime r l ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC)
-    (hAwake : r.2.point.AwakeOnClosed (r.2.key Q.proposer) (slotStart r k) (slotStart r (k + 1)))
-    {p q : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer) (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hs : h.slot = Q.slot)
-    (ht : q.time = slotStart r Q.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
-    (hz : q.time ≤ z) (hMem : Q ∈ q.frame.tree) (hQV : Q ∈ q.frame.viableHeads)
-    {A : State (Fintype.card V)} (hCS : CastState r y j q h A)
-    {ap aq dp dq} (hPd : p.walkDomain = some (ap, dp)) (hQd : q.walkDomain = some (aq, dq))
-    {G : Beacon (Fintype.card V)} (hShare : SharedAbove p q k G) (hViable : ViableBack p q k G)
-    (hRawS : ∀ X ∈ castWalkSet (sp := Family.params (Reads.atCut r y j)) A q,
-      X.slot ≤ k → q.frame.Anc G X → X ∈ p.frame.tree) :
-    let sp := Family.params (Reads.atCut r y j)
-    let P := eraseState (proposalRead ep r i (r.2.key Q.proposer) (slotStart r (k + 1))).node.ac
-    (∀ B C, B ∈ q.frame.viableHeads → C ∈ q.frame.tree → ChildBinds B C .empty →
-      Extends p.frame ap ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
-      dq ⟨B.root, .full⟩ → B.slot < k → OlderFullWins q.frame q.heads B →
-      ReadyPayload B P.holds P.sampled id) →
-    (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty → q.frame.Anc G B →
-      Extends p.frame ap ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
-      dq ⟨B.root, .full⟩ →
-      (B.slot = k ∧ directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨
-        B.slot < k ∧ OlderFullWins q.frame q.heads B) → dp ⟨B.root, .full⟩) ∧
-    (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .full → q.frame.Anc G B →
-      Extends p.frame ap ⟨B.root, .full⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
-      dq ⟨B.root, .empty⟩ → dp ⟨B.root, .empty⟩) := by
-  intro sp P hOlder
-  obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
-  have hj := (List.getElem?_eq_some_iff.mp hev).1
-  have htime : evtTime r j = q.time := by simp only [evtTime, Model.Run.cutTime, hev, het]
-  have hit : evtTime r i = slotStart r Q.slot := evtTime_of_getElem hQ.1.1
-  have hle : evtTime r i ≤ q.time := by
-    rw [hit, ht]
-    exact Int.le_add_of_nonneg_right r.1.ΔAC_pos.le
-  have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) :=
-    fun hf => hQ.2 (r.2.point.faultyAt_mono (ht ▸ hle) hf)
-  have hFrameP := deadline_proposer_frame_ok hQs hQ hp hpk
-  have hFrameQ := deadline_cast_frame_ok hv hq hh
-  have hSlots B (hB : B ∈ q.frame.tree) : B.slot ≤ k + 1 :=
-    (cast_frame_slot_le hv hq hh B hB).trans_eq (hs.trans hQs)
-  have hUnique D (hD : D ∈ q.frame.tree) (hDs : D.slot = k + 1) : D = Q := by
-    have hEq := slot_succ_tree_unique r hv hQs hQ.1 hq hh (ht.symm ▸ hQ.2) D hD hDs
-    have hRoot : (eraseBlock D).root = Q.root := congrArg Goldilocks.Block.root hEq
-    exact hFrameQ.coherent.1 hD hMem hRoot
-  obtain ⟨-, -, hslot, -, -, -, hA, -, -, -, -, -, -, hAE, hAO, -⟩ := castState_iff.mp hCS
-  have hTime : sp.slot q.time = Q.slot := hslot.symm.trans hs
-  obtain ⟨-, hpFrame, -, -, -, -⟩ := proposed_read_walk r hQs hQ.1 hp hpk
-  refine deadline_splits_of_subset (proposed_read_walkInput r hQs hQ.1 hp hpk) hA hPd hQd
-    hMem hQV hTime hQs hFrameQ.coherent hFrameQ.rooted.2 hFrameP.rooted.2 hShare hViable hRawS
-    hSlots hUnique ?_ ?_ hOlder
-  · intro B C hB hC hBC hd hBs
-    exact freshFull_proposalReady hv hS hSS hnet hQ.1 hQs hyi (hle.trans hz) hg hrs hAwake hj
-      (htime.symm ▸ hy) hAE hAO (hTime.trans hQs) hA hQd hSlots hUnique hB hBs hC hBC hd hQV
-      (hFrameQ.rooted.2 B hB)
-  · exact fun _ _ hB hC hBC => proposalRead_childReady hQ.1 hQs (hpFrame ▸ hB) (hpFrame ▸ hC) hBC
 
 open Classical in
 /-- The replay floor is the caster's finalized block if it is in the proposer frame, and the
@@ -171,8 +99,10 @@ theorem deadline_split_floor {n k : Nat} {p q : Tally n}
     obtain rfl := hq.coherent.1 (hAll X hX (hSlots X hX)) hB hXr
     exact anc_transport_of_sub hp.coherent hAll (hp.rooted.2 X hX) (hSlots X hX)
 
-/-- Supply the fresh FULL and EMPTY assembler callbacks without an extra floor hypothesis.
-The recorded proposer path puts each queried split above the effective replay floor. -/
+/-- Supply the fresh FULL and EMPTY split comparisons on the recorded cast input, without an extra
+floor hypothesis: the recorded proposer path puts each queried split above the effective replay
+floor. Only the older viable-head case needs separate readiness; fresh rivals and reflected FULL
+children use receipts from this cast and the proposal's own read, respectively. -/
 theorem deadline_split_callbacks (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) (hSS : SampleSound r avail)
     {g z : Time} (hnet : NetService r g z) {i j k : Nat} {y : V}
@@ -221,21 +151,15 @@ theorem deadline_split_callbacks (hv : (epbsSystem ep V).Valid r)
   have hFP := deadline_proposer_frame_ok hQs hQ hp hpk
   have hFQ := deadline_cast_frame_ok hv hq hh
   have hShare := deadline_shared_above hFP hFQ hSub hRoot hScore
-  obtain ⟨-, -, hslot, -, -, -, -, -⟩ := castState_iff.mp hCS
+  obtain ⟨-, -, hslot, -, -, -, hA, -, -, -, -, -, -, hAE, hAO, -⟩ := castState_iff.mp hCS
   have hTime : sp.slot q.time = k + 1 := hslot.symm.trans (hs.trans hQs)
-  have hTick : r.2.events[i]? = some (Model.Event.tick (r.2.key Q.proposer)
-      (4 * r.1.ΔAC * (k + 1 : Nat))) := by simpa only [hQs] using hQ.1.1
-  obtain ⟨hSlot, -⟩ := Family.lockSlot_proposalRead r hv rfl hTick
-  obtain ⟨hw, hpFrame, hpTime, _, _, _⟩ := proposed_read_walk r hQs hQ.1 hp hpk
-  have hSlots X (hX : X ∈ p.frame.tree) : X.slot ≤ k := by
-    rw [hpFrame] at hX
-    obtain ⟨Y, hY, rfl⟩ := hX
-    exact (AC.lockSlot_iff.mp hSlot).1 Y hY.1
+  have hSlots := deadline_proposer_frame_slot_le hv hQs hQ.1 hp hpk
+  obtain ⟨-, hpFrame, -, -, -, -⟩ := proposed_read_walk r hQs hQ.1 hp hpk
   have hP : WalkInput sp p true P := proposed_read_walkInput r hQs hQ.1 hp hpk
   have hDom : (AC.walk sp P p.frame p.time true).1.tallies.head?.bind Tally.walkDomain =
       some (ap, dp) := by rw [show _ = _ from hP]; exact hPd
   obtain ⟨T, hT, _, hTr, -⟩ := proposer_walk_tip_status sp P p.frame p.time
-    hFP.coherent.1 hFP.rooted.1 (by rw [hpFrame, hpTime]; exact hw) hPd
+    hFP.coherent.1 hFP.rooted.1 hP hPd
   have hAp := root_of_extends_left ⟨T, hT, hTr.symm⟩ (recorded_anchor_extends hFP.rooted.1 hDom)
   have hRawS : ∀ X ∈ castWalkSet (sp := sp) A q, X.slot ≤ k →
       q.frame.Anc (if q.frame.F ∈ p.frame.tree then q.frame.F else p.frame.F) X →
@@ -247,9 +171,25 @@ theorem deadline_split_callbacks (hv : (epbsSystem ep V).Valid r)
     · rw [hTime] at hEarly
       exact (not_lt_of_ge hStamp) hEarly
     · exact hNo C hC (hCs.trans hTime) hXC
-  obtain ⟨hFull, hEmpty⟩ := deadline_splits_of_castState hv hS hSS hnet hQ hQs hg hrs hAwake
-    hp hpk hq hh hs ht hy hz hMem hQV hCS hPd hQd hShare (fun X hX hXs _ => hViable X hX hXs)
-    hRawS hOlder
+  obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
+  have hle : evtTime r i ≤ q.time := by
+    rw [evtTime_of_getElem hQ.1.1, ht]
+    exact Int.le_add_of_nonneg_right r.1.ΔAC_pos.le
+  have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i) :=
+    fun hf => hQ.2 (r.2.point.faultyAt_mono (ht ▸ hle) hf)
+  have hSlotsQ B (hB : B ∈ q.frame.tree) : B.slot ≤ k + 1 :=
+    (cast_frame_slot_le hv hq hh B hB).trans_eq (hs.trans hQs)
+  have hUnique D (hD : D ∈ q.frame.tree) (hDs : D.slot = k + 1) : D = Q :=
+    hFQ.coherent.1 hD hMem (show (eraseBlock D).root = Q.root from
+      congrArg _ (slot_succ_tree_unique r hv hQs hQ.1 hq hh (ht.symm ▸ hQ.2) D hD hDs))
+  obtain ⟨hFull, hEmpty⟩ := deadline_splits_of_subset hP hA hPd hQd hMem hQV
+    (hTime.trans hQs.symm) hFQ.coherent hFQ.rooted.2 hFP.rooted.2 hShare
+    (fun X hX hXs _ => hViable X hX hXs) hRawS hSlotsQ hUnique
+    (fun B C hB hC hBC hd hBs => freshFull_proposalReady hv hS hSS hnet hQ.1 hQs hyi (hle.trans hz)
+      hg hrs hAwake (List.getElem?_eq_some_iff.mp hev).1
+      (((evtTime_of_getElem hev).trans het).symm ▸ hy) hAE hAO hTime hA hQd hSlotsQ hUnique hB hBs
+      hC hBC hd hQV (hFQ.rooted.2 B hB))
+    (fun _ _ hB hC hBC => proposalRead_childReady hQ.1 hQs (hpFrame ▸ hB) (hpFrame ▸ hC) hBC) hOlder
   exact ⟨fun B C hB hC hBC hPath hCQ hd hs hMaj =>
     hFull B C hB hC hBC (deadline_split_floor hFP hFQ hSlots hSub hAp hB hPath)
       hPath hCQ hd (Or.inl ⟨hs, hMaj⟩), fun B C hB hC hBC hPath hCQ hd =>

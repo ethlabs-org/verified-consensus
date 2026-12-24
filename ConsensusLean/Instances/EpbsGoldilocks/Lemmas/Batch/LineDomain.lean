@@ -146,56 +146,6 @@ theorem walkDomain_of_line (hTree : Φ.tree.Finite)
     · refine Or.inr (Or.inr (Or.inl fun B _ _ hxB => (hs ?_).elim))
       rw [hxB]
 
-/-- **The voter's walk domain holds the line after an FG reset.** The S4 domain hypothesis at an
-AC frame erased from a reachable FG store: a held descendant `W` of `b`, in the frozen domain,
-meeting (H1) `LineAboveReset` and (H2) `HighEntriesBelow` for the reset height `hz`, with the line
-of `b` in the frozen domain and the FULL status checks of the line. -/
-theorem walkDomain_of_reset {st : Goldilocks.Store sp.toParams (Header sp.n)}
-    {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) (hTree : (eraseFrame st.toFrame).tree.Finite)
-    (hRoot₀ : Set.InjOn (fun B : Beacon sp.n => B.root) st.toFrame.tree)
-    {b W : Beacon sp.n} (hb : b ∈ st.tree) (hFb : st.Anc st.F b)
-    (hW : W ∈ st.tree) (hbW : st.Anc b W) {hz : Nat}
-    (hHigh : Goldilocks.Store.Growing.LineAboveReset st hz W)
-    (hCross : Goldilocks.Store.Growing.HighEntriesBelow st hz W)
-    (hS : let Φ := eraseFrame st.toFrame
-      let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root, .pending⟩ <
-        ETime.of (Goldilocks.AC.freeze sp (sp.slot t)) ∨
-          ∃ C ∈ Φ.tree, C.slot = sp.slot t ∧ Φ.Anc B C}
-      eraseBlock W ∈ S ∧ ∀ B ∈ st.tree, st.Anc st.F B → st.Anc B b → eraseBlock B ∈ S)
-    (hFull : let Φ := eraseFrame st.toFrame
-      ∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ ⟨b.root, .pending⟩ →
-      ReadyPayload B A.holds A.sampled id ∧
-      (A.targetStamp ⟨B.root, .full⟩ < ETime.of (Goldilocks.AC.freeze sp (sp.slot t)) ∨
-        ∃ C ∈ Φ.tree, C.slot = sp.slot t ∧ Extends Φ ⟨B.root, .full⟩ ⟨C.root, .pending⟩) ∧
-      freshFullReady sp A Φ (sp.slot t) ⟨B.root, .full⟩) :
-    let Φ := eraseFrame st.toFrame
-    ∀ a d, (walk sp A Φ t false).1.tallies.head?.bind Tally.walkDomain = some (a, d) →
-      ∀ x, Extends Φ ⟨Φ.F.root, .pending⟩ x → Extends Φ x ⟨b.root, .pending⟩ → d x := by
-  intro Φ
-  obtain ⟨hWS, hLineS⟩ := hS
-  have hFt : st.F ∈ st.toFrame.tree := by
-    obtain ⟨hFm, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hr
-    exact ⟨hFm, .refl⟩
-  have hbt : b ∈ st.toFrame.tree := ⟨hb, hFb⟩
-  have hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree := by
-    rintro _ ⟨X, hX, rfl⟩ _ ⟨Y, hY, rfl⟩ he
-    rw [hRoot₀ hX hY he]
-  have hFG := Goldilocks.Store.Growing.proposal_line_mem_viableTree_of_entries_below
-    (S := {B ∈ st.toFrame.tree | eraseBlock B ∈ _}) hr hFb hW ⟨⟨hW, hFb.trans hbW⟩, hWS⟩ hbW
-    hHigh hCross
-  refine walkDomain_of_line hTree hRoot ⟨st.F, hFt, rfl⟩ (b := eraseBlock b) ⟨b, hbt, rfl⟩
-    ?_ hFull
-  intro B hB hFB hBb
-  obtain ⟨B₀, hB₀, rfl⟩ := hB
-  obtain ⟨B₁, hB₁, hB₁e, hFB₁⟩ := anc_of_anc_erase hRoot₀ hFt hFB
-  obtain ⟨b₁, hb₁, hb₁e, hBb₁⟩ := anc_of_anc_erase hRoot₀ hB₁ (hB₁e ▸ hBb)
-  have hb₁ : b₁ = b := hRoot₀ hb₁ hbt (root_of_erase hb₁e)
-  subst hb₁
-  have hBS := hLineS B₁ hB₁.1 hB₁.2 (Goldilocks.Anc.mono (fun _ h => h.1) hBb₁)
-  rw [hB₁e] at hBS
-  exact viableTree_erase hRoot₀ hFt hbt hFG ⟨B₀, hB₀, rfl⟩ hBS hFB hBb
-
 /-- Store ancestry in a bound tree raises the slot, strictly unless it is trivial. -/
 theorem slot_lt_of_store_anc {st : Goldilocks.Store sp.toParams (Header sp.n)}
     (hB : BoundTree st.tree) {X Y : Beacon sp.n} (h : st.Anc X Y) :
@@ -258,8 +208,7 @@ theorem highEntries_comparable_of_line
 /-- **(H1) and (H2) for the candidate at a voter's store** (the per-cast V2 core, `W = b`). In a
 bound reachable store whose blocks have slots at most `c ≤ b.slot + 1` and whose certificates each
 have an attestation in `G`, with the attestations in `G` above `hz` naming blocks comparable with
-`b`, and `b`'s state above `hz`, both reset obligations of `tryHead_target_extends_of_reset`
-hold. -/
+`b`, and `b`'s state above `hz`, both reset obligations of `CastReady.lineWalked_of_reset` hold. -/
 theorem lineReset_of_store
     {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) (hB : BoundTree st.tree) {c : Nat} (hc : ∀ B ∈ st.tree, B.slot ≤ c)

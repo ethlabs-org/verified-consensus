@@ -215,21 +215,6 @@ theorem no_disclosed_envelope_of_no_release_check {V : Type} [Fintype V] [Decida
   rw [min_comm, ← hcard] at hn
   exact (hcheck j hj q hq (hqs ▸ ht) hqs hqr).not_ge hn
 
-private theorem eq_of_mem_of_nodup_map {α β : Type} {xs : List α} {f : α → β}
-    (h : (xs.map f).Nodup) {x y : α} (hx : x ∈ xs) (hy : y ∈ xs) (he : f x = f y) :
-    x = y := by
-  induction xs with
-  | nil => cases hx
-  | cons a xs ih =>
-    simp only [List.map_cons, List.nodup_cons] at h
-    rcases List.mem_cons.mp hx with hx | hx <;> rcases List.mem_cons.mp hy with hy | hy
-    · exact hx.trans hy.symm
-    · have hmem : f y ∈ xs.map f := List.mem_map_of_mem hy
-      exact (h.1 ((hx.symm ▸ he) ▸ hmem)).elim
-    · have hmem : f x ∈ xs.map f := List.mem_map_of_mem hx
-      exact (h.1 ((hy.symm ▸ he) ▸ hmem)).elim
-    · exact ih h.2 hx hy
-
 private theorem mem_chain_same_bid {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} (r : (epbsSystem ep V).Run) (w : V) (i : Nat) (o : Output)
     {x y : Beacon (Fintype.card V) × Status}
@@ -247,7 +232,7 @@ private theorem mem_chain_same_bid {V : Type} [Fintype V] [DecidableEq V]
   rw [hc] at hx hy
   have hslot := (h.1 _ (hp.1 _ hx)).trans
     ((congrArg Bid.slot he).trans (h.1 _ (hp.1 _ hy)).symm)
-  exact eq_of_mem_of_nodup_map hp.2 hx hy hslot
+  exact List.inj_on_of_nodup_map hp.2 hx hy hslot
 
 /-- A debit for a bid on the canonical read must come from its own FULL or EMPTY edge,
 not from a different root sharing that bid. -/

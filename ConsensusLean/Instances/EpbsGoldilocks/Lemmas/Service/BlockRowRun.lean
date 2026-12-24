@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeWrapped
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
@@ -14,30 +15,16 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
 public section
 
-/-! # NetService block row from Healthy: assembly
+/-! # The block row: publication and acceptance at the call
 
-Plan of the block row for an honest acceptance (or own block) `B` at event `i` of `x`, read by an
-honest `y` at a call `j` past `D = max τ g + Δ` with `B` above `y`'s finalized block:
+Two steps of the block row (`served_ancestor_from`, `Lemmas/Service/RelayDeliver`) for an honest
+acceptance of `B`:
 
-1. **Publication** (`acceptance_publication`): `x` releases at event `i` a signed wrapper of
-   `B`, which nests its wrappers of every non-genesis ancestor, so its parts hold the accepted
-   item object of each ancestor.
-2. **Holding**: under Healthy the wrapper is held by `y` by `D − 1` (`held_of_healthy`), with no
-   restart of `y` after its receipt.
-3. **Acceptance at the call** (`accepted_of_blockCall`): a block call of `y` on `B` at a store
-   that holds `B`'s parent with `B` above the finalized block puts `B` in `y`'s tree, since an
-   honest store accepted `B`.
-4. **Retry** (`Lemmas/Service/Tracked`): the received item stays seen or queued; once the parent
-   is stored and its payload ready (`reader_sample_before_msg`),
-   it enters `seen` (`seen_of_tracked_ready`),
-   so its ingest made the block call of step 3. Induction on the parent, as stock
-   `block_service_psync_at` (Goldilocks Lemmas/Growing/Obligations/Network/PSync.lean:355).
-
-The assembly is `netService_block` in `Lemmas/Service/BlockService.lean`.
-
-`BlockRefused` is the refusal half of the call-store replay (`fgBeforeCall`): a logged refused
-block call is refused by the replayed store before it (`fgBeforeCall_of_refused_block` in
-`Lemmas/Healing/Reset/CallStore.lean`). -/
+* **Publication** (`acceptance_publication`): the acceptor releases at the same event a signed
+  wrapper of `B`, which carries the item object it accepted.
+* **Acceptance at the call** (`accepted_of_logged_call`): a block call of an honest node on `B`, at
+  a store whose finalized block is below `B`, puts `B` in its tree, since an honest store accepted
+  `B`. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -139,18 +126,6 @@ theorem wrapper_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid 
       have hA : AcceptAt r y k A := ⟨lt_length_of_mem_eventLog hle, le, hle, hc⟩
       exact ⟨A, accept_tree hv hA, hr, t, parts, he', ho, hp⟩
 
-/-- Every wrapper an honest node adds to its map in an event is released, as that object, at the
-same event. To be supplied by lane H2's forward-drain and release-guard invariants. -/
-def NewWrapperReleased (r : (epbsSystem ep V).Run) : Prop :=
-  ∀ x i (e : Nat × Object (Fintype.card V)), r.2.point.HonestAt x (evtTime r i) →
-    e ∈ (Reads.atCut r x (i + 1)).wrappers → e ∉ (Reads.atCut r x i).wrappers →
-    r.2.SendsAt x i (evtTime r i) ∧ e.2 ∈ r.2.releasesAt i
-
-theorem newWrapperReleased_iff (r : (epbsSystem ep V).Run) : NewWrapperReleased r ↔
-    ∀ x i (e : Nat × Object (Fintype.card V)), r.2.point.HonestAt x (evtTime r i) →
-      e ∈ (Reads.atCut r x (i + 1)).wrappers → e ∉ (Reads.atCut r x i).wrappers →
-      r.2.SendsAt x i (evtTime r i) ∧ e.2 ∈ r.2.releasesAt i := Iff.rfl
-
 /-- An accepted block's root is not stored before the event. -/
 theorem acceptAt_root_new {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
     {B : Beacon (Fintype.card V)} (hA : AcceptAt r x i B) (X : Beacon (Fintype.card V)) :
@@ -172,7 +147,7 @@ theorem acceptAt_root_new {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
 /-- **Step 1 for an acceptance: publication.** The acceptor releases at the same event its
 signed wrapper of the block, which carries the item object it accepted. -/
 theorem acceptance_publication {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    (hnw : NewWrapperReleased r) {x : V} {i : Nat} {B : Beacon (Fintype.card V)}
+    {x : V} {i : Nat} {B : Beacon (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hA : AcceptAt r x i B) :
     ∃ O : (Model.protoOf (epbsFamily ep) r.1).Object, O ∈ r.2.releasesAt i ∧
       r.2.SendsAt x i (evtTime r i) ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧
@@ -194,7 +169,7 @@ theorem acceptance_publication {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
     have hA'' : (Reads.atCut r x i).node.fg.blocks A.root = some A := hA'
     rw [hr] at hA''
     exact acceptAt_root_new hA A hA''
-  obtain ⟨hs, hrel⟩ := (newWrapperReleased_iff r).mp hnw x i _ hx hW hnew
+  obtain ⟨hs, hrel⟩ := new_wrapper_released hv x i _ hx hW hnew
   obtain ⟨A, hA1, hr, t, parts, hWe, ⟨o, ho, hio⟩, -⟩ := wrapper_atCut hv x (i + 1) _ hW
   have hA1' : (Reads.atCut r x (i + 1)).node.fg.blocks A.root = some A := hA1
   simp only at hr hWe

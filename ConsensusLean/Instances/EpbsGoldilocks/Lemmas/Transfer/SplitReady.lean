@@ -12,6 +12,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
@@ -59,11 +61,8 @@ theorem freshFullReady_of_walkInput {sp : Goldilocks.AC.ACParams} {q : Tally sp.
     (hq : q.walkDomain = some (a, d)) {x : Node} (hx : d x) :
     AC.freshFullReady sp A q.frame (sp.slot q.time) x ∨ (x.status = .full ∧
       ¬ AC.domain sp A q.frame (AC.walk sp A q.frame q.time false).2.2.dom ⟨x.root, .empty⟩) := by
-  have h1 : (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
-      some (a, d) := by rw [show _ = _ from hA]; exact hq
-  simp only [AC.walk, List.head?_cons, Option.bind_some, Option.some.injEq,
-    Prod.mk.injEq] at h1
-  obtain ⟨-, rfl⟩ := h1
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj
+    ((congrArg Tally.walkDomain (List.cons.inj hA).1).trans hq))
   obtain ⟨-, h⟩ := hx
   simp only [Bool.false_eq_true, false_or] at h
   rcases h with h | ⟨-, hf, hn⟩
@@ -118,22 +117,19 @@ private theorem env_step_stamp (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i 
     (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
     ∀ x ∈ ((epbsAC sp).step i A Φ t call).1.envelopes, x ∈ A.envelopes ∨ x.2 = t := by
   classical
-  have hE : (eraseState A).envelopes = A.envelopes := rfl
+  intro x hx
   cases call with
   | tick =>
-    intro x hx
     change x ∈ (AC.tick sp (eraseState A) (eraseFrame Φ) t i).1.envelopes at hx
     rw [tick_envelopes] at hx
     exact Or.inl hx
   | proposal =>
-    intro x hx
     change x ∈ (AC.proposal sp (eraseState A) (eraseFrame Φ) t).1.envelopes at hx
     unfold AC.proposal at hx
     dsimp only at hx
     split at hx <;> exact Or.inl hx
-  | toFG => exact fun x hx => Or.inl hx
+  | toFG => exact Or.inl hx
   | message m =>
-    intro x hx
     change x ∈ (AC.tryHead sp (AC.optimistic sp (AC.receive sp (eraseState A) t m)
       (eraseFrame Φ) t) (eraseFrame Φ) t i).1.envelopes at hx
     rw [tryHead_envelopes, optimistic_envelopes] at hx
@@ -142,15 +138,10 @@ private theorem env_step_stamp (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i 
       simp only [AC.receive] at hx
       split at hx
       · exact Or.inl hx
-      · rcases List.mem_cons.mp hx with rfl | hx
-        · exact Or.inr rfl
-        · exact Or.inl hx
-    | head _ => exact Or.inl hx
-    | ptc _ => exact Or.inl hx
+      · exact (List.mem_cons.mp hx).elim (fun h => Or.inr (h ▸ rfl)) Or.inl
     | bid _ => simp only [AC.receive] at hx; split at hx <;> exact Or.inl hx
-    | observation _ => exact Or.inl hx
+    | _ => exact Or.inl hx
   | block B =>
-    intro x hx
     change x ∈ (AC.tryHead sp (AC.optimistic sp _ (eraseFrame Φ) t) (eraseFrame Φ) t i).1.envelopes
       at hx
     rw [tryHead_envelopes, optimistic_envelopes] at hx
@@ -210,45 +201,20 @@ theorem envelope_admitted_stamp (hv : (epbsSystem ep V).Valid r) (y : V) {m : Na
       exact ⟨i, by omega, hs⟩
     obtain ⟨i, hi, hs⟩ := envelope_admitted hv y (m := m + 1) ⟨u, h⟩
     refine ⟨i, hi, hs, ?_⟩
-    cases hev : r.2.events[m]? with
-    | none =>
-      obtain ⟨h1, -⟩ := atCut_succ_other (r := r) y (i := m) (fun ev h => by simp [hev] at h)
+    by_cases hml : m < r.2.events.length
+    swap
+    · obtain ⟨h1, -⟩ := atCut_succ_other (r := r) y (i := m) fun ev he =>
+        (hml (List.getElem?_eq_some_iff.mp he).1).elim
       rw [h1] at h; exact absurd h hm
-    | some ev =>
-      have hml : m < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-      have hle : evtTime r i ≤ evtTime r m := evtTime_mono hv (by omega) hml
-      by_cases hn : ev.node = y
-      · cases ev with
-        | restart w t =>
-          have hn' : w = y := hn
-          rw [hn'] at hev
-          have he : (Reads.atCut r y (m + 1)).node.ac.envelopes =
-              (Reads.atCut r y m).node.ac.envelopes := by
-            unfold Reads.atCut
-            rw [r.2.stateBefore_succ hev]
-            simp only [Model.Run.step]
-            rw [Function.update_self]
-            rfl
-          rw [he] at h; exact absurd h hm
-        | tick w t =>
-          have hk := Family.nodeStepOn_succ_exact r hv
-            (envKept_step (Reads.atCut r y m) (evtTime r m) _) y m
-            (fun e he _ => (evtTime_of_getElem he).symm) (fun t' h' => by rw [hev] at h'; cases h')
-            ⟨fun _ h => h, fun _ h => Or.inl h⟩
-          rcases hk.2 _ h with h' | h'
-          · exact absurd h' hm
-          · exact hle.trans h'.symm.le
-        | deliver w o t =>
-          have hk := Family.nodeStepOn_succ_exact r hv
-            (envKept_step (Reads.atCut r y m) (evtTime r m) _) y m
-            (fun e he _ => (evtTime_of_getElem he).symm) (fun t' h' => by rw [hev] at h'; cases h')
-            ⟨fun _ h => h, fun _ h => Or.inl h⟩
-          rcases hk.2 _ h with h' | h'
-          · exact absurd h' hm
-          · exact hle.trans h'.symm.le
-      · obtain ⟨h1, -⟩ := atCut_succ_other (r := r) y (i := m)
-          (fun ev' h => by rw [hev] at h; cases h; exact hn)
-        rw [h1] at h; exact absurd h hm
+    by_cases hr : ∃ t, r.2.events[m]? = some (.restart y t)
+    · obtain ⟨t, ht⟩ := hr
+      rw [(Compat.atCut_succ_restart ht).2] at h
+      exact absurd h hm
+    have hk := Family.nodeStepOn_succ_exact r hv
+      (envKept_step (Reads.atCut r y m) (evtTime r m) _) y m
+      (fun e he _ => (evtTime_of_getElem he).symm) (fun t ht => hr ⟨t, ht⟩)
+      ⟨fun _ h => h, fun _ h => Or.inl h⟩
+    exact (evtTime_mono hv (by omega) hml).trans ((hk.2 _ h).resolve_left hm).symm.le
 
 /-- **The caster's own receipts are a payload sample.** An honest node `y` whose AC state at the
 cut after its event `j` holds an envelope binding `b` stamped before `T₀` and a sample of `b`'s
@@ -266,9 +232,7 @@ theorem payloadSample_of_receipts (hv : (epbsSystem ep V).Valid r)
   subst hoid
   obtain ⟨i, hi, hs, hit⟩ := envelope_admitted_stamp hv y he
   have hij : evtTime r i ≤ evtTime r j := evtTime_mono hv (by omega) hjl
-  have hcut : r.2.cutTime (j + 1) = evtTime r j := by
-    simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hjl]
-  have hav := hSS y (j + 1) (by omega) (hcut ▸ hy) _ τ ho
+  have hav := hSS y (j + 1) (by omega) hy _ τ ho
   exact ⟨E, y, i, τ, hb, hs, fun hf => hy (r.2.point.faultyAt_mono hij hf), (hit.trans hec.le),
     hav, hτ.le⟩
 
@@ -340,11 +304,8 @@ theorem proposalRead_ready_sharp (hv : (epbsSystem ep V).Valid r)
     exact hsam
   have hci : c ≤ i := by
     by_contra hn
-    have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-      (i + 1) c (by omega) hc
-    change r.2.cutTime (i + 1) ≤ r.2.cutTime c at hmono
-    have : r.2.cutTime (i + 1) = evtTime r i := by
-      simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hil]
+    have := cutTime_le hv (show i + 1 ≤ c by omega) hc
+    change evtTime r i ≤ r.2.cutTime c at this
     linarith
   have h := proposalRead_readyPayload hC hpos (readyPayload_persist hv hci hil.le hR)
   change ReadyPayload b

@@ -28,6 +28,20 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
+/-- After the drain, the slot `s` before a proposal is served: the start of slot `s - 1` is after
+`g`, and slot `s` ends its first three delays by `z`. -/
+private theorem predecessor_window {g a z : Time} {u c d s : Nat}
+    (drained : DrainedFrom r g rh a u z) (hu : u ≤ c) (hs : d = s + 1) (hc : c < s)
+    (hz : slotStart r d ≤ z) : g ≤ slotStart r (s - 1) ∧ g ≤ slotStart r s ∧
+      slotStart r s + 3 * r.1.ΔAC ≤ z := by
+  have hΔ := r.1.ΔAC_pos
+  have mono : Monotone (slotStart r) := fun _ _ h =>
+    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) hΔ.le)
+  have hg : g ≤ slotStart r (s - 1) := (gst_le_of_drained drained).trans (mono (by omega))
+  refine ⟨hg, hg.trans (mono (Nat.sub_le _ _)), ?_⟩
+  simp only [hs, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one] at hz ⊢
+  linarith only [hz, hΔ]
+
 open Goldilocks Family in
 /-- **Proposal walk line from next-slot ballots.** Let `D` be an honest proposal of slot
 `s + 1` and `C` an earlier honest proposal with `u ≤ C.slot < s`, in the drained window
@@ -54,42 +68,26 @@ theorem proposal_walk_line_of_next_ballots {g a z : Time} {u j s : Nat}
   let y := r.2.key D.proposer
   have hv := healthy.clean.1
   have : Nonempty V := ⟨y⟩
-  have hΔ := r.1.ΔAC_pos
-  have mono : Monotone (slotStart r) := fun _ _ h =>
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) hΔ.le)
-  have hg₀ : g ≤ slotStart r (s - 1) := (gst_le_of_drained drained).trans (mono (by omega))
-  have hg : g ≤ slotStart r s := hg₀.trans (mono (Nat.sub_le _ _))
-  have hdeadline : slotStart r s + 3 * r.1.ΔAC ≤ z := by
-    have hstart : slotStart r D.slot = slotStart r s + 4 * r.1.ΔAC := by
-      rw [hs, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one, slotStart]
-    linarith only [hz, hstart, hΔ]
-  have hsy : slotStart r s ≤ r.2.horizon :=
-    (mono (show s ≤ D.slot by omega)).trans (hz.trans drained.le_horizon)
-  have hfg : L.node.fg = (Reads.atCut r y j).node.fg := by
-    change (proposalRead ep r j y (slotStart r D.slot)).node.fg = _
-    rw [hs]
-    exact proposalRead_fg_eq_atCut r y j s
+  obtain ⟨hg₀, hg, hdeadline⟩ := predecessor_window drained hu hs hCs hz
+  have hfg : L.node.fg = (Reads.atCut r y j).node.fg :=
+    proposalRead_fg_of_pos r y j (proposed_slot_pos proposed.1)
   have half : CommitteeHonestHalf r s := committeeHonestHalf_of_healthy_gst hv healthy.healthy hg
   have emits := honest_seat_casts hv drained.le_horizon healthy.healthy.awake s (by omega) hg₀
     hdeadline
-  have bad := committeeHonestHalf_iff.mp half s le_rfl hsy
   let seats := r.2.sel (.c1 s)
-  let honest := fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
-  let H := seats.filter honest
-  have size := hv.selValid (.c1 s)
-  change seats.card = min ep.headSeats (Fintype.card V) at size
-  have hcard := Finset.card_filter_add_card_filter_not (s := seats) honest
-  have majority : seats.card < 2 * H.card := by
-    change 2 * (seats.filter fun k => ¬ honest k).card < min (Fintype.card V) ep.headSeats at bad
-    rw [Nat.min_comm, ← size] at bad
-    change seats.card < 2 * (seats.filter honest).card
-    omega
-  have casts : ∀ k ∈ H, honest k ∧ ∃ b i, b.signer = k ∧ b.slot = s ∧ EmittedAt r b i ∧
-      RunExtends r ⟨C.root, .pending⟩ b.target := by
+  let H := seats.filter fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
+  have size : seats.card = (params L).committeeSize := Compat.headCommittee_card hv s
+  have hFault : 2 * (seats \ H).card < seats.card := by
+    have h := committeeHonestHalf_iff.mp half s le_rfl
+      (by linarith only [hdeadline, drained.le_horizon, r.1.ΔAC_pos,
+        (show slotStart r s = 4 * r.1.ΔAC * s from rfl)])
+    rwa [Finset.filter_not, ← Compat.headCommittee_card hv s] at h
+  have casts : ∀ k ∈ H, r.2.point.HonestAt (r.2.key k) r.2.horizon ∧ ∃ b i, b.signer = k ∧
+      b.slot = s ∧ EmittedAt r b i ∧ RunExtends r ⟨C.root, .pending⟩ b.target := by
     intro k hk
     obtain ⟨hseat, hh⟩ := Finset.mem_filter.mp hk
-    obtain ⟨b, i, hb, hkey, bs⟩ := emits k hseat hh
-    exact ⟨hh, b, i, hkey, bs, hb, next b i hb (hkey.symm ▸ hh) (hkey.symm ▸ hseat) bs⟩
+    obtain ⟨b, i, hb, rfl, bs⟩ := emits k hseat hh
+    exact ⟨hh, b, i, rfl, bs, hb, next b i hb hh hseat bs⟩
   have votes := proposal_votes_of_emitted_casts healthy.clean drained proposed hs hg hz hcall H
     hfg viable casts
   let Φ := eraseFrame raw
@@ -107,9 +105,11 @@ theorem proposal_walk_line_of_next_ballots {g a z : Time} {u j s : Nat}
     rw [hΦ]
     exact hF _ ⟨eraseBlock C, hΦ ▸ ⟨C, viable.1, rfl⟩, rfl⟩
   have hmajority : sp.committeeSize ≤ 2 * H.card := by
-    change min (Fintype.card V) ep.headSeats ≤ 2 * H.card
-    rw [Nat.min_comm, ← size]
-    exact majority.le
+    have h : (seats \ H).card + H.card = seats.card := by
+      have h := Finset.card_sdiff_add_card_inter seats H
+      rwa [Finset.inter_eq_right.mpr (Finset.filter_subset _ _)] at h
+    rw [show sp.committeeSize = seats.card from size.symm]
+    omega
   have hslot : sp.slot t = s + 1 := by
     change (params L).slot (slotStart r D.slot) = s + 1
     rw [hs]
@@ -124,14 +124,9 @@ theorem proposal_walk_line_of_next_ballots {g a z : Time} {u j s : Nat}
       change sp.slot t - 1 ≤ l.slot at hls
       rw [hslot, Nat.add_sub_cancel] at hls
       exact recent l hl hls)
-  have hraw : raw.tree ⊆ HonestBlocks r := by
-    have hj := (List.getElem?_eq_some_iff.mp proposed.1.1).1
-    have hDtime := proposed_evtTime proposed.1
-    intro X hX
-    refine store_subset_honestBlocks hv hj.le (fun hf => proposed.2 ?_) (hfg ▸ hX.1)
-    apply r.2.point.faultyAt_mono _ hf
-    exact (cutTime_le hv (Nat.le_succ j) hj).trans
-      (hDtime.symm ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le)
+  have cut := proposed.cut_honest hv
+  have hraw : raw.tree ⊆ HonestBlocks r := fun X hX =>
+    store_subset_honestBlocks hv cut.1 cut.2 (hfg ▸ hX.1)
   have hpart : (AC.views sp A Φ t true).participants ⊆ seats := by
     rw [show AC.views sp A Φ t true = _ from proposal_views_eq (r := r) (j := j) hs]
     exact proposal_participants_seated hv proposed.1
@@ -141,12 +136,6 @@ theorem proposal_walk_line_of_next_ballots {g a z : Time} {u j s : Nat}
     obtain ⟨hB, hFB, W, hW, hv', hBW⟩ := viable
     exact ⟨⟨C, hB, rfl⟩, anc_erase hFB, eraseBlock W, ⟨W, hW, rfl⟩, ⟨W, hv', rfl⟩,
       anc_erase hBW⟩
-  have hFault : 2 * (seats \ H).card < seats.card := by
-    have hdiff : (seats \ H).card + H.card = seats.card := by
-      have h := Finset.card_sdiff_add_card_inter seats H
-      rwa [Finset.inter_eq_right.mpr (Finset.filter_subset _ _)] at h
-    clear_value H seats
-    omega
   obtain ⟨hw, he⟩ := proposer_walk_extends_sampled_viable_carrier (Φ := Φ)
     (hΦ.symm ▸ htree) (hΦ.symm ▸ hR) (hΦ.symm ▸ hFm) hV hBs (hΦ.symm ▸ hF)
     (sampled_full_prefix_of_proposal (B := C) hv proposed.1 hfg) seats H
@@ -198,43 +187,19 @@ theorem finalParentLine_of_lines {g a z : Time}
     fun u i j C D healthy drained hC hD hu hgap hclose hz p e he hc => ?_
   obtain ⟨next, high, lines⟩ := inputs u i j C D healthy drained hC hD hu hgap hclose hz
   refine ⟨next, ?_⟩
-  classical
-  let s := D.slot - 1
-  have hs : D.slot = s + 1 := by omega
+  have hs : D.slot = (D.slot - 1) + 1 := by omega
   have hv := healthy.clean.1
   have : Nonempty V := ⟨r.2.key D.proposer⟩
-  have hΔ := r.1.ΔAC_pos
-  have mono : Monotone (slotStart r) := fun _ _ h =>
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) hΔ.le)
-  have hg₀ : g ≤ slotStart r (s - 1) := (gst_le_of_drained drained).trans (mono (by omega))
-  have hg : g ≤ slotStart r s := hg₀.trans (mono (Nat.sub_le _ _))
-  have hdeadline : slotStart r s + 3 * r.1.ΔAC ≤ z := by
-    have hstart : slotStart r D.slot = slotStart r s + 4 * r.1.ΔAC := by
-      rw [hs, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one, slotStart]
-    linarith only [hz, hstart, hΔ]
-  have hsy : slotStart r s ≤ r.2.horizon :=
-    (mono (show s ≤ D.slot by omega)).trans (hz.trans drained.le_horizon)
-  have half : CommitteeHonestHalf r s := committeeHonestHalf_of_healthy_gst hv healthy.healthy hg
-  have bad := committeeHonestHalf_iff.mp half s le_rfl hsy
-  have emits := honest_seat_casts hv drained.le_horizon healthy.healthy.awake s (by omega) hg₀
-    hdeadline
-  -- some seat of committee `s` is honest at the horizon
-  obtain ⟨k, hk⟩ : ((r.2.sel (.c1 s)).filter
-      fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon).Nonempty := by
-    rw [← Finset.card_pos]
-    have size := hv.selValid (.c1 s)
-    change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at size
-    have hcard := Finset.card_filter_add_card_filter_not (s := r.2.sel (.c1 s))
-      fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
-    change 2 * ((r.2.sel (.c1 s)).filter fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card
-      < min (Fintype.card V) ep.headSeats at bad
-    rw [Nat.min_comm] at bad
-    omega
-  obtain ⟨hseat, hh⟩ := Finset.mem_filter.mp hk
-  obtain ⟨b, ib, hb, hkey, hbs⟩ := emits k hseat hh
+  obtain ⟨hg₀, hg, hdeadline⟩ := predecessor_window drained hu hs (by omega) hz
+  obtain ⟨k, hseat, hh⟩ := exists_honest_seat hv (committeeHonestHalf_of_healthy_gst hv
+    healthy.healthy hg) le_rfl (by linarith only [hdeadline, drained.le_horizon, r.1.ΔAC_pos,
+      (show slotStart r (D.slot - 1) = 4 * r.1.ΔAC * (D.slot - 1 : Nat) from rfl)])
+    (Fintype.card_pos_iff.mpr this)
+  obtain ⟨b, ib, hb, rfl, hbs⟩ := honest_seat_casts hv drained.le_horizon healthy.healthy.awake
+    (D.slot - 1) (by omega) hg₀ hdeadline k hseat hh
   have held := honestProposal_mem_honestBlocks hv healthy.clean.2 hC (proposed_slot_pos hC.1)
   exact final_seed_viable_or_below_floor_of_lines healthy drained held high hD hs hg hz hb hbs
-    (next b ib hb (hkey.symm ▸ hh) (hkey.symm ▸ hseat) hbs) lines he
+    (next b ib hb hh hseat hbs) lines he
 
 end Consensus.EpbsGoldilocks
 

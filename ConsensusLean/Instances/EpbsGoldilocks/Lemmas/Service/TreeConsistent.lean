@@ -35,30 +35,6 @@ theorem treeConsistent_iff (L : Local ep p) : TreeConsistent L ↔
     ∀ ρ X, L.node.fg.blocks ρ = some X → ∀ π, X.parent = some π →
       ∃ P, L.node.fg.blocks π = some P ∧ ConsistentWith X P := Iff.rfl
 
-theorem TreeConsistent.of_blocks {L U : Local ep p} (h : TreeConsistent L)
-    (hb : ∀ ρ, U.node.fg.blocks ρ = L.node.fg.blocks ρ) : TreeConsistent U := by
-  intro ρ X hX π hπ
-  obtain ⟨P, hP, hc⟩ := h ρ X ((hb ρ).symm.trans hX) π hπ
-  exact ⟨P, (hb π).trans hP, hc⟩
-
-theorem onBlock_blocks_apply {P : Goldilocks.Params} {ACP : Type}
-    {st st' : Goldilocks.Store P ACP} {B : Goldilocks.NodeBlock P ACP}
-    (h : st.onBlock B = some st') (ρ : Nat) :
-    st'.blocks ρ = if ρ = B.root then some B else st.blocks ρ := by
-  obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some h
-  let ins : Goldilocks.Store P ACP := { st with
-    blocks := Function.update st.blocks B.root (some B),
-    σ := Function.update st.σ B.root σ' }
-  obtain ⟨atts, he⟩ := Goldilocks.Store.addAtts_eq (ins.updateFinality σ') B.fgPayload
-  change ((ins.updateFinality σ').addAtts B.fgPayload).blocks ρ = _
-  rw [he]
-  change (ins.updateFinality σ').blocks ρ = _
-  rw [(Goldilocks.Store.updateFinality_spec ins σ').1]
-  change Function.update st.blocks B.root (some B) ρ = _
-  by_cases hρ : ρ = B.root
-  · subst hρ; simp
-  · simp [hρ]
-
 /-- Every step of the node keeps `TreeConsistent`: an admitted block's parent is stored, and its
 payload is consistent with it. -/
 private theorem treeConsistent_inv {hn : 0 < p.n} (k : Fin p.n) : NodeInv (ep := ep) (hn := hn) k

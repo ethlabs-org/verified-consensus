@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.HonestBallots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
@@ -39,7 +40,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ProposerWalk
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SampleTiming
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitDomain
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Laws
@@ -53,6 +56,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Refined ancestry transport and pre-retreat walk replay -/
 
@@ -150,140 +154,6 @@ theorem walk_eq_pending_of_reaches {sp : Goldilocks.AC.ACParams} {A : State sp.n
   subst C
   exact (Node.mk.injEq ..).mpr ⟨hCx.symm, hPending hs.ge⟩
 
-private theorem headWalk_reaches_best {n : Nat} {Φ : Frame n} (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {a : Node} {s : Nat}
-    {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
-    {held : Envelope n → Prop} {Q : Beacon n} (hQ : Q ∈ Φ.tree)
-    {checkpoint : Node} (hCheckpoint : Extends Φ checkpoint ⟨Q.root, .pending⟩)
-    (hStep : ∀ B C st, B ∈ Φ.tree → C ∈ Φ.tree → ChildBinds B C st →
-      Extends Φ a ⟨B.root, st⟩ →
-      Extends Φ checkpoint ⟨B.root, st⟩ →
-      Extends Φ ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
-      let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
-      let gate (D : Beacon n) := B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D
-      (a ≠ ⟨B.root, st⟩ → chooseStatus Φ a s B V (P B) dom held id V = st) ∧
-      (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
-      ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root))
-    (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree)
-    (hPrefix : Extends Φ a ⟨B.root, i⟩)
-    (hpath : Extends Φ ⟨B.root, i⟩ ⟨Q.root, .pending⟩)
-    (hfuel : Confirmation.rank Φ ⟨Q.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2*fuel)
-    (hReach : Extends Φ checkpoint (headWalk Φ a s V P V dom held id fuel B i)) :
-    Extends Φ ⟨Q.root, .pending⟩ (headWalk Φ a s V P V dom held id fuel B i) := by
-  classical
-  induction fuel generalizing B i with
-  | zero =>
-    have he : (⟨B.root, i⟩ : Node) = ⟨Q.root, .pending⟩ := by
-      by_contra hn
-      have := rank_lt_of_extends hTree hRoot hpath hn
-      omega
-    rw [← he]
-    exact headWalk_extends a s V V P dom held 0 B i hB
-  | succ k ih =>
-    by_cases hr : Q.root = B.root
-    · have he : (⟨B.root, i⟩ : Node) = ⟨Q.root, .pending⟩ := by
-        by_cases hi : i = .pending
-        · exact (Node.mk.injEq ..).mpr ⟨hr.symm, hi⟩
-        · exact extends_antisymm hTree hRoot hpath
-            (.single ⟨Q, hQ, rfl, Or.inl ⟨rfl, hr.symm, hi⟩⟩)
-      rw [← he]
-      exact headWalk_extends a s V V P dom held _ B i hB
-    obtain ⟨st, C, hC, hbind, hist, hCQ⟩ := extends_child hRoot hB hpath hr
-    have hBi : Extends Φ ⟨B.root, i⟩ ⟨B.root, st⟩ :=
-      split_extends hB _ _ (fun h => hist.resolve_left h |>.symm)
-    have hBC : Extends Φ ⟨B.root, st⟩ ⟨C.root, .pending⟩ :=
-      .single ⟨B, hB, rfl, Or.inr ⟨rfl, C, hC, rfl, hbind⟩⟩
-    have next := ih C .pending hC (hPrefix.trans (hBi.trans hBC)) hCQ (by
-      have hne : (⟨B.root, st⟩ : Node) ≠ ⟨C.root, .pending⟩ := by
-        intro h
-        rw [((Node.mk.injEq ..).mp h).2] at hbind
-        exact hbind.2.2
-      have h₁ := rank_lt_of_extends hTree hRoot hBC hne
-      have h₂ : Confirmation.rank Φ ⟨B.root, i⟩ ≤ Confirmation.rank Φ ⟨B.root, st⟩ := by
-        by_cases h : (⟨B.root, i⟩ : Node) = ⟨B.root, st⟩
-        · rw [h]
-        · exact (rank_lt_of_extends hTree hRoot hBi h).le
-      have h₃ := rank_pending_even (Φ := Φ) Q
-      have h₄ := rank_pending_even (Φ := Φ) C
-      omega)
-    by_cases hReplay : Extends Φ checkpoint ⟨B.root, st⟩
-    swap
-    -- Before the checkpoint, the actual walk must take its binding child.
-    · have hCr : Extends Φ ⟨C.root, .pending⟩ checkpoint := by
-        have hBr := (extends_total hRoot hCheckpoint (hBC.trans hCQ)).resolve_left hReplay
-        rcases hBr.cases_head with he | ⟨x, ⟨D, hD, hDr, hs | ⟨hx, E, hE, hEr, hDE⟩⟩, hxr⟩
-        · exact (hReplay (he ▸ .refl)).elim
-        · have hb := hbind.2.2
-          have hp : st = .pending := hs.1
-          rw [hp] at hb
-          exact hb.elim
-        · obtain rfl := hRoot hD hB hDr
-          have he : x = ⟨E.root, .pending⟩ := (Node.mk.injEq ..).mpr ⟨hEr.symm, hx⟩
-          subst x
-          obtain rfl := child_unique hRoot hB hE hC hDE hbind (hxr.trans hCheckpoint) hCQ
-          exact hxr
-      revert hReach
-      rw [headWalk]
-      dsimp only
-      generalize (if i = .pending then chooseStatus Φ a s B V (P B) dom held id V else i) = actual
-      split
-      · rename_i h
-        intro hReach
-        have hE := h.choose_spec.1
-        have hEt := headWalk_extends a s V V P dom held k h.choose .pending hE.1
-        obtain he := child_unique hRoot hB hE.1 hC hE.2.2.1 hbind hEt (hCr.trans hReach)
-        rw [he] at hReach ⊢
-        exact next hReach
-      · intro hReach
-        obtain ⟨D, hD, hDr, hCD⟩ := slot_le_of_extends hRoot (hCr.trans hReach) hC rfl
-        exact (hbind.2.1.not_ge ((hRoot hD hB hDr) ▸ hCD)).elim
-    obtain ⟨hStatus, ⟨hDom, hGate⟩, hBest⟩ :=
-      hStep B C st hB hC hbind (hPrefix.trans hBi) hReplay hCQ
-    have hst : (if i = .pending then chooseStatus Φ a s B V (P B) dom held id V else i) = st := by
-      rcases hist with hi | hi
-      · rw [ite_eq_left hi]
-        apply hStatus
-        intro he
-        have hI := extends_antisymm hTree hRoot hBi (he ▸ hPrefix)
-        have hb := hbind.2.2
-        rw [← ((Node.mk.injEq ..).mp hI).2, hi] at hb
-        exact hb
-      · have hn : i ≠ .pending := by
-          intro hp
-          rw [← hi, hp] at hbind
-          exact hbind.2.2
-        rw [ite_eq_right hn, hi]
-    let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
-    let eligible (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
-      (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
-    have hCe : eligible C := ⟨hC, hDom, hbind, hGate⟩
-    have hex : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
-        (score D = score X ∧ X.root ≤ D.root) :=
-      ⟨C, hCe, fun D hD => hBest D hD.1 hD.2.2.1 hD.2.1 hD.2.2.2⟩
-    revert hReach
-    rw [headWalk]
-    simp only [hst]
-    let tail := if h : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
-        (score D = score X ∧ X.root ≤ D.root) then
-      headWalk Φ a s V P V dom held id k h.choose .pending else ⟨B.root, st⟩
-    change Extends Φ checkpoint tail → Extends Φ ⟨Q.root, .pending⟩ tail
-    dsimp only [tail]
-    rw [dite_eq_left hex]
-    have hXe := hex.choose_spec.1
-    have hCX : score hex.choose < score C ∨
-        (score hex.choose = score C ∧ C.root ≤ hex.choose.root) :=
-      hBest _ hXe.1 hXe.2.2.1 hXe.2.1 hXe.2.2.2
-    have hXC : hex.choose = C := by
-      rcases hex.choose_spec.2 C hCe with hlt | ⟨heq, hle⟩ <;>
-        rcases hCX with hh | ⟨hh, hroot⟩
-      · exact (lt_asymm hlt hh).elim
-      · exact (hlt.ne hh.symm).elim
-      · exact (hh.ne heq.symm).elim
-      · exact hRoot hXe.1 hC (le_antisymm hle hroot)
-    rw [hXC]
-    exact next
-
 theorem walk_eq_pending_of_checkpoint {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {t : Time} (hTree : Φ.tree.Finite)
     (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) (hF : Φ.F ∈ Φ.tree)
@@ -319,7 +189,8 @@ theorem walk_eq_pending_of_checkpoint {sp : Goldilocks.AC.ACParams} {A : State s
   generalize AC.unlock sp A Φ t _ _ = U at ha hc hr hstep ⊢
   rw [← hs] at hr hstep ⊢
   have ⟨hB, hBa⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (h := AC.anchor_root (A := U) (t := t) hF)
-  refine headWalk_reaches_best hTree hRoot hQ hc hstep _ _ _ hB ?_ ?_ ?_ hr
+  refine headWalk_reaches_of_steps hTree hRoot hQ hc
+    (fun _ => headWalk_extends _ _ _ _ _ _ _ _ _ _ hQ) hstep _ _ _ hB ?_ ?_ ?_ hr
   · rw [hBa]
   · rw [hBa]; exact ha
   · have hc : {B ∈ Φ.tree | Extends Φ ⟨B.root, .pending⟩ ⟨Q.root, .pending⟩}.ncard ≤ Φ.tree.ncard :=
@@ -375,8 +246,8 @@ theorem freshFullReady_of_uniqueProposal_line {sp : Goldilocks.AC.ACParams} {A :
   obtain rfl := hRoot hQ.1 hC hCQ'
   exact Or.inl ⟨Q, hQ, hBC⟩
 
-/-- A frozen viable witness and local FULL readiness put the proposal line in the
-recorded domain of the same cast input. -/
+/-- A viable current proposal and local FULL readiness put the proposal line in the recorded domain
+of the same cast input. -/
 theorem cast_domain_of_proposal_line {sp : Goldilocks.AC.ACParams} {q : Tally sp.n}
     {A : State sp.n} (hA : WalkInput sp q false A) {aq dq} (hd : q.walkDomain = some (aq, dq))
     (hTree : q.frame.tree.Finite) (hRoot : Set.InjOn Goldilocks.Block.root q.frame.tree)
@@ -384,17 +255,14 @@ theorem cast_domain_of_proposal_line {sp : Goldilocks.AC.ACParams} {q : Tally sp
     (hQ : AC.uniqueProposal sp A q.frame (sp.slot q.time) Q)
     (hReady : ∀ B ∈ q.frame.tree, Extends q.frame ⟨B.root, .full⟩ ⟨Q.root, .pending⟩ →
       ReadyPayload B A.holds A.sampled id)
-    (hViable : ∃ W ∈ q.frame.viableHeads, W ∈ q.frame.tree ∧ q.frame.Anc Q W ∧
-      (A.targetStamp ⟨W.root, .pending⟩ < Goldilocks.AC.ETime.of
-        (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
-        ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ q.frame.Anc W C)) :
+    (hViable : Q ∈ q.frame.viableHeads) :
     ∀ x, Extends q.frame ⟨q.frame.F.root, .pending⟩ x →
       Extends q.frame x ⟨Q.root, .pending⟩ → dq x := by
-  obtain ⟨W, hWV, hW, hQW, hStamp⟩ := hViable
   refine AC.walkDomain_of_line (A := A) (t := q.time) (b := Q) hTree hRoot hF hQ.1 ?_ ?_ aq dq ?_
   · intro B hB hFB hBQ
     exact Goldilocks.Frame.mem_viableTree_iff.mpr
-      ⟨⟨hB, Or.inr ⟨Q, hQ.1, hQ.2.1, hBQ⟩⟩, hFB, W, ⟨hW, hStamp⟩, hWV, hBQ.trans hQW⟩
+      ⟨⟨hB, Or.inr ⟨Q, hQ.1, hQ.2.1, hBQ⟩⟩, hFB,
+        Q, ⟨hQ.1, Or.inr ⟨Q, hQ.1, hQ.2.1, .refl⟩⟩, hViable, hBQ⟩
   · intro B hB hPath
     exact ⟨hReady B hB hPath, Or.inr ⟨Q, hQ.1, hQ.2.1, hPath⟩,
       freshFullReady_of_uniqueProposal_line hRoot hB hQ hPath⟩
@@ -520,24 +388,18 @@ theorem proposal_accepted_before_deadline {V : Type} [Fintype V] [DecidableEq V]
     intro hf
     apply hQ.2
     exact r.2.point.faultyAt_mono (hstart ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le) hf
-  have hdeadline (a : Nat) : deadline r y a (max (evtTime r i) g) r.1.ΔAC =
+  have hdeadline (a : Nat) : deadline r y a (max (evtTime r i) g) r.1.ΔAC ≤
       slotStart r Q.slot + r.1.ΔAC := by
     rw [hstart, max_eq_left ((le_max_left g 0).trans hg)]
-    unfold deadline
-    cases hlast : lastRestart r y a with
-    | none => rfl
-    | some w =>
-      unfold lastRestart at hlast
-      obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp hlast
-      have hjr := (List.mem_filter.mp (List.mem_of_getLast? hj)).2
-      obtain ⟨u, hu⟩ := Family.restart_event hr.clean.1 (of_decide_eq_true hjr)
-      have htime : evtTime r j = u := by simp only [evtTime, Run.cutTime, hu, Event.time]
-      have huG := restart_event_le_gst_of_healthy hr.clean.1 hr.healthy (List.mem_of_getElem? hu)
-      have hjt : evtTime r j ≤ slotStart r Q.slot := htime.symm ▸ (huG.trans hg)
-      simp only [Option.elim_some, max_eq_left hjt]
+    simpa only [max_self] using Family.deadline_le (r := r) (y := y) (k := a) (δ := r.1.ΔAC)
+      (τ := slotStart r Q.slot) (S := slotStart r Q.slot) fun j _ hj => by
+        obtain ⟨u, hu⟩ := Family.restart_event hr.clean.1 hj
+        rw [evtTime_of_getElem hu]
+        exact (restart_event_le_gst_of_healthy hr.clean.1 hr.healthy
+          (List.mem_of_getElem? hu)).trans hg
   obtain ⟨a, hak, hA, hat⟩ := hnet.block _ i Q hhonest hLocal y k hy hc hz
-    (by rw [hdeadline k]; exact ht) ha
-  exact ⟨a, hak, hA, (hdeadline a) ▸ hat⟩
+    ((hdeadline k).trans ht) ha
+  exact ⟨a, hak, hA, hat.trans_le (hdeadline a)⟩
 
 /-- No beacon in the actual frame of an emitted HEAD is from a later slot. The frame
 blocks survive at the post-event cut, whose store contains no later-slot block. -/
@@ -546,35 +408,10 @@ theorem cast_frame_slot_le {V : Type} [Fintype V] [DecidableEq V]
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
     {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) :
     ∀ B ∈ q.frame.tree, B.slot ≤ h.slot := by
-  obtain ⟨e, he, ht⟩ := cast_event r hv hq hh
-  obtain ⟨_, _, hs, hd, _⟩ := walkInput_of_head_cast r hv hq hh
-  let sp := Family.params (Reads.atCut r y j)
-  change h.slot = sp.slot q.time at hs
-  change q.time ≤ sp.ts (sp.slot q.time) + sp.Δ at hd
-  have hnext : q.time < 4 * r.1.ΔAC * (h.slot + 1 : Nat) := by
-    rw [← hs] at hd
-    change q.time ≤ 4 * r.1.ΔAC * (h.slot : Int) + r.1.ΔAC at hd
-    have hΔ : (0 : Int) < r.1.ΔAC := r.1.ΔAC_pos
-    push_cast
-    rw [Int.mul_add, Int.mul_one]
-    exact hd.trans_lt (Int.add_lt_add_left (by omega) _)
-  have hj : j + 1 ≤ r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hjTime : r.2.cutTime (j + 1) = q.time := by simpa only [Run.cutTime, he] using ht
-  have hb := Family.lockSlot_atCut r hv y hj h.slot fun k hk e' he' _ _ => by
-    have hkTime : r.2.cutTime (k + 1) = e'.time := by simp only [Run.cutTime, he']
-    have hle := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-      (k + 1) (j + 1) (by omega) hj
-    change r.2.cutTime (k + 1) ≤ r.2.cutTime (j + 1) at hle
-    rw [hkTime, hjTime] at hle
-    exact hle.trans_lt hnext
-  have hb' := (AC.lockSlot_iff.mp hb).1
-  have hc := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y (j + 1))).2.1
-  intro B hB
-  obtain ⟨u, hu | hu⟩ := cast_frame_blocks r hv hq hh B hB
-  · obtain ⟨D, hD, rfl⟩ := hc B u hu
-    exact hb' D hD
-  · obtain ⟨D, hD, hDB⟩ := hc (eraseBlock B) u hu
-    exact (congrArg Goldilocks.Block.slot hDB) ▸ hb' D hD
+  obtain ⟨st, -, -, hf, -, hsub, -⟩ := Family.castStore_in_cut hq hh
+  rw [hf]
+  rintro _ ⟨B, hB, rfl⟩
+  exact castCut_slot_le hv hq hh B (hsub hB.1)
 
 /-- A signed proposal of the honest proposer's slot in an honest voter's view has the
 same content as the proposal released at the duty, even if it is still pending. -/
@@ -709,6 +546,18 @@ theorem headWalk_tip_has_no_eligible_child {n : Nat} {Φ : Frame n} (hTree : Φ.
       · exact Or.inl (hLt.trans_eq hEq.symm)
       · exact Or.inr ⟨hTie.trans hEq.symm, hMin F (Finset.mem_filter.mpr ⟨(hS F).mpr hF, hTie⟩)⟩
 
+/-- The recorded proposer walk is a head walk from a block of its frame, its anchor's beacon. -/
+private theorem proposer_walk_head {sp : Goldilocks.AC.ACParams} {p : Tally sp.n} {P : State sp.n}
+    (hP : WalkInput sp p true P) {a d} (hd : p.walkDomain = some (a, d))
+    (hF : p.frame.F ∈ p.frame.tree) :
+    ∃ X ∈ p.frame.tree, X.root = a.root ∧
+      (AC.walk sp P p.frame p.time true).2.1 = headWalk p.frame a (sp.slot p.time) p.heads
+        (AC.splitCount sp P p.frame (sp.slot p.time) true) p.heads d P.holds id
+        p.frame.tree.ncard X a.status := by
+  obtain ⟨-, ha, -, hw⟩ := proposer_walk_head_eq hP hd
+  obtain ⟨hX, hXr⟩ := AC.beacon_spec (sp := sp) (Φ := p.frame) (x := a) (ha ▸ AC.anchor_root hF)
+  exact ⟨_, hX, hXr, hw⟩
+
 /-- An eligible older child cannot be reflected into the domain of a proposer that
 stopped at its binding parent, with unchanged previous-slot scores and a reflected waiver. -/
 theorem old_child_gate_false_of_proposer_tip {sp : Goldilocks.AC.ACParams}
@@ -725,27 +574,10 @@ theorem old_child_gate_false_of_proposer_tip {sp : Goldilocks.AC.ACParams}
       p.heads.score (Extends p.frame ⟨C.root, .pending⟩) true) :
     ¬ (B ∉ Ψ.viableHeads ∨ C.slot = s ∨
       V.participants.card < 2 * V.score (Extends Ψ ⟨C.root, .pending⟩) true) := by
-  classical
-  unfold WalkInput at hP
-  have hT := (List.cons.inj hP).1
-  have hD := congrArg Tally.walkDomain hT
-  have hHeads := congrArg Tally.heads hT
-  unfold AC.walk at hTip hBind
-  dsimp only at hTip hBind
-  change some _ = p.walkDomain at hD
-  rw [hd] at hD
-  obtain ⟨ha, hdom⟩ := Prod.mk.inj (Option.some.inj hD)
-  beta_reduce at hdom
-  rw [ha] at hdom
-  change AC.views sp P p.frame p.time true = p.heads at hHeads
-  rw [ha, hdom, hHeads] at hTip hBind
-  simp only [Bool.false_eq_true, ite_false] at hTip hBind
-  have ⟨hStart, _⟩ := AC.beacon_spec (sp := sp) (Φ := p.frame) (h := AC.anchor_root (A :=
-    AC.unlock sp P p.frame p.time (AC.views sp P p.frame p.time true)) (t := p.time) hF)
-  have hStart' : AC.beacon sp p.frame a ∈ p.frame.tree := ha ▸ hStart
-  have hf : {D ∈ p.frame.tree | (AC.beacon sp p.frame a).slot ≤ D.slot}.ncard ≤
-      p.frame.tree.ncard := Set.ncard_le_ncard Set.inter_subset_left hTree
-  have hStop := headWalk_tip_has_no_eligible_child hTree hRoot hStart' hf hB hC hTip hBind hDom
+  obtain ⟨X, hX, -, hw⟩ := proposer_walk_head hP hd hF
+  rw [hw] at hTip hBind
+  have hStop := headWalk_tip_has_no_eligible_child hTree hRoot hX
+    (Set.ncard_le_ncard Set.inter_subset_left hTree) hB hC hTip hBind hDom
   rintro (hn | hs | hMajority)
   · exact hStop (Or.inl (hn ∘ hBv))
   · exact hCs.ne hs
@@ -950,20 +782,19 @@ theorem cast_heads_carrier_of_honestProposal {V : Type} [Fintype V] [DecidableEq
   have hDeadline : q.time ≤ slotStart r Q.slot + r.1.ΔAC := by rw [← hslot, hhs] at hd; exact hd
   have hHon : r.2.point.HonestAt (r.2.key Q.proposer) q.time :=
     fun hf => hQ.2 (r.2.point.faultyAt_mono hDeadline hf)
-  have hUnique D (hD : D ∈ q.frame.tree) (hDs : D.slot = s + 1) : D = Q := by
-    have heq := slot_succ_tree_unique r hv hs hQ.1 hq hh hHon D hD hDs
-    have hr : (eraseBlock D).root = Q.root := congrArg Goldilocks.Block.root heq
-    exact hRoot hD hMem hr
+  have hUnique D (hD : D ∈ q.frame.tree) (hDs : D.slot = s + 1) : D = Q :=
+    hRoot hD hMem (show (eraseBlock D).root = Q.root from
+      congrArg _ (slot_succ_tree_unique r hv hs hQ.1 hq hh hHon D hD hDs))
   have hScreen := uniqueProposal_of_castReceipts hv hQ hj (hcut.symm ▸ hy)
     (hcut.trans_le hDeadline) hRec hMem
   obtain ⟨_, _, _, hHeads⟩ := proposed_carrier_views r hQ.1 (by omega) hp hpk
   obtain ⟨_, _, hpTime, _, _, _⟩ := proposed_read_walk r hs hQ.1 hp hpk
   have hpSlot : (Family.params (Reads.atCut r (r.2.key Q.proposer) i)).slot p.time = s + 1 :=
     hpTime ▸ slot_at_start r _ (s + 1)
+  have hFiltered := proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
   have hCarrier : A.declarations Q.root = p.heads := by
     rw [hDecl Q hMem, declOf_eq, hs, hHeads]
-    exact proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
-  have hFiltered := proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
+    exact hFiltered
   have hBatch v (hv : v ∈ p.heads.held) : v.slot = s := by
     rw [← congrArg Declaration.held hFiltered] at hv
     exact Nat.add_right_cancel (Finset.mem_filter.mp hv).2
@@ -996,21 +827,6 @@ theorem cast_heads_carrier_of_honestProposal {V : Type} [Fintype V] [DecidableEq
   rw [hs] at hScreen
   exact ⟨hCarrier, hHeads, cast_heads_eq_merge hA (hslot.symm.trans (hhs.trans hs)) hScreen
     (List.mem_map.mpr ⟨(Q,u), hu, rfl⟩) hUnique hCarrier, hBatch, hSupportHeld, hHeld⟩
-
-/-- Unlike FULL and EMPTY, a PENDING competitor on a viable branch needs no
-payload or binding witness to enter the unrestricted proposer domain. -/
-theorem proposer_pending_domain_of_viableTree {sp : Goldilocks.AC.ACParams} {q : Tally sp.n}
-    {P : State sp.n} (hP : WalkInput sp q true P) {a d} (hd : q.walkDomain = some (a, d))
-    {C : Beacon sp.n} (hC : C ∈ q.frame.viableTree q.frame.tree) : d ⟨C.root, .pending⟩ := by
-  unfold WalkInput at hP
-  have hD := congrArg Tally.walkDomain (List.cons.inj hP).1
-  change some _ = q.walkDomain at hD
-  rw [hd] at hD
-  obtain ⟨_, hdom⟩ := Prod.mk.inj (Option.some.inj hD)
-  rw [← hdom]
-  refine ⟨Or.inl ⟨?_, by simp⟩, by simp⟩
-  simp only [true_or, ite_true]
-  exact ⟨C, hC, rfl, Or.inl rfl⟩
 
 /-- A rival child of a split cannot use the proposal on the chosen child's line as its
 viability witness. With no other present-slot block, its witness is earlier. -/
@@ -1114,29 +930,9 @@ theorem proposer_edge_best {sp : Goldilocks.AC.ACParams} {p : Tally sp.n}
     (d ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ p.frame.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
         score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
-  classical
-  unfold WalkInput at hP
-  have hT := (List.cons.inj hP).1
-  have hD := congrArg Tally.walkDomain hT
-  have hHeads := congrArg Tally.heads hT
-  unfold AC.walk at hTip
-  dsimp only at hTip
-  change some _ = p.walkDomain at hD
-  rw [hd] at hD
-  obtain ⟨ha, hdom⟩ := Prod.mk.inj (Option.some.inj hD)
-  beta_reduce at hdom
-  rw [ha] at hdom
-  change AC.views sp P p.frame p.time true = p.heads at hHeads
-  rw [ha, hdom, hHeads] at hTip
-  simp only [Bool.false_eq_true, ite_false] at hTip
-  have ⟨hStart, hr⟩ := AC.beacon_spec (sp := sp) (Φ := p.frame) (h := AC.anchor_root (A :=
-    AC.unlock sp P p.frame p.time (AC.views sp P p.frame p.time true)) (t := p.time) hF)
-  simp only [Bool.false_eq_true, ite_false] at ha
-  rw [ha] at hStart hr
-  have he : (⟨(AC.beacon sp p.frame a).root, a.status⟩ : Node) = a := by rw [hr]
-  have hStartPath : Extends p.frame ⟨(AC.beacon sp p.frame a).root, a.status⟩ ⟨B.root, st⟩ := by
-    rwa [he]
-  have hEdge := headWalk_edge_best hRoot hB hC hBind hStart hStartPath hTip
+  obtain ⟨X, hX, hXr, hw⟩ := proposer_walk_head hP hd hF
+  have he : (⟨X.root, a.status⟩ : Node) = a := by rw [hXr]
+  have hEdge := headWalk_edge_best hRoot hB hC hBind hX (by rwa [he]) (hw ▸ hTip)
   exact ⟨fun hn => hEdge.1 (fun h => hn (he.symm.trans h)), hEdge.2⟩
 
 theorem child_binding_unique {n : Nat} {B Q : Beacon n} {u v : Status}
@@ -1259,10 +1055,8 @@ theorem recorded_proposer_tip_of_binding {V : Type} [Fintype V] [DecidableEq V]
     (x.status ≠ .pending ∨ (u = .empty → R ∈ p.frame.viableHeads ∨
       ∃ C ∈ p.frame.viableTree p.frame.tree, ChildBinds R C .empty)) → x = ⟨R.root, u⟩ := by
   intro sp P x hResolve
-  obtain ⟨-, hFrameEq, ht, hNone, hPar, hPay⟩ := proposed_read_walk r hQs hQ hp hpk
+  obtain ⟨-, hFrameEq, ht, -, hPar, hPay⟩ := proposed_read_walk r hQs hQ hp hpk
   have hP : WalkInput sp p true P := proposed_read_walkInput r hQs hQ hp hpk
-  have he : {p with emittedHead := none} = p := by cases p; simp_all
-  have hw := hP.trans (congrArg (· :: P.tallies) he)
   have hParent : Q.parent = some (AC.walk sp P p.frame p.time true).2.2.head.root := by
     simpa only [ht, hFrameEq] using hPar
   have hPayload : Q.acPayload.parentPayload = (if x.status = .full then
@@ -1270,7 +1064,7 @@ theorem recorded_proposer_tip_of_binding {V : Type} [Fintype V] [DecidableEq V]
     simpa only [x, ht, hFrameEq] using hPay
   obtain ⟨a, d, hd⟩ := recorded_domain_exists hP
   obtain ⟨B, hB, hHead, hRoot, hCase⟩ :=
-    proposer_walk_tip_status sp P p.frame p.time hFrame.coherent.1 hFrame.rooted.1 hw hd
+    proposer_walk_tip_status sp P p.frame p.time hFrame.coherent.1 hFrame.rooted.1 hP hd
   rw [hHead] at hParent
   obtain rfl := hFrame.coherent.1 hR hB (Option.some.inj (hBind.1.symm.trans hParent))
   change x.root = R.root at hRoot
@@ -1295,14 +1089,8 @@ theorem recorded_proposer_tip_of_binding {V : Type} [Fintype V] [DecidableEq V]
       · obtain ⟨hCt, _, W, hWt, hWv, hCW⟩ := hC
         exact ⟨hR, hFrame.rooted.2 R hR, W, hWt, hWv,
           (Relation.ReflTransGen.single ⟨hR, hCt, hRC.1⟩).trans hCW⟩
-    have hdE : d ⟨R.root, .empty⟩ := by
-      unfold WalkInput AC.walk at hP
-      have he := congrArg Tally.walkDomain (List.cons.inj hP).1
-      rw [hd] at he
-      have hdom := congrArg Prod.snd (Option.some.inj he)
-      dsimp only [Prod.snd] at hdom
-      rw [← hdom]
-      exact ⟨Or.inl ⟨⟨R, hV, rfl, Or.inr ⟨nofun, hEmpty hu⟩⟩, Or.inl (Or.inl rfl)⟩, Or.inl rfl⟩
+    have hdE : d ⟨R.root, .empty⟩ :=
+      dp_of_domain hP hd ⟨R, hV, rfl, Or.inr ⟨nofun, hEmpty hu⟩⟩
     have hs : R.slot < sp.slot p.time := by
       rw [ht, slot_at_start r _ (k + 1), ← hQs]
       exact hBind.2.1
@@ -1320,42 +1108,9 @@ theorem recorded_proposer_tip_of_binding {V : Type} [Fintype V] [DecidableEq V]
   cases u <;> cases s <;> first | rfl | exact (hx rfl).elim | simp at hStatus hPayload
   all_goals have h := hStatus.symm.trans hPayload; contradiction
 
-/-- Supply both PTC comparisons on the same recorded cast input, using the pool before
-the cast for live relay and the retained pool after it for frozen relay. Only the two
-ticks, not full participation throughout the run, are required. -/
-theorem deadline_ptc_of_tick {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time}
-    (hv : (epbsSystem ep V).Valid r) (hnet : NetService r g z)
-    {i j k : Nat} {y : V} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hQs : Q.slot = k + 1)
-    (hj : r.2.events[j]? = some (.tick y (slotStart r (k + 1) + r.1.ΔAC)))
-    (hy : r.2.point.HonestAt y (slotStart r (k + 1) + r.1.ΔAC))
-    (hz : slotStart r (k + 1) + r.1.ΔAC ≤ z) (hg : g ≤ slotStart r k)
-    (hri : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l → evtTime r l ≤ slotStart r k)
-    (hrj : ∀ l ≤ j, RestartAt r y l → evtTime r l ≤ slotStart r k)
-    {A : State (Fintype.card V)} (hpre : (Reads.atCut r y j).node.ac.ptc ⊆ A.ptc)
-    (hpost : A.ptc ⊆ (Reads.atCut r y (j + 1)).node.ac.ptc) :
-    let P := eraseState (proposalRead ep r i (r.2.key Q.proposer) (slotStart r (k + 1))).node.ac
-    (∀ w t, (w, t) ∈ A.ptc → w.slot = k →
-      t < Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1) → P.ptc.counts w) ∧
-    (∀ w t, (w, t) ∈ P.ptc → w.slot = k → A.ptc.counts w) := by
-  have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt : evtTime r j = slotStart r (k + 1) + r.1.ΔAC := by
-    simp only [evtTime, Run.cutTime, hj, Event.time]
-  have hi : r.2.events[i]? = some (.tick (r.2.key Q.proposer) (slotStart r (k + 1))) := hQs ▸ hQ.1.1
-  have hΔ := r.1.ΔAC_pos
-  have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (slotStart r (k + 1)) :=
-    fun hf => hQ.2 (r.2.point.faultyAt_mono
-      (by rw [hQs]; exact Int.le_add_of_nonneg_right hΔ.le) hf)
-  have hz' : slotStart r (k + 1) ≤ z := (Int.le_add_of_nonneg_right hΔ.le).trans hz
-  have hgF : g ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC :=
-    hg.trans (Int.le_add_of_nonneg_right (by positivity))
-  have hgL : g ≤ slotStart r (k + 1) := hg.trans
-    (Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.le_succ k)) (by positivity))
-  exact ⟨Family.frozenPtc_premise hv hnet hjl (hjt.symm ▸ hy) hpost hi hyi hz' hgF hri,
-    Family.livePtc_premise hv hnet hi hyi hj hy hz hgL hrj hpre⟩
-
-/-- In a healthy run the deadline cast comes from the scheduled tick. -/
+/-- Both PTC comparisons on the same recorded cast input, using the pool before the cast for live
+relay and the retained pool after it for frozen relay. In a healthy run the deadline cast comes from
+the scheduled tick. -/
 theorem deadline_ptc_of_relay {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} (hr : RunHealthy r g)
     (hnet : NetService r g z) {i j k : Nat} {y : V} {Q : Beacon (Fintype.card V)}
@@ -1373,15 +1128,27 @@ theorem deadline_ptc_of_relay {V : Type} [Fintype V] [DecidableEq V]
       t < Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1) → P.ptc.counts w) ∧
     (∀ w t, (w, t) ∈ P.ptc → w.slot = k → A.ptc.counts w) := by
   have hv := hr.clean.1
+  have hΔ := r.1.ΔAC_pos
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
-  have hjt : evtTime r j = q.time := by simp only [evtTime, Run.cutTime, hev, het]
+  have hjl := (List.getElem?_eq_some_iff.mp hev).1
+  have hjt : evtTime r j = q.time := (evtTime_of_getElem hev).trans het
   have hhSlot : h.slot = k + 1 := hs.trans hQs
-  have hdl : evtTime r j = slotStart r h.slot + r.1.ΔAC := hjt.trans (hs ▸ ht)
-  have hg' : g ≤ 4 * r.1.ΔAC * (h.slot - 1 : Nat) := by simpa [hhSlot, slotStart] using hg
+  rw [hQs] at ht
   have hj : r.2.events[j]? = some (.tick y (slotStart r (k + 1) + r.1.ΔAC)) := by
-    simpa only [hhSlot, slotStart] using deadline_cast_is_tick hv hr.healthy hq hh hg' (by omega)
-      hdl
-  exact deadline_ptc_of_tick hv hnet hQ hQs hj (hQs ▸ ht ▸ hy) (hQs ▸ ht ▸ hz) hg hri hrj hpre hpost
+    simpa only [hhSlot, slotStart] using deadline_cast_is_tick hv hr.healthy hq hh
+      (by simpa [hhSlot, slotStart] using hg) (by omega) (hjt.trans (hhSlot ▸ ht))
+  have hi : r.2.events[i]? = some (.tick (r.2.key Q.proposer) (slotStart r (k + 1))) := hQs ▸ hQ.1.1
+  have hyi : r.2.point.HonestAt (r.2.key Q.proposer) (slotStart r (k + 1)) :=
+    fun hf => hQ.2 (r.2.point.faultyAt_mono
+      (by rw [hQs]; exact Int.le_add_of_nonneg_right hΔ.le) hf)
+  have hgF : g ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC :=
+    hg.trans (Int.le_add_of_nonneg_right (by positivity))
+  have hgL : g ≤ slotStart r (k + 1) := hg.trans
+    (Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.le_succ k)) (by positivity))
+  rw [ht] at hz
+  exact ⟨Family.frozenPtc_premise hv hnet hjl (hjt.symm ▸ hy) hpost hi hyi
+      ((Int.le_add_of_nonneg_right hΔ.le).trans hz) hgF hri,
+    Family.livePtc_premise hv hnet hi hyi hj (ht ▸ hy) hz hgL hrj hpre⟩
 
 end Consensus.EpbsGoldilocks
 

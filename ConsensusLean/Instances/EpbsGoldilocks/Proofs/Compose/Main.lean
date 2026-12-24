@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.ComposeAnyAC.Main
 public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
 public section
 
@@ -94,23 +95,10 @@ private theorem reqOutputs_from_epbs (sp : Goldilocks.AC.ACParams) (s₀ : State
     exact hΦ.rooted.2 _ (beacon_mem hΦ _)
   | some x => exact beacon_anc hΦ (deepest_mem h).2.2
 
-private theorem slot_at_start (sp : Goldilocks.AC.ACParams) (s : Nat) :
-    sp.slot (sp.toParams.slotTime s) = s := by
-  change Nat.findGreatest (fun j => sp.toParams.slotTime j ≤ sp.toParams.slotTime s)
-    (sp.toParams.slotTime s).toNat = s
-  rw [Nat.findGreatest_eq_iff]
-  refine ⟨?_, fun _ => le_rfl, fun _ hs _ h => (sp.toParams.slotTime_strictMono hs).not_ge h⟩
-  have hs : ∀ i : Nat, (i : Int) ≤ (sp.toParams.slotTime i : Int) := by
-    intro i
-    induction i with
-    | zero => rw [sp.toParams.slotTime_zero]; rfl
-    | succ i ih =>
-      have h : (sp.toParams.slotTime i : Int) < (sp.toParams.slotTime (i + 1) : Int) :=
-        sp.toParams.slotTime_strictMono (Nat.lt_succ_self i)
-      change ((i + 1 : Nat) : Int) ≤ (sp.toParams.slotTime (i + 1) : Int)
-      rw [Int.natCast_add, Int.cast_ofNat_Int]
-      exact Int.add_one_le_of_lt (ih.trans_lt h)
-  exact (Int.le_toNat ((Int.natCast_nonneg s).trans (hs s))).2 (hs s)
+private theorem slot_at_slotTime (sp : Goldilocks.AC.ACParams) (s : Nat) :
+    sp.slot (sp.toParams.slotTime s) = s :=
+  ProtocolBlocks.slot_of_mem sp s (sp.slotTime_eq s).ge
+    ((sp.toParams.slotTime_strictMono (Nat.lt_succ_self s)).trans_eq (sp.slotTime_eq (s + 1)))
 
 /-- A proposal carries a slot-matched bid and no payment evidence in its consensus header. -/
 private theorem reqPayload_from_epbs (sp : Goldilocks.AC.ACParams) (s₀ : State sp.n) :
@@ -122,7 +110,7 @@ private theorem reqPayload_from_epbs (sp : Goldilocks.AC.ACParams) (s₀ : State
   split at h
   · contradiction
   dsimp only at h
-  rw [slot_at_start] at h
+  rw [slot_at_slotTime] at h
   cases h
   change B.slot = B.acPayload.bid.slot ∧ B.acPayload.paymentEvidence = []
   rw [hs, hp]

@@ -21,6 +21,53 @@ open Goldilocks Model Consensus.EpbsGoldilocks.Family Calls
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {E : Env V}
   (rho : Model.Run (epbsFamily ep) E) (hn : 0 < (pubOf E).n)
 
+/-- An event occurs at one index of a valid run. -/
+theorem event_index_unique (hv : rho.ExecutionValid) {a b : Nat} {ev : Event V (Pr ep E).Object}
+    (ha : rho.events[a]? = some ev) (hb : rho.events[b]? = some ev) : a = b := by
+  obtain ⟨hal, ha⟩ := List.getElem?_eq_some_iff.mp ha
+  obtain ⟨hbl, hb⟩ := List.getElem?_eq_some_iff.mp hb
+  exact (List.Nodup.getElem_inj_iff hv.nodup).mp (ha.trans hb.symm)
+
+/-- **The event call behind a projected FG call**: call `i` of the projected trace is call `k` of
+an event of its node, at the event's time. -/
+theorem projected_call {y : Fin (Fintype.card V)} {i : Nat}
+    {ℓ : FGLabel (sp ep E hn).toParams (epbsAC (sp ep E hn)).Payload}
+    (h : (runTrace rho hn).projFG.CallAt y i ℓ) :
+    ∃ e k ev, (cuts rho hn)[i]? = some (e, k, ℓ) ∧ rho.events[e]? = some ev ∧
+      rho.ownKey ev.node = y ∧ i = offs rho hn e + k ∧ (calls rho hn e)[k]? = some ℓ ∧
+      (runTrace rho hn).projFG.time i = ev.time := by
+  obtain ⟨hy, hl⟩ := h
+  rcases hc : (cuts rho hn)[i]? with _ | ⟨e, k, ℓ'⟩
+  · simp [RunTrace.projFG, label_none hc] at hl
+  obtain ⟨he, hk, hi, hℓ⟩ := cuts_inv rho hn hc
+  simp only [RunTrace.projFG, label_of hc, Option.bind_some, RunTrace.fgLabel] at hl
+  obtain rfl : ℓ' = ℓ := Option.some.inj hl
+  have hev := List.getElem?_eq_getElem he
+  exact ⟨e, k, _, rfl, hev, by rw [← evNode_of rho hn hev, ← node_of hc]; exact hy, hi,
+    List.getElem?_eq_some_iff.mpr ⟨hk, hℓ.symm⟩, (time_of hc).trans (evTime_of hev)⟩
+
+/-- **A node's tick makes its first calls of that time**: an earlier event of the node at the same
+time is a restart, which makes none. -/
+theorem no_call_before_tick (hv : rho.ExecutionValid) {e e' : Nat} {u : V} {t : Time}
+    {ev : Event V (Pr ep E).Object} (he : rho.events[e]? = some (.tick u t))
+    (he' : rho.events[e']? = some ev) (hlt : e' < e) (hu : ev.node = u) (ht : ev.time = t) :
+    calls rho hn e' = [] := by
+  obtain ⟨hl, hge⟩ := List.getElem?_eq_some_iff.mp he
+  obtain ⟨hl', hge'⟩ := List.getElem?_eq_some_iff.mp he'
+  have hk := List.pairwise_iff_getElem.mp hv.sorted e' e hl' hl hlt
+  rw [hge, hge'] at hk
+  cases ev with
+  | deliver w o t' =>
+    rcases hk with h | ⟨-, h⟩
+    · exact absurd ht (ne_of_lt h)
+    · simp [Event.phase] at h
+  | restart w t' => rw [calls_of rho hn he', eventCalls_restart]
+  | tick w t' =>
+    change w = u at hu
+    change t' = t at ht
+    subst hu ht
+    exact absurd (event_index_unique rho hv he' he) hlt.ne
+
 /-- **The tick order before `attest`.** Every call of a node before its `attest` call at the
 same time accepts or rejects the node's own proposal of that time's slot. -/
 theorem fg_attest_order (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (j : Nat)
@@ -32,45 +79,13 @@ theorem fg_attest_order (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (j 
     (ht : (runTrace rho hn).projFG.time i = (runTrace rho hn).projFG.time j) :
     ∃ B acc, ℓ = .block B acc ∧ B.proposer = y ∧
       (sp ep E hn).toParams.slotTime B.slot = (runTrace rho hn).projFG.time j := by
-  obtain ⟨hny, hl⟩ := hj
-  obtain ⟨hny', hl'⟩ := hi
-  rcases hc : (cuts rho hn)[j]? with _ | c
-  · simp [RunTrace.projFG, label_none hc] at hl
-  rcases hc' : (cuts rho hn)[i]? with _ | c'
-  · simp [RunTrace.projFG, label_none hc'] at hl'
-  obtain ⟨he, hk, hjc, hℓ⟩ := cuts_inv rho hn hc
-  obtain ⟨he', hk', hic, hℓ'⟩ := cuts_inv rho hn hc'
-  obtain ⟨e, k, ℓj⟩ := c
-  obtain ⟨e', k', ℓi⟩ := c'
-  dsimp only at he hk hjc hℓ he' hk' hic hℓ'
-  have hlj : ℓj = .attest src signed := by
-    simp only [RunTrace.projFG, label_of hc, Option.bind_some, RunTrace.fgLabel] at hl
-    exact Option.some.inj hl
-  have hli : ℓi = ℓ := by
-    simp only [RunTrace.projFG, label_of hc', Option.bind_some, RunTrace.fgLabel] at hl'
-    exact Option.some.inj hl'
-  subst hlj hli
-  obtain ⟨ev, hev⟩ : ∃ ev, rho.events[e]? = some ev :=
-    ⟨rho.events[e], List.getElem?_eq_getElem he⟩
-  obtain ⟨ev', hev'⟩ : ∃ ev, rho.events[e']? = some ev :=
-    ⟨rho.events[e'], List.getElem?_eq_getElem he'⟩
-  have hnode : rho.ownKey ev.node = y := by
-    rw [← evNode_of rho hn hev, ← node_of hc]; exact hny
-  have hnode' : rho.ownKey ev'.node = y := by
-    rw [← evNode_of rho hn hev', ← node_of hc']; exact hny'
+  obtain ⟨e, k, ev, hc, hev, hnode, hjc, hq, htime⟩ := projected_call rho hn hj
+  obtain ⟨e', k', ev', hc', hev', hnode', hic, hq', htime'⟩ := projected_call rho hn hi
   have hsame : ev'.node = ev.node := rho.key.symm.injective (hnode'.trans hnode.symm)
-  have htime : (runTrace rho hn).projFG.time j = ev.time :=
-    (time_of hc).trans (evTime_of hev)
-  have htime' : (runTrace rho hn).projFG.time i = ev'.time :=
-    (time_of hc').trans (evTime_of hev')
   rw [htime]
   rw [htime', htime] at ht
   have hee : e' ≤ e := cut_event_mono rho hn hij.le hc' hc
   -- the `attest` call is a call of a tick
-  have hq : (calls rho hn e)[k]? = some (.attest src signed) := by
-    rw [List.getElem?_eq_getElem hk, ← hℓ]
-  have hq' : (calls rho hn e')[k']? = some ℓi := by
-    rw [List.getElem?_eq_getElem hk', ← hℓ']
   have hmem : FGLabel.attest src signed ∈ calls rho hn e := List.mem_of_getElem? hq
   rw [calls_of rho hn hev] at hmem hq
   cases ev with
@@ -101,25 +116,8 @@ theorem fg_attest_order (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (j 
       rw [← List.append_assoc, List.getElem?_append_right (by simp; omega)] at hq
       exact noAttest_iff.mp hW src signed (List.mem_of_getElem? hq)
     rcases Nat.lt_or_eq_of_le hee with hlt | rfl
-    · -- an earlier event of the node at the same time: a restart (no calls) or the same tick
-      exfalso
-      have hk2 := List.pairwise_iff_getElem.mp hv.sorted e' e he' he hlt
-      rw [(List.getElem?_eq_some_iff.mp hev').2, (List.getElem?_eq_some_iff.mp hev).2] at hk2
-      cases ev' with
-      | deliver w o t' =>
-        rcases hk2 with h | ⟨-, h⟩
-        · simp only [Event.time] at h ht; exact absurd ht (ne_of_lt h)
-        · simp [Event.phase] at h
-      | restart w t' =>
-        rw [calls_of rho hn hev', eventCalls_restart] at hq'
-        simp at hq'
-      | tick w t' =>
-        change w = u at hsame
-        change t' = t at ht
-        subst hsame ht
-        have := (List.Nodup.getElem_inj_iff hv.nodup (i := e') (j := e) (hi := he') (hj := he)).mp
-          ((List.getElem?_eq_some_iff.mp hev').2.trans (List.getElem?_eq_some_iff.mp hev).2.symm)
-        omega
+    · rw [no_call_before_tick rho hn hv hev hev' hlt hsame ht] at hq'
+      cases hq'
     · -- the same tick: a call before the `attest` call is one of `X`
       have hk'X : k' < X.length := by omega
       rw [calls_of rho hn hev, eventCalls_tick, hXZW, List.append_assoc,
