@@ -2,10 +2,6 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Growing/Healing/CommitteeFaults.lean`
--/
-
 public section
 
 /-! # CS2 at a slot committee from the committee fault bound

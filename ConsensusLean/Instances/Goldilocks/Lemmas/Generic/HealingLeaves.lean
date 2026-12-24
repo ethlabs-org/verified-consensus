@@ -9,9 +9,9 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growin
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.ChainRows
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
@@ -22,7 +22,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Obligations
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
@@ -38,6 +44,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 
 public section
 
@@ -242,7 +249,7 @@ theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
   have he : ((tr.state y k).fg.σ ((tr.state y k).fg.σ C.root).Th).h =
       ((tr.state y k).fg.σ C.root).h := by
     rcases hC : (tr.state y k).fg.blocks C.root with _ | X
-    · rw [Healing.Store.σ_of_blocks_none hr hC]
+    · rw [ProtocolBlocks.σ_of_blocks_none hr hC]
       exact congrArg FG.ChainState.h (Goldilocks.Store.Reachable.σ_genesis hr)
     · have hXr := Goldilocks.Store.Reachable.blocks_root hr hC
       have hX : X ∈ (tr.state y k).fg.tree := by
@@ -406,7 +413,7 @@ theorem σ_eq_honest_at_from
     (hu : 0 ≤ u) (hle' : ∀ q < j, tr.time q ≤ u) (hz : z ∈ H u)
     {B : A.Blk} (hBy : B ∈ (tr.state y i).fg.tree) (hBz : B ∈ (tr.state z j).fg.tree) :
     (tr.state y i).fg.σ B.root = (tr.state z j).fg.σ B.root :=
-  Healing.Store.σ_eq_of_mem (h.reachable_at ht hle hy)
+  ProtocolBlocks.σ_eq_of_mem (h.reachable_at ht hle hy)
     (h.reachable_at hu hle' hz) (h.coherent hnc).1
     (fun _ hX => ⟨y, i, t, ht, hle, hy, hX⟩)
     (fun _ hX => ⟨z, j, u, hu, hle', hz, hX⟩) hBy hBz
@@ -423,7 +430,7 @@ theorem F_anc_of_hmax_le_at_from
     Anc (tr.HonestBlocksAt H) (tr.state y m).fg.F B :=
   honest_anc_of_store_anc_at_from ht hxtime hx <| hf.F_anc_of_hmax_le
     ⟨u, hu, le_max_left _ _, hytime, hy,
-      Healing.Store.genesis_mem (h.reachable_at hu hytime hy)⟩
+      ProtocolBlocks.genesis_mem (h.reachable_at hu hytime hy)⟩
     ⟨t, ht, le_max_right _ _, hxtime, hx, hB⟩
     (h.reachable_at hu hytime hy) (h.reachable_at ht hxtime hx)
     (Compose.Growing.honest_blocks_coherent_local h hnc)
@@ -467,7 +474,7 @@ theorem held_of_relay_le_at_from
     rwa [Trace.upTo_state tr x hτ]
   rcases Compose.tree_cases (h.upTo hτ0) hx hB' with he | ⟨k, hk, ha⟩
   · rw [he]
-    exact Healing.Store.genesis_mem (h.reachable_at hm0 hm hz)
+    exact ProtocolBlocks.genesis_mem (h.reachable_at hm0 hm hz)
   have ha := ((RunTrace.upTo_acceptAt tr).mp ha).2
   have hxk := h.antitone (hτ k hk) hx
   by_cases hg : g ≤ tr.time k
@@ -695,7 +702,7 @@ theorem round_cross_at_from
   let S := Finset.univ.filter (· ∈ H (tr.time kX))
   obtain ⟨hXt, hDt, -, hσD', hplace⟩ :=
     hrun.proposal_rows_placed hnc hroot hq hp hX hpar hPr
-  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (hσD' ▸ hpass) ?_ ?_
+  have hcross := ProtocolBlocks.cross_of_rows hR1 hXt hDt hpar S (hσD' ▸ hpass) ?_ ?_
   · have h1 := hcross
     rw [← hσD'] at h1
     omega
@@ -773,9 +780,9 @@ private theorem signed_fin_justified_at
         (tr.state y k).fg.σ W.root := by
     rcases hs : (tr.state y k).fg.blocks src.root with _ | B
     · have hg : ((tr.state y k).fg.σ src.root).Th = P.genesisRoot := by
-        rw [Healing.Store.σ_of_blocks_none hr hs]
+        rw [ProtocolBlocks.σ_of_blocks_none hr hs]
         rfl
-      exact ⟨_, Healing.Store.genesis_mem hr, by rw [hg]; rfl⟩
+      exact ⟨_, ProtocolBlocks.genesis_mem hr, by rw [hg]; rfl⟩
     · have hBr := Goldilocks.Store.Reachable.blocks_root hr hs
       have hB : B ∈ (tr.state y k).fg.tree := by
         change (tr.state y k).fg.blocks B.root = some B
@@ -784,7 +791,7 @@ private theorem signed_fin_justified_at
       exact ⟨E, hE, by rw [hEr, hBr]⟩
   obtain ⟨W, hW, hWσ⟩ := hentry
   rw [hWσ, hfin] at hfp
-  exact Healing.Store.finalityPair_justified hr hW hfp.symm
+  exact ProtocolBlocks.finalityPair_justified hr hW hfp.symm
 
 /-- Finalized-cache ancestry when the certificates agree. -/
 private theorem F_anc_of_hj_lt_at
@@ -828,7 +835,7 @@ private theorem hj_ge_of_lock_at
   · obtain ⟨hFm, -, hFJ, -⟩ :=
       Goldilocks.Store.cache_invariants _ _ _ _ hR
     have hFh := Healing.h_le_of_store_anc hR hFJ
-    rcases Goldilocks.Store.J_self_entry hR with ⟨he, -⟩ | ⟨hEh', -⟩
+    rcases ProtocolBlocks.J_self_entry hR with ⟨he, -⟩ | ⟨hEh', -⟩
     · rw [he] at hFJ
       have hFg := Anc.antisymm hcoh hFJ (hgen _ hFm)
       have := hjm (hFg ▸ hgen E hE)

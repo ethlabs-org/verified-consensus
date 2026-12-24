@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Kernel.SuffixRelay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -268,7 +269,8 @@ theorem proposal_best_toward_from_with
     rw [hslx] at h34
     have hΦxU := (frameIn_at run acRun hx hpt.1).2
     refine AC.isBest_of_cover hΦ hsub (fun B hB => hB.1) (SX := AC.optimisticVoters sp Ax ℓx.frame
-      s' O) ?_ (AC.cover_sdiff_lt (AC.cover_count (K.committee s') (hKB.hsize s') ?_ hVK
+      s' O) ?_ (AC.cover_sdiff_lt
+        (ProtocolBlocks.AC.cover_count (K.committee s') (hKB.hsize s') ?_ hVK
         (F := (H (tr.time i))ᶜ) ?_ h34 (hBK.two_of_slotK (by omega)
           (by rw [hti, hts]; linarith only [hΔ]) hb (by rw [hti, hts]; linarith only [hΔ]))))
       hCx hpar hCxO
