@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedSourceCalls
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
-public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Interface
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.SleepyLayer1
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Effective
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
