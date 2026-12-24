@@ -4,6 +4,7 @@ public import ConsensusLean.Proofs.RegimesRealizable.Placement
 public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Lemmas.Model.Truncate
 import ConsensusLean.Lemmas.Problem.Facts.Network
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -238,15 +239,16 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
       exact_mod_cast (lt_of_le_of_lt (Nat.mul_le_mul_left 2 h1) h2)
     linarith
   · rw [hK.θ_eq]
-    exact point_sleepy haw (by omega) _ _ _ _
+    exact (point_sleepy haw (by omega) _ _ _ _).sleepyIn
   · rw [hcom, hK.θ_eq]
-    exact point_committee haw hXC _ _ _ (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)
+    exact EnvPoint.sleepyIn_iff_committee.2 <| point_committee haw hXC _ _ _
+      (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)
   · have := mul_nonneg (Int.natCast_nonneg K.params.lag) E.ΔAC_pos.le
     linarith [hT.1, hT.2.1, hT.2.2.1]
   · rw [hK.θ_eq]
-    exact point_eta haw (by omega) _ _ _ _ _
+    exact (point_eta haw (by omega) _ _ _ _ _).sleepyIn
   · rw [hcom, hK.θ_eq]
-    exact point_committee haw hXC _ _ _
+    exact EnvPoint.sleepyIn_iff_committee.2 <| point_committee haw hXC _ _ _
       (le_max_of_le_left (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le))
   · rw [Model.Run.truncate_eq]
     exact patternRecurrence_of_all fun s j _ => by
