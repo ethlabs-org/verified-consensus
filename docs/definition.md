@@ -279,6 +279,11 @@ world.
   is correct only if that ledger grows while many validators sleep.
 - **Readers are validators.** Clients that only read are not modelled.
 - **No promise during an outage,** only after it.
+- **A failure of cryptography counts for the whole run.** In a run with one forgery or collision anywhere, the sleepy and
+  healthy guarantees claim nothing, also for the time before it, unless you cut the run short (`CutShort`).
+- **Accountability compares two reads of one run,** and only of the final ledger.
+- **The network does not spread proof of equivocation by itself.** If a faulty validator sends two conflicting messages,
+  other nodes learn of both only through nodes that forward them.
 
 ## Beyond the certified definition
 
