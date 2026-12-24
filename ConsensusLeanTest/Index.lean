@@ -92,11 +92,7 @@ example := ``Consensus.EnvPoint.readyAbove_iff_union
 example := ``Consensus.EnvPoint.readyAt_subset_awakeAt
 example := ``Consensus.CorrectProtocol.final_agree
 example := ``Consensus.CorrectProtocol.final_safe_healthy
-example := ``Consensus.CorrectProtocol.healedSafe_prefix
-example := ``Consensus.CorrectProtocol.outage_prefix
-example := ``Consensus.CorrectProtocol.persists_final_compatible
 example := ``Consensus.CorrectProtocol.served
-example := ``Consensus.CorrectProtocol.sleepySafe_prefix
 example := ``Consensus.Params.standard_admissible
 example := ``Consensus.System.Healthy.of_le
 example := ``Consensus.System.Outage.of_le
@@ -105,8 +101,6 @@ example := ``Consensus.System.outage_eta_zero
 example := ``Consensus.System.cDur_of_catchUp
 example := ``Consensus.System.agree_of_accountable
 example := ``Consensus.Trace.PrefixOf.endCut_eq
-example := ``Consensus.Trace.PrefixOf.protectedReadyUpTo
-example := ``Consensus.Trace.PrefixOf.readySafeUpTo
 example := ``Consensus.Trace.TxLive.served
 
 example := ``Consensus.System.Sleepy
@@ -119,7 +113,6 @@ example := ``Consensus.System.ready
 example := ``Consensus.System.lat
 example := ``Consensus.Behaviour.healthyLive
 example := ``Consensus.Behaviour.finalAccountable
-example := ``Consensus.Trace.ReadySafeUpTo
 example := ``Consensus.CommLog.SendsFromZero
 
 /-! ## L1 (model and proofs) -/

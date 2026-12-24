@@ -22,9 +22,9 @@ import ConsensusLean.Lemmas.Tactic.Linarith
   `empty_valid_not_correct` (no valid run violates `Adequate.covers`),
   `excuse_true_not_correct` (an excuse on every run, likewise).
 * `prefix_sync_then_async`: a log synchronous for deadlines up
-  to `b = 1` whose later honest send is never received. It meets the premises
-  of `CorrectProtocol.sleepySafe_prefix` at `b = 1` (`SyncUntil 1`, sleepy on `[0, 1]`)
-  but is not partially synchronous with GST `0`, so the full-run sleepy
+  to `b = 1` whose later honest send is never received. It is synchronous and sleepy up to
+  `b = 1` (`SyncUntil 1`, sleepy on `[0, 1]`), so the guarantees apply to the run cut there,
+  but it is not partially synchronous with GST `0`, so the full-run sleepy
   regime (and `Behaviour.sleepySafe`) does not apply.
 * `healthy_rotating_sleeper`: four
   honest validators, one of them asleep at each time in turn. More than ⅔ are
@@ -182,9 +182,9 @@ theorem prefixPoint_readyAt (c t : Time) : prefixPoint.readyAt c t = Finset.univ
 
 theorem prefixPoint_faulty (t : Time) : prefixPoint.faultyAt t = ∅ := rfl
 
-/-- A log synchronous up to `1` and silent after: the premises of
-`CorrectProtocol.sleepySafe_prefix` at `b = 1` hold (for every `θ ≤ ½` and catch-up), the
-full-run sleepy regime does not (for every contract numbers). -/
+/-- A log synchronous up to `1` and silent after: up to `b = 1` it is synchronous and sleepy (for
+every `θ ≤ ½` and catch-up), the full-run sleepy regime does not hold (for every contract
+numbers). -/
 theorem prefix_sync_then_async :
     prefixLog.SyncUntil prefixPoint 1 ∧
       (∀ θ c W, θ ≤ 1 / 2 → prefixPoint.SleepyOn θ c W 0 1) ∧

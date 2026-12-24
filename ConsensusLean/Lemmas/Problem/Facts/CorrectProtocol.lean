@@ -11,9 +11,9 @@ public section
 
 /-! # Consequences of a correct protocol (L0 facts)
 
-Corollaries of `CorrectProtocol`: final agreement and healthy final safety, compatibility
-through an outage, safety and resilience of the past (`*_prefix`), and active
-service of a provided final or available output (`CorrectProtocol.served`). -/
+Corollaries of `CorrectProtocol`: final agreement and healthy final safety, liveness for deadlines
+up to a time `b`, whatever happens after it (`*_prefix`), and active service of a provided final or
+available output (`CorrectProtocol.served`). -/
 
 namespace Consensus
 
@@ -96,95 +96,16 @@ theorem final_safe_healthy (h : CorrectProtocol S X K) {g : S.schema.Id}
   exact (h.final_agree hg r hv hb).imp
     (fun ha => Trace.safe_iff.mpr ⟨ha, h.behaviour.finalMonotone g hg r hv⟩) id
 
-/-- Through an outage, what a node ready at `T` read as stable is compatible
-with the final read of every reader ready from the recovery point on (both
-are prefixes of its available read). -/
-theorem persists_final_compatible (h : CorrectProtocol S X K) {g gf : S.schema.Id}
-    (hs : S.schema.output .stable = some g) (hf : S.schema.output .final = some gf)
-    (r : S.Run) (hv : S.Valid r) {T b₀ b₁ : Time} (hO : S.Outage X.toExternal K T b₀ b₁ r)
-    {v w : V} (hvr : (S.pt r).Ready (S.cDur K r) v T) {t : Time}
-    (ht : S.recoveryAt K b₁ r ≤ t) (hth : t ≤ (S.pt r).horizon)
-    (hr : (S.pt r).Ready (S.cDur K r) w t) :
-    Compatible ((S.trace r).readAt g v T) ((S.trace r).readAt gf w t) ∨ S.Excuse r := by
-  have ht0 : 0 ≤ t := by
-    obtain ⟨hT, hl, h01, -⟩ := hO.times
-    have hlag : (0 : Time) ≤ (K.params.lag : Time) * (S.pt r).env.ΔAC :=
-      mul_nonneg (Nat.cast_nonneg _) (S.pt r).env.ΔAC_pos.le
-    have hrec : (0 : Time) ≤ (K.params.recovery : Time) * (S.pt r).env.ΔAC :=
-      mul_nonneg (Nat.cast_nonneg _) (S.pt r).env.ΔAC_pos.le
-    unfold System.recoveryAt at ht
-    linarith
-  have htime : (S.trace r).cutTime ((S.trace r).endCut t) ≤ t :=
-    Nat.findGreatest_spec (P := fun i => (S.trace r).cutTime i ≤ t)
-      (Nat.zero_le (S.trace r).cuts) (show (S.trace r).cutTime 0 ≤ t by
-      rw [(h.behaviour.laws.trace r hv).cutTime_zero]; exact ht0)
-  have hwh : (S.pt r).HonestAt w ((S.trace r).cutTime ((S.trace r).endCut t)) :=
-    fun hf => hr.1 ((S.pt r).faultyAt_mono htime hf)
-  rcases h.behaviour.persists g hs T b₀ b₁ r hv hO with hp | he
-  · left
-    have h1 := hp v hvr t ht hth w hr
-    have hcut : (S.trace r).endCut t ≤ (S.trace r).cuts := Nat.findGreatest_le _
-    have h2 : (S.trace r).readAt gf w t <+:
-        (S.trace r).readAt (resilienceTarget S.schema g) w t := by
-      unfold resilienceTarget
-      cases ha : S.schema.output .available with
-      | some ga =>
-        exact h.behaviour.nested .final .available gf ga (by decide) hf ha r hv w _ hcut hwh
-      | none =>
-        exact h.behaviour.nested .final .stable gf g (by decide) hf hs r hv w _ hcut hwh
-    exact List.prefix_or_prefix_of_prefix h1 h2
-  · exact Or.inr he
-
 /-- A half-open deadline `max a g + d − 1` is at or after the start, for a positive delay. -/
 private theorem le_max_add_sub_one {a g d : Time} (hd : 0 < d) : a ≤ max a g + d - 1 := by
   have : (1 : Time) ≤ d := hd
   linarith [le_max_left a g]
-
-/-- A half-open deadline `a + d − 1` is at or after the start, for a positive delay. -/
-private theorem le_add_sub_one {a d : Time} (hd : 0 < d) : a ≤ a + d - 1 := by
-  have : (1 : Time) ≤ d := hd
-  linarith
 
 omit [Fintype V] [DecidableEq V] in
 /-- Run quantities that depend only on `Δ` agree on a prefix. -/
 private theorem cDur_prefix {r r' : S.Run} {b : Time} (hP : (S.trace r').PrefixOf (S.trace r) b) :
     S.cDur K r' = S.cDur K r := by
   unfold System.cDur; rw [hP.env]
-
-/-- Sleepy safety of the past: a run synchronous and sleepy up to `b`, with the selected
-committees sleepy on the prefix point through `b`, is safe for ready readers at cuts up to `b`,
-whatever happens after `b`. -/
-theorem sleepySafe_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.schema.Id}
-    (hcap : cap = .available ∨ cap = .stable) (hg : S.schema.output cap = some g)
-    (r : S.Run) (hv : S.Valid r) {b : Time} (hb0 : 0 ≤ b) (hbh : b ≤ (S.pt r).horizon)
-    (hs : (S.log r).SyncUntil (S.pt r) b)
-    (hθ : (S.pt r).SleepyOn K.params.θ (S.cDur K r) (S.aheadDur K r) 0 b)
-    (hcommitteeSleepy : ({ S.pt r with horizon := b } : EnvPoint V).CommitteeSleepyOn
-      (X.selected (S.pt r).env (X.ext r)) K.params.θ 0 (S.cDur K r)
-      (S.committeeAheadDur K r) 0 b) :
-    (S.trace r).ReadySafeUpTo (S.cDur K r) g 0 b ∨ S.Excuse r := by
-  obtain ⟨r', hv', hP, -, hL, hE, -, hselected⟩ := h.adequate.prefixClosed r hv b hb0 hbh
-  have hc := cDur_prefix (K := K) hP
-  have ha : S.aheadDur K r' = S.aheadDur K r := by
-    unfold System.aheadDur; rw [hP.env]
-  have hcommitteeAhead : S.committeeAheadDur K r' = S.committeeAheadDur K r := by
-    unfold System.committeeAheadDur; rw [hP.env]
-  have hselection : X.selected (S.pt r').env (X.ext r') =
-      X.selected (S.pt r).env (X.ext r) := funext hselected
-  have hreg : S.Sleepy X.toExternal K r' := by
-    unfold System.Sleepy
-    rw [hselection, hc, ha, hcommitteeAhead,
-      show S.pt r' = { S.pt r with horizon := b } from hP.point]
-    refine ⟨?_, hθ.prefix hbh (by linarith [h.behaviour.admissible.θ_range.2])
-      h.behaviour.admissible.θ_range.1, hcommitteeSleepy⟩
-    have hd : (S.log r).Delivers (S.pt r) (fun a => max a 0 + (S.pt r).env.ΔAC - 1)
-        b :=
-      hs.reindex (f := fun a => max a 0) (fun a => le_max_left a 0) (fun _ => rfl) le_rfl
-    exact hd.prefix hL hbh
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos)
-  rcases h.behaviour.sleepySafe cap g hcap hg r' hv' hreg with hr | he
-  · rw [hc] at hr; exact Or.inl (hP.readySafeUpTo hr)
-  · exact Or.inr (hE he)
 
 /-- Sleepy liveness for deadlines in a prefix, independently of later compromises, with the
 selected committees sleepy on the prefix point through `b`. -/
@@ -242,46 +163,6 @@ private theorem slow_prefix {r r' : S.Run} {b gst : Time} (hL : (S.log r').Agree
   exact h.prefix hL hbh fun _ => le_max_add_sub_one
     (mul_pos (by exact_mod_cast K.params.slowDelay.pos) (S.pt r).env.ΔAC_pos)
 
-/-- Healed safety of the past: a run partially synchronous with GST `gst` and
-healthy up to `b` (slow messages within their bound, selected committees healthy on
-`[max gst 0, b]`), with progress on `[ready, heal]` and `heal ≤ b`, is
-safe for ready readers at cuts in `[heal, b]`, whatever happens after `b`. -/
-theorem healedSafe_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.schema.Id}
-    (hcap : cap = .available ∨ cap = .stable) (hg : S.schema.output cap = some g)
-    (r : S.Run) (hv : S.Valid r) (i : K.Idx) (gst : Time) {b : Time} (hb0 : 0 ≤ b)
-    (hbh : b ≤ (S.pt r).horizon)
-    (hs : (S.log r).Delivers (S.pt r) (fun a => max a gst + (S.pt r).env.ΔAC - 1) b)
-    (hH : (S.pt r).HealthyOn K.params.β gst b)
-    (hslow : (S.log r).Arrives (S.pt r) (S.log r).slow
-      (fun a => max a gst + (K.params.slowDelay : Time) * (S.pt r).env.ΔAC - 1) b)
-    (hcommitteeHealthy : (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r))
-      K.params.βK (max gst 0) b)
-    (hp : S.prog X K cap i (S.ready K gst r) (S.heal K cap i gst r) r)
-    (hhb : S.heal K cap i gst r ≤ b) :
-    (S.trace r).ReadySafeUpTo (S.cDur K r) g (S.heal K cap i gst r) b ∨ S.Excuse r := by
-  obtain ⟨r', hv', hP, -, hL, hE, hX, hselected⟩ := h.adequate.prefixClosed r hv b hb0 hbh
-  have hc := cDur_prefix (K := K) hP
-  have hheal : S.heal K cap i gst r' = S.heal K cap i gst r := by
-    unfold System.heal; rw [hP.env]
-  have hready : S.ready K gst r' = S.ready K gst r := by
-    unfold System.ready; rw [hc]
-  have hselection : X.selected (S.pt r').env (X.ext r') =
-      X.selected (S.pt r).env (X.ext r) := funext hselected
-  have hreg : S.Healthy X.toExternal K gst r' := by
-    unfold System.Healthy
-    rw [hselection, show S.pt r' = { S.pt r with horizon := b } from hP.point]
-    refine ⟨?_, hH, slow_prefix hL hbh hslow, hcommitteeHealthy⟩
-    exact hs.prefix hL hbh
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos)
-  have hpr : S.prog X K cap i (S.ready K gst r') (S.heal K cap i gst r') r' := by
-    rw [hready, hheal]
-    unfold System.prog at hp ⊢
-    rw [hc]
-    exact hX _ _ _ _ hhb hp
-  rcases h.behaviour.healedSafe cap g hcap hg i gst r' hv' ⟨hreg, hpr⟩ with hr | he
-  · rw [hc, hheal] at hr; exact Or.inl (hP.readySafeUpTo hr)
-  · exact Or.inr (hE he)
-
 /-- Healthy liveness for deadlines in a prefix, with progress only up to its horizon and the
 selected committees healthy on `[max gst 0, b]`. -/
 theorem healthyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.schema.Id}
@@ -322,59 +203,6 @@ theorem healthyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S
   rcases h.behaviour.healthyLive cap g hg i gst r' hv' ⟨hreg, hpr⟩ with hl | he
   · rw [hc, hheal, hlat] at hl
     exact Or.inl (hP.txLive hl)
-  · exact Or.inr (hE he)
-
-/-- Outage resilience of the past: a run in the outage regime up to `b`
-(synchronous for deadlines up to `b₀`, partially synchronous with GST `b₁` up
-to `b`, η-sleepy on `[0, b]` in the population and in every committee selected
-in the look-back, with the outage catch-up of `System.Outage`, cut at `b`) keeps
-what nodes ready at `T` read as stable, for ready readers at reading times in
-`[b₁ + recovery·Δ, b]`, whatever happens after `b`. -/
-theorem outage_prefix (h : CorrectProtocol S X K) {g : S.schema.Id}
-    (hg : S.schema.output .stable = some g) (r : S.Run) (hv : S.Valid r)
-    {T b₀ b₁ b : Time} (hb0 : 0 ≤ b) (hbh : b ≤ (S.pt r).horizon)
-    (hT : OutageTimes K.params (S.pt r).env.ΔAC T b₀ b₁)
-    (hs : (S.log r).SyncUntil (S.pt r) b₀)
-    (hps : (S.log r).Delivers (S.pt r) (fun a => max a b₁ + (S.pt r).env.ΔAC - 1) b)
-    (hθ : (S.pt r).EtaSleepyOn K.params.θ ((K.params.η : Time) * (S.pt r).env.ΔAC)
-      (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1)) (S.aheadDur K r) 0 b)
-    (hcommitteeSleepy : ∀ δ : Time, 0 ≤ δ → δ ≤ (K.params.η : Time) * (S.pt r).env.ΔAC →
-      ({ S.pt r with horizon := b } : EnvPoint V).CommitteeSleepyOn
-        (fun t => X.selected (S.pt r).env (X.ext r) (max 0 (t - δ))) K.params.θ
-        ((K.params.η : Time) * (S.pt r).env.ΔAC)
-        (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1))
-        (S.committeeAheadDur K r) 0 b) :
-    (S.trace r).ProtectedReadyUpTo (S.cDur K r) g (resilienceTarget S.schema g) T
-      (S.recoveryAt K b₁ r) b ∨ S.Excuse r := by
-  obtain ⟨r', hv', hP, -, hL, hE, -, hselected⟩ :=
-    h.adequate.prefixClosed r hv b hb0 hbh
-  have hc := cDur_prefix (K := K) hP
-  have hΔ := (S.pt r).env.ΔAC_pos
-  have hpt : S.pt r' = { S.pt r with horizon := b } := hP.point
-  have ha : S.aheadDur K r' = S.aheadDur K r := by
-    unfold System.aheadDur; rw [hP.env]
-  have hrec : S.recoveryAt K b₁ r' = S.recoveryAt K b₁ r := by
-    unfold System.recoveryAt; rw [hP.env]
-  have hcommitteeAhead : S.committeeAheadDur K r' = S.committeeAheadDur K r := by
-    unfold System.committeeAheadDur; rw [hP.env]
-  have hselection : X.selected (S.pt r').env (X.ext r') =
-      X.selected (S.pt r).env (X.ext r) := funext hselected
-  have hreg : S.Outage X.toExternal K T b₀ b₁ r' := by
-    unfold System.Outage
-    rw [hselection, hc, ha, hcommitteeAhead, hpt]
-    refine ⟨hT, ⟨?_, ?_⟩, hθ.prefix hbh
-      (by linarith [h.behaviour.admissible.θ_range.2]) h.behaviour.admissible.θ_range.1,
-      hcommitteeSleepy⟩
-    · exact hs.prefix hL hbh (fun _ => le_add_sub_one hΔ)
-    · exact hps.prefix hL hbh (fun _ => le_max_add_sub_one hΔ)
-  have hTb : T ≤ S.recoveryAt K b₁ r := by
-    obtain ⟨-, hl, h01, -⟩ := hT
-    have : (0 : Time) ≤ (K.params.lag : Time) * (S.pt r).env.ΔAC := by positivity
-    have : (0 : Time) ≤ (K.params.recovery : Time) * (S.pt r).env.ΔAC := by positivity
-    unfold System.recoveryAt
-    linarith
-  rcases h.behaviour.persists g hg T b₀ b₁ r' hv' hreg with hr | he
-  · rw [hc, hrec] at hr; exact Or.inl (hP.protectedReadyUpTo hTb hr)
   · exact Or.inr (hE he)
 
 /-- Active service of a provided final or available output `g` (capability

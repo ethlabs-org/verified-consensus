@@ -586,7 +586,7 @@ Modelling choices:
   read after all events at `t` (`CutAfter`, the model's end-of-time cut), so R.1 and R.2 speak of the same reads; "from
   `τ + 6Δ`" includes the update tick at `τ + 6Δ`. `Ready` is the model's: honest and awake on
   `[max(0, t − c − 1), t]` with `c = 18Δ`. `Sleepy`'s `f < h_t` is read at the slot points (`SleepyRun`). There is
-  no node-level prefix form: the past-safety claim up to `b` is the generic `CorrectProtocol.sleepySafe_prefix`. `ProposerRecurrence` is over the windows of `k` consecutive slots whose first slot starts
+  no node-level prefix form: the run up to `b` is itself a run (`Consensus.CutShort`), so the claims apply to it. `ProposerRecurrence` is over the windows of `k` consecutive slots whose first slot starts
   after `a` and whose last slot starts by `b` (the target's `(t, t + 4kΔ]`), and
   `GrowSleepy` takes it up to its read time only (the target's `gProg … 0 horizon`). `confirmed_txLive_sleepy` is not stated over the run (no
   transactions there): the obligations proof derives it from `IncludeSleepy`.
