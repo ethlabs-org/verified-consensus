@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
