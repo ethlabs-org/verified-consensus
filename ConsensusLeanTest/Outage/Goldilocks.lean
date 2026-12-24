@@ -112,10 +112,11 @@ theorem goldilocks_lateOutage :
       (5 ≤ S.k → Noticed (goldilocksLeaders S) (goldilocksAdvert A) rho b₀ b₁) := by
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
   obtain ⟨h1, h2, h3⟩ := facts A V (by omega)
-  obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h⟩ := exists_lateOutage
-    (Obligations.meetsObligations_admissible S A) hr (by omega)
-    ((Growing.goldilocks_correct.2 S hq).2 A).2.1 h1 h2 h3 hΔ k
-  exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h, fun hk => h.noticed (budget_covers A hk)⟩
+  obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h, -, h'⟩ := exists_lateOutage
+    (Obligations.meetsObligations_admissible S A) hr (by omega) [1]
+    (((Growing.goldilocks_correct.2 S hq).2 A).2.1.liveOn V [1]) h1 h2 h3 hΔ k
+  exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h,
+    fun hk => h' (List.mem_singleton_self 1) (budget_covers A hk)⟩
 
 /-- **The same with growing faults**: the reader `u` is compromised at `κ`, after it read the
 transaction, and another node is ready after both that and the recovery point. -/
@@ -128,8 +129,10 @@ theorem goldilocks_lateOutage_growth :
         rho.point.Ready (delays rho (goldilocksAdvert A).params.catchUp) w t := by
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
   obtain ⟨h1, h2, h3⟩ := facts A V (by omega)
-  exact exists_lateOutage_growth (Obligations.meetsObligations_admissible S A) hr (by omega)
-    ((Growing.goldilocks_correct.2 S hq).2 A).2.1 h1 h2 h3 hΔ k
+  obtain ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, -, hw⟩ :=
+    exists_lateOutage_growth (Obligations.meetsObligations_admissible S A) hr (by omega) [1]
+    (((Growing.goldilocks_correct.2 S hq).2 A).2.1.liveOn V [1]) h1 h2 h3 hΔ k
+  exact ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, hw⟩
 
 end Consensus.Goldilocks
 end

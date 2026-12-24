@@ -1,8 +1,8 @@
 module
 public import ConsensusLeanTest.Outage.Network
 public import ConsensusLean.Lemmas.Model.Truncate
+public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Spec.Occurs
-import ConsensusLean.Proofs.RegimesRealizable.Main
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Problem.Facts.Network
@@ -94,6 +94,21 @@ def ReadsLeaders (L : Leaders F) (V : Type) [Fintype V] [DecidableEq V] : Prop :
       ∃ o ∈ rho.ViewIdx v i, ∃ n, ∃ k ∈ rho.sel (L.role (pubOf E) n),
         rho.signerOf o = some (rho.key k) ∧ ∀ t, rho.releases (rho.key k) o t →
           ∃ u s, 0 ≤ s ∧ s ≤ t ∧ x ∈ rho.inbox u s
+
+/-- Sleepy liveness: what is submitted while the run is sleepy is read in time. If no transactions
+`ys` are to be submitted beside `0`, it is needed on quiet runs only. -/
+def LiveOn (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [DecidableEq V] (ys : List Tx) :
+    Prop :=
+  ∀ {E : Env V} (rho : Model.Run F E), rho.ExecutionValid → ¬ rho.HashCollision →
+    (ys = [] → Quiet rho) → ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i,
+      Sleepy L K rho → LedOn L K rho cap i 0 rho.horizon →
+        (reads rho).TxLive (delays rho K.params.catchUp) g 0 (delays rho (K.params.latency cap i))
+
+/-- A protocol that is correct when sleepy is live on all runs. -/
+theorem _root_.Consensus.SleepyCorrect.liveOn {L : Leaders F} {K : Advert}
+    (h : SleepyCorrect L K) (V : Type) [Fintype V] [DecidableEq V] (ys : List Tx) :
+    LiveOn L K V ys := fun rho hv hc _ => ((h V _ rho hv.toStructuralValid).resolve_right
+      (not_or.2 ⟨hv.unforged, hc⟩)).sleepyLive
 
 /-- One committee at all times, and for every validator a selection in which it leads all slots. -/
 def CanLead (L : Leaders F) (pub : Public) : Prop :=
@@ -192,6 +207,18 @@ structure Scene (L : Leaders F) (rho : Model.Run F E) (f s q : V) (C : Finset V)
   fit : f ∉ C ∧ s ∉ C ∨ Fintype.card V - 1 ≤ C.card ∧ (C.card < Fintype.card V → s ∉ C)
   leader : q ≠ f ∧ q ≠ s
 
+/-- The beginning of a causal run is causal. -/
+private theorem causal_truncate {rho : Model.Run F E} (hv : rho.ExecutionValid) (hc : rho.Causal)
+    (b : Time) : (rho.truncate b).Causal := by
+  obtain ⟨ys, hs, -⟩ := rho.truncate_split hv.sorted b
+  rw [Run.causal_iff] at hc ⊢
+  intro i w o t hi
+  have hl := (List.getElem?_eq_some_iff.1 hi).1
+  rw [Run.truncate_getElem? hs hl] at hi
+  obtain ⟨j, v, t', hj, hse, ho⟩ := hc i w o t hi
+  exact ⟨j, v, t', hj, (Run.truncate_sendsAt_iff hs (hj.trans hl)).2 hse,
+    by rwa [Run.truncate_releasesAt hs (hj.trans hl)]⟩
+
 private theorem cut (base : Model.Run F E) (b₀ b₁ b : Time) :
     ((base.blackout b₀ b₁).truncate b).key = base.key ∧
       ((base.blackout b₀ b₁).truncate b).sel = base.sel ∧
@@ -234,6 +261,20 @@ theorem ready {v : V} (h : v ≠ f) (hs : v ≠ s) (c t : Time) :
     (base.blackout b₀ b₁).point.Ready c v t := by
   rw [Run.blackout_point]
   exact ready_of_ne S.awake S.faulty h hs c t
+
+/-- With no transaction but `0` submitted, the run is quiet. -/
+theorem quiet (h : ∀ v t, ∀ x ∈ base.submit v t, x = 0) : Quiet (base.blackout b₀ b₁) := by
+  refine ⟨?_, ⟨f, ?_⟩, Run.blackout_causal, ?_⟩ <;>
+    simp only [Run.blackout, Run.injectRun, Run.withEvents_eq]
+  exacts [h, S.faulty, S.relay]
+
+/-- So is its beginning. -/
+theorem quiet_truncate (h : ∀ v t, ∀ x ∈ base.submit v t, x = 0) (b : Time) :
+    Quiet ((base.blackout b₀ b₁).truncate b) := by
+  have q := S.quiet h (b₀ := b₀) (b₁ := b₁)
+  refine ⟨?_, ?_, causal_truncate S.valid Run.blackout_causal b, ?_⟩ <;>
+    simp only [Run.truncate_eq]
+  exacts [q.submit, q.faulty, q.relay]
 
 private theorem honest {v : V} (h : v ≠ f) (t : Time) :
     (base.blackout b₀ b₁).point.HonestAt v t := by
@@ -312,7 +353,9 @@ theorem sleepy : Sleepy L K (base.blackout 0 0) :=
     (Run.blackout_psync S.horizon S.delay le_rfl S.txs)
 
 /-- **What is submitted in time is confirmed before the outage.** -/
-theorem live (correct : SleepyCorrect L K) {cap : Capability} (hcap : cap ≠ .final) {g : O.Id}
+theorem live {ys : List Tx} (correct : LiveOn L K V ys)
+    (hQ : ∀ b, ys = [] → Quiet ((base.blackout b₀ b₁).truncate b)) {cap : Capability}
+    (hcap : cap ≠ .final) {g : O.Id}
     (hg : O.output cap = some g) (i : K.Idx) {x : Tx} {t t' : Time}
     (hx : base.point.SubmittedToSome x t) (ht0 : 0 ≤ t)
     (ht : t + E.ΔAC + (K.params.latency cap i : Time) * E.ΔAC ≤ t') (hb : t' ≤ b₀)
@@ -326,10 +369,8 @@ theorem live (correct : SleepyCorrect L K) {cap : Capability} (hcap : cap ≠ .f
   have hval : ((base.blackout b₀ b₁).truncate t').ExecutionValid :=
     Run.truncate_valid S.valid ht' (hh.trans (Run.withEvents_horizon _ _).ge)
   obtain ⟨hP, -, -, hc⟩ := (base.blackout b₀ b₁).truncate_prefix S.valid t'
-  have h := (correct V E _ hval.toStructuralValid).resolve_right
-    (not_or.2 ⟨hval.unforged, fun h => S.clean (hc h)⟩)
-  refine hP.txLive (h.sleepyLive cap g hcap hg i (S.sleepy_before ha hroom hb hh)
-    (S.led_of hk hsel hp cap i _ _))
+  refine hP.txLive (correct _ hval (fun h => S.clean (hc h)) (hQ t') cap g hcap hg i
+    (S.sleepy_before ha hroom hb hh) (S.led_of hk hsel hp cap i _ _))
     x t t' ?_ ?_ le_rfl v (by rw [← Run.blackout_point (b₀ := b₀) (b₁ := b₁)] at hv; exact hv)
   · change (base.blackout b₀ b₁).point.SubmittedToSome x t
     rw [Run.blackout_point]; exact hx
@@ -377,16 +418,16 @@ theorem late (send : LeadersSend L K V) {n : Slot} (hn : 0 < n)
   exact absurd hu (this ▸ lt_irrefl _)
 
 /-- Without an outage, what is submitted in time is read. -/
-theorem live_sync (correct : SleepyCorrect L K) {cap : Capability} (hcap : cap ≠ .final) {g : O.Id}
+theorem live_sync {ys : List Tx} (correct : LiveOn L K V ys)
+    (hQ : ys = [] → Quiet (base.blackout 0 0)) {cap : Capability} (hcap : cap ≠ .final) {g : O.Id}
     (hg : O.output cap = some g) (i : K.Idx) {x : Tx} {t t' : Time}
     (hx : base.point.SubmittedToSome x t) (ht0 : 0 ≤ t)
     (ht : t + E.ΔAC + (K.params.latency cap i : Time) * E.ΔAC ≤ t') (hh : t' ≤ base.horizon)
     {v : V} (hf : v ≠ f) (hs : v ≠ s) : x ∈ (reads (base.blackout 0 0)).readAt g v t' := by
   have hv := S.valid (b₀ := 0) (b₁ := 0)
-  have h := (correct V E _ hv.toStructuralValid).resolve_right
-    (not_or.2 ⟨hv.unforged, S.clean⟩)
-  refine h.sleepyLive cap g hcap hg i (S.sleepy ha hroom) (S.led_of (Run.withEvents_key _ _)
-    (Run.withEvents_sel _ _) Run.blackout_point cap i _ _) x t t' ?_ ?_ ?_ v (S.ready hf hs _ _)
+  refine correct _ hv S.clean hQ cap g hcap hg i (S.sleepy ha hroom)
+    (S.led_of (Run.withEvents_key _ _) (Run.withEvents_sel _ _) Run.blackout_point cap i _ _)
+    x t t' ?_ ?_ ?_ v (S.ready hf hs _ _)
   · change (base.blackout 0 0).point.SubmittedToSome x t
     rw [Run.blackout_point]; exact hx
   · rw [max_eq_left ht0]; exact ht
@@ -446,7 +487,6 @@ structure LateOutage (L : Leaders F) (K : Advert) (Δ : Time) (rho : Model.Run F
   long : b₁ = b₀ + delays rho K.params.budget
   late : LateMessage rho b₀ b₁
   stake : ReadsSomething K rho T u
-  noticed : (∃ i, K.params.latency .available i + 2 ≤ K.params.budget) → Noticed L K rho b₀ b₁
 
 variable {L : Leaders F} {K : Advert} {Δ : Time}
 
@@ -488,12 +528,26 @@ private theorem exists_scene (h4 : 4 ≤ Fintype.card V) (hΔ : 1 < Δ)
       exact congrArg (Finset.map key'.toEmbedding) h'
   · exact hfit
 
+omit [Fintype V] in
+/-- If nothing is submitted when the outage starts, only transaction `0` is ever submitted. -/
+private theorem zero_of {submit : V → Time → List Tx} {ys : List Tx} {src q : V} {a b : Time}
+    (h : submit = fun v t => if v = src ∧ t = a then [0] else if v = q ∧ t = b then ys else [])
+    (hy : ys = []) : ∀ v t, ∀ x ∈ submit v t, x = 0 := by
+  intro v t x hx
+  rw [h, hy] at hx
+  dsimp only at hx
+  split_ifs at hx
+  · exact List.mem_singleton.1 hx
+  · cases hx
+  · cases hx
+
 /-- The shared part: transaction `0` is submitted at `a` to `src`, which is honest until the arming
-time `T`, and is confirmed just by then; transaction `1` is submitted to the leader when the outage
-starts. -/
-private theorem lateOutage_of (ha : K.params.Admissible) (hroom : K.params.Room (Fintype.card V))
-    (correct : SleepyCorrect L K) (send : LeadersSend L K V) (source : ReadsLeaders L V)
-    (hE : E.ΔAC = Δ) {base : Model.Run F E} {f s q w src : V} {C : Finset V}
+time `T`, and is confirmed just by then; `ys` is submitted to the leader when the outage starts. -/
+private theorem lateOutage_of {ys : List Tx} (ha : K.params.Admissible)
+    (hroom : K.params.Room (Fintype.card V))
+    (correct : LiveOn L K V ys)
+    (send : LeadersSend L K V) (source : ReadsLeaders L V) (hE : E.ΔAC = Δ)
+    {base : Model.Run F E} {f s q w src : V} {C : Finset V}
     (S : Scene L base f s q C) (hfs : f ≠ s) (hw : w ≠ q ∧ w ≠ f ∧ w ≠ s) (i : K.Idx)
     {a T b₀ : Time} {n : Slot} (h0 : 0 ≤ a) (hn : b₀ = (L.grid (pubOf E)).slotTime n)
     (hT : T = a + E.ΔAC + (K.params.latency .stable i : Time) * E.ΔAC)
@@ -502,9 +556,12 @@ private theorem lateOutage_of (ha : K.params.Admissible) (hroom : K.params.Room 
       (K.params.recovery : Time) * E.ΔAC)
     (hsrc : ∀ t ≤ T, base.point.HonestAt src t) (hs : src ≠ s)
     (hsub : base.submit = fun v t => if v = src ∧ t = a then [0] else
-      if v = q ∧ t = b₀ then [1] else []) :
+      if v = q ∧ t = b₀ then ys else []) :
     LateOutage L K Δ (base.blackout b₀ (b₀ + (K.params.budget : Time) * E.ΔAC)) T b₀
-      (b₀ + (K.params.budget : Time) * E.ΔAC) src := by
+      (b₀ + (K.params.budget : Time) * E.ΔAC) src ∧
+    (1 ∈ ys → (∃ i, K.params.latency .available i + 2 ≤ K.params.budget) →
+      Noticed L K (base.blackout b₀ (b₀ + (K.params.budget : Time) * E.ΔAC)) b₀
+        (b₀ + (K.params.budget : Time) * E.ΔAC)) := by
   subst hE
   have hΔ := E.ΔAC_pos
   have nn : ∀ m : Nat, 0 ≤ (m : Time) * E.ΔAC := fun m => mul_nonneg (Int.natCast_nonneg m) hΔ.le
@@ -524,20 +581,22 @@ private theorem lateOutage_of (ha : K.params.Admissible) (hroom : K.params.Room 
     · have : b₀ = 0 := by rw [hn]; simp [TimeGrid.slotTime]
       linarith
     · exact h
-  refine ⟨S.cleanAt, S.outage ha hroom ⟨hT0, hb.le, by linarith, le_rfl⟩,
+  have h0' := zero_of hsub
+  refine ⟨⟨S.cleanAt, S.outage ha hroom ⟨hT0, hb.le, by linarith, le_rfl⟩,
     ⟨hT0, by linarith, by change b₀ + E.ΔAC ≤ _; linarith, ⟨src, hr'⟩,
       ⟨s, b₀, le_rfl, by linarith, S.honest hfs.symm _, (S.awake s b₀).trans (by simp)⟩,
       ⟨w, base.horizon, hH.ge, (Run.withEvents_horizon _ _).ge, S.ready hw.2.1 hw.2.2 _ _⟩⟩, rfl,
-    S.late send hn0 hn (by linarith) (by linarith) hw, ⟨hr', fun g hg h => ?_⟩, ?_⟩
+    S.late send hn0 hn (by linarith) (by linarith) hw, ⟨hr', fun g hg h => ?_⟩⟩, ?_⟩
   · have hx : base.point.SubmittedToSome 0 a := ⟨src, a, h0, le_rfl, hsrc a (by linarith),
       haw src hs a, by
       change 0 ∈ base.submit src a
       rw [hsub]; simp⟩
     have := S.live (b₀ := b₀) (b₁ := b₀ + (K.params.budget : Time) * E.ΔAC) ha hroom correct
-      (by decide) hg i hx h0 hT.ge (by linarith) (by linarith) hr
+      (fun b hy => S.quiet_truncate (h0' hy) b) (by decide) hg i hx h0 hT.ge (by linarith)
+      (by linarith) hr
     rw [h] at this
     cases this
-  · rintro ⟨j, hj⟩
+  · rintro hy1 ⟨j, hj⟩
     have hj' : (K.params.latency .available j : Time) * E.ΔAC + 2 * E.ΔAC ≤
         (K.params.budget : Time) * E.ΔAC := by
       rw [← add_mul]
@@ -546,13 +605,13 @@ private theorem lateOutage_of (ha : K.params.Admissible) (hroom : K.params.Room 
     refine ⟨base.blackout 0 0, sameData _ _ _, S.cleanAt, S.sleepy ha hroom, w,
       b₀ + E.ΔAC + (K.params.latency .available j : Time) * E.ΔAC, 1, by linarith, by linarith,
       S.ready hw.2.1 hw.2.2 _ _, fun g hg => ⟨?_, ?_⟩⟩
-    · refine S.live_sync ha hroom correct (by decide) hg j (t := b₀)
+    · refine S.live_sync ha hroom correct (fun hy => S.quiet (h0' hy)) (by decide) hg j (t := b₀)
         ⟨q, b₀, by linarith, le_rfl, honest_of_ne S.faulty S.leader.1 _, haw q S.leader.2 _, ?_⟩
         (by linarith) le_rfl (by linarith) hw.2.1 hw.2.2
       change 1 ∈ base.submit q b₀
       rw [hsub]
       have : b₀ ≠ a := by linarith
-      simp [this]
+      simpa [this] using hy1
     · refine S.not_read source (fun u t _ h => ?_) ⟨hw.1, hw.2.1⟩ (by linarith) (by linarith) g
       rw [hsub] at h
       dsimp only at h
@@ -573,14 +632,19 @@ private theorem exists_slot (G : TimeGrid) {a : Time} (ha : 0 ≤ a) :
   nlinarith
 
 variable (ha : K.params.Admissible) (hroom : K.params.Room (Fintype.card V))
-  (h4 : 4 ≤ Fintype.card V) (correct : SleepyCorrect L K) (send : LeadersSend L K V)
+  (h4 : 4 ≤ Fintype.card V) (ys : List Tx)
+  (correct : LiveOn L K V ys) (send : LeadersSend L K V)
   (source : ReadsLeaders L V) (lead : ∀ E : Env V, CanLead L (pubOf E)) (hΔ : 1 < Δ) (k : Nat)
 include ha hroom h4 correct send source lead hΔ
 
 /-- **The outage regime contains such a run** at every delay above 1 and armed as late as wished,
-with one validator faulty throughout. -/
+with one validator faulty throughout. The transactions `ys` are submitted when the outage starts:
+without any the run is quiet, and with transaction `1` the outage is noticed. -/
 theorem exists_lateOutage : ∃ (E : Env V) (rho : Model.Run F E) (T b₀ b₁ : Time) (u : V),
-    StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧ LateOutage L K Δ rho T b₀ b₁ u := by
+    StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧ LateOutage L K Δ rho T b₀ b₁ u ∧
+      (ys = [] → Quiet rho) ∧
+      (1 ∈ ys → (∃ i, K.params.latency .available i + 2 ≤ K.params.budget) →
+        Noticed L K rho b₀ b₁) := by
   have hΔ0 := zero_lt_one.trans hΔ
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨f, s, q, w, C, hq, hfs, hw, scene⟩ := exists_scene (F := F) (L := L) h4 hΔ lead
@@ -593,13 +657,14 @@ theorem exists_lateOutage : ∃ (E : Env V) (rho : Model.Run F E) (T b₀ b₁ :
   let b₀ := (L.grid ⟨Fintype.card V, Δ, hΔ0⟩).slotTime n
   obtain ⟨base, S, hp⟩ := scene (fun _ => {f}) monotone_const (fun _ => Finset.Subset.refl _)
     (b₀ + (K.params.budget : Time) * Δ + (K.params.recovery : Time) * Δ)
-    (fun v t => if v = q ∧ t = (k : Time) * Δ then [0] else if v = q ∧ t = b₀ then [1] else [])
+    (fun v t => if v = q ∧ t = (k : Time) * Δ then [0] else if v = q ∧ t = b₀ then ys else [])
     (by have := nn K.params.budget; have := nn K.params.recovery
         linarith [show T + (K.params.lag : Time) * Δ < b₀ from hn])
   have hf : base.faultyAt = fun _ => {f} := congrArg EnvPoint.faultyAt hp
-  refine ⟨_, _, T, b₀, _, q, ⟨fun _ => ?_, ?_, ?_⟩, ?_, lateOutage_of ha hroom correct send source
-    rfl S hfs hw i (nn k) rfl rfl hn (congrArg EnvPoint.horizon hp)
-    (fun t _ => honest_of_ne S.faulty hq.1 t) hq.2 (congrArg EnvPoint.submit hp)⟩
+  have hs : base.submit = _ := congrArg EnvPoint.submit hp
+  obtain ⟨h, h'⟩ := lateOutage_of ha hroom correct send source rfl S hfs hw i (nn k) rfl rfl hn
+    (congrArg EnvPoint.horizon hp) (fun t _ => honest_of_ne S.faulty hq.1 t) hq.2 hs
+  refine ⟨_, _, T, b₀, _, q, ⟨fun _ => ?_, ?_, ?_⟩, ?_, h, fun hy => S.quiet (zero_of hs hy), h'⟩
   · rw [Run.blackout_point, hp]
   · rw [Run.blackout_point, hp]; exact Finset.singleton_nonempty f
   · rw [Run.blackout_point, hp]
@@ -611,7 +676,8 @@ theorem exists_lateOutage : ∃ (E : Env V) (rho : Model.Run F E) (T b₀ b₁ :
 and another reader is ready after both that and the recovery point. -/
 theorem exists_lateOutage_growth : ∃ (E : Env V) (rho : Model.Run F E) (T b₀ b₁ : Time) (u : V)
     (κ : Time), (k : Time) * Δ ≤ T ∧ LateOutage L K Δ rho T b₀ b₁ u ∧ T < κ ∧
-      u ∈ rho.point.faultyAt κ ∧ ∃ w t, b₁ + delays rho K.params.recovery ≤ t ∧ κ ≤ t ∧
+      u ∈ rho.point.faultyAt κ ∧ (ys = [] → Quiet rho) ∧
+      ∃ w t, b₁ + delays rho K.params.recovery ≤ t ∧ κ ≤ t ∧
         t ≤ rho.horizon ∧ rho.point.Ready (delays rho K.params.catchUp) w t := by
   have hΔ0 := zero_lt_one.trans hΔ
   obtain ⟨i⟩ := K.idx_nonempty
@@ -637,19 +703,21 @@ theorem exists_lateOutage_growth : ∃ (E : Env V) (rho : Model.Run F E) (T b₀
       · exact Finset.Subset.refl _)
     (fun t => by split_ifs; exacts [Finset.Subset.refl _, Finset.empty_subset _])
     (b₀ + (K.params.budget : Time) * Δ + (K.params.recovery : Time) * Δ)
-    (fun v t => if v = f ∧ t = (k : Time) * Δ then [0] else if v = q ∧ t = b₀ then [1] else [])
+    (fun v t => if v = f ∧ t = (k : Time) * Δ then [0] else if v = q ∧ t = b₀ then ys else [])
     (by linarith)
   have hh : base.horizon = _ := congrArg EnvPoint.horizon hp
-  refine ⟨_, _, T, b₀, _, f, T + 1, ?_, lateOutage_of ha hroom correct send source
-    rfl S hfs hw i (nn k) rfl rfl hn hh (fun t ht => ?_) hfs (congrArg EnvPoint.submit hp),
-    lt_add_one T, ?_, w, base.horizon, hh.ge, ?_, (Run.withEvents_horizon _ _).ge,
-    S.ready hw.2.1 hw.2.2 _ _⟩
-  · have := nn (K.params.latency .stable i)
-    dsimp only [T]; linarith
-  · rw [hp]
+  have hs : base.submit = _ := congrArg EnvPoint.submit hp
+  have hsrc : ∀ t ≤ T, base.point.HonestAt f t := fun t ht => by
+    rw [hp]
     change f ∉ (if T < t then {f} else ∅)
     rw [ite_eq_right (not_lt.2 ht)]
     exact Finset.notMem_empty _
+  obtain ⟨h, -⟩ := lateOutage_of ha hroom correct send source rfl S hfs hw i (nn k) rfl rfl hn hh
+    hsrc hfs hs
+  refine ⟨_, _, T, b₀, _, f, T + 1, ?_, h, lt_add_one T, ?_, fun hy => S.quiet (zero_of hs hy), w,
+    base.horizon, hh.ge, ?_, (Run.withEvents_horizon _ _).ge, S.ready hw.2.1 hw.2.2 _ _⟩
+  · have := nn (K.params.latency .stable i)
+    dsimp only [T]; linarith
   · rw [Run.blackout_point, hp]
     change f ∈ (if T < T + 1 then {f} else ∅)
     rw [ite_eq_left (lt_add_one T)]
