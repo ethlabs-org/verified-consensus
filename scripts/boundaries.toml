@@ -1555,8 +1555,9 @@ about = "untrusted milestone layer: the older headline of Goldilocks with dynast
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.TableRule"]
-allow = ["Lemmas", "ProtocolBlocks.Lemmas.FGChain", "Instances.Goldilocks.Milestones.TableRule"]
-about = "proofs about every mechanism"
+allow = ["Instances.Goldilocks.DynastyRule", "Instances.Goldilocks.Lemmas.Growing",
+         "Instances.Goldilocks.Milestones.TableRule"]
+about = "proofs about every mechanism (from DynastyRule only slotOf)"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.DynastyRule"

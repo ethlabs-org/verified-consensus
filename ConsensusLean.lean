@@ -829,6 +829,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Quiet
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rotation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.SharedTable
@@ -1490,7 +1491,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteMember
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteQueueStamp
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteRoleSize
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Active
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Chains
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Policy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
