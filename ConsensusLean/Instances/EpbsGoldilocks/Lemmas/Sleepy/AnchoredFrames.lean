@@ -18,7 +18,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
