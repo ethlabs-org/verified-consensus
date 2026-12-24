@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastBeacon
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReselectCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
@@ -21,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.PrefixSupply
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadTransport
@@ -63,18 +65,14 @@ open Goldilocks ProtocolBlocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-section RestoredCastCopies
+section Cast
 
 variable {r : (epbsSystem ep V).Run}
-
-/-! Private copies of three cast helpers of `OutagePostWindow`, which imports the timing chain
-built on this module. -/
 
 open Classical in
 theorem restored_cast_prev_retained (hv : (epbsSystem ep V).Valid r) {b₁ : Time}
     (post : PostStopService r b₁) {y x : V} {i p j : Nat} {v a : HeadVote (Fintype.card V)}
     (cast : HonestHeadAt r y i p v) (slot : v.slot = a.slot + 1)
-    (awake : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * a.slot) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * a.slot + r.1.ΔAC)
     (honest : r.2.point.HonestAt x (evtTime r j)) (sent : SendOrAdmitAt r x j (.head a))
     (timeout : evtTime r j ≤ 4 * r.1.ΔAC * a.slot + r.1.ΔAC)
@@ -82,7 +80,7 @@ theorem restored_cast_prev_retained (hv : (epbsSystem ep V).Valid r) {b₁ : Tim
     (he : (eventLog r y i)[p]? = some e) (huse : Consumes e (evtTime r i) (.head a)) :
     RetainedBefore e.acPre (.head a) (4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC) := by
   obtain ⟨use, huse', k, _, _, hki, _, _, _, keep⟩ :=
-    restored_cast_prev_served hv post cast slot awake restore honest sent timeout
+    restored_cast_prev_served hv post cast slot restore honest sent timeout
   obtain rfl := Option.some.inj (huse'.symm.trans he)
   have hki' : k ≤ i := hki.elim Nat.le_of_lt (fun h => h.1.le)
   obtain ⟨q, hq, hvq, _⟩ := tally_of_honestHeadAt hv cast
@@ -209,7 +207,7 @@ theorem restored_cast_voter_pool (hv : (epbsSystem ep V).Valid r)
     fun _ hx => entry_heads_cut hv y hem _ (hout _ hx),
     fun _ hx => hblocks _ (blocks_before_entry hv hem hx), fun _ hx => henv _ hx⟩
 
-end RestoredCastCopies
+end Cast
 
 open Classical in
 /-- A restored predecessor's ballot is held by the joined caster's view, as its signer's only
@@ -233,8 +231,6 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
       a ∈ q.heads.held ∧ ∀ b ∈ q.heads.held, b.signer = a.signer → b = a := by
   intro y sp p e ℓ W he hc cast joined hqδ hs view pre pool
   obtain ⟨hi, hy, _⟩ := honestHeadAt_iff.mp cast
-  have awake := cast_awakeOnClosed hv hq hqv hy
-  rw [slot, Nat.add_sub_cancel] at awake
   obtain ⟨Q, hQ, hQa, hhon⟩ := emittedAt_iff.mp prior
   obtain ⟨send, time, _, hdeadline⟩ := head_cast_sends hv hQ hQa
   have hx := time ▸ hhon
@@ -246,7 +242,7 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
     rwa [hcastSlot, slot, Nat.add_sub_cancel] at hs
   have consume : Consumes e (evtTime r i) (.head a) :=
     ⟨ℓ, hc, joined, Or.inl ⟨q, (tallyDelta_eq e) ▸ hqδ, hqslot⟩⟩
-  have retained := restored_cast_prev_retained hv post cast slot awake restore hx send hdeadline
+  have retained := restored_cast_prev_retained hv post cast slot restore hx send hdeadline
     he consume
   have counts : Pool.counts (W.heads.filter fun z =>
       decide (z.2 < Goldilocks.AC.freeze sp (sp.slot q.time))) a := by
@@ -269,14 +265,12 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
   exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) b a m j hbm prior hk
     (hbslot.trans hs1.symm)
 
--- `adm` and `pre` are kept so the statement matches its consumer; the proof needs neither.
-set_option linter.unusedVariables false in
 open Classical in
 /-- **Every honest slot-`(s + 1)` cast view holds the ready slot-`s` holders' ballots above `P`,
 outnumbering the others.** The cast must be honest at its time; no floor on its finalized
 block is needed, since holding a ballot depends only on its stamp, not on its target. -/
 theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
+    (hout : OutagePolicy r T b₀ b₁) (post : PostStopService r b₁)
     {s : Nat} (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) {P : Node}
     (carry : ∀ (w c : HeadVote (Fintype.card V)) (k m : Nat), EmittedAt r w k → w.slot = s + 1 →
       EmittedAt r c m → c.slot = s →
@@ -306,14 +300,10 @@ theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T
   obtain ⟨p, e, ℓ, W, log, cut, cast, -, joined, delta, qs, views, preH, pool, -, -⟩ :=
     restored_cast_voter_pool hv hq hqw honest
   have hΔ := r.1.ΔAC_pos
-  have hpos : 1 ≤ s := by
-    by_contra h0
-    obtain rfl : s = 0 := by omega
-    obtain ⟨hT, lag, stopOrder, _⟩ := hout.1
-    change T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ at lag
-    push_cast at lag restore
-    have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
-    nlinarith
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨r.2.key w.signer⟩
+  obtain ⟨hT, lag, stop, budget⟩ := outage_times hout
+  have hpos := (outage_restored_slot hout hn ((outageRestoredLabel_spec
+    (sp := clock ep (Model.pubOf r.1) hn) hT lag stop budget).2 s restore)).1
   have support : ∀ k' ∈ H, ∃ j a, a.signer = k' ∧ EmittedAt r a j ∧ RunExtends r P a.target ∧
       evtTime r j ≤ 4 * r.1.ΔAC * s + r.1.ΔAC ∧ a ∈ qw.heads.held ∧
       ∀ b ∈ qw.heads.held, b.signer = k' → b = a := by
@@ -341,10 +331,8 @@ theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T
       dsimp only [η]
       nlinarith [mul_nonneg (Nat.cast_nonneg (α := Time) ep.k) hΔ.le]
     linarith
-  have hne : K.Nonempty := Finset.card_pos.mp (by
-    change 0 < (r.2.sel (.c1 s)).card
-    rw [show (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) from hv.selValid (.c1 s)]
-    exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨r.2.key w.signer⟩))
+  have hne : K.Nonempty := Finset.card_pos.mp (Compat.headCommittee_card hv s ▸
+    lt_min (Fintype.card_pos_iff.mpr ⟨r.2.key w.signer⟩) ep.headSeats_pos)
   have count : O.card < H.card := (outage_vote_signer_counts hout s d hor hne
     ⟨lower.trans (by linarith), by linarith⟩).1
   have hs : (Family.params (Reads.atCut r (r.2.key w.signer) k)).slot qw.time = s + 1 :=

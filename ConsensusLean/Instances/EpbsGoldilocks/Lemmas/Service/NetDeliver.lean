@@ -14,13 +14,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The message row for any delivery deadline
 
-`netService_message` reads the message row of `NetService` off `Healthy`. Its argument uses the
-regime only for one fact: the designated publication of an honest send is held by the recipient
-by a deadline. This module isolates that argument (`msgCall_of_held`), takes the holding from
-any `Delivers` premise (`msgCall_of_delivers`), and supplies the participation such a premise
-asks for: a node that makes a call has been awake since its last restart
-(`awake_since_lastRestart`). The pre-stop (`SyncUntil`) and post-stop (`PSync`) rows of the
-outage regime and the sleepy rows are instances. -/
+The designated publication of an honest send or admission, once held by a node, gives it a message
+call of the message (`msgCall_of_held`). Any `Delivers` premise supplies the holding
+(`msgCall_of_delivers`); the participation such a premise asks for is supplied here: a node that
+makes a call has been awake since its last restart
+(`awake_since_lastRestart`). The Healthy and post-stop rows (`PSync`), the pre-stop
+rows (`SyncUntil`) and the Sleepy rows are instances. -/
 
 public section
 
@@ -157,21 +156,15 @@ theorem awake_since_lastRestart (hv : (epbsSystem ep V).Valid r) {y : V} {j : Na
 /-- **A held designated publication yields a message call by the deadline.** Let an honest `x`
 send or admit `m` at event `i`, and let `y` hold every non-attestation object `x` releases at
 `i`'s time by `D ≥ evtTime r i`. Then `y` makes a message call of `m` at an event `k` no later
-than `D`. This is the regime-independent core of `netService_message`. -/
+than `D`. -/
 theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {D : Time} (hiD : evtTime r i ≤ D)
     (hheld : ∀ O, r.2.releases x O (evtTime r i) →
       ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → CommLog.Held r.2.point r.2.log y O D) :
     ∃ k, MsgCallAt r y k m ∧ evtTime r k ≤ D := by
-  have hne := noEarlyCopy_of_valid hv
-  have hcs : ReleaseCarriedSeen r := (releaseCarriedSeen_iff r).mpr
-    fun _ _ _ hs _ hO _ ho _ hm => Family.release_carried_seen_own hv hs hO ho hm
   have hsend := released_of_sendOrAdmit hsa
-  obtain ⟨O, o, hdes, hearly⟩ := (noEarlyCopy_iff r).mp hne x i m hx hsa
-  obtain ⟨hO, hnf, ho, hm, ha, hb, hnfut, hcase⟩ := (designated_iff r x i m O o).mp hdes
-  have hτ := evtTime_nonneg hv i
-  generalize hτdef : evtTime r i = τ at hx hsend hτ hnfut hearly hiD hheld
+  obtain ⟨O, o, hO, hnf, ho, hm, ha, hb, hnfut, hcase⟩ := publication_of_sendOrAdmit hv hx hsa
   obtain ⟨t', ht', hsr, -⟩ := hheld O ⟨i, hsend, hO⟩ hnf
   rcases hsr with ⟨k, hsk, hOk⟩ | ⟨k, hek⟩
   · obtain ⟨htk, hkl⟩ := sendsAt_time hsk
@@ -181,19 +174,15 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
         · cases h
         · exact (r.2.key.symm.injective (Option.some.inj h)).symm
       subst hyx
-      exact ⟨i, hcall, hτdef ▸ hiD⟩
+      exact ⟨i, hcall, hiD⟩
     · obtain ⟨k', hk', hcall⟩ :=
-        msgCallAt_of_seen r y ((releaseCarriedSeen_iff r).mp hcs _ _ _ hsk _ hOk _ hcar _ hm) hm ha
-          hb
+        msgCallAt_of_seen r y (Family.release_carried_seen_own hv hsk hOk hcar hm) hm ha hb
       exact ⟨k', hcall, (evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans (htk ▸ ht')⟩
   · have htk : evtTime r k = t' := evtTime_of_getElem hek
     have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hek).1
     rcases msgCallAt_of_deliver hv hek ho hm ha hb with ⟨k', hk', hcall⟩ | hfut
     · exact ⟨k', hcall, (evtTime_mono hv hk' hkl).trans (htk ▸ ht')⟩
-    · exfalso
-      by_cases hlt : t' < τ
-      · exact hearly y k t' hek hlt hfut
-      · exact hnfut y k t' hek (not_lt.mp hlt) hfut
+    · exact absurd hfut (hnfut y k t' hek)
 
 /-- **The message row for any delivery deadline.** Under `Delivers dl cut`, an honest send
 or admission of `m` at event `i` reaches every `y` honest at `dl a` and awake on `[a, dl a]`, for

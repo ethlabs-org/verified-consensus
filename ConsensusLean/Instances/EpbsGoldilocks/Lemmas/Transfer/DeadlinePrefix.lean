@@ -24,8 +24,6 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
-variable {rh : Nat}
-
 variable {sp : Goldilocks.AC.ACParams}
 
 open Classical in
@@ -140,7 +138,7 @@ theorem deadline_prefix_domain {q : Tally sp.n} {A : State sp.n} {ap aq : Node} 
     · exact (hFrame.coherent.1 hC hQ.1 hr) ▸ hlt
   refine ⟨hSlot.trans_eq hQ.2.1, ?_, ?_⟩
   · exact cast_domain_of_proposal_line hA hd hFrame.finite hFrame.coherent.1 hFrame.rooted.1
-      hQ hReady ⟨Q, hV, hQ.1, .refl, Or.inr ⟨Q, hQ.1, hQ.2.1, .refl⟩⟩ _
+      hQ hReady hV _
       (anchored_of_bound hFrame.rooted.2 hBound ⟨B, hB, rfl⟩) hBQ
   · intro h
     obtain ⟨P, hP, hBind, -⟩ := hReady B hB (h ▸ hBQ)
@@ -201,27 +199,6 @@ theorem deadline_prefix_honest_cover_of_service (hv : (epbsSystem ep V).Valid r)
   rw [hf] at hB hT ⊢
   exact frame_extends_of_runExtends hRoot hr hSub ⟨B, hB, hBr⟩ ⟨T, hT, hTr⟩
     (hCarry a e hEm has (hai ▸ haH))
-
-open Classical in
-/-- The previous committee is a cover of a frame node carried by all its honest HEADs
-(`deadline_prefix_honest_cover_of_service` in a drained run). -/
-theorem deadline_prefix_honest_cover (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u k j : Nat}
-    (hD : DrainedFrom r g rh aR u z) {y : V} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
-    (hy : r.2.point.HonestAt y q.time) (hSlot : h.slot = k + 1)
-    (hGST : g ≤ slotStart r (k - 1)) (hk : 1 ≤ k) (hz : slotStart r k + 3 * r.1.ΔAC ≤ z)
-    {A : State (Fintype.card V)} (hCS : CastState r y j q h A) {ap : Node}
-    (hap : ∃ B ∈ q.frame.tree, B.root = ap.root)
-    (hCarry : ∀ a e, EmittedAt r a e → a.slot = k →
-      r.2.point.HonestAt (r.2.key a.signer) r.2.horizon → RunExtends r ap a.target) :
-    ∃ S : Finset (Fin (Fintype.card V)), q.heads.participants.card < 2 * S.card ∧
-      ∀ i ∈ S, i ∈ q.heads.participants ∧
-        ∃ a ∈ q.heads.held, a.signer = i ∧ a ∈ q.heads.support ∧ Extends q.frame ap a.target ∧
-          ∀ a' ∈ q.heads.held, a'.signer = i → a' = a :=
-  deadline_prefix_honest_cover_of_service hv hnc hD.healthy hD.reset.net hD.le_horizon hq hh hy
-    hSlot
-    hGST hk hz hCS hap hCarry
 
 end Consensus.EpbsGoldilocks
 

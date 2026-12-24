@@ -303,38 +303,6 @@ theorem proposal_read_guards (hv : (epbsSystem ep V).Valid r) {i s : Nat} {v : V
     obtain ⟨j, -, ha⟩ := envelope_admitted hv v (m := i) (P := e) ⟨u, hu⟩
     exact envelope_root_ne_of_sendOrAdmit hv ha
 
-/-- **The log of a slot-start tick**: the tick duty's log, then the propose duty's, then the
-rest. -/
-theorem eventLog_slotStart {i : Nat} {v : V} {s : Nat} (hs : 0 < s)
-    (htick : r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s)))
-    (haw : r.1.awake v (4 * r.1.ΔAC * s) = true) :
-    let t : Time := 4 * r.1.ΔAC * s
-    let start : CallLog.EngineNode ep r.1 :=
-      ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i v).st t
-        (Model.mempool r.2.inbox v t), (r.2.stateBefore i v).seen⟩
-    let A := CallLog.dutyStepLog r.2 v start (.tick t)
-    ∃ g, eventLog r v i = A.2 ++ ((CallLog.dutyStepLog r.2 v A.1.1 (.propose s)).2 ++ g) := by
-  intro t start A
-  obtain ⟨rest, hd, -⟩ := duties_slotStart (ep := ep) r.1 s hs
-  obtain ⟨g, hg⟩ : ∃ g, eventLog r v i = (CallLog.runDutiesLog r.2 v start
-      ((Model.protoOf (epbsFamily ep) r.1).duties t)).2 ++ g := by
-    unfold eventLog
-    rw [htick]
-    simp only [ite_true]
-    unfold CallLog.tickLog
-    simp only [haw, ite_true]
-    exact ⟨_, rfl⟩
-  have hR : (CallLog.runDutiesLog r.2 v start ((Model.protoOf (epbsFamily ep) r.1).duties t)).2 =
-      A.2 ++ ((CallLog.dutyStepLog r.2 v A.1.1 (.propose s)).2 ++
-        (CallLog.runDutiesLog r.2 v (CallLog.dutyStepLog r.2 v A.1.1 (.propose s)).1.1
-          rest).2) := by
-    rw [hd]
-    exact (CallLog.runDutiesLog_cons' r.2 v start _ _).trans
-      (congrArg (A.2 ++ ·) (CallLog.runDutiesLog_cons' r.2 v A.1.1 _ _))
-  rw [hR] at hg
-  simp only [List.append_assoc] at hg
-  exact ⟨_, hg⟩
-
 /-- **An item released at a slot-start tick is released by the propose duty**, run after the
 clock and the tick duty; the node is awake. -/
 theorem released_item_dutyStep {i : Nat} {v : V} {s : Nat} (hpos : 0 < s)
@@ -424,7 +392,8 @@ theorem proposed_own_accept (hv : (epbsSystem ep V).Valid r)
   set O : Object (Fintype.card V) := .mk (.signed L.key (.proposer s)) (.item it) args with hO
   subst hko
   -- the event's log and the proposal read's store
-  obtain ⟨g, hg⟩ := eventLog_slotStart (r := r) hs0 htick haw
+  obtain ⟨rest, hd, -⟩ := duties_slotStart (ep := ep) r.1 s hs0
+  have hg := eventLog_propose_tick (r := r) htick haw hd
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp htick).1
   rcases CallLog.ingestLog_own_proposal L s hslot hF hatt hmem
     (proposal_read_guards hv hs0 htick hsl args) (Model.digests r.2.hash O)
@@ -438,28 +407,10 @@ theorem proposed_own_accept (hv : (epbsSystem ep V).Valid r)
       rw [hXr]; exact hX
     have hXs : X.slot ≤ s' := (AC.lockSlot_iff.mp hLS).1 X hXt
     -- the proposal read's store is the tick duty's replay, below the next cut's store
-    let A := CallLog.dutyStepLog r.2 v start (.tick t)
-    have hfg : fgBeforeCall r v i A.2.length = L.node.fg := by
-      have hrep := dutyStepLog_replay r.2 v start (.tick t)
-      have hL : A.1.1.st = L := by
-        change (CallLog.dutyStepLog r.2 v start (.tick t)).1.1.st = _
-        rw [CallLog.dutyStepLog_state]
-      rw [← hL]
-      unfold fgBeforeCall
-      rw [hg, List.take_left]
-      convert hrep using 2
-      case e'_4 => rfl
-      funext st x
-      rcases x with ⟨o', c, pre, post⟩
-      cases c with
-      | ac ℓ => rfl
-      | fg l =>
-        cases l with
-        | block B accepted => cases accepted <;> rfl
-        | attest B a => rfl
-        | attestation a => rfl
+    have hfg : fgBeforeCall r v i (CallLog.dutyStepLog r.2 v start (.tick t)).2.length =
+        L.node.fg := (fgBeforeCall_first_duty hg).trans (by rw [CallLog.dutyStepLog_state])
     have hX1 : X ∈ (Reads.atCut r v (i + 1)).node.fg.tree :=
-      (fgBeforeCall_tree_bounds (r := r) v i A.2.length).2 (hfg ▸ hXt)
+      (fgBeforeCall_tree_bounds (r := r) v i _).2 (hfg ▸ hXt)
     have hg0 : B.root ≠ ep.genesisRoot := by
       rw [hBeq]
       change Wire.taggedRoot ep.genesisRoot (r.2.hash it) ≠ ep.genesisRoot

@@ -20,6 +20,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ServiceStamps
 
 /-! # An earlier honest FULL ballot's payload is ready at a later honest cast
 
@@ -150,65 +151,6 @@ theorem cast_awakeOnClosed {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
     nlinarith
   change u ≤ 4 * r.1.ΔAC * ((a.slot : Int) - 1) at hu'
   exact absurd (hu'.trans hb) (not_le.mpr hau)
-
-/-- **An envelope is held by a time `T` under pre-stop service.** Let an honest `x` send or admit
-the envelope `P`. At an honest AC call of `y` whose relay deadline for it is at most `T`, itself
-not after the call nor after the service bound `b`, `y` holds `P` stamped before `T`
-(`ACService`'s message row; the serving event is before `T`, and a receipt is stamped at
-its cut). -/
-theorem envelope_held_before_of_service {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) {g b : Time} (hsvc : ACService r g b) {x : V} {i : Nat}
-    {P : Envelope (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
-    (hs : SendOrAdmitAt r x i (.envelope P)) {y : V} {j : Nat}
-    (hy : r.2.point.HonestAt y (evtTime r j))
-    (hc : ∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
-        (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
-        (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ)
-    {T : Time} (hdT : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ T) (hTb : T ≤ b)
-    (hTj : T ≤ evtTime r j) :
-    ∃ u < T, (P, u) ∈ (Reads.atCut r y j).node.ac.envelopes := by
-  obtain ⟨q, e, ℓ, he, hℓ⟩ := hc
-  have hjl : j < r.2.events.length := by
-    by_contra! hi
-    simp [eventLog, List.getElem?_eq_none hi] at he
-  obtain ⟨use, -, k, p, e', hearl, he', hcase, hlt, -⟩ :=
-    hsvc.message x i (.envelope P) hx hs y j q e ℓ hy he hℓ
-      (hdT.trans hTb) (hdT.trans hTj)
-  have hkj : k ≤ j := by rcases hearl with h | ⟨h, -⟩ <;> omega
-  have hkT : evtTime r k < T := lt_of_lt_of_le hlt ((deadline_mono hv hkj _ _).trans hdT)
-  have hkj' : k < j := by
-    rcases Nat.lt_or_eq_of_le hkj with h | rfl
-    · exact h
-    · exact absurd (lt_of_lt_of_le hkT hTj) (lt_irrefl _)
-  have hkl : k < r.2.events.length := by omega
-  have hmem := List.mem_of_getElem? he'
-  have hpost : e'.acPost.holds P := by
-    rcases hcase with ⟨-, ℓ', hℓ', hcall⟩ | hhold | ⟨hm, -⟩
-    · obtain ⟨self, hstep⟩ := eventLog_ac_step r hv hmem hℓ'
-      rw [hcall] at hstep
-      have h1 := congrArg Prod.fst hstep
-      change (AC.tryHead _ (AC.optimistic _ (AC.receive _ (eraseState e'.acPre) _ (.envelope P))
-        (eraseFrame ℓ'.frame) _) (eraseFrame ℓ'.frame) _ self).1 = e'.acPost at h1
-      obtain ⟨u, hu⟩ := AC.receive_envelope_holds _ (eraseState e'.acPre) (evtTime r k) P
-        (envelope_root_ne_of_sendOrAdmit hv hs)
-      refine ⟨u, ?_⟩
-      rw [← h1, tryHead_envelopes, optimistic_envelopes]
-      exact hu
-    · exact hhold
-    · exact hm.elim
-  obtain ⟨u, hu⟩ := hpost
-  have hu1 := entry_envelopes_cut hv y hmem _ hu
-  have hm := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  obtain ⟨i₀, hi₀, hcut, -⟩ := envelope_receipt_cut r.2 hv y (by omega) hu1
-  have hu' : u ≤ evtTime r k := by
-    have hcut' : r.2.cutTime i₀ = u := hcut
-    rw [← hcut']
-    have hk1 := hm.cutTime_mono i₀ (k + 1) hi₀ (show k + 1 ≤ r.2.events.length by omega)
-    have : r.2.cutTime (k + 1) = evtTime r k := by
-      simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hkl]
-    exact hk1.trans this.le
-  exact ⟨u, lt_of_le_of_lt hu' hkT,
-    envelope_mono r.2 hv y (Nat.succ_le_of_lt hkj') hjl.le hu1⟩
 
 open Classical in
 /-- An earlier honest FULL emission supplies a binding envelope and a sample strictly before

@@ -7,7 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TreeConsistent
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
@@ -38,18 +38,6 @@ theorem TreeWrapped.of_sub {L U : Local ep p} (h : TreeWrapped L)
     (hb : ∀ ρ, U.node.fg.blocks ρ = L.node.fg.blocks ρ) (hw : L.wrappers ⊆ U.wrappers) :
     TreeWrapped U := fun ρ X hX hg => (h ρ X ((hb ρ).symm.trans hX) hg).imp fun _ h => hw h
 
-private theorem lookup_isSome {β : Type} :
-    ∀ (l : List (Nat × β)) {a : Nat} {b : β}, (a, b) ∈ l → (l.lookup a).isSome
-  | [], _, _, h => by cases h
-  | (k, v) :: l, a, b, h => by
-    simp only [List.lookup]
-    split
-    · rfl
-    · rename_i hk
-      rcases List.mem_cons.mp h with h | h
-      · cases h; simp at hk
-      · exact lookup_isSome l h
-
 private theorem queueAccepted_sub (L : Local ep p) (o : Object p.n)
     (W : List (Nat × Object p.n) × List (Forward p.n)) (B : Beacon p.n) :
     W.1 ⊆ (queueAccepted L o W B).1 := by
@@ -74,7 +62,7 @@ theorem TreeWrapped.publish_onBlock {L : Local ep p} (h : TreeWrapped L) (o : Ob
     intro ρ X hX hg
     change fg'.blocks ρ = some X at hX
     change ∃ W, (ρ, W) ∈ (queueAccepted L o (L.wrappers, L.forwards) B).1
-    rw [onBlock_blocks_apply hfg ρ] at hX
+    rw [(store_onBlock_blocks hfg).2, Function.update_apply] at hX
     split_ifs at hX with hρ
     · subst hρ
       obtain ⟨pr, σ', hp, -, hpr, -⟩ := Goldilocks.Store.onBlock_eq_some hfg
@@ -86,7 +74,8 @@ theorem TreeWrapped.publish_onBlock {L : Local ep p} (h : TreeWrapped L) (o : Ob
       · simp only [hpg, ite_false]
         obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hpr
         obtain ⟨W, hW⟩ := h pr P hP hpg
-        obtain ⟨W', hl⟩ := Option.isSome_iff_exists.mp (lookup_isSome _ hW)
+        obtain ⟨W', hl⟩ := Option.isSome_iff_exists.mp 
+          ((List.lookup_isSome_iff (k := pr)).mpr ⟨_, hW, by simp⟩)
         simp only [hl, Option.map_some]
         exact ⟨_, List.mem_cons_self⟩
     · exact (h ρ X hX hg).imp fun _ hw => queueAccepted_sub L o _ B hw

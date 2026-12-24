@@ -30,7 +30,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.RestartBound
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
@@ -40,6 +41,13 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
+/-- A ready reader is awake at its query time. -/
+private theorem ReadyRead.awake {y : V} {t : Time} (h : ReadyRead ep r y t) :
+    r.1.awake y t = true := by
+  have hc : 0 ≤ (epbsSystem ep V).cDur (epbsContract ep) r :=
+    mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
+  exact h.2.2.2 t (max_le h.1 ((sub_le_self _ zero_le_one).trans (sub_le_self _ hc))) le_rfl
+
 /-- A ready validator on a valid run ticks at the query time, even at the horizon.
 Consequently the last cut through that time has that exact stamp and is ready. -/
 theorem ReadyRead.readyCut_endCut (hv : (epbsSystem ep V).Valid r)
@@ -48,11 +56,7 @@ theorem ReadyRead.readyCut_endCut (hv : (epbsSystem ep V).Valid r)
     r.2.cutTime j = t ∧ ReadyCut r y j := by
   have hv : r.2.ExecutionValid := hv
   let j := ((epbsSystem ep V).trace r).endCut t
-  have hawake := h.2.2.2 t (max_le h.1 (by
-    have hc : 0 ≤ (epbsSystem ep V).cDur (epbsContract ep) r :=
-      mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
-    exact (sub_le_self _ zero_le_one).trans (sub_le_self _ hc))) le_rfl
-  obtain ⟨i, hi, he⟩ := List.getElem_of_mem (hv.tick_total y t h.1 h.2.1 h.2.2.1 hawake)
+  obtain ⟨i, hi, he⟩ := List.getElem_of_mem (hv.tick_total y t h.1 h.2.1 h.2.2.1 h.awake)
   have htick : r.2.cutTime (i + 1) = t := by
     simp [Model.Run.cutTime, List.getElem?_eq_getElem hi, he, Model.Event.time]
   have hij : i + 1 ≤ j := Nat.le_findGreatest (Nat.succ_le_of_lt hi) htick.le
@@ -79,65 +83,45 @@ theorem AC.tick_regular_read_fields {sp : Goldilocks.AC.ACParams} {A : State sp.
     (tick sp A Φ t self).1.locks = (regular sp A Φ t s).locks ∧
       (tick sp A Φ t self).1.latestConfirmed = (regular sp A Φ t s).latestConfirmed := by
   classical
-  have hhead : t ≠ sp.ts (sp.slot t) + sp.Δ := by
+  have hhead : t ≠ sp.ts (sp.slot t) + sp.Δ := fun he => by
     have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-    intro he
-    have he' : sp.Δ + sp.Δ = sp.Δ := by
-      simpa only [two_mul] using add_left_cancel (ht.symm.trans he)
-    exact (ne_of_gt (lt_add_of_pos_right _ hΔ)) he'
+    linarith only [ht, he, hΔ]
   unfold tick
   rw [ite_eq_right (not_not_intro hjoin), ite_eq_right hhead, ite_eq_left ht, hslot]
   simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
   split <;> exact ⟨rfl, rfl⟩
 
-/-- The native tick duty is the first component call of an honest awake reader's
-event, before the tick's own recordings, receives, and retries. -/
-theorem tick_call_at (hv : (epbsSystem ep V).Valid r) {y : V} {t : Time}
-    (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) (hy : r.2.point.HonestAt y t)
-    (awake : r.1.awake y t = true) :
-    ∃ j e ℓ, evtTime r j = t ∧ j < ((epbsSystem ep V).trace r).endCut t ∧
-      r.2.events[j]? = some (.tick y t) ∧ (eventLog r y j)[0]? = some e ∧
-      e.origin = .duty (.tick t) ∧ e.cut = .ac ℓ ∧ ℓ.call = .tick ∧
-      e.acPost = ((epbsAC (Family.params (Reads.atCut r y j))).step
-        (Reads.atCut r y j).key e.acPre ℓ.frame t .tick).1 ∧
-      e.acPost = (Family.act ((Model.protoOf (epbsFamily ep) r.1).clock
-        (Reads.atCut r y j) t (Model.mempool r.2.inbox y t)) (.tick t)).1.node.ac ∧
-      e.acPre = {(Reads.atCut r y j).node.ac with
-        input := Blocks.encodeTxs (Model.mempool r.2.inbox y t)} ∧
-      ℓ.frame = Goldilocks.Node.frame (Reads.atCut r y j).node := by
+/-- The native tick duty is the first component call of a ready reader's event at the query time,
+before the tick's own recordings, receives, and retries. -/
+private theorem ReadyRead.tick_call (hv : (epbsSystem ep V).Valid r) {y : V} {t : Time}
+    (h : ReadyRead ep r y t) : ∃ j, r.2.events[j]? = some (.tick y t) ∧ evtTime r j = t ∧
+      let A : State (Fintype.card V) := {(Reads.atCut r y j).node.ac with
+        input := Blocks.encodeTxs (Model.mempool r.2.inbox y t)}
+      let Φ := Goldilocks.Node.frame (Reads.atCut r y j).node
+      let R := (epbsAC (Family.params (Reads.atCut r y j))).step (Reads.atCut r y j).key A Φ t .tick
+      (eventLog r y j)[0]? = some ⟨.duty (.tick t), .ac ⟨.tick, Φ, R.2⟩, A, R.1⟩ := by
   classical
-  have valid : r.2.ExecutionValid := hv
-  obtain ⟨j, hj, he⟩ := List.getElem_of_mem (valid.tick_total y t ht horizon hy awake)
-  have he' := (List.getElem?_eq_getElem hj).trans (congrArg some he)
-  have hstamp : evtTime r j = t := by
-    simp [evtTime, Model.Run.cutTime, he', Model.Event.time]
-  have hs : r.2.ownKey y ∈ r.2.sel (.localDuty : Role) := by
-    rw [show r.2.sel .localDuty = Finset.univ from valid.selValid .localDuty]
-    exact Finset.mem_univ _
-  let nd := r.2.stateBefore j y
+  obtain ⟨j, hj, he⟩ := List.getElem_of_mem (hv.tick_total y t h.1 h.2.1 h.2.2.1 h.awake)
+  have he := (List.getElem?_eq_getElem hj).trans (congrArg some he)
+  refine ⟨j, he, evtTime_of_getElem he, ?_⟩
   let P := Model.protoOf (epbsFamily ep) r.1
   let start : CallLog.EngineNode ep r.1 :=
-    ⟨P.clock nd.st t (Model.mempool r.2.inbox y t), nd.seen⟩
-  let c := Goldilocks.Node.acCall start.st.key start.st.node t .tick
-  let ℓ := (⟨.tick, Goldilocks.Node.frame start.st.node,
-    ((epbsAC (Family.params start.st)).step start.st.key start.st.node.ac
-      (Goldilocks.Node.frame start.st.node) t .tick).2⟩ : Goldilocks.ACLabel (epbsAC _))
-  let e : LogEntry (Family.params nd.st) := ⟨.duty (.tick t), .ac ℓ, start.st.node.ac, c.1.ac⟩
-  refine ⟨j, e, ℓ, hstamp, event_lt_endCut hj hstamp.le, he', ?_, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl⟩
+    ⟨P.clock (r.2.stateBefore j y).st t (Model.mempool r.2.inbox y t), (r.2.stateBefore j y).seen⟩
   have hd : P.duties t = .tick t :: (P.duties t).tail := rfl
-  have hsel : r.2.ownKey y ∈
-      r.2.sel ((Model.protoOf (epbsFamily ep) r.1).role (.tick t)) := hs
-  simp only [eventLog, he', CallLog.tickLog, awake, ite_true]
-  change ((CallLog.runDutiesLog r.2 y start (P.duties t)).2 ++ _)[0]? = some e
-  have hprefix : ∃ rest, (CallLog.runDutiesLog r.2 y start (P.duties t)).2 = e :: rest := by
-    rw [hd]
-    unfold CallLog.runDutiesLog
-    rw (config := {transparency := .default}) [CallLog.foldLog_cons_log]
-    simp only [CallLog.dutyStepLog, ite_eq_left hsel]
+  have hsel : r.2.ownKey y ∈ r.2.sel ((Model.protoOf (epbsFamily ep) r.1).role (.tick t)) :=
+    localDuty_selected hv y
+  intro A Φ R
+  have first : ∃ rest, (CallLog.runDutiesLog r.2 y start (P.duties t)).2 =
+      ⟨.duty (.tick t), .ac ⟨.tick, Φ, R.2⟩, A, R.1⟩ :: rest := by
+    rw (config := {transparency := .default}) [hd, CallLog.runDutiesLog_cons]
+    unfold CallLog.dutyStepLog
+    dsimp only
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hsel)]
     exact ⟨_, rfl⟩
-  obtain ⟨rest, hh⟩ := hprefix
-  rw [hh]
+  obtain ⟨rest, first⟩ := first
+  simp only [eventLog, he, CallLog.tickLog, h.awake, ite_true]
+  change ((CallLog.runDutiesLog r.2 y start (P.duties t)).2 ++ _)[0]? = _
+  rw [first]
   rfl
 
 /-- A ready read supplies a real component call at its deadline, even when the
@@ -145,123 +129,97 @@ deadline is the horizon. -/
 theorem ReadyRead.exists_call_at (hv : (epbsSystem ep V).Valid r)
     {y : V} {t : Time} (h : ReadyRead ep r y t) :
     ∃ j, IsCall r y j ∧ evtTime r j = t := by
-  have hc : 0 ≤ (epbsSystem ep V).cDur (epbsContract ep) r :=
-    mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
-  have hawake := h.2.2.2 t (max_le h.1
-    ((sub_le_self _ zero_le_one).trans (sub_le_self _ hc))) le_rfl
-  obtain ⟨j, e, _, ht, _, he, hlog, _⟩ := tick_call_at hv h.1 h.2.1 h.2.2.1 hawake
-  refine ⟨j, ⟨(List.getElem?_eq_some_iff.mp he).1, ?_⟩, ht⟩
-  intro hempty
+  obtain ⟨j, he, ht, hlog⟩ := h.tick_call hv
+  refine ⟨j, ⟨(List.getElem?_eq_some_iff.mp he).1, fun hempty => ?_⟩, ht⟩
   rw [hempty] at hlog
   cases hlog
 
-/-- Exact post-call locks and record for the logged regular tick, before any
-later component calls. The frame and pre-state used by regular are erased. -/
-theorem regularCall_read_fields {y : V} {j s : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y j))}
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (hpost : e.acPost = ((epbsAC (Family.params (Reads.atCut r y j))).step
-      (Reads.atCut r y j).key e.acPre ℓ.frame (evtTime r j) .tick).1)
-    (h : let sp := Family.params (Reads.atCut r y j)
-      let t := evtTime r j
-      AC.joined sp (eraseState e.acPre) t ∧ sp.slot t = s + 1 ∧
-        t = sp.ts (sp.slot t) + 2 * sp.Δ) :
-    let R := AC.regular (Family.params (Reads.atCut r y j)) (eraseState e.acPre)
-      (eraseFrame ℓ.frame) (evtTime r j) s
-    e.acPost.locks = R.locks ∧ e.acPost.latestConfirmed = R.latestConfirmed := by
-  rw [hpost]
-  exact AC.tick_regular_read_fields _ h.1 h.2.1 h.2.2
+namespace Family
 
-private theorem after_head_deadline {sp : Goldilocks.AC.ACParams} {t : Time}
-    (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ) : sp.ts (sp.slot t) + sp.Δ < t := by
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  calc
-    sp.ts (sp.slot t) + sp.Δ < (sp.ts (sp.slot t) + sp.Δ) + sp.Δ := lt_add_of_pos_right _ hΔ
-    _ = t := by rw [add_assoc, ← two_mul, ← ht]
+variable {p : Model.Public}
 
-private theorem optimistic_of_cutoff {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {t : Time} (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ) :
-    AC.optimistic sp A Φ t = A := by
-  have hoff : ¬t < sp.ts (sp.slot t) + 2 * sp.Δ := (le_of_eq ht.symm).not_gt
-  simp [AC.optimistic, Confirmation.optimisticSelect, hoff]
-
-private theorem tryHead_of_cutoff {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {t : Time} (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ)
-    (self : Fin sp.n) : AC.tryHead sp A Φ t self = (A, []) := by
-  simp [AC.tryHead, after_head_deadline ht]
-
-/-- Neither kind of late input can run a HEAD attempt or optimistic update at
-the regular phase. This concerns the stored fields, not frame/FG changes. -/
-theorem regularPhase_input_read_fields {sp : Goldilocks.AC.ACParams} {A : State sp.n}
+/-- At the regular phase no message or block runs a HEAD attempt or an optimistic update, so
+the call keeps the stored locks and record, though not the frame or the FG store. -/
+private theorem input_read_fields {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {t : Time} (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ)
     (self : Fin sp.n) (c : (epbsAC sp).Call)
     (hc : (∃ m, c = .message m) ∨ ∃ B, c = .block B) :
     let U := ((epbsAC sp).step self A Φ t c).1
     U.locks = A.locks ∧ U.latestConfirmed = A.latestConfirmed := by
   classical
+  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
+  have hoff : ¬ t < sp.ts (sp.slot t) + 2 * sp.Δ := ht.not_lt
+  have hhead : sp.ts (sp.slot t) + sp.Δ < t := by linarith only [ht, hΔ]
+  have late (U : State sp.n) (Ψ : Frame sp.n) :
+      (AC.tryHead sp (AC.optimistic sp U Ψ t) Ψ t self).1 = U := by
+    simp [AC.tryHead, AC.optimistic, Confirmation.optimisticSelect, hoff, hhead]
   rcases hc with ⟨m, rfl⟩ | ⟨B, rfl⟩
   · change (let R := (AC.tryHead sp (AC.optimistic sp (AC.receive sp (eraseState A) t m)
         (eraseFrame Φ) t) (eraseFrame Φ) t self).1
       R.locks = A.locks ∧ R.latestConfirmed = A.latestConfirmed)
-    simp only [tryHead_of_cutoff ht, optimistic_of_cutoff ht]
+    simp only [late]
     cases m <;> dsimp only [AC.receive] <;> (try split_ifs) <;> exact ⟨rfl, rfl⟩
   · change (let U := if ∃ C u, (C,u) ∈ (eraseState A).blocks ∧ C.root = (eraseBlock B).root
         then eraseState A
         else {eraseState A with blocks := (eraseBlock B,t) :: (eraseState A).blocks}
       let R := (AC.tryHead sp (AC.optimistic sp U (eraseFrame Φ) t) (eraseFrame Φ) t self).1
       R.locks = A.locks ∧ R.latestConfirmed = A.latestConfirmed)
-    simp only [tryHead_of_cutoff ht, optimistic_of_cutoff ht]
+    simp only [late]
     split <;> exact ⟨rfl, rfl⟩
 
-namespace Family
+/-- `L` is at the clock of `L₀` and stores its locks and record. -/
+private def SameRead (L₀ L : Local ep p) : Prop := L.time = L₀.time ∧
+  L.node.ac.locks = L₀.node.ac.locks ∧ L.node.ac.latestConfirmed = L₀.node.ac.latestConfirmed
 
-variable {p : Model.Public}
+/-- The clock is at a regular phase. -/
+private abbrev RegularPhase (L : Local ep p) (t : Time) : Prop :=
+  t = (params L).ts ((params L).slot t) + 2 * (params L).Δ
 
-private def readFields (L : Local ep p) : List Lock × Node :=
-  (L.node.ac.locks, L.node.ac.latestConfirmed)
-
-private theorem onMessage_readFields (L : Local ep p) (m : Message p.n)
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    readFields (publish L none (Goldilocks.Node.onMessage L.key L.node L.time m)) =
-      readFields L := by
-  obtain ⟨hl, hr⟩ := regularPhase_input_read_fields (A := L.node.ac)
-    (Φ := Goldilocks.Node.frame L.node) ht L.key (.message m) (Or.inl ⟨m, rfl⟩)
-  exact Prod.ext hl hr
-
-private theorem onBlock_readFields (L : Local ep p) (B : Beacon p.n)
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    (let A := (Goldilocks.Node.onBlock L.key L.node L.time B).1.ac
-     (A.locks, A.latestConfirmed)) = readFields L := by
-  classical
-  unfold Goldilocks.Node.onBlock
-  split
-  · rfl
-  split
-  · rfl
-  rename_i fg _
-  obtain ⟨hl, hr⟩ := regularPhase_input_read_fields (A := L.node.ac)
-    (Φ := Goldilocks.Node.frame {L.node with fg}) ht L.key (.block B) (Or.inr ⟨B, rfl⟩)
-  exact Prod.ext hl hr
-
-private theorem release_readFields (L : Local ep p) :
-    (release L).time = L.time ∧ readFields (release L) = readFields L := by
-  unfold release
-  dsimp only
-  split <;> exact ⟨rfl, rfl⟩
-
-/-- Handling at the cutoff keeps the clock and the read fields. -/
-private theorem readFields_inv (L : Local ep p)
-    (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
-    LocalInv AnyObj fun U : Local ep p => U.time = L.time ∧ readFields U = readFields L where
+/-- Handling at the regular phase keeps the clock and the read fields. -/
+private theorem sameRead_inv {L₀ : Local ep p} (ht : RegularPhase L₀ L₀.time) :
+    LocalInv AnyObj (SameRead L₀) where
   pending _ _ _ := trivial
   step {M _ _} s h := by
     refine ⟨by cases s <;> exact h.1, ?_⟩
-    have hM : M.time = (params M).ts ((params M).slot M.time) + 2 * (params M).Δ := by
-      rw [h.1]; exact ht
+    have hM : RegularPhase M M.time := by rw [h.1]; exact ht
     cases s with
-    | message o m => exact (onMessage_readFields M m hM).trans h.2
-    | block o ds B d => exact (onBlock_readFields (declared M d) B hM).trans h.2
+    | message o m =>
+      have hc := input_read_fields (A := M.node.ac) (Φ := Goldilocks.Node.frame M.node) hM M.key
+        (.message m) (.inl ⟨m, rfl⟩)
+      exact ⟨hc.1.trans h.2.1, hc.2.trans h.2.2⟩
+    | block o ds B d =>
+      suffices hB : let U := (Goldilocks.Node.onBlock M.key (declared M d).node M.time B).1.ac
+          U.locks = M.node.ac.locks ∧ U.latestConfirmed = M.node.ac.latestConfirmed from
+        ⟨hB.1.trans h.2.1, hB.2.trans h.2.2⟩
+      unfold Goldilocks.Node.onBlock
+      split
+      · exact ⟨rfl, rfl⟩
+      split
+      · exact ⟨rfl, rfl⟩
+      · rename_i fg _
+        exact input_read_fields (A := (declared M d).node.ac)
+          (Φ := Goldilocks.Node.frame {(declared M d).node with fg}) hM M.key (.block B)
+          (.inr ⟨B, rfl⟩)
     | _ => exact h.2
+
+/-- The duties of an event at `t` after its tick duty, at a regular phase: no proposal is due. -/
+private abbrev LaterDuty (t : Time) (d : Duty) : Prop :=
+  d = .retry ∨ d = .receive t ∨ d = .release ∨ d = .attest ∨ ∃ s, d = .offer s
+
+private theorem SameRead.act {L₀ L : Local ep p} (h : SameRead L₀ L)
+    (ht : RegularPhase L₀ L₀.time) {d : Duty} (hd : LaterDuty L₀.time d) :
+    SameRead L₀ (Family.act L d).1 := by
+  classical
+  rcases hd with rfl | rfl | rfl | rfl | ⟨s, rfl⟩
+  · exact (sameRead_inv ht).retry _ h
+  · exact (sameRead_inv ht).receive (L := {L with time := L₀.time, inbox := []}) ⟨rfl, h.2⟩
+      fun _ _ _ _ => trivial
+  · exact (sameRead_inv ht).release h
+  all_goals
+    unfold Family.act
+    dsimp only
+    repeat' split
+    all_goals exact h
 
 /-- Own recording at the cutoff does not rewrite either AC read field, including
 when recording an envelope triggers an observation and retries deferred blocks. -/
@@ -269,9 +227,8 @@ theorem recordOwn_regularPhase_read_fields (L : Local ep p) (o : Wire.Object p.n
     (ds : List (Wire.Item p.n × Nat))
     (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ) :
     let U := recordOwn L o ds
-    U.node.ac.locks = L.node.ac.locks ∧ U.node.ac.latestConfirmed = L.node.ac.latestConfirmed := by
-  have h := ((readFields_inv L ht).recordAny ⟨rfl, rfl⟩ (o := o) (ds := ds)).2
-  exact ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
+    U.node.ac.locks = L.node.ac.locks ∧ U.node.ac.latestConfirmed = L.node.ac.latestConfirmed :=
+  ((sameRead_inv ht).recordAny ⟨rfl, rfl, rfl⟩).2
 
 /-- The duties after the regular tick preserve its read fields. The schedule must
 separately rule out a second tick and a proposal, and keep receive at this time. -/
@@ -279,85 +236,28 @@ theorem act_regularPhase_read_fields (L : Local ep p) (d : Duty)
     (ht : L.time = (params L).ts ((params L).slot L.time) + 2 * (params L).Δ)
     (hd : d = .retry ∨ d = .receive L.time ∨ d = .release ∨ d = .attest ∨ ∃ s, d = .offer s) :
     let U := (act L d).1
-    U.node.ac.locks = L.node.ac.locks ∧ U.node.ac.latestConfirmed = L.node.ac.latestConfirmed := by
-  classical
-  suffices h : readFields (act L d).1 = readFields L from
-    ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
-  rcases hd with rfl | rfl | rfl | rfl | ⟨s,rfl⟩
-  · exact ((readFields_inv L ht).retry _ ⟨rfl, rfl⟩).2
-  · exact ((readFields_inv L ht).receive (L := {L with inbox := []}) ⟨rfl, rfl⟩
-      fun _ _ _ _ => trivial).2
-  · exact (release_readFields L).2
-  · unfold act
-    dsimp only
-    split
-    · rfl
-    · split
-      · rfl
-      · split <;> rfl
-  · unfold act
-    dsimp only
-    split <;> rfl
+    U.node.ac.locks = L.node.ac.locks ∧ U.node.ac.latestConfirmed = L.node.ac.latestConfirmed :=
+  (SameRead.act ⟨rfl, rfl, rfl⟩ ht hd).2
 
 end Family
 
-private def AtRegular (start : Family.Local ep (Model.pubOf r.1))
-    (L : Family.Local ep (Model.pubOf r.1)) : Prop :=
-  L.time = start.time ∧ L.node.ac.locks = start.node.ac.locks ∧
-    L.node.ac.latestConfirmed = start.node.ac.latestConfirmed
+omit [DecidableEq V] in
+open Family in
+/-- Running later duties at the regular phase and releasing any candidates keeps the read fields. -/
+private theorem sameRead_duties {E : Env V} {ρ : Model.Run (epbsFamily ep) E} {y : V}
+    {L₀ : Local ep (Model.pubOf E)}
+    (ht : RegularPhase L₀ L₀.time) (ds : List Duty) (hds : ∀ d ∈ ds, LaterDuty L₀.time d) (k)
+    (cs : Model.Node (Model.protoOf (epbsFamily ep) E) → _)
+    {nd : CallLog.EngineNode ep E} (h : SameRead L₀ nd.st) :
+    let U := (ρ.runDuties y nd ds).1
+    SameRead L₀ (Model.releaseAll _ ρ.hash k U (cs U)).1.st :=
+  Model.releaseAll_invariant (P := Model.protoOf (epbsFamily ep) E) (SameRead L₀) _ _ _ _
+    (fun _ _ _ _ h => (sameRead_inv ht).recordAny h)
+    (ρ.runDuties_invariant (SameRead L₀) _ _ _ (fun _ d hd h => h.act ht (hds d hd))
+      (fun _ _ _ _ h => (sameRead_inv ht).recordAny h) h)
 
-private theorem AtRegular.recordOwn {start L : Family.Local ep (Model.pubOf r.1)}
-    (h : AtRegular (r := r) start L)
-    (ht : start.time = (Family.params start).ts ((Family.params start).slot start.time) +
-      2 * (Family.params start).Δ) (o : Wire.Object (Fintype.card V)) (ds) :
-    AtRegular (r := r) start (Family.recordOwn L o ds) := by
-  have hL : L.time = (Family.params L).ts ((Family.params L).slot L.time) +
-      2 * (Family.params L).Δ := by rw [h.1]; exact ht
-  have ⟨hl, hr⟩ := Family.recordOwn_regularPhase_read_fields L o ds hL
-  exact ⟨(congrArg Prod.snd (Family.recordOwn_key_time L o ds)).trans h.1,
-    hl.trans h.2.1, hr.trans h.2.2⟩
-
-private theorem AtRegular.act {start L : Family.Local ep (Model.pubOf r.1)}
-    (h : AtRegular (r := r) start L)
-    (ht : start.time = (Family.params start).ts ((Family.params start).slot start.time) +
-      2 * (Family.params start).Δ) (d : Duty)
-    (hd : d = .retry ∨ d = .receive start.time ∨ d = .release ∨ d = .attest ∨
-      ∃ s, d = .offer s) : AtRegular (r := r) start (Family.act L d).1 := by
-  have hL : L.time = (Family.params L).ts ((Family.params L).slot L.time) +
-      2 * (Family.params L).Δ := by rw [h.1]; exact ht
-  have hLd := hd
-  rw [← h.1] at hLd
-  have ⟨hl, hr⟩ := Family.act_regularPhase_read_fields L d hL hLd
-  refine ⟨(congrArg Prod.snd (Family.act_key_time L d)).trans ?_, hl.trans h.2.1,
-    hr.trans h.2.2⟩
-  rcases hd with rfl | rfl | rfl | rfl | ⟨_, rfl⟩ <;> first | exact h.1 | rfl
-
-/-- A same-time delivery, including its receive, release, and gossip recordings,
-does not undo the regular AC read fields. It may still change the FG frame. -/
-theorem deliver_regularPhase_read_fields (y : V) (nd : CallLog.EngineNode ep r.1)
-    (o : Wire.Object (Fintype.card V))
-    (ht : nd.st.time = (Family.params nd.st).ts ((Family.params nd.st).slot nd.st.time) +
-      2 * (Family.params nd.st).Δ) :
-    let L := (r.2.deliver nd y o nd.st.time).1.st
-    L.time = nd.st.time ∧ L.node.ac.locks = nd.st.node.ac.locks ∧
-      L.node.ac.latestConfirmed = nd.st.node.ac.latestConfirmed := by
-  change AtRegular (r := r) nd.st (r.2.deliver nd y o nd.st.time).1.st
-  unfold Model.Run.deliver
-  dsimp only
-  refine Model.releaseAll_invariant (P := Model.protoOf (epbsFamily ep) r.1)
-    (AtRegular (r := r) nd.st) _ _ _ _ ?_ ?_
-  · intro L c ds _ h
-    exact h.recordOwn ht c ds
-  apply r.2.runDuties_invariant (AtRegular (r := r) nd.st)
-  · intro L d hd h
-    have hd' : (d : Duty) ∈ [Duty.receive nd.st.time, .release] := hd
-    rcases List.mem_cons.mp hd' with hrecv | hrel
-    · exact h.act ht d (Or.inr (Or.inl hrecv))
-    · exact h.act ht d (Or.inr (Or.inr (Or.inl (List.mem_singleton.mp hrel))))
-  · intro L c ds _ h
-    exact h.recordOwn ht c ds
-  · exact ⟨rfl, rfl, rfl⟩
-
+-- The proof no longer needs `[DecidableEq V]`; the statement keeps it because other files use it.
+set_option linter.unusedSectionVars false in
 /-- From the post-AC state of the first tick duty through the remainder of an
 awake tick, the regular locks and record do not change. -/
 theorem tick_regularPhase_read_fields (y : V) (nd : CallLog.EngineNode ep r.1) (t : Time)
@@ -373,62 +273,33 @@ theorem tick_regularPhase_read_fields (y : V) (nd : CallLog.EngineNode ep r.1) (
   let N : CallLog.EngineNode ep r.1 :=
     ⟨P.clock nd.st t (Model.mempool r.2.inbox y t), nd.seen⟩
   let A := (Family.act N.st (.tick t)).1
-  have hA : A.time = t := rfl
-  have hphase : A.time = (Family.params A).ts ((Family.params A).slot A.time) +
-      2 * (Family.params A).Δ := by rw [hA]; exact ht
   have hΔ : 0 < (r.1.ΔAC : Int) := r.1.ΔAC_pos
   have hmod : t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC := by
     have ht' : t = 4 * r.1.ΔAC * ((Family.params nd.st).slot t : Int) + 2 * r.1.ΔAC := ht
-    have bounds (d : Int) (hd : 0 < d) : 0 ≤ 2 * d ∧ 2 * d < 4 * d := by omega
-    obtain ⟨hlo, hhi⟩ := bounds _ hΔ
-    calc
-      t % (4 * r.1.ΔAC) = (2 * r.1.ΔAC) % (4 * r.1.ΔAC) := by
-        conv_lhs => rw [ht', Int.mul_add_emod_self_left]
-      _ = _ := Int.emod_eq_of_lt hlo hhi
+    conv_lhs => rw [ht', Int.mul_add_emod_self_left]
+    exact Int.emod_eq_of_lt (by linarith only [hΔ]) (by linarith only [hΔ])
   let ds := [Duty.offer ((t / (4 * r.1.ΔAC)).toNat + 1), .receive t, .release, .attest, .retry]
   have hds : P.duties t = .tick t :: ds := by
     change [Duty.tick t] ++
       (if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then [.propose (t / (4 * r.1.ΔAC)).toNat] else []) ++
       (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then [.offer ((t / (4 * r.1.ΔAC)).toNat + 1)]
         else []) ++ [.receive t, .release, .attest, .retry] = Duty.tick t :: ds
-    have hne : 2 * r.1.ΔAC ≠ 0 := ne_of_gt (Int.mul_pos (by decide) hΔ)
+    have hne : 2 * r.1.ΔAC ≠ 0 := by linarith only [hΔ]
     simp only [hmod, hne, and_false, ite_false, ite_true, List.append_nil, List.cons_append,
       List.nil_append, ds]
-  change AtRegular (r := r) A (r.2.tick nd y t).1.st
+  change Family.SameRead A (r.2.tick nd y t).1.st
   rw [r.2.tick_of_awake nd y t hw, hds]
-  rw (config := {transparency := .default}) [r.2.runDuties_cons y N (Duty.tick t) ds]
-  dsimp only
-  refine Model.releaseAll_invariant (P := P) (AtRegular (r := r) A) _ _ _ _ ?_ ?_
-  · intro L c ps _ h
-    exact h.recordOwn hphase c ps
-  apply r.2.runDuties_invariant (AtRegular (r := r) A)
-  · intro L d hd h
-    have hd' : (d : Duty) ∈ ds := hd
-    have hm : d = .retry ∨ d = .receive A.time ∨ d = .release ∨ d = .attest ∨
-        ∃ s, d = .offer s := by
-      rw [hA]
-      rcases List.mem_cons.mp hd' with ho | hd'
-      · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨_, ho⟩)))
-      · rcases List.mem_cons.mp hd' with hr | hd'
-        · exact Or.inr (Or.inl hr)
-        · rcases List.mem_cons.mp hd' with hl | hd'
-          · exact Or.inr (Or.inr (Or.inl hl))
-          · rcases List.mem_cons.mp hd' with ha | hd'
-            · exact Or.inr (Or.inr (Or.inr (Or.inl ha)))
-            · exact Or.inl (List.mem_singleton.mp hd')
-    exact h.act hphase d hm
-  · intro L c ps _ h
-    exact h.recordOwn hphase c ps
-  · rw (config := {transparency := .default}) [r.2.dutyStep_eq y N (Duty.tick t)]
-    have hsel : r.2.ownKey y ∈ r.2.sel (P.role (.tick t)) := hs
-    rw (config := {transparency := .default}) [ite_eq_left hsel]
-    refine Model.releaseAll_invariant (P := P) (AtRegular (r := r) A) _ _ _ _ ?_ ?_
-    · intro L c ps _ h
-      exact h.recordOwn hphase c ps
-    · exact ⟨rfl, rfl, rfl⟩
+  rw (config := {transparency := .default}) [r.2.runDuties_cons y N (Duty.tick t) ds,
+    r.2.dutyStep_eq y N (Duty.tick t),
+    ite_eq_left (show r.2.ownKey y ∈ r.2.sel (P.role (.tick t)) from hs)]
+  refine sameRead_duties (L₀ := A) ht ds (by simp [ds, A, Family.LaterDuty]; rfl) _
+    (fun U => Model.gossipCandidates P U.st t) ?_
+  exact Model.releaseAll_invariant (P := P) (Family.SameRead A) _ _ _ _
+    (fun _ _ _ _ h => (Family.sameRead_inv ht).recordAny h) ⟨rfl, rfl, rfl⟩
 
 /-- Later events at the cutoff cannot repeat the reader's tick or restart it:
-ticks are unique and restarts at that time are ordered before the tick. -/
+ticks are unique and restarts at that time are ordered before the tick. A delivery then keeps the
+read fields, though it may change the FG frame. -/
 theorem regularPhase_read_fields_to_endCut (hv : (epbsSystem ep V).Valid r)
     {y : V} {j : Nat} {t : Time} (he : r.2.events[j]? = some (.tick y t))
     (htime : (Reads.atCut r y (j + 1)).time = t)
@@ -442,66 +313,42 @@ theorem regularPhase_read_fields_to_endCut (hv : (epbsSystem ep V).Valid r)
       L.node.ac.latestConfirmed = A.node.ac.latestConfirmed := by
   let c := ((epbsSystem ep V).trace r).endCut t
   let A := Reads.atCut r y (j + 1)
-  have hv : r.2.ExecutionValid := hv
-  have hstamp : evtTime r j = t := by simp [evtTime, Model.Run.cutTime, he, Model.Event.time]
-  have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
+  have valid : r.2.ExecutionValid := hv
+  have hstamp : evtTime r j = t := evtTime_of_getElem he
+  obtain ⟨hj, hje⟩ := List.getElem?_eq_some_iff.mp he
   have hc : c ≤ r.2.events.length := Nat.findGreatest_le _
   have hjc : j + 1 ≤ c := event_lt_endCut hj hstamp.le
-  have mono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hcstamp : r.2.cutTime c ≤ t := Nat.findGreatest_spec
     (P := fun i => r.2.cutTime i ≤ t) (Nat.succ_le_of_lt hj) hstamp.le
-  have keep : ∀ k, j + 1 ≤ k → k ≤ c → AtRegular (r := r) A (Reads.atCut r y k) := by
-    intro k hjk
-    induction k, hjk using Nat.le_induction with
-    | base => exact fun _ => ⟨rfl, rfl, rfl⟩
-    | succ k hjk ih =>
-      intro hkc
-      have hk : k < r.2.events.length := lt_of_lt_of_le hkc hc
-      have h := ih (Nat.le_of_succ_le hkc)
-      change AtRegular (r := r) A (r.2.stateBefore k y).st at h
-      have hkEq := List.getElem?_eq_getElem hk
-      have hkt : r.2.events[k].time = t := by
-        have ht' : evtTime r k = t := le_antisymm ((mono _ _ hkc hc).trans hcstamp)
-          (hstamp ▸ mono _ _ (by omega : j + 1 ≤ k + 1) (hkc.trans hc))
-        simpa [evtTime, Model.Run.cutTime, hkEq] using ht'
-      have horder := List.pairwise_iff_getElem.mp hv.sorted j k hj hk (by omega)
-      rw [(List.getElem?_eq_some_iff.mp he).2] at horder
-      generalize hE : r.2.events[k] = e at hkEq hkt horder
-      change AtRegular (r := r) A (r.2.stateBefore (k + 1) y).st
-      rw (config := {transparency := .default}) [r.2.stateBefore_succ hkEq]
-      cases e with
-      | restart v u =>
-        change u = t at hkt
-        subst u
-        exfalso
-        exact horder.elim (fun h => (lt_irrefl _ h)) (fun h => (by decide : ¬ (1 : Nat) ≤ 0) h.2)
-      | tick v u =>
-        change u = t at hkt
-        subst u
-        by_cases hvy : v = y
-        · subst v
-          have hsame := (List.Nodup.getElem_inj_iff hv.nodup (hi := hj) (hj := hk)).mp
-            ((List.getElem?_eq_some_iff.mp he).2.trans hE.symm)
-          omega
-        · simpa only [Model.Run.step, Function.update_of_ne (Ne.symm hvy)] using h
-      | deliver v o u =>
-        change u = t at hkt
-        subst u
-        by_cases hvy : v = y
-        · subst v
-          have hlocal : (Reads.atCut r y k).time = t := h.1.trans htime
-          have hphase : (Reads.atCut r y k).time = (Family.params (Reads.atCut r y k)).ts
-              ((Family.params (Reads.atCut r y k)).slot (Reads.atCut r y k).time) +
-                2 * (Family.params (Reads.atCut r y k)).Δ := by rw [hlocal]; exact ht
-          obtain ⟨ht', hl, hr⟩ := deliver_regularPhase_read_fields (r := r) y
-            (r.2.stateBefore k y) o hphase
-          change (r.2.stateBefore k y).st.time = t at hlocal
-          rw [hlocal] at ht' hl hr
-          rw [Model.Run.step, Function.update_self]
-          exact ⟨ht'.trans htime.symm, hl.trans h.2.1, hr.trans h.2.2⟩
-        · simpa only [Model.Run.step, Function.update_of_ne (Ne.symm hvy)] using h
-  have h := keep c hjc le_rfl
-  exact ⟨h.1.trans htime, h.2⟩
+  have hA : Family.RegularPhase A A.time := by rw [htime]; exact ht
+  suffices keep : ∀ k, j + 1 ≤ k → k ≤ c → Family.SameRead A (Reads.atCut r y k) from
+    let h := keep c hjc le_rfl
+    ⟨h.1.trans htime, h.2⟩
+  intro k hjk
+  induction k, hjk using Nat.le_induction with
+  | base => exact fun _ => ⟨rfl, rfl, rfl⟩
+  | succ k hjk ih =>
+    intro hkc
+    have h := ih (Nat.le_of_succ_le hkc)
+    have hk : k < r.2.events.length := hkc.trans hc
+    have hkt : evtTime r k = t := le_antisymm
+      ((((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono _ _ hkc hc).trans
+        hcstamp) (hstamp ▸ evtTime_mono hv (Nat.le_of_succ_le hjk) hk)
+    have horder := List.pairwise_iff_getElem.mp valid.sorted j k hj hk hjk
+    refine CallLog.next_cut_cases (I := fun U _ => Family.SameRead A U) h (fun u hu => ?_)
+      (fun o u hu => ?_) fun u hu => ?_ <;>
+      obtain rfl : u = t := (evtTime_of_getElem hu).symm.trans hkt
+    · have := (List.Nodup.getElem_inj_iff valid.nodup (hi := hj) (hj := hk)).mp
+        (hje.trans (List.getElem?_eq_some_iff.mp hu).2.symm)
+      omega
+    · dsimp only
+      rw [CallLog.deliverLog_state, r.2.deliver_eq]
+      refine sameRead_duties hA _ (fun d hd => ?_) _
+        (fun U => Model.gossipCandidates _ U.st u) h
+      rcases List.mem_pair.mp (show d ∈ [Duty.receive u, .release] from hd) with rfl | rfl
+      exacts [.inr (.inl (htime ▸ rfl)), .inr (.inr (.inl rfl))]
+    · rw [hje, (List.getElem?_eq_some_iff.mp hu).2] at horder
+      exact (horder.elim (lt_irrefl _) fun h => (by decide : ¬ (1 : Nat) ≤ 0) h.2).elim
 
 /-- At the regular deadline the end cut reads exactly the locks and record
 of call zero. The logged frame still describes that call, not the end cut. -/
@@ -520,27 +367,16 @@ theorem regularCall_at_endCut (hv : (epbsSystem ep V).Valid r) {y : V} {t : Time
       let L := Reads.atCut r y (((epbsSystem ep V).trace r).endCut t)
       L.time = t ∧ L.node.ac.locks = e.acPost.locks ∧
         L.node.ac.latestConfirmed = e.acPost.latestConfirmed := by
-  have hc : 0 ≤ (epbsSystem ep V).cDur (epbsContract ep) r :=
-    mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
-  have hawake := ready.2.2.2 t (max_le ready.1
-    ((sub_le_self _ zero_le_one).trans (sub_le_self _ hc))) le_rfl
-  obtain ⟨j, e, ℓ, ht, _, he, hl, ho, hcut, hcall, hac, hact, hpre, hframe⟩ :=
-    tick_call_at hv ready.1 ready.2.1 ready.2.2.1 hawake
-  have valid : r.2.ExecutionValid := hv
-  have hs : r.2.ownKey y ∈ r.2.sel (.localDuty : Role) := by
-    rw [show r.2.sel .localDuty = Finset.univ from valid.selValid .localDuty]
-    exact Finset.mem_univ _
+  obtain ⟨j, he, ht, hlog⟩ := ready.tick_call hv
   have step : Reads.atCut r y (j + 1) = (r.2.tick (r.2.stateBefore j y) y t).1.st := by
     change (r.2.stateBefore (j + 1) y).st = _
     rw (config := {transparency := .default}) [r.2.stateBefore_succ he]
     rw [Model.Run.step, Function.update_self]
   obtain ⟨hT, hL, hR⟩ := tick_regularPhase_read_fields y (r.2.stateBefore j y) t
-    hawake hs (phase j)
+    ready.awake (localDuty_selected hv y) (phase j)
   rw [← step] at hT hL hR
   obtain ⟨hT', hL', hR'⟩ := regularPhase_read_fields_to_endCut hv he hT (phase (j + 1))
-  exact ⟨j, e, ℓ, ht, hl, ho, hcut, hcall, hac, he, hpre, hframe, hT',
-    hL'.trans (hL.trans (congrArg State.locks hact.symm)),
-    hR'.trans (hR.trans (congrArg State.latestConfirmed hact.symm))⟩
+  exact ⟨j, _, _, ht, hlog, rfl, rfl, rfl, rfl, he, rfl, rfl, hT', hL'.trans hL, hR'.trans hR⟩
 
 /-- The six-delay deadline of batch `s` is the regular phase of slot `s + 1`. -/
 theorem batch_regularPhase (y : V) (j s : Nat) :
@@ -585,80 +421,20 @@ theorem batch_regularCall_at_endCut (hv : (epbsSystem ep V).Valid r) {y : V} {s 
     regularCall_at_endCut hv ready (fun j => (batch_regularPhase (r := r) y j s).2)
   refine ⟨j, e, ℓ, hj, he, ho, hc, hcall, hev, hpre, hframe, ht, fun joined => ?_⟩
   obtain ⟨hslot, hphase⟩ := batch_regularPhase (r := r) y j s
-  have h := regularCall_read_fields (r := r) (y := y) (j := j) (s := s)
-    (e := e) (ℓ := ℓ) (hj.symm ▸ hac) ⟨hj.symm ▸ joined, hj.symm ▸ hslot, hj.symm ▸ hphase⟩
-  rw [hj] at h
+  have h := AC.tick_regular_read_fields (Φ := eraseFrame ℓ.frame) (Reads.atCut r y j).key
+    joined hslot hphase
+  rw [hac] at hl hr
   exact ⟨hl.trans h.1, hr.trans h.2⟩
-
-private theorem restartTime_le_atCut (y : V) {b : Time} (j : Nat)
-    (bound : ∀ k < j, ∀ u, r.2.events[k]? = some (.restart y u) → u ≤ b) :
-    (Reads.atCut r y j).node.ac.restartTime ≤ (b : WithBot Time) := by
-  let Q := fun L : Family.Local ep (Model.pubOf r.1) => L.node.ac.restartTime ≤ (b : WithBot Time)
-  change Q (r.2.stateBefore j y).st
-  induction j with
-  | zero => exact bot_le
-  | succ k ih =>
-    have hQ := ih (fun i hi u he => bound i (hi.trans (Nat.lt_succ_self _)) u he)
-    cases he : r.2.events[k]? with
-    | none =>
-      have hlen : r.2.events.length ≤ k := List.getElem?_eq_none_iff.mp he
-      unfold Model.Run.stateBefore at hQ ⊢
-      rwa [List.take_of_length_le (hlen.trans (Nat.le_succ k)), ← List.take_of_length_le hlen]
-    | some ev =>
-      rw [r.2.stateBefore_succ he]
-      by_cases hw : ev.node = y
-      · have ha (L : Family.Local ep (Model.pubOf r.1)) d (h : Q L) : Q (Family.act L d).1 := by
-          unfold Q at h ⊢
-          rwa [act_restartTime]
-        have hr (L : Family.Local ep (Model.pubOf r.1)) o ds (h : Q L) :
-            Q (Family.recordOwn L o ds) := by
-          unfold Q at h ⊢
-          rwa [recordOwn_restartTime]
-        cases ev with
-        | tick w t =>
-          change w = y at hw
-          subst w
-          rw [Model.Run.step, Function.update_self]
-          exact r.2.tick_invariant Q _ y t (fun L d _ => ha L d) (fun L o ds _ => hr L o ds) hQ
-        | deliver w o t =>
-          change w = y at hw
-          subst w
-          rw [Model.Run.step, Function.update_self]
-          exact r.2.deliver_invariant Q _ y o t (fun L d _ => ha L d)
-            (fun L x ds _ => hr L x ds) hQ
-        | restart w u =>
-          change w = y at hw
-          subst w
-          rw [Model.Run.step, Function.update_self]
-          exact WithBot.coe_le_coe.mpr (bound k (Nat.lt_succ_self _) u he)
-      · cases ev <;> simp only [Model.Event.node] at hw <;>
-          rw [Model.Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact hQ
 
 /-- At the regular deadline, a ready reader in a Healthy interval is joined if
 the batch starts after GST. A wake strictly after GST contradicts full participation. -/
 theorem batch_joined_of_healthy {g : Time} {s : Nat} {y : V} {j : Nat}
     (hv : (epbsSystem ep V).Valid r)
     (healthy : HealthyFor r g)
-    (hg : max g 0 ≤ slotStart r s)
-    (ready : ReadyRead ep r y (slotStart r s + 6 * r.1.ΔAC))
-    (tick : r.2.events[j]? = some (.tick y (slotStart r s + 6 * r.1.ΔAC))) :
+    (hg : max g 0 ≤ slotStart r s) :
     let L := Reads.atCut r y j
     AC.joined (Family.params L) (eraseState L.node.ac) (slotStart r s + 6 * r.1.ΔAC) := by
-  have hr := restartTime_le_atCut y (b := slotStart r s) j (r := r) fun k hkj u restart => by
-    have valid : r.2.ExecutionValid := hv
-    obtain ⟨-, -, asleep⟩ := valid.restart_at_wake y u (List.mem_of_getElem? restart)
-    have htime := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-      (k + 1) (j + 1) (by omega) (List.getElem?_eq_some_iff.mp tick).1
-    change r.2.cutTime (k + 1) ≤ r.2.cutTime (j + 1) at htime
-    simp only [Model.Run.cutTime, restart, tick, Model.Event.time] at htime
-    by_contra hn
-    have hlo := hg.trans (Int.le_sub_one_iff.mpr (lt_of_not_ge hn))
-    have hhi : u - 1 ≤ slotStart r s + 6 * r.1.ΔAC := (sub_le_self _ (by decide)).trans htime
-    have awake := healthy.awake y (u - 1) hlo (hhi.trans ready.2.1)
-      (fun hf => ready.2.2.1 (r.2.point.faultyAt_mono hhi hf))
-    change r.1.awake y (u - 1) = true at awake
-    rw [asleep] at awake
-    cases awake
+  have hr := (restartTime_le_gst hv healthy y j).trans (WithBot.coe_le_coe.mpr hg)
   dsimp only
   unfold AC.joined
   rw [(batch_regularPhase (r := r) y j s).1]

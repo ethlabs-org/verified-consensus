@@ -1187,7 +1187,8 @@ theorem older_origin_view_certificate (sleepy : SleepyFrom r s₀)
     push_cast at hlo
     linarith [r.1.ΔAC_pos]
   apply nextSlot_view_certificate hv svc hg hslot hq hqa (htime.symm ▸ hy) hjh
-    (fun hseats hheld _ => nextSlot_participant_margin sleepy hσ hsH hne hseats hheld)
+    (fun hseats hheld _ =>
+      nextSlot_participant_margin sleepy (r.2.key a.signer) hσ hsH hseats hheld)
   · intro c i hc hcs _
     obtain ⟨B, hB, hBr, _⟩ := target hc hcs
     have hb : ∃ B ∈ q.frame.tree, B.root = c.target.root := ⟨B, hB, hBr⟩
@@ -1839,7 +1840,7 @@ theorem sleepy_votesBefore (sleepy : SleepyFrom r s₀)
         · exact .inr ⟨by omega, hx'⟩
         · exact .inl (older_origin_view_certificate sleepy svc hσ (fun c i hc hcs =>
             sleepy.start.votes c i hc (by omega)) hq ha hy hF))
-    (sleepy_committee_faults sleepy s hx.slot_le)
+    (fun ht _ => sleepy_committee_faults sleepy (r.2.key a.signer) hx.slot_le ht)
   refine cast_above_origin_of_domain sleepy.clean hq ha hy hCover hA hem hlocks
     (origin_domain_of_full_checks sleepy.clean svc hc (hcs ▸ hs) hxc hq ha hy hjb hg hF
       sleepy.fail sleepy.start (hEv _ .start) hsup hKeep

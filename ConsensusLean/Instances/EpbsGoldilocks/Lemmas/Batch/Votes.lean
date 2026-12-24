@@ -1,9 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
-import ConsensusLean.Lemmas.Model.Credentials
-import ConsensusLean.Lemmas.Model.SysLog
-import Mathlib.Data.Finset.Card
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Init
 
 /-! # Signers in a healthy HEAD batch -/
@@ -16,29 +13,6 @@ open Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-private theorem stamp_le_of_entry {α : Type} {entries : List (α × Time)} {ok : α → Prop}
-    {a : α} {u : Time} (hm : (a, u) ∈ entries) (ha : ok a) :
-    State.stamp entries ok ≤ Goldilocks.AC.ETime.of u := by
-  classical
-  unfold State.stamp
-  suffices ∀ init : Goldilocks.AC.ETime,
-      entries.foldl (fun v e => if ok e.1 then min v (Goldilocks.AC.ETime.of e.2) else v)
-        init ≤ Goldilocks.AC.ETime.of u from this ⊤
-  intro init
-  induction entries generalizing init with
-  | nil => simp at hm
-  | cons e es ih =>
-    simp only [List.mem_cons] at hm
-    rw [List.foldl_cons]
-    rcases hm with rfl | hm
-    · rw [ite_eq_left ha]
-      exact (List.foldlRecOn (motive := fun v => v ≤ Goldilocks.AC.ETime.of u) es
-        _ (min_le_right _ _) fun v hv _ _ => by
-          split
-          · exact (min_le_left _ _).trans hv
-          · exact hv)
-    · exact ih hm _
-
 /-- A retained ballot is in early support when its target also resolves
 before the cut. For a FULL target the envelope needs its own strict stamp bound. -/
 theorem honest_votes_in_early_view {n : Nat} {A : State n} {Φ : Frame n} {s : Nat}
@@ -50,24 +24,14 @@ theorem honest_votes_in_early_view {n : Nat} {A : State n} {Φ : Frame n} {s : N
     (hFull : a.target.status = .full → ∃ P p B u, (P, p) ∈ A.envelopes ∧
       p < c ∧ (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ P.Binds B id) :
     a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support := by
-  classical
+  have hlt {u : Time} (h : u < c) : Goldilocks.AC.ETime.of u < Goldilocks.AC.ETime.of c :=
+    WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr h)
   obtain ⟨u, huc, hu⟩ := hVote
-  obtain ⟨B, b, hb, hr, hbc⟩ := hBlock
-  unfold State.headView Pool.read
-  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter]
-  have hlt : ∀ {u : Time}, u < c → Goldilocks.AC.ETime.of u < Goldilocks.AC.ETime.of c :=
-    fun h => WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr h)
-  refine ⟨⟨(a, u), ⟨hu, decide_eq_true ⟨hs, ?_⟩⟩, rfl⟩, ?_⟩
-  · exact hlt huc
-  unfold State.headStamp State.targetStamp
-  rw [ite_eq_left hRoot]
-  have hB := (stamp_le_of_entry (ok := fun C => C.root = a.target.root) hb hr).trans_lt (hlt hbc)
-  split
-  · rename_i hf
-    obtain ⟨P, p, C, v, hP, hpc, hC, hCr, hBind⟩ := hFull hf
-    refine max_lt hB (lt_of_le_of_lt ?_ (hlt hpc))
-    exact stamp_le_of_entry hP ⟨C, v, hC, hCr, hBind⟩
-  · exact hB
+  obtain ⟨B, w, hb, hr, hw⟩ := hBlock
+  refine AC.mem_read_support.mpr ⟨AC.mem_read_held.mpr ⟨u, hu, hs, hlt huc⟩,
+    AC.headStamp_lt_iff.mpr ⟨hRoot, ⟨B, w, hb, hr, hlt hw⟩, fun hf => ?_⟩⟩
+  obtain ⟨P, p, C, v, hP, hpc, hC, hCr, hBind⟩ := hFull hf
+  exact ⟨P, p, hP, hlt hpc, C, v, hC, hCr, hBind⟩
 
 end Consensus.EpbsGoldilocks
 

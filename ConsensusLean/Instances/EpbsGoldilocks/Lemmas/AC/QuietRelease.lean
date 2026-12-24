@@ -40,23 +40,10 @@ theorem tryHead_cases (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin 
     tryHead sp A Φ t self = (A, []) ∨
       ((tryHead sp A Φ t self).1.voted = (sp.slot t : Int) ∧
         (tryHead sp A Φ t self).1.restartTime = A.restartTime) := by
-  classical
-  unfold tryHead
-  dsimp only
-  generalize hw : walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.restartTime = A.restartTime := by
-    rw [← show (walk sp A Φ t false).1.restartTime = A.restartTime from rfl, hw]
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inl rfl
-  split
-  · exact Or.inr ⟨rfl, hU⟩
-  · refine Or.inr ⟨?_, ?_⟩
-    · rw [(optimistic_voted_restartTime _ _ _ _).1, (receive_voted_restartTime _ _ _ _).1]
-    · rw [(optimistic_voted_restartTime _ _ _ _).2, (receive_voted_restartTime _ _ _ _).2]
-      exact hU
+  exact tryHead_ind sp (Q := fun x => x = (A, []) ∨ x.1.voted = (sp.slot t : Int) ∧
+      x.1.restartTime = A.restartTime) (.inl rfl) (fun _ _ _ _ => .inr ⟨rfl, rfl⟩)
+    fun _ _ _ _ _ _ _ _ _ => .inr ⟨by rw [optimistic_voted, receive_voted],
+      by rw [optimistic_restartTime, receive_restartTime]⟩
 
 end AC
 

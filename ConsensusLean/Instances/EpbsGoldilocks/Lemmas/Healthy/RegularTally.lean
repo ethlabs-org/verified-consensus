@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -9,23 +10,20 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
-/-- The regular tally precedes any walk tally from the simultaneous PTC vote.
+/-- The regular tally precedes any walk tally from the simultaneous PTC vote, of kind `voter`.
 It uses the unrestricted held set but only the early support set. -/
-theorem AC.tick_regular_tally {sp : Goldilocks.AC.ACParams} {A : State sp.n}
+theorem AC.tick_regular_tally_voter {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {t : Time} {s : Nat} (self : Fin sp.n)
     (hjoin : joined sp A t) (hslot : sp.slot t = s + 1)
     (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ) :
     let q : Tally sp.n := ⟨.regular, Φ, t, s, {A.headView Φ s ⊤ with support :=
       (A.headView Φ s (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support}, none, none, none⟩
-    ∃ qs, (tick sp A Φ t self).1.tallies = qs ++ q :: A.tallies := by
+    ∃ qs, (tick sp A Φ t self).1.tallies = qs ++ q :: A.tallies ∧ ∀ w ∈ qs, w.kind = .voter := by
   classical
   intro q
-  have hhead : t ≠ sp.ts (sp.slot t) + sp.Δ := by
+  have hhead : t ≠ sp.ts (sp.slot t) + sp.Δ := fun he => by
     have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-    intro he
-    have he' : sp.Δ + sp.Δ = sp.Δ := by
-      simpa only [two_mul] using add_left_cancel (ht.symm.trans he)
-    exact (ne_of_gt (lt_add_of_pos_right _ hΔ)) he'
+    linarith only [ht, he, hΔ]
   have hreg : (regular sp A Φ t s).tallies = q :: A.tallies := by
     unfold regular
     dsimp only
@@ -37,12 +35,23 @@ theorem AC.tick_regular_tally {sp : Goldilocks.AC.ACParams} {A : State sp.n}
   rw [ite_eq_right (not_not_intro hjoin), ite_eq_right hhead, ite_eq_left ht, hslot]
   simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
   split
-  · have ⟨w, hw⟩ : ∃ w, (walk sp (regular sp A Φ t s) Φ t false true).1.tallies =
-        w :: (regular sp A Φ t s).tallies := ⟨_, rfl⟩
-    refine ⟨[w], ?_⟩
+  · have ⟨w, hw, hk⟩ : ∃ w, (walk sp (regular sp A Φ t s) Φ t false true).1.tallies =
+        w :: (regular sp A Φ t s).tallies ∧ w.kind = .voter := ⟨_, rfl, rfl⟩
+    refine ⟨[w], ?_, fun _ h => List.mem_singleton.mp h ▸ hk⟩
     change (walk sp (regular sp A Φ t s) Φ t false true).1.tallies = _
     rw [hw, hreg, List.singleton_append]
-  · exact ⟨[], hreg⟩
+  · exact ⟨[], hreg, List.forall_mem_nil _⟩
+
+/-- `tick_regular_tally_voter` without the kind of the later tally. -/
+theorem AC.tick_regular_tally {sp : Goldilocks.AC.ACParams} {A : State sp.n}
+    {Φ : Frame sp.n} {t : Time} {s : Nat} (self : Fin sp.n)
+    (hjoin : joined sp A t) (hslot : sp.slot t = s + 1)
+    (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ) :
+    let q : Tally sp.n := ⟨.regular, Φ, t, s, {A.headView Φ s ⊤ with support :=
+      (A.headView Φ s (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support}, none, none, none⟩
+    ∃ qs, (tick sp A Φ t self).1.tallies = qs ++ q :: A.tallies :=
+  let ⟨qs, h, _⟩ := tick_regular_tally_voter self hjoin hslot ht
+  ⟨qs, h⟩
 
 /-- The native regular tick contributes its exact tally to the event's read list,
 not just to the AC state at the first call. -/

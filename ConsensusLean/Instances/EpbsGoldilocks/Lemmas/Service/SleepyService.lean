@@ -39,7 +39,7 @@ theorem acService_of_delivers (hv : (epbsSystem ep V).Valid r)
     exact servedBy_of_call hv hsa hcall hkj htime hq
   relay := by
     intro x i B hx hA y j q hy hq hb hd hanc
-    exact acceptedBy_of_delivers hv hnc hdel hdl' (envelopeCalls_of_delivers hv hdel hdl') hx hA
+    exact acceptedBy_of_delivers hv hnc hdel hdl' hx hA
       (le_max_left _ _) (le_max_right _ _) hy hq hd ((sub_le_self _ zero_le_one).trans hb) hanc
 
 /-- **Service through the horizon from partial synchrony** with GST `g`. -/

@@ -53,26 +53,15 @@ theorem ingestLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (origin : Origin
   h d' o' b ((ingestLog_origin L o ds origin e he).symm.trans ho)
 
 theorem retryLog_ownFor (d : Option Duty) (k : Nat) (L : Local ep p) :
-    OwnFor d (retryLog k L).2 := by
-  classical
-  induction k generalizing L with
-  | zero => exact OwnFor.nil d
-  | succ k ih =>
-    unfold retryLog
-    split
-    · exact OwnFor.nil d
-    · exact (ingestLog_ownFor _ _ _ _ d (fun _ _ _ h => by cases h)).append (ih _)
+    OwnFor d (retryLog k L).2 := fun e he _ _ _ ho => by
+  obtain ⟨o, h⟩ := retryLog_origin k L e he
+  cases h.symm.trans ho
 
 theorem foldLog_ownFor {α β : Type} {sp : Goldilocks.AC.ACParams} (d : Option Duty)
     (f : β → α → β × List (LogEntry sp)) (hf : ∀ u x, OwnFor d (f u x).2) (start : β)
-    (xs : List α) : OwnFor d (foldLog f start xs).2 := by
-  unfold foldLog
-  suffices ∀ acc : β × List (LogEntry sp), OwnFor d acc.2 →
-      OwnFor d (xs.foldl (fun r x => let u := f r.1 x; (u.1, r.2 ++ u.2)) acc).2 from
-    this _ (OwnFor.nil d)
-  induction xs with
-  | nil => exact fun _ h => h
-  | cons x xs ih => exact fun acc h => ih _ (h.append (hf acc.1 x))
+    (xs : List α) : OwnFor d (foldLog f start xs).2 :=
+  (foldLog_replay f (fun _ => True) (fun g => ∀ d' o b, g.origin = .own d' o b → d' = d) start
+    trivial xs fun u x _ _ => ⟨trivial, hf u x⟩).2
 
 theorem processLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
     (d : Option Duty) (h : ∀ d' o' b, origin = .own d' o' b → d' = d) :
@@ -90,11 +79,10 @@ theorem recordOwnLog_ownFor (L : Local ep p) (o : Object p.n) (ds) (d : Option D
 theorem actLog_ownFor (L : Local ep p) (d : Duty) (d₀ : Option Duty) :
     OwnFor d₀ (actLog L d).2 := by
   classical
-  have hent : ∀ (L' : Local ep p) (o : Origin p.n) r, (∀ d' o' b, o ≠ .own d' o' b) →
-      OwnFor d₀ (entries L' o r) := by
-    intro L' o r ho e he d' o' b he'
+  have hent (L' : Local ep p) (d : Duty) (r) : OwnFor d₀ (entries L' (.duty d) r) := by
+    intro e he d' o' b he'
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp he
-    exact absurd he' (ho d' o' b)
+    cases he'
   cases d with
   | retry => exact retryLog_ownFor d₀ _ _
   | receive t =>
@@ -103,27 +91,20 @@ theorem actLog_ownFor (L : Local ep p) (d : Duty) (d₀ : Option Duty) :
         processLog u x.1 x.2 (.duty (.receive t)))
       (fun u x => processLog_ownFor u x.1 x.2 _ d₀ (fun _ _ _ h => by cases h))
       {L with time := t, inbox := []} L.inbox
-  | tick t => exact hent _ _ _ (fun _ _ _ h => by cases h)
+  | tick t => exact hent _ _ _
   | propose s =>
     simp only [actLog]
-    split <;> exact hent _ _ _ (fun _ _ _ h => by cases h)
-  | offer s => exact OwnFor.nil d₀
-  | release => exact OwnFor.nil d₀
+    split <;> exact hent _ _ _
+  | offer | release => exact OwnFor.nil d₀
   | attest =>
     simp only [actLog]
-    split
-    · exact OwnFor.nil d₀
-    · split
-      · exact hent _ _ _ (fun _ _ _ h => by cases h)
-      · split
-        · refine (hent _ _ _ (fun _ _ _ h => by cases h)).append ?_
-          intro e he d' o' b ho
-          rw [List.mem_singleton] at he
-          subst he; cases ho
-        · refine (hent _ _ _ (fun _ _ _ h => by cases h)).append ?_
-          intro e he d' o' b ho
-          rw [List.mem_singleton] at he
-          subst he; cases ho
+    repeat' split
+    all_goals first
+      | exact OwnFor.nil d₀
+      | exact hent _ _ _
+      | exact (hent _ _ _).append fun e he _ _ _ ho => by
+          cases List.mem_singleton.mp he
+          cases ho
 
 open Classical in
 /-- **A block call of an ingested item** is a call on the item's block, whose ingest checks
@@ -140,112 +121,41 @@ theorem ingestLog_block (L : Local ep p) (o : Object p.n) (ds) (origin : Origin 
       (acc = false → L.node.fg.onBlock B = none) ∧
       (acc = true → (L.node.fg.onBlock B).isSome) ∧
       e.acPre.envelopes = L.node.ac.envelopes ∧ e.acPre.observations = L.node.ac.observations := by
-  classical
-  unfold ingestLog at he
-  by_cases fwd : Forwarding o
-  · simp [fwd] at he
-  by_cases seen : o ∈ L.seen
-  · simp [fwd, seen] at he
-  by_cases fut : futureSlot L o
-  · simp [fwd, seen, fut] at he
-  by_cases dep : missingDependency L o
-  · simp [fwd, seen, fut, dep] at he
-  simp only [fwd, seen, fut, dep, ite_false] at he
-  split at he
-  · rename_i hm'; rw [hm] at hm'; cases hm'
-  · rename_i hm'; rw [hm] at hm'; cases hm'
-  · rename_i hm'; rw [hm] at hm'; cases hm'
-  rename_i i' hm'
-  rw [hm] at hm'
-  cases hm'
-  split at he
-  · rename_i k s dg hauth hlook
-    split_ifs at he with hcond hU
-    all_goals try simp at he
-    all_goals
-      obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-      simp only at hc
-      subst hc
-      unfold Goldilocks.Node.onBlock at hcm
-      split at hcm
-      · cases hcm
-      split at hcm
-      · rename_i hnone
-        have hc' := List.mem_singleton.mp hcm
-        injection hc' with h; injection h with h h'
-        subst h; subst h'
-        refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
-          hcond.2.2.2.2, (by obtain ⟨P, _, hp, hc, _⟩ := hcond.2.2.2.1; exact ⟨P, hp, hc⟩),
-          fun _ => hnone, ?_, rfl, rfl⟩
-        intro h; exact absurd h Bool.false_ne_true
-      · rename_i fg' hsome
-        rcases List.mem_cons.mp hcm with h | h
-        · injection h with h; injection h with h h'
-          subst h; subst h'
-          refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
-            hcond.2.2.2.2, (by obtain ⟨P, _, hp, hc, _⟩ := hcond.2.2.2.1; exact ⟨P, hp, hc⟩),
-            ?_, ?_, rfl, rfl⟩
-          · intro h; exact absurd h (by decide)
-          · intro _; rw [hsome]; rfl
-        · simp [Goldilocks.Node.acCall] at h
-  · simp at he
+  revert he
+  refine ingestLog_ind (Q := fun _ ℓ => e ∈ ℓ → _) nofun (fun _ _ _ _ _ => nofun)
+    (fun _ _ => nofun) (fun _ _ _ _ _ _ he => ?_) (fun _ _ _ _ _ _ _ he => ?_)
+    fun _ _ _ hB hslot _ _ _ he => ?_
+  · cases List.mem_singleton.mp he; cases hc
+  · cases List.mem_singleton.mp he; cases hc
+  obtain ⟨i, k, s, dg, hi, ha, hl, rfl, hfresh, hs, -, ⟨P, _, hP, hbind, -⟩, hatt, rfl⟩ := hB
+  cases hm.symm.trans hi
+  rcases onBlock_cases hslot with ⟨hn, h⟩ | ⟨fg, hn, h⟩ <;> rw [h] at he
+  · cases List.mem_singleton.mp he
+    cases hc
+    exact ⟨dg, k, s, hl, ha, rfl, Option.isNone_iff_eq_none.mpr hfresh, hs, hatt, ⟨P, hP, hbind⟩,
+      fun _ => hn, nofun, rfl, rfl⟩
+  · rcases List.mem_cons.mp he with rfl | he
+    · cases hc
+      exact ⟨dg, k, s, hl, ha, rfl, Option.isNone_iff_eq_none.mpr hfresh, hs, hatt,
+        ⟨P, hP, hbind⟩, nofun, fun _ => Option.isSome_iff_exists.mpr ⟨fg, hn⟩, rfl, rfl⟩
+    · cases List.mem_singleton.mp he; cases hc
 
 /-- A block cut of an ingest is its first entry. -/
 theorem ingestLog_block_index (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
     {q : Nat} {x} (hx : (ingestLog L o ds origin).2[q]? = some x) {B : Beacon p.n} {acc : Bool}
     (hc : x.cut = .fg (.block B acc)) : q = 0 := by
-  classical
-  have key : ∀ {L' : Local ep p} {r : Goldilocks.NodeState (epbsAC (params L')) ×
-      List (Goldilocks.Cut (epbsAC (params L')))},
-      (entries L' origin r)[q]? = some x →
-      (∀ q' c, r.2[q']? = some c → ∀ B' acc', c = .fg (.block B' acc') → q' = 0) → q = 0 := by
-    intro L' r hq hr
-    unfold entries at hq
-    rw [List.getElem?_map] at hq
-    cases hc' : r.2[q]? with
-    | none => rw [hc'] at hq; cases hq
-    | some c =>
-      rw [hc'] at hq
-      simp only [Option.map_some, Option.some.injEq] at hq
-      subst hq
-      exact hr q c hc' B acc hc
-  have onBlock_ok : ∀ (key : Fin (params L).n) (nd : Goldilocks.NodeState (epbsAC (params L)))
-      (t : Time) (B' : Beacon p.n) q' c,
-      (Goldilocks.Node.onBlock key nd t B').2[q']? = some c →
-      ∀ B'' acc', c = .fg (.block B'' acc') → q' = 0 := by
-    intro key nd t B' q' c h B'' acc' hc'
-    subst hc'
-    unfold Goldilocks.Node.onBlock at h
-    split at h
-    · simp at h
-    split at h
-    · rcases q' with _ | q'
-      · rfl
-      · simp at h
-    · rcases q' with _ | _ | q'
-      · rfl
-      · simp [Goldilocks.Node.acCall] at h
-      · simp at h
-  have single_ac : ∀ (L' : Local ep p) (r : Goldilocks.NodeState (epbsAC (params L')) ×
-      Goldilocks.Cut (epbsAC (params L'))), (∀ B' acc', r.2 ≠ .fg (.block B' acc')) →
-      ∀ q' c, [r.2][q']? = some c → ∀ B' acc', c = .fg (.block B' acc') → q' = 0 := by
-    intro L' r hr q' c h B' acc' hc'
-    rcases q' with _ | q'
+  have single {sp : Goldilocks.AC.ACParams} {a x : LogEntry sp} (h : [a][q]? = some x) : q = 0 :=
+    Nat.lt_one_iff.mp (List.getElem?_eq_some_iff.mp h).1
+  revert x
+  refine ingestLog_ind (Q := fun _ ℓ => ∀ {x}, ℓ[q]? = some x → x.cut = .fg (.block B acc) → q = 0)
+    nofun (fun _ _ _ _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ _ _ _ h _ => single h)
+    (fun _ _ _ _ _ _ _ _ h _ => single h) fun _ _ _ _ hslot _ _ _ x hx hc => ?_
+  rcases onBlock_cases hslot with ⟨-, h⟩ | ⟨fg, -, h⟩ <;> rw [h] at hx
+  · exact single hx
+  · rcases q with _ | _ | q
     · rfl
-    · simp at h
-  unfold ingestLog at hx
-  repeat' split at hx
-  all_goals (try simp only [apply_ite Prod.snd] at hx)
-  all_goals (try split_ifs at hx)
-  all_goals first
-    | simp at hx
-    | exact key hx (onBlock_ok _ _ _ _)
-    | (refine key hx (fun q' c h B' acc' hc' => ?_)
-       rcases q' with _ | q'
-       · rfl
-       · first
-         | (unfold Goldilocks.Node.onMessage at h; simp at h)
-         | (unfold Goldilocks.Node.onAttestation at h; simp at h))
+    · cases hx; cases hc
+    · cases hx
 
 /-- A direct own entry of recording `o` comes from ingesting `o`. -/
 theorem recordOwnLog_direct (L : Local ep p) (o : Object p.n) (ds) (d : Option Duty) {e}
@@ -281,36 +191,24 @@ theorem dutyStepLog_ownFor (y : V) (nd : EngineNode ep E) (d : Duty) :
 theorem releaseAllLog_nil (y : V) (d : Option Duty) (nd : EngineNode ep E) :
     (releaseAllLog ρ y d nd []).2 = [] := rfl
 
-theorem releaseAllLog_single (y : V) (d : Option Duty) (nd : EngineNode ep E) (c) {e}
-    (he : e ∈ (releaseAllLog ρ y d nd [c]).2) :
-    e ∈ (recordOwnLog nd.st c (Model.digests ρ.hash c) d).2 := by
-  unfold releaseAllLog at he
-  dsimp only at he
-  split at he
-  · rcases List.mem_append.mp he with h | h
-    · exact h
-    · cases h
-  · cases he
-
-theorem signedMsgs_single (y : V) (d : Duty) (m cs) :
-    ρ.signedMsgs y d [(m, cs)] = [] ∨
-      ρ.signedMsgs y d [(m, cs)] = [.mk (.signed (ρ.ownKey y)
-        (Wire.signRole m)) m cs] := by
-  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
-  split_ifs
-  · simp only [List.filterMap_cons, List.filterMap_nil]
-    split_ifs <;> simp
-  · exact Or.inl rfl
-
+/-- Releasing the signed form of one candidate logs its record, or nothing. -/
 theorem releaseAllLog_signed_single (y : V) (d : Option Duty) (nd : EngineNode ep E) (d' : Duty)
-    (m cs) {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [(m, cs)])).2) :
-    e ∈ (recordOwnLog nd.st (.mk (.signed (ρ.ownKey y)
-      (Wire.signRole m)) m cs)
-      (Model.digests ρ.hash (.mk (.signed (ρ.ownKey y)
-        (Wire.signRole m)) m cs)) d).2 := by
-  rcases signedMsgs_single ρ y d' m cs with h0 | h0 <;> rw [h0] at he
+    (m cs) {q : Nat} {e}
+    (he : (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [(m, cs)])).2[q]? = some e) :
+    (recordOwnLog nd.st (.mk (.signed (ρ.ownKey y) (Wire.signRole m)) m cs)
+      (Model.digests ρ.hash (.mk (.signed (ρ.ownKey y) (Wire.signRole m)) m cs)) d).2[q]? =
+        some e := by
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at he
+  split_ifs at he
+  · simp only [List.filterMap_cons, List.filterMap_nil] at he
+    split_ifs at he
+    · unfold releaseAllLog at he
+      dsimp only at he
+      split at he
+      · exact (congrArg (·[q]?) (List.append_nil _)).symm.trans he
+      · cases he
+    · cases he
   · cases he
-  · exact releaseAllLog_single ρ y d nd _ he
 
 theorem releaseAllLog_signed_nil (y : V) (d : Option Duty) (nd : EngineNode ep E) (d' : Duty)
     {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [])).2) : False := by
@@ -351,7 +249,9 @@ theorem dutyStepLog_propose_block (y : V) (nd : EngineNode ep E) (s : Nat) {e}
   obtain ⟨n₁, c₁, _ | ⟨choice, h⟩⟩ := R
   · exact (releaseAllLog_signed_nil ρ y _ _ _ he).elim
   dsimp only at he
-  have hi := recordOwnLog_direct _ _ _ _ (releaseAllLog_signed_single ρ y _ _ _ _ _ he) ho
+  obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp he
+  have hi := recordOwnLog_direct _ _ _ _
+    (List.mem_of_getElem? (releaseAllLog_signed_single ρ y _ _ _ _ _ hq)) ho
   obtain ⟨digest, k, s', -, -, hB, hnone, -, hwf, -, hrf, hacc, henv, hobs⟩ :=
     ingestLog_block _ _ _ _ rfl hi hc
   have hn₁ : n₁.fg = nd.st.node.fg := (congrArg (fun x => x.1.fg) hR).symm
@@ -360,21 +260,6 @@ theorem dutyStepLog_propose_block (y : V) (nd : EngineNode ep E) (s : Nat) {e}
   · rw [← hn₁]; exact hnone
   · intro h; rw [← hn₁]; exact hrf h
   · intro h; rw [← hn₁]; exact hacc h
-
-theorem dutyStepLog_propose_refused (y : V) (nd : EngineNode ep E) (s : Nat) {e}
-    (he : e ∈ (dutyStepLog ρ y nd (.propose s)).2) {o}
-    (ho : e.origin = .own (some (.propose s)) o true) {B : Beacon (Model.pubOf E).n}
-    (hc : e.cut = .fg (.block B false)) :
-    ∃ choice h, (Goldilocks.Node.acProposal nd.st.node nd.st.time).2.2 = some (choice, h) ∧
-      ∃ i : Item (Model.pubOf E).n, ∃ digest k,
-        i.parent = parentRef ep.genesisRoot choice.head.root ∧
-        i.slot = s ∧ i.atts = nd.st.node.fg.proposalAttestations choice.head ∧
-        B = i.beacon ep.genesisRoot digest k ∧ (nd.st.node.fg.blocks B.root).isNone ∧
-        (∀ a ∈ i.atts, a.WellFormed) ∧
-        nd.st.node.fg.onBlock B = none := by
-  obtain ⟨n₁, c₁, choice, h, hR, i, digest, k, h1, h2, h3, -, h4, h5, h6, h7, -⟩ :=
-    dutyStepLog_propose_block ρ y nd s he ho hc
-  exact ⟨choice, h, by rw [hR], i, digest, k, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
 theorem recordOwnLog_block_index {L : Local ep p} {o : Object p.n} {ds} {d : Option Duty}
     {q : Nat} {e} (hq : (recordOwnLog L o ds d).2[q]? = some e)
@@ -387,28 +272,6 @@ theorem recordOwnLog_block_index {L : Local ep p} {o : Object p.n} {ds} {d : Opt
     exact ingestLog_block_index _ _ _ _ hq hc
   · rw [List.getElem?_append_right (by omega)] at hq
     cases (hr e (List.mem_of_getElem? hq) _ _ _ ho).2
-
-theorem releaseAllLog_single_eq (y : V) (d : Option Duty) (nd : EngineNode ep E) (c) :
-    (releaseAllLog ρ y d nd [c]).2 = (recordOwnLog nd.st c (Model.digests ρ.hash c) d).2 ∨
-      (releaseAllLog ρ y d nd [c]).2 = [] := by
-  unfold releaseAllLog
-  dsimp only
-  split
-  · exact Or.inl (List.append_nil _)
-  · exact Or.inr rfl
-
-theorem releaseAllLog_signed_single_index (y : V) (d : Option Duty) (nd : EngineNode ep E)
-    (d' : Duty) (m cs) {q : Nat} {e}
-    (he : (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [(m, cs)])).2[q]? = some e) :
-    (recordOwnLog nd.st (.mk (.signed (ρ.ownKey y)
-      (Wire.signRole m)) m cs)
-      (Model.digests ρ.hash (.mk (.signed (ρ.ownKey y)
-        (Wire.signRole m)) m cs)) d).2[q]? = some e := by
-  rcases signedMsgs_single ρ y d' m cs with h0 | h0 <;> rw [h0] at he
-  · simp [releaseAllLog] at he
-  · rcases releaseAllLog_single_eq ρ y d nd _ with h1 | h1 <;> rw [h1] at he
-    · exact he
-    · simp at he
 
 theorem actLog_propose_log (nd : EngineNode ep E) (s : Nat) :
     (actLog nd.st (.propose s)).2 = entries nd.st (.duty (.propose s))
@@ -453,8 +316,7 @@ theorem dutyStepLog_propose_index (y : V) (nd : EngineNode ep E) (s : Nat) {q : 
   obtain ⟨n₁, c₁, _ | ⟨choice, h⟩⟩ := R
   · exact (releaseAllLog_signed_nil ρ y _ _ _ hmem).elim
   dsimp only at hq hmem
-  have hq' := releaseAllLog_signed_single_index ρ y _ _ _ _ _ hq
-  have := recordOwnLog_block_index hq' ho hc
+  have := recordOwnLog_block_index (releaseAllLog_signed_single ρ y _ _ _ _ _ hq) ho hc
   omega
 
 /-- The log of running duties `d :: ds` is `d`'s log, then the rest's (`runDutiesLog_cons`). -/
@@ -477,25 +339,17 @@ theorem releaseAllLog_own_mem {y : V} {d : Option Duty} {nd : EngineNode ep E} {
     (he : e ∈ (releaseAllLog ρ y d nd cs).2) {d' o b} (ho : e.origin = .own d' o b) : d' = d :=
   releaseAllLog_ownFor ρ y d nd cs e he _ _ _ ho
 
-/-- Running duties none of which is `d₀` logs no own entry for `d₀`. -/
-theorem runDutiesLog_not_own (y : V) (d₀ : Duty) :
-    ∀ (ds : List Duty) (nd : EngineNode ep E), d₀ ∉ ds →
-      ∀ e ∈ (runDutiesLog ρ y nd ds).2, ∀ o b, e.origin ≠ .own (some d₀) o b := by
-  intro ds
-  induction ds with
-  | nil => intro nd _ e he; cases he
+/-- An own entry logged while running duties is for one of them. -/
+theorem runDutiesLog_own_mem {y : V} {nd : EngineNode ep E} {ds : List Duty} {e}
+    (he : e ∈ (runDutiesLog ρ y nd ds).2) {d₀ : Duty} {o b}
+    (ho : e.origin = .own (some d₀) o b) : d₀ ∈ ds := by
+  induction ds generalizing nd with
+  | nil => cases he
   | cons d ds ih =>
-    intro nd hd e he o b ho
-    rw [runDutiesLog_cons'] at he
-    rcases List.mem_append.mp he with he | he
-    · have := dutyStepLog_ownFor ρ y nd d e he _ _ _ ho
-      exact hd (Option.some.inj this ▸ List.mem_cons_self)
-    · exact ih (dutyStepLog ρ y nd d).1.1 (fun h => hd (List.mem_cons_of_mem _ h)) e he o b ho
-
-theorem runDutiesLog_not_own_mem {y : V} {nd : EngineNode ep E} {ds : List Duty} {e}
-    (he : e ∈ (runDutiesLog ρ y nd ds).2) {d₀ : Duty} (hd : d₀ ∉ ds) {o b}
-    (ho : e.origin = .own (some d₀) o b) : False :=
-  runDutiesLog_not_own ρ y d₀ ds nd hd e he o b ho
+    rcases runDutiesLog_cons_mem ρ he with he | he
+    · cases dutyStepLog_own_mem ρ he ho
+      exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (ih he ho)
 
 end Engine
 
@@ -549,11 +403,11 @@ theorem eventLog_own_propose {y : V} {k : Nat} {e} (he : e ∈ eventLog r y k) {
           · cases CallLog.dutyStepLog_own_mem r.2 he ho
           · split_ifs at he with hp hq
             all_goals first
-              | (refine (CallLog.runDutiesLog_not_own_mem r.2 he ?_ ho).elim; simp; done)
+              | (have := CallLog.runDutiesLog_own_mem r.2 he ho; simp at this; done)
               | rcases CallLog.runDutiesLog_cons_mem r.2 he with he | he
                 · obtain ⟨rfl⟩ := Option.some.inj (CallLog.dutyStepLog_own_mem r.2 he ho)
                   exact ⟨t, hev, hp.1, hp.2, rfl, he⟩
-                · exact (CallLog.runDutiesLog_not_own_mem r.2 he (by simp) ho).elim
+                · have := CallLog.runDutiesLog_own_mem r.2 he ho; simp at this
         · cases CallLog.releaseAllLog_own_mem r.2 he ho
       · cases he
     · cases he
@@ -563,8 +417,8 @@ theorem eventLog_own_propose {y : V} {k : Nat} {e} (he : e ∈ eventLog r y k) {
       unfold CallLog.deliverLog at he
       dsimp only at he
       rcases List.mem_append.mp he with he | he
-      · refine (CallLog.runDutiesLog_not_own_mem r.2 he ?_ ho).elim
-        simp [Model.protoOf, epbsFamily]
+      · have := CallLog.runDutiesLog_own_mem r.2 he ho
+        simp [Model.protoOf, epbsFamily] at this
       · cases CallLog.releaseAllLog_own_mem r.2 he ho
     · cases he
   · rename_i v t hev
@@ -609,6 +463,56 @@ theorem own_propose_block_entry {y : V} {k : Nat} {e} (he : e ∈ eventLog r y k
   rw [hL] at this
   exact this
 
+/-- A node whose tick logged something was awake. -/
+theorem awake_of_tick_log {v : V} {i : Nat} {t : Time} (htick : r.2.events[i]? = some (.tick v t))
+    {e} (he : e ∈ eventLog r v i) : r.1.awake v t = true := by
+  by_contra haw
+  unfold eventLog at he
+  rw [htick] at he
+  simp [CallLog.tickLog, haw] at he
+
+/-- **The log of a tick that proposes**: the tick duty's log, then the propose duty's, then the
+other duties' and the gossip records'. -/
+theorem eventLog_propose_tick {v : V} {i s : Nat} {t : Time} {rest}
+    (htick : r.2.events[i]? = some (.tick v t)) (haw : r.1.awake v t = true)
+    (hd : (Model.protoOf (epbsFamily ep) r.1).duties t = .tick t :: .propose s :: rest) :
+    let start : CallLog.EngineNode ep r.1 :=
+      ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i v).st t
+        (Model.mempool r.2.inbox v t), (r.2.stateBefore i v).seen⟩
+    let A := CallLog.dutyStepLog r.2 v start (.tick t)
+    let P := CallLog.dutyStepLog r.2 v A.1.1 (.propose s)
+    let R := CallLog.runDutiesLog r.2 v P.1.1 rest
+    eventLog r v i = A.2 ++ (P.2 ++ (R.2 ++ (CallLog.releaseAllLog r.2 v none R.1.1
+      (Model.gossipCandidates (Model.protoOf (epbsFamily ep) r.1) R.1.1.st t)).2)) := by
+  intro start A P R
+  unfold eventLog
+  rw [htick]
+  simp only [ite_true]
+  unfold CallLog.tickLog
+  simp only [haw, ite_true]
+  erw [hd, CallLog.runDutiesLog_cons]
+  dsimp only
+  erw [CallLog.runDutiesLog_cons]
+  simp only [List.append_assoc]
+  rfl
+
+/-- The store replayed to the end of an event's first duty is the duty's. -/
+theorem fgBeforeCall_first_duty {v : V} {i : Nat} {t : Time} {tx} {seen} {d : Duty} {g}
+    (hg : eventLog r v i = (CallLog.dutyStepLog r.2 v
+      ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i v).st t tx, seen⟩ d).2 ++ g) :
+    let A := (CallLog.dutyStepLog r.2 v
+      ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i v).st t tx, seen⟩ d)
+    fgBeforeCall r v i A.2.length = A.1.1.st.node.fg := by
+  intro A
+  unfold fgBeforeCall
+  rw [hg, List.take_left]
+  convert dutyStepLog_replay r.2 v
+    ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i v).st t tx, seen⟩ d using 2
+  case e'_4 => rfl
+  funext st x
+  rcases x with ⟨o', c, pre, post⟩
+  rcases c with (⟨_, _ | _⟩ | _ | _) | _ <;> rfl
+
 /-- **The index form of the own block entry of a proposal**: the store replayed to the entry is
 the proposal read's store, and the entry right before it is the propose duty's AC proposal call,
 on that store's frame. -/
@@ -626,84 +530,41 @@ theorem own_propose_index {y : V} {k p : Nat} {e} (hp : (eventLog r y k)[p]? = s
   rw [hte]
   obtain ⟨rest, hd, hnr⟩ := duties_propose (ep := ep) r.1 ht0 htm
   rw [← hs] at hd
-  have haw : r.1.awake y t = true := by
-    by_contra haw
-    have : eventLog r y k = [] := by
-      unfold eventLog; rw [hev]; simp [CallLog.tickLog, haw]
-    rw [this] at hp; simp at hp
+  have haw := awake_of_tick_log hev (List.mem_of_getElem? hp)
   let start : CallLog.EngineNode ep r.1 :=
     ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore k y).st t
       (Model.mempool r.2.inbox y t), (r.2.stateBefore k y).seen⟩
   let A := CallLog.dutyStepLog r.2 y start (.tick t)
   let P := CallLog.dutyStepLog r.2 y A.1.1 (.propose s)
-  obtain ⟨g, hgo, hg⟩ : ∃ g : List (LogEntry (params (r.2.stateBefore k y).st)),
-      (∀ x ∈ g, ∀ o b, x.origin ≠ .own (some (.propose s)) o b) ∧ eventLog r y k =
-      (CallLog.runDutiesLog r.2 y start ((Model.protoOf (epbsFamily ep) r.1).duties t)).2 ++ g := by
-    unfold eventLog
-    rw [hev]
-    simp only [ite_true]
-    unfold CallLog.tickLog
-    simp only [haw, ite_true]
-    refine ⟨_, ?_, rfl⟩
-    intro x hx o b hxo
-    exact absurd (CallLog.releaseAllLog_own_mem r.2 hx hxo) (by simp)
-  have hR : (CallLog.runDutiesLog r.2 y start ((Model.protoOf (epbsFamily ep) r.1).duties t)).2 =
-      A.2 ++ (P.2 ++ (CallLog.runDutiesLog r.2 y P.1.1 rest).2) := by
-    rw [hd]
-    exact (CallLog.runDutiesLog_cons' r.2 y start _ _).trans
-      (congrArg (A.2 ++ ·) (CallLog.runDutiesLog_cons' r.2 y A.1.1 _ _))
-  rw [hR] at hg
-  have hRo : ∀ x ∈ (CallLog.runDutiesLog r.2 y P.1.1 rest).2, ∀ o b,
-      x.origin ≠ .own (some (.propose s)) o b :=
-    fun x hx o b hxo => CallLog.runDutiesLog_not_own_mem r.2 hx (hnr s) hxo
-  rw [hg] at hp
+  have hg := eventLog_propose_tick hev haw hd
+  have hAr := fgBeforeCall_first_duty hg
   -- the entry is in the propose duty's log, at its index 1
   have hpA : A.2.length ≤ p := by
     by_contra hlt
-    rw [List.append_assoc, List.getElem?_append_left (by omega)] at hp
+    rw [hg, List.getElem?_append_left (Nat.lt_of_not_le hlt)] at hp
     cases CallLog.dutyStepLog_own_mem r.2 (List.mem_of_getElem? hp) ho
-  have hpP : (P.2 ++ ((CallLog.runDutiesLog r.2 y P.1.1 rest).2 ++ g))[p - A.2.length]? =
-      some e := by
-    rw [List.append_assoc, List.getElem?_append_right hpA, List.append_assoc] at hp
-    exact hp
+  rw [hg, List.getElem?_append_right hpA] at hp
   have hqP : P.2[p - A.2.length]? = some e := by
     by_cases hlt : p - A.2.length < P.2.length
-    · rwa [List.getElem?_append_left hlt] at hpP
-    · rw [List.getElem?_append_right (by omega)] at hpP
-      rcases List.mem_append.mp (List.mem_of_getElem? hpP) with hx | hx
-      · exact (hRo e hx o true ho).elim
-      · exact (hgo e hx o true ho).elim
+    · rwa [List.getElem?_append_left hlt] at hp
+    · rw [List.getElem?_append_right (Nat.le_of_not_lt hlt)] at hp
+      rcases List.mem_append.mp (List.mem_of_getElem? hp) with hx | hx
+      · exact (hnr s (CallLog.runDutiesLog_own_mem r.2 hx ho)).elim
+      · cases CallLog.releaseAllLog_own_mem r.2 hx ho
   obtain ⟨hq1, e₀, he₀, he₀o, he₀c⟩ := CallLog.dutyStepLog_propose_index r.2 y A.1.1 s hqP ho hc
   have hL : A.1.1.st = proposalRead ep r k y t := by
     change (CallLog.dutyStepLog r.2 y start (.tick t)).1.1.st = _
     rw [CallLog.dutyStepLog_state]; rfl
-  obtain ⟨Pt, hPt⟩ : ∃ Pt, P.2 = e₀ :: Pt := by
-    cases hP : P.2 with
-    | nil => rw [hP] at he₀; cases he₀
-    | cons x Pt => rw [hP] at he₀; cases he₀; exact ⟨Pt, rfl⟩
-  refine ⟨?_, A.2.length, e₀, _, by omega, ?_, he₀o, he₀c, rfl, ?_⟩
-  · have hp' : p = A.2.length + 1 := by omega
-    have hrep := dutyStepLog_replay r.2 y start (.tick t)
-    rw [← hL]
-    unfold fgBeforeCall
-    rw [hg, hp', hPt, List.append_assoc, List.take_append,
-      List.take_of_length_le (by omega), Nat.add_sub_cancel_left, List.foldl_append]
-    simp only [List.cons_append, List.take_succ_cons, List.take_zero, List.foldl_cons,
-      List.foldl_nil, he₀c]
-    convert hrep using 2
-    case e'_4 => rfl
-    funext st x
-    rcases x with ⟨o', c, pre, post⟩
-    cases c with
-    | ac ℓ => rfl
-    | fg l =>
-      cases l with
-      | block B accepted => cases accepted <;> rfl
-      | attest B a => rfl
-      | attestation a => rfl
-  · rw [hg, List.append_assoc, List.getElem?_append_right le_rfl, Nat.sub_self,
-      List.append_assoc, List.getElem?_append_left (by rw [hPt]; simp)]
+  have hpe : (eventLog r y k)[A.2.length]? = some e₀ := by
+    rw [hg, List.getElem?_append_right le_rfl, Nat.sub_self,
+      List.getElem?_append_left (List.getElem?_eq_some_iff.mp he₀).1]
     exact he₀
+  refine ⟨?_, A.2.length, e₀, _, by omega, hpe, he₀o, he₀c, rfl, ?_⟩
+  · rw [show p = A.2.length + 1 by omega, ← hL, ← hAr]
+    unfold fgBeforeCall
+    rw [List.take_add_one, hpe]
+    simp only [Option.toList_some, List.foldl_append, List.foldl_cons, List.foldl_nil, he₀c]
+    rfl
   · change Goldilocks.Node.frame A.1.1.st.node = _
     rw [hL]; rfl
 
@@ -764,9 +625,8 @@ theorem own_call_not_refused (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} 
     (he : e ∈ eventLog r y k) {s o} (ho : e.origin = .own (some (.propose s)) o true)
     {B : Beacon (Fintype.card V)} (hc : e.cut = .fg (.block B false)) : False := by
   classical
-  obtain ⟨t, hev, ht0, htm, hs, he'⟩ := eventLog_own_propose he ho
-  obtain ⟨choice, h, hprop, i, digest, key, hpar, hislot, hatts, hB, hnone, hwf, hon⟩ :=
-    CallLog.dutyStepLog_propose_refused r.2 y _ s he' ho hc
+  obtain ⟨t, hev, ht0, htm, hs, n₁, c₁, choice, h, hprop, i, digest, key, hpar, hislot, hatts, -,
+    hB, hnone, hwf, hon, -⟩ := own_propose_block_entry he ho hc
   -- the slot and the proposal read
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hm : t % (4 * r.1.ΔAC) = 0 := htm
@@ -780,16 +640,8 @@ theorem own_call_not_refused (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} 
     have h1 : t / (4 * r.1.ΔAC) * (4 * r.1.ΔAC) = t :=
       Int.ediv_mul_cancel (Int.dvd_of_emod_eq_zero hm)
     rw [hs'']; linarith
-  have hL : (CallLog.dutyStepLog r.2 y ⟨(Model.protoOf (epbsFamily ep) r.1).clock
-      (r.2.stateBefore k y).st t (Model.mempool r.2.inbox y t), (r.2.stateBefore k y).seen⟩
-      (.tick t)).1.1.st = proposalRead ep r k y t := by
-    rw [CallLog.dutyStepLog_state]; rfl
   obtain ⟨hLS, hNC⟩ := Family.lockSlot_proposalRead r hv (s := s') ht hev
-  rw [← hL] at hLS hNC
-  clear hL he' he
-  generalize (CallLog.dutyStepLog r.2 y ⟨(Model.protoOf (epbsFamily ep) r.1).clock
-      (r.2.stateBefore k y).st t (Model.mempool r.2.inbox y t), (r.2.stateBefore k y).seen⟩
-      (.tick t)).1.1.st = L at hprop hatts hnone hwf hon hLS hNC
+  generalize proposalRead ep r k y t = L at hprop hatts hnone hwf hon hLS hNC
   obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp hNC
   obtain ⟨hT, -⟩ := AC.lockSlot_iff.mp hLS
   -- the proposal head is a stored block above the finalized tip
@@ -802,7 +654,7 @@ theorem own_call_not_refused (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} 
     rw [he, hC'] at hB'
     rw [Option.some.inj hB']
   have hprop' : (AC.proposal (params L) (eraseState L.node.ac) Φ L.time).2 =
-      some (choice, h) := hprop
+      some (choice, h) := congrArg (fun x => x.2.2) hprop
   obtain ⟨-, -, hhead, -⟩ := AC.proposal_parent_ready (params L) _ _ _ hinj (Prod.ext rfl hprop')
   obtain ⟨Pr, hPr, hFPr, hPe⟩ : ∃ Pr ∈ L.node.fg.tree, L.node.fg.Anc L.node.fg.F Pr ∧
       eraseBlock Pr = choice.head := by
@@ -829,7 +681,7 @@ theorem own_call_not_refused (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} 
     rw [hPr_root]; exact this.1
   have hsome := onBlock_isSome_of_proposal hr hPr hpar' hFPr hslot'
     (Option.isNone_iff_eq_none.mp hnone) hatts'
-  rw [hon] at hsome
+  rw [hon rfl] at hsome
   cases hsome
 
 /-- **An honest node's own block is accepted at its call**: `OwnBlockAt` is `AcceptAt`. -/

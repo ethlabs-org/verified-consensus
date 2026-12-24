@@ -46,6 +46,17 @@ theorem readWildcardCover_iff {y : V} {k : Nat} {x : Node} : ReadWildcardCover r
           ∃ c ∈ W.held, c.signer = v ∧ c ∈ W.support ∧ Extends Φ x c.target)) ∧
       ∀ v ∈ S, 1 < (W.held.filter fun c => c.signer = v).card → v ∈ E := by rfl
 
+/-- The reader holds at the cut an unexpired lock at or above `x`. -/
+def CoveringLock (r : (epbsSystem ep V).Run) (y : V) (k : Nat) (x : Node) : Prop :=
+  ∃ l ∈ (Reads.atCut r y k).node.ac.locks,
+    (Family.params (Reads.atCut r y k)).slot (Reads.atCut r y k).time ≤ l.expiry ∧
+      Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) x l.target
+
+theorem coveringLock_iff {y : V} {k : Nat} {x : Node} : CoveringLock r y k x ↔
+    ∃ l ∈ (Reads.atCut r y k).node.ac.locks,
+      (Family.params (Reads.atCut r y k)).slot (Reads.atCut r y k).time ≤ l.expiry ∧
+        Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) x l.target := Iff.rfl
+
 open Classical in
 /-- The wildcard margin forces every split and child on `x`'s line in the actual read
 walk. A fresh FULL split still needs a held envelope, and the walk must admit the line. -/

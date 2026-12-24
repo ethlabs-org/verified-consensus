@@ -2,10 +2,10 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain
 
-/-! # The reader's domain on the whole span from the anchor to a node
+/-! # The reader's domain on the whole path to a node
 
-`headReadAtCut_extends_of_majority` asks for the walk's domain at every node `u` between the anchor
-and the target `x` (its `hDom` premise). At an honest cut of a sleepy run, with `x` above the start
+`headReadAtCut_extends_of_wildcardCover` asks for the walk's domain at every node `u` between the
+anchor and the target `x`. At an honest cut of a sleepy run, with `x` above the start
 and compatible with every node confirmed from it on, every such `u` other than `x` has an outgoing
 frame edge towards `x`: a bound child edge puts `u` in the domain (`walkPath_domain`); a status edge
 from a PENDING `u` leads to a resolved node of the same beacon, which is either `x` itself (whose
@@ -19,18 +19,18 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
   {s₀ : Start}
 
-/-- **The walk's domain on the span to a node compatible with every confirmation**, given the
-terminal node's domain (the `hDom` premise of `headReadAtCut_extends_of_majority`). -/
+/-- **The walk's domain on the path to a node compatible with every confirmation**, given the
+terminal node's domain. -/
 theorem walkSpan_domain (sleepy : SleepyFrom r s₀) {y : V} {j : Nat} (hj : HonestCut r y j)
     {x : Node} (hP : ∀ c, EventFrom r s₀ j c → CompatibleNodes r c x)
-    (hx : RunExtends r s₀.node x) (a : Node)
+    (hx : RunExtends r s₀.node x)
     (hterm : let L := Reads.atCut r y j
       let Φ := Goldilocks.Node.frame L.node
       AC.domain (Family.params L) L.node.ac Φ Φ.tree x) :
     let L := Reads.atCut r y j
     let Φ := Goldilocks.Node.frame L.node
-    ∀ u, Extends Φ a u → Extends Φ u x → AC.domain (Family.params L) L.node.ac Φ Φ.tree u := by
-  intro L Φ u hau hux
+    ∀ u, Extends Φ u x → AC.domain (Family.params L) L.node.ac Φ Φ.tree u := by
+  intro L Φ u hux
   rcases Relation.ReflTransGen.cases_head hux with rfl | ⟨w, huw, hwx⟩
   · exact hterm
   obtain ⟨B, hB, hBr, ⟨hup, hwr, hws⟩ | ⟨hwp, C, hC, hCr, hbind⟩⟩ := huw
@@ -56,7 +56,7 @@ theorem walkSpan_domain (sleepy : SleepyFrom r s₀) {y : V} {j : Nat} (hj : Hon
     obtain ⟨ur, us⟩ := u
     simp only at hBr hbind
     subst hBr
-    exact (walkPath_domain sleepy hj hP hx a B hB C hC us hbind hwx hau).1
+    exact (walkPath_domain sleepy hj hP hx B hB C hC us hbind hwx).1
 
 end Consensus.EpbsGoldilocks
 

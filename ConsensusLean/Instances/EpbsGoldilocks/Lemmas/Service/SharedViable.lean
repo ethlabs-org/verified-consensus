@@ -9,6 +9,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RelayDeliver
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockRelay
@@ -211,7 +213,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 honest deadline cast `q` of the slot `k + 1` of an honest proposal `B`, a block of the
 proposer's frame viable in the caster's frame is viable in the proposer's: every block of the
 proposer's store above the caster's justified height extends the caster's finalized block
-(FG safety) and is relayed to the caster before the cast (`netService_block_of_valid`), so
+(FG safety) and is relayed to the caster before the cast (`mem_tree_of_healthy`), so
 `isViable_of_relay` applies to the two stores. -/
 theorem sharedViable_of_cast {g : Time} (hH : RunHealthy r g) {i k : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
@@ -228,8 +230,7 @@ theorem sharedViable_of_cast {g : Time} (hH : RunHealthy r g) {i k : Nat}
   have hHl := hH.healthy
   have hv := hclean.1
   have hnc := hclean.2
-  have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hnc
-    fun _ ⟨y', i', _, _, _, _, _, h'⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y', i', h'⟩
+  have hcoh := honestBlocks_coherent hclean
   set v := r.2.key B.proposer with hvdef
   set P := (Reads.atCut r v i).node.fg with hPdef
   -- the proposer's frame is the erased frame of its store at the proposal's cut
@@ -244,18 +245,16 @@ theorem sharedViable_of_cast {g : Time} (hH : RunHealthy r g) {i k : Nat}
   have hcl : c < (eventLog r y j).length := (List.getElem?_eq_some_iff.mp hce).1
   have hcall : IsCall r y j := isCall_of_log_index hcl
   have hjl : j < r.2.events.length := hcall.1
-  have hev := hB.1.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * (B.slot : Int) := evtTime_of_getElem hev
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hvh : r.2.point.HonestAt v (evtTime r i) := honestAt_of_le (by
-    rw [hti]; change _ ≤ 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC; linarith [r.1.ΔAC_pos]) hB.2
+  have hti := proposed_evtTime hB.1
+  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1.1).1
+  have hvh : r.2.point.HonestAt v (evtTime r i) :=
+    honestAt_of_le (by rw [hti]; linarith [r.1.ΔAC_pos]) hB.2
   obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hh
   have htq : evtTime r j = q.time := (evtTime_of_getElem hevj).trans hevt
   have hyj : r.2.point.HonestAt y (evtTime r j) := htq ▸ hy
   have hSsub : S.tree ⊆ HonestBlocks r := fgBeforeCall_honestBlocks hv hjl hyj
-  have hPsub : P.tree ⊆ HonestBlocks r := fun _ hX =>
-    ⟨v, i, evtTime r i, hil.le, evtTime_nonneg hv i,
-      fun k' hk' => evtTime_mono hv hk'.le hil, hvh, hX⟩
+  have hPsub : P.tree ⊆ HonestBlocks r :=
+    store_subset_honestBlocks hv hil.le (honestAt_of_le (cutTime_le hv i.le_succ hil) hvh)
   have hrP := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   have hrS := reachable_fgBeforeCall (r := r) y j c
   set L := (Reads.atCut r y j).node.fg with hLdef
@@ -265,8 +264,7 @@ theorem sharedViable_of_cast {g : Time} (hH : RunHealthy r g) {i k : Nat}
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   have hag := (hHl.quorum hn).agree
   have hprop := hB.readStore hv (hn := hn)
-  have hjh : evtTime r j ≤ r.2.horizon := by
-    rw [evtTime_of_getElem hevj]; exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
+  have hjh := (evtTime_bounds hv hjl).2
   have hcast := honestStore_beforeCall hv (hn := hn) hjl hjh hyj c
   have hcut := honestStore_atCut (hn := hn) hjl.le (evtTime_nonneg hv j) hjh
     (fun k hk => evtTime_mono hv hk.le hjl) hyj
@@ -283,25 +281,12 @@ theorem sharedViable_of_cast {g : Time} (hH : RunHealthy r g) {i k : Nat}
     · have h0' : (Reads.atCut r y 0).node.fg.blocks Y.root = some Y := h0
       exact Family.fg_blocks_mono hv y (Nat.zero_le j) h0'
     · have hacc := (Family.new_block hv v h1 h2).1
-      have hτ0 := evtTime_nonneg hv e
-      have hga : max g 0 ≤ max (evtTime r e) g :=
-        max_le (le_max_right _ _) (hτ0.trans (le_max_left _ _))
       have hei := evtTime_mono hv he.le hil
-      have hdl : deadline r y j (max (evtTime r e) g) r.1.ΔAC ≤ evtTime r j := by
-        rw [deadline_eq_of_healthy hv hHl y j hga, htq, ht]
-        change max g 0 + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (B.slot : Int) at hgB
-        change _ ≤ 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC
-        rw [hti] at hei
-        rcases le_total (evtTime r e) g with h3 | h3
-        · rw [max_eq_right h3]; linarith [le_max_left g 0, r.1.ΔAC_pos]
-        · rw [max_eq_left h3]; linarith [r.1.ΔAC_pos]
-      obtain ⟨k'', hk''j, hacc', hlt'⟩ := netService_block_of_valid hv hnc hHl hjh
-        v e Y (honestAt_of_le hei hvh) (Or.inl hacc) y j hyj hcall le_rfl hdl hAnc
-      have hk''lt : k'' < j := lt_of_evtTime_lt hv (lt_of_le_of_lt hk''j hjl) (by
-        rw [deadline_eq_of_healthy hv hHl y k'' hga] at hlt'
-        rw [deadline_eq_of_healthy hv hHl y j hga] at hdl
-        linarith)
-      exact store_tree_mono_le hk''lt hjl.le (Family.accept_tree hv hacc')
+      refine mem_tree_of_healthy hv hnc hHl (honestAt_of_le hei hvh) hacc hyj hcall ?_ hAnc
+      rw [htq, ht]
+      have := max_le (hti ▸ hei) (show g ≤ slotStart r B.slot by
+        linarith [le_max_left g 0, r.1.ΔAC_pos])
+      linarith
   -- transfer through the stores
   rw [hpf] at hXp ⊢
   rw [hqf] at hXq
@@ -335,8 +320,7 @@ theorem parentViable_of_cast (hclean : CleanRun r)
       H + 1 ≤ ((Reads.atCut r y (j + 1)).node.fg.σ R.root).h → R ∈ q.frame.viableHeads := by
   intro R hRq hpar hRh
   have hv := hclean.1
-  have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hclean.2
-    fun _ ⟨y', i', _, _, _, _, _, h'⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y', i', h'⟩
+  have hcoh := honestBlocks_coherent hclean
   obtain ⟨c, e, ℓ, hce, -, -, hqf⟩ := cast_call_store hv hq hh
   set S := fgBeforeCall r y j c with hSdef
   set U := (Reads.atCut r y (j + 1)).node.fg with hUdef
@@ -347,9 +331,7 @@ theorem parentViable_of_cast (hclean : CleanRun r)
   have hyj : r.2.point.HonestAt y (evtTime r j) := htq ▸ hy
   have hSU : S.tree ⊆ U.tree := (fgBeforeCall_tree_bounds (r := r) y j c).2
   have hSsub : S.tree ⊆ HonestBlocks r := fgBeforeCall_honestBlocks hv hjl hyj
-  have hUsub : U.tree ⊆ HonestBlocks r := fun _ hX =>
-    ⟨y, j + 1, evtTime r j, hjl, evtTime_nonneg hv j,
-      fun k' hk' => evtTime_mono hv (Nat.lt_succ_iff.mp hk') hjl, hyj, hX⟩
+  have hUsub : U.tree ⊆ HonestBlocks r := store_subset_honestBlocks hv hjl hyj
   have hrS := reachable_fgBeforeCall (r := r) y j c
   have hrU := reachable_atCut (r := r) y (j + 1)
   rw [hqf] at hRq hBq ⊢
@@ -404,11 +386,8 @@ theorem parentViable_of_cast_lockLines (hclean : CleanRun r) {g : Time} {H : Nat
   obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hh
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hevj).1
   have hyj : r.2.point.HonestAt y (evtTime r j) := (evtTime_of_getElem hevj).trans hevt ▸ hy
-  have hjh : evtTime r j ≤ r.2.horizon := by
-    rw [evtTime_of_getElem hevj]; exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
-  have hU : (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r := fun _ hX =>
-    ⟨y, j + 1, evtTime r j, hjl, evtTime_nonneg hv j,
-      fun k' hk' => evtTime_mono hv (Nat.lt_succ_iff.mp hk') hjl, hyj, hX⟩
+  have hjh := (evtTime_bounds hv hjl).2
+  have hU := store_subset_honestBlocks hv hjl hyj
   exact parentViable_of_cast hclean hq hh hs hy hBq H
     (fun p => hb.certRows_inEvent hv hjl hjh hyj (reachable_fgBeforeCall (r := r) y j p)
       (fgBeforeCall_tree_bounds (r := r) y j p).2)
@@ -433,8 +412,7 @@ theorem parentViable_of_cast_frameWindow (hclean : CleanRun r) {lo hi : Time} {M
     ∀ R ∈ q.frame.tree, B.parent = some R.root → R ∈ q.frame.viableHeads := by
   intro R hRq hpar
   have hv := hclean.1
-  have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hclean.2
-    fun _ ⟨y', i', _, _, _, _, _, h'⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y', i', h'⟩
+  have hcoh := honestBlocks_coherent hclean
   set v := r.2.key B.proposer with hvdef
   obtain ⟨k, hk⟩ : ∃ k, B.slot = k + 1 := ⟨B.slot - 1, by omega⟩
   obtain ⟨-, -, p, hp, hpk, -⟩ := proposed_parent_status r hB hs
@@ -467,9 +445,8 @@ theorem parentViable_of_cast_frameWindow (hclean : CleanRun r) {lo hi : Time} {M
   obtain ⟨R0, hR0, hR0e⟩ := hRq
   obtain rfl : R0 = R := (erase_of_tree (hSU hR0.1)).symm.trans hR0e
   -- the parent is the walk head
-  have hPsub : (Reads.atCut r v i).node.fg.tree ⊆ HonestBlocks r := fun _ hX =>
-    ⟨v, i, evtTime r i, hil'.le, evtTime_nonneg hv i,
-      fun k' hk' => evtTime_mono hv hk'.le hil', hvy, hX⟩
+  have hPsub := store_subset_honestBlocks hv hil'.le
+    (honestAt_of_le (cutTime_le hv i.le_succ hil') hvy)
   have hSsub : (fgBeforeCall r y j c).tree ⊆ HonestBlocks r :=
     fgBeforeCall_honestBlocks hv hjl' hyj
   have hRW : R0 = W0 := hcoh.1 (hSsub hR0.1) (hPsub hW0.1)

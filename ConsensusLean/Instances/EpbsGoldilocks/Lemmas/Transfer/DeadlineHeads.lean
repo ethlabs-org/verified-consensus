@@ -319,19 +319,14 @@ theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   have hCH := committeeHonestHalf_of_drained hv hDQ
   have hP := proposed_read_walkInput r hQk hQ.1 hp hpk
   obtain ⟨-, hfrp, htp, -, -, -⟩ := proposed_read_walk r hQk hQ.1 hp hpk
-  obtain ⟨-, hap, -, hwalk⟩ := proposer_walk_head_eq hP hpd
+  obtain ⟨-, hap, -, -⟩ := proposer_walk_head_eq hP hpd
   have hslotp : spₚ.slot p.time = k + 1 := by rw [htp]; exact Family.slot_slotStart _ k
   have hFrameP := deadline_proposer_frame_ok hQk hQ hp hpk
   have hapP : ∃ X ∈ p.frame.tree, X.root = ap.root := by
     rw [hap]
     exact AC.anchor_root (sp := spₚ) (Φ := p.frame) hFrameP.rooted.1
-  obtain ⟨hb, hbr⟩ := AC.beacon_spec (sp := spₚ) hapP
-  have hapW : Extends p.frame ap (AC.walk spₚ Aₚ p.frame p.time true).2.1 := by
-    rw [hwalk]
-    have h := headWalk_extends (Φ := p.frame) ap (spₚ.slot p.time) p.heads p.heads
-      (AC.splitCount spₚ Aₚ p.frame (spₚ.slot p.time) true) dp Aₚ.holds p.frame.tree.ncard
-      (AC.beacon spₚ p.frame ap) ap.status hb
-    rwa [hbr] at h
+  have hapW : Extends p.frame ap (AC.walk spₚ Aₚ p.frame p.time true).2.1 :=
+    recorded_anchor_extends hFrameP.rooted.1 (by rw [show _ = _ from hP]; exact hpd)
   have hreadTime : (4 * r.1.ΔAC * Q.slot : Time) = t := by
     change _ = 4 * r.1.ΔAC * (k + 1 : Nat)
     rw [hQk]
@@ -352,28 +347,18 @@ theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   have hQu := uniqueProposal_of_castReceipts hv hQ hj hHon (hc.trans ht).le hReceipts hMem
   rw [← hs, hSlot] at hQu
   have hLine := runExtends_in_cast hv hnc hq hh hj hHon hLineR hapq ⟨Q, hMem, rfl⟩
-  have hBound : BoundTree q.frame.tree := by
-    obtain ⟨idx, -, -, -, -, -, hf⟩ := cast_call_store hv hq hh
-    rw [hf]
-    apply boundTree_erase
-    rw [boundTree_iff]
-    intro C hC P hP hpar
-    have hKeep := (fgBeforeCall_tree_bounds (r := r) y j idx).2
-    rcases (honestChildBinds_iff.mp (honestChildBinds hv hnc)) P
-      (store_subset_honestBlocks hv hj hHon (hKeep hP.1)) C
-      (store_subset_honestBlocks hv hj hHon (hKeep hC.1)) hpar with h | h
-    · exact ⟨.full, h⟩
-    · exact ⟨.empty, h⟩
-  have coverOfCarry (hCarry : ∀ c e, EmittedAt r c e → c.slot = k →
-      r.2.point.HonestAt (r.2.key c.signer) r.2.horizon → RunExtends r ap c.target) :
-      ∃ S E : Finset (Fin (Fintype.card V)),
+  have hBound := deadline_cast_frame_bound hq hh
+  -- a set of seats that covers the anchor, in the form `deadline_prefix_of_cover` takes
+  let Cover : Prop := ∃ S E : Finset (Fin (Fintype.card V)),
         (∀ x ∈ S, x ∈ q.heads.participants ∧
           (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
             ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧ Extends q.frame ap a.target)) ∧
         (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card := by
-    obtain ⟨S, hcount, hS⟩ := deadline_prefix_honest_cover hv hnc hD hq hh hy (hs.trans hQk)
-      hGST hk (by linarith) hCS hapq hCarry
+        q.heads.participants.card + E.card < 2 * S.card
+  have coverOfCarry (hCarry : ∀ c e, EmittedAt r c e → c.slot = k →
+      r.2.point.HonestAt (r.2.key c.signer) r.2.horizon → RunExtends r ap c.target) : Cover := by
+    obtain ⟨S, hcount, hS⟩ := deadline_prefix_honest_cover_of_service hv hnc hD.healthy hnet
+      hD.le_horizon hq hh hy (hs.trans hQk) hGST hk (by linarith) hCS hapq hCarry
     refine ⟨S, ∅, fun x hx => ?_, fun x hx hlt => ?_, by simpa using hcount⟩
     · obtain ⟨hpart, a, ha, hsig, hsup, hext, -⟩ := hS x hx
       exact ⟨hpart, Or.inr ⟨a, ha, hsig, hsup, hext⟩⟩
@@ -403,12 +388,7 @@ theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
       have hExp : spₚ.slot p.time ≤ l.expiry := htp.symm ▸ hexp
       exact ⟨l, hl, hQk.symm ▸ (hslotp ▸ hExp), hsl.1, hrun⟩
   -- The rest of the assembly chooses honest carry or the optimistic writer cover.
-  obtain ⟨S, E, hS, hE, hCount⟩ : ∃ S E : Finset (Fin (Fintype.card V)),
-      (∀ x ∈ S, x ∈ q.heads.participants ∧
-        (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-          ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧ Extends q.frame ap a.target)) ∧
-      (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-      q.heads.participants.card + E.card < 2 * S.card := by
+  obtain ⟨S, E, hS, hE, hCount⟩ : Cover := by
     have highCarry {l : Lock} {n : Nat}
         (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
         (hn : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z) (hls : l.slot < k)

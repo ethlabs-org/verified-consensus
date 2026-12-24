@@ -84,13 +84,8 @@ theorem own_item_src (hv : rho.ExecutionValid) {u : V} {t : Time} {e₀ : Nat}
     · exact ⟨j, τ, hs', hr'⟩
   let r : (epbsSystem ep V).Run := ⟨E, rho⟩
   obtain ⟨-, hτ, i', hi', hr'⟩ := released_proposer_item_tick (r := r) ⟨j, hsj, hrj⟩ hi ha
-  have hτt : τ = t := hτ.trans hs
-  rw [hτt] at hi'
-  have := (List.Nodup.getElem_inj_iff hv.nodup (hi := (List.getElem?_eq_some_iff.mp hi').1)
-    (hj := (List.getElem?_eq_some_iff.mp he₀).1)).mp
-    ((List.getElem?_eq_some_iff.mp hi').2.trans (List.getElem?_eq_some_iff.mp he₀).2.symm)
-  rw [← this]
-  exact hr'
+  rw [show τ = t from hτ.trans hs] at hi'
+  exact event_index_unique rho hv hi' he₀ ▸ hr'
 
 /-- The tick of an honest node at the time of one of its events. -/
 theorem tick_index (hv : rho.ExecutionValid) {e : Nat} {ev : Event V (Pr ep E).Object}
@@ -114,9 +109,7 @@ theorem tick_index (hv : rho.ExecutionValid) {e : Nat} {ev : Event V (Pr ep E).O
   rw [(List.getElem?_eq_some_iff.mp he).2, he₀] at hk
   cases ev with
   | tick u t =>
-    have := (List.Nodup.getElem_inj_iff hv.nodup (hi := (List.getElem?_eq_some_iff.mp he).1)
-      (hj := he₀l)).mp ((List.getElem?_eq_some_iff.mp he).2.trans he₀.symm)
-    omega
+    exact hlt.ne (event_index_unique rho hv he (List.getElem?_eq_some_iff.mpr ⟨he₀l, he₀⟩))
   | deliver u o t =>
     rcases hk with h | ⟨-, h⟩
     · exact absurd h (lt_irrefl _)
@@ -169,11 +162,7 @@ theorem own_call_first (hv : rho.ExecutionValid) {e j : Nat} {ev : Event V (Pr e
       simpa only [Run.step, Function.update_self] using h1
     cases ev with
     | restart u' t' => exact hnr u' t' rfl
-    | tick u' t' =>
-      have := (List.Nodup.getElem_inj_iff hv.nodup (hi := (List.getElem?_eq_some_iff.mp he₀).1)
-        (hj := (List.getElem?_eq_some_iff.mp he).1)).mp
-        ((List.getElem?_eq_some_iff.mp he₀).2.trans (List.getElem?_eq_some_iff.mp he).2.symm)
-      omega
+    | tick u' t' => exact hlt.ne (event_index_unique rho hv he₀ he)
     | deliver u' o t' =>
       simp only [Event.node, Event.time] at *
       have hBe : Blocked (Src rho u' (e + 1)) (rho.ownKey u') B.slot (rho.stateBefore e u').st := by
@@ -207,6 +196,13 @@ theorem own_call_first (hv : rho.ExecutionValid) {e j : Nat} {ev : Event V (Pr e
         (List.getElem?_eq_some_iff.mp he₀).2⟩,
       (hpX B acc (List.mem_of_getElem? hq)).1, hrT ▸ (hpX B acc (List.mem_of_getElem? hq)).2⟩
 
+omit [DecidableEq V] in
+/-- The node of a projected call is honest when its key is. -/
+private theorem own_honest {u : V} {y : Fin (Fintype.card V)} {t : Time} (h : rho.ownKey u = y)
+    (hy : y ∈ honestAt rho t) : u ∉ rho.faultyAt t := by
+  have := (mem_honestAt rho).mp hy
+  rwa [← h, show rho.key (rho.ownKey u) = u from rho.key.apply_symm_apply _] at this
+
 /-- **Own first.** A node honest at the acceptance of its own proposal at the proposal's slot time
 makes no earlier call at that time. -/
 theorem fg_own_first (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (i : Nat)
@@ -217,67 +213,23 @@ theorem fg_own_first (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (i : N
     ∀ k < i, ∀ ℓ, (runTrace rho hn).projFG.CallAt y k ℓ →
       (runTrace rho hn).projFG.time k < (runTrace rho hn).projFG.time i := by
   intro k hki ℓ hk
-  obtain ⟨hny, hl⟩ := h
-  obtain ⟨hny', hl'⟩ := hk
-  rcases hc : (cuts rho hn)[i]? with _ | c
-  · simp [RunTrace.projFG, label_none hc] at hl
-  rcases hc' : (cuts rho hn)[k]? with _ | c'
-  · simp [RunTrace.projFG, label_none hc'] at hl'
-  obtain ⟨he, hj, hic, hℓ⟩ := cuts_inv rho hn hc
-  obtain ⟨he', hj', hkc, -⟩ := cuts_inv rho hn hc'
-  obtain ⟨e, j, ℓi⟩ := c
-  obtain ⟨e', j', ℓk⟩ := c'
-  dsimp only at he hj hic hℓ he' hj' hkc
-  have hli : ℓi = .block B true := by
-    simp only [RunTrace.projFG, label_of hc, Option.bind_some, RunTrace.fgLabel] at hl
-    exact Option.some.inj hl
-  subst hli
-  obtain ⟨ev, hev⟩ : ∃ ev, rho.events[e]? = some ev :=
-    ⟨rho.events[e], List.getElem?_eq_getElem he⟩
-  obtain ⟨ev', hev'⟩ : ∃ ev, rho.events[e']? = some ev :=
-    ⟨rho.events[e'], List.getElem?_eq_getElem he'⟩
-  have hnode : rho.ownKey ev.node = y := by
-    rw [← evNode_of rho hn hev, ← node_of hc]; exact hny
-  have hnode' : rho.ownKey ev'.node = y := by
-    rw [← evNode_of rho hn hev', ← node_of hc']; exact hny'
+  obtain ⟨e, j, ev, hc, hev, hnode, hic, hq, htime⟩ := projected_call rho hn h
+  obtain ⟨e', j', ev', hc', hev', hnode', hkc, hq', htime'⟩ := projected_call rho hn hk
   have hsame : ev'.node = ev.node := rho.key.symm.injective (hnode'.trans hnode.symm)
-  have htime : (runTrace rho hn).projFG.time i = ev.time := (time_of hc).trans (evTime_of hev)
-  have htime' : (runTrace rho hn).projFG.time k = ev'.time := (time_of hc').trans (evTime_of hev')
   rw [htime, htime']
   rw [htime] at hy hs
-  have hh : ev.node ∉ rho.faultyAt ev.time := by
-    have := (mem_honestAt rho).mp hy
-    rwa [← hnode, show rho.key (rho.ownKey ev.node) = ev.node from
-      rho.key.apply_symm_apply _] at this
-  obtain ⟨hj0, ⟨t₀, hevt⟩, -⟩ := own_call_first rho hn hv hev hh hj hℓ.symm (hp.trans hnode.symm) hs
+  obtain ⟨hj, hℓ⟩ := List.getElem?_eq_some_iff.mp hq
+  obtain ⟨rfl, ⟨t, hevt⟩, -⟩ := own_call_first rho hn hv hev (own_honest rho hnode hy) hj hℓ
+    (hp.trans hnode.symm) hs
   have hee : e' ≤ e := cut_event_mono rho hn hki.le hc' hc
   have hle : ev'.time ≤ ev.time := by
     have := evTime_mono rho hv hee
     rwa [evTime_of hev, evTime_of hev'] at this
-  rcases lt_or_eq_of_le hle with hlt | heq
-  · exact hlt
-  exfalso
+  refine hle.lt_of_ne fun heq => ?_
   rcases Nat.lt_or_eq_of_le hee with hlt | rfl
-  · have hk2 := List.pairwise_iff_getElem.mp hv.sorted e' e he' he hlt
-    rw [(List.getElem?_eq_some_iff.mp hev').2, (List.getElem?_eq_some_iff.mp hev).2] at hk2
-    rw [hevt] at hk2 hsame heq
-    cases ev' with
-    | deliver w o t' =>
-      rcases hk2 with h | ⟨-, h⟩
-      · exact absurd heq (ne_of_lt h)
-      · simp [Event.phase] at h
-    | restart w t' =>
-      rw [calls_of rho hn hev', eventCalls_restart] at hj'
-      simp at hj'
-    | tick w t' =>
-      change w = ev.node at hsame
-      change t' = (Event.tick ev.node t₀).time at heq
-      have h1 : rho.events[e'] = rho.events[e] := by
-        rw [(List.getElem?_eq_some_iff.mp hev').2, (List.getElem?_eq_some_iff.mp hev).2, hevt,
-          hsame, heq]
-        rfl
-      have := (List.Nodup.getElem_inj_iff hv.nodup (hi := he') (hj := he)).mp h1
-      omega
+  · rw [hevt] at hev heq
+    rw [no_call_before_tick rho hn hv hev hev' hlt hsame heq] at hq'
+    cases hq'
   · omega
 
 /-- **Own payloads.** An own block that a node honest then accepts at its slot time carries only
@@ -288,32 +240,16 @@ theorem fg_own_payload (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (i :
     (h : (runTrace rho hn).projFG.CallAt y i (.block B true)) (hp : B.proposer = y)
     (hs : (sp ep E hn).toParams.slotTime B.slot = (runTrace rho hn).projFG.time i) :
     ∀ a ∈ B.fgPayload, a ∈ ((runTrace rho hn).projFG.store y i).atts := by
-  obtain ⟨hny, hl⟩ := h
-  rcases hc : (cuts rho hn)[i]? with _ | c
-  · simp [RunTrace.projFG, label_none hc] at hl
-  obtain ⟨he, hj, hic, hℓ⟩ := cuts_inv rho hn hc
-  obtain ⟨e, j, ℓi⟩ := c
-  dsimp only at he hj hic hℓ
-  have hli : ℓi = .block B true := by
-    simp only [RunTrace.projFG, label_of hc, Option.bind_some, RunTrace.fgLabel] at hl
-    exact Option.some.inj hl
-  subst hli hic
-  obtain ⟨ev, hev⟩ : ∃ ev, rho.events[e]? = some ev :=
-    ⟨rho.events[e], List.getElem?_eq_getElem he⟩
-  have hnode : rho.ownKey ev.node = y := by
-    rw [← evNode_of rho hn hev, ← node_of hc]; exact hny
-  have hky : rho.key y = ev.node := by rw [← hnode]; exact rho.key.apply_symm_apply _
-  have htime : (runTrace rho hn).projFG.time (offs rho hn e + j) = ev.time :=
-    (time_of hc).trans (evTime_of hev)
+  obtain ⟨e, j, ev, -, hev, hnode, rfl, hq, htime⟩ := projected_call rho hn h
   rw [htime] at hy hs
-  have hh : ev.node ∉ rho.faultyAt ev.time := by
-    have := (mem_honestAt rho).mp hy
-    rwa [hky] at this
-  obtain ⟨rfl, -, hpay, -⟩ := own_call_first rho hn hv hev hh hj hℓ.symm (hp.trans hnode.symm) hs
+  obtain ⟨hj, hℓ⟩ := List.getElem?_eq_some_iff.mp hq
+  obtain ⟨rfl, -, hpay, -⟩ := own_call_first rho hn hv hev (own_honest rho hnode hy) hj hℓ
+    (hp.trans hnode.symm) hs
   intro a ha
-  have hst := state_offs rho hn he.le y
+  have hst := state_offs rho hn (List.getElem?_eq_some_iff.mp hev).1.le y
   change a ∈ ((runTrace rho hn).projFG.state y (offs rho hn e + 0)).1.atts
-  rw [Nat.add_zero, hst, hky]
+  rw [Nat.add_zero, hst, ← hnode, show rho.key (rho.ownKey ev.node) = ev.node from
+    rho.key.apply_symm_apply _]
   exact hpay a ha
 
 end Consensus.EpbsGoldilocks.FGProjection.RunCuts

@@ -78,15 +78,6 @@ theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Va
   have hpos : 0 < Q.slot := by omega
   have hh : RunHealthy r g := (hD.run ⟨hv, hnc⟩)
   have hnet : NetService r g z := hD.reset.net
-  have hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot := by
-    have h1 := gst_le_of_drained hD
-    have h2 : ((u - ep.k : Nat) : Time) + 1 ≤ (Q.slot : Time) := by
-      exact_mod_cast (show u - ep.k + 1 ≤ Q.slot by omega)
-    have h3 := mul_le_mul_of_nonneg_left h2 hL.le
-    have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * ((u - ep.k : Nat) : Time) := by positivity
-    have hm : max g 0 ≤ 4 * r.1.ΔAC * ((u - ep.k : Nat) : Time) := max_le h1 h0
-    change max g 0 + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (Q.slot : Time)
-    linarith
   have hgS : ∀ m, u - ep.k + 1 ≤ m → max g 0 + 4 * r.1.ΔAC ≤ slotStart r m := fun m hm => by
     have h1 := gst_le_of_drained hD
     have h2 : ((u - ep.k : Nat) : Time) + 1 ≤ (m : Time) := by exact_mod_cast hm
@@ -95,6 +86,7 @@ theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Va
     have hm' : max g 0 ≤ 4 * r.1.ΔAC * ((u - ep.k : Nat) : Time) := max_le h1 h0
     change max g 0 + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (m : Time)
     linarith
+  have hgQ := hgS Q.slot (by omega)
   have hg0 : max g 0 ≤ slotStart r Q.slot := by linarith only [hgQ, hΔ]
   obtain ⟨s, i₀, hs1, hi₀, hDQ, hQH, hcut, hpy, hzi⟩ :=
     proposal_setup_of_drained hv hnc hD hQ hu (by linarith)

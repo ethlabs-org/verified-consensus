@@ -1,7 +1,9 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
@@ -34,6 +36,15 @@ theorem deadline_cast_frame_ok {V : Type} [Fintype V] [DecidableEq V]
   exact erased_frame_ok (Goldilocks.Store.frame_realization _ _ _ _
     (reachable_fgBeforeCall (r := r) y j p))
 
+/-- Every parent edge of an emitted HEAD's tally frame binds a status. -/
+theorem deadline_cast_frame_bound {V : Type} [Fintype V] [DecidableEq V]
+    {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+    {y : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
+    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) : BoundTree q.frame.tree := by
+  obtain ⟨st, -, hb, hf, -⟩ := Family.castStore_in_cut hq hh
+  rw [hf]
+  exact boundTree_erase (boundTree_iff.mpr fun C hC B hB => boundTree_iff.mp hb C hC.1 B hB.1)
+
 /-- The recorded proposer frame is well formed: the advance to the proposal read leaves the
 reachable FG store at its pre-event cut unchanged. -/
 theorem deadline_proposer_frame_ok {V : Type} [Fintype V] [DecidableEq V]
@@ -48,6 +59,19 @@ theorem deadline_proposer_frame_ok {V : Type} [Fintype V] [DecidableEq V]
   rw [proposalRead_fg_eq_atCut]
   exact erased_frame_ok (Goldilocks.Store.frame_realization _ _ _ _
     (reachable_atCut (r := r) (r.2.key Q.proposer) i))
+
+/-- Every block of the recorded proposer frame is of an earlier slot. -/
+theorem deadline_proposer_frame_slot_le {V : Type} [Fintype V] [DecidableEq V]
+    {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {i k : Nat}
+    {Q : Beacon (Fintype.card V)} (hQs : Q.slot = k + 1) (hQ : Proposed ep r i Q)
+    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
+    (hpk : p.kind = .proposer) : ∀ X ∈ p.frame.tree, X.slot ≤ k := by
+  obtain ⟨-, hpFrame, -, -, -, -⟩ := proposed_read_walk r hQs hQ hp hpk
+  have hTick : r.2.events[i]? = some (Model.Event.tick (r.2.key Q.proposer)
+      (4 * r.1.ΔAC * (k + 1 : Nat))) := by simpa only [hQs] using hQ.1
+  rw [hpFrame]
+  rintro _ ⟨Y, hY, rfl⟩
+  exact (AC.lockSlot_iff.mp (Family.lockSlot_proposalRead r hv rfl hTick).1).1 Y hY.1
 
 end Consensus.EpbsGoldilocks
 

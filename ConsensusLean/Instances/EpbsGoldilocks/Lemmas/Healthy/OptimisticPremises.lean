@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 
 /-! # Run-level premises of the optimistic window
 
@@ -101,17 +102,8 @@ theorem poolAbove_atCut (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
     have heq : a = a' := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a a' j' j'' hea hea'
       hsig.symm (hs.trans hsl.symm)
     subst heq
-    have hev : ∃ ev : Model.Event V (Model.protoOf (epbsFamily ep) r.1).Object,
-        r.2.events[i']? = some ev ∧ ev.time = u' := by
-      rcases hsend with h | ⟨o', h⟩
-      · exact ⟨_, h, rfl⟩
-      · exact ⟨_, h, rfl⟩
-    obtain ⟨ev, hev, hevt⟩ := hev
-    have hi' : i' < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-    have htime : r.2.cutTime (i' + 1) = u' := by
-      have := evtTime_of_getElem hev
-      rw [hevt] at this
-      exact this
+    obtain ⟨htime, hi'⟩ := sendsAt_time hsend
+    change r.2.cutTime (i' + 1) = u' at htime
     have hΔ := r.1.ΔAC_pos
     have hvi : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (i' + 1)) :=
       fun hf => hkH (r.2.faultyAt_mono (by rw [htime]; linarith) hf)

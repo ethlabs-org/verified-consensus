@@ -173,7 +173,8 @@ theorem retained_parent (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
   obtain ⟨_, hbind⟩ := boundTree_iff.mp hb D hD' P hP (hp.trans (congrArg some hPr).symm)
   exact ⟨P, hP, hPr, hbind.2.1⟩
 
-private theorem full_on_path {blocks : List (Beacon n)} {tip : Node} {B : Beacon n}
+/-- A FULL entry of a refined path is its tip, or a child on the retained chain binds it FULL. -/
+theorem full_on_path {blocks : List (Beacon n)} {tip : Node} {B : Beacon n}
     (unique : ∀ D ∈ blocks, ∀ C ∈ blocks, D.root = C.root → D = C)
     (h : (B, .full) ∈ refinedPath blocks tip) :
     B ∈ blocks ∧ (tip = ⟨B.root, .full⟩ ∨ ∃ C ∈ blocks, ChildBinds B C .full) := by

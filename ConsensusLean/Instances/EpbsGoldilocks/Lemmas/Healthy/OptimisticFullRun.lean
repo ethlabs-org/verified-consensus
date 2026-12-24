@@ -23,6 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The optimistic FULL read: the run side
@@ -105,17 +106,8 @@ theorem promptBallot_runExtends (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : 
   have ha : EmittedAt r a i := emittedAt_iff.mpr ⟨q, hka ▸ hq, he, hhq⟩
   obtain rfl : c = a := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) c a j i hc ha
     hka.symm (hcs.trans has.symm)
-  have hev : ∃ ev : Model.Event V (Model.protoOf (epbsFamily ep) r.1).Object,
-      r.2.events[i]? = some ev ∧ ev.time = u' := by
-    rcases hsend with h | ⟨o', h⟩
-    · exact ⟨_, h, rfl⟩
-    · exact ⟨_, h, rfl⟩
-  obtain ⟨ev, hev, hevt⟩ := hev
-  have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have htime : r.2.cutTime (i + 1) = u' := by
-    have := evtTime_of_getElem hev
-    rw [hevt] at this
-    exact this
+  obtain ⟨htime, hi⟩ := sendsAt_time hsend
+  change r.2.cutTime (i + 1) = u' at htime
   have hvi : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (i + 1)) :=
     fun hf => hch (r.2.point.faultyAt_mono (by rw [htime]; linarith) hf)
   exact runExtends_of_tally hv hi hvi hq hext
@@ -280,17 +272,8 @@ theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : N
     hPH k (hHs hk) (hHn k hk)
   obtain ⟨z, hz₀, hz₁, hsup⟩ := harr rfl v hRR
   refine ⟨a, hka, ?_, z, hz₀, hz₁, hsup⟩
-  have hev : ∃ ev : Model.Event V (Model.protoOf (epbsFamily ep) r.1).Object,
-      r.2.events[i]? = some ev ∧ ev.time = u' := by
-    rcases hsend with h | ⟨o', h⟩
-    · exact ⟨_, h, rfl⟩
-    · exact ⟨_, h, rfl⟩
-  obtain ⟨ev, hev, hevt⟩ := hev
-  have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have htime : r.2.cutTime (i + 1) = u' := by
-    have := evtTime_of_getElem hev
-    rw [hevt] at this
-    exact this
+  obtain ⟨htime, hi⟩ := sendsAt_time hsend
+  change r.2.cutTime (i + 1) = u' at htime
   have hvi : r.2.point.HonestAt (r.2.key k) (r.2.cutTime (i + 1)) :=
     fun hf => hHn k hk (r.2.point.faultyAt_mono (by rw [htime]; linarith) hf)
   exact runExtends_of_tally hv hi hvi hq hext
@@ -310,17 +293,8 @@ theorem full_domain_frame_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} 
     (hT : st.tree ⊆ (Reads.atCut r v k).node.fg.tree)
     (hx : ∃ X ∈ st.tree, X.root = b.root ∧ st.Anc st.F X)
     (A' : State (Fintype.card V)) (hR : ReadyPayload b A'.holds A'.sampled id) :
-    AC.domain (Family.params L) A' st.toFrame st.toFrame.tree ⟨b.root, .full⟩ := by
-  obtain ⟨hX, hFX, hXh, -⟩ := viableHead_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx
-  have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
-      st.toFrame.Anc st.toFrame.F Y := by
-    intro Y h
-    induction h with
-    | refl => exact .refl
-    | @tail Y C hFY hYC ih =>
-      exact ih.tail ⟨⟨hYC.1, hFY⟩, ⟨hYC.2.1, hFY.tail hYC⟩, hYC.2.2⟩
-  have hbt : b ∈ st.toFrame.tree := ⟨hX, hFX⟩
-  exact ⟨b, ⟨hbt, frame_anc hFX, b, hbt, hXh, .refl⟩, rfl, Or.inr ⟨fun _ => hR, Or.inl hXh⟩⟩
+    AC.domain (Family.params L) A' st.toFrame st.toFrame.tree ⟨b.root, .full⟩ :=
+  (status_domain_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx A' fun _ => hR).1
 
 end Consensus.EpbsGoldilocks
 

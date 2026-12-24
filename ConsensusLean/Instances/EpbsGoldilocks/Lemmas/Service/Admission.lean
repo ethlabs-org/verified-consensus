@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.ProposerHeads
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadTransport
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgTimely
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
@@ -33,15 +33,11 @@ theorem admissionService : AnyRule.AdmissionService (V := V) ep := by
     exact evtTime_of_getElem he
   have hy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) := hit ▸ hready.2.2.1
   have hc := proposal_isCall hB (by omega)
-  have hz : evtTime r i ≤ r.2.horizon := hit ▸ hready.2.1
   have hrelay : HeadRelayAt r g (r.2.key B.proposer) i := by
     refine headRelayAt_iff.mpr fun x k a hx ha _ hd => headRelayed_iff.mpr ?_
-    obtain ⟨k', hk', hcall | hheld, ht⟩ :=
-      netService_message_of_valid hv hh le_rfl x k (.head a) hx ha _ i hy hc hz hd
-    · exact ⟨k', hk', Or.inl hcall, ht⟩
-    · obtain ⟨u, hu⟩ : ∃ u, (a, u) ∈ (Reads.atCut r (r.2.key B.proposer) k').node.ac.heads :=
-        hheld
-      exact ⟨k', hk', Or.inr ⟨k', Nat.le_succ _, u, hu⟩, ht⟩
+    obtain ⟨k', hk', hcall, ht⟩ :=
+      netService_message_of_valid hv hh x k (.head a) hx ha _ i hy hc hd
+    exact ⟨k', hk', Or.inl hcall, ht⟩
   refine admissionSync_of_headRelayAt hv hB hs hrelay hg (fun k _ hR => ?_) hq hqk
   obtain ⟨w, hw⟩ := restart_event hv hR
   rw [evtTime_of_getElem hw]
