@@ -116,43 +116,78 @@ Then run the checks as in [step 6 of the other guide](change-a-rule.md#6-update-
 
 ## Another way to change the validator set
 
-The folders for a changing validator set are listed in [`layout.md`](layout.md#changing-validator-sets).
+A *policy* decides when the deposits and exits on the chain start to count for finality. Two are proved correct for
+Goldilocks and ePBS: dynasties, which are certified, and the joint handover, which is not. This section is for whoever
+adds a third. Available-chain votes and committees are the same under every policy.
 
-What it means to be correct is stated once, in `Spec/Dynamic/Correct.lean`, for any protocol that can show the
-validator sets it counts with, as a `SetView`. The header of that file lists what a reader must check of it, and the ways
-of changing the set that do not fit.
+### What to define
 
-If your protocol holds a Goldilocks node, you get its `SetView` from `views` (`TableRule/View.lean`), for any
-`Mechanism` (`TableRule/Spec.lean`), which is a way of changing the set. Dynasties are one, in `DynastyRule/Spec.lean`.
-A protocol with another finality gadget defines a `SetView` of its own.
+A policy is a `Mechanism` (`Goldilocks/TableRule/Spec.lean`): a small state kept along each chain, a start, a step after
+every block, and the list `applied`. Each number `k` in `applied` stands for one *table*: the genesis set with the first
+`k` requests of the chain applied. A block's signers are a quorum if they hold two thirds of the weight in **every**
+table. So a policy chooses how many tables test the next block and how far each has read, and nothing else.
 
-For another mechanism, a *policy*:
+A protocol with another finality gadget cannot use this. It defines its own `SetView` (`Spec/Dynamic/Correct.lean`) and
+proves the guarantees for it.
 
-1. Define it in an unprotected folder, `Instances/Goldilocks/Milestones/<Name>Rule/`, until its headline is to be
-   certified. Do not change the definitions in `TableRule` for its sake: both certified headlines use them.
-   `ConsensusLeanTest/Valset/Mechanisms.lean` has small examples of other mechanisms.
-2. Prove two facts about it, both about chains alone (`Lemmas/TableRule/Policy.lean`). No protocol, run or network occurs
-   in them.
-   - `HandsOver`: it takes nothing back, its tables change only with the height, and two chains that agree below a height
-     share a table there. This gives accountability and the bound on faults. `Marked.handsOver` reduces the last part to
-     one question if the state changes only with the height and remembers the slot of its last change: which table is
-     still in use on every chain that extends the block on which the last change rests?
-   - `Settles r`: after `r` rounds of fresh finality every table applies a request.
-3. State the headlines as `GoldilocksWith` and `EpbsWith` (`Milestones/TableRule/`), which are the certified texts with a
-   policy in the place of dynasties, and prove them by `goldilocks_with` and `epbs_with` (`Proofs/TableRule/Main.lean`).
-   The deadline is `r` handoffs, each of four final latencies and four delays, and the catch-up. No other file about Goldilocks or ePBS changes.
-4. Register the folders as above. **Add each new folder to `exclude` of the entry `static` under `[[independence]]`**;
-   until then the check fails, because every other folder must stay independent of changing validator sets.
+### What to prove
 
-**What does not fit.** A policy that can leave a conflict without a common table is not accountable in this form; for
-example one that changes a single table at once, or that changes tables at fixed heights whether or not the chain
-finalizes. A policy whose deadline depends on how many requests wait, such as a queue with a limited rate, has no
-`Settles r`, and the certified definition has no place for it either. A `Mechanism` only chooses how many requests, in
-chain order, each table applies. So a policy with another threshold than two thirds, one that applies part of a request,
-or one that changes the order cannot be written as one.
+Two facts, both in `Lemmas/TableRule/Policy.lean` and both about chains alone. No protocol, run or network occurs in them.
 
-The joint handover is an example. Normally one table tests a block, and while a change is under way the old and the new one
-do. It needed four files for Goldilocks (`JointRule` in `Milestones`, `Lemmas` and `Proofs`) and two for ePBS.
+- **`HandsOver`: conflicting chains still share a table.** It has three parts. The policy takes no request back. Its
+  tables change only at a block that advances the height. And two chains that have both reached height `j`, agree on every
+  height below it and have finalized nothing from there on have one table in common from height `j - 1` on, whose table
+  tests the block that comes next. Accountability and the bound on faults rest on this.
+- **`Settles r`: `r` rounds apply a request.** A round ends when the height advances and the chain has finalized a block
+  proposed after the round before ended. After `r` of them every table applies all requests that were on the chain at the
+  start.
 
-A larger change to Goldilocks itself also reaches these proofs, since they use the fixed-set ones, and can touch
-hundreds of files in total.
+`Marked.handsOver` does most of the first proof if the state changes only when the height advances and remembers the slot
+of its last change, if `applied` never exceeds the requests on the chain (`Counts`), and if the policy takes nothing back
+(`Forward`). What is left is one question: once a change rests on a finalized block, which table is still used on every
+chain that contains that block and has not changed more often since?
+
+Then `goldilocks_with` and `epbs_with` (`Proofs/TableRule/Main.lean`) give `GoldilocksWith` and `EpbsWith`: the certified
+texts with your policy in the place of dynasties. **On a healthy run with enough honest leaders, a finalized request takes
+effect within `r` rounds**, each of four final latencies and four delays, and one catch-up. The time counts from its
+finalization or from the heal point, whichever is later. The code also calls a round a handoff.
+
+### An example: the joint handover
+
+One table tests a block. When requests wait, a handover starts: the old table and a new one with all requests so far both
+have to pass. It ends when the chain has finalized a block of the handover, and then only the new table is left.
+
+- *Why chains share a table.* Whoever ended the handover did so on a finalized block. The other chain contains that block
+  too, so it has the new table as well.
+- *Why `r` is 3.* A request can arrive just after a handover started. One round ends that handover, one starts the next,
+  and one ends it.
+
+It took six files: `Milestones/JointRule/{Spec,Headline}`, `Lemmas/JointRule/Handover` (255 lines, where all the work is)
+and `Proofs/JointRule/Main` for Goldilocks, and a headline and a proof of a few lines for ePBS. No existing proof changed.
+
+Put yours in the same places. Keep the definition under `Milestones` until its headline is to be certified, and leave
+`TableRule` as it is, because both certified headlines use it. Register the folders as above, and **add each one to
+`exclude` of the entry `static` under `[[independence]]`**; until then the check fails, because fixed-set code must not
+depend on these folders. [`layout.md`](layout.md#changing-validator-sets) lists them.
+
+### What does not fit
+
+| Policy | What fails |
+|---|---|
+| One table, replaced at once | `HandsOver`: two conflicting chains can have no table in common |
+| Tables that change at fixed heights, finalized or not | `HandsOver`, for the same reason |
+| A queue with a limited rate | `Settles`: how long a request waits depends on how many are before it. The certified definition asks for one deadline for all |
+| Another threshold than two thirds, a request applied in parts, or another order | It cannot be written as a `Mechanism` |
+
+### What is not promised, whatever the policy
+
+- **A participant who was not there at genesis.** The keys are fixed and each has weight one at genesis. A validator can
+  exit and come back (`ConsensusLeanTest/Valset/Joins.lean`), but no new key can appear.
+- **That a request is genuine.** Nothing checks who sent it or that a deposit is paid: a forged exit is a request. In
+  ePBS, a request that only a payload carries does not count.
+- **A limit on how much changes at once.** One step can replace most of the weight.
+- **Rest for those who left.** The regimes still count every validator in the available chain and in committees, so an
+  honest one must stay awake after its exit.
+- **That an exit ends all responsibility.** When a node that is behind accepts a block of an old fork, the old sets are
+  charged with the validators that are faulty now, exited ones included.
+- **Anything once everybody has left.** Then no set has weight, and the healthy guarantees claim nothing.
