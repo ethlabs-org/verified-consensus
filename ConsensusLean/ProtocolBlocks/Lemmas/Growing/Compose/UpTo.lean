@@ -84,32 +84,6 @@ theorem upTo_sendOrAdmitAt (hmono : Monotone tr.time) {x : Fin P.n} {i : Nat} {m
     rw [← upTo_state_of_le hmono h] at hm
     exact ⟨ℓ, ⟨h, hc⟩, hm⟩
 
-/-- The latest wake before a cut at a time `≤ d` is the run's. -/
-theorem upTo_lastWake (hmono : Monotone tr.time) (y : Fin P.n) :
-    ∀ {k : Nat}, tr.time k ≤ d → (tr.upTo d).lastWake y k = tr.lastWake y k
-  | 0, h => by
-    unfold lastWake
-    by_cases hr : tr.RestartAt y 0
-    · have hr' : (tr.upTo d).RestartAt y 0 := (upTo_restartAt tr).mpr ⟨h, hr⟩
-      simp only [hr, hr', ite_true]
-      rfl
-    · have hr' : ¬ (tr.upTo d).RestartAt y 0 := fun h' => hr ((upTo_restartAt tr).mp h').2
-      simp only [hr, hr', ite_false]
-  | k + 1, h => by
-    have ih := upTo_lastWake hmono y (k := k) ((hmono (Nat.le_succ k)).trans h)
-    unfold lastWake
-    by_cases hr : tr.RestartAt y (k + 1)
-    · have hr' : (tr.upTo d).RestartAt y (k + 1) := (upTo_restartAt tr).mpr ⟨h, hr⟩
-      simp only [hr, hr', ite_true]
-      rfl
-    · have hr' : ¬ (tr.upTo d).RestartAt y (k + 1) := fun h' => hr ((upTo_restartAt tr).mp h').2
-      simp only [hr, hr', ite_false]
-      exact ih
-
-theorem upTo_deadline (hmono : Monotone tr.time) {y : Fin P.n} {k : Nat} (h : tr.time k ≤ d)
-    (τ Δ' : Time) : (tr.upTo d).deadline y k τ Δ' = tr.deadline y k τ Δ' := by
-  simp only [deadline, upTo_lastWake hmono y h]
-
 /-- Restriction retains the original event supplier, including its auxiliary state. -/
 theorem upTo_groupAtWith {labels : EventLabels A} {y : Fin P.n} {j : Nat} {t : Time}
     {e : Node.Event A} :
