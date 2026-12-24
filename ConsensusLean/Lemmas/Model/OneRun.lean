@@ -62,12 +62,6 @@ theorem outage_iff (hL : L.Observes) (rho : Run F E) (T b₀ b₁ : Time) :
   exact and_congr Iff.rfl (and_congr
     (and_congr (sysOf_delivers_iff rho _ _) (sysOf_delivers_iff rho _ _)) Iff.rfl)
 
-private theorem untag (rho : Run F E) (v : V) (i : Nat) :
-    {o' | (⟨E, o'⟩ : (sysOf O F V).Obs) ∈ (sysOf O F V).view ⟨E, rho⟩ v i} = rho.ViewIdx v i := by
-  ext o; constructor
-  · rintro ⟨o', h, he⟩; cases he; exact h
-  · intro h; exact ⟨o, h, rfl⟩
-
 private theorem untag_evidence (rho : Run F E) (d : Time) :
     {o' | (⟨E, o'⟩ : (sysOf O F V).Obs) ∈ (sysOf O F V).honestEvidenceBy ⟨E, rho⟩ d} =
       evidenceBy rho d := by
@@ -79,16 +73,6 @@ omit [DecidableEq V] in
 private theorem slash_iff (rho : Run F E) {A B : Set (protoOf F E).Object} (e : A = B) (x : V) :
     rho.Slashable A x ↔ rho.Slashable B x := e ▸ Iff.rfl
 
-private theorem convicted_eq (rho : Run F E) (u v : V) (i j : Nat) :
-    convicted ((sysOf O F V).convicts ⟨E, rho⟩)
-      ((sysOf O F V).view ⟨E, rho⟩ u i ∪ (sysOf O F V).view ⟨E, rho⟩ v j) =
-    convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j) := by
-  have e : {o' | (⟨E, o'⟩ : (sysOf O F V).Obs) ∈ (sysOf O F V).view ⟨E, rho⟩ u i ∪
-      (sysOf O F V).view ⟨E, rho⟩ v j} = rho.ViewIdx u i ∪ rho.ViewIdx v j := by
-    rw [← untag rho u i, ← untag rho v j]; rfl
-  ext x; simp only [convicted, Finset.mem_filter]
-  exact and_congr Iff.rfl (slash_iff rho e x)
-
 private theorem nonfinal {cap : Capability} (h : cap ≠ .final) :
     cap = .available ∨ cap = .stable := by
   cases cap <;> simp_all
@@ -98,13 +82,6 @@ theorem nonFraming_of_system (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFr
     (rho : Run F E) (hv : rho.ExecutionValid) (v : V) (d : Time) (hd : rho.point.HonestAt v d) :
     ¬ rho.Slashable (evidenceBy rho d) v :=
   fun hc => hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
-
-/-- Accountability on one run, from the system-level row. -/
-theorem finalAccountable_of_system {α : ℚ} {g : O.Id}
-    (ha : (sysOf O F V).Holds (fun _ => True) (fun r => (sysOf O F V).AccountablySafe r α g 0))
-    (rho : Run F E) (hv : rho.ExecutionValid) : Accountable α rho g ∨ rho.HashCollision := by
-  refine (ha ⟨E, rho⟩ hv trivial).imp_left fun ha u v i j a b c d => ?_
-  exact (ha u v i j a b c d).imp_right fun hc => (convicted_eq rho u v i j) ▸ hc
 
 /-- The sleepy guarantees on a run without a forgery or a collision, from the three system-level
 rows. -/

@@ -52,9 +52,6 @@ omit [DecidableEq V] in
 theorem truncate_key (b : Time) : (rho.truncate b).key = rho.key := by rfl
 
 omit [DecidableEq V] in
-theorem truncate_submit (b : Time) : (rho.truncate b).submit = rho.submit := by rfl
-
-omit [DecidableEq V] in
 theorem truncate_submittedToSome {b : Time} {x : Tx} {t : Time} :
     (rho.truncate b).point.SubmittedToSome x t ↔ rho.point.SubmittedToSome x t := by rfl
 

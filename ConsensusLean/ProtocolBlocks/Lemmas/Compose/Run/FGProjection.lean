@@ -103,56 +103,6 @@ theorem fg_exec (h : Node.LocalRun proposer dg H sg tr ini) :
     Store.FGExec A.genesisPayload H tr.projFG :=
   fg_execWith h
 
-/-- The duty facts needed by the FG projection but not implied by an arbitrary block law.
-They concern actual cuts, so a supplier may use native phase and proposal-prefix invariants. -/
-def OwnProposalAt (dg : Digest (List (FG.Att P.n)) A.Payload) (tr : RunTrace A)
-    (y : Fin P.n) (q k : Nat) (B : A.Blk) : Prop :=
-  ∃ ℓ : ACLabel A, tr.CallAt y q (.ac ℓ) ∧ ℓ.call = .proposal ∧
-    ℓ.frame = Node.frame (tr.state y q) ∧ q < k ∧
-    tr.CallAt y k (.fg (.block B true)) ∧ tr.time q = tr.time k ∧
-    (tr.state y k).fg = (tr.state y q).fg ∧
-    ∃ d p, (A.proposal (tr.state y q).ac ℓ.frame (tr.time q)).2 = some (d, p) ∧
-      B = Node.mkBlock dg y (tr.state y q).fg (tr.time q) B.input d.head p
-
-/-- Read-back of the actual proposal and acceptance cuts, with no group-start offset. -/
-theorem ownProposalAt_iff (dg : Digest (List (FG.Att P.n)) A.Payload) (tr : RunTrace A)
-    (y : Fin P.n) (q k : Nat) (B : A.Blk) : OwnProposalAt dg tr y q k B ↔
-    ∃ ℓ : ACLabel A, tr.CallAt y q (.ac ℓ) ∧ ℓ.call = .proposal ∧
-      ℓ.frame = Node.frame (tr.state y q) ∧ q < k ∧
-      tr.CallAt y k (.fg (.block B true)) ∧ tr.time q = tr.time k ∧
-      (tr.state y k).fg = (tr.state y q).fg ∧
-      ∃ d p, (A.proposal (tr.state y q).ac ℓ.frame (tr.time q)).2 = some (d, p) ∧
-        B = Node.mkBlock dg y (tr.state y q).fg (tr.time q) B.input d.head p := by rfl
-
-/-- Proposal payload provenance uses the actual proposal prestate, not the event start. -/
-theorem OwnProposalAt.payload {q k : Nat} {y : Fin P.n} {B : A.Blk}
-    (h : OwnProposalAt dg tr y q k B) {a : FG.Att P.n} (ha : a ∈ B.fgPayload) :
-    a ∈ (tr.state y k).fg.atts := by
-  obtain ⟨ℓ, -, -, -, -, -, -, hfg, d, p, -, hb⟩ :=
-    (ownProposalAt_iff dg tr y q k B).mp h
-  rw [hfg]
-  have hp : B.fgPayload = (tr.state y q).fg.proposalAttestations d.head := by
-    rw [hb]
-    rfl
-  rw [hp] at ha
-  exact (List.mem_filter.mp ha).1
-
-/-- Own proposal admission is supplied with its actual proposal and acceptance cuts.
-The native instance establishes this from its scheduled duty and admission indexing. -/
-def OwnProposalAdmission (dg : Digest (List (FG.Att P.n)) A.Payload)
-    (H : Set (Fin P.n)) (tr : RunTrace A) : Prop :=
-  ∀ y ∈ H, ∀ k B, tr.CallAt y k (.fg (.block B true)) → B.proposer = y →
-    P.slotTime B.slot = tr.time k → ∃ q, OwnProposalAt dg tr y q k B
-
-/-- Located own admission supplies the payload duty at the acceptance prestate. -/
-theorem OwnProposalAdmission.payload
-    (h : OwnProposalAdmission dg H tr) {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B : A.Blk}
-    (hc : tr.CallAt y k (.fg (.block B true))) (hp : B.proposer = y)
-    (ht : P.slotTime B.slot = tr.time k) {a : FG.Att P.n} (ha : a ∈ B.fgPayload) :
-    a ∈ (tr.state y k).fg.atts := by
-  obtain ⟨q, hq⟩ := h y hy k B hc hp ht
-  exact hq.payload ha
-
 /-- **C0.5 (c), the FG projection**, from any starts `ini` at which the AC meets the
 requirements. Acceptance uses the head contract's unconditional proposal-parent ancestry,
 not the choice of viability predicate. -/

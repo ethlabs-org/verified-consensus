@@ -114,12 +114,6 @@ theorem selected_of_observed {o : (protoOf F E).Object} (ho : o ∈ rho.Observed
   exact rho.authorized_iff.mp (rho.seen_authorized i v o₀ h₀) o' (hc₀.trans hc) k r ha
 
 omit [DecidableEq V] in
-/-- A node holds a role exactly when its own key is selected for it. -/
-theorem holds_iff {v : V} {r : (protoOf F E).Role} :
-    rho.holds v r = true ↔ rho.ownKey v ∈ rho.sel r := by
-  simp [holds]
-
-omit [DecidableEq V] in
 /-- The roles that a node holds, as the test of its own key. -/
 theorem holds_eq (v : V) (r : (protoOf F E).Role) :
     rho.holds v r = decide (rho.ownKey v ∈ rho.sel r) := by rfl

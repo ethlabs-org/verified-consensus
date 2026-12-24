@@ -103,14 +103,6 @@ theorem mem_signedCandidate_act {v : V} {st : (protoOf (compiled F) E).State}
   rw [signedCandidate_act]
   exact rho.mem_signedSends
 
-theorem signedSends_length_le (v : V) (d : (protoOf (compiled F) E).Duty)
-    (a : List (Msg (Header Info) (F (pubOf E)).Body × List (protoOf (compiled F) E).Object)) :
-    (rho.signedSends v d a).length ≤ a.length := by
-  rw [signedSends_eq]
-  split
-  · exact List.length_filterMap_le _ _
-  · exact Nat.zero_le _
-
 /-- One duty of a compiled shape, over `send`. -/
 theorem dutyStep_send (v : V) (nd : Node (protoOf (compiled F) E))
     (d : (protoOf (compiled F) E).Duty) :

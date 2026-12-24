@@ -50,22 +50,6 @@ def Call.ofStart {P : Params} {A : ACInterface P FGP}
   | .block B => .block B
   | .restart => .restart
 
-/-- A call of `A` as the same call of `{A with initial := s₀}`. -/
-def Call.toStart {P : Params} {A : ACInterface P FGP}
-    {s₀ : A.State} : A.Call → ({ A with initial := s₀ } : ACInterface P FGP).Call
-  | .tick => .tick
-  | .proposal => .proposal
-  | .toFG => .toFG
-  | .message m => .message m
-  | .block B => .block B
-  | .restart => .restart
-
-/-- Converting a call of `A` to the same call of `{A with initial := s₀}` and back returns the
-original call. -/
-theorem Call.ofStart_toStart {P : Params}
-    {A : ACInterface P FGP} {s₀ : A.State} (c : A.Call) : (c.toStart (s₀ := s₀)).ofStart = c := by
-  cases c <;> rfl
-
 /-- The call law of `{A with initial := s₀}` is the call law of `A`. -/
 theorem callOK_ofStart {P : Params}
     {A : ACInterface P FGP} {s₀ : A.State} {U : Set A.Blk} {Φ Φ' : A.Frm} {t : Time}

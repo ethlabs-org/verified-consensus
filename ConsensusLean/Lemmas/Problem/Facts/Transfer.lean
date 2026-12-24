@@ -31,11 +31,6 @@ theorem MonotoneAmong.map {R g t} (h : tr.MonotoneAmong R g t) :
   rw [map_eq]
   exact fun v i j hi hij hj hv hw => hf (h v i j hi hij hj hv hw)
 
-theorem Safe.map {g t} (h : tr.Safe g t) : (tr.map f).Safe g t := by
-  rw [safe_iff] at h ⊢
-  simp only [Agree, Monotone, map_point] at h ⊢
-  exact ⟨AgreeAmong.map hf h.1, MonotoneAmong.map hf h.2⟩
-
 theorem ReadySafe.map {c g t} (h : tr.ReadySafe c g t) : (tr.map f).ReadySafe c g t := by
   have h' : (tr.map f).point = tr.point := map_point tr f
   exact ⟨h' ▸ AgreeAmong.map hf h.1, h' ▸ MonotoneAmong.map hf h.2⟩

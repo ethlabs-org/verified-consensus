@@ -84,22 +84,6 @@ theorem Pattern.le_span {P : Pattern} {j : Nat} (h : j ∈ P.offsets) : j ≤ P.
 /-- The single pattern has span `0`. -/
 theorem Pattern.span_single : Pattern.single.span = 0 := rfl
 
-/-- A pattern's span is at most any bound on its offsets. -/
-theorem Pattern.span_le {P : Pattern} {b : Nat} (h : ∀ j ∈ P.offsets, j ≤ b) : P.span ≤ b := by
-  unfold Pattern.span
-  generalize P.offsets = l at h ⊢
-  induction l with
-  | nil => exact Nat.zero_le _
-  | cons a l ih =>
-    simp only [List.foldr_cons]
-    exact max_le (h a List.mem_cons_self) (ih fun j hj => h j (List.mem_cons_of_mem _ hj))
-
-/-- `n` consecutive slots span `n − 1`. -/
-theorem Pattern.span_range (n : ℕ+) : (Pattern.range n).span = n - 1 :=
-  le_antisymm (Pattern.span_le fun j hj => by
-      have := List.mem_range.mp hj; omega)
-    (Pattern.le_span (List.mem_range.mpr (by have := n.pos; omega)))
-
 variable {V : Type} [Fintype V]
 
 variable {p : EnvPoint V} {key : Fin (Fintype.card V) ≃ V}
@@ -111,28 +95,6 @@ theorem PatternRecurrence.mono {start' stop' : Time}
     (h : PatternRecurrence p key sel G ρ c start stop) (hs : start ≤ start')
     (he : stop' ≤ stop) : PatternRecurrence p key sel G ρ c start' stop' :=
   fun t ht hst hh => h t (le_trans (max_le_max hs le_rfl) ht) (le_trans hst he) hh
-
-/-- A smaller horizon is weaker. -/
-theorem PatternRecurrence.shrink {b : Time} (hb : b ≤ p.horizon)
-    (h : PatternRecurrence p key sel G ρ c start stop) :
-    PatternRecurrence { p with horizon := b } key sel G ρ c start stop := by
-  intro t ht hst hh
-  obtain ⟨s, hs, he, hall⟩ := h t ht hst (le_trans hh hb)
-  refine ⟨s, hs, he, fun j hj => ?_⟩
-  obtain ⟨hne, hkeys⟩ := hall j hj
-  exact ⟨hne, fun k hk => ⟨(hkeys k hk).1, fun hf => (hkeys k hk).2
-    (p.faultyAt_mono (min_le_min_left _ hb) hf)⟩⟩
-
-/-- A later start and an earlier stop are weaker. -/
-theorem NotReadyOn.mono [DecidableEq V] {m : Nat} {start' stop' : Time}
-    (h : NotReadyOn p m c start stop) (hs : start ≤ start') (he : stop' ≤ stop) :
-    NotReadyOn p m c start' stop' :=
-  fun t ht hst hh => h t (le_trans (max_le_max hs le_rfl) ht) (le_trans hst he) hh
-
-/-- A smaller horizon is weaker. -/
-theorem NotReadyOn.shrink [DecidableEq V] {m : Nat} {b : Time} (hb : b ≤ p.horizon)
-    (h : NotReadyOn p m c start stop) : NotReadyOn { p with horizon := b } m c start stop :=
-  fun t ht hst hh => h t ht hst (le_trans hh hb)
 
 /-- A bound at least the validator count holds on every point and window. -/
 theorem NotReadyOn.of_card_le [DecidableEq V] {m : Nat} (hm : Fintype.card V ≤ m) :

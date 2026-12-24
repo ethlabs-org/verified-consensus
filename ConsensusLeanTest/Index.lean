@@ -152,18 +152,13 @@ example := ``Consensus.Model.sysOf_nonFraming
 
 /-! ## Blocks -/
 
-example := ``Consensus.Blocks.NotReadyOn.mono
 example := ``Consensus.Blocks.NotReadyOn.of_card_le
 example := ``Consensus.Blocks.NotReadyOn.readyAt_nonempty
-example := ``Consensus.Blocks.NotReadyOn.shrink
 example := ``Consensus.Blocks.Pattern.range
-example := ``Consensus.Blocks.Pattern.span_le
-example := ``Consensus.Blocks.Pattern.span_range
 example := ``Consensus.Blocks.PatternRecurrence.exists_honest
 example := ``Consensus.Blocks.PatternRecurrence.exists_inside
 example := ``Consensus.Blocks.PatternRecurrence.mono
 example := ``Consensus.Blocks.PatternRecurrence.reads_upTo
-example := ``Consensus.Blocks.PatternRecurrence.shrink
 example := ``Consensus.Blocks.PatternRecurrence.single_of_zero
 example := ``Consensus.Blocks.ledgerOf_prefix
 example := ``Consensus.Blocks.patternRecurrence_of_all
