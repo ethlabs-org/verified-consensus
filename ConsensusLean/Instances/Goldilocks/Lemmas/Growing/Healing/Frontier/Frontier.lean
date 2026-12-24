@@ -32,8 +32,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
+variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
@@ -44,7 +43,7 @@ written by `t_σ + 6Δ ≤ T`, and every honest vote of a slot `≤ σ + 1` is c
 `t_{σ+2} = t_σ + 8Δ ≤ T`. -/
 theorem HandoverCore.frontier_upTo (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time} :
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time} :
     HealedOriginsBelow tr H g r (r + sp.k - 1) (σ + 1) b ∧
       HealedVotesBelow tr H g r (r + sp.k - 1) (σ + 1) b := by
   exact SleepyKernel.frontier_seed_at hrun (goldilocks_ac_projection_from hrun hnc)
@@ -68,7 +67,7 @@ votes after `σ` have labels `≥ r` (`handover_live_lock_label_at`); the frozen
 theorem healed_frontier_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
-    {T : Time} {r σ : Nat} (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm))
+    {T : Time} {r σ : Nat} (hseed : HandoverCore tr H proposer dg g T r σ)
       {b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)

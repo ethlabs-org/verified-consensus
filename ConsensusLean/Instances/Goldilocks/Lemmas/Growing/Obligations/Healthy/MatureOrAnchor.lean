@@ -25,13 +25,12 @@ open AsChainShape Simulation Blocks Shape
 variable {sp : AC.ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g b : Time}
-  {cm : Time → Finset (Fin sp.n)}
 
 /-- **Actual anchor coverage or a mature raw witness**, at a read point after the repair window.
 Young optimistic writers retain their normalized lock until the next-result deadline; older ones
 reach the next result or finalization at the reader's update of the next label. -/
 theorem healthy_current_mature_or_anchor_at
-    (D : RepairSchedule tr H proposer dg g b cm)
+    (D : RepairSchedule tr H proposer dg g b)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     (hupd : ∀ u : Nat, sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u →
       sp.ts u + 6 * sp.Δ ≤ t → sp.ts u + 6 * sp.Δ < tr.time n →

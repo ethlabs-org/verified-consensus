@@ -29,8 +29,8 @@ variable {sp : ACParams}
 
 /-- **A clean slow source is extended by every later vote** of a node honest at it, through the
 horizon: the latest-result induction on the source's result. -/
-theorem slow_source_votes_before_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem slow_source_votes_before_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     {B : AC.Blk sp.n (List (FG.Att sp.n))} (hslow : AC.SlowLockAt tr.projAC x r s B)
     (hs : cleanLabel sp a + sp.k + 2 ≤ s) (hrb : tr.time r ≤ b) :

@@ -26,7 +26,6 @@ structure HealthyPreparationScheduleAt (Q : HealthyPreparationQueryAt S A V)
   reset : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
     (runProposer S Q.run.2 Q.hn)
     (digestOf S Q.run.2) Q.gst resetTime Q.bound
-        (runCommittee S Q.run.2 Q.hn)
   seedNode : Fin Q.params.n
   seedCut : Nat
   seedLabel : Nat

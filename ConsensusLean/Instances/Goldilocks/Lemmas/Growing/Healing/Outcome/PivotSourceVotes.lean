@@ -36,8 +36,7 @@ variable {sp : ACParams}
 /-- The proposal root is genesis, below a bounded pre-slot historical origin, or, under the
 high-source cover, below a healed member of a label strictly below the proposal slot. -/
 private theorem reset_proposal_root_source_or_healed_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {u i : Nat} (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u)
     {ell : ACLabel (goldilocksNode sp)}
@@ -73,8 +72,7 @@ private theorem reset_proposal_root_source_or_healed_at
 
 /-- Actual bounded casts extend the start of a drained operational proposal. -/
 theorem proposal_start_supported_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {u i : Nat} (hpH : p ∈ H (tr.time i)) (hR : drainTime sp a ≤ sp.ts u)
     {ellp : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
@@ -117,7 +115,7 @@ theorem proposal_start_supported_at
     · exact hfC.trans (extend (hc.s2 C s hC.healedOrigin y j e
         (Compose.Growing.hVoteAt_iff.2 ⟨hy, elly, hcy⟩) hjb (by omega)))
   · have hlocks := Compose.proposal_locks_slot_of (hp.run.upTo hd0) (hp.noColl.upTo _) hpH
-      (s := u) (i := i) (ℓp := ellp) (d := d) (pay := pay) (K := Generic.dictOfTime sp cm)
+      (s := u) (i := i) (ℓp := ellp) (d := d) (pay := pay) (K := hp.K)
     simp only [RunTrace.upTo_projAC, Compose.Growing.projAC_upTo_state hp.run le_rfl,
       RunTrace.upTo_state_of_le hp.run.time_mono le_rfl] at hlocks
     rw [Compose.Growing.projAC_state_at hp.run hpH]

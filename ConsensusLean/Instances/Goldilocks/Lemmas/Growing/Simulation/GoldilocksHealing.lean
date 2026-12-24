@@ -73,7 +73,7 @@ theorem resetPremisesUpTo_of_premises_budget
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
     (hr : Healing.Growing.IsReset tr H g a) (hab : a ≤ b)
     (hbud : ResetInBudget sp.toParams sp.deepDepth (2 * sp.k + 5) g a) :
-    Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm := by
+    Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b := by
   have hrun' := (goldilocksRunInterface_run_iff cm).mp hrun
   have hΔ := sp.toParams.hΔ
   have ha0 : 0 ≤ a := by
@@ -81,13 +81,15 @@ theorem resetPremisesUpTo_of_premises_budget
     rw [← hqa]; exact hrun'.1.time_nonneg q
   have hsvc : Healing.Growing.ACResetService tr H g :=
     ⟨hp.sync.message, hp.sync.block, hp.sync.relay⟩
+  have hhalf := Healing.Growing.CommitteeHalfUpTo.of_faults (hrun'.2.2.2.1 hp.noColl) hrun'.2.1 hβ
+    hp.committee
   obtain ⟨hfail, -, hagree, -⟩ := hp.quorum
   refine Healing.Growing.resetPremisesUpTo_of_reset_cover_at hrun'.1 hp.noColl hsvc hp.awake
     hfail hagree hr ha0 hab hp.snapshot hp.catchUp
     (Healing.Growing.noRestartUpTo_iff.2 fun y q hy hq _ => hp.noRestart y q hy hq)
-    hp.nonempty (hrun'.2.2.2.1 hp.noColl) hrun'.2.1 (hp.committee.half hβ) (fun D hD => ?_)
+    hp.nonempty hrun'.2.1 hhalf (fun D hD => ?_)
     fun T hpT hT hd hTb => Healing.Growing.healthy_high_source_cover_at hpT hT hd hTb hsvc
-      hp.awake hfail hagree (hp.committee.half hβ)
+      hp.awake hfail hagree hhalf
   -- the budget: `t_{slot a + 2k + 6} ≤ t_{slot c_z + D} ≤ c_z + 4DΔ`
   have hb := hbud D hD
   have hsl : sp.toParams.slotOf a = sp.slot a := rfl

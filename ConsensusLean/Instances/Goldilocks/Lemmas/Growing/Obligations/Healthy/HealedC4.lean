@@ -114,8 +114,7 @@ theorem proposal_held_at {ini : Fin sp.n → (goldilocksNode sp).State}
 proposal `P` of slot `u`, by its proposer honest through `t_u + hold`, is an honest ancestor of the
 duty head of every proposal call at `t_{u+1}` of a node honest at that call. -/
 theorem UpTo.operational_proposal_below_next_parent_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpH : p ∈ H (sp.ts u + Regimes.Growing.hold sp)) (hdesignated : p = proposer u)
     (hactual : tr.ProposesAt p k P) (hPs : P.slot = u) (hR : Healing.drainTime sp a ≤ sp.ts u)
@@ -241,8 +240,7 @@ theorem UpTo.operational_proposal_below_next_parent_at
 
 /-- The honest proposal `P'` of `s'` is the child of the duty head of its proposal call. -/
 theorem honest_proposal_child_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {s' : Nat} {P P' : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP' : Healing.Growing.HonestProposalRun tr H proposer s' P')
     (hPd : ∀ {i ell} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay},

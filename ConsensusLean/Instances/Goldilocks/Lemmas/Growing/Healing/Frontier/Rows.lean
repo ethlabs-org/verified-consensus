@@ -82,8 +82,7 @@ namespace Consensus.Goldilocks.Compose.Growing
 open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
-variable {cm : Time → Finset (Fin sp.n)}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
+variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
 
@@ -115,9 +114,8 @@ theorem sleepyServiceFrom_of_reset (hrun : Growing.GoldilocksRun proposer dg H t
 /-- The seed's reset, with its lock floor, the seed's call time `t_{r−k−3} = t_{slot a + 2}`
 after GST and before `T`, and the drain `t_{r+k}` before `T`. -/
 private theorem HandoverCore.reset_timing {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) :
-    ∃ a, Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T cm ∧
+    (hseed : HandoverCore tr H proposer dg g T r σ) :
+    ∃ a, Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T ∧
       r = Healing.cleanLabel sp a + sp.k + 2 ∧ r - sp.k - 3 = sp.slot a + 2 ∧
       a + sp.Δ < sp.ts (r - sp.k - 3 : Nat) ∧ AC.gbar g < a ∧
       sp.ts (r - sp.k - 3 : Nat) < sp.ts (r + sp.k : Nat) ∧ sp.ts (r + sp.k : Nat) ≤ T ∧
@@ -134,8 +132,8 @@ so at every earlier time, awake on `[ḡ, T]`; its tick at `t_{r−k−3} < t_{r
 cut before `i`. This covers a read point at `t ≥ t₁` and a vote cut of a slot after the split
 slot. -/
 theorem seeded_reader_called_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) {T : Time}
-    {r σ : Nat} {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {y : Fin sp.n}
+    {r σ : Nat}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {y : Fin sp.n}
       {i : Nat}
     {t : Time} (hy : y ∈ H t) (ht : sp.ts (r + sp.k : Nat) ≤ t) (hti : t ≤ tr.time i) :
     ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
@@ -158,8 +156,7 @@ calls puts `S` in the frame there; the tree only grows. -/
 theorem low_seed_held_upTo
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
     (hagree : CertsAgree tr H b) (hTb : T ≤ b) {y : Fin sp.n}
       {i : Nat} {t : Time}
     (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (htb : t ≤ b)
@@ -213,8 +210,7 @@ family that was written before `k`, with an origin or lock check of its label by
 is inside it. -/
 theorem rowsCovered_of (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
     (hfail : FaultyFail tr H b) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b) (hy : y ∈ H t)
     {Q : AC.Blk sp.n (List (FG.Att sp.n)) → Nat → Prop}
@@ -246,8 +242,7 @@ theorem rowsCovered_of (hrun : Growing.GoldilocksRun proposer dg H tr ini)
 `t` (`rowsCovered_of`). -/
 private theorem seeded_rows_covered_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
     (hfail : FaultyFail tr H b) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b) (hy : y ∈ H t) :
     RowsCovered tr H g (fun C l => HealedOrigin tr H g r (r + sp.k - 1) C l t) y i :=
@@ -338,8 +333,7 @@ a high justification row, and compatible with every member in the frame. -/
 theorem seeded_caches_of
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b) (hTb : T ≤ b)
     (hP : ∀ C s C' s', HealedOrigin tr H g r (r + sp.k - 1) C s b →
       HealedOrigin tr H g r (r + sp.k - 1) C' s' b → Compatible (tr.HonestBlocksAt H) C C')
@@ -368,8 +362,7 @@ theorem seeded_caches_of
 theorem seeded_viable_of
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b) (hTb : T ≤ b)
     (hP : ∀ C s C' s', HealedOrigin tr H g r (r + sp.k - 1) C s b →
       HealedOrigin tr H g r (r + sp.k - 1) C' s' b → Compatible (tr.HonestBlocksAt H) C C')
@@ -473,8 +466,7 @@ written by `t_l + 6Δ ≤ T`, extended by every honest vote up to `T` of a slot 
 (the seed's `V` row), and there is such a vote of slot `σ + 1` (its slot count). -/
 private theorem member_supported (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
       (hTb : T ≤ b)
     (hsync : SleepyServiceFrom tr H ΔF (AC.gbar g) (2 * sp.Δ) b)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {l : Nat}
@@ -556,8 +548,7 @@ set_option linter.unusedVariables false in
 theorem seeded_vote_frame_of
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
       (hTb : T ≤ b)
     (hsvc : Healing.Growing.ACResetService tr H g) (hfail : FaultyFail tr H b)
     (hagree : CertsAgree tr H b) {s : Nat} (hs : σ + 1 ≤ s)

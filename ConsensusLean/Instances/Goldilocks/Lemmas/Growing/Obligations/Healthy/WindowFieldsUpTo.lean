@@ -27,8 +27,7 @@ variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [Decidab
 theorem finalWindow_data_of_honest_anchors_gap_at (Q : FinalQueryAt S A V)
     {proposer : Nat → Fin Q.params.n}
     {dg : Digest (List (FG.Att Q.params.n)) (Payload Q.params.n)} {g a b : Time}
-    {cm : Time → Finset (Fin Q.params.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b)
     {c : Nat}
     (hc2 : 2 ≤ c) (h3c : 3 * c ≤ S.δt) (start : Nat)
     {P : Fin 4 → AC.Blk Q.params.n (List (FG.Att Q.params.n))}

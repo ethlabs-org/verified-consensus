@@ -35,15 +35,13 @@ theorem cutZ_lt_reset_of_snapshot_at
 
 /-- The reset of the bundled premises lies after the snapshot. -/
 theorem ResetPremisesUpTo.cutZ_lt_reset_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) : cutZ sp.toParams g < a :=
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) : cutZ sp.toParams g < a :=
   cutZ_lt_reset_of_snapshot_at hp.run hp.reset
 
 /-- A slot from the reset's clean label on starts after `ḡ`: the reset is after `c_z`, and the
 clean label's slot after the reset's. -/
 theorem ResetPremisesUpTo.gbar_le_ts_of_clean_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {s : Nat}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) {s : Nat}
     (hs : cleanLabel sp a ≤ s) : AC.gbar g ≤ sp.ts s := by
   have hca := hp.cutZ_lt_reset_at
   have hlc := ProtocolBlocks.lt_cutZ sp g

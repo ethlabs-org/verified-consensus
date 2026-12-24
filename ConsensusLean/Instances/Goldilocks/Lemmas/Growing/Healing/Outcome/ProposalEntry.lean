@@ -30,8 +30,7 @@ variable {sp : ACParams}
 /-- A member of the healed family at the reset's floors has its label after `c_z`: a lock or
 origin member is past the drain, a high origin member is high. -/
 private theorem healedOrigin_cutZ_le_ts
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
     (hC : Compose.Growing.HealedOrigin tr H g (healedLockFloor sp a) (healedOriginFloor sp a) C s
       b) : cutZ sp.toParams g ≤ sp.ts s := by
@@ -46,8 +45,7 @@ private theorem healedOrigin_cutZ_le_ts
 `c_z`, has a label below `u`: a fast update or a slow lock is written at `t_l + 6Δ ≤ t_u`, and a
 same-slot optimistic write is excluded by the proposal (`proposal_no_optimistic_of`). -/
 private theorem lock_label_lt_at_proposal_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal) (hti : tr.time i = sp.ts u)
     (hib : tr.time i ≤ b) {v : Fin sp.n} {r l : Nat} {D : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -86,8 +84,7 @@ strictly below the proposal slot, written before the proposal cut.** The member 
 an honest writer before the signing (`signed_row_lock_member_before_at`); its label is below `u`
 by its write time, or, for a same-slot optimistic write, by the proposal itself. -/
 theorem proposal_entry_below_old_or_healed_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal) (hti : tr.time i = sp.ts u)
     (hib : tr.time i ≤ b) {E C : AC.Blk sp.n (List (FG.Att sp.n))}

@@ -27,8 +27,7 @@ variable {sp : ACParams}
 member of the slot committee honest at the call, its vote for `P`, resolved by `t_u + 2Δ`, and no
 other vote of it. The senders are honest at their votes. -/
 theorem unanimous_pool_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
       e.msg.slot = u → e.msg.head = P.root)
@@ -38,7 +37,7 @@ theorem unanimous_pool_at
     (hy : y ∈ H (tr.time j)) (hcall : tr.projAC.CallAt y j ell)
     (ht : sp.ts u + 2 * sp.Δ ≤ tr.time j) (hjb : tr.time j ≤ b)
     (hPt : P ∈ ell.frame.tree) :
-    ∀ x, x ∈ H (tr.time j) → x ∈ (Generic.dictOfTime sp cm).committee u →
+    ∀ x, x ∈ H (tr.time j) → x ∈ hp.K.committee u →
       ∃ v ∈ (tr.projAC.state y j).pool u, v.val = x ∧ v.head = P.root ∧
       AC.resolutionTime (tr.projAC.state y j) ell.frame v < AC.ETime.of (sp.ts u + 2 * sp.Δ) ∧
       ∀ v' ∈ (tr.projAC.state y j).pool u, v'.val = x → v' = v := by

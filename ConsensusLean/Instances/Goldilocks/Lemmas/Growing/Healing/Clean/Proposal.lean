@@ -62,8 +62,7 @@ variable {sp : ACParams}
 /-- **An honest proposal extends every clean source at least two labels earlier**, under growing
 faults. -/
 theorem clean_source_proposal_parent_before_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x p : Fin sp.n} {r s i u : Nat}
     (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -125,7 +124,7 @@ theorem clean_source_proposal_parent_before_at
     exact AC.anc_total hU hDW (hDO'.trans hOW)
   have hdom := hp.clean_source_proposal_domain_before_at hx hpH hsource hs (by omega) hrb hR
     hci hti hib
-  have hbounds : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) v b := by
+  have hbounds : Compose.Growing.CommitteeBoundsFrom tr H hp.K v b := by
     refine ⟨fun m c hm h1 hcb _ => ?_, fun m c hm h0 hcb _ => ?_⟩
     all_goals have hvm := hcut (show cleanLabel sp a + sp.k + 2 ≤ m by omega)
     · exact KernelProof.faultBoundK_late_at hp (by linarith) (by linarith) (by linarith) h1 hcb

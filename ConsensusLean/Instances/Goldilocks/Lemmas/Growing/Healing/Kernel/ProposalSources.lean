@@ -22,8 +22,7 @@ variable {sp : ACParams}
 
 /-- Post-drain live high locks are compatible with each bounded high origin. -/
 theorem ResetPremisesUpTo.proposal_stored_locks_compatible_old_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u) {ell : ACLabel (goldilocksNode sp)}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)

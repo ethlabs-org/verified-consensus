@@ -61,19 +61,19 @@ variable {sp : ACParams}
 /-! ### Under the reset premises -/
 
 /-- The members of the slot-`u` committee honest at `t_{u+1}` voted in slot `u` by `t_u + Δ`. -/
-theorem committee_voted_in_slot_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem committee_voted_in_slot_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u)
     (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) (hub : sp.ts u + sp.Δ ≤ b) :
-    ∀ x, x ∈ H (sp.ts (u + 1 : Nat)) → x ∈ (Generic.dictOfTime sp cm).committee u →
+    ∀ x, x ∈ H (sp.ts (u + 1 : Nat)) → x ∈ hp.K.committee u →
       ∃ q e, AC.VoteAt tr.projAC x q e ∧ e.msg.slot = u ∧ tr.time q ≤ sp.ts u + sp.Δ := by
   intro x hx hxK
   exact honest_votes_in_slot_at hp hgu hR hub x
     (hp.run.antitone (by linarith [AC.ts_succ (sp := sp) u, sp.toParams.hΔ]) hx) hxK
 
 /-- A member of the slot-`u` committee honest at its vote casts a slot-`u` vote by `t_u + Δ`. -/
-theorem exists_honest_slot_vote_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem exists_honest_slot_vote_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u)
     (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) (hub : sp.ts u + sp.Δ ≤ b) :
     ∃ w q e, w ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC w q e ∧ e.msg.slot = u ∧
@@ -85,11 +85,11 @@ theorem exists_honest_slot_vote_at {cm : Time → Finset (Fin sp.n)}
   exact ⟨w, q, e, hp.run.antitone hq hw, hv, hs, hq⟩
 
 /-- After the drain, CS at the slot-`u` committee holds at every cut from `t_{u+1}` through `b`. -/
-theorem faultBoundK_after_slot_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {u : Nat}
+theorem faultBoundK_after_slot_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) {u : Nat}
     (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u) (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) :
     ∀ i, sp.ts (u + 1 : Nat) ≤ tr.time i → tr.time i ≤ b →
-      AC.FaultBoundK (Generic.dictOfTime sp cm) u tr.projAC (H (tr.time i)) (tr.time i) := by
+      AC.FaultBoundK hp.K u tr.projAC (H (tr.time i)) (tr.time i) := by
   intro i hti hib
   have hΔ := sp.toParams.hΔ
   have hts1 := AC.ts_succ (sp := sp) u
@@ -106,8 +106,7 @@ theorem faultBoundK_after_slot_at {cm : Time → Finset (Fin sp.n)}
 /-- After a unanimous slot, the bounded old origins and healed members give viability for the
 shared next-slot batch transfer. -/
 theorem reset_unanimous_next_votes_extend_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -139,8 +138,7 @@ theorem reset_unanimous_next_votes_extend_at
 
 /-- The reset premises make a slot-`(u+1)` optimistic selection compatible with `P`. -/
 theorem unanimous_next_optimistic_compatible_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
