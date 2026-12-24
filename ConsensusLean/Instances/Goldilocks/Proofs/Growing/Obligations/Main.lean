@@ -59,13 +59,13 @@ theorem goldilocks_correct : GoldilocksCorrect :=
   ⟨fun c => by cases c <;> rfl, fun S hq =>
     ⟨fun _ _ _ _ rho hs => goldilocks_always rho hs (goldilocks_finalAccountable hq rho hs),
       fun A => ⟨Obligations.meetsObligations_optimalFaultTolerance S A,
-        .of_system (goldilocksLeaders_observes S) fun V _ _ => (direct_correct S hq A V).behaviour,
-        .of_system (goldilocksLeaders_observes S) fun V _ _ =>
+        .of_system fun V _ _ => (direct_correct S hq A V).behaviour,
+        .of_system fun V _ _ =>
           (direct_correct S hq A V).behaviour⟩⟩⟩
 
 /-- **The regimes of Goldilocks occur.** -/
 theorem regimes_occur : GoldilocksRegimesOccur := fun S A V _ _ hq hr =>
-  occurs_of_realizable (goldilocksLeaders_observes S) ((direct_correct S hq A V).realizable hr)
+  occurs_of_realizable ((direct_correct S hq A V).realizable hr)
 
 end Consensus.Goldilocks.Growing
 end

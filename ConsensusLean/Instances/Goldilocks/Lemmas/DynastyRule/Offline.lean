@@ -48,7 +48,7 @@ private theorem compiled_rows (S : Setup) (A : ContractAssumptions (withDynastie
     (rho : Model.Run (compiled (goldilocks (withDynasties S))) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {cap : Capability} {g : schema.Id} (hc : cap ≠ .final) (hg : schema.output cap = some g)
-    (hs : Sleepy (shapeLeaders (withDynasties S)) (goldilocksAdvert A) rho)
+    (hs : Sleepy (goldilocksAdvert A) rho)
     (hq : NoFaultyQuorum dynasty (compiledHost (withDynasties S) (pubOf E) hn) rho) :
     ((reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g 0 ∨
       rho.HashCollision) ∧
@@ -58,8 +58,7 @@ private theorem compiled_rows (S : Setup) (A : ContractAssumptions (withDynastie
   by_cases hcol : rho.HashCollision
   · exact ⟨.inr hcol, fun _ _ => .inr hcol⟩
   have hF := compiled_faultyFail S rho hn hv hcol hq rho.horizon
-  have hsys := (sleepy_iff (K := goldilocksAdvert A) (shapeLeaders_observes _) rho).2 hs
-  rw [shapeLeaders_progress] at hsys
+  have hsys := (sleepy_iff (K := goldilocksAdvert A) rho).2 hs
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]
@@ -78,15 +77,14 @@ private theorem compiled_persists (S : Setup) (A : ContractAssumptions (withDyna
     (rho : Model.Run (compiled (goldilocks (withDynasties S))) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) {g : schema.Id} (hg : schema.output .stable = some g)
     {T b₀ b₁ : Time}
-    (ho : Outage (shapeLeaders (withDynasties S)) (goldilocksAdvert A) rho T b₀ b₁)
+    (ho : Outage (goldilocksAdvert A) rho T b₀ b₁)
     (hq : NoFaultyQuorum dynasty (compiledHost (withDynasties S) (pubOf E) hn) rho) :
     (reads rho).ProtectedReadyFrom (delays rho (goldilocksAdvert A).params.catchUp) g
       ((schema.output .available).getD g) T
       (b₁ + delays rho (goldilocksAdvert A).params.recovery) ∨ rho.HashCollision := by
   by_cases hcol : rho.HashCollision
   · exact .inr hcol
-  have hsys := (outage_iff (K := goldilocksAdvert A) (shapeLeaders_observes _) rho T b₀ b₁).2 ho
-  rw [shapeLeaders_progress] at hsys
+  have hsys := (outage_iff (K := goldilocksAdvert A) rho T b₀ b₁).2 ho
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]
   refine (persists_of_faultyFail _ A rho hn hv g hg T b₀ b₁ hsys
@@ -109,7 +107,7 @@ private theorem goldilocks_rows (S : Setup) (A : ContractAssumptions (withDynast
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) {cap : Capability} {g : schema.Id} (hc : cap ≠ .final)
     (hg : schema.output cap = some g)
-    (hs : (weighted (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) dynasty
+    (hs : (weighted (goldilocksAdvert A) dynasty
       (goldilocksHost (withDynasties S))).sleepy rho) :
     ((reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g 0 ∨
       rho.HashCollision) ∧
@@ -118,7 +116,7 @@ private theorem goldilocks_rows (S : Setup) (A : ContractAssumptions (withDynast
       (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) g 0
         (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision :=
   of_compiled_leaders (withDynasties S) (p := fun F N L => ∀ rho : Model.Run F E,
-      rho.ExecutionValid → (weighted L (goldilocksAdvert A) dynasty N).sleepy rho →
+      rho.ExecutionValid → (weighted (goldilocksAdvert A) dynasty N).sleepy rho →
       ((reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g 0 ∨
         rho.HashCollision) ∧
       ∀ i, LedOn L (goldilocksAdvert A) rho cap i 0 rho.horizon →
@@ -131,7 +129,7 @@ theorem goldilocks_sleepySafe (S : Setup) (A : ContractAssumptions (withDynastie
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
     (hg : schema.output cap = some g)
-    (hs : (weighted (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) dynasty
+    (hs : (weighted (goldilocksAdvert A) dynasty
       (goldilocksHost (withDynasties S))).sleepy rho) :
     (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g 0 ∨
       rho.HashCollision :=
@@ -143,7 +141,7 @@ theorem goldilocks_sleepyLive (S : Setup) (A : ContractAssumptions (withDynastie
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
     (hg : schema.output cap = some g) (i : (goldilocksAdvert A).Idx)
-    (hs : (weighted (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) dynasty
+    (hs : (weighted (goldilocksAdvert A) dynasty
       (goldilocksHost (withDynasties S))).sleepy rho)
     (hl : LedOn (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) rho cap i 0
       rho.horizon) :
@@ -158,13 +156,13 @@ theorem goldilocks_persists (S : Setup) (A : ContractAssumptions (withDynasties 
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (g : schema.Id) (hg : schema.output .stable = some g)
     (T b₀ b₁ : Time)
-    (ho : (weighted (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) dynasty
+    (ho : (weighted (goldilocksAdvert A) dynasty
       (goldilocksHost (withDynasties S))).outage rho T b₀ b₁) :
     (reads rho).ProtectedReadyFrom (delays rho (goldilocksAdvert A).params.catchUp) g
       ((schema.output .available).getD g) T
       (b₁ + delays rho (goldilocksAdvert A).params.recovery) ∨ rho.HashCollision :=
-  of_compiled_leaders (withDynasties S) (p := fun F N L => ∀ rho : Model.Run F E,
-      rho.ExecutionValid → (weighted L (goldilocksAdvert A) dynasty N).outage rho T b₀ b₁ →
+  of_compiled_leaders (withDynasties S) (p := fun F N _ => ∀ rho : Model.Run F E,
+      rho.ExecutionValid → (weighted (goldilocksAdvert A) dynasty N).outage rho T b₀ b₁ →
       (reads rho).ProtectedReadyFrom (delays rho (goldilocksAdvert A).params.catchUp) g
         ((schema.output .available).getD g) T
         (b₁ + delays rho (goldilocksAdvert A).params.recovery) ∨ rho.HashCollision)
