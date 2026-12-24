@@ -25,9 +25,9 @@ unconditional, `HoldsAlways`):
 `ProposalLiveReady` replaces transaction liveness (the payload bridge,
 `proposalLive_txLive`). It owes a proposal only when a node is ready at the
 inclusion deadline, exactly as L0 `TxLive` owes inclusion only to ready
-readers. Prefix forms are not restated: they follow from the
-L0 prefix closure (`CorrectProtocol.*_prefix`). Non-framing is an L1 theorem, so there is
-no field for it. `refinement` turns these into `Behaviour`. -/
+readers. Nothing is stated about a run up to a time `b`: that run is itself a valid run
+(`Adequate.prefixClosed`; `CutShort` for the certified guarantees). Non-framing is an L1
+theorem, so there is no field for it. `refinement` turns these into `Behaviour`. -/
 
 namespace Consensus.Shape
 
