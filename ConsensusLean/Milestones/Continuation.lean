@@ -65,16 +65,16 @@ structure Handover (g T : Time) : Prop where
     (fun a => max a g + delays rho K.params.slowDelay - 1) T
   /-- Few compromised by `T`, and every honest validator awake on `[max g 0, T]`. -/
   healthy : rho.point.HealthyOn K.params.β g T
-  healthyCommittee : rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) T
+  healthyCommittee : rho.point.CommitteeHealthyOn (committee rho) K.params.βK (max g 0) T
   sleepy : rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead) T
     rho.horizon
-  sleepyCommittee : rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0
+  sleepyCommittee : rho.point.CommitteeSleepyOn (committee rho) K.params.θ 0
     (delays rho K.params.catchUp) (delays rho K.params.committeeAhead) T rho.horizon
   /-- A committee selected from `max g 0` to `T`, and not after the horizon, keeps an honest
   majority for six delays, or to the horizon if that is earlier. -/
-  crossing : ∀ t, max g 0 ≤ t → t ≤ min T rho.horizon → (committee L rho t).Nonempty →
-    2 * (rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee L rho t).card <
-      (committee L rho t).card
+  crossing : ∀ t, max g 0 ≤ t → t ≤ min T rho.horizon → (committee rho t).Nonempty →
+    2 * (rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee rho t).card <
+      (committee rho t).card
   convicted : ConvictedBelow K.params.α rho
 
 /-- **Continued guarantees**, at a given hand-over regime, for the available and the stable
@@ -99,7 +99,7 @@ end Run
 /-- **Continues after healing**: the continued guarantees, or cryptography failed. -/
 def Continues (L : Leaders F) (K : Advert) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
-    ContinuedRun L K rho (Handover L K rho) ∨ rho.Forgery ∨ rho.HashCollision
+    ContinuedRun L K rho (Handover K rho) ∨ rho.Forgery ∨ rho.HashCollision
 
 /-- **The hand-over regime occurs** among the validators `V`: at every message delay above 1 and
 every GST `g ≥ 0`, for the available and the stable output at every index, clean runs hand over at a
@@ -110,7 +110,7 @@ structure HandoverOccurs (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [De
     Prop where
   /-- Some honest validator is asleep at every time after `T`, while the claims are at stake. -/
   asleep : ∀ cap i (Δ g : Time), cap ≠ .final → 1 < Δ → 0 ≤ g →
-    ∃ (E : Env V) (rho : Run F E) (T : Time) (s : V), CleanAt Δ rho ∧ Handover L K rho g T ∧
+    ∃ (E : Env V) (rho : Run F E) (T : Time) (s : V), CleanAt Δ rho ∧ Handover K rho g T ∧
       healFrom K rho cap i g ≤ T ∧ LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
       (∀ t, T < t → t ≤ rho.horizon → rho.point.HonestAt s t ∧ E.awake s t = false) ∧
       rho.point.TxLiveActive (delays rho K.params.catchUp) T (delays rho (K.params.latency cap i)) ∧
@@ -118,7 +118,7 @@ structure HandoverOccurs (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [De
   /-- At least `β·n` validators are compromised by a time `κ`, and the claims are at stake after
   `κ`. -/
   compromised : ∀ cap i (Δ g : Time), cap ≠ .final → 1 < Δ → 0 ≤ g →
-    ∃ (E : Env V) (rho : Run F E) (T κ : Time), CleanAt Δ rho ∧ Handover L K rho g T ∧
+    ∃ (E : Env V) (rho : Run F E) (T κ : Time), CleanAt Δ rho ∧ Handover K rho g T ∧
       healFrom K rho cap i g ≤ T ∧ LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
       K.params.β * Fintype.card V ≤ (rho.point.faultCount κ : ℚ) ∧
       rho.point.TxLiveActive (delays rho K.params.catchUp) κ (delays rho (K.params.latency cap i)) ∧

@@ -33,9 +33,9 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
 final blocks are fresh. Both are proved for every valid run, before any example. -/
 structure HealthyRows (L : Leaders F) (K : Advert) (N : Host F (pubOf E)) (rho : Run F E)
     (i : K.Idx) (gst : Time) : Prop where
-  requested : HealthyService L K rho gst → FaultsBelow K dynasty N rho →
+  requested : HealthyService K rho gst → FaultsBelow K dynasty N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon → Requested K N rho i gst
-  fresh : HealthyService L K rho gst → FaultsBelow K dynasty N rho →
+  fresh : HealthyService K rho gst → FaultsBelow K dynasty N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
       ∃ D R, D < 4 * (K.params.latency .final i + 1) ∧
         D + R ≤ 4 * (K.params.latency .final i + 1) ∧
@@ -137,7 +137,7 @@ have their deadline by `appliedBy`. From then on, every table of an accepted cha
 an honest node has finalized starts with those requests. -/
 theorem applied (hc : 1 ≤ K.params.catchUp) (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : HealthyRows L K N rho i 0) (facts : NodeFacts K N rho)
-    (service : HealthyService L K rho 0) (bound : FaultsBelow K dynasty N rho)
+    (service : HealthyService K rho 0) (bound : FaultsBelow K dynasty N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
     (late : appliedBy K E i ≤ rho.horizon) {w : V} (hw : w ∉ rho.faultyAt (appliedBy K E i)) :
     ∃ k, HonestCut rho w k ∧
@@ -239,7 +239,7 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
     push Not at h
     exact hX (Finset.eq_univ_of_forall h)
   have facts' := facts rho' hv' hnc'
-  have service' : HealthyService L K rho' 0 := by
+  have service' : HealthyService K rho' 0 := by
     have eager' := Model.Run.truncate_eagerFrom hv hb eager
     refine ⟨eager'.psync le_rfl hΔ, fun v t _ _ _ => awake v t, eager'.slowWithin le_rfl hΔ,
       fun t _ _ hC => ?_⟩

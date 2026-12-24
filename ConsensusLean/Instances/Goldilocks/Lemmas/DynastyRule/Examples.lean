@@ -70,7 +70,7 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
   {E : Env V} {L : Leaders F} {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
 
 private theorem service_of_awake {X : Finset V} {κ : Time} (R : AwakeRun L K rho X κ)
-    (hΔ : 1 < E.ΔAC) : HealthyService L K rho 0 :=
+    (hΔ : 1 < E.ΔAC) : HealthyService K rho 0 :=
   ⟨R.eager.psync le_rfl hΔ, fun v t _ _ _ => R.awake v t, R.eager.slowWithin le_rfl hΔ,
     R.committee _ _⟩
 
@@ -91,7 +91,7 @@ private theorem noFaultyQuorum_of_below {M : Mechanism} (hβ : K.params.β = 1 /
 /-- Finality goes on: a node that is honest long enough after `t` has finalized a block of slot
 time `t` or later. -/
 private theorem fresh_block (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
-    (rows : HealthyRows L K N rho i 0) (service : HealthyService L K rho 0)
+    (rows : HealthyRows L K N rho i 0) (service : HealthyService K rho 0)
     (bound : FaultsBelow K dynasty N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {t : Time}
     (ht : healFrom K rho .final i 0 ≤ t) (h0 : 0 < t) {v : V} {j : Nat} (hv : HonestCut rho v j)
@@ -117,7 +117,7 @@ private theorem fresh_block (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
 
 /-- `TakesEffect` for a request `x` that `w` has finalized, from the tables of its head. -/
 private theorem takesEffect_of {P : Valset.RequestKind → Prop} {i : K.Idx}
-    (service : HealthyService L K rho 0) (bound : FaultsBelow K dynasty N rho)
+    (service : HealthyService K rho 0) (bound : FaultsBelow K dynasty N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {w : V} {k j : Nat}
     (hk : HonestCut rho w k) (hj : j ≤ rho.events.length)
     (hr : rho.point.Ready (delays rho K.params.catchUp) w (rho.cutTime j))
@@ -200,8 +200,8 @@ private theorem final_sent (A : ExampleFacts L K N) {rho : Run F E} {X : Finset 
 private theorem deposit_run (A : ExampleFacts L K N) (B : Numbers K E) (i : K.Idx) :
     ∃ rho : Run F E, rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
       TakesEffect L K dynasty (deadline K) N rho (fun k => ∃ a, 0 < a ∧ k = .deposit a) ∧
-      Sleepy L K rho ∧ NoFaultyQuorum dynasty N rho ∧ TablesUsed dynasty N rho rho.horizon ∧
-      ∃ T b₀ b₁, Outage L K rho T b₀ b₁ ∧ TablesUsed dynasty N rho T := by
+      Sleepy K rho ∧ NoFaultyQuorum dynasty N rho ∧ TablesUsed dynasty N rho rho.horizon ∧
+      ∃ T b₀ b₁, Outage K rho T b₀ b₁ ∧ TablesUsed dynasty N rho T := by
   have hsize := B.size
   obtain ⟨key, q, X, hXm, hq, run⟩ := A.runs 1 (by omega)
   have hΔ := E.ΔAC_pos
@@ -348,7 +348,7 @@ private theorem deposit_run (A : ExampleFacts L K N) (B : Numbers K E) (i : K.Id
 /-- **The mass exit.** -/
 private theorem exit_run (A : ExampleFacts L K N) (B : Numbers K E) (i : K.Idx) :
     ∃ (rho : Run F E) (v : V) (j : Nat), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
-      TakesEffect L K dynasty (deadline K) N rho (· = .exit) ∧ HealthyService L K rho 0 ∧
+      TakesEffect L K dynasty (deadline K) N rho (· = .exit) ∧ HealthyService K rho 0 ∧
       FaultsBelow K dynasty N rho ∧ LedOn L K rho .final i (readyFrom K rho 0) rho.horizon ∧
       (∃ c b, FirstAccepts N rho v j c b) ∧ healFrom K rho .final i 0 ≤ rho.cutTime (j + 1) ∧
       K.params.β * Fintype.card V ≤ ((rho.faultyAt (rho.cutTime (j + 1))).card : ℚ) := by
