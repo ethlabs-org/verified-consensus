@@ -21,8 +21,6 @@ public section
 The pieces of the settled-phase geometry that remain; the geometry itself, its aligned readers
 and its relay to the proposer are removed with HS.4 and HR.3 (retired, owner decision):
 
-* **`JMax`**: `Σ.h_j` is at least the justified height of every held state whose `J` is a held
-  block extending `Σ.F`, an FG store invariant (`jMax_of_reachable`).
 * **The voter block tree**: a block stamped before the freeze was held by the voter at an earlier
   call (`stamp_origin`, `readPoint_blockStamp_eq`).
 * **The proposal**: the walk starts at an anchor in the viable tree (`getAnchor_viable`), and the
@@ -32,29 +30,6 @@ and its relay to the proposer are removed with HS.4 and HR.3 (retired, owner dec
 namespace Consensus.Goldilocks.Healing
 
 open AC (ACParams Payload gbar)
-
-/-! ## Stores -/
-
-section Stores
-
-variable {P : Params} {ACP : Type} {acp₀ : ACP}
-
-/-- **The justification cache is maximal**: `Σ.h_j` is at least the justified height of every
-held state whose justification is a held block extending `Σ.F` (`update_finality` takes the
-lex-greatest such justification, and `Σ.F` only moves up). -/
-def JMax (st : Store P ACP) : Prop :=
-  ∀ B ∈ st.tree, ∀ X ∈ st.tree, X.root = (st.σ B.root).J → st.Anc st.F X →
-    (st.σ B.root).hj ≤ st.hj
-
-theorem jMax_iff (st : Store P ACP) : JMax st ↔ ∀ B ∈ st.tree, ∀ X ∈ st.tree,
-    X.root = (st.σ B.root).J → st.Anc st.F X → (st.σ B.root).hj ≤ st.hj := by
-  rfl
-
-/-- **`JMax` holds at every reachable FG state.** -/
-theorem jMax_of_reachable {st : Store P ACP} (hr : st.Reachable acp₀) : JMax st :=
-  (Consensus.ProtocolBlocks.jMax_iff st).1 (Consensus.ProtocolBlocks.jMax_of_reachable hr)
-
-end Stores
 
 /-! ## The AC side: stamps, early votes, the proposal's parent -/
 
