@@ -57,14 +57,13 @@ open AC (ACParams Payload Vote)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- **An honest proposal extends every clean source at least two labels earlier**, under growing
 faults. -/
 theorem clean_source_proposal_parent_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x p : Fin sp.n} {r s i u : Nat}
     (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -133,7 +132,7 @@ theorem clean_source_proposal_parent_before_at
     · rw [hp.committeeFacts.hsize m]
       exact hp.committee_cs2_at (by linarith) (h0.trans hcb) (by linarith [AC.gbar_nonneg g]) hcb
   refine Compose.Growing.proposal_walk_passes_from hp.run hp.noColl
-    (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync.toAC hp.catchUp (by linarith))
+    (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync hp.catchUp (by linarith))
     hpH hci hcall hd hti hib v.succ_pos le_rfl (by rw [hv]; linarith)
     (le_max_of_le_left (by rw [hv]; linarith)) (hdom.symm.imp_left (·.1))
     (fun hBt => hdom.imp_left fun h => ProtocolBlocks.Frame.anc_tree_of_anc_U

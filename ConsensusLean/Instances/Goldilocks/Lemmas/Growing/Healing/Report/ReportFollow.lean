@@ -47,23 +47,23 @@ unanimous vote heads of the P-U window. -/
 namespace Consensus.Goldilocks.Shadow.PU.Growing
 
 open AC (ACParams Payload gbar)
-open Consensus.Goldilocks.Healing.Growing (ResetService CatchRun NoRestartAfter
+open Consensus.Goldilocks.Healing.Growing (ACResetService CatchRun NoRestartAfter
   CommitteeHalfUpTo)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 
 /-- **A later honest proposal head extends an actual report above a slot-`u` block**
 (`FrameWindow.toFG_later_proposal_head_after_at` over the shadow run). -/
 theorem toFG_later_proposal_head_after_at
-    {g ΔF b : Time} {s₀ u N M : Nat} {isTop : Prop}
+    {g b : Time} {s₀ u N M : Nat} {isTop : Prop}
     {J P R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
@@ -150,7 +150,7 @@ theorem toFG_later_proposal_head_after_at
 
 /-- The report and subsequent proposal heads under a bounded signing gap. -/
 theorem proposal_report_follow_delayed_at
-    {g ΔF b t₀ : Time} {s₀ u N M G : Nat} {isTop : Prop}
+    {g b t₀ : Time} {s₀ u N M G : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀)
       (max (sp.ts N + 2 * sp.Δ) (sp.ts (u + 1 : Nat) + 2 * sp.Δ + (G : Time) * sp.Δ))
@@ -158,7 +158,7 @@ theorem proposal_report_follow_delayed_at
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))

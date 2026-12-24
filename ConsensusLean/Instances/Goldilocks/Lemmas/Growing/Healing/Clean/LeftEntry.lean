@@ -17,15 +17,14 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- **Left-entry provenance, inside the deep quarantine** (`hpre`): a high entry left by a reader
 honest at `t ≤ b` is the target of a held attestation whose signer was honest when it signed and
 wrote a high origin above the entry before. -/
 theorem ResetPremisesUpTo.left_entry_origin_of_quarantine_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {E C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hE : E ∈ (tr.state y k).fg.tree) (hET : ((tr.state y k).fg.σ E.root).Th = E.root)
@@ -46,8 +45,8 @@ quarantine the signer wrote a high origin above the entry before signing; otherw
 carries the high-source cover, and the entry is covered up to the slot of `t` by a member written
 before the cut `k`. -/
 theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {E C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hE : E ∈ (tr.state y k).fg.tree) (hET : ((tr.state y k).fg.σ E.root).Th = E.root)
@@ -70,8 +69,8 @@ theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at
 
 /-- `left_entry_origin_or_covered_before_at`, with the cover read up to the label only. -/
 theorem ResetPremisesUpTo.left_entry_origin_or_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {E C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hE : E ∈ (tr.state y k).fg.tree) (hET : ((tr.state y k).fg.σ E.root).Th = E.root)

@@ -90,13 +90,13 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : ContractAssumptions S) {V 
     norm_num
   -- the query bounded at `T`, its seed and seeded invariant
   obtain ⟨h0, hb, hp'⟩ := Obligations.Growing.handover_query_at hn hv hx hcap hh hT hhT hp
-  obtain ⟨r', σ, ΔF, hΔF, hseed, t₁, -, hdt, hlate, hinv⟩ :=
+  obtain ⟨r', σ, hseed, t₁, -, hdt, hlate, hinv⟩ :=
     Obligations.Growing.handover_invariant_at
       (Obligations.Growing.handoverQuery S A V hn hv hx hcap i hh hT) h0 hb hp'
   have hnc := noCollRun_simTraceAt S rho hn (show rho.ExecutionValid from hv) hx
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   -- the reset service through the horizon, from partial synchrony
-  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc hh.sync hΔF
+  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc hh.sync
   -- the slot counts from `r'` through the horizon, from the sleepy budget from `ready`
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧

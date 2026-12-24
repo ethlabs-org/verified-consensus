@@ -46,14 +46,13 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a : Time}
 
 /-- **CS at a slot committee on the AC projection**: from the reset's cut on, the committee
 members honest at the later cut are awake and joined at the earlier cut. -/
 theorem faultBoundK_late_at
-    {b : Time} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {s : Nat}
+    {b : Time} {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {s : Nat}
     (hgs : gbar g ≤ sp.ts s) (hsb : sp.ts s ≤ b)
     {t d : Time} (ht : cutZ sp.toParams g ≤ t) (htd : t ≤ d) (hdb : d ≤ b) :
     AC.FaultBoundK (Generic.dictOfTime sp cm) s tr.projAC (H d) t := by
@@ -86,8 +85,7 @@ open AC (ACParams Payload Vote gbar)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- A cast of a node honest at its cut, read on the prefix through its time: its frame is held
 while honest, its head is in the frame above `F` by the slot's `Δ`, and its slot is the
@@ -110,11 +108,11 @@ theorem castAt_facts_at {ini}
 /-- **The reset service gives AC synchrony** on every source window from the GST on, with each
 sender honest at its send or acceptance and each recipient at its call. -/
 theorem reset_syncACAt
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {lo hi : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {lo hi : Time}
     (hg : g ≤ lo) :
     SyncACAt (goldilocksNode sp) H (tr.HonestBlocksAt H) lo hi tr.projAC :=
-  hp.sync.toAC.syncACAt hp.run hg
+  hp.sync.syncACAt hp.run hg
 
 /-! ### Carries after the reset -/
 
@@ -123,8 +121,8 @@ its slot-`(s+1)` vote, the slot-`s` votes each sent or admitted at a time in `[t
 a node honest then, with heads above the voter's `Σ.F` that are genesis or accepted while honest
 before `t_s + 2Δ`. Each delivery comes from the reset service, a pre-GST acceptance from the
 catch-up. -/
-theorem carry_of_senders {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem carry_of_senders {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {s : Nat} (hts : cutZ sp.toParams g ≤ sp.ts s)
     {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time i))
@@ -146,8 +144,8 @@ theorem carry_of_senders {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- **A result's counted votes reach the next voters after the reset's cut** (`Carry_y`): the
 writer honest at its update, the voter at its slot-`(s+1)` vote, with the voter's `Σ.F` at or
 below the result. -/
-theorem result_carry_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem result_carry_reset_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r s : Nat}
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)} (hx : x ∈ H (tr.time r))
     (hres : AC.ResultAt tr.projAC x r s C CV) (hts : cutZ sp.toParams g ≤ sp.ts s)
@@ -162,8 +160,8 @@ theorem result_carry_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- **The label-`m` votes of nodes honest at them, all extending `B`, reach a label-`(m+1)` vote
 above `B`** after the reset's cut (`Carry_y`): each vote is its own voter's, sent at its cast
 within `Δ` of `t_m`, with its head in its frame, accepted by its voter while honest. -/
-theorem honest_votes_carry_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem honest_votes_carry_reset_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {i m : Nat}
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time i)) (hcast : AC.CastAt tr.projAC y i ℓ e) (hm : e.msg.slot = m + 1)
@@ -193,8 +191,8 @@ theorem honest_votes_carry_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
 /-- **The next-label voter's merged view of label `s` is in the writer's pool** or names an
 equivocator of it, after the reset's cut: the writer-pool merge under the AC synchrony from
 `t_s` that the reset service gives. -/
-theorem writer_merged_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem writer_merged_reset_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r s : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
     (hx : x ∈ H (tr.time r)) (hres : AC.ResultAt tr.projAC x r s C CV)
     (hts : cutZ sp.toParams g ≤ sp.ts s) {y : Fin sp.n} {i : Nat}

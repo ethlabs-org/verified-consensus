@@ -70,11 +70,10 @@ structure ResetService (g ΔF b : Time) (hold : Time := 0) : Prop where
         tr.time k < tr.deadline y k (max (tr.time i) g) ΔF
   hold_le : hold ≤ ΔF
 
-/-- The AC part of the reset service, with the positivity of the FG delay: message, block and
-relay delivery from GST, without the signed-row clause. It needs neither a horizon nor a
-release hold, so it is the service of a run that is only sleepy after a hand-over. -/
-structure ACResetService (g ΔF : Time) : Prop where
-  deltaF : 0 < ΔF
+/-- The AC part of the reset service: message, block and relay delivery from GST, without the
+signed-row clause. It needs no FG delay, horizon or release hold, so it is the service of a run
+that is only sleepy after a hand-over. -/
+structure ACResetService (g : Time) : Prop where
   message : ∀ x i m, x ∈ H (tr.time i) → tr.SendOrAdmitAt x i m →
     ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j →
       tr.deadline y j (max (tr.time i) g) sp.Δ ≤ tr.time j →
@@ -92,8 +91,8 @@ structure ACResetService (g ΔF : Time) : Prop where
 variable {tr H} in
 /-- The AC part of a reset service, at any horizon and release hold. -/
 theorem ResetService.toAC {g ΔF b hold : Time} (hs : ResetService tr H g ΔF b hold) :
-    ACResetService tr H g ΔF :=
-  ⟨hs.deltaF, hs.message, hs.block, hs.relay⟩
+    ACResetService tr H g :=
+  ⟨hs.message, hs.block, hs.relay⟩
 
 /-- The shared HS premises through a finite observation horizon, with the release hold `hold` of
 the signed-row service (`hold = 0`: the signer need only be honest at its signing). -/
@@ -114,19 +113,20 @@ structure HSSharedUpTo
 abbrev ResetPremisesUpTo.InQuarantine (sp : ACParams) (g t : Time) : Prop :=
   ∀ D, sp.deepDepth = some D → t ≤ cutZ sp.toParams g + 4 * D * sp.Δ
 
-/-- A finite reset and service, with node honesty read separately at each cut; the service at
-release hold `hold` (default `0`). -/
+/-- A finite reset and service, with node honesty read separately at each cut. The service is the
+AC part only, so a reset record has no FG delay and no release hold: the lemmas that count signed
+rows take `ResetService`, `HSSharedUpTo` or `Generic.Premises`. The committee fault bound is the
+half that these lemmas use, at any smaller contract fraction (`CommitteeFaultsUpTo.half`). -/
 structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (g ΔF a b : Time)
-    (committee : Time → Finset (Fin sp.n)) (beta : ℚ) (hold : Time := 0) : Prop where
-  beta_le : beta ≤ 1 / 2
+    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (g a b : Time)
+    (committee : Time → Finset (Fin sp.n)) : Prop where
   run : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
     (AC.committeeStart sp.genesisRoot (Generic.dictOfTime sp committee))
   committee_pos : 0 < sp.committeeSize
   committeeFacts : Compose.Growing.CommitteeFacts tr H (Generic.dictOfTime sp committee)
-  committeeFaults : Generic.CommitteeFaultsUpTo beta committee H g b
+  committeeFaults : Generic.CommitteeFaultsUpTo (1 / 2) committee H g b
   noColl : Compose.NoCollRun dg tr
-  sync : ResetService tr H g ΔF b hold
+  sync : ACResetService tr H g
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
   /-- The validators faulty when an honest node first accepts a block are not a quorum for it. -/
   faulty : FaultyFail tr H b
@@ -139,8 +139,6 @@ structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
   catchUp : CatchRun tr H g (2 * sp.Δ)
   noRestart : ∀ y k, y ∈ H (tr.time k) → tr.RestartAt y k →
     tr.time k ≤ b → tr.time k ≤ gbar g
-  timeoutDelay : ∀ s, sp.toParams.slotTime s + 6 * sp.Δ + ΔF ≤
-    sp.toParams.slotTime (s + sp.toParams.δt)
   nonempty : (H b).Nonempty
   /-- With deep FG sources on at depth `D`: the horizon is within the deep quarantine after `c_z`
   (`c_z + 4DΔ`), so no high deep FG source is used by `b`; or the high sources are covered by the

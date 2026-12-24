@@ -16,13 +16,12 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- **S3, anchor part, through the horizon**, under growing faults: with `t_{s₁} ≤ b`, and
 `t_{s₀} + 6Δ ≤ b` when `s₁ = s₀ + 1`. -/
-theorem anchors_chain_upTo_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem anchors_chain_upTo_at {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     {s₀ s₁ : Nat}
     {P₀ P₁ : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP₀ : Healing.Growing.HonestProposalRun tr H proposer s₀ P₀)

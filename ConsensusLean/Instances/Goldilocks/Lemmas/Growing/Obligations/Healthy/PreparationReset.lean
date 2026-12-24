@@ -24,9 +24,8 @@ most the bound, inside the deep quarantine, with the drain of its reset `4Δ` be
 high-source cover through the bound. Supplied above Continuation (`healthy_query_cover_at`). -/
 abbrev HealthyQueryCover (Q : HealthyPreparationQueryAt S A V) : Prop :=
   ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst
-      (slowDur (K S A) Q.run.1 + (A.releaseGap : Time) * Q.params.Δ) a T
-      (runCommittee S Q.run.2 Q.hn) (K S A).params.βK ((A.releaseGap : Time) * Q.params.Δ) →
+      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T
+      (runCommittee S Q.run.2 Q.hn) →
     (∀ D, Q.params.deepDepth = some D →
       T ≤ Healing.cutZ Q.params.toParams Q.gst + 4 * D * Q.params.Δ) →
     Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T → T ≤ Q.bound →
@@ -59,11 +58,10 @@ theorem healthy_preparation_reset_at
       contract_heal S A Q.cap Q.index)
     (hGsT : 4 * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt)
     (hcover : HealthyQueryCover S A V Q) :
-    ∃ ΔF a, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
+    ∃ a, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst ΔF a Q.bound
-        (runCommittee S Q.run.2 Q.hn) (K S A).params.βK
-        ((A.releaseGap : Time) * Q.params.Δ) ∧
+        (digestOf S Q.run.2) Q.gst a Q.bound
+        (runCommittee S Q.run.2 Q.hn) ∧
       a ≤ Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
         (healthyResetSlack S Q.index : Time) + 5 * ((Gs : Time) * Q.params.Δ) := by
   have hΔ : 0 < Q.params.Δ := Q.params.toParams.hΔ
@@ -103,7 +101,7 @@ theorem healthy_preparation_reset_at
         (by rw [max_eq_left hr0]; exact hs₀) (by linarith) c hc hcN
       exact ⟨x, hxl, hxr, by rw [Q.params.slotTime_eq]; exact hx, k, P, hP, hPs⟩)
     hcover
-  exact ⟨_, a, h, by linarith⟩
+  exact ⟨a, h, by linarith⟩
 
 end Consensus.Goldilocks.Obligations.Growing
 

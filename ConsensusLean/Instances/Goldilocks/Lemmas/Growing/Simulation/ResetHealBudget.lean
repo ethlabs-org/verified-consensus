@@ -77,7 +77,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
     (Obligations.signGap_δt A) (Obligations.contract_heal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le fun _ _ hpT hT hd hTb =>
       Obligations.Growing.healthy_query_cover_at Q hpT hT hd hTb
-  obtain ⟨D, -, -, hDq⟩ := healthy_repair_schedule_of_preparation_at S A V Q W Dprep
+  obtain ⟨D, -, hDq⟩ := healthy_repair_schedule_of_preparation_at S A V Q W Dprep
   obtain ⟨O⟩ := healthy_bounded_repairing_opening_at S A V Q hhb hp D
   have hts : ∀ s : Nat, sp.toParams.slotTime s = sp.ts s := fun s => by
     rw [sp.slotTime_eq]; simp [AC.ACParams.ts]

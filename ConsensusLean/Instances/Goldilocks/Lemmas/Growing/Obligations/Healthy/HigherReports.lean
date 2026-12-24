@@ -23,14 +23,13 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 namespace ResetPremisesUpTo
-variable {hold : Time}
 
 /-- A signer honest at signing reported a descendant of the seed, hence after `c_z`. -/
-private theorem higher_report_of_signed_entry_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+private theorem higher_report_of_signed_entry_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {z v : Fin sp.n} {i d q m : Nat} (hib : tr.time i ≤ b)
     {P E S : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g v q m S) (hSP : Anc (tr.HonestBlocksAt H) S P)
@@ -50,8 +49,8 @@ private theorem higher_report_of_signed_entry_at {cm : Time → Finset (Fin sp.n
   exact ⟨r, ell, C, by rwa [max_eq_right hcz.le], hrd.trans hdi, hto, hPC, hh⟩
 
 /-- Either cache strictly above a high target gives an earlier, higher report. -/
-theorem cache_descendant_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem cache_descendant_report_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y v : Fin sp.n} {k q m : Nat} (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ b)
     {X P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g v q m S) (hSP : Anc (tr.HonestBlocksAt H) S P)
@@ -79,8 +78,8 @@ theorem cache_descendant_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 extends the target**, at a cut `k ≤ b` of a node honest at it; the reporter is honest at its
 report and at `c_z`. -/
 theorem finality_below_or_higher_report_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ b)
     {v : Fin sp.n} {q m : Nat} {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g v q m S) (hSP : Anc (tr.HonestBlocksAt H) S P)
@@ -102,8 +101,8 @@ earlier high origin, and the seed is compatible with the earlier high origins; u
 high-source cover, the target is also compatible with healed members of labels at most
 the cut's slot (`CompatibleWithOrigins`). -/
 theorem held_target_high_pred_report_before_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y v : Fin sp.n} {i q m : Nat} (hy : y ∈ H (tr.time i)) (hib : tr.time i ≤ b)
     {P S : AC.Blk sp.n (List (FG.Att sp.n))} (hPy : P ∈ (tr.state y i).fg.tree)
     (hseed : HighOrigin tr H g v q m S) (hSP : Anc (tr.HonestBlocksAt H) S P)
