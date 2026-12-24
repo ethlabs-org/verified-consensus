@@ -148,5 +148,8 @@ example one that changes a single table at once, or that changes tables at fixed
 finalizes. A policy whose deadline depends on how many requests wait, such as a queue with a limited rate, has no
 `Settles r`, and the certified definition has no place for it either.
 
+The joint handover is an example. Normally one table tests a block, and while a change is under way the old and the new one
+do. It needed four files for Goldilocks (`JointRule` in `Milestones`, `Lemmas` and `Proofs`) and two for ePBS.
+
 A larger change to Goldilocks itself also reaches these proofs, since they use the fixed-set ones, and can touch
 hundreds of files in total.
