@@ -1700,7 +1700,6 @@ public import ConsensusLean.Proofs.RegimesRealizable.Placement
 public import ConsensusLean.Proofs.RegimesRealizable.Selection
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Confirmations
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
-public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.CoverCount
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Optimistic
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Start
@@ -1730,7 +1729,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.HonestRow
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
