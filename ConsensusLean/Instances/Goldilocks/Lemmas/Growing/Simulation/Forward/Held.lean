@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDe
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReceiptTraversal
 
 public section
@@ -90,34 +91,6 @@ private theorem accepted_parent_held_at
     (Compose.Growing.tree_subset_at (hrun.time_nonneg k) hb hx hQt) hP (hroot.trans heq)
   exact hQP ▸ hQt
 
-/-- Two FG runs over one coherent universe give a block held at two of their honest nodes the same
-state. -/
-private theorem σ_eq_of_held_two {P : Params} {ACP : Type} {acp₀ : ACP} {H₁ H₂ : Set (Fin P.n)}
-    {U : Set (NodeBlock P ACP)} {tr₁ tr₂ : FGTrace P ACP}
-    (hr₁ : FGLocalRun acp₀ H₁ U tr₁) (hr₂ : FGLocalRun acp₀ H₂ U tr₂)
-    {y z : Fin P.n} (hy : y ∈ H₁) (hz : z ∈ H₂) {i j : Nat} {B : NodeBlock P ACP}
-    (hBy : B ∈ (tr₁.store y i).tree) (hBz : B ∈ (tr₂.store z j).tree) :
-    (tr₁.store y i).σ B.root = (tr₂.store z j).σ B.root := by
-  have hgz := (Store.accepted_tree P ACP acp₀ _ (Store.store_reachable hr₂ hz j)).2.2.2
-  have hg := (Store.accepted_tree P ACP acp₀ _ (Store.store_reachable hr₁ hy i)).2.2.2 B hBy
-  clear hBy
-  induction hg with
-  | refl =>
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, Store.σ_genesis hr₁ hy,
-      Store.σ_genesis hr₂ hz]
-  | @tail W' W _ hpar ih =>
-    obtain ⟨h1, h2, hp⟩ := hpar
-    have hW'z : W' ∈ (tr₂.store z j).tree := by
-      rcases Relation.ReflTransGen.cases_tail (hgz W hBz) with he | ⟨Z, -, hZ, -, hZp⟩
-      · rw [he] at hp
-        cases hp
-      · obtain rfl : Z = W' := hr₂.coherent.1 (hr₂.tree_subset z hz j hZ)
-          (hr₁.tree_subset y hy i h1) (Option.some.inj (hZp.symm.trans hp))
-        exact hZ
-    have e := Store.step_σ hr₁ hy h2 hp
-    rw [ih hW'z, Store.step_σ hr₂ hz hBz hp] at e
-    exact (Option.some.inj e).symm
-
 /-- The parent state needed by receiver transfer is the same at an honest receiver and at the
 source's acceptance cut, though they are honest at different times. -/
 private theorem receipt_parent_state_at
@@ -129,7 +102,10 @@ private theorem receipt_parent_state_at
     (tr.state y r).fg.σ P.root = (tr.state x s).fg.σ P.root := by
   rw [← projFG_store_upTo hrun hd hy hb] at hPy ⊢
   rw [← projFG_store_upTo hrun he hx hb'] at hPx ⊢
-  exact σ_eq_of_held_two (fgRun_upTo hrun hnc hd) (fgRun_upTo hrun hnc he) hy hx hPy hPx
+  have ry := fgRun_upTo hrun hnc hd
+  have rx := fgRun_upTo hrun hnc he
+  exact ProtocolBlocks.σ_eq_of_mem (Store.store_reachable ry hy r) (Store.store_reachable rx hx s)
+    ry.coherent.1 (ry.tree_subset y hy r) (rx.tree_subset x hx s) hPy hPx
 
 /-- The tree of a receiver honest through `j` grows between its cuts up to `j`. -/
 private theorem tree_mono_upTo
