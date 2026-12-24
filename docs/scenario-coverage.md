@@ -34,36 +34,20 @@ horizon. Do not infer repository-wide absence from a limitation of one witness.
 | Statement family | Premises / reachability | Rejection / control / arithmetic | Limits and entry point |
 |---|---|---|---|
 | `MeetsObligations`, `GoldilocksCorrect` | `Goldilocks/Refinement/Obligations.lean`: `meetsObligations_realizable_small`, `goldilocksCorrect_occurs_small` | Same file: small/large setups, exact assumption range, timeout rejection, catch-up, healing, latency, outage and FG-gap formulas | The active five-validator witnesses come from generic realizability; they are not a concrete healthy finalizing Goldilocks execution. `Goldilocks/Runs/OneValidator/Finalizes.lean` (`tickRun_finalizes`) is one at node level, at parameters the headline allows: one validator, no deliveries. No explicit engine run is shown to finalize. |
-| Simulation and engine-to-node adapters | `Goldilocks/Refinement/Simulation.lean`; `Goldilocks/Refinement/{Sleepy,Final,NonfinalQuery}.lean` | `Goldilocks/Refinement/Obligations.lean` checks both FG-delay orderings arithmetically | Selection satisfiability and adapter applications must not be confused with a run traversing every network branch. The endpoint reads the per-service network suppliers directly; the whole-run network transports were retired unproved. |
+| Simulation and engine-to-node adapters | `Goldilocks/Refinement/Simulation.lean`; `Goldilocks/Refinement/{Sleepy,Final,NonfinalQuery}.lean` | `Goldilocks/Refinement/Obligations.lean` checks both FG-delay orderings arithmetically | Selection satisfiability and adapter applications must not be confused with a run traversing every network branch. The endpoint reads the per-service network suppliers directly. |
 | FG safety, finality, accountability | `Goldilocks/FG/{Statements,Aggregation,Retention,FaultyFinalization}.lean` | `FG/{Faulty,ConflictChains,FinalityGate,AccountableTightness}.lean` | Chain-level traces and threshold cases; an engine-run correctness claim needs the simulation and regime premises as well. |
 | FG store, frame and replay service | `Goldilocks/FGStore/{Statements,Entry,TimeoutEntry,Coverage,Service,Crossing}.lean`; `Goldilocks/Frame/{Statements,Seq}.lean` | `FGStore/{QuorumFree,CrossingRejection,BareForwarding}.lean`; `Frame/Rejection.lean` | Component steps include timeout and crossing branches but do not by themselves witness the full healthy run. |
 | AC base, steps, inclusion and composition | `Goldilocks/AC/{Base,Optimistic,FastUpdate,Transfer}.lean`; `Goldilocks/Compose/Statements.lean`; `Goldilocks/Run/Statements.lean` | `AC/{JoinedRestart,GradedVeto,LockRule}.lean`; `Compose/{ThresholdRejections,ProjectionRejection,Restart}.lean`; `Run/{Faulty,Conflict,AttestationPremise}.lean` | Handler and premise tests include restarts and faults; this does not make the healthy outcome witness cover those branches. |
-| Regime adapters | `Goldilocks/Regimes/Sleepy.lean` | `Goldilocks/Regimes/BudgetTightness.lean` | Distinguish sleepy sleep/wake cases from healthy post-GST rejoining and from C1.2. |
+| Regime adapters | `Goldilocks/Regimes/Sleepy.lean` | `Goldilocks/Regimes/BudgetTightness.lean` | Distinguish sleepy sleep/wake cases from healthy post-GST rejoining. |
 
-## Persistence
-
-C1.1 and its corollary are no longer milestone statements, and their premise bundle is not stated.
-
-## Healing: statements, applications and remaining branches
-
-**The “Not provided” list in `Goldilocks/Healing/Statements.lean` is stale as a global work queue.**
-That file's idle/periodic premise witnesses and closed-form checks remain useful, but later files
-provide the following applications. Do not read the old list as evidence that they are missing.
+## Healing
 
 | Statement | Premise / application evidence | Nonempty observation, arithmetic or rejection | Remaining limitation |
 |---|---|---|---|
 | Healing premises | `Goldilocks/Healing/TickRun.lean`: `healing_premises` | `HSShared`, catch-up and ready proposals | One honest validator, no faults, GST `0`, no restart. |
 
-## Candidate next scenarios
+## A missing scenario
 
-These are candidates for prioritisation, not promised tests or a selected implementation:
-
-1. A C1.2 entry with `bound = false`, an actual entry/vote and every joint premise discharged.
-2. A healthy outcome run with a genuine wake/rejoin or pre-GST acceptance, so delivery/catch-up deadlines
-   constrain an observed event. Existing sleepy and persistence wake cases should be reused where appropriate,
-   not counted as this joint healthy scenario already.
-3. A C1.2 window whose target quorum needs off-chain rows, or a positive-width window, with an independently
-   observed carrier/early outcome. These are separate axes; combining all of them is not required.
-
-Choose the mathematical branch first, then confirm that no existing fixture already discharges its full
-premises before constructing another run. This document adds no scenario or theorem.
+A healthy run at engine level with a genuine wake or rejoin, or with an acceptance before the GST, so that the delivery
+and catch-up deadlines constrain an observed event. The sleepy wake cases do not count as this. Confirm first that no
+existing fixture already meets all its premises.
