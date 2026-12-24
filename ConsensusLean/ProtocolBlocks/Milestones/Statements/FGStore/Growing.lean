@@ -7,8 +7,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growin
 
 /-! # Goldilocks milestone FGStore under growing faults (statements)
 
-The statements of `Statements/FGStore/{Trace,Service}` that bind the honest set, for a
-time-indexed honest set `H` (antitone), over `Growing.FGLocalRun`:
+The statements of the milestone that bind the honest set: G1.4 (finalized safety), the core of G1.10
+(quorum-free entries) and G1.6–G1.8 (the FG service lemmas). The honest set `H` depends on time and
+only shrinks (`Growing.FGLocalRun`). A fixed set is the case of a constant `H`. The notions they
+read, and how they read the claims, are in `Statements/FGStore/{Trace,Service}`.
 
 * **G1.4**: two nodes, each honest at its own cut, have compatible finalized tips when fewer than
   `2q − n` validators are compromised by the later of the two cuts.
@@ -20,11 +22,7 @@ time-indexed honest set `H` (antitone), over `Growing.FGLocalRun`:
 * **The good window**: the proposal is an honest proposal of a proposer honest at its proposal
   cut. An attestation of the window is on the parent's chain, or, when its signer is honest at the
   window's deadline `t_{u+a} + 6Δ`, signed by that deadline (`emitted`).
-* **G1.6–G1.8**: as the static statements, over the growing-fault good window; the node of G1.8 is
-  honest at its cut.
-
-The statements without an honest set (FGSafety, FGStore part 1, `CacheAcceptance`) are unchanged
-and are not restated.
+* **G1.6–G1.8**: over that good window; the node of G1.8 is honest at its cut.
 
 Statements only: no proofs here. -/
 
@@ -32,7 +30,10 @@ namespace Consensus.Goldilocks.Store.Growing
 
 variable (P : Params) (ACP : Type)
 
-/-- **G1.4 under growing faults, finalized safety.** -/
+/-- **G1.4, finalized safety.** In an FG trace (with unforgeable honest signatures and the honest
+validators' records serialized, `FGLocalRun`), the finalized tips of two nodes, each honest at its
+own cut, are compatible (inside the coherent set `U`) if fewer than `2q − n` validators are faulty
+by the later of the two cuts. -/
 def FinalizedSafety : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr →
@@ -106,7 +107,11 @@ structure GoodWindow (H : Time → Set (Fin P.n)) (tr : FGTrace P ACP) (cF : Nat
   /-- P6. -/
   params : a + cF + kF ≤ P.δt
 
-/-- **G1.6 under growing faults (theorem A).** -/
+/-- **G1.6, entry whose previous height is justified (theorem A).** Let `E` be an entry whose
+previous height is justified with predecessor `P_E` and `GW(E, a, k_F)`. Then on the chain of `B*`:
+`E` is justified at `B*` or at an earlier block `X` (so by slot `u + D`), `h` is not left before `X`
+(in particular not by timeout), and `P_E` is finalized at `X` or before (`σ[X].F = J_E`, `σ[X].h_F =
+h − 1`). -/
 def PreviousHeightJustifiedEntry : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr →
@@ -119,7 +124,15 @@ def PreviousHeightJustifiedEntry : Prop :=
       ((tr.store p (i + 1)).σ X.root).F = ((tr.store p i).σ T.root).J ∧
       ((tr.store p (i + 1)).σ X.root).hF = ((tr.store p i).σ T.root).hj
 
-/-- **G1.7 under growing faults (theorem B).** -/
+/-- **G1.7, entry whose previous height is not justified, two windows (theorem B).** Let `U` be an
+entry whose previous height is not justified (height `h`, entry block `T`) with `GW(U, a₀, k_F)`
+(target attestations, no finality pair needed). Then `U` justifies at a block `X` of `B*₀`'s chain
+(so `u₁ = X.slot ≤ u₀ + D₀`), appending `Q = (h, T_h)`, and `X` enters a height whose previous
+height is justified `E₁` (its own entry) with predecessor `Q`. If moreover `GW(E₁, a₁, k_F)` for
+that actual entry `X`, with serving block `B*₁`, then on the chain of `B*₁` the pair `Q` is
+finalized at a block `Z ⪯ B*₁` (so by `u₁ + D₁ ≤ u₀ + D₀ + D₁`): `σ[Z].F = T_h`, which covers `T_h`
+and every ancestor.
+-/
 def PreviousHeightNotJustifiedEntry : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr →
@@ -139,7 +152,15 @@ def PreviousHeightNotJustifiedEntry : Prop :=
           ((tr.store p₁ (i₁ + 1)).σ Z.root).F = T.root ∧
           ((tr.store p₁ (i₁ + 1)).σ Z.root).hF = ((tr.store p i).σ T.root).h
 
-/-- **G1.8 (a) under growing faults, crossing bound**, at a node honest at its cut. -/
+/-- **G1.8 (a), crossing bound (corollary C).** Let `C` be a block at a node `y` honest at its cut
+whose chain extends an entry `T` of slot `u` (height `h`), and let `g ≥ 1`, `r ≥ 1` with
+`C.slot ≥ u + max(δ_t, r) + g − 1`. If in every `g` consecutive slots after `u` up to `C.slot`
+the chain of `C` has an honest proposal whose proposer's pool, for a proposal of slot at least
+`u + r`, holds current-entry attestations (height `h`, root `T_h`, target or timeout) by a
+progress quorum for its parent's chain before its proposal, then the chain of `C` leaves height `h`,
+by justification or timeout, within `max(δ_t, r) + g − 1` slots of `u`. (`r ≥ 1`: attestations for
+an entry of slot `u` are signed from `t_u` on; at `max(δ_t, r) = 0` the bound would be one slot
+short.) -/
 def Crossing : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr →
@@ -156,7 +177,14 @@ def Crossing : Prop :=
       ((tr.store y k).σ T.root).h < ((tr.store y k).σ X.root).h ∧
       X.slot ≤ T.slot + max P.δt r + g - 1
 
-/-- **G1.8 (b) under growing faults, coverage after failed entries.** -/
+/-- **G1.8 (b), coverage after failed entries (corollary C).** Let `T₁ ⪯ T` on the chain of
+`B*₀`, where `T` is an entry whose previous height is not justified and `T₁` is any ancestor of
+`T`, and let `T` and its actual successor entry, entered by justifying it, satisfy G1.7's two
+windows, with serving block `B*₁`. Then `T₁` is covered on the chain of `B*₁` within
+`Σ τ_i + D₀ + D₁ = (T.slot − T₁.slot) + D₀ + D₁` slots of `T₁.slot`, that is by slot
+`T.slot + D₀ + D₁`: some `Z ⪯ B*₁` has a finalized block that extends `T₁`. The paper's premises
+that `T₁` is an entry strictly below `T` and that the entries after `T₁` up to `T` cross by
+timeout are not needed: the conclusion follows from G1.7 at `T` and `T₁ ⪯ T`. -/
 def Coverage : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr →
