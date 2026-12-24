@@ -39,14 +39,13 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- The held-target proposal domain, with the high-source cover (`CompatibleWithOrigins`
 for the target). -/
 theorem held_target_proposal_domain_before_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {ell : ACLabel (goldilocksNode sp)} (hci : tr.projAC.CallAt p i ell)

@@ -24,21 +24,20 @@ are transported from the writer's honest prefix to independently honest readers.
 namespace Consensus.Goldilocks.Healing.Growing
 
 open AC (ACParams Payload gbar)
-open Consensus.Goldilocks.Healing.Growing (ResetService CatchRun NoRestartAfter
+open Consensus.Goldilocks.Healing.Growing (ACResetService CatchRun NoRestartAfter
   CommitteeHalfUpTo)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-  {hold : Time}
 
 /-- **The first proposal after an optimistic write**: when a prefix `X` of a slot-`s` optimistic
 write is in the viable tree of a slot-`(s+1)` proposal call, the proposal's head extends `X`. -/
 private theorem proposal_extends_of_optimistic_at {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time}
+    (hsvc : ACResetService tr H g)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g ≤ sp.ts s) {X D : AC.Blk sp.n (List (FG.Att sp.n))}
     {x : Fin sp.n} {c : Nat} (hx : x ∈ H (tr.time c)) {CV : Set (AC.Vote sp.n)}
@@ -112,8 +111,8 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time}
+    (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
@@ -195,8 +194,8 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_supporter_later
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time}
+    (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))

@@ -25,8 +25,7 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
-variable {hold : Time}
+  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g a : Time}
 
 /-- **Catch at the reset on the prefix through `t`**: an acceptance before the reset `a` by a
 validator honest at `t` is accepted before `a + 2Δ` by every validator honest at `t` whose
@@ -36,7 +35,7 @@ restarts no later than the reset. -/
 private theorem catch_window_at_reset_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {b : Time} (hs : ResetService tr H g ΔF b hold) (hc : CatchRun tr H g (2 * sp.Δ))
+     (hs : ACResetService tr H g) (hc : CatchRun tr H g (2 * sp.Δ))
     {t : Time} (ht0 : 0 ≤ t) (hca : cutZ sp.toParams g < a)
     (hrestart : ∀ y k, y ∈ H (tr.time k) → tr.RestartAt y k → tr.time k ≤ t →
       tr.time k ≤ sp.ts (sp.slot (gbar g) + 1 : Nat)) :
@@ -62,22 +61,22 @@ private theorem catch_window_at_reset_at
             hra) (tr.time i)
       rwa [max_eq_right (show tr.time i ≤ a from hi.le)] at h
     have hdj := ((hdeadline j le_rfl).trans (by linarith)).trans ht
-    obtain ⟨k, hkj, hak, hkt⟩ := (sync_window_at_reset_at (a := gbar g) hrun hs.toAC
+    obtain ⟨k, hkj, hak, hkt⟩ := (sync_window_at_reset_at (a := gbar g) hrun hs
       (AC.le_gbar g) ht0).relay x hx i B ha hgi y hy j ell hj (hdj.trans hjt) hdj hF
     exact ⟨k, hkj, hak, hkt.trans_le ((hdeadline k hkj).trans (by linarith))⟩
 
 /-- The reset's service windows on the prefix through a read time `t ≤ b`, from the finite reset
 premises. -/
 theorem ResetPremisesUpTo.windows_at_reset_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {t : Time} (ht0 : 0 ≤ t) (htb : t ≤ b) :
     SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t (tr.projAC.upTo t) ∧
       CatchACWindowBefore (tr.projAC.upTo t) (H t) ((tr.upTo t).HonestBlocks (H t)) a
         (2 * sp.Δ) t := by
   have hca := hp.cutZ_lt_reset_at
   have hga : g ≤ a := by linarith [AC.le_gbar g, ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]
-  exact ⟨sync_window_at_reset_at hp.run hp.sync.toAC hga ht0,
+  exact ⟨sync_window_at_reset_at hp.run hp.sync hga ht0,
     catch_window_at_reset_at hp.run hp.sync hp.catchUp ht0 hca
       fun y k hy hk hkt => restart_le_before_at hp hy hk (hkt.trans htb)⟩
 

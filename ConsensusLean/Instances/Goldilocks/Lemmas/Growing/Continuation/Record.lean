@@ -36,10 +36,10 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+variable {cm : Time → Finset (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
 /-- **The record cover from `t₁` through `b`**. From the cover up to `T`, the record of a reader
 honest at a read point `t ∈ [t₁, b]` is its `Σ.F` or below an origin of label `≥ r + k − 1`
@@ -48,9 +48,9 @@ where the seed's own cover applies to the kept record, or it is the reader's own
 selection after `T`, of label `≥ σ`. The service and the drain are not read. -/
 theorem seeded_record_cover_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
-    {T : Time} {r σ : Nat} (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK))
+    {T : Time} {r σ : Nat} (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm))
       {t₁ b : Time}
-    (_hTb : T ≤ b) (_hsvc : Healing.Growing.ACResetService tr H g ΔF)
+    (_hTb : T ≤ b) (_hsvc : Healing.Growing.ACResetService tr H g)
     (_hdt : sp.ts (r + sp.k : Nat) ≤ t₁)
     (hcov : ∀ y n t, t₁ ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t

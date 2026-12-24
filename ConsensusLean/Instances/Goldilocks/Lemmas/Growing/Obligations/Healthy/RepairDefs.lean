@@ -26,27 +26,24 @@ section Trace
 variable {sp : ACParams}
   (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (proposer : Nat → Fin sp.n)
   (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (g b : Time)
-  (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
+  (cm : Time → Finset (Fin sp.n))
 
 /-- A finite reset with its repair window through the horizon `b`: the clean label of the reset
 and an old label at least `2k + 1` past it. -/
 structure RepairSchedule where
   resetTime : Time
-  deltaF : Time
-  /-- The release hold of the reset's service. -/
-  hold : Time := 0
-  reset : Healing.Growing.ResetPremisesUpTo tr H proposer dg g deltaF resetTime b cm βK hold
+  reset : Healing.Growing.ResetPremisesUpTo tr H proposer dg g resetTime b cm
   cleanLabel : Nat
   cleanLabel_eq : cleanLabel = Healing.cleanLabel sp resetTime
   oldLabel : Nat
   old_bound : cleanLabel + 2 * sp.k + 1 ≤ oldLabel
 
-variable {tr H proposer dg g b cm βK}
+variable {tr H proposer dg g b cm}
 
 /-- An operational opening: a proposal of the slot's designated proposer, still honest `Δ` after
 the slot start, at a slot after the reset's drain, the old label and `ḡ + 4Δ`, with its update
 inside the horizon. -/
-structure RepairOpening (D : RepairSchedule tr H proposer dg g b cm βK) where
+structure RepairOpening (D : RepairSchedule tr H proposer dg g b cm) where
   slot : Nat
   cut : Nat
   block : AC.Blk sp.n (List (FG.Att sp.n))
@@ -63,7 +60,7 @@ structure RepairOpening (D : RepairSchedule tr H proposer dg g b cm βK) where
 /-- Immediate repair of every receiver honest at the opening's update: its update of the opening's
 label, and every record looked up just after it covered by a result or optimistic lock of a node
 honest at its own cut, no later than the update and with a label past the old label. -/
-def ReceiverRepair (D : RepairSchedule tr H proposer dg g b cm βK) (O : RepairOpening D) : Prop :=
+def ReceiverRepair (D : RepairSchedule tr H proposer dg g b cm) (O : RepairOpening D) : Prop :=
   ∀ y, y ∈ H (sp.ts O.slot + 6 * sp.Δ) → ∃ j ell,
     AC.UpdateAt tr.projAC y j O.slot ell ∧
     tr.time j = sp.ts O.slot + 6 * sp.Δ ∧
@@ -90,7 +87,7 @@ def RecordCover (cleanLabel : Nat) (y : Fin sp.n) (n : Nat) (t : Time)
 variable {tr H}
 
 /-- The receiver repair, without exposing the definition's body. -/
-theorem receiverRepair_iff {D : RepairSchedule tr H proposer dg g b cm βK} {O : RepairOpening D} :
+theorem receiverRepair_iff {D : RepairSchedule tr H proposer dg g b cm} {O : RepairOpening D} :
     ReceiverRepair D O ↔
       ∀ y, y ∈ H (sp.ts O.slot + 6 * sp.Δ) → ∃ j ell,
         AC.UpdateAt tr.projAC y j O.slot ell ∧
@@ -123,7 +120,7 @@ after the query's readiness and the reset's drain, and a strict reserve before t
 that pays for the opening and its update. -/
 structure HealthyRepairScheduleAt (Q : HealthyPreparationQueryAt S A V) extends
     RepairSchedule Q.trace Q.keys (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst Q.bound
-      (runCommittee S Q.run.2 Q.hn) (K S A).params.βK where
+      (runCommittee S Q.run.2 Q.hn) where
   query : Time
   lower : max Q.ready (max (Healing.drainTime Q.params resetTime)
     (max (Q.params.ts oldLabel) (max (AC.gbar Q.gst + 4 * Q.params.Δ) 0))) ≤ query

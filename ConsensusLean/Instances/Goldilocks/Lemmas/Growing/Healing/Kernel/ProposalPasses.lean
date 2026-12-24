@@ -35,13 +35,12 @@ open AC (ACParams Payload Vote)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a : Time}
 
 /-- Every earlier high origin is below the bounded post-drain proposal head. -/
 theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u) {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
@@ -87,7 +86,7 @@ theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
       · rw [hp.committeeFacts.hsize m]
         exact hp.committee_cs2_at (by linarith) (h0.trans hcb) (by linarith [AC.gbar_nonneg g]) hcb
     refine Compose.Growing.proposal_walk_passes_from hp.run hp.noColl
-      (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync.toAC hp.catchUp (by linarith))
+      (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync hp.catchUp (by linarith))
       hpH hci hcall hd hti hib s.succ_pos le_rfl (by rw [hs1]; linarith)
       (le_max_of_le_left (by rw [hs1]; linarith)) (Or.inl hOt) (fun _ => Or.inr hV)
       (Or.inl fun z q e he hes hqb => ?_) (fun lock hl hlive D hD => ?_) hp.committeeFacts hbounds
