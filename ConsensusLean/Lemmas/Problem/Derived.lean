@@ -44,25 +44,6 @@ def Safe (g : Id) (t₀ : Time) : Prop := tr.Agree g t₀ ∧ tr.Monotone g t₀
 variable {tr} in
 theorem safe_iff {g : Id} {t₀ : Time} : tr.Safe g t₀ ↔ tr.Agree g t₀ ∧ tr.Monotone g t₀ := Iff.rfl
 
-/-- `ReadySafe` restricted to cuts at times `≤ b`: the past up to `b` is safe
-for ready readers. -/
-def ReadySafeUpTo (c : Time) (g : Id) (t₀ b : Time) : Prop :=
-  (∀ u v i j, tr.InCuts t₀ i → tr.InCuts t₀ j → tr.cutTime i ≤ b → tr.cutTime j ≤ b →
-      tr.point.Ready c u (tr.cutTime i) → tr.point.Ready c v (tr.cutTime j) →
-      Compatible (tr.read g u i) (tr.read g v j)) ∧
-  (∀ v i j, tr.InCuts t₀ i → i ≤ j → tr.InCuts t₀ j → tr.cutTime j ≤ b →
-      tr.point.Ready c v (tr.cutTime i) → tr.point.Ready c v (tr.cutTime j) →
-      tr.read g v i <+: tr.read g v j)
-
-variable {tr} in
-theorem readySafeUpTo_iff {c : Time} {g : Id} {t₀ b : Time} : tr.ReadySafeUpTo c g t₀ b ↔
-    ((∀ u v i j, tr.InCuts t₀ i → tr.InCuts t₀ j → tr.cutTime i ≤ b → tr.cutTime j ≤ b →
-      tr.point.Ready c u (tr.cutTime i) → tr.point.Ready c v (tr.cutTime j) →
-      Compatible (tr.read g u i) (tr.read g v j)) ∧
-    (∀ v i j, tr.InCuts t₀ i → i ≤ j → tr.InCuts t₀ j → tr.cutTime j ≤ b →
-      tr.point.Ready c v (tr.cutTime i) → tr.point.Ready c v (tr.cutTime j) →
-      tr.read g v i <+: tr.read g v j)) := Iff.rfl
-
 end Trace
 
 end Consensus
