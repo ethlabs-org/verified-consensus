@@ -14,11 +14,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
-/-! # An honest regular read counts an honest majority of its participants
+/-! # An honest voter's view counts an honest majority of its participants
 
-`HonestReadMajority` in a drained run. Each seat of slot `s`'s HEAD committee honest at the
-horizon casts a slot-`s` HEAD; an honest regular read of slot `s` holds and supports it
-(`regular_read_supports_honest_cast`), and holds no other ballot of that seat, since every held
+`HonestViewMajorityH` in a drained run. Each seat of slot `s`'s HEAD committee honest at the
+horizon casts a slot-`s` HEAD; an honest voter's view of slot `s` holds and supports it
+(`voter_view_supports_honest_cast`), and holds no other ballot of that seat, since every held
 ballot of an honest signer was emitted (`pool_ballot_emitted`) and honest seats emit once per
 slot (`honestEmitsOnce_of_run`). Every participant is a seat (`seated_atCut`), and fewer than half
 of the seats are faulty by the horizon (`seatHonestMajority_of_healthy`), so the honest seats are
@@ -172,48 +172,6 @@ theorem voterView_majority_of_supports (hv : (epbsSystem ep V).Valid r) {g : Tim
     obtain ⟨⟨_, w₂⟩, hw₂, rfl⟩ := List.mem_map.mp h₂
     exact Or.inr ⟨_, _, h12, hs1', hs2', hg1, hg2, ⟨w₁, hWU _ hw₁⟩, w₂, hWU _ hw₂⟩
 
-/-- **`HonestReadMajority` from the honest seats' casts** in a drained run: given that every
-seat of slot `s`'s HEAD committee honest at the horizon emits a slot-`s` HEAD, whenever
-`g ≤ ts(s-1)` and the freeze `ts(s) + 3Δ` is within `z`. -/
-theorem honestReadMajority_of_casts (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z)
-    (hcast : ∀ s, 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
-      4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z → ∀ k ∈ r.2.sel (.c1 s),
-        r.2.point.HonestAt (r.2.key k) r.2.horizon →
-        ∃ a j, EmittedAt r a j ∧ a.signer = k ∧ a.slot = s) :
-    HonestReadMajority r g z := by
-  refine honestReadMajority_iff.mpr fun v i q s hi hvh hq hk hs hs1 hg hdz hFB hShape => ?_
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hnet : NetService r g z := hD.reset.net
-  have hss : (4 * r.1.ΔAC * (s - 1 : Nat) : Time) ≤ 4 * r.1.ΔAC * s :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by linarith)
-  have hgs : g ≤ 4 * r.1.ΔAC * s := hg.trans hss
-  -- the read: at `ts(s) + 6Δ`, its held ballots pooled after the event
-  obtain ⟨-, -, -, hqt, A, hR, -, hAU, -, -⟩ := regular_event hv v hq hk
-  obtain ⟨htime, -, -, -, hheldP, -⟩ := AC.regTally_iff.mp hR
-  rw [hs] at htime
-  have hS6 : (4 * r.1.ΔAC * (s + 1 : Nat) + 2 * r.1.ΔAC : Time) =
-      4 * r.1.ΔAC * s + 6 * r.1.ΔAC := by push_cast; ring
-  have hqt' : 4 * r.1.ΔAC * s + 6 * r.1.ΔAC ≤ r.2.cutTime (i + 1) := by
-    have h : q.time ≤ evtTime r i := hqt
-    have h' : q.time = 4 * r.1.ΔAC * s + 6 * r.1.ΔAC := htime.trans hS6
-    change _ ≤ evtTime r i
-    linarith
-  obtain ⟨H, hH, h, -, hseat⟩ := honest_seats_majority hv hD.healthy hi hgs (by linarith)
-    (P := fun _ => True) (fun b hb => by
-      obtain ⟨w, hw, hbs⟩ := hheldP b hb
-      exact ⟨hbs.trans hs, Or.inl ⟨w, hAU _ hw⟩⟩) (hcast s hs1 hg hdz) (fun a j ha has _ => by
-      obtain ⟨q₁, hq₁, he₁, hh₁⟩ := emittedAt_iff.mp ha
-      rcases regular_read_supports_honest_cast hv hnc hnet hq₁ he₁ hh₁ has hgs hq hk hs hvh hdz
-          (hFB a j ha has) (hShape a j ha has) with
-        ⟨hh, hsu⟩ | ⟨a₁, h₁, a₂, h₂, h12, -, -, hs1', hs2', -, -⟩
-      · exact Or.inl ⟨hh, hsu, trivial⟩
-      · exact Or.inr ⟨a₁, h₁, a₂, h₂, h12, hs1', hs2'⟩)
-  refine ⟨H, hH, h, fun k hk => ?_⟩
-  obtain ⟨-, -, a, ha, hak, has, hsu, hu, -, j, hj, he⟩ := hseat k hk
-  exact ⟨a, ha, hak, has, hsu, hu, j, hj.le, he⟩
-
 /-- **`HonestViewMajorityH` from the honest seats' casts** in a drained run, from
 the support of each horizon-honest cast in the walk's views (`voter_view_supports_honest_cast`). -/
 theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
@@ -230,13 +188,6 @@ theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
   exact voterView_majority_of_supports hv hD.healthy hi hq hk hs hs1 hgs (hcast s hs1 hg hdz)
     fun a j ha has hh => voter_view_supports_honest_cast hv hnc hD.reset.net ha hh hs1 has hgs hq
       hk hs hvh hdz (hFB a j ha has hh) (hShape a j ha has hh)
-
-/-- **`HonestReadMajority` in a drained run**: `honestReadMajority_of_casts` with the honest
-seats' casts from `honest_seat_casts` (Healthy's awake clause and `z ≤ horizon`). -/
-theorem honestReadMajority_of_drained (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) : HonestReadMajority r g z :=
-  honestReadMajority_of_casts hv hnc hD (honest_seat_casts hv hD.le_horizon hD.healthy.awake)
 
 /-- **`HonestViewMajorityH` in a drained run**: the target premises at horizon-honest signers
 only. -/
