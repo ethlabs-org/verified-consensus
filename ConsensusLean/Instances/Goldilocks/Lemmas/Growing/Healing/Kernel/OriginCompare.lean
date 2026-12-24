@@ -36,14 +36,13 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- Earlier vote extension compares two bounded origins, including an origin whose
 write is pending but whose label's votes all precede the induction cut. -/
 theorem origins_compatible_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {k : Nat}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {k : Nat}
     (hvote : ∀ x i j B, HighOrigin tr H g x i j B → tr.time i ≤ b →
       ∀ z c e, c < k → z ∈ H (tr.time c) → tr.time c ≤ b →
         AC.VoteAt tr.projAC z c e → j < e.msg.slot →

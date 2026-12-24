@@ -150,8 +150,8 @@ theorem left_entry_origin_at
 either `t` is inside the deep quarantine `c_z + 4DΔ` (or deep sources are off), or the bundle
 carries the high-source cover. -/
 theorem _root_.Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo.quarantine_or_cover_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {ΔF a b hold : Time}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)} {a b : Time}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {t : Time} (htb : t ≤ b) :
     ResetPremisesUpTo.InQuarantine sp g t ∨
       HighSourceCover tr H g a b := by

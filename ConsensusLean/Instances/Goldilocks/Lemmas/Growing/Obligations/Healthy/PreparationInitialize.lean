@@ -37,7 +37,7 @@ theorem healthy_preparation_initialize_late_at
         ∃ D : HealthyPreparationScheduleAt
         S A V Q W,
       D.query + (4 * (Q.index : Time) + 14) * Q.params.Δ + 2 ≤ Q.heal := by
-  obtain ⟨ΔF, a, hreset, ha⟩ :=
+  obtain ⟨a, hreset, ha⟩ :=
     healthy_preparation_reset_at S A V Q hb hp hcal hgap hδG hGs hGsT hcover
   obtain ⟨v, r, l, O, hO, hra, hla⟩ := hreset.reset_seed_at
   obtain ⟨⟨_, k, _, _, _, _, hka⟩, _⟩ := hreset.reset
@@ -57,7 +57,7 @@ theorem healthy_preparation_initialize_late_at
     (by linarith only [hB', hD0])
   simp only [hheal, hready] at hB' hq
   refine ⟨⟨w, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2⟩,
-    ⟨a, ΔF, _, hreset, v, r, l, O, hO, hra, hla, _, le_rfl,
+    ⟨a, hreset, v, r, l, O, hO, hra, hla, _, le_rfl,
       by linarith only [hq a l ha0 ha hla, hB', hD0]⟩, ?_⟩
   dsimp only
   linarith only [hq a l ha0 ha hla, hB']

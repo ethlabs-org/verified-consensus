@@ -171,8 +171,7 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     positivity
   obtain ⟨i, ell, R, hyi, hto, hlo, hhi, hPR, hheads⟩ :=
     Shadow.PU.Growing.proposal_report_follow_delayed_at (hframe.mono le_rfl hmax) hr hp.noColl
-      ⟨hp.sync.deltaF, hp.sync.message, hp.sync.block, hp.sync.relay, hp.sync.signedRow,
-      hp.sync.hold_le⟩
+      ⟨hp.sync.message, hp.sync.block, hp.sync.relay⟩
       hp.awake hp.quorum.agree
       hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
       hcal hgap ht₀ hy hK

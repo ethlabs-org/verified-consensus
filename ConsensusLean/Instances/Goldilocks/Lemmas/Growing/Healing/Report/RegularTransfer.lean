@@ -57,15 +57,15 @@ open Consensus.Goldilocks.Healing.Growing
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 
 /-! ## The next-slot vote after a regular write -/
 
 section Transfer
 
-variable {K : AC.CommitteeDict sp.n} {g ΔF b : Time} {s : Nat}
+variable {K : AC.CommitteeDict sp.n} {g b : Time} {s : Nat}
   (hrun : Growing.GoldilocksRun proposer dg H tr (AC.committeeStart sp.genesisRoot K))
-  (hnc : Compose.NoCollRun dg tr) (hsvc : Healing.Growing.ResetService tr H g ΔF b hold)
+  (hnc : Compose.NoCollRun dg tr) (hsvc : Healing.Growing.ACResetService tr H g)
   (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
   (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))
   (hnr : Healing.Growing.NoRestartAfter tr H (gbar g)) (hK : CommitteeHalfUpTo tr H K g b)
@@ -154,12 +154,12 @@ end Transfer
 
 /-- V-B8 over the fixed-maximum shadow window; the stock-window version remains open. -/
 theorem regular_later_heads_at
-    {g ΔF b : Time} {s₀ s N M : Nat} {isTop : Prop}
+    {g b : Time} {s₀ s N M : Nat} {isTop : Prop}
     {J D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
     (hrun : Growing.GoldilocksRun proposer dg H tr (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : Healing.Growing.ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : Healing.Growing.ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))

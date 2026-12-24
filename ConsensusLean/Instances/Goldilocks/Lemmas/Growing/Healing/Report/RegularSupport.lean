@@ -70,7 +70,7 @@ theorem result_honest_supporter_before_at
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time} (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts s)
@@ -324,8 +324,8 @@ theorem vote_head_classification_of_service_at {s₀ M : Nat} {hi : Time}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) hi M isTop J)
     {K : AC.CommitteeDict sp.n}
     (hrun : Growing.GoldilocksRun proposer dg H tr (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : Healing.Growing.ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time}
+    (hsvc : Healing.Growing.ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))
