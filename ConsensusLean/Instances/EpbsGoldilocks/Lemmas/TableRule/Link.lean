@@ -19,7 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Blocks.Facts
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 public import ConsensusLean.Lemmas.Model.Causal
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects

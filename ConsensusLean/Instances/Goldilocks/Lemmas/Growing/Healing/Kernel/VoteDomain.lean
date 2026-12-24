@@ -1,9 +1,9 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteRoots
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.RowLabel
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LeftEntry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LowFinalized

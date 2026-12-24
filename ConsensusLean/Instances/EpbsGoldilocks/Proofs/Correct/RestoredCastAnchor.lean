@@ -96,15 +96,15 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Steps
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 

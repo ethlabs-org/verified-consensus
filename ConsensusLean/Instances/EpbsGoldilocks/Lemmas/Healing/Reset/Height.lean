@@ -4,7 +4,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Heali
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

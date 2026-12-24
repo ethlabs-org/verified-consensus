@@ -13,7 +13,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.ClientSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Healed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ClientSteps
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 
 public section
 

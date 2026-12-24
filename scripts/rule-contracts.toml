@@ -73,7 +73,7 @@ contract = "Lemmas/AC/Contract/Frame"
 owners = ["Lemmas/AC/Basic.lean"]
 lemmas = ["Consensus.Goldilocks.AC.viableAncestor_spec", "Consensus.Goldilocks.AC.viableAncestor_self",
  "Consensus.Goldilocks.Frame.viableAncestor_self_of_candidate"]
-users = ["ConsensusLean/ProtocolBlocks/Lemmas/Frame/Viability.lean"]
+users = ["ConsensusLean/ProtocolBlocks/Lemmas/Frame.lean"]
 
 [rules.isViableAncestor]
 name = "Consensus.Goldilocks.Frame.IsViableAncestor"

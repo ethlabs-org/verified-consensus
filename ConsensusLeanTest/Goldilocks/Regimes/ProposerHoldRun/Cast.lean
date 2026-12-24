@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views
-import all ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import all ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import all ConsensusLean.Lemmas.Model.Retain
 import all ConsensusLean.Lemmas.Model.Canonical.Inject
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule

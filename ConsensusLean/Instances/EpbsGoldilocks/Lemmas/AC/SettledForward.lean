@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledSuffix
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep

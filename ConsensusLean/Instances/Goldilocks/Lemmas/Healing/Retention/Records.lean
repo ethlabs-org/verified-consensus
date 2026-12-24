@@ -3,8 +3,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 
 public section
 

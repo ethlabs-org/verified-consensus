@@ -9,16 +9,16 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 import ConsensusLean.Lemmas.Tactic.Linarith
 

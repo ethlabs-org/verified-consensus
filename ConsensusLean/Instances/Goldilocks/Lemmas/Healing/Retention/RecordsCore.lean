@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Run
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 
 public section

@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeP
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

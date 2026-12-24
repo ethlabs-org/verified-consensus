@@ -2,10 +2,9 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 

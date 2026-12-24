@@ -3,8 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.NonfinalSuppliers
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.UpdateFinality
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
