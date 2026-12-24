@@ -1481,8 +1481,8 @@ about = "comparator solution: the review statements, the headlines with dynastie
 name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
-allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.Goldilocks.Lemmas.JointRule",
-         "Instances.Goldilocks.Main",
+allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.EpbsGoldilocks.Proofs.JointRule",
+         "Instances.Goldilocks.Proofs.JointRule", "Instances.Goldilocks.Main",
          "Instances.EpbsGoldilocks.Proofs.Continuation",
          "Instances.Goldilocks.Proofs.Growing.AC", "Instances.Goldilocks.Proofs.Growing.Compose",
          "Instances.Goldilocks.Proofs.Growing.Continuation",
@@ -1583,14 +1583,20 @@ about = "Goldilocks with dynasties is correct"
 name = "Instances.Goldilocks.Milestones.JointRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.JointRule"]
 expose = true
-allow = ["Instances.Goldilocks.DynastyRule"]
-about = "untrusted milestone layer: the policy joint handover"
+allow = ["Instances.Goldilocks.DynastyRule", "Instances.Goldilocks.Milestones.TableRule"]
+about = "untrusted milestone layer: the policy joint handover, and the headline of Goldilocks with it"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.JointRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.JointRule"]
 allow = ["Instances.Goldilocks.Milestones.JointRule", "Instances.Goldilocks.Lemmas.TableRule"]
 about = "the joint handover hands over and settles in three rounds"
+
+[[layer]]
+name = "Instances.Goldilocks.Proofs.JointRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.JointRule"]
+allow = ["Instances.Goldilocks.Proofs.TableRule", "Instances.Goldilocks.Lemmas.JointRule"]
+about = "Goldilocks with the joint handover is correct"
 
 [[layer]]
 name = "Instances.EpbsGoldilocks.TableHost"
@@ -1646,6 +1652,20 @@ allow = ["Instances.EpbsGoldilocks.Proofs.TableRule", "Instances.EpbsGoldilocks.
          "Instances.Goldilocks.Lemmas.DynastyRule"]
 about = "ePBS with dynasties is correct"
 
+[[layer]]
+name = "Instances.EpbsGoldilocks.Milestones.JointRule"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.JointRule"]
+expose = true
+allow = ["Instances.EpbsGoldilocks.Milestones.TableRule", "Instances.Goldilocks.Milestones.JointRule"]
+about = "untrusted milestone layer: the headline of ePBS with the joint handover"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.JointRule"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule"]
+allow = ["Instances.EpbsGoldilocks.Proofs.TableRule", "Instances.EpbsGoldilocks.Milestones.JointRule",
+         "Instances.Goldilocks.Lemmas.JointRule"]
+about = "ePBS with the joint handover is correct"
+
 # The static reuse API (check-boundaries.py, docstring "Reuse"): the exact static modules that the dynasty proofs
 # may import, by area, and who may import them. `consumers` are module prefixes: a directory of Lemmas.TableRule when
 # at least a third of its modules use the entry (Rows in every entry, Healing and Weighted in most), otherwise the
@@ -1674,9 +1694,11 @@ exclude = ["ConsensusLean.Spec.Dynamic",
            "ConsensusLean.Instances.EpbsGoldilocks.TableHost",
            "ConsensusLean.Instances.EpbsGoldilocks.Milestones.TableRule",
            "ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty",
+           "ConsensusLean.Instances.EpbsGoldilocks.Milestones.JointRule",
            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule",
            "ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule",
            "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty",
+           "ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule",
            "ConsensusLean.Instances.Goldilocks.TableRule",
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Milestones.TableRule",
@@ -1686,7 +1708,8 @@ exclude = ["ConsensusLean.Spec.Dynamic",
            "ConsensusLean.Instances.Goldilocks.Proofs.TableRule",
            "ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Milestones.JointRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.JointRule"]
+           "ConsensusLean.Instances.Goldilocks.Lemmas.JointRule",
+           "ConsensusLean.Instances.Goldilocks.Proofs.JointRule"]
 
 # The static Goldilocks surface and the trusted layers never read ePBS (which reads them).
 [[independence]]

@@ -562,6 +562,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Propose
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.JointRule.Headline
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
@@ -639,6 +640,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.AttestO
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.OwnFirst
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
@@ -1497,6 +1499,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
 public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
+public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
@@ -1579,6 +1582,7 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Saf
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main
+public import ConsensusLean.Instances.Goldilocks.Proofs.JointRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.TableRule.Main
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
