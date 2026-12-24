@@ -7,8 +7,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
 /-! # Chain states and entries in a reachable store
 
-Which states a reachable store gives to genesis and to unheld roots, that a held block has one
-state, the entry that a signed attestation names, and the slot of an entry along a held chain. -/
+Which states a reachable store gives to genesis and to unheld roots, the entry that a signed
+attestation names, and the slot of an entry along a held chain. -/
 
 public section
 
@@ -102,26 +102,6 @@ theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record
     · rw [hT, ← hEr, hET]
       exact hEr
     · rw [hh, ← hEr]
-
-/-- **One state per block across stores**: two reachable stores whose trees lie in a set with
-injective roots give a block they both hold the same state. -/
-theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀) (hr₂ : st₂.Reachable acp₀)
-    {U : Set (NodeBlock P ACP)} (hU : Set.InjOn Block.root U) (h₁ : st₁.tree ⊆ U)
-    (h₂ : st₂.tree ⊆ U) {B : NodeBlock P ACP} (hB₁ : B ∈ st₁.tree) (hB₂ : B ∈ st₂.tree) :
-    st₁.σ B.root = st₂.σ B.root := by
-  have hg := (Goldilocks.Store.accepted_tree P ACP acp₀ _ hr₁).2.2.2 B hB₁
-  clear hB₁
-  induction hg with
-  | refl =>
-    change st₁.σ P.genesisRoot = st₂.σ P.genesisRoot
-    rw [Store.Reachable.σ_genesis hr₁, Store.Reachable.σ_genesis hr₂]
-  | @tail W' W _ hpar ih =>
-    obtain ⟨hW'₁, hW₁, hp⟩ := hpar
-    obtain ⟨X, hX, hXr, ht₂⟩ := Store.Reachable.step_σ hr₂ hB₂ hp
-    obtain rfl : X = W' := hU (h₂ hX) (h₁ hW'₁) hXr
-    obtain ⟨-, -, -, ht₁⟩ := Store.Reachable.step_σ hr₁ hW₁ hp
-    rw [ih hX] at ht₁
-    exact Option.some.inj (ht₁.symm.trans ht₂)
 
 end
 
