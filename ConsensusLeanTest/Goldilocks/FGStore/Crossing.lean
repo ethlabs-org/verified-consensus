@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Crossing
 public import ConsensusLeanTest.Goldilocks.FGStore.TimeoutEntry
 @[expose] public section
 
@@ -94,8 +94,7 @@ theorem trT_crossing :
       ((trT.store w₀ 15).σ Bf.root).h < ((trT.store w₀ 15).σ X.root).h ∧
       X.slot ≤ Bf.slot + max P₁.δt 1 + 3 - 1 := by
   obtain ⟨hr, hy, hC, hT, hTC, hg, hr1, hb, hw⟩ := trT_crossing_premises
-  exact crossing P₁ Unit () {w₀} {g₁, Bs, Bf, Bk, Bc, Bx} trT hr w₀ hy 15 Bx Bf 3 1 hC hT hTC hg
-    hr1 hb hw
+  exact Growing.crossing P₁ Unit () _ _ trT hr.growing w₀ 15 Bx Bf 3 1 hy hC hT hTC hg hr1 hb hw
 
 /-- (a) The crossing block of `trT_crossing` is `Bc`: it lies between `Bf` and `Bx`, has height
 `4 > 3` and slot `5 ≤ 6`, and crosses by timeout (`σ[Bc].h_j = 2`: `Bf` is not justified). Every
