@@ -2,181 +2,36 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
-import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
 
 public section
 
 namespace Consensus.EpbsGoldilocks.Correct
 
-open Goldilocks Model FGProjection FGProjection.RunCuts
+open Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-  {E : Env V} (rho : Model.Run (epbsFamily ep) E) (hn : 0 < (pubOf E).n)
 
-private theorem time_before_offs (hv : rho.ExecutionValid) {i : Nat} (hi : i ≤ rho.events.length)
-    {k : Nat} (hk : k < offs rho hn i) : (runTrace rho hn).projFG.time k ≤ rho.cutTime i := by
-  have hlen : k < (cuts rho hn).length := by
-    rw [cuts_length]
-    exact hk.trans_le (offs_mono rho hn hi)
-  obtain ⟨c, hc⟩ : ∃ c, (cuts rho hn)[k]? = some c :=
-    ⟨_, List.getElem?_eq_getElem hlen⟩
-  obtain ⟨he, l, hk', _⟩ := cuts_inv rho hn hc
-  have hci : c.1 < i := by
-    by_contra! hle
-    have := offs_mono rho hn hle
-    omega
-  obtain ⟨ev, hev⟩ : ∃ ev, rho.events[c.1]? = some ev := ⟨_, List.getElem?_eq_getElem he⟩
-  change (runTrace rho hn).time k ≤ rho.cutTime i
-  rw [time_of hc, evTime_of hev]
-  have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, rho⟩ hv).cutTime_mono
-    (c.1+1) i hci hi
-  change rho.cutTime (c.1+1) ≤ rho.cutTime i at hmono
-  simpa only [Model.Run.cutTime, hev] using hmono
-
-private theorem projected_convictions [ep.Stock] (r : (epbsSystem ep V).Run)
-    (hpos : 0 < (pubOf r.1).n)
-    (hv : (epbsSystem ep V).Valid r) (hc : ¬ (epbsSystem ep V).Excuse r)
-    (u v : V) {i j : Nat} (hi : ((epbsSystem ep V).trace r).InCuts 0 i)
-    (hj : ((epbsSystem ep V).trace r).InCuts 0 j)
-    (hu : r.2.point.HonestAt u (r.2.cutTime i)) (hw : r.2.point.HonestAt v (r.2.cutTime j)) :
-    let tr := (runTrace r.2 hpos).projFG
-    ¬ Goldilocks.Compatible ((runTrace r.2 hpos).HonestBlocksAt (honestAt r.2))
-      (tr.store (r.2.ownKey u) (offs r.2 hpos i)).F
-      (tr.store (r.2.ownKey v) (offs r.2 hpos j)).F →
-    (Fintype.card V : ℚ) * (epbsContract ep).params.α ≤
-      (Consensus.convicted ((epbsSystem ep V).convicts r)
-        ((epbsSystem ep V).view r u i ∪ (epbsSystem ep V).view r v j)).card := by
-  classical
-  intro tr hne
-  let hr := fgLocalRun r hpos hv hc
-  have honest (w : V) (m : Nat) (h : r.2.point.HonestAt w (r.2.cutTime m)) :
-      r.2.ownKey w ∈ honestAt r.2 (r.2.cutTime m) := by
-    rw [mem_honestAt, Model.Run.ownKey, Equiv.apply_symm_apply]
-    exact h
-  obtain ⟨c₁, σ₁, h₁, hF₁, hU₁, hcompat₁, _, hchain₁⟩ :=
-    hr.finalized_chain_upTo hi.2 (fun _ hk => time_before_offs r.2 hpos hv hi.1 hk)
-      (honest u i hu)
-  obtain ⟨c₂, σ₂, h₂, hF₂, hU₂, hcompat₂, _, hchain₂⟩ :=
-    hr.finalized_chain_upTo hj.2 (fun _ hk => time_before_offs r.2 hpos hv hj.1 hk)
-      (honest v j hw)
-  obtain ⟨S, hS, hSv⟩ := FG.accountable_safety _ c₁ c₂ σ₁ σ₂ h₁ h₂
-    (fun h => hne (hcompat₂ _ hU₁ (hF₁ ▸ h)))
-    (fun h => hne (hcompat₁ _ hU₂ (hF₂ ▸ h)).symm)
-  let P := (sp ep r.1 hpos).toParams
-  have witnessed (w : V) {m : Nat} (hm : m ≤ r.2.events.length) (c : List (FG.FGBlock P.n))
-      (hchain : ∀ a ∈ P.fg.chainAtts c, ∃ Y ∈ (tr.store (r.2.ownKey w) (offs r.2 hpos m)).tree,
-        a ∈ Y.fgPayload) {a : FG.Att P.n} (ha : a ∈ P.fg.chainAtts c) :
-      ∃ x ∈ r.2.ViewIdx w m, r.2.signerOf x = some (r.2.key a.val) ∧ x.msg = .data (.fg a) := by
-    obtain ⟨Y, hY, haY⟩ := hchain _ ha
-    change Y ∈ (tr.state (r.2.ownKey w) (offs r.2 hpos m)).1.tree at hY
-    rw [state_offs r.2 hpos hm] at hY
-    have hW : r.2.key (r.2.ownKey w) = w := r.2.key.apply_symm_apply w
-    simpa only [hW] using attestation_in_view r.2 hpos (r.2.key (r.2.ownKey w)) m hY haY
-  let A := (epbsSystem ep V).view r u i ∪ (epbsSystem ep V).view r v j
-  have evidence {a : FG.Att P.n} (ha : a ∈ P.fg.chainAtts c₁ ++ P.fg.chainAtts c₂) :
-      ∃ x, (⟨r.1, x⟩ : (epbsSystem ep V).Obs) ∈ A ∧
-        r.2.signerOf x = some (r.2.key a.val) ∧ x.msg = .data (.fg a) := by
-    rcases List.mem_append.mp ha with ha | ha
-    · obtain ⟨x, hx, hs, hm⟩ := witnessed u hi.1 c₁ (fun b hb => by
-          obtain ⟨Y, hY, _, h⟩ := (Exists.choose_spec hchain₁).2 b hb
-          exact ⟨Y, hY, h⟩) ha
-      exact ⟨x, Or.inl ⟨x, hx, rfl⟩, hs, hm⟩
-    · obtain ⟨x, hx, hs, hm⟩ := witnessed v hj.1 c₂ (fun b hb => by
-          obtain ⟨Y, hY, _, h⟩ := (Exists.choose_spec hchain₂).2 b hb
-          exact ⟨Y, hY, h⟩) ha
-      exact ⟨x, Or.inr ⟨x, hx, rfl⟩, hs, hm⟩
-  have hsub : S.map r.2.key.toEmbedding ⊆ Consensus.convicted ((epbsSystem ep V).convicts r) A := by
-    intro w hw'
-    obtain ⟨k, hk, rfl⟩ := Finset.mem_map.mp hw'
-    obtain ⟨a, ha, b, hb, rfl, hab⟩ := hSv k hk
-    obtain ⟨x, hx, hxs, hxm⟩ := evidence ha
-    obtain ⟨y, hy, hys, hym⟩ := evidence hb
-    unfold Consensus.convicted
-    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨x, hx, y, hy, hxs, ?_, ?_⟩⟩
-    · rw [← hab.1] at hys
-      exact hys
-    · simp only [protoOf, epbsFamily]
-      erw [hxm, hym]
-      exact @decide_eq_true _ (FG.instDecidableSlashable a b) hab
-  have hcard : S.card ≤ (Consensus.convicted ((epbsSystem ep V).convicts r) A).card :=
-    (Finset.card_map _).ge.trans (Finset.card_le_card hsub)
-  have hn : (sp ep r.1 hpos).toParams.fg.n = Fintype.card V := rfl
-  have hthird : Fintype.card V ≤ 3 * S.card := by
-    unfold FG.FGParams.q at hS
-    rw [← hn]
-    omega
-  unfold epbsContract Params.standard
-  let count := (Consensus.convicted ((epbsSystem ep V).convicts r) A).card
-  change (Fintype.card V : ℚ) * (1 / 3) ≤ (count : ℚ)
-  have hh : Fintype.card V ≤ 3 * count := by omega
-  have hq : (Fintype.card V : ℚ) ≤ 3 * (count : ℚ) := by
-    exact_mod_cast hh
-  rw [← div_eq_mul_one_div]
-  exact (div_le_iff₀ (by decide : (0 : ℚ) < 3)).mpr (by simpa only [mul_comm] using hq)
-
-omit [DecidableEq V] in
-private theorem restrict_anc {S : Set (Beacon (Fintype.card V))} (hS : Coherent S)
-    {T : Set (Beacon (Fintype.card V))} (hT : T ⊆ S)
-    (parent : ∀ C ∈ T, ∀ {p}, C.parent = some p → ∃ B ∈ T, B.root = p)
-    {A B : Beacon (Fintype.card V)} (h : Anc S A B) (hB : B ∈ T) : A ∈ T ∧ Anc T A B := by
-  induction h with
-  | refl => exact ⟨hB, .refl⟩
-  | @tail C D _ he ih =>
-    obtain ⟨Q, hQ, hr⟩ := parent D hB he.2.2
-    obtain rfl : Q = C := hS.1 (hT hQ) he.1 hr
-    obtain ⟨hA, ha⟩ := ih hQ
-    exact ⟨hA, ha.tail ⟨hQ, hB, he.2.2⟩⟩
-
-/-- Accountable safety of the finalized ledger on the unrestricted system. -/
+/-- Accountable safety of the finalized ledger on the unrestricted system: `epbs_finalAccountable`,
+read through the system's views, which tag every object with its environment. -/
 theorem finalAccountable_unrestricted [ep.Stock] : ∀ g,
     (epbsSystem ep V).schema.output .final = some g →
     (epbsSystem ep V).Holds (fun _ => True)
       (fun r => (epbsSystem ep V).AccountablySafe r (epbsContract ep).params.α g 0) := by
+  classical
   intro g hg r hv _
-  change some Output.finalized = some g at hg
-  obtain rfl := Option.some.inj hg
-  by_cases hc : (epbsSystem ep V).Excuse r
-  · exact Or.inr hc
-  refine Or.inl fun u v i j hi hj hu hw => ?_
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨u⟩
-  let T := (runTrace r.2 hn).HonestBlocksAt (honestAt r.2)
-  let tr := (runTrace r.2 hn).projFG
-  have hco : Coherent T := fg_coherent r hn hv hc
-  have localTree (w : V) {m : Nat} (hm : ((epbsSystem ep V).trace r).InCuts 0 m)
-      (h : r.2.point.HonestAt w (r.2.cutTime m)) : (Reads.atCut r w m).node.fg.tree ⊆ T := by
-    have hhon : r.2.ownKey w ∈ honestAt r.2 (r.2.cutTime m) :=
-      (mem_honestAt r.2).mpr ((r.2.key.apply_symm_apply w).symm ▸ h)
-    have hs := fg_tree_subset r.2 hn (r.2.ownKey w) (offs r.2 hn m) (r.2.cutTime m) hm.2
-      (fun _ hk => time_before_offs r.2 hn hv hm.1 hk) hhon
-    rw [store_offs r.2 hn w hm.1] at hs
-    exact hs
-  have ledgerPre (x y : V) {a b : Nat} (hb : b ≤ r.2.events.length)
-      (hx : (Reads.atCut r x a).node.fg.tree ⊆ T) (hy : (Reads.atCut r y b).node.fg.tree ⊆ T)
-      (ha : Anc T (Reads.atCut r x a).node.fg.F (Reads.atCut r y b).node.fg.F) :
-      Family.out (Reads.atCut r x a) .finalized <+: Family.out (Reads.atCut r y b) .finalized := by
-    have hr := fg_reachable r.2 hn (r.2.ownKey y) (offs r.2 hn b)
-    rw [store_offs r.2 hn y hb] at hr
-    have parents := (Store.accepted_tree _ _ _ _ hr).2.2.2
-    obtain ⟨hheld, hlocal⟩ := restrict_anc hco hy (fun C hC p hp => by
-      rcases (parents C hC).cases_tail with hgen | ⟨Q, _, hQ, _, hQC⟩
-      · rw [hgen] at hp
-        cases hp
-      · exact ⟨Q, hQ, Option.some.inj (hQC.symm.trans hp)⟩)
-      ha (F_mem_stateBefore r.2 hn hb y)
-    exact finalized_ledger_prefix r x y a b hco hx hy hheld hlocal
-  by_cases h : Goldilocks.Compatible T (tr.store (r.2.ownKey u) (offs r.2 hn i)).F
-      (tr.store (r.2.ownKey v) (offs r.2 hn j)).F
-  · rw [store_offs r.2 hn u hi.1, store_offs r.2 hn v hj.1] at h
-    have h₁ := localTree u hi hu
-    have h₂ := localTree v hj hw
-    exact Or.inl (h.elim (fun h => Or.inl (ledgerPre u v hj.1 h₁ h₂ h))
-      (fun h => Or.inr (ledgerPre v u hi.1 h₂ h₁ h)))
-  · exact Or.inr (projected_convictions r hn hv hc u v hi hj hu hw h)
+  refine (epbs_finalAccountable r.2 (Run.ExecutionValid.toStructuralValid hv) g hg).imp_left
+    fun h u v i j hi hj hu hw => (h u v i j hi hj hu hw).imp_right fun hc =>
+      hc.trans (Nat.cast_le.mpr (Finset.card_le_card fun x hx => ?_))
+  have view (w : V) (m : Nat) : {o | (⟨r.1, o⟩ : (epbsSystem ep V).Obs) ∈
+      (epbsSystem ep V).view r w m} = r.2.ViewIdx w m :=
+    Set.ext fun _ => ⟨by rintro ⟨_, h, he⟩; cases he; exact h, fun h => ⟨_, h, rfl⟩⟩
+  unfold Consensus.convicted at hx ⊢
+  refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
+  change r.2.Slashable ({o | (⟨r.1, o⟩ : (epbsSystem ep V).Obs) ∈ (epbsSystem ep V).view r u i} ∪
+    {o | (⟨r.1, o⟩ : (epbsSystem ep V).Obs) ∈ (epbsSystem ep V).view r v j}) x
+  rw [view, view]
+  exact (Finset.mem_filter.mp hx).2
 
 theorem finalAccountable [ep.Stock] : FinalAccountable ep V :=
   fun g hg r hv ha => finalAccountable_unrestricted g hg r hv ha
