@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RelayDeliver
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgTimely

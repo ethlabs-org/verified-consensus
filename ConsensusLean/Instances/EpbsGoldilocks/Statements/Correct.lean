@@ -16,20 +16,6 @@ and Challenge scope"). `EpbsCorrect` gives guarantees on each run that follows t
 namespace Consensus.EpbsGoldilocks
 open Blocks
 
-/-- The stock four-delay contract, indexed by positive outer gap. Only final progress needs
-four anchors spaced by the FG delay; available and stable progress need a singleton. -/
-def epbsContract (ep : EpbsParams) : Contract ProgressReq where
-  Idx := ℕ+
-  idx_nonempty := inferInstance
-  params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
-    (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
-    (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
-      else 4 * (X : Nat) + 6) with
-    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
-    committeeAhead := 5 }
-  progress := fun cap X => .recur { gap := X, hold := 1, pattern := if cap = .final then
-    ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
-
 /-- Slots of four delays, each led by its proposer role; the regimes watch the slot's C1 committee,
 the seats that cast HEAD votes. -/
 def epbsLeaders (ep : EpbsParams) : Model.Leaders (epbsFamily ep) where
@@ -37,8 +23,8 @@ def epbsLeaders (ep : EpbsParams) : Model.Leaders (epbsFamily ep) where
   role _ s := Role.proposer s
   committee pub t := some (.c1 (t / (4 * pub.ΔAC)).toNat)
 
-/-- What ePBS Goldilocks advertises: the numbers of `epbsContract ep` and its leader patterns, at
-every outer gap of `X ≥ 1` slots. The pattern is one proposer for the available and stable
+/-- What ePBS Goldilocks advertises: its numbers and its leader patterns, at every outer gap of
+`X ≥ 1` slots. The pattern is one proposer for the available and stable
 outputs, and four proposers `fgSlots` apart for the final one. A pattern starts within every `X`
 slots: every window that opens inside the stretch a claim names and still fits in it, the
 pattern's span included, has a start slot from which the whole pattern is led by honest ready
@@ -47,7 +33,12 @@ if that is earlier. -/
 def epbsAdvert (ep : EpbsParams) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance
-  params := (epbsContract ep).params
+  params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
+    (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
+    (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
+      else 4 * (X : Nat) + 6) with
+    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
+    committeeAhead := 5 }
   progress := fun cap X => { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 

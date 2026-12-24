@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
@@ -109,7 +110,7 @@ private theorem projected_convictions [ep.Stock] (r : (epbsSystem ep V).Run)
     unfold FG.FGParams.q at hS
     rw [← hn]
     omega
-  unfold epbsContract Params.standard
+  unfold epbsContract epbsAdvert Params.standard
   let count := (Consensus.convicted ((epbsSystem ep V).convicts r) A).card
   change (Fintype.card V : ℚ) * (1 / 3) ≤ (count : ℚ)
   have hh : Fintype.card V ≤ 3 * count := by omega

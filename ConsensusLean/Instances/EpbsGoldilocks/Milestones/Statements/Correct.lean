@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Milestones.CorrectProtocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 
