@@ -21,8 +21,7 @@ variable {sp : ACParams}
 
 /-- A raw writer's ancestor is held by a later independently honest slot-start reader. -/
 theorem raw_writer_held_at_slot_start_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x p : Fin sp.n} {r s i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (AC.Vote sp.n)}
     (hwriter : AC.ResultAt tr.projAC x r s C CV ∨ AC.FastLockAt tr.projAC x r s C CV)

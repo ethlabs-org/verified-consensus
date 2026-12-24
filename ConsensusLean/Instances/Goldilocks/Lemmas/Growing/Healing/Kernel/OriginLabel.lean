@@ -32,8 +32,8 @@ variable {sp : ACParams}
 
 /-- **No genesis block is above a high origin**: genesis is low at the snapshot cut, read by the
 origin's writer, honest at `c_z`. The growing form of `genesis_not_high`. -/
-theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem ResetPremisesUpTo.not_genesis_above_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B)
     {G : AC.Blk sp.n (List (FG.Att sp.n))} (hGU : G ∈ tr.HonestBlocksAt H)
@@ -71,8 +71,7 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
 writer before `t_j + 2Δ`; it is above the origin, so not genesis, and its acceptance, by a
 writer honest at that time, is after `c_z` (`cutZ_lt_of_anc_at`). -/
 theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B) :
     cutZ sp.toParams g ≤ sp.ts j := by

@@ -36,7 +36,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {K : AC.CommitteeDict sp.n}
+variable {K : AC.CommitteeDict sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
@@ -47,7 +47,7 @@ variable {cm : Time → Finset (Fin sp.n)} {K : AC.CommitteeDict sp.n}
 joined at `t_s + Δ` (S2); a member of label `s` is below its origin of label `s`, whose honest
 supporter votes `P`. -/
 theorem seeded_member_anc_proposal
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hrs : r ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hsb : sp.ts s + sp.Δ ≤ b)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {l : Nat}
@@ -77,7 +77,7 @@ the block `P`, compatible with every member of a label `≤ s` (`seeded_member_a
 the live locks of the vote of labels `≥ r` (`handover_live_lock_label_at`) and the frozen witness
 `seeded_vote_frame_of`. -/
 theorem seeded_votes_succ_extend
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hsb : sp.ts s + sp.Δ ≤ b)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root) :
     ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s + 1 → tr.time j ≤ b →
@@ -110,7 +110,7 @@ seed, a member of a label `< r`, below `P`. A high updater's `Σ.J` is below the
 row, below a member written before the update, of a label `≤ s + 1`: below `P` for a label `≤ s`,
 and below an optimistic origin of label `s + 1` whose honest supporter extends `P`. -/
 theorem seeded_updater_F_anc
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hPs : P.slot = s)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root)
     {y : Fin sp.n} {k₀ : Nat} (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
@@ -171,7 +171,7 @@ theorem seeded_updater_F_anc
 vetoed**: every live lock block of the updater is on the healed chain (`seeded_locks_at`), so
 compatible with the member. -/
 theorem seeded_result_not_vetoed
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     {y : Fin sp.n} {k₀ m : Nat} (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
     (hu : AC.UpdateAt tr.projAC y k₀ m ℓ) (ht₁ : t₁ ≤ tr.time k₀) (hb : tr.time k₀ ≤ b)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {l : Nat}
@@ -197,7 +197,7 @@ honest slot-`s` vote is `P` (`seeded_votes_eq_proposal`), the updater's `Σ.F` i
 (`proposal_held_at_update_from`, `proposal_majority_at_update_from`, `adopt_result_of`); the
 result is an origin of label `s ≥ r + k − 1`, a member, so not vetoed. -/
 theorem seeded_adopt_result
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s) {p : Fin sp.n} {k : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (ht₁ : t₁ ≤ sp.ts s)
     {y : Fin sp.n} {k₀ : Nat} (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}

@@ -31,8 +31,8 @@ open Regimes.Growing (hold)
 eligible child itself: view agreement preserves an old child's lack of a strict majority, once
 the two distinct viable children put their parent among the voter's viable heads. Each reader is
 honest only at its own observation. -/
-theorem reset_stop_at_parent_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_stop_at_parent_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p y : Fin sp.n} {k i j s : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts (s + 1 : Nat) + hold sp))
     (hdesignated : p = proposer (s + 1)) (hactual : tr.ProposesAt p k P)

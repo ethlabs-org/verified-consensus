@@ -22,8 +22,7 @@ variable {sp : ACParams}
 /-- The post-drain cast finality is genesis, below a pre-slot origin, or below a healed member
 whose label is strictly below the cast slot. -/
 theorem reset_vote_finality_source_or_covered_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} (hR : drainTime sp a ≤ sp.ts u)
     {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -76,8 +75,7 @@ theorem reset_vote_finality_source_or_covered_at
 
 /-- Every bounded pre-slot high origin below a target bounds the cast finality. -/
 theorem reset_vote_finality_below_bound_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u j : Nat} (hR : drainTime sp a ≤ sp.ts u)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hbound : ∀ x r l B, HighOrigin tr H g x r l B → tr.time r < sp.ts u → tr.time r ≤ b →

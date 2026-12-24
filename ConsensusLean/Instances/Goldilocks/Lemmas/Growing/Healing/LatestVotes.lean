@@ -29,8 +29,7 @@ variable {sp : ACParams}
 domain and whose next-slot casts hold no conflicting stored lock, is extended by every vote of
 label `L > s`, by `t ≤ b`, of a node honest at its vote. -/
 theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s L : Nat}
     (hx : x ∈ H (tr.time r))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
@@ -57,8 +56,7 @@ theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
 /-- S2 supplies the latest votes for a prefix of a healed member without fast-source
 provenance, vote-domain premises, or stored-lock comparisons. -/
 theorem ResetPremisesUpTo.latest_votes_of_healed_at {b t : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {rL rO s L : Nat} {B C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hC : Compose.Growing.HealedOrigin tr H g rL rO C s b)
     (hBC : Anc (tr.HonestBlocksAt H) B C)

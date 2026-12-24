@@ -20,8 +20,7 @@ variable {sp : ACParams}
 
 /-- Two clean raw sources, each of a writer honest at its write, compare. -/
 theorem clean_sources_compatible_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {r q s t : Nat} {C D : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV DV : Set (AC.Vote sp.n)} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time q))
     (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)

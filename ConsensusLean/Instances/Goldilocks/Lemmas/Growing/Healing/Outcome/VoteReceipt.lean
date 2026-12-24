@@ -27,8 +27,7 @@ set_option linter.unusedVariables false in
 /-- A high origin is in a later honest cast's voter tree whenever its finalized cache
 is below that origin. There is no retained-vote induction dependency. -/
 theorem high_origin_held_at_vote_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {i j k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B) (hib : tr.time i ≤ b)
     (hy : y ∈ H (tr.time k))

@@ -28,8 +28,7 @@ variable {sp : ACParams}
 /-- Before the next slot, high origins have either an older label or the unanimous label.
 Older origins are tested against a surviving voter, not their possibly compromised writer. -/
 theorem high_origins_before_next_slot_below_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
       e.msg.slot = u → e.msg.head = P.root)

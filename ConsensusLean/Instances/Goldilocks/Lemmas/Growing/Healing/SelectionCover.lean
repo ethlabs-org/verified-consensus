@@ -14,14 +14,13 @@ open AC (ACParams Payload)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
-  {cm : Time → Finset (Fin sp.n)}
 
 /-- Under the source cover, every healed member through the slot of the update deadline is
 compatible with the unanimous proposal. Members may be written after that deadline, up to `b`.
 Older members are extended by a slot-`u` vote (S2); same-slot members have a supporter voting `P`;
 next-slot members have a supporter whose vote extends `P`. -/
 theorem healed_member_compatible_before_update_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     (hc : HighSourceCover tr H g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)

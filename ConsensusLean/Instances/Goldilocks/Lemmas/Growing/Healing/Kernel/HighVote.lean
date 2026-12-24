@@ -37,8 +37,7 @@ variable {sp : ACParams}
 
 /-- Once the held-target domain is established, first or next transfer extends the origin. -/
 theorem high_vote_extends_of_domain_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {i j k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B)
     (hy : y ∈ H (tr.time k))

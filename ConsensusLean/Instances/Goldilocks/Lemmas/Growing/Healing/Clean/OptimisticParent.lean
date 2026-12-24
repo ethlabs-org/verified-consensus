@@ -59,8 +59,7 @@ variable {sp : ACParams}
 /-- A clean optimistic source, written at a cut of a node honest at it, extends the duty head of
 the next honest proposal call, within the finite horizon. -/
 theorem clean_optimistic_proposal_parent_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x p : Fin sp.n} {r s i : Nat}
     (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (AC.Vote sp.n)}

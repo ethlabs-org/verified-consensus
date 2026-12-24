@@ -32,7 +32,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {K : AC.CommitteeDict sp.n}
+variable {K : AC.CommitteeDict sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
@@ -43,11 +43,10 @@ from `r`. -/
 structure SeededRun (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     (g T : Time) (r σ : Nat) (t₁ b : Time) (K : AC.CommitteeDict sp.n)
-    {cm : Time → Finset (Fin sp.n)} {ini : Fin sp.n → (goldilocksNode sp).State} :
-    Prop where
+    {ini : Fin sp.n → (goldilocksNode sp).State} : Prop where
   run : Growing.GoldilocksRun proposer dg H tr ini
   noColl : NoCollRun dg tr
-  seed : HandoverSeed tr H proposer dg g T r σ (cm := cm)
+  seed : HandoverSeed tr H proposer dg g T r σ
   service : Healing.Growing.ACResetService tr H g
   faulty : FaultyFail tr H b
   agree : CertsAgree tr H b
@@ -62,13 +61,13 @@ variable {T : Time} {r σ : Nat} {t₁ b : Time}
 
 /-- The reset service with its catch-up is the sleepy service from `ḡ`, with catch-up `2Δ`. -/
 theorem SeededRun.sync
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini)) :
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini)) :
     SleepyServiceFrom tr H sp.Δ (AC.gbar g) (2 * sp.Δ) b :=
   sleepyServiceFrom_of_reset hS.run hS.service hS.seed.catchRun (by linarith [sp.toParams.hΔ])
 
 /-- `ḡ + 20Δ ≤ t_l` for every label `l ≥ r`. -/
 theorem SeededRun.gbar_le
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     {l : Nat}
     (hl : r ≤ l) : AC.gbar g + 20 * sp.Δ ≤ sp.ts l :=
   hS.seed.timing.2.2.trans (ts_le_ts hl)
@@ -76,7 +75,7 @@ theorem SeededRun.gbar_le
 /-- A node honest at a time `t ≥ t_{r+k}`, read at or before cut `i` with `t ≤ time i`, has an AC
 call before `i` from `t_{r−k−3}` on. -/
 theorem SeededRun.called
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     {y : Fin sp.n}
     {i : Nat} {t : Time} (hy : y ∈ H t) (ht : sp.ts (r + sp.k : Nat) ≤ t)
     (hti : t ≤ tr.time i) :
@@ -87,7 +86,7 @@ theorem SeededRun.called
 /-- **A live lock of a node honest at a cut at a time `≥ t_{r+k}` has label at least `r`**: its
 expiry is at most `k` slots after its label (`LocksWF`). -/
 theorem SeededRun.live_label
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     {y : Fin sp.n}
     {i : Nat} (hy : y ∈ H (tr.time i)) (hdt : sp.ts (r + sp.k : Nat) ≤ tr.time i)
     {l : AC.Lock} (hl : l ∈ (tr.state y i).ac.locks) (hlive : l.LiveAt sp (tr.time i)) :
@@ -131,7 +130,7 @@ theorem SeededOld.member (hrun : Growing.GoldilocksRun proposer dg H tr ini) {s 
 /-- The timing of the slot `s` of a proposal after the split slot: the catch-up from `ḡ` is over
 by `t_{s−1}`. -/
 theorem SeededRun.slot_timing
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini)) {s : Nat}
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini)) {s : Nat}
     (hs : σ + 1 ≤ s) :
     0 < s ∧ r + sp.k ≤ s ∧ AC.gbar g + 2 * sp.Δ ≤ sp.ts ((s : Int) - 1) ∧
       AC.gbar g + 2 * sp.Δ ≤ max (sp.ts ((s : Int) - 1) + 3 * sp.Δ) 0 := by
@@ -157,7 +156,7 @@ of label `≤ s − 2` is extended by every honest slot-`(s−1)` vote (S2), who
 proposer (`proposer_accepts_head_from`); an optimistic origin of label `s − 1` by
 `proposal_holds_old_from` at the floor `r + k − 1`. -/
 theorem seeded_walk_passes
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s) (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp)
     (hcall : ℓp.call = .proposal)
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))

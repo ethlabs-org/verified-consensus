@@ -22,8 +22,7 @@ variable {sp : ACParams}
 
 /-- Finalization of a reader honest at `t ≤ b` compares with a clean raw source. -/
 theorem finalized_compatible_clean_source_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {r s n : Nat} {t : Time} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (AC.Vote sp.n)} (hx : x ∈ H (tr.time r))
     (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)

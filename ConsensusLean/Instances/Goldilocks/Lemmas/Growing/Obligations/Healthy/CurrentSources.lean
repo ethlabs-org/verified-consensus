@@ -39,11 +39,10 @@ open AsChainShape Simulation Blocks Shape
 variable {sp : AC.ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g b : Time}
-  {cm : Time → Finset (Fin sp.n)}
 
 /-- Finalized blocks at honest read points compare by agreement of their certificates. -/
 private theorem finalized_safe_read
-    (D : RepairSchedule tr H proposer dg g b cm)
+    (D : RepairSchedule tr H proposer dg g b)
     {y z : Fin sp.n} {n n' : Nat} {t t' : Time} (ht : 0 ≤ t)
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t) (ht' : 0 ≤ t')
     (hrp' : Regimes.ReadPoint tr n' t') (ht'b : t' ≤ b)
@@ -66,7 +65,7 @@ private theorem finalized_safe_read
 covered by their finalized blocks or by clean sources of writers honest at their writes, are
 compatible in the blocks held while honest. -/
 theorem healthy_current_sources_compatible_at
-    (D : RepairSchedule tr H proposer dg g b cm)
+    (D : RepairSchedule tr H proposer dg g b)
     {y z : Fin sp.n} {n n' : Nat} {t t' : Time} (ht : 0 ≤ t)
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t) (ht' : 0 ≤ t')
     (hrp' : Regimes.ReadPoint tr n' t') (ht'b : t' ≤ b) (hz : z ∈ H t')
@@ -92,7 +91,7 @@ of two read points, its results and optimistic selections between the two cuts, 
 after them, compare with its record at the first read point: the interval contract of that
 record holds. -/
 theorem healthy_current_record_interval_at
-    (D : RepairSchedule tr H proposer dg g b cm)
+    (D : RepairSchedule tr H proposer dg g b)
     (O : RepairOpening D) {y : Fin sp.n} {n n' : Nat} {t t' : Time}
     (hrp : Regimes.ReadPoint tr n t) (hrp' : Regimes.ReadPoint tr n' t')
     (htt : t ≤ t') (ht'b : t' ≤ b) (hy : y ∈ H t')

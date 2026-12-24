@@ -82,23 +82,6 @@ theorem catch_window_at_gbar_at
       Consensus.Goldilocks.Growing.LocalRun.acCatchAt core.toLocalRun hc hx ha hi hy hj ht hF)
     hd0
 
-/-- **The committee half bound through `b`** for the slot dictionary `K`: the run's committee
-facts at `K`, and fewer than half of each slot committee from `ḡ` by `b` faulty at every read time
-`d ∈ [0, b]`. Finite reset premises give their slot committees
-(`ResetPremisesUpTo.committeeHalf`). -/
-structure CommitteeHalfUpTo (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
-    (K : AC.CommitteeDict sp.n) (g b : Time) : Prop where
-  facts : Compose.Growing.CommitteeFacts tr H K
-  cs2 : ∀ s : Nat, gbar g ≤ sp.ts s → sp.ts s ≤ b → ∀ d, 0 ≤ d → d ≤ b →
-    2 * (K.committee s ∩ (H d)ᶜ).ncard < sp.committeeSize
-
-/-- **The committee half bound of finite reset premises**, at their slot committees
-(`committee_cs2_at`). -/
-theorem ResetPremisesUpTo.committeeHalf {b : Time} {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) :
-    CommitteeHalfUpTo tr H (Generic.dictOfTime sp cm) g b :=
-  ⟨hp.committeeFacts, fun _ hgs hsb _ hd0 hdb => hp.committee_cs2_at hgs hsb hd0 hdb⟩
-
 /-- **The healthy AC premises on a read prefix, from the service and the committee half bound**: the
 finite reset service, awake honest nodes from `ḡ` and catch-up give the static healthy AC base of
 the validators honest at a read time `d ∈ [0, b]`, on the prefix through `d`, over the blocks they
@@ -133,10 +116,9 @@ static healthy AC base of the validators honest at a read time `d ∈ [0, b]`, o
 through `d`, over the blocks they hold there, at the run's slot committees
 (`CommitteeHalfUpTo.healthy_base_before_at` at `ResetPremisesUpTo.committeeHalf`). -/
 theorem healthy_base_of_reset_catch_before_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
-    AC.HealthyBaseUpTo (Generic.dictOfTime sp cm) (tr.projAC.upTo d) (H d)
+    AC.HealthyBaseUpTo hp.K (tr.projAC.upTo d) (H d)
       ((tr.upTo d).HonestBlocks (H d)) proposer g d :=
   hp.committeeHalf.healthy_base_before_at hp.run hp.noColl hp.sync hp.awake hp.catchUp
     hd0 hdb

@@ -31,8 +31,8 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- A member written before the reader has a same-label supporter before that reader. -/
-private theorem member_supporter_before {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem member_supporter_before
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {s k : Nat}
     (hcut : cutZ sp.toParams g ≤ sp.ts s) (hC : HealedMemberBefore tr H g a b C s k) :
     ∃ z q e, q < k ∧ z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧
@@ -61,8 +61,8 @@ private theorem member_supporter_before {cm : Time → Finset (Fin sp.n)}
       B, hB, hBr, hCO.trans hOB⟩
 
 /-- The reset, and so the reset cut, is by the slot `u` when its drain ends by `t_{u+1}`. -/
-private theorem reset_le_ts {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {u : Nat}
+private theorem reset_le_ts
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) {u : Nat}
     (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) : a ≤ sp.ts u := by
   have hz := hp.cutZ_lt_reset_at
   by_contra! h
@@ -76,9 +76,9 @@ private theorem reset_le_ts {cm : Time → Finset (Fin sp.n)}
 
 section Unanimous
 
-variable {cm : Time → Finset (Fin sp.n)} {u : Nat}
+variable {u : Nat}
   {P : AC.Blk sp.n (List (FG.Att sp.n))} {T : Time}
-  (hp : ResetPremisesUpTo tr H proposer dg g a b cm) (hP : P ∈ tr.HonestBlocksAt H)
+  (hp : ResetPremisesUpTo tr H proposer dg g a b) (hP : P ∈ tr.HonestBlocksAt H)
   (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
     e.msg.slot = u → e.msg.head = P.root)
   (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u) (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
@@ -286,8 +286,8 @@ honest at it, through slot `N + 2`, unless a node honest at its report and at `c
 strictly higher descendant of `P` by the call: the fast lock of slot `max u (slot(t) − 2)`
 (`fast_lock_renewal`) is live and within the two-slot window of `toFGCandidates` at the
 call, on a block of the full viable tree. -/
-theorem toFG_candidate_post_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem toFG_candidate_post_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u N : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u) (hPg : P.root ≠ sp.genesisRoot)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →

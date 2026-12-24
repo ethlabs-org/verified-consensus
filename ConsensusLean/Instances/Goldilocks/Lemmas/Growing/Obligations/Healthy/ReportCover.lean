@@ -65,8 +65,8 @@ variable {sp : ACParams}
 
 /-- **The unanimous head is held at a later call** of a node honest at it, when the call's finality
 is below the head: any honest slot-`u` voter's acceptance relays `P` to the caller. -/
-theorem unanimous_head_held_at_call_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem unanimous_head_held_at_call_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -96,8 +96,7 @@ theorem unanimous_head_held_at_call_at {cm : Time → Finset (Fin sp.n)}
 extends it**, for a target compatible with the earlier high origins and, under the high-source
 cover, the healed members up to the slot of the cut written before it. -/
 theorem held_target_viableHeads_or_higher_report_covered_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y v : Fin sp.n} {i q m : Nat} (hy : y ∈ H (tr.time i))
     (hib : tr.time i ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPt : P ∈ (Node.frame (tr.state y i)).tree) (hseed : HighOrigin tr H g v q m S)
@@ -133,8 +132,7 @@ theorem held_target_viableHeads_or_higher_report_covered_at
 earlier higher report**: the update of a node honest at `t_u + 6Δ` holds `P`, above a reset seed
 and compatible with every earlier high origin. -/
 theorem unanimous_viable_or_higher_report_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -173,8 +171,7 @@ theorem unanimous_viable_or_higher_report_at
 /-- **Finite deadline alternative**: finality at a cut after the reset, by the update deadline, is
 below `P`, or an earlier report extends `P` with a strictly greater height. -/
 theorem finality_alternative_before_update_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
@@ -203,8 +200,8 @@ tick there signs reports a descendant of a unanimous post-drain proposal `P` by 
 honest at its report and at `c_z` reports a strict height increase above `P` by then. The tick's
 adjacent update and `ac_to_fg` cuts are the shared ones (`update_toFG_of_signTick_at`); only this
 tick need sign. -/
-theorem report_of_signTick_unanimous_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem report_of_signTick_unanimous_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)
     (hPg : P.root ≠ sp.genesisRoot)

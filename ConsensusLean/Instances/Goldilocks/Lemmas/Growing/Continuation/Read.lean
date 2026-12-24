@@ -70,8 +70,7 @@ open AC (ACParams Vote Payload)
 variable {sp : ACParams}
 variable {hold : Time}
 
-variable {cm : Time → Finset (Fin sp.n)}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
+variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
@@ -277,7 +276,7 @@ at or below `F` and not genesis (which is below `Σ.F`), has a last writer, the 
 theorem seeded_ready_read_record_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm)) {t₁ b : Time}
+    (hseed : HandoverSeed tr H proposer dg g T r σ) {t₁ b : Time}
     (hsvc : Healing.Growing.ACResetService tr H g)
     {K : AC.CommitteeDict sp.n} (hK : CommitteeFacts tr H K) (hKB : CommitteeBoundsFrom tr H K r b)
     (hinv : SeededInvariant tr H g r (r + sp.k - 1) t₁ b)
@@ -415,7 +414,7 @@ compatible (`seeded_records_compatible_at`), and one reader's only extends
 theorem continued_safe_on_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm)) {t₁ t₀ b : Time}
+    (hseed : HandoverSeed tr H proposer dg g T r σ) {t₁ t₀ b : Time}
     (hsvc : Healing.Growing.ACResetService tr H g)
     {K : AC.CommitteeDict sp.n} (hK : CommitteeFacts tr H K) (hKB : CommitteeBoundsFrom tr H K r b)
     (hinv : SeededInvariant tr H g r (r + sp.k - 1) t₁ b)
