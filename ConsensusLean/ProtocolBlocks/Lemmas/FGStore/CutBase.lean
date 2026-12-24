@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 
 public section
 
@@ -38,14 +39,9 @@ theorem parent_held (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
 /-- `U`-ancestry below a held block is ancestry in the tree. -/
 theorem anc_of_U (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {A C : NodeBlock P ACP} (h : Goldilocks.Anc U A C) (hC : C ∈ (tr.store y i).tree) :
-    (tr.store y i).Anc A C := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hYC ih =>
-    obtain ⟨Z, hZ⟩ := parent_held hr hy hC hYC.2.2
-    obtain rfl : Z = _ := hr.coherent.1 (hr.tree_subset y hy i hZ.1) hYC.1
-      (Option.some.inj (hZ.2.2.symm.trans hYC.2.2))
-    exact (ih hZ.1).tail hZ
+    (tr.store y i).Anc A C :=
+  ProtocolBlocks.anc_of_anc_universe (store_reachable hr hy i) hr.coherent (hr.tree_subset y hy i)
+    h hC
 
 end Consensus.Goldilocks.Store
 
