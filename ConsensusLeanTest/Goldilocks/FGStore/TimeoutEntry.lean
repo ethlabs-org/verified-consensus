@@ -710,8 +710,10 @@ theorem trT_previousHeightNotJustifiedEntry :
         ∃ Z ∈ (trT.store p₁ (i₁ + 1)).tree, (trT.store p₁ (i₁ + 1)).Anc Z Bs₁ ∧
           ((trT.store p₁ (i₁ + 1)).σ Z.root).F = Bc.root ∧
           ((trT.store p₁ (i₁ + 1)).σ Z.root).hF = ((trT.store w₀ 14).σ Bc.root).h :=
-  previousHeightNotJustified_entry P₁ Unit () {w₀} {g₁, Bs, Bf, Bk, Bc, Bx} trT trT_localRun 1
-    Bc 0 0 w₀ 14 Bx Bc {aC} trT_goodWindow trT_entry_reached_by_timeout.2.2.2.2.2.2.2.2.2.2.2.2
+  let ⟨X, h₁, h₂, h₃, h₄, h₅, h₆, h⟩ := Growing.previousHeightNotJustified_entry P₁ Unit () _ _ trT
+    trT_localRun.growing 1 Bc 0 0 w₀ 14 Bx Bc {aC} trT_goodWindow.growing
+    trT_entry_reached_by_timeout.2.2.2.2.2.2.2.2.2.2.2.2
+  ⟨X, h₁, h₂, h₃, h₄, h₅, h₆, fun a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw => h a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw.growing⟩
 
 /-! ## Control -/
 

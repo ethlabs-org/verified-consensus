@@ -111,6 +111,7 @@ public import ConsensusLeanTest.Goldilocks.FGStore.Coverage
 public import ConsensusLeanTest.Goldilocks.FGStore.Crossing
 public import ConsensusLeanTest.Goldilocks.FGStore.CrossingRejection
 public import ConsensusLeanTest.Goldilocks.FGStore.Entry
+public import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLeanTest.Goldilocks.FGStore.QuorumFree
 public import ConsensusLeanTest.Goldilocks.FGStore.Service
 public import ConsensusLeanTest.Goldilocks.FGStore.Statements
