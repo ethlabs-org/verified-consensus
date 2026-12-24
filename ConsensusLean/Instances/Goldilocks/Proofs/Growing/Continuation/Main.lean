@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Continuation
 import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
 import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Live
