@@ -34,7 +34,7 @@ theorem jmax_at {y k t} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     ∀ B ∈ (tr.state y k).fg.tree, ∀ X ∈ (tr.state y k).fg.tree,
       X.root = ((tr.state y k).fg.σ B.root).J → (tr.state y k).fg.Anc (tr.state y k).fg.F X →
         ((tr.state y k).fg.σ B.root).hj ≤ (tr.state y k).fg.hj :=
-  (Healing.jMax_iff _).1 (Healing.jMax_of_reachable (hrun.reachable_at ht hle hy))
+  (ProtocolBlocks.jMax_iff _).1 (ProtocolBlocks.jMax_of_reachable (hrun.reachable_at ht hle hy))
 
 theorem coherent (hnc : Compose.NoCollRun dg tr) : Coherent (tr.HonestBlocksAt H) :=
   Compose.Growing.honest_blocks_coherent_local hrun hnc

@@ -43,22 +43,10 @@ variable {sp : ACParams}
 /-- The first clean evidence label `b = slot(a) + 3` after the reset `a`. -/
 def cleanLabel (sp : ACParams) (a : Time) : Nat := sp.slot a + 3
 
-/-- The drain time `R = t_{b+2k+2} = t_{slot(a)+2k+5}` (C1.2's `R_z`). -/
-def drainTime (sp : ACParams) (a : Time) : Time := sp.ts (sp.slot a + 2 * sp.k + 5 : Nat)
-
 theorem cleanLabel_eq (a : Time) : cleanLabel sp a = sp.slot a + 3 := by rfl
 
-theorem drainTime_eq (a : Time) : drainTime sp a = sp.ts (sp.slot a + 2 * sp.k + 5 : Nat) := by
-  rfl
-
-/-- The drain time is the protocol-generic `ProtocolBlocks.drainTime`. -/
-theorem drainTime_eq_copy (a : Time) : drainTime sp a = ProtocolBlocks.drainTime sp a := by
-  rw [drainTime_eq, ProtocolBlocks.drainTime_eq]
-
-/-- A time `a ≥ 0` is before its drain time. -/
-theorem lt_drainTime {a : Time} (ha0 : 0 ≤ a) : a < drainTime sp a := by
-  rw [drainTime_eq_copy]
-  exact Consensus.ProtocolBlocks.lt_drainTime ha0
+-- The drain time `R = t_{b+2k+2} = t_{slot(a)+2k+5}` (C1.2's `R_z`) is the shared one.
+export ProtocolBlocks (drainTime drainTime_eq lt_drainTime)
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n}
