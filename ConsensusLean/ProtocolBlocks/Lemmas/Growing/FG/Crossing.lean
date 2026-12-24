@@ -3,7 +3,11 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service
 
 public section
 
-/-! # FG crossing at independently honest proposal and observation cuts -/
+/-! # FG crossing at independently honest proposal and observation cuts (G1.8 (a))
+
+From slot `u + max(δ_t, r)` on, the honest proposal of each `g`-slot window includes a progress
+quorum of current-entry attestations, with a mature entry, so the height is left there at the
+latest. -/
 
 namespace Consensus.Goldilocks.Store.Growing
 

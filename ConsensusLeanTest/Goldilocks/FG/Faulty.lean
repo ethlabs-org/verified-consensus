@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Trace
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
+import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
+import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
 @[expose] public section
@@ -244,7 +245,7 @@ cuts are compatible. -/
 theorem faulty_finalized_safety :
     ∀ y ∈ H₄, ∀ z ∈ H₄, ∀ i j,
       Compatible {P₄.genesisBlock ()} (trF.store y i).F (trF.store z j).F :=
-  Store.finalized_safety (P := P₄) (ACP := Unit) () H₄ _ trF faulty_localRun H₄_faults
+  fun _ hy _ hz _ _ => faulty_localRun.growing.finalized_safety hy hz H₄_faults
 
 end Consensus.Goldilocks.FaultyWitness
 
