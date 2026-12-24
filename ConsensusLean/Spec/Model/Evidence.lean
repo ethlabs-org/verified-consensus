@@ -42,14 +42,6 @@ def HashCollision : Prop :=
 
 end Run
 
-/-- The runs that the proofs work on: the rules of a run, and no forged signature. No certified
-statement reads this definition; those that ask for clean runs state the two conditions themselves
-(`CleanAt` in `Spec/Occurs`). The statements about chain shapes use it, through the system view
-(`Milestones/SysOf`), and so does the older form of the statements with a changing validator set. -/
-structure Run.ExecutionValid {O : OutputSchema} {F : ProtocolFamily O} {E : Env V} (rho : Run F E) :
-    Prop extends rho.StructuralValid where
-  unforged : ¬ rho.Forgery
-
 end Consensus.Model
 
 end

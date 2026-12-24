@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
 public import ConsensusLean.Spec.Blocks.Progress
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct

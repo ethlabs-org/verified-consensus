@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Spec.Correct
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Retain
