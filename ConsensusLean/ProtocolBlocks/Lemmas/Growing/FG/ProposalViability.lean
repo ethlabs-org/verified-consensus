@@ -82,8 +82,6 @@ theorem proposal_line_mem_viableTree_of_entries_below {st : Store P ACP}
   line_mem_viableTree_of_viable hFb hW hWS hbW
     (Healing.isViable_of_entries_below hr hW hHigh hCross)
 
-variable {H : Time → Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
-
 end Consensus.Goldilocks.Store.Growing
 
 end
