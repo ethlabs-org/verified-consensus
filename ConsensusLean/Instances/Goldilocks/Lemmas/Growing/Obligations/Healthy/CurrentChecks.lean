@@ -55,11 +55,11 @@ section Repair
 variable {sp : AC.ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g b : Time}
-  {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+  {cm : Time → Finset (Fin sp.n)}
 
 /-- The reader's frame at a read point of its context is well formed, inside the blocks held while
 honest. -/
-private theorem read_frame (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem read_frame (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t) :
     FrameOK (Node.frame (tr.state y n)) ∧
       (Node.frame (tr.state y n)).tree ⊆ tr.HonestBlocksAt H :=
@@ -68,7 +68,7 @@ private theorem read_frame (D : RepairSchedule tr H proposer dg g b cm βK)
 
 /-- Blocks of the reader's frame compatible in the blocks held while honest are compatible in the
 frame. -/
-private theorem read_compatible (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem read_compatible (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     {X Y : AC.Blk sp.n (List (FG.Att sp.n))} (hX : X ∈ (Node.frame (tr.state y n)).tree)
     (hY : Y ∈ (Node.frame (tr.state y n)).tree)
@@ -80,7 +80,7 @@ private theorem read_compatible (D : RepairSchedule tr H proposer dg g b cm βK)
     (fun h => ProtocolBlocks.Frame.anc_tree_of_anc_U hU hPhi hsub hY h hX)
 
 /-- A live lock block of the reader is below the block of a stored lock with a clean label. -/
-private theorem read_live_lock (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem read_live_lock (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     {X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : X ∈ AC.liveLockBlocks sp (tr.state y n).ac.locks (Node.frame (tr.state y n)) t) :
@@ -101,7 +101,7 @@ private theorem read_live_lock (D : RepairSchedule tr H proposer dg g b cm βK)
 
 /-- **The current looked-up record is an ancestor candidate**, at a read point after the repair
 window: it is the fork-choice root, or its clean source and the guarded reset seed make it one. -/
-private theorem read_record_candidate (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem read_record_candidate (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     {R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hR : AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed = some R) :
@@ -131,7 +131,7 @@ private theorem read_record_candidate (D : RepairSchedule tr H proposer dg g b c
 /-- **Current anchor candidates are compatible with the current looked-up record**: the reader's
 live lock blocks and its fork-choice root, at a read point after the repair window. -/
 theorem healthy_current_live_candidates_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     {R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hR : AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed =
@@ -160,7 +160,7 @@ set_option linter.unusedVariables false in
 repair window: the record's clean source and the guarded reset seed make it an ancestor
 candidate. The supplied recent result is not needed. -/
 theorem healthy_current_record_viable_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     {R B : AC.Blk sp.n (List (FG.Att sp.n))} {x : Fin sp.n} {r s : Nat}
     {CV : Set (AC.Vote sp.n)}
@@ -177,7 +177,7 @@ theorem healthy_current_record_viable_at
 fork-choice root or in the viable voter tree of every later cast of a node honest at it, given the
 earlier later-label votes extend it; inside the deep quarantine (`hpre`). -/
 theorem healthy_current_vote_domain_of_quarantine_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     {R B : AC.Blk sp.n (List (FG.Att sp.n))} {x : Fin sp.n} {r s : Nat}
     {CV : Set (AC.Vote sp.n)}
     (hx : x ∈ H (tr.time r)) (hr : AC.ResultAt tr.projAC x r s B CV)
@@ -199,7 +199,7 @@ theorem healthy_current_vote_domain_of_quarantine_at
 /-- **The stored-lock arm of a recent actual result**: the time-live stored locks at a cast of the
 successor label, of a node honest at it, compare with the result's prefix. -/
 theorem healthy_current_stored_locks_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     {R B : AC.Blk sp.n (List (FG.Att sp.n))} {x : Fin sp.n} {r s : Nat}
     {CV : Set (AC.Vote sp.n)}
     (hx : x ∈ H (tr.time r)) (hr : AC.ResultAt tr.projAC x r s B CV)
@@ -216,7 +216,7 @@ theorem healthy_current_stored_locks_at
 /-- **The reader's normalized live locks are pairwise compatible**, at a read point after the
 repair window, through their clean stored provenance. -/
 theorem healthy_current_live_chain_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t) :
     ∀ X ∈ AC.liveLockBlocks sp (tr.state y n).ac.locks
         (Node.frame (tr.state y n)) t,

@@ -25,16 +25,15 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- **A held target is an ancestor candidate.** At a state of a reader honest at `t ≤ b`, every
 earlier cut at a time `≤ t`, a target held in the reader's frame above a bounded high seed,
 compatible with the earlier high origins and, under the high-source cover, the healed members up
 to the slot of `t`, is an ancestor candidate of the frame. -/
 theorem held_target_ancestor_candidate_at_state_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y v : Fin sp.n} {i q m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPt : P ∈ (Node.frame (tr.state y i)).tree) (hseed : HighOrigin tr H g v q m S)

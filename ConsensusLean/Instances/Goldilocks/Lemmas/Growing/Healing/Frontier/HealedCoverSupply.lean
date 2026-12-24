@@ -21,9 +21,9 @@ public section
 /-! # The healed frontier after the deep quarantine
 
 From reset premises up to a time `T` with the drain of the reset at least `4Δ` before `T`, and the
-healthy participation from `ḡ` through `b ≥ T` (awake honest nodes, committee faults below `βK`),
-the certificate facts `FaultyFail` and `CertsAgree` through `b` and the reset service, the healed
-family of the reset at the floors `(cleanLabel a + k + 2, cleanLabel a + 2k + 1)` is pairwise
+healthy participation from `ḡ` through `b ≥ T` (awake honest nodes, committee faults below one
+half), the certificate facts `FaultyFail` and `CertsAgree` through `b` and the reset service, the
+healed family of the reset at the floors `(cleanLabel a + k + 2, cleanLabel a + 2k + 1)` is pairwise
 compatible and extended by every later honest vote through `b`
 (`healthy_high_source_cover_at`). No quorum rule is assumed.
 
@@ -38,16 +38,16 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
   {ini : Fin sp.n → (goldilocksNode sp).State}
 
 /-- **CS at a slot committee from `c_z` through `b`**, from reset premises up to `T` and the healthy
 participation through `b`: the faulty members at `d ∈ [t, b]` of a slot committee from `ḡ` are fewer
 than its members honest at `d`, who are awake and joined at `t`. -/
-private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {T hold : Time}
-    (hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
+private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {T : Time}
+    (hpT : ResetPremisesUpTo tr H proposer dg g a T cm)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) {s : Nat}
+    (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) (1 / 2) cm H g b) {s : Nat}
     (hgs : gbar g ≤ sp.ts s) (hsb : sp.ts s ≤ b)
     {t d : Time} (ht : cutZ sp.toParams g ≤ t) (htd : t ≤ d) (hdb : d ≤ b) :
     AC.FaultBoundK (Generic.dictOfTime sp cm) s tr.projAC (H d) t := by
@@ -64,7 +64,7 @@ private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {βK :
           (hrun.antitone (hut.trans htd) hzd)
           (by linarith [(le_max_right 0 (t - (8 * sp.Δ - 1) - 1)).trans hu])
           (hut.trans (htd.trans hdb))⟩
-  have hf := hcf.committee_cs2_at hpT.beta_le hpT.committee_pos (hsize s) hgs hsb (ht0.trans htd)
+  have hf := hcf.committee_cs2_at le_rfl hpT.committee_pos (hsize s) hgs hsb (ht0.trans htd)
     hdb
   have hsplit : ((Generic.dictOfTime sp cm).committee s ∩ H d).ncard +
       ((Generic.dictOfTime sp cm).committee s ∩ (H d)ᶜ).ncard = sp.committeeSize := by
@@ -83,15 +83,14 @@ S2 through `b`; the quarantine ends `4Δ` after the drain at the earliest. The s
 participation; `healed_frontier_at` gives the frontier at every label. At `T = c_z + 4DΔ` nothing is
 circular: the premises up to `T` take the quarantine arm. -/
 theorem healthy_high_source_cover_at {T : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    {hold : Time}
-    (hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hpT : ResetPremisesUpTo tr H proposer dg g a T cm)
     (hT : ResetPremisesUpTo.InQuarantine sp g T)
     (hdrain : Healing.drainTime sp a + 4 * sp.Δ ≤ T) (hTb : T ≤ b)
-    (hsvc : ACResetService tr H g ΔF)
+    (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
-    (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
+    (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) (1 / 2) cm H g b) :
     HighSourceCover tr H g a b := by
   have hrun := hpT.run
   have hΔ := sp.toParams.hΔ
@@ -117,7 +116,7 @@ theorem healthy_high_source_cover_at {T : Time}
       exact faultBoundK_of_awake_at hpT hawake hcf (by linarith) (by linarith) (by linarith) h1 hdb
     · have hz := hzr hs
       rw [hpT.committeeFacts.hsize s]
-      exact hcf.committee_cs2_at hpT.beta_le hpT.committee_pos (hpT.committeeFacts.hsize s)
+      exact hcf.committee_cs2_at le_rfl hpT.committee_pos (hpT.committeeFacts.hsize s)
         (by linarith) (h0.trans hdb) (by linarith [AC.gbar_nonneg g]) hdb
   have hF := Compose.Growing.healed_frontier_at hrun hpT.noColl hcore hTb hsvc hfail hagree
     hpT.committeeFacts hKB

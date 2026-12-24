@@ -17,12 +17,12 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-  {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
+  {cm : Time → Finset (Fin sp.n)}
 
 /-- A healed member whose label starts after the snapshot has an honest supporter. -/
 theorem healed_member_supporter_at
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {j : Nat} (hcut : cutZ sp.toParams g ≤ sp.ts j)
     {D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hD : Compose.Growing.HealedOrigin tr H g (healedLockFloor sp a)
@@ -44,7 +44,7 @@ theorem healed_member_supporter_at
 
 /-- A healed member at or after an operational slot has an honest supporter at its label. -/
 theorem healed_member_supporter_after_drain_at
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {u j : Nat} (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) (huj : u ≤ j)
     {D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hD : Compose.Growing.HealedOrigin tr H g (healedLockFloor sp a)
@@ -68,7 +68,7 @@ theorem healed_member_supporter_after_drain_at
 /-- Members through the unanimous slot lie below its proposal, independently of any
 next-slot vote extension. -/
 theorem healed_members_through_slot_below_at
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     (hc : HighSourceCover tr H g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H)

@@ -21,6 +21,13 @@ open AC (ACParams gbar)
 
 variable {sp : ACParams}
 
+/-- The committee fault bound at a fraction of at most one half is the bound at one half. -/
+theorem CommitteeFaultsUpTo.half {P : Params} {cm : Time → Finset (Fin P.n)} {βK : ℚ}
+    {H : Time → Set (Fin P.n)} {g b : Time} (h : CommitteeFaultsUpTo βK cm H g b)
+    (hβ : βK ≤ 1 / 2) : CommitteeFaultsUpTo (1 / 2) cm H g b :=
+  fun t d h1 h2 h3 h4 hne =>
+    (h t d h1 h2 h3 h4 hne).trans_le (mul_le_mul_of_nonneg_right hβ (Nat.cast_nonneg _))
+
 /-- **CS2 at a slot committee** from the committee fault bound: fewer than half of the slot-`s`
 committee is faulty at any `d ∈ [0, b]`, for a slot starting from `ḡ` by `b`. -/
 theorem CommitteeFaultsUpTo.committee_cs2_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}

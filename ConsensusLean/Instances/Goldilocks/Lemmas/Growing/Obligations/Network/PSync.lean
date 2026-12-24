@@ -221,18 +221,18 @@ theorem postStopService_of_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.Execut
   rw [← htr, ← network_honestKeysAt_eq S rho] at hF
   exact held_forward_accepted_before_at S rho hn hv hnc hj₀ hy hx hrel held hdecode hlt hd hF
 
-/-- **The AC part of the reset service from partial synchrony**, at any positive FG delay:
-message, block and relay delivery. It needs no participation and nothing about slow messages, so it
-holds for a run that is only sleepy after a hand-over. -/
+/-- **The AC part of the reset service from partial synchrony**: message, block and relay
+delivery. It needs no participation and nothing about slow messages, so it holds for a run
+that is only sleepy after a hand-over. -/
 theorem acResetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho)
       (simTraceAt S rho hn))
-    {g ΔF : Time} (hnet : rho.log.PSync rho.point g) (hΔF : 0 < ΔF) :
-    Healing.Growing.ACResetService (simTraceAt S rho hn) (honestKeysAt S rho) g ΔF := by
+    {g : Time} (hnet : rho.log.PSync rho.point g) :
+    Healing.Growing.ACResetService (simTraceAt S rho hn) (honestKeysAt S rho) g := by
   have hs := postStopService_of_psync_at S rho hn hv hnc hnet
-  exact ⟨hΔF, hs.message, fun _ _ _ hx hi _ _ hy hj =>
+  exact ⟨hs.message, fun _ _ _ hx hi _ _ hy hj =>
     block_service_psync_at S rho hn hv hnc hnet hx hi hy hj (isCall_time_le_horizon S rho hn hv hj),
     fun x i B hx hi _ => hs.relay x i B hx hi⟩
 
@@ -255,7 +255,7 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :
     Healing.Growing.ResetService (simTraceAt S rho hn)
       (honestKeysAt S rho) g ΔF b hold := by
-  have h := acResetService_of_psync_at S rho hn hv hnc hnet hΔF
+  have h := acResetService_of_psync_at S rho hn hv hnc hnet
   exact ⟨hΔF, h.message, h.block, h.relay, fun x i a hx hs hxh y j hy hj hjb =>
     (fgAttServiceAt_iff S rho _ _ _ g b hold).mp hrow x i a hx hs hxh y j hy hj hjb
       fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb), hhold⟩

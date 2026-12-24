@@ -11,7 +11,7 @@ public section
 
 /-! # Half of the committee votes after the reset's cut, under growing faults
 
-`ResetPremisesUpTo.committee_cs2_at`: the committee fault bound `βK ≤ 1/2` gives
+`ResetPremisesUpTo.committee_cs2_at`: the committee fault bound at `1/2` gives
 `2 |K s ∩ (H d)ᶜ| < committeeSize` for a slot from `ḡ` on, at every `d ∈ [0, b]`
 (`Generic.CommitteeFaultsUpTo.committee_cs2_at` at the record's fields).
 
@@ -27,21 +27,20 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- **CS2 at a slot committee** from the committee fault bound: fewer than half of the slot-`s`
 committee is faulty at any `d ∈ [0, b]`, for a slot starting from `ḡ` by `b`. -/
-theorem ResetPremisesUpTo.committee_cs2_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {s : Nat}
+theorem ResetPremisesUpTo.committee_cs2_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {s : Nat}
     (hgs : gbar g ≤ sp.ts s) (hsb : sp.ts s ≤ b) {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
     2 * ((Generic.dictOfTime sp cm).committee s ∩ (H d)ᶜ).ncard < sp.committeeSize :=
-  hp.committeeFaults.committee_cs2_at hp.beta_le hp.committee_pos (hp.committeeFacts.hsize s)
+  hp.committeeFaults.committee_cs2_at le_rfl hp.committee_pos (hp.committeeFacts.hsize s)
     hgs hsb hd0 hdb
 
 /-- A slot committee from `ḡ` by `b` has a member honest at any `d ∈ [0, b]` (CS2). -/
-theorem ResetPremisesUpTo.committee_honest_nonempty_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {s : Nat}
+theorem ResetPremisesUpTo.committee_honest_nonempty_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {s : Nat}
     (hgs : gbar g ≤ sp.ts s) (hsb : sp.ts s ≤ b) {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
     ((Generic.dictOfTime sp cm).committee s ∩ H d).Nonempty := by
   have hf := hp.committee_cs2_at hgs hsb hd0 hdb
@@ -51,8 +50,8 @@ theorem ResetPremisesUpTo.committee_honest_nonempty_at {cm : Time → Finset (Fi
   exact Set.nonempty_of_ncard_ne_zero (by omega)
 
 /-- **Half of the committee size votes** after the reset's cut, counted at `t ≥ t_m + Δ`. -/
-theorem ResetPremisesUpTo.half_committee_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem ResetPremisesUpTo.half_committee_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {m : Nat} (hm : cutZ sp.toParams g ≤ sp.ts m) {t : Time} (hmt : sp.ts m + sp.Δ ≤ t)
     (htb : t ≤ b) :
     sp.committeeSize ≤ 2 * {z | z ∈ H t ∧ ∃ q e, z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧

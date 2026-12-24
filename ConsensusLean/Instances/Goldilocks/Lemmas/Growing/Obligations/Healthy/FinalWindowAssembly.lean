@@ -54,7 +54,7 @@ theorem final_window_extract_of_gap_delayed_at
     (Q : FinalQueryAt S A V)
     {c G : Nat} (hc2 : 2 ≤ c)
     (h3c : 3 * c ≤ S.δt) (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c])
-    {ΔR a ΔF hold : Time}
+    {a ΔF hold : Time}
     (hs : Healing.Growing.HSSharedUpTo Q.trace Q.keys
       (digestOf S Q.run.2) Q.gst ΔF Q.run.2.horizon hold)
     (hhold : 0 ≤ hold)
@@ -62,8 +62,8 @@ theorem final_window_extract_of_gap_delayed_at
     (hrelay : 7 * Q.params.Δ + G * Q.params.Δ ≤ 4 * Q.params.Δ * c)
     (hlat : Q.query + 4 * ((Q.index : Nat) + 3 * c) * Q.params.Δ + Q.params.Δ ≤ Q.deadline)
     (hreset : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst ΔR a Q.run.2.horizon
-      (runCommittee S Q.run.2 Q.hn) (K S A).params.βK hold)
+      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a Q.run.2.horizon
+      (runCommittee S Q.run.2 Q.hn))
     {sign : Fin Q.params.n → Time → Bool}
     (hcal : RunTrace.SignCalendarAt Q.trace (runProposer S Q.run.2 Q.hn)
       (digestOf S Q.run.2) Q.keys sign)
@@ -124,8 +124,8 @@ theorem final_window_extract_of_gap_delayed_at
     hready (hcarrier _ _ (hP 3) hlast h3D)
   subst hWs hWb hWg
   refine ⟨W, rfl, ?_, W.anchorRun_iff.mpr
-    ⟨runProposer S Q.run.2 Q.hn, digestOf S Q.run.2, Q.gst, ΔR, a, Q.run.2.horizon,
-      _, hreset, hreset.catchUp, hP, hR, hb3⟩, W.anchorSteps_iff.mpr hsteps⟩
+    ⟨runProposer S Q.run.2 Q.hn, digestOf S Q.run.2, Q.gst, a, Q.run.2.horizon,
+      hreset, hreset.catchUp, hP, hR, hb3⟩, W.anchorSteps_iff.mpr hsteps⟩
   rw [(W.proposals 3).2.2, W.slots 3, Q.params.slotTime_eq]
   exact h3D
 

@@ -46,14 +46,13 @@ structure RowSupplyWithin (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)
 namespace ResetPremisesUpTo
 
 variable {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- Actual same-height reports supply exact rows within any nonnegative delay: a node honest at the
 deadline plus the hold signed the row of its earlier report. -/
-theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)}
     {D E : Time}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) (hD : 0 ≤ D) (hE : 0 ≤ E) :
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) (hD : 0 ≤ D) (hE : 0 ≤ E) :
     RowSupplyWithin tr H g b D E := by
   refine ⟨?_⟩
   intro T y m t ht hle hy hT σT hσ hTe hhT hhj d hd hdb hrep
@@ -66,9 +65,9 @@ theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   exact ⟨att, j, hs, hv, hah, hroot, htimeout, by linarith, hfin⟩
 
 /-- The same-tick FG update supplies rows with no delay. -/
-theorem rowSupplyWithin_zero {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem rowSupplyWithin_zero {cm : Time → Finset (Fin sp.n)}
     {E : Time}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) (hE : 0 ≤ E) :
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) (hE : 0 ≤ E) :
     RowSupplyWithin tr H g b 0 E :=
   hp.rowSupplyWithin le_rfl hE
 

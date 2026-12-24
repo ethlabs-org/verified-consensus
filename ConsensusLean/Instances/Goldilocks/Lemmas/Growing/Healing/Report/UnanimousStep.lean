@@ -32,7 +32,7 @@ open Compose.Growing (acRun_upTo castAt_spec_at cast_head_fcRoot_at)
 variable {sp : ACParams} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ini : Fin sp.n → (goldilocksNode sp).State}
-  {g ΔF b hold : Time} {m : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
+  {g b : Time} {m : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
 
 /-- A historical witness in the early part of the previous slot reaches the next read before
 freeze, whether the read is a cast or a proposal. -/
@@ -88,7 +88,7 @@ theorem relay_before_freeze_atWith {acini : Fin sp.n → AC.ACState sp.n}
 /-- Stock service supplies the native historical witness relay. -/
 theorem relay_before_freeze_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hsvc : ResetService tr H g ΔF b hold) (hcatch : CatchRun tr H g (2 * sp.Δ))
+    (hsvc : ACResetService tr H g) (hcatch : CatchRun tr H g (2 * sp.Δ))
     (hm : gbar g ≤ sp.ts m) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell)
     (hti : sp.ts (m + 1 : Nat) ≤ tr.time i)

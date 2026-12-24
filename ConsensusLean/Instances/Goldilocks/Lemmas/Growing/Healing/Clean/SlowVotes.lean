@@ -25,14 +25,12 @@ open AC (ACParams Payload Vote)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- **A clean slow source is extended by every later vote** of a node honest at it, through the
 horizon: the latest-result induction on the source's result. -/
 theorem slow_source_votes_before_at {cm : Time → Finset (Fin sp.n)}
-    {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     {B : AC.Blk sp.n (List (FG.Att sp.n))} (hslow : AC.SlowLockAt tr.projAC x r s B)
     (hs : cleanLabel sp a + sp.k + 2 ≤ s) (hrb : tr.time r ≤ b) :

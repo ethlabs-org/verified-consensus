@@ -43,14 +43,13 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- A clean optimistic source above the next update's finalized block is extended by that
 update's result. -/
 theorem optimistic_next_result_of_floor_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x y : Fin sp.n} {r s j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (AC.Vote sp.n)} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time j))
     (hop : AC.OptimisticLockAt tr.projAC x r s B CV)
@@ -84,7 +83,7 @@ theorem optimistic_next_result_of_floor_at
     (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl)
     (Compose.Growing.honest_blocks_coherent hp.run hp.noColl)
     (Compose.Growing.SleepyKernel.stock_geometry hp.run hp.noColl b)
-    (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync.toAC hp.catchUp (by linarith))
+    (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync hp.catchUp (by linarith))
     hp.committeeFacts hbounds hy hu hjb le_rfl (by linarith) (by linarith)
     (by rw [Outcome.frame_of_call hp.run hy hu.1] at hFB; exact hFB) hext
   rw [← Compose.Growing.projAC_state_at hp.run hy] at hD

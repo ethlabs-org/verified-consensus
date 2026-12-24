@@ -10,14 +10,14 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b hold : Time}
-  {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
+  {cm : Time → Finset (Fin sp.n)}
 
 /-- A member of an earlier label written before the cast deadline was already written before
 the proposal. Adjacent-label updates occur after that deadline; optimistic writes stay within
 their own slot. -/
 theorem member_before_proposal_of_cast_deadline_at
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {i k u s : Nat} (hti : tr.time i = sp.ts u) (hk : tr.time k ≤ sp.ts u + sp.Δ)
     {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hC : HealedMemberBefore tr H g a b C s k) (hs : s < u) :

@@ -22,7 +22,7 @@ open AC (ACParams Payload gbar)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {hold : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State}
 
 /-- A current-label lock in the read point comes from an optimistic write no later than the cast. -/
 theorem current_lock_write_readPoint_at
@@ -44,14 +44,13 @@ theorem current_lock_write_readPoint_at
 
 section Passage
 
-variable
-    {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
+variable {g b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))

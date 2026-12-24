@@ -21,7 +21,6 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {ini : Fin sp.n → (goldilocksNode sp).State}
-variable {hold : Time}
 
 /-- Membership in an honest call frame comes from genesis or an earlier honest acceptance. -/
 theorem frame_block_acceptance_at {ini}
@@ -45,8 +44,8 @@ theorem frame_block_acceptance_at {ini}
 /-- The AC relay preserves the post-GST deadline after sender compromise. -/
 theorem accepted_relay_before_at
     (rc : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold) (hnr : NoRestartAfter tr H (gbar g))
+    {g : Time}
+    (hsvc : ACResetService tr H g) (hnr : NoRestartAfter tr H (gbar g))
     {x y : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hx : x ∈ H (tr.time i)) (ha : tr.projAC.AcceptAt x i B)
     (hgi : gbar g ≤ tr.time i) (hy : y ∈ H (tr.time j))
@@ -61,15 +60,15 @@ theorem accepted_relay_before_at
         (Compose.projAC_restartAt.mp hrs)) (tr.time i)
     change _ ≤ max (tr.time i) (gbar g) + sp.Δ at h
     rwa [max_eq_left hgi] at h
-  obtain ⟨k, hkj, hak, hkt⟩ := (hsvc.toAC.syncACAt rc le_rfl).2 x i B hx ha
+  obtain ⟨k, hkj, hak, hkt⟩ := (hsvc.syncACAt rc le_rfl).2 x i B hx ha
     ((AC.le_gbar g).trans hgi) le_rfl y j ell hy hc ((hbound j le_rfl).trans hij) hFB
   exact ⟨k, hkj, hak, hkt.trans_le (hbound k hkj)⟩
 
 /-- A historical frame block relays into a later frame through honest acceptance. -/
 theorem frame_relay_before_at {ini}
     (rc : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g : Time}
+    (hsvc : ACResetService tr H g)
     (hcatch : CatchRun tr H g (2 * sp.Δ))
     {x y : Fin sp.n} {q j : Nat} (hx : x ∈ H (tr.time q)) (hy : y ∈ H (tr.time j))
     (hnr : ∀ r ≤ j, tr.RestartAt y r → tr.time r ≤ gbar g)
@@ -95,7 +94,7 @@ theorem frame_relay_before_at {ini}
         Compose.ac_deadline_le_of_restarts
           (fun r hr hrs => hnr r hr (Compose.projAC_restartAt.mp hrs)) _
       rw [max_eq_left hnew] at hdl
-      obtain ⟨a, haj, ha', -⟩ := (hsvc.toAC.syncACAt rc le_rfl).2 x k B hxk ha
+      obtain ⟨a, haj, ha', -⟩ := (hsvc.syncACAt rc le_rfl).2 x k B hxk ha
         ((AC.le_gbar g).trans hnew) le_rfl y j elly hy hcy (hdl.trans hkj) hF
       exact ⟨a, haj, ha'⟩
     · obtain ⟨a, haj, ha', -⟩ := Consensus.Goldilocks.Growing.LocalRun.acCatchAt rc.toLocalRun

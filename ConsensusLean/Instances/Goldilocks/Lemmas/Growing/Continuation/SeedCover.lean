@@ -29,8 +29,8 @@ public section
 /-! # The hand-over seed of a healed-safety query
 
 `Obligations.Growing.handover_seed_cover_at`: a healed-safety query healthy up to its bound, with
-`heal ≤ bound` and progress on `[ready, heal]`, gives a seed at `T = bound` at the preparation
-reset's FG delay and release hold, and its record cover from a start `t₀ ∈ [t_{r+k}, T]` with
+`heal ≤ bound` and progress on `[ready, heal]`, gives a seed at `T = bound` from the preparation
+reset, and its record cover from a start `t₀ ∈ [t_{r+k}, T]` with
 `t₀ + 8Δ + 1 ≤ heal`. Split from `Healing/Frontier/Seed`, which stays below the healthy
 preparation modules this one reads. -/
 
@@ -43,7 +43,7 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [Decidab
 /-- **The hand-over seed of a healed-safety query, with its record cover** healthy up to its bound
 `T`, with `0 ≤ heal ≤ T` and progress on `[ready, heal]`. The repair schedule supplies the reset `a`
 and the record cover from `t₀ = query + (4i + 6)Δ + 1` on; its reset premises are the
-preparation's, at its FG delay and release hold. The lock floor
+preparation's. The lock floor
 is `r = cleanLabel a + k + 2` and the split slot is `σ = slot T − 2`, so
 `t_σ + 8Δ = t_{slot T} ≤ T`. The schedule puts `drainTime a = t_{r+k}` at or
 before the query, so `t_{r+k+2} < T`, `r + k ≤ σ` and `t_{r+k} ≤ t₀`. The canonical preparation
@@ -58,11 +58,10 @@ theorem handover_seed_cover_at
       (K S A) Q.cap Q.index
       Q.ready Q.heal Q.run)
     (hcover : HealthyQueryCover S A V Q) :
-    ∃ r σ ΔF, 0 < ΔF ∧ Compose.Growing.HandoverSeed Q.trace Q.keys
+    ∃ r σ, Compose.Growing.HandoverSeed Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst ΔF Q.bound r σ
-        (cm := runCommittee S Q.run.2 Q.hn)
-        (βK := (K S A).params.βK) ∧
+        (digestOf S Q.run.2) Q.gst Q.bound r σ
+        (cm := runCommittee S Q.run.2 Q.hn) ∧
       ∃ t₀, t₀ ≤ Q.bound ∧ Q.params.ts (r + Q.params.k : Nat) ≤ t₀ ∧
         t₀ + 8 * Q.params.Δ + 1 ≤ Q.heal ∧
         ∀ y n t, t₀ ≤ t → t ≤ Q.bound → y ∈ Q.keys t → Regimes.ReadPoint Q.trace n t →
@@ -74,7 +73,7 @@ theorem handover_seed_cover_at
     (simTraceAt_signCalendar S Q.run.2 Q.hn _) (Obligations.signGapAt_of_assumptions A _ _)
     (Obligations.signGap_δt A) (Obligations.contract_heal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le hcover
-  obtain ⟨D, -, -, hDq⟩ := healthy_repair_schedule_of_preparation_at
+  obtain ⟨D, -, hDq⟩ := healthy_repair_schedule_of_preparation_at
     S A V Q W Dprep
   obtain ⟨O⟩ := healthy_bounded_repairing_opening_at
       S A V Q hb hp D
@@ -121,7 +120,7 @@ theorem handover_seed_cover_at
     omega
   have hkk : Q.params.k = (S.params (Model.pubOf Q.run.fst) Q.hn).k := rfl
   refine ⟨Healing.cleanLabel Q.params D.resetTime + Q.params.k + 2, Q.params.slot Q.bound - 2,
-    D.deltaF, hreset.sync.deltaF, Compose.Growing.HandoverSeed.of_reset hreset rfl ?_
+    Compose.Growing.HandoverSeed.of_reset hreset rfl ?_
       (by omega) ⟨_, by linarith, hcov⟩,
     _, by linarith, by rw [hdr]; linarith [mul_le_mul_of_nonneg_right hX hΔ.le],
     by rw [hDq]; linarith, hcov⟩

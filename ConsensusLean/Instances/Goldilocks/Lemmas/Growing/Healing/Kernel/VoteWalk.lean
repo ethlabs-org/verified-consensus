@@ -21,8 +21,7 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- Run-parametric form of `vote_old_live_lock_below_parent_of_sources_at`, from
 the AC run of the trace with its historical honest blocks. -/
@@ -77,8 +76,8 @@ theorem vote_old_live_lock_below_parent_of_sources_atWith {acini : Fin sp.n → 
 /-- A noncurrent live voter lock is below the actual parent when the two clean
 source parent contracts hold. No source writer is assumed honest at the proposal. -/
 theorem vote_old_live_lock_below_parent_of_sources_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {u : Nat} (hR : drainTime sp a ≤ sp.ts u)
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
     (hparent : ∀ {x r s B}, x ∈ H (tr.time r) →

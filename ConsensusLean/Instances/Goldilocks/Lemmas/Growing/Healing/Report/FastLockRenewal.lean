@@ -39,17 +39,16 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {ini : Fin sp.n → (goldilocksNode sp).State}
-variable {hold : Time}
 
 /-! ## The later-slot update -/
 
 section Update
 
-variable {K : AC.CommitteeDict sp.n} {lo hi g ΔF b : Time} {s : Nat}
+variable {K : AC.CommitteeDict sp.n} {lo hi g b : Time} {s : Nat}
   {P : AC.Blk sp.n (List (FG.Att sp.n))}
   (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
     (AC.committeeStart sp.genesisRoot K))
-  (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+  (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
   (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
   (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
   (hm : gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat))
@@ -308,7 +307,7 @@ theorem fast_update_of_finalized_at {K : AC.CommitteeDict sp.n}
     {lo hi : Time}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time} (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat)) (hlo : lo ≤ sp.ts (s + 1 : Nat))
@@ -462,12 +461,12 @@ theorem toFG_candidate_of_viable_head_at {K : AC.CommitteeDict sp.n}
 /-- A unanimous warm proposal supplies candidates throughout the P-U window after its update.
 The primed witness and later-head induction are used directly, without a stock window. -/
 theorem toFG_candidate_pre_within_primed_at' {K : AC.CommitteeDict sp.n}
-    {g ΔF b hi : Time} {s₀ u M : Nat} {isTop : Prop}
+    {g b hi : Time} {s₀ u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))

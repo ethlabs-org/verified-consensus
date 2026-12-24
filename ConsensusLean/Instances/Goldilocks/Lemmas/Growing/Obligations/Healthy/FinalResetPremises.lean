@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Boundaries
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalDutyProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields
@@ -65,16 +66,15 @@ theorem reset_premises_of_proposal_gap_at
         (healthyResetCoeff S Q.index : Time) * Q.params.Δ + 5 * (d + (Gs : Time) * Q.params.Δ) →
       Generic.ProposalGap Q.trace Q.keys (runProposer S Q.run.2 Q.hn) Q.index s₀ N)
     (hcover : ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst ΔF a T
-        (runCommittee S Q.run.2 Q.hn) (K S A).params.βK ((A.releaseGap : Time) * Q.params.Δ) →
+        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T
+        (runCommittee S Q.run.2 Q.hn) →
       Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst T →
       Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T → T ≤ Q.bound →
       Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.bound) :
     ∃ a, 0 ≤ a ∧ a ≤ Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
         5 * (d + (Gs : Time) * Q.params.Δ) ∧
       Healing.Growing.ResetPremisesUpTo Q.trace Q.keys (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst ΔF a Q.bound (runCommittee S Q.run.2 Q.hn) (K S A).params.βK
-        ((A.releaseGap : Time) * Q.params.Δ) := by
+        (digestOf S Q.run.2) Q.gst a Q.bound (runCommittee S Q.run.2 Q.hn) := by
   classical
   have hΔ : 0 < Q.params.Δ := Q.params.toParams.hΔ
   have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
@@ -151,10 +151,10 @@ theorem reset_premises_of_proposal_gap_at
   have ha0 : 0 ≤ a := by
     obtain ⟨⟨_, k, _, _, _, _, hka⟩, _⟩ := ha
     exact hka ▸ hrun.time_nonneg k
-  refine ⟨a, ha0, hab, Healing.Growing.resetPremisesUpTo_of_reset_cover_at hstart hs.noColl hs.sync
-    hs.awake hs.faulty hs.agree ha ha0 (hab.trans hBb) ⟨j, hj, hjt⟩ hcatch
-    (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hs.timeoutDelay hH (hfacts hs.noColl) hβ
-    hpos hcf (fun D hD => ?_) (hcover a)⟩
+  refine ⟨a, ha0, hab, Healing.Growing.resetPremisesUpTo_of_reset_cover_at hstart hs.noColl
+    hs.sync.toAC hs.awake hs.faulty hs.agree ha ha0 (hab.trans hBb) ⟨j, hj, hjt⟩ hcatch
+    (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH (hfacts hs.noColl)
+    hpos (hcf.half hβ) (fun D hD => ?_) (hcover a)⟩
   have hadm := mul_le_mul_of_nonneg_right (Nat.cast_le (α := Time).2 (Q.index.2 D hD)) hΔ.le
   rw [healMargin_val] at hadm
   have hsa := (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl
@@ -187,16 +187,16 @@ theorem final_reset_premises_of_shared_within_at
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
     (hd5 : 5 * d + 1 ≤ 20 * Q.params.Δ)
     (hcover : ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst ΔF a T
-        (runCommittee S Q.run.2 Q.hn) (K S A).params.βK ((A.releaseGap : Time) * Q.params.Δ) →
+        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T
+        (runCommittee S Q.run.2 Q.hn) →
       Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst T →
       Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T → T ≤ Q.run.2.horizon →
       Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.run.2.horizon) :
-    ∃ ΔR a : Time,
+    ∃ a : Time,
       Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst ΔR a Q.run.2.horizon
-        (runCommittee S Q.run.2 Q.hn) (K S A).params.βK ((A.releaseGap : Time) * Q.params.Δ) ∧
+        (digestOf S Q.run.2) Q.gst a Q.run.2.horizon
+        (runCommittee S Q.run.2 Q.hn) ∧
       max (max ((Sys (goldilocks S) V).ready (K S A) Q.gst Q.run) 0)
           ((finalGridAt
             S A V Q).slotTime
@@ -230,7 +230,7 @@ theorem final_reset_premises_of_shared_within_at
       obtain ⟨k, P, hP, hk, -, -, hPs, -⟩ := final_duty_proposal_run_at S A V Q hx0 hxh hx
       exact ⟨x, hxl, hxr, by rw [Q.params.slotTime_eq]; exact hP.1, k, P, hk, hPs⟩)
     hcover
-  exact ⟨ΔF, a, h, hplace a ha0 hab⟩
+  exact ⟨a, h, hplace a ha0 hab⟩
 
 end Consensus.Goldilocks.Obligations.Growing
 

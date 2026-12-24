@@ -22,7 +22,7 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 variable {fgHold : Time}
 
 open Regimes.Growing (hold)
@@ -31,8 +31,8 @@ open Regimes.Growing (hold)
 eligible child itself: view agreement preserves an old child's lack of a strict majority, once
 the two distinct viable children put their parent among the voter's viable heads. Each reader is
 honest only at its own observation. -/
-theorem reset_stop_at_parent_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
+theorem reset_stop_at_parent_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {p y : Fin sp.n} {k i j s : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts (s + 1 : Nat) + hold sp))
     (hdesignated : p = proposer (s + 1)) (hactual : tr.ProposesAt p k P)

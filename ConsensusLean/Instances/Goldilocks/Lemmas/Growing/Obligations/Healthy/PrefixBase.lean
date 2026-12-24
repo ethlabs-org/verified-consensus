@@ -28,14 +28,13 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
-variable {hold : Time}
+  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g a : Time}
 
 variable {ini : Fin sp.n → (goldilocksNode sp).State}
 
 /-- Finite AC service projects to AC synchrony on the concrete run. -/
 theorem ACResetService.syncACAt
-    (hs : ACResetService tr H g ΔF)
+    (hs : ACResetService tr H g)
     (core : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {lo hi : Time} (hg : g ≤ lo) :
     SyncACAt (goldilocksNode sp) H (tr.HonestBlocksAt H) lo hi tr.projAC := by
@@ -68,7 +67,7 @@ theorem ACResetService.syncACAt
 /-- The synchrony window on a read prefix. -/
 theorem sync_window_at_reset_at
     (core : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hs : ACResetService tr H g ΔF) {t : Time} (hga : g ≤ a) (ht0 : 0 ≤ t) :
+    (hs : ACResetService tr H g) {t : Time} (hga : g ≤ a) (ht0 : 0 ≤ t) :
     SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t (tr.projAC.upTo t) :=
   syncACAt_window_before core.time_mono core.antitone (hs.syncACAt core hga) ht0
 
@@ -95,8 +94,8 @@ structure CommitteeHalfUpTo (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.
 
 /-- **The committee half bound of finite reset premises**, at their slot committees
 (`committee_cs2_at`). -/
-theorem ResetPremisesUpTo.committeeHalf {b : Time} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) :
+theorem ResetPremisesUpTo.committeeHalf {b : Time} {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) :
     CommitteeHalfUpTo tr H (Generic.dictOfTime sp cm) g b :=
   ⟨hp.committeeFacts, fun _ hgs hsb _ hd0 hdb => hp.committee_cs2_at hgs hsb hd0 hdb⟩
 
@@ -110,7 +109,7 @@ theorem CommitteeHalfUpTo.healthy_base_before_at
     (hK : CommitteeHalfUpTo tr H K g b)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hs : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hs : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hc : CatchRun tr H g (2 * sp.Δ)) {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
     AC.HealthyBaseUpTo K (tr.projAC.upTo d) (H d)
@@ -120,7 +119,7 @@ theorem CommitteeHalfUpTo.healthy_base_before_at
   have hr := Compose.goldilocks_ac_projection_from hpre hncp
   have hdr := Healing.projection_driven_of_run hpre hncp hpre.genesis_root_ok
   rw [RunTrace.upTo_projAC] at hr hdr
-  refine ⟨hr, hdr, sync_window_at_reset_at hrun hs.toAC (AC.le_gbar g) hd0,
+  refine ⟨hr, hdr, sync_window_at_reset_at hrun hs (AC.le_gbar g) hd0,
     catch_window_at_gbar_at hrun hc hd0, ?_, hK.facts.hsize,
     AC.CommitteePAt.upTo hrun.time_mono hrun.antitone hK.facts.hP d,
     AC.CommitteeTAt.upTo hrun.antitone (hK.facts.committeeTAt hrun hnc) d,
@@ -134,8 +133,8 @@ static healthy AC base of the validators honest at a read time `d ∈ [0, b]`, o
 through `d`, over the blocks they hold there, at the run's slot committees
 (`CommitteeHalfUpTo.healthy_base_before_at` at `ResetPremisesUpTo.committeeHalf`). -/
 theorem healthy_base_of_reset_catch_before_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
     AC.HealthyBaseUpTo (Generic.dictOfTime sp cm) (tr.projAC.upTo d) (H d)
       ((tr.upTo d).HonestBlocks (H d)) proposer g d :=

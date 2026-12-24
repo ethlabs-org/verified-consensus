@@ -23,15 +23,14 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- A clean protected source compares with every bounded high origin at its own honest cut: by the
 votes for that origin at the source's label if it is older, by the votes for the source if it is
 later, and by the sources' own compatibility at the same label. -/
 theorem protected_source_compatible_high_origin_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hsource : (∃ CV, AC.FastLockAt tr.projAC x r s B CV) ∨ AC.SlowLockAt tr.projAC x r s B)

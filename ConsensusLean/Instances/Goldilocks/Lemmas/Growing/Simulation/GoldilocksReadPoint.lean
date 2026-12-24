@@ -46,12 +46,11 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {cm : Time → Finset (Fin sp.n)}
   {βK : ℚ} {g ΔF a b : Time}
-variable {hold : Time}
 
 /-- A slot after the reset's drain starts `24Δ` after `ḡ`: the reset is after the snapshot cut
 `c_z > ḡ + 8Δ`, and its drain slot is `2k + 4` slots past the slot after it. -/
-private theorem gbar_lt_of_drain (hq : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF
-      a b cm βK hold) {u : Nat} (hu : Healing.drainTime sp a ≤ sp.ts u) :
+private theorem gbar_lt_of_drain (hq : Healing.Growing.ResetPremisesUpTo tr H proposer dg g
+      a b cm) {u : Nat} (hu : Healing.drainTime sp a ≤ sp.ts u) :
     gbar g + 24 * sp.Δ ≤ sp.ts u := by
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hca := hq.cutZ_lt_reset_at
@@ -77,20 +76,19 @@ proposer of a slot `u` after the reset's drain, honest `Δ` after the slot start
 the horizon and `ḡ + 4Δ ≤ t_u`, is an opening of the reset's repair schedule (old label
 `slot a + 2k + 4`). -/
 private theorem exists_repair_opening
-    (hq : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {u : Nat}
+    (hq : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm) {u : Nat}
     (hslot : sp.slot a + 2 * sp.k + 5 ≤ u) {k : Nat} {X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hheld : proposer u ∈ H (sp.ts u + sp.Δ)) (hP : tr.ProposesAt (proposer u) k X)
     (hXs : X.slot = u) (hgu : gbar g + 4 * sp.Δ ≤ sp.ts u) (hTb : sp.ts u + 6 * sp.Δ ≤ b) :
-    ∃ (D : RepairSchedule tr H proposer dg g b cm βK) (O : RepairOpening D),
+    ∃ (D : RepairSchedule tr H proposer dg g b cm) (O : RepairOpening D),
       O.slot = u ∧ O.block = X := by
   have hΔ := sp.toParams.hΔ
   have hkt : tr.time k = sp.ts u := by
     rw [hP.2.2, hXs, sp.slotTime_eq]; simp [ACParams.ts]
   have hpk : proposer u ∈ H (tr.time k) :=
     hq.run.antitone (by rw [hkt]; linarith) hheld
-  let D : RepairSchedule tr H proposer dg g b cm βK :=
+  let D : RepairSchedule tr H proposer dg g b cm :=
     { resetTime := a
-      deltaF := ΔF
       reset := hq
       cleanLabel := Healing.cleanLabel sp a
       cleanLabel_eq := rfl
@@ -115,7 +113,7 @@ private theorem exists_repair_opening
 cut after the update: its read context (`repair_read_context_at`), and its updates due by the read,
 whose update cuts are before the read cut (`current_record_read_of_context_at`). -/
 private theorem ready_read_record
-    {D : RepairSchedule tr H proposer dg g b cm βK}
+    {D : RepairSchedule tr H proposer dg g b cm}
     (O : RepairOpening D) {x : Fin sp.n} {m : Nat} {τ : Time}
     (hx : ReadyReadPoint tr H b (18 * sp.Δ) x m τ) (hτ : sp.ts O.slot + 6 * sp.Δ ≤ τ)
     (hτn : sp.ts O.slot + 6 * sp.Δ < tr.time m) :
@@ -143,7 +141,7 @@ every update of slot `u` by a node honest at it writes the proposal's fresh fast
 reader's effective record, which only extends to the later read cut (`J ≤ j`, the interval
 contract from `T`). -/
 private theorem proposal_below_ready_read
-    {D : RepairSchedule tr H proposer dg g b cm βK}
+    {D : RepairSchedule tr H proposer dg g b cm}
     (O : RepairOpening D) {y : Fin sp.n} {j : Nat} {t : Time}
     (hy : ReadyReadPoint tr H b (18 * sp.Δ) y j t) (ht : sp.ts O.slot + 6 * sp.Δ ≤ t)
     (hjt : t < tr.time j) :

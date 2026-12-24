@@ -30,9 +30,9 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- A height bound on `A` at one holder honest at its cut holds at every other. -/
-private theorem height_at_holder {g ΔR a b : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+private theorem height_at_holder {g a b : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     {p : Fin sp.n} {kX : Nat} (hpX : p ∈ H (tr.time kX)) {A : AC.Blk sp.n (List (FG.Att sp.n))}
     (hAp : A ∈ (tr.state p kX).fg.tree) {c : Nat}
     (hh : ∃ y k, y ∈ H (tr.time k) ∧ A ∈ (tr.state y k).fg.tree ∧
@@ -47,9 +47,9 @@ row delay. Honest proposals `A` at slot `s` and `X` at slot `s' ≥ s + 2`, afte
 horizon, with `H_z + 2 ≤ σ[A].h` at a holder honest at its cut, rows signed by `t_s + 6Δ + G·Δ`
 delivered to `X`'s proposer (`hdel`), and a higher report by then seen by it (`hcr`): the height at
 `X` is above the height at `A`. -/
-private theorem anchorStep_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+private theorem anchorStep_gap_delayed_at {g a b gS ΔF hold : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
@@ -145,9 +145,9 @@ private theorem anchorStep_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
 
 /-- The three anchor steps with a signing-gap bound at each public anchor. Reports carry
 the calendar delay; the same-report rows have delay zero. -/
-theorem anchorSteps_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+theorem anchorSteps_gap_delayed_at {g a b gS ΔF hold : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)

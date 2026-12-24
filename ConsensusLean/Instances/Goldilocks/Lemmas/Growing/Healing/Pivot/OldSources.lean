@@ -29,7 +29,6 @@ open AC (ACParams Payload)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g : Time}
-variable {hold : Time}
 
 /-- A historically held block with the genesis root is below every historically held block. -/
 theorem genesis_root_anc_at
@@ -50,12 +49,12 @@ theorem genesis_root_anc_at
   rw [he]
   exact hh.mono hsub
 
-variable {ΔF a b : Time}
+variable {a b : Time}
 
 /-- The finalized cache compares with a high origin at independently honest cuts. -/
 theorem finalized_compatible_high_origin_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {z : Fin sp.n} {c : Nat} (hz : z ∈ H (tr.time c)) (hcb : tr.time c ≤ b)
     {x : Fin sp.n} {i j : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j O) (hib : tr.time i ≤ b) :
@@ -76,8 +75,8 @@ theorem finalized_compatible_high_origin_at
 
 /-- After the reset, finality is below an earlier high origin or a label-bounded healed member. -/
 theorem finalized_below_high_origin_or_covered_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     (ha : a ≤ tr.time k) (hkb : tr.time k ≤ b) :
     (∃ x r l B, HighOrigin tr H g x r l B ∧ tr.time r ≤ tr.time k ∧ tr.time r ≤ b ∧
@@ -98,8 +97,8 @@ theorem finalized_below_high_origin_or_covered_before_at
 
 /-- The pre-cut finality source, forgetting the writer cut. -/
 theorem finalized_below_high_origin_or_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
     (ha : a ≤ tr.time k) (hkb : tr.time k ≤ b) :
     (∃ x r l B, HighOrigin tr H g x r l B ∧ tr.time r ≤ tr.time k ∧ tr.time r ≤ b ∧

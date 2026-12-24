@@ -16,14 +16,13 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- Under the stock signing calendar, every node honest at `t_u + 6Δ` reports a descendant of a
 unanimous post-drain proposal `P` of slot `u` by then, or a node honest at its report and at `c_z`
 reports a strict height increase above `P` by then. -/
 theorem report_cover_stock_calendar [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
-    {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     (hcal : tr.SignCalendarAt proposer dg H (fun _ _ => true))
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)

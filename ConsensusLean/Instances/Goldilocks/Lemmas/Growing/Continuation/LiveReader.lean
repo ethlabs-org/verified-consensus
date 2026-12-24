@@ -31,10 +31,10 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {K : AC.CommitteeDict sp.n}
+variable {cm : Time → Finset (Fin sp.n)} {K : AC.CommitteeDict sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
   {T : Time} {r σ : Nat} {t₁ b : Time}
 
 /-- **A member of a label below `s` written before `t_s + 2Δ` is below a member of the old
@@ -62,7 +62,7 @@ at `t ∈ [t_{r+k}, t_s + Δ]` (earlier cuts at times `≤ t`) that has called f
 whose high rows have sources below members of labels below `s` (`hlab`): `F` is below a member
 of `SeededOld s`, and every held block above all members of `SeededOld s` is viable. -/
 theorem seeded_reader_old
-    (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
     {s : Nat}
     (hs : σ + 1 ≤ s) {y : Fin sp.n} {i : Nat} {t : Time} (hdt : sp.ts (r + sp.k : Nat) ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (hts : t ≤ sp.ts s + sp.Δ) (htb : t ≤ b) (hy : y ∈ H t)

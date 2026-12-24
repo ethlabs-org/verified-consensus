@@ -25,16 +25,7 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
-
-/-- The reset service through `b` is one through every `T ≤ b`. -/
-theorem ResetService.restrict {g ΔF b T : Time}
-    (h : ResetService tr H g ΔF b hold)
-    (hTb : T ≤ b) : ResetService tr H g ΔF T hold :=
-  ⟨h.deltaF, h.message, h.block, h.relay,
-    fun x i att hx hs hh y j hy hc hjT hd =>
-      h.signedRow x i att hx hs hh y j hy hc (hjT.trans hTb) hd,
-    h.hold_le⟩
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 
 /-- **The finite reset record through `b` with the high-source cover.** The raw premises of
 `resetPremisesUpTo_of_reset_at`, the drain of `a` at least `4Δ` before the end `c_z + 4DΔ` of
@@ -42,27 +33,27 @@ the deep quarantine, and a cover supplier: from a record up to
 `T ≤ b` inside the quarantine with the drain `4Δ` before `T`, the high-source cover through
 `b`. -/
 theorem resetPremisesUpTo_of_reset_cover_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+    {cm : Time → Finset (Fin sp.n)}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot (Generic.dictOfTime sp cm)))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF a b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g a b : Time}
+    (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
     (hreset : IsReset tr H g a) (ha0 : 0 ≤ a) (hab : a ≤ b)
     (hsnapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
-    (hΔF : 6 * sp.Δ + ΔF ≤ 4 * sp.Δ * (sp.toParams.fg.δt : Time)) (hH : (H b).Nonempty)
+    (hH : (H b).Nonempty)
     (hfacts : Compose.Growing.CommitteeFacts tr H (Generic.dictOfTime sp cm))
-    (hβ : βK ≤ 1 / 2) (hpos : 0 < sp.committeeSize)
-    (hcf : Generic.CommitteeFaultsUpTo βK cm H g b)
+    (hpos : 0 < sp.committeeSize)
+    (hcf : Generic.CommitteeFaultsUpTo (1 / 2) cm H g b)
     (hdrain : ResetPremisesUpTo.InQuarantine sp g (drainTime sp a + 4 * sp.Δ))
-    (hcover : ∀ T, ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold →
+    (hcover : ∀ T, ResetPremisesUpTo tr H proposer dg g a T cm →
       ResetPremisesUpTo.InQuarantine sp g T →
       drainTime sp a + 4 * sp.Δ ≤ T → T ≤ b → HighSourceCover tr H g a b) :
-    ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold := by
+    ResetPremisesUpTo tr H proposer dg g a b cm := by
   refine resetPremisesUpTo_of_reset_at hrun hnc hsvc hawake hfail hagree hreset hab hsnapshot
-    hcatch hnr hΔF hH hfacts hβ hpos hcf fun D hD => ?_
+    hcatch hnr hH hfacts hpos hcf fun D hD => ?_
   rcases le_or_gt b (cutZ sp.toParams g + 4 * D * sp.Δ) with hbq | hqb
   · exact Or.inl hbq
   set T := cutZ sp.toParams g + 4 * D * sp.Δ with hT
@@ -83,14 +74,14 @@ theorem resetPremisesUpTo_of_reset_cover_at
   have hHT : (H T).Nonempty := hH.mono (hrun.antitone hqb.le)
   obtain ⟨k, hk, hkT⟩ := Healing.snapshot_of_awake (hrun.upTo hT0).toLocalRun
     (fun y hy t hg ht => ⟨hawake y t (hrun.antitone ht hy) hg (ht.trans hqb.le), ht⟩) hHT hZT
-  have hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold :=
-    resetPremisesUpTo_of_reset_at hrun hnc (hsvc.restrict hqb.le)
+  have hpT : ResetPremisesUpTo tr H proposer dg g a T cm :=
+    resetPremisesUpTo_of_reset_at hrun hnc hsvc
       (fun y t hy hg ht => hawake y t hy hg (ht.trans hqb.le))
       (hfail.mono hqb.le) (hagree.mono hqb.le)
       hreset haT ⟨k, hk, hkT⟩ hcatch
       (noRestartUpTo_iff.2 fun y k hy hk hkT =>
         noRestartUpTo_iff.1 hnr y k hy hk (hkT.trans hqb.le))
-      hΔF (hH.mono (hrun.antitone hqb.le)) hfacts hβ hpos
+      (hH.mono (hrun.antitone hqb.le)) hfacts hpos
       (fun t d h1 h2 h3 h4 hne => hcf t d h1 (h2.trans hqb.le) h3 (h4.trans hqb.le) hne)
       fun D' hD' => Or.inl (hTq D' hD')
   exact Or.inr (hcover T hpT hTq hdT hqb.le)

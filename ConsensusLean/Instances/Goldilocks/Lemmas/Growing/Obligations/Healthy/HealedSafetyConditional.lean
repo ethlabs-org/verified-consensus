@@ -40,7 +40,6 @@ honest (`HonestBlocksAt`). The pure AC lemmas `result_label_lt_latest_of_time` a
 
 namespace Consensus.Goldilocks.Obligations.Growing
 
-variable {hold : Time}
 open AsChainShape Simulation
 open Blocks Shape
 
@@ -96,9 +95,9 @@ domain and stored-lock comparisons over casts and votes of nodes honest at their
 theorem read_source_of_recent_result_at
     {sp : AC.ACParams}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g ΔF a b t : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g a b t : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {i L : Nat}
     {R : AC.Blk sp.n (List (FG.Att sp.n))} (htb : t ≤ b)
     (hsource : (Node.frame (tr.state y i)).Anc R
@@ -133,9 +132,9 @@ family member. Its record prefix therefore needs no fast high-origin witness. -/
 theorem read_source_of_healed_result_at
     {sp : AC.ACParams}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g ΔF a b t : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g a b t : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     {rL rO : Nat}
     (hV : ∀ m, Compose.Growing.HealedVotesBelow tr H g rL rO m b)
     {y : Fin sp.n} {i L : Nat} {R : AC.Blk sp.n (List (FG.Att sp.n))} (htb : t ≤ b)
@@ -159,19 +158,17 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type)
   [Fintype V] [DecidableEq V]
 
 /-- A preparation schedule for the same query supplies a repair schedule with the very same
-reset time, service delay and query, without a base-slot comparison. -/
+reset time and query, without a base-slot comparison. -/
 theorem healthy_repair_schedule_of_preparation_at
     (Q : HealthyPreparationQueryAt S A V)
     (W : HealthyBaseTimingAt S A V Q) (Dprep : HealthyPreparationScheduleAt S A V Q W) :
     ∃ D : HealthyRepairScheduleAt S A V Q,
-      D.resetTime = Dprep.resetTime ∧ D.deltaF = Dprep.deltaF ∧ D.query = Dprep.query := by
+      D.resetTime = Dprep.resetTime ∧ D.query = Dprep.query := by
   obtain ⟨-, hlower⟩ := healthy_repair_lower S A V Q.run Q.hn Q.gst Dprep.resetTime
   have hquery : max Q.ready (Healing.drainTime Q.params Dprep.resetTime) ≤ Dprep.query :=
     (max_le_max le_rfl (le_max_left _ _)).trans Dprep.lower
   exact ⟨{
     resetTime := Dprep.resetTime
-    deltaF := Dprep.deltaF
-    hold := Dprep.hold
     reset := Dprep.reset
     cleanLabel := Healing.cleanLabel Q.params Dprep.resetTime
     cleanLabel_eq := rfl
@@ -181,10 +178,10 @@ theorem healthy_repair_schedule_of_preparation_at
       rw [Healing.cleanLabel_eq]; omega
     query := Dprep.query
     lower := hlower.trans hquery
-    reserve := Dprep.reserve }, rfl, rfl, rfl⟩
+    reserve := Dprep.reserve }, rfl, rfl⟩
 
 /-- The repair schedule of the preparation initializer: its finite preparation schedule keeps
-its reset time, service delay and query (`healthy_repair_schedule_of_preparation_at`). -/
+its reset time and query (`healthy_repair_schedule_of_preparation_at`). -/
 theorem healthy_repair_schedule_at
     (Q : HealthyPreparationQueryAt S A V)
     (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
@@ -213,7 +210,7 @@ open AC (ACParams Payload)
 variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g b : Time}
-  {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+  {cm : Time → Finset (Fin sp.n)}
 
 /-- Actual tips below compatible origin witnesses are comparable, in the blocks held while
 honest. -/
@@ -226,7 +223,7 @@ theorem tips_comparable_of_origin_witnesses_at (hU : Coherent (tr.HonestBlocksAt
     (Compose.Growing.compatible_of_anc_left hU hR' hCC.symm).symm
 
 /-- An opening is after the joining slot `slot ḡ + 1`. -/
-theorem repair_opening_join (D : RepairSchedule tr H proposer dg g b cm βK)
+theorem repair_opening_join (D : RepairSchedule tr H proposer dg g b cm)
     (O : RepairOpening D) : sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts O.slot := by
   rw [AC.ts_succ]
   linarith [O.late, (AC.ts_le_iff_le_slot sp (AC.gbar_nonneg g) (sp.slot (AC.gbar g))).mpr le_rfl]
@@ -234,7 +231,7 @@ theorem repair_opening_join (D : RepairSchedule tr H proposer dg g b cm βK)
 /-- **Any operational opening repairs the post-update source cover**, under growing faults. No
 current-read geometry or prior repair invariant is used. -/
 theorem receiver_repair_of_opening_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     (O : RepairOpening D) : ReceiverRepair D O := by
   rw [receiverRepair_iff]
   intro y hy
@@ -253,7 +250,7 @@ at its own cut, before `n` and by `t`. The reader is honest at the update, so th
 it (`receiver_repair_of_opening_at`); its update cut, at time `t_slot + 6Δ < tr.time n`, is before
 `n`. -/
 theorem record_sources_before_now_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     (O : RepairOpening D) {y : Fin sp.n} {n : Nat} {t : Time}
     (hrp : Regimes.ReadPoint tr n t) (hy : y ∈ H t)
     (hTt : sp.ts O.slot + 6 * sp.Δ ≤ t) (hTn : sp.ts O.slot + 6 * sp.Δ < tr.time n) :

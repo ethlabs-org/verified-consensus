@@ -32,13 +32,13 @@ and proposal heads. The height and top-window justification clauses belong to `Q
 namespace Consensus.Goldilocks.Healing.Growing
 
 open AC (ACParams Payload gbar)
-open Consensus.Goldilocks.Healing.Growing (ResetService CatchRun NoRestartAfter
+open Consensus.Goldilocks.Healing.Growing (ACResetService CatchRun NoRestartAfter
   CommitteeHalfUpTo)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {hold : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State}
 
 end Consensus.Goldilocks.Healing.Growing
 
@@ -185,19 +185,19 @@ end Consensus.Goldilocks.Healing
 namespace Consensus.Goldilocks.Healing.Growing
 
 open AC (ACParams Payload gbar)
-open Consensus.Goldilocks.Healing.Growing (ResetService CatchRun NoRestartAfter
+open Consensus.Goldilocks.Healing.Growing (ACResetService CatchRun NoRestartAfter
   CommitteeHalfUpTo)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {hold : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State}
 
 /-- A window witness propagates its prefix to next-slot votes, with the lock-specific transfer
 supplied by the caller. -/
 theorem next_votes_of_windowWitness_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time} (hsvc : ACResetService tr H g)
     (_hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ))
     {s : Nat} {hi : Time} (hm : gbar g ≤ sp.ts s)
@@ -260,8 +260,8 @@ viable tree of a slot-`(m+1)` proposal call, the proposal's head extends `X`. -/
 private theorem proposal_extends_of_votes_at {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time}
+    (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {m : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts m) {X : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -340,8 +340,8 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_windowWitne
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) {g b : Time}
+    (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s N : Nat} (hm : gbar g ≤ sp.ts s) (hmb : sp.ts N + sp.Δ ≤ b)

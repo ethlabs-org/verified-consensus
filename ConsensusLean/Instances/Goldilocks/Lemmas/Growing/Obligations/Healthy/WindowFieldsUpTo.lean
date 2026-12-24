@@ -19,7 +19,6 @@ open AC (Payload)
 open Blocks Shape
 
 variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
-variable {hold : Time}
 
 /-- **`FinalWindowDataAt` from four honest anchors at gap `c`**, at the slots
 `start + [0, c, 2c, 3c]`, with `2 ≤ c` and `3c ≤ δt`. Derived: `slots`, `proposals`, `accepted`,
@@ -27,9 +26,9 @@ variable {hold : Time}
 `hcarrier` (`carrierProcessed`). -/
 theorem finalWindow_data_of_honest_anchors_gap_at (Q : FinalQueryAt S A V)
     {proposer : Nat → Fin Q.params.n}
-    {dg : Digest (List (FG.Att Q.params.n)) (Payload Q.params.n)} {g ΔF a b : Time}
-    {cm : Time → Finset (Fin Q.params.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g ΔF a b cm βK hold)
+    {dg : Digest (List (FG.Att Q.params.n)) (Payload Q.params.n)} {g a b : Time}
+    {cm : Time → Finset (Fin Q.params.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b cm)
     {c : Nat}
     (hc2 : 2 ≤ c) (h3c : 3 * c ≤ S.δt) (start : Nat)
     {P : Fin 4 → AC.Blk Q.params.n (List (FG.Att Q.params.n))}

@@ -60,9 +60,7 @@ namespace Consensus.Goldilocks.Compose.Growing
 open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
-variable {hold : Time}
-
-variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+variable {cm : Time → Finset (Fin sp.n)}
 
 /-- **The hand-over seed core**: the healthy facts up to `T` from the reset `a`, with the lock floor
 `r = cleanLabel a + k + 2`, the origin floor `r + k − 1`, and the split slot `σ`.
@@ -79,9 +77,9 @@ variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   `[t_{r−k−3}, T]` whose finalized block it extends (`t_{r−k−3} = t_{slot a + 2} ≥ a + Δ`). -/
 structure HandoverCore (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
-    (g ΔF T : Time) (r σ : Nat)
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ} : Prop where
-  reset : ∃ a hold, Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold ∧
+    (g T : Time) (r σ : Nat)
+    {cm : Time → Finset (Fin sp.n)} : Prop where
+  reset : ∃ a, Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T cm ∧
     r = Healing.cleanLabel sp a + sp.k + 2
   catchRun : Healing.Growing.CatchRun tr H g (2 * sp.Δ)
   timing : sp.ts σ + 8 * sp.Δ ≤ T ∧ r + sp.k ≤ σ + 1 ∧ AC.gbar g + 20 * sp.Δ ≤ sp.ts r
@@ -103,16 +101,16 @@ of label `≥ r + k − 1` written before the read. The healed frontier (`healed
 only the core. -/
 structure HandoverSeed (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
-    (g ΔF T : Time) (r σ : Nat)
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ} : Prop
-    extends HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK) where
+    (g T : Time) (r σ : Nat)
+    {cm : Time → Finset (Fin sp.n)} : Prop
+    extends HandoverCore tr H proposer dg g T r σ (cm := cm) where
   covered : ∃ t₁, t₁ ≤ T ∧ ∀ y n t, t₁ ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
     HealedRecordCoverAt tr H (r + sp.k - 1) y n t
       ((AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed).getD
         (tr.state y n).fg.F)
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-! ### The later votes and the compatibility of the family members -/
 
@@ -121,8 +119,8 @@ a time `≤ b` of a later slot extends each member. Origins from `cleanLabel + 2
 (`clean_result_prefix_votes_before_at`, `fast_source_votes_before_at`), lock writes from
 `cleanLabel + k + 2` (`fast_source_votes_before_at`, `slow_source_votes_before_at`), high origins
 at every label (`high_origin_votes_before_at`). -/
-private theorem member_votes {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+private theorem member_votes {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     {r : Nat}
     (hr : r = Healing.cleanLabel sp a + sp.k + 2) {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {s : Nat} (hC : HealedOrigin tr H g r (r + sp.k - 1) C s b) :
@@ -149,8 +147,8 @@ supporter of the later member's origin extends both (the earlier member by its `
 label the two underlying origins compare (`sources_same_label_compatible_at`) and each member is
 below its origin. -/
 private theorem member_compatible
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     {r : Nat}
     (hr : r = Healing.cleanLabel sp a + sp.k + 2) {C C' : AC.Blk sp.n (List (FG.Att sp.n))}
     {s s' : Nat} (hC : HealedOrigin tr H g r (r + sp.k - 1) C s b)
@@ -185,11 +183,11 @@ the split-slot timing and the record cover give the seed: the frontier is the re
 quarantine ending after the drain or after `T`; the held seed is `reset_seed_held_at_call_at`
 (`t_{slot a + 2} ≥ a + Δ`); the count start follows from `c_z < a`. -/
 theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T cm)
     (hr : r = Healing.cleanLabel sp a + sp.k + 2)
     (hσ : sp.ts σ + 8 * sp.Δ ≤ T) (hrσ : r + sp.k ≤ σ + 1) :
-    HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK) := by
+    HandoverCore tr H proposer dg g T r σ (cm := cm) := by
   have hrun := hp.run
   have hΔ := sp.toParams.hΔ
   have hca := hp.cutZ_lt_reset_at
@@ -201,7 +199,7 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
   have hts (s j : Nat) : sp.ts (s + j : Nat) = sp.ts ((sp.slot a : Int) + 1) +
       4 * sp.Δ * ((s : Int) + j - (sp.slot a + 1)) := by
     simp only [ACParams.ts]; push_cast; ring
-  refine ⟨⟨a, _, hp, hr⟩, hp.catchUp, ⟨hσ, hrσ, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨a, hp, hr⟩, hp.catchUp, ⟨hσ, hrσ, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
   · have h := hts (sp.slot a + 1) (sp.k + 4)
     rw [show sp.slot a + 1 + (sp.k + 4) = r by rw [hr, Healing.cleanLabel_eq]; omega] at h
     rw [h]
@@ -243,15 +241,15 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
 /-- **The hand-over seed from bounded reset premises and the record cover**
 (`HandoverCore.of_reset`). -/
 theorem HandoverSeed.of_reset {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T cm)
     (hr : r = Healing.cleanLabel sp a + sp.k + 2)
     (hσ : sp.ts σ + 8 * sp.Δ ≤ T) (hrσ : r + sp.k ≤ σ + 1)
     (hcov : ∃ t₁, t₁ ≤ T ∧ ∀ y n t, t₁ ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t
         ((AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed).getD
           (tr.state y n).fg.F)) :
-    HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK) :=
+    HandoverSeed tr H proposer dg g T r σ (cm := cm) :=
   ⟨HandoverCore.of_reset hp hr hσ hrσ, hcov⟩
 
 /-- **After the drain, every live lock at an honest vote of a slot after `σ` has label at least
@@ -259,13 +257,13 @@ theorem HandoverSeed.of_reset {T : Time} {r σ : Nat}
 `drainTime a = t_{r+k}`; the read point's locks expire at most `k` slots after their labels
 (`castAt_readPoint_locksWF`), so `drain_live_locks` applies. -/
 theorem handover_live_lock_label_at {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK))
+    {cm : Time → Finset (Fin sp.n)}
+    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm))
     {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time i)) (hc : AC.CastAt tr.projAC y i ℓ e) (hs : σ < e.msg.slot) :
     ∀ l ∈ AC.liveLocks sp e.readPoint.locks ℓ.frame (tr.time i), r ≤ l.slot := by
-  obtain ⟨a, _, hp, hr⟩ := hseed.reset
+  obtain ⟨a, hp, hr⟩ := hseed.reset
   have hrσ := hseed.timing.2.1
   have hrun := hp.run
   have hnc := hp.noColl

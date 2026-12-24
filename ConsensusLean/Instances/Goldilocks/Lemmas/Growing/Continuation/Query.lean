@@ -97,24 +97,23 @@ theorem handover_invariant_at
       (shapeProgress (goldilocks S) V)
       (K S A) Q.cap Q.index
       Q.ready Q.heal Q.run) :
-    ∃ r σ ΔF, 0 < ΔF ∧ Compose.Growing.HandoverSeed Q.trace Q.keys
+    ∃ r σ, Compose.Growing.HandoverSeed Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst ΔF Q.bound r σ
-        (cm := runCommittee S Q.run.2 Q.hn)
-        (βK := (K S A).params.βK) ∧
+        (digestOf S Q.run.2) Q.gst Q.bound r σ
+        (cm := runCommittee S Q.run.2 Q.hn) ∧
       ∃ t₁, t₁ ≤ Q.bound ∧ Q.params.ts (r + Q.params.k : Nat) ≤ t₁ ∧
         t₁ + 8 * Q.params.Δ + 1 ≤ Q.heal ∧
         ∀ b, Q.bound ≤ b →
-          Healing.Growing.ACResetService Q.trace Q.keys Q.gst ΔF →
+          Healing.Growing.ACResetService Q.trace Q.keys Q.gst →
           FaultyFail Q.trace Q.keys b → CertsAgree Q.trace Q.keys b →
           Compose.Growing.CommitteeBoundsFrom Q.trace Q.keys (voteK S Q.run.2) r b →
           Compose.Growing.SeededInvariant Q.trace Q.keys Q.gst r (r + Q.params.k - 1) t₁ b := by
-  obtain ⟨r, σ, ΔF, hΔF, hseed, t₀, ht₀T, hdt₀, hlate, hcov⟩ :=
+  obtain ⟨r, σ, hseed, t₀, ht₀T, hdt₀, hlate, hcov⟩ :=
     handover_seed_cover_at S A V Q h0 hb hp fun _ _ hpT hT hd hTb =>
       healthy_query_cover_at Q hpT hT hd hTb
-  obtain ⟨a, _, hpr, -⟩ := hseed.reset
+  obtain ⟨a, hpr, -⟩ := hseed.reset
   have hΔ := Q.params.toParams.hΔ
-  refine ⟨r, σ, ΔF, hΔF, hseed, max t₀ (Q.params.ts (r + Q.params.k : Nat)),
+  refine ⟨r, σ, hseed, max t₀ (Q.params.ts (r + Q.params.k : Nat)),
     max_le ht₀T (hdt₀.trans ht₀T),
     le_max_right _ _, ?_, fun b hTb hsvc hfail hagree hKB =>
       Compose.Growing.seeded_invariant_of_cover_at

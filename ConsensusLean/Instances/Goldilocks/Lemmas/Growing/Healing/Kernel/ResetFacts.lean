@@ -25,14 +25,13 @@ open AC (ACParams Payload Vote)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- Step 6 finite result induction, consumed by the latest-votes wrapper.
 The explicit domain and stored-lock inputs are unchanged from the static boundary. -/
 theorem ResetPremisesUpTo.late_result_prefix_votes_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r s : Nat}
     (hx : x ∈ H (tr.time r))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
@@ -55,8 +54,8 @@ theorem ResetPremisesUpTo.late_result_prefix_votes_before_at
 
 /-- The healed-frontier arm of the finite result-prefix boundary. -/
 theorem ResetPremisesUpTo.late_result_prefix_votes_of_healed_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (_hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (_hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {rL rO s : Nat} {B C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hC : Compose.Growing.HealedOrigin tr H g rL rO C s b)
     (hBC : Anc (tr.HonestBlocksAt H) B C)
@@ -70,8 +69,8 @@ theorem ResetPremisesUpTo.late_result_prefix_votes_of_healed_at
 The origin write need not precede the cast; its writer's honesty is carried by HighOrigin. Inside
 the deep quarantine by the domain induction; under the high-source cover by S2. -/
 theorem ResetPremisesUpTo.high_origin_votes_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) :
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) :
     ∀ k, tr.time k ≤ b → ∀ x i j B, HighOrigin tr H g x i j B → tr.time i ≤ b →
       ∀ y ell e, y ∈ H (tr.time k) → AC.CastAt tr.projAC y k ell e → j < e.msg.slot →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
@@ -88,8 +87,8 @@ theorem ResetPremisesUpTo.high_origin_votes_before_at
 
 /-- R1: high origins within the horizon are comparable, with each writer honest at its write. -/
 theorem ResetPremisesUpTo.origins_compatible_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x z : Fin sp.n} {i j r l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B) (hib : tr.time i ≤ b)
     (hO : HighOrigin tr H g z r l O) (hrb : tr.time r ≤ b) :
@@ -103,8 +102,8 @@ theorem ResetPremisesUpTo.origins_compatible_at
 /-- Finite domain reduction for a cast of a node honest at it, inside the deep quarantine
 (`hpre`). -/
 theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y v : Fin sp.n} {i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hcast : AC.CastAt tr.projAC y i ell e) (hib : tr.time i ≤ b)
@@ -122,8 +121,8 @@ theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
 
 /-- An actual bounded supporter compares its target with an older bounded high origin. -/
 theorem ResetPremisesUpTo.target_compatible_older_origin_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x z : Fin sp.n} {r m q l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}
     {e : AC.Em sp (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x r m O) (hrb : tr.time r ≤ b)
@@ -141,8 +140,8 @@ theorem ResetPremisesUpTo.target_compatible_older_origin_at
 
 /-- Prior honest head support compares a target with a later bounded controlling origin. -/
 theorem ResetPremisesUpTo.target_compatible_later_origin_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r m i l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x r m O) (hri : r < i) (hrb : tr.time r ≤ b) (hlm : l < m)
     (hsupport : ∀ z q e, q < i → Compose.Growing.HVoteAt tr H z q e →

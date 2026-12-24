@@ -34,9 +34,9 @@ timeout budget. With the finite reset premises, the HS premises through `b` (`�
 honest seed proposal `Q` at slot `u > 0` with `drainTime a ≤ t_u` and `ḡ + 4Δ ≤ t_u`, and an honest
 proposal `P₀` at slot `s₀ ≥ u + δt` with `t_{s₀} ≤ b` (`2 ≤ δt`): a holder of `P₀` honest just after
 its proposal cut has `H_z + 2 ≤ σ[P₀].h`. -/
-theorem seed_height_held_delayed_at {g ΔR a b gS ΔF hold : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+theorem seed_height_held_delayed_at {g a b gS ΔF hold : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
     (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)

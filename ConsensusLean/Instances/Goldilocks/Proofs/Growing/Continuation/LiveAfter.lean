@@ -87,12 +87,12 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
   obtain ⟨h0, hb, hp'⟩ := Obligations.Growing.handover_query_at hn hv hx hcap hh hTh hhT
     ((shapeProgress (goldilocks S) V).mono
       le_rfl (hhT.trans hTh) hp)
-  obtain ⟨r', σ, ΔF, hΔF, hseed, t₁, -, hdt₁, hlate, hinv⟩ :=
+  obtain ⟨r', σ, hseed, t₁, -, hdt₁, hlate, hinv⟩ :=
     Obligations.Growing.handover_invariant_at
       (Obligations.Growing.handoverQuery S A V hn hv hx hcap i hh hTh) h0 hb hp'
   have hnc := noCollRun_simTraceAt S rho hn (show rho.ExecutionValid from hv) hx
   -- the reset service through the horizon, from partial synchrony
-  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc hh.sync hΔF
+  have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc hh.sync
   -- the slot counts from `r'` through the horizon, from the sleepy budget from `ready`
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧
@@ -151,7 +151,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
     ⟨⟨E, rho⟩, hn, cap, hcap, i, gst, q, hv,
       hx, hqh, hrq⟩
   have hqb : Q.deadline ≤ rho.horizon := hqh
-  have hsvc' : Healing.Growing.ACResetService Q.trace Q.keys gst ΔF := hsvc
+  have hsvc' : Healing.Growing.ACResetService Q.trace Q.keys gst := hsvc
   have hTQ : T ≤ Q.deadline := by
     change T ≤ q + (K.params.latency cap i : Time) * E.ΔAC
     exact (le_add_of_nonneg_right (by norm_num : (0 : Time) ≤ 1)).trans hTq

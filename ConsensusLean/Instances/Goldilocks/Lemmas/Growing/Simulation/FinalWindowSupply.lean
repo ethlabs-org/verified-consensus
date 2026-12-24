@@ -36,7 +36,7 @@ theorem goldilocks_finalWindowSupply (S : Setup) (A : ContractAssumptions S) {E 
     rfl
   have hhold (i : Fin 4) : (W.block i).proposer ∈ Q.keys
       (Q.trace.time (W.cut i) + E.ΔAC) := by
-    obtain ⟨p, dg, g, d, a, b, -, _, _, hP, _, _⟩ := W.anchorRun_iff.mp hrunW
+    obtain ⟨p, dg, g, a, b, _, _, hP, _, _⟩ := W.anchorRun_iff.mp hrunW
     obtain ⟨hh, _, _, _, _, _, _, _, _, _, hs, hpr, _⟩ := hP i
     rw [htime i, hs, hpr]
     exact hh

@@ -320,7 +320,7 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 
 /-- The viable proposal parent transfers its primed-window witness to its child. -/
 theorem proposal_window_witness
@@ -376,11 +376,11 @@ theorem proposal_window_witness
 /-- Relay or early membership preserves the primed proposal witness at an honest call. -/
 theorem proposal_viable_at_call_with_early_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
-    {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
+    {g b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts u) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g)) (hgu : gbar g ≤ sp.ts u)
     (hphi : sp.ts u + sp.Δ ≤ hi) (hib : hi ≤ b)
@@ -429,11 +429,11 @@ theorem proposal_viable_at_call_with_early_at
 /-- Late calls obtain proposal membership from relay. -/
 theorem proposal_viable_at_call_primed_at'
     {ini : Fin sp.n → (goldilocksNode sp).State}
-    {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
+    {g b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts u) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g)) (hgu : gbar g ≤ sp.ts u)
     (hphi : sp.ts u + sp.Δ ≤ hi) (hib : hi ≤ b)
@@ -450,11 +450,11 @@ theorem proposal_viable_at_call_primed_at'
 /-- An honest cast retains the proposal in its voter-domain viable tree. -/
 theorem proposal_viable_at_cast_primed_at'
     {ini : Fin sp.n → (goldilocksNode sp).State}
-    {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
+    {g b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)

@@ -41,11 +41,11 @@ section Trace
 variable {sp : AC.ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {g b : Time}
-  {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+  {cm : Time → Finset (Fin sp.n)}
 
 /-- After the drain, the latest view is a natural label beyond the reset, and its voting time is
 no later than the read. -/
-private theorem healthy_read_label_at (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem healthy_read_label_at (D : RepairSchedule tr H proposer dg g b cm)
     (ac : AC.ACState sp.n) (frame : AC.Frm sp.n (List (FG.Att sp.n)))
     {t : Time} (ht0 : 0 ≤ t) (ht : Healing.drainTime sp D.resetTime ≤ t) :
     ∃ L : Nat, (L : Int) = (AC.latestView sp ac frame t).2 ∧
@@ -77,7 +77,7 @@ the reader's updates of labels past the join due by its read time made before it
 read is its effective record, from the live candidates, the live chain and the mature-or-anchor
 source through `read_eq_record_of_current_votes_at`. -/
 theorem current_record_read_of_context_at
-    (D : RepairSchedule tr H proposer dg g b cm βK)
+    (D : RepairSchedule tr H proposer dg g b cm)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     (hupd : ∀ u : Nat, sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u →
       sp.ts u + 6 * sp.Δ ≤ t → sp.ts u + 6 * sp.Δ < tr.time n →
@@ -119,7 +119,7 @@ awake over its catch-up window `[t − c − 1, t]` (`c + 1 ≥ 8Δ`), at or aft
 update, whose read cut is after the update: the latest view is a label after the reset voted on
 by `t`, the reader is awake and joined at `t`, the reset's windows serve the prefix through `t`,
 and the latest label's committee fault bound is charged at `t`. -/
-theorem repair_read_context_at (D : RepairSchedule tr H proposer dg g b cm βK)
+theorem repair_read_context_at (D : RepairSchedule tr H proposer dg g b cm)
     (O : RepairOpening D) {y : Fin sp.n} {n : Nat} {t c : Time}
     (hrp : Regimes.ReadPoint tr n t) (ht0 : 0 ≤ t) (htb : t ≤ b) (hy : y ∈ H t)
     (hc : 8 * sp.Δ ≤ c + 1) (hawake : ∀ u, max 0 (t - c - 1) ≤ u → u ≤ t → tr.awake y u)

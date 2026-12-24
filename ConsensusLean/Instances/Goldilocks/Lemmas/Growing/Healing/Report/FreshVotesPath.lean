@@ -23,17 +23,15 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {ini : Fin sp.n → (goldilocksNode sp).State}
-variable {hold : Time}
 
 section Path
 
-variable
-  {g ΔF b : Time} {s₀ s M : Nat} {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
+variable {g b : Time} {s₀ s M : Nat} {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
   (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
   {K : AC.CommitteeDict sp.n}
   (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
     (AC.committeeStart sp.genesisRoot K))
-  (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+  (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
   (hf : CertsAgree tr H b)
   (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
   (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
@@ -193,13 +191,13 @@ private theorem vote_head_eq_of_path
 end Path
 
 /-- A deeper anchor already lies on the proposal path; a shallower one uses a prefix supplier. -/
-theorem vote_head_eq_of_start_prefix_at {g ΔF b : Time} {s₀ s M : Nat}
+theorem vote_head_eq_of_start_prefix_at {g b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)

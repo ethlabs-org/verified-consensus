@@ -28,12 +28,11 @@ open AC (ACParams Payload Vote)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- A member written before the reader has a same-label supporter before that reader. -/
-private theorem member_supporter_before {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+private theorem member_supporter_before {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {s k : Nat}
     (hcut : cutZ sp.toParams g ≤ sp.ts s) (hC : HealedMemberBefore tr H g a b C s k) :
     ∃ z q e, q < k ∧ z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧
@@ -62,8 +61,8 @@ private theorem member_supporter_before {cm : Time → Finset (Fin sp.n)} {βK :
       B, hB, hBr, hCO.trans hOB⟩
 
 /-- The reset, and so the reset cut, is by the slot `u` when its drain ends by `t_{u+1}`. -/
-private theorem reset_le_ts {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {u : Nat}
+private theorem reset_le_ts {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {u : Nat}
     (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) : a ≤ sp.ts u := by
   have hz := hp.cutZ_lt_reset_at
   by_contra! h
@@ -77,9 +76,9 @@ private theorem reset_le_ts {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 section Unanimous
 
-variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {u : Nat}
+variable {cm : Time → Finset (Fin sp.n)} {u : Nat}
   {P : AC.Blk sp.n (List (FG.Att sp.n))} {T : Time}
-  (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) (hP : P ∈ tr.HonestBlocksAt H)
+  (hp : ResetPremisesUpTo tr H proposer dg g a b cm) (hP : P ∈ tr.HonestBlocksAt H)
   (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
     e.msg.slot = u → e.msg.head = P.root)
   (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u) (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
@@ -206,10 +205,7 @@ private theorem votes_extend (hslot : P.slot = u) (hu : 0 < u) {y : Fin sp.n} {j
   have hmT : sp.ts (m + 1 : Nat) ≤ T := (hs ▸ lo hy hv).trans hjT
   have hgm := hgu.trans (Compose.ts_le_ts hum)
   have hRm := hR.trans (Compose.ts_le_ts (Nat.succ_le_succ hum))
-  have hS := hp.sync
-  exact extend_next_votes_core_at hp.run hp.noColl (b := T)
-    ⟨hS.deltaF, hS.message, hS.block, hS.relay, fun x i att hx hsg hxh y j hy hj hjT =>
-      hS.signedRow x i att hx hsg hxh y j hy hj (hjT.trans hTb), hS.hold_le⟩
+  exact extend_next_votes_core_at hp.run hp.noColl (b := T) hp.sync
     hp.catchUp (fun y j e hy hv hjT hs => ih m (by omega) hy hv hjT hs hum)
     (by linarith) hp.committeeFacts.hP
     (hp.committeeFacts.committeeTAt hp.run hp.noColl) hp.committeeFacts.hsize
@@ -290,8 +286,8 @@ honest at it, through slot `N + 2`, unless a node honest at its report and at `c
 strictly higher descendant of `P` by the call: the fast lock of slot `max u (slot(t) − 2)`
 (`fast_lock_renewal`) is live and within the two-slot window of `toFGCandidates` at the
 call, on a block of the full viable tree. -/
-theorem toFG_candidate_post_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem toFG_candidate_post_at {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {u N : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
     (hslot : P.slot = u) (hu : 0 < u) (hPg : P.root ≠ sp.genesisRoot)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
