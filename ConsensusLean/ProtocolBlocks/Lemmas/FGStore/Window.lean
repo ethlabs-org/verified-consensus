@@ -3,6 +3,7 @@ public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 
 public section
 
@@ -341,27 +342,9 @@ theorem entry_facts (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
 /-- Two honest nodes that hold a block give it the same state. -/
 theorem σ_eq_of_held (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n} (hy : y ∈ H) (hz : z ∈ H)
     {i j : Nat} {B : NodeBlock P ACP} (hBy : B ∈ (tr.store y i).tree)
-    (hBz : B ∈ (tr.store z j).tree) : (tr.store y i).σ B.root = (tr.store z j).σ B.root := by
-  have hgz := (accepted_tree P ACP acp₀ _ (store_reachable hr hz j)).2.2.2
-  have hg := (accepted_tree P ACP acp₀ _ (store_reachable hr hy i)).2.2.2 B hBy
-  clear hBy
-  induction hg with
-  | refl =>
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, σ_genesis hr hy,
-      σ_genesis hr hz]
-  | @tail W' W _ hpar ih =>
-    obtain ⟨h1, h2, hp⟩ := hpar
-    -- The parent is held at `z` too: roots are injective on `U`.
-    have hW'z : W' ∈ (tr.store z j).tree := by
-      rcases Relation.ReflTransGen.cases_tail (hgz W hBz) with he | ⟨Z, -, hZ, -, hZp⟩
-      · rw [he] at hp
-        cases hp
-      · obtain rfl : Z = W' := hr.coherent.1 (hr.tree_subset z hz j hZ)
-          (hr.tree_subset y hy i h1) (Option.some.inj (hZp.symm.trans hp))
-        exact hZ
-    have e := step_σ hr hy h2 hp
-    rw [ih hW'z, step_σ hr hz hBz hp] at e
-    exact (Option.some.inj e).symm
+    (hBz : B ∈ (tr.store z j).tree) : (tr.store y i).σ B.root = (tr.store z j).σ B.root :=
+  ProtocolBlocks.σ_eq_of_mem (store_reachable hr hy i) (store_reachable hr hz j) hr.coherent.1
+    (hr.tree_subset y hy i) (hr.tree_subset z hz j) hBy hBz
 
 /-- **Theorem A's core.** A good window's serving block justifies the entry on its chain, at a
 block `X ⪯ B*` before which the height is not left; `X` enters the next height as its own entry
