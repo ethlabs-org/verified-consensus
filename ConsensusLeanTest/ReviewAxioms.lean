@@ -6,8 +6,7 @@ public meta import ConsensusLeanTest.ReviewGuard
 
 /-! # Review pins
 
-Pinned by the build, pattern of verified-consensus `scripts/ReviewAxioms.lean` (compiled instead of
-parsed):
+Pinned by the build:
 * each review statement of `ConsensusLean/Milestones/Review.lean` is *the* type of its source
   theorem: a `run_meta` (`Consensus.ReviewGuard.check`, shared with the negative fixtures) throws
   unless the statement's body is alpha-equal (`Expr` `==`) to the theorem's type with the same
