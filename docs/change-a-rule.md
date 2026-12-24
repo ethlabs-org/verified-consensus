@@ -126,6 +126,27 @@ found a counterexample to an old lemma, keep it as a test.
   of the library. It usually also needs the witness build, on a machine with more memory:
   [`checks.md`](checks.md#witness-library) has a command that tells you.
 
+## Keep the next rule change local
+
+A rule change is expensive when hundreds of lemmas repeat something they do not use. In three expensive past changes,
+about 70 to 85 percent of the edited statements only passed on a parameter or a premise. When you write or repair a lemma:
+
+- **Ask only for what the proof uses.** The premises about a reset (`Healing.Growing.ResetPremisesUpTo`) used to ask for
+  the delivery of finality votes, with its delay and release hold. Their lemmas used only the delivery of blocks and of
+  the available chain's messages (`ACResetService`), so now the premises ask for that. Changing the release hold in the
+  healing premises now edits 12 files; it used to edit 164.
+- **Let a record carry what belongs to it.** The slot committees of a reset run used to be a parameter of every lemma
+  about it. Now the record says that they exist, and a lemma that needs them reads `hp.K`. Changing which committees
+  these premises count edits 5 files instead of 148. Do this only if no lemma must know that two records have the same
+  committees, and leave a parameter in the statement if most conclusions mention it.
+
+**This does not make every change cheap.** Each count covers one parameter in one set of premises, not a whole past
+change. A new parameter for when a message or block must arrive would still pass through 358 declarations in 176 files,
+because they all take the service that contains it. And a lemma about the rule itself has to change with the rule.
+
+To find candidates, look for a parameter that a premise names and that neither the rest of the statement nor the proof
+mentions.
+
 ## If the proofs about changing validator sets break
 
 Those proofs use the fixed-set ones, so a change can break them although your rule has nothing to do with them. Repair
