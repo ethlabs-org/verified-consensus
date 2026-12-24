@@ -58,7 +58,7 @@ abbrev WrittenAnyHeld (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) : Lock �
 label. -/
 private theorem retained_of_olderWriter {g z : Time} {σ n j : Nat}
     (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
+    (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
     (hgσ' : g ≤ slotStart r σ) {l old : Lock} (hl : WrittenAny r σ z l n) {x : Node}
     (hxl : RunExtends r x l.target) {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a j)
     (hjz : evtTime r j ≤ z) (hla : l.slot < a.slot) (hold : old.slot + 1 = a.slot)
@@ -76,7 +76,7 @@ private theorem retained_of_olderWriter {g z : Time} {σ n j : Nat}
       by omega, emittedAt_lt_length hv ha, hjz⟩
   rcases Nat.lt_or_eq_of_le (show l.slot ≤ old.slot by omega) with hs | hs
   · obtain ⟨-, b, k, -, hb, hbs, hExt, -, -⟩ :=
-      writtenAny_counted hv hnc hn hzH hh.healthy hCH hσ1 hgσ hw'
+      writtenAny_counted hv hnc hn hzH hh.healthy hσ1 hgσ hw'
     have hkj : k < j := by
       by_contra! h
       exact (emittedAt_time_lt hv hb ha (by omega)).not_ge
@@ -89,7 +89,8 @@ private theorem retained_of_olderWriter {g z : Time} {σ n j : Nat}
       unfold slotStart
       linarith only [ht, hjz, r.1.ΔAC_pos]
     rcases nodesComparable_iff.mp
-        (writtenAny_sameSlot_nodes hv hnc hn hzH hCH hgσ' l n old (j + 1) hl hw' hs hsz) with h | h
+        (writtenAny_sameSlot_nodes hv hnc hn hzH (hh.healthy.committeeHalf hv (r.2.key a.signer)
+        hgσ') hgσ' l n old (j + 1) hl hw' hs hsz) with h | h
     · exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hxl h))
     · exact nodesComparable_of_common hv hnc hxl h
 
@@ -210,12 +211,12 @@ theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
   obtain ⟨-, -, hslot, -, -, hRoot, hWI, -⟩ := castState_iff.mp hA
   obtain ⟨B, hB, hBr⟩ := root_of_extends ⟨q.frame.F, cast_frame_F_mem r hv hq hqa, rfl⟩ hF
   obtain ⟨P, hP, hPr⟩ :=
-    (writtenAny_counted hv hnc hn hzH hh.healthy hCH (by omega) hgσ1 hl).1
+    (writtenAny_counted hv hnc hn hzH hh.healthy (by omega) hgσ1 hl).1
   refine walk_anchor_comparable_of_clipping hWI hRoot hd hF ?_ ?_
   · -- older labels: clipping
     intro old hold hOld
     rcases Nat.lt_or_ge (l.slot + 1) a.slot with hs | hs
-    · exact later_unlock_comparable hh hn hzH hCH hgσ hσl ha hjz hs hq hqa hqh hA hP
+    · exact later_unlock_comparable hh hn hzH hgσ hσl ha hjz hs hq hqa hqh hA hP
         (hPr.trans hxr.symm) hB (hBr.trans (hPr.trans hxr.symm).symm) hF
         (fun c i hi hc hcs => ⟨(ballotAbove_of_runExtends hv hnc hc (hcarry c i hi hc hcs)).2,
           hcarry c i hi hc hcs⟩) old hold hOld
@@ -228,7 +229,7 @@ theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
       obtain ⟨⟨v, k, p, y, hW, -, hFW⟩, -, hnl, hnz⟩ := hl
       have hpl := runExtends_in_cast hv hnc hq hqa hj hHon hxl ⟨B, hB, hBr⟩
         ⟨B, hB, hBr.trans hxr⟩
-      have h := writtenFast_first_unlock_comparable hh hn hzH hCH hgσ
+      have h := writtenFast_first_unlock_comparable hh hn hzH hgσ
         ⟨⟨v, k, p, y, hW, hFW⟩, hfast, hσl, hnl, hnz⟩ ha hjz has hq hqa hqh hA
         hP hPr hB (hBr.trans (hxr.trans hPr.symm)) (hF.trans hpl) old hold hOld
       exact h.elim (fun h => comparable_of_extends hRoot (Or.inl h) hpl)
@@ -240,7 +241,7 @@ theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
       rcases castLockOrigins_iff.mp hOrigins old hold with ⟨b, i, hi, hb, hbs, hExt⟩ |
         ⟨hs, i, p, y, hw, hgap, hfast, -⟩
       · exact nodesComparable_of_common hv hnc (hcarry b i hi hb (by omega)) hExt
-      · exact retained_of_olderWriter hh hn hzH hCH (by omega) hgσ1 hgσ hl hxl
+      · exact retained_of_olderWriter hh hn hzH (by omega) hgσ1 hgσ hl hxl
           ha hjz hla (by omega) hw hgap hfast hcarry
     exact ((nodesComparable_iff.mp hc).imp
       (fun h => runExtends_in_cast hv hnc hq hqa hj hHon h ⟨B, hB, hBr⟩ hOldRoot)

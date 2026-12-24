@@ -111,7 +111,6 @@ of its slot before its HEAD deadline (`writeBlock_lineTargets`, `earlyAttestLock
 private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {v : V} {a : Nat} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (haz : evtTime r a ≤ z)
@@ -132,7 +131,7 @@ private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     rw [hts, hΔ] at hdl
     rw [he, hCs]
     exact hdl
-  exact writeBlock_lineTargets hv hnc hD hF hK hVoted (by omega) haz
+  exact writeBlock_lineTargets hv hnc hD hK hVoted (by omega) haz
     (earlyAttestLocksOld_of_slotStart hv (slotStartAttestLocks_of_valid hv hnc) hCb (by omega) hkt)
 
 /-- **`WriteDomain` from an honest early-voted block of the slot.** In a drained run, for an honest
@@ -143,7 +142,6 @@ whose frame still holds `x`'s block. (At or after the HEAD deadline `WriteDomain
 theorem writeDomain_of_block (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
@@ -162,7 +160,7 @@ theorem writeDomain_of_block (hv : (epbsSystem ep V).Valid r)
     intro _ _ _ _ _ _ _ _ _ hlt
     exact absurd hlt hdl
   exact writeDomain_of_lineViable hv <| writeLineViable_of_lineTargets hv hnc hD ha hon hxC hCH
-    hCs (block_lineTargets hv hnc hD hF hK ha haz hCs hVoted hCb hdl) hCp
+    hCs (block_lineTargets hv hnc hD hK ha haz hCs hVoted hCb hdl) hCp
     (writeBlock_height hv hnc ha hon hH hxC hCp)
 
 end Consensus.EpbsGoldilocks

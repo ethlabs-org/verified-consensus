@@ -108,7 +108,7 @@ honest seat holds one ballot there. That ballot's target is above `⟨P, PENDING
 `l₀`'s target. -/
 theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {l : Lock} {n : Nat} (hσl : σ ≤ l.slot)
     (hnl : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z)
     {v₀ : V} {j' : Nat} {q' : Tally (Fintype.card V)} {x : Node}
@@ -197,7 +197,7 @@ theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
   -- the committee
   have hcard := Compat.headCommittee_card hv (a.slot - 1)
   have hta := (emittedAt_time hv ha).1
-  have hhalf := committeeHonestHalf_iff.mp hCH (a.slot - 1) (by omega) (by
+  have hhalf := committeeHonestHalf_iff.mp (hD.committeeHalf hv hgσ) (a.slot - 1) (by omega) (by
     have h1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega
     rw [h1]; linarith)
   have hO₀ : (optimisticSupporters q₀ x₀).image Ballot.signer ⊆ r.2.sel (.c1 (a.slot - 1)) := by
@@ -288,13 +288,13 @@ theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
   rw [hPr] at h ⊢
   exact runExtends_trans h hcl
 
-/-- **`FirstTransferLocks` from the carried locks' writers**, under the committee bound from `σ`
+/-- **`FirstTransferLocks` from the carried locks' writers**
 in a drained run: each carried lock is fast with a writing read (`WrittenBy`, `FastWriter`). An
 old same-slot lock meets the carried lock's writer (`firstTransfer_sameSlot_common`), so both
 are below a common node; no read of the carried lock's slot happens in the cast event. -/
 theorem firstTransferLocks_of_writers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {Q : Lock → Nat → Prop} (hσ : ∀ l n, Q l n → σ ≤ l.slot)
     (hQn : ∀ l n, Q l n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
     (hW : ∀ l n, Q l n → l.fast = true ∧
@@ -317,7 +317,7 @@ theorem firstTransferLocks_of_writers (hv : (epbsSystem ep V).Valid r)
     fun hxy => runExtends_of_local hsubH (hsubH (Goldilocks.Store.cache_invariants _ _ _ _
       (AC.nodeChain_iff.mp (Family.nodeChain_atCut r _ (j + 1))).1).1) hxy
   rcases hlocks l' hl' with ⟨l₀, hl₀, hs₀, -, -, hx₀⟩ | ⟨q'', hq'', hqs'', -, ⟨x'', hc'', -⟩, -⟩
-  · obtain ⟨d, hPd, hl₀d⟩ := firstTransfer_sameSlot_common hv hnc hD hCH hgσ (hσ l n hl) hnl hnz
+  · obtain ⟨d, hPd, hl₀d⟩ := firstTransfer_sameSlot_common hv hnc hD hgσ (hσ l n hl) hnl hnz
       hWr hFW hlfast hP hPr ha hjz hls hq hqa hqh hl₀ (hs₀.trans hsl')
     exact nodesComparable_of_common hv hnc hPd (runExtends_trans (toRun hx₀) hl₀d)
   · -- a read of the carried lock's slot is not in the cast event
@@ -341,17 +341,16 @@ theorem firstTransferLocks_of_writers (hv : (epbsSystem ep V).Valid r)
       linarith
 
 /-- **`FirstTransferLocks` for the high joint locks held by `z`** in a drained run, with
-`σ = slot(g) + 3` and the committee bound from `σ` (`firstTransferLocks_of_writers` with
+`σ = slot(g) + 3` (`firstTransferLocks_of_writers` with
 `jointLock_writer_fast`). -/
 theorem firstTransferLocks_high (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
+    (hD : DrainedFrom r g rh aR u z) :
     FirstTransferLocks r z (fun l n =>
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  refine firstTransferLocks_of_writers hv hnc hD hF (g_le_floor g _ (by linarith))
+  refine firstTransferLocks_of_writers hv hnc hD (g_le_floor g _ (by linarith))
     (fun _ _ h => jointLock_slot_ge (highLock_iff.mp h.1).1) (fun _ _ h => h.2)
     (fun l n h => ?_)
   have hJ := (highLock_iff.mp h.1).1
@@ -371,7 +370,7 @@ theorem jointCarryStep_of_rowSources (hv : (epbsSystem ep V).Valid r)
         (fun l n => HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
           n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)) :
     JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh :=
-  jointCarryStep_of_rows hv hnc hRows fun _ _ _ hD hF => firstTransferLocks_high hv hnc hD hF
+  jointCarryStep_of_rows hv hnc hRows fun _ _ _ hD _ => firstTransferLocks_high hv hnc hD
 
 end Consensus.EpbsGoldilocks
 

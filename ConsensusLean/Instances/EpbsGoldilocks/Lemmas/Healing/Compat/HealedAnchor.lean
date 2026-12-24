@@ -25,9 +25,9 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 post-base confirmation supplier, this takes a slot bound so that a live pre-base lock can use it. -/
 private theorem anchor_writer_supporter (hv : (epbsSystem ep V).Valid r)
     {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r (u - ep.k)) {l : Lock} {n i : Nat} {v : V}
+    {l : Lock} {n i : Nat} {v : V}
     {q : Tally (Fintype.card V)} {x : Node} (hw : WrittenBy r l n v i q x)
-    (hiZ : evtTime r i ≤ z) (hσ : u - ep.k ≤ l.slot) (hm : 1 ≤ l.slot)
+    (hiZ : evtTime r i ≤ z) (hm : 1 ≤ l.slot)
     (hg : g ≤ 4 * r.1.ΔAC * (l.slot - 1 : Nat)) :
     ∃ a k, k ≤ i ∧ EmittedAt r a k ∧ a.slot = l.slot ∧ RunExtends r l.target a.target := by
   obtain ⟨-, hi, hon, hq, hqs, -, hconf, hpath⟩ := writtenBy_iff.mp hw
@@ -37,7 +37,8 @@ private theorem anchor_writer_supporter (hv : (epbsSystem ep V).Valid r)
     exact ⟨a, k, hki, ha, has, runExtends_trans hpath (runExtends_of_tally hv hi hon hq hxa)⟩
   · have hz := hiZ.trans hD.le_horizon
     have ht := ((tallyRead_timing hv hi hq).2 hk).1
-    have hhalf := committeeHonestHalf_iff.mp hF q.slot (hqs.symm ▸ hσ) (ht.trans hz)
+    have hhalf := committeeHonestHalf_iff.mp (hD.committeeHalf hv hg) q.slot (by omega)
+      (ht.trans hz)
     obtain ⟨hQ, hSup⟩ := optimistic_quorum hk hconf
     obtain ⟨a, k, hki, ha, has, hxa, -, -⟩ :=
       optimistic_supporter_emitted hv hi hon hq hk hz hhalf hQ hSup
@@ -100,14 +101,10 @@ private theorem anchor_lock_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     by_cases hKm : K.slot ≤ m
     · exact Or.inl ⟨K, k, hSrc, hKm, hlK⟩
     · have hS := resetSources_iff.mp hSrc
-      have hF2 := committeeHonestHalf_of_healthy_gst hv hD.healthy
-        ((g_lt_slot_start g _ h4).le.trans
-          (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) h4.le))
       obtain ⟨-, c, i, hik, hc, hcs, hKc, -⟩ :=
-        boundedHighSource_counted hv hnc hD hF2 hS.1 hS.2.1 hS.2.2
+        boundedHighSource_counted hv hnc hD hS.1 hS.2.1 hS.2.2
       exact Or.inr ⟨c, i, hik.trans_le hkj, hc, hcs ▸ (by omega), runExtends_trans hlK hKc⟩
-  · have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
-    obtain ⟨S, n, hS, hnb, hnz, hsR, -⟩ := highSeed_of_drained_held hv hnc hD hF3
+  · obtain ⟨S, n, hS, hnb, hnz, hsR, -⟩ := highSeed_of_drained_held hv hnc hD
     have hd : drainTime ep r aR ≤ u := hD.drain
     unfold drainTime at hd
     have hSK : S.slot < K.slot := by omega
@@ -117,7 +114,7 @@ private theorem anchor_lock_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     have hg : g ≤ 4 * r.1.ΔAC * (K.slot - 1 : Nat) := (g_lt_slot_start g _ h4).le.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast (show
         (g / (4 * r.1.ΔAC)).toNat + 1 ≤ K.slot - 1 by omega)) h4.le)
-    obtain ⟨c, e, hei, hc, hcs, hKc⟩ := anchor_writer_supporter hv hD hF hw hiZ (by omega)
+    obtain ⟨c, e, hei, hc, hcs, hKc⟩ := anchor_writer_supporter hv hD hw hiZ
       (by omega) hg
     have hS' := hS.resetSource hnb hnz
     have heZ := (cutTime_le hv (Nat.succ_le_succ hei) (writtenBy_iff.mp hw).2.1).trans hiZ

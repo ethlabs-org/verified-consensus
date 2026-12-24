@@ -271,7 +271,7 @@ theorem heldStatusLine_of_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   set σ := (g / (4 * r.1.ΔAC)).toNat + 3
   have hgσ : g ≤ 4 * r.1.ΔAC * σ := g_le_floor g _ (by positivity)
   have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
-  have hBA' := highCarry_at hv hnc hD hF (by omega) le_rfl
+  have hBA' := highCarry_at hv hnc hD (by omega) le_rfl
   have hCnt := refinedCountedBefore_of_run_horizon hv hF
   have hxe : l.target = ⟨P.root, l.target.status⟩ := by
     cases hlt : l.target; rw [hlt] at hPr; simp only [Node.mk.injEq, and_true]; exact hPr.symm
@@ -354,7 +354,7 @@ theorem heldStatusLine_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hnet := hD.reset.net
   refine heldStatusLine_of_source hv hnc hD hP hPr
     ⟨c, jc, hc, (hmono (jc + 1) n (by omega) hn).trans hnz, hcs, hext⟩
-    (highCarry_at hv hnc hD hF (by omega) le_rfl l n hl hn hnz)
+    (highCarry_at hv hnc hD (by omega) le_rfl l n hl hn hnz)
     (fun l' n' hl' _ _ heq => jointLocks_sameSlot hv hnc (regularRelayed_of_netService hv hnet)
       (optimisticRelayed_of_netService hv hnet) hF (honestEmitsOnce_of_run hv) hgσ l n l' n'
       (highLock_iff.mp hl).1 (highLock_iff.mp hl').1 heq.symm hsz)
@@ -443,13 +443,10 @@ theorem lockCarry_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     ∀ a j, EmittedAt r a j → C.slot - 1 ≤ a.slot →
       r.2.cutTime (j + 1) ≤ 4 * r.1.ΔAC * C.slot → RunExtends r l.target a.target := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hgσ : g ≤ 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) :=
-    g_le_floor g _ (by positivity)
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
   exact lockCarry_of_statusCarry hv hnc
     (statusCarry_all (statusCarryStep_of_drained_resetHigh hv hnc hD))
     (n := n) ⟨(hl.mono (by omega)).highSource, hn, hnz⟩
-    (highCarry_at hv hnc hD hF (by omega) le_rfl l n hl hn hnz) h2 hCz
+    (highCarry_at hv hnc hD (by omega) le_rfl l n hl hn hnz) h2 hCz
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **A high joint lock's target refines an honest proposal two or more slots later** (no
@@ -546,8 +543,7 @@ theorem runExtends_proposal_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonemp
   have hPin : P ∈ (Reads.atCut r y i).node.fg.tree := anc_mem_left hPst hY₀
   have hFP' := reachable_anc_of_honest_anc hinj hr hsub hFP hPin
   -- `P`'s slot is at most `l`'s: below the target block of `l`'s counted ballot
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
-    (g_le_floor g (4 * r.1.ΔAC) (by positivity))
+  have hF3 := hD.committeeHalf_add hv (m := 2)
   obtain ⟨-, c, jc, -, hc, hcs, hext, -, -⟩ :=
     refinedCountedBefore_of_run_horizon hv hF3 l n (highLock_iff.mp hl).1
   obtain ⟨Tc, hTc, hTcr, hPTc⟩ := anc_of_runExtends hv hnc hPH hPr hext
@@ -714,7 +710,7 @@ private theorem seatCast_above_lock (hv : (epbsSystem ep V).Valid r) [Nonempty V
   · -- a horizon-honest seat of slot `s` and its cast
     obtain ⟨a, ja, ha, has, hah, hjz⟩ := prevSlot_seat_cast hv hD hC hs hz
     obtain ⟨R, hR', hRr, Tc, hTc, hTcr, hRTc⟩ := ballotAbove_iff.mp
-      (highCarry_at hv hnc hD hF3 (by omega) le_rfl l n hl hn hnz a ja ha
+      (highCarry_at hv hnc hD (by omega) le_rfl l n hl hn hnz a ja ha
         (by linarith) (has ▸ hlt))
     obtain rfl : R = L := hcoh.1 (hsubH hR') hL (hRr.trans hLr.symm)
     exact ⟨a, ja, ha, hah, has, Tc, hTc, hTcr, hRTc.mono hsubH⟩
@@ -797,9 +793,7 @@ theorem seatTarget_above_F (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     exact ⟨l, j' + 1, hl, by omega, (hmono (j' + 1) i (by omega) hil.le).trans hiz, by omega,
       L, hL, hLr, hFJ.trans hTL⟩
   · -- a low justification: `F` is below every high block (G1.2), so below the seed lock's block
-    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
-      (g_le_floor g (4 * r.1.ΔAC) (by positivity))
-    obtain ⟨l, n, hl, hn', hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hF3
+    obtain ⟨l, n, hl, hn', hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD
     obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hFX := hlow x i' ⟨hi', hx⟩ X hX hXh
     exact ⟨l, n, hl, hn', hnz, by omega, X, hheld x i' hX, hXr,
@@ -843,9 +837,7 @@ theorem seedCarry_at_proposal (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     SeedCarry r rh (C.slot - ep.k) C := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := proposed_evtTime hC
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
-    (g_le_floor g (4 * r.1.ΔAC) (by positivity))
-  obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD hF3
+  obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD
   have hdr : drainTime ep r aR ≤ C.slot := hD.drain
   unfold drainTime at hdr
   have hk2 := ep.two_le_k
@@ -857,7 +849,7 @@ theorem seedCarry_at_proposal (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     have h : r.2.cutTime (ja + 1) < 4 * r.1.ΔAC * C.slot := hjt
     linarith
   have hlt : l.slot < a.slot := by omega
-  have hab := highCarry_at hv hnc hD hF3 (by omega) le_rfl l n hl hn hnz a ja ha hjz hlt
+  have hab := highCarry_at hv hnc hD (by omega) le_rfl l n hl hn hnz a ja ha hjz hlt
   exact runExtends_of_ballotAbove hv hnc hab fun hst =>
     statusCarry_all (statusCarryStep_of_drained_resetHigh hv hnc hD) l n
       ⟨(hl.mono (by omega)).highSource, hn, hnz⟩ hst a ja ha hjz hlt hab

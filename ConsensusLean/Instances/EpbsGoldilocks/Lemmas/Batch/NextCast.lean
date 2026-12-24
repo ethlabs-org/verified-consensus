@@ -71,7 +71,6 @@ above `⟨b, PENDING⟩`. -/
 theorem nextCast_above (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hg : g ≤ 4 * r.1.ΔAC * (b.slot - 1 : Nat))
@@ -111,11 +110,11 @@ theorem nextCast_above (hv : (epbsSystem ep V).Valid r)
   have hcoh := heldBlocks_coherent hv hnc
   have hcut : ∀ B ∈ (Reads.atCut r v (j + 1)).node.fg.tree, B.slot ≤ b.slot + 1 :=
     has ▸ castCut_slot_le hv hq ha
-  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)
   have hbj1 : b ∈ (Reads.atCut r v (j + 1)).node.fg.tree :=
     Family.fg_blocks_mono hv v (Nat.le_succ j) hbj
   -- `b`'s state above the reset height, the honest targets on its line, the finalized tip below it
-  have hHigh := hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z ha₀u hbH ha₀b hbj1
+  have hHigh := hHigh_of_drained hv hnc hD hK ha₀ ha₀z ha₀u hbH ha₀b hbj1
   have hT : HonestTargetsOnLineBefore r (resetCut r g) rh b j :=
     honestTargetsOnLineBefore_of_lines hcoh hA hlines
   have hbF : (Reads.atCut r v (j + 1)).node.fg.Anc (Reads.atCut r v (j + 1)).node.fg.F b :=

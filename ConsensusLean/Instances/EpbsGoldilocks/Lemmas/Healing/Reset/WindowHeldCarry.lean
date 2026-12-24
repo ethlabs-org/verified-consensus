@@ -51,10 +51,10 @@ theorem writtenAnyHeld_carry_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     rw [confAnchorPendingNode_iff]
     rintro L m hL P hP hPr b i he hi hlt - hprior - q hq hqa aq dq hd hF
     exact pendingAnchor_of_writtenAnyHeld hh hnet hb hg hL hP hPr he hi hlt hprior hq hqa hd hF
-  exact runExtends_of_writtenAnyIH hh.clean.1 hh.clean.2 hnet hb hh.healthy hCH hσ1 hgσ hQ
+  exact runExtends_of_writtenAnyIH hh.clean.1 hh.clean.2 hnet hb hh.healthy hσ1 hgσ hQ
     (fgAtCast_of_writtenAny hh.clean.1 hh.clean.2 hW hh.clean
-      hh.healthy.certsAgree hnet hb hh.healthy hCH hσ1 hgσ hlo le_rfl hQ)
-    (confWalkDomainPending_of_writtenAny_warm hh hnet hb hW hCH hσ1 hgσ hlo le_rfl hQ) hAnc
+      hh.healthy.certsAgree hnet hb hh.healthy hσ1 hgσ hlo le_rfl hQ)
+    (confWalkDomainPending_of_writtenAny_warm hh hnet hb hW hσ1 hgσ hlo le_rfl hQ) hAnc
     (statusCarryStepIH_of_writtenAny_warm hh hnet hb hW hg hQ
       (statusAnchorInputIH_writtenAnyHeld hh hnet hb hW hg)) l n hl a j ha hjz hs
 

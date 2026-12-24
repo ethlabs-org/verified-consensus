@@ -63,7 +63,6 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hb : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
@@ -98,7 +97,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
     have : (4 * r.1.ΔAC * u : Time) ≤ 4 * r.1.ΔAC * b.slot :=
       mul_le_mul_of_nonneg_left (by exact_mod_cast hu) (by linarith)
     linarith
-  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)
   -- the high joint locks held before a cut of time at most `T` are on `b`'s line
   have hlines : ∀ K, K ≤ r.2.events.length → (∀ jc < K, evtTime r jc ≤ T) → ∀ l n, n ≤ K →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
@@ -109,7 +108,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
       · change (0 : Time) ≤ T; linarith
       · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
         exact hKc m (by omega)
-    refine rootsComparable_high hv hnc hD hb hF hK hVoted hl (hn.trans hKl) hnz
+    refine rootsComparable_high hv hnc hD hb hK hVoted hl (hn.trans hKl) hnz
       fun c jc hc hcH hjc hcs T' hT' hTr => ?_
     have hsl : c.slot ≤ b.slot + 1 :=
       emittedAt_slot_le hv hc ((hKc jc (lt_of_lt_of_le hjc hn)).trans_lt hTs2)
@@ -129,7 +128,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
   -- `b`'s state above the reset height in every store holding it
   have hHigh : ∀ y K, b ∈ (Reads.atCut r y K).node.fg.tree →
       rh + 1 ≤ ((Reads.atCut r y K).node.fg.σ b.root).h := fun y K hbk =>
-    hHigh_of_drained hv hnc hD hF hK ha₀ (ha₀z.trans (by linarith)) (hu.trans ha₀s.ge) hb ha₀b hbk
+    hHigh_of_drained hv hnc hD hK ha₀ (ha₀z.trans (by linarith)) (hu.trans ha₀s.ge) hb ha₀b hbk
   -- the seed's voter holds `b` after its cast, by `ts s + Δ`
   obtain ⟨q, hq, hem, hqh⟩ := emittedAt_iff.mp ha₀
   obtain ⟨e₀, he₀, he₀t⟩ := cast_event r hv hq hem
@@ -234,7 +233,7 @@ private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
     obtain ⟨C, hC, hCr, hbC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B', ∅⟩) hinj hb hext
     obtain rfl : C = T' := hinj hC hT' (hCr.trans hTr.symm)
     exact Or.inr hbC
-  have hTL := honestTargetsOnLine_of_drained' hv hnc hD hb hF hK hVoted hLine hKl hcutK
+  have hTL := honestTargetsOnLine_of_drained' hv hnc hD hb hK hVoted hLine hKl hcutK
   have hbv := fg_line_viable_step hv hD hb K hKl hTL v hvK b hbK hFbK .refl (hHigh v K hbK)
   obtain ⟨hr, hBound, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v K)
   have hFmem : (Reads.atCut r v K).node.fg.F ∈ (Reads.atCut r v K).node.fg.tree :=
@@ -267,7 +266,6 @@ theorem readFrame_line (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hb : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
@@ -282,7 +280,7 @@ theorem readFrame_line (hv : (epbsSystem ep V).Valid r)
     let Ψ := Goldilocks.Node.frame L.node
     Ψ.F ∈ Ψ.tree ∧ b ∈ Ψ.tree ∧ Extends Ψ ⟨Ψ.F.root, .pending⟩ ⟨b.root, .pending⟩ ∧
       ∀ C ∈ Ψ.tree, Ψ.Anc Ψ.F C → Ψ.Anc C b → C ∈ Ψ.viableTree Ψ.tree :=
-  (readFrame_all hv hnc hD hu hF hK hb hs1 hNext hVoted ha₀ ha₀z ha₀s ha₀b hv6).2.2
+  (readFrame_all hv hnc hD hu hK hb hs1 hNext hVoted ha₀ ha₀z ha₀s ha₀b hv6).2.2
 
 end Consensus.EpbsGoldilocks
 

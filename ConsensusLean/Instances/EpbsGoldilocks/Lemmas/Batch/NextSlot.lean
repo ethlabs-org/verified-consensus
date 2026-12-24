@@ -62,7 +62,6 @@ slot at least `b.slot`, so at most `b.slot + 1` and covered by `NextLineBefore`;
 (`hSeat`), and `b`'s line is voted by `z` (`hVoted`). -/
 theorem linesStep_of_line (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) (hVoted : LineVotedBy r b z)
     (hSeat : ∀ c jc, EmittedAt r c jc → c.signer ∈ r.2.sel (.c1 c.slot))
@@ -75,7 +74,7 @@ theorem linesStep_of_line (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  refine rootsComparable_high hv hnc hD hbH hF hK hVoted hl (hn.trans hjl.le)
+  refine rootsComparable_high hv hnc hD hbH hK hVoted hl (hn.trans hjl.le)
     ((cutTime_le hv hn hjl.le).trans hjz) fun c jc hc hcH hjc hcs T hT hTr => ?_
   have hcj : jc < j := by omega
   have hsl : c.slot ≤ b.slot + 1 :=
@@ -127,7 +126,6 @@ for: every horizon-honest seated ballot of slot `b.slot` names `⟨b, PENDING⟩
 theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)}
     (hCast : ∀ c jc, EmittedAt r c jc → r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
@@ -174,7 +172,7 @@ theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     rw [has] at hhi
     push_cast at hhi
     linarith
-  have hlines := linesStep_of_line hv hnc hD hF hK hbH hVoted hseat hjl hjt
+  have hlines := linesStep_of_line hv hnc hD hK hbH hVoted hseat hjl hjt
     ((cutTime_le hv (Nat.le_succ j) hjl).trans hjz) IH
   have hvj : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime j) := fun hf =>
     hvh (r.2.point.faultyAt_mono
@@ -190,11 +188,11 @@ theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     obtain ⟨e₀, hev₀, het₀⟩ := cast_event r hv hq₀ he₀
     have : r.2.cutTime (j₀ + 1) = q₀.time := by simpa only [Model.Run.cutTime, hev₀] using het₀
     exact this ▸ hh₀
-  have hbh := hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z ha₀u hbH ha₀b hT
+  have hbh := hHigh_of_drained hv hnc hD hK ha₀ ha₀z ha₀u hbH ha₀b hT
   have hslotj : ∀ B ∈ (Reads.atCut r (r.2.key a.signer) j).node.fg.tree, B.slot ≤ b.slot + 1 :=
     fun B hB => has ▸ castCut_slot_le hv hq hem B (Family.fg_blocks_mono hv _ (Nat.le_succ j) hB)
   have hA := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc hD hF)
+    (highSourceFloor_of hv hnc hD)
   have hFb := finalized_anc_candidate_run hv hnc hD hA (emittedAt_lt_length hv ha₀) hx hT hbh
     hjl.le hvj hlines hslotj
   have hg4 : g ≤ 4 * r.1.ΔAC * b.slot := hg.trans
@@ -221,7 +219,7 @@ theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     have := mul_le_mul_of_nonneg_left hle (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
     push_cast at this hz5
     linarith
-  exact nextCast_above hv hnc hD hF hK hbH hs1 hg hbz ha₀ ha₀z ha₀u ha₀b
+  exact nextCast_above hv hnc hD hK hbH hs1 hg hbz ha₀ ha₀z ha₀u ha₀b
     (fun c jc hc hch hcs hcsl => by rw [hCast c jc hc hch hcs hcsl])
     hjl hvh hq hem has hbj hlines hS2
     (fun hbF => nextCast_ready hv hnc hD hbH hg4 ha₀ ha₀s ha₀b hvE hjz hq hem has hFb hbj

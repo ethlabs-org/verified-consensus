@@ -61,12 +61,12 @@ is carried by every later honest ballot cast by `z`. -/
 theorem highCarry_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh) :
     ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       n ≤ r.2.events.length → r.2.cutTime n ≤ z →
       ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z → l.slot < b.slot →
         BallotAbove r l.target.root b := by
+  have hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) := hD.committeeHalf_add hv
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   set σ := (g / (4 * r.1.ΔAC)).toNat + 3
   have hQg : ∀ l n, HighLock r σ rh l n → g ≤ 4 * r.1.ΔAC * l.slot :=
@@ -90,7 +90,6 @@ than `P` (on `P`'s line), and from a later vote for `P`, which carries it, other
 theorem rootsComparable_high (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hVoted : LineVotedBy r P z) {l : Lock} {n : Nat}
     (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
@@ -102,7 +101,8 @@ theorem rootsComparable_high (hv : (epbsSystem ep V).Valid r)
     RootsComparable r l.target.root P.root := by
   have hcoh := heldBlocks_coherent hv hnc
   have hsub := honestBlocks_subset_held (r := r)
-  obtain ⟨c, jc, hjc, hc, hcs, hcl, hcH⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
+  obtain ⟨c, jc, hjc, hc, hcs, hcl, hcH⟩ := countedBallot_joint hv (hD.committeeHalf_add hv)
+    (highLock_iff.mp hl).1
   by_cases hs : P.slot ≤ l.slot
   · obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hcl
     have hcmp := comparable_of_anc_comparable (hcoh.1.mono hsub) hRT
@@ -114,7 +114,7 @@ theorem rootsComparable_high (hv : (epbsSystem ep V).Valid r)
     exact hcmp.imp (fun h => h.mono hsub) (fun h => h.mono hsub)
   · obtain ⟨a, ja, ha, haz, haP, haA⟩ := hVoted
     exact rootsComparable_of_common_ballot hcoh
-      (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a ja ha haz (by omega)) haA
+      (highCarry_of_drained hv hnc hD hK l n hl hn hnz a ja ha haz (by omega)) haA
 
 /-- **Honest attestations above the reset height name blocks on `P`'s line** before every cut no
 later than `z`: each is sourced by a high joint lock held by then (`attSourcedByLock_high`),
@@ -123,15 +123,14 @@ through the horizon, so `P`'s line need only be kept among those seats). -/
 theorem honestTargetsOnLine_of_drained' (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hVoted : LineVotedBy r P z) (hLine : LineKeptByHonest r P z) {k : Nat}
     (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z) :
     HonestTargetsOnLineBefore r (resetCut r g) rh P k := by
   refine honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc)
-    (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
+    (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD))
     fun l n hn hl => ?_
-  refine rootsComparable_high hv hnc hD hP hF hK hVoted hl (hn.trans hk)
+  refine rootsComparable_high hv hnc hD hP hK hVoted hl (hn.trans hk)
     ((cutTime_le hv hn hk).trans hkz) fun c jc hc hcH hjc hcs => ?_
   exact hLine c jc hc hcH ((cutTime_le hv (by omega) (hn.trans hk)).trans
     ((cutTime_le hv hn hk).trans hkz)) hcs
@@ -146,8 +145,7 @@ the start of slot `slot(a) + 1` (`lockSlot_lift`), so its slot is at most `slot(
 `slot(a) < drainTime a ≤ u`. -/
 theorem highSeed_of_drained_held (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
     ∃ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
       n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z ∧
       l.slot ≤ (aR / (4 * r.1.ΔAC)).toNat ∧ l.slot < u := by
@@ -157,7 +155,7 @@ theorem highSeed_of_drained_held (hv : (epbsSystem ep V).Valid r)
     change r.2.cutTime (k + 1) = t'
     simp only [Model.Run.cutTime, he]; rfl
   obtain ⟨pre, post, hds, he, hw, l, hl, hQ, -⟩ :=
-    highLock_of_release hv hnc (highSourceFloor_of hv hnc hD hF) hsend ho hm (by omega)
+    highLock_of_release hv hnc (highSourceFloor_of hv hnc hD) hsend ho hm (by omega)
       fun he => hkt he ▸ hy
   have hta : t = aR := (hkt he).symm.trans hka
   have hjl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1

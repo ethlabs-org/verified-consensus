@@ -45,10 +45,10 @@ private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid
     fun _ h => mem_heldBlocks.mpr ⟨v, n, h⟩
   have hLH := store_subset_honestBlocks hv hj hx hL
   have hdpos : (0 : Time) < 4 * r.1.ΔAC := Int.mul_pos (by decide) r.1.ΔAC_pos
-  have hF := committeeHonestHalf_of_healthy_gst hv hd.healthy (g_le_floor g _ hdpos)
+  have hF := hd.committeeHalf_add hv (m := 2)
   have hg := gstSlot_add_le_of_drained hd
   rw [toNat_max_ediv g _ hdpos] at hg
-  obtain ⟨seed, n, hseed, hn, hnz, hns, -⟩ := highSeed_of_drained_held hv hnc hd hF
+  obtain ⟨seed, n, hseed, hn, hnz, hns, -⟩ := highSeed_of_drained_held hv hnc hd
   obtain ⟨v, m, hm, hvm, S, hS, hSr, hSH⟩ := highAt_iff.mp (highLock_iff.mp hseed).2
   have hSHon := store_subset_honestBlocks hv hm hvm hS
   have hdr := hd.drain
@@ -56,7 +56,7 @@ private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid
   have hk2 := ep.two_le_k
   obtain ⟨c, jc, hjc, hc, hcs, hAbove, -⟩ := countedBallot_joint hv (hF.mono (by omega)) hl
   have hls := jointLock_slot_ge hl
-  have hseedAbove := highCarry_at hv hnc hd hF (by omega) le_rfl seed n hseed hn hnz
+  have hseedAbove := highCarry_at hv hnc hd (by omega) le_rfl seed n hseed hn hnz
     c jc hc ((cutTime_le hv (Nat.succ_le_of_lt hjc) hj).trans hjz) (by omega)
   rcases nodesComparable_iff.mp (nodesComparable_of_common hv hnc
     (runExtends_pending_of_ballotAbove hv hnc hAbove)

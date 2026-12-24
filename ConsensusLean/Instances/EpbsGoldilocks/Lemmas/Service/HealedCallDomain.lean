@@ -59,11 +59,9 @@ private theorem highAtt_line (clean : CleanRun r) [Nonempty V] {g aR z : Time} {
   have hv := clean.1
   have hnc := clean.2
   have hcoh := heldBlocks_coherent hv hnc
-  have hF₃ := committeeHonestHalf_of_healthy_gst hv drained.healthy
-    (g_le_floor g _ (Int.mul_pos (by decide) r.1.ΔAC_pos))
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
     attSourcedByLock_iff.mp (attSourcedByLock_high hv hnc
-      (highSourceFloor_of hv hnc drained hF₃)) j₀ w t o hs ho hw a hm hH
+      (highSourceFloor_of hv hnc drained)) j₀ w t o hs ho hw a hm hH
   have hlz : ResetSources r g rh z l (j₀ + 1) :=
     hl.resetSource (by omega) ((cutTime_le hv hj₀ hk₀).trans hk₀z)
   obtain ⟨P, hP, hPr⟩ := hlz.root hv

@@ -196,8 +196,7 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
         change r.2.cutTime (jr + 1) = 4 * r.1.ΔAC * ((l.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC at htR
         push_cast at htR
         linarith
-      have hF := committeeHonestHalf_of_healthy_gst hv hd.healthy
-        (g_le_floor g _ (by linarith))
+      have hF := hd.committeeHalf_add hv (m := 2)
       have hSupport := slowCarry_sourceSupporter hv hnc hd (by omega) hgL hRead hjrz hLx
       have hBA := ballotAbove_of_slow hv hnc hd hσ hl hm hf
       have hJoint := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
@@ -206,7 +205,7 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
           (hK : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K n') := by
         have hnz := (cutTime_le hv (show n' ≤ i + 1 by omega) (by omega)).trans (hti ▸ hz)
         have hKL := slowCarry_highSource_comparable hv hnc hd.reset.net hRead hLx hgL' hRz
-          hK hn' hF (highCarry_of_drained hv hnc hd hF hJoint K n' hK (by omega) hnz)
+          hK hn' hF (highCarry_of_drained hv hnc hd hJoint K n' hK (by omega) hnz)
           hSupport (fun a ka hka ha hLa => hBA a ka ha
             ((cutTime_le hv (show ka + 1 ≤ i + 1 by omega) (by omega)).trans (hti ▸ hz)) hLa)
         exact hPr.symm ▸ hKL

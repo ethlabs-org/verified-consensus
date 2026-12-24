@@ -82,7 +82,7 @@ theorem confWalkDomainPending_of_writtenAny_warm {g z lo hi : Time} {M σ : Nat}
     {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g z)
     (hzH : z ≤ r.2.horizon) (hW : FrameWindow r lo hi M top J)
-    (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
+    (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
     (hlo : lo ≤ slotStart r σ) (hzhi : z ≤ hi)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) :
     ConfWalkDomainPending r z Q := by
@@ -95,7 +95,7 @@ theorem confWalkDomainPending_of_writtenAny_warm {g z lo hi : Time} {M σ : Nat}
   have hmono : Monotone (slotStart r) := fun _ _ h =>
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by positivity)
   obtain ⟨-, a, i, hin, ha, hal, -, habove, _⟩ :=
-    writtenAny_counted hv hnc hn hzH hh.healthy hCH hσ1 hgσ hl
+    writtenAny_counted hv hnc hn hzH hh.healthy hσ1 hgσ hl
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp habove
   obtain rfl : R = P := (honestBlocks_coherent hh.clean).1 hR hP (hRr.trans hPr.symm)
   obtain ⟨qa, hqa, hqa', hha⟩ := emittedAt_iff.mp ha
@@ -176,7 +176,7 @@ theorem heldSlow_comparable_with_prefloor_castLock {g z : Time} {s₀ n j : Nat}
 clips the older labels in the actual unlock to the source's refined line. -/
 theorem writtenFast_first_unlock_comparable {g z : Time} {σ n j : Nat}
     (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hCH : CommitteeHonestHalf r σ) (hg : g ≤ slotStart r σ)
+    (hg : g ≤ slotStart r σ)
     {l : Lock} (hl : WrittenLock r σ z l n)
     {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a j)
     (hjz : r.2.cutTime (j + 1) ≤ z) (hs : a.slot = l.slot + 1)
@@ -196,7 +196,8 @@ theorem writtenFast_first_unlock_comparable {g z : Time} {σ n j : Nat}
   have hΔ := r.1.ΔAC_pos
   have hgl : g ≤ slotStart r l.slot := hg.trans
     (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hσl) (by positivity))
-  obtain ⟨S, hcount, hS, -⟩ := first_transfer_cover_of_service hv hh.clean.2 hn hzH hCH hg hσl
+  obtain ⟨S, hcount, hS, -⟩ := first_transfer_cover_of_service hv hh.clean.2 hn hzH
+    (hh.healthy.committeeHalf hv (r.2.key a.signer) hg) hg hσl
     hnl hnz hW hFW hf (restarts_le_of_healthy hv hh.healthy hgl v i) hP hPr ha hjz hs
     hq hqa hqh hA hB hBr
   obtain ⟨-, -, -, -, -, hRoot, -, -⟩ := castFrame_facts hv hq hqa
@@ -208,7 +209,7 @@ theorem writtenFast_first_unlock_comparable {g z : Time} {σ n j : Nat}
 unlock cover at the refined target, using only carry to earlier events. -/
 theorem later_unlock_comparable {g z : Time} {σ m j : Nat}
     (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hCH : CommitteeHonestHalf r σ) (hg : g ≤ slotStart r σ) (hm : σ ≤ m)
+    (hg : g ≤ slotStart r σ) (hm : σ ≤ m)
     {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a j)
     (hjz : r.2.cutTime (j + 1) ≤ z) (hs : m + 1 < a.slot)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
@@ -242,7 +243,8 @@ theorem later_unlock_comparable {g z : Time} {σ m j : Nat}
   have hprev : 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC ≤ z := by linarith
   let T := r.2.sel (.c1 (a.slot - 1))
   let H := T.filter fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
-  have hhalf := committeeHonestHalf_iff.mp hCH (a.slot - 1) (by omega)
+  have hhalf := committeeHonestHalf_iff.mp (hh.healthy.committeeHalf hv (r.2.key a.signer) hg)
+    (a.slot - 1) (by omega)
     (show slotStart r (a.slot - 1) ≤ r.2.horizon by unfold slotStart; linarith)
   have hcard : T.card = min (Fintype.card V) ep.headSeats := Compat.headCommittee_card hv _
   have hsplit := Finset.card_filter_add_card_filter_not (s := T)

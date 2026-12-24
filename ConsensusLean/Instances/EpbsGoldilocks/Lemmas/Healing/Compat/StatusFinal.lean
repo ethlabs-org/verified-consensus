@@ -24,7 +24,6 @@ counted ballots are in the warm window. -/
 theorem statusFinalCase_of_resetFast (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     {Q : Lock → Nat → Prop} (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
     (hcmp : ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
       r.2.cutTime (j + 1) ≤ z → L.slot < c.slot → StatusPrior r Q z j →
@@ -34,7 +33,7 @@ theorem statusFinalCase_of_resetFast (hv : (epbsSystem ep V).Valid r)
   rw [statusFinalCase_iff]
   intro L n hL hst c j hc hjz hlt hab hprior q hq hqe
   exact statusFinal_at_cast_of_attSources hv hnc hD.healthy.certsAgree hD.bound
-    (attSourcedByLockBy_resetFast hv hnc hD hF)
+    (attSourcedByLockBy_resetFast hv hnc hD)
     (fun _ _ hl => (highLock_iff.mp hl).2) (hQh L n hL) hc hjz hab
     (hcmp L n hL hst c j hc hjz hlt hprior) hq hqe
 
@@ -43,7 +42,6 @@ fast attestation witnesses enter this comparison, including when the carried sou
 theorem statusFinalCase_of_resetFast_carry (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     {Q : Lock → Nat → Prop} (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
     (hQFast : ∀ l m, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l m →
       m ≤ r.2.events.length → r.2.cutTime m ≤ z → Q l m)
@@ -52,7 +50,7 @@ theorem statusFinalCase_of_resetFast_carry (hv : (epbsSystem ep V).Valid r)
     (hBA : ∀ L n, Q L n → r.2.cutTime n ≤ z → ∀ b j', EmittedAt r b j' →
       r.2.cutTime (j' + 1) ≤ z → L.slot < b.slot → BallotAbove r L.target.root b) :
     StatusFinalCase r Q z := by
-  refine statusFinalCase_of_resetFast hv hnc hD hF hQh ?_
+  refine statusFinalCase_of_resetFast hv hnc hD hQh ?_
   intro L n hL hst c j hc hjz hlt hprior l m hl hm
   have hj := emittedAt_lt_length hv hc
   have hmz := (cutTime_le hv (hm.trans (Nat.le_succ j)) hj).trans hjz

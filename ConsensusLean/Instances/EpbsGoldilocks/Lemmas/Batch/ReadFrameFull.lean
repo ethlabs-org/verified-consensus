@@ -90,7 +90,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hA := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc hD hF)
+    (highSourceFloor_of hv hnc hD)
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by simpa using gst_le_prevSlot_of_drained hD
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot := by positivity
   have hTH : T ≤ r.2.horizon := hRR.2.1
@@ -157,7 +157,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := by
     intro N hN hNT l n hn hl
-    refine rootsComparable_high_next hv hnc hD hbH hF hK
+    refine rootsComparable_high_next hv hnc hD hbH hK
       ⟨c₀, j₀, hc₀, hc₀z', hc₀s.ge, ballotAbove_of_runExtends_honest hv hnc hbH hc₀x⟩ hl
       (hn.trans hN) ((cutTime_le hv hn hN).trans hNT) fun c jc hc hcH hjc hcs T₁ hT₁ hT₁r => ?_
     obtain ⟨R, hR, hRr, T', hT', hT'r, hRT⟩ := ballotAbove_iff.mp

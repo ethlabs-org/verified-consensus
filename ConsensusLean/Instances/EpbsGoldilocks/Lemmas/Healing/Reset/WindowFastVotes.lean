@@ -107,7 +107,7 @@ theorem writtenAny_counted (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
+    {σ : Nat} (hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) {l : Lock} {n : Nat}
     (hl : WrittenAny r σ z l n) :
     (∃ R ∈ HonestBlocks r, R.root = l.target.root) ∧
@@ -122,7 +122,8 @@ theorem writtenAny_counted (hv : (epbsSystem ep V).Valid r)
     obtain ⟨hR, hab⟩ := ballotAbove_of_runExtends hv hnc ha hla
     exact ⟨hR, a, j, by omega, ha, has, hla, hab, hah⟩
   by_cases hf : l.fast = true
-  · exact fastWriter_countedBallot hv hW hFW hf (committeeHonestHalf_iff.mp hCH l.slot hσ
+  · exact fastWriter_countedBallot hv hW hFW hf
+      (committeeHonestHalf_iff.mp (hH.committeeHalf hv v hgσ) l.slot (by omega)
       ((slotStart_le_of_writtenBy hv hW).trans (hkz.trans hzH)))
   have hk : q.kind = .regular :=
     ((Compat.confirms_iff.mp hc).resolve_right fun h => hf (hko h.1)).1
@@ -168,7 +169,7 @@ theorem writtenAny_sameSlot (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
+    {σ : Nat} (hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) : SameSlotComparable r (WrittenAny r σ z) z := by
   refine sameSlotComparable_iff.mpr ?_
   intro l₁ n₁ l₂ n₂ h₁ h₂ hs hsz
@@ -176,9 +177,10 @@ theorem writtenAny_sameSlot (hv : (epbsSystem ep V).Valid r)
     hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show σ - 1 ≤ σ by omega))
       (by have := r.1.ΔAC_pos; positivity))
   exact rootsComparable_of_nodesComparable hv hnc
-    (writtenAny_counted hv hnc hnet hzH hH hCH hσ1 hgσ h₁).1
-    (writtenAny_counted hv hnc hnet hzH hH hCH hσ1 hgσ h₂).1
-    (writtenAny_sameSlot_nodes hv hnc hnet hzH hCH hgσ' l₁ n₁ l₂ n₂ h₁ h₂ hs hsz)
+    (writtenAny_counted hv hnc hnet hzH hH hσ1 hgσ h₁).1
+    (writtenAny_counted hv hnc hnet hzH hH hσ1 hgσ h₂).1
+    (writtenAny_sameSlot_nodes hv hnc hnet hzH (hH.committeeHalf hv h₁.1.choose hgσ') hgσ' l₁ n₁ l₂
+    n₂ h₁ h₂ hs hsz)
 
 /-- **The majority cover for the written locks of any kind**, without a drain. Fast locks and later
 successors as in the module header; at a slow lock's first successor, the regular writer's score set
@@ -188,7 +190,7 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hgσ : g ≤ 4 * r.1.ΔAC * σ)
+    {σ : Nat} (hgσ : g ≤ 4 * r.1.ΔAC * σ)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) :
     MajorityCastCover r z Q := by
   refine majorityCastCover_iff.mpr ?_
@@ -198,7 +200,7 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast hσl)
       (by have := r.1.ΔAC_pos; positivity))
   rcases Nat.lt_or_ge (l.slot + 1) a.slot with hnext | hfirst
-  · obtain ⟨S, -, hS, hcount⟩ := laterSlot_voterCover_of_service hv hnc hH hzH hCH hgσ hσl hP ha
+  · obtain ⟨S, -, hS, hcount⟩ := laterSlot_voterCover_of_service hv hnc hH hzH hgσ hσl hP ha
       hjz hnext (fun b' j' hj' hb' hs' => hPr ▸ hprior b' j' hj' hb' hs') hRH hRR hq hqa hqh hA
       hb hbr
     exact ⟨S, hS, hcount⟩
@@ -207,7 +209,8 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   have hbx : Extends q.frame ⟨b.root, .pending⟩ l.target :=
     extends_pending_target hb (hbr.trans hPr)
   by_cases hf : l.fast = true
-  · obtain ⟨S, -, hS, hcount⟩ := first_transfer_cover_of_service hv hnc hnet hzH hCH hgσ hσl
+  · obtain ⟨S, -, hS, hcount⟩ := first_transfer_cover_of_service hv hnc hnet hzH
+      (hH.committeeHalf hv v₀ hgσ) hgσ hσl
       hn hnz hW hFW hf hrs hP hPr ha hjz hbs hq hqa hqh hA hb hbr
     refine ⟨S, fun k hk => ?_, hcount⟩
     obtain ⟨hkp, hk⟩ := hS k hk
@@ -372,7 +375,7 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hagree : HeldCertsAgree r)
     {σ : Nat} {g z : Time} (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
+    (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
     (hlo : lo ≤ 4 * r.1.ΔAC * σ) (hzhi : z ≤ hi)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) : FGAtCast r z Q := by
   refine fgAtCast_iff.mpr ?_
@@ -385,7 +388,7 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   have hnz := hl.2.2.2
   -- the counted ballot and its viable descendant
   obtain ⟨-, c, i, hin, hc, hcs, -, hcab, hcH⟩ :=
-    writtenAny_counted hv hnc hnet hzH hH hCH hσ1 hgσ hl
+    writtenAny_counted hv hnc hnet hzH hH hσ1 hgσ hl
   have hil := emittedAt_lt_length hv hc
   have hci : evtTime r i ≤ z := (cutTime_le hv (by omega) hn).trans hnz
   have hcih : r.2.point.HonestAt (r.2.key c.signer) (evtTime r i) :=
@@ -420,7 +423,7 @@ theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
+    {σ : Nat} (hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n)
     (hFG : FGAtCast r z Q) (hDom : ConfWalkDomainPending r z Q)
@@ -437,14 +440,14 @@ theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
   exact runExtends_of_joint_sourcesIH hv hnc (headRelay_of_netService hv hnet)
     (countedBefore_iff.mpr fun l n hl => by
       obtain ⟨-, a, j, hj, ha, has, -, hab, -⟩ :=
-        writtenAny_counted hv hnc hnet hzH hH hCH hσ1 hgσ (hQ l n hl)
+        writtenAny_counted hv hnc hnet hzH hH hσ1 hgσ (hQ l n hl)
       exact ⟨a, j, hj, ha, has, hab⟩)
     hQg (sameSlotComparable_iff.mpr fun l n l' n' hl hl' hs hz =>
-      sameSlotComparable_iff.mp (writtenAny_sameSlot hv hnc hnet hzH hH hCH hσ1 hgσ)
+      sameSlotComparable_iff.mp (writtenAny_sameSlot hv hnc hnet hzH hH hσ1 hgσ)
         l n l' n' (hQ l n hl) (hQ l' n' hl') hs hz)
     (resolvedRelay_of_netService hv hnc hnet) (lockLineSampled_of_netService hv hnet _)
     (lockCarryCoreNode_of_majorityCover_pending hv hnc hFG hDom hAnc
-      (majorityCastCover_of_writtenAny hv hnc hnet hzH hH hCH hgσ' hQ))
+      (majorityCastCover_of_writtenAny hv hnc hnet hzH hH hgσ' hQ))
     hSt
 
 end Consensus.EpbsGoldilocks

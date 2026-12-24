@@ -99,11 +99,10 @@ theorem opening_carried (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     linarith
   obtain ⟨a, k, ha, has, -, hak⟩ :=
     opening_cast_of_drained hclean hB margin deadline hD unanimous
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by linarith))
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hnc hdr)
   have hcut : r.2.cutTime (i + 1) ≤ slotStart r B.slot + r.1.ΔAC := htime.trans_le (by linarith)
-  exact runExtends_pending_of_ballotAbove hv hnc (ballotAbove_of_headsTarget hv hnc hD hF hK hBH
+  exact runExtends_pending_of_ballotAbove hv hnc (ballotAbove_of_headsTarget hv hnc hD hK hBH
     hcasts hs le_rfl (gst_le_prev_slot hs margin)
     ⟨_, i + 1, (List.getElem?_eq_some_iff.mp hB.1.1).1,
       fun hbad => hB.2 (r.2.point.faultyAt_mono hcut hbad), proposal_held_after hv hnc hB hs, hcut⟩

@@ -75,14 +75,13 @@ lock is carried by `C`'s honest ballot (`highCarry_of_drained`), hence comparabl
 theorem writeBlock_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {C : Beacon (Fintype.card V)} (hVoted : LineVotedBy r C z) {k : Nat}
     (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z)
     (hOld : EarlyAttestLocksOld r C k) :
     HonestTargetsOnLineBefore r (resetCut r g) rh C k := by
   have hcoh := heldBlocks_coherent hv hnc
-  have hfloor := highSourceFloor_of hv hnc hD hF
+  have hfloor := highSourceFloor_of hv hnc hD
   rw [honestTargetsOnLineBefore_iff]
   intro j hj w t o hs ho hwH a hm hH z' i _ st X hX hXr Y hY hYr
   obtain ⟨pre, post, hds, he, haw, l, hlm, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
@@ -100,7 +99,7 @@ theorem writeBlock_lineTargets (hv : (epbsSystem ep V).Valid r)
     · obtain ⟨b, jb, hb, hbz, hCb, hbA⟩ := lineVotedBy_iff.mp hVoted
       have hn : j + 1 ≤ r.2.events.length := hj.trans_le hk
       exact rootsComparable_of_common_ballot hcoh
-        (highCarry_of_drained hv hnc hD hF hK l (j + 1) hl hn
+        (highCarry_of_drained hv hnc hD hK l (j + 1) hl hn
           ((cutTime_le hv hj hk).trans hkz) b jb hb hbz (by omega)) hbA
     · exact hcmp
   have hXh : X ∈ FGProjection.RunCuts.HeldBlocks r :=

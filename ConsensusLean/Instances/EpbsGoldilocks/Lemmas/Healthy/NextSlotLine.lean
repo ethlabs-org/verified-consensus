@@ -78,7 +78,6 @@ is carried by `a` (`highCarry_of_drained`). When `a` names the honest block `b`,
 below `b`, so `b`'s state is above the reset height in every node's store holding `b`. -/
 theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {l : Lock} {n : Nat}
     (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
@@ -91,7 +90,7 @@ theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
   have hcoh := heldBlocks_coherent hv hnc
   have hsub := honestBlocks_subset_held (r := r)
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
-    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a j ha haz hlt)
+    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hK l n hl hn hnz a j ha haz hlt)
   obtain rfl : T = b := hcoh.1 (hsub hT) (hsub hb) (hTr.trans hab)
   have hRb := store_anc_of_held_anc hcoh (hRT.mono hsub) hbk
   have hreach (w : V) (m : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w m)).1
@@ -277,15 +276,14 @@ end Before
 holding `b`. -/
 theorem hHigh_of_drained (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (haz : r.2.cutTime (j + 1) ≤ z) (hau : u ≤ a.slot) {b : Beacon (Fintype.card V)}
     (hb : b ∈ HonestBlocks r) (hab : a.target.root = b.root) {v : V} {k : Nat}
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree) :
     rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
-  obtain ⟨l, n, hl, hn, hnz, hlu⟩ := highSeed_of_drained_held hv hnc hD hF
-  exact hHigh_of_seed hv hnc hD hF hK hl hn hnz ha haz (by omega) hb hab hbk
+  obtain ⟨l, n, hl, hn, hnz, hlu⟩ := highSeed_of_drained_held hv hnc hD
+  exact hHigh_of_seed hv hnc hD hK hl hn hnz ha haz (by omega) hb hab hbk
 
 /-- **(H1) from an honest ballot above `b`, possibly through a child** (`hHigh_of_drained` with
 the ballot's target only extending `⟨b, ·⟩`). The seed lock's target `R` is below the ballot's
@@ -311,9 +309,9 @@ theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
   have hheld (w : V) (m : Nat) :
       (Reads.atCut r w m).node.fg.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
     fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, m, h⟩
-  obtain ⟨l, n, hl, hn, hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hF
+  obtain ⟨l, n, hl, hn, hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
-    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a j ha haz (by omega))
+    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hK l n hl hn hnz a j ha haz (by omega))
   -- `b` is below the ballot's target
   obtain ⟨B₀, -, hext⟩ := runExtends_iff.mp hab
   obtain ⟨C, hC, hCr, hbC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hinj hb hext

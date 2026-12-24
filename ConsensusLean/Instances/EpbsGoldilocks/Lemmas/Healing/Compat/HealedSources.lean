@@ -101,8 +101,7 @@ theorem floor_refinedSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     have hxe : l.target = ⟨P.root, l.target.status⟩ := by rw [hPr]
     rw [hxe]
     exact runExtends_pending_of_anc (honestChildBinds hv hnc) hFH hFP l.target.status
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
-    (g_le_floor g (4 * r.1.ΔAC) (by positivity))
+  have hF3 := hD.committeeHalf_add hv (m := 2)
   rcases hD.bound.finalized_cases_atCut hv hnc hD.healthy.certsAgree ⟨hj, hvj⟩ with
     ⟨a, hah, haT, j', hj', t, o, hso, ho, hom, hw⟩ | hlow
   · -- the justification is named by a row above `H`, sourced by a high joint lock above it
@@ -125,7 +124,7 @@ theorem floor_refinedSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
         (store_anc_of_held_anc hcoh (hFJ.trans hTL) hPy)
     exact finish (hl.resetSource hj1 hj1z) ⟨y, i, t', hi, ht0, hk, hyt, hPy⟩ hPr hFP
   · -- a low justification: `F` is below every high block, in particular the seed lock's
-    obtain ⟨l, n, hl, hn, hnz, -, -⟩ := highSeed_of_drained_held hv hnc hD hF3
+    obtain ⟨l, n, hl, hn, hnz, -, -⟩ := highSeed_of_drained_held hv hnc hD
     obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hFX := (hlow x i' ⟨hi', hx⟩ X hX hXh).mono (store_subset_honestBlocks hv hi' hx)
     exact finish (hl.resetSource hn hnz) (store_subset_honestBlocks hv hi' hx hX) hXr hFX
@@ -151,7 +150,7 @@ theorem resetSources_nodesComparable (hv : (epbsSystem ep V).Valid r) [Nonempty 
       ∃ c : HeadVote (Fintype.card V), RunExtends r A.target c.target ∧
         RunExtends r B.target c.target := by
     obtain ⟨-, c, jc, hjc, hc, hcs, hBc, -⟩ :=
-      boundedHighSource_counted hv hnc hD hF₂ hB.1 hB.2.1 hB.2.2
+      boundedHighSource_counted hv hnc hD hB.1 hB.2.1 hB.2.2
     have hcz : r.2.cutTime (jc + 1) ≤ z := (cutTime_le hv hjc hB.2.1).trans hB.2.2
     have hBA := ballotAbove_of_boundedHighSource hv hnc hD A a hA hA.2.2 c jc hc hcz (hcs ▸ hlt)
     exact ⟨c, runExtends_of_ballotAbove hv hnc hBA fun hst =>
@@ -346,15 +345,11 @@ private theorem source_carried_comparable (hv : (epbsSystem ep V).Valid r) [None
     {x : Node}
     {m e : Nat} (hx : Carried r g rh z x m e) : NodesComparable r l.target x := by
   have hΔ := r.1.ΔAC_pos
-  have hgσ : g ≤ 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 2 : Nat) :=
-    (g_lt_slot_start g _ (by positivity)).le.trans
-      (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity))
-  have hF₂ := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
   obtain ⟨-, hcarry, hcmp⟩ := hx
   by_cases hlm : l.slot ≤ m
   · exact hcmp l n hl hlm
   obtain ⟨-, c, j, hjn, hc, hcs, hlc, -⟩ :=
-    boundedHighSource_counted hv hnc hD hF₂ hl.1 hl.2.1 hl.2.2
+    boundedHighSource_counted hv hnc hD hl.1 hl.2.1 hl.2.2
   have hjz : r.2.cutTime (j + 1) ≤ z := (cutTime_le hv (by omega) hl.2.1).trans hl.2.2
   exact nodesComparable_of_common hv hnc hlc (hcarry c j hc (by omega) hjz)
 

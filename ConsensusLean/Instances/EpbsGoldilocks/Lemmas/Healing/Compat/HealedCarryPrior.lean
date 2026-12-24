@@ -57,8 +57,8 @@ theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
   set σ := (g / (4 * r.1.ΔAC)).toNat + 1
   have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_ts_of_floor hΔ (le_refl σ))
   have hC := majorityCastCover_confLock (P := fun _ _ => True) hv hnc hD.reset.net hD.le_horizon
-    hD.healthy hF
-    (fun l n hl => confLock_slot_floor hv hb hl) (fun l n hl => confLock_gst_le hv hb hl)
+    hD.healthy
+    (fun l n hl => confLock_gst_le hv hb hl)
   have hFG := fgAtCast_confLock hv hnc hD hb hbu
   refine lockCarryCore_iff.mpr fun l n hl P hP hPr a j ha hjz hlt hlines hprior =>
     lockCarry_of_cover_gen hv hnc (fun _ => True) hFG (confWalkDomainPending_iff.mpr
@@ -79,14 +79,9 @@ theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
     CarriedOn r g rh z b z fun _ _ => True := by
-  have hΔ := r.1.ΔAC_pos
-  set σ := (g / (4 * r.1.ΔAC)).toNat + 1
   have hnet : NetService r g z := hD.reset.net
   have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hH := hD.healthy
-  have hF := committeeHonestHalf_of_healthy_gst hv hH (g_le_ts_of_floor hΔ (le_refl σ))
-  have hσ : ∀ l n, ConfLock r b z (fun _ _ => True) l n → σ ≤ l.slot :=
-    fun l n hl => confLock_slot_floor hv hb hl
   have hQg : ∀ l n, ConfLock r b z (fun _ _ => True) l n → g ≤ 4 * r.1.ΔAC * l.slot :=
     fun l n hl => confLock_gst_le hv hb hl
   obtain ⟨hC₀, -, hS⟩ := confLock_jointInputs hv hnc hD hb fun _ _ => True
@@ -105,7 +100,7 @@ theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
         (statusWalkInput_of_good (statusAnchorGood_confLock hv hnc hD hb hbu hBA)
           (statusDomainInput_confLock hv hnc hD hb hbu hBA))
         (statusCoverInput_of_first_later
-          (statusFirstCover_confLock hv hnc hnet hzH hH hF hσ hQg)
+          (statusFirstCover_confLock hv hnc hnet hzH hH hQg)
           (statusCoverLater_iff.mpr (statusCoverLater_of_drained hv hnc hD hQg hQz
             (fun l n hl _ => hBA l n hl))))
         (statusReadyInput_of_lineSampled (statusLineSampled_of_drained_cast hv hnc hD hC hQg)

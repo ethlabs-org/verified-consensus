@@ -855,32 +855,47 @@ theorem g_le_floor (g d : Time) (hd : 0 < d) : g ≤ d * ((g / d).toNat + 3 : Na
   push_cast at h ⊢
   linarith
 
-/-- **The committee bound reaches the two slots before the floor.** The committees of slots
-`slot(g) + 1` and `slot(g) + 2` are observed at `ts s + Δ`, after `g` and before the reset cut,
-so Healthy's committee clause bounds them (`seatHonestMajority_of_healthy`); each is of size
-`min n headSeats` (`SelValid`). -/
-theorem committeeHonestHalf_low (hv : (epbsSystem ep V).Valid r) [Nonempty V] {g aR : Time}
-    {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 1) := by
-  rw [committeeHonestHalf_iff] at hF ⊢
+/-- **Fewer than half of each HEAD committee from the GST's slot on is faulty** (Healthy alone):
+for `σ` with `g ≤ ts σ`, every slot `s ≥ σ` starting within the horizon has fewer than half of
+its HEAD committee faulty by the horizon (`seatHonestMajority_at` at the slot start). -/
+theorem committeeHonestHalf_of_healthy_gst (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+    {g : Time}
+    (hH : HealthyFor r g)
+    {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ := by
+  rw [committeeHonestHalf_iff]
   intro s hs hsh
-  by_cases h3 : (g / (4 * r.1.ΔAC)).toNat + 3 ≤ s
-  · exact hF s h3 hsh
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hcard := Compat.headCommittee_card hv s
   have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
     rw [hcard]; exact lt_min Fintype.card_pos ep.headSeats_pos)
-  have hgs := g_lt_slot_start g _ (show 0 < 4 * r.1.ΔAC by linarith)
-  have hRC := resetCut_le_horizon hD
-  rw [resetCut_eq] at hRC
-  have hs1 : (((g / (4 * r.1.ΔAC)).toNat + 1 : Nat) : Int) ≤ (s : Int) := by exact_mod_cast hs
-  have hs2 : (s : Int) + 1 ≤ (((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Int) := by
-    exact_mod_cast (by omega)
-  have hM := seatHonestMajority_of_healthy hD.healthy (s := s)
-    (max_le (by nlinarith) (by positivity)) (by nlinarith) hne
+  have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
+    mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
+  have hs0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
+  have hM := seatHonestMajority_iff.mp (seatHonestMajority_at hH (s := s) le_rfl
+    (by linarith) (max_le (by linarith) hs0) hsh) hne
   rw [hcard] at hM
   exact hM
+
+/-- `committeeHonestHalf_of_healthy_gst` from a validator `y`. -/
+theorem HealthyFor.committeeHalf {g : Time} (hH : HealthyFor r g)
+    (hv : (epbsSystem ep V).Valid r) (y : V) {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) :
+    CommitteeHonestHalf r σ :=
+  have : Nonempty V := ⟨y⟩
+  committeeHonestHalf_of_healthy_gst hv hH hg
+
+/-- `committeeHonestHalf_of_healthy_gst` on a drained run: the reset names a validator. -/
+theorem DrainedFrom.committeeHalf {g aR : Time} {u : Nat} {z : Time}
+    (hD : DrainedFrom r g rh aR u z) (hv : (epbsSystem ep V).Valid r) {σ : Nat}
+    (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ :=
+  have ⟨y, _⟩ := hD.reset.isReset.1
+  hD.healthy.committeeHalf hv y hg
+
+/-- `DrainedFrom.committeeHalf` from any slot after the slot of `g`. -/
+theorem DrainedFrom.committeeHalf_add {g aR : Time} {u : Nat} {z : Time}
+    (hD : DrainedFrom r g rh aR u z) (hv : (epbsSystem ep V).Valid r) {m : Nat} :
+    CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + (m + 1)) :=
+  hD.committeeHalf hv <| (g_lt_slot_start g _ (by linarith [r.1.ΔAC_pos])).le.trans <|
+    mul_le_mul_of_nonneg_left (by exact_mod_cast (by omega)) (by linarith [r.1.ΔAC_pos])
 
 /-- **The slot floor of high sources.** The attestation is signed after the reset cut
 `ts σ`: its source lock's block is above the reset height, and the signer, honest at the reset
@@ -960,13 +975,10 @@ theorem HeldBelow.highSourceFloor {g : Time} {h : Nat} (hB : HeldBelow r g h)
 
 /-- `HeldBelow.highSourceFloor` in a drained run. -/
 theorem highSourceFloor_of (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    HighSourceFloor r g rh := by
-  intro v
-  have : Nonempty V := ⟨v⟩
-  exact hD.bound.held.highSourceFloor hv hnc (resetCut_le_horizon hD)
-    (committeeHonestHalf_low hv hD hF) v
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
+    HighSourceFloor r g rh :=
+  hD.bound.held.highSourceFloor hv hnc (resetCut_le_horizon hD)
+    (hD.committeeHalf_add hv (m := 0))
 
 /-! ### Honest attestation targets from lock comparability -/
 

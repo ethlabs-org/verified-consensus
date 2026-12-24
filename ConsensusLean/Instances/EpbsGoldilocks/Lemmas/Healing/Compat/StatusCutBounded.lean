@@ -181,11 +181,10 @@ label. In particular its label is at least the reset slot minus two; this bound 
 from attest-time provenance, not from the later cast that reads the attestation. -/
 theorem attSourcedByLockBy_resetFast (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
+    (hD : DrainedFrom r g rh aR u z) :
     AttSourcedByLockBy r (resetCut r g)
       (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh) rh z :=
-  (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)).byTime
+  (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)).byTime
 
 /-- The fast attest-time witnesses also belong to the bounded mixed family. -/
 theorem boundedHighSource_of_resetFast {g z : Time} {l : Lock} {n : Nat}
@@ -207,13 +206,12 @@ theorem boundedHighSource_of_resetFast {g z : Time} {l : Lock} {n : Nat}
 mixed family. Attestation provenance uses the attest-time state, not the post-tick store. -/
 theorem attSourcedByLockBy_resetHigh (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
+    (hD : DrainedFrom r g rh aR u z) :
     AttSourcedByLockBy r (resetCut r g) (fun L n =>
       HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) rh L n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) rh z := by
   intro j w t o hs ho hjz hh a hm hH
-  obtain ⟨l, hl, hLine⟩ := attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetFast hv hnc hD hF)
+  obtain ⟨l, hl, hLine⟩ := attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetFast hv hnc hD)
     j w t o hs ho hjz hh a hm hH
   exact ⟨l, boundedHighSource_of_resetFast hl (sendsAt_time hs).2 hjz, hLine⟩
 

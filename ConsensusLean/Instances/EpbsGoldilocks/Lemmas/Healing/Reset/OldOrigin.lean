@@ -40,7 +40,6 @@ arbitrary signature. -/
 theorem highLock_of_signAt (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     {x : V} {k : Nat} {att : FG.Att (Fintype.card V)} (hs : SignAt r x k att)
     (hx : r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)))
     (hH : rh < att.h) :
@@ -54,7 +53,7 @@ theorem highLock_of_signAt (hv : (epbsSystem ep V).Valid r)
     change r.2.cutTime (k + 1) = t'
     simp only [Model.Run.cutTime, he]; rfl
   obtain ⟨pre, post, hds, he, hw, l, hl, hQ, hT⟩ :=
-    highLock_of_release hv hnc (highSourceFloor_of hv hnc hD hF) hsend ho hm hH
+    highLock_of_release hv hnc (highSourceFloor_of hv hnc hD) hsend ho hm hH
       fun he => hkt he ▸ hx
   refine ⟨l, hQ, ?_, hT⟩
   have hta : t = evtTime r k := (hkt he).symm
@@ -138,10 +137,9 @@ theorem honest_seat_casts_by (hv : (epbsSystem ep V).Valid r) {g : Time}
   exact ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
     (j + 1) (i + 1) (by omega) hil
 
-/-- **The old reset origin is below the unanimous opening**. Inputs: Joint's named carry step
-`JointCarryStep` and the committee bound `CommitteeHonestHalf` from the reset cut's slot. -/
+/-- **The old reset origin is below the unanimous opening**. Input: Joint's named carry step
+`JointCarryStep`. -/
 theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh) :
     ∀ i Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r i Q →
       Q ∈ HonestBlocks r →
@@ -177,7 +175,7 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
   have hatt : att.h = rh + 1 := by
     rw [← hXh, ← hσ X hX, hXO, hOh]
   obtain ⟨l, hHL, hls, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    highLock_of_signAt hv hnc hD hF hs hx (by omega)
+    highLock_of_signAt hv hnc hD hs hx (by omega)
   -- slots: the reset cut's slot ≤ the lock's ≤ the signature's < the opening's
   have hσl := jointLock_slot_ge (highLock_iff.mp hHL).1
   have hlQ : l.slot < Q.slot := by
@@ -188,7 +186,8 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
   -- an honest seat of the opening committee casts by the vote deadline
   have hn : 0 < Fintype.card V := Fin.pos Q.proposer
   have hQh : slotStart r Q.slot + r.1.ΔAC ≤ r.2.horizon := hQz.trans hD.le_horizon
-  obtain ⟨k₀, hk₀, hk₀h⟩ := exists_honest_seat hv hF (s := Q.slot) (by omega)
+  obtain ⟨k₀, hk₀, hk₀h⟩ := exists_honest_seat hv (hD.committeeHalf_add hv (m := 2)) (s := Q.slot)
+    (by omega)
     (by have h := hQh; unfold slotStart at h; linarith only [h, hΔ]) hn
   have hg : g ≤ 4 * r.1.ΔAC * (Q.slot - 1 : Nat) := by
     have h1 : ((Q.slot - 1 : Nat) : Int) = (Q.slot : Int) - 1 := by omega
@@ -199,7 +198,7 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
     (by omega) hg hQh hk₀ hk₀h
   have hbz : r.2.cutTime (j + 1) ≤ z := hbt.trans hQz
   obtain ⟨R, hR, hRr, D, hDHB, hDr, hRD⟩ :=
-    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l (k + 1) hHL hkl
+    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hK l (k + 1) hHL hkl
       (by change evtTime r k ≤ z; linarith only [hkQ, hQz, hΔ]) b j hb hbz (by omega))
   -- unanimity names the opening
   obtain ⟨q', hq', ha', hHon⟩ := emittedAt_iff.mp hb

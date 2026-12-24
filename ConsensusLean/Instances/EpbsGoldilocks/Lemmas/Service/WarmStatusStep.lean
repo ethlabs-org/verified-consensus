@@ -49,10 +49,10 @@ theorem statusCarryStepIH_of_writtenAny_warm {g : Time} {s₀ N M : Nat} {top : 
   have hC : RefinedCountedBefore r Q :=
     refinedCountedBefore_iff.mpr fun l n hl => by
       obtain ⟨hR, a, j, hj, ha, has, hla, -⟩ :=
-        writtenAny_counted hv hnc hnet hb hh.healthy hCH hσ1 hgσ (hQ l n hl)
+        writtenAny_counted hv hnc hnet hb hh.healthy hσ1 hgσ (hQ l n hl)
       exact ⟨hR, a, j, hj, ha, has, hla⟩
   have hReady : StatusReadyInput r Q z := by
-    have h := statusReadyInput_writtenAny hh hnet hb hCH hσ1 hgσ
+    have h := statusReadyInput_writtenAny hh hnet hb hσ1 hgσ
     rw [statusReadyInput_iff] at h ⊢
     exact fun L n hL => h L n (hQ L n hL)
   -- the finalized case and the walk domain, from the window
@@ -73,7 +73,7 @@ theorem statusCarryStepIH_of_writtenAny_warm {g : Time} {s₀ N M : Nat} {top : 
           2 * S.card) ∨ RunExtends r L.target ⟨q.frame.F.root, .pending⟩ := by
     by_cases h1 : c.slot = L.slot + 1
     · exact statusFirstCover_iff.mp
-        (statusFirstCover_writtenAny hv hnc hnet hb hh.healthy hCH hσ1 hgσ) L n hL hst c j hc hjz
+        (statusFirstCover_writtenAny hv hnc hnet hb hh.healthy hσ1 hgσ) L n hL hst c j hc hjz
         h1 hab
     · have hgL : g ≤ 4 * r.1.ΔAC * L.slot :=
         hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show σ - 1 ≤ L.slot by

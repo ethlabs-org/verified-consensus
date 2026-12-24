@@ -78,7 +78,6 @@ theorem preDrain_lock_below_opening (hclean : CleanRun r) {g aR z : Time} {i : N
   obtain ⟨c, _, -, hc, hcs, hcz, hwc⟩ :=
     confirmation_honestSupporter hv hD le_rfl hw.confirmedEventAt hpost hz hon
   obtain ⟨S, n, hS, hn, hnz, hSs, -⟩ := highSeed_of_drained_held hv hnc hD
-    (committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by linarith)))
   have hSm : S.slot < L.slot := by unfold drainTime at hdr; omega
   have source := hS.resetSource hn hnz
   rcases nodesComparable_iff.mp (nodesComparable_of_common hv hnc (runExtends_trans hLw hwc)

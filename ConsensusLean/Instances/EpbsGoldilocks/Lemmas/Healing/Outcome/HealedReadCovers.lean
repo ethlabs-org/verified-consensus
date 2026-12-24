@@ -216,8 +216,7 @@ theorem recentHealedSeed_of_drained (clean : CleanRun r) {g aR z : Time} {u : Na
   have h0 := evtTime_nonneg clean.1 e
   have hts := (ProtocolBlocks.ts_le_iff_le_slot sp h0 (sp.slot (evtTime r e) : Int)).mpr le_rfl
   have hσ := gst_slot_le_of_resetCut_lt (y := y) clean.1 hcut
-  have hF := committeeHonestHalf_of_healthy_gst clean.1 drained.healthy
-    (g_le_floor g _ (Int.mul_pos (by decide) r.1.ΔAC_pos))
+  have hF := drained.committeeHalf_add clean.1 (m := 2)
   have hK := jointCarryStep_of_rowSources clean.1 clean.2 (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained clean.1 clean.2 hdr)
   have hhor : evtTime r e ≤ r.2.horizon := (evtTime_bounds clean.1 hon.1).2
@@ -243,7 +242,7 @@ theorem recentHealedSeed_of_drained (clean : CleanRun r) {g aR z : Time} {u : Na
     have hVoted := lineVotedBy_iff.mpr ⟨b, jb, hE,
       (cutTime_le clean.1 (Nat.succ_le_succ hjb) hon.1).trans hez, hbC.ge,
       ballotAbove_iff.mpr ⟨C, hCH, rfl, C, hCH, by rw [htgt], .refl⟩⟩
-    exact writeDomain_iff.mp (writeDomain_of_block clean.1 clean.2 drained hF hK
+    exact writeDomain_iff.mp (writeDomain_of_block clean.1 clean.2 drained hK
       (Nat.lt_of_succ_le hon.1) hon.2 hez hHigh (runExtends_trans hxq hqC) hCH hCs hCp hVoted
       ⟨b, jb, hE, hbC, hbH, by rw [htgt]⟩) p' en' ℓ' hp he' hc' habove hm hj hdl hvo A hg
   obtain ⟨seed, hs, _, hslot, hexp, hx, -⟩ :=
@@ -494,8 +493,7 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
                 linarith only [hdl, hΔ]))
                 (params_slot_mono (Reads.atCut r y f) htime)
             by_cases hde : evtTime r e < sp.ts (sp.slot (evtTime r e)) + sp.Δ
-            · have hF := committeeHonestHalf_of_healthy_gst clean.1 drained.healthy
-                (g_le_floor g _ (Int.mul_pos (by decide) hΔ))
+            · have hF := drained.committeeHalf_add clean.1 (m := 2)
               have hσ' := gst_slot_le_of_resetCut_lt (y := y) clean.1 hreset
               obtain ⟨C, _, _, _, _, _, _, _, _, _, hqC, hCp⟩ :=
                 write_early_ballot clean (earlyCastSlot_of_valid clean.1)

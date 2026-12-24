@@ -23,27 +23,6 @@ variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **Fewer than half of each HEAD committee from the GST's slot on is faulty** (Healthy alone):
-for `σ` with `g ≤ ts σ`, every slot `s ≥ σ` starting within the horizon has fewer than half of
-its HEAD committee faulty by the horizon (`seatHonestMajority_at` at the slot start). -/
-theorem committeeHonestHalf_of_healthy_gst (hv : (epbsSystem ep V).Valid r) [Nonempty V]
-    {g : Time}
-    (hH : HealthyFor r g)
-    {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ := by
-  rw [committeeHonestHalf_iff]
-  intro s hs hsh
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hcard := Compat.headCommittee_card hv s
-  have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
-    rw [hcard]; exact lt_min Fintype.card_pos ep.headSeats_pos)
-  have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
-  have hs0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hM := seatHonestMajority_iff.mp (seatHonestMajority_at hH (s := s) le_rfl
-    (by linarith) (max_le (by linarith) hs0) hsh) hne
-  rw [hcard] at hM
-  exact hM
-
 /-- **A drained slot is `2k + 8` slots past the GST's slot** (stock: `clean_window_timing_at`,
 Goldilocks/Lemmas/Growing/Healing/Clean/Timing.lean:25-28, from `cutZ_lt_reset_at`): the reset's
 signature is after the reset cut `ts(slot(max g 0) + 3)` (`ResetBound.cut_lt_reset`), and the

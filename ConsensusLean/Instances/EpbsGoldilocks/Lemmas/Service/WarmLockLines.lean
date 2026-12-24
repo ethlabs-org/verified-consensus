@@ -255,7 +255,7 @@ theorem windowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
   have hw1 : ∃ W ∈ (fgBeforeCall r y i 0).toFrame.viableHeads,
       Goldilocks.Anc (HonestBlocks r) X W := by
     obtain ⟨-, a, ja, hja, ha, has, -, habove, -⟩ :=
-      writtenAny_counted hv hnc hnet hb hh.healthy hCH hσ1 hgσ hlW
+      writtenAny_counted hv hnc hnet hb hh.healthy hσ1 hgσ hlW
     obtain ⟨R', hR', hR'r, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp habove
     have hcoh := honestBlocks_coherent hh.clean
     have hXH : X ∈ HonestBlocks r := store_subset_honestBlocks hv hil.le hyc hX

@@ -151,7 +151,7 @@ theorem seed_below_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Vali
   -- the reset's high joint lock
   have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (by positivity))
-  obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD hF3
+  obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD
   -- `l`'s target refines the proposal
   have hext := runExtends_proposal_of_drained hv hnc hD hB hu hz hl hn hnz (by omega)
   obtain ⟨w, kw, hkw, hw, X, hXw, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
@@ -261,8 +261,6 @@ theorem runExtends_of_proposalLock [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   have hgs : (g / (4 * r.1.ΔAC)).toNat ≤ ((max g 0) / (4 * r.1.ΔAC)).toNat :=
     Int.toNat_le_toNat (Int.ediv_le_ediv hL (le_max_left g 0))
   have hσ := gstSlot_add_le_of_drained hD
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy
-    (g_le_floor g (4 * r.1.ΔAC) hL)
   have hCz : slotStart r C.slot ≤ z := by
     have h1 := (emittedAt_time hv hc).1
     have : slotStart r C.slot ≤ 4 * r.1.ΔAC * c.slot :=
@@ -272,7 +270,7 @@ theorem runExtends_of_proposalLock [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     highLock_iff.mpr ⟨jointLock_iff.mpr (Or.inl (honestFastLock_iff.mpr
       ⟨hn, v, hvn, hll, hf, by omega⟩)),
       hlt ▸ highAt_proposal_of_drained hv hnc hD hC hu hCz⟩
-  have hab := highCarry_at hv hnc hD hF (by omega) le_rfl l n hHigh hn hnz c jc hc hcz
+  have hab := highCarry_at hv hnc hD (by omega) le_rfl l n hHigh hn hnz c jc hc hcz
     (by omega)
   obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hab
   have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hR hRT c.target.status
@@ -472,7 +470,7 @@ theorem highLock_rootsComparable_of_slotBallots [Nonempty V]
       rw [hcs] at h
       change r.2.cutTime (jc + 1) ≤ slotStart r C.slot + r.1.ΔAC at h
       linarith
-    have hab := highCarry_at hv hnc hD hF3 (by omega) le_rfl l n hl hn hnz c jc hc hcz
+    have hab := highCarry_at hv hnc hD (by omega) le_rfl l n hl hn hnz c jc hc hcz
       (by omega)
     exact rootsComparable_of_common_ballot hcoh hab (above hc (hck ▸ hkh) (hck ▸ hk) hcs)
   · -- the lock of `C`'s slot has an honest counted HEAD of that slot
