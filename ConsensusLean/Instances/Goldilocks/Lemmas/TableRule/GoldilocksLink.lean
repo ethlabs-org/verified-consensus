@@ -381,28 +381,6 @@ private theorem chain_held {sp : AC.ACParams} {acp₀ : AC.Payload sp.n}
       · exact ih A hA (by omega) x hx
       · exact ⟨B, hB, hg, by simpa [Block.fgView] using hx⟩
 
-/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted. -/
-theorem compiled_submitted (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
-    (hv : rho.ExecutionValid) (hc : rho.Causal)
-    (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
-    (hi : HonestCut rho v i) {c} (ha : Accepted (nodeAt (compiledHost S (pubOf E) hn) rho v i) c) :
-    ∀ x ∈ txs c, ∃ w t, x ∈ rho.submit w t := by
-  obtain ⟨B, hB, -, rfl⟩ := ha
-  intro x hx
-  have hs := simTraceAt_state_all S rho hn hv v i hi.1
-  rw [stateAt_eq] at hs
-  have hr := (held_tree_at S rho hn hv hi.1 hi.2).1
-  rw [← hs] at hr
-  obtain ⟨B', hB', hg, hx⟩ := chain_held hr _ B hB (Nat.lt_succ_self _) x hx
-  have hB' : B' ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree := by
-    rw [← hs]; exact hB'
-  obtain ⟨j, t, hsend, ho⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2,
-    held_in_view_at S rho hn hv hi.1 hi.2 hB' hg⟩ rfl
-  obtain ⟨-, hin⟩ := released_block rho hv ⟨j, hsend, ho⟩
-  change B'.input = _ at hin
-  rw [hin, Blocks.decode_encodeTxs] at hx
-  exact mempool_submitted_of_eager rho hrel hx
-
 /-- **An honest proposer makes up no transaction** (`RequestsKept.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
@@ -455,6 +433,34 @@ theorem compiled_starts (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 �
     exact Nat.findGreatest_spec (P := fun s => Params.slotTime _ s ≤ _) (Nat.zero_le _)
       ((Params.slotTime_zero _).trans_le
         ((simTraceAt_goldilocksRun _ rho hn hv).time_nonneg k))
+
+/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted by
+then. -/
+theorem compiled_submitted (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : rho.Causal)
+    (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
+    (hi : HonestCut rho v i) {c} (ha : Accepted (nodeAt (compiledHost S (pubOf E) hn) rho v i) c) :
+    ∀ x ∈ txs c, ∃ w t, t ≤ rho.cutTime i ∧ x ∈ rho.submit w t := by
+  obtain ⟨B, hB, -, rfl⟩ := ha
+  intro x hx
+  have hs := simTraceAt_state_all S rho hn hv v i hi.1
+  rw [stateAt_eq] at hs
+  have hr := (held_tree_at S rho hn hv hi.1 hi.2).1
+  rw [← hs] at hr
+  obtain ⟨B', hB', hg, hx⟩ := chain_held hr _ B hB (Nat.lt_succ_self _) x hx
+  have hstart := compiled_starts rho hn hv hi B' hB'
+  have hB' : B' ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree := by
+    rw [← hs]; exact hB'
+  obtain ⟨j, t, hsend, ho⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2,
+    held_in_view_at S rho hn hv hi.1 hi.2 hB' hg⟩ rfl
+  obtain ⟨ht, hin⟩ := released_block rho hv ⟨j, hsend, ho⟩
+  change B'.input = _ at hin
+  rw [hin, Blocks.decode_encodeTxs] at hx
+  obtain ⟨w, τ, hτ, hw⟩ := mempool_submitted_by rho hrel hx
+  refine ⟨w, τ, hτ.trans (Eq.trans_le ?_ hstart), hw⟩
+  rw [ht]
+  change (B'.slot : Int) * (4 * E.ΔAC) = 4 * E.ΔAC * (B'.slot : Int)
+  ring
 
 theorem compiled_headFacts (hS : S.quorum = M.quorum) (rho : Model.Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :

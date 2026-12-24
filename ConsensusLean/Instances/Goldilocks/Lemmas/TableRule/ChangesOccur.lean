@@ -12,20 +12,33 @@ public section
 settles, from the two healthy rows in `HealthyRows`. The final theorem has to supply these rows as
 proved, not assume them; their proof does not use the examples, so nothing is circular.
 
-What the runs in `Examples` need of the node and of the model is proved here for the compiled chain
-shape and carried over (`of_compiled_led`). -/
+What the runs in `Examples` need of the node and of the model (`goldilocks_exampleFacts`) is proved
+for the compiled chain shape and carried over (`of_compiled_led`). -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model AsChainShape Shape
 
 variable {S : Setup} {M : Mechanism} {r : Nat} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
-private theorem compiled_nodeFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver) {K : Advert}
-    (hβ : K.params.β ≤ 1 / 3) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
-    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    NodeFacts K M (compiledHost S (pubOf E) hn) rho :=
-  (compiled_link rho hn hv hc).nodeFacts hM hv hβ (host_counts hS)
-    (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h
+/-- What the examples use of Goldilocks (`ExampleFacts`). -/
+theorem goldilocks_exampleFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
+    (A : ContractAssumptions S) (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC)
+    (hn : 1 ≤ (pubOf E).n) (rows : ∀ rho : Model.Run (goldilocksFamily S) E,
+      rho.ExecutionValid → ¬ rho.HashCollision → ∀ i, HealthyRows (goldilocksLeaders S)
+        (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn) rho i 0) :
+    ExampleFacts (goldilocksLeaders S) (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn) := by
+  have ho : (goldilocksAdvert A).params.OptimalFaultTolerance :=
+    Obligations.meetsObligations_optimalFaultTolerance S A
+  revert rows
+  exact of_compiled_led S (p := fun F L N => (∀ rho : Model.Run F E, rho.ExecutionValid →
+      ¬ rho.HashCollision → ∀ i, HealthyRows L (goldilocksAdvert A) M (N (pubOf E) hn) rho i 0) →
+    ExampleFacts L (goldilocksAdvert A) M (N (pubOf E) hn)) fun rows =>
+    ⟨fun rho hv hc => (compiled_link rho hn hv hc).nodeFacts hM hv ho.β_eq.le (host_counts hS)
+        (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h,
+      rows, fun m hm => exists_awakeRun (goldilocks S) (shapeLeaders_observes S)
+        (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) ho
+        (Obligations.meetsObligations_progressFits S A) haw hΔ hm,
+      fun rho hv hcau hrel v i c h hA => compiled_submitted rho hn hv hcau hrel h hA⟩
 
 /-- **Changes happen on Goldilocks**: a deposit and an exit take effect, the sleepy
 and outage regimes occur with changed tables, and a healthy run goes on although a third of all
@@ -50,19 +63,8 @@ theorem goldilocks_changesOccur (h1 : 1 ≤ r) (S : Setup) (hS : S.quorum = M.qu
     have : (4 : ℚ) < Fintype.card V := by linarith
     have : 4 < Fintype.card V := by exact_mod_cast this
     omega
-  revert rows
-  refine of_compiled_led S (p := fun F L N => (∀ (E : Env V) (rho : Model.Run F E),
-    rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
-      HealthyRows L (goldilocksAdvert A) M (N (pubOf E) hn) rho i 0) →
-    Split.ChangesOccur L (goldilocksAdvert A) M (settleBy r (goldilocksAdvert A)) N V hn)
-    fun rows => ?_
   exact changesOccur_of h1 hM hR hn ha.catchUp_pos ha.budget_pos ho h5 fun E haw hΔ =>
-    ⟨fun rho hv hc => compiled_nodeFacts hS hM ho.β_eq.le rho hn hv hc, rows E,
-      fun m hm => exists_awakeRun (goldilocks S)
-        (shapeLeaders_observes S)
-        (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) ho
-        (Obligations.meetsObligations_progressFits S A) haw hΔ hm,
-      fun rho hv hcau hrel v i c h hA => compiled_submitted rho hn hv hcau hrel h hA⟩
+    goldilocks_exampleFacts hS hM A haw hΔ hn (rows E)
 
 end Consensus.Goldilocks.TableRule
 end
