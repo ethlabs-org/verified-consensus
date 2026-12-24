@@ -22,6 +22,14 @@ or the arrival of slow messages. -/
 
 namespace Consensus
 
+/-- What a protocol advertises: numbers (`Params`) over a nonempty index type,
+and a progress requirement per capability and index. -/
+structure Contract (Prog : Type) where
+  Idx : Type
+  idx_nonempty : Nonempty Idx
+  params : Params Idx
+  progress : Capability → Idx → Prog
+
 /-- A system: an output schema and a space of runs; for each run its trace
 of ledgers (one per output identifier), its communication log, its evidence
 (what each node has seen by each cut, and how evidence convicts validators),

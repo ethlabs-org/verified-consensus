@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ProposerGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport

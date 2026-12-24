@@ -337,7 +337,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
   (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
   `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
-  meets `deep_final`. The contract (`goldilocksContract`) sets `slowDelay := 4·fgSlots − 6`, so in healthy
+  meets `deep_final`. `goldilocksAdvert` sets `slowDelay := 4·fgSlots − 6`, so in healthy
   runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:

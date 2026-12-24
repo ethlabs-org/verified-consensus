@@ -28,6 +28,14 @@ end TimeGrid
 /-- `n` consecutive honest proposers: the pattern `[0, …, n − 1]`. -/
 def Pattern.range (n : ℕ+) : Pattern := ⟨List.range n, by simp⟩
 
+/-- A progress requirement: pattern recurrence (slot proposers), or a bound on
+the validators that are not ready at each time (round-robin leaders). The bound is a pointwise
+placeholder; for `m ≥ card V` it holds trivially, and the liveness it feeds is reader-conditional,
+so it then owes nothing where nobody is ready. -/
+inductive ProgressReq where
+  | recur (ρ : Recurrence)
+  | notReadyAtMost (m : ℕ+)
+
 /-- A recurrence leaves room for a bad proposer slot in every window:
 `span + 2 ≤ gap`. With a bad slot every `span + 2` slots, every window of
 `gap` slots holds a bad slot and a start slot whose whole pattern avoids the

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 
