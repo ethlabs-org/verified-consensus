@@ -694,7 +694,7 @@ private theorem lateOutage_of (ha : K.params.Admissible) (hroom : K.params.Room 
       · exact h2.2.ge
       · cases h
 
-private theorem exists_slot (G : TimeGrid) {a : Time} (ha : 0 ≤ a) :
+theorem exists_slot (G : TimeGrid) {a : Time} (ha : 0 ≤ a) :
     ∃ n : Slot, a < G.slotTime n := by
   refine ⟨a.toNat + 1, ?_⟩
   have h1 : (1 : Time) ≤ G.slotLen := G.slotLen_pos

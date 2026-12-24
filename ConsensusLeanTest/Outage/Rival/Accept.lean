@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReceiptTraversal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Visit
+import ConsensusLean.Lemmas.Shape.Trace
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.GenesisChild
@@ -175,6 +176,27 @@ theorem rival_held [S.Stock] (hv : rho.ExecutionValid) (hash : Function.Injectiv
     exact Set.mem_insert _ _
   have := Compose.tree_mono hrun.toLocalRun hy (Nat.succ_le_of_lt hlt) hin
   rwa [hst] at this
+
+/-- With fewer than a quorum of signers of attestations in its view, an honest node reads nothing as
+final. -/
+theorem read_final_nil [S.Stock] (hv : rho.ExecutionValid) {v : V} {i : Nat}
+    (hi : i ≤ rho.events.length) (hh : v ∉ rho.faultyAt (rho.cutTime i))
+    {s : Finset (Fin (Fintype.card V))} (hs : s.card < (S.params (pubOf E) hn).toParams.fg.q)
+    (hatt : ∀ a : FG.Att (Fintype.card V), attObj a ∈ rho.ViewIdx v i → a.val ∈ s) :
+    rho.readIdx .finalized v i = [] := by
+  obtain ⟨hrun, hy, hst⟩ := prefix_reader_at S rho hn hv hi hh
+  have hr := Compose.fg_reachable hrun.toLocalRun hy (cutMap S rho hn i)
+  rw [hst] at hr
+  have hF := ProtocolBlocks.finalized_eq_genesis hr hs fun B hB a ha =>
+    hatt a (held_att_in_view_at S rho hn hv hi hh hB ha)
+  have e : rho.readIdx .finalized v i = ledgerOf ((chainTrace rho).read .finalized v i) := by
+    refine (congrArg (fun tr : Consensus.Trace V Tx _ => tr.read .finalized v i)
+      (ledgerTrace rho)).trans ?_
+    rw [Consensus.Trace.map_eq]
+  rw [e, read_eq_out S rho hn .finalized v i]
+  simp only [outOf, simTraceAt_state_all S rho hn hv v i hi]
+  rw [hF, chainTo_succ_eq, ite_eq_left (by rfl)]
+  rfl
 
 end Consensus.Goldilocks.Simulation
 end
