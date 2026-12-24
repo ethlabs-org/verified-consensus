@@ -363,7 +363,7 @@ theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
     (fun _ _ hBC hC => h.held_anc_at hnc hm0 hzle hz (hBC.mono subx) hC)
     (fun _ hB hh => held_of_relay_le_at_from h hnc hsvc hcatch hi0 hx hz
       (hf.mono (max_le (him.trans hmb) hmb)) hB hh hxle hcall
-      hcm) ?_ ((Healing.jMax_iff _).mp (Healing.jMax_of_reachable hRz))
+      hcm) ?_ ((ProtocolBlocks.jMax_iff _).mp (ProtocolBlocks.jMax_of_reachable hRz))
   · rcases ProtocolBlocks.J_self_entry hRx with ⟨he, hh⟩ | he
     · exact Or.inl ⟨congrArg (·.root) he, hh⟩
     · exact Or.inr he.1

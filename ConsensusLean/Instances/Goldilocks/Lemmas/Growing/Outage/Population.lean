@@ -18,60 +18,13 @@ open Consensus.Goldilocks.Generic
 
 variable {sp : ACParams}
 
+-- The holders and the opponents of an outage window are the shared ones.
+export ProtocolBlocks (outageHolders outageOpponents outageHolders_subset outageOpponents_subset
+  outageHolders_disjoint outage_classify outage_holder_awake outage_opponents_lt_committee)
+
 section
 
-variable {A : NodeAC sp.toParams} {tr : RunTrace A}
-  {H : Time → Set (Fin sp.n)} {p : EnvPoint (Fin sp.n)}
-
-/-- The ready validators retained through the outage window end. -/
-def outageHolders (p : EnvPoint (Fin sp.n)) (c z : Time) : Set (Fin sp.n) :=
-  ProtocolBlocks.outageHolders p c z
-
-/-- The other validators seen awake in the retained look-back window. -/
-def outageOpponents (p : EnvPoint (Fin sp.n)) (η c z : Time) : Set (Fin sp.n) :=
-  ProtocolBlocks.outageOpponents p η c z
-
-section Keyed
-
-variable {V : Type} [Fintype V] [DecidableEq V] (q : EnvPoint V) (key : Fin sp.n ≃ V)
-  {H : Time → Set (Fin sp.n)}
-
-end Keyed
-
-theorem outageHolders_subset (hb : RunPointBinding tr H p) {c z : Time} :
-    outageHolders p c z ⊆ H z :=
-  ProtocolBlocks.outageHolders_subset hb
-
-theorem outageOpponents_subset (hb : RunPointBinding tr H p) {η c z : Time} :
-    outageOpponents p η c z ⊆ H z :=
-  ProtocolBlocks.outageOpponents_subset hb
-
-theorem outageHolders_disjoint {η c z : Time} :
-    Disjoint (outageHolders p c z) (outageOpponents p η c z) :=
-  ProtocolBlocks.outageHolders_disjoint
-
-theorem outage_classify (hb : RunPointBinding tr H p) {η c z a : Time}
-    (ha : max 0 (z - η) ≤ a) {x : Fin sp.n} {t : Time}
-    (hat : a ≤ t) (htz : t ≤ z) (hx : x ∈ H z) (haw : tr.awake x t) :
-    x ∈ outageHolders p c z ∪ outageOpponents p η c z :=
-  ProtocolBlocks.outage_classify hb ha hat htz hx haw
-
-theorem outage_holder_awake (hb : RunPointBinding tr H p) {c z a : Time}
-    (ha : max 0 (z - c - 1) ≤ a) {x : Fin sp.n} (hx : x ∈ outageHolders p c z)
-    {t : Time} (hat : a ≤ t) (htz : t ≤ z) : tr.awake x t :=
-  ProtocolBlocks.outage_holder_awake hb ha hx hat htz
-
-/-- At a slot start the shifted selection is exactly the run dictionary's committee. -/
-theorem outage_opponents_lt_committee (hb : RunPointBinding tr H p)
-    {cm : Time → Finset (Fin sp.n)} {η c L z : Time} (hη : 0 < η) (hL : 0 ≤ L)
-    (hz : 0 ≤ z) (hzh : z ≤ p.horizon)
-    (hc : ∀ δ, 0 ≤ δ → δ ≤ η →
-      p.CommitteeSleepyOn (fun t => cm (max 0 (t - δ))) (1 / 2) η c L 0 p.horizon)
-    {s : Nat} (hne : (cm (sp.ts s)).Nonempty)
-    (ha : max 0 (z - η) ≤ sp.ts s) (hsz : sp.ts s ≤ z) :
-    ((dictOfTime sp cm).committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)).ncard <
-      ((dictOfTime sp cm).committee s ∩ outageHolders p c z).ncard :=
-  ProtocolBlocks.outage_opponents_lt_committee hb hη hL hz hzh hc hne ha hsz
+variable {H : Time → Set (Fin sp.n)}
 
 /-- Holders honest at `z` and disjoint from the opponents turn the opponent comparison into a
 strict half-committee bound, for any holder and opponent sets. -/

@@ -8,7 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.ReportCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.Domain
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionCover
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.DrainedAnchorSlot
+import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -138,7 +138,7 @@ theorem UpTo.operational_proposal_below_next_parent_at
       hactual hPs)
   have hPU : P ∈ tr.HonestBlocksAt H :=
     ⟨_, k' + 1, tr.time k', hp.run.time_nonneg k', fun _ hq => hmono (by omega), hpk', hPx⟩
-  obtain ⟨hau, hgu⟩ := drained_anchor_slot hp.cutZ_lt_reset_at hR
+  obtain ⟨hau, hgu⟩ := ProtocolBlocks.drained_anchor_slot hp.cutZ_lt_reset_at hR
   have hu : 0 < u := by omega
   have hun : ∀ z q e, z ∈ H (tr.time q) → AC.VoteAt tr.projAC z q e → tr.time q ≤ b →
       e.msg.slot = u → e.msg.head = P.root := fun z q e hz hv hqb hs =>

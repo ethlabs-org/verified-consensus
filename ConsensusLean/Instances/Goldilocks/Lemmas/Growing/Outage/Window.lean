@@ -14,79 +14,12 @@ namespace Consensus.Goldilocks.Compose.Growing
 open AC (ACParams)
 open Generic
 
-/-- The outage window starts one arming lag before the outage, clamped to the horizon. -/
-def outageWinStart (sp : ACParams) (b₀ hor : Time) : Time :=
-  min (max 0 (b₀ - (4 * sp.k + 6) * sp.Δ)) hor
-
-/-- The outage window ends one arming lag after the stop, clamped to the horizon. -/
-def outageWinEnd (sp : ACParams) (b₁ hor : Time) : Time :=
-  min (b₁ + (4 * sp.k + 6) * sp.Δ) hor
-
-theorem outageWinStart_eq (sp : ACParams) (b₀ hor : Time) :
-    outageWinStart sp b₀ hor = min (max 0 (b₀ - (4 * sp.k + 6) * sp.Δ)) hor := by rfl
-
-theorem outageWinEnd_eq (sp : ACParams) (b₁ hor : Time) :
-    outageWinEnd sp b₁ hor = min (b₁ + (4 * sp.k + 6) * sp.Δ) hor := by rfl
-
-/-- The window start is the protocol-generic `ProtocolBlocks.outageWinStart`. -/
-theorem outageWinStart_eq_copy (sp : ACParams) (b₀ hor : Time) :
-    outageWinStart sp b₀ hor = ProtocolBlocks.outageWinStart sp b₀ hor := by
-  rw [outageWinStart_eq, ProtocolBlocks.outageWinStart_eq]
-
-/-- The window end is the protocol-generic `ProtocolBlocks.outageWinEnd`. -/
-theorem outageWinEnd_eq_copy (sp : ACParams) (b₁ hor : Time) :
-    outageWinEnd sp b₁ hor = ProtocolBlocks.outageWinEnd sp b₁ hor := by
-  rw [outageWinEnd_eq, ProtocolBlocks.outageWinEnd_eq]
-
-theorem outageWinEnd_le_horizon (sp : ACParams) (b₁ hor : Time) :
-    outageWinEnd sp b₁ hor ≤ hor := by
-  rw [outageWinEnd_eq_copy]
-  exact Consensus.ProtocolBlocks.outageWinEnd_le_horizon sp b₁ hor
-
-/-- The first slot label whose vote offset reaches the stop. -/
-noncomputable def outageRestoredLabel (sp : ACParams) (b₁ : Time) : Nat := by
-  classical
-  exact if h : ∃ s : Nat, b₁ ≤ sp.ts s + sp.Δ then Nat.find h else 0
-
-theorem outageRestoredLabel_eq (sp : ACParams) (b₁ : Time) :
-    outageRestoredLabel sp b₁ = (by
-      classical
-      exact if h : ∃ s : Nat, b₁ ≤ sp.ts s + sp.Δ then Nat.find h else 0) := by
-  classical
-  rfl
-
-/-- The restored label is the protocol-generic `ProtocolBlocks.outageRestoredLabel`. -/
-theorem outageRestoredLabel_eq_copy (sp : ACParams) (b₁ : Time) :
-    outageRestoredLabel sp b₁ = ProtocolBlocks.outageRestoredLabel sp b₁ := by
-  rw [outageRestoredLabel_eq, ProtocolBlocks.outageRestoredLabel_eq]
+-- The outage window and its slot labels are the shared ones.
+export ProtocolBlocks (outageWinStart outageWinStart_eq outageWinEnd outageWinEnd_eq
+  outageWinEnd_le_horizon outageRestoredLabel outageRestoredLabel_eq outageRestoredLabel_spec
+  outage_window_numbers)
 
 variable {sp : ACParams} {T b₀ b₁ hor : Time}
-
-/-- The cover-label gates, budget, widened window and retained look-back in node units. -/
-theorem outage_window_numbers (hT : 0 ≤ T) (hlag : T + (4 * sp.k + 6) * sp.Δ ≤ b₀)
-    (hb : b₀ ≤ b₁) (hbud : b₁ ≤ b₀ + (4 * (sp.k : Time) - 5) * sp.Δ)
-    (hhor : 0 ≤ hor) :
-    let j₀ := coverLabel sp b₀
-    (sp.ts j₀ + 2 * sp.Δ ≤ b₀ ∧ b₀ < sp.ts (j₀ + 1 : Nat) + 2 * sp.Δ ∧
-      b₁ - b₀ ≤ (4 * (sp.k : Time) - 5) * sp.Δ ∧ b₀ ≤ b₁ ∧
-      b₁ ≤ sp.ts (j₀ + sp.k : Nat) + sp.Δ ∧ sp.ts j₀ + sp.Δ < b₁ ∧
-      ∀ t, t ≤ sp.ts (j₀ + sp.k : Nat) + 6 * sp.Δ → t ≤ hor →
-        t ≤ outageWinEnd sp b₁ hor) ∧
-    (0 ≤ outageWinStart sp b₀ hor ∧
-      outageWinStart sp b₀ hor ≤ sp.ts ((j₀ : Int) - sp.k) ∧
-      ∀ d ≤ 6 * sp.Δ, sp.ts j₀ + d ≤ hor → sp.ts j₀ + d ≤ outageWinEnd sp b₁ hor) ∧
-    max 0 (outageWinEnd sp b₁ hor - (12 * sp.k + 7) * sp.Δ) ≤
-      outageWinStart sp b₀ hor := by
-  simp only [coverLabel_eq_copy, outageWinStart_eq_copy, outageWinEnd_eq_copy]
-  exact Consensus.ProtocolBlocks.outage_window_numbers hT hlag hb hbud hhor
-
-theorem outageRestoredLabel_spec (hT : 0 ≤ T)
-    (hlag : T + (4 * sp.k + 6) * sp.Δ ≤ b₀) (hb : b₀ ≤ b₁)
-    (hbud : b₁ ≤ b₀ + (4 * (sp.k : Time) - 5) * sp.Δ) :
-    b₁ ≤ sp.ts (outageRestoredLabel sp b₁) + sp.Δ ∧
-      ∀ s : Nat, b₁ ≤ sp.ts s + sp.Δ → outageRestoredLabel sp b₁ ≤ s := by
-  rw [outageRestoredLabel_eq_copy]
-  exact Consensus.ProtocolBlocks.outageRestoredLabel_spec hT hlag hb hbud
 
 /-- Every slot start of the cover band `[j₀, j₀ + k]` within the horizon lies in the look-back
 `[max 0 (z − (12k + 7)Δ), z]` of the window end `z`. -/
