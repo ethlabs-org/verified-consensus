@@ -5,7 +5,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
@@ -118,9 +119,9 @@ theorem report_kind_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs
   have hRm := (O.report_in_frame hrun hy hR).1
   obtain ⟨-, -, hσ⟩ := proposal_below_held_at hrun hnc (ht ▸ hz) hB hy hBR hRm
   rw [hσ] at hfl hstrict
-  have hzj := Healing.Store.hj_lt_hmax_of_reachable
+  have hzj := ProtocolBlocks.hj_lt_hmax_of_reachable
     (hrl.reachable_at (hrl.time_nonneg kB) (fun q hq => hrl.time_mono hq.le) hzk)
-  have hj := Healing.Store.hj_lt_hmax_of_reachable
+  have hj := ProtocolBlocks.hj_lt_hmax_of_reachable
     (hrl.reachable_at (hrl.time_nonneg i) (fun q hq => hrl.time_mono hq.le) hy)
   left
   by_cases htop : kindJ
@@ -142,16 +143,6 @@ variable {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {runs : ACRun A sg
 open AC (gbar)
 open Healing (cutZ)
 open Healing.Growing (HZ IsReset)
-
-/-- Arithmetic form of the report-time shift, including its zero case. -/
-theorem shiftDelay_eq_add (P : Params) (d : Nat) (t : Time) :
-    shiftDelay P d t = t + (d : Time) * P.Δ := by
-  exact Consensus.ProtocolBlocks.shiftDelay_eq_add P d t
-
-/-- Shifting both deadline endpoints preserves their order. -/
-theorem shiftDelay_le {P : Params} (d : Nat) {t t' : Time} (h : t ≤ t') :
-    shiftDelay P d t ≤ shiftDelay P d t' := by
-  exact Consensus.ProtocolBlocks.shiftDelay_le d h
 
 /-- **Leaf 10 under vote latency `D`**: a warm high honest proposal forces a reset by `D` after
 the next slot's report deadline. `ACHealing.report_follow` gives a report above the proposal by
@@ -176,7 +167,8 @@ theorem reset_of_high_proposal_within_of_healing {hold : Time}
   have hΔ := P.hΔ
   obtain ⟨y, hy⟩ := hP.nonempty
   have hu1N : P.slotTime (u + 1) ≤ P.slotTime N := P.slotTime_strictMono.monotone hN
-  have hdeadline := shiftDelay_le (P := P) O.reportDelay (add_le_add_left hu1N (2 * P.Δ))
+  have hdeadline :=
+    ProtocolBlocks.shiftDelay_le (P := P) O.reportDelay (add_le_add_left hu1N (2 * P.Δ))
   obtain ⟨i, R, hyi, hR, -, hti, hBR, -⟩ := O.report_follow hβ hrun hP hframe hm hwarm hN hmb
     ⟨hz, hdes, hB, hBs⟩ y (hrl.antitone (hdeadline.trans hmb) hy)
   have hzk : z ∈ H (tr.time kB) := hrl.antitone (by rw [hB.2.2, hBs]; linarith) hz
@@ -280,14 +272,14 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     by_contra h1
     have h := hrd 0
     have := hmono (show 0 + P.δt ≤ 0 + 1 by omega)
-    rw [shiftDelay_eq_add] at h
+    rw [ProtocolBlocks.shiftDelay_eq_add] at h
     linarith
   have hu1N : u + 1 ≤ N := by omega
   have hvx := (hrd u).trans (hmono hux)
-  have hdeadline := shiftDelay_le (P := P) O.reportDelay
+  have hdeadline := ProtocolBlocks.shiftDelay_le (P := P) O.reportDelay
     (add_le_add_left (hmono hu1N) (2 * P.Δ))
   have hbase : P.slotTime N + 2 * P.Δ ≤ b := by
-    rw [shiftDelay_eq_add] at hmb
+    rw [ProtocolBlocks.shiftDelay_eq_add] at hmb
     linarith
   have hczx : cutZ P g ≤ P.slotTime x := by
     have hg := ((slotOfSpec_iff.mp slotOf_spec) P (gbar g) (le_max_right g 0)).1
@@ -331,7 +323,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     hP.sync.signedRow hP.sync.hold_le hP.noRestart hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
     (hroot ▸ hP.quorum.pass p kX X Pr hp hxb hX hPr hpr)
     (v := shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ))
-    (by rw [shiftDelay_eq_add]; linarith [hmono (show s₀ ≤ u + 1 by omega)])
+    (by rw [ProtocolBlocks.shiftDelay_eq_add]; linarith [hmono (show s₀ ≤ u + 1 by omega)])
     (by rw [htX]; exact hvx) hxb
     (by rw [hBs, hXs]; exact hux) ?_
   intro y hy
@@ -340,7 +332,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     hrl.antitone (max_le (htX ▸ hczx) (hti.trans hvle)) hy
   have hlo : P.slotTime s₀ ≤ P.slotTime u := hmono hs₀u
   have hhi : P.slotTime u ≤ shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) := by
-    rw [shiftDelay_eq_add]; linarith [hmono (show u ≤ N by omega)]
+    rw [ProtocolBlocks.shiftDelay_eq_add]; linarith [hmono (show u ≤ N by omega)]
   obtain ⟨hBy, hRy, hor⟩ := row_or_high_of_report_at_from hrl hnc
     (hP.quorum.agree.mono ((hti.trans_lt hT).le.trans hTb)) hna hyz hR (hti.trans_lt hT)
     (O.report_in_frame hrun hyi hR).1 hBR

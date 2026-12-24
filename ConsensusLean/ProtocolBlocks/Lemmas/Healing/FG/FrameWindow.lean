@@ -3,9 +3,9 @@ public import ConsensusLean.Spec.Blocks.Progress
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/M1/FrameWindowCore.lean`
--/
+/-! # A window in which a bounded key does not change
+
+A pigeonhole argument over eligible observations, without any protocol notion. -/
 
 public section
 

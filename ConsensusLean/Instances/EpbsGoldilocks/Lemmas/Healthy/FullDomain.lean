@@ -9,7 +9,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Prefix
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
@@ -80,7 +80,7 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams}
   obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
     ProtocolBlocks.entry_att_of_lt hr hG hX (st.hmax - 1) (by omega) (by omega)
   obtain ⟨E, hE, hEX, hEh, hET⟩ :=
-    ProtocolBlocks.entry_at_height hr hX (h := st.hmax - 1) (by omega) (by omega)
+    Goldilocks.Store.entry_at_height _ _ hr hX (h := st.hmax - 1) (by omega) (by omega)
   have hZT : (st.σ Z.root).Th = E.root := by
     rcases Goldilocks.Anc.total hcoh hZX hEX with h | h
     · exact (Goldilocks.Healing.Th_eq_of_anc hr h (hZh.trans hEh.symm).symm).symm.trans hET

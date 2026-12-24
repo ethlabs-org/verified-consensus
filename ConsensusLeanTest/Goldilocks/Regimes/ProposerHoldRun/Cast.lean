@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views
 import all ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import all ConsensusLean.Lemmas.Model.Retain
 import all ConsensusLean.Lemmas.Model.Canonical.Inject
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 @[expose] public section
 
 /-! # The proposer-hold counterexample: the honest slot-`1` votes
@@ -268,7 +269,7 @@ theorem slot_int {t : Time} (ht : 0 ≤ t) :
     ((({ S with vote := AsChainShape.stock } : Setup).params
       (pubOf env) one_le_card).slot t : Int) =
       t / 12 := by
-  rw [AC.slot_eq _ ht]; rfl
+  rw [ProtocolBlocks.slot_eq _ ht]; rfl
 
 theorem slot_one {t : Time} (h12 : 12 ≤ t) (h13 : t ≤ 13) :
     (({ S with vote := AsChainShape.stock } : Setup).params

@@ -1,5 +1,9 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.RowSign
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
@@ -13,7 +17,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.HeldRow
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

@@ -15,6 +15,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordWri
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordHistory
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Service
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
 public section
 
@@ -205,7 +206,7 @@ private theorem latest_slot_call {ini} (hrun : GoldilocksRun proposer dg H tr in
     have hσ := slot_le_latestView hrd.nonneg (tr.state y i).ac (Node.frame (tr.state y i))
     have : ((sp.toParams.slotOf t - 1 : Nat) : Int) ≤ L := by
       simp only [ACParams.slot] at hσ; omega
-    exact h.trans (mul_le_mul_of_nonneg_left this (AC.four_delta_pos sp).le)
+    exact h.trans (mul_le_mul_of_nonneg_left this (ProtocolBlocks.four_delta_pos sp).le)
   have hT0 : 0 ≤ sp.ts L + 2 * sp.Δ := by simp only [ACParams.ts]; positivity
   have hwT : tr.awake y (sp.ts L + 2 * sp.Δ) := by
     rcases hTt.lt_or_eq with hlt | heq

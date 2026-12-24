@@ -5,7 +5,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameBase
@@ -124,7 +125,7 @@ theorem seeded_reader_old
   -- the crossing at `hmax − 1` bounds the height of `B`
   have hpred : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h := by
     by_contra hlt
-    have := Healing.Store.hj_lt_hmax_of_reachable hreach
+    have := ProtocolBlocks.hj_lt_hmax_of_reachable hreach
     obtain ⟨-, -, -, -, -, ⟨X, hX, hXh⟩, -⟩ := hF
     obtain ⟨E, hE, -, hEh, C, l, ⟨O, hO, hCO⟩, hEC⟩ := high_crossing_member hrun hnc hS.faulty ht0
       hi htb hy hsrc hX (j := (tr.state y i).fg.hmax - 1) (by omega) (by omega)

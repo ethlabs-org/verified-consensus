@@ -21,17 +21,6 @@ namespace Consensus.Goldilocks.Healing
 
 open AC (ACParams Vote Payload gbar)
 
-/-- **The justification and the pending pairs of a held block name entries of its chain**
-(G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
-ancestor whose state has height `j` and itself as entry. -/
-theorem chain_pairs_entry {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
-    (1 ≤ (st.σ W.root).hj → ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
-      (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root) ∧
-    ∀ p ∈ (st.σ W.root).pending, ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = p.2 ∧
-      (st.σ Z.root).h = p.1 ∧ (st.σ Z.root).Th = Z.root := by
-  exact Consensus.ProtocolBlocks.chain_pairs_entry hr hW
-
 variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n} {H : Set (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
@@ -58,8 +47,8 @@ theorem signed_fin_pair_entry_of_run {ini}
   rw [hfin] at hfp
   rcases hs' : (tr.state y k).fg.blocks src.root with _ | X
   · have hg : ((tr.state y k).fg.σ src.root).Th = sp.genesisRoot := by
-      rw [Store.σ_of_blocks_none hr hs']; rfl
-    rw [hg, Store.σ_genesis hr] at hfp
+      rw [ProtocolBlocks.σ_of_blocks_none hr hs']; rfl
+    rw [hg, Store.Reachable.σ_genesis hr] at hfp
     simp [FG.Record.finalityPair, FG.ChainState.previousHeightJustified, FG.ChainState.init] at hfp
   have hXr : X.root = src.root := Goldilocks.Store.Reachable.blocks_root hr hs'
   have hX : X ∈ (tr.state y k).fg.tree := by
@@ -67,7 +56,7 @@ theorem signed_fin_pair_entry_of_run {ini}
   obtain ⟨⟨E, hE, hEr, -, -, hET⟩, -⟩ := Store.entry_state_of_source _ _ _ _ hr X hX
   rw [← hXr, ← hEr] at hfp hT
   replace hET : ((tr.state y k).fg.σ E.root).Th = E.root := hET.trans hEr.symm
-  obtain ⟨hJ, hpend⟩ := chain_pairs_entry hr hE
+  obtain ⟨hJ, hpend⟩ := ProtocolBlocks.chain_pairs_entry hr hE
   unfold FG.Record.finalityPair at hfp
   split_ifs at hfp with hb
   · simp only [Option.some.injEq, Prod.mk.injEq] at hfp

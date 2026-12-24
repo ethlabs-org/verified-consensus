@@ -4,7 +4,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedHighRow
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCoverDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
@@ -240,7 +241,7 @@ theorem signed_row_lock_member_before_at
   have hd0 := hrun.time_nonneg d
   have hle : ∀ q < d, tr.time q ≤ tr.time d := fun _ hq => hrun.time_mono hq.le
   obtain ⟨hsrc, hsource⟩ := signed_source_lock_after_drain_at hrun hnc hv hcall hdt
-  obtain ⟨E, hE, hEr, hEC, _, _, _, hFh⟩ := Healing.Store.entry_of_createAtt
+  obtain ⟨E, hE, hEr, hEC, _, _, _, hFh⟩ := ProtocolBlocks.entry_of_createAtt
     (fg_reachable_at hrun hd0 hle hv) hsrc (hrun.cutLaw v d _ hcall hv).1
   have hEU : E ∈ tr.HonestBlocksAt H := ⟨v, d, tr.time d, hd0, hle, hv, hE⟩
   have hEsrc := honest_anc_of_store_anc_at hd0 hle hv hEC

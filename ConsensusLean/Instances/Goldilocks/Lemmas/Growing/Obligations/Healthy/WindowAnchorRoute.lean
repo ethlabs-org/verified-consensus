@@ -2,7 +2,31 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowAnchorsUpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalWindowDefs
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowAnchorRoute
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.OperationalReports
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeCrossing
+public import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 
@@ -10,8 +34,8 @@ public section
 
 /-! # The anchor route to window coverage, under growing faults
 
-The growing form of the trace part of `Obligations/WindowAnchorRoute`; the store-level lemmas
-(`Store.coverage_of_anchor_window` and its helpers) are reused unchanged.
+The trace part of the route. Its store-level lemmas (`coverage_of_anchor_window` and its helpers)
+are in ProtocolBlocks/Lemmas/FinalWindow/WindowAnchorRoute.
 
 * `anchor_window_advance_at`: three anchor steps give `σ[P₀].h + 3 ≤ σ[P₃].h` at every store
   holding the four anchors of a node honest at an observation time after the store's cuts;
@@ -72,7 +96,7 @@ theorem cacheCoverage_of_anchor_window_upTo_at
       Anc (tr.HonestBlocksAt H) (P 0) F := by
   have hmem : ∀ i, P i ∈ (tr.state y k).fg.tree := fun i =>
     Healing.Growing.mem_of_honest_anc_at hrun hnc ht hle hy (hch i) hB₃
-  obtain ⟨F, hF, hAF⟩ := Store.coverage_of_anchor_window
+  obtain ⟨F, hF, hAF⟩ := ProtocolBlocks.coverage_of_anchor_window
     (Healing.Growing.fg_reachable_at hrun ht hle hy) hB₃
     (Healing.Growing.store_anc_of_honest_anc_at hrun hnc ht hle hy (hch 0) hB₃)
     (anchor_window_advance_at hrun hnc ht hle hy hmem hstep) hsl
@@ -113,7 +137,7 @@ theorem reader_cache_covers_at
   -- finalized safety between the holder and the reader
   have hRy := Healing.Growing.fg_reachable_at hrun ht0 hle hy
   have hBxt : tr.HoldsBy H t x (c + 1) B := ⟨_, hc0, hct, hlc, hx, hBx⟩
-  have hyt' : tr.HoldsBy H t y j _ := ⟨t, ht0, le_rfl, hle, hy, Healing.Store.genesis_mem hRy⟩
+  have hyt' : tr.HoldsBy H t y j _ := ⟨t, ht0, le_rfl, hle, hy, ProtocolBlocks.genesis_mem hRy⟩
   rcases ProtocolBlocks.finalized_compatible hRx hRy
     (Compose.Growing.honest_blocks_coherent hrun hnc) (fun _ h => ⟨x, c + 1, _, hc0, hlc, hx, h⟩)
     (fun _ h => ⟨y, j, t, ht0, hle, hy, h⟩) (hf.agreeWith hBxt hyt') (hf.agreeWith hyt' hBxt)
@@ -135,7 +159,7 @@ theorem reader_cache_covers_at
       Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F (tr.state y i').fg.F :=
     Consensus.Goldilocks.Growing.LocalRun.finalized_mono_on_prefix hrun.toLocalRun ht0 hy hi
       fun q hq => hle q (hq.trans_le hj)
-  have hcache := Healing.accepted_replay_finalized_cached (B := B) (X := X)
+  have hcache := ProtocolBlocks.accepted_replay_finalized_cached (B := B) (X := X)
     ((Compose.Growing.fg_projection sp.toParams (goldilocksNode sp) dg H (fun v => v.val) tr
       proposer (fun z => Compose.requirements_from _ (hrun.vstart z)) hrun.genesis_root_ok
       hrun.toLocalRun hnc).upTo ht0) hy

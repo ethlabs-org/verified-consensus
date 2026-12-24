@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Gol
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Premises
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -234,7 +235,7 @@ theorem CommitteeBoundsFrom.two_of_slotK {K : AC.CommitteeDict sp.n} {σ₀ : Na
   have hk : (K.committee s ∩ (H d)ᶜ).ncard < (K.committee s ∩ {y | y ∈ H d ∧
       tr.projAC.awake y (sp.ts s + sp.Δ) ∧ AC.JoinedAt tr.projAC y (sp.ts s + sp.Δ)}).ncard :=
     h.slotK s d hs h1 hdb h6
-  exact AC.cs2_of_cs _ (fun _ hy => hy.1) hk
+  exact ProtocolBlocks.AC.cs2_of_cs _ (fun _ hy => hy.1) hk
 
 /-- **CS2 across a slot**: at every `d ≤ b` in `[t_m, t_{m+1})` for a slot `m ≥ σ₀`, fewer than half
 of the slot-`m` committee is compromised by `d` (`twoK` up to `t_m + 2Δ`, then `two_of_slotK`). -/

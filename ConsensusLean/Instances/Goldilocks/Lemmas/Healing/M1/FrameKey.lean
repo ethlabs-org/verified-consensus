@@ -1,10 +1,20 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.WeakBase
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.UpdateFinality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 
 public section
 
@@ -24,7 +34,7 @@ variable {sp : ACParams}
 /-- `h_j < h_max` in every honest store. -/
 theorem hj_lt_hmax {ini} (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H)
     (i : Nat) : (tr.state y i).fg.hj < (tr.state y i).fg.hmax :=
-  Store.hj_lt_hmax_of_reachable (Compose.fg_reachable hrun.toLocalRun hy i)
+  ProtocolBlocks.hj_lt_hmax_of_reachable (Compose.fg_reachable hrun.toLocalRun hy i)
 
 /-- `h_j` of an honest store does not decrease, for any node AC from any starts `ini`. -/
 theorem hj_mono {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
@@ -53,7 +63,7 @@ theorem hj_mono {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
             obtain ⟨atts, hatt⟩ := Store.addAtts_eq
               (Store.updateFinality _ σ) B.fgPayload
             rw [hatt]
-            exact Healing.updateFinality_hj_le
+            exact ProtocolBlocks.updateFinality_hj_le
               { (tr.state y j).fg with
                 blocks := Function.update (tr.state y j).fg.blocks B.root (some B),
                 σ := Function.update (tr.state y j).fg.σ B.root σ } σ

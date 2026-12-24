@@ -1,9 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Outcome/Foundation.lean`
--/
+/-! # The drain time after a time `a` -/
 
 public section
 

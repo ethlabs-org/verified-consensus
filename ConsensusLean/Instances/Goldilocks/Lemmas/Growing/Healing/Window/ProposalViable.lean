@@ -1,7 +1,11 @@
 module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AgreeSetting
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
@@ -122,7 +126,7 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
   | refl => exact Or.inl ⟨rfl, rfl⟩
   | @tail W' W hAW' hp ih =>
     obtain ⟨h1, h2, hpar⟩ := hp
-    obtain ⟨-, -, -, hst⟩ := Healing.Store.step_σ hr h2 hpar
+    obtain ⟨-, -, -, hst⟩ := Store.Reachable.step_σ hr h2 hpar
     have hle := Healing.h_le_of_store_anc hr hAW'
     have hjh := ProtocolBlocks.hj_lt_h hr h1
     rcases (Store.step_fields hst).2 with ⟨e2, e1⟩ | ⟨-, e1⟩
@@ -149,7 +153,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
   have hjh := ProtocolBlocks.hj_lt_h hr hW
   obtain ⟨-, hJm, -, ⟨X, hX, hXJ, hXj⟩, -⟩ := cache_invariants _ _ _ _ hr
   have hJ : (st.σ st.J.root).h = st.hj ∧ (st.σ st.J.root).Th = st.J.root := by
-    rcases Goldilocks.Store.J_self_entry hr with ⟨-, h0⟩ | h
+    rcases ProtocolBlocks.J_self_entry hr with ⟨-, h0⟩ | h
     · omega
     · exact h
   have hWT : (st.σ W.root).Th = st.J.root :=
@@ -298,7 +302,7 @@ theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree) (hv : st.Is
     (hsame : st.SameEntryAs D) {B : FGBlock P.n}
     (hB : B.atts = st.proposalAttestations D) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hj < σ'.h := by
-  have hj := Healing.Store.hj_lt_hmax_of_reachable hr
+  have hj := ProtocolBlocks.hj_lt_hmax_of_reachable hr
   have hmono : (st.σ D.root).h ≤ σ'.h := by
     rcases (Store.step_fields hσ).1 with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
   rcases (Store.isViable_iff st D).1 hv with h | ⟨h, hgap | hJD⟩

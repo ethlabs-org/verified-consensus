@@ -5,6 +5,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Population
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.PopulationCounts
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -153,7 +154,7 @@ theorem outage_bounds {proposer : Nat → Fin sp.n}
       (by simpa using htd) hdb (by linarith)
     simp only [add_zero] at h
     simp only [dictOfTime, sp.slotTime_eq]
-    exact AC.cs2_of_cs _ (fun _ hy => hy.1) h
+    exact ProtocolBlocks.AC.cs2_of_cs _ (fun _ hy => hy.1) h
 
 /-- Population bounds from precisely the local supplier's L9 participation premises. -/
 theorem outage_bounds_of_local

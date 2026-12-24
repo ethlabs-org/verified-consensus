@@ -1,9 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/WeakBase.lean`
--/
+/-! # `update_finality` never lowers the justified height -/
 
 public section
 

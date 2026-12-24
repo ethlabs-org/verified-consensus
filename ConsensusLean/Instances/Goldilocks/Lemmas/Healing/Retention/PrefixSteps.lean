@@ -11,9 +11,8 @@ public section
 
 /-! # Goldilocks Healing, HR.4: the run's event order at a slot start
 
-The local run facts behind the report-time bound (`Retention/Prefix`), on a run with no
-collisions, with no reset, retention or service premise; the static prefix argument and its
-growing-fault siblings read them on the honest prefix they need:
+The local run facts behind the report-time bound, on a run with no collisions, with no reset,
+retention or service premise. The proofs of the bound read them on the honest prefix they need:
 
 * **pools at a slot start** (`admit_pool_mem`, `receipt_pool_mem`, `step_pool_new`): at a slot
   start, a call other than a vote delivery takes in no vote but the node's own and those of the

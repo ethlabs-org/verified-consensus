@@ -2,9 +2,7 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/OutageGateSlot.lean`
--/
+/-! # The slots around a read after an outage -/
 
 public section
 

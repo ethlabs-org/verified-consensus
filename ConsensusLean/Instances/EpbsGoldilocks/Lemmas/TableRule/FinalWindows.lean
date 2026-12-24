@@ -4,11 +4,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Fresh
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Held
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 import Mathlib.Tactic.Ring
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 public section
 
@@ -53,7 +53,7 @@ private theorem ancestor_held {v : V} {i : Nat} (hw : Goldilocks.TableRule.Hones
       (nodeAt (epbsHost ep (pubOf E) hn) rho v i).fg.Anc X Y := by
   have L := epbs_link rho hn hv hc
   obtain ⟨r, s⟩ := L.holds hv hw
-  have h := Store.anc_of_anc_universe r L.local_.coherent s
+  have h := ProtocolBlocks.anc_of_anc_universe r L.local_.coherent s
     (ha.mono (honestBlocks_sub rho hn hv hc)) hY
   by_cases e : X = Y
   · exact ⟨e ▸ hY, h⟩
