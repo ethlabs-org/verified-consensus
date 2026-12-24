@@ -19,7 +19,7 @@ public section
 
 /-! # ePBS with dynasties, from the regime proofs
 
-`epbsDynastyCorrect_of` derives `EpbsDynastyCorrect` from `RegimeProofs`: what the proofs of the
+This file derives `EpbsDynastyCorrect` from `RegimeProofs`: what the proofs of the
 healthy, sleepy and outage regimes show for any quorum rule. -/
 
 namespace Consensus.EpbsGoldilocks

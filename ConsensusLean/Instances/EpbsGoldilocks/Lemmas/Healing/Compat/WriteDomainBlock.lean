@@ -43,8 +43,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 open FGProjection.RunCuts (HeldBlocks) in
 set_option backward.isDefEq.respectTransparency false in
-/-- **`WriteLineViable` from the honest targets on `C`'s line** (`writeBlockViable_of_lineTargets`
-per entry: at an entry whose frame still holds `x`'s block above its finalized block, `C` is above
+/-- **`WriteLineViable` from the honest targets on `C`'s line**
+(per entry: at an entry whose frame still holds `x`'s block above its finalized block, `C` is above
 it too, so a viable head of the erased frame (`viableHead_of_line`), and the run path from `x`
 lies in the frame, `frame_extends_of_runExtends`). -/
 theorem writeLineViable_of_lineTargets (hv : (epbsSystem ep V).Valid r)

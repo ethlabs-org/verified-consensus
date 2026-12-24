@@ -32,7 +32,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- **No genesis block is above a high origin**: genesis is low at the snapshot cut, read by the
-origin's writer, honest at `c_z`. The growing form of `genesis_not_high`. -/
+origin's writer, honest at `c_z`. -/
 theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}

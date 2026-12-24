@@ -19,8 +19,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 At the regular read `T = ts s + 6Δ` of slot `s = b.slot`, in a run drained to `T` (Joint's fault
 bound `hF` and carry step `hK`), with the horizon-honest ballots of slots `s` and `s + 1` at or
-above `⟨b, PENDING⟩` (`nextSlotBallot_above`'s conclusion), `b` voted by `T`, and a seed ballot of
-slot `s` naming `b` cast by `ts s + Δ` (`readFrame_line`):
+above `⟨b, PENDING⟩` (the conclusion of `nextSlotBallot_above_full`), `b` voted by `T`, and a seed
+ballot of slot `s` naming `b` cast by `ts s + Δ` (`readFrame_line`):
 
 * the reader's store holds `b`: the seed's voter accepted `b` by `ts s + Δ`, and the block row of
   the network service relays it to the reader's tick at `T`, whose finalized tip is below `b`

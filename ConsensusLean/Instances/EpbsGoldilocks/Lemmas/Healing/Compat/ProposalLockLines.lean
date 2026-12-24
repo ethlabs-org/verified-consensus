@@ -205,7 +205,7 @@ theorem youngLockLines_of_parts (hv : (epbsSystem ep V).Valid r)
     · exact htick v j t pre post he hw hds hvt (lt_of_not_ge hlate) l hlk hf hls
 
 /-- **Item 5b in a run drained at the proposal's slot**: the proposal's parent is a viable head of
-every honest deadline cast of its slot, from `parentViable_of_cast_parentHigh` with
+every honest deadline cast of its slot, from `parentViable_of_cast_lockLines` with
 `AttSourcedByLock` from `attSourcedByLock_of_drained` and the lock lines from
 `lockLines_of_drained` and `youngLockLines_of_parts`, with `NextSlotFastCarry` from
 `nextSlotFastCarry_of_drained` and the parent's height from `parent_highAnchor_of_drained`, for

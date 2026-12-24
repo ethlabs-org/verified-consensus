@@ -16,8 +16,8 @@ collision, and with three ready validators against two faulty ones at every time
 keys at every time are `2, 3, 4` (`Hg`, `mem_Hg`), so the growing-fault Sleepy machinery applies
 to its node trace (`simTrace`): the run (`rhoc_runAt`), the finite service (`rhoc_serviceAt`), the
 count shapes at the full committee (`rhoc_boundsAt`, `rhoc_factsAt`, `rhoc_cboundsAt`) and the
-record invariant up to `41` (`rhoc_invariantAt`). Its reads are the full run's for the kept nodes
-(`read_rhoc`). -/
+record invariant up to `41` (`rhoc_invariantAt`). Its reads are the full run's for the kept
+nodes. -/
 
 namespace Consensus.Goldilocks.Test.ProposerHold
 open AsChainShape Shape Blocks Simulation

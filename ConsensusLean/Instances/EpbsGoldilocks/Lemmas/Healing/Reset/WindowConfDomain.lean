@@ -24,7 +24,7 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **Named input: the status anchor, under the joint induction at earlier events**
-(`StatusAnchorInput` with the hypotheses of `ConfAnchorPendingNode` at the cast's cut and the
+(with the hypotheses of `ConfAnchorPendingNode` at the cast's cut and the
 status carry before the cast, `StatusPrior`). -/
 def StatusAnchorInputIH (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
   ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →

@@ -9,11 +9,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 A mechanism witness, not one of the witness kinds (a)–(c) of CONTRIBUTING "Statements" (it
 witnesses no statement's hypotheses): a concrete configuration of the AC lock code
 (`Spec/AC/Locks.lean`: `opponents`, `unlockTarget`), with no trace. It records the mechanism
-behind the open step of HS.3 (a), the retired `voter_unlock_keeps_lock` (formerly in
-AgreeLater). The proposal walk starts at a live lock `L` that survives the proposer's `unlock`.
-`opponents` counts only support votes whose head is in the frame's tree, so a voter whose `Σ.F` is
-strictly below the proposer's can count more opponents of `L` against the same votes. Its `unlock`
-can then move the lock below `L`.
+behind the open step of HS.3 (a). The proposal walk starts at a live lock `L` that survives the
+proposer's `unlock`. `opponents` counts only support votes whose head is in the frame's tree, so a
+voter whose `Σ.F` is strictly below the proposer's can count more opponents of `L` against the same
+votes. Its `unlock` can then move the lock below `L`.
 
 * `frameOK_Φp`, `frameOK_Φy`: the two frames are well formed. `Φy` is rooted at `F_y = G` and `Φp`
   at `F_p = F ≻ G`, and `Φp`'s tree is contained in `Φy`'s.
@@ -253,17 +252,16 @@ and `Φy.F ⪯ Φp.F`.
 
 **What it shows.** `opponents` counts only support votes whose head is in the frame's tree, so
 `unlockTarget` depends on the frame. A lock that survives the proposer's `unlock` need not
-survive the voter's, even against the same votes. That is the step HS.3 (a) needs and the
-retired leaf `voter_unlock_keeps_lock` (formerly in AgreeLater) stated: that a live lock
+survive the voter's, even against the same votes. That is the step HS.3 (a) needs:
+that a live lock
 block of the voter's read point extends the proposer's lock `L`. The proposer's survival does
 not transfer to the voter by the view comparison alone.
 
 **What it does not show.** This is a configuration of the lock code, not a trace. It does not
-show that the configuration is reachable in a Goldilocks run satisfying the retired HS.3 (a)
-premises, nor that `voter_unlock_keeps_lock` or HS.3 (a)
-is false. In particular it does not construct the run's FG histories with
-the voter's `Σ.F` below the proposer's, the honest locks that HS.3 (a)'s start premise requires,
-or a vote that differs from the proposal. -/
+show that the configuration is reachable in a Goldilocks run satisfying the premises
+of HS.3 (a), nor that HS.3 (a) is false. In particular it does not construct the run's FG histories
+with the voter's `Σ.F` below the proposer's, the honest locks that HS.3 (a)'s start premise
+requires, or a vote that differs from the proposal. -/
 theorem unlockTarget_frame_dependent :
     unlockTarget sp7 Φp V 2 bL = bL ∧ unlockTarget sp7 Φy V 2 bL = bF ∧
       ¬ Φy.Anc bL (unlockTarget sp7 Φy V 2 bL) ∧

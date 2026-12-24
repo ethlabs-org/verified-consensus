@@ -73,8 +73,8 @@ theorem old_lock_unlocked (hv : (epbsSystem ep V).Valid r) (v : V) (lo i0 n : Na
   exact ⟨q, exists_talliesAt_of_mem v _ q hmem, hk, hlq, hall, hst⟩
 
 /-- **The unlock input of a reader's voter tally of the candidate's slot** (`hUnlock` of
-`readerLocks_comparable`). An honest voter tally `q` of slot `b.slot` appended at event `j'`, whose
-frame is the erased frame of a store `st` inside the reader's store at a later honest cut `k`,
+`readerLocks_comparable_node`). An honest voter tally `q` of slot `b.slot` appended at event `j'`,
+whose frame is the erased frame of a store `st` inside the reader's store at a later honest cut `k`,
 holds in its views a half-committee of supported votes for `⟨b, PENDING⟩`
 (`honestViewMajorityH_of_drained`, the honest ballots naming `⟨b, PENDING⟩` by `hRoot`, `hPend`),
 and `st` holds `b` above its finalized block (a vote's frame block of `b`'s root). -/

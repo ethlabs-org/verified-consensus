@@ -28,7 +28,7 @@ through `releaseAll` of the candidates it signs. A poll step's own candidate is 
 node state through its released block. `atProposal` names the engine node at that duty (after the
 clock, the two leading poll steps and the node's tick); `proposal_releasable` is stated on it,
 because the proposal the engine releases is `propose` of that node, not of the node before the
-tick. `node_of_tick_public` then matches `tick_node_eq` against the node's `onTick`.
+tick. The proofs then match `tick_node_eq` against the node's `onTick`.
 
 A delivery runs `process`, then the delivery's poll step (`deliverOrder := [.poll]`, at `t ≥ 0`)
 and the gossip (`Model.Run.deliver`); the FG update is never due there, so the poll only pops the

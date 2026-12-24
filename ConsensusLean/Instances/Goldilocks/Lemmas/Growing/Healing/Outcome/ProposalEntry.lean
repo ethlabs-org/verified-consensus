@@ -16,8 +16,8 @@ public section
 A high left entry of the store of a proposer honest at its own cut has a crossing attestation
 whose high origin was written before the proposal slot, or is covered by a healed member
 with an earlier label (`proposal_entry_below_old_or_healed_at`): the crossing supplier of
-the proposer's fork-choice root and height floor
-(`Healing/Outcome/RootFloor`). -/
+the proposer's fork-choice root and height
+floor. -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

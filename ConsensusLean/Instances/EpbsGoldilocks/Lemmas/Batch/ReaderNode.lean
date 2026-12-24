@@ -7,10 +7,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ReadMajority
 
 /-! # Older locks over a window, for any candidate node of a held block
 
-`oldLock_comparable`, `readerLocks_comparable` and `readerLocks_comparable_mid` (Batch/ReaderOld)
-for a candidate `P` rooted at the held block `b`, of any status, with the unlocking views'
-half-committee of votes above `P` in the tally's frame rather than naming `⟨b, PENDING⟩`. Conjunct
-4 uses `P = ⟨b, FULL⟩`, whose honest batch targets may split between FULL-binding children. -/
+`oldLock_comparable_node`, `readerLocks_comparable_node` and `readerLocks_comparable_mid_node`: the
+older locks of a reader over a window are on the line of a candidate `P` rooted at the held block
+`b`, of any status, with the unlocking views' half-committee of votes above `P` in the tally's frame
+rather than naming `⟨b, PENDING⟩`. Conjunct 4 uses `P = ⟨b, FULL⟩`, whose honest batch targets may
+split between FULL-binding children. -/
 
 public section
 
@@ -104,10 +105,11 @@ theorem readerLocks_comparable_node (hv : (epbsSystem ep V).Valid r)
   exact oldLock_comparable_node hv hnc (hPb := hPb) hn hvn hr hB hf hsub hbst hFb H hH hVotes
     hlx hok
 
-/-- **`readerLocks_comparable` with the guard passing at an intermediate cut.** The window runs
+/-- **`readerLocks_comparable_node` with the guard passing at an intermediate cut.** The window runs
 from cut `i0` to `i0 + n₁ + n₂`; the guard is below `s + 1` at `i0` and at least `s + 1` at
 `m = i0 + n₁` (the reader's deadline tick). Locks of slot below `s` at the end are moved locks of
-cut `m` (`oldLift_cuts` from `m`), which are on `b`'s line (`readerLocks_comparable` at `m`). -/
+cut `m` (`oldLift_cuts` from `m`), which are on `b`'s line (`readerLocks_comparable_node` at `m`).
+-/
 theorem readerLocks_comparable_mid_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {s : Nat} (hF : CommitteeHonestHalf r s)
     {b : Beacon (Fintype.card V)}

@@ -11,11 +11,11 @@ public section
 
 /-! # Block calls of the canonical trace in the engine views, given the tick releases
 
-The engine-event analysis shared by the constant-fault rows of `Simulation/{Evidence,Transport}`
-and the growing-fault rows of `Growing/Simulation/{Endpoint/Outputs,NoColl}`. A block call of the
-canonical trace comes from a public engine tick, which emits it, or from a delivery, which carries
-its canonical object. The premise `hrel` supplies the releases of a public tick; each fault model
-supplies it from its own release analysis:
+The engine-event analysis of `Simulation/Transport` and of the growing-fault rows of
+`Growing/Simulation/{Endpoint/Outputs,NoColl}`. A block call of the canonical trace comes from a
+public engine tick, which emits it, or from a delivery, which carries its canonical object. The
+premise `hrel` supplies the releases of a public tick; each fault model supplies it from its own
+release analysis:
 
 * `block_call_in_view_of_releases`: every called block, accepted or refused, has a parent and its
   canonical object is in the view of the engine node of its event, right after the event;

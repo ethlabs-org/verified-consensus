@@ -14,11 +14,11 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The reader's locks at its regular tick
 
-R4 of conjunct 1 at the reader's run (`readerLocks_at_tick`): the window of slot `b.slot + 1` from
-the first event at or after its start to the reader's regular tick at `ts(b.slot + 1) + 2Δ`, the
-reader's deadline tick inside it, no restart there (Healthy, restarts by GST), the guard below
+R4 of conjunct 1 at the reader's run (`readerLocks_at_tick_node`): the window of slot `b.slot + 1`
+from the first event at or after its start to the reader's regular tick at `ts(b.slot + 1) + 2Δ`,
+the reader's deadline tick inside it, no restart there (Healthy, restarts by GST), the guard below
 `b.slot + 1` before the window (`emitOnce_atCut`), the honest ballots on `b`'s line, and the
-unlocking voter tally of slot `b.slot`, give `readerLocks_comparable_mid`. -/
+unlocking voter tally of slot `b.slot`, give `readerLocks_comparable_mid_node`. -/
 
 public section
 

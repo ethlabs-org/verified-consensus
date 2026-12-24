@@ -12,7 +12,7 @@ public section
 
 The gate `voteK_gate`, and, on a run record of the canonical growing trace, P
 (`voteK_committeeP`: the pools and the optimistic-check states) hold for the run's dictionary
-`voteK` (`GS/CommitteeVotes`, with `voteK_bindsSel`). With the committee size `voteK_ncard` they
+`voteK` (with `voteK_bindsSel`). With the committee size `voteK_ncard` they
 are the committee facts `voteK_facts`. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing

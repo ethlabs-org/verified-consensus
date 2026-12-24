@@ -9,7 +9,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Trace
 compromise is permanent). Each law constrains the nodes honest at the time of the cut it reads; a
 message stays owed after its sender is compromised, and a recipient is served while honest. At
 `H := fun _ => H₀` they are `ACLocalRun A H₀ U tr` and `SyncAC A H₀ U a b tr`
-(`Lemmas/Growing/Run/Const`). -/
+(`ProtocolBlocks/Lemmas/Growing/Compose/Const`). -/
 
 namespace Consensus.Goldilocks
 

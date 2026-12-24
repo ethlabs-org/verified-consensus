@@ -101,7 +101,7 @@ theorem rounds_le_warm_proposal_at_of_healing {hold : Time} (O : ACHealing A sg 
 /-- Leaf 9: an equal-height report above a warm proposal is strictly above the reader's `h_j`.
 The supplier's proposal bounds transfer through report membership (`report_in_frame`); constant
 maximum height and top status compare the reader's justified height with the proposer's.
-Neither the report's `fcRoot` ancestry nor the conditional window root is needed. -/
+No ancestry of the report's fork-choice root is needed. -/
 theorem report_kind_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold) :
     report_kind_of_warm_at A sg O := by
   intro cm proposer dg H tr lo hi floor u kindJ J B R z kB y i hrun hnc hframe hz hdes hB hBs

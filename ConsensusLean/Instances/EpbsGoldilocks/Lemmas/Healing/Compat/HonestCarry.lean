@@ -19,7 +19,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **The honest ballot carry of a lock**: every horizon-honest slot-`s` ballot emitted by `z` is
 above `L`'s root (`hBA`), and, for a FULL or EMPTY target, the status carry of a family `Q` holding
-`L` (`statusCarry_all`'s conclusion, `hCarryAll`) applies. Then every such ballot extends
+`L` (`statusCarry_all`'s conclusion) applies. Then every such ballot extends
 `L.target`. -/
 theorem honestCarry_of_lock (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {z : Time} {s : Nat} {L : Lock} (hLs : L.slot < s)

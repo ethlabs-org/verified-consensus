@@ -279,7 +279,7 @@ of a restored slot has an honest writer read `q` confirming `x'` above the lock'
 gate `ts q.slot + 6Δ` (`restored_regular_writer_of_casts`); an optimistic `q`, read before
 `ts q.slot + 2Δ`, has a retained ready supporter (`outage_optimistic_writer_cast`). Every such
 cast is dispatched by slot (`outage_restored_cast_of_dispatch`): the first restored slot by
-`OutageFirstRestoredCast`, a later one by `OutagePostWindowCarry`. -/
+`OutageFirstRestoredCast`, a later one by `Proofs/Correct/OutagePostWindow`. -/
 theorem outage_gate_locks_compatible {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time} {x y : V}
     {s j σ : Nat} {P : Node}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)

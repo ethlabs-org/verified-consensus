@@ -41,7 +41,7 @@ that `y` signs at trace index `k`, so `s := tr.time k`.
   invariant read at the first poll of tick `t`: `a` was signed at `s`, so it is either in the
   outbox at `s` (released in the batch at `s`) or in `State.held`, and `pollBatch` with
   `release (st.now) = true` releases every held attestation.
-* `withheld t := a ∈ st.held` for the node's state `st` at tick `t`. `hgone` follows from the
+* `withheld t := a ∈ st.held` for the node's state `st` at tick `t`. That it ends follows from the
   invariant that `held` holds own signings not yet released; if `a` can be signed more than once,
   instantiate `s` with its latest signing at or before `t`. A held attestation is not in the
   node's pool, so its own proposals cannot carry it before its release.

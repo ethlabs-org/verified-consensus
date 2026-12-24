@@ -13,7 +13,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.WaitingRun
 Validator `1` restarts at `2`, so its AC is not joined at `2` and every AC call only records what
 it receives (`G5Rejection.onMessage_idle` and its siblings). Its AC blocks stay genesis alone, so
 `release` has no candidate and records no check (`Q.release`). The item it receives does not carry
-its bid, so the item is not admitted. Its tick releases `oBid` (`tick_releases`); every object it
+its bid, so the item is not admitted. Its tick releases `oBid`; every object it
 releases or receives carries no HEAD vote (`NoHead`). -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode.Waiting

@@ -22,7 +22,7 @@ Only the locks live at the cast matter to its anchor.
 
 The walk-input locks are those of the cut moved down, or written by an earlier tally of the event
 below its confirmation (`walkInput_of_head_cast_emit_order`). Stock's Sleepy transfer takes the
-same input as `hlocks` (Goldilocks/Lemmas/Growing/Sleepy/Node/Transfer.lean). -/
+same input as `hlocks` (Goldilocks/Lemmas/Growing/Sleepy/Kernel/Transfer.lean). -/
 
 public section
 

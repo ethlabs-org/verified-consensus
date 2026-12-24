@@ -19,11 +19,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 Pieces of the regular FULL row of G4(b) (`RegularFull`), whose read is the reader's regular tick at
 `ts(b.slot + 2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
-* `drainedAt_mono`: a run drained at a slot is drained at every later slot (same read bound);
-* `finalized_anc_candidate_two`: the finalized-tip step of `finalized_anc_candidate` for stores of
-  blocks of slot at most `b.slot + 2` (a finalized block other than genesis is two slots below a
+* `finalized_anc_candidate_run_two`: the finalized-tip step of `finalized_anc_candidate` for stores
+  of blocks of slot at most `b.slot + 2` (a finalized block other than genesis is two slots below a
   block of its store, `store_F_slot`);
-* `regularView_batch_node`: the batch votes in a reader's regular view (`regularView_batch`) for
+* `regularView_batch_node`: the batch votes in a reader's regular view, for
   any candidate node `x` and batch slot, the honest votes extending `x` rather than naming it
   (`promptBallot_runExtends`). -/
 
@@ -36,8 +35,8 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open Classical in
-/-- **The batch votes in a reader's regular view, for any candidate node.** `regularView_batch`
-(RegularVotes.lean) for the Healthy batch premise (denominator 3) for a node `x` at slot `σ`: with
+/-- **The batch votes in a reader's regular view, for any candidate node.** For
+the Healthy batch premise (denominator 3) and a node `x` at slot `σ`: with
 GST at or before `ts(σ)` and the freeze `ts(σ) + 3Δ` within the service horizon, at an honest
 reader's regular tally `q₂` of slot `σ` whose finalized block after the event is below every honest
 block named by a horizon-honest ballot of slot `σ` (`hFB`), the seats of slot `σ` and their

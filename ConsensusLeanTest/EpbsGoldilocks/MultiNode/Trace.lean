@@ -9,8 +9,8 @@ The envelope `oEnv` is the one `k1` releases at the delivery of `oItem` (event `
 continues `evC0` with the delivery of the unsigned sample `oObs` (ignored on receipt) and of
 `oEnv` to `k0` at time `4` (events `12`, `13`), then the ticks of time `5` (`14`, `15`). Both
 nodes satisfy the invariant at every cut (`inv_cut`), every released object is good
-(`released_good`), and both nodes hold `B2` from time `4` with its payload received by time `4`
-(`k0_final`, `k1_final`). -/
+(`released_good`), and both nodes hold `B2` from time `4` with its payload received by time
+`4`. -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 

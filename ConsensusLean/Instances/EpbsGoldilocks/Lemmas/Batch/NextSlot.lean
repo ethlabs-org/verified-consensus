@@ -15,10 +15,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # Honest ballots of the candidate's slot and the next are above the candidate
 
-G4(b) conjunct 1's ballot step (`nextSlotBallot_above`), by strong induction on the event index: a
-seated, horizon-honest ballot of slot `b.slot` is above `⟨b, PENDING⟩`; one of slot `b.slot + 1` is
-(`nextCast_above`), given the lines of the high joint locks (`linesStep_of_line`) and of the
-pre-cast locks (`castLocks_comparable`), which follow from the claim for the earlier events. -/
+G4(b) conjunct 1's ballot step (`nextSlotBallot_above_full`), by strong induction on the event
+index: a seated, horizon-honest ballot of slot `b.slot` is above `⟨b, PENDING⟩`; one of slot
+`b.slot + 1` is (`nextCast_above`), given the lines of the high joint locks (`linesStep_of_line`)
+and of the pre-cast locks (`castLocks_comparable`), which follow from the claim for the earlier
+events. -/
 
 public section
 
@@ -56,7 +57,7 @@ theorem emittedAt_slot_le (hv : (epbsSystem ep V).Valid r) {a : HeadVote (Fintyp
   linarith
 
 /-- **The high joint locks are on the candidate's line given the next-slot line before an event.**
-`hLinesStep` of `nextSlotBallot_above` at an event before the start of slot `b.slot + 2`, from
+At an event before the start of slot `b.slot + 2`, from
 `rootsComparable_high`: a lock's counted ballot is horizon-honest, emitted before the event, of a
 slot at least `b.slot`, so at most `b.slot + 1` and covered by `NextLineBefore`; it is seated
 (`hSeat`), and `b`'s line is voted by `z` (`hVoted`). -/
@@ -122,8 +123,8 @@ theorem castLocks_comparable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSys
     (emittedAt_slot_le hv ha ((evtTime_mono hv hjc.le hjl).trans_lt hjt))))
 
 /-- **Seated, horizon-honest ballots of the candidate's slot and the next are above it, from the
-slot's casts.** `nextSlotBallot_above` with the Healthy batch premise replaced by what it is used
-for: every horizon-honest seated ballot of slot `b.slot` names `⟨b, PENDING⟩` (`hCast`). -/
+slot's casts.** The Healthy batch premise is replaced by what it is used for: every horizon-honest
+seated ballot of slot `b.slot` names `⟨b, PENDING⟩` (`hCast`). -/
 theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)

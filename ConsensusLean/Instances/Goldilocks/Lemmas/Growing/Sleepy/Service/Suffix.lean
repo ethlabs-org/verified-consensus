@@ -17,13 +17,13 @@ public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: the suffix of the proposal walk
 
-The growing-fault forms of `Compose/Service/Suffix`: at a slot-`s` vote of a node honest then,
+At a slot-`s` vote of a node honest then,
 with the proposer honest at `t_s + Δ` (the hold, so at the vote, which is cast by `t_s + Δ`), the
 proposer's best child on the suffix from the pivot is the voter's (`suffix_agree_at`), no old
 child of `Q` is eligible at the voter (`old_child_ineligible_at`), and `P` is in the voter's
 viable voter block tree (`proposal_at_voter_at`).
 
-The forms of `Compose/Service/Suffix` under the suffix service (`suffix_agree_of`,
+The forms under the suffix service (`suffix_agree_of`,
 `old_child_ineligible_of`, `proposal_at_voter_of`) name only the proposer and the voter, at cuts up
 to the vote. They are applied to the prefix through the vote's time `d`, with the service through
 `min b d`; the genesis forms (`*_at`) and the seeded forms (`*_from`) share them. The genesis forms

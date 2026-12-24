@@ -12,7 +12,7 @@ Goldilocks run (`GoldilocksRun`, `Compose.NoCollRun`) under `Sleepy` (`SleepyRun
 
 * **R.1** (`sleepySafe`, `confirmed_safe_sleepy`): retired as a milestone statement; its finite
   form for ready readers up to a horizon is `Regimes.Growing.sleepy_safe_at`. The prefix form
-  `confirmed_safe_sleepy_prefix` has no node-level row: it is the generic prefix result of a good
+  has no node-level row: it is the generic prefix result of a good
   protocol, which the family gets through its acceptance.
 * **R.2** (`sleepyLive`, `includeSleepy`, `growSleepy`, `confirmed_txLive_sleepy`; uses A1.7,
   F.4): stated over a slot committee as `Regimes.Growing.IncludeSleepy` and `GrowSleepy`

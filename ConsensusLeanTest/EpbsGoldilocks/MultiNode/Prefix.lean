@@ -7,10 +7,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 /-! # The two-node run: the first twelve cuts
 
 For every continuation `ys` of `evC0`, both nodes satisfy the invariant at every cut through `12`
-(`inv0_*`, `inv1_*`), every object released by the first twelve events is good
-(`released_good0`), `k1` bids `bid1` (`bid1_builder`, `oBid_released`), `k0` proposes `oItem`
+(`inv0_*`, `inv1_*`), every object released by the first twelve events is good,
+`k1` bids `bid1` (`bid1_builder`, `oBid_released`), `k0` proposes `oItem`
 (`oItem_released`), and `k1` releases an envelope binding `B2` at the delivery of `oItem`
-(`env_released`). -/
+(`oEnv_released`). -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 

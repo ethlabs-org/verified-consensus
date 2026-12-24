@@ -17,7 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The reader's locks at its regular tick, for any candidate node and batch slot
 
-`readerLocks_at_tick` (Batch/ReaderWindow) for a candidate `P` rooted at the honest block `b`, of
+`readerLocks_at_tick_node`, for a candidate `P` rooted at the honest block `b`, of
 any status, and any batch slot `s`: the reader's regular tick at `ts(s + 1) + 2Δ`, its deadline
 tick at `ts(s + 1) + Δ`, the honest ballots of slots `s` and `s + 1` above `P`, and the unlocking
 views' half-committee above `P` (`readerLocks_comparable_mid_node`). Conjunct 4 uses
@@ -36,7 +36,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 `ts(s + 1) + 2Δ`, have its deadline tick `kD` at `ts(s + 1) + Δ`, which raises its guard
 to `s + 1` (`voted_at_deadline`; restarts are by GST, `restartTime_le_gst`). Given that the
 seated horizon-honest ballots of slots `s` and `s + 1` are above `⟨b, PENDING⟩`
-(`hNext`, `nextSlotBallot_above`) and the unlock input of the reader's voter tallies of slot
+(`hNext`, `nextSlotBallot_above_full`) and the unlock input of the reader's voter tallies of slot
 `s` (`hUnl`, `unlock_of_view`), every lock of the reader before its regular tick is
 comparable with `⟨b, PENDING⟩`. -/
 theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)

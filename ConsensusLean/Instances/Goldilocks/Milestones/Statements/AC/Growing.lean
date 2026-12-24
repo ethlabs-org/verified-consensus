@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremi
 
 /-! # Goldilocks milestones ACBase and ACSteps under growing faults (statements)
 
-The statements of `Statements/AC/{Base,Steps}` that bind the honest set, for a time-indexed
+The statements about the available chain that bind the honest set, for a time-indexed
 honest set `H` (antitone), over `Growing.ACLocalRun` / `AC.Growing.ACRun`:
 
 * a node named at a cut is honest at that cut's time; a vote or a lock write is by a node honest
