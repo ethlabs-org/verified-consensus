@@ -3,13 +3,17 @@ public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Trace
 
 @[expose] public section
 
-/-! # Goldilocks milestone FGStore, part 3: the FG service lemmas (statements)
+/-! # Goldilocks milestone FGStore, part 3: the FG service lemmas (notions)
 
 Adapted from `specs/goldilocks/tex/goldilocks-claims.tex`, §"L1: components / Finality gadget",
 with a weakened P5: the good window `GW(E, a, k_F)`, G1.6 (entry whose previous height is
 justified, theorem A), G1.7 (entry whose previous height is not justified, two windows, theorem B),
 G1.8 (crossing and coverage, corollary C) and G1.9 (a) (cache acceptance, per call).
 G1.9 (b) is not fixed in the claims yet, and G1.10 at C1.1's scope is a composition statement.
+
+This file has the notions, the good window for a fixed honest set, and G1.9 (a), which binds no
+honest set. G1.6–G1.8 are stated once, for growing faults (`Statements/FGStore/Growing`); their
+proof reads the window of a run cut at the proposal, where the honest set is fixed.
 
 **Shape: over FG traces.** The conclusions are about one chain and the FG transition, but the
 good window is a premise on attestations as they reach an honest proposer: when they are signed (P2,
@@ -113,97 +117,6 @@ def JustifiesEntry (st : Store P ACP) (T : NodeBlock P ACP) (h : Nat) (X : NodeB
   X ∈ st.tree ∧ st.Anc T X ∧ (st.σ X.root).hj = h ∧ (st.σ X.root).J = T.root ∧
     ∀ Y ∈ st.tree, st.Anc T Y → st.Anc Y X → Y ≠ X →
       (st.σ Y.root).h = h ∧ (st.σ Y.root).Th = T.root
-
-/-- **G1.6, entry whose previous height is justified (theorem A).** Let `E` be an entry whose
-previous height is justified with predecessor `P_E` and `GW(E, a, k_F)`. Then on the chain of `B*`:
-`E` is justified at `B*` or at an earlier block `X` (so by slot `u + D`), `h` is not left before `X`
-(in particular not by timeout), and `P_E` is finalized at `X` or before (`σ[X].F = J_E`, `σ[X].h_F =
-h − 1`). -/
-def PreviousHeightJustifiedEntry : Prop :=
-  ∀ (acp₀ : ACP) (H : Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
-    FGLocalRun acp₀ H U tr → ∀ (cF : Nat) (T : NodeBlock P ACP) (a kF : Nat) (p : Fin P.n)
-      (i : Nat) (Bs Pr : NodeBlock P ACP) (R : Finset (FG.Att P.n)),
-    GoodWindow P ACP H tr cF T a kF p i Bs Pr R →
-    ((tr.store p i).σ T.root).previousHeightJustified →
-    ∃ X, JustifiesEntry P ACP (tr.store p (i + 1)) T ((tr.store p i).σ T.root).h X ∧
-      (tr.store p (i + 1)).Anc X Bs ∧
-      ((tr.store p (i + 1)).σ X.root).F = ((tr.store p i).σ T.root).J ∧
-      ((tr.store p (i + 1)).σ X.root).hF = ((tr.store p i).σ T.root).hj
-
-/-- **G1.7, entry whose previous height is not justified, two windows (theorem B).** Let `U` be an
-entry whose previous height is not justified (height `h`, entry block `T`) with `GW(U, a₀, k_F)`
-(target attestations, no finality pair needed). Then `U` justifies at a block `X` of `B*₀`'s chain
-(so `u₁ = X.slot ≤ u₀ + D₀`), appending `Q = (h, T_h)`, and `X` enters a height whose previous
-height is justified `E₁` (its own entry) with predecessor `Q`. If moreover `GW(E₁, a₁, k_F)` for
-that actual entry `X`, with serving block `B*₁`, then on the chain of `B*₁` the pair `Q` is
-finalized at a block `Z ⪯ B*₁` (so by `u₁ + D₁ ≤ u₀ + D₀ + D₁`): `σ[Z].F = T_h`, which covers `T_h`
-and every ancestor.
--/
-def PreviousHeightNotJustifiedEntry : Prop :=
-  ∀ (acp₀ : ACP) (H : Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
-    FGLocalRun acp₀ H U tr → ∀ (cF : Nat) (T : NodeBlock P ACP) (a₀ kF : Nat) (p : Fin P.n)
-      (i : Nat) (Bs Pr : NodeBlock P ACP) (R : Finset (FG.Att P.n)),
-    GoodWindow P ACP H tr cF T a₀ kF p i Bs Pr R →
-    ¬ ((tr.store p i).σ T.root).previousHeightJustified →
-    ∃ X, JustifiesEntry P ACP (tr.store p (i + 1)) T ((tr.store p i).σ T.root).h X ∧
-      (tr.store p (i + 1)).Anc X Bs ∧
-      (((tr.store p i).σ T.root).h, T.root) ∈ ((tr.store p (i + 1)).σ X.root).pending ∧
-      ((tr.store p (i + 1)).σ X.root).h = ((tr.store p i).σ T.root).h + 1 ∧
-      ((tr.store p (i + 1)).σ X.root).Th = X.root ∧
-      ((tr.store p (i + 1)).σ X.root).previousHeightJustified ∧
-      ∀ (a₁ : Nat) (p₁ : Fin P.n) (i₁ : Nat) (Bs₁ Pr₁ : NodeBlock P ACP)
-        (R₁ : Finset (FG.Att P.n)), GoodWindow P ACP H tr cF X a₁ kF p₁ i₁ Bs₁ Pr₁ R₁ →
-        ∃ Z ∈ (tr.store p₁ (i₁ + 1)).tree, (tr.store p₁ (i₁ + 1)).Anc Z Bs₁ ∧
-          ((tr.store p₁ (i₁ + 1)).σ Z.root).F = T.root ∧
-          ((tr.store p₁ (i₁ + 1)).σ Z.root).hF = ((tr.store p i).σ T.root).h
-
-/-- **G1.8 (a), crossing bound (corollary C).** Let `C` be a block at an honest node `y` whose
-chain extends an entry `T` of slot `u` (height `h`), and let `g ≥ 1`, `r ≥ 1` with
-`C.slot ≥ u + max(δ_t, r) + g − 1`. If in every `g` consecutive slots after `u` up to `C.slot`
-the chain of `C` has an honest proposal whose proposer's pool, for a proposal of slot at least
-`u + r`, holds current-entry attestations (height `h`, root `T_h`, target or timeout) by a
-progress quorum for its parent's chain before its proposal, then the chain of `C` leaves height `h`,
-by justification or timeout, within `max(δ_t, r) + g − 1` slots of `u`. (`r ≥ 1`: attestations for
-an entry of slot `u` are signed from `t_u` on; at `max(δ_t, r) = 0` the bound would be one slot
-short.) -/
-def Crossing : Prop :=
-  ∀ (acp₀ : ACP) (H : Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
-    FGLocalRun acp₀ H U tr → ∀ y ∈ H, ∀ (k : Nat) (C T : NodeBlock P ACP) (g r : Nat),
-    C ∈ (tr.store y k).tree → IsEntry P ACP (tr.store y k) T → (tr.store y k).Anc T C →
-    1 ≤ g → 1 ≤ r → T.slot + max P.δt r + g - 1 ≤ C.slot →
-    (∀ w, T.slot < w → w + g - 1 ≤ C.slot →
-      ∃ (Y Pr : NodeBlock P ACP) (p : Fin P.n) (j : Nat), HonestProposal P ACP H tr p j Y Pr ∧
-        (tr.store y k).Anc Y C ∧ w ≤ Y.slot ∧ Y.slot ≤ w + g - 1 ∧
-        (T.slot + r ≤ Y.slot →
-          P.fg.quorum.On ((tr.store p j).σ Pr.root).chain (((tr.store p j).atts.filter fun x =>
-            x.h = ((tr.store y k).σ T.root).h ∧ x.T = T.root).map FG.Att.val).toFinset)) →
-    ∃ X ∈ (tr.store y k).tree, (tr.store y k).Anc T X ∧ (tr.store y k).Anc X C ∧
-      ((tr.store y k).σ T.root).h < ((tr.store y k).σ X.root).h ∧
-      X.slot ≤ T.slot + max P.δt r + g - 1
-
-/-- **G1.8 (b), coverage after failed entries (corollary C).** Let `T₁ ⪯ T` on the chain of
-`B*₀`, where `T` is an entry whose previous height is not justified and `T₁` is any ancestor of
-`T`, and let `T` and its actual successor entry, entered by justifying it, satisfy G1.7's two
-windows, with serving block `B*₁`. Then `T₁` is covered on the chain of `B*₁` within
-`Σ τ_i + D₀ + D₁ = (T.slot − T₁.slot) + D₀ + D₁` slots of `T₁.slot`, that is by slot
-`T.slot + D₀ + D₁`: some `Z ⪯ B*₁` has a finalized block that extends `T₁`. The paper's premises
-that `T₁` is an entry strictly below `T` and that the entries after `T₁` up to `T` cross by
-timeout are not needed: the conclusion follows from G1.7 at `T` and `T₁ ⪯ T`. -/
-def Coverage : Prop :=
-  ∀ (acp₀ : ACP) (H : Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
-    FGLocalRun acp₀ H U tr → ∀ (cF : Nat) (T₁ T : NodeBlock P ACP) (a₀ kF : Nat) (p : Fin P.n)
-      (i : Nat) (Bs Pr : NodeBlock P ACP) (R : Finset (FG.Att P.n)),
-    GoodWindow P ACP H tr cF T a₀ kF p i Bs Pr R →
-    ¬ ((tr.store p i).σ T.root).previousHeightJustified →
-    (tr.store p i).Anc T₁ T →
-    ∀ X, JustifiesEntry P ACP (tr.store p (i + 1)) T ((tr.store p i).σ T.root).h X →
-      (tr.store p (i + 1)).Anc X Bs →
-    ∀ (a₁ : Nat) (p₁ : Fin P.n) (i₁ : Nat) (Bs₁ Pr₁ : NodeBlock P ACP)
-      (R₁ : Finset (FG.Att P.n)), GoodWindow P ACP H tr cF X a₁ kF p₁ i₁ Bs₁ Pr₁ R₁ →
-      ∃ Z ∈ (tr.store p₁ (i₁ + 1)).tree, (tr.store p₁ (i₁ + 1)).Anc Z Bs₁ ∧
-        Z.slot ≤ T.slot + (a₀ + cF + kF) + (a₁ + cF + kF) ∧
-        ∃ F ∈ (tr.store p₁ (i₁ + 1)).tree, F.root = ((tr.store p₁ (i₁ + 1)).σ Z.root).F ∧
-          (tr.store p₁ (i₁ + 1)).Anc T₁ F
 
 open Classical in
 /-- The FG state after `update_finality(Σ, σ)`'s `h_max` and justification steps, which its
