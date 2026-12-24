@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service
 public import ConsensusLeanTest.Goldilocks.FGStore.TimeoutEntry
 @[expose] public section
 
@@ -512,8 +512,8 @@ theorem trV_coverage :
       ∃ F ∈ (trV.store w₀ (17 + 1)).tree, F.root = ((trV.store w₀ (17 + 1)).σ Z.root).F ∧
         (trV.store w₀ (17 + 1)).Anc Bf F := by
   obtain ⟨hr, hw, hnb, -, hT₁T, -, -, hJ, hXB, hw₁⟩ := trV_coverage_premises
-  exact coverage P₁ Unit () {w₀} _ trV hr 1 Bf Bc 0 0 w₀ 14 Bx Bc {aC} hw hnb hT₁T
-    Bx hJ hXB 0 w₀ 17 By Bx {aX} hw₁
+  exact Growing.coverage P₁ Unit () _ _ trV hr.growing 1 Bf Bc 0 0 w₀ 14 Bx Bc {aC} hw.growing hnb
+    hT₁T Bx hJ hXB 0 w₀ 17 By Bx {aX} hw₁.growing
 
 /-- (a) The conclusion of `trV_coverage`, concretely and tight: after cut `17`, `By` (slot
 `7`) finalizes `Bc` (`σ[By].F = Bc.root`, `h_F = 4`), which extends `Bf`; the slot bound
