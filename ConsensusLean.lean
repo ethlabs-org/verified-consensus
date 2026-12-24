@@ -1365,6 +1365,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.WeakBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.JointRule.Handover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.AnchorStepsGap
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.CoefficientAdapters
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
@@ -1496,6 +1497,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
 public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
+public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
