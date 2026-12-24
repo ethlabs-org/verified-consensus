@@ -40,7 +40,7 @@ structure RequestsKept : Prop where
 structure SetCorrect : Prop where
   /-- Every request submitted to an honest awake node is on the finalized chain of every ready node
   by the final deadline. -/
-  requested : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
+  requested : ∀ i gst, HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     ∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
@@ -50,7 +50,7 @@ structure SetCorrect : Prop where
   /-- **Every request takes effect by its deadline.** Once an honest node has a chain finalized,
   every table of every ready node's head applies all its requests, in the chain's order and before
   any other, from the deadline on. -/
-  effective : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
+  effective : ∀ i gst, HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
@@ -77,11 +77,11 @@ structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F)
   exit : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
     TakesEffect L K M D (N (pubOf E) hn) rho (· = .exit)
   sleepy : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
-    (weighted L K M N).sleepy rho ∧ TablesUsed M (N (pubOf E) hn) rho rho.horizon
+    (weighted K M N).sleepy rho ∧ TablesUsed M (N (pubOf E) hn) rho rho.horizon
   outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), Clean rho ∧
-      (weighted L K M N).outage rho T b₀ b₁ ∧ TablesUsed M (N (pubOf E) hn) rho T
+      (weighted K M N).outage rho T b₀ b₁ ∧ TablesUsed M (N (pubOf E) hn) rho T
   beyond : ∃ (E : Env V) (rho : Run F E) (i : K.Idx) (g : Time) (v : V) (j : Nat),
-    Clean rho ∧ (weighted L K M N).healthy rho g ∧
+    Clean rho ∧ (weighted K M N).healthy rho g ∧
       LedOn L K rho .final i (readyFrom K rho g) rho.horizon ∧
       (∃ c b, FirstAccepts (N (pubOf E) hn) rho v j c b) ∧
       healFrom K rho .final i g ≤ rho.cutTime (j + 1) ∧
@@ -102,11 +102,11 @@ structure Correct {O : OutputSchema} {F : ProtocolFamily O}
     (∀ (E : Env V) (rho : Run F E), rho.StructuralValid →
       AlwaysRun rho (txs (pubOf E)) (WeightAccountable K M (N (pubOf E) hn) rho) ∧
       RequestsKept (N (pubOf E) hn) rho ∧
-      (SleepyRun L K rho ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho) ∧
-        HealthyRun L K rho ((weighted L K M N).healthy rho) ∧
+      (SleepyRun L K rho ((weighted K M N).sleepy rho) ((weighted K M N).outage rho) ∧
+        HealthyRun L K rho ((weighted K M N).healthy rho) ∧
         SetCorrect L K M D (N (pubOf E) hn) rho ∨ rho.Forgery ∨ rho.HashCollision)) ∧
     (K.params.Room (Fintype.card V) →
-      Occurs L K (weighted L K M N) V ∧ ChangesOccur L K M D N V hn)
+      Occurs L K (weighted K M N) V ∧ ChangesOccur L K M D N V hn)
 
 section Table
 

@@ -61,16 +61,16 @@ private theorem confirmed_of_nonfinal {cap : Capability} {out : Output} (hcap : 
   · exact (hcap rfl).elim
 
 private theorem runSleepy_of_facts (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho)
+    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon) :
     RunSleepy (⟨E, rho⟩ : (epbsSystem ep V).Run) := by
-  have h := (sleepy_iff (O := epbsSchema) (K := epbsAdvert ep) epbsLeaders_observes rho).2 hs
+  have h := (sleepy_iff (O := epbsSchema) (K := epbsAdvert ep) rho).2 hs
   rw [← epbsLeaders_progress] at h
   exact ⟨⟨hv, hc⟩, faultyShort_iff.2 fun _ => hf, h⟩
 
 /-- **Sleepy safety** (`RegimeProofs.sleepySafe`): ready readers agree and never roll back. -/
 theorem sleepySafe_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho)
+    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon)
     {cap : Capability} {out : Output} (hcap : cap ≠ .final)
     (hout : epbsSchema.output cap = some out) :
@@ -81,7 +81,7 @@ theorem sleepySafe_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionVal
 /-- **Sleepy liveness** (`RegimeProofs.sleepyLive`): transactions reach the available and stable
 outputs. -/
 theorem sleepyLive_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho)
+    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon)
     {cap : Capability} {out : Output} (hcap : cap ≠ .final)
     (hout : epbsSchema.output cap = some out) {X : ℕ+}
@@ -97,14 +97,14 @@ theorem sleepyLive_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionVal
 prefix of every ready read after recovery. -/
 theorem persists_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {T b₀ b₁ : Time}
-    (ho : Outage (epbsLeaders ep) (epbsAdvert ep) rho T b₀ b₁)
+    (ho : Outage (epbsAdvert ep) rho T b₀ b₁)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon) {out : Output}
     (hout : epbsSchema.output .stable = some out) :
     (reads rho).ProtectedReadyFrom (delays rho (epbsAdvert ep).params.catchUp) out
       ((epbsSchema.output .available).getD out) T
       (b₁ + delays rho (epbsAdvert ep).params.recovery) := by
   obtain rfl : Output.confirmed = out := Option.some.inj hout
-  have h := (outage_iff (O := epbsSchema) (K := epbsAdvert ep) epbsLeaders_observes rho T b₀ b₁).2
+  have h := (outage_iff (O := epbsSchema) (K := epbsAdvert ep) rho T b₀ b₁).2
     ho
   rw [← epbsLeaders_progress] at h
   exact protected_of_outageReadPoint regimeService_of_valid
