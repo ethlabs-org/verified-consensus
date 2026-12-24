@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Goldilocks.FG.Faulty
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
+import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
+import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 @[expose] public section
 
 /-! # A finalization with a faulty validator in the quorum, under `FinalizedSafety`'s premises
@@ -521,8 +522,8 @@ theorem faulty_finalization_safety :
     (ffTr.store v₀ 11).F = B₁ ∧
       (∀ y ∈ H₄, ∀ z ∈ H₄, ∀ i j, Compatible U (ffTr.store y i).F (ffTr.store z j).F) ∧
       ∀ z ∈ H₄, ∀ j, Compatible U B₁ (ffTr.store z j).F := by
-  have hs := Store.finalized_safety (P := P₄) (ACP := Unit) () H₄ U ffTr
-    faulty_finalization_localRun H₄_faults
+  have hs : ∀ y ∈ H₄, ∀ z ∈ H₄, ∀ i j, Compatible U (ffTr.store y i).F (ffTr.store z j).F :=
+    fun _ hy _ hz _ _ => faulty_finalization_localRun.growing.finalized_safety hy hz H₄_faults
   refine ⟨faulty_finalizes.2.2.1, hs, fun z hz j => ?_⟩
   rw [← faulty_finalizes.2.2.1]
   exact hs v₀ v₀_mem z hz 11 j

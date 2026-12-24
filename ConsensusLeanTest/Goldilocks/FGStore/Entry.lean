@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service
+public import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLeanTest.Goldilocks.FGStore.Service
 @[expose] public section
 
@@ -84,8 +86,10 @@ theorem trS_previousHeightNotJustifiedEntry :
         ∃ Z ∈ (trS.store p₁ (i₁ + 1)).tree, (trS.store p₁ (i₁ + 1)).Anc Z Bs₁ ∧
           ((trS.store p₁ (i₁ + 1)).σ Z.root).F = g₁.root ∧
           ((trS.store p₁ (i₁ + 1)).σ Z.root).hF = ((trS.store w₀ 2).σ g₁.root).h :=
-  previousHeightNotJustified_entry P₁ Unit () {w₀} {g₁, Bs} trS trS_localRun 1 g₁ 0 0 w₀ 2 Bs g₁
-    {a₀} trS_goodWindow trS_previousHeightNotJustifiedEntry_first.1
+  let ⟨X, h₁, h₂, h₃, h₄, h₅, h₆, h⟩ := Growing.previousHeightNotJustified_entry P₁ Unit () _ _ trS
+    trS_localRun.growing 1 g₁ 0 0 w₀ 2 Bs g₁ {a₀} trS_goodWindow.growing
+    trS_previousHeightNotJustifiedEntry_first.1
+  ⟨X, h₁, h₂, h₃, h₄, h₅, h₆, fun a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw => h a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw.growing⟩
 
 /-- The FG state of `w₀` before cuts `2` and `3` of `trS`. -/
 theorem trS_store : trS.store w₀ 2 = stA ∧ trS.store w₀ (2 + 1) = stBs :=
@@ -416,8 +420,8 @@ theorem trJ_previousHeightJustifiedEntry :
       (trJ.store w₀ (5 + 1)).Anc X Bf ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).F = ((trJ.store w₀ 5).σ Bs.root).J ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).hF = ((trJ.store w₀ 5).σ Bs.root).hj :=
-  previousHeightJustified_entry P₁ Unit () {w₀} {g₁, Bs, Bf} trJ trJ_localRun 1 Bs 0 0 w₀ 5 Bf
-    Bs {a₁} trJ_goodWindow trJ_entry_previousHeightJustified
+  Growing.previousHeightJustified_entry P₁ Unit () _ _ trJ trJ_localRun.growing 1 Bs 0 0 w₀ 5 Bf
+    Bs {a₁} trJ_goodWindow.growing trJ_entry_previousHeightJustified
 
 /-- (a) The block of G1.6's conclusion on `trJ` is `Bf`, the only block that justifies `Bs` after
 cut `5`: the entry state `σ[Bs]` has height `2`, `P_E = (h_j, J) = (1, genesis)` and `h_F = 0`,
@@ -477,8 +481,10 @@ theorem trJ_previousHeightNotJustifiedEntry :
         ∃ Z ∈ (trJ.store p₁ (i₁ + 1)).tree, (trJ.store p₁ (i₁ + 1)).Anc Z Bs₁ ∧
           ((trJ.store p₁ (i₁ + 1)).σ Z.root).F = g₁.root ∧
           ((trJ.store p₁ (i₁ + 1)).σ Z.root).hF = ((trJ.store w₀ 2).σ g₁.root).h :=
-  previousHeightNotJustified_entry P₁ Unit () {w₀} {g₁, Bs, Bf} trJ trJ_localRun 1 g₁ 0 0 w₀ 2
-    Bs g₁ {a₀} trJ_genesis_goodWindow (by rw [trJ_store.1]; decide)
+  let ⟨X, h₁, h₂, h₃, h₄, h₅, h₆, h⟩ := Growing.previousHeightNotJustified_entry P₁ Unit () _ _ trJ
+    trJ_localRun.growing 1 g₁ 0 0 w₀ 2 Bs g₁ {a₀} trJ_genesis_goodWindow.growing
+    (by rw [trJ_store.1]; decide)
+  ⟨X, h₁, h₂, h₃, h₄, h₅, h₆, fun a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw => h a₁ p₁ i₁ Bs₁ Pr₁ R₁ hw.growing⟩
 
 /-- (a) G1.7's second window on `trJ` is not vacuous: the block of its first conclusion is `Bs`,
 whose good window is `trJ_goodWindow`, so the pair `(1, genesis)` is finalized on the chain of

@@ -155,7 +155,8 @@ all kind (a): `frameOK_Φ₀`, `step_Φ₀_Φ₁`, `step_Φ₁_Φ₂`, `seq_hyps
 
 Part 1 (`FGStoreLocal`) is
 about the FG states that the handlers reach, at one node; parts 2 (G1.4, the core of G1.10) and 3 (G1.6–G1.8,
-G1.9 (a)) are over FG traces, their rows stated here. Under growing faults, `Store.Growing.FGStoreTrace` bundles
+G1.9 (a)) are over FG traces. G1.4 and G1.6–G1.8 are stated once, under growing faults; a fixed faulty set is the case
+of a constant one. `Store.Growing.FGStoreTrace` bundles
 G1.4 and G1.10 (core) and `Store.Growing.FGStoreService` bundles G1.6–G1.8; G1.9 (a) remains a separate per-call
 lemma (`Store.CacheAcceptance`, `Store.cache_acceptance`).
 
@@ -175,13 +176,13 @@ lemma (`Store.CacheAcceptance`, `Store.cache_acceptance`).
 | G0.2 (c), (h) | CLAIMS G0.2 (c), (h) at the store; the `M₁` refinement obligation on `(h_c, T_c)` | the entry, finalized and justified roots of `σ[B]` name accepted ancestors; the entry state has `B`'s height and entry | FGStore | `Consensus.Goldilocks.Store.EntryStateOfSource` |
 | — | the bundle | all of the above | FGStore | `Consensus.Goldilocks.Store.FGStoreLocalAt`, `Consensus.Goldilocks.Store.FGStoreLocal` |
 | — | CLAIMS C0.4, C0.5 (c) | FG state with the record; the execution law of an FG call; an FG trace; the FG trace contract (initial state, execution, trees in `U`, time order, signing at public times, own proposal first and from the pool, attest before receipts, unforgeability) | — | `Consensus.Goldilocks.FGState`, `Consensus.Goldilocks.FGLabel.Step`, `Consensus.Goldilocks.FGLabel.processed`, `Consensus.Goldilocks.FGTrace`, `Consensus.Goldilocks.FGTrace.SignAt`, `Consensus.Goldilocks.FGTrace.AcceptAt`, `Consensus.Goldilocks.FGTrace.ProcessAt`, `Consensus.Goldilocks.FGLocalRun` |
-| G1.4 | CLAIMS G1.4 | finalized safety over FG traces | FGStore (part 2) | `Consensus.Goldilocks.Store.FinalizedSafety` |
+| G1.4 | CLAIMS G1.4 | finalized safety over FG traces | FGStore (part 2) | `Consensus.Goldilocks.Store.Growing.FinalizedSafety` |
 | G1.10 | CLAIMS G1.10 (the core, with the own proposal) | quorum-free entries, for any quorum rule: the namers of `E` are not a quorum for a block of `X`'s chain with entry `E` (CLAIMS: weight below `q`, the stock rule), and the progress set after `X` is not a quorum | FGStore (part 2) | `Consensus.Goldilocks.Store.namers`, `Consensus.Goldilocks.Store.QuorumFreeEntries` |
 | — | the part-2 bundle, under growing faults | the above, at one and at every parameter set | FGStore (part 2) | `Consensus.Goldilocks.Store.Growing.FGStoreTraceAt`, `Consensus.Goldilocks.Store.Growing.FGStoreTrace` |
 | — | CLAIMS §"L1: components / Finality gadget" (notation: entry, window, `D`) | an entry block; an honest proposal (P5's inclusion rule, **weaker than CLAIMS**: only the pooled attestations for the parent's current entry, target or timeout, not every one valid against the parent's state; docs/decisions.md "Final liveness"); the good window `GW(E, a, k_F)` (P1–P6; P7 is `FGLocalRun`; P2's signers are a quorum for the parent's chain under the run's rule, in CLAIMS their weight is at least `q`); a block that justifies an entry without leaving its height first | FGStore (part 3) | `Consensus.Goldilocks.Store.IsEntry`, `Consensus.Goldilocks.Store.HonestProposal`, `Consensus.Goldilocks.Store.GoodWindow`, `Consensus.Goldilocks.Store.JustifiesEntry` |
-| G1.6 | CLAIMS G1.6 (theorem A) | entry whose previous height is justified | FGStore (part 3) | `Consensus.Goldilocks.Store.PreviousHeightJustifiedEntry` |
-| G1.7 | CLAIMS G1.7 (theorem B) | entry whose previous height is not justified, two windows | FGStore (part 3) | `Consensus.Goldilocks.Store.PreviousHeightNotJustifiedEntry` |
-| G1.8 | CLAIMS G1.8 (corollary C) | (a) crossing bound; (b) coverage after failed entries, by slot `T.slot + D₀ + D₁` (stronger than CLAIMS: `T₁` is any ancestor of `T`, not an entry strictly below it, and without the premise that the entries after `T₁` cross by timeout; the proof uses neither) | FGStore (part 3) | `Consensus.Goldilocks.Store.Crossing`, `Consensus.Goldilocks.Store.Coverage` |
+| G1.6 | CLAIMS G1.6 (theorem A) | entry whose previous height is justified | FGStore (part 3) | `Consensus.Goldilocks.Store.Growing.PreviousHeightJustifiedEntry` |
+| G1.7 | CLAIMS G1.7 (theorem B) | entry whose previous height is not justified, two windows | FGStore (part 3) | `Consensus.Goldilocks.Store.Growing.PreviousHeightNotJustifiedEntry` |
+| G1.8 | CLAIMS G1.8 (corollary C) | (a) crossing bound; (b) coverage after failed entries, by slot `T.slot + D₀ + D₁` (stronger than CLAIMS: `T₁` is any ancestor of `T`, not an entry strictly below it, and without the premise that the entries after `T₁` cross by timeout; the proof uses neither) | FGStore (part 3) | `Consensus.Goldilocks.Store.Growing.Crossing`, `Consensus.Goldilocks.Store.Growing.Coverage` |
 | G1.9 (a) | CLAIMS G1.9 (a) | cache acceptance per `update_finality` call | FGStore (part 3) | `Consensus.Goldilocks.Store.afterJustification`, `Consensus.Goldilocks.Store.CacheAcceptance` |
 | — | the part-3 bundle, under growing faults: G1.6–G1.8 (G1.9 (a) remains a separate per-call lemma, `Store.cache_acceptance`) | G1.6–G1.8, at one and at every parameter set | FGStore (part 3) | `Consensus.Goldilocks.Store.Growing.FGStoreServiceAt`, `Consensus.Goldilocks.Store.Growing.FGStoreService` |
 
@@ -626,7 +627,7 @@ Modelling choices:
   network stays unordered. `ConsensusLeanTest/Goldilocks/Run/AttestationPremise` gives the two traces that refute
   the old clause and checks the new one on them.
 - **Conflict** is incompatibility inside the honest blocks of the run (`tr.HonestBlocks H`), as in C1.1. G1.4
-  (`Consensus.Goldilocks.Store.FinalizedSafety`) reads it inside the FG trace's coherent set `U`, which holds every honest tree.
+  (`Consensus.Goldilocks.Store.Growing.FinalizedSafety`) reads it inside the FG trace's coherent set `U`, which holds every honest tree.
 - **`finalAccountable`** reads "conflicting honest reads convict from their own views" (G1.5: "among the attestations
   included on the chains held by the two readers, taken together") as: some block of each reader's tree at the cut
   of its read, whose chains' attestations together hold a slashable pair for each convicted validator. The fraction

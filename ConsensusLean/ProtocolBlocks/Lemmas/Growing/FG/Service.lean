@@ -6,9 +6,12 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 
 public section
 
-/-! # FG good-window service under growing faults
+/-! # FG good-window service under growing faults (G1.6, G1.7, G1.8 (b))
 
 Retain each window through its own proposal, without requiring its proposer to remain honest.
+G1.6 and G1.7's first window are theorem A's core (`Store.window_justifies`); G1.7's second window
+is the core again at the actual entry `X`, whose state is the same at every node that holds it
+(`σ_eq_of_held`), so its `P_E` is `(h, T_h)`. G1.8 (b) is G1.7 with `T₁ ⪯ T_h`.
 -/
 
 namespace Consensus.Goldilocks.Store.Growing

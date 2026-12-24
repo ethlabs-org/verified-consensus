@@ -43,16 +43,4 @@ end
 
 end Consensus.ProtocolBlocks
 
-/-- **G1.4.** -/
-theorem Consensus.Goldilocks.Store.finalized_safety (P : Consensus.Goldilocks.Params) (ACP : Type)
-    [P.fg.StockRule] : Consensus.Goldilocks.Store.FinalizedSafety P ACP := by
-  intro acp₀ H U tr hr hH y hy z hz i j
-  have hR := Consensus.Goldilocks.Store.store_reachable hr hy i
-  obtain ⟨hF, -, -, -, -, -, B, hB, hBF⟩ :=
-    Consensus.Goldilocks.Store.cache_invariants _ _ _ _ hR
-  exact Consensus.ProtocolBlocks.finalized_compatible hR
-    (Consensus.Goldilocks.Store.store_reachable hr hz j) hr.coherent (hr.tree_subset y hy i)
-    (hr.tree_subset z hz j) (Consensus.ProtocolBlocks.certsAgreeWith_of_run hr hH hy hz i j)
-    (Consensus.ProtocolBlocks.certsAgreeWith_of_run hr hH hz hy j i) hB hF hBF.symm
-
 end

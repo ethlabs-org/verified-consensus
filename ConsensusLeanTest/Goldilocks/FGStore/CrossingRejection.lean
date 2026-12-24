@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Crossing
+public import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
 @[expose] public section
 
@@ -373,7 +374,7 @@ theorem crossing_one_le_r :
   obtain ⟨hC, hT, hTC⟩ := trS₀_premises
   have hb : g₀.slot + max P₀.δt 1 + 1 - 1 ≤ Bs.slot := by decide
   refine ⟨trS₀_localRun, rfl, hC, hT, hTC, le_rfl, le_rfl, hb, trS₀_window 1,
-    crossing P₀ Unit () {w₀} {g₀, Bs} trS₀ trS₀_localRun w₀ rfl 3 Bs g₀ 1 1 hC hT hTC le_rfl
+    Growing.crossing P₀ Unit () _ _ trS₀ trS₀_localRun.growing w₀ 3 Bs g₀ 1 1 rfl hC hT hTC le_rfl
       le_rfl hb (trS₀_window 1), fun X hX hh => ?_⟩
   obtain rfl := trS₀_leaves_height_eq_Bs X hX hh
   exact ⟨rfl, rfl⟩
