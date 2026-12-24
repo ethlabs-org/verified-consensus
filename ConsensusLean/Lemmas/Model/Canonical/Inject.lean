@@ -21,6 +21,7 @@ no injection this is the eager canonical network from time `0`.
   selected keys.
 * `injectEvents_valid`: the schedule is then a valid execution when every injected object is signed
   only by keys compromised at its delivery time.
+* `injectEvents_arrives_by`: the log meets every deadline function by which each batch is due.
 * `injectEvents_psync`: with every delay below both network bounds the log is synchronous
   (`PSync 0`). -/
 
@@ -660,6 +661,26 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
 
 /-! ### The network -/
 
+/-- **Every message of the schedule arrives by the deadlines `dl`**, up to the time `cut`, when each
+batch is due by every deadline that starts at or after its event. -/
+theorem injectEvents_arrives_by
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r)
+    (h0 : 0 ≤ rho.horizon) {dl : Time → Time} {cut : Time} (hle : ∀ a, a ≤ dl a)
+    (hdue : ∀ e a, 0 ≤ e.time → e.time ≤ a → dl a ≤ cut →
+      e.time + delay e ≤ dl a ∧ e.time < dl a) (C : (protoOf F E).Object → Prop) :
+    (rho.injectRun delay inj).log.Arrives (rho.injectRun delay inj).point C dl cut := by
+  let r := rho.injectRun delay inj
+  rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _]
+  intro v m τ hr _ _ w a hτa hcut hdh hw haw
+  obtain ⟨j, hs, hm⟩ := (hr : r.releases v m τ)
+  obtain ⟨e, he, -, rfl⟩ := hs.exists_event
+  have hτ0 : 0 ≤ e.time := (rho.injectEvents_in_horizon delay inj h0
+    (by rw [← rho.injectRun_events delay inj hcred]; exact List.mem_of_getElem? he)).1
+  obtain ⟨h1, h2⟩ := hdue e a hτ0 hτa hcut
+  exact CommLog.held_of_recv (rho.injectEvents_receives delay inj hcred h0 he hm h1 (Or.inl h2)
+    hdh hw (haw _ (hle a) le_rfl))
+
 /-- **Every message of the schedule arrives within `D` of its send** when every delay is below
 `D > 1`. -/
 theorem injectEvents_arrives
@@ -669,21 +690,12 @@ theorem injectEvents_arrives
     (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < D) (C : (protoOf F E).Object → Prop) :
     (rho.injectRun delay inj).log.Arrives (rho.injectRun delay inj).point C
       (fun a => max a 0 + D - 1) rho.horizon := by
-  let r := rho.injectRun delay inj
-  rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _]
-  intro v m τ hr _ _ w a hτa _ hdh hw haw
-  replace haw := haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl
-  beta_reduce at hdh hw haw ⊢
-  obtain ⟨j, hs, hm⟩ := (hr : r.releases v m τ)
-  obtain ⟨e, he, -, het⟩ := hs.exists_event
-  have hτ0 : 0 ≤ τ := het ▸ (rho.injectEvents_in_horizon delay inj h0
-    (by rw [← rho.injectRun_events delay inj hcred]; exact List.mem_of_getElem? he)).1
-  have hmax : max a 0 = a := max_eq_left (hτ0.trans hτa)
-  rw [hmax] at hdh hw haw ⊢
-  apply CommLog.held_of_recv
-  refine rho.injectEvents_receives delay inj hcred h0 he hm ?_ ?_ hdh hw haw
-  · have := (hdelay e).2; rw [het]; dsimp only [Time] at *; omega
-  · left; rw [het]; dsimp only [Time] at *; omega
+  refine rho.injectEvents_arrives_by delay inj hcred h0 (fun a => ?_) (fun e a _ ha _ => ?_) C
+  · have := le_max_left a 0; dsimp only [Time] at *; omega
+  · have := le_max_left a 0
+    have := (hdelay e).2
+    dsimp only [Time] at *
+    exact ⟨by omega, by omega⟩
 
 /-- **The schedule is synchronous** (`PSync 0`) when every delay is below the network bound, which
 exceeds one, and transactions are relayed eagerly. -/
