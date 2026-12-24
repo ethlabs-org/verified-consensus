@@ -105,8 +105,9 @@ And outside it:
   of the new surface and then fails on purpose. Review the snapshot like code.
 - The protocol text in `specs/<protocol>/tex/` and a mapping page `docs/<protocol>-mapping.md`, both in lower case as
   for `epbs-goldilocks`. Every declaration that the page names goes into `ConsensusLeanTest/Index.lean`.
-- [`TRUST.md`](../TRUST.md): the protected layers, the reading order of the new files, and the list of surfaces, which
-  [`checks.md`](checks.md) repeats.
+- [`TRUST.md`](../TRUST.md): the protected layers, and the list of surfaces, which [`checks.md`](checks.md) repeats.
+- [`definition.md`](definition.md): the reading order of the new files, and the numbers of your protocol. If your
+  statement is certified, the README's table too.
 - Tests in `ConsensusLeanTest/<P>/`: the witnesses and the finite model that
   [`CONTRIBUTING.md`](../CONTRIBUTING.md#statements) asks for, one concrete run that finalizes a block, and one test
   for every rule that rejects something.
