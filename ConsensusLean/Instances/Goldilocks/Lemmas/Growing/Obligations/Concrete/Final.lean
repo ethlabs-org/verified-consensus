@@ -77,7 +77,7 @@ theorem final_window_extract_at
     have := releaseFinalSlots_budget A.fgSlots A.releaseGap A.signGap
     have := A.two_le_fgSlots
     rw [A.finalSlots_eq]; omega
-  obtain ⟨ΔR, a, hreset, hplace⟩ := final_reset_premises_of_shared_within_at S A V Q hc2 h3c
+  obtain ⟨a, hreset, hplace⟩ := final_reset_premises_of_shared_within_at S A V Q hc2 h3c
     (finalWindow_offsets A) (FinalQueryAt.hsSharedUpTo_at Q) (d := 0) (L := 0) le_rfl
     (by simp) (Gs := A.signGap) le_rfl (by simpa using Q.mature)
     (Generic.voteLatency_zero_from (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun)

@@ -38,15 +38,14 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
   {ini : Fin sp.n → (goldilocksNode sp).State}
-variable {hold : Time}
 
 /-- A frozen competing child reflects into the actual proposer's full viable tree.
 (`FrameWindow.frozen_competitor_reflect_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem frozen_competitor_reflect_at {g ΔF b : Time} {s₀ s M : Nat}
+theorem frozen_competitor_reflect_at {g b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (AC.gbar g))
     (hf : CertsAgree tr H b)
     (hm : AC.gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)

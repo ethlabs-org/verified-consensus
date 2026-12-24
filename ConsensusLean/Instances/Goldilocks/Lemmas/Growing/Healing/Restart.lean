@@ -14,14 +14,13 @@ open AC (ACParams Payload gbar)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
-variable {hold : Time}
+  {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- The restart's sleep and the tick of the slot after `ḡ` come from the honest prefix
 through the restart's time. -/
 theorem ResetPremisesUpTo.restart_le_before_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (hk : tr.RestartAt y k)
     (hkb : tr.time k ≤ b) : tr.time k ≤ sp.ts (sp.slot (gbar g) + 1 : Nat) := by
   have rc := hp.run

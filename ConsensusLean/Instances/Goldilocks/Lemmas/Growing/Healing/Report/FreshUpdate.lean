@@ -89,7 +89,6 @@ open AC (ACParams Payload gbar)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-variable {hold : Time}
 
 /-- Explicit joinedness, rather than a stronger GST margin, supplies actual votes
 by the slot deadline from the healthy base on that deadline's prefix. -/
@@ -218,11 +217,11 @@ acceptance of `P` at `t_u` reaches the updating node early, as do the votes. No
 lock-compatibility premise is used to select the raw result. -/
 theorem unanimous_update_selection_at
     {K : AC.CommitteeDict sp.n}
-    {g ΔF b : Time} {u : Nat}
+    {g b : Time} {u : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
+    (hnc : Compose.NoCollRun dg tr) (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)

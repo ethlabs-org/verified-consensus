@@ -26,7 +26,6 @@ open AC (ACParams Payload)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g : Time}
-variable {hold : Time}
 
 /-- The label of a fast lock is reached by its write, for any trace with
 nonnegative times. -/
@@ -77,12 +76,12 @@ theorem highOrigin_raw_head_at
   exact fun _ hB => ⟨x, r, tr.time r, hrun.time_nonneg r,
     fun _ hq => hrun.time_mono hq.le, hx, hsub hB⟩
 
-variable {ΔF a b : Time}
+variable {a b : Time}
 
 /-- A descendant of a high origin is above `H_z`, so an honest node holds it only after `c_z`. -/
 theorem cutZ_lt_of_anc_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B) {z : Fin sp.n} {k : Nat} (hz : z ∈ H (tr.time k))
     {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ (tr.state z k).fg.tree)

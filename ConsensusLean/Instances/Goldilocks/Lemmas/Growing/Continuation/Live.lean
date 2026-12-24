@@ -42,10 +42,10 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {K : AC.CommitteeDict sp.n}
+variable {cm : Time → Finset (Fin sp.n)} {K : AC.CommitteeDict sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-  {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
+  {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
 /-- **The effective record after an update extends `P`** when the updater's `Σ.F` extends `P`, or
 the record names a block of the update's frame extending `P`: the AC update leaves the FG store,
@@ -104,9 +104,9 @@ extends to the read (`seeded_effective_record_mono_at`), and the read is the eff
 theorem continued_include_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
+    (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm)) {t₁ b : Time}
       (hTb : T ≤ b)
-    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hfail : FaultyFail tr H b)
+    (hsvc : Healing.Growing.ACResetService tr H g) (hfail : FaultyFail tr H b)
     (hagree : CertsAgree tr H b) (hB : SleepyBoundsFrom tr H r b)
     (hinv : SeededInvariant tr H g r (r + sp.k - 1) t₁ b)
     (hdt₁ : sp.ts (r + sp.k : Nat) ≤ t₁) {τ : Time}
@@ -118,7 +118,7 @@ theorem continued_include_at
     {K : AC.CommitteeDict sp.n} (hK : CommitteeFacts tr H K)
     (hKB : CommitteeBoundsFrom tr H K r b) :
     Anc (tr.HonestBlocksAt H) P (Regimes.readAfter tr y j t) := by
-  have hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini) :=
+  have hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini) :=
     ⟨hrun, hnc, hseed, hsvc, hfail, hagree, hinv, hTb, hdt₁, hK, hKB⟩
   have hΔ := sp.toParams.hΔ
   have hk := sp.two_le_k
@@ -141,7 +141,7 @@ theorem continued_include_at
         ¬ AC.conflictsWithLock sp (tr.state z k₀).ac.locks ℓ.frame (tr.time k₀) P := by
     intro z k₀ ℓ hz hu hk₀
     by_cases hpσ : p ≤ σ
-    · obtain ⟨a, _, hpr, hr⟩ := hseed.reset
+    · obtain ⟨a, hpr, hr⟩ := hseed.reset
       have hdrain : Healing.drainTime sp a = sp.ts (r + sp.k : Nat) := by
         rw [Healing.drainTime_eq, hr, Healing.cleanLabel_eq]
         congr 2
@@ -252,14 +252,13 @@ slot (`sleepy_query_producer_at`) is after the query, so of a slot `≥ r + k + 
 at the deadline (`continued_include_at`); its payload projection is the engine obligation. -/
 theorem continued_proposal_live_at
     (Q : ConfirmedQueryAt S A V)
-    {ΔF T : Time}
+    {T : Time}
     {r σ : Nat}
     (hseed : Compose.Growing.HandoverSeed Q.trace Q.keys
       (runProposer S Q.run.2 Q.hn)
-      (digestOf S Q.run.2) Q.gst ΔF T r σ
-        (cm := runCommittee S Q.run.2 Q.hn)
-        (βK := (K S A).params.βK)) (hTb : T ≤ Q.deadline) {t₁ : Time}
-    (hsvc : Healing.Growing.ACResetService Q.trace Q.keys Q.gst ΔF)
+      (digestOf S Q.run.2) Q.gst T r σ
+        (cm := runCommittee S Q.run.2 Q.hn)) (hTb : T ≤ Q.deadline) {t₁ : Time}
+    (hsvc : Healing.Growing.ACResetService Q.trace Q.keys Q.gst)
     (hfail : FaultyFail Q.trace Q.keys Q.deadline) (hagree : CertsAgree Q.trace Q.keys Q.deadline)
     (hB : Compose.Growing.SleepyBoundsFrom Q.trace Q.keys r Q.deadline)
     (hKB : Compose.Growing.CommitteeBoundsFrom Q.trace Q.keys (voteK S Q.run.2) r Q.deadline)

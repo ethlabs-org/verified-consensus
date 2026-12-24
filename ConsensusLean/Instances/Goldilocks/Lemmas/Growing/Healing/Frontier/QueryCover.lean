@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.HealedCoverSupply
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Defs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCommittee
@@ -32,18 +33,20 @@ variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [Decidab
 `T ≤ Q.bound` inside the deep quarantine, with the drain of its reset `4Δ` before `T`, the
 high-source cover through `Q.bound` (`healthy_high_source_cover_at`). -/
 theorem healthy_query_cover_at (Q : HealthyPreparationQueryAt S A V)
-    {ΔF a T hold : Time}
+    {a T : Time}
     (hpT : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys (runProposer S Q.run.2 Q.hn)
-      (digestOf S Q.run.2) Q.gst ΔF a T (runCommittee S Q.run.2 Q.hn) (K S A).params.βK hold)
+      (digestOf S Q.run.2) Q.gst a T (runCommittee S Q.run.2 Q.hn))
     (hT : Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst T)
     (hdrain : Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T) (hTb : T ≤ Q.bound) :
     Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.bound := by
   have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
   have hsvc := acResetService_of_psync_at S Q.run.2 Q.hn Q.valid hnc
-    ((Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync) hpT.sync.deltaF
+    ((Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync)
   exact Healing.Growing.healthy_high_source_cover_at hpT hT hdrain hTb hsvc
     (healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake) Q.healthy.faulty
-    Q.healthy.agree (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee)
+    Q.healthy.agree
+    ((committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee).half
+      (by rw [goldilocksContract_params_eq]; exact le_rfl))
 
 /-- **The high-source cover supplier of a final query**, with the query's shared HS premises
 through the horizon: for every reset record up to `T` within the horizon inside the deep
@@ -54,13 +57,14 @@ theorem final_query_cover_at (Q : FinalQueryAt S A V) {ΔF hold : Time}
       Q.run.2.horizon hold)
     {a T : Time}
     (hpT : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys (runProposer S Q.run.2 Q.hn)
-      (digestOf S Q.run.2) Q.gst ΔF a T (runCommittee S Q.run.2 Q.hn) (K S A).params.βK hold)
+      (digestOf S Q.run.2) Q.gst a T (runCommittee S Q.run.2 Q.hn))
     (hT : Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst T)
     (hdrain : Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T) (hTb : T ≤ Q.run.2.horizon) :
     Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.run.2.horizon := by
   exact Healing.Growing.healthy_high_source_cover_at hpT hT hdrain hTb hs.sync.toAC hs.awake
     Q.healthy.faulty Q.healthy.agree
-    (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee)
+    ((committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee).half
+      (by rw [goldilocksContract_params_eq]; exact le_rfl))
 
 end Consensus.Goldilocks.Obligations.Growing
 

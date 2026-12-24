@@ -23,15 +23,14 @@ open AC (ACParams Payload gbar Vote)
 
 variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
-variable {hold : Time}
+  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g a : Time}
 
 /-- A recent result of a node honest at its cut, whose later honest casts keep it in their
 domain and whose next-slot casts hold no conflicting stored lock, is extended by every vote of
 label `L > s`, by `t ≤ b`, of a node honest at its vote. -/
 theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {x : Fin sp.n} {r s L : Nat}
     (hx : x ∈ H (tr.time r))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
@@ -58,8 +57,8 @@ theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
 /-- S2 supplies the latest votes for a prefix of a healed member without fast-source
 provenance, vote-domain premises, or stored-lock comparisons. -/
 theorem ResetPremisesUpTo.latest_votes_of_healed_at {b t : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {rL rO s L : Nat} {B C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hC : Compose.Growing.HealedOrigin tr H g rL rO C s b)
     (hBC : Anc (tr.HonestBlocksAt H) B C)

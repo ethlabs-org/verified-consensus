@@ -28,12 +28,11 @@ open AC (ACParams Payload)
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
-variable {hold : Time}
+  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- The row labels of the signings read by a reader at `t` are below the slot after `t`. -/
-private theorem guarded_row_bound {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+private theorem guarded_row_bound {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t) :
     ∀ W ∈ (tr.state y i).fg.tree, ∀ att ∈ W.fgPayload,
       ∀ z d, z ∈ H (tr.time d) → tr.SignAt z d att → d < i → ∀ r' l O,
@@ -54,8 +53,8 @@ candidacy**, at a state of a reader honest at a read time `t ≤ b`, every earli
 `≤ t`, for a target compatible with the earlier high origins and, under the high-source cover, the
 healed members up to the slot of `t`. A local signed entry witnesses any higher floor. -/
 theorem guarded_seed_ancestor_candidate_at_state_covered_at
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y v : Fin sp.n} {i q m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPt : P ∈ (Node.frame (tr.state y i)).tree) (hseed : HighOrigin tr H g v q m S)

@@ -24,15 +24,14 @@ open AC (ACParams Payload)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-variable {hold : Time}
 
 /-- Early-resolved unanimous votes of the honest slot-`u` committee members and compatible live
 locks determine the honest update. Only the pool's voters at the reading cut are counted: they are
 committee members, fewer than half of the committee is faulty, and the members honest at the cut
 all support `P`. -/
-theorem ResetPremisesUpTo.ready_update_selection_of_pool_at {g ΔF a b : Time}
-    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
-    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
+theorem ResetPremisesUpTo.ready_update_selection_of_pool_at {g a b : Time}
+    {cm : Time → Finset (Fin sp.n)}
+    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
     {y : Fin sp.n} {j u : Nat} {ell : ACLabel (goldilocksNode sp)}
     {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time j)) (hjb : tr.time j ≤ b) (hgu : AC.gbar g ≤ sp.ts u)
