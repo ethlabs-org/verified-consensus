@@ -1,8 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 
 public section
 
@@ -14,49 +13,14 @@ The premise `hsig` of `window_justifies_of_lock` asks that each honest target at
 `awake_signs_target` carries `Λ.finality_pair(σe)` of the entry state `σe = σ[T]`. These agree
 exactly when the record permits `(σ.h_j, σ.J)`:
 
-* `J_hj_eq_of_anc`: along ancestry at one height, `J` and `h_j` stay (only a justification, which
-  advances the height, sets them). `pending` is not constant within a height (the prune of
-  `finalize` drops pairs), but `finality_pair` at an entry whose previous height is justified does
-  not read it.
+* `J_hj_eq_of_anc` (Healing/FG/Quorum): along ancestry at one height, `J` and `h_j` stay.
+  `pending` is not constant within a height (the prune of `finalize` drops pairs), but
+  `finality_pair` at an entry whose previous height is justified does not read it.
 * `entry_J_hj`: the entry block of a held block has the same `h`, `T_h`, `J`, `h_j`. -/
 
 namespace Consensus.ProtocolBlocks
 
 open Consensus.Goldilocks
-open Goldilocks.Healing (h_le_of_store_anc Th_eq_of_anc stateTransition_bits)
-
-/-- One accepted block that keeps the height keeps `J` and `h_j`. -/
-private theorem step_J_of_h {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
-    {B : FG.FGBlock gp.n} (h : gp.stateTransition σ B = some σ') (hh : σ'.h = σ.h) :
-    σ'.J = σ.J ∧ σ'.hj = σ.hj := by
-  obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
-  rw [he] at hh ⊢
-  dsimp only at hh ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
-             chain := σ.chain ++ [B] }
-  rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he'] at hh ⊢
-  · simp [FG.ChainState.advance] at hh
-  · simp [FG.ChainState.advance] at hh
-  · exact ⟨rfl, rfl⟩
-
-/-- **Along ancestry at one height, `J` and `h_j` stay.** -/
-theorem J_hj_eq_of_anc {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hr : st.Reachable acp₀) {A W : NodeBlock P ACP} (h : st.Anc A W)
-    (hh : (st.σ W.root).h = (st.σ A.root).h) :
-    (st.σ W.root).J = (st.σ A.root).J ∧ (st.σ W.root).hj = (st.σ A.root).hj := by
-  induction h with
-  | refl => exact ⟨rfl, rfl⟩
-  | tail hAY hYW ih =>
-    obtain ⟨-, -, -, ht⟩ := hr.step_σ hYW.2.1 hYW.2.2
-    have h₁ := h_le_of_store_anc hr hAY
-    rcases stateTransition_bits ht with ⟨hh', -⟩ | ⟨hh', -⟩
-    · obtain ⟨hJ, hj⟩ := step_J_of_h ht hh'
-      rw [hJ, hj]
-      exact ih (by omega)
-    · omega
 
 /-- **The entry block of a held block** has its height, entry, `J` and `h_j`. -/
 theorem entry_J_hj {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
