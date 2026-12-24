@@ -1772,6 +1772,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ProposalHeight
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.RelayViable

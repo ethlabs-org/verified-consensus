@@ -16,6 +16,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ProposalHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
@@ -47,7 +48,7 @@ namespace Consensus.Goldilocks.Generic
 
 open AC (ACParams Payload gbar)
 open Healing.Growing (HZ IsReset)
-open Shadow.PU.Witness (onBlock_σ hmax_pred_le_of_isViable hj_lt_of_isViable)
+open ProtocolBlocks (onBlock_σ hmax_pred_le_of_isViable hj_lt_of_isViable)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
@@ -111,7 +112,7 @@ theorem goldilocks_proposal_height {cm : Time → Finset (Fin sp.n)}
   exact ⟨hmax_pred_le_of_isViable hDv hσ, hj_lt_of_isViable
     (Healing.Growing.fg_reachable_at hrun ht hle hzk) hDm hDv
     (hse.sameEntryAs (fun X hX => ⟨_, ht, htime.le, hle, hzk, hX⟩) hDm)
-    (congrArg (·.fgView.atts) hB) hσ⟩
+    (fun _ h => (congrArg (·.fgView.atts) hB).symm ▸ h) hσ⟩
 
 /-- **The committee half bound from the committee fault bound** at the run's slot committees:
 with `βK ≤ 1/2`, the committee fault bound leaves fewer than half of each slot committee from `ḡ`
