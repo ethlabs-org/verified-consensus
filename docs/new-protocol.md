@@ -140,14 +140,16 @@ For another mechanism, a *policy*:
    - `Settles r`: after `r` rounds of fresh finality every table applies a request.
 3. State the headlines as `GoldilocksWith` and `EpbsWith` (`Milestones/TableRule/`), which are the certified texts with a
    policy in the place of dynasties, and prove them by `goldilocks_with` and `epbs_with` (`Proofs/TableRule/Main.lean`).
-   The deadline is `r` handoffs of four final latencies each. No other file about Goldilocks or ePBS changes.
+   The deadline is `r` handoffs, each of four final latencies and four delays, and the catch-up. No other file about Goldilocks or ePBS changes.
 4. Register the folders as above. **Add each new folder to `exclude` of the entry `static` under `[[independence]]`**;
    until then the check fails, because every other folder must stay independent of changing validator sets.
 
 **What does not fit.** A policy that can leave a conflict without a common table is not accountable in this form; for
 example one that changes a single table at once, or that changes tables at fixed heights whether or not the chain
 finalizes. A policy whose deadline depends on how many requests wait, such as a queue with a limited rate, has no
-`Settles r`, and the certified definition has no place for it either.
+`Settles r`, and the certified definition has no place for it either. A `Mechanism` only chooses how many requests, in
+chain order, each table applies. So a policy with another threshold than two thirds, one that applies part of a request,
+or one that changes the order cannot be written as one.
 
 The joint handover is an example. Normally one table tests a block, and while a change is under way the old and the new one
 do. It needed four files for Goldilocks (`JointRule` in `Milestones`, `Lemmas` and `Proofs`) and two for ePBS.

@@ -18,7 +18,8 @@ open Goldilocks.TableRule
 def withPolicy (M : Mechanism) (ep : EpbsParams) : EpbsParams := { ep with quorum := M.quorum }
 
 /-- **ePBS Goldilocks is correct while its validator set changes by `M`**, and every finalized
-request takes effect within `r` handoffs of four final latencies each. -/
+request takes effect within `r` handoffs, each of four final latencies and four delays, and the
+catch-up. -/
 def EpbsWith (M : Mechanism) (r : Nat) : Prop :=
   (∀ c, (epbsSchema.output c).isSome) ∧
   ∀ ep : EpbsParams,
