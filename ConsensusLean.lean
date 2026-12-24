@@ -1738,6 +1738,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.GenesisChild
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
