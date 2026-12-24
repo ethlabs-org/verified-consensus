@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 
 public section
 
