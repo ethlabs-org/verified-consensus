@@ -97,13 +97,6 @@ theorem onBlock_accepts_of_accepted {acp₀ : ACP} {st st' : Store P ACP}
 
 end Store
 
-namespace Store.Growing
-
-variable {P : Params} {ACP : Type} {acp₀ : ACP}
-  {H : Time → Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
-
-end Store.Growing
-
 end Consensus.Goldilocks
 
 end
