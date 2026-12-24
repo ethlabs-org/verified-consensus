@@ -3,10 +3,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `FGStore/Client.lean`
--/
-
 public section
 
 /-! # Justifications and finality pairs of a reachable FG store -/

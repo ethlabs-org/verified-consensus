@@ -23,21 +23,6 @@ open Blocks Shape
 
 variable (sp : AC.ACParams)
 
-/-- **The latest gate of a read at `t`** from the recovery point `b + 9Δ` (`b ≥ 0`): the slot
-`s = slot(t − 6Δ)` has `b ≤ t_s + Δ` and `t_s + 6Δ ≤ t < t_s + 10Δ`. -/
-theorem outage_latest_gate {b t : Time} (hb : 0 ≤ b) (ht : b + 9 * sp.Δ ≤ t) :
-    ∃ s : Nat, b ≤ sp.ts s + sp.Δ ∧ sp.ts s + 6 * sp.Δ ≤ t ∧ t < sp.ts s + 10 * sp.Δ := by
-  exact Consensus.ProtocolBlocks.outage_latest_gate sp hb ht
-
-/-- **The restarts around a gate.** With `t_s + 6Δ ≤ t < t_s + 10Δ`: the gate tick `t_s + 6Δ` is in
-slot `s + 1`, so `t_{slot(t_s + 6Δ) − 1} = t_s`; and `slot t ≤ s + 2`, so
-`t_{slot t − 1} ≤ t_s + 6Δ`. -/
-theorem outage_gate_restarts {s : Nat} {t : Time} (h₁ : sp.ts s + 6 * sp.Δ ≤ t)
-    (h₂ : t < sp.ts s + 10 * sp.Δ) :
-    sp.ts ((sp.slot (sp.ts s + 6 * sp.Δ) : Int) - 1) = sp.ts s ∧
-      sp.ts ((sp.slot t : Int) - 1) ≤ sp.ts s + 6 * sp.Δ := by
-  exact Consensus.ProtocolBlocks.outage_gate_restarts sp h₁ h₂
-
 /-- **The label of the latest view at a gate.** With `t_s + 6Δ ≤ t < t_s + 10Δ`, every latest view
 at `t` has label `s + 1`. -/
 theorem latestView_label_of_gate {FGP : Type} (st : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP)

@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Delivery
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Optimistic
 
 public section
 
@@ -61,7 +62,7 @@ theorem optimistic_pass_anc {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
     ℓ.frame.Anc B P := by
   have hsz := hKB.hsize p
   obtain ⟨w, ⟨⟨v, hv, rfl, R, hR, hRr, hBR⟩, hwQ⟩, -⟩ :=
-    AC.quorums_meet (F := (∅ : Set (Fin sp.n))) (K.committee p) hsz
+    ProtocolBlocks.AC.quorums_meet (F := (∅ : Set (Fin sp.n))) (K.committee p) hsz
       (by rintro u ⟨v, hv, rfl, -⟩; exact hKB.hP.2 y i ℓ A hy hpt p v hv) hQK h3 hQ
       (by rw [Set.inter_empty, Set.ncard_empty, hsz]; omega)
   have hw2 := hQH hwQ

@@ -7,9 +7,9 @@ public section
 
 /-! # Left-entry provenance under the reset premises
 
-The growing form of `Healing/Retention/Prefix`'s `left_entry_origin`: the reader is honest at an
-observation `t ≤ b`, and a left high entry was named by a signer that was honest when it signed
-(`FaultyFail`). The signer's high origin is honest at its own write and at `c_z`. -/
+The reader is honest at an observation `t ≤ b`. A left high entry was named by a signer that was
+honest when it signed (`FaultyFail`). The signer's high origin is honest at its own write and at
+`c_z`. -/
 
 namespace Consensus.Goldilocks.Healing.Growing
 

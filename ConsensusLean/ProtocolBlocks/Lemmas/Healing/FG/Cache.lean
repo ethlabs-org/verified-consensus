@@ -2,9 +2,9 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `FGStore/Cache.lean`
--/
+/-! # The justification that a reachable store caches
+
+`Σ.J` is genesis or its own entry at height `h_j` (`J_self_entry`), and `h_j < h_max`. -/
 
 public section
 

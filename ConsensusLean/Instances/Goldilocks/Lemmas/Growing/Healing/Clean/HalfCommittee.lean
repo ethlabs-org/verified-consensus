@@ -1,11 +1,13 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Restart
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 
 public section
 

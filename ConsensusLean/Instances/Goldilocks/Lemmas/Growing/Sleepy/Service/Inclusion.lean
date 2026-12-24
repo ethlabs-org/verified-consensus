@@ -4,8 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.L
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Regimes.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.ServedRead
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 public section
 
@@ -127,7 +127,7 @@ theorem read_extends_of_record_at
       (onOriginChainWithin_iff.2 (hCo.imp_right fun ⟨s, ho⟩ => ⟨C, s, ho, .refl⟩))
       (hinv.caches y j t ht0 hj.1 htb hy).1).resolve_right fun h => ?_)
     -- `Σ.F ⪯ C` inside the blocks held while honest would put `C` in the frame
-    exact hin ⟨C, ⟨hC, Store.anc_of_anc_universe hreach hcoh hmem h hC⟩, hCr⟩
+    exact hin ⟨C, ⟨hC, ProtocolBlocks.anc_of_anc_universe hreach hcoh hmem h hC⟩, hCr⟩
 
 /-- **Finite inclusion under growing faults.** Through `b ≥ 0`, a proposal released at `τ` by a
 proposer ready at `τ` and honest through its hold is in the confirmed read of every node ready at

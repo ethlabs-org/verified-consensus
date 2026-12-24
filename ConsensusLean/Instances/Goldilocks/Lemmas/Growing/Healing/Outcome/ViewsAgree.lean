@@ -68,7 +68,7 @@ theorem reset_views_agree_at {cm : Time → Finset (Fin sp.n)}
       have hle : ∀ q < j, tr.time q ≤ tr.time j := fun q hq => hp.run.time_mono hq.le
       rw [Outcome.frame_of_call hp.run hy hcy.1] at hF ⊢
       exact Compose.Growing.frame_mem_of_tree_at hp.run hp.noColl hd hy hle
-        (Store.genesis_mem (fg_reachable_at hp.run hd hle hy)) hF
+        (ProtocolBlocks.genesis_mem (fg_reachable_at hp.run hd hle hy)) hF
     · refine Outcome.accept_mem_frame hp hpq hy hacc hcy.1 hjb hgj hjoj ?_ hF
       linarith [hp.run.time_mono hqi.le]
 

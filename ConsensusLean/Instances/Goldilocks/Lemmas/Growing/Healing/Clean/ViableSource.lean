@@ -9,8 +9,17 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 
 public section
@@ -55,7 +64,8 @@ theorem high_pred_signed_source_or_covered_before_at
   have hBh := ho.2.2.2
   obtain ⟨-, -, -, -, -, ⟨C, hC, hCh⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hreach
   obtain ⟨E, hE, hEC, hEh, hET⟩ :=
-    entry_at_height hreach hC (h := (tr.state y k).fg.hmax - 1) (by clear * - hfloor; omega) (by
+    Store.entry_at_height _ _ hreach hC (h := (tr.state y k).fg.hmax - 1)
+      (by clear * - hfloor; omega) (by
         clear * - hCh; omega)
   obtain ⟨W, hW, att, ha, v, d₁, hv, hd₁, hsd, haT, hor⟩ :=
     hp.left_entry_origin_or_covered_before_at ht hle hy htb hE hET (by omega) hEC

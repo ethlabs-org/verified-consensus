@@ -29,40 +29,7 @@ variable {V : Type*}
 
 /-! ## The committee half bound -/
 
-/-- The committee sleepy count CS gives the committee half bound CS2. -/
-theorem cs2_of_cs [Finite V] (C : Set V) {H J : Set V} (hJ : J ⊆ H)
-    (hCS : (C ∩ Hᶜ).ncard < (C ∩ J).ncard) : 2 * (C ∩ Hᶜ).ncard < C.ncard :=
-  ProtocolBlocks.AC.cs2_of_cs C hJ hCS
-
-/-- **Two optimistic quorums** of committee members share a non-faulty member. -/
-theorem quorums_meet [Finite V] (C : Set V) {N : Nat} {F O₁ O₂ : Set V} (hN : C.ncard = N)
-    (h₁ : O₁ ⊆ C) (h₂ : O₂ ⊆ C) (h3₁ : 3 * N ≤ 4 * O₁.ncard) (h3₂ : 3 * N ≤ 4 * O₂.ncard)
-    (h2 : 2 * (C ∩ F).ncard < C.ncard) : ∃ u, u ∈ O₁ ∩ O₂ ∧ u ∉ F :=
-  ProtocolBlocks.AC.quorums_meet C hN h₁ h₂ h3₁ h3₂ h2
-
 /-! ## `Nodes`, `CarryPrefix` -/
-
-/-- **The optimistic cover count** (`optimistic_transfer_stored`):
-the equivocators and the voters outside a three-quarter quorum `SX` are fewer than `SX`. -/
-theorem cover_count [Finite V] (C : Set V) {N : Nat} {F E W SX : Set V} (hN : C.ncard = N)
-    (hSX : SX ⊆ C) (hW : W ⊆ C) (hE : E ⊆ C ∩ F) (h34 : 3 * N ≤ 4 * SX.ncard)
-    (h2 : 2 * (C ∩ F).ncard < C.ncard) : E.ncard + (W \ SX).ncard < SX.ncard :=
-  ProtocolBlocks.AC.cover_count C hN hSX hW hE h34 h2
-
-/-- **`next_transfer_of_carry`.** CS gives CS2, and with half of the committee size voting
-honestly the honest voters `SX` and the faulty members are fewer than twice `SX`. -/
-theorem next_transfer_counts [Finite V] (C : Set V) {N : Nat} {H J SX : Set V}
-    (hN : C.ncard = N) (hJ : J ⊆ H) (hCS : (C ∩ Hᶜ).ncard < (C ∩ J).ncard)
-    (hhalf : N ≤ 2 * SX.ncard) :
-    2 * (C ∩ Hᶜ).ncard < C.ncard ∧ (SX ∪ (C ∩ Hᶜ)).ncard < 2 * SX.ncard :=
-  ProtocolBlocks.AC.next_transfer_counts C hN hJ hCS hhalf
-
-/-- Half and three quarters of the committee size, both of committee members, overlap; CS2 excludes
-the empty committee. -/
-theorem inter_nonempty_of_half_quorum [Finite V] (C : Set V) {N : Nat} {F S O : Set V}
-    (hN : C.ncard = N) (hS : S ⊆ C) (hO : O ⊆ C) (h2 : 2 * (C ∩ F).ncard < C.ncard)
-    (hhalf : N ≤ 2 * S.ncard) (h34 : 3 * N ≤ 4 * O.ncard) : (S ∩ O).Nonempty :=
-  ProtocolBlocks.AC.inter_nonempty_of_half_quorum C hN hS hO h2 hhalf h34
 
 end Counts
 

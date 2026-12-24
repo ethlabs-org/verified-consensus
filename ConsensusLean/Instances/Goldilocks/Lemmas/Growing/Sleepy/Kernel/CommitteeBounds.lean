@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.Counting
 
 public section
 
@@ -52,7 +53,7 @@ theorem committee_bounds_of_count {sp : AC.ACParams} {tr : GoldilocksTrace sp}
     have hle : (K.committee s ∩ (H d)ᶜ).ncard ≤
         (K.committee s ∩ (H (min (t + 5 * sp.Δ) b))ᶜ).ncard :=
       Set.ncard_le_ncard (Set.inter_subset_inter_right _ (Set.compl_subset_compl.2 (hanti hdd)))
-    have h2 := AC.cs2_of_cs _ (fun _ hy => hy.1) h
+    have h2 := ProtocolBlocks.AC.cs2_of_cs _ (fun _ hy => hy.1) h
     omega
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel

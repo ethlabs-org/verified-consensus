@@ -58,7 +58,7 @@ private theorem gbar_lt_of_drain (hq : Healing.Growing.ResetPremisesUpTo tr H pr
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
   have ha : a < sp.ts (sp.slot a + 1 : Nat) := by
     have hh := Int.lt_ediv_add_one_mul_self a (by linarith only [hΔ] : 0 < 4 * sp.Δ)
-    rw [← AC.slot_eq sp ha0] at hh
+    rw [← ProtocolBlocks.slot_eq sp ha0] at hh
     rw [AC.ACParams.ts, mul_comm]; exact_mod_cast hh
   have hk := sp.two_le_k
   have hdr : sp.ts (sp.slot a + 1 : Nat) + 32 * sp.Δ ≤ Healing.drainTime sp a := by

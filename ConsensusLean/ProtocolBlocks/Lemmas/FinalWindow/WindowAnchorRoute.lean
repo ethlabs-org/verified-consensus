@@ -2,10 +2,6 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowEntry
 public import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchors
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/WindowAnchorRoute.lean`
--/
-
 public section
 
 /-! # Goldilocks Obligations: the store side of the anchor route to window coverage (fixed `δt`)
@@ -52,7 +48,7 @@ private theorem slot_lt_ThSlot_of_anc (hr : st.Reachable acp₀) {A Z : NodeBloc
   | @tail Y Y' hAY hYY' ih =>
     intro hlt
     obtain ⟨hY, hY', hp⟩ := hYY'
-    obtain ⟨-, -, -, ht⟩ := ProtocolBlocks.step_σ hr hY' hp
+    obtain ⟨-, -, -, ht⟩ := Store.Reachable.step_σ hr hY' hp
     have hsl := (accepted_tree P ACP acp₀ st hr).2.1.2 Y hY Y' hY' hp
     have hAs := slot_le_of_anc hr hAY
     rcases P.fg.stateTransition_ThSlot ht with ⟨e, e', -⟩ | ⟨-, e', -⟩

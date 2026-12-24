@@ -1,7 +1,13 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
@@ -30,7 +36,7 @@ theorem signAt_entry_from (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) 
     {att : FG.Att P.n} (hs : tr.SignAt y k att) :
     ∃ E ∈ (tr.state y k).fg.tree, E.root = att.T ∧ ((tr.state y k).fg.σ E.root).h = att.h := by
   obtain ⟨src, hc⟩ := hs
-  exact Store.exists_entry_of_createAtt (Compose.fg_reachable h hy k)
+  exact ProtocolBlocks.exists_entry_of_createAtt (Compose.fg_reachable h hy k)
     (h.cutLaw y hy k _ hc).1
 
 /-- One cut of an honest node: its FG state stays, accepts a block, or processes an

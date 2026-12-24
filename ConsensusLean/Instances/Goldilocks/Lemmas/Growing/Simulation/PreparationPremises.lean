@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid
 
 public section
 
@@ -108,14 +109,14 @@ theorem goldilocks_premises_at (hv : rho.ExecutionValid)
         obtain ⟨ℓ, hc, _⟩ := hk
         exact Healing.Growing.noRestartUpTo_iff.mp hnr y k hy ⟨ℓ, hc, ‹_›⟩
           (Obligations.Growing.isCall_time_le_horizon S rho hn hv ⟨_, hc⟩)
-      timeoutDelay := (Generic.timeout_grid_equation _ hgrid).mpr (by
+      timeoutDelay := (ProtocolBlocks.timeout_grid_equation _ hgrid).mpr (by
         have hfg' : ((K.params.slowDelay : Nat) + 6 + R : Time) ≤ 4 * (S.δt : Time) := by
           exact_mod_cast hfg
         have hm := mul_le_mul_of_nonneg_right hfg' hΔ0.le
         change 6 * E.ΔAC + ((K.params.slowDelay : Time) * E.ΔAC + (R : Time) * E.ΔAC) ≤
           4 * E.ΔAC * (S.δt : Time)
         linarith)
-      slotLen := Generic.slotLen_of_grid hgrid
+      slotLen := ProtocolBlocks.slotLen_of_grid hgrid
       snapshot := hsnap'
       nonempty := hne }
 

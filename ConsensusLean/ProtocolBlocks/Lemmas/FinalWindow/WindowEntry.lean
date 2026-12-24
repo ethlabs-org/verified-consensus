@@ -3,10 +3,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/WindowEntry.lean`
--/
-
 public section
 
 /-! # Goldilocks Obligations: the entry is justified on the parent's chain
@@ -116,7 +112,7 @@ private theorem chain_states_of_anc' (hr : st.Reachable acp₀) {X W : NodeBlock
   | @tail W W' hXW' hWW' ih =>
     obtain ⟨d, -, hd, hpre⟩ := ih
     obtain ⟨hW, hW', hp⟩ := hWW'
-    obtain ⟨-, -, -, ht⟩ := ProtocolBlocks.step_σ hr hW' hp
+    obtain ⟨-, -, -, ht⟩ := Store.Reachable.step_σ hr hW' hp
     have hsl : W.slot < W'.slot := (accepted_tree P ACP acp₀ st hr).2.1.2 W hW W' hW' hp
     have hd' : P.fg.chainState ((c ++ (d ++ [W'])).map Block.fgView) = some (st.σ W'.root) := by
       have e := chainState_map_append_singleton P.fg Block.fgView (c ++ d) W'
@@ -146,7 +142,7 @@ private theorem hF_mono (hr : st.Reachable acp₀) {X Z : NodeBlock P ACP} (hXZ 
   | refl => exact le_rfl
   | @tail Y Y' _ hYY' ih =>
     obtain ⟨hY, hY', hp⟩ := hYY'
-    obtain ⟨-, -, -, ht⟩ := ProtocolBlocks.step_σ hr hY' hp
+    obtain ⟨-, -, -, ht⟩ := Store.Reachable.step_σ hr hY' hp
     obtain ⟨c, -, -, -, hc⟩ := chain_state_of_chain P ACP acp₀ st hr Y hY
     exact ih.trans (FG.height_step P.fg _ _ _ _ hc ht).2.2.1
 

@@ -2,9 +2,10 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Retention/ClientSteps.lean`
--/
+/-! # What a validator client signs from a store
+
+The entry that a source block names is held (`source_entry`), and the fields of the attestation that
+`create_attestation` signs (`createAtt_fields`). -/
 
 public section
 
@@ -22,7 +23,7 @@ theorem source_entry {st : Store P ACP} (hr : st.Reachable acp₀) (src : NodeBl
   rcases hs : st.blocks src.root with _ | X
   · have hg : (st.σ src.root).Th = P.genesisRoot := by rw [σ_of_blocks_none hr hs]; rfl
     refine ⟨_, genesis_mem hr, hg.symm, ?_⟩
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, σ_genesis hr]; rfl
+    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, Store.Reachable.σ_genesis hr]; rfl
   · have hXr : X.root = src.root := Goldilocks.Store.Reachable.blocks_root hr hs
     have hX : X ∈ st.tree := by change st.blocks X.root = some X; rw [hXr]; exact hs
     obtain ⟨⟨E, hE, hEr, -, -, hET⟩, -⟩ := Store.entry_state_of_source P ACP acp₀ _ hr X hX
