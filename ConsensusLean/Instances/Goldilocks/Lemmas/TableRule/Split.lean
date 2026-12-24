@@ -40,7 +40,7 @@ structure RequestsKept : Prop where
 structure SetCorrect : Prop where
   /-- Every request submitted to an honest awake node is on the finalized chain of every ready node
   by the final deadline. -/
-  requested : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
+  requested : ∀ i gst, HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     ∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
@@ -50,7 +50,7 @@ structure SetCorrect : Prop where
   /-- **Every request takes effect by its deadline.** Once an honest node has a chain finalized,
   every table of every ready node's head applies all its requests, in the chain's order and before
   any other, from the deadline on. -/
-  effective : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
+  effective : ∀ i gst, HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →

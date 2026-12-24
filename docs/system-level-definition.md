@@ -20,8 +20,7 @@ Paths are under `ConsensusLean/`.
 | The rows hold on single runs | `SleepyCorrect.of_system`, `HealthyCorrect.of_system`, `occurs_of_realizable` (`Lemmas/Model/OneRun.lean`) | `sleepyRun_of_rows`, `HealthyCorrect.of_system`, `occurs_of_realizable_on` (same file) |
 | The guarantees on every run | `goldilocks_always` | `epbs_always` |
 
-The step to single runs needs leaders that name the committee the protocol declares (`Leaders.Observes`), which holds for
-both protocols by definition. The guarantees on every run do not go through systems, because `CorrectProtocol` covers
+The guarantees on every run do not go through systems, because `CorrectProtocol` covers
 only runs without a forged signature. It also says nothing about repeated or invented transactions. The proofs for a
 changing validator set share the lemmas below these rows, not `CorrectProtocol` itself.
 

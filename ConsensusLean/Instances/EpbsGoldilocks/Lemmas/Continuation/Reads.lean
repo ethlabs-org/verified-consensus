@@ -163,7 +163,7 @@ variable {E : Env V} {rho : Model.Run (epbsFamily ep) E}
 over: before and after the hand-over, and also if the reader slept and is ready again. -/
 theorem exists_start_reads [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
-    {g T : Time} (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
+    {g T : Time} (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
@@ -191,7 +191,7 @@ theorem exists_start_reads [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep 
 and only extend. -/
 theorem handover_readySafe [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
-    {g T : Time} (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
+    {g T : Time} (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {out : epbsSchema.Id}
     (hout : epbsSchema.output cap = some out) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)

@@ -37,7 +37,7 @@ def GoldilocksCorrect : Prop :=
 
 It says that Goldilocks provides all three ledgers and is correct at every setup `S` with the stock rule. `S` holds the
 protocol's parameters, among them the voting committee: everybody, or one per slot. `goldilocksFamily S` is the node as a
-protocol of the model, `goldilocksLeaders S` names its slots, proposers and committees, and `goldilocksAdvert A` holds its
+protocol of the model, `goldilocksLeaders S` names its slots and proposers, and `goldilocksAdvert A` holds its
 numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. `EpbsCorrect` has the same
 form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is asked only for the healthy
 guarantees.
@@ -166,10 +166,10 @@ with `PSync b₁`.
 
 ### Committees (`participationRole`) and signing roles (`act`)
 
-A protocol may count participation inside a committee as well as among all validators. `Leaders.committee` names the
-role whose holders the regimes watch at each time, and `Protocol.participationRole` repeats that role for the older
-definition and the proofs; neither the engine nor a certified statement reads it. In Goldilocks it is the voting
-committee of the slot, if the setup has one. In ePBS it is the committee that votes for heads.
+A protocol may count participation inside a committee as well as among all validators. `Protocol.participationRole`
+names the role whose holders the regimes watch at each time. It is part of the assumptions; the engine does not read it.
+In Goldilocks it is the voting committee of the slot, if the setup has one. In ePBS it is the committee that votes for
+heads.
 
 **The committee is an assumption, and the protocol names it.** Every regime bounds the faults in every nonempty committee
 it covers, and none asks for more than one member. A one-member committee selected after the GST is therefore a trusted
@@ -184,7 +184,7 @@ role and that one. Goldilocks uses this to sign a late vote in the role of the v
 ## The numbers of the two protocols
 
 The assumptions depend on what a protocol chooses: its numbers (`Params`) and leader patterns, the watched committee
-(`Leaders.committee`), how each role is selected (`selSpec`), and which messages may be slow (`slow`). For Goldilocks,
+(`participationRole`), how each role is selected (`selSpec`), and which messages may be slow (`slow`). For Goldilocks,
 `ContractAssumptions` adds bounds on the signing and release schedules. All durations are multiples of `ΔAC`. `k ≥ 2` is
 the lock window in slots, `X` the leader window in slots, and `fgSlots ≥ 2` the delay of finality votes in slots. A slot
 is 4 delays.

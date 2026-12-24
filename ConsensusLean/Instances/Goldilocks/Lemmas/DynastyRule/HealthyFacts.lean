@@ -104,7 +104,7 @@ from GST `gst` and the bound on the tables in use, on a valid run without a hash
 theorem compiled_healthyFacts (A : ContractAssumptions (withDynasties S))
     (rho : Model.Run (compiled (goldilocks (withDynasties S))) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {gst : Time}
-    (service : HealthyService (shapeLeaders (withDynasties S)) (goldilocksAdvert A) rho gst)
+    (service : HealthyService (goldilocksAdvert A) rho gst)
     (bound : FaultsBelow (goldilocksAdvert A) dynasty
       (compiledHost (withDynasties S) (pubOf E) hn) rho) :
     Generic.HealthyFacts (goldilocksRunMap (withDynasties S) rho hn hv)
@@ -116,7 +116,7 @@ theorem compiled_healthyFacts (A : ContractAssumptions (withDynasties S))
   refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _).2 sync, awake,
     (Model.sysOf_slowWithin_iff rho _ _).2 slow, ?_,
     q.faulty, q.pass, q.agree, q.entry⟩
-  rw [← selected_eq (shapeLeaders_observes (withDynasties S)) rho] at com
+  rw [← selected_eq rho] at com
   exact com
 
 end Run

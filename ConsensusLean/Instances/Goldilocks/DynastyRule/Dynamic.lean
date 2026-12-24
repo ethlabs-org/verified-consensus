@@ -33,7 +33,7 @@ def GoldilocksDynamicCorrect : Prop :=
       Dynamic.SleepyCorrect L K W ∧
       Dynamic.HealthyCorrect L K W D ∧
       ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-        Occurs L K (Dynamic.regimes L K W) V ∧ Dynamic.ChangesOccur L K W D V
+        Occurs L K (Dynamic.regimes K W) V ∧ Dynamic.ChangesOccur L K W D V
 
 end Consensus.Goldilocks
 end

@@ -219,7 +219,7 @@ section Dynasties
 variable {S : Setup} (A : ContractAssumptions (withDynasties S))
   (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ (pubOf E).n)
   (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {i : (goldilocksAdvert A).Idx} {gst : Time}
-  (service : HealthyService (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) rho gst)
+  (service : HealthyService (goldilocksAdvert A) rho gst)
   (bound : FaultsBelow (goldilocksAdvert A) dynasty
     (goldilocksHost (withDynasties S) (pubOf E) hn) rho)
   (led : LedOn (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) rho .final i
@@ -234,7 +234,7 @@ theorem goldilocks_freshFinal :
       ((goldilocksAdvert A).params.latency .final i - 1)
       ((goldilocksAdvert A).params.latency .final i + 1) := by
   refine of_compiled_led (withDynasties S) (p := fun F L N => ∀ rho : Model.Run F E,
-    rho.ExecutionValid → ¬ rho.HashCollision → HealthyService L (goldilocksAdvert A) rho gst →
+    rho.ExecutionValid → ¬ rho.HashCollision → HealthyService (goldilocksAdvert A) rho gst →
     FaultsBelow (goldilocksAdvert A) dynasty (N (pubOf E) hn) rho →
     LedOn L (goldilocksAdvert A) rho .final i (readyFrom (goldilocksAdvert A) rho gst)
       rho.horizon →

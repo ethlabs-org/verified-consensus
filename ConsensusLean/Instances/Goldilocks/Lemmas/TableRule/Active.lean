@@ -151,7 +151,7 @@ theorem Correct.with_checkpoints {O : OutputSchema} {F : ProtocolFamily O} {L : 
     [DecidableEq V] (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run F E}
     (hv : rho.ExecutionValid) (R : FinalFacts K M (N (pubOf E) hn) rho) {W : Time}
     (hW : 0 < W) :
-    RunTable L K rho (fun g => HealthyService L K rho g ∧
+    RunTable L K rho (fun g => HealthyService K rho g ∧
         ActiveBelow K M (N (pubOf E) hn) rho W ∧ RecentCheckpoint (N (pubOf E) hn) rho W)
       ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho)
       (WeightAccountable K M (N (pubOf E) hn) rho) :=
@@ -168,7 +168,7 @@ theorem Correct.requests_with_checkpoints {O : OutputSchema} {F : ProtocolFamily
     (hv : rho.ExecutionValid) (R : FinalFacts K M (N (pubOf E) hn) rho) {W : Time}
     (hW : 0 < W) (hA : ActiveBelow K M (N (pubOf E) hn) rho W)
     (hC : RecentCheckpoint (N (pubOf E) hn) rho W) {i : K.Idx} {gst : Time}
-    (hs : HealthyService L K rho gst)
+    (hs : HealthyService K rho gst)
     (hl : LedOn L K rho .final i (readyFrom K rho gst) rho.horizon) :
     ((∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
