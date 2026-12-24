@@ -507,8 +507,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   - `n`-independent bodies (the family needs one body type for every parameter set; a fixed-`n` body was rejected);
   - canonical signed objects (a block's header carries the canonical objects of its payload, so the engine's view
     contains the evidence G1.5 needs);
-  - a digest from the engine's hash with the genesis root as a parameter (a header naming genesis by digest is
-    dropped, so `RootOk` holds by construction).
+  - a digest from the engine's hash with the genesis root as a parameter. A header names genesis only by the
+    constructor `.root`; no digest maps to the genesis root (`taggedRoot`), so `RootOk` holds by construction.
 - **Step order** `[poll, poll, pollPropose, propose, poll, poll]`. The node's tick is the poll proposal step at the
   public times (a duty, so it runs only awake; putting it in `clock` was rejected since `clock` runs asleep). Two
   leading polls release the bodies queued since the last tick, so that a proposal carries only released objects
@@ -688,12 +688,12 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `unlockTarget_frame_dependent` (`ConsensusLeanTest/Goldilocks/AC/UnlockFrame`) demonstrates this at the
   lock-code level, not in a reachable run satisfying the premises of claims HS.3. Lean does not state HS.3.
 
-- **Only the highest live lock counts.** The veto (`conflictsWithLock`), the anchor (`getAnchor`) and the deep
-  anchor (`deepAnchor`) all read one block, `highestLiveLock`: the highest block of the live locks, fast or slow
+- **Only the highest live lock counts.** The veto (`conflictsWithLock`) and the anchor (`getAnchor`), which also bounds
+  the deep sources, read one block, `highestLiveLock`: the highest block of the live locks, fast or slow
   (`deepest` of `liveLockBlocks`, equal depths broken by the smaller root), or `none` when no lock is live. A result
   is vetoed when a highest live lock exists and the result conflicts with it; the anchor is the higher of it and
   `F`; the update's path filter and the optimistic clause go through `conflictsWithLock`, so they become
-  single-block tests with no change of text in `Confirmation`. Reason: one rule is read in three places, and the
+  single-block tests with no change of text in `Confirmation`. Reason: one rule is read in several places, and the
   invariant already makes the live lock blocks of a lawful run a chain (`live_locks_chain`), so the highest block
   is the whole of the lock effect there. The old forms agree with the new ones on a frame where the projected live
   lock blocks form a chain, and `getAnchor` agrees on every `FrameOK` frame. They can differ on a lock set whose
@@ -703,7 +703,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `FastUpdateAt`, `SlowLockAt` and `OptimisticLockAt` (the last through `optimisticSelect`, whose candidate test
   contains the veto), and the trace shapes that do not constrain the stored locks: `ACLocalRun` from
   an arbitrary `ini` (no `VoteStart`). `UpdateAt` and `ResultAt` read no veto or
-  anchor and are unchanged; `deepAnchor` is definitionally unchanged. The test
+  anchor and are unchanged. The test
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
 ### Committee modelling
@@ -829,13 +829,14 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `AC.domain`; the anchor and veto read that projection. Stock Goldilocks uses the same rule through `liveLocks`
   (`specs/goldilocks/tex/goldilocks-spec.tex` §"Locks"). ePBS differs in three ways (spec §"Confirmation"):
   (a) the domain of a FULL node requires its payload to be ready (`ReadyPayload` over the held envelopes and
-  receipt stamps), so a FULL lock whose envelope the node lacks reads as an ancestor and reads as FULL again once
-  the envelope arrives, if no rewrite came in between, while stock's viable tree holds no payloads; (b)
-  `optimistic` and `regular` store a new lock unprojected, while stock projects new locks too, which keeps a new
-  FULL lock until its payload arrives; (c) a lock names a refined node, a root and a payload status, not a root.
-  Reason: payloads arrive after their beacons, so a projection fixed at the write would keep a lock below FULL
-  after the payload is held. Test: `live_full_lock_returns_after_envelope`
-  (`ConsensusLeanTest/EpbsGoldilocks/LockReadTime`).
+  receipt stamps), while stock's viable tree holds no payloads; (b) `optimistic` and `regular` store a new lock
+  unprojected, while stock projects new locks too; (c) a lock names a refined node, a root and a payload status,
+  not a root. No valid run has a FULL lock whose payload the node lacks: only votes that the node has resolved
+  write a lock, a vote through a FULL node resolves only with its envelope held, and a node never drops an
+  envelope. So (a) never lowers a lock for a missing payload. The effect of (b) that remains is on a lock written
+  for a node outside the viable tree: it reads at full depth if that branch becomes viable again, while stock
+  keeps the ancestor. No recorded reason. The test `live_full_lock_returns_after_envelope`
+  (`ConsensusLeanTest/EpbsGoldilocks/LockReadTime`) starts from a state that no valid run reaches.
 - **Authentic votes are relayed before any pool cap.** Ingest relays every authentic network AC original (HEAD,
   PTC, bid, envelope) when it first sees it, before the pool decides whether to admit it, so a ballot over the
   two-per-signer cap or expired is still relayed (`Family.ingest`, spec §"Votes and views"). Stock forwards only
