@@ -292,22 +292,6 @@ omit [DecidablePred Q] in
 theorem timesOut_iff (δt : Nat) (σ : ChainState n) :
     timesOut Q δt σ ↔ Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s := by rfl
 
-/-- Characterisation of the finality, justification and timeout event branches. -/
-theorem heightEvents_eq (δt : Nat) (σ : ChainState n) :
-    heightEvents Q δt σ =
-      let σ₁ := finalizePrune Q σ
-      if justifies Q σ₁ then
-        let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
-        ChainState.advance
-          { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - 1),
-                    fin := Function.update σ₁.fin σ₁.h ∅ }
-      else if timesOut Q δt σ₁ then ChainState.advance σ₁
-      else σ₁ := by rfl
-
-theorem finalizePrune_height (σ : ChainState n) : (finalizePrune Q σ).h = σ.h := by
-  unfold finalizePrune
-  split <;> rfl
-
 private theorem bestFinal_eq_foldl (σ : ChainState n) :
     bestFinal Q σ = σ.pending.foldl (pick (fun p => Q (σ.fin p.1))) none := by rfl
 
@@ -390,26 +374,6 @@ theorem heightEvents_cases (δt : Nat) (σ : ChainState n) :
   · exact Or.inl ⟨h₁, rfl⟩
   · exact Or.inr (Or.inl ⟨h₁, h₂, rfl⟩)
   · exact Or.inr (Or.inr ⟨h₁, h₂, rfl⟩)
-
-/-- A successful test with its exact branch and signer set. Progress is evaluated only
-after the loose-BJ guard fails; a target quorum cannot stand in for a progress test. -/
-def Tested (σ : ChainState n) (votes : Finset (Fin n)) : Prop :=
-  (∃ p ∈ σ.pending, votes = σ.fin p.1 ∧ Q votes) ∨
-  (votes = σ.target ∧ Q votes) ∨
-  (¬ justifies Q (finalizePrune Q σ) ∧ votes = σ.prog ∧ Q votes)
-
-theorem tested_iff (σ : ChainState n) (votes : Finset (Fin n)) :
-    Tested Q σ votes ↔
-      (∃ p ∈ σ.pending, votes = σ.fin p.1 ∧ Q votes) ∨
-      (votes = σ.target ∧ Q votes) ∨
-      (¬ justifies Q (finalizePrune Q σ) ∧ votes = σ.prog ∧ Q votes) := by rfl
-
-/-- The finalization/pruning phase preserves the target and progress signer sets. -/
-theorem finalizePrune_bits (σ : ChainState n) :
-    (finalizePrune Q σ).target = σ.target ∧
-      (finalizePrune Q σ).prog = σ.prog := by
-  unfold finalizePrune
-  split <;> exact ⟨rfl, rfl⟩
 
 end QuorumStep
 
