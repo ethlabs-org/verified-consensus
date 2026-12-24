@@ -35,7 +35,7 @@ its tests; not declarations of this library), **scope** (outside the definition)
 * M11 wake at GST: `HealthyOn` counts every honest validator awake from `max g 0` (full participation); progress from `ready`; test `healthy_wake_at_gst`.
 * M12 inclusion of every proposal: sheet `includeSleepy`, `includeHealed`.
 * M13 window-only P1: sheet `outageWindow` and its test `outageWindow_prefix_only`.
-* M14 outage stable/finalized: closed; stable = confirmed (sheet test `stable_is_confirmed`, sheet `confirmed_persists`); `CorrectProtocol.persists_final_compatible` (sheet `outage_final_compatible`).
+* M14 outage stable/finalized: closed; stable = confirmed (sheet test `stable_is_confirmed`, sheet `confirmed_persists`); the final read is compatible with it by `persists` and `nested` (sheet `outage_final_compatible`).
 * M15 pinned params: removed, the pinned sheet is archived; the live contract numbers are `goldilocksContract` at `contract_coefficients`.
 * M16 concrete instance: the obligations endpoint (`meetsObligations`) is proved for growing faults; the constant-fault endpoint is its corollary.
 * M17 eventual liveness: scope; every claim has a latency bound (`TxLive` deadline), so eventual-only liveness cannot be expressed; bounded latency implies it when the horizon passes the deadline.
@@ -56,7 +56,7 @@ its tests; not declarations of this library), **scope** (outside the definition)
 * M32 capacity: scope.
 * M33 chain quality: scope beyond the sheet's growth extras.
 * M34 conditional accountability: final accountability is unconditional from time `0` (stronger); accountability for conflicting available reads is out of scope.
-* M35 one GST / one outage: partially closed; prefix forms (`CorrectProtocol.sleepySafe_prefix`, `healedSafe_prefix`, `outage_prefix`; test `prefix_sync_then_async`); after an outage, GST `b₁` (`m35_outage_psync`); several GSTs/outages: scope.
+* M35 one GST / one outage: partially closed; the run up to a time is a run (`CutShort`; test `prefix_sync_then_async`); after an outage, GST `b₁` (`m35_outage_psync`); several GSTs/outages: scope.
 * M36 leak, HP latency: scope; the sheet lists them as not yet stated (K1–K5, FL7/FL8).
 * M37 model adequacy: `System.Adequate` with `sysOf_adequate`, `sysOf_log_faithful`, `Run.held_iff_served`; test `silent_run_valid`.
 * M38 global escape: removed, local accountability only; test `local_accountability_teeth`.
