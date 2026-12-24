@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 
 public section
@@ -32,33 +33,6 @@ theorem onBlock_of_transition {dst : Store P ACP} {B : NodeBlock P ACP} {pr : Na
   simp only [hparent, hnew, hparentHeld, Option.isSome_none, Option.isNone_some,
     Bool.false_eq_true, hanc, not_true_eq_false, or_self, ↓reduceIte, htransition]
   exact ⟨_, rfl⟩
-
-/-- **The chain state of a shared block is the same in two reachable stores** whose blocks
-agree on shared roots. -/
-theorem σ_eq_of_shared {acp₀ : ACP} {st st' : Store P ACP} (hr : st.Reachable acp₀)
-    (hr' : st'.Reachable acp₀) (hSame : ∀ X ∈ st.tree, ∀ Y ∈ st'.tree, X.root = Y.root → X = Y)
-    {B : NodeBlock P ACP} (hB : B ∈ st.tree) (hB' : B ∈ st'.tree) :
-    st.σ B.root = st'.σ B.root := by
-  have hg := (accepted_tree P ACP acp₀ _ hr).2.2.2
-  have hg' := (accepted_tree P ACP acp₀ _ hr').2.2.2
-  have hchain := hg B hB
-  clear hB
-  induction hchain with
-  | refl =>
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, hr.σ_genesis, hr'.σ_genesis]
-  | @tail W' W _ hpar ih =>
-    obtain ⟨h1, h2, hp⟩ := hpar
-    have hW' : W' ∈ st'.tree := by
-      rcases Relation.ReflTransGen.cases_tail (hg' W hB') with heq | ⟨Z, -, hZ, -, hZp⟩
-      · rw [heq] at hp
-        cases hp
-      · obtain rfl : W' = Z := hSame W' h1 Z hZ (Option.some.inj (hp.symm.trans hZp))
-        exact hZ
-    obtain ⟨X, hX, hXr, hs⟩ := hr.step_σ h2 hp
-    obtain ⟨X', hX', hX'r, hs'⟩ := hr'.step_σ hB' hp
-    rw [← (show W'.root = _ from rfl), ← ih hW'] at hs'
-    rw [hs] at hs'
-    exact Option.some.inj hs'
 
 /-- The parent edge extends the finalized ancestry to the new block. -/
 theorem anc_insert_of_parent {st : Store P ACP} {B D : NodeBlock P ACP}
