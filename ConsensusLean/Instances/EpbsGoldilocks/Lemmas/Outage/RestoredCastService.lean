@@ -15,13 +15,11 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {r : (epbsSystem ep V).Run}
 
-set_option linter.unusedVariables false in
 /-- A predecessor-batch send by its timeout is due by the receiver's actual next-slot
 HEAD cast, even if it casts at slot start. A restart at the predecessor slot start is allowed. -/
 theorem restored_cast_prev_deadline (hv : (epbsSystem ep V).Valid r) {b₁ sent : Time}
     {y : V} {i p s : Nat} {v : HeadVote (Fintype.card V)}
     (cast : HonestHeadAt r y i p v) (slot : v.slot = s + 1)
-    (awake : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (send : sent ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) :
     deadline r y i (max sent b₁) r.1.ΔAC ≤ evtTime r i := by
@@ -43,14 +41,13 @@ sent or admitted by the timeout. This is a receipt guarantee, not a resolution c
 theorem restored_cast_prev_served (hv : (epbsSystem ep V).Valid r) {b₁ : Time}
     (post : PostStopService r b₁) {y x : V} {i p s j : Nat} {v : HeadVote (Fintype.card V)}
     {m : Message (Fintype.card V)} (cast : HonestHeadAt r y i p v) (slot : v.slot = s + 1)
-    (awake : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (honest : r.2.point.HonestAt x (evtTime r j)) (sent : SendOrAdmitAt r x j m)
     (timeout : evtTime r j ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) :
     ServedBy r y i p (evtTime r j) (max (evtTime r j) b₁) m := by
   obtain ⟨-, hy, e, he, -⟩ := honestHeadAt_iff.mp cast
   exact post.message x j m honest sent y i p hy (List.getElem?_eq_some_iff.mp he).1
-    (restored_cast_prev_deadline hv cast slot awake restore timeout)
+    (restored_cast_prev_deadline hv cast slot restore timeout)
 
 end Consensus.EpbsGoldilocks
 
