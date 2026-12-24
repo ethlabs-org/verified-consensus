@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import Mathlib.Algebra.GroupWithZero.Nat
 import Mathlib.Order.Interval.Finset.Nat

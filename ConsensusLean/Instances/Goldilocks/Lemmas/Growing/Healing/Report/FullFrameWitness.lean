@@ -10,7 +10,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Goldiloc
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HeldSafetyAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
-public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Interface
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.SleepyLayer1
 
 public section

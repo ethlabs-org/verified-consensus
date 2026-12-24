@@ -906,7 +906,8 @@ about = "AC-parametric run cuts, honest trees and static FG projection"
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.FGChain"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry",
@@ -980,7 +981,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
 allow = ["ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FGStore",
-         "ProtocolBlocks.Lemmas.FGAccountable"]
+         "ProtocolBlocks.Lemmas.FGChain"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Frame"
@@ -1038,7 +1039,7 @@ allow = ["ProtocolBlocks.Lemmas.Compose"]
 [[layer]]
 name = "ProtocolBlocks.Proofs.FGSafety"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety"]
-allow = ["ProtocolBlocks.Lemmas.FGAccountable"]
+allow = ["ProtocolBlocks.Lemmas.FGChain"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.FGStore"
@@ -1507,17 +1508,6 @@ allow = ["Test"]
 may_import_roots = true
 may_import_all = true
 about = "witness runs too large for the default memory tier (scripts/check-witness.sh)"
-
-[[layer]]
-name = "ProtocolBlocks.Lemmas.Quorum"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Quorum"]
-allow = ["ProtocolBlocks.Lemmas.FGChain"]
-
-[[layer]]
-name = "ProtocolBlocks.Lemmas.FGAccountable"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable"]
-allow = ["ProtocolBlocks.Lemmas.Quorum"]
-about = "Quorum-family accountability evidence above the quorum-independent chain core"
 
 [[layer]]
 name = "Instances.Goldilocks.TableRule"

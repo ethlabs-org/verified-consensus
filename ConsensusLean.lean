@@ -1724,8 +1724,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Internal
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
@@ -1804,8 +1802,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Population
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.PopulationCounts
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
-public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
-public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.Compose.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.Compose.Node
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety

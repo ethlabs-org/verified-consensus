@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 
