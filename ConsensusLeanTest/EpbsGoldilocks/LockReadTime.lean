@@ -10,7 +10,11 @@ the current refined domain. The domain requires a FULL node's payload to be read
 over the held envelopes and receipt stamps). So a lock written for `⟨B.root, FULL⟩` reads below
 FULL while the reader holds no envelope for `B`, and reads as FULL again after the envelope
 handler `AC.receive` stores the envelope, which writes no lock. Stock Goldilocks projects at every
-read too, but onto its viable tree, which holds no payloads. -/
+read too, but onto its viable tree, which holds no payloads.
+
+No valid run reaches such a lock: a FULL lock is written from resolved votes, which need the
+envelope, and a node keeps its envelopes. The theorems here are about the definition on an
+arbitrary state. -/
 
 namespace Consensus.EpbsGoldilocks.Test.LockReadTime
 
