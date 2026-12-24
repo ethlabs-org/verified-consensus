@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family

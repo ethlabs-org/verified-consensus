@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Milestones.Shape.Shape
 public import ConsensusLean.Milestones.Progress
-public import ConsensusLean.Spec.Problem.Regimes
+public import ConsensusLean.Milestones.System
 
 @[expose] public section
 

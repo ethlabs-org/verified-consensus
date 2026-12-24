@@ -6,7 +6,7 @@ public import Mathlib.Data.PNat.Basic
 
 /-! # Numbers and regimes (L0)
 
-A protocol's contract (`Contract`) supplies only numbers (`Params`) and a
+A protocol supplies only numbers (`Params`) and a
 progress requirement per capability and index. Every duration is a
 coefficient of `ΔAC`. `Params.Admissible` admits realizable fractions;
 `Params.OptimalFaultTolerance` separately pins the optimal fractions.
@@ -185,14 +185,6 @@ end EnvPoint
 `[b₀, b₁)`, which lasts at most `budget·ΔAC`. -/
 def OutageTimes {Idx : Type} (P : Params Idx) (ΔAC T b₀ b₁ : Time) : Prop :=
   0 ≤ T ∧ T + (P.lag : Time) * ΔAC ≤ b₀ ∧ b₀ ≤ b₁ ∧ b₁ ≤ b₀ + (P.budget : Time) * ΔAC
-
-/-- What a protocol advertises: numbers (`Params`) over a nonempty index type,
-and a progress requirement per capability and index. -/
-structure Contract (Prog : Type) where
-  Idx : Type
-  idx_nonempty : Nonempty Idx
-  params : Params Idx
-  progress : Capability → Idx → Prog
 
 end Consensus
 

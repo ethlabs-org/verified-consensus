@@ -4,27 +4,18 @@ public import Mathlib.Data.PNat.Basic
 
 @[expose] public section
 
-/-! # Progress requirements (building block)
+/-! # Leader patterns
 
-Leader-based progress over a time grid, in two forms (`ProgressReq`):
+A leader pattern recurs over a time grid: a slot pattern (nonempty offsets) has honest, ready
+leaders within every window of `gap` slots.
 
-* `recur ρ`: a slot pattern (nonempty offsets) recurs, honest and ready,
-  within every window of `gap` slots (slot proposers);
-* `notReadyAtMost m`: at most `m` validators are not ready at each time (for
-  `m ≥ card V` this holds trivially; the liveness it feeds is
-  reader-conditional, so it then owes nothing where nobody is ready).
-  It is a pointwise bound (see the README's Scope for the round-robin
-  caveat).
+It is typed over the environment point, the PKI and the selection only: it cannot see events,
+states or the hash. Admissibility is by typing: a pattern is nonempty and a gap is positive.
 
-Both are typed over the environment point, the PKI and the selection only:
-they cannot see events, states or the hash. Admissibility is by typing: a
-pattern is nonempty, a gap and a bound are positive.
-
-A requirement holds on a window `[start, stop]`: windows and times start at or
-after `max start 0`, and the **whole pattern** of each window (the window plus
-the pattern's span) must end by `stop` and by the horizon. Readiness after `stop`
-is not read; a recurrence's proposer hold (`Recurrence.hold`) reads honesty up to
-`hold·ΔAC` after a slot time, clamped to the horizon. -/
+A recurrence holds on a window `[start, stop]`: windows and times start at or after `max start 0`,
+and the **whole pattern** of each window (the window plus the pattern's span) must end by `stop` and
+by the horizon. Readiness after `stop` is not read; the proposer hold (`Recurrence.hold`) reads
+honesty up to `hold·ΔAC` after a slot time, clamped to the horizon. -/
 
 namespace Consensus.Blocks
 
@@ -56,12 +47,6 @@ structure Recurrence where
 
 /-- The slots a recurrence window reads: the window plus the pattern's span. -/
 def Recurrence.len (ρ : Recurrence) : Nat := (ρ.gap : Nat) + ρ.pattern.span
-
-/-- A progress requirement: pattern recurrence (slot proposers), or a bound on
-the validators that are not ready (round-robin leaders). -/
-inductive ProgressReq where
-  | recur (ρ : Recurrence)
-  | notReadyAtMost (m : ℕ+)
 
 variable {V : Type} [Fintype V]
 
