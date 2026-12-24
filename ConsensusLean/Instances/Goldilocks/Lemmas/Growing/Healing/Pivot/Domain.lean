@@ -1,7 +1,8 @@
 module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.ProposalReceipt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
@@ -70,7 +71,7 @@ theorem held_target_proposal_domain_before_covered_at
   obtain ⟨hO, hC⟩ := ResetPremisesUpTo.compatibleWithOrigins_iff.1 hcompare
   have key := Compose.Growing.seeded_witness_of_geometry (A := goldilocksNode sp) hU
     (tr.state p i).fg hsub (fun _ _ h => h_le_of_store_anc hreach h) (fun _ _ h hW => hanc h hW)
-    hJ hFJ (Healing.Store.hj_lt_hmax_of_reachable hreach) hmax (h₀ := HZ tr H g) (B := B)
+    hJ hFJ (ProtocolBlocks.hj_lt_hmax_of_reachable hreach) hmax (h₀ := HZ tr H g) (B := B)
     (Q := fun C _ => Compatible (tr.HonestBlocksAt H) C B) (domain := ell.frame.tree)
     ?_ ?_ (fun _ hW => (hmem.1 hW).1) (fun _ _ h => h) ?_
     (fun E _ _ X _ _ hFE hX hEX =>
@@ -87,7 +88,7 @@ theorem held_target_proposal_domain_before_covered_at
   · -- the justified block of a high height compares with `B`
     intro hhigh
     refine ⟨?_, _, 0, hp.high_J_root_J_compatible_covered_at ht hle hpH hib hhigh hcompare, .refl⟩
-    rcases Goldilocks.Store.J_self_entry hreach with ⟨-, h0⟩ | ⟨h, -⟩
+    rcases ProtocolBlocks.J_self_entry hreach with ⟨-, h0⟩ | ⟨h, -⟩
     · omega
     · exact h
   · -- an entry above the height of `B` is below an origin that compares with `B`

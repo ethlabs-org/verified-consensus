@@ -21,7 +21,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Prefix
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Laws
 

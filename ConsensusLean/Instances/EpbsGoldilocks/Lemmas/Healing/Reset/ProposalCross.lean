@@ -89,7 +89,7 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
   | refl => exact Or.inl ⟨rfl, rfl⟩
   | @tail W' W hAW' hp ih =>
     obtain ⟨h1, h2, hpar⟩ := hp
-    obtain ⟨-, -, -, hst⟩ := ProtocolBlocks.step_σ hr h2 hpar
+    obtain ⟨-, -, -, hst⟩ := Store.Reachable.step_σ hr h2 hpar
     have hle := Healing.h_le_of_store_anc hr hAW'
     have hjh := ProtocolBlocks.hj_lt_h hr h1
     rcases (Store.step_fields hst).2 with ⟨e2, e1⟩ | ⟨-, e1⟩
@@ -185,12 +185,12 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
           · exact he
           · exact (Option.some_ne_none _ (hCY.2.2.symm.trans hp)).elim
         subst hg
-        have := ProtocolBlocks.σ_genesis hr
+        have := Store.Reachable.σ_genesis hr
         rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, this] at hYh
         simp [ChainState.init] at hYh
         omega
       | some pr => exact ⟨pr, rfl⟩
-    obtain ⟨Yp, hYp, rfl, hstY⟩ := ProtocolBlocks.step_σ hr hY hpr
+    obtain ⟨Yp, hYp, rfl, hstY⟩ := Store.Reachable.step_σ hr hY hpr
     -- `J ⪯ Yp` and `Yp` is at `J`'s height
     obtain ⟨E, hE, hEr, hEX, -⟩ := Goldilocks.Store.J_entry_hj _ _ hr hX
     obtain rfl : E = st.J := hroot hE hJm (hEr.trans hXJ)

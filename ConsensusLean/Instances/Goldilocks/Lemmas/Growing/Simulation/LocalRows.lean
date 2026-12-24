@@ -5,7 +5,9 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.C
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Family.ServiceEquivalence
 import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Sleepy
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.CoefficientAdapters
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
+import ConsensusLean.Lemmas.Blocks.Facts
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -159,7 +161,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
         bounded := hb, reader := hr }
     have hready : (Sys (goldilocks S) V).ready (K S A) gst ⟨E, rho⟩ ≤
         (Sys (goldilocks S) V).heal (K S A) cap idx gst ⟨E, rho⟩ := by
-      apply ready_le_heal E.ΔAC_pos
+      apply ProtocolBlocks.ready_le_heal E.ΔAC_pos
       change ((contract_catchUp S A : Nat) : Time) + 1 ≤ (contract_heal S A cap idx : Nat)
       exact_mod_cast (show contract_catchUp S A + 1 ≤ contract_heal S A cap idx by
         rw [contract_heal_val, healMargin_val]; omega)

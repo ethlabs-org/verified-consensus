@@ -13,6 +13,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.ClientSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Healed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ClientSteps
 
 public section
 
@@ -138,8 +139,8 @@ private theorem signed_entry_at {cm : Time → Finset (Fin sp.n)}
   have hle : ∀ q < i + 1, tr.time q ≤ tr.time (i + 1) := fun _ hq => hp.run.time_mono hq.le
   have hcut := (hp.run.cutLaw y (i + 1) _ hcall hy).1
   obtain ⟨E, hE, hEr, hEC, hTh, hET, hEh, hCh⟩ :=
-    Healing.Store.entry_of_createAtt (fg_reachable_at hp.run hi0 hle hy) hC hcut
-  obtain ⟨hv, hah, -, hfin, -, hτ⟩ := createAtt_fields hcut
+    ProtocolBlocks.entry_of_createAtt (fg_reachable_at hp.run hi0 hle hy) hC hcut
+  obtain ⟨hv, hah, -, hfin, -, hτ⟩ := ProtocolBlocks.createAtt_fields hcut
   rw [hTh] at hfin hτ hah
   rw [← hah, hET] at hτ
   have hCy := hp.high_or_covered_at (htime ▸ hyz) hrep (htime ▸ hkb) (by rwa [← hfg, hCh])
@@ -291,7 +292,7 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)}
     have hcl := (hrun.cutLaw z _ _ hs' hz1).1
     change (tr.state z (r + 1)).record.createAtt z ((tr.state z (r + 1)).fg.σ
       ((tr.state z (r + 1)).fg.σ C.root).Th) = some (att, _) at hcl
-    exact ⟨r + 1, att, ⟨C, hs'⟩, hts'.le, by rw [(createAtt_fields hcl).2.1, hσe]⟩
+    exact ⟨r + 1, att, ⟨C, hs'⟩, hts'.le, by rw [(ProtocolBlocks.createAtt_fields hcl).2.1, hσe]⟩
   | none =>
     have hcl := (hrun.cutLaw z _ _ hs' hz1).1
     change (tr.state z (r + 1)).record.createAtt z ((tr.state z (r + 1)).fg.σ
@@ -344,7 +345,7 @@ theorem row_of_report_at {cm : Time → Finset (Fin sp.n)}
   obtain rfl := covered_entry_eq hp hcE hcT hEe ⟨y, m, t, ht, hle, hy, hT, hh.symm, hTe⟩
   rw [σ_eq_honest_at hp.run hp.noColl hj0 hlej hz ht hle hy hE hT] at hfin
   obtain ⟨J, hJ, hJT, hJr, hJh, hJe⟩ :=
-    (Healing.chain_pairs_entry (fg_reachable_at hp.run ht hle hy) hT).1 hb.1
+    (ProtocolBlocks.chain_pairs_entry (fg_reachable_at hp.run ht hle hy) hT).1 hb.1
   have heq {r} hr := (record_entry_eq_at hp hj0 hlej hzj hjb (hhj hb) (r := r) hr
     (covered_of_anc hcT (honest_anc_of_store_anc_at ht hle hy hJT))
     ⟨y, m, t, ht, hle, hy, hJ, hJh, hJe⟩).trans hJr

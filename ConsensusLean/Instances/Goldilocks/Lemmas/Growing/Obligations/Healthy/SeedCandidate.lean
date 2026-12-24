@@ -4,8 +4,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.ViableSou
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.High
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 public section
 
@@ -75,7 +75,7 @@ theorem guarded_seed_ancestor_candidate_at_state_covered_at
     fun X hX => ⟨y, i, t, ht, hle, hy, hX⟩
   have hanc {A C : AC.Blk sp.n (List (FG.Att sp.n))} (h : Anc (tr.HonestBlocksAt H) A C)
       (hC : C ∈ (tr.state y i).fg.tree) : (tr.state y i).fg.Anc A C :=
-    Store.anc_of_anc_universe hreach hU hsub h hC
+    ProtocolBlocks.anc_of_anc_universe hreach hU hsub h hC
   have hcomp {A B : AC.Blk sp.n (List (FG.Att sp.n))}
       (hc : Compatible (tr.HonestBlocksAt H) A B) (hA : A ∈ (tr.state y i).fg.tree)
       (hB : B ∈ (tr.state y i).fg.tree) : Compatible (tr.state y i).fg.tree A B :=

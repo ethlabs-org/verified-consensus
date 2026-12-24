@@ -3,10 +3,6 @@ public import ConsensusLean.Spec.Problem.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Obligations/FinalHealHorizon.lean`
--/
-
 public section
 
 /-! # The final heal margin covers a gap window

@@ -5,7 +5,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Selected
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GoldilocksHealing
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowReportOrigin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
@@ -21,6 +22,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 
 public section
 
@@ -154,13 +157,13 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     rfl
   obtain ⟨hz, hdes, hP, hPs⟩ := hB
   rw [hts] at hz hm
-  rw [shiftDelay_eq_add, hts] at hy
+  rw [ProtocolBlocks.shiftDelay_eq_add, hts] at hy
   rw [hts, hts] at hframe
   rw [hts] at hmb
   have hmax : max (sp.ts N + 2 * sp.Δ)
       (sp.ts (u + 1 : Nat) + 2 * sp.Δ + (G : Time) * sp.Δ) ≤
       shiftDelay sp.toParams G (sp.ts N + 2 * sp.Δ) := by
-    rw [shiftDelay_eq_add]
+    rw [ProtocolBlocks.shiftDelay_eq_add]
     have hG : 0 ≤ (G : Time) * sp.Δ := mul_nonneg (by positivity) sp.toParams.hΔ.le
     have hmono := sp.toParams.slotTime_strictMono.monotone hN
     rw [hts, hts] at hmono
@@ -176,7 +179,7 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
       hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
       hcal hgap ht₀ hy hK
   refine ⟨i, R, hyi, (reportAt_iff_toFGAt hr hyi).mpr ⟨ell, hto⟩, (hts u).symm ▸ hlo,
-    by rw [shiftDelay_eq_add, hts]; exact hhi, hPR, ?_⟩
+    by rw [ProtocolBlocks.shiftDelay_eq_add, hts]; exact hhi, hPR, ?_⟩
   intro x hx hxN w c d hw ⟨ℓ, pay, hc, hcall, hd⟩ htc
   exact hheads x (by omega) hxN w c ℓ hw (Compose.projAC_callAt.mpr hc) hcall
     (htc.trans (hts x)) d pay

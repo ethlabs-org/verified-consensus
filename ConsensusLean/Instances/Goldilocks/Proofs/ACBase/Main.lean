@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Resolution
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.LiveChain
+import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
 public section
 
@@ -14,8 +15,8 @@ namespace Consensus.Goldilocks.AC
 /-- **ACBase** at the AC parameters `sp`. -/
 theorem acBaseAt (sp : ACParams) : ACBaseAt sp where
   slotArithmetic := slot_arithmetic sp
-  lockExpiry := lock_expiry sp
-  joinedFrom := joined_from sp
+  lockExpiry := ProtocolBlocks.lock_expiry sp
+  joinedFrom := ProtocolBlocks.joined_from sp
   joinedAwake := fun FGP H U tr h => joined_awake sp FGP H U tr h
   poolCap := fun FGP self U hU A Φ t₀ h =>
     pool_cap sp FGP self U hU (voteStart_initial _) A Φ t₀ h
