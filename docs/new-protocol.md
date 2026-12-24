@@ -125,31 +125,28 @@ If your protocol holds a Goldilocks node, you get its `SetView` from `views` (`T
 `Mechanism` (`TableRule/Spec.lean`), which is a way of changing the set. Dynasties are one, in `DynastyRule/Spec.lean`.
 A protocol with another finality gadget defines a `SetView` of its own.
 
-For a second mechanism:
+For another mechanism, a *policy*:
 
-1. Define it in a folder of its own beside `Instances/Goldilocks/DynastyRule/`, with a headline like
-   `DynastyRule/Dynamic.lean` that applies the generic guarantees to it. Do not change the definitions in `TableRule` for
-   its sake: both existing headlines use them. `ConsensusLeanTest/Valset/Mechanisms.lean` has small examples of other
-   mechanisms.
-2. Give the protocol the quorum rule of your mechanism, as `withDynasties` does beside each headline. No rule of the
-   protocol itself changes.
-3. Prove what the fixed-set proofs ask of a quorum rule (`QuorumFacts`, in
-   `Instances/Goldilocks/Milestones/Spec/Run/Growing/QuorumFacts.lean`), and then what the statement says about the
-   set itself, for example when a request takes effect. The dynasty proofs go through an older statement about Goldilocks
-   nodes (`Milestones/TableRule/Statement.lean`), from which `Lemmas/TableRule` derives the generic one for a mechanism
-   whose deadline does not depend on how many requests wait, and in which conflicting finality always has a table in common.
-4. For ePBS, put the headline in a file beside `DynastyCorrect.lean`. It needs `epbsHost`, which says where the ePBS
-   state holds the node. It is in `TableHost.lean`, which does not import dynasties.
-5. Register the folders as above, with a surface name of their own, except that `milestone_parents` and
-   `proofs_component_prefixes` already cover new folders under `Instances/Goldilocks/Proofs`. **Add each new folder to
-   `exclude` of the entry `static` under `[[independence]]`**; until then the check fails, because every other folder
-   must stay independent of changing validator sets.
+1. Define it in an unprotected folder, `Instances/Goldilocks/Milestones/<Name>Rule/`, until its headline is to be
+   certified. Do not change the definitions in `TableRule` for its sake: both certified headlines use them.
+   `ConsensusLeanTest/Valset/Mechanisms.lean` has small examples of other mechanisms.
+2. Prove two facts about it, both about chains alone (`Lemmas/TableRule/Policy.lean`). No protocol, run or network occurs
+   in them.
+   - `HandsOver`: it takes nothing back, its tables change only with the height, and two chains that agree below a height
+     share a table there. This gives accountability and the bound on faults. `Marked.handsOver` reduces the last part to
+     one question if the state changes only with the height and remembers the slot of its last change: which table is
+     still in use on every chain that extends the block on which the last change rests?
+   - `Settles r`: after `r` rounds of fresh finality every table applies a request.
+3. State the headlines as `GoldilocksWith` and `EpbsWith` (`Milestones/TableRule/`), which are the certified texts with a
+   policy in the place of dynasties, and prove them by `goldilocks_with` and `epbs_with` (`Proofs/TableRule/Main.lean`).
+   The deadline is `r` handoffs of four final latencies each. No other file about Goldilocks or ePBS changes.
+4. Register the folders as above. **Add each new folder to `exclude` of the entry `static` under `[[independence]]`**;
+   until then the check fails, because every other folder must stay independent of changing validator sets.
 
-**This is expensive today.** `Lemmas/TableRule` holds for every mechanism. A few lemmas of `Lemmas/DynastyRule` do
-too, but most are about dynasties in particular. Expect about 25 new files for Goldilocks and about 10 more for ePBS.
-If you need a general lemma from `Lemmas/DynastyRule`, move it to `Lemmas/TableRule` rather than import one mechanism
-from another. The layer `Lemmas.TableRule` may import little today, so some lemmas need a wider `allow` there;
-`check-boundaries.py --closure-base origin/main` shows what an `allow` edit permits.
+**What does not fit.** A policy that can leave a conflict without a common table is not accountable in this form; for
+example one that changes a single table at once, or that changes tables at fixed heights whether or not the chain
+finalizes. A policy whose deadline depends on how many requests wait, such as a queue with a limited rate, has no
+`Settles r`, and the certified definition has no place for it either.
 
 A larger change to Goldilocks itself also reaches these proofs, since they use the fixed-set ones, and can touch
 hundreds of files in total.
