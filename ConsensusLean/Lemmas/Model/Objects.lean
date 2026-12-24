@@ -15,10 +15,6 @@ namespace Consensus.Model
 namespace Obj
 variable {n : Nat} {Role Item Body : Type}
 
-/-- `Obj.msg` (now a Spec accessor) reduces on a constructor. -/
-@[simp] theorem msg_mk (a : Auth n Role) (m : Msg Item Body) (cs : List (Obj n Role Item Body)) :
-    (Obj.mk a m cs).msg = m := rfl
-
 theorem partsList_eq (cs : List (Obj n Role Item Body)) :
     parts.partsList cs = cs.flatMap parts := by
   induction cs with
