@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.H
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
-import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Execution
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
