@@ -122,7 +122,9 @@ theorem epbs_split_of (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r)
   refine ⟨fun ht => ⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩,
     ⟨rfl, rfl, rfl⟩, rfl, hM.forward, fun pub hn => ⟨rfl, epbsHost_counts hS⟩,
     fun V _ _ hn => ⟨fun E rho hs => ?_, fun hr =>
-      ⟨epbs_weighted_occurs ep M V hr, epbs_changesOccur hM one settles ep hS V hn hr
+      ⟨epbs_weighted_occurs ep M V hr fun hn {E} rho hv hc hf hs =>
+        (p ep ht V E hn rho hv hc).sleepyLive hs (epbs_faultyFail hS rho hn hv hc hf _),
+        epbs_changesOccur hM one settles ep hS V hn hr
         fun E rho hv hc X => epbs_healthyRows hS hM ht hn rho hv hc
           (p ep ht V E hn rho hv hc) X 0⟩⟩⟩,
     fun V _ _ hn E rho hs => always _ V E rho hs _ (acc V hn E rho hs)⟩

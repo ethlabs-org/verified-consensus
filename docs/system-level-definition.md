@@ -17,7 +17,7 @@ Paths are under `ConsensusLean/`.
 | The node meets the obligations of a chain shape | `MeetsObligations`, proved by `meets_obligations` | none |
 | The system-level rows follow | `ShapeObligations.correct` (`Main.lean`) | `sleepySafe_of`, `healthyLive_of` and the like (`Instances/EpbsGoldilocks/Proofs/Correct/`) |
 | The compiled shape is the protocol of the headline | `correct_iff_compiled` (`Instances/Goldilocks/Lemmas/Obligations/Family.lean`) | none |
-| The rows hold on single runs | `SleepyCorrect.of_system`, `HealthyCorrect.of_system`, `occurs_of_realizable` (`Lemmas/Model/OneRun.lean`) | `sleepyRun_of_rows`, `HealthyCorrect.of_system`, `occurs_of_realizable_on` (same file) |
+| The rows hold on single runs | `SleepyCorrect.of_system`, `HealthyCorrect.of_system`, `occurs_of_realizable` (`Lemmas/Model/OneRun.lean`; the outage fields of `Occurs` ask for more than the rows and are proved apart, `OutagesOccur`) | `sleepyRun_of_rows`, `HealthyCorrect.of_system`, `occurs_of_realizable_on` (same file) |
 | The guarantees on every run | `goldilocks_always` | `epbs_always` |
 
 The step to single runs needs leaders that name the committee the protocol declares (`Leaders.Observes`), which holds for

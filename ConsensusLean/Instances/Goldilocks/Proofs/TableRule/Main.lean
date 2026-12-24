@@ -45,7 +45,7 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
   have hf : schema.output .final = some Out.finalized := rfl
   refine ⟨⟨Obligations.meetsObligations_admissible S A, ho, rfl, hM.forward,
     fun pub hn => ⟨rfl, host_counts hS⟩, fun V _ _ hn => ⟨fun E rho hs => ?_,
-      fun hr => ⟨weighted_occurs S A M V hr,
+      fun hr => ⟨weighted_occurs S A M hS V hr,
         goldilocks_changesOccur one S hS hM settles A V hn hr fun E rho hv hc i =>
           ⟨fun service bound led => ?_,
           fun service bound led => ⟨_, _, by omega, by omega,
