@@ -1499,27 +1499,6 @@ def Consensus.OutageTimes : {Idx : Type} → Consensus.Params Idx → Consensus.
   #2953284929/1196596685
 induct Consensus.Params : Type → Type
   #2330190150/-
-induct Consensus.Params.Admissible : {Idx : Type} → Consensus.Params Idx → Prop
-  #2910129331/-
-theorem Consensus.Params.Admissible.budget_pos : ∀ {Idx : Type} {P : Consensus.Params Idx}, P.Admissible → LE.le.{0} 1 P.budget
-  #1665879119/-
-def Consensus.Params.Admissible.casesOn : {Idx : Type} → {P : Consensus.Params Idx} → {motive : P.Admissible → Sort u} → (t : P.Admissible) → ((catchUp_pos : LE.le.{0} 1 P.catchUp) → (θ_range : And (LE.le.{0} 0 P.θ) (LT.lt.{0} P.θ 1)) → (β_range : And (LT.lt.{0} 0 P.β) (LT.lt.{0} 0 P.βK)) → (α_range : And (LE.le.{0} P.β P.α) (LE.le.{0} P.α 1)) → (budget_pos : LE.le.{0} 1 P.budget) → motive ⋯) → motive t := fun {Idx} {P} {motive} t mk => mk ⋯ ⋯ ⋯ ⋯ ⋯
-  #3771378591/2301157864
-theorem Consensus.Params.Admissible.catchUp_pos : ∀ {Idx : Type} {P : Consensus.Params Idx}, P.Admissible → LE.le.{0} 1 P.catchUp
-  #1235817013/-
-ctor Consensus.Params.Admissible.mk : ∀ {Idx : Type} {P : Consensus.Params Idx}, LE.le.{0} 1 P.catchUp → And (LE.le.{0} 0 P.θ) (LT.lt.{0} P.θ 1) → And (LT.lt.{0} 0 P.β) (LT.lt.{0} 0 P.βK) → And (LE.le.{0} P.β P.α) (LE.le.{0} P.α 1) → LE.le.{0} 1 P.budget → P.Admissible
-  #865155685/-
-def Consensus.Params.Admissible.mk._flat_ctor #865155685/-
-recursor Consensus.Params.Admissible.rec : {Idx : Type} → {P : Consensus.Params Idx} → {motive : P.Admissible → Sort u} → ((catchUp_pos : LE.le.{0} 1 P.catchUp) → (θ_range : And (LE.le.{0} 0 P.θ) (LT.lt.{0} P.θ 1)) → (β_range : And (LT.lt.{0} 0 P.β) (LT.lt.{0} 0 P.βK)) → (α_range : And (LE.le.{0} P.β P.α) (LE.le.{0} P.α 1)) → (budget_pos : LE.le.{0} 1 P.budget) → motive ⋯) → (t : P.Admissible) → motive t
-  #3735816452/-
-def Consensus.Params.Admissible.recOn : {Idx : Type} → {P : Consensus.Params Idx} → {motive : P.Admissible → Sort u} → (t : P.Admissible) → ((catchUp_pos : LE.le.{0} 1 P.catchUp) → (θ_range : And (LE.le.{0} 0 P.θ) (LT.lt.{0} P.θ 1)) → (β_range : And (LT.lt.{0} 0 P.β) (LT.lt.{0} 0 P.βK)) → (α_range : And (LE.le.{0} P.β P.α) (LE.le.{0} P.α 1)) → (budget_pos : LE.le.{0} 1 P.budget) → motive ⋯) → motive t := @Consensus.Params.Admissible.casesOn.{u}
-  #3771378591/778028092
-theorem Consensus.Params.Admissible.α_range : ∀ {Idx : Type} {P : Consensus.Params Idx}, P.Admissible → And (LE.le.{0} P.β P.α) (LE.le.{0} P.α 1)
-  #145295497/-
-theorem Consensus.Params.Admissible.β_range : ∀ {Idx : Type} {P : Consensus.Params Idx}, P.Admissible → And (LT.lt.{0} 0 P.β) (LT.lt.{0} 0 P.βK)
-  #2487889728/-
-theorem Consensus.Params.Admissible.θ_range : ∀ {Idx : Type} {P : Consensus.Params Idx}, P.Admissible → And (LE.le.{0} 0 P.θ) (LT.lt.{0} P.θ 1)
-  #3128239226/-
 induct Consensus.Params.OptimalFaultTolerance : {Idx : Type} → Consensus.Params Idx → Prop
   #2910129331/-
 def Consensus.Params.OptimalFaultTolerance.casesOn : {Idx : Type} → {P : Consensus.Params Idx} → {motive : P.OptimalFaultTolerance → Sort u} → (t : P.OptimalFaultTolerance) → ((θ_eq : Eq.{1} P.θ (1 / 2)) → (β_eq : Eq.{1} P.β (1 / 3)) → (βK_eq : Eq.{1} P.βK (1 / 2)) → motive ⋯) → motive t := fun {Idx} {P} {motive} t mk => mk ⋯ ⋯ ⋯
