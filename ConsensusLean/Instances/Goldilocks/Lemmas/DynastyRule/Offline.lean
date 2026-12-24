@@ -58,6 +58,7 @@ private theorem compiled_rows (S : Setup) (A : ContractAssumptions (withDynastie
   by_cases hcol : rho.HashCollision
   · exact ⟨.inr hcol, fun _ _ => .inr hcol⟩
   have hF := compiled_faultyFail S rho hn hv hcol hq rho.horizon
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   have hsys := (sleepy_iff (K := goldilocksAdvert A) rho).2 hs
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
@@ -84,6 +85,7 @@ private theorem compiled_persists (S : Setup) (A : ContractAssumptions (withDyna
       (b₁ + delays rho (goldilocksAdvert A).params.recovery) ∨ rho.HashCollision := by
   by_cases hcol : rho.HashCollision
   · exact .inr hcol
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   have hsys := (outage_iff (K := goldilocksAdvert A) rho T b₀ b₁).2 ho
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]

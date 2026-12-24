@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.System
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Population
 public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
