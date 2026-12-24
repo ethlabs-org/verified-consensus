@@ -578,7 +578,7 @@ Healthy awake clause from the GST `g`, a seat of the slot-`s` committee whose ke
 the horizon emits a HEAD of slot `s`, for `1 ≤ s` with `g ≤ ts(s-1)` and `ts s + 3Δ ≤ z ≤`
 horizon: it ticks at the deadline `ts s + Δ` (`tick_total`), and its restarts are wakes, so at
 or before `max g 0 ≤ ts(s-1)`; `seat_casts_by_deadline` does the rest. The form of the `hcast`
-input of `honestReadMajority_of_casts`. -/
+input of `honestViewMajorityH_of_casts`. -/
 theorem honest_seat_casts (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hzH : z ≤ r.2.horizon)
     (hawake : ∀ v t, max g 0 ≤ t → t ≤ r.2.horizon → r.2.point.HonestAt v t →

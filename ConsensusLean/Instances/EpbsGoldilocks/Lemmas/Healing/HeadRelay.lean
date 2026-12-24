@@ -70,14 +70,14 @@ theorem pool_head_admitted {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPara
 open Family Model in
 /-- `head_held_before_freeze` for a sender or admitter at any time, with the relay row's start
 `max τ g` in place of `τ` (an admission before the GST relays from the GST), the stamps
-bounded by any `T` between the relay deadline `max (max τ g) ts(s) + Δ` and the freeze, and
-a call of `y` at or after `T` (not only after the freeze). -/
+bounded by any `T` between the relay deadline `max (max τ g) ts(s) + Δ` and the regular read at
+`ts(s) + 6Δ`, and a call of `y` at or after `T` (not only after the freeze). -/
 theorem head_held_before_call {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {x : V} {i : Nat} {a : HeadVote (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hs : SendOrAdmitAt r x i (.head a))
     {T : Time} (hT : max (max (evtTime r i) g) (4 * r.1.ΔAC * a.slot) + r.1.ΔAC ≤ T)
-    (hT3 : T ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC)
+    (hT6 : T ≤ 4 * r.1.ΔAC * a.slot + 6 * r.1.ΔAC)
     {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k)) (hc : IsCall r y k)
     (hz : evtTime r k ≤ z) (hf : T ≤ evtTime r k)
     (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ 4 * r.1.ΔAC * a.slot) :
@@ -103,8 +103,8 @@ theorem head_held_before_call {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsP
         (poolInv_iff.mp hP).1 a ?_ e he hE⟩
       by_contra hw
       have h := (ProtocolBlocks.ts_le_iff_le_slot (params (Reads.atCut r y k'))
-        (show 0 ≤ evtTime r k' from (cutTime_succ_mem hv hk'l).1) ((a.slot : Int) + 1)).2 (by omega)
-      change 4 * r.1.ΔAC * ((a.slot : Int) + 1) ≤ evtTime r k' at h
+        (show 0 ≤ evtTime r k' from (cutTime_succ_mem hv hk'l).1) ((a.slot : Int) + 2)).2 (by omega)
+      change 4 * r.1.ΔAC * ((a.slot : Int) + 2) ≤ evtTime r k' at h
       linarith [r.1.ΔAC_pos]
     · obtain ⟨e, he, -, hue⟩ := (poolInv_iff.mp hP).2.2 _ hu
       exact ⟨k', hk'k, AC.headIn_iff.mpr (.inl ⟨u, hue.trans (evtTime_mono hv he.le hk'l), hu⟩)⟩
@@ -145,7 +145,8 @@ theorem head_held_before_of_max {V : Type} [Fintype V] [DecidableEq V] {ep : Epb
         a₁.signer = a.signer ∧ a₂.signer = a.signer ∧ a₁.slot = a.slot ∧ a₂.slot = a.slot ∧
         (∃ u < T, (a₁, u) ∈ H) ∧
         ∃ u < T, (a₂, u) ∈ H :=
-  head_held_before_call hv hnet hx hs hT hT3 hy hc hz (hT3.trans hf) hrs
+  head_held_before_call hv hnet hx hs hT (hT3.trans (by linarith [r.1.ΔAC_pos])) hy hc hz
+    (hT3.trans hf) hrs
 
 open Family Model in
 /-- `head_held_before_freeze` for a sender or admitter at any time, with the relay row's start
