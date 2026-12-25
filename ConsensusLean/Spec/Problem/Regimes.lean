@@ -129,8 +129,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] (p : EnvPoint V)
 is empty, its ready members make up more than fraction `θ` of its members that are ready,
 compromised or, if the look-back `η` is positive, honest and awake at some time in
 `[max 0 (t − η), t]`. So whoever was awake in the look-back and is not ready counts against the
-threshold. A validator compromised by `t + W` counts as compromised, not as ready or awake
-(`retain`, `lookAhead`). -/
+threshold. A validator compromised by `t + W`, or by the horizon if that is earlier, counts as
+compromised, not as ready or awake (`retain`, `lookAhead`). -/
 def SleepyIn (K : Time → Finset V) (θ : ℚ) (η c W a b : Time) : Prop :=
   ∀ t, a ≤ t → t ≤ b → (K t).Nonempty →
     let q := p.retain (p.lookAhead W t)

@@ -263,7 +263,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   signer were compromised in between and signed a conflicting object. Every participation budget is therefore the
   static count on the view retained through the consumption horizon (`EnvPoint.retain`, `lookAhead`): support at
   `t` counts only validators still honest then, against the faults of then. The windows are contract numbers.
-  Larger windows are stronger premises, and `Params.Admissible` leaves them unbounded, like `catchUp`.
+  Larger windows are stronger premises, and the certified definition does not bound them. Nor does
+  `Params.Admissible`, which only the older definition in `Milestones/System` uses.
 - **Scopes.** A read made while honest stays protected after its reader is compromised: reader predicates are
   evaluated at each cut's time. A release, or a transaction submitted to a node honest and awake at the
   submission, stays owed by the network after its sender or recipient is compromised (persistent network
