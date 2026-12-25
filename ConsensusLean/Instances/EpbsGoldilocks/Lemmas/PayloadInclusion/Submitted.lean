@@ -33,8 +33,24 @@ theorem own_digest {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i
   rw [hbid, hown]
   exact (r.2.key.symm_apply_apply _).symm
 
-/-- **A reader of the payload lists what was submitted before the block**: `x`, submitted by `s` to
-an honest, awake validator, more than one delay before the slot start of `B`. -/
+/-- **What was submitted before the block is in its payload**: `x`, submitted by `s` to an honest,
+awake validator, more than one delay before the slot start of `B`. -/
+theorem submitted_mem_payload (hclean : CleanRun r) {g s : Time} {x : Tx}
+    (hsync : ((epbsSystem ep V).log r).PSync r.2.point g) (hx : r.2.point.SubmittedToSome x s)
+    {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
+    (hg : g + r.1.ΔAC < 4 * r.1.ΔAC * B.slot) (hs : s + r.1.ΔAC < 4 * r.1.ΔAC * B.slot)
+    (hready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot))
+    (hown : B.acPayload.bid.builder = B.proposer) :
+    ∃ P : Envelope (Fintype.card V), P.Binds B id ∧ x ∈ Blocks.decodeTxs P.payload := by
+  obtain ⟨-, P, hP, -⟩ :=
+    ownEnvelope_sent hclean.1 hclean.2 hB (proposed_slot_pos hB.1) hown
+  refine ⟨P, hP, ?_⟩
+  obtain ⟨w, τ, h0, hτ, hsub⟩ := hx
+  rw [show P.payload = _ from hP.2.2.2.trans (own_digest hB.1 hown), Blocks.decode_encodeTxs]
+  exact tx_mem_mempool_of_ready hsync ⟨w, τ, h0, hτ.trans (le_max_left s g), hsub⟩
+    (le_max_right s g) (by rcases max_choice s g with h | h <;> rw [h] <;> assumption) hready
+
+/-- **A reader of the payload lists what was submitted before the block.** -/
 theorem submitted_mem_readAt_of_full (hclean : CleanRun r) {g s : Time} {x : Tx}
     (hsync : ((epbsSystem ep V).log r).PSync r.2.point g) (hx : r.2.point.SubmittedToSome x s)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
@@ -42,14 +58,9 @@ theorem submitted_mem_readAt_of_full (hclean : CleanRun r) {g s : Time} {x : Tx}
     (hready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot))
     (hown : B.acPayload.bid.builder = B.proposer) {y : V} {u : Time} (hy : ReadyRead ep r y u)
     (h : RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u)) :
-    x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u := by
-  have hpos := proposed_slot_pos hB.1
-  obtain ⟨-, P, hP, -⟩ := ownEnvelope_sent hclean.1 hclean.2 hB hpos hown
-  refine payload_txs_mem_readAt hclean hB.1 hy h hP ?_
-  obtain ⟨w, τ, h0, hτ, hsub⟩ := hx
-  rw [show P.payload = _ from hP.2.2.2.trans (own_digest hB.1 hown), Blocks.decode_encodeTxs]
-  exact tx_mem_mempool_of_ready hsync ⟨w, τ, h0, hτ.trans (le_max_left s g), hsub⟩
-    (le_max_right s g) (by rcases max_choice s g with h | h <;> rw [h] <;> assumption) hready
+    x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u :=
+  let ⟨_, hP, hxP⟩ := submitted_mem_payload hclean hsync hx hB hg hs hready hown
+  payload_txs_mem_readAt hclean hB.1 hy h hP hxP
 
 end Consensus.EpbsGoldilocks
 
