@@ -190,6 +190,10 @@ def canonicalTxs (x : Beacon n × Status) : List Tx :=
   if x.1.slot = 0 then [] else Blocks.decodeTxs x.1.input ++
     (if x.2 = .full then Blocks.decodeTxs x.1.acPayload.bid.digest else [])
 
+theorem mem_canonicalTxs_full {B : Beacon n} (hB : B.slot ≠ 0) {x : Tx}
+    (hx : x ∈ Blocks.decodeTxs B.acPayload.bid.digest) : x ∈ canonicalTxs (B, .full) := by
+  simp [canonicalTxs, hB, hx]
+
 theorem out_eq_canonical (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (o : Output)
     (tip : Node)
     (chain : Family.chain (Reads.atCut r v i) o =
