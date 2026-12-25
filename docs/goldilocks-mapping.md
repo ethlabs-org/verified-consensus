@@ -139,11 +139,10 @@ Not transcribed: F.5 (schema), which is Mathlib's `WellFounded.induction`; F.2's
 (the AC's fork choice defines it where it is used); F.3's "a root determines the whole chain of its block" (a
 consequence of `DigestDeterminesBlock` along parent edges, stated where a store needs it). F.3 needs valid roots and
 `B.proposer = C.proposer` (the claims state both), because composition.tex
-digests `(parent root, slot, attestations, AC payload)` without the proposer (in a run, a block delivered to an honest node has its slot's proposer by the run law
+digests `(parent root, slot, input, attestations, AC payload)` without the proposer (in a run, a block delivered to an honest node has its slot's proposer by the run law
 `LocalRun.proposerCredential`; the model's `state_transition` does not assert it, `docs/decisions.md`
 §"Goldilocks model choices"); its collision-freedom is about the two blocks' contents, not the whole digest. `Block.input : Nat` is the engine's header input
-(`encodeTxs mempool`), which the spec folds into the AC payload (the AC fixes its payload's encoding): it is
-digested, compared by F.3 and `NoCollOn`, written by the proposer's tick and read by no handler
+(`encodeTxs mempool`), the spec's `B.input`: it is digested, compared by F.3 and `NoCollOn`, written by the proposer's tick and read by no handler
 (`docs/decisions.md` §"Goldilocks model choices"). `Frame` and composition.tex both carry `F` in the frame
 tuple as its sole root. `FrameOK` adds "roots injective on the tree", which
 `fg_on_block`'s duplicate-root test gives. The sequence statements of G0.3 (frame) assume that the trees lie in

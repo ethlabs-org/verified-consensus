@@ -27,9 +27,10 @@ The engine digest $h$ names root $h$ below the genesis root $g$, and $h+1$
 otherwise. Thus no signed item aliases genesis. A wire parent names either
 genesis or the raw digest recovered from a non-genesis parent root.
 A valid envelope is signed by the named builder for exactly the slot and root
-of $B$; its contents hash to the digest in the bid. Missing dependencies defer
-resolution. A payload is available to a node once it has received a binding envelope carrying
-it; envelopes are delivered like blocks. Receipt stamps the envelope's slot, root and data at its
+of $B$; its contents hash to the digest in the bid. The Lean model takes the contents themselves as
+this digest, so it has no two payloads with one digest. Missing dependencies defer resolution. A
+payload is available to a node once it has received a binding envelope carrying it; envelopes are
+delivered like blocks. Receipt stamps the envelope's slot, root and data at its
 first receipt time; an observation message is not authentic and its receipt changes nothing.
 Genesis has no payload. An honest node never holds an envelope for the genesis root.
 Whenever its walk resolves the genesis split, it selects EMPTY, never FULL.
@@ -128,8 +129,10 @@ for the node's next event.
 Payload availability gates the node's FULL step, not individual ballots.
 
 \section{Fork choice}
-Start at the justified refined anchor, keep any already crossed edge, and
-split a reached beacon before descending into binding children. At $s+1$,
+Start at the anchor, the deepest projected target of a live lock, or the finalized beacon with
+status PENDING if no lock is live. A voter, a proposer and a PTC member first unlock against the
+votes that they count; the output walk does not. Keep any already crossed edge, and split a reached
+beacon before descending into binding children. At $s+1$,
 both in-domain status children are eligible without a quorum; FULL requires
 the exact verified envelope, whose receipt stamped the payload. If neither is eligible,
 stop at PENDING. Take a sole eligible child. If both are eligible, take the
@@ -177,12 +180,14 @@ window $[t_s,t_s+2\Delta]$ for the beacon or $[t_{s+1},t_{s+1}+2\Delta]$ for
 FULL: the reader is awake throughout and its last restart, if any, is no later
 than the start of the slot preceding the batch.
 Saved results, the record and locks refer to refined nodes, not just roots.
-Every read projects each live lock to its deepest ancestor in the current domain, as stock does
-with its viable tree; the domain also requires a FULL node's payload to be ready. A lock stores
-the node it was written for until the node next rewrites its locks, at its HEAD vote or at an
-optimistic or regular confirmation, which stores the projection current then. Between rewrites a
-FULL lock whose envelope arrives later reads as FULL again.
-The regular slow and fast tests exclude only genesis PENDING, so they can lock genesis EMPTY.
+Every read projects each live lock to its deepest ancestor in the current domain, as stock does with
+its viable tree; the domain also requires a FULL node's payload to be ready. A lock stores the node
+it was written for until the node next rewrites its locks, at its HEAD vote or at an optimistic or
+regular confirmation, which stores the projection current then. A FULL lock is written only from
+votes that the node has resolved. Such a vote names the FULL node itself, which needs the envelope,
+or a node above a block that binds it FULL, which the node accepted only with the envelope. A node
+keeps its envelopes, so a missing payload never lowers a lock. The regular slow and fast tests
+exclude only genesis PENDING, so they can lock genesis EMPTY.
 
 \section{Builder and payment}
 For $N>0$ assigned C1 seats, release at $R=\lceil3N/5\rceil$ distinct
@@ -242,10 +247,14 @@ the unlock against the merged previous-slot view and marks the slot prepared.
 Only an assigned C1 validator signs, self-admits, and emits a HEAD vote.
 PTC scratch-unlocks slots strictly older than its current HEAD batch. Votes
 and builder envelopes carry nothing; a proposal carries exactly the objects of the Messages section.
-At a public time $t$ (a multiple of $\Delta$), validator $y$ attempts the FG update only
-if its Goldilocks signing calendar $\mathsf{sign}(y,t)$ permits it; at all other times it
-skips the entire update, including the AC source read. The ePBS calendar is the stock
-default: every public time permits signing.
+At a public time $t$ (a multiple of $\Delta$), validator $y$ attempts the FG update only if its
+Goldilocks signing calendar $\mathsf{sign}(y,t)$ permits it; at all other times it skips the entire
+update, including the AC source read. The ePBS calendar is the stock default: every public time
+permits signing. The release schedule permits every time, so a node publishes its attestation when
+it signs it and never holds one. The AC source is the beacon of the deepest target of the node's
+live fast locks of slot $\mathrm{slot}(t)-2$ or later, each projected to the current domain. There
+is none if the node is not joined or has no such lock. As in Goldilocks, the node can give the same
+source again. ePBS has no deep sources.
 After the carriage-shape check of the Messages section, and before marking an item seen or
 admitting it to the FG store and AC frame, wait for its parent. If the item binds that parent FULL, also wait for the parent's
 exact builder-signed envelope (matching slot, root and payload digest), whose receipt stamps
@@ -288,10 +297,10 @@ live earlier fast expiry by $c$, or starts at $s+c$, capped at $s+k$. The fast i
 $c\ge2$ is a parameter of its own, as in Goldilocks; it does not depend on the FG delay.
 
 \section{Restart}
-Keep the FG store and anti-slashing record, refined lock targets, saved results,
-and the latest confirmed node. Keep held envelopes and payload stamps; discard queued
-items still waiting for dependencies. Clear both active vote pools. Replaying a seen
-packet cannot resurrect a ballot. Rejoin after the stock restart delay.
+A restart clears both active vote pools, the outbox, and the received items that still wait for
+processing or for a dependency. It keeps everything else, including the FG store, the anti-slashing
+record, the locks, the saved results, the held envelopes and the queued forwarding wrappers.
+Replaying a seen packet cannot resurrect a ballot. Rejoin after the stock restart delay.
 
 \section{Outputs}
 The available and stable reads use the common refined prefix of the current

@@ -29,6 +29,10 @@ AC message when the AC admits it, and an attestation when it passes the
 checks.  This includes the attestations that a block carries: an
 attestation of an accepted block that enters the pool is forwarded as a
 wire object of its own, whether or not another node accepts the block.
+The parameter~$\Delta_F$ is that of an object that consists of attestations
+only.  A node can also forward attestations in one object with a block or an
+AC message.  That object has the parameter~$\Delta$, so these attestations
+arrive within~$\Delta$.
 A block is forwarded together with all its accepted ancestors other than
 genesis, oldest first, as one object with the delivery parameter~$\Delta$,
 which the forwarding node signs together with the time of its acceptance.
@@ -51,9 +55,11 @@ that message again.  The forwarding node signs one object, with the delivery
 parameter~$\Delta$, that carries the message as it was signed and the time of its
 admission.  The receiver processes the carried message as a received one.  An attestation needs no such object: its checks
 read neither the clock nor the state, so its first receipt is enough.
-The AC payload of a block carries no signed AC messages, only
+In Goldilocks, the AC payload of a block carries no signed AC messages, only
 declarations of them (Section~\ref{sec:ac-views}); the AC admits nothing
-from it, and nothing of it is forwarded except the block.  A receipt that is refused is not
+from it, and nothing of it is forwarded except the block.  An ePBS block
+carries signed objects, which a node processes like received ones
+(Section ``Messages'' of that specification).  A receipt that is refused is not
 forwarded.
 
 Slot~$s$ starts at the public time~$t_s$, with $t_0=0$ and
@@ -74,7 +80,12 @@ is the fixed digest of
 \[
  (B.\parent.\rootf,\ B.\slot,\ B.\mathsf{attestations},\ B.\acp).
 \]
-The AC fixes the encoding of its payload in this input.
+The AC fixes the encoding of its payload in this content.
+In Goldilocks, a block also has an input~$B.\mathsf{input}$, an encoded list of
+transactions, and the digest covers it too.  No rule of this specification
+reads the input.  An honest proposer puts into it every transaction that it
+holds, and the ledger of a chain lists the transactions of its blocks in chain
+order, each at its first occurrence.
 
 The proposer signs a block with the slot key of $B.\proposer$.  A
 validator signs an attestation with its fixed identity $\valindex\in V$.
@@ -175,7 +186,7 @@ these functions.  $t$ is the clock of the node.
  \Call{ac\_proposal}{\AC,\Fr,t} & \text{returns
    $(H,\mathit{ac\_payload})$: a parent and an AC payload, or $\bot$},\\
  \Call{ac\_to\_fg}{\AC,\Fr,t} & \text{returns
-   $\mathit{fg\_confirmed}$, or $\bot$ when no block is new},\\
+   $\mathit{fg\_confirmed}$, or $\bot$ when no block qualifies},\\
  \Call{ac\_confirmed}{\AC,\Fr,t} & \text{returns the confirmed tip},\\
  \Call{ac\_head}{\AC,\Fr,t} & \text{returns the head},\\
  \Call{ac\_restart}{\AC,\Fr,t} & \text{returns the AC state after a restart}.
@@ -245,7 +256,7 @@ chain, in the order of its pool.
 does not allow signing, the tick skips the whole FG update.  Otherwise the
 node asks the AC for an FG update.  The AC returns a block
 $\mathit{fg\_confirmed}$, or~$\bot$ when
-it has no new block to vouch for.
+it has no block to vouch for.  It can return the same block again.
 $\mathit{fg\_confirmed}$ is the block up to which the AC vouches for its
 chain, for the FG.  The node gives the FG each such block, the
 \emph{source}, and the
@@ -275,7 +286,7 @@ the clock~$t$ and pass $\Sigma$, $\AC$ and~$\Lambda$ to the two parts.
   \If{$\mathsf{sign}(\valindex,t)$}
     \State $\Fr\gets\Call{fg\_to\_ac}{\Sigma}$;\quad
       $\mathit{fg\_confirmed}\gets\Call{ac\_to\_fg}{\AC,\Fr,t}$
-    \Comment{$\bot$: no new block for the FG}
+    \Comment{$\bot$: no block for the FG}
     \If{$\mathit{fg\_confirmed}\neq\bot$}
       \State \Call{attest}{$\mathit{fg\_confirmed}$}
       \Comment{the source}
@@ -304,6 +315,7 @@ the clock~$t$ and pass $\Sigma$, $\AC$ and~$\Lambda$ to the two parts.
   \Comment{runs at $t_s$}
   \State $B\gets$ a block with $B.\parent=H$, $B.\slot=\slot(t)$,
     $B.\proposer=\valindex$, $B.\acp=\mathit{ac\_payload}$
+    (in Goldilocks, also with its input)
   \State $B.\mathsf{attestations}\gets
     \Call{proposal\_attestations}{\Sigma,H}$
   \State broadcast $B$; \Call{on\_block}{$B$}
