@@ -110,7 +110,7 @@ weight. -/
 def Joins {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
     {E : Env V} (L : Leaders F) (K : Advert) (W : ∀ pub, Dynamic.SetView F pub) (rho : Run F E) :
     Prop :=
-  Dynamic.Clean rho ∧ (Dynamic.regimes L K W).healthy rho 0 ∧
+  Dynamic.Clean rho ∧ (Dynamic.regimes K W).healthy rho 0 ∧
     ∃ (v o : V) (i j : Nat) (s s' : (W (pubOf E)).Step), rho.cutTime i < rho.cutTime j ∧
       Dynamic.HonestCut rho v i ∧ (W (pubOf E)).taken (Dynamic.stateAt rho v i) s ∧
       (W (pubOf E)).sets s ≠ [] ∧ (∀ H ∈ (W (pubOf E)).sets s,

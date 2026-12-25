@@ -35,7 +35,7 @@ theorem goldilocks_exampleFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
     ExampleFacts L (goldilocksAdvert A) M (N (pubOf E) hn)) fun rows =>
     ⟨fun rho hv hc => (compiled_link rho hn hv hc).nodeFacts hM hv ho.β_eq.le (host_counts hS)
         (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h,
-      rows, fun m hm => exists_awakeRun (goldilocks S) (shapeLeaders_observes S)
+      rows, fun m hm => exists_awakeRun (goldilocks S)
         (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) ho
         (Obligations.meetsObligations_progressFits S A) haw hΔ hm,
       fun rho hv hcau hrel v i c h hA => compiled_submitted rho hn hv hcau hrel h hA⟩

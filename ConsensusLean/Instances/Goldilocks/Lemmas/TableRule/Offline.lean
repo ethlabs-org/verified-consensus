@@ -58,7 +58,7 @@ private theorem goldilocks_rows (S : Setup) (hS : S.quorum = M.quorum)
     (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) {cap : Capability} {g : schema.Id} (hc : cap ≠ .final)
     (hg : schema.output cap = some g)
-    (hs : (weighted (goldilocksLeaders S) K M
+    (hs : (weighted K M
       (goldilocksHost S)).sleepy rho) :
     ((reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
       rho.HashCollision) ∧
@@ -67,7 +67,7 @@ private theorem goldilocks_rows (S : Setup) (hS : S.quorum = M.quorum)
       (reads rho).TxLive (delays rho K.params.catchUp) g 0
         (delays rho (K.params.latency cap i)) ∨ rho.HashCollision :=
   of_compiled_leaders S (p := fun F N L => ∀ rho : Model.Run F E,
-      rho.ExecutionValid → (weighted L K M N).sleepy rho →
+      rho.ExecutionValid → (weighted K M N).sleepy rho →
       ((reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
         rho.HashCollision) ∧
       ∀ i, LedOn L K rho cap i 0 rho.horizon →
@@ -82,7 +82,7 @@ theorem goldilocks_sleepySafe (S : Setup) (hS : S.quorum = M.quorum)
     (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
     (hg : schema.output cap = some g)
-    (hs : (weighted (goldilocksLeaders S) K M
+    (hs : (weighted K M
       (goldilocksHost S)).sleepy rho) :
     (reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
       rho.HashCollision :=
@@ -94,7 +94,7 @@ theorem goldilocks_sleepyLive (S : Setup) (hS : S.quorum = M.quorum)
     (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
     (hg : schema.output cap = some g) (i : K.Idx)
-    (hs : (weighted (goldilocksLeaders S) K M
+    (hs : (weighted K M
       (goldilocksHost S)).sleepy rho)
     (hl : LedOn (goldilocksLeaders S) K rho cap i 0
       rho.horizon) :
@@ -110,13 +110,13 @@ theorem goldilocks_persists (S : Setup) (hS : S.quorum = M.quorum)
     (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (g : schema.Id) (hg : schema.output .stable = some g)
     (T b₀ b₁ : Time)
-    (ho : (weighted (goldilocksLeaders S) K M
+    (ho : (weighted K M
       (goldilocksHost S)).outage rho T b₀ b₁) :
     (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g
       ((schema.output .available).getD g) T
       (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision :=
   of_compiled_leaders S (p := fun F N L => ∀ rho : Model.Run F E,
-      rho.ExecutionValid → (weighted L K M N).outage rho T b₀ b₁ →
+      rho.ExecutionValid → (weighted K M N).outage rho T b₀ b₁ →
       (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g
         ((schema.output .available).getD g) T
         (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision)

@@ -36,14 +36,14 @@ theorem goldilocks_healedSafe {M : Mechanism} (S : Setup) (hS : S.quorum = M.quo
     (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
     (cap : Capability) (g : schema.Id) (hcap : cap ≠ .final) (hg : schema.output cap = some g)
     (i : (goldilocksAdvert A).Idx) (gst : Time)
-    (healthy : (weighted (goldilocksLeaders S) (goldilocksAdvert A) M
+    (healthy : (weighted (goldilocksAdvert A) M
       (goldilocksHost S)).healthy rho gst)
     (led : LedOn (goldilocksLeaders S) (goldilocksAdvert A) rho cap i
       (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap i gst)) :
     (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g
       (healFrom (goldilocksAdvert A) rho cap i gst) ∨ rho.HashCollision := by
   refine of_compiled_led S (p := fun F L N => ∀ rho : Model.Run F E,
-    rho.ExecutionValid → (weighted L (goldilocksAdvert A) M N).healthy rho gst →
+    rho.ExecutionValid → (weighted (goldilocksAdvert A) M N).healthy rho gst →
     LedOn L (goldilocksAdvert A) rho cap i (readyFrom (goldilocksAdvert A) rho gst)
       (healFrom (goldilocksAdvert A) rho cap i gst) →
     (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g
@@ -72,7 +72,7 @@ theorem goldilocks_healthyLive {M : Mechanism} (S : Setup) (hS : S.quorum = M.qu
     (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
     (cap : Capability) (g : schema.Id) (hg : schema.output cap = some g)
     (i : (goldilocksAdvert A).Idx) (gst : Time)
-    (healthy : (weighted (goldilocksLeaders S) (goldilocksAdvert A) M
+    (healthy : (weighted (goldilocksAdvert A) M
       (goldilocksHost S)).healthy rho gst)
     (led : LedOn (goldilocksLeaders S) (goldilocksAdvert A) rho cap i
       (readyFrom (goldilocksAdvert A) rho gst) rho.horizon) :
@@ -80,7 +80,7 @@ theorem goldilocks_healthyLive {M : Mechanism} (S : Setup) (hS : S.quorum = M.qu
       (healFrom (goldilocksAdvert A) rho cap i gst)
       (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision := by
   refine of_compiled_led S (p := fun F L N => ∀ rho : Model.Run F E,
-    rho.ExecutionValid → (weighted L (goldilocksAdvert A) M N).healthy rho gst →
+    rho.ExecutionValid → (weighted (goldilocksAdvert A) M N).healthy rho gst →
     LedOn L (goldilocksAdvert A) rho cap i (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
     (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) g
       (healFrom (goldilocksAdvert A) rho cap i gst)
