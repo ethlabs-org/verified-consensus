@@ -6,7 +6,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run

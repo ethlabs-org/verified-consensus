@@ -9,9 +9,8 @@ public section
 
 /-! # Goldilocks under `Sleepy`: the origin chain
 
-Genesis is below every honest block (`honest_genesis_anc`), and the ancestor closure of the origin
-chain within a horizon `b` (`OnOriginChainWithin`) is closed under ancestors inside the honest
-blocks (`OnOriginChainWithin.of_anc`). -/
+The honest blocks of a run are coherent, and genesis is below each of them
+(`honest_genesis_anc`). -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -71,16 +70,6 @@ theorem chain_of_anc {S : Set (AC.Blk sp.n (List (FG.Att sp.n)))} (hU : Coherent
     rw [hU.1 hBU hgen hg] at hAB
     exact Or.inl (by rw [anc_genesis hAB]; rfl)
   · exact Or.inr ⟨C, s, hC, hAB.trans hBC⟩
-
-/-- **An ancestor of a block on the chain of the origins within `b` is on it.** -/
-theorem OnOriginChainWithin.of_anc {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {b : Time} {A B : AC.Blk sp.n (List (FG.Att sp.n))} (hA : A ∈ tr.HonestBlocks H)
-    (hAB : Anc (tr.HonestBlocks H) A B) (h : OnOriginChainWithin tr H B b) :
-    OnOriginChainWithin tr H A b :=
-  onOriginChainWithin_iff.2
-    (chain_of_anc (honest_coherent hrun hnc) (honest_genesis_anc hrun hA).1 hA hAB
-      (onOriginChainWithin_iff.1 h))
 
 end Consensus.Goldilocks.Compose
 
