@@ -70,9 +70,9 @@ theorem Held.of {L U : Local ep p} (h : Held ok L) (hs : ∀ z ∈ U.seen, z ∈
 theorem held_noteProposals {L : Local ep p} (h : Held ok L) (os : List (Object p.n))
     (ds : List (Item p.n × Nat)) : Held ok (noteProposals L os ds) := h
 
-theorem held_transition {L : Local ep p} (h : Held ok L)
+private theorem held_publish {L : Local ep p} (h : Held ok L) (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    Held ok (transition L r) := by
+    Held ok (publish L origin r) := by
   refine ⟨h.1, h.2.1, h.2.2.1, fun c hc => ?_⟩
   change c ∈ L.outbox ++ _ at hc
   rcases List.mem_append.mp hc with hc | hc
@@ -82,13 +82,7 @@ theorem held_transition {L : Local ep p} (h : Held ok L)
     | fg _ => cases hc
     | ac l =>
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
-      exact fun _ hz => absurd hz List.not_mem_nil
-
-theorem held_publish {L : Local ep p} (h : Held ok L) (origin : Option (Object p.n))
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    Held ok (publish L origin r) :=
-  have hT := held_transition h r
-  ⟨hT.1, hT.2.1, hT.2.2.1, hT.2.2.2⟩
+      exact List.forall_mem_nil _
 
 /-- Every step of the node keeps `Held` if the objects it handles have `ok` parts. -/
 private theorem held_inv : DutyInv (ep := ep) (fun o _ => AllParts ok o) (Held ok) := by
@@ -118,13 +112,6 @@ theorem held_ingest {L : Local ep p} (h : Held ok L) (o : Object p.n)
   held_inv.ingest h ho
 
 theorem held_release {L : Local ep p} (h : Held ok L) : Held ok (release L) := held_inv.release h
-
-theorem held_retry (k : Nat) {L : Local ep p} (h : Held ok L) : Held ok (retry k L) :=
-  held_inv.retry k h
-
-theorem held_process {L : Local ep p} (h : Held ok L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (process L o ds) :=
-  held_inv.process h fun _ hx => ho.part hx
 
 theorem held_recordOwn {L : Local ep p} (h : Held ok L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (recordOwn L o ds) :=
@@ -167,120 +154,97 @@ theorem allParts_carried_of_releasable {seen : List (Pr ep E).Object}
   obtain ⟨x, hx, hzx⟩ := List.mem_flatMap.mp hz'
   exact (hs x hx).part hzx
 
-theorem held_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
-    (nd : Model.Node (Pr ep E)) (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x)
-    (hrel : ∀ c ∈ (releaseAll (Pr ep E) rho.hash k nd cs).2, ok c) :
-    Held ok (releaseAll (Pr ep E) rho.hash k nd cs).1.st ∧
-      (∀ x ∈ (releaseAll (Pr ep E) rho.hash k nd cs).1.seen, AllParts ok x) ∧
-      ∀ c ∈ (releaseAll (Pr ep E) rho.hash k nd cs).2, AllParts ok c := by
+/-- What an engine step leaves and releases (`z`), if it releases only `ok` objects: the node keeps
+`Held` and `ok` parts for its `seen`, and what it releases has `ok` parts. -/
+private abbrev HeldAfter (ok : Wire.Object (pubOf E).n → Prop)
+    (z : Model.Node (Pr ep E) × List (Pr ep E).Object) : Prop :=
+  (∀ c ∈ z.2, ok c) → Held ok z.1.st ∧ (∀ x ∈ z.1.seen, AllParts ok x) ∧ ∀ c ∈ z.2, AllParts ok c
+
+/-- Two steps in sequence. -/
+private theorem HeldAfter.append {z z' : Model.Node (Pr ep E) × List (Pr ep E).Object}
+    (h : HeldAfter ok z)
+    (h' : Held ok z.1.st → (∀ x ∈ z.1.seen, AllParts ok x) → HeldAfter ok z') :
+    HeldAfter ok (z'.1, z.2 ++ z'.2) := by
+  intro hrel
+  obtain ⟨hr, hr'⟩ := List.forall_mem_append.mp hrel
+  obtain ⟨h1, h2, h3⟩ := h hr
+  obtain ⟨h4, h5, h6⟩ := h' h1 h2 hr'
+  exact ⟨h4, h5, List.forall_mem_append.mpr ⟨h3, h6⟩⟩
+
+private theorem held_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
+    (nd : Model.Node (Pr ep E)) (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x) :
+    HeldAfter ok (releaseAll (Pr ep E) rho.hash k nd cs) := by
   induction cs generalizing nd with
-  | nil => exact ⟨h, hseen, fun c hc => by cases hc⟩
+  | nil => exact fun _ => ⟨h, hseen, List.forall_mem_nil _⟩
   | cons c cs ih =>
-    unfold releaseAll at hrel ⊢
-    by_cases hb : releasable nd.seen c = true
-    · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] at hrel ⊢
+    unfold releaseAll
+    split
+    · rename_i hb
+      refine HeldAfter.append (z := (⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c),
+        nd.seen ++ [c]⟩, [c])) (fun hrel => ?_) (ih _)
       have hc : AllParts ok c := by
         have hcar := allParts_carried_of_releasable hseen hb
         obtain ⟨a, m, zs⟩ := c
         exact AllParts.mk (hrel _ List.mem_cons_self) hcar
-      obtain ⟨h1, h2, h3⟩ := ih ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c),
-        nd.seen ++ [c]⟩ (held_recordOwn h c _ hc) (fun x hx => by
-          rcases List.mem_append.mp hx with hx | hx
-          · exact hseen x hx
-          · exact (List.mem_singleton.mp hx) ▸ hc)
-        (fun x hx => hrel x (List.mem_cons_of_mem _ hx))
-      exact ⟨h1, h2, fun x hx => (List.mem_cons.mp hx).elim (fun h => h ▸ hc) (h3 x)⟩
-    · rw [ite_eq_right_of_eq_false _ _ (eq_false hb)] at hrel ⊢
-      exact ih nd h hseen hrel
+      have hc' := List.forall_mem_singleton.mpr hc
+      exact ⟨held_recordOwn h c _ hc, List.forall_mem_append.mpr ⟨hseen, hc'⟩, hc'⟩
+    · exact ih nd h hseen
 
 theorem held_dutyStep (v : V) (d : (Pr ep E).Duty) (nd : Model.Node (Pr ep E))
     (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x)
     (hrel : ∀ c ∈ (rho.dutyStep v nd d).2, ok c) :
     Held ok (rho.dutyStep v nd d).1.st ∧ (∀ x ∈ (rho.dutyStep v nd d).1.seen, AllParts ok x) ∧
       ∀ c ∈ (rho.dutyStep v nd d).2, AllParts ok c := by
-  rw [Run.dutyStep_eq] at hrel ⊢
-  by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true hs)] at hrel ⊢
-    exact held_releaseAll rho _ _ ⟨_, nd.seen⟩ (held_act h d) hseen hrel
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false hs)] at hrel ⊢
-    exact ⟨h, hseen, fun c hc => by cases hc⟩
+  revert hrel
+  rw [Run.dutyStep_eq]
+  split
+  · exact held_releaseAll rho _ _ ⟨_, nd.seen⟩ (held_act h d) hseen
+  · exact fun _ => ⟨h, hseen, List.forall_mem_nil _⟩
 
-theorem held_runDuties (v : V) (ds : List (Pr ep E).Duty) (nd : Model.Node (Pr ep E))
-    (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x)
-    (hrel : ∀ c ∈ (rho.runDuties v nd ds).2, ok c) :
-    Held ok (rho.runDuties v nd ds).1.st ∧
-      (∀ x ∈ (rho.runDuties v nd ds).1.seen, AllParts ok x) ∧
-      ∀ c ∈ (rho.runDuties v nd ds).2, AllParts ok c := by
+/-- An event of an awake node: its duties, then gossip. -/
+private theorem held_run (v : V) (ds : List (Pr ep E).Duty) (nd : Model.Node (Pr ep E)) (t : Time)
+    (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x) :
+    let a := rho.runDuties v nd ds
+    let g := releaseAll (Pr ep E) rho.hash (rho.ownKey v) a.1 (gossipCandidates (Pr ep E) a.1.st t)
+    HeldAfter ok (g.1, a.2 ++ g.2) := by
+  refine HeldAfter.append ?_ (held_releaseAll rho _ _ _)
   induction ds generalizing nd with
-  | nil => exact ⟨h, hseen, fun c hc => by cases hc⟩
+  | nil => exact fun _ => ⟨h, hseen, List.forall_mem_nil _⟩
   | cons d ds ih =>
-    rw [Run.runDuties_cons] at hrel ⊢
-    obtain ⟨h1, h2, h3⟩ := held_dutyStep rho v d nd h hseen
-      (fun c hc => hrel c (List.mem_append_left _ hc))
-    obtain ⟨h4, h5, h6⟩ := ih _ h1 h2 (fun c hc => hrel c (List.mem_append_right _ hc))
-    exact ⟨h4, h5, fun c hc => (List.mem_append.mp hc).elim (h3 c) (h6 c)⟩
-
-theorem held_gossip (k : Key (pubOf E)) (nd : Model.Node (Pr ep E)) (t : Time)
-    (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x)
-    (hrel : ∀ c ∈ (releaseAll (Pr ep E) rho.hash k nd (gossipCandidates (Pr ep E) nd.st t)).2,
-      ok c) :
-    Held ok (releaseAll (Pr ep E) rho.hash k nd (gossipCandidates (Pr ep E) nd.st t)).1.st ∧
-      (∀ x ∈ (releaseAll (Pr ep E) rho.hash k nd (gossipCandidates (Pr ep E) nd.st t)).1.seen,
-        AllParts ok x) ∧
-      ∀ c ∈ (releaseAll (Pr ep E) rho.hash k nd (gossipCandidates (Pr ep E) nd.st t)).2,
-        AllParts ok c :=
-  held_releaseAll rho k _ nd h hseen hrel
+    rw [Run.runDuties_cons]
+    exact HeldAfter.append (held_dutyStep rho v d nd h hseen) (ih _)
 
 theorem held_tick (nd : Model.Node (Pr ep E)) (v : V) (t : Time) (h : Held ok nd.st)
     (hseen : ∀ x ∈ nd.seen, AllParts ok x) (hrel : ∀ c ∈ (rho.tick nd v t).2, ok c) :
     Held ok (rho.tick nd v t).1.st ∧ (∀ x ∈ (rho.tick nd v t).1.seen, AllParts ok x) ∧
       ∀ c ∈ (rho.tick nd v t).2, AllParts ok c := by
-  have h₁ : Held ok ((Pr ep E).clock nd.st t (mempool rho.inbox v t)) := by
-    obtain ⟨h1, -, h3, h4⟩ := held_iff.mp h
-    exact held_iff.mpr ⟨h1, fun z hz => (by
-      change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz), h3, h4⟩
+  have h₁ : Held ok ((Pr ep E).clock nd.st t (mempool rho.inbox v t)) :=
+    ⟨h.1, List.forall_mem_nil _, h.2.2⟩
+  revert hrel
   cases hw : E.awake v t
-  · rw [Run.tick_of_asleep rho nd v t hw] at hrel ⊢
-    exact ⟨h₁, hseen, fun c hc => by cases hc⟩
-  · rw [Run.tick_of_awake rho nd v t hw] at hrel ⊢
-    obtain ⟨h1, h2, h3⟩ := held_runDuties rho v _ ⟨_, nd.seen⟩ h₁ hseen
-      (fun c hc => hrel c (List.mem_append_left _ hc))
-    obtain ⟨h4, h5, h6⟩ := held_gossip rho _ _ t h1 h2
-      (fun c hc => hrel c (List.mem_append_right _ hc))
-    exact ⟨h4, h5, fun c hc => (List.mem_append.mp hc).elim (h3 c) (h6 c)⟩
+  · rw [Run.tick_of_asleep rho nd v t hw]
+    exact fun _ => ⟨h₁, hseen, List.forall_mem_nil _⟩
+  · rw [Run.tick_of_awake rho nd v t hw]
+    exact held_run rho v _ ⟨_, nd.seen⟩ t h₁ hseen
 
 theorem held_deliver (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object) (t : Time)
     (h : Held ok nd.st) (hseen : ∀ x ∈ nd.seen, AllParts ok x) (ho : AllParts ok o)
     (hrel : ∀ c ∈ (rho.deliver nd v o t).2, ok c) :
     Held ok (rho.deliver nd v o t).1.st ∧ (∀ x ∈ (rho.deliver nd v o t).1.seen, AllParts ok x) ∧
       ∀ c ∈ (rho.deliver nd v o t).2, AllParts ok c := by
+  have ho' := List.forall_mem_singleton.mpr ho
   have h₁ : Held ok ((Pr ep E).process nd.st o (digests rho.hash o)) := by
-    obtain ⟨h1, -, h3, h4⟩ := held_iff.mp h
-    refine held_iff.mpr ⟨h1, fun z hz => (by
-      change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz), fun e he => ?_, h4⟩
-    rcases List.mem_append.mp he with he | he
-    · exact h3 e (List.mem_append_left _ he)
-    · rcases List.mem_append.mp he with he | he
-      · exact h3 e (List.mem_append_right _ he)
-      · obtain rfl := List.mem_singleton.mp he
-        exact ho
-  rw [Run.deliver_eq] at hrel ⊢
-  obtain ⟨h1, h2, h3⟩ := held_runDuties rho v _ ⟨_, nd.seen ++ [o]⟩ h₁ (fun x hx => by
-      rcases List.mem_append.mp hx with hx | hx
-      · exact hseen x hx
-      · exact (List.mem_singleton.mp hx) ▸ ho)
-    (fun c hc => hrel c (List.mem_append_left _ hc))
-  obtain ⟨h4, h5, h6⟩ := held_gossip rho _ _ t h1 h2
-    (fun c hc => hrel c (List.mem_append_right _ hc))
-  exact ⟨h4, h5, fun c hc => (List.mem_append.mp hc).elim (h3 c) (h6 c)⟩
+    refine ⟨h.1, List.forall_mem_nil _, ?_, h.2.2.2⟩
+    obtain ⟨hp, hi⟩ := List.forall_mem_append.mp h.2.2.1
+    exact List.forall_mem_append.mpr ⟨hp, List.forall_mem_append.mpr
+      ⟨hi, List.forall_mem_singleton.mpr ho⟩⟩
+  revert hrel
+  rw [Run.deliver_eq]
+  exact held_run rho v _ ⟨_, nd.seen ++ [o]⟩ t h₁ (List.forall_mem_append.mpr ⟨hseen, ho'⟩)
 
 theorem held_restore (k : Key (pubOf E)) (L : Local ep (pubOf E)) (t : Time) (h : Held ok L) :
-    Held ok ((Pr ep E).restart k L t) := by
-  obtain ⟨h1, h2, -, -⟩ := held_iff.mp h
-  refine held_iff.mpr ⟨h1, h2, fun e he => ?_, fun c hc => by cases hc⟩
-  change e ∈ ([] : List (Wire.Object (pubOf E).n × List (Wire.Item (pubOf E).n × Nat))) ++ []
-    at he
-  simp at he
+    Held ok ((Pr ep E).restart k L t) :=
+  ⟨h.1, h.2.1, List.forall_mem_nil _, List.forall_mem_nil _⟩
 
 end HeldSteps
 

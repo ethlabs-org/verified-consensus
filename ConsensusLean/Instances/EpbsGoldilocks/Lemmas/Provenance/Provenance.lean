@@ -67,9 +67,7 @@ theorem evTime_mono (hv : rho.ExecutionValid) {e e' : Nat} (h : e ≤ e') :
     rw [evTime_of he, evTime_of he']
     have hk := List.pairwise_iff_getElem.mp hv.sorted e e' (by omega) hl' h
     rw [(List.getElem?_eq_some_iff.mp he).2, (List.getElem?_eq_some_iff.mp he').2] at hk
-    rcases hk with hk | ⟨hk, -⟩
-    · exact hk.le
-    · exact hk.le
+    exact hk.elim le_of_lt fun hk => hk.1.le
   · exact le_rfl
 
 end Times
@@ -91,40 +89,41 @@ theorem Src.mono {v : V} {e e' : Nat} (h : e ≤ e') {w : Wire.Object (pubOf E).
   · exact Or.inl ⟨j, by omega, hw⟩
   · exact Or.inr ⟨j, by omega, hw⟩
 
+/-- What node `v` held before event `e` has `Src` parts after it. -/
+private theorem held_src_succ {e : Nat} {v : V} (h : Held (Src rho v e) (rho.stateBefore e v).st ∧
+      ∀ x ∈ (rho.stateBefore e v).seen, AllParts (Src rho v e) x) :
+    Held (Src rho v (e + 1)) (rho.stateBefore e v).st ∧
+      ∀ x ∈ (rho.stateBefore e v).seen, AllParts (Src rho v (e + 1)) x :=
+  ⟨h.1.mono fun _ => Src.mono rho (Nat.le_succ e),
+    fun x hx => (h.2 x hx).mono fun _ => Src.mono rho (Nat.le_succ e)⟩
+
 /-- Event `e` of node `ev.node`: the node keeps `Held` and `Src` parts for its engine `seen`, and
 what it releases has `Src` parts. -/
-theorem held_event {e : Nat} {ev : Event V (Pr ep E).Object} (he : rho.events[e]? = some ev)
-    (h : Held (Src rho ev.node e) (rho.stateBefore e ev.node).st)
-    (hs : ∀ x ∈ (rho.stateBefore e ev.node).seen, AllParts (Src rho ev.node e) x) :
+private theorem held_event {e : Nat} {ev : Event V (Pr ep E).Object}
+    (he : rho.events[e]? = some ev)
+    (h : Held (Src rho ev.node e) (rho.stateBefore e ev.node).st ∧
+      ∀ x ∈ (rho.stateBefore e ev.node).seen, AllParts (Src rho ev.node e) x) :
     Held (Src rho ev.node (e + 1)) (rho.stateBefore (e + 1) ev.node).st ∧
       (∀ x ∈ (rho.stateBefore (e + 1) ev.node).seen, AllParts (Src rho ev.node (e + 1)) x) ∧
       ∀ c ∈ rho.releasesAt e, AllParts (Src rho ev.node (e + 1)) c := by
-  have h' : Held (Src rho ev.node (e + 1)) (rho.stateBefore e ev.node).st :=
-    h.mono fun w hw => Src.mono rho (Nat.le_succ e) hw
-  have hs' : ∀ x ∈ (rho.stateBefore e ev.node).seen, AllParts (Src rho ev.node (e + 1)) x :=
-    fun x hx => (hs x hx).mono fun w hw => Src.mono rho (Nat.le_succ e) hw
+  obtain ⟨h, hs⟩ := held_src_succ rho h
+  have rel {v : V} {t : Time} (hv : rho.SendsAt v e t) :
+      ∀ c ∈ rho.releasesAt e, Src rho v (e + 1) c := fun c hc =>
+    Or.inr ⟨e, Nat.lt_succ_self e, t, hv, hc⟩
   rw [Run.stateBefore_succ rho he]
   cases ev with
   | tick u t =>
-    simp only [Event.node, Run.step, Function.update_self]
-    have hr : rho.releasesAt e = (rho.tick (rho.stateBefore e u) u t).2 := by
-      simp only [Run.releasesAt, he]
-    rw [hr]
-    exact held_tick rho _ u t h' hs' fun c hc =>
-      Or.inr ⟨e, Nat.lt_succ_self e, t, Or.inl he, hr ▸ hc⟩
+    have hr := rel (Or.inl he)
+    simp only [Event.node, Run.step, Function.update_self, Run.releasesAt, he] at hr ⊢
+    exact held_tick rho _ u t h hs hr
   | deliver u o t =>
-    simp only [Event.node, Run.step, Function.update_self]
-    have hr : rho.releasesAt e = (rho.deliver (rho.stateBefore e u) u o t).2 := by
-      simp only [Run.releasesAt, he]
-    rw [hr]
-    exact held_deliver rho _ u o t h' hs'
-      (allParts_iff.mpr fun w hw => Or.inl ⟨e, Nat.lt_succ_self e, o, t, he, hw⟩)
-      fun c hc => Or.inr ⟨e, Nat.lt_succ_self e, t, Or.inr ⟨o, he⟩, hr ▸ hc⟩
+    have hr := rel (Or.inr ⟨o, he⟩)
+    simp only [Event.node, Run.step, Function.update_self, Run.releasesAt, he] at hr ⊢
+    exact held_deliver rho _ u o t h hs
+      (allParts_iff.mpr fun w hw => Or.inl ⟨e, Nat.lt_succ_self e, o, t, he, hw⟩) hr
   | restart u t =>
-    simp only [Event.node, Run.step, Function.update_self]
-    have hr : rho.releasesAt e = [] := by simp only [Run.releasesAt, he]
-    rw [hr]
-    exact ⟨held_restore _ _ _ h', hs', fun c hc => by cases hc⟩
+    simp only [Event.node, Run.step, Function.update_self, Run.releasesAt, he]
+    exact ⟨held_restore _ _ _ h, hs, List.forall_mem_nil _⟩
 
 /-- **What a node holds**, with `Src` parts for every object of its engine `seen`. -/
 theorem held_seen_stateBefore (e : Nat) (v : V) :
@@ -132,35 +131,21 @@ theorem held_seen_stateBefore (e : Nat) (v : V) :
       ∀ x ∈ (rho.stateBefore e v).seen, AllParts (Src rho v e) x := by
   induction e generalizing v with
   | zero =>
-    refine ⟨held_iff.mpr ⟨fun z hz => ?_, fun z hz => ?_, fun x hx => ?_, fun c hc => ?_⟩,
-      fun x hx => ?_⟩
-    · change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz
-    · change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz
-    · change x ∈ ([] : List (Wire.Object (pubOf E).n × List (Wire.Item (pubOf E).n × Nat))) ++ []
-        at hx
-      simp at hx
-    · change c ∈ ([] : List (Candidate (pubOf E).n)) at hc; cases hc
-    · change x ∈ ([] : List (Wire.Object (pubOf E).n)) at hx; cases hx
+    exact ⟨held_iff.mpr ⟨List.forall_mem_nil _, List.forall_mem_nil _, List.forall_mem_nil _,
+      List.forall_mem_nil _⟩, List.forall_mem_nil _⟩
   | succ e ih =>
-    have mono : ∀ v, Held (Src rho v (e + 1)) (rho.stateBefore e v).st ∧
-        ∀ x ∈ (rho.stateBefore e v).seen, AllParts (Src rho v (e + 1)) x := fun v =>
-      ⟨(ih v).1.mono fun w hw => Src.mono rho (Nat.le_succ e) hw,
-        fun x hx => ((ih v).2 x hx).mono fun w hw => Src.mono rho (Nat.le_succ e) hw⟩
     cases he : rho.events[e]? with
     | none =>
-      have hl : rho.events.length ≤ e := List.getElem?_eq_none_iff.mp he
-      have hs : rho.stateBefore (e + 1) = rho.stateBefore e := by
-        simp only [Run.stateBefore, List.take_of_length_le hl,
-          List.take_of_length_le (by omega : rho.events.length ≤ e + 1)]
-      rw [hs]
-      exact mono v
+      rw [show rho.stateBefore (e + 1) = rho.stateBefore e by
+        simp [Run.stateBefore, List.take_add_one, he]]
+      exact held_src_succ rho (ih v)
     | some ev =>
       by_cases hv : v = ev.node
       · subst hv
-        obtain ⟨h1, h2, -⟩ := held_event rho he (ih _).1 (ih _).2
+        obtain ⟨h1, h2, -⟩ := held_event rho he (ih _)
         exact ⟨h1, h2⟩
       · rw [Run.stateBefore_succ rho he, step_other rho (rho.stateBefore e) ev hv]
-        exact mono v
+        exact held_src_succ rho (ih v)
 
 /-- **What a node holds.** -/
 theorem held_stateBefore (e : Nat) (v : V) : Held (Src rho v e) (rho.stateBefore e v).st :=
@@ -176,8 +161,7 @@ theorem releasesAt_parts {e : Nat} {v : V} {τ : Time} (hs : rho.SendsAt v e τ)
     · exact ⟨_, h, rfl⟩
     · exact ⟨_, h, rfl⟩
   obtain ⟨ev, he, rfl⟩ := hev
-  exact (held_event rho he (held_seen_stateBefore rho e ev.node).1
-    (held_seen_stateBefore rho e ev.node).2).2.2 O hO
+  exact (held_event rho he (held_seen_stateBefore rho e ev.node)).2.2 O hO
 
 /-- What `v` releases is unsigned or signed by `v`'s own key. -/
 theorem releasesAt_signed {j : Nat} {v : V} {τ : Time} (hs : rho.SendsAt v j τ)
@@ -188,17 +172,14 @@ theorem releasesAt_signed {j : Nat} {v : V} {τ : Time} (hs : rho.SendsAt v j τ
     change a = _ at ha
     subst ha
     rfl
-  rcases hs with h | ⟨p, h⟩
-  · simp only [Run.releasesAt, h] at ho
-    rcases rho.tick_signer _ v τ ho with h' | h'
-    · cases h'.symm.trans hsig
-    · rw [← Option.some.inj (h'.symm.trans hsig)]
-      exact rho.key.apply_symm_apply v
-  · simp only [Run.releasesAt, h] at ho
-    rcases rho.deliver_signer _ v p τ ho with h' | h'
-    · cases h'.symm.trans hsig
-    · rw [← Option.some.inj (h'.symm.trans hsig)]
-      exact rho.key.apply_symm_apply v
+  have hk : o.signer? = none ∨ o.signer? = some (rho.ownKey v) := by
+    rcases hs with h | ⟨p, h⟩ <;> simp only [Run.releasesAt, h] at ho
+    · exact rho.tick_signer _ v τ ho
+    · exact rho.deliver_signer _ v p τ ho
+  rcases hk with h | h
+  · cases h.symm.trans hsig
+  · rw [← Option.some.inj (h.symm.trans hsig)]
+    exact rho.key.apply_symm_apply v
 
 omit [DecidableEq V] in
 theorem sendsAt_time {j : Nat} {v : V} {τ : Time} (hs : rho.SendsAt v j τ) :
@@ -244,38 +225,6 @@ theorem signed_part_released (hv : rho.ExecutionValid) {j : Nat} {w : V} {τ : T
       exact hs''
   · exact deliv j le_rfl O τ hd hx
 
-/-- **Signed parts of released or received objects.** A part of an object `v` released or
-received at `t`, signed by a key honest at `t`, was released by that key. -/
-theorem communicated_signed_released (hv : rho.ExecutionValid) {v : V} {t : Time}
-    {o : Wire.Object (pubOf E).n} (hc : rho.releases v o t ∨ rho.receives v o t)
-    {x : Wire.Object (pubOf E).n} (hx : x ∈ o.parts) {k : Fin (Fintype.card V)} {r : Role}
-    (ha : x.auth = .signed k r) (hk : rho.key k ∉ rho.faultyAt t) :
-    ∃ t', rho.releases (rho.key k) x t' := by
-  rcases hc with ⟨j, hs, ho⟩ | ⟨j, hd⟩
-  · obtain ⟨j', -, t', hs', hr'⟩ := signed_part_released rho hv (Or.inl ⟨hs, ho⟩) hx ha hk
-    exact ⟨t', j', hs', hr'⟩
-  · obtain ⟨j', -, t', hs', hr'⟩ := signed_part_released rho hv (Or.inr hd) hx ha hk
-    exact ⟨t', j', hs', hr'⟩
-
 end Consensus.EpbsGoldilocks.FGProjection.RunCuts
-
-namespace Consensus.EpbsGoldilocks.FGProjection
-
-open Model Consensus.EpbsGoldilocks.Family
-
-/-- **HEAD-ballot unforgeability.** A HEAD ballot disclosed by an object released or received at
-`t`, whose signer is honest at `t`, was released by its signer: the backing object is one of the
-signer's releases. -/
-theorem disclosed_head_released {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {v : V} {t : Time}
-    {o : Wire.Object (Fintype.card V)} (hc : r.2.releases v o t ∨ r.2.receives v o t)
-    {a : HeadVote (Fintype.card V)} (hb : backed o.parts (.head a))
-    (hk : r.2.key a.signer ∉ r.2.faultyAt t) :
-    ∃ x ∈ o.parts, x.msg = .data (.ac (.head a)) ∧ x.auth = .signed a.signer (.c1 a.slot) ∧
-      ∃ t', r.2.releases (r.2.key a.signer) x t' := by
-  obtain ⟨x, hx, hm, ha⟩ := hb
-  exact ⟨x, hx, hm, ha, RunCuts.communicated_signed_released r.2 hv hc hx ha hk⟩
-
-end Consensus.EpbsGoldilocks.FGProjection
 
 end
