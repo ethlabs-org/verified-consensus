@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
