@@ -41,8 +41,8 @@ def Consensus.Goldilocks.goldilocksFamily.match_12 #3050271365/619212542
 def Consensus.Goldilocks.goldilocksFamily.match_3 #4116319459/20937927
 def Consensus.Goldilocks.goldilocksFamily.match_5 #959212314/2854395394
 def Consensus.Goldilocks.goldilocksFamily.match_7 #137329046/63649853
-def Consensus.Goldilocks.goldilocksLeaders : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Model.Leaders (Consensus.Goldilocks.goldilocksFamily S) := fun S => { grid := fun pub => { slotLen := HMul.hMul.{0, 0, 0} 4 pub.ΔAC, slotLen_pos := ⋯ }, role := fun x s => Consensus.Shape.ShapeRole.proposer s, committee := fun pub t => Option.map.{0, 0} (Consensus.Shape.ShapeRole.duty (Int.toNat (HDiv.hDiv.{0, 0, 0} t (HMul.hMul.{0, 0, 0} 4 pub.ΔAC)))) S.vote.participationKind }
-  #216846861/3152460141
+def Consensus.Goldilocks.goldilocksLeaders : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Model.Leaders (Consensus.Goldilocks.goldilocksFamily S) := fun S => { grid := fun pub => { slotLen := HMul.hMul.{0, 0, 0} 4 pub.ΔAC, slotLen_pos := ⋯ }, role := fun x s => Consensus.Shape.ShapeRole.proposer s }
+  #216846861/2360730710
 theorem Consensus.Goldilocks.goldilocksLeaders._proof_1 #4152477595/-
 theorem Consensus.Goldilocks.goldilocksLeaders._proof_2 #463069888/-
 def Consensus.Goldilocks.goldilocksTxs : (S : Consensus.Goldilocks.AsChainShape.Setup) → (pub : Consensus.Model.Public) → (Consensus.Goldilocks.goldilocksFamily S pub).Object → List.{0} Consensus.Tx := fun S pub x => Consensus.Goldilocks.goldilocksTxs.match_1.{1} S pub (fun x => List.{0} Consensus.Tx) x (fun k s h carried => ite.{1} (Eq.{1} h.pos s) (Consensus.Blocks.decodeTxs h.input) List.nil.{0}) fun x => List.nil.{0}
@@ -2046,47 +2046,17 @@ theorem Consensus.Goldilocks.ContractAssumptions.timeout : ∀ {S : Consensus.Go
   #2050412942/-
 theorem Consensus.Goldilocks.ContractAssumptions.two_le_fgSlots : ∀ {S : Consensus.Goldilocks.AsChainShape.Setup} (self : Consensus.Goldilocks.ContractAssumptions S), LE.le.{0} 2 self.fgSlots
   #3938341090/-
-induct Consensus.Goldilocks.ContractCoefficients : Type
-  #3931117990/-
-def Consensus.Goldilocks.ContractCoefficients._sizeOf_1 #854098084/4101221234
-def Consensus.Goldilocks.ContractCoefficients._sizeOf_inst #1501496642/2999823691
-def Consensus.Goldilocks.ContractCoefficients.casesOn : {motive : Consensus.Goldilocks.ContractCoefficients → Sort u} → (t : Consensus.Goldilocks.ContractCoefficients) → ((catchUp : PNat) → (heal latency : Consensus.Capability → PNat → Nat) → motive { catchUp := catchUp, heal := heal, latency := latency }) → motive t := fun {motive} t mk => Consensus.Goldilocks.ContractCoefficients.rec.{u} (fun catchUp heal latency => mk catchUp heal latency) t
-  #3399423191/1337638895
-def Consensus.Goldilocks.ContractCoefficients.catchUp : Consensus.Goldilocks.ContractCoefficients → PNat := fun self => self.1
-  #3972530661/3030636714
-def Consensus.Goldilocks.ContractCoefficients.ctorIdx #854098084/758176851
-def Consensus.Goldilocks.ContractCoefficients.heal : Consensus.Goldilocks.ContractCoefficients → Consensus.Capability → PNat → Nat := fun self => self.2
-  #2400298270/975602622
-def Consensus.Goldilocks.ContractCoefficients.latency : Consensus.Goldilocks.ContractCoefficients → Consensus.Capability → PNat → Nat := fun self => self.3
-  #2400298270/2975425205
-ctor Consensus.Goldilocks.ContractCoefficients.mk : PNat → (Consensus.Capability → PNat → Nat) → (Consensus.Capability → PNat → Nat) → Consensus.Goldilocks.ContractCoefficients
-  #1121851238/-
-def Consensus.Goldilocks.ContractCoefficients.mk._flat_ctor #1121851238/2200864848
-theorem Consensus.Goldilocks.ContractCoefficients.mk.inj #1258927969/-
-theorem Consensus.Goldilocks.ContractCoefficients.mk.injEq #907749738/-
-def Consensus.Goldilocks.ContractCoefficients.mk.noConfusion : {P : Sort u} → {catchUp : PNat} → {heal latency : Consensus.Capability → PNat → Nat} → {catchUp' : PNat} → {heal' latency' : Consensus.Capability → PNat → Nat} → Eq.{1} { catchUp := catchUp, heal := heal, latency := latency } { catchUp := catchUp', heal := heal', latency := latency' } → (Eq.{1} catchUp catchUp' → Eq.{1} heal heal' → Eq.{1} latency latency' → P) → P := fun {P} {catchUp} {heal latency} {catchUp'} {heal' latency'} eq k => id.{u} (Consensus.Goldilocks.ContractCoefficients.noConfusion.{u} eq k)
-  #1438814025/2112301636
-theorem Consensus.Goldilocks.ContractCoefficients.mk.sizeOf_spec #3821792199/-
-def Consensus.Goldilocks.ContractCoefficients.noConfusion : {P : Sort u} → {t t' : Consensus.Goldilocks.ContractCoefficients} → Eq.{1} t t' → Consensus.Goldilocks.ContractCoefficients.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Goldilocks.ContractCoefficients.casesOn.{u} t fun catchUp heal latency k => k ⋯ ⋯ ⋯) eq
-  #3274872627/2062196404
-def Consensus.Goldilocks.ContractCoefficients.noConfusionType #2677845023/2162163511
-recursor Consensus.Goldilocks.ContractCoefficients.rec : {motive : Consensus.Goldilocks.ContractCoefficients → Sort u} → ((catchUp : PNat) → (heal latency : Consensus.Capability → PNat → Nat) → motive { catchUp := catchUp, heal := heal, latency := latency }) → (t : Consensus.Goldilocks.ContractCoefficients) → motive t
-  #2821311238/-
-def Consensus.Goldilocks.ContractCoefficients.recOn : {motive : Consensus.Goldilocks.ContractCoefficients → Sort u} → (t : Consensus.Goldilocks.ContractCoefficients) → ((catchUp : PNat) → (heal latency : Consensus.Capability → PNat → Nat) → motive { catchUp := catchUp, heal := heal, latency := latency }) → motive t := fun {motive} t mk => Consensus.Goldilocks.ContractCoefficients.rec.{u} mk t
-  #3399423191/1294926426
 def Consensus.Goldilocks.DeepAdmits : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Goldilocks.ContractAssumptions S → PNat → Prop := fun S A X => ∀ (D : Nat), Eq.{1} S.deepDepth (Option.some.{0} D) → LE.le.{0} (HAdd.hAdd.{0, 0, 0} 11 (Consensus.Goldilocks.healMargin S A X)) (HMul.hMul.{0, 0, 0} 4 D)
   #1783821660/1862342458
 theorem Consensus.Goldilocks.DeepAdmits.mono : ∀ {S : Consensus.Goldilocks.AsChainShape.Setup} {A : Consensus.Goldilocks.ContractAssumptions S} {X Y : PNat}, Consensus.Goldilocks.DeepAdmits S A X → LE.le.{0} Y.val X.val → Consensus.Goldilocks.DeepAdmits S A Y
   #2242672513/-
 def Consensus.Goldilocks.GoldilocksCorrect : Prop := And (∀ (c : Consensus.Capability), Eq.{1} (Option.isSome.{0} (Consensus.Goldilocks.AsChainShape.schema.output c)) Bool.true) (∀ (S : Consensus.Goldilocks.AsChainShape.Setup), (∀ (gp : Consensus.Goldilocks.FG.FGParams), Eq.{1} (S.quorum gp) (Consensus.Goldilocks.FG.QuorumRule.stock gp.n ⋯)) → And (Consensus.AlwaysCorrect (Consensus.Goldilocks.goldilocksFamily S) (Consensus.Goldilocks.goldilocksTxs S) (1 / 3)) (And (Consensus.SleepyCorrect (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksSleepyAdvert S)) (∀ (A : Consensus.Goldilocks.ContractAssumptions S), And (Consensus.Goldilocks.goldilocksAdvert A).params.OptimalFaultTolerance (Consensus.HealthyCorrect (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksAdvert A)))))
   #3944470172/2077587790
-def Consensus.Goldilocks.GoldilocksRegimesOccur : Prop := ∀ (S : Consensus.Goldilocks.AsChainShape.Setup) (V : Type) [inst : Fintype.{0} V] [inst_1 : DecidableEq.{1} V], (∀ (gp : Consensus.Goldilocks.FG.FGParams), Eq.{1} (S.quorum gp) (Consensus.Goldilocks.FG.QuorumRule.stock gp.n ⋯)) → And ((Consensus.Goldilocks.goldilocksSleepyAdvert S).params.Room (Fintype.card.{0} V) → Consensus.SleepyOccurs (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksSleepyAdvert S) (Consensus.regimes (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksSleepyAdvert S)) V) (∀ (A : Consensus.Goldilocks.ContractAssumptions S), (Consensus.Goldilocks.goldilocksAdvert A).params.Room (Fintype.card.{0} V) → Consensus.Occurs (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksAdvert A) (Consensus.regimes (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksAdvert A)) V)
-  #3944470172/3851834384
+def Consensus.Goldilocks.GoldilocksRegimesOccur : Prop := ∀ (S : Consensus.Goldilocks.AsChainShape.Setup) (V : Type) [inst : Fintype.{0} V] [inst_1 : DecidableEq.{1} V], (∀ (gp : Consensus.Goldilocks.FG.FGParams), Eq.{1} (S.quorum gp) (Consensus.Goldilocks.FG.QuorumRule.stock gp.n ⋯)) → And ((Consensus.Goldilocks.goldilocksSleepyAdvert S).params.Room (Fintype.card.{0} V) → Consensus.SleepyOccurs (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksSleepyAdvert S) (Consensus.regimes (Consensus.Goldilocks.goldilocksSleepyAdvert S)) V) (∀ (A : Consensus.Goldilocks.ContractAssumptions S), (Consensus.Goldilocks.goldilocksAdvert A).params.Room (Fintype.card.{0} V) → Consensus.Occurs (Consensus.Goldilocks.goldilocksLeaders S) (Consensus.Goldilocks.goldilocksAdvert A) (Consensus.regimes (Consensus.Goldilocks.goldilocksAdvert A)) V)
+  #3944470172/2758676908
 def Consensus.Goldilocks.contract_catchUp : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Goldilocks.ContractAssumptions S → PNat := fun S _A => Subtype.mk.{1} 19 Consensus.Goldilocks.contract_catchUp._proof_1
   #1823032384/3210429666
 theorem Consensus.Goldilocks.contract_catchUp._proof_1 #133040158/-
-def Consensus.Goldilocks.contract_coefficients : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Goldilocks.ContractAssumptions S → Consensus.Goldilocks.ContractCoefficients := fun S A => { catchUp := Consensus.Goldilocks.contract_catchUp S A, heal := Consensus.Goldilocks.contract_heal S A, latency := Consensus.Goldilocks.contract_latency S A }
-  #1754612256/2891159266
 def Consensus.Goldilocks.contract_heal : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Goldilocks.ContractAssumptions S → Consensus.Capability → PNat → Nat := fun S A x X => HAdd.hAdd.{0, 0, 0} (Consensus.Goldilocks.contract_catchUp S A).val (Consensus.Goldilocks.healMargin S A X)
   #3228399400/2477926368
 def Consensus.Goldilocks.contract_latency : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Goldilocks.ContractAssumptions S → Consensus.Capability → PNat → Nat := fun S A x x_1 => Consensus.Goldilocks.contract_latency.match_1.{1} (fun x x_2 => Nat) x x_1 (fun X => HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 X.val) 6) (fun X => HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 X.val) 6) fun X => HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 (HAdd.hAdd.{0, 0, 0} X.val (HMul.hMul.{0, 0, 0} 3 A.finalSlots))) 1
@@ -2097,11 +2067,9 @@ def Consensus.Goldilocks.finalSlotsOf : Nat → Nat → Nat → Nat := fun fgSlo
 def Consensus.Goldilocks.finalWindow : {S : Consensus.Goldilocks.AsChainShape.Setup} → Consensus.Goldilocks.ContractAssumptions S → Consensus.Blocks.Pattern := fun {S} A => { offsets := List.cons.{0} 0 (List.cons.{0} A.finalSlots (List.cons.{0} (HMul.hMul.{0, 0, 0} 2 A.finalSlots) (List.cons.{0} (HMul.hMul.{0, 0, 0} 3 A.finalSlots) List.nil.{0}))), nonempty := ⋯ }
   #57060020/1002623883
 theorem Consensus.Goldilocks.finalWindow._proof_1 #668348973/-
-def Consensus.Goldilocks.goldilocksAdvert : {S : Consensus.Goldilocks.AsChainShape.Setup} → Consensus.Goldilocks.ContractAssumptions S → Consensus.Advert := fun {S} A => let K := Consensus.Goldilocks.goldilocksContract A (Consensus.Goldilocks.contract_coefficients S A); { Idx := K.Idx, idx_nonempty := ⋯, params := K.params, progress := fun cap X => { pattern := ite.{1} (Eq.{1} cap Consensus.Capability.final) (Consensus.Goldilocks.finalWindow A) Consensus.Blocks.Pattern.single, gap := Subtype.val.{1} X, hold := 1 } }
-  #4222863177/3044169464
-def Consensus.Goldilocks.goldilocksContract : {S : Consensus.Goldilocks.AsChainShape.Setup} → Consensus.Goldilocks.ContractAssumptions S → Consensus.Goldilocks.ContractCoefficients → Consensus.Contract Consensus.Blocks.ProgressReq := fun {S} A C => { Idx := Subtype.{1} fun X => Consensus.Goldilocks.DeepAdmits S A X, idx_nonempty := ⋯, params := have __src := Consensus.Params.standard C.catchUp.val (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 S.k) 6) (HSub.hSub.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 S.k) 5) (fun cap X => C.heal cap (Subtype.val.{1} X)) fun cap X => C.latency cap (Subtype.val.{1} X); { catchUp := __src.catchUp, θ := __src.θ, β := __src.β, βK := __src.βK, α := __src.α, lag := __src.lag, budget := __src.budget, η := HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 12 S.k) 7, recovery := 9, heal := __src.heal, latency := __src.latency, slowDelay := A.fgDelay, ahead := 5, committeeAhead := 5 }, progress := fun cap X => Consensus.Blocks.ProgressReq.recur { pattern := ite.{1} (Eq.{1} cap Consensus.Capability.final) (Consensus.Goldilocks.finalWindow A) Consensus.Blocks.Pattern.single, gap := Subtype.val.{1} X, hold := 1 } }
-  #857968302/200707613
-theorem Consensus.Goldilocks.goldilocksContract._proof_1 #3913681952/-
+def Consensus.Goldilocks.goldilocksAdvert : {S : Consensus.Goldilocks.AsChainShape.Setup} → Consensus.Goldilocks.ContractAssumptions S → Consensus.Advert := fun {S} A => { Idx := Subtype.{1} fun X => Consensus.Goldilocks.DeepAdmits S A X, idx_nonempty := ⋯, params := have __src := Consensus.Params.standard (Consensus.Goldilocks.contract_catchUp S A).val (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 S.k) 6) (HSub.hSub.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 S.k) 5) (fun cap X => Consensus.Goldilocks.contract_heal S A cap (Subtype.val.{1} X)) fun cap X => Consensus.Goldilocks.contract_latency S A cap (Subtype.val.{1} X); { catchUp := __src.catchUp, θ := __src.θ, β := __src.β, βK := __src.βK, α := __src.α, lag := __src.lag, budget := __src.budget, η := HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 12 S.k) 7, recovery := 9, heal := __src.heal, latency := __src.latency, slowDelay := A.fgDelay, ahead := 5, committeeAhead := 5 }, progress := fun cap X => { pattern := ite.{1} (Eq.{1} cap Consensus.Capability.final) (Consensus.Goldilocks.finalWindow A) Consensus.Blocks.Pattern.single, gap := Subtype.val.{1} X, hold := 1 } }
+  #4222863177/2391025400
+theorem Consensus.Goldilocks.goldilocksAdvert._proof_1 #3913681952/-
 def Consensus.Goldilocks.goldilocksSleepyAdvert : Consensus.Goldilocks.AsChainShape.Setup → Consensus.Advert := fun S => { Idx := PNat, idx_nonempty := Consensus.Goldilocks.goldilocksSleepyAdvert._proof_1, params := have __src := Consensus.Params.standard 19 (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 S.k) 6) (HSub.hSub.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 S.k) 5) (fun x x_1 => 0) fun x X => HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 X.val) 6; { catchUp := __src.catchUp, θ := __src.θ, β := __src.β, βK := __src.βK, α := __src.α, lag := __src.lag, budget := __src.budget, η := HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 12 S.k) 7, recovery := 9, heal := __src.heal, latency := __src.latency, slowDelay := __src.slowDelay, ahead := 5, committeeAhead := 5 }, progress := fun x X => { pattern := Consensus.Blocks.Pattern.single, gap := X, hold := 1 } }
   #3275168731/2889036739
 theorem Consensus.Goldilocks.goldilocksSleepyAdvert._proof_1 #3293017938/-
