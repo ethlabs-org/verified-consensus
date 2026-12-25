@@ -106,7 +106,7 @@ theorem compiled_healthyFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
     (A : ContractAssumptions S)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {gst : Time}
-    (service : HealthyService (shapeLeaders S) (goldilocksAdvert A) rho gst)
+    (service : HealthyService (goldilocksAdvert A) rho gst)
     (bound : FaultsBelow (goldilocksAdvert A) M
       (compiledHost S (pubOf E) hn) rho) :
     Generic.HealthyFacts (goldilocksRunMap S rho hn hv)
@@ -118,7 +118,7 @@ theorem compiled_healthyFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
   refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _).2 sync, awake,
     (Model.sysOf_slowWithin_iff rho _ _).2 slow, ?_,
     q.faulty, q.pass, q.agree, q.entry⟩
-  rw [← selected_eq (shapeLeaders_observes S) rho] at com
+  rw [← selected_eq rho] at com
   exact com
 
 end Run

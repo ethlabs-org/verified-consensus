@@ -67,8 +67,8 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F} {K : Advert} 
 /-- **The claims on every structurally valid run**: they hold, or a signature was forged. -/
 theorem Correct.with_excuses (H : Correct L K M D N) {V : Type} [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run F E} (hs : rho.StructuralValid) :
-    (RunTable L K rho ((weighted L K M N).healthy rho) ((weighted L K M N).sleepy rho)
-        ((weighted L K M N).outage rho) (WeightAccountable K M (N (pubOf E) hn) rho) ∧
+    (RunTable L K rho ((weighted K M N).healthy rho) ((weighted K M N).sleepy rho)
+        ((weighted K M N).outage rho) (WeightAccountable K M (N (pubOf E) hn) rho) ∧
       SetCorrect L K M D (N (pubOf E) hn) rho) ∨ rho.Forgery := by
   by_cases hf : rho.Forgery
   · exact Or.inr hf
@@ -79,15 +79,15 @@ theorem Correct.with_excuses (H : Correct L K M D N) {V : Type} [Fintype V] [Dec
 theorem Correct.with_horizon_charge (H : Correct L K M D N) {V : Type} [Fintype V]
     [DecidableEq V] (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run F E}
     (hv : rho.ExecutionValid) :
-    RunTable L K rho (fun g => Healthy L K rho g ∧ ChargedAtHorizon K M (N (pubOf E) hn) rho)
-      (Sleepy L K rho ∧ ChargedAhead M (N (pubOf E) hn) rho (delays rho K.params.ahead))
-      (fun T b₀ b₁ => Outage L K rho T b₀ b₁ ∧
+    RunTable L K rho (fun g => Healthy K rho g ∧ ChargedAtHorizon K M (N (pubOf E) hn) rho)
+      (Sleepy K rho ∧ ChargedAhead M (N (pubOf E) hn) rho (delays rho K.params.ahead))
+      (fun T b₀ b₁ => Outage K rho T b₀ b₁ ∧
         ChargedAhead M (N (pubOf E) hn) rho (delays rho K.params.ahead))
       (WeightAccountable K M (N (pubOf E) hn) rho) := by
   have T := ((H.2.2.2.2.2 V hn).1 E rho hv).1
   have h0 : 0 ≤ delays rho K.params.ahead := mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
-  have hh : ∀ {g}, Healthy L K rho g ∧ ChargedAtHorizon K M (N (pubOf E) hn) rho →
-      (weighted L K M N).healthy rho g := fun ⟨⟨a, b, c, d⟩, e⟩ =>
+  have hh : ∀ {g}, Healthy K rho g ∧ ChargedAtHorizon K M (N (pubOf E) hn) rho →
+      (weighted K M N).healthy rho g := fun ⟨⟨a, b, c, d⟩, e⟩ =>
     ⟨⟨a, b.2, c, d⟩, fun _ => e.faultsBelow hv⟩
   exact {
     nonFraming := T.nonFraming

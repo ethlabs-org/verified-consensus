@@ -44,7 +44,7 @@ theorem goldilocks_lateOutage :
     ∃ (E : Env V) (rho : Model.Run (goldilocksFamily S) E) (T b₀ b₁ : Time) (u : V),
       StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧
       LateOutage (goldilocksLeaders S) (goldilocksAdvert A) Δ i rho T b₀ b₁ u ∧
-      (5 ≤ S.k → Noticed (goldilocksLeaders S) (goldilocksAdvert A) rho b₀ b₁) := by
+      (5 ≤ S.k → Noticed (goldilocksAdvert A) rho b₀ b₁) := by
   have hz : (0 : Tx) ∉ [1] := by simp
   have : S.Stock := ⟨hq⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr

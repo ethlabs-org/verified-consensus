@@ -36,18 +36,18 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
 /-- The cut run of a hand-over is healthy. -/
 theorem runHealthy_cut [ep.Stock] (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g T : Time}
-    (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (h0 : 0 ≤ T) (hT : T ≤ rho.horizon) :
+    (h : Handover (epbsAdvert ep) rho g T) (h0 : 0 ≤ T) (hT : T ≤ rho.horizon) :
     RunHealthy (cutAt (ep := ep) ⟨E, rho⟩ T) g := by
   have hclean := cutAt_clean (r := (⟨E, rho⟩ : (epbsSystem ep V).Run)) ⟨hv, hc⟩ h0 hT
-  have hh := (healthy_iff (F := epbsFamily ep) (K := epbsAdvert ep) epbsLeaders_observes
-    (rho.upTo T) g).2 (h.healthy_upTo epbsLeaders_observes hv hT)
+  have hh := (healthy_iff (F := epbsFamily ep) (K := epbsAdvert ep)
+    (rho.upTo T) g).2 (h.healthy_upTo hv hT)
   exact ⟨hclean, hh.1, healthy_quorumFacts hclean hh, hh.2.1.2, hh.2.2.1, hh.2.2.2⟩
 
 /-- **A run that hands over at or after its heal point is sleepy from an honest proposal**, whose
 slot closes before the heal point. The slot before the proposal's already has a sleepy committee. -/
 theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
-    {g T : Time} (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
+    {g T : Time} (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)

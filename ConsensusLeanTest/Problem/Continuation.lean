@@ -101,8 +101,8 @@ variable {O : OutputSchema} {F : Model.ProtocolFamily O} {V : Type} [Fintype V] 
 
 /-- **Without a committee to watch, the clauses about all validators supply the committee clauses**
 of `Handover`. -/
-theorem handover_of_full_selection {L : Model.Leaders F} {K : Advert} {g T : Time}
-    (hX : ∀ pub t, L.committee pub t = none)
+theorem handover_of_full_selection {K : Advert} {g T : Time}
+    (hX : ∀ pub t, (F pub).participationRole t = none)
     (hβ : K.params.β ≤ K.params.βK) (hβ2 : K.params.β ≤ 1 / 2) (hθ : 1 / 2 ≤ K.params.θ)
     (hW : K.params.committeeAhead = K.params.ahead) (h5 : 5 ≤ K.params.ahead)
     (hps : rho.log.PSync rho.point g)
@@ -111,8 +111,8 @@ theorem handover_of_full_selection {L : Model.Leaders F} {K : Advert} {g T : Tim
     (hhe : rho.point.HealthyOn K.params.β g T)
     (hsl : rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead)
       T rho.horizon)
-    (hcb : ConvictedBelow K.params.α rho) : Handover L K rho g T := by
-  have hC (t : Time) : committee L rho t = Finset.univ := by
+    (hcb : ConvictedBelow K.params.α rho) : Handover K rho g T := by
+  have hC (t : Time) : committee rho t = Finset.univ := by
     unfold committee
     rw [hX]
   classical
@@ -195,11 +195,10 @@ end FullSelection
 
 section Witness
 
-/-- One leader in every slot of four delays, and no committee, for the test family. -/
+/-- One leader in every slot of four delays, for the test family. -/
 def testLeaders : Model.Leaders Model.family where
   grid pub := ⟨4 * pub.ΔAC, mul_pos (by decide) pub.ΔAC_pos⟩
   role _ _ := true
-  committee _ _ := none
 
 /-- The standard thresholds with lag `2` and budget `3`, one index, and one leader per pattern. -/
 def testAdvert : Advert where
